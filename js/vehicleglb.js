@@ -272,6 +272,7 @@ function vglbApply(wrap, file, glbRoot) {
       });
       wrap.userData.glbModel = file;
       vglbRemeasure(wrap);
+      if (typeof vehicleGrainWatch === 'function') vehicleGrainWatch(wrap);   // (js/vehiclesurfaces.js)
       return true;
     }
 

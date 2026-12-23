@@ -9,7 +9,8 @@
 // window.KELO_VEHICLE_BUDGET_OFF = true turns the lists off (for comparisons).
 
 const VEHICLE_FAR = [36, 16, 7];                            // screen dots a metre below which each list is right (scripts/vehicle-budget.mjs FAR)
-const vehicleLists = new WeakMap();                         // geometry -> { near, far: [index], cast: [count, the near one's first], front: only fronts are drawn }
+const VEHICLE_PICTURE = [72, 36, 16, 7];                    // the picture has one more between (its FINE)
+const vehicleLists = new WeakMap();                         // geometry -> { near, far: [index], cast: [count, the near one's first], picture: [index, one more than VEHICLE_PICTURE], front: only fronts are drawn }
 const vehicleShadows = new WeakMap();                       // a part's node in the file -> { geometry, lists: [index] }
 
 function vehicleListOpen(buf, n) {
@@ -25,10 +26,10 @@ async function vehicleBudgetOpen(gltf) {
       const jobs = new Map();
       gltf.scene.traverse(o => { const far = o.isMesh && o.geometry.index && o.geometry.userData.far; if (Array.isArray(far) && far.length && !jobs.has(o.geometry)) jobs.set(o.geometry, far); });
       await Promise.all([...jobs].map(async ([g, far]) => {
-        const L = await Promise.all(far.map(f => (f.view === -2 ? g.index.array : f.view < 0 ? new Uint32Array(0) : gltf.parser.getDependency('bufferView', f.view).then(b => vehicleListOpen(b, f.n)))));
+        const U = g.userData, L = await Promise.all([...far, U.fine].filter(Boolean).map(f => (f.view === -2 ? g.index.array : f.view < 0 ? new Uint32Array(0) : gltf.parser.getDependency('bufferView', f.view).then(b => vehicleListOpen(b, f.n)))));
         const near = g.index.array, all = new Uint32Array(near.length + L.reduce((s, l) => s + l.length, 0)), counts = [near.length, ...L.map(l => l.length)];
         all.set(near); let at = near.length; for (const l of L) { all.set(l, at); at += l.length; }
-        g.setIndex(new THREE.BufferAttribute(all, 1)); jobs.set(g, { counts, cast: [g.userData.cast || 0, ...far.map(f => f.cast)], front: g.userData.front === true });
+        g.setIndex(new THREE.BufferAttribute(all, 1)); jobs.set(g, { fine: !!U.fine, counts, cast: [g.userData.cast || 0, ...far.map(f => f.cast)], front: g.userData.front === true });
       }));
       const by = new Map(); gltf.scene.traverse(o => { if (o.isMesh && jobs.has(o.geometry)) by.set(o, jobs.get(o.geometry)); });
       return by;
@@ -41,7 +42,8 @@ function vehicleBudgetClose(root, by) {
         const T = g.attributes.position.count < 65535 ? Uint16Array : Uint32Array;
         for (const n of J.counts) { cut.push(new THREE.BufferAttribute(T.from(all.subarray(at, at + n)), 1)); at += n; }
         g.setIndex(cut[0]);
-        vehicleLists.set(g, { near: cut[0], far: cut.slice(1), cast: J.cast, front: J.front });
+        const fine = J.fine ? cut.pop() : null, [near, ...far] = cut;
+        vehicleLists.set(g, { near, far, picture: far.length === 3 ? [near, fine || near, ...far] : null, cast: J.cast, front: J.front });
       });
       // the shadow's shape of every moving part: the corners its lists use, of all its materials
       const same = new Map();
@@ -87,28 +89,31 @@ const _vbAt = new THREE.Vector3();
 function vehicleDots(r, o, cam, shadow = false) {
       const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
       const e = o.matrixWorld.elements, k = Math.hypot(e[0], e[1], e[2]), T = shadow ? null : r.getRenderTarget(), h = T ? T.height : r.domElement.height;
-      const low = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.6 : 1;   // (Low: two thirds of a dot)
+      const low = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 0.45 : 1;   // (Low: 0.9 of a dot)
       if (!cam.isPerspectiveCamera) return cam.isOrthographicCamera ? h * k * low * cam.zoom / Math.abs(cam.top - cam.bottom) : 1e9;
       const d = _vbAt.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).distanceTo(_vbC.setFromMatrixPosition(cam.matrixWorld)) - g.boundingSphere.radius * k;
       return d <= 0 ? 1e9 : low * h * k * cam.projectionMatrix.elements[5] / 2 / d;
     }
 const _vbC = new THREE.Vector3();
 // Which list: 0 the near one. (A tenth of slack before it goes back to the finer one, so it never flutters at the edge)
-function vehicleListAt(dots, was, n) {
-      let i = 0; while (i < n && dots < VEHICLE_FAR[i]) i++;
-      if (i < was) { i = was; while (i > 0 && dots > VEHICLE_FAR[i - 1] * 1.1) i--; }
+function vehicleListAt(dots, was, n, at = VEHICLE_FAR) {
+      let i = 0; while (i < n && dots < at[i]) i++;
+      if (i < was) { i = was; while (i > 0 && dots > at[i - 1] * 1.1) i--; }
       return i;
     }
 function vehicleDrawBefore(r, sc, cam, g) {
       const L = vehicleLists.get(g); if (!L || window.KELO_VEHICLE_BUDGET_OFF) return;
-      this.keloList = vehicleListAt(vehicleDots(r, this, cam), this.keloList || 0, L.far.length);
-      if (this.keloList) g.index = L.far[this.keloList - 1];
+      const dots = vehicleDots(r, this, cam) * (L.unit || 1);   // (unit: the shape itself is drawn in the town's units, js/lamotors.js)
+      const P = L.picture || [L.near, ...L.far];
+      this.keloList = vehicleListAt(dots, this.keloList || 0, P.length - 1, L.picture ? VEHICLE_PICTURE : VEHICLE_FAR);
+      g.index = P[this.keloList];
     }
 function vehicleDrawAfter(r, sc, cam, g) { const L = vehicleLists.get(g); if (L) g.index = L.near; }
 function vehicleShadowBefore(r, o, cam, sun, g) {
       const S = this.keloShadow, was = this.keloPlain || 0;
-      // (the list the picture has; on Low, whose shadow is made of dots of 5 cm, one plainer)
-      this.keloPlain = vehicleListAt(vehicleDots(r, this, cam, true), was, 2);
+      // (a shadow has soft edges, some dots of its map wide: it may stray twice as far as the picture, 0.8 of a dot, and as far as
+      // a dot of the map; on Low, whose shadow is hard and made of dots of 5 cm, as far as the picture and one plainer)
+      this.keloPlain = vehicleListAt(Math.min(vehicleDots(r, this, cam, true) / (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 1 : 2), sun && sun.isOrthographicCamera ? vehicleDots(r, this, sun) / 2 : 1e9), was, 2);
       g.index = S.lists[Math.min(2, this.keloPlain + (typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 1 : 0))];
     }
 function vehicleShadowAfter(r, o, cam, sun, g) { g.index = this.keloShadow.lists[0]; }

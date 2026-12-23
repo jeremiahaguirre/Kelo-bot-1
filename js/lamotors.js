@@ -95,16 +95,16 @@ let laCarSigMat = null;
 function laCarLamps(g, mats, s, brakeMat) {
       const { L, W, belt, cl } = s, hw = W / 2, y = (belt + cl) / 2 + 0.25;
       laCarSigMat = laCarSigMat || new THREE.MeshBasicMaterial({ color: 0xffa31a });
-      const sigL = [], sigR = [];
+      const sigL = [], sigR = [], boxes = [];   // (boxes: what goes when a Blender body brings lamps of its own)
       [-1, 1].forEach(sd => {
-        laBox(g, 0.06, 0.2, 0.5, mats.head, L / 2 + 0.01, y, sd * (hw - 0.45), { shadow: false });
-        const bl = laBox(g, 0.06, 0.22, 0.5, brakeMat, -L / 2 - 0.01, y + 0.05, sd * (hw - 0.45), { shadow: false }); bl.userData.laKeep = true;
+        const hl = laBox(g, 0.06, 0.2, 0.5, mats.head, L / 2 + 0.01, y, sd * (hw - 0.45), { shadow: false }); hl.userData.laKeep = true;
+        const bl = laBox(g, 0.06, 0.22, 0.5, brakeMat, -L / 2 - 0.01, y + 0.05, sd * (hw - 0.45), { shadow: false }); bl.userData.laKeep = true; boxes.push(hl, bl);
         [L / 2 + 0.015, -L / 2 - 0.015].forEach(x => {
           const m = laBox(g, 0.06, 0.12, 0.22, laCarSigMat, x, y - 0.12, sd * (hw - 0.14), { shadow: false });
-          m.visible = false; m.userData.laKeep = true; (sd < 0 ? sigL : sigR).push(m);
+          m.visible = false; m.userData.laKeep = true; (sd < 0 ? sigL : sigR).push(m); boxes.push(m);
         });
       });
-      return { sigL, sigR };
+      return { sigL, sigR, boxes };
     }
 let laCarShared = null;
 function laCarMats() {
@@ -127,8 +127,9 @@ function laCarPaint(color) {
       return m;
     }
 // Cached sculpted Blender GLB loader for LA vehicles (assets/models/la-vehicles/*.glb, CC0).
-// Procedural shells render immediately and swap cleanly once loaded. Each instance gets its own cloned
-// geometries so laWorldDispose() frees GPU buffers on LA exit while the cached template stays intact.
+// Procedural shells render immediately and swap cleanly once loaded. The copies share one scaled geometry apiece
+// (laVehicleScaled): laWorldDispose() frees its GPU buffers on LA exit, the next visit sends them again; the
+// cached template stays intact.
 const laVehicleGlbCache = new Map();
 let laVehicleGlbLoader = null;
 function laLoadVehicleGlb(file) { const p = laFetchVehicleGlb(file); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
@@ -151,7 +152,14 @@ function laFetchVehicleGlb(file) {
         return rec.promise;
       }
       rec.promise = new Promise(resolve => {
-        laVehicleGlbLoader.load('assets/models/la-vehicles/' + file, gltf => {
+        laVehicleGlbLoader.load('assets/models/la-vehicles/' + file, async gltf => {
+          // (plainer lists for further off and the shadow's shapes, js/vehiclebudget.js; the normals floats again)
+          try {
+            const by = typeof vehicleBudgetOpen === 'function' ? await vehicleBudgetOpen(gltf) : null;
+            if (typeof vehicleNormalsOpen === 'function') vehicleNormalsOpen(gltf.scene);
+            gltf.scene.updateMatrixWorld(true);
+            if (by) vehicleBudgetClose(gltf.scene, by);
+          } catch (e) { console.warn('la vehicle', file, e); }
           rec.scene = gltf.scene;
           resolve(rec.scene);
         }, undefined, () => {
@@ -180,7 +188,9 @@ function laDisposeTempShell(shell, preserveMats) {
         ms.forEach(m => { if (m && m.userData && m.userData.laNoShare && (!keep || !keep.has(m)) && m.dispose) m.dispose(); });
       });
     }
-function laCloneVehicleGlb(root, nodeName, scale, matMap) {
+const laVehicleScaled = new WeakMap();   // a template's geometry -> itself in the town's units
+// own: a Map kept by one vehicle, so that its body, wheels and lamps share their materials
+function laCloneVehicleGlb(root, nodeName, scale, matMap, own = new Map()) {
       const src = root && (nodeName ? root.getObjectByName(nodeName) : root);
       if (!src) return null;
       const clone = src.clone(true);
@@ -192,8 +202,13 @@ function laCloneVehicleGlb(root, nodeName, scale, matMap) {
       clone.traverse(o => {
         if (o !== clone && o.position) o.position.multiplyScalar(scale);
         if (!o.isMesh) return;
-        if (o.geometry && o.geometry.clone) {
+        const from = o.geometry, had = from && laVehicleScaled.get(from);
+        if (had) o.geometry = had;
+        else if (o.geometry && o.geometry.clone) {
+          const lists = typeof vehicleLists !== 'undefined' ? vehicleLists.get(from) : null;
           o.geometry = o.geometry.clone();
+          if (lists) { o.geometry.setIndex(lists.near); vehicleLists.set(o.geometry, { ...lists, unit: scale }); }
+          laVehicleScaled.set(from, o.geometry);
           if (scale !== 1 && typeof o.geometry.scale === 'function') {
             o.geometry.scale(scale, scale, scale);
             if (typeof o.geometry.computeBoundingBox === 'function') o.geometry.computeBoundingBox();
@@ -207,23 +222,40 @@ function laCloneVehicleGlb(root, nodeName, scale, matMap) {
         o.userData.realModel = true;
         const bind = m => {
           if (m && matMap && matMap[m.name]) return matMap[m.name];
+          if (own.has(m)) return own.get(m);
           const cm = m ? m.clone() : new THREE.MeshStandardMaterial({ color: 0x333333 });
           if (typeof matchRendererEncoding === 'function') matchRendererEncoding(cm);
           if (cm.metalness > 0.3 && !cm.envMap && typeof materialReflections === 'function') {
             cm.envMap = materialReflections();
             cm.envMapIntensity = 1;
           }
+          own.set(m, cm);
           return cm;
         };
         o.material = Array.isArray(o.material) ? o.material.map(bind) : bind(o.material);
       });
+      if (typeof vehicleBudgetDress === 'function' && typeof vehicleShadows !== 'undefined' && vehicleShadows.has(src)) {
+        vehicleBudgetDress(src, clone);
+        clone.children.forEach(o => { if (o.keloShadow) { o.scale.setScalar(scale); o.userData.laKeep = true; } });
+      }
       if (typeof laOnLayers === 'function') laOnLayers(clone);
       return clone;
+    }
+// The file's wheels on a vehicle's own axles: spots [{ to: what turns, or stands there, side: 1 right, -1 left, gone: [drawn parts that go] }]
+function laGlbWheels(root, scale, own, spots) {
+      const first = laCloneVehicleGlb(root, 'Wheel', scale, null, own); if (!first) return false;
+      spots.forEach((S, i) => {
+        const w = i ? laCloneVehicleGlb(root, 'Wheel', scale, null, own) : first;
+        if (S.side < 0) w.rotation.y = Math.PI;
+        S.gone.forEach(m => { if (m.parent) m.parent.remove(m); if (m.geometry) m.geometry.dispose(); });
+        S.to.add(w);
+      });
+      return true;
     }
 function laGlbNodeToSingleGeo(root, nodeName, scale) {
       const node = root && root.getObjectByName(nodeName);
       if (!node) return null;
-      const parts = [];
+      const parts = [], shades = [];
       node.updateWorldMatrix(true, true);
       const inv = new THREE.Matrix4().copy(node.matrixWorld).invert();
       const rel = new THREE.Matrix4();
@@ -235,14 +267,19 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
         g.scale(scale, scale, scale);
         if (!g.attributes.normal) g.computeVertexNormals();
         else g.normalizeNormals();
+        // (each piece keeps its material's colour at its corners: many materials, one draw)
+        const m = o.material && !Array.isArray(o.material) && o.material.clone ? o.material.clone() : null; if (m && typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
+        shades.push({ rgb: m && m.color ? [m.color.r, m.color.g, m.color.b] : [1, 1, 1], at: g.attributes.color || null });
         parts.push(g);
       });
       if (!parts.length) return null;
       let total = 0;
       parts.forEach(p => { total += p.attributes.position.count; });
-      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3);
+      const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3), col = new Float32Array(total * 3);
       let off = 0;
-      parts.forEach(p => {
+      parts.forEach((p, k) => {
+        const { rgb, at } = shades[k];
+        for (let i = 0; i < p.attributes.position.count; i++) { col[off + i * 3] = rgb[0] * (at ? at.getX(i) : 1); col[off + i * 3 + 1] = rgb[1] * (at ? at.getY(i) : 1); col[off + i * 3 + 2] = rgb[2] * (at ? at.getZ(i) : 1); }
         pos.set(p.attributes.position.array, off);
         nrm.set(p.attributes.normal.array, off);
         off += p.attributes.position.count * 3;
@@ -251,6 +288,7 @@ function laGlbNodeToSingleGeo(root, nodeName, scale) {
       const out = new THREE.BufferGeometry();
       out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      out.setAttribute('color', new THREE.BufferAttribute(col, 3));   // (read only by a material with vertexColors)
       out.computeBoundingSphere();
       out.computeBoundingBox();
       return out;
@@ -293,13 +331,25 @@ function laCarModel(color, opts = {}) {
       laLoadVehicleGlb(file).then(root => {
         if (!root || !laIsLive(g) || !shell.parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { CarPaint: mats.body });
+        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { CarPaint: mats.body, HeadLamp: mats.head, BrakeLamp: brakeMat }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [mats.body]);
         g.add(mesh);
+        laGlbWheels(root, U, own, wh.wheels.map((spin, i) => ({ to: spin, side: i % 2 ? 1 : -1, gone: spin.children.slice() })));
+        // the indicators at the lamps' corners: the same lists the driver blinks
+        const sig = ['Sig_L', 'Sig_R'].map(n => laCloneVehicleGlb(root, n, U, { SigLamp: laCarSigMat }, own));
+        if (sig[0] && sig[1]) {
+          lamps.boxes.forEach(b => { if (b.parent) b.parent.remove(b); b.geometry.dispose(); });
+          [lamps.sigL, lamps.sigR].forEach((list, i) => { const on = list.length > 0 && list[0].visible; list.length = 0; list.push(sig[i]); sig[i].visible = on; g.add(sig[i]); });
+        }
         g.userData.blenderModel = file;
       });
       return g;
+    }
+
+// Wheels that do not turn: an axle's end where each drawn tyre is
+function laStandingWheels(g, tyres) {
+      return tyres.map(([t, side]) => { const to = new THREE.Group(); to.position.copy(t.position); to.userData.laKeep = true; g.add(to); return { to, side, gone: [t] }; });
     }
 
 // A city bus (a 40 ft low-floor bus, e.g. New Flyer Xcelsior: 12.2 m long, 2.6 m wide, 3.2 m high, 1.0 m
@@ -320,17 +370,19 @@ function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
       [[L / 2 - 1.6, 2.0], [-0.6, 2.0]].forEach(([x, w]) => laBox(shell, w, 3.5, 0.05, M.glass, x, cl + 1.75, hw + 0.03, { shadow: false }));
       [-1, 1].forEach(sd => { laBox(shell, 0.06, 0.3, 0.6, M.head, L / 2 + 0.02, 1.1, sd * (hw - 0.5), { shadow: false }); laBox(shell, 0.06, 0.4, 0.4, M.trim, -L / 2 - 0.02, 1.2, sd * (hw - 0.5), { shadow: false }); });
       g.add(shell);
+      const tyres = [];
       [[fx, R], [rx, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.5, 18), M.tyre); t.rotation.x = Math.PI / 2; t.position.set(x, r, sd * (hw - 0.35)); t.castShadow = true; g.add(t);
+        const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.5, 18), M.tyre); t.rotation.x = Math.PI / 2; t.position.set(x, r, sd * (hw - 0.35)); t.castShadow = true; t.userData.laKeep = true; g.add(t); tyres.push([t, sd]);
       }));
       g.userData.len = L; g.userData.w = W; g.userData.h = H;
       laLoadVehicleGlb('city-bus.glb').then(root => {
         if (!root || !laIsLive(g) || !shell.parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { BusPaint: paint, BusStripe: band });
+        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { BusPaint: paint, BusStripe: band, BusHead: M.head, BusSign: M.head }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, band]);
         g.add(mesh);
+        laGlbWheels(root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'city-bus.glb';
       });
       return g;
@@ -356,17 +408,19 @@ function laFoodTruckModel(color, glow) {
       laBox(shell, 1.3, 0.45, 1.1, M.rim, -1.6, H + 0.22, 0);                                    // roof vent
       laBox(shell, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, -1.3, { shadow: false }); laBox(shell, 0.06, 0.25, 0.5, M.head, L / 2 + 0.01, 1.2, 1.3, { shadow: false });
       g.add(shell);
+      const tyres = [];
       [[3.3, R], [-2.6, R]].forEach(([x, r]) => [-1, 1].forEach(sd => {
-        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 16), M.tyre); w.rotation.x = Math.PI / 2; w.position.set(x, r, sd * (hw - 0.3)); w.castShadow = true; g.add(w);
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.4, 16), M.tyre); w.rotation.x = Math.PI / 2; w.position.set(x, r, sd * (hw - 0.3)); w.castShadow = true; w.userData.laKeep = true; g.add(w); tyres.push([w, sd]);
       }));
       g.userData.len = L; g.userData.w = W; g.userData.h = H;
       laLoadVehicleGlb('food-truck.glb').then(root => {
         if (!root || !laIsLive(g) || !shell.parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow });
+        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, white, glow]);
         g.add(mesh);
+        laGlbWheels(root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'food-truck.glb';
       });
       return g;
@@ -389,18 +443,18 @@ function laParkedCars(W, spots, group) {
       const rearWheels = new THREE.InstancedMesh(wheelGeo, wheelMat, spots.length * 2);
       const per = mats.map(() => []);
       spots.forEach((s, i) => per[i % mats.length].push(s));
-      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), wv = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), left = new THREE.Quaternion(), v = new THREE.Vector3(), wv = new THREE.Vector3(), sc = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
       spots.forEach((s, i) => {
         const y = s.y || 0.1;
-        q.setFromAxisAngle(up, s.r);
+        q.setFromAxisAngle(up, s.r); left.setFromAxisAngle(up, s.r + Math.PI);   // (a left wheel's face looks the other way)
         m4.compose(v.set(s.x, y, s.z), q, sc);
         cab.setMatrixAt(i, m4);
         [-(S.W / 2 - 0.26), S.W / 2 - 0.26].forEach((wz, wi) => {
           wv.set(S.ax, S.R, wz).applyQuaternion(q).add(v);
-          m4.compose(wv, q, sc);
+          m4.compose(wv, wi ? q : left, sc);
           frontWheels.setMatrixAt(i * 2 + wi, m4);
           wv.set(-S.ax, S.R, wz).applyQuaternion(q).add(v);
-          m4.compose(wv, q, sc);
+          m4.compose(wv, wi ? q : left, sc);
           rearWheels.setMatrixAt(i * 2 + wi, m4);
         });
       });
@@ -444,6 +498,13 @@ function laParkedCars(W, spots, group) {
         if (typeof cab.computeBoundingSphere === 'function') cab.computeBoundingSphere();
         if (typeof cab.computeBoundingBox === 'function') cab.computeBoundingBox();
         cab.userData.blenderModel = 'parked-sedan.glb';
+        // (glass, trim, lamps and rims by the colours at their corners; still the same four kinds of draws)
+        const rims = laGlbNodeToSingleGeo(root, 'Wheel', U);
+        if (rims) {
+          [cab.material, wheelMat].forEach(m => { m.color.setRGB(1, 1, 1); m.vertexColors = true; m.needsUpdate = true; });
+          [frontWheels, rearWheels].forEach(m => { m.geometry = rims; if (typeof m.computeBoundingSphere === 'function') m.computeBoundingSphere(); if (typeof m.computeBoundingBox === 'function') m.computeBoundingBox(); });
+          wheelGeo.dispose();
+        }
         bodyGeo.dispose();
         cabGeo.dispose();
       });
@@ -590,7 +651,7 @@ function* laBuildMotors(W) {
       laLoadVehicleGlb('escooter.glb').then(root => {
         if (!root || !laIsLive(g) || !escootParts[0].parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, { ScooterPaint: scootMat });
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { ScooterPaint: scootMat, ScooterHead: cm.head });
         if (!mesh) return;
         mesh.position.set(33.5, emBaseY, 17.45);
         mesh.userData.blenderModel = 'escooter.glb';
@@ -716,7 +777,7 @@ function* laBuildMotors(W) {
       laLoadVehicleGlb('car-carrier.glb').then(root => {
         if (!root || !laIsLive(carrier) || !carrierParts[0].parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const mesh = laCloneVehicleGlb(root, 'Body', U, null);
+        const mesh = laCloneVehicleGlb(root, 'Body', U, { CarrierHead: cm.head });
         if (!mesh) return;
         carrierParts.forEach(p => laDisposeTempShell(p));
         carrier.add(mesh);

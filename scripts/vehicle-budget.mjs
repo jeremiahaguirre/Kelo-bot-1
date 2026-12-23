@@ -6,6 +6,7 @@
 //      rest is closed, so the graphics card need not draw the insides (`front` in the extras; js/vehiclebudget.js).
 //   2. FAR: plainer lists of triangles over the same corners, for further off (js/vehiclebudget.js picks one by the size on the
 //      screen). No corner strays more than FAR_ERR of a screen dot at the nearest distance a list is used at.
+//      FINE: one more, below 72 dots a metre, written last (finer(); FINE=1 gives it to a finished file, no Blender needed).
 //   3. CAST: the shadow is drawn from the same lists, and only from the shapes that reach the light and stand off what is under
 //      them: those come first in the list, the file says how many.
 // Kept in the primitive's extras: cast (of the near list), far: [{ view, n, cast }] (numbers of corners; view -1: nothing, -2: the near list again, else the steps from one corner to the next, packed
@@ -17,6 +18,7 @@ import { MeshoptSimplifier as S } from 'meshoptimizer';
 const { read, shapes, loose } = createRequire(import.meta.url)('../tests/machine-attach.js');
 
 export const FAR = [36, 16, 7];                 // dots a metre at which each list begins
+export const FINE = 72;                        // and one between the near list and those, for the picture alone (finer())
 const FAR_ERR = 0.4;                            // of a dot
 export const CAST = [{ least: 0.012, stand: 0.006 }, { least: 0.03, stand: 0.02 }, { least: 0.08, stand: 0.06 }];   // metres: the near list, FAR 0, FAR 1
 const WHOLE = /^(fabric_|load_tape)/, THIN = /^(hull_|deck_orange|coaming)/;            // skins with something a few millimetres behind or on them: left whole, or a quarter of that
@@ -206,4 +208,31 @@ async function budgetOnce(file, opts) {
   fs.writeFileSync(opts.out || file, Buffer.concat([h, jp, h2, ...out]));
   return { had, seen: seenAll, ...sum, kb: Math.round((28 + jp.length + len) / 1024) };
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) for (const f of process.argv.slice(2)) { const t = Date.now(), r = await budget(f, process.env.OUT ? { out: path.join(process.env.OUT, path.basename(f)) } : {}); console.log(`BUDGET ${path.basename(f)}: shapes ${r.had} -> seen ${r.seen}; drawn near ${r.near} (${r.backs} for backs), far ${r.far.join(' / ')}, shadow ${r.cast.join(' / ')} triangles; ${r.kb} KB (${Date.now() - t} ms)`); }
+// The list between: worked out from the finished file, so a file that has the others already can be given it alone (FINE=1). The
+// dearest shapes first, as far as the file may grow.
+export async function finer(file, most = 556) {
+  await S.ready; const G = readGlb(file), { J } = G, add = [], seen = new Map(), all = [], sum = { near: 0, fine: 0 }; let len = G.D.length;
+  for (const m of J.meshes) for (const p of m.primitives) if (p.extras && p.extras.far) { delete p.extras.fine; const k = p.attributes.POSITION + ':' + p.indices; if (!seen.has(k)) { seen.set(k, []); all.push(k); } seen.get(k).push(p); }
+  // (an old one goes out: it was written last)
+  if (J.asset.extras && J.asset.extras.fine) { const { views, bytes } = J.asset.extras.fine; J.bufferViews.length = views; len = bytes; G.D = G.D.subarray(0, len); delete J.asset.extras.fine; }
+  const from = { views: J.bufferViews.length, bytes: len }, jobs = all.map(k => { const p = seen.get(k)[0], I = Uint32Array.from(accessor(G, p.indices)); return { k, p, I }; }).sort((a, z) => z.I.length - a.I.length); let room = most * 1024 - 28 - Buffer.byteLength(JSON.stringify(J)) - len;
+  for (const { k, p, I } of jobs) {
+    sum.near += I.length / 3; const name = (J.materials[p.material] || {}).name || ''; if (WHOLE.test(name) || I.length < 90) { sum.fine += I.length / 3; continue; }
+    const P = accessor(G, p.attributes.POSITION), N = p.attributes.NORMAL === undefined ? null : accessor(G, p.attributes.NORMAL), W = N && Float32Array.from(N, v => v / (N instanceof Float32Array ? 1 : 127)), c = pieces(I, P), by = new Map(), out = [];
+    c.forEach((q, t) => { if (!by.has(q)) by.set(q, []); by.get(q).push(I[t * 3], I[t * 3 + 1], I[t * 3 + 2]); });
+    for (const l of by.values()) {
+      const L = Uint32Array.from(l), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const i of L) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], P[i * 3 + a]); hi[a] = Math.max(hi[a], P[i * 3 + a]); }
+      // (none bent by more than a fifth of its thickness: a tread strip stands 5 mm proud of its plate and must not sink into it)
+      const e = [0, 1, 2].map(a => hi[a] - lo[a]).sort((a, z) => z - a); if (Math.min(e[1] * 10, Math.sqrt(e[0] * e[1])) * FINE < 1) continue;
+      let Q = L; if (L.length > 6) { const all = area(L, P), E = Math.min(FAR_ERR / FINE * (THIN.test(name) ? 0.25 : 1), e[1] * 0.35, Math.max(e[2] * 0.2, 0.0005)), F = ['ErrorAbsolute', 'Permissive', 'Sparse']; for (const d of [E, E / 3]) { const q = W ? S.simplifyWithAttributes(L, P, 3, W, 3, [d, d, d], null, 0, d, F)[0] : S.simplify(L, P, 3, 0, d, F)[0]; if (area(q, P) > all * 0.8) { Q = q; break; } } }
+      for (const i of Q) out.push(i);
+    }
+    const b = packList(out); if (out.length > I.length * 0.92 || b.length + 160 > room) { sum.fine += I.length / 3; continue; }
+    room -= b.length + 160; sum.fine += out.length / 3; J.bufferViews.push({ buffer: 0, byteOffset: len, byteLength: b.length }); add.push(b); len += b.length; for (const q of seen.get(k)) q.extras.fine = { view: J.bufferViews.length - 1, n: out.length };
+  }
+  if (add.length) J.asset.extras = { ...J.asset.extras, fine: from }; const pad = (4 - len % 4) % 4; len += pad; J.buffers = [{ byteLength: len }];
+  const j = Buffer.from(JSON.stringify(J)), jp = Buffer.concat([j, Buffer.alloc((4 - j.length % 4) % 4, 32)]), h = Buffer.alloc(20), h2 = Buffer.alloc(8); h.write('glTF', 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(28 + jp.length + len, 8); h.writeUInt32LE(jp.length, 12); h.write('JSON', 16); h2.writeUInt32LE(len, 0); h2.write('BIN\0', 4);
+  fs.writeFileSync(file, Buffer.concat([h, jp, h2, G.D, ...add, Buffer.alloc(pad)])); return { ...sum, kb: Math.round((28 + jp.length + len) / 1024) };
+}
+if (process.env.FINE) { for (const f of process.argv.slice(2)) { const r = await finer(f); console.log(`FINE ${path.basename(f)}: near ${r.near}, below ${FINE} dots a metre ${r.fine}, ${r.kb} KB`); } process.exit(0); }
+if (process.argv[1] && path.resolve(process.argv[1]) === new URL(import.meta.url).pathname) for (const f of process.argv.slice(2)) { const t = Date.now(), r = await budget(f, process.env.OUT ? { out: path.join(process.env.OUT, path.basename(f)) } : {}), q = await finer(process.env.OUT ? path.join(process.env.OUT, path.basename(f)) : f); console.log(`BUDGET ${path.basename(f)}: shapes ${r.had} -> seen ${r.seen}; drawn near ${r.near} (${r.backs} for backs), ${q.fine} below ${FINE}, far ${r.far.join(' / ')}, shadow ${r.cast.join(' / ')} triangles; ${q.kb} KB (${Date.now() - t} ms)`); }

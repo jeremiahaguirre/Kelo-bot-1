@@ -56,7 +56,7 @@ def tag(name):
     finally: _tag.pop()
 def _calls():
     f = sys._getframe(2)
-    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py', 'rollerkit.py', 'farmkit.py')): f = f.f_back
+    while f.f_back and f.f_code.co_filename.endswith(('look.py', 'truckkit.py', 'rollerkit.py', 'farmkit.py', 'carkit.py')): f = f.f_back
     return [f]
 _alias = [{}]
 @contextmanager
@@ -484,7 +484,7 @@ def apart(label, a, b):
         objs.append(L)
     vkit.assert_apart(label, *objs)
     for o in objs[0] + objs[1]: bpy.data.objects.remove(o)
-def finish(name, angle=50, share=False):
+def finish(name, angle=50, share=False, folder='vehicles'):
     for (p, m), bm in _bm.items():
         me = bpy.data.meshes.new(p + '_' + m); layer = m == 'bits'; bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); bm.to_mesh(me); bm.free(); me.materials.append(M(m))
         for f in me.polygons: f.use_smooth = True
@@ -495,7 +495,7 @@ def finish(name, angle=50, share=False):
     _bm.clear(); bpy.context.view_layer.update()
     if share: share_meshes()
     print('VKIT triangles', sum(_count.values())); print('VKIT most triangles (script line):', ', '.join('%s %d' % (k.split(':')[1], n) for k, n in _count.most_common(60)))
-    path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/vehicles/' + name + '.glb')); export(path); pack(path)
+    path = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/models/' + folder + '/' + name + '.glb')); export(path); pack(path)
     if os.environ.get('DRAFT'): return      # (a quick look while working: never committed)
     subprocess.run(['node', os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../scripts/vehicle-budget.mjs')), path], check=True)      # (what nobody sees left out, plainer lists for further off, the shadow's shapes)
     if os.path.getsize(path) >= 560*1024: raise SystemExit('VKIT TOO BIG %s: %d bytes, at most %d' % (name, os.path.getsize(path), 560*1024 - 1))

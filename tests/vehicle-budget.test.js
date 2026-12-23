@@ -33,4 +33,12 @@ describe('the budget of the vehicles', () => {
       return JSON.stringify({ used, cast: o.castShadow, side: o.material.side, only: sh.layers.test(new THREE.Layers()), shCast: sh.castShadow }); })()`));
     assert.deepEqual(r.used, [0, 1, 2, 3, 0]); assert.equal(r.cast, false); assert.equal(r.side, THREE.FrontSide); assert.equal(r.shCast, true); assert.equal(r.only, false, 'the shadow shape shows in the picture');
   });
+  it('one list between, below 72 dots a metre', async () => {
+    const g = await load('roller.glb'); g.scene.updateMatrixWorld(true); ctx.__g = g;
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { const g = __g, by = await vehicleBudgetOpen(g); vehicleBudgetClose(g.scene, by); const L = []; let near = 0, fine = 0, f0 = 0, f1 = 0, bad = 0; g.scene.traverse(o => { if (o.isMesh) { const l = vehicleLists.get(o.geometry), n = o.geometry.attributes.position.count; near += l.near.count / 3; fine += l.picture[1].count / 3; f0 += l.far[0].count / 3; f1 += l.far[1].count / 3; for (const v of l.picture[1].array) if (v >= n) bad++; if (l.far.length !== 3) bad++; if (l.picture[1] !== l.near && l.far[0].count) L.push(o); } });
+      const o = L[0], l = vehicleLists.get(o.geometry), R = { getRenderTarget: () => null, domElement: { height: 1080 } }, used = [], see = [o.geometry.index]; o.onBeforeRender = vehicleDrawBefore;
+      for (const d of [6, 32, 60, 100, 6]) { const c = new THREE.PerspectiveCamera(50, 1.8, .1, 1000); c.position.set(d, 0, 0); c.updateMatrixWorld(true); o.onBeforeRender(R, null, c, o.geometry); used.push(l.picture.indexOf(o.geometry.index)); vehicleDrawAfter(R, null, c, o.geometry); }
+      return JSON.stringify({ near, fine, f0, f1, bad, used }); })()`));
+    assert.equal(r.bad, 0); assert.ok(r.fine < r.near * 0.8, `${r.fine} of ${r.near}`); assert.ok(r.fine > r.f0); assert.deepEqual(r.used, [0, 1, 2, 3, 0]);
+  });
 });

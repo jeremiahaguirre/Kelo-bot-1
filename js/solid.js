@@ -695,15 +695,17 @@ function* solidTileSteps(i, j, what) {
       const known = worldObstacles.filter(o => !o.drawn && Math.hypot(o.x - mx, o.z - mz) < (o.r || 0) + T);
       yield;
       for (let x0 = i * T; x0 < (i + 1) * T; x0 += W) for (let z0 = j * T; z0 < (j + 1) * T; z0 += W) {
-        const g = keloFloorAt(x0 + W / 2, z0 + W / 2), y0 = g + SOLID.FOOT, y1 = g + SOLID.TOP;
+        const g = keloFloorAt(x0 + W / 2, z0 + W / 2), y0 = g + SOLID.FOOT, y1 = Math.max(g, keloFloorAt(x0 + 0.2, z0 + 0.2), keloFloorAt(x0 + W - 0.2, z0 + 0.2), keloFloorAt(x0 + 0.2, z0 + W - 0.2), keloFloorAt(x0 + W - 0.2, z0 + W - 0.2)) + SOLID.TOP;
         for (const r of what) {
           if (r.b[0] > x0 + W || r.b[3] < x0 || r.b[2] > z0 + W || r.b[5] < z0 || r.b[1] > y1 || r.b[4] < y0) continue;
           solidTriangles(r, x0, y0, z0, x0 + W, y1, z0 + W, t => {
             const u1 = Math.floor(Math.min(x0 + W - 1e-6, Math.max(t[0], t[3], t[6])) / C), v0 = Math.floor(Math.max(z0, Math.min(t[2], t[5], t[8])) / C), v1 = Math.floor(Math.min(z0 + W - 1e-6, Math.max(t[2], t[5], t[8])) / C);
             for (let u = Math.floor(Math.max(x0, Math.min(t[0], t[3], t[6])) / C); u <= u1; u++) for (let v = v0; v <= v1; v++) {
               const k = u * 100003 + v; if (full.has(k)) continue;
-              const q = solidNearest(t, (u + 0.5) * C, (v + 0.5) * C, y0, y1); if (!q) return;
-              if (q.d < C * 0.6) full.add(k);
+              const x = (u + 0.5) * C, z = (v + 0.5) * C; let q = solidNearest(t, x, z, y0, g + SOLID.TOP); const near = q && q.d < C * 0.6; if (!near && y1 <= g + SOLID.TOP + 0.1) continue;
+              // (a floor that is higher here than in the square's middle, the dock's deck over the water, is what he stands on, no wall)
+              const f = keloFloorAt(x, z); if (f > g + 0.1) { q = solidNearest(t, x, z, f + SOLID.FOOT, f + SOLID.TOP); if (!q || q.d >= C * 0.6) continue; } else if (!near) continue;
+              full.add(k);
             }
           });
           yield;

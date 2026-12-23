@@ -1916,7 +1916,7 @@ async function megaPalletDrop(work, from, fl = null) {   // (fl: the truck it go
         for (let k = 0; k < 20; k++) {
           if (typeof flSliceAt === 'number' && performance.now() - flSliceAt > FL_SLICE_MS) await flBreath();   // (a few ms a frame)
           const a = k * Math.PI / 10, x = work.x + Math.cos(a) * r, z = work.z + Math.sin(a) * r;
-          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 1.75) || megaNoWay.some(p => Math.hypot(p.x - x, p.z - z) < 1.8) || offLimits(x, z, 1.2) || inTownNoVehicles(x, z, 2)) continue;
+          if (down.some(p => Math.hypot(p.x - x, p.z - z) < 1.75) || megaNoWay.some(p => Math.hypot(p.x - x, p.z - z) < 1.8) || offLimits(x, z, 2.6) || inTownNoVehicles(x, z, 2)) continue;
           for (const t of [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2]) {
             const ry = come + t, f = flFwd(ry), sd = flSide(ry), me = { x, z, ux: f.x, uz: f.z, hl: FL_SIZE.loadHalf.x, hw: FL_SIZE.loadHalf.z };
             if (down.some(p => vsInto(me, p, 0.15) > 0)) continue;   // (15 cm between two pallets)

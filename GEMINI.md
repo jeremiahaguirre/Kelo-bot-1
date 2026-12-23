@@ -303,6 +303,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-23 12:44 UTC: electronics floor READY: fix/factory-line5 d964941c (on trial 8c48f33d; instead of fix/factory-line4). Whole board job, reload in mid line, old save of main: 0 jumps, 0 page errors; solid checker 1 touch (glass tools, floor 3); frame time within +2.7 % (measured on ffab10d4's merge); 1670 of 1671 affected tests, the one failure is the lamp's clock, cured on 38eaac92. Goes after the fixes update, with its own yes.
+
 - 2026-12-23 12:42 UTC: full gates on 8c48f33d (dock, camera, farm card, stairs, solar brush, oil corner, north lamp): 3640 of 3641, one failed (tests/plain-clock-moves: the new lamp eased by the plain clock), both builds, smoke 0 errors, save loads. Cured by the coordinator on 38eaac92 (keloClock), nearest tests 36 of 36; full gates come again on the final join.
 
 - 2026-12-23 12:39 UTC: machines sheet 4 (AltMill 4x8, PRO4896, PRO60120, IS 510, SmartShop II; fix/machine-looks3) shown to Jeremiah, the look only; no answer yet. SmartShop's whole job runs to the end on Low, AltMill's on High up to the finished part (run's time limit); palms not measured, two test files fail and are looked at. New: BUG-339.

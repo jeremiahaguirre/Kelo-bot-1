@@ -195,7 +195,10 @@ function laSurfHeight(n) {
       let h = M.get(n);
       if (h === undefined) {
         const S = LA_SURF.set;
-        h = laSurfNow.day * S[((n % S.length) + S.length) % S.length] * (0.94 + 0.12 * laSurfRnd(n, 2));
+        // (while he is out there on a board the calm between two sets is two small waves long: the rest of it is left out, far outside, where nobody has seen them yet)
+        const N = laSurfNow, of = k => S[(((k + (N.skip || 0)) % S.length) + S.length) % S.length];
+        if (N.keen && M.has(n - 1) && of(n) < 0.6 && of(n - 1) < 0.6 && of(n - 2) < 0.6) for (let k = 0; k < S.length && of(n) < 0.7; k++) N.skip = (N.skip || 0) + 1;
+        h = N.day * of(n) * (0.94 + 0.12 * laSurfRnd(n, 2));
         if (M.size > 40) M.delete(M.keys().next().value);   // (the oldest: never one that is still on its way)
         M.set(n, h);
       }

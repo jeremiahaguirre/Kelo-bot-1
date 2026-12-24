@@ -23,7 +23,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     laSurfDay = () => o.day; laSurfNow.day = o.day; laSurfNow.heights.clear(); laSurferForce = o.force || '';
     state.cameraMode = 'follow';
     const z = laSheet(0, 1110).z, x = laBeachEdge(z) - 3.3, q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}), at = o.start === 'lineup' ? q : { x, z };
-    if (o.start === 'lineup') { LA_SURFER.out.length = 0; EXPLORE_BOUNDS.minX -= 170; }
+    if (o.start === 'lineup') { LA_SURFER.out.length = 0; if (typeof LA_SURF_INSIDE !== 'undefined') LA_SURF_INSIDE.out.length = 0; EXPLORE_BOUNDS.minX -= 170; }
     Object.assign(indoorTrip.pos, { x: at.x + LA_ORIGIN.x, y: LA_SEA_Y - 0.06, z: at.z + LA_ORIGIN.z }); laFace(Math.PI);
     await wait(300); fcamView.trail.length = 0; fcamSnapToTarget(at.x + LA_ORIGIN.x, LA_SEA_Y + 1.6, at.z + LA_ORIGIN.z, 7, 0.24);
     await wait(2500);
@@ -36,7 +36,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       const pt = (o, y = 0) => o.localToWorld(new THREE.Vector3(0, y, 0)), hd = pt(keloHead), a = pt(keloLeftHand), b = pt(keloRightHand), fa = pt(keloLeftFoot), fb = pt(keloRightFoot), wl = laSurfAt(camera.position.x - LA_ORIGIN.x, camera.position.z - LA_ORIGIN.z, {});
       const st = S.on ? laSurfAt(S.P.x - LA_ORIGIN.x, S.P.z - LA_ORIGIN.z, {}) : { y: 0, state: '' }, now = { hd, a, b, fa, fb, g: g.clone(), cam: camera.position.clone() }, step = {};
       for (const k in now) step[k] = L[k] ? +now[k].distanceTo(L[k]).toFixed(3) : 0; Object.assign(L, now);
-      window.__log.push({ T: +T.toFixed(3), m: state.moodTitle, s: +S.s.toFixed(1), d: +S.d.toFixed(1), v: +S.v.toFixed(2), on: S.on, st: st.state, deck: S.on ? +(S.P.y - st.y).toFixed(3) : null, lens: +(camera.position.y - wl.y).toFixed(2), far: +camera.position.distanceTo(g).toFixed(1), step, x: S.ride && +S.ride.x.toFixed(2), a: S.ride && +S.ride.a.toFixed(2), H: S.ride && (laSurferWave(S.ride.n) || {}).H, pit: +S.pitch.toFixed(2), rol: +S.roll.toFixed(2) });
+      window.__log.push({ T: +T.toFixed(3), m: state.moodTitle, s: +S.s.toFixed(1), d: +S.d.toFixed(1), v: +S.v.toFixed(2), on: S.on, st: st.state, deck: S.on ? +(S.P.y - st.y).toFixed(3) : null, lens: +(camera.position.y - wl.y).toFixed(2), far: +camera.position.distanceTo(g).toFixed(1), step, x: S.ride && +(S.ride.x || 0).toFixed(2), a: S.ride && +(S.ride.a || 0).toFixed(2), H: S.ride && (laSurferWave(S.ride.n) || {}).H, pit: +S.pitch.toFixed(2), rol: +S.roll.toFixed(2) });
       if (window.__want) { const w = window.__want; window.__want = null; w(renderer.domElement.toDataURL('image/jpeg', 0.9).split(',')[1]); }
       return r;
     };
@@ -113,6 +113,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   if (E.EVAL) console.log(JSON.stringify(await page.evaluate(E.EVAL)));
   const log = await page.evaluate(() => window.__log); fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringify(log));
   let m = ''; for (const r of log) if (r.m !== m) { m = r.m; console.log(r.T, m, `s ${r.s} d ${r.d} v ${r.v} lens ${r.lens} far ${r.far}`); }
+  { const by = {}; for (const r of log) if (r.on) for (const k of ['hd', 'a', 'b', 'fa', 'fb']) { const v = Math.max(0, r.step[k] - (r.v || 0) / 30) * 62.5, b = by[r.m] = by[r.m] || {}; if (!(b[k] && b[k][0] > v)) b[k] = [v, r.T]; } console.log('cm a frame past the board, at the most (head, hands, feet):'); for (const m in by) console.log('  ', m, ['hd', 'a', 'b', 'fa', 'fb'].map(k => `${by[m][k][0].toFixed(0)} (${by[m][k][1]})`).join('  ')); }
   for (const k of ['hd', 'a', 'b', 'fa', 'fb', 'g', 'cam']) { const t = log.filter(r => r.on).map(r => [Math.max(0, r.step[k] - (r.v || 0) / 30), r]).sort((x, y) => y[0] - x[0]).slice(0, 3); console.log('most moved in a frame past the board,', k, t.map(([v, r]) => `${v.toFixed(2)} at ${r.T} (${r.m})`).join('; ')); }
   const on = log.filter(r => r.on && r.deck !== null); console.log('deck over the water', Math.min(...on.map(r => r.deck)), 'to', Math.max(...on.map(r => r.deck)), 'lens over it, least', Math.min(...on.map(r => r.lens)));
   console.log('page errors', errors.length, errors.slice(0, 3)); await browser.close(); process.exit(0);

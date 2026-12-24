@@ -616,9 +616,10 @@ function* laBuildPier(W) {
         const body = new THREE.Group(); body.position.y = 1.8;
         
         // (a round barrel and a saddle: on a box his legs went down through its flanks. A stirrup each side, in his reach from the deck when it stands low)
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.7, 14).rotateX(Math.PI / 2).scale(0.185, 0.38, 1), horseMat[i % 3]); body.add(barrel);
-        [-0.85, 0.85].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10).scale(0.185, 0.38, 0.26), horseMat[i % 3]); e.position.z = z; body.add(e); });
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.7, 12, 1, true).rotateX(Math.PI / 2).scale(0.185, 0.38, 1), horseMat[i % 3]); body.add(barrel);
+        [-0.85, 0.85].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6).scale(0.185, 0.38, 0.26), horseMat[i % 3]); e.position.z = z; body.add(e); });
         const saddle = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.62, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84).rotateX(-Math.PI / 2).scale(0.2, 0.4, 1), tackMat); saddle.position.z = -0.05; body.add(saddle);
+        body.children.forEach(o => { o.castShadow = o.receiveShadow = true; });   // (as laBox's: or they are not joined with them)
         [-1, 1].forEach(sd => { laBox(body, 0.02, 0.62, 0.07, tackMat, sd * 0.285, -0.2, HORSE.z, { rz: sd * 0.26 }); laBox(body, 0.2, 0.035, 0.16, tackMat, sd * HORSE.x, HORSE.y, HORSE.z); });
         laBox(body, 0.3, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.27, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.13, -0.78, b * 0.75));

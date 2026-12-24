@@ -17,8 +17,10 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
     laSurfDay = () => o.day; laSurferForce = o.force || '';
     state.cameraMode = 'follow';
-    const z = laSheet(0, 1110).z, x = laBeachEdge(z) - 3.3;
-    Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y: LA_SEA_Y - 0.06, z: z + LA_ORIGIN.z }); laFace(Math.PI);
+    const z = laSheet(0, 1110).z, x = laBeachEdge(z) - 3.3, q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}), at = o.start === 'lineup' ? q : { x, z };
+    if (o.start === 'lineup') { LA_SURFER.out.length = 0; EXPLORE_BOUNDS.minX -= 170; }
+    Object.assign(indoorTrip.pos, { x: at.x + LA_ORIGIN.x, y: LA_SEA_Y - 0.06, z: at.z + LA_ORIGIN.z }); laFace(Math.PI);
+    await wait(300); fcamView.trail.length = 0; fcamSnapToTarget(at.x + LA_ORIGIN.x, LA_SEA_Y + 1.6, at.z + LA_ORIGIN.z, 7, 0.24);
     await wait(2500);
     window.__log = []; window.__t0 = performance.now(); const L = {};
     const up = renderWorld; renderWorld = function () {
@@ -34,7 +36,6 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     (async () => {
       setCarriedObject(laSurfboardModel(), 0); await laWait(900);
       const ride = await laBoardOnWater(); window.__board = ride; 
-      if (o.start === 'lineup') { const q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}); ride.position.x = q.x + LA_ORIGIN.x; ride.position.z = q.z + LA_ORIGIN.z; ride.userData.go(); Object.assign(indoorTrip.pos, { x: ride.position.x + 1, z: ride.position.z }); LA_SURFER.out.length = 0; await laWait(100); fcamSnapToTarget(ride.position.x, LA_SEA_Y + 1.6, ride.position.z, 8, 0.3); await laWait(500); }
       window.__tally = await laSurfSession(ride, o.waves);
     })().then(() => { window.__done = true; }, e => { window.__done = String(e.stack || e); });
   }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN });

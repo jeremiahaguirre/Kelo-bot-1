@@ -203,8 +203,8 @@ function keloHandoffDown(obj, opts) {
       // (a long tool goes down in his two fists, which stay on its handle all the way: js/longtools.js)
       let lie = null;
       if (!opts.to && long && typeof keloLongLie === 'function' && obj.parent === keloGroup && !keloHandoffTripPose()) {
-        const p = keloGroup.localToWorld(new THREE.Vector3(0, 0, 0.6));
-        lie = keloLongLie(obj, 0.6, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : keloHandoffFloorY()) - keloGroup.position.y);
+        const ahead = keloLongFlat(obj) ? 0.95 : 0.6, p = keloGroup.localToWorld(new THREE.Vector3(0, 0, ahead));   // (a surfboard: its rail clear of his toes)
+        lie = keloLongLie(obj, ahead, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : keloHandoffFloorY()) - keloGroup.position.y);
       }
       if (lie) keloLong.lie = lie;
       const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);

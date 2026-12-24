@@ -148,6 +148,8 @@ function keloLongShape(obj) {
       const eg = cuts.filter(c => fromHead(c) < 0.25).sort((x, y) => y.w - x.w)[0];
       if (eg && kind === 'axe') { const o = eg.side - pt(head ? (1 - eg.f) * len : eg.f * len).getComponent(side); if (Math.abs(o) > eg.w * 0.12) edge = Math.sign(o * toward.clone().cross(top).getComponent(side)); }
       const S = { key, len, pt, headW, edge, wide: kind === 'bar' ? size[side] : 0, wideAt: d => (cuts.length ? cuts.reduce((a, c) => (Math.abs(fromHead(c) - d / len) < Math.abs(fromHead(a) - d / len) ? c : a)).w : size[side]), thick: Math.min(c2.w, c2.h), ax, under,
+        // (a surfboard is bowed from nose to tail: how far its middle is off that straight line there, not where its fins are)
+        bowAt: d => { const q = cuts.filter(c => c.h < Math.min(c2.w, c2.h) * 1.25), x = d / len; if (!q.length) return 0; let a = null, b = null; for (const c of q) { const f = fromHead(c); if (f <= x && (!a || f > fromHead(a))) a = c; if (f >= x && (!b || f < fromHead(b))) b = c; } const y = c => c.up - pt(fromHead(c) * len).getComponent(up); return !a ? y(b) : !b ? y(a) : a === b ? y(a) : y(a) + (y(b) - y(a)) * (x - fromHead(a)) / (fromHead(b) - fromHead(a)); },
         // turns the model so its head points along +y and its top faces +z
         toFrame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(toward.clone().cross(top), toward, top)).invert() };
       return (u.longShape = S);
@@ -208,6 +210,7 @@ function keloLongUnderRoof() { return keloLongIndoors() && !(typeof laTrip !== '
 // armpit, his palm flat on its outer face and his elbow out round it; his other arm swings free. How far out it hangs goes by how wide he is there
 // (his skin): the widest of his chest and hips, his arms left out
 const KELO_ARM_CARRY = { rail: 0.27, hand: -0.22, gap: 0.05, nose: 0.05, fade: 1.7 };   // (its upper rail so far under his shoulder; his palm so far under its middle, so above it: lower down his arm is stretched and goes through it; gap: between it and his side)
+const KELO_PALM_HALF = 0.045;   // (his hand is so thick to either side of the middle of his palm, u: what he holds between his palms begins there)
 const keloLongRibsOf = { skin: null, n: 0, x: 0.3 };
 function keloLongRibs() {
       const R = keloLongRibsOf, skin = typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : '';
@@ -255,7 +258,7 @@ function keloLongPose(obj, dt) {
         const E = G.lie;
         _klM.copy(keloGroup.matrixWorld).invert().multiply(E.M);
         G.R.copy(E.R).applyMatrix4(_klM); _klA.copy(E.A).transformDirection(_klM);
-        G.q.setFromRotationMatrix(_klM).multiply(E.q); G.d = E.d; sep = E.sep;
+        G.q.setFromRotationMatrix(_klM).multiply(E.q); G.d = E.d; sep = E.sep; inward = E.rail || 0;   // (a surfboard: his palms on its rail toward him)
       } else if (st === 'swing') {
         // near the end of the handle, as the clip swings it
         const cv = keloClipValue;
@@ -314,9 +317,9 @@ function keloLongPose(obj, dt) {
         keloLongTurn(_klA, _klN.set(0, 0, -1), S, G.q);
       } else if (arm) {
         const C = KELO_ARM_CARRY, w = S.wide * sc;
-        _klA.set(0, -C.nose, -1).normalize(); sep = 0.3; inward = -C.hand; G.d = len * 0.48; G.inside = 0;
+        _klA.set(0, -C.nose, -1).normalize(); sep = 0.3; inward = C.hand; G.d = len * 0.48; G.inside = 0;
         G.R.set(keloLongRibs() + C.gap + S.thick * sc / 2, KELO_SHOULDER.y - C.rail - w / 2 - C.hand, 0.04);
-        keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);
+        keloLongTurn(_klA, _klN.set(-1, 0, 0), S, G.q);   // (turned as before him: only its nose goes over)
       } else if (kind === 'bar') {
         // two fists on it in front of him, its low end by his leg, its top leaning out ahead: as slim as he is, and as far
         // over as it takes to go under a door's head
@@ -330,8 +333,9 @@ function keloLongPose(obj, dt) {
         G.R.set(-0.09 * B, 1.55 * B, 0.51 * B);
         G.d = Math.max(0.35, Math.min(len * 0.7, (G.R.y - (board ? 0.3 : 0.12) - Math.max(0, G.ground)) / -_klA.y));
         if (board) { G.d += (0.3 - G.d) * G.inside; G.R.y -= 0.15 * B * G.inside; G.R.z += 0.06 * B * G.inside; }
-        keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg)
+        keloLongTurn(_klA, _klN.set(board ? -1 : 1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg. A surfboard's deck to his other side: so it only tips over sideways to lie before him with its deck up, never round through him)
         inward = Math.max(0, (board ? S.wideAt((G.d + sep / 2) / sc) : S.wide) * sc / 2 - (board ? 0.17 - 0.13 * G.inside : 0.17) * B);   // (a wide board: nearer the edge toward him, so that edge is clear of his chest)
+        if (board) inward = -inward;
       } else {
         // slanted across his front, low on his left: narrow enough for a doorway. A shovel's or an axe's head is down; a
         // rake's or another wide one, and a rod, is up, clear of the snow and his shins
@@ -358,13 +362,18 @@ function keloLongPose(obj, dt) {
       // something thick (a pair of skis) is held between his palms, not through them
       // (so is a rolled rug or a surfboard; from the ground, where he takes it by its edge, his palms come round it in time)
       const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
-      const half = kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : kind === 'bar' ? ease(G.half, fat) : 0;
+      const board = keloLongFlat(obj), go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
+      // (a surfboard: from its rail his palms part first, then come in over its two faces; and out to the rail before they meet: never through it)
+      const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) : fat;
+      const half = board ? go(G.half, flat, 0.9) : kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : kind === 'bar' ? ease(G.half, fat) : 0;
       if (half > 0.03) {
         if (kind === 'skis') keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);
         else _klN.set(0, 0, 1).applyQuaternion(_klQ.copy(S.toFrame).invert()).applyQuaternion(G.q);
-        G.R.addScaledVector(_klN, half); G.L.addScaledVector(_klN, -half);
+        G.R.addScaledVector(_klN, half * face); G.L.addScaledVector(_klN, -half * face - (board ? 0.035 * face : 0));   // (his left comes to a surfboard at a slant: its fingertips are on the face, not in it)
       }
-      G.half = half; G.inward = ease(G.inward, inward);
+      G.bow = board ? S.bowAt(G.d / sc) * sc : 0;
+      if (board) G.L.addScaledVector(_klN.set(0, 0, 1).applyQuaternion(_klQ.copy(S.toFrame).invert()).applyQuaternion(G.q), S.bowAt((G.d + sep) / sc) * sc - G.bow);
+      G.half = half; G.face = face; G.inward = board ? (st !== 'lie' && Math.abs(G.inward) > rail - 0.005 && (half < flat - 0.01 || G.was === 'lie' && G.fade < 0.72) ? G.inward : go(G.inward, inward, 1.1)) : ease(G.inward, inward);
       G.fade = Math.min(1, G.fade + dt / G.fadeS);
       if (G.fade < 1) {
         const k = smoothstep(G.fade), R1 = _klR1.copy(G.R), q1 = _klQ4.copy(G.q), d1 = G.d;
@@ -401,6 +410,12 @@ function keloLongPose(obj, dt) {
           }
         }
       } else G.over = NaN;
+      // (a surfboard, wide as he is, turned over before him: as far out as it takes to pass his knees, chest and helmet as they are now)
+      if (board) {
+        const turning = G.fade < 1 && !arm && G.was !== 'arm' && (st === 'lie' || G.was === 'lie'), room = turning ? keloLongRoom(obj, S, half) * (st === 'lie' ? 1 - smoothstep((G.fade - 0.75) / 0.25) : 1) : 0;
+        G.out = first || !Number.isFinite(G.out) ? 0 : room > G.out ? Math.min(room, G.out + 3.2 * dt) : Math.max(room, G.out - 1.4 * dt);
+        G.R.z += G.out; G.L.z += G.out;
+      }
       // (his elbow out round it, js/kelo-ik.js; his other hand lets go of it as it goes to his side, and is back on it as it stands before him)
       G.arm = arm ? Math.min(1, G.fade * 3) : G.was === 'arm' && G.fade < 1 ? 1 - smoothstep((G.fade - 0.6) / 0.4) : 0;
       G.oneHand = arm || G.was === 'arm' && G.fade < 0.7;
@@ -417,6 +432,21 @@ function keloLongPose(obj, dt) {
         G.ground = Math.max(-0.7, Math.min(KELO_LONG_OVER, first ? gap : Math.max(g0 - most, Math.min(g0 + most, dampTo(g0, gap, keloLongIndoors() ? (gap > g0 ? 20 : 2.5) : 12, dt)))));
       } else G.ground = dampTo(G.ground, 0, 8, dt);
       return true;
+    }
+// How far out ahead a wide board must go from where it is just now to be clear of him: his feet, knees, hips, chest and helmet as balls, the board a slab
+const _klBalls = [[() => keloHead, 0.3, 0.37], [() => keloLeftKnee, 0, 0.14], [() => keloRightKnee, 0, 0.14], [() => keloLeftKnee, -0.22, 0.14], [() => keloRightKnee, -0.22, 0.14], [() => keloLeftFoot, 0, 0.15], [() => keloRightFoot, 0, 0.15], [() => keloBody, 0.05, 0.2], [() => keloBody, 0.5, 0.24], [() => keloLeftArm, 0, 0.12], [() => keloRightArm, 0, 0.12]];
+function keloLongRoom(obj, S, half) {
+      const G = keloLong, sc = obj.scale.x, len = S.len * sc, F = _klQ.copy(S.toFrame).invert().premultiply(G.q), W = _klT.set(1, 0, 0).applyQuaternion(F), N = _klN.set(0, 0, 1).applyQuaternion(F), t = S.thick * sc / 2;
+      const c = _klP.copy(G.R).addScaledVector(W, G.inward || 0).addScaledVector(N, -half * (G.face || 1) - (G.bow || 0)), inv = _klM.copy(keloGroup.matrixWorld).invert(); let out = 0;
+      for (const [of, up, r] of _klBalls) {
+        const p = of().localToWorld(_klPl.set(0, up, 0)).applyMatrix4(inv).sub(c);
+        const a = p.dot(G.A), w = p.dot(W), n = p.dot(N), along = -a + G.d, side = S.wideAt(Math.max(0, Math.min(len, along)) / sc) * sc / 2;   // (along: from its head)
+        for (; out < 0.6; out += 0.02) {
+          const da = Math.max(0, -(along + G.A.z * out), along + G.A.z * out - len), dw = Math.max(0, Math.abs(w - W.z * out) - side), dn = Math.max(0, Math.abs(n - N.z * out) - t);
+          if (da * da + dw * dw + dn * dn > r * r) break;
+        }
+      }
+      return out;
     }
 // How low it reaches, in his own frame, with his right hand at R, turned by q, d units from its head: its head as wide and
 // as deep as it is, whichever way it is turned
@@ -449,6 +479,7 @@ function keloLongLie(obj, ahead, y) {
       const grip = keloLongPoint(obj, L.d, new THREE.Vector3()).applyQuaternion(q);
       L.R.y = y + grip.y - box.min.y;
       L.at = L.R.clone().sub(grip);                 // where its own middle point goes
+      keloLongRail(obj, S, L);
       return L;
     }
 // The same for one that lies there already, in front of him: null when it lies the wrong way round for his hands
@@ -460,7 +491,17 @@ function keloLongLies(obj) {
       const at = d => keloGroup.worldToLocal(obj.localToWorld(S.pt(d / sc).clone())), a = at(0), b = at(len), A = a.clone().sub(b).normalize();
       if (A.x * side < 0.7) return null;
       const d = Math.max(0.35, Math.min(len - 0.35, a.x / A.x)) - side * 0.15;
-      return { A, d, sep: -side * 0.3, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) };
+      return keloLongRail(obj, S, { A, d, sep: -side * 0.3, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) });
+    }
+// A surfboard: long, and wide as he is
+function keloLongFlat(obj) { if (keloLongKind(obj) !== 'bar') return false; const S = keloLongShape(obj); return Boolean(S) && S.wide * obj.scale.x > 0.6; }
+// Something wide and flat, a surfboard, is taken by its rail that is nearer him, not by its middle: L.rail, how far from its middle that is
+function keloLongRail(obj, S, L) {
+      const sc = obj.scale.x; if (!keloLongFlat(obj)) return L;
+      _klW.set(1, 0, 0).applyQuaternion(_klQ.copy(S.toFrame).invert().premultiply(L.q));
+      L.rail = (S.wideAt((L.d + L.sep / 2) / sc) * sc / 2 + KELO_PALM_HALF) * Math.sign(_klW.z);
+      L.R.addScaledVector(_klW, -L.rail);
+      return L;
     }
 // Stood upright the way he carries it (a rake's head up, a shovel's down), so it is not turned end over end as he takes
 // it off a belt or puts it on one: its turn in his own frame, how far its lowest
@@ -498,7 +539,7 @@ function keloLongStands(obj) {
 // His fists closed on it where it lies: from here on it goes with them
 function keloLongTaken(obj, L) {
       const G = keloLong;
-      G.obj = obj; G.state = 'lie'; G.lie = null; G.fade = 1; G.ground = 0; G.y0 = 1e9; G.half = 0; G.inward = 0;
+      G.obj = obj; G.state = 'lie'; G.lie = null; G.fade = 1; G.ground = 0; G.y0 = 1e9; G.half = 0; G.inward = L.rail || 0;
       G.R.copy(L.R); G.L.copy(L.R).addScaledVector(L.A, L.sep); G.A.copy(L.A); G.q.copy(L.q); G.d = L.d; G.sep = L.sep;
       const foot = Math.abs(L.A.y) > 0.8 ? L.R.y - (L.A.y < 0 ? L.d : keloLongShape(obj).len * obj.scale.x - L.d) : 0;
       G.over = foot > 0.3 ? foot : NaN;             // (stood on a belt or a table: up off it first)
@@ -605,7 +646,7 @@ function keloLongHold(riding) {
       keloLongPoint(obj, G.d, _klW);
       if (jack) _klW.x -= 0.3 * obj.scale.x;
       _klW.applyQuaternion(obj.quaternion);
-      if (G.half > 0.03 || G.inward) _klW.add(_klN.set(-G.inward, 0, G.half > 0.03 ? G.half : 0).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
+      if (G.half > 0.03 || G.inward) _klW.add(_klN.set(-G.inward, 0, (G.half > 0.03 ? G.half * (G.face || 1) : 0) + (G.bow || 0)).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
       obj.position.copy(_klP).sub(_klW);
       return true;
     }

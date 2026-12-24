@@ -1,7 +1,7 @@
 // He is solid, all through a surf (js/lacoast.js laRentSurfboard): every second frame his whole drawn body against the board, triangles for triangles, and his body and
 // the board against all that is drawn round him (the hut, its rack and counter, the things of the beach, the pier). No kind left out: what may touch has a depth of its own.
 //   npm run build:site && node scripts/la-surf-solid.cjs <siteDir> [out.json]     SKIN=classic PART=all|shop|sand|water  FORCE=ride|fall|fall:side.. WAVES=1 SKILL=5
-// shop: from the counter with the board out of the door (and in again); sand: the way down, waxing, up again, shaking dry; water: lying down on it, a wave, a fall and back on, off it again
+// lift: only laid on the sand and taken up again (half a minute). TRACE='hand|shin': every touch of those with the board, one a line. shop: from the counter with the board out of the door (and in again); sand: the way down, waxing, up again, shaking dry; water: lying down on it, a wave, a fall and back on, off it again
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs'), E = process.env;
 (async () => {
   const srv = await serve(path.resolve(process.argv[2] || '_site')), { browser, page, errors } = await boot(srv, { level: 'fast', width: 320, height: 240, settle: 300, nodraw: true, clock: true, seed: +(E.SEED || 5) }), t0 = Date.now();
@@ -41,7 +41,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
             if (M.box.distanceToPoint(k) < r) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (!M.box.containsPoint(v)) continue; const q = [v.x, v.y, v.z]; if (!S.inside(M.T, q)) continue; const d = S.nearest(M.T, q, q, 0.4 / sc) * sc / U * 100; if (!(deep[part] && deep[part][0] >= d)) deep[part] = [d, (o.name || (o.material && o.material.name) || '').slice(0, 30)]; } }
           for (const c of o.children) go(c, part);
         })(keloGroup, 'trunk');
-        for (const k in deep) note('the board', k, deep[k][0], deep[k][1]);
+        for (const k in deep) { note('the board', k, deep[k][0], deep[k][1]); if (window.__trace) (window.__tr = window.__tr || []).push(`${(performance.now() / 1000).toFixed(2)} ${state.moodTitle.slice(0, 12)} ${k} ${deep[k][0].toFixed(1)}`); }
       }
       // the things round him: his trunk, limbs, forearms with the hands, head; and the board
       if (!at || at.distanceTo(p) > 0.8) { at = p.clone(); scene.updateMatrixWorld(); items = S.gather(p.x, p.z, 3.4).filter(it => !(it.o.userData.solidGround || /ground|sand|terrain|floor|promenade|street|road|walk|swash|foam|patch|leash|wax|spray|fan/i.test(it.name)) && !(function mine(o) { for (; o; o = o.parent) if (o === keloGroup || o === isB || o === carriedObject) return true; return false; })(it.o)); }
@@ -56,7 +56,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
     // (the board while it lies on the sand or the water)
     const on = laBoardOnWater; laBoardOnWater = async function () { window.__lying = carriedObject; return on.apply(this, arguments); }; const set = setCarriedObject; setCarriedObject = function (o) { if (o) window.__lying = null; return set.apply(this, arguments); };
   });
-  const part = E.PART || 'all';
+  const part = E.PART || 'all'; if (E.TRACE) await page.evaluate(() => { window.__trace = true; });
   await page.evaluate(async ({ part, waves }) => {
     window.__done = 0; window.__on = true; const fin = p => p.then(() => { window.__done = 1; }, e => { window.__done = String(e.stack || e); }), z = laSheet(0, 1100).z, edge = laBeachEdge(z);
     const put = (x, y) => { Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y, z: z + LA_ORIGIN.z }); laFace(Math.PI); };
@@ -64,6 +64,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
     window.__warp = true;
     if (part === 'all') return void fin((async () => { laJobLeft = () => 0; await laRentSurfboard(laWorld); })());
     if (part === 'water') { put(edge - 3.3, LA_SEA_Y - 0.06); await hold(); window.__warp = true; return void fin((async () => { const g = await laBoardOnWater(); await laSurfSession(g, waves); await laWait(500); const b = g.userData.board; setCarriedObject(b, 0, { lies: true }); await keloHandoffSettled(); await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }]); })()); }
+    if (part === 'lift') { put(edge + 24, laGroundLocal(edge + 24, z)); await hold(); window.__warp = true; return void fin((async () => { state.moodTitle = 'Laying it down'; const g = await laBoardOnWater(); state.moodTitle = 'Standing by it'; await laWait(400); state.moodTitle = 'Taking it up'; setCarriedObject(g.userData.board, 0, { lies: true }); await keloHandoffSettled(); await laWait(1200); })()); }
     if (part === 'sand') { put(edge + 24, laGroundLocal(edge + 24, z)); await hold(); window.__warp = true; return void fin((async () => { const tuck = async on => { carriedObject.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); }, go = (a, b) => laWalkLocal([...laSandWay(edge + a, edge + b, z), { x: edge + b, z, y: laGroundLocal(edge + b, z) }]); await tuck(true); state.moodTitle = 'Down the sand'; await go(24, 12); await tuck(false); await laWaxBoard(); await tuck(true); await go(12, 2); await tuck(false); await tuck(true); await go(2, 12); await tuck(false); await laShakeDry(); })()); }
     // the shop: in by its door, the board off the rack, out, and in again and the board back
     const s = laWorld.shops.pacificSurf, d = laShopToLocal(s, s.door.x, s.door.z + 2.6); Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, y: LA_CURB, z: d.z + LA_ORIGIN.z }); laGoTo = async () => true; keloEveryFrame(() => { if (walletBalance() < 100 && !laLifeNow.errand) laLifeNow.errand = { id: 'station', resolve() {} }; });   // (paid, and out of the door he is asked for elsewhere: he brings it back)
@@ -72,6 +73,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
   for (;;) { const s = await page.evaluate(async () => { await __frames(30); return window.__done; }); if (s) { if (s !== 1) console.log(s); break; } if (Date.now() - t0 > (E.MAX || 900) * 1000) { console.log('stopped after', E.MAX || 900, 's'); break; } }
   const out = await page.evaluate(() => [...__hits].map(([k, h]) => ({ k, ...h })).sort((a, b) => b.cm - a.cm));
   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));
+  if (E.TRACE) console.log((await page.evaluate(() => window.__tr || [])).filter(l => new RegExp(E.TRACE).test(l)).join('\n'));
   // what may touch the board, cm deep at the most
   const may = { hand: 2, foot: 2, trunk: 2, thigh: 2, shin: 2 };
   console.log(E.SKIN || 'classic', part, out.length, 'touches; over 1 cm:'); for (const h of out.filter(h => h.cm > 1).slice(0, +(E.TOP || 40))) console.log(`  ${h.cm.toFixed(1)} cm ${h.cm > (/in the board/.test(h.k) ? may[h.k.split(' | ')[1].replace(' in the board', '')] || 1 : 3) ? '!' : ' '} ${h.n}x ${h.k} (${h.at}) t ${h.t}`);

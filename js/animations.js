@@ -347,7 +347,7 @@ function finishKeloPose(t) {
         keloLeftElbow.rotation.x = keloRightElbow.rotation.x = -1.05;
         keloLeftHand.rotation.set(0.08, -0.18, 0);
         keloRightHand.rotation.set(0.08, 0.18, 0);
-        const grip = size.x > 0.45 ? 0.65 : 0.8;
+        const grip = typeof keloLongFlat === 'function' && keloLongFlat(carriedObject) ? 0.04 : size.x > 0.45 ? 0.65 : 0.8;   // (a surfboard lies on his open palms: no fist closes into it)
         keloLeftHand.userData.grip = keloRightHand.userData.grip = grip;
       }
 

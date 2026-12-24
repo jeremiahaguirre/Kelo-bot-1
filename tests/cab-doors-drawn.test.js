@@ -28,3 +28,13 @@ it('the tanks\' aluminium stays satin aluminium when the truck gets its look (js
     const g = new THREE.Group(), a = hvMat('alu'), b = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.3, metalness: 0.9 }); [a, b].forEach(m => g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m))); applyMaterialLook(g, 'A heavy wrecker tow truck'); JSON.stringify([a.userData.material, a.roughness, b.userData.material, b.roughness]); }`));
   assert.equal(r[0], 'aluminium'); assert.ok(1 / (Math.PI * r[1] ** 4) < 3.2, 'roughness ' + r[1]); assert.deepEqual(r.slice(2), ['steel', 0.32]);
 });
+
+// The marks of the cab drawn in code stayed on when the file came: his left forearm lay in the file's gear lever and rim for as long as he sat (3.30 s of a short drive), 0.47 s of the way out
+it('the low-loader: once its file is on, the file\'s own wheel, seat and marks count, not those of the drawn cab', async () => {
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), b = fs.readFileSync(path.join(__dirname, '../assets/models/vehicles/lowloader.glb'));
+  const g = await new Promise((ok, no) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', ok, no)), ctx = world(); loadScript(ctx, 'js/vehicleglb.js'); ctx.__g = g.scene;
+  const r = JSON.parse(await runInCtx(ctx, `(async () => { miniature = (g, d) => { const mini = new THREE.Group(), w = new THREE.Group(); mini.add(g); w.add(mini); Object.assign(w.userData, { fullSize: true, mini }, d); return w; };
+    const w = lowloaderModel(), m = new THREE.Group(); m.add(w); Object.assign(m.userData, { cabDrawn: w.userData.cabDrawn, anchors: w.userData.anchors, keloCab: {} });
+    const was = m.userData.cabDrawn; await vglbApply(w, 'lowloader.glb', __g); return JSON.stringify({ was, now: m.userData.cabDrawn || null, own: w.userData.cabDrawn || null, kept: Boolean(m.userData.keloCab), wheel: Boolean(m.userData.controls && m.userData.controls.steering), file: m.userData.glbModel || null }); })()`));
+  assert.deepEqual(r, { was: 'lowloader', now: null, own: null, kept: false, wheel: true, file: 'lowloader.glb' });
+});

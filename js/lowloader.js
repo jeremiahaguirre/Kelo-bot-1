@@ -159,7 +159,7 @@ function lowloaderModel() {
       trailer.add(chains);
       root.add(trailer);
       return miniature(root, { seat: HV_SEAT(1.0, 2.03, -0.5), door: tdoor, doorHinge: 'front', trailer, deck_ext1: e1, deck_ext2: e2, trailerAxles, ramps, cable, chains, lowloader: true,
-        cabDrawn: 'lowloader', anchors: hvCabMarks(1.0, 2.03, -0.5, 1.5, [[1.15, 0.615], [1.15, 1.015]], 0.55) });
+        cabDrawn: 'lowloader', cabFile: true, anchors: hvCabMarks(1.0, 2.03, -0.5, 1.5, [[1.15, 0.615], [1.15, 1.015]], 0.55) });
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab ---------------

@@ -17,11 +17,15 @@ const [A, B, LEVEL = 'balanced', STEPS = '16'] = process.argv.slice(2);
       // (along the sand looking out over the surf, then beside the pier looking back at it)
       const u = k / n, sand = u < 0.7, a = sand ? at(-20 + 170 * u / 0.7, -14) : at(265, -20 + 160 * (u - 0.7)), b = sand ? at(30 + 60 * u, 70) : at(60, 60);
       camera.position.set(a[0], sand ? 2.6 : 5, a[1]); camera.lookAt(b[0], 0, b[1]); camera.updateMatrixWorld(true);
-      window.__nodraw = false; D = T = 0; const gl = renderer.getContext(), px = new Uint8Array(4), t0 = performance.now();
+      window.__nodraw = Boolean(window.__nodrawStep); D = T = 0; const gl = renderer.getContext(), px = new Uint8Array(4), t0 = performance.now();
       for (const f of ticks) try { f(1000 + k * 0.7, 1 / 30); } catch (e) {}
       const t1 = performance.now(); RW(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       return [performance.now() - t0, D, T, t1 - t0];
     };
+    // (each page the same number of frames on the beach first, undrawn: what is joined and made ready there is, in all of them alike)
+    window.__nodraw = true; const p0 = at(60, -14); let f = 0, last = '', same = 0;
+    renderWorld = function () { camera.position.set(p0[0], 2.6, p0[1]); camera.updateMatrixWorld(true); f++; return RW.apply(this, arguments); };
+    for (let i = 0; i < 900 && (f < 300 || same < 12); i++) { await wait(100); window.__nodrawStep = true; __step(5, 16); window.__nodrawStep = false; window.__nodraw = true; const c = [D, Math.round(T / 2000)].join(); same = c === last ? same + 1 : 0; last = c; }
     window.requestAnimationFrame = () => 0; await wait(300);
   });
   // (TRY=<js>: done to the third page first, to see what a part of it costs)

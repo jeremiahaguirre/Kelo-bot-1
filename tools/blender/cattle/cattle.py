@@ -19,7 +19,7 @@ BREED = {
     'dairy': dict(
         trunk=[(-.865, 1.13, 1.05, .93, .085, 1.9, 2.0), (-.80, 1.205, 1.05, .84, .15, 1.75, 2.0), (-.66, 1.225, 1.04, .74, .185, 1.7, 2.0), (-.47, 1.215, 1.00, .625, .215, 1.75, 2.1), (-.30, 1.205, .93, .555, .262, 1.75, 2.15),
                (-.08, 1.20, .885, .515, .298, 1.72, 2.15), (.14, 1.205, .885, .525, .28, 1.7, 2.1), (.32, 1.225, .90, .56, .235, 1.62, 2.0), (.46, 1.24, .92, .585, .19, 1.55, 2.0), (.60, 1.18, .92, .62, .15, 1.7, 2.0), (.69, 1.09, .90, .72, .10, 2.0, 2.0)],
-        neck=[(.42, 1.01, .20, .29, .135), (.60, 1.035, .178, .275, .116), (.76, 1.085, .152, .225, .092), (.90, 1.155, .130, .165, .078), (1.00, 1.215, .105, .125, .074), (1.05, 1.245, .08, .095, .064)],
+        neck=[(.42, 1.01, .20, .29, .135), (.60, 1.035, .178, .275, .116), (.76, 1.085, .152, .225, .092), (.90, 1.150, .125, .165, .076), (.98, 1.195, .095, .125, .068), (1.03, 1.215, .065, .095, .054)],
         poll=(1.035, 1.315), headAng=-52, headL=.475, headW=1.0, headD=1.0,
         hook=(-.445, 1.135, .205, .040), pin=(-.835, 1.095, .095, .032), muscle=.0, legR=1.0, udder=1.0, dewlap=.0,
         F=[(.47, .93, .165), (.415, .665, .165), (.455, .375, .140), (.448, .125, .135), (.485, .0, .135)],
@@ -78,7 +78,7 @@ class Cow:
             a_, b_, c_ = st(nb[0][0] - .10, nb[0][0] + .12), st(nb[1][0] - .10, nb[1][0] + .12), st(nb[2][0] - .02, nb[2][0] + .12)
             w[..., B['chest']] = 1 - a_; w[..., B['neck1']] = a_ * (1 - b_); w[..., B['neck2']] = b_ * (1 - c_) * a_; w[..., B['head']] = a_ * b_ * c_; return w
         L, W, Dp = D['headL'], D['headW'], D['headD']
-        S = np.array([(0, .046, .075, .066), (.12, .056, .125, .084), (.30, .055, .152, .096), (.42, .047, .144, .089), (.58, .043, .118, .074), (.76, .044, .094, .066), (.88, .048, .084, .073), (.96, .043, .072, .070), (1.0, .036, .060, .060)], np.float32)
+        S = np.array([(0, .030, .075, .050), (.12, .047, .125, .074), (.30, .053, .152, .096), (.42, .047, .144, .089), (.58, .043, .118, .074), (.76, .044, .094, .066), (.88, .048, .084, .073), (.96, .043, .072, .070), (1.0, .036, .060, .060)], np.float32)
         def skull(p):
             q = p - s.h0; t = q @ s.hx / L; v = q @ s.hu; c = [pchip(t, S[:, 0], S[:, k]) for k in (1, 2, 3)]
             return ringd(p[..., 2], v, c[0] * Dp, c[1] * Dp, c[2] * W, 2.5, 2.1, np.maximum(np.maximum(-t, t - 1), 0) * L) * .94
@@ -92,12 +92,12 @@ class Cow:
         def hw(p):
             q = p - s.h0; t = q @ s.hx / L; v = q @ s.hu; w = np.zeros(p.shape[:-1] + (len(BONES),), np.float32); j = np.clip((-v - .035 - .03 * (t < .5)) / .03, 0, 1) * np.clip((t - .22) / .25, 0, 1); w[..., B['jaw']] = j; w[..., B['head']] = 1 - j; return w
         add(skull, .035, hw); add(lambda p: ell(p, at(.27, -.082, .066), (.075, .06, .026), D['headAng'] + 12), .035, 'head'); add(lambda p: ell(p, at(.335, .018, .084), (.040, .030, .024), D['headAng']), .024, 'head')
-        add(lambda p: ell(p, at(.035, .022, .0), (.036, .034, .052)), .04, 'head'); add(lambda p: ell(p, at(.93, .012, .040), (.034, .026, .026), D['headAng']), .02, 'head')
+        add(lambda p: ell(p, at(.93, .012, .040), (.034, .026, .026), D['headAng']), .02, 'head')
         # bones that show through the skin: hooks, pins, the spine; the shoulder blade and its muscles
         hk, pn = D['hook'], D['pin']; add(lambda p: cone(p, (hk[0] + .02, hk[1] + .035, .06), hk[:3], .035, hk[3]), .085, 'pelvis'); add(lambda p: ell(p, pn[:3], (.045, .04, pn[3])), .06, 'pelvis')
         add(lambda p: cone(p, (-.40, D['trunk'][3][1] - .010, 0), (-.80, D['trunk'][1][1] - .008, 0), .018, .024), .05, 'pelvis')
         add(lambda p: ell(p, (.455, .955, F[0][2] - .012), (.105, .20, .052 + .03 * m), -12), .085, 'F0+chest')
-        add(lambda p: cone(p, (.60 + .04 * m, .85, F[0][2] - .02), F[1], .068 + .02 * m, .058 + .012 * m), .07, 'F0')
+        add(lambda p: cone(p, (.60 + .04 * m, .85, F[0][2] - .02), F[1], .068 + .02 * m, .058 + .012 * m), .07, 'F0+chest')
         # ribs, only just there on the Jersey
         # front leg
         e, k_, f, h = F[1], F[2], F[3], F[4]
@@ -212,16 +212,16 @@ def paint(cow, P, N):
     ao = np.zeros(len(P))
     for h, a in ((.02, .34), (.06, .33), (.14, .33)): ao += a * np.clip(cow.field((P + N * h).astype(np.float32)) / h, 0, 1)
     ao = .52 + .48 * np.clip(ao * 1.12, 0, 1)
-    if k == 'dairy': base, dark, pale, skin = srgb(0xa9713f), srgb(0x3a261b), srgb(0xd9b98e), srgb(0xd9a48c)
+    if k == 'dairy': base, dark, pale, skin = srgb(0x967350), srgb(0x2f241d), srgb(0xc3ab8a), srgb(0xc9a392)
     else: base, dark, pale, skin = srgb(0x1d1a19), srgb(0x0f0d0d), srgb(0x2a2422), srgb(0x3a2f2d)
     C = np.tile(base, (len(P), 1)); belly = ss(-N[:, 1], .15, .95) * ss(y, .95, .62) * ss(x, .62, .40); inner = ss(z, .16, .10) * ((y < .85) & (y > .45)); C = lerp(C, pale, np.clip(belly * .85 + inner * .5, 0, .9))
-    leg = ((y < .60) & ((np.abs(x - F[2][0]) < .13) | (np.abs(x - H[2][0] - .03) < .17)) & (z > .06)).astype(float); dk = leg * (.25 + .5 * ss(y, .46, .30) - .35 * ss(y, .20, .10))
-    dk = np.maximum(dk, ss(x, .55, .95) * .35 * (1 - head)); dk = np.maximum(dk, .30 * ss(y, .95, 1.20) * ss(np.abs(x - .45), .28, .05)); dk = np.maximum(dk, .22 * ss(x, -.62, -.84))
+    leg = ((y < .60) & ((np.abs(x - F[2][0]) < .13) | (np.abs(x - H[2][0] - .03) < .17)) & (z > .06)).astype(float); dk = leg * (.35 + .55 * ss(y, .52, .36) - .25 * ss(y, .20, .10))
+    dk = np.maximum(dk, ss(x, .50, .95) * .50 * (1 - head)); dk = np.maximum(dk, .26 * ss(y, .70, 1.12) * ss(np.abs(x - .47), .42, .02)); dk = np.maximum(dk, .40 * ss(x, -.50, -.84) * ss(y, .55, .8))
     eye = np.linalg.norm(P - np.array(cow.at(.345, .012, .1)) * [1, 1, 0] - np.stack([0 * z, 0 * z, np.sign(P[:, 2]) * .1 * D['headW']], 1), axis=1)
     fd = np.where(head > 0, .42 + .30 * ss(t, .45, .78) - .55 * ss(v, .02, .055) * ss(t, .62, .30) * ss(z, .07, .02) - .25 * ss(v, -.06, -.12), 0); fd = np.maximum(fd, head * .95 * ss(eye, .050, .026)); dk = np.where(head > 0, np.maximum(fd, 0), dk)
     # the muzzle: its white ring, then the bare black nose
     ring = head * ss(t, .69, .82) * ss(t, .91, .85); nose = head * ss(t + .09 * ss(v, .0, .04) * ss(z, .055, .03), .872, .915)
-    if k == 'dairy': C = lerp(C, srgb(0xe6d9c4), ring * .85); dk = dk * (1 - ring)
+    if k == 'dairy': C = lerp(C, srgb(0xd9d0c0), ring * .85); dk = dk * (1 - ring)
     lip = head * ss(np.abs(v + .038 * D['headD']), .007, .002) * ss(t, .76, .82); C = lerp(C, srgb(0x2b2524), nose); C = lerp(C, srgb(0x120e0e), np.clip(lip, 0, 1)); U[:, 0] = np.where(nose > .5, 1, U[:, 0]); dk *= 1 - nose
     nost = np.linalg.norm(np.stack([x, y, z], 1) - np.array(cow.at(.965, .010, .043)), axis=1); C = lerp(C, srgb(0x0a0707), head * ss(nost, .016, .009))
     # hooves, dew claws
@@ -233,14 +233,14 @@ def paint(cow, P, N):
     U[:, 1] = np.clip(dk, 0, 1); return C * ao[:, None], U, dark
 
 def extras(cow, m, lod):
-    D = cow.D; k = cow.kind; hair = srgb(0x7a4f30) if k == 'dairy' else srgb(0x171414); inside = srgb(0xcfa58c) if k == 'dairy' else srgb(0x2b2422); at = cow.at; info = {}
+    D = cow.D; k = cow.kind; hair = srgb(0x775a41) if k == 'dairy' else srgb(0x171414); inside = srgb(0xbf9f8a) if k == 'dairy' else srgb(0x2b2422); at = cow.at; info = {}
     nu, nv = ((9, 8), (5, 4), (2, 2))[lod]
     for sd, bn in ((-1, 'earL'), (1, 'earR')):
         root = V(*at(.09, -.008, .070)) * [1, 1, sd]; out = np.array([-.14, .02, sd * 1.0]); out /= np.linalg.norm(out); info[bn] = [float(q) for q in root]
         fw = np.array([.80, .42, .0]); fw -= out * (fw @ out); fw /= np.linalg.norm(fw); wd = np.cross(out, fw); L, Wd = .185 if k == 'dairy' else .165, .055
         def ear(u, v, back):
-            s_ = (v - .5) * 2; w = Wd * (math.sin(math.pi * min(1, .16 + .84 * u) ** .80) ** .75 if u < 1 else 0) + .003; cup = .040 * (1 - s_ * s_) * (1 - u * .55)
-            return root - out * .02 + out * (u * L + .02 * u) - fw * (cup + back * (.007 if abs(s_) < .99 else 0)) + wd * s_ * w + np.array([0, -.045 * u * u, 0])
+            s_ = (v - .5) * 2; w = Wd * (math.sin(math.pi * min(1, .13 + .87 * u) ** 1.0) ** .8 if u < 1 else 0) + .003; cup = .030 * (1 - s_ * s_) * (1 - u * .55)
+            return root - out * .02 + out * (u * L + .02 * u) - fw * (cup + back * (.010 if abs(s_) < .99 else 0)) + wd * s_ * w + np.array([0, -.045 * u * u, 0])
         for back in (0, 1):
             P, T = grid(lambda u, v: ear(u, v, back), nu, nv)
             if (sd > 0) == (back == 0): T = T[:, ::-1]

@@ -1,0 +1,37 @@
+'use strict';
+// The cattle's own bodies and how they move (js/cattle.js, tools/blender/cattle/cattle.py): real size, hooves on the ground, nothing through it.
+const { describe, it } = require('node:test'), assert = require('node:assert/strict'), k = require('./cattle-kit');
+const G = k.game(), N = Object.keys(G.CB), KINDS = { dairy: { withers: [1.20, 1.30], long: [2.05, 2.45] }, beef: { withers: [1.28, 1.38], long: [2.1, 2.55] } };
+const sprite = (kind, o = {}) => ({ id: 'a3', kind, x: 0, y: 0, z: 0, h: 0, sc: 1, lie: 0, g: 0, mode: 'stand', area: 'pen', ref: {}, ...o });
+const pose = (kind, L, K, o, n = 90) => { const s = sprite(kind, o), r = G.cattleNew(s, K), M = new Float32Array(384); for (let i = 0; i < n; i++) G.cattleMove(r, s, 1 / 30, true, M); return { P: k.skin(L, M), r, s, M }; };
+for (const kind of Object.keys(KINDS)) {
+  const glb = k.readGlb(kind), K = k.rigOf(G, kind, glb), L = glb.lods[1];
+  describe('cattle: ' + kind, () => {
+    it('is her breed\'s real size, in a small file, lighter with distance', () => {
+      const P = glb.lods[0].P; let w = 0, a = 9, b = -9, lo = 9; for (let i = 0; i < P.length; i += 3) { if (Math.abs(P[i] - 0.44) < 0.05) w = Math.max(w, P[i + 1]); a = Math.min(a, P[i]); b = Math.max(b, P[i]); lo = Math.min(lo, P[i + 1]); }
+      assert.ok(w >= KINDS[kind].withers[0] && w <= KINDS[kind].withers[1], 'withers ' + w); assert.ok(b - a >= KINDS[kind].long[0] && b - a <= KINDS[kind].long[1], 'long ' + (b - a)); assert.ok(Math.abs(lo) < 0.01, 'feet ' + lo);
+      assert.ok(glb.kb < 450, 'KB ' + glb.kb); assert.ok(glb.lods[1].T.length / 3 < 2408 && glb.lods[2].T.length / 3 < 600);
+    });
+    it('no part of her goes through the ground, standing to lying, grown or a calf', () => {
+      for (const sc of [1, 0.48]) for (let l = 0; l <= 1.001; l += 0.1) { const { P } = pose(kind, L, K, { sc, lie: Math.min(1, l), mode: l ? 'lie' : 'stand', ref: { calf: sc < 1 } }, 40); let lo = 9, at = 0; for (let i = 0; i < L.n; i++) if (P[i * 3 + 1] < lo) { lo = P[i * 3 + 1]; at = i; } assert.ok(lo > -0.035, `size ${sc} lie ${l.toFixed(1)}: ${N[k.main(L, at)]} ${lo.toFixed(3)}`); }
+    });
+    it('lying, her belly and her legs are on the straw, not over it', () => {
+      const { P } = pose(kind, L, K, { lie: 1, mode: 'lie' }); let lo = 9; for (let i = 0; i < L.n; i++) if (/loin|chest/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(Math.abs(lo) < 0.03, 'belly ' + lo);
+    });
+    it('a hoof that is down stays where it is, at every frame rate, and is drawn there', () => {
+      for (const fps of [60, 30, 12, 3]) {
+        const s = sprite(kind, { mode: 'walk' }), r = G.cattleNew(s, K), M = new Float32Array(384);
+        for (let i = 0; i < fps * 8; i++) {
+          s.x += 1.1 * 1.6 / fps; const was = r.foot.map(f => [f.x, f.z, f.w]); G.cattleMove(r, s, 1 / fps, true, M);
+          r.foot.forEach((f, j) => {
+            if (fps >= 30 && was[j][2] < 0 && f.w < 0) assert.ok(Math.hypot(f.x - was[j][0], f.z - was[j][1]) < 1e-9, 'slides');
+            const T = j < 2 ? K.toeF : K.toeH, home = s.x + T[0] * 1.6; assert.ok(Math.abs(f.x - home) < 0.42 * 1.6, `${fps} fps: a hoof ${((f.x - home) / 1.6).toFixed(2)} m off`);
+            if (f.w >= 0 || i < 5) return; const b = (G.CB[G.CATTLE_LEGS[j]] + 3) * 12, z = T[2] * (j & 1 ? 1 : -1), y = M[b + 4] * T[0] + M[b + 6] * z + M[b + 7], x = M[b] * T[0] + M[b + 2] * z + M[b + 3], q = r.q.foot[j]; assert.ok(Math.hypot(x - q.x, y - q.y) < 0.02, `${fps} fps: drawn ${Math.hypot(x - q.x, y - q.y).toFixed(3)} m off`);
+          });
+        }
+      }
+    });
+    it('grazing, her muzzle is at the grass', () => { const { P } = pose(kind, L, K, { g: 1, mode: 'graze' }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(lo > -0.03 && lo < 0.05, 'muzzle ' + lo); });
+    it('nothing jumps between lying and standing', () => { let was = null; for (let l = 0; l <= 1.0001; l += 0.01) { const M = new Float32Array(384), s = sprite(kind, { lie: Math.min(1, l) }), r = G.cattleNew(s, K); r.wh = 0.7; G.cattleMove(r, s, 0, true, M); const P = k.skin(L, M); if (was) for (let i = 0; i < L.n; i++) if (!/tail/.test(N[k.main(L, i)])) { const d = Math.hypot(P[i * 3] - was[i * 3], P[i * 3 + 1] - was[i * 3 + 1], P[i * 3 + 2] - was[i * 3 + 2]); assert.ok(d < 0.09, `${N[k.main(L, i)]} ${d.toFixed(3)} m at ${l.toFixed(2)}`); } was = P; } });
+  });
+}

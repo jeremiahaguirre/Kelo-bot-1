@@ -515,7 +515,7 @@ function farm2AnimalsFrame(now) {
         T.m.compose(T.p.set(s.x, s.y + drop, s.z), T.q, T.s.set(sc, sc, sc));
         if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.m.multiply(T.r); }
         if (own && kind !== 'hen') {
-          T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(1.1 * U * sc, 1, 0.42 * U * sc)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return;
+          T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(0.85 * U * sc, 1, 0.30 * U * sc)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return;
         }
         T.b.copy(T.m);
         const tip = kind === 'hen' ? P.tip * s.g : 0;

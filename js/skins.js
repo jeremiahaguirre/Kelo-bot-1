@@ -979,7 +979,8 @@ const KELO_SKINS = [
       const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight; if (!P) return; const h = typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : 10.15, w = R.wound = (R.wound || 0) + dt * (0.8 + run * 2.6);
       P.hourhand.rotation.z = -h / 12 * Math.PI * 2; P.minutehand.rotation.z = -(h % 1) * Math.PI * 2;
       P.wheel0.rotation.z = w; P.wheel1.rotation.z = -w * 1.4 + 0.2; P.wheel2.rotation.z = -w * 1.75; for (const [k, s] of [['L', -1], ['R', 1]]) { const c = P['cog' + k], a = c.userData.home; c.rotation.z = s * w * 0.6; c.position.set(a.x - s * 0.05 * f, a.y - 0.03 * f, a.z); c.scale.setScalar(1 - 0.14 * f); }
-      P.key.rotation.z = w * 0.7; P.key.scale.set(1 - 0.3 * f, 1 - 0.3 * f, 1 - 0.2 * f); P.pendulum.rotation.z = 0.3 * Math.sin(t * Math.PI) * (1 - 0.6 * f); P.pendulum.scale.setScalar(1 - 0.55 * R.seat); for (const [k, s] of [['L', 1], ['R', -1]]) P['gauge' + k].rotation.set((-0.5 + run * 1.3 + 0.08 * Math.sin(t * 9)) * s, 0, 0); P.hat.scale.set(1 - 0.3 * R.hat, 1 - 0.86 * R.hat, 1 - 0.3 * R.hat);
+      P.key.rotation.z = w * 0.7; P.key.scale.set(1 - 0.3 * f, 1 - 0.3 * f, 1 - 0.2 * f); P.pendulum.rotation.z = 0.3 * Math.sin(t * Math.PI) * (1 - 0.6 * f); P.pendulum.scale.setScalar(1 - 0.85 * R.seat);   // (drawn up on a seat: it hung through it)
+      for (const [k, s] of [['L', 1], ['R', -1]]) P['gauge' + k].rotation.set((-0.5 + run * 1.3 + 0.08 * Math.sin(t * 9)) * s, 0, 0); P.hat.scale.set(1 - 0.3 * R.hat, 1 - 0.86 * R.hat, 1 - 0.3 * R.hat);
     }
   },
   ...(() => {

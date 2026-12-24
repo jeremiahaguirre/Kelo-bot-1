@@ -318,7 +318,8 @@ async function tipDirtIntoPit(truck, tip3 = null) {
 
 // Things he'd happily part with: junk from digging, and second copies of the same thing
 function unwantedItem() {
-      const names = ownedItemNames();
+      // (a living animal is nobody's spare copy: a second friendly goat went into the pit, BUG-538)
+      const names = ownedItemNames().filter(n => !(typeof itemKindOf === 'function' && (itemKindOf(n) || {}).kind === 'companion'));
       const junk = state.belongings.find(b => b.category === 'junk');
       if (junk) return junk.name;
       // (spare cans, packets and boxes of things that get used up, and log stacks for lumber, are kept)

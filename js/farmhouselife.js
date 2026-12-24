@@ -8,7 +8,7 @@ const FARM_LIFE = {
   counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.05, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.76, 0.905, 0.32] },
   table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], lay: [-2.92, 3.68, -1, -0.95], put: [-3.46, 0.748, 3.2] },
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
-  bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.72, -3.16] },
+  bed: { by: [4.88, -3.68, -1, 0], at: [4.06, 0.72, -3.38] },
   gloves: { at: [1.36, 4.46], face: [-1, 0], hw: 0.18, hd: 0.165 },        // the stand by the front door his work gloves lie on
   shower: { by: [-4.8, -3.74, -1, 0], shut: [-5.86, -3.74, 1, 0], in: [-5.86, -4.0, -1, 0], tap: [-6.3, 1.14, -4.1], head: [-5.98, 2.02, -4.1], dry: { by: [-5.68, -2.0, -1, 0], at: [-6.24, 1.1, -2.0] }, door: { x: -5.412, open: -4.465, shut: -3.635, grip: 0.36, y: 1.1 } },
   desk: { by: [0.02, -3.66, 0, -1], seat: [-0.7, 0.458, -3.7], paper: [-0.53, 0.772, -4.3], rest: [-0.86, 0.785, -4.2], put: [0.02, -3.66] },
@@ -329,7 +329,7 @@ function farmLifeShowerFrame(now, dt, H) {
       L.doorK = Math.max(0, Math.min(1, L.doorK + Math.sign(L.doorTo - L.doorK) * Math.min(Math.abs(L.doorTo - L.doorK), dt / 1.4))); const z = farmLifeDoorAt(L.doorK) * U;
       if (L.door.position.z !== z) { L.door.position.set(D.x * U, foot, z); L.door.updateWorldMatrix(true, true); if (typeof solidLookAll === 'function') L.door.traverse(o => { if (o.isMesh && solid.recs.has(o)) solidLookAll(o); }); }   // (his body is told at once, as with the front door)
       if (!L.spray) { if (L.drops) L.drops.visible = false; return; }
-      const n = 110; if (!L.drops) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); L.drops = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xdcecf2, transparent: true, opacity: 0.5 })); L.drops.name = 'farmHouse:shower'; L.drops.frustumCulled = false; L.drops.userData.solidPass = 'water'; }
+      const n = 260; if (!L.drops) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); L.drops = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xeef7fa, transparent: true, opacity: 0.8 })); L.drops.name = 'farmHouse:shower'; L.drops.frustumCulled = false; L.drops.userData.solidPass = 'water'; }
       if (L.drops.parent !== H.group) H.group.add(L.drops); L.drops.visible = true; const P = L.drops.geometry.attributes.position, a = P.array, h = S.head;
       for (let i = 0; i < n; i++) { const w = i * 2.39996, q = Math.sqrt((i + 0.5) / n), f = ((now * 0.0017 + i * 0.618) % 1), e = Math.min(1, f + 0.05), at = (k, j) => { const s = q * (0.09 + 0.13 * k); a[j] = (h[0] + Math.cos(w) * s + 0.05 * k) * U; a[j + 1] = foot + (h[1] + (0.06 - h[1]) * k * k) * U; a[j + 2] = (h[2] + Math.sin(w) * s) * U; }; at(f, i * 6); at(e, i * 6 + 3); }
       P.needsUpdate = true;

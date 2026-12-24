@@ -42,6 +42,7 @@ const KELO_BASKET = { rimOver: 0.11 * 1.6, wallIn: 0.04 * 1.6, clear: 0.06 * 1.6
 // tools/blender/vehicles. He holds a bar where his shoulder is, sliding along it as he goes up: always reaching for the
 // mark, one point of a bar a metre long, his palm was up to 65 cm short of the dump truck's (BUG-142)
 const KELO_GRAB_BARS = {
+  crusher: [[0, -1.500, -0.257], [0, 0.40, 0.069]], screenplant: [[0, -1.720, -0.255], [0, 0.40, 0.059]],   // (the handrails of their ladders)
   dumptruck: [[0, -0.85, 0], [0, 0.2, 0]], mixer: [[0, -0.85, 0], [0, 0.2, 0]], graintruck: [[0, -0.6, 0], [0, 0.2, 0]],
   combine: [[0, -1.35, -0.6075], [0, 0.45, 0.2025]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
   forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
@@ -51,12 +52,15 @@ const KELO_GRAB_BARS = {
 };
 // The rail on the steps' other side, for his other hand (from the same grab mark). The big tractor's steps lean in: his one hand had
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
-const KELO_GRAB_BARS2 = { compact: [[0.56, -0.2, 0.31], [0.56, 0.13, 0.31]], tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
+const KELO_GRAB_BARS2 = { crusher: [[-0.46, -1.500, -0.257], [-0.46, 0.40, 0.069]], screenplant: [[-0.46, -1.720, -0.255], [-0.46, 0.40, 0.059]], compact: [[0.56, -0.2, 0.31], [0.56, 0.13, 0.31]], tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
 const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part of his arm's length lower than his shoulders: beside them his arms folded up, elbows out)
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
 const KELO_CAB_IN = {
+  // (the two tracked plants: off the ladder onto the service platform, round, and along it to the control stand he works from on his feet)
+  crusher: [{ hip: [-1.62, 2.26, -1.20], foot: [-1.62, 1.40, -1.18], turn: 0.3 }, { hip: [-1.26, 2.26, -1.17], foot: [-1.26, 1.40, -1.17], turn: 1 }],
+  screenplant: [{ hip: [2.05, 2.48, -1.25], foot: [2.05, 1.62, -1.23], turn: 0.3 }, { hip: [2.55, 2.48, -1.20], foot: [2.55, 1.62, -1.20], turn: 1 }],
   compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.24, 1.52, -0.32], foot: [-0.02, 0.725, -0.30], turn: 0.9 }],
   tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
   excavator: [{ hip: [0.50, 1.44, -0.92], foot: [0.50, 0.94, -0.88], turn: 0.25 }, { hip: [0.40, 1.42, -0.63], foot: [0.44, 0.94, -0.63], turn: 0.95 }],
@@ -240,7 +244,7 @@ function keloCabOf(m) {
       const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || A.door_R || A.door || null;
       C.side = sideOf && sideOf.z > C.H.z ? 1 : -1;
       // a basket with a toe hole and a rope handle: he goes over its rim (its top and the wall's face, model frame z)
-      C.basket = stand && g && C.steps.length ? { top: A[g].y + KELO_BASKET.rimOver, z: A[g].z - C.side * KELO_BASKET.wallIn } : null;
+      C.basket = stand && g && C.steps.length && !KELO_CAB_IN[drawn] ? { top: A[g].y + KELO_BASKET.rimOver, z: A[g].z - C.side * KELO_BASKET.wallIn } : null;
       // (climbing over it he faces along the wall (model x), the way nearer his standing facing, and turns to stand
       // once he is in; the hand on the toe hole's side reaches for the rope handle)
       if (C.basket) {

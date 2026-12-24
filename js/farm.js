@@ -263,7 +263,7 @@ async function farmFuelUp(v) {
       const tank = farmState().buildings.fueltank;
       const M = farmMachineSpec(v), tankL = M ? M.tankL : 400, needL = Math.round((100 - fuelLeft(v)) / 100 * tankL);
       if (tank && tank.stage === 'done' && farmStock('diesel') >= Math.min(needL, 40)) {
-        const r = farmBuildingRect('fueltank'), west = farmSite().id === 'west' ? -1 : 1, spot = { x: r.x + west * (r.hw + 5.5), z: r.z + west };   // (the row-crop tractor is 3.6 to its side: at 3.5 it circled the tank and gave up)
+        const r = farmBuildingRect('fueltank'), west = farmSite().id === 'west' ? -1 : 1, m = vehicleMeshes[v.id], S = m && typeof drvSize === 'function' ? drvSize(v, m) : null, spot = { x: r.x + west * (r.hw + Math.max(5.5, S ? 2.6 + S.len / 2 + Math.abs(S.cx || 0) : 0)), z: r.z + west };   // (the row-crop tractor is 3.6 to its side: at 3.5 it circled the tank and gave up)
         // (too empty to get there: a can from the tank by hand first, js/fueldepot.js, BUG-297)
         let canSrc = null, ride = null;
         if (state.riding !== v.id && typeof fuelReaches === 'function' && !fuelReaches(v, spot)) {

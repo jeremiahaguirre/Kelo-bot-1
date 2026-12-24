@@ -594,7 +594,7 @@ async function farmHaulHens(n, T) {
           const s = farm2V.sprites.get('hen' + i);
           if (!s) continue;
           s.x = at.x + (Math.random() - 0.5) * 0.6; s.z = run.z0 + 0.6 + Math.random() * 0.4; s.path.length = 0; s.pi = 0; s.area = 'run';
-          if (indoors) farm2SendTo(s, 'coop');
+          s.set = true; s.lift = 0; s.way = null; s.mode = 'look'; s.t = Math.random() * 3; if (indoors && !(typeof hensLive === 'function' && hensLive())) farm2SendTo(s, 'coop');
         }
         await farmPause(1500);
       }

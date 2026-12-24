@@ -183,7 +183,7 @@ function farm2BuildFences() {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
         const p = farm2RunGateAt();
-        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }] }));
+        g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }, { ...farmWorld(R.x0, (R.d0 + R.d1) / 2), r: 1.95 * FARM_U }] }));   // (none along the coop's own wall: a post stood on the hens' plank)
         g.add(farm2RunGateModel(p)); if (!(typeof FARM_GLB_FILES !== 'undefined' && farmGlbScene('coop'))) g.add(farm2CoopGearModel());   // (the drawn stand-in's own; the model has its feeder and its nests inside)
       }
       farm2Dyn(g);
@@ -356,7 +356,7 @@ function farm2Place3D() {
         if (i < n) {
           keep.add(id);
           if (!s) { const p = farm2RandIn(A[henArea], 0.4 * FARM_U); farm2V.sprites.set(id, farm2NewSprite(id, 'hen', p.x, p.z, henArea)); }
-          else if (s.area !== henArea && !s.boarded) farm2SendTo(s, henArea);
+          else if (s.area !== henArea && !s.boarded && !(typeof hensLive === 'function' && hensLive())) farm2SendTo(s, henArea);
         } else if (s && dead > 0) {
           // this hen died: it stays where it is, as one of the dead ones
           farm2V.sprites.delete(id); const did = 'deadhen' + (--dead); s.id = did; s.dead = true; s.mode = 'dead'; s.path.length = 0; farm2V.sprites.set(did, s);
@@ -545,32 +545,34 @@ function farm2AnimalsFrame(now) {
       const U = FARM_U, T = farm2Tmp, night = worldNow().isNight, A = farm2V.anim, C = T.counts, detail = farm2DetailM(lv) * U;
       C.dairy = 0; C.beef = 0; C.hen = 0;
       ['dairy', 'beef', 'hen'].forEach(k => A[k].box.makeEmpty());
+      const flock = typeof hensStep === 'function' && hensStep(dt, night);   // (the hens by themselves: js/hens.js)
       farm2V.sprites.forEach(s => {
-        const moved = farm2StepSprite(s, dt, now, lv, night);
+        if (flock && s.kind === 'hen') return; const moved = farm2StepSprite(s, dt, now, lv, night);
         if (moved > 0) s.phase += moved / ((FARM2_GAIT[s.kind] || FARM2_GAIT.dairy).stride * U * Math.max(0.5, s.sc)) * 6.283;
         if (s.ref && s.kind !== 'hen') { s.ref.x = Math.round(s.x * 10) / 10; s.ref.z = Math.round(s.z * 10) / 10; }
       });
       if (farm2V.big) farm2Separate(farm2V.big, dt);
-      farm2HensAside(dt);
+      if (!flock) farm2HensAside(dt);
       // (nudged by the others: still inside its own area, unless it is on its way somewhere)
       const Ar = farm2Areas();
       farm2V.sprites.forEach(s => {
-        if (s.dead || s.boarded || s.path.length > s.pi) return;
+        if (s.dead || s.boarded || s.path.length > s.pi || (flock && s.kind === 'hen')) return;
         const r = Ar[s.area]; if (!r) return;
         const pad = Math.min((s.kind === 'hen' ? 0.15 : 0.5) * FARM_U, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2);
         s.x = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x)); s.z = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z));
       });
       // (the cattle's own bodies, js/cattle.js, once their files are there; the drawn ones until then)
-      const own = typeof cattleBegin === 'function' && cattleBegin();
+      const own = typeof cattleBegin === 'function' && cattleBegin(), ownHens = typeof hensBegin === 'function' && hensBegin();
       farm2V.sprites.forEach(s => {
         const kind = s.kind, M = A[kind];
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
         if (kind !== 'hen' && farmInHides(s)) { s.y = farmInFloor(s.x, s.z) || s.y; return; }   // (in the shut barn: js/farminside.js)
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
-        s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
+        if (!(flock && kind === 'hen')) s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
         if (own && kind !== 'hen') cattlePut(s, dt, near, T);
+        if (ownHens && kind === 'hen') { const on = henDraw(s, dt, T), w = on ? 0.17 * U * s.rig.size : 0; T.q.setFromAxisAngle(T.up, s.h); T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(w * 1.2, 1, w * 0.75)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return; }
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;
         // body: up, heading, size; a hen tips forward to peck; a dead one lies on its side
         T.q.setFromAxisAngle(T.up, s.h);
@@ -606,7 +608,7 @@ function farm2AnimalsFrame(now) {
         M.box.expandByPoint(T.v.set(s.x, s.y, s.z));
       });
       ['dairy', 'beef', 'hen'].forEach(k => {
-        const M = A[k], n = own && k !== 'hen' ? 0 : C[k]; M.blob.count = C[k];
+        const M = A[k], n = (k === 'hen' ? ownHens : own) ? 0 : C[k]; M.blob.count = C[k];
         M.body.count = n; M.head.count = n; M.leg.count = n * M.legs;
         M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; M.leg.instanceMatrix.needsUpdate = true; M.blob.instanceMatrix.needsUpdate = true;
         if (!M.boundAt || now - M.boundAt > 1500) {
@@ -617,6 +619,7 @@ function farm2AnimalsFrame(now) {
           M.head.boundingSphere = M.body.boundingSphere; M.leg.boundingSphere = M.body.boundingSphere; M.blob.boundingSphere = M.body.boundingSphere;
         }
       });
+      if (ownHens) hensEnd();
       if (own) cattleEnd({ dairy: A.dairy.box, beef: A.beef.box });
     }
 

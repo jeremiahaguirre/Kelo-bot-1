@@ -928,7 +928,10 @@ function laCarouselHouse(W, cr, g, house, sign) {
         const T = new THREE.Group(), S = new THREE.Group(); T.userData.laKeep = S.userData.laKeep = true; T.add(turn, turnFar, turnDist); S.add(stay, stayFar, stayDist); if (turnShade) T.add(turnShade); if (stayShade) S.add(stayShade);
         T.position.set(0, -0.4, 0); cr.spin.add(T); S.position.set(cr.c.x, cr.Y, cr.c.z); g.add(S); cr.pavilion = S;
         // from LA_CAROUSEL_FAR of its middle on with flat carving and fewer sides, from LA_CAROUSEL_DIST on without what is smaller than a dot or two
+        const sight = laSightBox(g, cr.c.x, cr.Y + 7, cr.c.z, 17.4, 15, 17.4); if (typeof laOnLayers === 'function') laOnLayers(sight.box);
         let form = -1; cr.house = () => {
+          const far = camera.position.distanceTo(_laHorseAt.setFromMatrixPosition(S.matrixWorld)), hid = sight.look(far) && cr.rider === null;
+          cr.spin.visible = S.visible = sign.visible = !hid;
           const d = _laHorseCam.setFromMatrixPosition(camera.matrixWorld).distanceTo(_laHorseAt.setFromMatrixPosition(S.matrixWorld)) * LA_HORSE_LENS / camera.projectionMatrix.elements[5], f = laCarouselForm(d, form);
           if (f !== form) { form = f; forms.forEach((q, k) => q.forEach(o => { o.visible = k === f; })); }
         };
@@ -944,6 +947,30 @@ const LA_HORSE_COLOURS = [[0xf4ead6, 0x6b4a2c, 0xb3202e], [0x8a4218, 0xf0dfb8, 0
 // From further off each is one skin with its carving on pictures (carousel-horse-far.glb, tools/blender/la-vehicles/carousel_horse_far.py): the carved one within
 // LA_HORSE_NEAR of the camera and for the one he rides, the middle one to LA_HORSE_FAR, then the far one (units; [comes in, goes out again], so none flutters)
 const LA_CAROUSEL_FAR = [13, 14], LA_CAROUSEL_DIST = [37, 39];   // ([comes in, goes out again], units)
+// Far off, and behind the town: not drawn (BUG-552: from the street it is behind the studio, and was 22,000 triangles there all the same). The graphics
+// card says whether one dot of a box round it is to be seen; the answer comes a frame or two later, so the box is LA_SIGHT.wide units wider than what
+// it stands for. Nearer than LA_SIGHT.near, out of the picture, or without an answer: drawn as ever
+const LA_SIGHT = { near: 60, wide: 15 };
+function laSightBox(on, x, y, z, w, h, d) {
+      const box = new THREE.Mesh(new THREE.BoxGeometry(w + 2 * LA_SIGHT.wide, h, d + 2 * LA_SIGHT.wide), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false }));
+      const S = { box, hidden: false, asked: null, open: false, gl: null, q: null, idle: 0 };
+      box.name = 'sight'; box.position.set(x, y, z); box.renderOrder = 900; box.raycast = () => {}; box.castShadow = box.receiveShadow = false; Object.assign(box.userData, { solidPass: true, laKeep: true });
+      box.onBeforeRender = (r, sc, cam) => {
+        S.idle = 0; const gl = r.getContext(); if (S.asked || cam !== camera || !gl.beginQuery) return;
+        if (S.gl !== gl) { S.gl = gl; S.q = gl.createQuery(); }
+        gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, S.q); S.open = true;
+      };
+      box.onAfterRender = () => { if (!S.open) return; S.open = false; S.gl.endQuery(S.gl.ANY_SAMPLES_PASSED_CONSERVATIVE); S.asked = S.q; };
+      // Every frame, before it is drawn: is what it stands for hidden? d: how far off it is
+      S.look = d => {
+        if (S.asked && S.gl.isContextLost()) { S.asked = null; S.gl = null; S.hidden = false; }
+        if (S.asked && S.gl.getQueryParameter(S.asked, S.gl.QUERY_RESULT_AVAILABLE)) { S.hidden = !S.gl.getQueryParameter(S.asked, S.gl.QUERY_RESULT); S.asked = null; }
+        box.visible = d > LA_SIGHT.near;
+        if (!box.visible || ++S.idle > 2) S.hidden = false;   // (close by, or the box was not in the picture: as it turns into it all of it is there)
+        return S.hidden;
+      };
+      on.add(box); return S;
+    }
 function laCarouselForm(d, was) { return d > LA_CAROUSEL_DIST[was === 2 ? 0 : 1] ? 2 : d > LA_CAROUSEL_FAR[was >= 1 ? 0 : 1] ? 1 : 0; }
 const LA_HORSE_NEAR = [5.5, 6], LA_HORSE_FAR = [10.6, 11.3], LA_HORSE_LENS = 1 / Math.tan(Math.PI / 8);   // (at the game camera's 45 degrees; a longer lens comes nearer)
 function laHorseLevel(d, was) { const n = LA_HORSE_NEAR[was === 0 ? 1 : 0], f = LA_HORSE_FAR[was === 2 ? 0 : 1]; return d < n ? 0 : d < f ? 1 : 2; }

@@ -206,6 +206,21 @@ const MODELS = {
     meshTop: { name: 'body_paint_red_cap', range: [2.95, 3.05] },
     headroom: { cushion: 1.83, cabTop: 2.9 }
   },
+  'wrecker.glb': {
+    builder: 'wreckerModel',
+    // js/towtruck.js wreckerModel: the wheels, the door, the wheel-lift with its sliding beam, the boom with its own, the ropes, outriggers and jacks
+    pivots: {
+      wheel_FL: [3.55, 0.55, -1.04], wheel_FR: [3.55, 0.55, 1.04], wheel_R1: [-2.25, 0.55, 0], wheel_R2: [-3.6, 0.55, 0], door: [2.9, 0, -1.22], seat: [1.95, 2.03 - 0.3 / U, -0.5],
+      lift: [-4.6, 0.75, 0], liftReach: [-4.6 - 0.2 * Math.cos(1.35), 0.75 + 0.2 * Math.sin(1.35), 0], boom: [-1.5, 2.55, 0], boomExt: [-4.2, 2.55, 0], ropes: [-1.95, 2.8, 0], lines: [-4.55, 2.68, 0], hook: [-4.55, 1.81, 0],
+      outrig_L: [-0.595, 0.72, -1.11], outrig_R: [-0.595, 0.72, 1.11], jack_L: [-0.595, 0.52, -1.11], jack_R: [-0.595, 0.52, 1.11]
+    },
+    parents: { liftReach: 'lift', boomExt: 'boom', ropes: 'boom', lines: 'boomExt', hook: 'boomExt', jack_L: 'outrig_L', jack_R: 'outrig_R' },
+    zRotations: { lift: -1.35 },
+    // a heavy integrated wrecker (Century 5130 class: a 96 in, 2.44 m wide body) on a three-axle chassis: about 10 m long, 3.75 m to its stacks, 3.2 m over the mirrors
+    size: { len: [10.1, 10.4], height: [3.6, 3.9], width: [3.1, 3.3] },
+    meshTop: { name: 'body_paint_red_cap', range: [3.15, 3.25] },
+    headroom: { cushion: 2.03, cabTop: 3.16 }
+  },
   'combine.glb': {
     builder: 'farmCombineModel',
     // js/farmmodels.js COMBINE_DIM (metres): drive wheels, the steering wheels, the unloading auger on the tank's
@@ -471,7 +486,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const at = f => html.indexOf(`src="./js/${f}"`);
     assert.ok(at('vehicleglb.js') > 0, 'vehicleglb.js is in index.html');
     ['trips.js', 'forklift.js', 'heavymodels.js', 'farmmodels.js', 'roadworks.js'].forEach(f => assert.ok(at(f) > 0 && at(f) < at('vehicleglb.js'), `${f} loads before vehicleglb.js`));
-    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8');
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/towtruck.js'), 'utf8');   // (the recovery truck's builder is loaded after it, and wrapped there)
     Object.entries(MODELS).forEach(([file, spec]) => {
       assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
     });
@@ -592,6 +607,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
   // (mark_*) sit where a real driver's body meets them: H-point, eyes, hands on the wheel, feet on the pedals
   const CABS = {
     'dumptruck.glb': { floor: 1.32, cushion: 1.83, roof: 2.9, cabX: [0.62, 2.08], halfW: 1.15, belt: 1.98, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'] },
+    // the recovery truck: the low-loader's cab, 9 cm longer; the boom's lever right of his seat
+    'wrecker.glb': { floor: 1.5, cushion: 2.03, roof: 3.06, cabX: [1.36, 2.95], halfW: 1.22, belt: 2.24, wheelR: [0.24, 0.26], pedals: ['brake', 'throttle'], hands: ['boom_grip'] },
     // John Deere S700 cab (est. from photos, no sheet): seat on the centre line, 15 in wheel on a tilting pedestal,
     // two brake pedals right of the column, the CommandPro lever at the front of the right armrest
     'combine.glb': { floor: 2.3, cushion: 2.75, roof: 3.85, cabX: [1.5, 3.1], halfW: 0.85, belt: 2.95, wheelR: [0.18, 0.2], pedals: ['brake_L', 'brake_R'], hands: ['hydro_grip'] },

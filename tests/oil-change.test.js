@@ -52,6 +52,26 @@ describe('the oil change', () => {
     assert.ok(!r.half && r.r2, 'called away at the second: the others still count as in'); assert.equal(r.all.length, 4 + 2 + 2, 'gone on with, only the two that are not out yet');
     assert.ok(r.back && r.r3 === 0 && same(r.out, O), 'and all out again'); assert.ok(r.near > 0.4, 'he has room beside what stands there: ' + r.near); assert.ok(r.step < 0.09 && r.bar < 1e-6, JSON.stringify([r.step, r.bar])); assert.ok(Math.abs(r.home[0] + 8.5) < 1e-6);
   });
+  it('from a spot that a column has rolled over meanwhile he goes back beside its handle, not into it', async () => {
+    const r = JSON.parse(await run(`(async () => { const L = HALL_LIFT_BAY.x, was = [oilRoll, indoorTrip.active, indoorTrip.pos], G = wnBuilt.hall.position, out = [];
+      indoorTrip.active = true; oilRoll = async (c, R, P) => { P.forEach(p => oilPut(R, p)); return true; };
+      try { for (const x of [-3.1, 3.1, -4.5]) { hallColumnsRoll(0); indoorTrip.pos = { x: G.x + L + x, y: 0, z: G.z + 3.6 }; const walks = []; await hallColumnsPush({ site: { group: wnBuilt.hall }, walk: async (a, b) => { walks.push([a - L, b]); } }, true); out.push(walks[walks.length - 1]); } return JSON.stringify(out); }
+      finally { [oilRoll, indoorTrip.active, indoorTrip.pos] = was; hallColumnsRoll(0); } })()`)), C = J('HALL_COLUMNS'), bar = J('HALL_COLUMN_BAR');
+    r.forEach(([x, z], i) => { assert.ok(Math.abs(x) > Math.abs(C[0][0]) + bar + 0.4, 'he ends ' + x + ' from the lane'); assert.equal(Math.sign(x), [-1, 1, -1][i]); assert.ok(Math.abs(z - 3.6) < 1e-6); });
+  });
+  it('drawn back out, he does not walk back to where he stood: one of them stands there (BUG-556)', async () => {
+    const r = JSON.parse(await run(`(async () => { const L = HALL_LIFT_BAY.x, was = [oilRoll, indoorTrip.active, indoorTrip.pos], G = wnBuilt.hall.position, last = [];
+      indoorTrip.active = true; const ends = []; oilRoll = async (c, R, P) => { P.forEach(p => oilPut(R, p)); ends.push(R.column); return true; };
+      try { hallColumnsRoll(1); indoorTrip.pos = { x: G.x + L - 3, y: 0, z: G.z + 3.6 }; const walks = []; const ok = await hallColumnsPush({ site: { group: wnBuilt.hall }, walk: async (a, b) => { walks.push([a, b]); } }, false); return JSON.stringify({ ok, rolled: ends.length, walks: walks.length }); }
+      finally { [oilRoll, indoorTrip.active, indoorTrip.pos] = was; hallColumnsRoll(0); } })()`));
+    assert.ok(r.ok); assert.equal(r.rolled, 4); assert.equal(r.walks, 4, 'one walk to each of the four, none after the last');
+  });
+  it('at the wheels of a truck on the column lifts he stands between two of them, never where one stands (BUG-557)', () => {
+    const r = J(`(() => { const out = {}, w = vehicleSizeOf, l = garageLiftFor; vehicleSizeOf = () => ({ x: 12, y: 5, z: 4 }); garageLiftFor = () => 'columns';
+      try { for (const s of ['tires', 'brakes', 'oil', 'battery']) { const v = { id: 'q1', name: 'Dump Truck', kind: 'truck', x: 0, z: 0 }, P = WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: s }); out[s] = P.stops.map(q => q.stand).filter(Boolean).map(q => [q.x - HALL_LIFT_BAY.x, q.z]); } } finally { vehicleSizeOf = w; garageLiftFor = l; } return out; })()`), C = J('HALL_COLUMNS'), bar = J('HALL_COLUMN_BAR');
+    let n = 0; for (const s in r) for (const [x, z] of r[s]) { n++; for (const [cx, cz] of C) assert.ok(Math.abs(z - cz) > 0.6 + 0.4 || Math.abs(x) > Math.abs(cx) + bar + 0.4 || Math.sign(x) !== Math.sign(cx), `${s}: he stands at ${x}, ${z}, a column at ${cx}, ${cz}`); }
+    assert.ok(n >= 8, n + ' places');
+  });
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {
     const r = J(`(() => { const K = oilKit, P = K.pan, box = o => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o, true); }, q = b => [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z];
       oilPut(P, { x: 0, z: 0, h: -Math.PI / 2 }); const o = { pan: q(box(K.M.pan)), fl: wnBuilt.hall.position.y + HALL_FLOOR_Y, on: {} };

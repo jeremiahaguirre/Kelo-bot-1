@@ -782,7 +782,8 @@ function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
       slot.baseScale = size;
       slot.mesh.position.set(x, y, z);
       slot.mesh.scale.setScalar(size * VEH_PUFF);
-      slot.mesh.material.color.setHex(color);
+      // (nothing lights a puff in the dark: by night it hung behind the truck like a lamp)
+      slot.mesh.material.color.setHex(color).multiplyScalar(1 - 0.88 * (typeof skyDarkness === 'function' ? skyDarkness() : 0));
       slot.mesh.material.opacity = 0.35;
       slot.mesh.visible = true;
     }
@@ -1018,6 +1019,8 @@ function vehSteerSlew(rs, want, dt) {
 // No springs between their frame and what they stand on: they do not squat or dive. (Nodding by 2.3 degrees as it drove off, the grader's tail, 8.7 u
 // behind its middle, came down 35 cm, to the ground, and went 66 cm into the edge of the house pad behind it, BUG-528)
 const VEH_UNSPRUNG = new Set(['grader', 'dozer', 'excavator', 'soilroller', 'tandemroller', 'paver']);
+// The Blender file a vehicle wears (on its mesh or on the model inside it), or nothing while it is still the drawn one
+function vehGlbOf(m) { if (m.userData.glbModel) return m.userData.glbModel; for (const c of m.children) if (c.userData.glbModel) return c.userData.glbModel; return ''; }
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -1054,6 +1057,11 @@ function vehicleRideFrame(now) {
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
         if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
         else rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
+        // Its lamps, from its Blender file: lit while he drives it in the dark (set when that changes, or when the file has just come)
+        if (typeof vglbLampsSet === 'function' && !m.userData.standRide) {
+          const lit = riding && isDark, file = vehGlbOf(m);
+          if (file && (rs.lampsLit !== lit || rs.lampsFile !== file)) { rs.lampsLit = lit; rs.lampsFile = file; vglbLampsSet(m, lit); }
+        }
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;

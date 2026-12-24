@@ -145,8 +145,8 @@ function henNext(s, night, away) {
       const wn = worldNow(), L = henLocal(s), inside = henIn(L.x), X = farm2State(), shut = farm2HensIndoors(), day = !night && wn.hour > 5; s.scr = 0; const R = Math.random(), far = away;
       if (s.lift > 0.1) {   // up on the bar or in the nest
         if (s.slot != null) { if (night) { s.mode = 'roost'; s.sleep = true; s.t = 20 + R * 40; return; } const i = s.slot, N = HENS.roost.n, p = henSlotAt(i); for (const f of [i + N - 1, i + N, i + N + 1, i + 2 * N, i + 2 * N - 1, i + 2 * N + 1]) if (henAlive(hens.slots[f]) && Math.abs(henSlotAt(f).x - p.x) < 0.22) { s.mode = 'roost'; s.sleep = false; s.t = 1 + R * 2; return; }
-          s.sleep = false; const x = Math.max(HENS.inner[0], Math.min(HENS.inner[1], p.x)); if (!henFree(x, HENS.roost.from) || henCrowd(s, x, HENS.roost.from)) { s.mode = 'roost'; s.t = 0.6 + R; return; } henHop(s, x, HENS.roost.from + R * 0.2, 0, 'look', 0.42 - 0.05 * Math.floor(i / N)); hens.slots[i] = null; s.slot = null; return; }
-        if (s.hole != null) { const z = henHoleZ(s.hole); if (henCrowd(s, HENS.nest.from, z)) { s.t = 0.5 + R; s.mode = 'nest'; return; } if (s.lift > HENS.nest.bar[s.hole % 2] + 0.03) { henHop(s, HENS.nest.perch, z, HENS.nest.bar[s.hole % 2], 'look', 0.02); return; } hens.holes[s.hole] = null; s.hole = null; henHop(s, HENS.nest.from, z, 0, 'look', 0.12); return; }
+          s.sleep = false; const x = Math.max(HENS.inner[0], Math.min(HENS.inner[1], p.x)); const him = hens.him; if (!henFree(x, HENS.roost.from) || henCrowd(s, x, HENS.roost.from) || (him && Math.hypot(him.x - x, him.z - HENS.roost.from) < 0.95)) { s.mode = 'roost'; s.t = 0.6 + R; return; } henHop(s, x, HENS.roost.from + R * 0.2, 0, 'look', 0.42 - 0.05 * Math.floor(i / N)); hens.slots[i] = null; s.slot = null; return; }
+        if (s.hole != null) { const z = henHoleZ(s.hole), to = henLand(s, HENS.nest.from, z); if (!to) { s.t = 0.4 + R * 0.5; s.mode = 'nest'; return; } if (s.lift > HENS.nest.bar[s.hole % 2] + 0.03) { henHop(s, HENS.nest.perch, z, HENS.nest.bar[s.hole % 2], 'look', 0.02); return; } hens.holes[s.hole] = null; s.hole = null; henHop(s, to.x, to.z, 0, 'look', 0.12 + 0.12 * Math.hypot(to.x - HENS.nest.from, to.z - z)); return; }
       }
       henLeaves(s);
       if (night && inside) { const p = henSlot(s); if (p) { const x = Math.max(HENS.inner[0], Math.min(HENS.inner[1], p.x)); henGo(s, { x, z: HENS.roost.from }, 'up'); return; } }
@@ -159,6 +159,11 @@ function henNext(s, night, away) {
       if (R < 0.12) { s.mode = 'preen'; s.t = 3 + Math.random() * 4; return; } if (s.id === 'hen0' && !shut && Math.random() < 0.12) { s.mode = 'look'; s.crow = 2; s.t = 3; return; }
       for (let i = 0; i < 6; i++) { const x = L.x + (Math.random() - 0.5) * 3.4, z = L.z + (Math.random() - 0.5) * 3.4; if (henIn(x) !== inside || !henFree(x, z) || (x > 2.6 && x < 4.2) || (inside && !henClear(L, { x, z })) || henCrowd(s, x, z)) continue; henGo(s, { x, z }, Math.random() < 0.7 ? 'peck' : 'look'); return; } s.mode = 'look'; s.t = 1 + Math.random() * 2;
     }
+// Where she comes down from the nests: before her own, or off to a side if he or another stands there
+const HEN_LANDS = [[0, 0], [0.1, 0.45], [0.1, -0.45], [0.5, 0], [0.4, 0.8], [0.4, -0.8], [1, 0], [0.9, 0.7], [0.9, -0.7]];
+const henOff = (h, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((h.x - ax) * dx + (h.z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(h.x - ax - dx * u, h.z - az - dz * u); };   // (how far he is off the line from a to b)
+function henLand(s, x, z) { const h = hens.him; for (const [a, b] of HEN_LANDS) { const px = x + a, pz = z + b; if (henFree(px, pz) && !henCrowd(s, px, pz) && !(h && (Math.hypot(h.x - px, h.z - pz) < 0.8 || henOff(h, HENS.nest.perch, z, px, pz) < 0.7))) return { x: px, z: pz }; } return null; }
+const hensNested = () => hensLive() && (hens.holes.some(o => henAlive(o) && (o.lift > 0.1 || o.hop)) || hens.list.some(o => o.hop && o.lx < -1));   // (one still in the nests: he waits with his hand)
 const henHoleZ = k => FARM_COOP.nest.z + (Math.floor(k / 2) + 0.5) * FARM_COOP.nest.w;
 function henCrowd(s, x, z) { const w = farmInAt('coop', x, z); let n = false; farm2V.sprites.forEach(o => { if (!n && o !== s && o.kind === 'hen' && !(o.lift > 0.1) && Math.abs(o.x - w.x) < 0.24 * FARM_U && Math.abs(o.z - w.z) < 0.24 * FARM_U) n = true; }); return n; }
 // Just made, or unseen for long: where she would be by now
@@ -173,15 +178,15 @@ const hensLive = () => hens.ready && Boolean(farmCoopMade());
 function henStep(s, dt, night, him) {
       if (s.boarded) return 0; if (!s.set || s.gone > 60) { if (!s.dead) henSettle(s, night); s.set = true; } s.gone = 0; if (s.dead) { s.lift = 0; return 0; }
       const L = henLocal(s), f = farmInFlip('coop'), x0 = L.x, z0 = L.z; let x = x0, z = z0, h = s.h - (f < 0 ? Math.PI : 0), y = s.lift || 0; s.t -= dt; const turnTo = (a, k = 1) => { const d = henWrap(a - h), m = HENS.turn * k * dt; h += Math.max(-m, Math.min(m, d)); return Math.abs(d); };
-      const kd = Math.hypot(him.x - x, him.z - z), low = y < 0.1, home = night || farm2HensIndoors();
+      const kd = him.to ? henOff({ x, z }, him.x, him.z, him.to.x, him.to.z) : Math.hypot(him.x - x, him.z - z), low = y < 0.1, home = night || farm2HensIndoors();
       if (home !== s.home) { s.home = home; s.call = Math.random() * 25; } if (s.call > 0) { s.call -= dt; if (s.call <= 0 && home && !s.hop && low && !henIn(x) && s.mode !== 'walk') { henLeaves(s); henGo(s, { x: 0.2 + Math.random() * 1.6, z: -0.55 + Math.random() * 0.4 }, 'look'); } else if (s.call <= 0 && home && low && !henIn(x)) s.call = 1; }
       if (s.hop) {   // up on the bar, or down again: wings out
         const H = s.hop, a = Math.atan2(-(H.z1 - H.z0), H.x1 - H.x0); H.k = Math.min(1, H.k + dt / H.ms); const k = H.k; turnTo(a, 2); x = H.x0 + (H.x1 - H.x0) * k; z = H.z0 + (H.z1 - H.z0) * k; y = H.y0 + (H.y1 - H.y0) * henSs(k, 0, 1) + Math.sin(Math.PI * k) * H.up;
         if (k >= 1) { s.hop = null; y = H.y1; if (s.then === 'roost') { s.mode = 'roost'; s.sleep = false; s.t = 4 + Math.random() * 15; s.ease = Math.random() < 0.7 ? -Math.PI / 2 : Math.PI / 2; } else if (s.then === 'in') henHop(Object.assign(s, { lift: y, ...farmInAt('coop', x, z) }), HENS.nest.x, z, HENS.nest.y[s.hole % 2], 'lay', 0.01); else if (s.then === 'lay') { s.mode = 'nest'; s.laid = Math.floor(farmDayNow()); s.t = 45 + Math.random() * 60; } else { s.mode = 'look'; s.t = 0.4 + Math.random(); } }
       } else if (!low) {
-        if (s.ease != null) { if (turnTo(s.ease) < 0.02) s.ease = null; } if (s.hole != null && kd < 1.5) s.t = Math.min(s.t, 0.1 + (s.hole % 5) * 0.25); if (s.t <= 0) { henNext(s, night); }
+        if (s.ease != null) { if (turnTo(s.ease) < 0.02) s.ease = null; } if (s.hole != null && (kd < 2.6 || (Math.abs(him.x) < FARM_COOP.hw && Math.abs(him.z) < FARM_COOP.hd + 0.6))) s.t = Math.min(s.t, 0.05 + (s.hole % 5) * 0.12); if (s.t <= 0) { henNext(s, night); }
       } else {
-        const wary = kd < HENS.wary && s.mode !== 'hop'; if (wary && !(s.flee > 0)) { s.flee = 0.45; henLeaves(s); let best = -9, to = null; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, r = 0.9, ex = x + Math.cos(a) * r, ez = z + Math.sin(a) * r; if (!henFree(ex, ez) || !henFree(x + Math.cos(a) * 0.4, z + Math.sin(a) * 0.4)) continue; const v = Math.hypot(ex - him.x, ez - him.z) - 0.5 * Math.max(0, HENS.him - Math.hypot(x + Math.cos(a) * 0.35 - him.x, z + Math.sin(a) * 0.35 - him.z)) * 6 - (henCrowd(s, ex, ez) ? 0.3 : 0); if (v > best) { best = v; to = { x: ex, z: ez }; } } if (to) { s.way = [to]; s.wi = 0; s.then = 'look'; s.mode = 'walk'; } }
+        const wary = kd < HENS.wary && s.mode !== 'hop'; if (wary && !(s.flee > 0)) { s.flee = 0.45; henLeaves(s); let best = -9, to = null; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832, r = 0.9, ex = x + Math.cos(a) * r, ez = z + Math.sin(a) * r; if (!henFree(ex, ez) || !henFree(x + Math.cos(a) * 0.4, z + Math.sin(a) * 0.4)) continue; const v = (him.to ? henOff({ x: ex, z: ez }, him.x, him.z, him.to.x, him.to.z) : Math.hypot(ex - him.x, ez - him.z)) - 0.5 * Math.max(0, HENS.him - Math.hypot(x + Math.cos(a) * 0.35 - him.x, z + Math.sin(a) * 0.35 - him.z)) * 6 - (henCrowd(s, ex, ez) ? 0.3 : 0); if (v > best) { best = v; to = { x: ex, z: ez }; } } if (to) { s.way = [to]; s.wi = 0; s.then = 'look'; s.mode = 'walk'; } }
         if (s.flee > 0) s.flee -= dt;
         if (s.mode === 'walk' && s.way && s.way[s.wi]) {
           const p = s.way[s.wi], dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), hatch = x > 2.3 && x < 4.35 && (Math.abs(p.z) < 0.01 && Math.abs(z) < 0.3), last = s.wi === s.way.length - 1;
@@ -209,7 +214,8 @@ const hensHome = () => { if (!hensLive()) return true; for (const s of hens.list
 // All of them, once a step (js/farm2view.js)
 function hensStep(dt, night) {
       const live = hensLive(), L = hens.list || (hens.list = []); if (!live) return false; L.length = 0; farm2V.sprites.forEach(s => { if (s.kind === 'hen') { if (s.lx == null) { const p = henLocal(s); s.lx = p.x; s.lz = p.z; } if (!s.dead && !s.boarded) L.push(s); } });
-      const him = state.riding || !state.botPos ? { x: 99, z: 99 } : farmInLocal('coop', state.botPos, henTmp.k); farm2V.sprites.forEach(s => { if (s.kind === 'hen') henStep(s, Math.min(dt, 0.12), night, him); }); return true;
+      const him = state.riding || !state.botPos ? { x: 99, z: 99 } : farmInLocal('coop', state.botPos, henTmp.k); { const p = hens.was || (hens.was = { x: him.x, z: him.z }), k = 0.45 / Math.max(dt, 1e-3), vx = (him.x - p.x) * k, vz = (him.z - p.z) * k, m = Math.hypot(vx, vz), o = hens.go || (hens.go = { x: 0, z: 0 }); p.x = him.x; p.z = him.z; him.to = null; if (m > 0.05 && m < 3) { o.x += (vx - o.x) * 0.4; o.z += (vz - o.z) * 0.4; him.to = { x: him.x + o.x, z: him.z + o.z }; } else o.x = o.z = 0; } hens.him = him;   // (to: where he will be in half a second, if he walks: she is out of his way before)
+      farm2V.sprites.forEach(s => { if (s.kind === 'hen') henStep(s, Math.min(dt, 0.12), night, him); }); return true;
     }
 
 // --- The ground of their run ------------------------------------------------------------------------------------------------

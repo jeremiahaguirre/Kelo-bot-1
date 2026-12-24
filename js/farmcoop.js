@@ -77,6 +77,7 @@ async function farmCoopGather(eggs, ms) {
       setCarriedObject(basket, 0, { inHand: true }); const egg = new THREE.Mesh(one.geometry, one.material); egg.scale.copy(one.scale); egg.userData.solidPass = 'in his hand'; scene.add(egg); egg.visible = false;
       const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), P = new THREE.Vector3(); let ok = true;
       try {
+        if (typeof hensNested === 'function' && hensNested() && (await farm2StandAt(farmCoopSpot(-0.45, 0, -1, -0.15)))) for (const t = keloClock(); hensNested() && t() < 9000;) await keloNextFrame();   // (they hop out first: he does not reach under them)
         for (let s = 0; s < 2 && ok; s++) {
           if (!(await farm2StandAt(farmCoopSpot(N.stand, N.at[s], -1, 0)))) { ok = false; break; }
           const mine = []; for (let i = lie - 1; i >= 0; i--) if ((Math.floor((i % 10) / 2) < 3) === (s === 0)) mine.push(i); if (!mine.length) continue;

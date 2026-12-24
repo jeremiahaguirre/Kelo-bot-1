@@ -133,14 +133,16 @@ function scooterCableAt(k) {
 async function scooterCableTo(sc, on) {
       const g = scooterDockGroup, u = g && g.userData, D = SCOOTER_DOCK, to = on ? 1 : 0;
       if (!u || !u.plug || u.k === to || u.moving || typeof choreStand !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
-      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.56, z: D.z - 0.4 };
+      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.76, z: D.z - 0.9 };   // (by the post, before the handlebar, on one knee with his back upright: from beside it his face was up to 14 cm in the bar, whatever he wore, BUG-506)
       u.moving = true;
       try {
-        if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, Math.PI / 2, 0.12))) return false;
+        // (from the other side round its tail: straight across he was held up between the scooter and the post)
+        if (typeof choreGo === 'function' && state.botPos.x > D.x - 0.45) { await choreGo(D.x + 0.1, D.z + 1.6, 0.45, 60000); await choreGo(D.x - 1, D.z + 0.7, 0.45, 60000); }
+        if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, 0.8, 0.12))) return false;
         // (his walk stops up to 30 cm short of it by the post: a last small step, so that both ends of the cable are within his reach)
         await scooterStepTo(P);
-        if (typeof keloDoing === 'function') keloDoing('inspect');
-        await new Promise(r => setTimeout(r, 900));
+        if (typeof keloDoing === 'function') keloDoing('kneelLow');
+        await new Promise(r => setTimeout(r, 1000));
         setKeloReach(hold, 60000);
         await new Promise(r => setTimeout(r, 700));
         await keloTween(1300, k => scooterCableAt(on ? k * k * (3 - 2 * k) : 1 - k * k * (3 - 2 * k)));

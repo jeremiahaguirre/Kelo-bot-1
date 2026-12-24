@@ -387,7 +387,7 @@ function buildKeloHouse3D() {
       // It all gives under him (js/softrest.js)
       if (typeof softRestPlace === 'function') softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6);
       // where his hips are as he lies, sits on its edge and gets up beside it (js/kelo-clips.js keloBedPose)
-      HOUSE.bedLie = { x: HOUSE.x + bedX, edge: HOUSE.x + bedX + bedW / 2 - 0.03, y: floorY + 0.84, sit: floorY + 0.79, floor: floorY, hipZ: TOWN_LOCATIONS.bed.z - KELO_LEG_Y };
+      HOUSE.bedLie = { x: HOUSE.x + bedX, edge: HOUSE.x + bedX + bedW / 2 - 0.03, y: floorY + 0.84, sit: floorY + 0.79, floor: floorY, hipZ: TOWN_LOCATIONS.bed.z - KELO_LEG_Y, head: HOUSE.z + bedHead + 0.06 };   // (head: the front of the headboard's rail)
       HOUSE.bedSide = { x: HOUSE.x + bedX + bedW / 2 + 0.42, z: HOUSE.z + bedFoot - 1.5 };   // where he stands before he gets in: beside it, so far up that his legs swing in clear of the footboard (js/scene.js walkGoalFor)
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);

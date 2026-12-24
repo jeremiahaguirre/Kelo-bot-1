@@ -437,15 +437,57 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
       }
       return low;
     }
+// On his back in a bed: what stands up from his head lies down as in a low cab, and he lies as far down the bed as the rest of his head needs to the headboard (js/kelo-clips.js keloBedPose)
+function skinLies(R) { return R.group === keloGroup && !state.riding && Math.abs(keloGroup.rotation.x) > 0.5; }
+function skinBedDown() { return keloSkinRig && keloSkinRig.bedDown || 0; }
+function skinBedLook(skin, R, dt) {   // looked at three times a second while he lies there; he slides, never jumps
+      const now = performance.now(), B = typeof HOUSE !== 'undefined' && HOUSE.bedLie; if (B && now - (R.bedAt || 0) > 300) { R.bedAt = now; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), inv = _skB.m.copy(R.head.matrixWorld).invert(), M = _skB.M, p = _skB.p; let top = 0;
+        const see = o => { if (!o.visible || fx.has(o) || o.name === 'weldHood') return; if (o.isMesh && o.material.depthWrite !== false) { const A = o.geometry.attributes.position; M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0, st = 1 + (A.count >> 9); i < A.count; i += st) top = Math.max(top, p.fromBufferAttribute(A, i).applyMatrix4(M).y); } o.children.forEach(see); }; see(R.head);
+        R.bedTo = Math.max(0, Math.min(SKIN_BED_DOWN, KELO_HIP_Y - KELO_LEG_Y + KELO_NECK_Y + top * R.head.scale.y + 0.05 - (B.hipZ - B.head))); }
+      const d = (R.bedTo || 0) - (R.bedDown || 0); R.bedDown = (R.bedDown || 0) + d * (1 - Math.exp(-dt * 3));
+    }
+const SKIN_BED_DOWN = 0.3;   // (as far as his feet have room to the footboard)
+// What he has on his back (wings, a cape, a rear wing, a tail) is pressed flat between him and what he leans against: a chair's back, a mattress. Each part keeps its joint where it is
+// and gets as thin behind it as the room measured there, no more; on his feet again it is as it was
+const skinBack = { at: 0, room: 9, lies: false };
+function skinBackRoom() {   // from his chest straight back to the first face, over the width of his back (his own space, units)
+      const B = skinBack, now = performance.now(); if (now - B.at < 200) return B.room; B.at = now; B.lies = false; B.room = 9;
+      if (skinLies(keloSkinRig)) { B.lies = true; return B.room = SKIN_BACK.lies; } if (typeof solidNear !== 'function') return 9;
+      const c = _skB.c.set(0, 0.5, 0).applyMatrix4(keloBody.matrixWorld), e = keloBody.matrixWorld.elements, far = 1.1, own = solidOwn(), inv = _skB.m.copy(keloBody.matrixWorld).invert().elements, v = _skB.v;
+      const see = t => {   // (each side of a face cut at five heights of his back: near enough for a flat backrest)
+        for (let i = 0; i < 9; i += 3) { const x = t[i], y = t[i + 1], z = t[i + 2]; v[i] = inv[0] * x + inv[4] * y + inv[8] * z + inv[12]; v[i + 1] = inv[1] * x + inv[5] * y + inv[9] * z + inv[13]; v[i + 2] = inv[2] * x + inv[6] * y + inv[10] * z + inv[14]; }
+        for (const [px, py] of SKIN_BACK.rays) {   // (where the line straight back through px, py goes through it)
+          const ax = v[0] - px, ay = v[1] - py, bx = v[3] - px, by = v[4] - py, dx = v[6] - px, dy = v[7] - py, a = bx * dy - by * dx, b = dx * ay - dy * ax, g = ax * by - ay * bx, sum = a + b + g;
+          if (Math.abs(sum) < 1e-9 || Math.min(a, b, g) * Math.sign(sum) < 0) continue; const z = (a * v[2] + b * v[5] + g * v[8]) / sum; if (z < -0.12 && -z < B.room) B.room = -z;
+        }
+      };
+      for (const q of solidNear(c.x - far, c.y - far, c.z - far, c.x + far, c.y + far, c.z + far, own)) if (!q.round) solidTriangles(q.i < 0 && q.o ? { geo: q.geo, m: q.o.matrixWorld.elements } : q, c.x - far, c.y - far, c.z - far, c.x + far, c.y + far, c.z + far, see);
+      return B.room;
+    }
+const SKIN_BACK = { lies: 0.36, rays: [-0.3, -0.12, 0.12, 0.3].flatMap(x => [0.2, 0.4, 0.6, 0.8].map(y => [x, y])) }, _skB = { c: new THREE.Vector3(), m: new THREE.Matrix4(), M: new THREE.Matrix4(), p: new THREE.Vector3(), v: new Float64Array(9) };
+function skinBackFit(skin, R, dt) {
+      const on = R.parts && R.seat > 0.4 && (!state.riding) && !skinSeatLA(); if (!on && !R.pressed) return; const room = on ? skinBackRoom() : 9; if (!R.backs) {   // (made the first time he leans on something)
+        if (room > 1) return; R.backs = []; for (const n in R.parts) { const P = R.parts[n], at = P && P.parent; if (!at || P.isMesh || at !== R.body && !(at.name === 'keloSkin' && at.parent === R.body && !at.userData.moving)) continue;
+          const g = new THREE.Group(); g.name = 'keloSkin'; g.userData.keloSkin = skin.id; at.add(g); g.add(P); keloBuiltParts.add(g); R.backs.push({ P, g, k: 1, to: 1, off: 0, go: 0 }); } R.backAt = 0; }
+      const now = performance.now(), look = now - (R.backAt || 0) > 200, h = 1 - Math.exp(-dt * 7); if (look) R.backAt = now; let still = true;
+      for (const b of R.backs) {
+        const z = b.P.position.z; if (look) { let deep = 0; if (room < 9) { const M = _skB.M, p = _skB.p, inv = _skB.m.copy(b.g.matrixWorld).invert();
+            b.P.traverseVisible(o => { if (!o.isMesh) return; const A = o.geometry.attributes.position; M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0, st = 1 + (A.count >> 6); i < A.count; i += st) deep = Math.min(deep, p.fromBufferAttribute(A, i).applyMatrix4(M).z); }); }
+          b.to = -deep > room - 0.02 && -deep > -z + 0.02 ? Math.max(0.06, Math.min(1, (room - 0.02 + z) / (z - deep))) : 1; b.go = b.to < 1 ? Math.max(0, -z - Math.max(0.2, room - 0.06)) : 0; }
+        b.k += (b.to - b.k) * h; if (Math.abs(b.to - b.k) < 1e-3) b.k = b.to; if (b.k < 1 || b.off > 1e-3) still = false; else b.off = 0; b.off += (b.go - b.off) * h; b.g.scale.z = b.k; b.g.position.z = z * (1 - b.k) + b.off;
+      }
+      R.pressed = !still;
+    }
 // Every frame, for the skin he wears: what leans, what hangs, then the skin's own moving parts
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; near('cab', Math.max(cab, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low) : 0); near('low', low); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; if (live && skinLies(R)) { R.lieAt = performance.now(); skinBedLook(skin, R, dt); } const lies = live && performance.now() - (R.lieAt || -1e9) < 2500 ? 1 : 0;   // (and till his head is well away from the pillow)
+        near('cab', Math.max(cab, lies, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low, lies) : 0); near('low', Math.max(low, lies)); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
-      if (live) { skinSharpness(); if (typeof keloSkinFar === 'function') keloSkinFar(R); }
+      if (live) { skinBackFit(skin, R, dt); skinSharpness(); if (typeof keloSkinFar === 'function') keloSkinFar(R); }
     }
 
 // --- Cloth that hangs on him --------------------------------------------------------------------------
@@ -937,7 +979,8 @@ const KELO_SKINS = [
       const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight; if (!P) return; const h = typeof SKY_STATE !== 'undefined' && Number.isFinite(SKY_STATE.hour) ? SKY_STATE.hour : 10.15, w = R.wound = (R.wound || 0) + dt * (0.8 + run * 2.6);
       P.hourhand.rotation.z = -h / 12 * Math.PI * 2; P.minutehand.rotation.z = -(h % 1) * Math.PI * 2;
       P.wheel0.rotation.z = w; P.wheel1.rotation.z = -w * 1.4 + 0.2; P.wheel2.rotation.z = -w * 1.75; for (const [k, s] of [['L', -1], ['R', 1]]) { const c = P['cog' + k], a = c.userData.home; c.rotation.z = s * w * 0.6; c.position.set(a.x - s * 0.05 * f, a.y - 0.03 * f, a.z); c.scale.setScalar(1 - 0.14 * f); }
-      P.key.rotation.z = w * 0.7; P.key.scale.set(1 - 0.3 * f, 1 - 0.3 * f, 1 - 0.2 * f); P.pendulum.rotation.z = 0.3 * Math.sin(t * Math.PI) * (1 - 0.6 * f); P.pendulum.scale.setScalar(1 - 0.55 * R.seat); for (const [k, s] of [['L', 1], ['R', -1]]) P['gauge' + k].rotation.set((-0.5 + run * 1.3 + 0.08 * Math.sin(t * 9)) * s, 0, 0); P.hat.scale.set(1 - 0.3 * R.hat, 1 - 0.86 * R.hat, 1 - 0.3 * R.hat);
+      P.key.rotation.z = w * 0.7; P.key.scale.set(1 - 0.3 * f, 1 - 0.3 * f, 1 - 0.2 * f); P.pendulum.rotation.z = 0.3 * Math.sin(t * Math.PI) * (1 - 0.6 * f); P.pendulum.scale.setScalar(1 - 0.85 * R.seat);   // (drawn up on a seat: it hung through it)
+      for (const [k, s] of [['L', 1], ['R', -1]]) P['gauge' + k].rotation.set((-0.5 + run * 1.3 + 0.08 * Math.sin(t * 9)) * s, 0, 0); P.hat.scale.set(1 - 0.3 * R.hat, 1 - 0.86 * R.hat, 1 - 0.3 * R.hat);
     }
   },
   ...(() => {

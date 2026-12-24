@@ -64,6 +64,7 @@ const SURFACES = {
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
   firebrick:  { tile: 0.12, relief: 0.5, rough: 0.95, drawn: 'cast' },
   powder:     { tile: 0.05, relief: 0.3, rough: 1, drawn: 'grit' },
+  straw:      { tile: 0.5, relief: 1.3, rough: 1, drawn: 'straw', colour: 0xdcb964 },                             // straw and hay: stalks 4 mm thick, lying every way
   foam:       { tile: 0.05, relief: 0.5, rough: 0.98, drawn: 'cast', soft: 0.1 }
 };
 
@@ -154,6 +155,7 @@ function surfaceDrawn(kind) {
       else if (kind === 'twill') { each((x, y) => 0.07 * Math.sin((x + y) * T * 64)); noise(0.08); }
       else if (kind === 'knit') { each((x, y) => { const c = (x % 8) / 8; return 0.13 * Math.abs(Math.sin(c * Math.PI)) * (0.6 + 0.4 * Math.sin((y + Math.abs(c - 0.5) * 7) * T * 64)) - 0.08; }); noise(0.05); }
       else if (kind === 'twist') { each((x, y) => { const s = ((x + y) * 3 / N) % 1; return 0.2 * Math.sin(Math.PI * s) - 0.16 + 0.03 * Math.sin((x * 3 - y) * T * 12); }); noise(0.06); }
+      else if (kind === 'straw') { H.fill(0.42); for (let k = 0; k < 2600; k++) { const a = r() * Math.PI, c = Math.cos(a), s = Math.sin(a), x0 = r() * N, y0 = r() * N, L = 24 + r() * 70, v = 0.5 + 0.5 * (k / 2600) * (0.55 + 0.45 * r()); for (let t = 0; t < L; t += 0.7) for (let w = -1; w <= 1; w++) H[((y0 + s * t + c * w + 2 * N) | 0) % N * N + ((x0 + c * t - s * w + 2 * N) | 0) % N] = v * (w ? 0.78 : 1); } }
       else if (kind === 'fibre') { streaks(900, 0.1, 14); noise(0.035); }
       else if (kind === 'flute') { each((x, y) => 0.014 * Math.sin(y * T * 14)); streaks(700, 0.09, 12); noise(0.03); }
       else if (kind === 'brushed') { streaks(7000, 0.05, 260); streaks(500, 0.05, 90); noise(0.01); }

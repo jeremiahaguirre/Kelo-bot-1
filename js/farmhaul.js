@@ -509,7 +509,7 @@ async function farmHaulVisit(job) {
           for (const q of leaving) {
             const s = has3D ? farm2V.sprites.get(q.id) : null;
             if (s) {
-              s.path = farm2RouteBetween(s.area, 'pen'); s.path.push({ x: T.r.x, z: T.r.z }); s.pi = 0; s.mode = 'walk'; s.area = 'trailer';
+              s.path = farmBarnOut(s).concat(farm2RouteBetween(s.area, 'pen')); s.path.push({ x: T.r.x, z: T.r.z }); s.pi = 0; s.mode = 'walk'; s.area = 'trailer';
               const t0 = Date.now();
               await farmHaulWalk([s], 600000);
               s.boarded = true; farmHaulV.aboard.push(s);

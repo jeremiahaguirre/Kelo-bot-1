@@ -246,7 +246,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2RunGateFrame);
 const FARM2_SPOKES = {
   // pen <-> barn: out of the pen's south gate, along the front of the barn and in at its south doors to the stalls
   // (by the pen's west south gate at x 62: the loading gate at x 66 is where the hauler's trailer parks)
-  barn: [[62, 38], [62, 36], [62, 34], [50, 34], [50, 37.5], [50, 41]],
+  barn: [[62, 38], [62, 36], [62, 34], [50, 34], [50, 37.5], [50, 38.8]],   // (on to her own stall: js/farminside.js)
   // pen <-> the milking robot: the pen's north gate is a step from the milk house door
   milk: [[66, 50], [66, 52], [65, 53.2], [65, 55.6]],
   // pen <-> pasture: the east gate, up the edge of the field road past the bins and the dryer, across the yard
@@ -256,7 +256,7 @@ const FARM2_SPOKES = {
   coop: [[48.5, 104], [47.2, 104], [45.6, 104]]
 };
 // The areas animals stay in (farm-local metres): the barn stalls and the milk house floor are inside buildings
-const FARM2_AREAS_M = { barn: { x0: 44, x1: 56, d0: 40, d1: 63 }, milk: { x0: 63.8, x1: 66.2, d0: 55.4, d1: 58.5 }, coop: { x0: 42, x1: 46.4, d0: 102.6, d1: 105.4 } };
+const FARM2_AREAS_M = { barn: { x0: 41.2, x1: 58.8, d0: 37.2, d1: 66.8 }, milk: { x0: 63.8, x1: 66.2, d0: 55.4, d1: 58.5 }, coop: { x0: 42, x1: 46.4, d0: 102.6, d1: 105.4 } };
 const FARM2_GAIT = { dairy: { stride: 1.5, walk: 1.1, wander: 0.6, turn: 1.3, gap: 1.25, nose: 1.6, swing: 0.32 }, beef: { stride: 1.55, walk: 1.1, wander: 0.6, turn: 1.2, gap: 1.35, nose: 1.65, swing: 0.32 }, hen: { stride: 0.22, walk: 0.8, wander: 0.35, turn: 4, gap: 0.22, nose: 0.2, swing: 0.5 } };
 let farm2AreaCache = null;
 function farm2Areas() {
@@ -305,7 +305,7 @@ function farm2NewSprite(id, kind, x, z, area) {
 // Send a sprite to another area: along the route, then to a spot inside it
 function farm2SendTo(s, area) {
       const A = farm2Areas(), r = A[area] || A.pen, p = farm2RandIn(r, Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1));
-      s.path = farm2RouteBetween(s.area, area); s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
+      s.path = farmBarnOut(s).concat(farm2RouteBetween(s.area, area)); if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
     }
 function farm2Place3D() {
       if (!farm2Ensure3D()) return;
@@ -321,6 +321,7 @@ function farm2Place3D() {
           if (a.dam) { const dam = farm2V.sprites.get(a.dam); if (dam) p = { x: dam.x - Math.cos(dam.h) * 0.8 * FARM_U, z: dam.z + Math.sin(dam.h) * 0.8 * FARM_U }; }
           if (!p) p = farm2RandIn(A[area], farm2AreaPad(a.kind));
           s = farm2NewSprite(a.id, a.kind, p.x, p.z, area);
+          if (area === 'barn' && a.kind !== 'hen') farmBarnPut(s, a);
           farm2V.sprites.set(a.id, s);
         }
         s.ref = a; s.kind = a.kind; s.dead = false; s.leaving = null;
@@ -401,19 +402,21 @@ function farm2StepSprite(s, dt, now, lv, night) {
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
           if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * 0.6); return 0; }
-          const want = Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+          const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
           s.h += turn; moved += Math.abs(turn) * 0.35 * U;
           if (Math.abs(dh) < 0.6) {
             // (on the way with the herd a calf trots to keep up: at a pace of her own size she was still walking when he gave the move up)
             const sp = (wp || dist > 12 * U ? G.walk * Math.max(0.9, s.sc) : G.wander * s.sc) * U, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
-            s.x += Math.cos(s.h) * k; s.z -= Math.sin(s.h) * k; moved += k;
+            const way = back ? -0.6 : 1;   // (out of her stall backwards)
+            s.x += Math.cos(s.h) * k * way; s.z -= Math.sin(s.h) * k * way; moved += k;
           }
         }
       } else if (s.t <= 0) {
         if (s.mode === 'stand' || s.mode === 'look') {
           // a new spot nearby in its area (clear of the fence by its body length)
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
+          if (s.area === 'barn' && farmBarnNext(s, night)) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
           const p = farm2RandIn(r, pad);
           s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
@@ -437,7 +440,7 @@ function farm2Separate(list, dt) {
         const ga = FARM2_GAIT[a.kind] || FARM2_GAIT.dairy;
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
-          if (b.dead || b.boarded) continue;
+          if (b.dead || b.boarded || (a.area === 'barn' && b.area === 'barn')) continue;   // (each has her own stall there)
           const gap = Math.max(ga.gap, (FARM2_GAIT[b.kind] || ga).gap) * U * Math.max(0.6, Math.min(a.sc, b.sc));
           const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
           if (d2 > gap * gap || d2 < 1e-6) continue;

@@ -568,7 +568,13 @@ function farmApplyBuildingLook(g, b) {
 // pieces at the same sizes) until then or if the file can't load. The gate's file has the posts and the
 // "hinge" node with the "leaf" on it.
 const FARM_GLB_DIR = 'assets/models/farm/';
-const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb' };
+const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb' };
+// A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
+function farmGlbMat(m) {
+      const s = /^([a-z]+)\./.exec(m.name || '');
+      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
+      return surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex());   // (the file's colour is linear, the table's is as on screen)
+    }
 const farmGlbCache = new Map();   // file -> { scene, failed, promise }
 let farmGlbLoader = null;
 function farmGlbScene(key) { const r = farmGlbCache.get(FARM_GLB_FILES[key]); return r && r.scene; }
@@ -596,18 +602,22 @@ function farmGlbLoad(key, onReady) {
 // A building from its file: the pieces' meshes (shared geometry and materials), scaled to units, by stage
 function farmBuildingFromGlb(key, scene) {
       const g = new THREE.Group(), stages = { frame: [], walls: [], roof: [], fit: [] };
+      const doors = {};
       scene.children.forEach(node => {
-        const m = /^(frame|walls|roof|fit)__/.exec(node.name);
+        const m = /^(frame|walls|roof|fit|door)__/.exec(node.name);
         if (!m) return;
+        // (a door or gate moves: its own group, never joined with the rest: js/farminside.js)
+        const door = m[1] === 'door' ? doors[node.name.slice(6)] = new THREE.Group() : null; if (door) { door.name = node.name; g.add(door); stages.walls.push(door); }
         node.traverse(o => {
           if (!o.isMesh) return;
-          const c = new THREE.Mesh(o.geometry.clone(), o.material);   // (its own copy: joining the finished building disposes it)
+          const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material));   // (its own copy: joining the finished building disposes it)
           c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U);
           c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true;
+          if (door) { door.add(c); return; }
           stages[m[1]].push(c); g.add(c);
         });
       });
-      g.userData.stages = stages; g.userData.key = key; g.userData.glb = true;
+      g.userData.stages = stages; g.userData.key = key; g.userData.glb = true; g.userData.doors = doors;
       return g;
     }
 // The colliders of a model's pieces, in the model's own frame (units): [{ piece, x, z, hw, hd } or { piece, x, z, r }]

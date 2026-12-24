@@ -897,12 +897,16 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	diffuseColor.rgb = mix( diffuseColor.rgb, keloToLinear( shallowColor ), keloShallow );
 	// darker with depth, out past the shelf
 	diffuseColor.rgb = mix( diffuseColor.rgb, keloToLinear( deepColor ), 0.7 * smoothstep( 2.0, 7.5, keloDepth ) );
-	float keloRipple = texture2D( waterNormals, vKeloW.xz * 0.21 + vec2( waterTime * 0.021, - waterTime * 0.017 ) ).g;
+	float keloRipple = keloDepth < 0.5 ? texture2D( waterNormals, vKeloW.xz * 0.21 + vec2( waterTime * 0.021, - waterTime * 0.017 ) ).g : 0.5;   // (the foam at the edge alone asks for it)
 	float keloFoam = ( 1.0 - smoothstep( 0.0, 0.08 + 0.06 * keloRipple, keloDepth ) ) * smoothstep( 0.5, 0.7, keloRipple + 0.2 * sin( waterTime * 0.9 + vKeloW.x * 0.35 ) );
 	// a second, fainter line of foam that laps in and out a little way off the beach
 	float keloLap = ( 1.0 - smoothstep( 0.06, 0.4, keloDepth ) ) * smoothstep( 0.82, 1.0, sin( keloDepth * 16.0 - waterTime * 1.4 + keloRipple * 2.0 ) ) * smoothstep( 0.35, 0.6, keloRipple );
 	keloFoam = max( keloFoam, keloLap * 0.55 );
+	#ifdef KELO_NO_WAKES
+	vec3 keloWake = vec3( 0.0 );
+	#else
 	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );
+	#endif
 	keloFoam = max( keloFoam, keloWake.z );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon

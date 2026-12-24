@@ -299,8 +299,8 @@ function laLookSeaMaterial(W) {
       const B = laLookSeaBox(W.bounds), box = new THREE.Vector4(B.x, B.z, B.w, B.d);
       const tex = laLookDepthTexture(W, box, 256, 832, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
       const mat = laLookWater(W, box, tex);
-      // the Pacific's own blue-green; and nothing shows through it from 3.5 down, so the floor stops there (js/lamap.js laGroundSunk)
-      if (mat) { const u = mat.userData.uniforms; mat.color.setHex(0x1a4c5a); u.deepColor.value.setHex(0x133b46); mat.envMapIntensity = 0.7; u.waterDeepA.value = 1; u.waterDeepAt.value.set(1.8, 3.4); }
+      // the Pacific's own blue-green; and nothing shows through it from 2.7 down, so the floor stops there (js/lamap.js laGroundSunk)
+      if (mat) { const u = mat.userData.uniforms; mat.color.setHex(0x1a4c5a); u.deepColor.value.setHex(0x133b46); mat.envMapIntensity = 0.7; mat.defines.KELO_NO_WAKES = ''; u.waterDeepA.value = 1; u.waterDeepAt.value.set(1.4, 2.7); }
       return mat;
     }
 // A fountain basin: shallow clear water everywhere (one texel, about 0.5 deep)

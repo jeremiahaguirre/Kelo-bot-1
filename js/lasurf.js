@@ -59,14 +59,14 @@ float kSurfBreak( float s, float B0, float kB, float B1, float seed ) {
 }
 // seconds a wave still has from q to the sand
 float kSurfT( float q ) { return 5.81395 * ( sqrt( max( 16.0 + 0.344 * q, 0.5 ) ) - 4.0 ); }
-float kH; float kFoam; float kWhite; float kTop; float kNear; float kBroke;
+float kLight; float kH; float kFoam; float kWhite; float kTop; float kNear; float kBroke;
 // one wave's share of the water at s, q (Tq: kSurfT there, A: kSurfA there); adds to the k numbers above
 void kSurfWave( float s, float q, float Tq, float A, float t, float D, float H, float B0, float kB, float B1, float seed, float TD ) {
 	float x = q - D;
-	if ( x < -36.0 || H * A < 0.01 ) return;
+	if ( x < -36.0 || H * A < 0.01 || ( kLight > 0.5 && ( x > 46.0 || D < -2.0 ) ) ) return;   // (kLight: only the height is asked for)
 	float B = kSurfBreak( s, B0, kB, B1, seed );
 	// the foam it left where it had broken: whole, then lace, then threads
-	if ( x > 0.0 ) {
+	if ( x > 0.0 && kLight < 0.5 ) {
 		float left = 0.86 * kSmooth( -1.0, 4.0, B - q ) * exp( -( Tq - TD ) / 5.2 ) * kSmooth( 0.0, 0.5, H * A ) * kSmooth( -30.0, -22.0, D );
 		kFoam = 1.0 - ( 1.0 - kFoam ) * ( 1.0 - left );
 	}
@@ -94,6 +94,7 @@ void kSurfWave( float s, float q, float Tq, float A, float t, float D, float H, 
 	float heap = sin( s * 1.31 + q * 0.9 + t * 3.1 + seed * 20.0 ) * sin( q * 1.7 - s * 0.63 - t * 2.3 ) + 0.6 * sin( s * 2.7 - t * 4.1 + seed * 7.0 ) * sin( s * 0.47 + q * 2.3 + t * 1.9 );
 	h += Hs * ( 0.17 * heap * white + 0.42 * land * exp( - at * at ) * ( 0.75 + 0.35 * sin( s * 1.9 + seed * 30.0 + t * 2.0 ) ) );
 	kH += h;
+	if ( kLight > 0.5 ) return;
 	float lip = kSmooth( -7.0, 1.0, b ) * ( 1.0 - w ) * kSmooth( 0.8, 1.6, Hs ) * exp( - x * x * 1.6 );   // (it feathers just before it goes)
 	float f = max( max( white, 0.75 * lip ), land * exp( - at * at * 0.5 ) );
 	kFoam = 1.0 - ( 1.0 - kFoam ) * ( 1.0 - f );
@@ -236,10 +237,10 @@ function laSurfLoud(x, z) {
 // numbers), closest together where a wave is steep; eleven of each wave's rows lie on its crest and are the lip: thrown
 // forward and falling where it breaks, folded away to nothing everywhere else.
 const LA_SURF_ROWS = {
-  front: [-16, -11, -7.5, -5.2, -3.8, -2.9, -2.2, -1.65, -1.2, -0.8, -0.5, -0.25], back: [0.35, 0.9, 1.7, 2.8, 4.4, 6.5, 9.5, 13.5], wide: 5,
+  front: [-16, -11, -7.5, -5.2, -3.8, -2.9, -2.2, -1.65, -1.2, -0.8, -0.5, -0.25], back: [0.35, 0.9, 1.7, 2.8, 4.4, 6.5, 9.5, 13.5], wide: 4,
   lip: [[0, 1], [0.2, 1], [0.42, 1], [0.64, 1], [0.84, 1], [1, 1], [0.92, -1], [0.7, -1], [0.48, -1], [0.24, -1], [0, -1]]   // (tip side, under side: from the tip back to the crest)
 };
-const LA_SURF_LOOK = { high: { step: 1.15, spray: 460 }, balanced: { step: 1.5, spray: 280 }, fast: { step: 2.3, spray: 110 } };
+const LA_SURF_LOOK = { high: { step: 1.3, spray: 460 }, balanced: { step: 1.75, spray: 280 }, fast: { step: 2.9, spray: 110 } };
 function laSurfRowPlan() {
       const R = LA_SURF_ROWS, rows = [{ w: -1 }];
       for (let w = 0; w < LA_SURF.crests; w++) {
@@ -298,16 +299,16 @@ const LA_SURF_VERTEX = rows => `
 ${LA_SURF_GLSL}${LA_SURF_GLSL_SUM}
 attribute vec2 surfLip;
 uniform vec4 surfRows[ ${Math.ceil(rows / 4)} ]; uniform vec4 surfAt; uniform vec4 surfDir; uniform float surfFirst;
-varying vec4 vSurf; varying vec3 vSurfN; varying vec2 vSurfM;
+varying vec4 vSurf; varying vec3 vSurfN; varying vec3 vSurfM;
 float kSurfRise( float s, float q ) { return q < 0.0 ? 0.03 - q * ( 0.0072 + 0.000018 * s ) : 0.03 * ( 1.0 - kSmooth( 0.0, 2.0, q ) ); }
 vec3 kSurfPlace( float s, float q, float y ) { float d = q - kSurfBend( s, q ); return vec3( surfAt.x + s * surfDir.x + d * surfDir.z, surfAt.y + y, surfAt.z + s * surfDir.y + d * surfDir.w ); }
 vec3 kSurfPos; 
 void kSurfVertex() {
 	float s = position.x; int r = int( position.y + 0.5 ); float q = surfRows[ r / 4 ][ r % 4 ];
 	float e = 0.14;
-	kSurfWater( s, q + e ); float hq = kH; kSurfWater( s, q - e ); hq = ( hq - kH ) / ( 2.0 * e );
-	kSurfWater( s + e, q ); float hs = ( kH ) ; kSurfWater( s, q );
-	hs = ( hs - kH ) / e;
+	kLight = 1.0; kSurfWater( s, q + e ); float hq = kH; kSurfWater( s + e, q ); float hs = kH; kLight = 0.0;
+	kSurfWater( s, q );
+	hs = ( hs - kH ) / e; hq = ( hq - kH ) / e;
 	float y = kH + kSurfRise( s, q ) * surfK * kSmooth( -28.0, -20.0, s ) * ( 1.0 - kSmooth( 128.0, 140.0, s ) ), at = q;
 	vec2 n = vec2( hs, hq );                              // (how the water rises along the coast and out to sea)
 	vec3 N = vec3( - n.x, 1.0, - n.y );
@@ -340,14 +341,16 @@ void kSurfVertex() {
 	kSurfPos = kSurfPlace( s, at, y );
 	vSurfN = normalize( vec3( N.x * surfDir.x + N.z * surfDir.z, N.y, N.x * surfDir.y + N.z * surfDir.w ) );
 	vSurf = vec4( s, at - 0.45 * kH + 0.8 * sheet * surfLip.x * surfLip.y, kFoam, at );
-	vSurfM = vec2( max( kTop, sheet * 1.3 ), kH );
+	vSurfM = vec3( max( kTop, sheet * 1.3 ), kH, kSurfA( s ) * surfK );
 }
 `;
 const LA_SURF_FRAGMENT = `
-${LA_SURF_GLSL}
+
 uniform sampler2D surfFoam; uniform float surfTime; uniform float surfK; uniform vec4 surfRun; uniform vec3 surfGlow; uniform vec4 surfDir;
-varying vec4 vSurf; varying vec3 vSurfN; varying vec2 vSurfM;
+varying vec4 vSurf; varying vec3 vSurfN; varying vec3 vSurfM;
 float kSurfFoamAt( float cover, out float body, out vec2 lean ) {
+	body = 0.5; lean = vec2( 0.0 );
+	if ( cover <= 0.004 ) return 0.0;
 	vec2 u = vSurf.xy * 0.062;
 	vec3 a = texture2D( surfFoam, u + vec2( 0.0, surfTime * 0.004 ) ).rgb;
 	#ifdef KELO_SURF_PLAIN
@@ -359,7 +362,7 @@ float kSurfFoamAt( float cover, out float body, out vec2 lean ) {
 	float lace = a.r * 0.68 + c.r * 0.32;
 	#endif
 	float hole = 1.0 - cover;
-	return cover <= 0.004 ? 0.0 : smoothstep( hole - 0.14, hole + 0.24, lace * 0.94 + 0.03 );
+	return smoothstep( hole - 0.14, hole + 0.24, lace * 0.94 + 0.03 );
 }
 `;
 function laSurfDress(shader, rows) {
@@ -371,18 +374,20 @@ function laSurfDress(shader, rows) {
       f = put(f, 'float keloShallow = 1.0 -', `vec3 kSurfUp = normalize( vSurfN );
 	keloDepth = max( 0.0, keloDepth + vSurfM.y );
 	float keloShallow = 1.0 -`);
-      f = put(f, 'vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );', `float kSurfIn = kSurfA( vSurf.x ) * surfK;
+      f = put(f, '#ifdef KELO_NO_WAKES', `float kSurfIn = vSurfM.z;
 	keloFoam *= 1.0 - kSurfIn;
 	// the last of a wave running up the sand and out again: a thin sheet with a line of foam along its edge
+	float kEdge = 99.0;
+	if ( vSurf.w < 14.0 ) {
 	float kRunA = surfRun.x * ( 0.8 + 0.14 * sin( vSurf.x * 0.21 + surfRun.z * 40.0 ) + 0.1 * sin( vSurf.x * 0.57 + surfRun.z * 90.0 ) );
 	float kRunB = surfRun.y * ( 0.8 + 0.14 * sin( vSurf.x * 0.21 + surfRun.w * 40.0 ) + 0.1 * sin( vSurf.x * 0.57 + surfRun.w * 90.0 ) );
-	float kEdge = vSurf.w + max( kRunA, kRunB ) * kSurfIn;
-	if ( kEdge < 0.0 ) discard;
+	kEdge = vSurf.w + max( kRunA, kRunB ) * kSurfIn;
+	}
 	float kCover = vSurf.z;
 	kCover = max( kCover, ( 1.0 - smoothstep( 0.0, 1.5, kEdge ) ) * 0.8 * smoothstep( 0.0, 0.15, kEdge ) * kSurfIn );
 	kCover = max( kCover, ( 1.0 - smoothstep( 0.0, 14.0, kEdge ) ) * 0.42 * kSurfIn );
 	float kBody; vec2 kLean; float kSurfW = kSurfFoamAt( kCover, kBody, kLean );
-	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );`);
+	#ifdef KELO_NO_WAKES`);
       f = put(f, '// Fresnel: clear looking down', `// the green of a wave that stands up, light coming through where it is thin
 	float kThin = clamp( vSurfM.x * 0.5, 0.0, 1.0 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.030, 0.150, 0.138 ), 0.65 * kThin );
@@ -392,12 +397,16 @@ function laSurfDress(shader, rows) {
 	// Fresnel: clear looking down`);
       f = put(f, 'normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );', 'dot( normalize( cameraPosition - vKeloW ), kSurfUp ), 0.0, 1.0 ), 4.0 );');
       f = put(f, '+ keloFoam * 0.6, 0.0, 1.0 );', `+ keloFoam * 0.6, 0.0, 1.0 );
-	diffuseColor.a = max( diffuseColor.a, max( kSurfW, smoothstep( 0.15, 0.8, vSurfM.y ) ) );
+	diffuseColor.a = kEdge < 0.0 ? 0.0 : max( diffuseColor.a, max( kSurfW, smoothstep( 0.15, 0.8, vSurfM.y ) ) );   // (not thrown away: a shader that can do that is slower for every dot)
 	keloFoam = max( keloFoam, kSurfW );`);
       f = put(f, 'vec3( 0.0, 1.0, 0.0 ), keloFar', 'kSurfUp, keloFar');
       f = f.replace(/vec3\( keloWave\.x \* ([\d.]+), 1\.0, keloWave\.y \* \1 \)/g, '( kSurfUp + vec3( keloWave.x * $1, 0.0, keloWave.y * $1 ) )');
       f = put(f, 'normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );', `// (the small chop that runs over a wave too: a face as smooth as glass threw the sun back as one white ball)
+	#ifdef KELO_SURF_PLAIN
+	vec2 kChop = keloN3.xy * 1.4;
+	#else
 	vec2 kChop = texture2D( waterNormals, vSurf.xy * 0.13 + vec2( waterTime * 0.03, 0.0 ) ).xy + texture2D( waterNormals, vSurf.yx * 0.31 - vec2( 0.0, waterTime * 0.05 ) ).xy - 1.0;
+	#endif
 	keloWorldN = normalize( keloWorldN + vec3( kChop.x, 0.0, kChop.y ) * ( 0.13 * kSurfIn + 0.25 * smoothstep( 0.05, 0.6, vSurfM.y ) ) );
 	keloWorldN = normalize( mix( keloWorldN, kSurfUp, 0.8 * kSurfW ) );
 	// (the foam's own heaps, lit from their sides)
@@ -512,7 +521,7 @@ function laSurfFit(W, S) {
       S.level = level;
       S.patch.geometry.dispose();
       S.patch.geometry = laSurfGeometry(LA_SURF_LOOK[level].step);
-      S.mat.defines = Object.assign({}, S.mat.defines); delete S.mat.defines.KELO_SURF_PLAIN;
+      S.mat.defines = Object.assign({}, S.mat.defines); delete S.mat.defines.KELO_SURF_PLAIN; S.mat.defines.KELO_NO_WAKES = '';
       if (level === 'fast') S.mat.defines.KELO_SURF_PLAIN = '';
       S.mat.needsUpdate = true;
       if (!S.spray) {

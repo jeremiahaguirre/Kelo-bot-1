@@ -6,9 +6,9 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
 const [A, B, LEVEL = 'balanced', STEPS = '16'] = process.argv.slice(2);
 (async () => {
   const P = await Promise.all([A, A, B].map(async d => boot(await serve(path.resolve(d)), { level: LEVEL, width: 640, height: 360, seed: 7, settle: 500, nodraw: true })));
-  await Promise.all(P.map(({ page }) => page.evaluate(async () => {
+  for (const { page } of P) await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 600 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 2400 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 14, isNight: false }; }; if (typeof laSurfDay === 'function') laSurfDay = () => 2.7;
     await wait(6000);
     const p = laSheet(0, 1420), th = Math.atan(LA_COAST.slope), o = { x: laBeachEdge(p.z), z: p.z }, at = (s, d) => [o.x + s * Math.sin(th) - d * Math.cos(th) + LA_ORIGIN.x, o.z - s * Math.cos(th) - d * Math.sin(th) + LA_ORIGIN.z];
@@ -23,7 +23,9 @@ const [A, B, LEVEL = 'balanced', STEPS = '16'] = process.argv.slice(2);
       return [performance.now() - t0, D, T, t1 - t0];
     };
     window.requestAnimationFrame = () => 0; await wait(300);
-  })));
+  });
+  // (TRY=<js>: done to the third page first, to see what a part of it costs)
+  if (process.env.TRY) await P[2].page.evaluate(process.env.TRY);
   const n = +STEPS, R = [[], [], []], step = (i, k) => P[i].page.evaluate(([k, n]) => __step(k, n), [k, n]);
   for (let i = 0; i < 3; i++) for (let k = 0; k < 4; k++) await step(i, k * n / 4);   // (warm)
   for (let turn = 0; turn < +(process.env.TURNS || 3); turn++) for (let k = 0; k < n; k++) for (const i of turn % 2 ? [2, 1, 0] : [0, 1, 2]) (R[i][k] = R[i][k] || []).push(await step(i, k));

@@ -407,10 +407,10 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
 // where they meet the map's mesh the vertices are the same; and west of them all the sea floor out to the sea's own
 // west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
 // the sea)
-// The sea floor under water nothing shows through (js/lalook.js laLookSeaMaterial: from 3.4 down) is not drawn: only what
+// The sea floor under water nothing shows through (js/lalook.js laLookSeaMaterial: from 2.7 down) is not drawn: only what
 // has a corner above LA_SUNK_Y is left, a cell further out than can be seen. Its points stay, so whoever reads the ground
 // finds it all. Where the plain sea is drawn instead (no water shader) the floor stays whole
-const LA_SUNK_Y = -5.2;
+const LA_SUNK_Y = -3.55;
 function laGroundSunk(geo) {
       if (typeof makeRealisticWaterMaterial !== 'function') return geo;
       const ix = geo.index.array, p = geo.attributes.position; let n = 0;

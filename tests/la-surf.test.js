@@ -17,7 +17,7 @@ function shaderAsJs(glsl) {
   const body = glsl.replace(/\/\/.*$/gm, '').replace(/\b(?:float|void)\s+(k\w+)\s*\(([^)]*)\)\s*\{/g, (_, n, a) => `function ${n}(${a.replace(/\bfloat\s+/g, '')}) {`).replace(/\bfloat\s+/g, 'let ');
   const make = new Function(`const { sin, cos, exp, sqrt, max, min } = Math, clamp = (x, a, b) => min(max(x, a), b), mix = (a, b, k) => a + (b - a) * k;
     ${body}
-    return { A: kSurfA, bend: kSurfBend, at(s, q, W) { kH = 0; kFoam = 0; kWhite = 0; kTop = 0; kNear = 0; kBroke = -99; const A = kSurfA(s) * W.k, Tq = kSurfT(q); if (A > 0) for (const w of W.waves) kSurfWave(s, q, Tq, A, W.t, w.D, w.H, w.B0, w.kB, w.B1, w.seed, w.T); return { h: kH, foam: kFoam, white: kWhite, top: kTop, near: kNear, broke: kBroke }; } };`);
+    return { A: kSurfA, bend: kSurfBend, at(s, q, W) { kLight = 0; kH = 0; kFoam = 0; kWhite = 0; kTop = 0; kNear = 0; kBroke = -99; const A = kSurfA(s) * W.k, Tq = kSurfT(q); if (A > 0) for (const w of W.waves) kSurfWave(s, q, Tq, A, W.t, w.D, w.H, w.B0, w.kB, w.B1, w.seed, w.T); return { h: kH, foam: kFoam, white: kWhite, top: kTop, near: kNear, broke: kBroke }; } };`);
   return make();
 }
 

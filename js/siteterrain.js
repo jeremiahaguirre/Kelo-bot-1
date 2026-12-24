@@ -28,7 +28,12 @@ function siteNewBeach(x, z, from, to) {
       return join * siteSmooth((L.shoreDist(x, z) + 0.45 * Math.sin(x * 0.9 + z * 0.35) + 0.25 * Math.sin(z * 1.3 - x * 0.5) - from) / (to - from));
     }
 // How well snow lies at a spot by the lake: 1 on the land, 0 on the wet beach and in the water
-function siteSnowHolds(x, z) { return z < siteShoreZ(x) + 0.3 ? 1 - siteNewBeach(x, z, -0.9, 1.1) : 0; }
+function siteSnowHolds(x, z) {
+      if (z >= siteShoreZ(x) + 0.3) return 0;
+      // (toward the shore's bare gravel it thins out in patches over a unit and a half: full snow up to its edge was a hard dark line there)
+      const d = typeof shoreGroundEdge === 'function' ? shoreGroundEdge(x, z) : Infinity, k = d > 4 ? 1 : siteSmooth((d + 0.7 * Math.sin(x * 1.3 + z * 0.6) * Math.sin(z * 1.1 - x * 0.5) - 0.4) / 1.4);
+      return k * (1 - siteNewBeach(x, z, -0.9, 1.1));
+    }
 
 // How much the broad valley roll applies: none in and close round the town, the campus and the north
 // yard (their buildings and every spot in them keep the ground they always had), full 40 units out

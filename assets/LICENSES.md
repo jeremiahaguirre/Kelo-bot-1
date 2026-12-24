@@ -75,6 +75,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
+| `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
+| `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
@@ -127,6 +130,9 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
 | `workshop/wood-hand-tools.glb` | the woodshop bench's hand tools (No. 5 jack plane, bench chisel, panel saw, sanding block, steel rule, bar clamp), with a grip for each hand |
+| `workshop/metal-bench.glb` | the steel bench with its tube notcher, 14 in chop saw and 4 in vise (tools/blender/workshop/metal_bench.py) |
+| `workshop/metal-hand-tools.glb` | an angle grinder and safety glasses (tools/blender/workshop/metal_bench.py) |
+| `workshop/work-bench.glb` | his wood bench with its tools on the board, vise and toolbox (tools/blender/workshop/work_bench.py) |
 | `workshop/glass-tools.glb` | the glass studio's hand tools at real size: a 4 ft blowpipe and punty, jacks, a cherry paddle and a wet cherry block, each with a grip and a tip mark (tools/blender/workshop/glass_tools.py) |
 | `workshop/haas-part.glb` | the Haas job at real size: a 150 x 75 x 75 mm billet with its cut stages (faced, pocket, two holes, chamfered edges), a deburring tool and 150 mm calipers (tools/blender/workshop/haas_part.py) |
 | `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |
@@ -145,6 +151,8 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
+| `workshop/machine-crate.glb` | the crates floor 2's three small machines come in, plywood on battens, a lid and two sides that lift off (`tools/blender/workshop/machine_crate.py`) |
+| `workshop/machine-mover.glb` | what floor 2's machines are moved with: a rotating machine skate, a hydraulic toe jack, a walk-behind electric tug and a hand pallet truck with short forks (`tools/blender/workshop/machine_mover.py`) |
 | `workshop/weld-tools.glb` | what he welds with: a WP-17 size TIG torch, a 250 A size MIG gun, electrode tongs, filler rods in their tray (`tools/blender/workshop/weld_tools.py`) |
 | `workshop/weld-bench.glb` | on the welding table: a 5 inch machinist's vise, a 4 1/2 inch angle grinder, a 400 ml spray can (`tools/blender/workshop/weld_bench.py`) |
 | `workshop/weld-hood.glb` | his welding hood at real size for his head (0.60 m wide over the knobs) and the hook it hangs on (`tools/blender/workshop/weld_hood.py`) |
@@ -152,7 +160,10 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/plasma-table.glb`, `workshop/roll-cabinet.glb`, `workshop/swarf-bin.glb` | 179 + 122 + 94 KB | CC0 1.0 (original work) | Wing plasma table (Torchmate 4400 size), tool roll cabinet and swarf bin on Workshop floor 1 |
 | `workshop/glove-station.glb` | 74 KB | CC0 1.0 (original work) | glove box on its post and the bin beside it (`tools/blender/workshop/glove_station.py`) |
 | `workshop/esd-bench.glb`, `workshop/bench-instruments.glb`, `workshop/parts-storage.glb` | 86, 205, 378 KB | CC0 1.0 (original work) | floor 2's anti-static benches, their instruments and the parts shelving (`tools/blender/workshop/electronics_benches.py`) |
+| `workshop/smt-printer.glb`, `smt-placer.glb`, `smt-oven.glb`, `smt-conveyor.glb`, `smt-mill.glb`, `smt-laser.glb`, `smt-aoi.glb` | 185 to 590 KB each | CC0 1.0 (original work) | floor 2's board line, its belts and its side row at real size (`tools/blender/workshop/smt_line.py`) |
 | `workshop/selective-solder.glb`, `workshop/test-bench.glb`, `workshop/test-instruments.glb` | 93, 86, 44 KB | CC0 1.0 (original work) | floor 2's bench-top solder machine, the test bench and its meter and cradle (`tools/blender/workshop/electronics_test_solder.py`) |
+| `workshop/machines/*.glb` | 80 to 425 KB each | CC0 1.0 (original work) | the looks of the big Workshop machines, one per machine (`tools/blender/workshop/machines/<key>.py`; names on them are plain text, no logos) |
+| `workshop/highbay.glb` | 73 KB | CC0 1.0 (original work) | the garage hall's round LED high bay (`tools/blender/workshop/highbay.py`) |
 
 ## Vehicles and machinery (`assets/models/vehicles/`)
 
@@ -160,6 +171,9 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 
 | File | Used for |
 |---|---|
+| `vehicles/planetrailer.glb` | the trailer his airplane travels on (js/planetrailer.js) |
+| `vehicles/wingstand.glb` | the padded stands its wings wait on (js/planetrip.js) |
+| `vehicles/stepstool.glb` | the step stool he works at the wing roots from (js/planetrip.js) |
 | `vehicles/pickup.glb` | Kelo-1's pickup truck |
 | `vehicles/tractor.glb` | row-crop farm tractor |
 | `vehicles/tractor4wd.glb` | 4WD articulated farm tractor |
@@ -243,6 +257,9 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/beach-ball.glb` | 18 KB | `beach-ball.py` | CC0 1.0 (original work) | beach ball |
 | `items/cooler.glb` | 6 KB | `cooler.py` | CC0 1.0 (original work) | cooler, ice chest |
 | `items/beach-umbrella.glb` | 9 KB | `beach-umbrella.py` | CC0 1.0 (original work) | beach umbrella, parasol |
+| `items/rolled-beach-umbrella.glb` | 43 KB | `rolled-beach-umbrella.py` | CC0 1.0 (original work) | the striped beach umbrella as sold, rolled up |
+| `items/ice-auger.glb` | 41 KB | `ice-auger.py` | CC0 1.0 (original work) | hand ice auger, 150 mm |
+| `items/mirror-sunglasses.glb` | 30 KB | `mirror-sunglasses.py` | CC0 1.0 (original work) | mirrored sunglasses |
 | `items/sand-bucket.glb` | 15 KB | `sand-bucket.py` | CC0 1.0 (original work) | sand bucket and spade |
 | `items/postcards.glb` | 6 KB | `postcards.py` | CC0 1.0 (original work) | postcards |
 | `items/surf-wax.glb` | 8 KB | `surf-wax.py` | CC0 1.0 (original work) | surf wax |
@@ -323,6 +340,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/leather-gloves.glb` | 164 KB | `leather-gloves.py` | CC0 1.0 (original work) | leather work gloves |
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
+| `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |
 | `items/timber-piling.glb` | 20 KB | `timber-piling.py` | CC0 1.0 (original work) | timber piling |
 | `items/grade-stakes.glb` | 20 KB | `grade-stakes.py` | CC0 1.0 (original work) | bundle of grade stakes |
@@ -372,6 +390,7 @@ These were made for the game in Blender, from scripts in `tools/blender/`, and a
 |---|---|---|---|---|
 | `kelo/kelo.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py` from the shapes in `js/kelo-body.js` | CC0 1.0 | Kelo-1's body (js/kelo-model.js, off until approved) |
 | `kelo/kelo-adult.glb` | 381 KB | Original work for Kelo-1, built by `tools/blender/kelo/build_kelo.py --adult` | CC0 1.0 | Kelo-1 in adult proportions (`?keloadult=1`, off until approved) |
+| `kelo/skins/*.glb` | about 0.6 MB each | Original work for Kelo-1, one file per skin, built by `tools/blender/kelo/skins/<id>.py` (shared tools in `skinlib.py`) | CC0 1.0 | His skins (js/kelo-model.js, js/skins.js) |
 
 ## Plants, growth and ground detail (assets/models/nature/)
 
@@ -426,7 +445,7 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all
 | `animals/songbird-meadowlark.glb` | 35 KB | CC0 1.0 (original work) | western meadowlark |
 
 ## LA street vehicles and Pacific Motors (`assets/models/la-vehicles/`)
-Original work made for Kelo-1 in Blender 4.0 by `tools/blender/la-vehicles/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lamotors.js`.
+Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la-vehicles/` (CC0 1.0: no rights reserved). Wired into `js/lamotors.js`.
 
 | File | Size | Licence | Used for |
 |---|---|---|---|

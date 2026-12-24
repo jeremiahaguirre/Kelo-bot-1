@@ -354,6 +354,7 @@ function rowboatModel() {
         blade.position.copy(B).addScaledVector(dir, ROWBOAT_BLADE.len / 2 - ROWBOAT_BLADE.lap);
         oar.add(blade);
         oar.userData.gripOffset = G.clone();
+        oar.userData.shaft = { tip: B.clone().addScaledVector(B.clone().sub(A).normalize(), ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap), along: un.clone(), row: [O.outEnd + ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap + G.length()] };   // (the blade's end, which way its handle is from there, and how far up it he holds it as he rows)
         // Shipped (parked): drawn in through the oarlock and laid fore and aft on the thwarts, blade aft, so the oars stay
         // inside the hull and clear of the next boat at the dock (rowboatOarPose; at the oarlock again when he rows)
         const tip = B.clone().addScaledVector(dir, ROWBOAT_BLADE.len - ROWBOAT_BLADE.lap), L = tip.distanceTo(A);
@@ -450,6 +451,10 @@ function paddleCanoeAxes() {
       const width = dir.clone().cross(new THREE.Vector3(1, 0, 0)).normalize(), thick = width.clone().cross(dir).normalize();
       return { dir, width, thick };
     }
+// Where his hands hold a paddle, in its own frame: two points that go with it, for js/kelo-clips.js keloClipRideReach
+function paddleGrips(paddle, l, r) {
+      [['gripL', l], ['gripR', r]].forEach(([k, p]) => { const g = at(new THREE.Object3D(), ...p); g.userData.gripOffset = new THREE.Vector3(); paddle.add(g); paddle.userData[k] = g; });
+    }
 function canoeBoatModel() {
       const D = CANOE_DIM, b = group();
       const geo = paddleHullGeometry(D);
@@ -476,11 +481,17 @@ function canoeBoatModel() {
       paddle.add(rod([0, 0, 0], [D.paddle - D.blade + 0.02, 0, 0], 0.015, wood));
       paddle.add(rod([0, 0, -0.06], [0, 0, 0.06], 0.016, wood));
       paddle.add(at(mesh(new THREE.BoxGeometry(D.blade, 0.012, D.bladeW), wood), D.paddle - D.blade / 2, 0, 0));
-      paddle.userData.restPos = paddle.position.clone();
+      // (held a hand lower than it is built: its grip was before his face)
+      paddle.userData.builtPos = paddle.position.clone();
+      paddle.userData.restPos = paddle.position.clone().add(new THREE.Vector3(0, -0.1, 0.02));
       paddle.userData.restQuat = paddle.quaternion.clone();
-      // stowed: laid fore and aft on the floor ahead of his seat, blade forward and flat
-      paddle.userData.stowQuat = new THREE.Quaternion();
-      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.35, D.floorY + 0.017, 0.12);
+      // stowed: beside his knee, its grip on the edge of his seat and its blade on the floor ahead (flat on the floor the grip
+      // was out of his reach)
+      // (as it comes to rest on the two, tests/vehicle-rest.test.js)
+      paddle.userData.stowQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.1309));
+      paddle.userData.stowPos = new THREE.Vector3(D.seatX + 0.1, 0.2636, -0.2);
+      paddle.userData.shaft = { tip: new THREE.Vector3(D.paddle, 0, 0), along: new THREE.Vector3(-1, 0, 0), row: [D.paddle - 0.42, D.paddle - 0.02] };
+      paddleGrips(paddle, [0.02, 0, 0], [0.42, 0, 0]);   // (his left hand on the T-grip, his right on the shaft above the blade)
       b.add(paddle);
       b.scale.setScalar(1.6);
       rowboatOarPose({ paddle }, true);
@@ -520,9 +531,12 @@ function kayakBoatModel() {
       paddle.add(rod([0, 0, -D.paddle / 2 + D.blade - 0.02], [0, 0, D.paddle / 2 - D.blade + 0.02], 0.016, wood));
       [-1, 1].forEach(s => paddle.add(at(mesh(new THREE.BoxGeometry(0.012, D.bladeW, D.blade), 0xfacc15), 0, 0, s * (D.paddle - D.blade) / 2)));
       paddle.userData.restPos = paddle.position.clone();
-      // stowed: fore and aft over the cockpit, blades flat on the deck
-      paddle.userData.stowQuat = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
-      paddle.userData.stowPos = new THREE.Vector3(D.cockX, D.keel + D.deckH + 0.06, 0.12);
+      // stowed: fore and aft beside the cockpit, its shaft on the coaming, as it comes to rest (tests/vehicle-rest.test.js)
+      paddle.userData.stowQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.0046)
+        .multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))));
+      paddle.userData.stowPos = new THREE.Vector3(D.cockX, 0.3109, -0.24);   // (on the side he takes it up on: over from the other it went through his waist)
+      paddle.userData.shaft = { tip: new THREE.Vector3(0, 0, -D.paddle / 2), along: new THREE.Vector3(0, 0, 1), row: [D.paddle / 2 - 0.3, D.paddle / 2 + 0.3] };
+      paddleGrips(paddle, [0, 0, 0.3], [0, 0, -0.3]);   // (either side of the middle, a little more than his shoulders)
       b.add(paddle);
       b.scale.setScalar(1.6);
       rowboatOarPose({ paddle }, true);
@@ -612,7 +626,9 @@ function electricScooterModel() {
       rearFender.position.set(-0.58, 0.41, 0);
       rearFender.rotation.z = 0.22;
       b.add(rearFender);
-      const taillight = mesh(new THREE.BoxGeometry(0.03, 0.045, 0.08), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.3 });
+      // (each lamp in a group of its own: assets/models/vehicles/scooter.glb hangs its lens there)
+      const taillight = group(), headlight = group(), ledL = group(), ledR = group();
+      taillight.add(mesh(new THREE.BoxGeometry(0.03, 0.045, 0.08), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.65, roughness: 0.3 }));
       taillight.position.set(-0.71, 0.37, 0);
       b.add(taillight);
 
@@ -623,12 +639,10 @@ function electricScooterModel() {
       const gripPad = gMatSet(mesh(gRBox(0.84, 0.016, 0.24, 0.006), dark, { roughness: 0.96 }), 'rubber:111827@0.3');
       gripPad.position.set(-0.04, 0.208, 0);
       b.add(gripPad);
-      const deckLeds = [];
-      [-0.145, 0.145].forEach(z => {
+      [[ledL, -0.145], [ledR, 0.145]].forEach(([led, z]) => {
         const strip = mesh(new THREE.BoxGeometry(0.76, 0.016, 0.012), accent, { emissive: accent, emissiveIntensity: 0.7, roughness: 0.25 });
-        strip.position.set(-0.04, 0.165, z);
-        b.add(strip);
-        deckLeds.push(strip);
+        led.position.set(-0.04, 0.165, z);
+        led.add(strip); b.add(led);
       });
       // Angled neck gusset connecting deck to steering head
       b.add(gMatSet(rod([0.36, 0.18, 0], [0.50, 0.42, 0], 0.042, slate, { metalness: 0.6, roughness: 0.35 }), 'paint:1e293b@0.5'));
@@ -665,8 +679,7 @@ function electricScooterModel() {
       const dash = mesh(new THREE.BoxGeometry(0.07, 0.03, 0.1), 0x0f172a, { emissive: 0x38bdf8, emissiveIntensity: 0.5, roughness: 0.2 });
       dash.position.set(-0.06, 1.045, 0);
       steerPivot.add(dash);
-      const headlight = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.05, 10), 0xf8fafc, { emissive: 0xfef9c3, emissiveIntensity: 0.85 });
-      headlight.rotation.z = Math.PI / 2;
+      headlight.add(mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.05, 10).rotateZ(Math.PI / 2), 0xf8fafc, { emissive: 0xfef9c3, emissiveIntensity: 0.85 }));
       headlight.position.set(-0.01, 0.94, 0);
       steerPivot.add(headlight);
       // IK hand grip anchors
@@ -687,7 +700,8 @@ function electricScooterModel() {
         kickstand,
         taillight,
         headlight,
-        deckLeds,
+        ledL,
+        ledR,
         frontWheel,
         rearWheel
       });
@@ -784,10 +798,44 @@ function helicopterModel() {
 // Here: the wicker basket Cameron builds for a 77 (Aristocrat 77/84, cameronballoons.co.uk): 1.37 m long (basket,
 // along x) by 0.97 m wide (basketW), 1.195 m high (Kelo-1 stands in it); the burner 2.6 m up on its flexi-poles
 // (est.: its blast valve handles where a standing pilot reaches them), the envelope's mouth 4.5 m up and its crown
-// 24.4 m, 16.8 m across at the equator. flame: the burner's flame, scaled by js/flight.js.
+// 24.4 m, 16.8 m across at the equator. flame: the burners' flames (balloonFlameTick).
 // assets/models/vehicles/balloon.glb (js/vehicleglb.js) is drawn over it.
 const BALLOON_DIM = { basket: 1.37, basketW: 0.97, wall: 1.195, burnerY: 2.6, mouthY: 4.5, crownY: 24.4, equatorR: 8.4,
   profile: [[1.6, 0], [2.6, 1.2], [5.5, 4.0], [7.6, 7.0], [8.4, 10.0], [8.1, 12.5], [6.6, 15.5], [3.6, 18.6], [0.01, 19.9]] };
+// The flames of the double burner: one from the middle of each coil, narrow and see-through, blue where the gas comes out,
+// yellow above and gone at the tip. Drawn only while they burn (balloonFlameTick); no lamp.
+const BALLOON_FLAME = { x: 0.15, len: 2.3, profile: [[0.034, 0], [0.062, 0.06], [0.088, 0.18], [0.094, 0.34], [0.078, 0.56], [0.046, 0.8], [0.002, 1]] };
+function balloonFlameModel(D, M) {
+      const F = BALLOON_FLAME, geo = new THREE.LatheGeometry(F.profile.map(([r, h]) => new THREE.Vector2(r * M, h * F.len * M)), 12), time = { value: 0 }, g = new THREE.Group();
+      const mat = new THREE.ShaderMaterial({ uniforms: { time, tall: { value: F.len * M } }, transparent: true, depthWrite: false, toneMapped: false,
+        vertexShader: `uniform float time, tall; varying float vH; varying vec3 vN, vV;
+void main() {
+  vH = position.y / tall; vec3 p = position;
+  p.x += sin(vH * 9.0 - time * 17.0) * 0.05 * vH * vH; p.z += sin(vH * 7.0 - time * 13.0 + 1.0) * 0.05 * vH * vH;
+  vec4 at = modelViewMatrix * vec4(p, 1.0); vN = normalMatrix * normal; vV = -at.xyz; gl_Position = projectionMatrix * at;
+}`,
+        fragmentShader: `varying float vH; varying vec3 vN, vV;
+void main() {
+  float deep = abs(dot(normalize(vN), normalize(vV)));   // how much of the flame one looks through
+  vec3 c = mix(vec3(0.10, 0.28, 1.0), vec3(1.0, 0.80, 0.34), smoothstep(0.07, 0.24, vH)); c = mix(c, vec3(1.0, 0.36, 0.05), smoothstep(0.45, 1.0, vH));
+  gl_FragColor = vec4(c, pow(deep, 1.5) * mix(0.62, 0.86, smoothstep(0.1, 0.3, vH)) * (1.0 - smoothstep(0.5, 1.0, vH)));
+  #include <colorspace_fragment>
+}` });
+      [-1, 1].forEach(s => { const o = new THREE.Mesh(geo, mat); o.position.x = s * F.x * M; o.castShadow = o.receiveShadow = false; o.userData.noShadow = o.userData.realModel = true; g.add(o); });
+      g.visible = false; g.userData.time = time;
+      return g;
+    }
+// It burns all the way up, in short bursts to stay up there, and not at all on the way down or on the ground
+function balloonFlameTick(u, want, t) {
+      const f = u.flame, alt = u.alt || 0, dt = Math.min(0.1, Math.max(0, t - (u.flameAt || 0))); u.flameAt = t;
+      const on = want > 0 && (alt < want - 0.2 || (alt > 0.5 && t % 9 < 1.8));
+      u.burn = on ? Math.min(1, (u.burn || 0) + dt * 7) : Math.max(0, (u.burn || 0) - dt * 7);
+      f.visible = u.burn > 0.02;
+      if (!f.visible) return;
+      const w = 0.6 + 0.4 * u.burn, h = u.burn * (1 + Math.sin(t * 23) * 0.06 + Math.sin(t * 37) * 0.04);
+      f.scale.set(w, Math.max(0.02, h), w);
+      if (f.userData.time) f.userData.time.value = t % 1000;
+    }
 function hotAirBalloonModel() {
       const b = group(), M = 1.6, D = BALLOON_DIM, hx = D.basket / 2, hz = D.basketW / 2;
       // Wicker basket with a padded rim
@@ -802,8 +850,8 @@ function hotAirBalloonModel() {
         b.add(gMatSet(rod([fx * M, (D.burnerY - 0.1) * M, fz * M], [sx * mr * M, D.mouthY * M, sz * mr * M], 0.012 * M, 0x334155), 'steel:334155@1.0'));
       });
       b.add(at(gMatSet(mesh(new THREE.CylinderGeometry(0.25 * M, 0.2 * M, 0.35 * M, 14), 0x94a3b8, { metalness: 0.9, roughness: 0.25 }), 'alu:94a3b8'), 0, D.burnerY * M, 0));
-      const flame = mesh(new THREE.ConeGeometry(0.16 * M, 0.6 * M, 10), 0xfb923c, { emissive: 0xf97316, emissiveIntensity: 0.9 });
-      b.add(at(flame, 0, (D.burnerY + 0.45) * M, 0));
+      const flame = at(balloonFlameModel(D, M), 0, (D.burnerY + 0.02) * M, 0);
+      b.add(flame);
       // Envelope: alternating coloured gores spun from one profile
       const profile = D.profile.map(([r, y]) => new THREE.Vector2(r * M, y * M));
       const gores = 12;

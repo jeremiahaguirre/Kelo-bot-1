@@ -6,10 +6,10 @@
 // wheel is turned. That is worked out on the graphics card from the wheel's own place, so it costs the game nothing;
 // the hub stays exactly where it was (heights, driving and collisions are unchanged).
 const VEHICLE_SURFACES = [
-  [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
-  [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
+  [/^tyre/, 'rubber'], [/^(belt|track_rubber|bedliner|grip_black|oar_grip|rubber|hose_blue|mat_black)$/, 'rubber'], [/^(seat_cloth|seat_web)$/, 'canvas'], [/^(seat|seat_passenger|saddle|armpad|seat_pad)$/, 'vinyl'], [/^leather_rim$/, 'leather'],
+  [/^wicker\w*$/, 'wicker'], [/^brass$/, 'brass'], [/^tarp$/, 'canvas'], [/^(fabric_\w+|load_tape)$/, 'nylon'], [/^cable$/, 'steel'], [/^(floor_slats|floorboards|gunwale_wood|thwart|oar_wood|paddle_wood)$/, 'oak'],
   [/^(alu|rim|hub)$/, 'aluminium'], [/^(steel|exhaust_steel|track|wear_steel|auger_steel|drum_steel|oarlock_steel|chain|screen_mesh|deck_tread)$/, 'steel'], [/^(iron|cast_iron|chassis_dark|frame_dark)$/, 'castiron'],
-  [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
+  [/^(paint_\w+|frame_teal|hull_\w+|stripe\w*|rim_cream|rim_grey|rim_yellow|chute_grey|drum_white|drum_stripe|anthracite|water_tank|console_grey|knob_\w+|lever_\w+|scooter_\w+|plate|hazard_black|shock_yellow)$/, 'paint'], [/^(black|trim_black|door_trim|boot|dark|button|interior|gunwale_vinyl|coaming|deck_orange|floor|paddle_blade|paddle_shaft)$/, 'plastic']
 ];
 function vehicleSurfaceOf(name) {
       const n = String(name || '').replace(/[._]?\d{3}$/, ''), hit = VEHICLE_SURFACES.find(([re]) => re.test(n)); if (hit) return hit[1];
@@ -18,10 +18,15 @@ function vehicleSurfaceOf(name) {
 // How far a loaded tyre is pressed in, as a share of its radius: air-filled, a bicycle's, a forklift's solid ones
 const TYRE_GIVE = { air: 0.05, bike: 0.018, solid: 0.012 };
 
+// The files keep their normals as signed bytes, tools/blender/vehicles/look.py pack: floats again, as every other model's
+function vehicleNormalsOpen(root) {
+      root.traverse(o => { const n = o.isMesh && o.geometry.attributes.normal; if (!n || n.array instanceof Float32Array) return; const f = new Float32Array(n.count * 3); for (let i = 0; i < n.count; i++) { const x = n.getX(i), y = n.getY(i), z = n.getZ(i), l = Math.hypot(x, y, z) || 1; f[i * 3] = x / l; f[i * 3 + 1] = y / l; f[i * 3 + 2] = z / l; } o.geometry.setAttribute('normal', new THREE.BufferAttribute(f, 3)); });
+    }
 // A vehicle file just loaded: its shapes (shared by every copy) get the real-size layout once
 const _vsP = new THREE.Vector3(), _vsQ = new THREE.Quaternion(), _vsS = new THREE.Vector3();
 function vehicleSurfaceFile(root, file) {
       root.updateMatrixWorld(true); let seed = 0;
+      vehicleNormalsOpen(root);
       root.traverse(o => {
         const m = o.isMesh && !Array.isArray(o.material) && o.material; if (!m || !m.isMeshStandardMaterial || m.map || m.normalMap || m.transparent) return;
         const key = vehicleSurfaceOf(m.name); if (!key || !SURFACES[key]) return;
@@ -97,3 +102,50 @@ function vehicleTyreTick() {
       }
     }
 if (typeof perfEvery === 'function') perfEvery(500, vehicleTyreTick);
+
+// Further off than the grain of a surface can be seen (the orange peel of the paint repeats every 5 cm: below 100 dots a metre that is
+// five dots), its relief and its picture are not drawn, the colour they come to is: they cost the graphics card two pictures more on every dot and show nothing. The nearest part of
+// a vehicle decides for all of it; the shader for the plain look is made ahead (js/shaderwarm.js), so turning it stops nothing.
+// window.KELO_VEHICLE_GRAIN_ON = true keeps it everywhere (for comparisons).
+const VEHICLE_GRAIN_DOTS = 5;                               // dots one repeat of the grain must have to be drawn
+const vehicleGrain = { wraps: [], busy: false, maps: new WeakMap() };   // (maps: material -> what is not drawn of it now)
+function vehicleGrainWatch(wrap) { if (!vehicleGrain.wraps.some(r => r.deref() === wrap)) vehicleGrain.wraps.push(new WeakRef(wrap)); }
+// The materials of one vehicle whose relief should go (gone: true) or come back, at so many dots a metre
+function vehicleGrainTurns(meshes, dots) {
+      const out = { go: [], back: [] }, had = new Set();
+      for (const o of meshes) {
+        const m = o.material, S = m && !Array.isArray(m) && SURFACES[m.userData.surfaceKey]; if (!S || had.has(m)) continue; had.add(m);
+        const gone = vehicleGrain.maps.get(m), limit = VEHICLE_GRAIN_DOTS / S.tile;
+        if (gone ? dots > limit * 1.1 || window.KELO_VEHICLE_GRAIN_ON : false) out.back.push(o); else if (!gone && vehicleGrainHas(m) && dots < limit && !window.KELO_VEHICLE_GRAIN_ON) out.go.push(o);
+      }
+      return out;
+    }
+const vehicleGrainHas = m => Boolean(m.normalMap || (m.map && m.userData.surfaceOwn && !m.roughnessMap));
+const vehicleGrainOff = m => {
+  const had = { relief: m.normalMap, map: m.map && m.userData.surfaceOwn && !m.roughnessMap ? m.map : null, by: null }, own = m.userData.surfaceOwn;
+  // (js/surfaces.js surfaceTint made the colour lighter by as much as the picture darkens it: without the picture, back by that)
+  if (had.map) { had.by = ['r', 'g', 'b'].map((c, i) => (m.color[c] > 1e-4 && own[i] > 1e-4 ? own[i] / m.color[c] : 1)); m.color.setRGB(m.color.r * had.by[0], m.color.g * had.by[1], m.color.b * had.by[2]); m.map = null; }
+  m.normalMap = null; vehicleGrain.maps.set(m, had);
+};
+const vehicleGrainOn = m => {
+  const had = vehicleGrain.maps.get(m); if (had.map) { m.map = had.map; m.color.setRGB(m.color.r / had.by[0], m.color.g / had.by[1], m.color.b / had.by[2]); }
+  m.normalMap = had.relief; vehicleGrain.maps.delete(m);
+};
+async function vehicleGrainTick() {
+      if (vehicleGrain.busy || typeof camera === 'undefined' || !camera || typeof renderer === 'undefined' || !renderer || typeof vehicleDots !== 'function') return;
+      vehicleGrain.busy = true;
+      try {
+        vehicleGrain.wraps = vehicleGrain.wraps.filter(r => r.deref());
+        for (const r of vehicleGrain.wraps) {
+          const wrap = r.deref(); if (!wrap) continue; let top = wrap; while (top.parent) top = top.parent; if (top !== scene) continue;
+          const meshes = []; wrap.traverse(o => { if (o.isMesh && o.userData.vglb && !o.keloShadow) meshes.push(o); });
+          let dots = 0; for (const o of meshes) dots = Math.max(dots, vehicleDots(renderer, o, camera));
+          const T = vehicleGrainTurns(meshes, dots); if (!T.go.length && !T.back.length) continue;
+          T.back.forEach(o => { vehicleGrainOn(o.material); o.material.needsUpdate = true; });   // (its shader is still there)
+          if (!T.go.length) continue;
+          if (typeof shaderWarmTurned === 'function') await shaderWarmTurned(T.go, vehicleGrainHas, vehicleGrainOff, vehicleGrainOn);
+          T.go.forEach(o => { if (vehicleGrainHas(o.material)) { vehicleGrainOff(o.material); o.material.needsUpdate = true; } });
+        }
+      } finally { vehicleGrain.busy = false; }
+    }
+if (typeof perfEvery === 'function') perfEvery(400, vehicleGrainTick);

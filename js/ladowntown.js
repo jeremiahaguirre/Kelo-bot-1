@@ -519,7 +519,7 @@ function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower
       laBox(cab, cabW, cabH, 0.1, panel, 0, cabH / 2, -cabD / 2 - 0.05);
       laBox(cab, cabW, 0.06, 0.04, M.steel, 0, laM(0.95), -cabD / 2 + 0.02);                     // the handrail
       laBox(cab, cabW * 0.8, 0.05, cabD * 0.8, glowMat || K.downlight, 0, cabH - 0.03, 0, { shadow: false });
-      const lamp = new THREE.PointLight(0xfff1dc, 0, 9, 1.2);
+      const lamp = new THREE.PointLight(0xfff1dc, 0, 9, 0.7);   // (for the whole lit ceiling, not a bulb a hand over his head: that burned a spot into it)
       lamp.position.set(0, cabH - 0.4, 0.2);
       cab.add(lamp);
       // doors (a centre-opening pair, 0.9 x 2.2 m, as in a real passenger lift): the cab's own, and the landing
@@ -577,7 +577,7 @@ async function laLiftDoors(L, open, stop) {
 // The room view for the lobby, the lift (its lamp on while he rides), or nothing
 function laLiftRoom(L, which) {
       if (laTrip.room) laShowRoomOf(laTrip.room, false);
-      L.lamp.intensity = which === 'cab' ? 28 : 0;
+      L.lamp.intensity = which === 'cab' ? 8 : 0;
       if (which === 'lobby') laShowRoomOf(L.lobbyRoom, true);
       else if (which === 'cab') laShowRoomOf(L.cabRoom, true);
     }
@@ -1266,7 +1266,7 @@ async function laCoffee(W) {
       if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
       const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
       cup.scale.setScalar(1.6);
-      if (typeof setCarriedObject === 'function') setCarriedObject(cup, 0, { from: new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z) });
+      await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z), { served: true });
       const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
       await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - 1.0, z: tb.z - 1.4 }]);
       laFace(0);

@@ -394,10 +394,10 @@ function workshopLayoutMigrate() {
     }
 
 // (a guitar or a drone lies at the back of the bench: the board he works on lies in front of it, js/benchtools.js)
-const ASSEMBLY_BENCH_BACK = 0.18;
+const ASSEMBLY_BENCH_BACK = 0.18, ASSEMBLY_GUITAR_LEFT = 0.56;   // (its neck hung 0.26 m over the bench's end)
 function siteFor(p) {
       // (a build from before that: moved back)
-      if (p.site && p.site.locKey === 'workbench' && p.bom.site === 'bench' && typeof WORK_BENCH !== 'undefined' && Math.abs(p.site.z - (WORK_BENCH.z - WORK_BENCH.depth)) < 0.01 && !assemblyJobRunning) { p.site.z -= ASSEMBLY_BENCH_BACK; if (assemblyMeshes[p.id]) assemblyMeshes[p.id].position.z = p.site.z; }
+      if (p.site && p.site.locKey === 'workbench' && p.bom.site === 'bench' && typeof WORK_BENCH !== 'undefined' && Math.abs(p.site.z - (WORK_BENCH.z - WORK_BENCH.depth)) < 0.01 && !assemblyJobRunning) { p.site.z -= ASSEMBLY_BENCH_BACK; if (p.bom.templateKey === 'guitar') p.site.x -= ASSEMBLY_GUITAR_LEFT; if (assemblyMeshes[p.id]) assemblyMeshes[p.id].position.set(p.site.x, assemblyMeshes[p.id].position.y, p.site.z); }
       if (p.site && Number.isFinite(p.site.x)) {
         // A workshop that went up after the build started: the unfinished build moves inside
         if (!p.site.inWorkshop && p.status !== 'finished' && p.status !== 'complete') {
@@ -416,7 +416,7 @@ function siteFor(p) {
         const kart = p.bom.templateKey === 'gokart';
         const b = assemblyBench(p.bom.subs.some(x => x.steps.some(st => st.verb === 'weld')));
         s = kart ? { x: b.top.x + 2.4, z: b.top.z + 0.4, rotY: 0, y: 0, name: b.name, standX: b.top.x + 2.4, standZ: b.top.z + 1.6, locKey: b.locKey }
-          : { x: b.top.x, z: b.top.z - ASSEMBLY_BENCH_BACK, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
+          : { x: b.top.x - (p.bom.templateKey === 'guitar' ? ASSEMBLY_GUITAR_LEFT : 0), z: b.top.z - ASSEMBLY_BENCH_BACK, rotY: 0, y: b.y, name: b.name, standX: b.stand.x, standZ: b.stand.z, locKey: b.locKey };
       } else if (kind === 'tree' && typeof buildSpot === 'function') {
         const t = buildSpot({ inTree: true, r: 2 });
         s = { x: t.x, z: t.z, rotY: 0, treeId: t.treeId || null, name: 'a big tree in the valley' };
@@ -483,6 +483,8 @@ function buildSiteToWorld(site, mx, mz) {
 
 function siteGroundY(site) {
       if (Number.isFinite(site.floorY)) return site.floorY;
+      // (on the wood bench's own top: measured from the ground it lay 7.5 cm inside it, the Workshop's floor left out)
+      if (site.locKey === 'workbench' && typeof workBenchTopCenter === 'function') return workBenchTopCenter().y;
       if (site.treeId && typeof valleyTrees !== 'undefined') { const t = valleyTrees.find(v => v.id === site.treeId); if (t && t.group) return t.group.position.y; }
       return getIslandGroundHeight(site.x, site.z) + (site.y || 0);
     }
@@ -1541,13 +1543,18 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'not-ready';
       state.isPracticing = true;
       try {
+        // (it flies from the north yard's field: over the pass on its trailer first, js/planehaul.js; false: it could not get there)
+        const over = typeof planeToField === 'function' ? await planeToField(originLabel) : true;
+        if (over !== true) return over;
         const site = siteFor(p);
         // From the hangar he pushes it out through the big door onto the apron first; the strip runs
         // from there straight out toward the lake
         const start = site.inWorkshop ? hangarExitFor(site) : { x: site.x, z: site.z };
         const run = planeRunwayDir(site);
         // Trees on the takeoff strip come down first (the normal way, with his axe)
-        const trees = runwayTreesInTheWay(start, run);
+        const field = typeof planeFieldFor === 'function' && site.inWorkshop ? planeFieldFor(start) : null;   // (js/planefield.js: the strip on the open field)
+        if (planeFieldBusy(field)) { state.speechBubble = 'The runway is being built on the field, so there is no flying from here until it is done.'; renderAllUI(); return 'runway-work'; }
+        const trees = field ? [] : runwayTreesInTheWay(start, run);
         if (trees.length) {
           state.speechBubble = `There ${trees.length === 1 ? 'is a tree' : `are ${trees.length} trees`} on my takeoff strip. ${trees.length === 1 ? 'It has' : 'They have'} to come down before I fly.`;
           renderAllUI();
@@ -1564,18 +1571,20 @@ async function flyBuiltAirplane(originLabel = 'Flying His Own Airplane') {
         state.speechBubble = 'Preflight walk-around: fuel, oil, controls, prop, tyres. All good. Clear prop!';
         renderAllUI();
         if (site.inWorkshop && !(await planeClearWay(v, { x: v.x, z: v.z }, start))) return false;
+        if (field && !(await planeFieldClear(v, field, start))) return false;
         if (site.inWorkshop && (await pushPlane(v, start, 'Pushing his airplane out of the hangar')) === false) return false;
         // Nose down the strip (it already is, coming out of the hangar)
         if ((await turnPlaneTo(v, Math.atan2(-run.z, run.x), 'Lining his airplane up on the strip')) === false) return false;
         const flown = await flyPlaneCircuit(v, start, run);
         if (!flown) return false;
-        // Rolled out facing home: he swings the tail round so the nose points away from the door again,
+        // Rolled out (or taxied back to the apron) facing home: he swings the tail round so the nose points away from the door again,
         // then pushes it back in tail first
         await turnPlaneTo(v, site.rotY || 0, 'Turning his airplane around');
         if (site.inWorkshop) {
           if ((await pushPlane(v, start, 'Pushing his airplane back to the hangar door')) !== false) await pushPlane(v, { x: site.x, z: site.z }, 'Pushing his airplane back into the hangar');
         }
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
+        if (typeof planeParkAfterFlight === 'function') await planeParkAfterFlight();
         const first = !p.firstFlightAt;
         if (first) p.firstFlightAt = Date.now();
         state.moodEmoji = '✈️';
@@ -1598,7 +1607,7 @@ function hangarExitFor(site) {
       if (!d) return { x: site.x, z: site.z + 12 };
       const half = fp.width / 2 + 0.3;
       const x = Math.min(d.x + d.w / 2 - half, Math.max(d.x - d.w / 2 + half, site.x));
-      return { x, z: d.z + 3.2 };
+      return { x, z: d.z + (d.facing === 'north' ? -3.2 : 3.2) };
     }
 
 // What he left standing in the airplane's way (from: where it is, to: where it is pushed) drives off to the side first
@@ -1695,8 +1704,15 @@ function holdPlaneTail(v) {
       state.botRotY = Math.atan2(v.x - tail.x, v.z - tail.z);
     }
 
+// The last step to it: he stopped up to 25 cm short of it and was put there, and turned to it, in one frame (BUG-411)
+async function planeStepIn(v) {
+      const to = planeTailSpot(v), a = { ...state.botPos }, r0 = state.botRotY || 0, want = Math.atan2(v.x - to.x, v.z - to.z), turn = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
+      const d = Math.hypot(to.x - a.x, to.z - a.z); if (typeof keloTween !== 'function' || (d < 0.03 && Math.abs(turn) < 0.05)) return;
+      await keloTween(200 + d * 700 + Math.abs(turn) * 250, k => { const e = k * k * (3 - 2 * k); state.botPos = { x: a.x + (to.x - a.x) * e, z: a.z + (to.z - a.z) * e }; state.targetPos = { ...state.botPos }; state.botRotY = r0 + turn * e; });
+    }
+
 // An ultralight is light enough to push by hand: he walks it in or out, the plane rolling ahead of him
-async function pushPlane(v, to, label) {
+async function pushPlane(v, to, label, skip = []) {   // (skip: ids of what it may stand over, the trailer whose ramp it is pushed up to)
       const from = { x: v.x, z: v.z }, dist = Math.hypot(to.x - from.x, to.z - from.z);
       if (dist < 0.1) return;
       state.moodEmoji = '✈️';
@@ -1704,11 +1720,11 @@ async function pushPlane(v, to, label) {
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
-      const ran = typeof vsClock === 'function' ? vsClock(v, at) : keloClock();
+      const ran = typeof smClock === 'function' ? smClock(v, at, ['kelo', ...skip]) : keloClock();
       for (;;) {
         // (something stands in its way and stays there: he leaves it where it is)
         if (ran.over && ran.over()) { letGo(); return false; }
@@ -1748,11 +1764,16 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);
-      const from = v.rotY || 0, dur = Math.abs(d) * 2600, ran = keloClock();
+      const from = v.rotY || 0, turned = q => [0.25, 0.5, 0.75, 1].map(k => ({ x: v.x, z: v.z, rotY: from + q * k }));
+      // (something stands where the wings or the tail would swing: round the other way, js/scriptmoves.js. He holds it, he is not in its way)
+      if (typeof smFree === 'function' && smFree(v, turned(d), ['kelo'])) { const other = d - Math.sign(d) * 2 * Math.PI; if (!smFree(v, turned(other), ['kelo'])) d = other; }
+      const dur = Math.abs(d) * 2600, turn = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: v.x, z: v.z, rotY: from + d * e }; };
+      const ran = typeof smClock === 'function' ? smClock(v, turn, ['kelo']) : keloClock();
       for (;;) {
+        if (ran.over && ran.over()) { letGo(); return false; }
         const k = Math.min(1, ran() / dur), e = k * k * (3 - 2 * k);
         v.rotY = from + d * e;
         if (typeof renderVehicles3D === 'function') renderVehicles3D();
@@ -1788,7 +1809,7 @@ const PLANE_FLIGHT = {
 
 // Which way the strip runs from the apron: straight out of the hangar door (or the old airfield's heading)
 function planeRunwayDir(site) {
-      if (site && site.inWorkshop && site.door) return { x: 0, z: 1 };
+      if (site && site.inWorkshop && site.door) return { x: 0, z: site.door.facing === 'north' ? -1 : 1 };
       const a = (site && site.rotY) || 0;
       return { x: Math.cos(a), z: -Math.sin(a) };
     }
@@ -1817,8 +1838,8 @@ function planeCircuitFor(start, u) {
 // point, and so on; on to the last leg (the last two points: the final and the strip) on one curve that ends in line
 // with it. (It was straight legs with their corners cut 7 units: where a tour doubled back the airplane flipped round
 // in one frame, 1.5 rad.)
-function planeLinePoints(p, h, pts) {
-      const R = PLANE_FLIGHT.turnR, T2 = Math.PI * 2, out = [{ x: p.x, z: p.z }], fin = pts.length - 2;
+function planeLinePoints(p, h, pts, R = PLANE_FLIGHT.turnR) {
+      const T2 = Math.PI * 2, out = [{ x: p.x, z: p.z }], fin = pts.length - 2;
       pts.forEach((q, i) => {
         const from = out[out.length - 1];
         if (i === fin) {
@@ -1840,8 +1861,7 @@ function planeLinePoints(p, h, pts) {
       return out;
     }
 // The plan along a line of points
-function planeFromLine(pts) {
-      const F = PLANE_FLIGHT;
+function planeFromLine(pts, F = PLANE_FLIGHT) {
       // Even samples every half unit
       const STEP = 0.5, X = [], Z = [];
       let carry = 0;
@@ -1860,7 +1880,7 @@ function planeFromLine(pts) {
       for (let i = 0; i < n; i++) { let m = -Infinity; for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) m = Math.max(m, raw[k]); mx.push(m); }
       for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let k = Math.max(0, i - W); k <= Math.min(n - 1, i + W); k++) { s += mx[k]; c++; } B.push(Math.max(raw[i], s / c)); }
       const sEnd = (n - 1) * STEP, sTouch = sEnd - F.rollout, sLift = F.vRotate * F.vRotate / (2 * F.accel);
-      return { X, Z, G, B, STEP, sEnd, sTouch, sLift };
+      return { X, Z, G, B, STEP, sEnd, sTouch, sLift, F };
     }
 
 function planeSmoothMin(a, b, k = 3) {
@@ -1871,7 +1891,7 @@ function planeSmoothMin(a, b, k = 3) {
 // Height above the floor at distance s along the circuit: a smooth climb, cruise, and a glide that
 // flares onto the wheels at the touchdown point
 function planeAltAt(plan, s) {
-      const F = PLANE_FLIGHT;
+      const F = plan.F || PLANE_FLIGHT;
       if (s <= plan.sLift || s >= plan.sTouch) return 0;
       const k = Math.min(1, (s - plan.sLift) / F.climbLen), climb = F.cruise * k * k * (3 - 2 * k);
       const d = plan.sTouch - s, desc = d < F.flare ? F.glide * F.flare / 2 * (d / F.flare) ** 2 : F.glide * (d - F.flare / 2);
@@ -1879,7 +1899,8 @@ function planeAltAt(plan, s) {
     }
 
 function planeSpeedAt(plan, s) {
-      const F = PLANE_FLIGHT;
+      const F = plan.F || PLANE_FLIGHT;
+      if (plan.V) return Math.max(0.3, planeSample(plan, plan.V, s));   // (js/planefield.js)
       const acc = Math.sqrt(2 * F.accel * s + 0.36);
       const app = s < plan.sTouch ? Math.sqrt(F.vTouch * F.vTouch + 2 * 0.8 * (plan.sTouch - s)) : F.vTouch * Math.sqrt(Math.max(0, (plan.sEnd - s) / (plan.sEnd - plan.sTouch)));
       return Math.max(0.35, Math.min(F.vCruise, acc, app));
@@ -1899,6 +1920,9 @@ function planePoseAt(plan, s) {
       return { x, z, y: g + (b - g) * lift + alt, alt };
     }
 
+// How long the last straight down to the strip is: from its height down the glide
+function planeFinalLen(F) { return F.cruise / F.glide + F.flare / 2 + 6; }
+
 // One frame of the flight (from planeAltitude). Moves him and the plane along the circuit, says what
 // is happening, and returns the height above the floor under him that vehicles.js adds
 // One fixed simulation step of a planned flight (js/scene.js keloEveryStep): distance along the
@@ -1906,7 +1930,9 @@ function planePoseAt(plan, s) {
 function planeFlightAdvance(f, dt) {
       const plan = f.plan;
       f.sPrev = f.s; f.headPrev = f.heading; f.pitchPrev = f.pitch; f.bankPrev = f.bank;
-      if (!f.done) f.s = Math.min(plan.sEnd, f.s + planeSpeedAt(plan, f.s) * dt);
+      // (lined up on the strip he holds it a moment, then full power)
+      if (plan.sRoll && !f.lined && f.s >= plan.sRoll - 0.1) { f.held = (f.held || 0) + dt; f.lined = f.held >= plan.F.hold; }
+      else if (!f.done) f.s = Math.min(plan.sEnd, f.s + planeSpeedAt(plan, f.s) * dt);
       if (f.s >= plan.sEnd - 1e-6) f.done = true;
       const p = planePoseAt(plan, f.s), ahead = planePoseAt(plan, Math.min(plan.sEnd, f.s + 1)), back = planePoseAt(plan, Math.max(0, f.s - 1));
       // Heading along the line; pitch from the climb or descent; bank into the turns
@@ -1916,9 +1942,11 @@ function planeFlightAdvance(f, dt) {
       f.heading = heading;
       const slope = (ahead.y - back.y) / Math.max(0.5, Math.hypot(ahead.x - back.x, ahead.z - back.z));
       const k = 1 - Math.exp(-dt * 4);
-      f.pitch += (Math.max(-0.25, Math.min(0.3, Math.atan(slope))) - f.pitch) * k;
+      const nose = plan.V && p.alt < 0.02 ? planeGroundPitch(plan, f.s) : Math.max(-0.25, Math.min(0.3, Math.atan(slope)));
+      f.pitch += (nose - f.pitch) * k;
+      if (plan.V) f.pitch = Math.min(f.pitch, Math.asin(Math.min(1, p.alt / plan.F.tailX)));   // (its tail wheel never into the ground)
       const airborne = p.alt > 0.3;
-      f.bank += ((airborne ? Math.max(-0.45, Math.min(0.45, -turn * planeSpeedAt(plan, f.s) * 0.05)) : 0) - f.bank) * k;
+      f.bank += ((airborne ? (plan.V ? Math.max(-0.7, Math.min(0.7, -Math.atan(turn * planeSpeedAt(plan, f.s) / 15.7))) : Math.max(-0.45, Math.min(0.45, -turn * planeSpeedAt(plan, f.s) * 0.05))) : 0) - f.bank) * k;
     }
 
 function planeFlightsStep(h) {
@@ -1944,11 +1972,14 @@ function planeFlightStep(m, v, u) {
       f.y = p.y;
       f.alt = p.alt;
       // What he says, once per phase
-      const d = plan.sTouch - f.s;
-      const phase = f.done ? 'stopped' : f.s >= plan.sTouch ? 'rollout' : d < 60 && before > plan.sLift + 30 ? 'approach' : p.alt > PLANE_FLIGHT.cruise * 0.8 ? 'cruise' : f.s > plan.sLift ? 'takeoff' : 'roll';
+      const d = plan.sTouch - f.s, F = plan.F || PLANE_FLIGHT;
+      const phase = f.done ? 'stopped' : plan.sStop && f.s >= plan.sStop ? 'taxiin' : f.s >= plan.sTouch ? 'rollout' : d < planeFinalLen(F) && before > plan.sLift + 30 ? 'approach' : p.alt > F.cruise * 0.8 ? 'cruise' : f.s > plan.sLift ? 'takeoff' : plan.sRoll && !f.lined ? (f.held ? 'lineup' : 'taxi') : 'roll';
       if (phase !== f.phase) {
         f.phase = phase;
         const say = {
+          taxi: ['Taxiing out to the strip', 'Taxiing out, nice and slow. S-turns to see past the nose.'],
+          lineup: ['Lined up on the strip', 'Lined up. Controls free, oil pressure good, nobody in the air.'],
+          taxiin: ['Taxiing back to the hangar', 'Off the strip and back to the big door.'],
           roll: ['Taking off in his airplane', 'Full power. Rolling down the strip...'],
           takeoff: ['Taking off in his airplane', 'Lifting off!'],
           cruise: ['Flying his home-built airplane', 'Level at circuit height. The whole valley is down there!'],
@@ -1963,8 +1994,10 @@ function planeFlightStep(m, v, u) {
       }
       // Never under the water, whatever happens: the floor under him right now
       const floor = Math.max(getIslandGroundHeight(p.x, p.z), WATER_LEVEL);
-      u.alt = Math.max(0, p.y - floor);
+      // (nose down on its main wheels as the tail comes up: they stay on the grass)
+      u.alt = Math.max(0, p.y - floor) + (plan.V && f.shownPitch < 0 ? Math.sin(-f.shownPitch) * F.wheelX * Math.max(0, 1 - p.alt) : 0);
       if (u.mini) u.mini.rotation.z = f.shownPitch;
+      if (plan.V && typeof planeControls === 'function') planeControls(v, u, f);
       return u.alt;
     }
 
@@ -2420,6 +2453,7 @@ function applyBuildAnythingDecision(d) {
 // "Build an airplane!", "What parts do you still need?", "Fly your airplane!"
 function parseBuildRequest(message) {
       const m = String(message || '');
+      const park = typeof planeParkAsk === 'function' ? planeParkAsk(m) : null; if (park) return { park };
       if (/\bfly\b/i.test(m) && /\b(air ?plane|plane|ultra-?light|aircraft)\b/i.test(m) && (state.buildProjects || []).some(p => p.bom && p.bom.vehicle === 'plane')) return { fly: true };
       if (/\b(parts?|list|bill of materials|bom)\b/i.test(m) && /\b(need|missing|still|send|what)\b/i.test(m) && activeBuild()) return { list: true };
       const b = m.match(/\b(?:build|make|construct)\b(?:\s+(?:me|us|yourself))?\s+(?:an?|the|your own|a real)?\s*([a-z][a-z -]{2,40})/i);
@@ -2433,11 +2467,12 @@ function parseBuildRequest(message) {
     }
 
 function answerBuildRequest(ask, visitor) {
+      if (ask.park) return planeParkAnswer(ask.park, visitor);
       if (ask.fly) {
         const planes = state.buildProjects.filter(p => p.bom.vehicle === 'plane');
         const plane = planes.find(p => p.status === 'finished' || p.status === 'complete') || planes[0];
         if (plane.status === 'gathering' || plane.status === 'testing') return sayToVisitor(bomPercentBuilt(plane.bom) >= 100 ? `Not yet, ${visitor}! My airplane is built, but it doesn't fly until it has passed its inspections.` : `Not yet, ${visitor}! My airplane is ${bomPercentBuilt(plane.bom)}% built, and it doesn't fly until it has passed its inspections.`, visitor);
-        sayToVisitor(pilotTrained() ? `Okay ${visitor}! Preflight, then up over the lake.` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
+        sayToVisitor(pilotTrained() ? `Okay ${visitor}! ${typeof planeFieldSay === 'function' ? planeFieldSay() : 'Preflight, then up over the lake.'}` : `I'd love to, ${visitor}, but I have to learn to fly first: ground school, then taxi practice.`, visitor);
         doWhenFree(() => flyBuiltAirplane(`Asked by ${visitor}`), { key: 'fly-plane' });
         return;
       }
@@ -2457,6 +2492,8 @@ function answerBuildRequest(ask, visitor) {
 // --- 7. The autonomous tick (js/agent.js) ------------------------------------------------------------
 // What he can do on the build right now, if anything; returns true when he started something
 function assemblyWork() {
+      // (his airplane half way over the pass, or with a wing off: that is finished first, js/planehaul.js)
+      if (typeof planeApart === 'function' && planeApart() && builtAirplane() && planeGear()) return () => (planeApart() ? planeMove(state.planeTrip.to || 'north') : false);   // (asked again when he comes to it: the trip may be over by then, and he took it all apart anew)
       const p = activeBuild();
       if (!p) {
         const plane = (state.buildProjects || []).find(x => x.bom && x.bom.vehicle === 'plane' && x.status === 'complete');

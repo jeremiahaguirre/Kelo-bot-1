@@ -330,7 +330,11 @@ function drvOtherVehicles(me) {
         const m = vehicleMeshes[v.id], drawn = m && m.parent;
         if (!drawn && !Number.isFinite(v.x)) return;
         if (drawn && type.mode === 'air' && typeof getIslandGroundHeight === 'function' && m.position.y > getIslandGroundHeight(m.position.x, m.position.z) + 6.5) return;
-        const d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 }, a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
+        let d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 };
+        // (an excavator with its house turned: its body alone, its arm is not ahead of it. The truck it had loaded counted as standing in it and
+        // did not get away; where the arm is the last check knows, js/vehiclesolid.js)
+        if (m && m.userData && m.userData.house && m.userData.house.rotation && Math.abs(Math.sin(m.userData.house.rotation.y / 2)) > 0.15 && typeof parkBody === 'function') { const pb = parkBody(v, m); d = { len: pb.len, cx: pb.cx, half: d.half }; }
+        const a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
         out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
       });
       // (the fuel trailer, js/fueldepot.js: no vehicle of its own)
@@ -1423,7 +1427,9 @@ function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return state.riding && state.ridingMode === 'water' && typeof boatBackStep === 'function' ? boatBackStep(p) : null; }
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
-      drvPassCorner(p, me);
+      // (a corner just ticked off: `err` is still the turn to it, the next step has the turn to what comes after. The excavator at the
+      // edge of the route grid spun to the corner beside it, then on to the next point, planned its way again, and so on for good, BUG-283)
+      if (drvPassCorner(p, me) && me.tracked) return { rev: false, rateCap: 0, creep: 0, hold: false };
       const S = drvState, now = performance.now();
       // (held or backing up at the town's edge, js/manoeuvre.js manTownGuard: marked so for the walk's watch, which counted it as stuck)
       if (S.pullOn && S.pullOn.town) S.pullOn = null;
@@ -1484,11 +1490,28 @@ function drvStep(m, err, p, dist, dt) {
             // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
             if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
             if (S.stuckFlips >= 2 && drvPullOn(p, m.heading, me, getOthers())) return { rev: false, rateCap: 0.02, creep: 1.2, hold };
-            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
       return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && (drvLegBlocked(p, m.heading, me, S.rev, getOthers()) || drvLegBodyBlocked(p, m.heading, me, S.rev, err, getOthers()))) };
+    }
+// No room to turn into the way ahead (the bike before the passage between two houses, 1.5 u wide, on its way to (-10, 6): it stood there and gave
+// up): that place counts as shut for a while and the way is planned round it. DRV_ROUNDS times within two minutes, then it gives up as before
+const DRV_ROUNDS = 2, DRV_ROUND_AT = 5;
+function drvWayRound(p) {
+      const S = drvState, now = performance.now(), q = typeof manAlong === 'function' && typeof currentPath !== 'undefined' ? manAlong(p, currentPath, DRV_ROUND_AT) : null;
+      // (not on a bike or a scooter: he gets off and walks the rest. The way round took him from the passage, 15 u from the garden, to the foot of the
+      // ferry pier, no nearer by foot: BUG-457)
+      const me = typeof drvRiding === 'function' ? drvRiding() : null;
+      if (me && (me.kind === 'bike' || me.kind === 'scooter')) return false;
+      if (!S.rounds || S.rounds.ride !== state.riding || now - S.rounds.at > 120000) S.rounds = { ride: state.riding, n: 0, at: now };
+      if (!q || S.rounds.n >= DRV_ROUNDS) return false;
+      S.rounds.n++;
+      drvStuckAt(q.x, q.z);
+      currentPathKey = ''; if (typeof manState !== 'undefined') manState.tried = '';
+      drvNote('way-round', { off: [+q.x.toFixed(1), +q.z.toFixed(1)] });
+      return true;
     }
 // An articulated rig (a tractor and semi-trailer) is driven forward only: no turns on the spot and no back-and-
 // forth legs (reversing a semi-trailer folds it; its short straight reverses are scripted, js/lowloader.js).
@@ -1634,7 +1657,8 @@ function drvStuckSpots() {
 function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
-      const lead = me.len * 0.48, px = sz, pz = -sx;
+      // (an articulated rig's nose is at its tractor, not half the whole rig's length ahead: it stopped 6 u before the fuel depot, beside its way)
+      const lead = me.artic ? (me.cx || 0) + me.len / 2 : me.len * 0.48, px = sz, pz = -sx;
       // (the buildings its nose could reach, looked for once for the three points)
       const fx = nx + sx * lead, fz = nz + sz * lead, near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => {
         if (!o.building) return false;

@@ -144,4 +144,15 @@ describe('storehouse: what he puts back in one walk', () => {
     assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(trips[3])')), []);
     assert.equal(runInCtx(ctx, 'jobLaid.length'), 0);
   });
+  it('of three new things each has a walk of its own, what he holds first: nothing comes onto the belt that was not in his hands (BUG-385)', async () => {
+    const ctx = setup(), state = fill(ctx, 0), things = ['A glass bowl', 'A PolyJet print', 'A brass bell'];
+    state.belongings = things.map(name => ({ name, category: 'thing' })); state.unstoredItems = things.slice(); state.isBusy = state.isBuilding = state.isPracticing = false;
+    runInCtx(ctx, `
+      var trips = [], again = 0; carriedObject = { userData: { madeItem: 'A PolyJet print' } }; jobToolInHand = () => null; jobLaid = []; jobLaidFind = () => null; jobPair = () => null; jobSameName = (a, b) => a === b;
+      doWhenFree = () => { again++; }; setCarriedObject = o => { carriedObject = o; }; renderStorehouseShelves3D = () => {}; storehouseSlotFor = () => ({ level: 0, slot: 0 }); storehouseBayCode = () => 'A1';
+      buildItemModel3D = n => ({ userData: { itemName: n } }); invalidateStoreCache = () => {}; goIndoors = async (k, jobs) => { trips.push(jobs.map(j => j.what)); jobs.forEach(j => j.onPlaced()); };`);
+    for (let i = 0; i < 3; i++) await runInCtx(ctx, 'putAwayItems()');
+    assert.deepEqual(JSON.parse(runInCtx(ctx, 'JSON.stringify(trips)')), [['A PolyJet print'], ['A glass bowl'], ['A brass bell']]);
+    assert.equal(runInCtx(ctx, 'again'), 2, 'he comes again while something is left'); assert.equal(state.unstoredItems.length, 0);
+  });
 });

@@ -127,12 +127,12 @@ def roller():
     for part, z in (('drum_rear', ZR), ('drum_front', ZF)):
         kb.cyl(part, R, 0.65, 0, R, z, M['steel'], axis='x', verts=36)
         for s in (-1, 1):
-            kb.cyl(part, 0.05, 0.02, s * 0.33, R, z, M['black'], axis='x', verts=12)
+            kb.cyl(part, 0.05, 0.05, s * 0.335, R, z, M['black'], axis='x', verts=12)
             for i in range(4):
                 q = i * math.pi / 2
                 kb.box(part, 0.012, 0.05, 0.05, s * 0.326, R + math.sin(q) * 0.13, z + math.cos(q) * 0.13, M['black'])
     for s in (-1, 1):
-        kb.box('body', 0.035, 0.15, 0.92, s * 0.3635, 0.29, (ZR + ZF) / 2, M['yellow'])            # side frames
+        kb.box('body', 0.035, 0.235, 0.92, s * 0.3635, 0.3325, (ZR + ZF) / 2, M['yellow'])            # side frames
         kb.box('body', 0.035, 0.17, 0.12, s * 0.3635, 0.21, ZR, M['yellow'])
         kb.box('body', 0.035, 0.17, 0.12, s * 0.3635, 0.21, ZF, M['yellow'])
     kb.box('body', 0.70, 0.05, 0.92, 0, 0.435, (ZR + ZF) / 2, M['yellow'])
@@ -144,10 +144,10 @@ def roller():
     # the drawbar he guides it by: two tubes to a cross bar
     for s in (-1, 1):
         rod('body', (s * 0.14, 0.40, 1.30), (s * 0.14, 0.58, 0.80), 0.02, M['black'])
-        rod('body', (s * 0.14, 0.58, 0.80), (s * 0.10, 0.92, 0.04), 0.02, M['black'])
+        rod('body', (s * 0.14, 0.58, 0.80), (s * 0.10, 0.928, 0.004), 0.02, M['black'])
         kb.cyl('body', 0.02, 0.14, s * 0.20, 0.93, 0, M['rubber'], axis='x', verts=12)
     rod('body', (-0.28, 0.93, 0), (0.28, 0.93, 0), 0.014, M['black'])
-    kb.box('body', 0.16, 0.10, 0.08, 0, 0.90, 0.07, M['grey'])                                     # control head
+    kb.box('body', 0.22, 0.10, 0.08, 0, 0.90, 0.07, M['grey'])                                     # control head
     done('push-roller', {'grip': [0.20, 0.93, 0], 'axle': [R, ZR]})
 
 
@@ -163,7 +163,8 @@ def striper():
             q = i * math.pi * 2 / 7
             kb.box('wheel', 0.078, 0.02, 0.02, s * 0.29, R + math.sin(q) * 0.085, ZR + math.cos(q) * 0.085, M['black'])
         rod('body', (s * 0.20, 0.30, 0.52), (s * 0.20, 0.30, 1.30), 0.018, M['black'])                 # frame rails
-        rod('body', (s * 0.20, 0.30, 1.30), (s * 0.05, 0.36, 1.53), 0.018, M['black'])
+        rod('body', (s * 0.20, 0.30, 1.30), (s * 0.03, 0.36, 1.53), 0.018, M['black'])
+        kb.box('body', 0.03, 0.15, 0.06, s * 0.20, 0.25, ZR, M['black'])                               # the axle's brackets
         rod('body', (s * 0.20, 0.30, 0.52), (s * 0.24, 0.62, 0.36), 0.018, M['black'])                 # handle
         rod('body', (s * 0.24, 0.62, 0.36), (s * 0.24, 0.93, 0.05), 0.018, M['black'])
         kb.cyl('body', 0.02, 0.14, s * 0.22, 0.95, 0, M['rubber'], axis='x', verts=12)                 # grips
@@ -171,10 +172,12 @@ def striper():
     rod('body', (-0.31, 0.95, 0), (0.31, 0.95, 0), 0.014, M['black'])
     rod('body', (-0.26, R, ZR), (0.26, R, ZR), 0.012, M['steel'])
     rod('body', (0, 0.36, 1.53), (0, 0.29, 1.55), 0.02, M['black'])
+    kb.box('body', 0.11, 0.02, 0.04, 0, 0.288, 1.55, M['black'])
     for s in (-1, 1):
         rod('body', (s * 0.045, 0.29, 1.55), (s * 0.045, 0.125, ZF), 0.008, M['steel'], 8)             # the caster's fork
     kb.cyl('wheel_front', 0.125, 0.05, 0, 0.125, ZF, M['rubber'], axis='x', verts=22)
     kb.cyl('wheel_front', 0.05, 0.056, 0, 0.125, ZF, M['steel'], axis='x', verts=12)
+    kb.cyl('wheel_front', 0.008, 0.10, 0, 0.125, ZF, M['steel'], axis='x', verts=8)
     kb.box('body', 0.42, 0.03, 0.66, 0, 0.325, 0.92, M['black'])                                       # deck
     kb.box('body', 0.26, 0.21, 0.25, -0.04, 0.445, 0.70, M['black'])                                   # engine
     kb.box('body', 0.22, 0.09, 0.20, -0.04, 0.595, 0.70, red)                                          # its tank
@@ -194,6 +197,7 @@ def striper():
     rod('body', (0, 0.36, 1.53), (0, 0.72, 1.60), 0.005, M['steel'], 6)                                # pointer to sight along
     kb.box('body', 0.012, 0.03, 0.05, 0, 0.72, 1.60, red)
     kb.box('body', 0.16, 0.14, 0.06, 0, 0.955, 0.07, M['grey'])                                        # display
+    kb.box('body', 0.06, 0.04, 0.07, 0, 0.945, 0.02, M['black'])
     kb.box('body', 0.12, 0.004, 0.04, 0, 1.026, 0.07, M['black'])
     done('push-striper', {'grip': [0.22, 0.95, 0], 'axle': [R, ZR]})
 
@@ -220,7 +224,9 @@ def sprayer():
     rod('body', (-0.27, 0.27, 0.50), (0.27, 0.27, 0.50), 0.02, M['yellow'])
     kb.cyl('wheel_front', 0.125, 0.05, 0, 0.125, ZF, M['rubber'], axis='x', verts=22)
     kb.cyl('wheel_front', 0.05, 0.056, 0, 0.125, ZF, M['steel'], axis='x', verts=12)
+    kb.cyl('wheel_front', 0.008, 0.10, 0, 0.125, ZF, M['steel'], axis='x', verts=8)
     kb.box('body', 0.56, 0.02, 0.92, 0, 0.29, 0.96, M['black'])                                        # deck
+    for s in (-1, 1): kb.box('body', 0.03, 0.12, 0.06, s * 0.27, 0.235, ZR, M['yellow'])                # the axle's brackets
     kb.cyl('body', 0.2925, 0.88, 0, 0.74, 0.93, drum, verts=36)                                        # the 205 L drum
     for y in (0.31, 0.60, 0.88, 1.17):
         kb.cyl('body', 0.298, 0.022, 0, y, 0.93, drum, verts=36)

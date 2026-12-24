@@ -1,6 +1,7 @@
 // Runs a file of page code in LA and prints what it returns: node scripts/la-eval.cjs <site> <fast|balanced|high> <hour> <file.js>  (TRIP=1: he really is there; VW, VH: the window)
 const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
 const [,, ROOT, GFX, HOUR, F]=process.argv;const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.svg':'image/svg+xml','.wasm':'application/wasm'};
+require('./perf-lib.cjs').levelOf(GFX);   // (an unknown name is refused, not played as balanced)
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,'127.0.0.1',async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:+(process.env.VW||320),height:+(process.env.VH||180)}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{try{if(!window.__free)state.isBusy=true;}catch(e){}requestAnimationFrame(iv);};requestAnimationFrame(iv);},GFX);

@@ -117,7 +117,10 @@ function siteTileHeightAt(x, z) {
         const G = m && m.visible && m.geometry.userData.siteGrid;
         if (!G) continue;
         const a = m.geometry.attributes.position.array, W = G.W, H = G.H;
-        const q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        let q = Math.max(0, Math.min(W - 2, Math.floor((x - G.x0) / G.step))), r = Math.max(0, Math.min(H - 2, Math.floor((z - G.z0) / G.step)));
+        // (a line moved onto the home ground's edge, siteTileLines: the cell beside it)
+        if (q > 0 && x < a[q * 3]) q--; else if (q < W - 2 && x > a[(q + 1) * 3]) q++;
+        if (r > 0 && z < a[r * W * 3 + 2]) r--; else if (r < H - 2 && z > a[(r + 1) * W * 3 + 2]) r++;
         const i00 = r * W + q, i01 = i00 + 1, i10 = i00 + W, i11 = i10 + 1;
         const xa = a[i00 * 3], xb = a[i01 * 3], za = a[i00 * 3 + 2], zb = a[i10 * 3 + 2];
         const u = Math.max(0, Math.min(1, (x - xa) / (xb - xa))), v = Math.max(0, Math.min(1, (z - za) / (zb - za)));
@@ -162,7 +165,7 @@ function hallFloorAt(x, z) {
       if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
       if (!hallFloorList) {
         const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
-        hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
+        hallFloorList = [...(typeof WORKSHOP_HANGAR !== 'undefined' ? [r(WORKSHOP_HANGAR)] : []), r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
       }
       for (const b of hallFloorList) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return WORKSHOP_PAD_Y + 0.12;
       return null;
@@ -311,14 +314,7 @@ function initDiorama3D() {
             }
             // A click on the ground offers Fly here / Send Kelo-1 here / What's this? (js/explore.js)
             if (typeof showExploreSpotMenu === 'function') return showExploreSpotMenu(e, pt);
-            const isMountain = rz < -13 || pt.y > 2.2;
-            synthesizeUnboundedExperience(
-              isMountain
-                ? `Hike up to mountain coordinate (${rx}, ${rz}) at +${pt.y.toFixed(1)}m altitude and core-drill for gold & minerals`
-                : `Explore valley coordinate (${rx}, ${rz}) and weld an experimental 3D landmark`,
-              isMountain ? 'Mountain Expedition' : 'Terrain Click',
-              { x: rx, z: rz }
-            );
+            dropLookBeacon(pt.x, pt.z);
           }
         }
       });
@@ -893,6 +889,19 @@ function outerNaturalHeight(x, z) {
 const SITE_TILE = 120;
 let siteValleyTiles = [], siteValleyMaterial = null;
 function siteValleyMeshes() { return siteValleyTiles.flatMap(t => t.levels).filter(Boolean); }
+// The lines of a tile's corners, one of them right on each edge of the home ground and the patches that runs through it: between a corner sunk
+// under the home ground and the next one out, the tile lay 10 to 20 cm too low for a metre past the edge (a straight step in the snow at x 90)
+function siteTileLines(a, b, step, axis) {
+      const v = rangeSteps(a, b, step), edges = axis === 'X' ? [ISLAND_MIN_X, ISLAND_MAX_X] : [-ISLAND_HALF_Z, ISLAND_HALF_Z];
+      for (const r of [NORTH_PATCH, SHORE_PATCH]) edges.push(r['min' + axis], r['max' + axis]);
+      const set = new Set();
+      for (const e of edges) {
+        if (e <= a || e >= b || v.includes(e)) continue;
+        let k = 1; for (let i = 2; i < v.length - 1; i++) if (Math.abs(v[i] - e) < Math.abs(v[k] - e)) k = i;
+        if (k < v.length - 1 && !set.has(k) && v[k - 1] < e && v[k + 1] > e) { v[k] = e; set.add(k); }
+      }
+      return v;
+    }
 function siteValleyTileGeometry(...a) { const steps = siteValleyTileSteps(...a); let r; do r = steps.next(); while (!r.done); return r.value; }
 // (row by row: a near tile took 25 to 90 ms in one frame as he went by)
 function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = false) {
@@ -902,7 +911,7 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = fal
         if (x === x0 || x === x1) { const a = Math.floor((z - z0) / B) * B + z0, b = Math.min(z1, a + B), t = b > a ? (z - a) / (b - a) : 0; return heightAt(x, a) + (heightAt(x, b) - heightAt(x, a)) * t; }
         const a = Math.floor((x - x0) / B) * B + x0, b = Math.min(x1, a + B), t = b > a ? (x - a) / (b - a) : 0; return heightAt(a, z) + (heightAt(b, z) - heightAt(a, z)) * t;
       };
-      const xs = rangeSteps(x0, x1, step), zs = rangeSteps(z0, z1, step), W = xs.length, H = zs.length, n = W * H;
+      const xs = siteTileLines(x0, x1, step, 'X'), zs = siteTileLines(z0, z1, step, 'Z'), W = xs.length, H = zs.length, n = W * H;
       // the grid, then a skirt: each border vertex again, a little lower
       const border = [];
       for (let q = 0; q < W; q++) border.push(q);
@@ -944,6 +953,18 @@ function* siteValleyTileSteps(x0, x1, z0, z1, step, groundAt, coarseBorder = fal
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       geo.setIndex(total > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeVertexNormals();
+      // (a corner beside one sunk under the home ground took part of its slope from there: a row of them leaned, and the winter snow, thinner the
+      // steeper the ground, showed a green line along x 90. Such a corner gets the ground's own slope)
+      if (groundAt === siteTileGround) {
+        const sunk = (q, r) => { const x = xs[q], z = zs[r]; return islandContains(x, z) || inGroundPatch(x, z); }, nm = geo.attributes.normal, v = new THREE.Vector3(), d = Math.min(1.5, step / 2);
+        for (let r = 0; r < H; r++) for (let q = 0; q < W; q++) {
+          if (sunk(q, r)) continue;
+          let by = false; for (let j = Math.max(0, r - 1); j <= Math.min(H - 1, r + 1) && !by; j++) for (let k = Math.max(0, q - 1); k <= Math.min(W - 1, q + 1) && !by; k++) by = sunk(k, j);
+          if (!by) continue;
+          const x = xs[q], z = zs[r], g = getAnalyticalGroundHeight;
+          v.set(g(x - d, z) - g(x + d, z), 2 * d, g(x, z - d) - g(x, z + d)).normalize(); nm.setXYZ(r * W + q, v.x, v.y, v.z);
+        }
+      }
       // (the skirt shares its edge's normal, so it lights like the ground above it)
       const nr = geo.attributes.normal;
       border.forEach((k, j) => nr.setXYZ(n + j, nr.getX(k), nr.getY(k), nr.getZ(k)));
@@ -1042,7 +1063,12 @@ function siteValleyBuildTick() {
 function siteTileGround(x, z, cell = 3) {
       const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
       if (!onIsland && !inGroundPatch(x, z)) return y;
-      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+      if (onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) return y - 8;
+      // (a corner just inside sinks only as far as leaves the tile level at the edge itself: 0.4 there drew a step in the open,
+      // 2 units wide along x 90 on Medium, BUG-404)
+      const inside = r => Math.min(x - r.minX, r.maxX - x, z - r.minZ, r.maxZ - z);
+      const d = onIsland ? inside({ minX: ISLAND_MIN_X, maxX: ISLAND_MAX_X, minZ: -ISLAND_HALF_Z, maxZ: ISLAND_HALF_Z }) : Math.max(inside(NORTH_PATCH), inside(SHORE_PATCH));
+      return y - 0.4 * Math.min(1, d / cell) ** 3;
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
@@ -1232,6 +1258,54 @@ function buildNorthPatch3D(material) {
 // Everything else past the island, cheap: a coarse grid whose lines crowd only where the field's
 // edges blend into the hills (so the field stays flat where it is drawn flat). Under the island,
 // the outer lands and the north patch it sinks out of sight.
+// The coarse grid's edge runs straight over up to 60 units where the valley's own edge follows the ground every 24: it lay up to 2 units
+// higher, and one looked under it into the dark (BUG-275). A skirt hangs from it along the valley's sides, as from the valley's tiles.
+const FAR_LANDS_SKIRT = 6;
+// (heightAt: with corners of its own on that edge every FAR_LANDS_RIM units, at each line the valley's edge bends at from afar and close enough to
+// the ground's own run near by, so that both go together: a step of up to a unit stood along it in the snow)
+const FAR_LANDS_RIM = 8;
+function farLandsSkirt(geo, xs, zs, V, hidden, heightAt = null) {
+      let P = geo.attributes.position; const W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
+      [V.minX, V.maxX].forEach(x => { const q = X(x); if (q >= 0) runs.push(zs.map((z, r) => z >= V.minZ && z <= V.maxZ ? r * W + q : -1).filter(k => k >= 0)); });
+      { const r = Z(V.minZ); if (r >= 0) runs.push(xs.map((x, q) => x >= V.minX && x <= V.maxX ? r * W + q : -1).filter(k => k >= 0)); }
+      if (heightAt) {
+        const base = P.count, more = [], cut = new Map();
+        runs.forEach((R, k) => { const out = [R[0]]; for (let i = 1; i < R.length; i++) {
+          const u = R[i - 1], v = R[i], ax = P.getX(u), az = P.getZ(u), bx = P.getX(v), bz = P.getZ(v), east = az === bz, from = east ? V.minX : V.minZ, t0 = east ? ax : az, t1 = east ? bx : bz, mid = [];
+          if (!hidden(ax, az) && !hidden(bx, bz)) for (let t = from + (Math.floor((t0 - from) / FAR_LANDS_RIM) + 1) * FAR_LANDS_RIM; t < t1 - 0.01; t += FAR_LANDS_RIM) { mid.push(base + more.length); more.push({ x: east ? t : ax, z: east ? az : t, u, v, k: (t - t0) / (t1 - t0) }); }
+          if (mid.length) { cut.set(u + ',' + v, mid); cut.set(v + ',' + u, mid.slice().reverse()); }
+          out.push(...mid, v);
+        } runs[k] = out; });
+        // (the triangles on that edge, in a fan round their third corner)
+        const old = geo.index.array, tris = [];
+        for (let i = 0; i < old.length; i += 3) {
+          const T = [old[i], old[i + 1], old[i + 2]], k = [0, 1, 2].find(q => cut.has(T[q] + ',' + T[(q + 1) % 3]));
+          if (k === undefined) { tris.push(...T); continue; }
+          const u = T[k], v = T[(k + 1) % 3], w = T[(k + 2) % 3], L = [u, ...cut.get(u + ',' + v), v]; for (let q = 1; q < L.length; q++) tris.push(L[q - 1], L[q], w);
+        }
+        Object.entries(geo.attributes).forEach(([k, A]) => {
+          const s = A.itemSize, out = new Float32Array((base + more.length) * s); out.set(A.array);
+          more.forEach((m, j) => { for (let q = 0; q < s; q++) out[(base + j) * s + q] = A.array[m.u * s + q] * (1 - m.k) + A.array[m.v * s + q] * m.k; });
+          geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+        });
+        more.forEach((m, j) => { const nx = heightAt(m.x - 2, m.z) - heightAt(m.x + 2, m.z), nz = heightAt(m.x, m.z - 2) - heightAt(m.x, m.z + 2), nl = Math.hypot(nx, 4, nz); geo.attributes.normal.setXYZ(base + j, nx / nl, 4 / nl, nz / nl); geo.attributes.position.setXYZ(base + j, m.x, heightAt(m.x, m.z), m.z); geo.attributes.uv.setXY(base + j, m.x / 20, m.z / 20); });
+        geo.setIndex(new THREE.Uint32BufferAttribute(tris, 1)); P = geo.attributes.position;
+      }
+      const verts = [], idx = Array.from(geo.index.array), n = P.count;
+      runs.forEach(R => { for (let i = 1; i < R.length; i++) {
+        const a = R[i - 1], b = R[i];
+        if (hidden(P.getX(a), P.getZ(a)) || hidden(P.getX(b), P.getZ(b))) continue;
+        const a2 = n + verts.length, b2 = a2 + 1; verts.push(a, b);
+        idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2);
+      } });
+      Object.entries(geo.attributes).forEach(([k, A]) => {
+        const s = A.itemSize, out = new Float32Array((n + verts.length) * s); out.set(A.array);
+        verts.forEach((v, j) => { for (let q = 0; q < s; q++) out[(n + j) * s + q] = A.array[v * s + q] - (k === 'position' && q === 1 ? FAR_LANDS_SKIRT : 0); });
+        geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+      });
+      geo.setIndex(n + verts.length > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      geo.computeBoundingSphere();
+    }
 let farLandsMesh = null;
 function buildFarLands3D(material) {
       const F = FAR_LANDS, R = RUNWAY_FIELD, b = R.blend;
@@ -1251,6 +1325,7 @@ function buildFarLands3D(material) {
       // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
       // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
       farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
+      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under, outerTerrainHeight);
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
@@ -3071,7 +3146,25 @@ function walkReaches(to, from = null) {
       currentPathPartial = keep;
       return ok;
     }
+// A "no" is remembered: he tries again from the very spot where he stopped (13 times in 3 minutes, BUG-258), and to say no the whole
+// grid is looked through, and the fine one after it. Only the same question, on foot, with everything standing as it stood, gets the same
+// answer, and only for half a minute
+const PATH_NO_MS = 30000, PATH_NO_KEEP = 8;
+let pathNos = [];
+function pathNoKey(from, to) {
+      if (typeof state !== 'undefined' && state.riding) return null;
+      return [from.x, from.z, to.x, to.z, obstacleSignature(), footLakeOff, footWetLimit(from, to), typeof railBridgePlan !== 'undefined' && railBridgePlan,
+        typeof currentSeason === 'function' && currentSeason(), pathSnow.doneAt].join();
+    }
 function findPath(from, to) {
+      const now = performance.now(), key = pathNoKey(from, to);
+      const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
+      if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
+      const path = findPathNow(from, to);
+      if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
+      return path;
+    }
+function findPathNow(from, to) {
       currentPathPartial = false;
       const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
       if (over) return over;

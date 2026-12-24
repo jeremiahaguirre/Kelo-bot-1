@@ -9,7 +9,7 @@ const ROOT = path.join(__dirname, '..'), DIR = path.join(ROOT, 'assets/models/ve
 const { run, ctx } = loadReal();
 const json = f => { const b = fs.readFileSync(path.join(DIR, f)); return JSON.parse(b.slice(20, 20 + b.readUInt32LE(12))); };
 // kept as the model draws them: they shine, glow or show something
-const OWN = /^(glass|windshield|lamp_\w+|chrome|screen|gauges?|gauge_face|reflector\w*|gauges|wicker\w*|hole|red_line|drawn|plug_red|lock_red|pto_yellow|switch_yellow|scv_\d)$/;
+const OWN = /^(bits|glass|windshield|lamp_\w+|glow_\w+|chrome|screen|gauges?|gauge_face|reflector\w*|gauges|hole|red_line|drawn|plug_red|lock_red|pto_yellow|switch_yellow|scv_\d)$/;
 
 it('every vehicle material has a real surface, or is one that keeps its own look', () => {
   const left = [];
@@ -24,4 +24,12 @@ it('a tyre knows its axle and its size; a plate is not one', () => {
 it('the hub of a loaded tyre stays where it was: only its shader knows it is flat', () => {
   const sh = run(`(() => { const m = new THREE.MeshStandardMaterial(); vehicleTyreMaterial(m, { axle: 2, R: 0.4, give: 0.05 }); const s = { uniforms: {}, vertexShader: '#include <common>\\nvoid main(){\\n#include <begin_vertex>\\n}' }; m.onBeforeCompile(s); return JSON.stringify([s.uniforms.keloTyreGive.value, s.vertexShader.includes('attribute vec2 keloTyre'), s.vertexShader.includes('kOver'), m.customProgramCacheKey()]); })()`);
   assert.deepEqual(JSON.parse(sh), [0.05, true, true, 'keloTyre2']);
+});
+it('the rim of a drawn wheel shows its face to the outside, its dish on the side of its nuts (BUG-255: there was a hole in every wheel)', () => {
+  const [z, out] = JSON.parse(run(`(() => { const g = hvRimGeos(0.55, 0.32)[0], P = g.attributes.position, I = g.index, v = [0, 1, 2].map(() => new THREE.Vector3()); let z = 0, far = 0; for (let i = 0; i < P.count; i++) if (Math.abs(P.getZ(i)) > Math.abs(far) && Math.hypot(P.getX(i), P.getY(i)) < 0.1) far = P.getZ(i);
+    for (let i = 0; i < I.count; i += 3) { v.forEach((q, k) => q.fromBufferAttribute(P, I.getX(i + k))); z += v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).z; } return JSON.stringify([z, far]); })()`));
+  assert.ok(z > 0, `the faces look ${z > 0 ? 'out' : 'in'}`); assert.ok(out > 0, `the hub stands ${out} m out`);
+  // the barrel round it is seen from inside: its faces look to the axle
+  const inward = JSON.parse(run(`(() => { const g = hvRimGeos(0.55, 0.32)[1], P = g.attributes.position, I = g.index, v = [0, 1, 2].map(() => new THREE.Vector3()); let s = 0; for (let i = 0; i < I.count; i += 3) { v.forEach((q, k) => q.fromBufferAttribute(P, I.getX(i + k))); const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])), c = v[0].clone().add(v[1]).add(v[2]); s += n.x * c.x + n.y * c.y; } return s; })()`));
+  assert.ok(inward < 0, 'the barrel faces the axle');
 });

@@ -159,6 +159,7 @@ test('a new mower and blower wait clear of the ferry pier, every road and yard b
   for (const p of stands.slice(2)) assert.ok(off(boxes[0], p) > 0.3, 'behind the blower he is clear of the mower');
   // the pier's foot, once it is built, drawn and solid on Medium and High only (js/longterm-world.js)
   const src = fs.readFileSync(path.join(ROOT, 'js/longterm-world.js'), 'utf8'), pierZ = Number(src.match(/fpZ = ([\d.]+) \+ fpLen/)[1]);
+  assert.ok(pierZ - 6.72 > 1.6, 'and he gets through between the pier and the Post Office\'s step, 6.72: a metre was too narrow, he stood at its door');
   const truck = JSON.parse(run('JSON.stringify(farmPostOfficeSpot())')), slots = JSON.parse(run('JSON.stringify(YARD_SLOTS)'));
   for (const b of boxes) {
     assert.ok(b[3] < pierZ - 1, 'clear of the pier');

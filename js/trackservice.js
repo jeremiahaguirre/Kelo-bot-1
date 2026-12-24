@@ -114,7 +114,8 @@ async function hydSeals(ctx) {
 async function hydCheck(ctx, stand) {
       const v = oilJob.v, s = maintService(v);
       await ctx.walk(stand.x, stand.z);
-      await garageStep(ctx, () => garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, TRACK_POSE[v.kind] ? 'Oil up to the middle of the glass. The air comes out when I run the cylinders.' : 'Oil up to the middle of the glass, and no foam in it.');
+      const S = oilJob.S, G = wnBuilt.hall.position, glass = S.glass && new THREE.Vector3(G.x + S.glass.x, G.y + HALL_FLOOR_Y + S.glass.y, G.z + S.glass.z);
+      await garageStep(ctx, () => glass || garageCarSide(1.3), 'Reading the sight glass', jobMinutesMs(oilJob.S.mode === 'floor' ? 0.5 : 1), null, TRACK_POSE[v.kind] ? 'Oil up to the middle of the glass. The air comes out when I run the cylinders.' : 'Oil up to the middle of the glass, and no foam in it.');
       s.hydLevel = 1;
       maintNote('hydraulic-service', { id: v.id, litres: OIL_HYD_L });
     }

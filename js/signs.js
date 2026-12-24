@@ -177,9 +177,12 @@ function signsMount(root) {
       let top = root; while (top.parent && top.parent !== scene && !top.parent.isScene) top = top.parent;
       top.updateMatrixWorld(true);
       const V = (x, y, z) => new THREE.Vector3(x, y, z), solids = [], signs = new Set(signList.map(s => s.mesh)), box = new THREE.Box3(), ray = new THREE.Raycaster(), a = V(0, 0, 0), dir = V(0, 0, 0), far = new THREE.Box3();
+      ray.layers.enableAll();   // (nor does it matter which layer they are on)
       // (a deck or a roof made see-through for the view, Roofs: Off, still carries what hangs from it)
       const cut = new Set([...(typeof wsDeckMeshes !== 'undefined' ? wsDeckMeshes : []), ...(typeof wsDeck3Meshes !== 'undefined' ? wsDeck3Meshes : []), ...(typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : [])]);
-      (function walk(o) { if (o.visible === false && o !== top) return; o.children.forEach(walk); if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || signs.has(o) || !o.geometry || !o.geometry.attributes.position || (!cut.has(o) && o.material && o.material.transparent && o.material.opacity < 0.5)) return; solids.push([o, new THREE.Box3().setFromObject(o)]); })(top);
+      // (what a sign stands in is there for it, hidden just now or not: a floor not shown still carries its machines, and they their panels' words, which hung from the ceiling)
+      const holds = new Set([top]); mine.forEach(q => { for (let o = q.mesh.parent; o && o !== top; o = o.parent) holds.add(o); });
+      (function walk(o) { if (o.visible === false && !holds.has(o)) return; o.children.forEach(walk); if (!o.isMesh || o.userData.mlFar || o.isInstancedMesh || o.isSkinnedMesh || o.isBatchedMesh || signs.has(o) || !o.geometry || !o.geometry.attributes.position || (!cut.has(o) && o.material && o.material.transparent && o.material.opacity < 0.5)) return; solids.push([o, new THREE.Box3().setFromObject(o)]); })(top);
       // the first face met from p along d, within `reach`: its distance, or null (both sides of a face count)
       let near = solids; const reach = new THREE.Box3();
       const others = signList.filter(s => s.make && !s.mounted || s.root === top).map(s => s.mesh);
@@ -222,7 +225,7 @@ function signsMount(root) {
         if (O.rods || O.arms.length) m.castShadow = true;
       }
       // where each one is, for the test and the check, also after its building's parts have been joined
-      top.updateMatrixWorld(true); mine.forEach(s => { s.root = top; s.at = new THREE.Matrix4().copy(top.matrixWorld).invert().multiply(s.mesh.matrixWorld); });
+      top.updateMatrixWorld(true); mine.forEach(s => { s.root = top; s.host = s.mesh.parent; s.at = new THREE.Matrix4().copy(top.matrixWorld).invert().multiply(s.mesh.matrixWorld); });
       return mine.length;
     }
 // Everything else that has signs (the shops, the museum, posts by the road, the racks): once it stands and its real models are in

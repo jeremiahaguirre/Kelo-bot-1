@@ -268,6 +268,7 @@ function buildKeloHouse3D() {
       box(0.24, 0.28, 0.24, trimMat, chimX, ridgeY + 1.48, chimZ);
       const hsChimEnd = house.children.length;
       const smokeGroup = new THREE.Group();
+      smokeGroup.userData.popOk = 'chimney smoke';   // (scripts/pop-page.js)
       smokeGroup.position.set(chimX, ridgeY + 1.66, chimZ);
       const smokeGeo = new THREE.SphereGeometry(0.16, 7, 6);
       const smokePuffs = [0, 1, 2, 3].map(i => {
@@ -567,6 +568,11 @@ function buildKeloHouse3D() {
       mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 8), darkWood, flX, floorY + 0.98, flZ);
       mesh(new THREE.CylinderGeometry(0.22, 0.32, 0.4, 16, 1, true), shadeMat, flX, floorY + 2.05, flZ).castShadow = false;
 
+      // A full-length mirror on the wall between the front window and the door (Blender: tools/blender/buildings/wall_mirror.py)
+      const mirrorAt = { x: HOUSE_MIRROR.x, y: floorY + HOUSE_MIRROR.y, z: d / 2 - t, ry: Math.PI };
+      if (typeof buildingPropModel === 'function') buildingPropModel('wall-mirror.glb', house, [mirrorAt]);
+      houseMirrorBuild(house, mirrorAt);
+
       // A round rug by the bed and a tall plant in the front-left corner
       const roundRug = mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.02, 28), fabricMat(0x60a5fa, 'knit'), bedX + 1.0, floorY + 0.01, bedFoot + 0.9);
       roundRug.castShadow = false;
@@ -746,3 +752,134 @@ function updateHouseLights(instant) {
         L.emberMat.emissiveIntensity = Math.max(0.2, 0.35 + 1.15 * L.level + flicker);
       }
     }
+
+// --- The mirror (LOOK-4) ----------------------------------------------------------------------------------------------
+// It shows the room and Kelo as they are: the world drawn again from the eye behind the glass, through the glass's own rectangle and
+// no wider. Only while the camera is in front of it, near, and has it in view; otherwise nothing is drawn and it costs nothing.
+const HOUSE_MIRROR = { x: -1.375, y: 1.68, w: 0.8, h: 2.4, out: 0.0195, near: 9, far: 40 };   // the glass 0.50 x 1.50 m, its foot 0.30 m over the floor
+const HOUSE_MIRROR_LEVELS = { high: { px: 1024, every: 2 }, balanced: { px: 640, every: 3 }, fast: { px: 384, every: 4 } };
+const houseMirror = { mesh: null, rt: null, cam: null, n: 0, rest: 0, all: false, draws: 0, at: new THREE.Vector3(), eye: new THREE.Vector3(), m: new THREE.Matrix4(), view: new THREE.Frustum(), ball: new THREE.Sphere() };
+function houseMirrorBuild(house, at) {
+      const mat = new THREE.ShaderMaterial({ uniforms: { map: { value: null } },
+        vertexShader: 'varying vec2 vUv; void main() { vUv = vec2( 1.0 - uv.x, uv.y ); gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+        fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = vec4( texture2D( map, vUv ).rgb * vec3( 0.93, 0.95, 0.94 ), 1.0 );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+      const m = houseMirror.mesh = new THREE.Mesh(new THREE.PlaneGeometry(HOUSE_MIRROR.w, HOUSE_MIRROR.h), mat);
+      m.position.set(at.x, at.y, at.z - HOUSE_MIRROR.out - 0.004); m.rotation.y = Math.PI;
+      m.name = 'house mirror'; m.visible = false; m.castShadow = m.receiveShadow = false;
+      Object.assign(m.userData, { noShadow: true, castLocked: true, keepLook: true });
+      if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
+      house.add(m);
+      return m;
+    }
+// Is it looked at? (in front of the glass, within HOUSE_MIRROR.near units, and in the picture)
+function houseMirrorSeen() {
+      const H = houseMirror, m = H.mesh;
+      if (!m || !camera || !scene || (typeof laIsAway === 'function' && laIsAway())) return false;
+      m.getWorldPosition(H.at);
+      if (camera.position.z > H.at.z - 0.05 || camera.position.distanceToSquared(H.at) > HOUSE_MIRROR.near * HOUSE_MIRROR.near) return false;
+      camera.updateMatrixWorld();
+      H.view.setFromProjectionMatrix(H.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      H.ball.center.copy(H.at); H.ball.radius = Math.hypot(HOUSE_MIRROR.w, HOUSE_MIRROR.h) / 2;
+      return H.view.intersectsSphere(H.ball);
+    }
+function houseMirrorOwn(o) { for (; o; o = o.parent) if (o === houseMirror.mesh.parent) return true; return false; }
+// What the glass can show: his house and what is in it, and of the world outside only what lies behind a window it looks out of. A thing
+// stands for itself with all its parts (the scene's own children; a group wider than the house goes by its parts); one not measured yet is drawn.
+const HOUSE_MIRROR_WINDOWS = [   // house-local [x0, y0, z0, x1, y1, z1] over the floor: the back wall's two, the west one, the east one (the front wall is behind the glass)
+  [-3.0, 1.85, -3.05, -1.2, 3.1, -3.05], [2.5, 1.95, -3.05, 3.7, 3.1, -3.05], [-4.1, 0.45, 0.3, -4.1, 3.36, 2.1], [4.1, 0.45, 0.7, 4.1, 3.36, 2.5]];
+const houseMirrorKnown = new WeakMap();   // thing -> { box, lights, turn }
+const houseMirrorTmp = { room: new THREE.Box3(), size: new THREE.Vector3(), view: new THREE.Frustum(), turn: 0 };
+function houseMirrorMeasure(o) {
+      let k = houseMirrorKnown.get(o);
+      if (!k) houseMirrorKnown.set(o, k = { box: new THREE.Box3(), lights: null, turn: 0 });
+      k.box.setFromObject(o); k.lights = null; k.turn = houseMirrorTmp.turn;
+      o.traverse(q => { if (q.isLight) (k.lights || (k.lights = [])).push(q); });
+      return k;
+    }
+// The windows it looks out of now: each the planes from the eye through its four edges, and the wall's own plane
+function houseMirrorOpenings(eye) {
+      const out = [], V = (x, y, z) => new THREE.Vector3(HOUSE.x + x, HOUSE.floorY + y, HOUSE.z + z), m = 0.12;
+      for (const [x0, y0, z0, x1, y1, z1] of HOUSE_MIRROR_WINDOWS) {
+        const sx = x0 === x1 ? 0 : m, sz = z0 === z1 ? 0 : m, box = new THREE.Box3(V(x0 - sx, y0 - m, z0 - sz), V(x1 + sx, y1 + m, z1 + sz));
+        if (!houseMirrorTmp.view.intersectsBox(box)) continue;
+        const c = [V(x0 - sx, y0 - m, z0 - sz), V(x1 + sx, y0 - m, z1 + sz), V(x1 + sx, y1 + m, z1 + sz), V(x0 - sx, y1 + m, z0 - sz)], mid = box.getCenter(new THREE.Vector3());
+        const planes = c.map((p, i) => new THREE.Plane().setFromCoplanarPoints(eye, p, c[(i + 1) % 4])), wall = new THREE.Plane().setFromCoplanarPoints(c[0], c[1], c[2]);
+        planes.forEach(p => { if (p.distanceToPoint(mid) < 0) p.negate(); });
+        if (wall.distanceToPoint(eye) > 0) wall.negate();
+        wall.constant += 0.3; out.push([...planes, wall]);
+      }
+      return out;
+    }
+function houseMirrorThrough(box, openings) {
+      return openings.some(planes => planes.every(p => { const n = p.normal; return n.x * (n.x > 0 ? box.max.x : box.min.x) + n.y * (n.y > 0 ? box.max.y : box.min.y) + n.z * (n.z > 0 ? box.max.z : box.min.z) + p.constant >= 0; }));
+    }
+function houseMirrorThings(c) {
+      const T = houseMirrorTmp, own = houseMirror.mesh.parent, out = []; let left = 12;   // (measured anew a few at a time: things move, a whole round takes about a second)
+      T.turn++;
+      T.view.setFromProjectionMatrix(houseMirror.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse));
+      T.room.min.set(HOUSE.x - HOUSE.w / 2 - 0.5, HOUSE.floorY - 0.6, HOUSE.z - HOUSE.d / 2 - 0.5); T.room.max.set(HOUSE.x + HOUSE.w / 2 + 0.5, HOUSE.floorY + HOUSE.wallH + 1, HOUSE.z + HOUSE.d / 2 + 0.5);
+      const openings = houseMirrorOpenings(c.position);
+      const lamps = q => { for (let p = q; p && p !== scene; p = p.parent) if (!p.visible) return; out.push(q); };
+      const take = o => {
+        if (!o.visible) return;
+        if (o === own || o === keloGroup || o.isLight || own && o === own.parent) { out.push(o); return; }
+        let k = houseMirrorKnown.get(o);
+        if (!k || T.turn - k.turn > 30) { if (left > 0) { left--; k = houseMirrorMeasure(o); } else if (!k) { out.push(o); return; } }
+        const b = k.box, indoors = !b.isEmpty() && b.intersectsBox(T.room), wide = !b.isEmpty() && Math.max(b.max.x - b.min.x, b.max.z - b.min.z) > 14;
+        if (indoors && wide && !o.isMesh && o.children.length) { o.children.forEach(take); return; }
+        // (a wide sheet under the house, the ground or a road, shows through a window only)
+        if (b.isEmpty() || indoors && (!wide || !o.isMesh || o.isBatchedMesh || o.isInstancedMesh) || houseMirrorThrough(b, openings)) { out.push(o); return; }
+        if (k.lights) k.lights.forEach(lamps);   // (its lamps count: another number of lamps would have every material made anew)
+      };
+      scene.children.forEach(take);
+      return out;
+    }
+// Does the picture stand still? (the eye where it was and he not in it: a new one now and then is enough)
+function houseMirrorStill(c) {
+      const H = houseMirror, w = H.was || (H.was = new THREE.Vector3(1e9, 0, 0)), still = w.distanceToSquared(c.position) < 1e-6;
+      w.copy(c.position);
+      if (!still || typeof keloGroup === 'undefined' || !keloGroup) return false;
+      H.ball.center.copy(keloGroup.position); H.ball.center.y += 1.5; H.ball.radius = 3;
+      return !H.view.setFromProjectionMatrix(H.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(H.ball);
+    }
+function houseMirrorFrame() {
+      const H = houseMirror, m = H.mesh;
+      if (!m || typeof renderer === 'undefined' || !renderer) return;
+      if (!houseMirrorSeen()) { m.visible = false; H.n = 0; return; }   // (from afar: the model's own bright glass)
+      const L = HOUSE_MIRROR_LEVELS[typeof graphicsLevel !== 'undefined' && graphicsLevel] || HOUSE_MIRROR_LEVELS.balanced;
+      if (!H.rt || H.rt.height !== L.px) {
+        if (H.rt) H.rt.dispose();
+        H.rt = new THREE.WebGLRenderTarget(Math.round(L.px / 3), L.px, { type: THREE.HalfFloatType, samples: L.px > 400 ? 4 : 0 });
+        if (!H.cam) H.cam = new THREE.PerspectiveCamera();
+        H.n = 0;
+      }
+      m.material.uniforms.map.value = H.rt.texture;   // (each time: the follow camera may have put a copy of the material on it)
+      m.visible = true;
+      if (H.n++ % L.every) return;
+      const settled = H.n > 1;
+      // the eye behind the glass, looking out through it: the near plane is the glass itself, so the wall behind is never in the way
+      const c = H.cam, d = H.at.z - camera.position.z, ex = camera.position.x - H.at.x, ey = camera.position.y - H.at.y, w = HOUSE_MIRROR.w / 2, h = HOUSE_MIRROR.h / 2;
+      c.position.set(camera.position.x, camera.position.y, H.at.z + d); c.quaternion.identity();   // (a camera looks along -z, as the glass does)
+      c.projectionMatrix.makePerspective(-w - ex, w - ex, h - ey, -h - ey, d, d + HOUSE_MIRROR.far, c.coordinateSystem);
+      c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+      c.updateMatrixWorld(true);
+      if (houseMirrorStill(c) && settled && ++H.rest % 8) return; else H.rest = 0;
+      const prev = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, info = renderer.info.autoReset, head = typeof keloHead !== 'undefined' && keloHead, shown = head && head.visible;
+      m.visible = false; if (head) head.visible = true;   // (through his own eyes his head is not drawn; in the mirror it is)
+      // (nor does the mirror know what the follow camera has faded out of its own way, or the roof taken off for the view)
+      const faded = typeof fcamFades !== 'undefined' ? [...fcamFades].filter(([o, f]) => o.material === f.copy) : [], roofs = (typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes : []).filter(o => !o.visible && houseMirrorOwn(o));
+      faded.forEach(([o, f]) => { o.material = f.own; }); roofs.forEach(o => { o.visible = true; });
+      // (no shadows of its own, and everything where the last frame had it, he where he is now)
+      const due = renderer.shadowMap.needsUpdate, all = scene.children, moves = scene.matrixWorldAutoUpdate;
+      renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false; renderer.info.autoReset = false;
+      if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.updateMatrixWorld();
+      renderer.setRenderTarget(H.rt);
+      try { scene.children = H.all ? all : houseMirrorThings(c); scene.matrixWorldAutoUpdate = false; renderer.render(scene, c); }
+      finally { scene.children = all; scene.matrixWorldAutoUpdate = moves; }
+      renderer.setRenderTarget(prev);
+      renderer.shadowMap.autoUpdate = auto; renderer.shadowMap.needsUpdate = due; renderer.info.autoReset = info;
+      if (head) head.visible = shown;
+      faded.forEach(([o, f]) => { o.material = f.copy; }); roofs.forEach(o => { o.visible = false; });
+      m.visible = true; H.draws++;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(houseMirrorFrame);

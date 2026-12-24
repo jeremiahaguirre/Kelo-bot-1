@@ -7,7 +7,7 @@ const { createGameContext, runInCtx, getState, loadScript } = require('./harness
 
 function setup(extra = []) {
   const ctx = createGameContext([
-    'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/shopkeeping.js', 'js/machines.js',
+    'js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/disposal.js', 'js/shopkeeping.js', 'js/realplaces.js', 'js/machines.js',
     'js/shopmaker.js', 'js/printer.js', 'js/coderequests.js', 'js/workshoplist.js', 'js/storehouse.js', ...extra
   ]);
   runInCtx(ctx, `
@@ -186,7 +186,7 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
 
 describe('H6 / M4: every Workshop supply is recognised once it is delivered, as itself only', () => {
   function supplies() {
-    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/machines.js']);
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js', 'js/realplaces.js', 'js/machines.js']);
     return ctx;
   }
   it('each supply\'s own ask matches its own pattern (what he asks for is what he then recognises)', () => {
@@ -582,7 +582,7 @@ describe('H3: machine jobs take real time on the world clock', () => {
 describe('H3: welds and pours are hands-on real time too', () => {
   it('a weld joint is 2 game minutes (1 real), a pour 30 game minutes (15 real); every cycle has a real time', () => {
     const ctx = weldSetup();
-    for (const f of ['js/machines.js', 'js/shopmaker.js']) loadScript(ctx, f);
+    for (const f of ['js/realplaces.js', 'js/machines.js', 'js/shopmaker.js']) loadScript(ctx, f);
     assert.equal(runInCtx(ctx, 'WELD_BEAD_GAME_HOURS * wsWorldHourMs()'), 60000);
     assert.equal(runInCtx(ctx, 'CAST_POUR_GAME_HOURS * wsWorldHourMs()'), 15 * 60000);
     const bad = JSON.parse(runInCtx(ctx, `JSON.stringify([...Object.entries(WS_CYCLES), ...Object.entries(WS_STATION_CYCLES).map(([k, c]) => ['station:' + k, c])].filter(([k, c]) => {

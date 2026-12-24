@@ -55,3 +55,21 @@ describe('the oil change things made while he plays', () => {
     assert.deepEqual(r, [['joined, its shader not ready', false, false], ['ready', false, true, false, [132, 132]], ['a visit', true, false], ['needed before it is ready', true, false], ['and its shader comes during the visit', true, false], ['made during a visit', true, false]]);
   });
 });
+
+describe('the oil change things made while he plays', () => {
+  it('first drawn joined: hidden till then, and shown as they are at once when a visit or a job begins', async () => {
+    const r = JSON.parse(await run(`(async () => { const keep = { renderer, oilKitMake, oilPanAsLeft }; let ready = null;
+      const rest = async n => { for (let i = 0; i < n; i++) await Promise.resolve(); }, out = [];
+      const fresh = () => { stillKit(); const k = oilKit; oilKit = null; oilKitLoading = null; oilUnseen = false; oilStillBusy = null; oilKitMake = async () => k; oilPanAsLeft = () => {}; return k; };
+      renderer = { getRenderTarget: () => null, setRenderTarget() {}, compileAsync: () => new Promise(q => { ready = q; }) };
+      try {
+        let k = fresh(); const p = oilKitBuild(); await rest(8); await p; await rest(40);
+        out.push(['joined, its shader not ready', k.root.visible, Boolean(oilStill && oilStill.g.visible)]); ready(); await rest(20);
+        out.push(['ready', k.root.visible, oilStill.g.visible, oilUnseen]); oilStillOff(); out.push(['a visit', k.root.visible, oilStill.g.visible]);
+        k = fresh(); await oilKitBuild(); await rest(40); oilStillOff(); out.push(['needed before it is ready', k.root.visible, oilStill.g.visible]); wnTrip.active = true; ready(); await rest(20); out.push(['and its shader comes during the visit', k.root.visible, oilStill.g.visible]); wnTrip.active = false;
+        k = fresh(); wnTrip.active = true; await oilKitBuild(); await rest(40); out.push(['made during a visit', k.root.visible, Boolean(oilStill)]); wnTrip.active = false;
+      } finally { renderer = keep.renderer; oilKitMake = keep.oilKitMake; oilPanAsLeft = keep.oilPanAsLeft; oilKitLoading = null; oilUnseen = false; }
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [['joined, its shader not ready', false, false], ['ready', false, true, false], ['a visit', true, false], ['needed before it is ready', true, false], ['and its shader comes during the visit', true, false], ['made during a visit', true, false]]);
+  });
+});

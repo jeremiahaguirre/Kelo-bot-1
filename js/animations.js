@@ -39,6 +39,8 @@ let keloEmote = null;
 // Shoulders, hips, head and upper body, then the joints further down each limb (js/kelo-body.js).
 // Elbows and knees bend about x (an elbow forward with a negative angle, a knee back with a positive
 // one); hands and feet turn at the wrist and ankle. Feet level themselves unless a pose says otherwise.
+// His hip joints, so far aside of where they are at rest (js/kelo-body.js)
+function keloHipsAt(l, r, x) { for (const g of [l, r]) { if (g.userData.hipX === undefined) g.userData.hipX = g.position.x; g.position.x = g.userData.hipX + x; } }
 const KELO_JOINTS = [
   ['lArm', () => keloLeftArm], ['rArm', () => keloRightArm],
   ['lLeg', () => keloLeftLeg], ['rLeg', () => keloRightLeg],
@@ -325,7 +327,8 @@ const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, body
 const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 0.8, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
 // (broad skins hold them further out, or a forearm goes up to 8 cm into the chest; measured for each with scripts/arm-body.cjs)
 const KELO_FOLD_BROAD = { ArmX: -0.4, ArmY: -0.1, ArmZ: -0.02, ElbowX: 0.2 };
-const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 0.6, nebula_violet: 0.6 };
+const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 1, nebula_violet: 1,
+  arctic_rescue: 0.7, autumn_maple: 1.5, glacial_frost: 2, solar_flare: 1, okanagan_pine: 0.4, lake_emerald: 0.5, hollywood_noir: 0.5 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
@@ -401,7 +404,7 @@ function finishKeloPose(t) {
         // (a big new way to face is stepped round to with the turn clip, js/kelo-mocap.js)
         const err = Math.atan2(Math.sin(g.y - a.yaw), Math.cos(g.y - a.yaw));
         const wantVel = Math.max(-4.5, Math.min(4.5, err * 7));
-        a.yawVel = (a.yawVel || 0) + Math.max(-28 * dt, Math.min(28 * dt, wantVel - (a.yawVel || 0)));
+        a.yawVel = Math.max(-4.5, Math.min(4.5, (a.yawVel || 0) + Math.max(-28 * dt, Math.min(28 * dt, wantVel - (a.yawVel || 0)))));
         let turn = a.yawVel * dt;
         if (Math.abs(turn) >= Math.abs(err) && Math.sign(turn) === Math.sign(err)) { turn = err; a.yawVel = 0; }
         a.yaw += turn;
@@ -461,10 +464,13 @@ function finishKeloPose(t) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0) * (shuffle > 0.05 ? 0 : 1);
         const P = keloMcPose(a, dt, v, cycW, shuffle, walking, yawRate), I = keloMcI;
         if (!a.settle) {
-          out.lLegX += P[I.lLegX]; out.rLegX += P[I.rLegX];
-          out.lLegZ += P[I.lLegZ]; out.rLegZ += P[I.rLegZ];
-          out.lKneeX += P[I.lKneeX]; out.rKneeX += P[I.rKneeX];
-          out.lFootX += P[I.lFootX]; out.rFootX += P[I.rFootX];
+          // (off again before he had come to rest: the walk comes in as fast as the pose he stopped in goes out. Both at once
+          // folded his knee twice, and the foot in the air went up 11 cm in one frame, BUG-268)
+          const w = a.settleFade ? 1 - a.settleFade.k * Math.exp(-12 * dt) : 1;
+          out.lLegX += P[I.lLegX] * w; out.rLegX += P[I.rLegX] * w;
+          out.lLegZ += P[I.lLegZ] * w; out.rLegZ += P[I.rLegZ] * w;
+          out.lKneeX += P[I.lKneeX] * w; out.rKneeX += P[I.rKneeX] * w;
+          out.lFootX += P[I.lFootX] * w; out.rFootX += P[I.rFootX] * w;
           out.lift += P[I.lift];
           a.stepLift = P[I.lift];   // (js/eyecam.js takes it back out)
           const ph = a.ikPhase;
@@ -615,6 +621,12 @@ function finishKeloPose(t) {
         }
       }
 
+      // --- His hips take his legs along: as he shifts his weight the sockets go with them, and both legs lean back to where his feet stand (not on a
+      // seat or in a cab, whose own code places his hips)
+      a.hipW = dampTo(a.hipW === undefined ? 1 : a.hipW, riding || resting || (typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot()) ? 0 : 1, 10, dt);
+      const hips = out.bodyShift * a.hipW, leanBack = Math.asin(Math.max(-0.5, Math.min(0.5, hips / (KELO_THIGH + KELO_SHIN))));
+      out.lLegZ -= leanBack; out.rLegZ -= leanBack; if (resting) { out.lFootZ += leanBack; out.rFootZ += leanBack; }
+
       // --- Beside something close his arms give way: forearms up and folded in front of him, each as much as its side needs (js/solid.js)
       const near = onFeet && !swimming && !skating && !holding && (walking || shuffle > 0.05) && typeof solidArmRoom === 'function' ? solidArmRoom(v) : null;
       const broad = (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_FOLD_SKIN[keloSkinBuilt.skin]) || 0;
@@ -642,6 +654,7 @@ function finishKeloPose(t) {
       // Blinking, his mood on his face, and the bounce of his antenna (js/kelo-body.js)
       if (typeof updateKeloFace === 'function') updateKeloFace(t, dt, resting);
       keloBody.position.set(out.bodyShift, KELO_HIP_Y + out.bodyLift, 0);
+      keloHipsAt(keloLeftLeg, keloRightLeg, hips);
       // (climbing in or out of a Blender cab his height is the climb path's and his feet are on the treads,
       // js/kelo-cab.js: the clip's own lift would bob him off them)
       keloGroup.position.y += typeof keloCabOwnsRoot === 'function' && keloCabOwnsRoot() ? 0 : out.lift;
@@ -660,6 +673,8 @@ function finishKeloPose(t) {
       if (typeof softFrame === 'function') softFrame(dt);
       // and what he lies or sits on gives under him (js/softrest.js)
       if (typeof softRestFrame === 'function') softRestFrame(dt);
+      // a big head keeps out of the machine he stands at (js/skins.js)
+      if (typeof skinLook === 'function') skinLook();
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 

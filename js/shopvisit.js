@@ -933,7 +933,7 @@ function svApplyCutaway() {
       // (js/workshopbuilding.js wsSetDecksFor: the decks above hidden, and wsViewCull leaves out the
       // machines under the deck you stand on; called again only when his trip changed them)
       const d2 = wsDeckMeshes[0], d3 = wsDeck3Meshes[0];
-      if (typeof wsViewFloor === 'undefined' || wsViewFloor !== f || (d2 && (d2.visible !== f >= 2 || (f >= 2 && d2.material.opacity !== 0.98)))
+      if (typeof wsViewFloor === 'undefined' || wsViewFloor !== f || (d2 && (d2.visible !== f >= 2 || (f >= 2 && d2.material.opacity !== 1)))
         || (d3 && d3.visible !== f >= 3) || (wsFloor2 && wsFloor2.visible !== f >= 2) || (wsFloor3 && wsFloor3.visible !== f >= 3)) wsSetDecksFor(f);
     }
 

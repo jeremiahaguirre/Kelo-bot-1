@@ -348,7 +348,8 @@ function updateIndoorTrip(t) {
       state.botRotY = trip.rotY;
       state.botAltitudeY = pos.y;
       keloGroup.position.set(pos.x, pos.y - trip.crouch, pos.z);
-      keloGroup.rotation.set(0, trip.rotY, 0);
+      if (trip.lean) keloGroup.rotation.order = 'YXZ';
+      keloGroup.rotation.set(trip.lean || 0, trip.rotY, 0);   // (lean: down on his front on a surfboard, js/lacoast.js)
       // How far below the ground floor he is (shown in the panel; never moves him by itself)
       const site = trip.site;
       const below = site ? site.group.position.y - pos.y : 0;
@@ -433,14 +434,26 @@ function tripFace(p) {
 // Reaching for something h above his feet: arms up for a high shelf, a squat for a low one. With
 // `out` (how far in front of him it is, from his middle) he leans in from the hips when it is past
 // what his arms reach upright, and aims his arms at it.
+const REACH_HEAD = 1.05;   // (his hips to the middle of his head, units: js/kelo-body.js, looking a little down)
+function reachLeanMost(room) { return Math.asin(Math.max(-0.12, Math.min(0.6, room / REACH_HEAD))); }
+// How far down he has to go for his hands to come to a point at height h, out before him, leaning no further than lean
+function reachCrouch(h, out, lean, ok) {
+      const torso = KELO_SHOULDER.y - KELO_HIP_Y, fwd = out - torso * Math.sin(lean), aside = KELO_SHOULDER.x, dn = Math.sqrt(Math.max(0, ok * ok - fwd * fwd - aside * aside));   // (his shoulder is beside what lies before him)
+      return Math.max(0, Math.min(0.56 * (KELO_THIGH + KELO_SHIN), KELO_HIP_Y + torso * Math.cos(lean) - h - dn));
+    }
+// How far down he can go before his knees, coming forward, are at what is before them
+function reachKneeCrouch(room) { return (KELO_THIGH + KELO_SHIN) * (1 - Math.sqrt(1 - Math.max(0, Math.min(0.97, (room - 0.14) / KELO_THIGH)) ** 2)); }
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
       // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
       // arms reach. His hands stopped 29-44 cm over a drain pan, BUG-108)
       const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.8 - h) / 0.5));
-      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
-      indoorTrip.crouchTarget = crouch;
+      let crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
+      // (close to a machine's side his head may only come so far forward: he goes down on his knees to it instead of over it, BUG-467)
+      const room = out > 0 && typeof oilHeadRoom === 'function' ? oilHeadRoom() : Infinity, most = room < Infinity ? reachLeanMost(room) : null;
+      if (most !== null) crouch = Math.max(crouch, Math.min(reachCrouch(h, out, most, reach * 0.9), reachKneeCrouch(oilKneeRoom())));
+      indoorTrip.crouchTarget = crouch;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
       let arm = -Math.acos(Math.max(-1, Math.min(1, down / reach))), lean = null;
       if (out > 0) {
@@ -449,6 +462,7 @@ function reachPose(h, out) {
         lean = Math.asin(Math.max(0, Math.min(0.45, (out - flat) / torso)));
         const far = a => Math.hypot(out - torso * Math.sin(a), down - torso * (1 - Math.cos(a)));
         while (deep && lean < 0.45 + 0.6 * deep && far(lean) > ok) lean += 0.02;
+        if (most !== null) lean = Math.min(lean, most);
         const fwd = out - torso * Math.sin(lean), dn = down - torso * (1 - Math.cos(lean));
         arm = -(Math.atan2(fwd, dn) + lean);
       }
@@ -456,7 +470,7 @@ function reachPose(h, out) {
       keloRightArm.rotation.set(arm, 0, -0.12);
       keloLeftElbow.rotation.x = keloRightElbow.rotation.x = 0.1;
       keloLeftHand.userData.grip = keloRightHand.userData.grip = 0.15;
-      keloBody.rotation.x = lean !== null ? Math.max(lean, crouch ? 0.35 : 0) : crouch ? 0.35 : h > 1.6 ? -0.08 : 0.06;
+      keloBody.rotation.x = most !== null ? lean : lean !== null ? Math.max(lean, crouch ? 0.35 : 0) : crouch ? 0.35 : h > 1.6 ? -0.08 : 0.06;
       if (crouch) keloSquat(crouch);
       keloHead.rotation.x = Math.max(-0.5, Math.min(0.5, -(h - KELO_SHOULDER.y - 0.45) * 0.35));
     }
@@ -1085,7 +1099,7 @@ async function takeJob(site, job) {
 function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
-      if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      if (typeof lifeSize === 'function') lifeSize(obj, obj.userData.realSize ? Infinity : 1.4);   // (as large as he holds it next: a 1.2 m auger came along the belt as 0.88 m)
       // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
       const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
       if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);

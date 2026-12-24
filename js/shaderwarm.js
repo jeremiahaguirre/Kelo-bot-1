@@ -628,6 +628,9 @@ function shaderWarmOnce(seen, o, m) {
 function shaderWarmAsk() {
       const was = renderer.getRenderTarget();
       try {
+        // (he and the welding corner take the arc's light, js/weldlook.js: put on them now, their shaders are made once. It came 1.2 s after the
+        // first picture, and all of his were made a second time)
+        if (typeof weldArcSee === 'function') [typeof keloGroup !== 'undefined' && keloGroup, typeof weldRig !== 'undefined' && weldRig.group, typeof weldStudio !== 'undefined' && weldStudio && weldStudio.group].forEach(g => { if (g) weldArcSee(g).catch(() => {}); });
         shaderWarmLampsWere();
         steadyLightsFrame(camera);
         renderer.setRenderTarget(typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null);
@@ -658,7 +661,8 @@ function shaderWarmRest() {
 async function shaderWarmStart() {
       const inSlices = one => new Promise(done => { const slice = () => (one() ? done() : setTimeout(slice, 0)); slice(); }), over = () => !shaderWarmFirst.hold;
       // (the models asked for by now come in first: the house changed before his eyes. A slow line is not waited for longer than this)
-      const F = shaderWarmFirst, coming = () => [typeof buildingModelQueue !== 'undefined' ? buildingModelQueue.length + buildingModelLoading : 0, typeof realModelQueue !== 'undefined' ? realModelQueue.length + realModelLoading : 0].some(Boolean);
+      // (the skin he wears is one of them: a file of its own, js/kelo-model.js)
+      const F = shaderWarmFirst, coming = () => (typeof keloSkinWaiting === 'function' && keloSkinWaiting(performance.now() - F.t0)) || [typeof buildingModelQueue !== 'undefined' ? buildingModelQueue.length + buildingModelLoading : 0, typeof realModelQueue !== 'undefined' ? realModelQueue.length + realModelLoading : 0].some(Boolean);
       let looked = 0;
       await inSlices(() => {
         const now = performance.now();

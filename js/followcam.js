@@ -326,8 +326,9 @@ fcamCast.open = (a, b) => {
   if (L < 1e-4 || fcamCast(a, { x: x / L, y: y / L, z: z / L }, 0, L + EXPLORE_ARM_KEEP) >= L + EXPLORE_ARM_KEEP) return;
   const o = fcamCast.hit;
   if (!o || !fcamFadeable(o)) return;
-  if (!fcamFades.has(o)) fcamFadeStart(o);
+  if (!fcamFades.has(o)) fcamFadeKeep(o, performance.now());
   const f = fcamFades.get(o);
+  if (!f) return;
   f.hold = Math.max(f.hold, 1.5);
   if (f.k > 0.8) fcamOpened.set(o, performance.now() + 1500);
 };
@@ -536,7 +537,7 @@ function fcamWallAt(cast, S, yaw, pitch, dist) {
 // His house, the cafe, NetNode, the Post Office, the Storehouse (in front of its racks) and the Museum are one room each, of a known size: the room's box in the world
 // (the walls' insides and the ceiling) when he is in it, else null. The rays above take a window or the open door for
 // no wall at all, and in a room this small the view hangs on it
-const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop'], fcamRooms = {};
+const FCAM_ROOMS = ['house', 'cafe', 'cyber', 'post_office', 'storehouse', 'museum', 'workshop', 'workshop2'], fcamRooms = {};
 function fcamRoomBox(key) {
   if (key === 'house') {
     if (typeof HOUSE === 'undefined') return null;
@@ -544,10 +545,11 @@ function fcamRoomBox(key) {
     return { x0: HOUSE.x - w, x1: HOUSE.x + w, z0: HOUSE.z - d, z1: HOUSE.z + d, y0: HOUSE.floorY, y1: HOUSE.floorY + HOUSE.wallH };
   }
   // (the Workshop's floor 1: the lens was drawn in to 1.2 u behind him for a second as he came in by its door)
-  if (key === 'workshop') {
+  // (and floor 2, among the machines of the electronics line: 1.2 u behind his head for four seconds as he set off, BUG-352)
+  if (key === 'workshop' || key === 'workshop2') {
     if (typeof WORKSHOP_SITE === 'undefined') return null;
     const B = WORKSHOP_SITE, w = B.w / 2 - 0.2, d = B.d / 2 - 0.2;
-    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + WS_F1, y1: WORKSHOP_PAD_Y + WS_F2 - 0.4 };
+    return { x0: B.x - w, x1: B.x + w, z0: B.z - d, z1: B.z + d, y0: WORKSHOP_PAD_Y + (key === 'workshop' ? WS_F1 : WS_F2), y1: WORKSHOP_PAD_Y + (key === 'workshop' ? WS_F2 : WS_F3) - 0.4 };
   }
   if (key === 'storehouse' || key === 'museum') {
     const s = typeof basementSite === 'function' ? basementSite(key) : null;
@@ -651,6 +653,26 @@ function fcamFrame(dt) {
   fcamFadeStep(T, dt);
 }
 
+// Some work is all in front of him: straight behind him his back hid the arc for the whole weld (BUG-333). While he welds the view stands this far round to the
+// open side of the table, so arc, torch and hood are seen; behind him again when he is done. (radians from right behind him; 0: right behind)
+const FCAM_WORK_SIDE = 0.95;
+function fcamWorkSide() { return typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld') ? FCAM_WORK_SIDE : fcamLineSide(); }
+// The electronics line and its benches (js/electronics.js elAtWork): the board lies on them right before his chest, and at most steps his back hid it (BUG-358).
+// To the side with more room at that machine, and to that one as long as he stands there
+const FCAM_LINE_SIDE = 1.25;   // (further round than at the welding table: the board lies closer to his chest)
+const fcamLine = { key: null, side: 0 };
+function fcamLineSide() {
+  const key = typeof elAtWork === 'function' && !state.isWalking ? elAtWork() : null, L = fcamLine, V = fcamView;
+  if (!key) { L.key = null; return L.side = 0; }
+  if (L.key === key) return L.side;
+  const len = V.base * V.zoom, cp = Math.cos(V.basePitch), h = Math.sin(V.basePitch), room = s => {
+    const y = keloGroup.rotation.y + Math.PI + s * FCAM_LINE_SIDE, x = Math.sin(y) * cp, z = Math.cos(y) * cp;
+    return Math.min(len, fcamCast(V.s, { x, y: h, z }, 0.1, len + 1) - 0.6, V.box ? fcamBoxRoom(V.box, V.s, x, h, z, FCAM_BOX_KEEP) : Infinity);
+  };
+  L.key = key;
+  return L.side = room(-1) > room(1) + 0.3 ? -FCAM_LINE_SIDE : FCAM_LINE_SIDE;
+}
+
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
@@ -666,7 +688,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, back = fcamBehind(V, spot, heading, dt);
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), back = work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;
@@ -821,6 +843,7 @@ let fcamFadeLook = 0;
 const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
 function fcamFadeable(o) {
+  if (o.userData.fcamKeep) return false;   // (the Kuber he rides in: he is seen through its glass, and a car in one piece would go like a ghost)
   if (!o.isInstancedMesh) return true;
   if (!o.boundingSphere) o.computeBoundingSphere();
   return o.boundingSphere.radius < 12;
@@ -835,9 +858,14 @@ function fcamFadeCopy(m) {
   c.transparent = true; Object.assign(c.userData, m.userData, { fcamFade: true });
   return c;
 }
+// How far a material fades: a light one shows through the most, so it goes further (the bottle's white band stood there as if alone, its green hardly seen)
+function fcamFadeTo(m) {
+  const c = m.color; if (!c || m.map) return FCAM_FADE_TO;
+  return FCAM_FADE_TO * (1 - 0.8 * Math.min(1, Math.max(0, 0.21 * c.r + 0.72 * c.g + 0.07 * c.b) ** 0.6));
+}
 function fcamFadeStart(o) {
   const own = o.material, many = Array.isArray(own), copy = many ? own.map(fcamFadeCopy) : fcamFadeCopy(own);
-  const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)) };
+  const f = { own, copy, k: 0, hold: FCAM_FADE_HOLD_S, ready: true, full: [].concat(own).map(m => (m.transparent ? m.opacity : 1)), to: [].concat(own).map(fcamFadeTo) };
   fcamFades.set(o, f);
   // (a see-through copy may need its own shader: built before it is shown, for the target the world is drawn into,
   // as js/shaderwarm.js does, and once for each material: its first copy is kept, and the shader with it)
@@ -851,6 +879,59 @@ function fcamFadeStart(o) {
   const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null, done = () => { f.ready = true; };
   try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
   finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
+}
+// A machine's look (js/machinelooks.js) is one mesh for every material: all of the part goes together, or its top was left standing in the air over a
+// body that had faded. (a few a look: the rest wait, and none shows before all are ready)
+// So does every other thing made of many meshes (a parked scooter's stem had faded and its handlebar hung in the air, the bottle's white band stood without the
+// bottle): a vehicle, and what js/weldstudio.js says of its own bay. An empty list: it never fades (the table he works at with all that lies on it, his gloves)
+function fcamFadeThing(o) {
+  let top = null;
+  if (typeof vehicleMeshes !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && Object.values(vehicleMeshes).includes(p)) top = p;
+  if (top) return fcamFadeAll([top]);
+  const bay = typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
+  return bay || fcamFadeMachine(o);
+}
+// A machine of the Workshop too (BUG-352): the shell of the inspection machine right behind him faded, and its table, frame and camera stood there solid,
+// as if the view went through the inside of it
+const FCAM_MACHINE_MESHES = 90, FCAM_AT_MACHINE = 1.1, fcamMachineBox = new THREE.Box3();
+function fcamMachineOf(o) { while (o && !(o.userData && o.userData.machineKey)) o = o.parent; return o || null; }
+function fcamFadeMachine(o) {
+  const m = fcamMachineOf(o), all = m ? fcamFadeAll([m]) : null;
+  return all && all.length <= FCAM_MACHINE_MESHES ? all : null;
+}
+// The machine he stands at, at work: it goes only where it hides his head, not for his hands, his legs or what comes in a moment
+function fcamHisMachine(o) {
+  if (state.isWalking || (!state.isPracticing && !state.isBusy)) return false;
+  const m = fcamMachineOf(o); if (!m) return false;
+  const b = fcamMachineBox.setFromObject(m), k = keloGroup.position;
+  return fcamGap([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], k.x, null, k.z) < FCAM_AT_MACHINE;
+}
+function fcamFadeAll(tops, only = null) {
+  const kin = [];
+  tops.forEach(t => t && t.traverseVisible(q => { if (q.isMesh && !q.isSkinnedMesh && q.material && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q) && (!only || only(q))) kin.push(q); }));
+  return kin;
+}
+const FCAM_KIN_A_LOOK = 12;
+function fcamFadeKin(o) {
+  const rest = fcamFadeThing(o);
+  if (rest) return rest;
+  if (!o.userData || !o.userData.mlLook || !o.parent) return null;
+  const kin = [];
+  o.parent.traverse(q => { if (q.isMesh && q.visible && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q)) kin.push(q); });
+  return kin;
+}
+function fcamFadeKinStep(kin) {
+  let n = 0;
+  for (const q of kin) { const f = fcamFades.get(q); if (f) { f.hold = FCAM_FADE_HOLD_S; f.kin = kin; } else if (n < FCAM_KIN_A_LOOK) { n++; fcamFadeStart(q); fcamFades.get(q).kin = kin; } }
+}
+const fcamKinReady = kin => kin.every(q => { const f = fcamFades.get(q); return f && f.ready; });
+// It stays faded, or begins to, with all that goes with it: 1 when that is a new one
+function fcamFadeKeep(o, now) {
+  const f = fcamFades.get(o), kin = f ? f.kin : fcamFadeKin(o);
+  if (kin) { if (!kin.length || kin.look === now) return 0; kin.look = now; fcamFadeKinStep(kin); return f ? 0 : 1; }
+  if (f) { f.hold = FCAM_FADE_HOLD_S; return 0; }
+  if (!fcamFadeable(o)) return 0;
+  fcamFadeStart(o); return 1;
 }
 function fcamFadeEnd(o, f) {
   if (o.material === f.copy) o.material = f.own;
@@ -929,7 +1010,7 @@ function fcamFadeStep(T, dt) {
     let begun = 0;
     const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
-    for (const c of close) if (!fcamWorksWith(c)) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
+    for (const c of close) if (!fcamWorksWith(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -944,8 +1025,8 @@ function fcamFadeStep(T, dt) {
         if (!f && !c.solid) continue;
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
-        if (f) f.hold = FCAM_FADE_HOLD_S;
-        else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }
+        if ((hand || ahead || dy < 0) && fcamHisMachine(c.o)) continue;
+        begun += fcamFadeKeep(c.o, now);
       }
     }
   }
@@ -956,12 +1037,15 @@ function fcamFadeStep(T, dt) {
     f.hold -= dt;
     const out = f.hold > 0;
     if (o.material !== f.copy && o.material !== f.own) { [].concat(f.copy).forEach(m => m.dispose()); fcamFades.delete(o); continue; }   // (something else dressed it anew)
-    if (!f.ready) { if (!out) f.hold = 0; continue; }
+    if (!f.ready || (f.kin && f.k <= 0 && out && !fcamKinReady(f.kin))) { if (!out) f.hold = 0; continue; }
     f.k = Math.max(0, Math.min(1, f.k + (out ? dt / FCAM_FADE_OUT_S : -dt / FCAM_FADE_BACK_S)));
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;
     const u = f.k * f.k * (3 - 2 * f.k);
-    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - FCAM_FADE_TO) * u); m.depthWrite = u < 0.5; });
+    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5;
+      // (its glint goes with it: polished metal kept bright slivers in the air where the bottle's valve had been)
+      const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
+      });
   }
 }
 // (the view is not over his shoulder now: everything comes back)

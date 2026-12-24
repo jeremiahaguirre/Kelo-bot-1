@@ -1,0 +1,6 @@
+13c13
+<   try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+---
+>   try { localStorage.setItem('kelo-graphics', 'high'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+74a75
+>   if (process.env.LATE) { await page.evaluate(require('./pc-jobs.cjs').LATER, { late: true, built: 0 }); await page.evaluate(async () => { for (let i = 0; i < 90; i++) { if (typeof state !== 'undefined') state.isPracticing = true; await window.__clock.go(1000 / 30); } }); }

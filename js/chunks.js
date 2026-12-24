@@ -28,6 +28,7 @@ const CHUNK_SHADOW_MARGIN = 10;  // the shadow box is from last frame; a little 
 const CHUNK_PROXY_NEAR = 24;     // closer than this the real meshes are drawn
 const CHUNK_QUIET_MS = 4000;     // a chunk must be unchanged this long before it is merged
 const CHUNK_BUSY_MS = 15000;     // a mesh that changed is left out of merges this long
+const CHUNK_ONCE_MS = 2500;      // and one that changed for the first time only this long (its real surface came while the game started): what goes on moving is seen to change again
 // Meshes looked at per second (a full pass over ~1500 meshes takes about 0.15 s), so the cost doesn't
 // grow with the screen's refresh rate; at least CHUNK_CHECK_MIN and at most CHUNK_CHECK_MAX a frame
 const CHUNK_CHECK_PER_SEC = 9600, CHUNK_CHECK_MIN = 64, CHUNK_CHECK_MAX = 320;
@@ -45,8 +46,9 @@ let chunkFrameMs = 0;
 
 // The renderer asks every object's layers.test(camera.layers) first, for the main view (projectObject)
 // and again for the shadow map (with the same camera), so a chunk decides both here.
+// (busyAt, changedAt: never yet. With 0 there everything counted as just changed until the page was 15 s old, and nothing was joined till then)
 class KeloChunkLayers extends THREE.Layers {
-  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.sigMask = mask; this.sigCast = null; this.busyAt = 0; this.changedAt = 0; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.shadowLone = 0; this.picturePart = null; this.pictureLone = 0; this.pictureLeftAt = 0; this.twin = null; }
+  constructor(chunk, mask) { super(); this.mask = mask; this.chunk = chunk; this.gen = -1; this.sig = NaN; this.sigMask = mask; this.sigCast = null; this.busyAt = this.changedAt = -Infinity; this.nofog = false; this.shadowPart = null; this.shadowLeftAt = 0; this.shadowLone = 0; this.picturePart = null; this.pictureLone = 0; this.pictureLeftAt = 0; this.twin = null; }
   test(layers) {
     if ((this.mask & layers.mask) === 0) return false;
     const c = this.chunk;
@@ -104,7 +106,8 @@ function chunkIsDynamic(o) {
       return false;
     }
 
-function chunkDrawable(o) { return o.isMesh || o.isPoints || o.isLine || o.isSprite; }
+// (a vehicle's shadow shape is nobody's picture and looks after itself: js/vehiclebudget.js)
+function chunkDrawable(o) { return (o.isMesh && !o.layers.shadowOnly) || o.isPoints || o.isLine || o.isSprite; }
 
 // Look at one object under a container: register it, make it a container, or leave it alone
 function chunkConsider(o) {
@@ -197,8 +200,8 @@ function chunkEachMesh(c, f) {
       let fresh = false;
       const walk = (o, shown) => {
         // (what was added while hidden has no KeloChunkLayers yet: chunkCheck looks at what shows)
-        if (o.isMesh && !shown && !(o.layers instanceof KeloChunkLayers)) { chunkTag(o, c); fresh = true; }
-        if (o.isMesh && o.visible) f(o, shown && (o.layers.mask & 1) !== 0);
+        if (o.isMesh && !shown && !(o.layers instanceof KeloChunkLayers) && !o.layers.shadowOnly) { chunkTag(o, c); fresh = true; }
+        if (o.isMesh && o.visible && !o.layers.shadowOnly) f(o, shown && (o.layers.mask & 1) !== 0);
         const kids = o.children;
         for (let i = 0; i < kids.length; i++) if (kids[i].visible || !kids[i].isMesh) walk(kids[i], shown && kids[i].visible);
       };
@@ -237,7 +240,7 @@ function chunkCheck(now) {
           if (s !== L.sig) {
             // (a leafy top swaying in the wind, wind.js: kept out of merges, but its few tenths of a unit
             // don't need the box measured again; CHUNK_MARGIN covers them)
-            if (L.sig === L.sig) { L.busyAt = L.changedAt = now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
+            if (L.sig === L.sig) { L.busyAt = L.changedAt = L.changedAt === -Infinity ? now - CHUNK_BUSY_MS + CHUNK_ONCE_MS : now; if (chunkJob && chunkJob.c === c) chunkJobDrop(); if (!m.userData.windBase) moved = true; if (inProxy) stale = true; }
             L.sig = s;
           }
           // (its shadow switched on or off, as the small things' is by how near the lens is (js/realism.js): nothing to the picture)

@@ -40,7 +40,7 @@ box('pan_floor', (2 * bx, 0.012, 2 * bz), (0, 0.53, 0), paint)
 for s in (-1, 1):
   box('pan_wall', (2 * bx, 0.34, 0.012), (0, 0.69, s * (bz - 0.006)), paint)
   box('pan_wall', (0.012, 0.34, 2 * bz), (s * (bx - 0.006), 0.69, 0), paint)
-box('water', (2 * bx - 0.03, 0.004, 2 * bz - 0.03), (0, 0.765, 0), water)
+box('water', (2 * bx - 0.022, 0.004, 2 * bz - 0.022), (0, 0.765, 0), water)
 cyl('drain', 0.025, 0.10, (0.55, 0.48, 0.45), steel, axis='y', verts=14)
 cyl('drain_valve', 0.012, 0.09, (0.55, 0.45, 0.50), red, axis='z', verts=10)
 # slats on edge, across the table, their tops at T; and the comb rails they sit in
@@ -48,12 +48,13 @@ n = 17
 for i in range(n):
   box('slat', (0.004, 0.10, 2 * bz - 0.06), (-0.72 + 1.44 * i / (n - 1), T - 0.05, 0), slat)
 for s in (-1, 1):
-  box('comb', (1.52, 0.05, 0.02), (0, T - 0.075, s * (bz - 0.03)), steel)
+  box('comb', (1.54, 0.05, 0.03), (0, T - 0.075, s * (bz - 0.026)), steel)
 # the rails outside the pan, front and back, with their end stops (these carry the full length)
 rz = 0.755
 for s in (-1, 1):
   box('rail_beam', (W - 0.04, 0.09, 0.05), (0, 0.80, s * rz), paint, bevel=0.004)
   box('rail', (W - 0.06, 0.016, 0.02), (0, 0.853, s * rz), steel)
+  for e in (-0.6, 0, 0.6): box('rail_bracket', (0.06, 0.08, 0.026), (e, 0.80, s * (bz + 0.010)), paint)   # (the beam bolted to the pan)
   for e in (-1, 1):
     box('end_stop', (0.02, 0.12, 0.06), (e * (W / 2 - 0.01), 0.81, s * rz), black)
 # the gantry on its trucks (the full depth), the beam, belt cover, cable chain
@@ -63,13 +64,13 @@ for s in (-1, 1):
   box('upright', (0.12, 0.26, 0.03), (0, 1.02, s * (D / 2 - 0.045)), red, g, bevel=0.004)
   cyl('motor', 0.042, 0.03, (0, 0.95, s * (D / 2 - 0.015)), black, axis='z', parent=g, verts=20)
   for e in (-1, 1):
-    cyl('wheel', 0.022, 0.018, (e * 0.09, 0.875, s * (rz + 0.022)), steel, axis='z', parent=g, verts=16)
+    cyl('wheel', 0.022, 0.038, (e * 0.09, 0.882, s * (rz + 0.019)), steel, axis='z', parent=g, verts=16)
 box('beam', (0.10, 0.12, D - 0.12), (-0.02, 1.09, 0), red, g, bevel=0.006)
 box('beam_rail', (0.012, 0.03, D - 0.20), (0.036, 1.11, 0), steel, g)
-box('cable_chain', (0.05, 0.03, D - 0.30), (-0.03, 1.17, 0), black, g)
+box('cable_chain', (0.05, 0.03, D - 0.30), (-0.03, 1.164, 0), black, g)
 # the carriage: height control slide, the machine torch in its breakaway mount, nozzle
 t = empty('torch', (0, 0, 0), g)
-box('carriage', (0.035, 0.17, 0.12), (0.062, 1.10, 0), black, t, bevel=0.004)
+box('carriage', (0.040, 0.17, 0.12), (0.0605, 1.10, 0), black, t, bevel=0.004)
 box('height_slide', (0.03, 0.26, 0.06), (0.092, 1.09, 0), steel, t)
 cyl('z_motor', 0.028, 0.08, (0.092, 1.26, 0), black, axis='y', parent=t, verts=18)
 box('breakaway', (0.05, 0.03, 0.05), (0.128, 1.00, 0), black, t)
@@ -84,6 +85,7 @@ box('power_source', (0.52, 0.26, 0.26), (-0.36, 0.37, -0.34), red, bevel=0.012)
 box('power_face', (0.006, 0.20, 0.20), (-0.103, 0.37, -0.34), black)
 cyl('air_filter', 0.03, 0.12, (0.0, 0.40, -(bz - 0.03)), glass, axis='y', verts=16)
 box('air_regulator', (0.06, 0.05, 0.05), (0.0, 0.485, -(bz - 0.03)), black)
+box('air_hanger', (0.03, 0.03, 0.03), (0.0, 0.518, -(bz - 0.03)), steel)   # (under the pan's floor)
 # the console: a post on the front right corner, the touch screen tilted to him, the emergency stop under it
 px, pz = 0.80, 0.80
 box('post_bracket', (0.10, 0.10, 0.10), (px, 0.72, 0.77), paint)

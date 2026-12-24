@@ -50,9 +50,20 @@ function garageModel(key, drawn) {
       });
       // (shown only while a job has them there: a wheel on the machine, the rotor on the arbor, the engine on the hook)
       GARAGE_LOOSE.forEach(n => { if (u[n]) u[n].visible = false; });
+      if (key === 'partswasher' && u.door) Object.assign(u, garageDoorHung(u.door, { x: 1.005, y: 0.025, z: 0.045, beside: PARTSWASHER_BESIDE }));
       const b = garageGlbSize(rec.scene);
       return mmFinish(g, key, { ...u, w: b.w, d: b.d });
     }
+
+// A machine's door on a hinge js/additive.js amDoor turns by its handle (grip: in the door's own space, metres)
+function garageDoorHung(door, grip) {
+      const hinge = new THREE.Group(), turn = new THREE.Group(), leaf = new THREE.Group();
+      hinge.position.copy(door.position); door.parent.add(hinge); hinge.add(turn); turn.add(leaf); leaf.add(door);
+      door.position.set(0, 0, 0);
+      return { doorHinge: hinge, doorTurn: turn, doorLeaf: leaf, doorGrip: grip };
+    }
+const PARTSWASHER_BESIDE = { side: [0.6, 0.72], out: [0.6, 0.22] };   // (js/additive.js AM_DOOR_BESIDE: this door goes on 17 cm past its handle)
+const PARTSWASHER_LOAD = new THREE.Vector3(0, 0.2, 0.42);   // (from its turntable's middle to the near side of what lies on it, units)
 
 const LIFT2 = { x: 12, z: 5.6 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it
 gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { ...LIFT2, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
@@ -62,7 +73,7 @@ gh({ key: 'balancer', name: 'Wheel balancer', short: 'wheel balancer', at: { x: 
 gh({ key: 'brakelathe', name: 'Brake lathe', short: 'brake lathe', at: { x: 5.6, z: -11.7, ry: 0 }, size: { w: 1.6, h: 2.1, d: 1 }, skill: 'Turning brake rotors', model: brakeLatheModel });
 gh({ key: 'hoist', name: 'Engine hoist (cherry picker)', short: 'engine hoist', at: { x: 8.1, z: 10.2, ry: Math.PI }, size: { w: 1.6, h: 2.6, d: 2.6 }, skill: 'Pulling engines', model: engineHoistModel });
 gh({ key: 'press', name: 'Hydraulic shop press (20 t)', short: 'shop press', at: { x: 7.7, z: -11.8, ry: 0 }, size: { w: 1.2, h: 2.9, d: 1.1 }, skill: 'Pressing bearings', model: shopPressModel });
-gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 14.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
+gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washer', at: { x: 13.0, z: -11.4, ry: 0 }, size: { w: 1.6, h: 2.4, d: 1.5 }, skill: 'Cleaning parts', model: partsWasherModel });
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
@@ -205,12 +216,17 @@ async function garageStepTo(ctx, at, size = null) {
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
       if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
-      const cur = { x: k.x - G.x, z: k.z - G.z };
-      for (const gap of [GARAGE_REACH_STEP * 0.75, GARAGE_REACH_STEP, GARAGE_REACH_STEP * 1.4]) {
-        const p = { x: c.x + dx / d * (r + gap) - G.x, z: c.z + dz / d * (r + gap) - G.z };
+      const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
+      // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
+      // the table came to him over 1.1 m)
+      const spots = [];
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = GARAGE_REACH_STEP * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      spots.sort((a, b) => a.sort - b.sort);
+      for (const { turn, gap } of spots) {
+        const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
         let ok = false;
         try { ok = typeof routeInsideOrNull !== 'function' || Boolean(routeInsideOrNull(ctx.site, cur, p)); } catch (e) { ok = false; }
-        if (!ok) continue;
+        if (!ok) { await new Promise(res => setTimeout(res, 0)); continue; }   // (a search a frame: one that finds no way is long)
         try { await ctx.walk(p.x, p.z); } catch (e) { return; }
         if (typeof ctx.face === 'function') ctx.face(c.x - G.x, c.z - G.z);
         return;
@@ -272,7 +288,8 @@ async function garageTake(model, from, ctx = null, opts = null) {
       c.traverse(o => { o.visible = true; });
       const up = opts && opts.bent ? null : await garageBendTo(from, model);   // (bent: he is bent to it already)
       try {
-        setCarriedObject(c, 0, { from, ...(opts || {}) });
+        // (the very thing he takes: from how it lies, turned into his hands as he lifts it, not at once as he touches it)
+        setCarriedObject(c, 0, { from, turned: model === from && from.isObject3D, ...(opts || {}) });
         await keloHandoffSettled();
         if (from.isObject3D) from.visible = false;
       } finally { if (up) await up(); }
@@ -366,7 +383,8 @@ registerWorkshopMachine({
       if ((service === 'oil' || hyd) && !(await oilBegin(v, hyd))) { ctx.say(hyd ? 'No hydraulic repair now' : 'No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
       useWorkshopSupply('gloves', 1, 'Garage work');
       if (lift === 'floor') { await garageStep(ctx, low, 'Key out, parking brake on', 1200, null, 'It stays on the floor: a column lift takes a machine by its wheels, and this one has none.'); machineSkill(liftKey, 2); await nitrile(ctx); return true; }
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 3000, hallColumnsIn() ? null : k => hallColumnsRoll(k), 'Forks under every tyre, all four columns paired to the console.']));
+      if (lift === 'columns') { if (!(await hallColumnsPush(ctx, true))) return false; ctx.say('Column lifts at the wheels', 'Forks under every tyre, all four columns paired to the console.'); await ctx.wait(900); }
+      else await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.']));
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
@@ -529,7 +547,16 @@ registerWorkshopMachine({
       at('partswasher', null, async ctx => {
         const u = ctx.model.userData;
         useWorkshopSupply('solvent', 1, 'Parts washer');
-        if (u.door) await garageStep(ctx, () => garageNear(ctx.model), 'Loading the spray cabinet', 2200, k => { u.door.rotation.y = -1.9 * Math.sin(Math.min(1, k * 1.15) * Math.PI); });
+        // (the door by its handle, from beside it, clear of its swing, as the printers' doors: it went through him, his hands on the cabinet's face)
+        if (u.doorTurn) {
+          const S = machineStand(ctx.def), front = async () => { await ctx.walk(S.x, S.z); ctx.face(ctx.def.at.x, ctx.def.at.z); };
+          await amDoor(ctx, u, true);
+          if (indoorTrip.active && ctx.world) await tripWalk([ctx.world(S.x, S.z)]);   // (straight in from beside the door: the floor's plan still had it half open, and he went all the way round)
+          await front();
+          await garageStep(ctx, Object.assign(() => u.basket.getWorldPosition(new THREE.Vector3()).add(PARTSWASHER_LOAD), { still: true }), 'Loading the spray cabinet', 2200);
+          await amDoor(ctx, u, false);
+          await front();
+        }
         await machineStep(ctx, 'Washing the parts in the spray cabinet', 3500, (k, t) => { if (u.basket) u.basket.rotation.y = t * 0.6; else if (u.brush) u.brush.rotation.z = 0.8 + Math.sin(t * 9) * 0.3; }, 'Hot wash on the timer.');
         machineSkill('partswasher', 3);
         return true;
@@ -620,7 +647,8 @@ registerWorkshopMachine({
     // Down it comes (unless it already is)
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
-      if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', lift === 'columns' ? 3000 : 900, lift === 'columns' ? k => hallColumnsRoll(1 - k) : null);
+      if (lift === 'columns') { if (!(await hallColumnsPush(ctx, false))) return false; }
+      else if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : 'Taking the chocks away', 900);
       await nitrileOff(ctx);
       return true;
     });
@@ -750,9 +778,9 @@ function plasmaStack(m) {
       for (let i = 0; i < 3; i++) { const sh = plasmaSheet(); sh.position.y = i * (PLASMA_SHEET.t + 0.001); st.add(sh); }
       m.add(st);
       u.plateStack = st;
+      u.plateStacked = placeStack('steelPlate', WORKSHOP_SUPPLIES.steelPlate.re, st.children.slice());   // (js/realplaces.js)
       return st;
     }
-const PLASMA_STACK_TOP = 3 * (PLASMA_SHEET.t + 0.001);
 // Where he stands in front of a point on the table's x (the floor's own space)
 function plasmaStandAt(def, lx) {
       return { x: def.at.x + lx * Math.cos(def.at.ry || 0), z: def.stand.z };
@@ -761,7 +789,7 @@ async function plasmaCut(ctx, name) {
       const m = ctx.model, u = m.userData, def = WORKSHOP_MACHINES.plasma;
       const pts = strokePoints(PART_STROKES, 0.4, 0.3);
       await writeCam(ctx, def, name, pts);
-      const stack = plasmaStack(m);
+      plasmaStack(m);
       const walk = async lx => {
         if (!ctx.walk) return;
         const p = plasmaStandAt(def, lx);
@@ -774,11 +802,7 @@ async function plasmaCut(ctx, name) {
       await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
       await walk(PLASMA_STACK_X);
       ctx.say('Taking a sheet of plate off the stack');
-      const top = plasmaSheet();
-      top.position.set(PLASMA_STACK_X, PLASMA_ON_SLATS + PLASMA_STACK_TOP, PLASMA_Z);
-      m.add(top);
-      await wshTake(top);
-      m.remove(top);
+      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_STACK_X)));
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
@@ -813,6 +837,9 @@ async function plasmaCut(ctx, name) {
       const watch = wshHands(() => ({ r: u.screen.getWorldPosition(new THREE.Vector3()), l: u.estop.getWorldPosition(new THREE.Vector3()) }), false);
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
+      // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)
+      const lookV = new THREE.Vector3(), look = () => u.torch.getWorldPosition(lookV), before = typeof keloFocus !== 'undefined' ? keloFocus.fn : null;
+      if (typeof setKeloFocus === 'function') setKeloFocus(look);
       try {
         await travel(PLASMA_CUT_X + pts[0].x, PLASMA_Z + pts[0].z);
         await machineStep(ctx, `Cutting ${wsWhat(name)} out of the plate`, 7000, (k, t) => {
@@ -829,7 +856,7 @@ async function plasmaCut(ctx, name) {
         wsGlowSet(u.arc, 0);
         wsClearSpray(m);
         await travel(PLASMA_HOME.x, PLASMA_HOME.z);
-      } finally { watch(); u.arc.visible = false; wsGlowSet(u.arc, 0); wsClearSpray(m); }
+      } finally { watch(); u.arc.visible = false; wsGlowSet(u.arc, 0); wsClearSpray(m); if (typeof keloFocus !== 'undefined' && keloFocus.fn === look) keloFocus.fn = before; }
       showKerf(pts.length);
       // the part, cut free inside the outer kerf (its window cut out too), lifted out of the skeleton
       await walk(PLASMA_CUT_X);
@@ -855,7 +882,7 @@ async function plasmaCut(ctx, name) {
       laid.rotation.y = Math.PI / 2;
       laid.position.set(PLASMA_PART_X, PLASMA_ON_SLATS, PLASMA_Z);
       m.add(laid);
-      u.plasmaPart = laid;
+      u.plasmaPart = placeProduct(laid);
       ctx.say(`Setting ${wsWhat(name)} down`);
       if (wshHolding()) await wshPut(laid); else laid.visible = true;
       // the skeleton off the slats onto the scrap pile by the table's end

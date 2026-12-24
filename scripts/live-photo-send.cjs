@@ -3,6 +3,7 @@
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
 (async () => {
   const srv = await serve(path.resolve(process.argv[2])), base = `http://127.0.0.1:${srv.address().port}`;
+require('./perf-lib.cjs').levelOf(process.argv[3] || 'high');   // (an unknown name is refused, not played as balanced)
   const browser = await chromium.launch(), page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
   let errors = 0; page.on('pageerror', e => { errors++; console.log('pageerror', e.message); });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));

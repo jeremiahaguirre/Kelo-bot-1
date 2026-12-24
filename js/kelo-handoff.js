@@ -22,7 +22,7 @@
 
 const KELO_HANDOFF = {
   reach: 0.7,   // (how far out in front of him, units, his hands take a thing: his arm's length)
-  contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
+  contactUp: 0.4, contactUpHeavy: 0.5, contactDown: 0.47, contactUpLow: 0.7, contactDownLow: 0.78, high: 0.55, ghostFar: 14, ghostNear: 8, ghostMs: 180000, ghostMax: 6, settleMs: 2500 };
 const keloHand = { up: null, down: null, after: null, ghosts: [], stows: [], waiters: [], placeholder: null, release: null };
 const _hoV = new THREE.Vector3(), _hoW = new THREE.Vector3(), _hoBox = new THREE.Box3(), _hoQ = new THREE.Quaternion();
 const _hoMid = new THREE.Vector3(), _hoL = new THREE.Vector3(), _hoR = new THREE.Vector3(), _hoReach = { l: null, r: null, w: 0 };
@@ -33,7 +33,9 @@ const KELO_LIE_BACK = /\b(cello|guitar|violin|viola|double bass|ukulele|banjo|ma
 // Whether he can do it properly now (standing, upright, not riding or asleep)
 function keloHandoffCan() {
       if (!keloGroup || !keloGroup.parent || typeof scene === 'undefined' || !scene) return false;
-      if (state.isWalking || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
+      // (indoors his way is over a frame before he stops counting as walking: what he took just then was in his hands at once)
+      const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      if (state.isWalking && !(trip && !indoorTrip.path) || state.riding || state.isSleeping || state.currentLocKey === 'bed' || state.microPose === 'collapsed') return false;
       if (typeof keloOnMovingPlatform === 'function' && keloOnMovingPlatform()) return false;
       return true;
     }
@@ -78,6 +80,10 @@ function keloHandoffMeasure(obj) {
       if (parent) parent.add(obj);
       return u;
     }
+
+// Something came off it or went back on (a shirt off its hanger): measured anew as he takes it. (The empty hanger was held as if the
+// shirt still hung there, 30 cm over his hands)
+function keloHandoffForget(obj) { for (const k of ['hoH', 'hoBottom', 'hoW', 'hoMid', 'hoBackZ', 'carrySize', 'carryTurn', 'carryCentre', 'inFist', 'soft', 'gripHeight']) delete obj.userData[k]; }
 
 // The floor point in front of him (a hand-span ahead), where things are picked up or set down by default
 function keloHandoffFront(out, ahead = 0.55) {
@@ -129,7 +135,13 @@ function keloHandoffUp(obj, opts) {
         hide.updateMatrixWorld(true);
         _hoBox.setFromObject(hide);
         at = _hoBox.isEmpty() ? hide.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3((_hoBox.min.x + _hoBox.max.x) / 2, _hoBox.min.y, (_hoBox.min.z + _hoBox.max.z) / 2);
-      } else at = keloHandoffPt(opts.from) || keloHandoffFront(new THREE.Vector3());
+      } else {
+        at = keloHandoffPt(opts.from) || keloHandoffFront(new THREE.Vector3());
+        // (a new thing handed over a counter, not one that lies there: handed as far as he can reach. The fish tacos came 75 cm off, his hands
+        // stopped 26 cm short and they went the rest by themselves, BUG-331)
+        const P = keloGroup.position, dx = at.x - P.x, dz = at.z - P.z, d = Math.hypot(dx, dz), far = KELO_HANDOFF.reach + 0.02;
+        if (opts.from && d > far && d < 2) { at.x = P.x + dx / d * far; at.z = P.z + dz / d * far; }
+      }
       const lies = Boolean(opts.lies && obj.parent);
       let stood = null;
       if (lies) {
@@ -139,11 +151,17 @@ function keloHandoffUp(obj, opts) {
       } else {
         // (in the world where it lies, turned the way he faces, its bottom on the spot)
         scene.add(obj);
+        obj.rotation.set(0, 0, 0);   // (measured square to him: a tee off a rail across the shop was held edge on, 30 cm off his hands)
         if (typeof keloCarrySize === 'function' && !obj.userData.realModelPending) keloCarrySize(obj);
         obj.rotation.set(0, keloGroup.rotation.y + (obj.userData.carryTurn || 0), 0);
         // (opts.turned: as it lies, eased round into his hands with the lift; a routed sheet flipped 90 degrees in a frame)
         if (opts.turned && hide) opts.from.getWorldQuaternion(obj.quaternion);
         obj.position.set(at.x, at.y - u.hoBottom * obj.scale.y, at.z);
+        if (opts.turned && hide) {   // (a tipped one is not on its own foot: right where it lay)
+          obj.updateMatrixWorld(true);
+          const b = new THREE.Box3().setFromObject(obj);
+          if (!b.isEmpty()) obj.position.add(_hoV.set(at.x - (b.min.x + b.max.x) / 2, at.y - b.min.y, at.z - (b.min.z + b.max.z) / 2));
+        }
         // (a long tool the way he carries it, js/longtools.js)
         stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
         if (stood) { obj.rotation.set(0, keloGroup.rotation.y, 0); const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw); obj.quaternion.multiply(stood.q); obj.position.set(at.x - stood.x * c - stood.z * s, at.y - stood.bottom, at.z + stood.x * s - stood.z * c); }
@@ -259,6 +277,12 @@ function keloHandoffFrame(dt) {
         if (H.down || H.release || carriedObject !== A.obj || A.obj.parent !== keloGroup || A.t >= 0.6 || !keloHandoffWide(A.obj)) H.after = null;
         else { keloHandoffSides(A.obj, 0.1, 1); _hoReach.w *= 1 - smoothstep(A.t / 0.6); }
       }
+      // (sitting down and getting up, the clip takes his hands to his knees and back: his palms stay on what he carries. The casting notice and the
+      // tacos hung in the air 25 to 31 cm from them, BUG-331)
+      const cur = typeof keloClip !== 'undefined' ? keloClip.cur : null, Y = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      const seat = !H.up && !H.down && !H.release && Y && keloGroup && Y.parent === keloGroup && cur && cur.A.grp === 'seat' && cur.phase !== 'loop' && keloHandoffWide(Y);
+      H.seatW = Math.max(0, Math.min(1, (H.seatW || 0) + (seat ? dt / 0.12 : -dt / 0.3)));
+      if (H.seatW > 0 && !H.up && !H.down && !H.release && Y && Y.parent === keloGroup && keloHandoffWide(Y)) { const w = _hoReach.w; keloHandoffSides(Y, 0.1, 1); _hoReach.w = Math.max(w, smoothstep(H.seatW)); }
       if (H.down) keloHandoffDownFrame(H.down, dt);
       if (H.release && !H.up && (!H.down || H.down.rest)) {
         // (his hands leave it where it was set)
@@ -280,10 +304,17 @@ function keloHandoffFrame(dt) {
         H.ghosts = H.ghosts.filter(g => {
           if (!g.obj.parent) return false;
           g.obj.getWorldPosition(_hoW);
-          if (now - g.at > KELO_HANDOFF.ghostMs || Math.hypot(_hoW.x - P.x, _hoW.z - P.z) > KELO_HANDOFF.ghostFar) { keloHandoffDispose(g.obj); return false; }
+          // (never beside him: the board on his bench was gone after three minutes of planing it, his hands after nothing)
+          const far = Math.hypot(_hoW.x - P.x, _hoW.z - P.z);
+          if (now - g.at > KELO_HANDOFF.ghostMs && far > KELO_HANDOFF.ghostNear || far > KELO_HANDOFF.ghostFar) { keloHandoffDispose(g.obj); return false; }
           return true;
         });
       }
+      // (sitting down or getting up with a thing between his palms: they stay on it, his arms went out 27 cm wide of a plate of tacos)
+      { const c = typeof keloClip !== 'undefined' && keloClip.cur, o = typeof carriedObject !== 'undefined' ? carriedObject : null, free = !H.up && !H.after && !H.down && !H.release;
+        const on = Boolean(free && c && c.A.grp === 'seat' && c.phase !== 'loop' && !keloClip.riding && o && o.parent === keloGroup && keloHandoffWide(o));
+        H.seat = free && o && o.parent === keloGroup ? Math.max(0, Math.min(1, (H.seat || 0) + (on ? dt / 0.15 : -dt / 0.35))) : 0;
+        if (H.seat > 0) { keloHandoffSides(o, 0.1, 1); _hoReach.w = smoothstep(H.seat); } }
       if (!H.up && !H.down && H.waiters.length) { const w = H.waiters; H.waiters = []; w.forEach(f => f()); }
     }
 

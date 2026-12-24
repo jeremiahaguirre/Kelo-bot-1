@@ -48,6 +48,12 @@ describe('shaders are ready before the first picture', () => {
     assert.deepEqual([...g.log].slice(0, 2), ['prepared', 'drawn']);
     assert.equal(g.run('keloShaderWarmup.frame'), 4); assert.ok(g.run('keloShaderWarmup.ms') > 0);
   });
+  it('the skin he wears is there at the first picture: it is waited for with the other models, while their pictures and shaders go on', async () => {
+    const g = make(); g.run('SHADER_WARM.START_MS = 12; let skin = 2500; function keloSkinWaiting() { return t < skin; } shaderWarmHold(); for (let i = 0; i < 6; i++) frame(16);');
+    assert.equal(g.run('shaderWarmFirst.frames'), -1, 'the lamps and the buildings settle meanwhile');
+    for (let i = 0; i < 3000 && g.run('shaderWarmFirst.hold'); i++) { g.run('{ const x = timers.shift(); if (x.at > t + 1000) timers.push(x); else x.f(); t += 1; }'); await settle(); if (g.run('t') < 2400 && g.run('linked.length') > 0) g.taken = true; }
+    g.run('frame(16)'); assert.ok(g.log.includes('drawn')); assert.ok(g.run('t') >= 2500, 'not before he is dressed: ' + g.run('t')); assert.ok(g.taken, 'shaders taken up while his file is on its way');
+  });
   it('the lens has taken its place behind him before the first picture; another view, a flight or his own view is left alone', () => {
     const cam = `var state = { cameraMode: 'follow' }, exploreCam = { ready: true, driving: true, fly: null, lastMs: 1 }, x = 9, dts = [], lookRoof = { at: 5 };
       camera.position = { x, clone() { return { x: this.x, distanceTo: o => Math.abs(o.x - was.x), copy(o) { this.x = o.x; } }; } }; camera.updateMatrixWorld = () => {};

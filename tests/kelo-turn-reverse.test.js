@@ -12,7 +12,8 @@ const CANVAS = `(() => { const ce = document.createElement.bind(document);
   document.createElement = t => { const e = ce(t); if (t === 'canvas') e.getContext = () => { const p = new Proxy({}, { get: (t, k) => k === 'data' ? new Uint8ClampedArray(4) : () => p, set: () => true }); return p; }; return e; }; })()`;
 
 // seq: [frame, way to face]; returns his heading every frame
-function run(seq) {
+// (walk: from which frame he is on his way along an indoor path)
+function run(seq, walk = 1e9) {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } });
   runInCtx(ctx, CANVAS);
   ['js/kelo-body.js', 'js/skins.js', 'js/animations.js', 'js/kelo-mocap-data.js', 'js/kelo-mocap.js', 'js/kelo-clips.js', 'js/motion.js', 'js/kelo-ik.js'].forEach(f => loadScript(ctx, f));
@@ -23,7 +24,7 @@ function run(seq) {
     for (let i = 0; i < 300; i++) {
       T += 1 / 60;
       for (const [f, y] of S) if (i === f) state.botRotY = y;
-      beginKeloPose(T); keloAnim.mode = 'idle'; keloGroup.rotation.y = state.botRotY;
+      if (i >= ${walk}) { state.isWalking = true; state.botPos.x += 0.04; } beginKeloPose(T); keloAnim.mode = state.isWalking ? 'walk' : 'idle'; keloGroup.rotation.y = state.botRotY;
       finishKeloPose(T);
       out.push(keloAnim.yaw);
     }
@@ -44,5 +45,10 @@ describe('Stepping round to face a new way (js/kelo-mocap.js)', () => {
   it('a way to face that moves further the same way stretches the turn', () => {
     const y = run([[5, 1.5], [12, 2.5]]);
     assert.ok(Math.abs(y[299] - 2.5) < 0.01 && Math.max(...y) < 2.52, `ends at ${y[299].toFixed(2)}, max ${Math.max(...y).toFixed(2)}`);
+  });
+  it('a turn made longer near its end, and off he walks: no whirling round and round (BUG-331)', () => {
+    const y = run([[5, 1.2], [40, 3.0]], 46), step = Math.max(...y.slice(1).map((v, i) => Math.abs(v - y[i])));
+    assert.ok(Math.max(...y) < 3.3, `turned on to ${Math.max(...y).toFixed(2)} rad`); assert.ok(step < 0.13, `${step.toFixed(3)} rad in one frame`);
+    assert.ok(Math.abs(y[299] - 3) < 0.02, `ends at ${y[299].toFixed(2)}`);
   });
 });

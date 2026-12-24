@@ -172,7 +172,10 @@ function laBuildCrowd(W) {
         for (let i = 0; i < walkers; i++) {
           const p = laMakePerson(i, 0.9 + ((i * 37) % 20) / 100);
           if (!p) break;
-          const n = nodes[(i * 97) % nodes.length];
+          // (two points of the ways can lie on one spot: each begins where nobody stands yet)
+          let k = i * 97; const held = q => W.crowd.people.some(o => Math.hypot(o.pos.x - q.x, o.pos.z - q.z) < LA_PERSON_GAP * 2 && Math.abs(o.pos.y - q.y) < 2);
+          while (k < i * 97 + nodes.length && held(nodes[k % nodes.length])) k++;
+          const n = nodes[k % nodes.length];
           p.pos = { x: n.x, y: n.y, z: n.z };
           p.node = n; p.path = []; p.speed = 1.25 + ((i * 13) % 7) / 14; p.wait = (i % 5) * 1.5; p.yaw = 0;
           p.root.position.set(n.x, n.y, n.z);   // (there from the first moment: they all stood in one heap in the middle of the map until their first step)
@@ -224,13 +227,13 @@ function laDressCrew(W) {
           p.sit.play(); p.sit.weight = 1; if (p.idle) p.idle.weight = 0;
           p.seated = true;
         }
-        fig.visible = false;
+        fig.visible = false; fig.userData.person = p;
         W.group.add(p.root);
         W.crowd.people.push(p);
       };
       const st = W.studio || {};
       (st.casters || []).forEach((c, i) => swap(c, i, true, 0.6));
-      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); }
+      if (st.stage && st.stage.crew) { swap(st.stage.crew.director, 1, true); swap(st.stage.crew.camera, 4); swap(st.stage.crew.boom, 4); swap(st.stage.crew.slate, 1); }
     }
 
 // Each frame: walkers follow their path along the sidewalks; anyone near the camera animates every frame,
@@ -356,7 +359,7 @@ function laCrowdTick(W, dt) {
         // and from Kelo-1 (he is a little wider than a person), whichever way he comes
         if (kp && laTrip.inLA) {
           const dx = p.root.position.x - kx, dz = p.root.position.z - kz, d = Math.hypot(dx, dz), gap = LA_PERSON_GAP + 0.35;
-          if (d < gap && d > 1e-4) { const k = (gap - d) / d; p.pos.x += dx * k; p.pos.z += dz * k; p.root.position.x += dx * k; p.root.position.z += dz * k; }
+          if (d < gap && d > 1e-4) { const k = (gap - d) / d; laPushPerson(p, dx * k, dz * k); }
         }
         const near = laCrowdNear(p.root.position.x, p.root.position.z);
         for (let j = 0; j < near.length; j++) {
@@ -367,10 +370,19 @@ function laCrowdTick(W, dt) {
           // (exactly on the same spot: apart sideways, a different way for each)
           if (d < 1e-4) { dx = Math.cos(i * 2.4); dz = Math.sin(i * 2.4); d = 1; }
           const k = (LA_PERSON_GAP - Math.min(d, LA_PERSON_GAP)) * (o.fixed || o.idleOnly ? 1 : 0.5) / d;
-          p.pos.x += dx * k; p.pos.z += dz * k;
-          p.root.position.x += dx * k; p.root.position.z += dz * k;
+          laPushPerson(p, dx * k, dz * k);
         }
       }
+    }
+// Out of somebody's way by (dx, dz), but not into what stands there: at the roller coaster he pushed one into its frame, who stood in it for 6 s
+function laPushPerson(p, dx, dz) {
+      const r = p.root.position;
+      if (typeof solidStill === 'function' && !window.KELO_SOLID_OFF) {
+        const X = LA_ORIGIN.x + r.x, Z = LA_ORIGIN.z + r.z, list = solidStill(X, Z, r.y, 0.5 + Math.hypot(dx, dz));
+        if (list.length && !solidClear(list, { x: X, z: Z }, { x: X + dx, z: Z + dz }, r.y, LA_PERSON_R)) return false;
+      }
+      p.pos.x += dx; p.pos.z += dz; r.x += dx; r.z += dz;
+      return true;
     }
 // Someone before or beside a car that waits for them: a slow step straight away from it (0.5 m/s), not into anything that stands
 // there. Before its bumper until they can go on past it; beside it until they are out of its way, and then it goes first. True when they moved

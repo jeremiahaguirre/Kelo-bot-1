@@ -8,8 +8,7 @@
 // weather station, an FM radio, a controller for his robot friend, a game console).
 // Floor 2 machines are built only while he is up there (js/workshopbuilding.js).
 
-// Local positions on floor 2 (x across, z toward the front)
-const PCB_ROW = -6.5, PCB_ROW2 = -4.3;
+// (the board line, its side row and their places: js/electronicsline.js)
 
 function e2(def) {
       return registerWorkshopMachine({ floor: 2, kind: 'electronics', ...def });
@@ -31,6 +30,41 @@ const EL_SPOT = { blanks: [-0.66, 0.43], acrylic: [-0.42, 0.43], board: [0, 0.47
 const EL_DESK = { laptop: [-0.06, 0.19], laptopUse: [-0.06, 0.4], prog: [0.3, 0.21], clip: [0.31, 0.32] };
 const EL_STAND_Z = 0.8;
 // Game time (js/worldclock.js: 1 game min = 30 real s); n game minutes in real ms
+// What he says at a step that has only a title: the words of the step before stayed on the card (the elevator's at the line, the solder's at the laser)
+const EL_WORDS = {
+  'Laying the board under the microscope': 'Right under the lens, flat on the mat.',
+  'Taking the board': 'On to the next machine with it.',
+  'Taking it to the test bench': 'Now let us see if it works.',
+  'Setting it in the test cradle': 'Clips on, then power.',
+  'Getting a full reel of parts from the shelving': 'The placer needs a full reel first.',
+  'Taking a full reel of parts off the shelving': 'This one: ten thousand little resistors.',
+  'Taking the reel to the placer': 'It goes in the empty place in the feeder.',
+  'Laying the blank in the mill': 'Copper side up, square to the edge.',
+  'Taking the board off the mill': 'Clean traces, all of them.',
+  'Laying the acrylic in the laser cutter': 'Flat on the grid, then the lid shut.',
+  'Taking the board off the end of the line': 'Still a little warm.',
+  'Laying the board on the AOI\'s table': 'Face up, so the cameras see every joint.',
+  'Pushing the shutter up': 'Paste next.',
+  'Taking the board out of the AOI': 'Seen from every side now.',
+  'Laying the board in the solder machine': 'The big pins get soldered from below.',
+  'The board into the enclosure': 'It has to sit on all four posts.',
+  'Fitting the front panel': 'A snug fit.',
+  'Pulling the laptop over': 'Design first, then the board.',
+  'Opening the laptop': 'Where was I?',
+  'Shutting the laptop': 'The plan is done.',
+  'Pushing the laptop back': 'I need the room on the mat.',
+  'Taking a copper-clad blank from the bench': 'One blank board, copper on both sides.',
+  'Taking a copper-clad blank': 'One blank board, copper on both sides.',
+  'Taking an acrylic offcut from the bench': 'This piece is big enough.',
+  'Taking an acrylic offcut for the front panel': 'This piece is big enough for the front.',
+  'Laying the board on the bench': 'It waits here for its case.',
+  'Laying the front panel on the bench': 'Next to the board, so nothing gets lost.',
+  'Setting the enclosure down': 'Now everything goes together.',
+  'Back for the board': 'It should be done by now.',
+  'Laying the board on the line\'s first belt': 'In at this end, finished at the other.',
+  'Hanging the reel in the placer\'s feeder': 'Click. Now it can pick from it.',
+};
+function elSay(ctx, title) { ctx.say(title, EL_WORDS[title]); }
 function elGameMin(n) { return typeof worldHoursMs === 'function' ? worldHoursMs(n / 60) : n * 30000; }
 // The bench itself: its feet on the floor, all above its legs' sliding tubes at EL_TOP. what: the instruments on it,
 // [name, x, height over the mat, z, turn], metres
@@ -74,6 +108,8 @@ function elBenchModel() {
       for (let i = 0; i < 3; i++) sheets.push(mmBox(g, 0.24, 0.004, 0.16, 'glass', EL_SPOT.acrylic[0], EL_TOP + i * 0.004, EL_SPOT.acrylic[1]));
       g.userData.blanks = blanks;
       g.userData.sheets = sheets;
+      // (as many as his supply has left, js/realplaces.js)
+      g.userData.stacks = { blanks: placeStack('pcbs', /FR-?4|copper-clad|circuit board/i, blanks), sheets: placeStack('acrylic', /acrylic/i, sheets) };
       wshBenchTool(g, 'soldering-iron', { tip: [0.42, EL_TOP + 0.013, 0.36], dir: [-1, 0, 0.1] });
       wshBenchTool(g, 'precision-driver', { tip: [0.42, EL_TOP + 0.012, 0.52], dir: [-1, 0, 0] });
       elBenchProp(g, 'laptop', EL_DESK.laptop);
@@ -169,7 +205,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       model.attach(b); b.rotation.set(0, 0, 0);
       b.position.set(EL_SCOPE.work[0], EL_TOP, EL_SCOPE.work[1]);
       b.updateMatrixWorld(true);
-      ctx.say('Laying the board under the microscope');
+      elSay(ctx, 'Laying the board under the microscope');
       await wshPut(b);
       await elStrap(ctx, true);
       const knob = s => wshWorld(model, s * 0.088, EL_TOP + 0.496, EL_SCOPE.z * WSH_U + 0.432);
@@ -184,10 +220,10 @@ async function elScopeCheck(ctx0, b, flagged) {
         });
       }
       const free = wshHands(() => ({ l: knob(-1), r: knob(1) }));
-      try { await machineStep(ctx, 'Looking the joints over under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
+      try { await machineStep(ctx, 'Checking the joints under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
       await elStrap(ctx, false);
-      ctx.say('Taking the board');
-      await wshTake(b);
+      elSay(ctx, 'Taking the board');
+      await elTake(ctx, b);
       return true;
     }
 // The test bench: the same bench 1.2 m wide, with a supply, an oscilloscope, a bench multimeter and a padded cradle for the
@@ -204,14 +240,14 @@ async function elTestIt(ctx0, box, gadget) {
       const model = typeof wsModels !== 'undefined' && wsModels.testbench, def = WORKSHOP_MACHINES.testbench;
       if (!model || !def || !ctx0.walk || !box) return false;
       const ctx = { ...ctx0, def, model };
-      ctx.say('Taking it to the test bench');
-      if (!(await wshTake(box))) return false;
+      elSay(ctx, 'Taking it to the test bench');
+      if (!(await elTake(ctx, box))) return false;
       await elBackToStand(ctx);
       // (the last job's gadget went into his things when it was finished: this one takes its place)
       model.children.filter(c => c.userData && c.userData.elBox && c !== box).forEach(c => model.remove(c));
       model.attach(box); box.rotation.set(0, 0, 0);
       box.position.set(EL_TEST.seat[0], EL_TOP + EL_TEST.seat[1], EL_TEST.seat[2]); box.updateMatrixWorld(true);
-      ctx.say('Setting it in the test cradle');
+      elSay(ctx, 'Setting it in the test cradle');
       await wshPut(box);
       await elStrap(ctx, true);
       const free = wshHands(() => ({ l: box.localToWorld(new THREE.Vector3(EL_BOX.w / 2, EL_BOX.h * 0.6, 0)), r: wshWorld(model, EL_TEST.knob[0], EL_TOP + EL_TEST.knob[1], EL_TEST.knob[2]) }));
@@ -263,6 +299,8 @@ function elStorageModel() {
         g.remove(plain); g.add(c);
       };
       if (rec.scene) add(rec.scene); else if (rec.promise) rec.promise.then(add);
+      // (the next tape reel for the placer stands beside the drawer cabinet; a fresh one each time the floor is built)
+      const reel = g.userData.reel = smtReel(); reel.position.set(0.34 * WSH_U, (0.955 + 0.0875) * WSH_U, 0.10 * WSH_U); g.add(reel);
       g.userData.machineModel = 'elparts';
       return g;
     }
@@ -398,6 +436,21 @@ function elFindBoard() {
       }
       return null;
     }
+// The line machine or bench he stands at and works on, not on his way to one: its key, or null (js/followcam.js fcamLineSide)
+const EL_WORK_AT = [...EL_BOARD_PLACES, 'laser', 'encbench'], EL_WORK_NEAR = 1.1, elWorkStands = new Map();
+function elAtWork() {
+      if (typeof indoorTrip === 'undefined' || !indoorTrip.active || indoorTrip.path || typeof workshopTrip === 'undefined' || workshopTrip.floor !== 2 || !state.isPracticing || typeof wsGroup === 'undefined' || !wsGroup) return null;
+      const x = keloGroup.position.x - wsGroup.position.x, z = keloGroup.position.z - wsGroup.position.z;
+      let at = null, near = EL_WORK_NEAR;
+      for (const key of EL_WORK_AT) {
+        const def = WORKSHOP_MACHINES[key];
+        if (!def || !wsModels[key]) continue;
+        let s = elWorkStands.get(key); if (!s) elWorkStands.set(key, s = machineStand(def));   // (asked every frame)
+        const d = Math.hypot(s.x - x, s.z - z);
+        if (d < near && Math.sin(keloGroup.rotation.y) * (def.at.x - x) + Math.cos(keloGroup.rotation.y) * (def.at.z - z) > 0) { near = d; at = key; }
+      }
+      return at;
+    }
 // A spot round a machine (its own space), as a Workshop-local point to walk to
 function elSpot(model, lx, lz) {
       const p = wshWorld(model, lx, 0, lz);
@@ -417,6 +470,39 @@ async function elBackToStand(ctx) {
       await ctx.walk(s.x, s.z);
       if (ctx.face) ctx.face(def.at.x, def.at.z);
     }
+// A step back from a machine, his face to it: he turned right round and back again for 12 cm
+async function elStepBack(ctx, model, z) {
+      if (!ctx.walk || typeof indoorTrip === 'undefined' || !indoorTrip.active) return;
+      const s = elSpot(model, 0, z), ry = indoorTrip.rotY;
+      indoorTrip.faceFn = () => ry; indoorTrip.back = true;
+      try { await ctx.walk(s.x, s.z); } finally { indoorTrip.faceFn = null; indoorTrip.back = false; }
+    }
+// A full reel off the parts shelving into the placer's empty feeder place, the empty one's place shown empty until then
+async function elLoadReel(ctx0) {
+      const shelf = wsModels.elparts, def = WORKSHOP_MACHINES.elparts, m = ctx0.model, u = m.userData;
+      if (!shelf || !def || !ctx0.walk || u.reelIn || !shelf.userData.reel || !shelf.userData.reel.visible) return false;
+      const ctx = { ...ctx0, def, model: shelf };
+      elSay(ctx, 'Getting a full reel of parts from the shelving');
+      await elBackToStand(ctx);
+      elSay(ctx, 'Taking a full reel of parts off the shelving');
+      if (!(await elTake(ctx, shelf.userData.reel))) return false;
+      elSay(ctx, 'Taking the reel to the placer');
+      await elBackToStand(ctx0);
+      const reel = smtReel();
+      reel.position.set(0.028 * SMT_U, 0.64 * SMT_U, u.d / 2 - 0.085 * SMT_U);
+      m.add(reel); reel.updateMatrixWorld(true);
+      elSay(ctx0, 'Hanging the reel in the placer\'s feeder');
+      await wshPut(reel);
+      u.reelIn = true;
+      if (typeof liftPartsUse === 'function') liftPartsUse();
+      return true;
+    }
+// Into his hands, done with the machine's controls first: that pose (js/workshopbuilding.js wsWorkPose) played on over the take, and with
+// some of its clips his arms were 24 to 28 cm wide of the board a moment later (BUG-449)
+async function elTake(ctx, obj) {
+      if (ctx && typeof ctx.idle === 'function') ctx.idle();
+      return wshTake(obj);
+    }
 // The board into his hands if it is not there already: from wherever it was left (he walks to it)
 async function elFetchBoard(ctx) {
       if (wshHolding()) return true;
@@ -426,22 +512,23 @@ async function elFetchBoard(ctx) {
       while (m && !(m.userData && m.userData.machineKey) && m.parent && m.parent !== wsGroup) m = m.parent;
       const key = m && m.userData && m.userData.machineKey;
       const def = key && WORKSHOP_MACHINES[key];
+      if (key === 'reflow') return elTakeFromExit(ctx, b);
       if (def && ctx.walk && typeof machineStand === 'function') { const s = machineStand(def); await ctx.walk(s.x, s.z); if (ctx.face) ctx.face(def.at.x, def.at.z); }
-      return wshTake(b);
+      return elTake(ctx, b);
     }
 
 // The SMT conveyors: the board rides on the rails at railY, in the machine's own space; between two machines it
 // rides the link conveyor from one's out-feed onto the next one's in-feed (never jumps)
 function boardThrough(model, board, k) {
       const u = model.userData;
-      board.position.set(-u.w / 2 - 0.05 + k * (u.w + 0.1), u.railY + 0.01, 0);
+      board.position.set(-u.w / 2 - 0.05 + k * (u.w + 0.1), u.railY, u.railZ || 0);
     }
 async function elRideOnto(ctx, b, model) {
       const u = model.userData;
       if (b.parent === model) return;
       model.attach(b);
       b.rotation.set(0, 0, 0);
-      const from = b.position.clone(), to = new THREE.Vector3(-u.w / 2 - 0.05, u.railY + 0.01, 0);
+      const from = b.position.clone(), to = new THREE.Vector3(-u.w / 2 - 0.05, u.railY, u.railZ || 0);
       const ms = Math.max(300, from.distanceTo(to) / 0.3 * 1000);   // a link conveyor, about 0.19 m/s
       await ctx.animate(ms, k => b.position.lerpVectors(from, to, k));
     }
@@ -451,29 +538,32 @@ e2({ key: 'esd', name: 'ESD electronics bench', short: 'electronics bench', at: 
 e2({ key: 'scopebench', name: 'Microscope and soldering bench', short: 'microscope bench', at: { x: 2.86, z: 1.7, ry: -Math.PI / 2 }, size: { w: EL_BENCH.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elScopeBenchModel, stand: { x: 2.86 - EL_STAND_Z, z: 1.7 } });
 // Reels, small parts and bins, by the lift
 e2({ key: 'elparts', name: 'Parts shelving', short: 'parts shelving', at: { x: 1.74, z: 6.96, ry: Math.PI }, size: { w: 1.44, h: 2.88, d: 0.72 }, learnAs: 'pcbline', model: elStorageModel, stand: { x: 1.74, z: 6.05 } });
-e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: { x: -3.3, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Solder paste printing', model: pastePrinterModel, stand: { x: -3.3, z: -5.5 } });
-e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: { x: -2.05, z: PCB_ROW, ry: 0 }, size: { w: 1.2, h: 1.5, d: 1.0 }, learnAs: 'pcbline', skill: 'Pick and place', model: pickPlaceModel, stand: { x: -2.05, z: -5.5 } });
-e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: { x: -0.2, z: PCB_ROW, ry: 0 }, size: { w: 2.0, h: 1.3, d: 0.8 }, learnAs: 'pcbline', skill: 'Reflow soldering', model: reflowOvenModel, stand: { x: -0.2, z: -5.5 } });
-e2({ key: 'aoi', name: 'AOI inspection machine', short: 'AOI', at: { x: 1.65, z: PCB_ROW, ry: 0 }, size: { w: 0.9, h: 1.4, d: 0.8 }, learnAs: 'pcbline', skill: 'Optical inspection', model: aoiModel, stand: { x: 1.65, z: -5.5 } });
+e2({ key: 'paste', name: 'DEK solder paste printer', short: 'solder paste printer', at: smtAt('paste'), size: smtSize('paste'), leads: smtLeads('paste'), learnAs: 'pcbline', skill: 'Solder paste printing', model: smtPrinterModel, stand: smtStand('paste') });
+e2({ key: 'pnp', name: 'Juki pick-and-place machine', short: 'pick-and-place', at: smtAt('pnp'), size: smtSize('pnp'), leads: smtLeads('pnp'), learnAs: 'pcbline', skill: 'Pick and place', model: smtPlacerModel, stand: smtStand('pnp', 0.1 * 1.6) });
+e2({ key: 'reflow', name: 'Reflow oven', short: 'reflow oven', at: smtAt('reflow'), size: smtSize('reflow'), leads: smtLeads('reflow'), learnAs: 'pcbline', skill: 'Reflow soldering', model: smtOvenModel, stand: smtStand('reflow') });
+e2({ key: 'aoi', name: 'AOI inspection machine', short: 'AOI', at: smtAt('aoi'), size: smtSize('aoi'), learnAs: 'pcbline', skill: 'Optical inspection', model: smtAoiModel, stand: smtStand('aoi') });
 // Along the south wall, from the stair to the lift: through-hole soldering, the test bench, the shelving
 e2({ key: 'wave', name: 'Selective solder machine', short: 'solder machine', at: { x: -1.9, z: 6.75, ry: Math.PI }, size: { w: 1.6, h: 1.96, d: 1.12 }, learnAs: 'pcbline', skill: 'Selective soldering', model: selectiveSolderModel, stand: { x: -1.9, z: 5.85 } });
 e2({ key: 'testbench', name: 'Test bench', short: 'test bench', at: { x: 0, z: 6.74, ry: Math.PI }, size: { w: EL_TEST.w, h: 3.2, d: EL_BENCH.d }, learnAs: 'pcbline', model: elTestBenchModel, stand: { x: 0, z: 6.74 - EL_STAND_Z } });
-e2({ key: 'encbench', name: 'Enclosure printer bench (FDM + SLA)', short: 'enclosure printers', at: { x: 2.0, z: PCB_ROW2, ry: 0 }, size: { w: 1.6, h: 1.3, d: 0.7 }, learnAs: 'pcbline', skill: 'Printing enclosures',
-  stand: { x: 2.0, z: -3.72 },
+e2({ key: 'encbench', name: 'Enclosure printer bench (FDM + SLA)', short: 'enclosure printers', at: { x: -3.45, z: 3.56, ry: Math.PI / 2 }, size: { w: 1.6, h: 1.3, d: 0.7 }, learnAs: 'pcbline', skill: 'Printing enclosures',
+  stand: { x: -2.87, z: 3.56 },
   model: () => {
     const g = workBenchModel(1.6, 0.7);
     const f = fdmPrinterModel(); f.position.set(-0.4, 0.98, 0.05); g.add(f);
     const s = slaPrinterModel(); s.position.set(0.4, 0.98, 0.05); g.add(s);
     g.userData.fdm = f; g.userData.sla = s;
+    if (s.userData.uv) smtGlowTag(s.userData.uv.material);
     // the print scraper lies on the bench in front of the printers
     wshBenchTool(g, 'print-scraper', { tip: [0.08, 0.98 + 0.009, 0.27], dir: [-1, 0, 0] });
+    // (it takes shadows as the line's machines do: only parts alike in that are drawn together, js/picturebatch.js)
+    g.traverse(o => { if (o.isMesh && !o.material.transparent) o.receiveShadow = true; });
     return g;
   } });
 
 // The PCB mill and the laser have jobs of their own too
 e2({
-  key: 'pcbmill', name: 'LPKF ProtoMat PCB mill', short: 'PCB mill', at: { x: -1.3, z: PCB_ROW2, ry: 0 }, size: { w: 0.7, h: 0.9, d: 0.6 }, emoji: '🟩', skill: 'PCB milling', model: () => { const g = new THREE.Group(); mmBox(g, 0.8, 0.75, 0.6, 'dark', 0, 0, 0); const m = pcbMillModel(); m.position.y = 0.75; g.add(m); g.userData = { ...m.userData, inner: m }; return g; },
-  stand: { x: -1.3, z: -3.55 },
+  key: 'pcbmill', name: 'LPKF ProtoMat PCB mill', short: 'PCB mill', at: smtAt('pcbmill'), size: smtSize('pcbmill'), emoji: '🟩', skill: 'PCB milling', model: smtMillModel,
+  stand: smtStand('pcbmill'),
   wiki: ['Printed circuit board milling'], learned: 'A PCB mill cuts the copper away from a copper-clad FR-4 board around each trace with tiny engraving bits, then drills the holes and cuts the outline, so a prototype board is ready in an hour.',
   needs: ['pcbs', 'millBits', 'esdStrap'], words: [/pcb mill|protomat|lpkf|mill (a |me a )?(pcb|board)/i],
   products: ['A PCB-milled prototype board'], makes: [/prototype board|pcb/],
@@ -483,18 +573,17 @@ e2({
       title: 'Milling a prototype circuit board', product: name,
       stops: [
         { floor: 2, key: 'esd', act: async ctx => { await elTakeFromStack(ctx, 'blanks', 'Taking a copper-clad blank from the bench'); return true; } },
-        { floor: 2, key, act: async ctx => { await pcbMillStep(ctx); return true; } },
-        { floor: 2, key: 'esd', act: async ctx => { await elFetchBoard(ctx); await elBackToStand(ctx); const b = await elSetOnBench(ctx, 'out', 'Laying the new board on the bench', elFindBoard()); if (b) b.userData.elBoard = false; return true; } }
-      ],
-      collect: (ctx, title) => elCollect(ctx, title, 'pcbmill'),
+        { floor: 2, key, act: async ctx => { await pcbMillStep(ctx); return true; } }
+      ],   // (the new board goes home in his hands: js/realplaces.js)
+      collect: (ctx, title, rec) => elCollect(ctx, title, 'pcbmill', rec),
       cleanup: wshLetGo,
-      finish: () => { addMadeThing(name, 'PCB mill', { emoji: '🟩' }); machineSkill(key, 6); }
+      finish: () => { const b = elFindBoard(); if (b && !b.visible && b.parent === wsModels.pcbmill) b.parent.remove(b); addMadeThing(name, 'PCB mill', { emoji: '🟩' }); machineSkill(key, 6); }
     };
   }
 });
 e2({
-  key: 'laser', name: 'Trotec laser cutter / marker', short: 'laser cutter', at: { x: 0.15, z: PCB_ROW2, ry: 0 }, size: { w: 1.1, h: 1.0, d: 0.75 }, emoji: '🔴', skill: 'Laser cutting', model: laserCutterModel,
-  stand: { x: 0.15, z: -3.5 },
+  key: 'laser', name: 'Trotec laser cutter / marker', short: 'laser cutter', at: smtAt('laser'), size: smtSize('laser'), emoji: '🔴', skill: 'Laser cutting', model: smtLaserModel,
+  stand: smtStand('laser'),
   wiki: ['Laser cutting'], learned: 'A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is invisible and dangerous) and the fume extraction must run.',
   needs: ['acrylic', 'safetyGlasses'], words: [/laser (cut|cutter|mark|engrav)|trotec/i],
   products: ['A laser-cut acrylic sign', 'A laser-cut acrylic front panel'], makes: [/acrylic|panel|laser/],
@@ -504,8 +593,7 @@ e2({
       title: `Laser cutting ${wsWhat(name)}`, product: name,
       stops: [
         { floor: 2, key: 'esd', act: async ctx => { await elTakeFromStack(ctx, 'sheets', 'Taking an acrylic offcut from the bench'); return true; } },
-        { floor: 2, key, act: async ctx => { await laserStep(ctx, name, { w: 0.2, d: 0.12 }); return true; } },
-        { floor: 2, key: 'esd', act: async ctx => { await elSetOnBench(ctx, 'out', `Laying ${wsWhat(name)} on the bench`); return true; } }
+        { floor: 2, key, act: async ctx => { await laserStep(ctx, name, { w: 0.2, d: 0.12 }); return true; } }
       ],
       cleanup: wshLetGo,
       finish: () => { addMadeThing(name, 'laser cutter', { emoji: '🔴' }); machineSkill(key, 6); }
@@ -513,16 +601,20 @@ e2({
   }
 });
 
+// (the nitrile glove station, js/nitrilegloves.js, by the rail at the end of the side row: the placer stands where it was)
+if (WORKSHOP_MACHINES.gloves2) WORKSHOP_MACHINES.gloves2.at = { x: -3.6, z: 5.0, ry: Math.PI / 2 };
+
 // Job times (Jeremiah: short game times; the JOB_TIMES keys of js/jobtimes.js on fix/job-times, to switch to
 // once it lands): the PCB mill runs on its own for 45 game min ('electronics.pcb.mill'), the pick-and-place for 10
 // ('electronics.pickplace'); a laser-cut part set takes about 4 ('laser.cut'), watched (the lid stays shut).
 if (typeof WS_CYCLES !== 'undefined') {
   if (WS_CYCLES.pcbmill) WS_CYCLES.pcbmill.hours = 45 / 60;
   // (the line's two machines that run by themselves once he has loaded them: the pick-and-place 10 game min
-  // ('electronics.pickplace') and the reflow oven 8 ('electronics.reflow'); he leaves each and comes back)
+  // ('electronics.pickplace') and the reflow oven 8 ('electronics.reflow'); he leaves each and comes back. The whole line
+  // in one go is print 1, place 10 and bake 8; the two on their own are for a job saved between them)
   // (and in the gadget job the PCB mill's own 45 game min: before, it was 6 real s there, watched)
   // (the enclosure's print too: a small part, about 2 game h, 'additive.print.small')
-  WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60], [/^Printing the enclosure/, 2]], alone: true, collect: 'Back for the board' };
+  WS_CYCLES.pcbline = { steps: [[/^Milling the traces/, 45 / 60], [/^The line runs/, 19 / 60], [/^Placing the components/, 10 / 60], [/^Reflow: /, 8 / 60], [/^Printing the enclosure/, 2]], alone: true, collect: 'Back for the board' };
   if (WS_CYCLES.laser) WS_CYCLES.laser.hours = 4 / 60;
   // (one of the bench's two printers runs, and it is the enclosure he comes back for, not the board, BUG-357)
   Object.assign(WORKSHOP_MACHINES.encbench, { called: 'enclosure printer', collectWords: 'Back for the enclosure' });
@@ -548,12 +640,12 @@ async function elDesign(ctx, bench, gadget) {
       await elWalkTo(ctx, bench, D.laptopUse[0], EL_STAND_Z, D.laptopUse[0], 0);
       // his hands on its two sides, sliding it over the mat to him (and back at the end)
       const slide = async (z0, z1, title) => {
-        ctx.say(title);
+        elSay(ctx, title);
         const free = wshHands(() => ({ l: wshWorld(lap, -0.238, 0.012, 0.03), r: wshWorld(lap, 0.238, 0.012, 0.03) }));
         try { await ctx.wait(500); await ctx.animate(1400, k => { lap.position.z = z0 + (z1 - z0) * ease(k); }); await ctx.wait(250); } finally { free(); }
       };
       const lidTo = async (a, title) => {
-        ctx.say(title);
+        elSay(ctx, title);
         const free = wshHands(() => ({ l: wshWorld(lap, -0.2, 0.012, 0.12), r: elNodeWorld(lap, 'lid_edge') }));
         const a0 = lid.rotation.x;
         try { await ctx.wait(400); await ctx.animate(1100, k => { lid.rotation.x = a0 + (a - a0) * ease(k); }); await ctx.wait(200); } finally { free(); }
@@ -612,7 +704,7 @@ async function elEncTakeOff(ctx, sla) {
         other: () => W(box, -EL_BOX.w / 2, EL_BOX.h, 0)
       });
       if (sla) box.rotation.x = 0;
-      await wshTake(box);
+      await elTake(ctx, box);
       if (box.parent) box.parent.remove(box);
       if (sla) pu.platform.position.y = 0.26; else pu.gantry.position.y = 0.12;
     }
@@ -662,11 +754,12 @@ async function elFlash(ctx, bench, box) {
 // From a stack on the bench into his hands (the blanks or the acrylic offcuts)
 async function elTakeFromStack(ctx, stack, title) {
       const bench = ctx.model;
-      ctx.say(title);
-      let top = elStackTop(bench.userData[stack]);
-      if (!top) { (bench.userData[stack] || []).forEach(o => { o.visible = true; }); top = elStackTop(bench.userData[stack]); }
+      elSay(ctx, title);
+      const S = bench.userData.stacks && bench.userData.stacks[stack];
+      const top = S ? await placeStackReady(ctx, S, stack === 'sheets' ? 'New acrylic onto the bench' : 'New blanks onto the bench', () => elBackToStand(ctx)) : elStackTop(bench.userData[stack]);
       if (!top) return false;
-      const ok = await wshTake(top);
+      elSay(ctx, title);
+      const ok = await elTake(ctx, top);
       if (ok && carriedObject) carriedObject.userData.elStock = stack;
       return ok;
     }
@@ -676,7 +769,7 @@ const EL_ON_BENCH = { board: null, panel: null, box: null, out: null };
 async function elSetOnBench(ctx, spot, title, obj = null) {
       const bench = ctx.model;
       const piece = obj || (spot === 'board' ? elFindBoard() : null);
-      if (title) ctx.say(title);
+      if (title) elSay(ctx, title);
       if (!piece) { if (wshHolding()) await wshLetGo(); return null; }
       bench.attach(piece);
       piece.rotation.set(0, 0, 0);
@@ -685,6 +778,22 @@ async function elSetOnBench(ctx, spot, title, obj = null) {
       await wshPut(piece);
       EL_ON_BENCH[spot] = piece;
       return piece;
+    }
+function elPanelPiece() {
+      const p = new THREE.Group();
+      mmBox(p, EL_BOX.w - 0.004, 0.0042, EL_BOX.h - 0.004, 'glass', 0, 0, 0);
+      p.userData.elPanel = true;
+      return p;
+    }
+// While the enclosure prints, the finished board and the front panel lie on the ESD bench. Floor 2 is taken down when he leaves
+// and built again when he comes back (or after a reload): they are laid on the new bench again, once, before he is there
+function elBenchLaid(rec) {
+      const bench = wsModels.esd;
+      if (!bench || bench.userData.elLaid === rec.id) return;
+      bench.userData.elLaid = rec.id;
+      const lay = (o, spot) => { bench.add(o); o.position.set(EL_SPOT[spot][0], EL_TOP, EL_SPOT[spot][1]); EL_ON_BENCH[spot] = o; };
+      if (!elFindBoard()) { const b = elNewBoard(); elBoardStage(b, { milled: true, parts: b.userData.parts.length }); lay(b, 'board'); }
+      if (!EL_ON_BENCH.panel || EL_ON_BENCH.panel.parent !== bench) lay(elPanelPiece(), 'panel');
     }
 // A copper blank or an acrylic offcut he brought, as the machine's own piece where he lays it (hidden: it shows as
 // he lets go). The stack's piece is the one he took.
@@ -695,51 +804,56 @@ function elStockPiece(kind, w, d) {
     }
 
 async function pcbMillStep(ctx) {
-      const inner = ctx.model.userData.inner, u = inner.userData;
+      const m = ctx.model, u = m.userData, hood = SMT_SET.pcbmill(u);
       // (a board already on the mill, from a reload, is milled on; else he lays the blank he carried on the bed)
       let b = elFindBoard();
-      if (b && b.parent !== inner) b = null;
+      if (b && b.parent !== m) b = null;
       if (!b) {
+        elSay(ctx, 'Laying the blank in the mill');
+        await smtOpen(ctx, hood, 0, 1);
         b = elNewBoard();
-        b.position.set(0, u.plate.y, 0);
-        inner.add(b);
+        b.position.set(0, u.plate.y, u.plate.z);
+        m.add(b);
         if (wshHolding()) await wshPut(b);
+        await smtOpen(ctx, hood, 1, 0);
       }
       useWorkshopSupply('pcbs', 1, 'PCB milling');
       useWorkshopSupply('millBits', 1, 'PCB milling');
       await machineStep(ctx, 'Milling the traces', 6000, (k, t) => {
-        u.gantry.position.x = Math.sin(t * 3.1) * u.travel.x;
-        u.head.position.z = Math.sin(t * 4.7) * u.travel.z;
+        smtMove(u.gantry, Math.sin(t * 3.1) * u.travel.x * SMT_U);
+        smtMove(u.head, 0, 0, Math.sin(t * 4.7) * u.travel.z * SMT_U);
         b.children[0].material = mmMat(k > 0.5 ? 'pcb' : 'copper');
       }, 'Isolation milling: the copper between the traces comes away.');
       if (wshLeaving()) return;   // (it mills on by itself; he comes back for the board)
-      u.gantry.position.x = 0;
-      elBoardStage(b, { milled: true });
-      ctx.say('Taking the board off the mill');
-      await wshTake(b);
+      await elMillTake(ctx, b);
       machineSkill('pcbmill', 3);
+    }
+async function elMillTake(ctx, b) {
+      const u = ctx.model.userData, hood = SMT_SET.pcbmill(u);
+      smtMove(u.gantry); smtMove(u.head);
+      elBoardStage(b, { milled: true });
+      elSay(ctx, 'Taking the board off the mill');
+      await smtOpen(ctx, hood, 0, 1);
+      await elTake(ctx, b);
+      // (the hood comes down by itself on its dampers behind his hands: he has the board in them)
+      await ctx.animate(900, k => hood(1 - k));
     }
 
 // The laser: the offcut laid on the honeycomb bed with the lid up, the lid shut, the beam traces the part's outline
 // (the kerf shows behind it), the lid up again and the cut part lifted out. w, d: the part's size (units)
 async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       const m = ctx.model, u = m.userData;
-      const lid = u.lid, handle = new THREE.Vector3();
-      const handleAt = () => { lid.updateMatrixWorld(true); return lid.localToWorld(handle.set(0, 0.14, 0.72)); };
-      const lidTo = async (a, ms) => {
-        const free = wshHands(() => handleAt());
-        const a0 = lid.rotation.x;
-        try { await ctx.wait(350); await ctx.animate(ms, k => { lid.rotation.x = a0 + (a - a0) * k * k * (3 - 2 * k); }); } finally { free(); }
-      };
+      const lidTo = (a, b) => smtOpen(ctx, SMT_SET.laser(u), a, b, 900);
       // the sheet's place on the bed: toward its front, in his reach
-      const at = { x: 0, y: u.plate.y, z: 0.12 };
+      const at = { x: 0, y: u.plate.y, z: u.plate.z };
       const sheet = elStockPiece('sheets', 0.24, 0.16);
       sheet.position.set(at.x, at.y, at.z);
-      await lidTo(-1.05, 900);
+      elSay(ctx, 'Laying the acrylic in the laser cutter');
+      await lidTo(0, 1);
       m.add(sheet);
       if (wshHolding()) await wshPut(sheet); else sheet.visible = true;
       useWorkshopSupply('acrylic', 1, 'Laser cutting');
-      await lidTo(0, 900);
+      await lidTo(1, 0);
       // the outline, and the kerf along it
       const pts = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2], [-w / 2, -d / 2]];
       const kerf = pts.slice(1).map(([x1, z1], i) => {
@@ -750,17 +864,11 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
         seg.scale.set(0.001, full.y, 0.001);
         return { seg, full, x0, z0, x1, z1 };
       });
-      const sheetWorldX = at.x, sheetWorldZ = at.z;
-      // while it cuts: he steps over to the control panel's side (on the machine's right front, too far from where
-      // he loads it: 38 cm short live), his hands on the shut lid's front edge.
-      // About 4 game min (JOB_TIMES 'laser.cut'; the laser job's own WS_CYCLES.laser cycle takes over there)
-      // (in front of the panel, just outside the laser's walk circles: r 0.625 round x +-0.175, js/workshopbuilding.js
-      // machineCircles; 0.2 off its face was inside them and he stopped short, 26 cm from the panel live)
-      await elWalkTo(ctx, m, 0.38, 0.375 + 0.29, 0.38, 0);
-      // (both on the shut lid's front edge, the left at its handle, the right over the panel's corner: the panel's
-      // screen itself is 0.6 up, below his reach, 23-26 cm short live)
-      const lidPt = new THREE.Vector3(), lidPt2 = new THREE.Vector3();
-      const watch = wshHands(() => { lid.updateMatrixWorld(true); return { l: lid.localToWorld(lidPt.set(0.14, 0.14, 0.72)), r: lid.localToWorld(lidPt2.set(0.42, 0.14, 0.72)) }; });
+      // (a small step back first: right at the machine the grip is above his shoulders, his elbows were up at his ears)
+      await elStepBack(ctx, m, smtSize('laser').d / 2 + SMT_STAND + 0.2);
+      // while it cuts: his hands on the shut lid's grip, watching through it. About 4 game min (JOB_TIMES 'laser.cut'; the
+      // laser job's own WS_CYCLES.laser cycle takes over there)
+      const watch = wshHands(() => { const l = smtMark(m, 'handle', -0.09), r = smtMark(m, 'handle', 0.09); return l && r ? wshPair(l, r) : null; });
       try { await machineStep(ctx, 'Laser cutting the acrylic', elGameMin(4), (k, t) => {
         const f = Math.min(0.9999, k) * kerf.length, i = Math.floor(f), s = f - i;
         kerf.forEach((K, j) => {
@@ -770,24 +878,24 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
           K.seg.position.set(along ? K.x0 + (K.x1 - K.x0) * p / 2 : K.x0, 0, along ? K.z0 : K.z0 + (K.z1 - K.z0) * p / 2);
         });
         const K = kerf[Math.min(i, kerf.length - 1)];
-        u.gantry.position.x = sheetWorldX + K.x0 + (K.x1 - K.x0) * s;
-        u.head.position.z = sheetWorldZ + K.z0 + (K.z1 - K.z0) * s;
+        smtMove(u.gantry, K.x0 + (K.x1 - K.x0) * s);
+        smtMove(u.head, 0, 0, K.z0 + (K.z1 - K.z0) * s);
         wsGlowSet(u.beam, Math.random() > 0.15 ? 1 : 0.2);
       }, 'The beam is invisible, so the lid stays shut. Smells like hot plastic.'); } finally { watch(); }
       wsGlowSet(u.beam, 0);
-      u.gantry.position.x = 0; u.head.position.z = 0;
+      smtMove(u.gantry); smtMove(u.head);
       await elBackToStand(ctx);
       kerf.forEach(K => { K.seg.scale.copy(K.full); K.seg.position.set((K.x0 + K.x1) / 2, 0, (K.z0 + K.z1) / 2); });
-      await lidTo(-1.05, 900);
+      await lidTo(0, 1);   // (it was called with an angle and a time: the lid spun 86 times round, his hands after its grip, BUG-309)
       // the part, cut free inside the kerf, lifted out of the skeleton
       const part = new THREE.Group();
       mmBox(part, w - 0.004, 0.0042, d - 0.004, 'glass', 0, 0, 0);
       part.position.set(at.x, at.y + 0.0004, at.z);
       m.add(part);
       ctx.say(`Lifting ${wsWhat(name)} out of the sheet`);
-      await wshTake(part);
+      await elTake(ctx, part);
       if (part.parent) part.parent.remove(part);
-      await lidTo(0, 900);
+      await lidTo(1, 0);
       // (the skeleton goes in the offcut bin under the lid while it is shut)
       m.remove(sheet);
       machineSkill('laser', 3);
@@ -796,11 +904,19 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
 
 // Collecting an unattended cycle (js/machines.js wsCollectCycle, plan.collect): the board off the mill into his
 // hands, or the placer finishing and the board riding to its out-feed
-async function elCollect(ctx, title, at) {
-      ctx.say(title);
-      const b = elFindBoard();
+async function elCollect(ctx, title, at, rec = null) {
+      elSay(ctx, title);
+      let b = elFindBoard();
       if (at === 'pcbmill') {
-        if (b) { elBoardStage(b, { milled: true }); await wshTake(b); }
+        if (b) await elMillTake(ctx, b);
+        return;
+      }
+      if (rec && /^The line runs/.test(rec.title || '')) {
+        // (the whole line has run: the board waits at the oven's far end, also after a reload)
+        if (!b) b = elNewBoard();
+        elLineAt(b, 1);
+        await elAtConsole(ctx, 'Looking at the line\'s screen', 1500);
+        ['paste', 'pnp', 'reflow'].forEach(k => machineSkill(k, 2));
         return;
       }
       if (at === 'pnp' && b && b.parent === ctx.model) {
@@ -812,16 +928,75 @@ async function elCollect(ctx, title, at) {
         elReflowDone(ctx.model, b);
       }
     }
+// His hands at a line machine's keyboard for a moment
+async function elAtConsole(ctx, title, ms, speech = null) {
+      ctx.say(title, speech);
+      const free = wshHands(() => { const l = smtMark(ctx.model, 'console', -0.08), r = smtMark(ctx.model, 'console', 0.08); return l && r ? wshPair(l, r) : null; });
+      try { await ctx.wait(ms); } finally { free(); }
+    }
+// The whole line's run at part k (0..1) of its 19 game min: printed (1), over the belt, placed (10), into the oven, baked
+// (8), out at its far end. All of it from k alone, so a reload shows it where it has got to.
+const EL_LINE = { print: 0.055, place: 0.075, placed: 0.56, bake: 0.585, done: 0.985 };
+function elLineBelt(b, from, to, k) {
+      const A = from.userData, B = to.userData, gap = (to.position.x - B.w / 2 - 0.05) - (from.position.x + A.w / 2 + 0.05);
+      if (b.parent !== from) { from.attach(b); b.rotation.set(0, 0, 0); }
+      b.position.set(A.w / 2 + 0.05 + gap * k, A.railY, A.railZ);
+    }
+function elLineAt(b, k, t = 0) {
+      const P = wsModels.paste, J = wsModels.pnp, O = wsModels.reflow, L = EL_LINE;
+      if (!P || !J || !O || !b) return;
+      b.userData.lineK = k;
+      const on = m => { if (b.parent !== m) { m.add(b); } b.rotation.set(0, 0, 0); };
+      const n = b.userData.parts.length, idle = m => { if (m.userData.tower) mmSetTower(m.userData.tower, 'idle'); }, run = m => { if (m.userData.tower && m.userData.tower.userData.mode !== 'run') mmSetTower(m.userData.tower, 'run'); };
+      if (k < L.print) { on(P); run(P); elBoardStage(b, { milled: true }); elPrintAt(P, b, k / L.print); }
+      else if (k < L.place) { idle(P); elPrintAt(P, b, 1); elLineBelt(b, P, J, (k - L.print) / (L.place - L.print)); }
+      else if (k < L.placed) { on(J); idle(P); run(J); const c = (k - L.place) / (L.placed - L.place); elBoardStage(b, { paste: true, parts: 0 }); boardThrough(J, b, c < 0.05 ? c * 10 : c > 0.95 ? 0.5 + (c - 0.95) * 10 : 0.5); elPlaceAt(J, b, Math.max(0, Math.min(1, (c - 0.05) / 0.9)), t); }
+      else if (k < L.bake) { idle(J); elBoardStage(b, { paste: true, parts: n }); elLineBelt(b, J, O, (k - L.placed) / (L.bake - L.placed)); }
+      else {
+        on(O); idle(J); elBoardStage(b, { paste: true, parts: n });
+        const c = Math.min(1, (k - L.bake) / (L.done - L.bake));
+        if (c < 1) { run(O); elReflowAt(O, b, c); } else { b.userData.paste.visible = false; O.userData.zones.forEach(z => wsGlowSet(z, 0)); idle(O); elAtExit(O, b); }
+      }
+    }
+// On the belt past the oven, where he can get at it
+function elExitX(u) { return u.w / 2 + 0.19 * SMT_U; }
+function elAtExit(m, b) { const u = m.userData; b.position.set(elExitX(u), u.railY, u.railZ); }
+const EL_EXIT = u => [u.w / 2 + 0.19 * SMT_U + 0.10, u.d / 2 + 0.10], EL_FEED = u => [-u.w / 2 - 0.20 * SMT_U, u.d / 2 + 0.10];
+async function elTakeFromExit(ctx0, b) {
+      const m = wsModels.reflow; if (!m || !b) return false;
+      const ctx = { ...ctx0, model: m, def: WORKSHOP_MACHINES.reflow }, u = m.userData, [x, z] = EL_EXIT(u);
+      elSay(ctx, 'Taking the board off the end of the line');
+      await elWalkTo(ctx, m, x, z, x, u.railZ);
+      return elTake(ctx, b);
+    }
+// The printer at part k of a print: the board in under the stencil, the blades over it, the board out
+function elPrintAt(m, b, k) {
+      const u = m.userData;
+      boardThrough(m, b, k < 0.45 ? k / 0.45 * 0.5 : k < 0.8 ? 0.5 : 0.5 + (k - 0.8) / 0.2 * 0.5);
+      const s = Math.max(0, Math.min(1, (k - 0.48) / 0.28));
+      smtMove(u.squeegee, 0, 0, k > 0.45 && k < 0.8 ? (0.07 - s * 0.14) * SMT_U : 0);
+      b.userData.paste.visible = k > 0.62;
+    }
+// The placer at part k: for each part the head goes to its tape at the front, picks, comes back and puts it down
+function elPlaceAt(m, b, k, t = 0) {
+      const u = m.userData, parts = b.userData.parts, n = parts.length, f = Math.min(n - 1e-6, k * n), i = Math.floor(f), c = f - i;
+      parts.forEach((p, j) => { p.visible = j < i || (j === i && c > 0.9) || k >= 1; });
+      const tape = (-0.532 + ((i * 2 + 1) % 20) * 0.056) * SMT_U, bx = b.position.x + parts[i].position.x, bz = parts[i].position.z;
+      const go = c < 0.45 ? c / 0.45 : c < 0.55 ? 1 : 1 - (c - 0.55) / 0.45, e = k >= 1 || k <= 0 ? 0 : go * go * (3 - 2 * go), down = k > 0 && k < 1 && (Math.abs(c - 0.5) < 0.05 || c > 0.88);
+      smtMove(u.head, bx + (tape - bx) * e, down ? -0.045 * SMT_U : 0, 0);
+      smtMove(u.beam, 0, 0, bz + (0.20 * SMT_U - bz) * e);
+    }
 // The reflow oven's run: the board rides through its zones (k 0..1), the zones glow, the paste turns to joints
 function elReflowAt(m, b, k) {
       const u = m.userData;
-      boardThrough(m, b, k);
-      u.zones.forEach((z, i) => wsGlowSet(z, i < 6 ? 0.3 + i * 0.12 : 0.15));
+      boardThrough(m, b, Math.min(1, k / 0.97));
+      if (k > 0.97) b.position.x += (elExitX(u) - b.position.x) * (k - 0.97) / 0.03;   // (out onto the belt where he takes it)
+      u.zones.forEach(z => { const i = +z.parent.name.slice(5); wsGlowSet(z, i < 5 ? 0.3 + i * 0.14 : 0.08); });
       b.userData.paste.visible = k < 0.5;   // grey paste, then shiny joints under the parts
     }
 function elReflowDone(m, b) {
       const u = m.userData;
-      if (b) { boardThrough(m, b, 1); b.userData.paste.visible = false; }
+      if (b) { elAtExit(m, b); b.userData.paste.visible = false; }
       u.zones.forEach(z => wsGlowSet(z, 0));
       mmSetTower(u.tower, 'idle');
       machineSkill('reflow', 2);
@@ -892,52 +1067,51 @@ registerWorkshopMachine({
           return true;
         } },
         { floor: 2, key: 'pcbmill', act: async ctx => { await pcbMillStep(ctx); return true; } },
+        // the line is loaded: the board on its first belt, fresh paste under the shutter
         { floor: 2, key: 'paste', act: async ctx => {
           const m = ctx.model, u = m.userData;
-          // he lays the board on the in-feed rails at the line's start
           await elFetchBoard(ctx);
-          await elWalkTo(ctx, m, -u.w / 2 + 0.05, u.d / 2 + 0.42, -u.w / 2 - 0.05, 0);
-          const b = board();
+          const b = board(), [fx, fz] = EL_FEED(u);
           if (b) {
+            await elWalkTo(ctx, m, fx, fz, fx, u.railZ);
             m.attach(b); b.rotation.set(0, 0, 0);
             elBoardStage(b, { milled: true });
-            boardThrough(m, b, 0);
+            b.position.set(fx, u.railY, u.railZ); b.updateMatrixWorld(true);
+            elSay(ctx, 'Laying the board on the line\'s first belt');
             await wshPut(b);
           }
           await elBackToStand(ctx);
           useWorkshopSupply('solderPaste', 1, 'Paste printing');
-          // (the stencil printer's own run, about 1 game min)
-          if (b) await machineStep(ctx, 'Solder paste through the stencil', elGameMin(1), (k, t) => {
-            boardThrough(m, b, Math.min(1, k * 2.2) * 0.5);
-            if (k > 0.45 && k < 0.8) u.squeegee.position.x = -0.15 + (k - 0.45) / 0.35 * 0.3;
-            b.userData.paste.visible = k > 0.6;
-            if (k > 0.8) boardThrough(m, b, 0.5 + (k - 0.8) / 0.2 * 0.5);
-          });
-          machineSkill('paste', 2);
+          elSay(ctx, 'Pushing the shutter up');
+          await smtOpen(ctx, SMT_SET.paste(u), 0, 1);
+          {
+            const at = s => smtMark(m, 'paste', s * 0.06), free = wshHands(() => { const l = at(-1), r = at(1); return l && r ? wshPair(l, r) : null; });
+            try { await machineStep(ctx, 'Spreading solder paste along the stencil', elGameMin(1), k => { if (u.paste) u.paste.scale.x = Math.max(0.05, k); }, 'A fat even bead, right across.'); } finally { free(); }
+          }
+          await smtOpen(ctx, SMT_SET.paste(u), 1, 0);
+          machineSkill('paste', 1);
           return true;
         } },
+        // a full reel into the placer, then the whole line started from its keyboard: it runs by itself, he comes back
         { floor: 2, key: 'pnp', act: async ctx => {
           const m = ctx.model, u = m.userData;
           useWorkshopSupply('reels', 1, 'Pick and place');
           const b = board();
           if (!b) return true;
-          await elRideOnto(ctx, b, m);
-          await ctx.animate(700, k => boardThrough(m, b, k * 0.5));
-          mmSetTower(u.tower, 'run');
-          await machineStep(ctx, 'Placing the components from their reels', 5000, (k, t) => {
-            // Each part: the head goes to its feeder reel at the front, picks, comes back and places it
-            const n = b.userData.parts.length, f = k * n, i = Math.min(n - 1, Math.floor(f)), c = f - i;
-            b.userData.parts.forEach((p, j) => { p.visible = j < i || (j === i && c > 0.9); });
-            const reelX = -0.48 + (i % 9) * 0.12, part = b.userData.parts[i];
-            const boardX = b.position.x + part.position.x, boardZ = b.position.z + part.position.z;
-            const go = c < 0.45 ? c / 0.45 : c < 0.55 ? 1 : 1 - (c - 0.55) / 0.45;
-            u.head.position.x = boardX + (reelX - boardX) * go;
-            u.head.position.z = boardZ + (0.33 - boardZ) * go;
-            u.head.position.y = 1.15 - (Math.abs(c - 0.5) < 0.05 || c > 0.88 ? 0.06 : 0);
-          }, 'Click-click-click: a part every fraction of a second.');
-          if (wshLeaving()) return true;   // (it places on by itself; the board waits in it)
-          mmSetTower(u.tower, 'idle');
-          await ctx.animate(800, k => boardThrough(m, b, 0.5 + k * 0.5));
+          await elLoadReel(ctx);
+          await elAtConsole(ctx, 'Starting the line', 1500, 'Print, place, bake. It does the rest by itself.');
+          if (b.parent === m) {
+            // (a job saved with its board already in the placer)
+            await machineStep(ctx, 'Placing the components from their reels', 5000, (k, t) => elPlaceAt(m, b, k, t));
+            if (wshLeaving()) return true;
+            await ctx.animate(800, k => boardThrough(m, b, 0.5 + k * 0.5));
+            return true;
+          }
+          const x0 = b.position.x, P = b.parent;
+          await ctx.animate(2200, k => { b.position.x = x0 + (-P.userData.w / 2 - 0.05 - x0) * k; });
+          await machineStep(ctx, 'The line runs: print, place, bake', elGameMin(19), Object.assign((k, t) => elLineAt(b, k, t), { byClock: true }), 'Click-click-click: a part every fraction of a second.');
+          if (wshLeaving()) return true;   // (it runs on by itself; the board comes out at the far end)
+          elLineAt(b, 1);
           machineSkill('pnp', 2);
           return true;
         } },
@@ -945,31 +1119,48 @@ registerWorkshopMachine({
           const m = ctx.model, u = m.userData;
           const b = board();
           if (!b) return true;
-          elBoardStage(b, { paste: true, parts: b.userData.parts.length });
-          await elRideOnto(ctx, b, m);
-          mmSetTower(u.tower, 'run');
-          // (8 game min, by itself: WS_CYCLES.pcbline; the ms here only if it is not a cycle)
-          await machineStep(ctx, 'Reflow: preheat, soak, peak, cool', elGameMin(8), (k) => elReflowAt(m, b, k), 'The paste goes grey, then shiny: every joint wets at once.');
-          if (wshLeaving()) return true;   // (it bakes on by itself; the board comes out at the far end)
-          elReflowDone(m, b);
+          if (b.parent !== m) {
+            // (a job saved between the placer and the oven, before the line ran in one go)
+            elBoardStage(b, { paste: true, parts: b.userData.parts.length });
+            await elRideOnto(ctx, b, m);
+            mmSetTower(u.tower, 'run');
+            // (8 game min, by itself: WS_CYCLES.pcbline; the ms here only if it is not a cycle)
+            await machineStep(ctx, 'Reflow: preheat, soak, peak, cool', elGameMin(8), (k) => elReflowAt(m, b, k), 'The paste goes grey, then shiny: every joint wets at once.');
+            if (wshLeaving()) return true;   // (it bakes on by itself; the board comes out at the far end)
+            elReflowDone(m, b);
+          }
+          await elTakeFromExit(ctx, b);
           return true;
         } },
         { floor: 2, key: 'aoi', act: async ctx => {
-          const m = ctx.model, u = m.userData;
+          const m = ctx.model, u = m.userData, door = SMT_SET.aoi(u);
+          await elFetchBoard(ctx);
           const b = board();
           if (!b) return true;
-          await elRideOnto(ctx, b, m);
+          await elBackToStand(ctx);
+          // the window up, the table out to him, the board on it, back in, the window down
+          const slide = async (a, z) => ctx.animate(900, k => smtMove(u.table, 0, 0, (a + (z - a) * k * k * (3 - 2 * k)) * 0.46 * SMT_U));
+          await smtOpen(ctx, door, 0, 1);
+          await slide(0, 1);
+          m.attach(b); b.rotation.set(0, 0, 0);
+          b.position.set(0, 0.994 * SMT_U, 0.46 * SMT_U); b.updateMatrixWorld(true);
+          u.table.attach(b);
+          elSay(ctx, 'Laying the board on the AOI\'s table');
+          await wshPut(b);
+          await slide(1, 0);
+          await smtOpen(ctx, door, 1, 0);
           aoiFound = Math.random() < Math.max(0.1, 0.45 - machineLevel(key) * 0.06);
           await machineStep(ctx, 'AOI cameras checking every joint', elGameMin(1), (k, t) => {   // (about 1 game min)
-            boardThrough(m, b, k < 0.2 ? k * 2.5 : k > 0.8 ? 0.5 + (k - 0.8) * 2.5 : 0.5);
-            u.cam.position.x = Math.sin(t * 6) * 0.2;
+            smtMove(u.cam, Math.sin(t * 1.9) * 0.04, 0, Math.sin(t * 0.7) * 0.03);
             wsGlowSet(u.ring, 0.8);
           }, aoiFound ? 'AOI flagged one resistor standing on end: a tombstone. I\'ll fix it at the bench.' : 'AOI: all joints pass.');
-          wsGlowSet(u.ring, 0);
-          // he takes it off the out-feed at the end of the line
-          await elWalkTo(ctx, m, u.w / 2 - 0.05, u.d / 2 + 0.42, u.w / 2 + 0.05, 0);
-          ctx.say('Taking the board off the end of the line');
-          await wshTake(b);
+          wsGlowSet(u.ring, 0); smtMove(u.cam);
+          await smtOpen(ctx, door, 0, 1);
+          await slide(0, 1);
+          elSay(ctx, 'Taking the board out of the AOI');
+          await elTake(ctx, b);
+          await slide(1, 0);
+          await ctx.animate(700, k => door(1 - k));
           if (await elScopeCheck(ctx, b, aoiFound)) aoiFound = false;
           machineSkill('aoi', 2);
           return true;
@@ -985,14 +1176,14 @@ registerWorkshopMachine({
           if (u.lid && u.lid.rotation.x > EL_SOLDER.open + 0.01 && !wshHolding()) await elSolderLid(ctx, true);
           m.attach(b); b.rotation.set(0, 0, 0);
           b.position.set(...EL_SOLDER.board); b.updateMatrixWorld(true);
-          ctx.say('Laying the board in the solder machine');
+          elSay(ctx, 'Laying the board in the solder machine');
           await wshPut(b);
           await elSolderLid(ctx, false);
           try {
             await machineStep(ctx, 'Soldering the pins from below', elGameMin(2), k => elSolderAt(u, k), 'A little fountain of solder, pin after pin.');   // (about 2 game min, fluxer to cooling)
           } finally { if (u.pot) u.pot.position.copy(u.pot.userData.home); }
           await elSolderLid(ctx, true);
-          await wshTake(b);
+          await elTake(ctx, b);
           machineSkill('wave', 2);
           return true;
         } },
@@ -1004,10 +1195,7 @@ registerWorkshopMachine({
         } },
         { floor: 2, key: 'laser', act: async ctx => { await laserStep(ctx, 'front panel', { w: EL_BOX.w, d: EL_BOX.h }); return true; } },
         { floor: 2, key: 'esd', act: async ctx => {
-          const p = new THREE.Group();
-          mmBox(p, EL_BOX.w - 0.004, 0.0042, EL_BOX.h - 0.004, 'glass', 0, 0, 0);
-          p.userData.elPanel = true;
-          await elSetOnBench(ctx, 'panel', 'Laying the front panel on the bench', p);
+          await elSetOnBench(ctx, 'panel', 'Laying the front panel on the bench', elPanelPiece());
           return true;
         } },
         { floor: 2, key: 'encbench', act: async ctx => {
@@ -1049,7 +1237,7 @@ registerWorkshopMachine({
           const bench = ctx.model;
           const box = elEnclosure(sla ? 'greyResin' : 'orange');
           box.userData.elBox = true;
-          await elSetOnBench(ctx, 'box', 'Setting the enclosure down', box);
+          await elSetOnBench(ctx, 'box', 'Setting the enclosure down', placeProduct(box));
           await elStrap(ctx, true);
           const b = board(), panel = EL_ON_BENCH.panel;
           const iron = bench.userData.wshTools && bench.userData.wshTools['soldering-iron'];
@@ -1065,8 +1253,8 @@ registerWorkshopMachine({
           }
           // the board into the enclosure
           if (b) {
-            ctx.say('The board into the enclosure');
-            await wshTake(b);
+            elSay(ctx, 'The board into the enclosure');
+            await elTake(ctx, b);
             box.attach(b); b.rotation.set(0, 0, 0);
             b.position.set(0, EL_BOX.t + 0.006, 0);
             b.updateMatrixWorld(true);
@@ -1074,8 +1262,8 @@ registerWorkshopMachine({
           }
           // the front panel onto its front
           if (panel) {
-            ctx.say('Fitting the front panel');
-            await wshTake(panel);
+            elSay(ctx, 'Fitting the front panel');
+            await elTake(ctx, panel);
             box.attach(panel);
             panel.rotation.set(-Math.PI / 2, 0, 0);
             panel.position.set(0, 0.002, EL_BOX.d / 2 + 0.003);
@@ -1102,7 +1290,7 @@ registerWorkshopMachine({
           return true;
         } }
       ],
-      collect: (ctx, title, rec) => rec && rec.stopKey === 'encbench' ? (ctx.say(title), elEncTakeOff(ctx, sla)) : elCollect(ctx, title, rec && rec.stopKey),
+      collect: (ctx, title, rec) => rec && rec.stopKey === 'encbench' ? (elSay(ctx, title), elEncTakeOff(ctx, sla)) : elCollect(ctx, title, rec && rec.stopKey, rec),
       cleanup: wshLetGo,
       finish: () => { addMadeThing(gadget.name, 'electronics line', { gadget: true, emoji: gadget.emoji }); machineSkill(key, 8); }
     };
@@ -1116,6 +1304,7 @@ function elCycleShow() {
       const w = workshopState();
       for (const rec of (w.cycles || [])) {
         const at = rec.key === 'pcbmill' ? 'pcbmill' : rec.key === 'pcbline' ? rec.stopKey : null;
+        if (at === 'encbench') elBenchLaid(rec);
         if (at === 'encbench' && wsModels.encbench) {
           // (the enclosure printing by itself, as far as it has got)
           const sla = /resin|sla|clear/i.test((rec.job && rec.job.make) || '');
@@ -1128,20 +1317,34 @@ function elCycleShow() {
         if (at !== 'pcbmill' && at !== 'pnp' && at !== 'reflow') continue;
         const m = wsModels[at];
         if (!m) continue;
-        const host = at === 'pcbmill' ? m.userData.inner : m;
+        const host = m, line = /^The line runs/.test(rec.title || '');
+        if (line && !(wsModels.paste && wsModels.reflow)) continue;   // (the floor is still being built, a machine a frame)
         let b = elFindBoard();
+        const fresh = !b;   // (just drawn again, the floor was built anew: shown where it has got to at once, also while he comes for it)
         if (!b) {
           b = elNewBoard();
           host.add(b);
-          if (at === 'pcbmill') b.position.set(0, host.userData.plate.y, 0); else boardThrough(m, b, at === 'reflow' ? 0 : 0.5);
+          if (at === 'pcbmill') b.position.set(0, host.userData.plate.y, host.userData.plate.z); else boardThrough(m, b, at === 'reflow' ? 0 : 0.5);
         }
-        if (b.parent !== host || (typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
+        if ((!line && b.parent !== host) || (!fresh && typeof wsCycleLive !== 'undefined' && wsCycleLive.has(rec.id) && wsCycleRun && !wsCycleRun.leave)) continue;
         const k = rec.durMs ? Math.max(0, Math.min(1, 1 - wsCycleLeft(rec) / rec.durMs)) : 1;
-        if (at === 'pcbmill') elBoardStage(b, { milled: k > 0.5 });
-        else if (at === 'reflow') { elBoardStage(b, { paste: true, parts: b.userData.parts.length }); if (k < 1) elReflowAt(m, b, k); }
+        // (what he watched ran a little ahead of the clock: the board waits there for it, it never goes back)
+        if (line) elLineAt(b, fresh ? k : Math.max(k, b.userData.lineK || 0), Date.now() / 1000);
+        else if (at === 'pcbmill') elBoardStage(b, { milled: k > 0.5 });
+        else if (at === 'reflow') { elBoardStage(b, { paste: true, parts: b.userData.parts.length }); elReflowAt(m, b, k); if (k >= 1) m.userData.zones.forEach(z => wsGlowSet(z, 0)); }
         else elBoardStage(b, { paste: true, parts: Math.floor(k * b.userData.parts.length) });
       }
     }
+// The board on the running line goes with every frame while floor 2 shows, and the frame the floor shows again it is where the line has
+// got to: drawn anew once a second it stood where he had left it and was somewhere else at once (BUG-320)
+let elFloorSeen = false;
+function elLineFrame() {
+      const seen = typeof wsFloor2 !== 'undefined' && Boolean(wsFloor2 && wsFloor2.visible), was = elFloorSeen;
+      elFloorSeen = seen;
+      if (!seen || (was && !(workshopState().cycles || []).some(r => r.key === 'pcbline' && /^The line runs/.test(r.title || '') && wsCycleLeft(r) > 0))) return;
+      try { elCycleShow(); } catch (e) {}
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(elLineFrame);
 if (typeof setInterval === 'function') { const t = setInterval(() => { try { elCycleShow(); } catch (e) {} }, 1000); if (t && typeof t.unref === 'function') t.unref(); }
 
 // --- Using what he built ---------------------------------------------------------------------------------

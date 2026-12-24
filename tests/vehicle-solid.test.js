@@ -106,3 +106,19 @@ describe('BUG-401: a boat at something that floats (the red buoy off the islet b
     assert.deepEqual(r, [true, null, null]);
   });
 });
+describe('A step back in the frame the way was found in is plain driving', () => {
+  // the stand-in for a way still looked for (js/driving.js drvAskAhead) is there when the step begins; found: gone when it ends
+  const step = (found, h1) => { const w = world(), v = w.car('a', 0, 0, 0, 6, 2.2), st = w.state, hold = [{ x: 0, z: 0, h: E }]; hold.pending = {}; const M = { traj: hold, i: 0, s: 0, v: 0, pause: 0 }; let traj = 'none';
+    Object.assign(st, { riding: v.id, ridingMode: 'land', botPos: { x: 0, z: 0 }, botRotY: E });
+    Object.assign(w, { keloMotion: { speed: 1, yawRate: 0.3 }, manState: M, drvRiding: () => null, drvState: { backoff: {} }, told: t => { traj = t ? 'stand-in' : 'plain'; }, keloLocomote: () => { if (found) M.traj = null; st.botPos = { x: -0.02, z: 0 }; st.botRotY = E + h1; return [-1, 0, 0.02]; } });
+    const src = fs.readFileSync(path.join(__dirname, '../js/vehiclesolid.js'), 'utf8'), at = src.indexOf("if (typeof keloLocomote === 'function') {");
+    vm.runInContext(src.slice(at, src.indexOf('\n}\n', at) + 3), w); w.box = { x: 2.5, z: -1.62, ux: 1, uz: 0, hl: 0.4, hw: 0.4, y0: 0, y1: 2.5 };
+    vm.runInContext("vsStopped = (v, h, t) => told(t); vsAroundDrive = () => ({ vehicles: [{ id: 'w', name: 'post', moving: false, boxes: [box] }] })", w);
+    w.keloLocomote(1, 0.03, 0); return { x: +st.botPos.x.toFixed(3), turned: +(st.botRotY - E).toFixed(3), traj, back: M.traj === hold }; };
+  it('its turn alone is in the way: it goes straight back, and the stand-in stays gone', () => {
+    const r = step(true, 0.1); assert.equal(r.x, -0.02, JSON.stringify(r)); assert.equal(r.turned, 0); assert.equal(r.back, false);
+  });
+  it('while the way is still looked for nothing changes: held, and looked for on', () => {
+    const r = step(false, 0.1); assert.equal(r.x, 0, JSON.stringify(r)); assert.equal(r.back, true); assert.equal(r.traj, 'stand-in');
+  });
+});

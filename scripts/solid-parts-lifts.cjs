@@ -1,6 +1,7 @@
 // Everything that lifts and carries, for scripts/solid-check.cjs: each step is one job run to its own end by the game's own
 // functions. play runs in the page: { wait, free, step(what, fn, longest ms), arg }. A step says how the job ended: true = done.
 const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
+  if (arg.quick) S0.frame = () => {};   // (QUICK=1: only whether it runs to its end, nothing is measured against what is drawn)
   inSnow = () => false; getStuckInSnow = async () => {}; readyToOperate = () => true; scheduleReturnHome = () => {}; weldingReady = () => true;
   state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() }); state.knowHow = state.knowHow || {}; state.knowHow.forklift = { at: Date.now(), from: 'probe', how: '' };
   buildWorkshop3D(); await free();
@@ -27,7 +28,43 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
     // a pallet truck, hand truck or cylinder cart trip: from the Post Office to its place, out to a spot, home again
     home: async name => { own(name); receiveHeavyGoods(name); heavySync(true); const H = () => heavyThings.find(q => q.rec.name === name && q.group.parent); for (let i = 0; i < 300 && !H(); i++) await wait(100); if (!H()) return 'nothing came'; put(H().rec.x - 3, H().rec.z - 2); await idle(); for (let i = 0; i < 3 && H().rec.at !== 'home'; i++) { await heavyHome(); await idle(); } return H().rec.at === 'home' || 'still at ' + H().rec.at; },
     bring: async (name, x, z) => { state.isBusy = true; try { const H = await heavyBring(name, x, z); return H ? true : 'not brought'; } finally { state.isBusy = false; } },
-    mega: async (id, n = 112) => { megaWhyNotNow = () => null; const p = { key: 'x', status: 'gathering', work: { hauled: {} } }; state.isPracticing = true; try { const r = await megaHaulLoads(p, { title: 'probe' }, { m: { ask: '56 bags of concrete mix (80 lb)', haul: { n, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } }, item: null }, 0, megaWorkSpot(MEGA_BUILDS.find(b => b.id === id))); return JSON.stringify([r, p.work.hauled, megaSetDown.filter(o => o.parent).length]); } finally { state.isPracticing = false; } },
+    mega: async (id, n = 112) => { megaWhyNotNow = () => null; const p = { key: 'x', status: 'gathering', work: { hauled: {} } }; state.isPracticing = true; try { const r = await megaHaul(p, { title: 'probe' }, { m: { ask: '56 bags of concrete mix (80 lb)', haul: { n, unit: 'bags', pallet: 56, barrow: 2, hand: 1 } }, item: null }, 0, megaWorkSpot(MEGA_BUILDS.find(b => b.id === id))); return JSON.stringify([r, p.work.hauled, megaSetDown.filter(o => o.parent).length]); } finally { state.isPracticing = false; } },
+    // a machine of floor 2's line from its crate on the pad to its place, and the pallet truck home (js/electronicscrate.js)
+    line: async key => { if (!lineRecord()) { lineNewGame(); LINE_ORDER.forEach(k => { lineRecord()[k] = { at: 'placed' }; }); } lineRecord()[key] = { at: 'asked' }; wsDropModel(key); lineShow(); if (!lineCratePut(key)) return 'the pad is taken'; put(20, 6); await wait(1500);
+      let by = ''; { const m0 = vsMayMove; vsMayMove = (v, P, o) => { const h = m0(v, P, o); if (h) by = `${state.moodTitle}: ${h.name || h.id || ''} ${h.by && h.by.o ? solidPathOf(h.by.o) : ''} ${h.by && h.by.b ? h.by.b.map(q => q.toFixed(2)).join(' ') : ''} at ${P.x.toFixed(2)} ${P.z.toFixed(2)} ${P.rotY.toFixed(3)}`; return h; }; }
+      // (how far his hands are from what he holds, once they are on it: over 20 cm is said)
+      const far = {}; let held = 0, was = null; { const Q = new THREE.Vector3(), d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; };
+        keloEveryFrame(() => { const fn = keloReach.fn; if (!lineBusy || state.riding || !fn || fn !== was || Math.min(keloIK.reachWL, keloIK.reachWR) < 0.98) { was = fn; held = 0; return; } if (++held < 15) return; const T = fn(); if (!T || !T.l || !T.r) return;
+          const a = keloLeftHand, b = keloRightHand, g = Math.min(Math.max(d(a, T.l), d(b, T.r)), Math.max(d(a, T.r), d(b, T.l))); if (g > (far[state.moodTitle] || 0)) far[state.moodTitle] = g; }); }
+      const hands = () => { const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m`); return L.length ? 'HANDS OFF: ' + L.join('; ') : true; };
+      for (let n = 0; n < 4; n++) { await lineBringIn(); if (lineStep(key) === 'placed' && lineTruckAt().at === 'park') return hands(); await idle(); } return `NOT REACHED: ${lineStep(key)}, the truck ${JSON.stringify(lineTruckAt())}, held by ${by}`; },
+    // a heavy machine from the order (wallet, papers in the post) to its place and the kit home; only the waits are cut short (js/electronicsheavytrip.js)
+    heavy: async (key, from) => { const far = {}, many = {}, at = {}; let held = 0, was = null, by = ''; const Q = new THREE.Vector3();
+      keloEveryFrame(() => { const fn = keloReach.fn, T = lineBusy && fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return;
+        const d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }, g = Math.max(T.l ? d(keloLeftHand, T.l) : 0, T.r ? d(keloRightHand, T.r) : 0); const w = `${state.moodTitle} (${indoorTrip.crouchTarget > 0.1 ? 'bent' : hvyHook ? 'walking' : indoorTrip.path ? 'rolling' : 'standing'}${T.l && T.r ? '' : ', one hand'})`; if (g > 0.2) many[w] = (many[w] || 0) + 1; if (g > (far[w] || 0)) { far[w] = g; const R = [T.l && keloGroup.worldToLocal(T.l.clone()), T.r && keloGroup.worldToLocal(T.r.clone())].filter(Boolean); at[w] = R.map(q => q.toArray().map(c => (c / 1.6).toFixed(2)).join(' ')).join(' / '); } });
+      lineNewGame(); LINE_ORDER.forEach(k => { if (LINE_ORDER.indexOf(k) < LINE_ORDER.indexOf(key)) lineRecord()[k] = { at: 'placed' }; }); LINE_ORDER.forEach(k => { if (k !== 'reflow' || key === 'reflow') if (!linePlaced(k)) wsDropModel(k); }); buildWorkshop3D(); await wait(1500); put(20, 6);
+      if (from) { const u = { l: { f: 'under' }, r: { f: 'under' } }, pads = { l: 'pads', r: 'pads' }, U = HVY_TRIP[key].up, w = lineWay(key), e = w[w.length - 1], tug = z => ({ f: 'lift', x: U.x, z: hvyTugAt(key, U).z - z, h: Math.PI });
+        Object.assign(lineRecord(), {
+        skated: { [key]: { at: 'hangar', m: { f: 1, ...HVY_DOWN, ...pads } }, kit: { ...u } },
+        platform: { [key]: { at: 'lift', m: { f: 'lift', ...U, ...pads } }, kit: { ...u, jack: { f: 'tug' }, tug: tug(0) } },
+        place: { [key]: { at: 'up', m: { f: 2, ...e, ...pads, s: w.length - 1 } }, kit: { ...u, jack: { f: 'tug' }, tug: tug(1.55) } },
+        kithome: { [key]: { at: 'placed' }, kit: { l: { f: 'lift', x: 4.972, z: 0.51, h: 0, q: 0.145 }, r: { f: 'lift', x: 6.028, z: 0.51, h: 0, q: 0.145 }, jack: { f: 'tug' }, tug: { f: 'lift', x: 7.25, z: 5.3, h: Math.PI } } } }[from]); hvyDrop(); hvyShow(); }   // (as after a reload there)
+      else {
+      walletEarn(LINE_BUY[key].usd + 50, 'workshop', 'check'); const w0 = walletBalance(); if (!lineOrder()) return 'not ordered'; lineRecord()[key].due = 0; await wait(200); lineTick(); const M = state.mailbox.find(q => q.id === lineRecord()[key].mail); if (!M) return 'no papers';
+      await openParcel(M); if (lineStep(key) !== 'hangar') return 'not set down: ' + state.speechBubble; if (w0 - walletBalance() !== LINE_BUY[key].usd) return 'not paid';
+      }
+      const e0 = console.warn; console.warn = (...q) => { by += ' WARN ' + q.map(String).join(' ').slice(0, 200); e0(...q); }; const t = [], n0 = hvyNextStep; hvyNextStep = async c => { const g = Date.now(); try { return await n0(c); } catch (e) { by += ` THREW in ${state.moodTitle}: ${String(e && e.message || e).slice(0, 160)} at ${JSON.stringify(hvyHere())}`; throw e; } finally { t.push(`${state.moodTitle} ${Math.round((Date.now() - g) / 1000)} s`); } };
+      for (let n = 0; n < 2; n++) { if ((await Promise.race([lineBringIn(), wait(from ? 700000 : 1000000).then(() => 'STUCK')])) === 'STUCK') { by += ` STUCK in ${state.moodTitle} at ${JSON.stringify(hvyHere())} path ${JSON.stringify(indoorTrip.path)}`; break; } if (lineStep(key) === 'placed' && !hvyKitOut()) break; await idle(); }
+      console.log('STEPS ' + t.join('; ')); const L = Object.entries(far).filter(q => q[1] > 0.2).map(q => `${q[0]} ${q[1].toFixed(2)} m, ${many[q[0]]} frames, wanted at ${at[q[0]]}`); if (lineStep(key) !== 'placed' || hvyKitOut()) return `NOT REACHED ${JSON.stringify(lineRecord())}${by} STEPS ${t.join('; ')} HANDS ${L.join('; ')}`; return L.length ? 'HANDS OFF: ' + L.join('; ') + ' STEPS ' + t.join('; ') : true; },
+    // a heavy machine on its skates and off again (js/electronicsheavy.js). STAGED: it and the kit are put there, the trip is not written yet
+    skates: async key => { const far = {}, seen = {}; let step = '', held = 0, was = null, end = null; const Q = new THREE.Vector3(), P = new THREE.Vector3();
+      keloEveryFrame(() => { const fn = keloReach.fn; const T = fn && fn(), W = T ? Math.min(T.l ? keloIK.reachWL : 1, T.r ? keloIK.reachWR : 1) : 0; if (!T || fn !== was || W < 0.98) { was = fn; held = 0; return; } if (++held < 15) return; seen[step] = (seen[step] || 0) + 1;
+        const d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }, g = Math.max(T.l ? d(keloLeftHand, T.l) : 0, T.r ? d(keloRightHand, T.r) : 0); if (g > (far[step] || 0)) far[step] = g; });
+      put(WORKSHOP_SITE.x + 0.3, WORKSHOP_SITE.z + 9.3); await wshGlb('machine-mover').promise;
+      await goIntoWorkshop({ title: 'Skates', stops: [{ floor: 1, stand: null, act: async ctx => { const rig = hvyRig(key, { ...HVY_DOWN }, { l: 'feet', r: 'feet' }); try { for (const [s, into] of [['l', true], ['r', true], ['r', false], ['l', false]]) { step = s + (into ? ' in' : ' out'); await hvySide(ctx, rig, s, into); } end = rig.on; } finally { hvyRigDrop(rig); } return true; } }] });
+      const all = Object.entries(far).map(q => `${q[0]} ${(q[1] * 100).toFixed(0)} cm`).join(', '); return end && end.l === 'feet' && Object.values(far).every(g => g <= 0.2) && Object.values(seen).filter(n => n > 200).length === 4 ? true : `NOT GOOD at ${step}, hands ${all}, frames held ${JSON.stringify(seen)}`; },
+    // (what runs by itself is done, and he goes back for it)
+    collect: async () => { wsCycleTick = () => {}; const rec = workshopState().cycles[0]; if (!rec) return 'nothing runs'; rec.startAt = Date.now() - rec.durMs - 1000; wsCycleLive.delete(rec.id); let r = false; for (let k = 0; k < 60 && r === false; k++) { r = await wsCollectCycle(rec); if (r === false) await wait(500); } return r === 'running' || r; },
     job: key => { const w = workshopState(), def = WORKSHOP_MACHINES[key]; w.kept = w.kept || {}; w.known[def.learnAs || key] = w.known[key] = { at: Date.now(), from: [] }; for (const k of jobNeeds(def, {})) { const q = WORKSHOP_SUPPLIES[k]; if (q && !supplyOwned(k)) { state.toolInventory.push(q.ask); w.kept[q.ask.toLowerCase()] = 1; } } return runMachineJob(key, {}); },
   };
   if (!indoorTrip.active) seat(v);
@@ -41,7 +78,8 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
   const quiet = async () => { await free(); for (let i = 0; i < 900 && (indoorTrip.active || forkliftBusy); i++) await wait(200); v.charge = Math.max(60, v.charge); await wait(300); };
   for (const [k, ...a] of arg.jobs) { await quiet(); const says = [], cw = console.warn; console.warn = (...q) => { says.push('WARN ' + q.map(String).join(' ').slice(0, 160)); cw(...q); }; const h = { fn: () => { const t = state.moodTitle + ' | ' + String(state.speechBubble || '').slice(0, 220); if (says[says.length - 1] !== t) says.push(t); } }; keloFrameHooks.push(h);
     await step([k, ...a].join(' '), () => byHim(async () => { let r; for (let n = 0; n < 4; n++) { r = await Promise.race([J[k](...a), wait(1000000).then(() => 'TIME')]); if (r !== false) break; says.push('REFUSED ' + [state.isBusy, state.isPracticing, state.isBuilding, forkliftBusy].map(Number).join('')); await idle(); } if (r === true) {   // (done is done when the truck stands on its charger again: the jobs themselves say true before that)
-        await idle(); const f = theForklift(), m = f && vehicleMeshes[f.id], C = FORKLIFT_CHARGER.park, d = m ? Math.hypot(m.position.x - C.x, m.position.z - C.z) : 0;
+        await idle(); for (let i = 0; i < 4000 && k === 'mega' && !(theForklift().plugged && keloIsFree()); i++) await wait(200);   // (he brings it home when he is free, js/forklift.js forkliftHomeSoon)
+        const f = theForklift(), m = f && vehicleMeshes[f.id], C = FORKLIFT_CHARGER.park, d = m ? Math.hypot(m.position.x - C.x, m.position.z - C.z) : 0;
         if (d > 1) r = `NOT REACHED: the forklift stands ${d.toFixed(1)} u from its charger, at ${m.position.x.toFixed(1)}, ${m.position.z.toFixed(1)}`; }
       const H = typeof lsHeld !== 'undefined' && lsHeld.n ? ' HELD ' + lsHeld.log.splice(0).join(' ; ') : ''; if (H) lsHeld.n = 0; return r === true ? (H ? 'true' + H : true) : r + H + ' <- ' + lost.splice(0).slice(-3).join(' ; ') + ' :: ' + says.slice(-(arg.says || 6)).join(' / '); }), 1500000); keloFrameHooks.splice(keloFrameHooks.indexOf(h), 1); console.warn = cw; }
   void S;
@@ -49,6 +87,14 @@ const play = async ({ step, arg, wait, free, own: byHim, S: S0 }) => {
 const HYD = 'A cast iron fire hydrant', GAS = 'A cylinder of argon gas', STOCK = 'A bundle of steel bar stock', WRAP = 'A roll of bale net wrap';
 const P = {
   l1: [['store'], ['store']], l2: [['up3']], l3: [['pd', 'E3'], ['down', 'E3']], l4: [['casting'], ['gone'], ['job', 'taurus']], l5: [['sheet'], ['bed']], l6: [['crate']], l7: [['haul']], l8: [['north']], l9: [['bay']],
+  l21: [['skates', 'reflow']], l22: [['skates', 'pnp']], l23: [['skates', 'paste']],
+  l24: [['heavy', 'reflow']],
+  // (the same from a save: both pairs under it, on the platform with the tug, at its place on its skates, the kit still on the platform)
+  l25: [['heavy', 'reflow', 'skated']], l26: [['heavy', 'reflow', 'platform']], l27: [['heavy', 'reflow', 'place']], l28: [['heavy', 'reflow', 'kithome']],
+  l29: [['heavy', 'pnp']], l30: [['heavy', 'pnp', 'skated']], l31: [['heavy', 'pnp', 'platform']], l32: [['heavy', 'pnp', 'place']],
+  l33: [['heavy', 'paste']], l34: [['heavy', 'paste', 'skated']], l35: [['heavy', 'paste', 'platform']], l36: [['heavy', 'paste', 'place']],
+  l37: [['job', 'pcbline'], ['collect']],
+  l18: [['line', 'pcbmill']], l19: [['line', 'aoi']], l20: [['line', 'laser']],
   l10: [['weldpallet'], ['weld']], l16: [['weld']], l17: [['job', 'taurus']], l11: [['home', HYD], ['bring', HYD, 34, 2], ['home', WRAP]], l12: [['home', GAS], ['bring', GAS, 6, -14], ['home', STOCK]], l13: [['mega', 'observatory']], l14: [['mega', 'lighthouse']], l15: [['pd', 'A1'], ['pd', 'R1']]
 };
-module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs }, extra: true, game: 4000 }]));
+module.exports = Object.fromEntries(Object.entries(P).map(([k, jobs]) => [k, { play, arg: { jobs, quick: Boolean(process.env.QUICK) }, extra: true, game: 4000 }]));

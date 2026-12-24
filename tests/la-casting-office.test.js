@@ -55,7 +55,7 @@ describe('the casting office: real furniture, and his sides', () => {
   });
   it('he unpins his own notice, keeps it, and lays it on the casting table himself', () => {
     const au = src.slice(src.indexOf('async function laAudition'), src.indexOf('// Costume and make-up: in the chair'));
-    assert.ok(/setCarriedObject\(sides, 0, \{ from: note\.holder \}\)/.test(au), 'taken off the board through his hands');
+    assert.ok(/await laTake\(sides, pin, \{ back: true, put: \(\) => \{ note\.holder\.visible = false; \} \}\)/.test(au), 'up to the board, and taken off it through his hands (js/latrip.js laTake)');
     assert.ok(/setCarriedObject\(null, 0, \{ to, parent: oi, placed/.test(au), 'laid on the table');
     assert.ok(/laNoticesTidy\(W\)/.test(au) && /N\.left\.notice\.holder\.visible = true/.test(src), 'back on the board next time');
     assert.ok(!/intChairLA\(oi/.test(src), 'no procedural chairs left in the offices');

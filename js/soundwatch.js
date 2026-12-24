@@ -143,7 +143,7 @@ function sndHandsFrame() {
 const sndStep = { kind: null, key: '', title: '' };
 const SND_STEP_TITLES = [
   [/flood coolant|^Milling (?!the traces)|^Tool change/, 'mill'], [/^Milling the traces/, 'router'], [/^Routing/, 'router'], [/vacuum table|down to a vacuum|with argon|under helium/, 'pump'],
-  [/MIG weld|Plasma cutting/i, 'arc'], [/^Laser cutting/, 'laser'], [/impact wrench/, 'impact'], [/the compressor/, 'compressor'], [/inflating/, 'blastair'],
+  [/MIG weld|Plasma cutting/i, 'arc'], [/^Laser cutting/, 'laser'], [/^Sawing it off/, 'sawblade'], [/impact wrench/, 'impact'], [/the compressor/, 'compressor'], [/inflating/, 'blastair'],
   [/brake rotors|^Truing|^Turning the bowl|while it spins/, 'lathe'], [/on the balancer/, 'lathe'], [/tire changer|old tire/, 'hydraulic'], [/^Raising the/, 'hydraulic'],
   [/^Washing/, 'water'], [/^Homing|^Parking the gantry|^Placing the components|^Printing|^Jetting|^Binder jetting|^Gluing and cutting|AOI/, 'servo'],
   [/^Sintering|^Laser-melting|^Fusing|^EBM|^Depositing|^Curing|cool down/, 'fan'], [/^Preheating|^Reflow|solder wave|^Annealing|^Reheating|^Gathering|^Stress-relief/, 'furnace'],

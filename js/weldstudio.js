@@ -268,10 +268,38 @@ function buildWeldingStudio3D() {
 
 // Every frame: the shop lights follow the daylight; the arc flare flickers while the arc light is on.
 // This runs after his pose is final for the frame, so the welding rig (js/welding.js) updates here too.
+// What of the welding bay fades together in Follow (js/followcam.js fcamFadeThing). Its parts hang in a few flat groups, so they are told apart by where they are,
+// studio-local [x0, x1, y1, z0, z1]: the table with vise, tools, torch and work never fades, he works there; the welder's cart goes with bottle, regulator and hoses
+const WELD_FADE = { table: [-1.35, 1.32, 2.6, -0.95, 0.95], cart: [1.32, 2.3, 3.0, -1.1, 0.95] };
+function weldFadeThing(o) {
+      if (!weldStudio) return null;
+      const G = [weldStudio.group, typeof weldRig !== 'undefined' ? weldRig.group : null, typeof benchWorkpiece !== 'undefined' ? benchWorkpiece : null];
+      let crane = null, mine = false;
+      for (let p = o; p; p = p.parent) { if (/^weldGlove/.test(p.name)) return []; if (p.name === 'weldCrane') crane = p; if (G.includes(p)) mine = true; }
+      if (crane) return fcamFadeAll([crane]);
+      const cables = typeof weldRig !== 'undefined' ? Object.values(weldRig.cables || {}).map(c => c.mesh) : [], b = new THREE.Box3(), c = new THREE.Vector3();
+      if (!mine) return null;
+      const at = q => { b.setFromObject(q).getCenter(c); c.x -= WELD_STUDIO.x; c.y -= weldStudio.gy; c.z -= WELD_STUDIO.z; return n => c.x > n[0] && c.x < n[1] && c.y > 0.08 && c.y < n[2] && c.z > n[3] && c.z < n[4]; };
+      const cart = q => cables.includes(q) || at(q)(WELD_FADE.cart);
+      if (cart(o)) return fcamFadeAll(G.filter((g, i) => g && !G.slice(0, i).includes(g)), cart);
+      return at(o)(WELD_FADE.table) ? [] : null;
+    }
+
 function updateWeldingStudio(t) {
       if (!weldStudio) return;
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0;
-      weldStudio.shopLight.intensity = (0.4 + 1.6 * dark) * KELO_LIGHTING.lamps.weldShop;
-      weldStudio.glow.emissiveIntensity = 0.4 + 1.4 * dark;
+      // (someone works at the bench: its lamps are full on, by day too, BUG-333; they come up and go down over about a second)
+      const here = typeof weldRig !== 'undefined' && weldRig.active || typeof keloGroup !== 'undefined' && keloGroup && state.isPracticing && Math.hypot(keloGroup.position.x - WELD_STUDIO.x, keloGroup.position.z - WELD_STUDIO.z) < 3 && Math.abs(keloGroup.position.y - weldStudio.gy) < 1.5;
+      const step = Math.max(0, Math.min(0.1, t - (weldStudio.litAt === undefined ? t : weldStudio.litAt))); weldStudio.litAt = t;
+      weldStudio.lit = Math.max(0, Math.min(1, (weldStudio.lit || 0) + (here ? step : -step) / 1.2));
+      const on = Math.max(dark, weldStudio.lit);
+      // (at the hook of his hood, at the bay's east end, he stood in his own shadow, black before a black hood: the one lamp goes along with him, eased)
+      const hx = typeof keloGroup !== 'undefined' && keloGroup ? (keloGroup.position.x - WELD_STUDIO.x - 1.6) / 1.1 : 0, hk = weldStudio.lit > 0 ? Math.max(0, Math.min(1, hx)) : 0;
+      weldStudio.lampAt = (weldStudio.lampAt || 0) + (hk - (weldStudio.lampAt || 0)) * (1 - Math.exp(-2.5 * step)); const la = weldStudio.lampAt;
+      weldStudio.shopLight.position.set(0.5 + 3.5 * la, 2.35 + 0.85 * la, -0.9 + 0.4 * la);
+      // (as bright in the picture in the evening as by day while he works there: the exposure is higher then, and the arc is to be the brightest thing)
+      const ex = typeof weldExposure === 'function' ? Math.max(0.6, weldExposure()) : 0.6;
+      weldStudio.shopLight.intensity = (0.4 + 1.6 * on) * KELO_LIGHTING.lamps.weldShop * (1 - weldStudio.lit * (1 - 0.6 / ex));
+      weldStudio.glow.emissiveIntensity = 0.4 + 1.4 * on;
       if (typeof updateWeldingRigAfterPose === 'function') updateWeldingRigAfterPose(t);   // (his rig, and the arc: js/welding.js, js/weldlook.js)
     }

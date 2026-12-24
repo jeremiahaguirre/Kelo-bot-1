@@ -24,17 +24,92 @@ function hallRunwayRise(lx, lz) {
       const x = Math.abs(lx - d.at.x), z = lz - d.at.z;
       return x > R.half || z < -R.end || z >= R.foot ? 0 : R.up * Math.min(1, (R.foot - z) / (R.foot - R.end));
     }
+// The two hangars the same (BUG-274: vehicles, trailers and his airplane stood 7.5 cm in their slabs): the floor's top inside, a slope in each doorway
+// (drawn: js/workshopnorth.js hangarSill), and the top of the Workshop hangar's apron. The height there, or null
+const HANGAR_SILL = 1.1, HANGAR_FLOOR = 0.12;
+function hangarStandAt(x, z) {
+      if (x < 5 || x > 65 || z > 12 || z < -150 || typeof WORKSHOP_HANGAR === 'undefined') return null;
+      if (z > -30) {
+        const H = WORKSHOP_HANGAR, dz = Math.abs(z - H.z) - H.d / 2;
+        if (dz <= 0) return Math.abs(x - H.x) <= H.w / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR : null;
+        const slab = workshopSlabTopAt(x, z), R = H.rearDoor;
+        if (z < H.z && dz < HANGAR_SILL && R && Math.abs(x - H.x - R.x) <= R.w / 2) return WORKSHOP_PAD_Y + HANGAR_FLOOR + (slab === null ? -HANGAR_FLOOR : slab - WORKSHOP_PAD_Y - HANGAR_FLOOR) * dz / HANGAR_SILL;
+        return slab;
+      }
+      if (z > -100 || typeof NORTH_HANGAR === 'undefined') return workshopSlabTopAt(x, z);
+      const H = NORTH_HANGAR, dz = Math.abs(z - H.z) - H.d / 2, dx = Math.abs(x - H.x);
+      if (dz <= 0) return dx <= H.w / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR : null;
+      return dz < HANGAR_SILL && dx <= (z < H.z ? H.door.w : H.backDoor) / 2 ? WORKSHOP_PAD_Y + HANGAR_FLOOR * (1 - dz / HANGAR_SILL) : null;
+    }
 if (typeof getIslandGroundHeight === 'function') {
   const hallBaseGround = getIslandGroundHeight;
-  getIslandGroundHeight = function (x, z) { const rise = hallFloorRise(x, z), y = hallBaseGround(x, z); return rise > 0 ? Math.max(y, WORKSHOP_PAD_Y + rise) : y; };
+  getIslandGroundHeight = function (x, z, fromY) {   // (fromY goes on: under the rail bridge it counts)
+    const rise = hallFloorRise(x, z), y = hallBaseGround(x, z, fromY);
+    if (rise > 0) return Math.max(y, WORKSHOP_PAD_Y + rise);
+    const stand = hangarStandAt(x, z); return stand !== null && stand > y ? stand : y;
+  };
 }
 function hallRampsDraw() {
       const g = wnBuilt.hall, G = GARAGE_HALL, a = Math.atan2(HALL_FLOOR_Y, HALL_RAMP);
       if (!g || g.userData.ramps) return;
       g.userData.ramps = mmGroup(g, 0, 0, 0);
-      const ramp = (x, s) => { const r = mmBox(g.userData.ramps, G.door.w - 0.2, 0.02, HALL_RAMP / Math.cos(a), 'steel', x, 0, 0); r.position.set(x, HALL_FLOOR_Y / 2 - 0.01, s * (G.d / 2 + HALL_RAMP / 2)); r.rotation.x = s * a; };
+      const ramp = (x, s) => { const r = mmBox(g.userData.ramps, G.door.w - 0.2, 0.02, HALL_RAMP / Math.cos(a), 'duct', x, 0, 0); r.position.set(x, HALL_FLOOR_Y / 2 - 0.01, s * (G.d / 2 + HALL_RAMP / 2)); r.rotation.x = s * a; };
       GARAGE_HALL_BAYS.forEach(b => { ramp(b.x, 1); if (b.back) ramp(b.x, -1); });
     }
+
+// --- The hall's light: nine round LED high bays (tools/blender/workshop/highbay.py) on chains under the three inner roof beams, over the lines
+// between the bays, and one real light. It is the north building's lamp (js/workshopnorth.js wnLampAt; he is never in both), so the hall costs no
+// light of its own: over him while he works here, or over whoever looks round in here, as strong as it is dark outside.
+const HALL_LAMPS = { x: [-7.85, 0, 7.85], z: [-8.4, 0, 8.4], beam: 8.95 };
+const HALL_LAMP = { y: 7.4, intensity: 62, distance: 23, side: 7, end: 6, lag: 0.55 };
+const hallLit = { on: false, k: 0, x: 0, z: 0, ran: null, t: 0 };
+function hallLampsBuild(g) {
+      const at = HALL_LAMPS.x.flatMap(x => HALL_LAMPS.z.map(z => [x, z])), lamps = mmGroup(g, 0, 0, 0);
+      lamps.name = 'hall lamps'; lamps.userData.wholeParts = true;
+      g.userData.lamps = lamps;
+      // (a matt lens of their own: the real light passes close by them and made a star on the shared one)
+      const lens = wnLightMat.clone(); lens.roughness = 1; lens.metalness = 0;
+      if (typeof wsLights !== 'undefined') wsLights.push({ mesh: { material: lens } });
+      const rec = garageGlb('highbay.glb');
+      rec.promise.then(src => {
+        if (!src) { at.forEach(([x, z]) => { mmCyl(lamps, 0.01, 0.48, 'steel', x, HALL_LAMPS.beam - 0.24, z); mmCyl(lamps, 0.26, 0.2, 'black', x, HALL_LAMPS.beam - 0.6, z); mmCyl(lamps, 0.23, 0.02, lens, x, HALL_LAMPS.beam - 0.71, z); }); return; }
+        src.updateMatrixWorld(true);
+        src.traverse(o => {
+          if (!o.isMesh) return;
+          const list = at.map(([x, z]) => ({ g: o.geometry.clone().applyMatrix4(o.matrixWorld).scale(WOOD_U, WOOD_U, WOOD_U).translate(x, HALL_LAMPS.beam, z) }));
+          const q = new THREE.Mesh(mlJoined(list), o.material.name === 'lamp_lens' ? lens : woodGlbMat(o.material));
+          q.castShadow = false; q.receiveShadow = false; lamps.add(q);
+        });
+      });
+      return lamps;
+    }
+// Where someone is in the hall: him, or the camera when he is not
+function hallLitAt() {
+      const G = GARAGE_HALL, inIt = p => p && Math.abs(p.x - G.x) < G.w / 2 && Math.abs(p.z - G.z) < G.d / 2;
+      const p = hallTrip.active && indoorTrip.active ? indoorTrip.pos : state.botPos;
+      if (inIt(p)) return p;
+      return camera && camera.position.y < WORKSHOP_PAD_Y + G.h && inIt(camera.position) ? camera.position : null;
+    }
+function hallLampFrame() {
+      const n = wnBuilt.north, lamp = n && n.userData.lamp, H = hallLit;
+      if (!lamp || !wnBuilt.hall) return;
+      const others = wnJobTrip.active || wnForkliftLit || (typeof shopVisit !== 'undefined' && shopVisit.on && shopVisit.cutBld === 'north'), C = KELO_LIGHTING.lamps.workshopBay;
+      const p = others ? null : hallLitAt(), dark = p && typeof skyDarkness === 'function' ? smoothstep((skyDarkness() - 0.1) / 0.6) : 0;
+      if (!H.on) {
+        if (!(dark > 0)) return;
+        Object.assign(H, { on: true, k: 0, ran: keloClock(), t: 0, x: p.x, z: p.z });
+        lamp.distance = HALL_LAMP.distance;
+      }
+      if (others) { H.on = false; lamp.distance = C.distance; return; }   // (it is wanted over there: they have set it already)
+      const ran = H.ran(), dt = (ran - H.t) / 1000; H.t = ran;
+      H.k += Math.max(-dt / 0.6, Math.min(dt / 0.6, dark - H.k));
+      if (p) { const e = 1 - Math.exp(-dt / HALL_LAMP.lag); H.x += (p.x - H.x) * e; H.z += (p.z - H.z) * e; }
+      if (!p && H.k < 0.01) { H.on = false; lamp.intensity = 0; lamp.distance = C.distance; return; }
+      const G = GARAGE_HALL, c = (v, m) => Math.max(-m, Math.min(m, v));
+      lamp.position.set(G.x + c(H.x - G.x, G.w / 2 - HALL_LAMP.side) - n.position.x, HALL_LAMP.y, G.z + c(H.z - G.z, G.d / 2 - HALL_LAMP.end) - n.position.z);
+      lamp.intensity = HALL_LAMP.intensity * H.k * (state.roofCutaway ? 0.68 : 1);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(hallLampFrame);
 
 // Models for the machines: Blender, metres, tools/blender/workshop/garage.py. Moving parts are named nodes.
 function garageGlb(file) { return typeof woodGlb === 'function' ? woodGlb(file) : { scene: null, failed: true, promise: Promise.resolve(null) }; }
@@ -60,6 +135,7 @@ function hallMachineModel(key) {
       m.userData.machineKey = key;
       room.add(m);
       hallModels[key] = m;
+      if (typeof machineLook === 'function') { try { machineLook(m, key, def); } catch (e) { console.warn('machine look', key, e); } }   // (js/machinelooks.js)
       // (an engine out of its truck in an unfinished job hangs on the hoist, a reloaded game too)
       if (key === 'hoist' && m.userData.engine && (state.vehicles || []).some(v => v.engineOut)) { m.userData.engine.visible = true; hallHoistPose(m.userData, HOIST_BOOM.bay); }
       return m;
@@ -92,10 +168,52 @@ function hallColumnsRoll(k, parts = wnBuilt.hall && wnBuilt.hall.userData.parts)
       const ease = q => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); }, ez = ease(k * 1.8), ex = ease((k - 0.45) / 0.55), lift = HALL_LIFT_BAY;
       parts.stands.forEach((c, i) => { const [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i]; c.position.x = lift.x + x0 + (x1 - x0) * ex; c.position.z = z0 + (z1 - z0) * ez; });
     }
-function hallColumnsIn() { const u = wnBuilt.hall && wnBuilt.hall.userData.parts; return Boolean(u && u.rolled > 0.5); }
+let hallRolling = null;   // (the thing he is rolling now: not in his own way)
+// One of them as a thing he rolls (js/oilchange.js oilRoll): its bar on the outer side, he behind it, facing the bay. Pushed to the machine's
+// wheels, and drawn back out again. They ran there by themselves while he stood and watched (BUG-406)
+const HALL_COLUMN_BAR = 0.95;
+function hallColumnRoller(i) {
+      const c = wnBuilt.hall.userData.parts.stands[i], s = Math.sign(HALL_COLUMNS[i][0]), grip = c.userData.grip, h = s * Math.PI / 2;
+      return { g: grip, x: c.position.x, z: c.position.z, h, len: HALL_COLUMN_BAR, half: 0.6, gy: 1.1, free: true, column: i, put(p) { this.x = p.x; this.z = p.z; c.position.x = p.x; c.position.z = p.z; c.updateMatrixWorld(true); } };
+    }
+// Where column i goes: along the lane first, then in to the wheel; out the same way back
+function hallColumnPts(i, wheels) {
+      const L = HALL_LIFT_BAY.x, [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i], bend = Math.abs(z1 - z0) > 0.05 ? [{ x: L + x0, z: z1 }] : [];
+      return wheels ? [...bend, { x: L + x1, z: z1 }] : [...bend, { x: L + x0, z: z0 }];
+    }
+// All four, those on his side first, round the machine to the others and back to where he stood. False: he was called away
+async function hallColumnsPush(ctx, wheels) {
+      const parts = wnBuilt.hall && wnBuilt.hall.userData.parts;
+      if (!parts || !parts.stands) return false;
+      const start = hallHere(ctx.site), west = start.x < HALL_LIFT_BAY.x, near = [...(west ? [0, 2] : [1, 3])].sort((a, b) => Math.abs(HALL_COLUMNS[a][1] - start.z) - Math.abs(HALL_COLUMNS[b][1] - start.z)), last = near[1];
+      const order = [...near, ...(west ? [1, 3] : [0, 2]).sort((a, b) => Math.abs(HALL_COLUMNS[a][1] - HALL_COLUMNS[last][1]) - Math.abs(HALL_COLUMNS[b][1] - HALL_COLUMNS[last][1]))];
+      let n = 0;
+      for (const i of order) {
+        const R = hallColumnRoller(i), pts = hallColumnPts(i, wheels), end = pts[pts.length - 1];
+        if (Math.hypot(R.x - end.x, R.z - end.z) > 0.05) {
+          const poses = []; let a = { x: R.x, z: R.z };
+          for (const q of pts) { const m = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.z - a.z) / 0.08)); for (let k = poses.length ? 1 : 0; k <= m; k++) poses.push({ x: a.x + (q.x - a.x) * k / m, z: a.z + (q.z - a.z) * k / m, h: R.h }); a = q; }
+          const him = oilHimAt(R);
+          await ctx.walk(him.x + Math.sign(HALL_COLUMNS[i][0]) * 0.3, him.z);
+          if (!(await oilRoll(ctx, R, poses, wheels ? `Rolling column lift ${n + 1} of 4 to the wheels` : `Rolling column lift ${n + 1} of 4 back`, n ? null : wheels ? 'On their own casters, one at a time. A fork under every tyre, then all four paired to the console.' : null))) return false;
+        }
+        n++; parts.rolled = wheels ? n / 4 : 1 - n / 4;
+      }
+      await ctx.walk(start.x, start.z);
+      return indoorTrip.active;
+    }
+// (a job he broke off: he is on his way out, from where each of them stands)
+async function hallColumnsClear() {
+      const parts = wnBuilt.hall.userData.parts, from = parts.stands.map(c => ({ x: c.position.x, z: c.position.z }));
+      await wnAnimate(1500, k => { parts.stands.forEach((c, i) => { const [x0, z0] = HALL_COLUMNS_OUT[i], e = k * k * (3 - 2 * k); c.position.x = from[i].x + (HALL_LIFT_BAY.x + x0 - from[i].x) * e; c.position.z = from[i].z + (z0 - from[i].z) * e; }); });
+      hallColumnsRoll(0);
+    }
+// Are they (or some of them) at the wheels
+function hallColumnsIn() { const u = wnBuilt.hall && wnBuilt.hall.userData.parts; return Boolean(u && u.rolled > 0); }
 function hallFixedCircles() {
       const lift = HALL_LIFT_BAY, backZ = -GARAGE_HALL.d / 2 + 0.9;
-      return [...(hallColumnsIn() ? HALL_COLUMNS : HALL_COLUMNS_OUT).map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
+      const S = wnBuilt.hall && wnBuilt.hall.userData.parts && wnBuilt.hall.userData.parts.stands, on = hallRolling && hallRolling.column;
+      return [...HALL_COLUMNS_OUT.map(([dx, dz], i) => ({ x: (S ? S[i].position.x : lift.x + dx) + Math.sign(dx) * 0.45, z: S ? S[i].position.z : dz, r: 0.45 })).filter((c, i) => i !== on),
         { ...HALL_CONSOLE },
         ...oilCircles(), ...hallBenchCircles(),
         { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
@@ -482,7 +600,7 @@ async function runGarageHallVisit(plan) {
           // Back into the cab, out of the bay backwards, and home
           try {
             wnTrip.lift = null;
-            if (hallColumnsIn()) await wnAnimate(1500, k => hallColumnsRoll(1 - k));   // (a job he broke off)
+            if (hallColumnsIn()) await hallColumnsClear();   // (a job he broke off)
             if (state.riding === v.id || (await wnBoard(v)) || ((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) {
               if (lift === 'floor') { if (service === 'hydraulics' && results.length && results.every(r => r !== false)) await trackBleed(v); await trackPoseGo(v, 'travel'); }
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), len = L ? Math.max(L.x, L.z) : 0, G = GARAGE_HALL;
@@ -588,7 +706,7 @@ function garageMigrateSave() {
 // (called once the save is loaded: js/main.js)
 
 // Their Blender materials as the Workshop's finishes (js/machinemodels.js mmMat)
-if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'chrome', rubber: 'tire', screen: 'screen' });
+if (typeof WOOD_GLB_MATS !== 'undefined') Object.assign(WOOD_GLB_MATS, { shop_blue: 'blue', shop_red: 'red', shop_grey: 'grey', shop_dark: 'dark', shop_yellow: 'yellow', chrome: 'groundSteel', rubber: 'tire', screen: 'screen' });
 // The models load with the page; footprints, posts and stands come from the loaded models
 if (typeof window !== 'undefined' && typeof document !== 'undefined') garageHallMachineKeys().forEach(def => {
   if (!def.file) return;

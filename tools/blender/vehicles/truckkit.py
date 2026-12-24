@@ -28,7 +28,7 @@ def dual(r=.52, w=.27, gap=.32, rr=None, m='alu', side=1, seg=16, bars=16, nuts=
 
 def door_side(K, handle='chrome'):
     """One door, its outside to +z at K.ZW, in the cab's own x and y: panel, window frame with its glass, mirror-black seal, handle low on it
-    (worked from the ground, as on a real high cab), inside trim, a pull at the sill .77 m from the hinge (js/cabdoors.js has both marks)."""
+    (worked from the ground, as on a real high cab), inside trim, a pull at the sill .77 m from the hinge (js/cabdoors.js has both marks; HANDLE, PULL: a truck's own x for them)."""
     xa, xb, z, t, top = K.X0 + .11, K.X1 - .035, K.ZW, .05, K.ROOF - .02; q = lambda y: xb - K.S*(y - K.BELT)/(K.ROOF - K.BELT)
     prism([(xa, K.FL-.07), (xb-.03, K.FL-.07), (xb, K.FL+.02), (xb, K.BELT), (xa, K.BELT)], z-t, z, K.paint, b=.012)
     prism([(xa+.05, K.BELT-.20), (xb-.05, K.BELT-.20), (xb-.05, K.BELT-.155), (xa+.05, K.BELT-.155)], z-.003, z+.007, K.paint, b=0)      # the pressed line
@@ -38,10 +38,10 @@ def door_side(K, handle='chrome'):
     box(xa+.05, xb-.05, K.BELT-.004, K.BELT+.012, z-.034, z-.002, 'black', 0)
     low = getattr(K, 'SKIRT', 0)      # (a high cab's door comes down over the top step, its handle on that part)
     if low: box(xa, xb-.03, K.FL-low, K.FL-.05, z-.002, z+.018, K.paint, .006); box(xa+.03, xb-.06, K.FL-low-.012, K.FL-low+.006, z, z+.016, 'black', 0); z += .018
-    with wall(xa+.14, K.FL-(low-.06 if low else .02), z): box(-.07, .07, -.028, .028, -.002, .006, 'black', 0); box(-.06, .055, -.004, .018, .004, .026, handle, .006)
+    with wall(getattr(K, 'HANDLE', xa+.14), K.FL-(low-.06 if low else .02), z): box(-.07, .07, -.028, .028, -.002, .006, 'black', 0); box(-.06, .055, -.004, .018, .004, .026, handle, .006)
     z = K.ZW
     box(xa+.02, xb-.03, K.FL+.02, K.BELT-.03, z-t-.012, z-t+.004, 'console_grey', .006); box(xa+.12, xb-.35, K.BELT-.30, K.BELT-.25, z-t-.06, z-t, 'black', .012)
-    r = K.DX - .77; y = K.BELT + .10; w = z-t-.10; cyl((r-.24, y, w), (r+.24, y, w), .013, 'black', seg=6); [rail([(x, K.BELT-.05, z-t-.004), (x, K.BELT-.05, w), (x, y, w)], .011, 'black', .03, 5) for x in (r-.23, r+.23)]      # the pull along the sill, his hand slides along it from the step to the seat
+    r = getattr(K, 'PULL', K.DX - .77); y = K.BELT + .10; w = z-t-.10; cyl((r-.24, y, w), (r+.24, y, w), .013, 'black', seg=6); [rail([(x, K.BELT-.05, z-t-.004), (x, K.BELT-.05, w), (x, y, w)], .011, 'black', .03, 5) for x in (r-.23, r+.23)]      # the pull along the sill, his hand slides along it from the step to the seat
     for y in (K.FL+.10, K.BELT-.12): cyl((xb+.012, y-.045, z-.012), (xb+.012, y+.045, z-.012), .012, 'steel', seg=6); box(xb-.02, xb+.035, y-.02, y+.02, z-.030, z-.012, 'steel', 0)
 def cab(K, split=False, visor=None, lamps=True, back=(.42, .55)):
     """Floor, walls, right door, pillars, windscreen, roof. The left door is a part of its own: door_node()."""

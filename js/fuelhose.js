@@ -6,7 +6,7 @@ const FUEL_HOSE = { n: 44, m: 6, r: 0.021 * 1.6 };
 // Where the filler is on each kind (metres on the model: +x its nose, z - its left side); the skin there is found by a ray from the side, so
 // the cap sits on what is drawn. Both sides given: it has a tank on each, and he takes the one nearer the pump.
 const FUEL_FILLERS = {
-  truck: [[1.2, 0.93, -1]], mixer: [[1.2, 0.93, -1]], graintruck: [[1.53, 0.92, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.95, 0.95, -1], [0.95, 0.95, 1]],
+  truck: [[1.2, 0.93, -1]], mixer: [[1.2, 0.93, -1]], graintruck: [[1.53, 0.92, -1]], wrecker: [[0.8, 0.95, -1], [0.8, 0.95, 1]], lowloader: [[0.95, 0.95, -1], [0.95, 0.95, 1]],
   pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.9, 1.3, -1], [-1.9, 1.3, 1]],
   // (between the wheels, or clear of them: never on a tyre)
   farmtractor: [[0.2, 1.15, 1], [0.2, 1.15, -1]], farmcompact: [[0.43, 0.9, 1], [0.43, 0.9, -1]], farmbigtractor: [[0.6, 1.2, -1], [0.6, 1.2, 1]], combine: [[-1.8, 1.3, -1], [-1.8, 1.3, 1]], grader: [[-4.25, 1.2, -1], [-4.25, 1.2, 1]],

@@ -180,6 +180,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/forklift.glb` | electric forklift |
 | `vehicles/excavator.glb` | 8 t excavator |
 | `vehicles/dumptruck.glb` | tandem-axle dump truck |
+| `vehicles/wrecker.glb` | heavy recovery truck: boom with two winches, wheel-lift, outriggers |
 | `vehicles/combine.glb` | combine harvester (without its header) |
 | `vehicles/compact.glb` | compact farm tractor with a front loader, open platform and roll bar |
 | `vehicles/graintruck.glb` | farm grain truck (tandem, 20 ft box) |

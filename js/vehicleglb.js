@@ -48,6 +48,7 @@ const VGLB_MODELS = [
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
   { fn: 'quarryScreenModel', file: 'screenplant.glb' },
   { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the tractor with its cab, and the trailer with its telescopic well; wrapped in js/lowloader.js' },
+  { fn: 'wreckerModel', file: 'wrecker.glb', args: 'wrapped in js/towtruck.js (its boom, wheel-lift and outriggers: wreckerBoomPose, js/maintenance.js maintLiftArm)' },
   { fn: 'planeTrailerModel', file: 'planetrailer.glb', args: 'js/planetrailer.js (its moving parts and how they are set)' },
   { fn: 'planeWingStandModel', file: 'wingstand.glb', args: 'js/planetrip.js' },
   { fn: 'planeStoolModel', file: 'stepstool.glb', args: 'js/planetrip.js' },

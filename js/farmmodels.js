@@ -317,6 +317,9 @@ function farmImplementModel(key) {
         const hop = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * U, 0.35 * U, 1.3 * U, 4), farmMat(0xe2e0d8, { roughness: 0.4 }));
         hop.rotation.y = Math.PI / 4; hop.position.set(-1.6 * U, 1.7 * U, 0); hop.castShadow = true; g.add(hop);
         fBox(1.6 * U, 0.15 * U, 1.6 * U, paint, -1.6 * U, 0.85 * U, 0, g);
+        // (four legs on parking castors, as the real mounted ones have: with nothing under it, it hung 0.7 m over the yard)
+        for (const [x, z] of [[-0.95, -0.68], [-0.95, 0.68], [-2.25, -0.68], [-2.25, 0.68]]) { fBox(0.07 * U, 0.66 * U, 0.07 * U, paint, x * U, 0.48 * U, z * U, g); fCyl(0.09 * U, 0.09 * U, 0.05 * U, 14, dark, x * U, 0.09 * U, z * U, g, 'x'); }
+        [-1, 1].forEach(q => fBox(1.3 * U, 0.05 * U, 0.05 * U, paint, -1.6 * U, 0.3 * U, q * 0.68 * U, g));
         const spinners = [-1, 1].map(s => {
           const sp = new THREE.Group(); sp.position.set(-2.1 * U, 0.7 * U, s * 0.35 * U);
           fCyl(0.32 * U, 0.32 * U, 0.03 * U, 16, steel, 0, 0, 0, sp);
@@ -346,6 +349,8 @@ function farmImplementModel(key) {
         fBox(1.5 * U, 0.06 * U, W, farmMat(0x3a4b2e, { roughness: 0.9 }), 0.9 * U, 0.18 * U, 0, g);
         fBox(0.15 * U, 0.8 * U, W, paint, 0.0, 0.6 * U, 0, g);
         [-1, 1].forEach(s => fBox(1.6 * U, 0.9 * U, 0.08 * U, paint, 0.8 * U, 0.6 * U, s * W / 2, g));
+        // (its skid shoes: it lies on them on the ground, and glides on them over it)
+        [-0.42, 0, 0.42].forEach(q => { fBox(0.7 * U, 0.05 * U, 0.16 * U, steel, 0.6 * U, 0.025 * U, q * W, g); fBox(0.4 * U, 0.12 * U, 0.08 * U, dark, 0.6 * U, 0.1 * U, q * W, g); });
         // rear feeder-house mounting frame/hooks and PTO drive coupler
         [-1, 1].forEach(s => {
           fBox(0.22 * U, 0.72 * U, 0.08 * U, dark, -0.14 * U, 0.62 * U, s * 0.65 * U, g);

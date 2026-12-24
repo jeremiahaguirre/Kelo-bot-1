@@ -398,8 +398,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
       const wp = s.path.length > s.pi ? s.path[s.pi] : null;
       if (s.mode === 'walk' || wp) {
         const tx = wp ? wp.x : s.tx, tz = wp ? wp.z : s.tz, dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
-        if (dist < (wp ? 0.25 * U : 0.3)) {
+        if (dist < (wp ? (s.area === 'barn' && !wp.back && s.pi === s.path.length - 1 ? (s.feeding && s.kind === 'beef' ? 0.14 : 0.04) : 0.25) * U : 0.3)) {   // (into her stall, to the feed and the water all the way: 0.2 m short she ate off the curb)
           if (wp) { s.pi++; if (s.pi >= s.path.length) { s.path.length = 0; s.pi = 0; s.tx = tx; s.tz = tz; } }
+          else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
           else { s.mode = big ? (night && Math.random() < 0.6 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
           if (typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
@@ -422,7 +423,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
           if (s.area === 'barn' && (cattleDrink(s, night) || farmBarnNext(s, night))) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
-          const p = farm2RandIn(r, pad);
+          const p = farm2RandIn(r, pad), dam = s.ref && s.ref.calf && s.ref.dam && farm2V.sprites.get(s.ref.dam);
+          // (a calf keeps by her mother: beside her, on the side she is on)
+          if (dam && !dam.dead && dam.area === s.area) { const nx = Math.sin(dam.h), nz = Math.cos(dam.h), k = ((s.x - dam.x) * nx + (s.z - dam.z) * nz < 0 ? -1 : 1) * (1.5 + Math.random() * 0.6) * FARM_U, f = (Math.random() - 0.5) * 1.2 * FARM_U; p.x = dam.x + nx * k + nz * f; p.z = dam.z + nz * k - nx * f; }
           s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
           s.tz = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z + Math.max(-near, Math.min(near, p.z - s.z))));
           s.mode = 'walk';
@@ -510,7 +513,7 @@ function farm2AnimalsFrame(now) {
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
-        s.y = s.boarded && s.deck != null ? s.deck : (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
+        s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
         if (own && kind !== 'hen') cattlePut(s, dt, near, T);
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;

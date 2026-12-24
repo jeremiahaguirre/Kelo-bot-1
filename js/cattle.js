@@ -81,13 +81,16 @@ function cattlePose(K, q, M) {
         const swing = F.x - home * cS[(front ? 2 : 0) * 3];
         if (front) { const w = 1 - cattleSs(lie, 0.06, 0.36); cP[b * 3] += Math.max(-0.14, Math.min(0.14, swing * 0.42)) * w; cP[b * 3 + 1] -= Math.min(0.035, Math.abs(swing) * 0.10) * w; }
         const X = cP[b * 3], Y = cP[b * 3 + 1], Z = cP[b * 3 + 2], splay = Math.atan2((F.z - Z) * sg - (T[2] - Math.abs(K.rest[b][2])) * cS[b * 3 + 2], Y - F.y), cs = Math.cos(splay);
-        let th3 = F.p, a0 = (front ? 0.8 : 0.62) * Math.atan2(swing, Y), a1 = 0, a2 = 0, ex = 0, ey = 0, tries = 0;
-        for (;;) {
-          const c = Math.cos(th3), s = Math.sin(th3), fxp = F.x - (tx * c - ty * s), fyp = F.y - (tx * s + ty * c); ex = X + cL0.l * Math.sin(cL0.a + a0); ey = Y - cL0.l * Math.cos(cL0.a + a0);
-          const dx = fxp - ex, dy = (fyp - ey) / Math.max(0.5, cs), d = Math.hypot(dx, dy), full = cL1.l + cL2.l;
-          if (d > full * 0.999 + 0.006 && Math.abs(swing) > 0.03 && tries++ < 10) { a0 += Math.sign(swing || 1) * 0.06; if (swing < 0) th3 -= 0.05; continue; }
+        let th3 = F.p, a0 = (front ? 0.8 : 0.62) * Math.atan2(swing, Y), a1 = 0, a2 = 0, ex = 0, ey = 0, dx = 0, dy = 0, d = 0;
+        // (a hoof out of the leg's reach: her elbow or stifle goes toward it, only as far as it must, and behind her the heel comes up. Turned in steps, the leg snapped from one hold to another)
+        const full = cL1.l + cL2.l, own = a0, heel = Math.max(0, Math.min(0.5, -swing * 3)), hold = t => {
+          th3 = F.p - heel * t; const c = Math.cos(th3), s = Math.sin(th3), fxp = F.x - (tx * c - ty * s), fyp = F.y - (tx * s + ty * c); if (t) a0 = own + (Math.atan2(fxp - X, Math.max(0.1, Y - fyp)) - cL0.a - own) * t;
+          ex = X + cL0.l * Math.sin(cL0.a + a0); ey = Y - cL0.l * Math.cos(cL0.a + a0); dx = fxp - ex; dy = (fyp - ey) / Math.max(0.5, cs); d = Math.hypot(dx, dy); return d > full * 0.999 + 0.006;
+        };
+        if (hold(0) && hold(1) === false) { let lo = 0, hi = 1; for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2; if (hold(m)) lo = m; else hi = m; } hold(hi); }
+        {
           const dd = Math.max(Math.abs(cL1.l - cL2.l) + 0.01, Math.min(full * 0.9995, d)), A = Math.atan2(dx, -dy), k = Math.acos(Math.max(-1, Math.min(1, (cL1.l * cL1.l + dd * dd - cL2.l * cL2.l) / (2 * cL1.l * dd)))) * (front ? 1 : -1);
-          const l1 = A + k, kx = ex + cL1.l * Math.sin(l1), ky = ey - cL1.l * Math.cos(l1), l2 = Math.atan2(fxp - kx, ky - ((ey + dy))); a1 = l1 - cL1.a; a2 = l2 - cL2.a; break;
+          const l1 = A + k, kx = ex + cL1.l * Math.sin(l1), ky = ey - cL1.l * Math.cos(l1), l2 = Math.atan2(ex + dx - kx, ky - (ey + dy)); a1 = l1 - cL1.a; a2 = l2 - cL2.a;
         }
         let sp = splay * sg * -1;
         // folded: knees on the ground and the shins back under her; the hind legs forward along her belly, out to the side she leans from
@@ -154,13 +157,13 @@ const cattleHeadFor = (a, tuck = 0) => (a < 0 ? Math.max(-0.52, a * 0.34) : a * 
 function cattleRig(kind, x) {   // from the file's own bones
       const form = (y, leg, H, k = 0, s = 0.032 * leg) => ({ rest: y.rest, toeF: y.toe.F, toeH: y.toe.H, tailEnd: [...y.tailEnd, 0], muzzle: y.muzzle, eye: y.eye, low: y.low + 0.005, wide: H[3], lay: H[4], toe: 0.05 * leg, shin: s, knee: 0.045 * leg + k, hock: 0.057 * leg, standH: H[0], stallH: H[1], lieH: H[2] });
       const beef = kind === 'beef';
-      return cattleAge({ kind, old: form(x, beef ? 1.24 : 1.02, beef ? [0.95, 0.62, 0.62, 0.365, 0.42] : [0.97, 0.62, 0.62, 0.297, 0.36]), young: form(x.calf, beef ? 1.42 : 1.22, beef ? [1.20, 0.90, 0.82, 0.245, 0.26] : [1.13, 0.85, 0.78, 0.20, 0.20], beef ? 0.020 : 0.012, beef ? 0.056 : 0.046), sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: beef ? 0 : 0.09, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], curl: 0.55, reach: beef ? 0.12 : 0, liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 }, 0);
+      return cattleAge({ kind, old: form(x, beef ? 1.24 : 1.02, beef ? [0.95, 0.50, 0.62, 0.365, 0.42] : [0.97, 0.52, 0.62, 0.297, 0.36]), young: form(x.calf, beef ? 1.42 : 1.22, beef ? [1.20, 0.90, 0.82, 0.245, 0.26] : [1.13, 0.85, 0.78, 0.20, 0.20], beef ? 0.020 : 0.012, beef ? 0.056 : 0.046), sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: beef ? 0 : 0.09, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], curl: 0.55, reach: beef ? 0.12 : 0, liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 }, 0);
     }
 
 // --- How one of them moves: carried from frame to frame ---------------------------------------------------------------
 function cattleNew(s, K) {
       const r = { K, ph: Math.random(), foot: [], q: { foot: [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, p: 0 })), neck: { a: 0, yaw: 0, head: 0 }, ear: [{ y: 0, z: 0 }, { y: 0, z: 0 }], tail: { x: 0, z: 0, side: 1 }, lie: s.lie, roll: 0, pitch: 0, bend: 0, sway: 0, heave: 0, breath: 0, calf: 0, udder: 1, jaw: 0, jawSide: 0, side: 1, floor: null },
-        x: s.x, z: s.z, h: s.h, lead: 0, neckA: 0, yaw: 0, t: Math.random() * 100, earT: [0, 0], earK: [0, 0], swish: 0, swishAt: 2 + Math.random() * 6, chewT: 0, chew: 1, seed: cattleSeed(s.id), row: cattle.row++ % CATTLE.rows, lod: 2, bend: 0 };
+        x: s.x, z: s.z, h: s.h, lead: 0, neckA: 0, yaw: 0, t: Math.random() * 100, earT: [0, 0], earK: [0, 0], swish: 0, swishAt: 2 + Math.random() * 6, chewT: 0, chew: 1, seed: cattleSeed(s.id), row: 0, lod: 2, bend: 0 };
       r.q.side = r.seed & 1 ? 1 : -1; r.q.tail.side = -r.q.side; cattlePlant(r, s); return r;
     }
 function cattleSeed(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; }
@@ -196,32 +199,41 @@ function cattleHome(r, s, i, o) {
     }
 const cattleO = { x: 0, z: 0 };
 function cattlePlant(r, s) { r.foot = [0, 1, 2, 3].map(i => { const o = cattleHome(r, s, i, {}); return { x: o.x, z: o.z, w: -1, w0: 0, lx: o.x, lz: o.z, up: 0 }; }); r.x = s.x; r.z = s.z; r.h = s.h; }
-function cattleGround(s, x, z) { const f = s.area === 'barn' && typeof farmInFloor === 'function' ? farmInFloor(x, z) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
+function cattleGround(s, x, z) { const f = (s.area === 'barn' || s.barnTrip) && typeof farmInFloor === 'function' ? farmInFloor(x, z) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
 const cattleAtNow = { x: 0, z: 0, h: 0, sc: 1 };
-// Her four hooves, one small piece of way on: down they stay where they are, up they swing to where her body will want them
+// Her four hooves, one small piece of way on: down they stay where they are, up they swing to where her body will want them. Each goes by its own place's way: in a
+// turn the fore ones go one way and the hind ones the other (led by her middle's way alone they were left up to 0.4 m behind, drawn off the ground and dragged)
+const cattleVX = [0, 0, 0, 0], cattleVZ = [0, 0, 0, 0], cattleHX = [0, 0, 0, 0], cattleHZ = [0, 0, 0, 0];
 function cattleStride(r, s, dx, dz, dh, dt) {
-        const K = r.K, L = FARM_U * s.sc, d = Math.hypot(dx, dz), ca = Math.cos(s.h), sa = Math.sin(s.h);
-        const fw = dx * ca - dz * sa, stride = CATTLE.stride[K.kind] * L, go = d + Math.abs(dh) * 0.45 * L, moving = go > 1e-4, u = CATTLE.duty;
-        r.lead += ((moving ? fw / go : 0) - r.lead) * Math.min(1, dt * 14);
-        if (moving) r.ph = (r.ph + go / stride) % 1;
+        const K = r.K, L = FARM_U * s.sc, ca = Math.cos(s.h), sa = Math.sin(s.h), u = CATTLE.duty, cap = 2.4 * L * dt, ease = Math.min(1, dt * 14);
+        let go = 0; for (let i = 0; i < 4; i++) { cattleHome(r, s, i, cattleO); const hx = cattleHX[i] = cattleO.x, hz = cattleHZ[i] = cattleO.z, mx = dx + (hz - s.z) * dh, mz = dz - (hx - s.x) * dh; cattleVX[i] = mx * ca - mz * sa; cattleVZ[i] = mx * sa + mz * ca; go = Math.max(go, Math.hypot(mx, mz)); }
+        // (short steps going slowly, pushed aside or turning on the spot)
+        if (go > 1e-4) { const v = go / (dt * L || 1), want = Math.min(1, 0.4 + 0.65 * v) * (1 - 0.35 * Math.min(1, Math.abs(dh) * 0.7 * L / go)); r.pace = r.pace ? r.pace + (want - r.pace) * Math.min(1, dt * 6) : want; }
+        const stride = CATTLE.stride[K.kind] * L * (r.pace || 1);
+        const moving = go > 1e-4, step = go / stride; if (moving) r.ph = (r.ph + step) % 1;
         let up = 0; for (const f of r.foot) if (f.w >= 0) up++;
+        const lift = (f, w0) => { f.w = 0; f.w0 = w0; f.lx = f.x; f.lz = f.z; f.ex = f.ez = null; up++; };
         for (let i = 0; i < 4; i++) {
-          const f = r.foot[i], hm = cattleHome(r, s, i, cattleO); let e = 0;
+          const f = r.foot[i], X0 = cattleHX[i], Z0 = cattleHZ[i], k = moving ? 1 / go : 0; let e = 0;
+          f.vx = (f.vx || 0) + (cattleVX[i] * k - (f.vx || 0)) * ease; f.vz = (f.vz || 0) + (cattleVZ[i] * k - (f.vz || 0)) * ease;
           if (moving) {
-            const p = (r.ph + CATTLE_BEAT[i]) % 1, w = (p - u) / (1 - u);
-            // (setting off from a stand, a hoof too far behind for its turn is brought up at once, to where its turn has it)
-            const back = ((f.x - hm.x) * ca - (f.z - hm.z) * sa) * (Math.abs(fw) > 0.5 * go ? Math.sign(fw) : 0);
-            if (w < 0 && f.w < 0 && back < -(p < u - 0.1 ? u / 2 - 0.03 : u / 2 + 0.005) * stride) { f.next = p >= u - 0.1; f.w = 0; f.w0 = 0; f.lx = f.x; f.lz = f.z; f.early = f.landEarly = true; up++; }
-            if (f.early) { f.w = Math.min(1, f.w + go / stride / 0.22); e = (f.next ? u / 2 : u / 2 - Math.min(p, u)) * stride * r.lead; if (f.w >= 1) f.early = false; }
-            else { if (w >= 0 && f.w < 0 && !f.done) { f.w = 0; f.w0 = w; f.lx = f.x; f.lz = f.z; up++; }
-            if (w < 0) { f.done = false; if (f.w >= 0) f.w = 1; }
-            else if (f.w >= 0) f.w = Math.max(f.w, Math.min(1, (w - f.w0) / Math.max(0.05, 1 - f.w0)));
-            e = ((w < 0 ? 0 : 1 - w) * (1 - u) + u / 2) * stride * r.lead; }
-          } else if (f.w >= 0) { f.w = Math.min(1, f.w + dt / 0.35); f.early = false; }
-          else if (up === 0 && Math.hypot(hm.x - f.x, hm.z - f.z) > 0.07 * L) { f.w = 0; f.w0 = 0; f.lx = f.x; f.lz = f.z; up++; }   // (standing again: she sets her feet under her one by one)
+            const p = (r.ph + CATTLE_BEAT[i]) % 1, w = (p - u) / (1 - u), ox = (f.x - X0) * ca - (f.z - Z0) * sa, oz = (f.x - X0) * sa + (f.z - Z0) * ca, v = Math.hypot(cattleVX[i], cattleVZ[i]);
+            // (setting off from a stand, or turned another way, a hoof too far behind for its turn is brought up at once, to where its turn has it)
+            const back = v > 0.3 * go ? (ox * cattleVX[i] + oz * cattleVZ[i]) / v : 0;
+            if (w < 0 && f.w < 0 && (back < -(p < u - 0.1 ? u / 2 - 0.03 : u / 2 + 0.005) * stride || (up < 2 && Math.hypot(ox, oz) > (u / 2 + 0.05) * stride))) { f.next = p >= u - 0.1; lift(f, 0); f.early = f.landEarly = true; }
+            if (f.early) { f.w = Math.min(1, f.w + step / 0.28); e = (f.next ? u / 2 : Math.max(0, u / 2 - p)) * stride; if (f.w >= 1) f.early = false; }
+            else {
+              if (w >= 0 && f.w < 0 && !f.done) { lift(f, w); f.sw = true; }
+              if (w < 0) { f.done = false; if (f.w >= 0) f.w = Math.min(1, f.w + step / 0.2); e = Math.max(0, u / 2 - p) * stride; f.sw = f.sw && p < u / 2; }
+              else if (f.w >= 0) { f.w = Math.max(f.w, Math.min(1, f.w + step / 0.2, f.sw ? (w - f.w0) / Math.max(0.05, 1 - f.w0) : 1)); if (f.sw) e = ((1 - w) * (1 - u) + u / 2) * stride; }   // (one still up from before its turn is set down first)
+            }
+          } else if (f.w >= 0) { f.w = Math.min(1, f.w + dt / 0.35); f.early = f.landEarly = false; }
+          else if (up === 0 && Math.hypot(X0 - f.x, Z0 - f.z) > 0.07 * L) lift(f, 0);   // (standing again: she sets her feet under her one by one)
           if (f.w >= 0) {
-            const g = f.w * f.w * (3 - 2 * f.w), X = hm.x + ca * e, Z = hm.z - sa * e; f.x = f.lx + (X - f.lx) * g; f.z = f.lz + (Z - f.lz) * g; f.up = Math.sin(f.w * Math.PI);
-            if (f.w >= 1) { f.w = -1; f.up = 0; f.done = moving && (!f.landEarly || f.next); f.landEarly = false; }
+            // (where it is bound for, in her own frame: carried over to a new one, not jumped to, as she stops or turns)
+            const tx = f.vx * e, tz = f.vz * e; if (f.ex == null) { f.ex = tx; f.ez = tz; } else { const ax = (tx - f.ex) * ease, az = (tz - f.ez) * ease, a = Math.hypot(ax, az), k = a > cap ? cap / a : 1; f.ex += ax * k; f.ez += az * k; }
+            const g = f.w * f.w * (3 - 2 * f.w), X = X0 + f.ex * ca + f.ez * sa, Z = Z0 - f.ex * sa + f.ez * ca; f.x = f.lx + (X - f.lx) * g; f.z = f.lz + (Z - f.lz) * g; f.up = Math.sin(f.w * Math.PI);
+            if (f.w >= 1) { f.w = -1; f.up = 0; f.done = moving && (f.landEarly ? f.next : f.sw); f.landEarly = f.sw = false; }
           }
         }
     }
@@ -241,24 +253,24 @@ function cattleMove(r, s, dt, near, M) {
       if (d > 1.6 * L + 1.2 * dt * 2 * FARM_U || (s.boarded && !(s.in < 1)) || s.dead || s.lie > 0.62 || !near) { cattlePlant(r, s); if (!near && d > 0) r.ph = (r.ph + d / (CATTLE.stride[K.kind] * L)) % 1; }
       else {
         // (a slow frame is walked in small steps: in one long one she left her hooves behind her)
-        const n = Math.max(1, Math.min(16, Math.ceil((d + Math.abs(dh) * 0.45 * L) / (0.07 * L)))), at = cattleAtNow; at.sc = s.sc;
+        const n = Math.max(1, Math.min(16, Math.ceil((d + Math.abs(dh) * 0.8 * L) / (0.07 * L)))), at = cattleAtNow; at.sc = s.sc;
         for (let j = 1; j <= n; j++) { const k = j / n; at.x = r.x + dx * k; at.z = r.z + dz * k; at.h = r.h + dh * k; cattleStride(r, at, dx / n, dz / n, dh / n, dt / n); }
       }
       r.x = s.x; r.z = s.z; r.h = s.h;
-      const slope = near && s.lie < 0.5 && !s.boarded && s.area !== 'barn' && s.area !== 'milk';
+      const slope = near && s.lie < 0.5 && !s.boarded && s.area !== 'milk';
       for (let i = 0; i < 4; i++) {
         const f = r.foot[i], F = q.foot[i], x = f.x - s.x, z = f.z - s.z; F.x = (x * ca - z * sa) / L; F.z = (x * sa + z * ca) / L;
-        F.y = (near ? (cattleGround(s, f.x, f.z) - s.y) / L : 0) + f.up * CATTLE.lift; F.p = -0.55 * f.up;
+        const gy = near ? cattleGround(s, f.x, f.z) : s.y; f.gy = f.gy == null || f.w < 0 || !near ? gy : f.gy + Math.max(-2 * FARM_U * dt, Math.min(2 * FARM_U * dt, gy - f.gy)); F.y = (f.gy - s.y) / L + f.up * CATTLE.lift; F.p = -0.55 * f.up;
         if (Math.abs(F.y) > 0.6) F.y = 0;
       }
       // her body goes with it: a sway over the standing legs, the rise and fall of the stride, breath, a weight shifted now and then
       const st = r.foot.some(f => f.w >= 0) ? 1 : 0, k = Math.min(1, dt * 5); r.st = (r.st || 0) + (st - (r.st || 0)) * k;
       q.sway = 0.018 * r.st * Math.sin(r.ph * 6.2832 + 0.6) + 0.016 * (1 - r.st) * (1 - s.lie) * Math.sin(r.t * 0.21 + r.seed) * Math.sin(r.t * 0.083); q.heave = -0.010 * r.st - 0.008 * r.st * Math.cos(r.ph * 12.566); q.roll = -q.sway * 0.8;
-      const sl = slope ? Math.atan2((q.foot[0].y + q.foot[1].y - q.foot[2].y - q.foot[3].y) / 2 * (1 - r.st * 0.7), 1.1) : 0; r.sl = (r.sl || 0) + (sl - (r.sl || 0)) * Math.min(1, dt * 3); q.pitch = r.sl - 0.02 * s.g * (1 - s.lie); q.heave -= 0.004 * s.g * (1 - s.lie);
+      const sl = slope ? Math.atan2((r.foot[0].gy + r.foot[1].gy - r.foot[2].gy - r.foot[3].gy) / (2 * L), 1.1) : 0; r.sl = (r.sl || 0) + (sl - (r.sl || 0)) * Math.min(1, dt * 6); q.pitch = r.sl - 0.02 * s.g * (1 - s.lie); q.heave -= 0.004 * s.g * (1 - s.lie);
       const turn = dt > 0 ? Math.max(-1, Math.min(1, dh / dt)) : 0; r.bend += (turn * 0.22 - r.bend) * Math.min(1, dt * 2.5); q.bend = r.bend; q.breath = 0.010 * Math.sin(r.t * (s.lie > 0.5 ? 2.6 : 3.0) + r.seed);
       if (!near) { q.neck.a = r.neckA = (TB => cattleMix(cattleMix(TB.stand, TB.stand1, c), cattleMix(TB.graze, TB.graze1, c), s.g))(cattle.tab[K.kind]) + (s.lie > 0.5 ? 0.1 : 0); q.neck.head = cattleHeadFor(r.neckA); q.neck.yaw = 0; return cattlePose(K, q, M); }
       // the head: at the grass, in the feed, to him, or carried
-      const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; r.wh += (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7));
+      const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; { const e = (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7)), m = 1.1 * dt; r.wh += Math.max(-m, Math.min(m, e)); }
       const walk = r.st * (0.022 * Math.sin(r.ph * 12.566 + 0.9)), graze = eat > 0.7 ? 1 : 0;
       { const tk = s.area === 'barn' && s.feeding ? 0.24 * s.g : 0; q.tuck = (q.tuck || 0) + (tk - (q.tuck || 0)) * Math.min(1, dt * 1.7); } r.neckA = cattleNeckTo(K, q, r.wh + walk); q.neck.a = r.neckA; q.neck.head = cattleHeadFor(r.neckA, q.tuck) + (graze ? 0.06 * Math.sin(r.t * 5.2) * Math.max(0, Math.sin(r.t * 0.9)) : 0);
       let yaw = graze ? 0.20 * Math.sin(r.t * 0.45 + r.seed) : 0.10 * Math.sin(r.t * 0.17 + r.seed) * (1 - r.st);
@@ -270,7 +282,7 @@ function cattleMove(r, s, dt, near, M) {
       // ears: forward to what she looks at, flicked at flies; the tail swished; the jaw chewing cud lying or standing, tearing grass
       for (let e = 0; e < 2; e++) {
         r.earT[e] -= dt; if (r.earT[e] < 0) { r.earK[e] = 1; r.earT[e] = 1.5 + Math.random() * 7; } r.earK[e] = Math.max(0, r.earK[e] - dt * 2.4);
-        const E = q.ear[e], y = (r.sees ? 0.38 : -0.12 + 0.12 * Math.sin(r.t * 0.31 + e * 2)) + 0.55 * Math.sin(r.earK[e] * 9.42) * r.earK[e]; E.y += (y - E.y) * Math.min(1, dt * 14); E.z = 0.10 - 0.35 * Math.sin(r.earK[e] * 6.28) * r.earK[e];
+        const E = q.ear[e], y = s.feeding && s.area === 'barn' ? -0.95 : (r.sees ? 0.38 : -0.12 + 0.12 * Math.sin(r.t * 0.31 + e * 2)) + 0.55 * Math.sin(r.earK[e] * 9.42) * r.earK[e]; E.y += (y - E.y) * Math.min(1, dt * 14); E.z = 0.10 - 0.35 * Math.sin(r.earK[e] * 6.28) * r.earK[e];
       }
       r.swishAt -= dt; if (r.swishAt < 0) { r.swish = 1; r.swishAt = 3 + Math.random() * 9; r.sw = Math.random() < 0.5 ? 1 : -1; } r.swish = Math.max(0, r.swish - dt * 0.55);
       const sw = Math.sin(r.swish * Math.PI * 2) * Math.sin(r.swish * Math.PI) * (r.sw || 1), calm = 1 - s.lie * 0.9; q.tail.z = (sw * 0.95 + 0.06 * Math.sin(r.ph * 6.2832) * r.st + 0.03 * Math.sin(r.t * 0.7)) * calm; q.tail.x = (Math.abs(sw) * 0.35 + 0.10 * r.st) * calm;
@@ -283,8 +295,8 @@ function cattleMuzzle(r, s, c) {
       const T = cattleAge(r.K, c);
       if (s.lie > 0.03) { const l = s.lie, low = T.lieH * 0.5, up = T.lieH; return l < 0.5 ? cattleMix(T.standH, low, cattleSs(l, 0, 0.3)) : cattleMix(low, up, cattleSs(l, 0.6, 1)); }
       if (s.drinking) return s.drinking;
-      const barn = s.area === 'barn' && s.stall && !s.stall.pen;
-      const stand = barn && !s.feeding ? T.stallH : s.mode === 'walk' ? T.standH * 0.93 : s.mode === 'look' ? T.standH * 1.05 : T.standH;
+      const wp = s.path[s.pi], barn = (s.area === 'barn' && s.stall && !s.stall.pen) || (wp && wp.back && (s.area === 'barn' || s.barnTrip));   // (under the neck rail or in the headlock, until she has backed out of it)
+      const stand = barn ? (s.feeding && !(s.mode === 'walk' && wp && !wp.back) ? 0.62 : T.stallH) : s.mode === 'walk' ? T.standH * 0.93 : s.mode === 'look' ? T.standH * 1.05 : T.standH;
       return cattleMix(stand, barn && s.feeding ? 0.21 : 0.01, s.g);
     }
 
@@ -385,7 +397,7 @@ function cattleTable(K) { const at = c => { const q = { lie: 0, calf: c, udder: 
 function cattleOn() { return cattle.ready; }
 const cattleM = new Float32Array(32 * 12), cattleC = { dairy: [0, 0, 0], beef: [0, 0, 0] };
 function cattleBegin() {
-      cattleLoad(); if (!cattle.ready) return false;
+      cattleLoad(); if (!cattle.ready) return false; cattle.row = 0;
       for (const k in cattle.mesh) { cattleC[k].fill(0); cattle.mesh[k].forEach(m => { if (m.parent !== farm2Group) farm2Group.add(m); }); } return true;
     }
 // One of them, where s has her now
@@ -393,6 +405,11 @@ function cattlePut(s, dt, near, T) {
       const K = cattle.rigs[s.kind]; let r = s.rig; if (!r || r.K !== K) r = s.rig = cattleNew(s, K);
       const lv = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'high' ? 'high' : graphicsLevel === 'fast' ? 'low' : 'mid', d = Math.hypot(camera.position.x - s.x, camera.position.y - s.y, camera.position.z - s.z) / FARM_U, a = CATTLE.near[lv], b = CATTLE.mid[lv], hy = 1.08;
       r.lod = d < a * (r.lod === 0 ? hy : 1) ? 0 : d < b * (r.lod <= 1 ? hy : 1) ? 1 : 2;
+      if (cattle.row >= CATTLE.rows) return; r.row = cattle.row++;   // (a row of the bones' texture each, given out anew every frame: kept for life, after 64 births and buys two wore one row, a standing calf another's lifted hoof)
+      // (in the barn she stands on what is under her fore and her hind end, half on a stall's bed or on the door's edge as she may be)
+      if (near && !s.dead && !s.boarded && (s.area === 'barn' || s.barnTrip)) { const e = 0.55 * FARM_U * s.sc, c = Math.cos(s.h) * e, n = -Math.sin(s.h) * e; s.y = (cattleGround(s, s.x + c, s.z + n) + cattleGround(s, s.x - c, s.z - n)) / 2; }
+      // (over a step, as the slab's edge at the barn's door, her body goes up or down it as she walks, not in one frame)
+      { const go = Math.hypot(s.x - r.x, s.z - r.z), d = s.y - (r.y == null ? s.y : r.y), k = 0.7 * FARM_U * dt; if (!s.boarded && !s.dead && go < 1.5 * FARM_U && Math.abs(d) < 0.8 * FARM_U && Math.abs(d) > k) s.y = r.y + Math.sign(d) * k; r.y = s.y; }
       cattleMove(r, s, dt, near, cattleM); cattle.data.set(cattleM, r.row * CATTLE.bones * 12);
       const m = cattle.mesh[s.kind][r.lod], i = cattleC[s.kind][r.lod]; if (i >= CATTLE.max) return; cattleC[s.kind][r.lod]++;
       T.q.setFromAxisAngle(T.up, s.h); const k = FARM_U * s.sc; T.m.compose(T.p.set(s.x, s.y, s.z), T.q, T.s.set(k, k, k));

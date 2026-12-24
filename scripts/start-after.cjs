@@ -3,6 +3,7 @@
 //   node scripts/start-after.cjs <name=siteDir>[,<name=siteDir>...] <outDir> [high|balanced|fast] [seconds]      SAVE=file.json localStorage of an old save   SIZE=390x844   SHOTS=0 only the list   HOLD=1 he stays where he is (the lens alone is judged)   SLOW=4 the page's own thread so many times slower
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
 const [SITES, OUT, LEVEL = 'high', SECS = '20'] = process.argv.slice(2), E = process.env, [W, H] = (E.SIZE || '640x400').split('x').map(Number);
+require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 const SAVE = E.SAVE ? JSON.parse(fs.readFileSync(E.SAVE, 'utf8')) : null;
 function inPage(o) {
   if (!sessionStorage.getItem('put')) { for (const k in o.save || {}) localStorage.setItem(k, o.save[k]); sessionStorage.setItem('put', '1'); }

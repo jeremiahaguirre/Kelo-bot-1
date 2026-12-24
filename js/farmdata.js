@@ -116,10 +116,11 @@ const FARM_BUILD_ORDER = ['shed', 'fueltank', 'bins', 'dryer', 'barn', 'farmhous
 // --- Machines (vehicles) and implements -----------------------------------------------------------
 // Machines are vehicles (js/vehicles.js): driven, fuelled with diesel, parked in the machine shed.
 // tankL: fuel tank; lph: litres an hour working; hp: engine power (an implement needs enough)
+// (the combine's header is no combine: "a 9 m draper header for the combine" was taken for one after a reload, and stood as a second in its bay)
 const FARM_MACHINES = {
   tractor: { kind: 'farmtractor', label: 'Tractor', ask: 'A 180 hp row-crop tractor with 3-point hitch and PTO', re: /row-?crop tractor|farm tractor|\b180 hp\b.*tractor/i, hp: 180, tankL: 390, lph: 26, speed: 1.15, emoji: '🚜' },
   bigtractor: { kind: 'farmbigtractor', label: 'Big tractor', ask: 'A 450 hp four-wheel-drive articulated tractor', re: /four-?wheel-?drive articulated tractor|450 hp/i, hp: 450, tankL: 1000, lph: 60, speed: 1.1, emoji: '🚜', later: true },
-  combine: { kind: 'combine', label: 'Combine harvester', ask: 'A combine harvester, class 7 (rotary)', re: /combine harvester|\bcombine\b/i, hp: 400, tankL: 950, lph: 50, speed: 0.95, emoji: '🌾' },
+  combine: { kind: 'combine', label: 'Combine harvester', ask: 'A combine harvester, class 7 (rotary)', re: /^(?!.*header).*(combine harvester|\bcombine\b)/i, hp: 400, tankL: 950, lph: 50, speed: 0.95, emoji: '🌾' },
   truck: { kind: 'graintruck', label: 'Grain truck', ask: 'A tandem-axle grain truck with a 20 ft box and roll tarp', re: /grain truck/i, hp: 350, tankL: 300, lph: 22, speed: 1.6, emoji: '🚚' }
 };
 // Implements hitch to the tractor (or the header onto the combine). widthM: working width;

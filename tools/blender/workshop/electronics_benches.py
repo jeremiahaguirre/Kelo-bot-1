@@ -166,7 +166,7 @@ def storage():
             x = -0.36 + i * 0.0425
             tube('reel', (x, levels[k] + 0.105, 0.06), (x + 0.012, levels[k] + 0.105, 0.06), 0.09, m=(blue if (i + k) % 3 == 0 else black), parent=g, seg=24)
             tube('hub', (x - 0.0005, levels[k] + 0.105, 0.06), (x + 0.0125, levels[k] + 0.105, 0.06), 0.03, m=white, parent=g, seg=16)
-    # the drawer cabinet on the third shelf, bins on the fourth
+    # the drawer cabinet on the third shelf, bins on the top; the fourth stays free for two cartons of reels (js/liftpallets.js)
     y0 = levels[2] + 0.015
     box('cabinet', 0, y0 + 0.19, 0.10, 0.508, 0.378, 0.160, black, g)
     for c in range(8):
@@ -174,7 +174,7 @@ def storage():
             x, y = -0.2205 + c * 0.063, y0 + 0.0245 + r * 0.047
             box('drawer', x, y, 0.1815, 0.054, 0.038, 0.003, clear, g)
             box('tag', x, y + 0.008, 0.1833, 0.030, 0.009, 0.0006, white, g)
-    y0 = levels[3] + 0.015
+    y0 = levels[4] + 0.015
     for i in range(6):
         x = -0.345 + i * 0.138
         box('bin', x, y0 + 0.05, 0.02, 0.105, 0.10, 0.30, (blue if i % 2 else black), g, bevel=0.003)

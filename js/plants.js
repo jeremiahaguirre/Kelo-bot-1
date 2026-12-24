@@ -873,6 +873,15 @@ function readyMixName() { return ownedItemNames().find(n => READY_MIX_RE.test(n)
 function hotMixName() { return ownedItemNames().find(n => /hot.?mix asphalt/i.test(n)) || null; }
 function unpavedRoad() { return (state.worldEdits || []).filter(e => e.type === 'road' && e.surface !== 'asphalt').pop() || null; }
 
+// Where the truck with the hot mix stands: by the road's start, its tailgate to it if there is room so, and nowhere on the road itself or the
+// strip he works in along it (it was parked across the road he was to pave: he could not get to the second place and gave up, BUG-391)
+function paveTruckPose(truck, road) {
+      const m = vehicleMeshes[truck.id]; if (!m || typeof manOpenPoseNear !== 'function' || typeof drvSize !== 'function') return null;
+      const S = drvSize(truck, m), room = 1.6, L = Math.hypot(road.toX - road.x, road.toZ - road.z), n = Math.max(1, Math.ceil(L));
+      const free = (x, z, h) => { const fx = Math.sin(h), fz = Math.cos(h); for (let k = 0; k <= n; k++) { const dx = road.x + (road.toX - road.x) * k / n - x, dz = road.z + (road.toZ - road.z) * k / n - z; if (Math.abs(dx * fx + dz * fz - (S.cx || 0)) < S.len / 2 + room && Math.abs(dx * fz - dz * fx) < S.half + room) return false; } return true; };
+      const at = { x: road.x, z: road.z }, r = S.half + room;
+      return manOpenPoseNear(truck, at, S.len / 2 + room, S.len / 2 + room + 5, (x, z) => Math.atan2(x - at.x, z - at.z), truck, free) || manOpenPoseNear(truck, at, r, S.len / 2 + 14, null, truck, free);
+    }
 // Pave his gravel road with asphalt from his own plant
 async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own Asphalt') {
       const road = unpavedRoad();
@@ -895,8 +904,8 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
       if (truck && plantFree()) {
         state.isPracticing = true;
         try {
-          const spot = plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
-          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road')) === false) return false;
+          const pose = paveTruckPose(truck, road), spot = pose || plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
+          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road', pose ? { rotY: pose.h - Math.PI / 2 } : {})) === false) return false;
           const m = vehicleMeshes[truck.id];
           if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await plantWait(1500); m.userData.bed.rotation.z = 0; }
         } finally { state.isPracticing = false; }

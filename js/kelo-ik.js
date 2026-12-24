@@ -41,6 +41,8 @@ const keloIK = {
   stats: { probes: 0, relocks: 0, short: 0 }
 };
 
+// A foot on a pedal as he stands at a machine: fn() returns the world point its ball rests on; the foot nearer to it goes there, its heel on the floor
+const keloFootOn = { fn: null, side: null, w: 0, p: null, pitch: 0 };
 // --- Reach targets --------------------------------------------------------------------------------
 // fn() returns a world point for both hands (they take it from either side), or { l, r } with a point
 // (or null) per hand. Read every frame, so it follows a swinging door or a moving part.
@@ -114,6 +116,19 @@ function keloIkGroundAt(x, z, refY) {
       return typeof keloFloorAt === 'function' ? keloFloorAt(x, z) : getIslandGroundHeight(x, z);   // (ground, ice, drawn roads and paths: js/scene.js)
     }
 
+// (the ankle target of the foot on the pedal: off its spot, over and down with the ball on the point, and back the same way. Not while he walks)
+function keloFootToPedal(dt, ph, yaw, floorY) {
+      const O = keloFootOn, q = O.fn && !ph ? O.fn() : null;
+      if (q) { O.p = O.p || new THREE.Vector3(); O.p.copy(q); if (!O.side) O.side = Math.hypot(q.x - _ikT.L.x, q.z - _ikT.L.z) < Math.hypot(q.x - _ikT.R.x, q.z - _ikT.R.z) ? 'L' : 'R'; }
+      if (!O.side || !O.p) { O.w = 0; return; }
+      if (O.w === 0) O.pitch = keloIK[O.side].pitch;
+      O.w = Math.max(0, Math.min(1, O.w + (q ? dt : -dt) / 0.5));
+      const k = smoothstep(O.w), T = _ikT[O.side], F = KELO_IK, up = Math.max(0, O.p.y - floorY), pitch = Math.atan2(up, F.toe - F.heel);
+      T.x += (O.p.x - Math.sin(yaw) * F.toe * 0.8 - T.x) * k; T.z += (O.p.z - Math.cos(yaw) * F.toe * 0.8 - T.z) * k;
+      T.y += (floorY + F.ankle - F.heel * Math.sin(pitch) - T.y) * k + 0.07 * Math.sin(Math.PI * k);
+      keloIK[O.side].pitch = O.pitch + (pitch - O.pitch) * k;
+      if (O.w === 0) O.side = null;
+    }
 // Where a foot stands at (x, z), facing yaw: ankle-floor height, and how the sole tilts with it
 const _ikProbe = { y: 0, pitch: 0, roll: 0 };
 function keloIkProbeFoot(x, z, yaw, refY, sink) {
@@ -449,6 +464,7 @@ function keloApplyIK(t, dt, ctx) {
         }
         F.tx = T.x; F.ty = T.y; F.tz = T.z;
       }
+      if (keloFootOn.fn || keloFootOn.w > 0) keloFootToPedal(dt, ph, yaw, floorY);
       // His hips come down for the lower planted foot (slopes, a step down), smoothly
       // (not while he climbs out of a cab, js/kelo-cab.js: the climb path is his root, and his feet are on its treads.
       // Dropped, his hips sank 18.6 cm under a balloon basket's rim as he sat astride it to get out)
@@ -687,7 +703,9 @@ function keloApplyReach(t, dt, ctx) {
       }
 
       const riseRate = ctx.riding ? 10 : (mode === 'handoff' || mode === 'tool') ? 12 : keloReach.held ? 5.5 : 4.6;
-      const fallRate = ctx.riding ? 10 : 6.5;
+      // (let go of: his hands come down at a person's pace, 2 m/s at most from as far as he reaches. At 6.5 the glove went 0.4 m in a tenth of a
+      // second as he left the plasma table's stop button and walked off, BUG-247)
+      const fallRate = ctx.riding ? 10 : keloReach.fn ? 6.5 : 4.4;
       if (mode === 'world' && !ctx.riding) {
         keloIkWeight(K, 'L', wantWL, wantWL > K.reachWL ? riseRate : fallRate, dt);
         keloIkWeight(K, 'R', wantWR, wantWR > K.reachWR ? riseRate : fallRate, dt);

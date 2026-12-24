@@ -142,7 +142,8 @@ function manPoseHits(x, z, h, me, hard, others, fp, known = null) {
 // headingOf(x, z) gives the one heading to try there, else 12 are tried. A job that parks a long machine at a
 // work point (a 12.8 u dump truck at the pile or the pit rim) uses this: a spot chosen for the centre alone left
 // the truck's body over the pit wall, boxed in, every manoeuvre failing. Null if there is none.
-function manOpenPoseNear(v, p, rMin, rMax, headingOf = null, near = null) {
+// (ok(x, z, h): one more thing asked of a pose, e.g. that it leaves the ground he is to work on free)
+function manOpenPoseNear(v, p, rMin, rMax, headingOf = null, near = null, ok = null) {
       const m = v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!m || typeof drvSize !== 'function') return null;
       const me = drvSize(v, m), hard = manHardGrid(p, null, me), others = drvOtherVehicles(me), fp = manFootprint(me);
@@ -151,7 +152,7 @@ function manOpenPoseNear(v, p, rMin, rMax, headingOf = null, near = null) {
         for (let a = 0; a < 24; a++) {
           const x = p.x + Math.cos(a / 24 * Math.PI * 2) * r, z = p.z + Math.sin(a / 24 * Math.PI * 2) * r;
           const hs = headingOf ? [headingOf(x, z)] : Array.from({ length: 12 }, (_, k) => k / 12 * Math.PI * 2);
-          for (const h of hs) if (manPoseHits(x, z, h, me, hard, others, fp) === 0) { found.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, h: manWrap(h) }); break; }
+          for (const h of hs) if ((!ok || ok(x, z, h)) && manPoseHits(x, z, h, me, hard, others, fp) === 0) { found.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, h: manWrap(h) }); break; }
         }
         if (found.length) break;   // the nearest ring that has room
       }
@@ -949,7 +950,7 @@ function manPose(dt) {
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
       const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
-      let want = T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      let want = T.pace ? T.pace[Math.min(T.length - 1, M.i + 1)] : T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       if (typeof vsAheadCap === 'function') want = Math.min(want, vsAheadCap(M.v));   // (something came to stand on it: js/vehiclesolid.js)
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;

@@ -836,42 +836,21 @@ function farmBuildingDone(key) {
         bins: 'Three 470 t corrugated bins, jacked up ring by ring, with aeration floors and fans. Dry grain keeps in there all winter.',
         dryer: 'The continuous-flow dryer, the wet tank and the auger leg up to the bins. Propane fired; it takes corn from 25% down to 15.5%.',
         barn: 'The big red barn is raised: glulam posts, gambrel trusses, a hay loft for later. It looks like a farm now.',
-        farmhouse: 'The farmhouse is finished: two storeys, a porch facing the lane, the woodstove chimney. I could live here.',
+        farmhouse: 'The farmhouse is finished: two storeys, a porch facing the lane, the woodstove chimney. A good place to have on the farm.',
         workshop: 'The corner of the shed is a workshop now: bench and vise, the welder, the compressor, the grease gun on its reel.',
         stand: 'A little cedar farm stand by the gate, with a sign. When there is grain and flour, people can stop and buy some.'
       }[key] || `The ${B.label.toLowerCase()} is finished.`);
       if (key === 'farmhouse') farmChooseHome();
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
-// The farmhouse is his to live in, or not: his own choice, made once, from how he feels about town
+// He sleeps in his own bed in town, always: the farmhouse is an outside only, with no rooms and no bed, and he stood asleep before its door
+// (BUG-305). An old save where he had moved in ('farm') sleeps in town as well.
 function farmChooseHome() {
       const F = farmState();
-      if (F.home) return;
-      const friends = (state.visitorMemories || []).length, town = Math.min(1, friends / 8) * 0.5 + (state.happiness < 60 ? 0.2 : 0);
-      const roll = typeof windHash === 'function' ? windHash(4242 + Math.floor(farmDayNow())) : Math.random();
-      F.home = roll < 0.55 - town ? 'farm' : 'town';
-      farmDiary(F.home === 'farm' ? 'Moving into the farmhouse' : 'Keeping my house in town', '🏡', F.home === 'farm'
-        ? 'I thought about it all evening and decided: I will sleep at the farmhouse from now on. The fields are right outside the window, and in harvest I would rather not drive the lane twice a day. My town house stays mine for when I visit.'
-        : 'I thought about it all evening. The farmhouse is lovely, but my friends come to town and the Post Office is there. I will keep sleeping in my town house and drive out to the farm to work.');
+      if (F.home === 'town') return;
+      F.home = 'town';
+      farmDiary('Keeping my house in town', '🏡', 'I thought about it all evening. The farmhouse is lovely, but my bed is in town, and so are my friends and the Post Office. I will keep sleeping in my town house and drive out to the farm to work.');
     }
-if (typeof goToSleep === 'function') {
-  const farmOrigSleep = goToSleep;
-  goToSleep = async function (originLabel = 'Sleepy', where = 'bed') {
-      const F = state.farm;
-      if (!(where === 'bed' && F && F.home === 'farm' && F.buildings.farmhouse && F.buildings.farmhouse.stage === 'done' && farmSite())) return farmOrigSleep(originLabel, where);
-      // The same sleep as in town (js/needs.js: its length, a reload carrying it on, the memories sorted, the
-      // morning diary), in the farmhouse
-      return farmOrigSleep(originLabel, where, {
-        place: 'his farmhouse', asleep: 'Asleep in the farmhouse', woke: 'Woke up rested in the farmhouse',
-        says: () => (worldNow().isNight ? 'Rested. The fields can wait till light; plenty to do meanwhile.' : 'Good morning, fields.'),
-        go: () => {
-          const r = farmBuildingRect('farmhouse');
-          farmSay('Heading home to the farmhouse', '🏡', 'Home to the farmhouse.');
-          return farmGo({ x: r.x, z: r.z + r.hd + 2.6 }, 300000);
-        }
-      });
-    };
-}
 
 // --- Field work ---------------------------------------------------------------------------------------
 // Strips run east-west across a field, one implement width each; he drives them in alternate
@@ -2390,7 +2369,7 @@ function farmSummaryForAI() {
       if (!F || !F.startedAt) return 'no farm yet (you could build a big grain farm on the meadows past the plants: it is a long project on your agenda)';
       const b = Object.keys(F.buildings).filter(k => F.buildings[k].stage === 'done').map(k => FARM_BUILDINGS[k].label.toLowerCase());
       const fields = F.fields.map(f => `${f.name.toLowerCase()} ${f.crop ? `${f.crop} ${(farmCropStage(f) || {}).name || ''}` : f.soil}`).join(', ');
-      return `farm at ${farmSiteText()}; land cleared ${Math.round(F.land.cleared * 100)}%, graded ${Math.round(F.land.graded * 100)}%, fenced ${Math.round(F.land.fenced * 100)}%; buildings done: ${b.join(', ') || 'none'}; fields: ${fields || 'not laid out'}; bins: ${farmBinSummary() || 'empty'}; flour ${Math.round(F.flour || 0)} kg; earned $${F.earnings}; home: ${F.home || 'town house'}`;
+      return `farm at ${farmSiteText()}; land cleared ${Math.round(F.land.cleared * 100)}%, graded ${Math.round(F.land.graded * 100)}%, fenced ${Math.round(F.land.fenced * 100)}%; buildings done: ${b.join(', ') || 'none'}; fields: ${fields || 'not laid out'}; bins: ${farmBinSummary() || 'empty'}; flour ${Math.round(F.flour || 0)} kg; earned $${F.earnings}; home: town house`;
     }
 if (typeof agendaSummaryForAI === 'function') {
   const farmOrigAgendaSummary = agendaSummaryForAI;
@@ -2418,7 +2397,7 @@ function renderFarmPanel() {
         <div>${bRows}</div>${fRows}
         <div class="text-2xs text-slate-300">Bins: ${escapeHtml(farmBinSummary() || 'empty')}${Object.keys(F.wet).length ? ` · wet: ${escapeHtml(Object.entries(F.wet).map(([c, w]) => `${Math.round(w.t * 10) / 10} t ${c}`).join(', '))}` : ''} · flour ${Math.round(F.flour || 0)} kg · earned ${escapeHtml(typeof formatCAD === 'function' ? formatCAD(F.earnings) : '$' + F.earnings)}</div>
         <div class="text-2xs text-slate-400">Stock: ${escapeHtml(Object.keys(F.stock).filter(k => F.stock[k] > 0).map(k => `${farmFmt(k, F.stock[k])} ${FARM_SUPPLIES[k] ? FARM_SUPPLIES[k].label : k}`).join(', ') || 'none')}</div>
-        <div class="text-2xs text-slate-400">Home: ${escapeHtml(F.home === 'farm' ? 'the farmhouse' : 'his town house')} · <button id="farmViewBtn" class="underline">look at the farm</button></div></div>`;
+        <div class="text-2xs text-slate-400">Home: his town house · <button id="farmViewBtn" class="underline">look at the farm</button></div></div>`;
       if (el.dataset.k !== html.length + '|' + pct) { el.innerHTML = html; el.dataset.k = html.length + '|' + pct; const v = document.getElementById('farmViewBtn'); if (v) v.onclick = () => farmLookAt(); }
     }
 // The camera to the farm (the Brain tab button and tests)
@@ -2448,7 +2427,15 @@ function farmAfterGroundChange() {
       farmBuildFence(); farmBuildLane(); farmBuildStakes();
       (state.concretePours || []).filter(p => /^farm:/.test(p.forBuild || '')).forEach(p => { if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
     }
+// A save in which the combine's header became a vehicle of its own (js/farmdata.js FARM_MACHINES.combine): it is the implement again
+function farmHeaderNoVehicle() {
+      const V = state.vehicles || [], bad = V.filter(v => v && v.kind === 'combine' && FARM_IMPLEMENTS.header.re.test(v.name || ''));
+      if (!bad.length) return;
+      state.vehicles = V.filter(v => !bad.includes(v));
+      const F = state.farm; if (F && F.hitch && bad.some(v => v.id === F.hitch.vid)) F.hitch = null;
+    }
 function farmInit3D() {
+      farmHeaderNoVehicle();
       const F = farmState();
       if (!farmSite()) return;
       farmBuildLand3D();

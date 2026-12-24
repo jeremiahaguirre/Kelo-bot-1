@@ -29,6 +29,7 @@ const SITE = {
     roll: 0.9,                         // the valley floor's broad swell (units)
     westFoot: -200,                    // the west foothills start here (x)
     northFoot: -260,                   // the north foothills start here (z), except where the runway field cuts its gap
+    meadowFoot: { minX: 235, maxX: 665, ease: 80, back: 118, over: 300 },   // where they start further back, behind the farm (js/siteterrain.js siteMeadowFoot)
     eastFoot: 660,                     // low hills past the farm (x)
     footGrade: 1 / 7,                  // the foothills' grade
     footDepth: 150,                    // how far in they stay foothills before the mountains
@@ -123,6 +124,10 @@ const SITE = {
   },
   // The gold vein he drills for: up the north-west foothills, just north of the quarry
   goldVein: { x: -240, z: -345 },
+  // Where he looks out over the valley: up the north slopes between the quarry and the runway field, the yards below him.
+  // roadEnd: where wheels stop for it (BUG-356), on the Quarry Haul Road near its end; he walks up from there. (Not Helipad
+  // Lane, about as near on the other side: that road is gone with the LA expansion on.)
+  overlook: { x: -136, z: -304, roadEnd: { x: -159, z: -145 } },
   // The balloon field: the open west meadow by the forest
   balloonField: { x: -100, z: -62, r: 30 },
   // The farm's candidate sites (each 200 m x 219 m, chosen and surveyed by him: js/farmland.js).

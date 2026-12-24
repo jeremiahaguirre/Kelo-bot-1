@@ -238,7 +238,8 @@ def ladder(name, x, z, y0, y1, out, material, parent, cage=True):
         yc = y0 + 2.2
         while yc < y1 + 1.0:
             # a hoop 0.7 m out from the rungs
-            for s in (-1, 1):
+            for s in (-1, 1):   # (each hoop bolted to the ladder's rails)
+                detail(rod(name + '_hoop', (x + s * sx, yc, z + s * sz), (x + s * sx * 1.6, yc, z + s * sz * 1.6), 0.02, material, parent, 6))
                 detail(rod(name + '_hoop', (x + s * sx * 1.6, yc, z + s * sz * 1.6), (x + s * sx * 1.6 + ox * 0.7, yc, z + s * sz * 1.6 + oz * 0.7), 0.02, material, parent, 6))
             detail(rod(name + '_hoop', (x - sx * 1.6 + ox * 0.7, yc, z - sz * 1.6 + oz * 0.7), (x + sx * 1.6 + ox * 0.7, yc, z + sz * 1.6 + oz * 0.7), 0.02, material, parent, 6))
             yc += 1.2
@@ -255,6 +256,9 @@ def stair(name, x, z0, z1, y0, y1, w, material, parent):
     for s in (-1, 1):
         beam(name + '_stringer', (x + s * w / 2, y0 + 0.14, z0), (x + s * w / 2, y1 + 0.14, z1), 0.06, 0.25, material, parent)
         detail(rod(name + '_handrail', (x + s * w / 2, y0 + RAIL_H, z0), (x + s * w / 2, y1 + RAIL_H, z1), 0.025, material, parent, 6))
+        for t in (0.04, 0.5, 0.96)[::1 if abs(z1 - z0) > 1.5 else 2]:   # (its posts, on the stringer)
+            yp, zp = y0 + (y1 - y0) * t, z0 + (z1 - z0) * t
+            detail(rod(name + '_post', (x + s * w / 2, yp + 0.14, zp), (x + s * w / 2, yp + RAIL_H, zp), 0.02, material, parent, 6))
 
 def conveyor(name, label, a, b, width, frame, beltmat, parent=None, cover=None, idlers=True):
     """A troughed belt conveyor from a to b (points on the belt's top): an Empty belt_<name> holding the
@@ -267,19 +271,24 @@ def conveyor(name, label, a, b, width, frame, beltmat, parent=None, cover=None, 
     lo = lambda p: tuple(Vector(p) - Vector((0, 0.35, 0)))
     side = Vector((-t.z, 0, t.x)).normalized() if abs(t.y) < 0.999 else Vector((0, 0, 1))
     for s in (-1, 1):
-        off = side * (width / 2 + 0.12)
+        off = side * s * (width / 2 + 0.12)   # (one each side: both stood on the same one)
         beam(name + '_stringer', tuple(va + off - Vector((0, 0.2, 0))), tuple(vb + off - Vector((0, 0.2, 0))), 0.1, 0.3, frame, e)
     beam(name + '_return', lo(a), lo(b), width, 0.015, beltmat, e)
     for p in (va, vb):
-        cyl(name + '_pulley', 0.25, width + 0.1, tuple(p - Vector((0, 0.2, 0))), frame, 'x' if abs(t.z) > abs(t.x) else 'z', e, 14)
+        cyl(name + '_pulley', 0.25, width + 0.16, tuple(p - Vector((0, 0.2, 0))), frame, 'x' if abs(t.z) > abs(t.x) else 'z', e, 14)
     if idlers:
         n = max(1, int(L / 1.2))
         for i in range(1, n):
-            p = va + d * (i / n) - Vector((0, 0.08, 0))
+            p = va + d * (i / n) - Vector((0, 0.072, 0))
             detail(rod(name + '_idler', tuple(p - side * width / 2), tuple(p + side * width / 2), 0.06, frame, e, 8))
     if cover is not None:
         # a hooped weather cover over the belt
         beam(name + '_cover', tuple(va + Vector((0, 0.45, 0))), tuple(vb + Vector((0, 0.45, 0))), width + 0.2, 0.04, cover, e)
+        n = max(2, int(L / 2.5))
+        for i in range(n + 1):   # (its hoops, on the stringers)
+            p = va + d * ((i + 0.1) / (n + 0.2))
+            for s in (-1, 1):
+                detail(rod(name + '_hoop', tuple(p + side * s * (width / 2 + 0.09) - Vector((0, 0.1, 0))), tuple(p + side * s * (width / 2 + 0.09) + Vector((0, 0.45, 0))), 0.02, cover, e, 6))
     return e
 
 # --- Finishing: join, colliders, marks, near and far files --------------------------------------------

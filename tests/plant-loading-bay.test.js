@@ -11,7 +11,7 @@ const ROOT = path.join(__dirname, '..');
 test('the hopper stops under the chute', () => {
   const { run } = loadBundle();
   const d = fs.readFileSync(path.join(ROOT, 'assets/models/vehicles/mixer.glb')), n = d.readUInt32LE(12);
-  const nodes = JSON.parse(d.subarray(20, 20 + n).toString()).nodes, hopper = nodes.find(q => q.name === 'body_chute_grey').translation;
+  const nodes = JSON.parse(d.subarray(20, 20 + n).toString()).nodes, hopper = nodes.find(q => q.name === 'mark_hopper').translation;
   const r = JSON.parse(run(`JSON.stringify({ bay: plantSpot('batch', 'bay'), chute: PLANT_MODEL_DATA.batch.marks.chute, O: plantOrigin('batch'), lane: PLANT_LANE_Z, U: SITE.unitsPerMetre })`));
   const chute = { x: r.O.x + r.chute.x * r.U, z: r.O.z + r.lane + r.chute.z * r.U };
   assert.equal(r.bay.rotY, 0);

@@ -1,0 +1,51 @@
+ALL MACHINES, checked for glare, light without a reason and floating parts (2026-12-23)
+Day = 10 h, evening = 22 h, on High and on Low, unless it says otherwise. "Fine" = nothing burnt white, nothing loose.
+
+WORKSHOP FLOOR 1
+Filament printer            fine now: new look, the nozzle no longer goes through the bed, parts that hung in the air are held
+Three resin printers        fine now: new look
+Wash station                fine now: new look, a real basket that dips into the alcohol
+UV cure station             fine now: new look, he lifts the hood off (his hands went through it)
+Printer bench               fine now: new look, no longer stands in the lift's gate
+Waterjet, paper printer     fine now: new look
+Welding robot cell          fine now: new look, lamp and pictures no longer float
+Metal band saw              fine now: new look, the saw comes down through the metal (it went up); a tiny glint on the post behind it is the lamp
+Plasma table                fine now: torch carriage, belts and lamp are fixed on; evening glints are its own screen and the lamp
+Glove boxes and stands      fine now: the tops of the glove stands are held by their posts
+
+WORKSHOP FLOOR 2
+Electronics benches (3)     fine; a tiny glint of the bench lamp on a steel post
+Parts shelf, paste printer, pick-and-place, oven, inspection, solder machine, enclosure printers, PCB mill    fine, still the older look
+Laser cutter                fine now: new look, a closing hood instead of a board above the bed
+
+WORKSHOP FLOOR 3 (GLASS)
+Furnace, annealer, marver, bench, pipe warmer, tools, bins, safety wall, hood    fine, still the older look; what glows is hot glass
+Glory hole                  fine now: its glowing mouth flickered
+
+NORTH BUILDING
+Floor 1  Haas VS-1, VS-3, GM-2-5AX          fine; on Low a soft bright patch on the VS-1's head from the hall lamp
+Floor 2  all printers, sifter, blaster, wire EDM, furnace    fine; morning sun through a window makes a small glint on the blaster
+Floor 3  drill press, router table, sanders    fine now: the morning sun burnt the tables white, they are dull cast iron now
+         table saw                          push stick was in three loose pieces: cured
+         woodworking bench                  the hand plane's wheel hung in the air: cured
+         AltMill, jointer, planer, band saw, mitre saw, lathe, racks, spray booth    fine
+         dust collection                    fine, one tiny glint of the lamp on the cone
+Floor 4  four routers, dust collector       fine
+
+GARAGE HALL
+Lifts, tire changer, balancer, brake lathe, hoist, press, washer, compressor, air tools, MIG welder    fine by day; the two-post lift's bright rod is cured
+In the evening the hall is nearly dark: it has no lamp of its own.
+
+OUTDOORS (High, 14 h and evening)
+Concrete plant, asphalt plant   no glare; many parts hung in the air or had gaps, all cured; their belts had no beam on one side
+Quarry crusher, screen, belts   no glare; the quarry's sign hung in the air: two posts now
+Fuel tanks                      a small sun glint on the tanks is real; hatches and vents are held now
+Fuel bowser, line striper, roller, sprayer, mower, snow blower    loose parts cured (the bowser's tow bar was 20 cm off)
+Farm: tractors, grain bins      no glare
+
+LOS ANGELES (High, 14 h and 22 h)
+Tower lifts                     the lamp burnt a white spot into the wall: dimmer now
+Arcade machines                 fine
+Bank machine                    only seen from behind
+
+NOT CHECKED: machines while they work (only the two print jobs, the laser cutter and the welding robot were played), farm implements, inside the farm buildings, the factory line at work, LA's other rooms, inside the hangars.

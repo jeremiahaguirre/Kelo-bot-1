@@ -106,7 +106,8 @@ function chunkIsDynamic(o) {
       return false;
     }
 
-function chunkDrawable(o) { return o.isMesh || o.isPoints || o.isLine || o.isSprite; }
+// (a vehicle's shadow shape is nobody's picture and looks after itself: js/vehiclebudget.js)
+function chunkDrawable(o) { return (o.isMesh && !o.layers.shadowOnly) || o.isPoints || o.isLine || o.isSprite; }
 
 // Look at one object under a container: register it, make it a container, or leave it alone
 function chunkConsider(o) {
@@ -199,8 +200,8 @@ function chunkEachMesh(c, f) {
       let fresh = false;
       const walk = (o, shown) => {
         // (what was added while hidden has no KeloChunkLayers yet: chunkCheck looks at what shows)
-        if (o.isMesh && !shown && !(o.layers instanceof KeloChunkLayers)) { chunkTag(o, c); fresh = true; }
-        if (o.isMesh && o.visible) f(o, shown && (o.layers.mask & 1) !== 0);
+        if (o.isMesh && !shown && !(o.layers instanceof KeloChunkLayers) && !o.layers.shadowOnly) { chunkTag(o, c); fresh = true; }
+        if (o.isMesh && o.visible && !o.layers.shadowOnly) f(o, shown && (o.layers.mask & 1) !== 0);
         const kids = o.children;
         for (let i = 0; i < kids.length; i++) if (kids[i].visible || !kids[i].isMesh) walk(kids[i], shown && kids[i].visible);
       };

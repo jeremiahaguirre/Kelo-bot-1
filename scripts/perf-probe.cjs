@@ -12,6 +12,7 @@ const { SourceMapConsumer } = req('source-map-js');
 
 const SITE = path.resolve(process.argv[2]), OUT = path.resolve(process.argv[3]);
 const PLAY_MS = Number(process.argv[4] || 660000), GRAPHICS = process.argv[5] && process.argv[5] !== '-' ? process.argv[5] : null;
+require('./perf-lib.cjs').levelOf(GRAPHICS || undefined);   // (an unknown name is refused, not played as balanced)
 const CHUNK_MS = Number(process.argv[6] || 60000), LONG = 100;
 fs.mkdirSync(OUT, { recursive: true });
 const log = (...a) => { const s = a.join(' '); console.log(s); fs.appendFileSync(path.join(OUT, 'log.txt'), s + '\n'); };

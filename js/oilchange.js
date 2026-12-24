@@ -727,7 +727,7 @@ async function oilEmpty(ctx) {
       const near = { x: H.x + 3.1, z: 10.9 }, way = oilWay(ctx, R, near);
       if (!way || !(await oilRoll(ctx, R, way, 'Rolling the old oil to the waste drums')) || !(await oilRoll(ctx, R, oilEasePoses(R, H)))) return false;
       const b = new THREE.Vector3(), lever = () => { pump.lever.updateWorldMatrix(true, false); return pump.lever.localToWorld(b.set(0.4, 0.057, 0)); }, pipe = () => { pump.pipe.updateWorldMatrix(true, false); return pump.pipe.localToWorld(b.set(0.25, -0.32, 0.8)); };
-      const D = OIL_HOME.drums[1], stand = { x: D.x + 1.1, z: D.z + 0.12 }, byPipe = { x: D.x + 1.18, z: D.z + 1.0 };
+      const D = OIL_HOME.drums[1], stand = { x: D.x + 1.1, z: D.z + 0.12 }, byPipe = { x: D.x + 0.98, z: D.z + 0.95 };
       await ctx.walk(byPipe.x, byPipe.z);
       if (lv > 0.01) {
         const pull = async (to, title) => { await ctx.walk(byPipe.x, byPipe.z); ctx.say(title); await ctx.wait(300); await garageTurnTo(pipe()); const free = await oilReach(pipe); try { await oilHandsThere(null, pipe); await wsAnimate(900, k => oilPipe(to ? k : 1 - k)); } finally { free(); } };

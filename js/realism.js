@@ -1028,7 +1028,7 @@ function makeRealisticTerrainMaterial() {
         uniforms[k + 'Mean'] = { value: new THREE.Color(m[0], m[1], m[2]).convertSRGBToLinear() };
       });
       const forests = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
-      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2, ISLAND_HALF_Z) };
+      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2 - 0.1, ISLAND_HALF_Z - 0.1) };   // (0.1 inside the town's edge: right on it the first points past it stayed without snow, a dashed dark line, BUG-296)
       uniforms.keloForests = { value: [0, 1, 2, 3].map(i => forests[i] ? new THREE.Vector4(forests[i].minX, forests[i].minZ, forests[i].maxX, forests[i].maxZ) : new THREE.Vector4(1e6, 1e6, 1e6, 1e6)) };
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
       mat.defines = { KELO_DETAIL: graphics().terrainDetail };
@@ -1447,9 +1447,9 @@ function grassFloorRects() {
 // --- Bare soil: worked crop fields and vegetable beds grow no grass ------------------------------------------
 // A field that has been ploughed, harrowed or seeded (on either farm site: the grain fields and the mixed
 // farm's vegetable plots) is bare brown soil between the crop rows, strip by strip while an operation runs.
-// Sod and stubble keep their grass; the orchard (its soil stays sod) and trees keep the grass under them.
+// So is a field of stubble after the harvest (wild flowers stood in it, BUG-285). Sod keeps its grass; the orchard (its soil stays sod) and trees keep the grass under them.
 // The kitchen garden's raised beds and any raised bed he has built are soil too.
-const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3 };
+const BARE_SOIL_LOOKS = { ploughed: 1, harrowed: 2, seeded: 3, stubble: 4 };
 function bareSoilFields(i) {
       const F = typeof state !== 'undefined' && state.farm;
       if (!F) return null;
@@ -1660,7 +1660,10 @@ function fireflyPlace(i) {
     const reedSpots = [];
     for (let x = -26; x <= 26; x += 0.85) {
       if (x > -3.5 && x < 7.5) continue;
-      if (Math.sin(x * 1.9) > -0.15) reedSpots.push([x + Math.sin(x * 3.7) * 0.25, 7.6 + Math.cos(x * 2.3) * 0.45, 0.75 + (Math.sin(x * 4.1) * 0.5 + 0.5) * 0.6]);
+      // (where the lake begins now, js/sitedata.js siteShoreZ, and none on the shore's gravel: they stood on it along the old line)
+      const rx = x + Math.sin(x * 3.7) * 0.25, rz = siteShoreZ(rx) + 0.1 + Math.cos(x * 2.3) * 0.45;
+      if (shoreGroundEdge(rx, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;
+      if (Math.sin(x * 1.9) > -0.15) reedSpots.push([rx, rz, 0.75 + (Math.sin(x * 4.1) * 0.5 + 0.5) * 0.6]);
     }
     reedMesh = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
     const rm4 = new THREE.Matrix4(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), rp = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);

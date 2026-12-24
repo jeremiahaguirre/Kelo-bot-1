@@ -16,7 +16,7 @@ const path = require('path'), { chromium } = require('playwright'), { serve } = 
   if (process.env.SPOT) await p.evaluate(([x, z]) => { state.botPos = { x, z }; state.targetPos = { x, z }; }, process.env.SPOT.split(',').map(Number));
   else {
     await p.evaluate(() => { runMachineJob('pcbline', {}).catch(() => {}); });
-    await p.waitForFunction(() => indoorTrip.active && workshopTrip.floor === 2 && workshopTrip.stop && !indoorTrip.path, null, { timeout: 60000 });
+    await p.waitForFunction(() => indoorTrip.active && workshopTrip.floor === 2 && workshopTrip.stop && !indoorTrip.path, null, { timeout: 120000 });
   }
   console.log('before', JSON.stringify(await where()));
   await p.evaluate(old => { if (old) indoorTripSaveSpot = () => null; savePersistentBrainStateNow(); savePersistentBrainStateNow = savePersistentBrainState = () => {}; }, Boolean(process.env.OLD));

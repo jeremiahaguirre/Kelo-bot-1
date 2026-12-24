@@ -27,11 +27,11 @@ function gloveStationModel() {
     }
 // (x, z, ry: beside the printers they are for)
 [
-  { key: 'gloves1', floor: 1, at: { x: 0.3, z: 3.98, ry: Math.PI }, learnAs: 'sla' },
+  { key: 'gloves1', floor: 1, at: { x: -0.8, z: 1.28, ry: Math.PI / 2 }, learnAs: 'sla' },
   { key: 'gloves2', floor: 2, at: { x: 3.3, z: -4.3, ry: 0 }, learnAs: 'pcbline' },
   { key: 'glovesN', floor: 2, building: 'north', at: { x: 11.6, z: 6.1, ry: -Math.PI / 2 }, learnAs: 'sls', noPD: true },
   { key: 'glovesN2', floor: 2, building: 'north', side: 'east', at: { x: 10.2, z: -6.5, ry: -Math.PI / 2 }, learnAs: 'polyjet', noPD: true },
-  { key: 'glovesN3', floor: 2, building: 'north', side: 'west', at: { x: -0.88, z: 10.9, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
+  { key: 'glovesN3', floor: 2, building: 'north', side: 'west', at: { x: -0.88, z: 11.57, ry: Math.PI / 2 }, learnAs: 'edm', noPD: true },
   { key: 'glovesG', floor: 1, building: 'hall', at: { x: 15.35, z: 2.2, ry: -Math.PI / 2 }, learnAs: 'garage' },
   { key: 'glovesG2', floor: 1, building: 'hall', at: { x: 0, z: 12.45, ry: Math.PI }, learnAs: 'garage' }   // (between the doors of bays 2 and 3, on the near side of the column lifts: no way round the machine there to the other one)
 ].forEach(d => registerWorkshopMachine({ gloves: 'nitrile', name: 'Glove box and bin', short: 'glove box', kind: 'post', size: { w: GLOVE_STATION.w, h: GLOVE_STATION.h, d: GLOVE_STATION.d }, color: 0x2257b8, model: gloveStationModel,
@@ -153,7 +153,7 @@ async function nitrileOff(ctx) {
             await weldGloveTween(450, k => { g.sl = 1 - wgStep(k); });
             const over = await weldReach(v => v.copy(rim).setY(rim.y + 0.4), 200, { side: h, grip: 0.87, keep: true, turn: g.s * 0.6 });
             await weldWait(250);   // (it stops swinging)
-            g.fall = { x: rim.x, z: rim.z, y: rim.y - 0.7, v: 0, done: () => { if (used) used.visible = true; } };
+            g.fall = { x: rim.x, z: rim.z, y: rim.y - 0.7, v: 0, done: () => { if (used) { used.visible = true; used.userData.popOk = 'the glove that fell into the bin'; } } };
             g.at = 'thrown'; g.by = null;
             await weldGloveTween(220, k => { over.grip = 0.87 - 0.7 * k; });
           }
@@ -168,5 +168,7 @@ async function nitrileFor(ctx, key, why = '') {
     }
 async function nitrileDone(ctx, key = null) {
       if (!nitrileWorn()) return;
-      if (await nitrileOff(ctx) && key) await wshToStand(ctx, key);
+      const was = String(state.moodTitle || ''), off = await nitrileOff(ctx);
+      if (off && /^Left /.test(was)) ctx.say(was);   // (a machine left running: that is what he goes out from, not from the bin)
+      if (off && key) await wshToStand(ctx, key);
     }

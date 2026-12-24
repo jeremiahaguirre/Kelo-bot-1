@@ -114,7 +114,7 @@ if (typeof perfEvery === 'function' && typeof document !== 'undefined') perfEver
       workGlovesShown();
     });
 [
-  { key: 'glovesHot1', floor: 1, at: { x: 1.72, z: 1.45, ry: 0 }, tray: 'hot', gloves: 'heat', supply: 'heatGloves', learnAs: 'ded' },
+  { key: 'glovesHot1', floor: 1, at: { x: -0.8, z: 0.05, ry: Math.PI / 2 }, tray: 'hot', gloves: 'heat', supply: 'heatGloves', learnAs: 'ded' },
   { key: 'glovesHotN', floor: 2, building: 'north', side: 'east', at: { x: 10.25, z: -9.25, ry: -Math.PI / 2 }, tray: 'hot', gloves: 'heat', supply: 'heatGloves', learnAs: 'furnace', noPD: true },
   { key: 'glovesHot3', floor: 3, at: { x: -5.6, z: 1.5, ry: Math.PI }, gloves: 'heat', supply: 'kevlarGloves', learnAs: 'glass' },
   { key: 'glovesCut1', floor: 1, at: { x: 2.3, z: -14.95, ry: -Math.PI / 2 }, tray: 'sharp', gloves: 'cut', supply: 'cutGloves', learnAs: 'plasma' },

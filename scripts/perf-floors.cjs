@@ -24,6 +24,8 @@ const SEATS = { n: [[4, 18, Math.PI], [4, -17, 0], [4, 5, -Math.PI / 2], [4, 1, 
     animateDiorama = function (...a) { P.cur = P.on ? {} : null; const s = now(); try { return an.apply(this, a); } finally { if (P.cur) { if (!window.__nodraw) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); P.cur.ms_frame = now() - s; P.rows.push(P.cur); P.cur = null; } } };
     window.__seat = s => { const n = s.key[0] === 'n', o = n ? NORTH_BUILDING : WORKSHOP_SITE; shopVisit.x = o.x + s.x; shopVisit.z = o.z + s.z; shopVisit.yaw = s.yaw; shopVisit.pitch = 0.12; shopVisit.trans = null; };
   });
+  // (floor 2's board line: all of it standing, as in an old save; NEW=1: as a new game has it, not in yet)
+  if (!process.env.NEW) await page.evaluate(() => { if (state.workshop) delete state.workshop.line; });
   const out = { site: SITE, level: LEVEL, drawn: DRAWN, floors: {} };
   await page.evaluate(() => shopVisitStart('f1')); await page.waitForTimeout(DRAWN ? 12000 : 5000);
   const sum = async (frames, minMs) => page.evaluate(async ([n, minMs]) => {

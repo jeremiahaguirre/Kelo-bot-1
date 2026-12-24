@@ -3,6 +3,7 @@
 // there, and the shader programs made meanwhile. A lit shader is rebuilt whenever the count differs from its last draw.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), a = process.argv.indexOf('--graphics'), GFX = a > 0 ? process.argv[a + 1] : 'high';
+require('./perf-lib.cjs').levelOf(GFX);   // (an unknown name is refused, not played as balanced)
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); fs.createReadStream(f).pipe(r); });
 /* global state, scene, camera, renderer, laTrip, laWorld, laLife:writable, ensureLaLoaded, laTripTeleport, indoorTrip, LA_ORIGIN, laShowRoomOf, worldNow:writable, laBuildTrain, laDisposeTrain */

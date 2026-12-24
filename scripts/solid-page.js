@@ -317,7 +317,7 @@
     // a door that moves with no palm on it
     const D = m.userData.door; if (D) { const y = D.rotation.y; if (K.door.was !== null && Math.abs(y - K.door.was) > 1e-4) { K.door.ms += ms; const hs = typeof boardHandles === 'function' ? boardHandles(m) : [], palms = body.filter(q => q[0].startsWith('hand')).map(q => q[2]); const off = Math.min(9, ...hs.flatMap(h => palms.map(p => p.distanceTo(h) / U))); if (off >= 0.05) { K.door.free += ms; (K.door.when = K.door.when || []).push(ph + ' ' + Math.abs(y).toFixed(2) + ' rad, palm ' + Math.round(off * 100) + ' cm'); } } K.door.was = y; }
   };
-  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 3 === 0).slice(0, 30), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
+  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 9 === 0).slice(0, 5), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
   // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
   S.arms = { walking: 0, ms: 0, things: new Map() };
   const A1 = V(), A2 = V();

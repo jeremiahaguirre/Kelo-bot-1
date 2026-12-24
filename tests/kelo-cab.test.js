@@ -205,6 +205,12 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag === 'in' && a.tag === 'in') d = Math.max(d, Math.hypot(b.root[0] - a.root[0], b.root[1] - a.root[1], b.root[2] - a.root[2]) / 1.6 * 100); } return d; })()`);
     assert.ok(most < 12, most.toFixed(1) + ' cm in a frame');
   });
+  // BUG-482: the seat is looked for once a second; found with him already on his way, the clip's slide and the climb both moved him and he went 3 u back in one frame
+  it('a seat found half a second into the climb does not throw him back', { skip: cabSkip('combine') }, () => {
+    const most = runInCtx(setup('?keloadult=1', 'combine'), `(() => { globalThis.FPS = 30; const k0 = keloCabOf; let t0 = null; keloCabOf = m => { if (state.riding && t0 === null) t0 = T; return t0 !== null && T - t0 < 0.5 ? null : k0(m); };
+      rideAll(0); let d = 0; for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag === 'in' && a.tag === 'in') d = Math.max(d, Math.hypot(b.root[0] - a.root[0], b.root[2] - a.root[2]) / 1.6 * 100); } return d; })()`);
+    assert.ok(most < 30, most.toFixed(1) + ' cm in a frame');
+  });
   // BUG-195: a hand of his went 31 to 40 cm in one frame climbing out. At 30 frames a second, in his own frame
   for (const who of [1, 0]) for (const file of CABS) it(file + (who ? ' (adult)' : ' (classic)') + ': climbing out his hands never jump', { skip: cabSkip(file) }, () => {
     const r = JSON.parse(runInCtx(setup('?keloadult=' + who, file), `(() => { globalThis.FPS = 30;

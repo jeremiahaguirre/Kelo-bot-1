@@ -273,8 +273,17 @@ function registerVehicle(name) {
 // What wheels stand on at (x, z): a road's drawn top where one is laid (js/roads.js; they were 3 to 6 cm down in the asphalt), else
 // the ground. (Not a kerb's top: this is asked under an axle's middle, not under its wheels.)
 function wheelFloorAt(x, z) {
-      const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null, s = wheelSlabAt(x, z);
+      if (s !== null && s > y && !(r !== null && r > s)) return s;
       return r !== null && r > y - 0.05 && r < y + 0.12 ? r : y;
+    }
+// The concrete they drive on by the buildings: the Workshop hangar's floor, its apron and the road behind it, the north yard's
+// halls. Without it a truck stood 12 cm down in the hangar's floor and its low parts went through the slab (BUG-481)
+function wheelSlabAt(x, z) {
+      const H = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null;
+      if (H && typeof WS_F1 === 'number' && Math.abs(x - H.x) < H.w / 2 && Math.abs(z - H.z) <= H.d / 2) return WORKSHOP_PAD_Y + WS_F1;
+      const s = typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(x, z) : null;
+      return s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
     }
 function vehicleGroundY(v) {
       const type = vehicleTypeFor(v.name);

@@ -495,9 +495,13 @@ if (typeof updateVehicles === 'function') {
         if (!C.inFrom || C.inCur !== cur) {
           // (where he stood when he started up: the end of the last frame)
           C.inCur = cur;
+          const late = cur.t > 0.15;
           cur.t = 0;   // (its first frame ran before the pace below was set: from far off he went 39 cm into the combine in that frame, BUG-465)
           C.inFrom = C.wrap.worldToLocal(keloClip.last ? keloClip.last.clone() : P.clone());
           C.turnFrom = fromFace;
+          // (its seat was found only now, he already on his way by the clip's own slide: the climb goes on from where he is, that slide is over.
+          // Both together threw him 3 u back, through the mixer he had just got out of, BUG-482)
+          if (late && keloClip.root && keloClip.root.O) { keloClip.root.O.set(0, 0, 0); keloClip.root.ty = 0; }
         }
         const u = Math.min(1, cur.t / cur.clip.d);
         C.inPts = [C.inFrom, ...stepPts(), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];

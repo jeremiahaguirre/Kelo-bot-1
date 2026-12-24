@@ -16,18 +16,18 @@ function farmShuntMove(p, way, lock, R, L) {
     }
 // From where he stands to `goal` with heading h1: `how` 'back' (and backs the last bit), or 'nose' (the last bit ahead). The poses for farmFollow, or false
 async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) {
-      const K = FARM_SHUNT, R = me.turnR, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, side = how === 'nose' ? -1 : 1, id = state.riding;
+      const K = FARM_SHUNT, R = me.turnR, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, side = how === 'nose' ? -1 : 1, id = state.riding, trail = typeof farmImplState !== 'undefined' && farmImplState.trail;   // (with the sprayer on its drawbar: .l its heading, js/farm.js farmPathClear)
       if (typeof vsLookAt === 'function') vsLookAt([p, goal], 14);
       // (where he stands already nearer to something than a way is planned: off from there he goes by what is drawn, no deeper into it than he is)
       const drawn = typeof vsPoseHits === 'function' && me.v, known = drawn && typeof vsKnown === 'function' ? vsKnown(me.v) : null, now = drawn ? vsPoseHits(me.v, p.x, p.z, p.h, me, 0, known) : 0;
       const tight = !clear(me, [{ ...p }, { ...p }]), off = path => tight && drawn && path.every(a => Math.hypot(a.x - p.x, a.z - p.z) < K.off && farmInSite(a.x, a.z) && vsPoseHits(me.v, a.x, a.z, a.h, me, 0, known) <= now);
       let q = null, last = [];
-      for (const on of K.ends) {
+      for (const on of trail ? [0] : K.ends) {
         const at = { x: goal.x + Math.sin(h1) * on * side, z: goal.z + Math.cos(h1) * on * side, h: h1, rev: side > 0 }, leg = on ? farmShuntMove(at, -side, 0, R, on) : [];
-        if (clear(me, [at, ...(leg.length ? leg : [{ ...at }])])) { q = at; last = leg; break; }
+        if (trail || clear(me, [at, ...(leg.length ? leg : [{ ...at }])])) { q = at; last = leg; break; }
       }
       if (!q) { farmShuntPath.why = 'no end'; return false; }
-      const key = a => Math.round(a.x / K.cell) + ',' + Math.round(a.z / K.cell) + ',' + ((Math.round(manWrap(a.h) / (2 * Math.PI) * K.bins) + K.bins) % K.bins);
+      const key = a => Math.round(a.x / K.cell) + ',' + Math.round(a.z / K.cell) + ',' + ((Math.round(manWrap(a.h) / (2 * Math.PI) * K.bins) + K.bins) % K.bins) + (trail && a.l !== undefined ? ',' + Math.round(manWrap(a.l - a.h) / 0.4) : '');
       const left = a => Math.max(Math.hypot(a.x - q.x, a.z - q.z), Math.abs(manWrap(a.h - h1)) * R * 0.9), far = Math.hypot(p.x - q.x, p.z - q.z) + K.reach;
       const heap = [], best = new Map(), push = n => { let i = heap.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].f <= n.f) break; heap[i] = heap[u]; i = u; } heap[i] = n; };
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
@@ -36,7 +36,7 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
       while (heap.length && seen < K.most) {
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         if (seen++ % K.tryEvery === 0 || left(n) < 6) {
-          const end = Math.hypot(n.x - q.x, n.z - q.z) < 0.05 && Math.abs(manWrap(n.h - h1)) < 0.03 ? [] : drvLineUpPath(n, n.h, q, h1, R, c => c.length < 100 && (clear(me, c) || off(c)));
+          const end = Math.hypot(n.x - q.x, n.z - q.z) < 0.05 && Math.abs(manWrap(n.h - h1)) < 0.03 ? [] : drvLineUpPath(n, n.h, q, h1, R, c => c.length < (trail ? 260 : 100) && ((c[0].l = n.l), clear(me, c) || off(c)));
           if (end) {
             const parts = []; for (let k = n; k; k = k.from) parts.unshift(k.poses);
             const body = [...parts.flat(), ...end.slice(1), ...last]; if (!body.length) return false;
@@ -46,8 +46,9 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
         for (const way of [1, -1]) for (const lock of [0, 1, -1]) {
           const poses = farmShuntMove(n, way, lock, R, K.step), e = poses[poses.length - 1];
           if (Math.hypot(e.x - q.x, e.z - q.z) > far) continue;
-          const g = n.g + K.step * (way < 0 ? K.back : 1) + (n.way && n.way !== way ? K.turn : 0), k = key(e);
-          if (g >= (best.has(k) ? best.get(k) : Infinity) - 1e-6 || !(clear(me, [{ x: n.x, z: n.z, h: n.h, rev: way < 0 }, ...poses]) || off(poses))) continue;
+          const g = n.g + K.step * (way < 0 ? K.back : 1) + (n.way && n.way !== way ? K.turn : 0), k0 = trail ? '' : key(e);
+          if (!trail && g >= (best.has(k0) ? best.get(k0) : Infinity) - 1e-6 || !(clear(me, [{ x: n.x, z: n.z, h: n.h, l: n.l, rev: way < 0 }, ...poses]) || off(poses))) continue;
+          const k = trail ? key(e) : k0; if (trail && g >= (best.has(k) ? best.get(k) : Infinity) - 1e-6) continue;
           best.set(k, g); push({ ...e, g, f: g + left(e), way, from: n, poses });
         }
         if (performance.now() - t0 > K.ms) { await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); if (state.riding !== id) return false; t0 = performance.now(); }

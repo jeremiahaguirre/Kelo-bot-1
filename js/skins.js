@@ -461,7 +461,7 @@ const SKIN_BED_DOWN = 0.3;   // (as far as his feet have room to the footboard)
 const skinBack = { at: 0, room: 9, lies: false };
 function skinBackRoom() {   // from his chest straight back to the first face, over the width of his back (his own space, units)
       const B = skinBack, now = performance.now(); if (now - B.at < 200) return B.room; B.at = now; B.lies = false; B.room = 9;
-      if (skinLies(keloSkinRig)) { B.lies = true; return B.room = SKIN_BACK.lies - 0.55 * skinBedTilt(); } if (typeof solidNear !== 'function') return 9;
+      if (skinLies(keloSkinRig)) { B.lies = true; return B.room = Math.max(0.16, SKIN_BACK.lies - 0.95 * skinBedTilt()); } if (typeof solidNear !== 'function') return 9;
       const c = _skB.c.set(0, 0.5, 0).applyMatrix4(keloBody.matrixWorld), e = keloBody.matrixWorld.elements, far = 1.1, own = solidOwn(), inv = _skB.m.copy(keloBody.matrixWorld).invert().elements, v = _skB.v;
       const see = t => {   // (each side of a face cut at five heights of his back: near enough for a flat backrest)
         for (let i = 0; i < 9; i += 3) { const x = t[i], y = t[i + 1], z = t[i + 2]; v[i] = inv[0] * x + inv[4] * y + inv[8] * z + inv[12]; v[i + 1] = inv[1] * x + inv[5] * y + inv[9] * z + inv[13]; v[i + 2] = inv[2] * x + inv[6] * y + inv[10] * z + inv[14]; }
@@ -1133,7 +1133,7 @@ const KELO_SKINS = [
           const plain = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness }), leaf = () => new THREE.MeshStandardMaterial({ map: leaves, roughness: 0.62, side: THREE.DoubleSide });
           return { leaf: leaf(), falling: leaf(), wood: skinStuff('oak', 0xe0a468), bark: plain(0x6b4527, 0.95), gold: plain(0xe3b04a, 0.55), syrup: new THREE.MeshPhysicalMaterial({ color: 0xc05a0c, roughness: 0.08, clearcoat: 1, emissive: 0x6a2600, emissiveIntensity: 0.5 }) };
         },
-        effects: ['falling'],
+        bedUp: 0.05, effects: ['falling'],
         // the crest nods with his step and lies down under a hood or a low door, the seeds whirl, two leaves drift down round him
         update(R, dt = 1 / 60) {
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;

@@ -1101,8 +1101,8 @@ async function maintLiftLeave(P) {
 // truck all the way to the tyres he has to kneel at)
 // A truck while he hooks it up: round its lifted axle only as wide as lets him kneel before the tyres, as wide as it is behind that (all of its width
 // kept him 0.6 u from the first tyre, and no long truck was ever towed in, live too, BUG-522; narrow all along, he ran into its tail on the way to the
-// second). Not a grader, whose blade stands out over its wheels, nor a combine
-const MAINT_LIFT_TRUCK = new Set(['truck', 'mixer', 'graintruck']);
+// second). The grader's blade and the combine's header are as wide as the box behind the wheels has them
+const MAINT_LIFT_TRUCK = new Set(['truck', 'mixer', 'graintruck', 'grader', 'combine']);
 function maintLiftTruckBoxes(v, tow, rear) {
       const m = vehicleMeshes[v.id], b = parkBody(v, m), a = v.rotY || 0, P = [0, 1].map(i => maintLiftPlace(tow, v, rear, 'wheel', i)).filter(Boolean).map(p => m.worldToLocal(new THREE.Vector3(p.x, 0, p.z)));
       const box = (x0, x1, half) => obstacleBox(v.x + Math.cos(a) * (x0 + x1) / 2, v.z - Math.sin(a) * (x0 + x1) / 2, (x1 - x0) / 2, half, { rot: a, towWork: true });

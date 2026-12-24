@@ -103,11 +103,11 @@ for i in range(6):
 for x in (-1.62, -1.02):
     prism([(-HW+.03, DECK-.095), (HW-.03, DECK-.095), (HW-.03, DECK-.14), (.58, DECK-.46), (-.58, DECK-.46), (-HW+.03, DECK-.14)], x-.02, x+.02, D, 'x', .004)
 for s in both():
-    box(DX1+.02, DX0-.02, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0) if s > 0 else (box(DX1+.02, -1.62, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0), box(-1.18, DX0-.02, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0))
+    box(DX1+.02, DX0-.02, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0) if s > 0 else (box(DX1+.02, -1.38, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0), box(-.86, DX0-.02, DECK-.004, DECK+.09, HW-.022, HW-.012, Y, 0))
     for x in (DX0-.05, DX1+.05):
         box(x-.04, x+.04, DECK-.02, ROOF-.09, PZ-.04, PZ+.04, D, .012); box(x-.049, x+.049, DECK-.002, DECK+.014, PZ-.07, PZ+.07, D, 0)
-    for h in (.95, .50): rail([(DX0-.05, DECK+h, PZ), (DX1+.4, DECK+h, PZ)] if s < 0 else [(DX0-.05, DECK+h, PZ), (DX1+.05, DECK+h, PZ)], .019, Y)
-    if s < 0: rail([(DX1+.4, DECK+.95, PZ), (DX1+.4, DECK+.0, PZ)], .019, Y); hose([(DX1+.4, DECK+.9, PZ), (DX1+.22, DECK+.8, PZ), (DX1+.07, DECK+.92, PZ)], .007, 'chain', 5, 4)
+    for h in (.95, .50): rail([(-1.38, DECK+h, PZ), (DX1+.05, DECK+h, PZ)] if s < 0 else [(DX0-.05, DECK+h, PZ), (DX1+.05, DECK+h, PZ)], .019, Y)
+    if s < 0: rail([(-1.38, DECK+.95, PZ), (-1.38, DECK+.0, PZ)], .019, Y); hose([(-1.395, DECK+.9, PZ+.012), (-1.40, DECK+.6, PZ+.014), (-1.395, DECK+.35, PZ+.012)], .007, 'chain', 5, 4)
 # (at the back of the deck a rail between the posts, above the screed)
 rail([(DX1+.05, DECK+.95, -PZ+.02), (DX1+.05, DECK+.95, PZ-.02)], .019, Y); rail([(DX1+.05, DECK+.5, -PZ+.02), (DX1+.05, DECK+.5, PZ-.02)], .016, Y); cyl((DX1+.05, DECK, 0), (DX1+.05, DECK+.95, 0), .019, Y)
 cx0, cx1 = dx - dl/2 - .2, dx + dl/2 + .2
@@ -150,8 +150,8 @@ with on(empty('ctl_throttle', (CX - .12, DECK + .75, SZ + .15))): lathe([(0, -.0
 # --- Two open steps on their stringers, left side, up to the deck; the grab handle on the canopy's rear post
 # (in front of the seat, where the way in is, and out from the deck's edge: under it he went up through the deck, BUG-541)
 XS, Z = -1.12, -(HW + .08)
-for y in (.57, 1.07): step(XS, y, Z, .37, .20)
-for x in (XS-.196, XS+.196): prism([(Z-.02, .53), (Z+.09, .53), (Z+.09, DECK-.02), (Z+.05, DECK-.02)], x-.006, x+.006, D, 'x', 0)
+for y in (.45, .82, 1.19): step(XS, y, Z, .37, .20)
+for x in (XS-.196, XS+.196): prism([(Z-.02, .41), (Z+.09, .41), (Z+.09, DECK-.02), (Z+.05, DECK-.02)], x-.006, x+.006, D, 'x', 0)
 rail([(DX0-.05, DECK+.25, -(HW-.13)), (DX0-.10, DECK+.25, -(HW+.02)), (DX0-.10, DECK+1.15, -(HW+.02)), (DX0-.05, DECK+1.15, -(HW-.13))], .018, B, .05)
 
 # --- The augers: two screws of opposite hand on one shaft, driven by the chain case in the middle
@@ -203,6 +203,6 @@ with on(empty('screed', (SCX, .28, 0))):
 empty('seat', (SX, CUSH - .3 / U, SZ))
 # anchors for his body: H-point, eyes, heels on the deck, the steps and the grab handle (left side)
 empty('mark_hpoint', (HXp, HYp, SZ)); empty('mark_eye', (HXp + .07, HYp + .72, SZ)); empty('mark_floor_heel', (HXp + .5, DECK, SZ))
-empty('mark_step_1', (XS, .57, Z)); empty('mark_step_2', (XS, 1.07, Z)); empty('mark_grab_L', (DX0 - .10, DECK + .9, -(HW + .02)))
+empty('mark_step_1', (XS, .45, Z)); empty('mark_step_2', (XS, .82, Z)); empty('mark_step_3', (XS, 1.19, Z)); empty('mark_grab_L', (DX0 - .10, DECK + .9, -(HW + .02)))
 apart('steering wheel and console', 'wheel', 'console'); apart('steering wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('paver')

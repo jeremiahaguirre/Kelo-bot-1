@@ -36,4 +36,9 @@ describe('steps inside a cab', () => {
     const e = glb('excavator'), d = node(e, 'door').translation[0], s = node(e, 'mark_step_1').translation[0]; assert.ok(s > d + 0.3 && s < d + 1.2, `step at ${s}`);
     const p = glb('paver'); assert.ok(Math.abs(node(p, 'mark_step_2').translation[2]) > 1.3);
   });
+  it('the compact tractor has a model of its own: an open platform ahead of the rear tyre, reached from its side by one step', () => {
+    const g = glb('compact'), s = node(g, 'mark_step_1').translation, w = node(g, 'wheel_RL').translation; assert.ok(s[0] - w[0] > 0.62 + 0.2, 'clear of the tyre'); assert.ok(Math.abs(s[2]) > 0.6);
+    for (const n of ['steeringWheel', 'mark_hpoint', 'mark_floor_heel', 'mark_grab_L', 'mark_pedal_clutch', 'mark_pedal_throttle', 'hitch', 'wheel_FL', 'wheel_FR', 'wheel_RR']) assert.ok(node(g, n), n);
+    assert.match(src('js/vehicleglb.js'), /fn: 'farm2CompactModel', file: 'compact\.glb'/);
+  });
 });

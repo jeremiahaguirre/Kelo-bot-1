@@ -47,7 +47,7 @@ const KELO_GRAB_BARS = {
   forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
   paver: [[0, -0.65, 0], [0, 0.25, 0]], pickup: [[0.08, -0.105, 0], [-0.08, 0.105, 0]], roller: [[0, -0.3, 0], [0, 0.3, 0]],
   tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.35, -0.6075], [0, 0.45, 0.2025]],
-  wrecker: [[0, -0.6, 0], [0, 0.3, 0]], lowloader: [[0, -0.6, 0], [0, 0.3, 0]]
+  compact: [[0, -0.22, 0], [0, 0.22, 0]], wrecker: [[0, -0.6, 0], [0, 0.3, 0]], lowloader: [[0, -0.6, 0], [0, 0.3, 0]]
 };
 // The rail on the steps' other side, for his other hand (from the same grab mark). The big tractor's steps lean in: his one hand had
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
@@ -57,9 +57,10 @@ const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part 
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
 const KELO_CAB_IN = {
-  tractor: [{ hip: [-0.17, 2.10, -0.46], foot: [-0.17, 1.51, -0.42], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
+  compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.24, 1.52, -0.32], foot: [-0.02, 0.725, -0.30], turn: 0.9 }],
+  tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
   excavator: [{ hip: [0.50, 1.44, -0.92], foot: [0.50, 0.94, -0.88], turn: 0.25 }, { hip: [0.40, 1.42, -0.63], foot: [0.44, 0.94, -0.63], turn: 0.95 }],
-  dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.46, 2.04, -0.20], foot: [-0.42, 1.56, -0.20], turn: 0.9 }],
+  dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.55, 2.08, -0.10], foot: [-0.42, 1.56, -0.16], turn: 0.9 }],
   paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.16, 2.20, -0.80], foot: [-1.02, 1.55, -0.80], turn: 0.95 }]
 };
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end

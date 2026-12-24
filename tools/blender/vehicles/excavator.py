@@ -126,7 +126,7 @@ with on(house):
         j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house)
         with on(j): joy()
         empty('mark_joy_%s_grip' % nm, (0, .15, 0), parent=j)
-    prism([(.60, y0), (.74, y0), (.72, y0+.28), (.68, y0+.30), (.60, y0+.30)], sz-.17, sz+.17, I, b=.012)
+    prism([(.68, y0), (.78, y0), (.76, y0+.22), (.73, y0+.24), (.67, y0+.24)], sz-.17, sz+.17, I, b=.012)
     for dz, nm in ((-.1, 'L'), (.1, 'R')):
         t = empty('ctl_travel_'+nm, (.62, y0+.3, sz+dz), parent=house)
         with on(t):

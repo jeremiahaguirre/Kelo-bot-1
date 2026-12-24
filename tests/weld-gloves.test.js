@@ -20,7 +20,7 @@ before(async () => {
   const body = fs.readFileSync(path.join(ROOT, 'js/kelo-body.js'), 'utf8');
   const cut = (a, b) => body.slice(body.indexOf(a), body.indexOf(b, body.indexOf(a)));
   ctx = createGameContext([], { THREE, GLOVES: gltf.scene, PALMS, performance });
-  run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloAnim = { dt: 1 / 60 };
+  run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloBuiltParts = new WeakSet(), keloAnim = { dt: 1 / 60 };
     function keloMesh(geo, mat, o = {}) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); if (o.pos) m.position.set(...o.pos); return m; }`);
   run(cut('function keloCapsuleProfile', '\n    }') + '\n    }'); run(cut('function keloRoundedBox', '\n    }') + '\n    }');
   run(cut('let _keloHandParts', '// The middle of a palm'));
@@ -120,5 +120,11 @@ describe('the welding gloves', () => {
     const r = JSON.parse(run(`(() => { const o = [], look = () => o.push(['left', 'right'].map(k => { const u = weldGloveHand(k).userData; return [u.thumb.visible, u.fingers.every(q => q.base.visible)]; }));
       state.weldSetup = { ...(state.weldSetup || {}), glovesAt: 'hands' }; weldGlovesSettle('hands'); weldGlovesFrame(1 / 60); look(); state.weldSetup.glovesAt = 'cart'; weldGlovesSettle('cart'); weldGlovesFrame(1 / 60); look(); return JSON.stringify(o); })()`));
     assert.deepEqual(r, [[[false, false], [false, false]], [[true, true], [true, true]]]);
+  });
+  it('nor his palm and wrist, of whichever skin he has on: another skin brings its own to the same hand; what he holds stays (BUG-520)', () => {
+    const r = JSON.parse(run(`(() => { const o = [], hand = weldGloveHand('left'), part = own => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()); hand.add(m); if (own) keloBuiltParts.add(m); return m; };
+      const first = part(true), rod = part(false); let now = first; const look = () => { weldGlovesFrame(1 / 60); o.push([now.visible, rod.visible]); }, wear = at => { state.weldSetup.glovesAt = at; weldGlovesSettle(at); };
+      wear('hands'); look(); hand.remove(first); now = part(true); look(); wear('cart'); look(); hand.remove(now, rod); return JSON.stringify(o); })()`));
+    assert.deepEqual(r, [[false, true], [false, true], [true, true]]);
   });
 });

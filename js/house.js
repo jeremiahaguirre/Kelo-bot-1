@@ -229,7 +229,7 @@ function buildKeloHouse3D() {
       let doorOpen = 0, doorLastMs = null;
       const doorFrame1 = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
+        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (!state.isSleeping || (typeof keloSim !== 'undefined' && keloSim.walking));   // (asleep, not only last at his bed: straight from it to a job he is still "at the bed", held for a moment he does not walk, and it shut on him and shut him in, BUG-512)
         const now = performance.now(), dt = doorLastMs === null ? 1 / 60 : Math.min(0.1, (now - doorLastMs) / 1000);
         doorLastMs = now;
         doorOpen = doorEase(doorOpen, near ? 1 : 0, 5 * dt);

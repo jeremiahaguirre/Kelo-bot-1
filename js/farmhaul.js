@@ -636,9 +636,79 @@ function farmPostOfficeSpot() {
       const B = typeof TOWN_BUILDINGS !== 'undefined' && TOWN_BUILDINGS.post_office;
       return B ? { x: B.x, z: B.z + B.d / 2 + 1.5 } : { x: 11, z: 6 };
     }
-// He brings them out on foot, with the hand truck. By the farm truck he never got there: it finds no way to the Post Office's door
-// (BUG-440), and he began the same drive again every few seconds for as long as the goods waited (BUG-442)
-const FARM_HAUL_BY_TRUCK = false;
+// By the farm truck where he has one. No vehicle drives in the town (SITE.townNoVehicles) and the Post Office's door has no room for a 14.4 u long truck: it
+// stands on the shore gravel beside the vehicle yard, where it fits and turns, and he carries everything from the door to its box, piece by piece (BUG-440)
+const FARM_HAUL_BY_TRUCK = true;
+const FARM_HAUL_STOPS = [[28, 10], [34, 13], [40, 15], [46, 17]], FARM_HAUL_HOME = [[78, -21], [274, -25.5]];   // (home by Farm Road, as it came: straight over the land it came to the gate facing away from it)
+function farmHaulStop(truck) {
+      const others = (state.vehicles || []).filter(v => v.id !== truck.id && Number.isFinite(v.x));
+      const q = FARM_HAUL_STOPS.find(([x, z]) => !others.some(v => Math.hypot(v.x - x, v.z - z) < 13)) || FARM_HAUL_STOPS[0];
+      return { x: q[0], z: q[1] };
+    }
+// What he carries: a sack for each 25 kg, a box for each pack, six to a trip at the most
+function farmHaulPieces(cargo) {
+      const keys = Object.keys(cargo), most = Math.max(1, Math.floor(6 / Math.max(1, keys.length)));
+      return keys.flatMap(k => { const S = FARM_SUPPLIES[k], one = S.unit === 'kg' ? 25 : S.per || 1, n = Math.max(1, Math.min(most, Math.ceil(cargo[k] / one))); return Array.from({ length: n }, () => (S.unit === 'kg' ? `A bag of ${S.label}` : `A box of ${S.label}`)); });
+    }
+// The end gate of its box (the model's ctl_endgate, on two pins at its top): up and out while he loads
+function farmTruckGate(truck) { let g = null; const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[truck.id]; if (m && m.traverse) m.traverse(o => { if (o.name === 'vglb:ctl_endgate') g = o; }); return g; }
+async function farmTruckGateSwing(truck, open) {
+      const g = farmTruckGate(truck); if (!g || typeof keloTween !== 'function') return;
+      const from = g.rotation.z, to = open ? -1.95 : 0;
+      if (Math.abs(from - to) > 0.01) await keloTween(1400, k => { g.rotation.z = from + (to - from) * k; });
+      g.rotation.z = to;
+    }
+// Where he stands behind the box, and where piece i lies in it: three beside each other, the next three on top
+function farmTruckTail(truck, i = 0) {
+      const h = (truck.rotY || 0) + Math.PI / 2, fx = Math.sin(h), fz = Math.cos(h), back = GRAIN_DIM.bedX * FARM_U, out = back - 1.25;
+      const ground = typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(truck.x + fx * back, truck.z + fz * back) : 0;
+      const ahead = back + 0.4 * FARM_U, side = (i % 3 - 1) * 0.62 * FARM_U;
+      return { stand: { x: truck.x + fx * out, z: truck.z + fz * out, face: h }, at: { x: truck.x + fx * ahead + fz * side, y: ground + (GRAIN_DIM.bedY + 0.13 + Math.floor(i / 3) * 0.2) * FARM_U, z: truck.z + fz * ahead - fx * side } };
+    }
+// Into its own bay, and square in it: it stood crosswise there, as it came
+async function farmHaulPark(truck) {
+      const [x, z, r = 0] = parkingSlotsFor(vehicleTypeFor(truck.name), truck.name)[0], h = r + Math.PI / 2;
+      farmSay('Putting the grain truck away', '🚜');
+      let ok = await farmDrive(truck, { x, z });
+      const me = state.riding === truck.id && typeof drvRiding === 'function' && drvRiding(), off = () => Math.abs(manWrap(state.botRotY - h));
+      if (me && Math.hypot(state.botPos.x - x, state.botPos.z - z) < 25 && (!ok || off() > 0.12) && typeof farmShuntPath === 'function') {
+        const way = (await farmShuntPath(me, { x, z }, h, 'nose')) || (await farmShuntPath(me, { x, z }, h, 'back'));
+        if (way) ok = (await farmFollow(truck, { x, z }, way)) || ok;
+      }
+      await farmUnboard(truck);
+      return ok;
+    }
+const farmTruckLoad = { id: null, pieces: [] };   // (what lies in the box, drawn; the books are farm.toHaul until it is all in the shed)
+function farmTruckLoadClear() { farmTruckLoad.pieces.forEach(q => { if (q && q.parent) q.parent.remove(q); }); farmTruckLoad.pieces = []; }
+const farmHaulSettled = () => (typeof keloHandoffSettled === 'function' ? keloHandoffSettled() : null);
+async function farmHaulLoad(truck, pieces, po) {
+      const drawn = typeof THREE !== 'undefined' && typeof farm2InHands === 'function' && Boolean(vehicleMeshes[truck.id]);
+      farmTruckLoadClear(); farmTruckLoad.id = truck.id;
+      for (let i = 0; i < pieces.length; i++) {
+        if (!(await farmGo(po, 180000))) return false;
+        if (!i) await farmPause(jobMinutesMs(1));   // (at the counter)
+        if (drawn) { farm2InHands(pieces[i]); await farmHaulSettled(); }
+        const T = farmTruckTail(truck, i);
+        if (!(await (drawn ? farm2StandAt(T.stand) : farmGo(T.stand, 180000)))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
+        if (!i) await farmTruckGateSwing(truck, true);
+        if (drawn) { setCarriedObject(null, 0, { to: T.at, placed: q => { const m = vehicleMeshes[truck.id]; if (q && m) { m.attach(q); farmTruckLoad.pieces.push(q); } } }); await farmHaulSettled(); }
+      }
+      await farmTruckGateSwing(truck, false);
+      return true;
+    }
+async function farmHaulUnload(truck, pieces, shed) {
+      const drawn = typeof THREE !== 'undefined' && typeof farm2InHands === 'function' && Boolean(vehicleMeshes[truck.id]), at = { x: shed.x, z: shed.z + shed.hd + 1.2 * FARM_U };
+      for (let i = pieces.length - 1; i >= 0; i--) {
+        const T = farmTruckTail(truck, i);
+        if (!(await (drawn ? farm2StandAt(T.stand) : farmGo(T.stand, 180000)))) return false;
+        if (i === pieces.length - 1) await farmTruckGateSwing(truck, true);
+        if (drawn) { const q = farmTruckLoad.pieces.pop(); if (q && q.parent) q.parent.remove(q); farm2InHands(pieces[i], T.at); await farmHaulSettled(); }
+        if (!(await farmGo(at, 180000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
+        if (drawn) { setCarriedObject(null); await farmHaulSettled(); }
+      }
+      await farmTruckGateSwing(truck, false);
+      return true;
+    }
 // A trip that came to nothing is tried again half an hour of his day later, not at once
 let farmHaulAgainAt = 0;
 function farmHaulLater(label) { farmHaulAgainAt = Date.now() + jobMinutesMs(30); return { type: 'time', label, until: farmHaulAgainAt }; }
@@ -651,16 +721,25 @@ async function farmHaulSupplies() {
       if (!keys.length) return true;
       const truck = farmMachineOf('truck'), po = farmPostOfficeSpot(), shed = farmBuildingRect('shed');
       const what = keys.map(k => `${farmFmt(k, cargo[k])} of ${FARM_SUPPLIES[k].label}`);
-      if (FARM_HAUL_BY_TRUCK && truck && !farmVehicleBlock(truck)) {
+      // (a truck that did not get there comes home, and the next trip is made on foot. farm.haulOnFoot, saved)
+      const F = farmState();
+      if (FARM_HAUL_BY_TRUCK && truck && !F.haulOnFoot && !farmVehicleBlock(truck)) {
+        const pieces = farmHaulPieces(cargo), home = async label => { F.haulOnFoot = true; farmTruckLoadClear(); await farmHaulPark(truck); return farmHaulLater(label); };
         if (!(await farmBoard(truck))) return farmHaulLater('getting to the farm truck');
-        if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return farmHaulLater('getting to the Post Office'); }
-        farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
-        await farmPause(jobMinutesMs(2 + keys.length));
-        farmSay('Driving the supplies to the farm', '🚚');
-        const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
+        farmSay('Driving to the Post Office', '🚚', `${what.slice(0, 3).join(', ')} to fetch for the farm.`);
+        // (a step or two beside the spot is there: it stood 0.8 u from it and drove home again)
+        const stop = farmHaulStop(truck), there = () => state.riding === truck.id && Math.hypot(state.botPos.x - stop.x, state.botPos.z - stop.z) < 4;
+        if (!(await farmDrive(truck, stop)) && !there()) return home('getting to the Post Office');
         await farmUnboard(truck);
-        // (still in the truck, wherever it got to: on the books once it is at the shed)
-        if (!back) return farmHaulLater('getting the supplies out to the farm');
+        farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
+        if (!(await farmHaulLoad(truck, pieces, po))) return home('loading the farm truck');
+        if (!(await farmBoard(truck))) return farmHaulLater('getting to the farm truck');
+        farmSay('Driving the supplies to the farm', '🚚');
+        for (const [x, z] of farmSite() && farmSite().id === 'west' ? [] : FARM_HAUL_HOME) await farmDrive(truck, { x, z }, 1, 300000, 8);
+        // (its bay is right before the shed. Still in the truck, wherever it got to: on the books once it is in the shed)
+        if (!(await farmHaulPark(truck))) { F.haulOnFoot = true; farmTruckLoadClear(); return farmHaulLater('getting the supplies out to the farm'); }
+        farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
+        if (!(await farmHaulUnload(truck, pieces, shed))) { farmTruckLoadClear(); return farmHaulLater('unloading the farm truck'); }
       } else {
         if (!(await farmGo(po, 600000))) return farmHaulLater('getting to the Post Office');
         farmSay('Carrying farm supplies', '📦', `From the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''}, out to the farm on the hand truck.`);
@@ -669,9 +748,10 @@ async function farmHaulSupplies() {
         const ok = await farmGo({ x: shed.x, z: shed.z + shed.hd + 2 * FARM_U }, 600000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         if (!ok) return farmHaulLater('getting the supplies out to the farm');
+        delete F.haulOnFoot;
+        farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
+        await farmPause(jobMinutesMs(1 + keys.length));
       }
-      farmSay('Unloading at the shed', '📦', `${what.slice(0, 3).join(', ')}${what.length > 3 ? '…' : ''} into the machine shed.`);
-      await farmPause(jobMinutesMs(1 + keys.length));
       keys.forEach(k => {
         const delivered = Math.min(cargo[k], H[k] || 0);
         if (delivered > 0) farmAdd(k, delivered);
@@ -688,6 +768,33 @@ function farmHaulSuppliesTick() {
       if (typeof farm2Started === 'function' && farm2Started()) return;   // (the mixed farm's chore list does it)
       farmBusy = 'supplies'; state.isPracticing = true;
       farmHaulSupplies().catch(e => { farmHaulLater(''); console.warn('farm supplies', e); }).finally(async () => { farmBusy = null; state.isPracticing = false; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); });
+    }
+
+// --- Big machines he ordered (BUG-446) ------------------------------------------------------------------------------
+// The tractor, the combine, the grain truck, the bulldozer... stood there from one frame to the next, the dump truck 18 u from him. Now a machine the size of
+// a truck is his at once, but it is set down in its place only while nobody looks there and he is not near: the dealer brought it. state.arrivals, saved
+const HEAVY_ARRIVAL = new Set(['farmtractor', 'farmbigtractor', 'farmcompact', 'combine', 'graintruck', 'truck', 'excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'wrecker']);
+const HEAVY_ARRIVAL_FAR = 45;   // u from him, about 28 m
+function heavyArrivalSeen(name, type) {
+      if (!farmHaulSee || typeof camera === 'undefined' || !camera) return false;
+      const [x, z] = pickFreeParkingSlot(parkingSlotsFor(type, name), type, name), p = state.botPos;
+      return !farmHaulBoxUnseen([{ x: x - 5, z: z - 5 }, { x: x + 5, z: z + 5 }], 3, 6, true) || Boolean(p && Math.hypot(p.x - x, p.z - z) < HEAVY_ARRIVAL_FAR);
+    }
+// (in the place of registerVehicle where something he ordered is delivered: js/agent.js, js/farm.js, js/roadworks.js)
+function vehicleArrives(name) {
+      const type = vehicleTypeFor(name);
+      if (!type || !HEAVY_ARRIVAL.has(type.kind) || !heavyArrivalSeen(name, type)) return registerVehicle(name);
+      (Array.isArray(state.arrivals) ? state.arrivals : (state.arrivals = [])).push(name);
+      return null;
+    }
+function heavyArrivalsDue() { return Array.isArray(state.arrivals) && state.arrivals.length > 0; }
+function heavyArrivalTick() {
+      const L = state.arrivals; if (!Array.isArray(L) || !L.length) return;
+      const i = L.findIndex(n => { const t = vehicleTypeFor(n); return !t || !heavyArrivalSeen(n, t); });
+      if (i < 0) return;
+      const [name] = L.splice(i, 1);
+      if (registerVehicle(name) && typeof showToast === 'function') showToast(`🚚 Delivered: ${name.replace(/^(an?|the)\s+/i, '')}. It stands in its place.`);
+      savePersistentBrainState();
     }
 
 // --- The dead: collected by the deadstock truck while that part of the farm is out of view -------------------------
@@ -714,7 +821,7 @@ function farmHaulDeadstockTick() {
 window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => {
     try {
-      const tick = () => { try { farmHaulSuppliesTick(); farmHaulDeadstockTick(); } catch (e) { console.warn('farm haul tick', e); } };
+      const tick = () => { try { farmHaulSuppliesTick(); farmHaulDeadstockTick(); heavyArrivalTick(); } catch (e) { console.warn('farm haul tick', e); } };
       if (typeof perfEvery === 'function') perfEvery(5000, tick); else setInterval(tick, 5000);
     } catch (e) { console.warn('farm haul init', e); }
   }, 1200);

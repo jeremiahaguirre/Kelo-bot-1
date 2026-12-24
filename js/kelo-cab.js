@@ -46,7 +46,8 @@ const KELO_GRAB_BARS = {
   combine: [[0.4, 0, 0], [-0.4, 0, 0]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
   forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
   paver: [[0, -0.65, 0], [0, 0.25, 0]], pickup: [[0.08, -0.105, 0], [-0.08, 0.105, 0]], roller: [[0, -0.3, 0], [0, 0.3, 0]],
-  tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.5, -0.11], [0, 0.5, 0.11]]
+  tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.5, -0.11], [0, 0.5, 0.11]],
+  wrecker: [[0, -0.6, 0], [0, 0.3, 0]], lowloader: [[0, -0.6, 0], [0, 0.3, 0]]
 };
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
 const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
@@ -214,7 +215,7 @@ function keloCabOf(m) {
       // the grab handle and the steps (bottom first), on the side the door is
       const g = A.grab_L ? 'grab_L' : A.grab_R ? 'grab_R' : A.grab_1 ? 'grab_1' : null;
       C.grab = g ? hang(g) : null;
-      const bar = g && KELO_GRAB_BARS[String(model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')];
+      const bar = g && KELO_GRAB_BARS[String(model.userData.cabDrawn || model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')];
       if (bar) C.bar = bar.map((e, i) => hang('bar_' + i, C.grab.parent, new THREE.Vector3(e[0], e[1], e[2]).multiplyScalar(1.6).add(A[g])));
       for (let i = 1; A['step_' + i]; i++) C.steps.push('step_' + i);
       const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || A.door_R || A.door || null;
@@ -494,6 +495,7 @@ if (typeof updateVehicles === 'function') {
         if (!C.inFrom || C.inCur !== cur) {
           // (where he stood when he started up: the end of the last frame)
           C.inCur = cur;
+          cur.t = 0;   // (its first frame ran before the pace below was set: from far off he went 39 cm into the combine in that frame, BUG-465)
           C.inFrom = C.wrap.worldToLocal(keloClip.last ? keloClip.last.clone() : P.clone());
           C.turnFrom = fromFace;
         }
@@ -524,7 +526,8 @@ if (typeof updateVehicles === 'function') {
       const hipUp = _kcbW.set(0, KELO_LEG_Y, 0).applyEuler(_kcbE);
       keloCabWorld(C, _kcbV.set(local.x, local.y + KELO_LEG_Y, local.z), P).sub(hipUp);
       // hands on the grips (they move with the controls), through the drive clip's ride reach (js/kelo-clips.js)
-      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: C.hand.l, gripR: C.hand.r });
+      const push = typeof boatPush !== 'undefined' && boatPush && boatPush.id === state.riding ? boatPush : null;   // (the oar he shoves off with, js/vehicles.js)
+      keloAction('drive', { wheel: typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null, gripL: push ? push.l : C.hand.l, gripR: push ? push.r || (boatShipped ? null : C.hand.r) : C.hand.r });
       // remembered for climbing out (the parked vehicle may be rebuilt once he is out): world points
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {

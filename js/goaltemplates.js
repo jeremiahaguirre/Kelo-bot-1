@@ -159,11 +159,12 @@ registerGoalAction('tend', {
 // Walk somewhere and write down what he finds
 const GOAL_SPOTS = [
   { x: 2.5, z: 7.6, place: 'the lakeshore', note: ['The water talked in small slaps against the stones.', 'I counted ripples until I lost count.', 'The far shore looked close enough to touch.'] },
-  { x: -36, z: -24, place: 'the mountain slope', note: ['From up here the town looks like toys.', 'The wind up here smells of snow and pine.', 'I found a flat rock that is perfect for thinking.'] },
-  { x: -48, z: -6, place: 'the west meadow', note: ['Bees, grass and a lot of sky.', 'The meadow hums when you stand still.', 'I followed a trail of trampled grass to nowhere in particular.'] },
+  // (the slopes, the woods: on the old map these two were a lawn by the Museum and one by the Town bypass, BUG-360)
+  { x: SITE.overlook.x, z: SITE.overlook.z, place: 'the mountain slope', note: ['From up here the yards look like toys.', 'The whole valley is down there.', 'It is steeper than it looks from the road.'] },
+  { x: -48, z: -6, place: 'the west meadow', note: ['Grass, a few trees and a lot of sky.', 'It is shady under the trees here.', 'I listened to the leaves for a while.'] },
   { x: 40, z: -6, place: 'the east fields', note: ['The road east is quieter than I thought.', 'I mapped where the ground dips and holds water.', 'A hawk circled over me twice.'] },
-  { x: 62, z: -30, place: 'the pass behind the Workshop', note: ['The pass is steeper than it looks on my map.', 'Rock on both sides, and a slice of sky.', 'I could hear the Workshop humming far below.'] },
-  { x: -20, z: -36, place: 'the high woods', note: ['The firs are so tall the light comes down in pieces.', 'Moss on the north side, just like the books said.', 'I sat on a log and listened to the woods breathe.'] }
+  { x: 62, z: -48, place: 'Pass Road behind the Workshop', note: ['The road runs straight up the valley from here.', 'You can see the north yard at the end of the road.', 'It is quiet back here behind the Workshop.'] },
+  { x: -211, z: -70, place: 'the edge of the west woods', note: ['The firs are so tall the light comes down in pieces.', 'It is dark in there, even by day.', 'I stood still and listened to the woods.'] }
 ];
 async function goalWalkAndNote(spot, text, emoji = '🧭') {
       if (!goalFreeNow()) return false;

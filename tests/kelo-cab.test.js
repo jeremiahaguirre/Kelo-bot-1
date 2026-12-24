@@ -143,11 +143,11 @@ function setup(search, file = 'dumptruck', before = '') {
       return out;
     }
     // he walks up to the door side and stands beside the steps, then gets in
-    function rideAll(brakeAt) {
+    function rideAll(brakeAt, side = 0) {
       truckM.position.set(20, 0, -10); truckM.rotation.set(0, 0.4, 0); truckM.updateMatrixWorld(true);
       // (beside the bottom step, or the grab handle or door with no step, out from the cab side)
       const A0 = wrap.userData.anchors, s0 = A0.step_1 || A0.grab_L || A0.grab_R || A0.door_L || A0.door, sd = Math.sign(s0.z - (A0.hpoint || A0.stand).z) || -1;
-      const start = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * 0.7));
+      const start = truckM.localToWorld(new THREE.Vector3(s0.x, 0, s0.z + sd * (0.7 + side)));
       state.riding = null; state.isWalking = false;
       // (he walked up from an angle: facing 57 degrees off the cab)
       for (let i = 0; i < 40; i++) { state.botPos = { x: start.x, z: start.z }; keloGroup.position.copy(start); keloGroup.rotation.set(0, 0.4 + 1.0, 0); frame('stand'); }
@@ -198,6 +198,12 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     })()`));
     console.log('PACE ' + file + ' in ' + r.in.v.toFixed(1) + ' u/s ' + r.in.s.toFixed(1) + ' s, out ' + r.out.v.toFixed(1) + ' u/s ' + r.out.s.toFixed(1) + ' s');
     for (const w of ['in', 'out']) assert.ok(r[w].s > 1 && r[w].s < 11 && r[w].v < 2.8, w + ': ' + JSON.stringify(r[w]));
+  });
+  // BUG-465: beside the combine on the far side of its steps (its near side was shut) the climb's first frame ran before its pace was set, 39 cm in one
+  it('from far off the steps the first frames of a climb are no faster than the rest', { skip: cabSkip('combine') }, () => {
+    const most = runInCtx(setup('?keloadult=1', 'combine'), `(() => { globalThis.FPS = 30; rideAll(0, -5.5); let d = 0;
+      for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag === 'in' && a.tag === 'in') d = Math.max(d, Math.hypot(b.root[0] - a.root[0], b.root[1] - a.root[1], b.root[2] - a.root[2]) / 1.6 * 100); } return d; })()`);
+    assert.ok(most < 12, most.toFixed(1) + ' cm in a frame');
   });
   // BUG-195: a hand of his went 31 to 40 cm in one frame climbing out. At 30 frames a second, in his own frame
   for (const who of [1, 0]) for (const file of CABS) it(file + (who ? ' (adult)' : ' (classic)') + ': climbing out his hands never jump', { skip: cabSkip(file) }, () => {

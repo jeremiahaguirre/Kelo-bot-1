@@ -124,9 +124,10 @@ function farmMigrateSave() {
       if (r && typeof savePersistentBrainStateNow === 'function') savePersistentBrainStateNow();
       return r;
     }
-// A farm that is down here already: foundations left behind, and a compact tractor saved in its old bay, inside the grain bin
+// A farm that is down here already: foundations left behind, and a compact tractor saved in an old bay of its own: inside the grain bin,
+// or by the hens' run, where it had no room to get in (2026-12-23)
 function farmLeftovers() {
-      const pours = farmPoursDown(), v = farmMachineOf('compact'), o = farmOldCompactBay(), stuck = Boolean(v && Math.hypot(v.x - o.x, v.z - o.z) < 1.5);
+      const pours = farmPoursDown(), v = farmMachineOf('compact'), stuck = Boolean(v && v.id !== state.riding && [farmOldCompactBay(), farmWorld(48, 96.2)].some(o => Math.hypot(v.x - o.x, v.z - o.z) < 1.5));
       if (stuck) { const p = farmWorld(...FARM2_COMPACT_BAY); v.x = p.x; v.z = p.z; v.rotY = 0; }
       const old = (state.vehicles || []).filter(q => q && Number.isFinite(q.x) && q.id !== state.riding && !(typeof llRec === 'function' && llRec(q)) && farmInOldBay(q) && Math.hypot(farmBay(q.kind)[0] - q.x, farmBay(q.kind)[1] - q.z) > 0.8);
       old.forEach(q => { const b = farmBay(q.kind); q.x = b[0]; q.z = b[1]; q.rotY = b[2]; });

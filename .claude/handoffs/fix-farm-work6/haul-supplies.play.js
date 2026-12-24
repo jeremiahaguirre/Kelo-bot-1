@@ -1,0 +1,16 @@
+// SAVE=his own farm. Out of the seed for one field in the planting window: does he ask, does it come by the Post Office, does he sow? Nothing is put into the stock by hand.
+const F = farmState(), say2 = s => console.log('~' + (performance.now() / 1000).toFixed(0) + ' ' + s); farmWeatherWait = () => null; farmFieldWorkable = () => ({ ok: true }); window.farmFastFactor = 5; farmMakeFields();
+for (const v of state.vehicles) { const r = knowHowRule(v.name); if (r) state.knowHow[r.key] = { at: Date.now(), done: true, learned: true }; v.fuel = 95; v.wear = 0; } { const jk = jobKnown; jobKnown = k => k === 'farming' || jk(k); }
+F.fields.forEach((f, i) => { f.planned = farmNextCropFor(f); f.crop = null; f.op = null; f.fed = true; f.soil = i ? 'seeded' : 'harrowed'; if (i) { f.crop = f.planned; f.g = 0.1; f.w = 0; } farmRefreshFieldLook(f); });
+const f = F.fields[0], key = 'seed_' + f.planned; F.stock[key] = 0; state.requestsToUser = (state.requestsToUser || []).filter(r => !r.farm); const H0 = farmToHaul(); for (const k in H0) delete H0[k];
+const W = FARM_CROPS[f.planned].window, d0 = farmDayInfo(farmDayNow()).doy; farmFastForward(((W[0] + 3 - d0) % 365 + 365) % 365); state.health = state.fullness = 100;
+const t = agendaOpenTasks().find(q => q.kind === 'farmseason') || farmStartSeason('test'); t.step = FARM_SEASON_STEPS.findIndex(q => q[0] === 'seed'); t.status = 'active'; t.waitingFor = null;
+const lists = () => state.requestsToUser.filter(r => r.farm && !r.declined).map(r => r.farmList + ': ' + r.lines.map(l => l.name + ' x' + l.qty + ' got ' + farmLineGot(l)).join(', ')).join(' | ') || 'none';
+await wait(3000); say2('day ' + farmDayInfo(farmDayNow()).doy.toFixed(0) + ' window ' + W + ' needs ' + key + ' has ' + farmStock(key) + ' lists ' + lists());
+farmToHaul()[key] = 1000; for (const n of ['farmRouteWait', 'farmDrive', 'farmGo', 'driveVehicle', 'farmBoard']) if (typeof window[n] === 'function') { const g = window[n]; window[n] = (...a) => { const r = g(...a), end = q => { say2(n + ' ' + JSON.stringify(q) + ' ' + JSON.stringify(a.filter(x => x && (typeof x === 'string' || (x.x !== undefined && !x.name)))).slice(0, 130) + ' at ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1)); return q; }; return r && r.then ? r.then(end) : end(r); }; }
+let onn = true; (async () => { while (onn) { await wait(6000); say2('  ' + state.botPos.x.toFixed(1) + ',' + state.botPos.z.toFixed(1) + ' > ' + state.targetPos.x.toFixed(0) + ',' + state.targetPos.z.toFixed(0) + ' ' + (state.riding ? (state.vehicles.find(v => v.id === state.riding) || {}).name.slice(0, 20) : 'foot') + ' ' + state.moodTitle + ' blk ' + JSON.stringify(state.walkBlocked && state.walkBlocked.why)); } })();
+state.botPos = { ...TOWN_LOCATIONS.post_office }; state.targetPos = { ...state.botPos }; await wait(1500);
+await step('fetched from the Post Office', () => own(async () => { const r = await farmHaulSupplies(); return JSON.stringify(r) + ' stock ' + farmStock(key) + ' to haul ' + JSON.stringify(farmToHaul()); }), 1500000);
+await step('sown', () => own(async () => { t.status = 'active'; t.waitingFor = null; say2('blocker ' + JSON.stringify(farmSeasonBlocker(t))); const r = await farmRunSeason(t); return JSON.stringify(r) + ' field ' + f.soil + ' ' + f.crop + ' stock ' + farmStock(key).toFixed(1) + ' lists ' + lists(); }), 1500000);
+
+onn = false;

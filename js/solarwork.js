@@ -25,6 +25,9 @@ const SOLAR_POLE = { len: 2.13 * CHORE_U, grip: 1.30 * CHORE_U, head: 0.10 * CHO
 const SOLAR_LZ = HOUSE_SOLAR.z - SOLAR_POLE.side;      // the ladder stands so that the pole points at the panel's middle
 const SOLAR_LANES = [-0.40, 0, 0.40];
 const SOLAR_GRID = { nx: 37, nz: 29 };
+// His way home with it: down the lane between the parcel pad and the yard's bays (it led over the first bay, and any vehicle
+// parked there stopped him: "way blocked", BUG-364)
+const SOLAR_HOME_WAY = [[20, 0.9], [20, -6.3], [8, -7.4], [-2.0, -7.2]];
 const SOLAR_POST = { x: 16.19, z: 1.2 };     // between the windows of the Post Office's east wall
 
 const solarKit = { ready: false, gripAt: SOLAR_POLE.grip, water: false, ladder: null, pole: null, reel: null, hose: null, tap: null, dust: null, dustAlpha: null, bits: null, wet: null };
@@ -700,8 +703,7 @@ async function solarBringHome() {
         if (!(await choreStand(19.2, SOLAR_POST.z, Math.PI, 0.3))) return blocked;
         await solarShoulder(true);
         state.ridingSpeed = 0.7;
-        // (past the yard's bays, not through the west one: with the pickup in it he stood before it and gave up, BUG-364)
-        for (const [x, z] of [[8, -7.4], [-2.0, -7.2]]) if (!(await choreGo(x, z, 0.4))) return blocked;
+        for (const [x, z] of SOLAR_HOME_WAY) if (!(await choreGo(x, z, 0.4))) return blocked;
         const out = solarSpot(7.2, W.ladder);
         if (!(await choreStand(out.x, out.z, Math.PI, 0.3))) return blocked;
         await solarShoulder(false);

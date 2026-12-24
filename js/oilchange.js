@@ -475,25 +475,31 @@ function oilJobParts(J = oilJob) { const P = maintParts(J.v); return J.hyd ? { .
 const oilLevelKey = () => (oilJob && oilJob.hyd ? 'hydLevel' : 'oilLevel');
 function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir, 0, far); return r.intersectObject(mesh, true).find(h => { for (let o = h.object; o && o !== mesh.parent; o = o.parent) if (!o.visible || o.userData.oilRig) return false; return true; }) || null; }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most
-const OIL_SIDE = { hold: 0.5, head: 0.55, most: 0.9 };
+const OIL_SIDE = { hold: 0.5, head: 0.6, most: 0.9 };
 // Where everything is for this machine, hall-local, and how high it goes up
 function oilSpec(v) {
       const mode = oilMode(v), mesh = vehicleMeshes[v.id], spot = hallLiftSpot(mode), G = wnBuilt.hall.position, F = G.y + HALL_FLOOR_Y;
       const heavy = mode !== 'lift4', S = { mode, heavy, litres: oilJobParts().oilLitres, up: 0 };
       mesh.updateMatrixWorld(true);
       if (mode === 'floor') {
-        // (at the side toward the west aisle, where the machine comes out furthest at the height of his hands)
-        let best = null;
-        for (const dz of [0, -0.5, 0.5, -1, 1, -1.5, 1.5]) for (const y of [0.95, 0.75, 1.15]) {
-          const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, F + y, G.z + spot.z + dz), new THREE.Vector3(1, 0, 0), 5);
-          if (h && (!best || h.point.x < best.x - 0.12)) best = { x: h.point.x - G.x, y, z: spot.z + dz };
+        // (at the side toward the west aisle, where the least of the machine comes out over what he holds, and then where it comes out
+        // furthest at the height of his hands: his feet far enough out that his head and shoulders have room. An excavator's house comes
+        // out over its tank, he stood 9 cm in it, BUG-407; a soil roller's cover over its drum's frame, 8 cm, BUG-431)
+        const side = (z, y) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, F + y, G.z + z), new THREE.Vector3(1, 0, 0), 5); return h ? h.point.x - G.x : Infinity; };
+        let best = null, over = Infinity, least = Infinity;
+        for (const dz of [0, -0.5, 0.5, -1, 1, -1.5, 1.5]) {
+          const z = spot.z + dz; let q = null; for (const y of [0.95, 0.75, 1.15]) { const x = side(z, y); if (x < Infinity && (!q || x < q.x - 0.12)) q = { x, y, z }; }
+          if (!q) continue;
+          let o = Infinity; for (const a of [-0.4, 0, 0.4]) for (const y of [1.5, 1.9, 2.3, 2.7]) o = Math.min(o, side(z + a, y));
+          const out = Math.max(0, q.x - o - (OIL_SIDE.most - OIL_SIDE.head));   // (so much of it is in his way however far off he stands)
+          if (!best || out < least - 0.03 || (out < least + 0.03 && q.x < best.x - 0.12)) { best = q; over = o; least = out; }
         }
         if (!best) return null;
-        // (his feet far enough out that his head and shoulders, over what he holds, have room: an excavator's house comes out over its tank, he
-        // stood 9 cm in it, BUG-407)
-        let over = Infinity;
-        for (const dz of [-0.4, 0, 0.4]) for (const y of [1.5, 1.9, 2.3, 2.7]) { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, F + y, G.z + best.z + dz), new THREE.Vector3(1, 0, 0), 5); if (h) over = Math.min(over, h.point.x - G.x); }
         const stand = Math.max(best.x - OIL_SIDE.most, Math.min(best.x - OIL_SIDE.hold, over - OIL_SIDE.head));
+        // (and at its filler, further along: clear of what comes out at the height of his chest and head there. He stood 6 cm in the paver's side)
+        { const z = spot.z - 2.2; let x = Infinity; for (const a of [-0.4, 0, 0.4]) for (const y of [0.95, 1.2, 1.5, 1.9, 2.3]) x = Math.min(x, side(z + a, y)); if (x < Infinity) S.fill = { x: x - OIL_SIDE.head, z };
+          // (the sight glass: where its side comes out furthest there, not in a hollow he has to lean into)
+          for (const y of [1.3, 1.15, 1.45, 1]) { const g = side(z, y); if (g < Infinity && (!S.glass || g < S.glass.x - 0.05)) S.glass = { x: g, y, z }; } }
         Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.34 }, stand: { x: stand, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, z   /* (the hydraulic tank: behind the cab) */ = spot.z + dz;

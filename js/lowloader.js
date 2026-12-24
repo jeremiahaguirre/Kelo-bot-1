@@ -80,6 +80,7 @@ function lowloaderModel() {
         P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), blue);
         Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
         Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        P.add(hvRodGeo([x0 + 0.05, 1.6, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome');   // (grab bar)
         hvMirror(P, x1 + 0.12, 2.5, s * 1.52, x1 - 0.05, 2.55, s * zw, 0.18, 0.38);
         hvExhaust(P, x0 - 0.12, 1.3, s * 1.3, 2.4, 0.08);
       });
@@ -152,7 +153,8 @@ function lowloaderModel() {
       chains.visible = false;
       trailer.add(chains);
       root.add(trailer);
-      return miniature(root, { seat: HV_SEAT(1.0, 2.03, -0.5), door: tdoor, doorHinge: 'front', trailer, deck_ext1: e1, deck_ext2: e2, trailerAxles, ramps, cable, chains, lowloader: true });
+      return miniature(root, { seat: HV_SEAT(1.0, 2.03, -0.5), door: tdoor, doorHinge: 'front', trailer, deck_ext1: e1, deck_ext2: e2, trailerAxles, ramps, cable, chains, lowloader: true,
+        cabDrawn: 'lowloader', anchors: hvCabMarks(1.0, 2.03, -0.5, 1.5, [[1.15, 0.615], [1.15, 1.015]], 0.55) });
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab ---------------

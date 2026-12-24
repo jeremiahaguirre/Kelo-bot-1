@@ -133,6 +133,54 @@ async function drinkFromLake(originLabel = 'Thirsty') {
       }
     }
 
+// What he picks to eat in his garden: one of them at a time, off its own bed (he stood with a whole basket in his arms for minutes and
+// never took a bite)
+const GARDEN_BITES = { 'Okanagan Peaches': ['A peach', 'peach', 0xffa36c, 0.038, 1], 'Heritage Tomatoes': ['A tomato'], 'Carrots': ['A carrot'], 'Blueberries': ['Some blueberries', 'berry', 0x3b4cca, 0.009, 4] };
+function gardenBite(food) {
+      const [name, kind, color, r, n] = GARDEN_BITES[food] || [food];
+      if (!kind || typeof fruitPiece !== 'function') return buildItemModel3D(name, { label: false });
+      // (a fruit of js/everydaymodels.js by itself: by its name it comes as a basket of them)
+      const g = new THREE.Group();
+      for (let i = 0; i < n; i++) { const f = fruitPiece(kind, color, r); if (n > 1) f.position.set(Math.cos(i * 2.1) * r * 1.1, i === n - 1 ? r : 0, Math.sin(i * 2.1) * r * 1.1); g.add(f); }
+      g.userData.itemName = name;
+      return g;
+    }
+function gardenBedOf(name) {
+      const i = state.gardenPlots.findIndex(p => p.name === name), b = typeof PC_BEDS !== 'undefined' && PC_BEDS[i];
+      if (!b) return null;
+      const s = i < 2 ? -1 : 1;                                   // (the two rows stand close: from the outside of each)
+      return { stand: { x: b.x, z: b.z + s * 1.2 }, yaw: s < 0 ? 0 : Math.PI, at: new THREE.Vector3(b.x, getAnalyticalGroundHeight(b.x, b.z) + 0.95, b.z + s * 0.45) };
+    }
+// A small thing in his hand, eaten on his feet: bite after bite, less of it each time
+function eatStandingPose(on) {
+      state.microPose = on ? 'procedural_custom' : 'normal';
+      state.proceduralMotion = on ? { clip: 'eatStand' } : null;
+    }
+const MEAL_PIECE_MS = 36000, MEAL_LEFT = 0.45;   // (one of them; how much of its size is left at its last bite)
+async function eatFromTheBed(food, bed, ms) {
+      try {
+        const n = Math.max(1, Math.round(ms / MEAL_PIECE_MS)), bites = 6;
+        for (let k = 0; k < n; k++) {
+          eatStandingPose(false);
+          const o = gardenBite(food);
+          setCarriedObject(o, 0, { from: bed.at });
+          if (!(await keloStay(1800))) return false;              // (picked)
+          eatStandingPose(true);
+          const full = o.scale.x;
+          for (let b = 1; b <= bites; b++) {
+            if (!(await keloStay(Math.max(600, (ms / n - 1800) / bites)))) return false;
+            o.scale.setScalar(full * (1 - (1 - MEAL_LEFT) * b / bites));
+          }
+          if (k % 2 === 0) state.speechBubble = ['Mm.', 'So good.'][(k / 2) % 2];
+          setCarriedObject(null, 0, { stow: true });
+        }
+        return true;
+      } finally {
+        eatStandingPose(false);
+        if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
+      }
+    }
+let mealWanted = '';   // what he is on his way to eat (js/interiors.js orders it: read off the card, he ordered "Off to the cafe for something to eat")
 async function eatSomething(originLabel = 'Hungry') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       // His own food on the Storehouse shelf comes first, a serving at a time (js/itemuse.js)
@@ -143,20 +191,28 @@ async function eatSomething(originLabel = 'Hungry') {
         const before = state.fullness;
         const ripe = state.gardenPlots.filter(p => p.growth >= 40);
         const atGarden = ripe.length > 0;
-        const loc = TOWN_LOCATIONS[atGarden ? 'garden' : 'cafe'];
         const food = atGarden ? pick(ripe).name : pick(['a hazelnut croissant', 'a bowl of soup', 'a toasted bagel', 'a slice of peach pie']);
+        const bed = atGarden ? gardenBedOf(food) : null, loc = bed ? { building: TOWN_LOCATIONS.garden.building, ...bed.stand } : TOWN_LOCATIONS[atGarden ? 'garden' : 'cafe'];
+        mealWanted = food;
         state.currentLocKey = 'custom';
         state.customPlaceName = loc.building;
         state.targetPos = { x: loc.x, z: loc.z };
         state.microPose = 'normal';
         state.moodEmoji = atGarden ? '🍑' : '🥐';
-        state.moodTitle = knows('food') ? `Eating ${food}` : `Curious about ${food}`;
+        state.moodTitle = `Off to ${atGarden ? 'the garden' : 'the cafe'} for something to eat`;
+        state.speechBubble = knows('food') ? `I feel like ${food}.` : `Something about ${food} makes me curious.`;
         renderAllUI();
         if (!(await walkThere(loc, atGarden ? 'the garden' : 'the cafe'))) { needsRetryAt.food = Date.now() + NEEDS_RETRY_MS; return false; }
+        state.moodTitle = knows('food') ? `Eating ${food}` : `Trying ${food}`;
+        state.speechBubble = knows('food') ? `${food[0].toUpperCase()}${food.slice(1)}. Just what I wanted.` : 'So this is what it is like up close.';   // (what he said last, about something else, stood over his meal: BUG-360)
+        renderAllUI();
         // a meal is home.eat.meal of game time (js/jobtimes.js): bite after bite, the food in his hands
         const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
-        if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
-        for (let t = 0, k = 0; t < mealMs; k++) {
+        if (bed && typeof setCarriedObject === 'function') {
+          state.botRotY = bed.yaw;
+          if (!(await eatFromTheBed(food, bed, mealMs))) return false;
+        } else if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
+        for (let t = 0, k = 0; t < mealMs && !bed; k++) {
           const step = Math.min(15000, mealMs - t);
           if (k % 3 === 1) state.speechBubble = ['Mm.', 'Another bite.', 'So good.'][k % 3];
           if (!(await keloStay(step))) return false;
@@ -173,6 +229,7 @@ async function eatSomething(originLabel = 'Hungry') {
         renderAllUI();
         return true;
       } finally {
+        mealWanted = '';
         state.isPracticing = false;
       }
     }
@@ -274,8 +331,9 @@ function needsTick() {
       }
       const w = worldNow();
       // Once he knows, he takes care of himself; before that, he sometimes tries things by accident
-      if (state.hydration < 35 && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
-      if (state.fullness < 35 && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
+      const stopped = typeof megaStoppedFor === 'function' ? megaStoppedFor() : '';
+      if ((state.hydration < 35 || stopped === 'water') && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
+      if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
       if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
     }
 

@@ -58,6 +58,7 @@ async function run(browser, base, name) {
   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
+  if (process.env.LEVEL) await page.addInitScript(l => localStorage.setItem('kelo-graphics', l), require('./perf-lib.cjs').levelOf(process.env.LEVEL));   // (LEVEL=high: played on that graphics level instead of Low)
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
   if (process.env.SAVE) await page.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, JSON.parse(fs.readFileSync(process.env.SAVE, 'utf8')));   // (SAVE=file.json: a stored game, its localStorage as one object, is loaded instead of a new one)
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });

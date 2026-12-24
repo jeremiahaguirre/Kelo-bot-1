@@ -6,6 +6,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), zlib = require('zlib'), { chromium } = require('playwright');
 const SITES = process.argv[2].split(',').map(s => { const [name, dir] = s.split('='); return { name, dir: path.resolve(dir) }; });
 const ROUNDS = Number(process.argv[3] || 5), LEVEL = process.argv[4] || 'high', E = process.env, AFTER = Number(E.AFTER || 3);
+require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 const [W, H] = (E.SIZE || '1280x720').split('x').map(Number), SAVE = E.SAVE ? JSON.parse(fs.readFileSync(E.SAVE, 'utf8')) : null;
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.mjs': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wasm': 'application/wasm', '.woff2': 'font/woff2' };
 function marked(f) {   // (the bundle with a mark before each file: the source map knows where each begins)

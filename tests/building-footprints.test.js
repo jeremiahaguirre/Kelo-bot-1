@@ -29,11 +29,12 @@ test('every building model has a footprint, and its boxes are real pieces of a b
   const F = footprints();
   fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).forEach(f => {
     // (a building has walls; a prop such as the crate pad, a loading bay's sign, the trolley or a lamppost, one piece or more)
-    const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb', 'tote-shelf.glb', 'town-lamppost.glb', 'cafe-patio-set.glb', 'rail-bridge.glb', 'pass-road-span.glb'];
+    const props = ['po-crate-pad.glb', 'shipping-crate.glb', 'loading-bay.glb', 'trolley.glb', 'tote-shelf.glb', 'town-lamppost.glb', 'cafe-patio-set.glb', 'rail-bridge.glb', 'pass-road-span.glb', 'wall-mirror.glb'];
     // (the casting's skid, 0.18 m high, and the skid bay's flush slab are under a step: no pieces in the way; the
     // skid's collider is its drawn box with the casting on it, js/workshopnorth.js wsSkidDraw)
     // (the book and the snow shovel are held in his hands, js/reading.js and js/snowwork.js: never in his way)
-    const low = ['casting-skid.glb', 'skid-bay.glb', 'chore-book.glb', 'chore-snowshovel.glb', 'chore-ladder.glb', 'chore-brushpole.glb', 'chore-hosereel.glb'];
+    const low = ['casting-skid.glb', 'skid-bay.glb', 'chore-book.glb', 'chore-snowshovel.glb', 'chore-ladder.glb', 'chore-brushpole.glb', 'chore-hosereel.glb',
+      'sign-gooseneck.glb', 'sign-bar.glb', 'sign-flood.glb'];   // (the sign lamps: two hang on walls, the flood lamp's collider is its own box, js/signlamps.js)
     assert.ok(F[f] && F[f].length >= (low.includes(f) ? 0 : props.includes(f) ? 1 : 4), `${f} has a footprint`);
     F[f].forEach(b => {
       assert.ok(b[0] < b[2] && b[1] < b[3], `${f}: ${b} is a box`);

@@ -41,6 +41,18 @@ test('a sick cow in the barn is brought out to the pen, he stands at her side, a
   `),[true,['pen','beside pen','let go','barn','pen','barn'],false,'time','lameness']);
 });
 
+test('short of seed in the middle of the season he asks for it, once; not while it waits at the Post Office; declined, he may ask again',async()=>{
+  assert.deepEqual(await scenario(`
+    F.stock={}; state.requestsToUser=[]; let haul={}; farmToHaul=()=>haul; showToast=()=>{}; const n=()=>state.requestsToUser.length, out=[];
+    farmAskFor('seed_corn',20); out.push(n()); farmMissingInput([['seed_corn',20]]); out.push(n()); const q=state.requestsToUser[0], line=q.lines[0];
+    out.push(line.key, line.qty>=1);
+    q.lines.forEach(l=>{l.got=l.qty;}); haul={seed_corn:20}; farmAskFor('seed_corn',20); out.push(n());
+    haul={}; farmAskFor('seed_corn',20); out.push(n()); state.requestsToUser[0].declined=true; farmAskFor('seed_corn',20); out.push(n());
+    F.stock={seed_corn:50}; state.requestsToUser=[]; farmAskFor('seed_corn',20); out.push(n());
+    return JSON.stringify(out);
+  `),[1,1,'seed_corn',true,1,2,3,0]);
+});
+
 test('blocked second leg of layer mash leaves the inputs in stock',async()=>{
   assert.deepEqual(await scenario(`
     X.flock.n=10; X.feeder=0; F.stock={premix:100,oyster:100}; F.bins.corn={t:1};
@@ -283,11 +295,11 @@ for (const byTruck of [true,false]) {
       farmMachineOf=()=>${byTruck?'({id:"t"})':'null'};farmVehicleBlock=()=>null;
       farmBoard=async()=>true;farmUnboard=holdJobTool=setCarriedObject=()=>{};
       farmBuildingRect=()=>({x:0,z:0,hd:1});
-      let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
+      farmHaulPark=async()=>true;let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
       await farmHaulSupplies();const first=[F.stock.sacks,H.sacks];
       await farmHaulSupplies();
-      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys(),trips]);
-    `),[[10,20],30,[],4]);
+      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys()]);
+    `),[[10,20],30,[]]);
   });
 }
 

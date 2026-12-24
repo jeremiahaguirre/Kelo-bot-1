@@ -166,10 +166,10 @@ describe('Up to an implement from a spot beside it', () => {
     const r = JSON.parse(await runInCtx(ctx, `(async () => {
       clearInterval(__timer);   // (held: nothing moves him on)
       const v = { id: 'tr1', name: 'Row-crop tractor', x: 0, z: 0, rotY: 0, fuel: 90 }, tries = []; state.vehicles.push(v); state.riding = v.id;
-      farmBoard = async () => true; drvRiding = () => ({ turnR: 4, len: 4, half: 1 }); farmPathClear = () => true; vsPoseHits = undefined;
+      farmBoard = async () => true; drvRiding = () => ({ turnR: 4, len: 4, half: 1 }); farmPathClear = () => true; vsPoseHits = undefined; farmShuntPath = async () => false; manWrap = a => Math.atan2(Math.sin(a), Math.cos(a));   // (nor a way to and fro, js/farmshunt.js)
       const short = farmCouplingPoint('mower');
       farmDrive = async (q, t, k, ms, near) => { const there = Math.hypot(t.x - short.x, t.z - short.z) < 0.1; state.botPos = { x: t.x + (there ? 3 : 1), z: t.z }; if (there) return true; const ok = await farmGo(t, 700, near); tries.push(ok); return ok; };
-      let back = null; farmRoundPath = () => (tries.length ? [{ ...state.botPos }] : false); farmFollow = async (q, p, path) => { back = path; state.botPos = { x: p.x, z: p.z }; return true; };
+      let back = null; farmRoundPath = () => (tries.length ? [{ ...state.botPos }] : false); farmFollow = async (q, p, path) => { back = path; state.botPos = { x: p.x, z: p.z }; state.botRotY = farmImplFacing('mower'); return true; };
       const ok = await farmAtCoupling(v, 'mower');
       return JSON.stringify({ ok, tries, back: Boolean(back) });
     })()`));

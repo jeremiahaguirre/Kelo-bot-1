@@ -616,7 +616,7 @@ async function openRoadworkKit(parcel) {
         }
         const g = RW_GEAR[l.key];
         if (!g) return;
-        if (g.kind === 'vehicle') { state.belongings.unshift({ name: g.ask, category: 'vehicle', emoji: '🚜', from: parcel.from }); if (typeof registerVehicle === 'function') registerVehicle(g.ask); }
+        if (g.kind === 'vehicle') { state.belongings.unshift({ name: g.ask, category: 'vehicle', emoji: '🚜', from: parcel.from }); if (typeof registerVehicle === 'function') (typeof vehicleArrives === 'function' ? vehicleArrives : registerVehicle)(g.ask); }
         else { state.toolInventory.unshift(g.ask); state.unstoredItems.push(g.ask); }
         if (typeof noteSupplyArrived === 'function') noteSupplyArrived(g.ask);
         got.push(rwPlain(g.ask));

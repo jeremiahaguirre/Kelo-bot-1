@@ -56,3 +56,18 @@ describe('boats: never out into deep water', () => {
     assert.equal(r.riding, 'rb');
   });
 });
+
+describe('a row on the lake', () => {
+  it('the card says he comes home, and once ashore that he is back (it said "out onto the lake" to the end)', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP}
+      const cards = []; state.riding = null; state.isBusy = state.isPracticing = state.isBuilding = state.isSleeping = false; lakeFrozen = () => false; boatOnLand = () => false; savePersistentBrainState = () => {};
+      driveVehicle = async (v, to, label) => { state.moodTitle = label; state.riding = v.id; return true; };
+      waitForArrival = async () => { state.botPos = { ...state.targetPos }; if (cards[cards.length - 1] !== state.moodTitle) cards.push(state.moodTitle); return true; };
+      boatTieUp = async () => { cards.push(state.moodTitle); state.riding = null; };
+      const ok = await goBoating('x', boat); return JSON.stringify({ ok, cards, end: state.moodTitle }); })()`));
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.cards.map(c => c.replace(/Rowboat/i, 'X')), ['Rowing the X out onto the lake', 'Rowing the X back to the dock', 'Bringing the X in at the dock']);
+    assert.equal(r.end, 'Back from the lake');
+  });
+});

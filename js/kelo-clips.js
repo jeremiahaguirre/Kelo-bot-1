@@ -395,7 +395,8 @@ const KELO_CLIP_DEFS = {
     [0.28, keloClipSquat(0.14, { bodyX: 0.25, lArmX: 0.45, rArmX: 0.45, lElbowX: -0.6, rElbowX: -0.6, lGrip: 1, rGrip: 1, headX: 0.12 }), 's'],
     [0.55, { lift: 0.6, yaw: Math.PI, lArmZ: -2.8, rArmZ: 2.8, lArmX: 0, rArmX: 0, lElbowX: -0.15, rElbowX: -0.15, lGrip: 0, rGrip: 0, lLegX: -0.35, rLegX: 0.1, lKneeX: 0.8, rKneeX: 0.35, lFootX: 0.4, rFootX: 0.4, headX: -0.25, bodyX: -0.08 }, 'O'],
     [0.84, { lift: 0.0, yaw: 2 * Math.PI, lArmZ: -2.6, rArmZ: 2.6, lArmX: 0, rArmX: 0, lElbowX: -0.2, rElbowX: -0.2, lGrip: 0.5, rGrip: 0.5, headX: -0.15 }, 'i'],
-    [0.85, { yaw: 0 }, 'h'],
+    // (round once is the way he faced: only the turn starts over. With nothing else named here his arms fell from over his head to his sides in this frame, 78 cm, and went up again)
+    [0.85, { lift: 0.0, yaw: 0, lArmZ: -2.6, rArmZ: 2.6, lArmX: 0, rArmX: 0, lElbowX: -0.2, rElbowX: -0.2, lGrip: 0.5, rGrip: 0.5, headX: -0.15 }, 'h'],
     [0.98, keloClipSquat(0.13, { bodyX: 0.18, lArmZ: -2.3, rArmZ: 2.3, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.3, rElbowX: -0.3, lGrip: 1, rGrip: 1, headX: 0.05 }), 'o'],
     [1.2, { lArmZ: -2.5, rArmZ: 2.9, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.9, rElbowX: -0.3, lGrip: 1, rGrip: 1, headX: -0.2, bodyZ: 0.05, lift: 0.04 }, 'b'],
     [1.45, { lArmZ: -2.9, rArmZ: 2.5, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.3, rElbowX: -0.9, lGrip: 1, rGrip: 1, headX: -0.2, bodyZ: -0.05, lift: 0.0 }, 's'],
@@ -672,6 +673,7 @@ const KELO_ACTS = {
   read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
+  eatStand: { loop: ['eatBite', 'eatChew', 'eatBite', 'eatChew'], add: { lArmX: -0.05, lElbowX: -0.3 } },   // (on his feet, what he eats in his right hand, his left arm down; js/needs.js)
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },

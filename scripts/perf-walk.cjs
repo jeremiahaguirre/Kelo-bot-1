@@ -4,6 +4,7 @@
 //   node scripts/perf-drive.cjs <siteA,siteB[,siteC]> [high|balanced|fast] [pickup,dump,mixer]      (nothing else may run; DRIVE=300 frames of driving, LOG=1 the worst frames by function, PROF=1 what the two longest frames of the start went into)
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), PARTS = require('./solid-parts.cjs');
 const SITES = process.argv[2].split(','), LEVEL = process.argv[3] || 'high', TRIPS = (process.argv[4] || 'pickup,dump,mixer').split(','), STEP = 1000 / 30, DRIVE = +(process.env.DRIVE || 300), TURN = 5, STAND = +(process.env.STAND || 60);
+require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 const WAY = { pickup: ['A pickup truck', [72, -100], [63.5, -44, 1.776]], dump: ['A dump truck', [72, -100], [63.5, -44, 1.776]], mixer: ['A concrete mixer truck', [60, -20]], dozer: ['A crawler bulldozer with a six-way blade', [72, -140]], grader: ['A motor grader with a 14 ft moldboard', [72, -100]], tractor: ['A 180 hp row-crop tractor with 3-point hitch and PTO', [72, -100]] };
 const mean = v => v.reduce((a, q) => a + q, 0) / (v.length || 1), med = v => { v = v.slice().sort((a, b) => a - b); return v[v.length >> 1] || 0; };
 const src = PARTS.v1.play.toString(), SETUP = src.slice(0, src.indexOf('// what held it on the way')) + '\nwindow.__REG = REG; window.__at = at; window.__D = D; return "ready"; }';

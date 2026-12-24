@@ -670,6 +670,8 @@ function finishKeloPose(t) {
       if (typeof softFrame === 'function') softFrame(dt);
       // and what he lies or sits on gives under him (js/softrest.js)
       if (typeof softRestFrame === 'function') softRestFrame(dt);
+      // a big head keeps out of the machine he stands at (js/skins.js)
+      if (typeof skinLook === 'function') skinLook();
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
     }
 

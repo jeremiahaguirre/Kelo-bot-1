@@ -5,7 +5,7 @@ const { loadBundle } = require('./bundle-sandbox');
 
 test('it goes back along its tracks, tractor and trailer, as far as asked; with no tracks straight back', async () => {
   const { run } = loadBundle();
-  const r = JSON.parse(await run(`(async () => { maintNote = drvNote = () => {};
+  const r = JSON.parse(await run(`(async () => { maintNote = drvNote = () => {}; articRoom = () => () => 2;
     const me = { v: { id: 'rig' } }, u = { llAxle: { x: 0, z: -10 } }; vehicleMeshes.rig = { userData: u }; let q; const ways = [];
     // a bend to the right, 20 u long, the trailer cutting in behind it
     for (let i = 0; i <= 80; i++) { const h = i / 80 * Math.PI / 2, x = 12.7 * (1 - Math.cos(h)), z = 12.7 * Math.sin(h); u.llAxle = { x: x * 0.7, z: z - 9 }; drvArticTrail(q = { x, z }, h, me); }

@@ -60,6 +60,7 @@ function weldGlovesFrom(root, set = weldGloves, W = WELD_GLOVE, home = weldRig.g
         for (let i = 0; i < W.knots; i++) { g.P.push(new THREE.Vector3()); g.Q.push(new THREE.Quaternion()); g.fill.push(0); }
         g.group.name = (set.nitrile ? 'nitrileGlove ' : set.kind ? set.kind + 'Glove ' : 'weldGlove ') + side;
         meshes.forEach(m => { const p = weldGlovePart(m, s, W); if (p) { g.parts.push(p); g.group.add(p.mesh); } });
+        g.group.userData.vsVehicle = true;   // (on his hands: nothing that stands in a vehicle's way. The excavator was held fast by the leather gloves he had on, BUG-547)
         home.add(g.group);
         set[side] = g;
       }

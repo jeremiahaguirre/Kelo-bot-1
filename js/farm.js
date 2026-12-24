@@ -2415,7 +2415,9 @@ async function farmLandStep(key) {
               // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
               const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = S.id !== 'west' ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };   // (in the yard from the first stretch on: beside the grader's spot at the road's end, 3 u off, there is no room for both, BUG-388)
               // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
-              const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
+              // (one that stands there already is left alone: he got off the grader, which stood before the gate, to walk round to the truck in the yard and
+              // came no more past it, over and over, BUG-548)
+              const there = async (v, q, speed) => (state.riding !== v.id && Math.hypot(v.x - q.x, v.z - q.z) < 3) || (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
               if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
             }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));

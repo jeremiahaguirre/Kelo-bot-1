@@ -2130,7 +2130,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
       // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
       // (the whole of it planned first where those ways would not take tractor and trailer there, js/lowloader.js articWholeWay)
-      const whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY) : null;
+      let whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY) : null;
+      // (only as far as the grid's edge: to there, and the rest planned from there)
+      if (whole && whole.gate) { await articFollowPts(whole); whole = null; state.targetPos = { ...state.botPos }; currentPathKey = ''; }
       if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
       if (!whole && !heldUp() && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
@@ -2254,11 +2256,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           const g = (opts && opts.via) || target, out = await articBackOut(v, ARTIC_OUTS[n]);
           if (state.riding !== v.id) break;
           drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
-          const on = await articWholeWay(v, artA, g, opts && opts.rotY, true);
+          let on = await articWholeWay(v, artA, g, opts && opts.rotY, true);
+          if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) continue; on = await articWholeWay(v, artA, g, opts && opts.rotY, true) || []; }
           drvNote('artic-again', { out, way: on ? on.length : 0 });
           if (!on) { drvState.articHeld = 'no way'; continue; }
           runIn = false;
-          if (intoPoseToo) { await intoPose(on); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
+          if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
           else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
         }
         drvState.articSolo = null; drvState.articHeld = null;

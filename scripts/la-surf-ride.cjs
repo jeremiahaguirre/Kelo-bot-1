@@ -5,6 +5,7 @@
 // ACT='<words of the card>|<js>': done once, a second after the card says so
 // COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over (PARTS=last: and with the water drawn after all else): with him and all his marks, with him alone in the sea, and with all but
 // one part (PARTS=mesh,marks,fan,board,leash), in turns with the picture without any of it, TURNS (40) rounds; the middle half of what each round says. Software GL. Nothing else may run beside it
+//   VIEW=his,side,sea,shore: COST from these places, one after the other: his own view; from the side, as far from him on the sand as from him on the wave; from the sea with him near; from the beach with the one on the sand near
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
@@ -71,11 +72,17 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   }
   if (E.COST) {
     const all = {}, ats = E.COST.split(',').map(Number);
-    for (const at of ats) {
+    const views = (E.VIEW || 'his').split(',');
+    for (const at of ats) for (const view of views) {
       for (;;) { const T = await page.evaluate(() => (performance.now() - __t0) / 1000); if (T >= at) break; await page.evaluate(k => __frames(k), Math.max(1, Math.min(15, Math.round((at - T) * 30)))); }
-      const names = await page.evaluate(only => {
+      const names = await page.evaluate(({ only, view }) => {
         const W = laWorld, S = W.surf, U = S.U, gl = renderer.getContext(), px = new Uint8Array(4), old = typeof laSurfPiece === 'undefined', G = S.patch.geometry, fan = laSurfFan.mesh, board = laSurfer.board && laSurfer.board.userData.board, leash = laSurfLeash.mesh, n = U.markN.value;
         let fine = true; const sea = keloGroup.position.clone(), lies = keloGroup.quaternion.clone(), up = new THREE.Quaternion(), q = laSurfXZ(laSurfer.s, -8, {}), sand = { x: q.x + LA_ORIGIN.x, y: laGroundLocal(q.x, q.z), z: q.z + LA_ORIGIN.z };
+        if (view !== 'his') {
+          const cam = window.__hisCam = window.__hisCam || { p: camera.position.clone(), q: camera.quaternion.clone() }, d0 = laSurfer.d, s0 = laSurfer.s, at = (s, d, up) => { const c = laSurfXZ(s, d, {}); return new THREE.Vector3(c.x + LA_ORIGIN.x, up, c.z + LA_ORIGIN.z); };
+          const [eye, to] = view === 'side' ? [at(s0 + (d0 + 8) * 0.8, (d0 - 8) / 2, LA_SEA_Y + 6), at(s0, (d0 - 8) / 2, LA_SEA_Y + 1)] : view === 'sea' ? [at(s0 + 3, d0 + 7, LA_SEA_Y + 4), at(s0, d0 - 4, LA_SEA_Y + 1)] : [at(s0 + 3, -15, LA_SEA_Y + 4), at(s0, 10, LA_SEA_Y + 1.5)];
+          camera.position.copy(eye); camera.lookAt(to); camera.updateMatrixWorld(true);
+        }
         const parts = {
           mesh: on => { fine = on; if (old) { S.patch.geometry = on ? G : S.plain; laSurfLines(S, on); } else laSurfPiece(S, on); }, marks: on => { U.markN.value = on ? n : 0; }, fan: on => { if (fan) fan.visible = on; },
           board: on => { if (board) board.visible = on; }, leash: on => { if (leash) leash.visible = on; }, him: on => { keloGroup.visible = on; },
@@ -96,11 +103,12 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
         };
         // (what is drawn of each: calls, thousand triangles; and is he in the picture on the sand)
         window.__drawn = {}; const was = window.__draw; for (const k in kinds) { let D = 0, T = 0; window.__draw = t => { D++; T += t; }; set(kinds[k]); draw(); window.__drawn[k] = [D, Math.round(T / 1000)]; } window.__draw = was;
-        const v = new THREE.Vector3(sand.x, sand.y + 1, sand.z).project(camera); window.__drawn.sandSeen = Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; set(every);
+        const v = new THREE.Vector3(sand.x, sand.y + 1, sand.z).project(camera); window.__drawn.sandSeen = Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; v.copy(sea).project(camera); window.__drawn.waveSeen = Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; window.__drawn.view = view; set(every);
         return Object.keys(kinds);
-      }, E.PARTS);
+      }, { only: E.PARTS, view });
       console.log(JSON.stringify(await page.evaluate(() => __drawn)));
       const R = await page.evaluate(n => __cost(n), +(E.TURNS || 40)); names.forEach((k, j) => { all[k] = (all[k] || []).concat(R[j]); });
+      { const q = j => { const v = R[j].slice().sort((a, b) => a - b).slice(0, Math.max(3, Math.ceil(R[j].length / 4))); return v.reduce((a, b) => a + b, 0) / v.length; }, i = k => names.indexOf(k), rel = (a, b) => ((q(i(a)) / q(i(b)) - 1) * 100).toFixed(1) + ' %'; console.log(E.LEVEL || 'fast', view, `surfing ${q(i('all of it')).toFixed(1)} ms, he on the sand ${q(i('he on the sand')).toFixed(1)}: ${rel('all of it', 'he on the sand')}; over him alone in the sea ${rel('all of it', 'he alone')}`); }
     }
     const against = (a, b) => { const v = all[a].map((x, i) => (x / all[b][i] - 1) * 100).sort((x, y) => x - y), n = v.length, cut = v.slice(n >> 2, n - (n >> 2)), m = cut.reduce((x, y) => x + y, 0) / cut.length; return `${m < 0 ? '' : '+'}${m.toFixed(1)} % (give or take ${(1.4 * (v[(3 * n) >> 2] - v[n >> 2]) / Math.sqrt(n)).toFixed(1)})`; };
     // (what else the machine does only ever adds: the quickest fifth of each kind's drawings says it best)

@@ -18,6 +18,12 @@ test('an old save keeps its hole there, and the pile moves off the place', () =>
     state.heavyGoods = [0, 1].map(home => ({ name: 'A 75/25 argon-CO2 shielding gas cylinder', at: 'home', home })); state.digSites = [{ id: 'a', x: 3.7, z: -22.9, depth: 2, dirt: 2, pile: { dx: 4.2, dz: 0.8 } }]; tidyEarthworksInBuildings(); const s = state.digSites[0], p = s && pileOffset(s); return [state.digSites.length, p && digGoodsNear(p.x, p.z, 1.2)];`);
   assert.deepEqual(r, [1, false]);
 });
+// BUG-535: between the bypass, the Storehouse and a building there was no side for it: the pile stayed, and the cylinder never got home
+test('a pile there with no free side goes back into its hole; one beside a building with no free side stays as before', () => {
+  const r = get(`pointBlocked = () => false; worldObstacles = []; refreshTerrainAround = () => {}; updateDirtPile3D = () => {}; savePersistentBrainState = () => {}; const was = [openGroundNear, pileSideFor]; openGroundNear = () => null; pileSideFor = () => null;
+    state.heavyGoods = [0, 1].map(home => ({ name: 'A 75/25 argon-CO2 shielding gas cylinder', at: 'home', home })); state.digSites = [{ id: 'a', x: 11, z: -22.5, depth: 2.2, dirt: 3.5, pile: { dx: -4.2, dz: 0.8 } }, { id: 'b', x: -37, z: -11.8, depth: 1, dirt: 1.6, pile: { dx: 0.8, dz: -4.2 } }]; tidyEarthworksInBuildings(); [openGroundNear, pileSideFor] = was; return state.digSites.map(s => s.id);`);
+  assert.deepEqual(r, ['b']);
+});
 // Why buried find-1 moved from (12, -23) to (-32, -37): between town, bypass and Workshop the only side left there for a dirt pile was the
 // second and the first place of his heavy goods, so that hole and those places could not both be (tests/audit-life.test.js: every find can be dug up)
 test('the treasure that lay behind the Storehouse lies in the open, the same find at the same depth', () => {

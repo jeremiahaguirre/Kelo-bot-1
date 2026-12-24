@@ -109,14 +109,18 @@ function pileSideFor(x, z) {
 function tidyEarthworksInBuildings() {
       let fixed = 0;
       const before = state.digSites.length;
-      state.digSites = state.digSites.filter(site => {
-        if (!earthworkBlocked(site.x, site.z, 0.8, false)) return true;   // (a hole among his goods stays his; its pile moves, below)
+      // (filled in with its own dirt)
+      const fill = site => {
         const p = pileOffset(site);
         if (dirtPileMeshes[site.id]) { scene.remove(dirtPileMeshes[site.id]); delete dirtPileMeshes[site.id]; }
         site.dirt = 0;
         refreshTerrainAround(site.x, site.z, 1.6 + site.depth * 0.45);
         refreshTerrainAround(p.x, p.z, 6);
         fixed++;
+      }, back = [];
+      state.digSites = state.digSites.filter(site => {
+        if (!earthworkBlocked(site.x, site.z, 0.8, false)) return true;   // (a hole among his goods stays his; its pile moves, below)
+        fill(site);
         return false;
       });
       state.digSites.forEach(site => {
@@ -126,6 +130,9 @@ function tidyEarthworksInBuildings() {
         if (side) site.pile = side;
         else {
           const spot = typeof openGroundNear === 'function' ? openGroundNear(p, DIG_PILE_R, {}) : null;
+          // (no room for it anywhere round that hole: from the place of his heavy goods it goes back into the hole, BUG-535. The gas
+          // cylinder never got home for it, ten tries)
+          if ((!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) && digGoodsNear(p.x, p.z, 1.2)) { back.push(site); return; }
           if (!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) return;
           site.pile = { dx: spot.x - site.x, dz: spot.z - site.z };
         }
@@ -133,6 +140,7 @@ function tidyEarthworksInBuildings() {
         updateDirtPile3D(site);
         fixed++;
       });
+      if (back.length) { state.digSites = state.digSites.filter(site => !back.includes(site)); back.forEach(fill); }
       if (fixed) {
         state.diaryEntries.unshift({ time: 'Tidying Up', location: 'around my buildings', mood: '🧹 Tidied the dirt', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: `Dear Diary, I tidied the dirt out of my Workshop and away from my buildings: ${before - state.digSites.length ? 'I filled in a hole that had no business inside a building' : ''}${before - state.digSites.length && fixed > before - state.digSites.length ? ' and ' : ''}${fixed > before - state.digSites.length ? 'I shovelled a dirt pile out onto open ground beside its hole' : ''}. Holes and piles belong outside.` });

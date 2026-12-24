@@ -465,9 +465,16 @@ function cowGap(a, x, z, h, b, at = 0) {
     }
 // The least room to any other, were she there; but: those that count
 function cowRoom(s, x, z, h, but) { let m = 9; for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded || (but && !but(o))) continue; m = Math.min(m, cowGap(s, x, z, h, o)); if (o.mode === 'walk' && o.path.length <= o.pi && !(o.area === 'barn')) m = Math.min(m, cowGap(s, x, z, h, o, 1)); } return m; }
+// How far he is from her skin, were she there, in metres: he on foot, his arms full or not
+function cowHim(s, x, z, h) {
+      const k = state.botPos, U = FARM_U; if (!k || state.riding || Math.abs(k.x - x) > 5 || Math.abs(k.z - z) > 5) return 9;
+      const c = Math.cos(h) * s.sc * U, n = -Math.sin(h) * s.sc * U, r = cowWide(s), own = typeof carriedObject !== 'undefined' && carriedObject ? 0.75 : 0.35; let m = 9;
+      for (const [u, p] of COW_ROUNDS) m = Math.min(m, Math.hypot(k.x - x - c * u, k.z - z - n * u) / U - r * p - own); return m;
+    }
 // May she go on to there: not nearer than a hand's breadth to another, unless it takes her away from her
 const COW_ROOM = 0.10;
 function cowMay(s, x, z, h) {
+      const him = cowHim(s, x, z, h); if (him < COW_ROOM && him < cowHim(s, s.x, s.z, s.h) - 1e-5) return false;   // (nor into him)
       if (s.pass > 0) return true;
       for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded) continue; const d = cowGap(s, x, z, h, o); if (d < COW_ROOM * Math.min(s.sc, o.sc) && d < cowGap(s, s.x, s.z, s.h, o) - 1e-5) { s.by = o; return false; } }
       return true;

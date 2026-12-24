@@ -189,6 +189,7 @@ function cattleDrink(s, night) {
         else s.path = [farmBarnPt(q.side * FARM_BARN.alley, W.z, true), farmBarnPt(q.side * FARM_BARN.alley, q.z), farmBarnPt(q.side * FARM_BARN.stall, q.z)];
         s.pi = 0; s.mode = 'walk'; return true;
       }
+      if (typeof farmLoft !== 'undefined' && farmLoft.quiet > Date.now()) return false;   // (he works in there)
       if (s.feeding || s.lie > 0.1 || s.sc < 0.75 || (!q.pen && !farmBarnAlleyFree(s, true)) || Math.random() > (night ? 0.05 : 0.18)) return false;
       const hole = q.pen ? 'pen' + q.side : 'tank' + q.side; for (const o of farm2V.big || []) if (o !== s && o.thirst === hole) return false;
       s.thirst = hole; s.errand = !q.pen; const r = W.reach * s.sc, z = q.pen ? W.penZ : W.z;

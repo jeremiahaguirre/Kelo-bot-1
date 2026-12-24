@@ -36,10 +36,17 @@ const farmWV = {};        // (vectors and turns used again)
 function farmBarnFloorY() { return farmBuildingMeshes.barn.position.y + 0.25; }
 function farmBarnV(x, y, z, out = new THREE.Vector3()) { const p = farmInAt('barn', x, z); return out.set(p.x, farmBarnFloorY() + y * FARM_U, p.z); }
 function farmBarnYaw(dx, dz) { const f = farmInFlip('barn'); return Math.atan2(f * dx, f * dz); }
-function farmBarnStand(x, z, dx, dz) { return farm2StandAt({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) }); }
+// To where he works in here: he comes to a stop, steps over the rest, turns to it. (farm2StandAt walks him on to 0.2 u beside it: his arms are 0.44 m long, and with the fork
+// still up his hands came 21 cm off the shaft, 14 so.) If something held him back and he does not stand there, farm2StandAt has him walk on to it
+async function farmBarnSpot(q) {
+      if (!(await farmGo(q, 240000)) || !(await farmStepIn(q))) return false;
+      state.botRotY = q.face; for (let i = 0; i < 20 && Math.abs(manWrap(keloGroup.rotation.y - q.face)) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      return Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) <= 0.2 || farm2StandAt(q);
+    }
+function farmBarnStand(x, z, dx, dz) { return farmBarnSpot({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) }); }
 const farmEase = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 // Side on to his work that way (dx, dz of the barn's frame)
-function farmBarnSide(x, z, dx, dz) { return farm2StandAt({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) + FARM_SIDE }); }
+function farmBarnSide(x, z, dx, dz) { return farmBarnSpot({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) + FARM_SIDE }); }
 async function farmUntil(fn, ms) { const c = keloClock(); while (!fn()) { if (c() > ms) return false; await keloNextFrame(); } return true; }
 // Into the barn to work there: true once he stands before it and it is there with its inside. Otherwise the job is done as it was before the barn had one
 async function farmBarnReady() {
@@ -51,7 +58,7 @@ async function farmBarnReady() {
 function farmBarnHerdIn() { return (farm2V.big || []).filter(s => !s.dead && s.area === 'barn' && farmBarnInside(s)); }
 // They stay where they are while he works among them (js/farminside.js farmBarnNext); a function that lets them go on
 function farmBarnStill() {
-      farmLoft.quiet = Date.now() + 15 * 60000; farmBarnHerdIn().forEach(s => { if (s.feeding) s.t = Math.min(s.t, 2); }); return () => { farmLoft.quiet = 0; };
+      farmLoft.quiet = Date.now() + 15 * 60000; farmBarnHerdIn().forEach(s => { if (s.feeding || s.drinking) s.t = Math.min(s.t, 2); }); return () => { farmLoft.quiet = 0; };
     }
 
 // --- His tools ----------------------------------------------------------------------------------------------------------
@@ -351,7 +358,7 @@ async function farmBarnBedStalls() {
       } finally { still(); farmBarnTidy(); }
     }
 // Nobody on her feet in the cow alley of that side (metres to the side: -1 west, 1 east), so that he can go in there
-function farmAlleyClear(s, ms = 45000) { return farmUntil(() => !farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return p.x * s > 1.5 && p.x * s < 6 && p.z > 3; }), ms); }
+function farmAlleyClear(s, ms = 45000) { return farmUntil(() => !farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return (q.errand && q.stall && q.stall.side === s) || (p.x * s > 1.5 && p.x * s < 6 && p.z > 3); }), ms); }   // (errand: at the feed or the tank, she comes back that way)
 // The calving pen: a bale of straw carried in and shaken out over its floor
 async function farmBarnBedPen(name) {
       const laid = farmIn.laid = [];

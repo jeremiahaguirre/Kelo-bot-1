@@ -17,3 +17,9 @@ test('in the pen and on the pasture, turning, grazing, lying down', () => {
 test('the ruler finds a touch: two in one place', () => {
   const R = begin({ site: 'east', seed: 1 }); R.step(1); const [a, b] = R.big(); b.x = a.x + 0.3; b.z = a.z; b.h = a.h; b.path.length = 0; R.step(0.034); assert.ok(R.look(null) > 0.05);
 });
+test('a cow does not walk into him: she waits, and goes on when he has gone', () => {
+  const R = begin({ site: 'east', seed: 1, dairy: 1, beef: 0, calves: 0 }); R.step(1); const near = () => R.run(`(() => { const s = farm2V.big[0]; return Math.hypot(s.x - state.botPos.x, s.z - state.botPos.z) / FARM_U; })()`);
+  R.run(`(() => { const s = farm2V.big[0], A = farm2Areas().pen; s.x = (A.x0 + A.x1) / 2 - 5; s.z = (A.z0 + A.z1) / 2; s.h = 0; s.lie = 0; s.mode = 'walk'; s.path = [{ x: s.x + 10, z: s.z }]; s.pi = 0; state.botPos = { x: s.x + 5.5, z: s.z }; state.targetPos = { ...state.botPos }; })()`);
+  let least = 9; for (let i = 0; i < 80; i++) { R.step(0.1); least = Math.min(least, near()); } assert.ok(least > 1.45 && least < 2.6, 'middle to middle ' + least);
+  const x = R.run('farm2V.big[0].x'); R.run(`state.botPos = { x: 0, z: 0 }`); R.step(3); assert.ok(R.run('farm2V.big[0].x') > x + 2, 'she goes on');
+});

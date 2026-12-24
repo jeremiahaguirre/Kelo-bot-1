@@ -58,11 +58,23 @@ function mlLabelMat() {
     }
 
 // --- The files --------------------------------------------------------------------------------------------------------------------------
+// They come in once the first picture is there, two at a time: 44 files, 15 MB, all asked for as the world was built, put that picture off by 2 to 3 s.
+// (He is always out of doors as a game starts, js/workshopbuilding.js workshopAfterLoad; till its file is in a machine stands there as it is drawn)
+const ML_LOAD = { queue: [], on: 0, AT_ONCE: 2, LOOK_MS: 250, waiting: false };
+const mlMayLoad = () => typeof keloShaderWarmup === 'undefined' || keloShaderWarmup.frame !== null || Boolean(window.KELO_SHADER_WARM_OFF);
+function mlLoadNext() {
+      const L = ML_LOAD;
+      if (!L.queue.length || L.on >= L.AT_ONCE || L.waiting) return;
+      if (!mlMayLoad()) { L.waiting = true; setTimeout(() => { L.waiting = false; mlLoadNext(); }, L.LOOK_MS); return; }
+      const { key, rec, done } = L.queue.shift(), over = scene => { L.on--; if (scene) rec.scene = scene; else rec.failed = true; done(scene); setTimeout(mlLoadNext, 0); };
+      L.on++; new THREE.GLTFLoader().load(ML_DIR + key + '.glb', g => over(g.scene), undefined, () => over(null));
+      mlLoadNext();
+    }
 function mlFile(key) {
       if (ML_FILES[key]) return ML_FILES[key];
       const rec = ML_FILES[key] = { scene: null, failed: false, promise: null };
       if (typeof THREE.GLTFLoader !== 'function' || typeof document === 'undefined') { rec.failed = true; rec.promise = Promise.resolve(null); return rec; }
-      rec.promise = new Promise(done => new THREE.GLTFLoader().load(ML_DIR + key + '.glb', g => { rec.scene = g.scene; done(g.scene); }, undefined, () => { rec.failed = true; done(null); }));
+      rec.promise = new Promise(done => { ML_LOAD.queue.push({ key, rec, done }); }); mlLoadNext();
       return rec;
     }
 function mlSplit(name) { const [part, mat, fine] = String(name).split('__'); return { part, mat: mat || 'grey', fine: fine === '1' }; }

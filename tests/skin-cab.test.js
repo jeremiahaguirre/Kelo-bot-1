@@ -4,7 +4,7 @@
 const { describe, it } = require('node:test'), assert = require('node:assert/strict'), { vehicle, worst, HEADS, G } = require('./skin-cab');
 const ids = JSON.parse(G.run('JSON.stringify(KELO_SKINS.map(s => s.id))')), seat = JSON.parse(G.run('JSON.stringify(SKIN_SEAT)'));
 describe('his head in every cab, all 30 skins', () => {
-  it('30 skins, and every line of the table is a skin and a seat there is', () => { assert.equal(ids.length, 30); for (const f in seat) { assert.ok(HEADS[f], f); for (const id in seat[f]) assert.ok(ids.includes(id), `${f} ${id}`); } });
+  it('30 skins, and every line of the table is a skin and a seat there is', () => { assert.equal(ids.length, 30); for (const f in seat) { assert.ok(HEADS[f] || f === 'kuber' || f === 'train', f); for (const id in seat[f]) assert.ok(ids.includes(id), `${f} ${id}`); } });
   it('he leans 15 degrees at most, and his head is at most a fifth smaller', () => { for (const f in seat) for (const [id, [a, q, t, s = 1]] of Object.entries(seat[f])) { assert.ok(Math.hypot(a, q) <= 0.26, `${f} ${id}`); assert.ok(t > 0 && t <= 1 && s >= 0.8 && s <= 1, `${f} ${id}`); } });
   for (const f of Object.keys(HEADS)) it(f, t => {
     const V = vehicle(f); if (f === 'balloon.glb' && V.T.some(m => m.name === 'body_wicker_band')) return t.skip('the old balloon: its basket is a solid block, he stands in it with every skin (fix/vehicle-looks3 has a hollow one)');

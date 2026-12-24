@@ -321,7 +321,10 @@ const SKIN_SEAT = {
   'roller.glb': { spark: [-0.05, 0, 1], sunset_studio: [0, 0, 1, 0.96] },
   'tractor.glb': { arctic_rescue: [0, 0, 0.6], ember: [-0.1, 0, 1], nebula_violet: [-0.05, 0, 1], spark: [-0.05, 0, 0.6, 0.96], sunset_studio: [-0.05, 0, 1] },
   'tractor4wd.glb': { spark: [0, 0, 0.6] },
-  'ultralight.glb': { spark: [0.05, 0, 1, 0.96] }
+  'ultralight.glb': { spark: [0.05, 0, 1, 0.96] },
+  // (in Los Angeles: the hired car, a seat of the train; measured there, scripts/skin-bench.cjs kuber, train)
+  kuber: { spark: [0, 0, 1, 0.88] },
+  train: { arctic_rescue: [0.05, 0, 1], autumn_maple: [0.05, 0, 1], ember: [0.1, 0, 1, 0.94], explorer: [0.05, 0, 1], kitbot: [0.05, 0, 1], lake_emerald: [0.15, 0, 1], obsidian_star: [0.15, 0, 1], spark: [0.18, 0, 0.4, 0.84], sunflower_field: [0.1, 0, 1], twirl: [0.05, 0, 1] }
 };
 // On his feet at a machine or by a wall: the points of the worn head that stand out from Classic's [x, y, z, how far from the middle of his head, how far Classic's reaches there, folds].
 // Looked at eight times a second against the real faces near his head (js/solid.js): what goes deeper into something than Classic's would, he keeps out of,
@@ -347,14 +350,16 @@ function skinStands() {
 function skinStepBack(dt) {
       const t = skinStands(), A = skinAway, F = A.from; if (!t || !(A.x || A.z)) return; const x = A.x - F.dx, z = A.z - F.dz, l = Math.hypot(x, z); if (l < 1e-4) return;
       // (no further than his hands can stay by what they hold)
-      const K = typeof keloIK !== 'undefined' ? keloIK : {}, short = (arm, on, w, at) => on && w > 0.5 ? arm.getWorldPosition(_skW.c || (_skW.c = new THREE.Vector3())).distanceTo(at) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) : 0; if (Math.max(short(keloLeftArm, K.hasReachL, K.reachWL, K.reachPosL), short(keloRightArm, K.hasReachR, K.reachWR, K.reachPosR)) > 0.2) return;
+      const K = typeof keloIK !== 'undefined' ? keloIK : {}, short = (arm, on, w, at) => on && w > 0.5 ? arm.getWorldPosition(_skW.c || (_skW.c = new THREE.Vector3())).distanceTo(at) - (KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM) : 0; if (Math.max(short(keloLeftArm, K.hasReachL, K.reachWL, K.reachPosL), short(keloRightArm, K.hasReachR, K.reachWR, K.reachPosR)) > 0.24) return;
       const k = Math.min(1, 0.8 * dt / l); F.dx += x * k; F.dz += z * k; t.pos.x += x * k; t.pos.z += z * k;
     }
 function skinStandAway(skin, R) {
       const A = skinAway, now = performance.now(); if (now - A.at < 120) return A; A.at = now; const rest = () => { if (keloReach.fn && skinStands() && (A.lift || A.size < 1 || A.ahead || A.aside)) return A;   // (his hands on it: he stays as he stands until he lets go)
         A.ahead *= 0.7; A.aside *= 0.7; A.lift = A.lift < 0.01 ? 0 : A.lift * 0.93; A.size = A.size > 0.995 ? 1 : A.size + (1 - A.size) * 0.07; if (Math.abs(A.ahead) + Math.abs(A.aside) < 0.004) A.ahead = A.aside = 0; return A; };
       if (typeof solidNear !== 'function' || R.group !== keloGroup || R.hooded || Math.abs(keloGroup.rotation.x) > 0.3 || Math.abs(keloGroup.rotation.z) > 0.3) return rest(); const K = skinHeadPoints(skin, R); if (!K.list.length) return rest();
-      const c = _skW.c || (_skW.c = new THREE.Vector3()), T = _skW.tri, e = keloHead.matrixWorld.elements, far = K.far * Math.hypot(e[0], e[1], e[2]) + 0.05, wide = far + 0.4; c.set(0, 0.27, 0).applyMatrix4(keloHead.matrixWorld); T.length = 0; const cells = _skW.cells, big = _skW.wide; for (let i = 0; i < 864; i++) if (cells[i]) cells[i].length = 0; else cells[i] = []; big.length = 0;
+      const c = _skW.c || (_skW.c = new THREE.Vector3()), T = _skW.tri, e = keloHead.matrixWorld.elements, far = K.far * Math.hypot(e[0], e[1], e[2]) + 0.05, wide = far + 0.4; c.set(0, 0.27, 0).applyMatrix4(keloHead.matrixWorld); T.length = 0;
+      const walks = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.path && indoorTrip.path.length === 1 ? 0.4 : 0; if (walks) { c.x += Math.sin(keloGroup.rotation.y) * walks; c.z += Math.cos(keloGroup.rotation.y) * walks; }   // (walking up to something: where his head is in a moment)
+      const cells = _skW.cells, big = _skW.wide; for (let i = 0; i < 864; i++) if (cells[i]) cells[i].length = 0; else cells[i] = []; big.length = 0;
       const take = t => {
         const o = T.length, ax = t[0] - c.x, ay = t[1] - c.y, az = t[2] - c.z, bx = t[3] - c.x, by = t[4] - c.y, bz = t[5] - c.z, dx = t[6] - c.x, dy = t[7] - c.y, dz = t[8] - c.z, near = Math.min(ax * ax + ay * ay + az * az, bx * bx + by * by + bz * bz, dx * dx + dy * dy + dz * dz); if (near > (far + 0.5) * (far + 0.5)) { if (Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz), Math.abs(ax - dx), Math.abs(ay - dy), Math.abs(az - dz)) < 0.4) return; }
         T.push(ax, ay, az, bx - ax, by - ay, bz - az, dx - ax, dy - ay, dz - az); const e1 = (bx - ax) ** 2 + (by - ay) ** 2 + (bz - az) ** 2, e2 = (dx - ax) ** 2 + (dy - ay) ** 2 + (dz - az) ** 2, e3 = (dx - bx) ** 2 + (dy - by) ** 2 + (dz - bz) ** 2;
@@ -380,21 +385,23 @@ function skinStandAway(skin, R) {
 const skinSits = { ahead: 0, aside: 0, turn: 1, size: 1, lift: 0 }, SKIN_SITS_UP = [0, 0, 1, 1];
 // At the end of the frame, his pose finished (js/animations.js finishKeloPose): how near his head came to anything
 function skinLook() { if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < 120) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
-function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C && C.model.userData.glbModel; return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
+function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C ? C.model.userData.glbModel : skinSeatLA(); return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
 // Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
 function skinSit(dt) {
-      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null; let to = SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (keloSkinRig && keloSkinBuilt && !state.riding) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
+      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null; const la = !state.riding && skinSeatLA(); let to = la ? skinSeatFor(null) : SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (keloSkinRig && keloSkinBuilt && !state.riding && !la) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
       const S = skinSits, k = 1 - Math.exp(-(C ? 4 : 9) * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1); go('lift', to[4] || 0); if (S.lift) keloHead.rotation.x -= S.lift;
       if (S.turn < 1) keloHead.rotation.y *= S.turn;
       if (S.ahead) { keloBody.rotation.x += S.ahead; keloHead.rotation.x -= S.ahead; } if (S.aside) { keloBody.rotation.z -= S.aside; keloHead.rotation.z += S.aside; }
       const U = keloHead.userData; if (S.size < 1 || U.size) { const s = keloHead.scale, k = S.size / (U.size || 1); s.x *= k; s.y *= k; s.z *= k; if (U.tall) U.tall *= k; U.size = S.size < 1 ? S.size : 0; }   // (kept with his head, which stays as he changes his skin)
     }
 // Under the roof of a cab: how far it is over his head's joint (the vehicle's own model, looked at once), 9 with none
+function skinInHired() { const m = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into; return m && m.userData && m.userData.kuber && typeof LA_KUBER !== 'undefined' ? m : null; }   // (the hired car in Los Angeles, js/lalife.js: from the step in to the step out)
+function skinSeatLA() { return skinInHired() ? 'kuber' : typeof laTrip !== 'undefined' && laTrip && laTrip.seat && typeof indoorTrip !== 'undefined' && indoorTrip.into ? 'train' : null; }
 function skinRoofOver() {
-      const m = state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], C = m && typeof keloCabOf === 'function' && keloCabOf(m); if (!C || C.basket || !C.hp) return 9;
+      const hired = skinInHired(), m = hired || state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], C = m && !hired && typeof keloCabOf === 'function' && keloCabOf(m); if (!hired && (!C || C.basket || !C.hp)) return 9;
       const now = performance.now(); if (m.userData.skinRoof === undefined || m.userData.skinRoof === 9 && now > m.userData.skinRoofAt) {   // (none: looked for again in a while, its model can still be on its way)
         m.userData.skinRoofAt = now + 2000;
-        m.updateMatrixWorld(true); const at = C.wrap.localToWorld(keloCabSeatRoot(C, new THREE.Vector3())); at.y += KELO_HIP_Y + KELO_NECK_Y + 0.1;
+        m.updateMatrixWorld(true); const K = hired && LA_KUBER.seat, neck = KELO_NECK_Y + 0.1, at = K ? m.localToWorld(new THREE.Vector3(K.x - neck * Math.sin(LA_KUBER.recline), K.top + KELO_THIGH_R + neck * Math.cos(LA_KUBER.recline), K.z)) : C.wrap.localToWorld(keloCabSeatRoot(C, new THREE.Vector3())); if (!K) at.y += KELO_HIP_Y + neck;   // (in the hired car he lies back)
         const own = o => { for (let p = o; p; p = p.parent) if (!p.visible || p === keloGroup) return false; return true; }, hit = new THREE.Raycaster(at, new THREE.Vector3(0, 1, 0), 0, 2).intersectObject(m, true).find(h => own(h.object)); m.userData.skinRoof = hit ? hit.distance + 0.1 : 9;
       }
       return m.userData.skinRoof;
@@ -423,7 +430,7 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; near('cab', cab); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low) : 0); near('low', low); if (live) skinGloves(R);
+        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; near('cab', Math.max(cab, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low) : 0); near('low', low); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
       if (skin.update) skin.update(R, dt);
@@ -711,7 +718,7 @@ const KELO_SKINS = [
     // lightning jumps between the two coils, never the same twice; the reactor beats, the battery fills up and empties, the bolts on his back fold where there is little room
     update(R, dt = 1 / 60) {
       const t = skinNow(), P = R.parts; if (!P) return;
-      const cab = state.riding && R.seat > 0.3 || R.low > 0.4 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab, or a low beam, the coils go right in and the sign lies flat)
+      const cab = (state.riding || skinInHired()) && R.seat > 0.3 || R.low > 0.4 ? 1 : 0, low = R.roof = R.roof === undefined ? cab : R.roof + (cab - R.roof) * Math.min(1, dt * 6); P.sign.scale.y = 1 - 0.92 * low;   // (under the roof of a cab, or a low beam, the coils go right in and the sign lies flat)
       const n = Math.floor(t * 14), pick = Math.abs(Math.floor(Math.sin(n * 127.1) * 43758.5)) % 4, lit = R.hat < 0.5 && R.tight < 0.4;   // (one time in four it rests)
       for (const [k, s] of [['L', -1], ['R', 1]]) { const e = P['ear' + k], c = P['coil' + k], h = 0.22 * Math.max(R.tight, R.low || 0) + 0.17 * low; e.position.x = e.userData.home.x - s * 0.065 * R.tight; c.position.set(c.userData.home.x - s * 0.295 * h, c.userData.home.y - 0.955 * h, c.userData.home.z); }   // (the ear discs sink in, the coils slide down their posts)
       for (const [k, s] of [['L', -1], ['R', 1]]) P['fin' + k].rotation.set(0, s * (0.3 + 0.06 * Math.sin(t * 1.8) + skinStride(R) * 0.25) * (1 - R.tight), -s * 1.35 * R.tight);

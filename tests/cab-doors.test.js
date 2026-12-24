@@ -5,9 +5,9 @@ const { describe, it } = require('node:test'), assert = require('node:assert'), 
 const src = fs.readFileSync(path.join(__dirname, '../js/cabdoors.js'), 'utf8'), U = 1.6;
 function world() {
   const log = [], obj = () => { const o = new THREE.Object3D(); o.updateMatrixWorld(true); return o; }, D = new THREE.Object3D(), m = new THREE.Object3D(); m.add(D); D.position.set(0.98 * U, 0, -0.8 * U); m.userData = { door: D, doorHinge: 'front' }; m.updateMatrixWorld(true);
-  const ctx = vm.createContext({ THREE, Math, Map, Object, Boolean, String, KELO_PALM: 0.06, keloCabOf: () => ({ model: { userData: { glbModel: 'x/pickup.glb' } }, steps: [] }), boardNote: w => log.push(w), state: {}, vehClimb: null,
+  const ctx = vm.createContext({ THREE, Math, Map, Object, Boolean, String, KELO_PALM: 0.06, smoothstep: x => x * x * (3 - 2 * x), keloCabOf: () => ({ model: { userData: { glbModel: 'x/pickup.glb' } }, steps: [] }), boardNote: w => log.push(w), state: {}, vehClimb: null,
     keloLeftHand: obj(), keloRightHand: obj(), keloLeftElbow: obj(), keloRightElbow: obj() });
-  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, keloDoorWayFit, boardHandles, keloDoorStuck };', ctx);
+  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, keloDoorWayFit, boardHandles, keloDoorStuck, keloDoorLet, keloDoorBackTurn };', ctx);
   const put = p => { const h = ctx.keloRightHand, e = ctx.keloRightElbow; e.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); h.position.copy(p).add(new THREE.Vector3(0, 0.06, 0)); h.updateMatrixWorld(true); e.updateMatrixWorld(true); };
   return { ctx, X: ctx.X, m, D, log, put, S: { m, D, K: ctx.X.KELO_DOORS.pickup, s: 'r', v: {} } };
 }
@@ -41,5 +41,16 @@ describe('cab doors by his hand', () => {
     for (let i = 0; i < 12; i++) assert.ok(!X.keloDoorStuck(S, a, dt), 'his hand is not on it yet');
     S.on = [0, 0, 0]; S.handT = 1; for (let i = 0; i < 12; i++) assert.ok(!X.keloDoorStuck(S, a += 0.02, dt), 'it moves');
     let n = 0; while (!X.keloDoorStuck(S, a, dt) && n < 60) n++; assert.ok(n * dt < 0.2, 'waited ' + (n * dt).toFixed(2) + ' s');
+  });
+  it('the door shut: he turns to where he is going step by step, never round in one frame, out and in', () => {
+    const { X } = world(), dt = 1 / 30, S = { let: 0, yaw: 1.95, on: [0, 0, 0] }; let n = 0, was = S.yaw, on = true;
+    while (on && n < 60) { on = X.keloDoorLet(S, 3.35, dt); assert.ok(Math.abs(S.yaw - was) < 0.16, 'turned ' + (S.yaw - was)); was = S.yaw; n++; }
+    assert.ok(Math.abs(S.yaw - 3.35) < 0.03 && n * dt >= 0.29 && n * dt < 0.5, S.yaw + ' after ' + (n * dt).toFixed(2) + ' s');
+    const I = { let: 0 }; was = 1.0; for (let i = 0; i < 12; i++) { const y = X.keloDoorBackTurn(I, 1.0, 0.38); assert.ok(Math.abs(y - was) < 0.11, 'in: ' + (y - was)); was = y; I.let += dt; } assert.ok(Math.abs(was - 0.38) < 1e-6);
+  });
+  it('his hand slides along the pull inside: the checker knows it everywhere on it, no two marks more than 8 cm apart', () => {
+    const { X, m, D } = world(), P = X.KELO_DOORS.pickup;
+    for (const K of Object.values(X.KELO_DOORS).filter(k => k.rail)) { const keep = { ...P }; Object.keys(P).forEach(k => delete P[k]); Object.assign(P, K);
+      const h = X.boardHandles(m).slice(2).map(p => p.clone()), gap = Math.max(...h.slice(1).map((p, i) => p.distanceTo(h[i]) / U)), all = h[0].distanceTo(h[h.length - 1]) / U; assert.ok(gap < 0.08 && Math.abs(all - (K.rail[1] - K.rail[0])) < 1e-6, gap + ' of ' + all); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, keep); }
   });
 });

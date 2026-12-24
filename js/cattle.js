@@ -412,9 +412,10 @@ function cattleTake(got) {
 // Her neck standing and at the grass, for those far away
 function cattleTable(K) { const at = c => { const q = { lie: 0, calf: c, udder: 1, heave: 0, pitch: 0 }; return [cattleNeckTo(K, q, cattleAge(K, c).standH), cattleNeckTo(K, q, 0.015)]; }, a = at(0), b = at(1); return { stand: a[0], graze: a[1], stand1: b[0], graze1: b[1] }; }
 function cattleOn() { return cattle.ready; }
-const cattleM = new Float32Array(32 * 12), cattleC = { dairy: [0, 0, 0], beef: [0, 0, 0] };
+const cattleC = { dairy: [0, 0, 0], beef: [0, 0, 0] };
 function cattleBegin() {
       cattleLoad(); if (!cattle.ready) return false; cattle.row = 0;
+      if (!cattle.view) { cattle.view = new THREE.Frustum(); cattle.ball = new THREE.Sphere(new THREE.Vector3(), 2.6 * FARM_U); cattle.pm = new THREE.Matrix4(); } cattle.view.setFromProjectionMatrix(cattle.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       for (const k in cattle.mesh) { cattleC[k].fill(0); cattle.mesh[k].forEach(m => { if (m.parent !== farm2Group) farm2Group.add(m); }); } return true;
     }
 // One of them, where s has her now
@@ -427,7 +428,9 @@ function cattlePut(s, dt, near, T) {
       if (near && !s.dead && !s.boarded && (s.area === 'barn' || s.barnTrip)) { const e = 0.55 * FARM_U * s.sc, c = Math.cos(s.h) * e, n = -Math.sin(s.h) * e; s.y = (cattleGround(s, s.x + c, s.z + n) + cattleGround(s, s.x - c, s.z - n)) / 2; }
       // (over a step, as the slab's edge at the barn's door, her body goes up or down it as she walks, not in one frame)
       { const go = Math.hypot(s.x - r.x, s.z - r.z), d = s.y - (r.y == null ? s.y : r.y), k = 0.7 * FARM_U * dt; if (!s.boarded && !s.dead && go < 1.5 * FARM_U && Math.abs(d) < 0.8 * FARM_U && Math.abs(d) > k) s.y = r.y + Math.sign(d) * k; r.y = s.y; }
-      cattleMove(r, s, dt, near, cattleM); cattle.data.set(cattleM, r.row * CATTLE.bones * 12);
+      // (far away, or behind him who looks, she is moved every third or sixth time only, by as much more)
+      cattle.ball.center.set(s.x, s.y + 1, s.z); const every = s.dead && r.fall < 1 ? 1 : !cattle.view.intersectsSphere(cattle.ball) ? 6 : r.lod === 2 ? 3 : 1; r.late = (r.late || 0) + dt; r.turn = (r.turn == null ? r.seed % 6 : r.turn) + 1;
+      if (!r.M || r.turn >= every) { cattleMove(r, s, r.late, near, r.M || (r.M = new Float32Array(CATTLE.bones * 12))); r.late = 0; r.turn = 0; } cattle.data.set(r.M, r.row * CATTLE.bones * 12);
       const m = cattle.mesh[s.kind][r.lod], i = cattleC[s.kind][r.lod]; if (i >= CATTLE.max) return; cattleC[s.kind][r.lod]++;
       T.q.setFromAxisAngle(T.up, s.h); const k = FARM_U * s.sc; T.m.compose(T.p.set(s.x, s.y, s.z), T.q, T.s.set(k, k, k));
       if (s.dead) { const e = cattleSs(r.fall, 0, 1), a = e * Math.PI / 2; T.r.makeRotationX(a); const f = r.q.foot[1], mid = (K.rest[CB.chest][1] + K.low) / 2;

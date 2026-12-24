@@ -1,7 +1,7 @@
 'use strict';
 // The cattle's own bodies and how they move (js/cattle.js, tools/blender/cattle/cattle.py): real size, hooves on the ground, nothing through it.
 const { describe, it } = require('node:test'), assert = require('node:assert/strict'), k = require('./cattle-kit');
-const G = k.game(), N = Object.keys(G.CB), KINDS = { dairy: { withers: [1.20, 1.30], long: [2.05, 2.45] }, beef: { withers: [1.28, 1.38], long: [2.1, 2.55] } };
+const G0 = require('./north-real').loadReal, G = k.game(), N = Object.keys(G.CB), KINDS = { dairy: { withers: [1.20, 1.30], long: [2.05, 2.45] }, beef: { withers: [1.28, 1.38], long: [2.1, 2.55] } };
 const sprite = (kind, o = {}) => ({ id: 'a3', kind, x: 0, y: 0, z: 0, h: 0, sc: 1, lie: 0, g: 0, mode: 'stand', area: 'pen', ref: {}, ...o });
 const pose = (kind, L, K, o, n = 90) => { const s = sprite(kind, o), r = G.cattleNew(s, K), M = new Float32Array(384); for (let i = 0; i < n; i++) G.cattleMove(r, s, 1 / 30, true, M); return { P: k.skin(L, M, G.cattleCalfness(s.sc)), r, s, M }; };
 for (const kind of Object.keys(KINDS)) {
@@ -76,5 +76,9 @@ for (const kind of Object.keys(KINDS)) {
 describe('cattle: the herd drawn', () => {
   it('each has a row of bones of her own, however many came and went before', () => {
     const src = require('fs').readFileSync(k.ROOT + '/js/cattle.js', 'utf8'); assert.match(src, /cattle\.ready\) return false; cattle\.row = 0;/); assert.match(src, /r\.row = cattle\.row\+\+;/); assert.doesNotMatch(src, /row\+\+ % /);
+  });
+  it('called away from the waterer she backs straight out of the cross-over, not over the stalls', () => {
+    const { run } = G0(); const r = JSON.parse(run(`JSON.stringify((() => { state.farm = farmDefaultState(); const c = FARM_SITE_CANDIDATES.find(q => q.id === 'east'); farmState().site = { ...c, y: 1 }; const p = farmInAt('barn', -7.1, 2.2), s = { id: 'a3', kind: 'dairy', x: p.x, z: p.z, h: Math.PI, path: [], pi: 0, area: 'barn', sc: 1, feeding: false, stall: { side: -1, z: 9.375, n: 2 } }; farm2SendTo(s, 'pen'); return s.path.slice(0, 2).map(q => { const l = farmInLocal('barn', q, { x: 0, z: 0 }); return [+l.x.toFixed(2), +l.z.toFixed(2), Boolean(q.back)]; }); })())`));
+    assert.deepEqual(r, [[-4.45, 2.2, true], [-4.45, 13.2, false]]);
   });
 });

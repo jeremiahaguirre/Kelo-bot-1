@@ -307,7 +307,9 @@ function farm2NewSprite(id, kind, x, z, area) {
 // Send a sprite to another area: along the route, then to a spot inside it
 function farm2SendTo(s, area) {
       const A = farm2Areas(), r = A[area] || A.pen, p = farm2RandIn(r, Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1));
-      s.path = farmBarnWay(s, area); if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
+      const q = s.area === 'barn' && s.stall, wz = q && !q.pen && !s.feeding && farmBarnInside(s) && farmBarnTmp.z < 3.4 && Math.abs(farmBarnTmp.x) > FARM_BARN.alley + 0.3 ? farmBarnTmp.z : null;
+      s.path = farmBarnWay(s, area); if (wz != null && s.path[0] && s.path[0].back) s.path[0] = farmBarnPt(q.side * FARM_BARN.alley, wz, true);   // (called away from the waterer: straight back out of the cross-over, not over the stalls)
+      if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
     }
 function farm2Place3D() {
       if (!farm2Ensure3D()) return;

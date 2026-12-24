@@ -1,0 +1,5 @@
+const x=require('./extra.cjs'),fs=require('fs'); const s=fs.readFileSync(process.env.LIVEJS+'/scene.js','utf8'); const i=s.indexOf('function pathBlockedGrid(to, from = null) {'),e=s.indexOf('      return blocked;\n    }',i)+'      return blocked;\n    }'.length;
+const old='('+s.slice(i,e).replace('function pathBlockedGrid','function')+')';
+const play=new Function('return '+(async({step,free,arg})=>{ window.__cut=5000; await free(); const old=OLD; await step('eq',async()=>{ let n=0,bad=0,cells=0; const pts=[]; for(const o of worldObstacles) if(pathByTheBridge(o,(o.r||0)+1.5)) pts.push({x:o.x,z:o.z},{x:o.x+1,z:o.z+1}); for(let k=0;k<60;k++) pts.push({x:PATH_MIN_X+k*37%150,z:PATH_MIN_Z+k*53%230}); pts.push(...worldObstacles.filter((o,k)=>k%10===0).map(o=>({x:o.x+(o.hw||o.r)+0.6,z:o.z})));
+ for (const f of pts) for (const t of [{x:70,z:-160},{x:f.x+3,z:f.z-2}]) { const a=pathBlockedGrid(t,f),b=old(t,f); n++; let d=0; for(let q=0;q<a.length;q++) if(a[q]!==b[q]) d++; if(d){bad++;cells+=d;} } return JSON.stringify({n,bad,cells,bridge:Boolean(railBridgeGroup)});},60000); }).toString().replace('OLD',()=>old))();
+module.exports={eq:{...x.dirt,play,arg:{},game:300}};

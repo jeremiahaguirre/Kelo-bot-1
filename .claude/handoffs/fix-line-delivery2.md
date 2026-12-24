@@ -12,15 +12,15 @@ Branch fix/line-delivery2 (Board line new game #2), from fix/line-delivery 09a30
 ## Checked
 - tests/line-*.test.js 54 of 54; test:affected --base 09a3017: 344 files passed. No full npm test.
 - $0, needs on, his own choices off, everything he needs in hand, each sent a minute after he asks, the 4 h of post waited out: oven, placer, DEK in one run; AOI, mill, laser in a second that began with those three placed. Each 0.000 off its place, wallet $0. The board alone, real running times: finished in 1.87 clock h.
-- First ask to finished board: 24,063 + 23,103 + 6,732 s = 15.0 clock h = 30 game h (1.25 game days), ADDED UP from three runs, never played in one piece: BUG-499 stopped both long runs.
+- First ask to finished board: 24,063 + 23,103 + 6,732 s = 15.0 clock h = 30 game h (1.25 game days), ADDED UP from three runs, never played in one piece: BUG-512 stopped both long runs.
 - paid.cjs, a save from live with the oven just bought: $19,500 back once, not again after a reload, oven still on its way; the real Send button sends the placer; 0 page errors.
 - Reloads (before the change to free, that code is not touched by it): skates, tug, forklift with the cutter on its forks, all to the end. Forklift traced from the first frame: he drives it in, no jump over 0.6 u.
 - Old save of live with the board half done: line as it was, nothing delivered, 0 errors, board finished.
 - Frame time, High, JS only, live/new/live, two rounds: floor 1 new -3.3 % and +0.6 to 0.9 % (live against itself 0.1 and 0.2 %); floor 2 new -1.9 % and between the two lives (live against itself 0.8 and 2.1 %, so round 2 there misses the 1 % asked for). Few frames matched on floor 1 (116 and 187). No slowdown seen.
 
 ## Open
-- BUG-499, BUG-500 (.claude/tasks.md): both hold up a new game, neither is in the board line's code. Causes not found.
-- From the very start of a new game: he asks for the forklift only after 3 Workshop jobs, and for no machine without it. With free will on he had done 0 jobs after 9.5 clock h (BUG-500), so the hours from the start are NOT known.
+- BUG-512, BUG-513 (.claude/tasks.md): both hold up a new game, neither is in the board line's code. Causes not found.
+- From the very start of a new game: he asks for the forklift only after 3 Workshop jobs, and for no machine without it. With free will on he had done 0 jobs after 9.5 clock h (BUG-513), so the hours from the start are NOT known.
 - Dropped by the coordinator: income (5), mill and laser from the start (6). What was found: alone he earned $0 in 5 clock h; the DEK came in past both in a dry run, the AOI did not (its start stood too near the elevator's call button).
 
 ## Commands (npm run build:site first; in .claude/handoffs/fix-line-delivery2)

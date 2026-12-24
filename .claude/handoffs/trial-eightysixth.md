@@ -83,3 +83,53 @@ Frame time against the new live, High, software drawing: Workshop 1 -8, Workshop
 5. In trap.js one drive of six ends 3 u beside its goal and says false: (44.5,1.5) heading 1.4, at (21.4,5.1).
 6. Still to come: solid-vehicles13, farm-work10, the horses.
 Tools: town.sh <out> <rounds> <build names under its folder b/>, sum.py, draws.cjs, day.sh, buy.cjs, trap.js, carry.js: the paths in them are this session's scratch folder.
+
+## Update 3 #4 (2026-12-24), game code d0699dff (live is main 8c6d6d21)
+Joined, in this order: skins8 a5c1dc06, solid-vehicles13 7abd39c6, line-delivery2 2e110fee (its BUG-499, 500 are 512, 513 now), solid-vehicles14 0708bd24 (its branch goes on), skins9 d04bdb26, new-game 07d5fddd (its branch goes on). farm2ToToolRow and its test stay out. Clashes: notes, and js/vehiclesolid.js (vsAskLand and the sliced vsLookAt both kept).
+Tests: after each join the nearest files, all pass; for vehicles14 (294) and new-game (312) all affected files against the join before. Not run: the last round's test:affected against main, build:web, old save.
+### The town's frame time: settled
+- vsMapFrame is start-up work, in live too: 0.06 ms a frame in the first 15 s, 0.008 after about 45 s, live the same. The old numbers began 3 s in.
+- Both builds rested 60 s first (REST=3600, scripts/perf-same.cjs; ab.sh <out> <rounds> <area>), High, 8 rounds in turns, on fe22ecbd: +0.7 % (-3.5 to +2.7, standard error 0.7), live against itself +0.1 (-2.8 to +3.6, 0.7). Under about 2 % cannot be seen. He was over 5 u apart between browsers in 8 of 16 runs.
+### Played
+- LA, High, d0699dff: v6 towed, 0 touches; v7 hauled, 5.3 cm 0.4 s (BUG-495). On 18a3fc3f v10: 21 touches, 0.6 s, worst 338.5 cm, live the very same. Smoke once, on 18a3fc3f or aece5a25: 168 models, 0 errors.
+- 660 ways, summer and winter, no LA, before and after vehicles14: all the same.
+- 40 garage and machine jobs beside live, Low (d4a6964f, the 11 unsettled alone on bb2b9bed, 1800 s): none lost. Oil pickup only here; oil truck 981 s for 894. On neither: laser, pcbline, pcbmill (not ready in the prepared game), taurus, woodshop, tires truck.
+- 20 jobs on foot beside live, Low, 903ab59c: none lost or slower; warmUpByFire false and browseInternet undefined on both.
+- Classic on fe22ecbd: table saw to its end, 0 cm in his head; reflow oven 1.7 cm in the hood, 0.6 s.
+### OPEN
+1. bed.jpg: the Dragon asleep looks as if head and shoulders hover (chest 19 degrees up, nothing under it). Told the coordinator.
+2. new-game lets him through whatever stands there when shut in a second time (js/solid.js solidShutIn): look for "Shut in at" in the console in the last round. BUG-512's night not played here.
+3. trap.js: (44.5,1.5) heading 1.4 gets there alone, on both builds; as the fourth of six not played again, not explained.
+4. To come: farm-work10, the rest of vehicles14 and new-game, carousel. Then THE LAST ROUND, whole (day and night too: last played on de8b4bcc).
+Careful: all-jobs serves from the folder it was given; use a copy of _site and leave it until the run is over.
+
+## NEXT (Update 3 #4 stopped at its context limit; the bed not begun, no game code changed for it)
+1. Joins first, as the coordinator sends the shas.
+2. THE BED (Jeremiah: "make sure nothing is floating"), asked by the coordinator:
+   - What holds him up must be seen: pillow and bedding reach up to his back, shoulders and head with every skin, like a high or second pillow, soft and pressed in where he lies (js/softrest.js; js/skins.js skinBedLook, skinBedTilt; js/kelo-clips.js keloBedPose). No gap over 2 cm under shoulders and head, horns not in the headboard. As flat as the head allows: first try the pillow nearer the headboard, or the head turned a little aside. One flat pillow again when he is up; it is pushed as he lies down, it never jumps.
+   - All 30 asleep, High, side and front, one sheet; Classic, Dragon, Lightning Bot, Knight, Sunflower large, live beside new, evening light: bed.jpg again, 2560 wide. Couch and other beds with the same pose too.
+   - SETTLED: Classic's raised forearm in today's bed.jpg is the script's fault (the skin was changed while he lay there). By himself he sleeps with both arms beside him, live and new, at 12, 30 and 60 s (bed-by-himself.jpg, top live, bottom d0699dff, noon). So put the skin on BEFORE he goes to bed, and do not show today's bed.jpg to Jeremiah. The Dragon was not seen going to bed by himself; that his chest is 19 degrees up is measured.
+   - Tools: bed.js (by himself), bed-skins.js (skins changed in bed, wrong arms), bedrun.sh (both builds side by side; needs fix-hands-items7/live.cjs with its folder, paths are this session's). A skin change has to run with the clock going: do not await keloWearSoon.
+3. Then THE LAST ROUND, whole, on the last join (list in OPEN 4 above and in the coordinator's order): test:affected with --base <main sha>, build:site, build:web, smoke, old save of live with money, LA v6, v7, v9, touches against live, every job beside live, the day and night with every landmark, frame time in town, house, Workshop 1 to 3, farm, north 1 (REST=3600, alone).
+
+
+## Update 3 #5 (2026-12-24), game code 3373c324 (live is main 8c6d6d21)
+Joined, in this order: solid-vehicles14 5481a9ca, carousel 5bcfb2de, farm-work10 1128915b, sky-last 89dee11a and 30d67544, solid-vehicles15 ceb94a24; cherry-picked a8894b75 (the big tractor's climb, its script and .glb whole). Clashes: js/vehicles.js (vehicles13's concrete floors and carousel's two axles both kept), one line in js/boarding.js, GEMINI.md. farm2ToToolRow and its test stay out.
+Tests, all pass: nearest files after vehicles14 206; after carousel, farm-work10 and sky-last 245, but for the tractor's loose armrest (cured since); after all the rest 120, and vehicle-*, climb-*, kelo-cab, farm-yard-ways 524 of 524 tests. NOT run: test:affected against main, build:web, smoke, old save.
+### The bed: done, the coordinator has seen the first sheet, not yet the last two
+- js/softrest.js: the pillow goes under his neck as he lies down (softPillow...), js/house.js names it. js/kelo-clips.js sleepShift: his arm stays beside him. js/skins.js: Sunflower's petals close forward (skinRingClose; `closes` in a skin: parts never hidden under a roof), Galaxy's ring and Dancer's horns are kept, in cabs too.
+- Measured, 30 skins, two moments each: 2 cm or less under head, neck and shoulders (the last run: none over). Under the waist up to about 10 cm open (Galaxy, Northern Lights). Dragon still 16 to 19 degrees up. Couch: he sits, the pose is not used, not played.
+- Pictures bed.jpg, bed-all.jpg. Tools: bed-start.sh, bed-live.cjs, bed-lib.js (__bed(skin), __gap(), __shots()), bed-sheet.py, bed-gaps.py; paths are this session's scratch folder.
+### Played on the joins (High's rules, one play each)
+- On 9804717e: bales home 833 s, FeedCattle 543, NORTH field spray 538, seed 560, plough 560, disc 539. On 55a360e3: hitch-drill 268, hitch-sprayer 275, hitch-balewagon 344 s. All end, 0 touches listed (getting in and out, seated and on stairs are left out by the tool), 0 jumps, 0 given up. The yard from above: every tool apart, looked at.
+- In and out, 55a360e3 beside live (board-parts.cjs with fix-bike-boarding/hits.js): excavator true, in him 1.0 to 1.2 s a climb in on both; soil roller true, its climb not compared second by second. New in the checker's list: the door in his head 4 to 10 cm for 0.1 s, called "standing"; live counts it as boarding. Forklift cannot be driven this way on either; l18 ends, 376 s, 4.7 cm at the pallet truck's tiller for 0.5 s: not compared with live.
+- Heads in cabs, all 30: tests/skin-cab passes; Sunflower, Galaxy, Dancer looked at in pickup, helicopter, row-crop tractor.
+### sky-last: the same frozen moment drawn both ways
+- scripts/sky-same.cjs on 55a360e3 (89dee11a only, not 30d67544's ground): lake, shore, sky at 12.5, 20.3, 1 h, LA, street, beach at 12.5, 22 h: 15 of 15 the same.
+- scripts/sky-mirrors.cjs on 3373c324 (new; look at its pictures, with nodraw on they were black and "the same"): house mirror and LA trip pictures 0 dots, day and night; dump truck's mirror night 0, noon 15 of 614,400 values, 0 in the run before: not explained, noise not measured. The script changes only the sky's order, not LA's ground.
+- Photo mode itself (js/polish.js, buttons hidden and a filter over the same picture) not opened.
+### NEXT
+1. The big tractor's climb in and out with Dragon, Sunflower, Lightning Bot; one implement hitched and used; tractor-climb.jpg: Kelo half way up, live beside new, the view of fix/farm-inside:.claude/handoffs/fix-farm-inside/tractor.jpg (tractor-game.cjs there).
+2. Joins to come: new-game's rest, solid-vehicles16 (towed pickup finds no way into the garage hall).
+3. THE LAST ROUND, whole, as in the coordinator's order at the top of "NEXT" above, with vehicles15's scripts/solid-check.cjs for live too; also wide trucks' trips and the 20-part table with and without LA, hauls; photo mode; LA's ground order (30d67544) in the trip pictures.
+Careful: finish a merge before building: a leftover clash mark made 200 tests fail. scripts/affected-tests.mjs takes the base as a bare word, not with --base (that works too: the word after it is taken).

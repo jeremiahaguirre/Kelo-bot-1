@@ -2328,6 +2328,7 @@ function createPOILabelsDOM() {
 function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+const CAFE_DOOR_AT = new THREE.Vector3();
 function cafeDoorHang(cafe) {
       let hinge = null, open = 0, last = null;
       const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
@@ -2363,10 +2364,13 @@ function cafeDoorHang(cafe) {
       keloEveryFrame(() => {
         if (!hinge) { hang(); return; }
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
+        // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
+        const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
-        hinge.rotation.y = open * 1.5;
+        hinge.rotation.y = open * 1.75;
       });
     }
 
@@ -2719,6 +2723,14 @@ function pathCellsOf(o, R) {
       K.of.set(o, e);
       return e.cells;
     }
+// The cells that can lie within R of an obstacle: first and last column, first and last row. (A long thin one, the rail bridge's
+// walls, was looked at in a square as wide as it is long: 15 ms of every way he looked for)
+function pathCellRange(o, reach, R) {
+      let ex = reach, ez = reach;
+      if (o.hw !== undefined) { const c = o.rot ? Math.abs(Math.cos(o.rot)) : 1, s = o.rot ? Math.abs(Math.sin(o.rot)) : 0, hd = o.hd || 0; ex = Math.min(ex, c * o.hw + s * hd + R + PATH_CELL); ez = Math.min(ez, s * o.hw + c * hd + R + PATH_CELL); }
+      return [Math.max(0, Math.floor((o.x - ex - PATH_MIN_X) / PATH_CELL)), Math.min(PATH_COLS - 1, Math.floor((o.x + ex - PATH_MIN_X) / PATH_CELL)),
+        Math.max(0, Math.floor((o.z - ez - PATH_MIN_Z) / PATH_CELL)), Math.min(PATH_ROWS - 1, Math.floor((o.z + ez - PATH_MIN_Z) / PATH_CELL))];
+    }
 function pathBlockedGrid(to, from = null) {
       const blocked = new Uint8Array(PATH_COLS * PATH_ROWS);
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2728,8 +2740,7 @@ function pathBlockedGrid(to, from = null) {
         if (obstacleHoldsTarget(o, to) || touching.has(o)) continue;
         const reach = (o.r || 0) + R + PATH_CELL;
         if (!pathByTheBridge(o, reach)) { const L = pathCellsOf(o, R); for (let i = 0; i < L.length; i++) blocked[L[i]] = 1; continue; }
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -2740,8 +2751,7 @@ function pathBlockedGrid(to, from = null) {
       }
       touching.forEach((d0, o) => {
         const reach = (o.r || 0) + R + PATH_CELL;
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {

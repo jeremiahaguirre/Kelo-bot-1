@@ -1,0 +1,4 @@
+// controls for BUG-514: ctlA the test sets one in the other; ctlB a script moves the truck through a parked pickup, frame by frame; ctlC the game's side puts it into one in a single frame
+const b=require('/home/user/Kelo-bot-1/scripts/solid-parts-vehicles.cjs').v10, src=b.play.toString();
+const cut=(job)=>({...b,arg:{...b.arg,fleet:['A dump truck','A pickup truck'],job:'ctl'},play:{toString:()=>src.replace('hall: async () =>',`ctl: async () => { const t=await REG('A dump truck'),p=await REG('A pickup truck'); put(p,[62,-103,0]); await wait(300); ${job} await wait(300); }, hall: async () =>`)}});
+module.exports={ctlA:cut("put(t,[62,-103,0]);"),ctlB:cut("put(t,[50,-103,0]); await step('moved through',async()=>{for(let i=0;i<120;i++){t.x+=0.1;renderVehicles3D();await wait(33);}return true},60000);"),ctlC:cut("put(t,[50,-103,0]); await step('jumped into',async()=>{Object.assign(t,{x:62,z:-103});renderVehicles3D();await wait(200);return true},60000);")};

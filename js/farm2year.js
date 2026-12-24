@@ -678,7 +678,7 @@ async function farm2HaulBales() {
       if (!v) return { type: 'delivery', label: 'a tractor' };
       if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: 'diesel' };
       const f = X.plots.find(p => p.id === B.field) || farm2HayField();
-      const hs = farmWorld(20, 84);   // (in the gap at the hay shed's west end: before its front there is no turning with the wagon on, 12 m long)
+      const hs = farmWorld(28, 81.5);   // (the wagon, 12 m long with the tractor, along the hay shed's front; he backs out east from there)
       const trips = Math.max(1, Math.ceil(B.round / 8) + (B.square ? 1 : 0)), k = farmFastK();
       if (farmState().owned.balewagon && !(await farmHitch(v, 'balewagon'))) return farmRouteWait('reaching the bale wagon');
       for (let i = 0; i < trips; i++) {
@@ -691,6 +691,7 @@ async function farm2HaulBales() {
           const minutes = 1 + (load ? load / 2 : B.square / 6);
           await farmPause(jobMinutesMs(minutes));
           X.wagonBales = load || B.square;
+          farm2Refresh3D(true); if (typeof vsAskLand === 'function') vsAskLand(f.x0, f.z0, f.x1, f.z1);
           farmSay('Hauling the hay to the shed', '🚜');
           if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');

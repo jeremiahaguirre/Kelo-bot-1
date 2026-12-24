@@ -63,7 +63,7 @@ function farmJoin(root) { if (typeof mergeStaticMeshes === 'function') { try { m
 // John Deere 9R 490 (dealer sheet via tractordata.com): 3.912 m wheelbase, 7.945 m long with the front weights (8.427 m
 // with the hitch), 710/70R42 tyres (2.06 m across); the 9R 540 on the same frame: 3.74 m to the cab top, 4.40 m minimum
 // width over the tyres (duals). Shared by the drawn 4WD tractor and tools/blender/vehicles/tractor4wd.py.
-const TRACTOR4WD_DIM = { ax: 1.956, r: 1.03, tw: 0.71, dz: [1.07, 1.845], front: 4.345, rear: -3.6, hitchX: -4.08, hitchY: 0.6, floor: 2.1, cushion: 2.55, roof: 3.63, roofTop: 3.74 };
+const TRACTOR4WD_DIM = { ax: 1.956, r: 1.03, tw: 0.71, dz: [1.07, 1.845], front: 4.345, rear: -3.6, hitchX: -4.08, hitchY: 0.6, floor: 2.1, cushion: 2.55, roof: 3.63, roofTop: 3.74, door: [-0.9, -0.842] };
 function farmTractorModel(big = false) {
       const U = FARM_U, b = new THREE.Group();
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.32, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 });
@@ -92,8 +92,9 @@ function farmTractorModel(big = false) {
         fCyl(0.12 * U, 0.14 * U, 0.16 * U, 10, yellow, -3.51 * U, 0.92 * U, 0, b, 'z');
         fBox(0.18 * U, 0.06 * U, 0.28 * U, yellow, -3.53 * U, 1.03 * U, 0, b);
         const hitch = new THREE.Object3D(); hitch.position.set(D.hitchX * U, D.hitchY * U, 0); b.add(hitch);
+        const door = new THREE.Group(); door.position.set(D.door[0] * U, 0, D.door[1] * U); b.add(door);   // (hinged at its back edge: js/boarding.js)
         const seat = { x: -0.5 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-        return miniature(farmJoin(b), { seat, hitch, farm: 'bigtractor' });
+        return miniature(farmJoin(b), { seat, hitch, door, doorOpen: 1.6, farm: 'bigtractor' });
       }
       // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a
       // John Deere 6R 155 (MFWD): 2.765 m wheelbase, rear tyres 480/80R42 (1.84 m), about 3.03 m to the cab roof.

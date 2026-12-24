@@ -83,7 +83,7 @@ cyl((-3.58, .95, 0), (-3.82, .95, 0), .028, S, seg=8); prism([(-.15, .88), (-.15
 box(HX, -2.9, HY-.04, HY+.04, -.09, .09, D, .006); box(-3.40, -3.05, HY-.05, .95, -.16, .16, D, .01); box(HX, HX+.22, HY+.13, HY+.17, -.09, .09, D, 0); box(HX+.17, HX+.25, HY-.04, HY+.17, -.09, .09, D, 0); cyl((HX+.06, HY-.09, 0), (HX+.06, HY+.22, 0), .025, S); cyl((HX+.06, HY+.21, 0), (HX+.06, HY+.235, 0), .042, S)
 
 # --- The cab on its mounts: floor, posts, the curved front glass, the door left, back and right glass, the roof, mirrors, landing, steps and rails
-X0, X1, Z1 = -1.27, .47, .85
+X0, X1, Z1 = -1.27, .47, .85; DH, DL = -.90, -.335      # (the door: hinged at DH, its back edge, shut at DL)
 box(-1.34, .54, FLOOR-.20, FLOOR, -.86, .86, D, .012); box(X0+.06, X1-.05, FLOOR-.002, FLOOR+.006, -.79, .79, 'rubber', 0)
 for s in both():
     cyl((-1.05, 1.72, .42), (-1.05, FLOOR-.18, .42), .08, 'rubber', seg=12); cyl((.62-.30, 1.42, .30), (.62-.30, FLOOR-.18, .30), .07, 'rubber', seg=10)
@@ -93,8 +93,8 @@ for y0, y1 in ((FLOOR-.0, FLOOR+.05), (ROOF-.05, ROOF+.01)): loft([[(xf(z)-.016,
 for s in both():
     for x in (X0, X1): box(x-.038, x+.038, FLOOR-.01, ROOF+.01, .79, .866, B, .014)
     zd = .842
-    for a, b, c, d in ((-.625, -.580, FLOOR+.02, ROOF-.0), (X1-.075, X1-.035, FLOOR+.02, ROOF), (X0+.03, X1-.03, ROOF-.05, ROOF), (X0+.03, X1-.03, FLOOR-.0, FLOOR+.05)): box(a, b, c, d, zd-.018, zd+.014, B, 0)
-    box(X0+.03, X1-.05, FLOOR+.04, ROOF-.04, zd-.004, zd+.002, 'glass', 0)
+    for a, b, c, d in (*(((-.625, -.580, FLOOR+.02, ROOF-.0),) if s > 0 else ((DH-.045, DH-.004, FLOOR+.02, ROOF), (DL+.004, DL+.045, FLOOR+.02, ROOF))), (X1-.075, X1-.035, FLOOR+.02, ROOF), (X0+.03, X1-.03, ROOF-.05, ROOF), (X0+.03, X1-.03, FLOOR-.0, FLOOR+.05)): box(a, b, c, d, zd-.018, zd+.014, B, 0)
+    for a, b in (((X0+.03, X1-.05),) if s > 0 else ((X0+.03, DH-.02), (DL+.02, X1-.05))): box(a, b, FLOOR+.04, ROOF-.04, zd-.004, zd+.002, 'glass', 0)
     for y in (2.40, 3.40): cyl((X1-.045, y-.06, zd+.022), (X1-.045, y+.06, zd+.022), .014, S, seg=6)
     mirror([(X1, ROOF-.04, .85), (X1+.03, ROOF-.04, 1.18), (X1+.03, ROOF-.20, 1.24)], .20, .36)
     for z in (.18, .46, .72):
@@ -107,18 +107,34 @@ for y0, y1 in ((2.42, 2.47), (ROOF-.05, ROOF)): box(X0-.045, X0-.005, y0, y1, -.
 RO = [(-1.44, -.80), (-1.36, -.955), (.40, -.955), (.60, -.84), (.63, -.50), (.63, .50), (.60, .84), (.40, .955), (-1.36, .955), (-1.44, .80)]; mid = lambda k, y: [(-.40+(x+.40)*k, y, z*k) for x, z in RO]
 loft([mid(.97, ROOF-.002), mid(1, ROOF+.015), mid(1, ROOF+.075), mid(.96, ROOF+.095)], P); loft([mid(.88, ROOF+.085), mid(.86, ROOFTOP-.006), mid(.78, ROOFTOP)], C_); box(X0+.05, X1-.04, ROOF-.016, ROOF, -.78, .78, I, 0)
 rail([(xf(.10)+.012, ROOF-.03, .10), (xf(0)+.014, 2.85, -.22)], .008, B); rail([(xf(.1)+.008, 3.38, .14), (xf(-.3)+.010, 2.60, -.36)], .009, 'rubber'); cyl((xf(.1)-.0, ROOF-.04, .10), (xf(.1)+.03, ROOF-.04, .10), .02, B)
-with wall(-.60, FLOOR+.90, -.857, '-z'): box(-.10, .10, -.035, .035, -.004, .006, B, 0); rail([(-.07, 0, .004), (-.07, 0, .040), (.07, 0, .040), (.07, 0, .004)], .010, S, .012)
-box(-.93, .20, FLOOR-.05, FLOOR-.012, -1.12, -.85, D, 0); [box(-.90+i*.14, -.82+i*.14, FLOOR-.013, FLOOR-.006, -1.10, -.87, S, 0) for i in range(8)]
-for i in range(5): step(-.6, .47+i*.36, -.98, .38, .28)
-for x in (-.796, -.404): box(x-.006, x+.006, .43, FLOOR-.02, -1.10, -1.04, D, 0); box(x-.006, x+.006, 1.52, FLOOR-.02, -.92, -.84, D, 0)
-rail([(-.85, FLOOR-.03, -1.10), (-.85, FLOOR+.92, -1.10), (-.92, FLOOR+.98, -.98), (-1.24, FLOOR+.98, -.87)], .018, 'rim_cream', .08)
-rail([(-.30, 1.20, -1.115), (-.30, 2.45, -1.03), (-.30, 2.98, -.92), (-.30, 3.04, -.85)], .018, 'rim_cream', .05); box(-.32, -.28, 1.30, 1.36, -1.12, -1.04, D, 0); box(-.41, -.28, 1.30, 1.33, -1.09, -1.05, D, 0)
+with on(empty('door', (DH, 0, -.842))):      # (js/boarding.js swings it open for him: he climbed in and out through the glass, BUG-504)
+    W, lo, hi = DL-DH, FLOOR+.055, ROOF-.055
+    for a, b, c, d in ((0, .035, lo, hi), (W-.035, W, lo, hi), (0, W, lo, lo+.05), (0, W, hi-.04, hi)): box(a, b, c, d, -.014, .014, B, 0)
+    box(.02, W-.02, lo+.02, hi-.02, -.003, .003, 'glass', 0)
+    for y in (2.40, 3.40): cyl((-.004, y-.06, -.020), (-.004, y+.06, -.020), .012, S, seg=6)
+    with wall(W-.12, FLOOR+.90, -.015, '-z'): box(-.10, .10, -.035, .035, -.004, .006, B, 0); rail([(-.07, 0, .004), (-.07, 0, .040), (.07, 0, .040), (.07, 0, .004)], .010, S, .012)
+# (the landing is open over the steps, and they lean in: straight under one another he went up through each of them and through the landing)
+LZ = [-1.72+i*.185 for i in range(5)]; LY = [.47+i*.3825 for i in range(5)]
+for a, b in ((-1.02, -.81), (-.39, .20)): box(a, b, FLOOR-.05, FLOOR-.012, -1.12, -.85, D, 0)
+box(-.81, -.39, FLOOR-.05, FLOOR-.012, -.875, -.85, D, 0)
+for x in (-1.0, -.90, -.34, -.20, -.06, .08): box(x, x+.08, FLOOR-.013, FLOOR-.006, -1.10, -.87, S, 0)
+for y, z in zip(LY, LZ): step(-.6, y, z, .38, .18)
+for x in (-.796, -.404):
+    e = [(y, z) for y, z in ((.43, -1.74), (2.0, -.98))]
+    loft([[(x-.006, y, z-.03), (x+.006, y, z-.03), (x+.006, y, z+.03), (x-.006, y, z+.03)] for y, z in e], D)
+    box(x-.006, x+.006, 1.86, FLOOR-.02, -.99, -.84, D, 0); box(x-.006, x+.006, 1.52, 1.86, -.92, -.84, D, 0)
+rail([(-.97, FLOOR-.03, -1.10), (-.97, FLOOR+.92, -1.10), (-1.02, FLOOR+.98, -.98), (-1.24, FLOOR+.98, -.87)], .018, 'rim_cream', .08)
+# (a rail on each side of the steps, leaning in with them, a hand on each: the front one stood upright over the top step, out of his reach
+# from the ground and the lowest steps, and there was none for his other hand. The rear one ends under the door's sweep, js/kelo-cab.js KELO_GRAB_BARS)
+RZ = lambda y: -1.746 + (y-1.1)*.45
+rail([(-.402, .66, -1.62), (-.30, .74, -1.72), (-.30, 1.10, RZ(1.10)), (-.30, 3.0, RZ(3.0)), (-.30, 3.07, -.85)], .018, 'rim_cream', .06); box(-.315, -.285, FLOOR-.045, FLOOR-.015, RZ(2.07), -1.08, D, 0)
+rail([(-.798, .66, -1.62), (-.83, .74, -1.72), (-.83, 1.10, RZ(1.10)), (-.83, 2.05, RZ(2.05)), (-.83, 2.07, -1.10)], .018, 'rim_cream', .05)
 
 # --- The driver's place
 HPX, HPY = -.57, CUSH + .1
 seat(-.5, CUSH, 0, 'seat', w=.48, base=FLOOR-CUSH, back=.58)
 with tag('seat'): box(-.90, -.80, CUSH+.56, CUSH+.79, -.15, .15, 'seat', .03)
-box(-.74, -.32, CUSH+.17, CUSH+.23, -.375, -.285, 'seat_passenger', .015); box(-.73, -.67, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.73, -.67, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)
+box(-.86, -.80, CUSH+.15, CUSH+.57, -.375, -.285, 'seat_passenger', .015); box(-.85, -.79, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.85, -.67, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)      # (the armrest at the door, folded up: he gets in and out over that side)
 with tag('console'):
     prism([(-.82, CUSH-.02), (-.80, CUSH+.17), (-.26, CUSH+.17), (-.19, CUSH+.13), (-.19, CUSH+.02), (-.40, CUSH-.05)], .295, .465, I, b=.014); box(-.62, -.40, FLOOR, CUSH-.03, .32, .44, D, .008)
     prism([(.08, FLOOR), (.32, FLOOR), (.29, FLOOR+.44), (.24, FLOOR+.50), (.11, FLOOR+.45)], -.11, .11, I, b=.014)
@@ -149,7 +165,7 @@ box(.385, .455, 2.73, 2.97, .68, .80, I, .008); box(.381, .386, 2.77, 2.93, .70,
 box(-.38, -.02, CUSH-.09, CUSH-.01, -.80, -.49, 'seat_passenger', .02); box(-.35, -.05, CUSH-.04, CUSH+.40, -.812, -.765, 'seat_passenger', 0); box(-.32, -.08, FLOOR, CUSH-.08, -.76, -.58, D, 0)
 box(-.55, -.25, ROOF-.10, ROOF-.012, -.25, .25, I, .012)
 empty('mark_hpoint', (HPX, HPY, 0)); empty('mark_eye', (HPX+.07, HPY+.72, 0)); empty('mark_floor_heel', (HPX+.62, FLOOR, 0))
-for i in range(5): empty('mark_step_%d' % (i+1), (-.6, .47+i*.36, -.98))
-empty('mark_grab_L', (-.3, FLOOR+.4, -1.01)); empty('mark_door_L', (-.6, FLOOR+.9, -.9)); empty('hitch', (HX, HY, 0)); empty('seat', (-.5, CUSH-.3/1.6, 0))
+for i in range(5): empty('mark_step_%d' % (i+1), (-.6, LY[i], LZ[i]-.05))      # (the balls of his feet, on the outer half)
+empty('mark_grab_L', (-.3, FLOOR+.4, RZ(FLOOR+.4))); empty('mark_door_L', (-.6, FLOOR+.9, -.9)); empty('hitch', (HX, HY, 0)); empty('seat', (-.5, CUSH-.3/1.6, 0))
 apart('wheel and console', 'wheel', 'console'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('tractor4wd')

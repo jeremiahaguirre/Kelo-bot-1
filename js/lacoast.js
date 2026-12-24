@@ -2242,7 +2242,7 @@ LA_BUILDERS.push(function* laCoast(W) {
           const E = typeof laPierEndPlan === 'function' ? laPierEndPlan(W.pier).deck : null, sq = W.pier.sq;
           [[sq.a.x, sq.a.z], [sq.a.x, sq.b.z]].concat(E ? [[E.x0, E.z0], [E.x0, E.z1]] : []).forEach(([x, z]) => { pierOut = Math.max(pierOut, outOf(laPierPt({ x, z }))); });
         }
-        const off0 = Math.max(55, pierOut + 24);
+        const off0 = Math.max(55, pierOut + 24, typeof LA_SURF !== 'undefined' ? LA_SURF.q1 : 0);   // (and outside the swell where he surfs: js/lasurf.js)
         // (along: from the point on the coast's line level with the map's middle)
         const a0 = { x: sP.x + dX * (0 - sP.z) / dZ, z: 0 };
         const boats = [0, 1, 2].map(i => {

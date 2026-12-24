@@ -164,7 +164,12 @@
       const sx = typeof camera !== 'undefined' && camera && camera.position ? Math.max(0, Math.min(84, camera.position.x)) : 0;
       surfAtt = wsfxDistAtten(sx, 0, (typeof siteShoreZ === 'function' ? siteShoreZ(sx) : SITE.lake.shoreZ) + 6, 12, 48) * 0.45;
     }
-    const waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
+    let waveSwell = 0.6 + 0.4 * Math.sin(t * 0.85);
+    // (south of the pier the waves that are really breaking there are what is heard: js/lasurf.js)
+    if (inLA && typeof laSurfLoud === 'function' && typeof camera !== 'undefined' && camera && camera.position) {
+      const loud = laSurfLoud(camera.position.x - LA_ORIGIN.x, camera.position.z - LA_ORIGIN.z);
+      waveSwell = waveSwell * Math.max(0.3, 1 - loud) + 1.5 * loud;
+    }
     let fountAtt = 0;
     // (both LA fountains, quiet while the pump is off: js/lalook.js; the plaza alone where that is missing)
     if (inLA && typeof laLookFountainSound === 'function') fountAtt = laLookFountainSound(wsfxDistAtten);

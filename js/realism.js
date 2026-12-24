@@ -830,6 +830,7 @@ function makeRealisticWaterMaterial(opts = null) {
         shallowColor: { value: new THREE.Color(0x5f9c94) },
         deepColor: { value: new THREE.Color(0x06222c) },
         waterDeepA: { value: own ? 0.93 : 1 },   // (the lake's own bed ends out there: nothing shows through deep water)
+        waterDeepAt: { value: new THREE.Vector2(3, 5.8) },   // (from which depth to which)
         waterTime: { value: 0 },
         waterRain: { value: 0 },
         waterRipples: { value: 0 },
@@ -842,7 +843,7 @@ function makeRealisticWaterMaterial(opts = null) {
           '#include <project_vertex>\n\tvKeloW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
-uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
 uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
@@ -906,7 +907,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
-	diffuseColor.a = clamp( mix( mix( mix( 0.93, waterDeepA, smoothstep( 3.0, 5.8, keloDepth ) ), 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
+	diffuseColor.a = clamp( mix( mix( mix( 0.93, waterDeepA, smoothstep( waterDeepAt.x, waterDeepAt.y, keloDepth ) ), 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor + 0.16 * waterRain, 0.8, keloFoam );')
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	vec2 keloW2 = vKeloW.xz;

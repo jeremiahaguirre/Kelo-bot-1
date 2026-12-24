@@ -2,7 +2,7 @@
 #   red    the lace: high on the walls between the holes, low in their middles. Foam of cover c shows where red > 1 - c, so as
 #          c falls the holes open, grow together and leave threads (js/lasurf.js)
 #   green  the clumps and bubbles of thick white water, for its light and shade
-#   blue   large soft patches, so that no two waves tear alike
+#   blue   how the clumps lean along the picture's upright (0.5: level), for light from the side
 # It repeats without a seam (every noise here is laid on a ring in both directions).
 import os
 import numpy as np
@@ -47,7 +47,8 @@ def level(a):                                    # every value as common as any 
     return r / (a.size - 1)
 a, b = cells(22, wx, wy); c, d = cells(48, xx, yy)
 clump = 0.5 * (1 - np.clip(a, 0, 1) ** 1.5) + 0.25 * (1 - np.clip(c, 0, 1)) + 0.35 * fbm(12)
-im = np.stack([level(lace), level(clump) * 0.6 + 0.4 * (clump - clump.min()) / np.ptp(clump), level(patch)], -1)
+lean = np.roll(clump, 1, 0) - np.roll(clump, -1, 0)
+im = np.stack([level(lace), level(clump) * 0.6 + 0.4 * (clump - clump.min()) / np.ptp(clump), np.clip(0.5 + lean / lean.std() * 0.16, 0, 1)], -1)
 out = os.path.join(os.path.dirname(__file__), '..', 'assets', 'textures', 'seafoam.webp')
-Image.fromarray((im * 255).round().astype('uint8')).save(out, quality=88, method=6)
+Image.fromarray((im * 255).round().astype('uint8')).save(out, lossless=True, method=6)   # (the three are numbers, not a colour: no rounding of one by another)
 print(out, os.path.getsize(out))

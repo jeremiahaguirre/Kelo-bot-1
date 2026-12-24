@@ -278,7 +278,7 @@ function laLookWater(W, box, tex) {
       const mat = makeRealisticWaterMaterial({ depthTexture: tex, depthBox: box });
       const u = mat.userData.uniforms;
       if (u.waterNormals && u.waterNormals.value) laLookInit(W).textures.push(u.waterNormals.value);
-      mat.userData.laLook = 'water';
+      mat.userData.laLook = 'water'; mat.userData.finish = 'water';   // (its own finish: without it js/lamap.js took it for a floor and laid stone over the sea, rough and without a reflection)
       W.laLook.waters.push(mat);
       return mat;
     }
@@ -298,7 +298,10 @@ function laLookSeaBox(b) {
 function laLookSeaMaterial(W) {
       const B = laLookSeaBox(W.bounds), box = new THREE.Vector4(B.x, B.z, B.w, B.d);
       const tex = laLookDepthTexture(W, box, 256, 832, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
-      return laLookWater(W, box, tex);
+      const mat = laLookWater(W, box, tex);
+      // the Pacific's own blue-green; and nothing shows through it from 3.5 down, so the floor stops there (js/lamap.js laGroundSunk)
+      if (mat) { const u = mat.userData.uniforms; mat.color.setHex(0x1f5c69); u.deepColor.value.setHex(0x17454f); u.waterDeepA.value = 1; u.waterDeepAt.value.set(1.8, 3.4); }
+      return mat;
     }
 // A fountain basin: shallow clear water everywhere (one texel, about 0.5 deep)
 function laLookFountainMaterial(W) {

@@ -4,10 +4,11 @@
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, OUT, LEVEL = 'high', HOUR = '15', SHOTS = 'face', T0 = '1000'] = process.argv.slice(2), [w, h] = (process.env.SIZE || '1280x720').split('x').map(Number), CLIP = +(process.env.CLIP || 0), PART = (process.env.PART || '0/1').split('/').map(Number);
 // (s, d, height of the lens over the still sea) -> (s, d, height looked at), lens
-const VIEWS = { face: [92, 26, 2.6, 40, 74, 1.2, 40], sand: [70, -26, 4.2, 45, 70, 0.6, 38], pier: [268, 30, 9, 60, 60, 0, 32], water: [78, 62, 1.5, 36, 84, 1.6, 48], over: [120, -60, 46, 45, 80, 0, 45], back: [30, 150, 5, 60, 40, 0, 45], shore: [60, -16, 3, 52, 14, -0.4, 50], tube: [64, 40, 1.1, 48, 62, 1.6, 42], far: [250, -150, 60, 60, 60, 0, 50], side: [130, 50, 3.4, 40, 70, 0.6, 30] };
+// (a name with a ~: from where the biggest wave is breaking at that moment, s and d counted from there)
+const VIEWS = { '~lip': [15, -13, 1.9, 0, 0, 1.2, 40], '~near': [7, -9, 1.5, -1, 0, 1.4, 45], '~shoulder': [30, 2, 3.2, -4, -2, 0.8, 34], '~behind': [14, 22, 4, 0, -4, 0.8, 40], '~sand': [6, -42, 3.4, 2, 0, 0.8, 34], '~out': [26, -30, 7, 0, 0, 0.4, 42], face: [92, 26, 2.6, 40, 74, 1.2, 40], sand: [70, -26, 4.2, 45, 70, 0.6, 38], pier: [268, 30, 9, 60, 60, 0, 32], water: [78, 62, 1.5, 36, 84, 1.6, 48], over: [120, -60, 46, 45, 80, 0, 45], back: [30, 150, 5, 60, 40, 0, 45], shore: [60, -16, 3, 52, 14, -0.4, 50], tube: [66, 37, 1.2, 46, 52, 1.5, 45], far: [250, -150, 60, 60, 60, 0, 50], side: [100, 44, 2.6, 40, 57, 0.8, 36] };
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: LEVEL, width: w, height: h, settle: 500, nodraw: true });
+  const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: LEVEL, width: w, height: h, settle: 500, nodraw: true, hash: process.env.HASH });
   page.on('console', m => { if (/LA |THREE|surf|WebGL/i.test(m.text())) console.log(m.text().slice(0, 1500)); });
   await page.evaluate(async ({ hour, day }) => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -16,7 +17,10 @@ const VIEWS = { face: [92, 26, 2.6, 40, 74, 1.2, 40], sand: [70, -26, 4.2, 45, 7
     await wait(2500);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour, isNight: hour < 6 || hour > 20, season: 'Summer', dayOfYear: 200 }; };
     if (day && typeof laSurfDay === 'function') laSurfDay = () => day;
-    window.__look = V => { const P = laSurfPlace(), a = laSurfXZ(V[0], V[1], {}), b = laSurfXZ(V[3], V[4], {}); camera.position.set(a.x + LA_ORIGIN.x, LA_SEA_Y + V[2], a.z + LA_ORIGIN.z); camera.lookAt(b.x + LA_ORIGIN.x, LA_SEA_Y + V[5], b.z + LA_ORIGIN.z); if (V[6]) { camera.fov = V[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true); };
+    if (location.hash === '#flat') laSurfFrame = () => { const S = laWorld.surf; S.patch.visible = S.spray.visible = false; S.sea.geometry = S.flat; };
+    if (location.hash === '#still') laSurfHeight = () => 0;
+    const peel = () => { let b = null; const N = laSurfNow; N.waves.forEach(w => { const s = (w.B0 - w.D) / w.kB; if (s > 4 && s < 85 && (!b || w.H > b.H)) b = { H: w.H, s, d: w.D - laSurfBend(s, w.D) }; }); return b || { s: 40, d: 60 }; };
+    window.__look = V => { if (V.near) { const p = peel(); V = V.map((v, i) => v + ([0, 3].includes(i) ? p.s : [1, 4].includes(i) ? p.d : 0)); } const P = laSurfPlace(), a = laSurfXZ(V[0], V[1], {}), b = laSurfXZ(V[3], V[4], {}); camera.position.set(a.x + LA_ORIGIN.x, LA_SEA_Y + V[2], a.z + LA_ORIGIN.z); camera.lookAt(b.x + LA_ORIGIN.x, LA_SEA_Y + V[5], b.z + LA_ORIGIN.z); if (V[6]) { camera.fov = V[6]; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(true); };
     
     // (his clock for everything that moves; the game's own frames go on, the lens is held where the shot has it)
     renderer.debug.checkShaderErrors = true;
@@ -24,16 +28,21 @@ const VIEWS = { face: [92, 26, 2.6, 40, 74, 1.2, 40], sand: [70, -26, 4.2, 45, 7
     const rw = renderWorld; renderWorld = function () { if (window.__V) __look(window.__V); const r = rw.apply(this, arguments); window.__n = (window.__n || 0) + 1; if (window.__want) { const w = window.__want; window.__want = null; w(renderer.domElement.toDataURL('image/jpeg', 0.93).split(',')[1]); } return r; };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (window.__V) __look(window.__V); });
   }, { hour: +HOUR, day: +(process.env.DAY || 0) });
-  const draw = (V, t, skip = 0) => page.evaluate(async ({ V, t, skip }) => {
+  let near = false;
+  const draw = (V, t, skip = 0) => page.evaluate(async ({ V, t, skip, near }) => {
+    if (near) V.near = true;
     window.__V = V; window.__t = t;
-    for (const n = (window.__n || 0) + skip; (window.__n || 0) < n;) await new Promise(r => requestAnimationFrame(r));
-    window.__nodraw = false;
+    // (the frames that only pass the time are not drawn; two before the picture are: the water mirrors the last one)
+    const pass = async k => { for (const n = (window.__n || 0) + k; (window.__n || 0) < n;) await new Promise(r => requestAnimationFrame(r)); };
+    if (skip) { window.__nodraw = true; await pass(skip); }
+    window.__nodraw = false; if (skip) await pass(2);
     return new Promise(r => { window.__want = r; });
-  }, { V, t, skip });
+  }, { V, t, skip, near });
   await draw(VIEWS.face, +T0, 60);   // (the light comes round to the hour)
+  await page.waitForFunction(() => { const S = laWorld.surf; return !S || (S.U.surfFoam.value.image && S.U.surfFoam.value.image.complete !== false); });
   if (process.env.EVAL) console.log(JSON.stringify(await page.evaluate(process.env.EVAL)));
   for (const one of SHOTS.split(',')) {
-    const [name, at] = one.split('@'), V = VIEWS[name] || name.split(':').map(Number), t = +(at || T0), id = name.replace(/:/g, '_');
+    const [name, at] = one.split('@'), V = VIEWS[name] || name.split(':').map(Number), t = +(at || T0), id = name.replace(/:/g, '_'); near = name[0] === '~';
     await draw(V, t - 0.1, 12);
     if (CLIP) { const d = path.join(OUT, id); fs.mkdirSync(d, { recursive: true }); const n = Math.round(CLIP * 30), a = Math.floor(n * PART[0] / PART[1]), b = Math.floor(n * (PART[0] + 1) / PART[1]); for (let i = a - 1; i < b; i++) { const j = await draw(V, t + i / 30); if (i >= a) fs.writeFileSync(path.join(d, String(i).padStart(4, '0') + '.jpg'), Buffer.from(j, 'base64')); } } else fs.writeFileSync(path.join(OUT, `${id}-${LEVEL}-${HOUR}-${t}.jpg`), Buffer.from(await draw(V, t), 'base64'));
   }

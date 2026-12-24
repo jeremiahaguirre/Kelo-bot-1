@@ -24,3 +24,10 @@ fix/solid-world11, fix/farm-work8, LA, speed; trial/eightyfifth last. The shas c
 npm test whole, build:web, LA, frame time, the other field jobs, the jobs of the garage hall.
 ## Tools
 trial-eightysixth/trace-job-high.cjs: fix-farm-work7's trace-job on High (LEVEL). The welding job's key is do:makerWeldRun.
+## Next: cure the bowser trip (the coordinator's order, 2026-12-24 00:57 UTC; not begun)
+- Asked for: he parks so that he can get out AND walk to the nozzle wherever the excavator stands: look for the way on foot before he stops and choose side or distance by it, no special place for this one spot. Allowed for it: js/fuelhose.js and the parking lines in js/vehicles.js (Hands and items #7, Driving #40 keep off). js/fueldepot.js was not named and the stop is chosen there: ask the coordinator before changing it.
+- To prove: v9 from the live game's start and with the excavator in two other places (solid-parts-vehicles.cjs `arg.from`), then bulldozer, crusher and grain truck filled from the trailer once each, 0 page errors.
+- Read first: js/fueldepot.js from line 340 (where the truck stops beside a machine: it tries offsets and shifts and keeps the best score, `best`); line 585 on (fuelNozzle at the trailer); js/fuelhose.js fuelByNozzle (byPump: the spot before the nozzle; F.stand: the one before the filler) and fuelStandAt; js/scene.js findPath; js/chores.js choreGo (gives up after 8 s without a step).
+- Idea, not tried: when the stop is scored, ask findPath from the driver's getting-out spot to the nozzle's spot and on to the filler's, with truck and trailer counted where they will stand (they are not obstacles there yet), and drop a stop without a way.
+- To look at it: drvNote('STAND', {...}) in fuelStandAt; the checker prints the last 14 notes of a step that fails. v9at.sh plays v9 on any commit.
+- Then join, shas from the coordinator: solid-world11, farm-work8, LA, speed; trial/eightyfifth last.

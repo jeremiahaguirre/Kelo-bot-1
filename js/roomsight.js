@@ -13,13 +13,13 @@ function sightForget(...groups) {
   if (sight.la && groups.includes(sight.la.group)) Object.assign(sight, { la: null, rooms: null, room: null, open: [], on: false });
 }
 
-// A wall as it is built: along x or z of `parent` from a to b, `at` across, holes [{ c, w, y0, h }]
-function sightWall(parent, axis, at, a, b, h, holes) {
+// A wall as it is built: along x or z of `parent` from a to b, `at` across, holes [{ c, w, y0, h }], mat what it is made of (while that is thinned out it is open)
+function sightWall(parent, axis, at, a, b, h, holes, mat = null) {
   // (parents up to the building's own group are only moved, never turned)
   let x = 0, y = 0, z = 0, g = parent;
   while (g.parent && !g.parent.isScene) { x += g.position.x; y += g.position.y; z += g.position.z; g = g.parent; }
   const along = axis === 'x' ? x : z, across = axis === 'x' ? z : x;
-  sightWalls.push({ root: g, axis, at: at + across, a: a + along, b: b + along, y0: y, y1: y + h,
+  sightWalls.push({ root: g, axis, at: at + across, a: a + along, b: b + along, y0: y, y1: y + h, mat,
     holes: holes.map(o => [Math.max(a, o.c - o.w / 2) + along, Math.min(b, o.c + o.w / 2) + along, y + (o.y0 || 0), y + Math.min(h, (o.y0 || 0) + o.h)]) });
 }
 
@@ -40,7 +40,11 @@ function sightRoom(box, walls) {
     }
     if (!whole) { open.push({ axis, at, r: [lo, hi, box.y0, box.y1] }); return; }
     // (a wall can be built of courses, one over the other, and a plinth in front: a hole counts whichever has it)
-    mine.forEach(w => w.holes.forEach(r => open.push({ axis, at: w.at, r })));
+    // (a wall may go on past this room, the next one's holes in it are not this one's)
+    mine.forEach(w => w.holes.forEach(r => { if (r[1] > lo && r[0] < hi && r[3] > box.y0 && r[2] < box.y1) open.push({ axis, at: w.at, r }); }));
+    // (the wall itself, looked at only while its material lets light through: the shop's front while he works in there, and with it the
+    // plinth all round, one material with the front's)
+    mine.forEach(w => { const r = [Math.max(lo, w.a), Math.min(hi, w.b), Math.max(box.y0, w.y0), Math.min(box.y1, w.y1)]; if (w.mat && r[1] > r[0] && r[3] > r[2]) open.push({ axis, at: w.at, r, mat: w.mat }); });
   };
   face('x', box.z0, box.x0, box.x1); face('x', box.z1, box.x0, box.x1);
   face('z', box.x0, box.z0, box.z1); face('z', box.x1, box.z0, box.z1);
@@ -58,6 +62,17 @@ function sightOpening(o, box) {
   o.box = new THREE.Box3(); o.c.forEach(c => o.box.expandByPoint(new THREE.Vector3(...c)));
   o.planes = new Float64Array(20); o.live = false;
   return o;
+}
+// Two rooms side by side: an opening of one that lies whole in the wall they share leads into the other. What is seen through it stands
+// in there, or is seen through one of that room's own openings (`others`: all but those in the shared wall)
+function sightNext(from, to) {
+  const b = to.box, on = (o, q) => o.axis === q.axis && Math.abs(o.at - q.at) < 0.35, near = (v, a, z) => Math.abs(v - a) < 0.35 || Math.abs(v - z) < 0.35;
+  for (const o of from.open) {
+    if (o.axis === 'y') continue;
+    const x = o.axis === 'x', lo = x ? b.x0 : b.z0, hi = x ? b.x1 : b.z1;
+    if (!near(o.at, x ? b.z0 : b.x0, x ? b.z1 : b.x1) || o.r[0] < lo - 0.1 || o.r[1] > hi + 0.1 || o.r[2] < b.y0 - 0.1 || o.r[3] > b.y1 + 0.1) continue;
+    o.next = { room: to, others: to.open.filter(q => !on(o, q)) };
+  }
 }
 // A wall, or a part of one, that the follow view thins out to see him: as long as it does, its outline is an opening too
 const sightThin = new WeakMap();   // mesh -> { key, open }
@@ -80,9 +95,33 @@ function sightWallsOf(root) {
   const v = new THREE.Vector3(), at = (w, u, y) => v.set(w.axis === 'x' ? u : w.at, y, w.axis === 'x' ? w.at : u).applyMatrix4(root.matrixWorld).toArray();
   return sightWalls.filter(w => w.root === root).map(w => {
     const p = at(w, w.a, w.y0), q = at(w, w.b, w.y1), x = Math.abs(p[0] - q[0]) > Math.abs(p[2] - q[2]), i = x ? 0 : 2;
-    return { axis: x ? 'x' : 'z', at: p[2 - i], a: Math.min(p[i], q[i]), b: Math.max(p[i], q[i]), y0: p[1], y1: q[1],
+    return { axis: x ? 'x' : 'z', at: p[2 - i], a: Math.min(p[i], q[i]), b: Math.max(p[i], q[i]), y0: p[1], y1: q[1], mat: w.mat,
       holes: w.holes.map(h => { const m = at(w, h[0], h[2]), n = at(w, h[1], h[3]); return [Math.min(m[i], n[i]), Math.max(m[i], n[i]), m[1], n[1]]; }) };
   });
+}
+// A roll-up door (js/workshopbuilding.js wsDoorAdd) that hangs down over the whole of an opening: as long as it does it is wall. Half
+// way up, thinned out or see-through the opening is open as before
+const sightShut = { n: -1, doors: [], box: new THREE.Box3() };
+function sightShutDoors() {
+  if (typeof WS_DOOR_LIST === 'undefined') return;
+  if (sightShut.n !== WS_DOOR_LIST.length) { sightShut.n = WS_DOOR_LIST.length; sightShut.doors = WS_DOOR_LIST.filter(d => d.kind === 'roll' && d.part && d.part.isMesh).map(d => ({ d, drop: NaN, b: new Float64Array(6), shut: false })); }
+  for (const D of sightShut.doors) {
+    const m = D.d.part, drop = m.userData.wsDrop, mat = m.material;
+    D.shut = D.d.open === 0 && Boolean(mat) && mat.visible !== false && !(mat.opacity < 0.995) && !(typeof fcamFades !== 'undefined' && fcamFades.has(m));
+    for (let o = m; D.shut && o; o = o.parent) if (!o.visible) D.shut = false;
+    if (!D.shut || D.drop === drop) continue;
+    m.updateWorldMatrix(true, false);
+    const p = sightShut.box.setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(m.matrixWorld);
+    D.drop = drop; D.b.set([p.min.x, p.min.y, p.min.z, p.max.x, p.max.y, p.max.z]);
+  }
+}
+function sightIsShut(o) {
+  if (o.axis === 'y' || o.mat) return false;
+  const i = o.axis === 'x' ? 0 : 2, k = 2 - i, r = o.r;
+  for (const { shut, b } of sightShut.doors) {
+    if (shut && b[k] < o.at + 0.5 && b[k + 3] > o.at - 0.5 && b[i] < r[0] + 0.02 && b[i + 3] > r[1] - 0.02 && b[1] < r[2] + 0.06 && b[4] > r[3] - 0.02) return true;
+  }
+  return false;
 }
 const sightSolid = list => list.every(m => !m || m.opacity > 0.995 && m.visible !== false);
 
@@ -99,8 +138,14 @@ function sightRooms() {
     const w = (axis, at, a, z) => ({ axis, at, a, b: z, y0: b.y0, y1: b.y1, holes: [] });
     add(key, b, [w('x', b.z0, b.x0, b.x1), w('z', b.x0, b.z0, b.z1), w('z', b.x1, b.z0, b.z1)], () => Boolean(room.inside && room.inside.visible));
   }
-  if (typeof wsGroup !== 'undefined' && wsGroup) add('workshop', { ...around(WORKSHOP_SITE, 0), y0: WORKSHOP_PAD_Y, y1: WORKSHOP_PAD_Y + WS_EAVE }, sightWallsOf(wsGroup).filter(w => w.y1 <= WORKSHOP_PAD_Y + WS_EAVE + 0.1),
-    () => wsFrontAsked >= 1 || wsFrontKept);
+  if (typeof wsGroup !== 'undefined' && wsGroup) add('workshop', { ...around(WORKSHOP_SITE, 0), y0: WORKSHOP_PAD_Y, y1: WORKSHOP_PAD_Y + WS_EAVE }, sightWallsOf(wsGroup).filter(w => w.y1 <= WORKSHOP_PAD_Y + WS_EAVE + 0.1), () => true);
+  // ...and its north wing, behind it. What is seen from the one through the other is seen through the other's openings too
+  if (typeof wsGroup !== 'undefined' && wsGroup && typeof wsWingBounds === 'function') {
+    const b = wsWingBounds(), S = WORKSHOP_SITE;
+    add('wing', { x0: S.x + b.x0, x1: S.x + b.x1, z0: S.z + b.z0, z1: S.z + b.z1, y0: WORKSHOP_PAD_Y, y1: WORKSHOP_PAD_Y + WS_WING.h }, sightWallsOf(wsGroup), () => true);
+    const [shop, wing] = out.slice(-2);
+    sightNext(shop, wing); sightNext(wing, shop);
+  }
   if (typeof wnBuilt !== 'undefined' && wnBuilt.north) add('north', { ...around(NORTH_BUILDING, 0), y0: WORKSHOP_PAD_Y, y1: WORKSHOP_PAD_Y + NORTH_BUILDING.h }, sightWallsOf(wnBuilt.north),
     () => Object.values(wnFade.north || {}).every(sightSolid));
   // The Storehouse and the Museum: solid at the back and the sides, the front all open (a door that rolls up, a row of columns)
@@ -149,41 +194,64 @@ function sightFrame(cam, frustum, now) {
     if (more.length) S.open = S.open.concat(more);
   }
   S.room = R; S.on = true;
+  sightShutDoors();
   for (const o of S.open) {
-    o.live = frustum.intersectsBox(o.box);
-    if (!o.live) continue;
-    const L = o.planes, m = [o.mid[0] - P.x, o.mid[1] - P.y, o.mid[2] - P.z];
-    for (let i = 0; i < 4; i++) {   // through the lens and one edge, the inside positive
-      const a = o.c[i], b = o.c[(i + 1) % 4], ax = a[0] - P.x, ay = a[1] - P.y, az = a[2] - P.z, bx = b[0] - P.x, by = b[1] - P.y, bz = b[2] - P.z;
-      let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-      const n = (Math.hypot(x, y, z) || 1) * (x * m[0] + y * m[1] + z * m[2] < 0 ? -1 : 1);
-      x /= n; y /= n; z /= n;
-      L[i * 4] = x; L[i * 4 + 1] = y; L[i * 4 + 2] = z; L[i * 4 + 3] = -(x * P.x + y * P.y + z * P.z);
-    }
-    L[16] = o.out[0]; L[17] = o.out[1]; L[18] = o.out[2]; L[19] = -(o.out[0] * o.mid[0] + o.out[1] * o.mid[1] + o.out[2] * o.mid[2]);
+    sightAim(o, P, frustum);
+    o.on = null;
+    if (!o.live || !o.next || !o.next.room.ok()) continue;
+    // (a wall or the ceiling of the room behind thinned out: all of it counts as open)
+    let thin = false;
+    if (typeof fcamFades !== 'undefined' && fcamFades.size) for (const f of fcamFades.keys()) { const more = sightThinned(f, o.next.room.box); if (!more || more.length) { thin = true; break; } }
+    if (thin) continue;
+    o.on = o.next;
+    for (const q of o.on.others) sightAim(q, P, frustum);
   }
+}
+// The pyramid from the lens through an opening
+function sightAim(o, P, frustum) {
+  o.live = (!o.mat || o.mat.opacity <= 0.995 || o.mat.visible === false) && frustum.intersectsBox(o.box) && !sightIsShut(o);
+  if (!o.live) return;
+  const L = o.planes, m = [o.mid[0] - P.x, o.mid[1] - P.y, o.mid[2] - P.z];
+  for (let i = 0; i < 4; i++) {   // through the lens and one edge, the inside positive
+    const a = o.c[i], b = o.c[(i + 1) % 4], ax = a[0] - P.x, ay = a[1] - P.y, az = a[2] - P.z, bx = b[0] - P.x, by = b[1] - P.y, bz = b[2] - P.z;
+    let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
+    const n = (Math.hypot(x, y, z) || 1) * (x * m[0] + y * m[1] + z * m[2] < 0 ? -1 : 1);
+    x /= n; y /= n; z /= n;
+    L[i * 4] = x; L[i * 4 + 1] = y; L[i * 4 + 2] = z; L[i * 4 + 3] = -(x * P.x + y * P.y + z * P.z);
+  }
+  L[16] = o.out[0]; L[17] = o.out[1]; L[18] = o.out[2]; L[19] = -(o.out[0] * o.mid[0] + o.out[1] * o.mid[1] + o.out[2] * o.mid[2]);
+}
+// A ball or a box: in (or touching) a room, in the pyramid of an opening
+const sightBallIn = (b, x, y, z, q) => x > b.x0 - q && x < b.x1 + q && z > b.z0 - q && z < b.z1 + q && y > b.y0 - q && y < b.y1 + q;
+const sightBoxIn = (b, n, m, q) => m.x > b.x0 - q && n.x < b.x1 + q && m.z > b.z0 - q && n.z < b.z1 + q && m.y > b.y0 - q && n.y < b.y1 + q;
+function sightBallBy(o, x, y, z, r) {
+  const L = o.planes; let i = 0;
+  while (i < 20 && L[i] * x + L[i + 1] * y + L[i + 2] * z + L[i + 3] > -r) i += 4;
+  return i === 20;
+}
+function sightBoxBy(o, n, m) {
+  const L = o.planes; let i = 0;
+  while (i < 20 && L[i] * (L[i] > 0 ? m.x : n.x) + L[i + 1] * (L[i + 1] > 0 ? m.y : n.y) + L[i + 2] * (L[i + 2] > 0 ? m.z : n.z) + L[i + 3] > 0) i += 4;
+  return i === 20;
 }
 // In sight: a ball at x, y, z
 function sightBall(x, y, z, r) {
-  const b = sight.room.box, q = r + SIGHT_SKIN;
-  if (x > b.x0 - q && x < b.x1 + q && z > b.z0 - q && z < b.z1 + q && y > b.y0 - q && y < b.y1 + q) return true;
+  if (sightBallIn(sight.room.box, x, y, z, r + SIGHT_SKIN)) return true;
   for (const o of sight.open) {
-    if (!o.live) continue;
-    const L = o.planes; let i = 0;
-    while (i < 20 && L[i] * x + L[i + 1] * y + L[i + 2] * z + L[i + 3] > -r) i += 4;
-    if (i === 20) return true;
+    if (!o.live || !sightBallBy(o, x, y, z, r)) continue;
+    if (!o.on || sightBallIn(o.on.room.box, x, y, z, r + SIGHT_SKIN)) return true;
+    for (const q of o.on.others) if (q.live && sightBallBy(q, x, y, z, r)) return true;
   }
   return false;
 }
 // In sight: a box (a chunk's)
 function sightBox(B) {
-  const b = sight.room.box, q = SIGHT_SKIN, n = B.min, m = B.max;
-  if (m.x > b.x0 - q && n.x < b.x1 + q && m.z > b.z0 - q && n.z < b.z1 + q && m.y > b.y0 - q && n.y < b.y1 + q) return true;
+  const n = B.min, m = B.max;
+  if (sightBoxIn(sight.room.box, n, m, SIGHT_SKIN)) return true;
   for (const o of sight.open) {
-    if (!o.live) continue;
-    const L = o.planes; let i = 0;
-    while (i < 20 && L[i] * (L[i] > 0 ? m.x : n.x) + L[i + 1] * (L[i + 1] > 0 ? m.y : n.y) + L[i + 2] * (L[i + 2] > 0 ? m.z : n.z) + L[i + 3] > 0) i += 4;
-    if (i === 20) return true;
+    if (!o.live || !sightBoxBy(o, n, m)) continue;
+    if (!o.on || sightBoxIn(o.on.room.box, n, m, SIGHT_SKIN)) return true;
+    for (const q of o.on.others) if (q.live && sightBoxBy(q, n, m)) return true;
   }
   return false;
 }

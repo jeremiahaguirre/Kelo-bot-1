@@ -43,3 +43,23 @@ it('cab glass is clear: the sun does not light a pale tint up into milk before h
   }
   assert.ok(n >= 12, `${n} files with cab glass`);
 });
+
+it('the lamps of a vehicle file are dark until they are set, then lit, and only what is a lamp', () => {
+  // every file's lamp corners have the colours the shader knows (look.py lamp_white, lamp_red, lamp_amber)
+  const K = { white: [0.906, 0.878, 0.761], red: [0.576, 0.012, 0.012], amber: [0.914, 0.341, 0.004] }, has = f => {
+    const b = fs.readFileSync(path.join(DIR, f)), j = json(f), bin = 28 + b.readUInt32LE(12), hit = new Set();
+    for (const me of j.meshes) for (const p of me.primitives) { if (j.materials[p.material].name !== 'bits' || p.attributes.COLOR_0 === undefined) continue; const a = j.accessors[p.attributes.COLOR_0], v = j.bufferViews[a.bufferView], at = bin + (v.byteOffset || 0) + (a.byteOffset || 0); assert.equal(a.componentType, 5121); for (let i = 0; i < a.count; i++) { const o = at + i * (v.byteStride || 4), c = [0, 1, 2].map(k => b[o + k] / 255); for (const n in K) if (Math.hypot(...c.map((q, k) => q - K[n][k])) < 0.006) hit.add(n); } }
+    return hit;
+  };
+  for (const f of ['pickup', 'dumptruck', 'mixer', 'graintruck', 'lowloader', 'tractor', 'tractor4wd', 'combine', 'compact', 'dozer', 'grader', 'excavator', 'roller', 'paver']) { const h = has(f + '.glb'); assert.ok(h.has('white') && (f === 'paver' || h.has('red') || h.has('amber')), `${f}: ${[...h]}`); }
+  const r = run(`(() => { const g = new THREE.Group(), mk = (name, o = {}) => { const m = new THREE.MeshStandardMaterial(o); m.name = name; const q = new THREE.Mesh(new THREE.BufferGeometry(), vglbMaterial(m)); q.userData.vglb = true; g.add(q); return q.material; };
+    const bits = mk('bits', { vertexColors: true }), glow = mk('glow_white', { emissive: 0x737373 }), red = mk('lamp_red', { emissive: 0xff0000 }), seat = mk('seat', { emissive: 0x111111 }), sh = { uniforms: {}, vertexShader: '#include <common>\\n#include <begin_vertex>', fragmentShader: '#include <common>\\n#include <emissivemap_fragment>' }; bits.onBeforeCompile(sh);
+    const look = () => [sh.uniforms.vglbLit.value, glow.emissiveIntensity, red.emissiveIntensity, seat.emissiveIntensity], out = [look()]; vglbLampsSet(g, true); out.push(look()); vglbLampsSet(g, false); out.push(look()); return { out, put: /vglbLit/.test(sh.fragmentShader) && /vVglbLamp =/.test(sh.vertexShader) }; })()`);
+  assert.ok(r.put); assert.deepEqual([...r.out[0]], [0, 0, 0, 1]); assert.deepEqual([...r.out[2]], [0, 0, 0, 1]); assert.equal(r.out[1][0], 1); assert.ok(r.out[1][1] > 1 && r.out[1][2] > 0.5 && r.out[1][3] === 1, JSON.stringify(r.out[1]));
+});
+
+it('the moon in a cab\'s glass is a glint, no star; a puff of dust gives no light of its own by night', () => {
+  const r = run(`(() => { const m = new THREE.MeshStandardMaterial({ transparent: true }); m.name = 'glass'; const sh = { fragmentShader: '#include <lights_fragment_end>' }; vglbMaterial(m).onBeforeCompile(sh); const was = skyDarkness, L = c => c.r + c.g + c.b, puff = d => { skyDarkness = () => d; _vehDustPool.forEach(p => { p.active = false; }); _vehEmitPuff(0, 0, 0, 0xbae6fd, 1, 1, 0, 0, 0); return L(_vehDustPool.find(p => p.active).mesh.material.color); };
+    try { return { glass: sh.fragmentShader, day: puff(0), night: puff(1) }; } finally { skyDarkness = was; } })()`);
+  assert.match(r.glass, /directSpecular = min/); assert.ok(r.night < r.day * 0.2, JSON.stringify([r.day, r.night]));
+});

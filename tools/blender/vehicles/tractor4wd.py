@@ -130,7 +130,7 @@ rail([(-.30, 1.20, -1.115), (-.30, 2.45, -1.03), (-.30, 2.98, -.92), (-.30, 3.04
 HPX, HPY = -.57, CUSH + .1
 seat(-.5, CUSH, 0, 'seat', w=.48, base=FLOOR-CUSH, back=.58)
 with tag('seat'): box(-.90, -.80, CUSH+.56, CUSH+.79, -.15, .15, 'seat', .03)
-box(-.86, -.80, CUSH+.15, CUSH+.57, -.375, -.285, 'seat_passenger', .015); box(-.85, -.79, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.85, -.79, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)      # (the armrest at the door, folded up: he gets in and out over that side)
+box(-.86, -.80, CUSH+.15, CUSH+.57, -.375, -.285, 'seat_passenger', .015); box(-.85, -.79, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.85, -.67, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)      # (the armrest at the door, folded up: he gets in and out over that side)
 with tag('console'):
     prism([(-.82, CUSH-.02), (-.80, CUSH+.17), (-.26, CUSH+.17), (-.19, CUSH+.13), (-.19, CUSH+.02), (-.40, CUSH-.05)], .295, .465, I, b=.014); box(-.62, -.40, FLOOR, CUSH-.03, .32, .44, D, .008)
     prism([(.08, FLOOR), (.32, FLOOR), (.29, FLOOR+.44), (.24, FLOOR+.50), (.11, FLOOR+.45)], -.11, .11, I, b=.014)

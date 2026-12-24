@@ -301,6 +301,18 @@ const SKIN_UNDER_HOOD = {
   aurora_borealis: ['antlers', 'crown'], solar_flare: ['crest0', 'crest1', 'crest2'], nebula_violet: ['hat'], obsidian_star: ['crown'],
   explorer: ['aerialL', 'aerialR'], twirl: ['hornL', 'hornR'], kitbot: ['earL', 'earR']
 };
+// A ring of petals round +z closes forward about the circle its petals stand on (root: its radius, z: where it lies), a: how far their tips come round
+function skinRingClose(part, root, z0, a) {
+      part.traverse(o => {
+        if (!o.isMesh) return; let C = o.userData.ring; if (!C) { if (a < 0.002) return; o.geometry = o.geometry.clone(); o.geometry.boundingBox = o.geometry.boundingSphere = null; C = o.userData.ring = { a: 0, p: o.geometry.attributes.position.array.slice(), n: o.geometry.attributes.normal.array.slice() }; o.geometry.attributes.position.usage = o.geometry.attributes.normal.usage = THREE.DynamicDrawUsage; }
+        if (Math.abs(a - C.a) < 0.002 && (a > 0.002 || !C.a)) return; C.a = a < 0.002 ? 0 : a; const G = o.geometry, P = G.attributes.position, N = G.attributes.normal, p = C.p, n = C.n;
+        for (let i = 0; i < p.length; i += 3) {
+          const x = p[i], y = p[i + 1], r = Math.hypot(x, y) || 1, u = x / r, v = y / r, s = r - root, w = s > 0 ? C.a * Math.min(1, 0.78 + 0.6 * s) : 0, co = Math.cos(w), si = Math.sin(w), h = p[i + 2] - z0, R = root + (s > 0 ? s * co - h * si : s), z = z0 + (s > 0 ? s * si + h * co : h), nr = n[i] * u + n[i + 1] * v, nt = n[i + 1] * u - n[i] * v, m = nr * co - n[i + 2] * si;
+          P.array[i] = u * R; P.array[i + 1] = v * R; P.array[i + 2] = z; N.array[i] = u * m - v * nt; N.array[i + 1] = v * m + u * nt; N.array[i + 2] = nr * si + n[i + 2] * co;
+        }
+        P.needsUpdate = N.needsUpdate = true; G.computeBoundingBox(); G.computeBoundingSphere();
+      });
+    }
 function skinHeadwear(skin, R) {
       const hood = typeof weldRig !== 'undefined' && weldRig.hood, hook = hood && weldRig.parts && weldRig.parts.hoodOnHook; if (hood && (R.hoodFor !== hood || R.hookFor !== hook)) { R.hoodFor = hood; R.hookFor = hook; const k = SKIN_WELD_HOOD[skin.id] || [1, 1, 1, 0.3]; if (typeof weldHoodFitAll === 'function' && typeof WELD_HOOD === 'object') { WELD_HOOD.ear = hood.position.y = k[3]; weldHoodFitAll(k.slice(0, 3)); } else hood.scale.set(...(skin.hood || [1, 1, 1])); }   // (js/weldhood.js: the one on his head and the one on its hook)
       const worn = typeof laDressed !== 'undefined' && laDressed.group; if (worn !== R.hatFor) { R.hatFor = worn; R.hatOn = Boolean(worn) && skinHatFit(R, worn); skinUnder(skin, R, worn); }
@@ -425,10 +437,10 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
       if (low) skinAway.fold = performance.now() + 2500;   // (and down the steps again)
       if (low && !R.roofed && R.hat > 0.95) {
         R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.S.antenna !== false) R.roofed.push(R.antenna);
-        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * tall > h - 0.09) R.roofed.push(P); }   // (not at the very edge: the Dragon's horns in the helicopter, 0.98 under 1.01, were in one time and out the next)
+        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible || skin.closes && skin.closes.includes(n)) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * tall > h - 0.09) R.roofed.push(P); }   // (not at the very edge: the Dragon's horns in the helicopter, 0.98 under 1.01, were in one time and out the next)
         R.roofed.forEach(o => { o.visible = false; });
         // what is left of a tall head: how far it is still too high (effects and what he put on left out)
-        let top = 0; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };
+        let top = 0; const fx = new Set((skin.effects || []).concat(skin.closes || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };
         R.head.traverse(o => { if (!o.isMesh || !own(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); });
         R.over = Math.max(0, top * tall - (h - 0.03)); R.topY = top || 1;
       } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
@@ -668,7 +680,7 @@ const KELO_SKINS = [
       return { glow: skinGlow(0x4ff0f8, 1), satin: silk(), skirtcloth: silk({ map: cloth, side: THREE.DoubleSide }), sash: new THREE.MeshStandardMaterial({ color: 0x1fb6c6, roughness: 0.4 }) };
     },
     // the horns bob with her step and lie down, smaller, under a hood or a hat
-    update(R) { const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return; for (const [k, s] of [['L', -1], ['R', 1]]) { P['horn' + k].rotation.z = -s * (0.95 * R.hat + 0.02 * Math.sin(t * 1.9) + 0.05 * run * Math.sin(t * 10)); P['horn' + k].scale.setScalar(1 - 0.55 * R.hat); } }
+    update(R) { const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return; const q = R.hat * (1 - (0.2 + 0.4 * (R.lies || 0)) * (R.hooded || R.hatOn ? 0 : R.cab || 0)); for (const [k, s] of [['L', -1], ['R', 1]]) { P['horn' + k].rotation.z = -s * (0.95 * q + 0.02 * Math.sin(t * 1.9) + 0.05 * run * Math.sin(t * 10)); P['horn' + k].scale.setScalar(1 - 0.55 * q); } }
   },
   {
     id: 'kitbot', name: 'Space Cat', priceCents: 149, currency: 'USD', rarity: 'rare',
@@ -939,7 +951,7 @@ const KELO_SKINS = [
     // the ring tilts, the galaxy turns, three small worlds go round him, comets trail from his heels as he runs; where there is little room it all draws in
     update(R) {
       const t = skinNow(), run = skinStride(R), P = R.parts, f = R.tight; if (!P) return;
-      P.ring.rotation.set(0.24 + 0.05 * Math.sin(t * 0.5), t * 0.2, 0.36, 'ZXY'); P.ring.scale.setScalar(1 - 0.3 * f); P.ring.visible = R.hat < 0.6;
+      { const c = R.hooded || R.hatOn ? 0 : R.cab || 0, q = c * (R.lies || 0); P.ring.rotation.set(0.24 + 0.66 * q + 0.05 * Math.sin(t * 0.5), t * 0.2, 0.36 - 0.26 * q, 'ZXY'); P.ring.scale.setScalar((1 - 0.3 * f) * (1 - c) + (0.5 + 0.08 * (R.lies || 0)) * c); P.ring.visible = R.roofed && R.roofed.includes(P.ring) ? false : c > 0.02 || R.hat < 0.6; }   // (in bed and under a cab's roof drawn in close round him, not gone; in bed tipped forward, clear of the bedding)
       P.spiral.rotation.set(0.12 + 0.03 * Math.sin(t * 0.8), t * 0.5, -0.16, 'ZXY'); P.spiral.scale.setScalar(1 - 0.36 * f - 0.24 * R.seat);
       for (let i = 0; i < 3; i++) { const m = P['moon' + i]; m.rotation.y = i * 2.1 + t * (0.6 + i * 0.25); m.scale.setScalar(1 - 0.25 * f); }
       P.pole.rotation.y = t * 0.8; P.pole.position.y = P.pole.userData.home.y - 0.13 * (R.low || 0); P.gem.scale.setScalar(1 + 0.06 * Math.sin(t * 2.6)); for (const k of ['L', 'R']) P['comet' + k].scale.set(1, 1, (0.35 + run * 0.9) * (1 - 0.6 * f) * (0.94 + 0.08 * Math.sin(t * 17 + (k === 'L' ? 2 : 0))));
@@ -1206,7 +1218,7 @@ const KELO_SKINS = [
           { kind: 'dome', w: 0.1, h: 0.1, l: 0.15, toe: 0.04, mat: 'cream' },
           { ears: 'none', antenna: false, neck: true, faceFrame: 'cream', face: { yc: 0.3, hy: 0.24, phi: 1.05 }, eyes: { y: 0.33, phi: 0.38, r: 0.08, mouth: 1.9, mouthDy: 0.115, cheek: 1.2, cheekDy: 0.142, lift: 0.024, cheekOut: 0.2 }, belly: { yc: 0.3, hy: 0.001, phi: 0.01 }, pack: { w: 0.001, h: 0.001, d: 0.001 }, pelvis: { profile: [[0, -0.17], [0.15, -0.17], [0.165, -0.15], [0.21, 0.07], [0.245, 0.075], [0.25, 0.09], [0.25, 0.135], [0.235, 0.145], [0.215, 0.135], [0.2, 0.115], [0, 0.125]], sx: 1.0, sz: 0.92 }, pelvisMat: 'frame' }),
         view: { yaw: 0.3, elev: 0.02 },
-        model: true, bedUp: 0.05, effects: ['bee', 'beewingL', 'beewingR'], under: ['leaf'],
+        model: true, bedUp: 0.05, effects: ['bee', 'beewingL', 'beewingR'], under: ['leaf'], closes: ['petals0', 'petals1', 'petals2'],
         stuff() {
           const both = o => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, ...o });
           // thin petals: orange at the root, fine veins, the sun shining a little through them
@@ -1216,10 +1228,11 @@ const KELO_SKINS = [
             fur: new THREE.MeshStandardMaterial({ map: skinTexture('bee', 16, 64, g => { for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? '#1d1408' : '#ffbf1a'; g.fillRect(0, i * 11, 16, 11); } }), roughness: 0.9 }), gauze: new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }) };
         },
         // petals that breathe, and close where there is little room or a hat goes on; a bee that circles him
-        update(R) {
+        update(R, dt = 1 / 60) {
           const t = skinNow(), run = skinStride(R), P = R.parts; if (!P) return;
-          const shut = 1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat - 0.2 * (R.cab || 0) - 0.1 * (R.lies || 0);
-          for (let i = 0; i < 3; i++) { const p = P['petals' + i], k = (1 + 0.025 * Math.sin(t * 1.3 + i)) * shut; p.scale.set(k, k, 1 + 0.6 * R.tight); p.rotation.z = 0.02 * Math.sin(t * 0.8 + i * 1.7) * (1 + run); }
+          // (as he lies down, and under a cab's roof, they close forward round his face as a flower's do at night, and open as he gets up)
+          const cab = R.cab || 0, c = R.closed = (R.closed || 0) + (cab - (R.closed || 0)) * (1 - Math.exp(-dt * (R.lies > 0.02 ? 1.7 : 5))), shut = (1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat) * (1 - c) + (0.74 + 0.2 * (R.lies || 0)) * c, was = 1 - 0.28 * R.tight * (1 - R.hat) - 0.32 * R.hat - 0.2 * cab;
+          for (let i = 0; i < 3; i++) { const p = P['petals' + i], k = (1 + 0.025 * Math.sin(t * 1.3 + i) * (1 - 0.6 * c)) * (i === 2 ? was + (shut - was) * (R.lies || 0) : shut); p.scale.set(k, k, 1 + 0.6 * R.tight * (1 - c)); skinRingClose(p, [0.282, 0.282, 0.25][i], [0, -0.05, -0.12][i], c * (1.4 - 0.28 * (R.lies || 0)) * [0.92, 1, 0.8][i]); p.rotation.z = 0.02 * Math.sin(t * 0.8 + i * 1.7) * (1 + run); }
           const a = t * 1.5; P.bee.position.set(Math.cos(a) * (0.72 + 0.1 * Math.sin(t * 2.3)), 1.32 + 0.12 * Math.sin(t * 1.9), Math.sin(a) * 0.72); P.bee.rotation.set(0, -a, 0.2 * Math.sin(t * 5)); P.beewingL.rotation.z = -0.7 * Math.sin(t * 60); P.beewingR.rotation.z = 0.7 * Math.sin(t * 60);
         }
       },

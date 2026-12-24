@@ -145,7 +145,11 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
       const K = FARM_ROUTE, R = me.turnR, id = state.riding, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY || 0 }, leave = !farmInYard(to);
       if (typeof vsLookAt === 'function') vsLookAt([p, to], 14);
       const W = await farmGuide(p, to); if (!W || state.riding !== id) return false;
-      const { G, far, at } = W, C = G.cols, dist = a => { const i = at(a); let d = far[i]; if (d === Infinity) for (const k of [1, -1, C, -C, C + 1, C - 1, -C + 1, -C - 1]) if (far[i + k] + 4 < d) d = far[i + k] + 4; return d; };
+      const { G, far, at } = W, C = G.cols, raw = a => { const i = at(a); let d = far[i]; if (d === Infinity) for (const k of [1, -1, C, -C, C + 1, C - 1, -C + 1, -C - 1]) if (far[i + k] + 4 < d) d = far[i + k] + 4; return d; };
+      // (on the field road the drill, 9 m wide, has 1.2 m to spare between the fences and what is sown: along there it may go over the first 4 m of the fields.
+      // It found no way home from the north field with the others sown, and stood there for good, 2026-12-24)
+      const T0 = typeof farmTurnTool === 'function' && farmTurnTool(me), wide = Boolean(T0) && !T0.trail && T0.half > 5.5, brim = a => { if (!wide) return null; const q = farmLocalOf(a.x, a.z); return q.xm >= 77 && q.xm < 82 && q.dm > 4 && q.dm < 214 ? q : null; };
+      const dist = a => { const d = raw(a), q = d === Infinity ? brim(a) : null; return q ? raw(farmWorld(76.4, q.dm)) + (q.xm - 76.4) * FARM_U : d; };
       // (what is drawn along the whole way there, not at its two ends only: from the north field the sprayer's tail went through the corner of the cows' pen, 28 cm)
       if (typeof vsLookAt === 'function') {
         let i = at(p), t1 = performance.now(), last = p;
@@ -157,7 +161,7 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
       }
       const known = me.v && typeof vsKnown === 'function' && vsReady() ? vsKnown(me.v) : null, now = known ? vsPoseHits(me.v, p.x, p.z, p.h, me, 0, known) : 0, tight = !farmPathClear(me, [{ ...p }, { ...p }]);
       const off = path => tight && known && path.every(a => Math.hypot(a.x - p.x, a.z - p.z) < FARM_SHUNT.off && farmInSite(a.x, a.z) && vsPoseHits(me.v, a.x, a.z, a.h, me, 0, known) <= now);
-      const clear = path => (farmPathClear(me, path) || off(path)) && !path.some((a, i) => i % 4 === 0 && W.crop(at(a)));
+      const clear = path => (farmPathClear(me, path) || off(path)) && !path.some((a, i) => i % 4 === 0 && W.crop(at(a)) && !brim(a));
       const key = a => (Math.round(a.x / K.cell) * 4001 + Math.round(a.z / K.cell)) * 64 + (Math.round(manWrap(a.h) / (2 * Math.PI) * K.bins) + K.bins) % K.bins;
       const heap = [], best = new Map(), push = n => { let i = heap.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].f <= n.f) break; heap[i] = heap[u]; i = u; } heap[i] = n; };
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };

@@ -83,7 +83,10 @@ function drvTerrainKeyNow() {
       const E = state.worldEdits || [];
       let s = E.length;
       for (const e of E) s += (e.grade ? (e.grade.done || 0) + 1 : 0) + (e.blast ? 7 : 0) + (e.cut ? 3 : 0);
-      return String(s) + ':' + (typeof earthVersion !== 'undefined' ? Math.floor(earthVersion / 40) : 0);
+      // (his holes and piles too: a new one was no ground to keep off until something else had changed, BUG-494)
+      let digs = '';
+      for (const q of state.digSites || []) digs += q.x + ',' + q.z + ',' + q.depth + ',' + q.dirt + ';';
+      return s + ':' + digs + (typeof earthVersion !== 'undefined' ? Math.floor(earthVersion / 40) : 0);
     }
 let drvKeyAt = 0, drvKeyLast = '';
 // The heights the grid is made of are kept, one per cell and a ring round the grid: each cell's slope is read from its
@@ -138,13 +141,15 @@ function drvGroundHeights(r0, r1, c0, c1) {
 // The grid's cells in a window, from the heights; the box of those that changed, or null
 function drvTerrainCells(g, r0, r1, c0, c1, max = DRV_MAX_GRADE) {
       const h = drvGround.h, W = PATH_COLS + 2, e = PATH_CELL;
+      // (his dirt piles whole, out to their toe where the stones lie: only their flanks were too steep, BUG-494)
+      const piles = typeof pileShape === 'function' ? (state.digSites || []).filter(q => q.dirt > 0).map(q => ({ ...pileOffset(q), r: pileShape(q).r })) : [];
       let box = null;
       for (let r = Math.max(0, r0); r <= Math.min(PATH_ROWS - 1, r1); r++) {
-        const wet = PATH_MIN_Z + (r + 0.5) * PATH_CELL > 7;
+        const Z = PATH_MIN_Z + (r + 0.5) * PATH_CELL, wet = Z > 7, on = piles.length ? piles.filter(p => Math.abs(p.z - Z) < p.r) : piles;
         for (let c = Math.max(0, c0); c <= Math.min(PATH_COLS - 1, c1); c++) {
           const i = (r + 1) * W + c + 1;
           const grade = Math.max(Math.abs(h[i + 1] - h[i - 1]), Math.abs(h[i + W] - h[i - W])) / (2 * e);
-          const v = grade > max || (wet && h[i] < WATER_LEVEL + 0.02) ? 1 : 0;
+          const v = grade > max || (wet && h[i] < WATER_LEVEL + 0.02) || (on.length && on.some(p => Math.hypot(PATH_MIN_X + (c + 0.5) * PATH_CELL - p.x, Z - p.z) < p.r)) ? 1 : 0;
           if (g[r * PATH_COLS + c] === v) continue;
           g[r * PATH_COLS + c] = v;
           if (!box) box = { r0: r, r1: r, c0: c, c1: c };

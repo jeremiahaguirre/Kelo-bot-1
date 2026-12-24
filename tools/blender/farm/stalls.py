@@ -36,8 +36,8 @@ for s in (-1, 1):
         pipe(P, galv, [(x(8.5), Y(.16), z), (x(8.5), Y(1.5), z)], .03, 8); foot(x(8.5), z, .16)
         pipe(P, galv, [(x(8.5), Y(1.22), z), (x(6.72), Y(1.22), z), (x(6.55), Y(.62), z), (x(7.4), Y(.52), z), (x(8.5), Y(.62), z)], .024, 8, .22)
         for y in (1.22, .62): clamp(x(8.5), y, z)
-        clamp(x(7.95), 1.27, z)
-    pipe(P, galv, [(s * 7.95, Y(1.32), Z0), (s * 7.95, Y(1.32), Z0 - 7.5)], .03, 8)                      # neck rail
+        clamp(x(7.95), 1.22, z); pipe(P, galv, [(x(7.95), Y(1.2), z), (x(7.95), Y(1.5), z)], .024, 8); clamp(x(7.95), 1.5, z)   # the riser it is set by
+    pipe(P, galv, [(s * 7.95, Y(1.5), Z0), (s * 7.95, Y(1.5), Z0 - 7.5)], .03, 8)                        # neck rail, 1.2 m over the bed: over a standing Jersey's neck (1.16)
     pipe(P, galv, [(s * 8.5, Y(1.46), Z0), (s * 8.5, Y(1.46), Z0 - 7.5)], .024, 8)
     for k in range(6):  # mats 4 x 6 ft, a brisket board, bedding; the number over each stall's head
         z = Z0 - (k + .5) * SW
@@ -55,10 +55,10 @@ for s in (-1, 1):
             continue
         for y in (.58, 1.45): pipe(C, galv, [(s * NX, Y(y), b), (s * NX, Y(y), a)], .024, 8); [box(C, plate, (.09, .09, .05), (s * NX, Y(y), q)) for q in (a - .02, b + .02)]
         w = L / 5
-        for k in range(5):  # a neck opening: two fixed bars, the pivot bar swung out at the top, its latch and rubber stop
+        for k in range(5):  # a neck opening: a fixed bar, the pivot bar swung out at the top (0.22 m clear below, 0.43 above), its latch and rubber stop
             z = b + (k + .5) * w
-            for q in (-.11, .11): pipe(C, galv, [(s * NX, Y(.58), z + q), (s * NX, Y(1.45), z + q)], .015, 7, caps=False)
-            pipe(C, galv, [(s * (NX + .03), Y(.62), z - .03), (s * (NX + .03), Y(1.0), z + .2), (s * (NX + .03), Y(1.42), z + .3)], .015, 7, .1); box(C, plate, (.05, .06, .05), (s * (NX + .03), Y(.95), z + .175))
+            pipe(C, galv, [(s * NX, Y(.58), z - .11), (s * NX, Y(1.45), z - .11)], .015, 7, caps=False)
+            pipe(C, galv, [(s * (NX + .03), Y(.58), z + .11), (s * (NX + .03), Y(1.45), z + .32)], .015, 7); box(C, plate, (.05, .06, .05), (s * (NX + .03), Y(.95), z + .2))
             box(C, plate, (.05, .05, .13), (s * NX, Y(1.5), z + .11)); lathe(C, mat_, [(0, -.02), (.02, -.02), (.02, .02), (0, .02)], (s * NX, Y(1.5), z - .11), 8, 'z')
     # the gate into the cow alley stands open, hung on a post at the stalls' south corner
     pipe(G, galv, [(s * CX, Y(0), Z0 + .1), (s * CX, Y(1.75), Z0 + .1)], .045, 10); foot(s * CX, Z0 + .1, 0, G); gate(G, (s * CX, Z0 + .13), (0, 1), 3.3)

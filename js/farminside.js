@@ -24,7 +24,9 @@ function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInF
 
 // --- The cattle in the barn -------------------------------------------------------------------------------------
 // Stalls 0..11: west and east in turn from the door; x of a cow's middle in her stall, of the cow alley, at the feed
-const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 4.4, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.7, z: -5.5, w: 3, d: 2.4, gate: -1.9 }, calf: { x: 7.4, z: -1.95, w: 1.6, d: 2, gate: -1.9 } };
+const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 3.25, lock0: 10.795, lock: 0.71, bay: 3.75, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.7, z: -5.5, w: 3, d: 2.4, gate: -1.9 }, calf: { x: 7.4, z: -1.95, w: 1.6, d: 2, gate: -1.9 } };
+// (the feed line's openings: five headlocks 0.71 m apart in each 3.75 m bay, stalls.py; she eats at the one nearest her stall, her head through it)
+function farmBarnFeedZ(z) { const B = FARM_BARN; let best = B.lock0; for (let b = 0; b < 2; b++) for (let k = 0; k < 5; k++) { const q = B.lock0 - b * B.bay - k * B.lock; if (Math.abs(q - z) < Math.abs(best - z)) best = q; } return best; }
 const farmBarnStallZ = i => FARM_BARN.z0 - ((i >> 1) + 0.5) * FARM_BARN.pitch;
 function farmBarnSlot(s, a = s.ref) {
       const herd = farm2State().herd, me = herd.indexOf(a), calf = Boolean(a && a.calf);
@@ -41,7 +43,7 @@ const farmInFloorTmp = { x: 0, z: 0 };
 function farmInFloor(x, z) {
       const g = farmBuildingMeshes.barn; if (!g || !g.userData.glb) return null;
       farmInFloorTmp.x = x; farmInFloorTmp.z = z; const p = farmInLocal('barn', farmInFloorTmp, farmInFloorTmp), ax = Math.abs(p.x); if (ax > 8.9 || Math.abs(p.z) > 15) return null;
-      const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, (ax - 5.6) / 0.8)) * 0.24 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
+      const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, (ax - 5.6) / 0.8)) * 0.29 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
       return g.position.y + 0.25 + bed * FARM_U;
     }
 // On along her path from the barn's door bay to her own place
@@ -81,7 +83,8 @@ function farmBarnOut(s) {
       const q = s.area === 'barn' && s.stall, B = FARM_BARN; if (!q) return [];
       s.stall = null;
       if (q.pen) return [farmBarnPt(q.side * 3.4, B.pen.gate), farmBarnPt(0, B.pen.gate), farmBarnPt(0, B.in)];
-      return [farmBarnPt(q.side * B.alley, q.z, !s.feeding), farmBarnPt(q.side * B.alley, B.in), farmBarnPt(0, B.in)];
+      // (from the feed too she backs, her head out of the headlock, before she turns to the door)
+      return [s.feeding ? farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true) : farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.alley, B.in), farmBarnPt(0, B.in)];
     }
 // One after another: on the way in and out she waits for the one before her (they went as one heap, each through the others), and in her stall for those nearer the door on her side to be out of the alley. true: she stands and waits
 const FARM_BARN_GAP = 0.45, farmBarnTmp = { x: 0, z: 0 };
@@ -128,8 +131,8 @@ function farmBarnNext(s, night) {
       const q = s.stall, B = FARM_BARN;
       if (!q) { if (s.ref) farmBarnPut(s, s.ref); return true; }
       if (q.pen) { s.mode = Math.random() < (night ? 0.7 : 0.35) ? 'lie' : 'graze'; s.t = 20 + Math.random() * 40; return true; }
-      if (s.feeding) { s.path = [farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
-      else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
+      if (s.feeding) { s.path = [farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true), farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
+      else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
       else { s.mode = Math.random() < (night ? 0.8 : 0.5) ? 'lie' : 'stand'; s.t = 25 + Math.random() * 50; }
       return true;
     }

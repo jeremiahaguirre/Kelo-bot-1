@@ -392,7 +392,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
       if (s.boarded && s.in < 1 && s.berth) return cattleBoard(s, dt);
       if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
       let moved = 0;
-      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
+      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); if (s.lie > 0) { s.lie = Math.max(0, s.lie - dt * CATTLE.up); s.mode = 'stand'; } return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
       s.t -= dt;
       // the next point: along the route first, then the spot it was heading for
       const wp = s.path.length > s.pi ? s.path[s.pi] : null;
@@ -457,7 +457,7 @@ function farm2Separate(list, dt) {
         }
 // (from him: by the nearest point of her from tail to muzzle, not by her middle: while he saw to one cow the others put their heads and flanks into him)
         if (a.held > now || Math.abs(a.x - kx) > 6 || Math.abs(a.z - kz) > 6) continue;
-        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? B.body[1] : 0.35) * L + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
+        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? cattleHalf(a) : 0.35 * a.sc) * U + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
         if (d < room) { const push = Math.min(0.9 * U * dt, room - d), ux = d > 1e-3 ? dx / d : n, uz = d > 1e-3 ? dz / d : -c; a.x += ux * push; a.z += uz * push; }
       }
     }
@@ -467,7 +467,7 @@ function farm2AnimalsSolid(x, z, reach, put) {
       const U = FARM_U;
       farm2V.sprites.forEach(s => {
         if (s.kind === 'hen' || Math.abs(s.x - x) > reach + 3 || Math.abs(s.z - z) > reach + 3) return;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * U * s.sc, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
+        const r = cattleHalf(s) * U, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
         for (const k of [-0.62, -0.2, 0.25, 0.7]) put(farm2V.anim[s.kind].body, s.x + c * k * U * s.sc, s.z + n * k * U * s.sc, r, y0, y1);
       });
     }

@@ -57,7 +57,24 @@ for (const kind of Object.keys(KINDS)) {
       const s = sprite(kind, { boarded: true, in: 0, berth: { x: 6, z: 0.6, h: 0.1, y: 0.74 } }), r = G.cattleNew(s, K), M = new Float32Array(384); let was = 0, n = 0; for (; n < 900 && s.in < 1; n++) { const x = s.x, z = s.z; was = s.y; G.cattleBoard(s, 1 / 30); s.y = s.deck; assert.ok(Math.hypot(s.x - x, s.z - z) < 0.05 && Math.abs(s.y - was) < 0.03, 'jump'); G.cattleMove(r, s, 1 / 30, true, M); }
       assert.equal(s.in, 1); assert.ok(Math.hypot(s.x - 6, s.z - 0.6) < 0.05 && Math.abs(s.y - 0.74) < 1e-6);
     });
+    it('turning on the spot, walking round a bend, stopping and shoved aside: no hoof slides, floats, snaps or is left behind', () => {
+      const U = 1.6, dt = 1 / 30, go = { turn: [0, 1.2, 0], bend: [1.1, 0.9, 0], shove: [0, 0, 0.45], back: [-0.66, 0, 0] };
+      for (const sc of [1, 0.48]) for (const how in go) {
+        const [v, w, side] = go[how], s = sprite(kind, { sc, mode: 'walk', path: [], ref: { calf: sc < 1 } }), r = G.cattleNew(s, K), M = new Float32Array(384); let was = null;
+        for (let i = 0; i < 300; i++) {
+          if (i % 100 < 75) { s.h += w * dt; s.x += (Math.cos(s.h) * v + Math.sin(s.h) * side) * sc * U * dt; s.z += (-Math.sin(s.h) * v + Math.cos(s.h) * side) * sc * U * dt; } G.cattleMove(r, s, dt, true, M);
+          const now = r.foot.map((f, j) => { const T = j < 2 ? K.toeF : K.toeH, z = T[2] * (j & 1 ? 1 : -1), b = (G.CB[G.CATTLE_LEGS[j]] + 3) * 12, [x, y, q] = [0, 4, 8].map(k => M[b + k] * T[0] + M[b + k + 1] * T[1] + M[b + k + 2] * z + M[b + k + 3]), L = U * sc, c = Math.cos(s.h), n = Math.sin(s.h); return { x: s.x + (x * c + q * n) * L, z: s.z + (-x * n + q * c) * L, y, on: f.w < 0 }; });
+          if (was && i > 5) now.forEach((p, j) => { const d = Math.hypot(p.x - was[j].x, p.z - was[j].z) / U; if (p.on && was[j].on) assert.ok(d < 0.02, `${how} ${sc}: a hoof slid ${d.toFixed(3)} m`); assert.ok(d < 0.24, `${how} ${sc}: a hoof went ${d.toFixed(2)} m in a frame`); if (p.on) assert.ok(Math.abs(p.y) < 0.045, `${how} ${sc}: a hoof ${p.y.toFixed(3)} off the ground`); });
+          was = now;
+        }
+      }
+    });
     it('grazing, her muzzle is at the grass', () => { const { P } = pose(kind, L, K, { g: 1, mode: 'graze' }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(lo > -0.03 && lo < 0.05, 'muzzle ' + lo); });
     it('nothing jumps between lying and standing', () => { let was = null; for (let l = 0; l <= 1.0001; l += 0.01) { const M = new Float32Array(384), s = sprite(kind, { lie: Math.min(1, l) }), r = G.cattleNew(s, K); r.wh = 0.7; G.cattleMove(r, s, 0, true, M); const P = k.skin(L, M); if (was) for (let i = 0; i < L.n; i++) if (!/tail/.test(N[k.main(L, i)])) { const d = Math.hypot(P[i * 3] - was[i * 3], P[i * 3 + 1] - was[i * 3 + 1], P[i * 3 + 2] - was[i * 3 + 2]); assert.ok(d < 0.09, `${N[k.main(L, i)]} ${d.toFixed(3)} m at ${l.toFixed(2)}`); } was = P; } });
   });
 }
+describe('cattle: the herd drawn', () => {
+  it('each has a row of bones of her own, however many came and went before', () => {
+    const src = require('fs').readFileSync(k.ROOT + '/js/cattle.js', 'utf8'); assert.match(src, /cattle\.ready\) return false; cattle\.row = 0;/); assert.match(src, /r\.row = cattle\.row\+\+;/); assert.doesNotMatch(src, /row\+\+ % /);
+  });
+});

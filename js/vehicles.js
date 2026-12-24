@@ -1895,7 +1895,18 @@ async function vehWaitClimbedOut(maxMs = 12000) {
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       vehDriveRunning = v && v.id || true;
-      try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
+      const at = v && { x: v.x, z: v.z };
+      try {
+        let r = await driveVehicleRun(v, target, label, opts);
+        // (his e-scooter, where he could not ride it off the spot: wheeled out by hand, and on, BUG-499)
+        for (let i = 0; i < 2 && r === false && v && v.kind === 'scooter' && !v.broken && typeof scooterWheelFree === 'function' && Math.hypot(v.x - at.x, v.z - at.z) < 2 && Math.hypot(v.x - target.x, v.z - target.z) > 4; i++) {
+          await vehWaitClimbedOut();
+          if (!(await scooterWheelFree(v))) break;
+          at.x = v.x; at.z = v.z;
+          r = await driveVehicleRun(v, target, label, opts);
+        }
+        return r;
+      } finally { vehDriveRunning = null; }
     }
 // Driven past a point on the way, not stopped on it: on to the next once it is near enough for its turning circle (the
 // last one closer), or past it. Waited for to the metre, the mixer circled the point: every curve planned to it ends

@@ -196,6 +196,22 @@ async function scooterWheelIn(sc) {
       if (Math.hypot(state.botPos.x - D.x, state.botPos.z - D.z) > 2.6) return false;
       return scooterRollOn(sc);
     }
+// Stuck by a wall or a corner, no room to turn (at the corner of the building by (45, 1) he got on and off it for good, BUG-499): he is off it
+// already, takes it by the bar and wheels it to open ground a few steps away. True once it stands there
+async function scooterWheelFree(sc) {
+      const open = p => (typeof vsDrawnNear !== 'function' || !vsDrawnNear(p.x, p.z, 1.6)) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 1.6)) && !(typeof drvBadGround === 'function' && drvBadGround(p.x, p.z));
+      if (state.riding || scooterPushing || Math.hypot(state.botPos.x - sc.x, state.botPos.z - sc.z) > 3) return false;
+      const spots = [], hx = state.botPos.x, hz = state.botPos.z;
+      for (const r of [3, 5, 7]) for (let a = 0; a < 16; a++) { const p = { x: sc.x + Math.cos(a * Math.PI / 8) * r, z: sc.z + Math.sin(a * Math.PI / 8) * r }; if (open(p)) spots.push({ ...p, d: Math.hypot(p.x - hx, p.z - hz) + r }); }
+      const to = spots.sort((p, q) => p.d - q.d)[0], from = { x: sc.x, z: sc.z };
+      if (!to) return false;
+      state.moodTitle = 'Wheeling the e-scooter out by hand';
+      state.speechBubble = 'No room to turn here. I\'ll wheel it out by hand.';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, ran: keloClock() };
+      try { state.targetPos = { x: to.x, z: to.z }; await waitForArrival(20000); } finally { scooterPushing = null; }
+      return Math.hypot(sc.x - from.x, sc.z - from.z) > 1.5;
+    }
 // Off its dock again: wheeled back beside him, his hand on the bar, till its nose is clear of the post. (Ridden straight off it, the last check
 // held it at the post's side, its wheel 3 cm from it: it never left the dock)
 let scooterBacking = null;

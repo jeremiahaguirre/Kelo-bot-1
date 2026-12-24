@@ -56,3 +56,20 @@ describe('a dig the low-loader does not get to', () => {
     assert.deepEqual([runInCtx(ctx, 'digRigShut(22, -36)'), runInCtx(ctx, 'digRigShut(-40, -36)')], [true, false]);
   });
 });
+
+describe('the e-scooter where he cannot ride it off the spot (BUG-499)', () => {
+  const ride = async (kind, frees) => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js']);
+    return runInCtx(ctx, `(async () => {
+      let rides = 0, wheeled = 0; const v = { id: 's', name: 'x', kind: '${kind}', x: 44.5, z: 1.5 };
+      vehWaitClimbedOut = async () => {}; scooterWheelFree = async q => { wheeled++; if (!${frees}) return false; q.x -= 3; return true; };
+      driveVehicleRun = async (q, t) => { rides++; if (q.x > 43) return false; q.x = t.x; q.z = t.z; return true; };
+      return [await driveVehicle(v, { x: 21, z: 8 }, ''), rides, wheeled, vehDriveRunning];
+    })()`);
+  };
+  it('he wheels it out by hand and rides on; not the other vehicles, and not for ever', async () => {
+    assert.deepEqual([...await ride('scooter', true)], [true, 2, 1, null]);
+    assert.deepEqual([...await ride('scooter', false)], [false, 1, 1, null]);
+    assert.deepEqual([...await ride('truck', true)], [false, 1, 0, null]);
+  });
+});

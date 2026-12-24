@@ -7,7 +7,7 @@ function world() {
   const log = [], obj = () => { const o = new THREE.Object3D(); o.updateMatrixWorld(true); return o; }, D = new THREE.Object3D(), m = new THREE.Object3D(); m.add(D); D.position.set(0.98 * U, 0, -0.8 * U); m.userData = { door: D, doorHinge: 'front' }; m.updateMatrixWorld(true);
   const ctx = vm.createContext({ THREE, Math, Map, Object, Boolean, String, KELO_PALM: 0.06, keloCabOf: () => ({ model: { userData: { glbModel: 'x/pickup.glb' } }, steps: [] }), boardNote: w => log.push(w), state: {}, vehClimb: null,
     keloLeftHand: obj(), keloRightHand: obj(), keloLeftElbow: obj(), keloRightElbow: obj() });
-  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, keloDoorWayFit, boardHandles };', ctx);
+  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, keloDoorWayFit, boardHandles, keloDoorStuck };', ctx);
   const put = p => { const h = ctx.keloRightHand, e = ctx.keloRightElbow; e.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); h.position.copy(p).add(new THREE.Vector3(0, 0.06, 0)); h.updateMatrixWorld(true); e.updateMatrixWorld(true); };
   return { ctx, X: ctx.X, m, D, log, put, S: { m, D, K: ctx.X.KELO_DOORS.pickup, s: 'r', v: {} } };
 }
@@ -35,5 +35,11 @@ describe('cab doors by his hand', () => {
   it('the ground lower than the vehicle: he stands nearer to the handle, never in the door', () => {
     const { X, S } = world(), K = S.K; S.up = true; const d = y => { S.y = y; const [x, z] = X.keloDoorWayFit(S, 0); return [Math.hypot(x - K.out[0], z - K.out[2]), K.hinge[1] - z]; };
     const level = d(-0.4 * U), low = d(-0.75 * U); assert.ok(low[0] < level[0] - 0.02, level + ' / ' + low); assert.ok(low[1] > 0.2, 'from the door ' + low[1]);
+  });
+  it('getting out: he waits while the door moves, and goes on when his arm has it no further', () => {
+    const { X } = world(), S = { on: null, handT: 0 }, dt = 1 / 30; let a = 0;
+    for (let i = 0; i < 12; i++) assert.ok(!X.keloDoorStuck(S, a, dt), 'his hand is not on it yet');
+    S.on = [0, 0, 0]; S.handT = 1; for (let i = 0; i < 12; i++) assert.ok(!X.keloDoorStuck(S, a += 0.02, dt), 'it moves');
+    let n = 0; while (!X.keloDoorStuck(S, a, dt) && n < 60) n++; assert.ok(n * dt < 0.2, 'waited ' + (n * dt).toFixed(2) + ' s');
   });
 });

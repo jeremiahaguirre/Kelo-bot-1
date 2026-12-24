@@ -116,6 +116,8 @@ function keloDoorFollow(S, goal, dt) {
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
       keloDoorTurn(S, S.in, Math.max(least, want), dt);
     }
+// Getting out: from the seat his arm may have it no further. After 0.15 s without a move he goes on (he sat there 1.6 s for the last degree, his shins in the seat)
+function keloDoorStuck(S, a, dt) { S.stuck = keloDoorHeld(S) && a - (S.was || 0) < 1e-4 ? (S.stuck || 0) + dt : 0; S.was = a; return S.stuck >= 0.15; }
 if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
   const doorBaseUpdate = updateVehicles; let last = 0;
   updateVehicles = function (t) {
@@ -165,7 +167,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
       const K = S.K, y = P.y, pre = P.clone(); keloDoorStand(S.m, K.at[0], K.at[1], P); P.y = y; doorBaseRoot(dt);
       if (S.part === 'climb') {
         const u = keloCab.out ? keloCab.out.u : 0; S.u = u; keloDoorFollow(S, K.open, dt); const a = keloDoorAt(S);
-        if (!S.up) keloGroup.rotation.y = L.seatYaw; if (((u < 0.05 ? a < (K.first !== undefined ? K.first : S.up ? 0.06 : 0.12) : a < S.least + (S.up ? -0.01 : 0.02) && a < K.open - (S.up ? 0.08 : 0.01)) || (S.up && !K.back && u > 0.4 && u < 0.5 && a < K.open - 0.08)) && (S.wait = (S.wait || 0) + dt) < (S.up ? 1.6 : 0.9)) out.sp = 0;   // (it opens before he goes out by it; never stands there for good)
+        if (!S.up) keloGroup.rotation.y = L.seatYaw; if (((u < 0.05 ? !keloDoorStuck(S, a, dt) && a < (K.first !== undefined ? K.first : S.up ? 0.06 : 0.12) : a < S.least + (S.up ? -0.01 : 0.02) && a < K.open - (S.up ? 0.08 : 0.01)) || (S.up && !K.back && u > 0.4 && u < 0.5 && a < K.open - 0.08)) && (S.wait = (S.wait || 0) + dt) < (S.up ? 1.6 : 0.9)) out.sp = 0;   // (it opens before he goes out by it; never stands there for good)
         if (out.t > out.clip.d * 0.985 - 0.01) { out.t = out.clip.d * 0.985; out.sp = 0; if (a >= K.open - 0.02 || (S.stood = (S.stood || 0) + dt) > 0.4) {   // (as far as his arm goes: waiting for the last of it he stood there for good, on a field)
           S.part = 'walk'; S.step = 0; S.x = P.x; S.z = P.z; S.y = pre.y; S.yaw = keloGroup.rotation.y; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); } }
       } else if (S.part === 'walk') {

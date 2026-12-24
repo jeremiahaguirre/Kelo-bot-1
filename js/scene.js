@@ -3676,7 +3676,7 @@ function keloWalkStep(h, st) {
         hold();
       }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
-      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
+      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos, { x: fx, z: fz })) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
         const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);

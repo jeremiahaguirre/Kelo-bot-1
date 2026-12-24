@@ -1,0 +1,3 @@
+buildGarageHall3D(); const names = ['A dump truck','A concrete mixer truck','A motor grader with a 14 ft moldboard','A KX308 excavator'];
+for (const n of names) for (const [w, x, z, r] of [['front bay 2', 86, -105, Math.PI / 2], ['behind bay 2', 86, -149, -Math.PI / 2], ['behind bay 3', 94, -149, -Math.PI / 2]]) { const v = await REG(n); await free(); put(v, [62, -103, 0]); at(v); await wait(500);
+  await step(n + ' ' + w, async () => { const ok = await D(v, x, z, r); return `${ok} at ${v.x.toFixed(1)},${v.z.toFixed(1)} off heading ${(Math.abs(Math.atan2(Math.sin(v.rotY - r), Math.cos(v.rotY - r))) * 57.3).toFixed(0)} deg`; }, 200000); await free(); put(v, [30 + names.indexOf(n) * 1, -250 - 25 * names.indexOf(n), 0]); }

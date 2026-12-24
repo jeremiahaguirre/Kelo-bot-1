@@ -1,0 +1,7 @@
+// how long the question holds the page: the longest piece of one go, and all the work in one frame of 16.7 ms of real time
+for (const [n, ps] of arg.asks) { const v = await REG(n); await free(); const bay = homeBayFor(v);
+  for (const p of ps) { put(v, [p[0], p[1], 0]); await wait(800); state.isBusy = true;
+    await step(n + ' ' + p, async () => { const st = setTimeout, T = [], g = drvWayAsk; const as = Object.assign; let t0 = 0;
+      const now = () => __clock.real(); const st2 = window.setTimeout; window.setTimeout = (f, d, ...a) => st2(() => { const a0 = now(); f(...a); queueMicrotask(() => queueMicrotask(() => queueMicrotask(() => T.push(now() - a0)))); }, d, ...a);
+      const pn = performance.now; performance.now = () => __clock.real(); const s0 = now(), t = __clock.now; let r; try { r = await drvPlanFor(v, bay); } finally { window.setTimeout = st2; performance.now = pn; state.isBusy = false; put(v, [bay.x, bay.z, bay.rotY]); }
+      T.sort((a, b) => b - a); return `${r === undefined ? 'cannot tell' : r ? r.length + ' points' : 'none'}, slices ${T.length}, longest ms ${T.slice(0, 4).map(q => q.toFixed(1))}, real ${(now() - s0).toFixed(0)}, game ${(__clock.now - t).toFixed(0)}`; }, 60000); } }

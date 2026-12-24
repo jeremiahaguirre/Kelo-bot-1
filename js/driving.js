@@ -1484,11 +1484,24 @@ function drvStep(m, err, p, dist, dt) {
             // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
             if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
             if (S.stuckFlips >= 2 && drvPullOn(p, m.heading, me, getOthers())) return { rev: false, rateCap: 0.02, creep: 1.2, hold };
-            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
       return { rev: !!(S.turning && S.rev), rateCap: Math.max(S.turning ? 0.7 : 0.1, m.speed) / me.turnR, creep: S.turning ? 0.9 : 0, hold: hold || (S.turning && (drvLegBlocked(p, m.heading, me, S.rev, getOthers()) || drvLegBodyBlocked(p, m.heading, me, S.rev, err, getOthers()))) };
+    }
+// No room to turn into the way ahead (the bike before the passage between two houses, 1.5 u wide, on its way to (-10, 6): it stood there and gave
+// up): that place counts as shut for a while and the way is planned round it. DRV_ROUNDS times within two minutes, then it gives up as before
+const DRV_ROUNDS = 2, DRV_ROUND_AT = 5;
+function drvWayRound(p) {
+      const S = drvState, now = performance.now(), q = typeof manAlong === 'function' && typeof currentPath !== 'undefined' ? manAlong(p, currentPath, DRV_ROUND_AT) : null;
+      if (!S.rounds || S.rounds.ride !== state.riding || now - S.rounds.at > 120000) S.rounds = { ride: state.riding, n: 0, at: now };
+      if (!q || S.rounds.n >= DRV_ROUNDS) return false;
+      S.rounds.n++;
+      drvStuckAt(q.x, q.z);
+      currentPathKey = ''; if (typeof manState !== 'undefined') manState.tried = '';
+      drvNote('way-round', { off: [+q.x.toFixed(1), +q.z.toFixed(1)] });
+      return true;
     }
 // An articulated rig (a tractor and semi-trailer) is driven forward only: no turns on the spot and no back-and-
 // forth legs (reversing a semi-trailer folds it; its short straight reverses are scripted, js/lowloader.js).

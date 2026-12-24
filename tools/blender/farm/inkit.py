@@ -155,3 +155,4 @@ def save(name):
     bpy.context.view_layer.update()
     export(os.path.join(OUT, name + '.glb'))
     _buf.clear()
+    for o in list(bpy.context.scene.objects): bpy.data.objects.remove(o)   # (the next file has its own parts only: barn_in.glb had the whole barn in it again, drawn twice)

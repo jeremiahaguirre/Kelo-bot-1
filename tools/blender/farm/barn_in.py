@@ -3,9 +3,9 @@ steel = M('steel', 'tool', 0xa8b0bb, .9, .35); ash = M('oak', 'handle', 0xb98d57
 black = M('rubber', 'black', 0x1d1f22); grey = M('paint', 'grey', 0x8d9499, .2, .5); lens = M('own', 'lens', 0xfff3da, 0, .6, emit=0xffe2b0, emit_strength=0.0); alu = M('aluminium' if False else 'galvanised', 'conduit', 0xc4cacd, .8, .4)
 redp = M('paint', 'red', 0xb3261e); green = M('paint', 'green', 0x3f6b45); blue = M('plastic', 'blue', 0x2c5c94); whitep = M('plastic', 'white', 0xe9e7df); rope = M('rope', 'manila', 0xc2a470); kraft = M('kraft', 'sack', 0xc9ab7c); yellow = M('plastic', 'yellow', 0xe0a92a)
 i_ = 'fit__in'
-# ladder to the loft, against its south edge between the rails, 4.1..4.9
-for x in (4.24, 4.76): beam(i_, timber, (x, Y(0), 11.98), (x, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
-for k in range(1, 12): t = k * .29 / (LOFT + 1.05); pipe(i_, ash, [(4.23, Y(k * .29), 11.98 - .58 * t), (4.77, Y(k * .29), 11.98 - .58 * t)], .019, 8)
+# ladder to the loft, against its south edge between the rails, 2.7..3.5, by the middle post (at 4.5 it stood in the mouth of the cow alley: they walked through it)
+for x in (2.84, 3.36): beam(i_, timber, (x, Y(0), 11.98), (x, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
+for k in range(1, 12): t = k * .29 / (LOFT + 1.05); pipe(i_, ash, [(2.83, Y(k * .29), 11.98 - .58 * t), (3.37, Y(k * .29), 11.98 - .58 * t)], .019, 8)
 
 def lamp(x, y, z, drop=0):  # a vapour-tight barn lamp: cast cap, glass jar, wire guard; hangs under y
     if drop: pipe(i_, alu, [(x, y, z), (x, y - drop, z)], .011, 6)

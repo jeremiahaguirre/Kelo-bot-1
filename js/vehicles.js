@@ -1436,6 +1436,9 @@ function driveGameMs() {
       return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
+// (or a quarter of its length, if that is more: the dump truck, 11.7 u long, had turned round and stood 2.5 u from its place, and planned
+// and shuffled 12 s for the rest)
+function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? me.len / 4 : 0); }
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
@@ -1460,7 +1463,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });

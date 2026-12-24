@@ -397,7 +397,8 @@ const DRV_SIDE_PAD = 0.25;
 // that are drawn: they are 0.73 u wider in it than they are, and the drawn one is known to the centimetre
 const DRV_DRAWN_PAD = 0.25, DRV_VEH_PAD = 0.45, DRV_DRAWN_OWN = 0.6, DRV_LISTED = 1.35;
 function drvListed(base, seen) {
-      if (seen) for (let i = 0; i < base.length; i++) if (base[i] && seen[i] < DRV_LISTED) base[i] = 0;
+      const face = seen && typeof vsFaceCells === 'function' ? vsFaceCells() : null;   // (the abutments under the rail bridge are not among what is seen drawn)
+      if (seen) for (let i = 0; i < base.length; i++) if (base[i] && seen[i] < DRV_LISTED && !(face && face[i])) base[i] = 0;
       return base;
     }
 function drvSolidWiden(me) {

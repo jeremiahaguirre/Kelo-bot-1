@@ -43,7 +43,10 @@ function setup() {
 const VIEWS = { 'his eyes': { eye: [0.1, 0.55, 0.5], fov: 58, lens: true }, Follow: { eye: [0.6, 1.9, 5.2], fov: 50 }, 'Explore, close': { eye: [0.5, 0.5, -0.7], fov: 50 }, 'right before the lens': { eye: [0.2, 0.25, 0.2], fov: 50 } };
 
 test('BUG-230: the arc is a small white point in the picture, at every hour, level and process, also close to the lens', () => {
-  const ctx = setup(), out = [];
+  // (its light jumps by chance: looked at with the dice at their highest, their lowest and in the middle, not as they happen to fall. Left to chance the plate
+  // burnt out white at the top of a jump at night, and this said so 12 times in 100)
+  for (const dice of [0.99999, 0.5, 0]) {
+  const ctx = setup(), out = []; runInCtx(ctx, `Math.random = () => ${dice}`);
   for (const kind of ['tig', 'mig', 'stick']) for (const [view, v] of Object.entries(VIEWS)) for (const [hour, exposure] of [['day', 0.6], ['night', 1.1]]) for (const [level, hdr] of [['Low', false], ['Medium and High', true]]) {
     const r = runInCtx(ctx, `picture(${JSON.stringify({ kind, exposure, hdr, ...v })})`); out.push([kind, view, hour, level, r.white, r.wide]);
     assert.ok(r.white < (v.lens ? 1 : view === 'right before the lens' ? 6 : 2), `${kind}, ${view}, ${hour}, ${level}: ${r.white.toFixed(2)} % of the picture white`);
@@ -51,6 +54,7 @@ test('BUG-230: the arc is a small white point in the picture, at every hour, lev
     assert.ok(r.wide < (v.lens ? 9 : view === 'right before the lens' ? 42 : 17), `${kind}, ${view}, ${hour}, ${level}: white over ${r.wide.toFixed(1)} % of the height`);
   }
   assert.ok(out.some(o => o[4] > 0), 'and it is there: white somewhere');
+  }
 });
 
 test('BUG-230: his light is stronger in the picture at night, as the hall round it is, TIG steady, the others jump to be seen (BUG-333) and never flash', () => {

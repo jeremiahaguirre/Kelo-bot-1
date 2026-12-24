@@ -318,12 +318,43 @@ function vsPeopleNear(x, z, r, out) {
     }
 // For js/solid.js: all that has wheels, wings or a hull, as it stands at this step
 function vsMovingSolids(x, z, r) { const out = []; vsVehiclesNear(x, z, r, new Set(), out); return out; }
+// The faces of the rail bridge's abutments and its piers, for who is on the ground under it (js/railbridge.js railBridgeUnderObstacles). They are not
+// among the squares: the ground there is the road on top, and what stands below that is no thing in the way. The dump truck's side went 27 cm into
+// one on its way down Pass Road. The list, each with the height it reaches to
+const vsFaceList = { of: null, n: -1, list: [], cells: null };
+function vsFaces() {
+      const F = vsFaceList, W = typeof worldObstacles !== 'undefined' ? worldObstacles : null;
+      if (F.of === W && F.n === (W ? W.length : 0)) return F.list;
+      const list = (W || []).filter(o => o.under && o.hw !== undefined);
+      if (list.length !== F.list.length || list.some((o, i) => o !== F.list[i].o)) {
+        F.cells = null;
+        F.list = list.map(o => ({ o, x: o.x, z: o.z, ux: 1, uz: 0, hl: o.hw, hw: o.hd, r: Math.hypot(o.hw, o.hd), top: ((typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(o.x, o.z)) || 8) - 2 }));
+      }
+      F.of = W; F.n = W ? W.length : 0;
+      return F.list;
+    }
+// (the cells of the route grid at them: there the list of things counts even where something is drawn near, js/driving.js drvListed)
+function vsFaceCells() {
+      const L = vsFaces(); if (!L.length) return null;
+      if (vsFaceList.cells) return vsFaceList.cells;
+      const R = KELO_RADIUS + PATH_MARGIN, g = new Uint8Array(PATH_COLS * PATH_ROWS);
+      for (const f of L) for (let z = f.z - f.hw - 2; z <= f.z + f.hw + 2; z += PATH_CELL) for (let x = f.x - f.hl - 2; x <= f.x + f.hl + 2; x += PATH_CELL) {
+        const i = drvCell(x, z); if (i < 0) continue;
+        const X = PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL, Z = PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL;
+        if (Math.hypot(Math.max(0, Math.abs(X - f.x) - f.hl), Math.max(0, Math.abs(Z - f.z) - f.hw)) < R) g[i] = 1;
+      }
+      return (vsFaceList.cells = g);
+    }
 // How deep a body is in what is drawn there: { max, sum, at }. (A square's middle in a box counts, with half a square round it)
 const VS_EDGE = 0.1;
 function vsInDrawn(body, pad = 0) {
       const o = { max: 0, sum: 0, at: null };
       if (!vsReady()) return o;
       const E = VS_EDGE + pad;
+      for (const f of vsFaces()) for (const b of body) {
+        if (b.y0 > f.top || Math.abs(b.x - f.x) + Math.abs(b.z - f.z) > f.hl + f.hw + b.hl + b.hw + 2) continue;
+        const d = vsInto(b, f, E); if (d > 0) { o.sum += d; if (d > o.max) { o.max = d; o.at = [f.x, b.z]; } }
+      }
       let gx = Infinity, gz = Infinity, g = 0, ti = NaN, tj = NaN, T = null;
       for (const b of body) {
         const hl = b.hl + E, hw = b.hw + E, ax = Math.abs(b.ux), az = Math.abs(b.uz), ex = ax * hl + az * hw, ez = az * hl + ax * hw;
@@ -744,6 +775,11 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       const { boxes, D } = known || vsKnown(v);
       if (!D) return 0;
       const fx = Math.sin(h), fz = Math.cos(h), cx = size.cx || 0, L = size.len, half = size.half, n = Math.max(1, Math.round(L / (2 * half))), need = Math.hypot(L / n / 2, half) + VS_EDGE + 0.05;
+      const faces = vsFaces();
+      if (faces.length && typeof railBridgeColliderOnTop === 'function') for (const f of faces) {
+        if (Math.hypot(f.x - x, f.z - z) > f.r + L / 2 + Math.abs(cx) + half + 1 || railBridgeColliderOnTop(x, z)) continue;
+        for (const b of boxes && boxes.length ? boxes : [{ x: cx, z: 0, ux: 1, uz: 0, hl: L / 2, hw: half }]) if (vsInto({ x: x + fx * b.x - fz * b.z, z: z + fz * b.x + fx * b.z, ux: fx * b.ux - fz * b.uz, uz: fz * b.ux + fx * b.uz, hl: b.hl, hw: b.hw }, f, VS_EDGE + 0.05 + pad) > 0) return 1;
+      }
       let clear = need + PATH_CELL * 0.71 < VS_FAR;
       for (let q = 0; q < n && clear; q++) {
         const a = cx - L / 2 + L * (q + 0.5) / n, X = x + fx * a, Z = z + fz * a, i = drvCell(X, Z);

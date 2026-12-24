@@ -3,7 +3,7 @@ Follow GEMINI.md sections 3, 4 and 4.5.
 
 ## In it (one merge or patch each; trial/seventyninth b335b064 is NOT in it: check `git merge-base --is-ancestor b335b064 HEAD` stays false)
 vehicle-looks3 0d92856b (own files only), item-models15 88c6068e, airplane-trailer3 a8b6e555, skins4 c0514d37, factory-line12 89b0555a, machine-looks8 37682305, small-bugs5 2bd9919b (BUG-238 too), weld-look2 abeccfc8, trial/eightythird 9cdbb785.
-Looks update #2: main c7fcce53 (part 1, live), fix/skins5 33800b17. **Missing: fix/looks-start** (Looks start #1, the slow start), when the coordinator sends its sha.
+Looks update #2: main c7fcce53 (part 1, live), fix/skins5 33800b17. **Missing: fix/looks-start** (the slow start) and **fix/looks-tunnel** (the freeze in the tunnel to LA), when the coordinator sends both shas; both touch js/shaderwarm.js.
 
 ## Decided in the joins
 - Laser cutter: the board line's (973 x 765 mm, the maker's size) stays, dressed in sheet 6's look (tools/blender/workshop/smt_line.py laser()); machines/laser.glb and its pipe to the wall are out.
@@ -28,12 +28,12 @@ First picture, High, software drawing, a fresh browser each, 7 rounds: 234874d3 
 ## Looks update #2
 - The sheet: trial-eightyfifth/sheet-small-1.jpg and sheet-small-2.jpg (before = live c7fcce53). The snow pair is Medium. No pictures of: ice auger, snowman, the plate under the airplane trailer's sign.
 - Places looked at by day, High: town, Workshop 1 to 3, north 1 to 4, hall, LA street, farm meadow (no farm built on it).
-- Boats: 7 canoe trips on this build, 6 end; one came back "false", the canoe left out at (5.4, 26.2) (he was busy as the script began; cause not found). Rowboat and kayak 2 of 2.
-- skins5 joined: 913 nearest tests pass (skins, cabs, vehicles, machines, bundle), smoke 168 models, 0 page errors. Skins classic, ember, obsidian_star, nebula_violet in 12 of the new vehicles, live: 0.9 cm at most in anything, hands within 2.7 cm of Classic's.
+- Boats, BUG-474: not the game's. The canoe was left out when my script put him at the dock while he was busy; the live game does the same with it (2.2, 26.2). Sent off by his own legs, straight after wading through snow or reading at the NetNode: 3 of 3 end here, 3 of 3 on live.
+- skins5 joined: 913 nearest tests pass (skins, cabs, vehicles, machines, bundle), smoke 168 models, 0 page errors. Classic, ember, obsidian_star, nebula_violet live in 10 of the new vehicles: 0.9 cm at most in anything. Dragon, Black Hole, Lightning Bot, Phoenix looked at in pickup and helicopter: 0 cm, after one cure: the Dragon's horns stood 10 cm in the new helicopter's roof (they were hidden or not by 1 cm; js/skins.js skinUnderRoof, the margin is 0.09 now; 332 skin tests pass). scripts/skin-cabs.cjs takes the vehicles with ; between them.
 - scripts/solid-film.cjs drew a machine's far stand-in too (a second door on the parts washer): cured. fix-machine-looks8/washer-before-now.jpg still shows it.
 - Pictures: a machine on a Workshop floor is only drawn while somebody is on that floor: shopVisitStart('f1'), then svTravel({ floor: 1 to 3, north 11 to 14, x, z, yaw }). Both builds in the same camera mode (state.cameraMode): Follow keeps the roof on, Explore lifts it, so the light differs.
 
 ## OPEN 2
-- Join fix/looks-start; then npm run test:affected once, smoke, an old save made on the live main, touches of the parts the last joins reach.
+- Join fix/looks-start and fix/looks-tunnel; then npm run test:affected once (a shallow clone: give it --base <sha>, else it picks 0 tests and ends well), smoke, an old save made on the live main, touches of the parts the last joins reach.
 - Then the full gates, one run, by the coordinator.
 - Test chains: one worktree each, two in one spoil each other.

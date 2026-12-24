@@ -12,7 +12,7 @@ Rules: CLAUDE.md, GEMINI.md sections 3 to 5, skills kelo-test-gates and kelo-liv
 1. The square baler's way back (above). The bale wagon in its new place (52, 75.5): not played.
 2. Spray apple does not end. Its lanes lay on the tree rows, now they are the alleys (clear, orchard-exp.js), but tractor and sprayer turn as one rigid piece, 11 u from its middle to its tail, in a 5 m headland beside the ditch: 14,000 places looked at, no way in from the field's corner; one from (4.5, 98) heading north after 11,936. Ideas: the trailed sprayer follows on its drawbar instead of rigidly, or he takes every third alley. More than an hour in it.
 3. BUG-377 (js/rigplan.js, a machine stands 12 to 31 s while a turn is searched): not looked at. BUG-412, 436: not measured again.
-4. Land clearing (fix-farm-work6.md) and the farm's second year: not begun. Frame time against the trial, full gates: not run. Affected tests 640 of 640 before the last three changes in js/farm.js and js/farm2.js, the farm's own 88 after them.
+4. Land clearing (fix-farm-work6.md) and the farm's second year: not begun. Frame time against the trial, full gates: not run. Trial/eightyfourth 45d19cf8 is merged in: affected tests 641 of 642 there, the one (tests/farm-gate.test.js, it lacked the new function) put right and passed after; mow played once more on the merge: true, 558 s, no jump; smoke 0 page errors.
 ## Pitfalls
 - A play that calls farmHaulSupplies itself must hold him as the game does (state.isPracticing, farmBusy), or his free time or the game's own tick takes him.
 - The checker's search costs no game time; live 14,000 places are about 2.5 s of computing, spread over frames at 8 ms each.

@@ -272,7 +272,7 @@
     const top = hip.clone().addScaledVector(up, (KELO_SHOULDER.y - KELO_HIP_Y) * sc - 0.1), out = [['trunk', hip.clone().addScaledVector(up, 0.12), top, R_TRUNK]], he = keloHead.matrixWorld.elements, hu = V().set(he[4], he[5], he[6]).normalize(), h0 = w(keloHead); out.push(['head', h0.clone().addScaledVector(hu, 0.1), h0.clone().addScaledVector(hu, 0.2), 0.13]);
     for (const [L, K, F, A, E, H, s] of [[keloLeftLeg, keloLeftKnee, keloLeftFoot, keloLeftArm, keloLeftElbow, keloLeftHand, 'l'], [keloRightLeg, keloRightKnee, keloRightFoot, keloRightArm, keloRightElbow, keloRightHand, 'r']]) {
       const l = w(L), n = w(K), f = w(F), el = w(E), ha = w(H), d = KELO_IK.ankle - 0.035;
-      out.push(['thigh ' + s, l, n, R_THIGH], ['shin ' + s, n, f, R_SHIN], ['sole ' + s, F.localToWorld(V().set(0, -d, -0.05)), F.localToWorld(V().set(0, -d, 0.14)), 0.035], ['arm ' + s, w(A).lerp(el, 0.25), el, R_ARM], ['forearm ' + s, el, ha, R_ARM * 0.9], ['hand ' + s, ha, H.localToWorld(V().set(0, -KELO_PALM, 0)), 0.045]);
+      out.push(['thigh ' + s, l, n, R_THIGH], ['shin ' + s, n, f, R_SHIN], ['sole ' + s, F.localToWorld(V().set(0, -d, -0.05)), F.localToWorld(V().set(0, -d, 0.14)), 0.035], ['arm ' + s, w(A).lerp(el, 0.25), el, R_ARM], ['forearm ' + s, el, el.clone().lerp(ha, Math.max(0.1, 1 - R_ARM * 0.9 / el.distanceTo(ha))), R_ARM * 0.9]   /* (its round end stops at the wrist: beyond is his palm, measured as such) */, ['hand ' + s, ha, H.localToWorld(V().set(0, -KELO_PALM, 0)), 0.045]);
     }
     return out;
   };

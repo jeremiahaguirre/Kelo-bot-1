@@ -117,13 +117,17 @@ with on(house):
     seat(sx, sy, sz, 'seat', base=y0-sy, back=.62)
     for s in (-1, 1):
         z = sz + s*.37
-        with tag('console'): prism([(sx-.16, sy-.13), (sx+.26, sy-.13), (sx+.35, sy-.03), (sx+.35, sy+.17), (sx+.20, sy+.19), (sx-.16, sy+.19)], z-.075, z+.075, I, b=.016)
-        box(sx-.04, sx+.18, y0, sy-.12, z-.055, z+.055, D, 0); box(sx-.17, sx+.12, sy+.185, sy+.235, z-.058, z+.058, 'seat_passenger', .016)
+        # (the left one lifts up with its joystick, about its back end, to let him in: js/kelo-cab.js KELO_CAB_FOLD)
+        cn = empty('ctl_console_L', (sx-.12, sy, z), parent=house) if s < 0 else None
+        with (on(cn) if cn else at(0, 0, 0)), (at(-(sx-.12), -sy, -z) if cn else at(0, 0, 0)), tag('console'): prism([(sx-.16, sy-.13), (sx+.26, sy-.13), (sx+.35, sy-.03), (sx+.35, sy+.17), (sx+.20, sy+.19), (sx-.16, sy+.19)], z-.075, z+.075, I, b=.016)
+        with (on(cn) if cn else at(0, 0, 0)), (at(-(sx-.12), -sy, -z) if cn else at(0, 0, 0)): box(sx-.17, sx+.12, sy+.185, sy+.235, z-.058, z+.058, 'seat_passenger', .016)
+        box(sx-.04, sx+.18, y0, sy-.12, z-.055, z+.055, D, 0)
+        if cn: cl = cn
     def joy(m='bit_black'):
         lathe([(.038, -.012), (.032, .010), (.020, .018), (.024, .028), (.013, .042)], 'bit_black', 'y', seg=9, cap=False); cyl((0, -.03, 0), (0, .11, 0), .009, 'bit_steel', seg=6)
         prism([(-.021, .095), (.020, .095), (.026, .145), (.032, .178), (.008, .198), (-.022, .190), (-.027, .15)], -.019, .019, m, b=.007); box(0, .014, .191, .204, -.009, .009, 'lever_yellow', 0)
     for s, nm in ((-1, 'L'), (1, 'R')):
-        j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house)
+        j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house) if s > 0 else empty('ctl_joy_'+nm, (.39, .19, 0), parent=cl)
         with on(j): joy()
         empty('mark_joy_%s_grip' % nm, (0, .15, 0), parent=j)
     prism([(.68, y0), (.78, y0), (.76, y0+.22), (.73, y0+.24), (.67, y0+.24)], sz-.17, sz+.17, I, b=.012)

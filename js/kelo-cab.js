@@ -63,10 +63,21 @@ const KELO_CAB_IN = {
   screenplant: [{ hip: [2.05, 2.48, -1.25], foot: [2.05, 1.62, -1.23], turn: 0.3 }, { hip: [2.55, 2.48, -1.20], foot: [2.55, 1.62, -1.20], turn: 1 }],
   compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.24, 1.52, -0.32], foot: [-0.02, 0.725, -0.30], turn: 0.9 }],
   tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
-  excavator: [{ hip: [0.50, 1.44, -0.92], foot: [0.50, 0.94, -0.88], turn: 0.25 }, { hip: [0.40, 1.42, -0.63], foot: [0.44, 0.94, -0.63], turn: 0.95 }],
+  excavator: [{ hip: [0.36, 1.44, -0.92], foot: [0.36, 0.94, -0.90], turn: 0.25 }, { hip: [0.30, 1.42, -0.63], foot: [0.36, 0.94, -0.63], turn: 0.95 }],
   dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.55, 2.08, -0.10], foot: [-0.42, 1.56, -0.16], turn: 0.9 }],
-  paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.16, 2.20, -0.80], foot: [-1.02, 1.55, -0.80], turn: 0.95 }]
+  paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.13, 2.20, -0.80], foot: [-1.00, 1.55, -0.80], turn: 0.95 }]
 };
+// What folds out of his way on the real machine: the paver's steering column tilts over its console, the excavator's left arm rest lifts up with its
+// joystick. It stands folded while nobody sits there; seated he pulls it to him with his hands on its grips, and before he gets up he puts it away
+// again. (at: where it turns, metres in the control's own frame; turn: how far, rad about across the machine; share: the part of the climb it takes)
+const KELO_CAB_FOLD = {
+  paver: { ctl: 'steering', at: [0.2, 0, 0], turn: -1.4, share: 0.16 },
+  excavator: { ctl: 'console_L', at: [0, 0, 0], turn: 0.75, share: 0.16 }
+};
+function keloCabFoldSet(C, k) { if (!C || !C.fold || C.fold.k === k) return; C.fold.k = k; C.fold.pivot.rotation.z = C.fold.turn * k; C.fold.pivot.updateMatrixWorld(true); }
+// The climb's own way, with the folding's share of the time taken off its end (in) or its start (out)
+function keloCabFoldIn(C, u) { if (!C.fold) return u; const s = C.fold.share; keloCabFoldSet(C, 1 - smoothstep(Math.max(0, (u - 1 + s) / s))); return Math.min(1, u / (1 - s)); }
+function keloCabFoldOut(C, u) { if (!C || !C.fold) return u; const s = C.fold.share; keloCabFoldSet(C, smoothstep(Math.min(1, u / s))); return Math.max(0, (u - s) / (1 - s)); }
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
 const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
 // The point of the bar a..b (world) nearest his shoulder on side s
@@ -268,6 +279,11 @@ function keloCabOf(m) {
       C.ins = C.basket || C.straddle ? [] : (KELO_CAB_IN[drawn] || []).map(p => ({ root: new THREE.Vector3(...p.hip).multiplyScalar(1.6).add(_kcbV.set(0, -KELO_LEG_Y, 0)), foot: new THREE.Vector3(...p.foot).multiplyScalar(1.6), turn: p.turn }));
       C.near = Boolean(C.basket || C.straddle) || KELO_STEP_NEAR.has(drawn);
       keloCabSlideSeat(C);
+      const fd = KELO_CAB_FOLD[drawn], fc = fd && ctl[fd.ctl];
+      if (fc) {   // (round a point of its own: the control's own turning goes on inside it)
+        const pv = new THREE.Object3D(); pv.name = 'keloCab:fold'; fc.parent.add(pv); pv.position.set(...fd.at).multiplyScalar(1.6).applyQuaternion(fc.userData.restQuaternion || fc.quaternion).add(fc.position); pv.updateMatrixWorld(true); pv.attach(fc);
+        C.fold = { pivot: pv, turn: fd.turn, share: fd.share, k: 0 }; if (state.riding === null || typeof vehicleMeshes === 'undefined' || vehicleMeshes[state.riding] !== m) keloCabFoldSet(C, 1);
+      }
       m.userData.keloCab = C;
       return C;
     }
@@ -426,6 +442,7 @@ function keloCabInsideKeys(n, m, out) {
     }
 // How far he has turned at u: from one of the points' own turn to the next
 function keloCabInsideTurn(ts, ks, u) { let i = 0; while (i < ks.length - 2 && u > ks[i + 1]) i++; return ts[i] + (ts[i + 1] - ts[i]) * smoothstep((u - ks[i]) / Math.max(1e-6, ks[i + 1] - ks[i])); }
+const KELO_FOLD_S = 0.7;   // s for the folding
 const KELO_IN_STEP = 0.55;   // s more for each step inside
 function keloCabInKeys(n, over, m = 0) {
       if (m) return keloCabInsideKeys(n, m, false);
@@ -492,7 +509,7 @@ function keloCabPace(pts, ks, u, sp0, dur, add = 0, max = KELO_CLIMB_PACE, cab =
       }
       return v > max ? sp0 * max / v : sp0;
     }
-function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2) + KELO_IN_STEP * C.ins.length; }
+function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2) + KELO_IN_STEP * C.ins.length + (C.fold ? KELO_FOLD_S : 0); }
 
 // Where each palm was shown last frame, in his own frame: read from the world matrices the last frame drew
 // (before anything this frame moves him or poses him), for a climb's hands to start from
@@ -554,7 +571,7 @@ if (typeof updateVehicles === 'function') {
           // Both together threw him 3 u back, through the mixer he had just got out of, BUG-482)
           if (late && keloClip.root && keloClip.root.O) { keloClip.root.O.set(0, 0, 0); keloClip.root.ty = 0; }
         }
-        const u = Math.min(1, cur.t / cur.clip.d);
+        const u0 = Math.min(1, cur.t / cur.clip.d), u = keloCabFoldIn(C, u0);
         C.inPts = [C.inFrom, ...stepPts(), ...C.ins.map(p => p.root.clone()), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];
         const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C), C.ins.length);
         cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d, 0, KELO_CLIMB_PACE, !C.near || C.ins.length > 0);
@@ -564,7 +581,7 @@ if (typeof updateVehicles === 'function') {
         const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : C.basket ? smoothstep((u - 0.8) / 0.18) : C.ins.length ? keloCabInsideTurn([0, ...C.steps.map(() => 0), ...C.ins.map(p => p.turn), 1], inKeys, u) : smoothstep((u - 0.55) / 0.4);
         yawOff = sideOff * (1 - turn) + C.turnFrom * (1 - smoothstep(u / 0.2));
         C.climbU = u;
-      } else { C.inCur = null; C.climbU = 1; }
+      } else { C.inCur = null; C.climbU = 1; keloCabFoldSet(C, 0); }
       // the hip joints (in his frame) go on the point: the point is his root raised by his hip height in the model
       // frame, and his root hangs below it along his own (tilted) up. (Lowered in the model frame and then corrected
       // for his own tilt, a banked or pitched vehicle counted its tilt twice: 27 cm off at 0.3 rad of bank.)
@@ -596,7 +613,7 @@ if (typeof updateVehicles === 'function') {
         over: C.straddle ? W(keloCabOverRoot(C, new THREE.Vector3())) : null,
         // (a basket: the points at its rim the way out (inside, astride, outside); the wall's face and the rim's top, world)
         near: C.near, rim: C.basket ? keloCabRimPts(C).reverse().map(W) : null, rimFeet: C.basket ? keloCabRimFeet(C).reverse().map(f => ({ L: W(f.L), R: W(f.R) })) : null, wall: C.basket ? keloCabWallOf(C, {}) : null,
-        seatYaw, faceYaw, door: C.door, side: C.side, at: t
+        seatYaw, faceYaw, door: C.door, side: C.side, at: t, id: state.riding, fold: Boolean(C.fold)
       };
     };
 }
@@ -763,14 +780,15 @@ if (typeof keloClipRoot === 'function') {
         if (keloCab.out) { keloCab.out = null; keloCab.last = null; if (keloReach.fn === keloCabGrabOut) keloReach.fn = null; }
         return;
       }
-      out.sp = out.clip.d / ((L.rim ? KELO_BASKET.outDur : KELO_CAB.outDur) + KELO_CAB.perStep * Math.max(0, L.steps.length - 2) + KELO_IN_STEP * L.ins.length);
+      out.sp = out.clip.d / ((L.rim ? KELO_BASKET.outDur : KELO_CAB.outDur) + KELO_CAB.perStep * Math.max(0, L.steps.length - 2) + KELO_IN_STEP * L.ins.length + (L.fold ? KELO_FOLD_S : 0));
       let first = false;
       if (!keloCab.out || keloCab.out.cur !== out) {
         keloCab.out = { cur: out, u: 0 };
         keloReach.fn = keloCabGrabOut; keloReach.until = Date.now() + 60000;
         first = true;
       }
-      const u = Math.min(1, out.t / out.clip.d);
+      const C = L.fold && typeof vehicleMeshes !== 'undefined' ? keloCabOf(vehicleMeshes[L.id]) : null, u = keloCabFoldOut(C, Math.min(1, out.t / out.clip.d));
+      keloCab.out.fold = C && u <= 0 ? C : null;
       keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...(L.rim || []), ...L.ins.map(p => p.root), ...L.steps.slice().reverse(), pre.clone()];
       const outKeys = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over), L.ins.length);
       const c = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.dir === 'out' ? vehClimb : null;
@@ -796,6 +814,7 @@ function keloCabGrabOut() {
       const L = keloCab.last, O = keloCab.out;
       if (!(L && L.grab && O)) return null;
       const s = L.door || (L.side > 0 ? 'l' : 'r'), u = O.u || 0;
+      if (O.fold) { for (const h of ['l', 'r']) _kcbGrabOut[h] = O.fold.hand[h] ? O.fold.hand[h].getWorldPosition(_kcbH[h]) : null; return _kcbGrabOut; }   // (he puts it away with his hands on its grips)
       if (L.bar2) {   // (a rail on each side: a hand on each as long as it is in reach, then to where the arm hangs)
         O.rail = O.rail || { l: { arc: [{}, {}] }, r: { arc: [{}, {}] } };
         for (const h of ['l', 'r']) {

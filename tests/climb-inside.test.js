@@ -54,4 +54,12 @@ describe('steps inside a cab', () => {
     for (const n of ['steeringWheel', 'mark_hpoint', 'mark_floor_heel', 'mark_grab_L', 'mark_pedal_clutch', 'mark_pedal_throttle', 'hitch', 'wheel_FL', 'wheel_FR', 'wheel_RR']) assert.ok(node(g, n), n);
     assert.match(src('js/vehicleglb.js'), /fn: 'farm2CompactModel', file: 'compact\.glb'/);
   });
+  it('the paver\'s column and the excavator\'s left arm rest fold out of his way: his trunk passes clear of the column and his legs of the travel levers', () => {
+    const F = new Function(take(/const KELO_CAB_FOLD = \{[\s\S]*?\n\};/) + 'return KELO_CAB_FOLD;')(), rot = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+    // (the rim's nearest point to him, the wheel in its own y-z plane, 0.178 m: tilted round its foot)
+    const p = glb('paver'), w = node(p, 'ctl_steering'), a0 = 2 * Math.atan2(w.rotation[2], w.rotation[3]), foot = rot(...F.paver.at, a0), near = t => { const c = rot(-foot[0], -foot[1], t), r = rot(0, 0.178, a0 + t); return w.translation[0] + foot[0] + c[0] - Math.abs(r[0]); };
+    const front = T.KELO_CAB_IN.paver[1].hip[0] + 0.18 / 1.6; assert.ok(near(0) < front, 'upright it is in his way: ' + near(0)); assert.ok(near(F.paver.turn) > front + 0.05, `folded ${near(F.paver.turn)}, his front ${front}`);
+    const e = glb('excavator'), c = node(e, 'ctl_console_L'), j = e.nodes.indexOf(node(e, 'ctl_joy_L')), lv = node(e, 'ctl_travel_L').translation[0]; assert.ok(c && c.children.includes(j), 'the joystick goes with the arm rest');
+    for (const q of T.KELO_CAB_IN.excavator) assert.ok(lv - 0.085 - (q.hip[0] + 0.18 / 1.6) > 0.03, 'clear of the levers');
+  });
 });

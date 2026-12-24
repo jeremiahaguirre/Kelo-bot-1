@@ -17,6 +17,10 @@ Rules: CLAUDE.md, GEMINI.md sections 3 to 5, .claude/plans/farm-inside.md on mai
 - Old save: every probe loads the built save of fix-farm-work5 with 0 page errors; a save made on today's main was not tried. An open request with the old bedding name was not tried either.
 - solid-check.cjs, all-jobs.cjs '^farm'.
 ## Next
+0. From the cattle's machine (fix/cattle f2d0686, .claude/handoffs/fix-cattle.md; message of 2026-12-24 12:08, read after the work above, nothing of it done or checked here), for the new real-size Jersey:
+   - FARM_BARN.feed 4.4 -> 3.25 m (she eats 1 m short of the headlocks), each cow at the nearest headlock opening: z 10.795, 10.085, 9.375, 8.665, 7.955, 7.045, 6.335, 5.625, 4.915, 4.205.
+   - The stalls' neck rail cuts a standing cow's neck (rail 1.03 m over the bed, neck 1.16): rail up to about 1.5 m over the slab (tools/blender/farm/stalls.py), or she stands 0.3 m further back.
+   - The stall bed in farmInFloor 0.24 -> 0.29 m, the same number as theirs. Then cattle-ways.cjs on both sites and tests/farm-barn-*.test.js again.
 1. Point 4, not begun, only read: farmBuildingObstacles (js/farm.js) puts the barn in as one box; walking, driving and the camera all read worldObstacles. Machines must stay out (else they drive through as a short cut), he must get in. js/solid.js already stops him at every drawn face. farm2Beside brings a sick cow out to the pen because he cannot go in: do it at her stall.
 2. Then point 5: coop, farmhouse, pump house, machine shed and workshop corner, milk house, packing shed, hay shed, each with a sheet. On the west site ask for each which way it faces (farmTurned).
 ## Commands (N = .claude/handoffs/fix-farm-inside; S=<scratch with farm.json>, given on the same line; apt-get install python3-numpy)

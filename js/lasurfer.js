@@ -544,7 +544,7 @@ async function laSurferWhiteWater(n) {
       });
       if (id === null) return '';
       const lead = () => { const v = laSurferWave(id); return v ? v.D - laSurfQ(S.s, S.d) : -9; };
-      state.moodTitle = 'Paddling for the white water'; state.speechBubble = n ? 'Now standing up!' : 'Here it comes!'; S.view = 'ride';
+      state.moodTitle = 'Paddling for the white water'; state.speechBubble = n ? 'Now standing up!' : 'Here it comes!'; S.view = 'white';
       await laSurferDo(dt => { turn(aim, 1.7, dt); const near = lead() < 9; S.v += ((near ? 2.8 : 0.3) - S.v) * Math.min(1, dt * 1.6); go(dt); Object.assign(S.pose, laSurfLiePose); laSurferStroke(dt, near ? 1 : 0.3); return lead() < 2.6; });
       if (lead() < -1) return 'missed';
       // it has him: just before it until it has run out
@@ -629,6 +629,7 @@ function laSurferView() {
       if (!S.on || laTrip.phase === 'home') return null;
       const v = _laSurfV;
       if (S.view === 'ride') { v.yaw = laSurferYaw(0.45, -0.9); v.dist = 9.6; v.pitch = 0.02; }
+      else if (S.view === 'white') { v.yaw = laSurferYaw(0.6, -0.8); v.dist = 10.5; v.pitch = 0.2; }   // (from the shore, a little from above: the wave behind him is no higher than he is)
       else { v.yaw = S.yaw + Math.PI - 0.7; v.dist = 8; v.pitch = 0.3; }
       return v;
     }

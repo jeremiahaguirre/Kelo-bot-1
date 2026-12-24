@@ -88,6 +88,20 @@ describe('LA surf', () => {
     for (let n = 100; n < 400; n++) { const gap = run('laSurfTime')(n + 1) - run('laSurfTime')(n); assert.ok(gap > 8 && gap < 11.2); }
   });
 
+  it('while he is out on a board the calm between two sets is two small waves long, and no wave already seen changes', () => {
+    run('laSurfNow.day = 2; laSurfNow.heights.clear(); laSurfNow.skip = 0; laSurfNow.keen = false'); const H = run('laSurfHeight'), before = [7000, 7001, 7002].map(n => H(n));
+    run('laSurfNow.keen = true'); let calm = 0, most = 0, big = 0; for (let n = 7003; n < 7035; n++) { const h = H(n) / 2; if (h < 0.6) most = Math.max(most, ++calm); else { calm = 0; big++; } }
+    run('laSurfNow.keen = false'); assert.ok(most <= 3 && big > 18, `${most} small ones on end, ${big} big ones of 32`); assert.deepEqual([7000, 7001, 7002].map(n => H(n)), before);
+    run('laSurfNow.skip = 0; laSurfNow.heights.clear(); laSurfNow.day = laDay');
+  });
+
+  it('the foam of a track that comes round close to itself has no straight cut edge', () => {
+    run('laSurfStep(1000, 1); laSurfMarkOn()'); const M = run('laSurfMark'), at = run('laSurfMarkAt');
+    [[20, 70, 0], [16, 70, 0], [16, 72, 0.9], [20, 72, 0.9]].forEach(([s, q, f], i) => Object.assign(M.legs[i], { s, q, w: 0.9, h: 0.1, f })); M.n = 4; M.box = [0, 40, 50, 90];
+    let jump = 0; for (let q = 69; q < 73; q += 0.01) jump = Math.max(jump, Math.abs(at(19, q + 0.01, {}).foam - at(19, q, {}).foam));
+    run('laSurfMarkOff()'); assert.ok(jump < 0.03, `${jump} from one place to the next, 1 cm on`);
+  });
+
   it('is one place: flat at the edges of its patch, at the pier, at the groin and out where the boats sail', () => {
     const step = run('laSurfStep'), at = run('laSurfAt'), XZ = run('laSurfXZ'), S = run('LA_SURF');
     for (let t = 1000; t < 1110; t += 3.7) {

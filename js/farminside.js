@@ -156,6 +156,21 @@ function farmBalesBuild(sc) {
       }
     }
 
+// The finished barn's timber frame, loft and inner boards: a group of their own, drawn with the inside only (from the yard they were half its triangles,
+// and all of them drawn again for the shadows, behind closed walls)
+function farmInSplit(g) {
+      if (!g.userData.glb || g.userData.inner) return;
+      const inner = new THREE.Group(); inner.name = 'farmInside:frame'; inner.userData.inner = true;
+      g.children.slice().forEach(o => { if (o.isMesh && (/^(frame__|walls__a_girts)/.test(o.userData.piece || '') || (/^walls__/.test(o.userData.piece || '') && o.userData.boards))) { delete o.userData.piece; delete o.userData.glb; delete o.userData.boards; delete o.userData.shade; inner.add(o); } });
+      g.traverse(o => { if (o.isMesh && o.userData.shade) { farmInShade.add(o.material); delete o.userData.shade; } });
+      farmJoin(inner); g.add(inner); g.userData.inner = inner;
+    }
+// The walls, the roof and the door leaves throw the barn's shadow; hinges, tracks, trim, panes and the frame inside threw theirs into it, each one more draw
+const farmInShade = new Set();
+function farmInShadows(g) { if (g.userData.inner) g.traverse(o => { if (o.isMesh) { o.castShadow = farmInShade.has(o.material); o.userData.castLocked = true; } }); }
+// Shown or not; hidden it is still in his way (js/solid.js)
+function farmInShow(o, on) { if (o && (o.visible !== on || o.userData.solidKept === on)) { o.visible = on; o.userData.solidKept = !on; } }
+
 // --- Drawn only when it can be seen ---------------------------------------------------------------------------------
 function farmInBuild() {
       const b = farmState().buildings.barn, shell = farmBuildingMeshes.barn;
@@ -192,8 +207,8 @@ function farmInsideFrame(now) {
         const a = -s * D[k] * FARM_IN.swing, hx = s * 2.55 * FARM_U, hz = -0.12 * FARM_U, c = Math.cos(a), n = Math.sin(a); pens[k].rotation.y = a; pens[k].position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz));
       }
       const show = out < (open ? FARM_IN.seeOpen : FARM_IN.see);
-      if (I.group && I.group.visible !== show) I.group.visible = show;
-      if (st && st.userData.glb && st.visible !== show && (farmState().buildings.stalls || {}).stage === 'done') st.visible = show;
+      farmInShow(I.group, show); farmInShow(shell.userData.inner, show);
+      if (st && st.userData.glb && (farmState().buildings.stalls || {}).stage === 'done') farmInShow(st, show);
       // the lamps: on while somebody is in there, and from dusk while the doors are open or he is by
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = Boolean(I.group) && (inside || (show && (open || dark > 0.25)));
       if (!I.lamp) {

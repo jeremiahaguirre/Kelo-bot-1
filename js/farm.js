@@ -758,7 +758,7 @@ function farmRenderBuildings() {
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn') farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
       });
       farmBuildingObstacles();
     }

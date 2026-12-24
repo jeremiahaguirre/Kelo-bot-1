@@ -625,7 +625,7 @@ function farmBuildingFromGlb(key, scene) {
           if (!o.isMesh) return;
           const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material));   // (its own copy: joining the finished building disposes it)
           c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U);
-          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true;
+          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true; if (/^pine\.boards/.test(o.material.name)) c.userData.boards = true; if (/^(paintedwood\.(red|leaf)|own\.roof)$/.test(o.material.name)) c.userData.shade = true;
           if (door) { door.add(c); return; }
           stages[m[1]].push(c); g.add(c);
         });

@@ -455,9 +455,10 @@ function maintTowSpot(v, tow, service) {
         // (with LA the railway bridge's ramp runs 5 u before the hall's doors: on the yard's street then. The spot lay inside the ramp, and the
         // tow set off 518 u round by the bridge for it and never came, BUG-480)
         const la = typeof laExpansionOn === 'function' && laExpansionOn();
-        // (before the drive-through's neighbour, bay 2: the tow truck stands 14 u further on, and the street ends past bay 4)
-        const at = la ? bays.find(x => x.key === 'g2') || b : b;
-        if (at && at.front) return { x: at.front.x, z: at.front.z + (la ? 0 : Math.max(2.0, lead - 3.0)), name: 'the garage hall' };
+        // (at the street's far end, in the mouth of the way down the hall's east side: the tow truck goes on through there and round behind the
+        // hall. Left in the street it stood boxed in at the dead end, and before the bay the machine has to get into)
+        if (la && typeof GARAGE_HALL !== 'undefined') return { x: GARAGE_HALL.x + GARAGE_HALL.w / 2 + 6, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 4, h: Math.PI, name: 'the garage hall' };
+        if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
         return { x: WORKSHOP_SITE.x + WS_DOORS.vehicle.x, z: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + Math.max(5.5, lead + 1.5), name: 'the Workshop' };
@@ -817,9 +818,9 @@ function maintTowRig(T, to) {
       if (typeof rigPlanTo !== 'function' || typeof drvSize !== 'function') return undefined;
       const load = maintTowLoad(T), vb = parkBody(T.v, vehicleMeshes[T.v.id]);
       const on = load.hinge + (T.rear ? vb.len / 2 - vb.cx : vb.len / 2 + vb.cx), goals = [];
-      // (along the yard's street first, then askew)
-      for (const [h, cost] of [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
-        for (const run of [14, 9]) goals.push({ x: to.x + Math.sin(h) * on, z: to.z + Math.cos(h) * on, h, run, cost: cost + (14 - run) });
+      // (along the yard's street first, then askew; a place with one way on, only that way)
+      for (const [h, cost] of Number.isFinite(to.h) ? [[to.h, 0]] : [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
+        for (const run of [14, 9]) for (const [dx, dz] of Number.isFinite(to.h) ? [[0, 0], [1.5, 0], [-1.5, 0], [0, -3], [1.5, -3], [-1.5, -3]] : [[0, 0]]) goals.push({ x: to.x + dx + Math.sin(h) * on, z: to.z + dz + Math.cos(h) * on, h, run, cost: cost + (14 - run) + Math.abs(dx) + Math.abs(dz) });
       // (seated: what he walks round at the wheel-lift stands till he is in the cab. Taken away once it was lifted, his way
       // to the door went through between truck and pickup, where the drawn arm held him, and the tow was given up)
       return { rig: { goals, load, join: true, whole: from => maintTowWhole(T, to, goals, load, from), seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
@@ -845,6 +846,7 @@ async function maintTowWhole(T, to, goals, load, from) {
       for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
         if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
         const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));
+        maintNote('tow-whole', { at: [start.x, start.z, start.h, l].map(q => +q.toFixed(2)), to: [g.x, g.z].map(q => +q.toFixed(1)), n: way.length });
         if (way.length) return [{ ...start }, ...way.dense].map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }));
       }
       return null;

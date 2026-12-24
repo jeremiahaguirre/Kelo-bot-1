@@ -63,6 +63,18 @@ describe('steady lamps while playing', () => {
     la.run('lamp(1); steadyLightsFrame(camera); var laTrip = { building: false, warming: true }; var in_ = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera, true);');
     assert.deepEqual([la.run('steadyLights.want.point'), la.run('alight(in_)')], [5, 3]);
   });
+  it('BUG-164: in the tunnel nothing is prepared beside the trip, not for no lamps and not for the count without the train\'s', () => {
+    for (const dark of [true, false]) {
+      const g = game();
+      g.run(`lamp(1); steadyLightsFrame(camera); shaderWarmFrame(1e4); compiledFor.length = 0; var laTrip = { building: false, warming: false, dark: ${dark} };
+        for (let i = 0; i < 3; i++) scene.add(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial()));
+        for (let i = 0; i < 20; i++) shaderWarmFrame(2e4 + i * 1e3);
+        var laCam = new THREE.PerspectiveCamera(); laCam.layers.set(5); lamp(1).layers.set(5); steadyLightsFrame(laCam, true); lamp(1).layers.set(5); lamp(1).layers.set(5); steadyLightsFrame(laCam, true);`);
+      assert.equal(g.run('compiledFor.length > 0'), !dark, 'the everyday preparing');
+      assert.equal(g.run('steadyLights.goal === null'), dark, 'the count grows at once in the dark, over frames in the light');
+      if (dark) assert.ok(g.run('steadyLights.want.point') >= 3);
+    }
+  });
   it('home and Los Angeles each have their own count, and the stand-ins fill both', () => {
     const g = game();
     g.run('var a = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera); var laCam = new THREE.PerspectiveCamera(); laCam.layers.set(5);');

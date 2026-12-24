@@ -62,7 +62,7 @@ describe('what real vehicles have', () => {
     const nose = n === 'pickup' ? 2.7 : 2.2; for (let x = 1.45; x < nose; x += .0713) for (const s of [1, -1]) { let was = high(x, .003 * s); for (let z = .053; z < .8; z += .05) { const y = high(x, z * s); if (y < 0) break; assert.ok(y <= was + .004, `at x ${x.toFixed(2)}, z ${(z * s).toFixed(2)} it rises ${((y - was) * 100).toFixed(1)} cm`); was = y; } }
   });
   it('no maker\'s name or model number is written on a vehicle: KELO, or what the thing is', () => {
-    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|OVERSIZE LOAD|WING|56V|1033|33  OCEAN PARK|PACIFIC AUTO|KUBER ?)$/, bad = [];
+    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|RECOVERY|OVERSIZE LOAD|WING|56V|1033|33  OCEAN PARK|PACIFIC AUTO|KUBER ?)$/, bad = [];
     for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(ROOT, 'tools/blender', d)).filter(f => f.endsWith('.py'))) for (const m of fs.readFileSync(path.join(ROOT, 'tools/blender', d, f), 'utf8').matchAll(/\b(?:text|plate_on)\((?:[^'()\n]|\([^()\n]*\))*'([^']+)'/g)) if (!/^[a-z-]/.test(m[1]) && !OK.test(m[1])) bad.push(`${f}: ${m[1]}`);
     assert.deepEqual(bad, []);
   });

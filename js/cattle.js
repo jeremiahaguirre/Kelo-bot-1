@@ -152,9 +152,9 @@ const cattleReach = (K, a) => 1 + K.reach * cattleSs(-a, 0.7, 1.5);   // (the sh
 const cattleCrest = a => 0.24 * cattleSs(-a, 0.1, 1.1);   // (the neck held out straight as it goes down)
 const cattleHeadFor = (a, tuck = 0) => (a < 0 ? Math.max(-0.52, a * 0.34) : a * 0.5) - tuck;   // (the nose comes down with the neck, the face near upright at the grass)
 function cattleRig(kind, x) {   // from the file's own bones
-      const form = (y, leg, H, k = 0, s = 0.032 * leg) => ({ rest: y.rest, toeF: y.toe.F, toeH: y.toe.H, tailEnd: [...y.tailEnd, 0], muzzle: y.muzzle, eye: y.eye, low: y.low + 0.005, toe: 0.05 * leg, shin: s, knee: 0.045 * leg + k, hock: 0.057 * leg, standH: H[0], stallH: H[1], lieH: H[2] });
+      const form = (y, leg, H, k = 0, s = 0.032 * leg) => ({ rest: y.rest, toeF: y.toe.F, toeH: y.toe.H, tailEnd: [...y.tailEnd, 0], muzzle: y.muzzle, eye: y.eye, low: y.low + 0.005, wide: H[3], lay: H[4], toe: 0.05 * leg, shin: s, knee: 0.045 * leg + k, hock: 0.057 * leg, standH: H[0], stallH: H[1], lieH: H[2] });
       const beef = kind === 'beef';
-      return cattleAge({ kind, old: form(x, beef ? 1.24 : 1.02, beef ? [0.95, 0.62, 0.62] : [0.97, 0.62, 0.62]), young: form(x.calf, beef ? 1.42 : 1.22, beef ? [1.20, 0.90, 0.82] : [1.13, 0.85, 0.78], beef ? 0.020 : 0.012, beef ? 0.056 : 0.046), sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: beef ? 0 : 0.09, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], curl: 0.55, reach: beef ? 0.12 : 0, liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 }, 0);
+      return cattleAge({ kind, old: form(x, beef ? 1.24 : 1.02, beef ? [0.95, 0.62, 0.62, 0.365, 0.42] : [0.97, 0.62, 0.62, 0.297, 0.36]), young: form(x.calf, beef ? 1.42 : 1.22, beef ? [1.20, 0.90, 0.82, 0.245, 0.26] : [1.13, 0.85, 0.78, 0.20, 0.20], beef ? 0.020 : 0.012, beef ? 0.056 : 0.046), sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: beef ? 0 : 0.09, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], curl: 0.55, reach: beef ? 0.12 : 0, liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 }, 0);
     }
 
 // --- How one of them moves: carried from frame to frame ---------------------------------------------------------------
@@ -165,6 +165,30 @@ function cattleNew(s, K) {
     }
 function cattleSeed(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; }
 const cattleCalfness = sc => Math.max(0, Math.min(1, (1 - sc) / 0.52));
+// Up the trailer's step and along its floor to her place (js/farmhaul.js sets s.berth), at a walk; the distance she came on
+function cattleBoard(s, dt) {
+      const B = s.berth, dx = B.x - s.x, dz = B.z - s.z, d = Math.hypot(dx, dz), y0 = getAnalyticalGroundHeight(s.x, s.z), k = Math.min(d, 0.8 * FARM_U * dt); if (s.deck == null) s.deck = y0;
+      const want = d > 0.4 ? Math.atan2(-dz, dx) : B.h; let dh = want - s.h; while (dh > Math.PI) dh -= 6.2832; while (dh < -Math.PI) dh += 6.2832; s.h += Math.sign(dh) * Math.min(Math.abs(dh), 1.6 * dt); s.g *= Math.max(0, 1 - dt * 3);
+      s.deck += Math.max(-1, Math.min(1, (B.y - s.deck) / (0.5 * FARM_U * dt || 1))) * 0.5 * FARM_U * dt; s.mode = 'stand';
+      if (Math.abs(dh) < 0.8 && k > 0) { s.x += dx / d * k; s.z += dz / d * k; }
+      if (d < 0.02 && Math.abs(dh) < 0.02 && Math.abs(B.y - s.deck) < 0.02) { s.in = 1; s.h = B.h; s.deck = B.y; } return k;
+    }
+// Thirsty: from her stall to the waterer in the cross-over (its two ball holes 8.35 m out, z 1.9 -+ 0.31, water 0.64 m up: tools/blender/farm/stalls.py),
+// a grown one in the calving pen to its bowl; then home. True: she is seen to. One at a hole at a time
+const CATTLE_WATER = { x: 8.35, z: [1.59, 2.21], h: 0.665, penX: 8.55, penZ: -1.0, penH: 0.775, reach: { dairy: 1.24, beef: 1.20 } };
+function cattleDrink(s, night) {
+      const q = s.stall, W = CATTLE_WATER; if (!cattle.ready || !q || s.kind === 'hen') return false;
+      if (s.thirst) {   // she is there, or has drunk
+        if (!s.drinking) { s.drinking = (q.pen ? W.penH : W.h) / s.sc; s.mode = 'stand'; s.t = 14 + Math.random() * 14; return true; }
+        s.drinking = 0; s.thirst = null; if (q.pen) { s.path = [farmBarnPt(q.side * 6.6, W.penZ, true), farmBarnPt(q.side * q.x, q.z)]; }
+        else s.path = [farmBarnPt(q.side * FARM_BARN.alley, W.z[q.n >> 1 & 1], true), farmBarnPt(q.side * FARM_BARN.alley, q.z), farmBarnPt(q.side * FARM_BARN.stall, q.z)];
+        s.pi = 0; s.mode = 'walk'; return true;
+      }
+      if (s.feeding || s.lie > 0.1 || s.sc < 0.75 || Math.random() > (night ? 0.05 : 0.18)) return false;
+      const hole = q.pen ? 'pen' + q.side : q.side + ':' + (q.n >> 1 & 1); for (const o of farm2V.big || []) if (o !== s && o.thirst === hole) return false;
+      s.thirst = hole; const r = W.reach[s.kind] * s.sc, z = q.pen ? W.penZ : W.z[q.n >> 1 & 1];
+      s.path = q.pen ? [farmBarnPt(q.side * 6.4, z), farmBarnPt(q.side * (W.penX - r), z)] : [farmBarnPt(q.side * FARM_BARN.alley, q.z, true), farmBarnPt(q.side * FARM_BARN.alley, z), farmBarnPt(q.side * (W.x - r), z)]; s.pi = 0; s.mode = 'walk'; return true;
+    }
 // Where each hoof stands when she stands square, in the world
 function cattleHome(r, s, i, o) {
       const K = cattleAge(r.K, cattleCalfness(s.sc)), T = i < 2 ? K.toeF : K.toeH, L = FARM_U * s.sc, x = T[0] * L, z = T[2] * (i & 1 ? 1 : -1) * L, a = Math.cos(s.h), n = Math.sin(s.h);
@@ -201,12 +225,20 @@ function cattleStride(r, s, dx, dz, dh, dt) {
           }
         }
     }
+// Dead: on her right side, half her width off the ground, legs, neck and tail let down onto it. r.fall 0..1 is how far she has gone over
+function cattleFallen(r, s, dt, c, M) {
+      const K = cattleAge(r.K, c), q = r.q, k = r.fall = r.fall == null ? 1 : Math.min(1, r.fall + dt / 1.6), e = k * k * (3 - 2 * k), w = K.wide; q.calf = c; q.udder = s.ref && s.ref.calf ? 0.3 + 0.7 * c : 1;
+      q.lie = s.lie * (1 - e); q.sway = q.heave = q.roll = q.pitch = q.bend = q.breath = q.jaw = q.jawSide = q.tuck = 0; q.curl = 0;
+      for (let i = 0; i < 4; i++) { const T = i < 2 ? K.toeF : K.toeH, F = q.foot[i], low = i & 1; F.x = T[0] + (i < 2 ? 0.10 : -0.06) * e * (low ? 1 : 0.2); F.y = 0.05 * e; F.z = (low ? 1 : -1) * T[2] * (1 - e) + e * (low ? w - K.toe * 0.62 : w - K.toe * 2.6); F.p = -0.35 * e; }
+      q.neck.a = -0.30 * e; q.neck.head = -0.10 * e; q.neck.yaw = -K.lay * e; for (const E of q.ear) { E.y = -0.3; E.z = 0.1; } q.ear[1].z = 0.1 - 1.15 * e; q.tail.x = 0; q.tail.z = 1.35 * (w - 0.02) * (1 + 0.1 * c) * e * (c > 0 ? 1 - 0.35 * c : 1); r.x = s.x; r.z = s.z; r.h = s.h; return cattlePose(K, q, M);
+    }
 // One step of time for her: hooves, neck, ears, tail; then her bones into M
 function cattleMove(r, s, dt, near, M) {
       const K = r.K, q = r.q, L = FARM_U * s.sc, c = cattleCalfness(s.sc), dx = s.x - r.x, dz = s.z - r.z, d = Math.hypot(dx, dz); let dh = s.h - r.h; while (dh > Math.PI) dh -= 6.2832; while (dh < -Math.PI) dh += 6.2832;
+      if (s.dead) return cattleFallen(r, s, dt, c, M); if (s.area !== 'barn') { s.drinking = 0; s.thirst = null; }
       r.t += dt; q.lie = s.lie; q.calf = c; q.udder = s.ref && s.ref.calf ? 0.3 + 0.7 * c : 1;
       const ca = Math.cos(s.h), sa = Math.sin(s.h);
-      if (d > 1.6 * L + 1.2 * dt * 2 * FARM_U || s.boarded || s.lie > 0.62 || !near) { cattlePlant(r, s); if (!near && d > 0) r.ph = (r.ph + d / (CATTLE.stride[K.kind] * L)) % 1; }
+      if (d > 1.6 * L + 1.2 * dt * 2 * FARM_U || (s.boarded && !(s.in < 1)) || s.dead || s.lie > 0.62 || !near) { cattlePlant(r, s); if (!near && d > 0) r.ph = (r.ph + d / (CATTLE.stride[K.kind] * L)) % 1; }
       else {
         // (a slow frame is walked in small steps: in one long one she left her hooves behind her)
         const n = Math.max(1, Math.min(16, Math.ceil((d + Math.abs(dh) * 0.45 * L) / (0.07 * L)))), at = cattleAtNow; at.sc = s.sc;
@@ -364,7 +396,7 @@ function cattlePut(s, dt, near, T) {
       cattleMove(r, s, dt, near, cattleM); cattle.data.set(cattleM, r.row * CATTLE.bones * 12);
       const m = cattle.mesh[s.kind][r.lod], i = cattleC[s.kind][r.lod]; if (i >= CATTLE.max) return; cattleC[s.kind][r.lod]++;
       T.q.setFromAxisAngle(T.up, s.h); const k = FARM_U * s.sc; T.m.compose(T.p.set(s.x, s.y, s.z), T.q, T.s.set(k, k, k));
-      if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.r.setPosition(0, 0.26, -0.55); T.m.multiply(T.r); }
+      if (s.dead) { const e = cattleSs(r.fall, 0, 1), a = e * Math.PI / 2; T.r.makeRotationX(a); T.r.setPosition(0, Math.sin(a) * K.wide, -0.55 * e); T.m.multiply(T.r); } else r.fall = 0;
       m.setMatrixAt(i, T.m); m.geometry.attributes.cwRow.setXY(i, r.row, cattleCalfness(s.sc)); const e = r.seed, num = parseInt(String(s.id).replace(/\D/g, ''), 10) || 0;
       m.geometry.attributes.cwLook.setXYZW(i, ((e >> 3) & 255) / 127.5 - 1, 0.25 + ((e >> 11) & 255) / 255 * 0.6, 0.15 + ((e >> 19) & 255) / 255 * 0.85, num % 100);
     }

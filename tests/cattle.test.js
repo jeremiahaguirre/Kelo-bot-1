@@ -43,6 +43,20 @@ for (const kind of Object.keys(KINDS)) {
         assert.ok(far < 0.02, `size ${sc} ${id}: ${far.toFixed(3)} m off`);
       }
     });
+    it('lying in her stall, tail and legs are clear of the kerb behind her and the loops beside her', () => {
+      for (const id of ['a3', 'a4', 'a5', 'a6']) { const { P } = pose(kind, L, K, { id, lie: 1, mode: 'lie', area: 'barn', stall: {} }); let back = 9, wide = 0; for (let i = 0; i < L.n; i++) { back = Math.min(back, P[i * 3]); wide = Math.max(wide, Math.abs(P[i * 3 + 2])); }
+        // (her bed is 0.29 m up, the kerb 6.20 to 6.38 m from the barn's middle and 0.22 m high)
+        for (let i = 0; i < L.n; i++) if (7.2 + P[i * 3] < 6.38) assert.ok(P[i * 3 + 1] + 0.29 > 0.23, `${id}: ${N[k.main(L, i)]} in the kerb`); assert.ok(7.2 + back > 6.2, `${id}: ${(7.2 + back).toFixed(2)} m, out over the kerb`); assert.ok(wide < 0.625 - 0.03, `${id}: ${wide.toFixed(2)} m to the side`); }
+    });
+    it('drinking, her muzzle is in the water, not through the bowl', () => { for (const h of [0.665, 0.775]) { const { P } = pose(kind, L, K, { drinking: h, area: 'barn', stall: {} }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(h - lo > 0.01 && h - lo < 0.05, `${h}: ${lo.toFixed(3)}`); } });
+    it('a dead one lies on her side on the ground, legs, head and tail let down', () => {
+      for (const sc of [1, 0.48]) { const { P } = pose(kind, L, K, { sc, dead: true, ref: { calf: sc < 1 } }), lo = {}; for (let i = 0; i < L.n; i++) { const b = N[k.main(L, i)]; lo[b] = Math.min(lo[b] ?? 9, K.wide - P[i * 3 + 2]); }
+        for (const b in lo) assert.ok(lo[b] > -0.05, `${sc} ${b} in the ground ${lo[b].toFixed(2)}`); for (const b of ['loin', 'chest', 'FR3', 'HR3']) assert.ok(lo[b] < 0.04, `${sc} ${b} ${lo[b].toFixed(2)} over it`); assert.ok(lo.head < 0.1 && lo.tail6 < 0.1, 'head, tail'); }
+    });
+    it('on the trailer she walks up its step to her place and is there', () => {
+      const s = sprite(kind, { boarded: true, in: 0, berth: { x: 6, z: 0.6, h: 0.1, y: 0.74 } }), r = G.cattleNew(s, K), M = new Float32Array(384); let was = 0, n = 0; for (; n < 900 && s.in < 1; n++) { const x = s.x, z = s.z; was = s.y; G.cattleBoard(s, 1 / 30); s.y = s.deck; assert.ok(Math.hypot(s.x - x, s.z - z) < 0.05 && Math.abs(s.y - was) < 0.03, 'jump'); G.cattleMove(r, s, 1 / 30, true, M); }
+      assert.equal(s.in, 1); assert.ok(Math.hypot(s.x - 6, s.z - 0.6) < 0.05 && Math.abs(s.y - 0.74) < 1e-6);
+    });
     it('grazing, her muzzle is at the grass', () => { const { P } = pose(kind, L, K, { g: 1, mode: 'graze' }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(lo > -0.03 && lo < 0.05, 'muzzle ' + lo); });
     it('nothing jumps between lying and standing', () => { let was = null; for (let l = 0; l <= 1.0001; l += 0.01) { const M = new Float32Array(384), s = sprite(kind, { lie: Math.min(1, l) }), r = G.cattleNew(s, K); r.wh = 0.7; G.cattleMove(r, s, 0, true, M); const P = k.skin(L, M); if (was) for (let i = 0; i < L.n; i++) if (!/tail/.test(N[k.main(L, i)])) { const d = Math.hypot(P[i * 3] - was[i * 3], P[i * 3 + 1] - was[i * 3 + 1], P[i * 3 + 2] - was[i * 3 + 2]); assert.ok(d < 0.09, `${N[k.main(L, i)]} ${d.toFixed(3)} m at ${l.toFixed(2)}`); } was = P; } });
   });

@@ -1288,3 +1288,4 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 - `.claude/tasks.md`: open tasks. `.claude/handoff.md`: architecture notes.
 - Design sheets: branch `design/map-plan` under `docs/design/`, including the loading plan in `docs/design/loading/`.
 - Test results and screenshots: branches `qa-results-*`.
+- 2026-12-24 UTC: Cattle #2, fix/cattle2: Angus and calves from Blender (sheet .claude/handoffs/fix-cattle2/angus-calves.jpg, waits for Jeremiah), drinking, trailer floor, a dead one's pose; 294 near tests pass. Herd by itself, jobs, saves, levels, frame time not checked yet: .claude/handoffs/fix-cattle2.md.

@@ -387,6 +387,7 @@ const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.
 function farm2DetailM(lv) { return lv.animHz <= 12 ? 55 : lv.animHz <= 30 ? 100 : 160; }
 function farm2StepSprite(s, dt, now, lv, night) {
       const G = FARM2_GAIT[s.kind] || FARM2_GAIT.dairy, U = FARM_U, big = s.kind !== 'hen';
+      if (s.boarded && s.in < 1 && s.berth) return cattleBoard(s, dt);
       if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
       let moved = 0;
       if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
@@ -416,7 +417,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
         if (s.mode === 'stand' || s.mode === 'look') {
           // a new spot nearby in its area (clear of the fence by its body length)
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
-          if (s.area === 'barn' && farmBarnNext(s, night)) return 0;
+          if (s.area === 'barn' && (cattleDrink(s, night) || farmBarnNext(s, night))) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
           const p = farm2RandIn(r, pad);
           s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
@@ -506,7 +507,7 @@ function farm2AnimalsFrame(now) {
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
-        s.y = (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
+        s.y = s.boarded && s.deck != null ? s.deck : (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
         if (own && kind !== 'hen') cattlePut(s, dt, near, T);
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;

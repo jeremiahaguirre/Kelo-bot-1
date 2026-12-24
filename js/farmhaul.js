@@ -296,7 +296,13 @@ function farmHaulSlot(T, i, out) {
 const farmHaulSlotP = { x: 0, z: 0 };
 function farmHaulCarry(T) {
       const h = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
-      farmHaulV.aboard.forEach((s, i) => { farmHaulSlot(T, i, farmHaulSlotP); s.x = farmHaulSlotP.x; s.z = farmHaulSlotP.z; s.h = h; });
+      // (each on the trailer's own floor, up its step and in to her place on her own feet, left and right in turn)
+      const c = Math.cos(h), n = Math.sin(h), fl = (farmHaulV.trailer ? farmHaulV.trailer.position.y : getAnalyticalGroundHeight(T.r.x, T.r.z)) + 0.46 * FARM_U;
+      farmHaulV.aboard.forEach((s, i) => {
+        farmHaulSlot(T, i, farmHaulSlotP); const o = (i & 1 ? 0.42 : -0.42) * FARM_U, k = s.in == null ? 1 : s.in, x = farmHaulSlotP.x + n * o, z = farmHaulSlotP.z + c * o;
+        if (k < 1) { s.berth = { x, z, h, y: fl }; return; }
+        s.x = x; s.z = z; s.h = h; s.deck = fl;
+      });
     }
 // The rear gate swings in 2.5 s (on the game's frames, or its slow timer in a hidden tab: keloTween)
 async function farmHaulGate(open) {
@@ -512,7 +518,7 @@ async function farmHaulVisit(job) {
               s.path = farmBarnOut(s).concat(farm2RouteBetween(s.area, 'pen')); s.path.push({ x: T.r.x, z: T.r.z }); s.pi = 0; s.mode = 'walk'; s.area = 'trailer';
               const t0 = Date.now();
               await farmHaulWalk([s], 600000);
-              s.boarded = true; farmHaulV.aboard.push(s);
+              s.boarded = true; s.in = 0; farmHaulV.aboard.push(s);
               farmHaulCarry(T);
             }
             farmSay('Loading', '🐄', `${q.name} walks up into the trailer.`);

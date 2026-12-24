@@ -7,7 +7,7 @@ module.exports.day = async (list, note, done) => {
   const wait = window.__wait, put = p => { Object.assign(state.botPos, { x: p.x, z: p.z }); state.targetPos = { x: p.x, z: p.z }; keloGroup.position.set(p.x, getIslandGroundHeight(p.x, p.z), p.z); if (typeof keloSimSnap === 'function') keloSimSnap(); };
   const free = async () => { for (let i = 0, k = 0; i < 900 && k < 5; i++) { await wait(200); k = real() && !indoorTrip.active && !state.riding ? k + 1 : 0; } };
   const walk = async p => { state.isBusy = true; state.currentLocKey = 'custom'; state.targetPos = { x: p.x, z: p.z }; const r = await waitForArrival(60000); state.isBusy = false; return r; };
-  const have = n => state.vehicles.find(q => q.name === n) || registerVehicle(n), from = (key, dz = 5) => { const p = TOWN_LOCATIONS[key]; return { x: p.x, z: p.z + dz }; };
+  const have = n => state.vehicles.find(q => q.name === n) || registerVehicle(n), from = (key, dz = 3) => { const p = TOWN_LOCATIONS[key]; return { x: p.x + 2.5, z: p.z + dz }; }   /* (5 u straight out of the cafe is a bush) */;
   const visit = async (key, ms) => { const p = TOWN_LOCATIONS[key]; state.isBusy = true; state.currentLocKey = key; state.targetPos = { x: p.x, z: p.z }; const ok = await waitForArrival(60000); interiorEnsureVisit(key); await wait(1000); for (let i = 0; i < 300 && !(interiorVisitNow && interiorVisitNow.readyAt); i++) await wait(100); const in1 = Boolean(interiorVisitNow); await wait(ms); state.isBusy = false; state.currentLocKey = 'custom'; await walk(from(key)); return `${ok}, inside ${in1}`; };
   const mins = jobMs; jobMs = (k, ...a) => (/^home\./.test(k) ? 9000 : mins(k, ...a)); const D = SCOOTER_DOCK;
   const acts = {

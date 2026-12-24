@@ -1723,7 +1723,7 @@ function buildNetNode3D() {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
       glass.position.set(0, 1.0, 1.52);
       const screenMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      const frontScreens = [-1.15, 0, 1.15].map(x => {
+      const frontScreens = [-1.4, -0.55, 0.3].map(x => {   // (beside the doorway, 0.9 to 1.7: the third hung in it, he walked out through it)
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), screenMat);
         screen.position.set(x, 1.2, 1.56);
         net.add(screen);

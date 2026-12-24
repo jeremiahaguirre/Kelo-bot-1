@@ -78,9 +78,11 @@ function skillCandidates() {
       return out;
     }
 
+// What he would pick by himself now: not what he has only just done, nor the telescope by day (js/loopguard.js)
+function skillChoices() { return skillCandidates().filter(c => typeof pursuitOpen !== 'function' || pursuitOpen(pursuitOf(c))); }
 // New gifts and low skills come first
 function pickSkillToPractise() {
-      const c = skillCandidates();
+      const c = skillChoices();
       if (!c.length) return null;
       const weighted = c.map(x => {
         const s = skillOf(x.key);
@@ -97,7 +99,7 @@ function pickSkillToPractise() {
     }
 
 function skillPracticeChance() {
-      const c = skillCandidates();
+      const c = skillChoices();
       if (!c.length || skillSessionRunning) return 0;
       // Something he was given and has never really tried: he's eager to
       return c.some(x => !skillOf(x.key)) ? 0.45 : 0.22;
@@ -131,6 +133,7 @@ async function practiseSkill(c, visitor = null) {
       if (c.telescope) { const ok = await stargaze(visitor ? `Asked by ${visitor}` : 'Practising a Skill'); if (ok !== false) gainSkill(c.key, c.label, 5); return ok; }
       const v = c.vehicle;
       if (!v) return false;
+      if (typeof pursuitDone === 'function') pursuitDone(pursuitOf(c));
       if (typeof readyToOperate === 'function' && !readyToOperate(v.name, v)) return 'not-ready'; // learns first, or asks for fuel
       if (typeof safeToFly === 'function' && !safeToFly(v)) { renderAllUI(); return 'too-windy'; }
       // Somewhere it can't get to on its own ground (a snowmobile with no snow under it, a boat on its trailer):

@@ -72,6 +72,8 @@ cyl((1.66, .80, -.46), (1.66, .80, .46), .035, C_, seg=10)
 prism([(1.96, .68), (1.98, .30), (2.04, .18), (2.42, .12), (2.42, .135), (2.05, .20), (1.995, .31), (1.975, .68)], -.80, .80, C_, b=0); box(2.38, 2.48, .112, .132, -.80, .80, S, 0); box(1.94, 1.985, .66, .70, -.80, .80, D, .004)
 for z in (-.80, .79): prism([(1.96, .68), (1.98, .30), (2.04, .18), (2.42, .12), (2.40, .30), (2.10, .66)], z, z+.012, C_, b=0)
 
+# --- A saddle tank each side ahead of the step (est.): its filler is where he can stand, between step and front tyre (js/fuelhose.js)
+for s in both(): box(.36, .50, .72, 1.02, .24, .48, D, .02)
 # --- The driver's place: seat, the console with the wheel, clutch and brakes left and right, the levers on the mudguards, the loader's joystick
 SX, CUSH = -.70, 1.15; HX, HY = SX - .1, CUSH + .1
 seat(SX, CUSH, 0, 'seat', w=.46, base=.94-CUSH, back=.42, arms=False)

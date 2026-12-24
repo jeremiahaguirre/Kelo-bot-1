@@ -214,7 +214,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
 });
 // A towed-in machine at the shop may move the last metres (into the bay and out); nothing further
 const MAINT_CRAWL = 30;   // units (about 19 m): the shop's apron
-const MAINT_CRAWL_LANE = 45;   // from the lane beside the garage hall, where a tow leaves it with LA (maintTowClear): back along the hall and to its door
+const MAINT_CRAWL_LANE = 62;   // from behind the garage hall or the lane beside it, where a tow leaves it with LA (maintTowClear): round the hall and to its door
 function maintCrawlOk(v, target) {
       const T = v && v.broken && v.broken.towed ? v.broken.towedTo : null;
       if (!T || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return false;
@@ -831,12 +831,18 @@ function maintTowRig(T, to) {
 // with him), but standing at the end of that curve truck and load reached 1 to 2 u into the train's way. So on along the lane and in toward the hall,
 // till both stand clear of it; `to` is then where the load came to stand
 const MAINT_TRAIN_HALF = 2.32, MAINT_TRAIN_ROOM = 0.6;   // half the train's width (js/latrain.js LA_CAR.w), and the room left beside it
+const MAINT_TRAIN_WIDE = 1.7, MAINT_TRAIN_SWING = 1.05;   // the room wanted (1 m), and how far a car's tail swings out where the line bends, past the hall
 async function maintTowClear(T, to, load, from, me) {
       const half = Math.max(me.half, load.half), line = SITE.railCorridor.pts[0][0] - MAINT_TRAIN_HALF - MAINT_TRAIN_ROOM - half, wall = GARAGE_HALL.x + GARAGE_HALL.w / 2 + 0.9 + half;
       if (line < wall) return false;
       const goals = [];   // (along the hall's wall first: the line bends away at z -160, and there a car's tail swings 1 u toward the hall)
       for (const k of [0, 0.25, 0.5, 0.75, 1]) for (let d = 14; d <= 32; d += 2) goals.push({ x: wall + (line - wall) * k, z: from.z - d, h: Math.PI, run: 5, cost: d + k * 40 });
-      const path = await rigPlanTo(me, from, goals, { load, pad: 0.1, solid: rigGround(me, from, goals[0], goals, RIG_FINE) });
+      // Better, on round the hall's back corner: both behind the hall, a metre from any train (in the lane the last car's tail passed 21 cm from the tow truck's nose).
+      // Not with a long machine: that goes in by the back doors
+      const back = GARAGE_HALL.z - GARAGE_HALL.d / 2 - 0.9 - half, tail = SITE.railCorridor.pts[0][0] - MAINT_TRAIN_HALF - MAINT_TRAIN_SWING - MAINT_TRAIN_WIDE - load.hinge - load.len, behind = [];
+      for (const dx of [0, 2, 4, 7, 10]) for (let dz = 3; dz <= 17; dz += 2) behind.push({ x: tail - dx, z: back - dz, h: -Math.PI / 2, run: 3, cost: dx + dz });
+      const plan = g => rigPlanTo(me, from, g, { load, pad: 0.1, solid: rigGround(me, from, g[0], g, RIG_FINE) });
+      const path = (load.len <= HALL_LONG && await plan(behind)) || await plan(goals);
       maintNote('tow-clear', { from: [from.x, from.z].map(q => +q.toFixed(1)), to: path ? [path[path.length - 1].x, path[path.length - 1].z].map(q => +q.toFixed(1)) : null });
       if (!path || !(await rigFollow(T.tow, path))) return false;
       to.x = T.v.x; to.z = T.v.z; to.lane = true;

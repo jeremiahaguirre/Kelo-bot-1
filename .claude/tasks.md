@@ -373,8 +373,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-503 (Driving #42) A dig asked for where his machines do not get to the pile. [READY on fix/solid-vehicles13, not on main: he says why at once and digs at the nearest place that will do]
 - [ ] BUG-514 Part v10: the dump truck 338 cm in a pickup. [READY on fix/solid-vehicles15, not on main: the checker set both on one spot]
 - [ ] (Driving #45, number from the coordinator) The mixer beside the parked roller says the way to (30,-12) is blocked; live gets there. [READY on fix/solid-vehicles15, not on main]
-- [ ] (Driving #45, live too without LA, number from the coordinator) The towed pickup finds no way into the garage hall. OPEN
-- [ ] (Driving #45, live too, number from the coordinator) Blue patches on the backs of the welding gloves from his eyes. OPEN
+- [ ] BUG-519 The towed pickup finds no way into the garage hall. [READY on fix/solid-vehicles16, not on main: the checker called the drive-through visit, the real repair works; with LA the tow now ends behind the hall, 1.11 m from a train]
+- [ ] BUG-520 Blue patches on the backs of the welding gloves from his eyes. [READY on fix/solid-vehicles16, not on main]
+- [ ] (Driving #46, live too, number from the coordinator) He himself is up to 12.5 cm in things: climbing on the wrecker, and 5 s in the garage hall at (100.4,-129.7) during the battery job. OPEN
 - [ ] BUG-507 (Driving #43, live too) The mountain bike sticks beside the Post Office going west, the e-bike gives up at (83.7,27.0). [Looked at by Driving #44: the passage is 1.5 u wide, no room to turn into it, he walks on (BUG-457); the e-bike's place is moved to a bank too steep for it. Not cured; .claude/handoffs/fix-solid-vehicles14.md]
 - [ ] (no number yet, Driving #44, live's code too) A truck leaning on sloping ground: its top goes 3 to 13 cm into the garage hall's wall corner at (74,-140); plans and last check know no lean.
 - [ ] BUG-499 (Driving #42) The e-scooter wedges for good at (44.5, 1.5). [READY on fix/solid-vehicles12, not on main; .claude/handoffs/fix-solid-vehicles12.md]

@@ -2418,20 +2418,12 @@ function addObstacle(...list) {
     }
 
 // Changes whenever an obstacle is added, removed or moved, whoever did it
-// (asked several times in a frame, over more than a thousand things: added up once a frame, a quarter of them anew each time, so what somebody moves by hand
-// is noticed within four frames. Another list, a longer one or a new version: all of them at once)
-const obstacleSum = { frame: 0, at: -1, of: null, n: 0, ver: 0, sum: 0, part: [0, 0, 0, 0] };
-function obstaclePartSum(k) {
-      const L = worldObstacles, end = Math.floor(L.length * (k + 1) / 4); let sum = 0;
-      for (let i = Math.floor(L.length * k / 4); i < end; i++) { const o = L[i]; sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37; }
-      return sum;
-    }
+// (at every asking the whole list, a few hundredths of a millisecond: added up a quarter a frame, a thing moved by hand was noticed up to four frames late, and he
+// went another way round the e-scooter as it was wheeled out, 2026-12-24)
 function obstacleSignatureSum() {
-      const S = obstacleSum, P = S.part, same = S.frame && S.of === worldObstacles && S.n === worldObstacles.length && S.ver === obstacleVersion;
-      if (same && S.at === S.frame) return S.sum;
-      if (same) P[S.frame % 4] = obstaclePartSum(S.frame % 4); else for (let k = 0; k < 4; k++) P[k] = obstaclePartSum(k);
-      S.at = S.frame; S.of = worldObstacles; S.n = worldObstacles.length; S.ver = obstacleVersion; S.sum = P[0] + P[1] + P[2] + P[3];
-      return S.sum;
+      let sum = 0;
+      for (const o of worldObstacles) sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37;
+      return sum;
     }
 // The things that reach within OBSTACLE_NEAR of a spot, in the list's own order: his own few steps look at these and not at the whole valley's
 // (K: whose spot, each keeps its own list till it is a few units off, or till something was added, gone or moved)
@@ -3778,7 +3770,6 @@ function keloMakeClock() {
 
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
-      obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and
       // finishKeloPose() (js/animations.js) blends him smoothly toward it

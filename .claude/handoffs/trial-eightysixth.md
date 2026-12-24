@@ -151,3 +151,8 @@ Old save of live with money (07b8939a): all the same, 0 page errors. Smoke here 
 ### NOT done
 all jobs beside live; photo mode; LA's ground in the trip pictures; l18; roller; frame time; smoke and old save on the last join; fix/new-game2 (at the coordinator's word).
 Tools (last-round/, paths are this session's scratch folder): solid-high.diff on scripts/solid-check.cjs, run.sh, sum3a.py ('' -q: only what differs), q2.txt.
+### The last two joins: 5fa3b5ae (after the text above)
+new-game2 bbf0df51 (clean) and solid-vehicles17 bcbfc137 (clash in js/kelo-cab.js). solid-vehicles17 stands him further out on a cab's steps: 51 cm from the big tractor's rails on the way out. So 'tractor4wd' is on its list KELO_STEP_NEAR, as on tractor-climb.jpg. Nearest files: 329 of 330 before that cure, then kelo-cab, climb-*, skin-cab again: 192 of 192. The big tractor's picture was NOT made again on 5fa3b5ae.
+North field in one run, plough, disc, fertilize, seed, on 19eece08: done, 2,014 s, 0 touches, 0 jumps, 0 given up (live cannot play it: the tool calls farmShuntPath). So the implements hitch and work.
+Day and night: hour 0 on 19eece08, the rest on 5fa3b5ae (last-round/q2.txt; run.sh turns n2 into the last build).
+STILL TO DO on 5fa3b5ae, asked by the coordinator: the battery job in the hall; climbs in and out of wrecker, low-loader, grain truck, paver, by picture too; a dozen jobs indoors in Workshop, house and LA; one whole day and night; the new game's start; smoke. Then what stands under NOT done, and v5b's lost trip.

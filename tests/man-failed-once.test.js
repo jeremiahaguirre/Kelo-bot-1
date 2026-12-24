@@ -37,6 +37,22 @@ function load() {
 }
 
 describe('manoeuvre: a failed plan is not repeated from the same spot', () => {
+  // (BUG-527: remembered with its last pose for its goal, up to 1.5 u beside it, the mixer drove the same 16 poses into the same railing five times)
+  it('a plan keeps where it began and what it was for, so one it was held on is known again', () => {
+    const r = JSON.parse(runInCtx(load(), `(() => {
+      const s = { x: 0, z: -50, h: 0 }, out = [];
+      for (const goal of [{ x: 6, z: -70, h: 2.6 }, { x: 30, z: -80, h: 2.2 }]) {
+        manState.traj = null; manState.failed = []; manStart(s, goal, drvDims.t, { tol: 1.5, tolH: 0.45 }, goal);
+        for (let i = 0; i < 5000 && manState.traj && manState.traj.pending; i++) manPose(1 / 60);
+        const T = manState.traj; if (!T || T.pending) { out.push(null); continue; }
+        manRememberFailed(T.from || T[0], T.goal || T[T.length - 1]); manState.traj = null;
+        out.push({ n: T.length, again: manStart(s, goal, drvDims.t, { tol: 1.5, tolH: 0.45 }, goal), from: T.from, goal: T.goal && [T.goal.x, T.goal.z] });
+      }
+      return JSON.stringify(out);
+    })()`));
+    r.forEach((q, i) => { assert.ok(q && q.n > 3, `plan ${i} found`); assert.equal(q.again, false, `plan ${i}`); });
+    assert.deepEqual(r.map(q => q.goal), [[6, -70], [30, -80]]);
+  });
   it('timed out once, the same start and goal are skipped; moved on, it is planned again', () => {
     const ctx = load();
     const r = JSON.parse(runInCtx(ctx, `(() => {

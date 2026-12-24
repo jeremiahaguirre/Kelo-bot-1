@@ -133,3 +133,21 @@ Tests, all pass: nearest files after vehicles14 206; after carousel, farm-work10
 2. Joins to come: new-game's rest, solid-vehicles16 (towed pickup finds no way into the garage hall).
 3. THE LAST ROUND, whole, as in the coordinator's order at the top of "NEXT" above, with vehicles15's scripts/solid-check.cjs for live too; also wide trucks' trips and the 20-part table with and without LA, hauls; photo mode; LA's ground order (30d67544) in the trip pictures.
 Careful: finish a merge before building: a leftover clash mark made 200 tests fail. scripts/affected-tests.mjs takes the base as a bare word, not with --base (that works too: the word after it is taken).
+
+## Update 3 #6 (2026-12-24), game code 19eece08 (live is main 8c6d6d21)
+Joined: solid-vehicles16 e726a249 (07b8939a; 32 nearest files, 306 tests pass; the coordinator: npm test 4859 of 4859, both builds, smoke, old save), new-game 5b027562 (19eece08; its BUG-514, 515 are 523, 524 here; 48 nearest files, 354 tests pass).
+### The big tractor: done
+tractor-climb.jpg (07b8939a's game code). In and out with Classic, Dragon, Sunflower, Lightning Bot: seated and out again, looked at. Tool tractor-game.cjs (SKIN=, S=<folder with farm.json>). An implement hitched and used: with the north field below.
+### The checker was wrong once
+scripts/solid-page.js kept a vehicle's shape from when he climbed in, its cab door open: "13.5 cm" of the tow truck at the garage hall's corner. It now takes the door as it stands. Counts from before this are not comparable.
+### 3a, on 07b8939a beside live, High (last-round/q3a.txt, 116 plays): over
+- OPEN, LOST: v5b without LA, the mixer (72,-100) to (30,-12): held at (62.1,1.4) by the 1 m railing at the corner of the building at x 45 to 62, 5 times, gives up at (66.0,-0.6). Also on 19eece08, seeds 7, 11, 23. Live arrives; ceb94a24 alone arrives; the trial just before vehicles15 (906536e^1) loses it. Same plan (24 poses) in both; after a hold it plans the same 16 poses again. Cause not found. Tools v5dbg.cjs (what it plans, where it is held), what.cjs (what is drawn at a point).
+- Everything else live finishes, new finishes. v6, v7, v9 with LA on 3 seeds; the towed pickup repaired and home, told and by himself; hauls (84,-28), (80,-24) with LA, (-20,-35) without. Live fails v6, v7 and the tow with LA. 0 page errors.
+- Vehicles in things, 20 parts: no LA live 0.19 s, new 0.26; LA live 0.06, new 0.49: the grader over the edge of an 18 cm slab at (43,-146), up to 66 cm, 0.4 s. No picture made.
+- The dump truck with LA to the quarry (-175,-178): cut at 500 s at (-70,-150). Not proven.
+- 3e: excavator's door on his trunk: live 8.7 to 9.9 cm at the same places, new 10 to 12.5, 0.1 to 0.2 s. Roller, and l18's forklift at the pallet truck: not compared.
+### 3d
+Old save of live with money (07b8939a): all the same, 0 page errors. Smoke here ran on a build with a change taken out again: does not count.
+### NOT done
+all jobs beside live; photo mode; LA's ground in the trip pictures; l18; roller; frame time; smoke and old save on the last join; fix/new-game2 (at the coordinator's word).
+Tools (last-round/, paths are this session's scratch folder): solid-high.diff on scripts/solid-check.cjs, run.sh, sum3a.py ('' -q: only what differs), q2.txt.

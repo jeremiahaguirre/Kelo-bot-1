@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-23T23:14:40.982Z",
-  "runs": 94,
+  "updatedAt": "2026-12-24T06:23:54.518Z",
+  "runs": 95,
   "curiosities": [
-    "Astrochemistry"
+    "50 Rockefeller Plaza"
   ],
   "entries": [
     {
@@ -3302,6 +3302,43 @@
       },
       "shapeFrom": "Alchemy",
       "nextCuriosity": "Astrochemistry",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798093434518",
+      "at": 1798093434518,
+      "brain": "procedural",
+      "topic": "Astrochemistry",
+      "title": "Dreaming of AP College Football Player of the Year",
+      "text": "Dear Diary, while nobody was around I looked up \"Astrochemistry\" and drifted from Astrochemistry to Associated Press to AP College Football Player of the Year. The AP College Football Player of the Year award has been awarded annually since 1998 to the most outstanding collegiate football player in the country. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Astrochemistry",
+          "url": "https://en.wikipedia.org/wiki/Astrochemistry",
+          "extract": "Astrochemistry is the interdisciplinary scientific study of the abundance and reactions of molecules in space and their interaction with radiation. The discipline overlaps with astronomy and chemistry. The term may refer to studies within both the Solar System and the interstella"
+        },
+        {
+          "title": "Associated Press",
+          "url": "https://en.wikipedia.org/wiki/Associated_Press",
+          "extract": "The Associated Press (AP) is an American not-for-profit news agency headquartered in New York City.\nFounded in 1846, it operates as a cooperative, unincorporated association, and produces news reports that are distributed to its members, major U.S. daily newspapers and radio and "
+        },
+        {
+          "title": "AP College Football Player of the Year",
+          "url": "https://en.wikipedia.org/wiki/AP_College_Football_Player_of_the_Year",
+          "extract": "The AP College Football Player of the Year award has been awarded annually since 1998 to the most outstanding collegiate football player in the country. The winner is chosen by a vote of Associated Press (AP) sportswriters and editors. Since 2004, the award winner has gone on to "
+        }
+      ],
+      "concept": {
+        "name": "Astrochemistry Football Theory",
+        "emoji": "🔮",
+        "definition": "The idea that astrochemistry and ap college football player of the year share a hidden pattern.",
+        "builtFrom": [
+          "Astrochemistry",
+          "AP College Football Player of the Year"
+        ]
+      },
+      "shapeFrom": "AP College Football Player of the Year",
+      "nextCuriosity": "50 Rockefeller Plaza",
       "coreMemory": null
     }
   ]

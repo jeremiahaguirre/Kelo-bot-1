@@ -24,10 +24,10 @@ test('every vehicle that drives to a pump, and every one the trailer goes to, ha
   const F = load();
   for (const k of ['truck', 'mixer', 'graintruck', 'wrecker', 'lowloader', 'pickup', 'grader', 'soilroller', 'tandemroller', 'farmtractor', 'farmbigtractor', 'combine', 'excavator', 'dozer', 'paver', 'crusher', 'screenplant', 'bowser']) assert.ok(F.FUEL_FILLERS[k] && F.FUEL_FILLERS[k].length, k);
 });
-it('the tow to a machine never aims at ground a drive is turned away from, and leaves him room to walk between', () => {
+test('the tow to a machine never aims at ground a drive is turned away from, and leaves him room to walk between', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/fueldepot.js'), 'utf8'), A = src.indexOf('function fuelMayStop'), B = src.indexOf('// --- Filling up ---');
-  const make = v => new Function('boardingSpot', 'vehicleMeshes', 'parkBody', 'drvSize', 'FUEL_BOWSER', 'WORLD_MIN_X', 'WORLD_MAX_X', 'WORLD_MIN_Z', 'WORLD_MAX_Z', 'SITE', 'runwayKeepOff', src.slice(A, B) + '\nreturn { fuelTowLineBeside, fuelMayStop, FUEL_TOW_ROOM };')(
-    q => ({ x: q.x + 3.5, z: q.z }), { m: {}, t: {} }, q => (q.id === 'm' ? { len: 10, cx: 0 } : { len: 8, cx: 0 }), () => ({ wid: 4 }), { hitchM: 1.975, hoseM: 8 }, -60, 86, -172, 10, { plants: { minX: 128, maxX: 304, minZ: -124, maxZ: -12 } }, p => (p.x > 13 && p.x < 51 && p.z < -149 ? { ...p, z: -147 } : p));
+  const make = v => new Function('boardingSpot', 'vehicleMeshes', 'parkBody', 'drvSize', 'FUEL_BOWSER', 'WORLD_MIN_X', 'WORLD_MAX_X', 'WORLD_MIN_Z', 'WORLD_MAX_Z', 'SITE', 'llOffRunway', src.slice(A, B) + '\nreturn { fuelTowLineBeside, fuelMayStop, FUEL_TOW_ROOM };')(
+    q => ({ x: q.x + 3.5, z: q.z }), { m: {}, t: {} }, q => (q.id === 'm' ? { len: 10, cx: 0 } : { len: 8, cx: 0 }), () => ({ wid: 4 }), { hitchM: 1.975, hoseM: 8 }, -60, 86, -172, 10, { plants: { minX: 128, maxX: 304, minZ: -124, maxZ: -12 } }, (x, z) => !(x > 13 && x < 51 && z < -149));
   for (const at of [{ x: 8, z: -161 }, { x: 52.4, z: -161 }, { x: 135, z: -95 }, { x: 160, z: -80 }]) {
     const v = { id: 'm', rotY: -Math.PI / 2, ...at }, F = make(v), L = F.fuelTowLineBeside(v, { id: 't', x: 0, z: -120 });
     if (!L) { assert.equal(at.x, 8, 'a line at ' + at.x); continue; }   // (between the depot and the taxiway there may be none: then a stop beside it)

@@ -340,7 +340,7 @@ async function fuelHitchUp(tow) {
 // Where the truck stops beside a machine: the bowser behind it within its hose of where he stands to fuel it, on
 // clear ground, and not on that spot (live: the truck stopped over his boarding spot and the walk there gave up)
 // (off the runway and its taxiway: a drive there is sent elsewhere, js/agent.js runwayKeepOff, and the truck stood 19 u from the paver)
-function fuelMayStop(x, z) { return typeof runwayKeepOff !== 'function' || Math.abs(runwayKeepOff({ x, z }).z - z) < 0.01; }
+function fuelMayStop(x, z) { return typeof llOffRunway !== 'function' || llOffRunway(x, z); }   // (js/lowloader.js)
 function fuelTowStopBeside(v) {
       const s = boardingSpot(v), ax = s.x - v.x, az = s.z - v.z, a0 = Math.atan2(az, ax);
       for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {

@@ -169,7 +169,8 @@ function garageCanCarry() { return typeof setCarriedObject === 'function' && typ
 function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
 // (dy over its lowest point; the body itself, not its box: the mirrors stand out 20 cm past the wheels)
-const GARAGE_SIDE_LOOKS = [0, -0.04, 0.04, -0.08, 0.08, -0.15, 0.15, -0.25, 0.25];
+const GARAGE_SIDE_LOOKS = [0, -0.04, 0.04, -0.08, 0.08, -0.15, 0.15, -0.25, 0.25, 0.35, 0.45], GARAGE_SIDE_DEEP = 0.55;   // (the mirrors stand out 0.39)
+let garageSideWas = null;
 function garageCarSide(dy = 0.55) {
       const v = garageTripVehicle(), mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!mesh || typeof keloGroup === 'undefined') return null;
@@ -178,14 +179,26 @@ function garageCarSide(dy = 0.55) {
       const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + dy, keloGroup.position.z), new THREE.Vector3());
       // (through a gap in the body at just that height: a little lower or higher then. The dump truck stood 3 cm higher once, nothing was found, and the
       // oil's nozzle hung at his own chest for the whole refill)
-      let hit = null;
-      for (const up of GARAGE_SIDE_LOOKS) {
-        const o = new THREE.Vector3(keloGroup.position.x, p.y + up, keloGroup.position.z), to = new THREE.Vector3(mesh.position.x, o.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
-        hit = new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
-        if (hit) break;
+      // (nor in under the sill: behind the back wheel the first look met the frame 0.55 u in, and he walked up to that, 12.5 cm into the
+      // pickup's side, BUG-521. The outermost of the looks then, kept while he stands there: it is asked every frame)
+      const k = keloGroup.position, W = garageSideWas, same = W && W.mesh === mesh && W.dy === dy && Math.hypot(W.x - k.x, W.z - k.z) < 0.06;
+      const look = up => {
+        const o = new THREE.Vector3(k.x, p.y + up, k.z), to = new THREE.Vector3(mesh.position.x, o.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
+        return new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
+      };
+      let hit = same ? look(W.up) : null;
+      if (!hit) {
+        let up = 0;
+        for (const u of GARAGE_SIDE_LOOKS) {
+          const h = look(u);
+          if (!h) continue;
+          if (!hit || h.distance < hit.distance - 0.1) { hit = h; up = u; }
+          if (Math.hypot(hit.point.x - p.x, hit.point.z - p.z) < GARAGE_SIDE_DEEP) break;
+        }
+        garageSideWas = hit ? { mesh, dy, x: k.x, z: k.z, up } : null;
       }
       if (hit) p.set(hit.point.x, hit.point.y, hit.point.z);
-      return { x: p.x, y: p.y, z: p.z };
+      return { x: p.x, y: p.y, z: p.z, side: true };
     }
 // Into his hands: a copy of model (a machine's wheel or rotor), from an object shown at a machine (hidden as his
 // hands take it) or a world point. False when he can't
@@ -215,12 +228,15 @@ async function garageStepTo(ctx, at, size = null) {
       const ux = Math.abs(dx / d), uz = Math.abs(dz / d), r = Math.min(ux > 1e-6 ? hx / ux : Infinity, uz > 1e-6 ? hz / uz : Infinity);
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
-      if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
+      // (a vehicle's side: a little further off, he bends to it and his chest met the fender over it, 10 cm at 0.4, nothing from 0.6 on;
+      // his hands come as near to it from 0.9 as from 0.4, measured)
+      const step = at.side && !size ? GARAGE_SIDE_STEP : GARAGE_REACH_STEP;
+      if (d - r <= step) { if (d > 0.2) await garageTurnTo(c); return; }
       const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
       // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
       // the table came to him over 1.1 m)
       const spots = [];
-      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = GARAGE_REACH_STEP * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = step * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
       spots.sort((a, b) => a.sort - b.sort);
       for (const { turn, gap } of spots) {
         const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
@@ -232,7 +248,7 @@ async function garageStepTo(ctx, at, size = null) {
         return;
       }
     }
-const GARAGE_REACH_STEP = 0.4;
+const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7;
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;

@@ -274,7 +274,7 @@ function keloLocomote(dist, dt, t) {
       // Speed: cruise (longer strides on long trips), slower when facing away from the path, and
       // braking early enough to stop right at the target
       const skating = !state.riding && Boolean(state.isSkating);
-      const factor = (state.ridingSpeed || 1) * (!skating && typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1) * vehicleTerrainFactor(p, m.heading);
+      const factor = (state.ridingSpeed || 1) * (!skating && typeof snowWalkFactor === 'function' ? snowWalkFactor(p) : 1) * (typeof companionWaitPace === 'function' ? companionWaitPace(p, m.heading) : 1) * vehicleTerrainFactor(p, m.heading);
       const cruise = (0.082 + 0.058 * smoothstep((dist - 8) / 8)) * 60 * factor;
       const facing = Math.max(0, Math.cos(err));
       const accel = (gait ? gait.accel : KELO_GAIT.accel) * Math.sqrt(factor);

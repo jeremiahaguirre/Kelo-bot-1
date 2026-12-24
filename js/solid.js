@@ -25,7 +25,7 @@ const SOLID_PASS = [
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];
-const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null, rode: null };
+const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null, rode: null, loose: null };
 
 // --- The index -----------------------------------------------------------------------------------
 // (asked of every thing in every round: the answer is kept while its material, name and shape stay the same)
@@ -94,7 +94,7 @@ function* solidScan() {
         const st = [scene];
         while (st.length) {
           const o = st.pop();
-          if (!solidThere(o) || SOLID_COPIES.has(o.name) || o === keloGroup) continue;
+          if (!solidThere(o) || SOLID_COPIES.has(o.name) || o === keloGroup || o.userData.solidLiving) continue;   // (his pet and his robot friend make way for him, js/companions.js)
           if (o.isMesh && solidThing(o)) yield* solidLook(o);
           for (let i = o.children.length - 1; i >= 0; i--) st.push(o.children[i]);
           yield;
@@ -374,6 +374,7 @@ function solidRayHits(t, p, a, u, v, s) {   // (does the line from p along axis 
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
 const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
 function solidFree() {
+      if (solid.loose) return true;   // (let through once: solidShutIn)
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && !indoorTrip.path) return true;
       if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
       if (!keloSim.walking && (state.currentLocKey === 'bed' || (state.currentLocKey === 'couch' && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 0.05)) || (typeof readingSeat === 'function' && readingSeat()) || (typeof solarStand === 'function' && solarStand())) return true;
@@ -418,6 +419,7 @@ function solidArrival(target) {
 // Once a frame, js/scene.js: keloGroup stands where this frame wants him. Moves him (and his place in the state) to where he may stand.
 function solidFrame() {
       solid.frames++; solid.hit = null;
+      if (solid.loose) solidLooseFrame();
       if (window.KELO_SOLID_OFF || !keloGroup || typeof rayFastBuild !== 'function') { solid.at = null; return; }
       const p = keloGroup.position, L = solid.at, d = L ? Math.hypot(p.x - L.x, p.z - L.z) : Infinity;
       solidRideFrame();
@@ -794,6 +796,40 @@ function solidYardClear() {
       solidYard.tiles.clear(); solidYard.job = null;
       if (solidYard.put) { worldObstacles = worldObstacles.filter(o => !o.drawn); solidYard.put = 0; }
     }
+// He must never be shut in for good (BUG-512). Called when a walk of his ends with no way (js/scene.js walkGiveUp): when none of the places
+// round about can be reached and without the drawn squares one can, what is drawn round him is looked at anew, once. Shut in still at the
+// next walk, whatever it is that stands there, he is let through it: no drawn squares and no last check until he is out of it.
+const SOLID_SHUT = { OUT: 12, AGAIN_MS: 15000, SAME_MS: 600000, NEAR: 6, LOOSE_MS: 60000 };
+const solidShut = { at: -1e9, anew: null, count: 0, log: [] };
+function solidShutIn(p = state.botPos) {
+      const now = performance.now(), H = solidShut;
+      if (solid.loose || state.riding || !solidYard.put || (typeof indoorTrip !== 'undefined' && indoorTrip.active) || now - H.at < SOLID_SHUT.AGAIN_MS) return false;
+      H.at = now;
+      const keep = worldObstacles, bare = keep.filter(o => !o.drawn), part = currentPathPartial, from = { x: p.x, z: p.z }, out = [];
+      const reach = q => { findPath(from, q); return !currentPathPartial; };
+      try {
+        worldObstacles = bare;
+        for (let i = 0; i < 8 && out.length < 3; i++) { const a = i * 3 * Math.PI / 4, q = { x: from.x + Math.cos(a) * SOLID_SHUT.OUT, z: from.z + Math.sin(a) * SOLID_SHUT.OUT }; if (!pointBlocked(q.x, q.z, { x: 999, z: 999 }) && reach(q)) out.push(q); }
+        worldObstacles = keep;
+        if (!out.length || out.some(reach)) return false;
+      } finally { worldObstacles = keep; currentPathPartial = part; }
+      const again = H.anew && now - H.anew.at < SOLID_SHUT.SAME_MS && Math.hypot(H.anew.x - from.x, H.anew.z - from.z) < SOLID_SHUT.NEAR;
+      H.count++;
+      H.log = [...H.log, { at: Date.now(), x: +from.x.toFixed(2), z: +from.z.toFixed(2), did: again ? 'let through' : 'made anew' }].slice(-20);
+      console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}`);
+      if (again) { H.anew = null; solid.loose = { ...from, at: now }; } else {
+        H.anew = { ...from, at: now };
+        for (const [o, K] of solid.recs) if (K.list.some(r => r.b[0] < from.x + SOLID_YARD.NEAR && r.b[3] > from.x - SOLID_YARD.NEAR && r.b[2] < from.z + SOLID_YARD.NEAR && r.b[5] > from.z - SOLID_YARD.NEAR)) { K.list.forEach(solidOut); solid.recs.delete(o); }
+        solidYard.known = new WeakSet(); solidYard.doors.clear(); solid.restTill = 0;
+      }
+      solidYardClear(); solidYard.from = null; solidYard.job = null;
+      return true;
+    }
+function solidLooseFrame() {
+      const L = solid.loose, p = state.botPos;
+      if (Math.hypot(p.x - L.x, p.z - L.z) < SOLID_SHUT.NEAR && performance.now() - L.at < SOLID_SHUT.LOOSE_MS) return;
+      solid.loose = null; solid.put = true;
+    }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
@@ -831,6 +867,7 @@ function solidDoorSwings(p) {
 function solidYardFrame() {
       const Y = solidYard, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, away = typeof laIsAway === 'function' && laIsAway();
       if (window.KELO_SOLID_OFF || typeof rayFastBuild !== 'function' || !state.botPos) return;
+      if (solid.loose) { solidYardClear(); Y.from = null; Y.job = null; return; }
       if (state.riding || away) { solidYardClear(); Y.from = null; return; }   // (got out: looked at again at once, his way round the pickup he has just parked was a straight line through it)
       if (trip || solid.pass < 2) return;
       const now = performance.now(), p = state.botPos;

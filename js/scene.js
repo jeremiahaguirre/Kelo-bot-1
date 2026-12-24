@@ -3337,6 +3337,7 @@ function walkGiveUp(why) {
       currentPathKey = '';
       walkStuck.fails = 0;
       walkStuck.key = '';
+      if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
       if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);

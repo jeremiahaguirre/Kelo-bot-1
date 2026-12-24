@@ -152,7 +152,7 @@ function farm2BuildFences() {
       const sig = `${Math.round(X.pasture.fenced * 4)}|${coop}|${stalls}`;
       if (sig === farm2V.fenceSig) return;
       farm2V.fenceSig = sig;
-      if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
+      if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh || o.name === 'henYard') { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
       const g = new THREE.Group(); g.name = 'farm2Fences'; farm2V.fences = g; farm2Group.add(g);
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]].map(([a, b]) => farmWorld(a, b));
       const runs = [];
@@ -182,7 +182,7 @@ function farm2BuildFences() {
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
-        const p = farm2RunGateAt();
+        const p = farm2RunGateAt(), bare = typeof henGroundMesh === 'function' && henGroundMesh(); if (bare) g.add(bare);
         g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }, { ...farmWorld(R.x0, (R.d0 + R.d1) / 2), r: 1.95 * FARM_U }] }));   // (none along the coop's own wall: a post stood on the hens' plank)
         g.add(farm2RunGateModel(p)); if (!(typeof FARM_GLB_FILES !== 'undefined' && farmGlbScene('coop'))) g.add(farm2CoopGearModel());   // (the drawn stand-in's own; the model has its feeder and its nests inside)
       }

@@ -13,14 +13,14 @@ B = {n: i for i, n in enumerate(BONES)}; NB = 20; TAU = math.tau
 HEN = dict(body=[(-.172, .292, 24, .006, .006, .006), (-.150, .279, 18, .046, .040, .050), (-.108, .252, 8, .076, .058, .082), (-.045, .230, 0, .091, .066, .092), (.022, .226, 6, .092, .064, .090),
                  (.078, .240, 24, .080, .058, .078), (.112, .270, 48, .060, .048, .060), (.127, .304, 70, .043, .038, .045), (.135, .338, 80, .032, .030, .033), (.141, .364, 76, .0255, .0255, .0255),
                  (.150, .384, 48, .0225, .0235, .0215), (.168, .3935, 8, .0195, .0195, .0185), (.186, .3895, -14, .0130, .0135, .0130), (.197, .3855, -18, .0070, .0078, .0072)],
-           hip=(-.004, .185, .046), hock=(-.022, .090, .048), ank=(.006, .013, .050), thigh=.036, shank=.0055, comb=1.0, watt=1.0, toe=.050, spur=.0001,
-           tail=[(.118, 62, 6, 0.0), (.120, 55, 14, .1), (.117, 48, 22, .1), (.112, 41, 29, .1), (.104, 34, 35, .1), (.095, 27, 40, .1)], root=(-.138, .287), bw=.017)
+           hip=(-.004, .185, .046), hock=(-.022, .090, .048), ank=(.006, .013, .050), thigh=.036, shank=.0055, comb=.58, watt=.72, toe=.050, spur=.0001,
+           tail=[(.112, 60, 3, .05), (.116, 55, 7, .10), (.117, 50, 11, .12), (.115, 45, 15, .14), (.111, 40, 19, .16), (.105, 35, 23, .18), (.097, 30, 27, .20), (.087, 25, 31, .22)], root=(-.138, .287), bw=.0135)
 COCK = dict(body=[(-.178, .330, 30, .006, .006, .006), (-.155, .316, 26, .045, .042, .050), (-.112, .286, 18, .074, .060, .080), (-.045, .262, 10, .090, .068, .090), (.026, .264, 14, .092, .066, .088),
                   (.080, .285, 32, .082, .062, .080), (.112, .320, 54, .066, .054, .064), (.127, .362, 74, .051, .046, .051), (.134, .404, 82, .038, .037, .038), (.140, .438, 78, .028, .029, .027),
                   (.150, .461, 48, .0245, .0255, .0235), (.170, .471, 8, .0210, .0210, .0200), (.190, .467, -14, .0140, .0145, .0140), (.202, .463, -18, .0078, .0085, .0080)],
             hip=(-.004, .216, .049), hock=(-.026, .112, .051), ank=(.006, .0145, .054), thigh=.036, shank=.0068, comb=2.05, watt=2.3, toe=.058, spur=.014,
-            tail=[(.275, 78, 5, 1.9), (.245, 70, 13, 1.7), (.195, 60, 22, 1.4), (.150, 48, 30, .9), (.128, 38, 36, .5), (.105, 28, 41, .2)], root=(-.144, .324), bw=.0165)
-Q = [dict(nu=46, nv=28, wu=18, wv=12, bl=9, tb=8, cb=22, ell=10, full=True), dict(nu=20, nv=12, wu=8, wv=6, bl=4, tb=5, cb=10, ell=5, full=True), dict(nu=9, nv=7, wu=4, wv=4, bl=2, tb=3, cb=4, ell=3, full=False)]
+            tail=[(.275, 78, 4, 1.9), (.255, 72, 8, 1.75), (.215, 64, 13, 1.5), (.180, 56, 18, 1.1), (.150, 48, 23, .8), (.132, 41, 28, .5), (.118, 34, 32, .35), (.100, 27, 36, .2)], root=(-.144, .324), bw=.0135)
+Q = [dict(nu=42, nv=26, wu=18, wv=12, bl=8, tb=8, cb=22, ell=10, full=True), dict(nu=20, nv=12, wu=8, wv=6, bl=4, tb=5, cb=10, ell=5, full=True), dict(nu=9, nv=7, wu=4, wv=4, bl=2, tb=3, cb=4, ell=3, full=False)]
 
 class Mesh:
     def __init__(s): s.P, s.C, s.U, s.W, s.T, s.n = [], [], [], [], [], 0
@@ -66,22 +66,27 @@ def bird(K, q):
     for sg, bone in ((-1, 'wingL'), (1, 'wingR')):
         P, U, sh = [], [], []
         for i in range(nu + 1):
-            u = i / nu; x = a[0] - .004 + (b[0] - .035 - a[0]) * u; f = np.interp(-x, -S[::-1, 0][S[::-1, 0] < .12], s[::-1][S[::-1, 0] < .12]); g = G(min(.6, max(.03, f))); hh = (.060 * math.sin(math.pi * min(1, .17 + u * .83) ** .8) ** .7 if u < 1 else 0) + .004
+            u = (i / nu) ** 1.4; fr = max(0, 1 - u / .16); x = a[0] - .004 + (b[0] - .035 - a[0]) * u; f = np.interp(-x, -S[::-1, 0][S[::-1, 0] < .12], s[::-1][S[::-1, 0] < .12]); g = G(min(.6, max(.03, f))); hh = (.060 * math.sin(math.pi * min(1, .17 + u * .83) ** .8) ** .7 if u < 1 else 0) * math.sqrt(1 - fr ** 2 * .96) + .004
             yc = g[1] + .012 + .010 * u - .030 * math.sin(math.pi * u) * .5
             for j in range(nv + 1):
-                v = 2 * j / nv - 1; yy = yc + hh * v; k = max(0, 1 - ((yy - g[1]) / (g[4] if yy > g[1] else g[5])) ** 2); out = max(g[3] * math.sqrt(k), g[3] * .42) + .011 * (1 - v ** 4) * (1 - u ** 3) + .003
+                v = 2 * j / nv - 1; yy = yc + hh * v; k = max(0, 1 - ((yy - g[1]) / (g[4] if yy > g[1] else g[5])) ** 2); out = max(g[3] * math.sqrt(k), g[3] * .42) + .011 * (1 - v ** 4) * (1 - u ** 3) * (1 - fr ** 2) + .003 - .009 * fr ** 2
                 P.append((x - .010 * v * (1 - u), yy, sg * out)); U.append((u * 7 / 8 * 1.0, (v + 1) / 2)); sh.append(1 - .35 * (1 - ss(v, -1, -.55)))
         P = np.array(P); N = len(P); Pin = P.copy(); Pin[:, 2] -= sg * .012; m.add(P, quads(nu, nv, sg < 0), 1, np.array(sh), np.array(U), one(**{bone: 1})); m.add(Pin, quads(nu, nv, sg > 0), 1, .5, np.array(U), one(**{bone: 1}))
-    # tail: six pairs of feathers in a tent; the rooster's bend over in sickles
-    T = K['tail'] if q['full'] else [K['tail'][i] for i in (0, 2, 5)]; rx, ry = K['root']
-    for k, (L, an, spread, bend) in enumerate(T):
+    # tail: eight pairs of feathers closed to a tent, each a little hollow and round at its tip; the rooster's bend over in sickles. Short coverts of the body's colour lie over their roots
+    full, mid = q['full'], q['bl'] == 4; pick = range(8) if q['bl'] > 4 else (0, 1, 3, 4, 6, 7) if mid else (0, 3, 7); wk = 1 if q['bl'] > 4 else 1.3 if mid else 2.2; rx, ry = K['root']
+    F = [(*K['tail'][k], k, 0) for k in pick] + ([(K['tail'][k][0] * f, K['tail'][k][1] + 2, K['tail'][k][2] + 5, .25, k, 1) for k, f in ((0, .42), (2, .50), (4, .54), (6, .55))] if q['bl'] > 4 else [])
+    for (L, an, spread, bend, k, cov) in F:
         for sg in (-1, 1):
-            n = q['bl']; P, U = [], []; p = np.array([rx + .012, ry - .002 * k, sg * (.004 + .0035 * k)]); an_, st = math.radians(180 - an), L / n; bw = K['bw'] * (1 if q['full'] else 1.7)
+            n = 4 if cov else q['bl']; hollow = q['bl'] > 4; P, U, In, Ui = [], [], [], []; p = np.array([rx + (.026 if cov else .012), ry - .002 * k, sg * (.004 + .0024 * k + (.0055 if cov else 0))]); an_, st = math.radians(180 - an), L / n; bw = K['bw'] * wk * (1.1 if cov else 1)
             for i in range(n + 1):
-                f = i / n; wd = bw * (.45 + .75 * math.sin(math.pi * min(1, f * .62 + .12))) * (1 if f < .8 else max(.12, 1 - ((f - .8) / .2) ** 2 * .88)); d = np.array([math.cos(an_), math.sin(an_), sg * math.sin(math.radians(spread)) * .55 * (1 - .5 * f)]); d /= np.linalg.norm(d); ac = np.cross(d, (0, 0, sg)); ac = ac / np.linalg.norm(ac) * .9 + np.array([0, 0, sg * -.30]); ac /= np.linalg.norm(ac)
-                for j in (-1, 1): P.append(p + ac * wd * j); U.append((f, (j + 1) / 2))
+                f = i / n; wd = bw * (.50 + .62 * math.sin(math.pi * min(1, f * .62 + .12))) * math.sqrt(max(.02, 1 - max(0, (f - .72) / .28) ** 2)); d = np.array([math.cos(an_), math.sin(an_), sg * math.sin(math.radians(spread)) * .55 * (1 - .5 * f)]); d /= np.linalg.norm(d); ac = np.cross(d, (0, 0, sg)); ac = ac / np.linalg.norm(ac) * .9 + np.array([0, 0, sg * -.30]); ac /= np.linalg.norm(ac)
+                nn = np.cross(ac, d); nn = nn * np.sign(nn[2]) * sg / np.linalg.norm(nn)
+                for j in ((-1, 0, 1) if hollow else (-1, 1)): P.append(p + ac * wd * j + nn * (.0026 * (1 - abs(j)) + .0008)); U.append((f, (j + 1) / 2))
+                for j in (-1, 1): In.append(p + ac * wd * j); Ui.append((f, (j + 1) / 2))
                 p = p + d * st; an_ += bend / n
-            P = np.array(P); th = np.array([0, 0, sg * .0008]); Ta = quads(n, 1); m.add(P + th, Ta, 2, .9 - .05 * k, np.array(U), one(tail=1)); m.add(P - th, [(a, c, b) for a, b, c in Ta], 2, .62, np.array(U), one(tail=1))
+            P, In = np.array(P), np.array(In); c = 2 if hollow else 1; Ta = quads(n, c); a, b, e_ = P[list(Ta[0])]; fl = np.dot(np.cross(b - a, e_ - a), nn) < 0
+            kd = 3 if cov else 2; Uo, Uj = np.array(U), np.array(Ui); W_ = one(tail=.75, body=.25) if cov else one(tail=1); m.add(P, [(a, c_, b) for a, b, c_ in Ta] if fl else Ta, kd, 1 if cov else .95 - .025 * k, Uo * (.55, 1) if cov else Uo, W_)
+            if not cov: Ta = quads(n, 1); m.add(In, Ta if fl else [(a, c_, b) for a, b, c_ in Ta], 2, .62, Uj, W_)
     # head: comb, wattles, ears, face, eyes, beak
     hx, hy = G(.885)[:2]; e, hd = q['ell'], one(head=1); cb, n = K['comb'], q['cb']; P, U = [], []; bx = G(.80); ex = G(.965)
     for sd in (-1, 1):
@@ -93,7 +98,7 @@ def bird(K, q):
     w = K['watt']; jw = one(head=.5, jaw=.5)
     for sg in (-1, 1):
         c = G(.945); P, T_ = ell((c[0] - .001, c[1] - c[5] - .009 * w ** .8, sg * .0055), (.0062 * w ** .7, .0115 * w ** .85, .0026), e, .15); m.add(P, T_, 4, .92, (0, 0), jw)
-        c = G(.895); P, T_ = ell((c[0] - .001, c[1] + .001, sg * (c[3] - .0048)), (.0135, .0105, .0062), e, -.2); m.add(P, T_, 4, .85, (0, 0), hd)
+        c = G(.895); P, T_ = ell((c[0] - .001, c[1] + .001, sg * (c[3] - .0048)), (.0112, .0088, .0058), e, -.2); m.add(P, T_, 4, .85, (0, 0), hd)
         c = G(.85); P, T_ = ell((c[0] - .002, c[1] - .007, sg * (c[3] - .0030)), (.0052 * w ** .4, .0068 * w ** .4, .0040), max(3, e - 2)); m.add(P, T_, 9, .95, (0, 0), hd)
         c = G(.905); r = .0044 if q['full'] else .0052; z = c[3] + .0008; P, T_ = ell((c[0] + .001, c[1] + .0035, sg * (z - .0018)), (r, r, .0034), e); m.add(P, T_, 7 if q['full'] else 8, 1, (0, 0), hd)
         if q['full']: P, T_ = ell((c[0] + .0012, c[1] + .0035, sg * (z + .0004)), (.0023, .0023, .0015), max(4, e - 3)); m.add(P, T_, 8, 1, (0, 0), hd)

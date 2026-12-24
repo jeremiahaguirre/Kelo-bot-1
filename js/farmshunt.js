@@ -69,7 +69,7 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 // tools, up to 3 m deep (2026-12-24). Here the way is looked for with tractor and tool as they are (farmPathClear), led by the distance to the place over
 // the farm's squares, round what stands there (farmGuide), and driven as planned, on open stretches at the pace of any drive
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
-const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 12000, ms: 8, tryEvery: 4, reach: 22, straight: 5.5, curve: 2.6, rev: 0.9, brake: 1.2 };
+const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, straight: 5.5, curve: 2.6, rev: 0.9, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // How far it is from each square of the farm to `to`, round what stands there: { W, far: a square's distance }. A slice a frame
 async function farmGuide(from, to) {
@@ -104,7 +104,7 @@ function farmTurnTo(p, to, R) {
 function farmRoutePace(T, last) {
       const K = FARM_ROUTE, k = Math.min(1.6, state.ridingSpeed || 1), out = new Array(T.length); let v = last;
       for (let i = T.length - 1; i >= 0; i--) {
-        const a = T[Math.max(0, i - 1)], b = T[i], c = T[Math.min(T.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z);
+        const a = T[Math.max(0, i - 1)], b = T[i], c = T[Math.min(T.length - 1, i + 1)], L = c.rev !== b.rev ? 0 : Math.hypot(c.x - b.x, c.z - b.z);
         const want = b.rev ? K.rev : Math.abs(manWrap(c.h - a.h)) > 0.02 ? K.curve : K.straight * k;
         if (c.rev !== b.rev) v = 0.4; v = out[i] = Math.min(want, Math.sqrt(v * v + 2 * K.brake * L));
       }

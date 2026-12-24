@@ -46,7 +46,8 @@ const KELO_GRAB_BARS = {
   combine: [[0.4, 0, 0], [-0.4, 0, 0]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
   forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
   paver: [[0, -0.65, 0], [0, 0.25, 0]], pickup: [[0.08, -0.105, 0], [-0.08, 0.105, 0]], roller: [[0, -0.3, 0], [0, 0.3, 0]],
-  tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.5, -0.11], [0, 0.5, 0.11]]
+  tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.5, -0.11], [0, 0.5, 0.11]],
+  wrecker: [[0, -0.6, 0], [0, 0.3, 0]], lowloader: [[0, -0.6, 0], [0, 0.3, 0]]
 };
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
 const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
@@ -214,7 +215,7 @@ function keloCabOf(m) {
       // the grab handle and the steps (bottom first), on the side the door is
       const g = A.grab_L ? 'grab_L' : A.grab_R ? 'grab_R' : A.grab_1 ? 'grab_1' : null;
       C.grab = g ? hang(g) : null;
-      const bar = g && KELO_GRAB_BARS[String(model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')];
+      const bar = g && KELO_GRAB_BARS[String(model.userData.cabDrawn || model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')];
       if (bar) C.bar = bar.map((e, i) => hang('bar_' + i, C.grab.parent, new THREE.Vector3(e[0], e[1], e[2]).multiplyScalar(1.6).add(A[g])));
       for (let i = 1; A['step_' + i]; i++) C.steps.push('step_' + i);
       const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || A.door_R || A.door || null;

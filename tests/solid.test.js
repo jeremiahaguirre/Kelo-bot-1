@@ -178,7 +178,9 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // (sitemigrate.js: both while a save loads, before anything is drawn: the old map's, and with the farm that comes down to the meadow)
 // (kelo-clips.js: out of his bed his feet come down beside it, less than a step from where he stood when he got in, keloBedPose)
 // (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (assembly.js: the last step to the airplane's tail, at most 40 cm, eased, planeStepIn: he was put there in one frame before)
+// (fuelhose.js: the last step to a vehicle's filler and the same step back, under 0.8 m, eased, only where solidStandSpot has room for him, fuelStep: his walk ends that far off a machine)
+const WRITERS = { 'assembly.js': 3, 'fuelhose.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }

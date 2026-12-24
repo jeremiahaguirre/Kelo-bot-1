@@ -2088,51 +2088,24 @@ async function laGoSurfing(W) {
       const p = W && W.places && W.places.beach;
       if (!p) return;
       if (!(await laGoTo('beach', W))) return;
-      // no board (that is the Pacific Surf Co. rental): he walks down the sand and bodysurfs a wave in
-      const zSurf = p.door.z, edge = laBeachEdge(zSurf), shoreX = edge - 1.5, wx0 = edge - 12.0;
+      if (laSurferNo()) return;   // (dark, a storm, a flat sea)
+      // no board (that is the Pacific Surf Co. rental): down the sand, along the water to the waves, and in the white water (js/lasurfer.js)
+      const zIn = p.door.z, edge = laBeachEdge(zIn), t0 = Date.now(), a = laSurfSD(edge, zIn, {}).s, way = [], q = {};
+      // (along the wet sand, three units up from the still water)
+      for (let k = 0, n = Math.max(1, Math.ceil(Math.abs(a - LA_BODY_SURF.s) / 5)); k <= n; k++) { laSurfXZ(a + (LA_BODY_SURF.s - a) * k / n, -3, q); way.push({ x: q.x, z: q.z, y: laGroundLocal(q.x, q.z) }); }
+      const water = laSurfXZ(LA_BODY_SURF.s, 3, {});
       try {
         state.moodEmoji = '🌊';
-        state.moodTitle = 'Bodysurfing at Pacific Beach';
+        state.moodTitle = 'Going for a swim in the surf';
         state.speechBubble = 'Wading out to catch a wave!';
-        await laWalkLocal([
-          ...laSandWay(p.door.x, edge + 1.5, zSurf),
-          { x: edge + 1.5, z: zSurf, y: laGroundLocal(edge + 1.5, zSurf) },
-          { x: shoreX, z: zSurf, y: LA_SEA_Y }
-        ]);
-        // a surf session (js/jobtimes.js la.surf.session): out through the shallows, wait for a wave, ride it in,
-        // and again, wave after wave, until the session's time is used
-        const t0 = Date.now();
-        for (let n = 0; n < 120; n++) {
-          laFace(-Math.PI / 2);
-          await laTween(2400, k => {
-            indoorTrip.pos.x = shoreX + (wx0 - shoreX) * k + LA_ORIGIN.x;
-            indoorTrip.pos.y = LA_SEA_Y - 0.06 + Math.sin(k * Math.PI * 4) * 0.05;
-            indoorTrip.pos.z = zSurf + LA_ORIGIN.z;
-          });
-          if (n > 0) {
-            // bobbing out the back, watching for the next set
-            state.speechBubble = ['Waiting for a set…', 'Not that one…', 'This one looks good!'][n % 3];
-            await laTween(8000 + Math.random() * 7000, k => {
-              indoorTrip.pos.x = wx0 + LA_ORIGIN.x;
-              indoorTrip.pos.y = LA_SEA_Y - 0.06 + Math.sin(k * Math.PI * 6) * 0.06;
-              indoorTrip.pos.z = zSurf + LA_ORIGIN.z;
-            });
-          }
-          laFace(Math.PI / 2);
-          indoorTrip.pose = () => keloAction('celebrate');
-          state.speechBubble = 'Here it comes — riding it in!';
-          await laTween(3200, k => {
-            indoorTrip.pos.x = wx0 + (shoreX - wx0) * k + LA_ORIGIN.x;
-            indoorTrip.pos.y = LA_SEA_Y + Math.sin(k * Math.PI * 3) * 0.08;
-            indoorTrip.pos.z = zSurf + LA_ORIGIN.z + Math.sin(k * Math.PI) * 2.5;
-          });
-          indoorTrip.pose = null;
-          if ((typeof laJobLeft === 'function' ? laJobLeft('la.surf.session', t0) : 0) <= 0) break;
-        }
+        await laWalkLocal([...laSandWay(p.door.x, way[0].x, zIn), ...way, { x: water.x, z: water.z, y: LA_SEA_Y - 0.06 }]);
+        laFace(laSurferYaw(0, 1));
+        await laWait(500);
+        await laBodySurfSession(t0);
         // back up the sand to where he came down
         await laWalkLocal([
-          { x: edge + 1.5, z: zSurf, y: laGroundLocal(edge + 1.5, zSurf) },
-          ...laSandWay(edge + 1.5, p.door.x, zSurf),
+          ...way.slice().reverse(),
+          ...laSandWay(way[0].x, p.door.x, zIn),
           { x: p.door.x, z: p.door.z, y: p.door.y !== undefined ? p.door.y : laGroundLocal(p.door.x, p.door.z) }
         ]);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
@@ -2140,6 +2113,7 @@ async function laGoSurfing(W) {
         if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Bodysurfed a wave off Pacific Beach in LA.');
       } finally {
         indoorTrip.pose = null;
+        if (laSurfer.on) laSurferOff();
       }
     }
 

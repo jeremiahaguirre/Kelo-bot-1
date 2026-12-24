@@ -1,7 +1,7 @@
 // Kelo on the waves (js/lasurfer.js), from the shallows on: a trace of every frame, pictures, a clip. Its own clock, 30 frames a second.
 //   npm run build:site && node scripts/la-surf-ride.cjs <siteDir> <outDir>
 // START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>, CLOCK=2000 (seconds on the page's clock as he starts: the same waves every time), SKILL=<level>
-// OUTING=1: the whole of it, from the shop's rental to the board handed back
+// OUTING=1 (or body: bodysurfing): the whole of it, from the shop's rental to the board handed back
 // ACT='<words of the card>|<js>': done once, a second after the card says so
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
@@ -39,7 +39,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       return r;
     };
     (async () => {
-      if (o.outing) { walletEarn(100, 'test'); window.__wallet = [walletBalance()]; await laRentSurfboard(laWorld); window.__wallet.push(walletBalance()); window.__tally = { wallet: window.__wallet }; return; }
+      if (o.outing) { walletEarn(100, 'test'); window.__wallet = [walletBalance()]; await (o.outing === 'body' ? laGoSurfing : laRentSurfboard)(laWorld); window.__wallet.push(walletBalance()); window.__tally = { wallet: window.__wallet }; return; }
       setCarriedObject(laSurfboardModel(), 0); await laWait(900);
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);

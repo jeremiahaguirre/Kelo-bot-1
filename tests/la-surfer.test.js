@@ -48,4 +48,18 @@ describe('LA surfer', () => {
       for (const w of run('laSurfNow.waves')) assert.ok(run(`laSurferOutside() > laSurfBreak(LA_SURFER.sWait, ${w.B0}, ${w.kB}, ${w.B1}, ${w.seed})`), `day ${day}`);
     }
   });
+
+  it('the rental and the swim go out on these waves, and an abort leaves nothing of it behind', () => {
+    const s = read('js/lacoast.js'), rent = s.slice(s.indexOf('async function laRentSurfboard'), s.indexOf('async function laGoSurfing')), swim = s.slice(s.indexOf('async function laGoSurfing'));
+    assert.ok(rent.indexOf('laSurferNo()') > 0 && rent.indexOf('laSurferNo()') < rent.indexOf('walletSpend('), 'no board is paid for on a sea he will not go out on');
+    assert.match(rent, /await laSurfSession\(ride\)/); assert.match(rent, /finally \{[^}]*if \(laSurfer\.on\) laSurferOff\(\)/); assert.match(swim, /await laBodySurfSession\(t0\)/);
+    assert.match(read('js/latrip.js'), /laSurferOff\(\);[^\n]*\n\s*if \(typeof laSurfMark !== 'undefined'\) laSurfMarkOff\(\)/);
+    let why = ''; run('laSurfLeashOff = () => {}; keloGroup = { rotation: {} }; laSurfer.on = true;'); run('laSurfer').fail = e => { why = e.message; }; run('laSurferOff()'); assert.equal(why, 'aborted'); assert.equal(run('laSurfer.on'), false);
+  });
+
+  it('a pose that changes at once does not move him at once', () => {
+    run("laSurfer.pose = laSurfPoseOf(LA_SURF_POSES.lie); laSurferEaseFrom(); laSurfer.pose = laSurfPoseOf(LA_SURF_POSES.stand);");
+    let last = { ...run('laSurfer.was') }, most = 0; for (let i = 0; i < 60; i++) { const o = run('laSurferEase(1 / 60)'); for (const c of ['lArmX', 'yaw', 'y', 'bodyX', 'rKneeX']) most = Math.max(most, Math.abs(o[c] - last[c])); last = { ...o }; }
+    assert.ok(most < 0.2, `${most} in one frame of 60`); assert.ok(Math.abs(last.lArmX - run('LA_SURF_POSES.stand.lArmX')) < 0.05, 'and he gets there');
+  });
 });

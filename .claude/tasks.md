@@ -1,6 +1,9 @@
 # Open tasks (keep this list current)
 
 ## Bug audit queue (started 2026-12-21, found on main 154bf8a9)
+
+- [ ] (no number yet, Driving #57, 2026-12-24) The steering wheel of 12 vehicle files (`ctl_steering`: combine, dumptruck, forklift, grader, graintruck, lowloader, mixer, paver, pickup, roller, tandemroller, tractor4wd) does not turn while he drives; read in js/vehicles.js:748, seen on the dump truck. .claude/handoffs/fix-solid-vehicles27.md section 5.
+- [ ] BUG-555 (parts of vehicle models in the air; test:affected did not pick the tests): cured on fix/solid-vehicles27, not on main.
 Jeremiah 2026-12-21: every mistake and bug found, small and big, goes in this list. Add new findings here with the next number; tick an item only when its fix is on main. All three reviews and all live runs are in; the first audit is complete. The phone-size click run (592 clicks) found nothing new.
 Proof: [live] seen in the built game, [script] reproduced in a node script with stubs, [read] read in the code only.
 Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes saves+shop #1: BUG-01 to 15, 17, 18, 26, 27, 28, 30, 34, 37 machines/shopkeeping) and `fix/audit-world` (Bug fixes world+chat #1: BUG-16, 19, 21, 22, 23, 29, 32, 33, 35, 36, 39, 47, 50, 51, 54; then `fix/audit-life` on top of fix/job-times: BUG-48, 49, 52, 53, 55 to 58). LA #1 (`fix/la-entry`): BUG-31, 37 renderLaStore, 44, 60, 61, 63, 64, 65. BUG-62: Bug fixes world+chat #1. Performance render #1: BUG-37 scatterApplyLevel, 45. Every fix gets a test that fails on the old code. Keep edits small in files other branches change: shopmaker.js (ws-welding), machines.js (all workshop branches, job-times), shopkeeping.js, agent.js, motion.js, orders.js, lashops.js, farm2year.js (job-times), earthworks.js (std-vehicles3), farm.js, quarry.js (std-vehicles3, job-times).

@@ -1,0 +1,54 @@
+diff --git a/assets/models/vehicles/excavator.glb b/assets/models/vehicles/excavator.glb
+index dce18e1..a11f30e 100644
+Binary files a/assets/models/vehicles/excavator.glb and b/assets/models/vehicles/excavator.glb differ
+diff --git a/js/cabdoors.js b/js/cabdoors.js
+index 97af5b8..ddfefaa 100644
+--- a/js/cabdoors.js
++++ b/js/cabdoors.js
+@@ -13,6 +13,7 @@ const KELO_DOORS = {
+   // the road trucks: the handle low on the door, worked from the ground; he goes up their steps with the open door on his one side and the grab bar in his other hand
+   graintruck: { hinge: [2.9, -1.12], len: 1.34, s: 'r', out: [1.70, 1.23, -1.14], in: [2.13, 2.05, -0.97], rail: [1.93, 2.33], open: 0.85, way: [[0, 1.50, -1.37], [0.35, 1.65, -1.85], [0.6, 1.85, -2.14], [0.85, 2.08, -2.36]], via: [1.62, -2.2], at: [1.78, -1.70] },
+   dumptruck: { hinge: [2.03, -1.15], len: 1.30, s: 'r', out: [0.87, 1.30, -1.17], in: [1.26, 2.08, -1.00], rail: [1.06, 1.46], open: 0.92, way: [[0, 0.61, -1.46], [0.35, 0.78, -1.92], [0.75, 1.11, -2.34], [0.92, 1.29, -2.46]], via: [0.84, -2.25], at: [1.12, -1.72] },
++  excavator: { hinge: [-0.43, -1.13], y0: 0.73, len: 1.20, back: true, out: [0.695, 1.22, -1.18], in: [0.2, 1.58, -1.075], rail: [-0.18, 0.58], open: 0.8, first: 0, take: 0.12, leave: 0.92, turn: [0.72, 0.4], way: [[0, 1.0, -1.55], [0.5, 0.96, -1.88], [0.8, 0.76, -1.95]], via: [0.70, -1.88], at: [0.65, -1.80] },
+   // the high cabs: their doors come down over the top step, the handle on that part
+   lowloader: { hinge: [1.95, -1.22], len: 1.34, s: 'r', out: [0.75, 1.33, -1.255], in: [1.18, 2.34, -1.07], rail: [0.98, 1.38], open: 0.96, way: [[0, 0.49, -1.55], [0.35, 0.67, -2.00], [0.75, 1.02, -2.43], [0.96, 1.21, -2.56]], via: [0.74, -2.33], at: [1.04, -1.80] },
+   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
+@@ -60,7 +61,7 @@ const keloDoorPalm = (s, out) => { const h = s === 'l' ? keloLeftHand : keloRigh
+ function keloDoorTurn(S, p, a, dt) {
+       const D = S.D, was = Math.abs(D.rotation.y); if (Math.abs(a - was) < 1e-4) return;
+       if (keloDoorPalm(S.s, _kdB).distanceTo(keloDoorPoint(S.m, S.K, p, was, _kdA)) > KELO_DOOR.near * (p === S.K.out ? 1.45 : 1)) { S.off = (S.off || 0) + dt * 1000; if (S.off < KELO_DOOR.late) return; if (!S.free) { S.free = true; boardNote('door by itself', S.v); } } else S.off = 0;
+-      const now = was + Math.sign(a - was) * Math.min(Math.abs(a - was), (p === S.K.out ? (S.up ? 1.35 : KELO_DOOR.round) : KELO_DOOR.rate) * dt); D.rotation.y = now * keloDoorWay(S.m); D.updateMatrixWorld(true);
++      const now = was + Math.sign(a - was) * Math.min(Math.abs(a - was), (p === S.K.out ? S.K.rate || (S.up ? 1.35 : KELO_DOOR.round) : KELO_DOOR.rate) * dt); D.rotation.y = now * keloDoorWay(S.m); D.updateMatrixWorld(true);
+       if (was <= 0.05 && now > 0.05) boardNote('door open', S.v); if (was > 0.05 && now <= 0.05) boardNote('door shut', S.v);
+     }
+ const keloDoorAt = S => Math.abs(S.D.rotation.y);
+@@ -155,6 +156,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
+       if (S.part === 'done') { if (!R[S.s]) return G; p.lerp(R[S.s], smoothstep(Math.min(1, S.let / 0.35))); }
+       // (his other hand to the wheel as he goes in: it hung down through the seat)
+       const o = S.s === 'l' ? 'r' : 'l', u = S.C.climbU || 0; if (S.part === 'climb' && !S.up && S.C.hand[o] && u > 0.08) { if (!S.other) S.other = { from: keloGroup.worldToLocal(keloDoorPalm(o, new THREE.Vector3())), arc: {}, p: new THREE.Vector3() }; R[o] = keloCabHandWay(S.other.from, S.C.hand[o].getWorldPosition(_kdH), (u - 0.08) / 0.4, S.other.p, S.other.arc); }
++      if (S.K.back && S.part === 'climb') keloCabBarHeld(S.s);   // (a door hinged behind him is behind his shoulder, as a grab bar is: held to 16 cm behind it, his palm stayed that far off the pull, js/kelo-ik.js)
+       R[S.s] = p; R.sure = S.s; R.upright = S.up; if (S.s === 'l') keloIK.reachWL = 1; else keloIK.reachWR = 1; return R;
+     };
+   const doorBaseFeet = keloCabClimbFeet;
+@@ -183,7 +185,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
+   keloCabGrabOut = function () {
+       const G = doorBaseGrab(), S = keloDoor; if (!S || S.dir !== 'out') return G; const R = { l: G && G.l || null, r: G && G.r || null };
+       const o = S.s === 'l' ? 'r' : 'l', u = keloCab.out ? keloCab.out.u : 0; if (S.part === 'climb' && !S.up && S.C.hand[o] && u < 0.6) { const H = S.other || (S.other = { arc: {}, p: new THREE.Vector3() }); if (u < 0.3) R[o] = S.C.hand[o].getWorldPosition(H.p); else { if (!H.palm) H.palm = keloGroup.worldToLocal(keloDoorPalm(o, new THREE.Vector3())); R[o] = keloCabArc(H.palm, keloCabPalmRaw(o, _kdS), (u - 0.3) / 0.3, H.p, H.arc); } }
+-      if (S.part === 'walk') R.l = R.r = null; if (S.on && S.part !== 'done') R.sure = S.s, R[S.s] = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R;
++      if (S.part === 'walk') R.l = R.r = null; if (S.on && S.K.back && S.part === 'climb') keloCabBarHeld(S.s); if (S.on && S.part !== 'done') R.sure = S.s, R[S.s] = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R;
+     };
+   // He gets in from where he stands to take the handle
+   const doorBaseSpot = boardingSpot;
+diff --git a/tools/blender/vehicles/excavator.py b/tools/blender/vehicles/excavator.py
+index 309f27d..3a3d90e 100644
+--- a/tools/blender/vehicles/excavator.py
++++ b/tools/blender/vehicles/excavator.py
+@@ -161,6 +161,8 @@ with on(dr):
+     for c, d in ((y0+.07, .705), (.735, y1-.06)): box(.04, dl-.04, c, d, -.003, .003, 'glass', 0)
+     rail([(.10, HA, -.010), (.10, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.010)], .010, S, .02); box(.04, dl-.04, HA-.016, HA+.016, -.011, .011, B, 0)
+     box(dl-.13, dl-.03, .755, .805, -.026, -.013, B, 0); box(dl-.12, dl-.06, .772, .79, -.040, -.024, S, 0); box(dl-.13, dl-.03, .755, .795, .011, .036, B, 0)
++    rail([(dl-.075, .35, -.010), (dl-.075, .35, -.05), (dl-.075, .64, -.05), (dl-.075, .64, -.010)], .010, S, .02)      # the low pull at its free edge, worked from the ground (js/cabdoors.js)
++    rail([(.20, HA, .010), (.20, HA, .055), (dl-.14, HA, .055), (dl-.14, HA, .010)], .010, B, .02)      # and the one inside, his hand slides along it as he draws it shut
+     for y in (.45, 1.42): cyl((.0, y-.05, .010), (.0, y+.05, .010), .015, S, seg=8)
+ empty('mark_door_L', (.18, HA, -.06), parent=dr)
+ 

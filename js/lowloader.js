@@ -670,11 +670,35 @@ async function articBackOut(v, far, speed = 1.3) {
       try { return await tripReverse(v, null, speed, [], { ms: len / speed * 1000, at, each: q => { u.llBack = q.axle; } }); }
       finally { delete u.llBack; T.length = Math.max(0, T.length - W.filter(q => q.d <= len).length); }
     }
+// Past the planner's grid, to a place farther than one curve is planned: by a point of a road out there (the Quarry Haul Road), curve upon curve, both
+// looked at. Sent straight over the slopes at it instead, the loaded rig with LA stuck at (-100, -128) and the quarry's shift was given up
+const ARTIC_OVER = { near: 25, tries: 6 };
+async function articOver(v, A, from, goal) {
+      const mids = [];
+      for (const r of (typeof SITE !== 'undefined' && SITE.roads) || []) for (let i = 0; i < r.pts.length; i++) {
+        const [x, z] = r.pts[i], a = Math.hypot(x - from.x, z - from.z), b = Math.hypot(goal.x - x, goal.z - z), p = r.pts[Math.max(0, i - 1)], q = r.pts[Math.min(r.pts.length - 1, i + 1)];
+        if (!pathOffGrid({ x, z }) || a > ARTIC_NEAR || b > ARTIC_NEAR || a < ARTIC_OVER.near || b < ARTIC_OVER.near) continue;
+        const h = Math.atan2(q[0] - p[0], q[1] - p[1]), way = Math.cos(h - Math.atan2(goal.x - from.x, goal.z - from.z)) < 0 ? h + Math.PI : h;
+        mids.push({ x, z, h: way, d: a + b });
+      }
+      mids.sort((p, q) => p.d - q.d);
+      let just = null;
+      for (const m of mids.slice(0, ARTIC_OVER.tries)) {
+        const one = await articRouteSlow(v, A, from, m); if (!one.length) continue;
+        const two = await articRouteSlow(v, A, m, goal); if (!two.length) continue;
+        const way = one.concat(two);
+        if (!one.tight && !two.tight) { maintNote('artic-over', { by: [Math.round(m.x), Math.round(m.z)] }); return way; }
+        just = just || way;
+      }
+      return just || [];
+    }
 // (whole: the ways by the roads are not asked, it has just been held on one)
 async function articWholeWay(v, A, to, rotY, whole = false) {
       const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, posed = Number.isFinite(rotY), goal = { x: to.x, z: to.z }, D = Math.hypot(to.x - from.x, to.z - from.z);
       if (D < 6) return null;
       if (posed) { goal.h = rotY + Math.PI / 2; const r = await articRouteSlow(v, A, from, goal); if (r.length && !r.tight) return r; }
+      const out0 = typeof pathOffGrid === 'function' && pathOffGrid(goal);
+      if (posed && out0 && D > ARTIC_NEAR) { const r = await articOver(v, A, from, goal); if (r.length) return r; }
       const partial0 = currentPathPartial; let route, ok = false;
       if (typeof drvState !== 'undefined') drvState.noLeadIn = true;
       try { route = findPath({ x: from.x, z: from.z }, { x: to.x, z: to.z }); ok = !currentPathPartial; } finally { if (typeof drvState !== 'undefined') drvState.noLeadIn = false; currentPathPartial = partial0; currentPathKey = ''; }

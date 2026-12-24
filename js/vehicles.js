@@ -2139,7 +2139,10 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (the whole of it planned first where those ways would not take tractor and trailer there, js/lowloader.js articWholeWay)
       let whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY) : null;
       // (only as far as the grid's edge: to there, and the rest planned from there)
-      if (whole && whole.gate) { await articFollowPts(whole); whole = null; state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+      if (whole && whole.gate) {
+        await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = '';
+        whole = !heldUp() && opts && Number.isFinite(opts.rotY) ? await articWholeWay(v, artA, opts.via || target, opts.rotY) : null; if (whole && whole.gate) whole = null;
+      }
       if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
       if (!whole && !heldUp() && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;

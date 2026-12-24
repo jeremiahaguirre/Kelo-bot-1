@@ -857,7 +857,7 @@ async function maintTowClear(T, to, load, from, me) {
     }
 // All of the way to the shop, truck and load together (js/lowloader.js articWayJob), where the roads as they are driven would not take both: with LA
 // the lane out of the yard ends at a wall 12 u from the bridge's, and the wrecker ran its nose into that (BUG-480). null: they do, or there is none
-const MAINT_TOW_LOOKS = 20000;
+const MAINT_TOW_LOOKS = 20000, MAINT_TOW_ASKED = { looks: 1500, goals: 2 };   // (ASKED: before he sets out. All of it took him 156 s, and from an end with a way one is found in about a hundred looks)
 async function maintTowWhole(T, to, goals, load, from, asked = null) {   // (asked: the route from there, when he only asks. 'goes': the roads as they are driven will do)
       const m = vehicleMeshes[T.tow.id];
       if (!m || typeof articWayJob !== 'function' || typeof drvCell !== 'function') return null;
@@ -873,9 +873,12 @@ async function maintTowWhole(T, to, goals, load, from, asked = null) {   // (ask
       B.fits = (x, z, h, s) => fit({ x, z, h, l: Math.atan2(x + Math.sin(h) * kp - s.bx, z + Math.cos(h) * kp - s.bz) }) === 0;
       const room = articRoom(Object.assign({}, T.tow, { load: T.v.id }), start, route, round);
       if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return asked ? 'goes' : null;
+      let tries = asked ? MAINT_TOW_ASKED.goals : Infinity;
       for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
+        if (tries <= 0) break;
         if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
-        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));
+        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, asked ? MAINT_TOW_ASKED.looks : MAINT_TOW_LOOKS));
+        tries--;
         maintNote('tow-whole', { at: [start.x, start.z, start.h, l].map(q => +q.toFixed(2)), to: [g.x, g.z].map(q => +q.toFixed(1)), n: way.length });
         if (way.length) return [{ ...start }, ...way.dense].map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }));
       }

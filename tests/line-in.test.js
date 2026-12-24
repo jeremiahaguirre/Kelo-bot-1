@@ -52,12 +52,39 @@ describe('Floor 2\'s machines on their way in', () => {
       assert.ok(on(w.up[0]) && on(w.back[0]), 'he and the truck stand on the platform for the ride, up and down');
     });
   }
-  it('it is paid for from his wallet, once, and only with the money for it', () => {
-    run(`state.vehicles = [{ id: 'f', name: 'an electric forklift', kind: 'forklift', x: 0, z: 0 }]; lineNewGame(); LINE_ORDER.forEach(k => { if (k !== 'pcbmill') lineRecord()[k] = { at: 'placed' }; }); state.wallet = 0; coolDownActivity = () => {};`);
-    assert.equal(run('lineOrder()'), false); assert.equal(run("lineStep('pcbmill')"), 'want');
-    run("walletEarn(20000, 'workshop', 'test')"); const b = run('walletBalance()');
-    assert.equal(run('lineOrder()'), true); assert.equal(run("lineStep('pcbmill')"), 'asked'); assert.equal(b - run('walletBalance()'), run('LINE_BUY.pcbmill.usd'));
-    assert.equal(run('lineOrder()'), false);
+  const game = `state.vehicles = [{ id: 'f', name: 'an electric forklift', kind: 'forklift', x: 0, z: 0 }]; state.requestsToUser = []; state.mailbox = []; state.belongings = []; state.diaryEntries = []; state.poCrate = null; state.wallet = walletDefault(); state.wallet.migrated = 1; showToast = () => {}; coolDownActivity = () => {}; lineNewGame();`;
+  const send = key => J(`(() => { const r = lineRequest('${key}'); return Boolean(postMail({ kind: 'request', from: 'Ann', name: r.requestedGear, category: r.category, emoji: r.icon, note: '' })); })()`);
+  it('an empty wallet gets all six, one after the other in the order, each asked for and sent; the wallet is the same before and after', () => {
+    run(game); const w = J('state.wallet'), order = J('LINE_ORDER'); assert.equal(w.balance, 0);
+    for (const key of order) {
+      assert.equal(run('lineNext()'), key); assert.equal(run('lineAsk()'), true); assert.equal(run('lineAsk()'), false, 'asked once');
+      const open = J('state.requestsToUser.filter(r => !r.fulfilled).map(r => [r.requestedGear, r.isToolRequest, r.line])'); assert.deepEqual(open, [[run(`LINE_MACHINES['${key}'].ask`), true, key]]);
+      assert.equal(run(`lineStep('${key}')`), 'want', 'nothing comes before it is sent'); assert.equal(send(key), true);
+      assert.equal(run(`lineStep('${key}')`), 'asked'); assert.match(run('state.speechBubble'), /^Ann is sending me an? .* for floor 2\./); assert.ok(J(`Math.abs(lineRecord()['${key}'].due - Date.now() - lineHours(4)) < 5000`), 'the post time as before');
+      run(`lineTick()`); assert.equal(run('state.mailbox.length'), 0, 'no papers before their time'); run(`lineRecord()['${key}'].due = 0; lineTick()`);
+      const m = J('state.mailbox'); assert.equal(m.length, 1); assert.deepEqual([m[0].kind, m[0].from], ['linecrate', 'Ann']);
+      run(`state.mailbox = []; lineRecord()['${key}'] = { at: 'placed' };`);
+    }
+    assert.equal(run('lineNext()'), null); assert.equal(run('lineAsk()'), false); assert.deepEqual(J('state.wallet'), w); assert.equal(run('state.belongings.length'), 0, 'none of them is a thing in his Storehouse');
+    const said = J('[state.speechBubble, ...state.diaryEntries.map(d => d.mood + d.text), ...state.requestsToUser.map(r => r.question + r.title)]').join(' '); assert.doesNotMatch(said, /\$|bought|paid|price|dealer|earn|save up/i);
+  });
+  it('sent as a gift of that name it comes the same way; after a no he asks again a day later', () => {
+    run(game + 'lineAsk()'); assert.equal(J(`Boolean(postMail({ kind: 'gift', from: '', name: 'a heller reflow oven' }).id)`), true); assert.equal(run("lineStep('reflow')"), 'asked'); assert.equal(run('state.mailbox.length'), 0); assert.match(run('state.speechBubble'), /^My human is sending me/); assert.equal(run('Boolean(lineRequest(\'reflow\'))'), false);
+    run(game + 'lineAsk(); Object.assign(state.requestsToUser[0], { fulfilled: true, declined: true })'); assert.equal(run('lineAsk()'), false); assert.equal(run('lineAsk()'), false);
+    run('lineRecord().reflow.again = 0'); assert.equal(run('lineAsk()'), true); assert.equal(run('lineStep(\'reflow\')'), 'want');
+    run(game); assert.equal(J(`(() => { const e = postMail({ kind: 'gift', from: 'Ann', name: 'A teddy bear' }); return e.id; })()`).slice(0, 5), 'mail-', 'other mail is mail as always');
+  });
+  it('one paid for on the build that sold them goes on, and the money comes back once, a line each in the ledger', () => {
+    run(game + `const due0 = Date.now() + 1e6; Object.assign(lineRecord(), { reflow: { at: 'placed', price: 19500 }, pnp: { at: 'asked', since: 1, due: due0, price: 26000 } }); state.wallet.balance = 5; isSleeping = false; state.isSleeping = true;`);
+    run('lineTick()'); assert.equal(run('walletBalance()'), 45505); assert.deepEqual(J('state.wallet.ledger.map(e => e.amount)'), [26000, 19500]); assert.match(J('state.wallet.ledger[0].note'), /Money back/);
+    assert.deepEqual(J(`[lineStep('reflow'), lineStep('pnp'), lineRecord().pnp.due === due0]`), ['placed', 'asked', true]);
+    run('lineTick(); state.workshop.line = JSON.parse(JSON.stringify(state.workshop.line)); lineTick()'); assert.equal(run('walletBalance()'), 45505); assert.equal(run('state.wallet.ledger.length'), 2);
+    run('state.isSleeping = false');
+  });
+  it('a save without a record of the line: nothing asked, nothing sent back, its gifts are gifts', () => {
+    run(game + 'delete state.workshop.line; lineTick()'); assert.equal(run('lineAsk()'), false); assert.equal(run('linePaidBack()'), 0); assert.deepEqual(J('[state.requestsToUser.length, state.wallet.balance, state.wallet.ledger.length, Boolean(state.workshop.line)]'), [0, 0, 0, false]);
+    assert.equal(J(`postMail({ kind: 'gift', from: 'Ann', name: 'A Heller reflow oven' }).id`).slice(0, 5), 'mail-');
+    run(game + `LINE_ORDER.forEach(k => { if (k !== 'pcbmill') lineRecord()[k] = { at: 'placed' }; }); lineRecord().pcbmill = { at: 'asked' }; state.mailbox = []`);
   });
   it('its papers put it on the pad in its crate, and wait while something stands there', () => {
     run("state.poCrate = { what: 'x', at: 1, name: 'x' }"); assert.equal(run("lineCratePut('pcbmill')"), false); assert.equal(run("lineStep('pcbmill')"), 'asked');
@@ -70,7 +97,7 @@ describe('Floor 2\'s machines on their way in', () => {
   });
   it('a game without a record of the line has nothing of this', () => {
     run('delete state.workshop.line; state.poCrate = null');
-    assert.equal(run('linePending()'), null); assert.equal(run('lineOrder()'), false); assert.equal(run('linePlatformTaken()'), false);
+    assert.equal(run('linePending()'), null); assert.equal(run('lineAsk()'), false); assert.equal(run('linePlatformTaken()'), false);
     assert.ok(!J('wsObstacles(2)').some(c => /pallet truck/.test(c.what || '')));
   });
 });

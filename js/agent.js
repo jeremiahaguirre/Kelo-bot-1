@@ -2858,6 +2858,7 @@ function addItemRequest(item, category, why, context, opts = {}) {
         icon: CATEGORY_ICONS[category] || '🎁',
         urgency: `Wants: ${category}`,
         isToolRequest: true,
+        ...(opts && opts.line ? { line: opts.line } : {}),   // (a machine of floor 2's board line: js/electronicscrate.js)
         requestedGear: item,
         title: `Request: ${item.slice(0, 48)}`,
         question: `${why ? why + ' ' : ''}${context ? `(I was in the middle of "${context}".) ` : ''}Could you bring me ${item}?`,

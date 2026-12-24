@@ -3,7 +3,7 @@
 // request, one after the other (the oven has to pass before the Juki stands, the Juki before the DEK, then the side row),
 // from the Post Office to the hangar, up on the freight elevator and on machinery skates to its place.
 //
-// A save WITHOUT state.workshop.line owns the whole line: nothing is asked, nothing is paid (every save made before this).
+// A save WITHOUT state.workshop.line owns the whole line: nothing is asked (every save made before this).
 // A new game starts with an empty record (lineNewGame, called by loadPersistentBrainState in js/agent.js where there is no save). The small machines'
 // trips: js/electronicscrate.js, js/electronicsroll.js; the heavy ones': js/electronicsheavytrip.js.
 //

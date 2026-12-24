@@ -624,6 +624,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [x] BUG-43 (on main 2026-12-22) Driving grid rebuild 140-367 ms and long path searches. Driving #19.
 - [x] BUG-44 Building LA on arrival, 1.2 s in one go. LA branch.
 - [x] BUG-45 Graphics level change about 0.5 s, minimap 51 ms, render cost per frame. Performance render #1.
+- [ ] BUG-512 (Board line new game #2, long runs without drawing, fix/line-delivery2; live not played that long) After some 7 to 8.5 clock hours in one go he slept in his house and did not find the way out again: every walk "no-path" from (-9.90,-14.45) or (-7.08,-15.65), his jobs and deliveries stop. Three long runs of three, with normal frames too. Not on six sleeps one after the other (live and branch), nor after one sleep and 53 min in the house. Cause not found; the squares of js/solid.js (drawn: true) stand all round in the house. The log: .claude/handoffs/fix-line-delivery2 play0-slow.cjs with newgame0.js.
+- [ ] BUG-513 (Board line new game #2, income.cjs 10 7 give, seed 7) A new game in winter, free will on, everything he asks for sent: from 0.9 to 9.5 clock hours he tries over and over to fetch the bundle of mild steel with the hand truck and never gets it home; 0 Workshop jobs done, so he never asks for the forklift nor the board line's machines. Cause not found (js/heavygoods.js heavyHome). Live not checked.
 
 ## Menu merge (2026-12-18)
 

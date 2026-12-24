@@ -1,0 +1,24 @@
+// node look.cjs <site> <out prefix> <hour> "<camera x,y,z, look x,y,z from the carousel's middle on the pier>;..." [level] [w h scale] : pictures, and what the carousel alone costs
+// (TURN=<degrees past the gate>; a 7th number, or FORCE=, 0|1|2 every horse as carved, middle, far; an 8th is the hour; SOLO=1 the carousel alone in the picture (much faster); COUNT=0 only pictures; ALL=1 counts the carousel's still parts too). Counted: only the carousel is shown, one frame with its shadows.
+const R=require('path').join(__dirname,'../../../scripts/'),{chromium}=require('playwright'),fs=require('fs'),{serve}=require(R+'perf-lib.cjs');
+(async()=>{const [,,site,out,hour,cams,level='high',w='1280',h='720',scale='1']=process.argv,s=await serve(site),b=await chromium.launch(),p=await b.newPage({viewport:{width:+w,height:+h},deviceScaleFactor:+scale}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(/THREE|shader|GLSL/i.test(m.text())&&m.type()==='error')errs.push(m.text().slice(0,900))});
+await p.addInitScript(g=>{localStorage.setItem('kelo-graphics',g);const iv=()=>{try{state.isBusy=true}catch(e){}requestAnimationFrame(iv)};requestAnimationFrame(iv)},level);
+await p.goto('http://127.0.0.1:'+s.address().port+'/index.html');await p.waitForFunction(()=>typeof ensureLaLoaded==='function'&&typeof renderer!=='undefined'&&renderer&&typeof renderWorld==='function',null,{timeout:60000});await p.waitForTimeout(5000);
+await p.evaluate(async h=>{await ensureLaLoaded();await new Promise(r=>setTimeout(r,1000));laSetUnlocked(true,'test');laLife=()=>{};const wn=worldNow;worldNow=function(){const r=wn.apply(this,arguments);const H=window.__hour===undefined?h:window.__hour;return{...r,hour:H,isNight:H<6||H>20}};window.__rw=renderWorld;renderWorld=()=>{};laSceneEnter();laShowLayers(true);renderWorld=()=>{}},+hour);
+for(let i=0;i<60;i++){if(await p.evaluate(()=>typeof laWorld!=='undefined'&&laWorld&&laWorld.carousel&&(typeof LA_HORSE_COLOURS==='undefined'||!!laWorld.carousel.carved)&&(typeof laCarouselHouse==='undefined'||!!laWorld.carousel.pavilion)))break;await p.waitForTimeout(500)}
+await p.waitForTimeout(2500);
+const C=cams.split(';').map(c=>c.split(',').map(Number));
+for(let i=0;i<C.length;i++){const r=await p.evaluate(async([c,turn,force,whole,count,solo])=>{const W=laWorld,K=W.carousel,o=new THREE.Vector3();K.spin.getWorldPosition(o);o.y-=0.4;K.hold=true;K.spin.rotation.y=Math.PI*1.5+turn*Math.PI/180;
+if(c.length>6&&c[6]>=0)force=c[6];window.__lv=window.__lv||(typeof laHorseLevel==='function'?laHorseLevel:0);if(__lv)laHorseLevel=force===null?__lv:()=>force;if(c.length>7)window.__hour=c[7];
+exploreCameraUpdate=()=>{camera.position.set(o.x+c[0],o.y+c[1],o.z+c[2]);controls.target.set(o.x+c[3],o.y+c[4],o.z+c[5]);camera.lookAt(controls.target);return true};await new Promise(r=>setTimeout(r,1500));
+const mine=new Set();[K.spin,...(whole?[K.pavilion].filter(Boolean):[])].forEach(g=>g.traverse(q=>mine.add(q)));const off=[];scene.traverse(q=>{if((q.isMesh||q.isPoints||q.isLine||q.isSprite)&&!mine.has(q)&&q.visible){off.push(q)}});const vis=off.map(q=>q.layers.mask);off.forEach(q=>{q.layers.mask=0});
+const back=()=>off.forEach((q,k)=>{q.layers.mask=vis[k]}),gone=()=>off.forEach(q=>{q.layers.mask=0});
+if(!solo)back();for(let k=0;k<2;k++)window.__rw();const pic=renderer.domElement.toDataURL('image/jpeg',.93);gone();
+if(!count){back();return{pic,best:[],plain:[],lv:''}}
+// only it: everything else that is drawn is put on a layer nothing sees
+const I=renderer.info,had=I.autoReset;I.autoReset=false;const n=()=>{let q=[0,0];for(let k=0;k<6;k++){I.reset();window.__rw();if(I.render.triangles>q[1])q=[I.render.calls,I.render.triangles]}return q};
+const one=n(),V=[...mine].filter(q=>q.isMesh).map(q=>[q,q.layers.mask]);const E=renderer.shadowMap.autoUpdate;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false;const two=n();V.forEach(q=>{q[0].layers.mask=0});const four=n();renderer.shadowMap.autoUpdate=E;const three=n();V.forEach(q=>{q[0].layers.mask=q[1]});
+const best=[one[0]-three[0],one[1]-three[1]],plain=[two[0]-four[0],two[1]-four[1]];I.autoReset=had;off.forEach((q,k)=>{q.layers.mask=vis[k]});
+return{best,plain,pic,lv:K.spin.children.filter(m=>m.isInstancedMesh).map(m=>m.name.replace('carousel ','')+' '+m.count+(m.keloList!==undefined?'/'+m.keloList:'')).join(', ')}},[C[i],+(process.env.TURN||0),process.env.FORCE?+process.env.FORCE:null,!!process.env.ALL,process.env.COUNT!=='0',!!process.env.SOLO]);
+fs.writeFileSync(out+'-'+i+'.jpg',Buffer.from(r.pic.split(',')[1],'base64'));console.log(i,'with shadows',r.best.join('/'),'without',r.plain.join('/'),'|',r.lv)}
+console.log('errors',errs.length,errs.slice(0,3).join('|'));await b.close();s.close();process.exit(0)})().catch(e=>{console.error(String(e).slice(0,600));process.exit(1)});

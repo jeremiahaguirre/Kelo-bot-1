@@ -25,3 +25,5 @@ sizes. Everything here is original work, CC0 (see `assets/LICENSES.md`).
    The windows are dark glass until then and clear within a third of a second.
 5. Measure: `.claude/handoffs/fix-farm-inside6/who-draws.cjs` (whose draws and triangles), `look.cjs` (the same pictures before and after), `door-open.cjs` (nothing pops
    in or is made as a door opens), `SAVE=farm.json scripts/perf-same.cjs <before> <after> high barnyard,barnside,barnin`.
+6. Make it a room of `js/roomsight.js` (`farmInSight`, js/farminside.js, is the pattern: the panes' and door leaves' own bounds are the openings): with the lens inside, what stands
+   outside is drawn only through them. Prove it with `.claude/handoffs/fix-farm-inside7/sight-same.cjs` (the picture with it on and off, 0 pixels unlike).

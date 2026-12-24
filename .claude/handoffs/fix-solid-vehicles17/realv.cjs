@@ -1,0 +1,15 @@
+const x=require('./extra.cjs'); let s=x.towjob.play.toString(); s=s.replace("REG('A pickup truck')","REG('"+(process.env.V||'A pickup truck')+"')"); if(process.env.TO) s=s.replace("await free(); const v","{ const o=maintTowSpot; maintTowSpot=function(v,t,q){ const r=o.apply(this,arguments); return laExpansionOn()&&drvSize(v,vehicleMeshes[v.id]).len>10?{"+process.env.TO+",name:r.name,lane:true}:r; }; } await free(); const v"); if(process.env.AT) s=s.replace('x: 63.5, z: -44, rotY: 1.776',(a=>'x: '+a[0]+', z: '+a[1]+', rotY: '+a[2])(process.env.AT.split(',')));
+const i=s.indexOf("await step('towed in',");
+s=s.slice(0,i)+`
+ const gh=[]; { const w=wnDriveAlong; wnDriveAlong=async function(q,p){ const r=await w.apply(this,arguments); gh.push('along '+p[p.length-1].x.toFixed(0)+','+p[p.length-1].z.toFixed(0)+'='+r+'@'+state.botPos.x.toFixed(1)+','+state.botPos.z.toFixed(1)+' '+((window.__clock.now)/1000|0)); return r; }; const d=hallDriveUp; hallDriveUp=async function(){ const a=window.__clock.now, r=await d.apply(this,arguments); gh.push('up='+JSON.stringify(r&&r.at)+' '+((window.__clock.now-a)/1000|0)+'s@'+v.x.toFixed(1)+','+v.z.toFixed(1)+','+(v.rotY||0).toFixed(2)+(r?'':' said '+String(state.speechBubble).slice(0,80))); return r; }; const g=walkGiveUp; walkGiveUp=function(why){ gh.push('GIVEUP '+why+'@'+state.botPos.x.toFixed(1)+','+state.botPos.z.toFixed(1)+' to '+state.targetPos.x.toFixed(1)+','+state.targetPos.z.toFixed(1)+' riding '+!!state.riding+' '+state.moodTitle.slice(0,40)); return g.apply(this,arguments); }; }
+ Object.assign(v,{service:Object.assign(v.service||{},{battery:100})}); try{ maintService(v).battery=100; }catch(e){}
+ const said=()=>' BROKEN '+JSON.stringify(v.broken)+' wear '+maintService(v).battery+' '+at()+' ROT '+(v.rotY||0).toFixed(2)+' GH '+gh.splice(0).slice(-26).join(' | ');
+ const rest=()=>' EASTREST '+[tow,v].map(q=>{const m=vehicleMeshes[q.id];return Math.max(...vsPlace(vsBoxes(q.id,m).out,m.position.x,0,m.position.z,m.rotation.y).map(b=>b.x+Math.abs(b.ux)*b.hl+Math.abs(b.uz)*b.hw)).toFixed(2);}).join('/');
+ const ti=maintTowIn; let TI=''; maintTowIn=async function(){ const a=window.__clock.now, r=await ti.apply(this,arguments); TI=' TOWED '+r+' '+((window.__clock.now-a)/1000|0)+'s '+at()+' rot '+(v.rotY||0).toFixed(2)+rest(); return r; };
+ await step('the garage job', () => own(async()=>{ let r; try{ r=await runMachineJob('garage',{vehicle:v,service:'battery'}); }catch(e){ r=e.stack.slice(0,500); } return JSON.stringify(r)+TI+said(); }),1500000);
+ await free(); for(let k=0;k<3&&(v.broken||!gh.length&&k<1&&v.broken);k++){ await step('again '+k,()=>own(async()=>{ const r=await runMachineJob('garage',{vehicle:v,service:'battery'}); return JSON.stringify(r)+said()+' '+String(state.speechBubble).slice(0,100); }),900000); await free(); }
+ await step('the wrecker home', () => own(async () => (await returnVehicleHome(tow)) + ' ' + at()), 400000); await free();
+ await step('the pickup home', () => own(async () => (await returnVehicleHome(v)) + ' ' + at()), 400000);
+}`;
+s=s.replace('=> {','=> { window.__cut=3000;');
+module.exports={real:{...x.towjob,play:{toString:()=>s}}};

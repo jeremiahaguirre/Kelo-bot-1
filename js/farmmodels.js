@@ -575,6 +575,19 @@ function farmGlbMat(m) {
       if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
       return surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex());   // (the file's colour is linear, the table's is as on screen)
     }
+// The packed files' numbers (tools/blender/farm/inkit.py pack) as plain ones again: the meshes are joined and measured as such
+function farmGlbFloats(root) {
+      root.traverse(o => {
+        const g = o.isMesh && o.geometry, uv = g && g.userData.uv; if (!g) return;
+        for (const k of ['position', 'normal', 'uv']) {
+          const a = g.attributes[k]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) continue;
+          const n = a.itemSize, out = new Float32Array(a.count * n), q = k === 'uv' && uv ? uv : 1;
+          for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i) * q; out[i * n + 1] = a.getY(i) * q; if (n > 2) out[i * n + 2] = a.getZ(i) * q; }
+          g.setAttribute(k, new THREE.BufferAttribute(out, n));
+        }
+      });
+      return root;
+    }
 const farmGlbCache = new Map();   // file -> { scene, failed, promise }
 let farmGlbLoader = null;
 function farmGlbScene(key) { const r = farmGlbCache.get(FARM_GLB_FILES[key]); return r && r.scene; }
@@ -591,7 +604,7 @@ function farmGlbLoad(key, onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = farmGlbFloats(gltf.scene); rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }

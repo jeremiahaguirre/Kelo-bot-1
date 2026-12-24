@@ -103,7 +103,7 @@ function farm2BuildOrchard() {
 function farm2BalesLying(X) { const B = X.fieldBales || { round: 0, square: 0 }, on = X.wagonBales || 0; return { ...B, round: Math.max(0, B.round - on), square: B.round ? B.square : Math.max(0, B.square - on) }; }
 function farm2BuildHay() {
       const X = farm2State(), H = farm2HayField(), B = farm2BalesLying(X), S = H && H.swath, op = H && H.op;
-      const sig = `${H ? H.id : ''}|${S ? S.stage + Math.round(S.m / 10) : ''}|${op ? op.key + op.done.join('') : ''}|${B.round}|${B.square}|${X.hay.round}|${X.hay.square}|${farm2Done('hayshed')}`;
+      const sig = `${H ? H.id : ''}|${S ? S.stage + Math.round(S.m / 10) : ''}|${op ? op.key + op.done.join('') : ''}|${B.round}|${B.square}|${X.hay.round}|${X.hay.square}|${farm2Done('hayshed')}|${(farmState().buildings.barn || {}).stage}`;
       if (sig === farm2V.haySig) return;
       farm2V.haySig = sig;
       if (farm2V.hay) farm2Group.remove(farm2V.hay);
@@ -131,9 +131,11 @@ function farm2BuildHay() {
         for (let i = 0; i < sn; i++) { const x = field.x0 + 5 + ((i * 41) % 113) / 113 * (field.x1 - field.x0 - 10), z = field.z0 + 4 + ((i * 29) % 101) / 101 * (field.z1 - field.z0 - 8); q.setFromAxisAngle(up, (i % 5) * 0.3); m.compose(p.set(x, getAnalyticalGroundHeight(x, z), z), q, s.set(1, 1, 1)); sim.setMatrixAt(i, m); pts.push(p.clone()); }
         rim.count = rn; sim.count = sn; [rim, sim].forEach(im => { im.instanceMatrix.needsUpdate = true; farm2Bounds(im, pts, 3); g.add(im); });
       }
-      // the stack in the hay shed (or beside it before it is built): rows of round bales three high, squares at the end
-      if (X.hay.round || X.hay.square) {
-        const r = farmBuildingRect('hayshed'), rn = Math.min(54, X.hay.round), sn = Math.min(120, X.hay.square), sx = farmSite().id === 'west' ? -1 : 1;
+      // the stack in the hay shed (or beside it before it is built): rows of round bales three high; the squares are in the barn's loft (js/farminside.js),
+      // at the shed's end only while there is no barn
+      const loft = (farmState().buildings.barn || {}).stage === 'done', squares = loft ? 0 : X.hay.square;
+      if (X.hay.round || squares) {
+        const r = farmBuildingRect('hayshed'), rn = Math.min(54, X.hay.round), sn = Math.min(120, squares), sx = farmSite().id === 'west' ? -1 : 1;
         const rim = farm2Instanced(G.round, Math.max(1, rn), 'farm2StackRound'), sim = farm2Instanced(G.square, Math.max(1, sn), 'farm2StackSquare'), pts = [];
         const y0 = getAnalyticalGroundHeight(r.x, r.z) + 0.25;
         for (let i = 0; i < rn; i++) { const col = i % 9, row = Math.floor(i / 9) % 2, lvl = Math.floor(i / 18); const x = r.x - sx * (r.hw - 1.0 * U - col * 1.55 * U), z = r.z - r.hd + 1.0 * U + row * 1.25 * U + lvl * 0.1; m.compose(p.set(x, y0 + lvl * 1.18 * U, z), q.setFromAxisAngle(up, Math.PI / 2), s.set(1, 1, 1)); rim.setMatrixAt(i, m); pts.push(p.clone()); }

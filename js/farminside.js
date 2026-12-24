@@ -15,7 +15,7 @@ const FARM_IN = {
 };
 // The barn's one real light, among the drawn lamps (barn_in.glb): over whoever is in there, between the lofts
 const FARM_BARN_LAMP = { colour: 0xffdfb0, y: 4.1, intensity: 95, distance: 30, decay: 1.6, up: 0.5 };
-const farmIn = { group: null, asked: false, lamp: null, k: 0, lens: null, t: 0, shown: null, doors: { n: 0, s: 0, pen0: 0, pen1: 0 } };
+const farmIn = { group: null, asked: false, lamp: null, k: 0, lens: null, t: 0, shown: null, bales: null, balesSig: null, doors: { n: 0, s: 0, pen0: 0, pen1: 0 } };
 
 function farmInFlip(key) { return farmTurned(key) ? -1 : 1; }
 function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(key); return { x: r.x + f * x * FARM_U, z: r.z + f * z * FARM_U }; }
@@ -121,15 +121,50 @@ function farmBarnNext(s, night) {
       return true;
     }
 
+// --- His hay and straw --------------------------------------------------------------------------------------------------
+// Small squares, 90 x 46 x 36 cm, as many as he has: the hay up in the loft, the straw for bedding on pallets in the north bay and what is over in the
+// loft. Rows from the north wall on, each row up to its full height before the next one is begun
+const FARM_BALES = {
+  hay: [{ x: -8, z: -14.4, nx: 5, nz: 18, ny: 5, y: 3.456 }, { x: 3.9, z: -14.4, nx: 5, nz: 12, ny: 5, y: 3.456 }],
+  straw: [{ x: -8.72, z: -14.35, nx: 4, nz: 8, ny: 6, y: 0.291 }, { x: -7.6, z: 3.2, nx: 4, nz: 8, ny: 5, y: 3.456 }],
+  strawM3: 0.149   // (m3 a bale: the store counts bedding in m3)
+};
+function farmBaleStock() { const X = farm2State(); return { hay: Math.max(0, Math.floor(X.hay.square || 0)), straw: Math.max(0, Math.floor(farmStock('bedding') / FARM_BALES.strawM3 + 1e-6)) }; }
+// Where the n bales lie: [x, y (their underside), z, turn], the barn's own metres
+function farmBaleSpots(kind, n) {
+      const out = [];
+      for (const s of FARM_BALES[kind]) for (let b = 0; b < s.nz; b++) for (let l = 0; l < s.ny; l++) for (let a = 0; a < s.nx; a++) {
+        if (out.length >= n) return out;
+        const i = out.length; out.push([s.x + 0.455 + a * 0.91, s.y + l * 0.355, s.z + 0.235 + b * 0.47, Math.sin(i * 12.9) * 0.02 + (i % 2) * Math.PI]);
+      }
+      return out;
+    }
+function farmBalesBuild(sc) {
+      const I = farmIn, n = farmBaleStock(), sig = n.hay + '|' + n.straw; if (!I.group || I.balesSig === sig) return;
+      const G = I.bales || (I.bales = {}); I.balesSig = sig;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(FARM_U, FARM_U, FARM_U), up = new THREE.Vector3(0, 1, 0);
+      for (const kind of ['hay', 'straw']) {
+        const node = sc.children.find(o => o.name === 'stock__' + kind), spots = farmBaleSpots(kind, n[kind]); if (!node) continue;
+        (G[kind] || []).forEach(im => { if (im.parent) im.parent.remove(im); im.dispose(); }); G[kind] = [];
+        if (!spots.length) continue;
+        node.traverse(o => {
+          if (!o.isMesh) return;
+          const im = new THREE.InstancedMesh(o.geometry, farmGlbMat(o.material), spots.length); im.name = 'farmBales:' + kind; im.receiveShadow = true;
+          spots.forEach(([x, y, z, turn], i) => { m.compose(p.set(x * FARM_U, y * FARM_U, z * FARM_U), q.setFromAxisAngle(up, turn), s).multiply(o.matrixWorld); im.setMatrixAt(i, m); });
+          im.computeBoundingSphere(); I.group.add(im); G[kind].push(im);
+        });
+      }
+    }
+
 // --- Drawn only when it can be seen ---------------------------------------------------------------------------------
 function farmInBuild() {
       const b = farmState().buildings.barn, shell = farmBuildingMeshes.barn;
       if (!shell || !shell.userData.glb || !b || b.stage !== 'done') { if (farmIn.group) { if (farmIn.group.parent) farmIn.group.parent.remove(farmIn.group); farmIn.group = null; } return; }
-      if (farmIn.group && farmIn.group.parent === farmGroup) return;
       const sc = farmGlbLoad('barnIn'); if (!sc) return;
+      if (farmIn.group && farmIn.group.parent === farmGroup) { if (farmIn.group.visible) farmBalesBuild(sc); return; }
       const g = farmBuildingFromGlb('barnIn', sc); g.name = 'farmInside:barn'; g.position.copy(shell.position); g.rotation.copy(shell.rotation);
       g.traverse(o => { if (o.isMesh) { delete o.userData.piece; delete o.userData.glb; o.castShadow = false; if (/^own\.lens/.test(o.material.name)) { farmIn.lens = o.material; o.material.emissive.setHex(0xffe2b0); } } });
-      delete g.userData.stages; farmJoin(g); farmGroup.add(g); farmIn.group = g;
+      delete g.userData.stages; farmJoin(g); farmGroup.add(g); farmIn.group = g; farmIn.balesSig = null; farmBalesBuild(sc);
     }
 const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, pen1: false } };
 function farmInsideFrame(now) {

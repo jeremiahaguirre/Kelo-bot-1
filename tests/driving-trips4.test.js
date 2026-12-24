@@ -19,3 +19,8 @@ it('past the grid the rig goes by a point of the Quarry Haul Road, each half nea
   assert.ok(r.far > 160 && r.n === 4 && r.asked.length === 2 && r.asked.every(d => d <= 150), JSON.stringify(r));
   assert.ok(Math.hypot(r.end.x + 274.6, r.end.z + 244.8) < 1e-6);
 });
+it('the drive counts the level place a bike was led to, only for that ride and that target (BUG-507)', () => {
+  const fs = require('fs'), v = fs.readFileSync(require('path').join(__dirname, '../js/vehicles.js'), 'utf8'), d = fs.readFileSync(require('path').join(__dirname, '../js/driving.js'), 'utf8');
+  assert.match(v, /led = mv && mv\.id === v\.id && Math\.hypot\(mv\.for\.x - arriveAt\.x/);
+  assert.match(d, /if \(small && state\.riding\) drvState\.movedTo = \{ id: state\.riding, for:/);
+});

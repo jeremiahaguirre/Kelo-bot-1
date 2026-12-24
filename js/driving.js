@@ -562,7 +562,7 @@ function* drvFindPathSteps(from, to) {
           const x = goal.x + Math.cos(a / 16 * Math.PI * 2) * rad * PATH_CELL, z = goal.z + Math.sin(a / 16 * Math.PI * 2) * rad * PATH_CELL, i = drvCell(x, z);
           if (i >= 0 && !blocked[i]) best = { x: cx(i % C), z: cz((i / C) | 0) };
         }
-        if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
+        if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); if (small && state.riding) drvState.movedTo = { id: state.riding, for: { x: to.x, z: to.z }, x: best.x, z: best.z }; goal = best; }
       }
       yield;
       const nearR = 7 + me.len * 0.5;

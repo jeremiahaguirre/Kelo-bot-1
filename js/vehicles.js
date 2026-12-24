@@ -2280,7 +2280,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const arriveAt = own ? target : vehicleDestination(v, type, target, posed);
       // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
       // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
-      const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
+      // (a bike whose place lies on a bank: there where the way was led to instead, js/driving.js, and on from there on foot, BUG-507)
+      const mv = typeof drvState !== 'undefined' && drvState.movedTo, led = mv && mv.id === v.id && Math.hypot(mv.for.x - arriveAt.x, mv.for.z - arriveAt.z) < 1;
+      const short = Math.min(Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z), led ? Math.hypot(state.botPos.x - mv.x, state.botPos.z - mv.z) : Infinity);
       const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
       // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
       const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;

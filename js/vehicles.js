@@ -2419,9 +2419,9 @@ async function digBringExcavator(ex, at, opts) {
 // With LA the railway shuts the way round, and the dump truck gets from the yard's side to the field behind the town only between the Workshop
 // and its north building, 5.9 u wide for a truck of 5 u. Out of the turn before it, it went in askew, its side in the wall, or stuck in
 // there. So it lines up first, on the middle of it, nose toward it, and goes straight through
-const DIG_GAP = { z: -30.6, UP: [62, 61, 60, 59], ON: 37 };
+const DIG_GAP = { x: 50, z: -30.6, UP: [62, 61, 60, 59], ON: 37 };
 async function digTruckDrive(truck, to, label, opts) {
-      const mid = (DRV_GAP.x0 + DRV_GAP.x1) / 2, la = typeof laExpansionOn === 'function' && laExpansionOn();
+      const mid = DIG_GAP.x, la = typeof laExpansionOn === 'function' && laExpansionOn();
       const through = la && typeof manOpenPoseNear === 'function' && (truck.x - mid) * (to.x - mid) < 0 ? Math.sign(to.x - truck.x) : 0;   // (-1: westward)
       if (through) {
         // (westward from in front of it, a little nearer where something stands there; eastward from the field)

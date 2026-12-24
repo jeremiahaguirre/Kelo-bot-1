@@ -131,6 +131,16 @@ function lineFirstBoard(next) {
       state.speechBubble = 'All six machines stand on floor 2. Now for the first circuit board!';
       return Boolean(workshopQueueJob('pcbline', {}, { priority: 'high' }));
     }
+// He sees to it before whatever else he would do by himself (js/agent.js runAutonomousLifeTick): reads up on it, asks for what it needs, and makes it as soon
+// as that is there. Queued alone it never had its turn in 1.9 clock hours: his other plans always came first (BUG-539). false: nothing to do about it now
+function lineBoardStep() {
+      const w = state.workshop, q = lineRecord() && w.line.first && !lineNext() && (w.queue || []).find(e => e.machine === 'pcbline' && e.status === 'queued' && e.priority === 'high');
+      if (!q || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning) || wsMachineTaken('pcbline')) return false;
+      if (!machineKnown('pcbline')) return () => researchMachine('pcbline', 'The first circuit board');
+      const miss = missingSupplies(WORKSHOP_MACHINES.pcbline, q.job || {});
+      if (miss.length) return miss.every(supplyAwaited) ? false : () => { requestSupplies(WORKSHOP_MACHINES.pcbline, miss, 'The first circuit board'); return 'needs-materials'; };
+      return () => workshopOnMyOwn({ key: 'pcbline', job: q.job || {}, queueId: q.id });
+    }
 function lineTick() {
       const l = lineRecord();
       if (!l) return;

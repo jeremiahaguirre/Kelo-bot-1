@@ -27,3 +27,10 @@ test('BUG-537: once the sixth machine stands the first board is queued, once, be
     five(); w.line.laser.at = 'placed'; w.log = [{ key: 'pcbline', ok: true }]; lineTick(); out.push(n()); delete w.line; lineTick(); out.push(n()); return JSON.stringify(out); })()`));
   assert.deepEqual(r, [0, 1, 'pcbline', 0, 0, 0]);
 });
+test('BUG-539: the first board has its turn before his other plans: read up, supplies asked for, waited for without standing still, made', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`(() => { const did = [], w = workshopState(); w.line = { first: 1 }; LINE_ORDER.forEach(k => { w.line[k] = { at: 'placed' }; }); w.queue = [{ id: 'b', machine: 'pcbline', job: {}, status: 'queued', priority: 'high' }]; workshopJobRunning = false; wsMachineTaken = () => false;
+    let known = false, miss = ['flux', 'reels'], awaited = () => false; machineKnown = () => known; missingSupplies = () => miss; supplyAwaited = k => awaited(k); researchMachine = k => { did.push('read ' + k); return true; }; requestSupplies = (d, m) => did.push('ask ' + m); workshopOnMyOwn = p => { did.push('make ' + p.queueId); return true; };
+    const go = () => { const s = lineBoardStep(); did.push(s ? 'step' : 'other'); if (s) s(); }; go(); known = true; go(); awaited = () => true; go(); miss = []; go(); w.queue[0].priority = 'normal'; go(); w.queue[0].priority = 'high'; w.line.laser.at = 'up'; go(); delete w.line; go(); return JSON.stringify(did); })()`));
+  assert.deepEqual(r, ['step', 'read pcbline', 'step', 'ask flux,reels', 'other', 'step', 'make b', 'other', 'other', 'other']);
+});

@@ -3040,6 +3040,8 @@ function runAutonomousLifeTick() {
       }
       // What he was waiting for is at the Post Office: he goes for it, then carries on (js/agenda.js)
       if (typeof agendaMailWaiting === 'function' && typeof pickUpMail === 'function' && agendaMailWaiting() && canTryKey('mail')) { tryKey('mail', () => pickUpMail('What I Was Waiting For Came')); return; }
+      // The first circuit board, once all six machines stand (js/electronicscrate.js)
+      if (typeof lineBoardStep === 'function' && canTryKey('firstboard')) { const step = lineBoardStep(); if (step) { tryKey('firstboard', step); return; } }
       // Focus: the next step of the task he committed to comes before any whim (js/agenda.js)
       if (typeof agendaLifeTick === 'function' && agendaLifeTick()) return;
       // A painting a visitor asked for (or he planned) whose supplies have now arrived (js/paintstudio.js)

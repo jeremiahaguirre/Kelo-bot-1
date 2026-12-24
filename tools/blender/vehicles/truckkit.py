@@ -21,10 +21,10 @@ def rim_face(r, w, z=0, drive=False, seg=20, nuts=8, m='alu', holes=8):
     ring(r*.46, nuts, .017, 'bit_steel', z + f + slope*r*.40, .028)
 def steer_wheel(r=.52, w=.30, rr=None, m='alu', side=1, seg=22):
     with at(mirror=side < 0): rr = rr or r*.57; tyre_ring(r, w, rr, 20, groove=True); rim_face(rr, w, seg=15, m=m)
-def dual(r=.52, w=.27, gap=.32, rr=None, m='alu', side=1, seg=16, bars=16, nuts=6, holes=8, plain=True):
+def dual(r=.52, w=.27, gap=.32, rr=None, m='alu', side=1, seg=16, bars=16, nuts=6, holes=8, plain=True, inner=None):
     """Two tyres side by side about the part's middle; its face to `side`."""
     with at(mirror=side < 0):
-        rr = rr or r*.57; tyre_ring(r, w, rr, seg, bars=bars, z=gap/2, plain=plain); rim_face(rr, w, gap/2, True, min(seg, 14) if nuts else 10, nuts, m, holes); tyre_ring(r - .006, w, rr, max(10, seg-5), z=-gap/2, plain='inner'); flat([(rr*1.01*math.cos(-math.pi/5*i), rr*1.01*math.sin(-math.pi/5*i), -gap/2-w*.40) for i in range(10)], 'frame_dark')
+        rr = rr or r*.57; tyre_ring(r, w, rr, seg, bars=bars, z=gap/2, plain=plain); rim_face(rr, w, gap/2, True, min(seg, 14) if nuts else 10, nuts, m, holes); tyre_ring(r - .006, w, rr, inner or max(10, seg-5), z=-gap/2, plain='inner'); flat([(rr*1.01*math.cos(-math.pi/5*i), rr*1.01*math.sin(-math.pi/5*i), -gap/2-w*.40) for i in range(10)], 'frame_dark')
 
 def door_side(K, handle='chrome'):
     """One door, its outside to +z at K.ZW, in the cab's own x and y: panel, window frame with its glass, mirror-black seal, handle low on it

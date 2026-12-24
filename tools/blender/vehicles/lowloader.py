@@ -44,8 +44,8 @@ for i, (z, m) in enumerate(((-.12, 'knob_red'), (0, 'rubber'), (.12, 'lamp_amber
 # --- Tanks with the steps up to the doors, battery box, stacks, air cleaners
 for s in both():
     tank(.62, 1.86, .80, .86, .30); steps_on(1.06, 1.52, 1.20, .92, (.56, .96), .21)
-    stack(.36, 1.12, 1.05, 3.72, .075, 'chrome', (1.62, 2.62)); box(.30, .56, 1.42, 1.47, .98, 1.17, D, 0); box(.30, .50, 2.70, 2.74, 1.02, 1.16, D, 0); cyl((.36, 1.10, 1.12), (.36, 1.00, .45), .06, 'exhaust_steel', seg=10)
-    lathe([(.0, 1.66), (.13, 1.66), (.17, 1.71), (.17, 2.16), (.14, 2.22), (.19, 2.25), (.19, 2.31), (0, 2.38)], 'chrome', 'y', 2.30, 0, 1.20, 12, cap=False); box(2.10, 2.50, 1.88, 1.96, .93, 1.05, D, 0); cyl((2.30, 1.80, 1.10), (2.30, 1.80, .90), .06, 'chrome', seg=10)
+    stack(.36, 1.12, 1.05, 3.72, .075, 'chrome', (1.62, 2.62)); box(.30, .56, 1.42, 1.47, .98, 1.17, D, 0); box(.30, .50, 2.70, 2.74, 1.02, 1.16, D, 0); cyl((.36, 1.10, 1.12), (.36, 1.00, .45), .06, 'exhaust_steel', seg=6, cap=False)
+    lathe([(.0, 1.66), (.13, 1.66), (.17, 1.71), (.17, 2.16), (.14, 2.22), (.19, 2.25), (.19, 2.31), (0, 2.38)], 'chrome', 'y', 2.30, 0, 1.20, 12, cap=False); box(2.10, 2.50, 1.88, 1.96, .93, 1.05, D, 0); cyl((2.30, 1.80, 1.10), (2.30, 1.80, .90), .06, 'chrome', seg=6, cap=False)
 
 # --- The nose: square hood with its side doors, tall chrome grille, flared fenders, round double lamps, bumper with its OVERSIZE LOAD board
 ring_ = lambda x, h, w, lo=1.14, c=.10: [(x, lo, -w), (x, h-c, -w), (x, h-.02, -w+c*.8), (x, h, -w+c*2.2), (x, h, w-c*2.2), (x, h-.02, w-c*.8), (x, h-c, w), (x, lo, w)]
@@ -84,7 +84,7 @@ for nm, z, s in (('wheel_FL', -1.04, -1), ('wheel_FR', 1.04, 1)):
 for nm, x in (('wheel_R1', A1), ('wheel_R2', A2)):
     with on(empty(nm, (x, R, 0))):
         for s in both():
-            with at(0, 0, .80): dual(R, .29, .33, nuts=5)
+            with at(0, 0, .80): dual(R, .29, .33, nuts=5, inner=9)
 
 # --- The trailer: the gooseneck with its cut corners over the fifth wheel, the winch, the fixed well
 KP, FRONT, SPLIT, REAR, DY, STAGE, RAMP_LEN = -.6, -2.6, -7.6, -11.6, .85, 5.0, 2.6
@@ -112,12 +112,12 @@ with on(trailer):
         with wall(k(-2.62), 1.14, 1.25): sign(.12)
         dring(k(-3.2)); dring(k(-5.8)); [bracket(k(x)) for x in (-4.2, -6.5)]
         cyl((k(SPLIT+.3), DY-.20, 1.27), (k(SPLIT+.3), DY-.20, 1.34), .035, S, seg=8)
-    box(k(-2.62), k(-2.55), .55, 1.10, -1.0, 1.0, T, .01); cyl((0, 1.18, 0), (0, 1.29, 0), .045, S, seg=12)
+    box(k(-2.62), k(-2.55), .55, 1.10, -1.0, 1.0, T, .01); cyl((0, 1.18, 0), (0, 1.29, 0), .045, S, seg=6)
     # power pack and winch on the neck's step: engine cover, tank, the drum in its frame with cable wound on it
     box(-1.62, -.88, 1.51, 1.86, -.50, .50, T, .03)
     with wall(-1.25, 1.861, 0, 'y'): louvre(.5, .6, 6, D)
     for z in (-.38, .38): prism([(k(-2.68), DY-.01), (k(-3.12), DY-.01), (k(-3.02), DY+.38), (k(-2.78), DY+.38)], z-.02, z+.02, B, b=0)
-    cyl((k(-2.9), DY+.24, -.38), (k(-2.9), DY+.24, .38), .11, D, seg=14); lathe([q for i in range(4) for q in ((.12, -.27+i*.135), (.137, -.202+i*.135))] + [(.12, .27)], 'chain', 'z', k(-2.9), DY+.24, 0, 8, cap=False); [cyl((k(-2.9), DY+.24, z-.012), (k(-2.9), DY+.24, z+.012),   .19, D, seg=10) for z in (-.33, .33)]; box(k(-3.0), k(-2.78), DY+.12, DY+.36, .39, .60, D, .02); box(k(-3.12), k(-2.62), DY-.03, DY+.012, -.62, .62, S, 0)
+    cyl((k(-2.9), DY+.24, -.38), (k(-2.9), DY+.24, .38), .11, D, seg=8, cap=False); lathe([q for i in range(4) for q in ((.12, -.27+i*.135), (.137, -.202+i*.135))] + [(.12, .27)], 'chain', 'z', k(-2.9), DY+.24, 0, 8, cap=False); [cyl((k(-2.9), DY+.24, z-.012), (k(-2.9), DY+.24, z+.012),   .19, D, seg=10) for z in (-.33, .33)]; box(k(-3.0), k(-2.78), DY+.12, DY+.36, .39, .60, D, .02); box(k(-3.12), k(-2.62), DY-.03, DY+.012, -.62, .62, S, 0)
     deck(FRONT, SPLIT, k); beams(k(SPLIT), k(FRONT))
     for x in (-3.1, -4.2, -5.3, -6.4, -7.4): box(k(x)-.04, k(x)+.04, DY-.20, DY-.05, -1.2, 1.2, T, 0)
 
@@ -143,7 +143,7 @@ with on(e2):
     for s in both():
         for x in AX3: box(r_(x)-.09, r_(x)+.09, .34, .60, .41, .49, D, 0)
         dring(r_(-7.95)); dring(r_(-11.2))
-    for x in AX3: cyl((r_(x), .4, -1.03), (r_(x), .4, 1.03), .06, D, seg=10)
+    for x in AX3: cyl((r_(x), .4, -1.03), (r_(x), .4, 1.03), .06, D, seg=5)
     box(a-.025, a+.02, .52, DY, -1.28, 1.28, T, .008)
     for s in both():
         for z, m in ((1.12, 'lamp_red'), (.98, 'lamp_red'), (.84, 'lamp_amber')):
@@ -154,7 +154,7 @@ with on(e2):
 for i, x in enumerate(AX3):
     with on(empty('wheel_T%d' % (i+1), (r_(x), .4, 0), parent=e2)):
         for s in both():
-            with at(0, 0, .90): dual(.4, .25, .286, seg=12, bars=0, nuts=0, holes=5)
+            with at(0, 0, .90): dual(.4, .25, .286, seg=12, bars=0, nuts=0, holes=5, inner=8)
 with on(empty('ramps', (r_(REAR), DY, 0), parent=e2, rz=-1.35)):
     for s in both():
         for z in (.465, 1.035): prism([(.0, -.035), (.0, .035), (-RAMP_LEN+.12, .035), (-RAMP_LEN, -.02), (-RAMP_LEN, -.04)], z-.02, z+.02, T, b=0)

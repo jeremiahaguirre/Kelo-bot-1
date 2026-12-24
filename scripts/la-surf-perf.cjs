@@ -25,7 +25,7 @@ const [A, B, LEVEL = 'balanced', STEPS = '16'] = process.argv.slice(2);
     // (each page the same number of frames on the beach first, undrawn: what is joined and made ready there is, in all of them alike)
     window.__nodraw = true; const p0 = at(60, -14); let f = 0, last = '', same = 0;
     renderWorld = function () { camera.position.set(p0[0], 2.6, p0[1]); camera.updateMatrixWorld(true); f++; return RW.apply(this, arguments); };
-    for (let i = 0; i < 900 && (f < 300 || same < 12); i++) { await wait(100); window.__nodrawStep = true; __step(5, 16); window.__nodrawStep = false; window.__nodraw = true; const c = [D, Math.round(T / 2000)].join(); same = c === last ? same + 1 : 0; last = c; }
+    for (let i = 0; i < 900 && (f < 120 || same < 12); i++) { await wait(100); window.__nodrawStep = true; __step(5, 16); window.__nodrawStep = false; window.__nodraw = true; const c = [D, Math.round(T / 2000)].join(); same = c === last ? same + 1 : 0; last = c; }
     window.requestAnimationFrame = () => 0; await wait(300);
   });
   // (TRY=<js>: done to the third page first, to see what a part of it costs)

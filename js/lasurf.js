@@ -405,7 +405,7 @@ function laSurfDress(shader, rows) {
 	#ifdef KELO_SURF_PLAIN
 	vec2 kChop = keloN3.xy * 1.4;
 	#else
-	vec2 kChop = texture2D( waterNormals, vSurf.xy * 0.13 + vec2( waterTime * 0.03, 0.0 ) ).xy + texture2D( waterNormals, vSurf.yx * 0.31 - vec2( 0.0, waterTime * 0.05 ) ).xy - 1.0;
+	vec2 kChop = texture2D( waterNormals, vSurf.yx * 0.31 - vec2( 0.0, waterTime * 0.05 ) ).xy - 0.5 + 0.5 * keloN2.xy;
 	#endif
 	keloWorldN = normalize( keloWorldN + vec3( kChop.x, 0.0, kChop.y ) * ( 0.13 * kSurfIn + 0.25 * smoothstep( 0.05, 0.6, vSurfM.y ) ) );
 	keloWorldN = normalize( mix( keloWorldN, kSurfUp, 0.8 * kSurfW ) );
@@ -414,7 +414,9 @@ function laSurfDress(shader, rows) {
 	keloWorldN = normalize( keloWorldN + vec3( kLean.x * surfDir.x + kLean.y * surfDir.z, 0.0, kLean.x * surfDir.y + kLean.y * surfDir.w ) );
 	normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );`);
       f = put(f, 'roughnessFactor = mix( roughnessFactor +', 'roughnessFactor = mix( roughnessFactor + 0.22 * smoothstep( 0.05, 0.6, vSurfM.y ) +');
-      f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - 0.5 * kSurfIn )');
+      // (broken water mirrors the sky, not the things on the shore: the search for those, dot by dot, stops where the surf is)
+      f = put(f, 'if ( lookSSR > 0.001 ) {', 'if ( lookSSR > 0.001 && kSurfIn < 0.96 ) {');
+      f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - smoothstep( 0.0, 0.96, kSurfIn ) )');
       const lit = f.includes('#include <emissivemap_fragment>') ? '#include <emissivemap_fragment>' : 'if ( lookGlitter > 0.001 ) {';
       f = put(f, lit, `{
 		vec3 kSee = normalize( vKeloW - cameraPosition );

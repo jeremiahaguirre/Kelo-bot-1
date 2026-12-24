@@ -13,7 +13,7 @@ const FARM_HOUSE = {
     ['desk', -2.35, 0.95, -5, -0.65, -0.7, -2.4], ['living', 1.65, 6.4, -0.65, 5, 4, 2.2], ['bedroom', 0.95, 6.4, -5, -0.65, 3.75, -2.2]],
   gaps: [[0, 1, -5.075, -0.65, -4.125, -0.65], [1, 3, -1.65, 0, -1.65, 1.6], [2, 3, -0.6, 2.25, 0.6, 2.25], [3, 4, -1.6, -0.65, 0.2, -0.65], [3, 5, 1.65, 0, 1.65, 1.6], [5, 6, 1.825, -0.65, 2.775, -0.65]]   // the openings between two of them: rooms, ends in plan
 };
-const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false, seen: -1 };
+const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false, seen: -1, job: null };
 const farmHouseSky = new THREE.Color(0xe4ecf2);   // (daylight off the walls)
 const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 } };
 
@@ -96,14 +96,16 @@ function farmHouseDress(g) {
 // Every colour of a surface in one mesh, the colours in its corners: a surface is one draw. And a material nothing else in the world has: js/picturebatch.js joined the rooms with the
 // yard round them and sent all their triangles, empty, while the house was shut
 const farmHouseTints = new Map();
-function farmHouseTint(o) {
-      const own = /^own\.(clap|bead|art)/.exec(o.material.name);
-      const key = own ? own[0].slice(0, 8) : o.material.userData.surfaceKey, S = own ? null : key && SURFACES[key]; if (!own && !S) return;
+function farmHouseTintOf(mat) {   // the shared material, and the colour that goes in the corners; null: it stays as it is
+      const own = /^own\.(clap|bead|art)/.exec(mat.name), key = own ? own[0].slice(0, 8) : mat.userData.surfaceKey; if (!own && !(key && SURFACES[key])) return null;
       let m = farmHouseTints.get(key);
       if (!m && own) { m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: farmHouseDrawn(own[1]), roughness: own[1] === 'bead' ? 0.55 : 0.78 }); m.name = 'farmHouse:' + own[1]; m.userData.keepLook = true; farmHouseTints.set(key, m); }
       if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmHouseTint:' + key; m.userData.keepLook = true; farmHouseTints.set(key, m); }
-      const n = o.geometry.attributes.position.count, u = o.material.userData.surfaceOwn, c = own ? o.material.color.clone().convertLinearToSRGB() : u ? { r: u[0], g: u[1], b: u[2] } : o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
-      o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = m;
+      const u = mat.userData.surfaceOwn; return { m, c: own ? mat.color.clone().convertLinearToSRGB() : u ? { r: u[0], g: u[1], b: u[2] } : mat.color };
+    }
+function farmHouseTint(o) {
+      const T = farmHouseTintOf(o.material); if (!T) return; const n = o.geometry.attributes.position.count, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = T.c.r; A[i * 3 + 1] = T.c.g; A[i * 3 + 2] = T.c.b; }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = T.m;
     }
 // What is drawn on them: the shadow line of a clapboard under the one above it, the bead between two boards of a wall, his pictures. As lines of a picture they
 // grow faint with distance; as edges a centimetre high they were thinner than a dot of the screen and broke into dashes (they are no two faces in one plane)
@@ -136,23 +138,46 @@ function farmHouseArt(c, g) {
       cell(7, () => { sky(208, 42, 62, 86, 110); poly('#8393a3', [0, 118], [46, 58], [84, 98], [130, 34], [180, 96], [212, 70], [Q, 116], [Q, 128], [0, 128]); poly('#eef0ee', [130, 34], [112, 60], [126, 56], [136, 66], [152, 60]); dabs(80, 0, 112, Q, 132, 12, 14, 135, 24, 30); for (let y = 134; y < 214; y += 5) dabs(14, 0, y, Q, y + 4, 40, 3, 206, 36, 58 + (y - 134) / 5); dabs(120, 0, 212, Q, Q, 24, 9, 88, 34, 42); });
       g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? '#fff' : '#403525'; g.fillRect(rnd(0, Q * 4), rnd(0, Q * 2), rnd(2, 12), 1); } g.globalAlpha = 1;
     }
-function farmHouseBuild(shell) {
-      const H = farmHouse, sc = farmGlbLoad('farmhouseIn'); if (!sc) return;
-      if (H.group && H.group.parent === farmGroup) return;
-      const g = farmBuildingFromGlb('farmhouseIn', sc); g.name = 'farmInside:farmhouse'; g.position.copy(shell.position); g.rotation.copy(shell.rotation); delete g.userData.stages;
-      g.traverse(o => { if (!o.isMesh) return; o.userData.room = +(/~(\d)$/.exec(o.userData.piece || '') || [0, 0])[1]; for (const k of ['piece', 'glb', 'boards', 'shade']) delete o.userData[k]; if (/^own\.lens/.test(o.material.name)) { if (!H.lens.includes(o.material)) H.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); } if (/^own\.glow/.test(o.material.name)) { if (!H.glow.includes(o.material)) H.glow.push(o.material); o.material.emissive.setHex(0xffd49a); } farmHouseTint(o); if (/^own\.jar/.test(o.material.name)) o.material.forceSinglePass = true; });
-      farmHouseByRoom(g);
+// The rooms, joined by surface, room after room (each shape knows where every room begins in it), a piece at a time: all of them at once stood still for a tenth of a second as
+// somebody came near. Colours and directions in bytes, 28 a corner instead of 44 (there are 350,000)
+function* farmHouseSteps(shell, sc) {
+      const H = farmHouse, g = new THREE.Group(), at = new Map(), n = FARM_HOUSE.rooms.length, M = new THREE.Matrix4(), U = new THREE.Matrix4().makeScale(FARM_U, FARM_U, FARM_U);
+      g.name = 'farmInside:farmhouse'; g.position.copy(shell.position); g.rotation.copy(shell.rotation); g.userData.glb = true; g.userData.key = 'farmhouseIn'; g.visible = false; g.userData.solidKept = true;
+      sc.updateMatrixWorld(true);
+      sc.children.forEach(node => {
+        if (!/^(walls|fit)__/.test(node.name)) return; const room = +(/~(\d)$/.exec(node.name) || [0, 0])[1];
+        node.traverse(o => {
+          if (!o.isMesh) return; const m = farmGlbMat(o.material), T = farmHouseTintOf(m), mat = T ? T.m : m; if (!at.has(mat)) at.set(mat, []); at.get(mat).push({ o, room, c: T && T.c });
+          if (/^own\.lens/.test(m.name)) { if (!H.lens.includes(m)) H.lens.push(m); m.emissive.setHex(0xffe2b0); } if (/^own\.glow/.test(m.name)) { if (!H.glow.includes(m)) H.glow.push(m); m.emissive.setHex(0xffd49a); } if (/^own\.jar/.test(m.name)) m.forceSinglePass = true;
+        });
+      });
+      yield;
+      for (const [mat, parts] of at) {
+        parts.sort((a, b) => a.room - b.room); const count = q => (q.o.geometry.index || q.o.geometry.attributes.position).count, all = parts.reduce((s, q) => s + count(q), 0), rooms = new Array(n + 1).fill(0), pos = new Float32Array(all * 3), uv = new Float32Array(all * 2), nor = new Int8Array(all * 4), col = parts[0].c ? new Uint8Array(all * 4) : null;
+        let v = 0, fit = null; yield;
+        for (const [i, q] of parts.entries()) {
+          let e = (q.o.geometry.index ? q.o.geometry.toNonIndexed() : q.o.geometry.clone()).applyMatrix4(M.multiplyMatrices(U, q.o.matrixWorld)); if (typeof mmSurfaceUVs === 'function') e = mmSurfaceUVs(e, mat, g, i);
+          const P = e.attributes.position, N = e.attributes.normal, T = e.attributes.uv; pos.set(P.array, v * 3); uv.set(T.array, v * 2);
+          for (let k = 0; k < P.count; k++) for (let j = 0; j < 3; j++) nor[(v + k) * 4 + j] = Math.round(N.array[k * 3 + j] * 127);
+          if (col) { const r = Math.round(q.c.r * 255), s = Math.round(q.c.g * 255), b = Math.round(q.c.b * 255); for (let k = v * 4, z = (v + P.count) * 4; k < z; k += 4) { col[k] = r; col[k + 1] = s; col[k + 2] = b; } }
+          fit = e.userData.surfaceUV; v += P.count; rooms[q.room + 1] += P.count; yield;
+        }
+        for (let i = 1; i <= n; i++) rooms[i] += rooms[i - 1];
+        const geo = new THREE.BufferGeometry(), bytes = a => new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(a, 4), 3, 0, true); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', bytes(nor)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); if (col) geo.setAttribute('color', bytes(col));
+        geo.computeBoundingSphere(); geo.computeBoundingBox(); geo.userData.solidWhole = true; if (fit) geo.userData.surfaceUV = fit;   // (for him the whole of it stands there; and it is laid out: js/surfaces.js put a copy without that in its place, sent once more)
+        const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; Object.assign(mesh.userData, { rooms, noShadow: true, castLocked: true, fcamKeep: true }); g.add(mesh); yield;
+      }
       H.hands = {};
-      for (const k of ['hour', 'minute']) { const n = sc.children.find(o => o.name === 'tool__' + k), q = H.hands[k] = new THREE.Group(), C = FARM_HOUSE.clock; q.name = 'farmHouse:' + k; if (n) n.traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); q.add(c); } }); q.scale.setScalar(FARM_U); q.position.set(C.x * FARM_U, 0.25 + (FARM_HOUSE.up + C.y) * FARM_U, C.z * FARM_U); g.add(q); }
-      g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.castLocked = o.userData.fcamKeep = true; } });
-      g.visible = false; g.userData.solidKept = true; farmGroup.add(g); H.group = g;
+      for (const k of ['hour', 'minute']) { const h = sc.children.find(o => o.name === 'tool__' + k), q = H.hands[k] = new THREE.Group(), C = FARM_HOUSE.clock; q.name = 'farmHouse:' + k; if (h) h.traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.castShadow = false; c.receiveShadow = true; c.userData.castLocked = c.userData.fcamKeep = true; q.add(c); } }); q.scale.setScalar(FARM_U); q.position.set(C.x * FARM_U, 0.25 + (FARM_HOUSE.up + C.y) * FARM_U, C.z * FARM_U); g.add(q); }
+      H.seen = -1; farmHouseSend(g, (1 << n) - 1);   // (all of it named by number: js/picturebatch.js leaves such a shape alone)
+      if (typeof shaderWarmShapeOf === 'function' && !window.KELO_SHADER_WARM_OFF) g.children.forEach(o => { if (o.isMesh) shaderWarmShapeOf(o, true); });   // (to the graphics card a few a frame, not all 35 of them as the door opens)
+      return g;
     }
-// The rooms' parts joined by surface, room after room: each shape knows where every room begins in it (corners)
-function farmHouseByRoom(g) {
-      const parts = g.children.filter(o => o.isMesh).sort((a, b) => a.userData.room - b.userData.room), at = new Map(), n = FARM_HOUSE.rooms.length; parts.forEach(o => g.remove(o));
-      for (const o of parts) { let L = at.get(o.material); if (!L) at.set(o.material, L = new Array(n + 1).fill(0)); L[o.userData.room + 1] += (o.geometry.index || o.geometry.attributes.position).count; delete o.userData.room; o.castShadow = false; g.add(o); }
-      at.forEach(L => { for (let i = 1; i <= n; i++) L[i] += L[i - 1]; });
-      farmJoin(g); g.children.forEach(o => { const L = o.isMesh && at.get(o.material); if (L && L[n] === (o.geometry.index || o.geometry.attributes.position).count) { o.userData.rooms = L; o.geometry.userData.solidWhole = true; } }); farmHouse.seen = -1; farmHouseSend(g, (1 << n) - 1);   // (for him the whole of it stands there. All of it named by number: js/picturebatch.js leaves such a shape alone)
+function farmHouseBuild(shell, ms = 2) {
+      const H = farmHouse; if (H.group && H.group.parent === farmGroup) return;
+      if (!H.job || H.job.shell !== shell) { const sc = farmGlbLoad('farmhouseIn'); if (!sc) return; H.job = { shell, steps: farmHouseSteps(shell, sc) }; }
+      const t = performance.now(); let s; do s = H.job.steps.next(); while (!s.done && performance.now() - t < ms);
+      if (s.done) { H.job = null; H.group = s.value; farmGroup.add(H.group); }
     }
 // The rooms in sight from a place in the house, one bit each: its own, and what shows through the openings, each no wider than the one before leaves it
 function farmHouseSee(x, z, room, from = -1, l = null, r = null, deep = 0) {
@@ -179,7 +204,7 @@ function farmHouseFrame(now) {
       if (!shell || !shell.userData.glb || !b || b.stage !== 'done' || !shell.userData.joined) { if (H.group) { if (H.group.parent) H.group.parent.remove(H.group); H.group = null; } if (H.lamp) H.lamp.visible = false; return; }
       const dt = Math.min(0.1, Math.max(0, (now - (H.t || now)) / 1000)), L = farmInLocal('farmhouse', camera.position, farmHouseAt.a); H.t = now;
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), y = (camera.position.y - shell.position.y) / FARM_U, inside = out === 0 && y < 2.9;
-      if (out < S.load) farmHouseBuild(shell);
+      if (out < S.load) farmHouseBuild(shell, Math.max(2, dt * 100));   // (a tenth of a slow picture)
       const sig = [Boolean(farmBarnSolidsHave('farmhouse')), Boolean(farmBarnSolidsHave('farmhouseIn'))].join(); if (sig !== H.sig) { H.sig = sig; farmBuildingObstacles(); }
       const him = state.botPos ? farmInLocal('farmhouse', state.botPos, farmHouseAt.b) : null, heIn = Boolean(him) && Math.abs(him.x) < S.hw && Math.abs(him.z) < S.hd;
       // the front door: for him as he comes to it, from either side

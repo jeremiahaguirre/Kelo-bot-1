@@ -178,8 +178,8 @@ function farmLifeFlames() {
 // Every frame the house is there (js/farmhouse.js farmHouseFrame): the boots, the water, the fire behind the stove's glass
 function farmHouseLifeFrame(now, dt, H, shell) {
       if (!H.group) return; const L = farmLife; farmLifeBoots(H, shell);
-      if (!L.fireMat) H.group.traverse(o => { if (o.isMesh && /^own\.fire/.test(o.material.name)) L.fireMat = o.material; });
-      L.fire = Math.max(0, Math.min(1, L.fire + (farmHouseBurning() ? dt : -dt) / 4)); if (L.fireMat && H.drawn) { if (!L.fireMat.emissiveMap) { L.fireMat.emissiveMap = farmLifeFlames(); L.fireMat.emissive.setHex(0xffffff); L.fireMat.needsUpdate = true; } L.fireMat.emissiveIntensity = L.fire * (1.1 + 0.25 * Math.sin(now * 0.011) + 0.25 * Math.sin(now * 0.027 + 1)); }
+      if (!L.fireMat) H.group.traverse(o => { if (o.isMesh && /^own\.fire/.test(o.material.name)) { const m = L.fireMat = o.material; m.emissiveMap = farmLifeFlames(); m.emissive.setHex(0xffffff); m.emissiveIntensity = 0; m.needsUpdate = true; } });   // (its picture there before it is first seen)
+      L.fire = Math.max(0, Math.min(1, L.fire + (farmHouseBurning() ? dt : -dt) / 4)); if (L.fireMat && H.drawn) { L.fireMat.emissiveIntensity = L.fire * (1.1 + 0.25 * Math.sin(now * 0.011) + 0.25 * Math.sin(now * 0.027 + 1)); }
       if (L.water && !L.tap) { L.tap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.21 * FARM_U, 8), new THREE.MeshStandardMaterial({ color: 0xcfe4ec, roughness: 0.05, transparent: true, opacity: 0.55 })); L.tap.name = 'farmHouse:water'; L.tap.userData.solidPass = 'water'; scene.add(L.tap); }
       if (L.tap) { L.tap.visible = L.water; if (L.water) { const t = FARM_LIFE.basin.tap; farmLifeV([t[0], t[1] - 0.115, t[2]], L.tap.position); L.tap.scale.x = 1 + 0.12 * Math.sin(now * 0.05); } }
     }

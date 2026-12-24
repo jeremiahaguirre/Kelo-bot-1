@@ -111,6 +111,16 @@ function vsBoxes(id, m) {
       }
       return S;
     }
+// The same with the farm tool on its hitch (js/farm.js farmToolOn), which is no vehicle of its own: { out, size } (size: its outline with the tool, or
+// null without one). Only the tractor was looked at: the drill went up to 3 m through the fuel tank, the disc through the farmhouse (2026-12-24)
+function vsWithTool(id, m) {
+      const S = vsBoxes(id, m), t = typeof farmToolOn === 'function' ? farmToolOn(id) : null;
+      if (!t) return { out: S.out, size: null };
+      const W = S.withTool; if (W && W.of === S.out && W.boxes === t.boxes && Math.abs(W.x - t.x) + Math.abs(W.z - t.z) < 0.02) return W;
+      const out = S.out.concat(t.boxes.map(b => ({ ...b, x: b.x + t.x, z: b.z + t.z, part: m }))); let x0 = Infinity, x1 = -Infinity, half = 0;
+      for (const b of out) { const ex = Math.abs(b.ux) * b.hl + Math.abs(b.uz) * b.hw, ez = Math.abs(b.uz) * b.hl + Math.abs(b.ux) * b.hw; x0 = Math.min(x0, b.x - ex); x1 = Math.max(x1, b.x + ex); half = Math.max(half, Math.abs(b.z) + ez); }
+      return (S.withTool = { of: S.out, boxes: t.boxes, x: t.x, z: t.z, out, size: { len: x1 - x0, half, cx: (x0 + x1) / 2 } });
+    }
 // Its widest and its ends as drawn, in its own frame: { x0, x1, half } (the planners' size: js/driving.js drvSize)
 function vsExtent(id, m) {
       let x0 = Infinity, x1 = -Infinity, half = 0;
@@ -364,7 +374,7 @@ function vsPieces(v, from) {
       for (const q of list) {
         const m = vsMeshOf(q.id); if (!m) continue;
         const lead = !q.to, a = lead ? from.h - Math.PI / 2 : m.rotation.y, x = lead ? from.x : m.position.x, z = lead ? from.z : m.position.z;
-        const all = vsPlace(vsBoxes(q.id, m).out, x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
+        const all = vsPlace(vsWithTool(q.id, m).out, x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
         // (a low-loader's trailer hangs on its kingpin, and its load stands on that)
         if (u.trailer && u.llAxle && typeof LL_KINGPIN !== 'undefined') {
           const under = o => { while (o && o !== m) { if (o === u.trailer) return true; o = o.parent; } return false; }, k = LL_KINGPIN * HV_U;
@@ -698,10 +708,10 @@ function vsNearGrid(high = 3, upTo = Infinity) {   // (upTo: so many tiles and n
 const VS_PLAN_JOIN = 0.3;
 function vsPlanBoxes(v) {
       const m = v && vsMeshOf(v.id); if (!m) return null;
-      const S = vsBoxes(v.id, m); if (S.plan && S.planOf === S.out) return S.plan;
+      const S = vsBoxes(v.id, m), W = vsWithTool(v.id, m); if (S.plan && S.planOf === W.out) return S.plan;
       const out = [];
       let high = 0;
-      for (const b of S.out) {
+      for (const b of W.out) {
         let bits = 0; for (let q = 0; q < VS_Q; q++) if (b.y1 > VS_HIGH[q] + 0.02 && b.y0 < VS_HIGH[q + 1] - 0.02) bits |= 1 << q;
         high = Math.max(high, b.y1);
         if (!bits) continue;
@@ -712,13 +722,14 @@ function vsPlanBoxes(v) {
         }
         out.push({ x: b.x, z: b.z, ux: b.ux, uz: b.uz, hl: b.hl, hw: b.hw, bits });
       }
-      S.plan = out; S.planOf = S.out; out.high = high;
+      S.plan = out; S.planOf = W.out; out.high = high; out.size = W.size;
       return out;
     }
 function vsHigh(v) { const B = vsPlanBoxes(v); return B ? B.high : 3; }
 // Is all of it clear at a pose with pad to spare, by the grid of distances alone: a few lookups. (No: not known, look closely)
 function vsPoseClear(v, x, z, h, size, pad = 0) {
       const boxes = vsPlanBoxes(v), D = vsNearGrid(boxes ? boxes.high : 3); if (!D) return false;
+      if (boxes && boxes.size) size = boxes.size;
       const fx = Math.sin(h), fz = Math.cos(h), L = size.len, n = Math.max(1, Math.round(L / (2 * size.half))), need = Math.hypot(L / n / 2, size.half) + VS_EDGE + 0.05 + pad;
       if (need + PATH_CELL * 0.71 >= VS_FAR) return false;
       for (let q = 0; q < n; q++) {
@@ -743,6 +754,7 @@ function vsKnown(v) { const boxes = vsPlanBoxes(v); return { boxes, D: vsNearGri
 function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       const { boxes, D } = known || vsKnown(v);
       if (!D) return 0;
+      if (boxes && boxes.size) size = boxes.size;
       const fx = Math.sin(h), fz = Math.cos(h), cx = size.cx || 0, L = size.len, half = size.half, n = Math.max(1, Math.round(L / (2 * half))), need = Math.hypot(L / n / 2, half) + VS_EDGE + 0.05;
       let clear = need + PATH_CELL * 0.71 < VS_FAR;
       for (let q = 0; q < n && clear; q++) {
@@ -769,6 +781,12 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       return hits;
     }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
+// All squares between two corners looked over again, a little each frame (vsMapFrame), before anything else: the farm's yard as a tool is put on or set
+// down. Off the valley's land only what is 16 u round him was: the long sprayer's tail stayed on the map where it had stood, and what was never looked at counted as clear
+function vsAskLand(x0, z0, x1, z1) {
+      if (!vsReady()) return;
+      for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) vsMap.ask.push([i, j, false]);
+    }
 function vsLookAt(points, r) {
       if (!vsReady()) return;
       for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) vsTile(i, j);

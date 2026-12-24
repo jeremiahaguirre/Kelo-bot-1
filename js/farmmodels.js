@@ -523,7 +523,6 @@ function farmBuildingModel(key) {
         [-1.5, 1.5].forEach(x => put('frame', fBox(0.3 * U, 0.6 * U, 1.8 * U, farmMat(FARM_PAINT.dark, { roughness: 0.6 }), x * U, fy + 0.3 * U, 0)));
         put('walls', fCyl(1.0 * U, 1.0 * U, 4.6 * U, 24, farmMat(0xd9d6cf, { roughness: 0.4, metalness: 0.2 }), 0, fy + 1.55 * U, 0, null, 'z'));
         put('roof', fBox(0.6 * U, 1.2 * U, 0.5 * U, farmMat(0x9e2b25, { roughness: 0.5 }), 2.8 * U, fy + 0.8 * U, 0.6 * U));
-        put('roof', fRod([2.8 * U, fy + 1.0 * U, 0.85 * U], [2.4 * U, fy + 0.2 * U, 1.3 * U], 0.04 * U, dark));
         put('fit', fBox(1.2 * U, 0.3 * U, 0.05 * U, farmMat(0xf3c614, { roughness: 0.5 }), 0, fy + 1.6 * U, 1.02 * U));
       } else if (key === 'stand') {
         const cedar = farmMat(0xa0683e, { roughness: 0.8 });

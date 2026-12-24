@@ -5,8 +5,8 @@
 const FARM_LIFE = {
   tray: { x: 1.3, z: 2.75, by: [0.72, 2.98, 1, -0.3] },                    // the boots' tray, and where he kneels to them: x, z, facing
   basin: { by: [0.75, 3.8, 1, 0], at: [1.36, 0.86, 3.8], tap: [1.42, 0.92, 3.8] }, towel: { by: [0.95, 3.08, 1, 0.35], at: [1.53, 1.12, 3.3] },
-  counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.05, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.98, 0.9, 0.62] },
-  table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], put: [-3.0, 2.45] },
+  counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.05, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.76, 0.905, 0.32] },
+  table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], lay: [-2.92, 3.68, -1, -0.95], put: [-3.46, 0.748, 3.2] },
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
   bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.72, -3.16] },
   gloves: { at: [1.36, 4.46], face: [-1, 0], hw: 0.18, hd: 0.165 },        // the stand by the front door his work gloves lie on
@@ -35,8 +35,17 @@ function farmLifePiece(name) {
 function farmLifePut(name, p, yaw = 0) { const g = farmLifePiece(name); if (!g) return null; farmLifeV(p, g.position); g.rotation.y = farmLifeYaw(Math.sin(yaw), Math.cos(yaw)); scene.add(g); farmLife.props.set(name, g); return g; }
 function farmLifeGone(name) { const g = farmLife.props.get(name); if (g) { if (g.parent) g.parent.remove(g); farmLife.props.delete(name); } }
 async function farmLifeInside() { return farmUntil(() => Boolean(farmHouse.group), 12000); }
-async function farmLifeTake(name) { const o = farmLifePiece(name); if (!o) return false; setCarriedObject(o); await keloHandoffSettled(); return true; }
-async function farmLifeDown() { setCarriedObject(null, 0, { stow: true }); await keloHandoffSettled(); }
+// (from where it is: without that he went down to the floor for the book on the shelf, the bowl on the counter and the plate)
+async function farmLifeTake(name, at, o = farmLifePiece(name)) { if (!o) return false; setCarriedObject(o, 0, { from: farmLifeV(at) }); await keloHandoffSettled(); return true; }
+async function farmLifeDown(at = null, then = null) {   // (at: set down there, and the house's own takes its place the same moment)
+      if (at) setCarriedObject(null, 0, { to: farmLifeV(at), placed: o => { if (o.parent) o.parent.remove(o); if (then) then(); } }); else setCarriedObject(null, 0, { stow: true }); await keloHandoffSettled();
+    }
+// What he carries, as a thing of its own right where it is in his hands: he sits down with it
+function farmLifeFromHands(name) {
+      const o = carriedObject, g = farmLifePiece(name); if (!g) return null;
+      if (o && o.parent) { o.updateWorldMatrix(true, false); o.getWorldPosition(g.position); o.getWorldQuaternion(g.quaternion); o.visible = false; }
+      setCarriedObject(null, 0, { stow: true }); scene.add(g); farmLife.props.set(name, g); return g;
+    }
 function farmLifeSmooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
 
 // --- Sitting and lying: from where he stands onto it and back, never in one frame
@@ -175,14 +184,18 @@ async function farmHouseRest() {
       const S = FARM_LIFE, L = farmLife, T = farmHouseLog(); if (!farmHouseOpen()) return false;
       farmSay('Going in to sit down for a while', '🪑', 'Ten minutes. The fields will still be there.'); if (!(await farmHouseWash()) || !(await farmLifeStand(S.shelf.by))) return false;
       try {
-        farmSay('Taking a book from the shelf', '📖', 'The one about old machines. I know how it ends.'); await farmLifeTake('book'); if (!(await farmLifeStand(S.chair.by))) return false; await farmLifeDown();
-        const book = farmLifePut('book', S.chair.book), seat = farmLifeV(S.chair.seat); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'sit', farmLifeYaw(-1, 0));
-        const c = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3(), B = S.chair.book, lean = 0.6; if (book) { book.rotation.order = 'YXZ'; book.rotation.y = farmLifeYaw(-1, 0); book.rotation.x = -lean; }
-        const hold = () => { const k = farmLifeSmooth(c() / 900), b = 0.006 * Math.sin(c() / 1000 * 1.3), x = B[0] - 0.3 * (1 - k), y = B[1] + b; if (book) farmLifeV([x, y, B[2]], book.position); farmLifeV([x + 0.03, y - 0.03, B[2] + 0.135], l); farmLifeV([x + 0.03, y - 0.03, B[2] - 0.135], r); return { l, r }; };
+        farmSay('Taking a book from the shelf', '📖', 'The one about old machines. I know how it ends.'); await farmLifeTake('book', S.shelf.at); if (!(await farmLifeStand(S.chair.by))) return false;
+        const book = farmLifeFromHands('book'), seat = farmLifeV(S.chair.seat); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'sit', farmLifeYaw(-1, 0));
+        const c = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3(), B = S.chair.book, p0 = book && book.position.clone(), q0 = book && book.quaternion.clone(), at = new THREE.Vector3(), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.6, farmLifeYaw(-1, 0), 0, 'YXZ'));
+        const hold = () => { const k = farmLifeSmooth(c() / 900), b = 0.006 * Math.sin(c() / 1000 * 1.3), x = B[0], y = B[1] + b; farmLifeV([x, y, B[2]], at); if (book) { book.position.copy(p0).lerp(at, k); book.quaternion.copy(q0).slerp(q1, k); } farmLifeV([x + 0.03, y - 0.03, B[2] + 0.135], l); farmLifeV([x + 0.03, y - 0.03, B[2] - 0.135], r); if (book) { at.subVectors(book.position, at); l.add(at); r.add(at); } return { l, r }; };
         farmSay('Reading in the chair by the window', '📖', 'From here I can see if a cow gets out.');
-        setKeloReach(hold, 20 * 60000); try { if (!(await keloStay(Math.max(12000, jobMs('farm.rest'))))) return false; } finally { clearKeloReach(hold); farmLifeGone('book'); }
+        setKeloReach(hold, 20 * 60000); try { if (!(await keloStay(Math.max(12000, jobMs('farm.rest'))))) return false; } finally { clearKeloReach(hold); }
         state.health = Math.min(100, state.health + 12); state.happiness = Math.min(100, state.happiness + 5); T.restDay = Math.floor(farmDayNow());
-        await farmLifeTake('book'); await farmLifeUp(); if (await farmLifeStand(S.shelf.by)) await farmLifeDown();
+        if (book) {   // (up with it before his chest, then into his hands from there)
+          const off = keloGroup.worldToLocal(book.position.clone()), up = () => { book.position.copy(keloGroup.localToWorld(at.copy(off))); keloGroup.localToWorld(l.set(off.x + 0.135 * FARM_U, off.y - 0.03, off.z - 0.03)); keloGroup.localToWorld(r.set(off.x - 0.135 * FARM_U, off.y - 0.03, off.z - 0.03)); return { l, r }; };
+          setKeloReach(up, 6000); try { await farmLifeUp(); } finally { clearKeloReach(up); } farmLife.props.delete('book'); setCarriedObject(book, 0, { from: book, lies: true }); await keloHandoffSettled();
+        }
+        if (await farmLifeStand(S.shelf.by)) await farmLifeDown(S.shelf.at);
         farmDiary('A short rest at the farm', '📖', 'I sat in the leather chair in the farmhouse with a book for a while, where I can see the fields, and went back out.'); await farmHouseOut(); return true;
       } finally { if (L.pose) await farmLifeUp(); farmLifeGone('book'); if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true }); }
     }
@@ -204,19 +217,24 @@ async function farmHouseMeal() {
         if (ready) { if (!farmLifeIn() && !(await farmHouseWash())) return false; if (!(await farmLifeInside()) || !(await farmLifeStand(S.table.by))) return false; } else {
         if (!(await farmHouseWash()) || !(await farmLifeStand(S.counter.by))) return false;
         farmSay(`Fetching the eggs for ${name}`, '🥚', 'Laid this week, a hundred steps from this bowl.');
-        await farmLifeTake('bowl'); if (!(await farmLifeStand(S.range.by))) return false;
-        await farmLifeDown(); farmLifePut('bowl', S.range.set); farmLifePut('pan', S.range.pan, -0.9); L.cooking = true;
+        await farmLifeTake('bowl', S.counter.at); if (!(await farmLifeStand(S.range.by))) return false;
+        await farmLifeDown(S.range.set, () => farmLifePut('bowl', S.range.set)); farmLifePut('pan', S.range.pan, -0.9); L.cooking = true;
         farmSay(`Cooking ${menu.meal}`, '🍳', 'Butter in, wait for it to stop foaming, then the eggs.'); if (!(await keloStay(2500))) return false;
         farmLifePut('eggs', S.range.pan); const spat = farmLifePut('spatula', S.range.pan), c = keloClock(), hand = new THREE.Vector3(), tip = new THREE.Vector3();
         const stir = () => { const t = c() / 1000, a = t * 1.7, x = S.range.pan[0] + Math.cos(a) * 0.05, z = S.range.pan[2] + Math.sin(a) * 0.06; farmLifeV([x, S.range.pan[1] + 0.012, z], tip); farmLifeV([x + 0.09, S.range.pan[1] + 0.22, z - 0.02], hand); if (spat) { spat.position.copy(tip); spat.quaternion.setFromUnitVectors(farmLifeUpY, hand.clone().sub(tip).normalize()); } return { r: hand }; };
         setKeloReach(stir, 10 * 60000); try { if (!(await keloStay(Math.max(9000, jobMs('home.cook.meal'))))) return false; } finally { clearKeloReach(stir); farmLifeGone('spatula'); }
         L.cooking = false; farmLifeGone('eggs'); farmLifeGone('pan'); farmLifeGone('bowl'); menu.use(); T.table = { meal: menu.meal, from: menu.from };
         const plate = farmLifePiece('plate'); for (const k of ['eggs', 'slice']) { const q = farmLifePiece(k); if (q) { q.scale.setScalar(k === 'eggs' ? 0.75 : 1); q.position.set(k === 'eggs' ? -0.02 : 0.055, 0.004, k === 'eggs' ? 0 : 0.04); plate.add(q); } }
-        setCarriedObject(plate); await keloHandoffSettled(); if (!(await farmLifeStand(S.table.by))) return false;
+        await farmLifeTake('plate', S.range.set, plate); if (!(await farmLifeStand(S.table.lay))) return false;
         }
-        await farmLifeDown(); const g = farmLifePut('plate', S.table.plate), food = ['eggs', 'slice'].map(k => farmLifePiece(k)); food.forEach((q, i) => { q.scale.setScalar(i ? 1 : 0.75); q.position.set(i ? 0.055 : -0.02, 0.004, i ? 0.04 : 0); g.add(q); });
+        let g = null, food = []; const set = p => { g = farmLifePut('plate', p); food = ['eggs', 'slice'].map(k => farmLifePiece(k)); food.forEach((q, i) => { q.scale.setScalar(i ? 1 : 0.75); q.position.set(i ? 0.055 : -0.02, 0.004, i ? 0.04 : 0); g.add(q); }); };
+        if (ready) set(S.table.plate); else { await farmLifeDown(S.table.put, () => set(S.table.put)); if (!g) set(S.table.put); if (!(await farmLifeStand(S.table.by))) return false; }
         // eating: a piece goes up from the plate, and there is less on it every time
         const seat = farmLifeV(S.table.seat), yaw = farmLifeYaw(-1, 0); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'eat', yaw);
+        if (!ready) {   // (he draws the plate over to where he sits)
+          const c = keloClock(), hand = new THREE.Vector3(), a = S.table.put, b = S.table.plate, draw = () => { const k = farmLifeSmooth((c() - 1500) / 900), x = a[0] + (b[0] - a[0]) * k, z = a[2] + (b[2] - a[2]) * k; farmLifeV([x, a[1], z], g.position); farmLifeV([x + 0.02, a[1] + 0.03, z + 0.11], hand); return { l: hand }; };
+          setKeloReach(draw, 6000); try { if (!(await keloStay(2700))) return false; } finally { clearKeloReach(draw); farmLifeV(b, g.position); }
+        }
         farmSay(`Eating ${menu.meal}`, '🍽️', `${menu.from[0].toUpperCase()}${menu.from.slice(1)}. Nothing on this plate came from a shop.`);
         const ms = Math.max(9000, jobMs('home.eat.meal')), n = 8; for (let k = 1; k <= n; k++) { if (!(await keloStay(ms / n))) return false; const s = 1 - k / n; food[0].scale.setScalar(Math.max(0.001, 0.75 * Math.min(1, s * 1.6))); food[1].scale.setScalar(Math.max(0.001, Math.min(1, s * 2.2))); }
         food.forEach(q => { q.visible = false; }); state.fullness = Math.min(100, state.fullness + 45); state.happiness = Math.min(100, state.happiness + 6);
@@ -237,8 +255,8 @@ async function farmHouseStove(alone = true) {
       if (alone) { farmSay('Going in to light the wood stove', '🪵', 'The house should not freeze. A fire keeps the pipes and me happy.'); if (!(await farmHouseWash())) return false; }
       try {
         for (let k = 0; k < 2; k++) {
-          if (!(await farmLifeStand(S.logs.by))) return false; farmSay('Taking a log from the rack', '🪵', k ? 'One more, a thick one that lasts.' : 'Dry fir. It has been in here since autumn.'); await farmLifeTake('log');
-          if (!(await farmLifeStand(S.stove.by))) return false; state.microPose = 'crouch_inspect'; if (!(await keloStay(1800))) return false; await farmLifeDown(); state.microPose = 'normal';
+          if (!(await farmLifeStand(S.logs.by))) return false; farmSay('Taking a log from the rack', '🪵', k ? 'One more, a thick one that lasts.' : 'Dry fir. It has been in here since autumn.'); await farmLifeTake('log', S.logs.at);
+          if (!(await farmLifeStand(S.stove.by))) return false; state.microPose = 'crouch_inspect'; if (!(await keloStay(1200))) return false; state.microPose = 'normal'; await farmLifeDown(S.stove.at);
         }
         farmSay('Lighting the wood stove', '🔥', 'Paper, kindling, one match. There it goes.'); state.microPose = 'crouch_inspect'; if (!(await keloStay(3500))) return false;
         farmHouseLog().fireTill = farmDayNow() + FARM_LIFE.fireH / 24; if (!(await keloStay(5000))) return false; state.microPose = 'normal';

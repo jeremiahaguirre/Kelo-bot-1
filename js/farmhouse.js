@@ -3,7 +3,7 @@
 // any building; the rooms are fetched when somebody comes near and drawn only for a camera inside, or one before the open front door. Metres in the house's own frame, +z its front.
 
 const FARM_HOUSE = {
-  hw: 6.5, hd: 5, up: 0.2,                       // (its floor over the slab: level with the porch)
+  hw: 6.5, hd: 5, up: 0.2, ceil: 2.55,                     // (its floor over the slab: level with the porch)
   load: 70, seeOpen: 40, small: 45,              // metres from the walls: fetched at, drawn at through the open door, the porch's small things
   door: { x: -0.53, z: 4.9, swing: 1.5, speed: 2.4, at: 3, into: 4.4, leaf: 1.12 },   // hung on its west jamb, opens into the mudroom
   clock: { x: -3.67, y: 1.72, z: -0.565 },
@@ -15,7 +15,7 @@ const FARM_HOUSE = {
 };
 const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', lit: null, litRoom: -2, drawn: false, seen: -1, job: null };
 const farmHouseSky = new THREE.Color(0xe4ecf2);   // (daylight off the walls)
-const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 } };
+const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 }, c: { x: 0, z: 0 } };
 
 // What is in his way in there: the parts' own bounds, as the models bring them; null until both files are in (then it is one closed box: js/farm.js farmBuildingObstacles)
 function farmHouseSolids() {
@@ -90,7 +90,7 @@ function farmHouseDress(g) {
       g.children.slice().forEach(o => { if (o.isMesh && /^fit__(e_light|f_chairs)$/.test(o.userData.piece || '')) { delete o.userData.piece; delete o.userData.glb; small.add(o); } });
       // (all that is painted, one shape: the sheathing, the roof's deck, the posts and the trim. It alone throws the shadow; the clapboards would throw theirs on themselves)
       const paint = farmHouseTints.get('paint'), join = (q, cast) => { q.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; o.castShadow = false; }); farmJoin(q); q.children.forEach(o => { if (o.isMesh) { o.castShadow = cast && o.material === paint; o.userData.castLocked = true; } }); };
-      const door = (g.userData.doors || {}).front, at = new THREE.Group(); if (door) { door.userData.solidDoor = true; join(door, true); }
+      const door = (g.userData.doors || {}).front, at = new THREE.Group(); if (door) { door.userData.solidDoor = door.userData.fadeWhole = true; join(door, true); }
       at.name = 'farmHouse:outside'; at.userData.part = true; g.children.slice().forEach(o => { if (o.isMesh) at.add(o); }); join(at, true); g.add(at);
       join(small, false); g.add(small); g.userData.small = small;
     }
@@ -211,6 +211,17 @@ function farmHouseSend(g, seen) {
       for (const o of g.children) { const L = o.userData.rooms; if (!L) continue; o.geometry.setDrawRange(L[lo], L[hi + 1] - L[lo]); farmInShow(o, L[hi + 1] > L[lo]); }
     }
 function farmHouseRoom(x, z) { return FARM_HOUSE.rooms.find(r => x >= r[1] && x < r[2] && z >= r[3] && z < r[4]) || null; }
+// The room somebody is in as the box its walls, floor and ceiling make in the world (js/followcam.js fcamRoomAt), else null. Without it the lens stood in a wall or out in the yard, looking
+// back through the house, as he sat down at the table or lay down in the bed. One and the same object for a room, as long as the house stands where it does
+const farmHouseBoxes = { sig: '', list: [] };
+function farmHouseViewBox(p) {
+      if (!farmHouse.group || !p || typeof farmSite !== 'function' || !farmSite() || !farmBuildingMeshes.farmhouse) return null;
+      const q = farmInLocal('farmhouse', p, farmHouseAt.c), R = farmHouseRoom(q.x, q.z); if (!R) return null;
+      const y0 = farmBuildingMeshes.farmhouse.position.y + 0.25 + FARM_HOUSE.up * FARM_U, y1 = y0 + FARM_HOUSE.ceil * FARM_U; if (p.y < y0 - 1 || p.y > y1) return null;
+      const r = farmBuildingRect('farmhouse'), B = farmHouseBoxes, sig = [r.x, r.z, y0, farmInFlip('farmhouse')].join(); if (B.sig !== sig) { B.sig = sig; B.list.length = 0; }
+      const i = FARM_HOUSE.rooms.indexOf(R); if (B.list[i]) return B.list[i];
+      const a = farmInAt('farmhouse', R[1], R[3]), b = farmInAt('farmhouse', R[2], R[4]); return B.list[i] = { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), y0, y1 };
+    }
 function farmHouseFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return;
       const H = farmHouse, S = FARM_HOUSE, shell = farmBuildingMeshes.farmhouse, b = farmState().buildings.farmhouse;

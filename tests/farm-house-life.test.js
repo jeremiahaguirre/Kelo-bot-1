@@ -25,3 +25,23 @@ test('when: a shower after dirty work, the papers once a week, a rest when he is
 });
 test('he walks the last step to where he works, he is not set there (js/farm2year.js farm2StandAt)', () => assert.match(read('js/farm2year.js'), /farmUntil\(\(\) => off\(\) <= 0\.2, 3000\)\) && !\(await keloGoTo\(q\)\)/));
 test('the rooms joined to one shape are round him, he is not stuck in them (js/solid.js)', () => assert.match(read('js/solid.js'), /!r\.round && !r\.geo\.userData\.solidWhole && r\.b\[0\] <= x/));
+test('what he takes up in the house comes from its own place, never off the floor, and goes back to a place', () => {
+  const life = src.slice(src.indexOf('async function farmHouseEnter')), take = life.match(/farmLifeTake\('[^']+'[^;]*\)/g) || [], down = life.match(/farmLifeDown\([^;]*\)/g) || [];
+  assert.ok(take.length >= 4); for (const t of take) assert.match(t, /farmLifeTake\('\w+', S\.\w+\.\w+/, t);
+  assert.equal(down.filter(d => /farmLifeDown\(\)/.test(d)).length, 1, 'only what he still holds as he comes in is put away'); for (const [n, p] of Object.entries({ shelf: S.shelf.at, bowl: S.range.set, plate: S.table.put, log: S.logs.at, stove: S.stove.at })) assert.ok(p[1] >= 0.3, n);
+  assert.match(cut('async function farmHouseRest', '// --- A meal'), /farmLifeFromHands\('book'\)[\s\S]*from: book, lies: true/);
+});
+test('the view knows the rooms: the lens is in the room he is in, both ways the house can stand (js/farmhouse.js farmHouseViewBox)', () => {
+  const h = read('js/farmhouse.js'), c = (a, b) => h.slice(h.indexOf(a), h.indexOf(b, h.indexOf(a)));
+  for (const f of [1, -1]) {
+    const view = new Function('f', `const FARM_U = 1.6, farmHouse = { group: {} }, farmSite = () => true, farmBuildingMeshes = { farmhouse: { position: { y: 10 } } }, farmBuildingRect = () => ({ x: 100, z: 50 }), farmInFlip = () => f;
+      function farmInAt(k, x, z) { return { x: 100 + f * x * FARM_U, z: 50 + f * z * FARM_U }; } function farmInLocal(k, p, o) { o.x = (p.x - 100) / FARM_U * f; o.z = (p.z - 50) / FARM_U * f; return o; }
+      ${c('const FARM_HOUSE = {', 'const farmHouse =')} ${c('const farmHouseAt', '\n')} ${c('function farmHouseRoom', '\n')} ${c('const farmHouseBoxes', 'function farmHouseFrame')} return { view: farmHouseViewBox, at: farmInAt, rooms: FARM_HOUSE.rooms };`)(f);
+    for (const [k, p] of [['kitchen', S.table.seat], ['bedroom', S.bed.at], ['living', S.chair.seat], ['desk', S.desk.seat], ['bathroom', S.shower.head]]) {
+      const w = { ...view.at('', p[0], p[2]), y: 12 }, b = view.view(w), r = view.rooms.find(q => q[0] === k); assert.ok(b, k); assert.equal(view.view(w), b, 'one object a room');
+      assert.ok(Math.abs(b.x1 - b.x0 - (r[2] - r[1]) * 1.6) < 1e-6 && Math.abs(b.z1 - b.z0 - (r[4] - r[3]) * 1.6) < 1e-6 && w.x > b.x0 && w.x < b.x1 && w.z > b.z0 && w.z < b.z1, k); assert.equal(view.view({ ...w, y: 20 }), null, 'not over the roof');
+    }
+    assert.equal(view.view({ ...view.at('', 0, 9), y: 12 }), null, 'not in the yard');
+  }
+  assert.match(read('js/followcam.js'), /farmHouseViewBox\(p\)/); assert.match(read('js/followcam.js'), /parent\.userData\.fadeWhole\) return fcamFadeAll\(\[o\.parent\]\)/); assert.match(h, /door\.userData\.fadeWhole = true/);
+});

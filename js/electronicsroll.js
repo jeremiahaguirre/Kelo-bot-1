@@ -18,11 +18,12 @@ const LINE_ROLL = {
   pcbmill: [[4.58, 4.454, 270], [1.08, 4.454, 270], [1.08, 4.454, 225], [-3.02, 0.354, 225], [-3.02, 0.354, 270], [-3.52, 0.354, 270]],
   laser: [[4.624, 4.426, 270], [1.024, 4.426, 270], [1.024, 4.426, 225], [-1.576, 1.826, 225], [-1.576, 1.826, 270], [-3.576, 1.826, 270]]
 };
-// Floor 1, from its place out through the open floor and in at the platform's north end; the end is where that machine's way begins
-const LINE_TRUCK = [[-7.3, -3.35, 270], [-1, -3.35, 270], [-1, -3.35, 90], [5.9, -3.35, 90]], LINE_TRUCK_IN = 1.0;
+// Floor 1, from its place east along the lane between the robot cell and the deck column, he before it, past the swarf bin on its north side, round, and in at the
+// platform's north end; the end is where that machine's way begins (js/electronicsheavytrip.js HVY_WAYS; BUG-498: the cell stands across the way it had)
+const LINE_TRUCK = [[-7.4, -5.2, 270], [-0.7, -5.2, 270], [-0.7, -5.2, 225], [0.8, -3.7, 225], [0.8, -3.7, 270], [4.9, -3.7, 270]], LINE_TRUCK_IN = 1.0;
 function lineTruckWay(key) {
-      const w = LINE_TRUCK.map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 })), S = lineRollWay(key)[0], c = w[3], h = Math.atan2(S.x - c.x, LINE_TRUCK_IN - c.z);
-      return [...w, { ...c, h }, { x: S.x, z: LINE_TRUCK_IN, h }, { x: S.x, z: LINE_TRUCK_IN, h: 0 }, { x: S.x, z: S.z, h: 0 }, { x: S.x, z: S.z, h: S.h - 2 * Math.PI }];
+      const w = LINE_TRUCK.map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 })), S = lineRollWay(key)[0], c = w[w.length - 1], full = 2 * Math.PI, h = full + Math.atan2(S.x - c.x, LINE_TRUCK_IN - c.z);
+      return [...w, { ...c, h }, { x: S.x, z: LINE_TRUCK_IN, h }, { x: S.x, z: LINE_TRUCK_IN, h: full }, { x: S.x, z: S.z, h: full }, { x: S.x, z: S.z, h: S.h }];
     }
 // Floor 2, from the machine it has let down there: out from under it first, forks first on to the platform (3 cm to spare, the boxes of .claude/handoffs/
 // fix-factory-line8/truck-way.cjs), to LINE_ABOARD; and floor 1 from there to its place
@@ -33,8 +34,8 @@ const LINE_HOME = {
   laser: [[-0.602, 1.826, 270], [-0.602, 1.826, 315], [-0.1, 1.324, 315], [-0.1, 1.324, 360], [-0.1, 4.2, 360], [-0.1, 4.2, 450], [4, 4.2, 450], [4, 4.2, 495], [6.4, 1.8, 495]]
 };
 function lineBackWay() {
-      const [x, z, d] = LINE_ABOARD, P = LINE_TRUCK[0], h = Math.PI + 0.27, x1 = x + (P[1] - z) * Math.tan(0.27);
-      return [{ x, z, h: d * Math.PI / 180 }, { x, z, h }, { x: x1, z: P[1], h }, { x: x1, z: P[1], h: 1.5 * Math.PI }, { x: P[0], z: P[1], h: 1.5 * Math.PI }];
+      const [x, z, d] = LINE_ABOARD, z1 = LINE_TRUCK[LINE_TRUCK.length - 1][1], h = Math.PI + 0.27, x1 = x + (z1 - z) * Math.tan(0.27);
+      return [{ x, z, h: d * Math.PI / 180 }, { x, z, h }, { x: x1, z: z1, h }, { x: x1, z: z1, h: 1.5 * Math.PI }, ...LINE_TRUCK.slice(0, -1).reverse().map(([px, pz, pd]) => ({ x: px, z: pz, h: pd * Math.PI / 180 }))];
     }
 function lineHomeWay(key) { const r = lineRollWay(key); return [r[r.length - 1], ...LINE_HOME[key].map(([x, z, d]) => ({ x, z, h: d * Math.PI / 180 }))]; }
 function lineWayOf(at, key) { return at === 'down' ? lineTruckWay(key) : at === 'back' ? lineBackWay() : at === 'home' ? lineHomeWay(key) : lineRollWay(key); }

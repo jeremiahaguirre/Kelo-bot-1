@@ -6,14 +6,14 @@
 // In the save: state.workshop.line.kit = { jack, l, r, tug }, each { f, x, z, h } (missing: at its place, HVY_HOME): f 1, 2 or 'lift' (on the platform), 'under'
 // (a pair under the machine), 'tug' (the jack on the tug's lid); h, the way its handle points; q, how far a pair's bar is drawn out. And
 // line[key].m = { f, x, z, ry, l, r }, l and r 'feet' or 'pads'. Written at the end of every step, so a reload goes on from there.
-// (no deck column, at z -5.9 and -2.4, in line with a handle; the pallet truck stands between the tug and the jack, js/electronicsroll.js; the jack's lever to the wall)
-const HVY_HOME = { l: { f: 1, x: -6.6, z: -5.1, h: Math.PI / 2 }, r: { f: 1, x: -6.15, z: -6.35, h: Math.PI / 2 }, tug: { f: 1, x: -6.7, z: -4.3, h: Math.PI / 2 }, jack: { f: 1, x: -6.9, z: -2.35, h: -Math.PI / 2 } };
+// (no deck column, at z -5.9 and -2.4, in line with a handle; the pallet truck stands between the pairs and the tug, in line with the lane, js/electronicsroll.js; the jack's lever to the wall)
+const HVY_HOME = { l: { f: 1, x: -6.75, z: -3.5, h: Math.PI / 2 }, r: { f: 1, x: -6.75, z: -4.33, h: Math.PI / 2 }, tug: { f: 1, x: -6.9, z: -6.3, h: Math.PI / 2 }, jack: { f: 1, x: -6.9, z: -2.35, h: -Math.PI / 2 } };
 const HVY_KIT = ['jack', 'l', 'r', 'tug'];
 // up: where on the platform the tug leaves it; by: he alone at it, [side, units off its middle, up to where along lineWay] (.claude/handoffs/fix-factory-line6/line-push.cjs
 // for him alone; from the platform he starts behind it); wait: how far before the front the pairs stand until they go in (m); out: how far they come out at its place;
 // room: how the jack comes in there (m), put: where he stands to set it down, [outward, to the front] of it
 const HVY_TRIP = {
-  reflow: { up: { x: 5.54, z: 4.41, ry: 0 }, leg: 1, by: [['back', -1.1, 1.45], ['right', 0, 2.2], ['left', 0, 5]], wait: 2.9, out: 3.3, gate: true,
+  reflow: { up: { x: 5.54, z: 4.41, ry: 0 }, leg: 1, by: [['back', -1.1, 1.45], ['right', -0.6, 2.2], ['left', 0, 5]], wait: 2.9, out: 3.3, gate: true,
     room: { l: { far: 0.25, put: [0.62, 0], upright: 0.65 }, r: { far: 0.55, inward: 0.3, put: [-0.30, 0.52] } } },
   // (the ESD bench stands 0.9 m before its right half: the right pair goes 0.24 m to the left under it, turns and comes out past the bench's corner, he
   // spare by .claude/handoffs/fix-factory-line12/slant.cjs. The right side first: with the left one down on its feet the pads would not clear it there)
@@ -30,10 +30,13 @@ function hvyRoom(key, f) { return f === 2 ? HVY_TRIP[key].room || {} : HVY_ROOM1
 const HVY_STOW = { l: { x: 6.2, z: 3.45, h: -Math.PI / 2 }, r: { x: 6.2, z: 4.1, h: -Math.PI / 2 }, from: 1.1 };
 const HT = { hold: 0.26, hip: 0.31, hipBack: -0.04, tug: 0.415, hook: 0.44, wheel: 0.15, face: 0.42, lid: 0.425, lidZ: -0.10, upright: -0.98, pace: 1.1, drag: 1.3, carry: 0.74, ahead: 0.36 };
 const HVY_ASIDE = { f: 'lift', x: 7.05, z: 5.3, h: Math.PI };
-// Floor 1's clear ways between the kit's place and the elevator: west of the swarf bin (x 2.3 to 2.9, z -4.9 to -4.3) or north of it
+// Floor 1's clear ways between the kit's place and the elevator: the lane z -5.2, between the robot cell (its gas bottles to z -4.6) and the deck column at z -5.9,
+// then west of the swarf bin (x 2.3 to 2.9, z -4.9 to -4.3) or north of it. A pair home: poses [x, z, the way its bar points]. Swept against
+// what is drawn there by .claude/handoffs/fix-line-delivery/ways1.cjs, against the machines' boxes by tests/line-floor1.test.js
 const HVY_WAYS = {
-  fetch: { l: [[0.8, -4.3]], r: [[-3.9, -5.2], [-3.0, -4.7], [0.8, -4.3]] }, tug: [[-4.9, -4.3], [-4.6, -3.9], [1.7, -3.4], [1.7, -9.6]], aside: { x: 3.3, z: -6.8 },
-  home: { lane: -5.9, l: [-2.4, -5.1], r: [-2.4, -6.3], tug: [[5.6, -5.6], [0, -5.6], [-2.6, -4.4]] }
+  fetch: { l: [[-4.15, -4.6], [-3.5, -5.38], [-2.5, -5.75], [1.3, -5.75], [1.6, -4.3]], r: [[-4.1, -4.95], [-3.5, -5.38], [-2.5, -5.75], [1.3, -5.75], [1.6, -4.3]] }, tug: [[-5.4, -6.3], [-4.5, -5.2, 39.3], [0.5, -5.2, 90], [1.8, -6.5], [1.8, -9.6]], aside: { x: 3.3, z: -6.8 },
+  home: { lane: -5.9, l: [[0.6, -5.9, 90], [-0.6, -5.2, 90], [-3.1, -5.2, 90], [-3.1, -5.2, 115], [-6.75, -3.5, 115]], r: [[0.6, -5.9, 90], [-0.6, -5.2, 90], [-3.3, -5.2, 90], [-3.3, -5.2, 120], [-4.81, -4.33, 120], [-4.81, -4.33, 90]],
+    tug: [[5.6, -5.6], [0.3, -5.6]], in: [[-0.3, -5.2], [-4.5, -5.2], [-5.4, -6.3]] }
 };
 let hvyRt = null, hvyHook = null, hvyHeld = {}, hvyActs = false, hvyRides = false;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (hvyHook) hvyHook(); });
@@ -213,10 +216,9 @@ async function hvyTow(ctx, n, via, to) {
       } finally { hvyHook = null; free(); hvyHeld = {}; }
     }
 // A pair home from the platform, before him all the way: out at its north end, turned there, west to its place, the bar in
-async function hvyPushPair(ctx, n) {
-      const H = HVY_HOME[n], W = HVY_WAYS.home, x = 5.0;
-      await hvyPushAlong(ctx, n, [{ x, z: W.lane, h: 0 }, { x, z: W.lane, h: H.h }, { x: 0.6, z: W.lane, h: H.h }, { x: W[n][0], z: W[n][1], h: H.h }, { x: H.x, z: H.z, h: H.h }], 1, null);
-    }
+// (from where it lies with its bar to the west gate he turns it round clear of the platform's side rail: straight for the way out he came 16 cm into it, and brushed the bar)
+function hvyPairHome(n, from = null) { const H = HVY_HOME[n], W = HVY_WAYS.home, x = 5.0, D = Math.PI / 180, lies = from && from.z > 3 && Math.abs(hvyTurnBy(from.h, HVY_STOW[n].h)) < 0.1; return [...(lies ? [{ x: 6.45, z: 1.6, h: -60 * D }, { x: 5.9, z: -1.2, h: -20 * D }] : []), { x, z: W.lane, h: 0 }, { x: x - 0.1, z: W.lane, h: H.h }, ...W[n].map(([px, z, d]) => ({ x: px, z, h: d * Math.PI / 180 })), { x: H.x, z: H.z, h: H.h }]; }
+async function hvyPushPair(ctx, n) { await hvyPushAlong(ctx, n, hvyPairHome(n, hvyKitAt(n)), 1, null); }
 // From floor 2 on to the platform
 async function hvyStowPair(ctx, n) { const S = HVY_STOW[n]; await hvyPushAlong(ctx, n, [{ x: HVY_STOW.from, z: S.z, h: S.h }, S], 2, { f: 'lift', ...S }); }
 // He takes it by its bar where it stands, goes along poses with it, the bar in at the end
@@ -410,17 +412,17 @@ async function hvyNextStep(ctx) {
           await hvyPushTug(ctx, a.concat(hvyTugWay(a[a.length - 1], W, H.h).slice(1))); return true;
         }
         if (K('jack').f === 'tug') { const J = HVY_HOME.jack; await hvyJackCarry(ctx, { ...J, home: true }, { x: J.x + 0.60 * WSH_U, z: J.z }); hvyKitSet('jack', { ...J, at: { x: J.x + 0.60 * WSH_U, z: J.z } }); return true; }
-        await hvyPushTug(ctx, hvyTugWay(t, [[H.x, H.z]], H.h)); hvyKitSet('tug', null); hvyKitSet('jack', null); return true;
+        await hvyPushTug(ctx, hvyTugWay(t, [...HVY_WAYS.home.in, [H.x, H.z]], H.h)); hvyKitSet('tug', null); hvyKitSet('jack', null); return true;
       }
       for (const n of ['l', 'r']) if (lineRecord().kit[n]) { await hvyPushPair(ctx, n); return true; }
       if (K('jack').f !== 1 || lineRecord().kit.jack) { const H = HVY_HOME.jack; await hvyJackCarry(ctx, { ...H, home: true }, { x: H.x + 0.60 * WSH_U, z: H.z }); }
       return true;
     }
-// The tug's way through points: straight on hook first, or back the way he stands, a turn on the spot between
+// The tug's way through points: straight on hook first, or back the way he stands (or as a point's third says, degrees), a turn on the spot between
 function hvyTugWay(p, pts, h) {
       const way = [{ x: p.x, z: p.z, h: p.h }];
-      for (const [x, z] of pts) {
-        const a = way[way.length - 1], go = Math.atan2(x - a.x, z - a.z), t = Math.abs(hvyTurnBy(a.h, go)) < 0.15 ? a.h : go + Math.PI;
+      for (const [x, z, d] of pts) {
+        const a = way[way.length - 1], go = Math.atan2(x - a.x, z - a.z), t = d !== undefined ? d * Math.PI / 180 : Math.abs(hvyTurnBy(a.h, go)) < 0.15 ? a.h : go + Math.PI;
         if (Math.abs(hvyTurnBy(a.h, t)) > 0.01) way.push({ x: a.x, z: a.z, h: t });
         way.push({ x, z, h: t });
       }

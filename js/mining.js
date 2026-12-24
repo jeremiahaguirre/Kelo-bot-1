@@ -444,14 +444,16 @@ function digSpotFor(f) {
     }
 
 function chooseDigSpot() {
-      const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH);
+      // (none whose pile can't be hauled off: no low-loader gets the excavator near it, js/vehicles.js digBringExcavator, BUG-496)
+      const shut = (x, z) => typeof digRigShut === 'function' && digRigShut(x, z);
+      const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH && !(s.dirt >= PILE_LIMIT && shut(s.x, s.z)));
       if (unfinished.length && Math.random() < 0.6) return pick(unfinished);
       // Somewhere open: off every building, its grounds, and with room for the pile beside it
       let x = 0, z = 0;
       for (let i = 0; i < 40; i++) {
         x = Math.round(randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6) * 10) / 10;
         z = Math.round(randRange(-36, TOWN.minZ - 0.5) * 10) / 10;
-        if (!earthworkBlocked(x, z) && pileSideFor(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
+        if (!shut(x, z) && !earthworkBlocked(x, z) && pileSideFor(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
       }
       return { x, z };
     }

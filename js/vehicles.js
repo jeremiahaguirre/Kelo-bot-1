@@ -1896,7 +1896,18 @@ async function vehWaitClimbedOut(maxMs = 12000) {
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       vehDriveRunning = v && v.id || true;
-      try { return await driveVehicleRun(v, target, label, opts); } finally { vehDriveRunning = null; }
+      const at = v && { x: v.x, z: v.z };
+      try {
+        let r = await driveVehicleRun(v, target, label, opts);
+        // (his e-scooter, where he could not ride it off the spot: wheeled out by hand, and on, BUG-499)
+        for (let i = 0; i < 2 && r === false && v && v.kind === 'scooter' && !v.broken && typeof scooterWheelFree === 'function' && Math.hypot(v.x - at.x, v.z - at.z) < 2 && Math.hypot(v.x - target.x, v.z - target.z) > 4; i++) {
+          await vehWaitClimbedOut();
+          if (!(await scooterWheelFree(v))) break;
+          at.x = v.x; at.z = v.z;
+          r = await driveVehicleRun(v, target, label, opts);
+        }
+        return r;
+      } finally { vehDriveRunning = null; }
     }
 // Driven past a point on the way, not stopped on it: on to the next once it is near enough for its turning circle (the
 // last one closer), or past it. Waited for to the metre, the mixer circled the point: every curve planned to it ends
@@ -2346,19 +2357,96 @@ async function travelTo(target, label) {
 
 // --- Hauling dirt: the excavator loads the truck, he drives it to the Disposal Pit ----------
 // Called from inside a dig session (flags already set by digAt)
-// Where the excavator stands to load from the dirt pile: 4.2 u from it, on open ground it can really stop on
-// (js/driving.js drvOpenSpotNear), clear of the hole and of the Disposal Pit's rim, the nearest such spot to it
+// Where the excavator stands to load from the dirt pile: as far from its middle as its bucket's teeth come down (measured on
+// the model: 5.6 to 7.1 u from its own middle, js/earthworks.js excavatorCycle). At 3.5 u it stood with a track on the
+// pile's stones and dug behind it (BUG-494)
+const DIG_REACH = 6.3, DIG_REACH_MIN = 5.8, DIG_REACH_MAX = 7;
+// How far what of it is drawn stays from the point p with the machine at (x, z), nose toward h
+function digBodyGap(v, x, z, h, p) {
+      const m = vehicleMeshes[v.id], S = m && m.isObject3D && typeof vsBoxes === 'function' ? vsBoxes(v.id, m).out : null, me = drvSize(v, m);
+      const list = S && S.length ? S : [{ x: me.cx || 0, z: 0, ux: 1, uz: 0, hl: me.len / 2, hw: me.half }], fx = Math.sin(h), fz = Math.cos(h);
+      const dx = p.x - x, dz = p.z - z, along = dx * fx + dz * fz, side = -dx * fz + dz * fx;
+      let d = Infinity;
+      for (const b of list) {
+        const a = along - b.x, c = side - b.z;
+        d = Math.min(d, Math.hypot(Math.max(0, Math.abs(a * b.ux + c * b.uz) - b.hl), Math.max(0, Math.abs(-a * b.uz + c * b.ux) - b.hw)));
+      }
+      return d;
+    }
+// (nothing of it on the pile's stones, nor its arm over them as it stands)
+function digClearOfPile(v, site, pile) {
+      const r = (typeof pileShape === 'function' ? pileShape(site).r : 2) + 0.2;
+      return (x, z, h) => digBodyGap(v, x, z, h, pile) >= r;
+    }
+// On open ground it can really stop on (js/driving.js drvOpenSpotNear), clear of the hole and of the Disposal Pit's rim,
+// the nearest such spot to it
 function digExcavatorSpot(ex, site, pile) {
       const cands = [];
       for (let a = 0; a < 12; a++) {
-        const p = { x: pile.x + Math.cos(a / 12 * Math.PI * 2) * 4.2, z: pile.z + Math.sin(a / 12 * Math.PI * 2) * 4.2 };
-        if (Math.hypot(p.x - site.x, p.z - site.z) < 3.5) continue;
+        const p = { x: pile.x + Math.cos(a / 12 * Math.PI * 2) * DIG_REACH, z: pile.z + Math.sin(a / 12 * Math.PI * 2) * DIG_REACH };
+        if (Math.hypot(p.x - site.x, p.z - site.z) < 4.6) continue;
         if (typeof DISPOSAL_PIT !== 'undefined' && Math.hypot(p.x - DISPOSAL_PIT.x, p.z - DISPOSAL_PIT.z) < DISPOSAL_PIT.r + 4) continue;
         const open = typeof drvOpenSpotNear === 'function' ? drvOpenSpotNear(ex, p, 0.8) : p;
         if (open) cands.push(open);
       }
       cands.sort((a, b) => Math.hypot(a.x - ex.x, a.z - ex.z) - Math.hypot(b.x - ex.x, b.z - ex.z));
-      return cands[0] || { x: pile.x - 4.2, z: pile.z + 0.4 };
+      return cands[0] || { x: pile.x - DIG_REACH, z: pile.z + 0.4 };
+    }
+// The excavator to its dig. From another site it comes on the low-loader (js/lowloader.js), and that wants a straight run to let it down
+// and a way there and home: on the slope behind the town there is none, and it stayed chained on the deck for good (BUG-496). So
+// it is let down at the nearest place that has all that, and goes the last stretch on its own tracks, as real ones do; and none
+// such, it is not loaded at all
+async function digDropSpot(ll, ex, at) {
+      if (typeof llUnloadSpot !== 'function' || typeof llDropsNear !== 'function') return at;
+      for (const p of llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
+      return null;
+    }
+// (where no rig got near: he picks no dig there again, js/mining.js chooseDigSpot)
+// Of himself he picks one near ground the rig is known to get to: close behind the houses the dump truck has no room beside it either
+const digNoRig = [], DIG_NO_RIG_R = 25, DIG_PICK_NEAR = 30;
+function digRigShut(x, z) {
+      if (digNoRig.some(p => Math.hypot(p.x - x, p.z - z) < DIG_NO_RIG_R)) return true;
+      return typeof llDropsKnown === 'function' && typeof hasEquipment === 'function' && hasEquipment('excavator') && !llDropsKnown({ x, z }, DIG_PICK_NEAR).length;
+    }
+async function digBringExcavator(ex, at, opts) {
+      const label = 'Driving the excavator to the dig', ll = typeof lowloaderFor === 'function' ? lowloaderFor(ex) : null;
+      if (!ll || typeof llTransportWanted !== 'function' || !llTransportWanted(ex, at, opts)) return (await driveVehicle(ex, at, label, opts)) !== false;
+      state.speechBubble = 'Working out where the low-loader has room to let the excavator down near the dig.';
+      renderAllUI();
+      const drop = await digDropSpot(ll, ex, at);
+      if (!drop) { digNoRig.push({ x: at.x, z: at.z }); state.speechBubble = 'No low-loader gets near that dig, so the excavator stays where it is. The dirt waits.'; renderAllUI(); return false; }
+      if ((await driveVehicle(ex, drop, label, drop === at ? opts : {})) === false) return false;
+      return drop === at || (await driveVehicle(ex, at, 'Tracking the excavator the last stretch to the dig', { ...opts, ownPower: true })) !== false;
+    }
+// With LA the railway shuts the way round, and the dump truck gets from the yard's side to the field behind the town only between the Workshop
+// and its north building, 5.9 u wide for a truck of 5 u. Out of the turn before it, it went in askew, its side in the wall, or stuck in
+// there. So it lines up first, on the middle of it, nose toward it, and goes straight through
+const DIG_GAP = { x: 50, z: -30.6, UP: [62, 61, 60, 59], ON: 37 };
+async function digTruckDrive(truck, to, label, opts) {
+      const mid = DIG_GAP.x, la = typeof laExpansionOn === 'function' && laExpansionOn();
+      const through = la && typeof manOpenPoseNear === 'function' && (truck.x - mid) * (to.x - mid) < 0 ? Math.sign(to.x - truck.x) : 0;   // (-1: westward)
+      if (through) {
+        // (westward from in front of it, a little nearer where something stands there; eastward from the field)
+        const h = through * Math.PI / 2, at = x => manOpenPoseNear(truck, { x, z: DIG_GAP.z }, 0, 0, () => h), up = DIG_GAP.UP.map(at).find(Boolean), on = at(DIG_GAP.ON);
+        drvNote('gap', { through, up, on });
+        for (const p of through < 0 ? [up, on] : [on, up]) if (!p || (await driveVehicle(truck, p, label, { rotY: h - Math.PI / 2 })) === false) break;
+      }
+      return driveVehicle(truck, to, label, opts);
+    }
+// Where the truck stands to be loaded there: its tray where the bucket comes over it (js/earthworks.js excavatorLoadSpots), whole
+// clear and off the pile, the shortest swing from the pile first, its nose the way it goes from there
+function digTruckSpots(ex, truck, site, pile, out) {
+      if (typeof excavatorLoadSpots !== 'function' || typeof manOpenPoseNear !== 'function') return [];
+      const m = vehicleMeshes[ex.id], clear = digClearOfPile(truck, site, pile), found = [];
+      if (!m) return [];
+      const a0 = Math.atan2(pile.z - m.position.z, pile.x - m.position.x);
+      for (let i = 4; i <= 12 && found.length < 6; i++) for (const k of i < 12 ? [1, -1] : [1]) {
+        const a = a0 + k * i * Math.PI / 12;
+        for (const q of excavatorLoadSpots(ex, truck, { x: m.position.x + Math.cos(a) * 7, z: m.position.z + Math.sin(a) * 7 }, out)) {
+          if (manOpenPoseNear(truck, q, 0, 0, () => q.rotY + Math.PI / 2, null, clear)) found.push(q);
+        }
+      }
+      return found;
     }
 // (a dirt haul holds him from the first drive to the pit dump: keloIsFree and the busy watchdog in js/agent.js read
 // this, so the dig's lock is never cleared as stale while he loads or rides the truck and nothing free-time, such
@@ -2379,20 +2467,23 @@ async function haulDirtRun(site) {
       // A blocked final trip already took this dirt from the pile.
       if (truck.dirtFrom && truck.load > 0) return deliverDugLoad(truck, truck.load, truck.dirtFrom);
       // 1. Bring the excavator to the pile if it isn't there yet
-      if (Math.hypot(excavator.x - pile.x, excavator.z - pile.z) > 4) {
-        // (to where it can really stand beside the dig: js/driving.js drvOpenSpotNear)
-        // It stands beside the pile, the bucket reaching into it (the old spot, 4.2 u west of the pile, was in the
-        // hole itself: no machine can stand there, and the route planner sent the drive somewhere else)
-        // (of the spots round the pile, an open one clear of the hole and the Disposal Pit, the nearest to it)
-        const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, 3.5, 6, null, excavator) : null;
+      const exOff = Math.hypot(excavator.x - pile.x, excavator.z - pile.z);
+      if (exOff < DIG_REACH_MIN || exOff > DIG_REACH_MAX) {
+        // (of the spots round the pile, an open one clear of it, the hole and the Disposal Pit, the nearest to it)
+        const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, DIG_REACH, DIG_REACH_MAX, null, excavator, digClearOfPile(excavator, site, pile)) : null;
         const exAt = exPose || digExcavatorSpot(excavator, site, pile);
-        if ((await driveVehicle(excavator, exAt, 'Driving the excavator to the dig', exPose ? { rotY: exPose.h - Math.PI / 2 } : {})) === false) return 0;
+        if (!(await digBringExcavator(excavator, exAt, exPose ? { rotY: exPose.h - Math.PI / 2 } : {}))) return 0;
       }
-      // 2. Drive the truck alongside the pile
-      // (where the whole truck stands clear, within the excavator's swing: js/manoeuvre.js manOpenPoseNear)
-      const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, excavator, 5, 12, null, truck) : null;
-      const tkAt = tkPose || { x: pile.x - 1.5, z: pile.z + 5.0 };
-      if ((await driveVehicle(truck, tkAt, 'Driving the dump truck to the dirt pile', tkPose ? { rotY: tkPose.h - Math.PI / 2 } : {})) === false) return 0;
+      // 2. Its arm round to the pile, out of the way, then the truck side on to it, its tray under the bucket's swing
+      let there = false;
+      if (vehicleMeshes[excavator.id] && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+      for (const q of digTruckSpots(excavator, truck, site, pile, typeof DISPOSAL_PIT !== 'undefined' ? DISPOSAL_PIT : pile).slice(0, 2)) if ((there = (await digTruckDrive(truck, q, 'Driving the dump truck to the dirt pile', { rotY: q.rotY })) !== false)) break;
+      // (no room there: where the whole truck stands clear, within reach, js/manoeuvre.js manOpenPoseNear)
+      if (!there) {
+        const tkPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, excavator, 5, 12, null, truck, digClearOfPile(truck, site, pile)) : null;
+        const tkAt = tkPose || { x: pile.x - 1.5, z: pile.z + 5.0 };
+        if ((await digTruckDrive(truck, tkAt, 'Driving the dump truck to the dirt pile', tkPose ? { rotY: tkPose.h - Math.PI / 2 } : {})) === false) return 0;
+      }
       // 3. Climb into the excavator and load the truck: the boom swings between pile and truck bed
       state.moodEmoji = '🏗️';
       state.moodTitle = 'Loading dirt into the dump truck';
@@ -2449,7 +2540,7 @@ async function tipDugLoad(truck, amount, site) {
       const rimAt = rimPose || { x: DISPOSAL_PIT.x - DISPOSAL_PIT.r - 4.4, z: DISPOSAL_PIT.z + 1.0 };
       // (the tailgate to the pit either way: tipDirtIntoPit no longer turns it there)
       const rimRotY = rimPose ? rimPose.h - Math.PI / 2 : Math.atan2(DISPOSAL_PIT.z - rimAt.z, -(DISPOSAL_PIT.x - rimAt.x));
-      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', { rotY: rimRotY })) === false) return 0;
+      if ((await digTruckDrive(truck, rimAt, 'Driving the loaded dump truck to the Disposal Pit', { rotY: rimRotY })) === false) return 0;
       await tipDirtIntoPit(truck);
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt into the Disposal Pit.`;

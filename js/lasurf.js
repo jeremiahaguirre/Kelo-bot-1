@@ -430,7 +430,8 @@ void kSurfVertex() {
 			vec2 m = surfLip.y > 0.0 ? up : normalize( vec2( - 1.0, 0.45 ) );
 			N = mix( N, vec3( - n.x * 0.4, m.y, m.x ), on * kSmooth( 0.0, 0.3, surfLip.x ) );
 			sheet = on * min( 1.0, age * 5.0 );
-			kFoam = max( kFoam, sheet * ( surfLip.y > 0.0 ? 0.5 + 0.5 * surfLip.x : 0.22 + 0.7 * surfLip.x * surfLip.x ) );
+			// (thin at its edge, torn into lace: white right to the end it was a line ruled across the face)
+			kFoam = max( kFoam * ( 1.0 - 0.5 * sheet * kSmooth( 0.6, 1.0, surfLip.x ) ), sheet * ( surfLip.y > 0.0 ? 0.5 + 1.9 * surfLip.x - 1.95 * surfLip.x * surfLip.x : 0.22 + 0.23 * surfLip.x ) );
 		}
 	}
 	y += kMarkRead( s, at ).z * ( 1.0 - sheet );

@@ -1950,11 +1950,12 @@ function laSurfboardModel() {
     }
 
 // What he carries laid flat on the water across in front of him (js/kelo-handoff.js). A handle to move it by its middle comes
-// back: set { position, rotation }, then userData.go(); userData.top: the deck he lies on, .y the middle's height at rest
+// back: set { position, rotation }, then userData.go(); userData.top: the deck he lies on, .y the middle's height at rest. floor: what it lies on, when that is not
+// what he stands on (the water: his feet are on the sand under it)
 const laSeen = o => o.layers.enable(LA_LAYER);
-async function laBoardOnWater() {
+async function laBoardOnWater(floor) {
       const b = carriedObject || laSurfboardModel();
-      setCarriedObject(null, 0, { placed: () => {} });
+      setCarriedObject(null, 0, { placed: () => {}, floor });
       await keloHandoffSettled();
       if (b.parent !== scene) scene.attach(b);   // (it could not be laid down: it lies there all the same)
       b.updateMatrixWorld(true);
@@ -2140,13 +2141,13 @@ async function laRentSurfboard(W) {
         await tuck(true);
         await laWalkLocal([...laSandWay(dryX, shoreX, zSurf), { x: shoreX, z: zSurf, y: LA_SEA_Y }]);
         await tuck(false);
-        await laWalkLocal([{ x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }]);
+        await laWalkLocal([{ x: shallowX, z: zSurf, y: laGroundLocal(shallowX, zSurf) }]);
 
         // the board he carries goes down on the water in front of him, its nose out to sea, and that one he surfs on, by himself (js/lasurfer.js)
         state.moodTitle = 'Laying the board on the water';
         laFace(Math.PI);
         await laWait(700);
-        ride = await laBoardOnWater();
+        ride = await laBoardOnWater(LA_SEA_Y - 0.06);
         carrying = false;
         tally = await laSurfSession(ride);
         // he stands beside it again, and it comes up off the water into his hands
@@ -2224,7 +2225,7 @@ async function laGoSurfing(W) {
         state.moodEmoji = '🌊';
         state.moodTitle = 'Going for a swim in the surf';
         state.speechBubble = 'Wading out to catch a wave!';
-        await laWalkLocal([...laSandWay(p.door.x, way[0].x, zIn), ...way, { x: water.x, z: water.z, y: LA_SEA_Y - 0.06 }]);
+        await laWalkLocal([...laSandWay(p.door.x, way[0].x, zIn), ...way, { x: water.x, z: water.z, y: laGroundLocal(water.x, water.z) }]);
         laFace(laSurferYaw(0, 1));
         await laWait(500);
         await laBodySurfSession(t0);

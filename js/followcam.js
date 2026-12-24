@@ -179,7 +179,7 @@ const fcamView = {
   trail: [], still: 0, last: null, turnTo: null, back: null, tight: 0, bias: 0, lift: 0, inK: 0, fov: 0, near: 0, seatOk: 0, biasAt: 0, cuts: 0, lookAt: 0
 };
 const fcamRay = new THREE.Raycaster(), fcamRayO = new THREE.Vector3(), fcamRayD = new THREE.Vector3(), fcamHits = [];
-const fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
+const fcamChest = new THREE.Vector3(), fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
 let fcamList = [], fcamOwn = null;
 
 // Does this view place the camera? (js/explore.js, and js/basements.js for his trips inside: down in a
@@ -682,6 +682,9 @@ function fcamWalkGoal(dt) {
   if (V.insideT > 0.25) { V.inside = V.roofNow; V.insideT = 0; }
   const lift = typeof indoorTrip !== 'undefined' && indoorTrip.active && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0);
   const surf = typeof laSurferView === 'function' ? laSurferView() : null;   // (on his surfboard: js/lasurfer.js)
+  // (on the board he lies, sits and goes under: it looks at his chest where that is, not where it would be if he stood)
+  V.surfK = (V.surfK || 0) + ((surf ? 1 : 0) - (V.surfK || 0)) * fcamDamp(4, dt);
+  if (V.surfK > 0.01) spot.lerp(keloBody.localToWorld(fcamChest.set(0, 0.5, 0)), V.surfK);
   const want = surf || (lift ? FCAM_LIFT : V.inside ? FCAM_IN : FCAM_OUT);
   V.base += (want.dist - V.base) * fcamDamp(6, dt);
   V.basePitch += (want.pitch - V.basePitch) * fcamDamp(6, dt);

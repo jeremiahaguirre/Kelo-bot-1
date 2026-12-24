@@ -103,7 +103,7 @@ describe('the CNC plasma table: sheet in, cut, part out', () => {
     assert.ok(out.walk.every(w => Math.abs(w.z - (-14.62 + 1.721)) < 1e-9), 'all along the table front');
     // (beside the console while it cuts, not with the screen in his face: BUG-491)
     assert.ok(Math.abs(out.walk[2].x - (4.2 + 0.55)) < 1e-9, 'beside the console');
-    assert.ok(Math.abs(out.walk[0].x - (4.2 + 0.75)) < 1e-9 && Math.abs(out.walk[1].x - (4.2 - 0.55)) < 1e-9, 'stack end, then cutting end');
+    assert.ok(Math.abs(out.walk[0].x - (4.2 + 0.55)) < 1e-9 && Math.abs(out.walk[1].x - (4.2 - 0.55)) < 1e-9, 'stack end, then cutting end');
     // the kerf grows: none at the start, all 8 strips by the end
     assert.equal(out.kerfSeen[0], 0, 'no kerf before the arc');
     assert.ok(out.kerfSeen.some((v, i) => i > 0 && v > out.kerfSeen[0] && v < 8), 'part way through');

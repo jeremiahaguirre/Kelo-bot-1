@@ -758,7 +758,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout
 // out of the skeleton and laid across the slats between the two, and the skeleton goes on the scrap pile on the floor by
 // the table's end (the last one shows there). Sizes in the table's own space, in units (1.6 a metre).
 const PLASMA_SHEET = { w: 0.64, t: 0.0054, d: 0.48 };
-const PLASMA_STACK_X = 0.75, PLASMA_CUT_X = -0.55, PLASMA_PART_X = 0.1, PLASMA_Z = 0.8, PLASMA_WATCH_X = 0.55, PLASMA_SCRAP = { x: -1.9, z: 1.05 };
+const PLASMA_STACK_X = 0.75, PLASMA_CUT_X = -0.55, PLASMA_PART_X = 0.1, PLASMA_Z = 0.8, PLASMA_WATCH_X = 0.55, PLASMA_RAIL = new THREE.Vector3(0.25, 1.385, 1.21), PLASMA_SCRAP = { x: -1.9, z: 1.05 };
 const PLASMA_HOME = { x: -1.04, z: 0 };   // (the torch's home, at the left end behind the sheet)
 // (the slats' tops, 0.86 m: a sheet lies on them)
 const PLASMA_ON_SLATS = 1.377;
@@ -798,9 +798,9 @@ async function plasmaCut(ctx, name) {
       if (u.plasmaPart && u.plasmaPart.parent) u.plasmaPart.parent.remove(u.plasmaPart);
       // the top sheet off the stack, into his hands
       await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
-      await walk(PLASMA_STACK_X);
+      await walk(PLASMA_WATCH_X);   // (left of the stack's middle: before it the console's screen is at his ear)
       ctx.say('Taking a sheet of plate off the stack');
-      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_STACK_X)));
+      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_WATCH_X)));
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
@@ -830,10 +830,10 @@ async function plasmaCut(ctx, name) {
         K.seg.position.x = K.a.x + (K.b.x - K.a.x) * p / 2;
         K.seg.position.z = K.a.z + (K.b.z - K.a.z) * p / 2;
       });
-      // while it cuts: beside the console, the hand on that side on the e-stop, his eyes on the torch
+      // while it cuts: beside the console, the hand on that side on the e-stop, the other on the front rail, his eyes on the torch
       // (before the screen it was 0.2 m from his face, his arms went to it crossed and a hand was in his chin, 19 cm in the Lightning Bot's, BUG-491)
       await walk(PLASMA_WATCH_X);
-      const watch = wshHands(() => ({ l: u.estop.getWorldPosition(new THREE.Vector3()), r: null }), false);
+      const watch = wshHands(() => ({ l: u.estop.getWorldPosition(new THREE.Vector3()), r: m.localToWorld(PLASMA_RAIL.clone()) }));   // (held: the working clip lifted them off, under his chin)
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
       // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)

@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const { createGameContext, runInCtx } = require('./harness');
 
 const FILES = ['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/farmland.js', 'js/manoeuvre.js', 'js/farmshunt.js', 'js/farmmodels.js', 'js/farm.js', 'js/farm2.js'];
-const make = site => { const ctx = createGameContext(FILES, { parkingSlotsFor: () => [], segmentClear: () => true, worldObstacles: [], obstacleProbe: () => ({ d: 99 }), KELO_RADIUS: 0.6, currentPathPartial: false }); runInCtx(ctx, `state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === '${site}'), y: 0 }; Object.assign(state.farm.land, { graded: 1, lane: 1 });`); return ctx; };
+const make = site => { const ctx = createGameContext(FILES, { parkingSlotsFor: () => [], segmentClear: () => true, worldObstacles: [], obstacleProbe: () => ({ d: 99 }), KELO_RADIUS: 0.6, currentPathPartial: false, keloNextFrame: async () => {} }); runInCtx(ctx, `state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === '${site}'), y: 0 }; Object.assign(state.farm.land, { graded: 1, lane: 1 });`); return ctx; };
 const ask = (ctx, s) => JSON.parse(runInCtx(ctx, `JSON.stringify(${s})`));
 
 for (const site of ['east', 'west']) describe('the yard, ' + site, () => {

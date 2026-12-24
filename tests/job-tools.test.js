@@ -53,6 +53,25 @@ test('goods that are right there come from there', async () => {
   assert.deepEqual(json('log'), ['from there']);
 });
 
+test('BUG-530: what he goes to pick up does not stand in his way; one he cannot get to stays there, and no second one comes from the Storehouse', async () => {
+  run(`storeCopiesOut = () => [{ name: 'A sturdy shovel', slot: 2, out: true }]; state.botPos = { x: 0, z: 0 }; carriedObject = null; jobLaid.length = 0; log = []; var going = null, stand0 = choreStand;
+    { const o = model('A sturdy shovel'); o.userData.hoStand = { x: 5, z: 5 }; scene.add(o); jobLaid.push({ name: 'A sturdy shovel', obj: o }); } fetchFromStorehouse0 = fetchFromStorehouse; fetchFromStorehouse = async n => { log.push('storehouse ' + n); return null; };
+    choreStand = async () => { going = jobToolGoing === jobLaid[0].obj; return false; };`);
+  assert.equal(await run(`holdJobTool(/shovel/i)`), null);
+  assert.deepEqual(json('[going, jobToolGoing, jobLaid.length, storeCopiesOut()[0].out, carriedObject]'), [true, null, 1, true, null]);
+  run(`choreStand = stand0; fetchFromStorehouse = fetchFromStorehouse0; storeCopiesOut = () => []; jobLaid.length = 0;`);
+});
+
+test('BUG-530: a second one he had out when the game was saved is on its shelf after loading, not in his hands later', () => {
+  run(`var two = [{ name: 'A landscape rake', slot: 7, out: true }, { name: 'A sturdy shovel', slot: 2, out: true }]; storeCopiesToPutBack = () => two.filter(c => c.out); carriedObject = null; state.riding = null; state.isSleeping = false;`);
+  assert.equal(run('jobHeldAtLoad()'), true);
+  assert.deepEqual(json('[carriedObject.userData.itemName, two.map(c => c.out)]'), ['A sturdy shovel', [false, true]]);
+  run(`carriedObject = null; two.forEach(c => { c.out = true; }); state.isSleeping = true;`);
+  assert.equal(run('jobHeldAtLoad()'), false);
+  assert.deepEqual(json('[carriedObject, two.map(c => c.out)]'), [null, [false, false]]);
+  run(`state.isSleeping = false;`);
+});
+
 test('the game loaded in the middle of a job: what he had out is in his hands at once; nothing when he sits in a vehicle or holds something', () => {
   run(`storeCopiesToPutBack = () => [{ name: 'A landscape rake', slot: 7 }, { name: 'A sturdy shovel', slot: 2 }]; carriedObject = null; log = []; state.riding = null; state.isSleeping = false;`);
   assert.equal(run('jobHeldAtLoad()'), true);

@@ -40,11 +40,14 @@ if (typeof parkingSlotsFor === 'function') {
 }
 // Stage 2 implements stand in a row north of the machine shed; the roller mill sits in the workshop corner
 // (each by its own width, 0.6 m between them: 3.6 m apart the tedder, the rake and the baler stood in one another)
-const FARM2_IMPL_ROW = { tiller: 7.6, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 24.4, tedder: 30.5, rake: 37, baler: 43.2, airblast: 50.4, balewagon: 54, mixer: 44 };
+// (the tiller between the baler and the orchard sprayer: at 7.6 it stood in the mouth of the lane beside the machine shed, whoever came out of it was held
+// by it and gave a turn up, and no way back into the lane was found, BUG-490)
+// (the tedder and the rake, 5.2 and 6.6 m wide, in the front yard by the field road: from behind the machine shed the ways out are 4.5 m wide)
+const FARM2_IMPL_ROW = { tiller: 46.8, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 11, tedder: 39.2, rake: 46.4, baler: 43.2, airblast: 50.4, balewagon: 54, mixer: 37 };
 // (the compact tractor's tools and the mower nearer the machine shed: 6 m before the packing shed's wall there was no lining up square
 // to them, he set the tiller down crosswise and it jumped round 4 u (BUG-380); nearer still and the sprayer stands in the shed's wall)
 // (and the hay tools as near to it as each is deep: before the hay shed there was no way back with the tedder on, it jumped 5.8 u into its place, BUG-420)
-const FARM2_IMPL_DM = { tiller: 75.5, planter: 75.5, cultivator: 75.5, digger: 75.5, airblast: 76, mower: 76.2, tedder: 75.2, rake: 76.4, baler: 75.5, squarebaler: 77.4, balewagon: 94.2, mixer: 19.5 };   // (they stood so close together once that the tractor could not stand square before any of them)
+const FARM2_IMPL_DM = { tiller: 75.5, planter: 75.5, cultivator: 75.5, digger: 75.5, airblast: 76, mower: 41.2, tedder: 22, rake: 22, baler: 75.5, squarebaler: 41.2, balewagon: 94.2, mixer: 75.5 };   // (they stood so close together once that the tractor could not stand square before any of them)
 // (the square baler, the longest behind the big one, opposite the gap between the packing shed and the hay shed: in the 7 m before the bins he found no way back
 // with it and it jumped 5 u into its place. The hay wagon, longer still, on the strip behind the grain bins: he draws it in there from the field road, nose west.
 // The feed mixer in the front yard, drawn in from the lane as the grain cart is, beside the way between the farmhouse and the milk house, not in it:

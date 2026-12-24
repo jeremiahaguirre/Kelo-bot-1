@@ -300,6 +300,9 @@ function paintLandscape(skill, seed) {
 // Kelo-1 practises a hobby: goes somewhere fitting, does it for a while, and gets a bit better
 async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
       if (!hobby || state.isBusy || state.isBuilding || state.isPracticing) return false;
+      // (it rests for a while now, however this goes; the telescope says so itself, js/knowhow.js)
+      const pursuit = typeof pursuitOf === 'function' ? pursuitOf(hobby) : '';
+      if (pursuit !== 'stargaze' && typeof pursuitDone === 'function') pursuitDone(pursuit);
       // Painting is done for real now, in a real medium with its own supplies (js/paintstudio.js)
       if (hobby.style === 'easel' && typeof paintFromHobby === 'function') return paintFromHobby(hobby, originLabel);
       // Stargazing is done with the real telescope, which knows day from night (js/knowhow.js)
@@ -449,17 +452,21 @@ function updateHobbyProps(t) {
     }
 
 // How likely he is to practise a hobby on an autonomous tick
+// The ones he would pick by himself now (js/loopguard.js)
+function hobbyChoices() { return state.hobbies.filter(h => typeof pursuitOpen !== 'function' || pursuitOpen(pursuitOf(h))); }
 function hobbyPracticeChance() {
-      return state.hobbies.length > 0 ? 0.22 : 0;
+      return hobbyChoices().length > 0 ? 0.22 : 0;
     }
 
 function pickHobbyToPractise() {
       // Favour hobbies he hasn't done in a while
       const now = Date.now();
-      const weighted = state.hobbies.map(h => ({ h, w: 1 + (now - (h.lastPracticed || h.startedAt)) / 3600000 }));
+      const choices = hobbyChoices();
+      if (!choices.length) return null;
+      const weighted = choices.map(h => ({ h, w: 1 + (now - (h.lastPracticed || h.startedAt)) / 3600000 }));
       let roll = Math.random() * weighted.reduce((s, x) => s + x.w, 0);
       for (const x of weighted) { roll -= x.w; if (roll <= 0) return x.h; }
-      return state.hobbies[0];
+      return choices[0];
     }
 
 function renderHobbiesUI() {

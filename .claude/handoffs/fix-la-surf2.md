@@ -8,6 +8,14 @@ Done (js/lasurfer.js, the 23rd LA module)
 - Test: tests/la-surfer.test.js (9 rides, day 1.8 to 2.7, skill 0 to 0.95; 0 failures), with la-surf.test.js 17 of 17.
 - Measured, Low, one ride and one fall from the line-up, 30 frames a second: 0 page errors, deck -13 to +16 cm (u x 100) off the water at the board's middle, lens 8.5 to 10.2 u from him, never less than 1.05 u over the water. Looked at as small pictures.
 
+NEW, through the coordinator 2026-12-24, Jeremiah: "Make sure the surf board will affect the wave". NOT begun. The water itself answers the board, no decal:
+- a groove under it and along its rail, a small bow bulge, deeper with weight and in turns; the carved track stays on the face, moves with the water, softens and fades in some seconds;
+- white water from tail and fins, foam on the track; in a hard turn a fan of spray off the rail to the turn's side, over the lip when he turns up there, by speed and lean;
+- paddling: small wakes of board and hands, rings where he sits; going over or under a wave leaves its hole and splash; standing up a dip; a fall: a real splash, a hole that closes, foam, the board shooting up again;
+- the lip and foam break round him and the board, not through them.
+Drawn height, laSurfAt and the board agree (he rides ON the dented water). Smaller for the rented board in small waves, bodysurfing, swimming. Only near him, nothing when nobody is in the water, no slower on any level (measured); Low may have fewer drops, not no track. The clip and one close picture must show track and spray in a turn.
+Where it hooks in (an idea, not tried): a short row of track points as uniforms, added to kH and kFoam at the end of kSurfWater (LA_SURF_GLSL_SUM) and the same lines in laSurfWater, so laSurfAt and the shader stay one account; tests/la-surf.test.js must hold the two together there too (today it compares kSurfWave only). The patch's columns are 1.3, 1.75 and 3.4 u apart along the coast (High, Balanced, Low) and a board is 0.9 u wide: a groove needs finer columns near him. laSurferBoard samples laSurferH: leave the board's own groove out of what it asks, or it sinks after itself. laSurfer has speed (v), lean, ride.rate.
+
 NOT done, in this order
 1. NOT JOINED TO THE GAME: laRentSurfboard (js/lacoast.js) still slides over flat water. Replace its part from "onto it from the side" to "indoorTrip.pose = null" by `await laSurfSession(ride)`; then he picks the board up as now. In its finally: laSurferOff() if laSurfer.on. Ask laSurferNo() before he pays. laGoSurfing (bodysurf) still flat too: ride the white water.
 2. The way out through the shallows and the way in (START unset in the script) was never run. The whole outing neither.

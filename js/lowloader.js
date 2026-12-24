@@ -449,7 +449,7 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // drawn after it, every piece asked of the whole body. The curves above know one turn, a line and a turn; into the lane north of the
 // Workshop (7 u wide, its corner at (64, -111)) it has to go out past the lane first and come back, and it stood at that corner for good
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. [] if none
-const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
+const ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
 function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       if (!high && typeof vsHigh === 'function') high = vsHigh(v);   // (worked out once, not at each look)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8, seen = typeof vsReady === 'function' && vsReady();
@@ -474,14 +474,14 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       const R = v.kind === 'lowloader' && typeof laExpansionOn === 'function' && laExpansionOn() && typeof sitePolylineDistance === 'function' ? SITE.railCorridor : null;
       const onRails = (x, z) => R && z < R.end.z + round && Math.abs(x - R.pts[0][0]) < 60 && sitePolylineDistance(R.pts, x, z) < round + LL_RAIL && !(typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(x, z) !== null);
       // (the ground under its sides too: asked only under its middle, a way along the lake had its trailer's corner on the bank, where it stopped for good)
-      const RIM = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]];
+      const RIM = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]], land = typeof drvBadGround === 'function' && typeof drvTerrain === 'function' ? drvTerrain() : undefined;   // (the grid once: asked for at each of the nine, a look cost six times as much)
       // 0: no room for a round as wide as the rig; 1: just; 2: with half a unit to spare
       return (x, z) => {
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = got.get(k);
         if (r === undefined) {
           r = 2;
-          if ((typeof drvBadGround === 'function' && RIM.some(q => drvBadGround(x + q[0] * round, z + q[1] * round))) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
+          if ((typeof drvBadGround === 'function' && RIM.some(q => drvBadGround(x + q[0] * round, z + q[1] * round, land))) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
           else {
             for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
             for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
@@ -570,9 +570,10 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
             if (L <= 0.6 && run(q, pts)) return done(q, pts, n);
           }
           // (near the pose it is to stand in: one curve into it, if all of the rig fits along that)
-          if (posed && left < 90 && (n % 6 === 0 || left < 20)) for (const w of dubinsWords(q, goal, R)) {
-            if (w.len > left * 2 + R) break;
-            const pts = dubinsSample(q, w, R, 1);
+          // (B.bends: wider curves too, times its own turning circle. A short trailer on a truck's back folds too far on its tightest one)
+          if (posed && left < 90 && (n % 6 === 0 || left < 20)) for (const wider of B.bends || ARTIC_BEND) for (const w of dubinsWords(q, goal, R * wider)) {
+            if (w.len > left * 2 + R * wider) break;
+            const pts = dubinsSample(q, w, R * wider, 1);
             if (run(q, pts)) return done(q, pts, n);
           }
           for (const k of [0, 1, -1, 0.5, -0.5]) {

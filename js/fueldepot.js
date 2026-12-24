@@ -505,14 +505,14 @@ function fuelTowTurn(tow) { const m = vehicleMeshes[tow.id], me = m && typeof dr
 
 // The way there for the truck with the trailer behind it, both looked at, forward only (js/lowloader.js articWayJob): to the first of these
 // lines ({ goal, rotY }) it can get to. For driveVehicle's opts.planned; null: none, then it goes as before
-const FUEL_TOW_LOOKS = 15000, FUEL_TOW_TRIES = 12;
+const FUEL_TOW_BENDS = [1, 1.5, 2.2], FUEL_TOW_LOOKS = 15000, FUEL_TOW_TRIES = 12;
 function fuelTowWay(tow, lines) {
       const m = vehicleMeshes[tow.id];
       if (!m || !fuelDepotBowser || typeof articWayJob !== 'function' || typeof drvSize !== 'function' || typeof drvCell !== 'function') return null;
       return async from => {
         const me = drvSize(tow, m), pb = parkBody(tow, m), U = 1.6, round = Math.max(me.half, FUEL_BOWSER.wM * U / 2) + 0.15, b = fuelDepotBowser.position;
         const x0 = me.cx - me.len / 2 + round, x1 = me.cx + me.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), T = FUEL_BOWSER.lenM * U / 2, L = FUEL_BOWSER.hitchM * U;
-        const B = { kp: pb.cx - pb.len / 2, Lt: L, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), back: [L - T / 2, L, L + T - round], bx: b.x, bz: b.z };
+        const B = { kp: pb.cx - pb.len / 2, Lt: L, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), back: [L - T / 2, L, L + T - round], bx: b.x, bz: b.z, bends: FUEL_TOW_BENDS };
         // (only where both have room as they stop there)
         const stands = q => { if (q.rotY === undefined) return true; const h = q.rotY + Math.PI / 2, s = Math.sin(h), c = Math.cos(h); return articOn(B, articRoom(tow, from, [q.goal], round), q.goal.x, q.goal.z, h, q.goal.x + s * (B.kp - L), q.goal.z + c * (B.kp - L)).room > 0; };
         for (const q of lines.filter(stands).slice(0, FUEL_TOW_TRIES)) {

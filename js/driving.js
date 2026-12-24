@@ -1394,9 +1394,9 @@ if (typeof findPath === 'function') {
 
 // --- While it moves (js/motion.js keloLocomote asks each step) ---------------------------------------
 // Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
-function drvBadGround(x, z) {
+function drvBadGround(x, z, land = drvTerrain()) {   // (land: the grid, asked for once by whoever looks at thousands of places)
       const i = drvCell(x, z);
-      return i >= 0 && drvTerrain()[i] === 1;
+      return i >= 0 && land[i] === 1;
     }
 function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;

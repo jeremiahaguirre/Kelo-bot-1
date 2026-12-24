@@ -14,3 +14,13 @@ Never in: b335b064, 710093b3 whole, vsMapFrame 0.25 / solidYardFrame.
 Join clash cured here: scripts/solid-check.cjs LEVEL asks levelOf (tests/graphics-level-names.test.js).
 ## Still to come
 fix/solid-world11, fix/farm-work8, LA, speed; trial/eightyfifth last. The shas come from the coordinator.
+10. origin/main c7fcce53 (part 1 live): notes and brain/growth.json only.
+## Checked, all on game code 2b02ad41, High, one run each
+- Affected tests against trial/eightyfourth: 3819 of 3819 (465 files). Smoke 164 models, 0 page errors. Old save of live main: loads, 0 page errors, LA, vehicle and planted edit kept (its wallet was 0, so money is not proven).
+- Field job ted: true, 526 s, no tool jump. Boat trip: 3 of 3 steps, 0 touches, 283 s. Welding a steel stool (makerWeldRun): true, 701 s.
+- A day by himself, calendar speeded up (1080 s): 0 page errors, 0 jumps; sheets looked at except 5 and 10 (at the desk by the log). His needs do not follow that calendar, he never went to bed in it. Bed played apart (meals-sleep.js): ate true 90 s, slept true 170 s, woke rested.
+- BOWSER TRIP (v9): FAILS here, works live. fix/solid-vehicles8 with fix/hands-items5 (each alone is fine): trial-eightysixth/v9-why.md. Not cured, owners Hands and items #6 and Driving.
+## Not run
+npm test whole, build:web, LA, frame time, the other field jobs, the jobs of the garage hall.
+## Tools
+trial-eightysixth/trace-job-high.cjs: fix-farm-work7's trace-job on High (LEVEL). The welding job's key is do:makerWeldRun.

@@ -146,6 +146,15 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
       if (typeof vsLookAt === 'function') vsLookAt([p, to], 14);
       const W = await farmGuide(p, to); if (!W || state.riding !== id) return false;
       const { G, far, at } = W, C = G.cols, dist = a => { const i = at(a); let d = far[i]; if (d === Infinity) for (const k of [1, -1, C, -C, C + 1, C - 1, -C + 1, -C - 1]) if (far[i + k] + 4 < d) d = far[i + k] + 4; return d; };
+      // (what is drawn along the whole way there, not at its two ends only: from the north field the sprayer's tail went through the corner of the cows' pen, 28 cm)
+      if (typeof vsLookAt === 'function') {
+        let i = at(p), t1 = performance.now(), last = p;
+        for (let n = 0; n < 900 && far[i] > 0; n++) {
+          let b = i; for (const k of [1, -1, C, -C, C + 1, C - 1, 1 - C, -1 - C]) if (far[i + k] < far[b]) b = i + k;
+          if (b === i) break; i = b; const m = W.mid(i); if (Math.hypot(m.x - last.x, m.z - last.z) < 10) continue;
+          vsLookAt([m], 12); last = m; if (performance.now() - t1 > K.ms) { await keloNextFrame(); if (state.riding !== id) return false; t1 = performance.now(); }
+        }
+      }
       const known = me.v && typeof vsKnown === 'function' && vsReady() ? vsKnown(me.v) : null, now = known ? vsPoseHits(me.v, p.x, p.z, p.h, me, 0, known) : 0, tight = !farmPathClear(me, [{ ...p }, { ...p }]);
       const off = path => tight && known && path.every(a => Math.hypot(a.x - p.x, a.z - p.z) < FARM_SHUNT.off && farmInSite(a.x, a.z) && vsPoseHits(me.v, a.x, a.z, a.h, me, 0, known) <= now);
       const clear = path => (farmPathClear(me, path) || off(path)) && !path.some((a, i) => i % 4 === 0 && W.crop(at(a)));

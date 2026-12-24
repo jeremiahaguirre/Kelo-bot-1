@@ -268,6 +268,16 @@ function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); re
 // (FARM2_SPOKES.pasture). He stood in the gateways, and the cows walked through him
 const FARM2_HERD_SIDE = { pen: [74, 40.6], pasture: [42.5, 110] };
 function farm2HerdSpot(k) { const p = farmWorld(...FARM2_HERD_SIDE[k]); return { x: p.x, z: p.z }; }
+// From the yard to the row of tools behind the machine shed there is only the lane along its west wall, 6 m to the ditch and the wire: lined up with it
+// first, then through it and along the row, a place at a time (he turned right out of the bay and had the tractor's nose in the wire: no feed)
+async function farm2ToToolRow(v) {
+      if (!(await farmBoard(v)) || typeof drvRiding !== 'function') return;
+      const at = () => farmLocalOf(state.botPos.x, state.botPos.z);
+      if (!drvRiding() || at().dm > 57 || at().xm > 20) return;
+      const q = farmWorld(6.6, 61), way = farmRoundPath(drvRiding(), q, Math.PI, 'nose');
+      if (!way || !(await farmFollow(v, q, way))) return;
+      for (const [xm, dm] of [[6.8, 73], [12, 80.8], [30, 80.8]]) if (!(await farmDrive(v, farmWorld(xm, dm), 1, 90000, 3)) || state.riding !== v.id) return;
+    }
 async function farm2FeedCattle() {
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
@@ -287,6 +297,7 @@ async function farm2FeedCattle() {
       if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
       if (mixer) {
         farmSay('Getting feed for the cows', '🐄');
+        await farm2ToToolRow(tractor);
         if (!(await farmHitch(tractor, 'mixer'))) return farmRouteWait('reaching the feed mixer');
         if (!(await farmDrive(tractor, farm2Spot('hayshed', 0, 1)))) return farmRouteWait('reaching the hay');
         farmSay('Loading the mixer', '🌾', `Bale spear on the loader: ${Math.ceil(hayUse / 450)} round bale${hayUse > 450 ? 's' : ''} into the TMR mixer, the knives cutting it short.`);

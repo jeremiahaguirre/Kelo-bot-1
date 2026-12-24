@@ -1,0 +1,5 @@
+// node show.js out.json: his head in things, real seconds a step; how far his hands are from what they reach for, cm; the touches of his body
+for (const f of process.argv.slice(2)) for (const r of JSON.parse(require('fs').readFileSync(f))) { const T = r.tr || {}; console.log('==', r.name, r.game, 's', (r.log || []).map(l => l.end).join().slice(0, 90), (r.errors || []).join().slice(0, 200));
+  const L = Object.entries(T.by || {}).sort((a, b) => b[1].ms - a[1].ms); console.log('  HEAD', (L.reduce((a, [, q]) => a + q.ms, 0) / 1000).toFixed(1), 's'); L.slice(0, 9).forEach(([k, q]) => console.log('   ', (q.ms / 1000).toFixed(1), 's', q.cm, 'cm', k, 'he', q.at.join()));
+  console.log('  HANDS mean/most cm off:', Object.entries(T.gap || {}).filter(([, e]) => e.n > 20).map(([k, e]) => k.slice(0, 24) + ' ' + (e.sum / e.n).toFixed(0) + '/' + e.max.toFixed(0)).join('; '));
+  (r.hits || []).filter(h => !/^(seated|lying|boarding)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).forEach(h => console.log('  BODY', h.cm, 'cm', h.s, 's', h.part, h.what.slice(0, 60), 'he', h.at.join(), h.doing)); }

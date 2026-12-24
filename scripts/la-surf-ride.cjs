@@ -3,6 +3,8 @@
 // START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>, CLOCK=2000 (seconds on the page's clock as he starts: the same waves every time), SKILL=<level>
 // OUTING=1 (or body: bodysurfing): the whole of it, from the shop's rental to the board handed back
 // ACT='<words of the card>|<js>': done once, a second after the card says so
+// COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over: with him and all his marks, with him alone in the sea, and with all but
+// one part (PARTS=mesh,marks,fan,board,leash), in turns with the picture without any of it, TURNS (40) rounds; the middle half of what each round says. Software GL. Nothing else may run beside it
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
@@ -66,6 +68,32 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       fs.writeFileSync(path.join(OUT, `${id}-${how}.jpg`), Buffer.from(j, 'base64'));
     }
     console.log('page errors', errors.length, errors.slice(0, 3)); await browser.close(); process.exit(0);
+  }
+  if (E.COST) {
+    const all = {}, ats = E.COST.split(',').map(Number);
+    for (const at of ats) {
+      for (;;) { const T = await page.evaluate(() => (performance.now() - __t0) / 1000); if (T >= at) break; await page.evaluate(k => __frames(k), Math.max(1, Math.min(15, Math.round((at - T) * 30)))); }
+      const names = await page.evaluate(only => {
+        const W = laWorld, S = W.surf, U = S.U, gl = renderer.getContext(), px = new Uint8Array(4), old = typeof laSurfPiece === 'undefined', G = S.patch.geometry, fan = laSurfFan.mesh, board = laSurfer.board && laSurfer.board.userData.board, leash = laSurfLeash.mesh, n = U.markN.value;
+        const parts = {
+          mesh: on => { if (old) { S.patch.geometry = on ? G : S.plain; laSurfLines(S, on); } else laSurfPiece(S, on); }, marks: on => { U.markN.value = on ? n : 0; }, fan: on => { if (fan) fan.visible = on; },
+          board: on => { if (board) board.visible = on; }, leash: on => { if (leash) leash.visible = on; }, him: on => { keloGroup.visible = on; }
+        }, set = on => { for (const k in parts) parts[k](on.includes(k)); U.markHim.value.z = on.length > 1 ? 1 : 0; };
+        const every = Object.keys(parts), kinds = { bare: [], 'all of it': every, 'he alone': ['him'] };
+        for (const k of (only || '').split(',')) if (parts[k]) kinds['all but ' + k] = every.filter(x => x !== k);
+        const draw = () => { const t = __realNow(); if (!old && laSurfMark.on && U.markN.value) laSurfPaintDraw(U); renderWorld(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return __realNow() - t; };
+        // (one drawing of each kind a round, in a new order each round, each set against its own round: what else the machine does falls on all alike)
+        window.__cost = rounds => {
+          window.__nodraw = false; const names = Object.keys(kinds), R = names.map(() => []); for (let i = 0; i < 3; i++) draw();
+          for (let k = 0; k < rounds; k++) { const at = k % names.length, v = []; for (let i = 0; i < names.length; i++) { const j = k & 1 ? (at + names.length - i) % names.length : (at + i) % names.length; set(kinds[names[j]]); v[j] = draw(); } v.forEach((x, j) => R[j].push(x)); }
+          set(every); window.__nodraw = true; return R;
+        };
+        return Object.keys(kinds);
+      }, E.PARTS);
+      const R = await page.evaluate(n => __cost(n), +(E.TURNS || 40)); names.forEach((k, j) => { all[k] = (all[k] || []).concat(R[j]); });
+    }
+    const against = (a, b) => { const v = all[a].map((x, i) => (x / all[b][i] - 1) * 100).sort((x, y) => x - y), n = v.length, cut = v.slice(n >> 2, n - (n >> 2)), m = cut.reduce((x, y) => x + y, 0) / cut.length; return `+${m.toFixed(1)} % (give or take ${(1.4 * (v[(3 * n) >> 2] - v[n >> 2]) / Math.sqrt(n)).toFixed(1)})`; };
+    const names = Object.keys(all), bare = all.bare.slice().sort((a, b) => a - b); console.log(E.LEVEL || 'fast', `without any of it ${bare[bare.length >> 1].toFixed(1)} ms;`, names.slice(1).map(k => `${k} ${against(k, 'bare')}`).join(', '), '; what he does to the sea', against('all of it', 'he alone'), names.slice(3).map(k => `${k.slice(8)} ${against('all of it', k)}`).join(', '), '; page errors', errors.length, errors.slice(0, 2)); await browser.close(); process.exit(0);
   }
   const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0, from = null, acted = 0;
   for (;;) {

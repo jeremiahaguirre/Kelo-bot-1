@@ -536,7 +536,8 @@ function laFade(on, text = '') {
       const el = laFadeEl();
       document.getElementById('laTunnelText').textContent = text;
       el.style.opacity = on ? '1' : '0';
-      return laWait(750);
+      const w = laWait(750); w.catch(() => {});   // (broken off with the trip it throws: whoever waits for it hears that; if nobody does it is no error of the page: BUG-540)
+      return w;
     }
 
 // --- Home and LA: which world the camera draws -----------------------------------------------------------

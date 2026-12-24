@@ -13,34 +13,36 @@ const LA_SURF_MARK = {
   rings: 6,
   life: 2.7,         // seconds a track lasts
   every: 0.14,       // seconds between two points of it, riding (0.4 lying)
-  rows: 11, cols: 22, // finer lines of the drawn patch, round him, at the most
-  fine: { high: [11, 22], balanced: [11, 20], fast: [7, 12] }, points: { high: 20, balanced: 20, fast: 12 },   // (rows, columns; points of the track)
-  fan: { high: 1000, balanced: 600, fast: 260 }
+  map: { s: 28.8, q: 17.6, texel: { high: 0.1, balanced: 0.1, fast: 0.15 } },   // the picture the track is painted into: how much of the water it covers, and units a dot
+  fine: { high: [9, 15], balanced: [9, 14], fast: [5, 8] }, points: { high: 20, balanced: 20, fast: 12 },   // (finer rows and columns of the water round him; points of the track)
+  fan: { high: 1400, balanced: 850, fast: 340 }
 };
 const laSurfMark = {
   on: false, n: 0, legs: Array.from({ length: LA_SURF_MARK.legs }, () => ({ s: 0, q: 0, w: 0.4, h: 0, f: 0, h0: 0, f0: 0, age: 0 })), rings: Array.from({ length: LA_SURF_MARK.rings }, () => ({ s: 0, q: 0, age: 99, amp: 0 })),
   box: [0, 0, 0, 0], s: 0, q: 0, since: 0, ring: 0, dent: 0, still: 0, level: ''
 };
 
-// kMarkLeg: a stretch of track (or of the board) from s0, q0 to s1, q1: half its width w, depth h, foam f at either end. The nearest
-// stretch is what counts at a place. kMarkTrack: that one as a groove with the water heaped up on both its sides.
+// kMarkLeg: a stretch of track (or of the board) from s0, q0 to s1, q1: half its width w, depth h, foam f at either end. The deepest
+// stretch is what counts at a place, and the whitest (the nearest one did: where the track came round close to itself the foam ended in a straight
+// line half way between the two). kMarkTrack: that one as a groove with the water heaped up on both its sides.
 // kMarkRing: a ring that spreads from s0, q0; in its middle a hole that closes and springs up again, white if it was a real splash
 const LA_SURF_MARK_GLSL = `
-float kMarkH; float kMarkF; float kMarkS; float kMarkQ; float kMarkNear; float kLegH; float kLegF; float kLegS; float kLegQ;
-void kMarkClear() { kMarkH = 0.0; kMarkF = 0.0; kMarkS = 0.0; kMarkQ = 0.0; kMarkNear = 9.0; kLegH = 0.0; kLegF = 0.0; kLegS = 0.0; kLegQ = 0.0; }
+float kMarkH; float kMarkF; float kMarkS; float kMarkQ; float kMarkNear; float kLegE; float kLegS; float kLegQ;
+void kMarkClear() { kMarkH = 0.0; kMarkF = 0.0; kMarkS = 0.0; kMarkQ = 0.0; kMarkNear = 9.0; kLegE = 0.0; kLegS = 0.0; kLegQ = 0.0; }
 void kMarkLeg( float s, float q, float s0, float q0, float w0, float h0, float f0, float s1, float q1, float w1, float h1, float f1 ) {
 	float ls = s1 - s0; float lq = q1 - q0;
 	float t = clamp( ( ( s - s0 ) * ls + ( q - q0 ) * lq ) / ( ls * ls + lq * lq + 0.0001 ), 0.0, 1.0 );
 	float ds = s - s0 - ls * t; float dq = q - q0 - lq * t; float w = mix( w0, w1, t );
 	float r = ( ds * ds + dq * dq ) / ( w * w );
-	if ( r >= kMarkNear ) return;
-	kMarkNear = r; kLegH = mix( h0, h1, t ); kLegF = mix( f0, f1, t ); kLegS = ds / ( w * w ); kLegQ = dq / ( w * w );
+	if ( r >= 9.0 ) return;
+	kMarkF = max( kMarkF, mix( f0, f1, t ) * exp( - 0.6 * r ) );
+	float e = exp( - r ) * mix( h0, h1, t );
+	if ( e <= kLegE ) return;
+	kLegE = e; kMarkNear = r; kLegS = ds / ( w * w ); kLegQ = dq / ( w * w );
 }
 void kMarkTrack() {
-	if ( kMarkNear >= 9.0 ) return;
-	float e = exp( - kMarkNear ) * kLegH; float g = 2.0 * e * ( 2.6 - 1.6 * kMarkNear );
+	float e = kLegE; float g = 2.0 * e * ( 2.6 - 1.6 * kMarkNear );
 	kMarkH -= e * ( 1.0 - 1.6 * kMarkNear ); kMarkS += g * kLegS; kMarkQ += g * kLegQ;
-	kMarkF = max( kMarkF, kLegF * exp( - 0.6 * kMarkNear ) );
 }
 void kMarkRing( float s, float q, float s0, float q0, float age, float amp ) {
 	if ( amp < 0.001 || age > 4.0 ) return;
@@ -56,37 +58,36 @@ void kMarkRing( float s, float q, float s0, float q0, float age, float amp ) {
 	kMarkF = max( kMarkF, 0.95 * kSmooth( 0.12, 0.45, amp ) * exp( - r * r / ( wide * wide ) - 0.65 * age ) );
 }
 `;
-const LA_SURF_MARK_GLSL_ALL = `
-uniform vec4 markLeg[ ${LA_SURF_MARK.legs} ]; uniform vec4 markFoam[ ${Math.ceil(LA_SURF_MARK.legs / 4)} ]; uniform vec4 markRing[ ${LA_SURF_MARK.rings} ]; uniform vec4 markBox; uniform float markN;
-void kMarkAll( float s, float q ) {
-	kMarkClear();
-	if ( markN < 1.0 || s < markBox.x || s > markBox.y || q < markBox.z || q > markBox.w ) return;
-	int n = int( markN + 0.5 );
-	for ( int i = 1; i < ${LA_SURF_MARK.legs}; i ++ ) {
-		if ( i >= n ) break;
-		vec4 a = markLeg[ i - 1 ], b = markLeg[ i ];
-		kMarkLeg( s, q, a.x, a.y, a.z, a.w, markFoam[ ( i - 1 ) / 4 ][ ( i - 1 ) % 4 ], b.x, b.y, b.z, b.w, markFoam[ i / 4 ][ i % 4 ] );
-	}
-	kMarkTrack();
-	for ( int i = 0; i < ${LA_SURF_MARK.rings}; i ++ ) kMarkRing( s, q, markRing[ i ].x, markRing[ i ].y, markRing[ i ].z, markRing[ i ].w );
+const LA_SURF_MARK_IN = `
+uniform vec4 markLeg[ ${LA_SURF_MARK.legs} ]; uniform vec4 markFoam[ ${Math.ceil(LA_SURF_MARK.legs / 4)} ]; uniform vec4 markRing[ ${LA_SURF_MARK.rings} ]; uniform float markN;
+`;
+// All of it at s, q as the water's shader reads it, from the picture painted of it (laSurfPaintDraw): slope along s and q, height, foam
+const LA_SURF_MARK_READ = `
+uniform highp sampler2D markMap; uniform vec4 markAt; uniform vec4 markBox; uniform float markN;
+vec4 kMarkRead( float s, float q ) {
+	if ( markN < 0.5 || s < markBox.x || s > markBox.y || q < markBox.z || q > markBox.w ) return vec4( 0.0 );
+	vec2 u = ( vec2( s, q ) - markAt.xy ) * markAt.zw, e = clamp( min( u, 1.0 - u ) * 20.0, 0.0, 1.0 ); e *= e * ( 3.0 - 2.0 * e );   // (fades out at the picture's rim)
+	return e.x * e.y > 0.0 ? textureLod( markMap, u, 0.0 ) * e.x * e.y : vec4( 0.0 );
 }
 `;
 
 // The same at s, q in JS, into o: { h, foam, ds, dq }; rings: only those (what rocks the board: not its own groove)
-const _surfLeg = { near: 9, h: 0, f: 0, s: 0, q: 0 };
+const _surfLeg = { near: 9, e: 0, s: 0, q: 0 };
 function laSurfMarkAt(s, q, o, rings) {
       const M = laSurfMark, S = laSurfSmooth;
       o.h = o.foam = o.ds = o.dq = 0;
       if (!M.on || s < M.box[0] || s > M.box[1] || q < M.box[2] || q > M.box[3]) return o;
       if (!rings && M.n > 1) {
-        const L = _surfLeg; L.near = 9;
+        const L = _surfLeg; L.near = 9; L.e = 0;
         for (let i = 1; i < M.n; i++) {
           const a = M.legs[i - 1], b = M.legs[i], ls = b.s - a.s, lq = b.q - a.q, t = Math.max(0, Math.min(1, ((s - a.s) * ls + (q - a.q) * lq) / (ls * ls + lq * lq + 0.0001)));
           const ds = s - a.s - ls * t, dq = q - a.q - lq * t, w = a.w + (b.w - a.w) * t, r = (ds * ds + dq * dq) / (w * w);
-          if (r >= L.near) continue;
-          L.near = r; L.h = a.h + (b.h - a.h) * t; L.f = a.f + (b.f - a.f) * t; L.s = ds / (w * w); L.q = dq / (w * w);
+          if (r >= 9) continue;
+          o.foam = Math.max(o.foam, (a.f + (b.f - a.f) * t) * Math.exp(-0.6 * r));
+          const e = Math.exp(-r) * (a.h + (b.h - a.h) * t); if (e <= L.e) continue;
+          L.near = r; L.e = e; L.s = ds / (w * w); L.q = dq / (w * w);
         }
-        if (L.near < 9) { const e = Math.exp(-L.near) * L.h, g = 2 * e * (2.6 - 1.6 * L.near); o.h -= e * (1 - 1.6 * L.near); o.ds += g * L.s; o.dq += g * L.q; o.foam = Math.max(o.foam, L.f * Math.exp(-0.6 * L.near)); }
+        if (L.e > 0) { const e = L.e, g = 2 * e * (2.6 - 1.6 * L.near); o.h -= e * (1 - 1.6 * L.near); o.ds += g * L.s; o.dq += g * L.q; }
       }
       for (let i = 0; i < M.rings.length; i++) {
         const { s: s0, q: q0, age, amp } = M.rings[i]; if (amp < 0.001 || age > 4) continue;
@@ -113,7 +114,7 @@ function laSurfFlow(s, q) {
 function laSurfMarkStep(dt, B) {
       const M = laSurfMark, L = M.legs, C = LA_SURF_MARK;
       if (!M.on) return;
-      for (const r of M.rings) if (r.age < 9) { r.age += dt; r.q -= laSurfFlow(r.s, r.q) * dt; }
+      for (const r of M.rings) if (r.amp > 0) { r.age += dt; r.q -= laSurfFlow(r.s, r.q) * dt; if (r.amp * Math.exp(-0.9 * r.age) < 0.008) r.amp = 0; }   // (under 3 mm high: gone)
       // what is there already: it goes with the water, widens, softens, fades
       for (let i = 2; i < M.n; i++) {
         const p = L[i]; p.age += dt; p.q -= laSurfFlow(p.s, p.q) * dt; p.w += (0.16 + 0.1 * p.f0) * dt;
@@ -145,7 +146,7 @@ function laSurfMarkStep(dt, B) {
     }
 function laSurfMarkUniforms() {
       const V4 = n => Array.from({ length: n }, () => new THREE.Vector4());
-      return { markLeg: { value: V4(LA_SURF_MARK.legs) }, markFoam: { value: V4(Math.ceil(LA_SURF_MARK.legs / 4)) }, markRing: { value: V4(LA_SURF_MARK.rings) }, markBox: { value: new THREE.Vector4() }, markN: { value: 0 } };
+      return { markLeg: { value: V4(LA_SURF_MARK.legs) }, markFoam: { value: V4(Math.ceil(LA_SURF_MARK.legs / 4)) }, markRing: { value: V4(LA_SURF_MARK.rings) }, markBox: { value: new THREE.Vector4() }, markN: { value: 0 }, markMap: { value: null }, markAt: { value: new THREE.Vector4() } };
     }
 function laSurfMarkDraw(U) {
       const M = laSurfMark;
@@ -154,6 +155,61 @@ function laSurfMarkDraw(U) {
       for (let i = 0; i < M.legs.length; i++) { const p = M.legs[i], on = i < M.n; U.markLeg.value[i].set(p.s, p.q, p.w, on ? p.h : 0); U.markFoam.value[i >> 2].setComponent(i & 3, on ? p.f : 0); }
       M.rings.forEach((r, i) => U.markRing.value[i].set(r.s, r.q, Math.min(r.age, 9), r.amp));
       U.markBox.value.fromArray(M.box);
+    }
+
+// The same for every dot of the water: painted once a frame into a small picture (its slope along s and q, its height, its foam) that lies over
+// the track, and read from there. Each stretch paints only the strip it reaches; the depth buffer keeps the deepest, a second
+// drawing puts the foam (the whitest counts) and the rings (they add up) on it
+const LA_SURF_PAINT = {
+  vertex: ring => `
+${LA_SURF_MARK_IN}
+uniform vec4 markAt; flat out int kI; out vec2 kAt;
+void main() {
+	kI = gl_InstanceID; vec2 p = vec2( 0.0 ); int n = int( markN + 0.5 ) - 1;
+	if ( kI < ${LA_SURF_MARK.legs - 1} ) {
+		if ( kI < n ) { vec4 a = markLeg[ kI ], b = markLeg[ kI + 1 ]; vec2 go = b.xy - a.xy; float l = length( go ); go = l > 0.0001 ? go / l : vec2( 1.0, 0.0 ); p = ( position.x < 0.0 ? a.xy : b.xy ) + ( go * position.x + vec2( - go.y, go.x ) * position.y ) * 3.0 * max( a.z, b.z ); }
+	} ${ring ? `else { vec4 r = markRing[ kI - ${LA_SURF_MARK.legs - 1} ]; if ( r.w > 0.001 && r.z < 4.0 ) p = r.xy + position.xy * min( 8.0, 1.6 + 2.5 * r.z ); }` : ''}
+	kAt = p; gl_Position = p == vec2( 0.0 ) ? vec4( 2.0, 2.0, 2.0, 1.0 ) : vec4( ( p - markAt.xy ) * markAt.zw * 2.0 - 1.0, 0.0, 1.0 );
+}`,
+  fragment: ring => `
+float kSmooth( float a, float b, float x ) { float k = clamp( ( x - a ) / ( b - a ), 0.0, 1.0 ); return k * k * ( 3.0 - 2.0 * k ); }
+${LA_SURF_MARK_GLSL}${LA_SURF_MARK_IN}
+flat in int kI; in vec2 kAt; layout( location = 0 ) out highp vec4 kOut;
+void main() {
+	kMarkClear();
+	if ( kI < ${LA_SURF_MARK.legs - 1} ) { int j = kI + 1; vec4 a = markLeg[ kI ], b = markLeg[ j ]; kMarkLeg( kAt.x, kAt.y, a.x, a.y, a.z, a.w, markFoam[ kI / 4 ][ kI % 4 ], b.x, b.y, b.z, b.w, markFoam[ j / 4 ][ j % 4 ] ); }
+	${ring ? `else { vec4 r = markRing[ kI - ${LA_SURF_MARK.legs - 1} ]; kMarkRing( kAt.x, kAt.y, r.x, r.y, r.z, r.w ); }
+	kOut = vec4( kMarkS, kMarkQ, kMarkH, kMarkF );` : `gl_FragDepth = 1.0 - min( 1.0, kLegE * 3.0 ); kMarkTrack();
+	kOut = vec4( kMarkS, kMarkQ, kMarkH, 0.0 );`}
+}`
+};
+const laSurfPaint = { rt: null, scene: null, cam: null, was: null };
+function laSurfPaintMake(U) {
+      const P = laSurfPaint, C = LA_SURF_MARK, g = new THREE.InstancedBufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+      g.instanceCount = C.legs - 1 + C.rings;
+      P.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+      P.scene = new THREE.Scene(); P.scene.matrixAutoUpdate = false; P.cam = new THREE.OrthographicCamera(); P.was = new THREE.Color();
+      const own = {}; for (const k of ['markLeg', 'markFoam', 'markRing', 'markN', 'markAt']) own[k] = U[k];
+      for (const ring of [false, true]) {
+        const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: own, vertexShader: LA_SURF_PAINT.vertex(ring), fragmentShader: LA_SURF_PAINT.fragment(ring), side: THREE.DoubleSide, depthTest: !ring, depthWrite: !ring, transparent: ring, toneMapped: false,
+          ...(ring ? { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor } : { blending: THREE.NoBlending }) });
+        const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ring ? 1 : 0; P.scene.add(m);
+      }
+      U.markMap.value = P.rt.texture;
+    }
+function laSurfPaintOff() { const P = laSurfPaint; if (!P.rt) return; P.rt.dispose(); P.scene.children[0].geometry.dispose(); for (const m of P.scene.children) m.material.dispose(); P.rt = P.scene = null; }
+function laSurfPaintDraw(U) {
+      const P = laSurfPaint, M = laSurfMark, C = LA_SURF_MARK.map, T = C.texel[M.level] || C.texel.balanced, w = C.s, h = C.q;
+      if (typeof renderer === 'undefined' || !renderer) return;
+      if (!P.rt) laSurfPaintMake(U);
+      P.rt.setSize(Math.round(w / T), Math.round(h / T));   // (nothing if it is that already)
+      // (it moves by whole dots, or the track would tremble; all of the track in it, or as much as there is room for behind him)
+      const on = M.on, s0 = on ? Math.max(M.box[0], Math.min(M.box[1], M.s + 9) - w + T) : 0, q0 = on ? M.q - h / 2 : 0;
+      U.markAt.value.set(Math.floor(s0 / T) * T, Math.floor(q0 / T) * T, 1 / w, 1 / h);
+      const rt = renderer.getRenderTarget(), a = renderer.getClearAlpha(), auto = renderer.autoClear; renderer.getClearColor(P.was);
+      renderer.setRenderTarget(P.rt); renderer.setClearColor(0x000000, 0); renderer.autoClear = true;
+      try { renderer.render(P.scene, P.cam); } finally { renderer.setRenderTarget(rt); renderer.setClearColor(P.was, a); renderer.autoClear = auto; }
     }
 
 // --- The spray he throws -------------------------------------------------------------------------------------------------
@@ -166,7 +222,7 @@ vec3 kFanPlace() {
 	float age = fanTime - fanA.w; vSpray = vec3( 0.0 ); kFanGo = vec3( 0.0 );
 	if ( age < 0.0 || age > fanC.x ) return vec3( 0.0, -50.0, 0.0 );
 	float slow = ( 1.0 - exp( -1.1 * age ) ) / 1.1; bool mist = fanC.y > 0.5; float k = age / fanC.x;
-	vSpray.x = mist ? fanB.w * ( 0.7 + 1.5 * k ) : fanB.w; vSpray.y = ( mist ? 0.42 : 0.95 ) * kSmooth( 0.0, 0.05, age ) * ( 1.0 - kSmooth( mist ? 0.25 : 0.75, 1.0, k ) ); vSpray.z = fract( fanA.w * 7.31 + fanB.x );
+	vSpray.x = mist ? fanB.w * ( 0.7 + 1.5 * k ) : fanB.w; vSpray.y = ( mist ? 0.36 : 0.95 ) * kSmooth( 0.0, 0.05, age ) * ( 1.0 - kSmooth( mist ? 0.25 : 0.75, 1.0, k ) ); vSpray.z = fract( fanA.w * 7.31 + fanB.x );
 	kFanGo = vec3( fanB.x, fanB.y - 15.7 * age, fanB.z ) * ( mist ? 0.045 : 0.018 );   // (drawn out along its way, as a fast drop is)
 	return fanA.xyz + vec3( fanB.x * slow, fanB.y * age - 7.85 * age * age, fanB.z * slow );
 }
@@ -213,9 +269,9 @@ function laSurfFanOne(x, y, z, vx, vy, vz, size, mist, late = 0) {
 function laSurfFanDue(k, dt) { const F = laSurfFan; F.owed += k * dt * (F.max / LA_SURF_MARK.fan.high); const n = Math.floor(F.owed); F.owed -= n; return n; }
 // A splash where something goes into the water: a crown of drops all round, k: how big (1: he falls in)
 function laSurfSplash(s, d, k) {
-      const p = laSurfXZ(s, d, {}), y = LA_SEA_Y + laSurferH(s, d), n = Math.round(300 * k * (laSurfFan.max / LA_SURF_MARK.fan.high));
+      const p = laSurfXZ(s, d, {}), y = LA_SEA_Y + laSurferH(s, d), n = Math.round(420 * k * (laSurfFan.max / LA_SURF_MARK.fan.high));
       laSurfRing(s, d, 0.55 * k);
-      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = 0.25 + 0.4 * Math.random(), out = (0.8 + 2.4 * Math.random()) * Math.sqrt(k), mist = Math.random() < 0.35; laSurfFanOne(p.x + Math.cos(a) * r, y + 0.05, p.z + Math.sin(a) * r, Math.cos(a) * out, (2.2 + 5 * Math.random() * Math.random() + 1.5 * Math.random()) * Math.sqrt(k), Math.sin(a) * out, mist ? 0.14 + 0.2 * Math.random() : 0.015 + 0.03 * Math.random(), mist, 0.12 * Math.random()); }
+      for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = 0.25 + 0.4 * Math.random(), out = (0.8 + 2.4 * Math.random()) * Math.sqrt(k), mist = Math.random() < 0.16; laSurfFanOne(p.x + Math.cos(a) * r, y + 0.05, p.z + Math.sin(a) * r, Math.cos(a) * out, (2.2 + 5 * Math.random() * Math.random() + 1.5 * Math.random()) * Math.sqrt(k), Math.sin(a) * out, mist ? 0.14 + 0.2 * Math.random() : 0.015 + 0.03 * Math.random(), mist, 0.12 * Math.random()); }
     }
 // Drawn with the patch (js/lasurf.js laSurfFrame)
 function laSurfFanDraw(S, level) {

@@ -238,10 +238,10 @@ function laSurferMarks(dt) {
       if (up && !S.off) {
         // off tail and fins all the time; in a turn a fan from the rail that digs in, away from the turn
         const fast = laSurfSmooth(3, 9, S.v), hard = laSurfSmooth(0.28, 0.95, Math.abs(turn)) * laSurfSmooth(0.8, 1.6, R ? R.t : 0), out = turn > 0 ? -1 : 1;
-        for (let i = laSurfFanDue(90 * fast + 1250 * hard * fast, dt); i > 0; i--) {
-          if (rnd() < 90 / (90 + 1250 * hard)) { throwIt(-1.8, (rnd() - 0.5) * 0.5, S.v * 0.25 * rnd(), (rnd() - 0.5) * 1.6, 1.2 + 2.2 * rnd(), 0.014 + 0.022 * rnd(), rnd() < 0.35); continue; }
-          const k = rnd(), hi = 0.45 + 0.55 * Math.sqrt(rnd()), mist = rnd() < 0.34;   // (k: from the tail to under his front foot; hi: from its foot to its edge)
-          throwIt(-1.9 + 2.1 * k * k, out * 0.42, S.v * (0.42 - 0.15 * k) * hi, out * (2.4 + 3.6 * hard) * hi, (2.6 + 4.6 * hard) * hi * (1 - 0.45 * k), mist ? 0.12 + 0.16 * rnd() : 0.014 + 0.034 * rnd() * rnd(), mist);
+        for (let i = laSurfFanDue(90 * fast + 1750 * hard * fast, dt); i > 0; i--) {
+          if (rnd() < 90 / (90 + 1750 * hard)) { throwIt(-1.8, (rnd() - 0.5) * 0.5, S.v * 0.25 * rnd(), (rnd() - 0.5) * 1.6, 1.2 + 2.2 * rnd(), 0.014 + 0.022 * rnd(), rnd() < 0.35); continue; }
+          const k = rnd(), h = rnd(), hi = 0.4 + 0.6 * Math.sqrt(h), mist = h < 0.55 && rnd() < 0.22;   // (k: from the tail to under his front foot; hi: from its foot to its edge. Thick only near the rail: its rim is single drops)
+          throwIt(-1.9 + 2.1 * k * k, out * 0.42, S.v * (0.42 - 0.15 * k) * hi, out * (2.4 + 3.6 * hard) * hi, (2.6 + 4.6 * hard) * hi * (1 - 0.45 * k), mist ? 0.12 + 0.14 * rnd() : (0.012 + 0.036 * rnd() * rnd()) * (1.2 - 0.45 * h), mist);
         }
       } else if (S.mode === 'sit' && !S.off) {
         S.sit -= dt; if (S.sit <= 0) { S.sit = 1.5 + rnd(); laSurfRing(S.s - 0.75 * D.s + (rnd() - 0.5), S.d - 0.75 * D.d + (rnd() - 0.5), 0.035 + 0.02 * rnd()); }

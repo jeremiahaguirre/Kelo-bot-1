@@ -1242,7 +1242,7 @@ async function farmApproachOnce(v, a, dir) {
         if (line === false) line = farmRoundPath(now, a, dir);
         // (where the strip starts was worked out from far off, before he knew what is drawn there: beside the pasture the sprayer's tail stood in its fence, no way
         // led there, and the middle field was never sprayed. Looked at again from here, further in if need be)
-        if (line === false && typeof vsLookAt === 'function') {
+        if (line === false && typeof vsReady === 'function' && vsReady()) {
           const x0 = a.x; vsLookAt([a], 20); await new Promise(r => setTimeout(r, 1200)); if (!riding()) return false;
           farmStripRoom(v, a, dir); if (Math.abs(a.x - x0) > 0.5) line = farmLineUpPath(riding(), a, dir) || farmRoundPath(riding(), a, dir);
         }

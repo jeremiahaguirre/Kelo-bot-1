@@ -3,7 +3,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
 const [,, SITE, OUT, SITES = 'east,west', SEASONS = 'Summer,Winter'] = process.argv; fs.mkdirSync(OUT, { recursive: true });
 const W = +process.env.W || 1280, H = Math.round(W * 0.625);
 // [from xm, dm, height, to xm, dm, height] in the farm's own metres
-const V = { top: [37, 52, 150, 37, 53, 0], air: [20, 3, 30, 38, 52, 0], south: [47, 9, 2.6, 52, 30, 1.2], front: [40, 57, 5, 13, 38, 0.6], row: [57, 83, 4, 25, 75, 0.6], house: [40, 8, 2.6, 24, 20, 1.2], corner: [78, 90, 12, 62, 103, 0], cornertop: [62, 100, 50, 62, 100.5, 0] };
+const V = { over: [80, -8, 44, 34, 47, 0], top: [37, 52, 150, 37, 53, 0], air: [20, 3, 30, 38, 52, 0], south: [47, 9, 2.6, 52, 30, 1.2], front: [40, 36, 4, 14, 43, 0.6], row: [40.5, 80.5, 3.4, 12, 75, 0.6], road: [79, 8, 7, 45, 24, 0], house: [40, 8, 2.6, 24, 20, 1.2], corner: [78, 90, 12, 62, 103, 0], cornertop: [62, 100, 50, 62, 100.5, 0] };
 (async () => {
   const srv = await serve(path.resolve(SITE)), b = await chromium.launch(), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }), errs = []; p.on('pageerror', e => errs.push(e.message));
   const save = JSON.parse(fs.readFileSync(process.env.SAVE || process.env.S + '/farm.json')); await p.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('kelo-graphics', 'high'); const iv = () => { try { state.isBusy = true; } catch (e) {} requestAnimationFrame(iv); }; requestAnimationFrame(iv); }, save);

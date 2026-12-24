@@ -177,3 +177,10 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     assert.doesNotMatch(src, /cablePlugged|cableHooked/);
   });
 });
+
+describe('off its dock', () => {
+  it('he takes the last small step to the bar itself, not one of 2.6 u that is refused', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'escooter.js'), 'utf8'), at = src.indexOf('async function scooterRollOut('), f = src.slice(at, src.indexOf('\nasync function', at + 10) > 0 ? src.indexOf('\nasync function', at + 10) : undefined);
+    assert.match(f, /far = 2\.6/); assert.match(f, /await scooterStepTo\(P\)/); assert.doesNotMatch(f, /P\.x - far/);
+  });
+});

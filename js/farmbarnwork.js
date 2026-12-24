@@ -297,7 +297,7 @@ async function farmBarnFeed(kg) {
             for (let k = 0; k < 3; k++) {
               const zk = z + (1 - k) * 0.3; if (!(await farmBarnSide(s * (1.36 - FARM_TINES), zk, s, 0))) break;
               if (!g) { farmToolTo('low', 700); g = await farmFlakes(o, 'hay', laid); }
-              await farmForkful('hay', farmBarnV(s * 2.16, 0.05, z + (k - 1) * 0.55), { bite: () => farmFlakesBite(g, k, 3, laid) });
+              await farmForkful('hay', farmBarnV(s * 2.16, 0.27, z + (k - 1) * 0.55), { bite: () => farmFlakesBite(g, k, 3, laid) });
             }
             if (g && !g.parent) fed += 25;
           }

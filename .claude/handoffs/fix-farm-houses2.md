@@ -15,3 +15,6 @@ e. The stirring spatula and pan are behind him in the picture: not looked at fro
 - JOBS=4 node scripts/solid-check.cjs housemeal,housestove,housenight,housewash,farmhouse1,farmhouse2 out.json (the same names with "west", farmhousewest1): on its own clock, a night in 40 s; prints touches, out.json what the card said and where he ended
 - N=.claude/handoffs/fix-farm-houses2: S=... SHOTS=kitchen,living W=960 WAIT=2000 node $N/house-shots.cjs _site <out> farmhouse day|evening; S=... node $N/house-poses.cjs _site <out> a|b (he at it); house-walk.cjs (his walking, SITEID=west). house-life.cjs runs in real time and is too slow here: use solid-check
 ## Gates
+- solid-check, 12 parts (four activities and the walk, both farms): 0 touches, 470 m, 0 page errors, every activity ended "done".
+- npm run test:affected --base 545343ec: 315 of 532 test files run; one test failed (tests/solid.test.js, the list of files that write his place: js/farmhouselife.js now entered with its reason), tests/solid.test.js run again alone after it. Not run again as a whole. Page errors in every live run 0. smoke, build:web and the full npm test were not run.
+f. Who edges him while he sits (0.4 m in 5 min of game time) was not found, only held back (farmHousePose).

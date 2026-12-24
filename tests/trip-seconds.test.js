@@ -29,3 +29,16 @@ describe('under the rail bridge', () => {
     assert.ok(r.low > 0.5, 'in it by ' + r.low); assert.equal(r.high, 0); assert.equal(r.clear, 0); assert.ok(r.cells > 40, r.cells + ' cells');
   });
 });
+describe('a tow with LA', () => {
+  it('pulls on along the hall, clear of the railway, and says where the load then stands', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { ${SETUP} let asked = null, drove = null; const load = { hinge: 10.3, len: 7.47, half: 1.35 }, from = { x: 113.5, z: -123.8, h: Math.PI };
+      rigGround = () => () => false; rigPlanTo = async (m, s, goals, o) => { asked = { goals, load: o.load }; return [s, goals.slice().sort((a, b) => a.cost - b.cost)[0]]; }; rigFollow = async (v, path) => { drove = path; return true; };
+      const to = { x: 112, z: -110 }, ok = await maintTowClear({ tow: V, v: { x: 110.2, z: -134 } }, to, load, from, me);
+      const B = { broken: { towed: true, towedTo: { x: 110.2, z: -134 } }, x: 110.2, z: -134 }, door = { x: 86, z: -104 }, near = maintCrawlOk(B, door); B.broken.towedTo.lane = true;
+      return JSON.stringify({ ok, to, load: asked.load === load, east: Math.max(...asked.goals.map(g => g.x)) + me.half, west: Math.min(...asked.goals.map(g => g.x)) - me.half, end: drove[1], near, lane: maintCrawlOk(B, door), spot: 0 }); })()`));
+    assert.ok(r.ok && r.load); assert.deepEqual(r.to, { x: 110.2, z: -134, lane: true });
+    assert.ok(r.east < 116 - 2.32 - 0.5, 'beside the train: ' + r.east); assert.ok(r.west > 106.8, 'beside the hall: ' + r.west); assert.ok(r.end.z < -135);
+    assert.equal(r.near, false); assert.equal(r.lane, true);
+  });
+});

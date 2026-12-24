@@ -501,7 +501,9 @@ async function rigDrive(v, target, rig) {
         if (t < 14 || gaveUp || now - lowAt > 20000) { if (d > RIG_NEAR * 1.5) return false; await stop(); path = await plan({ deep: true, maxMs: 6000 }); if (!path) { drvNote('rig-no-way-in', { d: +d.toFixed(1) }); return false; } break; }
         await new Promise(r => setTimeout(r, 100));
       }
-      return rigFollow(v, path, rig.road);
+      const there = await rigFollow(v, path, rig.road);
+      if (there && rig.after) await rig.after(pose(), me());   // (a little further, out of the way: js/maintenance.js maintTowClear. There it is either way)
+      return there;
     }
 // The route from where he sits to a point, without starting a manoeuvre for it (js/manoeuvre.js manConsider)
 function rigRouteFrom(to) {

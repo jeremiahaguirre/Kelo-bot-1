@@ -3,7 +3,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('../
 async function one(site) {
   const srv = await serve(path.resolve(site)), save = JSON.parse(fs.readFileSync(process.env.S + '/farm.json')), level = process.env.LEVEL || 'high';
   const { browser, page, errors } = await boot(srv, { level, nodraw: true, width: 960, height: 540, settle: 500, init: `(() => { const s = ${JSON.stringify(save)}; for (const k in s) if (k !== 'kelo-graphics') localStorage.setItem(k, s[k]); })()` });
-  const out = await page.evaluate(async HOUR => {
+  const out = await page.evaluate(async ([HOUR, ONLY]) => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; const iv = () => { state.isBusy = true; requestAnimationFrame(iv); }; iv();
     const F = farmState(), X = farm2State(); for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; X.hay.round = 12; X.hay.square = 60;
     X.herd = []; for (let i = 0; i < 12; i++) X.herd.push(farm2NewAnimal(i % 2 ? 'beef' : 'dairy')); farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true);
@@ -16,9 +16,9 @@ async function one(site) {
       return rb.apply(this, arguments); };
     const res = {}, rw = renderWorld; let last = null; renderWorld = function () { const s = performance.now(); T = {}; try { return rw.apply(this, arguments); } finally { last = T; T = null; } };
     for (let i = 0; i < 60 && !(typeof farmIn !== 'undefined' && farmIn.group && farmBuildingMeshes.stalls.userData.glb); i++) { V = E.inside; await wait(200); farmRenderBuildings(); if (typeof farmIn === 'undefined' && i > 15) break; }
-    for (const k in E) { V = E[k]; await wait(k === 'inside' ? 6000 : 7000); const P = last, sum = f => Object.entries(P).filter(f).reduce((a, [, v]) => [a[0] + v[0], a[1] + Math.round(v[1])], [0, 0]); res[k] = { picture: sum(([q]) => !/^SHADOW/.test(q)), shadow: sum(([q]) => /^SHADOW/.test(q)), farm: Object.entries(P).filter(([q]) => /farm|cow|herd|cattle/i.test(q)).sort((a, c) => c[1][1] - a[1][1]).slice(0, 14).map(([q, v]) => `${q} ${v[0]}/${Math.round(v[1])}`) }; }
+    for (const k in E) { if (ONLY && !ONLY.split(',').includes(k)) continue; V = E[k]; await wait(k === 'inside' ? 6000 : 7000); const P = last, sum = f => Object.entries(P).filter(f).reduce((a, [, v]) => [a[0] + v[0], a[1] + Math.round(v[1])], [0, 0]); res[k] = { picture: sum(([q]) => !/^SHADOW/.test(q)), shadow: sum(([q]) => /^SHADOW/.test(q)), farm: Object.entries(P).sort((a, c) => c[1][1] - a[1][1]).slice(0, 900).map(([q, v]) => `${q} ${v[0]}/${Math.round(v[1])}`) }; }
     return res;
-  }, +(process.env.HOUR || 11));
+  }, [+(process.env.HOUR || 11), process.env.VIEWS || '']);
   const L = [site]; for (const k in out) L.push(`${k}: picture ${out[k].picture.join('/')} shadow ${out[k].shadow.join('/')}\n     ${out[k].farm.join('\n     ')}`); console.log(L.join('\n'), '\npage errors', errors.length, errors.slice(0, 2)); await browser.close(); srv.close();
 }
 Promise.all(process.argv.slice(2).map(one)).then(() => process.exit(0), e => { console.error(e); process.exit(1); });

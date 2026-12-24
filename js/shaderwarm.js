@@ -29,10 +29,14 @@ const SHADER_WARM = {
   LAMPS_MOST_MS: 12000,    // a slow machine: the lamps come on after this, prepared or not
   LAMPS_MS: 6,             // spent a frame on every shader anew, for more lamps
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
+  ONE_MS: 4,               // after this much of one of these in a frame the others wait for the next
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 40,            // the same before the first picture, in slices so the page stays alive (12 left it waiting: the queue was done 2 s before)
   MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
+  LIMIT_MS: 6000,          // the first picture is let go after this, but
+  LAST_MS: 10000,          // while the driver is still at the shaders it needs, only after this
   SETTLE_MS: 1000,
+  VIEW: { NEAR: 16, WIDER: 1.3 },   // what the first picture needs: near him, and in view of a lens this much wider than his
   HIDDEN_MS: 250,          // between two frames of the hidden world
   LENS: { STEP_MS: 50, STEPS: 200, STILL: 40, MS: 150 },   // (still for 2 s of its own time: it waits 1.4 s before it lets itself out; 0.15 s of work at most)
   KEEP_MS: 60000,          // a new shader is kept at least this long
@@ -80,6 +84,7 @@ function shaderWarmWalk(now) {
         // for that version of it; three looks into tables for every thing in the world were most of this walk)
         if (m && shaderWarmPictures.seen.get(m) === m.version) continue;
         if (S.queued.has(o)) continue;
+        if (shaderWarmFirst.hold && !shaderWarmInFirst(o)) continue;
         const need = Array.isArray(m) ? m.some(shaderWarmNeedsBuild) : shaderWarmNeedsBuild(m);
         if (need) { S.queued.add(o); S.queue.push(o); S.found++; S.calm = false; }
         if (Array.isArray(m)) m.forEach(shaderWarmTexturesOf); else shaderWarmTexturesOf(m);
@@ -459,10 +464,15 @@ function shaderWarmReady(p) {
 // A new shader is not thrown away for a while, though what it was made for may be (a batch of pictures made again): the
 // driver first finishes everything it still has to do for all the new ones, 0.7 to 5.7 s in one frame (measured, software
 // drawing) after a lamp count grew. One nobody else wants when its time is up stays, for the next thing that needs it.
-const shaderWarmKept = [];
+// Kept from the moment it is made, not only once it is finished: at the start his drawn body goes the moment his skin's file is there, its
+// three shaders were still being made, and the driver stood still for 4 s with all the others waiting behind them.
+const shaderWarmKept = [], shaderWarmHeld = new WeakSet();
 function shaderWarmKeep(p, now) {
+      if (shaderWarmHeld.has(p)) return;
+      shaderWarmHeld.add(p);
       if (typeof p.usedTimes === 'number') { p.usedTimes++; shaderWarmKept.push([p, now + SHADER_WARM.KEEP_MS]); }
     }
+function shaderWarmKeepNew() { const now = performance.now(); renderer.info.programs.forEach(p => shaderWarmKeep(p, now)); }
 function shaderWarmLetGo(now) {
       while (shaderWarmKept.length && shaderWarmKept[0][1] <= now) { const p = shaderWarmKept.shift()[0]; if (p.usedTimes > 1) p.usedTimes--; }
     }
@@ -476,9 +486,9 @@ function shaderWarmLink(ms) {
       for (let i = 0; i < L.length; i++) {
         const p = L[i];
         if (shaderWarmLinked.has(p)) continue;
+        shaderWarmKeep(p, t0);
         if (!shaderWarmReady(p) || performance.now() - t0 >= ms) { left = true; continue; }
         shaderWarmLinked.add(p);
-        shaderWarmKeep(p, performance.now());
         try { p.getUniforms(); } catch (e) { /* its first draw says so, as before */ }
       }
       return !left;
@@ -497,11 +507,17 @@ function shaderWarmSkipFrame() {
     }
 function shaderWarmHold() {
       if (window.KELO_SHADER_WARM_OFF || typeof renderer.compileAsync !== 'function') return shaderWarmRelease();
-      Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now() });
+      Object.assign(shaderWarmFirst, { hold: true, frames: 0, last: 0, t0: performance.now(), linking: false });
       if (typeof buildingModelCheck === 'function') buildingModelCheck();   // (the town's own models first of all)
       shaderWarmPasses();
       shaderWarmAsk();
-      setTimeout(shaderWarmRelease, 6000);
+      setTimeout(shaderWarmLimit, SHADER_WARM.LIMIT_MS);
+    }
+// (what is asked for by now is what the picture draws with: let go half a second too early it waited for them all the same, one by one
+// and with the page standing still, 3 to 4 s)
+function shaderWarmLimit() {
+      const F = shaderWarmFirst;
+      if (F.hold && F.linking && performance.now() - F.t0 < SHADER_WARM.LAST_MS) setTimeout(shaderWarmLimit, 50); else shaderWarmRelease();
     }
 // The lens takes its place behind him before anybody sees it. It eases there over 1 to 2 s of frames, and of the hidden ones there are
 // only a few: it was 4 to 9 m off at the showing and came in through two buildings while the picture faded in, their roofs off
@@ -534,7 +550,10 @@ function shaderWarmRelease() {
       // (the shadows are drawn before the lamps are counted, with the count of the last time the scene was looked at: six shaders for 21
       // lamps in the first picture, when there were 15; the same as js/latrip.js does in the tunnel)
       if (shaderWarmFirst.hold) try { steadyLightsFrame(camera); renderer.compile(new THREE.Group(), camera, scene); } catch (e) { /* counted by the picture itself, as before */ }
+      if (shaderWarmFirst.hold && typeof envSettle === 'function') try { envSettle(); } catch (e) { /* with the next look at the clock */ }   // (what has changed since: mostly nothing)
+      shaderWarmFirst.rest = shaderWarmFirst.hold;
       shaderWarmFirst.hold = false;
+      Object.assign(shaderWarm, { walkDoneAt: -1e9, found: 1 }); shaderWarm.stack.length = 0;
       shaderWarmLampsKeep();
       shaderWarmCopiesGone();
       keloShaderWarmup.ms = Math.round(performance.now() - keloShaderWarmup.t0);
@@ -581,7 +600,7 @@ function shaderWarmHoldFrame(now) {
       if (F.frames < 0) return;
       // (the pictures that are there go to the graphics card meanwhile)
       // (at once, too: what is near the lens comes first, and that should be where he is)
-      if (!F.lens) try { F.lens = shaderWarmLensThere(); } catch (e) { F.lens = -1; }
+      if (!F.lens) { try { F.lens = shaderWarmLensThere(); } catch (e) { F.lens = -1; } if (F.lens) shaderWarmAsk(true); }
       try { if (shaderWarmCaughtUp()) { shaderWarmLookAt(true); shaderWarmSend(SHADER_WARM.START_MS); } } catch (e) { /* sent when they are first drawn, as before */ }
       F.frames = now - F.last < SHADER_WARM.HIDDEN_MS + 80 ? F.frames + 1 : 0;
       F.last = now;
@@ -606,9 +625,37 @@ function shaderWarmCaughtUp() {
       const gl = renderer.getContext(); if (gl.getSyncParameter(F.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
       gl.deleteSync(F.sync); F.sync = null; return true;
     }
+// What the first picture shows, or may as he turns his head. All of the world was made ready for it, 150 shaders where it draws with 50, and
+// it waited until the driver was through with them (a third of a second each). The others come after it (shaderWarmFrame).
+// Before the lens has its place only what stands near him counts.
+const shaderWarmEye = { frustum: null, ball: null, at: null, view: false };
+function shaderWarmLookOut() {
+      const E = shaderWarmEye, F = shaderWarmFirst;
+      if (!F.hold || typeof THREE.Frustum !== 'function' || !camera.projectionMatrix) return;
+      if (!E.frustum) Object.assign(E, { frustum: new THREE.Frustum(), ball: new THREE.Sphere(), at: new THREE.Vector3() });
+      scene.updateMatrixWorld();   // (the hidden frames draw nothing, and what came in since has no place yet)
+      E.view = Boolean(F.lens) || F.frames < 0;
+      if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.getWorldPosition(E.at); else E.at.copy(camera.position);
+      camera.updateMatrixWorld();
+      const P = camera.projectionMatrix.clone(), wide = SHADER_WARM.VIEW.WIDER; P.elements[0] /= wide; P.elements[5] /= wide;
+      E.frustum.setFromProjectionMatrix(P.multiply(camera.matrixWorldInverse));
+    }
+function shaderWarmInFirst(o) {
+      const E = shaderWarmEye, g = o.geometry;
+      if (!E.frustum) return true;
+      if ((o.layers.mask & camera.layers.mask) === 0) return false;
+      if (!o.frustumCulled || o.isSprite || !g) return true;
+      try {
+        if (o.boundingSphere === null && o.computeBoundingSphere) o.computeBoundingSphere();
+        if (!o.boundingSphere && !g.boundingSphere) g.computeBoundingSphere();
+        E.ball.copy(o.boundingSphere || g.boundingSphere).applyMatrix4(o.matrixWorld);
+        return E.ball.distanceToPoint(E.at) < SHADER_WARM.VIEW.NEAR || (E.view && E.frustum.intersectsSphere(E.ball));
+      } catch (e) { return true; }
+    }
 function shaderWarmLookAt(early = false) {
+      shaderWarmLookOut();
       const done = new Set(), one = m => { if (!done.has(m)) { done.add(m); shaderWarmTexturesOf(m, early); } };
-      scene.traverseVisible(o => { const m = o.material; if (m) { if (Array.isArray(m)) m.forEach(one); else one(m); } });
+      scene.traverseVisible(o => { const m = o.material; if (m && shaderWarmInFirst(o)) { if (Array.isArray(m)) m.forEach(one); else one(m); } });
     }
 // What of an object, besides its material, its shader depends on. three.js works a shader out for every object it is handed: one for
 // each material and each of these is enough (2,000 objects were 0.1 to 0.2 s, twice a start)
@@ -625,30 +672,37 @@ function shaderWarmOnce(seen, o, m) {
     }
 // Every material as the picture will draw it, asked for the moment the world stands: the driver had nothing to do in the 1.5 s
 // until its frames run evenly
-function shaderWarmAsk() {
+// (again: once more when the models are in. What has changed on a material since, the welding light on his beads or the snow's own fall,
+// needs another shader; nobody saw that, and the first picture made it and waited 3 to 4 s for all the others. The rest finds its own at once)
+function shaderWarmAsk(again = false) {
       const was = renderer.getRenderTarget();
       try {
-        shaderWarmLampsWere();
+        if (again !== true) shaderWarmLampsWere();
         steadyLightsFrame(camera);
         renderer.setRenderTarget(typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null);
         const group = new THREE.Group(), seen = new Map();
-        scene.traverseVisible(o => { const m = o.material; if (m && (Array.isArray(m) ? m.filter(x => shaderWarmOnce(seen, o, x)).length : shaderWarmOnce(seen, o, m))) group.children.push(shaderWarmProxy(o)); });
+        shaderWarmLookOut();
+        scene.traverseVisible(o => { const m = o.material; if (m && shaderWarmInFirst(o) && (Array.isArray(m) ? m.filter(x => shaderWarmOnce(seen, o, x)).length : shaderWarmOnce(seen, o, m))) group.children.push(shaderWarmProxy(o)); });
         renderer.compile(group, camera, shaderWarmScene());
+        shaderWarmKeepNew();
       } catch (e) { /* the same */ } finally { renderer.setRenderTarget(was); shaderWarmBehind(); }
     }
 // What has come or changed since, all of it now (the stand-ins make room for the lamps of the buildings finished meanwhile)
 function shaderWarmNew() {
       const S = shaderWarm, made = renderer.info.programs.length;
       steadyLightsFrame(camera);
+      shaderWarmLookOut();
       S.stack.length = 0; S.walkDoneAt = -1e9;
       do shaderWarmWalk(performance.now()); while (S.stack.length);
       for (let n = 0; S.queue.length && n < 200; n++) { S.perFrame = 1e4; shaderWarmBuild(); }
       S.perFrame = SHADER_WARM.PER_FRAME;
-      if (renderer.info.programs.length > made) shaderWarmBehind();
+      if (renderer.info.programs.length > made) { shaderWarmKeepNew(); shaderWarmBehind(); }
     }
 function shaderWarmRest() {
       const cast = [];
+      if (typeof envSettle === 'function') envSettle();   // (the light as the picture will have it, once: js/realism.js)
       shaderWarmNew();
+      shaderWarmAsk(true);
       // (the shadows' too: 14 of them were made one by one in the first picture)
       scene.traverseVisible(o => { if (o.castShadow) cast.push(o); });
       shaderWarmDepth(cast, camera);
@@ -672,6 +726,7 @@ async function shaderWarmStart() {
         } catch (e) { /* made and sent when they are first drawn, as before */ }
         return false;
       });
+      F.linking = true;
       try { shaderWarmRest(); } catch (e) { /* made on the first draw, as before */ }
       await inSlices(() => over() || shaderWarmLink(SHADER_WARM.START_MS));
       try { shaderWarmLookAt(); } catch (e) { /* sent when they are first drawn, as before */ }
@@ -774,7 +829,7 @@ function steadyLightsWorld(cam) {
     }
 // LA is built and drawn for the first time behind the black of the tunnel (js/latrip.js): there the count grows at once, so
 // that everything is drawn, and made, for the lamps it will be seen with
-function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming); }
+function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming || laTrip.dark); }
 function steadyLightsFrame(cam, inPlay = false) {
       const S = steadyLights;
       if (window.KELO_SHADER_WARM_OFF || !cam || !cam.layers) return;
@@ -887,12 +942,19 @@ function shaderWarmFrame(now) {
       }
       if (typeof document !== 'undefined' && document.hidden) return;
       if (shaderWarmFirst.hold) return shaderWarmHoldFrame(performance.now());
-      if (shaderWarm.away) return;
+      // (nor in the dark of the tunnel: the camera draws nothing there for a while, and what was made then was made for no lamps at all,
+      // 37 shaders of LA in one frame, 233 to 317 ms. The trip prepares everything itself, js/latrip.js. BUG-164)
+      if (shaderWarm.away || steadyLightsInTheDark()) return;
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
-      shaderWarmBuild();
-      shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
+      // (what the first picture did without: a few at a time, the next when the driver has those. What he turns to waits for no others)
+      if (shaderWarmFirst.rest && shaderWarm.calm) shaderWarmFirst.rest = false;
+      if (shaderWarmFirst.rest) shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
+      const t0 = performance.now(), spent = () => performance.now() - t0 > SHADER_WARM.ONE_MS;
+      if (!(shaderWarmFirst.rest && shaderWarm.asking)) shaderWarmBuild();
+      // (one of the three a frame: a shader asked for, one taken up and a picture sent, 10 to 30 ms each, made one frame in the first half minute too long)
+      if (spent()) shaderWarm.asking = true; else shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
       shaderWarmLetGo(performance.now());
-      shaderWarmSend(SHADER_WARM.TEXTURE_MS);
+      if (!spent()) shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 
 if (typeof keloEveryFrame === 'function') { keloEveryFrame(shaderWarmFrame); keloEveryFrame(shaderWarmShapesFrame); }

@@ -422,7 +422,7 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
       if (low) skinAway.fold = performance.now() + 2500;   // (and down the steps again)
       if (low && !R.roofed && R.hat > 0.95) {
         R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.S.antenna !== false) R.roofed.push(R.antenna);
-        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * tall > h - 0.04) R.roofed.push(P); }
+        for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * tall > h - 0.09) R.roofed.push(P); }   // (not at the very edge: the Dragon's horns in the helicopter, 0.98 under 1.01, were in one time and out the next)
         R.roofed.forEach(o => { o.visible = false; });
         // what is left of a tall head: how far it is still too high (effects and what he put on left out)
         let top = 0; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };

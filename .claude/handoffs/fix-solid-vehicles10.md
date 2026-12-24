@@ -25,6 +25,6 @@ Played on High. "Joined" = on the build with trial/eightysixth in it. Own cases:
 3. After an unload the ramps stay down when the machine stands between him and the levers; they go up before the rig drives home (llRampsUp).
 4. The rig stands still while it plans: 1 to 7 s of game seen. Frame time not measured.
 ## Tests
-Affected tests (against da5d8f7c): running as this was written. NOT run: npm test whole, build:web, an old save in the browser.
+d51e7942, against da5d8f7c: 189 of 189 affected test files pass. v7 (hauled, 468 s) and v9 (fuel trailer, 296 s; live 197 s) finish on it too, no LA. NOT run: npm test whole, build:web, an old save in the browser.
 ## Tools (folder fix-solid-vehicles10)
 Setup as in fix-solid-vehicles9.md. pump1 (rig-pump alone after home.js keeps its HOME), home, unload, trip3: the rig; bow, bowp: the fuel trailer; boom2: the quarry load with notes; bike, w2 to w4: BUG-457, 470. Hold state.isPracticing in a probe, or his own parking takes over. solid-high.cjs = scripts/solid-check.cjs with fix-solid-vehicles9/solid-check-high.diff; it has --compare.

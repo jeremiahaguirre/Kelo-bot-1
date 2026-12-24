@@ -129,7 +129,13 @@ function keloHandoffUp(obj, opts) {
         hide.updateMatrixWorld(true);
         _hoBox.setFromObject(hide);
         at = _hoBox.isEmpty() ? hide.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3((_hoBox.min.x + _hoBox.max.x) / 2, _hoBox.min.y, (_hoBox.min.z + _hoBox.max.z) / 2);
-      } else at = keloHandoffPt(opts.from) || keloHandoffFront(new THREE.Vector3());
+      } else {
+        at = keloHandoffPt(opts.from) || keloHandoffFront(new THREE.Vector3());
+        // (a new thing handed over a counter, not one that lies there: handed as far as he can reach. The fish tacos came 75 cm off, his hands
+        // stopped 26 cm short and they went the rest by themselves, BUG-331)
+        const P = keloGroup.position, dx = at.x - P.x, dz = at.z - P.z, d = Math.hypot(dx, dz), far = KELO_HANDOFF.reach + 0.02;
+        if (opts.from && d > far && d < 2) { at.x = P.x + dx / d * far; at.z = P.z + dz / d * far; }
+      }
       const lies = Boolean(opts.lies && obj.parent);
       let stood = null;
       if (lies) {
@@ -259,6 +265,12 @@ function keloHandoffFrame(dt) {
         if (H.down || H.release || carriedObject !== A.obj || A.obj.parent !== keloGroup || A.t >= 0.6 || !keloHandoffWide(A.obj)) H.after = null;
         else { keloHandoffSides(A.obj, 0.1, 1); _hoReach.w *= 1 - smoothstep(A.t / 0.6); }
       }
+      // (sitting down and getting up, the clip takes his hands to his knees and back: his palms stay on what he carries. The casting notice and the
+      // tacos hung in the air 25 to 31 cm from them, BUG-331)
+      const cur = typeof keloClip !== 'undefined' ? keloClip.cur : null, Y = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      const seat = !H.up && !H.down && !H.release && Y && keloGroup && Y.parent === keloGroup && cur && cur.A.grp === 'seat' && cur.phase !== 'loop' && keloHandoffWide(Y);
+      H.seatW = Math.max(0, Math.min(1, (H.seatW || 0) + (seat ? dt / 0.12 : -dt / 0.3)));
+      if (H.seatW > 0 && !H.up && !H.down && !H.release && Y && Y.parent === keloGroup && keloHandoffWide(Y)) { const w = _hoReach.w; keloHandoffSides(Y, 0.1, 1); _hoReach.w = Math.max(w, smoothstep(H.seatW)); }
       if (H.down) keloHandoffDownFrame(H.down, dt);
       if (H.release && !H.up && (!H.down || H.down.rest)) {
         // (his hands leave it where it was set)

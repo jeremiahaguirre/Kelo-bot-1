@@ -495,6 +495,7 @@ if (typeof updateVehicles === 'function') {
         if (!C.inFrom || C.inCur !== cur) {
           // (where he stood when he started up: the end of the last frame)
           C.inCur = cur;
+          cur.t = 0;   // (its first frame ran before the pace below was set: from far off he went 39 cm into the combine in that frame, BUG-465)
           C.inFrom = C.wrap.worldToLocal(keloClip.last ? keloClip.last.clone() : P.clone());
           C.turnFrom = fromFace;
         }

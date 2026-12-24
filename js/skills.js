@@ -11,7 +11,8 @@ const SKILL_WORDS = [
   { kind: 'truck', re: /\b(dump ?truck|truck)\b/i, verb: 'driving', noun: 'dump truck' },
   { kind: 'excavator', re: /\b(excavator|digger|backhoe)\b/i, verb: 'operating', noun: 'excavator' },
   { kind: 'boat', re: /\b(boat|canoe|kayak|raft|rowboat|sailboat|paddle ?board)\b/i, verb: 'boating', noun: 'boat' },
-  { kind: 'scooter', re: /\bscooter\b/i, verb: 'riding', noun: 'e-scooter' },
+  // (one skill for both, as in every save so far: `of`)
+  { kind: 'scooter', re: /\b(e-?scooter|scooter)\b/i, verb: 'riding', noun: 'e-scooter', of: 'riding bike' },
   { kind: 'bike', re: /\b(bike|bicycle|skateboard)\b/i, verb: 'riding', noun: 'bike' },
   { kind: 'snowmobile', re: /\b(snowmobile|snow ?machine)\b/i, verb: 'riding', noun: 'snowmobile' },
   { kind: 'telescope', re: /\btelescope\b/i, verb: 'stargazing with', noun: 'telescope' }
@@ -50,6 +51,11 @@ function gainSkill(key, label, amount = 6) {
       return s;
     }
 
+// What the vehicle is called on the card: the word of its kind, or its own name when that word belongs to another kind (the wrecker was "the dump truck") or a skateboard
+function skillNounFor(v, word, kind) {
+      return word.kind === kind && !/skateboard/i.test(v.name) ? word.noun : String(v.name).replace(/^(an?|the|my)\s+/i, '').split(/ with |[,:(]/)[0].trim().replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+    }
+
 // What he could practise right now: vehicles he has, the telescope at night, his hobbies
 function skillCandidates() {
       const out = [];
@@ -62,9 +68,9 @@ function skillCandidates() {
         if (v.broken) return;
         // A snowmobile only counts when there's snow it can get to, by itself or on its trailer (js/trips.js)
         if (kind === 'snowmobile' && !(typeof snowmobileHasSnow === 'function' ? snowmobileHasSnow(v) : /winter/i.test(typeof currentSeason === 'function' ? currentSeason() : ''))) return;
-        // (called what it is: a pickup was "the dump truck", the e-scooter "the bike", BUG-360; the skill itself is shared by its kind)
-        const noun = String(v.name).replace(/^(an?|the|my)\s+/i, '').toLowerCase().slice(0, 40) || word.noun;
-        out.push({ key: `${word.verb} ${word.noun}`, label: `${word.verb}${kind === 'boat' ? ' in' : ''} the ${noun}`, noun, vehicle: v, kind });
+        // (called what it is, skillNounFor, BUG-360, 458; the skill itself is shared by its kind)
+        const noun = skillNounFor(v, word, kind);
+        out.push({ key: word.of || `${word.verb} ${word.noun}`, label: `${word.verb}${kind === 'boat' ? ' in' : ''} the ${noun}`, noun, vehicle: v, kind });
       });
       const scope = typeof hasItem === 'function' ? hasItem(/telescope/i) : null;
       if (scope && typeof stargaze === 'function') out.push({ key: 'stargazing', label: 'stargazing with the telescope', telescope: scope });

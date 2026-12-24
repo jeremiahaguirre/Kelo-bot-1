@@ -2107,6 +2107,16 @@ function imFuelContainerModel(lower) {
       return K.done(body, ridge, handle, spout);
     }
 
+// Straw in small squares, 90 x 46 x 36 cm (0.149 m³ each), stacked five deep and four high as they come off the trailer
+function imStrawBalesModel(lower) {
+      const K = imKit(), m3 = Number((lower.match(/(\d+(?:\.\d+)?)\s*m³/) || [])[1]) || 1.5, n = Math.max(1, Math.round(m3 / 0.149)), nx = Math.ceil(n / 20), parts = [];
+      for (let i = 0; i < n; i++) {
+        const l = Math.floor(i / (nx * 5)), k = i % (nx * 5), x = (k % nx - (nx - 1) / 2) * 0.91, z = (Math.floor(k / nx) - 2) * 0.47, y = 0.18 + l * 0.36, tone = [0xdcb964, 0xd3af5b, 0xe0c070][i * 7 % 3];
+        parts.push(K.box(0.9, 0.355, 0.46, tone, x, y, z, { roughness: 1 })); [-0.2, 0.2].forEach(o => parts.push(K.box(0.012, 0.36, 0.465, 0xd8702a, x + o, y, z, { roughness: 0.9 })));
+      }
+      return K.done(...parts);
+    }
+
 // A delivered bulk load (gravel, crushed stone, aggregate): a heap the size its tonnage makes
 function imBulkPileModel(lower) {
       const K = imKit();
@@ -2303,6 +2313,7 @@ function imCrateModel(lower) {
 // Checked in order, before the general rules in items3d.js. Kept away from vehicles' names (they
 // park outside with their own models) and from the specific makers' rules other files add first.
 const IM_RULES = [
+  [/^straw bales\b/, l => imStrawBalesModel(l)],
   [/\b(bulk|load)\b.*\d\s*m³|\d\s*m³ (load|bulk)/, l => imBulkPileModel(l)],
   // things he makes or gets delivered by the line
   [/^roadwork kit|^runway kit|parts crate|^crate of/, l => imCrateModel(l)],

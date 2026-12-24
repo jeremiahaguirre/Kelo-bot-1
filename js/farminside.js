@@ -15,16 +15,18 @@ const FARM_IN = {
 };
 // The barn's one real light, among the drawn lamps (barn_in.glb): over whoever is in there, between the lofts
 const FARM_BARN_LAMP = { colour: 0xffdfb0, y: 4.1, intensity: 95, distance: 30, decay: 1.6, up: 0.5 };
-const farmIn = { group: null, asked: false, lamp: null, k: 0, lens: null, t: 0, shown: null, doors: { n: 0, s: 0, pen0: 0, pen1: 0 } };
+const farmIn = { group: null, asked: false, lamp: null, k: 0, lens: null, t: 0, shown: null, bales: null, balesSig: null, doors: { n: 0, s: 0, pen0: 0, pen1: 0 } };
 
-function farmInFlip() { const S = farmSite(); return S && S.id === 'west' ? -1 : 1; }
-function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(); return { x: r.x + f * x * FARM_U, z: r.z + f * z * FARM_U }; }
+function farmInFlip(key) { return farmTurned(key) ? -1 : 1; }
+function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(key); return { x: r.x + f * x * FARM_U, z: r.z + f * z * FARM_U }; }
 // Where a world point is in the barn, in its own metres
-function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInFlip(); out.x = (p.x - r.x) / FARM_U * f; out.z = (p.z - r.z) / FARM_U * f; return out; }
+function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInFlip(key); out.x = (p.x - r.x) / FARM_U * f; out.z = (p.z - r.z) / FARM_U * f; return out; }
 
 // --- The cattle in the barn -------------------------------------------------------------------------------------
 // Stalls 0..11: west and east in turn from the door; x of a cow's middle in her stall, of the cow alley, at the feed
-const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 4.4, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.6, z: -3.6, gate: -1.9 }, calf: { x: 5.6, z: -1.95, gate: -1.9 } };
+const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 3.25, lock0: 10.795, lock: 0.71, bay: 3.75, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.7, z: -5.5, w: 3, d: 2.4, gate: -1.9 }, calf: { x: 7.4, z: -1.95, w: 1.6, d: 2, gate: -1.9 } };
+// (the feed line's openings: five headlocks 0.71 m apart in each 3.75 m bay, stalls.py; she eats at the one nearest her stall, her head through it)
+function farmBarnFeedZ(z) { const B = FARM_BARN; let best = B.lock0; for (let b = 0; b < 2; b++) for (let k = 0; k < 5; k++) { const q = B.lock0 - b * B.bay - k * B.lock; if (Math.abs(q - z) < Math.abs(best - z)) best = q; } return best; }
 const farmBarnStallZ = i => FARM_BARN.z0 - ((i >> 1) + 0.5) * FARM_BARN.pitch;
 function farmBarnSlot(s, a = s.ref) {
       const herd = farm2State().herd, me = herd.indexOf(a), calf = Boolean(a && a.calf);
@@ -33,7 +35,7 @@ function farmBarnSlot(s, a = s.ref) {
       if (!calf && n < 12) return { side: n % 2 ? 1 : -1, z: farmBarnStallZ(n), n };
       // (calves in the calf pen, a grown one past the twelve in the calving pen: each a spot of its own there)
       const P = calf ? FARM_BARN.calf : FARM_BARN.pen, k = calf ? n : n - 12;
-      return { side: calf ? 1 : -1, pen: true, x: P.x + ((k * 0.62) % 1 - 0.5) * 3, z: P.z + ((k * 0.38 + 0.5) % 1 - 0.5) * (calf ? 1.4 : 4.4), n };
+      return { side: calf ? 1 : -1, pen: true, x: P.x + ((k * 0.62) % 1 - 0.5) * P.w, z: P.z + ((k * 0.38 + 0.5) % 1 - 0.5) * P.d, n };   // (clear of the gate's swing, 3.4 m into the pen)
     }
 const farmBarnPt = (x, z, back) => { const p = farmInAt('barn', x, z); if (back) p.back = true; return p; };
 // What is under her feet in the barn: the slab, up over the curb onto a stall's bed, the straw of the pens (null: outside it, or the drawn stand-in)
@@ -50,39 +52,150 @@ function farmBarnIn(s) {
       if (q.pen) s.path.push(farmBarnPt(0, B.pen.gate), farmBarnPt(a * 3.4, B.pen.gate), farmBarnPt(a * q.x, q.z));
       else s.path.push(farmBarnPt(a * B.alley, B.in), farmBarnPt(a * B.alley, q.z), farmBarnPt(a * B.stall, q.z));
     }
+// Her way from where she is now to another area: out of her stall first. Sent on while still under way, she goes by what is left of the way she was on
+// (she set off straight for the new one from inside the barn, through its wall)
+function farmBarnWay(s, area) {
+      const under = s.path.length > s.pi, inside = farmBarnInside(s), trip = s.barnTrip, was = s.area, at = s.stall;
+      s.barnTrip = was === 'barn' || (trip && under);
+      if (!under || (was !== 'barn' && !trip)) return farmBarnOut(s).concat(farm2RouteBetween(was, area));
+      if (inside && was === 'barn' && at) return farmBarnOut(s).concat(area === 'barn' ? [] : farm2RouteBetween('barn', area));
+      const spoke = farm2Areas().spokes.barn.slice().reverse(), pt = p => ({ x: p.x, z: p.z }), on = area === 'pen' || area === 'barn' ? [] : farm2RouteBetween('pen', area);
+      if (inside && area === 'barn') return [farmBarnPt(0, FARM_BARN.in)];
+      s.stall = null;
+      if (inside) return s.path.slice(s.pi).filter(p => { const q = farmInLocal('barn', p, farmBarnTmp); return Math.abs(q.x) < 9 && Math.abs(q.z) < 15.5; }).concat(spoke.map(pt), on);
+      // Outside: which way she is on, and where on it: from the barn's doors to the pen, or on from there to the pasture or the milk house. Back along it, never across
+      // (turned back halfway to the pasture they went straight for the barn, in at its shut north door)
+      let best = null; const pen = spoke.length - 1;
+      for (const k of ['pasture', 'milk']) {
+        const W = spoke.concat(farm2RouteBetween('pen', k));
+        for (let i = 0; i + 1 < W.length; i++) {
+          const dx = W[i + 1].x - W[i].x, dz = W[i + 1].z - W[i].z, u = Math.max(0, Math.min(1, ((s.x - W[i].x) * dx + (s.z - W[i].z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(W[i].x + dx * u - s.x, W[i].z + dz * u - s.z);
+          if (!best || d < best.d - 1e-6) best = { d, i, W, k };
+        }
+      }
+      const { i, W, k } = best;
+      if (area === 'barn') return W.slice(0, i + 1).reverse().map(pt);
+      if (i < pen) return W.slice(i + 1, pen + 1).map(pt).concat(on);
+      return area === k ? W.slice(i + 1).map(pt) : W.slice(pen, i + 1).reverse().map(pt).concat(on);
+    }
 // And from it back to the door bay ([] anywhere else)
 function farmBarnOut(s) {
       const q = s.area === 'barn' && s.stall, B = FARM_BARN; if (!q) return [];
       s.stall = null;
       if (q.pen) return [farmBarnPt(q.side * 3.4, B.pen.gate), farmBarnPt(0, B.pen.gate), farmBarnPt(0, B.in)];
-      return [farmBarnPt(q.side * B.alley, q.z, !s.feeding), farmBarnPt(q.side * B.alley, B.in), farmBarnPt(0, B.in)];
+      // (from the feed too she backs, her head out of the headlock, before she turns to the door)
+      return [s.feeding ? farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true) : farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.alley, B.in), farmBarnPt(0, B.in)];
     }
+// One after another: on the way in and out she waits for the one before her (they went as one heap, each through the others), and in her stall for those nearer the door on her side to be out of the alley. true: she stands and waits
+const FARM_BARN_GAP = 0.45, farmBarnTmp = { x: 0, z: 0 };
+function farmBarnWalks(s) { return s.path.length > s.pi && (s.area === 'barn' || s.barnTrip); }
+function farmBarnInside(s) { const p = farmInLocal('barn', s, farmBarnTmp); return Math.abs(p.x) < 9 && Math.abs(p.z) < 15.5; }
+// Is any of o's body close before s, the way she goes (her head and her shoulder against five places along o)
+function farmBarnBefore(s, o) {
+      const U = FARM_U, wp = s.path[s.pi], way = wp && wp.back ? -1 : 1, c = Math.cos(s.h) * way, n = -Math.sin(s.h) * way, L = U * s.sc, oc = Math.cos(o.h), on = -Math.sin(o.h), K = U * o.sc;
+      const room = (FARM2_BREEDS[s.kind].body[2] * s.sc + FARM2_BREEDS[o.kind].body[2] * o.sc + FARM_BARN_GAP) * U;
+      for (const k of [0.95, 0.45]) for (const q of [-0.85, -0.4, 0, 0.45, 0.95]) { const dx = o.x + oc * K * q - s.x - c * L * k, dz = o.z + on * K * q - s.z - n * L * k; if (dx * dx + dz * dz < room * room && (o.x + oc * K * q - s.x) * c + (o.z + on * K * q - s.z) * n > 0.3 * L) return true; }
+      return false;
+    }
+function farmBarnHold(s) {
+      s.holdFor = null;
+      if (!farmBarnWalks(s) || !farm2V.big) return false;
+      const wp = s.path[s.pi], in0 = farmBarnInside(s), z0 = farmBarnTmp.z, side = Math.sign(farmBarnTmp.x), x0 = Math.abs(farmBarnTmp.x), out = wp.back && s.area !== 'barn';
+      for (const o of farm2V.big) {
+        if (o === s || o.dead || o.boarded) continue;
+        const walks = farmBarnWalks(o), in1 = farmBarnInside(o), oz = farmBarnTmp.z, os = Math.sign(farmBarnTmp.x);
+        if (!walks && !(in0 && in1 && o.feeding)) continue;   // (one in her own place is in nobody's way, one at the feed stands across the alley)
+        // (still in her stall, about to back out: the ones nearer the door on her side first)
+        const first = out && walks && in1 && os === side && oz > z0 + 0.3 && oz < z0 + 4;
+        // (the two alleys come together inside the door: one side at a time over the bay, whoever is in it first)
+        const bay = s.area !== 'barn' && in0 && in1 && walks && side !== os && z0 > 11.6 && oz > 11.6 && x0 > 3 && (Math.abs(farmBarnTmp.x) < 3 || String(o.id) < String(s.id));
+        // (each before the other, as two that meet at the door bay: the one with the lower number)
+        if (!first && !bay && !(farmBarnBefore(s, o) && !(walks && farmBarnBefore(o, s) && String(s.id) < String(o.id)))) continue;
+        // (never round in a ring, each for the next)
+        let q = o, ring = false; for (let i = 0; q && i < 40; i++) { if (q === s) { ring = true; break; } q = q.holdFor; }
+        if (ring) continue;
+        s.holdFor = o; return true;
+      }
+      return false;
+    }
+// Somebody on her side of the barn is on her feet: the alley is one cow wide
+function farmBarnAlleyFree(s) { const q = s.stall; return !farm2V.big || !farm2V.big.some(o => o !== s && !o.dead && ((o.feeding && o.stall && o.stall.side === q.side) || (farmBarnWalks(o) && (!o.stall || o.stall.side === q.side)))); }
 // There already as the game starts: standing in it, head to the wall
 function farmBarnPut(s, a) {
       const q = s.stall = farmBarnSlot(s, a), p = farmInAt('barn', q.side * (q.pen ? q.x : FARM_BARN.stall), q.z);
       s.x = p.x; s.z = p.z; s.tx = p.x; s.tz = p.z; s.path.length = 0; s.pi = 0; s.mode = 'stand'; s.feeding = false;
-      if (!q.pen) s.h = q.side * farmInFlip() > 0 ? 0 : Math.PI;
+      if (!q.pen) s.h = q.side * farmInFlip('barn') > 0 ? 0 : Math.PI;
     }
 // What she does next in the barn: lies or stands in her stall, now and then out to the feed and back (true: she is seen to)
 function farmBarnNext(s, night) {
       const q = s.stall, B = FARM_BARN;
       if (!q) { if (s.ref) farmBarnPut(s, s.ref); return true; }
       if (q.pen) { s.mode = Math.random() < (night ? 0.7 : 0.35) ? 'lie' : 'graze'; s.t = 20 + Math.random() * 40; return true; }
-      if (s.feeding) { s.path = [farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
-      else if (Math.random() < (night ? 0.12 : 0.4)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
+      if (s.feeding) { s.path = [farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true), farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
+      else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
       else { s.mode = Math.random() < (night ? 0.8 : 0.5) ? 'lie' : 'stand'; s.t = 25 + Math.random() * 50; }
       return true;
     }
+
+// --- His hay and straw --------------------------------------------------------------------------------------------------
+// Small squares, 90 x 46 x 36 cm, as many as he has: the hay up in the loft, the straw for bedding on pallets in the north bay and what is over in the
+// loft. Rows from the north wall on, each row up to its full height before the next one is begun
+const FARM_BALES = {
+  hay: [{ x: -8, z: -14.4, nx: 5, nz: 18, ny: 5, y: 3.456 }, { x: 3.9, z: -14.4, nx: 5, nz: 12, ny: 5, y: 3.456 }],
+  straw: [{ x: -8.72, z: -14.35, nx: 4, nz: 8, ny: 6, y: 0.291 }, { x: -7.6, z: 3.2, nx: 4, nz: 8, ny: 5, y: 3.456 }],
+  strawM3: 0.149   // (m3 a bale: the store counts bedding in m3)
+};
+function farmBaleStock() { const X = farm2State(); return { hay: Math.max(0, Math.floor(X.hay.square || 0)), straw: Math.max(0, Math.floor(farmStock('bedding') / FARM_BALES.strawM3 + 1e-6)) }; }
+// Where the n bales lie: [x, y (their underside), z, turn], the barn's own metres
+function farmBaleSpots(kind, n) {
+      const out = [];
+      for (const s of FARM_BALES[kind]) for (let b = 0; b < s.nz; b++) for (let l = 0; l < s.ny; l++) for (let a = 0; a < s.nx; a++) {
+        if (out.length >= n) return out;
+        const i = out.length; out.push([s.x + 0.455 + a * 0.91, s.y + l * 0.355, s.z + 0.235 + b * 0.47, Math.sin(i * 12.9) * 0.02 + (i % 2) * Math.PI]);
+      }
+      return out;
+    }
+function farmBalesBuild(sc) {
+      const I = farmIn, n = farmBaleStock(), sig = n.hay + '|' + n.straw; if (!I.group || I.balesSig === sig) return;
+      const G = I.bales || (I.bales = {}); I.balesSig = sig;
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(FARM_U, FARM_U, FARM_U), up = new THREE.Vector3(0, 1, 0);
+      for (const kind of ['hay', 'straw']) {
+        const node = sc.children.find(o => o.name === 'stock__' + kind), spots = farmBaleSpots(kind, n[kind]); if (!node) continue;
+        (G[kind] || []).forEach(im => { if (im.parent) im.parent.remove(im); im.dispose(); }); G[kind] = [];
+        if (!spots.length) continue;
+        node.traverse(o => {
+          if (!o.isMesh) return;
+          const im = new THREE.InstancedMesh(o.geometry, farmGlbMat(o.material), spots.length); im.name = 'farmBales:' + kind; im.receiveShadow = true;
+          spots.forEach(([x, y, z, turn], i) => { m.compose(p.set(x * FARM_U, y * FARM_U, z * FARM_U), q.setFromAxisAngle(up, turn), s).multiply(o.matrixWorld); im.setMatrixAt(i, m); });
+          im.computeBoundingSphere(); I.group.add(im); G[kind].push(im);
+        });
+      }
+    }
+
+// The finished barn's timber frame, loft and inner boards: a group of their own, drawn with the inside only (from the yard they were half its triangles,
+// and all of them drawn again for the shadows, behind closed walls)
+function farmInSplit(g) {
+      if (!g.userData.glb || g.userData.inner) return;
+      const inner = new THREE.Group(); inner.name = 'farmInside:frame'; inner.userData.inner = true;
+      g.children.slice().forEach(o => { if (o.isMesh && (/^(frame__|walls__a_girts)/.test(o.userData.piece || '') || (/^walls__/.test(o.userData.piece || '') && o.userData.boards))) { delete o.userData.piece; delete o.userData.glb; delete o.userData.boards; delete o.userData.shade; inner.add(o); } });
+      g.traverse(o => { if (o.isMesh && o.userData.shade) { farmInShade.add(o.material); delete o.userData.shade; } });
+      farmJoin(inner); g.add(inner); g.userData.inner = inner;
+    }
+// The walls, the roof and the door leaves throw the barn's shadow; hinges, tracks, trim, panes and the frame inside threw theirs into it, each one more draw
+const farmInShade = new Set();
+function farmInShadows(g) { if (g.userData.inner) g.traverse(o => { if (o.isMesh) { o.castShadow = farmInShade.has(o.material); o.userData.castLocked = true; } }); }
+// Shown or not; hidden it is still in his way (js/solid.js)
+function farmInShow(o, on) { if (o && (o.visible !== on || o.userData.solidKept === on)) { o.visible = on; o.userData.solidKept = !on; } }
 
 // --- Drawn only when it can be seen ---------------------------------------------------------------------------------
 function farmInBuild() {
       const b = farmState().buildings.barn, shell = farmBuildingMeshes.barn;
       if (!shell || !shell.userData.glb || !b || b.stage !== 'done') { if (farmIn.group) { if (farmIn.group.parent) farmIn.group.parent.remove(farmIn.group); farmIn.group = null; } return; }
-      if (farmIn.group && farmIn.group.parent === farmGroup) return;
       const sc = farmGlbLoad('barnIn'); if (!sc) return;
+      if (farmIn.group && farmIn.group.parent === farmGroup) { if (farmIn.group.visible) farmBalesBuild(sc); return; }
       const g = farmBuildingFromGlb('barnIn', sc); g.name = 'farmInside:barn'; g.position.copy(shell.position); g.rotation.copy(shell.rotation);
       g.traverse(o => { if (o.isMesh) { delete o.userData.piece; delete o.userData.glb; o.castShadow = false; if (/^own\.lens/.test(o.material.name)) { farmIn.lens = o.material; o.material.emissive.setHex(0xffe2b0); } } });
-      delete g.userData.stages; farmJoin(g); farmGroup.add(g); farmIn.group = g;
+      delete g.userData.stages; farmJoin(g); farmGroup.add(g); farmIn.group = g; farmIn.balesSig = null; farmBalesBuild(sc);
     }
 const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, pen1: false } };
 function farmInsideFrame(now) {
@@ -97,7 +210,7 @@ function farmInsideFrame(now) {
       const ask = (x, z) => { const D = FARM_IN.doorAt; if (Math.abs(x) < 3 && Math.abs(z - 15) < D) near.s = true; if (Math.abs(x) < 3 && Math.abs(z + 15) < D) near.n = true; };
       if (low && out < 6) ask(L.x, L.z);
       if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 16) ask(L.x, L.z); }
-      if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (Math.abs(L.z + 1.9) < 2.6 && Math.abs(L.x) < 6.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
+      if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (L.z > -4.6 && L.z < 0.7 && Math.abs(L.x) < 7.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};
       for (const k of ['n', 's']) {
@@ -110,8 +223,8 @@ function farmInsideFrame(now) {
         const a = -s * D[k] * FARM_IN.swing, hx = s * 2.55 * FARM_U, hz = -0.12 * FARM_U, c = Math.cos(a), n = Math.sin(a); pens[k].rotation.y = a; pens[k].position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz));
       }
       const show = out < (open ? FARM_IN.seeOpen : FARM_IN.see);
-      if (I.group && I.group.visible !== show) I.group.visible = show;
-      if (st && st.userData.glb && st.visible !== show && (farmState().buildings.stalls || {}).stage === 'done') st.visible = show;
+      farmInShow(I.group, show); farmInShow(shell.userData.inner, show);
+      if (st && st.userData.glb && (farmState().buildings.stalls || {}).stage === 'done') farmInShow(st, show);
       // the lamps: on while somebody is in there, and from dusk while the doors are open or he is by
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = Boolean(I.group) && (inside || (show && (open || dark > 0.25)));
       if (!I.lamp) {

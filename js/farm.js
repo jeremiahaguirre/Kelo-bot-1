@@ -751,14 +751,14 @@ function farmRenderBuildings() {
           g.position.set(r.x, FARM_BUILDINGS[key].inside ? getAnalyticalGroundHeight(r.x, r.z) + 0.15 : getAnalyticalGroundHeight(r.x, r.z), r.z);
           // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
           // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
-          if (farmSite().id === 'west' && key !== 'dryer' && key !== 'shed') g.rotation.y = Math.PI;
+          if (farmTurned(key)) g.rotation.y = Math.PI;
           if (key === 'dryer') { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: 1.2 })); fl.position.set(3.15 * FARM_U, 1.6 * FARM_U, 2.6 * FARM_U); /* at the burner's fan (farmBuildingModel) */ fl.visible = false; g.add(fl); g.userData.flame = fl; }
           g.name = 'farmBuilding:' + key;
           farmGroup.add(g);
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn') farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
       });
       farmBuildingObstacles();
     }
@@ -767,6 +767,9 @@ let farmObstacleList = [];
 // A building's colliders from its model's solid pieces, in the world (the model as shown, or a drawn one measured
 // once if it isn't built in the scene); null for a building whose model has no solid pieces
 const farmColliderCache = {};
+// Turned round on the west site, which mirrors left and right only: not those whose way in is on the south side there too
+// (the barn's herd came in at its north door and walked down the feed alley, through its hay and each other)
+function farmTurned(key) { const S = farmSite(); return Boolean(S) && S.id === 'west' && !['dryer', 'shed', 'barn', 'stalls'].includes(key); }
 function farmBuildingColliders(key) {
       if (typeof FARM_GLB_FILES === 'undefined' || !FARM_GLB_FILES[key]) return null;
       const shown = farmBuildingMeshes[key];
@@ -776,7 +779,7 @@ function farmBuildingColliders(key) {
         local = farmColliderCache[key];
       }
       if (!local || !local.length) return null;
-      const r = farmBuildingRect(key), flip = farmSite().id === 'west' && key !== 'dryer' ? -1 : 1;
+      const r = farmBuildingRect(key), flip = farmTurned(key) ? -1 : 1;
       return local.map(c => c.r != null ? { x: r.x + flip * c.x, z: r.z + flip * c.z, r: c.r, farm: true, piece: key + ':' + c.piece }
         : { x: r.x + flip * c.x, z: r.z + flip * c.z, hw: c.hw, hd: c.hd, farm: true, piece: key + ':' + c.piece });
     }

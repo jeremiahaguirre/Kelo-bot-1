@@ -217,6 +217,20 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       return JSON.stringify(most); })()`));
     assert.ok(r[0] < 16 && r[1] < 16, 'cm in a frame, left and right: ' + r.map(x => x.toFixed(1)));
   });
+  // (one arm hung beside him all the way up the big tractor, and the other had no rail at the lowest steps nor on the way down below the second)
+  for (const who of [1, 0]) it('tractor4wd' + (who ? ' (adult)' : ' (classic)') + ': on its steps a hand is on a rail all the way up and down, on the lower steps both', { skip: cabSkip('tractor4wd') }, () => {
+    const r = JSON.parse(runInCtx(setup('?keloadult=' + who, 'tractor4wd'), `(() => {
+      const start = rideAll(), C = keloCabOf(truckM), bars = [C.bar, C.bar2].map(b => b.map(W)), y0 = start.y, mid = { x: 20, z: -10 };
+      state.riding = null; globalThis.vehClimb = { dir: 'out', from: mid, to: { x: start.x, z: start.z } };
+      for (let i = 0; i < 520; i++) { const u = keloCab.out ? keloCab.out.u : i > 60 ? 1 : 0, k = u * u * (3 - 2 * u);
+        state.botPos = { x: mid.x + (start.x - mid.x) * k, z: mid.z + (start.z - mid.z) * k }; keloGroup.position.set(state.botPos.x, 0, state.botPos.z); frame('out'); }
+      const off = (p, [a, b]) => { const P = new THREE.Vector3().fromArray(p), d = b.clone().sub(a), t = Math.max(0, Math.min(1, P.clone().sub(a).dot(d) / d.lengthSq())); return P.distanceTo(a.clone().addScaledVector(d, t)) / PU * 100; };
+      const res = {}; for (const tag of ['in', 'out']) { const on = REC.filter(f => f.tag === tag && f.root[1] - y0 > 0.4 * PU && (tag === 'in' ? f.u < 0.6 : f.u > 0.47))   /* (in the seat his feet's place is as low) */, h = on.map(f => [off(f.j.rHand, bars[0]), off(f.j.lHand, bars[1])]);
+        res[tag] = { n: on.length, worst: Math.max(...h.map(q => Math.min(...q))), both: on.filter((f, i) => f.root[1] - y0 < 1.0 * PU && Math.max(...h[i]) < 20).length / on.filter(f => f.root[1] - y0 < 1.0 * PU).length }; }
+      return JSON.stringify(res); })()`));
+    console.log('RAILS ' + who + ' ' + JSON.stringify(r));
+    for (const w of ['in', 'out']) { assert.ok(r[w].n > 20 && r[w].worst < 20, w + ', cm from the nearer rail at the worst: ' + JSON.stringify(r[w])); if (who) assert.ok(r[w].both > 0.7, w + ', both hands low down: ' + JSON.stringify(r[w])); }
+  });
   // (BUG-142: 45 cm off the dump truck's bar, 70 off the dozer's, 34 off the combine's. He holds a bar only where his arm
   // reaches it. The body he starts with has arms a third shorter than the adult's)
   const holds = (climb, file) => {

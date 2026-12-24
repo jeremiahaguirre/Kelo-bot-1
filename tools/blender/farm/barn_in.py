@@ -3,9 +3,9 @@ steel = M('steel', 'tool', 0xa8b0bb, .9, .35); ash = M('oak', 'handle', 0xb98d57
 black = M('rubber', 'black', 0x1d1f22); grey = M('paint', 'grey', 0x8d9499, .2, .5); lens = M('own', 'lens', 0xfff3da, 0, .6, emit=0xffe2b0, emit_strength=0.0); alu = M('aluminium' if False else 'galvanised', 'conduit', 0xc4cacd, .8, .4)
 redp = M('paint', 'red', 0xb3261e); green = M('paint', 'green', 0x3f6b45); blue = M('plastic', 'blue', 0x2c5c94); whitep = M('plastic', 'white', 0xe9e7df); rope = M('rope', 'manila', 0xc2a470); kraft = M('kraft', 'sack', 0xc9ab7c); yellow = M('plastic', 'yellow', 0xe0a92a)
 i_ = 'fit__in'
-# ladder to the loft, against its south edge between the rails, 4.1..4.9
-for x in (4.24, 4.76): beam(i_, timber, (x, Y(0), 11.98), (x, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
-for k in range(1, 12): t = k * .29 / (LOFT + 1.05); pipe(i_, ash, [(4.23, Y(k * .29), 11.98 - .58 * t), (4.77, Y(k * .29), 11.98 - .58 * t)], .019, 8)
+# ladder to the loft, against its south edge between the rails, 2.7..3.5, by the middle post (at 4.5 it stood in the mouth of the cow alley: they walked through it)
+for x in (2.84, 3.36): beam(i_, timber, (x, Y(0), 11.98), (x, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
+for k in range(1, 12): t = k * .29 / (LOFT + 1.05); pipe(i_, ash, [(2.83, Y(k * .29), 11.98 - .58 * t), (3.37, Y(k * .29), 11.98 - .58 * t)], .019, 8)
 
 def lamp(x, y, z, drop=0):  # a vapour-tight barn lamp: cast cap, glass jar, wire guard; hangs under y
     if drop: pipe(i_, alu, [(x, y, z), (x, y - drop, z)], .011, 6)
@@ -97,24 +97,12 @@ for l in range(5):
         for sx in (0, 1): lathe(i_, kraft, [(.0, -.4), (.05, -.405), (.075, -.36), (.082, 0), (.075, .36), (.05, .405), (0, .4)], (cx - .11 + sx * .22, Y(.193 + l * .128), cz), 10, 'z', True, rotm((math.pi / 2, 0, 0)) @ Matrix.Diagonal((1.55, 1, .8)))
 lathe(i_, blue, [(0, 0), (.27, 0), (.29, .05), (.28, .3), (.295, .32), (.28, .34), (.28, .62), (.29, .86), (.27, .9), (0, .9)], (6.55, Y(0), 14.45), 22); torus(i_, plate, (6.55, Y(.87), 14.45), .285, .012, 'y', 22, 5)
 for k in range(3): box(i_, (redp, whitep, blue)[k], (.22, .24, .22), (5.85, Y(.12), 14.6 - k * .27), (0, .1 * k, 0))
-# --- straw for bedding: under the loft in the two north bays on the west, small squares laid in bond on pallets
-def stack(x0, z0, nx, nz, ny, m, y, miss=0, seed=0):
-    r = random.Random(seed)
-    for l in range(ny):
-        for a in range(nx):
-            for b in range(nz):
-                if l == ny - 1 and r.random() < miss: continue
-                if l < ny - 2 and (0 < a < nx - 1 or (a == 0) == (x0 < 0)) and 0 < b < nz - 1: continue   # (nobody sees it: in the heart of the stack, or against the wall)
-                bale(i_, m, twine, (x0 + .455 + a * .91, Y(y + .18 + l * .355), z0 + .235 + b * .47), turn=r.uniform(-.02, .02))
+# --- one bale of hay and one of straw: the game lays out as many as he has (js/farminside.js FARM_BALES), in the loft and on these pallets in the north bay
+for n, m in (('stock__hay', hay), ('stock__straw', straw)): bale(n, m, twine, (0, .18, 0))
 for k in range(6): box(i_, raw, (3.7, .02, .12), (-6.9, Y(.12), -14.3 + k * .74)); 
 for x in (-8.5, -7.4, -6.3, -5.3): box(i_, raw2, (.09, .1, 4.0), (x, Y(.06), -12.45))
-stack(-8.72, -14.35, 4, 8, 6, straw, .135, .5, 3)
 litter(i_, straw, -5.3, -3.6, -14.3, -10.2, Y(.002), .05, .25, 9, 90)
-bale(i_, straw, twine, (-4.4, Y(.18), -11.0), turn=.5)
-# --- the loft: hay in small squares both sides, a loose heap by the gap it goes down through, a fork standing in it
-stack(-8.0, -14.4, 5, 18, 5, hay, LOFT, .35, 11)
-stack(3.9, -14.4, 5, 12, 4, hay, LOFT, .45, 12)
-stack(-7.6, 3.2, 4, 8, 3, straw, LOFT, .4, 13)
+# --- the loft: a loose heap of hay by the gap it goes down through, a fork standing in it
 for x0, x1 in ((-5.4, -2.7), (2.7, 5.6)): litter(i_, hay, x0, x1, -1.7, 1.3, Y(LOFT + .002), .55 if x0 < 0 else .3, .24, int(x1 * 10), 160)
 pipe(i_, ash, [(-4.0, Y(LOFT + .45), .1), (-4.35, Y(LOFT + 1.65), .35)], .0165, 8); [pipe(i_, steel, [(-4.0 + d, Y(LOFT + .47), .1), (-3.92 + d, Y(LOFT + .15), .02)], .005, 5) for d in (-.08, 0, .08)]
 # --- the hay track under the ridge with its trolley, fork and rope, as every hay barn had

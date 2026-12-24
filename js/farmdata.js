@@ -580,7 +580,7 @@ Object.assign(FARM_SUPPLIES, {
   premix: { label: 'layer premix', ask: 'Layer protein premix 36% (25 kg bag)', unit: 'kg', per: 25, stage2: true },
   oyster: { label: 'oyster shell', ask: 'Oyster shell grit (25 kg bag)', unit: 'kg', per: 25, stage2: true },
   vetkit: { label: 'vet supplies', ask: 'Livestock vet kit: thermometer, calving chains, iodine, electrolytes, syringes', unit: 'kits', per: 1, stage2: true },
-  bedding: { label: 'bedding', ask: 'Wood-shaving bedding (bulk, 10 m³)', unit: 'm³', per: 10, stage2: true },
+  bedding: { label: 'bedding', ask: 'Straw bales for bedding (10 m³ load)', unit: 'm³', per: 10, stage2: true },
   cartons: { label: 'egg cartons', ask: 'Egg cartons, dozen size (case of 200)', unit: '', per: 200, stage2: true },
   bottles: { label: 'milk bottles', ask: 'Glass milk bottles 1 L with caps (case of 120)', unit: '', per: 120, stage2: true },
   boxes: { label: 'produce boxes and bags', ask: 'Produce boxes, mesh bags and clamshells (mixed case of 300)', unit: '', per: 300, stage2: true },

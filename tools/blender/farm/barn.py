@@ -66,7 +66,7 @@ for s in (-1, 1):
         for y in (.55, 1.07): beam(lf, timber, (s * 2.56, Y(LOFT + y), z0), (s * 2.56, Y(LOFT + y), z1), .038, .09)
         n = round((z1 - z0) / 1.85)
         for i in range(n + 1): box(lf, timber, (.09, 1.1, .09), (s * 2.62, Y(LOFT + .55), z0 + (z1 - z0) * i / n))
-    for x0, x1 in (((2.56, 8.7),) if s < 0 else ((2.56, 4.1), (4.9, 8.7))):
+    for x0, x1 in (((2.56, 8.7),) if s < 0 else ((3.5, 8.7),)):
         for y in (.55, 1.07): beam(lf, timber, (s * x0, Y(LOFT + y), 11.26), (s * x1, Y(LOFT + y), 11.26), .038, .09)
         for x in (x0 + .04, (x0 + x1) / 2, x1 - .04): box(lf, timber, (.09, 1.1, .09), (s * x, Y(LOFT + .55), 11.2))
 

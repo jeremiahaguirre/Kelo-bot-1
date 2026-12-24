@@ -94,7 +94,7 @@ function farmTractorModel(big = false) {
         const hitch = new THREE.Object3D(); hitch.position.set(D.hitchX * U, D.hitchY * U, 0); b.add(hitch);
         const door = new THREE.Group(); door.position.set(D.door[0] * U, 0, D.door[1] * U); b.add(door);   // (hinged at its back edge: js/boarding.js)
         const seat = { x: -0.5 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-        return miniature(farmJoin(b), { seat, hitch, door, farm: 'bigtractor' });
+        return miniature(farmJoin(b), { seat, hitch, door, doorOpen: 1.6, farm: 'bigtractor' });
       }
       // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a
       // John Deere 6R 155 (MFWD): 2.765 m wheelbase, rear tyres 480/80R42 (1.84 m), about 3.03 m to the cab roof.
@@ -575,6 +575,19 @@ function farmGlbMat(m) {
       if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
       return surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex());   // (the file's colour is linear, the table's is as on screen)
     }
+// The packed files' numbers (tools/blender/farm/inkit.py pack) as plain ones again: the meshes are joined and measured as such
+function farmGlbFloats(root) {
+      root.traverse(o => {
+        const g = o.isMesh && o.geometry, uv = g && g.userData.uv; if (!g) return;
+        for (const k of ['position', 'normal', 'uv']) {
+          const a = g.attributes[k]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) continue;
+          const n = a.itemSize, out = new Float32Array(a.count * n), q = k === 'uv' && uv ? uv : 1;
+          for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i) * q; out[i * n + 1] = a.getY(i) * q; if (n > 2) out[i * n + 2] = a.getZ(i) * q; }
+          g.setAttribute(k, new THREE.BufferAttribute(out, n));
+        }
+      });
+      return root;
+    }
 const farmGlbCache = new Map();   // file -> { scene, failed, promise }
 let farmGlbLoader = null;
 function farmGlbScene(key) { const r = farmGlbCache.get(FARM_GLB_FILES[key]); return r && r.scene; }
@@ -591,7 +604,7 @@ function farmGlbLoad(key, onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = farmGlbFloats(gltf.scene); rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }
@@ -612,7 +625,7 @@ function farmBuildingFromGlb(key, scene) {
           if (!o.isMesh) return;
           const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material));   // (its own copy: joining the finished building disposes it)
           c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U);
-          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true;
+          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true; if (/^pine\.boards/.test(o.material.name)) c.userData.boards = true; if (/^(paintedwood\.(red|leaf)|own\.roof)$/.test(o.material.name)) c.userData.shade = true;
           if (door) { door.add(c); return; }
           stages[m[1]].push(c); g.add(c);
         });

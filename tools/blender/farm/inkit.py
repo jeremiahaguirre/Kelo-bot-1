@@ -143,6 +143,34 @@ def litter(node, m, x0, x1, z0, z1, y, h, step=.22, seed=0, blades=30, blade_m=N
 def bolt(node, m, at, axis='z', r=.018):
     lathe(node, m, [(0, 0), (r, 0), (r, .014), (0, .014)], at, 6, axis, False)
 
+def pack(path):
+    """Smaller on the way to the player: places as 16-bit steps of the mesh's own size (under half a millimetre in a 30 m barn), normals as bytes, texture
+    places as 16-bit steps with their size in extras.uv, short indexes (KHR_mesh_quantization). js/farmmodels.js farmGlbFloats makes them numbers again."""
+    import json, struct
+    import numpy as np
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); D = b[28 + n:]; A, W = J['accessors'], J['bufferViews']; out, views, accs = bytearray(), [], []
+    def raw(i): a = A[i]; v = W[a['bufferView']]; k = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3}[a['type']]; return np.frombuffer(D, {5126: '<f4', 5125: '<u4', 5123: '<u2'}[a['componentType']], a['count'] * k, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k)
+    def acc(x, kind, target, ct, **k):
+        while len(out) % 4: out.append(0)
+        d = x.tobytes(); views.append({'buffer': 0, 'byteOffset': len(out), 'byteLength': len(d), 'target': target, **({'byteStride': x.strides[0]} if target == 34962 else {})}); out.extend(d)
+        accs.append({'bufferView': len(views) - 1, 'componentType': ct, 'count': len(x), 'type': kind, **k}); return len(accs) - 1
+    at = {q['mesh']: q for q in J['nodes'] if 'mesh' in q}
+    for i, m in enumerate(J['meshes']):
+        P = [raw(p['attributes']['POSITION']) for p in m['primitives']]; lo, hi = np.min([p.min(0) for p in P], 0), np.max([p.max(0) for p in P], 0); c, h = (lo + hi) / 2, float(max((hi - lo).max() / 2, 1e-4)); q = at[i]
+        assert not any(k in q for k in ('translation', 'rotation', 'scale', 'matrix')), q
+        q['translation'], q['scale'] = [float(v) for v in c], [h] * 3
+        for p, pos in zip(m['primitives'], P):
+            a = p['attributes']; uv = raw(a['TEXCOORD_0']); uv = uv - np.floor(uv.min(0)); s = float(max(np.abs(uv).max(), 1e-6)) / 32767; I = raw(p['indices']).ravel()
+            X = np.zeros((len(pos), 4), '<i2'); X[:, :3] = np.round((pos - c) / h * 32767); N = np.zeros((len(pos), 4), 'i1'); N[:, :3] = np.round(raw(a['NORMAL']) * 127); T = np.round(uv / s).astype('<i2')
+            short = len(pos) < 65535
+            p['attributes'] = {'POSITION': acc(X, 'VEC3', 34962, 5122, normalized=True, min=[int(v) for v in X[:, :3].min(0)], max=[int(v) for v in X[:, :3].max(0)]), 'NORMAL': acc(N, 'VEC3', 34962, 5120, normalized=True), 'TEXCOORD_0': acc(T, 'VEC2', 34962, 5122)}
+            p['indices'] = acc(I.astype('<u2' if short else '<u4'), 'SCALAR', 34963, 5123 if short else 5125); p['extras'] = {'uv': s}
+    while len(out) % 4: out.append(0)
+    J['accessors'], J['bufferViews'], J['buffers'] = accs, views, [{'byteLength': len(out)}]
+    for k in ('extensionsUsed', 'extensionsRequired'): J[k] = sorted(set(J.get(k, [])) | {'KHR_mesh_quantization'})
+    j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + bytes(out)); print('packed %s: %.0f KB' % (os.path.basename(path), os.path.getsize(path) / 1024))
+
 def save(name):
     nodes = {}
     for (node, m), b in _buf.items():
@@ -153,5 +181,6 @@ def save(name):
         me.polygons.foreach_set('use_smooth', b['s']); me.update()
         o = bpy.data.objects.new(node + '_' + m, me); bpy.context.scene.collection.objects.link(o); o.parent = nodes[node]
     bpy.context.view_layer.update()
-    export(os.path.join(OUT, name + '.glb'))
+    export(os.path.join(OUT, name + '.glb')); pack(os.path.join(OUT, name + '.glb'))
     _buf.clear()
+    for o in list(bpy.context.scene.objects): bpy.data.objects.remove(o)   # (the next file has its own parts only: barn_in.glb had the whole barn in it again, drawn twice)

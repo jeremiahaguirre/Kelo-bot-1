@@ -289,7 +289,7 @@ function cattleMove(r, s, dt, near, M) {
       const turn = dt > 0 ? Math.max(-1, Math.min(1, dh / dt)) : 0; r.bend += (turn * 0.22 - r.bend) * Math.min(1, dt * 2.5); q.bend = r.bend; q.breath = 0.010 * Math.sin(r.t * (s.lie > 0.5 ? 2.6 : 3.0) + r.seed);
       if (!near) { q.neck.a = r.neckA = (TB => cattleMix(cattleMix(TB.stand, TB.stand1, c), cattleMix(TB.graze, TB.graze1, c), s.g))(cattle.tab[K.kind]) + (s.lie > 0.5 ? 0.1 : 0); q.neck.head = cattleHeadFor(r.neckA); q.neck.yaw = 0; return cattlePose(K, q, M); }
       // the head: at the grass, in the feed, to him, or carried
-      const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; { const e = (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7)), m = 1.1 * dt; r.wh += Math.max(-m, Math.min(m, e)); }
+      const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; r.busy = Math.abs(want - r.wh) > 0.04; { const e = (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7)), m = 1.1 * dt; r.wh += Math.max(-m, Math.min(m, e)); }
       const walk = r.st * (0.022 * Math.sin(r.ph * 12.566 + 0.9)), graze = eat > 0.7 ? 1 : 0;
       { const tk = s.area === 'barn' && s.feeding ? 0.24 * s.g : 0; q.tuck = (q.tuck || 0) + (tk - (q.tuck || 0)) * Math.min(1, dt * 1.7); } r.neckA = cattleNeckTo(K, q, r.wh + walk, r.neckA); q.neck.a = r.neckA; q.neck.head = cattleHeadFor(r.neckA, q.tuck) + (graze ? 0.06 * Math.sin(r.t * 5.2) * Math.max(0, Math.sin(r.t * 0.9)) : 0);
       let yaw = graze ? 0.20 * Math.sin(r.t * 0.45 + r.seed) : 0.10 * Math.sin(r.t * 0.17 + r.seed) * (1 - r.st);
@@ -434,8 +434,8 @@ function cattlePut(s, dt, near, T) {
       // (over a step, as the slab's edge at the barn's door, her body goes up or down it as she walks, not in one frame)
       { const go = Math.hypot(s.x - r.x, s.z - r.z), d = s.y - (r.y == null ? s.y : r.y), k = 0.7 * FARM_U * dt; if (!s.boarded && !s.dead && go < 1.5 * FARM_U && Math.abs(d) < 0.8 * FARM_U && Math.abs(d) > k) s.y = r.y + Math.sign(d) * k; r.y = s.y; }
       // (far away, or behind him who looks, she is moved every third or sixth time only, by as much more)
-      cattle.ball.center.set(s.x, s.y + 1, s.z); const every = s.dead && r.fall < 1 ? 1 : !cattle.view.intersectsSphere(cattle.ball) ? 6 : r.lod === 2 ? 3 : r.lod === 1 && lv !== 'low' && s.mode !== 'walk' && !(r.st > 0.02) && (s.lie === 0 || s.lie === 1) ? 2 : 1; r.late = (r.late || 0) + dt;
-      if (!r.M || cattle.tick % every === 0) { cattleMove(r, s, r.late, near, r.M || (r.M = new Float32Array(CATTLE.bones * 12))); r.late = 0; r.wrote = -1; }
+      cattle.ball.center.set(s.x, s.y + 1, s.z); const every = s.dead && r.fall < 1 ? 1 : !cattle.view.intersectsSphere(cattle.ball) ? 6 : r.lod === 2 ? 3 : r.lod === 1 && lv !== 'low' && s.mode !== 'walk' && !r.busy && Math.abs(s.g - r.g) < 0.01 && !(r.st > 0.02) && (s.lie === 0 || s.lie === 1) ? 2 : 1; r.late = (r.late || 0) + dt;
+      if (!r.M || cattle.tick % every === 0) { r.g = s.g; cattleMove(r, s, r.late, near, r.M || (r.M = new Float32Array(CATTLE.bones * 12))); r.late = 0; r.wrote = -1; }
       if (r.wrote !== r.row || cattle.wore[r.row] !== r) { r.wrote = r.row; cattle.wore[r.row] = r; cattle.data.set(r.M, r.row * CATTLE.bones * 12); cattle.dirty = true; }   // (all of them on the same frame, so the bones go to the card only then)
       T.q.setFromAxisAngle(T.up, s.h); const k = FARM_U * s.sc; T.m.compose(T.p.set(s.x, s.y, s.z), T.q, T.s.set(k, k, k));
       if (s.dead) { const e = cattleSs(r.fall, 0, 1), a = e * Math.PI / 2; T.r.makeRotationX(a); const f = r.q.foot[1], mid = (K.rest[CB.chest][1] + K.low) / 2;

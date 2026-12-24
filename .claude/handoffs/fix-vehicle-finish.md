@@ -7,3 +7,8 @@
 ## Tools (fix-vehicle-finish/; paths are this session's scratchpad)
 cabs.cjs (all.sh): the cab pictures; jobs.cjs: a job with every wait over 8 s; cen2.cjs + cmp.py: triangles by object, two builds; seen3.cjs: is the carousel seen, picture with and without.
 At most two software-drawn pages at once here: with four the page does not start in 120 s.
+## Measured at the end
+Affected tests from 020178b plus tests/vehicle-*: 232 files, 2431 tests, 2421 pass, 10 fail: vehicle-holds, vehicle-budget (combine, low-loader) and the maker's-name test; the same ten at 020178b. smoke: 168 models, 0 page errors. build:web ready.
+LA street, Low, 22 h, scripts/perf-same.cjs beside live, four runs each, order swapped: update 3 as it is +2.5, -0.3, +1.1, +1.2 % (mean +1.1); with the carousel's cure +1.3, +0.8, +0.2, +0.9 % (mean +0.8). Triangles 1110k -> 1088k, live 1090k. The 3.3 % did not show here either way, and 0.3 % between the two is within the spread.
+## NOT checked
+Frame time on a real graphics card (all here is software drawn) or a phone; High's street frame time; the still carousel views on High; an old save; full npm test; the paver has no tail lamps in its file; LA's cars and rides (he does not drive them).

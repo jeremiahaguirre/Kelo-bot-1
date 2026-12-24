@@ -189,7 +189,8 @@ function farmCombineModel() {
       load.position.set(-0.7 * U, 3.45 * U, 0); load.scale.y = 0.01; load.visible = false; load.userData.grain = true; b.add(load);
       const front = new THREE.Object3D(); front.position.set(3.4 * U, 0.6 * U, 0); b.add(front);
       const seat = { x: 2.1 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-      return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, farm: 'combine' });
+      const door = new THREE.Group(); door.position.set(2.22 * U, 0, -0.862 * U); b.add(door);   // (hinged at its back edge, over the landing)
+      return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, door, doorOpen: 1.6, boardX: 2.8 * U, farm: 'combine' });
     }
 
 // A farm grain truck: Freightliner M2 106 day cab (106 in = 2.69 m bumper to back of cab, freightliner.com via

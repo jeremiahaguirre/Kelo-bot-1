@@ -224,6 +224,12 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
       if (!findOwnedName(name) && typeof findMuseumPiece === 'function' && findMuseumPiece(name)) return takeOutOfMuseum(name, 'dispose', why, originLabel);
       const item = findOwnedName(name);
       if (!item) return false;
+      // (whoever asks: an animal does not go into a pit, BUG-538)
+      if (livingAnimal(item)) {
+        state.speechBubble = `The ${item.replace(/^(an?|the)\s+/i, '')}? That's a friend, not a thing. I won't throw a living animal away.`;
+        renderAllUI();
+        return false;
+      }
       state.isPracticing = true;
       const plain = item.replace(/^(an?|the)\s+/i, '');
       try {
@@ -316,7 +322,11 @@ async function tipDirtIntoPit(truck, tip3 = null) {
       return load;
     }
 
-function livingAnimal(name) { return typeof itemKindOf === 'function' && (itemKindOf(name) || {}).kind === 'companion'; }
+// (the animal itself, "a tank of glowing jellyfish" too; not a hot dog, a dog bed, a bird box or a rubber duck)
+function livingAnimal(name) {
+      return /\b(goats?|dogs?|cats?|birds?|pigeons?|jellyfish|pets?|pupp(y|ies)|kittens?|chickens?|ducks?|rabbits?|hamsters?|turtles?)( (named|called) .+)?$/i.test(String(name || '').trim())
+        && !/\bhot dogs?\b|\b(toy|plush|stuffed|rubber|wooden|clay|paper|origami|robot|inflatable|garden)\b/i.test(name) && typeof itemKindOf === 'function' && (itemKindOf(name) || {}).kind === 'companion';
+    }
 // Things he'd happily part with: junk from digging, and second copies of the same thing
 function unwantedItem() {
       // (a living animal is nobody's spare copy: a second friendly goat went into the pit, BUG-538)

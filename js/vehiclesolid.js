@@ -646,6 +646,7 @@ function vsStopped(v, hit, traj) {
       const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (state.ridingMode === 'water' && typeof boatHeld === 'function') { if (boatHeld(long)) H.since = now; return; }   // (js/vehicles.js: he backs water)
       if (hit.moving && long < VS_WAIT_MS) return;
+      if (me0 && me0.artic && typeof drvArticHeld === 'function' && drvArticHeld(hit.name || 'something')) { H.since = now; return; }
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
       if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z).toFixed(2), by: hit.name });

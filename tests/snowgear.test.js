@@ -44,3 +44,19 @@ test('before a ride: across his back on a bike, in a pickup\'s bed, else they st
   // everything that boards a vehicle or starts a way indoors asks first
   for (const [f, re] of [['js/vehicles.js', /async function keloWalkUpTo[\s\S]{0,700}snowGearAboard\(v\)/], ['js/trips.js', /async function tripBoard[\s\S]{0,500}keloWalkUpTo\(v\)/], ['js/basements.js', /async function runIndoorTrip[\s\S]{0,900}snowGearOffFirst\(\)/], ['js/workshopbuilding.js', /async function runWorkshopVisit[\s\S]{0,4200}snowGearOffFirst\(\)/], ['js/latrip.js', /snowGearOffFirst\(\)/], ['js/weather.js', /snowGearOffFirst\(\)/]]) assert.match(read(f), re, f);
 });
+test('on a vehicle or on him they are in no vehicle\'s way, standing somewhere they are; and never on a low-loader\'s deck (BUG-545)', () => {
+  const ctx2 = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/seasons.js'], { THREE, location: { protocol: 'https:', href: 'https://localhost/', hostname: 'localhost', pathname: '/', search: '' } }), go = s => runInCtx(ctx2, s);
+  go(`var HOUSE = { x: -9.5, z: -15.2, w: 8.4, d: 6.3, floorY: 0.7 }; inDeepSnow = () => true;`);
+  loadScript(ctx2, 'js/snowgear.js');
+  go(`var keloGroup = new THREE.Group(), keloIkShown = () => true, truck = new THREE.Group(), deck = new THREE.Group(), vehicleMeshes = { v: truck };
+    deck.position.x = -4; const slab = new THREE.Mesh(new THREE.BoxGeometry(12, 0.2, 3)); slab.position.set(-8, 1, 0); deck.add(slab); truck.add(deck); truck.userData.trailer = deck;
+    gearParts.skis = [new THREE.Group(), new THREE.Group()]; state.botPos = { x: -12, z: 4 };`);
+  assert.equal(go(`gearVehBed('skis', { id: 'v' })`), null);
+  assert.ok(go(`truck.userData.trailer = null; gearVehBed('skis', { id: 'v' })`), 'the same bed on a truck of one piece will do');
+  const way = at => go(`state.snowGear = { skis: Object.assign({ veh: 'v', on: { x: -12, y: 1.1, z: 0 }, x: 9, y: 0, z: 9, ry: 0, still: true }, { at: '${at}' }) }; gearFrame(); gearParts.skis.every(o => o.userData.vsVehicle)`);
+  assert.deepEqual(['veh', 'back', 'hands', 'stand', 'ground'].map(way), [true, true, true, false, false]);
+  // an older game's, on the deck: a quarter turn of the trailer about its kingpin takes them round with it
+  way('veh'); go(`truck.userData.trailer = deck; deck.rotation.y = Math.PI / 2; truck.updateMatrixWorld(true); gearFrame()`);
+  const p = JSON.parse(go(`JSON.stringify(gearParts.skis[0].position)`));
+  assert.ok(Math.abs(p.x + 4) < 0.5 && Math.abs(p.z - 8) < 0.3, JSON.stringify(p));
+});

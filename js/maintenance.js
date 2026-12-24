@@ -459,6 +459,9 @@ function maintTowSpot(v, tow, service) {
         const la = typeof laExpansionOn === 'function' && laExpansionOn();
         // (at the street's far end, in the mouth of the way down the hall's east side: the tow truck goes on through there and round behind the
         // hall. Left in the street it stood boxed in at the dead end, and before the bay the machine has to get into)
+        // (a long one goes in by the back door: behind the hall from the west, far from the train and with room before that door for it to line up. Down
+        // the lane beside the railway truck and load, 30 u long, did not get round the corner, BUG-522)
+        if (la && typeof GARAGE_HALL !== 'undefined' && vehicleMeshes[v.id] && drvSize(v, vehicleMeshes[v.id]).len > HALL_LONG) return { x: GARAGE_HALL.x - 20, z: GARAGE_HALL.z - GARAGE_HALL.d / 2 - 28, h: Math.PI / 2, lane: true, name: 'the garage hall' };
         if (la && typeof GARAGE_HALL !== 'undefined') return { x: GARAGE_HALL.x + GARAGE_HALL.w / 2 + 6, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 4, h: Math.PI, clear: true, name: 'the garage hall' };
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
@@ -1089,7 +1092,19 @@ async function maintLiftLeave(P) {
 // While he works at the wheel-lift the arm is out behind the truck: what he walks round is the truck as it is without the
 // arm, the arm itself, and the machine being hooked up (the truck's box measured with the arm out was as wide as the
 // truck all the way to the tyres he has to kneel at)
-let maintLiftHold = null;   // { id, body }
+// A truck while he hooks it up: round its lifted axle only as wide as lets him kneel before the tyres, as wide as it is behind that (all of its width
+// kept him 0.6 u from the first tyre, and no long truck was ever towed in, live too, BUG-522; narrow all along, he ran into its tail on the way to the
+// second). Not a grader, whose blade stands out over its wheels, nor a combine
+const MAINT_LIFT_TRUCK = new Set(['truck', 'mixer', 'graintruck']);
+function maintLiftTruckBoxes(v, tow, rear) {
+      const m = vehicleMeshes[v.id], b = parkBody(v, m), a = v.rotY || 0, P = [0, 1].map(i => maintLiftPlace(tow, v, rear, 'wheel', i)).filter(Boolean).map(p => m.worldToLocal(new THREE.Vector3(p.x, 0, p.z)));
+      const box = (x0, x1, half) => obstacleBox(v.x + Math.cos(a) * (x0 + x1) / 2, v.z - Math.sin(a) * (x0 + x1) / 2, (x1 - x0) / 2, half, { rot: a, towWork: true });
+      const x0 = b.cx - b.len / 2, x1 = b.cx + b.len / 2, wide = b.half || b.wid / 2 || drvSize(v, m).foot;
+      if (!P.length) return [box(x0, x1, wide)];
+      const cut = Math.max(x0 + 0.5, Math.min(x1 - 0.5, P[0].x + (rear ? 1 : -1) * 1.4)), slim = Math.max(0.4, Math.min(wide, ...P.map(p => Math.abs(p.z) - KELO_RADIUS - 0.12)));
+      return rear ? [box(x0, cut, slim), box(cut, x1, wide)] : [box(x0, cut, wide), box(cut, x1, slim)];
+    }
+let maintLiftHold = null;   // { id, body, work }
 if (typeof parkBody === 'function') {
   const maintBaseBody = parkBody;
   parkBody = function (v, m) { return maintLiftHold && v && maintLiftHold.id === v.id ? maintLiftHold.body : maintBaseBody(v, m); };
@@ -1100,12 +1115,13 @@ function maintLiftGround(on, tow, v, rear) {
       if (!on) return;
       const tb = parkBody(tow, vehicleMeshes[tow.id]), vb = parkBody(v, vehicleMeshes[v.id]), a = tow.rotY || 0, b = v.rotY || 0, back = tb.cx - tb.len / 2 - MAINT_LIFT_GAP / 2;
       const heavy = typeof PARK_HEAVY !== 'undefined' && PARK_HEAVY.has(v.kind), L = [obstacleBox(tow.x + Math.cos(a) * back, tow.z - Math.sin(a) * back, MAINT_LIFT_GAP / 2, 0.3, { rot: a, towWork: true })];
-      if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).foot - 0.2), { rot: b, towWork: true }));
+      if (MAINT_LIFT_TRUCK.has(v.kind)) L.push(...maintLiftTruckBoxes(v, tow, rear));
+      else if (!heavy) L.push(obstacleBox(v.x + Math.cos(b) * vb.cx, v.z - Math.sin(b) * vb.cx, vb.len / 2, Math.max(0.4, drvSize(v, vehicleMeshes[v.id]).foot - 0.2), { rot: b, towWork: true }));
       addObstacle(L);
     }
 async function maintLiftTow(v, tow, ...rest) {
       const m = vehicleMeshes[tow.id];
-      if (m && m.traverse) maintLiftHold = { id: tow.id, body: Object.assign({}, parkBody(tow, m)) };
+      if (m && m.traverse) maintLiftHold = { id: tow.id, body: Object.assign({}, parkBody(tow, m)), work: MAINT_LIFT_TRUCK.has(v.kind) ? v.id : null };
       try { return await maintLiftTowRun(v, tow, ...rest); } finally { maintLiftHold = null; maintLiftGround(false); }
     }
 async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = false) {

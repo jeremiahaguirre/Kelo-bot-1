@@ -102,3 +102,13 @@ describe('haul hold: the busy watchdog never frees him in the middle of a dirt h
     assert.equal(r.practicing, false, 'a lock nothing holds is still stale');
   });
 });
+
+describe('the busy watchdog and a drive', () => {
+  it('leaves the flags alone from the walk up to the vehicle on; stale ones it still clears', async () => {
+    const r = await runInCtx(setup(), `(async () => {
+      const tick = async () => { state.isPracticing = true; state.isWalking = false; state.riding = null; _busyStuckSince = Date.now() - 60000; timers.length = 0; scheduleNextOrganicImpulse(); await timers[0](); return state.isPracticing; };
+      vehDriveRunning = 'rig'; const during = await tick(); vehDriveRunning = null; return JSON.stringify([during, await tick()]);
+    })()`);
+    assert.deepEqual(JSON.parse(r), [true, false]);
+  });
+});

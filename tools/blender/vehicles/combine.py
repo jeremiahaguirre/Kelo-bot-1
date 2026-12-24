@@ -123,15 +123,25 @@ for y0, y1 in ((FLOOR-.01, FLOOR+.045), (3.78, 3.86)): loft([[(xf(z)-.014, y0, z
 for s in both():
     box(3.02, 3.09, FLOOR-.01, 3.87, .825, .885, B, .012); box(1.47, 1.56, FLOOR-.01, 3.87, .80, .885, B, .012)
     a, b, z = 1.555, 3.025, .862
-    for x0, x1, y0, y1 in ((a, a+.045, FLOOR+.02, 3.83), (b-.045, b, FLOOR+.02, 3.83), (a+.04, b-.04, 3.785, 3.83), (a+.04, b-.04, FLOOR+.02, FLOOR+.07)): box(x0, x1, y0, y1, z-.014, z+.014, B, 0)
-    box(a+.03, b-.03, FLOOR+.06, 3.80, z-.003, z+.003, 'glass', 0)
-    for y in (2.55, 3.60): cyl((3.03, y-.05, .892), (3.03, y+.05, .892), .012, S, seg=6)
+    if s > 0:      # (the right side's fixed window; the left is the door, a part of its own)
+        for x0, x1, y0, y1 in ((a, a+.045, FLOOR+.02, 3.83), (b-.045, b, FLOOR+.02, 3.83), (a+.04, b-.04, 3.785, 3.83), (a+.04, b-.04, FLOOR+.02, FLOOR+.07)): box(x0, x1, y0, y1, z-.014, z+.014, B, 0)
+        box(a+.03, b-.03, FLOOR+.06, 3.80, z-.003, z+.003, 'glass', 0)
+    if s > 0: [cyl((3.03, y-.05, .892), (3.03, y+.05, .892), .012, S, seg=6) for y in (2.55, 3.60)]
     mirror([(3.06, 3.74, .87), (3.03, 3.72, 1.12), (3.03, 3.56, 1.12)], .17, .34)
     with wall(3.262, 3.915, .30, 'x'): lamp(.17, .075, .05)
     with wall(3.250, 3.915, .58, 'x'): lamp(.17, .075, .05)
     with at(3.13, 3.915, .84, ry=-40):
         with wall(0, 0, 0, 'x'): lamp(.14, .075, .05)
     with wall(1.44, 3.90, .72, '-x'): lamp(.15, .075, .04)
+with at(mirror=True):      # (left: a narrow fixed window behind the door's post)
+    for x0, x1, y0, y1 in ((1.555, 1.60, FLOOR+.02, 3.83), (2.165, 2.212, FLOOR+.02, 3.83), (1.59, 2.18, 3.785, 3.83), (1.59, 2.18, FLOOR+.02, FLOOR+.07)): box(x0, x1, y0, y1, .848, .876, B, 0)
+    box(1.585, 2.18, FLOOR+.06, 3.80, .859, .865, 'glass', 0)
+with on(empty('door', (2.22, 0, -.862))):      # (js/boarding.js swings it open for him, back over the landing: he climbed in and out through the glass, BUG-541)
+    W, lo, hi = 3.022-2.22, FLOOR+.02, 3.83
+    for x0, x1, y0, y1 in ((0, .04, lo, hi), (W-.045, W, lo, hi), (.03, W-.04, hi-.045, hi), (.03, W-.04, lo, lo+.05)): box(x0, x1, y0, y1, -.014, .014, B, 0)
+    box(.03, W-.03, lo+.04, hi-.03, -.003, .003, 'glass', 0)
+    for y in (2.55, 3.60): box(-.012, .010, y-.05, y+.05, -.034, -.012, S, 0)
+    with wall(W-.13, FLOOR+.90, -.015, '-z'): box(-.10, .10, -.035, .035, -.004, .006, B, 0); rail([(-.07, 0, .004), (-.07, 0, .040), (.07, 0, .040), (.07, 0, .004)], .010, S, .012)
 box(1.50, 1.53, FLOOR, 2.95, -.81, .81, 'console_grey', 0); box(1.512, 1.518, 2.94, 3.86, -.81, .81, 'glass', 0); box(1.50, 1.53, 2.93, 2.98, -.81, .81, B, 0)
 RO = [(1.42, -.80), (1.50, -.94), (2.95, -.96), (3.20, -.82), (3.29, -.40), (3.30, 0), (3.29, .40), (3.20, .82), (2.95, .96), (1.50, .94), (1.42, .80)]; mid = lambda k: [(2.36+(x-2.36)*k, z*k) for x, z in RO]
 loft([[(x, y, z) for x, z in mid(k)] for y, k in ((3.845, .97), (3.86, 1.0), (3.95, 1.0), (3.985, .95), (4.0, .75))], P); box(1.58, 3.0, 3.825, 3.848, -.80, .80, 'console_grey', 0)
@@ -139,15 +149,20 @@ rail([(xf(-.1)+.014, 3.80, -.1), (xf(-.1)+.016, 2.95, .20)], .008, B); cyl((xf(.
 lathe([(.045, 0), (.045, .03), (.03, .05), (0, .052)], 'lamp_amber', 'x', 1.37, 3.93, -.62, 10, cap=False); box(1.36, 1.46, 3.90, 3.96, -.66, -.58, B, 0)
 rail([(2.44, 3.14, -.860), (2.44, 3.14, -.90), (2.40, 3.30, -.90), (2.40, 3.30, -.860)], .010, S, .01)
 
-# --- The landing left of the cab, its rails, the ladder down past the tyre
-grating(1.85, 2.66, 2.325, -1.425, -.88, S, 8); box(1.85, 2.66, 2.18, 2.285, -.95, -.88, D, 0); box(1.85, 1.90, 2.20, 2.30, -1.42, -.88, D, 0); box(2.61, 2.66, 2.20, 2.30, -1.42, -.88, D, 0)
-rail([(2.65, 2.32, -1.40), (2.65, 3.25, -1.40), (1.86, 3.25, -1.40), (1.86, 2.32, -1.40)], .020, Y, .08); rail([(2.65, 2.80, -1.40), (1.86, 2.80, -1.40)], .014, Y); rail([(1.86, 3.25, -1.36), (1.86, 3.25, -.90), (1.86, 2.32, -.90)], .018, Y, .06); rail([(1.86, 3.25, -1.40), (1.86, 3.25, -1.34)], .018, Y)
-lx = lambda y: 2.8 - .35*(y-.45)/(FLOOR-.45)
-for z in (-1.10, -1.42): prism([(lx(.45)-.03, .42), (lx(.45)+.03, .42), (lx(2.30)+.03, 2.30), (lx(2.30)-.03, 2.30)], z-.010, z+.010, S, b=0)
-for i in range(6):
-    f = (i+.5)/6; x, y = 2.8 - .35*f, .45 + (FLOOR-.45)*f; box(x-.045, x+.045, y-.022, y+.0125, -1.415, -1.105, S, .003); [box(x-.035+k*.03, x-.025+k*.03, y+.012, y+.017, -1.40, -1.12, B, 0) for k in range(3)]
-    empty('mark_step_%d' % (i+1), (x, y+.0125, -1.26))
-rail([(2.86, 1.25, -1.43), (2.90, 1.30, -1.46), (2.74, 2.55, -1.46), (2.65, 2.75, -1.41)], .015, Y, .05)
+# --- The landing left of the cab, its rails, the steps down before the tyre. They lean in, and the landing ends where they begin: straight under one
+# another he went up through each of them and through the landing's grating, both ways, 2.3 s (BUG-541; the big tractor's way, tractor4wd.py)
+grating(1.85, 2.55, 2.295, -1.42, -.88, S, 7); box(1.85, 2.55, 2.15, 2.255, -.95, -.88, D, 0); box(1.85, 1.90, 2.17, 2.27, -1.42, -.88, D, 0); box(2.50, 2.55, 2.17, 2.27, -1.42, -.88, D, 0)
+rail([(2.13, 2.29, -1.40), (2.13, 3.25, -1.40), (1.86, 3.25, -1.40), (1.86, 3.25, -.90)], .020, Y, .08); rail([(2.13, 2.80, -1.40), (1.86, 2.80, -1.40), (1.86, 2.80, -.90)], .014, Y); cyl((1.86, 2.29, -1.40), (1.86, 3.20, -1.40), .018, Y)      # (it ends where the open door hangs)
+LZ = [-1.74+i*.185 for i in range(5)]; LY = [.47+i*.3825 for i in range(5)]; SX = 2.80
+for y, z in zip(LY, LZ):
+    box(SX-.19, SX+.19, y-.022, y+.0125, z-.09, z+.09, S, .003); [box(SX-.17+k*.15, SX-.13+k*.15, y+.012, y+.017, z-.085, z+.085, B, 0) for k in range(3)]
+for x in (SX-.196, SX+.196):
+    loft([[(x-.006, y, z-.03), (x+.006, y, z-.03), (x+.006, y, z+.03), (x-.006, y, z+.03)] for y, z in ((.43, -1.76), (2.0, -1.0))], D); box(x-.006, x+.006, 1.86, 2.23, -1.01, -.86, D, 0)
+box(SX-.196, SX+.196, 2.21, 2.228, -.90, -.86, D, 0)
+for i in range(5): empty('mark_step_%d' % (i+1), (SX, LY[i]+.0125, LZ[i]-.05))
+RZ = lambda y: -1.766 + (y-1.1)*.45
+rail([(SX+.198, .66, -1.64), (SX+.30, .74, -1.74), (SX+.30, 1.10, RZ(1.10)), (SX+.30, 3.0, RZ(3.0)), (SX+.30, 3.07, -.87)], .018, Y, .06)
+rail([(SX-.198, .66, -1.64), (SX-.23, .74, -1.74), (SX-.23, 1.10, RZ(1.10)), (SX-.23, 2.05, RZ(2.05)), (SX-.23, 2.07, -1.12)], .018, Y, .05); box(2.53, SX-.21, 2.03, 2.23, -1.14, -1.10, D, 0)
 
 # --- The driver's place
 HX, HY, HZ = 2.02, CUSH+.1, 0
@@ -180,7 +195,7 @@ with at(2.90, 3.18, .60, ry=33): box(-.016, .016, -.11, .11, -.145, .145, B, .00
 rail([(2.91, 3.16, .62), (2.98, 3.12, .72), (3.04, 3.12, .83)], .016, B, .04); box(2.98, 3.05, 2.86, 3.04, .74, .84, 'console_grey', .008); box(2.975, 2.982, 2.90, 3.01, .76, .82, 'screen', 0)
 box(2.28, 2.64, CUSH-.10, CUSH-.01, -.80, -.50, 'seat_passenger', .025); box(2.30, 2.62, CUSH-.06, CUSH+.40, -.835, -.785, 'seat_passenger', .02); box(2.36, 2.56, FLOOR, CUSH-.09, -.78, -.60, D, 0)
 box(1.55, 1.75, 3.60, 3.83, -.45, .45, 'console_grey', .012)
-empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.62, FLOOR, 0)); empty('mark_grab_L', (2.25, FLOOR+.95, -1.4)); empty('mark_door_L', (2.4, FLOOR+.9, -.9))
+empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.62, FLOOR, 0)); empty('mark_grab_L', (SX+.30, 2.5, RZ(2.5))); empty('mark_door_L', (2.9, FLOOR+.9, -.9))
 empty('seat', (2.1, CUSH-.3/1.6, 0))
 
 # --- The unloading auger (js/farm.js swings it out about y): turret, elbow, tube with its joints, the rubber spout, a lamp; its cradle on the tank

@@ -1966,6 +1966,8 @@ function scheduleNextOrganicImpulse() {
             || (typeof llRecovering !== 'undefined' && llRecovering)   // (a low-loader recovery, js/lowloader.js)
             || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)   // (a dirt haul, first drive to pit dump)
             || (typeof choreRunning !== 'undefined' && Boolean(choreRunning))   // (a chore, or sitting with his book: js/chores.js, js/reading.js)
+            // (a drive from the walk up to it to the climb out: standing beside the low-loader while its way was planned, the caller's flags went)
+            || (typeof vehDriveRunning !== 'undefined' && Boolean(vehDriveRunning)) || (typeof keloDrivesUnderWay !== 'undefined' && Boolean(keloDrivesUnderWay))
             || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
@@ -3040,6 +3042,8 @@ function runAutonomousLifeTick() {
       }
       // What he was waiting for is at the Post Office: he goes for it, then carries on (js/agenda.js)
       if (typeof agendaMailWaiting === 'function' && typeof pickUpMail === 'function' && agendaMailWaiting() && canTryKey('mail')) { tryKey('mail', () => pickUpMail('What I Was Waiting For Came')); return; }
+      // The first circuit board, once all six machines stand (js/electronicscrate.js)
+      if (typeof lineBoardStep === 'function' && canTryKey('firstboard')) { const step = lineBoardStep(); if (step) { tryKey('firstboard', step); return; } }
       // Focus: the next step of the task he committed to comes before any whim (js/agenda.js)
       if (typeof agendaLifeTick === 'function' && agendaLifeTick()) return;
       // A painting a visitor asked for (or he planned) whose supplies have now arrived (js/paintstudio.js)

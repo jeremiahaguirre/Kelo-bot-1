@@ -1,0 +1,12 @@
+const h=require('./hall.cjs').fb; let s=h.play.toString().replace('async ({ step, arg, wait, free, own })','async ({ step, arg, wait, free, own, S })').replace('window.__cut=6000','window.__cut=30000');
+s=s.replace(" await step('hall '+arg.svc",` const OUT=[]; const gs=garageStep; garageStep=async function(ctx,point,title){ garageStep=gs;
+  const G=ctx.site.group.position, m=vehicleMeshes[v.id], P=new THREE.Vector3(), Q=new THREE.Vector3();
+  const pick=dy=>{ const b=new THREE.Box3().setFromObject(m); let best=null; const kz=keloGroup.position.z; for(const up of GARAGE_SIDE_LOOKS){ const o=new THREE.Vector3(keloGroup.position.x,b.min.y+dy+up,kz); const to=new THREE.Vector3(m.position.x,o.y,THREE.MathUtils.clamp(kz,b.min.z+.5,b.max.z-.5)); const q=new THREE.Raycaster(o,to.sub(o).normalize(),0,4).intersectObject(m,true).find(h=>h.object.visible); if(q&&(!best||q.point.x<best.x-.02)) best={x:q.point.x,y:q.point.y,z:q.point.z,up}; } return best; };
+  for(const z of [-130.7,-130.2,-131.6,-129.6]) for(const g of [0.4,0.5,0.6,0.7,0.8,0.9]){ indoorTrip.path=null; indoorTrip.pose=null; indoorTrip.crouchTarget=0; indoorTrip.pos.x=99.4; indoorTrip.pos.z=z; indoorTrip.rotY=Math.PI/2; await wait(500); const p=pick(0.75); if(!p){ OUT.push([z,g,'none'].join()); continue; } indoorTrip.pos.x=p.x-g; solid.inOf=null; await wait(300);
+   const pose=()=>reachPose(p.y-indoorTrip.pos.y,Math.hypot(p.x-indoorTrip.pos.x,p.z-indoorTrip.pos.z)); indoorTrip.pose=pose; const fr=wshHands(()=>({l:new THREE.Vector3(p.x,p.y,p.z-.13),r:new THREE.Vector3(p.x,p.y,p.z+.13)})); await wait(1400); S.hits.clear(); await wait(400);
+   let cm=0,w=''; for(const q of S.hits.values()) if(q.deep/1.6*100>cm){ cm=q.deep/1.6*100; w=String(q.name||q.what||'').slice(0,20); }
+   keloLeftHand.localToWorld(P.set(0,-KELO_PALM,0)); keloRightHand.localToWorld(Q.set(0,-KELO_PALM,0)); OUT.push([z,g,'x '+p.x.toFixed(2)+' y '+p.y.toFixed(2)+' up '+p.up,'at '+keloGroup.position.x.toFixed(2),'touch '+cm.toFixed(1)+' '+w,'hands '+(P.distanceTo(new THREE.Vector3(p.x,p.y,p.z-.13))/1.6*100).toFixed(0)+'/'+(Q.distanceTo(new THREE.Vector3(p.x,p.y,p.z+.13))/1.6*100).toFixed(0),'crouch '+indoorTrip.crouch.toFixed(2)].join(' ')); fr(); }
+  window.__sweep=1; return false; };
+ step('sweep',async()=>{ while(!window.__sweep) await wait(200); return OUT.join(' ; '); },240000);
+ await step('hall '+arg.svc`);
+module.exports={sweep:{...h,play:{toString:()=>s},game:240}};

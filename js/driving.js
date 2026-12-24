@@ -1561,6 +1561,7 @@ function drvWayRound(p) {
 // it gives up and says so (walkGiveUp) rather than folding or clipping.
 function drvArticStep(m, err, p, dist, dt, me) {
       const S = drvState, now = performance.now(), A = me.artic;
+      drvArticTrail(p, m.heading, me);
       S.rev = false; S.turning = false; S.backoff = null; S.pullOn = null;
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, false) : null;
       let hold = false;
@@ -1580,9 +1581,31 @@ function drvArticStep(m, err, p, dist, dt, me) {
       if (clip) {
         if (!S.clipSince) { S.clipSince = now; drvNote('artic-clip', { at: clip }); }
         hold = true;
-        if (now - S.clipSince > 8000) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
+        if (now - S.clipSince > DRV_ARTIC_HELD_MS && drvArticHeld('clip')) S.clipSince = 0;
+        if (now - S.clipSince > 8000 && S.clipSince) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
       } else S.clipSince = 0;
       return { rev: false, rateCap: m.speed / R, creep: Math.abs(steerErr) > 0.3 && dist > 1.5 ? 0.6 : 0, hold, steerErr };
+    }
+// The low-loader's own tracks, a pose every DRV_TRAIL.STEP: tractor, and where the trailer's axles stood. Held by something that stands there it
+// backs out along them (js/lowloader.js articBackOut): where it has just been there is room, for the trailer too. Before, it only ever went
+// forward: a centimetre in at the garage hall's corner it stood there, planned the same way every second and gave up, for good (BUG-545)
+const DRV_TRAIL = { STEP: 0.3, LONG: 34 }, DRV_ARTIC_HELD_MS = 1500;
+function drvArticTrail(p, h, me) {
+      const S = drvState, m = me.v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[me.v.id] : null, ax = m && m.userData && m.userData.llAxle;
+      if (!ax) return;
+      const T = S.articTrail && S.articTrail.id === me.v.id ? S.articTrail : (S.articTrail = Object.assign([], { id: me.v.id })), l = T[T.length - 1], d = l ? Math.hypot(p.x - l.x, p.z - l.z) : Infinity;
+      if (l && d < DRV_TRAIL.STEP) return;
+      if (l && d > 3) T.length = 0;   // (it was set somewhere else since)
+      T.push({ x: p.x, z: p.z, h, ax: ax.x, az: ax.z });
+      if (T.length > DRV_TRAIL.LONG / DRV_TRAIL.STEP) T.shift();
+    }
+// It can't go on ahead. True when the drive under way (js/vehicles.js driveVehicleRun: articSolo) gets it out of there: every wait of it ends now
+function drvArticHeld(why) {
+      const S = drvState;
+      if (!S.articSolo || S.articSolo !== state.riding) return false;
+      if (!S.articHeld) { S.articHeld = why; drvNote('artic-held', { by: why }); }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z }; currentPathKey = '';
+      return true;
     }
 // How far to steer to keep on a planned curve W { pts: [{ x, z, h }] a unit apart, i }: its bend there, how far the heading is off it and how far
 // the rig stands beside it. (Only aimed at the next point, 8 to 16 u ahead, it left the curve by 2 u and met the Workshop's corner)
@@ -1721,7 +1744,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
         if (will && !was) {
           const now = performance.now();
           drvState.frontStuck = true; drvStuckAt(wx1, wz1);
-          if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
+          if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); drvArticHeld('slope'); }
           return true;
         }
         if (near.length) {

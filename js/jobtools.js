@@ -106,13 +106,17 @@ async function jobToolDown() {
       setCarriedObject(null);
       await keloHandoffSettled();
     }
+let jobToolGoing = null;                    // the one he is on his way to pick up (js/solid.js solidOwn)
 // Walk up to one that lies there and take it. True once it is in his hands.
 async function jobToolPick(laid) {
       const box = new THREE.Box3().setFromObject(laid.obj), c = box.getCenter(new THREE.Vector3()), yaw = laid.obj.userData.hoYaw || 0;
       // (from where he stood to put it down, so it lies across in front of him the way his hands want it)
       const at = laid.obj.userData.hoStand || { x: c.x - Math.sin(yaw) * 0.6, z: c.z - Math.cos(yaw) * 0.6 };
       state.microPose = 'normal';
-      if (!(await choreStand(at.x, at.z, yaw, 0.2)) || !laid.obj.parent) return false;
+      // (what he bends down for does not stand in his way: he steps over it as he does on level ground. On the side of a hole it lay as high
+      // as his body, he stopped 1.1 short of it down there, and at the fourth try it was in his hands from afar, BUG-530)
+      jobToolGoing = laid.obj;
+      try { if (!(await choreStand(at.x, at.z, yaw, 0.2)) || !laid.obj.parent) return false; } finally { jobToolGoing = null; }
       await sleep(150);
       jobLaid.splice(jobLaid.indexOf(laid), 1);
       setCarriedObject(laid.obj, 0, { lies: true });
@@ -158,7 +162,7 @@ async function jobToolFetch(name, also = null) {
       await jobToolDown();
       const loose = state.unstoredItems.find(n => jobSameName(n, name));
       if (loose && !storedItems().some(i => jobSameName(i.name, name))) storePlaceNewCopy(loose);
-      const out = storeCopiesOut().find(c => jobSameName(c.name, name));
+      const out = jobLaidFind(name) ? null : storeCopiesOut().find(c => jobSameName(c.name, name));   // (never a second one of what lies out there, BUG-530)
       if (out) { out.out = false; invalidateStoreCache(); }
       const got = await fetchFromStorehouse(name, { also });
       Object.assign(state, said);
@@ -223,9 +227,13 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
 // The game loaded again in the middle of a job: what he had taken out is in his hands from the start (the same one he puts back
 // first, js/storehouse.js putAwayItems). It was nowhere until he set off with it, and then it was suddenly there.
 function jobHeldAtLoad() {
-      if (carriedObject || state.riding || state.isSleeping || (typeof pushHeld !== 'undefined' && pushHeld) || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
-      if (typeof trolleyToteAtLoad === 'function' && trolleyToteAtLoad()) return true;
-      const c = storeCopiesToPutBack().slice().sort((a, b) => a.slot - b.slot)[0];
+      const rest = storeCopiesToPutBack().slice().sort((a, b) => a.slot - b.slot);
+      // (what else he had out, lying where nobody can see it any more, is on its shelf: it came into his hands out of the air when its turn came, BUG-530)
+      const home = L => { L.forEach(c => { c.out = false; }); if (L.length) invalidateStoreCache(); };
+      if (carriedObject || state.riding || state.isSleeping || (typeof pushHeld !== 'undefined' && pushHeld) || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) { home(rest.filter(c => !jobSameName(c.name, jobToolInHand()))); return false; }
+      if (typeof trolleyToteAtLoad === 'function' && trolleyToteAtLoad()) { home(rest); return true; }
+      const c = rest[0];
+      home(rest.slice(1));
       if (!c) return false;
       setCarriedObject(buildItemModel3D(c.name, { label: false }), 0, { inHand: true });
       return true;

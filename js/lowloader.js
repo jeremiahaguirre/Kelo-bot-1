@@ -473,13 +473,15 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       // goes through it. Over the bridge it may. BUG-502. A tow's last curve before the garage hall lies 2.5 u beside the track: that one may)
       const R = v.kind === 'lowloader' && typeof laExpansionOn === 'function' && laExpansionOn() && typeof sitePolylineDistance === 'function' ? SITE.railCorridor : null;
       const onRails = (x, z) => R && z < R.end.z + round && Math.abs(x - R.pts[0][0]) < 60 && sitePolylineDistance(R.pts, x, z) < round + LL_RAIL && !(typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(x, z) !== null);
+      // (the ground under its sides too: asked only under its middle, a way along the lake had its trailer's corner on the bank, where it stopped for good)
+      const RIM = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]];
       // 0: no room for a round as wide as the rig; 1: just; 2: with half a unit to spare
       return (x, z) => {
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = got.get(k);
         if (r === undefined) {
           r = 2;
-          if ((typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
+          if ((typeof drvBadGround === 'function' && RIM.some(q => drvBadGround(x + q[0] * round, z + q[1] * round))) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
           else {
             for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
             for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
@@ -631,7 +633,27 @@ async function llWayOut(ll, d, rotY) {
       return far || (await articInSlices(articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none
-async function articWholeWay(v, A, to, rotY) {
+// Back out along its own tracks (js/driving.js drvArticTrail) by so many units; with none of those left, straight back. False: it did not get there
+async function articBackOut(v, far, speed = 1.3) {
+      const T = drvState.articTrail && drvState.articTrail.id === v.id ? drvState.articTrail : [], u = vehicleMeshes[v.id].userData, last = T[T.length - 1], B = state.botPos, W = [];
+      if (last && Math.hypot(last.x - B.x, last.z - B.z) < 1) {
+        W.push({ x: B.x, z: B.z, h: state.botRotY, ax: u.llAxle.x, az: u.llAxle.z, d: 0 });
+        for (let i = T.length - 1; i >= 0 && W[W.length - 1].d < far; i--) { const l = W[W.length - 1], q = T[i], d = Math.hypot(q.x - l.x, q.z - l.z); if (d > 0.05) W.push({ ...q, d: l.d + d }); }
+      }
+      const len = W.length ? W[W.length - 1].d : 0;
+      if (typeof maintNote === 'function') maintNote('artic-back-out', { by: +(len || far).toFixed(1), tracks: W.length });
+      if (len < 2) { const fx = Math.sin(state.botRotY), fz = Math.cos(state.botRotY); return tripReverse(v, { x: B.x - fx * far, z: B.z - fz * far }, speed); }
+      const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const at = share => {
+        const d = share * len; let i = 1; while (i < W.length - 1 && W[i].d < d) i++;
+        const a = W[i - 1], b = W[i], k = Math.max(0, Math.min(1, (d - a.d) / (b.d - a.d)));
+        return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, h: a.h + wrap(b.h - a.h) * k, axle: { x: a.ax + (b.ax - a.ax) * k, z: a.az + (b.az - a.az) * k } };
+      };
+      try { return await tripReverse(v, null, speed, [], { ms: len / speed * 1000, at, each: q => { u.llBack = q.axle; } }); }
+      finally { delete u.llBack; T.length = Math.max(0, T.length - W.length); }
+    }
+// (whole: the ways by the roads are not asked, it has just been held on one)
+async function articWholeWay(v, A, to, rotY, whole = false) {
       const from = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, posed = Number.isFinite(rotY), goal = { x: to.x, z: to.z }, D = Math.hypot(to.x - from.x, to.z - from.z);
       if (D < 6) return null;
       if (posed) { goal.h = rotY + Math.PI / 2; const r = await articRouteSlow(v, A, from, goal); if (r.length && !r.tight) return r; }
@@ -640,7 +662,7 @@ async function articWholeWay(v, A, to, rotY) {
       try { route = findPath({ x: from.x, z: from.z }, { x: to.x, z: to.z }); ok = !currentPathPartial; } finally { if (typeof drvState !== 'undefined') drvState.noLeadIn = false; currentPathPartial = partial0; currentPathKey = ''; }
       if (!ok || !route || !route.length) return null;
       const room = articRoom(v, from, route), lead = await articLeadInSlow(v, A, from, route, v.llExt > 0 ? 0 : undefined);
-      if (!(lead.tight) && await articInSlices(articGoesJob(v, A, from, lead.length ? lead.rest : route, lead, room))) return null;
+      if (!whole && !(lead.tight) && await articInSlices(articGoesJob(v, A, from, lead.length ? lead.rest : route, lead, room))) return null;
       const way = await articInSlices(articWayJob(v, A, from, goal, route, room));
       if (way.length) return way;
       // (no way on ahead: straight back first, as far as it takes, its trailer in line behind it. Facing the lane north of the Workshop, which is
@@ -750,6 +772,8 @@ function lowloaderFrame() {
           const t = a + (Number(ll.trailerYaw) || 0);
           u.llAxle = { x: kx - Math.cos(t) * Lt, z: kz + Math.sin(t) * Lt };
         }
+        // (backing out along its own tracks: the axles go back where they came from)
+        if (u.llBack) { u.llAxle.x = u.llBack.x; u.llAxle.z = u.llBack.z; u.llLastK = null; }
         let dx = kx - u.llAxle.x, dz = kz - u.llAxle.z;
         const d = Math.hypot(dx, dz) || 1;
         dx /= d; dz /= d;

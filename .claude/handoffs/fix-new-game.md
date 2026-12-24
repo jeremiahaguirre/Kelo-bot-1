@@ -23,10 +23,10 @@ test:affected --base 18a3fc3f: 453 files passed. No full npm test, no build:web,
 - node long.cjs <_site> @night.js|@fork.js|@steel.js|@idle.js|@../fix-line-delivery2/newgame0.js <clock h> <out> (HOUR, DAY, SAVE, STOPS; stops at the fault and answers questions)
 - TRACE=1 [DAY=200] node income.cjs <_site> 14 7 give (a new game from the start; ASK, HALT, STEPS)
 
-## BUG-514 (new, live has it): in winter he never got out of a hole he dug
+## BUG-523 (new, live has it): in winter he never got out of a hole he dug
 His hole lies below the lake's level, js/weather.js iceStepBlocked took it for the unchecked ice and took every step back: winter run, (-17.3,-33.0) from 7.16 h to the end at 14 h, 1168 cards "Could not get to". dig.js: live and old build shut in at the first dig in winter (summer not), new build walks out. Not shut in by drawn things, so the net of BUG-512 does not see it.
 
-## A new game from the very start (seed 7, free will on, all he asks for sent within a minute), 14 clock h each, code of aec55d45, before BUG-514's cure, 0 page errors
+## A new game from the very start (seed 7, free will on, all he asks for sent within a minute), 14 clock h each, code of aec55d45, before BUG-523's cure, 0 page errors
 | clock h | winter | summer |
 |---|---|---|
 | forklift sent | 0.02 | 0.43 |
@@ -37,9 +37,9 @@ His hole lies below the lake's level, js/weather.js iceStepBlocked took it for t
 | DEK (3rd) asked | 6.32 | - |
 | walks given up in 14 h | 2 | 26 |
 Sixth machine and first board: NOT reached, not known. No $ earned, 0 orders done. state.workshop.jobs stayed 0 though he welded; not looked at why.
-Over 30 min: winter the lighthouse's 1,530 bags and 1,750 blocks (about 1.7 of the first 5 h: real progress), then his own hole (BUG-514). Summer: lighthouse tower 2.3 h by its card, and the telescope below.
+Over 30 min: winter the lighthouse's 1,530 bags and 1,750 blocks (about 1.7 of the first 5 h: real progress), then his own hole (BUG-523). Summer: lighthouse tower 2.3 h by its card, and the telescope below.
 
 ## Open, in this order
 1. Summer after 5.8 h: he fetches the brass telescope, sets it up in the meadow and puts it back about 143 times to 14 h, and never asks for the placer. Agenda: "Learn the night sky" waits for a new day. Cause not looked at.
-2. Both runs again from 0 with the cure of BUG-514 (about 70 min for 14 h; more hours for the sixth machine: about 2.2 h a machine in newgame0.js).
-3. test:affected was run before BUG-514's cure; after it only the tests that name ice, digs and the lake.
+2. Both runs again from 0 with the cure of BUG-523 (about 70 min for 14 h; more hours for the sixth machine: about 2.2 h a machine in newgame0.js).
+3. test:affected was run before BUG-523's cure; after it only the tests that name ice, digs and the lake.

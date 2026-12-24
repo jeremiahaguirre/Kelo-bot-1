@@ -1,5 +1,5 @@
 'use strict';
-// BUG-514: a hole he dug in winter lay below the lake's level and counted as its ice: he never got out of it again
+// BUG-523: a hole he dug in winter lay below the lake's level and counted as its ice: he never got out of it again
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');

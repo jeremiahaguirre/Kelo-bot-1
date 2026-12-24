@@ -28,3 +28,4 @@ Rules: CLAUDE.md, GEMINI.md sections 3 to 5, .claude/plans/farm-inside.md on mai
 - S=... [LEVELS=fast] node $N/farm-frame.cjs _site (alone on the machine, 70 s) ; S=... node $N/farm-count.cjs _site (what each thing costs)
 - S=... LEVEL=balanced node $N/barn-stages.cjs _site <out.jpg> ; S=... SQ=140 W=800 SHOTS=hay,straw node $N/inside-shots.cjs _site <out> barn day
 ## Gates
+On this code: npm run test:affected --base 1128915b: 97 of 528 files run, all passed (1679 passes, 0 failures). build:site and build:web ready; smoke: 168 real models, 0 page errors, 0 local 4xx. The full npm test was not run.

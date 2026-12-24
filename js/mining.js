@@ -30,7 +30,8 @@ const HIDDEN_FINDS = (() => {
   ];
   // These five came out under the town, the Workshop's or the Museum's grounds, where digging is refused: the same
   // finds (id and depth), on open ground
-  const moved = { 1: [12, -23], 2: [-36, -19], 3: [-24, -37], 5: [8, -37], 8: [-40, -36] };
+  // (the second came out behind the Storehouse, its dirt pile on the gas cylinder's place whichever side it went: BUG-532)
+  const moved = { 1: [-32, -37], 2: [-36, -19], 3: [-24, -37], 5: [8, -37], 8: [-40, -36] };
   return kinds.map(([name, emoji], i) => ({
     id: `find-${i}`,
     name,
@@ -76,7 +77,16 @@ function pileOffset(site) {
 // grounds (Workshop pad, north wing, hangar, the plant) and the town may not
 const DIG_OPEN_PINS = ['mountain_peak', 'east_cliff', 'meadow', 'shoreline'];
 const DIG_HOLE_R = 1.6, DIG_PILE_R = 2.6;
-function earthworkBlocked(x, z, r = DIG_HOLE_R) {
+// Nor where one of his heavy goods stands, or the next will, and he comes up to it with a truck (js/heavygoods.js, the places are filled
+// from one end): his dirt pile lay 1.2 high behind the gas cylinder's place, and it never got home (BUG-532). Only those, not the
+// whole row: treasure is buried along it
+function digGoodsNear(x, z, r) {
+      if (typeof heavyState !== 'function') return false;
+      const near = (P, by, w, z0, z1) => { const mine = heavyState().filter(q => q && heavyRow(q) === by).map(q => q.home); return P.some((p, i) => (mine.includes(i) || i === heavyFree(P, 'home', by)) && Math.hypot(Math.max(0, Math.abs(x - p.x) - w), Math.max(p.z + z0 - z, 0, z - p.z - z1)) < r); };
+      return near(HEAVY_HOME, 'yard', 0.9, -4.2, 1.6) || near(HEAVY_PALLETS, 'pallets', 1.3, -2, 4.5);
+    }
+function earthworkBlocked(x, z, r = DIG_HOLE_R, goods = true) {
+      if (goods && digGoodsNear(x, z, Math.min(r, DIG_HOLE_R))) return 'the place where my heavy goods stand';
       if (typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function') {
         for (const o of worldObstacles) if (o.hw !== undefined && obstacleProbe(o, x, z).d < r) return o.building && TOWN_LOCATIONS[o.building] ? 'the ' + TOWN_LOCATIONS[o.building].name : 'a building';
       }
@@ -100,7 +110,7 @@ function tidyEarthworksInBuildings() {
       let fixed = 0;
       const before = state.digSites.length;
       state.digSites = state.digSites.filter(site => {
-        if (!earthworkBlocked(site.x, site.z, 0.8)) return true;
+        if (!earthworkBlocked(site.x, site.z, 0.8, false)) return true;   // (a hole among his goods stays his; its pile moves, below)
         const p = pileOffset(site);
         if (dirtPileMeshes[site.id]) { scene.remove(dirtPileMeshes[site.id]); delete dirtPileMeshes[site.id]; }
         site.dirt = 0;
@@ -497,7 +507,7 @@ function digSpotFor(f) {
 function chooseDigSpot() {
       // (none whose pile can't be hauled off: no low-loader gets the excavator near it, js/vehicles.js digBringExcavator, BUG-496)
       const shut = (x, z) => typeof digRigShut === 'function' && digRigShut(x, z);
-      const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH && !(s.dirt >= PILE_LIMIT && shut(s.x, s.z)));
+      const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH && !digGoodsNear(s.x, s.z, DIG_HOLE_R) && !(s.dirt >= PILE_LIMIT && shut(s.x, s.z)));
       if (unfinished.length && Math.random() < 0.6) return pick(unfinished);
       // Somewhere open: off every building, its grounds, and with room for the pile beside it
       // (with LA and his machines: in the field beside the Workshop, the one place they get to, BUG-502. Of the whole valley it was all but never hit)

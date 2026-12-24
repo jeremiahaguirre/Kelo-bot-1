@@ -391,6 +391,18 @@ function laPaveBlocks(W, g) {
       });
     }
 
+// The light of a street lamp on the ground: brightest under it, falling off as a lamp's does (the cube of the slant), gone at the rim
+const LA_STREET_POOL = { size: 11, on: 0.42 };   // (11 x 1.4 x LA_U across, js/lacity.js laStreetLamps)
+let laStreetPoolTex = null;
+function laStreetPoolTexture() {
+      if (laStreetPoolTex) return laStreetPoolTex;
+      const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+      const ctx = cv.getContext('2d'), grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+      for (let i = 0; i <= 12; i++) { const r = i / 12, e = Math.pow(1 + 2.2 * r * r, -1.5) * (1 - r * r) * (1 - r * r); grad.addColorStop(r, `rgba(255,214,150,${e.toFixed(3)})`); }
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, 128, 128);
+      laStreetPoolTex = new THREE.CanvasTexture(cv);
+      return laStreetPoolTex;
+    }
 // Street lights: a slim pole with an arm and a lamp that glows after dark (W.nightMats)
 function laStreetLamps(W, spots) {
       if (!spots || !spots.length) return;
@@ -407,9 +419,10 @@ function laStreetLamps(W, spots) {
 
       const poolTex = laPoolTexture();
 
-      const poolGeo = new THREE.PlaneGeometry(5.6, 5.6).rotateX(-Math.PI / 2).translate(1.55, 0, 0);
+      // (a lamp 8.5 m up lights the street 12 m round it, road and pavement: the old pool was half as wide, and lay under the pavement)
+      const poolGeo = new THREE.PlaneGeometry(LA_STREET_POOL.size, LA_STREET_POOL.size).rotateX(-Math.PI / 2).translate(1.55, 0, 0);
       const poolMat = new THREE.MeshBasicMaterial({
-        map: poolTex, transparent: true, opacity: 0, depthWrite: false,
+        map: laStreetPoolTexture(), transparent: true, opacity: 0, depthWrite: false,
         blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
       });
@@ -418,7 +431,7 @@ function laStreetLamps(W, spots) {
         map: poolTex, transparent: true, opacity: 0, depthWrite: false,
         blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false
       });
-      W.nightMats.push({ mat: poolMat, on: 0.34, day: 0, prop: 'opacity' });
+      W.nightMats.push({ mat: poolMat, on: LA_STREET_POOL.on, day: 0, prop: 'opacity' });
       W.nightMats.push({ mat: haloMat, on: 0.42, day: 0, prop: 'opacity' });
 
       const meshes = [new THREE.InstancedMesh(pole, M.steel, spots.length), new THREE.InstancedMesh(arm, M.steel, spots.length), new THREE.InstancedMesh(head, lampMat, spots.length)];
@@ -432,7 +445,7 @@ function laStreetLamps(W, spots) {
         m4.compose(v.set(sp.x, LA_CURB + gy, sp.z), q, s);
         meshes.forEach(m => m.setMatrixAt(i, m4));
         halos.setMatrixAt(i, m4);
-        m4.compose(v.set(sp.x, gy + 0.08, sp.z), q, s);
+        m4.compose(v.set(sp.x, gy + LA_CURB + 0.03, sp.z), q, s);
         pools.setMatrixAt(i, m4);
       });
       meshes.forEach(m => { m.castShadow = true; W.group.add(m); });

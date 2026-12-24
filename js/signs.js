@@ -222,7 +222,7 @@ function signsMount(root) {
         if (O.rods || O.arms.length) m.castShadow = true;
       }
       // where each one is, for the test and the check, also after its building's parts have been joined
-      top.updateMatrixWorld(true); mine.forEach(s => { s.root = top; s.at = new THREE.Matrix4().copy(top.matrixWorld).invert().multiply(s.mesh.matrixWorld); });
+      top.updateMatrixWorld(true); mine.forEach(s => { s.root = top; s.host = s.mesh.parent; s.at = new THREE.Matrix4().copy(top.matrixWorld).invert().multiply(s.mesh.matrixWorld); });
       return mine.length;
     }
 // Everything else that has signs (the shops, the museum, posts by the road, the racks): once it stands and its real models are in

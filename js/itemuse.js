@@ -509,6 +509,8 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         state.moodEmoji = drink ? '🥤' : '🍽️';
         state.moodTitle = `${drink ? 'Drinking' : 'Eating'} some of the ${plain}`.slice(0, 80);
         renderAllUI();
+        // (a small one goes to his mouth; a sack or a box he holds)
+        if (typeof carriedObject !== 'undefined' && carriedObject && typeof eatStandingPose === 'function' && maxSizeOf(carriedObject) < 0.45) eatStandingPose(true);
         if (!(await keloStay(drink ? Math.max(3500, typeof jobMs === 'function' ? jobMs('home.drink') : 0) : Math.max(3500, typeof jobMs === 'function' ? jobMs('home.eat.snack') : 0)))) return false;   // js/jobtimes.js
         if (drink) state.hydration = Math.min(100, state.hydration + 30);
         else state.fullness = Math.min(100, state.fullness + 30);
@@ -521,6 +523,7 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
         renderAllUI();
         return true;
       } finally {
+        if (typeof eatStandingPose === 'function') eatStandingPose(false);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.isPracticing = false;
       }

@@ -412,8 +412,8 @@ function quarryBuild3D() {
         box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
         box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
-        const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
-        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); }
+        const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2, posts: 3.8 }) : null;   // (it hung in the air; its posts go 0.2 into the ground)
+        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 4.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
         quarryShowStock();
       }
       if (quarryObs.length) {

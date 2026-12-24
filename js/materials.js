@@ -1126,6 +1126,12 @@ function dressBuilding(root, pairs) {
 // are, and the static parts are joined per material afterwards (mergeStaticMeshes, js/perf.js). The
 // kit's materials are shared by every building, so the joined meshes stay few.
 let bldKitMats = null;
+// A window pane is lit by the sky it shows, not by a lamp in the room: the NetNode's own lamp stood on its panes as a round glow at any
+// hour, as on a painted wall (BUG-314). The sun and the sky light it as before.
+function paneNoLamps(shader) {
+      const at = 'getPointLightInfo( pointLight, geometryPosition, directLight );', C = THREE.ShaderChunk.lights_fragment_begin;
+      if (C && C.includes(at)) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', () => C.replace(at, at + '\n\t\tdirectLight.color = vec3( 0.0 );'));
+    }
 function bldKit() {
       if (bldKitMats) return bldKitMats;
       const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
@@ -1144,6 +1150,7 @@ function bldKit() {
         finishMaterial(K.stone, 'stone', { repeat: 2 }); finishMaterial(K.darkMetal, 'painted'); finishMaterial(K.gutter, 'painted');
         finishMaterial(K.brass, 'brass'); finishMaterial(K.soil, 'soil');
       }
+      K.litGlass.onBeforeCompile = paneNoLamps;
       bldKitMats = K;
       return K;
     }

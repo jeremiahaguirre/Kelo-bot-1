@@ -241,6 +241,14 @@ function megaWhyNotNow(p, t = megaNow()) {
       if ((Number.isFinite(Number(state.health)) ? Number(state.health) : 100) < 40) return 'I need to recharge first';
       return null;
     }
+// What he broke a big build off for: he sees to it now (js/needs.js needsTick). It took him to drink and eat only below 35, and he builds no more
+// below 45: he said he needed a drink and went about without one for half an hour, the build standing still
+function megaStoppedFor() {
+      const p = activeProject(), plan = p && planFor(p.key);
+      if (!plan || !plan.mega || !megaWork(p).sessions) return '';
+      const why = megaWhyNotNow({ work: { ...p.work, restUntil: 0 } });
+      return why === 'I need a drink first' ? 'water' : why === 'I need to eat first' ? 'food' : '';
+    }
 // A big project's in-progress stage, for the landmark on its site to show how far it has got
 function megaStageWorkFrac(id) {
       const p = (state.projects || []).find(q => q.status === 'gathering' && typeof q.key === 'string' && q.key.startsWith(`mega_${id}_`));

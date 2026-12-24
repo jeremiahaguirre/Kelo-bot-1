@@ -684,6 +684,12 @@ function updateVehicles(t) {
 const vehicleRideStates = new WeakMap();
 const HYDRAULIC_PARTS = [['bed', 'rotation', 'z', 0.9], ['boom', 'rotation', 'z', 0.8], ['stick', 'rotation', 'z', 1.0], ['bucket', 'rotation', 'z', 1.6], ['house', 'rotation', 'y', 1.2], ['mast', 'rotation', 'z', 0.5], ['carriage', 'position', 'y', 0.9]];
 let vehicleRideLastNow = 0;
+// Where a boat's spray and its wake begin, ahead of its middle and behind it: at its own stem and clear of its transom, as it is drawn (at 1.3 u
+// ahead and 1.9 u behind both lay inside the hull, spray on the floorboards and a ring round his feet, BUG-463)
+function boatEnds(v, m) {
+      const E = typeof vsExtent === 'function' ? vsExtent(v.id, m) : null;
+      return E ? { stem: E.x1 + 0.1, stern: 0.5 - E.x0 } : { stem: 1.3, stern: 1.9 };
+    }
 let _wakeRingGeo = null;
 
 function vehicleRideStateFor(m) {
@@ -1095,12 +1101,13 @@ function vehicleRideFrame(now) {
           else boatOarFrame(v, u, rs, riding, moving, speedAbs, dt);
           // Subtle bow-wave spray & stern wake rings behind the hull when moving
           if (typeof scene !== 'undefined' && scene) {
+            const { stem, stern } = boatEnds(v, m);
             if (riding && moving && speedAbs > 0.45) {
               rs.sprayTimer = (rs.sprayTimer || 0) + dt;
               if (rs.sprayTimer >= 0.24) {
                 rs.sprayTimer = 0;
                 const side = Math.random() < 0.5 ? -1 : 1;
-                _vehEmitPuff(m.position.x + fx * 1.3 + fz * side * 0.35, WATER_LEVEL + 0.08, m.position.z + fz * 1.3 - fx * side * 0.35, 0xe0f2fe, 0.35, 0.5, fz * side * 0.7, 0.5, -fx * side * 0.7);
+                _vehEmitPuff(m.position.x + fx * stem + fz * side * 0.35, WATER_LEVEL + 0.08, m.position.z + fz * stem - fx * side * 0.35, 0xe0f2fe, 0.35, 0.5, fz * side * 0.7, 0.5, -fx * side * 0.7);
               }
             }
             if (!rs.wakeRings && riding && moving) {
@@ -1118,7 +1125,7 @@ function vehicleRideFrame(now) {
               });
             }
             if (rs.wakeRings) {
-              if (riding && moving) {
+              if (riding && moving && rs.speed > 0.45) {   // (under way ahead: hardly moving, or backing, a ring widened in under the stern)
                 rs.wakeTimer += dt;
                 const interval = Math.max(0.22, 0.55 - speedAbs * 0.14);
                 if (rs.wakeTimer >= interval) {
@@ -1126,7 +1133,7 @@ function vehicleRideFrame(now) {
                   const slot = rs.wakeRings.find(r => !r.active) || rs.wakeRings.reduce((a, b) => (a.age > b.age ? a : b));
                   slot.active = true;
                   slot.age = 0;
-                  slot.mesh.position.set(m.position.x - fx * 1.9, WATER_LEVEL + 0.02, m.position.z - fz * 1.9);
+                  slot.mesh.position.set(m.position.x - fx * stern, WATER_LEVEL + 0.02, m.position.z - fz * stern);
                   slot.mesh.scale.setScalar(1);
                 }
               }
@@ -2067,7 +2074,16 @@ async function driveVehicleRun(v, target, label, opts = {}) {
             if (d <= ARTIC_NEAR && tried - d >= 10) {
               tried = d;
               // (planned while it rolls on, a few units at most: the points are 8 u apart and taken from 8 u off)
-              const pts = await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              const plan = () => articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
+              const x0 = state.botPos.x, z0 = state.botPos.z, gone = () => Math.hypot(state.botPos.x - x0, state.botPos.z - z0);
+              let pts = await plan();
+              // (a longer plan, and it had rolled past where the way begins: it stands and plans from there. Its first points lay
+              // behind it, and the rig with the crusher on turned about before the quarry and gave up: BUG-362)
+              if (pts.length && gone() > 4 && state.riding === v.id) {
+                for (let was = null; !was || Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) > 0.02;) { was = { ...state.botPos }; state.targetPos = { ...state.botPos }; currentPathKey = ''; await new Promise(r => setTimeout(r, 400)); }
+                pts = await plan();
+                if (!pts.length) state.targetPos = { x: g.x, z: g.z };
+              }
               if (pts.length) { near = pts; break; }
             }
             if (d < 8) break;

@@ -276,8 +276,11 @@ if (typeof manPlanJob === 'function') {
       // (a point on its route, not a stop: or further on along the route's way, if something is parked there or in the
       // turn to it. Live: home from the hall, the machine it had just set down stood there, and it turned round in eight
       // legs in an open yard)
-      const aims = [];
+      const aims = [], stop = state.targetPos ? Math.hypot(state.targetPos.x - goal.x, state.targetPos.z - goal.z) : Infinity;
       for (const d of opts.tol >= 1.5 && Number.isFinite(goal.h) ? [0, 8, 16, 26, 36] : [0]) {
+        // (never on past where it is going: sent 8 u back, the pickup came out of its loop 8 u beyond the place, facing away, turned
+        // round again, and so on for good, BUG-279, 288)
+        if (d > stop) break;
         const g = d ? { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h } : goal, solid = opts.solid || rigGround(me, s, g);
         if (!d || !rigFit(me, null, solid, others)(g)) aims.push({ g, d, solid });
       }

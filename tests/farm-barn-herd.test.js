@@ -32,7 +32,7 @@ it('sent on while under way: out by the doors she came in at, never straight thr
 });
 it('as many bales as he has, each on the floor or on others, none in another, none past the loft', () => {
   const r = go(`X.hay.square = 73; farmStock = k => k === 'bedding' ? 10 : 0; const n = farmBaleStock(); return { n, hay: farmBaleSpots('hay', n.hay), straw: farmBaleSpots('straw', n.straw), full: farmBaleSpots('hay', 5000).length, L: FARM_BALES };`);
-  assert.deepEqual(r.n, { hay: 73, straw: 67 }); assert.equal(r.hay.length, 73); assert.equal(r.straw.length, 67); assert.equal(r.full, 750);
+  assert.deepEqual(r.n, { hay: 73, straw: 67 }); assert.equal(r.hay.length, 73); assert.equal(r.straw.length, 67); assert.equal(r.full, 600);   // (four high, as far as he reaches)
   for (const k of ['hay', 'straw']) for (const [x, y, z] of r[k]) {
     const floor = r.L[k].some(s => Math.abs(s.y - y) < 1e-6 && x > s.x && x < s.x + s.nx * 0.91 && z > s.z && z < s.z + s.nz * 0.47);
     assert.ok(floor || r[k].some(b => Math.abs(b[0] - x) < 1e-6 && Math.abs(b[2] - z) < 1e-6 && Math.abs(y - b[1] - 0.355) < 1e-6), k + ' ' + [x, y, z]);

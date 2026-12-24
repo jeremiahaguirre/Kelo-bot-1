@@ -17,7 +17,7 @@ const FARM_POSE = {
   back: { r: [0.16, 1.05, 0.02], t: [0.1, 1.3, 2.6] },
   toss: { r: [0.1, 1.42, 0.24], t: [-0.05, 2.1, 2.8] },
   push0: { r: [0.1, 1.28, -0.02], t: [0, 0.02, 1.86] },
-  push1: { r: [0.08, 1.2, 0.36], t: [0, 0.02, 2.3] }
+  push1: { r: [0.08, 1.28, 0.28], t: [0, 0.02, 2.3] }
 };
 const farmHold = { g: null, key: '', P: null, from: null, k: 1, ms: 1, clock: null, wall: 0, load: null, w0: null, q0: null };
 const farmFly = [];       // what is in the air: { o, a, b, k, clock, ms, up, land }
@@ -44,7 +44,7 @@ async function farmBarnReady() {
 function farmBarnHerdIn() { return (farm2V.big || []).filter(s => !s.dead && s.area === 'barn' && farmBarnInside(s)); }
 // They stay where they are while he works among them (js/farminside.js farmBarnNext); a function that lets them go on
 function farmBarnStill() {
-      farmLoft.quiet = Date.now() + 15 * 60000; return () => { farmLoft.quiet = 0; };
+      farmLoft.quiet = Date.now() + 15 * 60000; farmBarnHerdIn().forEach(s => { if (s.feeding) s.t = Math.min(s.t, 2); }); return () => { farmLoft.quiet = 0; };
     }
 
 // --- His tools ----------------------------------------------------------------------------------------------------------
@@ -169,8 +169,8 @@ async function farmBaleDown(x, y, z) {
 // --- The loft --------------------------------------------------------------------------------------------------------------
 // What is in his way up there: the open middle behind its rail, the south edge, the walls, the piles
 function farmLoftSolids() {
-      const out = [], add = (x0, x1, z0, z1) => { const p = farmInAt('barn', (x0 + x1) / 2, (z0 + z1) / 2); out.push({ x: p.x, z: p.z, hw: (x1 - x0) / 2 * FARM_U, hd: (z1 - z0) / 2 * FARM_U, farm: true, barn: true, low: true }); }, n = farmBaleStock();
-      add(-2.6, 2.6, -15, 15); add(2.6, 9, 11.25, 15); add(-9, -2.6, 11.25, 15); add(8.75, 9.3, -15, 15); add(-9.3, -8.75, -15, 15); add(-9, 9, -15.3, -14.8);
+      const out = [], add = (x0, x1, z0, z1, wall) => { const p = farmInAt('barn', (x0 + x1) / 2, (z0 + z1) / 2); out.push({ x: p.x, z: p.z, hw: (x1 - x0) / 2 * FARM_U, hd: (z1 - z0) / 2 * FARM_U, farm: true, barn: true, low: !wall }); }, n = farmBaleStock();
+      add(-2.6, 2.6, -15, 15); add(2.6, 9, 11.25, 15); add(-9, -2.6, 11.25, 15); add(8.75, 9.3, -15, 15, true); add(-9.3, -8.75, -15, 15, true); add(-9, 9, -15.3, -14.8, true);
       for (const k of ['hay', 'straw']) { let left = n[k]; for (const S of FARM_BALES[k]) { const c = Math.min(left, S.nx * S.nz * S.ny), rows = Math.ceil(c / (S.nx * S.ny)); left -= c; if (rows && S.y > 3) add(S.x, S.x + S.nx * 0.91, S.z, S.z + rows * 0.47); } }
       return out;
     }
@@ -179,7 +179,7 @@ function farmLoftSet(on) { if (farmLoft.on === on) return; farmLoft.on = on; far
 
 // The ladder: p counts his steps, step n lifts one foot from level n - 1 to n + 1; 0 the floor, 1 to 11 the rungs, 12 the deck's edge, 13 two steps in on it
 function farmLadderAt(l, out) {
-      const A = FARM_LADDER, on = n => (n > A.rungs ? { y: A.deck, z: n > A.rungs + 1 ? A.top : 11.12 } : { y: n * A.rung + 0.019, z: A.z0 - A.lean * n * A.rung + 0.2 });
+      const A = FARM_LADDER, on = n => (n > A.rungs ? { y: A.deck, z: n > A.rungs + 1 ? A.top : 11.12 } : { y: n * A.rung + 0.019, z: A.z0 - A.lean * n * A.rung + 0.25 });
       const n = Math.max(0, Math.min(A.end, l)), a = Math.floor(n), k = n - a, q = a < 1 ? { y: 0, z: A.z0 + 0.36 } : on(a), b = k ? on(a + 1) : q; return farmBarnV(A.x, q.y + (b.y - q.y) * k, q.z + (b.z - q.z) * k, out);
     }
 function farmClimbPose() {
@@ -190,10 +190,10 @@ function farmClimbPose() {
       farmLadderAt(n, other); if (p > N - 1) other.lerp(farmLadderAt(N, V), e);
       farmLadderAt(Math.max(0, n - 1), mover).lerp(farmLadderAt(Math.min(N, n + 1), V), e);
       const lift = Math.sin(Math.PI * e); mover.x -= s * 0.17 * lift; mover.z -= c * 0.17 * lift; mover.y += 0.08 * lift;
-      for (const [f, k] of [[F.L, -1], [F.R, 1]]) { f.x += s * 0.24 + c * 0.13 * k; f.z += c * 0.24 - s * 0.13 * k; f.y += KELO_IK.ankle; }
+      for (const [f, k] of [[F.L, -1], [F.R, 1]]) { f.x += s * 0.32 + c * 0.13 * k; f.z += c * 0.32 - s * 0.13 * k; f.y += KELO_IK.ankle; }
     }
 function farmClimbHands() {
-      const A = FARM_LADDER, W = farmWV, p = farmClimb.p; if (p > 12.2) return null;
+      const A = FARM_LADDER, W = farmWV, p = farmClimb.p; if (p > 11.2) return null;
       const side = (k, off) => { const m = Math.floor((p + off) / 2), e = farmEase(((p + off) / 2 - m) * 2.4 - 0.2), y = Math.min(4.25, (2 * (m + e) - off + 2.8) * A.rung), x = A.x + k * (0.26 + 0.1 * farmEase((y - 3.24) / 0.25)); return farmBarnV(x, y, A.z0 - A.lean * y + 0.03, k > 0 ? (W.hr || (W.hr = new THREE.Vector3())) : (W.hl || (W.hl = new THREE.Vector3()))); };
       return { l: side(-1, 0), r: side(1, 1) };
     }
@@ -291,7 +291,7 @@ async function farmBarnBedStalls() {
         const bales = [];
         for (const s of [-1, 1]) {
           farmSay('Fetching straw for the stalls', '🌾', 'A bale from the stack in the north bay to each cow alley.');
-          if (!(await farmBaleTake('straw')) || !(await farmBarnStand(s * 4.4, 7.5, -s, 0))) return 0;
+          if (!(await farmBaleTake('straw')) || !(await farmBarnStand(0, 11.6, s, 0)) || !(await farmAlleyClear(s)) || !(await farmBarnStand(s * 4.4, 7.5, -s, 0))) return 0;
           const o = await farmBaleDown(s * 3.86, 0, 7.5); if (!o) return 0; laid.push(o); bales.push(o);
         }
         if (!(await farmToolTake('fork'))) return 0;
@@ -306,6 +306,8 @@ async function farmBarnBedStalls() {
         await farmToolBack(); return n;
       } finally { still(); farmBarnTidy(); }
     }
+// Nobody on her feet in the cow alley of that side (metres to the side: -1 west, 1 east), so that he can go in there
+function farmAlleyClear(s, ms = 45000) { return farmUntil(() => !farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return p.x * s > 1.5 && p.x * s < 6 && p.z > 3; }), ms); }
 // The calving pen: a bale of straw carried in and shaken out over its floor
 async function farmBarnBedPen(name) {
       const laid = farmIn.laid = [];
@@ -363,7 +365,8 @@ async function farmBarnHaulIn(n) {
             if (!(await farmBarnStand(cx, -15.95, 0, -1))) return up;
             const o = farmPiece('stock__hay'); farmBarnV(cx, 0, at.z + 0.75, o.position); o.position.y = wag.localToWorld(new THREE.Vector3(-4.1 * FARM_U, 1.08 * FARM_U, 0)).y; o.quaternion.copy(farmBuildingMeshes.barn.quaternion); scene.add(o);
             Object.assign(o.userData, { itemName: 'A small square bale of hay', ownSize: true, bale: 'hay' }); left--; farmWagonShow(left, side); X.fieldBales.square = Math.max(0, X.fieldBales.square - 1); X.wagonBales = left; X.hay.square++; X.hay.lift = (X.hay.lift || 0) + 1; laid.push(o);
-            if (!(await farmBaleUp(o)) || !(await farmBarnStand(cx * 0.4, -15.3, 0, 1)) || !(await farmBaleDown((i % 2 ? 1 : -1) * 0.46, Math.floor(i / 2) * 0.36, R.pile))) return up;
+            if (!(await farmBaleUp(o))) return up;
+            await farmStepBack(0.3); if (!(await farmBarnStand(cx * 0.4, -15.3, 0, 1)) || !(await farmBaleDown((i % 2 ? 1 : -1) * 0.46, Math.floor(i / 2) * 0.36, R.pile))) return up;
             pile.push(o);
           }
           const rows = Math.ceil(m / 2), top = rows * 0.36, spots = farmBaleSpots('hay', farmBaleStock().hay + m).slice(-m), t = [0, 1, 2].map(k => spots.reduce((a, s) => a + s[k], 0) / m);
@@ -383,13 +386,15 @@ async function farmBarnHaulIn(n) {
     }
 // A look at every one from the feed alley, a hand on the headlocks, and over the rails of the pens
 async function farmBarnLook(say, ms) {
-      const at = [[-1, 9.62, 0.36, 1], [1, 8.91, 0.36, 1], [-1, 5.87, 0.36, 1], [1, 5.6, 0.22, 1.18], [-1, -5.6, 0.22, 1.05], [1, -3.2, 0.22, 1.05]];   // (side, where along the alley, how far apart his hands, how high: the bars of the headlocks, the neck rail, the pens' rails) let said = false;
+      let said = false;   // at: side, where along the alley, how far apart his hands, how high: the bars of the headlocks, the neck rail, the pens' rails
+      const at = [[-1, 9.62, 0.36, 1], [1, 8.91, 0.36, 1], [-1, 5.87, 0.36, 1], [1, 5.6, 0.22, 1.18], [-1, -5.6, 0.22, 1.05], [1, -3.2, 0.22, 1.05]];
       const hold = () => { const s = farmWV.look; return s ? { l: farmBarnV(2.5 * s[0], s[2], s[1] - s[3] * s[0], farmWV.hl || (farmWV.hl = new THREE.Vector3())), r: farmBarnV(2.5 * s[0], s[2], s[1] + s[3] * s[0], farmWV.hr || (farmWV.hr = new THREE.Vector3())) } : null; };
       try {
         for (const [s, z, w, y] of at) {
-          if (!(await farmBarnStand(s * 2.17, z, s, 0))) return false;
+          if (!(await farmBarnStand(s * 1.98, z, s, 0))) return false;
+          await farmStepBack(-0.2);   // (up to the bars)
           if (!said) { say(); said = true; }
-          farmWV.look = [s, z, y, w]; setKeloReach(hold, 10 * 60000, { held: true }); await farmPause(ms / at.length); clearKeloReach(hold); farmWV.look = null;
+          farmWV.look = [s, z, y, w]; setKeloReach(hold, 10 * 60000, { held: true }); await farmPause(ms / at.length); clearKeloReach(hold); farmWV.look = null; await farmStepBack(0.2);
         }
         return true;
       } finally { clearKeloReach(hold); farmWV.look = null; }

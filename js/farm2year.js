@@ -518,7 +518,7 @@ async function farm2BesideHer(a) {
           s.held = Date.now() + 30 * 60000;
           const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
           const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
-          if (typeof setKeloReach === 'function') setKeloReach(reach);
+          if (typeof setKeloReach === 'function') setKeloReach(reach, 30 * 60000, { held: true });
           return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
         }
         s.held = 0;   // (she stands against a rail or another one: again, from where she is then)

@@ -256,8 +256,8 @@ function farmInsideFrame(now) {
         farmInLocal('barn', state.botPos, L); const inPen = q => (q.z < -0.1 && q.z > (q.x < 0 ? -7.5 : -3.75) && Math.abs(q.x) > 2.4 && Math.abs(q.x) < 8.8 ? (q.x < 0 ? 'pen0' : 'pen1') : null), here = inPen(L); let to = null;
         if (Math.abs(L.x) < 9 && Math.abs(L.z) < 15 && state.targetPos) { farmInLocal('barn', state.targetPos, L); to = inPen(L); }
         if (here !== to) { if (here) near[here] = true; if (to) near[to] = true; }
-        // (and not shut on him while he is still in it)
-        farmInLocal('barn', state.botPos, L); if ((here || to) && Math.abs(L.x) > 1.6 && Math.abs(L.x) < 3.9 && L.z < 0.5 && L.z > -4.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; }
+        // (and not shut on him while he stands where it swings, into the pen)
+        farmInLocal('barn', state.botPos, L); if ((here || to) && Math.abs(L.x) > 1.6 && Math.hypot(Math.abs(L.x) - 2.55, L.z + 0.12) < 4) near[L.x < 0 ? 'pen0' : 'pen1'] = true; }
       if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (L.z > -4.6 && L.z < 0.7 && Math.abs(L.x) < 7.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};

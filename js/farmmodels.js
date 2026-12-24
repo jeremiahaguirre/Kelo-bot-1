@@ -573,7 +573,8 @@ const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb',
 function farmGlbMat(m) {
       const s = /^([a-z]+)\./.exec(m.name || '');
       if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
-      return surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex());   // (the file's colour is linear, the table's is as on screen)
+      const S = surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex()); if (m.name === 'straw.feed') S.userData.solidPass = 'loose feed along the headlocks: he wades through it';
+      return S;   // (the file's colour is linear, the table's is as on screen)
     }
 // The packed files' numbers (tools/blender/farm/inkit.py pack) as plain ones again: the meshes are joined and measured as such
 function farmGlbFloats(root) {

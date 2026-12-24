@@ -201,7 +201,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       if (typeof farmToolDrive === 'function' && (await farmToolDrive(v, target, straight)) === 'there') return true;   // (among the buildings with a tool on: js/farmshunt.js)
-      if (!straight && !farmToolOn(v.id)) await farmShedLane(v, target);
+      if (!straight && !farmToolOn(v.id) && !(typeof manState !== 'undefined' && manState.traj)) await farmShedLane(v, target);   // (not in the middle of a planned way: it was thrown away there)
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)
       const from = { ...state.botPos };
@@ -242,7 +242,7 @@ async function farmPark(v) {
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
       farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
       // (held by the implement he has just set down, he gave up and left the machine where it stood: once more, from where he has got to)
-      let parked = false;
+      let parked = await farmBayIn(v, s);
       for (let i = 0; i < 3 && !parked && (!i || state.riding === v.id); i++) parked = await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
@@ -499,7 +499,7 @@ async function farmAtCoupling(v, key) {
         }
       }
       // (with the tool on: to where he has it straight ahead of its place, and back from there)
-      const h0 = farmImplFacing(key), leads = !nose && farmToolOn(v.id) && drvRiding() ? farmAhead(drvRiding(), p, h0) : []; let lead = short;
+      const h0 = farmImplFacing(key), leads = !nose && (farmToolOn(v.id) || (typeof FARM_BARE !== 'undefined' && FARM_BARE.test(v.kind) && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) > 14)) && drvRiding() ? farmAhead(drvRiding(), p, h0) : []; let lead = short;
       for (const q of leads) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q, 2)) === 'there') { lead = q; break; } }
       if (lead === short && !(await farmDrive(v, lead)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - lead.x, state.botPos.z - lead.z) < 2.2)) { farmImplState.coupling = null; return false; }
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
@@ -515,13 +515,13 @@ async function farmAtCoupling(v, key) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;
         const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
-        await farmFollow(v, p, path);
+        await farmFollow(v, p, farmPaced(path));
         // (there is there only when it stands square: held up on its curve it drove to the spot as it came, a quarter turn off, and the tool jumped round to
         // it, 6 u. From where it stands now the way is looked for again)
         const square = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
         for (let i = 0; i < 4 && !square() && state.riding === v.id; i++) {
           const again = (await look()) || (i < 3 && (await farmDrive(v, land.length ? land[i % land.length] : short)) && way());
-          if (again) await farmFollow(v, p, again);
+          if (again) await farmFollow(v, p, farmPaced(again));
         }
       } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
       // (there, but crosswise, is not there: the mixer jumped 6 u round into its place)
@@ -1227,7 +1227,7 @@ async function farmApproachOnce(v, a, dir) {
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
       // (with room to turn there: 2.6 u from the dryer's propane tank the tractor with the plough stood nose to it and got away no more,
       // 'a clear approach to the field' at every first try on the middle field, 2026-12-23)
-      const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && !farmFenced(q) && segmentClear(q.x, q.z, a.x, a.z, a));   // (nor in the pasture: the north field's strips begin 5 m from its fence)
       const lead = leads.find(q => farmTurnRoom(q, me.turnR)) || null, tight = leads.length > 0 && !lead;
       const lineUp = async () => {
         const now = riding(); let line = now && farmLineUpPath(now, a, dir);
@@ -1255,6 +1255,7 @@ async function farmApproachOnce(v, a, dir) {
       const across = tight || traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
       return across ? (await inside()) || outside() : (await outside()) || inside();
     }
+function farmFenced(q) { const l = farmLocalOf(q.x, q.z), P = typeof FARM2_LAYOUT !== 'undefined' && state.farm.mixed && state.farm.mixed.pasture && state.farm.mixed.pasture.fenced > 0 && FARM2_LAYOUT.pasture; return Boolean(P) && l.xm > P.x0 - 1 && l.xm < P.x1 + 1 && l.dm > P.d0 - 1 && l.dm < P.d1 + 1; }
 function farmTurnRoom(q, R) { return !worldObstacles.some(o => obstacleProbe(o, q.x, q.z).d < R); }
 const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
 // Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.

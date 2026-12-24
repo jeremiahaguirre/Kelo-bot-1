@@ -678,7 +678,7 @@ async function farm2HaulBales() {
       if (!v) return { type: 'delivery', label: 'a tractor' };
       if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: 'diesel' };
       const f = X.plots.find(p => p.id === B.field) || farm2HayField();
-      const hs = farmWorld(20, 84);   // (in the gap at the hay shed's west end: before its front there is no turning with the wagon on, 12 m long)
+      const hs = farmWorld(28, 81.5);   // (the wagon, 12 m long with the tractor, along the hay shed's front; he backs out east from there)
       const trips = Math.max(1, Math.ceil(B.round / 8) + (B.square ? 1 : 0)), k = farmFastK();
       if (farmState().owned.balewagon && !(await farmHitch(v, 'balewagon'))) return farmRouteWait('reaching the bale wagon');
       for (let i = 0; i < trips; i++) {

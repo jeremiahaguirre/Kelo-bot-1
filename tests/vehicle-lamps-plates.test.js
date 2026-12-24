@@ -74,3 +74,9 @@ it('the Kuber says FREE or HIRED, never both: two parts in its file, and the rid
   const at = ['laKuberDoor(car, true)', 'sign(true)', "laKuberSeatClip('in')", "laKuberSeatClip('out')", 'sign(false)', 'laKuberGo(W, d, away)'].map(t => ride.indexOf(t));
   assert.ok(at.every((v, i) => v > 0 && (!i || v > at[i - 1])), at.join());
 });
+describe('the low-loader by day', () => {
+  it('its headlamp pods are black: their polished backs threw the sun back and looked like lamps left on', () => {
+    const near = open('vehicles/lowloader').filter(t => t.p.every(p => p[0] > 3.45 && p[0] < 3.72 && p[1] > 1.28 && p[1] < 1.56 && Math.abs(p[2]) > .68 && Math.abs(p[2]) < 1.16));
+    assert.ok(near.length > 40, 'pods found: ' + near.length); assert.deepEqual([...new Set(near.filter(t => /chrome|steel/.test(t.mat) || (/paint|metal/.test(t.mat) && Math.min(...t.c) > .5)).map(t => t.mat))], []);
+  });
+});

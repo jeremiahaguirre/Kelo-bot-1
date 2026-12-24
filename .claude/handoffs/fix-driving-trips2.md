@@ -8,8 +8,14 @@ Part A fd3d11a0, one commit on trial/eightysixth ef58a3c8, for update 3. ec7bde9
 4. Not done: LA, frame times, old save, build:web; it is not folded (nor in live); door not played on live.
 ## Part B
 Only begun: merged, tools set up, the tow code read. No bug of part B cured.
-RESULTS
+- test:affected against 57e61800, on the code of ec7bde9: 472 of 472 files pass.
+- The table, seed 7, High, 20 parts, live / 57e61800 / ec7bde9 (120 plays, all to the end):
+  no LA: vehicles in things 0.19 / 0.16 / 0.26 s, he 1.82 / 1.51 / 1.51 s, trips not finished 6 / 6 / 6, 3238 / 3200 / 3212 s.
+  LA: 0.06 / 0.26 / 0.26 s, he 1.79 / 2.55 / 2.58 s, 10 / 7 / 7, 2739 / 3272 / 3349 s (live is shorter there: it gives the haul v7 up after 6 s).
+  No trip lost that live or 57e61800 finishes. The same steps fail on all three: paver haul (v4b, twice), mountain bike to (-10,6) and (-20,6), excavator to (60,-20) and (72,-60), with LA the mixer to (20,-30).
+- NOT kept, two things more than live: a) v8, the boat trip: a vehicle against the boat trailer at (69, 16.6), 0.1 to 0.2 s, 5 to 7 cm, live 0; on 57e61800 too, so not from the scooter. b) v9, the fuel trailer to the excavator, takes 303 s, 57e61800 267 s, live 190 s; with LA 297 / 264 / 190. Also drive2 with LA 218 / 182 / 180. Causes not looked for. Whether update 3 has them: not played.
 ## Next, in the coordinator's order
+0. The two of the table that are worse than live: v8's boat trailer, v9's time (tb.l has the plays).
 1. BUG-522. Read, not tried: js/maintenance.js maintTowEnds scores an end by the way from it to the SHOP, never by whether the wrecker gets TO it. So ask rigRouteAs(tow, where it stands, spot) for each end and add to the score when there is none; for (20,-30) and (40,-28) that should try the spot behind first, while there is still a way to it. (66,-90): maintTowWhole starts shut in; #1's idea: straight back first, or the other end. Then the grader's and combine's hook (whl.cjs of fix-solid-vehicles17: the grader's second front wheel, the combine's header).
 2. The paver's haul by low-loader: stops short on both builds, update 3 arrives: find which commit.
 3. BUG-547 quarry:shift and quarry:from the start end with "machine out of reach". BUG-548 farmland:lane never gets past "reaching the lane".

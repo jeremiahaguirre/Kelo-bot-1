@@ -53,6 +53,15 @@ const KELO_GRAB_BARS = {
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
 const KELO_GRAB_BARS2 = { tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
 const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part of his arm's length lower than his shoulders: beside them his arms folded up, elbows out)
+// Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
+// stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what
+// stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
+const KELO_CAB_IN = {
+  tractor: [{ hip: [-0.17, 2.10, -0.46], foot: [-0.17, 1.51, -0.42], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
+  excavator: [{ hip: [0.50, 1.44, -0.92], foot: [0.50, 0.94, -0.88], turn: 0.25 }, { hip: [0.40, 1.42, -0.63], foot: [0.44, 0.94, -0.63], turn: 0.95 }],
+  dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.46, 2.04, -0.20], foot: [-0.42, 1.56, -0.20], turn: 0.9 }],
+  paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.16, 2.20, -0.80], foot: [-1.02, 1.55, -0.80], turn: 0.95 }]
+};
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
 const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
 // The point of the bar a..b (world) nearest his shoulder on side s
@@ -251,6 +260,7 @@ function keloCabOf(m) {
       C.straddle = Boolean(A.foot_L && A.foot_R) && fz('foot_L') * fz('foot_R') < 0 && Math.min(Math.abs(fz('foot_L')), Math.abs(fz('foot_R'))) > 0.25 * 1.6;
       // (over a rim or a saddle, or where his bar would be too far: close by the steps and straight on)
       C.aside = KELO_STEP_ASIDE[drawn] || 0;
+      C.ins = C.basket || C.straddle ? [] : (KELO_CAB_IN[drawn] || []).map(p => ({ root: new THREE.Vector3(...p.hip).multiplyScalar(1.6).add(_kcbV.set(0, -KELO_LEG_Y, 0)), foot: new THREE.Vector3(...p.foot).multiplyScalar(1.6), turn: p.turn }));
       C.near = Boolean(C.basket || C.straddle) || KELO_STEP_NEAR.has(drawn);
       keloCabSlideSeat(C);
       m.userData.keloCab = C;
@@ -360,7 +370,7 @@ function keloCabWorld(C, local, out) { return C.wrap.localToWorld(out.copy(local
 // Where his root stands on a step (the step tread, his body out from the cab side, a ladder's way: at 0.1 his thighs were in the steps and the tank
 // under them all the way down, 2.3 s at the wrecker, BUG-521)
 const KELO_STEP_OUT = 0.3, KELO_STEP_TURN = 0.8;   // (further out his legs no longer reach the first tread; TURN: how much of the way up and the way in overlap)
-const KELO_STEP_NEAR = new Set(['excavator', 'helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's as well)
+const KELO_STEP_NEAR = new Set(['helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's as well)
 const KELO_STEP_ASIDE = { lowloader: -0.11 };   // (on its steps he stands this far to the bar's side of their middle: its bar is 1.2 u behind them, and his hand stayed 8 to 10 cm short of it; further aside his foot misses the tread)
 function keloCabStepRoot(C, name, out) {
       const s = C.A[name];
@@ -403,14 +413,25 @@ function keloCabPath(pts, ks, u, out, cab = false) {
 // inside leg swung in by 60%, hips in over the floor with the outside leg in by 78%, then down onto the floor; out,
 // the reverse: hips up inside by 16%, astride with the outside leg out by 36%, the inside one by 56%, down to the toe
 // hole by 72%, then to the ground.
-function keloCabInKeys(n, over) {
+// (m steps inside as well: each stretch its share, the first up from the ground and the last into the seat more)
+function keloCabInsideKeys(n, m, out) {
+      const w = Array(n + m + 1).fill(1); w[0] = 1.5; w[n + m] = 1.5;
+      if (out) w.reverse()[n + m] = 1.8;
+      const all = w.reduce((a, b) => a + b, 0); let at = 0; return [0, ...w.map(x => (at += x) / all)];
+    }
+// How far he has turned at u: from one of the points' own turn to the next
+function keloCabInsideTurn(ts, ks, u) { let i = 0; while (i < ks.length - 2 && u > ks[i + 1]) i++; return ts[i] + (ts[i + 1] - ts[i]) * smoothstep((u - ks[i]) / Math.max(1e-6, ks[i + 1] - ks[i])); }
+const KELO_IN_STEP = 0.55;   // s more for each step inside
+function keloCabInKeys(n, over, m = 0) {
+      if (m) return keloCabInsideKeys(n, m, false);
       const k = [0];
       if (over === 'rim') { for (let i = 1; i <= n; i++) k.push(0.3 * i / n); k.push(0.42, 0.6, 0.78, 1); return k; }
       // (the first step, up from the ground, gets one and a half shares: the combine's, 0.62 m up, in a sixth of the
       // steps' time took a foot 9-17 cm a frame)
       for (let i = 1; i <= n; i++) k.push((over ? 0.45 : 0.6) * (i + 0.5) / (n + 0.5)); if (over) k.push(0.72); k.push(1); return k;
     }
-function keloCabOutKeys(n, over) {
+function keloCabOutKeys(n, over, m = 0) {
+      if (m) return keloCabInsideKeys(n, m, true);
       const k = [0];
       if (over === 'rim') { k.push(0.16, 0.36, 0.56); for (let i = 0; i < n; i++) k.push(n === 1 ? 0.72 : 0.64 + 0.16 * i / (n - 1)); k.push(1); return k; }
       if (over) k.push(0.25); for (let i = 0; i < n; i++) k.push(n === 1 ? 0.55 : 0.45 + 0.25 * i / (n - 1)); k.push(1); return k;
@@ -466,7 +487,7 @@ function keloCabPace(pts, ks, u, sp0, dur, add = 0, max = KELO_CLIMB_PACE, cab =
       }
       return v > max ? sp0 * max / v : sp0;
     }
-function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2); }
+function keloCabDur(C, base) { return base + KELO_CAB.perStep * Math.max(0, C.steps.length - 2) + KELO_IN_STEP * C.ins.length; }
 
 // Where each palm was shown last frame, in his own frame: read from the world matrices the last frame drew
 // (before anything this frame moves him or poses him), for a climb's hands to start from
@@ -529,13 +550,13 @@ if (typeof updateVehicles === 'function') {
           if (late && keloClip.root && keloClip.root.O) { keloClip.root.O.set(0, 0, 0); keloClip.root.ty = 0; }
         }
         const u = Math.min(1, cur.t / cur.clip.d);
-        C.inPts = [C.inFrom, ...stepPts(), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];
-        const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C));
-        cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d, 0, KELO_CLIMB_PACE, !C.near);
-        keloCabPath(C.inPts, inKeys, u, local, !C.near);
+        C.inPts = [C.inFrom, ...stepPts(), ...C.ins.map(p => p.root.clone()), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];
+        const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C), C.ins.length);
+        cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d, 0, KELO_CLIMB_PACE, !C.near || C.ins.length > 0);
+        keloCabPath(C.inPts, inKeys, u, local, !C.near || C.ins.length > 0);
         // (astride, he faces forward before the leg goes over: still facing the side, his knees pointed across the
         // saddle and the leg on the near board folded into its pad)
-        const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : C.basket ? smoothstep((u - 0.8) / 0.18) : smoothstep((u - 0.55) / 0.4);
+        const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : C.basket ? smoothstep((u - 0.8) / 0.18) : C.ins.length ? keloCabInsideTurn([0, ...C.steps.map(() => 0), ...C.ins.map(p => p.turn), 1], inKeys, u) : smoothstep((u - 0.55) / 0.4);
         yawOff = sideOff * (1 - turn) + C.turnFrom * (1 - smoothstep(u / 0.2));
         C.climbU = u;
       } else { C.inCur = null; C.climbU = 1; }
@@ -561,7 +582,7 @@ if (typeof updateVehicles === 'function') {
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {
         seat: W(keloCabSeatRoot(C, new THREE.Vector3())),
-        steps: stepPts().map(W),
+        steps: stepPts().map(W), ins: C.ins.map(p => ({ root: W(p.root), foot: W(p.foot), turn: p.turn })).reverse(),
         grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null, bar: C.bar ? C.bar.map(o => o.getWorldPosition(new THREE.Vector3())) : null, bar2: C.bar2 ? C.bar2.map(o => o.getWorldPosition(new THREE.Vector3())) : null, side: C.side,
         treads: C.steps.map(n => C.wrap.localToWorld(new THREE.Vector3().copy(C.A[n]))),
         feet: keloCab.last && keloCab.last.feet || null,
@@ -737,7 +758,7 @@ if (typeof keloClipRoot === 'function') {
         if (keloCab.out) { keloCab.out = null; keloCab.last = null; if (keloReach.fn === keloCabGrabOut) keloReach.fn = null; }
         return;
       }
-      out.sp = out.clip.d / ((L.rim ? KELO_BASKET.outDur : KELO_CAB.outDur) + KELO_CAB.perStep * Math.max(0, L.steps.length - 2));
+      out.sp = out.clip.d / ((L.rim ? KELO_BASKET.outDur : KELO_CAB.outDur) + KELO_CAB.perStep * Math.max(0, L.steps.length - 2) + KELO_IN_STEP * L.ins.length);
       let first = false;
       if (!keloCab.out || keloCab.out.cur !== out) {
         keloCab.out = { cur: out, u: 0 };
@@ -745,15 +766,15 @@ if (typeof keloClipRoot === 'function') {
         first = true;
       }
       const u = Math.min(1, out.t / out.clip.d);
-      keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...(L.rim || []), ...L.steps.slice().reverse(), pre.clone()];
-      const outKeys = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over));
+      keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...(L.rim || []), ...L.ins.map(p => p.root), ...L.steps.slice().reverse(), pre.clone()];
+      const outKeys = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over), L.ins.length);
       const c = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.dir === 'out' ? vehClimb : null;
-      out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d, c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25, !L.near);   // (js/kelo-clips.js runs an out 1.25 times as fast)
-      keloCabPath(keloCab.out.pts, outKeys, u, P, !L.near);
+      out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d, c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25, !L.near || L.ins.length > 0);   // (js/kelo-clips.js runs an out 1.25 times as fast)
+      keloCabPath(keloCab.out.pts, outKeys, u, P, !L.near || L.ins.length > 0);
       // turn to face the cab side going down, then to the way the driving code faces him
       // (astride, facing forward until the leg is back over the saddle, as getting on)
       // (out of a basket he turns to face along its wall as his hips come up, before a leg goes over)
-      const face = L.faceYaw, a = L.over ? smoothstep((u - 0.5) / 0.25) : L.rim ? smoothstep(u / 0.14) : smoothstep(u / 0.35), b = smoothstep((u - 0.7) / 0.3);
+      const face = L.faceYaw, a = L.over ? smoothstep((u - 0.5) / 0.25) : L.rim ? smoothstep(u / 0.14) : L.ins.length ? 1 - keloCabInsideTurn([1, ...L.ins.map(p => p.turn), ...L.steps.map(() => 0), 0], outKeys, u) : smoothstep(u / 0.35), b = smoothstep((u - 0.7) / 0.3);
       const d = Math.atan2(Math.sin(preYaw - face), Math.cos(preYaw - face));
       rot.y = L.seatYaw + Math.atan2(Math.sin(face - L.seatYaw), Math.cos(face - L.seatYaw)) * a + d * b;
       keloCab.out.u = u;
@@ -907,7 +928,7 @@ const _kcbClimb = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998,
 function keloCabClimbFeet(dir, C) {
       const ank = KELO_IK.ankle, yaw = keloGroup.rotation.y, hx = typeof keloLeftLeg !== 'undefined' && keloLeftLeg ? keloLeftLeg.position.x : -0.13;
       // the stations each foot stands at: [start, tread 1..n, end] (world), his hip spread across his own facing
-      let st, u, ks, X = null, R = null;
+      let st, u, ks, X = null, R = null, flat = [0, 0];   // (flat: the stations on a floor inside, no tread's edge there)
       const raw = {};
       if (dir === 'in') {
         C.wrap.updateMatrixWorld(true);
@@ -932,11 +953,11 @@ function keloCabClimbFeet(dir, C) {
           // (hanging under his hips as they come up outside the rim, the inside leg over as he sits astride it, then
           // the outside one as his hips go in over the floor)
           const rim = C.basket ? keloCabRimFeet(C).map(f => C.wrap.localToWorld(f[sd].clone())) : [];
-          st[sd] = [C.wrap.localToWorld(C.inFeet[sd].clone()), ...tread.map(t => t.clone()), ...over, ...rim, end];
-          raw[sd] = st[sd].map((p, i) => i === 0 || i > tread.length);
+          st[sd] = [C.wrap.localToWorld(C.inFeet[sd].clone()), ...tread.map(t => t.clone()), ...C.ins.map(p => C.wrap.localToWorld(p.foot.clone())), ...over, ...rim, end];
+          raw[sd] = st[sd].map((p, i) => i === 0 || i > tread.length + C.ins.length); flat = [tread.length, tread.length + C.ins.length];
         }
         if (C.basket) R = keloCabWallOf(C, _kcbWall);
-        u = Math.min(1, C.climbU || 0); ks = keloCabInKeys(C.steps.length, keloCabOverKind(C));
+        u = Math.min(1, C.climbU || 0); ks = keloCabInKeys(C.steps.length, keloCabOverKind(C), C.ins.length);
       } else {
         const L = keloCab.last, O = keloCab.out, end = O.pts[O.pts.length - 1];
         if (!L.feet) return null;
@@ -948,15 +969,15 @@ function keloCabClimbFeet(dir, C) {
           // (hanging under his hips as they come up inside the rim, the outside leg out as he sits astride it, then the
           // inside one as his hips go out over the toe hole)
           const rim = L.rim ? L.rimFeet.map(f => f[sd].clone()) : [];
-          st[sd] = [L.feet[sd].clone(), ...(ov ? [L.feet[sd].clone()] : []), ...rim, ...tread.map(t => t.clone()), new THREE.Vector3(end.x, end.y, end.z)];
-          raw[sd] = st[sd].map((p, i) => i <= ov + rim.length);
+          st[sd] = [L.feet[sd].clone(), ...(ov ? [L.feet[sd].clone()] : []), ...rim, ...L.ins.map(p => p.foot.clone()), ...tread.map(t => t.clone()), new THREE.Vector3(end.x, end.y, end.z)];
+          raw[sd] = st[sd].map((p, i) => i <= ov + rim.length); flat = [0, L.ins.length];
         }
         if (L.rim) R = L.wall;
-        u = O.u || 0; ks = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over));
+        u = O.u || 0; ks = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over), L.ins.length);
         X = L.hp ? { hp: L.hp, across: L.across } : null;
       }
       // treads and the ground are surfaces: his ankle above them, each foot its hip's width to its side
-      const n = st.L.length - 1, D = dir === 'in' ? C : keloCab.last, cab = X && !D.near && !R, out1 = cab ? _kcbSO.copy(X.across).multiplyScalar(D.side) : null, heel = KELO_STEP_HEEL;
+      const n = st.L.length - 1, D = dir === 'in' ? C : keloCab.last, cab = X && (!D.near || D.ins.length > 0) && !R, out1 = cab ? _kcbSO.copy(X.across).multiplyScalar(D.side) : null, heel = KELO_STEP_HEEL;
       for (const side of ['L', 'R']) {
         const sx = side === 'L' ? hx : -hx;
         _kcbHip.set(sx * Math.cos(yaw), 0, -sx * Math.sin(yaw));
@@ -967,7 +988,7 @@ function keloCabClimbFeet(dir, C) {
           if (raw[side][i]) continue;           // (ankle points already)
           st[side][i].add(hip).y += ank;
           // (on a tread stands the ball of his foot, his heel and shin out from it: in the tread's middle his shin was in the one over it, 5 cm)
-          if (out1 && i > 0 && i < n) st[side][i].addScaledVector(out1, heel);
+          if (out1 && i > 0 && i < n && !(i > flat[0] && i <= flat[1])) st[side][i].addScaledVector(out1, heel);
         }
       }
       let i = 0;

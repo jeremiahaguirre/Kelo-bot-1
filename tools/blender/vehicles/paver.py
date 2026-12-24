@@ -148,10 +148,11 @@ for nm, z, col in (('propel', SZ + .27, B), ('screed', SZ - .27, 'lever_yellow')
 with on(empty('ctl_throttle', (CX - .12, DECK + .75, SZ + .15))): lathe([(0, -.002), (.036, -.002), (.036, .004), (.030, .006), (.028, .026), (0, .028)], 'bit_black', 'y', seg=12); box(-.03, 0, .026, .031, -.003, .003, 'decal_white', 0)
 
 # --- Two open steps on their stringers, left side, up to the deck; the grab handle on the canopy's rear post
-Z = -(HW - .08)
-for y in (.57, 1.07): step(-1.4, y, Z, .39, .22)
-for x in (-1.606, -1.194): prism([(Z-.075, .53), (Z+.095, .53), (Z+.095, DECK-.08), (Z-.075, DECK-.08)], x-.006, x+.006, D, 'x', 0)
-rail([(DX1+.05, DECK+.25, -(HW-.13)), (DX1+.12, DECK+.25, -(HW+.02)), (DX1+.12, DECK+1.15, -(HW+.02)), (DX1+.05, DECK+1.15, -(HW-.13))], .018, B, .05)
+# (in front of the seat, where the way in is, and out from the deck's edge: under it he went up through the deck, BUG-541)
+XS, Z = -1.12, -(HW + .08)
+for y in (.57, 1.07): step(XS, y, Z, .37, .20)
+for x in (XS-.196, XS+.196): prism([(Z-.02, .53), (Z+.09, .53), (Z+.09, DECK-.02), (Z+.05, DECK-.02)], x-.006, x+.006, D, 'x', 0)
+rail([(DX0-.05, DECK+.25, -(HW-.13)), (DX0-.10, DECK+.25, -(HW+.02)), (DX0-.10, DECK+1.15, -(HW+.02)), (DX0-.05, DECK+1.15, -(HW-.13))], .018, B, .05)
 
 # --- The augers: two screws of opposite hand on one shaft, driven by the chain case in the middle
 with on(empty('auger', (AX, .3, 0), rx=math.pi/2)):
@@ -202,6 +203,6 @@ with on(empty('screed', (SCX, .28, 0))):
 empty('seat', (SX, CUSH - .3 / U, SZ))
 # anchors for his body: H-point, eyes, heels on the deck, the steps and the grab handle (left side)
 empty('mark_hpoint', (HXp, HYp, SZ)); empty('mark_eye', (HXp + .07, HYp + .72, SZ)); empty('mark_floor_heel', (HXp + .5, DECK, SZ))
-empty('mark_step_1', (-1.4, .57, -(HW - .08))); empty('mark_step_2', (-1.4, 1.07, -(HW - .08))); empty('mark_grab_L', (DX1 + .12, DECK + .9, -(HW + .02)))
+empty('mark_step_1', (XS, .57, Z)); empty('mark_step_2', (XS, 1.07, Z)); empty('mark_grab_L', (DX0 - .10, DECK + .9, -(HW + .02)))
 apart('steering wheel and console', 'wheel', 'console'); apart('steering wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('paver')

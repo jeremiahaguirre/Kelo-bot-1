@@ -1,0 +1,39 @@
+// The steps he takes inside a cab, between the top step and the seat, and the doorways they need (BUG-541)
+const { describe, it } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
+const src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+function glb(name) { const b = fs.readFileSync(path.join(__dirname, '../assets/models/vehicles', name + '.glb')), n = b.readUInt32LE(12); return JSON.parse(b.slice(20, 20 + n).toString()); }
+const node = (g, n) => g.nodes.find(q => q.name === n);
+function box(g, n) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const c of node(g, n).children || []) { const q = g.nodes[c]; if (q.mesh === undefined) continue; for (const p of g.meshes[q.mesh].primitives) { const a = g.accessors[p.attributes.POSITION]; for (let i = 0; i < 3; i++) { lo[i] = Math.min(lo[i], a.min[i]); hi[i] = Math.max(hi[i], a.max[i]); } } } return { lo, hi }; }
+const cab = src('js/kelo-cab.js'), take = re => { const m = cab.match(re); assert.ok(m, String(re)); return m[0]; };
+const T = new Function('smoothstep', take(/const KELO_CAB_IN = \{[\s\S]*?\n\};/) + take(/function keloCabInsideKeys[\s\S]*?\n    \}/) + take(/function keloCabInsideTurn[^\n]*/) + 'return { KELO_CAB_IN, keloCabInsideKeys, keloCabInsideTurn };')(k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); });
+
+describe('steps inside a cab', () => {
+  it('the key times run from 0 to 1, one for each point, in and out', () => {
+    for (const out of [false, true]) for (const [n, m] of [[1, 2], [2, 2], [3, 1]]) {
+      const k = T.keloCabInsideKeys(n, m, out); assert.equal(k.length, n + m + 2); assert.equal(k[0], 0); assert.ok(Math.abs(k[k.length - 1] - 1) < 1e-9);
+      for (let i = 1; i < k.length; i++) assert.ok(k[i] > k[i - 1]);
+    }
+  });
+  it('he turns from the cab side to the seat without going back or jumping', () => {
+    const ks = T.keloCabInsideKeys(2, 2, false), ts = [0, 0, 0, 0.2, 0.85, 1]; let was = 0;
+    for (let u = 0; u <= 1.0001; u += 0.01) { const t = T.keloCabInsideTurn(ts, ks, Math.min(1, u)); assert.ok(t >= was - 1e-9 && t - was < 0.08, `${u.toFixed(2)}: ${t}`); was = t; }
+    assert.ok(Math.abs(was - 1) < 1e-6);
+  });
+  it('each step inside stands on that cab\'s floor, nearer the seat than the last', () => {
+    for (const f in T.KELO_CAB_IN) { const g = glb(f), at = n => { const q = node(g, n), p = [...q.translation]; const up = g.nodes.find(o => (o.children || []).includes(g.nodes.indexOf(q))); if (up && up.name === 'house') up.translation.forEach((v, i) => { p[i] += v; }); return p; };
+      const h = at('mark_hpoint'), fl = at('mark_floor_heel')[1]; let far = 1e9;
+      for (const p of T.KELO_CAB_IN[f]) { assert.ok(Math.abs(p.foot[1] - fl) < 0.02, `${f}: floor ${fl}, foot ${p.foot[1]}`); const d = Math.abs(p.hip[2] - h[2]); assert.ok(d < far, f); far = d; }
+    }
+  });
+  it('the row-crop tractor: a doorway half a metre wide in front of the mudguard, its door on the back edge with its glass', () => {
+    const g = glb('tractor'), d = node(g, 'door'), b = box(g, 'door'), rear = node(g, 'wheel_RL');
+    assert.ok(b.hi[0] >= 0.49, 'wide: ' + b.hi[0]); assert.ok(b.lo[0] > -0.03, 'hinged at the back'); assert.ok(d.children.some(c => /glass/.test(g.nodes[c].name || '')));
+    // (open, the door stands across at its hinge: ahead of the tyre and the mudguard round it, 1.02 m, at the height of its lower edge)
+    const y = b.lo[1] - rear.translation[1], guard = rear.translation[0] + Math.sqrt(1.02 ** 2 - y ** 2); assert.ok(d.translation[0] - 0.03 > guard - 0.02, `${d.translation[0]} ${guard}`);
+    assert.match(src('js/farmmodels.js'), /fronts, door, doorOpen: 1\.6, boardX: -0\.2 \* U, farm: 'tractor'/);
+  });
+  it('the excavator is entered beside its doorway, not through the windscreen; the paver\'s steps lie outside its deck', () => {
+    const e = glb('excavator'), d = node(e, 'door').translation[0], s = node(e, 'mark_step_1').translation[0]; assert.ok(s > d + 0.3 && s < d + 1.2, `step at ${s}`);
+    const p = glb('paver'); assert.ok(Math.abs(node(p, 'mark_step_2').translation[2]) > 1.3);
+  });
+});

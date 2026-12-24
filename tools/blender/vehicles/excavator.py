@@ -202,6 +202,6 @@ with on(bucket):
     loft([[(*P_(a, b), z) for a, b in ((-.05, -.018), (.075, -.006), (.075, .006), (-.05, .018))] for z in (-.30, .30)], D)
     for i in range(5): z = -.25 + i*.125; loft([[(*P_(a, b), z+d) for b, d in ((-h, -w), (h, -w), (h, w), (-h, w))] for a, h, w in ((-.01, .028, .030), (.08, .026, .028), (.20, .005, .018))], S)
 
-empty('seat', (.04, .73 + .55 - .3/1.6, -.63)); empty('mark_step_1', (1.3, .63, -1.02))
+empty('seat', (.04, .73 + .55 - .3/1.6, -.63)); empty('mark_step_1', (.50, .63, -1.10))      # (the track's edge beside the doorway: from its front end he went in through the windscreen, BUG-541)
 apart('seat and console', 'seat', 'console')
 finish('excavator')

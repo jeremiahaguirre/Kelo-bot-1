@@ -166,6 +166,6 @@ with on(bl):
         with wall(1.35, -.01, 1.455): text('KELO 1', .13)
 
 empty('seat', (SX, CUSH-.3/1.6, 0)); empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.5, Y0, 0))
-empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.62*K, 1.51*K+.01, -TZ)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
+empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.50*K, 1.51*K+.01, -TZ)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
 apart('seat and console', 'seat', 'console')
 finish('dozer')

@@ -1,0 +1,5 @@
+const play = async ({ step, wait, own }) => { window.__cut = 12000; let ms = 0, big = 0; const f = laSolidPieces; laSolidPieces = function* (W) { const it = f(W); for (;;) { const t = window.__clock.real(), r = it.next(), d = window.__clock.real() - t; ms += d; big = Math.max(big, d); if (r.done) return; yield r.value; } };
+  await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; if ((await own(async () => laTripTeleport())) === false || !laWorld) throw new Error('no way into LA'); await wait(8000);
+  const P = laWorld.solidPieces; let tris = 0, inGrid = 0, meshes = 0; P.forEach(o => { tris += o.geometry.attributes.position.count / 3; const K = solid.recs.get(o); if (K && K.list.length) inGrid++; }); laWorld.group.traverse(o => { if (o.isMesh) meshes++; });
+  await step(['wide', laWorld.solidWideCount, 'pieces', P.length, 'triangles', tris, 'in the index', inGrid, 'LA meshes', meshes, 'build ms', ms.toFixed(0), 'longest step', big.toFixed(1), 'in tree still', P.filter(o => o.parent).length, 'shown', P.filter(o => o.visible).length].join(' '), async () => '', 1000); };
+module.exports = { pieces: { play, arg: { la: true }, game: 900 } };

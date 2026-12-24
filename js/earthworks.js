@@ -191,25 +191,132 @@ if (typeof rwPass === 'function') {
 // through the cycle (the hydraulic pace comes from js/vehicles.js), cuts the ground where the teeth go,
 // and returns the volume dug.
 function earthWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+// --- The excavator's arm ---------------------------------------------------------------------------------
+// It swings and lifts there, it does not jump from pose to pose; and before each step what the arm would be in is looked at
+// (js/vehiclesolid.js): the truck's tray sides, another machine, a stockpile. It waits for what goes away, then gives up (false). BUG-267
+// (out: it gets clear of what it stands in already, whatever that takes)
+// A pose: { swing, boom, stick, bucket }, radians. dig: where it digs; the ground, the face and the muck there it may be in
+const EXC_DIG_R = 9, EXC_ROUND_MS = 600;
+function excavatorArmNow(u) { return { swing: u.house.rotation.y, boom: u.boom.rotation.z, stick: u.stick ? u.stick.rotation.z : 0, bucket: u.bucket ? u.bucket.rotation.z : 0 }; }
+function excavatorArmSet(u, p) { u.house.rotation.y = p.swing; u.boom.rotation.z = p.boom; if (u.stick) u.stick.rotation.z = p.stick; if (u.bucket) u.bucket.rotation.z = p.bucket; }
+function excavatorArmIn(v, m, dig) {
+      if (typeof vsBoxes !== 'function' || !m.isObject3D || typeof vsReady !== 'function' || !vsReady()) return null;
+      m.updateMatrixWorld(true);
+      const S = vsBoxes(v.id, m), arm = S.out.filter(b => b.part !== m), P = m.position, near = [];
+      const at = l => vsPlace(l, P.x, P.y, P.z, m.rotation.y), body = at(arm);
+      vsVehiclesNear(P.x, P.z, S.r, new Set([v.id]), near);
+      let max = 0, by = '';
+      for (const [w, d] of vsTouches(body, near, 0)) if (d > max) { max = d; by = w.name; }
+      const d = vsInDrawn(dig ? body.filter(b => Math.hypot(b.x - dig.x, b.z - dig.z) > EXC_DIG_R) : body).max;
+      return d > max ? { max: d, by: 'something' } : { max, by };
+    }
+async function excavatorArm(v, to, ms, dig = null, out = false) {
+      const m = vehicleMeshes[v.id], u = m.userData;
+      let from = excavatorArmNow(u), round = false, turn = Math.atan2(Math.sin(to.swing - from.swing), Math.cos(to.swing - from.swing));
+      let k = 0, was = excavatorArmIn(v, m, dig), last = Date.now(), held = 0, noted = false;
+      while (k < 1) {
+        await earthWait(16);
+        const now = Date.now(), dt = Math.min(100, now - last); last = now;
+        const q = Math.min(1, k + dt / ms), e = q * q * (3 - 2 * q), old = excavatorArmNow(u), mix = n => from[n] + (to[n] - from[n]) * e;
+        excavatorArmSet(u, { swing: from.swing + turn * e, boom: mix('boom'), stick: mix('stick'), bucket: mix('bucket') });
+        const hit = excavatorArmIn(v, m, dig);
+        // (deeper in something than it was: back, and wait)
+        if (hit && was && !(out && was.max > 0.03) && hit.max > 0.03 && hit.max > was.max + 0.005) {
+          excavatorArmSet(u, old); held += dt;
+          if (!noted && typeof drvNote === 'function') { noted = true; drvNote('arm-held', { by: hit.by, deep: +hit.max.toFixed(2), swing: +(from.swing + turn * e).toFixed(2) }); }
+          // (what stands there for good, the quarry's face beside the dig: round by the other side)
+          if (held > EXC_ROUND_MS && hit.by === 'something' && !round && Math.abs(turn) > 0.3) {
+            round = true; from = excavatorArmNow(u); turn = Math.atan2(Math.sin(to.swing - from.swing), Math.cos(to.swing - from.swing)); turn -= Math.sign(turn) * 2 * Math.PI;
+            ms = Math.max(ms, Math.abs(turn) * 900); k = 0; held = 0; continue;
+          }
+          if (held > (typeof VS_GIVE_UP_MS === 'number' ? VS_GIVE_UP_MS : 15000)) return false;
+          continue;
+        }
+        was = hit; k = q; held = 0;
+      }
+      return true;
+    }
+// The boom and stick that hold the bucket (curled, and opened) at this distance from the turning centre, no lower than `low`: found by trying its own arm
+const excavatorReaches = new WeakMap();
+function excavatorReach(m, far, low) {
+      const u = m.userData;
+      let T = excavatorReaches.get(m);
+      if (!T) {
+        T = []; if (!u.bucket || !u.stick || !m.isObject3D || typeof THREE === 'undefined' || !THREE.Box3) return null;
+        const was = excavatorArmNow(u), box = new THREE.Box3(), c = new THREE.Vector3();
+        for (let boom = 0.6; boom <= 1.35; boom += 0.05) for (let stick = -2.2; stick <= -0.6; stick += 0.1) {
+          let y = Infinity, x = 0;
+          for (const bucket of [1, -0.5]) { excavatorArmSet(u, { swing: 0, boom, stick, bucket }); m.updateMatrixWorld(true); box.setFromObject(u.bucket); box.getCenter(c); y = Math.min(y, box.min.y - m.position.y); x += Math.hypot(c.x - m.position.x, c.z - m.position.z) / 2; }
+          T.push({ boom, stick, x, y });
+        }
+        excavatorArmSet(u, was); m.updateMatrixWorld(true); excavatorReaches.set(m, T);
+      }
+      let best = null;
+      for (const q of T) { const c = Math.abs(q.x - far) * 2 + Math.max(0, low - q.y) * 6 + Math.max(0, q.y - low) * 0.3; if (!best || c < best.c) best = { ...q, c }; }
+      return best;
+    }
+// The middle of a truck's tray and the height of its sides ({ x, z, top }), as it stands
+function truckTrayAt(tr) {
+      const m = tr && vehicleMeshes[tr.id], bed = m && m.userData && m.userData.bed;
+      if (!bed || !m.isObject3D || typeof THREE === 'undefined' || !THREE.Box3) return null;
+      m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(bed), c = b.getCenter(new THREE.Vector3());
+      return { x: c.x, z: c.z, top: b.max.y };
+    }
+// The arm back over its own tracks: up clear of the truck first, then round
+async function excavatorRest(v, dig = null) {
+      const m = vehicleMeshes[v.id], u = m && m.userData;
+      if (!u || !u.house || !u.boom) return false;
+      const now = excavatorArmNow(u);
+      const ok = (await excavatorArm(v, { ...now, boom: Math.max(now.boom, 1.1), bucket: 0.35 }, 700, dig, true)) && (await excavatorArm(v, { swing: 0, boom: Math.max(now.boom, 1.1), stick: -1.55, bucket: 0.35 }, 1300, dig));
+      const down = ok && await excavatorArm(v, { swing: 0, boom: 0.75, stick: -1.55, bucket: 0.35 }, 700, dig);
+      if (down) u.house.rotation.y = 0;   // (whole turns taken off)
+      return down;
+    }
+// Its arm round to where it will dig, up out of the way, before the truck pulls up beside it
+async function excavatorReady(v, dig) {
+      const m = vehicleMeshes[v.id], u = m && m.userData;
+      if (!u || !u.house || !u.boom) return false;
+      const swing = Math.atan2(-(dig.z - m.position.z), dig.x - m.position.x) - m.rotation.y, now = excavatorArmNow(u);
+      return (await excavatorArm(v, { ...now, boom: 1.1, bucket: 0 }, 700, dig, true)) && excavatorArm(v, { swing, boom: 1.1, stick: -1.55, bucket: 0 }, 1300, dig);
+    }
+// Where a truck stands to be loaded: side on, its tray where the bucket comes over it, on the side of the excavator that `to` is.
+// Two ways round, first the one with its nose toward `out`, where it goes from there. None where the tray is not known
+const EXC_TRAY_AT = 7;
+function excavatorLoadSpots(v, tr, to, out) {
+      const m = vehicleMeshes[v.id], t = vehicleMeshes[tr.id], tray = truckTrayAt(tr);
+      if (!m || !tray) return [];
+      const a = t.rotation.y, back = (tray.x - t.position.x) * Math.cos(a) - (tray.z - t.position.z) * Math.sin(a);   // (the tray's middle along the truck, behind its origin: negative)
+      const d = Math.hypot(to.x - m.position.x, to.z - m.position.z) || 1, nx = (to.x - m.position.x) / d, nz = (to.z - m.position.z) / d;
+      return [1, -1].map(k => { const fx = -nz * k, fz = nx * k; return { x: m.position.x + nx * EXC_TRAY_AT - fx * back, z: m.position.z + nz * EXC_TRAY_AT - fz * back, rotY: Math.atan2(-fz, fx) }; })
+        .sort((p, q) => { const c = s => Math.cos(s.rotY) * (out.x - s.x) - Math.sin(s.rotY) * (out.z - s.z); return c(q) - c(p); });
+    }
+// One bucket: vol, or null when something kept its arm from getting there
 async function excavatorCycle(v, dig, dump, depth = 0.7, noCut = false) {
       const m = vehicleMeshes[v.id], u = m && m.userData;
       if (!u || !u.house || !u.boom) return 0;
       const ang = p => { const dx = p.x - m.position.x, dz = p.z - m.position.z; return Math.atan2(-dz, dx) - m.rotation.y; };
-      const setPose = (swing, boom, stick, bucket) => { u.house.rotation.y = swing; u.boom.rotation.z = boom; if (u.stick) u.stick.rotation.z = stick; if (u.bucket) u.bucket.rotation.z = bucket; };
-      setPose(ang(dig), 0.55, -1.2, -0.2); await earthWait(1300);       // swing over, reach out, bucket open
-      setPose(ang(dig), 0.25, -1.75, -0.1); await earthWait(1100);      // boom down: teeth into the ground
+      const tray = dump.truck ? truckTrayAt(dump.truck) : null, to = tray || dump;
+      const up = tray ? excavatorReach(m, Math.hypot(to.x - m.position.x, to.z - m.position.z), tray.top - m.position.y + 0.15) : null;
+      // (over a tray its sides are in the way: up to that height where it dug, round, and up there again on the way back)
+      const over = up ? { boom: up.boom, stick: up.stick } : { boom: 0.85, stick: -1.6 };
+      const pose = (p, boom, stick, bucket) => ({ swing: ang(p), boom, stick, bucket });
+      const now = excavatorArmNow(u);
+      if (up && Math.abs(Math.sin((now.swing - ang(dig)) / 2)) > 0.05 && !(await excavatorArm(v, { ...now, ...over }, 700, dig, true))) return null;
+      if (up && !(await excavatorArm(v, pose(dig, over.boom, over.stick, 0), 900, dig))) return null;
+      if (!(await excavatorArm(v, pose(dig, 0.55, -1.2, -0.2), up ? 700 : 1300, dig))) return null;       // swing over, reach out, bucket open
+      if (!(await excavatorArm(v, pose(dig, 0.25, -1.75, -0.1), 1100, dig))) return null;      // boom down: teeth into the ground
       const vol = noCut ? 0.3 : earthAdd(dig.x, dig.z, 1.0, -depth * 0.5, -depth);
       if (!noCut) earthFlush(true);
       if (typeof _vehEmitPuff === 'function') {
         const dy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(dig.x, dig.z) + 0.2 : 0.2;
         _vehEmitPuff(dig.x, dy, dig.z, 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
       }
-      setPose(ang(dig), 0.3, -2.1, 0.9); await earthWait(1100);         // crowd the stick in, curl the bucket
-      setPose(ang(dig), 0.85, -1.9, 1.0); await earthWait(1100);        // lift
-      setPose(ang(dump), 0.85, -1.6, 1.0); await earthWait(1500);       // swing to the dump
-      setPose(ang(dump), 0.75, -1.3, -0.5); await earthWait(900);       // open the bucket
+      if (!(await excavatorArm(v, pose(dig, 0.3, -2.1, 0.9), 1100, dig))) return null;         // crowd the stick in, curl the bucket
+      if (!(await excavatorArm(v, up ? pose(dig, over.boom, over.stick, 1.0) : pose(dig, 0.85, -1.9, 1.0), 1100, dig))) return null;        // lift
+      if (!(await excavatorArm(v, pose(to, over.boom, over.stick, 1.0), 1500, dig))) return null;       // swing to the dump
+      if (!(await excavatorArm(v, up ? pose(to, over.boom, over.stick, -0.5) : pose(to, 0.75, -1.3, -0.5), 900, dig))) return null;       // open the bucket
       if (dump.truck) {
-        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(dump.x, 1.6, dump.z, 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
+        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(to.x, 1.6, to.z, 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
       } else {
         earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
         earthFlush(true);

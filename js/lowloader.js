@@ -299,7 +299,8 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       const R = A.turnR * 1.15, D = Math.hypot(goal.x - from.x, goal.z - from.z);
       if (D > 160) return [];
       // (its own parked footprint, still in the obstacles the moment he climbs in, and its load don't count)
-      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load || (opts.skip && o.parkedMachine === opts.skip));
+      const seen = typeof vsReady === 'function' && vsReady();   // (then what is drawn is asked itself: the squares round him hold the rig and its load)
+      const own = o => (o.drawn && seen) || (o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load || (opts.skip && o.parkedMachine === opts.skip)));
       const extra = opts.extra || [];
       const cache = new Map(), half = A.planWidth / 2, drawn = Math.min(half - 0.45, LL_DRAWN) - half;
       // (only what stands where any of its curves can go: no leg is longer than the longest way allowed)
@@ -445,11 +446,12 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // drawn after it, every piece asked of the whole body. The curves above know one turn, a line and a turn; into the lane north of the
 // Workshop (7 u wide, its corner at (64, -111)) it has to go out past the lane first and come back, and it stood at that corner for good
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. [] if none
-const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40;
+const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, LL_WAY_LOOKS = 40000;
 function articRoom(v, from, route, round = LL_ROUND) {
-      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8;
+      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8, seen = typeof vsReady === 'function' && vsReady();
       for (const o of typeof worldObstacles !== 'undefined' ? worldObstacles : []) {
-        if (own(o)) continue;
+        // (the squares drawn round him as he stands there: the rig and its load are among them. What is drawn is asked itself, below)
+        if (own(o) || (o.drawn && seen)) continue;
         const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + wide;
         for (let i = Math.floor((o.x - r) / S); i <= Math.floor((o.x + r) / S); i++) for (let j = Math.floor((o.z - r) / S); j <= Math.floor((o.z + r) / S); j++) { const k = i * 4096 + j; if (B.has(k)) B.get(k).push(o); else B.set(k, [o]); }
       }
@@ -544,6 +546,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
         const q = Q.take();
         if (q.old) continue;
         const left = Math.hypot(goal.x - q.x, goal.z - q.z);
+        if (!posed && left < (goal.near || 0)) return done(q, [], n);
         // (any heading will do there: round toward it and straight on)
         if (!posed && left < 90 && (n % 4 === 0 || left < 12)) {
           const pts = []; let { x, z, h } = q, L;
@@ -586,12 +589,20 @@ function* articGoesJob(v, A, from, route, lead, room) {
       return true;
     }
 // From where it would let its load down ({ x, z } facing rotY): does it get out again, back to its own place? (true where that is not known)
+// Loaded where this place has it (q: { spot, face }), does it get on toward dest? (Far off it has the road: then only out of there)
+async function llWayOn(ll, q, dest) {
+      if (!dest || !Number.isFinite(dest.x) || typeof drvCell !== 'function' || !vehicleMeshes[ll.id]) return true;
+      const d = Math.hypot(dest.x - q.spot.x, dest.z - q.spot.z), from = { x: q.spot.x, z: q.spot.z, h: q.face + Math.PI / 2, straight: true };
+      if (d > 200 || d < 10) return true;
+      const room = articRoom(ll, from, [dest]);
+      return (await articInSlices(articWayJob(ll, LL_ARTIC, from, { x: dest.x, z: dest.z, near: 25 }, [dest], room, undefined, LL_WAY_LOOKS))).length > 0;
+    }
 async function llWayOut(ll, d, rotY) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!bay || typeof drvCell !== 'function') return true;
       const a = bay.rotY || 0, from = { x: d.x, z: d.z, h: rotY + Math.PI / 2, straight: true }, goal = { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN, h: a + Math.PI / 2 };
       const far = Math.hypot(goal.x - from.x, goal.z - from.z) > 200;   // (far out it has the road, and all the room there is)
-      return far || (await articInSlices(articWayJob(ll, LL_ARTIC, from, goal, [goal]))).length > 0;
+      return far || (await articInSlices(articWayJob(ll, LL_ARTIC, from, goal, [goal], undefined, undefined, LL_WAY_LOOKS))).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none
 async function articWholeWay(v, A, to, rotY) {
@@ -1063,6 +1074,39 @@ function llRunClear(ll, p, h, n) {
       for (let k = 0; k <= n; k += 2.5) if (llDrawnNear(ll, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2, true)) return false;
       return true;
     }
+// Where the rig can stand to let a machine down at foot, for each of these headings [{ d: its stop, w: the start of its straight run in, h }]: room
+// for the run, and past the stop to the tractor's nose (LL_NOSE). gl: how far past the ramps the machine stands
+function llUnloadPoses(ll, foot, gl, heads, run, look) {
+      const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, out = [];
+      // (not the rig itself and its load, where they stand now, nor the squares drawn round him, which are the two of them: from beside the place
+      // it was going to, it found it taken by itself)
+      const seen = look && typeof vsReady === 'function' && vsReady(), me = o => (o.drawn && seen) || (o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === ll.load));
+      const list = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => !me(o)) : null;
+      const openAt = (x, z) => llOffRunway(x, z) && (list ? !list.some(o => obstacleProbe(o, x, z).d < 2.2) : typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      for (const h of heads) {
+        const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
+        const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
+        if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE))) out.push({ d, w, h });
+      }
+      return out;
+    }
+// Would the rig have room to let machine v down here? (js/trips.js asks before it plans a trip there)
+function llUnloadRoom(ll, v, foot) {
+      const cm = vehicleMeshes[v.id];
+      return !cm || typeof parkBody !== 'function' || llUnloadPoses(ll, foot, parkBody(v, cm).len / 2 + 0.8 * HV_U, LL_TRANSPORT_HEADS, LL_SHORT_RUN, true).length > 0;
+    }
+// The first of these places where the rig, coming from its own, can let machine v down and drive on home again; null: none of them
+async function llUnloadSpot(ll, v, spots) {
+      const cm = vehicleMeshes[v.id], bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
+      if (!cm || !bay || typeof drvCell !== 'function') return spots[0] || null;
+      const from = { x: bay.x, z: bay.z, h: (bay.rotY || 0) + Math.PI / 2, straight: true }, gl = parkBody(v, cm).len / 2 + 0.8 * HV_U;
+      for (const c of spots) for (const q of llUnloadPoses(ll, c, gl, LL_TRANSPORT_HEADS, LL_SHORT_RUN, true)) {
+        if (!(await llWayOut(ll, q.d, q.h))) continue;
+        const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
+        if (Math.hypot(to.x - from.x, to.z - from.z) > 260 || (await articInSlices(articWayJob(ll, LL_ARTIC, from, to, [to], undefined, undefined, LL_WAY_LOOKS))).length) return c;
+      }
+      return null;
+    }
 async function llCarryRun(v, ll, K) {
       const R = K.rec, to = K.to, plain = K.plain, m = vehicleMeshes[ll.id], cm = vehicleMeshes[v.id];
       const loaded = ll.load === v.id;
@@ -1192,7 +1236,6 @@ async function llCarryRun(v, ll, K) {
       // garage job moves it the last metres in (MAINT_CRAWL)
       const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
       const foot = K.foot;
-      const openAt = (x, z) => llOffRunway(x, z) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
       let dest = null, via = null, headRot = 0;
       // (K.atGround: the machine itself is to come down onto the spot, not the ramps' foot: it comes off past the foot
       // by lowloaderGroundEnd's length. Live: the ramps' foot on the excavator's spot at the quarry, it came off 6.2 u
@@ -1202,16 +1245,7 @@ async function llCarryRun(v, ll, K) {
       const heads = K.heads || [0, Math.PI];
       // (K.heads: of those the first it can also get to and drive on from, back to its own place, js/lowloader.js llWayOut; with a shorter run-in
       // where the long one leaves none. North of the park at (72, -60) it let the excavator down facing a lane that is shut to it: BUG-471)
-      const poses = (list, run, look) => {
-        const out = [];
-        for (const h of list) {
-          const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
-          const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
-          // (and past the stop to the tractor's nose: LL_NOSE)
-          if ([0, 0.25, 0.5, 0.75, 1].every(k => openAt(d.x + (w.x - d.x) * k, d.z + (w.z - d.z) * k)) && [LL_NOSE / 2, LL_NOSE].every(k => openAt(d.x + fx2 * k, d.z + fz2 * k)) && (!look || llRunClear(ll, w, h, Math.hypot(d.x - w.x, d.z - w.z) + LL_NOSE))) out.push({ d, w, h });
-        }
-        return out;
-      };
+      const poses = (list, run, look) => llUnloadPoses(ll, foot, gl, list, run, look);
       const long = LL_RUN_IN - rampFoot, first = poses(heads, long, true);
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
@@ -1219,7 +1253,7 @@ async function llCarryRun(v, ll, K) {
         for (const q of [...first, ...poses(heads, LL_SHORT_RUN, true)]) {
           if (!(await llWayOut(ll, q.d, q.h))) continue;
           const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
-          if (Math.hypot(to.x - here.x, to.z - here.z) < 160 && !(await articInSlices(articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to]))).length) continue;
+          if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articInSlices(articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to]))).length) continue;
           P = q; break;
         }
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
@@ -1475,7 +1509,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false) {
           const e = pathGridEdge(end);
           if (Math.hypot(e.x - end.x, e.z - end.z) > DRV_EXIT_LEAD) return false;
         }
-        return { via, face };
+        return { via, face, spot };
       };
       // (with room for the trailer cutting in on the turns: articRoute checks the centre line at planWidth). The
       // route's length: its points are 8 units apart
@@ -1520,7 +1554,8 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false) {
         const L = await routeLen(c.q, c);
         if (typeof performance !== 'undefined') llLoadPlaceMaxMs = Math.max(llLoadPlaceMaxMs, performance.now() - t0);
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
-        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost)) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };
+        // (and on from there with the machine on it: it loaded the excavator in the garage yard and did not get out of it again, BUG-337)
+        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost) && (plain || !look || await llWayOn(ll, c.q, dest))) best = { x: c.x, z: c.z, rotY: c.rotY, back: c.back, move: c.move, cost: L + 2 * c.r + c.t };
       }
       // (no way twice as wide as the rig to any of them: then one it fits along with its whole body, which articRoute looks at. The paver
       // in the machine park was refused at once, for the lane north of the Workshop is no wider: BUG-283)

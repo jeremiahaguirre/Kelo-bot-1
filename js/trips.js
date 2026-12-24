@@ -779,6 +779,54 @@ function tripOnWheels(v) { const t = typeof vehicleTypeFor === 'function' && veh
 function tripIndoors(x, z) {
       return Boolean((typeof workshopBuildingAt === 'function' && workshopBuildingAt(x, z, 2.5)) || (typeof townBuildingAt === 'function' && townBuildingAt(x, z, 2.5)));
     }
+// Does it go on that trailer's deck, as wide and as long as it is on the ground? (The excavator is 3.9 u wide, the lowboy's deck 2.6:
+// he hitched it up, drove to it and turned back, BUG-337)
+function tripFits(v, tk) {
+      const m = tk && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!m || !m.isObject3D || typeof parkBody !== 'function' || typeof drvSize !== 'function') return true;
+      return drvSize(v, m).half * 2 <= tk.width + 0.6 && parkBody(v, m).len <= tk.deckLen + 1;
+    }
+// Too big for his lowboy: on the low-loader (js/lowloader.js), to the nearest place there where that can let it down
+const TRIP_DOWN_NEAR = 90, TRIP_DOWN_APART = 16, TRIP_DOWN_TRIES = 8, TRIP_HOME_NEAR = 50;
+function planLowloaderTrip(plan, cells, why0, learnFor, fuelFor) {
+      const v = plan.vehicle, dest = plan.dest, plain = tripPlain(v.name).toLowerCase(), ll = state.vehicles.find(o => o.kind === 'lowloader') || null;
+      plan.mode = 'lowloader'; plan.lowloader = ll;
+      plan.reasoning = `I want to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and it's too wide for a lowboy trailer. It goes on the low-loader: up the ramps, chained down, driven there and unloaded.`;
+      if (!ll) { plan.missing.push({ item: LOWLOADER_ASK, category: 'vehicle', why: `The ${plain} is too big for a trailer behind the dump truck.` }); return plan; }
+      const from = tripCellAt(cells, ll.x, ll.z), flood = tripFlood(cells, 'dump truck', [from]), near = [];
+      cells.forEach((c, k) => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (Number.isFinite(flood.dist[k]) && d < TRIP_DOWN_NEAR && !c.water && !tripIndoors(c.x, c.z) && !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(c.x, c.z))) near.push({ c, d, k }); });
+      // (the nearest few, apart from each other: which of them the rig gets to and out of again is worked out as he sets off)
+      const at = [];
+      for (const q of near.sort((a, b) => a.d - b.d)) { if (at.length >= TRIP_DOWN_TRIES) break; if (!at.some(p => Math.hypot(p.c.x - q.c.x, p.c.z - q.c.z) < TRIP_DOWN_APART) && (typeof llUnloadRoom !== 'function' || llUnloadRoom(ll, v, q.c))) at.push(q); }
+      if (!at.length) return { ...plan, ok: false, why: `I'd like to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and there's no room near there for the low-loader to let it down.` };
+      plan.drops = at.map(q => ({ x: q.c.x, z: q.c.z })); plan.drop = plan.drops[0]; plan.length = Math.max(...at.map(q => flood.dist[q.k]));
+      learnFor(ll); fuelFor(ll, plan.length + Math.hypot(v.x - ll.x, v.z - ll.z)); fuelFor(v, 10);
+      return plan;
+    }
+async function runLowloaderTrip(plan) {
+      const v = plan.vehicle, plain = tripPlain(v.name).toLowerCase(), trailer = tripLoadOf(v);
+      if (trailer) { await tripStrap(trailer, false); if ((await tripUnload(v, trailer)) === false) return tripStop(`I couldn't get up to the ${plain} on its trailer, so the trip waits.`); }
+      const home = { x: v.x, z: v.z }, rotY = v.rotY || 0;
+      if (typeof llUnloadSpot === 'function') {
+        state.speechBubble = `Working out where the low-loader has room to let the ${plain} down, and to get home again.`;
+        renderAllUI();
+        const at = await llUnloadSpot(plan.lowloader, v, plan.drops);
+        if (!at) return tripStop(`There's no room near there for the low-loader to turn. The ${plain} stays where it is.`);
+        plan.drop = at;
+      }
+      if ((await driveVehicle(v, plan.drop, `Taking the ${plain} ${plan.dest.label}`)) === false && Math.hypot(v.x - home.x, v.z - home.z) < 10) return tripStop(state.speechBubble || `The ${plain} stays where it is: the low-loader can't take it there.`);
+      state.speechBubble = `Here we are, the ${plain} on its own tracks again.`;
+      renderAllUI();
+      await tripSleep(2500);
+      // (let down as near its place as the rig has room, and the rest on its own tracks)
+      const ll = plan.lowloader; let down = home;
+      if (typeof llUnloadRoom === 'function' && !llUnloadRoom(ll, v, home)) {
+        const near = []; for (let r = 8; r <= TRIP_HOME_NEAR; r += 6) for (let a = 0; a < 16; a++) near.push({ x: home.x + Math.cos(a * Math.PI / 8) * r, z: home.z + Math.sin(a * Math.PI / 8) * r });
+        down = near.find(q => !(typeof drvBadGround === 'function' && drvBadGround(q.x, q.z)) && llUnloadRoom(ll, v, q)) || home;
+      }
+      if (down !== home && (await driveVehicle(v, down, `Bringing the ${plain} home`)) === false) return tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it another time.`);
+      return (await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY, ownPower: down !== home })) === false && Math.hypot(v.x - home.x, v.z - home.z) > 12 ? tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it another time.`) : true;
+    }
 // Plan a trip: which vehicle does which leg, what it needs, and why
 function planTrip(v, to) {
       const key = vehicleKindKey(v.name);
@@ -851,8 +899,9 @@ function planTrip(v, to) {
         : key === 'excavator' ? `it's too far to crawl an excavator on its tracks`
         : `the ${plain} can't get there: it's for ${(VEHICLE_TERRAIN[key] || {}).text || 'other ground'}`;
       if (!tows) return { ...plan, ok: false, why: `I'd like to ${TRIP_VERBS[key] || 'go'} ${dest.label}, but ${why0}.` };
-      plan.mode = 'haul';
       const tk = TRAILER_KINDS.find(t => t.carries === key);
+      if (key === 'excavator' && !tripFits(v, tk)) return planLowloaderTrip(plan, cells, why0, learnFor, fuelFor);
+      plan.mode = 'haul';
       const tow = state.vehicles.find(o => tows.includes(vehicleKindKey(o.name)) && o !== v) || null;
       const towKey = tow ? vehicleKindKey(tow.name) : tows[0];
       const trailer = trailerFor(key);
@@ -1552,7 +1601,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           renderAllUI();
           return 'turned-back';
         }
-        if ((plan.mode === 'fly' ? await runFlyTrip(plan) : plan.mode !== 'haul' ? await runDirectTrip(plan) : true) === false) {
+        if ((plan.mode === 'fly' ? await runFlyTrip(plan) : plan.mode === 'lowloader' ? await runLowloaderTrip(plan) : plan.mode !== 'haul' ? await runDirectTrip(plan) : true) === false) {
           if (typeof coolDownActivity === 'function') coolDownActivity(`trip:${plan.key}`);
           renderAllUI();
           return 'turned-back';
@@ -1565,6 +1614,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
           text: plan.mode === 'haul'
             ? `Dear Diary, ${plan.reasoning} So I did: hitched up the ${tripPlain(plan.trailer.name).toLowerCase()}, loaded the ${plain}, strapped it down, towed it with the ${tripPlain(plan.tow.name).toLowerCase()}, unloaded it ${plan.key === 'snowmobile' ? 'at the snow line and rode it on the snow' : plan.key === 'boat' ? 'into the water and rowed out' : 'and put it to work'}, then loaded it up and came home.${why ? ' ' + why : ''}`
+            : plan.mode === 'lowloader' ? `Dear Diary, ${plan.reasoning} So I did, there and back.${why ? ' ' + why : ''}`
             : `Dear Diary, I took the ${plain} ${plan.dest.label}. It could get there on its own ground the whole way.${why ? ' ' + why : ''}`
         });
         ts.trips = (ts.trips || 0) + 1;

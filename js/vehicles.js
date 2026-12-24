@@ -1813,6 +1813,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (an aircraft held on the ground while he climbs in: it rose 78 cm under him in the basket, Kelo #12)
       if (air && mesh) Object.assign(mesh.userData, { alt: 0, landing: true, lift: 1 });
       await vehWaitClimb();
+      // (its arm was left over the dig: ahead over its tracks before it drives, js/earthworks.js)
+      if (v.kind === 'excavator' && mesh && mesh.userData.house && typeof excavatorRest === 'function' && Math.abs(Math.sin(mesh.userData.house.rotation.y / 2)) > 0.02) await excavatorRest(v);
       if (boatShipped === v.id && state.riding === v.id) await boatShoveOff(v);
       vehOdoStart(v);
       const upAt = driveGameMs();
@@ -1993,7 +1995,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
       const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
       // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
-      const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= size.len / 2 + DRIVE_ARRIVE_TOLERANCE;
+      const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= Math.max(8, size.len / 2 + DRIVE_ARRIVE_TOLERANCE);
       if (!beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
       const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
       if (air && mesh) {
@@ -2216,7 +2218,8 @@ async function haulDirtRun(site) {
         if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);
         renderVehicles3D();
       }
-      if (exMesh && exMesh.userData.house) {
+      if (exMesh && exMesh.userData.house && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+      else if (exMesh && exMesh.userData.house) {
         exMesh.userData.house.rotation.y = 0;
         exMesh.userData.boom.rotation.z = 0.75;
       } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;

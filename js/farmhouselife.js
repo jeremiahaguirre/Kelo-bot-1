@@ -1,5 +1,5 @@
 // Kelo-bot-1 — js/farmhouselife.js
-// Loaded after farmhouse.js. What he does in the farmhouse on farm days: rubber boots off and on and his hands washed in the mudroom, a meal cooked at the range from what the
+// Loaded after farmhouse.js. What he does in the farmhouse on farm days: rubber boots and work gloves off and on and his hands washed in the mudroom, a shower after dirty work, the farm's papers at the desk, a short rest with a book, a meal cooked at the range from what the
 // farm gives and eaten at the table, the wood stove lit when it is cold, a night in the bed there after a late day. His home and his bed stay in town: one meal a day at most and
 // a night there only every third. Metres in the house's own frame; every place he stands is looked for by js/farmhouse.js farmHouseWay.
 const FARM_LIFE = {
@@ -9,9 +9,13 @@ const FARM_LIFE = {
   table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], put: [-3.0, 2.45] },
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
   bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.72, -3.16] },
-  fireH: 5, coldC: 8, hungry: 72, nights: 3
+  gloves: { at: [1.36, 4.46], face: [-1, 0], hw: 0.18, hd: 0.165 },        // the stand by the front door his work gloves lie on
+  shower: { by: [-4.8, -3.635, -1, 0], shut: [-5.86, -3.74, 1, 0], in: [-5.86, -4.0, -1, 0], tap: [-6.3, 1.14, -4.1], head: [-5.98, 2.02, -4.1], dry: { by: [-5.68, -2.0, -1, 0], at: [-6.24, 1.1, -2.0] }, door: { x: -5.412, open: -4.465, shut: -3.635, grip: 0.36, y: 1.1 } },
+  desk: { by: [0.02, -3.66, 0, -1], seat: [-0.7, 0.458, -3.7], paper: [-0.53, 0.772, -4.3], rest: [-0.86, 0.785, -4.2], put: [0.02, -3.66] },
+  chair: { by: [5.0, 2.45, -1, 0], seat: [5.6, 0.475, 2.45], book: [5.2, 0.86, 2.45] }, shelf: { by: [2.42, 3.3, -1, 0], at: [1.95, 1.05, 3.3] },
+  fireH: 5, coldC: 8, hungry: 72, nights: 3, papers: 7
 };
-const farmLife = { pose: null, boots: null, bootsOf: null, fit: new WeakMap(), props: new Map(), pan: null, food: null, tap: null, water: false, fire: 0, cooking: false, fireMat: null };
+const farmLife = { pose: null, boots: null, bootsOf: null, fit: new WeakMap(), props: new Map(), pan: null, food: null, tap: null, water: false, fire: 0, cooking: false, fireMat: null, door: null, doorK: 0, doorTo: 0, spray: false, drops: null };
 function farmHouseLog() { const X = farm2State(); return X.house || (X.house = { mealDay: -9, nightDay: -9, fireTill: 0, boots: false, meals: 0, table: null }); }
 function farmLifeV(p, out = new THREE.Vector3()) { const q = farmInAt('farmhouse', p[0], p[2]); return out.set(q.x, farmLifeY() + p[1] * FARM_U, q.z); }
 function farmLifeY() { return farmBuildingMeshes.farmhouse.position.y + FARM_PORCH.top; }
@@ -68,11 +72,15 @@ async function farmLifeBootsTo(on) {
       state.microPose = 'strap_low';
       try { if (!(await keloStay(3200))) return false; farmHouseLog().boots = on; return await keloStay(1200); } finally { if (state.microPose === 'strap_low') state.microPose = 'normal'; }
     }
+// In by the front door: his work gloves on their stand, his boots in their tray
+async function farmHouseEnter() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) await farmLifeDown();   // (his hands free)
+      if (!(await farmGo(farmInAt('farmhouse', 0, 6.3), 240000, 0.5)) || !(await farmLifeInside())) return false;
+      await farmLifeGloves(false); await farmLifeBootsTo(false); return true;
+    }
 // Boots off, hands washed under the tap and dried
 async function farmHouseWash() {
-      if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null, 0, { stow: true }); await keloHandoffSettled(); }   // (his hands free)
-      const S = FARM_LIFE; if (!(await farmGo(farmInAt('farmhouse', 0, 6.3), 240000, 0.5)) || !(await farmLifeInside())) return false;
-      await farmLifeBootsTo(false);
+      const S = FARM_LIFE; if (!(await farmHouseEnter())) return false;
       if (!(await farmLifeStand(S.basin.by))) return false;
       farmSay('Washing his hands in the mudroom', '🧼', 'Soap first, then all the way up to the elbows.');
       const l = new THREE.Vector3(), r = new THREE.Vector3(), c = keloClock();
@@ -83,7 +91,98 @@ async function farmHouseWash() {
       const c2 = keloClock(), dry = () => { const k = 0.05 * Math.sin(c2() / 1000 * 5), o = S.towel.at; farmLifeV([o[0], o[1] + k, o[2] - 0.06], l); farmLifeV([o[0], o[1] - k, o[2] + 0.06], r); return { l, r }; };
       setKeloReach(dry, 60000); try { return await keloStay(3000); } finally { clearKeloReach(dry); }
     }
-async function farmHouseOut() { const ok = await farmLifeBootsTo(true); return (await farmGo(farmInAt('farmhouse', 0, 8.6), 60000, 0.5)) && ok; }
+async function farmHouseOut() { const ok = await farmLifeBootsTo(true); if (farmLifeGloveWork()) await farmLifeGloves(true); return (await farmGo(farmInAt('farmhouse', 0, 8.6), 60000, 0.5)) && ok; }
+
+// --- His leather gloves on the farm: a pair on the stand by the front door (js/leathergloves.js GLOVE_PLACES.farmhouse). Off as he comes in, whatever stand they came from; on again as he
+// goes out, if he came with them or the next work wants them. They never go to town: past the farm's edge they lie in the car, as his boots do
+const FARM_GLOVE_WORK = /^(bedstalls|scrape|haydown|supplies|deadhens|coop:muck|coop:feed)$/;
+GLOVE_PLACES.farmhouse = { key: 'farmhouse', gloves: 'leather', supply: 'leatherGloves', name: 'farmhouse door', there: () => Boolean(farmSite()) && farmHouseOpen() && Boolean(farmHouse.group),
+  spot: () => { const G = FARM_LIFE.gloves, q = farmInAt('farmhouse', G.at[0], G.at[1]); return { ...q, y: farmLifeY(), ry: farmLifeYaw(G.face[0], G.face[1]) }; } };
+// (built once by js/leathergloves.js; the farm's place may be another by then: the stand goes with the house)
+function farmLifeGlovePlace() {
+      const p = GLOVE_PLACES.farmhouse; if (!p.there()) return null; if (!p.model) glovePlacesBuild(); if (!p.model) return null;
+      const G = FARM_LIFE.gloves, q = farmInAt('farmhouse', G.at[0], G.at[1]);
+      if (Math.abs(q.x - p.at.x) + Math.abs(q.z - p.at.z) > 0.01) { p.at = p.spot(); p.stand = { x: p.at.x + Math.sin(p.at.ry) * WORK_GLOVE_STAND, z: p.at.z + Math.cos(p.at.ry) * WORK_GLOVE_STAND }; p.model.position.set(p.at.x, p.at.y, p.at.z); p.model.rotation.y = p.at.ry; p.model.updateMatrixWorld(true); }
+      return p;
+    }
+function farmLifeGloveCtx(p) { return glovePlaceCtx(p, (x, z) => farm2StandAt({ x, z, face: p.at.ry + Math.PI })); }
+function farmLifeGloveWork() { const next = farmLife.gloved || (typeof farm2Chores === 'function' && farm2State().startedAt > 0 && farm2Chores().find(c => !/^house:/.test(c.key))); farmLife.gloved = false; return next === true || Boolean(next && FARM_GLOVE_WORK.test(next.key)); }
+async function farmLifeGloves(on) {
+      const p = farmLifeGlovePlace(), set = workGloveWorn(); if (!p || (on ? set : !set || set.kind !== 'leather')) return false;
+      if (!p.model.userData.gloveNode || gloveHandsFull()) return false;
+      if (on && !supplyOwned(p.supply)) return false;
+      if (!on) {   // (the pair he comes with stays here: its place is this stand from now on)
+        farmLife.gloved = true; const o = p.model.userData.gloveNode('gloves'); o.updateWorldMatrix(true, false); const at = o.getWorldPosition(new THREE.Vector3());
+        set.key = p.key; set.st = p.model; for (const k of ['left', 'right']) set[k].rest = { o: at, yaw: p.at.ry }; workGlovesShown();
+      }
+      try { return await (on ? workGloveOn(farmLifeGloveCtx(p), 'leather') : workGloveOff(farmLifeGloveCtx(p))); } catch (e) { console.warn('gloves', e); return false; }
+    }
+// Something else next, or his day here is over: back on their stand; off the farm they are in the car
+async function farmLifeGlovesHome() {
+      const set = workGloveWorn(); if (!set || set.key !== 'farmhouse') return;
+      if (!farmInSite(state.botPos.x, state.botPos.z, 30)) { workGloveSettle(set); return; }
+      if (state.riding || !(await farmGo(farmInAt('farmhouse', 0, 6.3), 240000, 0.5)) || !(await farmLifeInside())) return;
+      await farmLifeGloves(false); farmLife.gloved = false; await farmGo(farmInAt('farmhouse', 0, 8.6), 60000, 0.5);
+    }
+
+// --- The shower: after dirty work. Its glass door is slid shut behind him, by hand, and open again
+function farmLifeDoorAt(k) { const D = FARM_LIFE.shower.door; return D.open + (D.shut - D.open) * k; }
+async function farmLifeDoor(to) {
+      const D = FARM_LIFE.shower.door, L = farmLife, v = new THREE.Vector3(), grip = () => { farmLifeV([D.x - 0.045, D.y, farmLifeDoorAt(L.doorK) + D.grip], v); return { r: v }; };
+      setKeloReach(grip, 20000); try { if (!(await keloStay(600))) return false; L.doorTo = to; if (!(await farmUntil(() => L.doorK === to, 6000))) return false; return await keloStay(250); } finally { L.doorTo = to; clearKeloReach(grip); }
+    }
+async function farmHouseShower(alone = true) {
+      const S = FARM_LIFE.shower, L = farmLife, T = farmHouseLog(); if (!farmHouseOpen()) return false;
+      if (alone) { farmSay('Going in for a shower', '🚿', 'I smell like the barn. The barn smells better.'); if (!(await farmHouseEnter())) return false; }
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), c = keloClock();
+      try {
+        if (!(await farmLifeStand(S.by)) || !(await farmLifeStand(S.shut))) return false;
+        farmSay('Closing the shower door', '🚿', 'The floor out there stays dry.'); if (!(await farmLifeDoor(1))) return false;
+        if (!(await farmLifeStand(S.in))) return false;
+        const turn = () => ({ r: farmLifeV([S.tap[0] + 0.03, S.tap[1], S.tap[2] + 0.11], r) }), tap = async on => { setKeloReach(turn, 5000); try { if (!(await keloStay(900))) return false; L.spray = on; return await keloStay(400); } finally { clearKeloReach(turn); } };
+        if (!(await tap(true))) return false;
+        farmSay('Having a shower', '🚿', 'Hot water, real soap. Straw goes everywhere, even here.');
+        // (soaping: his hands go round over his chest and down his front)
+        const soap = () => { const t = c() / 1000, x = S.in[0] - 0.24, y = 1.12 + 0.16 * Math.sin(t * 0.9); farmLifeV([x, y + 0.05 * Math.sin(t * 5), S.in[1] + 0.1 + 0.05 * Math.cos(t * 5)], l); farmLifeV([x, y - 0.05 * Math.sin(t * 5), S.in[1] - 0.1 - 0.05 * Math.cos(t * 5)], r); return { l, r }; };
+        setKeloReach(soap, 10 * 60000); try { if (!(await keloStay(Math.max(12000, jobMs('farm.shower'))))) return false; } finally { clearKeloReach(soap); }
+        if (!(await tap(false))) return false; if (!(await keloStay(900)) || !(await farmLifeStand(S.shut)) || !(await farmLifeDoor(0)) || !(await farmLifeStand(S.by)) || !(await farmLifeStand(S.dry.by))) return false;
+        farmSay('Drying off', '🧺', 'Clean from the ears down.'); const c2 = keloClock(), dry = () => { const k = 0.05 * Math.sin(c2() / 1000 * 5), o = S.dry.at; farmLifeV([o[0], o[1] + k, o[2] + 0.1], l); farmLifeV([o[0], o[1] - k, o[2] - 0.1], r); return { l, r }; };
+        setKeloReach(dry, 60000); try { if (!(await keloStay(4000))) return false; } finally { clearKeloReach(dry); }
+        T.dirty = 0; T.showerDay = Math.floor(farmDayNow()); state.happiness = Math.min(100, state.happiness + 5); farmDiary('Showered at the farm', '🚿', 'I had a shower in the farmhouse after the dirty work, with the glass door shut so the floor stayed dry.');
+        if (alone) await farmHouseOut(); return true;
+      } finally { L.spray = false; L.doorTo = 0; }
+    }
+// --- The desk: the farm's papers, with his own pen
+async function farmHouseDesk(what = null) {
+      const S = FARM_LIFE.desk, L = farmLife, T = farmHouseLog(); if (!farmHouseOpen()) return false;
+      farmSay('Going in to do the farm papers', '🗂️', what ? 'What I counted goes on paper while I still know it.' : 'A week of notes on my hand does not count as books.'); if (!(await farmHouseWash()) || !(await farmLifeStand(S.by))) return false;
+      const X = farm2State(), pen = farmLifePut('pen', S.paper);
+      try {
+        const seat = farmLifeV(S.seat); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'sit', farmLifeYaw(0, -1)); if (!(await keloStay(1200))) return false;
+        farmSay('Writing up the farm papers', '🗂️', what || `${(X.herd || []).length} cattle, ${(X.flock || {}).n || 0} hens, ${Math.round(farmState().flour || 0)} kg of flour. It all adds up, for once.`);
+        const c = keloClock(), tip = new THREE.Vector3(), hand = new THREE.Vector3(), l = new THREE.Vector3(), up = new THREE.Vector3();
+        const write = () => { const t = c() / 1000, line = Math.floor(t / 4) % 9, k = (t % 4) / 4, lift = k > 0.9 ? 0.012 : 0, x = S.paper[0] - 0.07 + 0.14 * Math.min(1, k / 0.9), z = S.paper[2] - 0.07 + line * 0.016 + 0.003 * Math.sin(t * 19); farmLifeV([x, S.paper[1] + lift, z], tip); farmLifeV([x + 0.035, S.paper[1] + lift + 0.06, z + 0.055], hand); farmLifeV(S.rest, l); if (pen) { pen.position.copy(tip); pen.quaternion.setFromUnitVectors(farmLifeUpY, up.copy(hand).sub(tip).normalize()); } return { l, r: hand }; };
+        setKeloReach(write, 20 * 60000); try { if (!(await keloStay(Math.max(12000, jobMs('farm.papers'))))) return false; } finally { clearKeloReach(write); farmLifeGone('pen'); }
+        T.deskDay = Math.floor(farmDayNow()); farmDiary('Did the farm papers', '🗂️', what ? `I sat down at the desk in the farmhouse and wrote it up. ${what}` : `I wrote up the week at the desk in the farmhouse: ${(X.herd || []).length} cattle, ${(X.flock || {}).n || 0} hens and what is in the store.`);
+        await farmLifeUp(); await farmHouseOut(); return true;
+      } finally { farmLifeGone('pen'); if (L.pose) await farmLifeUp(); }
+    }
+// --- A short rest in the leather chair by the window, a book from the shelf in his hands
+async function farmHouseRest() {
+      const S = FARM_LIFE, L = farmLife, T = farmHouseLog(); if (!farmHouseOpen()) return false;
+      farmSay('Going in to sit down for a while', '🪑', 'Ten minutes. The fields will still be there.'); if (!(await farmHouseWash()) || !(await farmLifeStand(S.shelf.by))) return false;
+      try {
+        farmSay('Taking a book from the shelf', '📖', 'The one about old machines. I know how it ends.'); await farmLifeTake('book'); if (!(await farmLifeStand(S.chair.by))) return false; await farmLifeDown();
+        const book = farmLifePut('book', S.chair.book), seat = farmLifeV(S.chair.seat); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'sit', farmLifeYaw(-1, 0));
+        const c = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3(), B = S.chair.book, lean = 0.6; if (book) { book.rotation.order = 'YXZ'; book.rotation.y = farmLifeYaw(-1, 0); book.rotation.x = -lean; }
+        const hold = () => { const k = farmLifeSmooth(c() / 900), b = 0.006 * Math.sin(c() / 1000 * 1.3), x = B[0] - 0.3 * (1 - k), y = B[1] + b; if (book) farmLifeV([x, y, B[2]], book.position); farmLifeV([x + 0.03, y - 0.03, B[2] + 0.135], l); farmLifeV([x + 0.03, y - 0.03, B[2] - 0.135], r); return { l, r }; };
+        farmSay('Reading in the chair by the window', '📖', 'From here I can see if a cow gets out.');
+        setKeloReach(hold, 20 * 60000); try { if (!(await keloStay(Math.max(12000, jobMs('farm.rest'))))) return false; } finally { clearKeloReach(hold); farmLifeGone('book'); }
+        state.health = Math.min(100, state.health + 12); state.happiness = Math.min(100, state.happiness + 5); T.restDay = Math.floor(farmDayNow());
+        await farmLifeTake('book'); await farmLifeUp(); if (await farmLifeStand(S.shelf.by)) await farmLifeDown();
+        farmDiary('A short rest at the farm', '📖', 'I sat in the leather chair in the farmhouse with a book for a while, where I can see the fields, and went back out.'); await farmHouseOut(); return true;
+      } finally { if (L.pose) await farmLifeUp(); farmLifeGone('book'); if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true }); }
+    }
 
 // --- A meal from the farm
 function farmHouseMenu() {
@@ -166,7 +265,7 @@ function farmHouseBed(again = false) {
         go: async () => {
           if (again && farmLifeIn()) { farmHouseLog().boots = false; if (!(await farmLifeInside())) return false; return farmLifeLie(); }   // (the page was loaded again as he slept: he stands by the bed)
           farmSay('Staying the night on the farm', '🌙', early ? 'The harvest starts early. I sleep here tonight.' : 'It got late. Tonight I sleep out here.');
-          if (!(await farmHouseWash())) return false; if (farmHouseCold() && !farmHouseBurning()) await farmHouseStove(false);
+          if (!(await farmHouseWash())) return false; if ((farmHouseLog().dirty || 0) >= 1) await farmHouseShower(false); if (farmHouseCold() && !farmHouseBurning()) await farmHouseStove(false);
           return farmLifeLie();
         },
         leave: async () => { if (farmLife.pose) { await farmLifeUp(); await farmHouseOut(); } } };
@@ -177,7 +276,13 @@ function farmHouseChores(add) {
       if (!farmLifeHere()) return; const T = farmHouseLog(), day = Math.floor(farmDayNow());
       if (state.fullness < FARM_LIFE.hungry && T.mealDay !== day && (T.table || farmHouseMenu())) add(state.fullness < 45 ? 84 : 57, 'house:meal', 'Cook and eat in the farmhouse', farmHouseMeal);
       if (farmHouseCold() && !farmHouseBurning() && T.stoveDay !== day) add(39, 'house:stove', 'Light the wood stove in the farmhouse', async () => { const ok = await farmHouseStove(); if (ok) T.stoveDay = day; return ok; });
+      if ((T.dirty || 0) >= 2 && T.showerDay !== day) add(43, 'house:shower', 'Shower in the farmhouse after the dirty work', farmHouseShower);
+      if (day - (T.deskDay === undefined ? day - FARM_LIFE.papers : T.deskDay) >= FARM_LIFE.papers) add(33, 'house:desk', 'Do the farm papers at the desk', () => farmHouseDesk());
+      if (state.health < 55 && T.restDay !== day && !worldNow().isNight) add(42, 'house:rest', 'Rest in the chair at the farmhouse', farmHouseRest);
     }
+// Told by js/farm2year.js as a chore begins and ends: gloves off first for work that needs his fingers; what made him dirty
+async function farmHouseChoreStart(key) { const set = workGloveWorn(); if (set && set.key === 'farmhouse' && !FARM_GLOVE_WORK.test(key) && !/^house:/.test(key)) await farmLifeGlovesHome(); }
+function farmHouseChoreDone(key) { if (/^(bedstalls|scrape|deadhens|coop:muck|feedcattle|supplies)$/.test(key)) farmHouseLog().dirty = (farmHouseLog().dirty || 0) + 1; }
 // Behind the stove's glass: logs in their embers and flames over them
 function farmLifeFlames() {
       const c = document.createElement('canvas'), W = c.width = 128, H = c.height = 96, g = c.getContext('2d'); g.fillStyle = '#120503'; g.fillRect(0, 0, W, H); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -191,10 +296,23 @@ function farmHouseLifeFrame(now, dt, H, shell) {
       if (!H.group) return; const L = farmLife; farmLifeBoots(H, shell);
       if (!L.fireMat) H.group.traverse(o => { if (o.isMesh && /^own\.fire/.test(o.material.name)) { const m = L.fireMat = o.material; m.emissiveMap = farmLifeFlames(); m.emissive.setHex(0xffffff); m.emissiveIntensity = 0; m.needsUpdate = true; } });   // (its picture there before it is first seen)
       L.fire = Math.max(0, Math.min(1, L.fire + (farmHouseBurning() ? dt : -dt) / 4)); if (L.fireMat && H.drawn) { L.fireMat.emissiveIntensity = L.fire * (1.1 + 0.25 * Math.sin(now * 0.011) + 0.25 * Math.sin(now * 0.027 + 1)); }
+      const G = farmLifeGlovePlace(); if (G) farmInShow(G.model, H.drawn);
+      farmLifeShowerFrame(now, dt, H);
       if (L.water && !L.tap) { L.tap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.21 * FARM_U, 8), new THREE.MeshStandardMaterial({ color: 0xcfe4ec, roughness: 0.05, transparent: true, opacity: 0.55 })); L.tap.name = 'farmHouse:water'; L.tap.userData.solidPass = 'water'; scene.add(L.tap); }
       if (L.tap) { L.tap.visible = L.water; if (L.water) { const t = FARM_LIFE.basin.tap; farmLifeV([t[0], t[1] - 0.115, t[2]], L.tap.position); L.tap.scale.x = 1 + 0.12 * Math.sin(now * 0.05); } }
     }
+// The shower's glass door on its track, and the water: short streaks falling from the head to the tray
+function farmLifeShowerFrame(now, dt, H) {
+      const L = farmLife, S = FARM_LIFE.shower, D = S.door, U = FARM_U, foot = 0.25 + FARM_HOUSE.up * U;
+      if (!L.door || L.door.parent !== H.group) { L.door = farmLifePiece('showerdoor'); if (!L.door) return; delete L.door.userData.solidPass; L.door.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = o.userData.fcamKeep = true; } }); H.group.add(L.door); }
+      L.doorK = Math.max(0, Math.min(1, L.doorK + Math.sign(L.doorTo - L.doorK) * Math.min(Math.abs(L.doorTo - L.doorK), dt / 1.4))); L.door.position.set(D.x * U, foot, farmLifeDoorAt(L.doorK) * U);
+      if (!L.spray) { if (L.drops) L.drops.visible = false; return; }
+      const n = 110; if (!L.drops) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); L.drops = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xdcecf2, transparent: true, opacity: 0.5 })); L.drops.name = 'farmHouse:shower'; L.drops.frustumCulled = false; L.drops.userData.solidPass = 'water'; }
+      if (L.drops.parent !== H.group) H.group.add(L.drops); L.drops.visible = true; const P = L.drops.geometry.attributes.position, a = P.array, h = S.head;
+      for (let i = 0; i < n; i++) { const w = i * 2.39996, q = Math.sqrt((i + 0.5) / n), f = ((now * 0.0017 + i * 0.618) % 1), e = Math.min(1, f + 0.05), at = (k, j) => { const s = q * (0.09 + 0.13 * k); a[j] = (h[0] + Math.cos(w) * s + 0.05 * k) * U; a[j + 1] = foot + (h[1] + (0.06 - h[1]) * k * k) * U; a[j + 2] = (h[2] + Math.sin(w) * s) * U; }; at(f, i * 6); at(e, i * 6 + 3); }
+      P.needsUpdate = true;
+    }
 function farmHouseSounds() {
       const L = farmLife; if (!farmHouse.group) return; const at = (k, s, p) => { const v = farmLifeV(p); keloSoundLoop(k, s, v.x, v.y, v.z); };
-      if (L.water) at('farmtap', 'water', FARM_LIFE.basin.at); if (L.cooking) at('farmrange', 'sizzle', FARM_LIFE.range.pan); if (L.fire > 0.5) at('farmstove', 'fire', FARM_LIFE.stove.at);
+      if (L.water) at('farmtap', 'water', FARM_LIFE.basin.at); if (L.spray) at('farmshower', 'water', [-5.9, 1, -4.1]); if (L.cooking) at('farmrange', 'sizzle', FARM_LIFE.range.pan); if (L.fire > 0.5) at('farmstove', 'fire', FARM_LIFE.stove.at);
     }

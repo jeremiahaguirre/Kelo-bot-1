@@ -19,9 +19,11 @@ def M(surface, tag, rgb, metal=0.0, rough=.7, **k):
     return n
 
 _solids = []
+FIXED = {}   # node: its bounds as given (x0, x1, z0, z1), joined with nothing: a shower he goes into is no closed box
 def _solid(node, m, verts):
     """what a walker 1 m high meets of this part, 0.23 to 1.05 m over the floor: its bounds in plan (moving doors have their own shape)"""
     if node.startswith(('door__', 'stock__', 'tool__')) or _surf.get(m) in ('straw', 'rope'): return   # (nor loose straw or a rope; the bales are laid out by the game)
+    if node in FIXED: return
     X, Y_, Z = zip(*[tuple(v) for v in verts])
     if max(Y_) > FY + .23 and min(Y_) < FY + 1.05: _solids.append([min(X), max(X), min(Z), max(Z), 1 if node.startswith(('walls__b_long', 'walls__c_', 'walls__d_end')) else 0])
 def solids():
@@ -38,7 +40,7 @@ def solids():
                 if area(u) - area(q) - area(b) + over < (.12 * max(u[1] - u[0], u[3] - u[2]) if q[4] else .03) and max(q[0], b[0]) - min(q[1], b[1]) < .3 and max(q[2], b[2]) - min(q[3], b[3]) < .3: q[:] = u; changed = True; break
             else: out.append(list(b))
         L = out
-    return [[round((b[0] + b[1]) / 2, 3), round((b[2] + b[3]) / 2, 3), round((b[1] - b[0]) / 2, 3), round((b[3] - b[2]) / 2, 3), b[4]] for b in L]
+    return [[round((b[0] + b[1]) / 2, 3), round((b[2] + b[3]) / 2, 3), round((b[1] - b[0]) / 2, 3), round((b[3] - b[2]) / 2, 3), b[4]] for b in L + [[*b, 0] for q in FIXED.values() for b in q]]
 
 def add(node, m, verts, faces, uvs, smooth=False):
     """verts [(x,y,z)] game frame metres, faces index lists (counter-clockwise from outside), uvs one list a face, in metres"""

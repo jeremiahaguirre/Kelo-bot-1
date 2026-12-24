@@ -228,19 +228,22 @@ n = 'chest'; B(n, pine, .44, .03, .92, 1.25, .86, -2.9); B(n, pine, .4, .8, .88,
 B('bedside', pine, .36, .03, .36, 4.72, .55, -4.62); legs('bedside', pine, 4.72, -4.62, .36, .36, .535, .035); tablelamp(4.7, .565, -4.65, enamel); lathe_at('bedside', brass, [(0, 0), (.035, 0), (.04, .035), (.02, .07), (0, .072)], 4.83, .565, -4.5, 10)
 n = 'wardrobe'; B(n, dark, .58, 1.85, 1.1, 6.03, 1.0, -1.35); B(n, dark, .64, .06, 1.18, 6.02, 1.95, -1.35); [B(n, dark, .025, 1.6, .5, 5.735, 1.0, -1.35 + s * .265) for s in (-1, 1)]; [B(n, brass, .03, .07, .015, 5.71, 1.0, -1.35 + s * .04) for s in (-1, 1)]; B(n, dark, .6, .08, 1.12, 6.03, .04, -1.35)
 [B('rug', rag[(i // 2) % 4], 1.5, .014, .1, 3.75, .007, -2.45 + i * .1) for i in range(11)]
-# === BATHROOM: the claw-foot tub with its shower ring, wash basin and mirror, toilet, towels
-n = 'tub'; ux, uz = -5.93, -3.95
-def oval(sx, sz, y, k=20): return [(ux + math.cos(i / k * math.tau) * sx, F(y), uz + math.sin(i / k * math.tau) * sz) for i in range(k)]
-rings = [oval(.2, .5, .13), oval(.3, .7, .2), oval(.36, .79, .56), oval(.4, .83, .575), oval(.4, .83, .59), oval(.33, .76, .59), oval(.27, .67, .24), oval(.17, .45, .19)]
-for a, b in zip(rings, rings[1:]): add(N + n, enamel, a + b, [[i, 20 + i, 20 + (i + 1) % 20, (i + 1) % 20] for i in range(20)], [[(i * .1, 0), (i * .1, .3), (i * .1 + .1, .3), (i * .1 + .1, 0)] for i in range(20)], True)
-for r, rev in ((rings[0], 0), (rings[-1], 1)): f = list(range(20)); add(N + n, enamel, r, [f[::-1] if rev else f], [[(r[i][0], r[i][2]) for i in (f[::-1] if rev else f)]])
-[pipe(N + n, brass, [(ux + a * .2, F(.19), uz + b * .5), (ux + a * .27, F(.08), uz + b * .56), (ux + a * .27, F(.0), uz + b * .56)], .025, 6, .04) for a in (-1, 1) for b in (-1, 1)]
-pipe(N + n, brass, [(-6.3, F(0), -3.1), (-6.3, F(2.05), -3.1), (-5.95, F(2.05), -3.35), (-5.95, F(1.98), -3.4)], .012, 8, .08); lathe_at(n, brass, [(.08, 0), (.075, .02), (.015, .05), (0, .05)], -5.95, 1.95, -3.4, 14)
-q = [(ux + math.cos(i / 24 * math.tau) * .4, F(1.9), uz + math.sin(i / 24 * math.tau) * .8) for i in range(25)]; pipe(N + n, brass, q, .009, 6, caps=False); pipe(N + n, brass, [(ux + .4, F(1.9), uz), (ux + .4, F(CEIL), uz)], .006, 5); pipe(N + n, brass, [(ux, F(1.9), uz - .8), (ux, F(1.9), -4.84)], .006, 5); pipe(N + n, brass, [(ux - .4, F(1.9), uz), (-6.34, F(1.9), uz)], .006, 5)
-def showercloth(u, v):   # one curtain on its rings, drawn back to the wall end, outside the tub's rim
-    a = math.tau * (14.6 + u * 9) / 24; g = .02 + .035 * min(1, v * 1.4) + .02 * (.5 + .5 * v) * math.sin(u * 9 * math.tau + .6 * math.sin(v * 3)); return (max(-6.335, ux + math.cos(a) * (.4 + g)), F(1.875 - v * 1.6), max(-4.84, uz + math.sin(a) * (.8 + g)))
-surf(N + n, linen, showercloth, 72, 8, 2.4, 1.6, None, True)
-for i in range(10): a = math.tau * (14.6 + (i + .25) / 9 * 8.8) / 24; torus(N + n, brass, (ux + math.cos(a) * .403, F(1.888), uz + math.sin(a) * .803), .018, .002, 'x', 9, 3)
+# === BATHROOM: the walk-in shower (a tray to step on, not a rim to climb: 0.96 x 1.7 m), its glass and sliding door, wash basin and mirror, toilet, towels
+n = 'shower'; sx0, sx1, sz0, sz1 = -6.36, -5.4, -4.9, -3.2; inkit.FIXED[N + n] = [(-5.415, -5.37, -4.9, -4.04), (-6.36, -5.385, -3.215, -3.185)]
+B(n, enamel, sx1 - sx0, .05, sz1 - sz0, (sx0 + sx1) / 2, .025, (sz0 + sz1) / 2); lathe_at(n, steel, [(.055, 0), (.055, .004), (0, .005)], -5.88, .05, -4.35, 16); [B(n, dark, .008, .002, .07, -5.88 + k * .018, .056, -4.35) for k in (-2, -1, 0, 1, 2)]
+B(n, white, .012, 2.05, sz1 - sz0, sx0 - .002, 1.075, (sz0 + sz1) / 2); B(n, white, sx1 - sx0, 2.05, .012, (sx0 + sx1) / 2, 1.075, sz0 - .002)   # tiled walls, their joints
+for k in range(1, 14): B(n, grout, .003, .004, sz1 - sz0, sx0 + .005, .05 + k * .15, (sz0 + sz1) / 2); B(n, grout, sx1 - sx0, .004, .003, (sx0 + sx1) / 2, .05 + k * .15, sz0 + .005)
+for k in range(1, 11): B(n, grout, .003, 2.05, .004, sx0 + .005, 1.075, sz0 + k * .1545)
+for k in range(1, 7): B(n, grout, .004, 2.05, .003, sx0 + k * .137, 1.075, sz0 + .005)
+for x, z in ((sx1, sz0 + .02), (sx1, sz1), (sx0 + .02, sz1)): B(n, brass, .03, 2.05, .03, x, 1.075, z)
+B(n, brass, .07, .035, sz1 - sz0, sx1, 2.1, (sz0 + sz1) / 2); B(n, brass, .05, .015, sz1 - sz0, sx1, .057, (sz0 + sz1) / 2); B(n, brass, sx1 - sx0, .035, .03, (sx0 + sx1) / 2, 2.1, sz1)
+B(n, jarglass, .008, 1.99, .83, sx1 + .016, 1.075, -4.465); B(n, jarglass, sx1 - sx0 - .05, 1.99, .008, (sx0 + sx1) / 2, 1.075, sz1); B(n, brass, .02, 1.99, .02, sx1 + .016, 1.075, -4.05)
+pipe(N + n, brass, [(sx0, F(1.12), -4.1), (-6.3, F(1.12), -4.1), (-6.3, F(2.12), -4.1), (-5.98, F(2.12), -4.1), (-5.98, F(2.07), -4.1)], .011, 8, .05); lathe_at(n, brass, [(.1, 0), (.1, .008), (.03, .025), (.012, .05), (0, .05)], -5.98, 2.03, -4.1, 20)
+[lathe(N + n, brass, [(.028, 0), (.028, .03), (.012, .035), (0, .035)], (sx0 + .004, F(1.12), -4.1 + d), 10, 'x', mtx=rotm((0, 0, -math.pi / 2))) for d in (-.11, .11)]
+B(n, brass, .1, .012, .26, sx0 + .055, 1.3, -4.62); C(n, linen, .05, .03, .085, sx0 + .055, 1.32, -4.56, .012); lathe_at(n, lampgreen, [(0, 0), (.028, 0), (.028, .13), (.012, .15), (.012, .17), (0, .17)], sx0 + .055, 1.306, -4.69, 10)
+# its door, by itself: its middle over the origin, y from the floor; js/farmhouselife.js slides it
+box('tool__showerdoor', jarglass, (.008, 1.96, .83), (0, 1.07, 0)); [box('tool__showerdoor', brass, (.016, 1.96, .02), (0, 1.07, s * .415)) for s in (-1, 1)]; [box('tool__showerdoor', brass, (.016, .025, .83), (0, y, 0)) for y in (.09, 2.06)]
+for s in (-1, 1): pipe('tool__showerdoor', brass, [(s * .008, .95, .36), (s * .035, .95, .36), (s * .035, 1.25, .36), (s * .008, 1.25, .36)], .007, 8, .012)
 n = 'basin'; B(n, white, .46, .74, .62, -3.66, .39, -2.0); B(n, oak, .5, .03, .68, -3.66, .775, -2.0); lathe_at(n, enamel, [(.08, 0), (.17, .07), (.2, .13), (.19, .13), (.155, .075), (.06, .02), (0, .02)], -3.68, .79, -2.0, 20); pipe(N + n, brass, [(-3.44, F(.79), -2.0), (-3.44, F(1.02), -2.0), (-3.6, F(1.02), -2.0), (-3.6, F(.98), -2.0)], .011, 8, .04); [B(n, white, .02, .6, .27, -3.9, .39, -2.0 + s * .145) for s in (-1, 1)]; [B(n, brass, .03, .025, .025, -3.92, .45, -2.0 + s * .03) for s in (-1, 1)]
 B(n, dark, .03, .78, .56, -3.4, 1.62, -2.0); B(n, mirror, .006, .7, .48, -3.417, 1.62, -2.0)
 n = 'toilet'; lathe_at(n, enamel, [(0, 0), (.12, 0), (.1, .1), (.12, .22), (.19, .37), (.19, .39), (0, .39)], -3.86, 0, -3.55, 18); lathe_at(n, oak, [(.0, 0), (.195, 0), (.195, .03), (0, .03)], -3.86, .39, -3.55, 18); B(n, enamel, .18, .38, .42, -3.5, .6, -3.55); B(n, enamel, .2, .03, .45, -3.5, .8, -3.55); B(n, enamel, .2, .4, .2, -3.58, .2, -3.55)
@@ -249,7 +252,7 @@ def towel(node, m, P, w, front, back, r=.013):   # over a rail: P(u, y, p) as fo
     def f(u, v): d = front + back + math.pi * r; t = v * d; k = .006 * math.sin(u * 7 + 1); (y, q) = (-back + t, -r) if t < back else (r * math.sin((t - back) / r), -r * math.cos((t - back) / r)) if t < back + math.pi * r else (-(t - back - math.pi * r), r); return P((u - .5) * w, y, q + (k * min(1, -y * 5) if q > 0 else 0))
     surf(N + node, m, f, 8, 22, w, front + back, None, True)
 for k in range(2): towel('towels', terry if k else navy, lambda u, y, q: (-6.27 + q, F(1.25) + y, -2.32 + k * .33 + u), .29, .55, .4)
-B('rug', terry, .5, .015, .8, -5.2, .0075, -3.9)
+B('rug', terry, .5, .015, .8, -4.98, .0075, -3.65)
 lathe_at('stool', pine, [(.0, 0), (.16, 0), (.16, .03), (0, .03)], -5.95, .42, -2.6, 16); [pipe(N + 'stool', pine, [(-5.95 + math.cos(a) * .14, F(0), -2.6 + math.sin(a) * .14), (-5.95 + math.cos(a) * .09, F(.42), -2.6 + math.sin(a) * .09)], .015, 6) for a in (.8, 2.9, 5.0)]
 # the wash towel by the sink
 towel('wash', terry, lambda u, y, q: (1.56 - q, F(1.3) + y, 3.3 + u), .25, .5, .34)
@@ -307,6 +310,9 @@ for k in range(5): lathe('tool__bowl', egg, [(0, 0), (.016, .008), (.021, .025),
 lathe('tool__plate', enamel, [(0, 0), (.06, 0), (.12, .014), (.122, .019), (.062, .007), (0, .007)], O_, 20); lathe('tool__slice', bread, [(0, 0), (.045, .002), (.05, .008), (.045, .014), (0, .015)], (0, .008, 0), 12)
 pipe('tool__log', log, [(-.2, 0, 0), (.2, .004, 0)], .05, 9); lathe('tool__spatula', steel, [(0, 0), (.004, .02), (.004, .14)], O_, 6); box('tool__spatula', dark, (.018, .12, .012), (0, .2, 0)); box('tool__spatula', steel, (.06, .004, .07), (0, .002, .03))
 lathe('tool__boot', rubber, [(0, .02), (.047, .02), (.046, .1), (.054, .24), (.048, .24), (.04, .1), (0, .05)], O_, 14); cushion('tool__boot', rubber, (.088, .08, .235), (0, .05, .05), .035, .01); cushion('tool__boot', black, (.096, .02, .25), (0, .01, .05), .009)
+# a book lying open as he holds it (its spine along z), and his pen, its tip at the origin
+for s_ in (-1, 1): box('tool__book', red, (.142, .004, .21), (s_ * .069, .012, 0), (0, 0, s_ * .18)); box('tool__book', paper, (.132, .014, .2), (s_ * .066, .021, 0), (0, 0, s_ * .18))
+lathe('tool__pen', navy, [(0, 0), (.002, .012), (.0045, .02), (.0045, .13), (0, .135)], O_, 8)
 # === BY ROOM: every face with the room it is seen from ("~0" to "~6"), in the order js/farmhouse.js FARM_HOUSE.rooms has them: rooms that see each other lie side by side, and the
 # game sends the graphics card one stretch of a surface, from the first room in sight to the last (the boxed stairs count as the kitchen's)
 ROOMS = [(-6.4, -3.35, -5, -.65), (-6.4, -1.65, -.65, 5), (-1.65, 1.65, 2.25, 5), (-1.65, 1.65, -.65, 2.25), (-2.35, .95, -5, -.65), (1.65, 6.4, -.65, 5), (.95, 6.4, -5, -.65)]

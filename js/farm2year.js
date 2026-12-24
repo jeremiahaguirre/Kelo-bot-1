@@ -174,7 +174,7 @@ function farm2Chores() {
       // selling and the books
       const stock = Object.keys(X.store).filter(k => FARM_RETAIL[k] && farm2StoreUnits(k) >= (k === 'beef' ? 1 : 4));
       if (stock.length && day - (X.lastSell || 0) >= 3) add(34 + stock.length, 'sell', 'Stock the stand and list produce on the website', farm2Sell);
-      if (cattle.length && ((doy >= 235 && X.budgetYear !== yr) || (B.hayShortKg > 0 && day - (X.budgetDay || 0) >= 30))) add(57, 'budget', 'Work out the winter feed budget', farm2FeedReview);
+      if (cattle.length && ((doy >= 235 && X.budgetYear !== yr) || (B.hayShortKg > 0 && day - (X.budgetDay || 0) >= 30))) add(57, 'budget', 'Work out the winter feed budget', async () => { const r = await farm2FeedReview(); if (r === true && typeof farmHouseDesk === 'function' && farmLifeHere()) await farmHouseDesk('The winter feed budget: what the herd needs, what I have, what I still have to buy.'); return r; });
       if (doy >= 60 && doy <= 120 && X.seedYear !== yr && X.plots.length) add(53, 'seedorder', 'Order seed and supplies for the year', farm2YearOrder);
       // calves and steers: dairy bull calves go to a neighbour at a week; beef steers at about 18 months
       const bull = X.herd.find(a => a.calf && a.kind === 'dairy' && a.sex === 'm' && d - a.born >= 7);
@@ -226,7 +226,8 @@ async function farm2RunYear(t) {
     }
 async function farm2DoChore(t, chore) {
       const X = farm2State();
-      const r = await farm2Locked(async () => chore.run());
+      const r = await farm2Locked(async () => { if (typeof farmHouseChoreStart === 'function') await farmHouseChoreStart(chore.key); return chore.run(); });
+      if (r === true && typeof farmHouseChoreDone === 'function') farmHouseChoreDone(chore.key);
       if (r === false) return false;
       X.lastChore = { key: chore.key, label: chore.label, day: Math.floor(farmDayNow()), ok: r === true };
       if (r === true) { t.data.chores = (t.data.chores || 0) + 1; return true; }
@@ -378,7 +379,10 @@ function farm2InHands(name, from = null) {
     }
 // To the spot, and turned to what he works at
 async function farm2StandAt(q) {
-      if (!(await farmGo(q, 240000)) || (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.15 && !(await keloGoTo(q)))) return false;
+      if (!(await farmGo(q, 240000))) return false;
+      // (farmGo ends short of it, he is still walking: he walks on. Set there in one step from 90 cm off, js/solid.js held him back every other time and his work began out of his reach)
+      const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z);
+      if (off() > 0.15) { state.targetPos = { x: q.x, z: q.z }; if (!(await farmUntil(() => off() <= 0.15, 3000)) && !(await keloGoTo(q))) return false; }
       state.botRotY = q.face;
       for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
       return true;

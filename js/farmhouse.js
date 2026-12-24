@@ -24,6 +24,7 @@ function farmHouseSolids() {
         const sc = farmBarnSolidsHave(key), L = sc && sc.userData.solids; if (!L) return null;
         for (const [x, z, hw, hd, wall] of L) out.push({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, house: true, low: !wall });
       }
+      if (typeof FARM_LIFE !== 'undefined') { const G = FARM_LIFE.gloves; out.push({ x: g.position.x + f * (G.at[0] + 0.11) * FARM_U, z: g.position.z + f * G.at[1] * FARM_U, hw: (G.hw - 0.04) * FARM_U, hd: G.hd * FARM_U, farm: true, house: true, low: true }); }   // (his gloves' stand, as far as he may come to it: he stands 39 cm from its middle)
       return out;
     }
 function farmHouseOpen() { const b = farmState().buildings.farmhouse; return Boolean(b && b.stage === 'done' && farmObstacleList.some(o => o.house)); }

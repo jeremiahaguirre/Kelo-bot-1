@@ -184,7 +184,7 @@ function farm2BuildFences() {
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
         const p = farm2RunGateAt();
         g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }] }));
-        g.add(farm2RunGateModel(p)); g.add(farm2CoopGearModel());
+        g.add(farm2RunGateModel(p)); if (!(typeof FARM_GLB_FILES !== 'undefined' && farmGlbScene('coop'))) g.add(farm2CoopGearModel());   // (the drawn stand-in's own; the model has its feeder and its nests inside)
       }
       farm2Dyn(g);
       farm2FenceBoxes.length = 0;

@@ -463,7 +463,7 @@ async function digInstead(x, z) {
       const no = [];   // (looked at: nothing within 5 u of one that will not do)
       for (let r = 4; r <= 100; r += 4) for (let k = 0, n = Math.max(8, Math.round(r / 2)); k < n; k++) {
         const a = Math.round((x + Math.cos(k / n * Math.PI * 2) * r) * 10) / 10, b = Math.round((z + Math.sin(k / n * Math.PI * 2) * r) * 10) / 10;
-        if (a < WORLD_MIN_X + 6 || a > WORLD_MAX_X - 1 || b < WORLD_VALLEY_MIN_Z + 1 || no.some(q => Math.hypot(q.a - a, q.b - b) < 5) || siteNear(a, b) || !canDigAt(a, b) || shut(a, b)) continue;
+        if (a < WORLD_MIN_X + 6 || a > WORLD_MAX_X - 3 || b < WORLD_VALLEY_MIN_Z + 1 || no.some(q => Math.hypot(q.a - a, q.b - b) < 5) || siteNear(a, b) || !canDigAt(a, b) || shut(a, b)) continue;
         if (!(await digWhyNot(a, b))) return { x: a, z: b };
         if (no.push({ a, b }) >= 20) return null;
       }
@@ -489,7 +489,7 @@ function chooseDigSpot() {
       let x = 0, z = 0;
       const field = typeof digNoWay === 'function' && digNoWay(0);
       for (let i = 0; i < 40; i++) {
-        x = Math.round((field ? randRange(76, WORLD_MAX_X - 1) : randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6)) * 10) / 10;
+        x = Math.round((field ? randRange(76, WORLD_MAX_X - 3) : randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6)) * 10) / 10;
         z = Math.round((field ? randRange(WORLD_VALLEY_MIN_Z + 1, TOWN.minZ - 0.5) : randRange(-36, TOWN.minZ - 0.5)) * 10) / 10;
         if (!shut(x, z) && !earthworkBlocked(x, z) && pileSideFor(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
       }

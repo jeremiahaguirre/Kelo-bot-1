@@ -37,7 +37,7 @@ function onCratePadWay(x, z, pad = 0) {
       if (x > A.minX - pad && x < A.maxX + pad && z > A.minZ - pad && z < A.maxZ + pad) return true;
       return Math.hypot(x - C.turn.x, z - C.turn.z) < C.turn.r + pad;
     }
-// Where the ferry pier comes to the shore (js/longterm-world.js: x 8.1 to 12.9 from z 7.95): kept free before it is built too. The bicycle stood
+// Where the ferry pier comes to the shore (js/longterm-world.js: x 8.1 to 12.9 from z 8.45): kept free before it is built too. The bicycle stood
 // there, in the finished pier, and he could not get to it any more
 function onPierFoot(x, z, pad = 0) { return x > 7.5 - pad && x < 13.5 + pad && z > 7.3 - pad; }
 // The yard before the garage hall's doors and behind bay 1's and 2's back doors (js/workshopnorth.js GARAGE_HALL, 90, -127), and the haul way along it:

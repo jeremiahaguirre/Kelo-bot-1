@@ -1,0 +1,5 @@
+decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; tryActivity = async () => false; getStuckInSnow = () => {};
+const nt = needsTick; needsTick = () => {}; H.farm(); state.isPracticing = state.isBusy = false; await H.until(() => keloIsFree(), 300000); try { discoverNeed('food', ''); } catch (e) {}
+farm2StoreAdd('eggs', 5); farm2StoreAdd('potato', 20); farmState().flour = 20; farmHouseLog().boots = true; farmHouseLog().mealDay = -9; Object.assign(ensureCalendar(), { epoch: Date.now(), startHour: 12 }); H.put(0, 11); await H.until(() => farmHouseOpen() && farmHouse.group, 60000);
+Object.assign(state, { fullness: 30, health: 90, hydration: 90 }); needsTick = nt; let last = ''; await H.until(() => { if (state.moodTitle !== last) { last = state.moodTitle; H.say(Math.round(C.now / 1000) + ' ' + last); } return arg.at === 'cook' ? farmLife.cooking : farmLife.pose; }, 400000); await H.go(20000);
+return { full: state.fullness, eggs: farm2StoreHas('eggs'), log: farmHouseLog(), pose: Boolean(farmLife.pose) };

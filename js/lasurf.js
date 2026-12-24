@@ -550,7 +550,10 @@ function laSurfFrame(W, t) {
       if (puff.envMap !== sky.envMap) { puff.envMap = sky.envMap; puff.needsUpdate = true; }
       puff.envMapIntensity = sky.envMapIntensity;
       if (S.patch.visible !== on) { S.patch.visible = S.spray.visible = on; S.sea.geometry = on ? S.hole : S.flat; }
-      if (!on) { N.k = 0; return; }
+      // (with him on a board: the moment he was placed by, js/lasurfer.js, near or far)
+      const his = typeof laSurfer !== 'undefined' && laSurfer.on;
+      if (his) t = laSurfer.t;
+      if (!on) { N.k = 0; if (his) laSurfStep(t, 0); return; }
       laSurfFit(W, S);
       const wind = typeof windNow === 'function' ? windNow() : null;
       N.day = laSurfDay(typeof worldNow === 'function' ? worldNow() : null, wind, typeof rainShown !== 'undefined' ? rainShown : 0);

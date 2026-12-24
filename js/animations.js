@@ -665,6 +665,8 @@ function finishKeloPose(t) {
       if (typeof keloSmoothRoot === 'function') keloSmoothRoot(dt);
       // Feet on the real ground, hands on what he reaches for (js/kelo-ik.js)
       if (typeof keloApplyIK === 'function') keloApplyIK(t, dt, { walking, riding, resting });
+      // On his surfboard in LA he is placed whole, on the water of this very frame (js/lasurfer.js)
+      if (typeof laSurferFrame === 'function') laSurferFrame();
 
       if (holding) keloHoldInHands(riding || resting ? null : a.mode);
       // Things on their way into or out of his hands (js/kelo-handoff.js)

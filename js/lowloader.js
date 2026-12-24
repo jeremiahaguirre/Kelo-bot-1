@@ -449,7 +449,7 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // drawn after it, every piece asked of the whole body. The curves above know one turn, a line and a turn; into the lane north of the
 // Workshop (7 u wide, its corner at (64, -111)) it has to go out past the lane first and come back, and it stood at that corner for good
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. [] if none
-const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000;
+const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
 function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       if (!high && typeof vsHigh === 'function') high = vsHigh(v);   // (worked out once, not at each look)
       const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8, seen = typeof vsReady === 'function' && vsReady();
@@ -469,13 +469,17 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
         }
         return false;
       };
+      // (nor on the LA line's track, which no list of obstacles knows: its ways ran along the rails between the platforms, where the train
+      // goes through it. Over the bridge it may. BUG-502. A tow's last curve before the garage hall lies 2.5 u beside the track: that one may)
+      const R = v.kind === 'lowloader' && typeof laExpansionOn === 'function' && laExpansionOn() && typeof sitePolylineDistance === 'function' ? SITE.railCorridor : null;
+      const onRails = (x, z) => R && z < R.end.z + round && Math.abs(x - R.pts[0][0]) < 60 && sitePolylineDistance(R.pts, x, z) < round + LL_RAIL && !(typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(x, z) !== null);
       // 0: no room for a round as wide as the rig; 1: just; 2: with half a unit to spare
       return (x, z) => {
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = got.get(k);
         if (r === undefined) {
           r = 2;
-          if ((typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
+          if ((typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || onRails(x, z) || llDrawnNear(v, x, z, round, true, high)) r = 0;
           else {
             for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
             for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
@@ -585,9 +589,12 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       return [];
     }
 // Would the rig get along the route planner's way (after `lead`, a curve onto it) as it steers there: toward the next point, no tighter than its circle?
-function* articGoesJob(v, A, from, route, lead, room, B = articBody(v, from)) {
+function* articGoesJob(v, A, from, route, lead, room, B = null) {
+      const spare = !B; B = B || articBody(v, from);
       let { x, z, h } = from, { bx, bz } = B, d = 0;
-      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return s.room > 0 && (!look || !B.fits || B.fits(x, z, h, s)); };
+      // (the low-loader with the half unit to spare: steered it is not so exact. Counted as going, by a hair, the empty rig turned out of Pass Road beside the
+      // bridge into its abutment and stood there across the yard's street for good, the dump truck shut in behind it, BUG-502)
+      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return s.room > (look && spare ? 1 : 0) && (!look || !B.fits || B.fits(x, z, h, s)); };
       for (const p of (lead && lead.dense) || []) { x = p.x; z = p.z; h = p.h; step(false); d++; }
       for (const p of route) for (let n = 0, L; (L = Math.hypot(p.x - x, p.z - z)) > (p === route[route.length - 1] ? 3 : 1.5); n++) {
         if (n % 24 === 23) yield;
@@ -1120,11 +1127,17 @@ function llUnloadRoom(ll, v, foot) {
 // Where the rig could let machine v down round a place it is bound for, the nearest first: room for its run there, and a way for the machine to
 // go the rest on its own tracks, as real ones do (BUG-496: on the slope behind the town there is no run, and it stayed on the deck for good)
 // KNOWN: open ground it was let down on (played), the first of all: that there is no way to a place takes the search seconds to find out. LA's
-// railway cuts the west field off from the yard: there only those east of it
-const LL_DROP = { NEAR: 60, STEP: 8, APART: 20, TRIES: 8, KNOWN: [[-3.7, -62], [-48, -31], [72, -35], [88, -35.5], [72, -53]], EAST: 60 };
+// railway cuts the west field off from the yard: there only those east of it. Third: the rig's heading there, worked out for all eight: the
+// one it gets in and home again from, so that he need not try them all while he waits
+const LL_DROP = { NEAR: 60, STEP: 8, APART: 20, TRIES: 8, KNOWN: [[-3.7, -62, Math.PI], [-48, -31, Math.PI], [72, -35, Math.PI / 2], [88, -35.5, Math.PI / 2], [72, -53, Math.PI / 2]], EAST: 60 };
 function llDropsKnown(at, near = LL_DROP.NEAR) {
       const la = typeof laExpansionOn === 'function' && laExpansionOn();
-      return LL_DROP.KNOWN.filter(([x]) => !la || x > LL_DROP.EAST).map(([x, z]) => ({ x, z, r: Math.hypot(x - at.x, z - at.z) })).filter(p => p.r <= near).sort((p, q) => p.r - q.r);
+      return LL_DROP.KNOWN.filter(([x]) => !la || x > LL_DROP.EAST).map(([x, z, h]) => ({ x, z, h, r: Math.hypot(x - at.x, z - at.z) })).filter(p => p.r <= near).sort((p, q) => p.r - q.r);
+    }
+// The headings to try at a place: the known one first
+function llHeadsAt(at, heads) {
+      const k = LL_DROP.KNOWN.find(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5);
+      return k ? [k[2], ...heads.filter(h => Math.abs(h - k[2]) > 0.01)] : heads;
     }
 function llDropsNear(ll, v, at, from = 0) {
       const shut = p => (typeof drvBadGround === 'function' && drvBadGround(p.x, p.z)) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)), out = from ? [] : [{ x: at.x, z: at.z, r: 0 }].filter(p => !shut(p) && llUnloadRoom(ll, v, p));
@@ -1142,8 +1155,10 @@ async function llUnloadSpot(ll, v, spots) {
       const cm = vehicleMeshes[v.id], bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!cm || !bay || typeof drvCell !== 'function') return spots[0] || null;
       const from = { x: bay.x, z: bay.z, h: (bay.rotY || 0) + Math.PI / 2, straight: true }, gl = parkBody(v, cm).len / 2 + 0.8 * HV_U;
-      for (const c of spots) for (const q of llUnloadPoses(ll, c, gl, LL_TRANSPORT_HEADS, LL_SHORT_RUN, true, v)) {
+      const known = c => Number.isFinite(c.h);
+      for (const c of spots) for (const q of llUnloadPoses(ll, c, gl, known(c) ? [c.h] : LL_TRANSPORT_HEADS, LL_SHORT_RUN, true, v)) {
         if (!(await llWayOut(ll, q.d, q.h))) continue;
+        if (known(c)) return c;   // (that it gets in there is known too)
         const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
         if (Math.hypot(to.x - from.x, to.z - from.z) > 260 || (await articInSlices(articWayJob(ll, LL_ARTIC, from, to, [to], articRoom(ll, from, [to], LL_ROUND, llHighWith(ll, v)), undefined, LL_WAY_LOOKS))).length) return c;
       }
@@ -1284,7 +1299,7 @@ async function llCarryRun(v, ll, K) {
       // past it, had to drive back onto the ramps' foot and gave up, 'no-room-to-turn')
       const gl = K.atGround ? parkBody(v, cm).len / 2 + 0.8 * HV_U : 0;
       // (clear of what is drawn there too; where no heading is, as before)
-      const heads = K.heads || [0, Math.PI];
+      const heads = llHeadsAt(foot, K.heads || [0, Math.PI]);
       // (K.heads: of those the first it can also get to and drive on from, back to its own place, js/lowloader.js llWayOut; with a shorter run-in
       // where the long one leaves none. North of the park at (72, -60) it let the excavator down facing a lane that is shut to it: BUG-471)
       const poses = (list, run, look, at = foot) => llUnloadPoses(ll, at, gl, list, run, look, v);
@@ -1301,11 +1316,12 @@ async function llCarryRun(v, ll, K) {
           }
           return null;
         };
-        P = await pick([...first, ...poses(heads, LL_SHORT_RUN, true)]);
+        const known = heads !== K.heads ? poses(heads.slice(0, 1), LL_SHORT_RUN, true) : [];
+        P = await pick([...known, ...first, ...poses(heads, LL_SHORT_RUN, true)]);
         // (K.drops: none there. The nearest place it can, the machine goes on from there by itself)
         if (!P && K.drops) for (const c of llDropsNear(ll, v, foot, LL_DROP.STEP)) {
           if (!(await llTracksOn(v, c, foot))) continue;
-          P = await pick(poses(heads, LL_SHORT_RUN, true, c));
+          P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, true, c));
           if (P) { maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r }); break; }
         }
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });

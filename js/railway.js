@@ -327,7 +327,7 @@ function railSync(overFrames = false) {
       if (on === railShown || railComing) return;
       if (on && overFrames === true) {
         // (its height, the cutting's ground, the track: a frame each)
-        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }, () => { if (typeof dirtTipSync === 'function') dirtTipSync(true); }];
         railComing = true;
         let part = null;
         const next = () => { try { if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; } } catch (e) { part = null; console.warn('railway', e); } if (part || steps.length) setTimeout(next, part ? 16 : 30); else railComing = false; };
@@ -337,6 +337,7 @@ function railSync(overFrames = false) {
       if (on) { railBuildProfile(); railRefreshGround(); railBuild3D(); }
       else { railRemove3D(); railRefreshGround(); }
       if (typeof railBridgeSync === 'function') railBridgeSync(on, overFrames === true);
+      if (typeof dirtTipSync === 'function') dirtTipSync(on);   // (js/disposal.js: the field beside the station has a place to tip dirt)
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }

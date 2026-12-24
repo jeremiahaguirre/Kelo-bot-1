@@ -45,6 +45,7 @@ function offLimits(x, z, pad = 0, path = false) {
       if (typeof BALLOON_SLOTS !== 'undefined' && BALLOON_SLOTS.some(([bx, bz]) => Math.hypot(x - bx, z - bz) < PAD_RADIUS + pad)) return 'the balloon field';
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, pad)) return 'the vehicle yard';
       if (Math.hypot(x - DISPOSAL_PIT.x, z - DISPOSAL_PIT.z) < DISPOSAL_PIT.r + 1 + pad) return 'the Disposal Pit';
+      if (typeof dirtTipCovers === 'function' && dirtTipCovers(x, z, 1 + pad)) return 'the dirt tip';
       if (z > 9.2) return 'the lake';
       // His roads and paths stay clear (js/roads.js)
       if (typeof keloRoadAt === 'function') { const road = keloRoadAt(x, z, pad); if (road) return road.name; }

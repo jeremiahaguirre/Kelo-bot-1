@@ -50,6 +50,97 @@ function buildDisposalPit3D() {
       worldObstacles.push({ x, z, r: r + 0.2 });
     }
 
+// --- The dirt tip (BUG-502) ---------------------------------------------------------------------------
+// With LA the railway and its stations shut the way round, and a loaded dump truck, 5 u wide, got from the digs in the field beside the
+// Workshop to the pit only through the 5.9 u behind it, along its wall, or stuck there. So that field has a tip of its own, in its corner by
+// Valley Station and the bridge: a heap of dug earth and a sign, the open side to the field. It is there while LA is, in an old save too.
+// spots: the second where one of his builds stands on the first. base: the heap it has from the start; full: the most it grows to, the rest
+// he spreads (its toe, 3.7 u off the middle, stays inside r)
+const DIRT_TIP = { spots: [[101, -81], [101, -60]], r: 4.2, base: 2.5, full: 14, clear: 9 };
+let dirtTipAt = null, dirtTipGroup = null, dirtTipObstacle = null;
+function dirtTipDirt() { return Math.min(DIRT_TIP.full, DIRT_TIP.base + (Number(state.dirtTipped) || 0)); }
+function dirtTipRaiseAt(x, z) {
+      const T = dirtTipAt;
+      return !T || Math.abs(x - T.x) > T.r || Math.abs(z - T.z) > T.r ? 0 : pileRaise(pileShape({ dirt: dirtTipDirt() }), Math.hypot(x - T.x, z - T.z));
+    }
+function dirtTipCovers(x, z, pad = 0) { return Boolean(dirtTipAt) && Math.hypot(x - dirtTipAt.x, z - dirtTipAt.z) < dirtTipAt.r + pad; }
+// Where the truck tips a load from a dig: the pit, or with LA, from east of the gap behind the Workshop, the tip
+function dirtTipFor(truck) { return dirtTipAt && truck && truck.x > (typeof DIG_GAP !== 'undefined' ? DIG_GAP.x : 50) ? dirtTipAt : null; }
+function dirtTipHeap3D() {
+      const T = dirtTipAt, G = dirtTipGroup, dirt = dirtTipDirt();
+      if (!T || !scene || !G) return;
+      for (const old of G.userData.heap || []) { G.remove(old); old.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+      G.userData.heap = [dirtTipBody3D(T, dirt), dirtClods3D(T, dirt, 'dirt-tip')];
+      G.add(...G.userData.heap);
+    }
+// Its body: the drawn ground does not reach out there as a dig's pile has it (js/scene.js refreshTerrainAround ends before it), so it is a
+// heap of its own, on the same shape he and the wheels stand on, its edge a little way into the ground
+let dirtTipMat = null;
+function dirtTipBody3D(T, dirt) {
+      const S = pileShape({ dirt }), R = 14, N = 40, pos = [], col = [], idx = [], rng = makeRng('dirt-tip-heap'), c = new THREE.Color();
+      const put = (d, a, sink) => {
+        const x = T.x + Math.cos(a) * d, z = T.z + Math.sin(a) * d;
+        pos.push(x, getAnalyticalGroundHeight(x, z) - sink + (d > 0 && !sink ? (rng() - 0.5) * 0.07 : 0), z);
+        c.setHex(0x6b4a2e).multiplyScalar(0.82 + rng() * 0.3); col.push(c.r, c.g, c.b);
+      };
+      put(0, 0, 0);
+      for (let r = 1; r <= R; r++) for (let n = 0; n < N; n++) put(S.r * r / R * (r === R ? 1.04 : 1), (n + (r % 2) / 2) / N * Math.PI * 2, r === R ? 0.12 : 0);
+      for (let n = 0; n < N; n++) idx.push(0, 1 + (n + 1) % N, 1 + n);
+      for (let r = 1; r < R; r++) for (let n = 0; n < N; n++) {
+        const i = 1 + (r - 1) * N + n, j = 1 + (r - 1) * N + (n + 1) % N, k = i + N, l = j + N;
+        if (r % 2) idx.push(i, j, k, j, l, k); else idx.push(i, l, k, i, j, l);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      if (!dirtTipMat) { dirtTipMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); if (typeof finishMaterial === 'function') finishMaterial(dirtTipMat, 'soil'); }
+      const heap = new THREE.Mesh(geo, dirtTipMat);
+      heap.castShadow = heap.receiveShadow = true; heap.name = 'dirt tip';
+      return heap;
+    }
+// It comes and goes with the railway (js/railway.js railSync)
+function dirtTipSync(on) {
+      if (Boolean(dirtTipAt) === Boolean(on)) return;
+      if (!on) {
+        dirtTipAt = null;
+        if (dirtTipGroup) { scene.remove(dirtTipGroup); dirtTipGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); dirtTipGroup = null; }
+        const i = worldObstacles.indexOf(dirtTipObstacle); if (i >= 0) worldObstacles.splice(i, 1);
+        return;
+      }
+      const built = (x, z) => (state.projects || []).some(p => p.status === 'built' && Math.hypot(p.x - x, p.z - z) < DIRT_TIP.clear) || (state.worldEdits || []).some(e => e.type !== 'plant' && Number.isFinite(e.x) && Math.hypot(e.x - x, e.z - z) < DIRT_TIP.r + (e.r || 2));
+      const spot = DIRT_TIP.spots.find(([x, z]) => !built(x, z));
+      if (!spot) return;
+      dirtTipAt = { x: spot[0], z: spot[1], r: DIRT_TIP.r, tip: true };
+      dirtTipMakeRoom();
+      if (!scene) return;
+      const { x, z, r } = dirtTipAt;
+      dirtTipGroup = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 });
+      // (the sign behind the heap, by the bridge's wall, readable from the field: nothing where the truck backs up)
+      const sx = x + 1, sz = z - r + 0.2, sy = getAnalyticalGroundHeight(sx, sz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.6, 6), wood);
+      post.position.set(sx, sy + 1.8, sz); post.castShadow = true;
+      const sign = makeSignMesh('DIRT TIP', { bg: '#facc15', fg: '#1c1917', width: 1.8, height: 0.45 });
+      sign.position.set(sx, sy + 3.3, sz + 0.08);
+      dirtTipGroup.add(post, sign);
+      scene.add(dirtTipGroup);
+      dirtTipHeap3D();
+      dirtTipObstacle = { x, z, r };
+      worldObstacles.push(dirtTipObstacle);
+    }
+// What an old save has standing there goes beside it: his vehicles, his flowers and trees; a dig there is filled in
+function dirtTipMakeRoom() {
+      const T = dirtTipAt, open = q => (typeof openGroundNear === 'function' ? openGroundNear({ x: T.x - 14, z: T.z }, 1.5, {}) : null) || { x: T.x - 14, z: q.z };
+      for (const v of state.vehicles || []) {
+        if (v.id === state.riding || v.load && v.kind === 'lowloader' || (typeof llRec === 'function' && llRec(v) && llRec(v).onLowloader)) continue;
+        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, half = m && m.isObject3D && typeof drvSize === 'function' ? drvSize(v, m).len / 2 : 4, at = T.r + half + 0.5;
+        if (Math.hypot(v.x - T.x, v.z - T.z) >= at) continue;
+        const p = typeof manOpenPoseNear === 'function' && m ? manOpenPoseNear(v, T, at + 1, at + 25) : null;
+        if (p) Object.assign(v, { x: p.x, z: p.z, rotY: p.h - Math.PI / 2 }); else Object.assign(v, { x: T.x - at - 4 });
+      }
+      for (const q of [...(state.plantings || []), ...(state.worldEdits || []).filter(e => e.type === 'plant')]) if (dirtTipCovers(q.x, q.z, 1)) { const p = open(q); q.x = p.x; q.z = p.z; }
+      if (typeof tidyEarthworksInBuildings === 'function' && (state.digSites || []).some(s => dirtTipCovers(s.x, s.z, 4))) tidyEarthworksInBuildings();
+    }
+
 function findOwnedName(name) {
       const want = String(name || '').trim().toLowerCase().replace(/^(an?|the|my)\s+/, '');
       if (!want) return null;
@@ -193,8 +284,8 @@ async function disposeItem(name, why = '', originLabel = 'Clearing Things Out') 
       }
     }
 
-// The dump truck tips its load over the rim: the dirt is gone, the pit stays a pit
-async function tipDirtIntoPit(truck) {
+// The dump truck tips its load over the rim: the dirt is gone, the pit stays a pit. Or onto the dirt tip (tip: dirtTipFor), whose heap grows
+async function tipDirtIntoPit(truck, tip3 = null) {
       const tMesh = vehicleMeshes[truck.id];
       const bed = tMesh && tMesh.userData.bed;
       // (the drive backed it up to the rim, tailgate to the pit, js/vehicles.js haulDirt; it is not spun round here:
@@ -209,10 +300,19 @@ async function tipDirtIntoPit(truck) {
         clump.scale.set(1.4, 0.7, 1.0);
         // the tailgate, behind the truck's middle (half its measured length; 3.6 for a truck not yet measured)
         const back = typeof drvSize === 'function' ? drvSize(truck, tMesh).len / 2 : 3.6;
-        await dropIntoPit(clump, { x: tMesh.position.x - Math.cos(truck.rotY) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(truck.rotY) * back });
+        const from = { x: tMesh.position.x - Math.cos(truck.rotY) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(truck.rotY) * back };
+        if (tip3) {
+          // (down on the near flank of the heap, and lies there as part of it)
+          const d = Math.hypot(tip3.x - from.x, tip3.z - from.z) || 1, k = Math.max(0, d - tip3.r * 0.55) / d, tx = from.x + (tip3.x - from.x) * k, tz = from.z + (tip3.z - from.z) * k, ty = getAnalyticalGroundHeight(tx, tz) + 0.2;
+          clump.castShadow = true; scene.add(clump);
+          await keloTween(700, t => { clump.position.set(from.x + (tx - from.x) * t, from.y + (ty - from.y) * t * t, from.z + (tz - from.z) * t); clump.rotation.z = t * 1.4; });
+          scene.remove(clump); clump.geometry.dispose();
+          state.dirtTipped = Math.round(((state.dirtTipped || 0) + load) * 10) / 10;
+          dirtTipHeap3D();
+        } else await dropIntoPit(clump, from);
         await keloTween(720, k => tip((1 - k) * 0.84));
-      }
-      state.dirtDisposed = Math.round(((state.dirtDisposed || 0) + load) * 10) / 10;
+      } else if (tip3) state.dirtTipped = Math.round(((state.dirtTipped || 0) + load) * 10) / 10;
+      if (!tip3) state.dirtDisposed = Math.round(((state.dirtDisposed || 0) + load) * 10) / 10;
       return load;
     }
 

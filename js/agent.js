@@ -401,6 +401,7 @@ const state = {
   "balloonWreck": null,
   "disposedItems": [],
   "dirtDisposed": 0,
+  "dirtTipped": 0,
   "tastes": { "palate": null, "profile": {}, "eaten": [] },
   "lightingMode": "auto",
   "pendingBuilds": [],
@@ -2695,7 +2696,7 @@ function applyDecision(decision, originLabel) {
       }
 
       if (decision.dig && state.knowsDigging && typeof digAt === 'function' && Number.isFinite(Number(decision.dig.x)) && Number.isFinite(Number(decision.dig.z))) {
-        doWhenFree(() => digAt(Number(decision.dig.x), Number(decision.dig.z), 'Decided to Dig'), { key: `dig:${decision.dig.x},${decision.dig.z}` });
+        doWhenFree(() => digAt(Number(decision.dig.x), Number(decision.dig.z), 'Decided to Dig', { asked: true }), { key: `dig:${decision.dig.x},${decision.dig.z}` });
       }
 
       if (decision.shape && typeof applyShapeDecision === 'function') applyShapeDecision(decision.shape);

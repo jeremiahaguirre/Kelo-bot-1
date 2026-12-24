@@ -502,7 +502,7 @@ function laBuildSurf(W, sea) {
       W.laLook.waters.push(mat);
       const dressed = mat.onBeforeCompile;
       mat.onBeforeCompile = shader => { dressed(shader); Object.assign(shader.uniforms, U); laSurfDress(shader, plan.length); };
-      const S = { U, mat, plan, rows: new Float32Array(plan.length), level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), mat), spray: null, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
+      const S = { U, mat, plan, rows: new Float32Array(plan.length), level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), mat), spray: null, drawn: 0, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
       S.patch.name = 'la-ground-surf';   // (the ground's name: nobody bumps into it, js/lamap.js laSolidPieces)
       S.patch.receiveShadow = true;
       S.patch.raycast = () => {};        // (its shape is made on the graphics card)
@@ -541,13 +541,17 @@ function laSurfFrame(W, t) {
       if (typeof camera === 'undefined' || !camera) return;
       laSurfXZ(56, 90, _laSurfSpot);
       const far = Math.hypot(camera.position.x - LA_ORIGIN.x - _laSurfSpot.x, camera.position.y, camera.position.z - LA_ORIGIN.z - _laSurfSpot.z);
-      const k = 1 - laSurfSmooth(LA_SURF.near, LA_SURF.far, far), on = k > 0, N = laSurfNow;
+      const k = 1 - laSurfSmooth(LA_SURF.near, LA_SURF.far, far), early = S.drawn < 4, on = k > 0 || early, N = laSurfNow;
+      // (its first four frames, as he arrives, it is drawn wherever he looks, flat as the sea around it: the graphics card is
+      // done with its shaders then, not in the frame the waves first come into sight)
+      if (early) S.drawn++;
+      if (S.patch.frustumCulled === early) S.patch.frustumCulled = !early;
+      const sky = S.sea.material, puff = S.spray.material;   // (the spray in the same sky's light as the foam; before he is near, or its shader was made anew in the frame the waves came into sight)
+      if (puff.envMap !== sky.envMap) { puff.envMap = sky.envMap; puff.needsUpdate = true; }
+      puff.envMapIntensity = sky.envMapIntensity;
       if (S.patch.visible !== on) { S.patch.visible = S.spray.visible = on; S.sea.geometry = on ? S.hole : S.flat; }
       if (!on) { N.k = 0; return; }
       laSurfFit(W, S);
-      const sky = S.sea.material, puff = S.spray.material;   // (the spray in the same sky's light as the foam)
-      if (puff.envMap !== sky.envMap) { puff.envMap = sky.envMap; puff.needsUpdate = true; }
-      puff.envMapIntensity = sky.envMapIntensity;
       const wind = typeof windNow === 'function' ? windNow() : null;
       N.day = laSurfDay(typeof worldNow === 'function' ? worldNow() : null, wind, typeof rainShown !== 'undefined' ? rainShown : 0);
       laSurfStep(t, k);

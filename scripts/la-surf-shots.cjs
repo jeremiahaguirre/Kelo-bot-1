@@ -30,19 +30,19 @@ const VIEWS = { '~lip': [15, -13, 1.9, 0, 0, 1.2, 40], '~near': [7, -9, 1.5, -1,
     // (his clock for everything that moves; the game's own frames go on, the lens is held where the shot has it)
     renderer.debug.checkShaderErrors = true;
     window.__t = 1000; window.__V = null; laWorld.ticks = [() => { if (window.__V) __look(window.__V); }].concat(laWorld.ticks.map(f => (now, dt) => f(window.__t, dt)));
-    const rw = renderWorld; renderWorld = function () { if (window.__V) __look(window.__V); const r = rw.apply(this, arguments); window.__n = (window.__n || 0) + 1; if (window.__want) { const w = window.__want; window.__want = null; w(renderer.domElement.toDataURL('image/jpeg', 0.93).split(',')[1]); } return r; };
+    const rw = renderWorld; renderWorld = function () { if (window.__V) __look(window.__V); if (window.__V && typeof chunkMap !== 'undefined') for (const c of chunkMap.values()) { c.inView = true; if (Math.hypot(c.box.min.x - camera.position.x, c.box.min.z - camera.position.z) < 300) c.inRange = true; }   /* (what is in view was asked for the game's own lens, before this one was put in its place) */ const r = rw.apply(this, arguments); window.__n = (window.__n || 0) + 1; if (window.__want) { const w = window.__want; window.__want = null; w(renderer.domElement.toDataURL('image/jpeg', 0.93).split(',')[1]); } return r; };
     if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (window.__V) __look(window.__V); });
   }, { hour: +HOUR, day: +(process.env.DAY || 0) });
   let near = false;
-  const draw = (V, t, skip = 0) => page.evaluate(async ({ V, t, skip, near }) => {
+  const draw = (V, t, skip = 0) => page.evaluate(async ({ V, t, skip, near, drawn }) => {
     if (near) V.near = true;
     window.__V = V; window.__t = t;
     // (the frames that only pass the time are not drawn; two before the picture are: the water mirrors the last one)
     const pass = async k => { for (const n = (window.__n || 0) + k; (window.__n || 0) < n;) await new Promise(r => requestAnimationFrame(r)); };
-    if (skip) { window.__nodraw = true; await pass(skip); }
+    if (skip) { window.__nodraw = !drawn; await pass(skip); }
     window.__nodraw = false; if (skip) { if (skip > 20) { const g = envWaits() ? 12 : 1; for (let i = 0; i < g; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await new Promise(r => setTimeout(r, 400)); } if (!SKY_STATE.envKey) console.log('LA surf: the sky was not drawn'); } await pass(2); }   // (the sky's light is a picture too: drawn again, or all shade was black)
     return new Promise(r => { window.__want = r; });
-  }, { V, t, skip, near });
+  }, { V, t, skip, near, drawn: Boolean(process.env.DRAWN) });   // (DRAWN=1: every frame drawn, for what is only joined once it was seen)
   await draw(VIEWS.face, +T0, 25); await page.waitForTimeout(2500); await draw(VIEWS.face, +T0, 25);   // (the light comes round to the hour)
   await page.waitForFunction(() => { const S = laWorld.surf; return !S || (S.U.surfFoam.value.image && S.U.surfFoam.value.image.complete !== false); }, null, { timeout: 100000 });
   if (process.env.EVAL) console.log(JSON.stringify(await page.evaluate(process.env.EVAL)));

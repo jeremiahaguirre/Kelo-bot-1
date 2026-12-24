@@ -61,3 +61,11 @@ test('BUG-449: he leaves the controls before he takes a thing at the line, every
   assert.equal(await ctx.go({ idle: () => order.push('idle') }, 'board'), true); assert.deepEqual(order, ['idle', 'take board']); assert.equal(await ctx.go(null, 'x'), true);
   assert.equal(src.split('wshTake(').length - 1, 1, 'only elTake calls wshTake');
 });
+
+test('BUG-451: a car straight on sees somebody on the crossing as far ahead as it needs to stop at its usual braking; beside its lane they do not hold it', () => {
+  const src = JS('latraffic.js'), ctx = vm.createContext({ Math, LA_CURB: 0.15, laOnRoad: () => true, laPathAt: () => ({ x: 1e9, z: 1e9 }), laDriveTmpG: {} });
+  vm.runInContext(part(src, 'function laDriveLimit(', 'function laDriveAhead(') + part(src, 'function laDriveInWay(', '\n') + '\n' + part(src, 'function laDrivePerson(', '// The driver, each frame') + '; this.go = laDrivePerson;', ctx);
+  const drive = (z, vz = 0) => { let v = 17, x = 0, hard = 0; for (let i = 0; i < 900 && v > 0.01; i++) { const d = { len: 7.68, s: x, v, aReq: 0, vCap: 20.8, stopS: 1e9, why: '', spec: { brake: 4.8, brakeHard: 9.6 }, route: { zones: [], path: { len: 1e9 } } }; ctx.go(d, 60, z, { x, z: 0 }, 1, 0, 0.15, 0, vz); if (v > 2) hard = Math.max(hard, d.aReq); v = d.aReq >= 4.8 * 0.95 ? Math.max(0, v - Math.min(d.aReq, 9.6) / 30) : Math.min(v, Math.max(d.vCap, v - 4.8 / 30)); x += v / 30; if (x > 80) return null; } return { gap: 60 - x - 7.68 / 2, hard }; };
+  const r = drive(0.5); assert.ok(r && r.gap > 1 && r.gap < 3, JSON.stringify(r)); assert.ok(r.hard < 7, 'no hard braking: ' + r.hard);
+  assert.equal(drive(8), null, 'on the far side of the road, standing: it drives on');
+});

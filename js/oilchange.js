@@ -475,11 +475,12 @@ const oilLevelKey = () => (oilJob && oilJob.hyd ? 'hydLevel' : 'oilLevel');
 function oilRay(mesh, from, dir, far) { const r = new THREE.Raycaster(from, dir, 0, far); return r.intersectObject(mesh, true).find(h => { for (let o = h.object; o && o !== mesh.parent; o = o.parent) if (!o.visible || o.userData.oilRig) return false; return true; }) || null; }
 // How far his head may come forward at a machine on the floor, units: Infinity where nothing is before it (js/basements.js reachPose)
 const OIL_HEAD_FRONT = 0.46;   // (from its middle to his face, looking down, and a little air)
-function oilHeadRoom() {
+const oilHeadRoom = () => oilRoom('x', OIL_HEAD_FRONT), oilKneeRoom = () => oilRoom('low', 0);
+function oilRoom(at, front) {
       const S = oilJob && oilJob.S, k = indoorTrip.pos;
       if (!S || !S.wall || !indoorTrip.active || !k) return Infinity;
       const s = Math.sin(indoorTrip.rotY), x = k.x - wnBuilt.hall.position.x, z = k.z - wnBuilt.hall.position.z, w = S.wall.find(q => Math.abs(q.z - z) < 1);
-      return !w || s < 0.35 || !(w.x < Infinity) || w.x - x > 2 ? Infinity : (w.x - x - OIL_HEAD_FRONT) / s;
+      return !w || s < 0.35 || !(w[at] < Infinity) || w[at] - x > 2 ? Infinity : (w[at] - x - front) / s;
     }
 // How far from its side he stands: from what he takes hold of, from what comes out over his head, and at the most
 const OIL_SIDE = { hold: 0.5, head: 0.47, most: 0.9, fill: 0.6 };
@@ -508,8 +509,8 @@ function oilSpec(v) {
           // (the sight glass: where its side comes out furthest there, not in a hollow he has to lean into)
           for (const y of [1.3, 1.15, 1.45, 1]) { const g = side(z, y); if (g < Infinity && (!S.glass || g < S.glass.x - 0.05)) S.glass = { x: g, y, z }; } }
         // (how far out its side comes at the height of his head, bent knees or straight, where he works at it and at its filler: oilHeadRoom)
-        const wall = z => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = 1.25; y < 2.7; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
-        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z) }));
+        const wall = (z, y0, y1) => { let x = Infinity; for (let a = -0.6; a < 0.7; a += 0.3) for (let y = y0; y < y1; y += 0.2) x = Math.min(x, side(z + a, y)); return x; };
+        S.wall = [best.z, spot.z - 2.2].map(z => ({ z, x: wall(z, 1.25, 2.7), low: wall(z, 0.3, 1.2) }));   // (low: before his knees)
         Object.assign(S, { plug: best, filter: { x: best.x, y: Math.max(best.y + 0.1, 1.24), z: best.z + 0.3 }, line: { x: best.x, y: best.y, z: best.z - 0.28 }, stand: { x: stand, z: best.z }, pan: { x: best.x - 0.72, z: best.z - 0.72, h: -Math.PI / 2 } });
       } else {
         const hyd = oilJob.hyd, mid = /grader|combine/.test(v.kind), dz = mode === 'lift4' ? -1.25 : mid ? 1 : hyd ? -1.5 : -3, z   /* (the hydraulic tank: behind the cab) */ = spot.z + dz;

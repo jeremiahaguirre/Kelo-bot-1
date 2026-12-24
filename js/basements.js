@@ -440,6 +440,8 @@ function reachCrouch(h, out, lean, ok) {
       const torso = KELO_SHOULDER.y - KELO_HIP_Y, fwd = out - torso * Math.sin(lean), aside = KELO_SHOULDER.x, dn = Math.sqrt(Math.max(0, ok * ok - fwd * fwd - aside * aside));   // (his shoulder is beside what lies before him)
       return Math.max(0, Math.min(0.56 * (KELO_THIGH + KELO_SHIN), KELO_HIP_Y + torso * Math.cos(lean) - h - dn));
     }
+// How far down he can go before his knees, coming forward, are at what is before them
+function reachKneeCrouch(room) { return (KELO_THIGH + KELO_SHIN) * (1 - Math.sqrt(1 - Math.max(0, Math.min(0.97, (room - 0.14) / KELO_THIGH)) ** 2)); }
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
       // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
@@ -449,7 +451,7 @@ function reachPose(h, out) {
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
       // (close to a machine's side his head may only come so far forward: he goes down on his knees to it instead of over it, BUG-467)
       const room = out > 0 && typeof oilHeadRoom === 'function' ? oilHeadRoom() : Infinity, most = room < Infinity ? reachLeanMost(room) : null;
-      if (most !== null) crouch = Math.max(crouch, reachCrouch(h, out, most, reach * 0.9));
+      if (most !== null) crouch = Math.max(crouch, Math.min(reachCrouch(h, out, most, reach * 0.9), reachKneeCrouch(oilKneeRoom())));
       indoorTrip.crouchTarget = crouch;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
       let arm = -Math.acos(Math.max(-1, Math.min(1, down / reach))), lean = null;

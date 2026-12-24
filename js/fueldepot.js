@@ -343,11 +343,13 @@ async function fuelHitchUp(tow) {
     }
 // Where the truck stops beside a machine: the bowser behind it within its hose of where he stands to fuel it, on
 // clear ground, and not on that spot (live: the truck stopped over his boarding spot and the walk there gave up)
+// (off the runway and its taxiway: a drive there is sent elsewhere, js/agent.js runwayKeepOff, and the truck stood 19 u from the paver)
+function fuelMayStop(x, z) { return typeof llOffRunway !== 'function' || llOffRunway(x, z); }   // (js/lowloader.js)
 function fuelTowStopBeside(v) {
       const s = boardingSpot(v), ax = s.x - v.x, az = s.z - v.z, a0 = Math.atan2(az, ax);
       for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {
         const a = a0 + da, p = { x: s.x + Math.cos(a) * 9, z: s.z + Math.sin(a) * 9 };
-        if (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 3.5)) return p;
+        if (fuelMayStop(p.x, p.z) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 3.5))) return p;
       }
       return { x: s.x + Math.cos(a0) * 9, z: s.z + Math.sin(a0) * 9 };
     }
@@ -442,7 +444,7 @@ async function fuelTowLineBeside(v, tow, not = [], last = false) {
         const via = { x: bx - tx * run, z: bz - tz * run }, goal = { x: bx + tx * trail, z: bz + tz * trail };
         // (nothing stops on the runway's field: driveVehicle sends it to the yard beside it instead, js/agent.js runwayKeepOff. Told to stop at z -164 the truck
         // stood at -147, and turned about from there with the trailer on)
-        if (typeof onRunwayReserve === 'function' && (onRunwayReserve(goal.x, goal.z, 1) || onRunwayReserve(bx, bz, 1))) { out('runway'); return; }
+        if (!fuelMayStop(goal.x, goal.z) || !fuelMayStop(bx, bz)) { out('runway'); return; }
         let wide = 2.4;
         for (let k = 0, end = run + trail + front; wide; k = Math.min(end, k + 1.5)) { wide = Math.min(wide, roomAt(via.x + tx * k, via.z + tz * k)); if (k >= end) break; }
         if (!wide) return;

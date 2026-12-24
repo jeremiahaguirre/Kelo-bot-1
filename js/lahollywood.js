@@ -110,29 +110,52 @@ const LA_GARMENT_FILES = { tee: 'hanger-tee.glb', jacket: 'hanger-jacket.glb', f
   drone: 'camera-drone.glb', phones: 'headphones.glb', watch: 'smartwatch.glb', console: 'game-console.glb', speaker: 'bluetooth-speaker.glb',
   vase: 'ceramic-vase.glb', lantern: 'lantern.glb', planter: 'terracotta-planter.glb', throw: 'throw-blanket.glb', rug: 'rug.glb',
   globe: 'snow-globe.glb', magnet: 'star-magnet.glb', mug: 'mug.glb', clapper: 'clapperboard.glb', postcards: 'postcards.glb',
-  seat: 'waiting-chair.glb', bin: 'trash-can.glb', cabinet: 'arcade-cabinet.glb' };
+  seat: 'waiting-chair.glb', bin: 'trash-can.glb', cabinet: 'arcade-cabinet.glb',
+  ball: 'beach-ball.glb', bucket: 'sand-bucket.glb', cap: 'ball-cap.glb', umbrella: 'beach-umbrella.glb', furled: 'beach-umbrella.glb', towel: 'beach-towel.glb', cooler: 'cooler.glb', visor: 'sun-visor.glb', shades: '../sunglasses.glb' };
 const LA_GARMENT_SIZE = { tee: { w: 0.6, h: 0.666 }, jacket: { w: 0.583, h: 0.766 }, folded: { w: 0.23, h: 0.03, d: 0.3 }, wetsuit: { w: 0.52, h: 1.384 }, surfboard: { w: 0.56, h: 0.23, d: 2.74 }, boogie: { w: 0.55, h: 0.055, d: 1.23 }, wax: { w: 0.09, h: 0.026, d: 0.09 }, skate: { w: 0.203, h: 0.142, d: 0.80 }, helmet: { w: 0.21, h: 0.15, d: 0.29 }, cruiser: { w: 0.671, h: 0.996, d: 1.67 },
   drone: { w: 0.192, h: 0.057, d: 0.212 }, phones: { w: 0.067, h: 0.194, d: 0.188 }, watch: { w: 0.244, h: 0.012, d: 0.042 }, console: { w: 0.072, h: 0.03, d: 0.16 }, speaker: { w: 0.072, h: 0.076, d: 0.2 },
   vase: { w: 0.164, h: 0.26, d: 0.16 }, lantern: { w: 0.15, h: 0.302, d: 0.15 }, planter: { w: 0.2, h: 0.194, d: 0.2 }, throw: { w: 0.45, h: 0.1, d: 0.32 }, rug: { w: 1.58, h: 0.012, d: 0.9 },
   globe: { w: 0.096, h: 0.108, d: 0.096 }, magnet: { w: 0.06, h: 0.007, d: 0.06 }, mug: { w: 0.122, h: 0.095, d: 0.082 }, clapper: { w: 0.206, h: 0.022, d: 0.179 }, postcards: { w: 0.194, h: 0.005, d: 0.156 },
-  seat: { w: 0.532, h: 0.802, d: 0.53 }, bin: { w: 0.362, h: 0.65, d: 0.304 }, cabinet: { w: 0.7, h: 1.8, d: 0.86 } };   // metres, as exported
+  seat: { w: 0.532, h: 0.802, d: 0.53 }, bin: { w: 0.362, h: 0.65, d: 0.304 }, cabinet: { w: 0.7, h: 1.8, d: 0.86 },
+  ball: { w: 0.4, h: 0.4, d: 0.4 }, bucket: { w: 0.18, h: 0.257, d: 0.176 }, cap: { w: 0.255, h: 0.14, d: 0.181 }, umbrella: { w: 1.802, h: 2.025, d: 1.802 }, furled: { w: 0.13, h: 2.025, d: 0.13 }, towel: { w: 0.16, h: 0.16, d: 0.775 }, cooler: { w: 0.46, h: 0.321, d: 0.31 }, visor: { w: 0.275, h: 0.04, d: 0.17 }, shades: { w: 0.145, h: 0.055, d: 0.114 } };   // metres, as exported
 // (the kinds that sit on what holds them, origin at their base: not hung from a hook)
-const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
+const LA_STOCK_SITS = new Set(['folded', 'wax', 'skate', 'helmet', 'cruiser', 'drone', 'phones', 'watch', 'console', 'speaker', 'vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet', 'ball', 'bucket', 'cap', 'umbrella', 'furled', 'towel', 'cooler', 'visor', 'shades']);
 // (the shop decor and souvenirs: their sizes are w across x, d along z)
-const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet']);
+const LA_DECOR_KINDS = new Set(['vase', 'lantern', 'planter', 'throw', 'rug', 'globe', 'magnet', 'mug', 'clapper', 'postcards', 'seat', 'bin', 'cabinet', 'ball', 'bucket', 'cap', 'umbrella', 'furled', 'towel', 'cooler', 'visor', 'shades']);
 const laGarmentGlbCache = new Map();
 let laGarmentLoader = null;
 function laGarmentGlb(kind) { const p = laFetchGarmentGlb(kind); return typeof laAfterBuild === 'function' ? laAfterBuild(p) : p; }
+// (the sunglasses' file is in units of its own: brought to their width, on their underside, looking along +z as they do in it)
+function laShadesSized(root) {
+      const g = new THREE.Group(), b = new THREE.Box3().setFromObject(root), k = LA_GARMENT_SIZE.shades.w / (b.max.x - b.min.x);
+      root.scale.multiplyScalar(k); root.position.set(-(b.min.x + b.max.x) / 2 * k, -b.min.y * k, -(b.min.z + b.max.z) / 2 * k); g.add(root); return g;
+    }
+// The beach umbrella rolled up, as it is sold and carried: every point of its cloth goes as far down the pole as it was out from it
+function laUmbrellaFurled(root) {
+      const v = new THREE.Vector3(), m = new THREE.Matrix4(), cloth = []; root.updateMatrixWorld(true); let top = -Infinity;
+      root.traverse(o => { if (!o.isMesh) return; cloth.push(o); if (/stripe/.test(o.material.name)) top = Math.max(top, new THREE.Box3().setFromObject(o).max.y); });   // (the ribs are one with the pole)
+      for (const o of cloth) {
+        const g = o.geometry = o.geometry.clone(), p = g.attributes.position; m.copy(o.matrixWorld).invert();
+        for (let i = 0; i < p.count; i++) {
+          v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); const r = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x); if (/pole/.test(o.material.name) && r < 0.05) continue;
+          const q = r < 0.01 ? 0 : 0.026 + 0.036 * Math.sin(Math.PI * Math.min(1, r / 0.95)) ;
+          v.set(Math.cos(a) * q, top - r, Math.sin(a) * q).applyMatrix4(m); p.setXYZ(i, v.x, v.y, v.z);
+        }
+        g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+      }
+      return root;
+    }
 function laFetchGarmentGlb(kind) {
       const file = LA_GARMENT_FILES[kind];
-      if (laGarmentGlbCache.has(file)) return laGarmentGlbCache.get(file);
+      const key = kind === 'furled' ? file + '#furled' : file;
+      if (laGarmentGlbCache.has(key)) return laGarmentGlbCache.get(key);
       const pr = new Promise(resolve => {
         if (typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return resolve(null);
         try { laGarmentLoader = laGarmentLoader || new THREE.GLTFLoader(); } catch (e) { return resolve(null); }
         if (!laGarmentLoader || typeof laGarmentLoader.load !== 'function') return resolve(null);
-        laGarmentLoader.load('assets/models/items/' + file, gltf => resolve(gltf.scene), undefined, () => resolve(null));
+        laGarmentLoader.load('assets/models/items/' + file, gltf => resolve(kind === 'shades' ? laShadesSized(gltf.scene) : kind === 'furled' ? laUmbrellaFurled(gltf.scene) : gltf.scene), undefined, () => resolve(null));
       });
-      laGarmentGlbCache.set(file, pr);
+      laGarmentGlbCache.set(key, pr);
       return pr;
     }
 // the parts of a loaded model as [{ geo (in its frame, game units), mat, part: 'Hanger'|'Garment'|'', node, pivot }]
@@ -172,6 +195,8 @@ function laGarmentModel(kind, color) {
           } else (parts[p.part] || parts.Garment).add(me); });
         else laGarmentFallback(kind, color).forEach(p => (parts[p.part] || parts.Garment).add(new THREE.Mesh(p.geo, p.mat)));
         g.scale.set(1.0001, 1, 1);   // (already life size: setCarriedObject leaves it as it is)
+        // (held as the surfboard it is, stood on its tail ahead of him, a palm on either face: js/longtools.js. It hung flat across his face, 35 cm from his palms, BUG-331)
+        if (kind === 'surfboard' || kind === 'furled') g.userData.longKind = 'bar';
         g.traverse(o => { if (o.isMesh && typeof LA_LAYER !== 'undefined') o.layers.enable(LA_LAYER); });
         return g;
       });

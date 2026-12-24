@@ -15,3 +15,9 @@ test('an old save: an animal he threw in as a spare is on its shelf again, once;
     const n = [animalsBackFromPit(), animalsBackFromPit()]; const c = syncStoreCopies().filter(q => q.name === 'A friendly goat'); return JSON.stringify([n, state.belongings.map(b => b.name), state.unstoredItems, c.length, c.some(q => q.out), new Set(c.map(q => q.slot)).size, state.disposedItems.map(d => d.name), state.diaryEntries.length]); })()`));
   assert.deepEqual(r, [[1, 0], ['A friendly goat', 'A friendly goat'], [], 2, false, 2, ['A box kite', 'A friendly goat'], 1]);
 });
+test('nor does his tidying-up put one in the pit, as a second one or one he has not seen to for long; what it threw in comes back', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`(() => { savePersistentBrainState = renderAllUI = () => {}; ownedItemNames = () => ['A friendly goat', 'A friendly goat', 'A red scarf', 'A red scarf']; lastUsedDay = () => -500; state.belongings = []; state.unstoredItems = []; syncStoreCopies(); const c = tidyCandidates().map(q => q.name);
+    state.disposedItems = ['I have more than one.', "I haven't touched it in 40 days.", 'It ate my hat.'].map(why => ({ name: 'A friendly goat', why })); return JSON.stringify([c, animalsBackFromPit(), state.disposedItems.length]); })()`));
+  assert.deepEqual(r, [['A red scarf'], 2, 1]);
+});

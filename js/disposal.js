@@ -316,10 +316,11 @@ async function tipDirtIntoPit(truck, tip3 = null) {
       return load;
     }
 
+function livingAnimal(name) { return typeof itemKindOf === 'function' && (itemKindOf(name) || {}).kind === 'companion'; }
 // Things he'd happily part with: junk from digging, and second copies of the same thing
 function unwantedItem() {
       // (a living animal is nobody's spare copy: a second friendly goat went into the pit, BUG-538)
-      const names = ownedItemNames().filter(n => !(typeof itemKindOf === 'function' && (itemKindOf(n) || {}).kind === 'companion'));
+      const names = ownedItemNames().filter(n => !livingAnimal(n));
       const junk = state.belongings.find(b => b.category === 'junk');
       if (junk) return junk.name;
       // (spare cans, packets and boxes of things that get used up, and log stacks for lumber, are kept)
@@ -330,9 +331,9 @@ function unwantedItem() {
 
 // An animal he threw in as a spare copy comes back on loading, once: it stands on its shelf again as before (BUG-538). Only those: what went in for
 // any other reason, somebody's wish above all, stays gone
-const SPARE_WHY = 'I already have one of these.';
+const SPARE_WHY = 'I already have one of these.', SPARE_WHYS = /^(I already have one of these|I have more than one|I haven't touched it in \d+ days)\.$/;   // (the last two: js/tidyup.js)
 function animalsBackFromPit() {
-      const back = (state.disposedItems || []).filter(d => d && d.why === SPARE_WHY && typeof d.name === 'string' && (itemKindOf(d.name) || {}).kind === 'companion');
+      const back = (state.disposedItems || []).filter(d => d && SPARE_WHYS.test(d.why) && typeof d.name === 'string' && livingAnimal(d.name));
       if (!back.length) return 0;
       state.disposedItems = state.disposedItems.filter(d => !back.includes(d));
       back.forEach(d => { state.belongings.unshift({ name: d.name, category: 'companion', from: 'the Disposal Pit' }); state.unstoredItems.push(d.name); storePlaceNewCopy(d.name); });

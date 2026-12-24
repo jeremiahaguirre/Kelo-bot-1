@@ -540,9 +540,14 @@ const MAX_SHAPES = 20;
 const KELO_INVENTORY_SOFT_CAP = 42;
 const KELO_OPEN_REQUESTS_CAP = 6;
 
-function keloOpenRequestsCount() {
+// What he waits for from his human. His questions and his wishes for new code are no deliveries: nobody has to answer them, and
+// six left lying once kept him from asking for anything ever again, the next machine of the board line too (BUG-525).
+// all: those counted as well (whether he writes another question or wish)
+const KELO_OPEN_QUESTIONS_CAP = 3;
+function keloIsQuestion(r) { return Boolean(r) && r.category === 'Open Question'; }
+function keloOpenRequestsCount(all = false) {
       return Array.isArray(state.requestsToUser)
-        ? state.requestsToUser.filter(r => r && !r.fulfilled && !r.declined).length
+        ? state.requestsToUser.filter(r => r && !r.fulfilled && !r.declined && (all || !(keloIsQuestion(r) || r.category === 'code'))).length
         : 0;
     }
 
@@ -550,8 +555,8 @@ function keloInventoryCrowded() {
       return Array.isArray(state.belongings) && state.belongings.length >= KELO_INVENTORY_SOFT_CAP;
     }
 
-function keloRequestsCapped() {
-      return keloOpenRequestsCount() >= KELO_OPEN_REQUESTS_CAP;
+function keloRequestsCapped(all = false) {
+      return keloOpenRequestsCount(all) >= KELO_OPEN_REQUESTS_CAP;
     }
 
 function keloHasActiveVorder() {
@@ -2612,7 +2617,9 @@ function applyDecision(decision, originLabel) {
       }
 
       const q = decision.askQuestion;
-      if (q && typeof q === 'object' && str(q.question, 300) && !keloRequestsCapped() && !hasOpenRequest(r => r.question === str(q.question, 300))) {
+      if (q && typeof q === 'object' && str(q.question, 300) && !keloRequestsCapped(true)
+        && !hasOpenRequest(r => r.question === str(q.question, 300) || (keloIsQuestion(r) && r.title === str(q.title, 80, 'A Question')))   // (the same one once)
+        && state.requestsToUser.filter(r => keloIsQuestion(r) && !r.fulfilled).length < KELO_OPEN_QUESTIONS_CAP) {
         state.requestsToUser.unshift({
           id: newRequestId('free'),
           category: 'Open Question',
@@ -2846,7 +2853,7 @@ function hasOpenRequest(test) {
 function addItemRequest(item, category, why, context, opts = {}) {
       if (!item) return false;
       if (hasOpenRequest(r => r.requestedGear === item)) return true;
-      if (keloRequestsCapped()) return false;
+      if (keloRequestsCapped() && !(opts && opts.line)) return false;   // (a machine of the board line is asked for whatever else is open: one at a time)
       // Tools, and the materials and fuel his jobs use up (which only come from the owner), are still asked for
       const supply = category === 'material' || category === 'fuel';
       if (keloInventoryCrowded() && category !== 'tool' && !(supply && !(opts && opts.wish))) return false;

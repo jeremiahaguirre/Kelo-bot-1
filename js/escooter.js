@@ -133,14 +133,14 @@ function scooterCableAt(k) {
 async function scooterCableTo(sc, on) {
       const g = scooterDockGroup, u = g && g.userData, D = SCOOTER_DOCK, to = on ? 1 : 0;
       if (!u || !u.plug || u.k === to || u.moving || typeof choreStand !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
-      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.76, z: D.z - 0.9 };   // (by the post, before the handlebar, on one knee with his back upright: from beside it his face was up to 14 cm in the bar, whatever he wore, BUG-506)
+      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), far = keloSkinBuilt && keloSkinDef(keloSkinBuilt.skin).kneelBack || 0, P = { x: D.x - 0.76, z: D.z - 0.9 };   // (by the post, before the handlebar, on one knee with his back upright: from beside it his face was up to 14 cm in the bar, whatever he wore, BUG-506)
       u.moving = true;
       try {
         // (from the other side round its tail: straight across he was held up between the scooter and the post)
         if (typeof choreGo === 'function' && state.botPos.x > D.x - 0.45) { await choreGo(D.x + 0.1, D.z + 1.6, 0.45, 60000); await choreGo(D.x - 1, D.z + 0.7, 0.45, 60000); }
         if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, 0.8, 0.12))) return false;
         // (his walk stops up to 30 cm short of it by the post: a last small step, so that both ends of the cable are within his reach)
-        await scooterStepTo(P);
+        await scooterStepTo({ x: P.x - far, z: P.z });   // (the Dragon's long snout: a little farther from the bar)
         if (typeof keloDoing === 'function') keloDoing('kneelLow');
         await new Promise(r => setTimeout(r, 1000));
         setKeloReach(hold, 60000);
@@ -237,7 +237,7 @@ async function scooterRollOut(sc) {
       // (turned the way he walks before he takes hold: turning with the bar in his hand, it was up to 49 cm off it for half a second, BUG-383)
       if (!(await choreStand(P.x, P.z, Math.atan2(bx, bz), 0.35))) return true;
       // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
-      if (typeof keloTween === 'function') await scooterStepTo(P);
+      if (typeof keloTween === 'function') await scooterStepTo({ x: P.x - far, z: P.z });   // (the Dragon's long snout: a little farther from the bar)
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
       state.moodTitle = 'Wheeling the e-scooter off its dock';
       if (typeof renderAllUI === 'function') renderAllUI();

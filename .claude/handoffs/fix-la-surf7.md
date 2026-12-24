@@ -17,7 +17,7 @@ Done
    Ice King (glacial_frost): water 2.9 trunk (7 frames), 2.3 and less after; shop trunk 2.5 for 280 frames.
    Sand with Dragon and Ice King (read before the last changes, nothing done about it): the forearm right through the board as it is carried under the arm, 3.2 and 3.3 cm for 116 and 130 frames, and over 240 more counted under waxing (that word stays on the card as he carries it on).
    "In Los Angeles" in the lists of PART=water is the board going down.
-6. Affected (base 075f6aad): 89 of 539 files picked; first run one failed (it looked for the old text of a call, tests/items-hands14.test.js), cured; the run after that is not in yet.
+6. Affected (base 075f6aad): 89 of 539 files picked; first run one failed (it looked for the old text of a call, tests/items-hands14.test.js), cured; run again after that: all passed.
    build:web built; smoke: 168 models, 0 page errors, 0 local 4xx.
 
 Next

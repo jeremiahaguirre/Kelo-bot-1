@@ -271,7 +271,7 @@ function axlesGroundY(x, z, yaw, half) {
 function vehHalfBase(m, wheels = null) {
       const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.halfBase;
       let lo = Infinity, hi = -Infinity; const take = o => { lo = Math.min(lo, o.position.x); hi = Math.max(hi, o.position.x); };
-      if (wheels) wheels.forEach(take); else m.traverse(o => { if (o.userData && o.userData.wheelRadius) take(o); });
+      if (wheels) wheels.forEach(take); else if (m.traverse) m.traverse(o => { if (o.userData && o.userData.wheelRadius) take(o); });
       return hi >= lo ? Math.max(0.6, (hi - lo) / 2) : 1.2;
     }
 function vehicleGroundY(v) {

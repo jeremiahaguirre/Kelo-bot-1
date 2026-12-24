@@ -9,7 +9,7 @@ function readGlb(kind) {
 }
 function game() {
   const c = { console, Math, Float64Array, Float32Array, Uint8Array, FARM_U: 1.6, THREE: {}, state: {}, getAnalyticalGroundHeight: () => 0 }; vm.createContext(c);
-  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cattle.js'), 'utf8') + '\n;Object.assign(globalThis, { CATTLE, CB, CATTLE_LEGS, cattle, cattlePose, cattleRig, cattleTable, cattleNew, cattleMove, cattleBoard, cattleNeckTo, cattleHeadFor, cattleCalfness });', c); return c;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/cattle.js'), 'utf8') + '\n;Object.assign(globalThis, { CATTLE, CB, CATTLE_LEGS, cattle, cattlePose, cattleRig, cattleTable, cattleNew, cattleMove, cattleBoard, cattleTouch, cattleHalf, cattleNeckTo, cattleHeadFor, cattleCalfness });', c); return c;
 }
 function rigOf(G, kind, glb) { const K = G.cattle.rigs[kind] = G.cattleRig(kind, glb.rig); K.head = glb.rig.headAt; G.cattle.tab[kind] = G.cattleTable(K); return K; }
 function skin(L, M, calf = 0) {

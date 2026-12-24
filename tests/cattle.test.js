@@ -69,6 +69,16 @@ for (const kind of Object.keys(KINDS)) {
         }
       }
     });
+    it('his hands lie on her own skin, a hand\'s thickness off, standing or lying, on a calf\'s back', () => {
+      const at = (A, w) => { const q = {}; ['getX', 'getY', 'getZ', 'getW'].slice(0, w).forEach((g, j) => { q[g] = i => A[i * w + j]; }); q.count = L.n; return q; };
+      G.cattle.mesh[kind] = [null, { geometry: { attributes: { position: at(L.P, 3), cwCalf: at(L.Q, 3), skinIndex: at(L.J, 4), skinWeight: at(L.W, 4) } } }]; G.cattle.ready = true;
+      for (const sc of [1, 0.48]) for (const lie of [0, 1]) for (const side of [1, -1]) for (const along of [0.3 * sc / 1.6, -0.3 * sc / 1.6]) {
+        const { P, s, r } = pose(kind, L, K, { sc, lie, mode: lie ? 'lie' : 'stand', ref: { calf: sc < 1 } }); s.rig = r; const o = { set(x, y, z) { Object.assign(o, { x, y, z }); return o; } };
+        assert.ok(G.cattleTouch(s, side, along, lie ? 0.5 * sc : 1.02 * sc, o)); const x = o.x / 1.6 / sc, y = o.y / 1.6 / sc, z = o.z / 1.6 / sc; let d = 9; for (let i = 0; i < L.n; i++) d = Math.min(d, Math.hypot(P[i * 3] - x, P[i * 3 + 1] - y, P[i * 3 + 2] - z) * sc);
+        assert.ok(d < 0.09, `${sc} lie ${lie}: ${d.toFixed(3)} m from her`); assert.ok(sc < 1 || o.z * side > 0.15, 'on his side of her');
+      }
+      const half = G.cattleHalf(sprite(kind)); assert.ok(half > 0.27 && half < 0.38, 'half her width ' + half); assert.ok(G.cattleHalf(sprite(kind, { sc: 0.48 })) < 0.13);
+    });
     it('grazing, her muzzle is at the grass', () => { const { P } = pose(kind, L, K, { g: 1, mode: 'graze' }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(lo > -0.03 && lo < 0.05, 'muzzle ' + lo); });
     it('nothing jumps between lying and standing', () => { let was = null; for (let l = 0; l <= 1.0001; l += 0.01) { const M = new Float32Array(384), s = sprite(kind, { lie: Math.min(1, l) }), r = G.cattleNew(s, K); r.wh = 0.7; G.cattleMove(r, s, 0, true, M); const P = k.skin(L, M); if (was) for (let i = 0; i < L.n; i++) if (!/tail/.test(N[k.main(L, i)])) { const d = Math.hypot(P[i * 3] - was[i * 3], P[i * 3 + 1] - was[i * 3 + 1], P[i * 3 + 2] - was[i * 3 + 2]); assert.ok(d < 0.09, `${N[k.main(L, i)]} ${d.toFixed(3)} m at ${l.toFixed(2)}`); } was = P; } });
   });

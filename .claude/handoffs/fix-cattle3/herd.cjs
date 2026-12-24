@@ -1,4 +1,4 @@
-// S=<scratch with farm.json> [SITEID=west] [SECS=900] [HZ=30] [SEED=1] node herd.cjs <_site> <barn|pasture|pen|barnday>
+// EVE=20.5: that hour instead of 11. S=<scratch with farm.json> [SITEID=west] [SECS=900] [HZ=30] [SEED=1] node herd.cjs <_site> <barn|pasture|pen|barnday>
 // SHOTS='t,cx,cy,cz,lx,ly,lz;..' (seconds into the run, @feed, @drink, @lie, @milk, @walk-beef...: the first that does so after that, metres in the barn's own; or t,id,back,up,side: beside that animal) OUT=<folder> LEVEL=high: pictures on the way, FAST=1 without the measuring
 // The herd by itself at High: 5 Jerseys, 5 Angus, 2 calves with their mothers, the game's own steps driven faster than the clock. Measured on the bodies as drawn (their skin, moved by the bones):
 // hooves that slide while down, skin that jumps (metres a frame against her own frame, by part), a standing one's hooves lifted or crossed, skin in the barn's fittings, cow in cow, hooves over or under the floor
@@ -9,7 +9,7 @@ const [,, SITE, PHASE = 'barn'] = process.argv, O = { phase: PHASE, west: proces
   const save = JSON.parse(fs.readFileSync(process.env.S + '/farm.json')); await p.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('kelo-graphics', s.__level); const iv = () => { try { state.isBusy = true; } catch (e) {} requestAnimationFrame(iv); }; requestAnimationFrame(iv); }, { ...save, __level: O.level });
   await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 120000, waitUntil: 'commit' }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof farmSite === 'function' && farmSite(), null, { timeout: 120000 });
   const out = await p.evaluate(async O => {
-    const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; const rw = renderWorld; renderWorld = () => {}; let NIGHT = false, HOUR = 11; { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: NIGHT ? 22 : HOUR, isNight: NIGHT }; }; }
+    const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; const rw = renderWorld; renderWorld = () => {}; let NIGHT = false, HOUR = O.eve || 11; { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: NIGHT ? 22 : HOUR, isNight: NIGHT }; }; }
     ensureCalendar().startDayOfYear = 195; currentSeason = () => 'Summer'; const F = farmState(), X = farm2State(), U = FARM_U;
     if (O.west) { const c = FARM_SITE_CANDIDATES.find(q => q.id === 'west'); F.site = null; F.site = { ...c, y: farmSurveySite(c).y }; }
     for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.startedAt = X.startedAt || Date.now(); X.pasture.fenced = 1; X.herdOut = O.phase === 'pasture';

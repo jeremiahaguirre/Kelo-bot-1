@@ -133,3 +133,29 @@ Tests, all pass: nearest files after vehicles14 206; after carousel, farm-work10
 2. Joins to come: new-game's rest, solid-vehicles16 (towed pickup finds no way into the garage hall).
 3. THE LAST ROUND, whole, as in the coordinator's order at the top of "NEXT" above, with vehicles15's scripts/solid-check.cjs for live too; also wide trucks' trips and the 20-part table with and without LA, hauls; photo mode; LA's ground order (30d67544) in the trip pictures.
 Careful: finish a merge before building: a leftover clash mark made 200 tests fail. scripts/affected-tests.mjs takes the base as a bare word, not with --base (that works too: the word after it is taken).
+
+## Update 3 #6 (2026-12-24), game code 19eece08 (live is main 8c6d6d21)
+Joined: solid-vehicles16 e726a249 (07b8939a; 32 nearest files, 306 tests pass; the coordinator: npm test 4859 of 4859, both builds, smoke, old save), new-game 5b027562 (19eece08; its BUG-514, 515 are 523, 524 here; 48 nearest files, 354 tests pass).
+### The big tractor: done
+tractor-climb.jpg (07b8939a's game code). In and out with Classic, Dragon, Sunflower, Lightning Bot: seated and out again, looked at. Tool tractor-game.cjs (SKIN=, S=<folder with farm.json>). An implement hitched and used: with the north field below.
+### The checker was wrong once
+scripts/solid-page.js kept a vehicle's shape from when he climbed in, its cab door open: "13.5 cm" of the tow truck at the garage hall's corner. It now takes the door as it stands. Counts from before this are not comparable.
+### 3a, on 07b8939a beside live, High (last-round/q3a.txt, 116 plays): over
+- OPEN, LOST: v5b without LA, the mixer (72,-100) to (30,-12): held at (62.1,1.4) by the 1 m railing at the corner of the building at x 45 to 62, 5 times, gives up at (66.0,-0.6). Also on 19eece08, seeds 7, 11, 23. Live arrives; ceb94a24 alone arrives; the trial just before vehicles15 (906536e^1) loses it. Same plan (24 poses) in both; after a hold it plans the same 16 poses again. Cause not found. Tools v5dbg.cjs (what it plans, where it is held), what.cjs (what is drawn at a point).
+- Everything else live finishes, new finishes. v6, v7, v9 with LA on 3 seeds; the towed pickup repaired and home, told and by himself; hauls (84,-28), (80,-24) with LA, (-20,-35) without. Live fails v6, v7 and the tow with LA. 0 page errors.
+- Vehicles in things, 20 parts: no LA live 0.19 s, new 0.26; LA live 0.06, new 0.49: the grader over the edge of an 18 cm slab at (43,-146), up to 66 cm, 0.4 s. No picture made.
+- The dump truck with LA to the quarry (-175,-178): cut at 500 s at (-70,-150). Not proven.
+- 3e: excavator's door on his trunk: live 8.7 to 9.9 cm at the same places, new 10 to 12.5, 0.1 to 0.2 s. Roller, and l18's forklift at the pallet truck: not compared.
+### 3d
+Old save of live with money (07b8939a): all the same, 0 page errors. Smoke here ran on a build with a change taken out again: does not count.
+### NOT done
+all jobs beside live; photo mode; LA's ground in the trip pictures; l18; roller; frame time; smoke and old save on the last join; fix/new-game2 (at the coordinator's word).
+Tools (last-round/, paths are this session's scratch folder): solid-high.diff on scripts/solid-check.cjs, run.sh, sum3a.py ('' -q: only what differs), q2.txt.
+### The last two joins: 5fa3b5ae (after the text above)
+new-game2 bbf0df51 (clean) and solid-vehicles17 bcbfc137 (clash in js/kelo-cab.js). solid-vehicles17 stands him further out on a cab's steps: 51 cm from the big tractor's rails on the way out. So 'tractor4wd' is on its list KELO_STEP_NEAR, as on tractor-climb.jpg. Nearest files: 329 of 330 before that cure, then kelo-cab, climb-*, skin-cab again: 192 of 192. The big tractor's climb looked at again on 5fa3b5ae, Classic, up and down: both hands on the rails, as on the approved picture.
+North field in one run, plough, disc, fertilize, seed, on 19eece08: done, 2,014 s, 0 touches, 0 jumps, 0 given up (live cannot play it: the tool calls farmShuntPath). So the implements hitch and work.
+Day and night: ONLY hour 0, on 19eece08: both live 1,742 s, 0 page errors, no vehicle in a thing; he 1.26 s, at most 5 cm (e-scooter off its dock, a rolled snowball), live 0.13 s, 6.9 cm, other doings. Hours 1 to 23 stopped by hand, NOT played.
+New game, $0, on 19eece08 (newgame0.js, stopped by hand after 31,900 clock s): he asked for the oven, the pick-and-place, the printer, the inspection machine one after the other, each sent and brought in, the next asked for only then; the fifth, the PCB mill, was sent at 31,907 s. NOT seen: the fifth and sixth brought in, the first board. Not checked: that his wallet paid nothing. About 8,000 clock s a machine. The console says HELD BY 20 times on these ways; it goes on each time.
+The mixer (v5b) is BUG-527, the grader over the slab BUG-528, both with Driving #47.
+BUG-512, his night, on 19eece08 beside live (night.js): new walks out on 3 mornings of 3, no "Shut in at"; live is shut in on the 2nd.
+STILL TO DO on 5fa3b5ae, asked by the coordinator: the battery job in the hall; climbs in and out of wrecker, low-loader, grain truck, paver, by picture too; a dozen jobs indoors in Workshop, house and LA; one whole day and night; the new game's start; smoke. Then what stands under NOT done, and v5b's lost trip.

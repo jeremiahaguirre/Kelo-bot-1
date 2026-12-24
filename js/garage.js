@@ -382,7 +382,7 @@ registerWorkshopMachine({
     const vname = plainItem(v.name).toLowerCase();
     // The lift for it, where he stands beside the vehicle on it, and under it
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
-    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? 2.4 : lift === 'lift2' ? 1.5 : 0.9) };
+    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? (lift === 'columns' ? 1.2 : 2.4) : lift === 'lift2' ? 1.5 : 0.9) };   // (on the column lifts between two of them: at 2.4 he was to stand in the handle of one, and stood 35 to 40 s before it, BUG-557)
     const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.45, z: spot.z - 2.2 };
     const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), big = lift === 'columns' || lift === 'floor', hood = () => (!big && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(big ? 1.35 : 1.1);   // (a big machine's hood is 1.5 m over his reach: he works at the side of its frame, BUG-206)
     hood.still = true;

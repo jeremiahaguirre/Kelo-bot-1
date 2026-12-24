@@ -26,7 +26,7 @@ function boardFrame(now) {
       // in or out just now: the door opens for a moment
       if (state.riding !== boardLastRiding) {
         const id = state.riding || boardLastRiding, v = state.vehicles.find(x => x.id === id);
-        if (v) { boardDoors.set(v.id, { until: now + 1800 }); boardNote(state.riding ? 'climbed in' : 'climbed out', v); }
+        const vm = v && vehicleMeshes[v.id]; if (v) { boardDoors.set(v.id, { until: now + (vm && vm.userData.doorHold || 1800) }); boardNote(state.riding ? 'climbed in' : 'climbed out', v); }
         boardLastRiding = state.riding;
       }
       // A door opens for him when his way ends at its boarding spot (0.3) and he is 2.2 from that: so never while his way ends 2.5 away
@@ -44,7 +44,7 @@ function boardFrame(now) {
           const b = boardingSpot(v);
           if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;
         }
-        const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? BOARD_OPEN * sign : 0;
+        const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;
         const cur = door.rotation.y;
         if (cur !== goal) {
           const was = Math.abs(cur) > 0.05;

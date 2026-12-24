@@ -242,7 +242,7 @@ async function farmPark(v) {
       const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
       farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
       // (held by the implement he has just set down, he gave up and left the machine where it stood: once more, from where he has got to)
-      let parked = await farmBayIn(v, s);
+      let parked = typeof farmBayIn === 'function' && (await farmBayIn(v, s));
       for (let i = 0; i < 3 && !parked && (!i || state.riding === v.id); i++) parked = await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
@@ -512,7 +512,7 @@ async function farmAtCoupling(v, key) {
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where
       // there is no other way, as before)
       const look = async () => { for (const round of [true, false]) { farmImplState.round = round; try { const q = way(); if (q !== false) return q; const t = drvRiding() && (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')); if (t || state.riding !== v.id) return t; } finally { farmImplState.round = false; } } return false; };
-      let path = await look();
+      const paced = T => (typeof farmPaced === 'function' ? farmPaced(T) : T); let path = await look();
       // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
       // (a three-point turn where one curve does not fit, js/farmshunt.js)
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
@@ -521,13 +521,13 @@ async function farmAtCoupling(v, key) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;
         const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
-        await farmFollow(v, p, farmPaced(path));
+        await farmFollow(v, p, paced(path));
         // (there is there only when it stands square: held up on its curve it drove to the spot as it came, a quarter turn off, and the tool jumped round to
         // it, 6 u. From where it stands now the way is looked for again)
         const square = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
         for (let i = 0; i < 4 && !square() && state.riding === v.id; i++) {
           const again = (await look()) || (i < 3 && (await farmDrive(v, land.length ? land[i % land.length] : short)) && way());
-          if (again) await farmFollow(v, p, farmPaced(again));
+          if (again) await farmFollow(v, p, paced(again));
         }
       } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
       // (there, but crosswise, is not there: the mixer jumped 6 u round into its place)

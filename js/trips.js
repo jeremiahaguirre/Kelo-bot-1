@@ -821,8 +821,9 @@ async function runLowloaderTrip(plan) {
       // (let down as near its place as the rig has room, and the rest on its own tracks)
       const ll = plan.lowloader; let down = home;
       if (typeof llUnloadRoom === 'function' && !llUnloadRoom(ll, v, home)) {
-        const near = []; for (let r = 8; r <= TRIP_HOME_NEAR; r += 6) for (let a = 0; a < 16; a++) near.push({ x: home.x + Math.cos(a * Math.PI / 8) * r, z: home.z + Math.sin(a * Math.PI / 8) * r });
-        down = near.find(q => !(typeof drvBadGround === 'function' && drvBadGround(q.x, q.z)) && llUnloadRoom(ll, v, q)) || home;
+        const near = [], at = []; for (let r = 8; r <= TRIP_HOME_NEAR; r += 6) for (let a = 0; a < 16; a++) near.push({ x: home.x + Math.cos(a * Math.PI / 8) * r, z: home.z + Math.sin(a * Math.PI / 8) * r });
+        for (const q of near) if (at.length < TRIP_DOWN_TRIES && !at.some(p => Math.hypot(p.x - q.x, p.z - q.z) < TRIP_DOWN_APART / 2) && !(typeof drvBadGround === 'function' && drvBadGround(q.x, q.z)) && llUnloadRoom(ll, v, q)) at.push(q);
+        down = await llUnloadSpot(ll, v, at) || home;
       }
       if (down !== home && (await driveVehicle(v, down, `Bringing the ${plain} home`)) === false) return tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it another time.`);
       return (await driveVehicle(v, home, `Bringing the ${plain} home`, { rotY, ownPower: down !== home })) === false && Math.hypot(v.x - home.x, v.z - home.z) > 12 ? tripStop(`I couldn't get the ${plain} all the way home. I'll fetch it another time.`) : true;

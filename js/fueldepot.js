@@ -401,6 +401,7 @@ function fuelTowPicks(list) {
     }
 // Where no straight run beside the machine is free for so long a truck: every way to stop with the trailer in reach of its hose, nearest first
 function fuelTowSpots(v, tow) {
+      if (typeof parkBody !== 'function' || !vehicleMeshes[tow.id]) return [];
       const s = boardingSpot(v), pb = parkBody(tow, vehicleMeshes[tow.id]), trail = -(pb.cx - pb.len / 2) + FUEL_BOWSER.hitchM * 1.6, front = pb.cx + pb.len / 2, out = [];
       const inWorld = (x, z) => typeof WORLD_MIN_X === 'undefined' || (x > WORLD_MIN_X + 3 && x < WORLD_MAX_X - 3 && z > WORLD_MIN_Z + 3 && z < WORLD_MAX_Z - 3);
       for (let off = 3; off <= FUEL_BOWSER.hoseM * 1.6 - 1; off += 1.5) for (let i = 0; i < 16; i++) for (let k = 0; k < 8; k++) {

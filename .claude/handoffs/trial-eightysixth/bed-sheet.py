@@ -1,25 +1,26 @@
-import json,glob,re
+import json,re,glob
 from PIL import Image,ImageDraw,ImageFont
-S='/tmp/claude-0/s/618176735498/scratchpad'; q=S+'/q/'
+S='/tmp/claude-0/s/618176735498/scratchpad'; q=S+'/q/'; H='/home/user/Kelo-bot-1/.claude/handoffs/trial-eightysixth/'
 ids=json.load(open(S+'/ids.json')); t=open('/home/user/Kelo-bot-1/js/skins.js').read(); nm=dict(re.findall(r"id: '([a-z_0-9]+)', name: '([^']+)'",t))
 F=lambda n:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',n)
-W=2560; w=W//6; h=w*3//4; lab=30; big=['classic','ember','spark','aegis','sunflower_field']; bw=W//2; bh=bw*3//4-160
-H=60+5*(bh+44)+70+10*(h+lab); T=Image.new('RGB',(W,H),(18,20,24)); d=ImageDraw.Draw(T); y=8
-d.text((16,y),'Asleep in his bed, evening: live now (left), update 3 (right)',font=F(34),fill='white'); y=60
-for i in big:
+big=['classic','ember','spark','aegis','sunflower_field']; w,h,l=640,480,52
+T=Image.new('RGB',(2560,3*(h+l)),(18,20,24)); d=ImageDraw.Draw(T)
+for j,i in enumerate(big):
+    x,y=(j%2)*2*w,(j//2)*(h+l)
     for k,n in enumerate(['bl','bn']):
-        m=Image.open(f'{q}{n}-{i}.jpg').convert('RGB').resize((bw,bw*3//4)).crop((0,120,bw,120+bh)); T.paste(m,(k*bw,y+44)); d.text((k*bw+16,y+4),f"{nm[i]}, {'live now' if k==0 else 'update 3'}",font=F(28),fill='white')
-    y+=bh+44
-d.text((16,y+16),'All 30 skins in update 3, from the side and from the foot of the bed',font=F(34),fill='white'); y+=70
+        m=Image.open(f'{q}{n}-{i}.jpg').convert('RGB').crop((160,110,1280,950)).resize((w-6,h),Image.LANCZOS); T.paste(m,(x+k*w,y+l)); d.text((x+k*w+12,y+9),f"{nm[i]}, {'live now' if k==0 else 'update 3'}",font=F(28),fill='white')
+d.text((2*w+30,2*(h+l)+l+190),'Asleep in his bed in the evening.\nLeft: live now. Right: update 3.',font=F(34),fill='white',spacing=14); T.save(H+'bed.jpg',quality=88)
+w=426; h=320; l=34; A=Image.new('RGB',(2560,10*(h+l)),(18,20,24)); d=ImageDraw.Draw(A)
 for j,i in enumerate(ids):
-    x=(j%3)*2*w; yy=y+(j//3)*(h+lab); d.text((x+8,yy+4),nm[i],font=F(20),fill='white')
-    for k,s in enumerate('sf'): T.paste(Image.open(f'{q}n-{i}-{s}.jpg').convert('RGB').resize((w,h)),(x+k*w,yy+lab))
-T.save('/home/user/Kelo-bot-1/.claude/handoffs/trial-eightysixth/bed.jpg',quality=86); print(T.size)
-T.crop((0,0,W,60+5*(bh+44))).resize((1100,round(1100*(60+5*(bh+44))/W))).save(S+'/a.jpg')
-T.crop((0,y-70,W,H)).resize((1900,round(1900*(H-y+70)/W))).save(S+'/b.jpg')
-w=[]
-for f in sorted(glob.glob(q+'s?.2.txt')):
-    for l in open(f):
-        if l[0]!='{': print(l[:150]); continue
-        D=json.loads(l); w.append((max(tuple(map(float,r.split('/')))[1] for r in D['rows'].split() if -0.56<=float(r.split('/')[0])<=0.35),D['skin']))
-print(sorted(w)[-8:])
+    x,y=(j%3)*2*w,(j//3)*(h+l); d.text((x+8,y+5),nm[i],font=F(20),fill='white')
+    for k,s in enumerate('sf'): A.paste(Image.open(f'{q}n-{i}-{s}.jpg').convert('RGB').resize((w-4,h),Image.LANCZOS),(x+k*w,y+l))
+A.save(H+'bed-all.jpg',quality=86); print(T.size,A.size); T.resize((1920,round(1920*T.height/2560))).save(S+'/a.jpg'); A.resize((1800,round(1800*A.height/2560))).save(S+'/b.jpg')
+n=0
+for f in ['s1.2.txt','s2.2.txt','bn.2.txt']:
+    for L in open(q+f):
+        if L[0]!='{': print(L[:200]); continue
+        D=json.loads(L); n+=1; g=[tuple(map(float,r.split('/'))) for r in D['rows'].split()]
+        for r in g:
+            if -0.5<=r[0]<=0.35 and r[1]>2: print(D['skin'],r)
+        if D['board_cm']<10 or D['tilt']>15: print(D['skin'],'board',D['board_cm'],'tilt',D['tilt'])
+print(n)

@@ -460,12 +460,12 @@ async function digWhyNot(x, z) {
 // The nearest place to it that will do
 async function digInstead(x, z) {
       const shut = (a, b) => typeof digRigShut === 'function' && digRigShut(a, b);
-      let looks = 0;
+      const no = [];   // (looked at: nothing within 5 u of one that will not do)
       for (let r = 4; r <= 100; r += 4) for (let k = 0, n = Math.max(8, Math.round(r / 2)); k < n; k++) {
         const a = Math.round((x + Math.cos(k / n * Math.PI * 2) * r) * 10) / 10, b = Math.round((z + Math.sin(k / n * Math.PI * 2) * r) * 10) / 10;
-        if (a < WORLD_MIN_X + 6 || a > WORLD_MAX_X - 1 || b < WORLD_VALLEY_MIN_Z + 1 || siteNear(a, b) || !canDigAt(a, b) || shut(a, b)) continue;
+        if (a < WORLD_MIN_X + 6 || a > WORLD_MAX_X - 1 || b < WORLD_VALLEY_MIN_Z + 1 || no.some(q => Math.hypot(q.a - a, q.b - b) < 5) || siteNear(a, b) || !canDigAt(a, b) || shut(a, b)) continue;
         if (!(await digWhyNot(a, b))) return { x: a, z: b };
-        if (++looks >= 8) return null;
+        if (no.push({ a, b }) >= 20) return null;
       }
       return null;
     }

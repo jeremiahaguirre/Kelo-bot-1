@@ -470,8 +470,8 @@ function articRoom(v, from, route, round = LL_ROUND, high = 0) {
         return false;
       };
       // (nor on the LA line's track, which no list of obstacles knows: its ways ran along the rails between the platforms, where the train
-      // goes through it. Over the bridge it may. BUG-502)
-      const R = typeof laExpansionOn === 'function' && laExpansionOn() && typeof sitePolylineDistance === 'function' ? SITE.railCorridor : null;
+      // goes through it. Over the bridge it may. BUG-502. A tow's last curve before the garage hall lies 2.5 u beside the track: that one may)
+      const R = v.kind === 'lowloader' && typeof laExpansionOn === 'function' && laExpansionOn() && typeof sitePolylineDistance === 'function' ? SITE.railCorridor : null;
       const onRails = (x, z) => R && z < R.end.z + round && Math.abs(x - R.pts[0][0]) < 60 && sitePolylineDistance(R.pts, x, z) < round + LL_RAIL && !(typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(x, z) !== null);
       // 0: no room for a round as wide as the rig; 1: just; 2: with half a unit to spare
       return (x, z) => {
@@ -589,11 +589,12 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       return [];
     }
 // Would the rig get along the route planner's way (after `lead`, a curve onto it) as it steers there: toward the next point, no tighter than its circle?
-function* articGoesJob(v, A, from, route, lead, room, B = articBody(v, from)) {
+function* articGoesJob(v, A, from, route, lead, room, B = null) {
+      const spare = !B; B = B || articBody(v, from);
       let { x, z, h } = from, { bx, bz } = B, d = 0;
-      // (with the half unit to spare: steered it is not so exact. Counted as going, by a hair, the empty rig turned out of Pass Road beside the
+      // (the low-loader with the half unit to spare: steered it is not so exact. Counted as going, by a hair, the empty rig turned out of Pass Road beside the
       // bridge into its abutment and stood there across the yard's street for good, the dump truck shut in behind it, BUG-502)
-      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return (look ? s.room > 1 : s.room > 0) && (!look || !B.fits || B.fits(x, z, h, s)); };
+      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return s.room > (look && spare ? 1 : 0) && (!look || !B.fits || B.fits(x, z, h, s)); };
       for (const p of (lead && lead.dense) || []) { x = p.x; z = p.z; h = p.h; step(false); d++; }
       for (const p of route) for (let n = 0, L; (L = Math.hypot(p.x - x, p.z - z)) > (p === route[route.length - 1] ? 3 : 1.5); n++) {
         if (n % 24 === 23) yield;

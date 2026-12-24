@@ -2021,7 +2021,7 @@ async function laShakeDry() {
           const t0 = performance.now(), v = new THREE.Vector3();
           await laTween(2200, k => {
             if (performance.now() - t0 < 250) return;
-            for (let i = 0; i < 5; i++) { const a = Math.random() * 6.283, y = 0.5 + 1.6 * Math.random(), out = (1.6 + 1.6 * Math.random()) * (1 - 0.6 * k); keloGroup.getWorldPosition(v); laSurfFanOne(v.x - LA_ORIGIN.x + Math.cos(a) * 0.32, v.y + y, v.z - LA_ORIGIN.z + Math.sin(a) * 0.32, Math.cos(a) * out, 0.6 + 1.6 * Math.random(), Math.sin(a) * out, 0.012 + 0.02 * Math.random(), false, 0.03 * Math.random()); }
+            for (let i = 0; i < 8; i++) { const a = Math.random() * 6.283, y = 0.5 + 1.6 * Math.random(), out = (1.6 + 1.6 * Math.random()) * (1 - 0.6 * k); keloGroup.getWorldPosition(v); laSurfFanOne(v.x - LA_ORIGIN.x + Math.cos(a) * 0.32, v.y + y, v.z - LA_ORIGIN.z + Math.sin(a) * 0.32, Math.cos(a) * out, 0.6 + 1.6 * Math.random(), Math.sin(a) * out, 0.016 + 0.028 * Math.random(), false, 0.03 * Math.random()); }
           });
           await laWait(1500);
           keloDoing(null);

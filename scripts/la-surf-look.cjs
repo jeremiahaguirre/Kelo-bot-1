@@ -2,7 +2,7 @@
 //   npm run build:site && node scripts/la-surf-look.cjs <siteDir> <outDir>     then: ffmpeg -pattern_type glob -i '<outDir>/<stage>/*.jpg' -vf tile=2x6 sheet.jpg
 // PART=all|shop|sand|water|dry  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|..'   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
 // SIZE=480x360  LEVEL=fast  HOUR=11  SKIN=<id>  SKILL=5  SEED=5  MAX=<real seconds>
-// CLIP='<words>' or CLIP=1: only the player's view, every frame (30 a second), numbered in <outDir>/clip, the stage and second of each in clip.json; SKIP='<words>' leaves stages out
+// CLIP='<words>@<from>-<to>|..' or CLIP=1: only the player's view, every frame (30 a second) of those stages between those of their seconds, numbered in <outDir>/clip, the stage and second of each in clip.json; SKIP='<words>' leaves stages out
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs'), E = process.env;
 const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x360').split('x').map(Number);
 (async () => {
@@ -38,7 +38,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
     const env = updateEnvironment; updateEnvironment = function () { const was = window.__nodraw; window.__nodraw = false; try { return env.apply(this, arguments); } finally { window.__nodraw = was; } };
     window.__nodraw = false; for (let i = 0; i < 20; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); } window.__nodraw = true;
     const z = laSheet(0, 1100).z, edge = laBeachEdge(z), put = (x, y) => { Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y, z: z + LA_ORIGIN.z }); laFace(Math.PI); };
-    const hold = async () => { setCarriedObject(await laGarmentModel('surfboard'), 0); await __frames(60); }, tuck = async on => { carriedObject.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); };
+    const hold = async () => { setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); await __frames(60); }, tuck = async on => { carriedObject.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); };
     window.__done = 0; const fin = p => p.then(() => { window.__done = 1; }, e => { window.__done = String(e.stack || e); });
     // (the hut: from its door to the board out on the promenade, then back to the counter with it)
     if (o.part === 'shop') { const s = laWorld.shops.pacificSurf, d = laShopToLocal(s, s.door.x, s.door.z + 2.6); Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, y: LA_CURB, z: d.z + LA_ORIGIN.z }); laGoTo = async () => true; keloEveryFrame(() => { if (walletBalance() < 100 && !laLifeNow.errand) laLifeNow.errand = { id: 'station', resolve() {} }; }); return void fin(laRentSurfboard(laWorld)); }
@@ -73,12 +73,14 @@ for(const k in P){let lo=9,at=null;const go=o=>{if(o!==P[k]&&J.has(o)||!o.visibl
     }
     console.log('page errors', errors.length); await browser.close(); process.exit(0);
   }
+  const parts = (E.CLIP || '').split('|').map(c => { const [m, t] = c.split('@'), [a, b] = (t || '0-9999').split('-').map(Number); return { m, a, b }; }), last = E.CLIP && E.CLIP !== '1' ? parts[parts.length - 1] : null;
   const every = Math.max(1, Math.round(+(E.EVERY || 0.5) * 30)), fits = (words, m) => words.split('|').some(x => m.includes(x)), stages = {}, list = []; let n = 0;
   for (;;) {
     const s = await page.evaluate(() => ({ m: state.moodTitle, d: window.__done, t: performance.now() / 1000 }));
     if (s.d) { if (s.d !== 1) console.log(s.d); break; } if (Date.now() - t0 > (E.MAX || 1500) * 1000) { console.log('stopped: time is up'); break; }
     if (!stages[s.m]) { stages[s.m] = { from: +s.t.toFixed(1), n: 0 }; }
-    const st = stages[s.m], want = (!E.ONLY || fits(E.ONLY, s.m)) && !(E.SKIP && fits(E.SKIP, s.m)) && !(E.CLIP && E.CLIP !== '1' && !fits(E.CLIP, s.m));
+    const st = stages[s.m], want = (!E.ONLY || fits(E.ONLY, s.m)) && !(E.SKIP && fits(E.SKIP, s.m)) && !(last && !parts.some(p => s.m.includes(p.m) && s.t - st.from >= p.a && s.t - st.from < p.b));
+    if (last && s.m.includes(last.m) && s.t - st.from >= last.b) break;
     if (!want) { await page.evaluate(() => __frames(3)); continue; }
     const pics = await page.evaluate(async () => { window.__nodraw = false; const p = new Promise(r => { window.__want = r; }); await __frames(1); const q = await p; window.__nodraw = true; return q; });
     const dir = path.join(OUT, E.CLIP ? 'clip' : s.m.toLowerCase().replace(/[^a-z]+/g, '-')); fs.mkdirSync(dir, { recursive: true });

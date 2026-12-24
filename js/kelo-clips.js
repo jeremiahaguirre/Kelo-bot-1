@@ -461,9 +461,9 @@ const KELO_CLIP_DEFS = {
   kneelOver: { k: [[0, KP.kneelOver], [1.1, { bodyX: 1.02, headX: 0.02, headY: 0.12 }, 's'], [2.2, {}, 's']], base: 'first' },
   // Out of the water: he shakes it off, his chest one way and his head after it, his arms out loose; then he looks himself over
   shakeDry: { k: [
-    [0, { bodyX: 0.22, headX: 0.12, lArmZ: -0.45, rArmZ: 0.45, lElbowX: -0.5, rElbowX: -0.5 }],
-    ...Array.from({ length: 14 }, (_, i) => { const s = i % 2 ? 1 : -1, k = i < 11 ? 1 : (14 - i) / 4; return [0.15 + i * 0.14, { bodyY: 0.3 * s * k, headY: -0.42 * s * k, headZ: 0.14 * s * k, lArmZ: -0.55 - 0.25 * s * k, rArmZ: 0.55 - 0.25 * s * k }, 's']; }),
-    [2.5, { bodyY: 0, headY: 0, headZ: 0, bodyX: 0.1, headX: 0.35, lArmZ: -0.3, lArmX: -0.5, rArmZ: 0.2 }, 's'], [3.3, { headX: 0.3, headY: 0.4 }, 's'], [3.8, {}, 's']], base: 'first' },
+    [0, { lift: -0.05, bodyX: 0.32, headX: 0.12, lLegX: -0.2, rLegX: -0.2, lLegZ: -0.12, rLegZ: 0.12, lKneeX: 0.4, rKneeX: 0.4, lFootX: -0.2, rFootX: -0.2, lArmZ: -0.7, rArmZ: 0.7, lElbowX: -0.6, rElbowX: -0.6 }],
+    ...Array.from({ length: 14 }, (_, i) => { const s = i % 2 ? 1 : -1, k = i < 11 ? 1 : (14 - i) / 4; return [0.15 + i * 0.14, { bodyY: 0.5 * s * k, headY: -0.65 * s * k, headZ: 0.2 * s * k, lArmZ: -0.8 - 0.35 * s * k, rArmZ: 0.8 - 0.35 * s * k }, 's']; }),
+    [2.5, { lift: 0, lLegX: 0, rLegX: 0, lLegZ: 0, rLegZ: 0, lKneeX: 0, rKneeX: 0, lFootX: 0, rFootX: 0, bodyY: 0, headY: 0, headZ: 0, bodyX: 0.1, headX: 0.35, lArmZ: -0.3, lArmX: -0.5, rArmZ: 0.2 }, 's'], [3.3, { headX: 0.3, headY: 0.4 }, 's'], [3.8, {}, 's']], base: 'first' },
   plantScoop: { k: [   // the trowel goes in, scoops, twists the soil out to the side and comes back
     [0, kpm(KP.kneel, { bodyX: 0.38, headX: 0.38, rArmX: -0.6, rElbowX: -0.3, lArmX: -0.3, lArmZ: -0.2, lElbowX: -0.6, rGrip: 1, tool: -0.6 })],
     [0.3, { rArmX: -0.75, rElbowX: -0.7, tool: -1.0, bodyX: 0.36 }, 's'],

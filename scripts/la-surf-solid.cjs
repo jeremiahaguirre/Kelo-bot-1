@@ -61,7 +61,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
   await page.evaluate(async ({ part, waves }) => {
     window.__done = 0; window.__on = true; const fin = p => p.then(() => { window.__done = 1; }, e => { window.__done = String(e.stack || e); }), z = laSheet(0, 1100).z, edge = laBeachEdge(z);
     const put = (x, y) => { Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y, z: z + LA_ORIGIN.z }); laFace(Math.PI); };
-    const hold = async () => { window.__on = false; await __frames(3); setCarriedObject(await laGarmentModel('surfboard'), 0); await __frames(150); window.__on = true; };
+    const hold = async () => { window.__on = false; await __frames(3); setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); await __frames(150); window.__on = true; };
     window.__warp = true;
     if (part === 'all') return void fin((async () => { laJobLeft = () => 0; await laRentSurfboard(laWorld); })());
     if (part === 'water') { put(edge - 3.3, laGroundLocal(edge - 3.3, z)); await hold(); window.__warp = true; return void fin((async () => { const g = await laBoardOnWater(LA_SEA_Y - 0.06); await laSurfSession(g, waves); state.moodTitle = 'Picking up the board'; laFace(Math.PI); await laWait(500); const b = g.userData.board; setCarriedObject(b, 0, { lies: true }); await keloHandoffSettled(); await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }]); })()); }

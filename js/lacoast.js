@@ -900,6 +900,17 @@ function laCarouselDrawn(spin, horses, rail) {
       laMergeStatic(still); spin.add(still);
       return [still, ...horses.flatMap(b => b.children.slice())];
     }
+// What gives a spot no light (a lamp too far off or out, the sun behind it or in the shade) is left out there, instead of working out its shadow and how it
+// would shine: the very same picture, for less. (three.js works out every lamp for every dot)
+function laDarkLightsOut(sh) {
+      const C = THREE.ShaderChunk.lights_fragment_begin.replace(/get(Point|Spot|Sun|Directional)LightInfo\([^;]*directLight \);/g, q => q + ' directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0;')
+        .replace(/RE_Direct\( directLight,/g, 'if ( directLight.visible && directLight.color != vec3( 0.0 ) ) RE_Direct( directLight,');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_begin>', () => C);
+    }
+// Matt paint: its faint shine from the sky is taken from the sky's even light, which it has worked out already, not looked up once more (gold and mirrors do that)
+function laMattPaint(sh) {
+      laDarkLightsOut(sh); sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', () => THREE.ShaderChunk.lights_fragment_maps.replace('getIBLRadiance( geometryViewDir, geometryNormal, material.roughness )', 'iblIrradiance * RECIPROCAL_PI'));
+    }
 // The carousel round the horses (assets/models/la-vehicles/carousel.glb, tools/blender/la-vehicles/carousel.py): planks, drum with its pictures and mirrors, ceiling and
 // rounding boards turn with them, posts, canopy and dome stand. No lamps: the bulbs glow after dark. Its name hangs on the crest over the gate
 function laCarouselHouse(W, cr, g, house, sign) {
@@ -907,7 +918,7 @@ function laCarouselHouse(W, cr, g, house, sign) {
       laLoadVehicleGlb('carousel.glb').then(root => {
         if (!root || !laIsLive(cr.spin)) return;
         const own = new Map(), [turn, stay, turnFar, stayFar, turnDist, stayDist, turnShade, stayShade] = ['Turn', 'Stay', 'TurnFar', 'StayFar', 'TurnDist', 'StayDist', 'TurnShade', 'StayShade'].map(n => laCloneVehicleGlb(root, n, 1.6, null, own)); if (!turn || !stay || !turnFar || !stayFar || !turnDist || !stayDist) return;
-        own.forEach(m => { m.side = THREE.FrontSide; if (m.name !== 'Bulb') return; m.emissive.setHex(0xffa646); m.emissiveIntensity = 0.12; W.nightMats = W.nightMats || []; W.nightMats.push({ mat: m, on: 1.15, day: 0.12, prop: 'emissiveIntensity' }); });
+        own.forEach(m => { m.side = THREE.FrontSide; const matt = m.name === 'Paint'; m.onBeforeCompile = matt ? laMattPaint : laDarkLightsOut; m.customProgramCacheKey = () => (matt ? 'laMattPaint' : 'laDarkLightsOut'); if (m.name !== 'Bulb') return; m.emissive.setHex(0xffa646); m.emissiveIntensity = 0.12; W.nightMats = W.nightMats || []; W.nightMats.push({ mat: m, on: 1.15, day: 0.12, prop: 'emissiveIntensity' }); });
         // (the shadow by a plain shape of each, js/vehiclebudget.js KeloVehicleShadowLayers; by its far side, so it throws none on what it stands for)
         const dim = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); dim.shadowSide = THREE.BackSide;
         // (drawn before the town, and the horses before it, laCarouselCarved: near things first, so that what they hide is not painted for nothing)
@@ -941,7 +952,7 @@ function laHorseSkin(from) {
       const m = new THREE.MeshStandardMaterial({ map: from.map, normalMap: from.normalMap, metalness: 0, roughness: from.roughness }), mask = { value: from.roughnessMap }; m.name = from.name; m.userData.laNoShare = true;
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(m);
       m.onBeforeCompile = sh => {
-        sh.uniforms.laMask = mask;
+        laDarkLightsOut(sh); sh.uniforms.laMask = mask;
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 laCoat;\nattribute vec3 laHair;\nattribute vec3 laCloth;\nvarying vec3 vLaCoat;\nvarying vec3 vLaHair;\nvarying vec3 vLaCloth;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLaCoat = laCoat; vLaHair = laHair; vLaCloth = laCloth;');
         sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D laMask;\nvarying vec3 vLaCoat;\nvarying vec3 vLaHair;\nvarying vec3 vLaCloth;')

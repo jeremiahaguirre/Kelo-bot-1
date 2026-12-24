@@ -51,6 +51,12 @@ describe('the carousel', () => {
     const f = new Function(/const LA_CAROUSEL_FAR = .*?;/.exec(src)[0] + /function laCarouselForm.*\n/.exec(src)[0] + 'return laCarouselForm')();
     assert.deepEqual([f(5, -1), f(50, -1), f(13.5, 0), f(13.5, 1), f(14.5, 0), f(12.5, 1), f(38, 1), f(38, 2), f(40, 1), f(36, 2), f(5, 2)], [0, 2, 0, 1, 1, 0, 1, 2, 2, 1, 0]);
   });
+  it('its shaders leave out what gives no light, and find the lines of three.js they change', () => {
+    const cut = n => new RegExp('function ' + n + '\\(sh\\) \\{[\\s\\S]*?\\n    \\}').exec(src)[0], [dark, matt] = new Function('THREE', cut('laDarkLightsOut') + cut('laMattPaint') + 'return [laDarkLightsOut, laMattPaint]')(THREE);
+    const sh = () => ({ fragmentShader: '#include <lights_fragment_begin>\n#include <lights_fragment_maps>' }), a = sh(), b = sh(); dark(a); matt(b);
+    assert.equal((a.fragmentShader.match(/if \( directLight\.visible && directLight\.color != vec3\( 0\.0 \) \) RE_Direct\(/g) || []).length, 4); assert.equal((a.fragmentShader.match(/dot\( geometryNormal, directLight\.direction \) > 0\.0/g) || []).length, 4);
+    assert.match(b.fragmentShader, /iblRadiance = iblIrradiance \* RECIPROCAL_PI/); assert.ok(a.fragmentShader.includes('#include <lights_fragment_maps>'));
+  });
   it('the horse from further off has the size of the carved one', () => {
     const N = pts(node(of('carousel-horse'), /^(Coat|Hair|Cloth|Trim|Brass)$/)); for (const re of [/^Mid$/, /^Far$/]) { const M = pts(node(H, re)); for (const k of [0, 1, 2]) { near(max(M, p => p[k]), max(N, p => p[k]), 0.06, re + ' ' + 'xyz'[k]); near(min(M, p => p[k]), min(N, p => p[k]), 0.06, re + ' ' + 'xyz'[k]); } }
   });

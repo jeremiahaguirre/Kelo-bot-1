@@ -252,6 +252,12 @@ function farmBarnWorkFrame() {
       if (farmFly.length || farmClumps.length) farmFlyFrame();
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmBarnWorkFrame);
+// A job broken off while he is up there: what he has in his arms goes down where he stands, and he climbs down by the ladder like any other time
+async function farmLoftLeave() {
+      if (!farmLoft.on || farmClimb.on) return;
+      if (carriedObject) { const o = carriedObject, y = keloGroup.rotation.y, p = keloGroup.position; if (o.userData.bale) { let there = false; setCarriedObject(null, 0, { to: new THREE.Vector3(p.x + Math.sin(y) * 0.95, farmBarnFloorY() + FARM_LADDER.deck * FARM_U, p.z + Math.cos(y) * 0.95), placed: () => { there = true; } }); await farmUntil(() => there, 4000); await keloHandoffSettled(); (farmIn.laid || (farmIn.laid = [])).push(o); if (o.parent !== scene) scene.attach(o); } else { setCarriedObject(null); await keloHandoffSettled(); } }
+      farmSay('Climbing down from the hay loft', '🪜'); for (let i = 0; i < 2 && farmLoft.on; i++) await farmLoftGo(false);
+    }
 // Whatever a job left in his hands or half done as it broke off
 function farmBarnTidy() {
       if (farmHold.g) farmToolDrop();
@@ -297,7 +303,7 @@ async function farmBarnFeed(kg) {
           }
         }
         await farmToolBack();
-      } finally { still(); farmBarnTidy(); }
+      } finally { await farmLoftLeave(); still(); farmBarnTidy(); }
       return fed;
     }
 // Over the edge and down into the feed alley, three beside each other, the next three before them, the rest on top
@@ -392,9 +398,12 @@ function farmWagonShow(n, side = 1) {
     }
 // The tractor with the wagon along the barn's north wall, its deck across before the door: true when it stands there square, within his reach from the ramp
 async function farmBarnWagonIn(v) {
-      const h = farmBarnYaw(1, 0), at = (x, z) => farmInAt('barn', x, z), deck = () => { const w = farmImplMeshes.balewagon; return w ? farmInLocal('barn', w.localToWorld(new THREE.Vector3(-4.1 * FARM_U, 0, 0)), { x: 0, z: 0 }) : { x: 99, z: 99 }; };
-      const q = at(-19, -20); await farmDrive(v, q, 1, 300000, 3); if (state.riding !== v.id || Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) > 5 * FARM_U) return false;
-      for (const [x, z] of [[-7, -17.75], [6.02, -17.75]]) { await farmToolDrive(v, at(x, z), 1, h); if (state.riding !== v.id) return false; }
+      const at = (x, z) => farmInAt('barn', x, z), deck = () => { const w = farmImplMeshes.balewagon; return w ? farmInLocal('barn', w.localToWorld(new THREE.Vector3(-4.1 * FARM_U, 0, 0)), { x: 0, z: 0 }) : { x: 99, z: 99 }; };
+      // (by the hay shed's front, where he brings every load: the way there is a known one, and the grain dryer closes the other end of the lane behind the barn. The
+      // west site is the east one mirrored, the barn is not: there he comes in from the other side, and heads west)
+      const m = farmState().site.id === 'west' ? -1 : 1, h = farmBarnYaw(m, 0), q = farmWorld(28, 81.5), off = () => Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z);
+      await farmDrive(v, q); if (state.riding !== v.id || off() > 8 * FARM_U) return false;
+      for (const [x, z] of [[-7, -17.75], [6.02, -17.75]]) { await farmToolDrive(v, at(x * m, z), 1, h); if (state.riding !== v.id) return false; }
       const d = deck(); return Math.abs(d.x) < 1.2 && Math.abs(d.z + 17.75) < 0.3 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
     }
 // n small squares off the wagon, which stands across before the north door: each by hand onto the pile inside it, eight at a time up on the fork and

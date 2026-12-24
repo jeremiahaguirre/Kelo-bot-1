@@ -713,6 +713,12 @@ async function farm2Bale(f) {
       return farm2Pass(f, key);
     }
 function farm2HayIn() { return farm2State().hay.square && typeof farmBarnOpen === 'function' && farmBarnOpen() ? 'Hay in the shed and the loft' : 'Hay in the shed'; }
+// In from the fields with the wagon on: down the field road and in along the front of the yard. Straight for the hay shed it was sent in between the barn, the milk
+// house and the dryer, 12 m long, and stood there for good. (Not from the barn or the shed: he is in the yard then)
+async function farmHayYard(v) {
+      const q = farmWorld(76, 28), l = farmLocalOf(state.botPos.x, state.botPos.z); if (l.xm < 62 || l.dm < 34 || (state.farm.hitch || {}).impl !== 'balewagon') return true;
+      return farmDrive(v, q, 1, 120000, 4 * FARM_U);
+    }
 async function farm2HaulBales() {
       const X = farm2State(), B = X.fieldBales, v = farmMachineOf('compact') || farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: 'a tractor' };
@@ -735,10 +741,12 @@ async function farm2HaulBales() {
           // (the small squares go into the barn's loft: the wagon before its north door)
           if (!load && k <= 1 && typeof farmBarnHaulIn === 'function' && farmBarnOpen() && farmState().owned.balewagon) {
             farmSay('Hauling the small squares to the barn', '🚜');
+            await farmHayYard(v); if (state.riding !== v.id) return farmRouteWait('reaching the barn');
             const there = await farmBarnWagonIn(v);
             if (there) { const n = B.square; await farmUnboard(v); const up = await farmBarnHaulIn(n); if (up < n) X.hay.square += B.square; B.square = 0; X.wagonBales = 0; X.wagonSquare = false; X.hay.q = Math.round(((X.hay.q || 0.8) * 0.6 + B.q * 0.4) * 100) / 100; break; }
           }
           farmSay('Hauling the hay to the shed', '🚜');
+          if (farmState().owned.balewagon) await farmHayYard(v);
           if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');
           await farmPause(jobMinutesMs(minutes));

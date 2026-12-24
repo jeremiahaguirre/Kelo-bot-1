@@ -287,12 +287,9 @@ function laSurfGeometry(step) {
     }
 // The sea's flat sheet with the patch left out of it
 function laSurfHoleGeometry(sea) {
-      const p = sea.geometry.parameters, o = sea.position, hw = p.width / 2, hh = p.height / 2, q = {};
       // (the patch lies 0.4 over its rim: no gap between the two, whatever the lens)
-      const e = 0.4, hole = [[LA_SURF.s0 + e, LA_SURF.q0], [LA_SURF.s0 + e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q0]].map(([s, d]) => { laSurfXZ(s, d, q); return new THREE.Vector2(q.x - o.x, -(q.z - o.z)); });
-      const shape = new THREE.Shape([new THREE.Vector2(-hw, -hh), new THREE.Vector2(hw, -hh), new THREE.Vector2(hw, hh), new THREE.Vector2(-hw, hh)]);
-      shape.holes.push(new THREE.Path(hole));
-      return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+      const e = 0.4, q = {};
+      return laSeaGeometry(sea.userData.outline, [[LA_SURF.s0 + e, LA_SURF.q0], [LA_SURF.s0 + e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q0]].map(([s, d]) => { laSurfXZ(s, d, q); return [q.x, q.z]; }));
     }
 
 const LA_SURF_VERTEX = rows => `
@@ -500,7 +497,7 @@ function laBuildSurf(W, sea) {
       const su = sea.material.userData.uniforms, mat = makeRealisticWaterMaterial({ depthTexture: su.depthMap.value, depthBox: su.depthBox.value });
       if (mat.userData.uniforms.waterNormals.value !== su.waterNormals.value) mat.userData.uniforms.waterNormals.value.dispose();
       Object.assign(mat.userData.uniforms, su);
-      mat.color.copy(sea.material.color); mat.envMapIntensity = sea.material.envMapIntensity;
+      mat.color.copy(sea.material.color); mat.envMapIntensity = sea.material.envMapIntensity; mat.userData.laSea = true;
       mat.userData.laLook = mat.userData.finish = 'water';
       W.laLook.waters.push(mat);
       const dressed = mat.onBeforeCompile;
@@ -548,6 +545,9 @@ function laSurfFrame(W, t) {
       if (S.patch.visible !== on) { S.patch.visible = S.spray.visible = on; S.sea.geometry = on ? S.hole : S.flat; }
       if (!on) { N.k = 0; return; }
       laSurfFit(W, S);
+      const sky = S.sea.material, puff = S.spray.material;   // (the spray in the same sky's light as the foam)
+      if (puff.envMap !== sky.envMap) { puff.envMap = sky.envMap; puff.needsUpdate = true; }
+      puff.envMapIntensity = sky.envMapIntensity;
       const wind = typeof windNow === 'function' ? windNow() : null;
       N.day = laSurfDay(typeof worldNow === 'function' ? worldNow() : null, wind, typeof rainShown !== 'undefined' ? rainShown : 0);
       laSurfStep(t, k);
@@ -560,6 +560,8 @@ function laSurfFrame(W, t) {
       if (wind) U.surfWind.value.set(wind.dx * wind.strength * 2.5, wind.dz * wind.strength * 2.5);
       if (typeof SKY_STATE !== 'undefined' && typeof sunLight !== 'undefined' && sunLight) {
         const e = SKY_STATE.day * laSurfSmooth(0, 0.4, SKY_STATE.sinElev) * (1 - 0.8 * (SKY_STATE.overcast || 0));   // (a low sun lends it little)
+        // (drops in the air are lit through and through: as bright as the sky behind them, not grey before it)
+        S.spray.material.emissive.copy(sunLight.color).multiplyScalar(0.75 * SKY_STATE.day * (1 - 0.5 * (SKY_STATE.overcast || 0)));
         U.surfGlow.value.setRGB(0.035 * sunLight.color.r, 0.2 * sunLight.color.g, 0.17 * sunLight.color.b).multiplyScalar(e);
       }
     }

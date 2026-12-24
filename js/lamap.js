@@ -39,6 +39,26 @@ function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotP
 // best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it);
 // the hills' skirt past the north edge goes as far
 const LA_SOUTH_REACH = 300;
+// The sea goes on this much further out and along, past where everything has faded into the sky (js/look.js edgeFade: 2350):
+// it ended 900 out, and from the sand, the pier and above its corner showed as a bend in the horizon
+const LA_SEA_FAR = 2400;
+// The sea's sheet, seen from above ([x, z], LA-local): under the beach's edge along the land, and round behind the land's north
+// and south ends, whose far corners it leaves along the line of sight from the beach (nothing of it lies under the town and
+// the rail cutting)
+function laSeaOutline(ext) {
+      const F = LA_SEA_FAR, east = laSheet(LA_PLAN.shore, 0).x + 10, west = east - 900 - F, landX = ext.maxX + 60, zN = ext.minZ - LA_SOUTH_REACH, zS = ext.maxZ + LA_SOUTH_REACH;
+      const eye = { x: laSheet(LA_PLAN.shore, 0).x, z: (ext.minZ + ext.maxZ) / 2 }, on = z => { const dx = landX - eye.x, dz = z - eye.z, k = F / Math.hypot(dx, dz); return [landX + dx * k, z + dz * k]; };
+      const a = on(zN), b = on(zS);
+      return [[west, zN - F], [west, zS + F], [b[0], zS + F], b, [landX, zS], [east, zS], [east, zN], [landX, zN], a, [a[0], zN - F]];
+    }
+// (hole: a part of it left out, [x, z] too)
+function laSeaGeometry(outline, hole) {
+      const v = ([x, z]) => new THREE.Vector2(x, -z), shape = new THREE.Shape(outline.map(v));
+      if (hole) shape.holes.push(new THREE.Path(hole.map(v)));
+      const g = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 900, uv.getY(i) / 1200);
+      return g;
+    }
 // The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
 function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
 // The waterline's LA-local x at LA-local z (the sea is west of it)
@@ -626,11 +646,11 @@ function* laBuildGround(W, ext) {
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), seaMat);
+      const sea = new THREE.Mesh(laSeaGeometry(laSeaOutline(ext)), seaMat);
       if (seaMat !== M.sea) sea.userData.fx = 'LA sea (reflections, glitter)';
-      const shoreX = laSheet(LA_PLAN.shore, 0).x;
       yield;
-      sea.position.set(shoreX - 440, LA_SEA_Y, cz);
+      sea.userData.outline = laSeaOutline(ext);
+      sea.position.y = LA_SEA_Y;
       sea.receiveShadow = true;
       sea.name = 'la-sea';
       W.group.add(sea);

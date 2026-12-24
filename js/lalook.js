@@ -300,7 +300,7 @@ function laLookSeaMaterial(W) {
       const tex = laLookDepthTexture(W, box, 256, 832, (x, z) => LA_SEA_Y - laGroundWorld(x, z));
       const mat = laLookWater(W, box, tex);
       // the Pacific's own blue-green; and nothing shows through it from 2.7 down, so the floor stops there (js/lamap.js laGroundSunk)
-      if (mat) { const u = mat.userData.uniforms; mat.color.setHex(0x1a4c5a); u.deepColor.value.setHex(0x133b46); mat.envMapIntensity = 0.7; mat.defines.KELO_NO_WAKES = ''; u.waterDeepA.value = 1; u.waterDeepAt.value.set(1.4, 2.7); }
+      if (mat) { const u = mat.userData.uniforms; mat.color.setHex(0x1a4c5a); u.deepColor.value.setHex(0x133b46); mat.userData.laSea = true; mat.envMapIntensity = 0.7; mat.defines.KELO_NO_WAKES = ''; u.waterDeepA.value = 1; u.waterDeepAt.value.set(1.4, 2.7); }
       return mat;
     }
 // A fountain basin: shallow clear water everywhere (one texel, about 0.5 deep)
@@ -318,7 +318,10 @@ function laLookWaterFrame(W, t) {
       // the sky alone for the reflections, as the lake has it (realism.js updateEnvironment: skyEnvTarget, made
       // again when the light changes); without it the sea took the scene's photo light and read near-black on Low
       const sky = typeof skyEnvTarget !== 'undefined' && skyEnvTarget ? skyEnvTarget.texture : null;
+      // (the sun just down: the sky is still bright, and the water under it was nearly black close up)
+      const S = typeof SKY_STATE !== 'undefined' ? SKY_STATE : null, dim = S ? (S.dusk || 0) * (1 - Math.min(1, (S.day || 0) * 1.6)) : 0;
       for (let i = 0; i < L.waters.length; i++) {
+        if (L.waters[i].userData.laSea) L.waters[i].envMapIntensity = 0.7 + 3 * dim;
         if (sky && L.waters[i].envMap !== sky) { L.waters[i].envMap = sky; L.waters[i].needsUpdate = true; }
         const u = L.waters[i].userData.uniforms;
         u.waterTime.value = t; u.waterRain.value = rain; u.waterRipples.value = rip;

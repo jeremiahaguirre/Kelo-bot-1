@@ -45,7 +45,8 @@ const KELO_LONG_WIDE = 0.25;      // half the width of a head that is turned alo
 
 const keloLong = { obj: null, state: null, was: null, inside: 0, lie: null, fade: 1, R: new THREE.Vector3(), L: new THREE.Vector3(), q: new THREE.Quaternion(),
   R0: new THREE.Vector3(), L0: new THREE.Vector3(), A: new THREE.Vector3(0, -1, 0), A0: new THREE.Vector3(), q0: new THREE.Quaternion(), d: 0, d0: 0, fadeS: 0.35, y0: 1e9, ground: 0, arm: 0, oneHand: false, over: NaN, fresh: false, fix: new THREE.Quaternion(), fixOf: null,
-  gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 } };
+  gm: new THREE.Matrix4(), hasGm: false, reach: { l: null, r: null, w: 0 },
+  wade: { on: false, w: 0, P: new THREE.Vector3(), q: new THREE.Quaternion(), R: new THREE.Vector3(), arm: { P: new THREE.Vector3(), q: new THREE.Quaternion(), R: 0, off: 0 } } };
 const _klA = new THREE.Vector3(), _klN = new THREE.Vector3(), _klW = new THREE.Vector3(), _klP = new THREE.Vector3(), _klPl = new THREE.Vector3(),
   _klT = new THREE.Vector3(), _klQ = new THREE.Quaternion(), _klQ2 = new THREE.Quaternion(), _klQ3 = new THREE.Quaternion(), _klQ4 = new THREE.Quaternion(), _klR1 = new THREE.Vector3(), _klM = new THREE.Matrix4(), _klE = new THREE.Euler(),
   _klRw = new THREE.Vector3(), _klLw = new THREE.Vector3(), _klKey = new Float32Array(7);
@@ -210,8 +211,12 @@ function keloLongUnderRoof(obj) { return !(obj && obj.userData.roomAbove) && kel
 // armpit, his palm flat on its outer face and his elbow out round it; his other arm swings free. How far out it hangs goes by how wide he is there
 // (his skin): the widest of his chest and hips, his arms left out
 const KELO_ARM_CARRY = { rail: 0.27, hand: -0.22, gap: 0.05, nose: 0.05, fade: 1.7 };   // (its upper rail so far under his shoulder; his palm so far under its middle, so above it: lower down his arm is stretched and goes through it; gap: between it and his side)
+// And in the water (obj.userData.wade, js/lacoast.js): as it deepens round him the board tips over outward out of his armpit on to it, its deck up, his palm goes over its
+// upper rail and on to the deck, and it swims along beside him. dry, wet: so deep (u) it begins and is done; rate: at the most so much of it a second; side, ahead: where it
+// swims, its near rail so far from his ribs and its middle so far ahead of him; on: how far in from the near rail his palm lies then
+const KELO_WADE = { dry: 0.42, wet: 0.84, rate: 0.75, side: 0.12, ahead: 0.35, on: 0.33, draft: 0.07 };
 const KELO_PALM_HALF = 0.045;   // (his hand is so thick to either side of the middle of his palm, u: what he holds between his palms begins there)
-const keloLongRibsOf = { skin: null, n: 0, x: 0.3 };
+const keloLongRibsOf = { skin: null, n: 0, x: 0.3, left: 0, at: 0 };   // (left: a dragon's wings move as he goes: looked at so many times more, the widest counts)
 // How far his face and chest stand out ahead of him in the skin he has on, and how far his head reaches round its middle (a dragon's snout)
 const keloLongFrontOf = { skin: null, n: 0, z: 0.36, r: 0.37 };
 function keloLongFront() {
@@ -228,17 +233,78 @@ function keloLongFront() {
     }
 function keloLongRibs() {
       const R = keloLongRibsOf, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '';   // (the one he has on)
-      if (R.skin === skin && R.n === keloBody.children.length) return R.x;
+      const now = performance.now(), same = R.skin === skin && R.n === keloBody.children.length;
+      if (same && (!R.left || now < R.at)) return R.x;
+      if (!same) { R.left = 12; R.x = 0.3; }
+      R.left--; R.at = now + 230;
       R.skin = skin; R.n = keloBody.children.length;
-      const v = new THREE.Vector3(), inv = keloGroup.matrixWorld.clone().invert(), not = new Set([keloLeftArm, keloRightArm, keloHead]); let most = 0.3;
+      const v = new THREE.Vector3(), inv = keloBody.matrixWorld.clone().invert(), top = keloRightArm.position.y, not = new Set([keloLeftArm, keloRightArm, keloHead, keloLeftLeg, keloRightLeg])   /* (in his body's own frame: the same however he stands just now) */; let most = R.x;
+      const fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set();   // (the snow round an ice king is no part of his ribs)
       const go = o => {
-        if (not.has(o) || !o.visible) return;
+        if (not.has(o) || !o.visible || fx.has(o)) return;
         const P = o.isMesh && o.geometry && o.geometry.attributes.position;
-        if (P) { const m = o.matrixWorld.clone().premultiply(inv); for (let i = 0; i < P.count; i += P.count > 3000 ? 3 : 1) { v.fromBufferAttribute(P, i).applyMatrix4(m); if (v.y > 0.35 * KELO_SHOULDER.y && v.y < KELO_SHOULDER.y - 0.25 && Math.abs(v.z) < 0.5) most = Math.max(most, v.x); } }
+        if (P) { const m = o.matrixWorld.clone().premultiply(inv); for (let i = 0; i < P.count; i += P.count > 3000 ? 3 : 1) { v.fromBufferAttribute(P, i).applyMatrix4(m); if (v.y > top - 1.1 && v.y < top - 0.2 && Math.abs(v.z) < 0.7) most = Math.max(most, v.x); } }
         for (const c of o.children) go(c);
       };
       go(keloBody);
-      return (R.x = Math.min(0.56, most));
+      return (R.x = Math.min(0.54, most));
+    }
+
+// How far under its middle his palm is (above it: less than 0): the wider he is there the nearer its upper rail, or his arm would be stretched through it
+const keloLongPalmAt = ribs => KELO_ARM_CARRY.hand - 0.5 * Math.max(0, Math.min(0.3, ribs - 0.3));
+// The board on the water beside him as it is at `w` (0: under his arm, 1: afloat): its middle P and turn q, and his palm R, all in his own frame. arm: where it is under his
+// arm (P, q); wide, thick: its measures as held; y: how high the water stands over his feet
+const _kwdQ = new THREE.Quaternion(), _kwdV = new THREE.Vector3();
+function keloLongWadeAt(w, arm, wide, thick, y, ribs, out) {
+      const C = KELO_WADE, e = (a, b) => smoothstep((w - a) / (b - a)), turn = e(0.22, 0.95) * Math.PI / 2, low = e(0, 0.8), h = wide / 2, sn = Math.sin(turn), cs = Math.cos(turn);
+      // (it turns about its lower rail, the one by his leg, and that rail comes up to the water)
+      const x = arm.P.x + (ribs + C.side + thick / 2 - arm.P.x) * low, y0 = arm.P.y - h, ry = y0 + (y + C.draft - thick / 2 - y0) * low;
+      out.P.set(x + h * sn, ry + h * cs, arm.P.z + (C.ahead - arm.P.z) * low);
+      out.q.copy(arm.q).premultiply(_kwdQ.setFromAxisAngle(_kwdV.set(0, 0, 1), -turn));
+      // (his palm: up its outer face, over the rail, and in over the deck. u: from the near rail; n: out from its middle plane, the outer face +)
+      const over = e(0.12, 0.34), top = e(0.3, 0.46), n0 = Math.max(arm.off, thick / 2 + KELO_PALM_HALF + 0.02), u0 = h - keloLongPalmAt(ribs), u = u0 + (wide + KELO_PALM_HALF + 0.02 - u0) * over + (C.on - wide - KELO_PALM_HALF - 0.02) * e(0.46, 0.9), n = arm.off + (n0 - arm.off) * over - 2 * n0 * top;
+      out.R.set(x + u * sn + n * cs, ry + u * cs - n * sn, out.P.z + (arm.R - arm.P.z) * (1 - low) - 0.1 * low);
+      return out;
+    }
+// How far to his side its middle swims
+function keloLongWadeX(obj) { const S = keloLongShape(obj), sc = obj.scale.x; return (keloLong.ribs || keloLongRibs()) + KELO_WADE.side + S.thick * sc / 2 + S.wide * sc / 2; }
+function keloLongWade(obj, dt) {
+      const G = keloLong, u = obj.userData, W = G.wade; W.on = false;
+      if (!u.wade) { u.wadeAt = 0; return; }
+      const deep = Math.max(0, u.wade()), to = Math.max(0, Math.min(1, (deep - KELO_WADE.dry) / (KELO_WADE.wet - KELO_WADE.dry))), was = u.wadeAt || 0;
+      const w = u.wadeAt = G.state === 'arm' && G.fade >= 1 ? was + Math.max(-KELO_WADE.rate * dt, Math.min(KELO_WADE.rate * dt, to - was)) : 0;
+      if (!w) return;
+      const S = keloLongShape(obj), sc = obj.scale.x; W.on = true; W.w = w;
+      // (where its middle is under his arm: as keloLongHold sets it on his palm)
+      _klW.copy(keloLongPoint(obj, G.d, _klP)).add(_klN.set(-G.inward, 0, G.half * (G.face || 1) + (G.bow || 0)).applyQuaternion(_klQ.copy(S.toFrame).invert())).applyQuaternion(G.q);
+      const mid = keloLongPoint(obj, S.len * sc / 2, _klPl).applyQuaternion(G.q);
+      W.arm.P.copy(G.R).sub(_klW).add(mid); W.arm.q.copy(G.q); W.arm.R = G.R.z; W.arm.off = G.R.x - W.arm.P.x;
+      keloLongWadeAt(w, W.arm, S.wide * sc, S.thick * sc, deep, G.ribs, W);
+      G.R.copy(W.R); G.q.copy(W.q);
+      W.P.sub(keloLongPoint(obj, S.len * sc / 2, _klPl).applyQuaternion(W.q));   // (its own point, not its middle)
+      G.arm *= 1 - 0.55 * smoothstep((w - 0.4) / 0.5);
+      // (taken up off the water, it goes from where it lay to where it swims beside him)
+      if (u.wadeFrom) { const F = u.wadeFrom; F.k = Math.max(0, F.k - dt / 0.6); const k = smoothstep(F.k); W.P.lerp(F.p, k); W.q.slerp(F.q, k); if (!F.k) u.wadeFrom = null; }
+    }
+
+// How much thicker than the plain robot's his forearm is by the wrist (a cuff of ice): so much further off a board's face his palm is held, and his arm goes past it, not through it
+const keloLongCuffOf = { skin: null, n: 0, more: 0 };
+function keloLongCuff() {
+      const C = keloLongCuffOf, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '', n = keloRightElbow.children.length; if (C.skin === skin && C.n === n) return C.more;
+      C.skin = skin; C.n = n; let r = 0.06;
+      const v = new THREE.Vector3(), inv = keloRightElbow.matrixWorld.clone().invert(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set();
+      const go = o => {
+        if (o === keloRightHand || !o.visible || fx.has(o)) return;
+        const P = o.isMesh && o.geometry && o.geometry.attributes.position;
+        if (P) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (v.y < -0.15) r = Math.max(r, Math.hypot(v.x, v.z)); }
+        for (const c of o.children) go(c);
+      };
+      go(keloRightElbow); return (C.more = Math.min(0.1, r - 0.06));
+    }
+// He looks past a board that stands before him, a long snout to its side (js/kelo-ik.js): how far his head turns
+function keloLongLookPast(dt) {
+      const G = keloLong, obj = keloLongHeld(), on = obj && keloLongFlat(obj) && !(G.state === 'arm' && G.fade > 0.45), to = on ? 1.35 * Math.max(0, keloLongFront().r - 0.37) : 0;
+      return (G.look = dampTo(G.look || 0, to, 7, dt));
     }
 
 // Where the tool goes this frame, in his own frame: his right hand's grip (R), his left's (L), its turn (q), and how
@@ -331,8 +397,8 @@ function keloLongPose(obj, dt) {
         keloLongTurn(_klA, _klN.set(0, 0, -1), S, G.q);
       } else if (arm) {
         const C = KELO_ARM_CARRY, w = S.wide * sc;
-        _klA.set(0, -C.nose, -1).normalize(); sep = 0.3; inward = C.hand; G.d = len * 0.48; G.inside = 0;
-        G.R.set(keloLongRibs() + C.gap + S.thick * sc / 2, KELO_SHOULDER.y - C.rail - w / 2 - C.hand, 0.04);
+        _klA.set(0, -C.nose, -1).normalize(); sep = 0.3; G.ribs = G.obj === obj && !first && G.was !== null && G.ribs ? dampTo(G.ribs, keloLongRibs(), 3, dt) : keloLongRibs(); inward = keloLongPalmAt(G.ribs); G.d = len * 0.48; G.inside = 0;
+        G.R.set(G.ribs + C.gap + 0.35 * Math.max(0, G.ribs - 0.3) + S.thick * sc / 2, KELO_SHOULDER.y - C.rail - w / 2 - inward, 0.04);
         keloLongTurn(_klA, _klN.set(-1, 0, 0), S, G.q);   // (turned as before him: only its nose goes over)
       } else if (kind === 'bar') {
         // two fists on it in front of him, its low end by his leg, its top leaning out ahead: as slim as he is, and as far
@@ -340,6 +406,7 @@ function keloLongPose(obj, dt) {
         // (a surfboard, wide as he is, stays ahead of his chest all the way down: upright, a palm on either face; indoors its nose out
         // ahead, under a door's head, and he holds it near its tail)
         const board = S.wide * sc > 0.6, side = board ? 0.03 : 0.22;
+        if (board) keloLongRibs();   // (looked at in good time, before it goes under his arm)
         if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongUnderRoof(obj) ? 1 : 0, keloLongUnderRoof(obj) ? 1 : 0, 3, dt);
         const c = board ? 0.985 - 0.59 * G.inside : Math.max(0.3, Math.min(0.96, (KELO_LONG_TOP - Math.max(0, G.ground)) / len)), s = Math.sqrt(Math.max(0, 1 - c * c - side * side));
         _klA.set(-side, -c, -s * (board ? G.inside : 1)).normalize();
@@ -378,7 +445,7 @@ function keloLongPose(obj, dt) {
       const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
       const board = keloLongFlat(obj), go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
       // (a surfboard: from its rail his palms part first, then come in over its two faces; and out to the rail before they meet: never through it)
-      const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) : fat;
+      const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + 0.018 + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) + (arm ? keloLongCuff() : 0) : fat;
       const half = board ? go(G.half, flat, 0.9) : kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : kind === 'bar' ? ease(G.half, fat) : 0;
       if (half > 0.03) {
         if (kind === 'skis') keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);
@@ -392,7 +459,7 @@ function keloLongPose(obj, dt) {
       if (G.fade < 1) {
         const k = smoothstep(G.fade), R1 = _klR1.copy(G.R), q1 = _klQ4.copy(G.q), d1 = G.d;
         const tuck = now === 'arm' || G.was === 'arm';   // (out to his side while it stands, over beside him, then back into his armpit; and the other way round)
-        const part = (a, b) => smoothstep((G.fade - a) / (b - a)), kx = !tuck ? k : arm ? part(0, 0.4) : part(0.62, 1), ky = !tuck ? k : arm ? part(0.25, 0.75) : part(0.25, 0.75), kz = !tuck ? k : arm ? part(0.62, 1) : part(0, 0.38);
+        const part = (a, b) => smoothstep((G.fade - a) / (b - a)), kx = !tuck ? k : arm ? part(0, 0.4) : part(0.62, 1), ky = !tuck ? k : arm ? part(0.36, 0.82) : part(0.18, 0.64), kz = !tuck ? k : arm ? part(0.7, 1) : part(0, 0.38);
         G.R.lerpVectors(G.R0, G.R, k);
         G.L.lerpVectors(G.L0, G.L, k);
         if (tuck) G.R.set(G.R0.x + (R1.x - G.R0.x) * kx, G.R0.y + (R1.y - G.R0.y) * ky, G.R0.z + (R1.z - G.R0.z) * kz);
@@ -574,6 +641,7 @@ function keloLongReach() {
       if (!obj || state.riding || obj.userData.longAway || (typeof keloReachTargets === 'function' && !state.isWalking && keloReachTargets())) { G.hasGm = false; return null; }
       keloGroup.updateMatrixWorld(true);
       if (!keloLongPose(obj, keloAnim.dt || 0)) return null;
+      keloLongWade(obj, keloAnim.dt || 0);
       G.fresh = true;
       // (the grips move with him: what is left of the way to them is eased in his own frame, not in the world behind him)
       const K = keloIK;
@@ -611,6 +679,9 @@ function keloLongHold(riding) {
       G.fresh = false;
       keloGroup.updateMatrixWorld(true);
       keloPalmLocal(keloRightHand, _klP);
+      // (on the water it lies where the water has it, his palm on it)
+      const wet = reached && G.wade.on ? smoothstep(G.wade.w / 0.35) : 0;
+      if (wet >= 1) { obj.quaternion.copy(G.wade.q); obj.position.copy(G.wade.P); G.fixOf = null; return true; }
       keloPalmLocal(keloLeftHand, _klPl);
       const w = reached && !G.oneHand ? Math.min(keloIK.reachWL, keloIK.reachWR) : 0;
       obj.quaternion.copy(G.q);
@@ -663,5 +734,6 @@ function keloLongHold(riding) {
       _klW.applyQuaternion(obj.quaternion);
       if (G.half > 0.03 || G.inward) _klW.add(_klN.set(-G.inward, 0, (G.half > 0.03 ? G.half * (G.face || 1) : 0) + (G.bow || 0)).applyQuaternion(_klQ.copy(keloLongShape(obj).toFrame).invert()).applyQuaternion(obj.quaternion));
       obj.position.copy(_klP).sub(_klW);
+      if (wet) { obj.position.lerp(G.wade.P, wet); obj.quaternion.slerp(G.wade.q, wet); }
       return true;
     }

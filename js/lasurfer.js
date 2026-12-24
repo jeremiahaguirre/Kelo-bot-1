@@ -45,7 +45,7 @@ const LA_SURF_POSES = (() => {
     // knocked over: arms and legs out
     fall: { lArmX: -2.3, rArmX: -1.7, lArmZ: -1.0, rArmZ: 1.2, lElbowX: -0.4, rElbowX: -0.5, lLegX: -0.7, rLegX: 0.3, lKneeX: 0.8, rKneeX: 0.5, bodyX: 0.3, headX: 0.2 },
     // on his feet beside it in the shallows
-    beside: { x: 1.0, y: -0.6, z: 0, yaw: -1.57, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.2, rElbowX: -0.2, floor: 1 }
+    beside: { x: -1.0, y: -0.6, z: -0.35, yaw: 0, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.2, rElbowX: -0.2, floor: 1 }
   };
 })();
 const LA_SURF_CH = (() => { const c = []; ['lArm', 'rArm', 'lLeg', 'rLeg', 'head', 'body', 'lElbow', 'rElbow', 'lHand', 'rHand', 'lKnee', 'rKnee', 'lFoot', 'rFoot'].forEach(j => c.push(j + 'X', j + 'Y', j + 'Z')); return c.concat(['lGrip', 'rGrip', 'x', 'y', 'z', 'yaw', 'pitch', 'roll', 'feet', 'hands', 'handX', 'handZ']); })();
@@ -53,6 +53,8 @@ const LA_SURF_UP = [[0.3, 'push'], [1.25, 'tuck'], [0.5, 'low']], LA_SURF_DOWN =
 const laSurfPoseOf = p => { const o = {}; for (const c of LA_SURF_CH) o[c] = p[c] !== undefined ? p[c] : c === 'handX' ? 0.3 : c === 'handZ' ? 0.4 : 0; return o; };
 const laSurfMix = (a, b, k, out) => { for (const c of LA_SURF_CH) out[c] = a[c] + (b[c] - a[c]) * k; return out; };
 // From the pose he is in through these: [seconds, pose name or pose], one after the other
+// (the same on the board's other side)
+const laSurfMirror = p => { const o = { ...p }; for (const c of ['x', 'yaw', 'roll']) if (o[c]) o[c] = -o[c]; for (const c in p) { const m = /^([lr])([A-Z].*)$/.exec(c); if (m) o[(m[1] === 'l' ? 'r' : 'l') + m[2]] = /[YZ]$/.test(c) ? -p[c] : p[c]; } for (const c of ['headY', 'headZ', 'bodyY', 'bodyZ']) if (o[c]) o[c] = -o[c]; return o; };
 function laSurferKeys(...keys) { const S = laSurfer; S.from = { ...S.pose }; S.keys = keys.map(([t, p]) => [t, laSurfPoseOf(typeof p === 'string' ? LA_SURF_POSES[p] : p)]); S.keyT = 0; }
 const laSurferKeysDone = () => !laSurfer.keys;
 function laSurferKeyStep(dt) {
@@ -562,9 +564,9 @@ async function laSurfSession(ride, most = 3) {
       const t0 = Date.now(), more = n => n < 1 || (n < most && Date.now() - t0 < LA_SURFER.long && laJobLeft('la.surf.session', t0) > 0);   // (a wave at least, then as many as his time allows)
       const S = laSurfer, L = LA_SURFER, inside = laSurferSkill() < L.learns, tally = { rode: 0, fell: 0, missed: 0, longest: 0 };
       const at = laSurfSD(ride.position.x - LA_ORIGIN.x, ride.position.z - LA_ORIGIN.z, {});
-      laSurferOn(ride, at.s, at.d, -Math.PI / 2);
+      laSurferOn(ride, at.s, at.d, Number.isFinite(ride.userData.yaw) ? ride.userData.yaw : -Math.PI / 2);
       S.view = 'paddle';
-      laSurferKeys([0.45, { ...LA_SURF_POSES.haul, x: 0.35, y: -0.6 }], [0.75, 'lie']);
+      laSurferKeys([0.6, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.35, y: -0.6 })], [0.75, 'lie']);
       await laSurferDo(() => !S.keys);
       state.moodTitle = 'Paddling out'; state.speechBubble = '';
       const outside = () => laSurferDOf(L.sWait, laSurferOutside());
@@ -592,11 +594,11 @@ async function laSurfSession(ride, most = 3) {
       state.moodTitle = 'Paddling back in'; S.view = 'paddle';
       if (S.mode === 'sit') { S.mode = 'lie'; laSurferKeys([1.1, 'lie']); }
       for (const [s, d] of [[118, inside ? 20 : 48], [at.s, 14], [at.s, at.d]]) if (S.s < s - 4 || d <= 14) await laSurferDo(dt => laSurferPaddle(s, d, dt, d === at.d ? 1.8 : L.paddle));
-      // (the board turned as it lay when he got on: he stands on the side of the shore then, and takes it up as he laid it down)
-      await laSurferDo(dt => { const left = laSurferWrap(-Math.PI / 2 - S.yaw); S.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, left)); S.v *= Math.exp(-2 * dt); Object.assign(S.pose, laSurfLiePose); laSurferStroke(dt, Math.abs(left) > 0.3 ? 0.3 : 0); return Math.abs(left) < 0.02; });
+      // (its nose to the sand: he stands beside it then as he did when he got on, and wades in with it)
+      await laSurferDo(dt => { const left = laSurferWrap(Math.PI / 2 - S.yaw); S.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, left)); S.v *= Math.exp(-2 * dt); Object.assign(S.pose, laSurfLiePose); laSurferStroke(dt, Math.abs(left) > 0.3 ? 0.3 : 0); return Math.abs(left) < 0.02; });
       // off it on the side and on his feet
-      const beside = laSurfPoseOf({ ...LA_SURF_POSES.beside, y: 0 });
-      laSurferKeys([0.55, { ...LA_SURF_POSES.haul, x: 0.62, y: -0.15, pitch: 0.9, hands: 0, lArmX: -1.8, rArmX: -1.8, lElbowX: -0.5, rElbowX: -0.5 }], [0.7, beside]);   // (over its rail, then down)
+      const beside = laSurfPoseOf({ ...LA_SURF_POSES.beside, x: -keloLongWadeX(ride.userData.board), z: -KELO_WADE.ahead, y: 0 });
+      laSurferKeys([0.55, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.62, y: -0.15, pitch: 0.9, hands: 0, lArmX: -1.8, rArmX: -1.8, lElbowX: -0.5, rElbowX: -0.5 })], [0.7, beside]);   // (over its rail, then down)
       await laSurferDo(() => { beside.y = laSurferBedY() - S.P.y; return !S.keys; });
       S.board = null; S.letGo = true;
       while (S.on) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }

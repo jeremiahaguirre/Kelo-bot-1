@@ -914,5 +914,6 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
         K.headLookX = dampTo(K.headLookX || 0, wantX, 5, dt);
         keloHead.rotation.y += K.headLookY;
         keloHead.rotation.x += K.headLookX;
+        if (typeof keloLongLookPast === 'function') keloHead.rotation.y += keloLongLookPast(dt);
       }
     }

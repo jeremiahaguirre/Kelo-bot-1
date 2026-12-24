@@ -3,7 +3,7 @@
 const { it } = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), THREE = require('three');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 it('a surfboard stands upright in his hands on the streets and the beach of LA, and goes nose first only in a shop', () => {
-  const s = read('js/longtools.js'), at = s.indexOf('function keloLongIndoors()'), roof = (trip, la, obj) => new Function('indoorTrip', 'laTrip', 'obj', s.slice(at, s.indexOf('// Where the tool goes this frame')) + 'return keloLongUnderRoof(obj);')(trip, la, obj);
+  const s = read('js/longtools.js'), at = s.indexOf('function keloLongIndoors()'), roof = (trip, la, obj) => new Function('indoorTrip', 'laTrip', 'obj', s.slice(at, s.indexOf('// The board on the water beside him')) + 'return keloLongUnderRoof(obj);')(trip, la, obj);
   assert.equal(roof({ active: true }, { phase: 'la', room: null }), false); assert.equal(roof({ active: true }, { phase: 'la', room: { id: 'pacificSurf' } }), true);
   assert.equal(roof({ active: true }, { phase: 'home', room: null }), true); assert.equal(roof({ active: false }, { phase: 'home' }), false);
   assert.equal(roof({ active: true }, { phase: 'la', room: { id: 'pacificSurf' } }, { userData: { roomAbove: true } }), false);   // (upright still at the rack, under the high ceiling)
@@ -12,13 +12,12 @@ it('a surfboard stands upright in his hands on the streets and the beach of LA, 
 
 it('down the sand and back he has it under one arm, and before him again where he steps into the water or onto the boardwalk', () => {
   const s = read('js/lacoast.js'), a = s.indexOf('async function laRentSurfboard'), f = s.slice(a, s.indexOf('async function laGoSurfing', a));
-  assert.deepEqual([...f.matchAll(/await tuck\((true|false)\)/g)].map(m => m[1]), ['true', 'false', 'true', 'false', 'true', 'false', 'true', 'false']);   // (twice each way: he waxes it on the sand going, and dries himself off there coming)
-  assert.ok(f.indexOf('await tuck(false)') < f.indexOf('await laBoardOnWater('));
-  const say = ['await laWaxBoard()', 'await laBoardOnWater(', 'await laSurfSession(ride)', 'await laShakeDry()'].map(w => f.indexOf(w));
+  assert.deepEqual([...f.matchAll(/await tuck\((true|false)\)/g)].map(m => m[1]), ['true', 'false', 'true', 'false', 'true', 'false']);   // (he waxes it on the sand going, and dries himself off there coming; in the water it never stands upright before him)
+  const say = ['await laWaxBoard()', 'await laWadeOut(', 'laBoardAfloat()', 'await laSurfSession(ride)', 'laBoardBeside(b)', 'await laShakeDry()'].map(w => f.indexOf(w));
   assert.ok(say[0] > 0 && say.every((x, i) => !i || x > say[i - 1]), say.join());
   assert.match(read('js/longtools.js'), /if \(G\.oneHand\) G\.reach\.l = null;/);
   // (the board is laid on the water, he stands on the sand under it: he walked on the water there)
-  assert.match(f, /await laBoardOnWater\(LA_SEA_Y - 0\.06\)/); assert.match(f, /x: shallowX, z: zSurf, y: laGroundLocal\(shallowX, zSurf\)/);
+  assert.match(read('js/lacoast.js'), /const laWadeAt = \(x, z\) => \(\{ x, z, y: laGroundLocal\(x, z\) \}\)/);
   assert.match(read('js/kelo-handoff.js'), /Number\.isFinite\(opts\.floor\) \? opts\.floor : keloHandoffFloorY\(\)/);
 });
 
@@ -43,4 +42,21 @@ it('he thinks of surfing by himself, but not in the dark, called home or without
   assert.equal(can(false, 100, false, '').pacificSurf(), true); assert.equal(can(false, 10, false, '').pacificSurf(), false); assert.equal(can(true, 0, false, '').pacificSurf(), true); assert.equal(can(false, 100, true, 'dark').pacificSurf(), false);
   assert.equal(can(false, 100, false, 'dark').beach(), false); assert.equal(can(false, 100, false, '').beach(), true);
   assert.match(s, /\['pacificSurf', 0\.6, laRentSurfboard\]/); assert.match(s, /can \? \(\) => \(can\(\) \? w : 0\) : w/);
+});
+
+it('as he wades in the board tips over from under his arm on to the water, deck up, and his palm goes over its rail on to the deck', () => {
+  const s = read('js/longtools.js'), a = s.indexOf('const KELO_ARM_CARRY'), b = s.indexOf('const keloLongRibsOf'), c = s.indexOf('const keloLongPalmAt'), d = s.indexOf('// How far to his side its middle swims');
+  const { at, C } = new Function('THREE', 'smoothstep', s.slice(a, b) + s.slice(c, d) + 'return { at: keloLongWadeAt, C: KELO_WADE };')(THREE, x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); });
+  const wide = 0.9, thick = 0.11, ribs = 0.36, y = 0.85, out = { P: new THREE.Vector3(), q: new THREE.Quaternion(), R: new THREE.Vector3() }, arm = { P: new THREE.Vector3(ribs + 0.05 + thick / 2, 0.94, 0.04), q: new THREE.Quaternion(), R: 0.04, off: thick / 2 + 0.045 };
+  let was = null, most = 0;
+  for (let w = 0; w <= 1.0001; w += 0.02) {
+    at(Math.min(1, w), arm, wide, thick, y, ribs, out);
+    // (the board's plane: up along its width, the outer face's side; his palm never in it, and never far off it)
+    const W = new THREE.Vector3(0, 1, 0).applyQuaternion(out.q), N = new THREE.Vector3(1, 0, 0).applyQuaternion(out.q), r = out.R.clone().sub(out.P), n = Math.abs(r.dot(N)) - thick / 2, u = Math.abs(r.dot(W)) - wide / 2;
+    assert.ok(Math.max(n, u) > 0.015, `palm in the board at ${w.toFixed(2)}: ${n} ${u}`); assert.ok(Math.max(n, 0) < 0.09 && Math.max(u, 0) < 0.12, `palm off it at ${w.toFixed(2)}: ${n} ${u}`);
+    assert.ok(out.P.x - wide / 2 * Math.abs(W.x) - thick / 2 * Math.abs(N.x) > ribs, `through his ribs at ${w}`);
+    if (was) most = Math.max(most, was.distanceTo(out.R)); was = out.R.clone();
+  }
+  assert.ok(most < 0.12, `his palm jumps ${most}`);
+  const deck = new THREE.Vector3(-1, 0, 0).applyQuaternion(out.q); assert.ok(deck.y > 0.999); assert.ok(Math.abs(out.P.y + thick / 2 - y - C.draft) < 1e-6);
 });

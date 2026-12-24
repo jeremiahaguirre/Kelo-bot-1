@@ -171,7 +171,7 @@ const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to
 const FCAM_TURN = 1.7;                      // radians a second at most, going behind him
 const FCAM_TURN_RIDE = 1.4;                 // ...and behind a vehicle he drives, further off
 const FCAM_ROOF = 14;                       // something solid this close over his head: he is indoors
-const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 0.4;
+const FCAM_FADE_TO = 0.16, FCAM_FADE_OUT_S = 0.16, FCAM_FADE_BACK_S = 0.45, FCAM_FADE_HOLD_S = 1.2;   // (seconds it stays faded once nothing asks for it: with 0.4 it came and went with every swing of his arm, BUG-424)
 
 const fcamView = {
   on: false, p: { x: 0, y: 0, z: 0 }, s: { x: 0, y: 0, z: 0 }, yaw: 0, yawV: 0, side: FCAM_SIDE, reach: 99, blockT: 0, clearT: 0, short: false,
@@ -870,6 +870,19 @@ function fcamHands() {
   });
   return out;
 }
+// But never what he works with (BUG-424: the pan blinked on the stove, 39 times a meal, in and out as his hands went over it): what his hands are on or
+// next to, and what stands before him within his reach (the hob, the vise, the lathe with the piece on it)
+const FCAM_HAND_ON = 0.35, FCAM_HIS_REACH = 1.5, FCAM_WORK_SIZE = 6, FCAM_LOW = 2;   // (bigger than that is no tool or machine: a whole house in one mesh has his hand inside its box)
+const fcamGap = (b, x, y, z) => Math.hypot(Math.max(b[0] - x, x - b[3], 0), y === null ? 0 : Math.max(b[1] - y, y - b[4], 0), Math.max(b[2] - z, z - b[5], 0));
+function fcamWorksWith(c) {
+  const b = c.box, k = keloGroup.position; if (!b || !k || Math.max(b[3] - b[0], b[5] - b[2]) > FCAM_WORK_SIZE) return false;
+  if (state.riding || (!state.isPracticing && !state.isBusy)) return false;   // (a step to the side between two moves of a job is still the job)
+  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) return true;
+  if (fcamGap(b, k.x, null, k.z) > FCAM_HIS_REACH) return false;
+  // (the point of it nearest to him: before him, not beside or behind)
+  const a = keloGroup.rotation ? keloGroup.rotation.y : 0, x = Math.max(b[0], Math.min(b[3], k.x)) - k.x, z = Math.max(b[2], Math.min(b[5], k.z)) - k.z, l = Math.hypot(x, z);
+  return l > 1e-3 && (x * Math.sin(a) + z * Math.cos(a)) / l > 0.5;
+}
 // What stands right before the lens fades too, between it and him or not: on the way round behind him it passed the welding bay's crane post a hand's
 // breadth off, and for three pictures there was nothing but its dark side (BUG-332). A look over the whole picture, from where the lens is and from
 // where it will be in a moment: a thing that is met FCAM_CLOSE near by enough of it. Never a wall, a deck or a house's shell: through those one saw outside.
@@ -916,7 +929,7 @@ function fcamFadeStep(T, dt) {
     let begun = 0;
     const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
-    for (const c of close) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
+    for (const c of close) if (!fcamWorksWith(c)) { const f = fcamFades.get(c.o); if (f) f.hold = FCAM_FADE_HOLD_S; else if (c.solid && begun < 2 && fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); } }
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -929,6 +942,7 @@ function fcamFadeStep(T, dt) {
         if (begun >= 2) break;   // (two new ones a look: building a see-through copy takes a moment)
         const f = fcamFades.get(c.o);
         if (!f && !c.solid) continue;
+        if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
         if (f) f.hold = FCAM_FADE_HOLD_S;
         else if (fcamFadeable(c.o)) { begun++; fcamFadeStart(c.o); }

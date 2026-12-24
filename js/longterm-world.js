@@ -212,7 +212,9 @@
     // cleats, two lamp posts and a ladder down to the water at the lake end. Its five build stages are five
     // groups: the four bents, one at a time, and the deck (ltStage shows them in order).
     ferryPier = new THREE.Group();
-    const fpLen = 16, fpW = 4.8, fpTop = 0.6, fpX = 10.5, fpZ = 7.95 + fpLen / 2;
+    // (it begins 1.1 m off the Post Office's step: at 7.95 the way between the two was 1.2 u wide, too narrow for him to
+    // find, and he stood at the Post Office's door once the pier was built)
+    const fpLen = 15.5, fpW = 4.8, fpTop = 0.6, fpX = 10.5, fpZ = 8.45 + fpLen / 2;
     const pierDeck = floorMaterial('deckboards');
     const pierPostMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.9 });
     const fpSteel = new THREE.MeshStandardMaterial({ color: 0x374151, roughness: 0.45, metalness: 0.7 });

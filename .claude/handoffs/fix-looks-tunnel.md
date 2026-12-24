@@ -17,5 +17,6 @@ Tunnel back lasts 2.3 to 6.6 s now, main 1.5 to 5.7 s (more is prepared behind t
 Station walk, three each: frames of 100 to 200 ms: main 3, 3, 5 (worst 200); new 3, 2, 3 (worst 117).
 ## Checks
 test:affected --base 5e146e82: 302 files, 0 failed. Three new tests fail on 5e146e82. la-entry "200 ms of building" is a timing test: failed once (67 ms) beside three other test processes, 5 of 5 alone.
+Pictures (shots.cjs, High, drawn, right after each world's first drawing), trial/eightyfifth 5e146e82 against both joined, looked at side by side: in LA's tunnel, its mouth, LA's platform (two), the street, at 13 h and 21 h; home's platform and station at 13 h: no difference seen but the clouds. (One run takes 280 s.)
 ## Not checked
-A real graphics card, frame times with drawing on, Low and Balanced, an old save, npm test in full, newer trial/eightyfifth (2014d12e). What is left in the tunnel: single slow shaders and first drawings, behind the black.
+Home's station at night in pictures. A real graphics card, frame times with drawing on, Low and Balanced, an old save, npm test in full, newer trial/eightyfifth (2014d12e). What is left in the tunnel: single slow shaders and first drawings, behind the black.

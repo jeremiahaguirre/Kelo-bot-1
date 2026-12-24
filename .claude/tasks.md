@@ -638,7 +638,7 @@ Cured there: 502, 503, 504, 506 (but Lightning Bot 6.8 cm at the scooter's bar, 
 - [ ] BUG-517 the west farm site: spraying never ends (no player has a farm there).
 - [ ] BUG-518 the sprayer's boom brushes the grain dryer, 20 cm for 0.7 s.
 - [ ] BED he lies with his chest raised (Dragon 19 degrees) and nothing under him: a pillow that reaches up to him. Update 3 #5; Jeremiah sees the picture.
-- [ ] Jeremiah has the pictures of the new farmyard, the big tractor's door and the carousel; no answer yet.
+- [x] The new farmyard, the big tractor's door and the carousel, pictures shown to Jeremiah 2026-12-24: "Yes, all three look right" (the look, not yet going live).
 - [ ] LINE-1 Jeremiah 2026-12-24 on new games (asked whether laser cutter and board mill stand there from the start): "No but they won't cost him anything": he brings all six circuit board machines in himself, all six are free (asked for at the Post Office, sent by Jeremiah). fix/line-delivery2.
 - [ ] Before he is asked: the town as fast as live on High (was 2 to 5 % slower), full tests, pictures of the new farmyard (before and after) and of the finished carousel.
 

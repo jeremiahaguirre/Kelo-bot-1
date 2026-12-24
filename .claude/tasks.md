@@ -364,6 +364,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-266 (Driving #30) The 4WD tractor (7.15 u wide) fits no bay of the garage hall.
 - [ ] BUG-267 (Driving #30) The low-loader's telescope pull-out (js/lowloader.js) and the excavator's boom swing (js/earthworks.js excavatorCycle) do not ask the last check.
 - [ ] BUG-268 (found: while he turns on the spot, and when he sets off before a stop is finished) (main has it too: 26 cm walking, 21 at a stop; fix/solid-world2 35 and 22; cause open) [Solid world #3, 2026-12-23, main not measured] walking on Workshop floor 1, a foot moves up to 35 cm in one frame (22 at a stop). Same file as BUG-256 (js/animations.js).
+- [ ] BUG-476 (READY on fix/skins6, not on main) he climbed into the soil roller through its glass, his head up to 39 cm in it: its left door opens now, 2 to 9 cm left for a moment at the wheel.
 - [ ] BUG-467 (READY on fix/solid-world11, not on main) at the garage hydraulics his head was in the machine for 1 to 5 minutes, up to 21 cm: he bends his knees now; 10 to 41 s left, in moments.
 - [ ] BUG-468 (READY on fix/solid-world11, not on main) the filter wrench went into his own chest, 7.9 cm at the paver: its handle goes out to his right.
 - [ ] BUG-269 [Skins #9, 2026-12-23, on main too, Classic too] his body goes up to 4 cm aside as he shifts his weight, both legs stay: the hips part from the legs. (cured on fix/skins, tests/hips-carry.test.js; js/animations.js, js/kelo-cab.js; not on main yet)

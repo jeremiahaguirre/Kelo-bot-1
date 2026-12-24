@@ -85,7 +85,7 @@ for (const kind of Object.keys(KINDS)) {
 }
 describe('cattle: the herd drawn', () => {
   it('each has a row of bones of her own, however many came and went before', () => {
-    const src = require('fs').readFileSync(k.ROOT + '/js/cattle.js', 'utf8'); assert.match(src, /cattle\.ready\) return false; cattle\.row = 0;/); assert.match(src, /r\.row = cattle\.row\+\+;/); assert.doesNotMatch(src, /row\+\+ % /);
+    const src = require('fs').readFileSync(k.ROOT + '/js/cattle.js', 'utf8'); assert.match(src, /cattle\.ready\) return false; cattle\.row = 0; cattle\.tick/); assert.match(src, /r\.row = cattle\.row\+\+;/); assert.doesNotMatch(src, /row\+\+ % /);
   });
   it('called away from the waterer she backs straight out of the cross-over, not over the stalls', () => {
     const { run } = G0(); const r = JSON.parse(run(`JSON.stringify((() => { state.farm = farmDefaultState(); const c = FARM_SITE_CANDIDATES.find(q => q.id === 'east'); farmState().site = { ...c, y: 1 }; const p = farmInAt('barn', -7.1, 2.2), s = { id: 'a3', kind: 'dairy', x: p.x, z: p.z, h: Math.PI, path: [], pi: 0, area: 'barn', sc: 1, feeding: false, stall: { side: -1, z: 9.375, n: 2 } }; farm2SendTo(s, 'pen'); return s.path.slice(0, 2).map(q => { const l = farmInLocal('barn', q, { x: 0, z: 0 }); return [+l.x.toFixed(2), +l.z.toFixed(2), Boolean(q.back)]; }); })())`));

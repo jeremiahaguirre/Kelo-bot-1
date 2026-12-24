@@ -733,7 +733,7 @@ async function farm2HaulBales() {
           // (the small squares go into the barn's loft: the wagon before its north door)
           if (!load && k <= 1 && typeof farmBarnHaulIn === 'function' && farmBarnOpen() && farmState().owned.balewagon) {
             farmSay('Hauling the small squares to the barn', '🚜');
-            const w = [[-19, -19.5], [-9, -17.75], [6.02, -17.75]].map(([x, z]) => farmInAt('barn', x, z)); let there = true; for (const q of w) there = there && (await farmDrive(v, q));
+            const there = await farmBarnWagonIn(v);
             if (there) { const n = B.square; await farmUnboard(v); const up = await farmBarnHaulIn(n); if (up < n) X.hay.square += B.square; B.square = 0; X.wagonBales = 0; X.wagonSquare = false; X.hay.q = Math.round(((X.hay.q || 0.8) * 0.6 + B.q * 0.4) * 100) / 100; break; }
           }
           farmSay('Hauling the hay to the shed', '🚜');

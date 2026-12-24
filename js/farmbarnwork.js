@@ -351,6 +351,13 @@ function farmWagonShow(n, side = 1) {
       const S = farmWagonSpots(n, side), M = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), v = new THREE.Vector3(), u = new THREE.Vector3(FARM_U, FARM_U, FARM_U);
       node.children.forEach(c => { const im = new THREE.InstancedMesh(c.geometry, c.material, n); c.updateMatrix(); S.forEach(([x, y, z], i) => im.setMatrixAt(i, M.compose(v.set(x * FARM_U, y * FARM_U, z * FARM_U), q, u).multiply(c.matrix))); im.castShadow = true; im.computeBoundingSphere(); g.add(im); }); m.add(g);
     }
+// The tractor with the wagon along the barn's north wall, its deck across before the door: true when it stands there square, within his reach from the ramp
+async function farmBarnWagonIn(v) {
+      const h = farmBarnYaw(1, 0), at = (x, z) => farmInAt('barn', x, z), deck = () => { const w = farmImplMeshes.balewagon; return w ? farmInLocal('barn', w.localToWorld(new THREE.Vector3(-4.1 * FARM_U, 0, 0)), { x: 0, z: 0 }) : { x: 99, z: 99 }; };
+      const q = at(-19, -20); await farmDrive(v, q, 1, 300000, 3); if (state.riding !== v.id || Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) > 5 * FARM_U) return false;
+      for (const [x, z] of [[-7, -17.75], [6.02, -17.75]]) { await farmToolDrive(v, at(x, z), 1, h); if (state.riding !== v.id) return false; }
+      const d = deck(); return Math.abs(d.x) < 1.2 && Math.abs(d.z + 17.75) < 0.3 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
+    }
 // n small squares off the wagon, which stands across before the north door: each by hand onto the pile inside it, eight at a time up on the fork and
 // over the rail into the loft. How many are up there
 async function farmBarnHaulIn(n) {
@@ -370,7 +377,7 @@ async function farmBarnHaulIn(n) {
             pile.push(o);
           }
           const rows = Math.ceil(m / 2), top = rows * 0.36, spots = farmBaleSpots('hay', farmBaleStock().hay + m).slice(-m), t = [0, 1, 2].map(k => spots.reduce((a, s) => a + s[k], 0) / m);
-          if (!(await farmBarnStand(2.4, -14.42, 0, -1))) return up;
+          if (!(await farmBarnStand(2.4, -14.34, 0, -1))) return up;
           farmSay('Pulling the hay up into the loft', '🪢', 'Hand over hand on the rope: the old hay track under the ridge does the lifting.');
           setKeloReach(farmRopeHands, 60000, { held: true });
           await farmHoistTo([0, top + 1.6, R.pile], H.z > 0 ? 4200 : 1300, R.at); await farmHoistTo([0, top + 0.45, R.pile], 700);

@@ -263,21 +263,20 @@ function truckTrayAt(tr) {
       return { x: c.x, z: c.z, top: b.max.y };
     }
 // The arm back over its own tracks: up clear of the truck first, then round
-async function excavatorRest(v, dig = null) {
+async function excavatorRest(v, dig = null) { return excavatorArmTo(v, { swing: 0, boom: 0.75, stick: -1.55, bucket: 0.35 }, dig); }
+// (up and curled as high as it is, round at that height, and down only there: going down as it turned it met the tray's side and stayed over the truck)
+async function excavatorArmTo(v, to, dig) {
       const m = vehicleMeshes[v.id], u = m && m.userData;
       if (!u || !u.house || !u.boom) return false;
-      const now = excavatorArmNow(u);
-      const ok = (await excavatorArm(v, { ...now, boom: Math.max(now.boom, 1.1), bucket: 0.35 }, 700, dig, true)) && (await excavatorArm(v, { swing: 0, boom: Math.max(now.boom, 1.1), stick: -1.55, bucket: 0.35 }, 1300, dig));
-      const down = ok && await excavatorArm(v, { swing: 0, boom: 0.75, stick: -1.55, bucket: 0.35 }, 700, dig);
-      if (down) u.house.rotation.y = 0;   // (whole turns taken off)
-      return down;
+      const now = excavatorArmNow(u), high = { swing: now.swing, boom: Math.max(now.boom, 1.1), stick: now.stick, bucket: 1 };
+      if (!(await excavatorArm(v, high, 700, dig, true)) || !(await excavatorArm(v, { ...high, swing: to.swing }, 1300, dig)) || !(await excavatorArm(v, to, 700, dig))) return false;
+      u.house.rotation.y = Math.atan2(Math.sin(to.swing), Math.cos(to.swing));   // (whole turns taken off)
+      return true;
     }
 // Its arm round to where it will dig, up out of the way, before the truck pulls up beside it
 async function excavatorReady(v, dig) {
-      const m = vehicleMeshes[v.id], u = m && m.userData;
-      if (!u || !u.house || !u.boom) return false;
-      const swing = Math.atan2(-(dig.z - m.position.z), dig.x - m.position.x) - m.rotation.y, now = excavatorArmNow(u);
-      return (await excavatorArm(v, { ...now, boom: 1.1, bucket: 0 }, 700, dig, true)) && excavatorArm(v, { swing, boom: 1.1, stick: -1.55, bucket: 0 }, 1300, dig);
+      const m = vehicleMeshes[v.id];
+      return Boolean(m) && excavatorArmTo(v, { swing: Math.atan2(-(dig.z - m.position.z), dig.x - m.position.x) - m.rotation.y, boom: 1.1, stick: -1.55, bucket: 0 }, dig);
     }
 // Where a truck stands to be loaded: side on, its tray where the bucket comes over it, on the side of the excavator that `to` is.
 // Two ways round, first the one with its nose toward `out`, where it goes from there. None where the tray is not known

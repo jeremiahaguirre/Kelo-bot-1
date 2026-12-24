@@ -330,7 +330,11 @@ function drvOtherVehicles(me) {
         const m = vehicleMeshes[v.id], drawn = m && m.parent;
         if (!drawn && !Number.isFinite(v.x)) return;
         if (drawn && type.mode === 'air' && typeof getIslandGroundHeight === 'function' && m.position.y > getIslandGroundHeight(m.position.x, m.position.z) + 6.5) return;
-        const d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 }, a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
+        let d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 };
+        // (an excavator with its house turned: its body alone, its arm is not ahead of it. The truck it had loaded counted as standing in it and
+        // did not get away; where the arm is the last check knows, js/vehiclesolid.js)
+        if (m && m.userData && m.userData.house && m.userData.house.rotation && Math.abs(Math.sin(m.userData.house.rotation.y / 2)) > 0.15 && typeof parkBody === 'function') { const pb = parkBody(v, m); d = { len: pb.len, cx: pb.cx, half: d.half }; }
+        const a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
         out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
       });
       // (the fuel trailer, js/fueldepot.js: no vehicle of its own)

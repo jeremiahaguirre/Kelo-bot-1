@@ -23,3 +23,10 @@ describe("the excavator's arm", () => {
     assert.equal(r[0], true); assert.ok(Math.abs(r[1] - (1.5 - 2 * Math.PI)) < 1e-6, String(r[1]));
   });
 });
+describe('off a truck it has loaded', () => {
+  it('it turns at the height it has and goes down only over the dig', async () => {
+    const r = await play(`Object.assign(u.boom.rotation, { z: 1.3 }); u.stick.rotation.z = -1.3; let low = 9; excavatorArmIn = () => { const s = u.house.rotation.y; if (s < 1.9) low = Math.min(low, u.boom.rotation.z); return { max: 0, by: '' }; };
+      const ok = await excavatorReady(V, { x: -5, z: -5 }); return JSON.stringify([ok, low, u.house.rotation.y, u.boom.rotation.z]);`);
+    assert.equal(r[0], true); assert.ok(r[1] > 1.29, `lowest on the way ${r[1]}`); assert.ok(Math.abs(r[2] - 3 * Math.PI / 4) < 1e-6); assert.ok(Math.abs(r[3] - 1.1) < 1e-6);
+  });
+});

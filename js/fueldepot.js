@@ -300,6 +300,7 @@ function fuelDrawbarSpot(cx, cz, r) {
 // Hitching up: the truck backs up in line with the bowser, its hitch just short of the coupling (a posed stop);
 // then he rolls the bowser the last bit on its jockey wheel onto the hitch (a walking pace, never a jump). False if
 // the truck could not line up within reach of the jockey wheel (1.2 u, 0.2 rad).
+const FUEL_HITCH_OUT = 32;   // units
 async function fuelHitchUp(tow) {
       const b = fuelDepotBowser, r = b.rotation.y, m = vehicleMeshes[tow.id];
       if (!m) return false;
@@ -311,7 +312,10 @@ async function fuelHitchUp(tow) {
         return { d: Math.hypot(hx - cx, hz - cz), e: Math.abs(e), hx, hz };
       };
       for (let tryN = 0; tryN < 2; tryN++) {
-        if ((await driveVehicle(tow, goal, `Backing the ${fuelPlain(tow)} up to the fuel trailer`, { rotY: r })) === false) return false;
+        // (facing the wrong way between the depot and the parked machines there is no room for the dump truck to turn: the second time it goes
+        // out to the open ground ahead of the trailer first, stands in line there and comes back in reverse)
+        if (tryN) { const out = { x: goal.x + Math.cos(r) * FUEL_HITCH_OUT, z: goal.z - Math.sin(r) * FUEL_HITCH_OUT }; await driveVehicle(tow, out, `Turning the ${fuelPlain(tow)} round for the fuel trailer`, { rotY: r }); }
+        if ((await driveVehicle(tow, goal, `Backing the ${fuelPlain(tow)} up to the fuel trailer`, { rotY: r })) === false) { if (tryN) return false; continue; }
         const L = lined();
         if (L.d <= 1.2 && L.e <= 0.2) {
           // he walks to the drawbar and rolls it onto the hitch

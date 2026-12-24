@@ -40,3 +40,10 @@ it('as many bales as he has, each on the floor or on others, none in another, no
     assert.ok(Math.abs(x) + 0.45 < 8.8 && z - 0.23 > -14.75);
   }
 });
+it('turned back halfway to the pasture: home along the way she came, in at the south doors; and on again from there', () => {
+  const r = go(`at('east'); const W = farm2RouteBetween('barn', 'pasture'), p = W[W.length - 5], q = W[W.length - 4], show = w => w.map(a => { const l = farmInLocal('barn', a, { x: 0, z: 0 }); return [+l.x.toFixed(2), +l.z.toFixed(2)]; });
+    const s = { id: 'a1', kind: 'dairy', x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, h: 0, path: W.slice(-4), pi: 0, area: 'pasture', barnTrip: true, sc: 1 }; farm2V.big = [s];
+    const back = farmBarnWay(s, 'barn'); s.area = 'barn'; s.barnTrip = true; s.path = back; return { back: show(back), way: show(W), again: show(farmBarnWay(s, 'pasture')) };`);
+  assert.deepEqual(r.back, r.way.slice(0, -4).reverse()); assert.deepEqual(r.again, r.way.slice(-4));
+  const last = r.back[r.back.length - 1]; assert.ok(Math.abs(last[0]) < 0.1 && last[1] > 12.5, JSON.stringify(last));
+});

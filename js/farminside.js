@@ -56,12 +56,25 @@ function farmBarnWay(s, area) {
       const under = s.path.length > s.pi, inside = farmBarnInside(s), trip = s.barnTrip, was = s.area, at = s.stall;
       s.barnTrip = was === 'barn' || (trip && under);
       if (!under || (was !== 'barn' && !trip)) return farmBarnOut(s).concat(farm2RouteBetween(was, area));
-      const spoke = farm2Areas().spokes.barn, near = () => { let k = 0, d = 1e9; spoke.forEach((p, i) => { const e = Math.hypot(p.x - s.x, p.z - s.z); if (e < d) { d = e; k = i; } }); return k; }, pt = p => ({ x: p.x, z: p.z });
-      const on = area === 'pen' || area === 'barn' ? [] : farm2RouteBetween('pen', area);
       if (inside && was === 'barn' && at) return farmBarnOut(s).concat(area === 'barn' ? [] : farm2RouteBetween('barn', area));
-      if (area === 'barn') return inside ? [farmBarnPt(0, FARM_BARN.in)] : spoke.slice(near()).map(pt);
+      const spoke = farm2Areas().spokes.barn.slice().reverse(), pt = p => ({ x: p.x, z: p.z }), on = area === 'pen' || area === 'barn' ? [] : farm2RouteBetween('pen', area);
+      if (inside && area === 'barn') return [farmBarnPt(0, FARM_BARN.in)];
       s.stall = null;
-      return (inside ? s.path.slice(s.pi).filter(p => { const q = farmInLocal('barn', p, farmBarnTmp); return Math.abs(q.x) < 9 && Math.abs(q.z) < 15.5; }) : []).concat(spoke.slice(0, inside ? spoke.length : near() + 1).reverse().map(pt), on);
+      if (inside) return s.path.slice(s.pi).filter(p => { const q = farmInLocal('barn', p, farmBarnTmp); return Math.abs(q.x) < 9 && Math.abs(q.z) < 15.5; }).concat(spoke.map(pt), on);
+      // Outside: which way she is on, and where on it: from the barn's doors to the pen, or on from there to the pasture or the milk house. Back along it, never across
+      // (turned back halfway to the pasture they went straight for the barn, in at its shut north door)
+      let best = null; const pen = spoke.length - 1;
+      for (const k of ['pasture', 'milk']) {
+        const W = spoke.concat(farm2RouteBetween('pen', k));
+        for (let i = 0; i + 1 < W.length; i++) {
+          const dx = W[i + 1].x - W[i].x, dz = W[i + 1].z - W[i].z, u = Math.max(0, Math.min(1, ((s.x - W[i].x) * dx + (s.z - W[i].z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(W[i].x + dx * u - s.x, W[i].z + dz * u - s.z);
+          if (!best || d < best.d - 1e-6) best = { d, i, W, k };
+        }
+      }
+      const { i, W, k } = best;
+      if (area === 'barn') return W.slice(0, i + 1).reverse().map(pt);
+      if (i < pen) return W.slice(i + 1, pen + 1).map(pt).concat(on);
+      return area === k ? W.slice(i + 1).map(pt) : W.slice(pen, i + 1).reverse().map(pt).concat(on);
     }
 // And from it back to the door bay ([] anywhere else)
 function farmBarnOut(s) {

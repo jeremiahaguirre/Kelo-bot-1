@@ -27,5 +27,7 @@ NOT done, in this order
 8. Session length against la.surf.session (30 game minutes), stamp, card texts, the skill's journal line: not checked. "At first he rides the white water" (the plan) is not built: he falls instead.
 9. solid-check, frame times at the beach, old save, npm run test:affected -- --base 28a2e40, smoke: not run. CLAUDE.md and GEMINI.md say 22 LA modules: 23 now.
 
+For Jeremiah: .claude/handoffs/fix-la-surf2/ (surf-ride.mp4, 19.4 s, 1280x720, true speed, Balanced, 10 h; four pictures out of it: paddling, standing up, on the face, turn). The clip ends while he still rides. No picture yet of the fall or of the board carried. The film was looked at one frame a second, not as a film. The tab at the board's front in it is its turned-up nose (measured: the fin is at the tail); it looks odd up close. The rental rack's own board was not tried: laSurfSession counts on its nose lying toward -x as laBoardOnWater lays it.
+
 Commands
 - npm run build:site && START=lineup FORCE=ride|fall SECS=24 PIC=1 FROM=4 node scripts/la-surf-ride.cjs _site <out> (about 1 min; two at once; log.json has every frame). SKIN=, DAY=, WAVES=, LEVEL=, HOUR= (10: sun on his face), CLIP=from,to for film frames (one run only: the waves differ from run to run).

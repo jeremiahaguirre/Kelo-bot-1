@@ -20,3 +20,11 @@ describe('cabs drawn in code: the door has what his hand takes', () => {
     for (const k in r) assert.ok(r[k] < 0.03, `${name} ${k}: the nearest part of the door is ${(r[k] * 100).toFixed(1)} cm from his palm`);
   });
 });
+
+// The peak of the sun's highlight on a rough metal is 1 / (pi * roughness^4): at 0.32 it was 30, and the tank glowed over the ground on High.
+it('the tanks\' aluminium stays satin aluminium when the truck gets its look (js/materials.js guessed bright steel); other metal is guessed as before', () => {
+  const ctx = world(), src = fs.readFileSync(path.join(__dirname, '../js/materials.js'), 'utf8'), fn = n => src.match(new RegExp('\\nfunction ' + n + '\\([\\s\\S]*?\\n    \\}'))[0], tab = src.match(/const MATERIALS = \{[\s\S]*?\n\};/)[0];
+  const r = JSON.parse(runInCtx(ctx, `{ ${tab.replace('const MATERIALS', 'var MATERIALS')}; var inferMaterials = () => [], namedMaterials = () => [], MATERIAL_WORDS = [], materialTexture = () => null, materialReflections = () => null; ${fn('guessPartMaterial')} ${fn('applyMaterialLook')}
+    const g = new THREE.Group(), a = hvMat('alu'), b = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: 0.3, metalness: 0.9 }); [a, b].forEach(m => g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m))); applyMaterialLook(g, 'A heavy wrecker tow truck'); JSON.stringify([a.userData.material, a.roughness, b.userData.material, b.roughness]); }`));
+  assert.equal(r[0], 'aluminium'); assert.ok(1 / (Math.PI * r[1] ** 4) < 3.2, 'roughness ' + r[1]); assert.deepEqual(r.slice(2), ['steel', 0.32]);
+});

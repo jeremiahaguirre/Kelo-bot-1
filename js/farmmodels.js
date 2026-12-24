@@ -94,7 +94,7 @@ function farmTractorModel(big = false) {
         const hitch = new THREE.Object3D(); hitch.position.set(D.hitchX * U, D.hitchY * U, 0); b.add(hitch);
         const door = new THREE.Group(); door.position.set(D.door[0] * U, 0, D.door[1] * U); b.add(door);   // (hinged at its back edge: js/boarding.js)
         const seat = { x: -0.5 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-        return miniature(farmJoin(b), { seat, hitch, door, farm: 'bigtractor' });
+        return miniature(farmJoin(b), { seat, hitch, door, doorOpen: 1.6, farm: 'bigtractor' });
       }
       // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a
       // John Deere 6R 155 (MFWD): 2.765 m wheelbase, rear tyres 480/80R42 (1.84 m), about 3.03 m to the cab roof.

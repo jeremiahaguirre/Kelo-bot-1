@@ -124,13 +124,17 @@ for x in (-.796, -.404):
     loft([[(x-.006, y, z-.03), (x+.006, y, z-.03), (x+.006, y, z+.03), (x-.006, y, z+.03)] for y, z in e], D)
     box(x-.006, x+.006, 1.86, FLOOR-.02, -.99, -.84, D, 0); box(x-.006, x+.006, 1.52, 1.86, -.92, -.84, D, 0)
 rail([(-.97, FLOOR-.03, -1.10), (-.97, FLOOR+.92, -1.10), (-1.02, FLOOR+.98, -.98), (-1.24, FLOOR+.98, -.87)], .018, 'rim_cream', .08)
-rail([(-.30, 1.20, -1.115), (-.30, 2.45, -1.03), (-.30, 2.98, -.92), (-.30, 3.04, -.85)], .018, 'rim_cream', .05); box(-.41, -.28, 1.30, 1.33, -1.12, -.85, D, 0); box(-.32, -.28, 1.30, 1.36, -1.12, -1.04, D, 0)
+# (a rail on each side of the steps, leaning in with them, a hand on each: the front one stood upright over the top step, out of his reach
+# from the ground and the lowest steps, and there was none for his other hand. The rear one ends under the door's sweep, js/kelo-cab.js KELO_GRAB_BARS)
+RZ = lambda y: -1.746 + (y-1.1)*.45
+rail([(-.402, .66, -1.62), (-.30, .74, -1.72), (-.30, 1.10, RZ(1.10)), (-.30, 3.0, RZ(3.0)), (-.30, 3.07, -.85)], .018, 'rim_cream', .06); box(-.315, -.285, FLOOR-.045, FLOOR-.015, RZ(2.07), -1.08, D, 0)
+rail([(-.798, .66, -1.62), (-.83, .74, -1.72), (-.83, 1.10, RZ(1.10)), (-.83, 2.05, RZ(2.05)), (-.83, 2.07, -1.10)], .018, 'rim_cream', .05)
 
 # --- The driver's place
 HPX, HPY = -.57, CUSH + .1
 seat(-.5, CUSH, 0, 'seat', w=.48, base=FLOOR-CUSH, back=.58)
 with tag('seat'): box(-.90, -.80, CUSH+.56, CUSH+.79, -.15, .15, 'seat', .03)
-box(-.86, -.80, CUSH+.15, CUSH+.57, -.375, -.285, 'seat_passenger', .015); box(-.85, -.79, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.85, -.79, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)      # (the armrest at the door, folded up: he gets in and out over that side)
+box(-.86, -.80, CUSH+.15, CUSH+.57, -.375, -.285, 'seat_passenger', .015); box(-.85, -.79, CUSH-.13, CUSH+.19, -.355, -.305, B, 0); box(-.85, -.67, CUSH-.14, CUSH-.10, -.34, -.10, B, 0)      # (the armrest at the door, folded up: he gets in and out over that side)
 with tag('console'):
     prism([(-.82, CUSH-.02), (-.80, CUSH+.17), (-.26, CUSH+.17), (-.19, CUSH+.13), (-.19, CUSH+.02), (-.40, CUSH-.05)], .295, .465, I, b=.014); box(-.62, -.40, FLOOR, CUSH-.03, .32, .44, D, .008)
     prism([(.08, FLOOR), (.32, FLOOR), (.29, FLOOR+.44), (.24, FLOOR+.50), (.11, FLOOR+.45)], -.11, .11, I, b=.014)
@@ -162,6 +166,6 @@ box(-.38, -.02, CUSH-.09, CUSH-.01, -.80, -.49, 'seat_passenger', .02); box(-.35
 box(-.55, -.25, ROOF-.10, ROOF-.012, -.25, .25, I, .012)
 empty('mark_hpoint', (HPX, HPY, 0)); empty('mark_eye', (HPX+.07, HPY+.72, 0)); empty('mark_floor_heel', (HPX+.62, FLOOR, 0))
 for i in range(5): empty('mark_step_%d' % (i+1), (-.6, LY[i], LZ[i]-.05))      # (the balls of his feet, on the outer half)
-empty('mark_grab_L', (-.3, FLOOR+.4, -1.01)); empty('mark_door_L', (-.6, FLOOR+.9, -.9)); empty('hitch', (HX, HY, 0)); empty('seat', (-.5, CUSH-.3/1.6, 0))
+empty('mark_grab_L', (-.3, FLOOR+.4, RZ(FLOOR+.4))); empty('mark_door_L', (-.6, FLOOR+.9, -.9)); empty('hitch', (HX, HY, 0)); empty('seat', (-.5, CUSH-.3/1.6, 0))
 apart('wheel and console', 'wheel', 'console'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('tractor4wd')

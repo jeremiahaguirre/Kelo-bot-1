@@ -190,9 +190,10 @@ function solidTree(g) {
       return T;
     }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
+const SOLID_WHOLE = { start: 0, count: Infinity };
 const _solidTri = new Float64Array(9), _solidRuns = [];
 function solidTriangles(r, x0, y0, z0, x1, y1, z1, fn) {
-      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.drawRange;
+      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.userData.solidWhole ? SOLID_WHOLE : r.geo.drawRange;   // (solidWhole: a part of it is left out of the picture only, js/farmhouse.js)
       if (!T.levels.length) return;
       _solidM.fromArray(m); _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(_solidInv.copy(_solidM).invert());
       const a = _solidBox.min, b = _solidBox.max, lx0 = a.x, ly0 = a.y, lz0 = a.z, lx1 = b.x, ly1 = b.y, lz1 = b.z, st = _solidRuns, t = _solidTri, from = Math.floor(range.start / 3), to = Math.min(T.tris, range.count === Infinity ? T.tris : Math.floor((range.start + range.count) / 3));
@@ -357,9 +358,10 @@ function solidModel(o) {
 // ramps' coping of the rail bridge, one open mesh 359 u long, had him inside it on open ground all over the north yard: he stopped 2.1 u
 // short of the pickup's door, "I can't get over to the pickup", and its walls were none to him)
 const SOLID_WAYS = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1]];   // (axis, direction)
+// (the farmhouse's rooms are joined to one shape a surface, geometry.userData.solidWhole: with panelling on every side he is in a room, not in a thing)
 function solidWithin(list, x, z, y) {
       const p = [x + 1.3e-4, y + (SOLID.FOOT + SOLID.TOP) / 2 + 2.1e-4, z + 1.7e-4];   // (a hair off: straight at the edge between two triangles both count)
-      return list.some(r => !r.round && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
+      return list.some(r => !r.round && !r.geo.userData.solidWhole && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
         const lo = [...p], hi = [...p], u = (a + 1) % 3, v = (a + 2) % 3;
         if (s > 0) hi[a] = r.b[a + 3] + 0.1; else lo[a] = r.b[a] - 0.1;
         let n = 0; solidTriangles(r, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t => { if (solidRayHits(t, p, a, u, v, s)) n++; });

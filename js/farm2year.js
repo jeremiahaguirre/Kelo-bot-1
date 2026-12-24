@@ -377,7 +377,10 @@ function farm2InHands(name, from = null) {
     }
 // To the spot, and turned to what he works at
 async function farm2StandAt(q) {
-      if (!(await farmGo(q, 240000)) || !(await farmStepIn(q))) return false;
+      if (!(await farmGo(q, 240000))) return false;
+      // (farmGo ends short of it, he is still walking: he walks on. Set there in one step from 90 cm off, js/solid.js held him back every other time and his work began out of his reach)
+      const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z);
+      if (off() > 0.2) { state.targetPos = { x: q.x, z: q.z }; if (!(await farmUntil(() => off() <= 0.2, 3000)) && !(await keloGoTo(q))) return false; }
       state.botRotY = q.face;
       for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
       return true;

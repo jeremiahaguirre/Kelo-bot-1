@@ -1629,9 +1629,11 @@ function drvArticClipped(me, p, heading) {
 // A corner by another vehicle that lies behind it, and by nothing else: driving on takes it away from there. (The low-loader had let the excavator down
 // behind its trailer in the quarry; that held it, and to get free it backed up, into the excavator)
 function drvArticLeaves(me, x, z, heading) {
-      const b = drvOtherVehicles(me).find(o => drvInBox(o, x, z, 0.15));
-      return Boolean(b) && (x - b.x) * Math.sin(heading) + (z - b.z) * Math.cos(heading) > 0 && !drvBadGround(x, z)
-        && !worldObstacles.some(o => !o.parkedMachine && !o.drawn && obstacleProbe(o, x, z).d < 0.15);
+      if (drvBadGround(x, z)) return false;
+      // (its own parked box, there or left over, is none; a parked machine has a box among the obstacles, a little wider than itself)
+      const own = o => o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load);
+      const on = [...drvOtherVehicles(me).filter(o => drvInBox(o, x, z, 0.15)), ...worldObstacles.filter(o => !own(o) && obstacleProbe(o, x, z).d < 0.15)];
+      return on.length > 0 && on.every(o => (o.v || o.parkedMachine) && (x - o.x) * Math.sin(heading) + (z - o.z) * Math.cos(heading) > 0);
     }
 // Driven straight on by `far`: its front end stays on clear ground all the way, and there its body touches nothing more
 // than it does now (on the way its flank may still brush the margin of what it is passing)

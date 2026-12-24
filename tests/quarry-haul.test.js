@@ -29,6 +29,6 @@ test('it backs out along its tracks only as far as nothing stands behind it now'
   assert.deepEqual(r, [16, 4.5, 0]);
 });
 test('a corner of the trailer beside a vehicle that lies behind it does not hold the rig as it drives off; one ahead does', async () => {
-  const r = await play(`const box = z => [{ x: 0, z, v: { id: 'ex' } }]; drvInBox = (b, x, z) => Math.hypot(b.x - x, b.z - z) < 3; let L = box(-16); drvOtherVehicles = () => L; const a = drvArticLeaves({}, 0, -14, 0); L = box(16); return JSON.stringify([a, drvArticLeaves({}, 0, 14, 0)]);`);
+  const r = await play(`const box = z => [{ x: 0, z, v: { id: 'ex' } }]; drvInBox = (b, x, z) => Math.hypot(b.x - x, b.z - z) < 3; let L = box(-16); drvOtherVehicles = () => L; const a = drvArticLeaves({ v: { id: "rig" } }, 0, -14, 0); L = box(16); return JSON.stringify([a, drvArticLeaves({ v: { id: "rig" } }, 0, 14, 0)]);`);
   assert.deepEqual(r, [true, false]);
 });

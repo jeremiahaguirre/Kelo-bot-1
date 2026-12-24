@@ -13,10 +13,13 @@ it('a surfboard stands upright in his hands on the streets and the beach of LA, 
 it('down the sand and back he has it under one arm, and before him again where he steps into the water or onto the boardwalk', () => {
   const s = read('js/lacoast.js'), a = s.indexOf('async function laRentSurfboard'), f = s.slice(a, s.indexOf('async function laGoSurfing', a));
   assert.deepEqual([...f.matchAll(/await tuck\((true|false)\)/g)].map(m => m[1]), ['true', 'false', 'true', 'false', 'true', 'false', 'true', 'false']);   // (twice each way: he waxes it on the sand going, and dries himself off there coming)
-  assert.ok(f.indexOf('await tuck(false)') < f.indexOf('laBoardOnWater()'));
-  const say = ['await laWaxBoard()', 'await laBoardOnWater()', 'await laSurfSession(ride)', 'await laShakeDry()'].map(w => f.indexOf(w));
+  assert.ok(f.indexOf('await tuck(false)') < f.indexOf('await laBoardOnWater('));
+  const say = ['await laWaxBoard()', 'await laBoardOnWater(', 'await laSurfSession(ride)', 'await laShakeDry()'].map(w => f.indexOf(w));
   assert.ok(say[0] > 0 && say.every((x, i) => !i || x > say[i - 1]), say.join());
   assert.match(read('js/longtools.js'), /if \(G\.oneHand\) G\.reach\.l = null;/);
+  // (the board is laid on the water, he stands on the sand under it: he walked on the water there)
+  assert.match(f, /await laBoardOnWater\(LA_SEA_Y - 0\.06\)/); assert.match(f, /x: shallowX, z: zSurf, y: laGroundLocal\(shallowX, zSurf\)/);
+  assert.match(read('js/kelo-handoff.js'), /Number\.isFinite\(opts\.floor\) \? opts\.floor : keloHandoffFloorY\(\)/);
 });
 
 it('he pays for a board once, however often the page is loaded before it is back in its rack', async () => {

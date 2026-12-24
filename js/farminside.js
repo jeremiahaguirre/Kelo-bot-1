@@ -330,6 +330,37 @@ function farmInGlass(shell, show, dt, lamp) {
       const P = shell.userData.panes; if (!P) return;
       P.k = Math.max(0, Math.min(1, P.k + (show ? dt : -dt) / 0.35)); P.m.opacity = 1 - P.k; P.m.emissiveIntensity = 0.5 * lamp; for (const o of P.dark) o.visible = P.k < 1; for (const o of P.glass) o.visible = P.k > 0;
     }
+// The barn as a room for js/roomsight.js: with the lens in there, what stands outside is drawn only where a window or an open door shows it. The windows are where
+// the model's panes are, the doors as large as their leaves. (Its sides count as wall up to the ridge: whoever looks out over the eaves looks through the roof first)
+function farmInUnderRoof(x, y, z) { const dx = Math.abs(x) / 9; return dx < 0.99 && Math.abs(z) < 14.85 && y > 0 && y < 9.7 * Math.min(1 - 0.26 * dx, 1.52 - dx) - 0.35; }   // (metres, the barn's own)
+function farmInSight() {
+      const g = farmBuildingMeshes.barn, P = g && g.userData.panes, D = g && g.userData.doors; if (!P || !P.glass.length || !D || !D.n || !D.s) return null;
+      g.updateWorldMatrix(true, true);
+      const U = FARM_U, c = g.position, y0 = c.y - 0.3 * U, y1 = c.y + 9.9 * U, box = { x0: c.x - 9 * U, x1: c.x + 9 * U, z0: c.z - 15 * U, z1: c.z + 15 * U, y0, y1 }, wins = [];
+      // (the panes of one window lie within a hand's breadth of each other)
+      const v = new THREE.Vector3(), near = (a, b) => a[0] - 0.2 < b[1] && b[0] - 0.2 < a[1] && a[2] - 0.2 < b[3] && b[2] - 0.2 < a[3] && a[4] - 0.2 < b[5] && b[4] - 0.2 < a[5];
+      for (const o of P.glass) {
+        const p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count;
+        for (let i = 0; i < n; i += 3) {
+          let q = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); [v.x, v.y, v.z].forEach((w, a) => { q[a * 2] = Math.min(q[a * 2], w); q[a * 2 + 1] = Math.max(q[a * 2 + 1], w); }); }
+          for (let k = wins.length - 1; k >= 0; k--) if (near(wins[k], q)) { const w = wins.splice(k, 1)[0]; q = q.map((e, a) => (a % 2 ? Math.max(e, w[a]) : Math.min(e, w[a]))); k = wins.length; }
+          wins.push(q);
+        }
+      }
+      const walls = [['x', box.z0, box.x0, box.x1], ['x', box.z1, box.x0, box.x1], ['z', box.x0, box.z0, box.z1], ['z', box.x1, box.z0, box.z1]].map(w => ({ axis: w[0], at: w[1], a: w[2], b: w[3], y0, y1, holes: [] }));
+      for (const w of wins) {
+        const x = (w[0] + w[1]) / 2, z = (w[4] + w[5]) / 2, side = w[1] - w[0] < w[5] - w[4], W = side ? walls[x < c.x ? 2 : 3] : walls[z < c.z ? 0 : 1];
+        if (Math.abs((side ? x : z) - W.at) > 0.6) return null;   // (glass where no wall is: not this model)
+        W.holes.push(side ? [w[4], w[5], w[2], w[3]] : [w[0], w[1], w[2], w[3]]);
+      }
+      const leaf = new THREE.Box3();
+      for (const k of ['n', 's']) {
+        leaf.setFromObject(D[k]); if (leaf.isEmpty()) return null;
+        const moved = D[k].position.x * farmInFlip('barn'), h = [leaf.min.x - moved, leaf.max.x - moved, y0, leaf.max.y]; h.shut = () => farmIn.doors[k] === 0; walls[(leaf.min.z + leaf.max.z) / 2 < c.z ? 0 : 1].holes.push(h);
+      }
+      const at = { x: 0, z: 0 };
+      return { box, walls, wins: wins.length, ok: () => { farmInLocal('barn', camera.position, at); return farmBuildingMeshes.barn === g && g.visible && g.userData.panes === P && farmInUnderRoof(at.x, (camera.position.y - g.position.y) / U, at.z); } };
+    }
 const farmInHeAt = { x: 0, z: 0 };
 function farmInHe() { if (!state.botPos) return false; const p = farmInLocal('barn', state.botPos, farmInHeAt); return Math.abs(p.x) < 9 && Math.abs(p.z) < 15; }
 // One of the herd behind its walls while nothing in there is drawn (he among them: she is moved all the same, his hands may be on her)

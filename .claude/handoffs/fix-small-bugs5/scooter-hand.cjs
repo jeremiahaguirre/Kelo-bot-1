@@ -1,0 +1,11 @@
+// How far his right palm is from the bar as he wheels the e-scooter off its dock, from five sides (BUG-383): node scooter-hand.cjs <site>
+const path = require('path'), D = path.join(__dirname, '../../../scripts/'), PARTS = require(D + 'solid-parts.cjs'), { serve } = require(D + 'perf-lib.cjs'), { chromium } = require('playwright');
+const play = PARTS.dock.play.toString(), at = play.indexOf('{', play.indexOf('=>')) + 1;
+const probe = () => { const v = new THREE.Vector3(), Q = window.__Q = []; const f = scooterBackFrame; keloFrameHooks.push({ fn: () => { const B = scooterBacking; if (!B || !keloReach) { if (Q.length && Q.at(-1) !== '-') Q.push('-'); return; }
+  const g = [B.m.userData.gripL, B.m.userData.gripR].filter(Boolean).map(q => q.getWorldPosition(new THREE.Vector3())), p = keloRightHand.localToWorld(new THREE.Vector3(0, -KELO_PALM, 0)), P = keloGroup.position, d = Math.min(...g.map(q => q.distanceTo(p)));
+  Q.push([(d / 1.6 * 100).toFixed(0), B.got.toFixed(2), keloGroup.rotation.y.toFixed(2), ((P.x - B.k.x) * B.bz - (P.z - B.k.z) * B.bx).toFixed(2), Math.min(...g.map(q => Math.hypot(q.x - P.x, q.z - P.z))).toFixed(2)].join('/')); } }); };
+const text = play.slice(0, at) + '(' + probe + ')();' + play.slice(at).replace(/\}\s*;?\s*$/, '; console.log("Q " + JSON.stringify(__Q)); }');
+PARTS.dockhand = { play: { toString: () => text }, arg: {}, extra: true };
+const { run } = require(D + 'solid-check.cjs');   // (it copies the list of parts)
+(async () => { const srv = await serve(path.resolve(process.argv[2])), b = await chromium.launch(); const nc = b.newContext.bind(b); b.newContext = async o => { const c = await nc(o); c.on('console', m => { if (m.text().startsWith('Q ')) { let n = 0; const runs = JSON.parse(m.text().slice(2)).join(' ').split(' - ').map(s => s.replace(/ ?-$/, '').split(' ')); for (const r of runs) console.log(`${++n}: ${r.length} frames, over 20 cm ${r.filter(q => +q.split('/')[0] > 20).length}, most ${Math.max(...r.map(q => +q.split('/')[0]))} cm; cm/back/his turn/aside/bar off: ${r.filter((q, i) => i % 12 === 0).join(' ')}`); } }); return c; };
+  const r = await run(b, `http://127.0.0.1:${srv.address().port}`, 'dockhand'); console.log(r.errors, r.fail || '', r.log.map(l => l.what + ' ' + l.end).join('; ')); await b.close(); srv.close(); })().catch(e => { console.error(e); process.exit(1); });

@@ -13,13 +13,16 @@ const REAL_MODELS = [
   { re: /chess/, file: 'chess-set.glb', metres: 0.5 },
   { re: /avocado/, file: 'avocado.glb', metres: 0.11 },
   { re: /olives?\b/, file: 'olive-dish.glb', metres: 0.3 },
-  { re: /^(?!.*(food|bones|tank|rod|net|hook|fishing|tackle|guide)).*(barramundi|salmon|\bfish\b|trout|\bcod\b|\bbass\b|perch|burbot|walleye|kokanee|\bpike\b|\bchar\b|whitefish|sturgeon)/, file: 'fish.glb', metres: 0.65, turn: Math.PI / 2 },
+  { re: /^(?!.*(tacos?|food|bones|tank|rod|net|hook|fishing|tackle|guide)).*(barramundi|salmon|\bfish\b|trout|\bcod\b|\bbass\b|perch|burbot|walleye|kokanee|\bpike\b|\bchar\b|whitefish|sturgeon)/, file: 'fish.glb', metres: 0.65, turn: Math.PI / 2 },
   { re: /teacup|tea ?cup|cup of tea|\bmug of tea\b/, file: 'teacup.glb', metres: 0.15 },
   { re: /water ?bottle|canteen/, file: 'water-bottle.glb', metres: 0.26 },
   { re: /boom ?box|\bradio\b|stereo|ghetto blaster|cassette player/, file: 'boombox.glb', metres: 0.5, turn: Math.PI },
   { re: /^(?!.*(digital|dslr|\bslr\b|mirrorless|camcorder|action|gopro|security|web ?cam|phone|compact|point.and|\bfpv\b|film|roll|bag|strap|tripod|lens|drone)).*\bcamera\b/, file: 'antique-camera.glb', metres: 1.6 },
   { re: /toy car|model car\b|matchbox car|race car toy|remote.control car|\brc car\b/, file: 'toy-car.glb', metres: 0.2 },
   { re: /^(?!.*\b(toy|model|cable|street|tram|rail|dump|keys?|battery|wash|seat|charger|wax|jack|remote|rc)\b).*\b(car|automobile|sedan)\b/, file: 'car.glb', metres: 4.5 },
+  { re: /\bice auger\b/, file: 'items/ice-auger.glb', metres: 1.2 },
+  { re: /mirrored sunglasses/, file: 'items/mirror-sunglasses.glb', metres: 0.148 },   // (as off the shelf at Coastal Beach Gear, js/lacoast.js; so is the umbrella)
+  { re: /striped beach umbrella/, file: 'items/rolled-beach-umbrella.glb', metres: 1.066 },
   { re: /sunglasses|shades\b/, file: 'sunglasses.glb', metres: 0.145 },
   // chair.glb (lounge chairs only) and armchair.glb share a lounge-chair shape: at 1.06 m wide the seat is a real 0.45 m high (it
   // was 0.35 m at 0.83) and the back 0.88 m
@@ -139,6 +142,7 @@ const REAL_MODELS = [
   { re: /(leather )?work gloves/, file: 'items/leather-gloves.glb', metres: 0.253 },
   { re: /^(?!.*\blead\b).*(\btig torch\b|tig welding torch)/, file: 'items/tig-torch.glb', metres: 0.202 },
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
+  { re: /^(?!.*(sauce|seasoning|shells?|\bkit\b)).*\btacos?\b/, file: 'items/fish-tacos.glb', metres: 0.2 },
   // the oil change (js/maintenance.js) and the boardwalk's ice cream (js/lacoast.js)
   { re: /combination wrench(?!( |-)?(set|es))/, file: 'items/combination-wrench.glb', metres: 0.318 },
   { re: /(oil )?filter wrench/, file: 'items/filter-wrench.glb', metres: 0.34 },
@@ -182,6 +186,9 @@ const REAL_MODELS = [
   { re: /(herbicide|insecticide|fungicide).*\btote\b/, file: 'items/chemical-tote.glb', metres: 0.66 },
   { re: /^(?!.*(baler|wrap|wagon|spear|twine)).*(round[- ]bales?|round hay bales?)\b/, file: 'items/round-bale.glb', metres: 1.524 },
   { re: /\b(layer|grower|starter|dairy) ration\b/, file: 'items/feed-sack.glb', metres: 0.65 },
+  { re: /^egg flat$/, file: 'items/egg-flat.glb', metres: 0.31 },
+  { re: /^hen feed hopper$/, file: 'items/hen-hopper.glb', metres: 1.217 },
+  { re: /^nest egg tray$/, file: 'items/nest-egg-tray.glb', metres: 2.304 },
   // the pier stalls and the surf shop name these by a word (js/lacoast.js)
   { re: /^souvenir$/, file: 'items/pier-lure.glb', metres: 0.113 },
   { re: /^wax$/, file: 'items/surf-wax.glb', metres: 0.09 },

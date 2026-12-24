@@ -1,0 +1,14 @@
+// BUG-336: he walks between machines of the north building; how dark is the picture on the way? node lamp-walk.cjs <site> <out> <level> <hour> <key,key,...>
+const path=require('path'),fs=require('fs');const{serve,boot}=require('../../../scripts/perf-lib.cjs');const[SITE,OUT,LEVEL,HOUR,KEYS]=process.argv.slice(2);
+(async()=>{fs.mkdirSync(OUT,{recursive:true});const srv=await serve(path.resolve(SITE)),{browser,page,errors}=await boot(srv,{level:LEVEL,nodraw:true,seed:7,width:480,height:270,settle:300});
+ const r=await page.evaluate(async({H,keys})=>{const wait=ms=>new Promise(q=>setTimeout(q,ms));decideNextAction=async()=>{};agendaTick=goalsTick=runAutonomousLifeTick=runFamiliarRoutineTick=agendaLifeTick=()=>false;tryActivity=async()=>false;state.isPracticing=true;state.followCam=true;buildWorkshop3D();
+  const B=NORTH_BUILDING;state.botPos={x:B.x+B.doors.south.x,z:B.z+B.d/2+3};state.targetPos={...state.botPos};const pin=()=>applySkyForHour(H,200);
+  let working=false;const c=document.createElement('canvas');c.width=96;c.height=54;const x=c.getContext('2d',{willReadFrequently:true}),out=[],img={};
+  let done=false;runNorthBuildingVisit({stops:keys.map(k=>({key:k,act:async()=>{working=true;await wait(1500);working=false;return true;}}))}).then(()=>{done=true;},e=>{done=String(e);});
+  const t0=performance.now();while(!done&&performance.now()-t0<260000){await wait(350);if(!indoorTrip.active||!indoorTrip.pos)continue;pin();__nodraw=false;renderWorld();x.drawImage(renderer.domElement,0,0,96,54);const u=renderer.domElement.toDataURL('image/jpeg',.85);__nodraw=true;
+   const d=x.getImageData(0,0,96,54).data;let s=0,k=0;for(let i=0;i<d.length;i+=4){const l=.2126*d[i]+.7152*d[i+1]+.0722*d[i+2];s+=l;if(l<16)k++;}const g=wnBuilt.north,l=g.userData.lamp.position,p=indoorTrip.pos;
+   const inside=Math.abs(p.x-B.x)<B.w/2&&Math.abs(p.z-B.z)<B.d/2;if(!inside)continue;out.push([+((performance.now()-t0)/1000).toFixed(1),wnJobTrip.floor,working?1:0,+(s/5184).toFixed(1),+(k/51.84).toFixed(0),+Math.hypot(l.x+g.position.x-p.x,l.z+g.position.z-p.z).toFixed(1)]);img[out.length]=u;}
+  return{out,img,done};},{H:+HOUR,keys:KEYS.split(',')});
+ for(const n in r.img)fs.writeFileSync(path.join(OUT,String(n).padStart(3,'0')+'.jpg'),Buffer.from(r.img[n].split(',')[1],'base64'));
+ fs.writeFileSync(path.join(OUT,'rows.json'),JSON.stringify(r.out));const W=r.out.filter(q=>!q[2]),m=a=>a.sort((x,y)=>x-y)[a.length>>1],M=i=>Math.max(...W.map(q=>q[i]));
+ console.log(OUT.split('/').pop(),'done',r.done,'walk pictures',W.length,'black % median',m(W.map(q=>q[4])),'worst',M(4),'| over 60 % black',W.filter(q=>q[4]>60).length,'| brightness min',Math.min(...W.map(q=>q[3])),'median',m(W.map(q=>q[3])),'| lamp off him max',M(5),'median',m(W.map(q=>q[5])),'errors',errors.length,errors[0]||'');await browser.close();srv.close();})().catch(e=>{console.error(String(e).slice(0,500));process.exit(1);});

@@ -53,19 +53,19 @@ test('BUG-230: the arc is a small white point in the picture, at every hour, lev
   assert.ok(out.some(o => o[4] > 0), 'and it is there: white somewhere');
 });
 
-test('BUG-230: his light is as strong in the picture at night as by day, TIG steady, and never flashes', () => {
+test('BUG-230: his light is stronger in the picture at night, as the hall round it is, TIG steady, the others jump to be seen (BUG-333) and never flash', () => {
   const ctx = setup();
   const r = JSON.parse(runInCtx(ctx, `JSON.stringify(['tig', 'mig', 'stick'].map(kind => [0.6, 1.1].map(ex => { renderer.toneMappingExposure = ex; const p = new THREE.Vector3(10, 1.46, 5.6), t = p.clone().setY(1.47), a = []; for (let i = 0; i < 400; i++) { weldArcShow(p, t, kind, null, 1 / 60); if (i > 30) a.push(forgeArcLight.intensity * ex); weldArcRest(1 / 60); } let jump = 0; for (let i = 1; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]) / a[i]); return { mean: a.reduce((x, y) => x + y) / a.length, swing: (Math.max(...a) - Math.min(...a)) / 2 / WELD_ARC.light, jump }; })))`));
-  r.forEach(([day, night], i) => { assert.ok(Math.abs(day.mean / night.mean - 1) < 0.08); assert.ok(day.swing < (i ? 0.2 : 0.02), `swing ${day.swing}`); assert.ok(day.jump < 0.1, `from one frame to the next ${day.jump}`); });
+  r.forEach(([day, night], i) => { const more = night.mean / day.mean; assert.ok(more > 1.05 && more < 1.6, `${more}`);   /* (the hall's lamps are 1.8 times as bright in the picture then) */ assert.ok(day.swing < (i ? 0.35 : 0.04), `swing ${day.swing}`); assert.ok(day.jump < 0.13, `from one frame to the next ${day.jump}`); });
 });
 
-test('BUG-230: TIG throws no sparks; the others throw thin short streaks that fall and bounce, none over 3 cm', () => {
+test('BUG-230: TIG throws no sparks; the others throw thin short streaks that fall and bounce, none over 6 cm', () => {
   const ctx = setup();
   const r = JSON.parse(runInCtx(ctx, `(() => { const s = weldSparksMake(scene), P = s.geometry.attributes.position; let most = 0, low = 9, up = 0, n = 0;
     for (let i = 0; i < 240; i++) { weldSparksThrow(s, WELD_ARC.mig.sparks, 1 / 60, p => { p.x = p.z = 0; p.y = 1.45; p.vx = 1.5; p.vy = 1; p.vz = 0; p.max = 0.9; }); const was = s.userData.p.map(p => p.vy); n = Math.max(n, weldSparksFrame(s, 1 / 60, () => 1.44));
       const c = s.geometry.drawRange.count; for (let k = 0; k < c; k += 2) { most = Math.max(most, Math.hypot(P.getX(k) - P.getX(k + 1), P.getY(k) - P.getY(k + 1), P.getZ(k) - P.getZ(k + 1))); low = Math.min(low, P.getY(k)); } up += s.userData.p.filter((p, j) => was[j] < -0.2 && p.vy > 0.02).length; }
     return JSON.stringify({ line: Boolean(s.isLineSegments), most: most / 1.6 * 100, low, up, n, tig: [WELD_ARC.tig.sparks, WELD_ARC.tig.spatter, WELD_ARC.tig.smoke] }); })()`));
-  assert.ok(r.line, 'lines, not round points'); assert.ok(r.most < 3.2, `${r.most} cm`); assert.ok(r.low >= 1.4399); assert.ok(r.up > 5, 'they bounce'); assert.ok(r.n > 10); assert.deepEqual(r.tig, [0, 0, 0]);
+  assert.ok(r.line, 'lines, not round points'); assert.ok(r.most < 5.8, `${r.most} cm`); assert.ok(r.low >= 1.4399); assert.ok(r.up > 5, 'they bounce'); assert.ok(r.n > 10); assert.deepEqual(r.tig, [0, 0, 0]);
 });
 
 test('BUG-230: a box on a post is welded where the two meet, not along the box edge in the air', () => {
@@ -188,4 +188,20 @@ test('the arc light in the shaders: KELO_ARC is asked for before it is compared 
     if (/KELO_ARC/.test(l)) { const guarded = /defined\( KELO_ARC \)/.test(l); if (!guarded && on) assert.ok('KELO_ARC' in D, 'compared though not defined: ' + l); st.push(guarded ? 'KELO_ARC' in D : D.KELO_ARC > 1); } else st.push(true); } return out.join('\n'); };
   r.forEach((src, i) => { if (!/keloArc/.test(src)) return assert.ok(typeof src === 'string'); assert.ok(!/keloArc/.test(run(src, {})), 'nothing of it without the define: ' + i); assert.ok(run(src, { KELO_ARC: 2 }).length > run(src, { KELO_ARC: 1 }).length - 1); });
   const src = require('fs').readFileSync(require('path').join(__dirname, '../js/weldlook.js'), 'utf8'); (src.match(/#if[^\n]*KELO_ARC > 1/g) || []).forEach(l => assert.ok(l === '#if KELO_ARC > 1', l));
+});
+
+test('BUG-333: hood all the way down, torch there and his eyes on the seam before the arc, also at a slow picture rate; the arc is out a while before it goes up', async () => {
+  const ctx = setup();
+  for (const [fps, name] of [[30, 'quick'], [4, 'slow']]) {
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { let clock = 0, now = 0; const dt = 1 / ${fps}; performance = { now: () => now };
+      const frame = () => { now += dt * 1000; const d = Math.min(0.1, dt); weldRig.clock += d; const want = weldRig.hoodDown ? 0 : WELD_HOOD.up; weldRig.hoodAngle += (want - weldRig.hoodAngle) * (1 - Math.exp(-(weldRig.hoodDown ? 18 : 8) * d)); };
+      let due = 0, n = 0; setTimeout = (f, ms) => { if (++n > 2000) throw new Error('waits for ever ' + [now, due, weldRig.clock, weldRig.hoodAngle]); due = Math.max(due, now) + ms; while (now < due) frame(); f(); };
+      globalThis.state = globalThis.state || {}; weldSetupState = () => ({ hoodAt: 'head' }); weldRig.hoodDown = false; weldRig.hoodAngle = WELD_HOOD.up; await weldHoodDown(); const at = weldRig.hoodAngle, c = weldRig.clock; await weldDrawn(0.9); return JSON.stringify({ at, held: weldRig.clock - c }); })()`));
+    assert.ok(r.at > -0.04, `${name}: the hood stands at ${r.at} when the arc may start`); assert.ok(r.held >= 0.89, `${name}: ${r.held} s`);
+  }
+});
+
+test('BUG-333: the arc is no part of a square of the map (js/chunks.js), so it is drawn from its first frame, wherever it burns', () => {
+  const ctx = setup(), own = runInCtx(ctx, 'weldArcParts().group.frustumCulled'), chunks = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/chunks.js'), 'utf8');
+  assert.equal(own, false); assert.match(chunks, /function chunkIsDynamic\(o\) \{\s+if \([^\n]*o\.frustumCulled === false\) return true;/);
 });

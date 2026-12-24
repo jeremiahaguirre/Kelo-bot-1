@@ -177,20 +177,23 @@ function flyCorners(start, u, tour) {
     }
 // The floor raised over everything under the fuselage and the wing tips (plus FLY_CLEAR), then limited to
 // FLY_GRADE both ways so the climb starts early and the descent never drops onto a roof
-function flyRaiseFloor(plan, half, clear) {
-      const n = plan.X.length, need = new Float32Array(n);
+// (side: how far out beside the wing tips it looks too)
+function flyRaiseFloor(plan, half, clear, side = 0) {
+      const n = plan.X.length, need = new Float32Array(n), across = [0, half * 0.5, -half * 0.5, half, -half];
+      for (let o = half + 3; o <= half + side; o += 3) across.push(o, -o);
       for (let i = 0; i < n; i++) {
         const j = Math.min(n - 1, i + 1), k = Math.max(0, i - 1), hx = plan.X[j] - plan.X[k], hz = plan.Z[j] - plan.Z[k], L = Math.hypot(hx, hz) || 1, wx = -hz / L, wz = hx / L;
         let top = -Infinity;
-        for (const o of [0, half * 0.5, -half * 0.5, half, -half]) top = Math.max(top, flyTopAt(plan.X[i] + wx * o, plan.Z[i] + wz * o));
+        for (const o of across) top = Math.max(top, flyTopAt(plan.X[i] + wx * o, plan.Z[i] + wz * o));
         need[i] = top;
       }
       plan.top = need;
-      const s = i => i * plan.STEP, cruise = PLANE_FLIGHT.cruise;
+      const s = i => i * plan.STEP, cruise = (plan.F || PLANE_FLIGHT).cruise;
       // (only where it flies: on the wheels and in the last of the flare it is on the strip itself)
       for (let i = 0; i < n; i++) {
         const alt = planeAltAt(plan, s(i));
         if (alt < 1.5) continue;
+        if (side && need[i] < Math.max(plan.G[i], WATER_LEVEL) + 0.6) continue;   // (nothing stands there: it climbs from the strip as steadily as it flies)
         plan.B[i] = Math.max(plan.B[i], need[i] + clear - Math.min(alt, cruise));
       }
       const d = FLY_GRADE * plan.STEP;
@@ -201,8 +204,8 @@ function flyRaiseFloor(plan, half, clear) {
       return plan;
     }
 // Anything on the landing strip: a vehicle, a person (the town folk), an obstacle
-function flyStripClear(start, u, half) {
-      const len = PLANE_FLIGHT.stopAt + PLANE_FLIGHT.rollout + 26, w = { x: -u.z, z: u.x };
+function flyStripClear(start, u, half, F = PLANE_FLIGHT) {
+      const len = F.stopAt + F.rollout + 26, w = { x: -u.z, z: u.x };
       const onStrip = (x, z) => { const dx = x - start.x, dz = z - start.z, a = dx * u.x + dz * u.z, b = dx * w.x + dz * w.z; return a > -1 && a < len && Math.abs(b) < half + 1; };
       const plane = typeof builtAirplane === 'function' && builtAirplane();
       const pid = plane && plane.v ? plane.v.id : null;
@@ -234,7 +237,8 @@ if (typeof flyPlaneCircuit === 'function') {
   flyPlaneCircuit = async function (v, start, u) {
       const tour = flyPickTour(start), w = { x: -u.z, z: u.x }, at = ([a, b]) => ({ x: start.x + u.x * a + w.x * b, z: start.z + u.z * a + w.z * b });
       const t0 = performance.now(), half = (typeof buildFootprint === 'function' ? buildFootprint('ultralight').width : 16) / 2;
-      const cells = await flyPrewarm(flyCorners(start, u, tour).map(at), half + FLY_CELL);
+      const field = typeof planeFieldFor === 'function' && planeFieldFor(start), way = field ? planeFieldPlan(field, start, tour) : null;
+      const cells = await flyPrewarm(way ? way.X.map((x, i) => ({ x, z: way.Z[i] })).filter((q, i) => i % 4 === 0 && planeAltAt(way, i * way.STEP) > 1) : flyCorners(start, u, tour).map(at), half + FLY_CELL + (way ? way.F.side : 0));
       flyNote('prewarm', { cells, ms: Math.round(performance.now() - t0) });
       flyNextTour = tour;
       return flyBaseFlyCircuit(v, start, u);
@@ -248,7 +252,13 @@ if (typeof planeCircuitFor === 'function') {
       const half = (typeof buildFootprint === 'function' ? buildFootprint('ultralight').width : 16) / 2;
       tour = tour || flyNextTour || flyPickTour(start); flyNextTour = null;
       F.corners = flyCorners(start, u, tour);
-      const tPlan = performance.now();
+      const tPlan = performance.now(), field = typeof planeFieldFor === 'function' && planeFieldFor(start);
+      if (field) {
+        F.corners = keep;
+        const way = planeFieldPlan(field, start, tour); flyRaiseFloor(way, half, way.F.clear, way.F.side); way.half = half;
+        flyNote('plan', { tour: tour.map(p => p.name), len: Math.round(way.sEnd), maxTop: +Math.max(...way.top).toFixed(1), ms: Math.round(performance.now() - tPlan) });
+        return way;
+      }
       let plan;
       try { plan = flyBaseCircuit(start, u); } finally { F.corners = keep; }
       flyRaiseFloor(plan, half, FLY_CLEAR.plane);
@@ -264,8 +274,9 @@ if (typeof planeFlightAdvance === 'function') {
   const flyBaseAdvance = planeFlightAdvance;
   planeFlightAdvance = function (f, dt) {
       const plan = f.plan;
-      if (plan && plan.start && !f.done && !f.goneRound && plan.sTouch - f.s < 70 && plan.sTouch - f.s > 60) {
-        const c = flyStripClear(plan.start, plan.u, plan.half);
+      const last = plan && planeFinalLen(plan.F || PLANE_FLIGHT);
+      if (plan && plan.start && !f.done && !f.goneRound && plan.sTouch - f.s < last + 9.5 && plan.sTouch - f.s > last - 0.5) {
+        const c = flyStripClear(plan.start, plan.u, plan.half, plan.F);
         if (!c.clear) {
           f.goneRound = true;
           state.speechBubble = `Going around: ${c.why} on the strip.`;
@@ -275,6 +286,7 @@ if (typeof planeFlightAdvance === 'function') {
           // went to the nearest point of it, facing another way.)
           const at = ([a, b]) => ({ x: plan.start.x + plan.u.x * a - plan.u.z * b, z: plan.start.z + plan.u.z * a + plan.u.x * b });
           const i = Math.floor(f.s / plan.STEP), flown = Array.from({ length: i + 1 }, (_, k) => ({ x: plan.X[k], z: plan.Z[k] }));
+          if (plan.field) { f.plan = planeFieldPlan(plan.field, plan.start, plan.tour, { flown, heading: f.heading, sRoll: plan.sRoll }); f.plan.half = plan.half; flyRaiseFloor(f.plan, plan.half, plan.F.clear, plan.F.side); return flyBaseAdvance(f, dt); }
           const line = planeLinePoints(flown[i], f.heading, [at([90, -30]), at([FLY_FINAL, 0]), at([PLANE_FLIGHT.stopAt, 0])]);
           const fresh = flyRaiseFloor(planeFromLine([...flown, ...line.slice(1)]), plan.half, FLY_CLEAR.plane);
           f.plan = Object.assign(fresh, { tour: plan.tour, start: plan.start, u: plan.u, half: plan.half });
@@ -370,10 +382,7 @@ if (typeof airAltitude === 'function') {
       u.flyWant = want;
       const rate = balloon ? 1.6 : 3.2;
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
-      if (u.flame) {
-        const roar = u.alt < want - 0.2 ? 2.4 : u.alt > 0.5 ? 1.2 : 0.6;
-        u.flame.scale.set(1, roar + Math.sin(t * 23) * 0.25 * roar, 1);
-      }
+      if (u.flame) balloonFlameTick(u, want, t);
       const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
       return (u.lift ?? 1) * (shown + bob);
     };

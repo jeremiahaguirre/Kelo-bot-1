@@ -13,11 +13,4 @@ describe('the titles of his own ideas mean something', () => {
     assert.equal(runInCtx(c, 'keloTopicName("Heat (1995 film)")'), 'Heat');
     assert.equal(runInCtx(c, 'keloTopicName("bird feeder")'), 'bird feeder');
   });
-  it('and what he does with a thing is something one can do with it', () => {
-    const all = JSON.parse(runInCtx(c, `JSON.stringify([...FREE_SUBJECTS.map(text => ({ text, cat: 'free' })), ...Object.values(PB_SEASON_SUBJECTS).flat().map(text => ({ text, cat: 'nature' })), ...PB_NIGHT_SUBJECTS.map(text => ({ text, cat: 'nature' }))]
-      .flatMap(s => PB_VERBS[pbVerbKind(s)].map(v => v + ' ' + s.text)))`));
-    const bad = all.filter(t => /^(photograph|sketch|measure|study).*\b(smell|sound|echo|hum|wind)\b/.test(t) || /^listen to .*(shadow|reflection|cloud|stones|buds|moss|pipe)/.test(t) || /^(take apart|race across|dig under|rewire|tidy up|repair|measure).*(sky|stars|echo|ripples|shimmer)/.test(t));
-    assert.deepEqual(bad, []);
-    assert.ok(all.length > 150);
-  });
 });

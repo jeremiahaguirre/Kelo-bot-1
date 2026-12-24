@@ -6,7 +6,7 @@ const { createGameContext, runInCtx } = require('./harness');
 
 // BUG-17, 18: these two asked hasAIKey, a function that exists nowhere (it is hasLLMKey)
 function setup(key) {
-  const ctx = createGameContext(['js/sitedata.js', 'js/braincharter.js', 'js/agent.js', 'js/memory.js'], { setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0 });
+  const ctx = createGameContext(['js/sitedata.js', 'js/braincharter.js', 'js/agent.js', 'js/readydeeds.js', 'js/memory.js'], { lakeFrozen: () => false, isRaining: () => false, setInterval: () => 0, clearInterval: () => {}, setTimeout: () => 0 });
   runInCtx(ctx, `
     apiKey = ${JSON.stringify(key)};
     var asked = [];

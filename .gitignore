@@ -1,11 +1,13 @@
-node_modules/
+node_modules
 dist/
 # The phone app build (npm run build:web); made fresh from the repo files each time
 /www/
 # The published build (npm run build:site); made fresh from the repo files each time
 _site/
+tools/blender/plant/__pycache__/
 tools/blender/buildings/__pycache__/
 tools/blender/workshop/__pycache__/
+tools/blender/workshop/machines/__pycache__/
 .aistudio/
 .build-outputs/
 .gradle/

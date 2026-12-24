@@ -11,7 +11,7 @@
 //   - ShopSaber IS 510: a heavy welded-steel sheet router with a vacuum table
 //   - Laguna SmartShop: an industrial router with a tool changer, for cabinets and signs
 //   - Haas VS-1 and VS-3: big vertical machining centres
-//   - Waldrich Coburg Taurus: a giant gantry mill in its own high bay
+//   - Haas GM-2-5AX (key taurus): a 5-axis gantry mill for big castings
 
 // --- Chips, dust and coolant ------------------------------------------------------------------------
 // A small pool of particles per machine while it cuts (they fly, fall and fade)
@@ -154,6 +154,7 @@ function routerHead(u, x, z, plunge = 0) {
       u.gantry.position.x = Math.max(-u.travel.x, Math.min(u.travel.x, x));
       u.carriage.position.z = Math.max(-u.travel.z, Math.min(u.travel.z, z));
       u.zSlide.position.y = (u.zBase || 0) - plunge;
+      if (u.hose) routerHoseBend(u);   // (the dust hose up to its port: js/routerhose.js)
     }
 
 // The router job, by his hands (coordinator, 2026-12-21). Two stops: the set-up and the cut, then the unload.
@@ -438,12 +439,14 @@ async function routerHandsOn(ctx, reach, ms = 2600) {
 // leans in over the bed
 function routerParkX(u) { return -Math.min(u.travel.x, u.w / 2 - 0.18); }
 function routerPark(u) { routerHead(u, routerParkX(u), 0, 0); }
-// What hangs on the frame's loading end for the unload: the shop vacuum's wand (a 95 cm tube) and a sanding block
+// What hangs on the frame's loading end for the unload: the cordless vacuum (a 95 cm tube) and a sanding block
 const ROUTER_WAND = 0.95;
 // (the frame's outer end at the loading side, frame metres: across its middle, |z| < 0.4 m, from knee to chest
 // height: the end rail, not the pendant on its corner)
 function routerFaceX(m) {
       const u = m.userData, F = u.frame || m;
+      // (a router at its real size: its shelf's outer edge. By its shapes' bounds the AltMill's screen counted, and its tools hung 17 cm off it)
+      if (u.faceX === undefined && u.realU) u.faceX = routerBed(m).side * u.w / 2;
       if (u.faceX === undefined) {
         F.updateWorldMatrix(true, true);
         const inv = new THREE.Matrix4().copy(F.matrixWorld).invert(), s = routerBed(m).side;
@@ -471,13 +474,15 @@ function routerTools(m) {
       const w = new THREE.Group();
       mmCyl(w, 0.019, ROUTER_WAND, 'plasticDark', 0, 0, ROUTER_WAND / 2, { axis: 'z' });
       mmBox(w, 0.11, 0.018, 0.035, 'plasticDark', 0, -0.012, ROUTER_WAND);
-      // (on hooks along the outside of the end rail, clear of the sheet and what is lifted off it)
-      u.wand = hang(w, 'vacuum wand', face + s * 0.025, u.bedTop - 0.02, -ROUTER_WAND / 2);
+      // (on two hooks under the shelf at the frame's loading end, tools/blender/workshop/machines/routerlib.py tool_shelf; clear of the sheet and what
+      // is lifted off it)
+      u.wand = hang(w, 'vacuum wand', face + s * 0.055, u.bedTop - 0.02, -ROUTER_WAND / 2);
+      if (typeof routerWandDress === 'function') routerWandDress(u);   // (js/routerhose.js: the cordless one, its motor and bin behind his hand)
       const b = new THREE.Group();
       mmBox(b, 0.07, 0.028, 0.12, 'wood', 0, 0, 0);
       mmBox(b, 0.071, 0.003, 0.121, 'copper', 0, -0.0015, 0);   // (the abrasive paper round its face)
-      // (on the end rail, between the parked clamps)
-      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.05, 0);
+      // (on the shelf, between the parked clamps)
+      u.sander = hang(b, 'sanding block', face - s * 0.05, u.bedTop + 0.0415, 0);
       return u;
     }
 
@@ -627,7 +632,7 @@ function routerPlan(def, job) {
         u.sheet.position.set(x1, u.sheet.position.y, 0);
         free(); still();
       };
-      // the shop vacuum's wand (the dust collector's hose end): hung on the frame's loading end (routerTools)
+      // the shop vacuum's wand (cordless): hung on the frame's loading end (routerTools)
       const wandOf = m => routerTools(m).wand;
       const wandPark = (m, w) => { const F = m.userData.frame || m, p = w.userData.park; F.attach(w); w.position.set(p.x, p.y, p.z); w.rotation.set(0, 0, 0); };
       // The wand held for its nozzle at n (frame), he facing the bed across it (side: the side he stands on): keloRightHand
@@ -660,7 +665,7 @@ function routerPlan(def, job) {
         };
         await hook();
         if (typeof keloRightHand !== 'undefined' && keloRightHand) keloRightHand.attach(w);
-        ctx.say('Vacuuming the chips', 'Dust collector hose off the shoe, wand on: every chip off the sheet before anything is lifted.');
+        ctx.say('Vacuuming the chips', 'The cordless vacuum off its hooks: every chip off the sheet before anything is lifted.');
         for (const side of [1, -1]) {
           for (const xi of [-0.8, 0, 0.8]) {
             await beside(ctx, m, sx + xi, side);
@@ -780,7 +785,9 @@ function routerPlan(def, job) {
         ctx.face(to.x, to.z);
         await turned(ctx);
         const L = V(), R = V(), ran = keloClock(), tap = q => 0.012 * Math.max(0, Math.sin(ran() / 1000 * 6 + q));
-        hands(() => ({ l: pt(0.08, 0.935 + tap(0), 0.08, L), r: pt(-0.08, 0.935 + tap(Math.PI), 0.08, R) }));
+        // (on the keys; the AltMill has none: one hand holds its touch screen by the edge, the other taps it)
+        if (key === 'altmill') hands(() => ({ l: pt(0.13, 1.06, 0.06, L), r: pt(-0.02, 1.07, 0.12 - tap(0), R) }));
+        else hands(() => ({ l: pt(0.08, 0.935 + tap(0), 0.08, L), r: pt(-0.08, 0.935 + tap(Math.PI), 0.08, R) }));
         await on(ctx);
       };
       // the sanding block along the part's near edge (rub back and forth), his left hand holding the part down beside it
@@ -1525,58 +1532,54 @@ haasDef({
   products: ['A Haas-machined aluminium mold plate', 'A Haas-machined aluminium drone frame plate'], makes: [/mold|frame plate|plate/]
 });
 
-// --- Waldrich Coburg Taurus gantry mill -------------------------------------------------------------
+// --- Haas GM-2-5AX gantry mill -----------------------------------------------------------------------
+// (its key is the one it was first saved under, 'taurus': old saves keep its skill and jobs; where it stands and what it is: js/workshopnorth.js)
 registerWorkshopMachine({
-  key: 'taurus', name: 'Waldrich Coburg Taurus', short: 'Taurus gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
-  emoji: '🏗️', skill: 'Gantry milling on the Taurus', stand: { x: -5.0, z: 1.95 }, mill: true,
-  model: () => taurusModel(7.4),
+  key: 'taurus', name: 'Haas GM-2-5AX', short: 'GM-2-5AX gantry mill', kind: 'cnc', floor: 1, at: { x: -5.9, z: -2.3, ry: 0 }, size: { w: 3.6, h: 4.6, d: 7.8 }, color: 0x6b7f93,
+  emoji: '🏗️', skill: 'Gantry milling on the GM-2-5AX', stand: { x: -5.0, z: 1.95 }, mill: true,
+  model: () => taurusModel(),
   standOff: 0.17,   // (between it and the casting on its skid at P/D A1 there are 0.95 units: he stands in the middle of that)
   wiki: ['Milling (machining)', 'Gantry crane'], words: [/taurus|waldrich|coburg|gantry mill/i],
-  learned: 'The Waldrich Coburg Taurus is a travelling-gantry milling machine for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long floor table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
+  learned: 'A travelling-gantry milling machine is for huge parts: ship propellers, turbine housings, aircraft spars. The work is fixtured on a long table, the bridge moves over it, and big face mills take heavy cuts under flood coolant.',
   needs: ['bigCasting', 'faceMill', 'fixturePlate', 'coolant', 'earDefenders', 'safetyGlasses'],
-  products: ['A Taurus-machined bronze ship propeller', 'A Taurus-machined aluminium wing spar'], makes: [/propeller|spar|turbine housing/],
+  products: ['A gantry-milled bronze ship propeller', 'A gantry-milled aluminium wing spar'], makes: [/propeller|spar|turbine housing/],
   plan(job) {
     const key = this.key;
     const name = /spar|wing/i.test(job.make || '') ? this.products[1] : this.products[0];
+    if (typeof gmFormFor === 'function') gmFormFor(name);
     return {
-      title: `Machining ${wsWhat(name)} on the Taurus`, product: name, speech: 'The big one. The casting goes on the fixtures first.',
+      title: `Machining ${wsWhat(name)} on the gantry mill`, product: name, speech: 'The big one. The casting goes on the table first.',
       stops: [{
         key, act: async ctx => {
           const u = ctx.model.userData, m = ctx.model;
           await writeCam(ctx, this, name, strokePoints(PART_STROKES, 1.0, 2.6));
-          // (this key is the Haas GM-2-5AX in the north building now: the casting comes off its skid at P/D A1 onto
-          // the table with the pillar jib, which he works by its remote, js/workshopnorth.js northJibClampCasting;
-          // the Workshop's 10 t crane is never moved from here)
+          // (the casting comes off its skid at P/D A1 onto the table with the pillar jib, which he works by its remote,
+          // js/workshopnorth.js northJibClampCasting; the Workshop's 10 t crane is never moved from here)
           if (typeof northJibClampCasting === 'function' && !(await northJibClampCasting(ctx, u, m))) return false;
           await machineStep(ctx, 'Clamping the casting on the fixtures', 2400, null, 'Onto the fixture plates, bolted down.');
-          useWorkshopSupply('bigCasting', 1, 'Taurus job');
-          useWorkshopSupply('faceMill', 1, 'Taurus job');
-          useWorkshopSupply('coolant', 1, 'Taurus job');
-          const gz = u.gantry.position.z;   // (from where it stands parked)
-          await machineStep(ctx, 'Homing the gantry, probing the casting', 2000, k => { u.gantry.position.z = gz + (-u.len / 2 + 1.2 - gz) * Math.min(1, k * 2) + Math.sin(k * Math.PI) * 1.0; });
-          mmSetTower(u.tower, 'run');
-          const work = u.work;
-          await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => {
-            const pass = Math.floor(k * 6), pk = k * 6 - pass;
-            u.gantry.position.z = -1.4 + (pass % 2 ? 1 - pk : pk) * 3.2;
-            u.slide.position.x = -0.45 + pass * 0.18;
-            u.ram.position.y = -0.2 - 0.15;
-            u.cutter.rotation.y = t * 25;
-            work.children[0].scale.y = 1 - k * 0.25;
-            const tip = WS_SPRAY_A.set(u.slide.position.x, 0.98, u.gantry.position.z + 0.5);
-            wsSpray(m, tip, { color: 0xc9a227, metal: true, rate: 3, speed: 1.2, up: 1, size: 0.035, floor: 0.6, life: 0.8, max: 40 });
-            if (!u.coolMat) u.coolMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, depthWrite: false });
-            wsSpray(m, WS_SPRAY_B.set(0, 0.4, 0).add(tip), { mat: u.coolMat, rate: 3, speed: 0.6, up: 0.1, size: 0.04, gravity: 6, floor: 0.65, life: 0.4, max: 80 });
+          useWorkshopSupply('bigCasting', 1, 'GM-2-5AX job');
+          useWorkshopSupply('faceMill', 1, 'GM-2-5AX job');
+          useWorkshopSupply('coolant', 1, 'GM-2-5AX job');
+          // (from where it stands parked: out over the casting, a touch of the probe on two blades, and up again)
+          const C = u.cut, xs = C.x0 + C.off, xe = C.x1 + C.off, up = C.y, ease = q => q * q * (3 - 2 * q), g0 = u.gantry.position.x + C.off, A = xs + 0.42, B = xe - 0.42;
+          const top = x => C.top - C.h + gmTopAt(u.work.children[0], (x - (xs + xe) / 2) / 1.6, -0.36) * 1.6 + 0.02;
+          await machineStep(ctx, 'Homing the gantry, probing the casting', 5000, k => {
+            const go = (a, b) => ease(Math.min(1, Math.max(0, (k - a) / (b - a)))), at = g0 + (A - g0) * go(0, 0.25) + (B - A) * go(0.42, 0.58);
+            const dip = Math.sin(Math.PI * go(0.25, 0.42)) + Math.sin(Math.PI * go(0.58, 0.75));
+            gmToolAt(u, at, up + (top(at) - up) * dip, C.z - 0.36 * 1.6 * (go(0, 0.25) - go(0.75, 1)));
           });
+          mmSetTower(u.tower, 'run');
+          const from = u.gantry.position.x + C.off;
+          await machineStep(ctx, `Milling ${wsWhat(name)}`, 10000, (k, t) => gmMillAt(m, k, t, from));
+          // (it goes on by itself while he is away: js/gmcasting.js gmTick)
+          if (typeof wsCycleRun !== 'undefined' && wsCycleRun && wsCycleRun.leave) return true;
           wsClearSpray(m);
           mmSetTower(u.tower, 'idle');
-          u.ram.position.y = -0.2;
-          work.children[0].scale.y = 1;
-          await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every blade within a tenth of a millimetre.');
+          await machineStep(ctx, 'Measuring it with the laser tracker', 1500, null, 'Every face within a tenth of a millimetre.');
           return true;
         }
       }],
-      finish: () => { addMadeThing(name, 'Taurus gantry mill', { emoji: '🏗️' }); machineSkill(key, 8); }
+      finish: () => { addMadeThing(name, 'GM-2-5AX gantry mill', { emoji: '🏗️' }); machineSkill(key, 8); }
     };
   }
 });

@@ -1466,16 +1466,7 @@ function exploreSpotAction(action) {
       }
       if (action === 'send') {
         exploreHideSpotMenu();
-        // The same suggestion a ground click used to send
-        const rx = Math.round(pt.x * 10) / 10, rz = Math.round(pt.z * 10) / 10;
-        const isMountain = rz < -13 || pt.y > 2.2;
-        synthesizeUnboundedExperience(
-          isMountain
-            ? `Hike up to mountain coordinate (${rx}, ${rz}) at +${pt.y.toFixed(1)}m altitude and core-drill for gold & minerals`
-            : `Explore valley coordinate (${rx}, ${rz}) and weld an experimental 3D landmark`,
-          isMountain ? 'Mountain Expedition' : 'Terrain Click',
-          { x: rx, z: rz }
-        );
+        dropLookBeacon(pt.x, pt.z);   // (he goes there and looks: it used to start a weld for his Museum, js/agent.js visitLookSpot, BUG-360)
         return;
       }
       if (action === 'info') {

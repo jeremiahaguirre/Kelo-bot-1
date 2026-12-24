@@ -2,6 +2,7 @@
 // (without the bump-map fix below in look.js, Medium and High show the white glare: .claude/handoffs/fix-la-realism.md)
 const { chromium } = require('playwright'); const http=require('http'),fs=require('fs'),path=require('path');
 const [,, ROOT, GFX, OUT, HOUR, WHICH]=process.argv; fs.mkdirSync(OUT,{recursive:true});
+require('./perf-lib.cjs').levelOf(GFX);   // (an unknown name is refused, not played as balanced)
 const T={'.html':'text/html','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.glb':'model/gltf-binary','.svg':'image/svg+xml','.wasm':'application/wasm'};
 const srv=http.createServer((q,r)=>{let p=decodeURIComponent(q.url.split('?')[0]);if(p.endsWith('/'))p+='index.html';const f=path.join(ROOT,p);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){r.writeHead(404);return r.end();}r.writeHead(200,{'Content-Type':T[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(r);});
 srv.listen(0,'127.0.0.1',async()=>{const b=await chromium.launch(),p=await b.newPage({viewport:{width:960,height:540}});

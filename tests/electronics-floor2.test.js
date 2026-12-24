@@ -90,6 +90,15 @@ describe('Workshop floor 2: real sizes', () => {
     const mast = 2.65 + 9.3 / 2 - 1.0 - 0.16;
     for (const f of [1, 2, 3]) { const { g, mid, near } = r[f]; assert.ok(g[1] <= mast && g[1] - g[0] >= 0.8 * 1.6, `floor ${f}: ${g}`); assert.equal(mid, (g[0] + g[1]) / 2); assert.deepEqual(near, [], `floor ${f}`); }
   });
+  it('nothing hangs in a landing gate\'s way: its track is in the floor, the signs over his head', () => {
+    const { loadReal } = require('./north-real'), { run } = loadReal();
+    const r = JSON.parse(run(`(() => { buildWorkshop3D(); wsGroup.updateMatrixWorld(true); const lx = WS_LIFT.x - WS_LIFT.w / 2, S = wsGroup.position, out = []; wsGroup.userData.liftLandings.forEach(l => { l.leafMesh.visible = false; });
+      const seen = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
+      for (const f of [1, 2, 3]) for (const dz of [-0.4, 0, 0.4]) for (let h = 0.1; h < 2.95; h += 0.1) { const rc = new THREE.Raycaster(new THREE.Vector3(S.x + lx - 0.6, S.y + wsFloorY(f) + h, S.z + wsLiftGateZ(f) + dz), new THREE.Vector3(1, 0, 0), 0, 0.8);
+        const q = rc.intersectObject(wsGroup, true).find(q => seen(q.object)); if (q) out.push([f, +dz.toFixed(1), +h.toFixed(1), q.object.material.name]); }
+      return JSON.stringify(out); })()`));
+    assert.deepEqual(r, []);
+  });
   it('the platform is called when it is on another floor, and goes down by itself, never at once', async () => {
     const { loadBundle } = require('./bundle-sandbox'), { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => { const log = []; wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, userData: {} }; const site = workshopSite();

@@ -48,6 +48,12 @@ describe('shaders are ready before the first picture', () => {
     assert.deepEqual([...g.log].slice(0, 2), ['prepared', 'drawn']);
     assert.equal(g.run('keloShaderWarmup.frame'), 4); assert.ok(g.run('keloShaderWarmup.ms') > 0);
   });
+  it('the skin he wears is there at the first picture: it is waited for with the other models, while their pictures and shaders go on', async () => {
+    const g = make(); g.run('SHADER_WARM.START_MS = 12; let skin = 2500; function keloSkinWaiting() { return t < skin; } shaderWarmHold(); for (let i = 0; i < 6; i++) frame(16);');
+    assert.equal(g.run('shaderWarmFirst.frames'), -1, 'the lamps and the buildings settle meanwhile');
+    for (let i = 0; i < 3000 && g.run('shaderWarmFirst.hold'); i++) { g.run('{ const x = timers.shift(); if (x.at > t + 1000) timers.push(x); else x.f(); t += 1; }'); await settle(); if (g.run('t') < 2400 && g.run('linked.length') > 0) g.taken = true; }
+    g.run('frame(16)'); assert.ok(g.log.includes('drawn')); assert.ok(g.run('t') >= 2500, 'not before he is dressed: ' + g.run('t')); assert.ok(g.taken, 'shaders taken up while his file is on its way');
+  });
   it('the lens has taken its place behind him before the first picture; another view, a flight or his own view is left alone', () => {
     const cam = `var state = { cameraMode: 'follow' }, exploreCam = { ready: true, driving: true, fly: null, lastMs: 1 }, x = 9, dts = [], lookRoof = { at: 5 };
       camera.position = { x, clone() { return { x: this.x, distanceTo: o => Math.abs(o.x - was.x), copy(o) { this.x = o.x; } }; } }; camera.updateMatrixWorld = () => {};
@@ -106,7 +112,7 @@ describe('shaders are ready before the first picture', () => {
     assert.ok(g.run('ran') >= 3 && g.run('ran') <= 5, String(g.run('ran')));
     g.run('shaderWarmRelease(); ran = 0; for (let i = 0; i < 10; i++) { t += 16; if (!shaderWarmSkipFrame()) ran++; }'); assert.equal(g.run('ran'), 10);
   });
-  it('never holds the world back more than 6 s, nor where shaders cannot be prepared', () => {
+  it('never holds the world back more than 6 s when nothing comes, nor where shaders cannot be prepared', () => {
     const g = make();
     g.run('programs.forEach(p => { p.isReady = () => false; }); shaderWarmHold(); for (let i = 0; i < 9; i++) frame(16);');
     assert.deepEqual(g.log, ['prepared']);
@@ -114,6 +120,49 @@ describe('shaders are ready before the first picture', () => {
     assert.deepEqual(g.log, ['prepared', 'drawn']);
     const h = make({ noAsync: true }); h.run('shaderWarmHold(); renderWorld();'); assert.deepEqual(h.log, ['drawn']);
     const k = make(); k.run('KELO_SHADER_WARM_OFF = true; shaderWarmHold(); renderWorld();'); assert.deepEqual(k.log, ['drawn']);
+  });
+  it('past 6 s it only finishes the shaders the picture draws with, 10 s at most', () => {
+    const g = make(); g.run('programs.forEach(p => { p.isReady = () => false; }); shaderWarmHold(); shaderWarmFirst.linking = true; t = 7000; shaderWarmLimit();');
+    assert.equal(g.run('shaderWarmFirst.hold'), true, 'the driver is still at them'); assert.equal(g.timers.at(-1).at, 7050, 'looked at again soon');
+    g.run('t = 10990; shaderWarmLimit();'); assert.equal(g.run('shaderWarmFirst.hold'), true);
+    g.run('t = 11000; shaderWarmLimit();'); assert.equal(g.run('shaderWarmFirst.hold'), false);
+  });
+  it('a shader is held on to from the moment it is made: thrown away while the driver is at it, all the others wait', () => {
+    const g = make(); g.run('programs.forEach(p => { p.usedTimes = 1; p.isReady = () => false; }); shaderWarmHold();');
+    assert.deepEqual(JSON.parse(g.run('JSON.stringify(programs.map(p => p.usedTimes))')), [2, 2, 2, 2, 2, 2], 'at once, none of them finished');
+    g.run('programs.push({ usedTimes: 1, isReady: () => false }); for (let i = 0; i < 3; i++) shaderWarmLink(4);');
+    assert.deepEqual(JSON.parse(g.run('JSON.stringify(programs.map(p => p.usedTimes))')), [2, 2, 2, 2, 2, 2, 2], 'a later one too, and each once');
+    g.run('t += SHADER_WARM.KEEP_MS + 1; shaderWarmLetGo(t);'); assert.ok(g.run('programs.every(p => p.usedTimes === 1)'), 'let go after a while');
+  });
+  it('the first picture asks only for what it shows; the rest comes after it, the next when the driver has the last', () => {
+    const g = make();
+    g.run(`class Vec { constructor(x = 0) { this.x = x; } copy(v) { this.x = v.x; return this; } }
+      Object.assign(THREE, { Vector3: Vec, Sphere: class { copy(b) { this.x = b.x; return this; } applyMatrix4(m) { this.x += m; return this; } distanceToPoint(p) { return Math.abs(this.x - p.x); } },
+        Frustum: class { setFromProjectionMatrix() {} intersectsSphere(b) { return b.x > 0; } } });
+      Object.assign(camera, { layers: { mask: 1 }, position: new Vec(0), projectionMatrix: { clone: () => ({ elements: [], multiply() {} }) }, updateMatrixWorld() {} }); scene.updateMatrixWorld = () => {};
+      const thing = (n, x, mask = 1, more) => ({ n, layers: { mask }, frustumCulled: true, geometry: { boundingSphere: { x: 0 } }, matrixWorld: x, ...more });
+      var all = [thing('near', -5), thing('ahead', 80), thing('behind', -80), thing('another layer', 80, 2), thing('everywhere', -80, 1, { frustumCulled: false })], seen = () => (shaderWarmLookOut(), all.filter(shaderWarmInFirst).map(o => o.n).join());
+      shaderWarmFirst.hold = true;`);
+    assert.equal(g.run('seen()'), 'near,everywhere', 'before the lens has its place');
+    assert.equal(g.run('shaderWarmFirst.lens = 5; seen()'), 'near,ahead,everywhere');
+    g.run(`shaderWarmFirst.hold = false; shaderWarmFirst.rest = true; shaderWarm.asking = true; shaderWarm.calm = false; var built = 0; shaderWarmBuild = () => { built++; }; shaderWarmWalk = () => {}; shaderWarmLink = () => driver; steadyLightsFrame = () => {}; var driver = false;`);
+    g.run('shaderWarmFrame(t)'); assert.equal(g.run('built'), 0, 'the driver is still at some');
+    g.run('driver = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('built'), 1); assert.equal(g.run('shaderWarm.perFrame'), g.run('SHADER_WARM.PER_FRAME'));
+    g.run('driver = false; shaderWarm.calm = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('shaderWarmFirst.rest'), false, 'all of it is there: as ever'); assert.equal(g.run('built'), 3);
+  });
+  it('the reflections are made once before the first picture, for the light it has; a photo without weight at that hour changes nothing', () => {
+    const real = fs.readFileSync(path.join(__dirname, '..', 'js', 'realism.js'), 'utf8'), cut = (a, b) => real.slice(real.indexOf(a), real.indexOf(b));
+    const c = vm.createContext({});
+    vm.runInContext(`var made = [], pmremGenerator = {}, skyEnvScene = 'sky', envScene = 'photos', envTarget = null, skyEnvTarget = null, seaMaterial = null, scene = {}, skyMesh = {}, snow = 0, KELO_LIGHTING = { envGains: [] },
+      envSphere = { material: { uniforms: { dayMap: {}, duskMap: {}, nightMap: {}, weights: { value: { set() {} } }, gains: { value: { fromArray() {} } } } } }, envPhotoTextures = { day: null, dusk: null, night: null }, envBlankPhoto = {},
+      SKY_STATE = { day: 0, dusk: 0, night: 1, sinElev: -0.3, overcast: 0, envKey: '', skyKey: '' }, shaderWarmFirst = { hold: false };
+      function envDrawInto(kept, from) { made.push(from); return kept || { texture: {} }; } function applyTimeOfDay() { SKY_STATE.overcast = snow; updateEnvironment(); }
+      ${cut('function envPhotosReady', 'const envBlankPhoto')} ${cut('const envHidden', '// How overcast it looks')}`, c);
+    const made = code => { vm.runInContext('made = []; ' + code, c); return vm.runInContext('made.join()', c); };
+    assert.equal(made('updateEnvironment();'), 'sky,sky');
+    assert.equal(made('shaderWarmFirst.hold = true; envPhotoTextures.night = {}; updateEnvironment(); snow = 0.4; applyTimeOfDay();'), '', 'nobody sees it yet');
+    assert.equal(made('envSettle();'), 'sky,photos'); assert.equal(made('envSettle(); envPhotoTextures.day = {}; envPhotoTextures.dusk = {}; envSettle();'), '', 'night: neither has any weight');
+    assert.equal(made('shaderWarmFirst.hold = false; updateEnvironment();'), ''); assert.equal(made('SKY_STATE.dusk = 0.5; updateEnvironment();'), 'sky,photos', 'in play as ever');
   });
   it('a new shader during play is taken up as soon as the driver has it, within the frame budget', () => {
     const g = make();

@@ -16,7 +16,7 @@ run(`getIslandGroundHeight = () => 0; flyTopAt = () => 0; buildFootprint = () =>
 test('sixty tours: every turn at its circle or wider, lined up with the strip at the end', () => {
   const out = JSON.parse(run(`(() => { let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, out = [];
     for (let k = 0; k < 60; k++) {
-      const start = { x: 30, z: -5 }, u = { x: 0, z: 1 }, tour = Array.from({ length: 1 + k % 4 }, () => ({ name: 'p', x: -250 + rnd() * 600, z: -300 + rnd() * 380 }));
+      const start = { x: 3, z: -5 }, u = { x: 0, z: 1 }, tour = Array.from({ length: 1 + k % 4 }, () => ({ name: 'p', x: -250 + rnd() * 600, z: -300 + rnd() * 380 }));
       const plan = planeCircuitFor(start, u, tour), b = bendOf(plan), n = plan.X.length;
       out.push({ ...b, near: Math.max(...tour.map(p => { let d = Infinity; for (let i = 0; i < n; i++) d = Math.min(d, Math.hypot(plan.X[i] - p.x, plan.Z[i] - p.z)); return d; })),
         end: Math.hypot(plan.X[n - 1] - start.x, plan.Z[n - 1] - start.z - PLANE_FLIGHT.stopAt), side: Math.max(...Array.from({ length: 100 }, (_, i) => Math.abs(plan.X[n - 1 - i] - start.x))) });
@@ -31,7 +31,7 @@ test('sixty tours: every turn at its circle or wider, lined up with the strip at
 
 test('going round: on from the same spot and heading', () => {
   const o = JSON.parse(run(`(() => {
-    const start = { x: 30, z: -5 }, u = { x: 0, z: 1 }, plan = planeCircuitFor(start, u, [{ name: 'a', x: -100, z: -120 }]);
+    const start = { x: 3, z: -5 }, u = { x: 0, z: 1 }, plan = planeCircuitFor(start, u, [{ name: 'a', x: -100, z: -120 }]);
     const f = { plan, s: 0, pitch: 0, bank: 0, heading: 0, done: false }; let turn = 0, step = 0, dy = 0, went = 0, last = null;
     flyStripClear = () => ({ clear: went++ > 0, why: 'a deer' });
     for (let i = 0; i < 200000 && !f.done; i++) { planeFlightAdvance(f, 1 / 60); const p = planePoseAt(f.plan, f.s);

@@ -399,7 +399,7 @@ updateGrassTufts = function scatUpdateGrass() {
       grassTufts.visible = !far;
       scatFlowers.visible = !far && Boolean(q.flowers);
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${q.flowers ? 1 : 0}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${typeof bareSoilSignature === 'function' ? bareSoilSignature() : 0}`;
+      const key = `${R}|${q.flowers ? 1 : 0}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${typeof bareSoilSignature === 'function' ? bareSoilSignature() : 0}|${typeof SEASON_SNOW !== 'undefined' && SEASON_SNOW.value > 0.5 ? 1 : 0}`;   // (the last: laid anew once the snow is over the meadow; green tufts stood on it, BUG-296)
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.12;
       const now = performance.now();
       if (far || (!moved && (key === grassState.key || now - grassState.at < 1500))) return;
@@ -498,7 +498,7 @@ function scatValleyFlowers(spots) {
       mesh.castShadow = false;
       mesh.receiveShadow = true;
       mesh.userData.noShadow = true;
-      mesh.userData.fx = 'valley flowers';
+      mesh.userData.fx = 'valley flowers'; mesh.userData.solidPass = 'soft plants bend aside';   // (js/solid.js: the same wild flowers as the others)
       scene.add(mesh);
       return mesh;
     }

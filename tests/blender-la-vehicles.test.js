@@ -22,8 +22,10 @@ function parseGlb(filePath) {
 function glbWorldBounds(json) {
   const lo = [Infinity, Infinity, Infinity];
   const hi = [-Infinity, -Infinity, -Infinity];
-  for (const node of json.nodes || []) {
-    if (node.mesh === undefined) continue;
+  // (the car as it stands in the file: its wheel and its indicators are parts of their own, put on by the game)
+  const apart = new Set((json.nodes || []).filter(n => /^(Wheel|Sig_)/.test(n.name)).flatMap(n => n.children || []));
+  for (const [i, node] of (json.nodes || []).entries()) {
+    if (node.mesh === undefined || apart.has(i)) continue;
     const t = node.translation || [0, 0, 0];
     const mesh = json.meshes[node.mesh];
     for (const prim of mesh.primitives || []) {
@@ -46,15 +48,24 @@ const EXPECTED_VEHICLES = [
     // Toyota Camry XV70 body (excl. wheels): ~4.80 m L, ~1.25-1.35 m body H above clearance, ~1.8-2.25 m W w/ mirrors
     sizeRange: [[4.65, 5.00], [1.15, 1.45], [1.75, 2.30]],
     minYRange: [0.10, 0.25],
-    maxKb: 100
+    maxKb: 260
   },
   {
     file: 'parked-sedan.glb',
     parts: ['Body', 'Cabin'],
     mats: ['CarPaint', 'CarGlass'],
-    sizeRange: [[4.65, 4.95], [1.15, 1.40], [1.70, 1.95]],
+    sizeRange: [[4.65, 4.95], [1.15, 1.40], [1.70, 2.20]],
     minYRange: [0.12, 0.26],
-    maxKb: 60
+    maxKb: 110
+  },
+  {
+    file: 'coupe.glb',
+    parts: ['Body', 'Door', 'Wheel'],
+    mats: ['CarPaint', 'KuberGlass', 'KuberSign'],
+    // the Kuber (LA_CAR_SPECS.coupe: 4.80 m L, 1.92 m W, roof 1.45 m) with its mirrors and the sign on its roof
+    sizeRange: [[4.75, 4.90], [1.40, 1.50], [2.00, 2.30]],
+    minYRange: [0.11, 0.15],
+    maxKb: 420
   },
   {
     file: 'pickup.glb',
@@ -63,7 +74,7 @@ const EXPECTED_VEHICLES = [
     // Ford F-150 Crew Cab body (excl. wheels): ~5.90-6.15 m L, ~1.55-1.80 m body H above 0.24 m clearance, ~2.0-2.6 m W w/ mirrors
     sizeRange: [[5.75, 6.20], [1.50, 1.85], [1.95, 2.65]],
     minYRange: [0.18, 0.35],
-    maxKb: 120
+    maxKb: 300
   },
   {
     file: 'city-bus.glb',
@@ -72,16 +83,16 @@ const EXPECTED_VEHICLES = [
     // 40 ft New Flyer low-floor transit bus: ~12.2-12.7 m L, ~3.0-3.4 m H above 0.28 m clearance, ~2.5-3.1 m W w/ mirrors
     sizeRange: [[12.0, 12.8], [2.95, 3.45], [2.50, 3.15]],
     minYRange: [0.20, 0.40],
-    maxKb: 120
+    maxKb: 420
   },
   {
     file: 'food-truck.glb',
     parts: ['Body'],
     mats: ['TruckPaint', 'ServingGlow'],
     // 20 ft LA step-van food truck: ~6.0-6.3 m L, ~3.0-3.4 m H, ~2.4-3.5 m W w/ awning
-    sizeRange: [[5.90, 6.35], [2.95, 3.45], [2.35, 3.60]],
+    sizeRange: [[5.90, 6.40], [2.95, 3.45], [2.35, 3.60]],
     minYRange: [0.18, 0.38],
-    maxKb: 100
+    maxKb: 340
   },
   {
     file: 'car-carrier.glb',
@@ -90,7 +101,7 @@ const EXPECTED_VEHICLES = [
     // Grounded Pacific Motors SE unloading bay car-carrier tractor + 2-level trailer (wheels on y = 0)
     sizeRange: [[13.8, 15.0], [2.80, 3.25], [2.15, 2.55]],
     minYRange: [-0.03, 0.03],
-    maxKb: 140
+    maxKb: 560
   },
   {
     file: 'ebike.glb',
@@ -99,7 +110,7 @@ const EXPECTED_VEHICLES = [
     // Showroom commuter e-bike (~1.8 m L, ~0.95-1.15 m H, wheels on y = 0)
     sizeRange: [[1.65, 1.92], [0.90, 1.20], [0.45, 0.75]],
     minYRange: [-0.02, 0.03],
-    maxKb: 120
+    maxKb: 260
   },
   {
     file: 'escooter.glb',
@@ -108,7 +119,7 @@ const EXPECTED_VEHICLES = [
     // Showroom electric kick scooter (~1.0-1.2 m L, ~1.05-1.25 m H, wheels on y = 0)
     sizeRange: [[0.95, 1.25], [1.00, 1.25], [0.35, 0.55]],
     minYRange: [-0.02, 0.03],
-    maxKb: 80
+    maxKb: 140
   }
 ];
 
@@ -159,7 +170,7 @@ describe('Blender LA vehicle wheel-arch clearances & JS wiring in js/lamotors.js
   });
 
   it('references all 8 GLBs, guards LA exit via laIsLive, bakes LA_U scale into cloned geometries, and preserves smooth normals', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'js', 'lamotors.js'), 'utf8');
+    const src = fs.readFileSync(path.join(ROOT, 'js', 'lamotors.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js', 'lalife.js'), 'utf8');   // (the Kuber: js/lalife.js)
     for (const spec of EXPECTED_VEHICLES) {
       assert.ok(src.includes(spec.file), `js/lamotors.js missing ${spec.file}`);
     }

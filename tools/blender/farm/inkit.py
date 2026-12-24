@@ -238,7 +238,7 @@ def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=
     from mathutils.bvhtree import BVHTree
     r = random.Random(3); V, F, own = [], [], []
     for (node, m), b in _buf.items():
-        if node in skip: continue
+        if node in skip or m.startswith('own.shade'): continue
         o = len(V); V += b['v']
         for k, f in enumerate(b['f']): F.append([i + o for i in f]); own.append((node, m, k))
     n0 = len(V); V += [(-60, 0, -60), (60, 0, -60), (60, 0, 60), (-60, 0, 60)]; F.append([n0, n0 + 1, n0 + 2, n0 + 3])   # the ground
@@ -256,7 +256,7 @@ def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=
         if hit: seen.setdefault((node, m), set()).add(j)
     out = {}; count = [0, 0, 0]
     for (node, m), b in list(_buf.items()):
-        if node in skip: continue
+        if node in skip or m.startswith('own.shade'): continue
         S = seen.get((node, m), set()); parts = b.pop('part'); u0 = [0]
         for f in b['f']: u0.append(u0[-1] + len(f))
         if node.startswith('door__'):   # (a leaf slides away from what covered it: its boards stay whole)

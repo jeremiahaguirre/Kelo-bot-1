@@ -762,7 +762,7 @@ async function oilEmpty(ctx) {
       for (const n of [K.filterOld, K.airOld]) {
         if (!n.visible) continue;
         // (from the pan's far corner: the pump's pipe hangs over its near end, and his head was 19 cm in it for 2 to 3 s, BUG-475)
-        await ctx.walk(H.x + 0.95, H.z + (n === K.airOld ? 0.35 : 0.68)); ctx.say('Old filters into their drum');
+        await ctx.walk(H.x + (n === K.airOld ? 0.95 : 0.75), H.z + (n === K.airOld ? 0.35 : 0.54)); ctx.say('Old filters into their drum');
         if (n === K.filterOld) await garageTurnTo(n.getWorldPosition(b));
         if (!(await garageTake(n, n, n === K.airOld ? ctx : null))) break;
         K.ringOld.visible = false;

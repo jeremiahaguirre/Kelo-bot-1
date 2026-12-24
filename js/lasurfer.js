@@ -138,17 +138,17 @@ function laSurferOut(p, r, side, deep) {
 // How far each part of him reaches in the skin he wears: its outermost points, in the part's own space (the snout of a dragon, a crown, claws). Once a skin
 const laSurfHulls = { skin: null, n: 0 };
 function laSurferHull() {
-      const H = laSurfHulls, skin = typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : '', parts = { body: keloBody, head: keloHead, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, lHand: keloLeftHand, rHand: keloRightHand, lLeg: keloLeftLeg, rLeg: keloRightLeg, lKnee: keloLeftKnee, rKnee: keloRightKnee, lFoot: keloLeftFoot, rFoot: keloRightFoot };
+      const H = laSurfHulls, skin = keloSkinBuilt && keloSkinBuilt.skin, parts = { body: keloBody, head: keloHead, lArm: keloLeftArm, rArm: keloRightArm, lElbow: keloLeftElbow, rElbow: keloRightElbow, lHand: keloLeftHand, rHand: keloRightHand, lLeg: keloLeftLeg, rLeg: keloRightLeg, lKnee: keloLeftKnee, rKnee: keloRightKnee, lFoot: keloLeftFoot, rFoot: keloRightFoot };
       const joints = new Set(Object.values(parts)), ways = []; let n = 0; for (const j of joints) n += j.children.length;
       if (H.skin === skin && H.n === n) return H;
       H.skin = skin; H.n = n;
       for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) if (x || y || z) ways.push(new THREE.Vector3(x, y, z).normalize());
       for (let i = 0; i < 70; i++) { const y = 1 - 2 * (i + 0.5) / 70, r = Math.sqrt(1 - y * y), a = i * 2.39996; ways.push(new THREE.Vector3(r * Math.cos(a), y, r * Math.sin(a))); }
-      const v = new THREE.Vector3(), m = new THREE.Matrix4(); keloGroup.updateMatrixWorld(true);
+      const v = new THREE.Vector3(), m = new THREE.Matrix4(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(); keloGroup.updateMatrixWorld(true);
       for (const k in parts) {
         const inv = parts[k].matrixWorld.clone().invert(), mine = k === 'body' || k === 'head' ? ways : ways.slice(0, 26), best = mine.map(() => ({ d: -1e9, p: new THREE.Vector3() }));
         const go = o => {
-          if (o !== parts[k] && joints.has(o) || !o.visible) return;
+          if (o !== parts[k] && joints.has(o) || !o.visible || fx.has(o)) return;
           const P = o.isMesh && !(o.material && o.material.transparent && o.material.opacity < 0.5) && o.geometry.attributes.position;
           if (P) { m.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m); for (let w = 0; w < mine.length; w++) { const d = v.dot(ways[w]); if (d > best[w].d) { best[w].d = d; best[w].p.copy(v); } } } }
           for (const c of o.children) go(c);
@@ -196,7 +196,7 @@ function laSurferBody(dt) {
       if (inB) {
         // (his trunk and head first: all of him goes up over the rail, or stays beside it)
         let want = null; G.updateMatrix(); keloBody.updateMatrix(); keloHead.updateMatrix(); _lsrMa.copy(inB).multiply(G.matrix).multiply(keloBody.matrix);
-        const hip = _lsrC3.set(0, 0.3, 0).applyMatrix4(_lsrMa), beside = Math.abs(hip.x) > 0.62 ? 2 : false, over = !beside && hip.y > 0.02 ? 0.6 : 0;   // (his middle is past the rail: he stays beside it)
+        const hip = _lsrC3.set(0, 0.3, 0).applyMatrix4(_lsrMa), beside = S.off || Math.abs(hip.x) > 0.62 ? 2 : false, over = !beside && hip.y > 0.02 ? 0.6 : 0;   // (his middle is past the rail: he stays beside it)
         if (p.feet < 0.9) for (const [k, up] of [['body', null], ['head', keloHead.matrix]]) for (const q of S.hull[k]) { _lsrC1.copy(q); if (up) _lsrC1.applyMatrix4(up); const o = laSurferOut(_lsrC1.applyMatrix4(_lsrMa), 0.004, beside, over); if (o && (!want || o.lengthSq() > want.lengthSq())) want = o.clone(); }
         _lsrC2.copy(want || _lsrC1.set(0, 0, 0)).sub(away); const far = _lsrC2.length(), most = 8 * dt; away.addScaledVector(_lsrC2, far > most ? most / far : 1);
         if (away.lengthSq() > 1e-7) G.position.add(_lsrC1.copy(away).applyQuaternion(S.Q));
@@ -532,7 +532,7 @@ async function laSurferFall(R) {
       // it comes to him until it lies right beside him, and he takes hold of it
       await laSurferDo(dt => {
         drift(dt);
-        const B = laSurferDir(S.yaw, _lsrB), ws = O.s + B.d * 1.0, wd = O.d - B.s * 1.0, ds = ws - S.s, dd = wd - S.d, far = Math.hypot(ds, dd), go = Math.min(far, 2.4 * dt);
+        const B = laSurferDir(S.yaw, _lsrB), by = 0.64 + (typeof keloLongFront === 'function' ? keloLongFront().z : 0.36), ws = O.s + B.d * by, wd = O.d - B.s * by, ds = ws - S.s, dd = wd - S.d, far = Math.hypot(ds, dd), go = Math.min(far, 2.4 * dt);
         if (far > 1e-4) { S.s += ds / far * go; S.d += dd / far * go; }
         S.v = 0; O.vs *= Math.exp(-2 * dt); O.vd *= Math.exp(-2 * dt); S.pose.lKneeX = 0.7 + 0.3 * Math.sin(S.t * 5); S.pose.rKneeX = 0.5 - 0.3 * Math.sin(S.t * 5); S.pose.lArmZ = -0.6 - 0.25 * Math.sin(S.t * 3); S.pose.rArmZ = 0.6 + 0.25 * Math.sin(S.t * 3);
         return far < 0.05;

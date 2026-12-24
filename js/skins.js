@@ -439,6 +439,8 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
     }
 // On his back in a bed: what stands up from his head lies down as in a low cab, and he lies as far down the bed as the rest of his head needs to the headboard (js/kelo-clips.js keloBedPose)
 function skinLies(R) { return R.group === keloGroup && !state.riding && Math.abs(keloGroup.rotation.x) > 0.5; }
+// The parts of the skin he wears that are no body: fire in his breath, smoke, snowflakes round him
+function skinEffectParts() { const R = keloSkinRig, id = keloSkinBuilt && keloSkinBuilt.skin, s = R && R.parts && KELO_SKINS.find(k => k.id === id); return new Set(s ? (s.effects || []).map(n => R.parts[n]).filter(Boolean) : []); }
 function skinBedDown() { return keloSkinRig && keloSkinRig.bedDown || 0; }
 function skinBedLook(skin, R, dt) {   // looked at three times a second while he lies there; he slides, never jumps
       const now = performance.now(), B = typeof HOUSE !== 'undefined' && HOUSE.bedLie; if (B && now - (R.bedAt || 0) > 300) { R.bedAt = now; const fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), inv = _skB.m.copy(R.head.matrixWorld).invert(), M = _skB.M, p = _skB.p; let top = 0;
@@ -825,7 +827,8 @@ const KELO_SKINS = [
       }
       P.horns.scale.set(1, 1 - 0.64 * Math.max(R.low || 0, R.cab || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam or in a cab)
       const hang = f * (1 - q);
-      for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
+      for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : typeof laSurfer !== 'undefined' && laSurfer.on ? 0.3 : -0.1) * q,   // (astride a surfboard: up off its deck behind him)
+        (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
       P.jaw.rotation.x = (0.06 + 0.03 * Math.sin(t * 1.9)) * (1 - (R.cab || 0)) + 0.28 * fire; P.breath.visible = fire > 0.02; P.breath.scale.set(0.4 + 0.6 * fire, 0.4 + 0.6 * fire, fire * (0.85 + 0.15 * Math.sin(t * 23)) + 0.001); P.heart.scale.setScalar(1 + 0.08 * Math.sin(t * 2.6) + 0.25 * fire);
     }

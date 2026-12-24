@@ -212,8 +212,22 @@ function keloLongUnderRoof(obj) { return !(obj && obj.userData.roomAbove) && kel
 const KELO_ARM_CARRY = { rail: 0.27, hand: -0.22, gap: 0.05, nose: 0.05, fade: 1.7 };   // (its upper rail so far under his shoulder; his palm so far under its middle, so above it: lower down his arm is stretched and goes through it; gap: between it and his side)
 const KELO_PALM_HALF = 0.045;   // (his hand is so thick to either side of the middle of his palm, u: what he holds between his palms begins there)
 const keloLongRibsOf = { skin: null, n: 0, x: 0.3 };
+// How far his face and chest stand out ahead of him in the skin he has on, and how far his head reaches round its middle (a dragon's snout)
+const keloLongFrontOf = { skin: null, n: 0, z: 0.36, r: 0.37 };
+function keloLongFront() {
+      const F = keloLongFrontOf, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '', n = keloBody.children.length + keloHead.children.length; if (F.skin === skin && F.n === n) return F;
+      F.skin = skin; F.n = n; F.z = 0.36; F.r = 0.37;
+      const v = new THREE.Vector3(), mb = keloBody.matrixWorld.clone().invert(), mh = keloHead.matrixWorld.clone().invert(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(), arms = new Set([keloLeftArm, keloRightArm]);
+      const go = (o, head) => {
+        if (!o.visible || arms.has(o) || fx.has(o)) return; head = head || o === keloHead;
+        const P = o.isMesh && o.geometry && o.geometry.attributes.position;
+        if (P) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(head ? mh : mb); if (v.x < 0.12 && v.x > -0.3) F.z = Math.max(F.z, v.z); if (head && v.z > 0) F.r = Math.max(F.r, Math.min(0.75, Math.hypot(v.x, v.y - 0.3, v.z))); }
+        for (const c of o.children) go(c, head);
+      };
+      go(keloBody, false); F.z = Math.min(0.72, F.z); return F;
+    }
 function keloLongRibs() {
-      const R = keloLongRibsOf, skin = typeof keloEquippedSkinId === 'function' ? keloEquippedSkinId() : '';
+      const R = keloLongRibsOf, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '';   // (the one he has on)
       if (R.skin === skin && R.n === keloBody.children.length) return R.x;
       R.skin = skin; R.n = keloBody.children.length;
       const v = new THREE.Vector3(), inv = keloGroup.matrixWorld.clone().invert(), not = new Set([keloLeftArm, keloRightArm, keloHead]); let most = 0.3;
@@ -335,7 +349,7 @@ function keloLongPose(obj, dt) {
         if (board) { G.d += (0.3 - G.d) * G.inside; G.R.y -= 0.15 * B * G.inside; G.R.z += 0.06 * B * G.inside; }
         keloLongTurn(_klA, _klN.set(board ? -1 : 1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg. A surfboard's deck to his other side: so it only tips over sideways to lie before him with its deck up, never round through him)
         inward = Math.max(0, (board ? S.wideAt((G.d + sep / 2) / sc) : S.wide) * sc / 2 - (board ? 0.17 - 0.13 * G.inside : 0.17) * B);   // (a wide board: nearer the edge toward him, so that edge is clear of his chest)
-        if (board) inward = -inward;
+        if (board) { const more = Math.max(0, keloLongFront().z - 0.36) * (1 - G.inside); G.R.z += Math.min(0.2, more); inward = -inward - Math.max(0, Math.min(0.13, more - 0.2)); }   // (further out before a snout or a chest of ice)
       } else {
         // slanted across his front, low on his left: narrow enough for a doorway. A shovel's or an axe's head is down; a
         // rake's or another wide one, and a rod, is up, clear of the snow and his shins
@@ -438,7 +452,8 @@ const _klBalls = [[() => keloHead, 0.3, 0.37], [() => keloLeftKnee, 0, 0.14], [(
 function keloLongRoom(obj, S, half) {
       const G = keloLong, sc = obj.scale.x, len = S.len * sc, F = _klQ.copy(S.toFrame).invert().premultiply(G.q), W = _klT.set(1, 0, 0).applyQuaternion(F), N = _klN.set(0, 0, 1).applyQuaternion(F), t = S.thick * sc / 2;
       const c = _klP.copy(G.R).addScaledVector(W, G.inward || 0).addScaledVector(N, -half * (G.face || 1) - (G.bow || 0)), inv = _klM.copy(keloGroup.matrixWorld).invert(); let out = 0;
-      for (const [of, up, r] of _klBalls) {
+      for (const [of, up, r0] of _klBalls) {
+        const r = up === 0.3 ? keloLongFront().r : r0;
         const p = of().localToWorld(_klPl.set(0, up, 0)).applyMatrix4(inv).sub(c);
         const a = p.dot(G.A), w = p.dot(W), n = p.dot(N), along = -a + G.d, side = S.wideAt(Math.max(0, Math.min(len, along)) / sc) * sc / 2;   // (along: from its head)
         for (; out < 0.6; out += 0.02) {

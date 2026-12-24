@@ -34,9 +34,9 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
       const p = keloGroup.position; keloGroup.updateMatrixWorld(true);
       const b = laSurfer.board ? laSurfer.board.userData.board : window.__lying || carriedObject || laSurfer.lastBoard || null, isB = b && /surfboard/i.test(b.name + b.userData.itemName) ? b : null;
       if (isB && isB.parent) {
-        isB.updateMatrixWorld(true); const M = map(isB), sc = new THREE.Vector3().setFromMatrixScale(isB.matrixWorld).x; inv.copy(isB.matrixWorld).invert(); const deep = {};
+        isB.updateMatrixWorld(true); const M = map(isB), sc = new THREE.Vector3().setFromMatrixScale(isB.matrixWorld).x; inv.copy(isB.matrixWorld).invert(); const deep = {}, fx = skinEffectParts();   // (fire in a dragon's breath, snowflakes: no body)
         (function go(o, part) {
-          if (o === isB || !o.visible || o.name === 'la-surf-wax') return; part = partOf(o) || part;
+          if (o === isB || !o.visible || fx.has(o) || o.name === 'la-surf-wax') return; part = partOf(o) || part;
           const P = o.isMesh && !(o.material && (o.material.transparent && o.material.opacity < 0.5)) && o.geometry.attributes.position;
           if (P) { if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const s = o.geometry.boundingSphere, k = v.copy(s.center).applyMatrix4(o.matrixWorld).applyMatrix4(inv), r = s.radius * 1.3 / sc;
             if (M.box.distanceToPoint(k) < r) for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (!M.box.containsPoint(v)) continue; const q = [v.x, v.y, v.z]; if (!S.inside(M.T, q)) continue; const d = S.nearest(M.T, q, q, 0.4 / sc) * sc / U * 100; if (!(deep[part] && deep[part][0] >= d)) deep[part] = [d, `${(o.name || (o.material && o.material.name) || '').slice(0, 12)} ${q.map((e, i) => (e * sc).toFixed(2))} ${o === keloLeftHand || o.parent === keloLeftHand ? 'L' : ''}`]; } }

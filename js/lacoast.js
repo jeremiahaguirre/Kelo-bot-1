@@ -2179,14 +2179,17 @@ async function laRentSurfboard(W) {
           ...(at > 1 ? [offA] : []), ...(at ? [{ x: pxMid, z: zSurf, y: py }, { x: pxMid, z: doorP.z, y: py }] : []),
           doorP
         ]);
+        laFace(laShopYaw(s, Math.PI)); await laWait(900);   // (round to the door while the board still stands upright: its nose goes over ahead of him only then)
         laShowRoomOf(s, true);
         inside = true;
-        await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay, P(s.counter.x, s.counter.z)]);
+        await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay.slice(0, 1)]);
+        if (carriedObject) carriedObject.userData.roomAbove = true;   // (upright under the high ceiling: its nose went over the counter into the till)
+        await laWait(600);
+        await laWalkLocal([...counterWay.slice(1), P(s.counter.x, s.counter.z)]);
         laFace(laShopYaw(s, s.counter.faceY));
         state.speechBubble = !tally ? 'No waves for me today. Thanks all the same.' : tally.rode ? 'Awesome waves today! Thanks for the board.' : 'The waves won today. Thanks for the board.';
         // the board back in the rental rack where it came from
         if (rental && carrying) {
-          carriedObject.userData.roomAbove = true; await laWait(700);
           await laWalkLocal([P(rental.x - 0.6, s.counter.z), P(rental.x, -20.4)]);
           laFace(laShopYaw(s, Math.PI));
           await laStockReturn(s.stock, rental); carrying = false; rental = null;

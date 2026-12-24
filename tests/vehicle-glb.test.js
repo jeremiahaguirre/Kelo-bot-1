@@ -121,7 +121,7 @@ const MODELS = {
     pivots: {
       wheel_FL: [2.29 / U, 0.58 / U, -1.14 / U], wheel_FR: [2.29 / U, 0.58 / U, 1.14 / U],
       wheel_RL: [-1.9 / U, 0.58 / U, -1.14 / U], wheel_RR: [-1.9 / U, 0.58 / U, 1.14 / U],
-      seat: [0.4 / U, (0.88 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0]
+      seat: [0.4 / U, (0.88 - 0.3) / U, -0.5 / U], hitch: [-3.86 / U, 0.74 / U, 0], door: [0.985, 0, -0.8]
     },
     // 1995 Toyota regular-cab short bed (Edmunds): 4.43 m long (4.66 m with the hitch ball), 1.69 m wide
     // (2.10 m over the mirrors), 1.54 m tall (1.58 m here), 2.62 m wheelbase
@@ -202,7 +202,7 @@ const MODELS = {
     // back-left corner and its spout 6 m out along it
     pivots: {
       wheel_FL: [1.6, 0.95, -1.67], wheel_FR: [1.6, 0.95, 1.67], wheel_RL: [-3.1, 0.62, -1.2], wheel_RR: [-3.1, 0.62, 1.2],
-      auger: [-2.2, 3.55, -1.58], spout: [-2.2 + 6.0, 3.55 - 0.3, -1.58], seat: [2.1, 2.75 - 0.3 / U, 0]
+      auger: [-2.2, 3.55, -1.58], spout: [-2.2 + 6.0, 3.55 - 0.3, -1.58], seat: [2.1, 2.75 - 0.3 / U, 0], door: [2.22, 0, -0.862]
     },
     parents: { spout: 'auger' },
     // John Deere S780 (koneviesti.fi konedata): 3.99 m wide without the header, 4.0 m high; 9.0-9.1 m long with the

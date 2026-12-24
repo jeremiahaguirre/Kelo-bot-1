@@ -1405,7 +1405,10 @@ function boardingSpotInside(p) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;
       // (boxes and circles alike: the concrete plant's solids are circles, js/plantsite.js; counting boxes only left
       // him standing inside two of them at (174.1, -62) after a climb-out, stuck)
-      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
+      const R = typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3, P = typeof window !== 'undefined' && window.keloFerryPierBox && typeof boatPierStanding === 'function' && boatPierStanding() ? window.keloFerryPierBox : null;
+      // (the ferry pier's deck is in no list of things in the way: he got off the bike beside its end, his shins in the boards)
+      if (P && p.x > P.x0 + 0.6 - R && p.x < P.x1 - 0.6 + R && p.z > P.z0 - R && p.z < P.z1 && (typeof getAnalyticalGroundHeight !== 'function' || getAnalyticalGroundHeight(p.x, p.z) < 0.45)) return true;
+      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < R);
     }
 
 // The nearest place on a road, DRIVE_BESIDE at most from it, where a machine this long can stand facing any way (null: none)

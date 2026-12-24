@@ -84,7 +84,7 @@ function keloDoorFollow(S, goal, dt) {
       const shoulder = (S.s === 'l' ? keloLeftArm : keloRightArm).getWorldPosition(_kdS), far = a => keloDoorPoint(S.m, S.K, S.K.in, a, _kdA).distanceTo(shoulder), now = keloDoorAt(S), least = Math.min(S.K.open, keloDoorClear(S.m, S.K));
       S.least = least; if (!S.on && far(now) < KELO_DOOR.arm * 1.08) keloDoorHand(S, S.K.in, 0); if (S.on) keloDoorHand(S, S.K.in, dt); if (!keloDoorHeld(S)) { if (!S.on) { S.off = (S.off || 0) + dt * 1000; if (S.off > KELO_DOOR.late) S.on = S.K.in; } return; }
       let want = now; const st = 0.04 * Math.sign(goal - now || 1);   // (as far toward the goal as his arm goes)
-      if (far(now) > KELO_DOOR.arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = best; }
+      if (far(now) > KELO_DOOR.arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = goal ? Math.max(now, best) : best; }   // (out: never back over him)
       else for (let a = now; Math.abs(a - now) < 0.3; a += st) { if (far(Math.max(0, Math.min(S.K.open, a))) > KELO_DOOR.arm) break; want = Math.max(0, Math.min(S.K.open, a)); }
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
       keloDoorTurn(S, S.K.in, Math.max(least, want), dt);
@@ -107,6 +107,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
             S.part = 'climb'; C.inFrom = C.wrap.worldToLocal(new THREE.Vector3(S.x, P.y, S.z)); C.turnFrom = Math.atan2(Math.sin(S.yaw - face), Math.cos(S.yaw - face)); C.inFeet = { L: C.wrap.worldToLocal(S.feet.L.clone()), R: C.wrap.worldToLocal(S.feet.R.clone()) }; C.handCur = null; } }
           keloDoorFeet(S, dt);
         }
+        else if ((S.idle = (S.idle || 0) + dt) > 3) { keloDoor = null; return; }   // (no climb came)
         P.x = S.x; P.z = S.z; keloGroup.rotation.y = S.yaw; return;
       }
       if (S.part === 'climb') {
@@ -135,7 +136,8 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
       if (S.part === 'climb') {
         const u = keloCab.out ? keloCab.out.u : 0; keloDoorFollow(S, K.open, dt); const a = keloDoorAt(S);
         keloGroup.rotation.y = L.seatYaw; if ((u < 0.05 ? a < 0.12 : a < S.least + 0.02 && a < K.open - 0.01) && (S.wait = (S.wait || 0) + dt) < 0.9) out.sp = 0;   // (it opens before he goes out by it; never stands there for good)
-        if (out.t > out.clip.d * 0.985 - 0.01) { out.t = out.clip.d * 0.985; out.sp = 0; if (a >= K.open - 0.02) { S.part = 'walk'; S.step = 0; S.x = P.x; S.z = P.z; S.y = pre.y; S.yaw = keloGroup.rotation.y; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); } }
+        if (out.t > out.clip.d * 0.985 - 0.01) { out.t = out.clip.d * 0.985; out.sp = 0; if (a >= K.open - 0.02 || (S.stood = (S.stood || 0) + dt) > 0.4) {   // (as far as his arm goes: waiting for the last of it he stood there for good, on a field)
+          S.part = 'walk'; S.step = 0; S.x = P.x; S.z = P.z; S.y = pre.y; S.yaw = keloGroup.rotation.y; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); } }
       } else if (S.part === 'walk') {
         out.t = out.clip.d * 0.985; out.sp = 0; P.set(S.x, S.y, S.z); keloGroup.rotation.y = S.yaw; let left; const w1 = keloDoorWayAt(K, keloDoorAt(S));
         if (S.step === 0) { S.on = null; left = keloDoorGo(S, K.via[0], K.via[1], L.seatYaw, dt, pre.y); if (left < 0.12) S.step = 1; }

@@ -609,7 +609,8 @@ async function woodBlankOffRack(ctx) {
 // planed, ripped, crosscut) follows the pass. workshopState().woodshop = { stage } is saved.
 const WOOD_MILL = {
   jointer: { file: 'jointer.glb', spin: 'cutterhead', axis: 'z', to: 1 },
-  planer: { file: 'planer.glb', spin: 'feed_roller', axis: 'z', to: 2 },
+  // (its rollers draw the board through: held from a to b of the way in, taken again at the other end, he goes round the head, clear metres in front of it)
+  planer: { file: 'planer.glb', spin: 'feed_roller', axis: 'z', to: 2, through: { a: 0.36, b: 0.64, clear: 0.70 } },
   tablesaw: { file: 'table-saw.glb', spin: 'blade', axis: 'x', to: 3, along: true, push: true },
   mitresaw: { file: 'mitre-saw.glb', spin: 'blade', axis: 'x', to: 4, chop: true },
   // (the joinery: the board keeps the stage the mitre saw left it at)
@@ -656,14 +657,22 @@ function woodMillModel(key, drawn) {
         return mmFinish(g, key, { glb: m, work: spin, spin, arm: n('arm') || null, feedA: n('mark_feed_a'), feedB: n('mark_feed_b'), part: n('mark_feed_a'), push, w: size.w, d: size.d });
       };
     }
-// The machine's moving part turning (and the mitre saw's arm coming down at k 0.4-0.8), for the Blender and the drawn model alike
+// The mitre saw's arm: as he takes the handle he lifts it off its rest, lets the board through under it, pulls it down through the board
+// (the disc's lowest point 2 cm under the table's top, in its slot) and up again, then it is let down to where it rests
+const WOOD_MITRE_ARM = [[0.16, 0], [0.26, -0.28], [0.36, -0.28], [0.6, 0.175], [0.66, 0.175], [0.82, -0.28], [0.95, 0]];
+function woodMitreArm(k) {
+      const A = WOOD_MITRE_ARM; let i = 0; while (i < A.length && k > A[i][0]) i++;
+      if (!i || i === A.length) return A[i ? i - 1 : 0][1];
+      const [k0, a] = A[i - 1], [k1, b] = A[i], e = smoothstep((k - k0) / (k1 - k0)); return a + (b - a) * e;
+    }
+// The machine's moving part turning (and the mitre saw's arm, or the drill press' quill coming down at k 0.35-0.85), for the Blender and the drawn model alike
 function woodMillSpin(u, key, t, k = 0) {
       if (u.glb) {
         const ax = WOOD_MILL[key].axis;
         if (u.spin) u.spin.rotation[ax] = t * 40;
         const down = Math.sin(Math.PI * Math.max(0, Math.min(1, (k - 0.35) / 0.5)));
         if (u.arm && WOOD_MILL[key].plunge) { if (u.armY === undefined) u.armY = u.arm.position.y; u.arm.position.y = u.armY - WOOD_MILL[key].plunge * down; }
-        else if (u.arm) u.arm.rotation.x = -0.55 * down;
+        else if (u.arm) u.arm.rotation.x = woodMitreArm(k);
         return;
       }
       if (key === 'jointer' && u.head) u.head.rotation.y = t * 40;
@@ -826,6 +835,9 @@ function woodBoardHands(B, stage) {
       const at = side => { B.board.updateMatrixWorld(true); return B.board.worldToLocal(woodShoulder(side, S)).x; };
       const fn = () => {
         if (!B.board.parent) return null;
+        // (by the edge nearest him, not over its middle: he leans that much less)
+        B.board.updateMatrixWorld(true);
+        l.z = r.z = typeof keloGroup !== 'undefined' && keloGroup ? Math.max(-1, Math.min(1, B.board.worldToLocal(S.copy(keloGroup.position)).z / 0.2)) * d.W * 0.3 : 0;
         const L = B.board.localToWorld(l.clone());
         // (each hand on the end on its own side: his right is +x in his own frame)
         const R = B.board.localToWorld(r.clone());
@@ -839,6 +851,23 @@ function woodBoardHands(B, stage) {
         const sh = Math.max(0, lo - Math.min(a, b)) - Math.max(0, Math.max(a, b) - hi);
         l.x = a + sh; r.x = b + sh;
       };
+      return fn;
+    }
+// At the mitre saw he stands left of the blade: one hand holds the board on the fence, near its front edge, by the cut on the part that stays there (cut, 0 to 1), the other is on
+// the saw's handle from when it goes up until it is down again (hold, set by the pass: 0 on the board, 1 on the handle, eased between)
+const WOOD_MITRE_GRIP = [0, 0.156, 0.40];   // (the handle, in the arm's own frame, metres)
+function woodMitreHands(B, u, stage) {
+      const both = woodBoardHands(B, stage), keep = woodBoardDims(4).L / 2 - 0.05, d = woodBoardDims(stage), l = new THREE.Vector3(), r = new THREE.Vector3(), h = new THREE.Vector3(), g = u.arm && u.glb;
+      const fn = () => {
+        const p = both(); if (!p || !g) return p;
+        // (the hand on the saw's side takes the handle)
+        const hx = u.glb.worldToLocal(h.copy(p.l)).x > u.glb.worldToLocal(h.copy(p.r)).x, on = hx ? p.l : p.r, by = hx ? p.r : p.l;
+        B.board.worldToLocal(l.copy(by)); l.x += (Math.max(-keep, Math.min(keep, l.x)) - l.x) * fn.cut; l.y = d.T; B.board.localToWorld(l);
+        u.arm.updateWorldMatrix(true, false); u.arm.localToWorld(h.fromArray(WOOD_MITRE_GRIP)); r.copy(on).lerp(h, fn.hold);
+        return hx ? { l: r, r: l } : { l, r };
+      };
+      fn.hold = fn.cut = 0; fn.regrip = both.regrip;
+      fn.at = k => { fn.hold = smoothstep(k / 0.16) * (1 - smoothstep((k - 0.95) / 0.05)); fn.cut = Math.max(fn.cut, smoothstep((k - 0.1) / 0.3)); };
       return fn;
     }
 // Ripping on the table saw (he stands left of the board's line, beside its back end): his right hand on the back end
@@ -919,7 +948,7 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       await keloHandoffSettled();
       if (B.board.parent !== m) m.attach(B.board);
       const rip = { push: null };
-      const grips = M.along ? woodRipHands(B, m, from, rip) : woodBoardHands(B, from);
+      const grips = M.along ? woodRipHands(B, m, from, rip) : key === 'mitresaw' ? woodMitreHands(B, u, from) : woodBoardHands(B, from);
       // (at the sander the board goes to and fro past his reach at its ends, 23.5 cm short: his hands slide along it, BUG-166)
       const hands = M.sand ? Object.assign(() => { grips.regrip(); return grips(); }, { regrip: grips.regrip }) : grips;
       if (hands.regrip) hands.regrip();
@@ -935,15 +964,15 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       // the pass, in a few pushes: between them he steps along with the board (his hands stay on it), so it is never
       // fed further than his arms reach from where he stands
       // (16 cm a push at most: the planer's 1.43 m in six was 24 cm each, his right hand 23 cm behind at the end of one)
-      const segs = M.chop || M.sand ? 1 : Math.max(6, Math.ceil(fa.distanceTo(fb) / 0.165));
+      const segs = M.through ? 3 : M.chop || M.sand ? 1 : Math.max(6, Math.ceil(fa.distanceTo(fb) / 0.165));
       // (square to the machine, facing its -z, not its middle: he stands off to one side of it)
       const cur = def && def.stand ? { x: def.stand.x, z: def.stand.z } : null, look = { x: -Math.sin(ry) * WOOD_U, z: -Math.cos(ry) * WOOD_U };
       const P = M.push && u.push ? u.push : null;
       for (let i = 0; i < segs; i++) {
-        const k0 = i / segs, k1 = (i + 1) / segs;
+        const T = M.through, k0 = T ? [0, T.a, T.b][i] : i / segs, k1 = T ? [T.a, T.b, 1][i] : (i + 1) / segs;
         const run = (kk, t) => {
           const k = k0 + (k1 - k0) * kk;
-          woodMillSpin(u, key, t, k);
+          woodMillSpin(u, key, t, k); if (hands.at) hands.at(k);
           const e = M.chop ? Math.min(1, k / 0.3) : M.sand ? 0.5 - 0.5 * Math.cos(t * 1.1) : k;
           place(e, from);
           B.board.position.copy(pose.p); B.board.quaternion.copy(q1);
@@ -953,11 +982,19 @@ async function woodMillPass(ctx, key, title, ms, speech) {
           st.stage = Math.max(st.stage, from + (M.to - from) * done);
           woodBoardStage(B, st.stage);
           if (typeof sawdust === 'function' && k > 0.1 && k < 0.9) sawdust(ctx.model, new THREE.Vector3(0, (pose.p.y + 0.02) * WOOD_U, 0));
+          if (T && i === 1) return;   // (the rollers have it: his hands are off it)
+          if (T) hands.regrip();      // (it goes on under his hands)
           setKeloReach(hands, 60000, { held: true });
         };
-        if (i === 0) await machineStep(ctx, title, ms / segs, run, speech);
-        else await ctx.animate(ms / segs, run);
-        if (i === segs - 1 || !cur) continue;
+        if (T && i === 1 && def && def.stand) {
+          clearKeloReach(hands);
+          const sx = def.stand.x - def.at.x, sz = def.stand.z - def.at.z, x = (sx * Math.cos(ry) - sz * Math.sin(ry)) / WOOD_U, z = (sx * Math.sin(ry) + sz * Math.cos(ry)) / WOOD_U;
+          await Promise.all([ctx.animate(Math.max(ms * (k1 - k0), 3400), run), (async () => { await goTo(x * 0.85, T.clear, 0, -1, false); await goTo(-x * 0.85, T.clear, 0, -1, false); await goTo(-x, z); })()]);
+          continue;
+        }
+        if (i === 0) await machineStep(ctx, title, ms * (k1 - k0), run, speech);
+        else await ctx.animate(ms * (k1 - k0), run);
+        if (i === segs - 1 || !cur || T) continue;
         if (M.along && def.at) {
           // (on along with the board, to the front rail; the last of the cut with the push stick off the wing, its heel
           // on the board's end: his hand never nearer the blade than the stick's handle)
@@ -1259,7 +1296,7 @@ const WOOD_FLOOR = {
   jointer: { at: [-1.6, -3.2, 0], size: [1.864, 1.463, 0.736], st: [0.50, 0.32] },
   planer: { at: [-5.6, -0.2, 0], size: [1.888, 1.862, 0.92], st: [0.70, 0.34] },
   tablesaw: { at: [-2.8, 6.4, 0], size: [1.792, 1.622, 1.232], st: [-0.14, 0.56] },
-  mitresaw: { at: [-12.0, 4.2, Math.PI / 2], size: [1.92, 2.055, 0.792], st: [-0.03, 0.36] },
+  mitresaw: { at: [-12.0, 4.2, Math.PI / 2], size: [1.92, 2.055, 0.792], st: [-0.32, 0.36] },
   woodbandsaw: { at: [-11.9, 12.5, Math.PI / 2], size: [1.219, 3.16, 1.456], st: [-0.24, 0.50] },
   routertable: { at: [12.0, 8.4, -Math.PI / 2], size: [1.463, 1.624, 0.975], st: [0.30, 0.445] },
   drillpress: { at: [12.0, 14.0, -Math.PI / 2], size: [0.773, 2.642, 1.146], st: [0, 0.36] },

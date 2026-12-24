@@ -67,6 +67,7 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
         const c = carriedObject; carriedObject = null;
         if (c && opts && opts.to) { scene.add(c); c.position.set(opts.to.x, opts.to.y, opts.to.z); c.quaternion.copy(keloGroup.quaternion); c.updateMatrixWorld(true); if (opts.placed) opts.placed(c); }
       }
+      var smoothstep = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
       var scene = new THREE.Scene(), keloGroup = new THREE.Group(); scene.add(keloGroup);
       var samples = [];
       async function machineStep(ctx, title, ms, anim) { for (let i = 0; i <= 20; i++) { anim && anim(i / 20, i * 0.3); if (ctx.sample) ctx.sample(); } }
@@ -126,6 +127,23 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
     }
     assert.ok(r.jointer.movedM > 0.7 && r.planer.movedM > 0.9 && r.tablesaw.movedM > 0.3, 'fed through');
     assert.equal(r.tablesaw.push, true, 'the push stick laid back on the saw');
+  });
+});
+
+describe('woodshop: the mitre saw and the planer keep out of his face', () => {
+  it('the saw comes down through the board, not up; he stands beside its arm and in front of the planer\'s head', async () => {
+    const THREE = await import('three'), saw = (await glb('mitre-saw')).scene, plane = (await glb('planer')).scene;
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js'], { THREE });
+    runInCtx(ctx, `var WORKSHOP_MACHINES = {}, WORKSHOP_SUPPLIES = {}; function workshopState() { return {}; } function registerWorkshopMachine(d) { WORKSHOP_MACHINES[d.key] = d; return d; } var smoothstep = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };`);
+    runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/woodshop.js'), 'utf8'));
+    const arm = saw.getObjectByName('arm'), disc = saw.getObjectByName('blade_disc'), top = saw.getObjectByName('mark_feed_a').position.y, HEAD = 0.26;   // (Classic's head, metres to the side)
+    const low = k => { arm.rotation.x = runInCtx(ctx, `woodMitreArm(${k})`); saw.updateMatrixWorld(true); return new THREE.Box3().setFromObject(disc, true).min.y; };
+    assert.ok(low(0) > top + 0.02 && low(0.3) > top + 0.08, `up while the board goes under it: ${low(0)}, ${low(0.3)}`);
+    assert.ok(low(0.63) < top - 0.005 && low(0.63) > top - 0.05, `through the board and into its slot: ${low(0.63) - top}`);
+    let side = 0; for (let k = 0; k <= 1; k += 0.05) { low(k); ['blade_guard', 'arm_rails', 'handle', 'blade_disc'].forEach(n => { side = Math.min(side, new THREE.Box3().setFromObject(saw.getObjectByName(n), true).min.x); }); }
+    assert.ok(saw.getObjectByName('mark_stand').position.x + HEAD < side, 'his head beside the arm');
+    const T = runInCtx(ctx, 'WOOD_MILL.planer.through'), body = new THREE.Box3().setFromObject(plane.getObjectByName('body'), true);
+    assert.ok(T.clear - HEAD > body.max.z + 0.1, `past the planer's head: ${T.clear - HEAD - body.max.z} m`);
   });
 });
 

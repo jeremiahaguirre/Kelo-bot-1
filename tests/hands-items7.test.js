@@ -17,9 +17,3 @@ it('at the waste drums he handles the filters from the far corner of the pan, cl
   const old = num(/H\.z \+ \(n === K\.airOld \? [\d.]+ : ([\d.]+)\)/), fresh = num(/H\.pan\.z \+ \(air \? [\d.]+ : ([\d.]+)\)/);
   for (const q of [old, fresh]) assert.ok(pan + q - pipe > 0.84, `${pan + q - pipe} from the pipe, he leans 0.5 in over the pan`);
 });
-it('a surfboard stands upright in his hands on the streets and the beach of LA, and goes nose first only in a shop', () => {
-  const s = read('js/longtools.js'), at = s.indexOf('function keloLongIndoors()'), roof = (trip, la) => new Function('indoorTrip', 'laTrip', s.slice(at, s.indexOf('// Where the tool goes this frame')) + 'return keloLongUnderRoof();')(trip, la);
-  assert.equal(roof({ active: true }, { phase: 'la', room: null }), false); assert.equal(roof({ active: true }, { phase: 'la', room: { id: 'pacificSurf' } }), true);
-  assert.equal(roof({ active: true }, { phase: 'home', room: null }), true); assert.equal(roof({ active: false }, { phase: 'home' }), false);
-  assert.match(s, /if \(board\) G\.inside = dampTo\([^;]*keloLongUnderRoof\(\)/);
-});

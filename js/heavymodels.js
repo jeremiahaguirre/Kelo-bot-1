@@ -248,7 +248,7 @@ function hvGraderModel() {
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
       [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
-      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door });
+      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door, doorOpen: 2.4 });   // (right back: he stands on its steps where it swings, his arms were in its glass)
     }
 
 // ============================================ Excavator =============================================

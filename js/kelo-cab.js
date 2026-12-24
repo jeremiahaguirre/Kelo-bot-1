@@ -54,6 +54,10 @@ const KELO_GRAB_BARS = {
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
 const KELO_GRAB_BARS2 = { crusher: [[-0.46, -1.500, -0.257], [-0.46, 0.40, 0.069]], screenplant: [[-0.46, -1.720, -0.255], [-0.46, 0.40, 0.059]], compact: [[0.56, -0.2, 0.31], [0.56, 0.13, 0.31]], tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
 const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part of his arm's length lower than his shoulders: beside them his arms folded up, elbows out)
+// Steps that are straight over each other he climbs on the balls of his feet: how far out (metres) from the step marks his ankles are, 5 cm outside
+// the treads' edge, 12 of his foot's 29 cm on them (the soil roller 2 cm outside: further out his hand no longer holds its bar; the dump truck and the mixer are not here for that). On the marks, his feet in the treads' middle, his shins went through the step over them, and
+// his arms and trunk were that much nearer to the cab (the grader's 1.1 s in its open door's glass). (The tow truck's marks are made so: js/towtruck.js)
+const KELO_STEP_BALL = { grader: 0.15, graintruck: 0.15, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.11 };
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
@@ -252,6 +256,7 @@ function keloCabOf(m) {
       if (g && KELO_GRAB_BARS[drawn]) C.bar = barOn(KELO_GRAB_BARS[drawn], 'bar_');
       if (C.bar && KELO_GRAB_BARS2[drawn]) C.bar2 = barOn(KELO_GRAB_BARS2[drawn], 'bar2_');
       for (let i = 1; A['step_' + i]; i++) C.steps.push('step_' + i);
+      const ball = KELO_STEP_BALL[drawn]; if (ball) { C.A = { ...A }; for (const n of C.steps) { const q = A[n].clone(); q.z += Math.sign(q.z) * ball * 1.6; C.A[n] = q; } }
       const sideOf = C.steps.length ? A.step_1 : g ? A[g] : A.door_L || A.door_R || A.door || null;
       C.side = sideOf && sideOf.z > C.H.z ? 1 : -1;
       // a basket with a toe hole and a rope handle: he goes over its rim (its top and the wall's face, model frame z)

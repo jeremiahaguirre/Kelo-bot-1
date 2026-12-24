@@ -300,20 +300,22 @@ async function farmFuelUp(v) {
 
 // --- The implements: parked in a row by the shed, or on the hitch -----------------------------------
 const farmImplMeshes = {};
-// The heading of the machine when it is at the implement in its place: north, but the sprayer's and the plough's (east), the header's (west)
-function farmImplFacing(key) { const e = key === 'sprayer' || key === 'plough' ? 1 : key === 'header' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
+// The heading of the machine when it is at the implement in its place: north, but the plough's (east), the header's and the sprayer's (west)
+function farmImplFacing(key) { const e = key === 'plough' ? 1 : key === 'header' || key === 'sprayer' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
+const FARM_SPRAYER = { at: [30, 14], from: [62, 13.5] };   // (m: its place, and where he has it straight in the lane before it)
 function farmImplParkSpot(key) {
       // Park clear of both doors and keep each coupling point on the apron. (The spreader and the cart by the farmhouse: west of the
       // shed they shut the only way to the row behind it.)
       // (the big tractor's two in the middle: beside the west fence it had no room to turn. An open way of 8 m before the row)
       // (the plough reaches 2.7 m to its right only: to the bins, on the west site, the mirror, the other way)
-      // The sprayer, 16 m long, lies along the lane in front of the farmhouse, its tongue to the open yard: he backs it in from there. The
-      // header lies by the field road, and the combine comes nose on to it from the east.
+      // The sprayer, 16 m long, lies along the lane, its tongue to the west, east of the farmhouse's front door: he draws it in forwards from the field road and
+      // leaves forwards. (Its tongue to the east it had to be turned round before the house first, 21 m with the tractor: from the middle field there was no way
+      // to, he stood there for good, 2026-12-24.) The header lies by the field road, and the combine comes nose on to it from the east.
       // The drill, 9 m wide, and the big tractor's disc in the open front yard by the field road, with the rake and the tedder (js/farm2.js), its plough behind the
       // grain bins, nose to the field road (13 m with the tractor, it turns in 10):
       // from the row before the shed the only way out led through the fuel tank and the farmhouse, up to 3 m deep (2026-12-24, ways looked for with routes.play.js).
       const spots = { drill: [54.8,22], plough: [68.8,farmSite() && farmSite().id === 'west' ? 94.8 : 97], disc: [65.6,20.5],
-        cart: [7.2,26], spreader: [12.2,26], sprayer: [29,16], header: [61.5,106.2] };
+        cart: [7.2,26], spreader: [12.2,26], sprayer: FARM_SPRAYER.at, header: [61.5,106.2] };
       return farmWorld(...(spots[key] || spots.plough));
     }
 // (with the machine that fetches it: the very spot where its hitch, or the combine's front, is at the implement as it stands there)
@@ -498,11 +500,13 @@ async function farmAtCoupling(v, key) {
           if (pull && (await farmFollow(v, p, pull)) !== false && here()) return true;
         }
       }
+      if (key === 'sprayer' && farmToolOn(v.id)) {
+        const h = farmImplFacing(key), q = farmWorld(...FARM_SPRAYER.from), square = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
+        for (let i = 0; i < 2; i++) { await farmToolDrive(v, q, 1.5, h); if (state.riding !== v.id) return false; farmImplState.coupling.near = true; await farmToolDrive(v, p, 1, h); if (square()) return true; if (state.riding !== v.id) return false; }
+      }
       // (with the tool on: to where he has it straight ahead of its place, and back from there)
       const h0 = farmImplFacing(key), leads = !nose && (farmToolOn(v.id) || (typeof FARM_BARE !== 'undefined' && FARM_BARE.test(v.kind) && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) > 14)) && drvRiding() ? farmAhead(drvRiding(), p, h0) : []; let lead = short;
-      // (facing the way whence it backs in, where there is a way to stand so; else as he comes. He came to before the farmhouse with the sprayer, 16 m long,
-      // nose to the north, found no way round from there and stood in that place for good, in his second year, 2026-12-24)
-      for (const q of leads.flatMap(l => [[l, l.h], [l, null]]).sort((a, b) => (a[1] === null) - (b[1] === null))) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q[0], 2, q[1])) === 'there') { lead = q[0]; break; } }
+      for (const q of leads) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q, 2)) === 'there') { lead = q; break; } }
       if (lead === short && !(await farmDrive(v, lead)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - lead.x, state.botPos.z - lead.z) < 2.2)) { farmImplState.coupling = null; return false; }
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where

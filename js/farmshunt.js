@@ -69,7 +69,7 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 // tools, up to 3 m deep (2026-12-24). Here the way is looked for with tractor and tool as they are (farmPathClear), led by the distance to the place over
 // the farm's squares, round what stands there (farmGuide), and driven as planned, on open stretches at the pace of any drive
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
-const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
+const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // (and on up the field road beside the pasture: his planned way ended at the pasture's corner post, and with the drill or the disc on he was held there on the
 // way into the north field, 25 s and more, 2026-12-24)
@@ -159,7 +159,7 @@ async function farmToolRoute(me, to, near, face = null) {   // (face: the headin
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         if (leave && n.from && !farmInYard(n) && !farmOnFieldRoad(n)) return done(n, [], true);
         if (!leave && n.from && Math.hypot(n.x - to.x, n.z - to.z) < near && (face === null || Math.abs(manWrap(n.h - face)) < 0.35)) return done(n, [], false);
-        if (seen++ % K.tryEvery === 0 && !leave && Math.hypot(n.x - to.x, n.z - to.z) < K.reach) { const one = face === null ? farmTurnTo(n, to, R) : drvLineUpPath(n, n.h, to, face, R, c => !c[0].rev && c.length < 110 && clear(c)), end = one && face !== null ? one.slice(1) : one; if (end && clear([{ x: n.x, z: n.z, h: n.h, rev: false }, ...end])) return done(n, end, false); }
+        if (seen++ % K.tryEvery === 0 && !leave && Math.hypot(n.x - to.x, n.z - to.z) < (face === null ? K.reach : K.reachTo)) { const one = face === null ? farmTurnTo(n, to, R) : drvLineUpPath(n, n.h, to, face, R, c => !c[0].rev && c.length < 240 && clear(c)), end = one && face !== null ? one.slice(1) : one; if (end && clear([{ x: n.x, z: n.z, h: n.h, rev: false }, ...end])) return done(n, end, false); }
         for (const way of [1, -1]) for (const lock of [0, 1, -1]) {
           const poses = farmShuntMove(n, way, lock, R, K.step), e = poses[poses.length - 1], d = dist(e); if (d === Infinity) continue;
           const g = n.g + K.step * (way < 0 ? K.back : 1) + (n.way && n.way !== way ? K.turn : 0) + (n.lock !== lock ? K.lock : 0), k = key(e);

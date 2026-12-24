@@ -39,7 +39,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       return r;
     };
     (async () => {
-      if (o.outing) { walletEarn(100, 'test'); window.__wallet = [walletBalance()]; await (o.outing === 'body' ? laGoSurfing : laRentSurfboard)(laWorld); window.__wallet.push(walletBalance()); window.__tally = { wallet: window.__wallet }; return; }
+      if (o.outing) { if (o.waves < 2) laJobLeft = () => 0; walletEarn(100, 'test'); window.__wallet = [walletBalance()]; await (o.outing === 'body' ? laGoSurfing : laRentSurfboard)(laWorld); window.__wallet.push(walletBalance()); window.__tally = { wallet: window.__wallet }; return; }
       setCarriedObject(laSurfboardModel(), 0); await laWait(900);
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);

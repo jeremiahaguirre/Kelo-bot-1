@@ -21,7 +21,7 @@ const LA_SURFER = {
   leash: 4.3,
   feet: [0.45, -0.62]          // front and back, along the board
 };
-const laSurfer = { on: false, t: 0, last: 0, step: null, done: null, fail: null, board: null, flip: 0, s: 0, d: 0, yaw: 0, v: 0, lean: 0, y: null, pitch: 0, roll: 0, off: null, w: 0, letGo: false,
+const laSurfer = { on: false, t: 0, last: 0, step: null, done: null, fail: null, board: null, swim: false, flip: 0, s: 0, d: 0, yaw: 0, v: 0, lean: 0, y: null, pitch: 0, roll: 0, off: null, w: 0, letGo: false,
   tilt: 0, fell: 0, was: null, ease: null, same: false, sit: 0, pose: null, from: null, keys: null, keyT: 0, cyc: 0, stroke: 0, mode: '', ride: null, top: 0.05, view: null, Q: null, P: null };
 
 // --- Poses --------------------------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ function laSurferBoard(dt, first) {
       S.pitch += (Math.max(-0.8, Math.min(0.8, pitch)) - S.pitch) * k; S.roll += (roll - S.roll) * k;
       // (it lies in the groove it makes; with him gone off it, it is thrown under and shoots up again)
       const f = S.fell ? S.t - S.fell : 9, hop = f < 4 ? Math.exp(-1.6 * f) * Math.sin(5.2 * f) : 0;
-      y += LA_SEA_Y + (up ? LA_SURFER.plane : S.board ? LA_SURFER.float : LA_SURFER.swim) - 0.35 * laSurfMark.dent - 0.45 * hop;
+      y += LA_SEA_Y + (up ? LA_SURFER.plane : S.swim ? LA_SURFER.swim : LA_SURFER.float) - 0.35 * laSurfMark.dent - 0.45 * hop;
       S.y = y;
       const p = laSurfXZ(S.s, S.d, _lsrA);
       S.P.set(p.x + LA_ORIGIN.x, y, p.z + LA_ORIGIN.z);
@@ -205,6 +205,7 @@ function laSurferOn(board, s, d, yaw) {
       const S = laSurfer;
       Object.assign(S, { on: true, last: performance.now() / 1000, board, s, d, yaw, v: 0, lean: 0, pitch: 0, roll: 0, off: null, w: 1, letGo: false, tilt: 0, stood: 0, fell: 0, step: null, keys: null, stroke: 0, mode: 'lie', ride: null });
       S.Q = S.Q || new THREE.Quaternion(); S.P = S.P || new THREE.Vector3();
+      S.swim = !board;   // (as he went in: at the end he gives the board out of his hands and is no swimmer for that)
       S.flip = board ? laSurferFlip(board) : 0;
       S.top = board ? board.userData.top - board.userData.y : 0.05;
       laSurfMarkOn(); if (board) laSurfLeashOn();
@@ -223,7 +224,7 @@ const _lsrF = {}, _lsrB2 = { s: 0, d: 0, ds: 0, dd: 1, v: 0, up: false, turn: 0,
 function laSurferMarks(dt) {
       const S = laSurfer, D = laSurferDir(S.yaw, _lsrF), up = S.mode === 'ride', R = S.ride, P = laSurfPlace(), B = _lsrB2, turn = up && R ? Math.max(-1, Math.min(1, (R.rate || 0) / 1.5)) : 0;
       B.s = S.s; B.d = S.d; B.ds = D.s; B.dd = D.d; B.v = S.v; B.up = up; B.turn = turn;
-      B.press = !S.board ? 0.5 : S.off ? 0.25 : S.mode === 'sit' ? 0.8 : 1;
+      B.press = S.swim ? 0.5 : S.off ? 0.25 : S.mode === 'sit' ? 0.8 : 1;
       laSurfMarkStep(dt, B);
       const L = laSurfLeash.mesh;
       if (L) {

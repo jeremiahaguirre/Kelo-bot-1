@@ -62,4 +62,9 @@ describe('LA surfer', () => {
     let last = { ...run('laSurfer.was') }, most = 0; for (let i = 0; i < 60; i++) { const o = run('laSurferEase(1 / 60)'); for (const c of ['lArmX', 'yaw', 'y', 'bodyX', 'rKneeX']) most = Math.max(most, Math.abs(o[c] - last[c])); last = { ...o }; }
     assert.ok(most < 0.2, `${most} in one frame of 60`); assert.ok(Math.abs(last.lArmX - run('LA_SURF_POSES.stand.lArmX')) < 0.05, 'and he gets there');
   });
+
+  it('giving the board out of his hands at the end moves him nowhere', () => {
+    run("laSurfNow.day = 2; laSurfStep(1000, 0); Object.assign(laSurfer, { Q: new THREE.Quaternion(), P: new THREE.Vector3(), board: null, swim: false, mode: 'lie', s: 130, d: 5, yaw: 0, lean: 0, pitch: 0, roll: 0, fell: 0 }); laSurfMark.dent = 0; laSurferBoard(0, true)");
+    assert.ok(Math.abs(run('laSurfer.P.y') - run('LA_SEA_Y + LA_SURFER.float')) < 1e-6);
+  });
 });

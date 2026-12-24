@@ -7,6 +7,7 @@
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *
+from inkit import _F
 
 reset()
 W, D, H = 18.0, 30.0, 5.0
@@ -151,6 +152,7 @@ for (x0, y0), (x1, y1) in (((W / 2, H), (KX, KY)), ((KX, KY), (0, RY))):
         o = .085; p0 = Vector((a[0] + s * nx * o, Y(a[1] + ny * o), 0)); p1 = Vector((b[0] + s * nx * o, Y(b[1] + ny * o), 0)); mid = (p0 + p1) / 2; q = Matrix(((p1 - p0).normalized(), Vector((s * nx, ny, 0)), (p1 - p0).normalized().cross(Vector((s * nx, ny, 0))))).transposed()
         if q.determinant() < 0: q = Matrix((q.col[0], q.col[1], -q.col[2])).transposed()
         ln = (p1 - p0).length + .05
+        _st = R.getstate(); box('fit__shade', M('own', 'shade', 0x000000), (ln, .001, 30.9), mid - Vector((s * nx * .0068, ny * .0068, 0)), mtx=q); R.setstate(_st)
         box(r, sheet, (ln, .012, 31), mid, mtx=q); box(r, under, (ln, .003, 30.8), mid - Vector((s * nx * .009, ny * .009, 0)), mtx=q)
         for i in range(69): box(r, sheet, (ln, .028, .045), mid + Vector((s * nx * .018, ny * .018, -15.4 + i * .453)), mtx=q)
 r = 'roof__y_rake'
@@ -165,7 +167,7 @@ c = 'fit__cupola'
 box(c, white, (1.4, .25, 1.4), (0, Y(RY + .3), 0))
 for sx in (-1, 1):
     for sz in (-1, 1): box(c, white, (.14, 1.5, .14), (sx * .63, Y(RY + .75), sz * .63))
-box(c, plate, (1.15, 1.2, 1.15), (0, Y(RY + .85), 0)); box(c, white, (1.4, .12, 1.4), (0, Y(RY + 1.48), 0))
+box(c, M('paintedwood', 'dark', 0x3b3f43), (1.15, 1.2, 1.15), (0, Y(RY + .85), 0)); box(c, white, (1.4, .12, 1.4), (0, Y(RY + 1.48), 0))
 for i in range(9):
     for s in (-1, 1): box(c, white, (1.12, .1, .02), (0, Y(RY + .5 + i * .11), s * .62), (s * -.6, 0, 0)); box(c, white, (.02, .1, 1.12), (s * .62, Y(RY + .5 + i * .11), 0), (0, 0, s * .6))
 lathe(c, sheet, [(1.2, 0), (0, 1.0)], (0, Y(RY + 1.52), 0), 4, 'y', False, Matrix.Rotation(math.pi / 4, 3, 'Y')); pipe(c, plate, [(0, Y(RY + 2.45), 0), (0, Y(RY + 3.1), 0)], .015); box(c, plate, (.7, .03, .012), (0, Y(RY + 3.0), 0))
@@ -175,5 +177,20 @@ for e in (-1, 1):
     F = [[0, 1, 5, 4], [1, 2, 6, 5], [3, 2, 1, 0], [4, 5, 6, 7]]
     if e < 0: F = [f[::-1] for f in F]
     add('fit__ramp', conc, A, F, [[((A[i][0] if k == 0 else A[i][1]) if k < 2 else A[i][2], A[i][2] if k == 0 else (A[i][0] if k == 1 else A[i][1])) for i in f] for k, f in enumerate(F)])
+# --- the slab he and the cows stand on, 6 cm over the pour (js/plantmodels.js draws that), sawn every 3 m, 7 mm wide
+fl = M('stone', 'floor', 0xd9d5cc, 0, .9); saw = M('paint', 'saw', 0x8d8982, 0, .95)
+for i in range(10): box('fit__floor', fl, (17.8, .08, 2.99), (0, Y(-.04), -13.455 + i * 2.99))
+for i in range(9): box('fit__floor', saw, (17.8, .004, .007), (0, Y(-.0012), -11.96 + i * 2.99))
+box('fit__floor', saw, (.007, .004, 29.8), (0, Y(-.0012), 0))
+# --- its shadow: plain thick boxes in the shape of walls, gables and roof, the windows left open; never seen (js/farminside.js farmInSplit), so all of it within the boards and the roof's sheet: the picture's soft corner shades see it. The leaves throw their own
+keep_ = R.getstate(); q = 'fit__shade'; dark = M('own', 'shade', 0x000000)
+for s in (-1, 1):
+    e = [-15] + [v for c, ww in WIN for v in (c - ww / 2, c + ww / 2)] + [15]
+    for a, b in zip(e[::2], e[1::2]): box(q, dark, (.08, H, b - a), (s * 8.98, Y(H / 2), (a + b) / 2))
+    for a, b in zip(e[1::2], e[2::2]): box(q, dark, (.08, WY0, b - a), (s * 8.98, Y(WY0 / 2), (a + b) / 2)); box(q, dark, (.08, H - WY1, b - a), (s * 8.98, Y((WY1 + H) / 2), (a + b) / 2))
+    for a, b in zip((-9, -KX, -DW, 0, DW, KX), (-KX, -DW, 0, DW, KX, 9)):
+        y0 = DH if abs(a + b) / 2 < DW else 0; z0, z1 = s * 14.985 - .009, s * 14.985 + .009
+        add(q, dark, [(a, Y(y0), z0), (b, Y(y0), z0), (b, Y(top(b)), z0), (a, Y(top(a)), z0), (a, Y(y0), z1), (b, Y(y0), z1), (b, Y(top(b)), z1), (a, Y(top(a)), z1)], [f for f, _ in _F], [[(0, 0)] * 4] * 6)
+R.setstate(keep_); outside()
 save('barn')
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'barn_in.py')).read())

@@ -113,13 +113,10 @@ function farmHouseTintOf(mat) {   // the shared material, and the colour that go
       const own = /^own\.(clap|bead|art)/.exec(mat.name), key = own ? own[0].slice(0, 8) : mat.userData.surfaceKey; if (!own && !(key && SURFACES[key])) return null;
       let m = farmHouseTints.get(key);
       if (!m && own) { m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: farmHouseDrawn(own[1]), roughness: own[1] === 'bead' ? 0.55 : 0.78 }); m.name = 'farmHouse:' + own[1]; m.userData.keepLook = true; farmHouseTints.set(key, m); }
-      if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmHouseTint:' + key; m.userData.keepLook = true; farmHouseTints.set(key, m); }
+      if (!m) m = farmTintMat(farmHouseTints, key, 'farmHouseTint');
       const u = mat.userData.surfaceOwn; return { m, c: own ? mat.color.clone().convertLinearToSRGB() : u ? { r: u[0], g: u[1], b: u[2] } : mat.color };
     }
-function farmHouseTint(o) {
-      const T = farmHouseTintOf(o.material); if (!T) return; const n = o.geometry.attributes.position.count, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = T.c.r; A[i * 3 + 1] = T.c.g; A[i * 3 + 2] = T.c.b; }
-      o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = T.m;
-    }
+function farmHouseTint(o) { const T = farmHouseTintOf(o.material); if (T) farmTintPut(o, T.m, T.c); }
 // What is drawn on them: the shadow line of a clapboard under the one above it, the bead between two boards of a wall, his pictures. As lines of a picture they
 // grow faint with distance; as edges a centimetre high they were thinner than a dot of the screen and broke into dashes (they are no two faces in one plane)
 function farmHouseDrawn(what) {

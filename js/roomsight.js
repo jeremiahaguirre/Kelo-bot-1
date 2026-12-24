@@ -41,7 +41,7 @@ function sightRoom(box, walls) {
     if (!whole) { open.push({ axis, at, r: [lo, hi, box.y0, box.y1] }); return; }
     // (a wall can be built of courses, one over the other, and a plinth in front: a hole counts whichever has it)
     // (a wall may go on past this room, the next one's holes in it are not this one's)
-    mine.forEach(w => w.holes.forEach(r => { if (r[1] > lo && r[0] < hi && r[3] > box.y0 && r[2] < box.y1) open.push({ axis, at: w.at, r }); }));
+    mine.forEach(w => w.holes.forEach(r => { if (r[1] > lo && r[0] < hi && r[3] > box.y0 && r[2] < box.y1) open.push({ axis, at: w.at, r, shut: r.shut }); }));   // (shut(): its door is to, js/farminside.js)
     // (the wall itself, looked at only while its material lets light through: the shop's front while he works in there, and with it the
     // plinth all round, one material with the front's)
     mine.forEach(w => { const r = [Math.max(lo, w.a), Math.min(hi, w.b), Math.max(box.y0, w.y0), Math.min(box.y1, w.y1)]; if (w.mat && r[1] > r[0] && r[3] > r[2]) open.push({ axis, at: w.at, r, mat: w.mat }); });
@@ -156,6 +156,9 @@ function sightRooms() {
     const o = s.group.position, k = siteScale(s), b = { x0: o.x - s.w / 2 * k, x1: o.x + s.w / 2 * k, z0: o.z - s.d / 2 * k, z1: o.z + s.d / 2 * k, y0: inner.y0 - 0.1, y1: inner.y1, down: true };
     add(key, b, three(b), () => s.group.visible && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0));
   }
+  // The farm's big barn: its windows and its two doors, while they are open; its roof is on
+  const barn = typeof farmInSight === 'function' && farmInSight();
+  if (barn) { add('barn', barn.box, barn.walls, barn.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
   // Los Angeles: the rooms built with laShopShell (js/lashops.js): the same three walls, the glass front all open
   if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.roofs || []) {
     if (!r.shellH) continue;
@@ -183,7 +186,8 @@ function sightFrame(cam, frustum, now) {
     S.tried = now;
     const n = sightWalls.length + (typeof interiorRooms !== 'undefined' ? Object.keys(interiorRooms).length : 0);
     const la = typeof laWorld !== 'undefined' && laWorld && laWorld.roofs ? laWorld : null, m = n + (la ? la.roofs.length : 0) / 1000;   // (LA is built when he gets there, and again on his next trip)
-    if (!S.rooms || m !== S.n || la !== S.la) { S.n = m; S.la = la; S.rooms = sightRooms(); }
+    const barn = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes || null;   // (built, or built anew)
+    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn) { S.n = m; S.la = la; S.barn = barn; S.rooms = sightRooms(); }
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;
@@ -209,7 +213,7 @@ function sightFrame(cam, frustum, now) {
 }
 // The pyramid from the lens through an opening
 function sightAim(o, P, frustum) {
-  o.live = (!o.mat || o.mat.opacity <= 0.995 || o.mat.visible === false) && frustum.intersectsBox(o.box) && !sightIsShut(o);
+  o.live = (!o.mat || o.mat.opacity <= 0.995 || o.mat.visible === false) && frustum.intersectsBox(o.box) && !(o.shut && o.shut()) && !sightIsShut(o);
   if (!o.live) return;
   const L = o.planes, m = [o.mid[0] - P.x, o.mid[1] - P.y, o.mid[2] - P.z];
   for (let i = 0; i < 4; i++) {   // through the lens and one edge, the inside positive

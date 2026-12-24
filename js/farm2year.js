@@ -517,13 +517,15 @@ async function farm2BesideHer(a) {
         if (Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) > 14 && !(await farmGo(at, 240000, 12))) { if (n > 1) return null; continue; }
         if (!s) return () => {};
         s.held = Date.now() + 90000;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * FARM_U * s.sc, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = cattleHalf(s) * FARM_U, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
         const sides = [1, -1].map(k => ({ k, x: s.x + nx * d * k, z: s.z + nz * d * k })).sort((p, q) => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) - Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z));
         for (const q of sides) {
           if (!(await farm2StandAt({ x: q.x, z: q.z, face: Math.atan2(-nx * q.k, -nz * q.k) }))) continue;
           s.held = Date.now() + 30 * 60000;
-          const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
-          const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
+          // (on her own skin, wherever that is as she gets up and stands)
+          const y = B.bodyY + (a.calf ? 0.42 : 0.1), ux = Math.cos(s.h), uz = -Math.sin(s.h), l = new THREE.Vector3(), rr = new THREE.Vector3(); let was = '';
+          const hand = (k, o) => { if (!cattleTouch(s, q.k, k / FARM_U, s.lie > 0.5 ? 0.5 : y * s.sc, o)) o.set(s.x + nx * r * q.k + ux * k, s.y + y * s.sc * FARM_U, s.z + nz * r * q.k + uz * k); };
+          const reach = () => { const key = [s.x, s.z, s.y, s.h, s.lie].map(v => v.toFixed(2)).join(); if (key !== was) { was = key; hand(0.3 * s.sc, l); hand(-0.3 * s.sc, rr); } return { l, r: rr }; };
           if (typeof setKeloReach === 'function') setKeloReach(reach, 30 * 60000, { held: true });
           return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
         }
@@ -721,6 +723,12 @@ async function farm2Bale(f) {
       return farm2Pass(f, key);
     }
 function farm2HayIn() { return farm2State().hay.square && typeof farmBarnOpen === 'function' && farmBarnOpen() ? 'Hay in the shed and the loft' : 'Hay in the shed'; }
+// In from the fields with the wagon on: down the field road and in along the front of the yard. Straight for the hay shed it was sent in between the barn, the milk
+// house and the dryer, 12 m long, and stood there for good. (Not from the barn or the shed: he is in the yard then)
+async function farmHayYard(v) {
+      const q = farmWorld(76, 28), l = farmLocalOf(state.botPos.x, state.botPos.z); if (l.xm < 62 || l.dm < 34 || (state.farm.hitch || {}).impl !== 'balewagon') return true;
+      return farmDrive(v, q, 1, 120000, 4 * FARM_U);
+    }
 async function farm2HaulBales() {
       const X = farm2State(), B = X.fieldBales, v = farmMachineOf('compact') || farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: 'a tractor' };
@@ -743,10 +751,12 @@ async function farm2HaulBales() {
           // (the small squares go into the barn's loft: the wagon before its north door)
           if (!load && k <= 1 && typeof farmBarnHaulIn === 'function' && farmBarnOpen() && farmState().owned.balewagon) {
             farmSay('Hauling the small squares to the barn', '🚜');
+            await farmHayYard(v); if (state.riding !== v.id) return farmRouteWait('reaching the barn');
             const there = await farmBarnWagonIn(v);
             if (there) { const n = B.square; await farmUnboard(v); const up = await farmBarnHaulIn(n); if (up < n) X.hay.square += B.square; B.square = 0; X.wagonBales = 0; X.wagonSquare = false; X.hay.q = Math.round(((X.hay.q || 0.8) * 0.6 + B.q * 0.4) * 100) / 100; break; }
           }
           farmSay('Hauling the hay to the shed', '🚜');
+          if (farmState().owned.balewagon) await farmHayYard(v);
           if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');
           await farmPause(jobMinutesMs(minutes));

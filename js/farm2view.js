@@ -307,7 +307,9 @@ function farm2NewSprite(id, kind, x, z, area) {
 // Send a sprite to another area: along the route, then to a spot inside it
 function farm2SendTo(s, area) {
       const A = farm2Areas(), r = A[area] || A.pen, p = farm2RandIn(r, Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1));
-      s.path = farmBarnWay(s, area); if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
+      const q = s.area === 'barn' && s.stall, wz = q && !q.pen && !s.feeding && farmBarnInside(s) && farmBarnTmp.z < 3.4 && Math.abs(farmBarnTmp.x) > FARM_BARN.alley + 0.3 ? farmBarnTmp.z : null;
+      s.path = farmBarnWay(s, area); if (wz != null && s.path[0] && s.path[0].back) s.path[0] = farmBarnPt(q.side * FARM_BARN.alley, wz, true);   // (called away from the waterer: straight back out of the cross-over, not over the stalls)
+      if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
     }
 function farm2Place3D() {
       if (!farm2Ensure3D()) return;
@@ -320,10 +322,16 @@ function farm2Place3D() {
         if (!s) {
           // a calf is born beside her dam; anything else (a reload) is where it was last, or somewhere in its area
           let p = a.x != null && Number.isFinite(a.x) ? { x: a.x, z: a.z } : null;
-          if (a.dam) { const dam = farm2V.sprites.get(a.dam); if (dam) p = { x: dam.x - Math.cos(dam.h) * 0.8 * FARM_U, z: dam.z + Math.sin(dam.h) * 0.8 * FARM_U }; }
+          if (a.dam) { const dam = farm2V.sprites.get(a.dam); if (dam) p = { x: dam.x + Math.sin(dam.h) * 1.1 * FARM_U, z: dam.z + Math.cos(dam.h) * 1.1 * FARM_U }; }   // (beside her)
           if (!p) p = farm2RandIn(A[area], farm2AreaPad(a.kind));
           s = farm2NewSprite(a.id, a.kind, p.x, p.z, area);
           if (area === 'barn' && a.kind !== 'hen') farmBarnPut(s, a);
+          // (where another stands already, as an old save may have it: to the nearest free spot there)
+          else if (a.kind !== 'hen' && area !== 'barn' && area !== 'milk') {
+            s.sc = a.calf ? 0.45 + 0.55 * Math.min(1, a.kg / FARM_ANIMALS[a.kind].kg) : 1; if (a.dam && a.calf) { const dam = farm2V.sprites.get(a.dam); if (dam) s.h = dam.h; }
+            const all = [...farm2V.sprites.values()].filter(o => o.kind !== 'hen' && !o.dead), r = A[area], pad = Math.min(farm2AreaPad(a.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), room = (x, z, h) => all.reduce((m, o) => Math.min(m, cowGap(s, x, z, h, o)), 9);
+            if (room(s.x, s.z, s.h) < 0.15) { let best = null; for (let i = 0; i < 60; i++) { const q = farm2RandIn(r, pad), h = Math.random() * 6.28, d = Math.hypot(q.x - p.x, q.z - p.z); if (room(q.x, q.z, h) > 0.3 && (!best || d < best.d)) best = { d, h, x: q.x, z: q.z }; } if (best) { s.x = s.tx = best.x; s.z = s.tz = best.z; s.h = best.h; } }
+          }
           farm2V.sprites.set(a.id, s);
         }
         s.ref = a; s.kind = a.kind; s.dead = false; s.leaving = null;
@@ -373,7 +381,7 @@ function farm2EnsureAnimalMeshes() {
         A[k].box = new THREE.Box3();
         farm2Group.add(A[k].body, A[k].head, A[k].leg, A[k].blob);
       });
-      farm2V.anim = A;
+      farm2V.anim = A; if (typeof cattleLoad === 'function') cattleLoad();   // (asked for as the farm is laid out, not when he is already looking at them)
       return A;
     }
 // The coat: the shared vertex-coloured material with a fine hair texture and the look's weathering (js/materials.js)
@@ -390,41 +398,50 @@ const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.
 function farm2DetailM(lv) { return lv.animHz <= 12 ? 55 : lv.animHz <= 30 ? 100 : 160; }
 function farm2StepSprite(s, dt, now, lv, night) {
       const G = FARM2_GAIT[s.kind] || FARM2_GAIT.dairy, U = FARM_U, big = s.kind !== 'hen';
+      if (s.boarded && s.in < 1 && s.berth) return cattleBoard(s, dt);
       if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
       let moved = 0;
-      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
+      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); if (s.lie > 0) { s.lie = Math.max(0, s.lie - dt * CATTLE.up); s.mode = 'stand'; } return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
       s.t -= dt;
       // the next point: along the route first, then the spot it was heading for
       const wp = s.path.length > s.pi ? s.path[s.pi] : null;
       if (s.mode === 'walk' || wp) {
         const tx = wp ? wp.x : s.tx, tz = wp ? wp.z : s.tz, dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
-        if (dist < (wp ? 0.25 * U : 0.3)) {
+        if (dist < (wp ? (s.area === 'barn' && !wp.back && s.pi === s.path.length - 1 ? 0.04 : s.area === 'barn' && farmBarnInside(s) ? 0.1 : 0.25) * U : 0.3)) {   // (into her stall, to the feed and the water all the way: 0.2 m short she ate off the curb)
           if (wp) { s.pi++; if (s.pi >= s.path.length) { s.path.length = 0; s.pi = 0; s.tx = tx; s.tz = tz; } }
-          else { s.mode = big ? (night && Math.random() < 0.6 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
+          else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { if (!s.feeding && !s.thirst) s.errand = false; s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
+          else { s.mode = big ? (night && Math.random() < 0.6 && cowRoom(s, s.x, s.z, s.h) > 0.25 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
-          if (typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
+          // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds)
+          if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
+          if (!(s.pass > 0) && typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
-          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * 0.6); return 0; }
-          const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
+          const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283; if (s.round && Math.abs(dh) < 0.5) s.round = 0; if (s.round && dh * s.round < 0) dh += 6.283 * s.round;   // (round the other way, where another stands in her way)
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
-          s.h += turn; moved += Math.abs(turn) * 0.35 * U;
-          if (Math.abs(dh) < 0.6) {
+          // (another in the way of her turn or her step: she waits for her; one only strolling thinks of something else after a moment)
+          if (big && turn && !cowMay(s, s.x, s.z, s.h + turn)) { if (cowStuck(s, wp, dt)) return 0; if (s.stuck > 1.5) { s.round = -Math.sign(dh); s.stuck = 0; } } else { s.h += turn; moved += Math.abs(turn) * 0.35 * U; if (big && turn) s.stuck = 0; }
+          if (Math.abs(dh) < (big && s.area === 'barn' && !back && s.pi === s.path.length - 1 ? 0.05 : 0.6)) {   // (straight before she goes in between the bars)
             // (on the way with the herd a calf trots to keep up: at a pace of her own size she was still walking when he gave the move up)
-            const sp = (wp || dist > 12 * U ? G.walk * Math.max(0.9, s.sc) : G.wander * s.sc) * U, k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
+            const last = big && s.area === 'barn' && wp && s.pi === s.path.length - 1 && !back, sp = (wp || dist > 12 * U ? G.walk * Math.max(0.9, s.sc) : G.wander * s.sc) * U * (last ? Math.max(0.3, Math.min(1, dist / (0.9 * U))) : 1), k = Math.min(dist, sp * dt * (1 - Math.abs(dh) / 0.6 * 0.7));
             const way = back ? -0.6 : 1;   // (out of her stall backwards)
-            s.x += Math.cos(s.h) * k * way; s.z -= Math.sin(s.h) * k * way; moved += k;
+            const x = s.x + Math.cos(s.h) * k * way, z = s.z - Math.sin(s.h) * k * way; if (big && k > 0 && !cowMay(s, x, z, s.h)) { cowStuck(s, wp, dt); return moved; }
+            s.x = x; s.z = z; moved += k; if (big) s.stuck = 0;
           }
         }
       } else if (s.t <= 0) {
         if (s.mode === 'stand' || s.mode === 'look') {
           // a new spot nearby in its area (clear of the fence by its body length)
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
-          if (s.area === 'barn' && farmBarnNext(s, night)) return 0;
+          if (s.area === 'barn' && (cattleDrink(s, night) || farmBarnNext(s, night))) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
-          const p = farm2RandIn(r, pad);
-          s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
-          s.tz = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z + Math.max(-near, Math.min(near, p.z - s.z))));
+          let p = farm2RandIn(r, pad); const dam = s.ref && s.ref.calf && s.ref.dam && farm2V.sprites.get(s.ref.dam);
+          // (a calf keeps by her mother: beside her, on the side she is on)
+          if (dam && !dam.dead && dam.area === s.area) { const nx = Math.sin(dam.h), nz = Math.cos(dam.h), k = ((s.x - dam.x) * nx + (s.z - dam.z) * nz < 0 ? -1 : 1) * (1.5 + Math.random() * 0.6) * FARM_U, f = (Math.random() - 0.5) * 1.2 * FARM_U; p.x = dam.x + nx * k + nz * f; p.z = dam.z + nz * k - nx * f; }
+          const by = q => ({ x: Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, q.x - s.x)))), z: Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z + Math.max(-near, Math.min(near, q.z - s.z)))) }); p = by(p);
+          if (big) { let i = 0; p = cowSpot(s, r, pad, () => (i++ ? by(farm2RandIn(r, pad)) : p)); if (!p) { s.mode = 'look'; s.t = 3 + Math.random() * 5; return moved; } }
+          s.tx = p.x; s.tz = p.z;
           s.mode = 'walk';
         } else { s.mode = s.mode === 'lie' && !night ? 'stand' : 'look'; s.t = big ? 2 + Math.random() * 4 : 0.5 + Math.random(); }
       }
@@ -432,8 +449,49 @@ function farm2StepSprite(s, dt, now, lv, night) {
       const wantG = s.mode === 'graze' ? 1 : s.mode === 'peck' ? (Math.sin(now * 0.012 + s.x) > 0.2 ? 1 : 0.25) : 0;
       s.g += (wantG - s.g) * Math.min(1, dt * (big ? 1.5 : 6));
       const wantLie = s.mode === 'lie' ? 1 : 0;
-      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * 0.4) : Math.max(0, s.lie - dt * 0.6);
+      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * (big ? CATTLE.down : 0.4)) : Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6));
       return moved;
+    }
+// The room she takes: seven rounds along her, tail to muzzle ([metres before her middle, share of half her width], at a grown one's size)
+const COW_ROUNDS = [[-1.06, 0.36], [-0.80, 0.78], [-0.42, 1], [0, 1], [0.40, 1], [0.76, 0.66], [1.10, 0.60]];
+const cowWide = s => (s.halfSc === s.sc ? s.half : (s.halfSc = s.sc, s.half = cattleHalf(s))) + (s.lie > 0.05 || s.mode === 'lie' ? 0.07 * s.sc : 0);
+const cowNear = { d: 9, nx: 0, nz: 0 };
+// How far apart a, standing at (x, z) with heading h, and b are, skin to skin, in metres (below nought: in each other), and which way b lies from her
+function cowGap(a, x, z, h, b, at = 0) {
+      const U = FARM_U, O = cowNear, la = a.sc * U, lb = b.sc * U, ra = cowWide(a), rb = cowWide(b), ca = Math.cos(h), sa = -Math.sin(h), bx = at ? b.tx : b.x, bz = at ? b.tz : b.z, cb = Math.cos(b.h), sb = -Math.sin(b.h), dx = bx - x, dz = bz - z; O.d = 9;
+      if (dx * dx + dz * dz > 14 * U * U) return 9;
+      for (const [u, p] of COW_ROUNDS) for (const [v, q] of COW_ROUNDS) { const ex = dx + cb * v * lb - ca * u * la, ez = dz + sb * v * lb - sa * u * la, e = Math.hypot(ex, ez), d = e / U - ra * p - rb * q; if (d < O.d) { O.d = d; O.nx = ex / (e || 1); O.nz = ez / (e || 1); } }
+      return O.d;
+    }
+// The least room to any other, were she there; but: those that count
+function cowRoom(s, x, z, h, but) { let m = 9; for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded || (but && !but(o))) continue; m = Math.min(m, cowGap(s, x, z, h, o)); if (o.mode === 'walk' && o.path.length <= o.pi && !(o.area === 'barn')) m = Math.min(m, cowGap(s, x, z, h, o, 1)); } return m; }
+// How far he is from her skin, were she there, in metres: he on foot, his arms full or not
+function cowHim(s, x, z, h) {
+      const k = state.botPos, U = FARM_U; if (!k || state.riding || Math.abs(k.x - x) > 5 || Math.abs(k.z - z) > 5) return 9;
+      const c = Math.cos(h) * s.sc * U, n = -Math.sin(h) * s.sc * U, r = cowWide(s), own = typeof carriedObject !== 'undefined' && carriedObject ? 0.75 : 0.35; let m = 9;
+      for (const [u, p] of COW_ROUNDS) m = Math.min(m, Math.hypot(k.x - x - c * u, k.z - z - n * u) / U - r * p - own); return m;
+    }
+// May she go on to there: not nearer than a hand's breadth to another, unless it takes her away from her
+const COW_ROOM = 0.10;
+function cowMay(s, x, z, h) {
+      const him = cowHim(s, x, z, h); if (him < COW_ROOM && him < cowHim(s, s.x, s.z, s.h) - 1e-5) return false;   // (nor into him)
+      if (s.pass > 0) return true;
+      for (const o of farm2V.big || []) { if (o === s || o.dead || o.boarded) continue; const d = cowGap(s, x, z, h, o); if (d < COW_ROOM * Math.min(s.sc, o.sc) && d < cowGap(s, s.x, s.z, s.h, o) - 1e-5) { s.by = o; return false; } }
+      return true;
+    }
+// A spot in r to go to with nobody on it or on the straight way there; null: none found now
+function cowSpot(s, r, pad, pick) {
+      for (let i = 0; i < 8; i++) {
+        const p = pick(), h = Math.atan2(-(p.z - s.z), p.x - s.x), d = Math.hypot(p.x - s.x, p.z - s.z), n = Math.ceil(d / (0.8 * FARM_U)); let ok = cowRoom(s, p.x, p.z, h) > 0.35;
+        for (let k = 1; ok && k < n; k++) ok = cowRoom(s, s.x + (p.x - s.x) * k / n, s.z + (p.z - s.z) * k / n, h) > 0.2;
+        if (ok) return p;
+      }
+      return null;
+    }
+// Held up by another. True: she has given it up
+function cowStuck(s, wp, dt) {
+      s.stuck = (s.stuck || 0) + dt; if (wp || s.stuck < 0.7) return false;
+      s.stuck = 0; s.tx = s.x; s.tz = s.z; s.mode = 'look'; s.t = 1.5 + Math.random() * 3; return true;
     }
 // Keep apart: from each other (by body size) and from him
 function farm2Separate(list, dt) {
@@ -441,20 +499,19 @@ function farm2Separate(list, dt) {
       for (let i = 0; i < list.length; i++) {
         const a = list[i];
         if (a.dead || a.boarded) continue;
-        const ga = FARM2_GAIT[a.kind] || FARM2_GAIT.dairy;
         for (let j = i + 1; j < list.length; j++) {
           const b = list[j];
           if (b.dead || b.boarded || (typeof farmBarnInside === 'function' && (a.area === 'barn' || a.barnTrip) && (b.area === 'barn' || b.barnTrip) && farmBarnInside(a) && farmBarnInside(b))) continue;   // (each has her own stall there)
-          const gap = Math.max(ga.gap, (FARM2_GAIT[b.kind] || ga).gap) * U * Math.max(0.6, Math.min(a.sc, b.sc));
-          const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
-          if (d2 > gap * gap || d2 < 1e-6) continue;
+          // (a step aside for one that comes close; one lying down stays, the other goes)
+          const d = cowGap(a, a.x, a.z, a.h, b); if (d > 0.2) continue; const { nx, nz } = cowNear, la = a.lie > 0.05, lb = b.lie > 0.05; if (la && lb) continue;
           // (the one he sees to stays where she is, the other goes all the way round her: they shoved her along from under his hands)
-          const d = Math.sqrt(d2), push = Math.min(0.5 * U * dt, (gap - d) * 0.5), pa = a.held > now ? 0 : b.held > now ? 2 : 1, pb = b.held > now ? 0 : a.held > now ? 2 : 1;
-          a.x -= dx / d * push * pa; a.z -= dz / d * push * pa; b.x += dx / d * push * pb; b.z += dz / d * push * pb;
+          if (d < -0.05) { const dx = b.x - a.x, dz = b.z - a.z, e = Math.hypot(dx, dz) || 1, k = 0.35 * U * dt, u = a.held > now || la ? 0 : 1, v = b.held > now || lb ? 0 : 1; a.x -= dx / e * k * u; a.z -= dz / e * k * u; b.x += dx / e * k * v; b.z += dz / e * k * v; continue; }   // (in one another, as she came off the trailer or was born: straight apart)
+          const push = Math.min(0.35 * U * dt, (0.2 - d) * U * 0.5), pa = a.held > now || la ? 0 : b.held > now || lb ? 2 : 1, pb = b.held > now || lb ? 0 : a.held > now || la ? 2 : 1;
+          if (cowMay(a, a.x - nx * push * pa, a.z - nz * push * pa, a.h)) { a.x -= nx * push * pa; a.z -= nz * push * pa; } if (cowMay(b, b.x + nx * push * pb, b.z + nz * push * pb, b.h)) { b.x += nx * push * pb; b.z += nz * push * pb; }
         }
 // (from him: by the nearest point of her from tail to muzzle, not by her middle: while he saw to one cow the others put their heads and flanks into him)
         if (a.held > now || Math.abs(a.x - kx) > 6 || Math.abs(a.z - kz) > 6) continue;
-        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? B.body[1] : 0.35) * L + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
+        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? cattleHalf(a) : 0.35 * a.sc) * U + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
         if (d < room) { const push = Math.min(0.9 * U * dt, room - d), ux = d > 1e-3 ? dx / d : n, uz = d > 1e-3 ? dz / d : -c; a.x += ux * push; a.z += uz * push; }
       }
     }
@@ -464,7 +521,7 @@ function farm2AnimalsSolid(x, z, reach, put) {
       const U = FARM_U;
       farm2V.sprites.forEach(s => {
         if (s.kind === 'hen' || Math.abs(s.x - x) > reach + 3 || Math.abs(s.z - z) > reach + 3) return;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * U * s.sc, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
+        const r = cattleHalf(s) * U, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
         for (const k of [-0.62, -0.2, 0.25, 0.7]) put(farm2V.anim[s.kind].body, s.x + c * k * U * s.sc, s.z + n * k * U * s.sc, r, y0, y1);
       });
     }
@@ -503,18 +560,25 @@ function farm2AnimalsFrame(now) {
         const pad = Math.min((s.kind === 'hen' ? 0.15 : 0.5) * FARM_U, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2);
         s.x = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x)); s.z = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z));
       });
+      // (the cattle's own bodies, js/cattle.js, once their files are there; the drawn ones until then)
+      const own = typeof cattleBegin === 'function' && cattleBegin();
       farm2V.sprites.forEach(s => {
         const kind = s.kind, M = A[kind];
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
+        if (kind !== 'hen' && farmInHides(s)) { s.y = farmInFloor(s.x, s.z) || s.y; return; }   // (in the shut barn: js/farminside.js)
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
-        s.y = (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
+        s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
+        if (own && kind !== 'hen') cattlePut(s, dt, near, T);
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;
         // body: up, heading, size; a hen tips forward to peck; a dead one lies on its side
         T.q.setFromAxisAngle(T.up, s.h);
         T.m.compose(T.p.set(s.x, s.y + drop, s.z), T.q, T.s.set(sc, sc, sc));
         if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.m.multiply(T.r); }
+        if (own && kind !== 'hen') {
+          T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(0.85 * U * sc, 1, 0.30 * U * sc)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return;
+        }
         T.b.copy(T.m);
         const tip = kind === 'hen' ? P.tip * s.g : 0;
         if (tip) { const hx = B.hip[0] * U, hy = B.hip[1] * U; T.t.makeTranslation(hx, hy, 0); T.b.multiply(T.t); T.r.makeRotationZ(-tip); T.b.multiply(T.r); T.t.makeTranslation(-hx, -hy, 0); T.b.multiply(T.t); }
@@ -542,8 +606,8 @@ function farm2AnimalsFrame(now) {
         M.box.expandByPoint(T.v.set(s.x, s.y, s.z));
       });
       ['dairy', 'beef', 'hen'].forEach(k => {
-        const M = A[k], n = C[k];
-        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs; M.blob.count = n;
+        const M = A[k], n = own && k !== 'hen' ? 0 : C[k]; M.blob.count = C[k];
+        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs;
         M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; M.leg.instanceMatrix.needsUpdate = true; M.blob.instanceMatrix.needsUpdate = true;
         if (!M.boundAt || now - M.boundAt > 1500) {
           M.boundAt = now;
@@ -553,6 +617,7 @@ function farm2AnimalsFrame(now) {
           M.head.boundingSphere = M.body.boundingSphere; M.leg.boundingSphere = M.body.boundingSphere; M.blob.boundingSphere = M.body.boundingSphere;
         }
       });
+      if (own) cattleEnd({ dairy: A.dairy.box, beef: A.beef.box });
     }
 
 // --- All of it, refreshed (cheap when nothing changed: each part keeps a signature) -------------------------------------------

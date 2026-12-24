@@ -2418,10 +2418,23 @@ function addObstacle(...list) {
     }
 
 // Changes whenever an obstacle is added, removed or moved, whoever did it
+// (at every asking the whole list, a few hundredths of a millisecond: added up a quarter a frame, a thing moved by hand was noticed up to four frames late, and he
+// went another way round the e-scooter as it was wheeled out, 2026-12-24)
 function obstacleSignatureSum() {
       let sum = 0;
       for (const o of worldObstacles) sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37;
       return sum;
+    }
+// The things that reach within OBSTACLE_NEAR of a spot, in the list's own order: his own few steps look at these and not at the whole valley's
+// (K: whose spot, each keeps its own list till it is a few units off, or till something was added, gone or moved)
+const OBSTACLE_NEAR = 12, OBSTACLE_SLACK = 4, obstacleNearHim = { of: null }, obstacleNearGoal = { of: null };
+function obstaclesNear(x, z, K = obstacleNearHim) {
+      const sum = obstacleSignatureSum(), dx = x - K.x, dz = z - K.z;
+      if (K.of === worldObstacles && K.n === worldObstacles.length && K.ver === obstacleVersion && K.sum === sum && dx * dx + dz * dz < OBSTACLE_SLACK * OBSTACLE_SLACK) return K.list;
+      const far = OBSTACLE_NEAR + OBSTACLE_SLACK;
+      K.of = worldObstacles; K.n = worldObstacles.length; K.ver = obstacleVersion; K.sum = sum; K.x = x; K.z = z;
+      K.list = worldObstacles.filter(o => { const r = far + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0), a = o.x - x, b = o.z - z; return !(a * a + b * b > r * r); });
+      return K.list;
     }
 function obstacleSignature() {
       return `${obstacleVersion}|${worldObstacles.length}|${obstacleSignatureSum().toFixed(3)}`;
@@ -2572,7 +2585,7 @@ function arrivalRadius(target) {
         const p = state.botPos;
         return Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 ? Math.hypot(p.x - target.x, p.z - target.z) + 0.05 : 0.16;
       }
-      for (const o of worldObstacles) {
+      for (const o of obstaclesNear(target.x, target.z, obstacleNearGoal)) {
         if (obstacleHoldsTarget(o, target)) {
           r = Math.max(r, o.r + KELO_RADIUS + 0.1 - Math.hypot(target.x - o.x, target.z - o.z));
         }
@@ -3482,7 +3495,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target, among = worldObstacles) {
+function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {

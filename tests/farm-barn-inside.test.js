@@ -37,10 +37,10 @@ test('a cow fits her stall and the way to it', () => {
   const hit = (x0, x1, z0, z1, y1 = 1.1) => parts.filter(p => p.file === 'stalls.glb' && !/^fit/.test(p.node) && p.lo[0] < x1 && p.hi[0] > x0 && p.lo[2] < z1 && p.hi[2] > z0 && p.hi[1] > 0.156 + 0.45 && p.lo[1] < 0.156 + y1).map(p => p.node + p.mat + p.lo.map(v => v.toFixed(2)));
   for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { const z = B.z0 - (k + 0.5) * B.pitch, x = [s * (B.stall - 0.95), s * (B.stall + 0.9)].sort((a, b) => a - b); assert.deepStrictEqual(hit(x[0], x[1], z - 0.4, z + 0.4), []); }
   for (const s of [-1, 1]) { const x = [s * (B.alley - 0.4), s * (B.alley + 0.4)].sort((a, b) => a - b); assert.deepStrictEqual(hit(x[0], x[1], 3.8, 14.7, 1.6), []); }
-  // her neck, 1.16 m over a 0.29 m bed, under the neck rail; her head (0.3 m wide, 0.75 to 1.3 m up) through the headlock nearest her stall
-  const rail = parts.filter(p => /^frame/.test(p.node) && p.lo[0] > 7.8 && p.hi[0] < 8.1 && p.hi[2] - p.lo[2] > 7); assert.equal(rail.length, 1); assert.ok(rail[0].lo[1] - 0.156 > 1.45, 'neck rail ' + rail[0].lo[1]);
+  // a standing Angus's withers, 1.33 m over a 0.29 m bed, under the neck rail; her head and neck (0.42 m wide, 0.5 to 1.4 m up) through the headlock nearest her stall
+  const rail = parts.filter(p => /^frame/.test(p.node) && p.lo[0] > 7.8 && p.hi[0] < 8.1 && p.hi[2] - p.lo[2] > 7); assert.equal(rail.length, 1); assert.ok(rail[0].lo[1] - 0.156 > 0.29 + 1.36, 'neck rail ' + rail[0].lo[1]);
   const feedZ = eval('(FARM_BARN => { ' + /function farmBarnFeedZ[^\n]*/.exec(src)[0] + ' return farmBarnFeedZ; })')(B), used = new Set();   // eslint-disable-line no-eval
-  for (let k = 0; k < 6; k++) { const z = B.z0 - (k + 0.5) * B.pitch, q = feedZ(z); used.add(q); assert.ok(Math.abs(q - z) < 0.36);
-    for (const s of [-1, 1]) { const x = [s * (B.feed - 1.6), s * (B.feed - 0.55)].sort((a, b) => a - b), H = parts.filter(p => p.file === 'stalls.glb' && !/^fit/.test(p.node) && p.lo[0] < x[1] && p.hi[0] > x[0] && p.lo[2] < q + 0.09 && p.hi[2] > q - 0.09 && p.hi[1] > 0.156 + 0.75 && p.lo[1] < 0.156 + 1.15); assert.deepEqual(H.map(p => p.node + p.lo.map(v => v.toFixed(2)) + '|' + p.hi.map(v => v.toFixed(2))), []); } }
+  for (let k = 0; k < 6; k++) { const z = B.z0 - (k + 0.5) * B.pitch, q = feedZ(z); used.add(q); assert.ok(Math.abs(q - z) < 0.56);
+    for (const s of [-1, 1]) { const x = [s * (B.feed - 1.6), s * (B.feed - 0.55)].sort((a, b) => a - b), H = parts.filter(p => p.file === 'stalls.glb' && !/^fit/.test(p.node) && p.lo[0] < x[1] && p.hi[0] > x[0] && p.lo[2] < q + 0.21 && p.hi[2] > q - 0.21 && p.hi[1] > 0.156 + 0.5 && p.lo[1] < 0.156 + 1.4); assert.deepEqual(H.map(p => p.node + p.lo.map(v => v.toFixed(2)) + '|' + p.hi.map(v => v.toFixed(2))), []); } }
   assert.equal(used.size, 6);
 });

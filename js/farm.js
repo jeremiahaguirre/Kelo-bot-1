@@ -339,7 +339,6 @@ function farmRenderImplements() {
           m = farmImplementModel(key);
           m.name = 'farmImpl:' + key;
           (m.userData.booms || []).forEach(b => { b.rotation.y = -b.userData.fold.side * Math.PI / 2 * 0.98; });   // (parked with its booms folded: open they lay through the drill and the barn)
-          if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m);
           farmGroup.add(m);
           farmImplMeshes[key] = m;
         }
@@ -353,6 +352,9 @@ function farmRenderImplements() {
         const p = farmImplParkSpot(key);
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, farmImplFacing(key) - Math.PI / 2, 0);
+        // (standing it is drawn with the yard's other still things, js/chunks.js, and it lets go of them by itself as it is drawn away. As things that move for good
+        // the row's drill and sprayer alone were 37 draws more in the sun's shadow, 4 % of a frame, 2026-12-24)
+        if (typeof chunkSettle === 'function' && !(farmImplState.coupling && farmImplState.coupling.key === key)) chunkSettle(m);
       });
     }
 // The box round what is drawn of a thing. (Not round what is hidden: the spray's mist and the spreader's fan, 24 m wide, are hidden till
@@ -748,7 +750,7 @@ function farmRenderBuildings() {
           // (its Blender model once that is in: then this one is built again from it)
           g = farmBuildingModelFor(key, () => { const old = farmBuildingMeshes[key]; if (old && !old.userData.glb && farmGroup) { farmGroup.remove(old); delete farmBuildingMeshes[key]; farmRenderBuildings(); } });
           const r = farmBuildingRect(key);
-          g.position.set(r.x, FARM_BUILDINGS[key].inside ? getAnalyticalGroundHeight(r.x, r.z) + 0.15 : getAnalyticalGroundHeight(r.x, r.z), r.z);
+          g.position.set(r.x, getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[key].inside && !g.userData.glb ? 0.15 : 0), r.z);   // (a model from Blender has the slab's height in it)
           // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
           // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
           if (farmTurned(key)) g.rotation.y = Math.PI;
@@ -2619,7 +2621,7 @@ function farmIdeaTick() {
 
 // --- Old saves, the scene, the ticks -----------------------------------------------------------------
 function farmAfterGroundChange() {
-      Object.keys(farmBuildingMeshes).forEach(k => { const g = farmBuildingMeshes[k], r = farmBuildingRect(k); g.position.y = getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[k].inside ? 0.15 : 0); });
+      Object.keys(farmBuildingMeshes).forEach(k => { const g = farmBuildingMeshes[k], r = farmBuildingRect(k); g.position.y = getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[k].inside && !g.userData.glb ? 0.15 : 0); });
       farmBuildFence(); farmBuildLane(); farmBuildStakes();
       (state.concretePours || []).filter(p => /^farm:/.test(p.forBuild || '')).forEach(p => { if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
     }

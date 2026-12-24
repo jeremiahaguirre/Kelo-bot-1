@@ -20,7 +20,7 @@ it('down the sand and back he has it under one arm, and before him again where h
 });
 
 it('he pays for a board once, however often the page is loaded before it is back in its rack', async () => {
-  const s = read('js/lacoast.js'), f = s.slice(s.indexOf('const LA_SURF_RENT'), s.indexOf('// Rent a surfboard at Pacific Surf Co.')), S = {}, paid = new Function('laState', f + 'return { laSurfPaid, LA_SURF_RENT };')(() => S);
+  const s = read('js/lacoast.js'), f = s.slice(s.indexOf('const LA_SURF_RENT'), s.indexOf('// (he does not think of it in the dark')), S = {}, paid = new Function('laState', f + 'return { laSurfPaid, LA_SURF_RENT };')(() => S);
   assert.equal(paid.LA_SURF_RENT, 18); assert.equal(paid.laSurfPaid(), false);
   S.surfPaid = Date.now() - 60000; assert.equal(paid.laSurfPaid(), true);
   S.surfPaid = Date.now() - 3 * 3600000; assert.equal(paid.laSurfPaid(), false);   // (the note that brings him back to LA is old by then too)
@@ -33,4 +33,11 @@ it('the battens of the surf shop\'s front leave its door and its windows open', 
   const s = read('js/lacoast.js'), a = s.indexOf('const LA_SURF_HOLES'), { laSurfBattens: at, LA_SURF_HOLES: H } = new Function(s.slice(a, s.indexOf('function laBeachSurf')) + 'return { laSurfBattens, LA_SURF_HOLES };')();
   assert.deepEqual(at(0, 9), [[4.8, 9]]); assert.deepEqual(at(3, 9), [[0, 9]]); assert.deepEqual(at(-6, 9), [[0, 1.2], [5, 9]]);
   for (let x = -13.6; x < 14; x += 0.85) for (const [y0, y1] of at(x, 9)) for (const h of H) assert.ok(x + 0.03 < h.x0 || x - 0.03 > h.x1 || y1 <= h.y0 || y0 >= h.y1, `${x}`);
+});
+
+it('he thinks of surfing by himself, but not in the dark, called home or without the money', () => {
+  const s = read('js/lacoast.js'), a = s.indexOf('const LA_COAST_CAN'), can = (paid, money, home, no) => new Function('laSurfPaid', 'walletCanAfford', 'laSurferHomeward', 'laSurferNo', 'LA_SURF_RENT', s.slice(a, s.indexOf('\n', a)) + 'return LA_COAST_CAN;')(() => paid, n => money >= n, () => home, () => no, 18);
+  assert.equal(can(false, 100, false, '').pacificSurf(), true); assert.equal(can(false, 10, false, '').pacificSurf(), false); assert.equal(can(true, 0, false, '').pacificSurf(), true); assert.equal(can(false, 100, true, 'dark').pacificSurf(), false);
+  assert.equal(can(false, 100, false, 'dark').beach(), false); assert.equal(can(false, 100, false, '').beach(), true);
+  assert.match(s, /\['pacificSurf', 0\.6, laRentSurfboard\]/); assert.match(s, /can \? \(\) => \(can\(\) \? w : 0\) : w/);
 });

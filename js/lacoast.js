@@ -1984,15 +1984,15 @@ async function laWaxBoard() {
           keloDoing('kneelOver');
           await laWait(1150);
           wax = await laGarmentModel('wax'); wax.name = 'la-surf-wax';
-          keloRightHand.add(wax); wax.position.set(0, -KELO_PALM - 0.04, 0.02); wax.traverse(laSeen);
+          keloRightHand.add(wax); wax.position.set(0, -KELO_PALM - 0.075, 0.02); wax.traverse(laSeen);
           await laTween(250, k => wax.scale.setScalar(Math.max(0.02, k)));
           reach = () => {
             const now = performance.now(), dt = Math.min(0.1, last ? (now - last) / 1000 : 0); last = now;
             w = Math.min(1, w + dt / 0.5); rub += dt;
             // (slowly along it and back while the rings go round)
             const a = rub * LA_WAX.turns * Math.PI * 2, up = 0.16 * (1 - laSurfSmooth(0, 1, w));
-            palm(0.3 + LA_WAX.half * 0.8 * Math.sin(rub * 0.7) + LA_WAX.ring * Math.cos(a), -0.12 + LA_WAX.ring * Math.sin(a), up + 0.075, hold.r);
-            palm(-LA_WAX.hold, -0.2, up + 0.045, hold.l);
+            palm(0.3 + LA_WAX.half * 0.8 * Math.sin(rub * 0.7) + LA_WAX.ring * Math.cos(a), -0.12 + LA_WAX.ring * Math.sin(a), up + 0.13, hold.r);
+            palm(-LA_WAX.hold, -0.2, up + 0.115, hold.l);
             return hold;
           };
           setKeloReach(reach);
@@ -2053,6 +2053,8 @@ function laBoardFins(b) {
 const LA_SURF_RENT = 18;   // dollars
 const laSurfPaid = () => { const at = laState().surfPaid; return Boolean(at) && Date.now() - at < 2 * 3600 * 1000; };   // (as long as the note that brings him back to LA holds, js/latrip.js)
 
+// (he does not think of it in the dark, in a storm, on a flat sea or without the money)
+const LA_COAST_CAN = { pacificSurf: () => (laSurfPaid() || walletCanAfford(LA_SURF_RENT)) && !laSurferHomeward(), beach: () => !laSurferNo() };
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
 async function laRentSurfboard(W) {
       const s = W && W.shops && W.shops.pacificSurf;
@@ -2407,8 +2409,9 @@ LA_BUILDERS.push(function* laCoast(W) {
           }
         });
       }
-      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', () => (laSurfPaid() || walletCanAfford(LA_SURF_RENT)) && !laSurferHomeward() ? 0.6 : 0, laRentSurfboard], ['beach', () => laSurferNo() ? 0 : 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
-        laAddActivity('coast:' + place, place, w, fn);
+      [['wheel', 0.8, laRideWheel], ['coaster', 0.65, laRideCoaster], ['carousel', 0.55, laRideCarousel], ['arcade', 0.7, laPlayArcade], ['foodStalls', 0.6, laSnack], ['pierPretzels', 0.55, laPierPretzels], ['pierLemonade', 0.6, laPierLemonade], ['pierTackle', 0.5, laPierTackle], ['iceCream', 1.0, laEatIceCream], ['bikeRental', 0.6, laRentBike], ['pacificSurf', 0.6, laRentSurfboard], ['beach', 0.75, laGoSurfing]].forEach(([place, w, fn]) => {
+        const can = LA_COAST_CAN[place];
+        laAddActivity('coast:' + place, place, can ? () => (can() ? w : 0) : w, fn);
       });
     });
 

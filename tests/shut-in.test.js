@@ -32,8 +32,8 @@ test('lying in his way it moves off as he comes, and stays where it is while he 
     return [go(true), go(false)];`);
   assert.ok(r[0] > 0.4, `made way: ${r[0]} u`); assert.equal(r[1], 0);
 });
-test('he steps slowly while it gets up in front of him, but is never held by it', () => {
+test('he waits for it to be out of his way, three seconds at most: it never holds him', () => {
   const { run } = loadBundle();
-  assert.deepEqual(J(run, `state.riding = null; state.isWalking = true; state.botPos = { x: 0, z: 0 }; companionBot = null; const at = (z, mode) => { companionPet = { pos: { x: 0, z }, mode, species: PET_SPECIES.dog }; return companionWaitPace(state.botPos, 0); };
-    const r = [at(1, 'rest'), at(-1, 'rest'), at(2, 'rest'), at(1, 'follow')]; state.isWalking = false; r.push(at(1, 'rest')); companionPet = null; return r;`), [0.3, 1, 1, 1, 1]);
+  assert.deepEqual(J(run, `state.riding = null; state.isWalking = true; state.botPos = { x: 0, z: 0 }; companionBot = null; companionGameClock = 100; const at = (z, mode) => { companionPet = { pos: { x: 0, z }, mode, species: PET_SPECIES.dog }; return companionWaitPace(state.botPos, 0); };
+    const r = [at(1.5, 'rest'), at(-1, 'rest'), at(2, 'rest'), at(1, 'follow'), at(1, 'rest')]; companionGameClock = 102.9; r.push(companionWaitPace(state.botPos, 0)); companionGameClock = 103.1; r.push(companionWaitPace(state.botPos, 0)); state.isWalking = false; r.push(at(1, 'rest')); companionPet = null; return r;`), [0.35, 1, 1, 1, 0.04, 0.04, 0.6, 1]);
 });

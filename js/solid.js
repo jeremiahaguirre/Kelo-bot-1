@@ -815,8 +815,12 @@ function solidShutIn(p = state.botPos) {
       } finally { worldObstacles = keep; currentPathPartial = part; }
       const again = H.anew && now - H.anew.at < SOLID_SHUT.SAME_MS && Math.hypot(H.anew.x - from.x, H.anew.z - from.z) < SOLID_SHUT.NEAR;
       H.count++;
-      H.log = [...H.log, { at: Date.now(), x: +from.x.toFixed(2), z: +from.z.toFixed(2), did: again ? 'let through' : 'made anew' }].slice(-20);
-      console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}`);
+      // (and what stood near him that was moved since the game began, or a door that counts as a wall: that is where to look for the cause)
+      const name = o => { const c = []; for (let q = o; q && q !== scene && c.length < 5; q = q.parent) if (q.name) c.push(q.name); return c.join('<') || o.type; }, y = keloFloorAt(from.x, from.z), stood = new Set();
+      for (const r of solidNear(from.x - 6, y + SOLID.FOOT, from.z - 6, from.x + 6, y + SOLID.TOP, from.z + 6, solidOwn())) if (r.moved > -1e8 && !solidDoor(r.o)) stood.add(name(solidModel(r.o)));
+      for (const [d, D] of solidYard.doors) if (D.on && now - D.at < 6000) stood.add('door ' + name(d));
+      H.log = [...H.log, { at: Date.now(), x: +from.x.toFixed(2), z: +from.z.toFixed(2), did: again ? 'let through' : 'made anew', stood: [...stood].slice(0, 12) }].slice(-20);
+      console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}. Moved things near him: ${H.log[H.log.length - 1].stood.join('; ') || 'none'}`);
       if (again) { H.anew = null; solid.loose = { ...from, at: now }; } else {
         H.anew = { ...from, at: now };
         for (const [o, K] of solid.recs) if (K.list.some(r => r.b[0] < from.x + SOLID_YARD.NEAR && r.b[3] > from.x - SOLID_YARD.NEAR && r.b[2] < from.z + SOLID_YARD.NEAR && r.b[5] > from.z - SOLID_YARD.NEAR)) { K.list.forEach(solidOut); solid.recs.delete(o); }

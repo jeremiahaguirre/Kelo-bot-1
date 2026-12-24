@@ -83,3 +83,22 @@ Frame time against the new live, High, software drawing: Workshop 1 -8, Workshop
 5. In trap.js one drive of six ends 3 u beside its goal and says false: (44.5,1.5) heading 1.4, at (21.4,5.1).
 6. Still to come: solid-vehicles13, farm-work10, the horses.
 Tools: town.sh <out> <rounds> <build names under its folder b/>, sum.py, draws.cjs, day.sh, buy.cjs, trap.js, carry.js: the paths in them are this session's scratch folder.
+
+## Update 3 #4 (2026-12-24), game code d0699dff (live is main 8c6d6d21)
+Joined, in this order: skins8 a5c1dc06, solid-vehicles13 7abd39c6, line-delivery2 2e110fee (its BUG-499, 500 are 512, 513 now), solid-vehicles14 0708bd24 (its branch goes on), skins9 d04bdb26, new-game 07d5fddd (its branch goes on). farm2ToToolRow and its test stay out. Clashes: notes, and js/vehiclesolid.js (vsAskLand and the sliced vsLookAt both kept).
+Tests: after each join the nearest files, all pass; for vehicles14 (294) and new-game (312) all affected files against the join before. Not run: the last round's test:affected against main, build:web, old save.
+### The town's frame time: settled
+- vsMapFrame is start-up work, in live too: 0.06 ms a frame in the first 15 s, 0.008 after about 45 s, live the same. The old numbers began 3 s in.
+- Both builds rested 60 s first (REST=3600, scripts/perf-same.cjs; ab.sh <out> <rounds> <area>), High, 8 rounds in turns, on fe22ecbd: +0.7 % (-3.5 to +2.7, standard error 0.7), live against itself +0.1 (-2.8 to +3.6, 0.7). Under about 2 % cannot be seen. He was over 5 u apart between browsers in 8 of 16 runs.
+### Played
+- LA, High, d0699dff: v6 towed, 0 touches; v7 hauled, 5.3 cm 0.4 s (BUG-495). On 18a3fc3f v10: 21 touches, 0.6 s, worst 338.5 cm, live the very same. Smoke once, on 18a3fc3f or aece5a25: 168 models, 0 errors.
+- 660 ways, summer and winter, no LA, before and after vehicles14: all the same.
+- 40 garage and machine jobs beside live, Low (d4a6964f, the 11 unsettled alone on bb2b9bed, 1800 s): none lost. Oil pickup only here; oil truck 981 s for 894. On neither: laser, pcbline, pcbmill (not ready in the prepared game), taurus, woodshop, tires truck.
+- 20 jobs on foot beside live, Low, 903ab59c: none lost or slower; warmUpByFire false and browseInternet undefined on both.
+- Classic on fe22ecbd: table saw to its end, 0 cm in his head; reflow oven 1.7 cm in the hood, 0.6 s.
+### OPEN
+1. bed.jpg: the Dragon asleep looks as if head and shoulders hover (chest 19 degrees up, nothing under it). Told the coordinator.
+2. new-game lets him through whatever stands there when shut in a second time (js/solid.js solidShutIn): look for "Shut in at" in the console in the last round. BUG-512's night not played here.
+3. trap.js: (44.5,1.5) heading 1.4 gets there alone, on both builds; as the fourth of six not played again, not explained.
+4. To come: farm-work10, the rest of vehicles14 and new-game, carousel. Then THE LAST ROUND, whole (day and night too: last played on de8b4bcc).
+Careful: all-jobs serves from the folder it was given; use a copy of _site and leave it until the run is over.

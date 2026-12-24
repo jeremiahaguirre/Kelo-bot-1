@@ -23,3 +23,5 @@ Rules: CLAUDE.md, GEMINI.md sections 3 to 5, .claude/plans/farm-inside.md on mai
 - S=... [SITEID=west] [LEGS=0,1,2] node $N/barn-walk.cjs _site (25 s alone; at most two browsers at once). S=... [SITEID=west] node $N/cattle-ways.cjs _site (45 s, both sites side by side).
 - blender -b --python tools/blender/farm/stalls.py and barn.py (writes barn and barn_in).
 - Live to compare with: git worktree of origin/main, npm run build:site there.
+## Gates
+npm run test:affected --base 44b2ea1 on the code of 9a85b70: 301 of 528 files run, all passed. tests/farm-barn-walk.test.js (new, written after it): 2 passed. build:site ready. Not run: build:web, smoke, the full npm test.

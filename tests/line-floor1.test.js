@@ -21,6 +21,12 @@ describe("the board line's ways on floor 1", () => {
   it('the tug out and home', () => { clear('the tug', J('hvyTugWay(HVY_HOME.tug, HVY_WAYS.tug, 0)').filter(p => p.z > -7), -0.736, 0.789, 0.394, 1.08);
     clear('the tug', J('hvyTugWay({ x: 5.6, z: -2.5, h: 0 }, [...HVY_WAYS.home.tug, ...HVY_WAYS.home.in, [HVY_HOME.tug.x, HVY_HOME.tug.z]], HVY_HOME.tug.h)'), -0.736, 0.789, 0.394, 1.08); });
 });
+describe('door 4 and the tug', () => {
+  it('up while the tug stands in it behind any of the three, not for the tug at home or on the lane', () => {
+    for (const k of ['reflow', 'pnp', 'paste']) { const t = J(`hvyTugAt('${k}', HVY_DOWN)`); assert.equal(run(`hvyInDoor(${t.x}, ${t.z}, true)`), true, k); if (t.z + 0.736 > -7.5 && t.z - 0.789 < -7.5) assert.equal(run(`hvyInDoor(${t.x}, ${t.z}, false)`), true, k); }
+    assert.equal(run('hvyInDoor(HVY_HOME.tug.x, HVY_HOME.tug.z, true)'), false); assert.equal(run('hvyInDoor(0.5, -5.2, true)'), false); assert.equal(run('hvyInDoor(5.6, -5.6, true)'), false);
+  });
+});
 describe('pushed along floor 2 by hand', () => {
   const O = boxes(2), order = J('LINE_ORDER');
   for (const key of ['reflow', 'pnp', 'paste']) it(`he has room beside the ${key}`, () => {

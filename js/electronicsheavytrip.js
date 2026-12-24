@@ -39,7 +39,14 @@ const HVY_WAYS = {
     tug: [[5.6, -5.6], [0.3, -5.6]], in: [[-0.3, -5.2], [-4.5, -5.2], [-5.4, -6.3]] }
 };
 let hvyRt = null, hvyHook = null, hvyHeld = {}, hvyActs = false, hvyRides = false;
-if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { if (hvyHook) hvyHook(); });
+if (typeof keloEveryFrame === 'function') keloEveryFrame(now => { if (hvyHook) hvyHook(); if (hvyRt) hvyDoor(now); });
+// Door 4 stays up while the tug is in it, or he is near it with the tug (his own way ends outside, so it came down, and the tug stood in the shut curtain)
+function hvyInDoor(x, z, with_) { const d = WS_WING.doors.shop, a = Math.abs(z + WORKSHOP_SITE.d / 2); return Math.abs(x - d.x) < d.w / 2 + 0.4 && (with_ ? a < 3.2 && z < -6.2 : a < 0.95); }
+function hvyDoor(now) {
+      const t = hvyRt.tug, p = t && t.parent === wsGroup ? t.position : null;
+      if (!p || !hvyInDoor(p.x, p.z, hvyHeld.tug) || Math.abs(p.y - WS_F1) > 0.5) return;
+      const d = hvyRt.door || (hvyRt.door = wsDoorFind('Workshop door 4')); if (d) d.seenAt = now;
+    }
 
 function hvyKey() { return LINE_ORDER.find(k => HVY[k] && ['hangar', 'lift', 'up'].includes(lineStep(k))) || null; }
 function hvyKitAt(n) { const l = lineRecord(), k = l && l.kit && l.kit[n]; return k || HVY_HOME[n]; }

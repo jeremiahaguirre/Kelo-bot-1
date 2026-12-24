@@ -277,6 +277,14 @@ async function lineTake(v, load, onTouch) {
       const h = u.carriage.position.y;
       await flMastTo(v, () => ({ h: h + 0.05, t: flLevelTilt(v) }), 700);
     }
+// Home to its charger as with a crate from the pad (js/forklift.js): into the hangar by the big door, and from there by the indoor way. Straight there by
+// road it had no room to turn in the wing: it stood back to front in its bay, and could not get out for the next machine
+async function lineForkHome(v) {
+      const S = WORKSHOP_SITE, P = flHangarPlace(), f = flFwd(P.ry), far = FL_SIZE.load + 2.5, at = { x: S.x + P.x - f.x * far, z: S.z + P.z - f.z * far };
+      if ((await driveVehicle(v, at, 'Driving the forklift to its charger', { rotY: P.ry, stayIn: true, seated: true })) !== false && await forkliftHomeInside(v)) return true;
+      await forkliftGetOff(v);
+      return (await forkliftToCharger(v)) !== false;
+    }
 async function lineForkTrip(key) {
       const v = theForklift();
       if (!v || forkliftBusy || forkliftCharge(v) < 15) { if (v && !forkliftBusy) await forkliftToCharger(v, 'The forklift needs charging first'); return false; }
@@ -339,9 +347,8 @@ async function lineForkTrip(key) {
         try { await tripReverse(v, lane, 1.1, [L, truck]); } finally { on = false; }
         v.charge = Math.max(0, forkliftCharge(v) - 12);
         await mast(FL_EMPTY_H, 0.03);
-        const P = FORKLIFT_CHARGER.park;
-        if ((await driveVehicle(v, { x: P.x, z: P.z }, 'Driving the forklift to its charger', { rotY: P.rotY, seated: true })) !== false) { v.plugged = true; forkliftChargerShow(v); }
-        else await forkliftGetOff(v);
+        back();
+        await lineForkHome(v);
         savePersistentBrainState();
         return true;
       } finally { back(); state.ridingSpeed = 1; forkliftBusy = false; }

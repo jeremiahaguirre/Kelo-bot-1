@@ -58,4 +58,16 @@ describe('the door of a machine he walks up to', () => {
     })()`));
     assert.equal(r.work, 0, 'shut while he works on it'); assert.equal(r.other, r.full, 'another machine opens for him as ever'); assert.equal(r.then, r.full, 'and this one when he gets in to drive it out');
   });
+  // (the excavator's went 12.5 cm into his trunk as he stood beside it, just out of it)
+  it('waits for him to step out of its way before it shuts, but not for ever, and shuts at once when he is clear of it', async () => {
+    // (the real three.js: the bundle's stand-in measures nothing)
+    const fs = require('fs'), path = require('path'), vm = require('vm'), THREE = require('three'), src = fs.readFileSync(path.join(__dirname, '../js/boarding.js'), 'utf8');
+    const m = new THREE.Group(), d = new THREE.Group(), leaf = new THREE.Mesh(new THREE.BoxGeometry(2, 2, 0.1), new THREE.MeshBasicMaterial()), v = { id: 'v', kind: 'truck', x: 300, z: 300 };
+    m.position.set(300, 0, 300); d.position.set(2, 0, -2); leaf.position.set(-1, 1, 0); d.add(leaf); m.add(d); Object.assign(m.userData, { door: d, doorHinge: 'front' });
+    const ctx = vm.createContext({ THREE, Math, Map, performance, state: { vehicles: [v], riding: null, botPos: { x: 0, z: 0 } }, vehicleMeshes: { v: m } });
+    vm.runInContext(src.slice(src.indexOf('const BOARD_OPEN'), src.indexOf('if (typeof keloEveryFrame')) + '; globalThis.f = boardFrame;', ctx);
+    let now = 1e6; const shut = (x, z) => { d.rotation.y = -1.25; d.userData.boardWaits = 0; ctx.state.botPos = { x: 300 + x, z: 300 + z }; let ms = 0; for (; ms < 5000 && d.rotation.y < -1.24; ms += 100) ctx.f(now += 100); return ms; };
+    const r = { inWay: shut(1, -2.6), beside: shut(1, -6), behind: shut(5, -2.6) };
+    assert.ok(r.inWay >= 1500 && r.inWay < 1900, JSON.stringify(r)); assert.ok(r.beside <= 100 && r.behind <= 100, JSON.stringify(r));
+  });
 });

@@ -18,6 +18,27 @@ function boardReach(v, m) { const d = typeof drvSize === 'function' ? drvSize(v,
 // On foot at work on it in the garage hall: his place at an excavator's drain plug is where he would get in, its door swung open on him
 // there and stayed open, he 12 cm in it (BUG-407)
 const boardWorkedOn = v => typeof indoorTrip !== 'undefined' && indoorTrip.active && typeof wnTrip !== 'undefined' && wnTrip.vehicle === v;
+// How long a door is from its hinge, in the frame it hangs in (measured once, when it is drawn)
+const _boardAt = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+function boardDoorLen(door) {
+      if (door.userData.boardLen) return door.userData.boardLen;
+      let len = 0; door.updateWorldMatrix(true, true);
+      door.traverse(o => { const g = o.isMesh && o.geometry; if (!g || !g.attributes.position) return; if (!g.boundingBox) g.computeBoundingBox();
+        for (let i = 0; i < 8; i++) { door.worldToLocal(o.localToWorld(_boardAt.set(i & 1 ? g.boundingBox.max.x : g.boundingBox.min.x, i & 2 ? g.boundingBox.max.y : g.boundingBox.min.y, i & 4 ? g.boundingBox.max.z : g.boundingBox.min.z))); len = Math.max(len, Math.abs(_boardAt.x)); } });
+      if (len > 0) door.userData.boardLen = len * door.scale.x;
+      return len * door.scale.x;
+    }
+// Does he stand where the open door would swing shut? (the excavator's went 12.5 cm into his trunk as he stood by it, just out of it)
+const BOARD_CLEAR = 0.3 * 1.6, BOARD_WAITS = 1500;
+function boardInSwing(m, door) {
+      if (state.riding || !_boardAt || !door.parent || !door.parent.worldToLocal) return false;
+      const len = boardDoorLen(door); if (!len) return false;
+      const k = door.getWorldScale(_boardAt).x / (door.scale.x || 1) || 1, q = door.parent.worldToLocal(_boardAt.set(state.botPos.x, m.position.y, state.botPos.z)), out = Math.sign(door.position.z) || -1, way = m.userData.doorHinge === 'front' ? -1 : 1;
+      const x = (q.x - door.position.x) * way, z = (q.z - door.position.z) * out, r = Math.hypot(x, z), room = BOARD_CLEAR / k;
+      if (r > len + room || r < 1e-6) return false;
+      const a = Math.atan2(z, x), side = Math.asin(Math.min(1, room / r));
+      return a > -side && a < Math.abs(door.rotation.y) + side;
+    }
 let boardLastRiding = null, boardLastNow = 0;
 function boardFrame(now) {
       const dt = boardLastNow ? Math.min(0.1, (now - boardLastNow) / 1000) : 1 / 60;
@@ -47,7 +68,9 @@ function boardFrame(now) {
         }
         const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;   // (the big tractor's right back, clear of his shoulder on the top steps)
         const cur = door.rotation.y;
-        if (cur !== goal) {
+        // (it waits for him to step out of its way, BOARD_WAITS ms at most: standing open it can be what keeps him there)
+        const W = !goal && cur && boardInSwing(m, door) ? (door.userData.boardWaits = door.userData.boardWaits || now) : (door.userData.boardWaits = 0);
+        if (cur !== goal && !(W && now - W < BOARD_WAITS)) {
           const was = Math.abs(cur) > 0.05;
           door.rotation.y = cur + Math.sign(goal - cur) * Math.min(Math.abs(goal - cur), 2.6 * dt);
           const is = Math.abs(door.rotation.y) > 0.05;

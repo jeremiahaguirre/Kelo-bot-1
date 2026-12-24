@@ -26,7 +26,7 @@ function glbNodes(file) {
 // he rows facing the stern (Jeremiah, 2026-12-15: "Face the back like a real rower"), its H-point turned to the stern
 // on fix/std-blender-vehicles aef1eaa; skipped with an older rowboat.glb, whose H-point faces the bow)
 const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight',
-  'canoe', 'kayak', 'mixer', 'dozer', 'rowboat', 'grader', 'paver'];
+  'canoe', 'kayak', 'mixer', 'dozer', 'rowboat', 'grader', 'paver', 'lowloader', 'wrecker'];
 // The seat meshes' own triangles (metres, a list of corners), for how his legs lie on the cushion
 function glbSeats(file) {
   const b = fs.readFileSync(file), len = b.readUInt32LE(12), g = JSON.parse(b.slice(20, 20 + len).toString()), bin = 28 + len, out = {};

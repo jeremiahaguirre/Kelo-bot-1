@@ -561,7 +561,8 @@ function farm2AnimalGeometries() {
 // Each GLB exports named Body, Head (neck-pivot local), and Leg (hip-pivot local) nodes in real metres.
 // Sub-materials are baked into sRGB vertex colours so farm2view.js keeps its single-draw-call InstancedMeshes
 // and home-world fur material (THREE.ColorManagement.enabled === false, js/lighting.js).
-const FARM2_ANIMAL_GLBS = { dairy: 'dairy-cow.glb', beef: 'beef-cow.glb', hen: 'hen.glb' };
+// (the cattle have bodies of their own, js/cattle.js; the shapes above stand in for them until those files are there)
+const FARM2_ANIMAL_GLBS = { hen: 'hen.glb' };
 let farm2AnimalGlbsStarted = false;
 function farm2LinToSrgb(c) {
       return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055;

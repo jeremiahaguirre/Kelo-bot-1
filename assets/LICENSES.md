@@ -436,8 +436,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all
 |---|---|---|---|
 | `animals/dog.glb` | 63 KB | CC0 1.0 (original work) | companion dog |
 | `animals/cat.glb` | 60 KB | CC0 1.0 (original work) | companion cat |
-| `animals/dairy-cow.glb` | 44 KB | CC0 1.0 (original work) | farm Holstein dairy cow |
-| `animals/beef-cow.glb` | 37 KB | CC0 1.0 (original work) | farm Angus beef cow |
+| `animals/dairy-cattle.glb` | 512 KB | CC0 1.0 (original work, `tools/blender/cattle/cattle.py`) | farm Jersey cattle, `js/cattle.js` |
+| `animals/beef-cattle.glb` | 512 KB | CC0 1.0 (original work, `tools/blender/cattle/cattle.py`) | farm Angus cattle, `js/cattle.js` |
 | `animals/hen.glb` | 33 KB | CC0 1.0 (original work) | farm hen |
 | `animals/mule-deer.glb` | 78 KB | CC0 1.0 (original work) | valley mule deer (with seasonal antlers) |
 | `animals/red-tailed-hawk.glb` | 29 KB | CC0 1.0 (original work) | valley red-tailed hawk |

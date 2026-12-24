@@ -511,13 +511,15 @@ async function farm2BesideHer(a) {
         if (Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) > 14 && !(await farmGo(at, 240000, 12))) { if (n > 1) return null; continue; }
         if (!s) return () => {};
         s.held = Date.now() + 90000;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * FARM_U * s.sc, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = cattleHalf(s) * FARM_U, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
         const sides = [1, -1].map(k => ({ k, x: s.x + nx * d * k, z: s.z + nz * d * k })).sort((p, q) => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) - Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z));
         for (const q of sides) {
           if (!(await farm2StandAt({ x: q.x, z: q.z, face: Math.atan2(-nx * q.k, -nz * q.k) }))) continue;
           s.held = Date.now() + 30 * 60000;
-          const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
-          const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
+          // (on her own skin, wherever that is as she gets up and stands)
+          const y = B.bodyY + (a.calf ? 0.42 : 0.1), ux = Math.cos(s.h), uz = -Math.sin(s.h), l = new THREE.Vector3(), rr = new THREE.Vector3(); let was = '';
+          const hand = (k, o) => { if (!cattleTouch(s, q.k, k / FARM_U, s.lie > 0.5 ? 0.5 : y * s.sc, o)) o.set(s.x + nx * r * q.k + ux * k, s.y + y * s.sc * FARM_U, s.z + nz * r * q.k + uz * k); };
+          const reach = () => { const key = [s.x, s.z, s.y, s.h, s.lie].map(v => v.toFixed(2)).join(); if (key !== was) { was = key; hand(0.3 * s.sc, l); hand(-0.3 * s.sc, rr); } return { l, r: rr }; };
           if (typeof setKeloReach === 'function') setKeloReach(reach, 30 * 60000, { held: true });
           return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
         }

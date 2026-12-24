@@ -307,7 +307,9 @@ function farm2NewSprite(id, kind, x, z, area) {
 // Send a sprite to another area: along the route, then to a spot inside it
 function farm2SendTo(s, area) {
       const A = farm2Areas(), r = A[area] || A.pen, p = farm2RandIn(r, Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1));
-      s.path = farmBarnWay(s, area); if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
+      const q = s.area === 'barn' && s.stall, wz = q && !q.pen && !s.feeding && farmBarnInside(s) && farmBarnTmp.z < 3.4 && Math.abs(farmBarnTmp.x) > FARM_BARN.alley + 0.3 ? farmBarnTmp.z : null;
+      s.path = farmBarnWay(s, area); if (wz != null && s.path[0] && s.path[0].back) s.path[0] = farmBarnPt(q.side * FARM_BARN.alley, wz, true);   // (called away from the waterer: straight back out of the cross-over, not over the stalls)
+      if (area === 'barn') farmBarnIn(s); else s.path.push(p); s.pi = 0; s.area = area; s.mode = 'walk';
     }
 function farm2Place3D() {
       if (!farm2Ensure3D()) return;
@@ -373,7 +375,7 @@ function farm2EnsureAnimalMeshes() {
         A[k].box = new THREE.Box3();
         farm2Group.add(A[k].body, A[k].head, A[k].leg, A[k].blob);
       });
-      farm2V.anim = A;
+      farm2V.anim = A; if (typeof cattleLoad === 'function') cattleLoad();   // (asked for as the farm is laid out, not when he is already looking at them)
       return A;
     }
 // The coat: the shared vertex-coloured material with a fine hair texture and the look's weathering (js/materials.js)
@@ -390,22 +392,24 @@ const farm2Tmp = { m: new THREE.Matrix4(), h: new THREE.Matrix4(), t: new THREE.
 function farm2DetailM(lv) { return lv.animHz <= 12 ? 55 : lv.animHz <= 30 ? 100 : 160; }
 function farm2StepSprite(s, dt, now, lv, night) {
       const G = FARM2_GAIT[s.kind] || FARM2_GAIT.dairy, U = FARM_U, big = s.kind !== 'hen';
+      if (s.boarded && s.in < 1 && s.berth) return cattleBoard(s, dt);
       if (s.dead || s.boarded) { s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
       let moved = 0;
-      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
+      if (s.held > Date.now()) { s.g += (0 - s.g) * Math.min(1, dt * 1.5); if (s.lie > 0) { s.lie = Math.max(0, s.lie - dt * CATTLE.up); s.mode = 'stand'; } return 0; }   // (he has her by the halter: she stands for him, farm2Beside)
       s.t -= dt;
       // the next point: along the route first, then the spot it was heading for
       const wp = s.path.length > s.pi ? s.path[s.pi] : null;
       if (s.mode === 'walk' || wp) {
         const tx = wp ? wp.x : s.tx, tz = wp ? wp.z : s.tz, dx = tx - s.x, dz = tz - s.z, dist = Math.hypot(dx, dz);
-        if (dist < (wp ? 0.25 * U : 0.3)) {
+        if (dist < (wp ? (s.area === 'barn' && !wp.back && s.pi === s.path.length - 1 ? (s.feeding && s.kind === 'beef' ? 0.14 : 0.04) : 0.25) * U : 0.3)) {   // (into her stall, to the feed and the water all the way: 0.2 m short she ate off the curb)
           if (wp) { s.pi++; if (s.pi >= s.path.length) { s.path.length = 0; s.pi = 0; s.tx = tx; s.tz = tz; } }
+          else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
           else { s.mode = big ? (night && Math.random() < 0.6 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
           if (typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
-          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * 0.6); return 0; }
+          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
           const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
           s.h += turn; moved += Math.abs(turn) * 0.35 * U;
@@ -420,9 +424,11 @@ function farm2StepSprite(s, dt, now, lv, night) {
         if (s.mode === 'stand' || s.mode === 'look') {
           // a new spot nearby in its area (clear of the fence by its body length)
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
-          if (s.area === 'barn' && farmBarnNext(s, night)) return 0;
+          if (s.area === 'barn' && (cattleDrink(s, night) || farmBarnNext(s, night))) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
-          const p = farm2RandIn(r, pad);
+          const p = farm2RandIn(r, pad), dam = s.ref && s.ref.calf && s.ref.dam && farm2V.sprites.get(s.ref.dam);
+          // (a calf keeps by her mother: beside her, on the side she is on)
+          if (dam && !dam.dead && dam.area === s.area) { const nx = Math.sin(dam.h), nz = Math.cos(dam.h), k = ((s.x - dam.x) * nx + (s.z - dam.z) * nz < 0 ? -1 : 1) * (1.5 + Math.random() * 0.6) * FARM_U, f = (Math.random() - 0.5) * 1.2 * FARM_U; p.x = dam.x + nx * k + nz * f; p.z = dam.z + nz * k - nx * f; }
           s.tx = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x + Math.max(-near, Math.min(near, p.x - s.x))));
           s.tz = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z + Math.max(-near, Math.min(near, p.z - s.z))));
           s.mode = 'walk';
@@ -432,7 +438,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
       const wantG = s.mode === 'graze' ? 1 : s.mode === 'peck' ? (Math.sin(now * 0.012 + s.x) > 0.2 ? 1 : 0.25) : 0;
       s.g += (wantG - s.g) * Math.min(1, dt * (big ? 1.5 : 6));
       const wantLie = s.mode === 'lie' ? 1 : 0;
-      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * 0.4) : Math.max(0, s.lie - dt * 0.6);
+      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * (big ? CATTLE.down : 0.4)) : Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6));
       return moved;
     }
 // Keep apart: from each other (by body size) and from him
@@ -454,7 +460,7 @@ function farm2Separate(list, dt) {
         }
 // (from him: by the nearest point of her from tail to muzzle, not by her middle: while he saw to one cow the others put their heads and flanks into him)
         if (a.held > now || Math.abs(a.x - kx) > 6 || Math.abs(a.z - kz) > 6) continue;
-        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? B.body[1] : 0.35) * L + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
+        const c = Math.cos(a.h), n = -Math.sin(a.h), L = U * a.sc, B = FARM2_BREEDS[a.kind], u = Math.max(-0.95 * L, Math.min(1.25 * L, (kx - a.x) * c + (kz - a.z) * n)), dx = a.x + c * u - kx, dz = a.z + n * u - kz, d = Math.hypot(dx, dz), room = (B && B.body ? cattleHalf(a) : 0.35 * a.sc) * U + (sees ? 1 : 0.62);   // (his arms out to the one he sees to)
         if (d < room) { const push = Math.min(0.9 * U * dt, room - d), ux = d > 1e-3 ? dx / d : n, uz = d > 1e-3 ? dz / d : -c; a.x += ux * push; a.z += uz * push; }
       }
     }
@@ -464,7 +470,7 @@ function farm2AnimalsSolid(x, z, reach, put) {
       const U = FARM_U;
       farm2V.sprites.forEach(s => {
         if (s.kind === 'hen' || Math.abs(s.x - x) > reach + 3 || Math.abs(s.z - z) > reach + 3) return;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * U * s.sc, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
+        const r = cattleHalf(s) * U, y0 = s.y, y1 = s.y + (s.dead || s.lie > 0.5 ? 0.9 : 1.3) * U * s.sc, c = Math.cos(s.h), n = -Math.sin(s.h);
         for (const k of [-0.62, -0.2, 0.25, 0.7]) put(farm2V.anim[s.kind].body, s.x + c * k * U * s.sc, s.z + n * k * U * s.sc, r, y0, y1);
       });
     }
@@ -503,18 +509,24 @@ function farm2AnimalsFrame(now) {
         const pad = Math.min((s.kind === 'hen' ? 0.15 : 0.5) * FARM_U, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2);
         s.x = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x)); s.z = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z));
       });
+      // (the cattle's own bodies, js/cattle.js, once their files are there; the drawn ones until then)
+      const own = typeof cattleBegin === 'function' && cattleBegin();
       farm2V.sprites.forEach(s => {
         const kind = s.kind, M = A[kind];
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
-        s.y = (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
+        s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
+        if (own && kind !== 'hen') cattlePut(s, dt, near, T);
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;
         // body: up, heading, size; a hen tips forward to peck; a dead one lies on its side
         T.q.setFromAxisAngle(T.up, s.h);
         T.m.compose(T.p.set(s.x, s.y + drop, s.z), T.q, T.s.set(sc, sc, sc));
         if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.m.multiply(T.r); }
+        if (own && kind !== 'hen') {
+          T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(0.85 * U * sc, 1, 0.30 * U * sc)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return;
+        }
         T.b.copy(T.m);
         const tip = kind === 'hen' ? P.tip * s.g : 0;
         if (tip) { const hx = B.hip[0] * U, hy = B.hip[1] * U; T.t.makeTranslation(hx, hy, 0); T.b.multiply(T.t); T.r.makeRotationZ(-tip); T.b.multiply(T.r); T.t.makeTranslation(-hx, -hy, 0); T.b.multiply(T.t); }
@@ -542,8 +554,8 @@ function farm2AnimalsFrame(now) {
         M.box.expandByPoint(T.v.set(s.x, s.y, s.z));
       });
       ['dairy', 'beef', 'hen'].forEach(k => {
-        const M = A[k], n = C[k];
-        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs; M.blob.count = n;
+        const M = A[k], n = own && k !== 'hen' ? 0 : C[k]; M.blob.count = C[k];
+        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs;
         M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; M.leg.instanceMatrix.needsUpdate = true; M.blob.instanceMatrix.needsUpdate = true;
         if (!M.boundAt || now - M.boundAt > 1500) {
           M.boundAt = now;
@@ -553,6 +565,7 @@ function farm2AnimalsFrame(now) {
           M.head.boundingSphere = M.body.boundingSphere; M.leg.boundingSphere = M.body.boundingSphere; M.blob.boundingSphere = M.body.boundingSphere;
         }
       });
+      if (own) cattleEnd({ dairy: A.dairy.box, beef: A.beef.box });
     }
 
 // --- All of it, refreshed (cheap when nothing changed: each part keeps a signature) -------------------------------------------

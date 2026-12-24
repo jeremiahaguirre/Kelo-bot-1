@@ -18,3 +18,4 @@ app/build/
 *.jks
 release-signing.properties
 .env
+tools/blender/cattle/__pycache__/

@@ -1266,6 +1266,7 @@ async function tripReverse(v, to, speed = 1.3, own = [], way = null) {   // (own
         state.botPos = { x: q.x, z: q.z };
         state.targetPos = { ...state.botPos };
         state.botRotY = q.h;
+        if (way && way.each) way.each(q);
         if (q.b !== undefined) tripRig.backing = q.b;   // (the trailer behind it goes as planned with it)
         if (p >= 1) break;
         await keloNextFrame();

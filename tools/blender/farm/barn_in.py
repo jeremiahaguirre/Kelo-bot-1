@@ -4,7 +4,11 @@ black = M('rubber', 'black', 0x1d1f22); grey = M('paint', 'grey', 0x8d9499, .2, 
 redp = M('paint', 'red', 0xb3261e); green = M('paint', 'green', 0x3f6b45); blue = M('plastic', 'blue', 0x2c5c94); whitep = M('plastic', 'white', 0xe9e7df); rope = M('rope', 'manila', 0xc2a470); kraft = M('kraft', 'sack', 0xc9ab7c); yellow = M('plastic', 'yellow', 0xe0a92a)
 i_ = 'fit__in'
 # ladder to the loft, against its south edge between the rails, 2.7..3.5, by the middle post (at 4.5 it stood in the mouth of the cow alley: they walked through it)
-for x in (2.84, 3.36): beam(i_, timber, (x, Y(0), 11.98), (x, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
+# (its rails part above the deck, 0.66 m clear, as a walk-through ladder's do: he steps off between them)
+RX = lambda y: 11.98 - .58 * y / (LOFT + 1.05)
+for x, k in ((2.84, -1), (3.36, 1)):
+    beam(i_, timber, (x, Y(0), RX(0)), (x, Y(3.24), RX(3.24)), .045, .1, (0, 0, 1)); beam(i_, timber, (x, Y(3.2), RX(3.2)), (x + k * .1, Y(3.5), RX(3.5)), .045, .1, (0, 0, 1))
+    beam(i_, timber, (x + k * .1, Y(3.47), RX(3.47)), (x + k * .1, Y(LOFT + 1.05), 11.4), .045, .1, (0, 0, 1))
 for k in range(1, 12): t = k * .29 / (LOFT + 1.05); pipe(i_, ash, [(2.83, Y(k * .29), 11.98 - .58 * t), (3.37, Y(k * .29), 11.98 - .58 * t)], .019, 8)
 
 def lamp(x, y, z, drop=0):  # a vapour-tight barn lamp: cast cap, glass jar, wire guard; hangs under y
@@ -49,15 +53,17 @@ for x in (-8.4, -6.7, -4.9, -3.4): box(i_, timber, (.09, 1.4, .025), (x, Y(1.6),
 def peg(x):
     for d in (-.035, .035): pipe(i_, ash, [(x + d, Y(1.72), TZ + .01), (x + d, Y(1.735), TZ - .11)], .009, 6)
 def handle(x, y0, y1): pipe(i_, ash, [(x, Y(y0), TZ - .06), (x, Y(y1), TZ - .06)], .0165, 8)
-for x, kind in ((-3.7, 'fork'), (-4.15, 'manure'), (-4.65, 'scoop'), (-5.15, 'broom'), (-5.75, 'scraper'), (-6.35, 'spade')):
+# (the hay fork and the scraper he works with are things of their own, below: js/farmbarnwork.js hangs them on their pegs at x -3.7 and -4.35)
+for x, kind in ((-3.7, ''), (-4.35, ''), (-4.95, 'manure'), (-5.35, 'scoop'), (-5.82, 'broom'), (-6.35, 'spade')):
     peg(x); z = TZ - .06
-    if kind in ('fork', 'manure'):  # heads up, tines standing: hung by the shoulders
-        n, w = (3, .19) if kind == 'fork' else (6, .24); handle(x, .3, 1.66)
+    if not kind: continue
+    if kind == 'manure':  # heads up, tines standing: hung by the shoulders
+        n, w = 6, .24; handle(x, .3, 1.66)
         pipe(i_, steel, [(x - w / 2, Y(1.8), z), (x + w / 2, Y(1.8), z)], .007, 6); pipe(i_, steel, [(x, Y(1.62), z), (x, Y(1.8), z)], .011, 6)
         for k in range(n): xx = x - w / 2 + w * k / (n - 1); pipe(i_, steel, [(xx, Y(1.8), z), (xx, Y(1.93), z - .025), (xx, Y(2.12), z + .01)], .0045, 5, .06)
         lathe(i_, steel, [(.018, 1.52), (.02, 1.68), (.012, 1.7)], (x, Y(0), z), 8)
     else:
-        w = {'scoop': .36, 'broom': .45, 'scraper': .6, 'spade': .19}[kind]; handle(x, .62, 1.72 if kind in ('scoop', 'spade') else 1.95)
+        w = {'scoop': .34, 'broom': .45, 'spade': .19}[kind]; handle(x, .62, 1.72 if kind in ('scoop', 'spade') else 1.95)
         if kind in ('scoop', 'spade'):
             pipe(i_, ash, [(x - .055, Y(1.83), z), (x + .055, Y(1.83), z)], .014, 6); [pipe(i_, steel, [(x, Y(1.7), z), (x + d, Y(1.83), z)], .007, 5) for d in (-.055, .055)]
             for k in range(5): a = (k - 2) / 2; box(i_, steel, (w / 5 + .004, .42 if kind == 'scoop' else .3, .003), (x + a * w * .4, Y(.42 if kind == 'scoop' else .5), z - .05 * a * a - .01), (.06, a * .5, 0))
@@ -65,7 +71,6 @@ for x, kind in ((-3.7, 'fork'), (-4.15, 'manure'), (-4.65, 'scoop'), (-5.15, 'br
         elif kind == 'broom':
             box(i_, ash, (w, .05, .07), (x, Y(.6), z - .01))
             for k in range(22): box(i_, green, (.013, .1, .05), (x - w / 2 + .02 + k * (w - .04) / 21, Y(.53), z - .01), (R.uniform(-.06, .06), 0, R.uniform(-.06, .06)))
-        else: box(i_, black, (w, .13, .012), (x, Y(.55), z - .02)); box(i_, plate, (w - .02, .05, .02), (x, Y(.61), z - .02)); [pipe(i_, plate, [(x + d, Y(.62), z - .02), (x, Y(.85), z)], .007, 5) for d in (-.15, .15)]
 for x, r_ in ((-7.0, .15), (-7.45, .12)):  # coiled lead ropes, a halter, a hose on its hanger
     pipe(i_, plate, [(x, Y(1.72), TZ), (x, Y(1.72), TZ - .1), (x, Y(1.76), TZ - .12)], .006, 5, .02)
     for k in range(4): torus(i_, rope, (x + R.uniform(-.01, .01), Y(1.73 - r_), TZ - .03 - k * .016), r_ + R.uniform(-.012, .012), .008, 'z', 20, 5)
@@ -99,18 +104,25 @@ lathe(i_, blue, [(0, 0), (.27, 0), (.29, .05), (.28, .3), (.295, .32), (.28, .34
 for k in range(3): box(i_, (redp, whitep, blue)[k], (.22, .24, .22), (5.85, Y(.12), 14.6 - k * .27), (0, .1 * k, 0))
 # --- one bale of hay and one of straw: the game lays out as many as he has (js/farminside.js FARM_BALES), in the loft and on these pallets in the north bay
 for n, m in (('stock__hay', hay), ('stock__straw', straw)): bale(n, m, twine, (0, .18, 0))
+# his tools: the business end at 0, the shaft up its y, the hollow to +z; a forkful of straw and one of hay to go on the tines
+f_ = 'tool__fork'; pipe(f_, ash, [(0, .46, 0), (0, 1.82, 0)], .0165, 10)
+pipe(f_, steel, [(-.095, .32, 0), (.095, .32, 0)], .007, 6); pipe(f_, steel, [(0, .32, 0), (0, .5, 0)], .011, 6); lathe(f_, steel, [(.012, .42), (.02, .44), (.018, .6)], (0, 0, 0), 8)
+for k in range(3): xx = -.095 + .095 * k; pipe(f_, steel, [(xx, .32, 0), (xx, .19, .025), (xx, 0, -.01)], .0045, 5, .06)
+f_ = 'tool__scraper'; pipe(f_, ash, [(0, .13, 0), (0, 1.55, 0)], .0165, 10); box(f_, black, (.6, .13, .012), (0, .065, .02)); box(f_, plate, (.58, .05, .02), (0, .125, .02)); [pipe(f_, plate, [(d, .135, .02), (0, .36, 0)], .007, 5) for d in (-.15, .15)]
+for n, m in (('tool__straw', straw), ('tool__hay', hay)): litter(n, m, -.24, .24, -.2, .2, 0, .15, .1, 3, 70); litter(n, m, -.2, .2, -.17, .17, -.02, .06, .1, 4, 30)
 for k in range(6): box(i_, raw, (3.7, .02, .12), (-6.9, Y(.12), -14.3 + k * .74)); 
 for x in (-8.5, -7.4, -6.3, -5.3): box(i_, raw2, (.09, .1, 4.0), (x, Y(.06), -12.45))
 litter(i_, straw, -5.3, -3.6, -14.3, -10.2, Y(.002), .05, .25, 9, 90)
 # --- the loft: a loose heap of hay by the gap it goes down through, a fork standing in it
-for x0, x1 in ((-5.4, -2.7), (2.7, 5.6)): litter(i_, hay, x0, x1, -1.7, 1.3, Y(LOFT + .002), .55 if x0 < 0 else .3, .24, int(x1 * 10), 160)
+for x0, x1 in ((-5.4, -2.7), (4.7, 6.6)): litter(i_, hay, x0, x1, -1.1, 1.7, Y(LOFT + .002), .55 if x0 < 0 else .3, .24, int(x1 * 10), 160)
 pipe(i_, ash, [(-4.0, Y(LOFT + .45), .1), (-4.35, Y(LOFT + 1.65), .35)], .0165, 8); [pipe(i_, steel, [(-4.0 + d, Y(LOFT + .47), .1), (-3.92 + d, Y(LOFT + .15), .02)], .005, 5) for d in (-.08, 0, .08)]
 # --- the hay track under the ridge with its trolley, fork and rope, as every hay barn had
 box(i_, plate, (.09, .1, 29.4), (0, Y(RY - .47), 0))
 for z in BENTS: box(i_, plate, (.05, .24, .05), (0, Y(RY - .36), z))
-tz = 13.2
-box(i_, plate, (.16, .2, .5), (0, Y(RY - .6), tz)); [lathe(i_, plate, [(0, -.02), (.05, -.02), (.05, .02), (0, .02)], (sx * .07, Y(RY - .5), tz + dz), 10, 'x') for sx in (-1, 1) for dz in (-.17, .17)]
-pipe(i_, rope, [(0, Y(RY - .7), tz), (0, Y(RY - 1.75), tz)], .012, 6); lathe(i_, ash, [(.02, -.09), (.07, -.07), (.075, 0), (.07, .07), (.02, .09)], (0, Y(RY - 1.8), tz), 12, 'x')
-for s in (-1, 1): pipe(i_, steel, [(s * .03, Y(RY - 1.88), tz), (s * .3, Y(RY - 1.95), tz), (s * .34, Y(RY - 2.55), tz), (s * .24, Y(RY - 2.68), tz)], .012, 6, .12)
-pipe(i_, rope, [(0, Y(RY - .6), tz - .25), (0, Y(RY - .75), -12), (1.6, Y(LOFT + 1.2), -14.5), (2.5, Y(1.4), -14.78)], .012, 6, .3); pipe(i_, plate, [(2.42, Y(1.3), -14.82), (2.58, Y(1.5), -14.82)], .014, 6)
+# (the trolley and its fork move, js/farmbarnwork.js farmHoist: each about its own middle, the trolley under the rail at 0, the fork's sheave at 0; at rest at z 13.2)
+tz = 13.2; t_ = 'tool__trolley'
+box(t_, plate, (.16, .2, .5), (0, 0, 0)); [lathe(t_, plate, [(0, -.02), (.05, -.02), (.05, .02), (0, .02)], (sx * .07, .1, dz), 10, 'x') for sx in (-1, 1) for dz in (-.17, .17)]
+pipe('tool__rope', rope, [(0, 0, 0), (0, -1, 0)], .012, 6); lathe('tool__hayfork', ash, [(.02, -.09), (.07, -.07), (.075, 0), (.07, .07), (.02, .09)], (0, -.05, 0), 12, 'x')
+for s in (-1, 1): pipe('tool__hayfork', steel, [(s * .03, -.13, 0), (s * .3, -.2, 0), (s * .34, -.8, 0), (s * .24, -.93, 0)], .012, 6, .12)
+pipe(i_, rope, [(0, Y(RY - .6), tz - .25), (0, Y(RY - .75), -12), (1.6, Y(LOFT + 1.2), -14.5), (2.257, Y(1.8), -14.7044)], .012, 6, .3); pipe(i_, rope, [(2.257, Y(1.8), -14.7044), (2.5, Y(.8), -14.78)], .012, 6); pipe(i_, plate, [(2.42, Y(.7), -14.82), (2.58, Y(.9), -14.82)], .014, 6)
 save('barn_in')

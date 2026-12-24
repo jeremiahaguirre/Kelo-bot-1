@@ -27,6 +27,7 @@ function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInF
 // world; null while the barn is not there as a model (then it is one closed box, js/farm.js farmBuildingObstacles)
 function farmBarnSolids() {
       const g = farmBuildingMeshes.barn, F = farmState().buildings; if (!g || !g.userData.glb) return null;
+      if (typeof farmLoft !== 'undefined' && farmLoft.on) return farmLoftSolids();   // (up there it is the loft's own things: js/farmbarnwork.js)
       const out = [], f = farmInFlip('barn');
       for (const key of ['barn', 'barnIn', 'stalls']) {
         if (key === 'stalls' && (F.stalls || {}).stage !== 'done') continue;
@@ -46,6 +47,7 @@ function farmBarnOpen() { const b = farmState().buildings.barn; return Boolean(b
 function farmBarnFloorAt(x, z) {
       const S = typeof state !== 'undefined' && state.farm && state.farm.site;
       if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || typeof farmBuildingMeshes === 'undefined' || (state.farm.buildings.barn || {}).stage !== 'done') return null;
+      const up = typeof farmLoftFloor === 'function' ? farmLoftFloor(x, z) : null; if (up !== null) return up;
       return farmInFloor(x, z);
     }
 
@@ -59,9 +61,9 @@ function farmBarnSlot(s, a = s.ref) {
       const herd = farm2State().herd, me = herd.indexOf(a), calf = Boolean(a && a.calf);
       let n = 0; for (let i = 0; i < me; i++) if (Boolean(herd[i].calf) === calf) n++;
       if (me < 0) n = 0;
-      if (!calf && n < 12) return { side: n % 2 ? 1 : -1, z: farmBarnStallZ(n), n };
+      if (!calf && n < 12 && !(a && a.inPen)) return { side: n % 2 ? 1 : -1, z: farmBarnStallZ(n), n };
       // (calves in the calf pen, a grown one past the twelve in the calving pen: each a spot of its own there)
-      const P = calf ? FARM_BARN.calf : FARM_BARN.pen, k = calf ? n : n - 12;
+      const P = calf ? FARM_BARN.calf : FARM_BARN.pen, k = calf ? n : a && a.inPen ? 0 : n - 11;
       return { side: calf ? 1 : -1, pen: true, x: P.x + ((k * 0.62) % 1 - 0.5) * P.w, z: P.z + ((k * 0.38 + 0.5) % 1 - 0.5) * P.d, n };   // (clear of the gate's swing, 3.4 m into the pen)
     }
 const farmBarnPt = (x, z, back) => { const p = farmInAt('barn', x, z); if (back) p.back = true; return p; };
@@ -69,7 +71,8 @@ const farmBarnPt = (x, z, back) => { const p = farmInAt('barn', x, z); if (back)
 const farmInFloorTmp = { x: 0, z: 0 };
 function farmInFloor(x, z) {
       const g = farmBuildingMeshes.barn; if (!g || !g.userData.glb) return null;
-      farmInFloorTmp.x = x; farmInFloorTmp.z = z; const p = farmInLocal('barn', farmInFloorTmp, farmInFloorTmp), ax = Math.abs(p.x); if (ax > 8.9 || Math.abs(p.z) > 15) return null;
+      farmInFloorTmp.x = x; farmInFloorTmp.z = z; const p = farmInLocal('barn', farmInFloorTmp, farmInFloorTmp), ax = Math.abs(p.x), az = Math.abs(p.z); if (ax < 2.2 && az > 15 && az < 16.3) return g.position.y + 0.25 * (16.3 - az) / 1.3;   // (the ramp before either door)
+      if (ax > 8.9 || az > 15) return null;
       const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, (ax - 5.6) / 0.8)) * 0.29 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
       return g.position.y + 0.25 + bed * FARM_U;
     }
@@ -147,6 +150,12 @@ function farmBarnHold(s) {
     }
 // Somebody on her side of the barn is on her feet: the alley is one cow wide
 function farmBarnAlleyFree(s) { const q = s.stall; return !farm2V.big || !farm2V.big.some(o => o !== s && !o.dead && ((o.feeding && o.stall && o.stall.side === q.side) || (farmBarnWalks(o) && (!o.stall || o.stall.side === q.side)))); }
+// Over to the headlock nearest her stall, to stand there for him; a function that lets her go on (a calf, or one in a pen, stays where she is)
+function farmBarnToFeed(s) {
+      const q = s.stall, B = FARM_BARN; s.held = 0;
+      if (q && !q.pen && !s.feeding) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
+      return () => { s.t = Math.min(s.t, 5); };
+    }
 // There already as the game starts: standing in it, head to the wall
 function farmBarnPut(s, a) {
       const q = s.stall = farmBarnSlot(s, a), p = farmInAt('barn', q.side * (q.pen ? q.x : FARM_BARN.stall), q.z);
@@ -157,6 +166,7 @@ function farmBarnPut(s, a) {
 function farmBarnNext(s, night) {
       const q = s.stall, B = FARM_BARN;
       if (!q) { if (s.ref) farmBarnPut(s, s.ref); return true; }
+      if (typeof farmLoft !== 'undefined' && farmLoft.quiet > Date.now() && !(s.feeding && !q.pen)) { s.mode = s.mode === 'lie' ? 'lie' : 'stand'; s.t = 4 + Math.random() * 4; return true; }   // (he works in there: js/farmbarnwork.js; one at the feed goes back to her stall)
       if (q.pen) { s.mode = Math.random() < (night ? 0.7 : 0.35) ? 'lie' : 'graze'; s.t = 20 + Math.random() * 40; return true; }
       if (s.feeding) { s.path = [farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true), farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
       else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
@@ -166,13 +176,14 @@ function farmBarnNext(s, night) {
 
 // --- His hay and straw --------------------------------------------------------------------------------------------------
 // Small squares, 90 x 46 x 36 cm, as many as he has: the hay up in the loft, the straw for bedding on pallets in the north bay and what is over in the
-// loft. Rows from the north wall on, each row up to its full height before the next one is begun
+// loft. Rows from the north wall on, each row up to its full height, as far as he reaches, before the next one is begun
 const FARM_BALES = {
-  hay: [{ x: -8, z: -14.4, nx: 5, nz: 18, ny: 5, y: 3.456 }, { x: 3.9, z: -14.4, nx: 5, nz: 12, ny: 5, y: 3.456 }],
-  straw: [{ x: -8.72, z: -14.35, nx: 4, nz: 8, ny: 6, y: 0.291 }, { x: -7.6, z: 3.2, nx: 4, nz: 8, ny: 5, y: 3.456 }],
+  hay: [{ x: 3.9, z: -14.4, nx: 5, nz: 12, ny: 4, y: 3.456 }, { x: -8, z: -14.4, nx: 5, nz: 18, ny: 4, y: 3.456 }],
+  straw: [{ x: -8.72, z: -14.35, nx: 4, nz: 8, ny: 4, y: 0.291 }, { x: -7.6, z: 3.2, nx: 4, nz: 8, ny: 4, y: 3.456 }],
   strawM3: 0.149   // (m3 a bale: the store counts bedding in m3)
 };
-function farmBaleStock() { const X = farm2State(); return { hay: Math.max(0, Math.floor(X.hay.square || 0)), straw: Math.max(0, Math.floor(farmStock('bedding') / FARM_BALES.strawM3 + 1e-6)) }; }
+// (hay.lift: taken off the wagon and not up yet)
+function farmBaleStock() { const X = farm2State(); return { hay: Math.max(0, Math.floor((X.hay.square || 0) - (X.hay.lift || 0))), straw: Math.max(0, Math.floor(farmStock('bedding') / FARM_BALES.strawM3 + 1e-6)) }; }
 // Where the n bales lie: [x, y (their underside), z, turn], the barn's own metres
 function farmBaleSpots(kind, n) {
       const out = [];
@@ -238,11 +249,15 @@ function farmInsideFrame(now) {
       near.n = near.s = near.pen0 = near.pen1 = false;
       const ask = (x, z) => { const D = FARM_IN.doorAt; if (Math.abs(x) < 3 && Math.abs(z - 15) < D) near.s = true; if (Math.abs(x) < 3 && Math.abs(z + 15) < D) near.n = true; };
       if (low && out < 6) ask(L.x, L.z);
-      if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 16) ask(L.x, L.z);
+      if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 19.2) ask(L.x, L.z);
+        // (on his way out or in: the leaf needs four seconds, so it starts while he is still seven metres off; he walked into its edge)
+        if (Math.abs(L.x) < 7 && Math.abs(L.z) < 22 && state.targetPos) { const zz = L.z, xx = L.x; farmInLocal('barn', state.targetPos, L); if (zz > 8 && (zz - 15) * (L.z - 15) < 0 && Math.abs(L.z) < 60) near.s = true; if (zz < -8 && (zz + 15) * (L.z + 15) < 0) near.n = true; L.x = xx; L.z = zz; }
         // (a pen's gate: on his way into it or out of it)
-        const inPen = q => (q.z < -0.1 && q.z > (q.x < 0 ? -7.5 : -3.75) && Math.abs(q.x) > 2.4 && Math.abs(q.x) < 8.8 ? (q.x < 0 ? 'pen0' : 'pen1') : null), here = inPen(L); let to = null;
+        farmInLocal('barn', state.botPos, L); const inPen = q => (q.z < -0.1 && q.z > (q.x < 0 ? -7.5 : -3.75) && Math.abs(q.x) > 2.4 && Math.abs(q.x) < 8.8 ? (q.x < 0 ? 'pen0' : 'pen1') : null), here = inPen(L); let to = null;
         if (Math.abs(L.x) < 9 && Math.abs(L.z) < 15 && state.targetPos) { farmInLocal('barn', state.targetPos, L); to = inPen(L); }
-        if (here !== to) { if (here) near[here] = true; if (to) near[to] = true; } }
+        if (here !== to) { if (here) near[here] = true; if (to) near[to] = true; }
+        // (and not shut on him while he is still in it)
+        farmInLocal('barn', state.botPos, L); if ((here || to) && Math.abs(L.x) > 1.6 && Math.abs(L.x) < 3.9 && L.z < 0.5 && L.z > -4.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; }
       if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (L.z > -4.6 && L.z < 0.7 && Math.abs(L.x) < 7.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};

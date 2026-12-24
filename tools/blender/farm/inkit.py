@@ -21,7 +21,7 @@ def M(surface, tag, rgb, metal=0.0, rough=.7, **k):
 _solids = []
 def _solid(node, m, verts):
     """what a walker 1 m high meets of this part, 0.23 to 1.05 m over the floor: its bounds in plan (moving doors have their own shape)"""
-    if node.startswith(('door__', 'stock__')) or _surf.get(m) == 'straw': return   # (nor loose straw; the bales are laid out by the game)
+    if node.startswith(('door__', 'stock__', 'tool__')) or _surf.get(m) == 'straw': return   # (nor loose straw; the bales are laid out by the game)
     X, Y_, Z = zip(*[tuple(v) for v in verts])
     if max(Y_) > FY + .23 and min(Y_) < FY + 1.05: _solids.append([min(X), max(X), min(Z), max(Z), 1 if node.startswith(('walls__b_long', 'walls__c_', 'walls__d_end')) else 0])
 def solids():

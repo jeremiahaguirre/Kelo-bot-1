@@ -169,5 +169,11 @@ box(c, plate, (1.15, 1.2, 1.15), (0, Y(RY + .85), 0)); box(c, white, (1.4, .12, 
 for i in range(9):
     for s in (-1, 1): box(c, white, (1.12, .1, .02), (0, Y(RY + .5 + i * .11), s * .62), (s * -.6, 0, 0)); box(c, white, (.02, .1, 1.12), (s * .62, Y(RY + .5 + i * .11), 0), (0, 0, s * .6))
 lathe(c, sheet, [(1.2, 0), (0, 1.0)], (0, Y(RY + 1.52), 0), 4, 'y', False, Matrix.Rotation(math.pi / 4, 3, 'Y')); pipe(c, plate, [(0, Y(RY + 2.45), 0), (0, Y(RY + 3.1), 0)], .015); box(c, plate, (.7, .03, .012), (0, Y(RY + 3.0), 0))
+# --- a concrete ramp before either door, the slab's height over 1.3 m: he, the cows and the wheels come up without a step
+for e in (-1, 1):
+    A = [(sx * 2.25, y, e * z) for sx in (-1, 1) for y, z in ((FY + .004, 15.0), (.004, 16.3), (-.35, 16.3), (-.35, 15.0))]
+    F = [[0, 1, 5, 4], [1, 2, 6, 5], [3, 2, 1, 0], [4, 5, 6, 7]]
+    if e < 0: F = [f[::-1] for f in F]
+    add('fit__ramp', conc, A, F, [[((A[i][0] if k == 0 else A[i][1]) if k < 2 else A[i][2], A[i][2] if k == 0 else (A[i][0] if k == 1 else A[i][1])) for i in f] for k, f in enumerate(F)])
 save('barn')
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'barn_in.py')).read())

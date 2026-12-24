@@ -290,7 +290,7 @@ function farm2MilkTurn(a, hour) {
     }
 function farm2AreaKey(a, herdOut) {
       if (a.kind === 'hen') return farm2HensIndoors() ? 'coop' : 'run';
-      if (a.inPen) return 'pen';
+      if (a.inPen) return !a.outFor && typeof farmBarnOpen === 'function' && farmBarnOpen() ? 'barn' : 'pen';   // (the calving pen is in the barn, js/farminside.js)
       if (herdOut) return 'pasture';
       const wn = worldNow(), d = farmDayNow();
       if (farm2Done('stalls') && (wn.isNight || !farm2GrazingSeason(d))) return 'barn';
@@ -329,6 +329,7 @@ function farm2Place3D() {
         s.ref = a; s.kind = a.kind; s.dead = false; s.leaving = null;
         s.sc = a.calf ? 0.45 + 0.55 * Math.min(1, a.kg / FARM_ANIMALS[a.kind].kg) : 1;
         if (s.area !== area && !s.boarded) farm2SendTo(s, area);
+        else if (area === 'barn' && s.stall && !(s.path.length > s.pi) && Boolean(s.stall.pen) !== Boolean(farmBarnSlot(s, a).pen)) farm2SendTo(s, 'barn');   // (into the calving pen, or back to her stall)
         if (a.x == null) { a.x = s.x; a.z = s.z; }
       });
       // what has left the books but not the farm: sold ones wait for the hauler, dead ones lie where they fell
@@ -571,7 +572,8 @@ function farm2FieldsFrame(now) {
       farm2AnimalsFrame(now);
       // the hay wagon's load, the airblast fan
       const wag = farmImplMeshes.balewagon;
-      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (farm2State().wagonBales || 0); });
+      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (farm2State().wagonBales || 0) && !farm2State().wagonSquare; });
+      if (wag && typeof farmWagonShow === 'function' && farm2State().wagonSquare && !(wag.userData.squares && wag.userData.squares.userData.n === farm2State().wagonBales)) farmWagonShow(farm2State().wagonBales || 0, wag.userData.squareSide || 1);
       const ab = farmImplMeshes.airblast;
       if (ab && ab.userData.blower && farmImplState.working === 'airblast') ab.userData.blower.rotation.x += 0.6;
     }
@@ -683,7 +685,7 @@ window.addEventListener('DOMContentLoaded', () => {
     try {
       if (farm2Started()) {
         const X = farm2State();
-        X.wagonBales = 0;
+        X.wagonBales = 0; X.wagonSquare = false; X.hay.lift = 0;
         farm2Simulate();
         if (farmSite()) { X.plots.forEach(p => farmRefreshFieldLook(p)); farm2Refresh3D(true); }
       }

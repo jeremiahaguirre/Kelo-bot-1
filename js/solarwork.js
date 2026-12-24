@@ -37,7 +37,7 @@ const solarV = new THREE.Vector3(), solarV2 = new THREE.Vector3(), solarV3 = new
   solarE = new THREE.Euler(0, 0, 0, 'YXZ'), solarM = new THREE.Matrix4(), solarX = new THREE.Vector3(), solarY = new THREE.Vector3(), solarZ = new THREE.Vector3();
 const solarHands = { l: new THREE.Vector3(), r: new THREE.Vector3() }, solarOut = { l: null, r: null };
 
-function solarStand() { return solarUp.on ? solarUp.at : null; }
+function solarStand() { return solarUp.on ? solarUp.at : typeof farmClimbStand === 'function' ? farmClimbStand() : null; }   // (or on the barn's ladder: js/farmbarnwork.js)
 function ownsRoofKit() { return ownedItemNames().some(n => ROOF_KIT.re.test(n)); }
 function solarSpot(x, z) { return { x: HOUSE.x + x, z: HOUSE.z + z }; }
 const solarFootX = SOLAR_EDGE.x + SOLAR_FOOT;
@@ -358,12 +358,11 @@ function solarClimbPose() {
     }
 // His ankles there, after his pose is drawn up (js/kelo-ik.js keloIkSolve)
 const solarPoleV = new THREE.Vector3(), solarQt = new THREE.Quaternion(), solarQa = new THREE.Quaternion();
-function solarPutFeet(dt) {
-      const U = solarUp;
+function solarPutFeet(dt, U = solarUp, feet = solarFeetAt) {
       U.feet = dampTo(U.feet, U.on ? 1 : 0, 12, dt);
       if (!U.on || U.feet < 0.002) return;
       const yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), P = keloGroup.position, k = keloGroup.scale.x || 1;
-      for (const [f, hip, knee, foot] of [[solarFeetAt.L, keloLeftLeg, keloLeftKnee, keloLeftFoot], [solarFeetAt.R, keloRightLeg, keloRightKnee, keloRightFoot]]) {
+      for (const [f, hip, knee, foot] of [[feet.L, keloLeftLeg, keloLeftKnee, keloLeftFoot], [feet.R, keloRightLeg, keloRightKnee, keloRightFoot]]) {
         const dx = f.x - P.x, dz = f.z - P.z, T = solarV.set((dx * c - dz * s) / k, (f.y - P.y) / k, (dx * s + dz * c) / k);
         const turn = -U.yaw;                                             // (his toes stay toward the ladder when he twists)
         solarPoleV.set(Math.sin(turn), 0.2, Math.cos(turn));

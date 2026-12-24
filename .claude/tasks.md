@@ -368,7 +368,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-491 (READY on fix/skins7, not on main) plasma table: the Lightning Bot's own cut glove 19 cm in his chin, his arms crossed before the console: he stands beside it now.
 - [ ] BUG-492 (READY on fix/skins7, not on main) table saw: the push stick 11.8 cm in his face: it lies right of the fence and he stands further back with it.
 - [ ] BUG-493 (READY on fix/skins7, not on main) lumber rack: his head 7 to 20 cm in the boards as he bent: he leans only as far as his arms need.
-- [ ] (no number yet, found by Skins #15) the Dragon's snout up to 7.7 cm in the e-scooter's handlebar as he plugs it in or out.
+- [ ] BUG-506 (PARTLY on fix/skins8, not on main) heads in the e-scooter's handlebar (Classic 14 cm) and the Computer Center's front (20 cm): cured, Lightning Bot 6.9 for 1 s left at the bar. Open: Lightning Bot at the oven's hood; new, tails in the ground as he kneels at the scooter.
+- [ ] (no number yet, found by Skins #16, fix/skins8) his day in the big skins: still over 5 cm in bed (Dragon 24.5, Lightning Bot 18.1), at the cafe's door (Dragon 27.2), the Knight's cape on the e-bike 33.5 for 0.5 s. List: .claude/handoffs/fix-skins8.md.
 - [ ] BUG-467 (READY on fix/solid-world11, not on main) at the garage hydraulics his head was in the machine for 1 to 5 minutes, up to 21 cm: he bends his knees now; 10 to 41 s left, in moments.
 - [ ] BUG-468 (READY on fix/solid-world11, not on main) the filter wrench went into his own chest, 7.9 cm at the paver: its handle goes out to his right.
 - [ ] BUG-269 [Skins #9, 2026-12-23, on main too, Classic too] his body goes up to 4 cm aside as he shifts his weight, both legs stay: the hips part from the legs. (cured on fix/skins, tests/hips-carry.test.js; js/animations.js, js/kelo-cab.js; not on main yet)

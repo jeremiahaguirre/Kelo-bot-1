@@ -372,7 +372,7 @@ function farm2EnsureAnimalMeshes() {
         A[k].box = new THREE.Box3();
         farm2Group.add(A[k].body, A[k].head, A[k].leg, A[k].blob);
       });
-      farm2V.anim = A;
+      farm2V.anim = A; if (typeof cattleLoad === 'function') cattleLoad();   // (asked for as the farm is laid out, not when he is already looking at them)
       return A;
     }
 // The coat: the shared vertex-coloured material with a fine hair texture and the look's weathering (js/materials.js)

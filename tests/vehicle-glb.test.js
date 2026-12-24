@@ -134,7 +134,7 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-1.3, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.95, 1.55 + 0.88, 0]
+      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.45, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
     },
     // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
     rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
@@ -142,6 +142,16 @@ const MODELS = {
     // roof here 3.08 m, the beacon 3.19 m); 2.54 m over the fender lamps (2.49 m listed for the 6155R)
     size: { len: [4.85, 5.0], height: [3.0, 3.25], width: [2.4, 2.6] },
     wheelbase: 2.765
+  },
+  'compact.glb': {
+    builder: 'farm2CompactModel',
+    pivots: {
+      wheel_RL: [-0.8, 0.62, -0.72], wheel_RR: [-0.8, 0.62, 0.72], wheel_FL: [1.0, 0.42, -0.6], wheel_FR: [1.0, 0.42, 0.6],
+      seat: [-0.7, 1.15 - 0.3 / U, 0], hitch: [-1.65, 0.5, 0], steeringWheel: [-0.35, 1.65, 0]
+    },
+    // (est., no dimensioned sheet read: tools/blender/vehicles/compact.py) with the bucket on
+    size: { len: [4.0, 4.3], height: [2.45, 2.65], width: [1.75, 1.95] },
+    wheelbase: 1.8
   },
   'forklift.glb': {
     builder: 'forkliftModel',
@@ -611,7 +621,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     // John Deere 6R (est. from pictures): air seat on the rear axle, CommandARM on the right (transmission lever, hand
     // throttle, hitch dial), reverser stalk left of the column, clutch, two brake pedals, a floor-hinged foot throttle;
     // the wheel is the drawn model's steeringWheel node (it turns there), not a ctl_
-    'tractor.glb': { floor: 1.5, cushion: 1.93, roof: 2.89, cabX: [-1.93, -0.37], halfW: 0.7, belt: 1.98, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], wheelNode: 'steeringWheel',
+    'tractor.glb': { floor: 1.5, cushion: 1.93, roof: 2.89, cabX: [-1.43, 0.13], halfW: 0.7, belt: 1.98, hFloor: [0.45, 0.6], wheelR: [0.18, 0.2], wheelNode: 'steeringWheel',
       pedals: ['clutch', 'brake_L', 'brake_R', 'throttle'], hands: ['reverser_grip', 'transmission_grip', 'handthrottle_grip', 'hitch_grip'] },
     // Kitfox (est. from pictures): centre stick, two rudder pedals, throttle lever left of the seat; a light airplane's
     // hips sit low over its floor tubes. Its controls are inside their build pieces' nodes (vglbApplyStaged)

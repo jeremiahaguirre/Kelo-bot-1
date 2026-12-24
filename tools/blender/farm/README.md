@@ -12,3 +12,6 @@ The gate has the posts and the moving `hinge` node with the `leaf` on it. js/far
 js/farmland.js (gate) load them; the drawn models with the same pieces stay as the stand-in until a file is
 in. tests/farm-models.test.js measures the files against the drawn pieces, the colliders and the gate's
 sizes. Everything here is original work, CC0 (see `assets/LICENSES.md`).
+
+`farmhouse.py` writes the farmhouse's outside and, through `farmhouse_in.py`, its rooms (`farmhouse_in.glb`); js/farmhouse.js draws them.
+`seen(faces, ...)` makes a box with only the faces somebody can see: boards, floors, beads. tests/farm-house-inside.test.js measures both files.

@@ -18,6 +18,11 @@ white = M('paint', 'trim', 0xe6e1d4); side = M('paint', 'siding', 0xd9d3c4); she
 porch = M('paintedwood', 'porch', 0x75695a); blue = M('paint', 'porchceiling', 0xa9c4c4); green = M('paint', 'door', 0x35564a); iron = M('castiron', 'iron', 0x2a2b2d, .6, .6); brass = M('brass', 'brass', 0xb08d4a, .9, .35); galv = M('galvanised', 'gutter', 0xaeb4b8, .8, .4)
 glass = M('own', 'glass', 0x9fb4bd, .0, .08, alpha=.2); curtain = M('cotton', 'curtain', 0xe6dfcd); stone = M('concrete', 'foot', 0x8d8b85)
 
+ALLF = list(inkit._F)
+def seen(ids, *a, **k):   # a box of which only these faces are made (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z): the rest nobody can ever see
+    inkit._F = [ALLF[i] for i in ids]
+    try: box(*a, **k)
+    finally: inkit._F = ALLF
 def wall(node, m, ax, pos, th, a, b, y0, y1, ops=()):
     """a wall along `ax` ('x' or 'z') from a to b, y0 to y1 (absolute), with openings (middle, width, foot, head)"""
     def put(a0, b0, c0, d0):
@@ -72,7 +77,7 @@ for k, (ax, p, s, L) in SIDES.items():
             e = c - w / 2
             if e - at > .02:
                 sz, r = ((e - at, .168, .013), (s * -.075, 0, 0)) if ax == 'x' else ((.013, .168, e - at), (0, 0, s * .075))
-                box('walls__e_clapboard', side, sz, P3(ax, (at + e) / 2, y, p + s * .002), r)
+                seen(((4 if s > 0 else 5) if ax == 'x' else (0 if s > 0 else 1), 3), 'walls__e_clapboard', side, sz, P3(ax, (at + e) / 2, y, p + s * .002), r)
             at = c + w / 2
     for e in (-1, 1): bar('walls__f_trim', white, ax, e * (L - .04), Y(H / 2), p + s * .018, .12, H, .03)
     bar('walls__f_trim', white, ax, 0, Y(H - .1), p + s * .02, 2 * L, .2, .03)
@@ -96,7 +101,7 @@ for s in (-1, 1):   # gables
     n = int((RY - H) / .15)
     for i in range(n + 1):
         y = H + .075 + i * .15; half = max(.03, (RY - y - .05) / RISE)
-        box('walls__e_clapboard', side, (.013, .168, 2 * half), (s * 6.502, Y(y), 0), (0, 0, s * .075)); box('walls__d_gable', sheath, (.05, .152, 2 * half), (s * 6.455, Y(y), 0))
+        seen((0 if s > 0 else 1, 3), 'walls__e_clapboard', side, (.013, .168, 2 * half), (s * 6.502, Y(y), 0), (0, 0, s * .075)); box('walls__d_gable', sheath, (.05, .152, 2 * half), (s * 6.455, Y(y), 0))
     box('walls__f_trim', white, (.03, .5, .4), (s * 6.525, Y(H + 1.9), 0))
     for j in range(5): box('walls__f_trim', iron, (.02, .05, .3), (s * 6.545, Y(H + 1.74 + j * .08), 0), (0, 0, s * -.5))
 # the front door's frame, its light over the porch
@@ -135,7 +140,7 @@ def bricks(node, cx, cz, w, d, y0, h, front=False):
                 for s in sides:
                     p = at + s * ((d if ax == 0 else w) / 2 - .003); u = (u0 + u1) / 2
                     box(node, reds[inkit.random.Random(int(u * 1e3) + r_ * 7).randrange(3)], (u1 - u0 - .01, .064, .012) if ax == 0 else (.012, .064, u1 - u0 - .01), (cx + u, y, p) if ax == 0 else (p, y, cz + u))
-bricks('roof__f_chimney', CX, CZ, .9, .62, Y(H + .15), 4.2); box('roof__f_chimney', brick, (1.0, .12, .72), (CX, Y(H + 4.2), CZ)); box('roof__f_chimney', stone, (1.06, .07, .78), (CX, Y(H + 4.3), CZ)); lathe('roof__f_chimney', M('terracotta', 'flue', 0xb4694a), [(.13, 0), (.13, .35), (.1, .35), (.1, 0)], (CX, Y(H + 4.3), CZ), 14)
+bricks('roof__f_chimney', CX, CZ, .9, .62, Y(H + 2.4), 1.95); box('roof__f_chimney', brick, (1.0, .12, .72), (CX, Y(H + 4.2), CZ)); box('roof__f_chimney', stone, (1.06, .07, .78), (CX, Y(H + 4.3), CZ)); lathe('roof__f_chimney', M('terracotta', 'flue', 0xb4694a), [(.13, 0), (.13, .35), (.1, .35), (.1, 0)], (CX, Y(H + 4.3), CZ), 14)
 # --- porch: the deck, its step, posts, rails, its ceiling, roof
 PW = W * .8
 for i in range(int(PW / .13)): box('fit__a_porch', porch, (.125, .035, 2.4), (-PW / 2 + .065 + i * .13, F(-.0175), 6.2))

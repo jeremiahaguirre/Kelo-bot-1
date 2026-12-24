@@ -7,17 +7,17 @@ paper = M('paper', 'paper', 0xf0ead8); wicker = M('wicker', 'wicker', 0xa8763f);
 RM = inkit.random.Random(11); pick = RM.choice; N = 'fit__'
 IX, IZ = 6.36, 4.86
 # --- floors, ceiling
-box('walls__a_subfloor', sheath, (2 * IX, UP - .02, 2 * IZ), (0, Y((UP - .02) / 2), 0))
+box('walls__a_subfloor', sheath, (2 * IX, UP - .01, 2 * IZ), (0, Y((UP - .01) / 2), 0))
 for i in range(int(2 * IZ / .1389)):
     z = -IZ + .0695 + i * .1389; x = -IX
     while x < IX - .01:
         e = min(IX, x + RM.uniform(1.6, 3.4)); e = IX if IX - e < .5 else e
         wet = (x + e) / 2 < -3.35 and z < -.7
-        if not wet: box('walls__a_floor', pick(oaks), (e - x - .003, .02, .1365), ((x + e) / 2, F(-.01), z))
+        if not wet: seen((2,), 'walls__a_floor', pick(oaks), (e - x - .003, .02, .1365), ((x + e) / 2, F(-.01), z))
         x = e
 for i in range(16):
-    for j in range(21): box('walls__a_floor', grout if (i + j) % 2 else tile, (.187, .021, .197), (-IX + .095 + i * .189, F(-.0105), -IZ + .1 + j * .199))
-for i in range(int(2 * IZ / .19)): box('walls__a_ceiling', white, (2 * IX, .02, .186), (0, F(CEIL + .01), -IZ + .095 + i * .1905))
+    for j in range(21): seen((2,), 'walls__a_floor', grout if (i + j) % 2 else tile, (.187, .021, .197), (-IX + .095 + i * .189, F(-.0105), -IZ + .1 + j * .199))
+for i in range(int(2 * IZ / .19)): seen((3,), 'walls__a_ceiling', white, (2 * IX, .02, .186), (0, F(CEIL + .01), -IZ + .095 + i * .1905))
 for i in range(4): box('walls__a_ceiling', oak, (4.6, .16, .12), (-4.02, F(CEIL - .07), .3 + i * 1.28))   # the kitchen's beams
 # --- partitions: middle, thickness, openings (middle, width, foot, head)
 HD = 2.1
@@ -30,7 +30,7 @@ def finish(ax, pos, n, a, b, low, up, o, board=1.0):
     solid = [(c - w / 2, c + w / 2) for c, w, f, h in o if f < F(board - .1)]; k = int((b - a) / .1)
     for i in range(1, k):
         u = a + (b - a) * i / k
-        if not any(c0 < u < c1 for c0, c1 in solid): bar('walls__d_beadboard', low, ax, u, F(board / 2 + .05), pos + n * .018, .012, board - .12, .008)
+        if not any(c0 < u < c1 for c0, c1 in solid): seen(((0, 1) if ax == 'x' else (4, 5)) + ((4 if n > 0 else 5) if ax == 'x' else (0 if n > 0 else 1),), 'walls__d_beadboard', low, S3(ax, .012, board - .12, .008), P3(ax, u, F(board / 2 + .05), pos + n * .018))
     wall('walls__d_trim', white, ax, pos + n * .02, .04, a, b, F(board - .01), F(board + .035), o); wall('walls__d_trim', white, ax, pos + n * .016, .032, a, b, F(0), F(.13), o); wall('walls__d_trim', white, ax, pos + n * .015, .03, a, b, F(CEIL - .07), F(CEIL), [])
 for ax, p, a, b, o in PART:
     wall('walls__c_partitions', stud, ax, p, .07, a, b, F(-.02), F(CEIL + .01), o)

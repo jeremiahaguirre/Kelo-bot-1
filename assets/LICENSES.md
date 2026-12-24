@@ -120,6 +120,7 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/bins.glb` | the three grain bins (staged: jacks, rings, roofs, ladders and fans) |
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/barn.glb`, `farm/barn_in.glb` | the big barn: timber frame, lofts, boards, sliding doors and roof (staged); lamps and wiring, ladder, tools, hay and straw inside |
+| `farm/farmhouse.glb`, `farm/farmhouse_in.glb` | the farmhouse: frame, clapboard, windows, porch and roof (staged); its rooms downstairs with everything in them |
 | `farm/stalls.glb` | the barn's free stalls, headlocks, feed curbs, waterers and pens (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 

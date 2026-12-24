@@ -574,7 +574,7 @@ if (typeof updateVehicles === 'function') {
         const u0 = Math.min(1, cur.t / cur.clip.d), u = keloCabFoldIn(C, u0);
         C.inPts = [C.inFrom, ...stepPts(), ...C.ins.map(p => p.root.clone()), ...(C.straddle ? [keloCabOverRoot(C, new THREE.Vector3())] : []), ...(C.basket ? keloCabRimPts(C) : []), local.clone()];
         const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C), C.ins.length);
-        cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d, 0, KELO_CLIMB_PACE, !C.near || C.ins.length > 0);
+        cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d * (C.fold ? 1 - C.fold.share : 1), 0,   /* (the way itself takes the clip less the folding's share) */ KELO_CLIMB_PACE, !C.near || C.ins.length > 0);
         keloCabPath(C.inPts, inKeys, u, local, !C.near || C.ins.length > 0);
         // (astride, he faces forward before the leg goes over: still facing the side, his knees pointed across the
         // saddle and the leg on the near board folded into its pad)
@@ -792,7 +792,7 @@ if (typeof keloClipRoot === 'function') {
       keloCab.out.pts = [L.seat, ...(L.over ? [L.over] : []), ...(L.rim || []), ...L.ins.map(p => p.root), ...L.steps.slice().reverse(), pre.clone()];
       const outKeys = keloCabOutKeys(L.steps.length, L.rim ? 'rim' : Boolean(L.over), L.ins.length);
       const c = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.dir === 'out' ? vehClimb : null;
-      out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d, c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25, !L.near || L.ins.length > 0);   // (js/kelo-clips.js runs an out 1.25 times as fast)
+      out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d * (C && C.fold ? 1 - C.fold.share : 1), c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25, !L.near || L.ins.length > 0);   // (js/kelo-clips.js runs an out 1.25 times as fast)
       keloCabPath(keloCab.out.pts, outKeys, u, P, !L.near || L.ins.length > 0);
       // turn to face the cab side going down, then to the way the driving code faces him
       // (astride, facing forward until the leg is back over the saddle, as getting on)

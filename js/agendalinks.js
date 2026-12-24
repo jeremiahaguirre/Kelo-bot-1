@@ -226,7 +226,7 @@ if (typeof makerAdvance === 'function') {
 
 // --- delivery: something he asked for that no other task covers ----------------------------------------------
 function agendaTrackDelivery(req, quiet = false) {
-      if (!req || req.fulfilled || req.category === 'bomlist' || req.category === 'joblist') return null;
+      if (!req || req.fulfilled || req.line || req.category === 'bomlist' || req.category === 'joblist') return null;
       // A task he is working on already waits for it: it rides along with that one
       const focus = agendaFocus();
       if (focus && focus.kind !== 'delivery') {

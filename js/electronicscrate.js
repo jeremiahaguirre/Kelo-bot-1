@@ -1,23 +1,14 @@
 // Kelo-bot-1 — js/electronicscrate.js
-// Loaded after cratepad.js. How a machine of floor 2's board line gets from the shop he buys it from to the freight elevator, in a new
-// game: he pays for it from his wallet, its papers come by post and the machine to the Post Office's crate pad in a crate of its own
+// Loaded after cratepad.js. How a machine of floor 2's board line gets to the freight elevator in a new game: he asks for it with a
+// Post Office request like any other gear, his human sends it, its papers come by post and the machine to the Post Office's crate pad in a crate of its own
 // (tools/blender/workshop/machine_crate.py). He takes the lid and two sides off, leans them on the back of the crate, and the forklift takes
 // the machine off the crate's floor by its frame, from the side, in at door 1 and down on the elevator's platform, over the forks
 // of the pallet truck he has brought down for it. From there it goes on in js/electronicsroll.js. The empty crate goes back
 // with the next thing that comes to the pad, or once it has stood there for LINE_EMPTY_HOURS and he is out of sight of it.
 // The three small machines (LINE_ROLL); the heavy ones: js/electronicsheavytrip.js.
 //
-// Prices: used machines, from web search summaries of 2026-12-23, no listing was opened. Mill: an LPKF S103 (the S104's forerunner) with its
-// accessories asked at EUR 17,000. Laser: Speedy 100s of 2014 to 2022 asked at EUR 4,000 to 11,700. AOI: no price was found, est.
-// Oven: a Heller 1707EXL, the bigger one, asked at $19,500. Placer and DEK: no price of these models was found, est.
-const LINE_BUY = {
-  reflow: { usd: 19500, from: 'a used electronics machine dealer' },
-  pnp: { usd: 26000, from: 'a used electronics machine dealer' },
-  paste: { usd: 16000, from: 'a used electronics machine dealer' },
-  aoi: { usd: 12000, from: 'a used electronics machine dealer' },
-  pcbmill: { usd: 18500, from: 'a used electronics machine dealer' },
-  laser: { usd: 8500, from: 'a used laser machine dealer' }
-};
+// It costs him nothing and waits for no money (Jeremiah, 2026-12-24: "they won't cost him anything"). One bought from his wallet on the build of
+// 2026-12-24 goes on where it is, and what he paid comes back once (linePaidBack).
 const LINE_POST_HOURS = 4, LINE_EMPTY_HOURS = 3;
 const LINE_UNDER = 0.1625 * WSH_U;      // its stand's side rails, what the tines bear on (smt_line.py stand)
 const LINE_CRATE_FLOOR = 0.144 * WSH_U;
@@ -33,26 +24,62 @@ function lineName(key) { const d = WORKSHOP_MACHINES[key]; return d.short || d.n
 function lineWhat(key) { return LINE_MACHINES[key].ask.replace(/^An? /, ''); }
 function lineHours(h) { return h * (typeof WORLD_DAY_MS === 'number' ? WORLD_DAY_MS : 12 * 3600000) / 24; }
 
-// --- Buying it --------------------------------------------------------------------------------------------
-function lineOrder() {
-      const key = lineNext(), B = key && LINE_BUY[key];
-      if (!B || !lineRecord() || lineStep(key) !== 'want' || !theForklift()) return false;
-      if (!walletCanAfford(B.usd)) {
-        if (!activityCoolingDown('line-saving')) {
-          state.speechBubble = `Floor 2 needs ${LINE_MACHINES[key].ask.replace(/^An? /, m => m.toLowerCase())}. A used one is about $${B.usd.toLocaleString('en-US')}; I have ${walletMoney(walletBalance())}. I'll save up.`;
-          coolDownActivity('line-saving', 6 * 60 * 60 * 1000);
-        }
-        return false;
-      }
-      if (!walletSpend(B.usd, `${LINE_MACHINES[key].ask}, used, for floor 2 (${B.from})`, 'workshop')) return false;
-      lineRecord()[key] = { at: 'asked', since: Date.now(), due: Date.now() + lineHours(LINE_POST_HOURS), price: B.usd };
-      state.speechBubble = `I bought ${LINE_MACHINES[key].ask.replace(/^An? /, m => m.toLowerCase())} for floor 2: $${B.usd.toLocaleString('en-US')} from my own earnings. It comes ${HVY[key] ? 'with a carrier' : 'by post'} in about ${LINE_POST_HOURS} hours.`;
-      state.diaryEntries.unshift({ time: 'At the Workshop', location: 'his Workshop', mood: '🏭 Bought a machine for floor 2', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-        text: `Dear Diary, I bought a used ${lineWhat(key)} from ${B.from} for $${B.usd.toLocaleString('en-US')}, paid from my wallet. ${HVY[key] ? 'A carrier sets it down in the Workshop.' : 'It comes in a crate, to the pad by the Post Office.'}` });
-      savePersistentBrainState();
+// --- Asking for it ----------------------------------------------------------------------------------------
+const LINE_ASK_AGAIN_HOURS = 24;        // (after a no)
+function lineA(key) { return LINE_MACHINES[key].ask.replace(/^An? /, m => m.toLowerCase()); }
+function lineRequest(key) { return state.requestsToUser.find(r => r.requestedGear === LINE_MACHINES[key].ask && !r.fulfilled) || null; }
+function lineAsk() {
+      const key = lineNext(), l = lineRecord();
+      if (!key || !l || lineStep(key) !== 'want' || !theForklift() || lineRequest(key)) return false;
+      const no = state.requestsToUser.find(r => r.line === key && r.declined), was = l[key];
+      if (no && !(was && was.no === no.id)) { l[key] = { at: 'want', no: no.id, again: Date.now() + lineHours(LINE_ASK_AGAIN_HOURS) }; savePersistentBrainState(); return false; }
+      if (was && Date.now() < (was.again || 0)) return false;
+      if (!addItemRequest(LINE_MACHINES[key].ask, 'tool', "It is the next machine for the circuit board line on floor 2 of my Workshop.", '', { line: key })) return false;
+      state.speechBubble = `The circuit board line on floor 2 needs ${lineA(key)}. I've asked for one at the Post Office.`;
       renderAllUI();
       return true;
     }
+// It is on its way: from the request's Send button, or as a gift of that name
+function lineSent(key, from, note = '') {
+      if (!lineRecord() || lineNext() !== key || lineStep(key) !== 'want') return null;
+      const giver = String(from || '').trim().slice(0, 40), who = !giver || giver === 'curiousWanderer' ? 'My human' : giver, req = lineRequest(key);
+      lineRecord()[key] = { at: 'asked', since: Date.now(), due: Date.now() + lineHours(LINE_POST_HOURS), from: who, ...(note ? { note: String(note).slice(0, 200) } : {}) };
+      if (req) { req.fulfilled = true; req.userAnswer = note || req.requestedGear; }
+      state.speechBubble = `${who} is sending me ${lineA(key)} for floor 2. It comes ${HVY[key] ? 'with a carrier' : 'by post'} in about ${LINE_POST_HOURS} hours.`;
+      state.diaryEntries.unshift({ time: 'At the Workshop', location: 'his Workshop', mood: '🏭 A machine for floor 2 is on its way', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, ${who.replace(/^My/, 'my')} is sending me ${lineA(key)} for floor 2. ${HVY[key] ? 'A carrier sets it down in the Workshop.' : 'It comes in a crate, to the pad by the Post Office.'}` });
+      savePersistentBrainState();
+      renderAllUI();
+      showToast(`📮 The ${lineWhat(key)} is on its way: about ${LINE_POST_HOURS} hours.`);
+      return { id: `line-${key}`, kind: 'line', name: LINE_MACHINES[key].ask };
+    }
+if (typeof postMail === 'function') {
+  const basePostMailLine = postMail;
+  postMail = function (parcel) {
+      const key = parcel && (parcel.kind === 'request' || parcel.kind === 'gift') && lineRecord() ? lineNext() : null;
+      const sent = key && String(parcel.name || '').trim().toLowerCase() === LINE_MACHINES[key].ask.toLowerCase() ? lineSent(key, parcel.from, parcel.note) : null;
+      return sent || basePostMailLine(parcel);
+    };
+}
+// What he paid for one out of his wallet, before they were free: back once, each its own line in the ledger
+function linePaidBack() {
+      const l = lineRecord();
+      if (!l) return 0;
+      let sum = 0;
+      LINE_ORDER.forEach(key => {
+        const r = l[key], usd = r && Number(r.price);
+        if (!r || r.price === undefined) return;
+        delete r.price;
+        const m = state.mailbox.find(q => q.kind === 'linecrate' && q.id === r.mail);
+        if (m) { m.from = 'My human'; m.note = linePapers(key); }
+        if (usd > 0 && walletEarn(usd, 'workshop', `Money back: the ${lineWhat(key)} for floor 2 costs me nothing`)) sum += usd;
+      });
+      if (sum) state.diaryEntries.unshift({ time: 'At the Workshop', location: 'his Workshop', mood: '💵 Money back', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, the machines for floor 2 cost me nothing after all. The ${walletMoney(sum)} I paid is back in my wallet.` });
+      savePersistentBrainState();
+      return sum;
+    }
+function linePapers(key) { return HVY[key] ? 'The carrier sets it down in the Workshop, between door 4 and the freight elevator.' : 'The machine is in its crate on the pad.'; }
 // Its papers in the post: with them in his hand he knows it stands on the pad
 if (typeof openParcel === 'function') {
   const baseOpenParcelLine = openParcel;
@@ -93,9 +120,10 @@ function linePending() {
 function lineTick() {
       const l = lineRecord();
       if (!l) return;
+      if (LINE_ORDER.some(k => l[k] && l[k].price !== undefined)) linePaidBack();
       const key = lineNext(), r = key && l[key];
       if (r && r.at === 'asked' && !r.mail && Date.now() >= r.due) {
-        const e = postMail({ kind: 'linecrate', from: LINE_BUY[key].from, name: `Papers: ${lineWhat(key)}`, note: `Paid in full from Kelo-1's wallet ($${r.price.toLocaleString('en-US')}). ${HVY[key] ? 'The carrier sets it down in the Workshop, between door 4 and the freight elevator.' : 'The machine is in its crate on the pad.'}` });
+        const e = state.mailbox.length < MAX_MAILBOX && postMail({ kind: 'linecrate', from: r.from || 'My human', name: `Papers: ${lineWhat(key)}`, note: `${r.note ? r.note + ' ' : ''}${linePapers(key)}` });   // (a full box: at the next look)
         if (e) { r.mail = e.id; savePersistentBrainState(); }
       }
       if (l.empty && Date.now() - l.empty.at > lineHours(LINE_EMPTY_HOURS)) {
@@ -104,7 +132,7 @@ function lineTick() {
       }
       if (!lineFree()) return;
       if (linePending()) doWhenFree(() => lineBringIn(), { key: 'line-bring-in' });
-      else if (key && lineStep(key) === 'want') lineOrder();
+      else if (key && lineStep(key) === 'want') lineAsk();
     }
 if (typeof perfEvery === 'function') perfEvery(5000, lineTick);
 

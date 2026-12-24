@@ -1745,6 +1745,7 @@ function boatClimbFloorAt(x, z) {
     }
 // How far along the climb is: the clip's own progress while its phase is the climb's, else by time
 function vehClimbU(c) {
+      const over = typeof stepOverU === 'function' ? stepOverU(c) : null; if (over !== null) return over;   // (a leg over a bike or the like, js/boarding.js: its own time)
       const cur = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null;
       const byTime = Math.min(1, (driveGameMs() - c.t0) / VEH_CLIMB_MS);
       if (cur && cur.A && cur.A.name === 'drive' && cur.phase === c.dir && cur.clip && cur.clip.d > 0) { c.seen = true; c.u = Math.max(c.u || 0, Math.min(1, cur.t / cur.clip.d)); return c.u; }
@@ -2206,8 +2207,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         const c = skillCandidates().find(x => x.vehicle === v);
         if (c && !skillSessionRunning) gainSkill(c.key, c.label, 2);
       }
-      v.x = Math.round(state.botPos.x * 10) / 10;
-      v.z = Math.round(state.botPos.z * 10) / 10;
+      // (to the millimetre: to a tenth it jumped up to 4 cm under him as he got off)
+      v.x = Math.round(state.botPos.x * 1000) / 1000;
+      v.z = Math.round(state.botPos.z * 1000) / 1000;
       v.rotY = state.botRotY - Math.PI / 2;
       // A boat afloat with no dock or dry shore within a step: he stays in it (stepping out there put him in deep
       // water: "Blub!", Kelo #10). The next leg goes on from the boat; with none he rows ashore (boatAfloatCheck).

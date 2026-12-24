@@ -185,3 +185,16 @@ The big tractor's climb looked at, Classic, up and down: both hands on the rails
 Day and night, hours 0 to 9 on both: vehicles 0, page errors 0, stood 0; he live 2.88 s, new 2.27 s, worst 6.9 / 5 cm; new drives less (loopguard: no practice repeated at once), the ride itself is the same, 23 m. The rest runs on in Update 3 #7's machine, it sends the numbers.
 New game, $0: four machines asked for one after another, about 8,000 clock s each. Fifth, sixth and first board: not seen.
 NOT done: frame times on the last code (last-round/ft.sh, alone on the machine: LA street, town, farm; High and Low); smoke, build:web.
+
+## Update 3 #8 (2026-12-24), game code b25591f (live is main 8c6d6d21)
+### The ring, BUG-546: cured (js/driving.js only, tests/drive-ring.test.js)
+Cause, by the log: with LA there drvChainRoute's `inward` branch takes a truck past the grid's edge for one that must come in by a gate, though the quarry lies outside too; inside, drvGridExitRoute sends it out again. The `edge-route` note is that gate's way on to the quarry, not a way home.
+Cure: drvState.ring counts how often he is sent back in on one drive (one goal, one vehicle). The first time nothing changes; the second time drvRingIn refuses it and drvRingOut goes over the open ground (note `ring-out`); blocked there: as before.
+### Beside fad2f106 (High, one play each; cmpb.py)
+- With LA to the quarry: all 17 arrive (12 yard spots, qf, qh, three starts), 23 to 97 s, 0 touches. The spots that arrived before: the same second. Pickup 142 s and home (fad2f106 never).
+- 20 parts with and without LA: 39 of 40 pairs the same in every step, time and touch; v9 with LA 266 / 264 s once, then 264 on both, twice. l18, mixer both ways, grain truck, dump truck, pickup without LA: the same.
+- NOT the same: the grain truck with LA went into the ring and came out by itself, 176 s; now 153.
+- Grain truck's way home refused once: broken down by chance (wh.cjs says why); on fad2f106 too with seed 11. The mixer's way home from the farm road with LA is refused on both, not looked into.
+- Nearest tests 668 of 668; build:web, smoke (0 page errors), old save of live: good. Full tests: the coordinator.
+### Tools
+q8.txt (the table, for q.sh), cmpb.py <scratch> <new> <old>, wq.cjs (pickup), wh.cjs (why no way home), ft2.sh <scratch> <new> <rounds> and ftsum.py (frame times). perf-same has the area `drive`: his pickup by the north and south road; his climb in is skipped there, it runs by real time under that tool's clock.

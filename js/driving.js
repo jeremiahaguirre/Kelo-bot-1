@@ -1653,7 +1653,8 @@ function drvStuckSpots() {
 function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
-      const lead = me.len * 0.48, px = sz, pz = -sx;
+      // (an articulated rig's nose is at its tractor, not half the whole rig's length ahead: it stopped 6 u before the fuel depot, beside its way)
+      const lead = me.artic ? (me.cx || 0) + me.len / 2 : me.len * 0.48, px = sz, pz = -sx;
       // (the buildings its nose could reach, looked for once for the three points)
       const fx = nx + sx * lead, fz = nz + sz * lead, near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => {
         if (!o.building) return false;

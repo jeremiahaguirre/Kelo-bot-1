@@ -1869,7 +1869,10 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const artA = towArtic ? towArtic : type.articulated && typeof type.articulated.sized === 'function' ? type.articulated.sized(v) : type.articulated;
       // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
       // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
-      if (type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
+      // (the whole of it planned first where those ways would not take tractor and trailer there, js/lowloader.js articWholeWay)
+      const whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY) : null;
+      if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
+      if (!whole && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
         // (or a nearer one with no forward route straight into its pose. Live: loaded in front of the garage hall facing
         // south, its way behind it, 105 u: it swung wide on the plain route and gave up, 'stuck')
@@ -1893,8 +1896,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // A posed stop farther than articRoute plans (160 u): on the route planner toward it, and from within
       // ARTIC_NEAR a forward route into the pose, tried every 10 units nearer until one fits. Live: the loaded rig
       // drove the plain route to its via at the quarry, arrived facing west for a run-in east, and stopped ('stuck')
-      let near = null;
-      if (type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      let near = whole;
+      if (!near && type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2, dg = () => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z);
         if (dg() > ARTIC_NEAR) {
           state.targetPos = { x: g.x, z: g.z };

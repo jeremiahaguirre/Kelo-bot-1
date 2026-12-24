@@ -1433,7 +1433,7 @@ function laBeachGear(W, fx, z, Wd, D) {
       const at = (id, sd, z) => { const g0 = goods.filter(q => q.id === id && Math.sign(q.x) === sd).sort((p, q) => Math.abs(p.x) - Math.abs(q.x) || Math.abs(p.z - z) - Math.abs(q.z - z) || q.y - p.y)[0]; return { x: sd * 2.15, z: g0.z, faceY: sd * Math.PI / 2, reach: { x: g0.x, y: LA_CURB + 0.05 + g0.y + 0.15, z: g0.z }, items: [id] }; };
       return { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', g, stock, rackStock, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, counter: { x: 5.5, z: -18.6, faceY: Math.PI },
         browse: [at('cb-ball', -1, -9.4), at('cb-bucket', -1, -12.5), at('cb-shades', -1, -12.5), at('cb-cap', -1, -15.6), at('cb-visor', -1, -15.6), at('cb-towel', 1, -9.4), at('cb-cooler', 1, -12.5),
-          { x: T.x - 1.5, z: T.z, faceY: Math.PI / 2, reach: { x: T.x, y: LA_CURB + 1.3, z: T.z }, items: ['cb-umbrella'] }],
+          { x: T.x - 1.5, z: T.z, faceY: Math.PI / 2, reach: { x: T.x - 0.3, y: LA_CURB + 1.3, z: T.z }, items: ['cb-umbrella'] }],   // (one at the front: out of the middle it went through the others)
         catalog: [
           { id: 'cb-umbrella', name: 'Striped beach umbrella', price: 35, kind: 'thing', model: 'Beach umbrella' },
           { id: 'cb-towel', name: 'Big beach towel', price: 18, kind: 'thing', model: 'Towel' },
@@ -1792,6 +1792,7 @@ async function laRentBike(W) {
       await laWait(400);
       const yaw = keloGroup.rotation.y, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const at = keloGroup.position.clone().addScaledVector(fwd, half + 0.3);
+      at.y = indoorTrip.pos.y;   // (on the ground he stands on: his body dips as he moves, and the bike stood 0.2 deep in it)
       await new Promise(done => { setCarriedObject(null, 0, { to: at, placed: () => done() }); setTimeout(done, 3000); });
       // on: he steps in over the frame to the saddle (0.25 m behind the bike's middle), turns to face the way its
       // front wheel points, and it rides with him (front first)
@@ -1801,12 +1802,13 @@ async function laRentBike(W) {
       // (beside the saddle, on his own side of the bike, while he sets its height; then a leg over)
       const nx = bf.z, nz = -bf.x, sd = (keloGroup.position.x - seat.x) * nx + (keloGroup.position.z - seat.z) * nz < 0 ? -1 : 1;
       await laWalkLocal([{ x: seat.x + nx * sd * 0.62 - LA_ORIGIN.x, z: seat.z + nz * sd * 0.62 - LA_ORIGIN.z, y: LA_CURB }]);
-      laFace(Math.atan2(bf.x, bf.z));
-      // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
-      for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       // the saddle down to his height first (the rack's bikes are set for a bigger rider), then up onto it, hands to
       // the grips, feet to the pedals (laCruisePose, every frame)
       await laCruiseAdjust(bike, LA_CRUISE.fit);
+      // (he has turned all the way before he takes it: it rides with him as it is when he gets on. After the saddle, which he turns to
+      // while he sets it: it swung a quarter round under him, stood across his way at the end, and he got off along its frame, BUG-485)
+      laFace(Math.atan2(bf.x, bf.z));
+      for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       indoorTrip.into = bike;
       { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z - z0) * e; }); }
       indoorTrip.pose = () => {};

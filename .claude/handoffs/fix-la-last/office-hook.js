@@ -1,0 +1,2 @@
+// HOOK for office-full: while he sits at his desk working, one frame in 60 is measured (an hour of it); every frame of the way in and out is
+{ const S = __solid, f = S.frame; let n = 0; S.tr = []; S.frame = ms => { if (/^Working:/.test(state.moodTitle || '') && indoorTrip.pose && ++n % 60) return; f(ms); if (n % 9000 === 0 && n) S.tr.push([Math.round(performance.now() / 1000), state.moodTitle, state.speechBubble, JSON.stringify(laState().shift)].join(' | ')); }; }

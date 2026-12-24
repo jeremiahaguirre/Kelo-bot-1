@@ -808,7 +808,10 @@ async function maintTowEnds(v, tow, to, lift) {
         if (turnTo > 0.35) {
           // (what hangs on the hook is not in its own way)
           const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
-          E.score += on ? Math.round(on.length * 0.3) : 1000;
+          // (no curve on to the way: the whole of it, truck and load together, as he will drive it. With LA a pickup before the hall north of the
+          // Workshop was lifted by the end from which there is none, though by the other there is, BUG-522)
+          const rig = on ? null : maintTowRig(T, to), whole = rig && (await maintTowWhole(T, to, rig.rig.goals, rig.rig.load, { x: spot.x, z: spot.z, h, l: h }, way));
+          E.score += on ? Math.round(on.length * 0.3) : whole === 'goes' ? 1000 : whole ? Math.round(whole.length * 0.3) : 2000;
         }
       }
       maintNote('tow-ends', { ends: out.map(E => [E.rear ? 'rear' : 'front', +E.spot.x.toFixed(1), +E.spot.z.toFixed(1), E.score].join(' ')) });
@@ -855,7 +858,7 @@ async function maintTowClear(T, to, load, from, me) {
 // All of the way to the shop, truck and load together (js/lowloader.js articWayJob), where the roads as they are driven would not take both: with LA
 // the lane out of the yard ends at a wall 12 u from the bridge's, and the wrecker ran its nose into that (BUG-480). null: they do, or there is none
 const MAINT_TOW_LOOKS = 20000;
-async function maintTowWhole(T, to, goals, load, from) {
+async function maintTowWhole(T, to, goals, load, from, asked = null) {   // (asked: the route from there, when he only asks. 'goes': the roads as they are driven will do)
       const m = vehicleMeshes[T.tow.id];
       if (!m || typeof articWayJob !== 'function' || typeof drvCell !== 'function') return null;
       const me = drvSize(T.tow, m), tb = parkBody(T.tow, m), round = Math.max(me.half, load.half) + 0.15, x0 = tb.cx - tb.len / 2 + round, x1 = tb.cx + tb.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), A = { turnR: me.turnR };
@@ -863,13 +866,13 @@ async function maintTowWhole(T, to, goals, load, from) {
       for (let a = round; ; a += round) { back.push(Math.min(a, load.len - round)); if (a >= load.len - round) break; }
       const B = { kp, Lt: load.len, back, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), swing: load.swing,
         bx: from.x + Math.sin(from.h) * kp - Math.sin(l) * load.len, bz: from.z + Math.cos(from.h) * kp - Math.cos(l) * load.len };
-      const route = rigRouteFrom(to);
+      const route = asked || rigRouteFrom(to);
       if (!route) return null;
       // (truck and load as they are, corners and all: rounds along the middle cut a nose's corners off)
       const own = Object.assign({}, me, { v: T.tow }), fit = rigFit(own, load, rigGround(own, start, goals[0], [...route, ...goals]), drvOtherVehicles(own).filter(o => o.v.id !== T.v.id), 0.1);
       B.fits = (x, z, h, s) => fit({ x, z, h, l: Math.atan2(x + Math.sin(h) * kp - s.bx, z + Math.cos(h) * kp - s.bz) }) === 0;
       const room = articRoom(Object.assign({}, T.tow, { load: T.v.id }), start, route, round);
-      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return null;
+      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return asked ? 'goes' : null;
       for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
         if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
         const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));

@@ -99,6 +99,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
       if (S.part === 'walk') {
         if (inn) {
           cur.t = 0; cur.sp = 0; const face = keloGroup.rotation.y - C.turnFrom; let left; S.t += dt;
+          P.x = S.x; P.z = S.z; keloGroup.rotation.y = S.yaw;   // (where he was last drawn: his hand's way begins from there. From where the climb had put him it jumped 46 cm as he changed his hold)
           if (S.step === 0) { left = keloDoorGo(S, K.way[0][1], K.way[0][2], keloDoorFace(S, K.out), dt, P.y); if (left < 0.25) keloDoorHand(S, K.out, dt); if (left < 0.02 && keloDoorHeld(S)) S.step = 1; }
           else if (S.step === 1) { const was = keloDoorAt(S); keloDoorTurn(S, K.out, K.open, dt); const a = keloDoorAt(S), w = keloDoorWayAt(K, Math.min(K.open, a + 0.25)); left = keloDoorGo(S, w[0], w[1], keloDoorFace(S, K.out), dt, P.y); if (was >= K.open - 1e-3) { S.step = 2; keloDoorHand(S, KELO_DOOR_TUCK, 0); } }
           else if (S.step === 2) { keloDoorHand(S, KELO_DOOR_TUCK, dt); left = keloDoorGo(S, K.via[0], K.via[1], keloCab.last.seatYaw, dt, P.y); if (left < 0.12) S.step = 3; }
@@ -136,7 +137,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
         keloGroup.rotation.y = L.seatYaw; if ((u < 0.05 ? a < 0.12 : a < S.least + 0.02 && a < K.open - 0.01) && (S.wait = (S.wait || 0) + dt) < 0.9) out.sp = 0;   // (it opens before he goes out by it; never stands there for good)
         if (out.t > out.clip.d * 0.985 - 0.01) { out.t = out.clip.d * 0.985; out.sp = 0; if (a >= K.open - 0.02) { S.part = 'walk'; S.step = 0; S.x = P.x; S.z = P.z; S.y = pre.y; S.yaw = keloGroup.rotation.y; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); } }
       } else if (S.part === 'walk') {
-        out.t = out.clip.d * 0.985; out.sp = 0; let left; const w1 = keloDoorWayAt(K, keloDoorAt(S));
+        out.t = out.clip.d * 0.985; out.sp = 0; P.set(S.x, S.y, S.z); keloGroup.rotation.y = S.yaw; let left; const w1 = keloDoorWayAt(K, keloDoorAt(S));
         if (S.step === 0) { S.on = null; left = keloDoorGo(S, K.via[0], K.via[1], L.seatYaw, dt, pre.y); if (left < 0.12) S.step = 1; }
         else if (S.step === 1) { left = keloDoorGo(S, w1[0], w1[1], keloDoorFace(S, K.out), dt, pre.y); if (left < 0.6) keloDoorHand(S, K.out, dt); else S.on = null; if (left < 0.05 && keloDoorHeld(S)) S.step = 2; }
         else { keloDoorTurn(S, K.out, 0, dt); const w = keloDoorWayAt(K, Math.max(0, keloDoorAt(S) - 0.25)); left = keloDoorGo(S, w[0], w[1], keloDoorFace(S, K.out), dt, pre.y); if (keloDoorAt(S) < 1e-4 && left < 0.05) { S.part = 'done'; S.let = 0; } }

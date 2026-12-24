@@ -328,7 +328,7 @@ function initDiorama3D() {
       });
 
       // The world's shaders are prepared before the first picture (js/shaderwarm.js shaderWarmHold): the game runs, the
-      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most. In the background where the
+      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most (10 while the driver is still at them). In the background where the
       // GPU driver can (KHR_parallel_shader_compile), else in slices.
       keloShaderWarmup.t0 = performance.now();
       keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));

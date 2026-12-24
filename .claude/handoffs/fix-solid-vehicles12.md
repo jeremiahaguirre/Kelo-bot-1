@@ -13,5 +13,7 @@ no LA: drive1 5/5, 0.0/0.0; drive2 3/3, 0.0/0.2; v5b 2/2, 0.0/0.7; v7 1/1, 0.0/0
 2. LA, digs east of x 60: the loaded truck's only way to the pit is that gap, 5.9 u for a truck of 5 u. It lines up first (digTruckDrive). Of three staged hauls two end, brushing the wall 12 to 28 cm for 1.6 to 2 s; from (60,-30) it sticks in the gap, load aboard. Live never gets that far. Shorter legs on the middle lost one of the two: taken back. A tipping place east of the railway with LA would end it.
 3. (25,-28), close behind the houses, asked for by hand: the excavator gets there, the truck does not. He no longer picks it himself.
 4. The search for a place to let down holds him 13 to 47 s of game time (sliced per frame). Frame times NOT measured. No old save played, no smoke, no build:web.
+## Tests
+188 test files are in reach of the changes (npm run test:affected, base 558279a). After the last code change all passed but tests/driving-grid.test.js, whose reference grid knew only slopes: it now closes a pile whole, as the game does, and passes; it was run by itself, the other files not again.
 ## Tools (folder fix-solid-vehicles12)
 hl.cjs whole hauls, tr.cjs LA truck, ex2.cjs pile starts, sc.cjs scooter, map.cjs where the rig gets, sum.py, cmp2.py. They need extra.cjs and run.sh of fix-solid-vehicles11. A rig staged as loaded by hand does not drive: play the whole haul.

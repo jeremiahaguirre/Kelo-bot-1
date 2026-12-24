@@ -122,6 +122,15 @@ function linePending() {
       const key = LINE_ORDER.find(k => LINE_ROLL[k] && ['post', 'lift', 'up'].includes(lineStep(k)));
       return key ? { key } : lineTruckAt().at !== 'park' ? { key: null } : null;
     }
+// The whole line stands: a board off it is the next thing he makes there. He left it standing for hours, whatever machine he fell on by chance came first (BUG-537)
+function lineFirstBoard(next) {
+      const l = lineRecord(), w = state.workshop;
+      if (next || l.first || linePending()) return false;
+      l.first = Date.now();
+      if ((w.log || []).some(q => q.key === 'pcbline' && q.ok) || w.queue.some(q => q.machine === 'pcbline')) return false;
+      state.speechBubble = 'All six machines stand on floor 2. Now for the first circuit board!';
+      return Boolean(workshopQueueJob('pcbline', {}, { priority: 'high' }));
+    }
 function lineTick() {
       const l = lineRecord();
       if (!l) return;
@@ -136,6 +145,7 @@ function lineTick() {
         if (Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) > 45) { delete l.empty; poCrateShow(); savePersistentBrainState(); }
       }
       if (!lineFree()) return;
+      lineFirstBoard(key);
       if (linePending()) doWhenFree(() => lineBringIn(), { key: 'line-bring-in' });
       else if (key && lineStep(key) === 'want') lineAsk();
     }

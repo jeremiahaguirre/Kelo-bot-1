@@ -19,3 +19,11 @@ test('BUG-536: a long job of building stops for them, and does not start before 
     return JSON.stringify(out); })()`));
   assert.deepEqual(r, [false, true, false, false]);
 });
+test('BUG-537: once the sixth machine stands the first board is queued, once, before other work; not in a save without the record, nor after a board', () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(run(`(() => { renderAllUI = showToast = savePersistentBrainState = renderWorkshopBrain = () => {}; doWhenFree = () => {}; lineFree = () => true; linePending = () => null; linePaidBack = () => 0; lineAsk = () => {}; const w = workshopState(), out = [], five = () => { w.line = {}; LINE_ORDER.forEach(k => { w.line[k] = { at: k === 'laser' ? 'up' : 'placed' }; }); };
+    five(); w.queue = [{ id: 'a', machine: 'fdm', job: {}, status: 'queued', priority: 'normal', addedAt: 1 }]; w.log = []; const n = () => w.queue.filter(q => q.machine === 'pcbline').length;
+    lineTick(); out.push(n()); w.line.laser.at = 'placed'; lineTick(); lineTick(); out.push(n()); wsQueueItemReady = () => false; out.push(pickWorkshopActivity().key); w.queue = []; lineTick(); out.push(n());
+    five(); w.line.laser.at = 'placed'; w.log = [{ key: 'pcbline', ok: true }]; lineTick(); out.push(n()); delete w.line; lineTick(); out.push(n()); return JSON.stringify(out); })()`));
+  assert.deepEqual(r, [0, 1, 'pcbline', 0, 0, 0]);
+});

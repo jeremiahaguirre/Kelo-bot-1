@@ -49,3 +49,9 @@ npm test on the last commit, build:web, frame time, an old save on the last comm
 2. `git fetch --unshallow` before a merge: a short clone gave wrong merge bases (6,100 commits as new, not 598).
 3. After each: node --check, nearest tests, push. At the end npm run test:affected -- <sha> once, smoke, oldsave-money.cjs <live _site> <this _site>, and v9, v21, v22 again: LEVEL=high node scripts/solid-check.cjs v9,v21,v22.
 4. PR 176 was closed without merging, not by this machine. Do not open another unless asked.
+
+## Update 3 #3: joined hands-items7 b62cb0f6, farm-work8 52bae9d7, trial/eightyfifth 324271e9
+- Clash js/shaderwarm.js shaderWarmAsk: the welding light is put on at the first ask only (speed-last), the lamps are counted once (looks-start). Nearest tests: 20, 45 and 295 files, all pass.
+- Grain truck, High, gate shut and open, both sides, close at the hinges, beside trial/eightyfifth's: the same look, no gap, nothing floating (graintruck-gate.jpg: top eightyfifth, middle here, bottom open). A dark picture from scripts/vehicle-sides.cjs is the script's: it was taken while the first picture was still held back (shaderWarmFirst.hold), the sky's light is not made then.
+- Surfboard: one and the same board (one uuid) from rack to wave and back; at most 4 cm from his palm. CURED: outdoors in LA he carried it by its tail, 2.7 m out in front (all of LA counted as indoors), the same on hands-items7: js/longtools.js keloLongUnderRoof; upright now (surfboard-carried.jpg, carry.js). Touches on the trip 0 (hands-items7: one, a passer-by, 1.5 s).
+- Coastal Beach Gear, High: all eight things bought once, at most 10 cm from his palm; shelves and front looked at, all real models.

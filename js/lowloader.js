@@ -79,7 +79,12 @@ function lowloaderModel() {
         P.add(hvRBox(0.08, roofY - belt, 0.08, 0.03), blue, x0 + 0.04, (belt + roofY) / 2, s * (zw - 0.02));
         P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), blue);
         Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
-        Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        if (s > 0) Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        else {   // (as on its file: the door comes down over the top step, its handle low on it, and inside the pull along the sill: js/cabdoors.js)
+          const dx = x => x - (x1 - 0.05), lo = fl - 0.23;
+          TD.add(hvRBox(1.32, 0.17, 0.02, 0.008), blue, dx(1.27), lo + 0.085, -0.012); TD.add(hvRBox(0.17, 0.056, 0.008, 0.004), 'black', dx(0.75), fl - 0.175, -0.025); TD.add(hvRBox(0.13, 0.022, 0.024, 0.008), 'chrome', dx(0.75), fl - 0.17, -0.036);
+          TD.add(hvRBox(0.46, 0.026, 0.026, 0.01), 'black', dx(1.18), belt + 0.10, 0.15); [0.97, 1.39].forEach(x => { TD.add(hvRBox(0.022, 0.15, 0.022, 0.008), 'black', dx(x), belt + 0.03, 0.15); TD.add(hvRBox(0.022, 0.022, 0.12, 0.008), 'black', dx(x), belt - 0.05, 0.095); });
+        }
         P.add(hvRodGeo([x0 + 0.05, 1.6, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome');   // (grab bar)
         hvMirror(P, x1 + 0.12, 2.5, s * 1.52, x1 - 0.05, 2.55, s * zw, 0.18, 0.38);
         hvExhaust(P, x0 - 0.12, 1.3, s * 1.3, 2.4, 0.08);

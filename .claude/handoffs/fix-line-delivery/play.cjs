@@ -11,7 +11,7 @@ const open = new Function('CLOCK', 'L', cut('const PAGE = ', 'const one = ') + '
     const C = window.__clock, log = [], r0 = C.real(); let res = null, title = '', held = solid.held, lastBy = '', gave = null; __put(4, -9);
     const t0 = C.now, at = () => { const p = indoorTrip.active && indoorTrip.pos || state.botPos; return [p.x - WORKSHOP_SITE.x, p.z - WORKSHOP_SITE.z].map(v => +v.toFixed(2)).join(','); }, say = window.__say = s => console.log('LOG ' + `${((C.now - t0) / 1000).toFixed(1)} [${at()}] ${s}`);
     (0, eval)('(async () => (' + run + '))')().then(r => { res = JSON.stringify(r) || 'undefined'; }, e => { res = 'ERROR ' + e.stack; });
-    while (res === null && C.now - t0 < cap * 1000 && C.real() - r0 < 1700000) { await C.go(1000 / 30);
+    while (res === null && C.now - t0 < cap * 1000 && C.real() - r0 < 3400000) { await C.go(1000 / 30);
       if (state.moodTitle !== title) say(title = state.moodTitle);
       if (solid.held !== held) { held = solid.held; const o = solid.hit && solid.hit.o; if (o) { const c = []; for (let q = o; q && q !== scene; q = q.parent) c.push(q.name || q.type); const by = c.join('<'); if (by !== lastBy) { lastBy = by; const w = new THREE.Box3().setFromObject(o), S = WORKSHOP_SITE; say('HELD BY ' + by + ' box ' + [w.min.x - S.x, w.max.x - S.x, w.min.z - S.z, w.max.z - S.z, w.min.y, w.max.y].map(v => v.toFixed(2)) + ' path ' + JSON.stringify((indoorTrip.path || []).slice(0, 3).map(p => [+(p.x - S.x).toFixed(2), +(p.z - S.z).toFixed(2)]))); } } }
       if (solid.gave && solid.gave !== gave) { gave = solid.gave; say('GAVE UP ' + JSON.stringify(gave)); }

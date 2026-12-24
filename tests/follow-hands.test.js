@@ -35,7 +35,7 @@ test('BUG-332: a post right before the lens fades though it is beside the line t
 });
 
 test('BUG-333: while he welds the view stands at his side, not behind his back; walking or done it is behind him', () => {
-  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n', src.indexOf('function fcamWorkSide'))) + '; fcamWorkSide()', { weldRig: rig, state: { isWalking } });
+  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n', src.indexOf('function fcamWorkSide'))) + '; fcamWorkSide()', { weldRig: rig, state: { isWalking }, fcamLineSide: () => 0 });
   assert.ok(side({ active: true, arc: true }) > 0.7); assert.ok(side({ active: true, pose: { kind: 'weld' } }) > 0.7); assert.ok(side({ active: true, grinding: true }) > 0.7);
   assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
 });

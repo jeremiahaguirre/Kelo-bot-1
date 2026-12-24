@@ -13,7 +13,7 @@ const FARM_HOUSE = {
     ['desk', -2.35, 0.95, -5, -0.65, -0.7, -2.4], ['living', 1.65, 6.4, -0.65, 5, 4, 2.2], ['bedroom', 0.95, 6.4, -5, -0.65, 3.75, -2.2]],
   gaps: [[0, 1, -5.075, -0.65, -4.125, -0.65], [1, 3, -1.65, 0, -1.65, 1.6], [2, 3, -0.6, 2.25, 0.6, 2.25], [3, 4, -1.6, -0.65, 0.2, -0.65], [3, 5, 1.65, 0, 1.65, 1.6], [5, 6, 1.825, -0.65, 2.775, -0.65]]   // the openings between two of them: rooms, ends in plan
 };
-const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false, seen: -1, job: null };
+const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', lit: null, litRoom: -2, drawn: false, seen: -1, job: null };
 const farmHouseSky = new THREE.Color(0xe4ecf2);   // (daylight off the walls)
 const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 } };
 
@@ -79,11 +79,11 @@ function farmHouseLeafClear(p, q, r) { for (let k = 1, n = Math.ceil(Math.hypot(
 function farmHouseDress(g) {
       if (!g.userData.glb) return;
       g.children.slice().forEach(o => { if (/^frame__/.test(o.userData.piece || '')) { g.remove(o); o.geometry.dispose(); } });
-      if (!farmHouse.glass) { const m = farmHouse.glass = new THREE.MeshStandardMaterial({ color: 0x4c5860, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 1, emissive: 0xffd08a, emissiveIntensity: 0 }); m.name = 'farmHouse:glass'; m.userData.keepLook = true; }
+      if (!farmHouse.glass) { const m = farmHouse.glass = new THREE.MeshStandardMaterial({ color: 0x4c5860, roughness: 0.12, metalness: 0.1, transparent: true, opacity: 1, emissive: 0xffd08a, emissiveIntensity: 0 }); m.name = 'farmHouse:glass'; m.userData.keepLook = true; m.emissiveMap = farmHouse.lit = new THREE.DataTexture(new Uint8Array(32), 8, 1); farmHouse.lit.needsUpdate = true; }   // (a dot of light for each room, the eighth for the panes upstairs)
       const small = new THREE.Group(); small.name = 'farmHouse:small'; small.userData.part = true;
       g.traverse(o => {
         if (!o.isMesh) return; const p = o.userData.piece || '';
-        if (/^own\.glass/.test(o.material.name)) { o.material = farmHouse.glass; o.userData.glass = true; }
+        if (/^own\.glass/.test(o.material.name)) { o.material = farmHouse.glass; o.userData.glass = true; farmHousePanes(o); }
         if (/^own\.lens/.test(o.material.name)) { if (!farmHouse.lens.includes(o.material)) farmHouse.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); }
         farmHouseTint(o);
       });
@@ -93,6 +93,18 @@ function farmHouseDress(g) {
       const door = (g.userData.doors || {}).front, at = new THREE.Group(); if (door) { door.userData.solidDoor = true; join(door, true); }
       at.name = 'farmHouse:outside'; at.userData.part = true; g.children.slice().forEach(o => { if (o.isMesh) at.add(o); }); join(at, true); g.add(at);
       join(small, false); g.add(small); g.userData.small = small;
+    }
+// Which room is behind each pane: its place on the picture of the rooms' light, one dot a room
+function farmHousePanes(o) {
+      o.updateMatrix(); const P = o.geometry.attributes.position, v = new THREE.Vector3(), uv = new Float32Array(P.count * 2), k = FARM_U;
+      for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix); uv[i * 2] = (farmHousePaneRoom(v.x / k, v.y / k, v.z / k) + 0.5) / 8; uv[i * 2 + 1] = 0.5; }
+      o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+function farmHousePaneRoom(x, y, z) { if (y > 2.9) return 7; const c = (q, m) => Math.max(-m, Math.min(m, q)), i = FARM_HOUSE.rooms.indexOf(farmHouseRoom(c(x, 6.39), c(z, 4.99))); return i < 0 ? 7 : i; }
+// At night only the windows of the room he is in are lit, and none while he sleeps
+function farmHouseLit(room) {
+      const T = farmHouse.lit; if (!T || farmHouse.litRoom === room) return; farmHouse.litRoom = room;
+      for (let i = 0; i < 8; i++) T.image.data.fill(i === room ? 255 : 0, i * 4, i * 4 + 4); T.needsUpdate = true;
     }
 // Every colour of a surface in one mesh, the colours in its corners: a surface is one draw. And a material nothing else in the world has: js/picturebatch.js joined the rooms with the
 // yard round them and sent all their triangles, empty, while the house was shut
@@ -220,6 +232,7 @@ function farmHouseFrame(now) {
       // the lamps: while somebody is in there and it is dark, out of doors or under low clouds; by day the light of its windows does. His lit windows show from outside
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, home = Boolean(H.group) && (inside || heIn), P = S.lamp; H.want = home && dark > (H.want ? 0.16 : 0.22);
       H.k = Math.max(0, Math.min(1, H.k + (H.want ? dt : -dt) / P.up)); H.day = Math.max(0, Math.min(1, H.day + (inside ? dt : -dt) / P.up)); for (const m of H.lens) m.emissiveIntensity = 1.5 * H.k; for (const m of H.glow) m.emissiveIntensity = 0.55 * H.k;
+      farmHouseLit(heIn && !state.isSleeping ? S.rooms.indexOf(farmHouseRoom(him.x, him.z)) : -1);
       H.glass.opacity = 1 - 0.86 * H.pane; H.glass.emissiveIntensity = 0.8 * H.k * dark * (1 - H.pane);
       if (!H.lamp && home) { H.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); H.lamp.visible = false; scene.add(H.lamp); }
       if (H.lamp) {

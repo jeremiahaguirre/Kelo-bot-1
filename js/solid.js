@@ -358,9 +358,10 @@ function solidModel(o) {
 // ramps' coping of the rail bridge, one open mesh 359 u long, had him inside it on open ground all over the north yard: he stopped 2.1 u
 // short of the pickup's door, "I can't get over to the pickup", and its walls were none to him)
 const SOLID_WAYS = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1]];   // (axis, direction)
+// (the farmhouse's rooms are joined to one shape a surface, geometry.userData.solidWhole: with panelling on every side he is in a room, not in a thing)
 function solidWithin(list, x, z, y) {
       const p = [x + 1.3e-4, y + (SOLID.FOOT + SOLID.TOP) / 2 + 2.1e-4, z + 1.7e-4];   // (a hair off: straight at the edge between two triangles both count)
-      return list.some(r => !r.round && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
+      return list.some(r => !r.round && !r.geo.userData.solidWhole && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
         const lo = [...p], hi = [...p], u = (a + 1) % 3, v = (a + 2) % 3;
         if (s > 0) hi[a] = r.b[a + 3] + 0.1; else lo[a] = r.b[a] - 0.1;
         let n = 0; solidTriangles(r, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t => { if (solidRayHits(t, p, a, u, v, s)) n++; });

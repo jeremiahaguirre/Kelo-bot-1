@@ -10,7 +10,7 @@ const FARM_LIFE = {
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
   bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.72, -3.16] },
   gloves: { at: [1.36, 4.46], face: [-1, 0], hw: 0.18, hd: 0.165 },        // the stand by the front door his work gloves lie on
-  shower: { by: [-4.8, -3.635, -1, 0], shut: [-5.86, -3.74, 1, 0], in: [-5.86, -4.0, -1, 0], tap: [-6.3, 1.14, -4.1], head: [-5.98, 2.02, -4.1], dry: { by: [-5.68, -2.0, -1, 0], at: [-6.24, 1.1, -2.0] }, door: { x: -5.412, open: -4.465, shut: -3.635, grip: 0.36, y: 1.1 } },
+  shower: { by: [-4.8, -3.74, -1, 0], shut: [-5.86, -3.74, 1, 0], in: [-5.86, -4.0, -1, 0], tap: [-6.3, 1.14, -4.1], head: [-5.98, 2.02, -4.1], dry: { by: [-5.68, -2.0, -1, 0], at: [-6.24, 1.1, -2.0] }, door: { x: -5.412, open: -4.465, shut: -3.635, grip: 0.36, y: 1.1 } },
   desk: { by: [0.02, -3.66, 0, -1], seat: [-0.7, 0.458, -3.7], paper: [-0.53, 0.772, -4.3], rest: [-0.86, 0.785, -4.2], put: [0.02, -3.66] },
   chair: { by: [5.0, 2.45, -1, 0], seat: [5.6, 0.475, 2.45], book: [5.2, 0.86, 2.45] }, shelf: { by: [2.42, 3.3, -1, 0], at: [1.95, 1.05, 3.3] },
   fireH: 5, coldC: 8, hungry: 72, nights: 3, papers: 7
@@ -20,7 +20,10 @@ function farmHouseLog() { const X = farm2State(); return X.house || (X.house = {
 function farmLifeV(p, out = new THREE.Vector3()) { const q = farmInAt('farmhouse', p[0], p[2]); return out.set(q.x, farmLifeY() + p[1] * FARM_U, q.z); }
 function farmLifeY() { return farmBuildingMeshes.farmhouse.position.y + FARM_PORCH.top; }
 function farmLifeYaw(dx, dz) { const f = farmInFlip('farmhouse'); return Math.atan2(f * dx, f * dz); }
-async function farmLifeStand(b) { return farm2StandAt({ ...farmInAt('farmhouse', b[0], b[1]), face: farmLifeYaw(b[2], b[3]) }); }
+async function farmLifeStand(b) {   // (true only when he stands there: held up on the way he would shower before the glass)
+      const q = farmInAt('farmhouse', b[0], b[1]); if (!(await farm2StandAt({ ...q, face: farmLifeYaw(b[2], b[3]) }))) return false;
+      const ok = await farmUntil(() => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) < 0.3, 1500); if (!ok) console.warn('farmhouse: he does not get to', b[0], b[1]); return ok;
+    }
 function farmLifeHere() { return Boolean(farmSite()) && farmHouseOpen() && farmInSite(state.botPos.x, state.botPos.z, 2) && farmFastK() === 1; }
 // A thing of the rooms' file (tool__...), at real size
 function farmLifePiece(name) {
@@ -305,7 +308,8 @@ function farmHouseLifeFrame(now, dt, H, shell) {
 function farmLifeShowerFrame(now, dt, H) {
       const L = farmLife, S = FARM_LIFE.shower, D = S.door, U = FARM_U, foot = 0.25 + FARM_HOUSE.up * U;
       if (!L.door || L.door.parent !== H.group) { L.door = farmLifePiece('showerdoor'); if (!L.door) return; delete L.door.userData.solidPass; L.door.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = o.userData.fcamKeep = true; } }); H.group.add(L.door); }
-      L.doorK = Math.max(0, Math.min(1, L.doorK + Math.sign(L.doorTo - L.doorK) * Math.min(Math.abs(L.doorTo - L.doorK), dt / 1.4))); L.door.position.set(D.x * U, foot, farmLifeDoorAt(L.doorK) * U);
+      L.doorK = Math.max(0, Math.min(1, L.doorK + Math.sign(L.doorTo - L.doorK) * Math.min(Math.abs(L.doorTo - L.doorK), dt / 1.4))); const z = farmLifeDoorAt(L.doorK) * U;
+      if (L.door.position.z !== z) { L.door.position.set(D.x * U, foot, z); L.door.updateWorldMatrix(true, true); if (typeof solidLookAll === 'function') L.door.traverse(o => { if (o.isMesh && solid.recs.has(o)) solidLookAll(o); }); }   // (his body is told at once, as with the front door)
       if (!L.spray) { if (L.drops) L.drops.visible = false; return; }
       const n = 110; if (!L.drops) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3)); L.drops = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xdcecf2, transparent: true, opacity: 0.5 })); L.drops.name = 'farmHouse:shower'; L.drops.frustumCulled = false; L.drops.userData.solidPass = 'water'; }
       if (L.drops.parent !== H.group) H.group.add(L.drops); L.drops.visible = true; const P = L.drops.geometry.attributes.position, a = P.array, h = S.head;

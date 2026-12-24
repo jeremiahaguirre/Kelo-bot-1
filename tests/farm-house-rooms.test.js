@@ -32,3 +32,9 @@ test('every piece of the rooms\' file lies in the room its name says (the thickn
 test('his body meets the whole of a shape that says so (js/solid.js), the camera only what is drawn', () => {
   assert.match(fs.readFileSync(path.join(__dirname, '../js/solid.js'), 'utf8'), /range = r\.geo\.userData\.solidWhole \? SOLID_WHOLE : r\.geo\.drawRange/); assert.match(src, /geo\.userData\.solidWhole = true; if \(fit\) geo\.userData\.surfaceUV = fit;/);
 });
+test('at night only the windows of the room he is in are lit, none while he sleeps; every ground floor pane has its room', () => {
+  const fns = new Function(cut('const FARM_HOUSE =', 'const farmHouse =') + 'const farmHouse = { lit: { image: { data: new Uint8Array(32) } }, litRoom: -2 };' + cut('function farmHousePaneRoom(', '// Every colour of a surface') + 'function farmHouseRoom(x, z) { return FARM_HOUSE.rooms.find(r => x >= r[1] && x < r[2] && z >= r[3] && z < r[4]) || null; } return { farmHousePaneRoom, farmHouseLit, farmHouse };')();
+  assert.equal(fns.farmHousePaneRoom(-6.5, 1.5, 2), 1); assert.equal(fns.farmHousePaneRoom(4, 1.5, 5.02), 5); assert.equal(fns.farmHousePaneRoom(4, 4.2, 5.02), 7);
+  fns.farmHouseLit(1); assert.deepEqual([...fns.farmHouse.lit.image.data].filter((v, i) => i % 4 === 0), [0, 255, 0, 0, 0, 0, 0, 0]); fns.farmHouseLit(-1); assert.ok(fns.farmHouse.lit.image.data.every(v => v === 0));
+  assert.match(src, /farmHouseLit\(heIn && !state\.isSleeping \? /);
+});

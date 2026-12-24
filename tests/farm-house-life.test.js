@@ -23,4 +23,5 @@ test('when: a shower after dirty work, the papers once a week, a rest when he is
   assert.equal(run({ deskDay: 18 }, 90), ''); assert.equal(run({ deskDay: 13 }, 90), 'house:desk'); assert.equal(run({}, 90), 'house:desk'); assert.equal(run({ deskDay: 18, dirty: 2 }, 90), 'house:shower'); assert.equal(run({ deskDay: 18, dirty: 5, showerDay: 20 }, 90), '');
   assert.equal(run({ deskDay: 18 }, 40), 'house:rest'); assert.equal(run({ deskDay: 18 }, 40, true), ''); assert.equal(run({ deskDay: 18, restDay: 20 }, 40), '');
 });
-test('he walks the last step to where he works, he is not set there (js/farm2year.js farm2StandAt)', () => assert.match(read('js/farm2year.js'), /farmUntil\(\(\) => off\(\) <= 0\.15, 3000\)\) && !\(await keloGoTo\(q\)\)/));
+test('he walks the last step to where he works, he is not set there (js/farm2year.js farm2StandAt)', () => assert.match(read('js/farm2year.js'), /farmUntil\(\(\) => off\(\) <= 0\.2, 3000\)\) && !\(await keloGoTo\(q\)\)/));
+test('the rooms joined to one shape are round him, he is not stuck in them (js/solid.js)', () => assert.match(read('js/solid.js'), /!r\.round && !r\.geo\.userData\.solidWhole && r\.b\[0\] <= x/));

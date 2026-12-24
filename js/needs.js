@@ -234,7 +234,7 @@ async function eatSomething(originLabel = 'Hungry') {
       }
     }
 
-// Sleep in his bed until rested. home: another bed that is his (js/farm.js, the farmhouse): { go, place, asleep, woke, says }
+// Sleep in his bed until rested. home: another bed that is his, should he ever have one: { go, place, asleep, woke, says }
 async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isSleeping = true;

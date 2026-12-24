@@ -129,9 +129,11 @@ cyl('girth_gear', 0.9, 0.12, (1.9, 0, 0), dark, 'x', spin, 28)
 cyl('mixing_shell', 1.02, 4.4, (-1.2, 0, 0), orange, 'x', dr, 28)
 for x in (-3.95, 3.0):
     for dz in (-0.6, 0.6):
-        cyl('trunnion', 0.25, 0.3, (x, -1.05, dz), galv, 'x', dr, 14)
-    box('trunnion_frame', (0.5, 0.6, 1.8), (x, -1.4, 0), dark, dr)
+        cyl('trunnion', 0.25, 0.3, (x, -0.935, dz), galv, 'x', dr, 14)          # (the riding ring rolls on them)
+    box('trunnion_frame', (0.5, 0.8, 2.3), (x, -1.5, 0), dark, dr)               # (over both chassis beams)
 box('drive_motor', (0.8, 0.6, 0.7), (1.9, -1.1, 1.0), grey, dr)
+box('drive_stand', (0.6, 0.5, 0.5), (1.9, -1.55, 1.1), dark, dr)
+cyl('drive_pinion', 0.16, 0.14, (1.9, -0.80, 0.69), galv, 'x', dr, 14)          # (in the girth gear)
 mark('drum', DX, 0.0, CZ + 2.3, 'work: the drum (riding rings, trunnions, flights)')
 # the feed and exhaust breeching at the west end, the discharge chute to the slat boot
 bc = piece('breeching', 'Feed and exhaust breeching (aggregate in, exhaust out to the baghouse)')
@@ -182,6 +184,10 @@ mark('baghouse', foot[0] - 0.8, 0.0, foot[2] - 0.4, 'work: the baghouse (ladder 
 fs = piece('fan_stack', 'Exhaust fan and stack', 'round')
 cyl('fan_housing', 0.95, 0.9, (8.5, 1.3, -20.3), grey, 'z', fs, 22)
 box('fan_motor', (0.9, 0.7, 0.7), (8.5, 0.6, -19.1), dark, fs)
+box('fan_skid', (1.3, 0.26, 1.9), (8.5, 0.13, -19.75), dark, fs)
+box('fan_foot', (1.2, 0.3, 0.7), (8.5, 0.39, -20.3), dark, fs)
+box('fan_belt_guard', (0.4, 1.1, 0.12), (8.5, 0.95, -19.5), yellow, fs)
+cyl('fan_shaft', 0.06, 0.45, (8.5, 1.3, -19.7), galv, 'z', fs, 10)
 beam('fan_duct', (HX1, 5.0, -20.3), (8.5, 2.2, -20.3), 0.8, 0.8, grey, fs)
 cyl('stack', 0.45, 10.6, (9.6, 6.9, -20.6), galv, 'y', fs, 18)
 beam('stack_duct', (8.9, 1.6, -20.3), (9.6, 1.9, -20.6), 0.7, 0.7, grey, fs)
@@ -201,11 +207,11 @@ for i, (key, lab, fm) in enumerate(fills):
             box('bin_wall', (0.08, h, d), (xc + s * w / 2, y, BZC), orange, b)
     frustum('bin_extension', (BIN_W + 0.4, BIN_D + 0.5), (BIN_W, BIN_D), 0.5, (xc, BIN_H - 0.25, BZC), orange, node('coldbin%d_ext' % (i + 1), (0, 0, 0), b), open_top=True, open_bottom=True)
     for (dx, dz) in ((-1.35, -1.4), (1.35, -1.4), (-1.35, 1.4), (1.35, 1.4)):
-        box('bin_leg', (0.2, 1.4, 0.2), (xc + dx, 0.7, BZC + dz), dark, b)
+        box('bin_leg', (0.2, 2.45, 0.2), (xc + dx, 1.225, BZC + dz), dark, b)   # (up to the walls: they ended in the air beside the hopper)
     f = node('fill_%s_%d' % (key, i + 1), (xc, 3.2, BZC), b, lab)
     f['fillDrop'] = 1.6
     f['nofar'] = 1
-    frustum('heap', (0.6, 0.6), (BIN_W - 0.2, BIN_D - 0.2), 0.6, (0, 0, 0), fm, f)
+    frustum('heap', (0.6, 0.6), (BIN_W - 0.08, BIN_D - 0.08), 0.6, (0, 0, 0), fm, f)
 fd = piece('feeders', 'Cold feed: feeder belts and the collecting conveyor')
 for i in range(4):
     xc = -22.6 + BIN_W * (i + 0.5)
@@ -241,7 +247,7 @@ box('cab_door', (0.9, 2.0, 0.05), (KX + 0.5, DECK + 0.1 + 1.0, KZ + KD / 2 + 0.0
 stair('cab_steps', KX + 0.5, KZ + KD / 2 + 1.3, KZ + KD / 2 + 0.1, 0.0, DECK, 0.9, galv, cc)
 box('cab_support', (KW, DECK - 0.1, 0.2), (KX, (DECK - 0.1) / 2, KZ + KD / 2 - 0.2), dark, cc)
 for i, (m, nm) in enumerate(((green, 'beacon_green'), (amber, 'beacon_amber'))):
-    bnode = node(nm, (KX - 0.6 + i * 0.6, DECK + KH + 0.45, KZ), cc, 'Running light' if i == 0 else 'Service light (baghouse bags or burner)')
+    bnode = node(nm, (KX - 0.6 + i * 0.6, DECK + KH + 0.34, KZ), cc, 'Running light' if i == 0 else 'Service light (baghouse bags or burner)')
     cyl('beacon', 0.12, 0.25, (0, 0, 0), m, 'y', bnode, 12)
 # (in the middle between the steps and the tank: closer to either he found no way out again)
 # (he works the plant from the panel at the foot of the steps: from there he looks to the silo and the lane)
@@ -258,6 +264,8 @@ for x in (TX0 + 0.05, TX0 + TANK_L - 1.47 - 0.05):
     cyl('tank_head', TR + 0.02, 0.1, (x, TANK_H - TR, TZ), orange, 'x', tk, 28)
 for z in (TZ - 1.0, TZ + 1.0):
     box('tank_beam', (TANK_L - 0.4, 0.35, 0.22), (TX0 + TANK_L / 2, 0.9, z), dark, tk)
+for x in (TX0 + 1.2, TX0 + 4.6, TX0 + 8.0, TX0 + 11.4, TX0 + 14.4):   # (the barrel lies in its saddles)
+    box('tank_saddle', (0.25, 0.4, 2.2), (x, 1.2, TZ), dark, tk)
 for x in (TX0 + TANK_L - 4.2, TX0 + TANK_L - 3.0):
     box('axle', (0.12, 0.12, 2.9), (x, 0.5, TZ), dark, tk)
     for dz in (-1.4, -1.0, 1.0, 1.4):
@@ -273,8 +281,9 @@ box('heater_box', (1.47, 2.4, TANK_W - 0.3), (TX0 + TANK_L - 0.735, 2.3, TZ), gr
 cyl('flue', 0.15, 1.0, (TX0 + TANK_L - 0.7, TANK_H - 0.5, TZ), galv, 'y', ht, 10)
 mark('heater_flue', TX0 + TANK_L - 0.7, TANK_H + 0.1, TZ, 'fx: the heater\'s exhaust')
 mark('heater', TX0 + TANK_L - 0.7, 0.0, TZ - TANK_W / 2 - 1.0, 'work: the hot-oil heater and the tank\'s valves')
-detail(rod('ac_line', (TX0 + 0.5, 1.2, TZ - 1.2), (2.4, 1.2, -14.0), 0.05, galv, None, 8),
-       rod('ac_line', (2.4, 1.2, -14.0), (2.4, 2.2, CZ + 0.9), 0.05, galv, None, 8))
+detail(rod('ac_line', (TX0 + 0.5, 1.7, TZ - 1.2), (TX0 + 0.5, 1.2, TZ - 1.2), 0.05, galv, None, 8),
+       rod('ac_line', (TX0 + 0.5, 1.2, TZ - 1.2), (2.4, 1.2, -14.0), 0.05, galv, None, 8),
+       rod('ac_line', (2.4, 1.2, -14.0), (2.4, 2.4, CZ + 0.85), 0.05, galv, None, 8))
 
 finish('asphalt', {
     'source': 'Astec Vantage (V140) brochure 2021 / product page; tank size from Hy-Way CTT-30 (est.); est. where noted',

@@ -114,7 +114,7 @@ const REAL_DIMENSIONS = {
   'items/snow-globe.glb': [0.11, 0.098, 0.098],
   'items/beach-ball.glb': [0.4, 0.4, 0.4],
   'items/cooler.glb': [0.46, 0.32, 0.31],
-  'items/beach-umbrella.glb': [2.0, 1.78, 1.78],
+  'items/beach-umbrella.glb': [2.0, 1.78, 1.78], 'items/rolled-beach-umbrella.glb': [1.066, 0.138, 0.107], 'items/ice-auger.glb': [1.2, 0.231, 0.15], 'items/mirror-sunglasses.glb': [0.148, 0.146, 0.052],
   'items/sand-bucket.glb': [0.26, 0.18, 0.18],
   'items/postcards.glb': [0.19, 0.156, 0.004],
   'items/surf-wax.glb': [0.09, 0.09, 0.026],
@@ -187,6 +187,7 @@ const REAL_DIMENSIONS = {
   'items/welding-gloves.glb': [0.298, 0.249, 0.03],
   'items/tig-torch.glb': [0.202, 0.092, 0.028],
   'items/soft-pretzel.glb': [0.155, 0.121, 0.037],
+  'items/fish-tacos.glb': [0.2, 0.13, 0.075],
   'items/steel-railing.glb': [1.5, 1.07, 0.1],
   'items/timber-piling.glb': [3.0, 0.203, 0.203],
   'items/grade-stakes.glb': [0.621, 0.2, 0.165],
@@ -292,6 +293,10 @@ describe('real models: names', () => {
     'items/soft-pretzel.glb': {
       yes: ['Pretzel', 'Salted pretzel'],
       no: ['Pretzel sticks', 'A bag of pretzels']
+    },
+    'items/fish-tacos.glb': {
+      yes: ['fish tacos', 'A taco'],
+      no: ['A fish', 'A packet of taco seasoning']
     },
     'items/steel-railing.glb': {
       yes: ['7 steel railing sections (1.5 m)', '22 steel railing sections (1.5 m)'],
@@ -442,8 +447,11 @@ describe('real models: names', () => {
       yes: ['Little cooler', 'A picnic cooler', 'An ice chest', 'A cool box'],
       no: ['A water cooler', 'A wine cooler', 'A commercial cooler cabinet', 'An air cooler', 'A CPU cooler']
     },
+    'items/rolled-beach-umbrella.glb': { yes: ['Striped beach umbrella'], no: ['A beach umbrella', 'A patio umbrella'] },
+    'items/ice-auger.glb': { yes: ['A hand ice auger', 'An ice auger'], no: ['A soil auger', 'An auger bit', 'A drill'] },
+    'items/mirror-sunglasses.glb': { yes: ['Mirrored sunglasses'], no: ['Gold-rim sunglasses', 'A mirror'] },
     'items/beach-umbrella.glb': {
-      yes: ['Striped beach umbrella', 'A patio umbrella', 'A parasol'],
+      yes: ['A beach umbrella', 'A patio umbrella', 'A parasol'],
       no: ['A cocktail umbrella', 'An umbrella stand', 'A rain umbrella']
     },
     'items/sand-bucket.glb': {
@@ -582,6 +590,11 @@ describe('real models: names', () => {
     assert.equal(split('climbing rope and carabiners'), null);
     assert.deepEqual(split('a claw hammer and a hand saw'), ['a claw hammer', 'a hand saw']);
     assert.deepEqual(split('a climbing rope and a hand saw'), ['a climbing rope', 'a hand saw']);
+  });
+  it('a farm machine is one thing by the name it is ordered by ("... a 20 ft box and roll tarp" was a small truck beside a tarp)', () => {
+    const { createGameContext, runInCtx } = require('./harness');
+    const ctx = createGameContext(['js/items3d.js', 'js/itemmodels.js', 'js/softitems.js', 'js/realmodels.js', 'js/farmdata.js', 'js/farmmodels.js']);
+    assert.deepEqual(JSON.parse(runInCtx(ctx, `JSON.stringify(['tractor', 'bigtractor', 'combine', 'truck'].filter(k => splitItemList(FARM_MACHINES[k].ask)))`)), []);
   });
   it('the quarry machines (vehicles branch) pick up no item model', () => {
     for (const n of ['A mobile jaw crusher', 'A vibrating screen plant with stackers', 'Mobile jaw crusher', 'Crusher', 'Crushed ice'])

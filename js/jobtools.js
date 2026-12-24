@@ -73,7 +73,8 @@ function jobRiderSettle(l) {
 
 // js/kelo-handoff.js: something was just set down. True: it is a job's tool and lies there now.
 function jobToolSetDown(obj) {
-      if (!obj.userData.jobTool) return false;
+      // (and what he made in the Workshop and had to put down on the way home, js/realplaces.js)
+      if (!obj.userData.jobTool && !(obj.userData.madeItem && !(typeof indoorTrip !== 'undefined' && indoorTrip.active))) return false;
       jobLaid.push({ name: obj.userData.itemName, obj });
       for (const r of jobRiders(obj)) {
         scene.attach(r);

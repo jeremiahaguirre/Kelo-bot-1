@@ -472,6 +472,7 @@ function* laBuildWorldSteps() {
       yield;
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
+      try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
       // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
       // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
       // afternoon or a storm lights them too; his clock only where the sky state is missing
@@ -490,6 +491,64 @@ function* laBuildWorldSteps() {
         (W.nightMats || []).forEach(n => { n.mat[n.prop || 'emissiveIntensity'] = n.on * night + (n.day || 0) * (1 - night); });
       });
       return W;
+    }
+
+// What is joined over half the town (the pier's rails, the hedges on the boulevard, the studio's walls) is wider than js/solid.js takes a thing
+// (SOLID.WIDE): 84 shapes were in nobody's way (BUG-421). Their faces once more in pieces of LA_SOLID_TILE, never drawn (solidKept: there all the same)
+const LA_SOLID_TILE = 48, LA_SOLID_GROUND = /^la-ground/;
+function* laSolidPieces(W) {
+      W.group.updateMatrixWorld(true);
+      const box = new THREE.Box3(), wide = [], m = new THREE.Matrix4(), T = LA_SOLID_TILE, sets = new Map(), seen = new Map();
+      W.group.traverse(o => {
+        if (!o.isMesh || o.isInstancedMesh || LA_SOLID_GROUND.test(o.name) || !o.geometry || typeof solidThing !== 'function' || !solidThing(o)) return;
+        const g = o.geometry;
+        if (!g.boundingBox) g.computeBoundingBox();
+        box.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+        if (Math.max(box.max.x - box.min.x, box.max.z - box.min.z) > SOLID.WIDE && !(/Plane|Circle|Shape/.test(g.type) || o.userData.solidWide)) wide.push(o);
+      });
+      let n = 0;
+      const put = (part, mat, t) => {   // (cut in two at its longest side until it fits)
+        const x = [t[0], t[3], t[6]], z = [t[2], t[5], t[8]], w = Math.max(Math.max(...x) - Math.min(...x), Math.max(...z) - Math.min(...z));
+        if (w > T) {
+          let a = 0, far = -1;
+          for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, d = Math.hypot(t[i * 3] - t[j * 3], t[i * 3 + 1] - t[j * 3 + 1], t[i * 3 + 2] - t[j * 3 + 2]); if (d > far) { far = d; a = i; } }
+          const P = i => t.slice(i * 3, i * 3 + 3), A = P(a), B = P((a + 1) % 3), C = P((a + 2) % 3), M = A.map((v, i) => (v + B[i]) / 2);
+          put(part, mat, [...A, ...M, ...C]); put(part, mat, [...M, ...B, ...C]); return;
+        }
+        const cx = (x[0] + x[1] + x[2]) / 3, cz = (z[0] + z[1] + z[2]) / 3, lo = Math.min(t[1], t[4], t[7]), hi = Math.max(t[1], t[4], t[7]);
+        // (paving, and the trees' crowns over his head, are left out. Every face of a square metre is asked about the same ground)
+        const gk = Math.round(cx / 2) * 10007 + Math.round(cz / 2); let y = seen.get(gk);
+        if (y === undefined) seen.set(gk, y = laGroundLocal(cx, cz));
+        if ((hi < y + 0.3 && lo > y - 1) || (part.name === 'la-trees' && lo > y + 2.4)) return;
+        const k = part.id + ':' + Math.floor(cx / T) + ':' + Math.floor(cz / T);
+        let S = sets.get(k); if (!S) sets.set(k, S = { part, mat, p: [] });
+        for (const v of t) S.p.push(v);
+      };
+      const inv = new THREE.Matrix4().copy(W.group.matrixWorld).invert(), v = new THREE.Vector3();
+      for (const o of wide) {
+        let part = o; while (part.parent && part.parent !== W.group) part = part.parent;
+        if (part === o) part = W.group;
+        const pos = o.geometry.attributes.position, ix = o.geometry.index, all = ix ? ix.count : pos.count;
+        m.multiplyMatrices(inv, o.matrixWorld);
+        for (let i = 0; i + 2 < all; i += 3) {
+          const t = [];
+          for (let j = 0; j < 3; j++) { v.fromBufferAttribute(pos, ix ? ix.getX(i + j) : i + j).applyMatrix4(m); t.push(v.x, v.y, v.z); }
+          put(part, o.material, t);
+          if (++n % 1500 === 0) yield;
+        }
+      }
+      W.solidPieces = [];
+      for (const S of sets.values()) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(S.p), 3));
+        g.computeBoundingBox(); g.computeBoundingSphere();
+        const q = new THREE.Mesh(g, S.mat);
+        q.name = 'la-solid'; q.visible = false; q.userData = { solidKept: true, laKeep: true, noShadow: true, keloStandIn: true };   // (keloStandIn: not in the follow view's lists, js/explore.js)
+        if (S.part !== W.group) q.applyMatrix4(m.copy(S.part.matrixWorld).invert().multiply(W.group.matrixWorld));
+        q.updateMatrix(); q.matrixAutoUpdate = false;
+        S.part.add(q); W.solidPieces.push(q);
+      }
+      W.solidWideCount = wide.length;
     }
 
 function laWorldDispose(W) { laRunAll(laWorldDisposeSteps(W)); }

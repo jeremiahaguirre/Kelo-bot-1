@@ -521,6 +521,7 @@ function reparkOldVehicles() {
         // yard, on its through road, came back at its bay and the screen plant chained on it at a yard slot)
         if ((v.kind === 'lowloader' && v.load) || state.vehicles.some(r => r && r.kind === 'lowloader' && r.load === v.id)) return;
         if ((v.llHaul && (v.llHaul.onLowloader || v.llHaul.loadingOnto)) || (v.broken && (v.broken.onLowloader || v.broken.loadingOnto))) return;
+        if (typeof planeOnItsWay === 'function' && planeOnItsWay(v)) return;   // (his airplane's trip goes on from where they stand, js/planehaul.js)
         const water = type.mode === 'water';
         // (also anything left where a town building now stands, or on the balloon field's old spot)
         // (a boat by the dock from a save made before the berths moved out, its stern inside the dock: out to a berth)
@@ -646,7 +647,7 @@ function updateVehicles(t) {
       const seat = stand ? (m.userData.deck || m.userData.seat) : m.userData.seat;
       const drop = stand ? 0 : keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
       const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
-      const pitch = rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
+      const flies = m.userData.flight, pitch = flies ? flies.shownPitch || 0 : rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
       if (seat) {
         const a = m.rotation.y + houseYaw;
         const pitchLift = Math.sin(pitch) * seat.x;
@@ -667,7 +668,7 @@ function updateVehicles(t) {
         keloGroup.position.z += Math.cos(a) * lean;
       }
       keloGroup.rotation.order = 'YXZ';
-      keloGroup.rotation.set(stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
+      keloGroup.rotation.set(flies ? -pitch : stand ? pitch * 0.45 : pitch * 0.65, state.botRotY + houseYaw, bank);
       // (rotors and propellers spool up and down in vehicleRideFrame)
       if (typeof vehicleRideFrame !== 'function') {
         if (m.userData.rotor) m.userData.rotor.rotation.y = t * 14;
@@ -962,6 +963,8 @@ if (vehicleKeloPoseBase) {
       return vehicleKeloPoseBase(t);
     };
 }
+// How brightly a lamp on a vehicle glows, drawn or from its Blender file (the lens that is seen, whichever it is)
+function vehGlow(o, much) { if (!o) return; if (o.isMesh && o.material && o.material.emissive) o.material.emissiveIntensity = much; o.children.forEach(c => vehGlow(c, much)); }
 // The front wheels (and the wheel he holds, 5x) turn at a hand's pace: the steering speeds up and slows down
 // (VEH_STEER_ACC) up to VEH_STEER_RATE, and eases onto the angle it wants. The wanted angle jumps (a reverse leg flips
 // its sign; stopping drops it to 0) and an easing toward it started the wheel at full speed in one frame (his grip
@@ -1016,17 +1019,11 @@ function vehicleRideFrame(now) {
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;
-          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? 1.15 : 0, 10, dt);
-          if (m.userData.taillight && m.userData.taillight.material) {
-            m.userData.taillight.material.emissiveIntensity = riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15);
-          }
-          if (m.userData.headlight && m.userData.headlight.material) {
-            m.userData.headlight.material.emissiveIntensity = riding ? (isDark ? 2.4 : 1.0) : 0.1;
-          }
-          if (m.userData.deckLeds) {
-            const ledI = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);
-            m.userData.deckLeds.forEach(l => { if (l.material) l.material.emissiveIntensity = ledI; });
-          }
+          if (m.userData.kickstand) m.userData.kickstand.rotation.z = dampTo(m.userData.kickstand.rotation.z || 0, riding ? -1.15 : 0, 10, dt);
+          vehGlow(m.userData.taillight, riding ? (rs.acc < -0.5 ? 2.2 : 0.9) : (v.plugged ? 0.35 : 0.15));
+          vehGlow(m.userData.headlight, riding ? (isDark ? 2.4 : 1.0) : 0.1);
+          const led = riding ? 1.1 : (v.plugged ? 0.45 + 0.35 * Math.sin(t * 3) : 0.15);
+          vehGlow(m.userData.ledL, led); vehGlow(m.userData.ledR, led);
         }
         if (mode === 'land' || mode === 'snow') {
           // Pitch with the ground under the axles, plus a little squat and dive
@@ -1121,13 +1118,13 @@ function vehicleRideFrame(now) {
             }
             if (!rs.wakeRings && riding && moving) {
               if (!_wakeRingGeo) _wakeRingGeo = new THREE.RingGeometry(0.28, 0.36, 20);
-              rs.wakeRings = Array.from({ length: 4 }, () => {
+              rs.wakeRings = Array.from({ length: 7 }, () => {   // (enough that one is never taken again before it has faded: with four they jumped)
                 const ring = new THREE.Mesh(
                   _wakeRingGeo,
                   new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })
                 );
                 ring.rotation.x = -Math.PI / 2;
-                ring.visible = false;
+                ring.visible = false; ring.userData.popOk = 'a ring behind the boat, drawn faint to nothing at both ends';
                 ring.userData.solidPass = true;   // (a ripple on the water is no thing: his own oars' rings held the boat, BUG-382)
                 scene.add(ring);
                 return { mesh: ring, age: 0, maxAge: 1.4, active: false };
@@ -1153,7 +1150,7 @@ function vehicleRideFrame(now) {
                 const k = r.age / r.maxAge;
                 r.mesh.visible = true;
                 r.mesh.scale.setScalar(1 + k * 2.2);
-                r.mesh.material.opacity = 0.28 * (1 - k);
+                r.mesh.material.opacity = 0.28 * Math.min(1, k * 6) * (1 - k);   // (it comes up out of the water, not all at once)
               }
             }
           }
@@ -1187,12 +1184,12 @@ function vehicleRideFrame(now) {
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {
-          const want = riding && (mode === 'air' || u.prop) ? 1 : 0;
+          const want = riding && (mode === 'air' || u.prop) ? (u.fixedWing && typeof planeThrottle === 'function' ? planeThrottle(u) : 1) : 0;
           rs.rotor = dampTo(rs.rotor, want, want > rs.rotor ? 0.9 : 0.35, dt);
           if (rs.rotor < 0.002) rs.rotor = 0;
           if (u.rotor) u.rotor.rotation.y += rs.rotor * 14 * dt;
           if (u.tailRotor) u.tailRotor.rotation.z += rs.rotor * 20 * dt;
-          if (u.prop) u.prop.rotation.x += rs.rotor * 54 * dt;
+          if (u.prop) { u.prop.rotation.x += rs.rotor * 54 * dt; if (u.fixedWing && typeof planePropLook === 'function') planePropLook(u, rs.rotor, dt); }
           // Realistic rotor downwash / runway prop-wash when low to the ground or lake
           if (riding && rs.rotor > 0.45 && (u.alt || 0) < 6.5) {
             rs.washTimer = (rs.washTimer || 0) + dt;
@@ -1223,11 +1220,7 @@ function airAltitude(m, v, t) {
       const want = u.landing ? 0 : (balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter);
       const rate = balloon ? 1.6 : 3.2; // units per second
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
-      // The burner flares while the balloon climbs, and idles once it is up
-      if (u.flame) {
-        const roar = u.alt < want - 0.2 ? 2.4 : u.alt > 0.5 ? 1.2 : 0.6;
-        u.flame.scale.set(1, roar + Math.sin(t * 23) * 0.25 * roar, 1);
-      }
+      if (u.flame) balloonFlameTick(u, want, t);
       const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
       return (u.lift ?? 1) * (shown + bob);
     }
@@ -1972,6 +1965,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       await vehWaitClimbedOut();
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
+      if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
+        state.moodTitle = 'Unplugging the e-scooter';
+        renderAllUI();
+        if (!(await scooterCableTo(v, false))) return keloCantReach(v);
+        if (state.riding) return false;
+      }
       if (type.kind === 'scooter' && !seated && !state.riding && typeof scooterRollOut === 'function' && Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) < 0.4) {
         state.moodTitle = 'Walking to the e-scooter';   // (it is wheeled off once he stands by it: js/escooter.js)
         renderAllUI();
@@ -2257,6 +2256,8 @@ async function scooterRideHome(v, label) {
       const near = p => Math.hypot(v.x - p.x, v.z - p.z) <= 6;
       if (Math.hypot(v.x - SCOOTER_DOCK.x, v.z - SCOOTER_DOCK.z) > 4) for (const e of [0, 2.5, -2.5]) { await driveVehicle(v, { x: behind.x + e, z: behind.z }, label); if (near(behind) || state.riding || v.broken) break; }
       if (!near(behind) || !(await keloWalkUpTo(v)) || !(await scooterWheelIn(v))) return false;
+      // (and its cable in by hand, js/escooter.js)
+      if (typeof scooterCableTo === 'function') { state.moodTitle = 'Plugging the e-scooter in'; if (!(await scooterCableTo(v, true))) return false; }
       v.plugged = true;
       scooterDockShow(v);
       renderVehicles3D();
@@ -2324,7 +2325,9 @@ async function travelTo(target, label) {
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
         && (v.kind !== 'scooter' || typeof scooterRangeOk !== 'function' || scooterRangeOk(v, target)); // charge for there and back to the dock
-      const kinds = dist > 14 ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
+      // (both arms full of something big: on foot, a printer is not carried on a scooter)
+      const full = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.onFoot;
+      const kinds = dist > 14 && !full ? ['scooter', 'air', 'bike', ...(typeof inSnow === 'function' && inSnow(target) ? ['snowmobile'] : [])] : [];
       let ride = null;
       // its terrain all the way (js/trips.js)
       // (no aircraft that stands further off than where he is going: he walked 110 u to the helicopter to throw an umbrella away 47 u from him)

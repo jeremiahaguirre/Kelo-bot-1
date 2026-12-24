@@ -14,74 +14,80 @@
 # Sides as every cab: the driver's left is -z (he faces +x, the bow), his right +z.
 # Anchors: seat (Kelo's origin seated: the drawn userData.seat), mark_hpoint over the stern seat, mark_eye,
 # mark_foot_L/R on the floor ahead of him, mark_step_1 where he steps in, mark_seat_bow on the bow seat.
+# What it is made of (looks: look.py, est. from the maker's pictures): the moulded hull with its rounded stems, vinyl gunwales with
+# their inner lip and screws, end decks with a carrying handle under them, two seats of webbing woven on an ash frame that hangs on bolts, the
+# carved carrying yoke and a thwart; the paddle with its pear grip, tapering shaft and a blade with a spine.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from boatkit import *
-from vkit import _obj
+from look import *
+import boatkit as bk
 
 U = 1.6
-D = js_dim('CANOE_DIM')
+D = bk.js_dim('CANOE_DIM')
+body = begin()
+colour('hull_green', 0x2f6b3a, 0, .5); colour('hull_inside', 0x3d7a48, 0, .7); colour('gunwale_vinyl', 0x1f2937, 0, .6); colour('seat_web', 0x111827, 0, .8); colour('thwart', 0xb98d58, 0, .55); colour('paddle_wood', 0xc8a06a, 0, .5); colour('floor', 0x3d7a48, 0, .8)
+RK, DP, K, L2 = .17, 2.2, D['keel'], D['len']/2
+P = lambda t, g, i=0: boat_point(bk, D, t, g, i, RK, DP)
+sheer = lambda x: (lambda st: (K + st[2], st[1]))(bk.station(D, x/L2))
 
-reset()
-hull_out = mat('hull_green', 0x2f6b3a, rough=0.5)
-hull_in = mat('hull_inside', 0x3d7a48, rough=0.7)
-for m in (hull_out, hull_in):
-    m.use_backface_culling = True
-vinyl = mat('gunwale_vinyl', 0x1f2937, rough=0.6)
-web = mat('seat_web', 0x111827, rough=0.8)
-wood = mat('paddle_wood', 0xc8a06a, rough=0.6)
-body = empty('body')
-floorm = mat('floor', 0x3d7a48, rough=0.8)
-
-skin(D, 'hull', hull_out, body, 0.0, False)
-skin(D, 'hull_inner', hull_in, body, 0.006, True)
-hull_floor(D, floorm, body)
+boat_skin(bk, D, 'hull_green', 0, False, RK, DP); boat_skin(bk, D, 'hull_inside', .006, True, RK, DP, 32, 14)
+# the floor over the water line, drawn in at the stems as the hull is, with the grooves of its foam core
+side = [(x, w*(1 - .5*max(0, abs(x)/L2 - .55)/.45)) for x, w in bk.floor_outline(D) if abs(x) < L2 - .36]
+loft([[(x, D['floorY'] + h, z) for x, z in [(x, w) for x, w in side] + [(x, -w) for x, w in reversed(side)]] for h in (-.01, 0)], 'floor')
+for z in (-.18, -.06, .06, .18): flat([(-1.25, D['floorY']+.0008, z-.004), (-1.25, D['floorY']+.0008, z+.004), (1.1, D['floorY']+.0008, z+.004), (1.1, D['floorY']+.0008, z-.004)], 'hull_green')
+# --- The gunwales: a rounded rail over the edge, its inner lip, screws
 for s in (1, -1):
-    tube('gunwale%d' % s, gunwale_pts(D, s), 0.018, vinyl, body, 6)
-
-# two web seats hung under the gunwales (frame 0.26 m fore and aft, 90 % of the beam there), the centre yoke, grab handles
-for nm, x in (('seat_stern', D['seatX']), ('seat_bow', D['bowSeatX'])):
-    _, w, _, _ = station(D, 2 * x / D['len'])
-    box(nm, (0.26, 0.04, 2 * w * 0.9), (x, D['keel'] + D['seatY'] - 0.02, 0), web, body, bevel=0.01)
-    _, w, top, _ = station(D, 2 * x / D['len'])
-    for s in (1, -1):   # the hangers from the gunwales down to the seat frame
-        rod(nm + '_hanger%d' % s, (x, D['keel'] + top - 0.01, s * w * 0.88), (x, D['keel'] + D['seatY'], s * w * 0.88), 0.006, vinyl, body)
-_, w0, _, _ = station(D, 0)
-box('yoke', (0.08, 0.03, 2 * w0), (0, D['keel'] + D['depth'] - 0.01, 0), web, body, bevel=0.01)
+    pts = [Vector(P(t, 0 if s > 0 else math.pi)) for t in boat_ts(36)]; look_sweep(pts, .018, 'gunwale_vinyl', 8)
+    for x in [i*.3 - 2.1 for i in range(15)]:
+        y, w = sheer(x); cyl((x, y - .012, s*(w + .012)), (x, y - .012, s*(w + .0205)), .005, 'bit_steel', seg=6)
+# --- The end decks: a crowned plate between the gunwales, the handle through the hull under it, the skid plate on the forefoot
 for e in (1, -1):
-    box('grab%d' % e, (0.14, 0.03, 0.12), (e * (D['len'] / 2 - 0.2), D['keel'] + D['bowH'] - 0.04, 0), web, body, bevel=0.01)
+    R = []
+    for i in range(6):
+        t = e*(.90 + .099*i/5); y, w = sheer(t*L2); x = P(t, 0)[0]; R.append([(x, y + .016 + .012*math.cos(math.pi/2*u), w*u*.98) for u in (-1, -.6, 0, .6, 1)] + [(x, y + .004, w*u*.98) for u in (1, 0, -1)])
+    loft(R, 'gunwale_vinyl'); x = e*.90*L2; y, w = sheer(x)
+    rail([(x - e*.10, y - .055, -sheer(x - e*.10)[1] + .008), (x - e*.10, y - .075, -.05), (x - e*.10, y - .075, .05), (x - e*.10, y - .055, sheer(x - e*.10)[1] - .008)], .014, 'thwart', .05, 8)
+    ball(e*(L2 - .012), K + D['bowH'] + .002, 0, .024, 'gunwale_vinyl', 10)
+# --- The seats: ash rails bolted under the gunwales, webbing woven over the frame; the bow seat faces the same way
+CUSH = K + D['seatY']
+for x in (D['seatX'], D['bowSeatX']):
+    y, w = sheer(x); wi = w*.93; f = .115
+    for dx in (-f, f):
+        yy, ww = sheer(x + dx); wo = min(ww - .020, boat_wide(bk, D, x + dx, CUSH - .045) - .013); box(x+dx-.018, x+dx+.018, CUSH-.030, CUSH-.004, -wo-.006, wo+.006, 'thwart', .006)
+        for s in (1, -1): cyl((x+dx, CUSH-.036, s*wo), (x+dx, yy-.006, s*wo), .010, 'thwart', seg=8); cyl((x+dx, CUSH-.044, s*wo), (x+dx, CUSH-.034, s*wo), .010, 'bit_steel', seg=6)
+    for s in (1, -1): box(x-f, x+f, CUSH-.028, CUSH-.006, s*.20-.016, s*.20+.016, 'thwart', .004)
+    n = 7
+    for i in range(n): u = -.165 + .33*i/(n-1); box(x-f-.021, x+f+.021, CUSH-.0065-(.0035 if i % 2 else 0), CUSH-(.0035 if i % 2 else 0), u-.021, u+.021, 'seat_web', .002)
+    for i in range(5): u = x - .084 + .042*i; box(u-.017, u+.017, CUSH-.0055, CUSH-.0005, -.215, .215, 'seat_web', .002)
+# --- The yoke, carved to lie on his shoulders, and the thwart behind the bow seat
+y, w = sheer(0); w -= .012
+R = []
+for z, h, d in ((-w, .012, .035), (-w*.62, .012, .034), (-.17, .013, .055), (-.09, .012, .060), (0, .011, .038), (.09, .012, .060), (.17, .013, .055), (w*.62, .012, .034), (w, .012, .035)):
+    c = .018 * math.exp(-(abs(z)-.0)**2/.012); R.append([(sx*d - (c if sx < 0 else -c*.2)*.6, y - .020 + sy*h, z) for sx, sy in ((-1, -.5), (-.7, -1), (.7, -1), (1, -.5), (1, .5), (.7, 1), (-.7, 1), (-1, .5))])
+loft(R, 'thwart')
+for tx in (0, .78):
+    yy, ww = sheer(tx)
+    if tx: box(tx-.024, tx+.024, yy-.032, yy-.010, -ww+.010, ww-.010, 'thwart', .007)
+    for s in (1, -1): cyl((tx, yy-.03, s*(ww-.045)), (tx, yy-.004, s*(ww-.045)), .008, 'bit_steel', seg=6)
 
-# the paddle: built along its own x (the shaft, origin the T-grip), turned to the stroke by the node's rest rotation
-# (the same axes as js/gearmodels.js paddleCanoeAxes: x the shaft down to the blade, y the blade's thickness, z its width)
-d = Vector((0.2, -1, -0.6)).normalized()
-width = d.cross(Vector((1, 0, 0))).normalized()
-thick = width.cross(d).normalized()
+# --- The paddle, along its own x from the T-grip, turned to the stroke by the node's rest rotation (the axes of js/gearmodels.js paddleCanoeAxes)
+d = Vector((.2, -1, -.6)).normalized(); width = d.cross(Vector((1, 0, 0))).normalized(); thick = width.cross(d).normalized()
 m = [[d.x, thick.x, width.x], [d.y, thick.y, width.y], [d.z, thick.z, width.z]]
-ry = math.asin(max(-1.0, min(1.0, m[0][2])))          # three.js Euler XYZ from the rotation matrix
-rx, rz = math.atan2(-m[1][2], m[2][2]), math.atan2(-m[0][1], m[0][0])
-G = (D['seatX'] + 0.3, D['keel'] + D['seatY'] + 0.6, -0.1)
-paddle = empty('paddle', G, rx=rx, ry=ry, rz=rz)
-rod('shaft', (0, 0, 0), (D['paddle'] - D['blade'] + 0.02, 0, 0), 0.015, wood, paddle, 10)
-rod('tgrip', (0, 0, -0.06), (0, 0, 0.06), 0.016, wood, paddle, 8)
-box('blade', (D['blade'], 0.012, D['bladeW']), (D['paddle'] - D['blade'] / 2, 0, 0), wood, paddle)
+ry = math.asin(max(-1.0, min(1.0, m[0][2]))); rx, rz = math.atan2(-m[1][2], m[2][2]), math.atan2(-m[0][1], m[0][0])
+paddle = empty('paddle', (D['seatX'] + .3, K + D['seatY'] + .6, -.1), rx=rx, ry=ry, rz=rz)
+with on(paddle):
+    LP, BL, BW = D['paddle'], D['blade'], D['bladeW']; el = lambda x, a, b, n=8: [(x, a*math.sin(2*math.pi*k/n), b*math.cos(2*math.pi*k/n)) for k in range(n)]
+    # one piece: the grip, the neck, the oval shaft, its spine dying away down the blade
+    loft([el(-.022, .006, .030), el(-.014, .013, .056), el(.002, .015, .060), el(.020, .013, .046), el(.05, .0135, .022), el(.10, .0145, .0155), el(.45, .015, .016), el(LP-BL-.05, .0145, .0155), el(LP-BL+.10, .013, .012), el(LP-BL+.32, .008, .006), el(LP-.05, .0045, .003)], 'paddle_wood')
+    prof = [(-.02, .016), (.03, .028), (.09, .060), (.17, .088), (.26, .099), (.36, .100), (.43, .092), (.47, .072), (.492, .040), (.50, .008)]
+    prof = [(a/.5*BL, b/.1*BW/2) for a, b in prof]; e = lambda i: .0045 if i < 9 else .003
+    loft([[(LP-BL+a, 0, -b), (LP-BL+a, e(i), -b*.75), (LP-BL+a, e(i)*1.1, 0), (LP-BL+a, e(i), b*.75), (LP-BL+a, 0, b), (LP-BL+a, -e(i), b*.75), (LP-BL+a, -e(i)*1.1, 0), (LP-BL+a, -e(i), -b*.75)] for i, (a, b) in enumerate(prof)], 'paddle_wood')
 empty('mark_grip_R', (0, 0, 0), paddle)       # top hand (his right) on the T-grip
-empty('mark_grip_L', (0.5, 0, 0), paddle)     # lower hand (his left) down the shaft, on the blade's side
+empty('mark_grip_L', (.5, 0, 0), paddle)      # lower hand (his left) down the shaft, on the blade's side
 
 # Kelo seated on the stern seat (the drawn userData.seat), facing the bow
-SX, CUSHION = D['seatX'], D['keel'] + D['seatY']
-empty('seat', (SX, CUSHION - 0.3 / U, 0))
-empty('mark_hpoint', (SX, CUSHION + 0.1, 0))
-empty('mark_eye', (SX + 0.03, CUSHION + 0.1 + 0.72, 0))
-def floor_at(x, z=0.0):
-    """The floor's top, where he puts his feet."""
-    return D['floorY']
-for s, nm in ((-1, 'L'), (1, 'R')):            # his left foot on the -z side
-    empty('mark_foot_' + nm, (SX + 0.6, floor_at(SX + 0.6, s * 0.12), s * 0.12))
-empty('mark_step_1', (SX + 0.8, floor_at(SX + 0.8), 0))
-empty('mark_seat_bow', (D['bowSeatX'], CUSHION, 0))
-
-bpy.context.view_layer.update()
-join_parts()
-export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/canoe.glb')))
-if os.environ.get('RENDER_DIR'):
-    render(os.path.join(os.environ['RENDER_DIR'], 'canoe.png'), views=('front3q', 'side', 'top'))
+SX, FY = D['seatX'], D['floorY']
+empty('seat', (SX, CUSH - .3 / U, 0)); empty('mark_hpoint', (SX, CUSH + .1, 0)); empty('mark_eye', (SX + .03, CUSH + .1 + .72, 0))
+for s, nm in ((-1, 'L'), (1, 'R')): empty('mark_foot_' + nm, (SX + .6, FY, s * .12))            # his left foot on the -z side
+empty('mark_step_1', (SX + .8, FY, 0)); empty('mark_seat_bow', (D['bowSeatX'], CUSH, 0))
+finish('canoe', angle=60)

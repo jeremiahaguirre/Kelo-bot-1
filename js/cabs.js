@@ -416,6 +416,7 @@ function cabFrame(now) {
 function cabGlbInterior(m) {
       // (a finished build, the ultralight, has them deeper: as js/kelo-cab.js found them. Missed here, a second cockpit stood in its
       // own, and his hands went to that one's levers, 40 cm off the stick the whole flight)
+      if (m.userData.fixedWing && typeof keloCabOf === 'function') return Boolean(keloCabOf(m));
       const w = m.userData.keloCab ? m.userData.keloCab.model : m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
       return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
     }

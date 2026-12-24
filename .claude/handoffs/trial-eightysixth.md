@@ -24,3 +24,11 @@ fix/solid-world11, fix/farm-work8, LA, speed; trial/eightyfifth last. The shas c
 npm test whole, build:web, LA, frame time, the other field jobs, the jobs of the garage hall.
 ## Tools
 trial-eightysixth/trace-job-high.cjs: fix-farm-work7's trace-job on High (LEVEL). The welding job's key is do:makerWeldRun.
+## BUG-473 cured (Update 3 #2, 2026-12-24)
+- js/fueldepot.js fuelTowLineBeside: a stop counts only if he can walk from where he gets out to the nozzle and on to a filler the hose reaches (fuelFootWay, truck and trailer counted where they will stand) and the rig can be driven there (articRoute). Looked at again where it really stands (fuelFootWayNow), up to three places.
+- Found on the way, all in the live game too: driveVehicle sends any stop on the runway's field to z -147 (runwayKeepOff), so the chosen line was never reached; the truck, just hitched, was held by its own trailer (vsNearNow kept from before; fuelTows clears it); no line was ever looked for east of x 86 (crusher). js/vehicles.js: with towArtic the planned line itself is driven (rigFollow).
+- Played on High, one run each, 0 touches, 0 page errors: scripts/solid-check.cjs v9, v19, v20 (excavator in three places), v21 bulldozer, v22 jaw crusher, v23 grain truck on open ground.
+- Not cured: the grain truck where it first parks, in the lane between the Workshops (24.8, -29.8): it fills the lane, no stop there. Live "does" it with the trailer drawn into the truck's body. In the game it drives to the pump by itself.
+- Changed above line 340 of js/fueldepot.js too: fuelTows (hitched/unhitched).
+## Next
+- Join, shas from the coordinator: solid-world11, farm-work8, hands-items7, solid-vehicles10, fix/la-boards, fix/speed-last, last trial/eightyfifth. After each: node --check, nearest tests, push. Then test:affected once, smoke, an old save of live main with money, one play each of bowser trip, field job, boat trip, welding job. No full npm test.

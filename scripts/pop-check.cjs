@@ -14,6 +14,23 @@ const { run, CLOCK } = m.exports, PARTS = require('./solid-parts.cjs'), { serve 
 // More parts of its own: every machine's job a few at a time, and free will for ten game minutes with other dice each time
 const { job, KEYS } = { job: PARTS.jobs1.play, KEYS: ['sla', 'fdm', 'pcbmill', 'laser', 'garage', 'plasma', 'migtig', 'glassstudio', 'woodshop', 'woodturning', 'haasvs1', 'altmill', 'mjf', 'edm', 'polyjet', 'ded'] };
 KEYS.forEach(k => { PARTS['job-' + k] = { play: job, arg: { jobs: [k] }, extra: true }; });
+// whole-<key>: the job to its end: each time he leaves a machine running its time is over at once and he comes back for it. Measured: his nearer
+// palm to the door's handle while the door swings, his palms to what he reaches for as he pulls or pushes the build unit, cm
+const whole = async ({ step, arg, own, wait }) => {
+  const K = new THREE.Vector3(), P = new THREE.Vector3(), seen = { door: [], unit: [] }, palm = (h, o) => keloGroup.localToWorld(keloPalmLocal(h, o)), near = q => Math.round(Math.min(palm(keloLeftHand, P).distanceTo(q), palm(keloRightHand, P).distanceTo(q)) / 1.6 * 100);
+  const set = amDoorSet; amDoorSet = (u, a) => { if (keloReach.fn && Math.abs(a) > .05 && Math.abs(a) < 1.2) { const g = u.doorGrip; seen.door.push(near(u.doorLeaf.localToWorld(K.set(g.x, g.y, g.z)))); } return set(u, a); };
+  const slide = amSlideUnit; amSlideUnit = async (...q) => { let on = true; (async () => { await wait(900); while (on) { const r = keloReach.fn && keloReach.fn(), t = r && (r.isVector3 ? r : r.r || r.l); if (t && on) seen.unit.push(near(t)); await wait(200); } })(); try { return await slide(...q); } finally { on = false; } };
+  await JOB({ step, arg, own, wait });
+  const w = workshopState(), key = arg.jobs[0];
+  for (let i = 0; i < 9; i++) {
+    const rec = (w.cycles || []).find(c => c.key === key); if (!rec) break;
+    await wait(3000); rec.doneMs = rec.durMs; if (rec.alone) rec.startAt = Date.now() - rec.durMs - 1000;
+    await step('back to ' + (rec.stopKey || key), () => own(() => wsCollectCycle(rec)), 2600000);
+  }
+  const say = l => l.length ? `${l.sort((a, b) => a - b)[l.length >> 1]} median ${l.at(-1)} worst of ${l.length}` : 'none';
+  await step('hands', async () => `door ${say(seen.door)} | unit ${say(seen.unit)}`, 1000);
+};
+['dmls', 'sls', 'ebm', 'mjf', 'polyjet', 'binder'].forEach(k => { PARTS['whole-' + k] = { play: { toString: () => whole.toString().replace('JOB(', `(${job.toString()})(`) }, arg: { jobs: [k] }, game: 6500, extra: true }; });
 // back-<machine>: its job, then what runs by itself is done (its clock put forward) and he goes back for it, as often as it takes. re-<machine>: the
 // same with the page loaded anew in between, from the save, two hours later
 const forth = async ({ step, own, wait, arg }) => {

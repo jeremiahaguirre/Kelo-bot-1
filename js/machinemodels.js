@@ -32,6 +32,15 @@ const MM_MAT_DEFS = {
   steel: { color: 0x9aa3ad, roughness: 0.32, metalness: 0.85 },
   alu: { color: 0xc9ced4, roughness: 0.3, metalness: 0.8 },
   chrome: { color: 0xe5e7eb, roughness: 0.15, metalness: 0.95 },
+  // a guide rail as it comes off the grinder: bright, not a mirror (a flat chrome one threw the bay's lamp back 20 times as bright as white)
+  groundSteel: { color: 0xc6cbd0, roughness: 0.36, metalness: 0.9 },
+  // a cast iron table as the planer leaves it, and brushed steel: satin (as bright aluminium and bright steel the morning sun lay on the woodshop's tables ten times as bright as white)
+  millIron: { color: 0xa6abb0, roughness: 0.55, metalness: 0.7 },
+  satinSteel: { color: 0x9aa3ad, roughness: 0.54, metalness: 0.8 },
+  // spiral duct of zinc-coated sheet, dull grey: bright aluminium threw the lamp back four times as bright as white
+  // anodised profiles and rails lying flat under the hall's lamp: a satin skin (bright aluminium threw the lamp back as a white star)
+  aluAnod: { color: 0xaab0b7, roughness: 0.62, metalness: 0.5 },
+  duct: { color: 0xb4babf, roughness: 0.56, metalness: 0.65 },
   yellow: { color: 0xf4b400, roughness: 0.5, metalness: 0.15 },
   orange: { color: 0xf26b1d, roughness: 0.48, metalness: 0.1 },
   red: { color: 0xc62828, roughness: 0.5, metalness: 0.15 },
@@ -44,10 +53,11 @@ const MM_MAT_DEFS = {
   rubber: { color: 0x16181b, roughness: 0.9, metalness: 0 },
   wood: { color: 0xc89b62, roughness: 0.8, metalness: 0 },
   ply: { color: 0xd9b27c, roughness: 0.8, metalness: 0 },
-  mdf: { color: 0xa47f55, roughness: 0.92, metalness: 0 },
+  mdf: { color: 0xc9a679, roughness: 0.92, metalness: 0 },
   bench: { color: 0x8a6a45, roughness: 0.75, metalness: 0 },
   concrete: { color: 0x9a9a94, roughness: 0.95, metalness: 0 },
   firebrick: { color: 0xb5651d, roughness: 0.95, metalness: 0 },
+  fireclay: { color: 0xcbb08a, roughness: 0.95, metalness: 0 },   // (insulating firebrick: pale buff, not house brick)
   powder: { color: 0xe8e6df, roughness: 1, metalness: 0 },
   metalPowder: { color: 0x8e9298, roughness: 0.8, metalness: 0.6 },
   tiPowder: { color: 0x7b7f86, roughness: 0.75, metalness: 0.65 },
@@ -81,12 +91,18 @@ const MM_MAT_DEFS = {
   plasticGrey: { color: 0x8b9097, roughness: 0.55, metalness: 0.02 },
   plasticDark: { color: 0x26292e, roughness: 0.6, metalness: 0.02 },
   blackAnod: { color: 0x1b1d21, roughness: 0.35, metalness: 0.7 },
+  aramid: { color: 0xc99a2e, roughness: 1, metalness: 0 }, webbing: { color: 0x4d3f24, roughness: 0.9, metalness: 0 },   // (his heat gloves' cloth and binding: js/workgloves.js HEAT_GLOVE.look)
   castIron: { color: 0x5b6066, roughness: 0.62, metalness: 0.65 },
   smoked: { color: 0x1c2026, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55, depthWrite: false },
   cable: { color: 0x15171a, roughness: 0.7, metalness: 0 },
   plateAlu: { color: 0xd6d9dc, roughness: 0.35, metalness: 0.75 },
   pei: { color: 0x2a2620, roughness: 0.75, metalness: 0.3 },
-  gold: { color: 0xc8a24a, roughness: 0.32, metalness: 0.85 }
+  gold: { color: 0xc8a24a, roughness: 0.32, metalness: 0.85 },
+  // as it comes out of the sand, and fresh from the cutter (js/gmcasting.js): aluminium bronze, grey iron
+  bronzeCast: { color: 0x6d6557, roughness: 0.8, metalness: 0.5 },
+  ironCast: { color: 0x5c5f62, roughness: 0.8, metalness: 0.5 },
+  bronzeMilled: { color: 0xe6c793, roughness: 0.6, metalness: 0.85 },
+  ironMilled: { color: 0xc6cace, roughness: 0.6, metalness: 0.85 }
 };
 // Glowing things change brightness while a machine runs, so each machine gets its own copy
 const MM_GLOW_DEFS = {
@@ -104,7 +120,7 @@ const MM_FINISH = {
   red: ['painted', {}, { metalness: 0.15 }], blue: ['painted'], navy: ['painted'], green: ['painted'], sienci: ['painted'], teal: ['painted'], wcGrey: ['painted'],
   steel: ['steel'], alu: ['steel', { texture: 'brushed' }, { roughness: 0.28, metalness: 0.8 }], copper: ['copper'], brass: ['brass'],
   wood: ['wood'], ply: ['wood'], mdf: ['wood', {}, { roughness: 0.9 }], bench: ['wood'],
-  concrete: ['stone', { repeat: 2 }, { roughness: 0.95 }], firebrick: ['brick', {}, { roughness: 0.95 }],
+  concrete: ['stone', { repeat: 2 }, { roughness: 0.95 }], firebrick: ['brick', {}, { roughness: 0.95 }], fireclay: ['stone', { repeat: 2 }, { roughness: 0.95 }],
   argon: ['painted'], oxygen: ['painted'], rubber: [null], tire: [null],
   offWhite: ['painted', {}, { metalness: 0.12 }], lightGrey: ['painted'], anthracite: ['painted', {}, { roughness: 0.48 }],
   blackAnod: ['steel', { texture: 'brushed' }, { roughness: 0.38, metalness: 0.6 }], castIron: ['iron'], plateAlu: ['steel', { texture: 'brushed' }, { roughness: 0.3, metalness: 0.75 }]
@@ -112,8 +128,8 @@ const MM_FINISH = {
 Object.keys(MM_FINISH).forEach(k => { if (!MM_FINISH[k][0]) delete MM_FINISH[k]; });
 
 // ...and what it is really made of (js/surfaces.js): the same surfaces his own things have, at their real size on the machine
-const MM_SURFACE = { steel: 'steel', alu: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', rubber: 'rubber', tire: 'rubber', black: 'plastic',
-  wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
+const MM_SURFACE = { aramid: 'terry', webbing: 'canvas', steel: 'steel', millIron: 'steel', satinSteel: 'steel', alu: 'aluminium', aluAnod: 'aluminium', plateAlu: 'aluminium', blackAnod: 'aluminium', copper: 'copper', brass: 'brass', gold: 'brass', castIron: 'castiron', bronzeCast: 'castiron', ironCast: 'castiron', bronzeMilled: 'machined', ironMilled: 'machined', rubber: 'rubber', tire: 'rubber', black: 'plastic',
+  wood: 'pine', ply: 'plywood', mdf: 'mdf', bench: 'oak', concrete: 'concrete', firebrick: 'firebrick', fireclay: 'firebrick', powder: 'powder', metalPowder: 'powder', tiPowder: 'powder', paper: 'paper', greyResin: 'plastic', pei: 'plastic', stripe: 'paint', hazard: 'paint' };
 ['white', 'grey', 'haas', 'haasRed', 'dark', 'yellow', 'orange', 'red', 'blue', 'navy', 'green', 'sienci', 'teal', 'wcGrey', 'argon', 'oxygen'].forEach(k => { MM_SURFACE[k] = 'paint'; });
 // After a machine is built: join its static parts per material, so a detailed machine still costs a
 // handful of draw calls. Its moving parts (whatever its userData points at, one level into objects and
@@ -409,7 +425,8 @@ function mmScreen(parent, w, h, x, y, z, ry = 0) {
     }
 
 function mmFinish(g, name, extra = {}) {
-      g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      // (it throws none of its own, but stands in the shade of the roof and walls round it, its panes too: the sun shone through every roof onto the machines)
+      g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
       g.userData.machineModel = name;
       Object.assign(g.userData, extra);
       return g;
@@ -651,14 +668,6 @@ function mmMotor(parent, x, y, z, ring = 'steel', axis = 'y', s = 1) {
       return g;
     }
 
-// The monitor and keyboard on a swing arm at the front corner of an SMT machine
-function mmSmtConsole(g, x, y, z) {
-      mmBox(g, 0.04, 0.12, 0.04, 'anthracite', x, y, z - 0.02);
-      mmScreen(g, 0.24, 0.16, x, y + 0.24, z + 0.02).rotation.x = -0.1;
-      mmRBox(g, 0.3, 0.02, 0.12, 'anthracite', x, y + 0.02, z + 0.1, { r: 0.006, rx: 0.2 });
-      mmBox(g, 0.26, 0.008, 0.08, 'plasticDark', x, y + 0.04, z + 0.1, { rx: 0.2 });
-    }
-
 // --- Benches and stands ------------------------------------------------------------------------
 function workBenchModel(w = 2.4, d = 0.8, top = 'bench') {
       const g = new THREE.Group();
@@ -678,7 +687,7 @@ function workBenchModel(w = 2.4, d = 0.8, top = 'bench') {
       mmCable(g, [[-w * 0.43, 1.015, -d / 2 + 0.06], [-w / 2 + 0.03, 0.9, -d / 2 + 0.08], [-w / 2 + 0.05, 0.3, -d / 2 + 0.06], [-w / 2 + 0.1, 0.01, -d / 2 + 0.05]], 0.006);
       for (let i = 0; i < 6; i++) {
         const x = -w / 2 + 0.3 + i * (w - 0.6) / 5;
-        mmBox(g, 0.008, 0.008, 0.04, 'steel', x, 1.47, -d / 2 + 0.05);
+        mmBox(g, 0.008, 0.012, 0.04, 'steel', x, 1.435, -d / 2 + 0.045);
         if (i % 2) mmRBox(g, 0.05, 0.2, 0.025, 'red', x, 1.24, -d / 2 + 0.05, { r: 0.008 });
         else { mmBox(g, 0.012, 0.18, 0.012, 'steel', x, 1.27, -d / 2 + 0.05); mmRBox(g, 0.03, 0.09, 0.03, 'plasticDark', x, 1.36, -d / 2 + 0.05, { r: 0.008 }); }
       }
@@ -811,11 +820,11 @@ function cureStationModel() {
       const glow = mmBox(g, 0.28, 0.3, 0.28, mmGlow('uv'), 0, 0.06, 0);
       glow.material.transparent = true;
       glow.material.opacity = 0.35;
-      mmRBox(g, 0.32, 0.34, 0.32, 'amberGlass', 0, 0.06, 0, { r: 0.03 });
-      mmRBox(g, 0.12, 0.02, 0.04, 'plasticDark', 0, 0.4, 0, { r: 0.008 });
+      const lid = mmRBox(g, 0.32, 0.34, 0.32, 'amberGlass', 0, 0.06, 0, { r: 0.03 });
+      lid.userData.grip = [0.158, 0.12, 0.06];
       mmScreen(g, 0.06, 0.03, 0.08, 0.03, 0.162);
       mmCyl(g, 0.012, 0.012, 'plasticDark', -0.08, 0.03, 0.162, { axis: 'z' });
-      return mmFinish(g, 'cure', { table, glow, plate: { y: 0.08 } });
+      return mmFinish(g, 'cure', { table, glow, lid, plate: { y: 0.08 } });
     }
 
 // A rounded body with a real opening in its front (x0..x1, y0..y1 in the parent's space) and a room behind it, depth deep,
@@ -870,8 +879,9 @@ function powderBedCabinet(w, h, d, body, accent, opts = {}) {
       const door = mmDoor(g, x0, 0, F), leaf = door.doorLeaf, lx = winX - x0;
       mmBox(leaf, dw - 0.008, dh - 0.008, 0.05, body, dw / 2, dy + 0.004, -0.024);
       mmHinges(leaf, 0.02, dy + 0.12, dy + dh - 0.12, 0.008);
-      mmHandle(leaf, Math.min(0.4, dh * 0.6), dw - 0.045, dy + dh * 0.5, 0, { mat: 'steel' });
-      door.doorGrip = { x: dw - 0.045, y: dy + dh * 0.5, z: 0.035 };
+      const gy = opts.gripY || dy + dh * 0.5;   // (gripY: where the middle would be too low for his arm)
+      mmHandle(leaf, Math.min(0.4, dh * 0.6), dw - 0.045, gy, 0, { mat: 'steel' });
+      door.doorGrip = { x: dw - 0.045, y: gy, z: 0.035 };
       // The build chamber window
       const window = mmBox(leaf, winW, winH, 0.01, mmGlow('window'), lx, winY, 0.002);
       mmFrame(leaf, winW + 0.07, winH + 0.07, 0.035, lx, winY - 0.035, 0, 'plasticDark');
@@ -1014,7 +1024,7 @@ function polyjetPrinterModel() {
       const lid = mmRBox(leaf, 1.2, 0.28, 0.8, 'smoked', 0, 0, 0.4, { r: 0.04 });
       mmRBox(leaf, 1.22, 0.04, 0.82, 'lightGrey', 0, 0.27, 0.4, { r: 0.015 });
       mmHandle(leaf, 0.4, 0, 0.15, 0.8, { axis: 'x', mat: 'plasticDark' });
-      door.doorGrip = { x: 0, y: 0.15, z: 0.835, up: true };
+      door.doorGrip = { x: 0, y: 0.15, z: 0.835, up: true, open: -0.31 };   // (as far as his hand stays on it)
       const tray = mmGroup(g, 0, 1.06, 0);
       mmBox(tray, 0.8, 0.012, 0.5, 'dark', 0, 0, 0);
       const block = mmGroup(g, -0.35, 1.18, 0);
@@ -1038,21 +1048,28 @@ function polyjetPrinterModel() {
 // Waterjet support-removal booth (PolyJet support comes off under a pressure washer)
 function waterjetBoothModel() {
       const g = new THREE.Group();
-      mmGloveBox(g, 0.8, 0.85, 0.6, 'grey', 0.5, { portX: 0.18 });
-      const nozzle = mmGroup(g, 0, 1.2, 0);
+      mmGloveBox(g, 0.8, 0.6, 0.6, 'grey', 0.5, { portX: 0.18 });
+      const nozzle = mmGroup(g, 0, 0.95, 0);
       mmCyl(nozzle, 0.012, 0.18, 'steel', 0, 0, 0);
       mmCyl(nozzle, 0.02, 0.05, 'plasticDark', 0, 0.1, 0);
-      mmCable(g, [[0, 1.3, 0], [-0.15, 1.33, -0.1], [-0.3, 1.2, -0.2]], 0.012, 'cable');
+      // (its hood, lid and front pane in one, on hinges along the back edge, its handle at the pane's foot: as high as he reaches; and the foot
+      // switch in front that he starts the jet with, js/additive.js)
+      const door = mmDoor(g, 0, 1.092, -0.31);
+      mmRBox(door.doorLeaf, 0.82, 0.035, 0.62, 'lightGrey', 0, -0.017, 0.31, { r: 0.008 });
+      door.doorGrip = { x: 0, y: -0.449, z: 0.648, up: true, open: -0.76, back: 1.16 };
+      const pedal = mmGroup(g, 0.17, 0.024, 0.36);
+      mmBox(pedal, 0.12, 0.01, 0.1, 'yellow', 0, 0.018, 0.05);
+      mmCable(g, [[0, 1.05, 0], [-0.15, 1.08, -0.1], [-0.3, 0.95, -0.2]], 0.012, 'cable');
       // High-pressure pump underneath
-      mmVents(g, 0.4, 0.2, 0, 0.35, 0.301, { n: 6 });
-      mmRBox(g, 0.12, 0.12, 0.012, 'plasticDark', 0.28, 0.65, 0.3, { r: 0.006 });
-      mmCyl(g, 0.03, 0.02, 'white', 0.28, 0.67, 0.31, { axis: 'z' });
-      return mmFinish(g, 'waterjet', { nozzle, plate: { y: 0.92 }, w: 0.8, d: 0.6 });
+      mmVents(g, 0.4, 0.2, 0, 0.2, 0.301, { n: 6 });
+      mmRBox(g, 0.12, 0.12, 0.012, 'plasticDark', 0.28, 0.4, 0.3, { r: 0.006 });
+      mmCyl(g, 0.03, 0.02, 'white', 0.28, 0.42, 0.31, { axis: 'z' });
+      return mmFinish(g, 'waterjet', { nozzle, ...door, pedal, plate: { y: 0.614, z: 0.08 }, w: 0.8, d: 0.6 });
     }
 
 // ExOne-style binder jet: a grey cabinet with a yellow gantry, and the sintering furnace
 function binderJetModel() {
-      const c = powderBedCabinet(1.1, 1.45, 0.85, 'lightGrey', 'yellow', { powder: 'metalPowder', beam: 'laser' });
+      const c = powderBedCabinet(1.1, 1.45, 0.85, 'lightGrey', 'yellow', { powder: 'metalPowder', beam: 'laser', gripY: 0.868 });
       c.dot.visible = false;
       mmCyl(c.g, 0.07, 0.24, 'white', 0.62, 0.12, 0.2);
       mmCyl(c.g, 0.03, 0.04, 'blue', 0.62, 0.26, 0.2);
@@ -1080,17 +1097,19 @@ function heatFurnaceModel() {
       mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0, F - 0.4);
       mmBox(g, 0.8, 0.02, 0.8, 'firebrick', 0, c0 + 0.78, F - 0.4);
       const inside = mmBox(g, 0.74, 0.74, 0.02, mmGlow('hot'), 0, c0 + 0.03, F - 0.78);
-      const door = mmGroup(g, -0.5, c0 - 0.08, F + 0.01);
-      mmRBox(door, 1.0, 0.96, 0.08, 'grey', 0.5, 0, 0.04, { r: 0.02 });
-      mmBox(door, 0.78, 0.78, 0.05, 'firebrick', 0.5, 0.09, -0.03);
-      mmCyl(door, 0.022, 0.5, 'chrome', 0.93, 0.48, 0.075);
-      [0.2, 0.76].forEach(y => mmCyl(door, 0.03, 0.12, 'steel', 0, y, 0.02, { seg8: true }));
+      // (he opens it by its handle, js/additive.js amDoor)
+      const door = mmDoor(g, -0.5, 0, F + 0.01), leaf = door.doorLeaf, dy = c0 - 0.08;
+      mmRBox(leaf, 1.0, 0.96, 0.08, 'grey', 0.5, dy, 0.04, { r: 0.02 });
+      mmBox(leaf, 0.78, 0.78, 0.05, 'firebrick', 0.5, dy + 0.09, -0.03);
+      mmCyl(leaf, 0.022, 0.5, 'chrome', 0.93, dy + 0.48, 0.075);
+      [0.2, 0.76].forEach(y => mmCyl(leaf, 0.03, 0.12, 'steel', 0, dy + y, 0.02, { seg8: true }));
+      door.doorGrip = { x: 0.93, y: dy + 0.48, z: 0.085 };
       mmRBox(g, 0.34, 0.3, 0.05, 'plasticDark', 0.5, H - 0.48, F + 0.02, { r: 0.01 });
       const temp = mmLabel(g, '20 C', 0.24, 0.09, 0.5, H - 0.29, F + 0.05, { bg: '#020617', fg: '#f87171' });
       mmButtons(g, 3, 0.42, H - 0.41, F + 0.045, { gap: 0.07, r: 0.014 });
       mmLabel(g, 'SINTER / HEAT TREAT', 0.7, 0.1, -0.3, H - 0.3, F + 0.004);
       mmVents(g, 0.6, 0.25, -W / 2 - 0.002, 0.7, bz, { ry: -Math.PI / 2, n: 5 });
-      return mmFinish(g, 'furnace', { inside, door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
+      return mmFinish(g, 'furnace', { inside, ...door, temp, plate: { y: c0 + 0.02, z: F - 0.2 }, w: W, d: D });
     }
 
 // A robot cell for DED: safety fence, a six-axis arm with a deposition head, a positioner and a wire feeder
@@ -1141,11 +1160,11 @@ function dedCellModel() {
       mmCyl(g, 0.09, 0.9, 'argon', -0.75, 0.48, 0.82);
       mmSphere(g, 0.09, 'argon', -0.75, 0.93, 0.82);
       mmCyl(g, 0.02, 0.06, 'brass', -0.75, 1.03, 0.82);
-      // Robot controller cabinet outside the fence (behind it)
-      mmRBox(g, 0.5, 1.1, 0.35, 'lightGrey', 0.55, 0, -1.2, { r: 0.02 });
-      mmHandle(g, 0.2, 0.75, 0.6, -1.025);
-      mmVents(g, 0.3, 0.2, 0.5, 0.25, -1.024, { n: 6 });
-      mmCable(g, [[0.4, 0.02, -1.1], [0.0, 0.01, -0.9], [-0.35, 0.02, -0.5]], 0.025, 'cable');
+      // Robot controller cabinet outside the fence
+      // (beside the cell, its door to the front like the cell's open side)
+      mmRBox(g, 0.35, 1.1, 0.5, 'lightGrey', 1.225, 0, 0.35, { r: 0.02 });
+      mmVents(g, 0.2, 0.2, 1.225, 0.25, 0.602, { n: 6 });
+      mmCable(g, [[1.1, 0.02, 0.12], [0.6, 0.01, -0.3], [-0.2, 0.02, -0.4]], 0.025, 'cable');
       mmScreen(g, 0.14, 0.1, 0.8, 1.2, 0.95, 0).rotation.x = -0.2;
       mmBox(g, 0.04, 1.15, 0.04, 'dark', 0.8, 0, 0.95);
       mmEstop(g, 0.8, 1.05, 0.97);
@@ -1159,7 +1178,10 @@ function lomPrinterModel() {
       mmRBox(g, 0.7, 0.32, 0.5, 'offWhite', 0, 0, 0, { r: 0.02 });
       mmBox(g, 0.7, 0.24, 0.5, 'glass', 0, 0.32, 0);
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(g, 0.025, 0.24, 0.025, 'lightGrey', sx * 0.338, 0.32, sz * 0.238)));
-      mmRBox(g, 0.72, 0.03, 0.52, 'lightGrey', 0, 0.56, 0, { r: 0.01 });
+      // (the lid on hinges along its back edge, js/additive.js amDoor)
+      const door = mmDoor(g, 0, 0.555, -0.262);
+      mmRBox(door.doorLeaf, 0.72, 0.03, 0.52, 'lightGrey', 0, 0.005, 0.262, { r: 0.01 });
+      door.doorGrip = { x: 0, y: -0.216, z: 0.537, up: true, open: -0.6 };   // (lid and front pane in one, the handle at its foot)
       const roll = mmCyl(g, 0.07, 0.5, 'paper', -0.42, 0.42, 0, { axis: 'z' });
       [-1, 1].forEach(s => mmBox(g, 0.04, 0.14, 0.02, 'dark', -0.42, 0.33, s * 0.26));
       const sheet = mmBox(g, 0.5, 0.004, 0.36, 'paper', 0, 0.33, 0);
@@ -1172,7 +1194,7 @@ function lomPrinterModel() {
       mmScreen(g, 0.12, 0.07, 0.22, 0.16, 0.252);
       mmCyl(g, 0.012, 0.01, 'lampGreen', 0.05, 0.16, 0.252, { axis: 'z' });
       mmVents(g, 0.3, 0.12, -0.15, 0.14, 0.251, { n: 4 });
-      return mmFinish(g, 'lom', { roll, sheet, stack, gantry, knife, plate: { y: 0.335, x: 0.05 }, w: 0.7, d: 0.5 });
+      return mmFinish(g, 'lom', { roll, sheet, ...door, stack, gantry, knife, plate: { y: 0.335, x: 0.05 }, w: 0.7, d: 0.5 });
     }
 
 // Depowdering station (glove box with an air nozzle) and a bead-blast cabinet
@@ -1518,7 +1540,8 @@ function haasVsModel(key) {
       mmBox(chips, 1.2, 0.004, 0.5, coolMat, 0, 0.001, 0);
       chips.visible = false;
       // The work light (its glow found by its colour, js/cnc.js haasCut)
-      mmBox(g, w * 0.6, 0.05, 0.08, mmMat('lampGreen'), 0, h - 0.3, F - 0.5).material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
+      const workLamp = mmBox(g, w * 0.6, 0.05, 0.08, mmMat('lampGreen'), 0, h - 0.3, F - 0.5);
+      workLamp.material = (() => { const m = mmGlow('window'); m.emissive.setHex(0xf8fafc); m.emissiveIntensity = 1.0; return m; })();
       // The side-mount tool changer (50 + 1 tools) at the left of the column: the carousel and its arm
       const atc = mmGroup(g, -colW / 2 - 0.9, 2.6, zb + 0.75);
       mmCyl(atc, 0.75, 0.16, 'grey', 0, 0, 0, { axis: 'z' });
@@ -1566,85 +1589,81 @@ function haasVsModel(key) {
       mmRBox(g, side - 0.2, 1.6, 0.6, 'lightGrey', w / 2 + side / 2 + 0.1, 0.9, zb + 0.6, { r: 0.02 });
       mmBox(g, 0.12, 0.9, 0.12, 'steel', w / 2 + side - 0.4, 0, zb + 0.6);
       const tower = mmLightTower(g, w / 2 - 0.3, h, F - 0.4);
-      return mmFinish(g, key, { doors, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
+      return mmFinish(g, key, { doors, workLamp, head, spindle, tool, table, vise, tower, carousel, atcArm, streams, chips, startBtn, rack, plate: { y: T + 0.12, z: workZ }, workZ, w: doorW + 0.6, d: 2 * F, headY });
     }
 
-// --- Waldrich Coburg Taurus: a travelling-gantry mill. Two long rails, a bridge across them riding
-// on its legs, the cross slide and the ram with a big milling head, over a long floor table with a workpiece.
-function taurusModel(len = 7.4) {
-      const g = new THREE.Group();
-      const span = 3.0;
-      // Foundation, rails with their way covers and cable trough, the T-slot floor table
-      mmBox(g, span + 0.8, 0.12, len + 0.4, 'concrete', 0, 0, 0);
-      [-1, 1].forEach(s => {
-        mmRBox(g, 0.3, 0.35, len, 'wcGrey', s * span / 2, 0.12, 0, { r: 0.02 });
-        mmBox(g, 0.12, 0.04, len, 'chrome', s * span / 2, 0.47, 0);
-        for (let i = 0; i < 18; i++) mmBox(g, 0.26, 0.012, 0.02, 'steel', s * span / 2, 0.47, -len / 2 + 0.2 + i * (len - 0.4) / 17);
-        mmBox(g, 0.2, 0.15, len, 'blackAnod', s * (span / 2 + 0.28), 0.12, 0);
-      });
-      mmRBox(g, span - 0.9, 0.5, len - 1.2, 'castIron', 0, 0.12, 0, { r: 0.02 });
-      for (let i = 0; i < 6; i++) mmBox(g, 0.05, 0.02, len - 1.3, 'steel', -0.85 + i * 0.34, 0.62, 0);
-      for (let i = 0; i < 5; i++) mmBox(g, 0.03, 0.006, len - 1.3, 'black', -0.68 + i * 0.34, 0.62, 0);
-      // The workpiece (its first child is the casting the job scales as it is cut)
-      const work = mmGroup(g, 0, 0.64, 0.2);
-      mmBox(work, 1.2, 0.3, 3.2, 'brass', 0, 0, 0);   // (a bronze casting: the colour of its chips)
-      [-1, 1].forEach(s => mmBox(g, 1.5, 0.04, 0.2, 'yellow', 0, 0.64, 0.2 + s * 1.7));
-      // The gantry bridge
-      const gantry = mmGroup(g, 0, 0.5, -len / 2 + 1.2);
-      [-1, 1].forEach(s => {
-        mmRBox(gantry, 0.5, 3.3, 0.8, 'wcGrey', s * span / 2, 0, 0, { r: 0.04 });
-        mmRBox(gantry, 0.56, 0.2, 0.9, 'dark', s * span / 2, 0, 0, { r: 0.02 });
-        mmBox(gantry, 0.006, 1.6, 0.5, 'black', s * (span / 2 + 0.251), 0.5, 0);
-        mmHandle(gantry, 0.25, s * (span / 2 + 0.25), 1.3, 0.15, { ry: s * Math.PI / 2 });
-      });
-      mmRBox(gantry, span + 0.5, 0.75, 0.8, 'wcGrey', 0, 3.3, 0, { r: 0.05 });
-      mmBox(gantry, span + 0.5, 0.06, 0.82, 'anthracite', 0, 3.3, 0);
-      mmBox(gantry, span - 0.4, 0.05, 0.06, 'chrome', 0, 3.42, 0.42);
-      mmBox(gantry, span - 0.4, 0.05, 0.06, 'chrome', 0, 3.9, 0.42);
-      mmPlate(gantry, 0.4, 0.15, span / 2 - 0.2, 3.75, 0.405);
-      mmCable(gantry, [[span / 2 + 0.3, 3.0, -0.3], [span / 2 + 0.5, 1.6, -0.45], [span / 2 + 0.55, 0.0, -0.3]], 0.05, 'cable');
-      // Operator's platform riding along on one leg: grating, railing, control panel
-      const cab = mmGroup(gantry, span / 2 + 0.55, 1.4, 0);
-      mmBox(cab, 0.6, 0.06, 0.9, 'dark', 0, 0, 0);
-      [-0.4, 0, 0.4].forEach(z => mmBox(cab, 0.04, 0.95, 0.04, 'yellow', 0.28, 0.06, z));
-      [0.5, 0.95].forEach(y => mmBox(cab, 0.04, 0.04, 0.84, 'yellow', 0.28, y, 0));
-      mmBox(cab, 0.6, 0.004, 0.86, 'steel', 0, 0.06, 0);
-      mmRBox(cab, 0.32, 0.45, 0.08, 'anthracite', 0, 0.06, -0.3, { r: 0.015 });
-      mmBox(cab, 0.26, 0.16, 0.005, mmHmiMat(), 0, 0.3, -0.258);
-      mmEstop(cab, 0.1, 0.18, -0.26, 0, 1);
-      // Cross slide and the ram (moves along x, then down)
-      const slide = mmGroup(gantry, 0, 3.0, 0.45);
-      mmRBox(slide, 0.7, 0.9, 0.35, 'wcGrey', 0, 0, 0, { r: 0.03 });
-      mmCyl(slide, 0.09, 0.2, 'anthracite', 0, 1.0, -0.05);
-      const ram = mmGroup(slide, 0, -0.2, 0.05);
-      mmRBox(ram, 0.42, 2.1, 0.42, 'lightGrey', 0, -1.8, 0, { r: 0.03 });
-      const head = mmGroup(ram, 0, -1.85, 0);
-      mmRBox(head, 0.55, 0.3, 0.55, 'castIron', 0, 0, 0, { r: 0.04 });
-      const cutter = mmCyl(head, 0.2, 0.08, 'chrome', 0, -0.04, 0);
-      for (let i = 0; i < 8; i++) mmBox(cutter, 0.12, 0.6, 0.12, 'gold', Math.cos(i * 0.785) * 0.95, -0.1, Math.sin(i * 0.785) * 0.95);
-      mmCyl(head, 0.06, 0.12, 'steel', 0, 0.02, 0);
-      const tower = mmLightTower(gantry, -span / 2, 3.35, 0.3);
-      return mmFinish(g, 'taurus', { gantry, slide, ram, head, cutter, work, tower, len, span, plate: { y: 0.94, z: 0.2 }, w: span + 0.8, d: len + 0.4 });
+// --- Haas GM-2-5AX (the key is still 'taurus'): a 5-axis gantry mill at its real size, 1.6 units a metre, x along its length. Haas: table
+// 3.66 x 1.83 m, travels 3683 x 2222 x 998 mm, 1.905 m between the columns, a guard that travels with the bridge, 30 + 1 tools at its side, 10 t.
+// The bridge spans the short side and runs along the length on two rails beside the table; it carries the cross slide, that the ram, that the
+// head with its two turning axes. Its outside is the shipping size (5.74 x 3.63 x 3.48 m); the rest is est.
+const GM2 = { L: 5.74, D: 3.63, H: 3.48, tableL: 3.66, tableD: 1.83, tableY: 0.80, tz: 0.22, between: 1.905, col: 0.30, deep: 0.86, beamY: 2.3, beamH: 0.52, off: 0.62, home: -2.12, spotX: 0.45, casting: [1.444, 0.227, 1.444] };
+function taurusModel() {
+      const U = 1.6, S = GM2, g = new THREE.Group(), T = S.tableY, half = S.between / 2 + S.col / 2, zf = S.tz + half, zb = S.tz - half;
+      const box = (p, x0, x1, y0, y1, z0, z1, mat, round = 0) => (round ? mmRBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U, { r: round * U }) : mmBox(p, (x1 - x0) * U, (y1 - y0) * U, (z1 - z0) * U, mat, (x0 + x1) / 2 * U, y0 * U, (z0 + z1) / 2 * U));
+      // the bed, the table with its slots, the rails beside it
+      box(g, -S.L / 2, S.L / 2, 0.06, 0.5, S.tz - 0.98, S.tz + 0.98, 'haas', 0.01);
+      box(g, -1.86, 1.86, 0.5, T - 0.1, S.tz - 0.8, S.tz + 0.8, 'dark');
+      box(g, -S.tableL / 2, S.tableL / 2, T - 0.1, T, S.tz - S.tableD / 2, S.tz + S.tableD / 2, 'castIron', 0.004);
+      for (let i = 0; i < 9; i++) box(g, -S.tableL / 2, S.tableL / 2, T, T + 0.001, S.tz - 0.72 + i * 0.18 - 0.009, S.tz - 0.72 + i * 0.18 + 0.009, 'black');
+      [zf, zb].forEach(z => { box(g, -S.L / 2, S.L / 2, 0.0, 0.3, z - 0.16, z + 0.16, 'haas', 0.01); box(g, -S.L / 2 + 0.05, S.L / 2 - 0.05, 0.3, 0.33, z - 0.03, z + 0.03, 'chrome'); });
+      // the workpiece (js/gmcasting.js: the metal, cut as the job goes, and its lifting eye), between two fixture plates
+      const work = mmGroup(g, S.spotX * U, T * U, S.tz * U);
+      work.add(gmMetal()); work.add(gmEyeMesh());
+      [-1, 1].forEach(s => box(g, S.spotX + s * 0.92 - 0.06, S.spotX + s * 0.92 + 0.06, T, T + 0.03, S.tz - 0.7, S.tz + 0.7, 'steel'));
+      // the bridge
+      const gantry = mmGroup(g, S.home * U, 0, 0), d = S.deep / 2;
+      [zf, zb].forEach(z => { box(gantry, -d, d, 0.34, 0.62, z - S.col / 2, z + S.col / 2, 'dark', 0.01); box(gantry, -d + 0.06, d - 0.06, 0.62, S.beamY, z - S.col / 2 + 0.01, z + S.col / 2 - 0.01, 'haas', 0.02); });
+      box(gantry, -0.34, 0.24, S.beamY, S.beamY + S.beamH, zb - S.col / 2, zf + S.col / 2, 'haas', 0.02);
+      [0.07, S.beamH - 0.07].forEach(y => box(gantry, 0.24, 0.27, S.beamY + y - 0.02, S.beamY + y + 0.02, zb, zf, 'chrome'));
+      // the guard that goes with it, before the front column; the tool changer behind the back one
+      box(gantry, -d, d + 0.35, 0.5, 1.9, S.D / 2 - 0.05, S.D / 2, 'haas', 0.01);
+      box(gantry, -0.2, d + 0.2, 1.0, 1.75, S.D / 2 - 0.045, S.D / 2 - 0.004, 'smoked');
+      box(gantry, -d, d, 0.5, 0.56, zf + S.col / 2 - 0.01, S.D / 2 - 0.02, 'dark');
+      box(gantry, -d + 0.04, d - 0.04, 0.9, 1.9, -S.D / 2, zb - S.col / 2 + 0.01, 'haas', 0.02);
+      const cab = mmGroup(gantry, 0, 0, 0);
+      box(cab, d + 0.02, d + 0.32, 1.05, 1.5, S.D / 2 - 0.09, S.D / 2 - 0.02, 'dark', 0.01);
+      // the cross slide, the ram, the head: turned about the upright (head), tilted (tilt), the cutter below
+      const slide = mmGroup(gantry, 0.27 * U, S.beamY * U, S.tz * U);
+      box(slide, 0, 0.14, -0.02, S.beamH + 0.04, -0.24, 0.24, 'haas', 0.01);
+      const ram = mmGroup(slide, (S.off - 0.27) * U, 0, 0);
+      box(ram, -0.2, 0.17, -0.02, S.H - S.beamY - 0.2, -0.17, 0.17, 'haas', 0.02);
+      const head = mmGroup(ram, 0, -0.02 * U, 0);
+      box(head, -0.16, 0.16, -0.12, 0, -0.16, 0.16, 'dark', 0.02);
+      [-1, 1].forEach(s => box(head, -0.07, 0.07, -0.36, -0.1, s * 0.165 - 0.035, s * 0.165 + 0.035, 'haas', 0.02));
+      const tilt = mmGroup(head, 0, -0.28 * U, 0);
+      box(tilt, -0.09, 0.09, -0.2, 0.12, -0.12, 0.12, 'anthracite', 0.02);
+      const cutter = mmGroup(tilt, 0, -0.2 * U, 0);
+      mmCyl(cutter, 0.032 * U, 0.06 * U, 'steel', 0, -0.03 * U, 0);
+      mmCyl(cutter, 0.05 * U, 0.10 * U, 'chrome', 0, -0.11 * U, 0);
+      for (let i = 0; i < 5; i++) mmBox(cutter, 0.014 * U, 0.02 * U, 0.02 * U, 'gold', Math.cos(i * 1.2566) * 0.047 * U, -0.16 * U, Math.sin(i * 1.2566) * 0.047 * U);
+      const tower = mmLightTower(gantry, -0.2 * U, (S.beamY + S.beamH) * U, zf * U);
+      const top = new THREE.Box3().setFromObject(tower), k = (S.H - S.beamY - S.beamH) * U / (top.max.y - top.min.y); tower.scale.multiplyScalar(k);
+      // (cut: where the bridge and the slide go over the casting; tip: the cutter's end below the ram's own zero with the head straight, reach: below the tilt)
+      const tip = (0.02 + 0.28 + 0.2 + 0.16) * U, reach = 0.36 * U;
+      return mmFinish(g, 'taurus', { gantry, slide, ram, head, tilt, cutter, work, tower, home: S.home * U, len: S.L * U, reach,
+        cut: { x0: (S.spotX - S.casting[0] / 2 - S.off) * U, x1: (S.spotX + S.casting[0] / 2 - S.off) * U, z: S.tz * U, w: S.casting[2] * U, top: (T + S.casting[1]) * U, h: S.casting[1] * U, y: S.beamY * U - tip, off: S.off * U },
+        plate: { x: S.spotX * U, y: (T + S.casting[1]) * U, z: S.tz * U }, w: S.L * U, d: S.D * U });
+    }
+// The bridge, slide and ram so that the cutter's end is at (x, z) of the table, y above its floor, tilted by a (radians, toward x)
+function gmToolAt(u, x, y, z, a = 0) {
+      const C = u.cut, L = u.reach;
+      u.tilt.rotation.z = a;
+      u.gantry.position.x = x - C.off - Math.sin(a) * L;
+      u.slide.position.z = z;
+      u.ram.position.y = y - C.y - (1 - Math.cos(a)) * L;
     }
 
-// The GM-2-5AX's casting (the 'taurus' key's bigCasting) and the skid it travels on. The casting is drawn as the
-// block on the machine's table (its work box, measured on the built model: 1.49 x 1.62 m, 0.227 m deep); the skid
-// is sized to that footprint (a standard 1.2 x 1.0 m pallet is smaller than the casting): two hardwood runners
+// The GM-2-5AX's casting (the 'taurus' key's bigCasting; its shape: js/gmcasting.js) and the skid it travels on: metres,
+// the room the propeller casting takes and the skid under it (a standard 1.2 x 1.0 m pallet is smaller): two hardwood runners
 // along the forks (est. 100 x 150 mm, the forks go in between them) and deck boards across them (est. 25 mm).
 // World units (1.6 to the metre), origin on the floor under the middle; the casting is the child named 'casting'
-// (the jib takes it off: js/cnc.js), its origin at its bottom middle.
-const GM_CASTING = { w: 1.49, d: 1.62, h: 0.227 };
+// (the jib takes it off: js/workshopnorth.js), its origin at its bottom middle.
+const GM_CASTING = { w: 1.444, d: 1.444, h: 0.227 };
 const GM_SKID = { w: 1.49, d: 1.62, runner: [0.1, 0.15], deckT: 0.025 };
-function gmCastingMesh() {
-      const U = 1.6, c = new THREE.Group();
-      c.name = 'casting';
-      mmBox(c, GM_CASTING.w * U, GM_CASTING.h * U, GM_CASTING.d * U, 'brass', 0, 0, 0);   // (the colour of the chips it throws, cnc.js)
-      return c;
-    }
 // The skid is the real-size Blender model (tools/blender/buildings/casting_skid.py, casting-skid.glb, node 'skid':
 // the same runners and deck); the boxes below are drawn until it has loaded, or if it fails.
 const CASTING_SKID_FILE = 'casting-skid.glb';
-function castingSkidModel(withCasting = true) {
+function castingSkidModel(withCasting = true, form = undefined) {
       const U = 1.6, g = new THREE.Group(), S = GM_SKID, top = (S.runner[1] + S.deckT) * U;
       g.name = 'casting_skid';
       const drawn = new THREE.Group();
@@ -1664,150 +1683,9 @@ function castingSkidModel(withCasting = true) {
         g.add(copy);
         g.userData.model = copy;
       }).catch(() => {});
-      if (withCasting) { const c = gmCastingMesh(); c.position.y = top; g.add(c); }
+      if (withCasting) { const c = gmCastingMesh(0, form || gmForm()); c.position.y = top; g.add(c); }
       g.userData.skidTop = top;
       return g;
-    }
-
-// --- Electronics line ----------------------------------------------------------------------------
-// A conveyor-fed SMT box with a window and a light tower
-function smtBoxModel(name, label, w, h, d, body = 'white', accent = 'navy') {
-      const g = new THREE.Group();
-      // Lower cabinet: two service doors with pulls, on levelling feet
-      mmRBox(g, w, 0.71, d, 'lightGrey', 0, 0.04, 0, { r: 0.02 });
-      mmFeet(g, w, d, { inset: 0.06 });
-      mmBox(g, 0.006, 0.6, 0.004, 'black', 0, 0.1, d / 2 + 0.001);
-      [-1, 1].forEach(s => mmHandle(g, 0.14, s * 0.08, 0.45, d / 2, { mat: 'plasticDark', off: 0.02 }));
-      mmPlate(g, 0.1, 0.05, w / 2 - 0.1, 0.65, d / 2 + 0.003);
-      // Upper body with a rounded hood, the accent band, a smoked hood window
-      mmRBox(g, w, h - 0.75, d, body === 'white' ? 'offWhite' : body, 0, 0.75, 0, { r: 0.03 });
-      mmRBox(g, w + 0.01, 0.06, d + 0.01, accent, 0, h - 0.12, 0, { r: 0.012 });
-      const window = mmBox(g, w * 0.6, (h - 0.75) * 0.5, 0.01, 'smoked', 0, 0.85, d / 2 + 0.003);
-      mmFrame(g, w * 0.6 + 0.03, (h - 0.75) * 0.5 + 0.03, 0.015, 0, 0.835, d / 2 + 0.004, 'plasticDark', 0.008);
-      mmHandle(g, w * 0.3, 0, 0.84 + (h - 0.75) * 0.5, d / 2 + 0.005, { axis: 'x', mat: 'plasticDark', off: 0.02 });
-      [-1, 1].forEach(s => mmVents(g, d * 0.4, 0.12, s * (w / 2 + 0.002), h - 0.35, 0, { ry: s * Math.PI / 2, n: 4 }));
-      // The conveyor rails running through it, left to right, with the in and out shelves
-      mmBox(g, w + 0.2, 0.03, 0.02, 'alu', 0, 0.9, 0.06);
-      mmBox(g, w + 0.2, 0.03, 0.02, 'alu', 0, 0.9, -0.06);
-      [-1, 1].forEach(s => { mmBox(g, 0.1, 0.02, 0.16, 'plasticDark', s * (w / 2 + 0.05), 0.88, 0); mmBox(g, 0.04, 0.06, 0.04, 'blackAnod', s * (w / 2 + 0.08), 0.84, -0.09); });
-      mmEstop(g, -w / 2 + 0.08, 0.68, d / 2, 0, 0.8);
-      const tower = mmLightTower(g, w / 2 - 0.06, h, -d / 2 + 0.06);
-      const out = { tower, window, w, h, d, railY: 0.93 };
-      Object.defineProperty(out, 'g', { value: g, enumerable: false });
-      return out;
-    }
-
-function pastePrinterModel() {
-      const s = smtBoxModel('paste', '', 0.9, 1.35, 0.8);
-      const squeegee = mmGroup(s.g, 0, 0.98, 0);
-      mmBox(squeegee, 0.04, 0.06, 0.2, 'steel', -0.15, 0, 0, { rz: 0.4 });
-      mmBox(squeegee, 0.05, 0.03, 0.22, 'blackAnod', -0.16, 0.05, 0, { rz: 0.4 });
-      mmBox(s.g, 0.32, 0.005, 0.26, 'chrome', 0, 0.96, 0);
-      mmFrame(s.g, 0.36, 0.3, 0.02, 0, 0.958, -0.15, 'alu', 0.008);
-      mmSmtConsole(s.g, 0.32, 1.0, 0.42);
-      return mmFinish(s.g, 'paste', { ...s, squeegee, plate: { y: s.railY } });
-    }
-
-function pickPlaceModel() {
-      const s = smtBoxModel('pnp', '', 1.2, 1.45, 0.95);
-      const head = mmGroup(s.g, 0, 1.15, 0);
-      mmRBox(head, 0.14, 0.12, 0.1, 'blackAnod', 0, 0, 0, { r: 0.015 });
-      for (let i = 0; i < 4; i++) mmCyl(head, 0.006, 0.08, 'chrome', -0.045 + i * 0.03, -0.08, 0);
-      mmCyl(head, 0.015, 0.03, 'plasticDark', 0.06, -0.03, 0.04);
-      // The X beam over the board and the feeder bank of component reels along the front
-      mmRBox(s.g, 1.0, 0.06, 0.08, 'alu', 0, 1.24, 0.0, { r: 0.012 });
-      mmBox(s.g, 1.0, 0.05, 0.1, 'plasticDark', 0, 0.73, 0.42);
-      for (let i = 0; i < 9; i++) {
-        mmBox(s.g, 0.05, 0.3, 0.2, 'lightGrey', -0.48 + i * 0.12, 0.75, 0.42);
-        mmCyl(s.g, 0.08, 0.02, i % 3 ? 'black' : 'blue', -0.48 + i * 0.12, 1.0, 0.5, { axis: 'x' });
-        mmCyl(s.g, 0.03, 0.022, 'offWhite', -0.48 + i * 0.12, 1.0, 0.5, { axis: 'x' });
-      }
-      mmBox(s.g, 0.04, 0.1, 0.04, 'anthracite', -0.4, 1.45, 0.3);
-      mmScreen(s.g, 0.24, 0.16, -0.4, 1.63, 0.32).rotation.x = -0.15;
-      return mmFinish(s.g, 'pnp', { ...s, head, plate: { y: s.railY } });
-    }
-
-function reflowOvenModel() {
-      const s = smtBoxModel('reflow', '', 2.0, 1.25, 0.8, 'white', 'red');
-      const zones = [];
-      for (let i = 0; i < 8; i++) zones.push(mmBox(s.g, 0.2, 0.02, 0.5, mmGlow('hot'), -0.8 + i * 0.23, 1.15, 0));
-      // The hood (lifts for service): heater blowers on top of each zone, exhaust stacks, the mesh belt
-      mmRBox(s.g, 2.0, 0.1, 0.8, 'lightGrey', 0, 1.25, 0, { r: 0.02 });
-      for (let i = 0; i < 8; i++) mmCyl(s.g, 0.06, 0.05, 'anthracite', -0.8 + i * 0.23, 1.37, 0);
-      [-0.7, 0.7].forEach(x => { mmCyl(s.g, 0.05, 0.3, 'steel', x, 1.5, -0.25); mmCyl(s.g, 0.06, 0.03, 'steel', x, 1.36, -0.25); });
-      mmBox(s.g, 2.15, 0.006, 0.14, 'steel', 0, 0.905, 0);
-      mmSmtConsole(s.g, 0.85, 0.9, 0.42);
-      return mmFinish(s.g, 'reflow', { ...s, zones, plate: { y: s.railY } });
-    }
-
-function aoiModel() {
-      const s = smtBoxModel('aoi', '', 0.9, 1.4, 0.8, 'white', 'teal');
-      const cam = mmGroup(s.g, 0, 1.12, 0);
-      mmRBox(cam, 0.12, 0.14, 0.12, 'blackAnod', 0, 0, 0, { r: 0.015 });
-      mmCyl(cam, 0.04, 0.04, 'plasticDark', 0, 0.16, 0);
-      const ring = mmCyl(cam, 0.07, 0.015, mmGlow('laser'), 0, -0.01, 0);
-      mmRBox(s.g, 0.8, 0.06, 0.08, 'alu', 0, 1.3, 0, { r: 0.012 });
-      mmScreen(s.g, 0.26, 0.17, 0.25, 1.2, 0.42).rotation.x = -0.1;
-      mmBox(s.g, 0.04, 0.2, 0.04, 'anthracite', 0.25, 1.0, 0.4);
-      return mmFinish(s.g, 'aoi', { ...s, cam, ring, plate: { y: s.railY } });
-    }
-
-function waveSolderModel() {
-      const s = smtBoxModel('wave', '', 1.7, 1.3, 0.8, 'white', 'orange');
-      const pot = mmBox(s.g, 0.4, 0.06, 0.4, mmGlow('hot'), 0.2, 0.83, 0);
-      const wave = mmBox(s.g, 0.36, 0.05, 0.06, 'chrome', 0.2, 0.89, 0);
-      const preheat = mmBox(s.g, 0.4, 0.02, 0.4, mmGlow('hot'), -0.4, 0.83, 0);
-      mmBox(s.g, 0.44, 0.08, 0.44, 'steel', 0.2, 0.76, 0);
-      mmCyl(s.g, 0.06, 0.6, 'steel', 0.6, 1.6, -0.2);
-      mmCyl(s.g, 0.08, 0.04, 'steel', 0.6, 1.32, -0.2);
-      mmCyl(s.g, 0.08, 0.2, 'blue', -0.75, 0.15, 0.25);
-      mmSmtConsole(s.g, -0.6, 0.95, 0.42);
-      return mmFinish(s.g, 'wave', { ...s, pot, wave, preheat, plate: { y: s.railY } });
-    }
-
-function pcbMillModel() {
-      const g = new THREE.Group();
-      mmRBox(g, 0.65, 0.45, 0.55, 'lightGrey', 0, 0, 0, { r: 0.025 });
-      mmBox(g, 0.65, 0.35, 0.55, 'smoked', 0, 0.45, 0);
-      [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(g, 0.02, 0.35, 0.02, 'lightGrey', sx * 0.315, 0.45, sz * 0.265)));
-      mmRBox(g, 0.67, 0.03, 0.57, 'lightGrey', 0, 0.8, 0, { r: 0.01 });
-      mmHandle(g, 0.2, 0, 0.6, 0.28, { axis: 'x', mat: 'plasticDark', off: 0.02 });
-      mmBox(g, 0.5, 0.01, 0.4, 'dark', 0, 0.45, 0);
-      const gantry = mmGroup(g, 0, 0.62, 0);
-      mmBox(gantry, 0.04, 0.05, 0.48, 'grey', 0, 0, 0);
-      const head = mmGroup(gantry, 0.03, 0, 0);
-      mmCyl(head, 0.025, 0.1, 'dark', 0, -0.05, 0);
-      mmCyl(head, 0.004, 0.04, 'chrome', 0, -0.12, 0);
-      mmCyl(head, 0.03, 0.02, 'plasticDark', 0, -0.1, 0);
-      mmVents(g, 0.3, 0.1, -0.1, 0.25, 0.276, { n: 4 });
-      mmCyl(g, 0.012, 0.01, 'lampGreen', 0.25, 0.3, 0.276, { axis: 'z' });
-      mmCable(g, [[0.25, 0.75, -0.2], [0.4, 0.9, -0.3], [0.45, 0.2, -0.35]], 0.025, 'plasticGrey');
-      return mmFinish(g, 'pcbmill', { gantry, head, plate: { y: 0.46 }, travel: { x: 0.18, z: 0.15 } });
-    }
-
-function laserCutterModel() {
-      const g = new THREE.Group();
-      mmRBox(g, 1.1, 0.71, 0.75, 'anthracite', 0, 0.04, 0, { r: 0.025 });
-      mmFeet(g, 1.1, 0.75, { casters: true, inset: 0.08 });
-      mmRBox(g, 1.1, 0.12, 0.75, 'lightGrey', 0, 0.75, 0, { r: 0.02 });
-      const lid = mmGroup(g, 0, 0.87, -0.37);
-      mmRBox(lid, 1.08, 0.04, 0.72, 'anthracite', 0, 0.12, 0.36, { r: 0.015 });
-      mmBox(lid, 0.8, 0.02, 0.4, 'amberGlass', 0, 0.15, 0.36);
-      mmHandle(lid, 0.4, 0, 0.14, 0.72, { axis: 'x', mat: 'plasticDark', off: 0.02 });
-      const gantry = mmGroup(g, 0, 0.84, 0);
-      mmBox(gantry, 0.05, 0.03, 0.6, 'alu', 0, 0, 0);
-      const head = mmGroup(gantry, 0, 0, 0);
-      mmBox(head, 0.05, 0.05, 0.05, 'dark', 0, -0.02, 0);
-      const beam = mmSphere(head, 0.01, mmGlow('laser'), 0, -0.05, 0);
-      beam.material.emissive.setHex(0xff3b3b);
-      mmRBox(g, 0.18, 0.12, 0.02, 'plasticDark', 0.4, 0.55, 0.375, { r: 0.008 });
-      mmScreen(g, 0.1, 0.07, 0.4, 0.6, 0.38);
-      mmEstop(g, 0.4, 0.45, 0.375, 0, 0.8);
-      mmBox(g, 0.5, 0.4, 0.004, 'black', -0.2, 0.15, 0.376);
-      mmHandle(g, 0.2, -0.2, 0.5, 0.375, { axis: 'x', mat: 'plasticDark', off: 0.02 });
-      mmCyl(g, 0.07, 0.1, 'steel', 0.3, 0.5, -0.4, { axis: 'z' });
-      mmCable(g, [[0.3, 0.5, -0.45], [0.3, 0.7, -0.6], [0.3, 1.6, -0.62]], 0.07, 'steel');
-      return mmFinish(g, 'laser', { lid, gantry, head, beam, plate: { y: 0.8 }, travel: { x: 0.4, z: 0.2 } });
     }
 
 // A lab bench (ESD mat, scope and soldering station) where the boards are tested and assembled
@@ -2243,7 +2121,7 @@ function madePartModel(lower) {
       const shaped = typeof imMadeShapeModel === 'function' ? imMadeShapeModel(l) : null;
       if (shaped) return shaped;
       const g = new THREE.Group();
-      const metal = /steel|stainless|titanium|aluminium|aluminum|bronze|brass|copper|cast(ing)?\b|metal|dmls|ebm|ded|machined|haas|taurus|plasma|binder/.test(l);
+      const metal = /steel|stainless|titanium|aluminium|aluminum|bronze|brass|copper|cast(ing)?\b|metal|dmls|ebm|ded|machined|haas|taurus|gantry-milled|plasma|binder/.test(l);
       const mat = /titanium|ebm/.test(l) ? 'tiPowder' : /alumin/.test(l) ? 'alu' : metal ? 'steel'
         : /resin|sla|dlp|msla|polyjet/.test(l) ? 'greyResin' : /nylon|sls|mjf|pa12/.test(l) ? 'powder' : /paper|lom/.test(l) ? 'paper' : /plywood|sign/.test(l) ? 'ply' : /mdf/.test(l) ? 'mdf' : 'orange';
       if (/sign/.test(l)) {
@@ -2329,6 +2207,6 @@ function pcbBoardModel() {
 if (typeof ITEM_MODEL_RULES !== 'undefined') {
   ITEM_MODEL_RULES.unshift(
     [/homemade (weather station|fm radio|radio|robot-friend controller|game console)/, (lower) => realSize(gadgetModel(lower))],
-    [/\b(fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder-jetted|ded|ebm|lom)-(printed|built)\b|\b(haas|taurus|avid|altmill|shopsaber|laguna|pcb|plasma)-(machined|routed|milled|cut)\b/, (lower) => realSize(madePartModel(lower))]
+    [/\b(fdm|sla|dlp|msla|sls|dmls|mjf|polyjet|binder-jetted|ded|ebm|lom)-(printed|built)\b|\b(haas|taurus|gantry|avid|altmill|shopsaber|laguna|pcb|plasma)-(machined|routed|milled|cut)\b/, (lower) => realSize(madePartModel(lower))]
   );
 }

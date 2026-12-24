@@ -36,6 +36,7 @@ const SETUP = ({ JOB, CYCLE_MS, FAR, DAY_HOUR, OPTS = {} }) => {
   if (!FAR) { buildWorkshop3D(); const site = workshopSite(), o = siteToWorld(site, site.outside.x, site.outside.z, 0); state.botPos = { x: o.x, z: o.z }; state.targetPos = { x: o.x, z: o.z }; keloGroup.position.x = o.x; keloGroup.position.z = o.z; }
   // (OPTS.vehicle: one of his own to work on, given to him first, as a gift parks it; said in the report)
   if (OPTS.vehicle && typeof registerVehicle === 'function') { state.belongings.push({ name: OPTS.vehicle, category: 'vehicle' }); const v = registerVehicle(OPTS.vehicle); if (v) v.fuel = 80; if (typeof maintPartsMissing === 'function') maintPartsMissing = () => []; }   // (and its parts said to be in the shop)
+  if (OPTS.lifted) wsLiftHeavySupplies = async (key, d, job, fetched) => ({ ok: true, light: fetched });   // (JOB_OPTS {"lifted":1}: the heavy stock is upstairs already, no forklift trip; said in the report)
   window.__ran = null;
   return { needs: jobNeeds(def, OPTS), missing: missingSupplies(def, OPTS), vehicles: typeof garageVehicles === 'function' ? garageVehicles().map(v => v.name) : null };
 };

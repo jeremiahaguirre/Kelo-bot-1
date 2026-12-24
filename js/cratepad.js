@@ -115,6 +115,8 @@ function buildPoCratePad3D() {
 
 // The crate as a thing of its own (on the forks, or standing in the hangar): the same model as on the pad
 function poCrateModel() {
+      const f = typeof theForklift === 'function' ? theForklift() : null;
+      if (f && f.flLine) return lineForkLoadBack(f.flLine);   // (a machine of floor 2's line, out of its crate: js/electronicscrate.js)
       const g = new THREE.Group();
       g.name = 'poCrate';
       g.scale.setScalar(PO_CRATE_SCALE);
@@ -131,7 +133,8 @@ function poCrateMark(g) { g.userData.poCrate = true; g.userData.isPallet = true;
 // Show the waiting crate (state.poCrate) on the pad, with its collider, or take both away
 function poCrateShow() {
       if (!poCratePadGroup) return;
-      const want = Boolean(state.poCrate);
+      // (a machine of floor 2's line has a crate of its own: js/electronicscrate.js)
+      const line = typeof lineCrateShow === 'function' && lineCrateShow(), want = Boolean(state.poCrate) && !line;
       if (want && !poCrateGroup) {
         const S = poCratePadSpot();
         const g = new THREE.Group();
@@ -162,6 +165,7 @@ function poCrateShow() {
 // A delivery sets a crate down on the pad (false if one is already waiting); the forklift takes it
 function poCratePadPut(what, name = null) {
       if (state.poCrate) return false;
+      if (state.workshop && state.workshop.line) delete state.workshop.line.empty;   // (the empty crate goes back with it)
       state.poCrate = { what: String(what || 'a delivery').slice(0, 80), at: Date.now(), name };
       poCrateShow();
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
@@ -260,7 +264,8 @@ async function poCrateCarryByHand() {
 if (typeof forkliftFetchPoCrate === 'function') {
   const crateBaseFetchRun = forkliftFetchPoCrate;
   forkliftFetchPoCrate = async function (...args) {
-      const c = state.poCrate;
+      const c = state.poCrate, v = theForklift();
+      if ((c && c.line) || (v && v.flLine)) return lineBringIn();
       if (c && c.name && (c.tries || 0) >= PO_CRATE_TRIES) return poCrateCarryByHand();
       const free = forkliftPoCrateWaiting() && !forkliftBusy && !(state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping);
       const r = await crateBaseFetchRun(...args);

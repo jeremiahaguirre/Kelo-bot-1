@@ -41,7 +41,7 @@ function glassFurnaceModel() {
       const g = new THREE.Group();
       // A firebrick box in a welded angle-iron frame, the steel top with its flue hood
       // (real size: the gathering port's centre about 1.05 m up, the body 1.5 m tall)
-      mmBox(g, 1.4, 1.5, 1.2, 'firebrick', 0, 0, 0);
+      mmBox(g, 1.4, 1.5, 1.2, 'fireclay', 0, 0, 0);
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(g, 0.06, 1.55, 0.06, 'castIron', sx * 0.7, 0, sz * 0.6)));
       [0.05, 0.75, 1.45].forEach(y => [-1, 1].forEach(sz => mmBox(g, 1.46, 0.05, 0.03, 'castIron', 0, y, sz * 0.615)));
       mmRBox(g, 1.5, 0.12, 1.3, 'steel', 0, 1.5, 0, { r: 0.02 });
@@ -54,7 +54,7 @@ function glassFurnaceModel() {
       // (a guillotine door on its counterweight: shut over the port, raised for a gather, GLASS_DOOR_LIFT)
       const door = mmGroup(g, 0, 0.8, 0.665);
       mmBox(door, 0.5, 0.5, 0.05, 'steel', 0, 0, 0);
-      mmBox(door, 0.42, 0.42, 0.02, 'firebrick', 0, 0.04, -0.03);
+      mmBox(door, 0.42, 0.42, 0.02, 'fireclay', 0, 0.04, -0.03);
       mmCyl(door, 0.012, 0.25, 'chrome', 0, 0.1, 0.035, { axis: 'x' });
       const beam = glassHeatBeam(); beam.position.set(0, 0.88, 0.7); glassBeams.push({ host: g, door, beam });
       // Burner at the back with its gas train (valve, regulator, pipe down to the floor), thermocouple controller
@@ -62,10 +62,10 @@ function glassFurnaceModel() {
       mmCyl(g, 0.09, 0.05, 'blue', 0.4, 0.95, -0.72, { axis: 'z' });
       mmRod(g, [0.4, 0.95, -0.66], [0.55, 0.05, -0.66], 0.02, 'yellow');
       mmBox(g, 0.06, 0.06, 0.06, 'red', 0.5, 0.45, -0.69);
-      mmRBox(g, 0.3, 0.22, 0.1, 'plasticDark', -0.45, 1.2, 0.65, { r: 0.012 });
-      mmLabel(g, '2100 F', 0.2, 0.07, -0.45, 1.32, 0.703, { bg: '#020617', fg: '#f97316' });
-      mmButtons(g, 3, -0.45, 1.25, 0.7, { gap: 0.05 });
-      return mmFinish(g, 'glassfurnace', { inside, door, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
+      mmRBox(g, 0.3, 0.22, 0.1, 'plasticDark', -0.51, 1.2, 0.644, { r: 0.012 });
+      const temp = mmLabel(g, '2100 F', 0.2, 0.07, -0.51, 1.33, 0.696, { bg: '#020617', fg: '#f97316' });
+      mmButtons(g, 3, -0.51, 1.25, 0.694, { gap: 0.05 });
+      return mmFinish(g, 'glassfurnace', { inside, door, temp, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
     }
 
 function gloryHoleModel() {
@@ -75,8 +75,8 @@ function gloryHoleModel() {
       mmBox(g, 0.68, 0.06, 0.08, 'castIron', 0, 0.35, 0);
       mmCyl(g, 0.42, 0.9, 'steel', 0, 1.05, 0, { axis: 'z' });
       [-0.3, 0, 0.3].forEach(z => mmCyl(g, 0.43, 0.03, 'castIron', 0, 1.05, z, { axis: 'z' }));
-      mmCyl(g, 0.3, 0.02, 'firebrick', 0, 1.05, 0.455, { axis: 'z' });
-      const mouth = mmCyl(g, 0.22, 0.02, mmGlow('hot'), 0, 1.05, 0.46, { axis: 'z' });
+      mmCyl(g, 0.3, 0.02, 'fireclay', 0, 1.05, 0.455, { axis: 'z' });
+      const mouth = mmCyl(g, 0.22, 0.02, mmGlow('hot'), 0, 1.05, 0.468, { axis: 'z' });   // (proud of the steel face: in one plane with it the two flickered in wedges)
       mouth.material.emissiveIntensity = 1.8;
       mmCyl(g, 0.44, 0.06, 'steel', 0, 1.05, 0.44, { axis: 'z' });
       mmCyl(g, 0.06, 0.1, 'steel', 0, 1.05, -0.5, { axis: 'z' });
@@ -92,13 +92,14 @@ function annealerModel() {
       mmRBox(g, 1.6, 0.75, 0.9, 'lightGrey', 0, 0.1, 0, { r: 0.025 });
       [-1, 1].forEach(sx => [-1, 1].forEach(sz => mmBox(g, 0.06, 0.1, 0.06, 'dark', sx * 0.72, 0, sz * 0.38)));
       const inside = mmBox(g, 1.3, 0.02, 0.7, mmGlow('hot'), 0, 0.86, 0);
-      [-1, 1].forEach(s => { mmBox(g, 1.46, 0.02, 0.08, 'firebrick', 0, 0.85, s * 0.39); mmBox(g, 0.08, 0.02, 0.7, 'firebrick', s * 0.69, 0.85, 0); });
+      [-1, 1].forEach(s => { mmBox(g, 1.46, 0.02, 0.08, 'fireclay', 0, 0.85, s * 0.39); mmBox(g, 0.08, 0.02, 0.7, 'fireclay', s * 0.69, 0.85, 0); });
       const lid = mmGroup(g, 0, 0.88, -0.45);
-      mmRBox(lid, 1.6, 0.12, 0.9, 'offWhite', 0, 0, 0.45, { r: 0.02 });
+      // (a clamshell: deep enough for a vase standing on the shelf; it stood out through the flat lid)
+      mmRBox(lid, 1.6, 0.36, 0.9, 'offWhite', 0, 0, 0.45, { r: 0.02 });
       mmHandle(lid, 0.5, 0, 0.06, 0.9, { axis: 'x' });
       [-0.5, 0.5].forEach(x => mmCyl(g, 0.025, 0.1, 'steel', x, 0.9, -0.45, { axis: 'x' }));
-      mmRBox(g, 0.3, 0.2, 0.05, 'plasticDark', 0.55, 0.5, 0.46, { r: 0.012 });
-      const temp = mmLabel(g, 'ANNEAL 900 F', 0.26, 0.08, 0.55, 0.62, 0.49, { bg: '#020617', fg: '#f87171' });
+      mmRBox(g, 0.3, 0.2, 0.05, 'plasticDark', 0.55, 0.5, 0.45, { r: 0.012 });
+      const temp = mmLabel(g, 'ANNEAL 900 F', 0.26, 0.08, 0.55, 0.64, 0.479, { bg: '#020617', fg: '#f87171' });
       mmButtons(g, 3, 0.55, 0.55, 0.485, { gap: 0.05 });
       mmVents(g, 0.5, 0.15, -0.4, 0.45, 0.451, { n: 4 });
       return mmFinish(g, 'annealer', { inside, lid, temp, plate: { y: 0.9 }, w: 1.6, d: 0.9 });
@@ -139,7 +140,7 @@ function pipeWarmerModel() {
       const g = new THREE.Group();
       // (centred on its footprint: the body from z -0.65 to -0.05, the pipes' ends out to z 0.65)
       mmRBox(g, 0.5, 0.75, 0.6, 'anthracite', 0, 0, -0.35, { r: 0.02 });
-      mmBox(g, 0.44, 0.04, 0.54, 'firebrick', 0, 0.73, -0.35);
+      mmBox(g, 0.44, 0.04, 0.54, 'fireclay', 0, 0.73, -0.35);
       const glow = mmBox(g, 0.4, 0.02, 0.5, mmGlow('hot'), 0, 0.76, -0.35);
       glow.material.emissiveIntensity = 0.6;
       // (the first two slots: the blowpipe and the punty he works with, real tools laid there, glassParkTools)
@@ -151,7 +152,7 @@ function pipeWarmerModel() {
       [-0.22, 0.22].forEach(x => mmBox(g, 0.04, 0.76, 0.04, 'castIron', x, 0, 0.6));
       mmVents(g, 0.3, 0.12, 0, 0.4, -0.049, { n: 4 });
       mmCyl(g, 0.03, 0.02, 'blue', 0.18, 0.55, -0.045, { axis: 'z' });
-      return mmFinish(g, 'pipewarmer', { w: 0.5, d: 1.3 });
+      return mmFinish(g, 'pipewarmer', { burner: glow, w: 0.5, d: 1.3 });
     }
 
 function glassToolRackModel() {
@@ -182,18 +183,18 @@ function glassToolRackModel() {
     }
 
 function glassBinsModel() {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), names = [];
       [['cullet', 'glass'], ['frit', 'red'], ['colour rod', 'blue']].forEach(([n, c], i) => {
         const x = -0.55 + i * 0.55;
         mmRBox(g, 0.5, 0.5, 0.45, 'lightGrey', x, 0, 0, { r: 0.02 });
         mmBox(g, 0.44, 0.05, 0.4, c, x, 0.47, 0);
         mmBox(g, 0.5, 0.03, 0.05, 'anthracite', x, 0.48, -0.2);
-        mmLabel(g, n.toUpperCase(), 0.3, 0.06, x, 0.3, 0.226, { bg: '#e5e7eb', fg: '#111827' });
+        names.push(mmLabel(g, n.toUpperCase(), 0.3, 0.06, x, 0.3, 0.226, { bg: '#e5e7eb', fg: '#111827' }));
         mmBox(g, 0.2, 0.03, 0.02, 'plasticDark', x, 0.2, 0.23);
       });
       for (let i = 0; i < 8; i++) mmCyl(g, 0.008, 0.4, i % 2 ? 'red' : 'blue', 0.45 + (i % 4) * 0.02, 0.62, -0.08 + Math.floor(i / 4) * 0.03, { rz: 1.3 });
       mmCyl(g, 0.05, 0.06, 'glass', -0.35, 0.53, 0.1);
-      return mmFinish(g, 'glassbins', { w: 1.7, d: 0.5 });
+      return mmFinish(g, 'glassbins', { names, w: 1.7, d: 0.5 });
     }
 
 function glassSafetyModel() {
@@ -274,7 +275,7 @@ function g3(def) {
 // safety board on the west wall, the bins at the front.
 g3({ key: 'glassfurnace', name: 'Glass furnace (crucible, 2100 °F)', short: 'glass furnace', at: { x: -6.6, z: -6.15, ry: 0 }, size: { w: 2.4, h: 4.16, d: 2.34 }, skill: 'Gathering glass', model: glassFurnaceModel });
 g3({ key: 'gloryhole', name: 'Glory hole', short: 'glory hole', at: { x: -4.45, z: -6.35, ry: 0 }, size: { w: 1.46, h: 2.38, d: 1.74 }, skill: 'Reheating in the glory hole', model: gloryHoleModel });
-g3({ key: 'annealer', name: 'Annealer (lehr)', short: 'annealer', at: { x: -2.3, z: -6.55, ry: 0 }, size: { w: 2.56, h: 1.6, d: 1.6 }, skill: 'Annealing glass', model: annealerModel, stand: { x: -2.3, z: -5.6 } });
+g3({ key: 'annealer', name: 'Annealer (lehr)', short: 'annealer', at: { x: -2.3, z: -6.55, ry: 0 }, size: { w: 2.56, h: 1.98, d: 1.6 }, skill: 'Annealing glass', model: annealerModel, stand: { x: -2.3, z: -5.6 } });
 g3({ key: 'marver', name: 'Marver table', short: 'marver', at: { x: -6.4, z: -2.7, ry: 0 }, size: { w: 1.92, h: 1.44, d: 0.96 }, skill: 'Marvering', model: marverModel });
 g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench", at: { x: -3.75, z: -2.7, ry: 0 }, size: { w: 3.08, h: 1.92, d: 1.08 }, skill: 'Shaping at the bench', model: glassBenchModel, stand: { x: -3.75, z: -1.6 }, onBuilt: m => glassParkTools(m, 'glassbench') });
 g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -6.9, z: -0.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.31, d: 2.08 }, model: pipeWarmerModel,
@@ -841,6 +842,8 @@ registerWorkshopMachine({
       const c = glass.clone();
       c.material = glass.material.clone();
       c.position.set(0, 0, 0); c.rotation.set(0, 0, 0);
+      c.userData.jobPiece = true;   // (js/realplaces.js: home with him)
+      c.scale.copy(glass.getWorldScale(new THREE.Vector3())); c.userData.ownSize = true;   // (as big as it lies there, whatever the machine is scaled by: it shrank to two thirds as he took it)
       setCarriedObject(c, 0, { from: glass });
       lifted = true;
       await ctx.wait(1200);
@@ -908,7 +911,7 @@ registerWorkshopMachine({
       if (R.items.length) hands();
       const r = await fn(ctx, ctx.model); await settle(ctx); machineSkill(k, 2); return r !== false; } });
 
-    const T_FURNACE = [0, 0.95, 0.42], T_MARVER = [0, 0.95, 0], T_GLORY = [0, 1.05, 0.29], T_ANNEAL = [0, 0.95, 0.05];
+    const T_FURNACE = [0, 0.985, 0.27], T_MARVER = [0, 0.95, 0], T_GLORY = [0, 1.05, 0.29], T_ANNEAL = [0, 0.95, 0.05];
     const sF = stand('glassfurnace', T_FURNACE), sM = stand('marver', T_MARVER, [0.6, 0.8]), sG = stand('gloryhole', T_GLORY), sA = stand('annealer', T_ANNEAL);
     const benchAt = D('glassbench').at, warmerAt = D('pipewarmer').at;
     // in front of the bucket on the tool rack's right (the rack's frame x 0.3 m, its front z 0.26 m)

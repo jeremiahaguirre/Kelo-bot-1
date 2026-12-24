@@ -165,7 +165,7 @@ function hallFloorAt(x, z) {
       if (typeof NORTH_BUILDING === 'undefined') return null;   // (no north yard loaded: js/workshopnorth.js)
       if (!hallFloorList) {
         const N = NORTH_BUILDING, Y = N.bay, r = b => [b.x - b.w / 2 + 0.1, b.x + b.w / 2 - 0.1, b.z - b.d / 2 + 0.1, b.z + b.d / 2 - 0.1];
-        hallFloorList = [r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
+        hallFloorList = [...(typeof WORKSHOP_HANGAR !== 'undefined' ? [r(WORKSHOP_HANGAR)] : []), r(NORTH_HANGAR), r(GARAGE_HALL), r(N), [N.x + Y.x0 + 0.1, N.x + Y.x1 - 0.1, N.z + Y.z0 + 0.1, N.z + Y.z1 + 0.1]];
       }
       for (const b of hallFloorList) if (x > b[0] && x < b[1] && z > b[2] && z < b[3]) return WORKSHOP_PAD_Y + 0.12;
       return null;
@@ -3146,7 +3146,25 @@ function walkReaches(to, from = null) {
       currentPathPartial = keep;
       return ok;
     }
+// A "no" is remembered: he tries again from the very spot where he stopped (13 times in 3 minutes, BUG-258), and to say no the whole
+// grid is looked through, and the fine one after it. Only the same question, on foot, with everything standing as it stood, gets the same
+// answer, and only for half a minute
+const PATH_NO_MS = 30000, PATH_NO_KEEP = 8;
+let pathNos = [];
+function pathNoKey(from, to) {
+      if (typeof state !== 'undefined' && state.riding) return null;
+      return [from.x, from.z, to.x, to.z, obstacleSignature(), footLakeOff, footWetLimit(from, to), typeof railBridgePlan !== 'undefined' && railBridgePlan,
+        typeof currentSeason === 'function' && currentSeason(), pathSnow.doneAt].join();
+    }
 function findPath(from, to) {
+      const now = performance.now(), key = pathNoKey(from, to);
+      const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
+      if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
+      const path = findPathNow(from, to);
+      if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
+      return path;
+    }
+function findPathNow(from, to) {
       currentPathPartial = false;
       const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
       if (over) return over;

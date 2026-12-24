@@ -17,7 +17,8 @@ for name in ('glove-stand', 'glove-stand-hot', 'glove-stand-sharp'):
   tray = name != 'glove-stand'; TW = 0.28; W = GW + (TW + 0.02 if tray else 0)
   gx = -W / 2 + GW / 2; tx = W / 2 - TW / 2
   box('base', 0, 0.005, 0, min(0.44, W), 0.010, 0.30, frame, bevel=0.003)
-  tube('post', (0, 0.010, 0), (0, TOP - 0.02, 0), 0.024, m=frame)
+  tube('post', (0, 0.010, 0), (0, TOP - 0.013, 0), 0.024, m=frame)
+  box('cross', 0, TOP - 0.013, 0, 0.07, 0.020, 0.19, frame)   # (the post's head: it carries the two arms)
   for s in (-1, 1): box('arm', 0, TOP - 0.013, s * 0.10, W - 0.03, 0.022, 0.03, frame, bevel=0.002)
   box('top', gx, TOP - 0.001, 0, GW, 0.002, GD, steel)
   for s in (-1, 1): box('top_side', gx + s * (GW / 2 - 0.0008), TOP + 0.004, 0, 0.0016, 0.012, GD, steel)

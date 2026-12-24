@@ -100,8 +100,8 @@ describe('rowboat.glb on the drawn rowboat', () => {
     assert.equal(r.on.grip_L.part, 'oarL');
     assert.equal(r.on.grip_R.part, 'oarR');
     assert.equal(r.drawnLeft, 0, 'every drawn mesh replaced');
-    // the measured box is the GLB's (3.733 x 0.947 x 4.582 m, at 1.6 units a metre)
-    const want = [3.733, 0.947, 4.582].map(v => v * 1.6);
+    // the measured box is the GLB's (3.697 x 0.946 x 4.565 m, at 1.6 units a metre)
+    const want = [3.697, 0.946, 4.565].map(v => v * 1.6);
     r.size.forEach((v, i) => assert.ok(Math.abs(v - want[i]) < 0.02, `measured ${v.toFixed(3)} u vs the model's ${want[i].toFixed(3)}`));
   });
   it('parked, the oars are shipped inside the hull: every oar point within the hull\'s section, over the floor, no neighbour slot crossed', () => {
@@ -202,7 +202,7 @@ describe('canoe.glb and kayak.glb on the drawn canoe and kayak', () => {
         const measure = () => { w.updateMatrixWorld(true); const box = new THREE.Box3(); w.traverse(o => { if (vis(o)) box.expandByObject(o); }); return box; };
         let held = 0; w.userData.paddle.children.forEach(c => { if (c.name === 'vglb:paddle') held = c.children.length; });
         const parked = measure(), ps = parked.getSize(new THREE.Vector3());
-        w.updateMatrixWorld(true); const pp = new THREE.Box3().setFromObject(w.userData.paddle, true);
+        w.updateMatrixWorld(true); const pp = new THREE.Box3(); w.userData.paddle.traverse(o => { if (vis(o)) pp.expandByObject(o, true); });   // (what is seen of it: the drawn one is hidden)
         rowboatOarPose(w.userData, false);
         const inHands = measure().getSize(new THREE.Vector3());
         return { glb: w.userData.glbModel, held, on: w.userData.anchorOn || {}, parked: [ps.x, ps.y, ps.z], minY: parked.min.y, paddleMinY: pp.min.y, inHands: [inHands.x, inHands.z], D };

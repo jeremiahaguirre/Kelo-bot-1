@@ -32,7 +32,52 @@ const planebay = async ({ step, arg, wait, free, own }) => {
   await step('and round again', () => work(async () => `${await turnPlaneTo(v, site.rotY || 0, 'Turning his airplane around')} ${pose()}`), 300000);
   await step('pushed back in', () => work(async () => `${await pushPlane(v, { x: site.x, z: site.z }, 'Pushing his airplane back into the hangar')} ${pose()} ${String(state.speechBubble).slice(0, 90)}`), 300000);
 };
+// His airplane's trip on its trailer (js/planehaul.js), in pieces that can be played side by side. arg: from, to; loaded: begins at the
+// trailer's parking place with the airplane and its wings tied down; until: the step it stops before
+const planehaul = async ({ step, arg, wait, free, own, S }) => {
+  readyToOperate = () => true; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {}; pilotTrained = () => true; flyBuiltAirplane = async () => false;
+  state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
+  if (arg.la) state.unlockedFeatures = Object.assign(state.unlockedFeatures || {}, { laExpansion: { at: 1 } });
+  await free(); buildWorkshop3D();
+  const bom = bomFromTemplate('ultralight'); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
+  const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p); siteFor(p);
+  for (let i = 0; i < 40 && !planeTripV(); i++) { finishBuild(p.id); await wait(300); }
+  const v = planeTripV(), Y = PLANE_YARD[arg.from], S0 = planeSite(arg.from); Object.assign(v, { x: S0.x, z: S0.z, rotY: S0.rotY }); p.site = S0;
+  const have = (id, name, o) => { const q = Object.assign({ id, name, kind: vehicleTypeFor(name).kind, load: 0, fuel: 100, wear: 0 }, o); state.vehicles.push(q); return q; }, r = Y.front > 0 ? 0 : Math.PI;
+  const tr = have('tr-live', 'An aircraft trailer with a winch and wing racks', { x: Y.park[0], z: Y.park[1], rotY: r }), tow = have('tow-live', 'A pickup truck with a tow hitch', { x: Y.park[0] + Y.front * 13.5, z: Y.park[1], rotY: r });
+  renderVehicles3D(); for (let i = 0; i < 150 && !(planeRoot(v) && planeRoot(v).userData.glbModel && vehicleMeshes[tr.id] && vehicleMeshes[tr.id].userData.rack_L1 && vehicleMeshes[tr.id].userData.glbModel !== undefined); i++) { renderVehicles3D(); await wait(100); }
+  const t = planeTripNow(); state.botPos = { x: Y.park[0] + 2, z: Y.park[1] - 5 };
+  if (arg.loaded) {
+    const w = planeYardAt(arg.from, 0), T = tripStateNow(), one = { L: true, R: true }; Object.assign(tr, { x: w.x, z: w.z, rotY: w.b }); Object.assign(tow, { x: w.tx, z: w.tz, rotY: w.th - Math.PI / 2 });
+    T.hitch = { tow: tow.id, trailer: tr.id, home: { x: w.tx, z: w.tz, rotY: w.b } }; T.loads[tr.id] = v.id;
+    Object.assign(t, { wings: { L: 'trailer', R: 'trailer' }, body: 'trailer', bodyX: PLANE_HAUL.on, prop: 1, how: { ramp: 0, jack: 0, racks: { L1: 1, L2: 1, R1: 1, R2: 1 }, chocks: one, straps: { gear_L: true, gear_R: true, tail: true, wing_L1: true, wing_L2: true, wing_R1: true, wing_R2: true } } });
+    state.botPos = { x: tow.x - 4, z: tow.z - 4 };
+  }
+  state.targetPos = { ...state.botPos }; renderVehicles3D(); await wait(1500); await free();
+  const keys = [], run = async () => { state.isPracticing = true; try { return await planeHaul(arg.to, async k => { keys.push(k); S.step = k; if (k.startsWith(arg.until || '-')) throw new Error('until'); }); } catch (e) { if (e.message !== 'until') throw e; return true; } finally { state.isPracticing = false; } };
+  await step(`${arg.from} to ${arg.to}${arg.loaded ? ', loaded' : ''}`, () => own(async () => `${await run()} ${keys.join(' ')}`), 1500000);
+};
+// Finished in a bay (arg.bay) with no trailer about: out by the bay's own door, off from the field, down, taxied home and back into the bay
+// (BUG-410: from the big hangar's bays it took off inside the building). Never off the ground under or in a hangar's roof
+const planefly = async ({ step, arg, wait, free, own }) => {
+  readyToOperate = () => true; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {}; pilotTrained = () => true;
+  state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });
+  await free(); buildWorkshop3D();
+  const bom = bomFromTemplate('ultralight'); bom.subs.forEach(s => { s.built = true; (s.steps || []).forEach(q => { q.done = true; }); });
+  const p = { id: 'plane-live', bom, status: 'complete', progress: {}, fuelGal: 10, createdAt: 1 }; (state.buildProjects = state.buildProjects || []).push(p);
+  // (the site as the bay gives it: bays before it are taken by builds)
+  const taken = []; for (let n = 0; n < 4 && siteFor(p).bay !== arg.bay; n++) { const q = { id: 'taken' + n, bom: JSON.parse(JSON.stringify(bom)), status: 'building', progress: {}, site: p.site, createdAt: 2 }; taken.push(q); state.buildProjects.push(q); delete p.site; }
+  const site = siteFor(p); state.buildProjects = state.buildProjects.filter(q => !taken.includes(q));
+  for (let i = 0; i < 40 && !builtAirplane(); i++) { finishBuild(p.id); await wait(300); }
+  const v = builtAirplane().v; v.fuel = 100; Object.assign(v, { x: site.x, z: site.z, rotY: site.rotY }); renderVehicles3D(); await wait(15000); await free();
+  let high = 0, under = 0, off = null, low = null; const halls = [NORTH_HANGAR, GARAGE_HALL, WORKSHOP_HANGAR, NORTH_BUILDING];
+  keloFrameHooks.push({ fn: () => { const m = vehicleMeshes[v.id]; if (!m || state.riding !== v.id) return; const q = m.position, up = q.y - getIslandGroundHeight(q.x, q.z); high = Math.max(high, up); if (up > 0.5) { if (!off) off = [+q.x.toFixed(1), +q.z.toFixed(1)]; for (const b of halls) if (Math.abs(q.x - b.x) < b.w / 2 + 8 && Math.abs(q.z - b.z) < b.d / 2 + 8 && up < 26) { under++; const h = [+up.toFixed(1), +q.x.toFixed(1), +q.z.toFixed(1)]; if (!low || h[0] < low[0]) low = h; } } } });
+  await step(`bay ${arg.bay}: ${JSON.stringify([site.x, site.z, site.rotY, site.door && site.door.facing])}`, () => own(async () => { const r = await flyBuiltAirplane('the check'); return `${r} off the ground at ${off}, up to ${high.toFixed(0)}, frames beside or over a hall under 26 u ${under}, lowest ${low}, stands at ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`; }), 900000);
+};
+const HAUL = (from, to) => { const o = { play: planehaul, extra: true, game: 1500 }; return { [`planehaul-${from}-a`]: { ...o, arg: { from, to, la: true, until: 'road' } }, [`planehaul-${from}-b`]: { ...o, arg: { from, to, la: true, loaded: true } } }; };
 module.exports = {
+  planefly1: { play: planefly, arg: { bay: 1 }, extra: true, game: 1000 }, planefly3: { play: planefly, arg: { bay: 3 }, extra: true, game: 1000 }, planefly4: { play: planefly, arg: { bay: 4 }, extra: true, game: 1000 },
+  ...HAUL('ws', 'north'), ...HAUL('north', 'ws'),
   planebay: { play: planebay, arg: {}, extra: true, game: 700 },
   planelook: { play: planebay, arg: { look: true }, extra: true, game: 40 },
   planebayfull: { play: planebay, arg: { fleet: ['A pickup truck', 'Dump truck', 'Boat trailer', 'Rowboat', 'Farm tractor', 'Mountain bike'] }, extra: true, game: 700 }

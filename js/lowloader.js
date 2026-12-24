@@ -95,7 +95,7 @@ function lowloaderModel() {
       P.build(root);
       TD.build(tdoor); root.add(tdoor);
       [-1, 1].forEach(s => { const w = hvWheel(0.55, 0.32, 'alu', 'block', s); w.position.set(3.0 * HV_U, 0.55 * HV_U, s * 1.04 * HV_U); root.add(w); });
-      [-1.2, -2.55].forEach(x => root.add(hvAxle(x, 0.55, 0.55, 0.3, 1.6, 'alu', 'block', true)));
+      [-0.2, -1.5].forEach(x => root.add(hvAxle(x, 0.55, 0.55, 0.3, 1.6, 'alu', 'block', true)));
       // --- The trailer, turning on the kingpin (its own group, in units, its origin at the kingpin)
       const trailer = hvGroup(LL_KINGPIN, 0, 0), T = hvParts(), k = x => x - LL_KINGPIN;
       // the gooseneck: over the fifth wheel, then down to the deck
@@ -159,7 +159,7 @@ function lowloaderModel() {
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab ---------------
 // Driven as an articulated rig (js/driving.js drvArticStep). The reference rig: a three-axle tractor with a
-// 4.9 m wheelbase (steer axle +3.0 m to the middle of the tandem -1.9 m), the kingpin at -0.6 m, and the trailer
+// 4.9 m wheelbase (for the planning; drawn, the drive axles stand at -0.2 and -1.5 m, clear of the trailer's neck), the kingpin at -0.6 m, and the trailer
 // 9.05 m from the kingpin to the middle of its axles. Planned at its whole length (15.4 m) with a 15 m turning
 // circle (radius at the kingpin: there the trailer settles at asin(9.05 / 15) = 37° on the tightest turn, well
 // under the 60° limit) and 0.6 m each side of its 2.6 m for the trailer cutting in.

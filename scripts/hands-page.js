@@ -7,7 +7,8 @@
   S.row = k => rows[S.step + ' | ' + k] || (rows[S.step + ' | ' + k] = {});
   const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at + ' at ' + (window.__clock.now / 1000 - 60).toFixed(1) + ' s, ' + String(state.moodTitle).slice(0, 40); } };
   S.frame = () => {
-    frames++; keloGroup.updateWorldMatrix(true, true);
+    frames++; scene.updateMatrixWorld();   // (as the drawing does, which is left out here: the plant barrier went up and still counted as down, and the truck stood before it for good)
+    keloGroup.updateWorldMatrix(true, true);
     const cur = keloClip.cur, drive = cur && cur.A.name === 'drive' ? cur : null, ph = drive ? drive.phase : state.riding ? 'riding' : 'afoot';
     const now = { p: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), ride: state.riding, ph };
     const m = state.riding && vehicleMeshes[state.riding]; now.v = m ? m.position.clone() : null;
@@ -27,7 +28,8 @@
       }
     }
     // in the seat: each hand on what it holds (wheel, stick, oar)
-    if (ph === 'loop' && state.riding && drive.t > 0) { const C = keloCabOf(vehicleMeshes[state.riding] || {}); if (C) for (const s of ['l', 'r']) if (C.hand[s]) { const g = W(C.hand[s]), L = v => keloGroup.worldToLocal(v.clone()).toArray().map(q => +q.toFixed(2)).join(','), d = cm(now[s].distanceTo(g)); if (window.__far && d > 30 && !(S.said > 6)) { S.said = (S.said || 0) + 1; const R = keloReachTargets(); S.row('far ' + S.said + ' ' + s + ' grip ' + L(g) + ' palm ' + L(now[s]) + ' shoulder ' + L(W(s === 'l' ? keloLeftArm : keloRightArm)) + ' reach ' + (R ? Object.entries(R).map(([k, v]) => k + ' ' + (v && v.x !== undefined ? L(v) : v)) : R) + ' ride ' + JSON.stringify(Object.entries(keloClipRideReach() || {}).map(([k, v]) => k + ' ' + (v ? L(v) : v))) + ' rot ' + [keloGroup.rotation.x, keloGroup.rotation.z].map(q => q.toFixed(2)) + ' fn ' + (keloReach.fn ? keloReach.fn.name || 'anon' : '')).max = 99; } S.gap('on the grip ' + s + (typeof boatClose !== 'undefined' && boatClose ? ' close' : ''), d); } }
+    if (ph === 'loop' && state.riding && drive.t > 0) { const C = keloCabOf(vehicleMeshes[state.riding] || {}); const B = typeof boatPush !== 'undefined' && boatPush && boatPush.id === state.riding ? boatPush : null, ship = typeof boatShipped !== 'undefined' && boatShipped === state.riding, holds = s => B ? B[s] : ship ? null : C.hand[s];
+      if (C) for (const s of ['l', 'r']) if (holds(s)) { const g = W(holds(s)), L = v => keloGroup.worldToLocal(v.clone()).toArray().map(q => +q.toFixed(2)).join(','), d = cm(now[s].distanceTo(g)); if (window.__far && d > 30 && !(S.said > 6)) { S.said = (S.said || 0) + 1; const R = keloReachTargets(); S.row('far ' + S.said + ' ' + s + ' grip ' + L(g) + ' palm ' + L(now[s]) + ' shoulder ' + L(W(s === 'l' ? keloLeftArm : keloRightArm)) + ' reach ' + (R ? Object.entries(R).map(([k, v]) => k + ' ' + (v && v.x !== undefined ? L(v) : v)) : R) + ' ride ' + JSON.stringify(Object.entries(keloClipRideReach() || {}).map(([k, v]) => k + ' ' + (v ? L(v) : v))) + ' rot ' + [keloGroup.rotation.x, keloGroup.rotation.z].map(q => q.toFixed(2)) + ' fn ' + (keloReach.fn ? keloReach.fn.name || 'anon' : '')).max = 99; } S.gap('on the grip ' + s + (B ? ' shoving' : ''), d); } }
     // the fuel nozzle and the cap: his palm on them, how far they go in a frame, and the spout in the filler while it runs
     const H = typeof fuelHand !== 'undefined' && fuelHand.rig;
     if (H) {

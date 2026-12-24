@@ -85,7 +85,8 @@ box('push_heel', 0.008, 0.0, 0.0, 0.016, 0.012, 0.019, ply, parent=ps)
 import math as _m
 _a = _m.radians(35)
 _b = box('push_body', -0.085, 0.095, 0.0, 0.24, 0.05, 0.019, ply, parent=ps)
-_b.rotation_euler[1] = _a   # (about three.js z: its back end up)
+_b.rotation_euler[1] = _a   # (about three.js z: its back end up), round its own middle: it hung over the sole and beside the handle
+_b.location[0], _b.location[2] = -0.085 - (-0.085 * _m.cos(_a) + 0.095 * _m.sin(_a)), 0.095 - (0.085 * _m.sin(_a) + 0.095 * _m.cos(_a))
 box('push_handle', -0.20, 0.17, 0.0, 0.08, 0.035, 0.019, ply, parent=ps)
 empty('grip_push', -0.20, 0.17, 0.0, parent=ps)
 export('wood-board')

@@ -68,6 +68,7 @@ async function shop() {
       for (let i = 0; i <= 20; i++) { anim(i / 20, i * 0.37); if (ctx.sample) ctx.sample(title); }
     }
   `);
+  runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/realplaces.js'), 'utf8'));
   runInCtx(ctx, fs.readFileSync(path.join(ROOT, 'js/woodshop.js'), 'utf8'));
   ctx.__lathe = lathe; ctx.__gouge = gouge;
   runInCtx(ctx, `WOOD_GLB['wood-lathe.glb'] = { scene: this.__lathe }; WOOD_GLB['bowl-gouge.glb'] = { scene: this.__gouge };`);
@@ -171,7 +172,7 @@ describe('woodshop: the lathe in the game', () => {
     assert.ok(r.out.stages[0] <= 0.1 && r.out.stages[r.out.stages.length - 1] >= 2.95, `stages ${r.out.stages[0]}..${r.out.stages[r.out.stages.length - 1]}`);
     assert.deepEqual(r.said, ['Truing the blank round', 'Turning the bowl with the gouge', 'Sanding and oiling it while it spins']);
     assert.deepEqual(r.used, ['bowlBlank', 'sandpaper', 'woodFinish']);
-    assert.deepEqual(r.carried, ['up', 'down'], 'he lifts the bowl off and sets it down');
+    assert.deepEqual(r.carried, ['up'], 'he lifts the bowl off, and it stays in his hands: it goes home with him (BUG-244)');
     assert.equal(r.after, null);
   });
 
@@ -203,7 +204,7 @@ describe('woodshop: the lathe in the game', () => {
   it('after a reload he goes back to the half-done bowl and turns the rest with the gouge in his hands (js/machines.js)', async () => {
     const { scene: lathe, THREE } = await glb('wood-lathe');
     const { scene: gouge } = await glb('bowl-gouge');
-    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/machines.js'], { THREE });
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/realplaces.js', 'js/machines.js'], { THREE });
     runInCtx(ctx, `
       var WORKSHOP_MACHINES = {}, said = [], held = 0, made = [];
       function registerWorkshopMachine(def) { WORKSHOP_MACHINES[def.key] = { floor: 1, ...def }; return WORKSHOP_MACHINES[def.key]; }

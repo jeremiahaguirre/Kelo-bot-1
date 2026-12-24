@@ -19,3 +19,6 @@ STEP 2, THE RIDING (after my word):
 
 RULES: only what you read, ran, measured or saw counts; say plainly what you did not check. Models from Blender, assets local and permissively licensed.
 WORKING LEAN: nearest tests while working, npm run test:affected once at the end with --base <sha of your start> (in a shallow clone it picks 0 tests and still ends well: read how many ran), no full npm test. Wait for long runs with ONE call, no polling; short messages. Hand off at 200k context (.claude/handoffs/fix-la-surf.md, push), then stop. Report to "@parent" with send_message.
+
+## Added by Jeremiah, 2026-12-24
+"Make sure the surf board will affect the wave". The water answers the board: a groove under it and along the rail, a carved track that stays on the face and fades, white water from tail and fins, a fan of spray in turns, small wakes while paddling, rings while waiting, a real splash in a fall; lip and foam break round him, not through him. He rides on the dented water (drawn height and laSurfAt agree). Only near him, no slower on any level. The clip for him must show the track and the spray in a turn. Surf #2, fix/la-surf2.

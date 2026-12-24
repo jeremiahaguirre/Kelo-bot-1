@@ -7,7 +7,7 @@ function world() {
   const log = [], obj = () => { const o = new THREE.Object3D(); o.updateMatrixWorld(true); return o; }, D = new THREE.Object3D(), m = new THREE.Object3D(); m.add(D); D.position.set(0.98 * U, 0, -0.8 * U); m.userData = { door: D, doorHinge: 'front' }; m.updateMatrixWorld(true);
   const ctx = vm.createContext({ THREE, Math, Map, Object, Boolean, String, KELO_PALM: 0.06, keloCabOf: () => ({ model: { userData: { glbModel: 'x/pickup.glb' } }, steps: [] }), boardNote: w => log.push(w), state: {}, vehClimb: null,
     keloLeftHand: obj(), keloRightHand: obj(), keloLeftElbow: obj(), keloRightElbow: obj() });
-  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, boardHandles };', ctx);
+  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, keloDoorWayFit, boardHandles };', ctx);
   const put = p => { const h = ctx.keloRightHand, e = ctx.keloRightElbow; e.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); h.position.copy(p).add(new THREE.Vector3(0, 0.06, 0)); h.updateMatrixWorld(true); e.updateMatrixWorld(true); };
   return { ctx, X: ctx.X, m, D, log, put, S: { m, D, K: ctx.X.KELO_DOORS.pickup, s: 'r', v: {} } };
 }
@@ -27,5 +27,13 @@ describe('cab doors by his hand', () => {
     for (const [n, K] of Object.entries(X.KELO_DOORS)) { assert.ok(K.out[1] <= 1.4, n + ' handle ' + K.out[1]); const s = K.hinge[0] > K.out[0] ? -1 : 1;
       for (let a = 0; a <= K.open; a += 0.05) { const [x, z] = X.keloDoorWayAt(K, a), ex = K.hinge[0] + s * K.len * Math.cos(a), ez = K.hinge[1] - K.len * Math.sin(a), t = Math.max(0, Math.min(1, ((x - K.hinge[0]) * (ex - K.hinge[0]) + (z - K.hinge[1]) * (ez - K.hinge[1])) / K.len ** 2)), d = Math.hypot(x - K.hinge[0] - t * (ex - K.hinge[0]), z - K.hinge[1] - t * (ez - K.hinge[1]));
         assert.ok(d > 0.22, n + ' at ' + a.toFixed(2) + ' rad: ' + d.toFixed(2) + ' m'); } }
+  });
+  it('a door that hangs in a frame of its own size (the mixer file, in metres): its marks and his place are the same in the world', () => {
+    const { X, D, m, S } = world(), a = X.keloDoorPoint(m, S.K, S.K.out, 0.6, new THREE.Vector3()), F = new THREE.Object3D(); F.scale.setScalar(U); m.add(F); F.add(D); D.position.divideScalar(U); m.updateMatrixWorld(true);
+    assert.ok(X.keloDoorPoint(m, S.K, S.K.out, 0.6, new THREE.Vector3()).distanceTo(a) < 1e-6);
+  });
+  it('the ground lower than the vehicle: he stands nearer to the handle, never in the door', () => {
+    const { X, S } = world(), K = S.K; S.up = true; const d = y => { S.y = y; const [x, z] = X.keloDoorWayFit(S, 0); return [Math.hypot(x - K.out[0], z - K.out[2]), K.hinge[1] - z]; };
+    const level = d(-0.4 * U), low = d(-0.75 * U); assert.ok(low[0] < level[0] - 0.02, level + ' / ' + low); assert.ok(low[1] > 0.2, 'from the door ' + low[1]);
   });
 });

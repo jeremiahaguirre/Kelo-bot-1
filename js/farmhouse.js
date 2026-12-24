@@ -7,12 +7,13 @@ const FARM_HOUSE = {
   load: 70, seeOpen: 40, small: 45,              // metres from the walls: fetched at, drawn at through the open door, the porch's small things
   door: { x: -0.53, z: 4.9, swing: 1.5, speed: 2.4, at: 3, into: 4.4, leaf: 1.12 },   // hung on its west jamb, opens into the mudroom
   clock: { x: -3.67, y: 1.72, z: -0.565 },
-  lamp: { colour: 0xffd9a0, intensity: 14, distance: 13, decay: 1.7, up: 0.5 },
+  lamp: { colour: 0xffd9a0, intensity: 11, day: 9.5, distance: 13, decay: 1.5, up: 0.5 },
   rooms: [   // x0, x1, z0, z1, its lamp
     ['kitchen', -6.4, -1.65, -0.65, 5, -3.7, 2.45], ['hall', -1.65, 1.65, -0.65, 2.25, 0, 0.8], ['mudroom', -1.65, 1.65, 2.25, 5, 0, 3.55], ['living', 1.65, 6.4, -0.65, 5, 4, 2.2],
     ['bathroom', -6.4, -3.35, -5, -0.65, -4.85, -2.6], ['desk', -2.35, 0.95, -5, -0.65, -0.7, -2.4], ['bedroom', 0.95, 6.4, -5, -0.65, 3.75, -2.2]]
 };
-const farmHouse = { group: null, lamp: null, k: 0, t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false };
+const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false };
+const farmHouseSky = new THREE.Color(0xe4ecf2);   // (daylight off the walls)
 const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 } };
 
 // What is in his way in there: the parts' own bounds, as the models bring them; null until both files are in (then it is one closed box: js/farm.js farmBuildingObstacles)
@@ -81,7 +82,7 @@ function farmHouseDress(g) {
       g.traverse(o => {
         if (!o.isMesh) return; const p = o.userData.piece || '';
         if (/^own\.glass/.test(o.material.name)) { o.material = farmHouse.glass; o.userData.glass = true; }
-        if (/^own\.lens/.test(o.material.name)) { farmHouse.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); }
+        if (/^own\.lens/.test(o.material.name)) { if (!farmHouse.lens.includes(o.material)) farmHouse.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); }
         farmHouseTint(o);
         o.userData.shade = /^(walls__b_long|walls__d_gable|roof__a_deck|roof__f_chimney|fit__b_posts|fit__d_porchroof|door__front)$/.test(p) && !o.userData.glass;
       });
@@ -96,17 +97,50 @@ function farmHouseDress(g) {
 // Every colour of a plain surface (paint, plastic, rubber) in one mesh, the colours in its corners: the rooms in half the draws
 const farmHouseTints = new Map();
 function farmHouseTint(o) {
-      const key = o.material.userData.surfaceKey, S = key && SURFACES[key]; if (!S || !S.plain || S.metal) return;
+      const own = /^own\.(clap|bead|art)/.exec(o.material.name);
+      const key = own ? own[0].slice(0, 8) : o.material.userData.surfaceKey, S = own ? null : key && SURFACES[key]; if (!own && (!S || !S.plain || S.metal)) return;
       let m = farmHouseTints.get(key);
+      if (!m && own) { m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: farmHouseDrawn(own[1]), roughness: own[1] === 'bead' ? 0.55 : 0.78 }); m.name = 'farmHouse:' + own[1]; m.userData.keepLook = true; farmHouseTints.set(key, m); }
       if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmHouseTint:' + key; m.userData.keepLook = true; farmHouseTints.set(key, m); }
-      const n = o.geometry.attributes.position.count, c = o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
+      const n = o.geometry.attributes.position.count, c = own ? o.material.color.clone().convertLinearToSRGB() : o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
       o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = m;
+    }
+// What is drawn on them: the shadow line of a clapboard under the one above it, the bead between two boards of a wall, his pictures. As lines of a picture they
+// grow faint with distance; as edges a centimetre high they were thinner than a dot of the screen and broke into dashes (they are no two faces in one plane)
+function farmHouseDrawn(what) {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), art = what === 'art';
+      if (art) farmHouseArt(c, g); else {
+        c.width = what === 'clap' ? 512 : 128; c.height = what === 'clap' ? 128 : 256; const W = c.width, H = c.height; let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+        g.fillStyle = '#f6f6f4'; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '90,84,74' : '255,255,255'},${0.02 + rnd() * 0.05})`; if (what === 'clap') g.fillRect(rnd() * W - 40, rnd() * H, 60 + rnd() * 220, 1 + rnd() * 2); else g.fillRect(rnd() * W, rnd() * H - 20, 1 + rnd() * 2, 40 + rnd() * 120); }
+        const line = (a, b, col) => { g.fillStyle = col; if (what === 'clap') g.fillRect(0, a * H, W, (b - a) * H); else g.fillRect(a * W, 0, (b - a) * W, H); };
+        if (what === 'clap') { for (let k = 0; k < 14; k++) line(k / 100, (k + 1) / 100, `rgba(40,38,34,${0.62 * Math.pow(1 - k / 14, 1.6)})`); line(0.955, 0.985, 'rgba(255,255,255,0.7)'); line(0.985, 1, 'rgba(60,56,50,0.4)'); }   // (the canvas's top is the board's top)
+        else { line(0, 0.035, 'rgba(40,40,38,0.6)'); line(0.035, 0.07, 'rgba(255,255,255,0.55)'); line(0.07, 0.11, 'rgba(60,60,56,0.22)'); line(0.97, 1, 'rgba(40,40,38,0.3)'); }
+      }
+      const t = keloPictureTexture(new THREE.CanvasTexture(c)); t.flipY = false; t.anisotropy = 8; if (!art) t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+    }
+// Eight small pictures on one sheet, brushed in code: the barn at evening, a hen, the wheat, a cow; an apple branch, the calendar, a seed packet's sunflower, the lake
+function farmHouseArt(c, g) {
+      const Q = 256; c.width = Q * 4; c.height = Q * 2; let s = 11; const rnd = (a = 0, b = 1) => a + (b - a) * ((s = (s * 16807) % 2147483647) / 2147483647);
+      const hue = (h, sa, l, a = 1) => `hsla(${h + rnd(-5, 5)},${sa + rnd(-6, 6)}%,${l + rnd(-5, 5)}%,${a})`, blob = (x, y, a, b, col, t = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, a, b, t, 0, 7); g.fill(); };
+      const dabs = (n, x0, y0, x1, y1, w, h, H, sa, l, tilt = 0) => { for (let i = 0; i < n; i++) blob(rnd(x0, x1), rnd(y0, y1), rnd(w * 0.5, w), rnd(h * 0.5, h), hue(H, sa, l, 0.75), tilt + rnd(-0.25, 0.25)); }, poly = (col, ...p) => { g.fillStyle = col; g.beginPath(); p.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.fill(); };
+      const cell = (k, f) => { g.save(); g.translate((k % 4) * Q, (k >> 2) * Q); g.beginPath(); g.rect(0, 0, Q, Q); g.clip(); g.fillStyle = '#e9e0c9'; g.fillRect(0, 0, Q, Q); f(); g.restore(); };
+      const sky = (h, sa, l0, l1, to) => { for (let y = 0; y < to; y += 5) dabs(9, 0, y, Q, y + 6, 34, 5, h, sa, l0 + (l1 - l0) * y / to); };
+      cell(0, () => { sky(28, 60, 62, 82, 150); dabs(60, 0, 128, Q, 150, 40, 12, 140, 18, 38); dabs(240, 0, 156, Q, Q, 22, 6, 78, 38, 44); poly('#8e3a30', [92, 172], [92, 122], [118, 96], [166, 96], [190, 122], [190, 172]); poly('#5d3a34', [84, 126], [116, 90], [168, 90], [200, 126], [190, 124], [164, 98], [120, 98], [94, 124]); poly('#efe6d2', [128, 172], [128, 138], [156, 138], [156, 172]); poly('#7b3129', [132, 172], [132, 142], [152, 142], [152, 172]); dabs(30, 200, 118, 236, 160, 13, 13, 112, 28, 32); });
+      cell(1, () => { dabs(200, 0, 0, Q, Q, 30, 14, 44, 34, 82); dabs(120, 0, 206, Q, Q, 26, 6, 84, 34, 48); blob(132, 142, 62, 46, '#a5552f', -0.15); blob(88, 100, 24, 38, '#b5653a', 0.5); blob(192, 112, 34, 20, '#5f3423', -1); dabs(90, 88, 116, 178, 176, 12, 5, 20, 52, 40, 0.3); blob(76, 74, 18, 17, '#b5653a'); poly('#c8372d', [64, 62], [66, 46], [74, 56], [80, 44], [86, 58], [92, 52], [90, 66]); poly('#dfa540', [60, 74], [42, 80], [60, 84]); blob(66, 92, 6, 10, '#c8372d'); blob(72, 72, 3, 3, '#1c1714'); g.strokeStyle = '#d29a3c'; g.lineWidth = 6; g.beginPath(); g.moveTo(122, 184); g.lineTo(120, 222); g.moveTo(148, 184); g.lineTo(152, 222); g.stroke(); });
+      cell(2, () => { sky(205, 45, 66, 86, 118); dabs(16, 30, 26, 220, 60, 34, 10, 40, 20, 94); dabs(60, 0, 104, Q, 122, 40, 8, 200, 16, 56); for (let y = 122; y < Q; y += 6) for (let i = 0; i < 46; i++) blob(rnd(0, Q), y + rnd(-4, 6), 1 + (y - 120) / 60, 5 + (y - 120) / 9, hue(43, 62, 52 + rnd(-10, 12), 0.85), rnd(-0.3, 0.3)); poly('rgba(150,110,60,0.55)', [118, 122], [128, 122], [168, Q], [96, Q]); });
+      cell(3, () => { sky(200, 34, 74, 88, 130); dabs(260, 0, 140, Q, Q, 24, 7, 96, 36, 44); blob(136, 136, 66, 36, '#f0eadb'); blob(62, 110, 24, 18, '#f0eadb', 0.5); blob(120, 122, 24, 18, '#2b2623'); blob(172, 142, 22, 18, '#2b2623'); blob(54, 104, 12, 12, '#2b2623'); blob(46, 122, 12, 9, '#dba59a', 0.4); blob(80, 96, 13, 6, '#2b2623', -0.4); g.fillStyle = '#ece5d5'; for (const x of [90, 108, 164, 184]) g.fillRect(x, 160, 11, 50); g.fillStyle = '#2b2623'; for (const x of [90, 108, 164, 184]) g.fillRect(x, 204, 11, 8); g.strokeStyle = '#ece5d5'; g.lineWidth = 4; g.beginPath(); g.moveTo(200, 124); g.quadraticCurveTo(218, 150, 208, 186); g.stroke(); });
+      cell(4, () => { dabs(200, 0, 0, Q, Q, 30, 16, 48, 32, 86); g.strokeStyle = '#6a4a32'; g.lineCap = 'round'; for (const [w, ...p] of [[9, 10, 60, 120, 96, 240, 70], [5, 110, 90, 130, 140, 120, 176], [5, 170, 82, 190, 120, 196, 150]]) { g.lineWidth = w; g.beginPath(); g.moveTo(p[0], p[1]); g.quadraticCurveTo(p[2], p[3], p[4], p[5]); g.stroke(); } for (let i = 0; i < 30; i++) { const x = rnd(20, 236); blob(x, 78 + rnd(-34, 40), 17, 8, hue(100, 32, 38), rnd(-1.2, 1.2)); } for (const [x, y, r] of [[120, 186, 27], [196, 162, 25], [66, 118, 23]]) { blob(x, y, r, r * 0.95, '#b8342b'); blob(x - r * 0.3, y - r * 0.3, r * 0.4, r * 0.3, 'rgba(240,170,120,0.7)', -0.6); } });
+      cell(5, () => { g.fillStyle = '#f4efe2'; g.fillRect(0, 0, Q, Q); sky(200, 30, 70, 85, 60); dabs(120, 0, 56, Q, 96, 24, 7, 90, 34, 46); g.fillStyle = '#f4efe2'; g.fillRect(0, 100, Q, Q); g.fillStyle = '#9c3b30'; g.fillRect(16, 108, 224, 14); g.strokeStyle = '#a49c8a'; g.lineWidth = 1.5; for (let i = 0; i <= 7; i++) { g.beginPath(); g.moveTo(16 + i * 32, 128); g.lineTo(16 + i * 32, 248); g.stroke(); } for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(16, 128 + i * 24); g.lineTo(240, 128 + i * 24); g.stroke(); } g.fillStyle = '#3c3a36'; g.font = '13px sans-serif'; for (let d = 1; d < 32; d++) g.fillText(String(d), 20 + ((d + 1) % 7) * 32, 142 + Math.floor((d + 1) / 7) * 24); g.strokeStyle = '#b8342b'; g.lineWidth = 2.5; for (const [x, y] of [[128, 164], [192, 212]]) { g.beginPath(); g.ellipse(x, y, 13, 10, 0, 0, 7); g.stroke(); } });
+      cell(6, () => { dabs(160, 0, 0, Q, Q, 30, 16, 196, 26, 82); g.strokeStyle = '#5c7a3c'; g.lineWidth = 9; g.beginPath(); g.moveTo(130, Q); g.quadraticCurveTo(120, 190, 128, 110); g.stroke(); blob(88, 196, 36, 15, '#5f8240', 0.5); blob(172, 214, 36, 15, '#547638', -0.5); for (let r = 0; r < 2; r++) for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283 + r * 0.17; blob(128 + Math.cos(a) * (52 - r * 10), 94 + Math.sin(a) * (52 - r * 10), 26, 9, hue(43 + r * 4, 85, 52), a); } dabs(120, 100, 66, 156, 122, 7, 7, 26, 46, 24); });
+      cell(7, () => { sky(208, 42, 62, 86, 110); poly('#8393a3', [0, 118], [46, 58], [84, 98], [130, 34], [180, 96], [212, 70], [Q, 116], [Q, 128], [0, 128]); poly('#eef0ee', [130, 34], [112, 60], [126, 56], [136, 66], [152, 60]); dabs(80, 0, 112, Q, 132, 12, 14, 135, 24, 30); for (let y = 134; y < 214; y += 5) dabs(14, 0, y, Q, y + 4, 40, 3, 206, 36, 58 + (y - 134) / 5); dabs(120, 0, 212, Q, Q, 24, 9, 88, 34, 42); });
+      g.globalAlpha = 0.05; for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < 0.5 ? '#fff' : '#403525'; g.fillRect(rnd(0, Q * 4), rnd(0, Q * 2), rnd(2, 12), 1); } g.globalAlpha = 1;
     }
 function farmHouseBuild(shell) {
       const H = farmHouse, sc = farmGlbLoad('farmhouseIn'); if (!sc) return;
       if (H.group && H.group.parent === farmGroup) return;
       const g = farmBuildingFromGlb('farmhouseIn', sc); g.name = 'farmInside:farmhouse'; g.position.copy(shell.position); g.rotation.copy(shell.rotation); delete g.userData.stages;
-      g.traverse(o => { if (!o.isMesh) return; for (const k of ['piece', 'glb', 'boards', 'shade']) delete o.userData[k]; if (/^own\.lens/.test(o.material.name)) { H.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); } farmHouseTint(o); });
+      g.traverse(o => { if (!o.isMesh) return; for (const k of ['piece', 'glb', 'boards', 'shade']) delete o.userData[k]; if (/^own\.lens/.test(o.material.name)) { if (!H.lens.includes(o.material)) H.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); } if (/^own\.glow/.test(o.material.name)) { if (!H.glow.includes(o.material)) H.glow.push(o.material); o.material.emissive.setHex(0xffd49a); } farmHouseTint(o); });
       farmJoin(g);
       H.hands = {};
       for (const k of ['hour', 'minute']) { const n = sc.children.find(o => o.name === 'tool__' + k), q = H.hands[k] = new THREE.Group(), C = FARM_HOUSE.clock; q.name = 'farmHouse:' + k; if (n) n.traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); q.add(c); } }); q.scale.setScalar(FARM_U); q.position.set(C.x * FARM_U, 0.25 + (FARM_HOUSE.up + C.y) * FARM_U, C.z * FARM_U); g.add(q); }
@@ -131,15 +165,15 @@ function farmHouseFrame(now) {
       const show = H.drawn = Boolean(H.group) && (inside || (H.door > 0 && out < S.seeOpen && L.z > S.hd));
       if (H.group) farmInShow(H.group, show); farmInShow(shell.userData.small, out < S.small);
       H.pane = Math.max(0, Math.min(1, H.pane + (show ? dt : -dt) / 0.35));
-      // the lamps: while somebody is in there, by day too under a low light; his lit windows show from outside
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = Boolean(H.group) && (inside || heIn), P = S.lamp;
-      H.k = Math.max(0, Math.min(1, H.k + (on ? dt : -dt) / P.up)); for (const m of H.lens) m.emissiveIntensity = 2 * H.k * Math.max(0.35, dark);
+      // the lamps: while somebody is in there and it is dark, out of doors or under low clouds; by day the light of its windows does. His lit windows show from outside
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, home = Boolean(H.group) && (inside || heIn), P = S.lamp; H.want = home && dark > (H.want ? 0.16 : 0.22);
+      H.k = Math.max(0, Math.min(1, H.k + (H.want ? dt : -dt) / P.up)); H.day = Math.max(0, Math.min(1, H.day + (inside ? dt : -dt) / P.up)); for (const m of H.lens) m.emissiveIntensity = 1.5 * H.k; for (const m of H.glow) m.emissiveIntensity = 0.55 * H.k;
       H.glass.opacity = 1 - 0.86 * H.pane; H.glass.emissiveIntensity = 0.8 * H.k * dark * (1 - H.pane);
-      if (!H.lamp && on) { H.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); H.lamp.visible = false; scene.add(H.lamp); }
+      if (!H.lamp && home) { H.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); H.lamp.visible = false; scene.add(H.lamp); }
       if (H.lamp) {
-        H.lamp.visible = H.k > 0;
-        const q = inside ? L : heIn ? him : null, R = q && farmHouseRoom(q.x, q.z); if (R) { const p = farmInAt('farmhouse', R[5], R[6]); H.lamp.position.set(p.x, shell.position.y + 0.25 + (S.up + 1.86) * FARM_U, p.z); }
-        H.lamp.intensity = P.intensity * H.k * (0.6 + 0.4 * Math.min(1, dark * 1.4));
+        const day = P.day * H.day * (1 - dark) * (1 - H.k); H.lamp.visible = H.k > 0 || day > 0.01;
+        const q = inside ? L : heIn ? him : null, R = q && farmHouseRoom(q.x, q.z); if (R) { const p = farmInAt('farmhouse', R[5], R[6]); H.lamp.position.set(p.x, shell.position.y + 0.25 + (S.up + 1.62) * FARM_U, p.z); }
+        H.lamp.intensity = P.intensity * H.k + day; H.lamp.color.setHex(P.colour).lerp(farmHouseSky, day / (H.lamp.intensity || 1));
       }
       if (show && H.hands) { const w = worldNow(), h = w.hour + (w.minute || 0) / 60; H.hands.hour.rotation.z = -h / 12 * Math.PI * 2; H.hands.minute.rotation.z = -(h % 1) * Math.PI * 2; }
     }

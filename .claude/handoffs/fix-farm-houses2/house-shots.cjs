@@ -4,7 +4,7 @@ const [,, SITE, OUT, ONLY = '', TIMES = 'day,evening'] = process.argv; fs.mkdirS
 const W = +process.env.W || 1280, H = Math.round(W * 0.625);
 // each: [from x, height over the floor, z, to x, height, z], metres from the building's middle (+z is the farm's south, its front)
 const V = { farmhouse: {
-  kitchen: [-2.1, 1.75, -0.2, -5.2, 0.95, 3.0], kitchen2: [-5.3, 1.75, 4.6, -3, 1.15, -0.4], living: [2.1, 1.75, 4.6, 4.7, 0.9, 0.2], living2: [2.2, 1.75, 0, 5, 0.9, 3.6], mudroom: [0.9, 1.75, 2.7, -0.9, 1.1, 4.8], hall: [0, 1.75, 4.4, -0.4, 1.2, -3],
+  kitchen: [-2.1, 1.75, -0.2, -5.2, 0.95, 3.0], kitchen2: [-4.6, 1.75, 4.6, -3.6, 1.15, -0.6], range: [-3.4, 1.7, 2.2, -6, 1.0, 0.4], living: [2.1, 1.75, 4.6, 4.7, 0.9, 0.2], living2: [2.3, 1.75, 0.2, 5, 0.9, 3.6], mudroom: [0.9, 1.75, 2.7, -0.9, 1.1, 4.8], hall: [0, 1.75, 4.4, -0.4, 1.2, -3],
   desk: [-1.6, 1.75, -1.0, -0.4, 1.05, -4.6], bedroom: [1.5, 1.8, -1.2, 4.3, 0.7, -4.2], bathroom: [-3.8, 1.8, -0.95, -5.6, 0.8, -4.2], out: [9, 3, 17, 0, 2.6, 4], back: [-10, 3, -15, 0, 2.6, -4], porch: [2.4, 1.75, 9.4, 0, 1.3, 4]
 } };
 (async () => {

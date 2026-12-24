@@ -6,6 +6,7 @@ import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import inkit
 from inkit import *
+from softkit import surf, cushion, pillow, drape, throw, curtain as curtains, coat as hung
 inkit.TILE.update(cotton=.26, wool=.27, knit=.27, leather=.4, denim=.27, terry=.37, carpet=.5, wicker=.26, paper=.12, copper=.14, aluminium=.14, darkwood=.5, masonry=1.25, firebrick=.12, burlap=.27, vinyl=.08, suede=.29, canvas=.27)
 reset()
 W, D, H = 13.0, 10.0, 5.4
@@ -14,7 +15,7 @@ Y = lambda y: FY + y                     # over the slab
 F = lambda y: FY + UP + y                # over the floor
 CEIL = 2.55
 R = inkit.R
-white = M('paint', 'trim', 0xe6e1d4); side = M('paint', 'siding', 0xd9d3c4); sheath = M('plywood', 'sheath', 0xb9925f); stud = M('pine', 'stud', 0xc79d66); shingle = M('stone', 'shingle', 0x3f4347); brick = M('masonry', 'brick', 0x8a4b3a)
+white = M('paint', 'trim', 0xe6e1d4); side = M('own', 'clap', 0xd9d3c4, 0, .7); sheath = M('plywood', 'sheath', 0xb9925f); stud = M('pine', 'stud', 0xc79d66); shingle = M('stone', 'shingle', 0x3f4347); brick = M('masonry', 'brick', 0x8a4b3a)
 porch = M('paintedwood', 'porch', 0x75695a); blue = M('paint', 'porchceiling', 0xa9c4c4); green = M('paint', 'door', 0x35564a); iron = M('castiron', 'iron', 0x2a2b2d, .6, .6); brass = M('brass', 'brass', 0xb08d4a, .9, .35); galv = M('galvanised', 'gutter', 0xaeb4b8, .8, .4)
 glass = M('own', 'glass', 0x9fb4bd, .0, .08, alpha=.2); curtain = M('cotton', 'curtain', 0xe6dfcd); stone = M('concrete', 'foot', 0x8d8b85)
 
@@ -36,6 +37,11 @@ def wall(node, m, ax, pos, th, a, b, y0, y1, ops=()):
     put(at, b, y0, y1)
 def P3(ax, u, y, p): return (u, y, p) if ax == 'x' else (p, y, u)
 def S3(ax, u, y, p): return (u, y, p) if ax == 'x' else (p, y, u)
+def facing(node, m, P, u, v):   # one face of a board wall: its corners, and where they are on the drawn board (js/farmhouse.js farmHouseBoards)
+    add(node, m, P, [[0, 1, 2, 3]], [[(u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])]])
+def lap(ax, a, b, y, p, s):   # a clapboard: only its face, leaning out at its foot; the shadow under the board above it is drawn on it, so it fades with distance instead of breaking into dashes
+    lo, hi = y - .084, y + .084; o, i = p + s * .0145, p + s * .002; e, f = (a, b) if (s > 0) == (ax == 'x') else (b, a)
+    facing('walls__e_clapboard', side, [P3(ax, e, lo, o), P3(ax, f, lo, o), P3(ax, f, hi, i), P3(ax, e, hi, i)], (e, f), (0, 1.12))
 def bar(node, m, ax, u, y, p, su, sy, sp): box(node, m, S3(ax, su, sy, sp), P3(ax, u, y, p))
 
 WW, WH, W0 = 1.0, 1.25, .95
@@ -76,8 +82,7 @@ for k, (ax, p, s, L) in SIDES.items():
         for c, w in cut + [(L - .02 + 1, 2)]:
             e = c - w / 2
             if e - at > .02:
-                sz, r = ((e - at, .168, .013), (s * -.075, 0, 0)) if ax == 'x' else ((.013, .168, e - at), (0, 0, s * .075))
-                seen(((4 if s > 0 else 5) if ax == 'x' else (0 if s > 0 else 1), 3), 'walls__e_clapboard', side, sz, P3(ax, (at + e) / 2, y, p + s * .002), r)
+                lap(ax, at, e, y, p, s)
             at = c + w / 2
     for e in (-1, 1): bar('walls__f_trim', white, ax, e * (L - .04), Y(H / 2), p + s * .018, .12, H, .03)
     bar('walls__f_trim', white, ax, 0, Y(H - .1), p + s * .02, 2 * L, .2, .03)
@@ -96,12 +101,12 @@ for k, (ax, p, s, L) in SIDES.items():
             bar(g_, white, ax, c, (lo + hi) / 2, z, .018, hi - lo - .04, .025)
             bar(g_, glass, ax, c, (lo + hi) / 2, z, w - .14, hi - lo - .07, .004)
         if up:
-            for i in range(10): bar('walls__h_curtains', curtain, ax, c - .45 + i * .1, my, p - s * (.125 + .012 * (i % 2)), .104, h - f - .02, .012)
+            surf('walls__h_curtains', curtain, lambda u, v: P3(ax, c + (u - .5) * 1.02, h + .02 - v * (h - f + .02), p - s * (.135 + .016 * math.sin(u * 7 * math.tau))), 42, 1, 1.4, h - f, P3(ax, 0, 0, s))
 for s in (-1, 1):   # gables
     n = int((RY - H) / .15)
     for i in range(n + 1):
         y = H + .075 + i * .15; half = max(.03, (RY - y - .05) / RISE)
-        seen((0 if s > 0 else 1, 3), 'walls__e_clapboard', side, (.013, .168, 2 * half), (s * 6.502, Y(y), 0), (0, 0, s * .075)); box('walls__d_gable', sheath, (.05, .152, 2 * half), (s * 6.455, Y(y), 0))
+        lap('z', -half, half, Y(y), s * 6.5, s); box('walls__d_gable', sheath, (.05, .152, 2 * half), (s * 6.455, Y(y), 0))
     box('walls__f_trim', white, (.03, .5, .4), (s * 6.525, Y(H + 1.9), 0))
     for j in range(5): box('walls__f_trim', iron, (.02, .05, .3), (s * 6.545, Y(H + 1.74 + j * .08), 0), (0, 0, s * -.5))
 # the front door's frame, its light over the porch
@@ -159,7 +164,7 @@ q = rotm((.13, 0, 0))
 box('fit__d_porchroof', sheath, (PW + .3, .03, 2.65), (0, F(2.79), 6.28), mtx=q)
 for i in range(9): box('fit__d_porchroof', shingle, (PW + .36, .012, .35), Vector((0, F(2.81), 6.28)) + q @ Vector((0, .003 * (i % 2) + .004, -1.17 + i * .294)), mtx=q)
 box('fit__d_porchroof', white, (PW + .3, .16, .03), (0, F(2.6), 7.58))
-pipe('fit__e_light', iron, [(.85, F(1.95), 5.02), (.85, F(2.0), 5.14), (.85, F(1.95), 5.2)], .009, 6, .03); lens = M('own', 'lens', 0xfff3da, 0, .6, emit=0xffe2b0, emit_strength=0.0)
+pipe('fit__e_light', iron, [(.85, F(1.95), 5.02), (.85, F(2.0), 5.14), (.85, F(1.95), 5.2)], .009, 6, .03); lens = M('own', 'lens', 0xa8a497, 0, .6, emit=0xffe2b0, emit_strength=0.0)
 lathe('fit__e_light', iron, [(.07, .0), (.02, .06), (0, .06)], (.85, F(1.9), 5.2), 12); lathe('fit__e_light', lens, [(0, -.14), (.045, -.12), (.05, -.02), (.05, .005)], (.85, F(1.9), 5.2), 12)
 for x in (2.2, 3.4):   # two slat chairs of his on the porch
     c = 'fit__f_chairs'

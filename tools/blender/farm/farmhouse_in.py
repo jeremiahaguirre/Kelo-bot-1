@@ -2,22 +2,24 @@
 # stairs, the farm's desk and the bedroom. Worn: boards of three tints, a scuffed path, patched quilts, things left where they are used.
 cream = M('paint', 'cream', 0xe9e1c8); sage = M('paint', 'sage', 0x9fb09a); duck = M('paint', 'duck', 0x8fa9ad); butter = M('paint', 'butter', 0xe3cf98); plaster = {'k': M('paint', 'plk', 0xeee5cf, 0, .9), 'l': M('paint', 'pll', 0xdcd9c6, 0, .9), 'b': M('paint', 'plb', 0xd5dfdc, 0, .9), 'r': M('paint', 'plr', 0xe4d6cc, 0, .9)}
 oaks = [M('oak', 'floor%d' % i, c) for i, c in enumerate((0xa87a4a, 0x9a6c40, 0xb58955))]; oak = M('oak', 'oak', 0xa3713f); pine = M('pine', 'pine', 0xcaa26a); dark = M('darkwood', 'dark', 0x5b3a24); enamel = M('paint', 'enamel', 0xf1ede0, .05, .25); black = M('paint', 'black', 0x222325, .1, .4)
-steel = M('steel', 'steel', 0xb9bec4, .9, .35); jarglass = M('own', 'jar', 0xd6e4e2, 0, .06, alpha=.3); rubber = M('rubber', 'boot', 0x2f3b2f); leather = M('leather', 'leather', 0x7a4d2b); red = M('cotton', 'red', 0xa8453b); navy = M('cotton', 'navy', 0x3d5273); wheat = M('cotton', 'wheat', 0xd9bf84); linen = M('cotton', 'linen', 0xefe9da); moss = M('cotton', 'moss', 0x6f8160); terry = M('terry', 'towel', 0xe7dfd0); wool = M('wool', 'wool', 0x6b5a48); rag = [M('carpet', 'rag%d' % i, c) for i, c in enumerate((0x8d4a3c, 0xcdbb95, 0x4f6173, 0x7c8765))]
+steel = M('steel', 'steel', 0xb9bec4, .9, .35); jarglass = M('own', 'jar', 0xd6e4e2, 0, .06, alpha=.3); rubber = M('rubber', 'boot', 0x2f3b2f); leather = M('leather', 'leather', 0x7a4d2b); red = M('cotton', 'red', 0xb25c50); navy = M('cotton', 'navy', 0x586b87); wheat = M('cotton', 'wheat', 0xd9bf84); linen = M('cotton', 'linen', 0xefe9da); moss = M('cotton', 'moss', 0x6f8160); terry = M('terry', 'towel', 0xe7dfd0); wool = M('wool', 'wool', 0x6b5a48); rag = [M('carpet', 'rag%d' % i, c) for i, c in enumerate((0x8d4a3c, 0xcdbb95, 0x4f6173, 0x7c8765))]
 paper = M('paper', 'paper', 0xf0ead8); wicker = M('wicker', 'wicker', 0xa8763f); log = M('oak', 'log', 0x8b6b48); tile = M('paint', 'hex', 0xe6e6df, 0, .35); grout = M('paint', 'slate', 0x4d565c, 0, .45); egg = M('paint', 'egg', 0xd9b48c, 0, .6); oilcloth = M('vinyl', 'oilcloth', 0xb9483f); check = M('vinyl', 'check', 0xf0e9dc); mirror = M('own', 'mirror', 0xc9d3d6, .95, .06); foods = [M('paint', 'food%d' % i, c, 0, .5) for i, c in enumerate((0xb5382c, 0xd98a2b, 0x6d8a3a, 0x7a2f45, 0xe3c15a))]; books = [M('kraft', 'book%d' % i, c) for i, c in enumerate((0x7a3b32, 0x3f5a4c, 0x8a7443, 0x37455f, 0xa56b3d))]
-RM = inkit.random.Random(11); pick = RM.choice; N = 'fit__'
+RM = inkit.random.Random(11); pick = RM.choice
+N = 'fit__'
+glow = M('own', 'glow', 0x8f897b, 0, .8, emit=0xffd9a0, emit_strength=0.0); shade = M('own', 'glowcloth', 0xe0d4b8, 0, .9, emit=0xffd9a0, emit_strength=0.0); lampgreen = M('paint', 'lampgreen', 0x2f5142, .1, .3); art = M('own', 'art', 0xffffff, 0, .8); worn = M('leather', 'worn', 0x94653c)
+BEAD = {m: M('own', 'bead' + m.split('.')[1], c, 0, .55) for m, c in ((cream, 0xe9e1c8), (sage, 0x9fb09a), (duck, 0x8fa9ad), (butter, 0xe3cf98), (white, 0xe6e1d4))}
 IX, IZ = 6.36, 4.86
 # --- floors, ceiling
 box('walls__a_subfloor', sheath, (2 * IX, UP - .01, 2 * IZ), (0, Y((UP - .01) / 2), 0))
 for i in range(int(2 * IZ / .1389)):
-    z = -IZ + .0695 + i * .1389; x = -IX
+    z = -IZ + .0695 + i * .1389; x = -3.35 if z < -.7 else -IX   # (the bathroom has its tiles)
     while x < IX - .01:
         e = min(IX, x + RM.uniform(1.6, 3.4)); e = IX if IX - e < .5 else e
-        wet = (x + e) / 2 < -3.35 and z < -.7
-        if not wet: seen((2,), 'walls__a_floor', pick(oaks), (e - x - .003, .02, .1365), ((x + e) / 2, F(-.01), z))
+        seen((2,), 'walls__a_floor', pick(oaks), (e - x - .003, .02, .1365), ((x + e) / 2, F(-.01), z))
         x = e
 for i in range(16):
     for j in range(21): seen((2,), 'walls__a_floor', grout if (i + j) % 2 else tile, (.187, .021, .197), (-IX + .095 + i * .189, F(-.0105), -IZ + .1 + j * .199))
-for i in range(int(2 * IZ / .19)): seen((3,), 'walls__a_ceiling', white, (2 * IX, .02, .186), (0, F(CEIL + .01), -IZ + .095 + i * .1905))
+facing('walls__a_ceiling', BEAD[white], [(-IX, F(CEIL), -IZ), (IX, F(CEIL), -IZ), (IX, F(CEIL), IZ), (-IX, F(CEIL), IZ)], (0, 0), (0, 0)) ; inkit._buf[('walls__a_ceiling', BEAD[white])]['u'][-4:] = [(-IZ / .19, -IX), (-IZ / .19, IX), (IZ / .19, IX), (IZ / .19, -IX)]   # its boards run along the house, drawn like the walls'
 for i in range(4): box('walls__a_ceiling', oak, (4.6, .16, .12), (-4.02, F(CEIL - .07), .3 + i * 1.28))   # the kitchen's beams
 # --- partitions: middle, thickness, openings (middle, width, foot, head)
 HD = 2.1
@@ -26,11 +28,13 @@ PART = [('x', -.65, -IX, IX, [op(-4.6, .95), op(-2.85, .85), op(-.7, 1.8), op(2.
         ('z', -3.35, -IZ, -.7, []), ('z', -2.35, -IZ, -.7, []), ('z', .95, -IZ, -.7, [])]
 def finish(ax, pos, n, a, b, low, up, o, board=1.0):
     """a room's side of a wall: plaster, beadboard to `board`, its cap and baseboard"""
-    wall('walls__d_plaster', up, ax, pos + n * .006, .012, a, b, F(board), F(CEIL), o); wall('walls__d_beadboard', low, ax, pos + n * .008, .016, a, b, F(0), F(board), o)
-    solid = [(c - w / 2, c + w / 2) for c, w, f, h in o if f < F(board - .1)]; k = int((b - a) / .1)
-    for i in range(1, k):
-        u = a + (b - a) * i / k
-        if not any(c0 < u < c1 for c0, c1 in solid): seen(((0, 1) if ax == 'x' else (4, 5)) + ((4 if n > 0 else 5) if ax == 'x' else (0 if n > 0 else 1),), 'walls__d_beadboard', low, S3(ax, .012, board - .12, .008), P3(ax, u, F(board / 2 + .05), pos + n * .018))
+    wall('walls__d_plaster', up, ax, pos + n * .006, .012, a, b, F(board), F(CEIL), o);
+    at = a   # (the boards: a bead every 10 cm, drawn on the face by js/farmhouse.js farmHouseBoards, so they fade with distance)
+    for c, w, f, h in sorted(o) + [(b + 1, 2, 0, 0)]:
+        for u0, u1, y0, y1 in ((at, min(b, c - w / 2), F(0), F(board)), (max(a, c - w / 2), min(b, c + w / 2), F(0), min(F(board), f))):
+            if u1 - u0 < .005 or y1 - y0 < .005: continue
+            e, g = (u0, u1) if (n > 0) == (ax == 'x') else (u1, u0); q = pos + n * .016; facing('walls__d_beadboard', BEAD[low], [P3(ax, e, y0, q), P3(ax, g, y0, q), P3(ax, g, y1, q), P3(ax, e, y1, q)], (e * 10, g * 10), (y0, y1))
+        at = max(at, c + w / 2)
     wall('walls__d_trim', white, ax, pos + n * .02, .04, a, b, F(board - .01), F(board + .035), o); wall('walls__d_trim', white, ax, pos + n * .016, .032, a, b, F(0), F(.13), o); wall('walls__d_trim', white, ax, pos + n * .015, .03, a, b, F(CEIL - .07), F(CEIL), [])
 for ax, p, a, b, o in PART:
     wall('walls__c_partitions', stud, ax, p, .07, a, b, F(-.02), F(CEIL + .01), o)
@@ -42,7 +46,7 @@ for ax, p, a, b, o in PART:
 def win(k): return [(c, WW, F(W0), F(W0 + WH)) for c in LOW[k]]
 T = .035
 # rooms: x0, x1, z0, z1, paints; which openings each side has
-def room(x0, x1, z0, z1, low, up, board=1.0):
+def room(x0, x1, z0, z1, low, up, board=1.0, cloth=linen):
     def side_(ax, pos, n, a, b):
         o = []
         for q, p, _, _, oo in PART:
@@ -50,17 +54,14 @@ def room(x0, x1, z0, z1, low, up, board=1.0):
         for k, (q, p, s, _) in SIDES.items():
             if q == ax and abs(p - pos) < .25: o += win(k) + ([DOOR] if k == 'f' else [])
         finish(ax, pos, n, a, b, low, up, o, board)
-        for c, w, f, h in o:   # a window's inner casing, its stool, two curtains on a rod
+        for c, w, f, h in o:   # a window's inner casing, its stool, its curtains
             if f == F(0) or not a < c < b: continue
             for d in (-1, 1): bar('walls__d_trim', white, ax, c + d * (w / 2 + .045), (f + h) / 2, pos + n * .025, .09, h - f + .02, .03)
             bar('walls__d_trim', white, ax, c, h + .055, pos + n * .025, w + .22, .11, .035); bar('walls__d_trim', white, ax, c, f - .01, pos + n * .05, w + .24, .03, .13)
-            for d in (-1, 1): bar(N + 'curtains', iron, ax, c + d * .56, h + .05, pos + n * .06, .015, .03, .08)
-            q = [P3(ax, c + d * .64, h + .05, pos + n * .09) for d in (-1, 1)]; pipe(N + 'curtains', iron, q, .008, 6)
-            for d in (-1, 1):
-                for i in range(6): bar(N + 'curtains', curtain, ax, c + d * (.6 - i * .042), (f + h) / 2 + .02, pos + n * (.085 + .016 * (i % 2)), .05, h - f + .08, .012)
+            curtains(N + 'curtains', cloth, linen if cloth != linen else red, iron, brass, lambda u, y, q: P3(ax, u, y, pos + q), c, w / 2, f, h, n)
     side_('x', z0, 1, x0, x1); side_('x', z1, -1, x0, x1); side_('z', x0, 1, z0, z1); side_('z', x1, -1, z0, z1)
-room(-IX, -1.65 - T, -.65 + T, IZ, cream, plaster['k']); room(1.65 + T, IX, -.65 + T, IZ, sage, plaster['l']); room(-1.65 + T, 1.65 - T, -.65 + T, 2.25 - T, cream, plaster['k']); room(-1.65 + T, 1.65 - T, 2.25 + T, IZ, duck, plaster['b'], 1.4)
-room(-IX, -3.35 - T, -IZ, -.65 - T, duck, plaster['b'], 1.2); room(-2.35 + T, .95 - T, -IZ, -.65 - T, butter, plaster['k']); room(.95 + T, IX, -IZ, -.65 - T, white, plaster['r'])
+room(-IX, -1.65 - T, -.65 + T, IZ, cream, plaster['k'], cloth=red); room(1.65 + T, IX, -.65 + T, IZ, sage, plaster['l'], cloth=wheat); room(-1.65 + T, 1.65 - T, -.65 + T, 2.25 - T, cream, plaster['k']); room(-1.65 + T, 1.65 - T, 2.25 + T, IZ, duck, plaster['b'], 1.4)
+room(-IX, -3.35 - T, -IZ, -.65 - T, duck, plaster['b'], 1.2); room(-2.35 + T, .95 - T, -IZ, -.65 - T, butter, plaster['k'], cloth=moss); room(.95 + T, IX, -IZ, -.65 - T, white, plaster['r'], cloth=navy)
 def leaf(x, z, w, along, shut=False):   # a five-panel inner door
     n = 'walls__e_leaves'; ax = 'x' if along else 'z'; put = lambda m, u, y, p, a, b, c: bar(n, m, ax, (x if ax == 'x' else z) + u, F(y), (z if ax == 'x' else x) + p, a, b, c)
     for d in (-1, 1): put(cream, d * (w / 2 - .055), 1.03, 0, .11, 2.04, .036)
@@ -71,10 +72,12 @@ leaf(-2.85, -.65, .8, True); leaf(-5.57, -.735, .9, True); leaf(3.245, -.735, .9
 # --- lamps: an enamel shade on a flex (pendant), a table lamp
 def pendant(x, z, y=1.95):
     n = N + 'lamps'; lathe(n, brass, [(0, -.03), (.05, -.03), (.055, 0), (0, 0)], (x, F(CEIL), z), 14); pipe(n, black, [(x, F(CEIL - .02), z), (x, F(y + .1), z)], .004, 5)
-    lathe(n, enamel, [(.2, 0), (.17, .04), (.05, .09), (.03, .14), (0, .14)], (x, F(y), z), 20); lathe(n, enamel, [(0, .13), (.045, .085), (.165, .036), (.2, 0)], (x, F(y), z), 20); lathe(n, lens, [(0, -.005), (.03, .01), (.037, .045), (.02, .085), (.0, .09)], (x, F(y), z), 12)
+    # (green enamel over white, its inside lit by the bulb, not by the room's light that hangs under it: js/farmhouse.js)
+    lathe(n, lampgreen, [(.2, 0), (.198, .012), (.17, .045), (.08, .085), (.035, .1), (.03, .15), (0, .152)], (x, F(y), z), 24); lathe(n, glow, [(0, .1), (.03, .096), (.078, .08), (.165, .042), (.194, .01), (.2, 0)], (x, F(y), z), 24)
+    lathe(n, brass, [(0, .055), (.016, .055), (.016, .098), (0, .098)], (x, F(y), z), 10); lathe(n, lens, [(0, -.03), (.02, -.024), (.03, -.004), (.027, .018), (.014, .042), (.014, .056)], (x, F(y), z), 12)
 for x, z in ((-3.7, 2.45), (0, .8), (0, 3.55), (4.0, 2.2), (-4.85, -2.6), (-.7, -2.4), (3.75, -2.2)): pendant(x, z)
 def tablelamp(x, y, z, m=grout):
-    n = N + 'lamps'; lathe(n, m, [(0, 0), (.07, 0), (.075, .02), (.05, .05), (.065, .13), (.03, .2), (.012, .23), (.012, .3), (0, .3)], (x, F(y), z), 14); lathe(n, lens, [(.13, .24), (.085, .42), (.08, .42), (.125, .24)], (x, F(y), z), 16); pipe(n, brass, [(x - .083, F(y + .4), z), (x + .083, F(y + .4), z)], .004, 4); pipe(n, brass, [(x, F(y + .28), z), (x, F(y + .4), z)], .005, 4)
+    n = N + 'lamps'; lathe(n, m, [(0, 0), (.07, 0), (.075, .02), (.05, .05), (.065, .13), (.03, .2), (.012, .23), (.012, .3), (0, .3)], (x, F(y), z), 14); lathe(n, shade, [(.13, .24), (.085, .42), (.083, .42), (.127, .24)], (x, F(y), z), 16); pipe(n, brass, [(x - .087, F(y + .4), z), (x + .087, F(y + .4), z)], .004, 4); lathe(n, lens, [(0, .29), (.02, .3), (.026, .33), (.014, .37), (0, .375)], (x, F(y), z), 10); pipe(n, brass, [(x, F(y + .28), z), (x, F(y + .4), z)], .005, 4)
 def lathe_at(n, m, prof, x, y, z, k=14): lathe(N + n, m, prof, (x, F(y), z), k)
 def pot(n, m, x, y, z, r, h): lathe_at(n, m, [(0, 0), (r * .92, 0), (r, .02), (r, h), (r + .008, h), (r - .006, h - .004), (r - .012, .012), (0, .012)], x, y, z, 18)
 def jar(x, y, z, m, h=.13):
@@ -114,10 +117,7 @@ n = 'cooler'; B(n, enamel, .62, 1.42, .72, -6.02, .77, 4.35); B(n, enamel, .06, 
 n = 'table'; tx, tz = -3.75, 2.45
 for i in range(6): B(n, oak, .145, .035, 1.8, tx - .365 + i * .146, .722, tz)
 legs(n, oak, tx, tz, .8, 1.66, .705, .075); [B(n, oak, .03, .1, 1.5, tx + s * .32, .655, tz) for s in (-1, 1)]; [B(n, oak, .62, .1, .03, tx, .655, tz + s * .75) for s in (-1, 1)]
-for i in range(8):
-    for j in range(16): B('cloth', oilcloth if (i + j) % 2 else check, .1, .003, .1, tx - .35 + i * .1, .741, tz - .75 + j * .1)
-for s in (-1, 1):
-    for j in range(16): B('cloth', oilcloth if j % 2 else check, .003, .13, .1, tx + s * .443, .677, tz - .75 + j * .1, (0, 0, s * .06)); B('cloth', oilcloth if j % 2 else check, .05, .003, .1, tx + s * .42, .741, tz - .75 + j * .1)
+drape(N + 'cloth', lambda i, j: oilcloth if (i + j) % 2 else check, (tx, F(.7435), tz), (.45 + .012) * 2, (.9 + .012) * 2, (.15, .15, .15, .15), .1, sub=2, puff=0, flare=.05, R=.012, wave=.012, freq=13)
 def chair(x, z, a, m=oak):   # a ladder-back, its back to the side `a` turns from +z
     q = Matrix.Rotation(a, 3, 'Y'); at = Vector((x, 0, z)); g_ = N + 'chairs'
     def b(m_, s, p, r=None): box(g_, m_, s, q @ Vector((p[0], F(p[1]), p[2])) + at, mtx=q @ rotm(r) if r else q)
@@ -149,25 +149,19 @@ B(n, oak, .4, .04, 1.5, bx, .44, 3.75); [B(n, oak, .36, .42, .035, bx, .21, 3.75
 def boot(x, z, a, m, h=.3):
     q = Matrix.Rotation(a, 3, 'Y'); y = .1125 if x < -1 else .022; at = Vector((x, F(y), z)); lathe(N + 'boots', m, [(0, .03), (.045, .03), (.043, .1), (.05, h), (.044, h), (.038, .1), (0, .06)], at, 10); box(N + 'boots', m, (.075, .06, .2), at + q @ Vector((0, .045, .06)), mtx=q); box(N + 'boots', black, (.082, .018, .22), at + q @ Vector((0, .009, .058)), mtx=q)
 for i, (z, m, h) in enumerate(((3.18, rubber, .29), (3.55, leather, .22), (3.98, rubber, .24))): boot(-1.36, z, math.pi / 2, m, h); boot(-1.36, z + .11, math.pi / 2, m, h)
-def coat(m, z):   # hung by its loop: shoulders fallen in, the skirt in folds, two sleeves
-    V, Fc, U = [], [], []; H_ = [(1.6, .05, .03), (1.55, .13, .05), (1.42, .165, .062), (1.2, .165, .07), (1.0, .185, .08), (.86, .2, .085)]; k = 28
-    for l, (y, a, b) in enumerate(H_):
-        for i in range(k): t = i / k * math.tau; f = 1 + .13 * (l / 5) * math.sin(t * 7 + z * 9); V.append((-1.5 + math.cos(t) * b * f, F(y - .02 * abs(math.sin(t)) * (l < 3)), z + math.sin(t) * a * f))
-    for l in range(5):
-        for i in range(k): e = (i + 1) % k; Fc.append([l * k + i, (l + 1) * k + i, (l + 1) * k + e, l * k + e][::-1]); U.append([(e * .03, l * .15), (e * .03, l * .15 + .15), (i * .03, l * .15 + .15), (i * .03, l * .15)])
-    Fc += [list(range(k))[::-1], [5 * k + i for i in range(k)]]; U += [[(V[i][0], V[i][2]) for i in f] for f in Fc[-2:]]; add(N + 'coats', m, V, Fc, U, True)
-    for s in (-1, 1): pipe(N + 'coats', m, [(-1.5, F(1.52), z + s * .1), (-1.47, F(1.4), z + s * .175), (-1.46, F(1.2), z + s * .2), (-1.45, F(1.0), z + s * .195)], .045, 10, .06)
-    torus(N + 'coats', m, (-1.5, F(1.605), z), .045, .02, 'y', 12, 6); [lathe(N + 'coats', brass, [(.009, 0), (.009, .006), (0, .006)], (-1.442 + .003 * q, F(1.4 - q * .12), z), 6, 'x') for q in range(4)]
 for i in range(6):
     z = 3.05 + i * .27; pipe(N + 'mud', iron, [(-1.575, F(1.64), z), (-1.5, F(1.62), z), (-1.49, F(1.67), z)], .008, 6, .02)
-    if i in (0, 2, 3):   # coats
-        m = (navy, 0, wheat, moss)[i]; coat(m, z)
-    if i in (1, 5): lathe(N + 'coats', M('straw', 'hat', 0xd9b972) if i == 1 else wool, [(.19, .0), (.1, .03), (.085, .12), (.05, .135), (0, .13)], (-1.555, F(1.6), z), 16, 'x')
+for m, z, q, l in ((navy, 3.05, .4, .74), (wheat, 3.59, 1.7, .8), (moss, 4.13, 2.9, .72)): hung(N + 'coats', m, dark, brass, -1.545, F(1.6), z, 1, l, q)   # three hooks apart: no sleeve reaches the next
+B('mud', oak, .27, .025, 1.7, -1.475, 1.86, 3.72); [beam(N + 'mud', iron, (-1.6, F(1.74), z), (-1.4, F(1.848), z), .02, .012, (0, 0, 1)) for z in (3.0, 4.44)]
+straw = M('straw', 'hat', 0xd9b972); H_ = [(.19, .0), (.185, .008), (.1, .02), (.095, .085), (.075, .11), (0, .115)]
+for z, m in ((3.12, straw), (3.62, wool)): lathe(N + 'hats', m, H_, (-1.475, F(1.8725), z), 20)
+pot('hats', wicker, -1.475, 1.8725, 4.15, .13, .12)
+for z in (3.33,): torus(N + 'coats', red, (-1.497, F(1.615), z), .02, .012, 'x', 10, 5); [surf(N + 'coats', red, lambda u, v: (-1.485 + .008 * math.sin(u * 9 + v * 3), F(1.62) - v * (.62 + .08 * k), z + (u - .5) * .09 * (.5 + .5 * min(1, v * 4)) + (k - .5) * .03), 6, 8, .1, .7, (1, 0, 0), True) for k in (0, 1)] if z < 4 else None
+beam(N + 'mud', pine, (-1.52, F(.02), 2.52), (-1.585, F(1.4), 2.5), .025, .025); box(N + 'mud', straw, (.06, .2, .3), (-1.52, F(.11), 2.52), (0, 0, .04)); box(N + 'mud', red, (.05, .04, .2), (-1.525, F(.23), 2.52), (0, 0, .04))   # the broom
 n = 'wash'; B(n, enamel, .46, .02, .6, 1.36, .66, 3.8); [B(n, enamel, .46, .24, .03, 1.36, .78, 3.8 + s * .3) for s in (-1, 1)]; B(n, enamel, .03, .24, .6, 1.13, .78, 3.8); B(n, enamel, .04, .4, .63, 1.58, .86, 3.8)
 for s in (-1, 1): pipe(N + n, iron, [(1.18, F(0), 3.8 + s * .25), (1.18, F(.66), 3.8 + s * .25)], .017, 8); pipe(N + n, iron, [(1.54, F(0), 3.8 + s * .25), (1.54, F(.66), 3.8 + s * .25)], .017, 8)
 pipe(N + n, brass, [(1.57, F(.98), 3.8), (1.42, F(.98), 3.8), (1.42, F(.92), 3.8)], .012, 8, .03); [lathe(N + n, brass, [(.024, -.05), (.024, -.03), (.008, -.03), (.008, 0)], (1.57, F(1.0), 3.8 + s * .12), 8, 'x') for s in (-1, 1)]; pipe(N + n, steel, [(1.36, F(.66), 3.8), (1.36, F(.35), 3.8), (1.58, F(.35), 3.8)], .02, 8, .06)
-B(n, M('paint', 'soap', 0xd9c48a, 0, .5), .05, .025, .08, 1.36, .915, 4.1); pipe(N + n, brass, [(1.61, F(1.3), 3.15), (1.56, F(1.3), 3.15), (1.56, F(1.3), 3.45), (1.61, F(1.3), 3.45)], .008, 6, .02); [B(n, terry, .02, .5, .24, 1.56 + d * .016, 1.06, 3.3) for d in (-1, 1)]; B(n, terry, .05, .025, .24, 1.56, 1.31, 3.3)
-B('mud', rubber, .9, .012, .55, 0, .006, 4.35); B('mud', galv, .5, .02, .34, 1.3, .01, 2.75); [boot(x, 2.72, .1, rubber, .3) for x in (1.2, 1.36)]
+B(n, M('paint', 'soap', 0xd9c48a, 0, .5), .05, .025, .08, 1.36, .915, 4.1); pipe(N + n, brass, [(1.61, F(1.3), 3.15), (1.56, F(1.3), 3.15), (1.56, F(1.3), 3.45), (1.61, F(1.3), 3.45)], .008, 6, .02); B('mud', rubber, .9, .012, .55, 0, .006, 4.35); B('mud', galv, .5, .02, .34, 1.3, .01, 2.75); [boot(x, 2.72, .1, rubber, .3) for x in (1.2, 1.36)]
 B('mud', pine, .2, .025, .7, 1.5, 1.42, 4.15) ; [beam(N + 'mud', iron, (1.58, F(1.3), z), (1.45, F(1.41), z), .02, .012, (0, 0, 1)) for z in (3.9, 4.4)]; [B('mud', leather, .1, .03 + .01 * k, .2, 1.49, 1.45 + .006 * k, 3.95 + k * .21, (0, .2 * k, 0)) for k in range(3)]
 # === LIVING ROOM: the wood stove on its hearth before the brick breast, sofa, chair by the window, books
 n = 'hearth'; bricks(N + n, 4.25, -.54, 1.5, .14, F(0), CEIL, True); B(n, stone, 1.7, .012, 1.25, 4.25, .006, .15); [B(n, reds[(i * 3 + k * 2 + i * k) % 3], .204, .012, .092, 3.505 + k * .213, .016, -.42 + i * .1) for i in range(12) for k in range(8)]
@@ -182,16 +176,20 @@ for k in range(12): r = .045 + RM.random() * .012; x = 5.35 + (k % 4) * .105; y 
 for k in range(9): r = .13 + k * .1; torus(N + 'rug', rag[(k // 2) % 4], (4.0, F(.012), 2.2), r, .013 if k % 2 else .0125, 'y', 40, 4); torus(N + 'rug', rag[(k // 2 + 1) % 4], (4.0, F(.012), 2.2), r + .035, .0125, 'y', 40, 4); torus(N + 'rug', rag[(k // 2) % 4], (4.0, F(.012), 2.2), r + .068, .0125, 'y', 40, 4)
 lathe_at('rug', rag[0], [(1.0, 0), (1.0, .008), (0, .008)], 4.0, 0, 2.2, 32)
 n = 'sofa'; cloth = M('canvas', 'sofa', 0x6f7f86); fx, fz = 4.0, 4.33
-B(n, cloth, 1.9, .26, .74, fx, .22, fz); B(n, cloth, 1.9, .5, .2, fx, .6, fz + .32, (.12, 0, 0)); [B(n, cloth, .2, .5, .78, fx + s * .93, .33, fz) for s in (-1, 1)]; [B(n, cloth, .81, .15, .62, fx + s * .415, .41, fz - .07) for s in (-1, 1)]; [B(n, cloth, .8, .4, .15, fx + s * .415, .68, fz + .2, (.15, 0, 0)) for s in (-1, 1)]; legs(n, dark, fx, fz, 1.9, .7, .1)
-def quilt(x0, z0, nx, nz, y, s=.17, drop=0, cols=(red, linen, navy, wheat, linen, moss)):
-    for i in range(nx):
-        for j in range(nz): box(N + 'quilt', cols[(i * 2 + j * 3 + (i * j) % 3) % 6], (s - .004, .022, s - .004), (x0 + (i + .5) * s, F(y + .006 * math.sin(i * 1.3 + j)), z0 + (j + .5) * s))
-    for j in range(nz):
-        for k in range(drop):
-            for e, x in ((-1, x0 - .012), (1, x0 + nx * s + .012)): box(N + 'quilt', cols[(j + k * 2 + (e > 0)) % 6], (.022, s - .004, s - .004), (x + e * .008 * k, F(y - (k + .45) * s), z0 + (j + .5) * s))
-quilt(3.15, 4.0, 4, 3, .495, .15); [B('sofa', m, .38, .34, .1, x, .68, 4.33, (.35, r, 0)) for x, m, r in ((3.4, wheat, .1), (4.62, red, -.15))]
+C = lambda n, m, sx, sy, sz, x, y, z, rr=.04, puff=0, rot=None, dent=0, fine=False: cushion(N + n, m, (sx, sy, sz), (x, F(y), z), rr, puff, rot, dent, fine=fine)
+C(n, cloth, 1.86, .24, .76, fx, .24, fz, .03); C(n, cloth, 1.84, .56, .2, fx, .6, fz + .33, .08, .02, (.12, 0, 0)); [C(n, cloth, .2, .42, .8, fx + s * .93, .33, fz, .05) for s in (-1, 1)]
+for s in (-1, 1): pipe(N + n, cloth, [(fx + s * .945, F(.57), fz - .41), (fx + s * .945, F(.57), fz + .38)], .115, 14)   # rolled arms
+[C(n, cloth, .81, .17, .64, fx + s * .415, .425, fz - .06, .05, .022, None, .02, True) for s in (-1, 1)]; [C(n, cloth, .8, .42, .17, fx + s * .415, .7, fz + .2, .07, .01, (.15, 0, 0), 0, True) for s in (-1, 1)]; legs(n, dark, fx, fz, 1.8, .7, .13)
+PATCH = (red, linen, navy, wheat, linen, moss)
+throw(N + 'quilt', lambda i, j: PATCH[(i * 2 + j * 3 + (i * j) % 3) % 6], [(F(.6), fz + .47), (F(.9), fz + .465), (F(.955), fz + .37), (F(.955), fz + .22), (F(.9), fz + .1), (F(.64), fz + .02), (F(.55), fz - .05), (F(.535), fz - .28)], 3.22, .66, .11, hem=linen)
+[pillow(N + 'sofa', m, .42, .38, .15, (x, F(.7), 4.3), (1.25, a, 0), .015) for x, m, a in ((4.68, red, -.12), (4.3, wheat, .1))]
 n = 'chairL'; ax_, az_ = 5.75, 2.45   # his reading chair by the east window
-B(n, leather, .66, .2, .66, ax_, .24, az_); B(n, leather, .5, .14, .54, ax_ - .03, .4, az_); B(n, leather, .18, .72, .66, ax_ + .26, .62, az_, (0, 0, -.14)); [B(n, leather, .62, .4, .13, ax_ - .02, .38, az_ + s * .31) for s in (-1, 1)]; legs(n, dark, ax_, az_, .62, .62, .16)
+C(n, leather, .7, .2, .7, ax_, .25, az_, .04); C(n, worn, .56, .16, .5, ax_ - .06, .41, az_, .06, .03, None, .035, True)
+C(n, leather, .19, .74, .62, ax_ + .27, .66, az_, .085, .02, (0, 0, -.16), 0, True); C(n, worn, .13, .42, .44, ax_ + .19, .72, az_, .06, .01, (0, 0, -.16), 0, True)   # its back, the pad worn where he leans
+for s in (-1, 1):
+    C(n, leather, .66, .34, .13, ax_ - .02, .36, az_ + s * .315, .04); pipe(N + n, worn, [(ax_ - .36, F(.555), az_ + s * .325), (ax_ + .3, F(.565), az_ + s * .325)], .09, 14); C(n, leather, .1, .42, .13, ax_ + .2, .84, az_ + s * .31, .045, 0, (0, 0, -.16))
+    for k in range(7): a = k / 6 * math.pi * 1.3 - .47; lathe(N + n, brass, [(.007, 0), (.004, .005), (0, .006)], (ax_ - .36, F(.555) + math.sin(a) * .076, az_ + s * .325 + math.cos(a) * .076), 6, 'x', mtx=rotm((0, 0, math.pi / 2)))
+[pipe(N + n, leather, [(ax_ - .335, F(y), az_ - .25), (ax_ - .335, F(y), az_ + .25)], .007, 5) for y in (.342, .478)]; legs(n, dark, ax_, az_, .62, .62, .17)
 n = 'side'; [lathe_at(n, oak, [(0, 0), (.2, 0), (.2, .025), (0, .025)], x, .53, z, 18) for x, z in ((5.8, 3.2),)]; lathe_at(n, oak, [(.15, 0), (.03, .03), (.025, .5), (.06, .535)], 5.8, 0, 3.2, 12); tablelamp(5.85, .555, 3.24); B(n, books[1], .13, .03, .19, 5.7, .57, 3.12, (0, .4, 0))
 n = 'shelf'; B(n, dark, .28, .03, 1.7, 1.86, 1.62, 3.3); [B(n, dark, .28, 1.62, .03, 1.86, .81, 3.3 + d) for d in (-.84, 0, .84)]; [B(n, dark, .28, .025, 1.68, 1.86, y, 3.3) for y in (.08, .45, .82, 1.2)]; B(n, dark, .012, 1.6, 1.68, 1.725, .82, 3.3)
 for y in (.0925, .4625, .8325, 1.2125):
@@ -222,8 +220,10 @@ for z, h in ((-4.76, 1.15), (-2.74, .8)):
     for y in (.3, h - .08): pipe(N + n, iron, [(qx - w2, F(y), z), (qx + w2, F(y), z)], .012, 6)
     for i in range(1, 8): pipe(N + n, iron, [(qx - w2 + i * .17, F(.3), z), (qx - w2 + i * .17, F(h - .08), z)], .008, 6)
 [B(n, iron, .03, .05, 2.0, qx + s * (w2 - .02), .3, -3.75) for s in (-1, 1)]; [B(n, pine, 1.3, .02, .1, qx, .33, -4.6 + i * .28) for i in range(7)]
-B(n, linen, 1.32, .2, 1.94, qx, .43, -3.75); quilt(qx - .68, -4.2, 8, 8, .545, .17, 2); B(n, linen, 1.34, .03, .3, qx, .55, -4.32)
-for s in (-1, 1): [B(n, linen, .54 - k * .07, .12 - k * .018, .34 - k * .05, qx + s * .32, .585 + k * .012, -4.52, (-.12, 0, 0)) for k in range(3)]
+cushion(N + n, linen, (1.32, .21, 1.94), (qx, F(.435), -3.75), .06, .012, fine=True); [pipe(N + n, wheat, [(qx + s * .662, F(y), -4.6), (qx + s * .662, F(y), -2.9)], .006, 5) for s in (-1, 1) for y in (.37, .5)]
+drape(N + 'quilt', lambda i, j: PATCH[(i * 2 + j * 3 + (i * j) % 3) % 6], (qx, F(.562), -3.51), 1.4, 1.42, (.36, .36, .0, .05), .165, sub=3, puff=.012, flare=.02, R=.055, wave=.013, hem=linen)
+drape(N + n, lambda i, j: linen, (qx, F(.577), -4.17), 1.42, .3, (.3, .3, .0, .0), .15, sub=3, puff=.002, flare=.025, R=.05, wave=.012, hem=linen)   # the sheet, turned down
+for s in (-1, 1): pillow(N + n, linen, .62, .42, .19, (qx + s * .33, F(.62), -4.5), (.2, s * -.05, s * .03), .045)
 n = 'chest'; B(n, pine, .44, .03, .92, 1.25, .86, -2.9); B(n, pine, .4, .8, .88, 1.25, .445, -2.9); [(B(n, pine, .02, .17, .8, 1.455, .17 + k * .2, -2.9), [B(n, dark, .03, .03, .03, 1.475, .17 + k * .2, -2.9 + d) for d in (-.25, .25)]) for k in range(4)]; tablelamp(1.2, .875, -3.15); [B(n, moss if k else navy, .26, .05, .3, 1.25, .9 + k * .05, -2.65) for k in range(2)]
 B('bedside', pine, .36, .03, .36, 4.72, .55, -4.62); legs('bedside', pine, 4.72, -4.62, .36, .36, .535, .035); tablelamp(4.7, .565, -4.65, enamel); lathe_at('bedside', brass, [(0, 0), (.035, 0), (.04, .035), (.02, .07), (0, .072)], 4.83, .565, -4.5, 10)
 n = 'wardrobe'; B(n, dark, .58, 1.85, 1.1, 6.03, 1.0, -1.35); B(n, dark, .64, .06, 1.18, 6.02, 1.95, -1.35); [B(n, dark, .025, 1.6, .5, 5.735, 1.0, -1.35 + s * .265) for s in (-1, 1)]; [B(n, brass, .03, .07, .015, 5.71, 1.0, -1.35 + s * .04) for s in (-1, 1)]; B(n, dark, .6, .08, 1.12, 6.03, .04, -1.35)
@@ -237,11 +237,65 @@ for r, rev in ((rings[0], 0), (rings[-1], 1)): f = list(range(20)); add(N + n, e
 [pipe(N + n, brass, [(ux + a * .2, F(.19), uz + b * .5), (ux + a * .27, F(.08), uz + b * .56), (ux + a * .27, F(.0), uz + b * .56)], .025, 6, .04) for a in (-1, 1) for b in (-1, 1)]
 pipe(N + n, brass, [(-6.3, F(0), -3.1), (-6.3, F(2.05), -3.1), (-5.95, F(2.05), -3.35), (-5.95, F(1.98), -3.4)], .012, 8, .08); lathe_at(n, brass, [(.08, 0), (.075, .02), (.015, .05), (0, .05)], -5.95, 1.95, -3.4, 14)
 q = [(ux + math.cos(i / 24 * math.tau) * .4, F(1.9), uz + math.sin(i / 24 * math.tau) * .8) for i in range(25)]; pipe(N + n, brass, q, .009, 6, caps=False); pipe(N + n, brass, [(ux + .4, F(1.9), uz), (ux + .4, F(CEIL), uz)], .006, 5); pipe(N + n, brass, [(ux, F(1.9), uz - .8), (ux, F(1.9), -4.84)], .006, 5); pipe(N + n, brass, [(ux - .4, F(1.9), uz), (-6.34, F(1.9), uz)], .006, 5)
-for i in range(9): x, y, z = q[(15 + i) % 24]; B(n, linen, .075, 1.55, .075, x, 1.12, z, (0, i * .7, 0))   # the curtain, drawn back
+def showercloth(u, v):   # one curtain on its rings, drawn back to the wall end, outside the tub's rim
+    a = math.tau * (14.6 + u * 9) / 24; g = .02 + .035 * min(1, v * 1.4) + .02 * (.5 + .5 * v) * math.sin(u * 9 * math.tau + .6 * math.sin(v * 3)); return (max(-6.335, ux + math.cos(a) * (.4 + g)), F(1.875 - v * 1.6), max(-4.84, uz + math.sin(a) * (.8 + g)))
+surf(N + n, linen, showercloth, 72, 8, 2.4, 1.6, None, True)
+for i in range(10): a = math.tau * (14.6 + (i + .25) / 9 * 8.8) / 24; torus(N + n, brass, (ux + math.cos(a) * .403, F(1.888), uz + math.sin(a) * .803), .018, .002, 'x', 9, 3)
 n = 'basin'; B(n, white, .46, .74, .62, -3.66, .39, -2.0); B(n, oak, .5, .03, .68, -3.66, .775, -2.0); lathe_at(n, enamel, [(.08, 0), (.17, .07), (.2, .13), (.19, .13), (.155, .075), (.06, .02), (0, .02)], -3.68, .79, -2.0, 20); pipe(N + n, brass, [(-3.44, F(.79), -2.0), (-3.44, F(1.02), -2.0), (-3.6, F(1.02), -2.0), (-3.6, F(.98), -2.0)], .011, 8, .04); [B(n, white, .02, .6, .27, -3.9, .39, -2.0 + s * .145) for s in (-1, 1)]; [B(n, brass, .03, .025, .025, -3.92, .45, -2.0 + s * .03) for s in (-1, 1)]
 B(n, dark, .03, .78, .56, -3.4, 1.62, -2.0); B(n, mirror, .006, .7, .48, -3.417, 1.62, -2.0)
 n = 'toilet'; lathe_at(n, enamel, [(0, 0), (.12, 0), (.1, .1), (.12, .22), (.19, .37), (.19, .39), (0, .39)], -3.86, 0, -3.55, 18); lathe_at(n, oak, [(.0, 0), (.195, 0), (.195, .03), (0, .03)], -3.86, .39, -3.55, 18); B(n, enamel, .18, .38, .42, -3.5, .6, -3.55); B(n, enamel, .2, .03, .45, -3.5, .8, -3.55); B(n, enamel, .2, .4, .2, -3.58, .2, -3.55)
-pipe(N + 'towels', brass, [(-6.33, F(1.25), -2.5), (-6.27, F(1.25), -2.5), (-6.27, F(1.25), -1.8), (-6.33, F(1.25), -1.8)], .009, 6, .02); [(B('towels', terry if k else navy, .02, .55, .28, -6.255, .985, -2.32 + k * .33), B('towels', terry if k else navy, .05, .02, .28, -6.27, 1.262, -2.32 + k * .33)) for k in range(2)]
+pipe(N + 'towels', brass, [(-6.33, F(1.25), -2.5), (-6.27, F(1.25), -2.5), (-6.27, F(1.25), -1.8), (-6.33, F(1.25), -1.8)], .009, 6, .02)
+def towel(node, m, P, w, front, back, r=.013):   # over a rail: P(u, y, p) as for a curtain, the rail at y 0, p 0
+    def f(u, v): d = front + back + math.pi * r; t = v * d; k = .006 * math.sin(u * 7 + 1); (y, q) = (-back + t, -r) if t < back else (r * math.sin((t - back) / r), -r * math.cos((t - back) / r)) if t < back + math.pi * r else (-(t - back - math.pi * r), r); return P((u - .5) * w, y, q + (k * min(1, -y * 5) if q > 0 else 0))
+    surf(N + node, m, f, 8, 22, w, front + back, None, True)
+for k in range(2): towel('towels', terry if k else navy, lambda u, y, q: (-6.27 + q, F(1.25) + y, -2.32 + k * .33 + u), .29, .55, .4)
 B('rug', terry, .5, .015, .8, -5.2, .0075, -3.9)
 lathe_at('stool', pine, [(.0, 0), (.16, 0), (.16, .03), (0, .03)], -5.95, .42, -2.6, 16); [pipe(N + 'stool', pine, [(-5.95 + math.cos(a) * .14, F(0), -2.6 + math.sin(a) * .14), (-5.95 + math.cos(a) * .09, F(.42), -2.6 + math.sin(a) * .09)], .015, 6) for a in (.8, 2.9, 5.0)]
+# the wash towel by the sink
+towel('wash', terry, lambda u, y, q: (1.56 - q, F(1.3) + y, 3.3 + u), .25, .5, .34)
+# === PICTURES: painted on one sheet of eight (js/farmhouse.js farmHouseArt), each in its own frame
+def picture(k, ax, n, u, y, p, w, h, m=dark):
+    """picture k of the sheet on a wall facing n, its middle at (u, y), the wall's face at p"""
+    e = (-w / 2, w / 2) if (n > 0) == (ax == 'x') else (w / 2, -w / 2); q = p + n * .012; c0, r0 = (k % 4) / 4 + .002, 1 - (k // 4) / 2 - .002
+    facing(N + 'pictures', art, [P3(ax, u + e[0], F(y - h / 2), q), P3(ax, u + e[1], F(y - h / 2), q), P3(ax, u + e[1], F(y + h / 2), q), P3(ax, u + e[0], F(y + h / 2), q)], (c0, c0 + .246), (r0 - .496, r0))
+    for d in (-1, 1): bar(N + 'pictures', m, ax, u + d * (w / 2 + .014), F(y), p + n * .012, .032, h + .06, .026); bar(N + 'pictures', m, ax, u, F(y + d * (h / 2 + .014)), p + n * .012, w + .06, .032, .026)
+picture(1, 'x', -1, -3.55, 1.62, 4.848, .3, .36, oak); picture(2, 'x', 1, 5.75, 1.62, -.603, .62, .46); picture(7, 'z', -1, .72, 1.62, 6.348, .7, .5, oak); picture(4, 'x', 1, 3.75, 1.72, -4.848, .62, .46, oak)
+picture(5, 'z', -1, -1.32, 1.6, .903, .34, .46, pine); picture(6, 'z', 1, -4.3, 1.62, -2.303, .3, .38)
+picture(0, 'x', -1, 0.95, 1.75, 2.203, .34, .3, oak); picture(3, 'x', -1, 3.55, 1.72, 4.848, .3, .34, dark)
+# === THINGS OF EVERY DAY. Kitchen: plates and mugs on their shelf, a cloth over the range's rail, the table laid, garlic and herbs from the beams, a mat before the sink
+for y in (1.36, 1.68): B('dresser', oak, .17, .022, .9, -6.265, y, 3.42)
+[beam(N + 'dresser', oak, (-6.33, F(1.3), z), (-6.33, F(1.72), z), .03, .02, (0, 0, 1)) for z in (3.0, 3.84)]
+for k in range(6): lathe(N + 'dresser', enamel if k % 3 else M('paint', 'plateblue', 0x5f7f9a, .05, .25), [(0, 0), (.05, .0), (.095, .012), (.097, .016), (.05, .006), (0, .006)], (-6.31, F(1.471), 3.08 + k * .135), 16, 'x', mtx=rotm((0, 0, -math.pi / 2 + .12)))
+for k in range(5):
+    z = 3.07 + k * .16; pot('dresser', (enamel, M('paint', 'plateblue', 0x5f7f9a, .05, .25))[k % 2], -6.26, 1.691, z, .038, .085); torus(N + 'dresser', enamel, (-6.26, F(1.733), z + .042), .02, .005, 'x', 10, 5)
+towel('range', red, lambda u, y, q: (rx + .385 + q, F(.7) + y, rz + .2 + u), .2, .34, .25); towel('range', linen, lambda u, y, q: (rx + .385 + q, F(.7) + y, rz - .22 + u), .16, .3, .22)
+pot('things', terracotta, -6.2, .88, 3.62, .05, .13); [lathe(N + 'things', pine, [(.005, 0), (.005, .2), (.018, .215), (.022, .245), (.012, .27), (0, .272)], (-6.2 + math.cos(k * 1.7) * .02, F(.89), 3.62 + math.sin(k * 1.7) * .02), 7, mtx=rotm((math.sin(k * 1.7) * .16, 0, -math.cos(k * 1.7) * .16))) for k in range(4)]
+px_, pz_ = tx + .27, tz + .42; lathe_at('laid', enamel, [(0, 0), (.06, 0), (.12, .014), (.122, .019), (.062, .007), (0, .007)], px_, .7475, pz_, 20)   # one place laid, his
+B('laid', steel, .16, .003, .014, px_ + .02, .7495, pz_ + .16); B('laid', steel, .15, .003, .02, px_ + .02, .7495, pz_ - .155); B('laid', linen, .17, .008, .1, px_ + .02, .752, pz_ + .235)
+lathe_at('laid', jarglass, [(0, .002), (.04, .002), (.041, .13), (.022, .18), (.022, .21), (.019, .21)], tx - .12, .7475, tz + .3, 12); lathe_at('laid', M('paint', 'milk', 0xf4efe2, 0, .4), [(0, .004), (.037, .004), (.038, .12), (0, .121)], tx - .12, .7475, tz + .3, 12)
+for k in (0, 1): lathe_at('laid', enamel, [(0, 0), (.02, 0), (.018, .05), (.012, .062), (0, .064)], tx - .2, .7475, tz - .02 + k * .055, 10)
+C('laid', M('paint', 'butterpat', 0xe9cf73, 0, .6), .1, .035, .055, tx - .22, .772, tz + .46, .008); B('laid', enamel, .16, .008, .1, tx - .22, .7505, tz + .46)
+def hangs(x, z, y=2.4): pipe(N + 'hung', dark, [(x, F(y), z), (x, F(y - .1), z)], .003, 4)
+hangs(-6.02, 1.58); [lathe_at('hung', M('paint', 'garlic', 0xe6dcc6, 0, .7), [(0, 0), (.022, .006), (.028, .022), (.016, .042), (.005, .06), (0, .06)], -6.02 + (.022 if k % 2 else -.022), 2.25 - k * .038, 1.58 + .012 * math.sin(k * 2), 8) for k in range(10)]
+for x, z, c in ((-5.98, 2.86, moss), (-5.98, .3, M('straw', 'herb', 0x7d8a55))):
+    hangs(x, z)
+    for k in range(9): a = k * .7; pipe(N + 'hung', c, [(x, F(2.32), z), (x + math.cos(a) * .02, F(2.24), z + math.sin(a) * .02), (x + math.cos(a) * .06, F(2.02 + .02 * (k % 3)), z + math.sin(a) * .06)], .008, 5, .03)
+[B('rug', rag[(i // 2 + 1) % 4], .1, .014, 1.0, -5.62 + i * .1 + .05, .007, 2.2) for i in range(6)]
+# living room: the mantelpiece, a basket of papers by the chair
+for x in (3.9, 4.62): lathe_at('mantel', brass, [(0, 0), (.045, 0), (.045, .008), (.012, .02), (.012, .14), (.022, .15), (0, .15)], x, 1.455, -.4, 14); lathe_at('mantel', linen, [(.011, 0), (.011, .12), (0, .123)], x, 1.6, -.4, 8)
+pot('mantel', M('terracotta', 'vase', 0x7c9a94), 3.62, 1.455, -.4, .055, .17); [pipe(N + 'mantel', M('straw', 'hat', 0xd9b972), [(3.62, F(1.47), -.4), (3.62 + math.cos(k * 2.4) * .03, F(1.72), -.4 + math.sin(k * 2.4) * .025), (3.62 + math.cos(k * 2.4) * .1, F(1.9 + .03 * (k % 3)), -.4 + math.sin(k * 2.4) * .06)], .005, 4, .05) for k in range(11)]
+lathe_at('mantel', lampgreen, [(0, 0), (.055, 0), (.055, .04), (.03, .055), (.03, .065)], 4.86, 1.455, -.4, 14); lathe_at('mantel', jarglass, [(.03, .065), (.045, .1), (.045, .14), (.028, .18)], 4.86, 1.455, -.4, 14); lathe_at('mantel', lampgreen, [(.03, .178), (.034, .19), (.02, .215), (0, .22)], 4.86, 1.455, -.4, 14); [pipe(N + 'mantel', lampgreen, [(4.86 + d * .05, F(1.48), -.4), (4.86 + d * .05, F(1.64), -.4)], .004, 5) for d in (-1, 1)]
+pot('papers', wicker, 5.95, 0, 1.75, .16, .26); [B('papers', paper, .2, .24, .012, 5.95, .24, 1.7 + k * .03, (.12 - k * .04, .1 * k, 0)) for k in range(4)]
+# bedroom: a glass and a book by the bed, slippers, the round mirror over the chest
+lathe_at('bedside', jarglass, [(0, .003), (.028, .003), (.032, .1), (.03, .1), (.026, .008)], 4.6, .565, -4.5, 12)
+for d in (0, .13): C('slippers', wool, .1, .035, .26, 2.72 + d, .02, -4.0, .016, .006, (0, .06, 0)); C('slippers', wool, .1, .06, .13, 2.725 + d, .05, -3.95, .028, .01, (0, .06, 0))
+torus(N + 'mirror', oak, (1.02, F(1.56), -2.9), .24, .02, 'x', 32, 8); lathe(N + 'mirror', mirror, [(.235, 0), (0, .001)], (1.012, F(1.56), -2.9), 32, 'x', mtx=rotm((0, 0, -math.pi / 2)))
+# bathroom: a shelf of bottles and folded towels over the rail, the wash basket
+B('bathshelf', pine, .18, .022, .8, -6.265, 1.56, -2.15); [B('bathshelf', iron, .15, .012, .02, -6.27, 1.545, -2.15 + d) for d in (-.3, .3)]
+[C('bathshelf', (terry, navy, terry)[k], .16, .055, .26, -6.26, 1.6 + k * .053, -1.94, .02, .004) for k in range(3)]
+for k, (c, h) in enumerate(((M('own', 'amber', 0x7a4a1c, 0, .1, alpha=.75), .15), (M('paint', 'plateblue', 0x5f7f9a, .05, .25), .12), (M('own', 'amber', 0x7a4a1c, 0, .1, alpha=.75), .12))): lathe_at('bathshelf', c, [(0, 0), (.028, 0), (.028, h * .65), (.011, h * .8), (.011, h)], -6.26, 1.571, -2.45 + k * .09, 10); lathe_at('bathshelf', dark, [(.012, 0), (.012, .015), (0, .015)], -6.26, 1.571 + h, -2.45 + k * .09, 8)
+pot('washbasket', wicker, -6.08, 0, -1.2, .2, .42); pillow(N + 'washbasket', linen, .36, .34, .14, (-6.08, F(.42), -1.2), (.1, .5, .1), 0); pillow(N + 'washbasket', navy, .26, .22, .1, (-6.04, F(.47), -1.17), (.3, 1.2, .2), 0)
+# the desk: a paper basket, the glass on the wall that tells the weather
+pot('deskthings', wicker, -1.75, 0, -4.6, .13, .3); C('deskthings', paper, .1, .09, .1, -1.75, .28, -4.6, .045)
+lathe(N + 'deskthings', dark, [(0, 0), (.1, 0), (.1, .02), (.08, .03), (0, .03)], (.42, F(1.6), -4.86), 24, 'z', mtx=rotm((math.pi / 2, 0, 0))); lathe(N + 'deskthings', paper, [(.078, .031), (0, .032)], (.42, F(1.6), -4.86), 24, 'z', mtx=rotm((math.pi / 2, 0, 0))); torus(N + 'deskthings', brass, (.42, F(1.6), -4.828), .08, .006, 'z', 24, 5); box(N + 'deskthings', black, (.008, .06, .002), (.43, F(1.62), -4.827), (0, 0, -.5))
 save('farmhouse_in')

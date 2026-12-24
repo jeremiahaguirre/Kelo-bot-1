@@ -263,20 +263,40 @@ function wheelFloorAt(x, z) {
     }
 // Under its two axles, `half` before and behind its middle, the mean of both: parked and ridden alike, on both of them (BUG-501: parked it
 // stood on the ground under its middle, and across a kerb it dropped 10 cm as he took it)
-function axlesGroundY(x, z, yaw, half) {
-      const fx = Math.cos(yaw) * half, fz = -Math.sin(yaw) * half;
-      return (wheelFloorAt(x + fx, z + fz) + wheelFloorAt(x - fx, z - fz)) / 2;
+// mid: how far before the vehicle's own middle its wheels' middle lies. How it leans is worked out with it, for that lifts or drops its middle
+// (asked half before and half behind its own middle instead, a grader stood with its front wheels 24 cm off a steep bank). The answer stays in _axles
+const _axles = { y: 0, pitch: 0 }, _axleAt = new THREE.Vector3();
+function axlesStand(x, z, yaw, half, mid = 0) {
+      const c = Math.cos(yaw), s = -Math.sin(yaw); let f = 0, b = 0, k = 1;
+      for (let i = 0; i < 3; i++) {   // (leaning, its wheels stand nearer together on the map: asked again there)
+        const p = (mid + half) * k, q = (mid - half) * k;
+        f = wheelFloorAt(x + c * p, z + s * p); b = wheelFloorAt(x + c * q, z + s * q);
+        _axles.pitch = Math.max(-0.35, Math.min(0.35, Math.asin(Math.max(-1, Math.min(1, (f - b) / (2 * half))))));
+        const was = k; k = Math.cos(_axles.pitch); if (Math.abs(k - was) < 0.002) break;
+      }
+      _axles.y = (f + b) / 2 - mid * Math.sin(_axles.pitch);
+      return _axles;
     }
-// Half its wheelbase, from its wheels
+function axlesGroundY(x, z, yaw, half, mid = 0) { return axlesStand(x, z, yaw, half, mid).y; }
+// Half its wheelbase, from its wheels, and where the middle of them is
 function vehHalfBase(m, wheels = null) {
       const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.halfBase;
-      let lo = Infinity, hi = -Infinity; const take = o => { lo = Math.min(lo, o.position.x); hi = Math.max(hi, o.position.x); };
+      const [lo, hi] = vehWheelEnds(m, wheels); return hi >= lo ? Math.max(0.6, (hi - lo) / 2) : 1.2;
+    }
+function vehMidBase(m, wheels = null) {
+      const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.midBase || 0;
+      const [lo, hi] = vehWheelEnds(m, wheels); return hi - lo > 1.2 ? (hi + lo) / 2 : 0;   // (one wheel only is counted on what stands on tracks: it says nothing)
+    }
+function vehWheelEnds(m, wheels) {
+      // (in the vehicle's own frame: a concrete mixer's hang in a group 1.6 times as big, and its axles were asked 3.8 m too near together)
+      let lo = Infinity, hi = -Infinity;
+      const take = o => { let x = o.position.x; if (o.parent && o.parent !== m && o.parent.updateMatrix) { _axleAt.copy(o.position); for (let q = o.parent; q && q !== m; q = q.parent) { q.updateMatrix(); _axleAt.applyMatrix4(q.matrix); } x = _axleAt.x; } lo = Math.min(lo, x); hi = Math.max(hi, x); };
       if (wheels) wheels.forEach(take); else if (m.traverse) m.traverse(o => { if (o.userData && o.userData.wheelRadius) take(o); });
-      return hi >= lo ? Math.max(0.6, (hi - lo) / 2) : 1.2;
+      return [lo, hi];
     }
 function vehicleGroundY(v) {
       const type = vehicleTypeFor(v.name), m = vehicleMeshes[v.id];
-      const ground = m && type && (type.mode === 'land' || type.mode === 'snow') ? axlesGroundY(v.x, v.z, v.rotY || 0, vehHalfBase(m)) : wheelFloorAt(v.x, v.z);
+      const ground = m && type && (type.mode === 'land' || type.mode === 'snow') ? axlesGroundY(v.x, v.z, v.rotY || 0, vehHalfBase(m), vehMidBase(m)) : wheelFloorAt(v.x, v.z);
       return type && type.mode === 'water' ? Math.max(ground, WATER_LEVEL) - 0.05 : ground;
     }
 
@@ -596,7 +616,7 @@ function vehRideGroundY(m, centreY, t) {
       const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
       // (while he gets on it stands where it stood, not where he is)
       const p = vehClimb && vehClimb.dir === 'in' && vehClimb.id === state.riding ? vehClimb.to : state.botPos;
-      const want = L > 0 ? axlesGroundY(p.x, p.z, state.botRotY - Math.PI / 2, L) : centreY;
+      const want = L > 0 ? axlesGroundY(p.x, p.z, state.botRotY - Math.PI / 2, L, rs.midBase) : centreY;
       const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
       u.rideYT = t;
       // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
@@ -694,7 +714,7 @@ function vehicleRideStateFor(m) {
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
       if (rs.wheels.length >= 2) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
-      rs.halfBase = vehHalfBase(m, rs.wheels);
+      rs.halfBase = vehHalfBase(m, rs.wheels); rs.midBase = vehMidBase(m, rs.wheels);
       HYDRAULIC_PARTS.forEach(([key, prop, axis, rate]) => {
         const part = m.userData[key];
         if (part && part.isObject3D) rs.hyd.push({ part, prop, axis, rate, shown: part[prop][axis] });
@@ -1014,8 +1034,7 @@ function vehicleRideFrame(now) {
           const settling = Math.abs(rs.acc) > 0.02;
           if (moving || turned || settling || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
             if (moving || turned || settling || !rs.pitchSet) {
-              const L = rs.halfBase, x = m.position.x, z = m.position.z;
-              const slope = Math.atan2(wheelFloorAt(x + fx * L, z + fz * L) - wheelFloorAt(x - fx * L, z - fz * L), 2 * L);
+              const slope = axlesStand(m.position.x, m.position.z, a, rs.halfBase, rs.midBase).pitch;
               rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;

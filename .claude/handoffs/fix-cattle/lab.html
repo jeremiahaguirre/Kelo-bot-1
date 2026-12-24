@@ -1,7 +1,7 @@
 <!DOCTYPE html><canvas id=c></canvas><script src="/js/vendor/three/three-global.js"></script><script>
 var FARM_U=1.6,state={botPos:{x:99,z:99}},graphicsLevel='high',farm2Group=new THREE.Group(),getAnalyticalGroundHeight=()=>0;THREE.ColorManagement.enabled=false;
-var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;var scene=new THREE.Scene();scene.background=new THREE.Color(0xa9bccb);var camera=new THREE.PerspectiveCamera(30,1.6,.1,200);
-var sun=new THREE.DirectionalLight(0xfff2e0,3);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});scene.add(sun,new THREE.HemisphereLight(0xcfe0ff,0x8a7a5a,1.4),farm2Group);
+var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.8;renderer.shadowMap.type=THREE.PCFSoftShadowMap;var scene=new THREE.Scene();scene.background=new THREE.Color(0xa9bccb);var camera=new THREE.PerspectiveCamera(30,1.6,.1,200);
+var sun=new THREE.DirectionalLight(0xfff2e0,2.6);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});scene.add(sun,new THREE.HemisphereLight(0xcfe0ff,0x8a7a5a,.9),farm2Group);
 var gr=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x93a070}));gr.receiveShadow=true;scene.add(gr);
 </script><script src="/js/cattle.js"></script><script>
 var T={m:new THREE.Matrix4(),r:new THREE.Matrix4(),q:new THREE.Quaternion(),s:new THREE.Vector3(),p:new THREE.Vector3(),up:new THREE.Vector3(0,1,0)};

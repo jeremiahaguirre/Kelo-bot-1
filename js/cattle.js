@@ -36,22 +36,23 @@ function cattleAt(K, b, px, py, pz, o) {
     }
 const cattleV = [0, 0, 0], cattleW = [0, 0, 0];
 const cattleHang = (K, b, parent) => { const r = K.rest[b]; cattleAt(K, parent, r[0], r[1], r[2], cattleV); cP[b * 3] = cattleV[0]; cP[b * 3 + 1] = cattleV[1]; cP[b * 3 + 2] = cattleV[2]; };
-// The sizes her age gives her: a calf stands on long legs under a short, shallow body, with a big head
+// Her age: the file has the grown cow and her calf (js: K.old, K.young); anything between is a mix of the two, bones and skin alike (0 grown, 1 newborn)
+function cattleAge(K, c) {
+      if (K.c === c) return K; K.c = c; const A = K.old, B = K.young, mix = (a, b, o) => { for (let i = 0; i < a.length; i++) if (typeof a[i] === 'number') o[i] = a[i] + (b[i] - a[i]) * c; else mix(a[i], b[i], o[i]); return o; };
+      for (const k in A) if (typeof A[k] === 'number') K[k] = A[k] + (B[k] - A[k]) * c; else K[k] = mix(A[k], B[k], K[k] || A[k].map(v => (typeof v === 'number' ? 0 : v.slice()))); return K;
+    }
 function cattleBuild(K, calf, udder) {
-      const c = calf, bx = 1 - 0.10 * c, by = 1 - 0.17 * c, bz = 1 - 0.14 * c, ly = 1 + 0.20 * c, lt = 1 + 0.10 * c, h = 1 + 0.22 * c, n = 1 - 0.05 * c;
-      for (const b of [0, 1, 2]) cattleSc(b, bx, by, bz);
-      cattleSc(CB.neck1, n, n * (1 - 0.1 * c), bz); cattleSc(CB.neck2, n, n, cattleMix(1, 0.98, c)); for (const b of [CB.head, CB.jaw, CB.earL, CB.earR]) cattleSc(b, h, h, h);
-      const u = Math.max(0.25, udder); cattleSc(CB.udder, u, u, u);
-      for (let k = 0; k < 6; k++) cattleSc(CB.tail1 + k, 1, 1 - 0.12 * c, 1);
-      for (let k = 16; k < 32; k++) cattleSc(k, lt, ly, lt);
-      const f = K.rest[CB.FL0], g = K.rest[CB.HL0], o = K.rest[2][1];
-      // how far the trunk stands off its rest height on these legs (fore, hind), and what is under her chest and belly
-      K.liftF = f[1] * ly - (o + (f[1] - o) * by); K.liftH = g[1] * ly - (o + (g[1] - o) * by); K.by = by; K.under = o + (K.low - o) * by; K.ly = ly; K.lt = lt;
+      cattleAge(K, calf); cS.fill(1); const u = Math.max(0.25, udder); cattleSc(CB.udder, u, u, u); K.under = K.low;
     }
 // Lying, her weight spreads her barrel on the straw: lower and wider. How far that and her folded legs let her down, fore and hind
 const cattleFlat = lie => cattleSs(lie, 0.62, 1);
 const cattleDropF = (K, lie) => (K.under + K.liftF) * K.sink * (0.80 * cattleSs(lie, 0.08, 0.42) + 0.20 * cattleSs(lie, 0.72, 1)) + K.flat * (K.rest[2][1] - K.low) * K.by * cattleFlat(lie);
 const cattleDropH = (K, lie) => (K.under + K.liftH) * K.sinkH * cattleSs(lie, 0.40, 0.86) + (K.flat * (K.rest[2][1] - K.low) * K.by + K.rear * K.by) * cattleFlat(lie);
+// The lowest point of a hoof turned by th about its fetlock: heel, toe, the front of the claws, the fetlock's own front and back
+function cattleHoofLow(K, tx, ty, th) {
+      const s = Math.sin(th), c = Math.cos(th), k = K.toe; let lo = 9; for (const [x, y] of [[tx - k, ty], [tx + k, ty], [tx + k, ty + k * 0.75], [k * 0.75, -k * 0.35], [-k * 0.8, -k * 0.4]]) lo = Math.min(lo, x * s + y * c); return lo;
+    }
+const cattleTilt = (K, q, lie) => Math.atan2(K.liftF - cattleDropF(K, lie) - K.liftH + cattleDropH(K, lie), K.rest[CB.FL0][0] - K.rest[CB.HL0][0]) + (q.pitch || 0);   // (her trunk's slope, one end lower than the other)
 function cattleLink(K, a, b, o) { const p = K.rest[a], q = K.rest[b], x = (q[0] - p[0]) * cS[a * 3], y = (q[1] - p[1]) * cS[a * 3 + 1]; o.l = Math.hypot(x, y); o.a = Math.atan2(x, -y); return o; }
 const cL0 = { l: 0, a: 0 }, cL1 = { l: 0, a: 0 }, cL2 = { l: 0, a: 0 }, cL3 = { l: 0, a: 0 }, cFoot = [0, 0, 0];
 // q: how she is held now. lie 0..1, foot[4] {x, y, z, p (its pitch)} on the ground, neck {a (at rest 0, down -), yaw, head}, jaw, ear[2] {y, z}, tail {x, z, side},
@@ -60,7 +61,7 @@ function cattlePose(K, q, M) {
       cattleBuild(K, q.calf, q.udder);
       const lie = q.lie, side = q.side || 1, dropF = cattleDropF(K, lie), dropH = cattleDropH(K, lie), fl = cattleFlat(lie);
       cS[1] *= 1 - K.flat * 0.5 * fl; cS[2] *= 1 + 0.06 * fl; cS[4] *= 1 - K.flat * fl; cS[5] *= 1 + 0.10 * fl; cS[7] *= 1 - K.flat * fl; cS[8] *= 1 + 0.05 * fl;
-      const yF = K.liftF - dropF + q.heave, yH = K.liftH - dropH + q.heave, fx = K.rest[CB.FL0][0], hx = K.rest[CB.HL0][0], pitch = Math.atan2((yF - yH), (fx - hx)) + q.pitch, roll = q.roll + side * K.roll * cattleSs(lie, 0.45, 1);
+      const yF = K.liftF - dropF + q.heave, yH = K.liftH - dropH + q.heave, fx = K.rest[CB.FL0][0], hx = K.rest[CB.HL0][0], pitch = cattleTilt(K, q, lie), roll = q.roll + side * K.roll * cattleSs(lie, 0.45, 1);
       // trunk: pelvis, loin, chest, bent a little to the side she turns to
       const y0 = yH + (yF - yH) * (0 - hx) / (fx - hx), P = K.rest, O = P[2];
       cattleEuler(cT, -q.bend * 0.5, pitch, roll); for (let i = 0; i < 9; i++) cR[i] = cT[i];
@@ -84,7 +85,7 @@ function cattlePose(K, q, M) {
         for (;;) {
           const c = Math.cos(th3), s = Math.sin(th3), fxp = F.x - (tx * c - ty * s), fyp = F.y - (tx * s + ty * c); ex = X + cL0.l * Math.sin(cL0.a + a0); ey = Y - cL0.l * Math.cos(cL0.a + a0);
           const dx = fxp - ex, dy = (fyp - ey) / Math.max(0.5, cs), d = Math.hypot(dx, dy), full = cL1.l + cL2.l;
-          if (d > full * 0.999 && tries++ < 10) { a0 += Math.sign(swing || 1) * 0.06; if (swing < 0) th3 -= 0.05; continue; }
+          if (d > full * 0.999 + 0.006 && Math.abs(swing) > 0.03 && tries++ < 10) { a0 += Math.sign(swing || 1) * 0.06; if (swing < 0) th3 -= 0.05; continue; }
           const dd = Math.max(Math.abs(cL1.l - cL2.l) + 0.01, Math.min(full * 0.9995, d)), A = Math.atan2(dx, -dy), k = Math.acos(Math.max(-1, Math.min(1, (cL1.l * cL1.l + dd * dd - cL2.l * cL2.l) / (2 * cL1.l * dd)))) * (front ? 1 : -1);
           const l1 = A + k, kx = ex + cL1.l * Math.sin(l1), ky = ey - cL1.l * Math.cos(l1), l2 = Math.atan2(fxp - kx, ky - ((ey + dy))); a1 = l1 - cL1.a; a2 = l2 - cL2.a; break;
         }
@@ -99,16 +100,17 @@ function cattlePose(K, q, M) {
             const up = sg === side; f0 = K.foldH[0]; const ky = Y - cL0.l * Math.cos(cL0.a + f0); f1 = -Math.acos(Math.max(-1, Math.min(1, (ky - K.hock) / cL1.l))) - cL1.a; f2 = K.foldH[1] - cL2.a; f3 = K.foldH[1] + 0.05; fs = up ? -0.30 * sg : 0.02 * sg;
           }
           a0 = cattleMix(a0, f0, w); a1 = cattleMix(a1, f1, w); a2 = cattleMix(a2, f2, w); th3 = cattleMix(th3, f3, w); sp = cattleMix(sp, fs, w);
+          { const el = Y - cL0.l * Math.cos(cL0.a + a0), kn = front ? K.knee : K.hock; if (el - cL1.l * Math.cos(cL1.a + a1) < kn) { const a = Math.acos(Math.max(-1, Math.min(1, (el - kn) / cL1.l))); a1 = (Math.sign(cL1.a + a1) || 1) * a - cL1.a; } }   // (nor a knee)
           // (on the way down no shin goes through the ground: laid along it instead)
-          const dir = front ? -1 : 1, ky = Y - cL0.l * Math.cos(cL0.a + a0) - cL1.l * Math.cos(cL1.a + a1), least = Math.acos(Math.max(-1, Math.min(1, (ky - (front ? 0.032 : 0.036) * K.lt) / cL2.l)));
-          const kw = cattleSs(w, 0, 0.3), th0 = th3; if ((a2 + cL2.a) * dir < least) a2 = cattleMix(a2, least * dir - cL2.a, kw);
-          const fy = ky - cL2.l * Math.cos(cL2.a + a2); for (let k = 0; k < 40 && Math.min(tx * Math.sin(th3) + ty * Math.cos(th3), (tx + 0.05) * Math.sin(th3) + ty * Math.cos(th3), (tx - 0.05) * Math.sin(th3) + ty * Math.cos(th3)) + fy < 0; k++) th3 += dir * 0.05; th3 = cattleMix(th0, th3, kw);
+          const dir = front ? -1 : 1, ky = Y - cL0.l * Math.cos(cL0.a + a0) - cL1.l * Math.cos(cL1.a + a1), least = Math.acos(Math.max(-1, Math.min(1, (ky - K.shin * (front ? 1 : 1.12)) / cL2.l)));
+          const kw = cattleSs(w, 0, 0.14), th0 = th3; if ((a2 + cL2.a) * dir < least) a2 = cattleMix(a2, least * dir - cL2.a, kw);
+          const fy = ky - cL2.l * Math.cos(cL2.a + a2); for (let k = 0; k < 40 && cattleHoofLow(K, tx, ty, th3) + fy < 0; k++) th3 += dir * 0.05; th3 = cattleMix(th0, th3, kw);
         }
         const A = [a0, a1, a2, th3];
         for (let k = 0; k < 4; k++) { cattleEuler(cT, 0, 0, sp); cattleEuler(cT2, 0, A[k], 0); cattleMul(cR, (b + k) * 9, cT, 0, cT2); if (k) cattleHang(K, b + k, b + k - 1); }
       }
       // neck and head
-      const n = q.neck, bank = roll * 0.3, na = pitch * 0.6 + n.a;
+      const n = q.neck, bank = roll * 0.3, na = pitch * 0.6 + n.a, reach = cattleReach(K, n.a); cattleSc(CB.neck1, reach, reach, 1); cattleSc(CB.neck2, reach, reach, 1);
       [[CB.neck1, 2, 0.35, na * 0.9], [CB.neck2, CB.neck1, 0.72, na * 0.9 - cattleCrest(na)], [CB.head, CB.neck2, 1, pitch * 0.3 + n.head]].forEach(([b, par, y, a]) => { cattleHang(K, b, par); cattleEuler(cT, n.yaw * y, a, bank); for (let i = 0; i < 9; i++) cR[b * 9 + i] = cT[i]; });
       const rel = (b, par, yaw, a, r) => { cattleHang(K, b, par); cattleEuler(cT, yaw, a, r); cattleMul(cR, b * 9, cR, par * 9, cT); };
       rel(CB.jaw, CB.head, q.jawSide * 0.10, -q.jaw * 0.16, 0);
@@ -117,11 +119,11 @@ function cattlePose(K, q, M) {
       // tail: hung down behind her, swung, and laid along whatever it reaches (the straw, never through it)
       for (let k = 0; k < 6; k++) {
         const b = CB.tail1 + k, r = K.rest[b], e = k < 5 ? K.rest[b + 1] : K.tailEnd; cattleHang(K, b, k ? b - 1 : 0);
-        const lx = e[0] - r[0], lyy = (e[1] - r[1]) * cS[b * 3 + 1], len = Math.hypot(lx, lyy), g = k / 5, sw = q.tail.z * (0.35 + g * 0.8), lf = q.tail.x * (1 - g * 0.5) + (k ? 0 : pitch * 0.5);
+        const lx = e[0] - r[0], lyy = (e[1] - r[1]) * cS[b * 3 + 1], len = Math.hypot(lx, lyy), g = k / 5, sw = q.tail.z * (0.35 + g * 0.8) + (q.tail.side || 1) * K.curl * fl * (k ? 1 : 0.5), lf = q.tail.x * (1 - g * 0.5) + (k ? 0 : pitch * 0.5);
         let dx = lx / len - Math.sin(lf), dy = lyy / len * Math.cos(sw), dz = Math.sin(sw); { const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; }
-        const fl = q.floor ? q.floor(cP[b * 3], cP[b * 3 + 2]) : 0, room = cP[b * 3 + 1] - fl - (k > 3 ? 0.034 : 0.02);
+        const gy = q.floor ? q.floor(cP[b * 3], cP[b * 3 + 2]) : 0, room = cP[b * 3 + 1] - gy - (k > 3 ? 0.034 : 0.02);
         if (-dy * len > room) {   // on the ground: on along it, to the side and round toward her flank
-          dy = -Math.max(-0.4, Math.min(1, room / len)); const hz = Math.sqrt(Math.max(0, 1 - dy * dy)), t = (q.tail.side || 1) * (1.15 + 0.22 * k); dx = -Math.cos(t) * hz; dz = Math.sin(t) * hz;
+          dy = -Math.max(-0.4, Math.min(1, room / len)); const hz = Math.sqrt(Math.max(0, 1 - dy * dy)), t = (q.tail.side || 1) * (1.15 + 0.22 * k + 0.75 * fl * (k > 1 ? 1 : 0.5)); dx = -Math.cos(t) * hz; dz = Math.sin(t) * hz;
         }
         cattleArc(cR, b * 9, lx / len, lyy / len, dx, dy, dz);
       }
@@ -140,29 +142,32 @@ function cattleArc(o, i, ax, ay, bx, by, bz) {
 // The neck's angle that brings her muzzle to a height (metres over her feet), standing or lying as she is
 function cattleNeckTo(K, q, h) {
       cattleBuild(K, q.calf, q.udder);
-      const P = K.rest, s = K.liftF - cattleDropF(K, q.lie), n0 = P[CB.neck1], y0 = P[2][1] + s + q.heave + (q.pitch || 0) * 0.5 + (n0[1] - P[2][1]) * cS[7];
-      const seg = (a, b, k) => [(b[0] - a[0]) * cS[k * 3], (b[1] - a[1]) * cS[k * 3 + 1]], A = seg(n0, P[CB.neck2], CB.neck1), B = seg(P[CB.neck2], P[CB.head], CB.neck2), C = seg(P[CB.head], K.muzzle, CB.head);
-      const at = a => { const y = (v, t) => v[0] * Math.sin(t) + v[1] * Math.cos(t); return y0 + y(A, a * 0.9) + y(B, a * 0.9 - cattleCrest(a)) + y(C, cattleHeadFor(a, q.tuck || 0)); };
+      const P = K.rest, O = P[2], n0 = P[CB.neck1], fx = P[CB.FL0][0], hx = P[CB.HL0][0], yF = K.liftF - cattleDropF(K, q.lie) + q.heave, yH = K.liftH - cattleDropH(K, q.lie) + q.heave, t = cattleTilt(K, q, q.lie), up = 1 - K.flat * cattleFlat(q.lie);
+      const y0 = O[1] + yH + (yF - yH) * (0 - hx) / (fx - hx) + O[0] * Math.sin(t) + (n0[0] - O[0]) * Math.sin(t) + (n0[1] - O[1]) * up * Math.cos(t);
+      const seg = (a, b) => [b[0] - a[0], b[1] - a[1]], A = seg(n0, P[CB.neck2]), B = seg(P[CB.neck2], P[CB.head]), C = seg(P[CB.head], K.muzzle), y = (v, w) => v[0] * Math.sin(w) + v[1] * Math.cos(w);
+      const at = a => { const n = t * 0.6 + a, k = cattleReach(K, a); return y0 + y(A, n * 0.9) * k + y(B, n * 0.9 - cattleCrest(n)) * k + y(C, t * 0.3 + cattleHeadFor(a, q.tuck || 0)); };
       let lo = -2.05, hi = 0.35; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (at(m) > h) hi = m; else lo = m; } return (lo + hi) / 2;
     }
+const cattleReach = (K, a) => 1 + K.reach * cattleSs(-a, 0.7, 1.5);   // (the short thick neck of an Angus drawn out to the grass)
 const cattleCrest = a => 0.24 * cattleSs(-a, 0.1, 1.1);   // (the neck held out straight as it goes down)
 const cattleHeadFor = (a, tuck = 0) => (a < 0 ? Math.max(-0.52, a * 0.34) : a * 0.5) - tuck;   // (the nose comes down with the neck, the face near upright at the grass)
 function cattleRig(kind, x) {   // from the file's own bones
-      const low = kind === 'beef' ? 0.475 : 0.52;
-      return { kind, rest: x.rest, toeF: x.toe.F, toeH: x.toe.H, tailEnd: [...x.tailEnd, 0], muzzle: x.muzzle, eye: x.eye, low, sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: kind === 'beef' ? 0 : 0.09, knee: kind === 'beef' ? 0.052 : 0.046, hock: kind === 'beef' ? 0.066 : 0.058, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 };
+      const form = (y, leg, H, k = 0, s = 0.032 * leg) => ({ rest: y.rest, toeF: y.toe.F, toeH: y.toe.H, tailEnd: [...y.tailEnd, 0], muzzle: y.muzzle, eye: y.eye, low: y.low + 0.005, toe: 0.05 * leg, shin: s, knee: 0.045 * leg + k, hock: 0.057 * leg, standH: H[0], stallH: H[1], lieH: H[2] });
+      const beef = kind === 'beef';
+      return cattleAge({ kind, old: form(x, beef ? 1.24 : 1.02, beef ? [0.95, 0.62, 0.62] : [0.97, 0.62, 0.62]), young: form(x.calf, beef ? 1.42 : 1.22, beef ? [1.20, 0.90, 0.82] : [1.13, 0.85, 0.78], beef ? 0.020 : 0.012, beef ? 0.056 : 0.046), sink: 0.955, sinkH: 0.955, roll: 0.20, flat: 0.17, rear: 0.045, back: 0, udderUp: beef ? 0 : 0.09, foldF: [-0.10, -2.2], foldH: [0.72, 1.50], curl: 0.55, reach: beef ? 0.12 : 0, liftF: 0, liftH: 0, under: 0, by: 1, ly: 1, lt: 1 }, 0);
     }
 
 // --- How one of them moves: carried from frame to frame ---------------------------------------------------------------
 function cattleNew(s, K) {
       const r = { K, ph: Math.random(), foot: [], q: { foot: [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, p: 0 })), neck: { a: 0, yaw: 0, head: 0 }, ear: [{ y: 0, z: 0 }, { y: 0, z: 0 }], tail: { x: 0, z: 0, side: 1 }, lie: s.lie, roll: 0, pitch: 0, bend: 0, sway: 0, heave: 0, breath: 0, calf: 0, udder: 1, jaw: 0, jawSide: 0, side: 1, floor: null },
         x: s.x, z: s.z, h: s.h, lead: 0, neckA: 0, yaw: 0, t: Math.random() * 100, earT: [0, 0], earK: [0, 0], swish: 0, swishAt: 2 + Math.random() * 6, chewT: 0, chew: 1, seed: cattleSeed(s.id), row: cattle.row++ % CATTLE.rows, lod: 2, bend: 0 };
-      r.q.side = r.seed & 1 ? 1 : -1; r.q.tail.side = r.seed & 2 ? 1 : -1; cattlePlant(r, s); return r;
+      r.q.side = r.seed & 1 ? 1 : -1; r.q.tail.side = -r.q.side; cattlePlant(r, s); return r;
     }
 function cattleSeed(id) { let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; return (h ^ (h >>> 15)) >>> 0; }
 const cattleCalfness = sc => Math.max(0, Math.min(1, (1 - sc) / 0.52));
 // Where each hoof stands when she stands square, in the world
 function cattleHome(r, s, i, o) {
-      const K = r.K, T = i < 2 ? K.toeF : K.toeH, c = cattleCalfness(s.sc), L = FARM_U * s.sc, x = T[0] * (1 - 0.10 * c) * L, z = T[2] * (1 - 0.12 * c) * (i & 1 ? 1 : -1) * L, a = Math.cos(s.h), n = Math.sin(s.h);
+      const K = cattleAge(r.K, cattleCalfness(s.sc)), T = i < 2 ? K.toeF : K.toeH, L = FARM_U * s.sc, x = T[0] * L, z = T[2] * (i & 1 ? 1 : -1) * L, a = Math.cos(s.h), n = Math.sin(s.h);
       o.x = s.x + x * a + z * n; o.z = s.z - x * n + z * a; return o;
     }
 const cattleO = { x: 0, z: 0 };
@@ -199,7 +204,7 @@ function cattleStride(r, s, dx, dz, dh, dt) {
 // One step of time for her: hooves, neck, ears, tail; then her bones into M
 function cattleMove(r, s, dt, near, M) {
       const K = r.K, q = r.q, L = FARM_U * s.sc, c = cattleCalfness(s.sc), dx = s.x - r.x, dz = s.z - r.z, d = Math.hypot(dx, dz); let dh = s.h - r.h; while (dh > Math.PI) dh -= 6.2832; while (dh < -Math.PI) dh += 6.2832;
-      r.t += dt; q.lie = s.lie; q.calf = c; q.udder = s.ref && s.ref.calf ? 0.3 : 1;
+      r.t += dt; q.lie = s.lie; q.calf = c; q.udder = s.ref && s.ref.calf ? 0.3 + 0.7 * c : 1;
       const ca = Math.cos(s.h), sa = Math.sin(s.h);
       if (d > 1.6 * L + 1.2 * dt * 2 * FARM_U || s.boarded || s.lie > 0.62 || !near) { cattlePlant(r, s); if (!near && d > 0) r.ph = (r.ph + d / (CATTLE.stride[K.kind] * L)) % 1; }
       else {
@@ -219,7 +224,7 @@ function cattleMove(r, s, dt, near, M) {
       q.sway = 0.018 * r.st * Math.sin(r.ph * 6.2832 + 0.6) + 0.016 * (1 - r.st) * (1 - s.lie) * Math.sin(r.t * 0.21 + r.seed) * Math.sin(r.t * 0.083); q.heave = -0.010 * r.st - 0.008 * r.st * Math.cos(r.ph * 12.566); q.roll = -q.sway * 0.8;
       const sl = slope ? Math.atan2((q.foot[0].y + q.foot[1].y - q.foot[2].y - q.foot[3].y) / 2 * (1 - r.st * 0.7), 1.1) : 0; r.sl = (r.sl || 0) + (sl - (r.sl || 0)) * Math.min(1, dt * 3); q.pitch = r.sl - 0.02 * s.g * (1 - s.lie); q.heave -= 0.004 * s.g * (1 - s.lie);
       const turn = dt > 0 ? Math.max(-1, Math.min(1, dh / dt)) : 0; r.bend += (turn * 0.22 - r.bend) * Math.min(1, dt * 2.5); q.bend = r.bend; q.breath = 0.010 * Math.sin(r.t * (s.lie > 0.5 ? 2.6 : 3.0) + r.seed);
-      if (!near) { q.neck.a = r.neckA = cattleMix(cattle.tab[K.kind].stand, cattle.tab[K.kind].graze, s.g) + (s.lie > 0.5 ? 0.1 : 0); q.neck.head = cattleHeadFor(r.neckA); q.neck.yaw = 0; return cattlePose(K, q, M); }
+      if (!near) { q.neck.a = r.neckA = (TB => cattleMix(cattleMix(TB.stand, TB.stand1, c), cattleMix(TB.graze, TB.graze1, c), s.g))(cattle.tab[K.kind]) + (s.lie > 0.5 ? 0.1 : 0); q.neck.head = cattleHeadFor(r.neckA); q.neck.yaw = 0; return cattlePose(K, q, M); }
       // the head: at the grass, in the feed, to him, or carried
       const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; r.wh += (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7));
       const walk = r.st * (0.022 * Math.sin(r.ph * 12.566 + 0.9)), graze = eat > 0.7 ? 1 : 0;
@@ -243,8 +248,8 @@ function cattleMove(r, s, dt, near, M) {
     }
 // How high her muzzle is held now, metres over her feet at a grown cow's size
 function cattleMuzzle(r, s, c) {
-      const T = cattle.tab[r.K.kind];
-      if (s.lie > 0.03) { const l = s.lie, low = 0.30, up = T.lieH; return l < 0.5 ? cattleMix(T.standH, low, cattleSs(l, 0, 0.3)) : cattleMix(low, up, cattleSs(l, 0.6, 1)); }
+      const T = cattleAge(r.K, c);
+      if (s.lie > 0.03) { const l = s.lie, low = T.lieH * 0.5, up = T.lieH; return l < 0.5 ? cattleMix(T.standH, low, cattleSs(l, 0, 0.3)) : cattleMix(low, up, cattleSs(l, 0.6, 1)); }
       if (s.drinking) return s.drinking;
       const barn = s.area === 'barn' && s.stall && !s.stall.pen;
       const stand = barn && !s.feeding ? T.stallH : s.mode === 'walk' ? T.standH * 0.93 : s.mode === 'look' ? T.standH * 1.05 : T.standH;
@@ -253,25 +258,28 @@ function cattleMuzzle(r, s, c) {
 
 // --- Drawn: bones in a texture, one mesh of each body for all that wear it ------------------------------------------------
 const CATTLE_VS = `
-attribute float cwRow; attribute vec4 cwLook; attribute vec4 skinIndex; attribute vec4 skinWeight;
+attribute vec2 cwRow; attribute vec3 cwCalf; attribute vec3 cwCalfN; attribute vec4 cwLook; attribute vec4 skinIndex; attribute vec4 skinWeight;
 uniform highp sampler2D cwBones;
-mat4 cwBone(float b) { int x = int(b + 0.5) * 3, y = int(cwRow + 0.5); vec4 a = texelFetch(cwBones, ivec2(x, y), 0), c = texelFetch(cwBones, ivec2(x + 1, y), 0), d = texelFetch(cwBones, ivec2(x + 2, y), 0);
+mat4 cwBone(float b) { int x = int(b + 0.5) * 3, y = int(cwRow.x + 0.5); vec4 a = texelFetch(cwBones, ivec2(x, y), 0), c = texelFetch(cwBones, ivec2(x + 1, y), 0), d = texelFetch(cwBones, ivec2(x + 2, y), 0);
   return mat4(a.x, c.x, d.x, 0.0, a.y, c.y, d.y, 0.0, a.z, c.z, d.z, 0.0, a.w, c.w, d.w, 1.0); }
 mat4 cwSkin() { return cwBone(skinIndex.x) * skinWeight.x + cwBone(skinIndex.y) * skinWeight.y + cwBone(skinIndex.z) * skinWeight.z + cwBone(skinIndex.w) * skinWeight.w; }
 `;
 const CATTLE_FS = `
-varying vec4 vCwLook; varying vec3 vCwP; varying vec3 vCwN; varying vec2 vCwU; uniform vec3 cwDark; uniform vec4 cwHead; uniform vec4 cwAxis; uniform float cwBeef; uniform sampler2D cwHair; uniform sampler2D cwNum;
+varying vec4 vCwLook; varying vec3 vCwP; varying vec3 vCwN; varying vec2 vCwU; varying float vCwC; uniform vec3 cwDark; uniform vec4 cwHead; uniform vec4 cwAxis; uniform float cwBeef; uniform sampler2D cwHair; uniform sampler2D cwNum;
 float cwH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float cwNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(cwH(i), cwH(i + vec3(1,0,0)), f.x), mix(cwH(i + vec3(0,1,0)), cwH(i + vec3(1,1,0)), f.x), f.y), mix(mix(cwH(i + vec3(0,0,1)), cwH(i + vec3(1,0,1)), f.x), mix(cwH(i + vec3(0,1,1)), cwH(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float cwRough; float cwHairK;
 void cwCoat(inout vec3 c) {
-  float kind = floor(vCwU.x + 0.02); float hair = 1.0 - step(0.5, kind); cwRough = 0.80; cwHairK = max(hair, step(4.5, kind) * 0.6);
+  float kind = floor(vCwU.x + 0.02); float hair = 1.0 - step(0.5, kind); cwRough = 0.80; cwHairK = max(hair, step(4.5, kind) * 0.6); cwRough -= 0.06 * cwBeef * hair * (1.0 - vCwC);
   if (kind > 0.5 && kind < 1.5) cwRough = 0.28; else if (kind > 1.5 && kind < 2.5) cwRough = 0.55; else if (kind > 2.5 && kind < 3.5) cwRough = 0.62;
   if (kind > 3.5 && kind < 4.5) { cwRough = 0.45; vec2 u = vec2((vCwU.x - 4.1) / 0.8, 1.0 - vCwU.y); float n = floor(vCwLook.w + 0.5); float d = u.y < 0.62 ? 1.0 : 0.0; vec2 q = vec2(u.x * 2.4 - 0.2, (u.y - 0.06) / 0.54);
     float dig = q.x < 1.0 ? floor(mod(n / 10.0, 10.0)) : mod(n, 10.0); vec2 r = vec2((dig + clamp(fract(q.x), 0.02, 0.98)) / 10.0, 1.0 - clamp(q.y, 0.0, 1.0)); if (q.x > 0.0 && q.x < 2.0 && d > 0.5) c = mix(c, vec3(0.02), texture2D(cwNum, r).r); return; }
+  // the eye: near black and wet, the sky's light standing in it
+  if (kind > 2.5 && kind < 3.5) c = mix(c, c * vec3(0.92, 0.72, 0.52), vCwC);   // (hair, not bare skin, where a calf has no udder yet)
+  if (kind > 5.5) { cwRough = 0.08; vec3 n = normalize(vNormal); float g = 2.4 * smoothstep(0.90, 0.95, dot(n, normalize(vec3(-0.15, 0.62, 0.70)))) + 0.10 * smoothstep(0.2, 0.9, n.y); c = mix(c, vec3(0.92, 0.95, 1.0), clamp(g, 0.0, 2.4)); return; }
   c *= mix(vec3(1.0), vec3(1.0 + vCwLook.x * 0.22, 1.0 + vCwLook.x * 0.12, 1.0 - vCwLook.x * 0.05), hair);
-  float dk = clamp(vCwU.y * (0.55 + vCwLook.y), 0.0, 0.92) * step(kind, 0.5); c = mix(c, cwDark * (0.30 + dot(c, vec3(0.45))), dk);
-  vec3 q = vec3(vCwP.xy - cwHead.xy, vCwP.z); float t = dot(q.xy, cwAxis.xy) / cwHead.z, v = dot(q.xy, vec2(-cwAxis.y, cwAxis.x)), z = abs(q.z);
+  float dk = clamp(vCwU.y * (0.55 + vCwLook.y) * (1.0 - 0.45 * vCwC * (1.0 - smoothstep(0.86, 0.97, vCwU.y))), 0.0, 0.92) * step(kind, 0.5); c = mix(c, cwDark * (0.30 + dot(c, vec3(0.45))), dk);
+  vec3 q = vec3(vCwP.xy - cwHead.xy, vCwP.z); float t = dot(q.xy, cwAxis.xy) / cwHead.z, v = dot(q.xy, vec2(-cwAxis.y, cwAxis.x)) / cwHead.w, z = abs(q.z) / cwAxis.z;
 #ifdef CATTLE_FINE
   float on = step(kind, 1.5) * step(0.5, t) * step(-0.12, v) * step(0.9, vCwP.x) * step(t, 1.3);
   if (on > 0.5) { float nz = smoothstep(0.868, 0.888, t + 0.07 * smoothstep(-0.01, 0.045, v) * smoothstep(0.062, 0.03, z)); vec3 skin = vec3(0.028, 0.024, 0.025) * (0.75 + 0.6 * cwNoise(vCwP * 260.0)); c = mix(c, skin, nz); cwRough = mix(cwRough, 0.24, nz); cwHairK *= 1.0 - nz;
@@ -283,7 +291,9 @@ void cwCoat(inout vec3 c) {
 #ifdef CATTLE_FINE
   // hair: laid back along her body and down her legs
   if (cwHairK > 0.0) { vec3 b = pow(abs(vCwN), vec3(3.0)); b /= b.x + b.y + b.z; float legs = smoothstep(0.66, 0.50, vCwP.y); vec2 side = mix(vec2(vCwP.x, vCwP.y + vCwP.x * 0.25), vec2(vCwP.y, vCwP.x), legs), top = vec2(vCwP.x, vCwP.z), fr = vec2(vCwP.y, vCwP.z);
-    float g = texture2D(cwHair, side * vec2(5.0, 9.0)).r * b.z + texture2D(cwHair, top * vec2(5.0, 9.0)).r * b.y + texture2D(cwHair, fr * vec2(5.0, 9.0)).r * b.x; float big = cwNoise(vCwP * vec3(6.0, 9.0, 9.0)); c *= mix(1.0, 0.70 + 0.60 * g, cwHairK * 0.85) * (0.93 + 0.14 * big); cwRough += (g - 0.5) * 0.25; }
+    float g = texture2D(cwHair, side * vec2(5.0, 9.0)).r * b.z + texture2D(cwHair, top * vec2(5.0, 9.0)).r * b.y + texture2D(cwHair, fr * vec2(5.0, 9.0)).r * b.x; float big = cwNoise(vCwP * vec3(6.0, 9.0, 9.0)); c *= mix(1.0, 0.70 + 0.60 * g, cwHairK * 0.85) * (0.93 + 0.14 * big); cwRough += (g - 0.5) * 0.25;
+    // (black hair shows by its shine: lighter locks, brown at the tips where the sun has bleached it, curls on her poll)
+    float curl = cwBeef * smoothstep(0.42, 0.10, t) * smoothstep(-0.02, 0.04, v) * step(0.85, vCwP.x); c += cwBeef * cwHairK * (max(0.0, g - 0.48) * vec3(0.090, 0.074, 0.064) + smoothstep(0.55, 0.9, big) * vec3(0.007, 0.004, 0.002) + curl * smoothstep(0.35, 0.95, cwNoise(vCwP * 60.0 + cwNoise(vCwP * 30.0) * 2.0)) * vec3(0.026, 0.021, 0.018)); cwRough += cwBeef * (0.5 - big) * 0.25; }
 #endif
 }
 `;
@@ -300,15 +310,15 @@ function cattleNumTex() {
 function cattleMats(K, dark) {
       if (!cattle.data) {
         cattle.data = new Float32Array(CATTLE.bones * 3 * CATTLE.rows * 4); cattle.tex = new THREE.DataTexture(cattle.data, CATTLE.bones * 3, CATTLE.rows, THREE.RGBAFormat, THREE.FloatType); cattle.tex.needsUpdate = true; cattle.hair = cattleHairTex(); cattle.num = cattleNumTex();
-        cattle.depth = new THREE.MeshDepthMaterial(); cattle.depth.onBeforeCompile = sh => { sh.uniforms.cwBones = { value: cattle.tex }; sh.vertexShader = CATTLE_VS + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = (cwSkin() * vec4(position, 1.0)).xyz;'); }; cattle.depth.customProgramCacheKey = () => 'cattle-shadow';
+        cattle.depth = new THREE.MeshDepthMaterial(); cattle.depth.onBeforeCompile = sh => { sh.uniforms.cwBones = { value: cattle.tex }; sh.vertexShader = CATTLE_VS + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = (cwSkin() * vec4(mix(position, cwCalf, cwRow.y), 1.0)).xyz;'); }; cattle.depth.customProgramCacheKey = () => 'cattle-shadow';
       }
-      const a = (-52) * Math.PI / 180, p = K.head;
+      const a = K.face[1] * Math.PI / 180, p = K.head;
       return [true, false].map(fine => {
         const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 }); m.name = 'cattle'; if (fine) m.defines = { ...m.defines, CATTLE_FINE: 1 };
-        const u = { cwBones: { value: cattle.tex }, cwDark: { value: new THREE.Vector3(...dark) }, cwHead: { value: new THREE.Vector4(p[0], p[1], 0.475, 0) }, cwAxis: { value: new THREE.Vector4(Math.cos(a), Math.sin(a), 0, 0) }, cwBeef: { value: K.kind === 'beef' ? 1 : 0 }, cwHair: { value: cattle.hair }, cwNum: { value: cattle.num } };
+        const u = { cwBones: { value: cattle.tex }, cwDark: { value: new THREE.Vector3(...dark) }, cwHead: { value: new THREE.Vector4(p[0], p[1], K.face[0], K.face[2]) }, cwAxis: { value: new THREE.Vector4(Math.cos(a), Math.sin(a), K.face[3], 0) }, cwBeef: { value: K.kind === 'beef' ? 1 : 0 }, cwHair: { value: cattle.hair }, cwNum: { value: cattle.num } };
         m.onBeforeCompile = sh => {
           Object.assign(sh.uniforms, u);
-          sh.vertexShader = 'varying vec4 vCwLook; varying vec3 vCwP; varying vec3 vCwN; varying vec2 vCwU; attribute vec2 cwU;\n' + CATTLE_VS + sh.vertexShader.replace('#include <beginnormal_vertex>', 'mat4 cwM = cwSkin(); vec3 objectNormal = normalize(mat3(cwM) * normal); vCwLook = cwLook; vCwP = position; vCwN = normal; vCwU = cwU;').replace('#include <begin_vertex>', 'vec3 transformed = (cwM * vec4(position, 1.0)).xyz;');
+          sh.vertexShader = 'varying vec4 vCwLook; varying vec3 vCwP; varying vec3 vCwN; varying vec2 vCwU; varying float vCwC; attribute vec2 cwU;\n' + CATTLE_VS + sh.vertexShader.replace('#include <beginnormal_vertex>', 'mat4 cwM = cwSkin(); vec3 objectNormal = normalize(mat3(cwM) * mix(normal, cwCalfN, cwRow.y)); vCwLook = cwLook; vCwP = position; vCwN = normal; vCwU = cwU; vCwC = cwRow.y;').replace('#include <begin_vertex>', 'vec3 transformed = (cwM * vec4(mix(position, cwCalf, cwRow.y), 1.0)).xyz;');
           sh.fragmentShader = sh.fragmentShader.replace('void main() {', CATTLE_FS + 'void main() {').replace('#include <color_fragment>', '#include <color_fragment>\ncwCoat(diffuseColor.rgb);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(cwRough, 0.05, 1.0);');
         };
         m.customProgramCacheKey = () => 'cattle' + (fine ? 'F' : ''); return m;
@@ -319,7 +329,8 @@ function cattleGeometry(mesh, max) {
       for (let i = 0; i < n; i++) { p[i * 3] = P.getX(i) * k; p[i * 3 + 1] = P.getY(i) * k; p[i * 3 + 2] = P.getZ(i) * k; u[i * 2] = u0.getX(i) * 8; u[i * 2 + 1] = u0.getY(i) * 8; }
       g.setAttribute('position', new THREE.BufferAttribute(p, 3)); const nn = new Float32Array(n * 3), cc = new Uint8Array(n * 3); for (let i = 0; i < n; i++) { nn[i * 3] = g0.attributes.normal.getX(i); nn[i * 3 + 1] = g0.attributes.normal.getY(i); nn[i * 3 + 2] = g0.attributes.normal.getZ(i); cc[i * 3] = Math.round(g0.attributes.color.getX(i) * 255); cc[i * 3 + 1] = Math.round(g0.attributes.color.getY(i) * 255); cc[i * 3 + 2] = Math.round(g0.attributes.color.getZ(i) * 255); }
       g.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(cc, 3, true)); g.setAttribute('cwU', new THREE.BufferAttribute(u, 2)); g.setAttribute('skinIndex', g0.attributes.skinIndex); g.setAttribute('skinWeight', g0.attributes.skinWeight); g.setIndex(g0.index);
-      const row = new THREE.InstancedBufferAttribute(new Float32Array(max), 1), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); row.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage); g.setAttribute('cwRow', row); g.setAttribute('cwLook', look); return g;
+      for (const [a, b, e] of [['_calf', 'cwCalf', k], ['_calfn', 'cwCalfN', 1]]) { const y = g0.attributes[a], o = new Float32Array(n * 3); for (let i = 0; i < n; i++) { o[i * 3] = y.getX(i) * e; o[i * 3 + 1] = y.getY(i) * e; o[i * 3 + 2] = y.getZ(i) * e; } g.setAttribute(b, new THREE.BufferAttribute(o, 3)); }
+      const row = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2), look = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); row.setUsage(THREE.DynamicDrawUsage); look.setUsage(THREE.DynamicDrawUsage); g.setAttribute('cwRow', row); g.setAttribute('cwLook', look); return g;
     }
 function cattleLoad() {
       if (cattle.asked || typeof window === 'undefined' || typeof THREE.GLTFLoader !== 'function') return; cattle.asked = true;
@@ -328,7 +339,7 @@ function cattleLoad() {
     }
 function cattleTake(got) {
       for (const k in got) {
-        const x = got[k].getObjectByName('rig').userData, K = cattle.rigs[k] = cattleRig(k, x); K.head = x.headAt; const mats = cattleMats(K, x.dark);
+        const x = got[k].getObjectByName('rig').userData, K = cattle.rigs[k] = cattleRig(k, x); K.head = x.headAt; K.face = x.face; const mats = cattleMats(K, x.dark);
         cattle.tab[k] = cattleTable(K);
         cattle.mesh[k] = [0, 1, 2].map(i => {
           const im = new THREE.InstancedMesh(cattleGeometry(got[k].getObjectByName('lod' + i), CATTLE.max), mats[i ? 1 : 0], CATTLE.max); im.name = 'cattle:' + k + i; im.count = 0; im.castShadow = true; im.receiveShadow = true; im.customDepthMaterial = cattle.depth; im.boundingSphere = new THREE.Sphere(); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -337,8 +348,8 @@ function cattleTake(got) {
       }
       cattle.ready = true;
     }
-// Her heads' heights: standing, in the stall under the neck rail, lying
-function cattleTable(K) { const q = { lie: 0, calf: 0, udder: 1, heave: 0, pitch: 0 }, standH = K.kind === 'beef' ? 0.90 : 0.97; return { standH, stallH: 0.62, lieH: 0.62, stand: cattleNeckTo(K, q, standH), graze: cattleNeckTo(K, q, 0.015) }; }
+// Her neck standing and at the grass, for those far away
+function cattleTable(K) { const at = c => { const q = { lie: 0, calf: c, udder: 1, heave: 0, pitch: 0 }; return [cattleNeckTo(K, q, cattleAge(K, c).standH), cattleNeckTo(K, q, 0.015)]; }, a = at(0), b = at(1); return { stand: a[0], graze: a[1], stand1: b[0], graze1: b[1] }; }
 function cattleOn() { return cattle.ready; }
 const cattleM = new Float32Array(32 * 12), cattleC = { dairy: [0, 0, 0], beef: [0, 0, 0] };
 function cattleBegin() {
@@ -354,7 +365,7 @@ function cattlePut(s, dt, near, T) {
       const m = cattle.mesh[s.kind][r.lod], i = cattleC[s.kind][r.lod]; if (i >= CATTLE.max) return; cattleC[s.kind][r.lod]++;
       T.q.setFromAxisAngle(T.up, s.h); const k = FARM_U * s.sc; T.m.compose(T.p.set(s.x, s.y, s.z), T.q, T.s.set(k, k, k));
       if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.r.setPosition(0, 0.26, -0.55); T.m.multiply(T.r); }
-      m.setMatrixAt(i, T.m); m.geometry.attributes.cwRow.setX(i, r.row); const e = r.seed, num = parseInt(String(s.id).replace(/\D/g, ''), 10) || 0;
+      m.setMatrixAt(i, T.m); m.geometry.attributes.cwRow.setXY(i, r.row, cattleCalfness(s.sc)); const e = r.seed, num = parseInt(String(s.id).replace(/\D/g, ''), 10) || 0;
       m.geometry.attributes.cwLook.setXYZW(i, ((e >> 3) & 255) / 127.5 - 1, 0.25 + ((e >> 11) & 255) / 255 * 0.6, 0.15 + ((e >> 19) & 255) / 255 * 0.85, num % 100);
     }
 function cattleEnd(box) {

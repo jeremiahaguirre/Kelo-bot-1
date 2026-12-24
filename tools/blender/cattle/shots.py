@@ -2,7 +2,7 @@
 import bpy, math, numpy as np
 from mathutils import Vector
 def shoot(kind, lods, out, views='side,front,rear,head,udder', lod=0):
-    P, N, C, U, W, T = lods[lod]; me = bpy.data.meshes.new('cow'); me.from_pydata(np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1).tolist(), [], T.tolist()); ob = bpy.data.objects.new('cow', me); bpy.context.collection.objects.link(ob)
+    P, N, C, U, W, T = lods[lod][:6]; me = bpy.data.meshes.new('cow'); me.from_pydata(np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1).tolist(), [], T.tolist()); ob = bpy.data.objects.new('cow', me); bpy.context.collection.objects.link(ob)
     for o in list(bpy.data.objects):
         if o != ob: bpy.data.objects.remove(o)
     ca = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); dk = (.55 * U[:, 1])[:, None]; col = (C * (1 - dk) + np.array([.2, .14, .1]) * C.mean() * dk) ** 2.2; ca.data.foreach_set('color', np.concatenate([col, np.ones((len(C), 1))], 1).astype(np.float32).ravel())

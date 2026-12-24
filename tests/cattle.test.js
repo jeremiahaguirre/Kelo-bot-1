@@ -3,17 +3,22 @@
 const { describe, it } = require('node:test'), assert = require('node:assert/strict'), k = require('./cattle-kit');
 const G = k.game(), N = Object.keys(G.CB), KINDS = { dairy: { withers: [1.20, 1.30], long: [2.05, 2.45] }, beef: { withers: [1.28, 1.38], long: [2.1, 2.55] } };
 const sprite = (kind, o = {}) => ({ id: 'a3', kind, x: 0, y: 0, z: 0, h: 0, sc: 1, lie: 0, g: 0, mode: 'stand', area: 'pen', ref: {}, ...o });
-const pose = (kind, L, K, o, n = 90) => { const s = sprite(kind, o), r = G.cattleNew(s, K), M = new Float32Array(384); for (let i = 0; i < n; i++) G.cattleMove(r, s, 1 / 30, true, M); return { P: k.skin(L, M), r, s, M }; };
+const pose = (kind, L, K, o, n = 90) => { const s = sprite(kind, o), r = G.cattleNew(s, K), M = new Float32Array(384); for (let i = 0; i < n; i++) G.cattleMove(r, s, 1 / 30, true, M); return { P: k.skin(L, M, G.cattleCalfness(s.sc)), r, s, M }; };
 for (const kind of Object.keys(KINDS)) {
   const glb = k.readGlb(kind), K = k.rigOf(G, kind, glb), L = glb.lods[1];
   describe('cattle: ' + kind, () => {
     it('is her breed\'s real size, in a small file, lighter with distance', () => {
       const P = glb.lods[0].P; let w = 0, a = 9, b = -9, lo = 9; for (let i = 0; i < P.length; i += 3) { if (Math.abs(P[i] - 0.44) < 0.05) w = Math.max(w, P[i + 1]); a = Math.min(a, P[i]); b = Math.max(b, P[i]); lo = Math.min(lo, P[i + 1]); }
       assert.ok(w >= KINDS[kind].withers[0] && w <= KINDS[kind].withers[1], 'withers ' + w); assert.ok(b - a >= KINDS[kind].long[0] && b - a <= KINDS[kind].long[1], 'long ' + (b - a)); assert.ok(Math.abs(lo) < 0.01, 'feet ' + lo);
-      assert.ok(glb.kb < 450, 'KB ' + glb.kb); assert.ok(glb.lods[1].T.length / 3 < 2408 && glb.lods[2].T.length / 3 < 600);
+      assert.ok(glb.kb < 530, 'KB ' + glb.kb); assert.ok(glb.lods[1].T.length / 3 < 2408 && glb.lods[2].T.length / 3 < 600);
+    });
+    it('her calf is one of her own kind: long legs, short face, real height, no point of the skin left behind', () => {
+      const L0 = glb.lods[0], c = 0.48; let w = 0, belly = 9, a = 9, b = -9; for (let i = 0; i < L0.n; i++) { const x = L0.Q[i * 3], y = L0.Q[i * 3 + 1], bone = N[k.main(L0, i)]; if (bone === 'chest' && Math.abs(x - 0.38) < 0.06) w = Math.max(w, y); if (bone === 'loin') belly = Math.min(belly, y); a = Math.min(a, x); b = Math.max(b, x); }
+      const h = w * c, want = kind === 'beef' ? [0.66, 0.74] : [0.62, 0.70]; assert.ok(h >= want[0] && h <= want[1], 'withers ' + h); assert.ok(belly / w > 0.50, 'legs ' + belly / w); assert.ok((b - a) * c > 0.85 && (b - a) * c < 1.1, 'long ' + (b - a) * c);
+      let far = 0; for (let i = 0; i < L0.T.length; i += 3) for (let e = 0; e < 3; e++) { const p = L0.T[i + e]; if (N[k.main(L0, p)] === 'udder') continue; const q = L0.T[i + (e + 1) % 3], d = A => Math.hypot(A[p * 3] - A[q * 3], A[p * 3 + 1] - A[q * 3 + 1], A[p * 3 + 2] - A[q * 3 + 2]); far = Math.max(far, d(L0.Q) - 2.2 * d(L0.P)); } assert.ok(far < 0.03, 'torn ' + far);
     });
     it('no part of her goes through the ground, standing to lying, grown or a calf', () => {
-      for (const sc of [1, 0.48]) for (let l = 0; l <= 1.001; l += 0.1) { const { P } = pose(kind, L, K, { sc, lie: Math.min(1, l), mode: l ? 'lie' : 'stand', ref: { calf: sc < 1 } }, 40); let lo = 9, at = 0; for (let i = 0; i < L.n; i++) if (P[i * 3 + 1] < lo) { lo = P[i * 3 + 1]; at = i; } assert.ok(lo > -0.035, `size ${sc} lie ${l.toFixed(1)}: ${N[k.main(L, at)]} ${lo.toFixed(3)}`); }
+      for (const sc of [1, 0.72, 0.48]) for (let l = 0; l <= 1.001; l += 0.1) { const { P } = pose(kind, L, K, { sc, lie: Math.min(1, l), mode: l ? 'lie' : 'stand', ref: { calf: sc < 1 } }, 40); let lo = 9, at = 0; for (let i = 0; i < L.n; i++) if (P[i * 3 + 1] < lo) { lo = P[i * 3 + 1]; at = i; } assert.ok(lo > -0.035, `size ${sc} lie ${l.toFixed(1)}: ${N[k.main(L, at)]} ${lo.toFixed(3)}`); }
     });
     it('lying, her belly and her legs are on the straw, not over it', () => {
       const { P } = pose(kind, L, K, { lie: 1, mode: 'lie' }); let lo = 9; for (let i = 0; i < L.n; i++) if (/loin|chest/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(Math.abs(lo) < 0.03, 'belly ' + lo);
@@ -29,6 +34,13 @@ for (const kind of Object.keys(KINDS)) {
             if (f.w >= 0 || i < 5) return; const b = (G.CB[G.CATTLE_LEGS[j]] + 3) * 12, z = T[2] * (j & 1 ? 1 : -1), y = M[b + 4] * T[0] + M[b + 6] * z + M[b + 7], x = M[b] * T[0] + M[b + 2] * z + M[b + 3], q = r.q.foot[j]; assert.ok(Math.hypot(x - q.x, y - q.y) < 0.02, `${fps} fps: drawn ${Math.hypot(x - q.x, y - q.y).toFixed(3)} m off`);
           });
         }
+      }
+    });
+    it('standing about, grown or a calf, her hooves are drawn where they stand', () => {
+      for (const sc of [1, 0.72, 0.48]) for (const id of ['a3', 'a4', 'a9']) {
+        const s = sprite(kind, { sc, id, ref: { calf: sc < 1 } }), r = G.cattleNew(s, K), M = new Float32Array(384); let far = 0;
+        for (let i = 0; i < 1800; i++) { G.cattleMove(r, s, 1 / 30, true, M); for (let j = 0; j < 4; j++) { const T = j < 2 ? K.toeF : K.toeH, b = (G.CB[G.CATTLE_LEGS[j]] + 3) * 12, z = T[2] * (j & 1 ? 1 : -1), q = r.q.foot[j]; far = Math.max(far, Math.hypot(M[b] * T[0] + M[b + 2] * z + M[b + 3] - q.x, M[b + 4] * T[0] + M[b + 6] * z + M[b + 7] - q.y, M[b + 8] * T[0] + M[b + 10] * z + M[b + 11] - q.z)); } }
+        assert.ok(far < 0.02, `size ${sc} ${id}: ${far.toFixed(3)} m off`);
       }
     });
     it('grazing, her muzzle is at the grass', () => { const { P } = pose(kind, L, K, { g: 1, mode: 'graze' }, 200); let lo = 9; for (let i = 0; i < L.n; i++) if (/head|jaw/.test(N[k.main(L, i)])) lo = Math.min(lo, P[i * 3 + 1]); assert.ok(lo > -0.03 && lo < 0.05, 'muzzle ' + lo); });

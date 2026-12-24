@@ -3,7 +3,7 @@
 # withers, about 450 kg; Angus cow 1.30 to 1.35 m, about 600 kg (est. from breed descriptions, the rest measured off their proportions).
 # The body is one closed skin: lofts and muscles joined softly (a distance field), meshed fine, thinned out by Blender for near, middle and far.
 # blender -b --python tools/blender/cattle/cattle.py [-- dairy|beef]  ->  assets/models/animals/{dairy,beef}-cattle.glb
-import os, sys, json, math, struct
+import os, sys, json, math, struct, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 OUT = os.path.normpath(os.path.join(HERE, '../../../assets/models/animals'))
@@ -25,15 +25,32 @@ BREED = {
         F=[(.47, .93, .165), (.415, .665, .165), (.455, .375, .140), (.448, .125, .135), (.485, .0, .135)],
         H=[(-.565, .965, .125), (-.425, .70, .195), (-.715, .475, .150), (-.665, .130, .145), (-.61, .0, .145)], tail=(-.858, 1.17)),
     'beef': dict(
-        trunk=[(-.90, 1.17, 1.05, .86, .14, 2.3, 2.2), (-.84, 1.265, 1.04, .74, .23, 2.25, 2.3), (-.68, 1.30, 1.02, .64, .275, 2.3, 2.3), (-.47, 1.305, .98, .565, .295, 2.35, 2.35), (-.27, 1.30, .94, .505, .325, 2.3, 2.3),
-               (-.05, 1.295, .91, .475, .345, 2.2, 2.25), (.17, 1.295, .90, .47, .335, 2.15, 2.2), (.36, 1.305, .91, .475, .30, 2.1, 2.1), (.52, 1.31, .92, .485, .26, 2.0, 2.0), (.66, 1.24, .92, .505, .21, 2.0, 2.0), (.77, 1.12, .88, .60, .135, 2.0, 2.0)],
-        neck=[(.46, 1.05, .235, .33, .19), (.64, 1.065, .215, .315, .165), (.80, 1.11, .185, .25, .132), (.93, 1.17, .15, .185, .105), (1.03, 1.225, .115, .13, .092), (1.08, 1.25, .085, .10, .08)],
-        poll=(1.07, 1.315), headAng=-52, headL=.475, headW=1.14, headD=1.08,
-        hook=(-.46, 1.17, .235, .055), pin=(-.85, 1.08, .13, .05), muscle=1.0, legR=1.18, udder=.42, dewlap=1.0,
-        F=[(.51, .93, .215), (.445, .64, .21), (.485, .365, .175), (.478, .125, .168), (.515, .0, .168)],
-        H=[(-.60, .965, .16), (-.45, .69, .24), (-.745, .47, .185), (-.695, .130, .175), (-.64, .0, .175)], tail=(-.895, 1.21)),
+        trunk=[(-.90, 1.17, 1.05, .84, .15, 2.4, 2.3), (-.845, 1.275, 1.04, .70, .245, 2.4, 2.4), (-.70, 1.312, 1.01, .60, .30, 2.45, 2.4), (-.49, 1.315, .97, .535, .322, 2.5, 2.4), (-.27, 1.308, .93, .49, .348, 2.45, 2.35),
+               (-.05, 1.303, .90, .462, .366, 2.35, 2.3), (.17, 1.305, .89, .455, .358, 2.3, 2.25), (.36, 1.318, .90, .455, .325, 2.25, 2.15), (.52, 1.325, .91, .455, .285, 2.15, 2.1), (.66, 1.275, .91, .46, .235, 2.1, 2.1), (.785, 1.15, .86, .53, .15, 2.0, 2.0)],
+        neck=[(.44, 1.05, .185, .35, .225), (.62, 1.085, .212, .345, .200), (.78, 1.135, .205, .29, .168), (.90, 1.195, .170, .225, .140), (.99, 1.245, .135, .165, .118), (1.04, 1.27, .10, .125, .098)],
+        poll=(1.035, 1.365), headAng=-53, headL=.445, headW=1.30, headD=1.20,
+        face=[(0, .030, .075, .046), (.12, .046, .122, .071), (.30, .052, .148, .088), (.42, .047, .140, .083), (.58, .043, .118, .072), (.76, .044, .099, .070), (.88, .049, .090, .078), (.96, .044, .077, .075), (1.0, .037, .063, .063)],
+        hook=(-.46, 1.185, .245, .050), pin=(-.85, 1.08, .14, .055), muscle=1.35, legR=1.24, udder=.42, dewlap=1.0,
+        F=[(.51, .93, .225), (.445, .635, .22), (.485, .355, .185), (.478, .122, .178), (.515, .0, .178)],
+        H=[(-.60, .965, .175), (-.45, .68, .255), (-.745, .465, .195), (-.695, .127, .185), (-.64, .0, .185)], tail=(-.895, 1.225)),
 }
-NECKB = {'dairy': [(.55, .985), (.80, 1.09), (1.005, 1.255)], 'beef': [(.60, 1.0), (.84, 1.10), (1.04, 1.25)]}
+NECKB = {'dairy': [(.55, .985), (.80, 1.09), (1.005, 1.255)], 'beef': [(.58, 1.01), (.81, 1.125), (1.0, 1.295)]}
+# their calves in the first days, drawn at 0.48 of these figures (Jersey 0.66 m at the withers and 25 kg, Angus 0.70 m and 35 kg, est. from breed
+# descriptions): long legs with thick joints, a short narrow body, a short neck, a short domed face with big eyes and ears, no hip bones, no udder
+BREED['dairycalf'] = dict(of='dairy',
+    trunk=[(-.755, 1.25, 1.17, 1.06, .085, 2.0, 2.0), (-.70, 1.315, 1.16, .97, .135, 2.0, 2.0), (-.58, 1.342, 1.13, .885, .163, 2.0, 2.0), (-.42, 1.348, 1.10, .83, .175, 2.0, 2.05), (-.26, 1.345, 1.07, .785, .188, 2.0, 2.1),
+           (-.06, 1.342, 1.05, .755, .200, 2.0, 2.1), (.13, 1.345, 1.05, .755, .195, 2.0, 2.1), (.28, 1.358, 1.06, .765, .178, 1.9, 2.0), (.40, 1.365, 1.07, .78, .155, 1.9, 2.0), (.52, 1.32, 1.07, .81, .130, 2.0, 2.0), (.60, 1.24, 1.05, .90, .090, 2.0, 2.0)],
+    neck=[(.36, 1.17, .165, .22, .125), (.50, 1.205, .148, .205, .112), (.63, 1.255, .132, .175, .099), (.74, 1.315, .115, .140, .088), (.82, 1.36, .092, .112, .078), (.87, 1.38, .068, .09, .062)],
+    poll=(.875, 1.485), headAng=-47, headL=.43, headW=1.20, headD=1.16, eyeT=.39, eyeR=1.32, earL=1.30, earW=1.35,
+    face=[(0, .040, .070, .052), (.12, .062, .118, .076), (.30, .070, .140, .096), (.42, .060, .132, .089), (.58, .046, .110, .072), (.76, .042, .088, .061), (.88, .045, .078, .066), (.96, .040, .066, .063), (1.0, .034, .056, .054)],
+    hook=(-.39, 1.24, .115, .040), pin=(-.71, 1.20, .065, .035), muscle=.25, legR=1.22, udder=.0, dewlap=.0, size=.80, flank=(-.28, 1.18, .30, .05), brisket=[(.49, .84, 0), (.62, .97, 0), .045, .03],
+    F=[(.40, 1.07, .125), (.35, .845, .128), (.385, .475, .110), (.378, .165, .108), (.415, .0, .108)],
+    H=[(-.50, 1.12, .095), (-.365, .885, .145), (-.625, .575, .118), (-.580, .172, .114), (-.525, .0, .114)], tail=(-.75, 1.285))
+_d = BREED['dairycalf']; BREED['beefcalf'] = {**_d, 'of': 'beef', 'muscle': .8, 'legR': 1.42, 'headL': .41, 'headW': 1.32, 'headD': 1.24, 'earL': 1.12, 'eyeR': 1.22,
+    'trunk': [(a * 1.02, b + .06, c + .04, d - .005, w * 1.22, 2.2, 2.2) for a, b, c, d, w, _, _ in _d['trunk']], 'neck': [(a, b + .05, u * 1.12, v * 1.12, w * 1.26) for a, b, u, v, w in _d['neck']], 'poll': (.885, 1.55),
+    'hook': (-.39, 1.29, .15, .045), 'pin': (-.72, 1.24, .085, .04), 'tail': (-.765, 1.345), 'flank': (-.28, 1.22, .36, .05),
+    'F': [(.40, 1.10, .148), (.35, .855, .150), (.385, .475, .128), (.378, .165, .126), (.415, .0, .126)], 'H': [(-.51, 1.16, .115), (-.37, .895, .170), (-.635, .58, .138), (-.588, .172, .133), (-.533, .0, .133)]}
+NECKB['dairycalf'] = [(.46, 1.13), (.65, 1.245), (.845, 1.42)]; NECKB['beefcalf'] = [(.46, 1.17), (.65, 1.29), (.85, 1.485)]
 
 # ---- shapes (distance, outside +) ----------------------------------------------------------------------------------
 def pchip(x, xs, ys):
@@ -62,7 +79,7 @@ def smax(a, b, k): return -smin(-a, -b, k)
 class Cow:
     def __init__(s, kind):
         s.kind = kind; D = s.D = BREED[kind]; T = np.array(D['trunk'], np.float32); N = np.array(D['neck'], np.float32); s.parts = []; F, H = D['F'], D['H']; m, lr = D['muscle'], D['legR']
-        beef = kind == 'beef'
+        beef = kind == 'beef'; z_ = D.get('size', 1.0); eT, eR = D.get('eyeT', .345), D.get('eyeR', 1.0); s.eT, s.eR = eT, eR
         a = math.radians(D['headAng']); s.hx, s.hu = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0); s.h0 = V(*D['poll'], 0) - s.hu * .055 - s.hx * .005
         def trunk(p):
             x = p[..., 0]; c = [pchip(x, T[:, 0], T[:, k]) for k in range(1, 7)]; over = np.maximum(np.maximum(T[0, 0] - x, x - T[-1, 0]), 0)
@@ -78,7 +95,7 @@ class Cow:
             a_, b_, c_ = st(nb[0][0] - .10, nb[0][0] + .12), st(nb[1][0] - .10, nb[1][0] + .12), st(nb[2][0] - .02, nb[2][0] + .12)
             w[..., B['chest']] = 1 - a_; w[..., B['neck1']] = a_ * (1 - b_); w[..., B['neck2']] = b_ * (1 - c_) * a_; w[..., B['head']] = a_ * b_ * c_; return w
         L, W, Dp = D['headL'], D['headW'], D['headD']
-        S = np.array([(0, .030, .075, .050), (.12, .047, .125, .074), (.30, .053, .152, .096), (.42, .047, .144, .089), (.58, .043, .118, .074), (.76, .044, .094, .066), (.88, .048, .084, .073), (.96, .043, .072, .070), (1.0, .036, .060, .060)], np.float32)
+        S = np.array(D.get('face') or [(0, .030, .075, .050), (.12, .047, .125, .074), (.30, .053, .152, .096), (.42, .047, .144, .089), (.58, .043, .118, .074), (.76, .044, .094, .066), (.88, .048, .084, .073), (.96, .043, .072, .070), (1.0, .036, .060, .060)], np.float32)
         def skull(p):
             q = p - s.h0; t = q @ s.hx / L; v = q @ s.hu; c = [pchip(t, S[:, 0], S[:, k]) for k in (1, 2, 3)]
             return ringd(p[..., 2], v, c[0] * Dp, c[1] * Dp, c[2] * W, 2.5, 2.1, np.maximum(np.maximum(-t, t - 1), 0) * L) * .94
@@ -86,18 +103,19 @@ class Cow:
         add = lambda f, k, w: s.parts.append((f, k, w))
         one = lambda n: n
         add(trunk, 0, tb); add(neck, .10, nw)
-        if D['dewlap']: add(lambda p: cone(p, (.60, .60, 0), (.84, .885, 0), .075, .03, ((0, 0, 1), 1.9)), .09, 'chest')
+        if D.get('brisket'): bk = D['brisket']; add(lambda p: cone(p, bk[0], bk[1], bk[2], bk[3], ((0, 0, 1), 1.4)), .08, 'chest')
+        elif D['dewlap']: add(lambda p: cone(p, (.60, .565, 0), (.85, .885, 0), .095, .035, ((0, 0, 1), 1.7)), .10, 'chest')
         else: add(lambda p: cone(p, (.56, .665, 0), (.72, .80, 0), .055, .035, ((0, 0, 1), 1.4)), .08, 'chest')
         # head: skull, cheek (the jaw's angle), orbit, poll
         def hw(p):
             q = p - s.h0; t = q @ s.hx / L; v = q @ s.hu; w = np.zeros(p.shape[:-1] + (len(BONES),), np.float32); j = np.clip((-v - .035 - .03 * (t < .5)) / .03, 0, 1) * np.clip((t - .22) / .25, 0, 1); w[..., B['jaw']] = j; w[..., B['head']] = 1 - j; return w
-        add(skull, .035, hw); add(lambda p: ell(p, at(.27, -.082, .066), (.075, .06, .026), D['headAng'] + 12), .035, 'head'); add(lambda p: ell(p, at(.335, .018, .084), (.040, .030, .024), D['headAng']), .024, 'head')
+        add(skull, .035, hw); add(lambda p: ell(p, at(.27, -.082, .066), (.075, .06, .026), D['headAng'] + 12), .035, 'head'); add(lambda p: ell(p, at(eT - .01, .018, .084), (.040 * eR, .030 * eR, .024), D['headAng']), .024, 'head')
         add(lambda p: ell(p, at(.93, .012, .040), (.034, .026, .026), D['headAng']), .02, 'head')
         # bones that show through the skin: hooks, pins, the spine; the shoulder blade and its muscles
-        hk, pn = D['hook'], D['pin']; add(lambda p: cone(p, (hk[0] + .02, hk[1] + .035, .06), hk[:3], .035, hk[3]), .085, 'pelvis'); add(lambda p: ell(p, pn[:3], (.045, .04, pn[3])), .06, 'pelvis')
-        add(lambda p: cone(p, (-.40, D['trunk'][3][1] - .010, 0), (-.80, D['trunk'][1][1] - .008, 0), .018, .024), .05, 'pelvis')
-        add(lambda p: ell(p, (.455, .955, F[0][2] - .012), (.105, .20, .052 + .03 * m), -12), .085, 'F0+chest')
-        add(lambda p: cone(p, (.60 + .04 * m, .85, F[0][2] - .02), F[1], .068 + .02 * m, .058 + .012 * m), .07, 'F0+chest')
+        hk, pn = D['hook'], D['pin']; add(lambda p: cone(p, (hk[0] + .02, hk[1] + .035, .06 * z_), hk[:3], .035, hk[3]), .085, 'pelvis'); add(lambda p: ell(p, pn[:3], (.045 * z_, .04 * z_, pn[3])), .06, 'pelvis')
+        add(lambda p: cone(p, (D['trunk'][3][0] + .16, D['trunk'][3][1] - .034, 0), (D['trunk'][1][0], D['trunk'][1][1] - .008, 0), .012, .024), .05, 'pelvis')
+        add(lambda p: ell(p, (F[0][0] - .015, F[0][1] + .025, F[0][2] - .012), (.105 * z_, .20 * z_, (.052 + .03 * m) * z_), -12), .085, 'F0+chest')
+        add(lambda p: cone(p, (F[0][0] + .13 * z_, F[0][1] - .08 * z_, F[0][2] - .02), F[1], (.068 + .02 * m) * z_, (.058 + .012 * m) * z_), .07, 'F0+chest')
         # ribs, only just there on the Jersey
         # front leg
         e, k_, f, h = F[1], F[2], F[3], F[4]
@@ -107,9 +125,9 @@ class Cow:
         s.foot(add, f, h, lr, 'F')
         # hind leg: rump and thigh, gaskin, hock with its point and tendon, cannon, foot
         g, st, hc, f2, h2 = H
-        add(lambda p: ell(p, (g[0] - .025, g[1] - .045, g[2] + .015), (.175 + .02 * m, .235, .078 + .035 * m), 8), .11, 'H0+pelvis')
-        add(lambda p: cone(p, (g[0] - .13, g[1] + .02, .085 + .03 * m), (hc[0] + .02, hc[1] + .19, .125 + .03 * m), .058 + .022 * m, .042 + .02 * m), .08, 'H0+pelvis')
-        add(lambda p: cone(p, (g[0] + .04, g[1] - .04, g[2] + .02), (st[0] - .02, st[1] + .01, st[2] - .02), .088 + .02 * m, .060 + .012 * m, ((0, 0, 1), 1.2)), .08, 'H0')
+        add(lambda p: ell(p, (g[0] - .025, g[1] - .045, g[2] + .015), ((.175 + .02 * m) * z_, .235 * z_, (.078 + .035 * m) * z_), 8), .11, 'H0+pelvis')
+        add(lambda p: cone(p, (g[0] - .13 * z_, g[1] + .02, (.085 + .03 * m) * z_), (hc[0] + .02, hc[1] + .19, (.125 + .03 * m) * z_), (.058 + .022 * m) * z_, (.042 + .02 * m) * z_), .08, 'H0+pelvis')
+        add(lambda p: cone(p, (g[0] + .04, g[1] - .04, g[2] + .02), (st[0] - .02, st[1] + .01, st[2] - .02), (.088 + .02 * m) * z_, (.060 + .012 * m) * z_, ((0, 0, 1), 1.2)), .08, 'H0')
         add(lambda p: cone(p, (st[0] - .025, st[1] - .005, st[2] - .018), (hc[0] + .012, hc[1] + .06, hc[2]), .066 * lr, .031 * lr, ((0, 0, 1), 1.15)), .055, 'H1')
         add(lambda p: cone(p, (hc[0] + .03, hc[1] + .22, hc[2] - .005), (hc[0] - .052, hc[1] + .042, hc[2]), .022 * lr, .015 * lr), .045, 'H1'); add(lambda p: ell(p, (hc[0] - .048, hc[1] + .035, hc[2]), (.022, .032, .019 * lr)), .025, 'H12')
         add(lambda p: ell(p, (hc[0] - .004, hc[1] + .005, hc[2]), (.044 * lr, .062, .034 * lr), 12), .035, 'H12')
@@ -121,12 +139,15 @@ class Cow:
             add(lambda p: ell(p, (-.43, .575, .055), (.175, .112, .088), -5), .05, 'udder'); add(lambda p: ell(p, (-.575, .625, .058), (.110, .175, .088), 8), .05, 'udder')
             for x, y in ((-.375, .487), (-.535, .487)): add(lambda p, x=x, y=y: cone(p, (x, y, .072), (x + .003, y - .044, .076), .0155, .0125), .022, 'udder')
             add(lambda p: cone(p, (-.36, .560, .085), (.16, .552, .120), .013, .010), .05, 'loin')
-        else:
+        elif u > .1:
             add(lambda p: ell(p, (-.52, .64, .04), (.12, .085, .06), 5), .05, 'udder')
             for x in (-.46, -.56): add(lambda p, x=x: cone(p, (x, .575, .042), (x, .545, .044), .011, .008), .015, 'udder')
         # taken away: the hollow of the flank before the hook, the throat, eye socket, nostril, between udder halves and claws
-        s.cut = [(lambda p: ell(p, (-.325, 1.045, .345 + .05 * m), (.10, .080, .10)), .07 if not beef else .03), (lambda p: ell(p, at(.345, .012, .121), (.026, .019, .024), D['headAng']), .008),
+        fk = D.get('flank', (-.325, 1.045, .345 + .05 * m, .07 if not beef else .03)); s.cut = [(lambda p: ell(p, fk[:3], (.10, .080, .10)), fk[3]), (lambda p: ell(p, at(eT, .012, .121), (.026 * eR, .019 * eR, .024), D['headAng']), .008),
                  (lambda p: cone(p, at(.945, .020, .046), at(.985, -.002, .040), .0085, .0065), .006), (lambda p: cone(p, at(.985, -.034, .0), at(.80, -.040, .068), .0035, .003), .006)]
+        if beef:
+            s.cut += [(lambda p: cone(p, (.345, 1.20, .372), (.315, .74, .420), .030, .034), .07), (lambda p: cone(p, (.640, 1.16, .262), (.600, .80, .330), .030, .030), .07), (lambda p: cone(p, (-.415, .96, .392), (-.300, .70, .395), .034, .030), .08),
+                      (lambda p: cone(p, (-.800, .92, .300), (-.690, .64, .300), .030, .022), .06)] + [(lambda p, x=x: cone(p, (x, .86 + (x - .74) * .55, .10), (x - .035, 1.04 + (x - .74) * .5, .222 - (x - .74) * .28), .007, .005), .026) for x in (.74, .82, .90)]
         if u > .9: s.cut.append((lambda p: ell(p, (-.52, .450, 0), (.20, .070, .010)), .035))
         for q, w in ((h, 'F'), (h2, 'H')): s.cut.append((lambda p, q=q: ell(p, (q[0] + .032, .0, q[2]), (.055, .070, .0050)), .006))
     def foot(s, add, f, h, lr, n):
@@ -207,18 +228,18 @@ def ss(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t
 
 def paint(cow, P, N):
     """colour, kind of surface and darkness of the skin's points"""
-    k, x, y, z = cow.kind, P[:, 0], P[:, 1], np.abs(P[:, 2]); q = P - cow.h0; t = q @ cow.hx / cow.D['headL']; v = q @ cow.hu; head = ((x > .93) & (t > -.05) & (v > -.24)).astype(float); U = np.zeros((len(P), 2)); F, H, D = cow.D['F'], cow.D['H'], cow.D
+    k, x, y, z = cow.D.get('of', cow.kind), P[:, 0], P[:, 1], np.abs(P[:, 2]); q = P - cow.h0; t = q @ cow.hx / cow.D['headL']; v = q @ cow.hu; head = ((x > .93) & (t > -.05) & (v > -.24)).astype(float); U = np.zeros((len(P), 2)); F, H, D = cow.D['F'], cow.D['H'], cow.D
     # shade: how far out of the light a point lies
     ao = np.zeros(len(P))
     for h, a in ((.02, .34), (.06, .33), (.14, .33)): ao += a * np.clip(cow.field((P + N * h).astype(np.float32)) / h, 0, 1)
     ao = .52 + .48 * np.clip(ao * 1.12, 0, 1)
     if k == 'dairy': base, dark, pale, skin = srgb(0x967350), srgb(0x2f241d), srgb(0xc3ab8a), srgb(0xc9a392)
-    else: base, dark, pale, skin = srgb(0x1d1a19), srgb(0x0f0d0d), srgb(0x2a2422), srgb(0x3a2f2d)
+    else: base, dark, pale, skin = srgb(0x211e1d), srgb(0x121010), srgb(0x2a2523), srgb(0x453936)
     C = np.tile(base, (len(P), 1)); belly = ss(-N[:, 1], .15, .95) * ss(y, .95, .62) * ss(x, .62, .40); inner = ss(z, .16, .10) * ((y < .85) & (y > .45)); C = lerp(C, pale, np.clip(belly * .85 + inner * .5, 0, .9))
     leg = ((y < .60) & ((np.abs(x - F[2][0]) < .13) | (np.abs(x - H[2][0] - .03) < .17)) & (z > .06)).astype(float); dk = leg * (.35 + .55 * ss(y, .52, .36) - .25 * ss(y, .20, .10))
     dk = np.maximum(dk, ss(x, .50, .95) * .50 * (1 - head)); dk = np.maximum(dk, .26 * ss(y, .70, 1.12) * ss(np.abs(x - .47), .42, .02)); dk = np.maximum(dk, .40 * ss(x, -.50, -.84) * ss(y, .55, .8))
-    eye = np.linalg.norm(P - np.array(cow.at(.345, .012, .1)) * [1, 1, 0] - np.stack([0 * z, 0 * z, np.sign(P[:, 2]) * .1 * D['headW']], 1), axis=1)
-    fd = np.where(head > 0, .42 + .30 * ss(t, .45, .78) - .55 * ss(v, .02, .055) * ss(t, .62, .30) * ss(z, .07, .02) - .25 * ss(v, -.06, -.12), 0); fd = np.maximum(fd, head * .95 * ss(eye, .050, .026)); dk = np.where(head > 0, np.maximum(fd, 0), dk)
+    eye = np.linalg.norm(P - np.array(cow.at(cow.eT, .012, .1)) * [1, 1, 0] - np.stack([0 * z, 0 * z, np.sign(P[:, 2]) * .1 * D['headW']], 1), axis=1)
+    fd = np.where(head > 0, .42 + .30 * ss(t, .45, .78) - .55 * ss(v, .02, .055) * ss(t, .62, .30) * ss(z, .07, .02) - .25 * ss(v, -.06, -.12), 0); rim = head * ss(eye, .036, .029); pr = head * ss(eye, .062, .046) * (1 - rim) if k == 'dairy' else 0 * eye; C = lerp(C, srgb(0xcdb797), pr * .40); fd = np.maximum(fd * (1 - pr), head * .98 * ss(eye, .036, .029)); dk = np.where(head > 0, np.maximum(fd, 0), dk)
     # the muzzle: its white ring, then the bare black nose
     ring = head * ss(t, .69, .82) * ss(t, .91, .85); nose = head * ss(t + .09 * ss(v, .0, .04) * ss(z, .055, .03), .872, .915)
     if k == 'dairy': C = lerp(C, srgb(0xd9d0c0), ring * .85); dk = dk * (1 - ring)
@@ -233,11 +254,11 @@ def paint(cow, P, N):
     U[:, 1] = np.clip(dk, 0, 1); return C * ao[:, None], U, dark
 
 def extras(cow, m, lod):
-    D = cow.D; k = cow.kind; hair = srgb(0x775a41) if k == 'dairy' else srgb(0x171414); inside = srgb(0xbf9f8a) if k == 'dairy' else srgb(0x2b2422); at = cow.at; info = {}
+    D = cow.D; k = D.get('of', cow.kind); eR = cow.eR; hair = srgb(0x775a41) if k == 'dairy' else srgb(0x1f1b1a); inside = srgb(0xbf9f8a) if k == 'dairy' else srgb(0x2b2422); at = cow.at; info = {}
     nu, nv = ((9, 8), (5, 4), (2, 2))[lod]
     for sd, bn in ((-1, 'earL'), (1, 'earR')):
         root = V(*at(.09, -.008, .070)) * [1, 1, sd]; out = np.array([-.14, .02, sd * 1.0]); out /= np.linalg.norm(out); info[bn] = [float(q) for q in root]
-        fw = np.array([.80, .42, .0]); fw -= out * (fw @ out); fw /= np.linalg.norm(fw); wd = np.cross(out, fw); L, Wd = .185 if k == 'dairy' else .165, .055
+        fw = np.array([.80, .42, .0]); fw -= out * (fw @ out); fw /= np.linalg.norm(fw); wd = np.cross(out, fw); L, Wd = (.185 if k == 'dairy' else .170) * D.get('earL', 1), (.055 if k == 'dairy' else .060) * D.get('earW', 1)
         def ear(u, v, back):
             s_ = (v - .5) * 2; w = Wd * (math.sin(math.pi * min(1, .13 + .87 * u) ** 1.0) ** .8 if u < 1 else 0) + .003; cup = .030 * (1 - s_ * s_) * (1 - u * .55)
             return root - out * .02 + out * (u * L + .02 * u) - fw * (cup + back * (.010 if abs(s_) < .99 else 0)) + wd * s_ * w + np.array([0, -.045 * u * u, 0])
@@ -257,16 +278,22 @@ def extras(cow, m, lod):
             solid(m, np.array(Q), np.array(T), srgb(0xf0c419), uv, only(12, bn))
         # the eye in its lids
         if lod < 2:
-            c = np.array(at(.345, .012, .0905)) * [1, 1, sd]; n1, n2 = (10, 7) if lod == 0 else (6, 4); r = .0225; o = np.array([.18, .10, sd * 1.0]); o /= np.linalg.norm(o); a1 = cow.hx.astype(float); a1 = a1 - o * (a1 @ o); a1 /= np.linalg.norm(a1); a2 = np.cross(o, a1)
+            c = np.array(at(cow.eT, .012, .0925 if k == 'dairy' and 'of' not in D else .0910)) * [1, 1, sd]; n1, n2 = (12, 8) if lod == 0 else (6, 4); r = .0262 * eR; o = np.array([.36, .12, sd * 1.0]); o /= np.linalg.norm(o); a1 = cow.hx.astype(float); a1 = a1 - o * (a1 @ o); a1 /= np.linalg.norm(a1); a2 = np.cross(o, a1)
             P, T = grid(lambda u, v: c + r * (o * math.cos(v * 1.75) + (a1 * math.cos(u * math.tau) + a2 * math.sin(u * math.tau)) * math.sin(v * 1.75)), n1, n2); nn_ = normals(P, T); T = T if ((P - c) * nn_).sum() > 0 else T[:, ::-1]; N = (P - c) / r
-            vv = np.tile(np.linspace(0, 1, n2 + 1), n1 + 1); m.add(P, T, N, lerp(np.tile(srgb(0x0b0808), (len(P), 1)), srgb(0x2e1a10), ss(vv, .35, .6)), np.tile([1.0, 0], (len(P), 1)), only(len(P), 'head'))
-            if lod == 0:   # upper and lower lid: two rolls of skin over it, the lashes' dark edge
+            vv = np.tile(np.linspace(0, 1, n2 + 1), n1 + 1); m.add(P, T, N, lerp(np.tile(srgb(0x070505), (len(P), 1)), srgb(0x2a170d if k == 'dairy' else 0x3d2415), ss(vv, .30, .44)), np.tile([6.0, 0], (len(P), 1)), only(len(P), 'head'))
+            if lod == 0:   # upper and lower lid: two rolls of skin over it, the lashes along the upper one
                 for up in (1, -1):
-                    a3 = a2 * np.sign(a2 @ cow.hu.astype(float)) * up; op = .0145 if up > 0 else .0135
-                    def lid(u, v): w = (u - .5) * 2; ang = v * 2.6 - .5; cen = c + o * (.0145 - .009 * w * w) + a1 * w * .032 + a3 * op * (1 - w * w) ** .8; return cen + (o * math.sin(ang) + a3 * -math.cos(ang) * -1) * (.0058 * (1 - .45 * w * w))
+                    a3 = a2 * np.sign(a2 @ cow.hu.astype(float)) * up; op = (.0165 if up > 0 else .0160) * eR
+                    def mid(w): return c + o * (.0175 - .011 * w * w) * eR + a1 * w * .036 * eR + a3 * op * (1 - w * w) ** .8
+                    def lid(u, v): w = (u - .5) * 2; ang = v * 2.6 - .5; return mid(w) + (o * math.sin(ang) + a3 * math.cos(ang)) * (.0062 * eR * (1 - .45 * w * w))
                     P, T = grid(lid, 9, 4); N = normals(P, T); ce = P.mean(0) - o * .02
                     if ((P - ce) * N).sum() < 0: T = T[:, ::-1]
-                    solid(m, P, T, srgb(0x2a1c16) if k == 'dairy' else srgb(0x0d0b0b), (0, .0), only(len(P), 'head'))
+                    solid(m, P, T, srgb(0x221712) if k == 'dairy' else srgb(0x3a302c), (0, .0), only(len(P), 'head'))
+                    if up > 0:
+                        Q, T = [], []
+                        for q in range(15):
+                            w = -.82 + 1.64 * q / 14; b = mid(w) + o * .0050 * eR; d = o * .0125 + a1 * w * .007 - a3 * .006; n_ = len(Q); Q += [b - a1 * .0014, b + a1 * .0014, b + d * eR]; T += [(n_, n_ + 1, n_ + 2), (n_ + 1, n_, n_ + 2)]
+                        solid(m, np.array(Q), np.array(T), srgb(0x0a0706), (0, 0), only(len(Q), 'head'))
     # the tail: 6 bones, a rope as thick as a thumb, its switch of long hair
     tx, ty = D['tail']; J = [(tx + .035, ty + .012), (tx - .022, ty - .05), (tx - .036, ty - .19), (tx - .034, ty - .34), (tx - .028, ty - .49), (tx - .022, ty - .63), (tx - .020, ty - .86)]; info['tail'] = J
     ts = np.array([0, .10, .25, .42, .60, .76, 1.0]); jx, jy = [np.array([j[i] for j in J]) for i in (0, 1)]; r0 = 1.0 if k == 'dairy' else 1.2
@@ -293,8 +320,17 @@ def thin(P, Q, tris, cow):
     md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = tris / (2 * len(Q)); md.vertex_group = 'keep'; md.invert_vertex_group = True; md.vertex_group_factor = 1.0; md.use_symmetry = True; md.symmetry_axis = 'Z'; md.use_collapse_triangulate = True
     e = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n = len(e.vertices); a = np.empty(n * 3, np.float32); e.vertices.foreach_get('co', a); e.calc_loop_triangles(); t = np.empty(len(e.loop_triangles) * 3, np.int32); e.loop_triangles.foreach_get('vertices', t); bpy.data.objects.remove(ob); return a.reshape(-1, 3), t.reshape(-1, 3)
 
+def restof(cow, info):
+    D = cow.D; nb = NECKB[cow.kind]; h_ = D['hook']; T0 = D['trunk']; ch = (.10, 1.0) if cow.kind in ('dairy', 'beef') else (.08, 1.07)
+    rest = {'pelvis': (-.52, 1.02, 0), 'loin': (-.30, 1.02, 0), 'chest': (*ch, 0), 'neck1': (*nb[0], 0), 'neck2': (*nb[1], 0), 'head': (*nb[2], 0), 'jaw': cow.at(.16, -.055, 0), 'earL': info['earL'], 'earR': info['earR'], 'udder': (-.48, .72, 0)}
+    if 'of' in D: rest.update(pelvis=(-.455, 1.12, 0), loin=(-.26, 1.12, 0), udder=(-.42, .84, 0))
+    for k in range(6): rest['tail%d' % (k + 1)] = (*info['tail'][k], 0)
+    for l, J in (('F', D['F']), ('H', D['H'])):
+        for k in range(4): rest[l + 'L%d' % k] = (J[k][0], J[k][1], -J[k][2]); rest[l + 'R%d' % k] = J[k]
+    return dict(bones=BONES, rest=[[round(float(a), 4) for a in rest[b]] for b in BONES], toe={'F': [round(q, 4) for q in D['F'][4]], 'H': [round(q, 4) for q in D['H'][4]]}, tailEnd=[round(float(q), 4) for q in info['tail'][6]],
+        muzzle=[round(float(q), 4) for q in cow.at(1.0, -.02, 0)], eye=[round(float(q), 4) for q in cow.at(cow.eT, .012, .1)], low=round(min(q[3] for q in T0), 4), face=[D['headL'], D['headAng'], D['headD'], D['headW'], cow.eT], headAt=[round(float(q), 4) for q in cow.h0])
 def build(kind, tris=(14000, 1900, 420)):
-    cow = Cow(kind); P, Q = nets(cow); print(kind, 'fine', len(P), len(Q), P.min(0), P.max(0)); lods = []; info = None
+    cow = Cow(kind); young = Cow(kind + 'calf'); P, Q = nets(cow); print(kind, 'fine', len(P), len(Q), P.min(0), P.max(0)); lods = []; info = None
     for lod, n in enumerate(tris):
         p, t = thin(P, Q, n, cow); e = .004 if lod == 0 else .010 if lod == 1 else .02; N = np.stack([cow.field(p + V(*[e * (i == k) for i in range(3)])) - cow.field(p - V(*[e * (i == k) for i in range(3)])) for k in range(3)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
         gn = normals(p, t)
@@ -305,13 +341,42 @@ def build(kind, tris=(14000, 1900, 420)):
         ed = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0)
         for _ in range((5, 3, 1)[lod]):
             S = np.zeros_like(W); c = np.zeros(len(W)); np.add.at(S, ed[:, 0], W[ed[:, 1]]); np.add.at(S, ed[:, 1], W[ed[:, 0]]); np.add.at(c, ed[:, 0], 1); np.add.at(c, ed[:, 1], 1); W = W * .5 + .5 * S / np.maximum(c, 1)[:, None]
-        m = Mesh(); m.add(p, t, N, C, U, W); i = extras(cow, m, lod); info = info or i; lods.append(m.done()); print(kind, 'lod', lod, 'verts', m.n, 'tris', len(lods[-1][5]))
-    D = cow.D; nb = NECKB[kind]; rest = {'pelvis': (-.52, 1.02, 0), 'loin': (-.30, 1.02, 0), 'chest': (.10, 1.0, 0), 'neck1': (*nb[0], 0), 'neck2': (*nb[1], 0), 'head': (*nb[2], 0), 'jaw': cow.at(.16, -.055, 0), 'earL': info['earL'], 'earR': info['earR'], 'udder': (-.48, .72, 0)}
-    for k in range(6): rest['tail%d' % (k + 1)] = (*info['tail'][k], 0)
-    for l, J in (('F', D['F']), ('H', D['H'])):
-        for k in range(4): rest[l + 'L%d' % k] = (J[k][0], J[k][1], -J[k][2]); rest[l + 'R%d' % k] = J[k]
-    return lods, dict(bones=BONES, rest=[[round(float(a), 4) for a in rest[b]] for b in BONES], toe={'F': [round(q, 4) for q in D['F'][4]], 'H': [round(q, 4) for q in D['H'][4]]}, tailEnd=[round(float(q), 4) for q in info['tail'][6]],
-        muzzle=[round(float(q), 4) for q in cow.at(1.0, -.02, 0)], eye=[round(float(q), 4) for q in cow.at(.345, .012, .1)], dark=[round(float(q), 3) for q in dark], headAt=[round(float(q), 4) for q in cow.h0])
+        m = Mesh(); m.add(p, t, N, C, U, W); i = extras(cow, m, lod); info = info or i; P2, N2 = tocalf(p, W, t, cow, young); y = Mesh(); y.add(P2, t, N2, C, U, W); i2 = extras(young, y, lod); info2 = i2 if lod == 0 else info2; a, b = m.done(), y.done(); assert len(a[0]) == len(b[0]); lods.append(a + [b[0], b[1]]); print(kind, 'lod', lod, 'verts', m.n, 'tris', len(lods[-1][5]))
+    ex = restof(cow, info); ex['dark'] = [round(float(q), 3) for q in dark]; ex['calf'] = restof(young, info2); return lods, ex
+
+# ---- grown cow to calf: every point of her skin finds its place on the calf's ------------------------------------------
+def ring(P, T, S):
+    f = lambda D, x: [pchip(x, D[:, 0], D[:, k]) for k in range(1, 5)]
+    x = np.interp(P[:, 0], T[:, 0], S[:, 0]); x = np.where(P[:, 0] < T[0, 0], S[0, 0] + P[:, 0] - T[0, 0], np.where(P[:, 0] > T[-1, 0], S[-1, 0] + P[:, 0] - T[-1, 0], x)); return x, f(T, np.clip(P[:, 0], T[0, 0], T[-1, 0])), f(S, np.clip(x, S[0, 0], S[-1, 0]))
+def tocalf(P, W, t, A, K):
+    a, b = A.D, K.D; f = lambda D, k: np.array(D[k], np.float64); sg = np.sign(P[:, 2]); z = np.abs(P[:, 2]); Q = np.zeros_like(P, dtype=np.float64); S = np.zeros(len(P))
+    def put(q, w): Q[:] += q * w[:, None]; S[:] += w
+    x, (t0, m0, b0, w0), (t1, m1, b1, w1) = ring(P, f(a, 'trunk'), f(b, 'trunk')); y = P[:, 1]
+    put(np.stack([x, np.where(y > m0, m1 + (y - m0) * (t1 - m1) / (t0 - m0), m1 + (y - m0) * (m1 - b1) / (m0 - b0)), P[:, 2] * w1 / w0], 1), W[:, [B[n] for n in ('pelvis', 'loin', 'chest', 'udder')]].sum(1))
+    x, (c0, u0, d0, w0), (c1, u1, d1, w1) = ring(P, f(a, 'neck'), f(b, 'neck')); v = y - c0; put(np.stack([x, c1 + np.where(v > 0, v * u1 / u0, v * d1 / d0), P[:, 2] * w1 / w0], 1), W[:, [B['neck1'], B['neck2']]].sum(1))
+    q = P - A.h0; tt = np.interp((q @ A.hx) / a['headL'], [-.5, 0, A.eT, 1, 1.5], [-.5, 0, K.eT, 1, 1.5]); put(K.h0 + tt[:, None] * K.hx * b['headL'] + (q @ A.hu)[:, None] / a['headD'] * b['headD'] * K.hu + np.stack([0 * z, 0 * z, P[:, 2] / a['headW'] * b['headW']], 1), W[:, [B['head'], B['jaw'], B['earL'], B['earR']]].sum(1))
+    for l in 'FH':
+        J0, J1 = f(a, l), f(b, l); s = b['legR'] / a['legR']
+        for k in range(4):
+            w = W[:, B[l + 'L%d' % k]] + W[:, B[l + 'R%d' % k]]; p0, p1, q0, q1 = J0[k], J0[k + 1], J1[k], J1[k + 1]
+            if k < 3:
+                e0, e1 = p1[:2] - p0[:2], q1[:2] - q0[:2]; l0, l1 = np.linalg.norm(e0), np.linalg.norm(e1); e0, e1 = e0 / l0, e1 / l1; d = P[:, :2] - p0[:2]; u = d @ e0 / l0; n = d @ np.array([-e0[1], e0[0]]); h = b['size'] if k == 0 else s
+                put(np.concatenate([q0[:2] + (u * l1)[:, None] * e1 + (n * h)[:, None] * np.array([-e1[1], e1[0]]), (sg * (q0[2] + (q1[2] - q0[2]) * u + (z - p0[2] - (p1[2] - p0[2]) * u) * h))[:, None]], 1), w)
+            else:
+                r_ = np.clip((y - .06) / (p0[1] - .06), 0, 1.4); put(np.stack([q1[0] + (P[:, 0] - p1[0] - r_ * (p0[0] - p1[0])) * s + r_ * (q0[0] - q1[0]), np.where(y < .06, y, .06 + r_ * (q0[1] - .06)), sg * (q1[2] + (z - p1[2]) * s)], 1), w)
+    Q /= np.maximum(S, 1e-6)[:, None]; Q[np.abs(P[:, 2]) < 1e-5, 2] = 0
+    def grad(p, e=.004): p = p.astype(np.float32); return np.stack([K.field(p + V(*[e * (i == k) for i in range(3)])) - K.field(p - V(*[e * (i == k) for i in range(3)])) for k in range(3)], 1) / (2 * e)
+    def onto(Q, n):
+        for _ in range(n): g = grad(Q); d = K.field(Q.astype(np.float32)); st = g * (d / np.maximum((g * g).sum(1), .3))[:, None]; l = np.linalg.norm(st, axis=1, keepdims=True); Q = Q - st * np.minimum(1, .03 / np.maximum(l, 1e-9)); Q[:, 1] = np.maximum(Q[:, 1], 0)
+        return Q
+    Q = onto(Q, 8); ed = np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0); soft = np.clip((P[:, 1] - .12) / .1, 0, 1)[:, None] * .5
+    for _ in range(16):   # its points spread evenly, the skin kept
+        M_ = Q - P; A_ = np.zeros_like(M_); c = np.zeros(len(P)); np.add.at(A_, ed[:, 0], M_[ed[:, 1]]); np.add.at(A_, ed[:, 1], M_[ed[:, 0]]); np.add.at(c, ed[:, 0], 1); np.add.at(c, ed[:, 1], 1); Q = onto(P + M_ * (1 - soft) + soft * A_ / np.maximum(c, 1)[:, None], 2)
+    for _ in range(12):   # where the skin still lies folded over: drawn smooth
+        g_ = grad(Q); fn = np.cross(Q[t[:, 1]] - Q[t[:, 0]], Q[t[:, 2]] - Q[t[:, 0]]); f_ = t[(np.einsum('ij,ij->i', fn, g_[t[:, 0]]) < 0)]; hot = np.zeros(len(P)); hot[f_.ravel()] = 1; hot[(P[:, 1] < .12) | (np.abs(P[:, 2]) < 1e-5)] = 0
+        for _k in range(2): hot[ed[:, 0]] = np.maximum(hot[ed[:, 0]], .8 * hot[ed[:, 1]]); hot[ed[:, 1]] = np.maximum(hot[ed[:, 1]], .8 * hot[ed[:, 0]])
+        A_ = np.zeros_like(Q); c = np.zeros(len(P)); np.add.at(A_, ed[:, 0], Q[ed[:, 1]]); np.add.at(A_, ed[:, 1], Q[ed[:, 0]]); np.add.at(c, ed[:, 0], 1); np.add.at(c, ed[:, 1], 1); Q = onto(Q + hot[:, None] * .7 * (A_ / np.maximum(c, 1)[:, None] - Q), 2)
+    N = grad(Q); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9; gn = normals(Q, t); bad = (gn * N).sum(1) < .2; N[bad] = gn[bad]; d = np.abs(K.field(Q.astype(np.float32))); print('calf: off its skin', d.max(), 'mean', d.mean(), 'faces turned', (np.einsum('ij,ij->i', np.cross(Q[t[:, 1]] - Q[t[:, 0]], Q[t[:, 2]] - Q[t[:, 0]]), N[t[:, 0]]) < 0).sum()); return Q, N
 
 # ---- the file: small numbers, one mesh for each distance -------------------------------------------------------------
 def glb(path, lods, extras_):
@@ -325,10 +390,10 @@ def glb(path, lods, extras_):
         if norm: c['normalized'] = True
         if mm: c['min'], c['max'] = [int(q) for q in a[:, :3].min(0)], [int(q) for q in a[:, :3].max(0)]
         accs.append(c); return len(accs) - 1
-    for i, (P, N, C, U, W, T) in enumerate(lods):
+    for i, (P, N, C, U, W, T, P2, N2) in enumerate(lods):
         pad = lambda a, dt: np.concatenate([a, np.zeros((len(a), 1), a.dtype)], 1).astype(dt)
         o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w /= w.sum(1, keepdims=True); wi = np.round(w * 255).astype(int); wi[:, 0] += 255 - wi.sum(1)
-        at = {'POSITION': put(pad(np.round(P / 2 * 32767), np.int16), 5122, 'VEC3', True, mm=True), 'NORMAL': put(pad(np.round(N * 127), np.int8), 5120, 'VEC3', True), 'COLOR_0': put(pad(np.round(np.clip(C, 0, 1) * 255), np.uint8), 5121, 'VEC4', True), 'TEXCOORD_0': put(np.round(np.clip(U / 8, 0, 1) * 65535).astype(np.uint16), 5123, 'VEC2', True), 'JOINTS_0': put(o.astype(np.uint8), 5121, 'VEC4'), 'WEIGHTS_0': put(wi.astype(np.uint8), 5121, 'VEC4', True)}
+        at = {'POSITION': put(pad(np.round(P / 2 * 32767), np.int16), 5122, 'VEC3', True, mm=True), '_CALF': put(pad(np.round(P2 / 2 * 32767), np.int16), 5122, 'VEC3', True), '_CALFN': put(pad(np.round(N2 * 127), np.int8), 5120, 'VEC3', True), 'NORMAL': put(pad(np.round(N * 127), np.int8), 5120, 'VEC3', True), 'COLOR_0': put(pad(np.round(np.clip(C, 0, 1) * 255), np.uint8), 5121, 'VEC4', True), 'TEXCOORD_0': put(np.round(np.clip(U / 8, 0, 1) * 65535).astype(np.uint16), 5123, 'VEC2', True), 'JOINTS_0': put(o.astype(np.uint8), 5121, 'VEC4'), 'WEIGHTS_0': put(wi.astype(np.uint8), 5121, 'VEC4', True)}
         ix = put(T.astype(np.uint16).reshape(-1), 5123, 'SCALAR', target=34963); meshes.append({'name': 'lod%d' % i, 'primitives': [{'attributes': at, 'indices': ix, 'material': 0}]}); nodes.append({'name': 'lod%d' % i, 'mesh': i, 'scale': [2, 2, 2]})
     while len(buf) % 4: buf += b'\0'
     nodes.append({'name': 'rig', 'extras': extras_}); j = {'asset': {'version': '2.0', 'generator': 'tools/blender/cattle/cattle.py'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'materials': [{'name': 'coat'}], 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(buf)}]}
@@ -336,6 +401,6 @@ def glb(path, lods, extras_):
 
 if __name__ == '__main__':
     a = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-    for kind in [q for q in a if q in BREED] or list(BREED):
-        lods, ex = build(kind); glb(os.path.join(OUT, kind + '-cattle.glb'), lods, ex)
+    for kind in [q for q in a if q in ('dairy', 'beef')] or ['dairy', 'beef']:
+        t0 = time.time(); lods, ex = build(kind); print(round(time.time() - t0), 's'); glb(os.path.join(OUT, kind + '-cattle.glb'), lods, ex)
         if os.environ.get('KELO_SHOTS'): import shots; shots.shoot(kind, lods, os.environ['KELO_SHOTS'])

@@ -443,7 +443,8 @@ function pickupTruckModel() {
       // The tow hitch: a receiver and a ball
       b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.12, 0.12), dark), D.hitchX + 0.25, 0.62, 0));
       b.add(at(mesh(new THREE.SphereGeometry(0.09, 10, 8), chrome, { metalness: 0.9 }), D.hitchX, 0.74, 0));
-      return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX });
+      const door = new THREE.Group(); door.position.set(0.985 * 1.6, 0, -0.8 * 1.6); b.add(door);   // (the driver's, hinged at its front edge: he got in and out through a shut one, BUG-541)
+      return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX, door, doorHinge: 'front' });
     }
 
 const TRIP_CRANK = 0.18;   // how long the winch's crank is

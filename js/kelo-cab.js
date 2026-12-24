@@ -43,7 +43,7 @@ const KELO_BASKET = { rimOver: 0.11 * 1.6, wallIn: 0.04 * 1.6, clear: 0.06 * 1.6
 // mark, one point of a bar a metre long, his palm was up to 65 cm short of the dump truck's (BUG-142)
 const KELO_GRAB_BARS = {
   dumptruck: [[0, -0.85, 0], [0, 0.2, 0]], mixer: [[0, -0.85, 0], [0, 0.2, 0]], graintruck: [[0, -0.6, 0], [0, 0.2, 0]],
-  combine: [[0.4, 0, 0], [-0.4, 0, 0]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
+  combine: [[0, -1.35, -0.6075], [0, 0.45, 0.2025]], dozer: [[0, -0.98, 0], [0, 0.07, 0]], excavator: [[-0.017, -0.4, 0], [0.017, 0.4, 0]],
   forklift: [[0, -0.3, 0], [0, 0.3, 0]], grader: [[0, -0.8, 0], [0, 0.1, 0]], helicopter: [[-0.01, -0.16, 0], [0.01, 0.16, 0]],
   paver: [[0, -0.65, 0], [0, 0.25, 0]], pickup: [[0.08, -0.105, 0], [-0.08, 0.105, 0]], roller: [[0, -0.3, 0], [0, 0.3, 0]],
   tandemroller: [[0, -0.3, 0], [0, 0.3, 0]], tractor: [[0, -0.35, 0], [0, 0.35, 0]], tractor4wd: [[0, -1.35, -0.6075], [0, 0.45, 0.2025]],
@@ -51,7 +51,7 @@ const KELO_GRAB_BARS = {
 };
 // The rail on the steps' other side, for his other hand (from the same grab mark). The big tractor's steps lean in: his one hand had
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
-const KELO_GRAB_BARS2 = { tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };
+const KELO_GRAB_BARS2 = { tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
 const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part of his arm's length lower than his shoulders: beside them his arms folded up, elbows out)
 const KELO_GRAB_END = 0.05 * 1.6;   // his palm's middle stays this far from a bar's end
 const _kcbBar = { a: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
@@ -360,7 +360,7 @@ function keloCabWorld(C, local, out) { return C.wrap.localToWorld(out.copy(local
 // Where his root stands on a step (the step tread, his body out from the cab side, a ladder's way: at 0.1 his thighs were in the steps and the tank
 // under them all the way down, 2.3 s at the wrecker, BUG-521)
 const KELO_STEP_OUT = 0.3, KELO_STEP_TURN = 0.8;   // (further out his legs no longer reach the first tread; TURN: how much of the way up and the way in overlap)
-const KELO_STEP_NEAR = new Set(['excavator', 'helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's front wheel is in that way)
+const KELO_STEP_NEAR = new Set(['excavator', 'helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's as well)
 const KELO_STEP_ASIDE = { lowloader: -0.11 };   // (on its steps he stands this far to the bar's side of their middle: its bar is 1.2 u behind them, and his hand stayed 8 to 10 cm short of it; further aside his foot misses the tread)
 function keloCabStepRoot(C, name, out) {
       const s = C.A[name];
@@ -570,7 +570,7 @@ if (typeof updateVehicles === 'function') {
         over: C.straddle ? W(keloCabOverRoot(C, new THREE.Vector3())) : null,
         // (a basket: the points at its rim the way out (inside, astride, outside); the wall's face and the rim's top, world)
         near: C.near, rim: C.basket ? keloCabRimPts(C).reverse().map(W) : null, rimFeet: C.basket ? keloCabRimFeet(C).reverse().map(f => ({ L: W(f.L), R: W(f.R) })) : null, wall: C.basket ? keloCabWallOf(C, {}) : null,
-        seatYaw, faceYaw, door: C.door, at: t
+        seatYaw, faceYaw, door: C.door, side: C.side, at: t
       };
     };
 }
@@ -900,7 +900,8 @@ function keloCabFeetTargets() {
 // up (or down) to the next tread in the first half, the other follows in the second half, each lifted clear
 // on the way; in, from where his feet stood to the pedals and heel rest; out, the reverse, to the ground where
 // the driving code stands him. World ankle targets, like the driving ones.
-const _kcbHipW = new THREE.Vector3();
+const KELO_STEP_HEEL = 0.1 * 1.6, KELO_STEP_SWING = 0.6;   // (how far out from a tread's middle his ankle is; SWING: the part of a step up or down in which the foot has gone up, or out)
+const _kcbHipW = new THREE.Vector3(), _kcbSO = new THREE.Vector3();
 // (climb: they start where his feet stand, so js/kelo-ik.js keloApplyPedals takes them at full weight at once)
 const _kcbClimb = { L: new THREE.Vector3(), R: new THREE.Vector3(), maxR: 0.998, climb: true }, _kcbA = new THREE.Vector3(), _kcbB = new THREE.Vector3(), _kcbHip = new THREE.Vector3();
 function keloCabClimbFeet(dir, C) {
@@ -955,7 +956,7 @@ function keloCabClimbFeet(dir, C) {
         X = L.hp ? { hp: L.hp, across: L.across } : null;
       }
       // treads and the ground are surfaces: his ankle above them, each foot its hip's width to its side
-      const n = st.L.length - 1;
+      const n = st.L.length - 1, D = dir === 'in' ? C : keloCab.last, cab = X && !D.near && !R, out1 = cab ? _kcbSO.copy(X.across).multiplyScalar(D.side) : null, heel = KELO_STEP_HEEL;
       for (const side of ['L', 'R']) {
         const sx = side === 'L' ? hx : -hx;
         _kcbHip.set(sx * Math.cos(yaw), 0, -sx * Math.sin(yaw));
@@ -965,6 +966,8 @@ function keloCabClimbFeet(dir, C) {
         for (let i = 0; i <= n; i++) {
           if (raw[side][i]) continue;           // (ankle points already)
           st[side][i].add(hip).y += ank;
+          // (on a tread stands the ball of his foot, his heel and shin out from it: in the tread's middle his shin was in the one over it, 5 cm)
+          if (out1 && i > 0 && i < n) st[side][i].addScaledVector(out1, heel);
         }
       }
       let i = 0;
@@ -983,6 +986,8 @@ function keloCabClimbFeet(dir, C) {
         const w = Math.min(0.85, Math.max(0.5, a.distanceTo(b) / (1.2 * 1.6)));
         const kk = crossing || rim ? smoothstep(k) : side === lead ? smoothstep(k / w) : smoothstep((k - 0.5) / 0.5);
         const out = _kcbClimb[side].copy(a).lerp(b, kk);
+        // (up first and then in over the edge, out over it and then down: straight across, the foot and the shin over it went through the sill and the floor)
+        if (cab && !crossing && Math.abs(b.y - a.y) > 0.05) { const m = KELO_STEP_SWING, soon = smoothstep(kk / m), late = smoothstep((kk - 1 + m) / m), up = b.y > a.y, h = up ? late : soon; out.x = a.x + (b.x - a.x) * h; out.z = a.z + (b.z - a.z) * h; out.y = a.y + (b.y - a.y) * (up ? soon : late); }
         out.y += 0.1 * Math.sin(Math.PI * kk);
         if (X) keloCabOverSaddle(a, b, kk, out, X);
         if (rim) keloCabOverRim(a, b, kk, out, R);

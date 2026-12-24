@@ -63,28 +63,41 @@ for s in both():
     with wall(2.193, .475, .42, 'x'): box(-.075, .075, -.028, .028, -.012, .004, B, 0)
 with wall(2.20, .475, 0, 'x'): box(-.155, .155, -.058, .058, -.004, .006, 'bit_plate', 0); text('KELO 1', .06, 'decal_black', .0075)
 
-# --- The doors, sills and the post behind them; the cab's back below the window
-for s in both():
-    X = [-.300, -.240, -.232, .3, .985, .993, XW+.004]; Yr = [AY+.0, AY+.05, AY+.058, .55, .70, .85, .955, .985]
-    cells([[(x, y, zb(y)) for y in Yr] + [(x, BELT, .820), (x, BELT+.004, .79)] for x in X], lambda i, j: B if i in (1, 4) or (j == 1 and 1 < i < 4) else P, up)
-    box(XC+.02, XW+.01, AY-.015, AY+.05, .70, zb(AY)-.004, D, 0)                                   # the sill
-    cells([[(x, AY+.04, .785), (x, .60, .785), (x, .985, .785)] for x in (-.26, .98)], lambda i, j: 'door_trim', lambda q: (0, 0, -1))
-    with wall(-.09, .915, zb(.915)): box(-.075, .075, -.026, .026, -.004, .004, B, .004); box(-.066, .066, -.006, .018, .002, .020, C, .006); 
+# --- The doors, sills and the post behind them; the cab's back below the window. The driver's door is a part of its own, hinged at its front edge.
+X = [-.300, -.240, -.232, .3, .985, .993, XW+.004]; Yr = [AY+.0, AY+.05, AY+.058, .55, .70, .85, .955, .985]; HINGE = (.985, .800)      # (the door's hinge line, x and out)
+skin = lambda i: [(X[i], y, zb(y)) for y in Yr] + [(X[i], BELT, .820), (X[i], BELT+.004, .79)]
+def door_leaf():
+    """One door, its outside to +z: skin, window in its rubber, trim, handles, mirror."""
+    cells([[p for p in skin(i)[2:]] for i in (2, 3, 4)], lambda i, j: P, up)
+    cells([[(x, AY+.062, .785), (x, .60, .785), (x, .985, .785)] for x in (-.226, .975)], lambda i, j: 'door_trim', lambda q: (0, 0, -1))
+    for x in (-.229, .980): box(x-.004, x+.004, AY+.062, .985, .786, .803, P, 0)                    # (its edges, between skin and trim)
+    box(-.226, .975, AY+.058, AY+.064, .786, .803, P, 0)
+    with wall(-.09, .915, zb(.915)): box(-.075, .075, -.026, .026, -.004, .004, B, .004); box(-.066, .066, -.006, .018, .002, .020, C, .006)
     with wall(-.09, .860, zb(.86)): lathe([(.011, -.003), (.011, .005), (0, .006)], C, seg=8, cap=False)
-    for x0, x1 in ((-.215, .97), (1.745, 2.02), (-.875, BX0-.02), (BX1+.02, -1.495)): box(x0, x1, .628, .662, zb(.645)-.004, zb(.645)+.009 - (.012 if x0 > 1.7 else 0), B, .004)
+    box(-.215, .97, .628, .662, zb(.645)-.004, zb(.645)+.009, B, .004)
     # inside: armrest, winder, handle
     box(.05, .40, .755, .805, .715, .787, 'door_trim', .012); box(.44, .56, .74, .76, .765, .787, B, .003); cyl((.55, .70, .787), (.55, .70, .755), .016, C); rail([(.55, .70, .762), (.49, .73, .757), (.49, .73, .735)], .007, C, .01)
-    # the posts and the roof's edge, the window in its rubber, the little fixed one in front
+    W = [(.925, BELT), (.475, 1.552), (-.215, 1.552), (-.225, BELT)]; plate([(x, y, zg(y)-.022) for x, y in W], .006, 'glass')
+    look_sweep([Vector((x, y, zg(y)-.012)) for x, y in W + W[:1]], .011, 'rubber', 5); cyl((.66, BELT, zg(BELT)-.02), (.66, 1.32, zg(1.32)-.02), .010, 'rubber', seg=5)
+    # the mirror on its foot
+    box(.78, .90, 1.015, 1.06, .80, .83, B, .010); cyl((.84, 1.04, .82), (.82, 1.10, .955), .016, B)
+    loft([[(x, 1.14 + .085*k*a, .955 + b*.10) for a, b in ((-1, -.75), (-.8, -.95), (.8, -.95), (1, -.75), (1, .75), (.8, .92), (-.8, .92), (-1, .75))] for x, k in ((.80, 1), (.845, .97), (.875, .72))], B)
+    with wall(.7995, 1.14, .955, '-x'): box(-.082, .082, -.070, .070, -.002, .002, 'mirror', 0)
+for s in both():
+    # round the door: the post's strip behind it, the sill's edge under it, the joint before it
+    cells([skin(0), skin(1), skin(2)], lambda i, j: B if i == 1 else P, up); cells([skin(4), skin(5), skin(6)], lambda i, j: B if i == 0 else P, up)
+    cells([skin(i)[:3] for i in (2, 3, 4)], lambda i, j: B if j == 1 else P, up)
+    box(-.300, -.232, AY+.05, .985, .74, .786, D, 0); box(.985, XW+.004, AY+.05, .985, .74, .786, D, 0)      # the frame it shuts against
+    box(XC+.02, XW+.01, AY-.015, AY+.05, .70, zb(AY)-.004, D, 0)                                   # the sill
+    for x0, x1 in ((1.745, 2.02), (-.875, BX0-.02), (BX1+.02, -1.495)): box(x0, x1, .628, .662, zb(.645)-.004, zb(.645)+.009 - (.012 if x0 > 1.7 else 0), B, .004)
+    # the posts and the roof's edge, the drip rail
     f = lambda x0, x1, y: [(x0, y, zg(y)-.052), (x1, y, zg(y)-.052), (x1, y, zg(y)), (x0, y, zg(y))]
     loft([f(.925, 1.005, .985), f(.700, .778, 1.27), f(.452, .530, 1.59)], P); loft([f(-.300, -.215, .985), f(-.300, -.200, 1.59)], P)
     loft([[(x, 1.548, zg(1.548)-.05), (x, 1.605, zg(1.605)-.05), (x, 1.605, zg(1.605)), (x, 1.548, zg(1.548))] for x in (-.29, .505)], P)
-    W = [(.925, BELT), (.475, 1.552), (-.215, 1.552), (-.225, BELT)]; plate([(x, y, zg(y)-.022) for x, y in W], .006, 'glass')
-    look_sweep([Vector((x, y, zg(y)-.012)) for x, y in W + W[:1]], .011, 'rubber', 5); cyl((.66, BELT, zg(BELT)-.02), (.66, 1.32, zg(1.32)-.02), .010, 'rubber', seg=5)
-    look_sweep([Vector((x, y, zg(y)+.004)) for x, y in ((.985, 1.01), (.745, 1.31), (.505, 1.600), (-.29, 1.600), (-.302, 1.02))], .007, B, 5)      # the drip rail
-    # the mirror on its foot
-    box(.78, .90, 1.015, 1.06, .80, .83, B, .010); cyl((.84, 1.04, .82), (.82, 1.10, .955), .016, B)
-    loft([[(x, 1.14 + .085*k*a, .955 + b*.10) for a, b in ((-1, -.75), (-.8, -.95), (.8, -.95), (1, -.75), (1, .75), (.8, .92), (-.8, .92), (-1, .75))] for x, k in ((.80, 1), (.845, .97), (.875, .72))], B); 
-    with wall(.7995, 1.14, .955, '-x'): box(-.082, .082, -.070, .070, -.002, .002, 'mirror', 0)
+    look_sweep([Vector((x, y, zg(y)+.004)) for x, y in ((.985, 1.01), (.745, 1.31), (.505, 1.600), (-.29, 1.600), (-.302, 1.02))], .007, B, 5)
+door_leaf()
+with on(empty('door', (HINGE[0], 0, -HINGE[1]))):
+    with at(-HINGE[0], 0, HINGE[1], mirror=True): door_leaf()
 box(XC-.005, XC+.035, AY, 1.09, -.795, .795, P, .010); f = lambda y0, y1, z0, z1, m=P: prism([(z0(y0), y0), (z1(y0), y0), (z1(y1), y1), (z0(y1), y1)], XC-.005, XC+.035, m, 'x', 0)
 f(1.46, 1.60, lambda y: -zg(y)+.004, lambda y: zg(y)-.004)
 for s in both(): f(1.08, 1.47, lambda y: .60, lambda y: zg(y)-.004)

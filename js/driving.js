@@ -73,6 +73,7 @@ function drvSize(v, m) {
     }
 
 // --- Grids -------------------------------------------------------------------------------------------
+const DRV_GAP = { x0: 44, x1: 56, z0: -34, z1: -26, half: 2.2, cost: 10 };
 const drvCell = (x, z) => {
       const c = Math.floor((x - PATH_MIN_X) / PATH_CELL), r = Math.floor((z - PATH_MIN_Z) / PATH_CELL);
       return c < 0 || r < 0 || c >= PATH_COLS || r >= PATH_ROWS ? -1 : r * PATH_COLS + c;
@@ -568,6 +569,8 @@ function* drvFindPathSteps(from, to) {
       if (me.len >= DRV_LONG && !me.artic) { const tight = drvDilate(blocked, DRV_TIGHT_CELLS); for (let i = 0; i < N; i++) if (tight[i] && !blocked[i]) cost[i] *= DRV_TIGHT_COST; }
       // (beside the town: the machine's middle stays its half width out of it wherever there is another way, BUG-128)
       if (town && !DRV_TOWN_SMALL.has(me.kind)) { const rim = drvTownRim(me, town); for (let i = 0; i < N; i++) if (rim[i]) cost[i] = DRV_TOWN_RIM_COST; }
+      // (behind the Workshop, 6.7 u between it and its north building: a truck of 5 u goes round by the yard's street where there is that way, BUG-496)
+      if (me.half >= DRV_GAP.half && !me.artic) for (let z = DRV_GAP.z0; z < DRV_GAP.z1; z += PATH_CELL) for (let x = DRV_GAP.x0; x < DRV_GAP.x1; x += PATH_CELL) { const i = drvCell(x, z); if (i >= 0) cost[i] *= DRV_GAP.cost; }
       yield;
       const start = drvCell(from.x, from.z);
       let end = drvCell(goal.x, goal.z);

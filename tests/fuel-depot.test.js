@@ -270,9 +270,9 @@ describe('towing the fuel bowser out', () => {
         if (o && Number.isFinite(o.rotY) && !o.towArtic) { v.x = m.position.x = p.x; v.z = m.position.z = p.z; v.rotY = m.rotation.y = o.rotY; }
         else { if (o && o.via) straight(o.via); straight(p); }
         state.botPos = boardingSpot(v); return true; };
-      fuelWalkTo = async p => { state.botPos = { x: p.x, z: p.z };
-        if (fuelBowserTow) { const b = fuelDepotBowser.position, s = boardingSpot(exv); if (Math.hypot(p.x - s.x, p.z - s.z) < 0.01) hose = Math.hypot(b.x - s.x, b.z - s.z); }
-        return true; };
+      fuelWalkTo = async p => { state.botPos = { x: p.x, z: p.z }; return true; };
+      // (where it stands while the machine is filled)
+      fuelPumpWait = async () => { if (fuelBowserTow) { const b = fuelDepotBowser.position, s = boardingSpot(exv); hose = Math.hypot(b.x - s.x, b.z - s.z); } };
       const ok = await fuelDepotRefuel(exv);
       return { ok, hose, outside, pct: Math.round(fuelLeft(exv)), exAt: [exv.x, exv.z] };
     `);
@@ -286,6 +286,44 @@ describe('towing the fuel bowser out', () => {
 // The depot's litres are saved and come back on a reload (BUG-40): loadPersistentBrainState (js/agent.js) restores only
 // fields the initial state has, and state.fuelDepot is made on first use, so without "fuelDepot: null" there a
 // half-empty depot was full again after every reload. Fails on the old initial state.
+// BUG-473: the truck stopped in the gap beside the excavator, he got out into it and there was no way on foot to the nozzle on the trailer's back
+describe('he can walk to the nozzle from where he parks', () => {
+  // (the walk's own functions, js/scene.js)
+  const SRC = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/scene.js'), 'utf8');
+  const fn = name => { const a = SRC.search(new RegExp('^function\\*? ' + name + '\\(', 'm')); assert.ok(a >= 0, name); return SRC.slice(a, SRC.indexOf('\n    }\n', a) + 7); };
+  const world = () => { const c = ctx(); runInCtx(c, `var KELO_RADIUS = 0.55, PATH_CELL = 0.75, PATH_MARGIN = 0.18, PATH_FINE = 0.375, PATH_LEG_MAX_CELLS = 160000, pathArea = { seen: null, list: null }, obstacleProbeOut = { d: 0, nx: 1, nz: 0 }, worldObstacles = [];
+      footWetLimit = () => Infinity; segmentInLake = () => false;
+      ${['obstacleProbe', 'obstacleHoldsTarget', 'pointBlocked', 'segmentTouches', 'segmentClear', 'pathNearestReached', 'pathLegSearch', 'pathLegSteps'].map(fn).join('\n')}`); return c; };
+  const at = walls => run(world(), `
+      const pos = (x, z) => ({ x, y: 0, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+      const ex = { id: 'e', name: 'Excavator', x: 40, z: -130, rotY: 0, fuel: 30 }, tr = { id: 't', name: 'Dump truck', x: 0, z: -110, rotY: 0, fuel: 90 };
+      state.vehicles.push(ex, tr);
+      fuelDepotBowser = { position: pos(-7, -110), rotation: { y: 0 }, userData: {} };
+      vehicleMeshes.t = { position: pos(0, -110), rotation: { y: 0 }, userData: {} }; vehicleMeshes.e = { position: pos(40, -130), rotation: { y: 0 }, userData: {} };
+      // (what fuelhose.js and the drawn bodies give in the game, as plain boxes)
+      const box = (x, z, r, hw, hd, cx) => ({ x: x + Math.cos(r) * cx, z: z - Math.sin(r) * cx, hw, hd, rot: r });
+      fuelDrawnBoxes = (id, m, x, z, r) => [id === 'bowser' ? box(x, z, r, 2.5, 1.4, 0.6) : box(x, z, r, 3.6, 1.6, 0)];
+      fuelRigs = { bowser: { hook: { x: -2, z: 0 }, reel: { x: -1.9, z: 0 }, out: { x: -1, z: 0 } } };
+      fuelPumpSpot = (h, o) => ({ x: h.x + o.x * 0.85, z: h.z + o.z * 0.85 });
+      fuelFillers = () => [{ at: { x: 40, z: -132 }, stand: { x: 40, z: -133.6 }, n: { x: 0, z: -1 } }];
+      fuelHoseWay = (a, b) => [a, b]; fuelRoundBox = () => null;
+      worldObstacles = [{ x: 40, z: -130, hw: 5, hd: 2, rot: 0, parkedMachine: 'e' }, ...${JSON.stringify(walls)}];
+      const was = worldObstacles, stop = z => ({ x: 44, z, rotY: 0, bowser: { x: 37, z, rotY: 0 } });
+      const near = Boolean(fuelFootWay(ex, tr, stop(-136.2), fuelRound(ex, tr))), wide = Boolean(fuelFootWay(ex, tr, stop(-140), fuelRound(ex, tr))), kept = worldObstacles === was;
+      const L = await fuelTowLineBeside(ex, tr), field = L && onRunwayReserve(L.goal.x, L.goal.z, 1);
+      return { near, wide, kept, foot: Boolean(L && L.foot), again: L && Boolean(fuelFootWay(ex, tr, { ...L.goal, rotY: L.rotY, bowser: { ...L.bowser, rotY: L.rotY } }, fuelRound(ex, tr))), field };
+    `);
+  it('open ground: a stop with a way is found, off the runway field, and the list of obstacles is left as it was', async () => {
+    const r = await at([]);
+    assert.deepEqual({ ...r, near: 0 }, { near: 0, wide: true, kept: true, foot: true, again: true, field: false });
+  });
+  it('a wall across the end of the trailer shuts the way there: that stop is known for one without a way', async () => {
+    // (walls at both ends of the lane he gets out into, from the machine to beyond the truck)
+    const r = await at([{ x: 34, z: -138, hw: 0.3, hd: 14, rot: 0 }, { x: 40, z: -152, hw: 14, hd: 0.3, rot: 0 }, { x: 36, z: -143, hw: 0.3, hd: 9, rot: 0 }]);
+    assert.equal(r.wide, false); assert.equal(r.kept, true);
+  });
+});
+
 describe('fuel depot levels across a reload', () => {
   it('a saved half-empty depot loads with the same litres', () => {
     const c = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/fueldepot.js'], { agendaRegisterKind: () => {}, keloClock: () => { const t = performance.now(); return () => performance.now() - t; } });

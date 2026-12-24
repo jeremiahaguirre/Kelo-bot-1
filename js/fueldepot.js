@@ -239,6 +239,10 @@ function buildFuelBowser3D() {
 // 3,175 x 1,760 x 1,568 mm, approximate: not from a manufacturer's sheet). Its origin is between its axles, on the
 // ground; the coupling at the drawbar's tip is hitchM ahead of it. hoseM: how far from it its hose reaches (at 6 m it was too short by a metre for the jaw crusher).
 const FUEL_BOWSER = { lenM: 3.175, wM: 1.76, hM: 1.568, hitchM: 1.975, hoseM: 8 };
+// Hitched or not: what stands round the truck, kept for a few steps by js/vehiclesolid.js, is looked at anew. (The trailer just hitched was still a stranger
+// in it: the truck, setting off, was held by its own trailer)
+function fuelTows(id) { fuelBowserTow = id; fuelDepotBowser.userData.solidMover = true;   // (and it is solid to him like any vehicle, just rolled up or not, js/solid.js)
+      if (typeof vsNearNow !== 'undefined') vsNearNow.W = null; }
 // The tow vehicle's hitch: the back of its body (js/machinepark.js parkBody), as [x, z]; its forward is (cos r, -sin r)
 function fuelTowHitch(t, m) {
       const pb = typeof parkBody === 'function' ? parkBody(t, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
@@ -328,7 +332,7 @@ async function fuelHitchUp(tow) {
             if (k >= 1) break;
             await fuelPause(16);
           }
-          fuelBowserTow = tow.id;
+          fuelTows(tow.id);
           fuelSay('Hitching up the fuel trailer', 'Pin in, safety chain on. The fuel trailer is hitched.');
           await fuelPause(1500);
           return true;
@@ -347,41 +351,138 @@ function fuelTowStopBeside(v) {
       }
       return { x: s.x + Math.cos(a0) * 9, z: s.z + Math.sin(a0) * 9 };
     }
+// On foot beside a machine with the fuel trailer there (BUG-473: the truck stopped in the gap by the excavator, he got out into it and there was no
+// way round to the nozzle on the trailer's back: eight seconds without a step, and the trip was given up)
+function fuelAt(p, r, o) { const c = Math.cos(r), s = Math.sin(r); return { x: p.x + c * o.x + s * o.z, z: p.z - s * o.x + c * o.z }; }
+// What is drawn of a vehicle at the height of his body, as obstacles, standing at (x, z) heading r
+function fuelDrawnBoxes(id, m, x, z, r) {
+      if (typeof vsBoxes !== 'function' || typeof vsPlace !== 'function' || !m || !m.isObject3D) return [];
+      return vsPlace(vsBoxes(id, m).out, x, 0, z, r).filter(b => b.y0 < 1.62 && b.y1 > 0.36).map(b => ({ x: b.x, z: b.z, hw: b.hl, hd: b.hw, rot: Math.atan2(-b.uz, b.ux) }));
+    }
+// What stands about but for the truck and the trailer where they are now (they will stand somewhere else)
+function fuelWithoutRig(tow) {
+      if (typeof worldObstacles === 'undefined') return [];
+      const m = vehicleMeshes[tow.id], b = fuelDepotBowser, theirs = [...fuelDrawnBoxes(tow.id, m, m.position.x, m.position.z, m.rotation.y), ...fuelDrawnBoxes('bowser', b, b.position.x, b.position.z, b.rotation.y)];
+      return worldObstacles.filter(o => o.parkedMachine !== tow.id && !(o.drawn && theirs.some(q => obstacleProbe(q, o.x, o.z).d < 0.3)));
+    }
+// And all that stands round v, itself among it
+function fuelRound(v, tow) {
+      const boxes = (id, m) => (m ? fuelDrawnBoxes(id, m, m.position.x, m.position.z, m.rotation.y) : []), mesh = id => vehicleMeshes[id];
+      const list = fuelWithoutRig(tow).filter(o => Math.hypot(o.x - v.x, o.z - v.z) < 60 + (o.hw === undefined ? Math.max(0, o.r || 0) : Math.hypot(o.hw, o.hd)));
+      // (a vehicle with no box of its own is only known to his planner once he is near it, js/solid.js solidYardFrame)
+      const boxed = new Set(list.map(o => o.parkedMachine));
+      for (const q of state.vehicles || []) if (q.id !== tow.id && !boxed.has(q.id) && Math.hypot(q.x - v.x, q.z - v.z) < 40) list.push(...boxes(q.id, mesh(q.id)));
+      return list;
+    }
+// With truck and trailer standing so (stop: { x, z, rotY, bowser: { x, z, rotY } }), can he walk from where he gets out to the nozzle and on to a filler
+// its hose reaches? That filler, or null. `from`: where he is, once he is out
+function fuelFootWay(v, tow, stop, round, from = null) {
+      const rig = typeof fuelRigs !== 'undefined' ? fuelRigs.bowser : null, m = vehicleMeshes[tow.id];
+      if (!rig || typeof pathLegSearch !== 'function' || typeof fuelFillers !== 'function') return null;
+      const b = stop.bowser, by = fuelPumpSpot(fuelAt(b, b.rotY, rig.hook), fuelAt({ x: 0, z: 0 }, b.rotY, rig.out)), reel = fuelAt(b, b.rotY, rig.reel);
+      if (!from) { const s = boardingSpot(tow), r = tow.rotY || 0, dx = s.x - tow.x, dz = s.z - tow.z, c = Math.cos(r), n = Math.sin(r); from = fuelAt(stop, stop.rotY, { x: dx * c - dz * n, z: dx * n + dz * c }); }
+      const was = worldObstacles, room = (p, most) => {
+        for (let d = 0; d <= most; d += 0.15) for (let k = 0; k < (d ? 16 : 1); k++) { const q = { x: p.x + Math.cos(k * Math.PI / 8) * d, z: p.z + Math.sin(k * Math.PI / 8) * d }; if (!pointBlocked(q.x, q.z, q)) return q; }
+        return null;
+      }, way = (p, q) => segmentClear(p.x, p.z, q.x, q.z, q) || !pathLegSearch(p, q, 8, PATH_FINE, true).partial;
+      worldObstacles = round.concat(fuelDrawnBoxes(tow.id, m, stop.x, stop.z, stop.rotY), fuelDrawnBoxes('bowser', fuelDepotBowser, b.x, b.z, b.rotY));
+      try {
+        // (he steps down beside the door, the last bit up to a machine he goes on his own feet, js/fuelhose.js fuelStandAt)
+        const a = room(from, 1.2), p = room(by, 0.6);
+        if (!a || !p || !way(a, p)) return null;
+        for (const F of fuelFillers(v, by)) {
+          const L = fuelHoseWay(reel, F.at, fuelRoundBox(v)); let len = 0; for (let i = 1; i < L.length; i++) len += Math.hypot(L[i].x - L[i - 1].x, L[i].z - L[i - 1].z);
+          const s = len <= FUEL_BOWSER.hoseM * 1.6 ? room(F.stand, 0.9) : null;
+          if (s && way(p, s)) return F;
+        }
+        return null;
+      } finally { worldObstacles = was; }
+    }
+// The same where they really stand, and he with them
+async function fuelFootWayNow(v, tow) {
+      // (what is drawn round him is put on his planner's map a little at a time, js/solid.js: that first)
+      if (typeof solidYard !== 'undefined') for (let i = 0; i < 30 && (!solidYard.from || solidYard.job); i++) await fuelPause(100);
+      const m = vehicleMeshes[tow.id], b = fuelDepotBowser;
+      return fuelFootWay(v, tow, { x: m.position.x, z: m.position.z, rotY: m.rotation.y, bowser: { x: b.position.x, z: b.position.z, rotY: b.rotation.y } }, fuelRound(v, tow), { ...state.botPos });
+    }
 // The tow out to a machine as a straight pull past it: the truck goes to a point `via` well behind, then straight
-// along a line beside the machine's boarding spot to `goal`, so the bowser, trailing its hitch (fuelBowserFollow),
+// along a line beside the machine's boarding spot, or beside one of its fillers, to `goal`, so the bowser, trailing its hitch (fuelBowserFollow),
 // is pulled into line and stops just past the spot, within its hose. (Live: a stop 9 u from the spot left the
-// bowser trailing the way the truck came in, 13.2 u off; the hose reaches 9.6.) Null when no line beside it is clear.
-function fuelTowLineBeside(v, tow) {
-      const s = boardingSpot(v), m = vehicleMeshes[tow.id], U = 1.6;
+// bowser trailing the way the truck came in, 13.2 u off; the hose reaches 9.6.) The first of them, the best first, from which he can walk to the
+// nozzle and to the filler, and to which truck and trailer can come. Null when there is none. `not`: bowser stops that did not do;
+// `last`: with no such way there, the best to stand at, by whatever way he finds
+async function fuelTowLineBeside(v, tow, not = [], last = false) {
+      const spot = boardingSpot(v), m = vehicleMeshes[tow.id], U = 1.6;
       const pb = m && typeof parkBody === 'function' ? parkBody(tow, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
       const trail = -back + FUEL_BOWSER.hitchM * U;                     // truck origin to the bowser's origin, in line
       const front = pb ? pb.cx + pb.len / 2 : 3.0;                      // truck origin to its front
-      let nx = s.x - v.x, nz = s.z - v.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      const round = fuelRound(v, tow);
       // (inside the world with room for the truck, out of the home town, on dry ground, nothing solid in the way.
       // Live: a line whose start lay 4.9 u past the world's south edge, z -172: the truck stopped 9 u short of it)
-      const inWorld = (x, z) => typeof WORLD_MIN_X === 'undefined' || (x > WORLD_MIN_X + 3 && x < WORLD_MAX_X - 3 && z > WORLD_MIN_Z + 3 && z < WORLD_MAX_Z - 3);
-      const clear = (x, z) => inWorld(x, z)
-        && !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z))
-        && !(typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.2)
-        && (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.4));
-      let best = null;
+      // (east of the valley, where the plants and the quarry are, the land itself: no line was ever found beside the crusher there)
+      const inWorld = (x, z) => typeof WORLD_MIN_X === 'undefined' || (x > WORLD_MIN_X + 3 && x < WORLD_MAX_X - 3 && z > WORLD_MIN_Z + 3 && z < WORLD_MAX_Z - 3)
+        || (x > WORLD_MAX_X - 3 && typeof groundTooSteep === 'function' && !groundTooSteep(x, z, 0.35, 1.2));
+      // (how much room there is, 0 for none: 2.4 u to each side, or where nothing has that a hand's breadth past the truck's own side)
+      const tight = (m && typeof drvSize === 'function' ? drvSize(tow, m).half : 1.6) + 0.35, no = {}, out = why => { no[why] = (no[why] || 0) + 1; return 0; };
+      const roomAt = (x, z) => {
+        if (!inWorld(x, z)) return out('edge');
+        if (typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z)) return out('town');
+        if (typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.2) return out('water');
+        let d = 2.4; for (const o of round) { d = Math.min(d, obstacleProbe(o, x, z).d); if (d < tight) return out(o.parkedMachine ? 'machine' : o.drawn ? 'drawn' : 'solid'); }
+        return d;
+      };
+      // (a few milliseconds a frame, no more)
+      let t0 = performance.now(); const due = () => performance.now() - t0 > 6, breathe = async () => { await fuelPause(0); t0 = performance.now(); };
+      const spots = [{ ...spot, nx: spot.x - v.x, nz: spot.z - v.z, more: 0 }];
+      if (typeof fuelFillers === 'function') for (const F of fuelFillers(v, spot)) spots.push({ ...F.stand, nx: F.n.x, nz: F.n.z, more: 10 });
+      const lines = [];
+      const look = (s, at, run, tx, tz, more) => {
+        const bx = at.x, bz = at.z;    // where the bowser stops
+        if (Math.hypot(bx - s.x, bz - s.z) > FUEL_BOWSER.hoseM * U - 2 || not.some(q => Math.hypot(q.x - bx, q.z - bz) < 2)) return;
+        const via = { x: bx - tx * run, z: bz - tz * run }, goal = { x: bx + tx * trail, z: bz + tz * trail };
+        // (nothing stops on the runway's field: driveVehicle sends it to the yard beside it instead, js/agent.js runwayKeepOff. Told to stop at z -164 the truck
+        // stood at -147, and turned about from there with the trailer on)
+        if (typeof onRunwayReserve === 'function' && (onRunwayReserve(goal.x, goal.z, 1) || onRunwayReserve(bx, bz, 1))) { out('runway'); return; }
+        let wide = 2.4;
+        for (let k = 0, end = run + trail + front; wide; k = Math.min(end, k + 1.5)) { wide = Math.min(wide, roomAt(via.x + tx * k, via.z + tz * k)); if (k >= end) break; }
+        if (!wide) return;
+        const d = Math.hypot(via.x - tow.x, via.z - tow.z), along = d > 1 ? ((via.x - tow.x) * tx + (via.z - tow.z) * tz) / d : 1;
+        lines.push({ via, goal, rotY: Math.atan2(-tz, tx), bowser: { x: bx, z: bz }, d, score: d + (18 - run) * 6 + more + (1 - along) * 10 + (2.4 - wide) * 12 });
+      };
       // (beside the spot and square to it first; tilted up to 1 rad, a shorter straight run in, or the bowser
       // stopping a little before the spot, where the world's edge or something solid is in the way; a run in that
       // goes on the way the truck comes a little preferred)
-      for (const run of [18, 12, 8]) for (const off of [2.5, 3.5, 4.5]) for (const ang of [0, 0.5, -0.5, 1.0, -1.0]) for (const sh of [2, 0, -3, -6]) for (const sd of [1, -1]) {
-        const c = Math.cos(ang), sn = Math.sin(ang), tx0 = -nz * sd, tz0 = nx * sd, tx = tx0 * c - tz0 * sn, tz = tx0 * sn + tz0 * c;
-        const bx = s.x + nx * off + tx * sh, bz = s.z + nz * off + tz * sh;    // where the bowser stops
-        if (Math.hypot(bx - s.x, bz - s.z) > FUEL_BOWSER.hoseM * U - 2) continue;
-        const via = { x: bx - tx * run, z: bz - tz * run }, goal = { x: bx + tx * trail, z: bz + tz * trail };
-        let ok = true;
-        for (let k = 0, end = run + trail + front; ok; k = Math.min(end, k + 1.5)) { ok = clear(via.x + tx * k, via.z + tz * k); if (k >= end) break; }
-        if (!ok) continue;
-        const d = Math.hypot(via.x - tow.x, via.z - tow.z), along = d > 1 ? ((via.x - tow.x) * tx + (via.z - tow.z) * tz) / d : 1;
-        const score = d + (18 - run) * 6 + Math.abs(ang) * 20 + (off - 2.5) * 4 + Math.abs(sh - 2) * 1.5 + (1 - along) * 10;
-        if (!best || score < best.score) best = { via, goal, rotY: Math.atan2(-tz, tx), bowser: { x: bx, z: bz }, d, score };
+      for (const s of spots) { const nl = Math.hypot(s.nx, s.nz) || 1, nx = s.nx / nl, nz = s.nz / nl;
+        for (const run of [18, 12, 8]) for (const off of [2.5, 3.5, 4.5, 6]) for (const ang of [0, 0.5, -0.5, 1.0, -1.0]) for (const sh of [2, 0, -3, -6]) for (const sd of [1, -1]) {
+          const c = Math.cos(ang), sn = Math.sin(ang), tx0 = -nz * sd, tz0 = nx * sd, tx = tx0 * c - tz0 * sn, tz = tx0 * sn + tz0 * c;
+          look(s, { x: s.x + nx * off + tx * sh, z: s.z + nz * off + tz * sh }, run, tx, tz, Math.abs(ang) * 20 + (off - 2.5) * 4 + Math.abs(sh - 2) * 1.5 + s.more);
+          if (due()) await breathe();
+        } }
+      // (nowhere beside it, a lane it fills itself: anywhere the hose comes from, whichever way the truck faces there)
+      if (!lines.length) for (const s of spots) for (const run of [12, 6]) for (const off of [4, 6, 8, 10]) for (let k = 0; k < 16; k++) for (let j = 0; j < 16; j++) {
+        look(s, { x: s.x + Math.cos(k * Math.PI / 8) * off, z: s.z + Math.sin(k * Math.PI / 8) * off }, run, Math.cos(j * Math.PI / 8), Math.sin(j * Math.PI / 8), 30 + off * 2 + s.more);
+        if (due()) await breathe();
       }
-      return best;
+      lines.sort((a, b) => a.score - b.score);
+      // (and a way there for truck and trailer, forward all the way, js/lowloader.js articRoute: without one it was driven up to the end of the line by the
+      // plain route and stood against the excavator)
+      const free = fuelWithoutRig(tow), ways = [], A = fuelTowTurn(tow), at = { x: tow.x, z: tow.z, h: (tow.rotY || 0) + Math.PI / 2 };
+      for (const L of lines) {
+        if (due()) await breathe();
+        if (ways.length >= 12) break;
+        if (ways.some(q => Math.hypot(q.goal.x - L.goal.x, q.goal.z - L.goal.z) < 1.5 && Math.abs(Math.sin((q.rotY - L.rotY) / 2)) < 0.2)) continue;
+        if (!fuelFootWay(v, tow, { ...L.goal, rotY: L.rotY, bowser: { ...L.bowser, rotY: L.rotY } }, round)) continue;
+        ways.push(L);
+        if (typeof articRouteSlow !== 'function') return { ...L, foot: true };
+        // (asked as he will ask it when he sits in the truck: what is drawn of truck and trailer is on the map while he is on foot. It looks at the list as it begins)
+        let route; const was = worldObstacles; worldObstacles = free; try { route = articRouteSlow(tow, A, at, { ...L.via, h: L.rotY + Math.PI / 2 }); } finally { worldObstacles = was; }
+        if ((await route).length) return { ...L, foot: true };
+        t0 = performance.now();
+      }
+      if (typeof drvNote === 'function') drvNote('fuel-no-line', { lines: lines.length, foot: ways.length, no });
+      return last && ways.length ? { ...ways[0], foot: true } : typeof pathLegSearch === 'function' && lines.length ? null : lines[0] || null;
     }
+function fuelTowTurn(tow) { const m = vehicleMeshes[tow.id], me = m && typeof drvSize === 'function' ? drvSize(tow, m) : null; return { turnR: me ? me.turnR : 8, planWidth: me ? me.wid + 0.8 : 4.8 }; }
 
 // --- Filling up ------------------------------------------------------------------------------------
 const FUEL_TRACKED_TOW_RE = /pickup|dump ?truck/i;
@@ -417,7 +518,7 @@ function fuelNeedL(v) { return Math.max(0, (100 - fuelLeft(v)) / 100 * fuelTankL
 function fuelPour(v, litres) { v.fuel = Math.min(100, Math.round((fuelLeft(v) + litres / fuelTankL(v) * 100) * 1000) / 1000); }
 function fuelPause(ms) { return new Promise(r => setTimeout(r, ms)); }
 // The pump runs: litres at the dispenser's rate (shortened for play, never instant)
-async function fuelNozzle(key, v, pour, say) { if (typeof fuelByNozzle === 'function') return fuelByNozzle(fuelRigs[key], v, pour, say); await pour(); return true; }   // (js/fuelhose.js)
+async function fuelNozzle(key, v, pour, say, to) { if (typeof fuelByNozzle === 'function') return fuelByNozzle(fuelRigs[key], v, pour, say, to); await pour(); return true; }   // (js/fuelhose.js)
 async function fuelPumpWait(litres) {
       await fuelPause(Math.max(2500, Math.min(12000, litres / FUEL_DEPOT.pumpLpm * 60000 / 25)));
     }
@@ -569,21 +670,31 @@ async function fuelBringToMachine(v, fuel, trips) {
           if (!atPump() || !(await fill())) return false;
         }
         // out to the machine, pump it in
-        { const line = fuelTowLineBeside(v, tow), lbl = `Towing the fuel trailer out to the ${fuelPlain(v)}`;
+        let filler = null;
+        { const lbl = `Towing the fuel trailer out to the ${fuelPlain(v)}`, not = [];
           // (forward only, js/lowloader.js articRoute: round to the run's start already facing along it, then straight on;
           // the trailer would be pushed by a backing manoeuvre)
-          let there = false;
-          if (line) {
-            const m = vehicleMeshes[tow.id], me = m && typeof drvSize === 'function' ? drvSize(tow, m) : null;
-            const A = { turnR: me ? me.turnR : 8, planWidth: me ? me.wid + 0.8 : 4.8 };
-            await driveVehicle(tow, line.goal, lbl, { rotY: line.rotY, via: line.via, towArtic: A });
-            there = Math.hypot(tow.x - line.goal.x, tow.z - line.goal.z) <= 4 || await fuelDriveTo(tow, line.goal, lbl);
-          }
-          // (none, or it did not get to the end of it: to a stop beside the machine)
-          if (!there && !(await fuelDriveTo(tow, fuelTowStopBeside(v), lbl))) return false; }
-        if (!(await fuelWalkTo(boardingSpot(v), 1.5))) return false;
-        // (the hose reaches from the bowser to where he stands)
-        { const bp = fuelDepotBowser.position, s = boardingSpot(v); if (Math.hypot(bp.x - s.x, bp.z - s.z) > FUEL_BOWSER.hoseM * 1.6 + 2) { fuelSay(null, `The fuel trailer's hose doesn't reach the ${fuelPlain(v)} from there.`); return false; } }
+          for (let tryN = 0; tryN < 3 && !filler; tryN++) {
+            const line = await fuelTowLineBeside(v, tow, not, tryN > 0);
+            const r1 = n => Math.round(n * 10) / 10, note = (w, e) => { if (typeof drvNote === 'function') drvNote(w, e); };
+            note('fuel-line', line ? { foot: Boolean(line.foot), goal: [r1(line.goal.x), r1(line.goal.z)], rotY: r1(line.rotY), via: [r1(line.via.x), r1(line.via.z)] } : { none: true });
+            if (tryN && !(line && line.foot)) break;
+            let there = false;
+            if (line) {
+              await driveVehicle(tow, line.goal, lbl, { rotY: line.rotY, via: line.via, towArtic: fuelTowTurn(tow) });
+              there = Math.hypot(tow.x - line.goal.x, tow.z - line.goal.z) <= 4 || await fuelDriveTo(tow, line.goal, lbl);
+            }
+            // (none, or it did not get to the end of it: to a stop beside the machine)
+            // (held on the way there: from where it stands then it is looked for again)
+            if (!there) await fuelDriveTo(tow, fuelTowStopBeside(v), lbl);
+            if (state.riding) return false;
+            // (where it stands now, and he beside it: with no way on foot from here it is pulled round to another place)
+            filler = await fuelFootWayNow(v, tow);
+            { const b = fuelDepotBowser, m = vehicleMeshes[tow.id]; note('fuel-stop', { foot: Boolean(filler), there, truck: [r1(m.position.x), r1(m.position.z), r1(m.rotation.y)], trailer: [r1(b.position.x), r1(b.position.z), r1(b.rotation.y)], he: [r1(state.botPos.x), r1(state.botPos.z)] }); }
+            if (!filler) { const p = fuelDepotBowser.position; not.push({ x: p.x, z: p.z }); if (line) not.push(line.bowser); }
+          } }
+        // (the hose reaches from the bowser to where he fuels it)
+        if (!filler) { const bp = fuelDepotBowser.position, s = boardingSpot(v); if (Math.hypot(bp.x - s.x, bp.z - s.z) > FUEL_BOWSER.hoseM * 1.6 + 2) { fuelSay(null, `The fuel trailer's hose doesn't reach the ${fuelPlain(v)} from there.`); return false; } }
         let give = 0;
         if (!(await fuelNozzle('bowser', v, async () => {
           give = Math.min(D.bowserL, fuelNeedL(v));
@@ -592,7 +703,7 @@ async function fuelBringToMachine(v, fuel, trips) {
           D.bowserL = Math.round((D.bowserL - give) * 10) / 10;
           fuelPour(v, give);
           fuelDepotShow();
-        }, w => fuelSay(w === 'over' ? `Taking the hose over to the ${fuelPlain(v)}` : 'Hanging the nozzle back on the trailer')))) { fuelSay(null, `I can't get the hose to the ${fuelPlain(v)}'s filler from there.`); return false; }
+        }, w => fuelSay(w === 'over' ? `Taking the hose over to the ${fuelPlain(v)}` : 'Hanging the nozzle back on the trailer'), filler))) { fuelSay(null, `I can't get the hose to the ${fuelPlain(v)}'s filler from there.`); return false; }
         fuelDepotNote(`Fuelled the ${fuelPlain(v)} from the trailer: ${Math.round(give)} L`, 'Fuelling a Machine');
         // and the trailer back to its place by the pump, unhitched there: the truck comes in from the east and stops
         // where the bowser behind it is on its place (its hitch and drawbar behind the truck's back)
@@ -601,7 +712,7 @@ async function fuelBringToMachine(v, fuel, trips) {
         return fuelNeedL(v) < 1;
       } finally {
         // unhitched where it stands, behind the truck (it never jumps back to its spot)
-        fuelBowserTow = null;
+        fuelTows(null);
       }
     }
 // Jerry cans, one a trip, until the tank is full (or `until`, or `trips` cans). `keep`: the empty can stays in his hand.

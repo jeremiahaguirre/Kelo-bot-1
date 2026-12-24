@@ -2106,7 +2106,16 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           for (let i = 1; i <= n; i++) pts.push({ x: g.x + ax * i / n, z: g.z + az * i / n, last: i === n });
           runIn = true;
         }
-        if (!(await articFollowPts(pts))) runIn = false;
+        // (a truck with a trailer on its hitch is driven along that very line, js/rigplan.js rigFollow: from one point to the next it cut the corners,
+        // came to its run-in across it and turned about there with the trailer on, against the machine it was to stop beside: BUG-473)
+        if (towArtic && pts.dense && runIn && typeof rigFollow === 'function') {
+          const way = [{ x: state.botPos.x, z: state.botPos.z, h: state.botRotY, rev: false }], to = (x, z, h) => { const l = way[way.length - 1]; if (Math.hypot(x - l.x, z - l.z) > 0.05) way.push({ x, z, h, rev: false }); };
+          for (const q of pts.dense) to(q.x, q.z, q.h);
+          for (let d = 1; d < along; d++) to(g.x + ax * d / along, g.z + az * d / along, h);
+          to(target.x, target.z, h);
+          way.loop = true;
+          if (!(await rigFollow(v, way))) runIn = false;
+        } else if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
       let linedUp = false;

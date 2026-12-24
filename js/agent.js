@@ -441,6 +441,7 @@ const state = {
   "poCrate": null,           // js/cratepad.js: the crate waiting on the Post Office pad
   "pushTools": {},           // js/pushtools.js: where the wheelbarrow, compactor and roller stand
   "heavyGoods": [],          // js/heavygoods.js: where the hydrant, the barrels and the net wrap stand
+  "arrivals": [],            // js/farmhaul.js: big machines he ordered, not set down in their places yet
   "trolleyTote": null,       // js/loadingbays.js: the supply tote off its shelf, { names, held, down }
   "trolleyAt": {},           // js/loadingbays.js: a trolley left away from its bay, by bay id
   "machineParkV": null,      // js/machinepark.js: old heavy machines were moved to their new bays (once)
@@ -3117,7 +3118,7 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       state.giftLog.unshift(entry);
       if (state.giftLog.length > 30) state.giftLog.length = 30;
       extra.onReceived?.();
-      if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) registerVehicle(item);
+      if (typeof registerVehicle === 'function' && vehicleTypeFor(item)) (typeof vehicleArrives === 'function' ? vehicleArrives : registerVehicle)(item);
       if (typeof receiveFuel === 'function') receiveFuel(item);
       if (typeof receivePrinterThing === 'function') receivePrinterThing(item);
       if (typeof receiveChoreTool === 'function') receiveChoreTool(item);

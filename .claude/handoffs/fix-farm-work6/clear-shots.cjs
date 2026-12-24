@@ -1,0 +1,14 @@
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { serve } = require('../../../scripts/perf-lib.cjs'); const [,, SITE, OUT] = process.argv;
+(async () => { const srv = await serve(path.resolve(SITE)), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 900, height: 560 } }), errs = []; p.on('pageerror', e => errs.push(e.message));
+  const save = JSON.parse(fs.readFileSync(process.env.SAVE)); await p.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('kelo-graphics', 'balanced'); }, save);
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 120000, waitUntil: 'commit' }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5, null, { timeout: 120000 }); await p.waitForTimeout(5000);
+  await p.evaluate(async () => { decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = () => false; farmBusy = 'x'; const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; ensureCalendar().startDayOfYear = 190;
+    const F = farmState(); Object.assign(F.land, { cleared: 0.25, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0, lie: {}, deckFrom: 0 }); F.buildings = {}; F.fields = []; F.owned = {}; F.hitch = null; state.vehicles.forEach((v, i) => { if (farmInSite(v.x, v.z, 5)) { v.x = 60 + 10 * (i % 8); v.z = -175; } });
+    farmInit3D(); farmBuildLand3D(); farmBuildWild();
+    for (const q of farmWildOf(2)) { if (q.slot % 3 === 2) continue; F.land.lie[q.key] = [q.t.x, q.t.z, q.t.r, q.slot % 2]; } farmRefreshWild(); farmRenderImplements();
+    const v = rwGearOwned('dozer'), d = farmDeckAt(1); v.x = d.x - 4.35; v.z = d.z; v.rotY = 0; renderVehicles3D(); window.__rw = renderWorld; renderWorld = () => {}; await new Promise(r => setTimeout(r, 3000));
+    window.__shot = (pos, look) => { exploreCameraUpdate = () => { camera.position.set(...pos); camera.lookAt(...look); camera.updateMatrixWorld(); }; state.botPos = { x: look[0] - 8, z: look[2] + 8 }; state.targetPos = { ...state.botPos }; for (let i = 0; i < 3; i++) { exploreCameraUpdate(); window.__rw(); } return renderer.domElement.toDataURL('image/jpeg', 0.88); }; });
+  const y = await p.evaluate(() => [0, 1, 2].map(i => { const d = farmDeckAt(i); return [d.x, getAnalyticalGroundHeight(d.x + 3, d.z), d.z]; }));
+  const snap = async (n, a, l) => fs.writeFileSync(`${OUT}/${n}.jpg`, Buffer.from((await p.evaluate(([a, l]) => window.__shot(a, l), [a, l])).split(',')[1], 'base64'));
+  const [x, h, z] = y[1]; await snap('deck', [x - 6, h + 7, z + 13], [x + 2, h, z]); await snap('decks', [x - 40, h + 16, z + 30], [x, h, z]); await snap('lying', [500, h + 10, y[2][2] + 34], [530, h, y[2][2]]);
+  console.log('errors', errs.length, errs.slice(0, 2)); await b.close(); srv.close(); })();

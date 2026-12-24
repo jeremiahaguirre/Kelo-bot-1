@@ -180,10 +180,12 @@ for s in (-1, 1):
     box('box_sill%d' % s, (BL, 0.14, 0.1), (BL / 2, 0.07, s * 1.2), boxp, bed)
     box('subframe%d' % s, (BL - 0.2, 0.14, 0.1), (BL / 2, -0.03, s * 0.42), steel, bed)
 box('box_front', (0.08, 1.4, 2.4), (BL, 0.75, 0), boxp, bed)
-box('endgate', (0.08, 1.4, 2.4), (0.02, 0.75, 0), boxp, bed)
-box('grain_door', (0.02, 0.4, 0.5), (-0.03, 0.35, 0), steel, bed)
+# the end gate hangs on two pins at its top and swings out and up (js/farmhaul.js: he loads what came by post there); at rest shut
+gate = empty('ctl_endgate', (0.02, 1.42, 0), bed)
+box('endgate', (0.08, 1.4, 2.4), (0, -0.67, 0), boxp, gate)
+box('grain_door', (0.02, 0.4, 0.5), (-0.05, -1.07, 0), steel, gate)
 for z in (-1.05, 1.05):
-    cyl('endgate_pin%.2f' % z, 0.04, 0.12, (-0.03, 1.42, z), iron, 'z', bed, 10)
+    cyl('endgate_pin%.2f' % z, 0.04, 0.12, (-0.05, 0, z), iron, 'z', gate, 10)
 cyl('tarp_roll', 0.12, 6.0, (BL / 2, 1.5, 1.1), tarp, 'x', bed, 12)
 for i in range(4):
     rod('tarp_bow%d' % i, (0.6 + i * 1.6, 1.47, -1.15), (0.6 + i * 1.6, 1.62, 0), 0.015, steel, bed, 6)

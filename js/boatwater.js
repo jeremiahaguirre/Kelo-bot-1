@@ -53,6 +53,18 @@ function boatDryMaterial(mat) {
       const key = mat.customProgramCacheKey; mat.customProgramCacheKey = function () { return key.call(this) + '|boatdry'; };
       mat.needsUpdate = true;
     }
+// The dawn mist over the lake (js/weather.js) is a flat sheet too, 35 to 60 cm up: it lay inside the hull, pale from rim to rim (BUG-463).
+// It thins to nothing round the boat he rides, or rode last: { x, z of its middle, how far on }
+const boatMist = { value: new THREE.Vector3(0, 0, 0) }, BOAT_MIST_CLEAR = [4.6, 9];   // (the canoe is 4.2 from its middle to its end)
+function boatMistOff(mat) {
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.boatMist = boatMist;
+        shader.vertexShader = 'varying vec2 vBoatMist;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvBoatMist = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+        shader.fragmentShader = 'uniform vec3 boatMist; varying vec2 vBoatMist;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `diffuseColor.a *= mix( 1.0, smoothstep( ${BOAT_MIST_CLEAR[0].toFixed(1)}, ${BOAT_MIST_CLEAR[1].toFixed(1)}, distance( vBoatMist, boatMist.xy ) ), boatMist.z );\n\t#include <opaque_fragment>`);
+      };
+      mat.customProgramCacheKey = () => 'boatMist';
+      return mat;
+    }
 function boatDryFrame() {
       if (typeof seaMaterial === 'undefined' || !seaMaterial || !seaMaterial.onBeforeCompile || typeof vehicleMeshes === 'undefined') return;
       boatDryMaterial(seaMaterial);
@@ -60,6 +72,7 @@ function boatDryFrame() {
       const m = boatDry.id && vehicleMeshes[boatDry.id], X = boatDry.uniforms.boatDryX.value;
       if (!m || !m.parent) { X.z = 0; return; }
       m.updateWorldMatrix(true, false);
+      { const B = boatMist.value; B.x = m.position.x; B.y = m.position.z; B.z = Math.min(1, B.z + 0.04); }
       // (measured again when its real model has taken the drawn one's place)
       const tag = m.uuid + (m.userData.realModelPending ? 'p' : '') + (m.children[0] ? m.children[0].children.length : 0);
       if (boatDry.tag !== tag) {

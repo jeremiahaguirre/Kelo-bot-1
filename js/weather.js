@@ -399,10 +399,12 @@ function updateWeatherLook(t, dt) {
           mctx.fillRect(0, 0, 128, 128);
           const mTex = new THREE.CanvasTexture(mc);
           const mMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, map: mTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+          if (typeof boatMistOff === 'function') boatMistOff(mMat);   // (none in the boat he is in, js/boatwater.js)
           weatherLookMist = {
             mat: mMat,
             planes: Array.from({ length: 4 }, (_, i) => {
               const p = new THREE.Mesh(new THREE.PlaneGeometry(36, 14), mMat);
+              p.userData.solidPass = 'morning mist';
               p.rotation.x = -Math.PI / 2;
               p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-25 + i * 24 + k * 18))) + 8);
               scene.add(p);

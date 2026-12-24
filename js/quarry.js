@@ -67,7 +67,7 @@ function quarryCutAt(x, z, natural) {
     }
 // The level bed the weighbridge lies in: 1 under it, less and less round it. (Stripping the yard takes half a unit off it aslant, and the
 // bank begins at its north end: the deck stood out of the ground at one end and in it at the other, BUG-558)
-const QUARRY_BED = { hw: 6, side: 4, s: 15.4, south: 4, n: 22, north: 12 };
+const QUARRY_BED = { hw: 6, side: 10, s: 15.4, south: 4, n: 22, north: 12 };
 function quarryScaleBed(x, z) {
       const W = SITE.quarry.weighbridge, B = QUARRY_BED, dx = Math.abs(x - W.x) - B.hw, dz = z - W.z, ez = dz > 0 ? dz - B.n : -dz - B.s, end = dz > 0 ? B.north : B.south;
       if (dx >= B.side || ez >= end) return 0;
@@ -711,7 +711,10 @@ async function quarryShift() {
         if (tr.id !== work.truck || !(tr.load > 0)) return 'broken';
         if (tr && typeof driveVehicle === 'function') {
           if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-          if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'machine out of reach';
+          // (straight ahead first, out from beside the excavator: turning where it had been loaded, the truck met it and gave up)
+          const say = 'Hauling the shot rock to the crusher', QUARRY_PULL_OUT = 10, a = tr.rotY || 0, m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tr.id], beside = ex && Math.hypot(ex.x - tr.x, ex.z - tr.z) < QUARRY_PULL_OUT;
+          const out = beside && m ? await driveVehicle(tr, { x: tr.x + Math.cos(a) * QUARRY_PULL_OUT, z: tr.z - Math.sin(a) * QUARRY_PULL_OUT }, say, { rotY: a, stayIn: true, lineUp: QUARRY_PULL_OUT }) : false;
+          if ((await driveVehicle(tr, crushSpot, say, out === false ? {} : { seated: true })) === false) return 'machine out of reach';
           if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
           else await new Promise(r => setTimeout(r, 3000));
           tr.load = 0;

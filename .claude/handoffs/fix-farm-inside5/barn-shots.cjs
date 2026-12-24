@@ -8,7 +8,7 @@ const SHOTS = {
   take: ['feed', 'farmLoft.on && carriedObject && carriedObject.userData.bale && !keloHandoffBusy()', [5.2, 5.1, -6.4], null],
   throw: ['feed', 'farmFly.length && farmFly[0].clock() > 330', [-1.9, 2.1, 3.6], [2.4, 2.9, -0.4]],
   line: ['feed', "farmHold.g && farmHold.load && farmHold.P.t[1] > 1 && farmHold.k > 0.6", [1.7, 1.75, 12.2], null],
-  line2: ['feed', "farmHold.g && farmHold.load && farmHold.P.t[1] > 1 && farmHold.k > 0.6", [-0.9, 1.75, 7.2], null],
+  line2: ['feed', "farmHold.g && farmInLocal('barn', state.botPos, { x: 0, z: 0 }).z > 8.6 && farmHold.load && farmHold.P.t[1] > 1 && farmHold.k > 0.6", [-0.9, 1.75, 7.2], null],
   fork: ['feed', "farmHold.g && farmHold.P.t[1] < 0.1 && farmHold.k > 0.8", [1.3, 1.6, 6.8], null],
   push: ['push', "farmHold.g && farmHold.P.t[2] > 2.2 && farmHold.P.t[1] < 0.1 && farmHold.k > 0.9", [1.6, 1.6, 8.4], null],
   bed: ['bed', "farmFly.some(F => F.o.name === 'farmForkful' && F.clock() > 200)", [-3.4, 1.8, 10.9], null],

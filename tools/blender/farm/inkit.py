@@ -8,7 +8,7 @@ import bpy
 from mathutils import Matrix, Vector
 from fkit import FY, OUT, empty, export, mat, reset  # noqa: F401
 TILE = dict(pine=1, oak=1, plywood=.5, paintedwood=.4, galvanised=.16, steel=.14, castiron=.06, machined=.14, paint=.05, plastic=.04, rubber=.1,
-            concrete=3, straw=.5, rope=.1, kraft=.12, canvas=.27, treadplate=.16, brass=.14, terracotta=.12)
+            concrete=3, stone=1, straw=.5, rope=.1, kraft=.12, canvas=.27, treadplate=.16, brass=.14, terracotta=.12)
 R = random.Random(7)
 _buf, _surf = {}, {}
 
@@ -232,7 +232,7 @@ def pack(path, solid=()):
 #   "<surface>.<tag>~i"   not seen from out there: frame, inner boards, the backs and edges of the boards; drawn with the inside only
 # A face is seen when a straight line from it gets away over the ground without meeting another one (glass counts as shut: the game
 # puts a dark pane there while the inside is not drawn). js/farminside.js farmInSplit takes them apart.
-def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'concrete.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
+def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'stone.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
     from mathutils.bvhtree import BVHTree
     r = random.Random(3); V, F, own = [], [], []
     for (node, m), b in _buf.items():

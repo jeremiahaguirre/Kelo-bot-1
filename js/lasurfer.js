@@ -236,7 +236,7 @@ function laSurferMarks(dt) {
       const rnd = Math.random;
       if (up && !S.off) {
         // off tail and fins all the time; in a turn a fan from the rail that digs in, away from the turn
-        const fast = laSurfSmooth(3, 9, S.v), hard = laSurfSmooth(0.28, 0.95, Math.abs(turn)), out = turn > 0 ? -1 : 1;
+        const fast = laSurfSmooth(3, 9, S.v), hard = laSurfSmooth(0.28, 0.95, Math.abs(turn)) * laSurfSmooth(0.8, 1.6, R ? R.t : 0), out = turn > 0 ? -1 : 1;
         for (let i = laSurfFanDue(90 * fast + 1250 * hard * fast, dt); i > 0; i--) {
           if (rnd() < 90 / (90 + 1250 * hard)) { throwIt(-1.8, (rnd() - 0.5) * 0.5, S.v * 0.25 * rnd(), (rnd() - 0.5) * 1.6, 1.2 + 2.2 * rnd(), 0.014 + 0.022 * rnd(), rnd() < 0.35); continue; }
           const k = rnd(), hi = 0.45 + 0.55 * Math.sqrt(rnd()), mist = rnd() < 0.34;   // (k: from the tail to under his front foot; hi: from its foot to its edge)
@@ -331,7 +331,7 @@ function laSurferRideStep(R, dt) {
       if (dt > 0) {
         const vs = (S.s - s0) / dt, vd = (S.d - d0) / dt; S.v = Math.hypot(vs, vd);
         // (his nose goes where he goes over the water, and the water of a face is itself on its way to the sand: he points along the wave)
-        const was = S.yaw, turn = laSurferWrap(laSurferYaw(vs, vd + 1.35 * laSurfFlow(S.s, q)) - S.yaw); S.yaw += Math.max(-2.8 * dt, Math.min(2.8 * dt, turn * (1 - Math.exp(-10 * dt))));
+        const was = S.yaw, turn = laSurferWrap(laSurferYaw(vs, vd + 1.35 * laSurfFlow(S.s, q) * laSurfSmooth(0, 1.6, R.t)) - S.yaw), most = (0.5 + 2.3 * laSurfSmooth(0.3, 1.6, R.t)) * dt; S.yaw += Math.max(-most, Math.min(most, turn * (1 - Math.exp(-10 * dt))));
         const rate = laSurferWrap(S.yaw - was) / dt, soft = 1 - Math.exp(-7 * dt);
         R.rate = (R.rate || 0) + (rate - (R.rate || 0)) * soft;
         // (over into the turn as far as speed and turn ask of him, and a little into the face all the time)

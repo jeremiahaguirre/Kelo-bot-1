@@ -102,3 +102,12 @@ Tests: after each join the nearest files, all pass; for vehicles14 (294) and new
 3. trap.js: (44.5,1.5) heading 1.4 gets there alone, on both builds; as the fourth of six not played again, not explained.
 4. To come: farm-work10, the rest of vehicles14 and new-game, carousel. Then THE LAST ROUND, whole (day and night too: last played on de8b4bcc).
 Careful: all-jobs serves from the folder it was given; use a copy of _site and leave it until the run is over.
+
+## NEXT (Update 3 #4 stopped at its context limit; the bed not begun, no game code changed for it)
+1. Joins first, as the coordinator sends the shas.
+2. THE BED (Jeremiah: "make sure nothing is floating"), asked by the coordinator:
+   - What holds him up must be seen: pillow and bedding reach up to his back, shoulders and head with every skin, like a high or second pillow, soft and pressed in where he lies (js/softrest.js; js/skins.js skinBedLook, skinBedTilt; js/kelo-clips.js keloBedPose). No gap over 2 cm under shoulders and head, horns not in the headboard. As flat as the head allows: first try the pillow nearer the headboard, or the head turned a little aside. One flat pillow again when he is up; it is pushed as he lies down, it never jumps.
+   - All 30 asleep, High, side and front, one sheet; Classic, Dragon, Lightning Bot, Knight, Sunflower large, live beside new, evening light: bed.jpg again, 2560 wide. Couch and other beds with the same pose too.
+   - SETTLED: Classic's raised forearm in today's bed.jpg is the script's fault (the skin was changed while he lay there). By himself he sleeps with both arms beside him, live and new, at 12, 30 and 60 s (bed-by-himself.jpg, top live, bottom d0699dff, noon). So put the skin on BEFORE he goes to bed, and do not show today's bed.jpg to Jeremiah. The Dragon was not seen going to bed by himself; that his chest is 19 degrees up is measured.
+   - Tools: bed.js (by himself), bed-skins.js (skins changed in bed, wrong arms), bedrun.sh (both builds side by side; needs fix-hands-items7/live.cjs with its folder, paths are this session's). A skin change has to run with the clock going: do not await keloWearSoon.
+3. Then THE LAST ROUND, whole, on the last join (list in OPEN 4 above and in the coordinator's order): test:affected with --base <main sha>, build:site, build:web, smoke, old save of live with money, LA v6, v7, v9, touches against live, every job beside live, the day and night with every landmark, frame time in town, house, Workshop 1 to 3, farm, north 1 (REST=3600, alone).

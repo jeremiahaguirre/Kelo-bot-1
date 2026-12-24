@@ -107,7 +107,7 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
         c.sampling = false; const ms0 = machineStep; machineStep = async (cc, t, ms, anim, sp) => { c.sampling = true; await ms0(cc, t, ms, anim, sp); };
         await woodMillPass(c, key, key, 1000, null); machineStep = ms0;
         out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), behindM: +(s.behind || 0).toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
-          push: key === 'tablesaw' ? Boolean(model.userData.push && model.userData.push.parent === model.userData.glb && model.userData.push.position.z > 0.2) : null };
+          push: key === 'tablesaw' ? Boolean(model.userData.push && model.userData.push.parent === model.userData.glb && Math.abs(model.userData.push.position.z - WOOD_PUSH_HOME.z) < 1e-6) : null };
       }
       return JSON.stringify(out);
     })()`));

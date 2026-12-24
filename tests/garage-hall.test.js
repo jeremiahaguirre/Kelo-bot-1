@@ -51,9 +51,9 @@ describe('the garage hall', () => {
   });
   it('the pickup fits between the two-post lift\'s posts, and each service has its lift', () => {
     const r = J(`(() => { const p = WORKSHOP_MACHINES.lift2.posts, W = p[1].x - p[0].x - p[0].r * 2 + 0.4;
-      const f = vehicleSizeOf; vehicleSizeOf = v => v.s; const o = [['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'tires'], ['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'oil'], ['excavator', { x: 8, y: 4, z: 4 }, 'tires']].map(([kind, s, svc]) => garageLiftFor({ kind, s }, svc)); vehicleSizeOf = f; return { W, o }; })()`);
+      const f = vehicleSizeOf; vehicleSizeOf = v => v.s; const o = [['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'tires'], ['truck', { x: 7.5, y: 2.6, z: 2.9 }, 'oil'], ['excavator', { x: 8, y: 4, z: 4 }, 'tires'], ['mixer', { x: 14, y: 5, z: 4 }, 'tires']].map(([kind, s, svc]) => garageLiftFor({ kind, s }, svc)); vehicleSizeOf = f; return { W, o }; })()`);
     assert.ok(r.W > 2.9 + 0.6, 'gap ' + r.W);
-    assert.deepEqual(r.o, ['lift2', 'lift4', 'columns']);
+    assert.deepEqual(r.o, ['lift2', 'lift4', 'floor', 'columns']);
   });
   it('no garage machine is left on Workshop floor 2 (the welder and the plasma table are in the wing)', () => {
     assert.deepEqual(J(`Object.values(WORKSHOP_MACHINES).filter(d => d.kind === 'garage' && !d.building).map(d => d.key).sort()`), []);
@@ -91,6 +91,9 @@ describe('the garage hall', () => {
       ['tires', 'brakes', 'oil', 'engine', 'body', 'hydraulics', 'battery'].forEach(s => { o[s] = WORKSHOP_MACHINES.garage.plan({ vehicle: v, service: s }).stops.map(q => q.key); }); vehicleSizeOf = f; return o; })()`);
     assert.deepEqual(r.tires, ['lift2', 'compressor', 'airtools', 'tirechanger', 'balancer', 'airtools', 'lift2']);
     assert.deepEqual(r.engine, ['lift2', 'hoist', 'partswasher', 'press', 'hoist', 'lift2']);
+    // (BUG-206: a machine too heavy for the two-post lift never sees the engine hoist, and has as many steps)
+    const h = J(`(() => { const f = vehicleSizeOf; vehicleSizeOf = () => ({ x: 13, y: 5, z: 4.2 }); const o = ['mixer', 'excavator'].map(kind => WORKSHOP_MACHINES.garage.plan({ vehicle: { id: 'h', kind, name: 'A ' + kind }, service: 'engine' }).stops.map(q => q.key)); vehicleSizeOf = f; return o; })()`);
+    h.forEach(k => assert.deepEqual(k, ['garage', 'garage', 'partswasher', 'press', 'garage', 'garage']));
     assert.deepEqual(r.oil, ['lift4', 'lift4', 'lift4']);
     assert.deepEqual(r.body, ['lift4', 'hallmig', 'lift4']);
   });

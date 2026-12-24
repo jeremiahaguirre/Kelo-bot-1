@@ -78,9 +78,42 @@ function railBridgeMotorRiding() {
 // ground beside the spans as before; their routes take the deck, tests/rail-bridge-walk.test.js).
 function railBridgeColliderOnTop(x, z) {
       const B = RAIL_BRIDGE;
-      if (railBridgeMotorRiding()) return railBridgeOnTop(x, z);
+      // (a motor vehicle on the ground beside the span over Pass Road is under it too: that span's parapet shut the whole road
+      // north of it, and no truck nor the airplane on its trailer got a way through, live 2026-12-23)
+      if (railBridgeMotorRiding()) {
+        const low = Math.abs(z - B.z) > B.w / 2 && (B.spans || []).some(s => x > s.o0 - 2 && x < s.o1 + 2) && !(railBridgeBot && railBridgeBot.y > RAIL_BRIDGE_LAYER && Math.hypot(state.botPos.x - railBridgeBot.x, state.botPos.z - railBridgeBot.z) < 12);
+        return low ? false : railBridgeOnTop(x, z);
+      }
       if (Math.abs(z - B.z) > B.w / 2 && railBridgeOpenings().some(([a, b]) => x > a - 2 && x < b + 2)) return false;
+      if (railBridgePlan) return true;
       return railBridgeOnTop(x, z);
+    }
+
+// A walk that starts or ends up on the bridge is planned over its road: every open span at the road's level, however far ahead
+// (BUG-318: the deck more than 12 u ahead of him on the ramp was planned as the ground under it, a pier and an abutment's face
+// across it, and whenever he looked for his way again he turned round, down the ramp and never got there). railBridgePlan: such
+// a search is going on.
+let railBridgePlan = false;
+function railBridgeUp(p) { return !!railBridgeGroup && railBridgeRawSurfaceAt(p.x, p.z) !== null && railBridgeOnTop(p.x, p.z); }
+// The way from one place to the other over the bridge's road, or null: neither is up there, or there is none that way
+function railBridgeWay(from, to) {
+      if (railBridgePlan || !railBridgeGroup || railBridgeMotorRiding()) return null;
+      const up = railBridgeUp(from);
+      if (!up && (railBridgeRawSurfaceAt(to.x, to.z) === null || railBridgeInOpening(to.x, to.z))) return null;
+      const keep = currentPathPartial;
+      const way = (a, b, over) => { railBridgePlan = over; try { const path = findPath(a, b); return currentPathPartial ? null : path; } finally { railBridgePlan = false; } };
+      let path = up ? way(from, to, true) : null;
+      if (!path) {   // (by a ramp's foot, the likelier one first: down to the ground there, or up from it. By this one measure from wherever he
+        // stands on the ground: looking again on his way he turned round for the other foot, to and fro for good)
+        const feet = railBridgeRamps().map(({ pts }) => { const [[ax, az], [bx, bz]] = pts.slice(-2), l = Math.hypot(bx - ax, bz - az); return { x: bx + (bx - ax) / l * 1.5, z: bz + (bz - az) / l * 1.5 }; });   // (1.5 u past its end)
+        const far = f => Math.hypot(f.x - from.x, f.z - from.z) + Math.hypot(f.x - to.x, f.z - to.z);
+        for (const f of feet.sort((a, b) => far(a) - far(b))) {
+          const a = way(from, f, up), b = a && way(f, to, !up);
+          if (b) { path = [...a, ...b]; break; }
+        }
+      }
+      currentPathPartial = path ? false : keep;
+      return path;
     }
 
 // Is a thing at (x, z) up on an open span's road (the bridge built)? Then only the bridge's own colliders are in its
@@ -299,6 +332,9 @@ function railBridgeRampMesh() {
         const m = new THREE.Mesh(railBridgeGeometry(data), mat);
         m.name = 'railBridgeRamps:' + name;
         m.receiveShadow = true;
+        // (one wall round all the ramps, 359 u wide: js/solid.js leaves out what is wider than any building, and both he and what he drives
+        // went through these walls)
+        m.userData.solidWide = name !== 'road';
         g.add(m);
       });
       return g;
@@ -457,7 +493,7 @@ function railBridgeSync(on, overFrames = false) {
       if (typeof siteRefreshValley === 'function' && typeof KELO_ROADS !== 'undefined') {
         KELO_ROADS.filter(r => r.laOnly || r.laOff).forEach(r => {
           const xs = r.pts.map(p => p[0]), zs = r.pts.map(p => p[1]), h = r.w / 2 + 1;
-          steps.push(() => siteRefreshValley({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h }));
+          steps.push(() => (overFrames ? siteRefreshValleySteps : siteRefreshValley)({ minX: Math.min(...xs) - h, maxX: Math.max(...xs) + h, minZ: Math.min(...zs) - h, maxZ: Math.max(...zs) + h }));
         });
       }
       if (!overFrames) { steps.forEach(f => f()); return; }
@@ -467,7 +503,8 @@ function railBridgeSync(on, overFrames = false) {
       const next = () => {
         if (laExpansionOn() !== on || !(steps.length || part)) return;
         try {
-          if (part) { if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; }
+          // (its steps are small: as many as fit in 4 ms)
+          if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; }
         } catch (e) { part = null; console.warn('rail bridge', e); }
         setTimeout(next, part ? 16 : 30);
       };

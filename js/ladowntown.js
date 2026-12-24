@@ -71,6 +71,28 @@ function laFacadeFit(mesh, w, h, d) {
       return { storeys, baysW: laFacadeCount(w, F.bay), baysD: laFacadeCount(d, F.bay) };
     }
 
+// The lift's shaft through a box (a tower's body, a floor, a ceiling): its top and bottom get an opening, and walls go down between
+// them. The car went up through solid floors, and he with it. x, z, w, d: the opening, in the coordinates the box is placed in
+const LA_LIFT_CAR = { w: 1.6, d: 1.4, gap: 0.5 };   // metres, and the room round it in units
+function laShaftSize() { return { w: LA_LIFT_CAR.w * LA_U + LA_LIFT_CAR.gap, d: LA_LIFT_CAR.d * LA_U + LA_LIFT_CAR.gap }; }
+function laShaftCut(mesh, x, z, w, d) {
+      const g = mesh.geometry, P = g.parameters, X = P.width / 2, Y = P.height / 2, Z = P.depth / 2, was = g.attributes, cx = x - mesh.position.x, cz = z - mesh.position.z;
+      const x0 = cx - w / 2, x1 = cx + w / 2, z0 = cz - d / 2, z1 = cz + d / 2, pos = [], nor = [], uv = [], idx = [];
+      const quad = (pts, n, uvs) => { const k = pos.length / 3; pts.forEach((p, i) => { pos.push(...p); nor.push(...n); uv.push(...uvs[i]); }); idx.push(k, k + 2, k + 1, k + 2, k + 3, k + 1); };
+      const old = f => [0, 1, 2, 3].map(i => f * 4 + i);
+      for (const f of [0, 1, 4, 5]) { const v = old(f); quad(v.map(i => [was.position.getX(i), was.position.getY(i), was.position.getZ(i)]), [was.normal.getX(v[0]), was.normal.getY(v[0]), was.normal.getZ(v[0])], v.map(i => [was.uv.getX(i), was.uv.getY(i)])); }
+      // (top and bottom: four pieces round the opening, their texture as it lay on the whole)
+      for (const f of [2, 3]) {
+        const v = old(f), y = f === 2 ? Y : -Y, U = i => [was.uv.getX(v[i]), was.uv.getY(v[i])], a = U(0), b = U(1), c = U(2);
+        const xa = was.position.getX(v[0]), za = was.position.getZ(v[0]), at = (px, pz) => { const s = (px - xa) / (-2 * xa), q = (pz - za) / (-2 * za); return [a[0] + (b[0] - a[0]) * s + (c[0] - a[0]) * q, a[1] + (b[1] - a[1]) * s + (c[1] - a[1]) * q]; };
+        for (const [u0, u1, v0, v1] of [[-X, X, -Z, z0], [-X, X, z1, Z], [-X, x0, z0, z1], [x1, X, z0, z1]]) { const p = f === 2 ? [[u0, y, v0], [u1, y, v0], [u0, y, v1], [u1, y, v1]] : [[u0, y, v1], [u1, y, v1], [u0, y, v0], [u1, y, v0]]; quad(p, [0, f === 2 ? 1 : -1, 0], p.map(q => at(q[0], q[2]))); }
+      }
+      const o = [was.uv.getX(0), was.uv.getY(0)], wall = (p, q, n) => quad([[p[0], Y, p[1]], [q[0], Y, q[1]], [p[0], -Y, p[1]], [q[0], -Y, q[1]]], n, [o, o, o, o]);
+      wall([x0, z1], [x0, z0], [1, 0, 0]); wall([x1, z0], [x1, z1], [-1, 0, 0]); wall([x0, z0], [x1, z0], [0, 0, 1]); wall([x1, z1], [x0, z1], [0, 0, -1]);
+      const n = new THREE.BufferGeometry(); n.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); n.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); n.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); n.setIndex(idx);
+      g.dispose(); mesh.geometry = n; return mesh;
+    }
+
 // A glass tower: a box with a window grid on its sides (lit windows after dark), mullions, a crown, HVAC & beacon
 function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       const M = laMaterials(), w = x1 - x0, d = z1 - z0;
@@ -82,11 +104,13 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       t.userData.laKeep = true;
       // the mullions' caps standing 12 cm proud, on every second bay line
       const ribMat = M.steel, fit = laFacadeFit(t, w, h - LB, d), y0 = 7.5;
+      const S = opts.lobby ? laShaftSize() : null, shaft = m => (S ? laShaftCut(m, cx, cz, S.w, S.d) : m);
+      shaft(t);
       const caps = (n, at) => { for (let i = 2; i < n; i += 2) [-1, 1].forEach(sd => at(i / n, sd)); };
       caps(fit.baysW, (k, sd) => laBox(g, 0.12, h - y0, 0.2, ribMat, x0 + w * k, (h + y0) / 2, cz + sd * (d / 2 + 0.1), { shadow: false }));
       caps(fit.baysD, (k, sd) => laBox(g, 0.2, h - y0, 0.12, ribMat, cx + sd * (w / 2 + 0.1), (h + y0) / 2, z0 + d * k, { shadow: false }));
       // stepped crown, rooftop HVAC, and beacon spire
-      laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz);
+      shaft(laBox(g, w + 0.6, 1.2, d + 0.6, M.concreteDark, cx, h + 0.6, cz));
       // (a tower with a penthouse floor, opts.penthouse, has no plant room on the crown: its plant and spire
       // stand on the penthouse roof and are built with it, laBuildPenthouse; Tower A's, opts.skyLounge, stands
       // north of its core, built with the lounge, laBuildSkyLounge)
@@ -117,7 +141,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       // at the corners, a 2 m wide, 2.6 m high entrance in the middle of the south side, lights in the ceiling
       const top = 6.5, gH = top - LA_CURB, doorW = laM(2.0), doorH = laM(2.6);
       laBox(g, w + 0.4, LA_CURB, d + 0.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), cx, LA_CURB / 2, cz, { shadow: false });
-      laBox(g, w + 0.4, 7.5 - top, d + 0.4, stone, cx, (top + 7.5) / 2, cz);
+      shaft(laBox(g, w + 0.4, 7.5 - top, d + 0.4, stone, cx, (top + 7.5) / 2, cz));
       [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => laBox(g, 1.2, gH, 1.2, stone, cx + sx * (w / 2 - 0.4), LA_CURB + gH / 2, cz + sz * (d / 2 - 0.4)));
       const gy = LA_CURB + gH / 2, fz = z1 + 0.1;
       laBox(g, w - 2.4, gH, 0.1, M.glass, cx, gy, z0 - 0.1, { shadow: false });
@@ -127,7 +151,7 @@ function laTower(g, W, x0, x1, z0, z1, h, tint, opts = {}) {
       laBox(g, doorW, gH - doorH, 0.1, M.glass, cx, LA_CURB + doorH + (gH - doorH) / 2, fz, { shadow: false });
       [-1, 1].forEach(sd => laBox(g, 0.16, doorH, 0.2, M.steel, cx + sd * doorW / 2, LA_CURB + doorH / 2, fz));
       for (let x = x0 + 1.2 + 3.5; x < x1 - 1.2 - 1; x += 3.5) if (Math.abs(x - cx) > doorW / 2 + 0.3) [z0 - 0.1, fz].forEach(z => laBox(g, 0.12, gH, 0.16, M.steel, x, gy, z));
-      laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false });
+      shaft(laBox(g, w - 3.0, 0.06, d - 3.0, lobbyGlow, cx, top - 0.05, cz, { shadow: false }));
       laBox(g, w - 2.6, 0.02, d - 2.6, laFloor('marble', { size: [1.2, 1.2] }, cx, cz), cx, LA_CURB + 0.01, cz, { shadow: false });
       return t;
     }
@@ -284,22 +308,22 @@ function* laBuildDowntown(W) {
       laBox(g, Sb.x1 - Sb.x0, 0.12, Sb.z1 - Sb.z0, pave, (Sb.x0 + Sb.x1) / 2, 0.06, (Sb.z0 + Sb.z1) / 2, { shadow: false });
       // (both plazas in 1.2 m paving slabs)
       laSlabJoints(g, N.x0, N.x1, N.z0, N.z1, 0.12, 1.2 * LA_U); laSlabJoints(g, Sb.x0, Sb.x1, Sb.z0, Sb.z1, 0.12, 1.2 * LA_U);
-      laBuildOfficeTower(W); W.done.officeTower = true;
+      yield* laBuildOfficeTower(W); W.done.officeTower = true;
       const bankA = laBuildBank(g, W, laLot('bankNorth'), true), bankB = laBuildBank(g, W, laLot('bankSouth'), false);
       W.done.bankNorth = W.done.bankSouth = true;
       const sc = S(1430, 1040);
       laCyl(g, 7.5, 7.5, 0.5, hedge, sc.x, 0.25, sc.z, 24);
       const ta = laLot('towerA');
       yield;
-      laBuildSkyLounge(g, W, ta, 64);
+      yield* laBuildSkyLounge(g, W, ta, 64);
       yield;
-      laBuildPenthouse(g, W, laLot('towerB'), 56);
+      yield* laBuildPenthouse(g, W, laLot('towerB'), 56);
       yield;
       laMergeStatic(g);   // (by this name: js/naturemodels.js adds its planters to 'la-downtown' as it is merged)
       W.group.add(g);
       W.bank = bankB;
       yield;
-      laBuildCafe(W);
+      yield* laBuildCafe(W);
       laBuildStationSurrounds(W);
       laPlace(W, 'plaza', 'the downtown plaza', { x: fc.x - 26, z: fc.z + 20, y: 0.12 });
       // (its door is Tower A's lobby entrance: the lounge itself is only reached by the lift in the tower's core)
@@ -327,7 +351,7 @@ function laGlassRoom(W, key, box, group, walls = []) {
       (W.glassRooms = W.glassRooms || []).push({ key, box, walls: walls.map(w => ({ y0: box.y0, y1: box.y1, holes: [], ...w })), lid: () => { const r = (W.roofs || []).find(q => q.group === group && !q.tag); return Boolean(r && r.roof.visible); } });
     }
 function laViewBox(x0, x1, z0, z1, y0, y1) { return { x0: x0 + LA_ORIGIN.x, x1: x1 + LA_ORIGIN.x, z0: z0 + LA_ORIGIN.z, z1: z1 + LA_ORIGIN.z, y0, y1, solid: true }; }
-function laBuildSkyLounge(g, W, ta, h) {
+function* laBuildSkyLounge(g, W, ta, h) {
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
       const roofY = h + 1.2, floorY = roofY + 0.3, LH = 3.2 * U;
       W.skyLift = laBuildCoreLift(g, W, ta, h, floorY, null, 'la-sky-lift', 'Tower A');
@@ -338,6 +362,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       frame.position.set(ta.cx, floorY, zN);
       frame.rotation.y = Math.PI;
       W.group.add(frame);
+      yield;
       // the shell: the floor, glass on three sides in steel frames (posts every 1.5 m, head and sill), the north
       // wall either side of the core, the core's top (the lift shaft and the stair) rising through the roof
       const shell = new THREE.Group();
@@ -350,10 +375,12 @@ function laBuildSkyLounge(g, W, ta, h) {
       const nz = Math.round(Dm / 1.5);
       for (let k = 0; k < nz; k++) [-9, 9].forEach(x => ltrB(s, 0.12, 3.2, 0.1, K.frame, x, 1.6, -k * Dm / nz));
       [[0.05], [3.15]].forEach(([y]) => { ltrB(s, 18.1, 0.1, 0.14, K.frame, 0, y, -Dm); [-9, 9].forEach(x => ltrB(s, 0.14, 0.1, Dm, K.frame, x, y, -Dm / 2)); });
+      yield;
       // the north wall (plaster inside) from the stair's side to the east glass and from the lift to the west glass
       const lw = L.core.liftHalf, sw = L.core.stairW;
       ltrB(s, 9 - (lw + sw), 3.2, 0.14, K.plaster, -(lw + sw + 9) / 2, 1.6, -0.07);
       ltrB(s, 9 - lw, 3.2, 0.14, K.plaster, (lw + 9) / 2, 1.6, -0.07);
+      yield;
       // the top of the core (north of the wall, local +z): the lift shaft, its door into the lounge, rising
       // through the roof as the lift's overrun; the fire stair beside it, its door into the lounge
       const st = L.shaft.w / U, sdp = L.shaft.d / U, t = 0.19, bh = 4.95, dW = L.shaft.doorW / U, dH = L.shaft.doorH / U, sideW = (st - dW) / 2;
@@ -368,6 +395,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       ltrB(s, sw + 0.1, 0.2, L.core.stairD + 0.1, K.concrete, -(lw + sw / 2), 3.65, L.core.stairD / 2);
       laMergeStatic(shell);
       frame.add(shell);
+      yield;
       // the roof (hides while he is in): the slab, a plaster ceiling, recessed downlights on a 1.5 m grid
       const roof = new THREE.Group();
       const r = ltrIn(roof, 0, 0);
@@ -378,6 +406,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       frame.add(roof);
       W.roofs = W.roofs || [];
       W.roofs.push({ group: frame, roof, D: ld, H: floorY + LH });
+      yield;
       // inside (merged and shown when near): the bar, the seating, the rail, the binoculars, plants, pendants
       const room = laInteriorGroup(frame, 0), m = ltrIn(room, 0, 0);
       const bar = { x: 5.8, z: -2.0 };
@@ -399,6 +428,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       binos.forEach(x => ltrBinoculars(ltrInM(m, x, -Dm + 0.62, Math.PI), K));
       [[8.3, -4.4], [-8.3, -2.2], [-8.2, -Dm + 1.0], [8.2, -Dm + 1.0]].forEach(([x, z]) => ltrPlant(ltrInM(m, x, z), K, 1.6));
       ltrRoomLight(W, frame, 0, 2.9 * U, -ld / 2, 30, 14 * U);
+      yield;
       // the roof round it: the plant room and its units to the north, vents, a glass balustrade at the edge
       const crown = new THREE.Group();
       const c = ltrIn(crown, ta.cx, ta.cz, 0, roofY);
@@ -410,7 +440,7 @@ function laBuildSkyLounge(g, W, ta, h) {
       [-5, 0, 5].forEach(x => { ltrB(c, 2.2, 1.2, 1.6, K.steel, x, 4.3, (pz0 + pz1) / 2); ltrC(c, 0.5, 0.5, 0.08, K.black, x, 4.95, (pz0 + pz1) / 2, 18, { shadow: false }); });
       [[-12, -9], [12, -9], [-12, -3], [12, -3]].forEach(([x, z]) => { ltrC(c, 0.12, 0.12, 0.7, K.steel, x, 0.35, z, 10); ltrC(c, 0.22, 0.22, 0.1, K.steel, x, 0.75, z, 12); });
       const tw = ta.w / U, td = ta.d / U;
-      ltrB(c, tw - 0.1, 0.03, td - 0.1, K.gravel, 0, 0.015, 0, { shadow: false });
+      laShaftCut(ltrB(c, tw - 0.1, 0.03, td - 0.1, K.gravel, 0, 0.015, 0, { shadow: false }), 0, 0, laShaftSize().w / U, laShaftSize().d / U);
       [[0, td / 2, tw, 0], [0, -td / 2, tw, 0], [tw / 2, 0, td, 1], [-tw / 2, 0, td, 1]].forEach(([x, z, len, side]) => {
         const e = ltrInM(c, x - (side ? Math.sign(x) * 0.1 : 0), z - (side ? 0 : Math.sign(z) * 0.1), side ? Math.PI / 2 : 0);
         ltrB(e, len, 1.07, 0.02, K.glass, 0, 0.535, 0, { shadow: false });
@@ -445,8 +475,8 @@ function ltrInM(parent, x, z, ry = 0, y = 0) {
 // glass front; the cab from just in front of its door, moving with it, lit by its own lamp).
 function laBuildCoreLift(g, W, T, h, yTop, glowMat, name, towerName = 'the tower') {
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
-      const cabW = 1.6 * U, cabD = 1.4 * U, cabH = 2.3 * U, doorW = laM(0.9), doorH = 2.2 * U;
-      const cx = T.cx, cz = T.cz, sw = cabW + 0.5, sd = cabD + 0.5, sH = 6.5 - LA_CURB, wall = 0.3;
+      const cabW = LA_LIFT_CAR.w * U, cabD = LA_LIFT_CAR.d * U, cabH = 2.3 * U, doorW = laM(0.9), doorH = 2.2 * U;
+      const cx = T.cx, cz = T.cz, sw = laShaftSize().w, sd = laShaftSize().d, sH = 6.5 - LA_CURB, wall = 0.3;
       const stone = K.wallStone;
       // the shaft in the lobby (above the lobby ceiling it is inside the tower's body)
       laBox(g, wall, sH, sd + wall * 2, stone, cx - sw / 2 - wall / 2, LA_CURB + sH / 2, cz);
@@ -590,15 +620,17 @@ function laPenthouseOwned() {
       const api = globalThis.keloLongTermApi;
       try { const lt = api && api.loadLongTerm(typeof window !== 'undefined' ? window.localStorage : null); return Boolean(lt && lt.laLoftUnlocked); } catch (e) { return false; }
     }
-function laBuildPenthouse(g, W, tb, h) {
+function* laBuildPenthouse(g, W, tb, h) {
       if (!tb) return;
       const M = laMaterials(), U = LA_U, K = ltrKit(W);
       const roofY = h + 1.2, floorY = roofY + 0.3, roomH = laM(3.2);
+      yield;
       // the whole top floor, glass all round; the core rises through the middle of it
       const x0 = tb.x0 + 1, x1 = tb.x1 - 1, len = x1 - x0, half = len / 2, D = (tb.z1 - 1) - (tb.z0 + 1);
       const zS = tb.z1 - 1, Hm = half / U, Dm = D / U;
       const lift = laBuildCoreLift(g, W, tb, h, floorY, null, 'la-penthouse-lift', 'Tower B');
       lift.shotSpot = [40, 110];   // (main: where the establishing shot of Tower B is taken from)
+      yield;
       // the room's frame, like a shop's: origin in the middle of the south glass, local -z into the room (north)
       const frame = new THREE.Group();
       frame.name = 'la-penthouse';
@@ -608,8 +640,10 @@ function laBuildPenthouse(g, W, tb, h) {
       const zc = coreZ / U, zf = (lift.frontZ - zS) / U;         // in metres: the shaft's middle, the core's front
       const lh = lift.core.liftHalf, stW = lift.core.stairW, stD = lift.core.stairD;
       const shell = new THREE.Group(), s = ltrIn(shell, 0, 0);
-      ltrB(s, 2 * Hm, 0.3, Dm, K.concrete, 0, -0.15, -Dm / 2);
-      ltrB(s, 2 * Hm - 0.25, 0.02, Dm - 0.25, K.floor, 0, 0.01, -Dm / 2, { shadow: false });
+      const hole = m => laShaftCut(m, 0, zc, laShaftSize().w / U, laShaftSize().d / U);
+      hole(ltrB(s, 2 * Hm, 0.3, Dm, K.concrete, 0, -0.15, -Dm / 2));
+      hole(ltrB(s, 2 * Hm - 0.25, 0.02, Dm - 0.25, K.floor, 0, 0.01, -Dm / 2, { shadow: false }));
+      yield;
       // glass on all four sides in steel frames: posts about every 2.5 m, a head and a sill channel
       ltrB(s, 2 * Hm, 3.2, 0.03, K.glass, 0, 1.6, 0, { shadow: false });
       ltrB(s, 2 * Hm, 3.2, 0.03, K.glass, 0, 1.6, -Dm, { shadow: false });
@@ -618,6 +652,7 @@ function laBuildPenthouse(g, W, tb, h) {
       for (let k = 0; k <= nx; k++) [0, -Dm].forEach(z => ltrB(s, 0.1, 3.2, 0.12, K.frame, -Hm + k * 2 * Hm / nx, 1.6, z));
       for (let k = 1; k < nz; k++) [-Hm, Hm].forEach(x => ltrB(s, 0.12, 3.2, 0.1, K.frame, x, 1.6, -k * Dm / nz));
       [0.05, 3.15].forEach(y => { [0, -Dm].forEach(z => ltrB(s, 2 * Hm + 0.1, 0.1, 0.14, K.frame, 0, y, z)); [-Hm, Hm].forEach(x => ltrB(s, 0.14, 0.1, Dm, K.frame, x, y, -Dm / 2)); });
+      yield;
       // the lift's shaft (stone, its door in the front) and the fire stair beside it, rising to the roof
       const st = sh.w / U, sdp = sh.d / U, t = 0.19;
       ltrB(s, t, 3.2, sdp, K.wallStone, -st / 2 + t / 2, 1.6, zc);
@@ -629,6 +664,7 @@ function laBuildPenthouse(g, W, tb, h) {
       [-1, 1].forEach(k => ltrB(s, 0.06, dH, t + 0.04, K.steel, k * dW / 2, dH / 2, zf - t / 2));
       ltrB(s, 0.3, 0.12, 0.04, K.black, 0, dH + 0.18, zf + 0.02); ltrB(s, 0.26, 0.08, 0.01, K.screen, 0, dH + 0.18, zf + 0.045, { shadow: false });
       ltrStairCore(W, ltrInM(s, lh + stW / 2, zf), K, 3.2, stW, stD, { noSide: -1 });
+      yield;
       // the plaster walls of the private rooms (doors 0.9 m, standing open): along the bedroom and bathroom
       // fronts, between them, and between the bathroom and the study; the kitchen wall west of the core
       const zW = zf - stD - 0.32, bathX0 = -3.5, bedX0 = 1.5;
@@ -640,6 +676,7 @@ function laBuildPenthouse(g, W, tb, h) {
       ltrB(s, 5.0 - 0.12, 2.0, 0.02, K.frosted, (bathX0 + bedX0) / 2, 1.0, -Dm + 0.06, { shadow: false });                         // frosted film on its glass
       laMergeStatic(shell);
       frame.add(shell);
+      yield;
       // the roof (hides while he is in): the slab, a plaster ceiling with downlights; on top the crown: a parapet,
       // the lift's overrun, the stair's bulkhead with its roof door and lamp, the plant, vents, the spire and beacon
       const roof = new THREE.Group(), r = ltrIn(roof, 0, 0);
@@ -668,8 +705,10 @@ function laBuildPenthouse(g, W, tb, h) {
       frame.add(roof);
       W.roofs = W.roofs || [];
       W.roofs.push({ group: frame, roof, D, H: floorY + roomH });
+      yield;
       // the rooms (merged, shown when near)
       const room = laInteriorGroup(frame, 0), m = ltrIn(room, 0, 0);
+      yield;
       // living room (south-west): a 2.6 m sofa facing the sea (west), two armchairs, a coffee table, a rug, lamps
       const sofa = { x: -4.0, z: -3.6 };
       ltrRug(ltrInM(m, -5.6, sofa.z), K, 4.4, 3.4);
@@ -680,21 +719,25 @@ function laBuildPenthouse(g, W, tb, h) {
       ltrSideTable(ltrInM(m, -4.0, -5.3), K);
       ltrFloorLamp(ltrInM(m, -3.85, -1.85), K);
       [[-Hm + 0.6, -0.7], [-Hm + 0.6, -7.6], [Hm - 0.6, -0.7], [Hm - 0.6, -7.2], [Hm - 0.6, zW + 0.6]].forEach(([x, z]) => ltrPlant(ltrInM(m, x, z), K, 1.7));
+      yield;
       // the reading corner (south-east): two armchairs facing out, a side table, a lamp, a rug
       ltrRug(ltrInM(m, 5.4, -2.9), K, 3.0, 2.2, K.rugDark, K.rug);
       [4.6, 6.2].forEach(x => ltrArmchair(ltrInM(m, x, -2.6, 0), K, K.fabricRust));
       ltrSideTable(ltrInM(m, 5.4, -2.6), K, 0.5);
       ltrFloorLamp(ltrInM(m, 3.7, -2.7), K);
+      yield;
       // the kitchen along its wall west of the core, the island and its stools, pendants over it
       const kitZ = (kz0 + kz1) / 2;
       ltrKitchen(ltrInM(m, -lh - 0.13 - 0.3, kitZ, -Math.PI / 2), K, Math.min(5.2, kz0 - kz1 - 0.2));
       const islandX = -lh - 0.43 - 1.45 - 0.48;      // (a 1.1 m aisle between the run and the island)
       ltrIsland(ltrInM(m, islandX, kitZ, -Math.PI / 2), K, 2.6);
       [-0.9, 0, 0.9].forEach(dz => ltrPendant(m, K, islandX + 0.1, kitZ + dz, 3.2, 1.05));
+      yield;
       // dining (east of the stair): a table for six under two pendants
       const din = { x: 6.9, z: (zf + zW) / 2 + 0.3 };
       ltrDining(ltrInM(m, din.x, din.z, Math.PI / 2), K, 2.2);
       [-0.6, 0.6].forEach(dz => ltrPendant(m, K, din.x, din.z + dz, 3.2, 1.0));
+      yield;
       // the bedroom (north-east): a king bed, its head on the bathroom wall facing east, nightstands, a bench,
       // a wardrobe on the front wall, an armchair by the glass, a rug
       const bedZ = (zW - Dm) / 2, bedX = bedX0 + 0.06 + 0.14 + 2.03 / 2;
@@ -704,6 +747,7 @@ function laBuildPenthouse(g, W, tb, h) {
       ltrWardrobe(ltrInM(m, 7.6, zW - 0.06 - 0.31, Math.PI), K, 3.0);
       ltrArmchair(ltrInM(m, Hm - 1.0, -Dm + 1.2, Math.PI * 0.85), K, K.fabricLight, K.fabricBlue);
       ltrFloorLamp(ltrInM(m, Hm - 0.4, -Dm + 0.5), K);
+      yield;
       // the bathroom: the vanity on the bedroom wall, the toilet, a walk-in shower, a freestanding tub at the
       // frosted glass, a towel rail
       ltrVanity(ltrInM(m, bedX0 - 0.06 - 0.27, zW - 2.2, -Math.PI / 2), K, 2.0);
@@ -711,17 +755,21 @@ function laBuildPenthouse(g, W, tb, h) {
       ltrShower(ltrInM(m, bathX0 + 0.06 + 0.72, -Dm + 0.7), K, 1.4, 1.2);
       ltrTub(ltrInM(m, -0.4, -Dm + 1.0), K);
       ltrTowelRail(m, K, bathX0 + 0.08, zW - 3.6, Math.PI / 2);
+      yield;
       // the study (north-west, open to the living room): a desk facing the glass, a bookcase on the bathroom
       // wall, a leather reading chair and its lamp
       ltrDesk(ltrInM(m, (bathX0 - Hm) / 2, -Dm + 1.0), K);
       ltrBookcase(ltrInM(m, bathX0 - 0.06 - 0.2, (zW - Dm) / 2, -Math.PI / 2), K, 3.2, 2.4);
       ltrArmchair(ltrInM(m, -Hm + 1.2, zW - 1.2, Math.PI * 0.7), K, K.leather, K.leather);
       ltrFloorLamp(ltrInM(m, -Hm + 0.5, zW - 0.4), K);
+      yield;
       // the room's own light after dark (and the lamps' glow), visible from the street
       ltrRoomLight(W, frame, -2.5 * U, 2.9 * U, -6 * U, 34, 18 * U);
+      yield;
       // the lamps and ceiling light lines once it is his (they show from the street at night)
       const lampMat = new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd9a0, emissiveIntensity: 0, roughness: 0.6 });
       [-Dm * 0.2, -Dm * 0.8].forEach(z => ltrB(r, 2 * Hm - 2, 0.03, 0.18, lampMat, 0, 3.17, z, { shadow: false }));
+      yield;
       // for sale: a sign over the lobby entrance and a banner on the penthouse's south glass; his name once his
       const sale = laPolSignNight(W, 'PENTHOUSE · FOR SALE', laM(2.4), laM(0.45), { bg: '#b91c1c', fg: '#ffffff', on: 0.8, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
       sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, tb.z1 + 0.2); W.group.add(sale);
@@ -729,11 +777,13 @@ function laBuildPenthouse(g, W, tb, h) {
       banner.position.set(laM(6), roomH * 0.55, 0.08); frame.add(banner);
       const plate = laPolSignNight(W, 'PENTHOUSE · KELO-1', laM(2.4), laM(0.45), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
       plate.position.copy(sale.position); W.group.add(plate);
+      yield;
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
         out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 },   // (at the espresso machine, the middle of the run)
         living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 }
       };
+      yield;
       // (the room's light in front of the lift door, not in the middle of the floor plate, which is the core)
       const ph = { id: 'penthouse', name: 'the Tower B Penthouse', g: frame, H: floorY + roomH, camH: 11, camOut: 10, cutIn: true, viewBox: laViewBox(x0, x1, tb.z0 + 1, zS, floorY, floorY + roomH), lightAt: { x: 0, z: laM(zf + 2.5), y: floorY + roomH - 0.8 },
         sofa: { x: laM(sofa.x), z: laM(sofa.z) }, bed: { x: laM(bedX), z: laM(bedZ) }, half, D, coreZ, coreFront: laM(zf + 1.2), lift, signs: { sale, banner, plate }, lampMat, spots };
@@ -793,8 +843,7 @@ async function laPenthouseDown(ph) {
 async function laSitFor(seat, ms, key = null) {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y;
       const sy = seat.y - (KELO_LEG_Y - KELO_THIGH_R), sx = seat.x + LA_ORIGIN.x, sz = seat.z + LA_ORIGIN.z;
-      indoorTrip.pose = () => keloAction('sit');
-      await laTween(700, k => { indoorTrip.pos.x = x0 + (sx - x0) * k; indoorTrip.pos.z = z0 + (sz - z0) * k; indoorTrip.pos.y = y0 + (sy - y0) * k; });
+      await laTakeSeat({ x: sx, y: sy, z: sz });
       const L = key && typeof laState === 'function' ? laState() : null;
       const prev = L && L.sit && L.sit.key === key ? Math.max(0, Number(L.sit.doneMs) || 0) : 0;
       if (L) L.sit = { key, doneMs: prev };
@@ -806,8 +855,7 @@ async function laSitFor(seat, ms, key = null) {
         if (L && L.sit) { L.sit.doneMs += d; if (typeof savePersistentBrainState === 'function') savePersistentBrainState(); }
       }
       if (L) L.sit = null;
-      indoorTrip.pose = null;
-      await laTween(600, k => { indoorTrip.pos.x = sx + (x0 - sx) * k; indoorTrip.pos.z = sz + (z0 - sz) * k; indoorTrip.pos.y = sy + (y0 - sy) * k; });
+      await laLeaveSeat({ x: x0, y: y0, z: z0 });
     }
 
 // A visit to his penthouse (only once it is his): the tower from the street, in through the lobby to the
@@ -913,11 +961,14 @@ async function laSkyLiftRide(L, up) {
       const ya = up ? L.y0 : L.y1, yb = up ? L.y1 : L.y0;
       await laLiftDoors(L, false, up ? 'lobby' : 'top');
       const P = laLiftProfile(Math.abs(yb - ya) / LA_U);
-      await laTween(P.T * 1000, k => {
+      if (laTrip.abort) throw new Error('aborted');
+      // (js/basements.js tripRide: the car and he move in the frame that draws them; he was a frame behind it, 10 cm at full speed)
+      await tripRide(P.T * 1000, (e, k) => {
         const m = laLiftAt(P, k * P.T), y = ya + Math.sign(yb - ya) * m * LA_U;
         L.cab.position.y = y;
         indoorTrip.pos.y = y;
       });
+      if (laTrip.abort) throw new Error('aborted');
       await laLiftDoors(L, true, up ? 'top' : 'lobby');
     }
 
@@ -954,12 +1005,12 @@ async function laVisitSkyLounge(W) {
         await laWait(4200);
         indoorTrip.pose = null;
         // a sit in the lounge chair at the west end, facing the view
-        await laWalkLocal([P(bino, -6.6), P(seat.x + 0.75, -6.6), P(seat.x + 0.75, seat.z)], 1.2);
+        await laWalkLocal([P(bino, -6.6), P(seat.x + 0.75, -6.6), P(seat.x + 0.75, seat.z - 0.65), P(seat.x, seat.z - 0.65)], 1.2);   // (on and off it from the front: from beside it he went through its arm)
         laFace(0);
         state.moodTitle = 'Taking in the view from the Sky Lounge';
         const sp = P(seat.x, seat.z);
         await laSitFor({ x: sp.x, z: sp.z, y: R.g.position.y + laM(0.46) }, Math.max(6000, (typeof laJobLeft === 'function' ? laJobLeft('la.skylounge', t0) : 0) / (LA_TIME_SCALE || 1) - 40000), 'la.skylounge');
-        await laWalkLocal([P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
+        await laWalkLocal([P(seat.x + 0.75, seat.z - 0.65), P(seat.x + 0.75, -6.6), P(1.8, -5.2), P(0, S.exitIn.z)], 1.2);
         laShowRoomOf(R, false);
         await laWalkLocal([L.roofIn, at(L.x, L.z, L.y1)], 1.2);
         laFace(0);
@@ -1006,7 +1057,7 @@ function laBuildBank(g, W, L, front) {
     }
 
 // The cafe: warm glass corners, a patio with umbrellas and tables (he has a coffee there)
-function laBuildCafe(W) {
+function* laBuildCafe(W) {
       const M = laMaterials(), L = laLot('cafe'), g = new THREE.Group();
       g.name = 'la-cafe';
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.7 }), cream = new THREE.MeshStandardMaterial({ color: 0xf3e3c3, roughness: 0.8 });
@@ -1021,6 +1072,7 @@ function laBuildCafe(W) {
       const sg = laPolSignNight(W, 'CAFÉ SOLANA', 6, 0.9, { bg: '#3b2414', fg: '#fde68a', family: 'Georgia, serif', on: 1.3, day: 0.1 }); sg.position.set(L.x0 + 5.8, h - 0.9, L.cz); sg.rotation.y = -Math.PI / 2; g.add(sg);
       [-L.d / 2 + 2.5, L.d / 2 - 2.5].forEach(dz => laPolSconce(W, g, L.x0 + 5.85, 3.2, L.cz + dz, -Math.PI / 2));
       laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
+      yield;
       // the patio on its west side
       const tables = [];
       for (let i = 0; i < 4; i++) {
@@ -1093,7 +1145,7 @@ function laBuildStationSurrounds(W) {
     }
 
 // --- Oceanfront park (L-101) ------------------------------------------------------------------------------------
-function laBuildPark(W) {
+function* laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
@@ -1104,14 +1156,18 @@ function laBuildPark(W) {
       }
       turf.userData.laTile = 6; path.userData.laTile = 4;
       if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
+      yield;
       // meandering paths (gentle curves as short straight pieces)
       const curve = (pts, w = 3.2) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, z]) => new THREE.Vector3(L.x0 + x, 0.16, L.z0 + z))); const P = c.getSpacedPoints(40); for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], l = Math.hypot(b.x - a.x, b.z - a.z) + 0.2; laBox(g, l, 0.04, w, path, (a.x + b.x) / 2, 0.16, (a.z + b.z) / 2, { ry: Math.atan2(-(b.z - a.z), b.x - a.x), shadow: false }); } };
       curve([[4, 8], [38, 26], [86, 18], [134, 34], [182, 14], [212, 8]]);
       curve([[14, 92], [44, 64], [72, 52], [114, 68], [156, 56], [186, 82], [210, 92]]);
+      yield;
       // (the link between them swings round the east side of the fountain, clear of its basin)
       curve([[86, 18], [90, 30], [91.5, 42], [88, 49], [80, 51], [72, 52]], 2.6);
+      yield;
       // running tiered stone fountain at the heart of the park lawn
       laMakeRunningFountain(W, g, L.x0 + 84, L.z0 + 42, 4.6, { tier: true });
+      yield;
       // the playground (west): soft sand surface, a climbing frame, slide, swings
       laBox(g, 34, 0.05, 26, sandP, L.x0 + 22, 0.18, L.z0 + 20, { shadow: false });
       const play = [0xef4444, 0x3b82f6, 0xfacc15];
@@ -1128,10 +1184,12 @@ function laBuildPark(W) {
         return { sg, phase: idx * 1.1 };
       });
       W.ticks.push(t => { swings.forEach(s => { s.sg.rotation.x = Math.sin(t * 1.3 + s.phase) * 0.12; }); });
+      yield;
       // the performance circle with terraced seating (south-west of the lawn)
       const pc = { x: L.x0 + 84, z: L.z0 + 72 };
       laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
       for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
+      yield;
       // organic multi-cluster trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
       if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
@@ -1141,11 +1199,13 @@ function laBuildPark(W) {
       [[58, 38], [66, 46], [120, 26], [128, 34], [170, 42], [46, 84], [136, 84], [166, 58], [12, 58]].forEach(([x, z], i) => {
         laMakeOrganicTree(g, trunk, treeMat, L.x0 + x, 0.14, L.z0 + z, 0.92 + (i % 3) * 0.14, i);
       });
+      yield;
       // comfort station (north-east) with clerestory roof & sign
       laBox(g, 12, 4.2, 7, new THREE.MeshStandardMaterial({ color: 0xd6b48c, roughness: 0.8 }), L.x0 + 190, 2.1, L.z0 + 10);
       laBox(g, 12.8, 0.35, 7.8, M.canopy, L.x0 + 190, 4.35, L.z0 + 10);
       laBox(g, 6.0, 0.7, 3.5, M.concreteDark, L.x0 + 190, 4.85, L.z0 + 10);
       const csSign = laSignPlane('RESTROOMS', 3.4, 0.55, { bg: '#1e293b', fg: '#f8fafc' }); csSign.position.set(L.x0 + 190, 3.6, L.z0 + 13.55); g.add(csSign);
+      yield;
       // the food truck plaza (east, next to Pacific Motors): paved, three trucks, picnic tables
       laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
       const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
@@ -1174,6 +1234,7 @@ function laBuildPark(W) {
         });
       });
       for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0)); }
+      yield;
       // benches and lamps along the paths
       const parkLampMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.2, day: 0.1 });
       for (let i = 0; i < 6; i++) {
@@ -1199,6 +1260,7 @@ async function laCoffee(W) {
       const t0 = Date.now();   // js/jobtimes.js la.cafe.coffee: ordering to the last sip
       await laWalkLocal([{ x: C.counter.x - 2.2, z: C.counter.z, y: LA_CURB + 0.05 }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
       if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
@@ -1210,6 +1272,7 @@ async function laCoffee(W) {
       laFace(0);
       indoorTrip.pos.x = tb.x + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.3 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
+      state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(6000);
       // he sits over it for the coffee's time, a sip now and then, watching the street
@@ -1230,6 +1293,7 @@ async function laAtm(W) {
       if (!(await laGoTo('bank', W))) return;
       await laWalkLocal([{ x: B.atm.x - 0.75, z: B.atm.z, y: LA_CURB }]);
       laFace(Math.PI / 2);
+      state.moodTitle = 'Checking his balance at the bank\'s machine';
       const t0 = Date.now();   // js/jobtimes.js la.atm
       const p = new THREE.Vector3(B.atm.x + LA_ORIGIN.x, B.atm.y, B.atm.z + LA_ORIGIN.z), fn = () => ({ l: null, r: p });
       if (typeof setKeloReach === 'function') setKeloReach(fn);
@@ -1251,10 +1315,11 @@ async function laParkVisit(W) {
       laFace(Math.PI / 2);
       indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
-      state.speechBubble = 'A busker is playing. I could sit here all afternoon.';
+      state.moodTitle = 'Sitting in Oceanfront Park';
+      state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
       await laWait(7000);
       if (typeof laJobFill === 'function') await laJobFill('la.park', t0, async k => {
-        state.speechBubble = ['Another song.', 'Clapping along.', 'The sun on the terraces.', ''][k % 4];
+        state.speechBubble = ['The palms are moving in the wind.', 'I can hear the city from here.', 'The sun on the terraces.', ''][k % 4];
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;
@@ -1303,7 +1368,7 @@ const LA_OFFICE_JOBS = [
   }
 ];
 
-function laBuildOfficeTower(W) {
+function* laBuildOfficeTower(W) {
       const M = laMaterials(), L = laLot('officeTower');
       const stone = new THREE.MeshStandardMaterial({ color: 0xcfc8bb, roughness: 0.78 });
       const deskMat = new THREE.MeshStandardMaterial({ color: 0x8a5a3c, roughness: 0.65 });
@@ -1315,6 +1380,7 @@ function laBuildOfficeTower(W) {
         inner: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 })
       });
       const g = sh.g, F = sh.F, H = sh.H, Wd = sh.Wd, D = sh.D;
+      yield;
       // Front glass entrance facing the downtown plaza (north)
       const front = new THREE.Group();
       laFrontWall(front, Wd, H, [
@@ -1343,9 +1409,11 @@ function laBuildOfficeTower(W) {
 
       // Ground-floor interior: Reception, 3 dual-monitor workstations, conference table, elevator bay
       const inner = laInteriorGroup(g, F);
+      yield;
       // Reception desk (east of entrance)
       laCounter(inner, 6.0, -3.5, 3.6, 0.9, 0, deskMat, M.white, 1.18);   // worktop 0.9 m over the floor (inner sits at it)
       laBox(inner, 0.8, 0.5, 0.06, scrMat, 6.0, 1.35, -3.5);
+      yield;
       // Elevator bay on back wall
       [-2.2, 2.2].forEach(ex => {
         laBox(inner, 2.4, 3.6, 0.14, M.steel, ex, 1.8, -D + 0.42);
@@ -1353,6 +1421,7 @@ function laBuildOfficeTower(W) {
       });
       const desks = [];
       const DK = 0.22;   // desks and the table raised to a real 0.74 m top (1.18 units; they were 0.60 m)
+      yield;
       // 3 Workstation desks on west side
       [-4.8, -8.8, -12.8].forEach((dz, i) => {
         const dx = -Wd / 2 + 4.8;
@@ -1365,8 +1434,9 @@ function laBuildOfficeTower(W) {
         laBox(inner, 0.68, 0.1, 0.68, chairMat, dx, 0.62, dz + 0.95);
         laBox(inner, 0.68, 0.85, 0.1, chairMat, dx, 1.05, dz + 1.25);
         laCyl(inner, 0.06, 0.08, 0.55, M.steel, dx, 0.3, dz + 0.95, 8);
-        desks.push({ x: dx, z: dz, chairZ: dz + 0.95, approachZ: dz + 1.85, faceY: Math.PI, screenZ: dz - 0.38, kbZ: dz + 0.12, seatH: 0.67 });
+        desks.push({ x: dx, z: dz, chairZ: dz + 0.95, approachZ: dz + 1.85, side: [[dx + 0.95, dz + 1.85], [dx + 0.95, dz + 0.95]], faceY: Math.PI, screenZ: dz - 0.38, kbZ: dz + 0.12, seatH: 0.67 });
       });
+      yield;
       // Conference table on east-back side
       const cx = Wd / 2 - 5.4, cz = -10.5;
       laBox(inner, 2.2, 0.09, 4.6, deskMat, cx, 0.92 + DK, cz);
@@ -1374,7 +1444,7 @@ function laBuildOfficeTower(W) {
       laBox(inner, 0.08, 1.4, 2.4, scrMat, cx + 2.8, 2.0, cz, { shadow: false });
       laBox(inner, 0.68, 0.1, 0.68, chairMat, cx - 1.4, 0.62, cz);
       laBox(inner, 0.68, 0.85, 0.1, chairMat, cx - 1.7, 1.05, cz);
-      desks.push({ x: cx - 1.4, z: cz, chairZ: cz, approachX: cx - 2.3, approachZ: cz, faceY: Math.PI / 2, screenX: cx + 2.8, screenZ: cz, kbX: cx - 0.6, kbZ: cz, seatH: 0.67 });
+      desks.push({ x: cx - 1.4, z: cz, chairZ: cz, approachX: cx - 2.3, approachZ: cz, side: [[cx - 2.3, cz + 0.95], [cx - 1.45, cz + 0.95]], faceY: Math.PI / 2, screenX: cx + 2.8, screenZ: cz, kbX: cx - 0.6, kbZ: cz, seatH: 0.67 });
 
       laMergeStatic(g);
       W.group.add(g);
@@ -1400,13 +1470,10 @@ async function laOfficeShift(W) {
       try {
         const appX = d.approachX !== undefined ? d.approachX : d.x;
         const appZ = d.approachZ !== undefined ? d.approachZ : d.z;
-        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.2), S(appX, -2.2), S(appX, appZ)]);
-        const seat = S(d.x, d.chairZ);
-        indoorTrip.pos.x = seat.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = seat.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = LA_CURB + 0.05 + d.seatH - (KELO_LEG_Y - KELO_THIGH_R);
+        await laWalkLocal([S(0, 1.8, LA_CURB), S(0, -2.2), S(appX, -2.2), S(appX, appZ), ...d.side.map(q => S(...q))]);   // (on and off the chair from beside it: from behind he went through its back)
+        const seat = S(d.x, d.chairZ), stood = { ...indoorTrip.pos };
         laFace(laShopYaw(O, d.faceY));
-        indoorTrip.pose = () => keloAction('sit');
+        await laTakeSeat({ x: seat.x + LA_ORIGIN.x, y: LA_CURB + 0.05 + d.seatH - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z + LA_ORIGIN.z });
         const kbLoc = laShopToLocal(O, d.kbX !== undefined ? d.kbX : d.x, d.kbZ !== undefined ? d.kbZ : d.z);
         const scrLoc = laShopToLocal(O, d.screenX !== undefined ? d.screenX : d.x, d.screenZ !== undefined ? d.screenZ : d.z);
         const kbV = new THREE.Vector3(kbLoc.x + LA_ORIGIN.x, LA_CURB + 0.98 + 0.22, kbLoc.z + LA_ORIGIN.z);   // (the keyboard on the 0.74 m desk)
@@ -1432,12 +1499,8 @@ async function laOfficeShift(W) {
         if (!interrupted()) L0.shift = null;
         if (typeof clearKeloReach === 'function') clearKeloReach(reach);
         if (typeof clearKeloFocus === 'function') clearKeloFocus();
-        indoorTrip.pose = null;
-        const stand = S(appX, appZ);
-        indoorTrip.pos.x = stand.x + LA_ORIGIN.x;
-        indoorTrip.pos.z = stand.z + LA_ORIGIN.z;
-        indoorTrip.pos.y = LA_CURB + 0.05;
-        const exit = [S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
+        await laLeaveSeat(stood);
+        const exit = [S(...d.side[0]), S(appX, appZ), S(appX, -2.2), S(0, -2.2), S(0, 1.8, LA_CURB)];
         if (interrupted()) {
           await laWalkLocal(exit);
           return false;
@@ -1468,7 +1531,7 @@ async function laOfficeShift(W) {
 LA_BUILDERS.push(function* laDowntown(W) {
       yield* laBuildDowntown(W);
       yield;
-      laBuildPark(W);
+      yield* laBuildPark(W);
       [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
         laAddActivity('city:' + place, place, w, fn);
       });

@@ -49,7 +49,7 @@ function farmHaulAt(P, s, out) {
 function farmHaulEnsure3D() {
       if (farmHaulV.truck || typeof farmGroup === 'undefined' || !farmGroup || typeof farmHaulTruckModel !== 'function') return Boolean(farmHaulV.truck);
       farmHaulV.truck = farmHaulTruckModel(); farmHaulV.trailer = farmHaulTrailerModel();
-      [farmHaulV.truck, farmHaulV.trailer].forEach(m => { m.visible = false; m.userData.haulRig = true; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
+      [farmHaulV.truck, farmHaulV.trailer].forEach((m, i) => { m.visible = false; m.userData.haulRig = true; m.userData.vehicleId = FARM_HAUL_IDS[i]; m.userData.vsVehicle = m.userData.solidMover = true; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(o); }); farmGroup.add(m); });
       return true;
     }
 // Where the rig is: the truck at s along the leg; the trailer's hitch 4.4 m behind the truck's front and its
@@ -64,10 +64,67 @@ function farmHaulPlace(P, s, rev) {
       const T = farmHaulPose(P, s, rev), tr = farmHaulV.truck, tl = farmHaulV.trailer;
       if (!tr) return T;
       const ht = Math.atan2(-(T.f.z - T.h.z), T.f.x - T.h.x), hl = Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x);
-      tr.position.set(T.f.x, farmHaulGroundY(T.f.x, T.f.z), T.f.z); tr.rotation.set(0, ht, 0);
-      tl.position.set(T.h.x, farmHaulGroundY(T.h.x, T.h.z), T.h.z); tl.rotation.set(0, hl, 0);
+      // (each stands on its wheels: the truck on its front axle and the rear one under the hitch, the trailer on the hitch and its own
+      // axles; laid from nose to tail it went into the top of the farm's ramp)
+      const D = FARM_HAUL_DIM, U = FARM_U, on = (a, b, k) => farmHaulGroundY(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k);
+      const yh = farmHaulGroundY(T.h.x, T.h.z), up = Math.atan2(on(T.f, T.h, D.axle / D.hitch) - yh, (D.hitch - D.axle) * U), back = D.neckL + D.trailerAxle, ut = Math.atan2(yh - on(T.h, T.r, back / (D.neckL + D.trailerL)), back * U);
+      tr.rotation.order = tl.rotation.order = 'YZX';
+      tr.position.set(T.f.x, yh + Math.tan(up) * D.hitch * U, T.f.z); tr.rotation.set(0, ht, up);
+      tl.position.set(T.h.x, yh, T.h.z); tl.rotation.set(0, hl, ut);
       tr.visible = true; tl.visible = true;
       return T;
+    }
+// --- Nothing goes through it, it goes through nothing ---------------------------------------------------------
+// Its real body (js/vehiclesolid.js) on its way: vehicles and people ahead are waited for, a little short of them; the way itself was
+// measured clear of what stands along it (both sites; but the farm gate, which is opened for it). It is solid to all the others.
+const FARM_HAUL_IDS = ['haul-truck', 'haul-trailer'], FARM_HAUL_SHORT = 3, FARM_HAUL_LOOK = 9;
+const farmHaulSolidOn = () => typeof vsBoxes === 'function' && typeof vsReady === 'function' && vsReady() && Boolean(farmHaulV.truck) && farmHaulMeasured();
+// (measured as it is drawn: hidden, before it comes, it has no body to vsBoxes)
+function farmHaulMeasured() {
+      [farmHaulV.truck, farmHaulV.trailer].forEach((m, i) => {
+        if (vsBoxes(FARM_HAUL_IDS[i], m).out.length) return;
+        const was = m.visible; m.visible = true; delete vsShapes[FARM_HAUL_IDS[i]]; vsBoxes(FARM_HAUL_IDS[i], m); m.visible = was;
+      });
+      return true;
+    }
+function farmHaulBody(P, s, rev) {
+      const T = farmHaulPose(P, s, rev), at = (id, m, x, z, a) => vsPlace(vsBoxes(id, m).out, x, farmHaulGroundY(x, z), z, a);
+      return at('haul-truck', farmHaulV.truck, T.f.x, T.f.z, Math.atan2(-(T.f.z - T.h.z), T.f.x - T.h.x)).concat(at('haul-trailer', farmHaulV.trailer, T.h.x, T.h.z, Math.atan2(-(T.h.z - T.r.z), T.h.x - T.r.x)));
+    }
+// How far on it may go before it meets something, at most `look`: { free, by }
+function farmHaulFree(P, s, rev, look = FARM_HAUL_LOOK) {
+      const T = farmHaulPose(P, s, rev), cx = (T.f.x + T.r.x) / 2, cz = (T.f.z + T.r.z) / 2, r = FARM_HAUL_DIM.rigL * FARM_U / 2 + look + 1, near = [];
+      vsVehiclesNear(cx, cz, r, new Set(FARM_HAUL_IDS), near); vsPeopleNear(cx, cz, r, near);
+      if (!near.length) return { free: look, by: null };
+      const was = vsTouches(farmHaulBody(P, s, rev), near, 0.15);
+      for (let d = 1; d <= look; d++) for (const [w, q] of vsTouches(farmHaulBody(P, s + d, rev), near, 0.15)) if (q > (was.get(w) || 0) + 1e-5) return { free: d - 1, by: w };   // (out of what it stands in it may go)
+      return { free: look, by: null };
+    }
+// The rigs that are there now (the one on its way, one left out on the road), for the last check and the planners of the others
+function farmHaulRigs() {
+      const out = [], R = farmHaulV.run, add = (o, going) => { [o.truck, o.trailer].forEach((m, i) => { if (m && m.visible && m.parent) out.push({ id: FARM_HAUL_IDS[i], name: 'the livestock hauler', m, going }); }); };
+      add(farmHaulV, Boolean(R && !R.waiting && !R.held)); if (farmHaulV.parked) add(farmHaulV.parked, false);
+      return out;
+    }
+// (told to the others at the end of js/scriptmoves.js, which is loaded after them)
+// Vehicles that stand in its way (or that he is driving there), over the whole of its way in, back and out again
+function farmHaulInWay(ways) {
+      const found = new Set(), all = []; if (!farmHaulSolidOn()) return [];
+      vsVehiclesNear(0, 0, 1e6, new Set(FARM_HAUL_IDS), all);
+      // (one measured while it was not drawn has no body yet: by the room it takes where it is parked. Without this the first such vehicle, anywhere, called the hauler off for good)
+      for (const w of all) if (!w.boxes.length) { const v = state.vehicles.find(o => o.id === w.id); if (v) { const y = farmHaulGroundY(v.x, v.z); w.boxes = [{ ...parkRoomBox(parkRoomOf(v.kind), v.x, v.z, v.rotY || 0), y0: y, y1: y + 3 }]; } }
+      for (const [P, rev, s0 = 0] of ways) for (let s = s0, L = farmHaulLen(P); s <= L; s += 1.5) {
+        const T = farmHaulPose(P, s, rev), near = all.filter(w => w.boxes.length && !found.has(w.id) && Math.hypot(w.boxes[0].x - T.h.x, w.boxes[0].z - T.h.z) < 45);
+        if (near.length) for (const w of vsTouches(farmHaulBody(P, s, rev), near, 0.4).keys()) found.add(w.id);
+      }
+      return [...found];
+    }
+// Before the hauler is let in he drives what he left in its way off to the side. False when one cannot be moved: it comes another time
+async function farmHaulClearWay(ways) {
+      if (typeof smMakeWay !== 'function') return true;
+      // (any way round it ends up standing: clear of the hauler's way by its own length)
+      const clear = (x, z, r) => ways.every(([P, , s0 = 0]) => { const q = { x: 0, z: 0 }; for (let s = s0, L = farmHaulLen(P); s <= L; s += 2) { farmHaulAt(P, s, q); if (Math.hypot(q.x - x, q.z - z) < r + 2.4) return false; } return true; });
+      return smMakeWay(() => farmHaulInWay(ways), clear, 'the hauler', typeof farmGo === 'function' ? farmGo : null);
     }
 // Nobody watching (no pop-in). The farm's things are drawn when the camera is within 420 units of the site box
 // grown by 60 (js/farm.js farmVisibilityFrame): past that nothing of the farm shows, so nothing can pop. Within it,
@@ -150,15 +207,23 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       farmHaulPlace(P, s0, rev);
       // (brought in from back along the road: drawn there, out of view, before it moves)
       if (s0 > 0) await farmHaulDrawnFrame();
-      let last = performance.now();
+      const ran = keloClock();
+      let last = 0;
       let stopped = false;
       while (r.s < L && !stopped) {
         if (stopAt && stopAt(r.s)) break;
         await farmHaulNext();
         if (farmHaulV.run !== r) return false;
-        const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
+        const at = ran(), dt = Math.min(5, (at - last) / 1000) * farmFastK(); last = at;
         const left = L - r.s, v = mps * U * (stopAt ? 1 : Math.max(0.25, Math.min(1, left / (6 * U))));
         let ns = Math.min(L, r.s + v * dt);
+        // (something ahead: slower, and to a stand a little short of it, until it is gone)
+        if (farmHaulSolidOn()) {
+          const F = farmHaulFree(P, r.s, rev), room = F.by ? Math.max(0, F.free - FARM_HAUL_SHORT) : Infinity;
+          if (F.by) ns = Math.min(ns, r.s + Math.min(room, Math.sqrt(2 * 2.5 * U * room) * dt));
+          if (F.by && ns - r.s < 0.02) { ns = r.s; if (!r.held) { r.held = performance.now(); drvNote('hauler-waits', { by: F.by.name, at: [+farmHaulTmp.f.x.toFixed(1), +farmHaulTmp.f.z.toFixed(1)] }); } } else r.held = 0;
+          if (r.held && performance.now() - r.held > FARM_HAUL_WAIT.held) { farmHaulV.lastS = r.s; farmHaulV.run = null; return false; }
+        }
         if (sG != null && r.s <= sStop + 0.01 && ns > sStop && !farmGateOpen()) { ns = Math.max(r.s, sStop); r.waiting = true; } else r.waiting = false;
         // (with a stop test, checked every 2 units along the way, so it stops at the first spot that passes it)
         if (stopAt) { for (let q = r.s + 2; q < ns; q += 2) if (stopAt(q)) { r.s = q; stopped = true; break; } }
@@ -171,6 +236,19 @@ async function farmHaulDrive(P, rev, mps, s0 = 0, stopAt = null) {
       farmHaulV.run = null;
       return true;
     }
+// Where he stands while the rig comes through the gate at sG along P: at the latch, or as little further in or along the fence as it takes
+// for the whole rig to pass clear of him. Null: nowhere (he stays where he is)
+function farmHaulAside(P, sG) {
+      const L = farmHaulLen(P), poses = [], u = FARM_U, at = farmGateLatch('in'), far = 1.3 * u + 1.2;
+      for (let s = Math.max(0, sG - 25); s <= Math.min(L, sG + 45); s++) { const T = farmHaulPose(P, s, false); poses.push([T.f, T.h, T.r].map(q => ({ x: q.x, z: q.z }))); }
+      const off = (p, a, b) => { const x = b.x - a.x, z = b.z - a.z, k = Math.max(0, Math.min(1, ((p.x - a.x) * x + (p.z - a.z) * z) / (x * x + z * z || 1))); return Math.hypot(p.x - a.x - x * k, p.z - a.z - z * k); };
+      const clear = p => poses.every(([f, h, r]) => off(p, f, h) >= far && off(p, h, r) >= far);
+      if (clear(at)) return at;
+      const along = -(FARM_GATE_HALF_W / u - 0.3);
+      // (first further in along the lane: at the west farm the next fence runs 1.3 beside the latch, and one spot further along he stood across it)
+      for (let k = 0; k <= 12; k++) for (const a of k ? [1.8, 3, 4.5] : [3, 4.5, 6, 8, 10]) { const p = farmGateSpot(a, along - k); if (clear(p) && !(typeof pointBlocked === 'function' && pointBlocked(p.x, p.z, p)) && Math.abs(farmHaulGroundY(p.x, p.z) - farmHaulGroundY(at.x, at.z)) < 0.8 * u) return p; }
+      return null;
+    }
 // Kelo is there to receive it: he walks to the gate, opens it for the rig, and once the trailer is through
 // shuts it again (unless someone else is still going through). sNow: how far along P the truck is now.
 async function farmGateHaul(P, sNow, done) {
@@ -180,14 +258,17 @@ async function farmGateHaul(P, sNow, done) {
       R.holders.add('hauler');
       try {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
-        if (!farmGateOpen()) { farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); }
-        // (until the trailer's rear is through, or the drive is over)
-        while (!done() && sNow() - rig < sG + 3 * FARM_U) await farmPause(400);
+        if (!farmGateOpen()) { const back = farmSay('Opening the gate for the hauler', '🚪', 'Chain off, swing it in, and wave him through.'); await farmGateSwing(true); back(); }
+        // (out of its way while it comes through: at the latch he stood in it at the west farm, it waited for him and left with the cattle aboard)
+        const aside = farmHaulAside(P, sG); if (aside) await farmGo(aside, 60000);
+        // (until the trailer's rear is through and clear of the leaf, which swings in after it, or the drive is over)
+        while (!done() && sNow() - rig < sG + FARM_GATE_LEAF_LEN + 1.5) await farmPause(400);
       } finally { R.holders.delete('hauler'); }
       if (!R.holders.size && !R.busy && farmGateOpen()) {
         if (!(await farmGo(farmGateLatch('in'), 240000))) return false;
-        farmSay('Shutting the gate behind the hauler', '🚪', 'Swing it to and chain it.');
+        const back = farmSay('Shutting the gate behind the hauler', '🚪', 'Swing it to and chain it.');
         await farmGateSwing(false);
+        back();
       }
       return true;
     }
@@ -195,7 +276,7 @@ async function farmGateHaul(P, sNow, done) {
 // when it doesn't (a hidden tab, the farm far off), they step here on the clock, so nothing waits and then jumps
 async function farmHaulWalk(list, ms) {
       const t0 = Date.now();
-      let last = performance.now();
+      let last = performance.now();   // (the plain clock: this steps them only while the farm is not drawn)
       while (list.some(s => s && s.path.length > s.pi) && Date.now() - t0 < ms) {
         await farmHaulNext();
         const now = performance.now(), dt = Math.min(5, (now - last) / 1000) * farmFastK(); last = now;
@@ -266,7 +347,7 @@ function farmHaulGroundY(x, z) {
       return b !== null && b > y ? b : y;
     }
 // How long it waits for the lane's start to be out of view before coming in from farther back instead (ms; tests shorten it)
-const FARM_HAUL_WAIT = { in: 180000, giveUp: 360000, leave: 600000 };
+const FARM_HAUL_WAIT = { held: 300000, in: 180000, giveUp: 360000, leave: 600000 };
 function farmHaulRoads() {
       const S = farmSite(), R = S && (S.id === 'west' && typeof laExpansionOn === 'function' && laExpansionOn() ? farmHaulWestLA() : FARM_HAUL_ROADS[S.id]);
       if (!R) return null;
@@ -377,6 +458,8 @@ async function farmHaulVisit(job) {
           }
           if (pick) { inP = pick.P; inS = pick.s; farmLog(`The hauler comes in up the road from ${pick.back} units back`); }
         }
+        // (nothing of his stands in its way, there and back again)
+        if (has3D && !(await farmHaulClearWay([[inP, false, inS], [legs.back, true], [farmHaulOutPath(legs), false]]))) { farmLog('Something stood in the hauler\'s way: it comes another time'); return false; }
         farmLog(job.load && job.load.length ? 'The livestock hauler is coming for the animals I sold' : 'The livestock hauler is on its way');
         const inRun = farmHaulDrive(inP, false, 4.2, inS), inL = farmHaulLen(inP);
         let inDone = false; inRun.then(() => { inDone = true; }, () => { inDone = true; });
@@ -386,8 +469,9 @@ async function farmHaulVisit(job) {
           await inRun;
           return false;
         }
-        if (!(await inRun)) return false;
-        await farmHaulDrive(legs.back, true, 1.2);
+        // (held up for good: it is left standing where it is and goes when nobody looks, it does not vanish)
+        if (!(await inRun)) { if (farmHaulV.truck && farmHaulV.truck.visible) farmHaulParkOut(inP, farmHaulV.lastS || 0); return false; }
+        if (!(await farmHaulDrive(legs.back, true, 1.2)) && farmHaulV.truck) { farmHaulParkOut(legs.back, farmHaulV.lastS || 0); return false; }
         if (farmHaulV.trailer) farmHaulV.trailer.userData.parked = true;
         await farmHaulGate(true);
         const T = farmHaulPose(legs.back, farmHaulLen(legs.back), true), U = FARM_U;
@@ -455,6 +539,7 @@ async function farmHaulVisit(job) {
         // (he sees it out through the gate and shuts it after it)
         let outS = 0;
         const outNow = () => { if (farmHaulV.run && farmHaulV.run.P === outP) outS = Math.max(outS, farmHaulV.run.s); else if (outS > 0 && farmHaulV.lastS != null) outS = Math.max(outS, farmHaulV.lastS); return outS; };
+        if (has3D) farmSay('Seeing the hauler out', '🚚');
         if (has3D && !(await farmGateHaul(outP, outNow, () => outDone))) farmHaulV.run = null;
         void leave;
         return gotIn;
@@ -484,6 +569,7 @@ async function farmHaulHens(n, T) {
       while (left > 0 && trips < 8) {
         const k = Math.min(10, left);
         trips++;
+        farmSay('Fetching the hens', '🐔');
         if (!(await farmGo(from, 240000)) && !(await farmGo(from, 240000))) break;
         if (typeof holdJobTool === 'function') await holdJobTool(/crate|box|basket/i, 'normal', { here: true, from: { x: T.r.x, y: getIslandGroundHeight(T.r.x, T.r.z) + 1.1, z: T.r.z } });
         farmSay('Carrying hens', '🐔', `A crate of ${k} hens out of the trailer, across the yard to the run.`);
@@ -535,6 +621,7 @@ async function farm2ShipDepartures() {
       const X = farm2State(), ids = X.departures.filter(q => q.why !== 'dead').map(q => q.id);
       if (!ids.length) return true;
       if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the livestock pen');
+      farmSay('Waiting for the hauler', '🚚', 'The hauler is coming for the animals I sold.');
       const r = await farmHaulVisit({ load: ids });
       return r ? true : { type: 'time', label: 'the hauler (coming another time)', until: Date.now() + 10 * 60000 / farmFastK() };
     }
@@ -569,6 +656,7 @@ async function farmHaulSupplies() {
         if (!(await farmDrive(truck, po))) { await farmUnboard(truck); return farmHaulLater('getting to the Post Office'); }
         farmSay('Loading farm supplies', '🚚', `At the Post Office: ${what.slice(0, 4).join(', ')}${what.length > 4 ? ` and ${what.length - 4} more` : ''} into the truck.`);
         await farmPause(jobMinutesMs(2 + keys.length));
+        farmSay('Driving the supplies to the farm', '🚚');
         const back = await farmDrive(truck, { x: shed.x, z: shed.z + shed.hd + 3 * FARM_U });
         await farmUnboard(truck);
         // (still in the truck, wherever it got to: on the books once it is at the shed)

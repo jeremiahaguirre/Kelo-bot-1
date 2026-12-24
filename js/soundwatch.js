@@ -283,7 +283,7 @@ function sndBuildings() {
         if (p) keloSoundLoop('cyc' + key, k, p.x, p.y, p.z, 0.8);
       }
       if (typeof weldRig !== 'undefined' && weldRig.built) {
-        if (weldRig.arcCore && weldRig.arcCore.visible) { const p = weldRig.arcAt; keloSoundLoop('arc', 'arc', p.x, p.y, p.z); }
+        if (weldArcLook.core && weldArcLook.core.visible) { const p = weldRig.arcAt; keloSoundLoop('arc', 'arc', p.x, p.y, p.z); }
         if (weldRig.grinding && weldRig.grindAt) { const p = weldRig.grindAt; keloSoundLoop('grind', 'grinder', p.x, p.y, p.z); }
       }
       if (typeof keloAnim !== 'undefined' && keloAnim.mode === 'weld' && typeof keloClipValue === 'function' && keloClipValue('lit', 0) > 0.5) sndAtHim('arc', 'arc');
@@ -346,10 +346,6 @@ function sndOutdoors(now) {
       if (typeof pastimeStoveGroup !== 'undefined' && pastimeStoveGroup && pastimeStoveGroup.userData.cooking) keloSoundLoop('stove', 'sizzle', PASTIME_SPOTS.stove.x, 1, PASTIME_SPOTS.stove.z);
       if (typeof pastimeFire !== 'undefined' && pastimeFire && pastimeFire.light && pastimeFire.light.intensity > 0.3) keloSoundLoop('fire', 'fire', PASTIME_SPOTS.campfire.x, gy(PASTIME_SPOTS.campfire.x, PASTIME_SPOTS.campfire.z), PASTIME_SPOTS.campfire.z);
       if (typeof ambCar !== 'undefined' && ambCar && ambCar.model && ambCar.model.visible && ambCar.wait <= 0) { const p = ambCar.model.position; keloSoundLoop('towncar', 'car', p.x, p.y + 0.5, p.z); }
-      if (typeof laTrainOnLine === 'function' && typeof railCrossings !== 'undefined' && railShown) {
-        const tr = laTrainOnLine();
-        if (tr) for (let i = 0; i < railCrossings.length; i++) { const c = railCrossings[i]; if (Math.hypot(tr.x - c.x, tr.z - c.z) < 140) keloSoundLoop('xing' + i, 'bell', c.x, gy(c.x, c.z) + 2, c.z); }
-      }
     }
 // Songbirds: the real flocks (js/wildlife.js), one bird of a flock that has settled, by day. They sing in spring and
 // early summer, most at dawn; the rest of the year they only call; seldom in rain and in a strong wind

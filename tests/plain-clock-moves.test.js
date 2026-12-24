@@ -23,6 +23,7 @@ const ALLOWED = [
   ['scene.js', 'this.oldTime', 'the scene clock: his walk, the driving and his pose each limit what a frame counts for'],
   ['followcam.js', 'W.at', 'how fast the camera goes since its last look: a measurement'],
   ['farm2view.js', 't.doneAt', 'world days'],
+  ['farm2view.js', 'farm2RunGateT', 'a frame length, at most a tenth of a second'],
   ['chores.js', 'WORLD_DAY_MS', 'world days'],
   ['solarwork.js', 'WORLD_DAY_MS', 'world days'],
   ['plants.js', '', 'the age of a batch, world time'],
@@ -35,11 +36,6 @@ const ALLOWED = [
   ['soundwatch.js', 'sndSeen.trainAt', 'the speed of the train: a measurement'],
   // still by the plain clock, for the machines that have these files open: take a line out when it is cured
   ['benchtools.js', 'performance.now()', 'FOR ITS OWNER (Workshop: tools in his hand)'],
-  ['woodtools.js', 'performance.now()', 'FOR ITS OWNER (Workshop: tools in his hand)'],
-  ['pushtools.js', 't0', 'FOR ITS OWNER (Workshop: tools in his hand)'],
-  ['weldgloves.js', 'performance.now()', 'FOR ITS OWNER (Gloves)'],
-  ['welding.js', 'Date.now()', 'FOR ITS OWNER (Gloves: the welding table)'],
-  ['heavygoods.js', 'performance.now()', 'FOR ITS OWNER (Item models: pallet and hand truck)']
 ];
 const NOW = String.raw`(?:performance\.now\(\)|Date\.now\(\)|now\(\)|\bnow\b)`;
 // (now - start) / length, and what is worked out in seconds since a start

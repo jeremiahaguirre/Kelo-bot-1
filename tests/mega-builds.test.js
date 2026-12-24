@@ -231,6 +231,17 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     const n = JSON.parse(runInCtx(ctx, `JSON.stringify([P.materials.filter(m => m.haul).length, P.materials.filter(m => !m.haul).length, bulk.length, inArms.length])`));
     assert.deepEqual([n[2], n[3]], [n[0], n[1]]);
   });
+  it('BUG-366: what he brought stands on the work spot: he walks to the nearest free place beside it, near enough to work; a free spot is his goal itself', () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => {
+      state.botPos = { x: 10, z: 0 };
+      pointBlocked = (x, z) => Math.abs(z) < 0.9 && Math.abs(x) < 5;   // (a bundle of 6 m bars, lying across it)
+      const q = megaFreeSpot({ x: 0, z: 0 }), at = { x: 0, z: 9 };
+      return { d: Math.hypot(q.x, q.z), shut: pointBlocked(q.x, q.z), most: MEGA_AT_SITE - 0.4, same: megaFreeSpot(at) === at };
+    })())`));
+    assert.ok(!r.shut && r.d <= r.most, JSON.stringify(r));
+    assert.equal(r.same, true);
+  });
   it('he does not build in the dark, asleep, or hungry: nothing is added', async () => {
     const ctx = setup();
     runInCtx(ctx, `{ const L = megaLongTerm(); L.lt.megaProgress.lighthouse = 1; L.api.saveLongTerm(L.lt, window.localStorage); }
@@ -302,9 +313,16 @@ describe('mega builds: stages in order, progress only from a built stage', () =>
     assert.equal(barrow.walks, 12 + 11 + 1);
     const fork = await run(`state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }];
       theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true;
-      driveVehicle = async (v, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
-    assert.equal(fork.drives, 2, 'one pallet: to the Storehouse and out to the site');
+      driveVehicle = async () => true; megaPalletPut = () => true;
+      megaForkPallet = async (p, v, plain, to) => { drives.push(to); state.botPos = { x: to.x, z: to.z }; return true; };`);
+    assert.equal(fork.drives, 1, 'one pallet');
     assert.equal(fork.walks, 1, 'only the screws walked out');
+    // (its pallet's place in the picture all the time, or no way for the truck: by hand then, it never stops for good)
+    const truck = `state.vehicles = [{ id: 'f1', name: 'Electric forklift', x: 0, z: 0, charge: 80 }]; theForklift = () => state.vehicles[0]; forkliftCharge = v => v.charge; readyToOperate = () => true; driveVehicle = async () => true;`;
+    const seen = await run(truck + `megaPalletPut = () => false; megaForkPallet = async () => { drives.push(1); return true; };`);
+    assert.deepEqual([seen.drives, seen.walks, seen.hauled], [0, 46, '{"0":69,"1":"set"}']);
+    const stuck = await run(truck + `megaPalletPut = () => true; megaForkPallet = async () => { drives.push(1); return false; };`);
+    assert.deepEqual([stuck.drives, stuck.walks, stuck.hauled], [6, 46, '{"0":69,"1":"set"}'], 'the forklift is tried again after every four loads');
   });
   it('hauling stops for the dark with what is out kept, and carries on from there', async () => {
     const ctx = setup();

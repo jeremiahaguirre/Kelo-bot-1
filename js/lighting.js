@@ -44,6 +44,21 @@ function keloPictureTexture(tex) {
       return tex;
     }
 
+// A model loaded by hand (GLTFLoader) has linear colours: turned once, as it loads, into the sRGB numbers every other colour in the
+// game has. (Not KELO_LINEAR_COLORS: a material's clone() leaves its defines behind, and what the code tints or joins later is sRGB)
+function keloModelColors(root) {
+      if (root) root.traverse(o => {
+        if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+          if (!m || m.userData.keloSrgb || (m.defines && 'KELO_LINEAR_COLORS' in m.defines)) return;
+          m.userData.keloSrgb = true;
+          [m.color, m.emissive].forEach(c => { if (c) c.convertLinearToSRGB(); });
+          [m.map, m.emissiveMap].forEach(keloPictureTexture);
+        });
+      });
+      return root;
+    }
+
+const KELO_LAMP_GLINT = '0.4';   // (a roughness: a lamp 0.35 m across seen in a mirror from 1 to 2 m)
 const KELO_LAMP_SUM = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 (function keloColourChunks() {
       const C = THREE.ShaderChunk;
@@ -66,7 +81,12 @@ vec3 keloToLinear( vec3 c ) {
         ['vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= keloToLinear( instanceColor.rgb );'],
         // A lamp that does not reach this spot (black here: too far, off, or outside its cone) adds nothing: its whole sum is left out.
         // Every pixel did it for all 15 lamps the shaders count (js/shaderwarm.js)
-        [KELO_LAMP_SUM, 'if ( directLight.visible ) ' + KELO_LAMP_SUM]
+        [KELO_LAMP_SUM, 'if ( directLight.visible ) ' + KELO_LAMP_SUM],
+        // A lamp here is a point without a size: a window or a ground rail threw it back as a star, up to 400 times as bright as white,
+        // with a glow round it on High and no lamp to be seen there. A real lamp's picture is as large as the lamp: its glint (lamps
+        // only, not the sun, the sky's reflections or a clear coat) is never narrower than KELO_LAMP_GLINT's
+        ['#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', `#ifdef STANDARD\n\tfloat keloRough = material.roughness;\n\tmaterial.roughness = max( keloRough, ${KELO_LAMP_GLINT} );\n#endif\n#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )`],
+        ['#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )', '#ifdef STANDARD\n\tmaterial.roughness = keloRough;\n#endif\n#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )']
       ];
       if (!KELO_GPU_DECODES_PICTURES) swaps.push(
         ['diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= vec4( keloTexToLinear( sampledDiffuseColor.rgb ), sampledDiffuseColor.a );'],

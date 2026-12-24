@@ -44,20 +44,23 @@ if (typeof VEHICLE_TERRAIN !== 'undefined') Object.assign(VEHICLE_TERRAIN, {
 const FARM_VEHICLE_KINDS = new Set(['farmtractor', 'farmbigtractor', 'combine', 'graintruck']);
 function farmMachineOf(key) { const M = FARM_MACHINES[key]; return M ? state.vehicles.find(v => M.re.test(v.name)) || null : null; }
 function farmMachineSpec(v) { return Object.values(FARM_MACHINES).find(M => M.re.test(v.name)) || null; }
-// Farm machines park on the apron in front of the shed. Road machines working on
-// the farm keep their own slots by the plant
-function farmParkingSlots() {
-      if (!farmSite()) return null;
-      const r = farmBuildingRect('shed');
-      const xs = [-16, -6, 4, 14].map(m => r.x + m * FARM_U * (farmSite().id === 'west' ? -1 : 1));
-      const z = r.z + r.hd + 6 * FARM_U;
-      return xs.map(x => [x, z]);
+// Where each farm machine stands, in farm metres and its rotY. The tractors and the grain truck on the apron in front of the shed; the
+// combine by the field road in front of its header, nose to it. (It stood nose to tail between the big tractor and the truck and could
+// not swing out, and its header lay in the gap between the packing shed and the hay shed, where no combine gets to, 2026-12-23.) Road
+// machines working on the farm keep their own slots by the plant
+const FARM_BAYS = { farmtractor: [8, 51.4, 0], farmbigtractor: [17.8, 51.4, 0], graintruck: [34, 51.4, 0], combine: [67.125, 104.5, Math.PI] };
+function farmBay(kind) { const b = FARM_BAYS[kind], p = b && farmWorld(b[0], b[1]); return p ? [p.x, p.z, b[2] && farmSite().id === 'west' ? 0 : b[2]] : null; }
+function farmParkingSlots() { return farmSite() ? Object.keys(FARM_BAYS).map(farmBay) : null; }
+// (the four bays of before, whichever came first in the first: a machine saved in one stands in its own now, js/sitemigrate.js)
+function farmInOldBay(v) {
+      const r = farmBuildingRect('shed'), m = farmSite().id === 'west' ? -1 : 1;
+      return Boolean(FARM_BAYS[v.kind]) && [-16, -6, 4, 14].some(x => Math.hypot(v.x - r.x - x * FARM_U * m, v.z - r.z - r.hd - 6 * FARM_U) < 4);
     }
 if (typeof parkingSlotsFor === 'function') {
   const farmOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
-      if (type && FARM_VEHICLE_KINDS.has(type.kind)) { const s = farmParkingSlots(); if (s) return s; }
-      return farmOrigSlots(type, name);
+      const own = type && farmSite() && farmBay(type.kind);
+      return own ? [own] : farmOrigSlots(type, name);
     };
 }
 // Fuel: farm machines are measured in litres an hour, not percent per unit (js/knowhow.js burnFuel)
@@ -96,13 +99,28 @@ async function farmTimedWork(owner, key, ms) {
       await jobPhase(owner.work, 'done', ms, farmPause);
       delete owner.work;
     }
+// What the card says now; the function it returns puts that back (without saying it out loud a second time)
+function farmCard() {
+      const was = {};
+      for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) was[k] = state[k];
+      return () => {
+        Object.assign(state, was);
+        if (typeof keloVoice !== 'undefined' && keloVoice) keloVoice.lastBubbleRaw = String(state.speechBubble ?? '');
+        if (typeof renderAllUI === 'function') renderAllUI();
+      };
+    }
+// Says what he does now. The function it returns gives the card back what it said before, for a short act in the middle of
+// something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone.
 function farmSay(title, emoji, speech) {
+      const before = farmCard();
       state.currentLocKey = 'custom';
       state.customPlaceName = 'his farm';
       state.moodEmoji = emoji || '🌾';
       state.moodTitle = String(title).slice(0, 80);
       if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
+      const mine = state.moodTitle;
+      return () => { if (state.moodTitle === mine) before(); };
     }
 function farmDiary(title, emoji, text) {
       state.diaryEntries.unshift({ time: 'On His Farm', location: 'his farm', mood: `${emoji || '🌾'} ${title}`.slice(0, 80),
@@ -116,13 +134,13 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
 // (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
 // and he is sent again a couple of times before the step gives up)
-async function farmGo(target, ms = 240000) {
+async function farmGo(target, ms = 240000, within = 0) {   // (within: only a place on the way, so near is there)
       const goal = { x: target.x, z: target.z };
       state.targetPos = { ...goal };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), resent = 0;
       let paused = 0;
-      const near = Math.max(0.7, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
+      const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
         // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
         if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
@@ -157,19 +175,35 @@ async function farmBoard(v) {
     }
 async function farmUnboard(v) {
       if (!v || state.riding !== v.id) return;
-      v.x = Math.round(state.botPos.x * 10) / 10; v.z = Math.round(state.botPos.z * 10) / 10; v.rotY = state.botRotY - Math.PI / 2;
+      v.x = Math.round(state.botPos.x * 100) / 100; v.z = Math.round(state.botPos.z * 100) / 100; v.rotY = state.botRotY - Math.PI / 2;   // (to the centimetre: to 10 it moved by itself as he got out)
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
       // (climbs out beside the door along the climb, js/vehicles.js vehClimbOut: not set there at once)
       if (typeof vehClimbOut === 'function') await vehClimbOut(v); else state.botPos = boardingSpot(v);
       state.targetPos = { ...state.botPos };
     }
-async function farmDrive(v, target, speedK = 1, ms = 300000) {
+// From the yard north of the town out to the east farm: down to Farm Road first and out along it. Straight there the bulldozer ran into the corner of
+// Workshop north, then into the plants, and no new farm got past its first day (2026-12-23). The places on the way, or none
+function farmRoadWay(from, to, home = false) {
+      const S = farmSite(), L = S && S.id !== 'west' && farmLanePoints()[0];
+      // (and home again: lined up with the gate first. The grader came at it from beside, against its post)
+      if (L && home && farmInSite(from.x, from.z) && to.x < L[0] - 1) return [farmWorld(from.x < farmWorld(14, 0).x ? 22 : 14, FARM_GATE_DM), { x: L[0] - 12, z: L[1] }];
+      if (!L || typeof pathOffGrid !== 'function' || to.x < L[0] - 1) return [];
+      // (to where he stops to open the gate, not nearer: at the lane's own end the dump truck stood too close to back away from it, the gate stayed
+      // shut and the lane was never finished. Then straight through before he turns off to where he is going; from beside the gate, on to the lane first)
+      const stop = farmGateStop('out', true, false), inside = farmGateStop('in', true, true), through = to.x > inside.x ? [inside] : [];
+      if (from.x > PATH_MAX_X + 20) return !farmInSite(from.x, from.z) && farmInSite(to.x, to.z) && from.x > stop.x + 3 ? [stop, ...through] : [];
+      if (!(from.z < L[1] - 60 || pathOffGrid(from))) return [];
+      return [{ x: PATH_MAX_X - 8, z: L[1], near: 7 }, stop, ...through];
+    }
+async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   // (straight: a place on such a way itself, and how near will do)
       if (!(await farmBoard(v))) return false;
+      // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
+      if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
       const from = { ...state.botPos };
-      const ok = await farmGo(target, ms);
+      const ok = await farmGo(target, ms, straight);
       if (state.riding !== v.id) return false;
       const dist = Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z);
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
@@ -179,9 +213,11 @@ async function farmDrive(v, target, speedK = 1, ms = 300000) {
 // Park a farm machine on the shed apron and climb out
 async function farmPark(v) {
       if (!v) return;
-      const slots = parkingSlotsFor(vehicleTypeFor(v.name), v.name), i = Math.max(0, state.vehicles.filter(x => FARM_VEHICLE_KINDS.has((vehicleTypeFor(x.name) || {}).kind)).indexOf(v));
-      const s = slots[i % slots.length];
-      const parked = await farmDrive(v, { x: s[0], z: s[1] });
+      const s = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0];
+      farmSay(`Putting the ${farmPlain(v.name).replace(/ with .*$/, '')} away`, '🚜');
+      // (held by the implement he has just set down, he gave up and left the machine where it stood: once more, from where he has got to)
+      let parked = false;
+      for (let i = 0; i < 3 && !parked && (!i || state.riding === v.id); i++) parked = await farmDrive(v, { x: s[0], z: s[1] });
       await farmUnboard(v);
       return parked;
     }
@@ -195,33 +231,55 @@ async function farmFuelUp(v) {
       const tank = farmState().buildings.fueltank;
       const M = farmMachineSpec(v), tankL = M ? M.tankL : 400, needL = Math.round((100 - fuelLeft(v)) / 100 * tankL);
       if (tank && tank.stage === 'done' && farmStock('diesel') >= Math.min(needL, 40)) {
-        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 3.5, z: r.z + 1 };
-        if (!(await farmDrive(v, spot))) { farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
-        farmSay(`Fuelling the ${farmPlain(v.name).replace(/ with .*$/, '')}`, '⛽', `Nozzle in, ${needL} L of diesel from the farm tank.`);
+        const r = farmBuildingRect('fueltank'), spot = { x: r.x + r.hw + 5.5, z: r.z + 1 };   // (the row-crop tractor is 3.6 to its side: at 3.5 it circled the tank and gave up)
+        // (too empty to get there: a can from the tank by hand first, js/fueldepot.js, BUG-297)
+        let canSrc = null, ride = null;
+        if (state.riding !== v.id && typeof fuelReaches === 'function' && !fuelReaches(v, spot)) {
+          canSrc = fuelCanSource('diesel', true);
+          if (!(await fuelCanFirst(v, 'diesel', spot, canSrc))) { farmFuelUp.why = farmRouteWait('carrying a can of diesel over'); return false; }
+          ride = fuelCanRide(v);
+        }
+        const back = farmSay(`Driving the ${farmPlain(v.name).replace(/ with .*$/, '')} to the diesel tank`, '🚜');
+        const there = await farmDrive(v, spot);
+        if (ride) { ride(); if (canSrc.can) canSrc.can.visible = true; }
+        if (!there) { back(); farmFuelUp.why = farmRouteWait('reaching the diesel tank'); return false; }
+        const fuelled = farmSay(`Fuelling the ${farmPlain(v.name).replace(/ with .*$/, '')}`, '⛽', `Nozzle in, ${needL} L of diesel from the farm tank.`);
         await farmPause(jobMinutesMs(1 + Math.min(needL, farmStock('diesel')) / 60));
         const got = farmUse('diesel', needL);
         v.fuel = Math.min(100, Math.round((fuelLeft(v) + got / tankL * 100) * 10) / 10);
         farmLog(`Fuelled ${farmPlain(v.name)}: ${Math.round(got)} L`);
+        fuelled(); back();
         return v.fuel > 5;
       }
       if (fuelLeft(v) > 5) return true;
-      if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm tank is ${tank && tank.stage === 'done' ? 'empty' : 'not set up yet'}.`);
+      if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm tank is ${tank && tank.stage === 'done' ? 'empty' : 'not set up yet'}.`, v);
       return false;
     }
 
 // --- The implements: parked in a row by the shed, or on the hitch -----------------------------------
 const farmImplMeshes = {};
+// The heading of the machine when it is at the implement in its place: north, but the sprayer's (east) and the header's (west)
+function farmImplFacing(key) { const e = key === 'sprayer' ? 1 : key === 'header' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
 function farmImplParkSpot(key) {
-      // Park clear of both doors and keep each coupling point on the apron.
-      const spots = { plough: [16,40], disc: [6,41], drill: [26,42], sprayer: [35,42],
-        spreader: [5,61], cart: [5,73], header: [20,85] };
+      // Park clear of both doors and keep each coupling point on the apron. (The spreader and the cart by the farmhouse: west of the
+      // shed they shut the only way to the row behind it.)
+      // (the big tractor's two in the middle: beside the west fence it had no room to turn. An open way of 8 m before the row)
+      // The sprayer, 16 m long, lies along the lane in front of the farmhouse, its tongue to the open yard: he backs it in from there. The
+      // header lies by the field road, and the combine comes nose on to it from the east.
+      const spots = { drill: [9.3,42.1], plough: [16.6,41], disc: [24,41.2],
+        cart: [7.2,26], spreader: [12.2,26], sprayer: [29,16], header: [61.5,104.5] };
       return farmWorld(...(spots[key] || spots.plough));
     }
-function farmCouplingPoint(key) {
-      const p = farmImplParkSpot(key);
-      if (key === 'header') return { x: p.x, z: p.z + 7 };
-      if (key === 'cart' || key === 'spreader') return { x: p.x, z: p.z - 6.5 };
-      return { x: p.x + (farmSite().id === 'west' ? -1 : 1) * 6.5, z: p.z };
+// (with the machine that fetches it: the very spot where its hitch, or the combine's front, is at the implement as it stands there)
+function farmCouplingPoint(key, v = null) {
+      const p = farmImplParkSpot(key), vm = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id], hook = vm && vm.userData && vm.userData[key === 'header' ? 'front' : 'hitch'], h = farmImplFacing(key);
+      const off = d => ({ x: p.x + Math.sin(h) * d, z: p.z + Math.cos(h) * d });
+      if (hook && hook.getWorldPosition) { vm.updateMatrixWorld(true); const q = hook.getWorldPosition(new THREE.Vector3()), d = Math.hypot(q.x - vm.position.x, q.z - vm.position.z); return off(key === 'header' ? -d : d); }
+      if (key === 'header') return off(-9);   // (the combine's own bay)
+      if (key === 'cart' || key === 'spreader' || key === 'sprayer') return off(2.9 * FARM_U);
+      // (the row's tongues point north, onto the open way before it: he comes along that. It was 6.5 u beside each, where the next
+      // implement stands, and since vehicles are solid he stopped 2 u short and hitched nothing, 2026-12-23)
+      return off((FARM_IMPLEMENTS[key].stage2 ? 1.8 : 45.2 - farmLocalOf(p.x, p.z).dm) * FARM_U);
     }
 function farmRenderImplements() {
       const F = farmState();
@@ -232,6 +290,7 @@ function farmRenderImplements() {
         if (!m) {
           m = farmImplementModel(key);
           m.name = 'farmImpl:' + key;
+          (m.userData.booms || []).forEach(b => { b.rotation.y = -b.userData.fold.side * Math.PI / 2 * 0.98; });   // (parked with its booms folded: open they lay through the drill and the barn)
           if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m);
           farmGroup.add(m);
           farmImplMeshes[key] = m;
@@ -245,15 +304,57 @@ function farmRenderImplements() {
         if (key === 'header' && farmMachineOf('combine') && F.headerOn) return;
         const p = farmImplParkSpot(key);
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
-        m.rotation.set(0, Math.PI / 2, 0);
+        m.rotation.set(0, farmImplFacing(key) - Math.PI / 2, 0);
       });
+    }
+// The box round what is drawn of a thing. (Not round what is hidden: the spray's mist and the spreader's fan, 24 m wide, are hidden till
+// they work, and with them he had no room to turn anywhere, 2026-12-23)
+function farmSeenBox(m) {
+      const B = new THREE.Box3(), one = new THREE.Box3(), see = o => { if (o.visible === false) return; if (o.isMesh) B.union(one.setFromBufferAttribute(o.geometry.attributes.position).applyMatrix4(o.matrixWorld)); o.children.forEach(see); };
+      m.updateMatrixWorld(true); see(m);
+      return B;
+    }
+// Where the implements in the rows stand: the ground each really takes, from its model's drawn parts (for the ways round them)
+function farmImplParked() {
+      const F = state.farm, out = [];
+      for (const key in farmImplMeshes) {
+        const m = farmImplMeshes[key];
+        if (/mill/.test(key) || !F.owned[key]) continue;
+        const on = F.hitch && F.hitch.impl === key ? F.hitch.vid : key === 'header' && F.headerOn ? (farmMachineOf('combine') || {}).id : null;
+        if (on) {   // (on a machine that stands there without him: where it is)
+          const B = state.riding && state.riding !== on ? farmSeenBox(m) : null;
+          if (B && !B.isEmpty()) out.push({ key, x: (B.min.x + B.max.x) / 2, z: (B.min.z + B.max.z) / 2, ux: 1, uz: 0, a: 0, hl: (B.max.x - B.min.x) / 2, hw: (B.max.z - B.min.z) / 2 });
+          continue;
+        }
+        let b = m.userData.parkBox;
+        if (!b || b.n !== m.children.length) {
+          const B = farmSeenBox(m);
+          if (B.isEmpty()) continue;
+          b = m.userData.parkBox = { n: m.children.length, dx: (B.min.x + B.max.x) / 2 - m.position.x, dz: (B.min.z + B.max.z) / 2 - m.position.z, hl: (B.max.x - B.min.x) / 2, hw: (B.max.z - B.min.z) / 2 };
+        }
+        const p = farmImplParkSpot(key);
+        out.push({ key, x: p.x + b.dx, z: p.z + b.dz, ux: 1, uz: 0, a: 0, hl: b.hl, hw: b.hw });
+      }
+      return out;
     }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its
 // parts move while it works
-const farmImplState = { working: null, strip: null, lastPos: null, yaw: 0 };
+const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0, rode: null };
 function farmImplFrame(now) {
       const F = state.farm;
       if (!F || !farmGroup) return;
+      // (what hangs on a machine is part of it for the last check before a vehicle moves, js/vehiclesolid.js: its own plough behind it
+      // counted as something in its way, and a tractor with an implement on stood still for good, 2026-12-23. Only while he drives it: for
+      // the tractor with the grain cart the combine's header is a thing like any other, it drove through it)
+      const C = farmImplState.coupling;
+      if (C && C.left) {
+        const q = farmImplMeshes[C.key], car = state.vehicles.find(o => o.id === C.vid), vm = car && vehicleMeshes[car.id], b = q && vm && parkRoomBox(parkRoomOf(car.kind, car), vm.position.x, vm.position.z, vm.rotation.y), t = b && farmImplParked().find(o => o.key === C.key);
+        if (!t || vsInto(b, t, 0.3) <= 0) farmImplState.coupling = null;
+      }
+      // (and for the moment after he has got out: in that one frame its own drill counted as 95 cm in the tractor)
+      if (F.hitch && state.riding === F.hitch.vid) farmImplState.rode = { vid: F.hitch.vid, at: Date.now() };
+      const rode = farmImplState.rode, drives = vid => state.riding === vid || Boolean(rode && rode.vid === vid && Date.now() - rode.at < 500);
+      for (const key in farmImplMeshes) farmImplMeshes[key].userData.vsVehicle = Boolean((F.hitch && F.hitch.impl === key && drives(F.hitch.vid)) || (key === 'header' && F.headerOn && state.riding === (farmMachineOf('combine') || {}).id) || (farmImplState.coupling && farmImplState.coupling.key === key && (farmImplState.coupling.near || farmImplState.coupling.left)));   // (.coupling: the one he is backing up to, on the last lined-up way, or has just set down, till he is clear of it)
       const place = (key, vid, anchorKey) => {
         const m = farmImplMeshes[key], vm = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[vid] : null;
         if (!m || !vm) return;
@@ -299,15 +400,59 @@ function farmImplFrame(now) {
       const dry = farmBuildingMeshes.dryer;
       if (dry && dry.userData.flame) dry.userData.flame.visible = Boolean(F.drying);
     }
+// How near a spot beside the implement, whence he backs onto it, will do: the way back is planned from where he stands. (For the last metre to it he turned a hand's
+// breadth every ten seconds, for up to 100 s, and with the tractor's nose at the hay shed's wall he never got there and mowed nothing)
+const FARM_LAND_NEAR = 1.6;
+// Up to an implement: there first, then lined up with it, a tractor backing, the combine
+// nose on to its header. A long tractor that has turned in as near as it can is there too (the pin reaches 2.2 u)
+async function farmAtCoupling(v, key) {
+      const nose = key === 'header', p = farmCouplingPoint(key, v), short = farmCouplingPoint(key), here = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < (nose ? 4.5 : 2.2);
+      if (!(await farmBoard(v))) return false;
+      farmImplState.coupling = { key, vid: v.id };
+      // (the grain cart and the spreader are drawn into their place from the lane, nose north, and he drives on out by the shed: with one
+      // behind him there is no turning between the farmhouse and the ditch)
+      if ((key === 'cart' || key === 'spreader') && farmState().hitch) {
+        const at = farmLocalOf(p.x, p.z);
+        for (const x of [9, 14]) {
+          if (!(await farmDrive(v, farmWorld(at.xm + x, FARM_GATE_DM + 1))) || state.riding !== v.id) continue;
+          const pull = farmRoundPath(drvRiding(), p, farmImplFacing(key), 'nose');
+          if (pull && (await farmFollow(v, p, pull)) !== false && here()) return true;
+        }
+      }
+      if (!(await farmDrive(v, short)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - short.x, state.botPos.z - short.z) < 2.2)) { farmImplState.coupling = null; return false; }
+      const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
+      let path = way();
+      // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
+      const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
+      for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR))) path = way(); }
+      if (path) {
+        // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
+        farmImplState.coupling.near = true;
+        const me = drvRiding(); for (let i = 0; i < 25 && typeof vsPoseHits === 'function' && vsPoseHits(v, p.x, p.z, h, me) > 0; i++) await new Promise(r => setTimeout(r, 200));
+        await farmFollow(v, p, path);
+      } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
+      return !path || here();
+    }
+// Away from the implement he set down, straight, till he is clear of it: a tractor forward, the combine back into its bay
+async function farmClearOf(v, key) {
+      const bay = farmCouplingPoint(key), h = state.botRotY, rev = key === 'header', d = rev ? Math.hypot(bay.x - state.botPos.x, bay.z - state.botPos.z) : 4, n = Math.ceil(d / 0.35), k = rev ? -1 : 1;
+      const me = typeof drvRiding === 'function' && drvRiding(), path = [{ ...state.botPos, h, rev }];
+      for (let i = 1; i <= n; i++) path.push({ x: path[0].x + Math.sin(h) * d * k * i / n, z: path[0].z + Math.cos(h) * d * k * i / n, h, rev });
+      if (me && n && farmPathClear(me, path)) await farmFollow(v, path[n], path);
+      if (farmImplState.coupling) farmImplState.coupling.left = true;   // (farmImplFrame lets go of it once he is clear: set down at a slant he may stand over it still, and was held there for good)
+    }
 async function farmHitch(v, key) {
       const F = farmState();
       if (F.hitch && F.hitch.impl === key && F.hitch.vid === v.id) return true;
       if (F.hitch && (await farmUnhitch()) === false) return false;
-      // back up to it
-      if (!(await farmDrive(v, farmCouplingPoint(key)))) return false;
-      farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
-      await farmPause(jobMinutesMs(2));
-      F.hitch = { vid: v.id, impl: key };
+      try {
+        // back up to it
+        if (!(await farmAtCoupling(v, key))) return false;
+        const back = farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
+        await farmPause(jobMinutesMs(2));
+        F.hitch = { vid: v.id, impl: key };
+        back();
+      } finally { farmImplState.coupling = null; }
       return true;
     }
 async function farmUnhitch() {
@@ -315,10 +460,15 @@ async function farmUnhitch() {
       if (!F.hitch) return;
       const v = state.vehicles.find(x => x.id === F.hitch.vid), key = F.hitch.impl;
       if (!v) return false;
-      if (!(await farmDrive(v, farmCouplingPoint(key)))) return false;
-      F.hitch = null;
-      farmImplState.working = null;
-      farmRenderImplements();
+      const back = farmSay(`Putting the ${FARM_IMPLEMENTS[key].label.toLowerCase()} back`, '🔗');
+      try {
+        if (!(await farmAtCoupling(v, key))) return false;
+        F.hitch = null;
+        farmImplState.working = null;
+        if (farmImplState.coupling) farmImplState.coupling.near = true;
+        farmRenderImplements();
+        await farmClearOf(v, key);
+      } finally { back(); if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
     }
 
 // --- Parts lists through the Post Office (the roadworks list card) ----------------------------------
@@ -535,7 +685,8 @@ function farmBuildingObstacles() {
         // the bins and the dryer: each solid piece of the model, from its real bounds (farmPieceColliders)
         const cs = farmBuildingColliders(key);
         if (cs) { cs.forEach(c => list.push(c)); return; }
-        list.push({ x: r.x, z: r.z, hw: r.hw, hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined });
+        // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
+        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined });
       });
       const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r]));
       if (sig === farmObstacleList.sig) return;
@@ -781,7 +932,7 @@ function farmTurnTool(me) {
       try {
         tool.rotation.y = 0;
         tool.updateMatrixWorld(true);
-        const { min, max } = new THREE.Box3().setFromObject(tool);
+        const { min, max } = tool.children && tool.isObject3D ? farmSeenBox(tool) : new THREE.Box3().setFromObject(tool);
         if (!(max.x > min.x && max.z > min.z)) return false;
         return { len: max.x - min.x, half: (max.z - min.z) / 2,
           cx: c * offset.x - s * offset.z + (min.x + max.x) / 2 - tool.position.x,
@@ -848,25 +999,59 @@ function farmTurnPath(me, goal, dir) {
       line(goal.x, goal.z, dir * (goal.x - path[path.length - 1].x) < 0);
       return farmPathClear(me, path) && path;
     }
+// The animals' fenced ground and the orchard, those he is not in
+function farmPens(from) {
+      const X = state.farm && state.farm.mixed; if (!X || !X.laidOut || typeof farm2RectWorld !== 'function') return [];
+      const L = [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, FARM2_LAYOUT.orchard]; if (X.pasture && X.pasture.fenced > 0) L.push(FARM2_LAYOUT.pasture);
+      return L.map(farm2RectWorld).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2, hw: (q.z1 - q.z0) / 2 }));
+    }
 // Is a path of poses clear for the machine and the raised tool behind it, all the way?
-function farmPathClear(me, path) {
-      const others = drvOtherVehicles(me), footprint = manFootprint(me);
-      const tool = farmTurnTool(me);
-      if (tool === false) return false;
+// (what stands round him is gathered once for all the paths looked at in one go; then every 16th pose of a path first, then those between:
+// a way that is shut is nearly always shut at one of those. A search that found nothing held the page for up to 10 s, 2026-12-23)
+const FARM_CLEAR_FAR = 160, FARM_CLEAR_STEPS = [[0, 16], [8, 16], [4, 8], [2, 4], [1, 2]];
+let farmClearCtx = null;
+// Too steep there? The ground of the farm stays as it is while its land is not worked on: each half unit of it is looked at once a
+// quarter of an hour (this was 96 of 100 ms of a search)
+const farmSteep = { at: 0, m: new Map() };
+function farmTooSteep(x, z) {
+      const S = farmSite(), L = state.farm.land;
+      if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return drvOffGridGrade(x, z);
+      const i = Math.floor((x - S.minX) * 2), j = Math.floor((z - S.minZ) * 2), k = i * 4096 + j, G = farmSteep;
+      if (G.graded !== L.graded || G.drained !== L.drained || G.lane !== L.lane || G.id !== S.id || G.y !== S.y || Date.now() - G.at > 900000) { G.m.clear(); Object.assign(G, { graded: L.graded, drained: L.drained, lane: L.lane, id: S.id, y: S.y, at: Date.now() }); }
+      let q = G.m.get(k);
+      if (q === undefined) G.m.set(k, q = Boolean(drvOffGridGrade(S.minX + (i + 0.5) / 2, S.minZ + (j + 0.5) / 2)));
+      return q;
+    }
+function farmClearAround(me) {
+      const tied = farmImplState.coupling, F = state.farm, key = [me.v && me.v.id, state.botPos.x, state.botPos.z, state.botRotY, F && F.hitch && F.hitch.impl, F && F.headerOn, tied && tied.key, me.len, worldObstacles.length].join(), t = Date.now(), C = farmClearCtx;
+      if (C && C.key === key && C.me === me && C.list === worldObstacles && t - C.at < 100) return C;
+      const tool = farmTurnTool(me), footprint = manFootprint(me);
       if (tool) for (const [a, b] of manFootprint(tool)) footprint.push([a, b - tool.side]);
-      const extent = footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0);
+      const drawn = typeof vsPoseHits === 'function' && me.v && typeof THREE !== 'undefined' && vehicleMeshes[me.v.id], known = drawn ? vsKnown(me.v) : null;
+      return (farmClearCtx = { key, me, list: worldObstacles, at: t, tool, footprint, extent: footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), 0),
+        others: drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : []), known, tiedAt: tied && farmImplParkSpot(tied.key),
+        x: state.botPos.x, z: state.botPos.z, near: worldObstacles.filter(o => obstacleProbe(o, state.botPos.x, state.botPos.z).d < FARM_CLEAR_FAR),
+        now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, 0, known) : 0 });
+    }
+function farmPathClear(me, path) {
+      const C = farmClearAround(me), { tool, footprint, extent, known, now, tiedAt: at } = C, others = C.others.concat(farmPens(path[0]));
+      if (tool === false) return false;
       const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
-      const nearby = worldObstacles.filter(o => obstacleProbe(o, p.x, p.z).d < reach);
-      for (let i = 0; i < path.length; i++) {
+      const nearby = (Math.hypot(p.x - C.x, p.z - C.z) + reach < FARM_CLEAR_FAR ? C.near : worldObstacles).filter(o => obstacleProbe(o, p.x, p.z).d < reach);
+      const shut = i => {
         const pose = path[i], next = path[i + 1];
         if (next && (farmTurnBlocked(pose, next, me, nearby, others) ||
-            (tool && farmTurnBlocked(pose, next, tool, nearby, others)))) return false;
+            (tool && farmTurnBlocked(pose, next, tool, nearby, others)))) return true;
         const c = Math.cos(pose.h), s = Math.sin(pose.h);
         for (const [a, b] of footprint) {
           const x = pose.x + s * a + c * b, z = pose.z + c * a - s * b;
-          if (drvOffGridGrade(x, z)) return false;
+          if (farmTooSteep(x, z)) return true;
         }
-      }
+        // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
+        // stands out of its box. No worse than where he stands now)
+        return Boolean(known) && i % 2 === 0 && !(at && Math.hypot(pose.x - at.x, pose.z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, pose.x, pose.z, pose.h, me, 0, known) > now;
+      };
+      for (const [from, by] of FARM_CLEAR_STEPS) for (let i = from; i < path.length; i += by) if (shut(i)) return false;
       return true;
     }
 // Lining up with a strip: the curve (js/manoeuvre.js drvLineUpPath) from where it stands to `goal`, facing along the
@@ -879,21 +1064,93 @@ function farmLineUpPath(me, goal, dir) {
       if (Math.abs(err) < 0.06 && Math.abs(goal.z - p.z) < 0.3 && ahead > -1) return null;
       return drvLineUpPath(p, h0, goal, h1, R, path => farmPathClear(me, path)) || false;
     }
+// Drives a path of poses to its end, which is at a
+async function farmFollow(v, a, traj) {
+      Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: a, rider: v.id });
+      try {
+        if (!(await farmDrive(v, a, 1))) return false;
+        // (it stood at the strip's start already, only facing wrong: that is no arrival, the curve is driven to its end)
+        let at = { ...state.botPos, h: state.botRotY }, still = Date.now();
+        while (manState.traj === traj && state.riding === v.id && Date.now() - still < 25000) {
+          if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 0.3 || Math.abs(manWrap(state.botRotY - at.h)) > 0.1) { at = { ...state.botPos, h: state.botRotY }; still = Date.now(); }
+          await new Promise(r => setTimeout(r, 100));
+        }
+        return manState.traj !== traj && farmDrive(v, a, 1);
+      } finally { if (manState.traj === traj) manState.traj = null; }
+    }
 async function farmApproachStrip(v, a, dir) {
       const riding = () => (state.riding === v.id && typeof drvRiding === 'function' && drvRiding()) || null;
-      const follow = async traj => {
-        Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: a, rider: v.id });
-        try { return await farmDrive(v, a, 1); }
-        finally { if (manState.traj === traj) manState.traj = null; }
-      };
+      const follow = traj => farmFollow(v, a, traj);
       const me = riding(), traj = me && farmTurnPath(me, a, dir);
-      if (me && traj === false) return false;
       if (traj) return follow(traj);
+      // (no room to back round at this end: over the field and back)
+      const round = me && (traj === false || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) < 60) && farmRoundPath(me, a, dir);
+      if (round && (await follow(round))) return true;
       // From elsewhere: to a point short of the strip, where there is one with a clear way on to it, then lined up
-      const lead = !me ? null : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).find(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
-      if (!(await farmDrive(v, lead || a, 1))) { if (!lead || !(await farmDrive(v, a, 1))) return false; }
-      const now = riding(), line = now && farmLineUpPath(now, a, dir);
-      return line ? follow(line) : farmDrive(v, a, 1);
+      // (with room to turn there: 2.6 u from the dryer's propane tank the tractor with the plough stood nose to it and got away no more,
+      // 'a clear approach to the field' at every first try on the middle field, 2026-12-23)
+      const leads = !me ? [] : [16, 11].map(d => ({ x: a.x - dir * d, z: a.z })).filter(q => farmInSite(q.x - dir * me.len, q.z) && segmentClear(q.x, q.z, a.x, a.z, a));
+      const lead = leads.find(q => farmTurnRoom(q, me.turnR)) || null, tight = leads.length > 0 && !lead;
+      const lineUp = async () => {
+        const now = riding(); let line = now && farmLineUpPath(now, a, dir);
+        // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
+        // over, on main too, 2026-12-23)
+        if (line === false) line = farmRoundPath(now, a, dir);
+        return line === false ? false : line ? follow(line) : farmDrive(v, a, 1);
+      };
+      const near = () => riding() && Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) < 40;
+      const outside = async () => (((await farmDrive(v, lead || a, 1)) || near()) && (await lineUp())) || (state.riding === v.id && lead && (await farmDrive(v, a, 1)) && (await lineUp()));
+      if (!me) return outside();
+      // (from the field's other end, or with no room to turn at this one: to open ground in the field first, turned round there and backed on to
+      // the strip's start. Between the field and the pens the tractor with the drill got wedged 0.9 u short of its point, and the orchard
+      // sprayer gave up at the fence without a try: seeding and spraying stopped after one strip, 2026-12-23. One way shut, the next is tried)
+      const inside = async () => {
+        const S = farmSite(), up = a.z < (S.minZ + S.maxZ) / 2 ? 1 : -1;
+        for (const [on, aside] of FARM_APPROACH_FROM) {
+          const q = { x: a.x + dir * on, z: a.z + up * aside };
+          if (state.riding !== v.id) return false;
+          if (farmInSite(q.x, q.z) && ((await farmDrive(v, q, 1, 60000)) || near()) && (await lineUp())) return true;
+        }
+        return false;
+      };
+      const across = tight || traj === false || Boolean(round) || (state.botPos.x - a.x) * dir > 40;
+      return across ? (await inside()) || outside() : (await outside()) || inside();
+    }
+function farmTurnRoom(q, R) { return !worldObstacles.some(o => obstacleProbe(o, q.x, q.z).d < R); }
+const FARM_APPROACH_FROM = [[30, 0], [30, 14], [24, -14], [40, 22], [40, -22]];   // (units: on along the strip, and beside it)
+// Where a strip starts: so far in that what hangs behind the machine has room between the crop and the pens, the milk house or the fence.
+// (At the field's very edge the plough and the drill stood in the milk house, and no way there was clear.) At most 24 u: the sprayer is 16 m long
+function farmStripRoom(v, a, dir) {
+      if (typeof drvSize !== 'function' || !vehicleMeshes[v.id]) return a;
+      const me = drvSize(v, vehicleMeshes[v.id]), h = dir * Math.PI / 2;
+      for (let d = 0; me && d <= 24; d++) if (farmPathClear(me, [{ x: a.x + dir * d, z: a.z, h }, { x: a.x + dir * (d + 0.3), z: a.z, h }])) { a.x += dir * d; break; }
+      return a;
+    }
+// The end of the field is too narrow to turn on: back along the way it came if need be, round over the field in one curve till it faces
+// along the strip, then straight back to the strip's start. The shortest that is clear, or false
+// (how 'strip': dir is the way it faces, 1 or -1 along x, and it backs to the start; 'back': dir is the heading, and it backs up to goal,
+// the curve backing too where that is shorter; 'nose': on to goal forwards)
+const FARM_ROUND = [0, 3, 6, 12, 18, 26, 36];
+function farmRoundPath(me, goal, dir, how = 'strip') {
+      if (typeof vsLookAt === 'function') vsLookAt([state.botPos, goal], 14);
+      const p = state.botPos, h0 = manWrap(state.botRotY), h1 = how === 'strip' ? dir * Math.PI / 2 : dir, ahead = how === 'nose' ? -1 : 1, tries = [];
+      for (const back of FARM_ROUND) for (const on of FARM_ROUND) tries.push([back, on]);
+      tries.sort((a, b) => Math.abs(a[0]) + a[1] - Math.abs(b[0]) - b[1]);
+      const leg = (from, h, L, rev) => Array.from({ length: Math.ceil(L / 0.35) }, (_, i, n = Math.ceil(L / 0.35)) => ({ x: from.x + (rev ? -1 : 1) * Math.sin(h) * L * (i + 1) / n, z: from.z + (rev ? -1 : 1) * Math.cos(h) * L * (i + 1) / n, h, rev }));
+      const shut = new Set();   // (a straight that is not clear is not for the longer ones either)
+      const free = (key, path) => { if (shut.has(key)) return false; if (path.length < 2 || farmPathClear(me, path)) return true; shut.add(key); return false; };
+      for (const fwd of how === 'strip' ? [false] : [false, true]) for (const [back, on] of tries) {
+        const b = 'b' + fwd;
+        if (FARM_ROUND.some(q => (q <= back && shut.has(b + q)) || (q <= on && shut.has('o' + q)))) continue;
+        const start = { x: p.x, z: p.z, h: h0, rev: !fwd }, first = back ? [start, ...leg(p, h0, back, !fwd)] : [], from = first.length ? first[first.length - 1] : p;
+        const q = { x: goal.x + Math.sin(h1) * on * ahead, z: goal.z + Math.cos(h1) * on * ahead }, last = on ? leg(q, h1, on, ahead > 0) : [];
+        if (!free(b + back, first) || !free('o' + on, [{ ...q, h: h1, rev: ahead > 0 }, ...last])) continue;
+        const curve = drvLineUpPath(from, h0, q, h1, me.turnR, path => (how !== 'strip' || !path[0].rev) && farmPathClear(me, path));
+        if (!curve) continue;
+        const path = [...first, ...curve, ...last]; path.loop = true;
+        return path;
+      }
+      return false;
     }
 function farmMissingInput(uses) {
       for (const [k, a] of uses) if (farmStock(k) < a)
@@ -938,13 +1195,13 @@ async function farmWorkField(f, opKey) {
       // hitch (or put the header on), drive to the field's first strip
       if (O.machine === 'combine') {
         if (!F.headerOn) {
-          if (!(await farmDrive(v, farmCouplingPoint('header')))) return farmRouteWait('reaching the header');
+          if (!(await farmAtCoupling(v, 'header'))) { farmImplState.coupling = null; return farmRouteWait('reaching the header'); }
           farmSay('Putting the header on', '🔗', 'Feeder house into the header, latch it, hook up the drive and the hydraulics.');
           await farmPause(jobMinutesMs(3));
-          F.headerOn = true;
+          F.headerOn = true; farmImplState.coupling = null;
         }
       } else if (!(await farmHitch(v, O.impl))) return farmRouteWait('reaching the implement');
-      if (!f.op || f.op.key !== opKey) f.op = { key: opKey, done: [], at: Date.now(), n: farmStrips(f, opKey) };
+      if (!f.op || f.op.key !== opKey) { f.op = { key: opKey, done: [], at: Date.now(), n: farmStrips(f, opKey) }; if (typeof farmBuildStakes === 'function') farmBuildStakes(); }   // (its corner stakes come out)
       const n = f.op.n;
       farmSay(`${O.label} the ${f.name.toLowerCase()}`, O.emoji, {
         plough: 'Six bottoms turning the sod over, every furrow laid against the last.',
@@ -954,6 +1211,7 @@ async function farmWorkField(f, opKey) {
         spray: f.pest ? `${f.pest} in the ${f.name.toLowerCase()}: insecticide at label rate, booms low, no wind.` : 'Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.',
         harvest: `Combining the ${FARM_CROPS[f.crop] ? FARM_CROPS[f.crop].label.toLowerCase() : 'grain'}: reel turning, header just off the ground.`
       }[opKey] || (O.say ? O.say(f) : ''));
+      const was = farmCard(), title = state.moodTitle, card = () => { if (state.moodTitle !== title) was(); };   // (back on the card after a trip to the tank or the bins)
       // motion.js cruises at 8.4 units/sec times ridingSpeed. Braking,
       // poor ground and detours can add time to the nominal working pace.
       const passMs = farmPassMs(f, opKey);
@@ -974,6 +1232,7 @@ async function farmWorkField(f, opKey) {
       try {
         const k = farmFastK();
         if (opKey === 'harvest' && F.combineT >= 7.5 && !(await farmUnloadCombine(v, f))) return farmRouteWait('unloading the combine');
+        card();
         for (let i = 0; i < n; i++) {
           if (f.op.done[i]) continue;
           // Finish the current strip safely, then wait before starting another.
@@ -982,6 +1241,7 @@ async function farmWorkField(f, opKey) {
           const z = Math.max(f.z0 + 2, Math.min(f.z1 - 2, farmStripZ(f, n, i)));
           const east = (i % 2 === 0) !== west;
           const a = { x: east ? x0 : x1, z }, b = { x: east ? x1 : x0, z };
+          farmStripRoom(v, a, east ? 1 : -1);
           // fast mode: drive every k-th strip and the last; the ones between are done as he goes
           const drive = k <= 1 || i % k === 0 || i === n - 1;
           if (drive) {
@@ -1007,14 +1267,18 @@ async function farmWorkField(f, opKey) {
           farmStripDone(f, opKey, i, n, v);
           farmBurnLitres(v, O.lpha * ha / n);
           savePersistentBrainState();
-          if (fuelLeft(v) < 4) { farmSay('Low on diesel', '⛽', `The ${farmPlain(v.name)} is nearly dry. Back to the tank.`); if (!(await farmFuelUp(v))) return { type: 'supply', label: 'diesel' }; }
+          if (fuelLeft(v) < 4) { farmSay('Low on diesel', '⛽', `The ${farmPlain(v.name)} is nearly dry. Back to the tank.`); if (!(await farmFuelUp(v))) return { type: 'supply', label: 'diesel' }; card(); }
           if (opKey === 'harvest' && (F.combineT || 0) >= 7.5 && (await farmUnloadCombine(v, f)) === false) return farmRouteWait('unloading the combine');
+          card();
         }
       } finally { farmJobActive = false; farmImplState.working = null; }
       if (opKey === 'harvest' && (await farmUnloadCombine(v, f, true)) === false) return farmRouteWait('delivering the last grain');
       if (O.machine === 'combine') {
-        if (!(await farmDrive(v, farmCouplingPoint('header')))) return farmRouteWait('returning the header');
+        farmSay('Taking the header off', '🔗', 'Back to its stand with the header, unlatch it and back away.');
+        if (!(await farmAtCoupling(v, 'header'))) { farmImplState.coupling = null; return farmRouteWait('returning the header'); }
+        if (farmImplState.coupling) farmImplState.coupling.near = true;
         F.headerOn = false; farmRenderImplements();
+        await farmClearOf(v, 'header');
       } else if ((await farmUnhitch()) === false) return farmRouteWait('returning the implement');
       f.op.returnId = v.id;
       f.op.inputs = uses;
@@ -1055,6 +1319,12 @@ function farmFieldOpDone(f, opKey) {
       farmLog(`${O.label} done: ${f.name}`);
       farmRefreshFieldLook(f);
     }
+// Where the grain changes over: the carrier on the field road, the combine beside it in the stubble. (The carrier's spot was 3.8 m west of
+// the road's middle, by the first field inside the cattle pen's fence)
+function farmUnloadSpots(f) {
+      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm), e = farmSite() && farmSite().id === 'west' ? -1 : 1;
+      return { spot: { x: road.x + e, z: road.z }, combine: { x: road.x + 12 * e, z: road.z + 3 } };
+    }
 // The combine's tank (8 t) goes into the grain cart at the field road (or straight into the truck)
 async function farmUnloadCombine(v, f, last = false) {
       const F = farmState();
@@ -1066,9 +1336,8 @@ async function farmUnloadCombine(v, f, last = false) {
       const capacity = carrier === cart ? 22 : 14;
       if (F.combineT > capacity) return false;
       if (F.cartT + F.combineT > capacity && !(await farmCartToDryer())) return false;
-      const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm);
-      const spot = { x: road.x + (farmSite().id === 'west' ? 6 : -6), z: road.z };
-      if (!(await farmDrive(v, { x: road.x + (farmSite().id === 'west' ? -5 : 5), z: road.z + 3 }))) return false;
+      const { combine, spot } = farmUnloadSpots(f);
+      if (!(await farmDrive(v, combine))) return false;
       if (!(await farmFuelUp(carrier))) return false;
       if (carrier === cart && !(await farmHitch(cart, 'cart'))) return false;
       if (!(await farmDrive(carrier, spot))) return false;
@@ -1113,6 +1382,7 @@ async function farmCartToDryer() {
       if (destination === 'bins' && (needsDryer || (F.buildings.bins || {}).stage !== 'done')) return false;
       const dr = farmBuildingRect(destination);
       if (carrier === cart && !(await farmHitch(cart, 'cart'))) return false;
+      farmSay(`Hauling the grain to the ${destination}`, '🚜');
       if (!(await farmDrive(carrier, { x: dr.x + 1.2 * FARM_U + 5, z: dr.z + dr.hd + 3.5 * FARM_U + 2 }))) return false;
       farmSay('Unloading the grain', '🌾', destination === 'dryer' ? 'Unloading into the dryer pit.' : 'Dry grain straight into the bins.');
       F.cartUnloading = true;
@@ -1292,6 +1562,7 @@ function farmFillWeeds(f) {
         if (typeof markSway === 'function') markSway(geo, 0, 0.6 * FARM_U, 0.5);
         const im = new THREE.InstancedMesh(geo, farmCropMat(), 1600);
         im.name = 'farmWeeds:' + f.id; im.count = 0;
+        im.userData.solidPass = 'soft plants bend aside';   // (js/solid.js: the weeds held the tractor that came to spray them, 2026-12-23)
         // (the crop material draws per-clump colours, so the weeds carry them too)
         im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(1600 * 3).fill(1), 3);
         if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(im);
@@ -1601,6 +1872,7 @@ async function farmSellAndMill() {
       // the stand
       if ((F.buildings.stand || {}).stage === 'done') {
         const r = farmBuildingRect('stand');
+        farmSay('Going to the farm stand', '🧺');
         if (!(await farmGo({ x: r.x + r.hw + 2, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the farm stand');
         farmSay('Stocking the farm stand', '🧺', `Flour ${farmRetailPrice('flour')} a bag, wheat berries ${farmRetailPrice('wheat')}, canola seed, feed corn. An honesty box for when I'm out in the fields.`);
         await farmPause(jobMinutesMs(2 + Object.values(F.bins).filter(b => b.t > 0).length + (F.flour ? 1 : 0)));
@@ -1679,8 +1951,9 @@ async function farmHaulSale(crop, t, load = {}) {
           }
           F.truckT = t;
           const lane = farmLanePoints()[0];
+          farmSay('Hauling grain to the buyer', '🚚', `${t} t of ${crop} down the lane to ${farmRoadName()}.`);
           if (!(await farmDrive(truck, { x: lane[0] + 2, z: lane[1] + 3 }))) return false;
-          farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at Yard Street.`);
+          farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at ${farmRoadName()}.`);
           await farmTimedWork(load, 'deliver', jobMinutesMs(3 + t / 3));
           F.truckT = 0;
           load.delivered = true;
@@ -1745,7 +2018,7 @@ function farmStartGoal(why = '') {
       F.goalRef = t.id;
       // his long goals (js/goals.js, the brain upgrade) carry the same goal, stage by stage
       farmGoalAdopt();
-      farmDiary('A big idea: a farm', '🚜', `I have been thinking about where food comes from. Not the café: the ground. I want to build a real farm on the empty benchland past the north yard: clear it, fence it, put up a shed, bins, a barn and a house, get a tractor and a combine, and grow wheat, canola and corn. It will take many days. I put it on my list in ${FARM_PLAN.length} steps.`);
+      farmDiary('A big idea: a farm', '🚜', `I have been thinking about where food comes from. Not the café: the ground. I want to build a real farm on the empty meadows past the plants: clear it, fence it, put up a shed, bins, a barn and a house, get a tractor and a combine, and grow wheat, canola and corn. It will take many days. I put it on my list in ${FARM_PLAN.length} steps.`);
       return t;
     }
 let farmBusy = null;
@@ -1763,7 +2036,7 @@ async function farmRunPlan(t) {
       try {
         if (key === 'survey') return await farmDoSurvey(t);
         if (key === 'landlist') {
-          const req = farmSendList('land', 'Farm list: the land, fence and lane', '🚧', `The site is ${farmSiteText()}. To make it a farm: clear it, grade it level, ditch it, fence it and build a lane down to Yard Street. Here is everything that takes.`, farmLandListLines());
+          const req = farmSendList('land', 'Farm list: the land, fence and lane', '🚧', `The site is ${farmSiteText()}. To make it a farm: clear it, grade it level, ditch it, fence it and build a lane down to ${farmRoadName()}. Here is everything that takes.`, farmLandListLines());
           farmSay('Farm list: the land', '📮', req ? `I sent the list for the land: ${req.lines.length} lines. The dozer and the grader first.` : 'I already have what the land work takes.');
           agendaStep(t.id, t.step + 1, '');
           return true;
@@ -1808,13 +2081,15 @@ async function farmRunPlan(t) {
           farmMakeFields();
           farmStartSeason('The farm is built: now the first crop');
           agendaDone(t.id, `The farm is built: ${Object.keys(F.buildings).filter(k => F.buildings[k].stage === 'done').length} buildings, three fields, the machines in the shed. Now the first growing season.`);
-          farmDiary('The farm is built', '🚜', 'From bare benchland to a farm: cleared, graded, ditched and fenced, a lane to Yard Street, the shed, the tank, the bins, the dryer, the barn, the house, the workshop and the stand. Tomorrow I start ploughing.');
+          farmDiary('The farm is built', '🚜', `From bare land to a farm: cleared, graded, ditched and fenced, a lane to ${farmRoadName()}, the shed, the tank, the bins, the dryer, the barn, the house, the workshop and the stand. Tomorrow I start ploughing.`);
           return true;
         }
         return false;
       } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
 function farmPlanCheck() { return true; }
+// The road its lane leaves from
+function farmRoadName() { const S = farmSite(); return S && S.id === 'west' ? 'Helipad Lane' : 'Farm Road'; }
 function farmSiteText() { const S = farmSite(); if (!S) return 'not chosen yet'; return `${S.name}, ${Math.round(farmHa(S.maxX - S.minX, S.maxZ - S.minZ) * 10) / 10} ha (${Math.round((S.maxX - S.minX) / FARM_U)} × ${Math.round((S.maxZ - S.minZ) / FARM_U)} m)`; }
 async function farmDoSurvey(t) {
       const F = farmState();
@@ -1823,8 +2098,8 @@ async function farmDoSurvey(t) {
       if (!best) { farmDiary('No land for a farm', '🗺️', `I surveyed ${results.map(r => r.name).join(' and ')} but neither works: ${results.map(r => r.problems.join(', ')).join('; ')}.`); return 'no-site'; }
       const R = FARM_SITE_CANDIDATES.find(c => c.id === best.id);
       F.site = { ...R, y: best.y, surveyedAt: Date.now(), survey: results };
-      // walk out to it: up the pass, through the north yard, onto the bench
-      farmSay('Surveying the farm site', '🗺️', `Out past the north yard with the survey kit: ${best.ha} ha, about ${Math.round((best.cutM3 + best.fillM3) / 1000)}k m³ of earth to move, ${best.laneM} m of lane to Yard Street.`);
+      // walk out to it
+      farmSay('Surveying the farm site', '🗺️', `Out to ${best.name} with the survey kit: ${best.ha} ha, about ${Math.round((best.cutM3 + best.fillM3) / 1000)}k m³ of earth to move, ${best.laneM} m of lane to ${farmRoadName()}.`);
       farmBuildLand3D();
       const lane = farmLanePoints();
       if (typeof holdJobTool === 'function') await holdJobTool(/total station|survey/i, 'normal');
@@ -1838,15 +2113,39 @@ async function farmDoSurvey(t) {
       farmBuildStakes();
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       const other = results.find(r => r.id !== best.id);
-      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill, ${best.laneM} m from Yard Street. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
+      farmDiary('Chose the farm site', '🗺️', `I surveyed two places for the farm. ${best.name}: ${best.ha} ha, ${best.reliefM} m of relief, ${Math.round(best.cutM3 / 1000)}k m³ to cut and ${Math.round(best.fillM3 / 1000)}k to fill, ${best.laneM} m from ${farmRoadName()}. ${other ? `${other.name}: ${other.problems.length ? 'no good (' + other.problems.join(', ') + ')' : `${Math.round((other.cutM3 + other.fillM3) / 1000)}k m³ of earthwork and ${other.laneM} m of lane`}.` : ''} I picked the first. Not in town, not in the water, well off the runway field and the north yard. Stakes in at the corners.`);
       agendaStep(t.id, t.step + 1, '');
       return true;
+    }
+// A vehicle he left on the meadow before it was a farm (its own place is somewhere else): he takes it home before the ground is worked
+function farmStrayVehicle() {
+      return (state.vehicles || []).find(v => {
+        const type = v && vehicleTypeFor(v.name);
+        // (a trailer left there cannot go by itself: it is worked round)
+        if (!type || type.mode === 'water' || /trailer|lowboy/i.test(v.name) || !Number.isFinite(v.x) || !farmInSite(v.x, v.z, 4)) return false;
+        const bay = typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        return Boolean(bay) && !farmInSite(bay.x, bay.z, 4) && !Object.values(FARM_STEP_GEAR).flat().some(k => typeof rwGearOwned === 'function' && rwGearOwned(k) === v);
+      }) || null;
+    }
+// He drives it to its own place by the lane, as he fetches the farm's machines (returnVehicleHome, js/vehicles.js, looks at the straight
+// line over the hills and would never set off from here); what flies goes home by itself
+async function farmStrayHome(v) {
+      const what = farmPlain(v.name).replace(/ with .*$/, ''), bay = homeBayFor(v);
+      if (v.broken) return farmRouteWait(`mending the ${what}, it stands on the farm's land`);
+      if (vehicleTypeFor(v.name).mode === 'air') { if (typeof scheduleReturnHome === 'function') scheduleReturnHome(v); return farmRouteWait(`flying the ${what} home first, it stands on the farm's land`); }
+      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `fuel for the ${what}` };
+      farmSay(`Taking the ${what} home`, '🚗', `The ${what} stands right where the farm goes. Back to its place with it before I start.`);
+      const ok = await farmDrive(v, bay);
+      await farmUnboard(v);
+      return ok || farmRouteWait(`getting the ${what} off the farm's land`);
     }
 // The land work, one sweep at a time (a step finishes when its 0..1 is 1)
 async function farmLandStep(key) {
       const F = farmState(), L = F.land, S = farmSite();
       const prop = { clear: 'cleared', grade: 'graded', drain: 'drained', fence: 'fenced', lane: 'lane' }[key];
       if (L[prop] >= 1) return true;
+      const stray = farmStrayVehicle();
+      if (stray) { const r = await farmStrayHome(stray); if (r !== true) return r; }
       // what it needs
       const gear = (FARM_STEP_GEAR[key] || []).map(k => [k, typeof rwGearOwned === 'function' ? rwGearOwned(k) : null]);
       const missing = gear.filter(([, v]) => !v).map(([k]) => k);
@@ -1864,7 +2163,8 @@ async function farmLandStep(key) {
           const done = Math.floor(L[prop] * sweeps + 1e-6);
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
             ? 'Pushing over the pines and aspens with the dozer, bucking them with the saw, picking the glacier stones onto piles by the north fence.'
-            : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the north yard; the cut fills the hollows), the grader trimming behind.`);
+            : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
+          if (key === 'clear') farmFellStart(v);
           for (let i = done; i < sweeps; i++) {
             const z = S.maxZ - (i + 0.5) * D / sweeps;
             const a = { x: i % 2 ? S.maxX - 4 : S.minX + 4, z }, b = { x: i % 2 ? S.minX + 4 : S.maxX - 4, z };
@@ -1877,8 +2177,8 @@ async function farmLandStep(key) {
           }
           await farmPark(v);
           farmDiary(key === 'clear' ? 'Cleared the farm site' : 'Graded the farm level', key === 'clear' ? '🌲' : '🚜', key === 'clear'
-            ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The bench is bare now; I can see how big it really is.`
-            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one level with a little fall to the ditches. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
+            ? `${farmWildSpots.trees.length} trees down and bucked, ${farmWildSpots.stones.length} stones on the piles by the north fence. The land is bare now; I can see how big it really is.`
+            : `Days on the dozer and the grader: the knolls cut, the hollows filled, the whole ${farmSiteText()} one flat level. ${Math.round((F.site.survey.find(r => r.id === S.id) || {}).cutM3 / 1000 || 0)}k m³ moved.`);
           return true;
         }
         if (key === 'drain') {
@@ -1936,22 +2236,29 @@ async function farmLandStep(key) {
         }
         if (key === 'lane') {
           const g = gear[0][1], truck = gear[1][1];
-          farmSay('Building the farm lane', '🛣️', `Cutting the lane down from the farm to Yard Street, ${Math.round(farmLaneLength() / FARM_U)} m, then 20 cm of crushed gravel, graded and crowned.`);
+          farmSay('Building the farm lane', '🛣️', `Cutting the lane down from the farm to ${farmRoadName()}, ${Math.round(farmLaneLength() / FARM_U)} m, then 20 cm of crushed gravel, graded and crowned.`);
           const P = farmLanePoints();
           for (let s = 1 + Math.floor(L.lane * 4); s <= 4; s++) {
             const f = s / 4, idx = Math.min(P.length - 1, Math.round(f * (P.length - 1)));
-            if (k <= 1 || s % k === 0 || s === 4) { if (!(await farmDrive(truck, { x: P[idx][0], z: P[idx][1] + 3 })) || !(await farmDrive(g, { x: P[idx][0], z: P[idx][1] }, 0.6))) return farmRouteWait('reaching the lane'); }
+            if (k <= 1 || s % k === 0 || s === 4) {
+              // (the last stretch ends at the gate: on through it, the truck to one side in the yard, the grader behind it. The spots were in the
+              // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
+              const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = S.id !== 'west' ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };   // (in the yard from the first stretch on: beside the grader's spot at the road's end, 3 u off, there is no room for both, BUG-388)
+              // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
+              const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
+              if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
+            }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));
             L.lane = f;
             farmRefreshGround(); farmBuildLane();
           }
           farmUse('gravel', farmStock('gravel'));
           await farmPark(g); await farmPark(truck);
-          farmDiary('Built the farm lane', '🛣️', `The lane is in: ${Math.round(farmLaneLength() / FARM_U)} m of gravel from the end of Yard Street up to the farm gate, and the farm roads inside: the yard, and the field road between the three fields. A truck can come and go now.`);
+          farmDiary('Built the farm lane', '🛣️', `The lane is in: ${Math.round(farmLaneLength() / FARM_U)} m of gravel from the end of ${farmRoadName()} up to the farm gate, and the farm roads inside: the yard, and the field road between the three fields. A truck can come and go now.`);
           return true;
         }
         return false;
-      } finally { farmJobActive = false; }
+      } finally { farmJobActive = false; farmFellStop(); }
     }
 
 // What still stops a step (null: nothing, it can go on). The agenda's check asks this every few
@@ -1963,7 +2270,7 @@ function farmVehicleBlock(v) {
       const tank = (farmState().buildings.fueltank || {}).stage === 'done' && farmStock('diesel') > 40;
       if (fuelLeft(v) <= 5 && !tank && !(typeof fuelCanFor === 'function' && fuelCanFor('diesel'))) {
         // ask (again): a wait on diesel with no request open would never end (requestFuel skips it if one is open)
-        if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm has no fuel tank yet.`);
+        if (typeof requestFuel === 'function') requestFuel('diesel', `The ${farmPlain(v.name)} is out of diesel and the farm has no fuel tank yet.`, v);
         return { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
       }
       return null;
@@ -2080,7 +2387,7 @@ window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { farmR
 // --- For the AI and the Brain tab ---------------------------------------------------------------------
 function farmSummaryForAI() {
       const F = state.farm;
-      if (!F || !F.startedAt) return 'no farm yet (you could build a big grain farm on the benchland past the north yard: it is a long project on your agenda)';
+      if (!F || !F.startedAt) return 'no farm yet (you could build a big grain farm on the meadows past the plants: it is a long project on your agenda)';
       const b = Object.keys(F.buildings).filter(k => F.buildings[k].stage === 'done').map(k => FARM_BUILDINGS[k].label.toLowerCase());
       const fields = F.fields.map(f => `${f.name.toLowerCase()} ${f.crop ? `${f.crop} ${(farmCropStage(f) || {}).name || ''}` : f.soil}`).join(', ');
       return `farm at ${farmSiteText()}; land cleared ${Math.round(F.land.cleared * 100)}%, graded ${Math.round(F.land.graded * 100)}%, fenced ${Math.round(F.land.fenced * 100)}%; buildings done: ${b.join(', ') || 'none'}; fields: ${fields || 'not laid out'}; bins: ${farmBinSummary() || 'empty'}; flour ${Math.round(F.flour || 0)} kg; earned $${F.earnings}; home: ${F.home || 'town house'}`;
@@ -2162,7 +2469,7 @@ function farmVisibilityFrame() {
       if (farmGroup.userData.near !== near) {
         farmGroup.userData.near = near;
         // (the livestock hauler's rig is shown only while it is on a run: js/farmhaul.js)
-        farmGroup.children.forEach(c => { if (c !== farmGroundMesh && !(c.userData && c.userData.haulRig)) c.visible = near; });
+        farmGroup.children.forEach(c => { if (c !== farmGroundMesh && !(c.userData && c.userData.haulRig)) { c.visible = near; c.userData.solidKept = !near; } });   // (hidden for the camera, still in his way: js/solid.js)
       }
     }
 window.addEventListener('DOMContentLoaded', () => {

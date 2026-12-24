@@ -171,13 +171,16 @@ async function liftPalletHome(site, v) {
       const here = { ...local(mesh.position), ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       const door = flSnap(local(workshopAssemblyBay(1).outside), Math.PI / 2), end = flSnap(local(C), flHeading(C.rotY) * Math.PI / 2), w = q => ({ x: S.x + flAxle(q).x, z: S.z + flAxle(q).z });
       tripMood('Forklift: round to the hangar door, empty');
-      const road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, false), world);
+      let road = flRoadPoses(v, start, w(start), w(door), flAxle(door), Math.PI / 2, q => forkliftWorldHit(q, world, false), world);
+      // (the road planner knows it by its width only and may bend where it has no room to swing: then its own planner, square by square)
+      if (road.fail) { const leg = await forkliftLeg(site, start, door, [], false, q => forkliftWorldHit(q, world, false)); if (!leg.fail) road = leg; else console.warn('forklift home from the lift, its own way:', leg.fail); }
       const at = road.fail ? null : flSnap(road.poses[road.poses.length - 1], Math.PI / 2);
       const leg = at ? await forkliftLeg(site, at, end, [], false, flSiteHit(base, world, false)) : { fail: road.fail };
       if (leg.fail) { console.warn('forklift home from the lift:', leg.fail); return false; }
-      await forkliftDrivePoses(v, [here, ...road.poses], true);
+      const drive = async poses => { const ok = await forkliftDrivePoses(v, poses, true) !== false; if (!ok) { v.x = mesh.position.x; v.z = mesh.position.z; v.rotY = mesh.rotation.y; } return ok; };
+      if (!await drive([here, ...road.poses])) return false;
       tripMood('Forklift: in at the hangar door and back to its charger');
-      await forkliftDrivePoses(v, [road.poses[road.poses.length - 1], ...leg.poses], true);
+      if (!await drive([road.poses[road.poses.length - 1], ...leg.poses])) return false;
       await flMastTo(v, () => ({ h: 0, t: flLevelTilt(v) }), 300);
       v.plugged = true;
       forkliftChargerShow(v);

@@ -786,17 +786,48 @@ function imTentModel(lower) {
       return K.done(dome, door, ...poles);
     }
 
+// A packed bag of canvas on its feet, soft and stuffed: a daypack (45 x 30 x 18 cm, about 20 L) or a hiker's rucksack (68 x 34 x 24 cm, 50 L; est. from the
+// usual sizes). Its back to -z. He carries it by its grab loop (userData.hangAt, js/animations.js keloHoldInHands)
 function imBackpackModel(lower) {
-      const K = imKit();
-      const col = /red/.test(lower) ? 0xb91c1c : /blue/.test(lower) ? 0x1e40af : /green|hiking/.test(lower) ? 0x3f6212 : 0x334155;
-      const big = /hiking|camping|rucksack|expedition/.test(lower);
-      const H = big ? 0.68 : 0.45, W = big ? 0.34 : 0.3, D = big ? 0.24 : 0.18;
-      const body = K.rr(W, D, H, 0.06, col, 0, 0, 0, IM.cloth);
-      const lid = K.rr(W * 0.9, D * 0.95, 0.07, 0.05, col, 0, H - 0.03, -0.0, IM.cloth);
-      const pocket = K.rr(W * 0.7, 0.06, H * 0.35, 0.03, 0x111827, 0, 0.06, D / 2 + 0.01, IM.cloth);
-      const straps = [-1, 1].map(s => K.tube([[s * 0.07, H - 0.06, -D / 2], [s * 0.09, H * 0.6, -D / 2 - 0.05], [s * 0.1, 0.1, -D / 2 - 0.02]], 0.012, 0x111827, IM.cloth));
-      const loop = K.torus(0.03, 0.006, 0x111827, 0, H + 0.04, -D / 2 + 0.02, IM.cloth, Math.PI);
-      return K.done(body, lid, pocket, ...straps, loop);
+      const K = imKit(), big = /hiking|camping|rucksack|expedition/.test(lower), web = 0x1b1e24;
+      const col = /red/.test(lower) ? 0x9f2a24 : /blue/.test(lower) ? 0x274b7d : /green|hiking/.test(lower) ? 0x4d5c33 : /black/.test(lower) ? 0x23262b : 0x46505c;
+      const H = big ? 0.6 : 0.44, W = big ? 0.32 : 0.29, D = big ? 0.2 : 0.14, dark = new THREE.Color(col).multiplyScalar(0.72).getHex(), parts = [];
+      const soft = (w, h, d, c, x, y, z, seed, round) => { const o = K.of(softBoxGeometry(w, h, d, { round: round || [w * 0.3, Math.min(h * 0.3, 0.07), d * 0.46], rumple: 0.01, wave: 0.2, seed, edge: 0.04 }), c, IM.cloth); o.position.set(x, y, z); parts.push(o); return o; };
+      const strap = (pts, w, c = web) => { const o = K.tube(pts, w / 2, c, IM.cloth); parts.push(o); return o; };
+      soft(W, H, D, col, 0, H / 2, 0, 3);
+      if (big) { soft(W * 0.98, 0.09, D * 1.12, dark, 0, H + 0.02, 0.002, 5); for (const s of [-1, 1]) soft(0.055, H * 0.42, D * 0.7, dark, s * (W / 2 + 0.008), H * 0.25, 0, 7 + s); }
+      soft(W * 0.8, H * 0.42, 0.055, dark, 0, H * 0.27, D / 2 + 0.018, 9);                                      // front pocket
+      // zips: over the top of the bag and over the pocket, with their pulls
+      const f = D / 2 - 0.012;
+      if (!big) strap([[-W * 0.4, H * 0.55, f - 0.012], [-W * 0.36, H * 0.86, f - 0.028], [0, H * 0.965, f - 0.04], [W * 0.36, H * 0.86, f - 0.028], [W * 0.4, H * 0.55, f - 0.012]], 0.006);
+      strap([[-W * 0.33, H * 0.42, D / 2 + 0.036], [0, H * 0.43, D / 2 + 0.043], [W * 0.33, H * 0.42, D / 2 + 0.036]], 0.005);
+      for (const [x, y, z] of [[W * 0.29, H * 0.41, D / 2 + 0.045], ...(big ? [] : [[W * 0.41, H * 0.53, f - 0.002]])]) parts.push(K.box(0.007, 0.026, 0.004, 0xb8bec5, x, y, z, IM.steel));
+      // shoulder straps: wide and padded, off the top of its back, out over the shoulder and in again low down
+      for (const s of [-1, 1]) {
+        const o = strap([[s * 0.055, H * 0.93, -D / 2 + 0.012], [s * 0.075, H * 0.86, -D / 2 - 0.045], [s * 0.095, H * 0.62, -D / 2 - 0.066], [s * 0.115, H * 0.36, -D / 2 - 0.042], [s * W * 0.43, H * 0.1, -D / 2 + 0.016]], 0.016, dark);
+        o.scale.x = 1;
+        strap([[s * 0.103, H * 0.52, -D / 2 - 0.066], [s * 0.112, H * 0.32, -D / 2 - 0.052], [s * W * 0.44, H * 0.09, -D / 2 + 0.014]], 0.007);
+        parts.push(K.box(0.03, 0.02, 0.008, web, s * 0.105, H * 0.47, -D / 2 - 0.068, IM.plastic));
+        if (big) strap([[s * W * 0.45, 0.09, -D / 2 + 0.01], [s * (W * 0.5 + 0.05), 0.09, -D / 2 - 0.06], [s * 0.1, 0.085, -D / 2 - 0.12]], 0.018, dark);
+      }
+      // the grab loop, sewn into the top of its back
+      const top = H + (big ? 0.075 : 0.035), z0 = -D / 2 + (big ? 0.0 : 0.025);
+      strap([[-0.05, H - 0.012, z0], [-0.042, top - 0.012, z0], [0, top, z0], [0.042, top - 0.012, z0], [0.05, H - 0.012, z0]], 0.011);
+      const m = K.done(...parts);
+      m.userData.hangAt = [0, top, z0];
+      return m;
+    }
+
+// An empty burlap sack, 58 x 102 cm (23 x 40 in, the usual potato sack, est.), folded once across: it hangs over his hands
+function imBurlapSackModel() {
+      const K = imKit(), w = 0.58, l = 0.51, tan = 0xb8965f, seam = 0x8d6f42, parts = [], cut = (a, b, k) => [[-a / 2, -b / 2], [a / 2, -b / 2 + k], [a / 2 - k, b / 2], [-a / 2 + k * 0.4, b / 2 - k * 0.3]];
+      const under = K.sheet(cut(w, l, 0.008), 0.009, tan, IM.cloth, { round: 0.012, rumple: 0.5, seed: 4, edge: 0.03 });
+      const over = K.sheet(cut(w - 0.012, l - 0.02, 0.012), 0.009, tan, IM.cloth, { round: 0.012, rumple: 0.6, seed: 11, edge: 0.03 }); over.position.set(0.004, 0.0075, 0.006);
+      parts.push(under, over);
+      const hem = K.sheet([[-w / 2 + 0.01, -0.016], [w / 2 - 0.01, -0.014], [w / 2 - 0.012, 0.014], [-w / 2 + 0.012, 0.016]], 0.006, seam, IM.cloth, { round: 0.008, rumple: 0.4, seed: 6, edge: 0.03 }); hem.position.set(0, 0.013, l / 2 - 0.03);
+      parts.push(hem);
+      for (const s of [-1, 1]) { const o = K.sheet([[-0.006, -l / 2 + 0.03], [0.006, -l / 2 + 0.03], [0.006, l / 2 - 0.04], [-0.006, l / 2 - 0.04]], 0.005, seam, IM.cloth, { round: 0.005, rumple: 0.4, seed: 8, edge: 0.03 }); o.position.set(s * (w / 2 - 0.018), 0.0135, 0); parts.push(o); }
+      return K.done(...parts);
     }
 
 function imLifeJacketModel() {
@@ -2381,6 +2412,7 @@ const IM_RULES = [
   [/frisbee|flying disc/, () => imFrisbeeModel()],
   [/\btent\b/, l => imTentModel(l)],
   [/backpack|rucksack|day ?pack|knapsack/, l => imBackpackModel(l)],
+  [/^(?!.*\b(of|full|filled)\b).*(burlap|gunny|hessian|potato) ?(sacks?|bags?)\b/, () => imBurlapSackModel()],
   [/life ?jacket|life vest|\bpfd\b|buoyancy aid/, () => imLifeJacketModel()],
   [/^(?!.*weld).*(helmet|hard ?hat)/, l => imHelmetModel(l)],
   [/ice skates|roller skates|inline skates|figure skates|hockey skates|\bskates\b/, l => imSkatesModel(l)],

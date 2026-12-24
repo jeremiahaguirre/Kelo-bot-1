@@ -20,7 +20,7 @@ const PC_STEP_MS = WORLD_DAY_MS / 24 / 6;   // ten world minutes (five real ones
 const PC_STEP_HOURS = 1 / 6;
 const PC_MAX_STEPS = 40000;                  // catch-up limit (about 140 real days)
 const PC_WILT_AT = 0.75;                     // health below this shows as wilting
-const PC_CAN_RE = /watering can|garden hose|\bhose\b/i;
+const PC_CAN_RE = /watering can|(garden|water(ing)?) hose|^(an? )?hose$/i;   // (not any hose: he took the dust collector's for his can, could not fetch it, and never watered)
 const PC_FERT_RE = /fertili[sz]er|compost|bone ?meal|blood ?meal|plant food|manure|worm castings/i;
 const PC_TAP = { x: MAP_LAYOUT.garden.x + 1.2, z: MAP_LAYOUT.garden.z - 1.5 };   // the garden's yard hydrant, behind the beds (Garden Lane stays clear)
 const PC_TAP_SIDE = -1;   // its spout and pad face north, away from the beds: between the two beds behind it he could not get out again
@@ -648,9 +648,16 @@ function pcUpdateSpray(sp, dt) {
     }
 
 // --- The watering can in his hands ------------------------------------------------------------------
-function pcCanModel() {
-      const name = hasItem(PC_CAN_RE);
-      const can = typeof buildItemModel3D === 'function' ? buildItemModel3D(name || 'A watering can', { label: false }) : new THREE.Group();
+const pcCans = new WeakMap();             // a can he has poured with -> its parts
+// (`had`: the can in his hands, or null for one of his own out of nowhere. It is turned with its spout forward and keeps its size)
+function pcCanModel(had = null) {
+      if (had && pcCans.has(had)) return Object.assign(pcCans.get(had), { want: 0 });
+      const name = hasItem(PC_CAN_RE) || 'A watering can';
+      const can = had || (typeof buildItemModel3D === 'function' ? lifeSize(buildItemModel3D(name, { label: false })) : new THREE.Group());
+      if (can.parent) can.parent.remove(can);
+      can.position.set(0, 0, 0); can.rotation.set(0, 0, 0);
+      can.updateMatrixWorld(true);
+      const k = can.scale.x;
       let rose = null;
       can.traverse(o => {
         const p = o.geometry && o.geometry.parameters;
@@ -660,34 +667,44 @@ function pcCanModel() {
         // Some other model: the far top corner of it is where the water comes out
         const box = new THREE.Box3().setFromObject(can);
         rose = new THREE.Object3D();
-        rose.position.set(box.max.x, box.max.y, (box.min.z + box.max.z) / 2);
+        rose.position.set(box.max.x, box.max.y, (box.min.z + box.max.z) / 2).divideScalar(k);
         can.add(rose);
       }
       const body = new THREE.Object3D();
-      body.position.set(0, 0.2, 0);
+      body.position.set(0, 0.2 / k, 0);
       can.add(body);
       can.rotation.y = -Math.PI / 2; // spout forward
       const tilt = new THREE.Group();
       tilt.add(can);
       const outer = new THREE.Group();
       outer.add(tilt);
-      outer.userData.itemName = name || 'A watering can';
-      return { obj: outer, tilt, rose, body, can, want: 0 };
+      Object.assign(outer.userData, { itemName: can.userData.itemName || name, ownSize: true, jobTool: can.userData.jobTool });
+      // (long from front to back, and held so: not turned across in front of him, js/animations.js keloCarrySize)
+      if (typeof keloCarrySize === 'function') { const z = keloCarrySize(outer); if (outer.userData.carryTurn) { outer.userData.carryTurn = 0; z.set(z.z, z.y, z.x); } }
+      const held = { obj: outer, tilt, rose, body, can, want: 0 };
+      pcCans.set(outer, held);
+      return held;
     }
-
 function pcHoldCan() {
-      pcHeld = pcCanModel();
-      const had = typeof carriedObject !== 'undefined' && carriedObject && PC_CAN_RE.test(carriedObject.userData.itemName || '') ? carriedObject : null;
-      if (had && typeof keloHand !== 'undefined' && had.parent === keloGroup) {
+      const had = typeof carriedObject !== 'undefined' && carriedObject && PC_CAN_RE.test(carriedObject.userData.itemName || '') && typeof keloHand !== 'undefined' && carriedObject.parent === keloGroup ? carriedObject : null;
+      const p0 = had && had.position.clone();
+      pcHeld = pcCanModel(had);
+      if (had && had !== pcHeld.obj) {
         // (the can he brought is the one he waters with: it stays in his hands and turns its spout forward)
-        const can = pcHeld.can, y = can.rotation.y;
-        pcHeld.obj.userData.jobTool = had.userData.jobTool;
-        keloHand.placeholder = had;
+        const { can, tilt, obj } = pcHeld, y = can.rotation.y, u = obj.userData, size = u.carrySize, band = size && typeof keloCarryBand === 'function' ? { ...keloCarryBand(obj) } : null, w0 = size ? size.z : 0;
         carriedObject = null;
-        setCarriedObject(pcHeld.obj, 0, { inHand: true });
-        can.rotation.y = 0;
-        keloTween(500, k => { can.rotation.y = y * k; });
-      } else if (typeof setCarriedObject === 'function') setCarriedObject(pcHeld.obj);
+        setCarriedObject(obj, 0, { inHand: true });
+        // (from where it was, swung round; his hands come together round it as it turns)
+        const turn = k => {
+          const e = smoothstep(k);
+          can.rotation.y = y * e;
+          if (band) u.carryBand = { ...band, w: Math.max(band.w, w0 * Math.cos(y * smoothstep(Math.min(1, k + 0.22)))) };   // (a little ahead of it: they take a moment)
+          if (tilt.parent) tilt.position.copy(p0).sub(obj.position).multiplyScalar(1 - e);
+        };
+        if (typeof keloHoldInHands === 'function') keloHoldInHands('walk');
+        turn(0);
+        keloTween(1000, turn);
+      } else if (!had && typeof setCarriedObject === 'function') setCarriedObject(pcHeld.obj);
       state.microPose = 'normal';
       return pcHeld;
     }

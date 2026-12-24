@@ -186,8 +186,8 @@ function companionUpdateGround(c, x, z, heading, span, asleep) {
     }
 
 // --- Where they may go ---------------------------------------------------------------------------
-function companionLakeMaxZ() {
-      return (typeof SITE !== 'undefined' && SITE.lake && typeof SITE.lake.shoreZ === 'number') ? SITE.lake.shoreZ - 0.35 : 7.15;
+function companionLakeMaxZ(x = 0) {
+      return typeof siteShoreZ === 'function' && typeof SITE !== 'undefined' && SITE.southShore ? siteShoreZ(x) - 0.35 : 7.15;
     }
 
 // Water is the lake, nothing else. At home the only water body is the lake south of SITE.lake.shoreZ
@@ -196,8 +196,8 @@ function companionLakeMaxZ() {
 // asked on the wet sand by the shore.
 const COMPANION_SHORE_BAND = 1.5;
 function companionInWater(x, z) {
-      if (z > companionLakeMaxZ()) return true;
-      const shore = (typeof SITE !== 'undefined' && SITE.lake && typeof SITE.lake.shoreZ === 'number') ? SITE.lake.shoreZ : 7.5;
+      if (z > companionLakeMaxZ(x)) return true;
+      const shore = companionLakeMaxZ(x) + 0.35;
       if (z < shore - COMPANION_SHORE_BAND) return false;
       const level = typeof WATER_LEVEL === 'number' ? WATER_LEVEL : -0.18;
       return typeof getAnalyticalGroundHeight === 'function' && level - getAnalyticalGroundHeight(x, z) > -0.08;
@@ -226,7 +226,7 @@ function companionPosBlocked(x, z, goal) {
     }
 
 function companionSafeSpot(x, z, goal) {
-      const maxZ = companionLakeMaxZ();
+      const maxZ = companionLakeMaxZ(x);
       const cz = Math.min(maxZ, z);
       if (!companionPosBlocked(x, cz, goal)) return { x, z: cz };
       for (let r = 0.6; r <= 3.0; r += 0.6) {
@@ -255,7 +255,7 @@ function companionMinObstacleDist(x, z, goal) {
 // from the nearest obstacle is allowed, so it can always work its way out
 function companionEscapesBlock(cx, cz, tx, tz, goal) {
       if (!companionPosBlocked(tx, tz, goal)) return true;
-      const maxZ = companionLakeMaxZ();
+      const maxZ = companionLakeMaxZ(cx);
       if (cz > maxZ && tz < cz) return true;
       // Inside a keep-out area (a save from before, or a works site marked round it): it may walk out
       if (companionNoGo(cx, cz)) return true;
@@ -313,7 +313,7 @@ function companionNoGoDetour(ax, az, bx, bz) {
       const mx = ax + dx * k, mz = az + dz * k;
       for (const off of [4, 7, 11, 16]) {
         for (const side of [1, -1]) {
-          const wx = mx + px * off * side, wz = Math.min(companionLakeMaxZ() - 0.5, mz + pz * off * side);
+          const wx = mx + px * off * side, wz = Math.min(companionLakeMaxZ(wx) - 0.5, mz + pz * off * side);
           if (companionPosBlocked(wx, wz, null)) continue;
           if (companionNoGoLineHit(ax, az, wx, wz) >= 0 || companionNoGoLineHit(wx, wz, bx, bz) >= 0) continue;
           if (typeof segmentClear === 'function' && (!segmentClear(ax, az, wx, wz, COMPANION_NOWHERE) || !segmentClear(wx, wz, bx, bz, COMPANION_NOWHERE))) continue;
@@ -420,7 +420,7 @@ function companionStep(c, goal, speed, dt, opts) {
           c.speed = Math.max(0, c.speed - accel * 2 * dt);
         }
       }
-      fz = Math.min(fz, companionLakeMaxZ());
+      fz = Math.min(fz, companionLakeMaxZ(fx));
       const moved = Math.hypot(fx - c.pos.x, fz - c.pos.z);
       c.pos.x = fx;
       c.pos.z = fz;
@@ -437,7 +437,7 @@ function companionIsNightOrSleep() {
 function companionPickRoamTarget(c) {
       const kp = typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : state.botPos;
       const R = c === companionBot ? [3, 16] : c.kind === 'cat' ? [2.5, 9] : [3, 13];
-      const maxZ = companionLakeMaxZ();
+      const maxZ = companionLakeMaxZ(kp.x);
       const minX = typeof WORLD_MIN_X === 'number' ? WORLD_MIN_X + 1 : -59, maxX = typeof WORLD_MAX_X === 'number' ? WORLD_MAX_X - 1 : 59;
       const minZ = typeof WORLD_MIN_Z === 'number' ? WORLD_MIN_Z + 1 : -59;
       for (let i = 0; i < 24; i++) {
@@ -1863,9 +1863,8 @@ function companionFetchFrame(p, dt, petGy) {
 function pickFetchLandingSpot(origin, throwNo) {
       // (9 units back from the water: bounces and the roll carry it up to about 11 units past where
       // it first lands, and the throws go every way)
-      const shoreMaxZ = companionLakeMaxZ() - 9.0;
       const valid = (x, z) => {
-        if (z > shoreMaxZ) return false;
+        if (z > companionLakeMaxZ(x) - 9.0) return false;
         if (companionPosBlocked(x, z, null)) return false;
         if (typeof segmentClear === 'function' && !segmentClear(origin.x, origin.z, x, z, COMPANION_NOWHERE)) return false;
         return true;

@@ -36,24 +36,24 @@ function buildScooterDock3D() {
       const ledMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.2, roughness: 0.2 });
 
       // Concrete charging pad & perimeter safety stripe
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.045, 1.55), conc);
-      pad.position.set(0, 0.022, 0);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.045, 1.95), conc);
+      pad.position.set(0, 0.022, -0.2);   // (from its back wheel to behind the post; the scooter is 1.55 long, js/vehicles.js, and its front wheel stood in the post)
       pad.receiveShadow = true;
       g.add(pad);
 
-      const border = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.048, 1.46), stripe);
-      border.position.set(0, 0.024, 0);
+      const border = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.048, 1.86), stripe);
+      border.position.set(0, 0.024, -0.2);
       g.add(border);
-      const innerPad = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.05, 1.38), conc);
-      innerPad.position.set(0, 0.025, 0);
+      const innerPad = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.05, 1.78), conc);
+      innerPad.position.set(0, 0.025, -0.2);
       innerPad.receiveShadow = true;
       g.add(innerPad);
 
       // Front wheel chock cradle
       const chockL = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.26), dark);
-      chockL.position.set(-0.08, 0.14, -0.35);
+      chockL.position.set(-0.08, 0.14, -0.6);
       const chockR = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.22, 0.26), dark);
-      chockR.position.set(0.08, 0.14, -0.35);
+      chockR.position.set(0.08, 0.14, -0.6);
       g.add(chockL, chockR);
 
       // Pedestal post behind chock (at world SCOOTER_DOCK.postX, postZ)
@@ -141,12 +141,92 @@ function scooterRangeOk(v, target) {
       return scooterCharge(v) >= (there + back) * 1.33 * SCOOTER_CHARGE_PER_UNIT;
     }
 
+// Rolled the last metre onto its stand at the dock (from his side, or where he got off it), then the cable in. False when something is in the way
+async function scooterRollOn(sc) {
+      const D = SCOOTER_DOCK, fwd = [Math.cos(D.rotY), -Math.sin(D.rotY)];
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
+      // (straight there if that is free, or else back in line with it first)
+      const roll = to => {
+        const from = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : D.rotY }, turn = ((D.rotY - from.r + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+        const at = k => { const e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e, rotY: from.r + turn * e }; };
+        const set = k => {
+          Object.assign(sc, at(k));
+          if (m) { m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z); m.rotation.y = sc.rotY; }
+        };
+        return { at, set };
+      };
+      const straight = roll(D), blocked = typeof smFree === 'function' && smFree(sc, [0.2, 0.4, 0.6, 0.8, 1].map(straight.at), ['kelo']);
+      for (const to of blocked ? [{ x: D.x - fwd[0], z: D.z - fwd[1] }, D] : [D]) {
+        const { at, set } = roll(to);
+        if (typeof smPlay === 'function') { if (!(await smPlay(sc, 900, at, set, ['kelo']))) return false; }
+        else if (typeof keloTween === 'function') await keloTween(900, set); else set(1);
+      }
+      sc.x = D.x; sc.z = D.z; sc.rotY = D.rotY;
+      return true;
+    }
+// Wheeled in at his right hand: first to behind the dock, in line with it, then straight in (from the side its front wheel swung into the post)
+function scooterDockLine(back) { const D = SCOOTER_DOCK; return { x: D.x - Math.cos(D.rotY) * back, z: D.z + Math.sin(D.rotY) * back }; }
+async function scooterWheelIn(sc) {
+      const D = SCOOTER_DOCK, beside = back => { const p = scooterDockLine(0.35 + back); return { x: p.x - Math.sin(D.rotY) * 0.5, z: p.z - Math.cos(D.rotY) * 0.5 }; };
+      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, ran: keloClock() };
+      try {
+        if (typeof renderAllUI === 'function') renderAllUI();
+        for (const back of [2.6, 0]) { state.targetPos = beside(back); await waitForArrival(240000); }
+      } finally { scooterPushing = null; }
+      if (Math.hypot(state.botPos.x - D.x, state.botPos.z - D.z) > 2.6) return false;
+      return scooterRollOn(sc);
+    }
+// Off its dock again: wheeled back beside him, his hand on the bar, till its nose is clear of the post. (Ridden straight off it, the last check
+// held it at the post's side, its wheel 3 cm from it: it never left the dock)
+let scooterBacking = null;
+// (a step of 30 cm or so to p; js/solid.js looks at where he is every frame, as on any other)
+async function scooterStepTo(p) {
+      const b = { ...state.botPos };
+      if (Math.hypot(p.x - b.x, p.z - b.z) > 0.6) return;
+      await keloTween(450, q => { state.botPos.x = b.x + (p.x - b.x) * q; state.botPos.z = b.z + (p.z - b.z) * q; state.targetPos = { ...state.botPos }; });
+    }
+async function scooterRollOut(sc) {
+      const D = SCOOTER_DOCK, m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null, far = 2.6;
+      if (!m || typeof choreStand !== 'function' || Math.hypot(sc.x - D.x, sc.z - D.z) > 0.4) return true;
+      // (standing across the dock, as an older game may have left it: nothing of it is by the post, and there is no way between the two)
+      if (Number.isFinite(sc.rotY) && Math.cos(sc.rotY - D.rotY) < 0.94) return true;
+      const bx = -Math.cos(D.rotY), bz = Math.sin(D.rotY), at = q => ({ x: sc.x + bx * q, z: sc.z + bz * q, rotY: Number.isFinite(sc.rotY) ? sc.rotY : D.rotY });
+      if (typeof smFree === 'function' && smFree(sc, [0.3, 0.8, 1.4, 2, far].map(at), ['kelo'])) return true;
+      // (beside the bar, on the side he boards it from)
+      const P = { x: sc.x - bx * 0.5 - Math.sin(D.rotY) * 0.62, z: sc.z - bz * 0.5 - Math.cos(D.rotY) * 0.62 };
+      // (by way of its tail, clear of the charging post: straight to the bar from the far side a leg went through the post and its cable)
+      if (typeof choreGo === 'function' && Math.hypot(state.botPos.x - P.x, state.botPos.z - P.z) > 0.6) await choreGo(P.x + bx * 1.3, P.z + bz * 1.3, 0.45, 60000);
+      if (!(await choreStand(P.x, P.z, Math.atan2(-bx, -bz), 0.35))) return true;
+      // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
+      if (typeof keloTween === 'function') await scooterStepTo(P);
+      const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
+      state.moodTitle = 'Wheeling the e-scooter off its dock';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      const hold = () => { const h = keloGroup.position, p = grips.map(g => g.getWorldPosition(new THREE.Vector3())).sort((a, b) => v.copy(a).distanceTo(h) - w.copy(b).distanceTo(h))[0]; return p ? { l: null, r: p } : null; };
+      if (grips.length) { choreReach(hold); await new Promise(r => setTimeout(r, 800)); }
+      scooterBacking = { sc, m, from, k, bx, bz, far, got: 0 };
+      try {
+        state.targetPos = { x: k.x + bx * far, z: k.z + bz * far };
+        await waitForArrival(12000);
+      } finally { scooterBacking = null; if (grips.length) choreLetGo(); }
+      return Math.hypot(sc.x - D.x, sc.z - D.z) > 1;   // (held up on the way: it stands where it got to, and he rides from there)
+    }
+// (as far back as he has walked, in line with the dock)
+function scooterBackFrame() {
+      const B = scooterBacking;
+      if (!B) return;
+      B.got = Math.max(B.got, Math.min(B.far, (state.botPos.x - B.k.x) * B.bx + (state.botPos.z - B.k.z) * B.bz));
+      B.sc.x = B.from.x + B.bx * B.got; B.sc.z = B.from.z + B.bz * B.got;
+      B.m.position.set(B.sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(B.sc) : B.m.position.y, B.sc.z);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(scooterBackFrame);
 // Flat away from the dock: he walks to it and wheels it home beside him (motor off, it rolls), then plugs it in
+let scooterTook = null;   // where it stood when he took hold of it: from there to his side in a moment, not at once
 let scooterPushing = null, scooterPushTriedAt = 0;
 async function scooterPushHome(sc) {
       if (!sc || scooterPushing || state.riding) return false;
       if (typeof keloIsFree === 'function' && !keloIsFree()) return false;
-      if (Math.hypot(sc.x - SCOOTER_DOCK.x, sc.z - SCOOTER_DOCK.z) < 2.2) { sc.plugged = true; scooterDockShow(sc); return true; }
+      if (Math.hypot(sc.x - SCOOTER_DOCK.x, sc.z - SCOOTER_DOCK.z) < 0.2) { sc.plugged = true; scooterDockShow(sc); return true; }
       scooterPushTriedAt = Date.now();
       state.isBusy = true;
       try {
@@ -158,23 +238,7 @@ async function scooterPushHome(sc) {
         if (Math.hypot(state.botPos.x - sc.x, state.botPos.z - sc.z) > 2.6) return false;
         state.speechBubble = 'Battery\'s flat. I\'ll wheel it home to the dock: it rolls fine with the motor off.';
         state.moodTitle = 'Wheeling the e-scooter home to its dock';
-        scooterPushing = sc;
-        state.targetPos = { x: SCOOTER_DOCK.x - 0.9, z: SCOOTER_DOCK.z };
-        if (typeof renderAllUI === 'function') renderAllUI();
-        await waitForArrival(240000);
-        scooterPushing = null;
-        if (Math.hypot(state.botPos.x - SCOOTER_DOCK.x, state.botPos.z - SCOOTER_DOCK.z) > 2.6) return false;
-        // rolled the last metre onto its stand at the dock (from his side, where it was), then the cable in
-        const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] : null;
-        const from = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : SCOOTER_DOCK.rotY };
-        const turn = ((SCOOTER_DOCK.rotY - from.r + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-        const tween = typeof keloTween === 'function' ? keloTween : async (ms, fn) => fn(1);
-        await tween(900, k => {
-          const e = k * k * (3 - 2 * k);
-          sc.x = from.x + (SCOOTER_DOCK.x - from.x) * e; sc.z = from.z + (SCOOTER_DOCK.z - from.z) * e; sc.rotY = from.r + turn * e;
-          if (m) { m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z); m.rotation.y = sc.rotY; }
-        });
-        sc.x = SCOOTER_DOCK.x; sc.z = SCOOTER_DOCK.z; sc.rotY = SCOOTER_DOCK.rotY;
+        if (!(await scooterWheelIn(sc))) return false;
       } finally {
         scooterPushing = null;
         state.isBusy = false;
@@ -194,6 +258,12 @@ function scooterPushFrame() {
       sc.x = state.botPos.x + fx * 0.35 - fz * 0.5;
       sc.z = state.botPos.z + fz * 0.35 + fx * 0.5;
       sc.rotY = r - Math.PI / 2;
+      const T = scooterTook, u = T ? Math.min(1, Math.max(0, T.ran() / 900)) : 1;
+      if (u < 1) {
+        const k = u * u * (3 - 2 * u);
+        sc.x = T.x + (sc.x - T.x) * k; sc.z = T.z + (sc.z - T.z) * k;
+        sc.rotY = T.r + Math.atan2(Math.sin(sc.rotY - T.r), Math.cos(sc.rotY - T.r)) * k;
+      } else scooterTook = null;
       m.position.set(sc.x, typeof vehicleGroundY === 'function' ? vehicleGroundY(sc) : m.position.y, sc.z);
       m.rotation.y = sc.rotY;
     }

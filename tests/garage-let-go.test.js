@@ -45,7 +45,7 @@ describe('garage: a job stopped part way sets the wheel down', () => {
     const fs = require('fs'), path = require('path');
     const g = fs.readFileSync(path.join(__dirname, '..', 'js', 'garage.js'), 'utf8');
     const m = fs.readFileSync(path.join(__dirname, '..', 'js', 'machines.js'), 'utf8');
-    assert.match(g, /cleanup: garageLetGo/);
+    assert.match(g, /cleanup: \(\) => \{ oilEnd\(\); trackEnd\(\); return garageLetGo\(\); \}/);
     assert.match(m, /finally \{[\s\S]{0,400}plan\.cleanup\) \{ try \{ await plan\.cleanup\(\)/);
   });
 

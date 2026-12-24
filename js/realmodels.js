@@ -103,6 +103,7 @@ const REAL_MODELS = [
   { re: /boogie ?boards?|body ?boards?/, file: 'items/boogie-board.glb', metres: 1.23 },
   { re: /\bt-?shirts?\b|\btee ?shirts?\b/, file: 'items/t-shirt.glb', metres: 0.3 },
   { re: /^(?!.*(electric|horse|fire|emergency|space)).*\b(blankets?|quilts?|afghans?)\b/, file: 'items/throw-blanket.glb', metres: 0.45 },
+  { re: /^(?!.*(door ?mat|yoga)).*(rolled(-| )?(up )?(\w+ )?(rug|carpet)|(rug|carpet) roll\b|roll of (rug|carpet))/, file: 'items/rolled-rug.glb', metres: 1.6 },
   { re: /\b(rugs?|door ?mats?)\b/, file: 'items/rug.glb', metres: 1.58 },
   { re: /(fridge|star|souvenir|refrigerator) magnets?/, file: 'items/star-magnet.glb', metres: 0.06 },
   { re: /\blures?\b|fishing spoon|spinner bait/, file: 'items/pier-lure.glb', metres: 0.113 },
@@ -152,6 +153,13 @@ const REAL_MODELS = [
   { re: /^(?!.*(maker|holder|box)).*(ice cream|waffle|sugar) cones?\b/, file: 'items/ice-cream-cone-strawberry.glb', metres: 0.166 },
   { re: /\bmint\b.*(ice cream |chip )cups?\b|ice cream cups?\b.*\bmint\b/, file: 'items/ice-cream-cup-mint.glb', metres: 0.104 },
   { re: /root beer floats?\b/, file: 'items/root-beer-float.glb', metres: 0.193 },
+  // long and big things that had a stand-in at the wrong size (BUG-172)
+  { re: /^(?!.*(camcorder|\bbag\b|\bcase\b|telescope|adapter|plate|with a tripod)).*\btripods?\b/, file: 'items/camera-tripod.glb', metres: 0.61 },
+  { re: /^(?!.*(ping|pong|tennis|toy|life|holder|leash|board|double|kayak)).*((canoe|boat|wooden) paddles?|^(an? |the )?paddles?$)/, file: 'items/canoe-paddle.glb', metres: 1.449 },
+  { re: /bamboo (poles?|canes?|rods?|staffs?|stakes?)\b/, file: 'items/bamboo-pole.glb', metres: 2.44 },
+  { re: /^(?!.*(toy|mini|desk|bracket|holder|light)).*\bflag ?(poles?|staffs?)\b/, file: 'items/flag-pole.glb', metres: 1.83 },
+  { re: /^(?!.*(bow\b|strings?|case|rosin|music|suite|concerto|record|stand)).*\bcellos?\b/, file: 'items/cello.glb', metres: 1.241 },
+  { re: /^(?!.*(toy|mini)).*\b(crow ?bar|pry ?bar|wrecking bar)\b/, file: 'items/crowbar.glb', metres: 0.761 },
   // long-handled tools (held at full length, js/longtools.js)
   { re: /^(?!.*(toy|tractor|skid|hydraulic|mounted|parts|manual)).*\bpost ?(driver|pounder)\b/, file: 'items/post-driver.glb', metres: 0.749 },
   { re: /^(?!.*(hay|wheel|power|tractor|tow|leaf blower|handle)).*(asphalt|tarmac) rake\b|^(an? |the )?lute rake$/, file: 'items/asphalt-rake.glb', metres: 1.858 },
@@ -239,7 +247,7 @@ function loadRealModelFile(entry) {
     }
 
 function startRealModelLoads() {
-      while (realModelLoading < REAL_MODEL_LOADS_AT_ONCE && realModelQueue.length) {
+      while (realModelLoading < (typeof modelLoadsAtOnce === 'function' ? modelLoadsAtOnce(REAL_MODEL_LOADS_AT_ONCE) : REAL_MODEL_LOADS_AT_ONCE) && realModelQueue.length) {
         realModelLoading++;
         realModelQueue.shift()();
       }

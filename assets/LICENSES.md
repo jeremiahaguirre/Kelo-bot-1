@@ -56,6 +56,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/skid-bay.glb` | Skid bay slab by the crate pad | CC0 1.0 (original work) |
 | `models/buildings/loading-bay.glb` | Loading bay (lines, sign, trolley park) | CC0 1.0 (original work) |
 | `models/buildings/trolley.glb` | Platform trolley | CC0 1.0 (original work) |
+| `models/buildings/tote-shelf.glb` | The supply tote's shelf (steel rack with a roof) | CC0 1.0 (original work) |
 | `models/buildings/chore-mower.glb` | Walk-behind battery mower (after an EGO 21 in) | CC0 1.0 (original work) |
 | `models/buildings/chore-snowblower.glb` | Battery snow blower (after an EGO SNT2110) | CC0 1.0 (original work) |
 | `models/buildings/chore-shelter.glb` | Yard-tool shelter with battery charger | CC0 1.0 (original work) |
@@ -73,6 +74,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-brushpole.glb` | 7 ft water-fed brush pole | CC0 1.0 (original work) |
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
+| `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
@@ -143,6 +145,10 @@ Original work made for Kelo-1 in Blender 4.0 from `tools/blender/workshop/north_
 | `workshop/garage-*.glb` | the garage hall's machines (`tools/blender/workshop/garage.py`, `blender -b -P`): two-post and four-post lift, tire changer, wheel balancer, brake lathe, engine hoist, shop press, spray-cabinet parts washer, air compressor, air tools, MIG welder. Own work, CC0; real sizes in the script's head |
 | `workshop/weld_jib.glb` | the Welding Studio's pillar jib crane, from `tools/blender/workshop/weld_jib.py` (500 kg, 2 m jib: pillar, slewing arm, trolley and chain hoist, hook, radio remote) |
 | `workshop/weld-cart.glb` | the Welding Studio's MIG/TIG welder on its cart (`tools/blender/workshop/weld_cart.py`, Power MIG 215 MPi size) |
+| `workshop/weld-tools.glb` | what he welds with: a WP-17 size TIG torch, a 250 A size MIG gun, electrode tongs, filler rods in their tray (`tools/blender/workshop/weld_tools.py`) |
+| `workshop/weld-bench.glb` | on the welding table: a 5 inch machinist's vise, a 4 1/2 inch angle grinder, a 400 ml spray can (`tools/blender/workshop/weld_bench.py`) |
+| `workshop/weld-hood.glb` | his welding hood at real size for his head (0.60 m wide over the knobs) and the hook it hangs on (`tools/blender/workshop/weld_hood.py`) |
+| `workshop/weld-extractor.glb` | the fume extraction arm over the welding table (`tools/blender/workshop/weld_extractor.py`) |
 | `workshop/plasma-table.glb`, `workshop/roll-cabinet.glb`, `workshop/swarf-bin.glb` | 179 + 122 + 94 KB | CC0 1.0 (original work) | Wing plasma table (Torchmate 4400 size), tool roll cabinet and swarf bin on Workshop floor 1 |
 | `workshop/glove-station.glb` | 74 KB | CC0 1.0 (original work) | glove box on its post and the bin beside it (`tools/blender/workshop/glove_station.py`) |
 | `workshop/esd-bench.glb`, `workshop/bench-instruments.glb`, `workshop/parts-storage.glb` | 86, 205, 378 KB | CC0 1.0 (original work) | floor 2's anti-static benches, their instruments and the parts shelving (`tools/blender/workshop/electronics_benches.py`) |
@@ -215,6 +221,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/juggling-balls.glb` | 18 KB | `juggling-balls.py` | CC0 1.0 (original work) | juggling balls |
 | `items/watering-can.glb` | 11 KB | `watering-can.py` | CC0 1.0 (original work) | watering can |
 | `items/snowshoes.glb` | 31 KB | `snowshoes.py` | CC0 1.0 (original work) | snowshoes |
+| `items/snow-gear.glb` | 73 KB | `snow-gear.py` | CC0 1.0 (original work) | the snowshoes and the skis with their poles as he wears them: left and right parts of their own |
 | `items/seed-packet.glb` | 6 KB | `seed-packet.py` | CC0 1.0 (original work) | packet of seeds |
 | `items/soldering-iron.glb` | 24 KB | `soldering-iron.py` | CC0 1.0 (original work) | soldering iron |
 | `items/climbing-rope.glb` | 65 KB | `climbing-rope.py` | CC0 1.0 (original work) | climbing rope and carabiners |
@@ -266,6 +273,13 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/whistle.glb` | 7 KB | `whistle.py` | CC0 1.0 (original work) | whistle |
 | `items/clapperboard.glb` | 8 KB | `clapperboard.py` | CC0 1.0 (original work) | clapperboard |
 | `items/ball-cap.glb` | 7 KB | `ball-cap.py` | CC0 1.0 (original work) | ball cap |
+| `items/camera-tripod.glb` | 40 KB | `camera-tripod.py` | CC0 1.0 (original work) | camera tripod, folded |
+| `items/canoe-paddle.glb` | 52 KB | `canoe-paddle.py` | CC0 1.0 (original work) | canoe paddle |
+| `items/bamboo-pole.glb` | 82 KB | `bamboo-pole.py` | CC0 1.0 (original work) | bamboo pole |
+| `items/flag-pole.glb` | 65 KB | `flag-pole.py` | CC0 1.0 (original work) | flag pole, its flag rolled up |
+| `items/cello.glb` | 206 KB | `cello.py` | CC0 1.0 (original work) | cello |
+| `items/crowbar.glb` | 44 KB | `crowbar.py` | CC0 1.0 (original work) | crowbar, pry bar |
+| `items/rolled-rug.glb` | 105 KB | `rolled-rug.py` | CC0 1.0 (original work) | a rug rolled up |
 | `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |

@@ -9,7 +9,26 @@
 
 const FL_EMPTY = 'an empty pallet';
 const FL_STACK_KEEP = 1;                 // (left on the stack for the welding)
-let flEmptyFails = 0;                    // runs for an empty one that did not come off, one after another
+// Runs for an empty one that did not come off, one after another, in his Workshop and in the big hangar. After three he
+// leaves it for a while, says so on the job's card, and tries again: a pallet is never made up instead
+const FL_FETCH_TRIES = 3, FL_FETCH_REST_MS = 5 * 60000;
+const flFetch = { shop: { fails: 0, rests: 0, until: 0, why: '' }, north: { fails: 0, rests: 0, until: 0, why: '' } };
+function flFetchWaits(k) { return Date.now() < flFetch[k].until; }
+function flFetchDone(k, ok, why = '') {
+      const F = flFetch[k];
+      if (ok) Object.assign(F, { fails: 0, rests: 0, until: 0, why: '' });
+      else { F.why = typeof lsPlainWhy === 'function' ? lsPlainWhy(why) : String(why || ''); if (++F.fails >= FL_FETCH_TRIES) Object.assign(F, { fails: 0, rests: F.rests + 1, until: Date.now() + FL_FETCH_REST_MS }); }
+      return Boolean(ok);
+    }
+// A build waits for one until he has rested from it twice; then the parts go by hand, piece by piece (null: it does not wait)
+function flFetchHolds(k) { return flFetch[k].rests < 2 ? flFetchText(k) : null; }
+// What the card says while a job waits for one (null: none does)
+function flFetchText(k = null) {
+      if (!k) return flFetchText('shop') || flFetchText('north');
+      const F = flFetch[k], min = Math.max(1, Math.ceil((F.until - Date.now()) / 60000));
+      if (!F.fails && !flFetchWaits(k)) return null;
+      return `an empty pallet for the forklift (${F.why ? `${F.why}; ` : ''}${flFetchWaits(k) ? `tried ${FL_FETCH_TRIES} times, again in about ${min} minute${min === 1 ? '' : 's'}` : 'he tries again'})`;
+    }
 
 function flStackOn() { return typeof weldRig !== 'undefined' && Boolean(weldRig.built && weldRig.group) && typeof weldSparesNow === 'function' && weldSpareRoom(); }
 function flStackSpot() { const S = WORKSHOP_SITE; return { x: WELD_STUDIO.x - S.x + WELD_SPARES[0].x, z: WELD_STUDIO.z - S.z + WELD_SPARES[0].z }; }
@@ -86,7 +105,7 @@ if (typeof buildWorkshop3D === 'function') {
   const baseBuildWorkshopOwn = buildWorkshop3D;
   buildWorkshop3D = function (...a) {
     const r = baseBuildWorkshopOwn(...a);
-    try { flOwnRestore(); } catch (e) { console.warn('empty pallets', e); }
+    try { flOwnRestore(); flNorthStackFirst(true); } catch (e) { console.warn('empty pallets', e); }
     return r;
   };
 }
@@ -96,6 +115,7 @@ if (typeof buildWorkshop3D === 'function') {
 function flOwnUsedUp(o) {
       const r = o.userData.rec, w = workshopState();
       if (!r || o.parent !== scene) return false;
+      if (r.stack) return false;   // (it stands on the big hangar's stack: js/northpallets.js)
       if (r.what === FL_EMPTY) return true;
       if (r.part || r.sheet || o.userData.waitingAt) return false;
       if (r.build) return !(state.buildProjects || []).some(p => p && p.id === r.build && p.bom && Array.isArray(p.bom.subs) && p.status !== 'abandoned' && p.bom.subs.some(q => q.forked && (q.stepsDone || 0) < q.steps.length));
@@ -125,70 +145,66 @@ function flEaseTo(poses, d) {
       }
       return out;
     }
-// The top one of the stack to bay 1 (pallet: it), or one that stands empty in bay 1 back onto the stack (back: true). On the
-// stack they lie with their long side to the aisle, so across the forks; the runs take one in bay 1 from its short side
+// The top one of the stack to bay 1 (pallet: it), or one that stands empty in bay 1 back onto the stack (back: true)
 async function flEmptyPlan(site, v, pallet, back = false) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE, N = Math.PI / 2, T = flBayStage(), K = flStackSpot();
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y }, start = flSnap(here, flHeading(here.ry) * Math.PI / 2);
       wsContentsCache.t = -1e9;
-      const base = weldForkObstacles(), half = { ...FL_SIZE.loadHalf }, last = r => r.poses[r.poses.length - 1], off = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
+      const base = weldForkObstacles(), half = FL_SIZE.loadHalf, last = r => r.poses[r.poses.length - 1], off = (a, b) => ({ x: a.x - b.x, z: a.z - b.z });
       if (!back && base.some(c => Math.hypot(c.x - T.x, c.z - T.z) < c.r + half.x)) return { fail: 'parking bay 1 is not clear' };
       const atStack = flPoseForLoad(K, N), stackOff = off(K, flLoadAt(atStack));
       let why = '';
       if (back && weldSparesNow().length >= WELD_SPARES.length) return { fail: 'the stack is full' };
-      FL_SIZE.loadHalf = { x: half.z, z: half.x };
-      try {
-        const out = forkliftBackOut(atStack, 2.0, base, true);
-        if (out.fail) return { fail: `at the stack: ${out.fail}` };
-        for (const ry of [Math.PI, 0]) {
-          const bay = flPoseForLoad(T, ry), bayOff = off(T, flLoadAt(bay)), set = [...base, { x: T.x, z: T.z, r: half.x }];
-          if (!back) {
-            const toPick = await forkliftLeg(site, start, atStack, base, false);
-            if (toPick.fail) { why = `to the stack: ${toPick.fail}`; continue; }
-            const toBay = await forkliftLeg(site, last(out), bay, base, true);
-            if (toBay.fail) { why = `to parking bay 1: ${toBay.fail}`; continue; }
-            const away = forkliftBackOut(bay, 2.0 + FL_MARGIN + 0.25, base, false);
-            if (away.fail) { why = `backing off in parking bay 1: ${away.fail}`; continue; }
-            const home = await forkliftLeg(site, last(away), start, set, false);
-            if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-            return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, about: 'The top pallet off the stack under the racking, and to parking bay 1 with it.', legs: [
-              { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, stackOff)], loaded: false, say: 'To the stack of empty pallets' },
-              { kind: 'lift', say: 'Taking the top pallet off the stack' },
-              { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet' },
-              { kind: 'drive', poses: flEaseTo(toBay.poses, bayOff), loaded: true, say: 'To parking bay 1 with the empty pallet' },
-              { kind: 'lower', what: FL_EMPTY, unrecorded: true, onDown: () => flStackTaken(pallet, T), say: 'Setting the empty pallet down in parking bay 1' },
-              { kind: 'back', poses: away.poses, loaded: false, say: 'Backing away from the pallet' },
-              { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
-            ],
-            diaryText: (pl, tv) => `Dear Diary, I took the top pallet off the stack in the wing and drove it to parking bay 1 with the forklift, to load it there. Battery at ${Math.round(tv.charge)}%.`,
-            doneSay: () => ['Forklift: an empty pallet in parking bay 1', 'An empty pallet stands in parking bay 1, ready to load.'] };
-          }
-          const toBay = await flLegIn(site, start, bay, base);
-          if (toBay.fail) { why = `to the empty pallet: ${toBay.fail}`; continue; }
-          const away = forkliftBackOut(bay, 2.0, base, true);
-          if (away.fail) { why = `backing out with the empty pallet: ${away.fail}`; continue; }
-          const toStack = await forkliftLeg(site, last(away), last(out), base, true);
-          if (toStack.fail) { why = `to the stack: ${toStack.fail}`; continue; }
-          const e = last(toStack), inn = [];
-          for (let i = 1; i <= 8; i++) inn.push({ x: e.x + (atStack.x - e.x) * i / 8, z: e.z + (atStack.z - e.z) * i / 8, ry: e.ry });
-          const clear = forkliftBackOut(atStack, 2.0, base, false);
-          if (clear.fail) { why = `backing off the stack: ${clear.fail}`; continue; }
-          const home = await forkliftLeg(site, last(clear), start, base, false);
+      const out = forkliftBackOut(atStack, 2.0, base, true);
+      if (out.fail) return { fail: `at the stack: ${out.fail}` };
+      for (const ry of [T.ry, T.ry + Math.PI].map(a => flHeading(a) * Math.PI / 2)) {
+        const bay = flPoseForLoad(T, ry), bayOff = off(T, flLoadAt(bay)), set = [...base, { x: T.x, z: T.z, r: half.x }];
+        if (!back) {
+          const toPick = await forkliftLeg(site, start, atStack, base, false);
+          if (toPick.fail) { why = `to the stack: ${toPick.fail}`; continue; }
+          const toBay = await forkliftLeg(site, last(out), bay, base, true);
+          if (toBay.fail) { why = `to parking bay 1: ${toBay.fail}`; continue; }
+          const away = forkliftBackOut(bay, 2.0 + FL_MARGIN + 0.25, base, false);
+          if (away.fail) { why = `backing off in parking bay 1: ${away.fail}`; continue; }
+          const home = await forkliftLeg(site, last(away), start, set, false);
           if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
-          return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, about: 'The empty pallet in parking bay 1 goes back on the stack under the racking.', legs: [
-            { kind: 'drive', poses: [here, ...flEaseTo(toBay.poses, bayOff)], loaded: false, say: 'To the empty pallet in parking bay 1' },
-            { kind: 'lift', say: 'Picking up the empty pallet' },
-            { kind: 'back', poses: away.poses, loaded: true, say: 'Backing out with the empty pallet' },
-            { kind: 'drive', poses: flEaseTo([...toStack.poses, ...inn], stackOff), loaded: true, say: 'To the stack under the racking with the empty pallet' },
-            { kind: 'lower', y: weldLocal(0, WELD_SPARES[weldSparesNow().length].h, 0).y, what: FL_EMPTY, unrecorded: true, onDown: () => flStackPut(pallet), say: 'Setting the empty pallet on the stack' },
-            { kind: 'back', poses: clear.poses, loaded: false, say: 'Backing away from the stack' },
+          return { start, here, stage: flLoadAt(atStack), from: 'the stack under the pallet racking', drop: T, place: 'his Workshop', pallet, about: 'The top pallet off the stack under the racking, and to parking bay 1 with it.', legs: [
+            { kind: 'drive', poses: [here, ...flEaseTo(toPick.poses, stackOff)], loaded: false, say: 'To the stack of empty pallets' },
+            { kind: 'lift', say: 'Taking the top pallet off the stack' },
+            { kind: 'back', poses: out.poses, loaded: true, say: 'Backing out with the empty pallet' },
+            { kind: 'drive', poses: flEaseTo(toBay.poses, bayOff), loaded: true, say: 'To parking bay 1 with the empty pallet' },
+            { kind: 'lower', what: FL_EMPTY, unrecorded: true, onDown: () => flStackTaken(pallet, T), say: 'Setting the empty pallet down in parking bay 1' },
+            { kind: 'back', poses: away.poses, loaded: false, say: 'Backing away from the pallet' },
             { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
           ],
-          diaryText: (pl, tv) => `Dear Diary, I put an empty pallet back on the stack in the wing with the forklift. Battery at ${Math.round(tv.charge)}%.`,
-          doneSay: () => ['Forklift: the empty pallet is back on the stack', 'The empty pallet is back on the stack under the racking.'] };
+          diaryText: (pl, tv) => `Dear Diary, I took the top pallet off the stack in the wing and drove it to parking bay 1 with the forklift, to load it there. Battery at ${Math.round(tv.charge)}%.`,
+          doneSay: () => ['Forklift: an empty pallet in parking bay 1', 'An empty pallet stands in parking bay 1, ready to load.'] };
         }
-        return { fail: why };
-      } finally { FL_SIZE.loadHalf = half; }
+        const toBay = await flLegIn(site, start, bay, base);
+        if (toBay.fail) { why = `to the empty pallet: ${toBay.fail}`; continue; }
+        const away = forkliftBackOut(bay, 2.0, base, true);
+        if (away.fail) { why = `backing out with the empty pallet: ${away.fail}`; continue; }
+        const toStack = await forkliftLeg(site, last(away), last(out), base, true);
+        if (toStack.fail) { why = `to the stack: ${toStack.fail}`; continue; }
+        const e = last(toStack), inn = [];
+        for (let i = 1; i <= 8; i++) inn.push({ x: e.x + (atStack.x - e.x) * i / 8, z: e.z + (atStack.z - e.z) * i / 8, ry: e.ry });
+        const clear = forkliftBackOut(atStack, 2.0, base, false);
+        if (clear.fail) { why = `backing off the stack: ${clear.fail}`; continue; }
+        const home = await forkliftLeg(site, last(clear), start, base, false);
+        if (home.fail) { why = `back to the charger: ${home.fail}`; continue; }
+        return { start, here, stage: T, from: 'parking bay 1', drop: K, place: 'his Workshop', pallet, about: 'The empty pallet in parking bay 1 goes back on the stack under the racking.', legs: [
+          { kind: 'drive', poses: [here, ...flEaseTo(toBay.poses, bayOff)], loaded: false, say: 'To the empty pallet in parking bay 1' },
+          { kind: 'lift', say: 'Picking up the empty pallet' },
+          { kind: 'back', poses: away.poses, loaded: true, say: 'Backing out with the empty pallet' },
+          { kind: 'drive', poses: flEaseTo([...toStack.poses, ...inn], stackOff), loaded: true, say: 'To the stack under the racking with the empty pallet' },
+          { kind: 'lower', y: weldLocal(0, WELD_SPARES[weldSparesNow().length].h, 0).y, what: FL_EMPTY, unrecorded: true, onDown: () => flStackPut(pallet), say: 'Setting the empty pallet on the stack' },
+          { kind: 'back', poses: clear.poses, loaded: false, say: 'Backing away from the stack' },
+          { kind: 'drive', poses: home.poses, loaded: false, say: 'Back to the charger' }
+        ],
+        diaryText: (pl, tv) => `Dear Diary, I put an empty pallet back on the stack in the wing with the forklift. Battery at ${Math.round(tv.charge)}%.`,
+        doneSay: () => ['Forklift: the empty pallet is back on the stack', 'The empty pallet is back on the stack under the racking.'] };
+      }
+      return { fail: why };
     }
 // Off the stack and standing in bay 1: from now on it is one of those that are out, in the same place to the millimetre
 function flStackTaken(p, T) {
@@ -214,10 +230,13 @@ function flStackPut(o) {
 function flEmptyRun(plan, title) { return forkliftCarryBuildParts(null, { name: 'empty pallet' }, plan, { what: 'empty pallet', title, failSay: 'It has to wait.' }); }
 
 // A pallet that is out, brought to bay 1 empty: from a P/D in the north building, or from beside a build in the hangar
+// (one in the big hangar is its own forklift's to take away, once there is one)
+function flOwnReach(o) { return Boolean(o.userData.rec.pd) || workshopAreaAt(o.position.x, o.position.z) === 'hangar' || (flNorthIn(o.position.x, o.position.z) && !flNorthTruck()); }
 async function flOwnToBay(o) {
       const r = o.userData.rec, S = WORKSHOP_SITE, T = flBayStage();
       flOwnStrip(o);
       if (r.pd) return forkliftNorthPartDown(r.pd, 'empty pallet');
+      if (flNorthIn(o.position.x, o.position.z)) return flEmptyRun((site, v) => flNorthBackPlan(site, v, o), 'Fetching an empty pallet from the big hangar');
       if (workshopAreaAt(o.position.x, o.position.z) !== 'hangar') return false;
       for (const a of [0, Math.PI]) {
         const ry = flHeading(o.rotation.y + a) * Math.PI / 2, to = { x: T.x, z: T.z, ry: T.ry, dy: 0, y: wsGroup.position.y + WS_F1 };
@@ -245,11 +264,11 @@ async function forkliftEmptyReady(what, pdKey = null) {
         state.isPracticing = false;
         try { return (await forkliftMovePallet(what)) === true; } finally { state.isPracticing = was; }
       }
-      if (flEmptyFails >= 3) { flEmptyFails = 0; return true; }   // (never a job stopped for good by the way to a pallet)
       const wy = wsGroup.position.y + WS_F1, inBay = flOwnInBay();
       const ready = () => { const o = flOwnInBay(); if (!o) return false; const T = flBayStage(); o.userData.waitingAt = { x: T.x, z: T.z }; forkliftPartsPallet = o; return true; };
       if (inBay && !inBay.userData.rec.part) { const was = inBay.userData.rec.what; if (was !== FL_EMPTY && was !== what) flOwnStrip(inBay); return ready(); }
-      const done = ok => { flEmptyFails = ok ? 0 : flEmptyFails + 1; return ok; };
+      if (flFetchWaits('shop')) return false;
+      const done = (ok, why = (workshopTrip.forkliftPlan && workshopTrip.forkliftPlan.fail) || flStopped) => flFetchDone('shop', ok, why);
       if (inBay && !(await flPartAway(inBay))) return done(false);
       const pd = pdKey && northBuildingPD().find(q => q.key === pdKey), w = pd && northBuildingToWorld(pd.x, pd.z);
       const there = pd && flOwnAt(w.x, w.z, WORKSHOP_PAD_Y + NORTH_BUILDING.floors[(pd.floor || 1) - 1], 1.5);
@@ -258,10 +277,10 @@ async function forkliftEmptyReady(what, pdKey = null) {
         const top = flStackTop();
         return done((await flEmptyRun((site, v) => flEmptyPlan(site, v, top), 'Fetching an empty pallet with the forklift')) && ready());
       }
-      const out = flOwnPallets().filter(o => flOwnUsedUp(o) && (o.userData.rec.pd || workshopAreaAt(o.position.x, o.position.z) === 'hangar'));
+      const out = flOwnPallets().filter(o => flOwnUsedUp(o) && flOwnReach(o));
       if (out.length) return done((await flOwnToBay(out.sort((a, b) => Math.abs(a.position.y - wy) - Math.abs(b.position.y - wy))[0])) && ready());
       flAskPallets();
-      return done(false);
+      return done(false, 'they are all in use');
     }
 function flAskPallets() {
       if (typeof addItemRequest !== 'function' || (typeof hasItem === 'function' && hasItem(WELD_PALLET_ITEM.re)) || (state.requestsToUser || []).some(r => !r.fulfilled && !r.declined && WELD_PALLET_ITEM.re.test(r.requestedGear || '')) || (state.mailbox || []).some(p => WELD_PALLET_ITEM.re.test(p.name || ''))) return;
@@ -291,25 +310,26 @@ async function flPartAway(o) {
 // With the stack low and nothing else to do he brings one back that is done with: to bay 1, and from there onto the stack
 const FL_STACK_LOW = 3;
 function flBackNext() {
-      if (!theForklift() || !flStackOn() || weldSparesNow().length >= FL_STACK_LOW) return null;
+      if (!theForklift() || forkliftCharge(theForklift()) < 25 || !flStackOn() || weldSparesNow().length >= FL_STACK_LOW) return null;
       const bay = flOwnInBay();
       // (one he had brought there for a load that did not come: after ten minutes)
       if (bay) return bay.userData.rec.what === FL_EMPTY && Date.now() - bay.userData.rec.at > 600000 ? { o: bay, bay: true } : null;
-      const o = flOwnPallets().find(q => flOwnUsedUp(q) && (q.userData.rec.pd || workshopAreaAt(q.position.x, q.position.z) === 'hangar'));
+      const o = flOwnPallets().find(q => flOwnUsedUp(q) && flOwnReach(q));
       return o ? { o, bay: false } : null;
     }
 async function flEmptyBack() {
-      if (forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || forkliftCharge(theForklift() || {}) < 25) return false;
-      const n = flBackNext();
-      if (!n) return false;
+      if (forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
+      const n = flBackNext(), north = flNorthTruck() && flNorthStack().length < FL_NORTH_STACK.most ? flNorthUsed()[0] : null;
+      if (!n && !north) return false;
       state.isPracticing = true;
       try {
+        if (!n) return await flNorthMove(north, true);
         if (!n.bay && !(await flOwnToBay(n.o))) return false;
         const o = flOwnInBay();
         return Boolean(o) && await flEmptyRun((site, v) => flEmptyPlan(site, v, o, true), 'Bringing an empty pallet back to the stack');
       } finally { state.isPracticing = false; }
     }
-if (typeof perfEvery === 'function') perfEvery(60000, () => { if (!forkliftBusy && flBackNext() && typeof doWhenFree === 'function') doWhenFree(() => flEmptyBack(), { key: 'empty-pallet', maxWaitMs: 10 * 60000 }); });
+if (typeof perfEvery === 'function') perfEvery(60000, () => { if (!forkliftBusy && (flBackNext() || (flNorthTruck() && flNorthUsed().length)) && typeof doWhenFree === 'function') doWhenFree(() => flEmptyBack(), { key: 'empty-pallet', maxWaitMs: 10 * 60000 }); });
 
 // --- The goods stand in their crate already ----------------------------------------------------------------
 // The crate of `what` with goods of his in it, in the hangar's place, or on the racking when that place is free: { rec, obj, i }

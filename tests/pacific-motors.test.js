@@ -115,6 +115,7 @@ function setupMotorsContext() {
   loadScript(ctx, 'js/lacity.js');
   loadScript(ctx, 'js/lashops.js');
   loadScript(ctx, 'js/lamotors.js');
+  runInCtx(ctx, require('./la-seat.js'));
 
   runInCtx(ctx, `
     var recordedBoxes = [];
@@ -174,6 +175,7 @@ function setupMotorsContext() {
     };
     globalThis.laProducts = function laProducts() {};
     globalThis.laMergeStatic = function laMergeStatic() {};
+    globalThis.laRunAll = steps => { let r; do r = steps.next(); while (!r.done); return r.value; };
     globalThis.laPlace = function laPlace(W, id, name, pt) { W.places[id] = { id, name, pt }; };
     globalThis.laShopActivity = function laShopActivity(id, weight) { W.shopActivities.push({ id, weight }); };
 
@@ -190,7 +192,7 @@ function setupMotorsContext() {
     };
     W.group.add(W.roomLight);
     laWorld = W;
-    laBuildMotors(W);
+    laRunAll(laBuildMotors(W));
   `);
   return ctx;
 }
@@ -222,9 +224,11 @@ describe('Pacific Motors: showroom cutaway, lighting, turntable & E-Mobility sta
       const ceilingLeftOnG = recordedBoxes.some(b => b.parent === shop.g && b.y >= shop.H - 0.5 && b.x >= 30 && b.x <= 62 && b.w >= 25 && b.d >= 20);
 
       laShowRoomOf(shop, true);
+      const ease = () => { for (let i = 0; i < 240; i++) laRoomLightEase(W.roomLight, 1 / 60); };   // (it comes and goes over a second or two)
+      ease();
       const hiddenWhenInside = roofEntry.roof.visible === false;
       const lightInside = { x: W.roomLight.position.x, y: W.roomLight.position.y, z: W.roomLight.position.z, intensity: W.roomLight.intensity };
-      laShowRoomOf(shop, false);
+      laShowRoomOf(shop, false); ease();
       const restoredWhenOut = roofEntry.roof.visible === true && W.roomLight.intensity === 0;
       return {
         Fr, H: shop.H, camOut: shop.camOut, camH: shop.camH,
@@ -487,9 +491,9 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
       }
     }
     assert.equal(res.tweenSamples.length, 2, 'both sit-down and stand-up must use laTween');
-    // Check smooth intermediate positions (no instant jump)
-    const sitMid = res.tweenSamples[0][2], sitStart = res.tweenSamples[0][0], sitEnd = res.tweenSamples[0][4];
-    assert.ok(sitMid.x > sitStart.x && sitMid.x < sitEnd.x, 'sit-down interpolates smoothly in X');
+    // His place is the seat's while he sits down, and where he stood while he gets up: the sit clip carries him between the two (tests/get-off-clear.test.js)
+    const [sit, up] = res.tweenSamples;
+    assert.ok(sit[0].x - up[0].x > 0.5 && sit[0].x === sit[4].x, `the seat ${sit[0].x}, before it ${up[0].x}`);
     assert.deepEqual([...res.roofCalls], [true, false]);
     assert.equal(res.finalPose, null);
     assert.equal(res.finalSpeech, '');

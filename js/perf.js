@@ -227,7 +227,7 @@ function perfCheckOutdoors() {
         // A little slack on the way back so things don't flicker at the edge
         const visible = d < s.viewDist * (prev.visible ? 1.08 : 1);
         const shadow = visible && d < s.shadowDist * (prev.shadow ? 1.1 : 1);
-        if (visible !== prev.visible) obj.visible = visible;
+        if (visible !== prev.visible) { obj.visible = visible; obj.userData.solidKept = !visible; }   // (still in his way: js/solid.js)
         if (shadow !== prev.shadow) {
           const casters = perfShadowCasters(obj);
           for (let j = 0; j < casters.length; j++) casters[j].castShadow = shadow;
@@ -483,7 +483,7 @@ function mergeMaterialKey(mat, users) {
 function mergeStaticMeshes(root, skip = []) {
       if (!root) return 0;
       // First let the Graphics level decide who casts shadows, so the joined meshes keep that choice
-      if (typeof updateShadowCasters === 'function') updateShadowCasters();
+      if (typeof updateShadowCasters === 'function') updateShadowCasters(root);
       root.updateMatrixWorld(true);
       const keep = new Set();
       const keepTree = o => o && o.isObject3D && o.traverse(c => keep.add(c));
@@ -526,7 +526,7 @@ function mergeStaticMeshes(root, skip = []) {
           const size = parts[0].attributes[n].itemSize;
           const arr = new Float32Array(parts.reduce((s, p) => s + p.attributes[n].count * size, 0));
           let off = 0;
-          parts.forEach(p => { const a = p.attributes[n]; for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) arr[off++] = a.getComponent ? a.getComponent(i, k) : a.array[i * size + k]; });
+          parts.forEach(p => { const a = p.attributes[n], whole = a.array && !a.normalized && !a.isInterleavedBufferAttribute && a.array.length === a.count * size; if (whole) { arr.set(a.array, off); off += a.array.length; return; } for (let i = 0; i < a.count; i++) for (let k = 0; k < size; k++) arr[off++] = a.getComponent ? a.getComponent(i, k) : a.array[i * size + k]; });
           out.setAttribute(n, new THREE.BufferAttribute(arr, size, parts[0].attributes[n].normalized));
         });
         parts.forEach(p => p.dispose());
@@ -557,6 +557,7 @@ function mergeStaticMeshes(root, skip = []) {
 function mergeStaticMeshesSoon(root, skip = [], delay = 1500) {
       setTimeout(() => {
         try {
+          if (root.userData.buildingShell && !root.visible) return;   // (its Blender model stands there already: nobody sees it again)
           const n = mergeStaticMeshes(root, typeof skip === 'function' ? skip() : skip);
           if (n && window.KELO_DEBUG) console.log(`Joined ${n} static parts`);
         } catch (e) { console.warn('mergeStaticMeshes failed:', e); }

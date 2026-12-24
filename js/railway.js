@@ -1,11 +1,11 @@
 // Kelo-bot-1 — js/railway.js
 // Map 2026: the railway to LA exists ONLY while the LA expansion is on (state.unlockedFeatures.laExpansion,
 // set by the store when it is unlocked). Off (the default): no rails, no stations, no tunnel portal (the
-// hill is a plain hillside), no crossings, and nothing mentions them; the corridor stays reserved land that
+// hill is a plain hillside), and nothing mentions them; the corridor stays reserved land that
 // Kelo-1 never builds, plants, digs or parks on (offLimits, js/landscape.js), so turning it on always fits.
 // On: the line along SITE.railCorridor (ballast, sleepers, rails), a cutting and a portal into the hill
 // east of the runway's approach, the north platform beside the north yard, the LA stop beside the campus
-// a level crossing where it crosses the East Road and the road bridge north of the north platform
+// (the track ends north of the East Road at a buffer stop) and the road bridge north of the north platform
 // (js/railbridge.js; it replaced Helipad Lane's level crossing). Off again: all removed, the ground
 // as it was, the save untouched.
 
@@ -15,6 +15,7 @@ function laExpansionOn() {
 
 // The track's level along the corridor: the valley floor smoothed out (a railway climbs gently), level
 // for the last stretch into the tunnel
+const RAIL_STOP_FILE = 'buffer-stop.glb';
 const RAIL_GAUGE = 1.435 * SITE.unitsPerMetre;
 const RAIL_TOP = 0.325;                         // the rail top above the profile's y (rails 0.17 tall, centred 0.24 up)
 const RAIL_PLATFORM_H = 1.1 * SITE.unitsPerMetre; // platform top above the rail top: 1.1 m, level boarding
@@ -33,32 +34,65 @@ function railBuildProfile() {
       // the last 120 units run level into the portal
       const end = pts[pts.length - 1].s, level = (pts.find(p => p.s >= end - 120) || pts[0]).y;
       pts.forEach(p => { if (p.s >= end - 120) p.y = level; });
-      railProfile = pts;
-      return pts;
+      // (the track begins at its end by the East Road, SITE.railCorridor.end: on its raised bed it ran out in the middle of the road, and
+      // every truck to the plants drove over its edge)
+      railProfile = pts.filter(p => p.z <= R.end.z + 0.01);
+      const s0 = railProfile[0].s; railProfile.forEach(p => { p.s -= s0; });
+      return railProfile;
     }
 // (the ground without the cutting, for the profile)
 function siteNaturalHeightNoRail(x, z) { railCutOff = true; try { return siteNaturalHeight(x, z); } finally { railCutOff = false; } }
 let railCutOff = false;
+const railCutFrom = { of: null, k: 0, down: true };   // (where the cutting's part of the line begins)
 // The cutting in front of the portal (only while the expansion is on): the ground along the line is cut
 // down to the track's bed with 1:1.5 side slopes
 function railCutAt(x, z, h) {
       if (railCutOff || !laExpansionOn() || !railProfile) return 0;
       const P = SITE.railCorridor.portal;
       if (z > P.z + 260 || Math.abs(x - P.x) > 80) return 0;
-      let best = null, bd = Infinity;
-      for (let i = railProfile.length - 1; i >= 0 && railProfile[i].z < P.z + 270; i--) {
-        // (a point further off along one axis than the best one cannot be nearer: laying the grass here asked this so often that a frame took 117 ms)
-        const p = railProfile[i], dx = x - p.x, dz = z - p.z;
-        if (dz >= bd || -dz >= bd || dx >= bd || -dx >= bd) continue;
-        const d = Math.hypot(dx, dz); if (d < bd) { bd = d; best = p; }
-      }
+      // (the nearest of the line's points, looked for outward from the one that is level with it: 1 to 20 of them, not all 150.
+      // Asked for every blade of grass here, and for all the ground there when he comes home from LA)
+      const L = railProfile, n = L.length;
+      if (railCutFrom.of !== L) { let k = n; while (k > 0 && L[k - 1].z < P.z + 270) k--; let down = true; for (let i = k + 1; i < n; i++) if (L[i].z > L[i - 1].z) down = false; Object.assign(railCutFrom, { of: L, k, down }); }
+      const k = railCutFrom.k, down = railCutFrom.down;
+      let lo = k, hi = n;   // (the line runs down in z to the portal: the first point below z)
+      if (down) while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].z > z) lo = m + 1; else hi = m; } else lo = n;
+      let best = null, bd = Infinity, bi = -1;
+      const look = i => { const p = L[i], d = Math.hypot(x - p.x, z - p.z); if (d < bd || (d === bd && i > bi)) { bd = d; best = p; bi = i; } };
+      for (let i = lo; i < n && L[i].z - z > -bd - 1e-9; i++) look(i);
+      for (let i = lo - 1; i >= k && (!down || L[i].z - z < bd + 1e-9); i--) look(i);
       if (!best) return 0;
       const bed = best.y - 0.5, half = 5;
       const allowed = bd <= half ? bed : bed + (bd - half) / 1.5;
       return Math.max(0, h - allowed);
     }
 
-let railGroup = null, railShown = false, railLightMats = [], railTradeObstacle = null, railPlatformObstacles = [], railCrossings = [];
+// --- Over the line on foot (BUG-298) ---
+// The ballast is a low bank with sloped shoulders, and it is his floor there: he steps up, over the sleepers and the rails, and down.
+// (Drawn as a box with upright sides it hung a hand over the ground, he walked under it, and as a solid thing it shut the way for good.)
+const RAIL_BED = { half: 2.1 * SITE.unitsPerMetre, shoulder: 1.3, deep: 0.5, bank: 1.4, sleepers: 0.1 };
+// How deep the ballast goes down at p: to the ground; where that is more than a bank he can walk over, the bed alone as before
+function railBedDepth(p, dir = 0) {
+      const o = RAIL_BED.half + RAIL_BED.shoulder, sx = Math.sin(dir), sz = Math.cos(dir);
+      const g = Math.min(getAnalyticalGroundHeight(p.x, p.z), getAnalyticalGroundHeight(p.x + sx * o, p.z + sz * o), getAnalyticalGroundHeight(p.x - sx * o, p.z - sz * o));
+      const d = p.y - g + 0.05;
+      return d <= RAIL_BED.bank ? Math.max(RAIL_BED.deep, d) : RAIL_BED.deep;
+    }
+// The top of that bank at (x, z), or null off it (js/scene.js keloFloorAt)
+function railFloorAt(x, z) {
+      if (!railShown || !railProfile || x < 100 || x > 190) return null;
+      const L = railProfile, n = L.length, B = RAIL_BED;
+      if (z > L[0].z + B.shoulder || z < L[n - 1].z) return null;
+      let lo = 0, hi = n - 1;   // (the line runs down in z: between which two of its points)
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m].z >= z) lo = m; else hi = m; }
+      const a = L[lo], b = L[hi], dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz) || 1, f = Math.max(0, Math.min(1, (a.z - z) / (a.z - b.z || 1)));
+      const off = Math.abs((x - a.x) * dz - (z - a.z) * dx) / len;
+      if (off > B.half + B.shoulder || !a.bank || !b.bank) return null;
+      const out = Math.max(0, off - B.half, z - L[0].z), y = a.y + (b.y - a.y) * f, deep = a.bank + (b.bank - a.bank) * f;
+      return y - deep * out / B.shoulder + B.sleepers * Math.max(0, Math.min(1, (2.5 - off) / 0.4)) * (out ? 0 : 1);
+    }
+
+let railGroup = null, railShown = false, railTradeObstacle = null, railPlatformObstacles = [], railStopObstacles = [];
 
 // --- For the LA expansion's train (branch agent/la): the home station, the line and the Trade Counter ---
 // Conventions: rotY is a heading as Math.atan2(dx, dz) (forward = (sin rotY, 0, cos rotY)); doorSide +1
@@ -110,7 +144,7 @@ function railHomeStationInfo(force = false) {
         stop: { x: S.x, y: y + RAIL_TOP, z: S.z, rotY: Math.PI },   // (y: the rail top)          // the train's centre; it leaves north (-z) toward the portal
         platformY, doorSide: +1,                                        // the platform is east of the track: the right side going north
         // the ticket machine stands against the platform's back edge, mid-platform between two canopy columns,
-        // well away from the level crossing at the south end; he stands 1.6 units in front of it, facing east
+        // well away from the stairs at the south end; he stands 1.6 units in front of it, facing east
         ticketMachine: { x: platformX + 2.6, y: platformY, z: S.z - 6, rotY: -Math.PI / 2, stand: { x: platformX + 1.0, z: S.z - 6, rotY: Math.PI / 2 } },   // faces the platform (west)
         waitSpot: { x: platformX - 0.6, z: S.z + 6 },                   // (clear of the columns, 2.6 back from the edge)
         entrance: { x: platformX, z: road },                            // on East Road's edge, south of the stairs
@@ -134,19 +168,6 @@ function tradeCounterSpot() {
       const T = SITE.tradeCounter, y = getAnalyticalGroundHeight(T.x, T.z) + 0.4;
       return { x: T.door.x - 4.6, z: T.door.z + 1.6, rotY: Math.PI, counter: { x: T.x, y: y + 1.1 * SITE.unitsPerMetre, z: T.z + T.d / 2 - 2.2 }, name: 'Trade Counter' };
     }
-// Crossing lights and barriers follow the LA train (laTrainOnLine, from the LA branch): within 140 units
-// the lights flash alternately and the arms come down; otherwise dark and up
-function railCrossingsTick() {
-      if (!railShown || !railCrossings.length) return;
-      const tr = typeof laTrainOnLine === 'function' ? laTrainOnLine() : null;
-      const now = performance.now(), flash = Math.floor(now / 500) % 2;
-      railCrossings.forEach(c => {
-        const near = tr && Math.hypot(tr.x - c.x, tr.z - c.z) < 140;
-        c.lights.forEach((l, i) => { l.material.emissiveIntensity = near ? (i === flash ? 2.4 : 0.1) : 0; });
-        const want = near ? 0 : c.sd * 1.3;
-        c.pivot.rotation.x += (want - c.pivot.rotation.x) * 0.2;
-      });
-    }
 // For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
 // null while the expansion is off.
 function laHomeStationSpot() { if (!laExpansionOn()) return null; const P = SITE.railCorridor.laStop; return { x: P.x + RAIL_GAUGE / 2 + 2.82 * SITE.unitsPerMetre, z: P.z, platformY: (railProfile ? (railProfile.reduce((b, p) => (Math.abs(p.z - P.z) < Math.abs(b.z - P.z) ? p : b), railProfile[0])).y : 0) + RAIL_TOP + RAIL_PLATFORM_H, trackX: P.x, name: 'Valley Station (LA line)' }; }
@@ -159,18 +180,19 @@ function railBuild3D() {
       railGroup = new THREE.Group(); railGroup.name = 'railway';
       const std = (color, rough = 0.8, metal = 0.1) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
       const M = { ballast: floorMaterial('ballast', { color: 0x7f7a72 }), sleeper: std(0x5b5650, 0.9), rail: std(0x8e9196, 0.35, 0.85), concrete: floorMaterial('paving', { color: 0xb0aca3 }), dark: std(0x0b0c0e, 1),
-        canopy: std(0x3f4d5c, 0.6, 0.4), yellow: std(0xf2c230, 0.6), red: new THREE.MeshStandardMaterial({ color: 0x400000, emissive: 0xff2020, emissiveIntensity: 0 }), white: std(0xf3f4f6, 0.5) };
-      railLightMats = [M.red];
+        canopy: std(0x3f4d5c, 0.6, 0.4), yellow: std(0xf2c230, 0.6), white: std(0xf3f4f6, 0.5) };
       // Ballast bed, sleepers and rails: instanced along the line with smooth slope pitch (no stair steps)
       const n = pts.length, dirs = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(-(b.z - a.z), b.x - a.x); });
       const pitches = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z) || 1); });
-      const bedGeo = new THREE.BoxGeometry(2.35, 0.5, 4.2 * PU), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
+      const bedGeo = new THREE.BoxGeometry(2.35, 1, RAIL_BED.half * 2), sleeperGeo = new THREE.BoxGeometry(0.25 * PU, 0.16, 2.6 * PU), railGeo = new THREE.BoxGeometry(2.35, 0.17, 0.1);
       const bed = new THREE.InstancedMesh(bedGeo, M.ballast, n), rails = new THREE.InstancedMesh(railGeo, M.rail, n * 2);
-      const sleepers = [];
+      const sleepers = [], deep = new THREE.Vector3(1, 1, 1);
+      { const b = bedGeo.attributes.position; if (b) for (let i = 0; i < b.count; i++) if (b.getY(i) < 0) b.setZ(i, b.getZ(i) + Math.sign(b.getZ(i)) * RAIL_BED.shoulder); bedGeo.translate(0, -0.5, 0); bedGeo.computeVertexNormals(); }
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'XYZ'), sc = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
       pts.forEach((p, i) => {
         q.setFromEuler(eul.set(0, dirs[i], pitches[i], 'XYZ'));
-        m.compose(v.set(p.x, p.y - 0.25, p.z), q, sc); bed.setMatrixAt(i, m);
+        const d = railBedDepth(p, dirs[i]); p.bank = p.y - Math.min(getAnalyticalGroundHeight(p.x, p.z), p.y) <= RAIL_BED.bank && d > RAIL_BED.deep ? d : 0;
+        m.compose(v.set(p.x, p.y, p.z), q, deep.set(1, d, 1)); bed.setMatrixAt(i, m);
         const ox = Math.sin(dirs[i]) * RAIL_GAUGE / 2, oz = Math.cos(dirs[i]) * RAIL_GAUGE / 2;
         m.compose(v.set(p.x + ox, p.y + 0.24, p.z + oz), q, sc); rails.setMatrixAt(i * 2, m);
         m.compose(v.set(p.x - ox, p.y + 0.24, p.z - oz), q, sc); rails.setMatrixAt(i * 2 + 1, m);
@@ -181,7 +203,7 @@ function railBuild3D() {
       }
       const sl = new THREE.InstancedMesh(sleeperGeo, M.sleeper, sleepers.length);
       sleepers.forEach(([x, y, z, r, p], i) => { q.setFromEuler(eul.set(0, r, p, 'XYZ')); m.compose(v.set(x, y, z), q, sc); sl.setMatrixAt(i, m); });
-      [bed, rails, sl].forEach(o => { o.receiveShadow = true; o.castShadow = o !== bed; railGroup.add(o); });
+      [bed, rails, sl].forEach(o => { o.userData.solidPass = 'the line: his floor goes over it (railFloorAt)'; o.receiveShadow = true; o.castShadow = o !== bed; railGroup.add(o); });
       const add = (geo, mat, x, y, z, ry = 0, label = '') => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; o.userData.plantLabel = label; railGroup.add(o); return o; };
       const gy = (x, z) => getAnalyticalGroundHeight(x, z);
       // The tunnel portal: a concrete face with wing walls, and the dark bore
@@ -264,30 +286,12 @@ function railBuild3D() {
         add(new THREE.BoxGeometry(0.28, 0.12, 0.06), std(0x0f172a, 0.4, 0.6), I.ticketMachine.x - 0.42, I.platformY + 0.92, I.ticketMachine.z - 0.12, Math.PI / 2, 'Ticket tray');
         tm.userData.ticketMachine = true;
       }
-      // Level crossings: boards across the rails, a light post each side, striped barrier arms
-      const crossing = (cx, cz) => {
-        const y = gy(cx, cz);
-        // (each light gets its own material so the pair can flash alternately)
-        add(new THREE.BoxGeometry(4.2 * PU, 0.1, 9), M.concrete, cx, y + 0.3, cz, 0, 'Level crossing deck');
-        const armRed = std(0xdc2626, 0.5);
-        [-1, 1].forEach(sd => {
-          const px = cx + sd * 10.5, pz = cz + sd * 5;   // (10.5 out from the track: clear of Valley Station's ramp)
-          add(new THREE.CylinderGeometry(0.14, 0.14, 4.2), M.white, px, y + 2.1, pz, 0, 'Crossing light post');
-          const l1 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px - 0.5, y + 3.2, pz, 0, 'Crossing light');
-          const l2 = add(new THREE.SphereGeometry(0.32, 12, 8), M.red.clone(), px + 0.5, y + 3.2, pz, 0, 'Crossing light');
-          l1.userData.blink = 0; l2.userData.blink = 1;
-          const pivot = new THREE.Group(); pivot.position.set(px, y + 1.6, pz); pivot.rotation.x = sd * 1.3; railGroup.add(pivot);   // (raised: no train)
-          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 8), M.white); arm.position.z = -sd * 4.2; arm.castShadow = true; arm.userData.plantLabel = 'Crossing barrier arm'; pivot.add(arm);
-          for (let s = 1; s <= 7; s += 2) {
-            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.9), armRed);
-            stripe.position.z = -sd * s; pivot.add(stripe);
-          }
-          railCrossings.push({ x: cx, z: cz, lights: [l1, l2], pivot, sd });
-        });
-      };
-      crossing(R.crossing.x, R.crossing.z);
-      // (Helipad Lane's crossing at (116, -110) is gone: with the railway the way to the helipad is over the
-      // rail bridge, js/railbridge.js, and the lane starts east of the line)
+      // The buffer stop on the track's end (Blender: tools/blender/buildings/buffer_stop.py), solid as it is drawn
+      {
+        const E = R.end, y = railTrackY(E.stop) + RAIL_TOP;
+        if (typeof buildingPropModel === 'function') buildingPropModel(RAIL_STOP_FILE, railGroup, [{ x: E.x, y, z: E.stop }]);
+        if (typeof buildingPropObstacles === 'function' && typeof worldObstacles !== 'undefined') { const o = buildingPropObstacles(RAIL_STOP_FILE, E.x, E.stop); railStopObstacles = o; worldObstacles.push(...o); }
+      }
       // The Trade Counter: a small shopfront west of town (its counter and trading are the LA expansion's)
       {
         const T = SITE.tradeCounter, y = gy(T.x, T.z), H = 3.4 * PU;
@@ -305,19 +309,18 @@ function railBuild3D() {
       railShown = true;
     }
 function railRemove3D() {
-      railCrossings = [];
       if (railTradeObstacle && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => o !== railTradeObstacle);
       railTradeObstacle = null;
-      if (railPlatformObstacles.length && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => !railPlatformObstacles.includes(o));
-      railPlatformObstacles = [];
+      if (railPlatformObstacles.length && typeof worldObstacles !== 'undefined') worldObstacles = worldObstacles.filter(o => !railPlatformObstacles.includes(o) && !railStopObstacles.includes(o));
+      railPlatformObstacles = []; railStopObstacles = [];
       if (railGroup) { scene.remove(railGroup); railGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); railGroup = null; }
       railShown = false;
     }
 // The ground along the corridor is redrawn when the cutting comes or goes
-function railRefreshGround() {
+function railRefreshGround(overFrames = false) {
       if (typeof siteRefreshValley !== 'function') return;
       const P = SITE.railCorridor.portal;
-      siteRefreshValley({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
+      return (overFrames ? siteRefreshValleySteps : siteRefreshValley)({ minX: P.x - 90, maxX: P.x + 90, minZ: P.z - 40, maxZ: P.z + 280 });
     }
 // On or off: follow the store's unlock (checked every couple of seconds; cheap)
 // overFrames: in play, the bridge's part a piece a frame (js/railbridge.js: 233 ms in one)
@@ -327,9 +330,10 @@ function railSync(overFrames = false) {
       if (on === railShown || railComing) return;
       if (on && overFrames === true) {
         // (its height, the cutting's ground, the track: a frame each)
-        const steps = [railBuildProfile, railRefreshGround, railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
         railComing = true;
-        const next = () => { try { steps.shift()(); } catch (e) { console.warn('railway', e); } if (steps.length) setTimeout(next, 30); else railComing = false; };
+        let part = null;
+        const next = () => { try { if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; } } catch (e) { part = null; console.warn('railway', e); } if (part || steps.length) setTimeout(next, part ? 16 : 30); else railComing = false; };
         next();
         return;
       }
@@ -340,12 +344,9 @@ function railSync(overFrames = false) {
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }
       const railSyncTick = () => { try { railSync(true); } catch (e) {} };
-      const railCrossings = () => { try { railCrossingsTick(); } catch (e) {} };
       if (typeof perfEvery === 'function') {
         perfEvery(2000, railSyncTick);
-        perfEvery(100, railCrossings);
       } else {
         setInterval(railSyncTick, 2000);
-        setInterval(railCrossings, 100);
       }
     }, 1500));

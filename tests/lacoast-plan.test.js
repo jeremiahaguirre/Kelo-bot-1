@@ -274,3 +274,24 @@ describe('LA promenade flags', () => {
     assert.ok(r.every(q => q.on && q.offBike && q.offStreet), JSON.stringify(r));
   });
 });
+
+// The coaster's platform as built: 13 rises of a stair's height up to it, nothing of its own between the platform and the train but the open gate
+describe('LA coaster station', () => {
+  it('has a real stair, and its safety rail on the side away from the train', () => {
+    const ctx = laCtx(true);
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      const mats = new Proxy({}, { get: (t, k) => t[k] || (t[k] = new THREE.MeshBasicMaterial()) }); laMaterials = () => mats;
+      for (const f of ['laPolSignNight', 'laSignPlane']) globalThis[f] = () => new THREE.Group(); laPolNightMat = () => new THREE.MeshBasicMaterial();
+      if (typeof LA_ORIGIN === 'undefined') globalThis.LA_ORIGIN = { x: 0, y: 0, z: 0 }; if (typeof laM === 'undefined') globalThis.laM = v => v * LA_U;
+      const W = { floors: new THREE.Group(), group: new THREE.Group(), ticks: [], places: {} }; for (const q of laBuildPier(W)) if (W.coaster) break;
+      const C = W.coaster, D = C.stationDeck, top = C.stationRampTop, foot = C.stationFoot, box = new THREE.Box3(), out = { rise: top.y - foot.y, treads: [], between: [] }, side = C.stationSide, tan = { x: (top.x - D.x) / 2.6, z: (top.z - D.z) / 2.6 };
+      const root = W.coaster.cars[0].parent.parent; root.updateMatrixWorld(true);
+      root.traverse(o => { if (!o.isMesh || !o.geometry.parameters || o.geometry.type !== 'BoxGeometry') return; const p = o.getWorldPosition(new THREE.Vector3()), u = (p.x - D.x) * tan.x + (p.z - D.z) * tan.z, w = (p.x - D.x) * side.x + (p.z - D.z) * side.z, q = o.geometry.parameters;
+        if (Math.abs(w) < 0.01 && u > 2.6 && u < 9.1 && q.height < 0.1 && p.y > foot.y && p.y < top.y) out.treads.push(p.y + q.height / 2 - foot.y);
+        if (Math.abs(u) < 1.3 && w < -1.2 && w > -1.6 && p.y - q.height / 2 < top.y + 2 && p.y + q.height / 2 > top.y + 0.1) out.between.push([u, w, p.y - top.y]); });
+      return JSON.stringify(out); })()`));
+    assert.equal(r.treads.length, 12); const y = [0, ...r.treads.sort((a, b) => a - b), r.rise];
+    for (let i = 1; i < y.length; i++) assert.ok(y[i] - y[i - 1] > 0.2 && y[i] - y[i - 1] < 0.3, `a rise of ${((y[i] - y[i - 1]) / 1.6 * 100).toFixed(0)} cm`);
+    assert.deepEqual(r.between, [], 'nothing across his way into the car');
+  });
+});

@@ -55,6 +55,7 @@ function setup() {
     // (the rig has a forward route to wherever it is sent)
     // (points 8 units apart, as the real one: never shorter than the straight line, which llLoadPlace's search relies on)
     articRoute = (v, A, from, goal) => Array.from({ length: Math.ceil(Math.hypot(goal.x - from.x, goal.z - from.z) / 8) + 1 }, () => ({ x: 0, z: 0 }));
+    articRouteSlow = async (...a) => articRoute(...a);
     lowloaderRampsTo = async (ll, dir) => { order.push('ramps ' + dir); };
     // up or down the ramps: who is in its cab, and whether it is on the winch
     lowloaderMove = async (ll, cargo, pts, speed, rotY, winch) => { order.push('move ' + (state.riding === cargo.id ? 'riding' : 'empty') + (winch ? ' winch' : '')); const e = pts[pts.length - 1]; cargo.x = e.x; cargo.z = e.z; };

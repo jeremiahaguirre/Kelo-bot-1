@@ -369,7 +369,7 @@ function scatEnsureGrassMeshes(cap) {
         const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, side: ds ? THREE.DoubleSide : THREE.FrontSide });
         mat.onBeforeCompile = scatGrassShader;
         const m = new THREE.InstancedMesh(geo, mat, n);
-        m.userData = { cap: n, noShadow: true };
+        m.userData = { cap: n, noShadow: true, solidPass: 'soft plants bend aside' };   // (js/solid.js: a flower stopped the bike)
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
         m.frustumCulled = false;
@@ -476,6 +476,7 @@ function scatValleyFlowers(spots) {
       const geo = scatFlowerGeometry();
       const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, side: THREE.DoubleSide });
       mat.onBeforeCompile = foliageSwayShader;
+      mat.userData.solidPass = 'wild flowers bend aside';   // (js/solid.js)
       const mesh = new THREE.InstancedMesh(geo, mat, spots.length * 5);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       let k = 0;

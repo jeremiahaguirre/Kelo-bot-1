@@ -26,7 +26,9 @@ const BUILDING_MODEL_FILES = {
   museum: 'museum.glb'
 };
 const BUILDING_MODEL_NEAR = 260;        // world units from the camera before a building's file loads
-const BUILDING_MODEL_LOADS_AT_ONCE = 2;
+const BUILDING_MODEL_LOADS_AT_ONCE = 2;   // (while he plays: two files in one frame are felt; before the first picture nobody sees a frame)
+const MODEL_LOADS_AT_START = 6;
+const modelLoadsAtOnce = most => (typeof keloShaderWarmup !== 'undefined' && keloShaderWarmup.frame === null ? MODEL_LOADS_AT_START : most);
 // Texture tile per finish, in metres (the drawn buildings use 2 units = 1.25 m, wood 1 unit)
 const BUILDING_MODEL_TILE = { wood: 0.625, paintedwood: 0.625, siding: 1.25, plaster: 1.25, brick: 1.25, stone: 1.25, metalroof: 1.25, shingles: 1.25, cladding: 1.25, painted: 1.25 };
 
@@ -173,20 +175,18 @@ function buildingModelAttachRoom(key, root, keep) {
 // Load the files of buildings the camera has come near
 function buildingModelCheck() {
       if (typeof camera === 'undefined' || !camera) return;
-      const p = camera.position;
-      buildingModelSites.forEach(site => {
-        if (site.state !== 'waiting') return;
-        const r = site.root.position;
-        if (Math.hypot(r.x - p.x, r.z - p.z) > BUILDING_MODEL_NEAR) return;
+      const p = camera.position, far = site => Math.hypot(site.root.position.x - p.x, site.root.position.z - p.z);
+      // (nearest first, and before whatever small thing already waits: the house must not change before his eyes)
+      buildingModelSites.filter(site => site.state === 'waiting' && far(site) <= BUILDING_MODEL_NEAR).sort((a, b) => far(b) - far(a)).forEach(site => {
         site.state = 'loading';
-        buildingModelFile(site.file).then(tmpl => {
+        buildingModelFile(site.file, true).then(tmpl => {
           if (!tmpl) { site.state = 'failed'; return; }
           buildingModelApply(site, tmpl);
         });
       });
     }
 
-function buildingModelFile(file) {
+function buildingModelFile(file, first = false) {
       let rec = buildingModelFiles.get(file);
       if (rec) return rec.promise;
       rec = { scene: null, failed: false, promise: null };
@@ -202,7 +202,7 @@ function buildingModelFile(file) {
           buildingModelLoading = Math.max(0, buildingModelLoading - 1);
           buildingModelNext();
         };
-        buildingModelQueue.push(() => buildingModelLoader.load(BUILDING_MODEL_DIR + file, gltf => {
+        buildingModelQueue[first ? 'unshift' : 'push'](() => buildingModelLoader.load(BUILDING_MODEL_DIR + file, gltf => {
           try {
             rec.scene = buildingModelMaterials(gltf.scene, !/^(casting-skid|skid-bay)/.test(file));
             if (typeof clothOfModel === 'function') clothOfModel(rec.scene); // (js/matterstate.js)
@@ -224,7 +224,7 @@ function buildingModelFile(file) {
     }
 
 function buildingModelNext() {
-      while (buildingModelLoading < BUILDING_MODEL_LOADS_AT_ONCE && buildingModelQueue.length) {
+      while (buildingModelLoading < modelLoadsAtOnce(BUILDING_MODEL_LOADS_AT_ONCE) && buildingModelQueue.length) {
         buildingModelLoading++;
         buildingModelQueue.shift()();
       }

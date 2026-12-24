@@ -124,7 +124,7 @@ const NORTH_BUILDING = {
   // and south walls; the drive (an assumption: a traction machine on top of the shaft, its counterweight
   // between the car and the west wall) is not from a Lödige sheet. The shaft keeps 0.3 units clear of the
   // floor-4 routers' row (which starts at the lift aisle's south edge) and of the stair.
-  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 3.0, cw: 0.5 },
+  lift: { x: -9.5, z: -15.9, w: 6.6, d: 7.4, kg: 20000, mps: 0.4, carH: 2.5, cw: 0.5 },
   // Decks for floors 2 to 4: an assumed design to EN 1991-1-1 forklift class FL3 (net weight to 44 kN, a 25 kN
   // hoisting load, static axle load Qk 63 kN; from a secondary copy of Tables 6.5-6.6, not the standard)
   deck: { flClass: 'FL3', axleKN: 63, assumed: true },
@@ -205,12 +205,12 @@ const WORKSHOP_STATIONS = {
   // foot: what really stands on the floor there, as boxes [x0, x1, z0, z1] from the station's centre,
   // measured off the built models (js/weldstudio.js: the table, the welder on its cart, the stock rack,
   // spare cylinders and offcut bin on the left, the extractor's wall post; js/workbench.js: the bench and
-  // its two sawhorses; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
+  // the steel one beside it; the weld bay's west screen is in the rack's box). wsObstacles covers each box with circles, so no route clips a corner of them.
   weld: { local: { x: -2.8, z: -17.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 2.2 }, label: 'Welding Studio',
-    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5],
+    foot: [[-1.2, 1.2, -0.7, 0.7], [0.86, 1.96, 0, 0.85], [1.34, 1.96, -0.79, 0], [-2.0, -1.25, -2.1, 0.85], [-1.69, -1.11, -2.02, -1.74], [-0.49, -0.11, -2.06, -0.5], [2.66, 3.54, -1.66, -0.86],   // (the last: his hood on its hook, js/weldhood.js)
       [3.52, 4.48, -0.13, 0.19], [3.52, 4.48, 0.19, 0.51], [3.52, 4.48, 0.51, 0.83]] },   // (the last three: the crane pillar's base plate, js/weldcrane.js WELD_CRANE, in strips so its circles hug it)
   bench: { local: { x: 2.8, z: -18.5 }, floor: 1, rotY: 0, size: { w: 3.2, d: 1.8 }, label: 'Work Bench',
-    foot: [[-1.1, 2.5, -0.46, 0.46]] },
+    foot: [[-1.1, 1.15, -0.46, 0.46], [1.22, 4.45, -0.45, 0.45]] },   // (the bench; the steel one with the drill press, saws, notcher and vise: js/benchtools.js, js/metalbench.js)
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay' },
@@ -221,10 +221,6 @@ const WORKSHOP_STATIONS = {
 // getAnalyticalGroundHeight (js/scene.js) asks this for every point: inside the footprint and its
 // apron the ground is flat at WORKSHOP_PAD_Y, and it blends back to the natural slope around it
 // (cutting into the foot of the eastern cliff behind it).
-function workshopRectDist(r, x, z) {
-      return { dx: Math.max(0, r.minX - x, x - r.maxX), dzN: Math.max(0, r.minZ - z), dzS: Math.max(0, z - r.maxZ) };
-    }
-
 // Is (x, z) on the level part itself (inside the pad, the lane or the north land)? There the hillside's own height
 // does not count, so js/scene.js getAnalyticalGroundHeight does not work it out (the forklift's planner asks millions
 // of times)
@@ -237,8 +233,17 @@ function workshopLevelAt(x, z) {
 // The height of the Workshop's land at (x, z) given the natural ground there (base). Inside the pad
 // or the lane it is flat; round the pad it blends back to the slope (a long cut slope into the cliff
 // to the north); off the end of the lane it shelves down to the lake bed as a beach.
+// (a point further from every piece than its slope reaches keeps its own ground: asked 300,000 times before the first picture,
+// mostly far away. The box round all of them with the widest slope says so at once)
+let workshopLandReach = null;
 function workshopLandAt(x, z, base) {
       const L = WORKSHOP_LAND;
+      let B = workshopLandReach;
+      if (!B || B.n !== WORKSHOP_LAND_RECTS.length) {
+        const R = WORKSHOP_LAND_RECTS, m = Math.max(1.2, L.blend, L.blendNorth, L.shore, ...R.map(r => Math.max(r.blend || 0, r.blendS || 0))), H = WORKSHOP_HANGAR, N = typeof NORTH_BUILDING !== 'undefined' ? NORTH_BUILDING.dockApron : null, all = [...R, L.apron, L.road, { minX: H.x - H.door.w / 2 - 1, maxX: H.x + H.door.w / 2 + 1, minZ: H.z, maxZ: H.z + H.d / 2 }, ...(N ? [N] : [])];
+        B = workshopLandReach = { n: R.length, minX: Math.min(...all.map(r => r.minX)) - m, maxX: Math.max(...all.map(r => r.maxX)) + m, minZ: Math.min(...all.map(r => r.minZ)) - m, maxZ: Math.max(...all.map(r => r.maxZ)) + m };
+      }
+      if (x < B.minX || x > B.maxX || z < B.minZ || z > B.maxZ) return base;
       // (under the apron, its threshold and the forklift road the ground comes up to just under the slab's
       // top, so Kelo, his vehicles and the plane stand on the slab, not 0.05-0.12 below it)
       const slab = workshopSlabTopAt(x, z);
@@ -248,9 +253,10 @@ function workshopLandAt(x, z, base) {
       const nR = z > -5 ? 4 : WORKSHOP_LAND_RECTS.length;   // (the pass's mouth eases over 8 units, so z > -15.6 is never touched)
       if (workshopLevelAt(x, z)) return L.y;
       for (let i = 0; i < nR && i < WORKSHOP_LAND_RECTS.length; i++) {
-        const r = WORKSHOP_LAND_RECTS[i], d = workshopRectDist(r, x, z);
-        const blend = d.dzS > 0 && r.blendS ? r.blendS : r.blend || (d.dzN > 0 ? L.blendNorth : d.dzS > 0 && r === L.lane ? L.shore : L.blend);
-        const out = Math.hypot(d.dx, d.dzN, d.dzS);
+        const r = WORKSHOP_LAND_RECTS[i], dx = Math.max(0, r.minX - x, x - r.maxX), dzN = Math.max(0, r.minZ - z), dzS = Math.max(0, z - r.maxZ);
+        const blend = dzS > 0 && r.blendS ? r.blendS : r.blend || (dzN > 0 ? L.blendNorth : dzS > 0 && r === L.lane ? L.shore : L.blend);
+        if (dx >= blend || dzN >= blend || dzS >= blend) continue;
+        const out = Math.hypot(dx, dzN, dzS);
         const t = Math.min(1, out / blend);
         k = Math.min(k, t * t * (3 - 2 * t));
       }
@@ -353,7 +359,7 @@ function workshopMachinesOn(floor) {
 // Where he stands to work a machine (local), in front of it unless the machine says otherwise
 function machineStand(def) {
       if (def.stand) return def.stand;
-      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + 0.6;
+      const a = def.at.ry || 0, d = (def.size ? def.size.d : 1) / 2 + (def.standOff === undefined ? 0.6 : def.standOff);
       return { x: def.at.x + Math.sin(a) * d, z: def.at.z + Math.cos(a) * d };
     }
 
@@ -388,6 +394,12 @@ function machineCircles(def) {
 // --- Materials ------------------------------------------------------------------------------------------
 let wsGroup = null;            // the whole building (at the pad, centred)
 let wsFloor1 = null;           // floor 1 machines (full models while near)
+// The stair tower's two flights and where they start and end. (It stood 0.3 further forward: at its head there was 0.77 between
+// the rails' ends and the front glass, and he turned with a thigh and his hands in the wall)
+const WS_STAIR_X1 = -7.35, WS_STAIR_X2 = -6.55, WS_STAIR_Z0 = 6.6, WS_STAIR_Z1 = 2.7;
+const WS_STAIR_TURN = 2.32;   // his line across the landing half way (1.9 to 2.7)
+const WS_STAIR_RAIL = 0.4;    // (so much short of the floor the rails end where he comes past them)
+const WS_STAIR_HEAD = 6.8;    // his line along the head of the stairs, midway between the rails' ends (6.2) and the front glass (7.42)
 let wsFloor2 = null;           // floor 2 machines (only during a trip upstairs)
 let wsStandIns = null;
 let wsDeckMeshes = [];
@@ -707,7 +719,7 @@ function buildWorkshop3D() {
           mmCyl(g, 0.12, 1.0, yellow, s * (d.w / 2 + 0.45), 0.5, 1.0);
           mmCyl(g, 0.13, 0.06, mmMat('dark'), s * (d.w / 2 + 0.45), 0.86, 1.0);
         });
-        mmLabel(g, k === 'vehicle' ? 'DOOR 1  FREIGHT ELEVATOR' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.42, 0.11, { bg: '#facc15', fg: '#111827' });
+        mmLabel(g, k === 'vehicle' ? 'DOOR 1  FREIGHT ELEVATOR' : 'DOOR 3  HANGAR', 2.2, 0.2, 0, d.h + 0.3, 0.11, { bg: '#facc15', fg: '#111827' });
         // the motion sensors: on the coil box's face outside and inside, clear of the sign
         const lenses = [1, -1].map(side => wsDoorSensor(g, d.w / 2 - 0.45, d.h + 0.05, side > 0 ? 0.1 : -0.4, 'x', side));
         doors[k] = curtain;
@@ -717,18 +729,18 @@ function buildWorkshop3D() {
       const west = mmGroup(wsGroup, -hx - 0.02, 0, 0.5);
       mmBox(west, 0.5, 0.5, 3.4, trim, 0.15, 3.7, 0);
       const wcurt = wsRollCurtain(west, doorMat, 3.0, 3.7, -0.03, 0, 'z');
-      mmLabel(west, 'DOOR 2  DELIVERIES', 2.0, 0.2, -0.1, 4.2, 0, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
+      mmLabel(west, 'DOOR 2  DELIVERIES', 2.0, 0.2, -0.1, 3.95, 0, { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       const wLenses = [-1, 1].map(side => wsDoorSensor(west, side < 0 ? -0.1 : 0.4, 3.75, 1.3, 'z', side));
       doors.west = wcurt;
       wsDoorAdd({ name: 'Workshop door 2', kind: 'roll', host: wsGroup, part: wcurt, lenses: wLenses, along: 'z', c: 0.5, p: -hx, out: -1, w: 3.0, h: 3.7, top: 3.7 });
       wsGroup.userData.doors = doors;
 
       // Big sign on the front, a wall-pack light over each door, downspouts at the corners
-      const sign = makeSignMesh("KELO-1'S WORKSHOP", { bg: '#1e3a5f', fg: '#f8fafc', width: 7.2, height: 0.95 });
+      const sign = makeSignMesh("KELO-1'S WORKSHOP", { bg: '#1e3a5f', fg: '#f8fafc', width: 7.2, height: 0.95, own: true });
       sign.position.set(0, WS_EAVE - 2.6, hz + 0.1);
       wsGroup.add(sign);
       wsFrontFade.push(sign);
-      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { bg: '#0f172a', fg: '#facc15', width: 6.2, height: 0.42 });
+      const sub = makeSignMesh('FABRICATION  •  ELECTRONICS  •  WOOD AND GLASS', { width: 6.2, height: 0.42, own: true });
       sub.position.set(0, WS_EAVE - 3.35, hz + 0.1);
       wsGroup.add(sub);
       wsFrontFade.push(sub);
@@ -907,7 +919,7 @@ function buildWorkshop3D() {
         for (let i = 0; i <= n; i++) mmBox(wsGroup, 0.05, 1.12, 0.05, yellow, x0 + (x1 - x0) * i / n, WS_F2, z0 + (z1 - z0) * i / n);
         mmBox(wsGroup, 0.02, 0.12, len, yellow, (x0 + x1) / 2, WS_F2, (z0 + z1) / 2, { ry });
       };
-      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, hz - 0.3);
+      rail(deckX0 + 0.05, -hz + 0.3, deckX0 + 0.05, 6.2);   // (open where the walkway from the stairs comes on: it ran across it to the front wall)
       // (open over the pallet place north of the platform: a sliding gate, js/liftpallets.js)
       const NG = LIFT_NORTH_GATE;
       rail(liftX0, liftZ0 - 0.05, NG.x0, liftZ0 - 0.05);
@@ -937,7 +949,7 @@ function buildWorkshop3D() {
       liftNorthGateBuild(3, WS_F3, yellow);
       rail3(liftX0 - 0.05, liftZ0, liftX0 - 0.05, WS_LIFT_GAP[3][0]);
       rail3(liftX0 - 0.05, WS_LIFT_GAP[3][1], liftX0 - 0.05, WS_IN.z - 0.1);
-      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, WS_IN.z - 0.1);
+      rail3(stairX1 + 0.05, stairZ0, stairX1 + 0.05, 6.2);   // (open at the head of the stairs: it ran on to the wall, across his way off them)
       // The stair tower: switchback steel flights from floor 1 to 2 and 2 to 3, a walkway bridge to the floor-2 deck
       const flight = (x, z0, z1, y0, y1) => {
         const n = Math.round((y1 - y0) / 0.2), dz = (z1 - z0) / n, dy = (y1 - y0) / n;
@@ -946,11 +958,13 @@ function buildWorkshop3D() {
         [-0.4, 0.4].forEach(ox => {
           const st = mmBox(wsGroup, 0.05, 0.22, len, yellow, x + ox, (y0 + y1) / 2, (z0 + z1) / 2, { centre: true });
           st.rotation.x = -ang;
-          const hr = mmBox(wsGroup, 0.04, 0.04, len, yellow, x + ox, (y0 + y1) / 2 + 1.0, (z0 + z1) / 2, { centre: true });
+          // (the rails end a little short at the floors where he comes past them, from one flight to the other or off the stairs)
+          const cut = x > -6.95 || ox > 0 ? WS_STAIR_RAIL : 0, zs = z0 > z1 ? -1 : 1, atFloor = z0 > z1 ? z0 : z1, k = cut / Math.abs(z1 - z0);
+          const hr = mmBox(wsGroup, 0.04, 0.04, len * (1 - k), yellow, x + ox, (y0 + y1) / 2 + 1.0 + (atFloor === z0 ? 1 : -1) * (y1 - y0) * k / 2, (z0 + z1) / 2 + (atFloor === z0 ? zs : -zs) * cut / 2, { centre: true });
           hr.rotation.x = -ang;
         });
       };
-      const sx1 = -7.35, sx2 = -6.55, sz0 = 6.9, sz1 = 3.0;
+      const sx1 = WS_STAIR_X1, sx2 = WS_STAIR_X2, sz0 = WS_STAIR_Z0, sz1 = WS_STAIR_Z1;
       [[WS_F1, WS_F2], [WS_F2, WS_F3]].forEach(([ya, yb]) => {
         const mid = (ya + yb) / 2;
         flight(sx1, sz0, sz1, ya, mid);
@@ -958,8 +972,9 @@ function buildWorkshop3D() {
         flight(sx2, sz1, sz0, mid, yb);
         mmBox(wsGroup, 1.6, 0.08, 0.8, 'steel', (sx1 + sx2) / 2, yb - 0.08, sz0 + 0.4);
       });
-      mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 0.9, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, sz0 + 0.3);
-      [-0.45, 0.45].forEach(dz => mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.05, 0.05, yellow, (sx2 - 0.4 - 3.95) / 2, WS_F2 + 1.0, sz0 + 0.3 + dz));
+      mmBox(wsGroup, -3.95 - sx2 + 0.4, 0.08, 1.2, 'steel', (sx2 - 0.4 - 3.95) / 2, WS_F2 - 0.08, 7.05);
+      // (the inner rail ends where the deck begins: beyond it stands a column, and he comes off the walkway between the two)
+      { const a = sx2 + 0.45, b = -4.75; mmBox(wsGroup, b - a, 0.05, 0.05, yellow, (a + b) / 2, WS_F2 + 1.0, sz0 - 0.15); }
       mmLabel(wsGroup, 'STAIRS  1 • 2 • 3', 1.2, 0.25, (sx1 + sx2) / 2, 2.6, 7.51, { bg: '#facc15', fg: '#111827', ry: Math.PI });
       // Landings: a folding gate, call buttons and a floor number at the platform's door on every floor
       const wsLiftLandings = [];
@@ -1003,7 +1018,8 @@ function buildWorkshop3D() {
         mmBox(wsGroup, 0.08, WS_F3 + LH - 0.1, 0.1, steel, L.x + sx * (L.w / 2 - 0.02), WS_F1, mastZ(sz));
       });
       [-1, 1].forEach(sz => mmBox(wsGroup, L.w + 0.64, 0.4, 0.4, yellow, L.x, WS_F3 + LH, mastZ(sz)));
-      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, L.x, WS_F3 + LH + 0.2, L.z + L.d / 2 - 0.085, { bg: '#facc15', fg: '#111827' });
+      // (over floor 3's gate; it faced the front wall, 20 cm from it, where nobody can stand)
+      mmLabel(wsGroup, 'FREIGHT ELEVATOR  4,500 KG  •  FLOORS 1-2-3', 3.2, 0.3, liftX0 - 0.255, WS_F3 + 2.95, wsLiftGateZ(3), { bg: '#facc15', fg: '#111827', ry: -Math.PI / 2 });
       wsLift = mmGroup(wsGroup, L.x, WS_F1, L.z);
       const plate = new THREE.Mesh(wsUV(new THREE.BoxGeometry(L.w, 0.14, L.d), 0.8), new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.35, metalness: 0.85, map: wsConcreteTexture() }));
       plate.position.y = -0.07;
@@ -1039,21 +1055,19 @@ function buildWorkshop3D() {
       [[0, -hb.size.d / 2], [0, hb.size.d / 2]].forEach(([dx, dz]) => line(hb.local.x + dx, hb.local.z + dz, hb.size.w, 0.08));
       [[-hb.size.w / 2, 0], [hb.size.w / 2, 0]].forEach(([dx]) => line(hb.local.x + dx, hb.local.z, 0.08, hb.size.d));
       for (let i = 0; i < 7; i++) line(L.x, L.z + L.d / 2 + 0.25, L.w, 0.08, i % 2 ? mmMat('hazard') : yellow).position.z = L.z + L.d / 2 + 0.06 + i * 0.03;
-      mmLabel(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1 + 0.01, hb.local.z + 1.6, { bg: '#b9bab5', fg: '#a16207' }).rotation.x = -Math.PI / 2;
-      mmLabel(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1 + 0.01, L.z + L.d / 2 + 0.55, { bg: '#b9bab5', fg: '#b91c1c' }).rotation.x = -Math.PI / 2;
+      floorWords(wsGroup, 'ASSEMBLY BAY', 2.0, 0.4, hb.local.x, WS_F1, hb.local.z + 1.6);
+      floorWords(wsGroup, 'KEEP CLEAR', 1.6, 0.35, L.x, WS_F1, L.z + L.d / 2 + 0.55, { fg: '#b91c1c' });
       // The east aisle from door 4 (the wing) down to the freight elevator: the drive-through and forklift way
       const sdw = { x: WS_LIFT.x, w: 4.15 }, aisleZ1 = L.z - L.d / 2;
       [-1, 1].forEach(sx => line(sdw.x + sx * (sdw.w / 2 - 0.05), (-hz + aisleZ1) / 2, 0.08, aisleZ1 + hz));
-      const ea = mmLabel(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1 + 0.01, -hz + 1.4, { bg: '#b9bab5', fg: '#a16207' });
-      ea.rotation.x = -Math.PI / 2;
+      floorWords(wsGroup, 'DRIVE-THROUGH', 1.8, 0.35, sdw.x, WS_F1, -hz + 1.4);
       // Area signs hanging inside
-      const hang = (text, x, y, z, ry = 0, bg = '#0f172a', fg = '#facc15') => { const s = makeSignMesh(text, { bg, fg, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
+      const hang = (text, x, y, z, ry = 0, style = SIGN_STYLE.section) => { const s = makeSignMesh(text, { ...style, width: 2.6, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('HIGH BAY  •  TAURUS', -5.9, 7.4, -hz + 0.25);
-      hang('3D PRINTING', -2.1, 4.95, 1.6);
-      hang('CNC MACHINING', 2.5, 4.95, -3.1);
-      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, '#facc15', '#111827');
+      hang('3D PRINTING', -2.1, 4.4, 1.6);   // (under the deck's beams, on rods from the deck)
+      hang('CNC MACHINING', 2.5, 4.4, -3.1);
+      hang('PPE REQUIRED BEYOND THIS POINT', 0.3, 3.6, hz - 0.108, Math.PI, SIGN_STYLE.safety);
       hang('ELECTRONICS', -0.6, WS_F2 + 3.4, -1.6);
-      [-1.1, 1.1].forEach(dx => mmCyl(wsGroup, 0.008, WS_F3 - 0.25 - (WS_F2 + 3.6), 'steel', -0.6 + dx, (WS_F2 + 3.6 + WS_F3 - 0.25) / 2, -1.6));   // (on two wires from the deck above)
 
       // Lights: LED high-bay fixtures under the roof and under the deck (they glow), plus two real
       // point lights that are only bright while the camera is near
@@ -1243,10 +1257,10 @@ function wsCraneHolder(parent, x, y, z, face, id) {
       h.rotation.y = face;
       h.name = `craneRemoteHolder:${id}`;
       h.userData.craneRemoteHolder = id;   // (kept out of the static merges: the remote comes and goes)
-      mmBox(h, 0.5, 0.42, 0.04, mmMat('dark'), 0, -0.12, -0.02);
+      mmBox(h, 0.5, 0.56, 0.04, mmMat('dark'), 0, -0.12, -0.02);
       mmBox(h, 0.46, 0.04, 0.3, mmMat('dark'), 0, -0.04, 0.15);
       mmBox(h, 0.46, 0.08, 0.03, mmMat('yellow'), 0, -0.04, 0.29);
-      mmLabel(h, `CRANE ${id}`, 0.42, 0.1, 0, 0.12, 0.005, { bg: '#facc15', fg: '#111827' });
+      mmLabel(h, `CRANE ${id}`, 0.42, 0.1, 0, 0.37, 0.012, { bg: '#facc15', fg: '#111827' });
       const parked = wsCraneRemoteMesh();
       parked.name = `craneRemoteParked:${id}`;
       parked.position.set(0, 0, 0.14);
@@ -1329,7 +1343,9 @@ async function wsCraneLift(ctx, rig, lift) {
       return ok;
     }
 
-function wsMergeStatic(root, keep, keepTrees) {
+// (least: how many pieces of one material are worth joining)
+function wsMergeStatic(root, keep, keepTrees, least = 3) {
+      signsMount(root);   // (its signs hang on what is there: js/signs.js)
       root.updateMatrixWorld(true);
       const skip = new Set();
       keepTrees.forEach(t => { if (t) t.traverse(o => skip.add(o)); });
@@ -1344,22 +1360,22 @@ function wsMergeStatic(root, keep, keepTrees) {
       });
       const m4 = new THREE.Matrix4();
       byMat.forEach((list, mat) => {
-        if (list.length < 3) return;
-        const pos = [], nor = [], uv = [];
+        if (list.length < least) return;
+        const pos = [], nor = [], uv = [], joined = L => { const all = new Float32Array(L.reduce((n, a) => n + a.length, 0)); let at = 0; for (const a of L) { all.set(a, at); at += a.length; } return all; };
         list.forEach(o => {
           const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
           m4.multiplyMatrices(inv, o.matrixWorld);
           g.applyMatrix4(m4);
-          pos.push(...g.attributes.position.array);
-          nor.push(...g.attributes.normal.array);
-          uv.push(...g.attributes.uv.array);
+          pos.push(g.attributes.position.array);
+          nor.push(g.attributes.normal.array);
+          uv.push(g.attributes.uv.array);
           g.dispose();
           o.parent.remove(o);
         });
         const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-        geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        geo.setAttribute('position', new THREE.BufferAttribute(joined(pos), 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(joined(nor), 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(joined(uv), 2));
         const merged = new THREE.Mesh(geo, mat);
         merged.castShadow = list.some(o => o.castShadow);
         merged.receiveShadow = true;
@@ -1383,13 +1399,15 @@ function wsClearSceneryInside() {
       scene.children.slice().forEach(o => {
         if (o === wsGroup || o.isLight || o.isCamera || !o.position || o.userData.isWorkshop) return;
         if (o === terrainSwapGroup || o === keloGroup) return;
+        // (his own things that stand here when a save is read: the trolley at the front door, the tote, goods and tools on wheels)
+        if (typeof chunkDynamic !== 'undefined' && chunkDynamic.has(o)) return;
         const p = o.position;
         if (!inside(p.x, p.z) || Math.abs(p.y - getAnalyticalGroundHeight(p.x, p.z)) > 1.5) return;
         const box = new THREE.Box3().setFromObject(o);
         if (box.isEmpty() || box.max.x - box.min.x > 6 || box.max.z - box.min.z > 6) return;
         scene.remove(o);
       });
-      worldObstacles = worldObstacles.filter(o => o.workshop || !inside(o.x, o.z) || o.r > 6);
+      worldObstacles = worldObstacles.filter(o => o.workshop || o.trolley || o.heavy || o.pushTool || !inside(o.x, o.z) || o.r > 6);
     }
 
 // A weld bay (screens, a steel welding table) and his work bench on floor 1; the assembly bay is
@@ -1407,12 +1425,12 @@ function buildWorkshopStations() {
       mmBox(wg, 0.02, 2.1, 2.8, curtain, -1.98, 0.1, -0.55);
       mmBox(wg, 0.04, 2.2, 0.04, 'steel', -1.98, 0, 0.85);
       mmBox(wg, 0.04, 0.04, 2.8, 'steel', -1.98, 2.2, -0.55);
-      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0, 2.45, -1.9, { bg: '#b91c1c', fg: '#fff' });
+      mmLabel(wg, 'WELDING STUDIO', 1.2, 0.22, 0.6, 2.45, -1.9, SIGN_STYLE.section);
       wg.userData.station = 'weld';
       WORKSHOP_STATIONS.weld.group = wg;
       const bg = mmGroup(wsGroup, bench.local.x, WS_F1, bench.local.z);
       [[0, -0.85, 3.3, 0.06], [0, 0.85, 3.3, 0.06], [-1.65, 0, 0.06, 1.76], [1.65, 0, 0.06, 1.76]].forEach(([x, z, w, d]) => mmBox(bg, w, 0.006, d, 'stripe', x, 0, z));
-      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.993, { bg: '#1e293b', fg: '#facc15' });
+      mmLabel(bg, 'WORK BENCH', 1.1, 0.25, 0, 2.9, -0.993, SIGN_STYLE.section);
       bg.userData.station = 'bench';
       WORKSHOP_STATIONS.bench.group = bg;
       const ab = WORKSHOP_STATIONS.assembly;
@@ -1548,8 +1566,8 @@ function buildWorkshopWing3D(m) {
       line(sd.x + sd.w / 2, (az - aw / 2 + b.z1) / 2, 0.1, b.z1 - (az - aw / 2));
       line(sd.x - sd.w / 2, (az + aw / 2 + b.z1) / 2, 0.1, b.z1 - (az + aw / 2));
       for (let x = b.x0 + 1.4; x < sd.x - 2; x += 2.4) line(x, az, 1.0, 0.12, mmMat('white'));
-      const lab = (text, x, z, w = 2.6, ry = 0) => { const l = mmLabel(wsGroup, text, w, 0.42, x, WS_F1 + 0.012, z, { bg: '#b9bab5', fg: '#a16207' }); l.rotation.x = -Math.PI / 2; l.rotation.z = ry; return l; };
-      lab('FORKLIFT AISLE  •  DRIVE-THROUGH', -2.0, az + 1.2, 3.6);
+      const lab = (text, x, z, w = 2.6, ry = 0) => { return floorWords(wsGroup, text, w, 0.42, x, WS_F1, z, { turn: ry }); };
+      lab('FORKLIFT AISLE  •  DRIVE-THROUGH', -2.6, az + 1.2, 3.6);
       // Door 4's turning boxes (white outlines), one each side of the door
       wsDoor4Boxes().forEach(bx => {
         const cx = (bx.x0 + bx.x1) / 2, cz = (bx.z0 + bx.z1) / 2, w = bx.x1 - bx.x0, d = bx.z1 - bx.z0;
@@ -1558,7 +1576,7 @@ function buildWorkshopWing3D(m) {
         lab('TURNING BOX', cx, bx.key === 'wing' ? bx.z0 + 0.8 : bx.z1 - 0.8, 1.8);
       });
       // Signs
-      const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { bg: '#0f172a', fg: '#facc15', width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
+      const hang = (text, x, y, z, ry = 0) => { const s = makeSignMesh(text, { width: 2.8, height: 0.42 }); s.position.set(x, y, z); s.rotation.y = ry; wsGroup.add(s); return s; };
       hang('WELDING  •  PLASMA CUTTING', 1.8, Wg.h - 1.3, b.z0 + 0.3);
       hang('FORKLIFTS  •  WATCH THE AISLE', -4.0, Wg.h - 1.3, b.z1 - 0.1, Math.PI);
       // The cantilever rack for bar stock and sheet (static; the pallet racking and the charger are js/forklift.js)
@@ -1768,7 +1786,7 @@ function buildWorkshopHangar3D() {
       wsLights.push({ mesh: g.children[g.children.length - 1] });
       // Floor markings from WORKSHOP_HANGAR_BAYS: build bays in yellow, parking in white, the lane hatched
       const line = (x, z, w, d, mat = yellow) => mmBox(g, w, 0.008, d, mat, x, 0.125, z);
-      const flat = (text, w, x, z, fg = '#a16207', rz = 0) => { const l = mmLabel(g, text, w, w * 0.11, x, 0.13, z, { bg: '#b9bab5', fg }); l.rotation.x = -Math.PI / 2; l.rotation.z = rz; return l; };
+      const flat = (text, w, x, z, fg = '#a16207', rz = 0) => { return floorWords(g, text, w, w * 0.11, x, 0.12, z, { fg, turn: rz }); };
       WORKSHOP_HANGAR_BAYS.forEach(bay => {
         const mat = bay.kind === 'build' ? yellow : bay.kind === 'parking' ? mmMat('white') : mmMat('hazard');
         line(bay.x, bay.z - bay.d / 2, bay.w, 0.1, mat); line(bay.x, bay.z + bay.d / 2, bay.w, 0.1, mat);
@@ -1791,13 +1809,15 @@ function buildWorkshopHangar3D() {
       for (let i = -5; i <= 5; i++) line(b1.x + i * 1.6, b1.z - b1.d / 2 + 0.35, 0.05, i % 5 ? 0.4 : 0.7);
       flat('KEEP CLEAR  •  CRANE OVERHEAD', 3.4, -2.0, hz - 0.5, '#b91c1c');
       // A parts cart and two trestles in build bay 1, a pair of sawhorses in build bay 2
-      const cart = mmGroup(g, b1.x + b1.w / 2 - 1.0, 0.1, b1.z - b1.d / 2 + 1.2);
+      const [cartAt, tr1, tr2, saw1, saw2] = wsHangarThings();
+      const cart = mmGroup(g, cartAt.x, 0.1, cartAt.z);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.35, 0);
       mmBox(cart, 0.9, 0.05, 0.6, 'red', 0, 0.9, 0);
       [-0.42, 0.42].forEach(x => mmBox(cart, 0.04, 0.95, 0.04, 'red', x, 0, 0.27));
-      [-3, 3].forEach(x => { mmBox(g, 1.2, 0.08, 0.3, 'wood', b1.x + x, 0.95, b1.z - 1.5); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', b1.x + x + dx, 0.1, b1.z - 1.5)); });
-      const b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
-      [-1.6, 1.6].forEach(x => { mmBox(g, 0.12, 0.06, 1.0, 'wood', b2.x + x, 0.8, b2.z - 0.2); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', b2.x + x, 0.1, b2.z - 0.2 + dz)); });
+      [tr1, tr2].forEach(t => { mmBox(g, 1.2, 0.08, 0.3, 'wood', t.x, 0.95, t.z); [-0.5, 0.5].forEach(dx => mmBox(g, 0.06, 0.95, 0.4, 'wood', t.x + dx, 0.1, t.z)); });
+      [saw1, saw2].forEach(t => { mmBox(g, 0.12, 0.06, 1.0, 'wood', t.x, 0.8, t.z); [-0.4, 0.4].forEach(dz => mmBox(g, 0.3, 0.75, 0.05, 'wood', t.x, 0.1, t.z + dz)); });
+      // (solid for him from outside too: his way to the airplane's tail goes round them)
+      addObstacle(wsHangarThings().map(t => obstacleBox(H.x + t.x, H.z + t.z, t.w / 2, t.d / 2, { workshop: true })));
       if (typeof dressBuilding === 'function') dressBuilding(g, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);
       // Its many small fixed parts (trusses, markings, trims, carts) join per material now, the way the
       // Workshop's do (mergeStaticMeshes below leaves the shared-geometry parts alone)
@@ -1825,6 +1845,14 @@ function buildWorkshopHangar3D() {
       }
     }
 
+// What stands loose in its build bays (hangar-local middle, w along x, d along z): bay 1's parts cart and two trestles, bay
+// 2's pair of sawhorses. All of it outside what the airplane's wheels, struts (4.7 out) and tail pass over on the way out of
+// bay 1; the wings go over it. Solid for him indoors and for the forklift (js/forklift.js flHangarThings, BUG-215)
+function wsHangarThings() {
+      const b1 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build1'), b2 = WORKSHOP_HANGAR_BAYS.find(b => b.key === 'build2');
+      return [{ x: b1.x + b1.w / 2 - 1.0, z: b1.z - b1.d / 2 + 1.2, w: 0.9, d: 0.6, what: 'the parts cart' },
+        ...[-5.5, 5.5].map(x => ({ x: b1.x + x, z: b1.z - 1.5, w: 1.2, d: 0.4, what: 'a trestle' })), ...[-2.0, -0.2].map(x => ({ x: b2.x + x, z: b2.z - 0.2, w: 0.3, d: 1.0, what: 'a sawhorse' }))];
+    }
 // The hangar's bays as world rectangles: { key, kind, label, x, y, z (centre on the floor), w, d, rotY }
 function workshopHangarBays(kind) {
       const H = WORKSHOP_HANGAR;
@@ -1837,7 +1865,7 @@ function workshopHangarBays(kind) {
 // { x, y, z } its centre on the floor, { w, d } the marked bay (w across x), the crane's hook height,
 // and the door it rolls out through (centre, width, height, facing +z onto the helipad).
 // workshopAssemblyBay(2) is the second, smaller build bay.
-// Is (x, z) within `pad` of one of the Workshop's buildings (the shop, its north wing, the hangar, the
+// Is (x, z) within `pad` of one of the Workshop's buildings (the shop, its north wing, Workshop North, the hangar, the
 // north yard's garage hall and big hangar)? From the layout constants alone, so it answers at load time,
 // before any of them is built (the parking overflow runs then)
 function workshopBuildingAt(x, z, pad = 0) {
@@ -1845,6 +1873,7 @@ function workshopBuildingAt(x, z, pad = 0) {
       const rects = [
         { x: S.x, z: S.z, w: S.w, d: S.d },
         { x: S.x + WS_WING.x, z: S.z + WS_WING.z, w: WS_WING.w, d: WS_WING.d },
+        NORTH_BUILDING,   // (it was not on this list: with the yard full, the farm's compact tractor was parked inside it, out of his reach)
         WORKSHOP_HANGAR
       ];
       if (typeof GARAGE_HALL !== 'undefined') rects.push(GARAGE_HALL);
@@ -2186,7 +2215,7 @@ function wsLiftHomeFrame(now) {
 async function wsCallLift(site, cur) {
       const f = workshopTrip.floor;
       if (Math.abs(workshopTrip.liftY - (wsFloorY(f) - WS_F1)) < 0.02) return cur;
-      const x = WS_LIFT.x - WS_LIFT.w / 2 - 0.55, z = WS_LIFT_GAP[f][1] + 0.5, at = { x, z: z - 0.65 };
+      const x = WS_LIFT.x - WS_LIFT.w / 2 - 0.55, z = WS_LIFT_GAP[f][1] + 0.5, at = { x: x - 0.2, z: z - 0.65 };   // (a little west of the button: straight before it his thigh went into the mast and a deck column as he turned)
       await wsWalkTo(site, cur, at);
       tripFace(siteToWorld(site, x, z, 0));
       tripMood('Calling the freight elevator', "It's on another floor. I'll press the button.");
@@ -2232,7 +2261,7 @@ function wsSetHover(obj) {
       const def = WORKSHOP_MACHINES[obj.userData.machineKey];
       if (!def) return;
       const learned = typeof machineKnown === 'function' && machineKnown(def.key);
-      wsHoverTag = makeSignMesh(`${def.name}${learned ? '  ✓' : ''}`.slice(0, 40), { bg: '#0f172a', fg: learned ? '#86efac' : '#fde68a', width: 2.8, height: 0.32 });
+      wsHoverTag = makeSignMesh(`${def.name}${learned ? '  ✓' : ''}`.slice(0, 40), { bg: '#0f172a', fg: learned ? '#86efac' : '#fde68a', width: 2.8, height: 0.32, loose: true });
       const box = new THREE.Box3().setFromObject(obj);
       wsHoverTag.position.set((box.min.x + box.max.x) / 2, box.max.y + 0.4, (box.min.z + box.max.z) / 2);
       wsHoverTag.quaternion.copy(camera.quaternion);
@@ -2260,6 +2289,8 @@ function workshopSite() {
       const hl = wsHangarLocal(), hd = WS_WING.doors.hangar;
       for (let x = hl.x0 + 0.9; x <= hl.x1 - 0.6; x += 1.5) for (let z = hl.z0 + 0.9; z <= hl.z1 - 0.6; z += 1.5) nodes.push({ x, z, wing: true, hangar: true });
       [-0.8, 0, 0.8].forEach(k => [hl.x1 - 0.7, (hl.x1 + wb.x0) / 2, wb.x0 + 0.7].forEach(x => nodes.push({ x, z: hd.z + k, wing: true })));
+      // (off the stairs' landing on floor 2, past the column to the open deck)
+      [[-3.3, 5.9], [-3, 5.2], [-2.6, 4.6]].forEach(([x, z]) => nodes.push({ x, z }));
       return {
         key: 'workshop', name: 'Workshop', group: wsGroup, w: WORKSHOP_SITE.w, d: WORKSHOP_SITE.d, floorY: WS_F1,
         hatch: { x: WS_LIFT.x, z: WS_LIFT.z }, entryAngle: Math.PI / 2,
@@ -2370,9 +2401,9 @@ async function wsShortestWayOut(site, here, exits, len) {
       for (const e of near) {
         if (best && crow(e) >= best.n) break;
         // (the same rooms to spare as routeInsideOrNull, most first)
-        for (const room of site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)) {
+        for (const [room, bare] of [false, true].flatMap(q => (site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k)).map(r => [r, q]))) {
           await tripPause(16);
-          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true));
+          const route = await routeInsideOverFrames(routeInsideWith(site, here, e.hub, room, true, bare));
           if (!route) continue;
           const n = len(here, route);
           if (!best || n < best.n) best = { e, route, n };
@@ -2450,9 +2481,9 @@ function wsObstacles(floor) {
 // routeInsideOrNull over frames: a few ms of one, and a frame between its searches (one for each amount of room to spare: 92 ms when the first three fail)
 async function wsRouteInside(site, a, b) {
       const k = siteScale(site) || 1, rooms = site.bodyRoom || INDOOR_BODY_ROOM.map(r => r / k);
-      for (let i = 0; i < rooms.length; i++) {
+      for (let i = 0; i < rooms.length * 2; i++) {   // (the second round: js/basements.js routeInsideOrNull)
         if (i) await tripPause(16);
-        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i], true));
+        const route = await routeInsideOverFrames(routeInsideWith(site, a, b, rooms[i % rooms.length], true, i >= rooms.length));
         if (route) return route;
       }
       return null;
@@ -2633,6 +2664,7 @@ async function runWorkshopVisit(plan) {
           state.targetPos = { x: outside.x, z: outside.z };
           await waitForArrival(Math.min(150000, 15000 + left * 1500));
         }
+        if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) <= 3.5 && typeof snowGearOffFirst === 'function') await snowGearOffFirst();
         if (Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z) > 3.5) return false;
       }
       const roofs = typeof cutawayRoofMeshes !== 'undefined' ? cutawayRoofMeshes.filter(r => r.parent === wsGroup && !wsDeckMeshes.includes(r) && !wsDeck3Meshes.includes(r)) : [];
@@ -2682,8 +2714,10 @@ async function runWorkshopVisit(plan) {
           }
           const spotPos = def && def.at ? def.at : stand;
           if (spotPos) {
-            taskLight.position.set(spotPos.x, wsFloorY(floor) + 2.4, spotPos.z);
-            taskLight.intensity = state.roofCutaway ? 1.8 : 3.2;
+            // (at the welding table it is the lamp in the fume hood over the table, not one right over his head: there it burned a white spot into the top of his hood, brighter than the arc)
+            const weld = floor === 1 && Math.hypot(spotPos.x - WORKSHOP_STATIONS.weld.local.x, spotPos.z - WORKSHOP_STATIONS.weld.local.z) < 1.7 && typeof WELD_STUDIO !== 'undefined' && typeof weldStudio !== 'undefined' && weldStudio, high = weld ? 3.3 : 2.4;
+            taskLight.position.set(weld ? WELD_STUDIO.x - WORKSHOP_SITE.x - 0.3 : spotPos.x, wsFloorY(floor) + high, weld ? WELD_STUDIO.z - WORKSHOP_SITE.z - 0.1 : spotPos.z);
+            taskLight.intensity = (state.roofCutaway ? 1.8 : 3.2) * (weld ? 2.6 : 1);
           }
           const model = def ? workshopModel(def.key) : null;
           if (model) tripFace(siteToWorld(site, def.at.x, def.at.z, 0));
@@ -2797,61 +2831,60 @@ function wsSetDeck(opacity) {
       }
     }
 
-const WS_STAIR_X1 = -7.35;
-const WS_STAIR_X2 = -6.55;
-const WS_STAIR_Z0 = 6.9;
-const WS_STAIR_Z1 = 3.0;
 
 function wsStairEntry(floor) {
-      if (floor === 2) return { x: -3.5, z: 7.2 };
-      if (floor === 3) return { x: -5.4, z: 7.2 };
-      return { x: WS_STAIR_X1, z: 7.2 };
+      if (floor === 2) return { x: -3.43, z: 6.75 };
+      if (floor === 3) return { x: -5.4, z: WS_STAIR_HEAD };
+      return { x: WS_STAIR_X1, z: WS_STAIR_HEAD };
     }
 
 // Local { x, z, y, floor } waypoints up or down the switchback steel stair tower between floors 1, 2, and 3
 function wsStairWaypoints(fromFloor, toFloor) {
       const pts = [];
       if (fromFloor === toFloor) return pts;
+      const h = 0.1;   // (half a tread: he climbs along the line through the treads' middles)
       const push = (x, z, y, floor) => pts.push({ x, z, y, floor });
       if (toFloor > fromFloor) {
         for (let f = fromFloor; f < toFloor; f++) {
           const ya = wsFloorY(f), yb = wsFloorY(f + 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-3.95, 7.2, ya, 2);
-            push(WS_STAIR_X2, 7.2, ya, 2);
+            push(-4.35, 6.8, ya, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
           }
-          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1 - 0.35, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f + 1);
-          push(WS_STAIR_X2, 7.2, yb, f + 1);
+          push(WS_STAIR_X1, WS_STAIR_Z0 + h, ya, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1 + h, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_TURN, mid, f);   // (across the landing clear of the rails' ends)
+          push(WS_STAIR_X2, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1 - h, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_Z0 - h, yb, f + 1);
+          push(WS_STAIR_X2, WS_STAIR_HEAD, yb, f + 1);
           if (f + 1 === 2) {
-            push(-3.95, 7.2, yb, 2);
-            push(-3.5, 7.2, yb, 2);
+            push(-4.35, 6.8, yb, 2);
+            push(-3.43, 6.75, yb, 2);
           } else if (f + 1 === 3) {
-            push(-5.4, 7.2, yb, 3);
+            push(-5.4, WS_STAIR_HEAD, yb, 3);
           }
         }
       } else {
         for (let f = fromFloor; f > toFloor; f--) {
           const yb = wsFloorY(f), ya = wsFloorY(f - 1), mid = (ya + yb) / 2;
           if (f === 2) {
-            push(-3.95, 7.2, yb, 2);
-            push(WS_STAIR_X2, 7.2, yb, 2);
+            push(-4.35, 6.8, yb, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 2);
           } else if (f === 3) {
-            push(WS_STAIR_X2, 7.2, yb, 3);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, yb, 3);
           }
-          push(WS_STAIR_X2, WS_STAIR_Z0, yb, f);
-          push(WS_STAIR_X2, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1 - 0.35, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z1, mid, f);
-          push(WS_STAIR_X1, WS_STAIR_Z0, ya, f - 1);
-          push(WS_STAIR_X1, 7.2, ya, f - 1);
+          push(WS_STAIR_X2, WS_STAIR_Z0 - h, yb, f);
+          push(WS_STAIR_X2, WS_STAIR_Z1 - h, mid, f);
+          push(WS_STAIR_X2, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_TURN, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z1 + h, mid, f);
+          push(WS_STAIR_X1, WS_STAIR_Z0 + h, ya, f - 1);
+          push(WS_STAIR_X1, WS_STAIR_HEAD, ya, f - 1);
           if (f - 1 === 2) {
-            push(WS_STAIR_X2, 7.2, ya, 2);
-            push(-3.95, 7.2, ya, 2);
-            push(-3.5, 7.2, ya, 2);
+            push(WS_STAIR_X2, WS_STAIR_HEAD, ya, 2);
+            push(-4.35, 6.8, ya, 2);
+            push(-3.43, 6.75, ya, 2);
           }
         }
       }
@@ -2882,14 +2915,18 @@ async function wsChangeFloor(site, cur, floor, via = null) {
         if (floor > 1) workshopShowFloor(floor, true);
         tripMood(`Taking the stairs to floor ${floor}`, floor > from ? `Taking the steps up to floor ${floor}!` : `Heading down the steps to floor ${floor}.`);
         const pts = wsStairWaypoints(from, floor);
-        for (const p of pts) {
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
           if (p.floor !== workshopTrip.floor) {
             workshopTrip.floor = p.floor;
             if (p.floor > 1) await wsBuildUpperAhead(p.floor);
             if (p.floor > 1) workshopShowFloor(p.floor, true);
             if (typeof wsSetDecksFor === 'function') wsSetDecksFor(p.floor);
           }
-          await tripWalk([siteToWorld(site, p.x, p.z, p.y)]);
+          // (as far as this floor's points go in one walk: he sees the turn, and the next flight, coming)
+          const on = [p];
+          while (i + 1 < pts.length && pts[i + 1].floor === p.floor) on.push(pts[++i]);
+          await tripWalk(on.map(q => siteToWorld(site, q.x, q.z, q.y)));
         }
         workshopTrip.floor = floor;
         if (typeof wsSetDecksFor === 'function') wsSetDecksFor(floor);
@@ -3005,6 +3042,7 @@ function wsHitchTrailer(v, name = 'A utility trailer') {
       tb.getSize(ts);
       const truckLen = Math.max(ts.x, ts.z);
       m.userData.isWorkshop = true;
+      m.userData.vsVehicle = true;   // (it goes with the truck: nothing that stands in the truck's way)
       scene.add(m);
       workshopTrip.trailer = { mesh: m, hitchBack: truckLen / 2 + 0.2, len: size.x, centreBack: 0, axle: null, flip: false, size: { x: size.x, y: size.y, z: size.z } };
       wsTowTrailer(truck);
@@ -3196,7 +3234,47 @@ function workshopSummaryForAI() {
         + liftNote;
     }
 
+// Saved inside the Workshop, the north building or the garage hall, by an older save or while he worked in the wing or the
+// hangar: he starts at the staff door, or his next walk outdoors would put him out through the wall in one frame. (The big
+// hangar has no trip of its own: he walks in and out of it as outdoors.) Something parked at the door: he starts beside it
+function workshopDoorsOutside() {
+      const S = WORKSHOP_SITE, front = (B, x) => ({ x: B.x + x, z: B.z + B.d / 2 + 1.6 }), box = B => p => Math.abs(p.x - B.x) < B.w / 2 && Math.abs(p.z - B.z) < B.d / 2;
+      return [
+        { inside: p => Boolean(workshopAreaAt(p.x, p.z)), out: { x: S.x + WS_DOORS.person.x, z: S.z + S.d / 2 + 1.85 } },
+        { inside: box(NORTH_BUILDING), out: front(NORTH_BUILDING, NORTH_BUILDING.doors.south.x) },
+        ...(typeof GARAGE_HALL !== 'undefined' ? [{ inside: box(GARAGE_HALL), out: front(GARAGE_HALL, GARAGE_HALL_BAYS[3].x) }] : [])
+      ];
+    }
+function workshopDoorSpotFree(p) {
+      if (typeof obstacleClearAt === 'function' && !obstacleClearAt(p.x, p.z, KELO_RADIUS + 0.05)) return false;
+      const B = new THREE.Box3();
+      return !(state.vehicles || []).some(v => {
+        const m = Math.hypot(v.x - p.x, v.z - p.z) < 14 && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+        if (!m) return Math.hypot(v.x - p.x, v.z - p.z) < 1.5;
+        m.updateMatrixWorld(true); B.setFromObject(m);
+        return p.x > B.min.x - 0.6 && p.x < B.max.x + 0.6 && p.z > B.min.z - 0.6 && p.z < B.max.z + 0.6;
+      });
+    }
+function workshopAfterLoad() {
+      const p = state.botPos;
+      if (!p || state.riding) return false;
+      const doors = workshopDoorsOutside(), at = doors.find(d => d.inside(p) || Math.hypot(d.out.x - p.x, d.out.z - p.z) < 0.1);
+      if (!at) return false;
+      let out = at.out;
+      // (rings round the door's spot, never back inside)
+      for (let r = 0.8; !workshopDoorSpotFree(out) && r <= 16; r += 0.8) for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, q = { x: at.out.x + Math.sin(a) * r, z: at.out.z + Math.cos(a) * r };
+        if (!doors.some(d => d.inside(q)) && workshopDoorSpotFree(q)) { out = q; break; }
+      }
+      if (out === at.out && !at.inside(p)) return false;   // (he stands there already)
+      state.botPos = { x: out.x, z: out.z };
+      state.targetPos = { x: out.x, z: out.z };
+      if (typeof getIslandGroundHeight === 'function') state.botAltitudeY = getIslandGroundHeight(out.x, out.z);
+      return true;
+    }
+
 window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => { try { workshopAfterLoad(); } catch (e) { console.warn('workshop after load', e); } }, 0);
   // After the scene, the scenery and the vehicles are built
   const run = () => { try { buildWorkshop3D(); } catch (e) { console.warn('workshop build', e); } };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 500 });
@@ -3305,6 +3383,8 @@ function wsDoorAdd(o) {
       const d = Object.assign({ open: 0, want: 0, seenAt: -1e9, lit: false, faded: false, show: 0.08, reach: 7, lenses: [], fade: [], levers: [] }, o);
       if (d.kind === 'roll') d.travel = Math.max(0.1, (d.top - 0.02) - d.show);
       WS_DOOR_LIST.push(d);
+      if (d.part && d.part.userData) d.part.userData.solidDoor = true;   // (js/solid.js: shut it stops him, his way is planned through it)
+      if (d.kind === 'roll' && d.part && d.part.userData) d.part.userData.opensForVehicles = true;   // (js/vehiclesolid.js: it waits for it as the curtain hangs at that moment, it is no wall)
       if (!wsDoorClock.hooked && typeof keloEveryFrame === 'function') {
         wsDoorClock.hooked = true;
         keloEveryFrame(now => wsDoorTick(now));
@@ -3322,11 +3402,19 @@ function wsDoorClearHeight(d) {
       return d.kind === 'roll' ? d.top - (d.part.userData.wsDrop || 0) : (d.open > 0.95 ? d.h : 0);
     }
 
+// (while the sensors look, every body at every door, no building moves: each one's way from the world to itself is worked out once a
+// round. It was done for every pair, several hundred times, a quarter of a millisecond of every frame)
+const wsDoorRound = { on: false, n: 0, hosts: new WeakMap() };
 // Where something is relative to a door: its host-frame position into o (along: from the door's centre along
 // the wall; across: from the wall's line, positive outside; y: above the sill)
 function wsDoorLocal(d, world, o) {
       _wsdC.copy(world);
-      d.host.worldToLocal(_wsdC);
+      if (wsDoorRound.on) {
+        let H = wsDoorRound.hosts.get(d.host);
+        if (!H) wsDoorRound.hosts.set(d.host, H = { inv: new THREE.Matrix4(), n: -1 });
+        if (H.n !== wsDoorRound.n) { H.n = wsDoorRound.n; d.host.updateWorldMatrix(true, false); H.inv.copy(d.host.matrixWorld).invert(); }
+        _wsdC.applyMatrix4(H.inv);
+      } else d.host.worldToLocal(_wsdC);
       const a = d.along === 'x' ? _wsdC.x : _wsdC.z, n = d.along === 'x' ? _wsdC.z : _wsdC.x;
       o.along = a - d.c;
       o.across = (n - d.p) * d.out;
@@ -3527,14 +3615,13 @@ function wsDoorDriveGate(mesh, atBot) {
 // waits) until the door has opened. alive(): false ends it early. onAnim(t0, ms): its progress, for status cards.
 function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
       return new Promise(resolve => {
-        let el = 0, kPrev = 0, last = performance.now(), done = false;
+        const ran = keloClock();
+        let el = 0, kPrev = 0, last = 0, done = false;
         const step = () => {
           if (done) return;
-          const now = performance.now();
-          // (no more than KELO_CLOCK_MAX for one slow frame: it carries on from where it was, BUG-171)
-          let dt = Math.max(0, now - last);
-          if (!document.hidden) dt = Math.min(KELO_CLOCK_MAX, dt);
-          last = now;
+          const now = performance.now(), run = ran();   // (a slow frame counts for a tenth of a second: js/scene.js keloClock)
+          let dt = Math.max(0, run - last);
+          last = run;
           if (!(ms > 0)) dt = 1;
           let moved = false;
           while (!moved || dt > 0) {
@@ -3549,7 +3636,7 @@ function wsDoorGatedAnimate(ms, fn, gate, alive, onAnim) {
             if (k >= 1) break;
           }
           if (onAnim) onAnim(now - el, ms);
-          if (kPrev >= 1 || (alive && !alive())) { done = true; resolve(); return; }
+          if (kPrev >= 1 || (alive && !alive()) || (gate.over && gate.over())) { done = true; resolve(); return; }
           if (document.hidden) setTimeout(step, 50); else requestAnimationFrame(step);
         };
         step();
@@ -3598,6 +3685,15 @@ function wsDoorFoot(d, m, box, o) {
       return o;
     }
 
+// Does he only walk past that man-door outside, on his way to somewhere else? (it swung open into his way and he stood before the leaf
+// for a second and a half; it opens for him when his walk ends at it or inside)
+const _wsdGo = new THREE.Vector3(), _wsdGoal = {};
+function wsDoorPassedBy(d) {
+      if ((typeof indoorTrip !== 'undefined' && indoorTrip.active) || typeof keloSim === 'undefined' || !keloSim.walking || !state.targetPos) return false;
+      const to = p => { wsDoorLocal(d, _wsdGo.set(p.x, _wsdA.y, p.z), _wsdGoal); return _wsdGoal.across < 0 && _wsdGoal.across > -40 && Math.abs(_wsdGoal.along) < 40 || Math.abs(_wsdGoal.along) < d.w / 2 + 2 && Math.abs(_wsdGoal.across) < WS_DOOR.manOut + 0.6; };
+      return !to(state.targetPos) && !(typeof walkGoalFor === 'function' && to(walkGoalFor(state.targetPos)));
+    }
+
 // What one body does to the sensors: Kelo (r his half-width), or a vehicle (box its footprint)
 function wsDoorSee(obj, r, kelo, now, box) {
       if (!obj || obj.visible === false) return;
@@ -3621,6 +3717,7 @@ function wsDoorSee(obj, r, kelo, now, box) {
           // is still WS_DOOR.manOut away, clear of the leaf's swing (1.5 units), and from inside WS_DOOR.manIn away;
           // it stays open while he stands within WS_DOOR.manStand of it (his spot at the door included)
           if (Math.abs(h.along) > d.w / 2 + 0.8 || h.across > WS_DOOR.manOut || h.across < -WS_DOOR.manIn) continue;
+          if (h.across > 0 && wsDoorPassedBy(d)) continue;
           const t = wsDoorLocal(d, _wsdB, _wsdThen);
           if (Math.abs(h.across) < WS_DOOR.manStand || (moving && Math.abs(h.across) < Math.abs(t.across))) { d.seenAt = now; d.byKelo = true; }
           continue;
@@ -3730,12 +3827,15 @@ function wsDoorTick(now) {
       if (now - wsDoorClock.scanAt >= WS_DOOR.senseMs || now < wsDoorClock.scanAt) {
         wsDoorClock.scanAt = now;
         const k = typeof keloGroup !== 'undefined' ? keloGroup : null;
+        wsDoorRound.on = true; wsDoorRound.n++;
+        try {
         if (k) wsDoorSee(k, 0.4, true, now, null);
         if (typeof vehicleMeshes !== 'undefined') for (const id in vehicleMeshes) {
           const m = vehicleMeshes[id];
           if (m && m.parent) { m.updateWorldMatrix(true, false); wsDoorSee(m, 0, false, now, wsDoorBodyBox(m)); }
         }
         wsDoorLookAhead(k, now);
+        } finally { wsDoorRound.on = false; }
         for (let i = 0; i < WS_DOOR_LIST.length; i++) {
           const d = WS_DOOR_LIST[i];
           if (d.seenAt > now) d.seenAt = now;   // (a clock set back never holds a door open until it catches up)

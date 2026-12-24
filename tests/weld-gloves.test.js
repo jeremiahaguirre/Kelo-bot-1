@@ -68,6 +68,13 @@ describe('the welding gloves', () => {
     assert.ok(r.least > 0, `a finger shows by ${r.least} at ${r.where}`);
   });
 
+  it('each finger is a piece of its own, round in a closed fist, and the hem lies close round the cuff', () => {
+    const r = run(`(() => { weldGlovesSettle('hands'); setKeloGrip(keloRightHand, 1); bend(); const g = weldGloves.right, hide = g.parts.find(p => p.mesh.name === 'hide'), u = keloRightHand.userData, P = hide.mesh.geometry.attributes.position; weldRig.group.updateMatrixWorld(true);
+      const n = [0, 0, 0, 0], wide = [0, 1, 2].map(k => { const lo = [9, 9], v = new THREE.Vector3(); let z0 = 9, z1 = -9; for (let i = 0; i < P.count; i++) if (hide.fin[i] === k) { u.fingers[k].tip.worldToLocal(v.fromBufferAttribute(P, i).applyMatrix4(hide.mesh.matrixWorld)); if (v.y < -0.005 && v.y > -0.02) { z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } } return z1 - z0; });
+      hide.fin.forEach(k => { if (k >= 0) n[k]++; }); const welt = g.parts.find(p => p.mesh.name === 'welt'); return { sewn: Boolean(hide.sewn), n, wide, off: Math.max(...welt.off) }; })()`);
+    assert.ok(r.sewn); r.n.forEach(k => assert.ok(k > 100)); r.wide.forEach(w => assert.ok(w > 0.026 && w < 0.036, `finger ${w} wide`)); assert.ok(r.off < 0.006, `hem ${r.off} off the leather`);
+  });
+
   it('the cuff goes over his wrist and up the forearm, clear of it all round', () => {
     const r = run(`(() => { weldGlovesSettle('hands'); setKeloGrip(keloRightHand, 0.3); bend(); const g = weldGloves.right, e = keloRightHand.parent; let min = 9, top = -9;
       const cuff = g.parts.find(p => p.mesh.name === 'cuff').mesh, a = cuff.geometry.attributes.position; weldRig.group.updateMatrixWorld(true);

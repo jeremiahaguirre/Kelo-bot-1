@@ -59,7 +59,7 @@ describe('H7: the Workshop Run and Queue buttons make a named item', () => {
 function weldSetup() {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
   runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
-  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js']) loadScript(ctx, f);
+  for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js']) loadScript(ctx, f);
   // no 3D, no walking: the table is always reached, the weld itself is stubbed per test
   runInCtx(ctx, `
     var MUSEUM_DOOR = undefined;
@@ -162,7 +162,7 @@ describe('H4: no Storehouse trip from inside another indoor trip', () => {
   it('weld gear on a shelf is fetched before the Workshop visit, never during it', async () => {
     const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/itemuse.js']);
     runInCtx(ctx, `function savePersistentBrainState() {} function renderAllUI() {} function showToast() {}`);
-    for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js']) loadScript(ctx, f);
+    for (const f of ['js/basements.js', 'js/storehouse.js', 'js/workshop.js', 'js/weldstudio.js', 'js/welding.js', 'js/weldlook.js', 'js/weldhood.js']) loadScript(ctx, f);
     const state = getState(ctx);
     const gas = 'A 75/25 argon-CO2 shielding gas cylinder', wire = 'A spool of ER70S-6 MIG wire';   // (the cylinder is never on a shelf, BUG-175)
     state.belongings = [{ name: gas, category: 'tool' }, { name: wire, category: 'tool' }];
@@ -521,9 +521,9 @@ describe('H3: machine jobs take real time on the world clock', () => {
     const r = JSON.parse(runInCtx(ctx, `(() => { const g = t => WS_CYCLES.garage.steps.find(([re]) => re.test(t))[1];
       return JSON.stringify({ taurus: WS_CYCLES.taurus.hours, dedAlone: WS_CYCLES.ded.alone, laser: WS_CYCLES.laser.hours * 60, plasma: WS_CYCLES.plasma.hours * 60,
         mig: WS_CYCLES.migtig.hours, sanding: WS_CYCLES.woodshop.hours * 60, calipers: g('Calipers cleaned, new pads in'), frame: g('MIG welding the cracked frame'),
-        seals: g('New seals on the leaking line'), battery: g('Terminals cleaned, new battery in') * 60,
+        hyd: g('Hydraulic oil draining: 20 L'), battery: g('Terminals cleaned, new battery in') * 60,
         engine: +(g('Pulling the engine with the hoist') + g('Pressing new bearings in') + g('New gaskets, engine back in')).toFixed(6) }); })()`));
-    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, seals: 0.5, battery: 10, engine: 3 });
+    assert.deepEqual(r, { taurus: 0.5, dedAlone: true, laser: 4, plasma: 4, mig: 1, sanding: 5, calipers: 0.25, frame: 0.25, hyd: 3 / 60, battery: 10, engine: 3 });
   });
 
   it('a plan with its own collect(ctx, title, rec) collects that way, and its cleanup runs once after the visit', async () => {

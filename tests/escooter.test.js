@@ -101,7 +101,8 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     const ok = await runInCtx(ctx, `returnVehicleHome(sc0)`);
     const res = runInCtx(ctx, `({ walked, x: sc0.x, z: sc0.z, plugged: sc0.plugged, busy: state.isBusy, dock: SCOOTER_DOCK })`);
     assert.equal(ok, true);
-    assert.equal(res.walked.length, 2);                 // to the scooter, then home beside it
+    assert.equal(res.walked.length, 3);                 // to the scooter, then behind the dock in line with it, then in beside it
+    assert.ok(Math.abs(res.walked[1].x - res.walked[2].x) < 1e-9 && res.walked[1].z > res.walked[2].z + 2, 'straight in, not round into the post');
     assert.equal(res.walked[0].x, 29);
     assert.equal(res.x, res.dock.x);
     assert.equal(res.z, res.dock.z);
@@ -116,7 +117,7 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
       function boardingSpot(v) { return { x: v.x - 1, z: v.z }; }
       function getIslandGroundHeight() { return 0; }
       // (he walks; the scooter rolls at his side, as scooterPushFrame keeps it every frame)
-      async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterPushFrame(); return true; }
+      async function waitForArrival() { state.botPos = { ...state.targetPos }; state.botRotY = Math.PI / 2; scooterTook = null; scooterPushFrame(); return true; }   // (he has long had it in his hand)
       var rolled = [];
       keloTween = async (ms, fn) => { for (const k of [0, 0.5, 1]) { fn(k); rolled.push({ x: sc0.x, z: sc0.z, busy: state.isBusy }); } };
       var sc0 = ensureKeloScooter();
@@ -146,5 +147,14 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     `);
     assert.equal(res.ok, true);
     assert.equal(res.known, true);
+  });
+  it('is wheeled back off its dock by hand before he rides it: the last check holds one ridden straight off at the post', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../js/escooter.js'), 'utf8'), veh = require('fs').readFileSync(require('path').join(__dirname, '../js/vehicles.js'), 'utf8');
+    assert.ok(veh.indexOf('await scooterRollOut(v)') > 0 && veh.indexOf('await scooterRollOut(v)') < veh.indexOf('state.riding = v.id;'));
+    const sc = { x: 21.4, z: 5.15 }, ctx = { state: { botPos: { x: 20.8, z: 4.7 } }, Math };
+    require('vm').createContext(ctx);
+    require('vm').runInContext(src.slice(src.indexOf('function scooterBackFrame'), src.indexOf('if (typeof keloEveryFrame', src.indexOf('function scooterBackFrame'))).replace(/$/, '\nvar scooterBacking = null;'), ctx);
+    ctx.scooterBacking = { sc, m: { position: { y: 0, set() {} } }, from: { x: 21.4, z: 5.15 }, k: { x: 20.8, z: 4.7 }, bx: 0, bz: 1, far: 2.6, got: 0 };
+    for (const [z, at] of [[5.7, 6.15], [5.5, 6.15], [9, 7.75]]) { ctx.state.botPos.z = z; ctx.scooterBackFrame(); assert.ok(Math.abs(sc.z - at) < 1e-6, `${z}: ${sc.z}`); assert.equal(sc.x, 21.4); }
   });
 });

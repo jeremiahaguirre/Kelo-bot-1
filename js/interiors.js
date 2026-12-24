@@ -26,7 +26,7 @@ const INTERIOR_SPECS = {
     blocks: [['counter', 0.8, -1.01, 1.0, 0.29], ['table', -1.05, 0.55, 0.23, 0.23], ['chair', -1.05, 0.1, 0.14, 0.14],
       ['chair2', -0.6, 0.55, 0.14, 0.14], ['plant', -1.55, 1.05, 0.2, 0.2]],
     order: { x: 0.75, z: -0.42, face: { x: 0.75, z: -1.2 } }, // (a step back from the counter, about 0.45 m)
-    seat: { via: [{ x: -0.35, z: 0.1 }], x: -1.05, z: 0.1, rotY: 0, h: 0.46 },
+    seat: { via: [{ x: -0.35, z: 0.1 }], x: -1.05, z: 0.1, rotY: 0, h: 0.46, out: { pull: 0.29, yaw: 0, hold: [-0.7, 0.1], before: [-1.05, 0.1], grip: [0.2, 0.42, -0.19] } },   // (pulled out from the table; he steps in between)
     table: { x: -1.05, z: 0.55, h: 0.72 }
   },
   cyber: {
@@ -34,7 +34,7 @@ const INTERIOR_SPECS = {
     walkIn: [{ x: 1.3, z: 1.95, ground: true }, { x: 1.3, z: 1.35 }, { x: 1.2, z: 0.8 }],
     blocks: [['desk', -1.7, -0.75, 0.3, 0.5], ['desk2', -1.7, 0.55, 0.3, 0.5], ['chair', -1.18, -0.75, 0.15, 0.15], ['chair2', -1.18, 0.55, 0.15, 0.15],
       ['printer', 0.1, -1.19, 0.45, 0.21], ['rack', 1.05, -1.15, 0.3, 0.25], ['vending', 1.75, -0.3, 0.25, 0.35]],
-    seat: { via: [{ x: -0.4, z: 0.55 }], x: -1.18, z: 0.55, rotY: -Math.PI / 2, h: 0.48 },
+    seat: { via: [{ x: -0.4, z: 0.55 }], x: -1.18, z: 0.55, rotY: -Math.PI / 2, h: 0.48, out: { pull: 0, yaw: Math.PI / 2, hold: [-0.79, 0.55], before: [-0.88, 0.55], grip: [0, 0.5, -0.24] } },   // (it swivels: turned to him, then back to the desk with him on it)
     screen: { x: -1.74, z: 0.55, y: 1.22 }
   },
   post_office: {
@@ -291,7 +291,7 @@ function buildCafeInside(room, S, sh, q) {
       intCyl(tg, 0.035, 0.035, T.h - 0.04, M.black, 0, (T.h - 0.04) / 2, 0, 8);
       intCyl(tg, 0.2, 0.22, 0.03, M.black, 0, 0.015, 0, 16);
       room.parts.table = tg;
-      intChair(g, M, S.seat.x, S.seat.z, 0, S.seat.h, false, F, q);
+      room.parts.chair = intChair(g, M, S.seat.x, S.seat.z, S.seat.rotY, S.seat.h, false, F, q);
       intChair(g, M, -0.6, 0.55, -Math.PI / 2, S.seat.h, false, F, q);
       // A pendant lamp over the table (hung from the ceiling, its shade at the table's scale)
       const K = typeof bldKit === 'function' ? bldKit() : null;
@@ -353,7 +353,9 @@ function buildNetNodeInside(room, S, sh, q) {
         intBox(pc, 0.08, 0.02, 0.05, M.slate, 0.12, 0.83, 0.32);
         intBox(g, 0.42, 0.42, 0.2, M.slate, -1.75, F + 0.21, dz - 0.25);
         intBox(g, 0.01, 0.02, 0.02, M.led, -1.535, F + 0.36, dz - 0.25);
-        intChair(g, M, S.seat.x, dz, Math.PI / 2, S.seat.h, true, F, q);
+        // (its front to the desk: it stood the wrong way round, its back between him and the keyboard)
+        const chair = intChair(g, M, S.seat.x, dz, S.seat.rotY, S.seat.h, true, F, q);
+        if (dz === S.seat.z) room.parts.chair = chair;
       });
       // A soft glow on the wall behind his screen (shown while it is on)
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), M.glow.clone());
@@ -469,6 +471,8 @@ function interiorBuildInside(key) {
       g.userData.interiorPart = 'inside';
       g.visible = false;
       room.root.add(g);
+      // (the chair he sits on moves: joined by itself, and kept out of the rest)
+      if (room.parts.chair) { try { if (typeof mergeStaticMeshes === 'function') mergeStaticMeshes(room.parts.chair); } catch (e) { console.warn('interior merge', e); } room.parts.chair.userData.seatOut = 1; }
       // The fixed furniture becomes one mesh per material (screens, the box door and lights stay apart)
       try { if (typeof mergeStaticMeshes === 'function') mergeStaticMeshes(g); } catch (e) { console.warn('interior merge', e); }
       room.inside = g;
@@ -673,8 +677,59 @@ function interiorSit(key, seat, pose) {
       indoorTrip.pos.z = p.z;
       indoorTrip.pos.y = p.y + seat.h * interiorFurnScale() - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.rotY = seat.rotY;
+      indoorTrip.seated = true;   // (on the seat: js/solid.js does not keep him out of it)
       indoorTrip.crouchTarget = 0;
       indoorTrip.pose = pose;
+    }
+
+// His chair between its place (u 0) and where he can get onto it from the front (u 1: pulled out from the table, or turned to him),
+// and he on it, once he sits. Before, he was put on it from the aisle and off it again, through its back
+function interiorChairAt(key, seat, u, on) {
+      const c = interiorRooms[key].parts.chair, O = seat.out, turn = Math.atan2(Math.sin(O.yaw - seat.rotY), Math.cos(O.yaw - seat.rotY));
+      const x = seat.x - Math.sin(seat.rotY) * O.pull * u, z = seat.z - Math.cos(seat.rotY) * O.pull * u, yaw = seat.rotY + turn * u;
+      if (c) { c.position.x = x; c.position.z = z; c.rotation.y = yaw; }
+      if (!on) return;
+      const p = interiorPoint(key, { x, z });
+      indoorTrip.pos.x = p.x; indoorTrip.pos.z = p.z; indoorTrip.rotY = yaw;
+    }
+// fn(0..1) over so long, a step every frame
+async function interiorOver(ms, fn) {
+      const ran = typeof keloClock === 'function' ? keloClock() : (t0 => () => performance.now() - t0)(performance.now());
+      for (;;) {
+        const k = Math.min(1, ran() / ms); fn(k * k * (3 - 2 * k));
+        if (k >= 1) return;
+        await Promise.race([new Promise(r => requestAnimationFrame(r)), new Promise(r => setTimeout(r, 120))]);
+      }
+    }
+async function interiorTakeSeat(key, seat, pose) {
+      const room = interiorRooms[key], c = room.parts.chair, O = seat.out, at = q => ({ x: q[0], z: q[1] });
+      if (c && !c.userData.isOut) {
+        // A hand on its back, and it comes round (or out) as far as he can reach along
+        await interiorWalk(key, [at(O.hold)]);
+        tripFace(interiorPoint(key, seat));
+        const g = new THREE.Vector3(); let k = 0;
+        const reach = () => (k > 0.45 && O.yaw !== seat.rotY ? null : { r: c.localToWorld(g.set(O.grip[0], seat.h + O.grip[1], O.grip[2])) });
+        if (typeof setKeloReach === 'function') setKeloReach(reach);
+        await tripPause(450);
+        await interiorOver(900, u => { k = u; interiorChairAt(key, seat, u); });
+        if (typeof clearKeloReach === 'function') clearKeloReach(reach);
+        c.userData.isOut = true;
+      }
+      await interiorWalk(key, [at(O.before)]);
+      indoorTrip.rotY = O.yaw;   // (his back to it)
+      await tripPause(350);
+      interiorSit(key, seat, pose);
+      interiorChairAt(key, seat, 1, true);
+      await tripPause(1300);
+      await interiorOver(1100, u => interiorChairAt(key, seat, 1 - u, true));
+      if (c) c.userData.isOut = false;
+    }
+async function interiorLeaveSeat(key, seat) {
+      const c = interiorRooms[key].parts.chair;
+      await interiorOver(1000, u => interiorChairAt(key, seat, u, true));
+      if (c) c.userData.isOut = true;
+      interiorStand(key, { x: seat.out.before[0], z: seat.out.before[1] });
+      await tripPause(1000);   // (up on his feet, then off)
     }
 
 function interiorStand(key, at) {
@@ -747,7 +802,7 @@ async function interiorRunVisit(v) {
 async function interiorAtComputer(v, S, room) {
       const seat = S.seat;
       await interiorWalk('cyber', seat.via);
-      interiorSit('cyber', seat, t => interiorTypingPose(t));
+      await interiorTakeSeat('cyber', seat, t => interiorTypingPose(t));
       const scr = interiorScreen(room);
       const screen = room.parts.screens[1];
       screen.material = scr.mat;
@@ -788,7 +843,7 @@ async function interiorAtComputer(v, S, room) {
         await tripPause(400);
         screen.material = interiorMaterials().screenOff;
         room.parts.glow.material.opacity = 0;
-        interiorStand('cyber', seat.via[seat.via.length - 1]);
+        await interiorLeaveSeat('cyber', seat);
       };
       v.cleanup = () => {
         screen.material = interiorMaterials().screenOff;
@@ -814,7 +869,7 @@ async function interiorAtCafe(v, S, room) {
       }
       const seat = S.seat;
       await interiorWalk('cafe', seat.via);
-      interiorSit('cafe', seat, t => (v.food ? interiorEatPose(t) : interiorRestSitPose(t)));
+      await interiorTakeSeat('cafe', seat, t => (v.food ? interiorEatPose(t) : interiorRestSitPose(t)));
       if (eating) {
         // A plate and a cup of coffee on the table in front of him
         const M = interiorMaterials(), T = S.table, top = T.h;
@@ -870,7 +925,7 @@ async function interiorAtCafe(v, S, room) {
         if (v.food) v.food.visible = false;
         indoorTrip.pose = t => interiorRestSitPose(t);
         await tripPause(500);
-        interiorStand('cafe', seat.via[seat.via.length - 1]);
+        await interiorLeaveSeat('cafe', seat);
       };
       return seat.via.slice().reverse();
     }
@@ -974,7 +1029,7 @@ if (interiorBaseWait) {
       }
       if (v && v.leaving) await Promise.race([v.done, tripPause(20000)]);
       // (his mail run used to give up after 15 s on the way; he finishes the walk and goes in)
-      const ms = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, until = Date.now() + ms;
+      const least = key === 'post_office' ? Math.max(timeoutMs, 45000) : timeoutMs, ms = typeof keloWalkTime === 'function' ? keloWalkTime(state.targetPos, least) : least, until = Date.now() + ms;
       await interiorBaseWait(ms);
       // (arriving counts at the edge of the pin; he goes in once he is at the door)
       while (!(v = interiorEnsureVisit(key)) && Date.now() < until && interiorKeyForTarget(state.targetPos) === key) await tripPause(250);

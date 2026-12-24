@@ -71,6 +71,7 @@ function laShopShell(W, opts) {
       const F = LA_CURB + 0.05;
       laBox(g, Wd, F, D, floor, 0, F / 2, -D / 2, { shadow: false });
       const inMat = opts.inner || M.white, plain = opts.plain || wall;   // plain: the side and back walls outside
+      if (opts.inner) inMat.userData.lookWeather = 'none (indoors)';   // (no rain streaks and splashed dirt on a room's own walls)
       // side and back walls (outside colour outside, a lighter lining in) + architectural base plinth & corner pilasters
       const trimMat = opts.trim || M.concreteDark;
       [-1, 1].forEach(sd => {
@@ -104,7 +105,7 @@ function laShopShell(W, opts) {
       g.add(fp);
       W.group.add(g);
       W.roofs = W.roofs || [];
-      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H });
+      W.roofs.push({ roof, group: g, Wd, D, frontExtra: opts.frontExtra || null, shellH: H, lining: [floor, inMat].map(laCanonMaterial) });   // (lining: what the room itself is lined with, js/lafronts.js laFrRooms)
       return { g, roof, F, H, Wd, D };
     }
 let laShopLamp = null;
@@ -315,7 +316,7 @@ function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
       const leafThickness = 0.06;
       const buildLeaf = (side) => {
         const pivot = new THREE.Group();
-        pivot.userData.laKeep = true;
+        pivot.userData.laKeep = pivot.userData.solidDoor = true;   // (solid while it is shut: js/solid.js)
         const hingeX = isDouble ? side * (innerW / 2) : -innerW / 2;
         pivot.position.set(hingeX, 0, 0);
         const dir = isDouble ? -side : 1; // leaf extends from hinge toward center
@@ -360,8 +361,44 @@ function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
           }
         });
       };
-      return { group: g, leaves, setOpen, getOpen: () => curOpen };
+      const ctrl = { group: g, leaves, setOpen, getOpen: () => curOpen, w, leafW, slide: isSlide };
+      (W.polDoors = W.polDoors || []).push(ctrl);
+      return ctrl;
     }
+
+// A door opens for him when his way leads through it (the sliding ones by themselves, as they do in a shop front; a leaf on hinges
+// as he comes up to it), stays open while he is in it, and closes behind him. What laAnimateDoor opened by hand it leaves alone.
+const LA_DOOR = { ahead: 2.4, ms: 380, lensMs: 1500 };
+const _laDoorAt = new THREE.Vector3();
+// In the door's own frame (z = 0 the leaves, + outside): does the way from `at` along `path` go through it within LA_DOOR.ahead?
+function laDoorWanted(D, at, path, toDoor) {
+      const half = D.w / 2, a = toDoor(at.x, at.z);
+      if (Math.abs(a.x) < half + 0.3 && a.z < 0.9 && a.z > (D.slide ? -0.9 : -D.leafW - 0.5)) return true;
+      let x = a.x, z = a.z, left = LA_DOOR.ahead;
+      for (const q of path || []) {
+        const b = toDoor(q.x, q.z), bx = b.x, bz = b.z, L = Math.hypot(bx - x, bz - z);
+        if ((z > 0) !== (bz > 0)) { const k = z / (z - bz); return k * L <= left && Math.abs(x + (bx - x) * k) < half; }
+        if ((left -= L) <= 0) return false;
+        x = bx; z = bz;
+      }
+      return false;
+    }
+function laDoorsTick(W, dt) {
+      const at = indoorTrip.active && indoorTrip.pos;
+      for (const D of W.polDoors) {
+        if (!D.inv) { D.group.updateWorldMatrix(true, false); D.inv = D.group.matrixWorld.clone().invert(); D.at = new THREE.Vector3().setFromMatrixPosition(D.group.matrixWorld); D.to = (x, z) => _laDoorAt.set(x, D.at.y, z).applyMatrix4(D.inv); }
+        const near = at && Math.abs(at.x - D.at.x) < 9 && Math.abs(at.z - D.at.z) < 9;
+        if (!near && !D.auto) continue;
+        const now = performance.now(), want = near && Math.abs(at.y - D.at.y) < 1.5 && laDoorWanted(D, at, indoorTrip.path, D.to), open = D.getOpen();
+        if (want) { if (open < 1 && !D.hand) { D.auto = true; D.setOpen(open + dt * 1000 / LA_DOOR.ms); } D.since = now; continue; }
+        if (!D.auto || D.hand) continue;
+        // (once the lens that follows him is through as well)
+        if (now - D.since < LA_DOOR.lensMs && typeof fcamViewOn === 'function' && fcamViewOn()) { const c = D.to(fcamView.p.x, fcamView.p.z); if (Math.abs(c.x) < D.w && Math.abs(c.z) < 8) continue; }
+        D.setOpen(open - dt * 1000 / LA_DOOR.ms);
+        if (D.getOpen() === 0) D.auto = false;
+      }
+    }
+LA_BUILDERS.push(function laDoorTicks(W) { W.polDoors = W.polDoors || []; W.ticks.push((t, dt) => laDoorsTick(W, Math.min(0.1, dt))); });
 
 // Realistic recessed architectural window with sill, frame, mullions, reflective glass & night-lit interior glow
 function laPolWindow(W, parent, x, y, z, ry = 0, w = 2.6, h = 2.0, opts = {}) {
@@ -398,14 +435,17 @@ async function laAnimateDoor(shop, target, ms = 380) {
       const ctrl = shop && shop.doorCtrl;
       if (!ctrl) return;
       const start = ctrl.getOpen(), ran = keloClock();
-      if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
-      while (true) {
-        const u = Math.min(1, ran() / ms);
-        const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
-        ctrl.setOpen(start + (target - start) * ease);
-        if (u >= 1) break;
-        await laWait(16);
-      }
+      ctrl.auto = false; ctrl.hand = (ctrl.hand || 0) + 1;
+      try {
+        if (Math.abs(target - start) < 0.02) { ctrl.setOpen(target); return; }
+        while (true) {
+          const u = Math.min(1, ran() / ms);
+          const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+          ctrl.setOpen(start + (target - start) * ease);
+          if (u >= 1) break;
+          await laWait(16);
+        }
+      } finally { ctrl.hand--; }
     }
 
 // The door closes behind him, once the lens that follows him is out too (it was shut in, and cut across to him after a
@@ -595,10 +635,11 @@ function laFittingWayIn(shop, spot, booth) {
       const F = shop.fitting;
       return [{ x: spot.x, z: F.cross }, { x: booth.x, z: F.cross }, { x: booth.x, z: booth.front + laM(0.9) }];
     }
-// A garment moving between the hanger and his body, smoothly (no jump): from where it is to his chest, shrinking
-// into what he wears (on), or out of his chest back onto its hanger (off)
-async function laGarmentMove(node, hangerParent, on, ms = 700) {
-      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.05)); };
+// A garment moving between the hanger and his body, smoothly (no jump), in his two hands: turned to him and up against his chest, where he has
+// it on (on), or from before his chest back onto its hanger (off). Never into his chest: it went right through him
+async function laGarmentMove(node, hangerParent, on, ms = 1200) {
+      const chest = () => { const v = new THREE.Vector3(); keloBody.updateMatrixWorld(true); return keloBody.localToWorld(v.set(0, 0.32, 0.46)); };
+      const facing = () => keloBody.getWorldQuaternion(new THREE.Quaternion()), hangs = hangerParent.getWorldQuaternion(new THREE.Quaternion()).multiply((node.userData.home ? node.userData.home.q : node.quaternion).clone()), off = new THREE.Vector3();
       const home = node.userData.home || (node.userData.home = { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
       if (on) { scene.attach(node); node.userData.from = node.position.clone(); }
       else { node.visible = true; if (node.parent !== scene) scene.attach(node); }
@@ -606,14 +647,18 @@ async function laGarmentMove(node, hangerParent, on, ms = 700) {
       const onHanger = hangerParent.localToWorld(home.p.clone());
       const a = on ? node.position.clone() : chest(), s0 = on ? 1 : 0.55, s1 = on ? 0.55 : 1, ran = keloClock();
       if (!on) node.position.copy(a);
+      const hands = () => { const w = 0.2 * node.scale.x / home.s.x, y = keloGroup.rotation.y; off.set(Math.cos(y) * w, 0, -Math.sin(y) * w); return { l: node.position.clone().add(off), r: node.position.clone().sub(off) }; };
+      if (typeof setKeloReach === 'function') setKeloReach(hands, 4000);
       for (;;) {
         const u = Math.min(1, ran() / ms), e = u * u * (3 - 2 * u);
         const b = on ? chest() : onHanger;
         node.position.lerpVectors(a, b, e);
         node.scale.copy(home.s).multiplyScalar(s0 + (s1 - s0) * e);
+        node.quaternion.copy(hangs).slerp(facing(), on ? Math.min(1, e * 1.6) : Math.min(1, (1 - e) * 1.6));
         if (u >= 1) break;
         await laWait(16);
       }
+      if (typeof clearKeloReach === 'function') clearKeloReach(hands);
       if (on) node.visible = false;
       else { hangerParent.attach(node); node.position.copy(home.p); node.quaternion.copy(home.q); node.scale.copy(home.s); }
     }
@@ -768,9 +813,11 @@ function laEatTreat(item) {
     }
 
 // The roof of the building he is in is hidden so the camera sees him inside; back on as he leaves
+// (off for the lens only: roof and front are as solid as before, js/solid.js)
+function laShellShow(r, on) { for (const o of [r.roof, r.frontExtra]) if (o) { o.visible = on; o.userData.solidKept = !on; } }
 function laShowRoomOf(shop, inside) {
       const r = (laWorld.roofs || []).find(x => x.group === (shop.g || shop.frame));
-      if (r) { r.roof.visible = !inside; if (r.frontExtra) r.frontExtra.visible = !inside; }
+      if (r) laShellShow(r, !inside);
       laWorld.inside = inside ? shop.id : null;
       // the follow view looks down into the room while he is in it, then hands back to the usual view
       laTrip.room = inside ? shop : null; shop.shellKept = false;
@@ -801,7 +848,7 @@ function laRoomShellFrame() {
       if (kept === Boolean(s.shellKept)) return;
       s.shellKept = kept;
       if (!kept) laInteriorLight(s);
-      rs.slice(0, 1).forEach(r => { r.roof.visible = kept; if (r.frontExtra) r.frontExtra.visible = kept; });
+      rs.slice(0, 1).forEach(r => laShellShow(r, kept));
     }
 
 // A model of something he bought (for his hands and, at home, the Storehouse): the game's own item
@@ -1032,7 +1079,7 @@ function laShopActivity(id, weight = 1) {
       if (LA_ACTIVITIES.some(a => a.key === 'shop:' + id)) return;
       LA_ACTIVITIES.push({
         key: 'shop:' + id, place: id,
-        weight: W => (W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
+        weight: W => (typeof laFrOpen === 'function' && !laFrOpen(id) ? 0 : W.shops && W.shops[id] && laShopChoices(W.shops[id]).length && !(typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) ? weight : weight * 0.25),
         async run(W) { if (await laGoTo(id, W)) await laShopVisit(id); }
       });
     }
@@ -1056,7 +1103,7 @@ function laInteriorLight(shop) {
       }
       const L = W.roomLight;
       // (a room that carries its own light, like a lift cab, needs none from here)
-      if (!shop || shop.ownLight) { L.intensity = 0; return; }
+      if (!shop || shop.ownLight) { laRoomWant = { power: 0, last: L.intensity }; return; }
       const r = (W.roofs || []).find(x => x.group === (shop.g || shop.frame));
       const D = r && r.D ? r.D : 14, H = shop.H || (r && r.H) || 6;
       // in the middle of the room, or where the room says (shop.lightAt: x and z in the room's own frame, y the
@@ -1064,8 +1111,10 @@ function laInteriorLight(shop) {
       const at = shop.lightAt, c = laShopToLocal(shop, at ? at.x : 0, at ? at.z : -D / 2);
       // (half way up, so the walls get as much as the ceiling: close under it at three times the strength it burnt out the ceiling
       // and the upper walls, BUG-161)
-      L.position.set(c.x, at && at.y !== undefined ? at.y : Math.max(3.2, H * 0.6), c.z);
-      L.intensity = shop.lightPower !== undefined ? shop.lightPower : 30;
+      const w = laRoomWant = { x: c.x, y: at && at.y !== undefined ? at.y : Math.max(3.2, H * 0.6), z: c.z, last: L.intensity };
+      // (a shop lit from inside already, js/lafronts.js laFrRooms, needs little more: enough to see him by)
+      w.power = shop.lightPower !== undefined ? shop.lightPower : (W.frRooms || []).some(q => q.id === shop.id) ? 10 : 30;
+      if (L.intensity < 0.3) L.position.set(w.x, w.y, w.z);
     }
 LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0xfff1dc, 0, 46, 1.1); W.group.add(W.roomLight); });
 // The station hall's fifteen ceiling lamps (js/lamap.js laHallInside) glow after dark, but nothing in the hall was lit by them
@@ -1073,6 +1122,23 @@ LA_BUILDERS.push(function laRoomLight(W) { W.roomLight = new THREE.PointLight(0x
 // dark, over him when he is in there, and down again with the distance, so it is never seen going on or off
 const LA_HALL_LAMP = { power: 50, near: 45, far: 80, under: 1.6 };
 let laHallLit = false;
+// Where the room he goes into wants the light: it comes up there over a second, from the moment he goes for the door, and goes
+// down as slowly when he leaves (BUG-178: it came on at once as he passed the door). Lit somewhere else, it goes down there
+// first: it is never seen jumping. Whoever sets it by hand meanwhile (a shoot, js/lastudio.js) has it.
+let laRoomWant = null;
+function laRoomLightEase(L, dt) {
+      const w = laRoomWant;
+      if (!w) return false;
+      if (Math.abs(L.intensity - w.last) > 1e-6) { laRoomWant = null; return false; }
+      const e = 1 - Math.exp(-3.5 * dt), away = w.x === undefined ? 0 : Math.hypot(L.position.x - w.x, L.position.z - w.z), goal = away > 30 ? 0 : w.power;
+      if (away > 30 && L.intensity < 0.3) L.position.set(w.x, w.y, w.z);
+      else if (w.x !== undefined && away <= 30 && !(laTrip.room && laTrip.room.shellKept)) { L.position.x += (w.x - L.position.x) * e; L.position.y += (w.y - L.position.y) * e; L.position.z += (w.z - L.position.z) * e; }
+      L.intensity += (goal - L.intensity) * e;
+      if (Math.abs(goal - L.intensity) < 0.05) L.intensity = goal;
+      w.last = L.intensity;
+      if (goal === w.power && L.intensity === goal && (goal === 0 || Math.hypot(L.position.x - w.x, L.position.y - w.y, L.position.z - w.z) < 0.1 || (laTrip.room && laTrip.room.shellKept))) laRoomWant = null;
+      return true;
+    }
 // Out of doors too, among the lamps of the places people go at night (BUG-161: their lamps glowed, but lit nothing): LA-local
 // boxes, h the light's height. The light stands for the lamps nearest him and keeps to their box; no other light is made.
 const LA_NIGHT_LAMP = { power: 13, near: 3, far: 26 };
@@ -1089,6 +1155,7 @@ function laNightPlaces(W) {
 function laHallLightFrame(t, dt) {
       const W = laWorld, L = W && W.roomLight, H = W && W.station && W.station.hall;
       if (!L || !H) return;
+      if (laRoomLightEase(L, dt || 1 / 60)) { laHallLit = false; return; }
       const O = LA_ORIGIN, k = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || camera.position;
       const away = p => Math.hypot(Math.max(H.x0 + O.x - p.x, 0, p.x - H.x1 - O.x), Math.max(H.z0 + O.z - p.z, 0, p.z - H.z1 - O.z)), d = Math.min(away(k), away(camera.position));
       let C = LA_HALL_LAMP, B = { x0: H.x0, x1: H.x1, z0: H.z0, z1: H.z1, y: LA_PLATFORM_Y + H.h - LA_HALL_LAMP.under }, off = d;
@@ -1138,7 +1205,7 @@ function* laFinishInteriors(W) {
         const c = camera.position, k = indoorTrip.pos;
         W.interiors.forEach(g => {
           const p = g.userData.wp, dc = Math.hypot(p.x - c.x, p.z - c.z), dk = k ? Math.hypot(p.x - k.x, p.z - k.z) : 1e9;
-          g.visible = dc < 70 || dk < 30;
+          g.visible = dc < 70 || dk < 30; g.userData.solidKept = !g.visible;   // (still in his way: js/solid.js)
         });
       });
     }

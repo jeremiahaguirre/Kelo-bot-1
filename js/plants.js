@@ -83,6 +83,43 @@ KELO_ADDED_LAND.push({ id: 'aggregate-plant', minX: typeof WORKSHOP_LAND !== 'un
 KELO_ADDED_LAND.push({ id: 'workshop-south-meadow', minX: 30.0, maxX: typeof WORKSHOP_LAND !== 'undefined' && WORKSHOP_LAND.lane ? WORKSHOP_LAND.lane.minX - 0.25 : 56.5,
   minZ: 2.0, maxZ: 13.3, y: 0.05, corner: 2.5, beach: 1.8 });
 
+// The land pushed out into the lake (SITE.southShore): level to 1.5 units short of the water's edge, siteShoreZ(x).
+// Its distance is worked out once on a half-unit grid (a real distance, so the beach is as wide round a bend) and read
+// from there: the ground is asked for far too often to walk along the shore line each time.
+const SOUTH_SHORE_BEACH = 3.4;
+function southShoreDistance() {
+      const S = SITE.southShore, M = 18, D = 0.5, x0 = S.west - M, z0 = S.minZ - M, line = [];
+      const nx = Math.ceil((S.east + M - x0) / D) + 1, nz = Math.ceil((S.maxZ + M - z0) / D) + 1;
+      const edge = x => Math.max(S.minZ + 0.5, siteShoreZ(x) - 1.5);
+      for (let x = S.west; x <= S.east + 1e-6; x += D) line.push([x, edge(x)]);
+      const seg = line.slice(1).map((b, i) => { const a = line[i], ex = b[0] - a[0], ez = b[1] - a[1]; return [a[0], a[1], ex, ez, 1 / (ex * ex + ez * ez)]; });
+      const g = new Float32Array(nx * nz);
+      for (let i = 0; i < nx; i++) {
+        const x = x0 + i * D, k = Math.max(0, Math.min(seg.length - 1, Math.floor((x - S.west) / D))), e = edge(Math.max(S.west, Math.min(S.east, x)));
+        for (let j = 0; j < nz; j++) {
+          const z = z0 + j * D, far = Math.hypot(Math.max(S.west - x, 0, x - S.east), z - e), span = Math.ceil(far / D) + 1;
+          let m = far * far;
+          // (outward from the piece under x, each half a unit further along: once that alone is further than the best, so are all beyond)
+          const q0 = Math.max(0, k - span), q1 = Math.min(seg.length - 1, k + span), near = q => {
+            const s = seg[q], t = Math.max(0, Math.min(1, ((x - s[0]) * s[2] + (z - s[1]) * s[3]) * s[4])), dx = x - s[0] - s[2] * t, dz = z - s[1] - s[3] * t, d = dx * dx + dz * dz;
+            if (d < m) m = d;
+          };
+          for (let q = k; q <= q1; q++) { const a = seg[q][0] - x; if (a > 0 && a * a > m) break; near(q); }
+          for (let q = k - 1; q >= q0; q--) { const a = x - seg[q][0] - seg[q][2]; if (a > 0 && a * a > m) break; near(q); }
+          g[j * nx + i] = Math.sqrt(m) * (z < e ? -1 : 1);
+        }
+      }
+      return (x, z) => {
+        const u = (x - x0) / D, v = (z - z0) / D;
+        if (!(u >= 0 && v >= 0 && u < nx - 1 && v < nz - 1)) return M;
+        const i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * nx + i;
+        return (g[k] * (1 - a) + g[k + 1] * a) * (1 - b) + (g[k + nx] * (1 - a) + g[k + nx + 1] * a) * b;
+      };
+    }
+const southShoreEdge = southShoreDistance();   // (from the shore line: negative on the land)
+KELO_ADDED_LAND.push({ id: 'south-shore', shoreDist: southShoreEdge, minX: SITE.southShore.west, maxX: SITE.southShore.east, minZ: SITE.southShore.minZ, maxZ: SITE.southShore.maxZ,
+  y: SITE.southShore.y, beach: SOUTH_SHORE_BEACH, dist: (x, z) => Math.max(southShoreEdge(x, z), SITE.southShore.minZ - z, SITE.southShore.west - x, x - SITE.southShore.east) });
+
 // Solid ground here and 1.5 further toward the lake? (walk targets, parking, pours)
 function plantDryAt(x, z) {
       return getAnalyticalGroundHeight(x, z) > WATER_LEVEL + 0.05 && getAnalyticalGroundHeight(x, z + 1.5) > WATER_LEVEL + 0.05;
@@ -97,6 +134,7 @@ function plantDrySpot(p) {
 
 // How far outside a piece a point is (negative inside), with rounded corners
 function addedLandDistance(L, x, z) {
+      if (L.dist) return L.dist(x, z);
       const r = L.corner || 0;
       const qx = Math.abs(x - (L.minX + L.maxX) / 2) - ((L.maxX - L.minX) / 2 - r);
       const qz = Math.abs(z - (L.minZ + L.maxZ) / 2) - ((L.maxZ - L.minZ) / 2 - r);
@@ -201,11 +239,13 @@ if (typeof GROUNDWORK_TOOL_RULES !== 'undefined' && typeof GEAR_KNOWHOW !== 'und
 }
 if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'mixer', re: /\b(concrete mixer truck|cement mixer|mixer truck)\b/i, verb: 'driving', noun: 'concrete mixer truck' });
 
-// The mixer truck parks in its loading bay at the plant
+// The mixer truck parks in its loading bay at the plant, a second and a third one in the open yard south of the lane
+// (from the bay, units): behind it in the lane, the first came back from a pour straight through the second
+const PLANT_MIXER_WAIT = [[3, 14.5], [3, 20.5]];
 if (typeof parkingSlotsFor === 'function') {
   const plantOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
-      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], [b.x - 17, b.z]]; }   // (a second one waits a truck's length behind it)
+      if (type && type.kind === 'mixer') { const b = plantSpot('batch', 'bay'); return [[b.x, b.z], ...PLANT_MIXER_WAIT.map(([dx, dz]) => [b.x + dx, b.z + dz, 0])]; }
       return plantOrigSlots(type, name);
     };
 }
@@ -604,6 +644,36 @@ function plantPreflight(kind, use) {
       return true;
     }
 
+// At the plant's own panel: he turns to it, one hand rests on it and the other goes from button to button. Returns the
+// release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
+const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
+async function plantAtPanel(kind) {
+      const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');
+      if (!Number.isFinite(p.y)) return () => {};
+      const yaw = Math.atan2(p.x - c.x, p.z - c.z), fx = Math.sin(yaw), fz = Math.cos(yaw);
+      // (his walk ends up to a third of a unit short, and its last small step would turn him away again: he steps right up
+      // to it, turning, or his hands stopped 24 cm short of the buttons)
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z };
+      const p0 = { ...state.targetPos }, r0 = state.botRotY || 0, da = Math.atan2(Math.sin(yaw - r0), Math.cos(yaw - r0)), d = Math.hypot(c.x - p0.x, c.z - p0.z);
+      if (typeof keloTween === 'function' && d > 0.02 && d < 0.65) await keloTween(250 + Math.max(d * 1200, Math.abs(da) * 350), k => {
+        const e = k * k * (3 - 2 * k);
+        state.botPos = { x: p0.x + (c.x - p0.x) * e, z: p0.z + (c.z - p0.z) * e }; state.targetPos = { ...state.botPos };
+        state.botRotY = r0 + da * e;
+      });
+      state.botRotY = yaw;
+      if (typeof wshHands !== 'function' || typeof THREE === 'undefined') return () => {};
+      const L = new THREE.Vector3(), R = new THREE.Vector3(), t0 = Date.now();
+      // (the face slopes 22 degrees away from him; off: how far the hand is from it)
+      const on = (v, u, h, off) => v.set(p.x - fz * u + fx * (h * 0.4 - off), p.y + h, p.z + fx * u + fz * (h * 0.4 - off));
+      const fn = () => {
+        const t = (Date.now() - t0) / 1000, n = Math.floor(t / 2.6), k = t / 2.6 - n, m = PLANT_BUTTONS.length;
+        const a = PLANT_BUTTONS[n % m], b = PLANT_BUTTONS[(n + 1) % m], e = k < 0.6 ? 0 : (k - 0.6) / 0.4, s = e * e * (3 - 2 * e);
+        const press = k < 0.25 ? Math.sin(k / 0.25 * Math.PI) : 0;
+        return { l: on(L, -0.36, -0.1, 0.05), r: on(R, a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, 0.1 - 0.07 * press) };
+      };
+      return wshHands(fn, false);
+    }
+
 // Make 2 m³ of ready-mix and load it into the mixer truck
 async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the Concrete Plant') {
       if (!plantFree() || plantBusy) return false;
@@ -620,6 +690,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
       const work = bp.work;
       state.isPracticing = true;
       plantBusy = 'batch';
+      let letGo = () => {};
       try {
         state.currentLocKey = 'aggregate_plant';
         state.customPlaceName = null;
@@ -630,7 +701,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
-        state.botRotY = Math.PI / 2;
+        letGo = await plantAtPanel('batch');
         // Water from the lake if the tank is low
         if (bp.stock.water < n.addWater + 200) {
           V.pump = true;
@@ -685,6 +756,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
           `I ran my own batch plant: ${ticket.cement} kg of cement, ${ticket.sand} kg of sand, ${ticket.stone} kg of stone and ${ticket.water} L of water${n.admix ? ` with ${n.admixL} L of water reducer` : ''} (${n.mix.ratio.join(':')}, water-cement ratio ${n.wc}). The sand was ${n.moist}% wet, so I held back ${Math.round(n.freeWater)} L of water: too much water makes weak concrete. It should reach about ${n.strength} MPa. ${why}`, originLabel);
         return true;
       } finally {
+        letGo();
         Object.keys(V).forEach(k => { V[k] = false; });
         if (truck) truck.charging = false;
         plantBusy = null;
@@ -709,16 +781,17 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
       const work = ap.work;
       state.isPracticing = true;
       plantBusy = 'asphalt';
+      let letGo = () => {};
       try {
         state.currentLocKey = 'aggregate_plant';
         state.customPlaceName = null;
         state.moodEmoji = '🛢️';
         const ctl = plantSpot('asphalt', 'control');
-        plantSay('asphalt', 'Starting up the asphalt plant', `Into the control house. ${why}`.trim());
+        plantSay('asphalt', 'Starting up the asphalt plant', `To the panel by the control house. ${why}`.trim());
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
-        state.botRotY = Math.PI / 2;
+        letGo = await plantAtPanel('asphalt');
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
         let fuelUsed = work.heaterFuel || 0;
         const temp0 = bitumenTankTemp();
@@ -750,11 +823,13 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         await jobPhase(work, 'mix', jobMinutesMs(0.5), plantWait);
         V.pugmill = false; V.slat = false; V.drum = false; V.fan = false;
         // The dump truck under the silo
+        letGo();
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
         if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
         state.targetPos = { x: ctl.x, z: ctl.z };
         await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        letGo = await plantAtPanel('asphalt');
         V.gate = true; V.steam = true;
         truck.charging = true;
         plantSay('asphalt', 'Loading hot asphalt', 'Clam gate open: five tonnes of black, steaming asphalt drop into the truck bed.');
@@ -784,6 +859,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
           `I ran my own asphalt plant: ${fmtT(n.coarse)} of crushed stone and ${fmtT(n.fine)} of sand dried and heated in the drum, coated with ${Math.round(n.binder * 1000)} kg of bitumen (${ticket.binderPct}%), burner on ${ticket.fuel}. It came out at ${temp} °C. Hot mix can't wait: below about 110 °C it won't compact any more. ${why}`, originLabel);
         return true;
       } finally {
+        letGo();
         Object.keys(V).forEach(k => { V[k] = false; });
         if (truck) truck.charging = false;
         plantBusy = null;
@@ -920,7 +996,7 @@ const PLANT_ROADSIDE_MAX = 16;
 function plantRoadsideStop(d, p) {
       const mid = { x: (p.x + p.toX) / 2, z: (p.z + p.toZ) / 2 }, spots = [];
       for (const r of KELO_ROADS) {
-        if (r.walkOnly || r.kind === 'path' || r.w < 2 * d.half + 1 || !keloRoadActive(r)) continue;
+        if (r.walkOnly || r.area || r.kind === 'path' || r.w < 2 * d.half + 1 || !keloRoadActive(r)) continue;
         for (let i = 1; i < r.pts.length; i++) {
           const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], L = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / L, dz = (bz - az) / L;
           for (let q = 0; q <= L; q += 1) for (const side of [1, -1]) for (const way of [1, -1]) {
@@ -1369,6 +1445,12 @@ function plantMoveOldParking() {
           Object.assign(v, { x: B.x, z: B.z, rotY: B.rotY || 0 });
           return;
         }
+        // (a second mixer saved waiting in the load lane, in the way of the first: out to its place in the yard)
+        if (v.kind === 'mixer' && !(state.riding && state.riding === v.id) && Math.abs(v.z - B.z) < 1 && v.x > B.x - 26 && v.x < B.x - 14) {
+          const at = PLANT_MIXER_WAIT.map(([dx, dz]) => ({ x: B.x + dx, z: B.z + dz })).find(p => !state.vehicles.some(o => o !== v && Math.hypot(o.x - p.x, o.z - p.z) < 5));
+          if (at) Object.assign(v, at, { rotY: 0 });
+          return;
+        }
         if (!(v.x > O.minX && v.x < O.maxX && v.z > O.minZ && v.z < O.maxZ)) return;
         const bay = v.kind === 'mixer' ? plantSpot('batch', 'bay') : v.kind === 'truck' ? plantSpot('asphalt', 'bay') : null;
         if (!bay || (state.riding && state.riding === v.id)) return;
@@ -1435,6 +1517,8 @@ async function noticeNewPlaces() {
       if (Date.now() < noticeNextAt) return false;
       // (nor while he drives or rides anything: it set his target and turned a drive round, 2026-12-15)
       if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
+      // (nor on his way on foot to a vehicle he was sent for: he went to the Workshop instead and the drive gave up)
+      if ((typeof vehDriveRunning !== 'undefined' && vehDriveRunning) || (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay)) return false;
       if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
       state.isBusy = true;
       try {
@@ -1489,6 +1573,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Look for a free moment a little after he wakes up; try again every 20 s until he has seen both
   const timer = setInterval(() => {
     if (!placesToNotice().length) { clearInterval(timer); return; }
-    noticeNewPlaces().catch(e => { state.isBusy = false; console.warn('notice places', e); });
+    // (while he is in LA the routine is paused and gives back nothing: js/latrip.js pauseWhileAway)
+    Promise.resolve(noticeNewPlaces()).catch(e => { state.isBusy = false; console.warn('notice places', e); });
   }, 20000);
 });

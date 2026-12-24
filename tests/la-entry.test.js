@@ -20,6 +20,7 @@ function trip() {
   `);
   loadScript(ctx, 'js/latrain.js');
   loadScript(ctx, 'js/latrip.js');
+  runInCtx(ctx, require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/shaderwarm.js'), 'utf8').match(/function shaderWarmProxy\(obj\) \{[\s\S]*?\n {4}\}/)[0]);   // (its stand-ins)
   runInCtx(ctx, `
     var disposed = 0, W0 = null, seenHalf = false;
     laTransitionFlash = () => {}; laLowShadows = () => false; laSetBounds = () => {};
@@ -122,6 +123,27 @@ describe('the first drawing of each world happens behind the black, a little a f
       assert.equal(r.wrong, 0);
       if (!off) assert.equal(r.asked, 100);
     }
+  });
+  it('home is not drawn while LA is built (a lamp that waited its turn made all its shaders anew, 450 ms), and is seen again when called off', async () => {
+    for (const off of [false, true]) {
+      const ctx = trip();
+      const r = await runInCtx(ctx, `${RENDERER} (async () => {
+        let home = 0; onFrame = n => { if (laTrip.building && camera.layers.isEnabled(0)) home++; if (${off} && n === 3) laTrip.abort = true; };
+        try { await laSceneEnterFrames(); } catch (e) {}
+        return { home, mask: camera.layers.mask };
+      })()`);
+      assert.equal(r.home, 0);
+      assert.equal(r.mask, off ? 1 : 32);
+    }
+  });
+  it('leaving LA does not count its lamps as home\'s', async () => {
+    const ctx = trip();
+    const r = await runInCtx(ctx, `${RENDERER} (async () => {
+      const W = await laSceneEnterFrames(), counted = []; laHoldLights = () => { counted.push(scene.children.includes(W.group) + ':' + camera.layers.mask); };
+      await laSceneExitFrames();
+      return counted.filter(c => c.startsWith('true')).length;
+    })()`);
+    assert.equal(r, 0);
   });
   it('an aborted trip never leaves the camera blank', () => {
     const ctx = trip();

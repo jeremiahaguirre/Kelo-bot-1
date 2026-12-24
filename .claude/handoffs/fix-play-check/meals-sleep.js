@@ -1,0 +1,2 @@
+const say=n=>window.__notes.push(n); state.toolInventory.push('A loaf of bread','A frying pan'); await wait(3000);
+for(const [n,f] of [['eat',()=>eatSomething()],['sleep',()=>goToSleep()]]){for(let i=0;i<300&&!keloIsFree();i++)await wait(200);const t=Date.now();let r;try{r=await Promise.race([f(),wait(300000).then(()=>'time up')]);}catch(e){r='error '+e.message;}for(let i=0;i<1500&&state.isSleeping;i++)await wait(200);say('DID '+n+' -> '+JSON.stringify(r)+' '+((Date.now()-t)/1000).toFixed(0)+' s '+state.moodTitle);} return 'over';

@@ -521,7 +521,7 @@ float keloFbm( vec2 p ) { return keloNoise( p ) * 0.55 + keloNoise( p * 2.07 + 3
 vec3 keloTex( sampler2D m, vec2 uv )`)
             // after the surface weights are known (and before the textures are laid), move them about
             .replace('float kSum = wSnow + wGrass + wSand + wDirt + wRock;', `
-	float kLake = smoothstep( ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) - 3)}, ${f((typeof SITE !== 'undefined' ? SITE.lake.shoreZ : 7.5) + 0.2)}, vKeloW.z ); // by the lake (low ground elsewhere, the runway, is no beach)
+	float kLake = smoothstep( -3.0, 0.2, vKeloW.z - ${typeof siteShoreGlsl === 'function' ? siteShoreGlsl('vKeloW.x', 'vKeloW.z') : '7.5'} ); // by the lake (low ground elsewhere, the runway, is no beach)
 	#if KELO_BLEND > 0
 	{
 		float kN = keloFbm( vKeloW.xz * ${f(L.noiseScale)} );
@@ -1046,14 +1046,24 @@ function lookRoofUnkeep(o, inside) {
     }
 // The lens under this part (up to its top, so a gable's slope counts), with a little slack both ways
 function lookRoofOverLens(o) {
-      if (typeof fcamViewOn !== 'function' || !fcamViewOn()) return false;
+      if (!(typeof fcamViewOn === 'function' && fcamViewOn()) && !(typeof fcamEyesOn === 'function' && fcamEyesOn())) return false;
       return camera.position.y < lookRoofB.setFromObject(o).max.y + (lookRoofKept.has(o) ? 0.3 : -0.3);
+    }
+// The Workshop's decks are in the roofs' list, but they are floors too. With the lens in there and him somewhere else
+// (or on another floor), the floor under the lens stays and what is over it goes: for a visitor by the floor he is on
+// (js/shopvisit.js), in Explore by the height of the lens. null: not a floor, or the lens is not in that building (BUG-226)
+function lookRoofFloorShown(o, camIn, kIn) {
+      const n = typeof wsDeckMeshes !== 'undefined' && wsDeckMeshes.includes(o) ? 2 : typeof wsDeck3Meshes !== 'undefined' && wsDeck3Meshes.includes(o) ? 3 : 0;
+      if (!n || !camIn) return null;
+      if (typeof shopVisit !== 'undefined' && shopVisit.on) return shopVisit.floor >= n;
+      if (kIn) return null;   // (his own floor decides)
+      return camera.position.y > lookRoofB.setFromObject(o).max.y;
     }
 function lookRoofApply() {
       const now = performance.now();
       if (now - lookRoof.at < 250 && lookRoof.mode !== 'on') {
         lookRoof.hidden.forEach(o => { o.visible = false; });
-        if (lookRoofKept.size && fcamViewOn()) lookRoofKept.forEach((r, o) => lookRoofKeep(o));
+        if (lookRoofKept.size && (fcamViewOn() || (typeof fcamEyesOn === 'function' && fcamEyesOn()))) lookRoofKept.forEach((r, o) => lookRoofKeep(o));
         return;
       }
       lookRoof.at = now;
@@ -1071,6 +1081,8 @@ function lookRoofApply() {
           const kIn = k && (root === hisRoot || (box.containsPoint(lookRoofV.set(k.x, Math.max(box.min.y, Math.min(box.max.y, k.y + 0.5)), k.z))));
           const camIn = box.containsPoint(camera.position);
           if (mode === 'auto' && !kIn && !camIn) return;
+          const floor = lookRoofFloorShown(o, camIn, kIn);
+          if (floor !== null) { if (!floor) want.add(o); return; }
           // in his building, only what is above his floor; elsewhere (Off) everything in the list
           if (kIn) { lookRoofB.setFromObject(o); if (!lookRoofB.isEmpty() && lookRoofB.min.y < k.y + 0.9) return; }
           if (kIn) inside.add(o);

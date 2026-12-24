@@ -316,15 +316,22 @@ function keloSettleStep(a, out, dt) {
     }
 
 // What a walking step moves above his hips
-const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ'];
+const KELO_STEP_UP = ['lArmX', 'rArmX', 'lArmZ', 'rArmZ', 'lElbowX', 'rElbowX', 'bodyX', 'bodyY', 'bodyZ', 'headX', 'headY', 'headZ', 'bodyShift'];
+// More than this in one frame is a leap, not a step (at rest, and for every second of the frame): his arms, his back, his hips to the side
+const KELO_STEP_LEAP = KELO_STEP_UP.map(n => (/Arm|Elbow/.test(n) ? [0.25, 8] : /^body[XYZ]/.test(n) ? [0.06, 2] : n === 'bodyShift' ? [0.02, 0.5] : null));
 // The most his arms (rad/s) and back turn while he works standing inside: about 3 m/s at the hand (BUG-162)
 const KELO_CALM_TOP = { lArmX: 3.4, rArmX: 3.4, lElbowX: 3.4, rElbowX: 3.4, bodyX: 1.5 };
+// An arm folded in front of him, his hand on his belly (his left's own numbers; mirrored for his right). Any tighter and his forearm is inside him
+const KELO_FOLD = { ArmX: -0.2, ArmY: 0.7, ArmZ: -0.08, ElbowX: -2.2 }, KELO_FOLD_BACK = 0.8, KELO_FOLD_SIDES = [['l', 1], ['r', -1]];
+// (broad skins hold them further out, or a forearm goes up to 8 cm into the chest; measured for each with scripts/arm-body.cjs)
+const KELO_FOLD_BROAD = { ArmX: -0.4, ArmY: -0.1, ArmZ: -0.02, ElbowX: 0.2 };
+const KELO_FOLD_SKIN = { copper_foundry: 1.5, explorer: 1, marshmallow: 1, kitbot: 1, titanium_pro: 1, aegis: 0.7, ember: 0.7, cobalt_racer: 0.6, clockwork: 0.6, spark: 0.6, cyber_synth: 0.6, nebula_violet: 0.6 };
 function finishKeloPose(t) {
       if (!keloBody) return;
       const a = keloAnim, dt = a.dt;
       const riding = Boolean(state.riding);
       const walking = state.isWalking && !riding;
-      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed');
+      const resting = !state.isWalking && (state.microPose === 'collapsed' || state.currentLocKey === 'bed' || keloBedOn());
       const holding = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup;
       if (!state.isWalking) a.ramp = 0;
 
@@ -492,14 +499,18 @@ function finishKeloPose(t) {
       // Changed in one frame his back swung 13 degrees and his hands 17 cm as he reached for a machine, BUG-162)
       // (and the other way round: off again before it had run out, between two legs of a way, they were there in one frame, 17 to 26 cm)
       // (and when his speed falls away in a frame and with it a run becomes a stroll: 40 cm at the hand)
-      let leap = 0;
-      for (let i = 0; i < 6; i++) { leap = Math.max(leap, Math.abs(up.own[i] - up.was[i])); }
+      // (his back twisted 10 to 15 degrees and his hips went 12 cm to the side in one frame, and his hands with them, BUG-256)
+      let leap = false;
+      for (let i = 0; i < KELO_STEP_UP.length; i++) { const L = KELO_STEP_LEAP[i]; if (L && Math.abs(up.own[i] - up.was[i]) > L[0] + L[1] * dt) leap = true; }
       up.was.set(up.own);
-      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap > 0.25 + 8 * dt) {
+      // (while one such moment is still young the next leap goes into it, from where he is, and it ends when it would have:
+      // begun again as his legs came to rest, his shoulders turned longer and swung a broom's head 34 cm in one frame)
+      const fresh = smoothstep(up.k);
+      if (up.walking !== walking || act <= 0.001 && up.act > 0.05 || leap && fresh <= 0.8) {
         for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.last[i];
         up.k = 1;
-      }
-      if (riding || resting) up.k = 0;
+      } else if (leap) for (let i = 0; i < KELO_STEP_UP.length; i++) up.left[i] = up.own[i] + (up.last[i] - up.own[i]) / fresh;
+      if (riding) up.k = 0;   // (not as he gets into bed: his hips went 9 cm to the side in the frame he stopped beside it)
       const upK = smoothstep(up.k);
       for (let i = 0; i < KELO_STEP_UP.length; i++) {
         // (from what it was then over into what the step gives now: the step itself is gone in two frames as he stands)
@@ -592,7 +603,8 @@ function finishKeloPose(t) {
           keloEmote = null;
         } else {
           const pose = KELO_EMOTES[em.name].pose(Math.min(e, em.dur), Math.max(0, r));
-          const upperOnly = walking || riding;
+          // (nor does it take his legs and hips while he sits, lies or is getting up: waking, his stretch lifted him off the mattress)
+          const upperOnly = walking || riding || (typeof keloClip !== 'undefined' && Boolean(keloClip.cur && keloClip.cur.A.hold));
           // (the arms that hold something stay with it: a wave took a hen up over his head)
           const busyArms = !holding ? null : Math.max(keloCarrySize(carriedObject).x, keloCarrySize(carriedObject).z) < 0.5 ? /^r(Arm|Elbow|Hand|Grip)/ : /^[lr](Arm|Elbow|Hand|Grip)/;
           for (const ch in pose) {
@@ -601,6 +613,18 @@ function finishKeloPose(t) {
             out[ch] = (out[ch] || 0) + (pose[ch] - (out[ch] || 0)) * em.w;
           }
         }
+      }
+
+      // --- Beside something close his arms give way: forearms up and folded in front of him, each as much as its side needs (js/solid.js)
+      const near = onFeet && !swimming && !skating && !holding && (walking || shuffle > 0.05) && typeof solidArmRoom === 'function' ? solidArmRoom(v) : null;
+      const broad = (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_FOLD_SKIN[keloSkinBuilt.skin]) || 0;
+      for (const [n, s] of KELO_FOLD_SIDES) {
+        const F = keloSpringTo(a[n + 'Fold'] || 0, a[n + 'FoldV'] || 0, near ? near[n] : 0, near && near[n] ? 8.5 : 8, dt), w = a[n + 'Fold'] = Math.max(0, F.x); a[n + 'FoldV'] = F.v;
+        if (w < 0.004) continue;
+        const swing = (out[n + 'ArmX'] || 0) * 0.15;   // (a little of the step stays in it)
+        // (half way the elbow is drawn back: bending with the upper arm still, his hand swung a forearm's length out in front, into the bench)
+        out[n + 'ArmX'] += KELO_FOLD_BACK * 4 * w * Math.max(0, 1 - w);
+        for (const ch in KELO_FOLD) out[n + ch] += ((ch === 'ArmX' ? swing : 0) + (KELO_FOLD[ch] + broad * KELO_FOLD_BROAD[ch]) * (/[YZ]$/.test(ch) ? s : 1) - out[n + ch]) * w;
       }
 
       // --- Feet stay level with the ground under him (on top of any heel-and-toe roll)
@@ -725,13 +749,23 @@ function keloHoldInHands(mode) {
         // Something small or wide sits between his palms; something tall is held a third of the way up
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
+        const hang = obj.userData.hangAt;
+        if (hang) { // a bag by its grab loop, in his right hand, its wide side along his way; it swings a little as he walks
+          const u = obj.userData, S = obj.scale.x, sway = u.sway = dampTo(u.sway || 0, state.isWalking ? 1 : 0, 3, keloAnim.dt || 0), t = clock.elapsedTime;
+          obj.rotation.set(sway * 0.07 * Math.sin(t * 9.5 - 0.9), Math.PI / 2, sway * 0.03 * Math.sin(t * 4.75), 'YXZ');
+          obj.position.copy(_keloHandR).sub(_keloGrip.set(hang[0] * S, hang[1] * S, hang[2] * S).applyEuler(obj.rotation));
+          return;
+        }
         if (typeof softInOneHand === 'function' && softInOneHand(obj)) { // gloves, a cap, a rag: over his right hand, hanging from it (js/softness.js)
           obj.position.copy(_keloHandR).sub(keloCarryCentre(obj)); obj.position.y -= size.y * 0.2;
           return;
         }
         // (in one fist or between both palms: it doesn't go from the one to the other as his hands sway a little)
         const across = Math.max(size.x, size.z), u = obj.userData;
-        u.inFist = across < handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5);
+        // (nothing wider than a hand span and a half in one fist: a guitar stood 23 cm off his other hand. And not decided anew while
+        // his arms come up with it: apart from the clip for a moment, he had a watering can in one fist for a few steps, BUG-173)
+        const rising = typeof keloHand !== 'undefined' && (keloHand.up || keloHand.after);
+        if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
         if (u.inFist) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

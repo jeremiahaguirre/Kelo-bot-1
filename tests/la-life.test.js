@@ -29,6 +29,7 @@ function setup(phase = 'la') {
     nodes.forEach(n => { laWorld.places[n.id] = { id: n.id, name: n.id === 'bank' ? 'the bank' : n.id === 'cafe' ? 'Café Solana' : 'LA Station', door: { x: n.x, z: 0 }, node: n }; });
     function laNavNearest(W, x, z) { let b = null, bd = Infinity; W.nav.nodes.forEach(n => { const d = Math.abs(n.x - x); if (d < bd) { bd = d; b = n; } }); return b; }
     function laNavPath(W, a, b) { return a === b ? [a] : [a, b]; }
+    var realKuberRide = laKuberRide;
     laKuberRide = async function (id) { rides.push(id); indoorTrip.pos.x = 12000 + laWorld.places[id].door.x; return true; };
     LA_ACTIVITIES.length = 0;
     var paid = 0, inside = null;
@@ -617,7 +618,7 @@ it('does not count a studio gate arrival when the casting office is unreachable'
       if (to.id === 'bank') { blocked++; return null; }
       return path(W, from, to);
     };
-    laBuildStudioNorth = function* () {}; laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+    laBuildStudioNorth = laBuildStudioSouth = function* () {}; laBuildWalkOfFameStar = () => {};
     laRunAll(LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld));
     const activity = LA_ACTIVITIES.find(a => a.key === 'studio:act');
     laPickActivity = () => activity;
@@ -633,7 +634,7 @@ for (const [stage, credit] of [['wardrobe', 0], ['shoot', 0], ['callback', 1], [
     const ctx = setup();
     loadScript(ctx, 'js/lastudio.js');
     const visits = await runInCtx(ctx, `(async () => {
-      laBuildStudioNorth = function* () {}; laBuildStudioSouth = laBuildWalkOfFameStar = () => {};
+      laBuildStudioNorth = laBuildStudioSouth = function* () {}; laBuildWalkOfFameStar = () => {};
       laRunAll(LA_BUILDERS.find(build => build.name === 'laStudio')(laWorld));
       laPickActivity = () => LA_ACTIVITIES.find(a => a.key === 'studio:act');
       const stage = '${stage}';
@@ -759,4 +760,23 @@ it('stays at the kerb after a signal timeout and crosses on a green retry', asyn
     return [...before, await laGoTo('bank'), walks.length, indoorTrip.pos.x];
   })()`);
   assert.deepEqual(Array.from(result), [false, 600, 0, 12000, 'Walking to the bank', true, 1, 12090]);
+});
+
+it('out of a Kuber he goes on at once: the empty car drives off by itself and is taken away when it is out of town (BUG-326)', async () => {
+  const ctx = setup();
+  runInCtx(ctx, 'laKuberRide = realKuberRide;');   // (setup() stands in for the ride)
+  const out = await runInCtx(ctx, `(async () => {
+    LA_ACTIVITIES.length = 0; laTrip.walkRoot = { add() {} }; laWorld.streets = {}; laWorld.traffic = {}; indoorTrip.pos.x = 12000;
+    const spot = { x: 0, z: 0, dx: 1, dz: 0, side: 1 }, gone = [], drives = [];
+    laKuberStreetSpot = () => spot; laKuberRoute = laKuberFar = () => [spot]; laDriveLane = (W, p, a, b) => ({ plan: { t: [1], step: 1 }, n: [a, b] });
+    laKuberCar = () => ({ rotation: { y: 0 }, position: { x: 0, y: 0, z: 0 }, userData: { kuber: {} } }); laKuberSpotMount = laKuberSpotPark = () => {}; laKuberDispose = c => gone.push(c);
+    laKuberDoor = laKuberTurn = laKuberSeatClip = laWalkLocal = async () => {}; laKuberAt = () => ({ x: 0, y: 0, z: 0 }); laState = () => ({});
+    laKuberWalkTo = async (W, to) => { indoorTrip.pos.x = 12000 + (to.x || 0); return true; };
+    let off = null; laKuberGo = (W, d) => { drives.push(d); d.s = 0; return drives.length < 3 ? Promise.resolve() : new Promise(r => { off = r; }); };
+    const there = await Promise.race([laGoTo('bank', laWorld, { kuber: true }), new Promise(r => setTimeout(r, 500)).then(() => 'still waiting for the car')]);
+    const now = [there, gone.length, laWorld.traffic.others.length, state.moodTitle];
+    off(); await new Promise(r => setTimeout(r, 5));
+    return [...now, gone.length, laWorld.traffic.others.length];
+  })()`);
+  assert.deepEqual(Array.from(out), [true, 0, 1, 'At the bank', 1, 0]);
 });

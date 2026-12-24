@@ -127,30 +127,34 @@ function* laBuildStreets(W) {
       W.streets.crossings = crossings;
       const nearX = (x, z) => crossings.some(c => Math.abs(c.x - x) < H + SW + 1 && Math.abs(c.z - z) < H + 0.5);
       const nearZ = (x, z) => crossings.some(c => Math.abs(c.z - z) < H + SW + 1 && Math.abs(c.x - x) < H + 0.5);
-      hs.forEach(s => {
+      for (const s of hs) {
+        yield;
         for (let x = s.a + 1; x < s.b - 1; x += 3) {
           if (nearX(x, s.z)) continue;
           [-0.12, 0.12].forEach(o => laBox(g, 2.9, 0.012, 0.1, M.yellow, x + 1.5, 0.066, s.z + o, { shadow: false }));
           if ((x | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 1.6, 0.012, 0.1, M.paint, x + 1.5, 0.066, s.z + sd * H / 2, { shadow: false }));
         }
-      });
-      vs.forEach(s => {
+      }
+      for (const s of vs) {
+        yield;
         for (let z = s.a + 1; z < s.b - 1; z += 3) {
           if (nearZ(s.x, z)) continue;
           [-0.12, 0.12].forEach(o => laBox(g, 0.1, 0.012, 2.9, M.yellow, s.x + o, 0.066, z + 1.5, { shadow: false }));
           if ((z | 0) % 6 < 3) [-1, 1].forEach(sd => laBox(g, 0.1, 0.012, 1.6, M.paint, s.x + sd * H / 2, 0.066, z + 1.5, { shadow: false }));
         }
-      });
+      }
       yield;
       // zebra crossings on all four sides of each crossing
-      crossings.forEach(c => {
+      for (const c of crossings) {
+        yield;
         [-1, 1].forEach(sd => {
           for (let k = -H + 0.5; k < H - 0.3; k += 1.0) {
             laBox(g, 0.55, 0.014, 2.0, M.paint, c.x + k + 0.25, 0.068, c.z + sd * (H + 1.3), { shadow: false });
             laBox(g, 2.0, 0.014, 0.55, M.paint, c.x + sd * (H + 1.3), 0.068, c.z + k + 0.25, { shadow: false });
           }
         });
-      });
+      }
+      yield;
       // sidewalks: a raised strip along both sides of each street, with a curb; cut at crossings
       const walkH = (x0, x1, z) => { if (x1 - x0 > 0.2) laBox(g, x1 - x0, C, SW, M.sidewalk, (x0 + x1) / 2, C / 2, z); };
       const walkV = (z0, z1, x) => { if (z1 - z0 > 0.2) laBox(g, SW, C, z1 - z0, M.sidewalk, x, C / 2, (z0 + z1) / 2); };
@@ -186,8 +190,11 @@ function* laBuildStreets(W) {
       stars.receiveShadow = true;
       g.add(stars);
       W.walkOfFame = { x0: hb.a.x, x1: hb.b.x, z0: hb.a.z, z1: hb.b.z };
+      yield;
       laPavingDetail(W, g, hs, vs, hb);
+      yield;
       laPaveBlocks(W, g);
+      yield;
       // the beach promenade (a boardwalk along the top of the sand) and the street back from the beach
       const pr = laPromenadePlan();
       laBox(g, pr.x1 - pr.x0, 0.2, pr.z1 - pr.z0, M.deck, (pr.x0 + pr.x1) / 2, laGroundLocal(pr.x1, 0) + 0.1, (pr.z0 + pr.z1) / 2);
@@ -846,7 +853,7 @@ function laWalkMapBuild(W) {
       x0 = Math.floor(x0 - 2); z0 = Math.floor(z0 - 2);
       const nx = Math.ceil((x1 + 2 - x0) / C), nz = Math.ceil((z1 + 2 - z0) / C), N = nx * nz;
       const g = new Uint8Array(N), lat = new Uint8Array(N);
-      const M = { x0, z0, nx, nz, cell: C, g, lat, gs: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), stamp: 0, heap: new Int32Array(N + 1), hf: new Float32Array(N + 1) };
+      const M = { x0, z0, nx, nz, cell: C, g, lat, free: new Uint8Array(N), freeAt: -1, gs: new Float32Array(N), from: new Int32Array(N), seen: new Uint32Array(N), stamp: 0, heap: new Int32Array(N + 1), hf: new Float32Array(N + 1) };
       const each = (ax, az, bx, bz, fn) => {
         // (the cells whose middles are inside)
         const i0 = Math.max(0, Math.ceil((ax - x0) / C - 0.5)), i1 = Math.min(nx - 1, Math.floor((bx - x0) / C - 0.5));
@@ -885,6 +892,14 @@ function laWalkCellAt(M, x, z) {
       const i = Math.floor((x - M.x0) / M.cell), k = Math.floor((z - M.z0) / M.cell);
       return i < 0 || k < 0 || i >= M.nx || k >= M.nz ? -1 : k * M.nx + i;
     }
+// Is this square of the map free of what is drawn there (js/solid.js, the one index of solid things)? Asked when a way comes by
+// it and kept; the map itself only knows the lots, the posts and the kerbs. Until the index has been round the town once: yes.
+function laWalkFree(M, c) {
+      if (typeof solidRoom !== 'function' || window.KELO_SOLID_OFF || !(laWorld && laWorld.solidFrom) || solid.pass < laWorld.solidFrom + 2) return true;
+      if (M.freeAt !== laWorld.solidFrom) { M.freeAt = laWorld.solidFrom; M.free.fill(0); }
+      if (!M.free[c]) { const x = LA_ORIGIN.x + M.x0 + (c % M.nx + 0.5) * M.cell, z = LA_ORIGIN.z + M.z0 + (((c / M.nx) | 0) + 0.5) * M.cell, R = SOLID.R + 0.08; M.asked = (M.asked || 0) + 1; M.free[c] = solidRoom(solidStill(x, z, LA_CURB, R + 0.05), x, z, LA_CURB, R).d < R - 1e-3 ? 2 : 1; }
+      return M.free[c] === 1;
+    }
 function laWalkKind(W, x, z) {
       const M = W.walkMap, c = M ? laWalkCellAt(M, x, z) : -1;
       return c < 0 ? 0 : M.g[c];
@@ -909,7 +924,7 @@ function laWalkClear(M, ax, az, bx, bz, kind) {
       const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (M.cell * 0.4));
       for (let s = 0; s <= n; s++) {
         const c = laWalkCellAt(M, ax + (bx - ax) * s / n, az + (bz - az) * s / n);
-        if (c < 0 || (M.g[c] !== kind && !(kind === 2 && M.g[c] === 1))) return false;
+        if (c < 0 || (M.g[c] !== kind && !(kind === 2 && M.g[c] === 1)) || (kind === 1 && !laWalkFree(M, c))) return false;
       }
       return true;
     }
@@ -945,7 +960,8 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           const ni = ci + N8[q][0], nk = ck + N8[q][1];
           if (ni < 0 || nk < 0 || ni >= nx || nk >= M.nz) continue;
           const n = nk * nx + ni;
-          if (!g[n]) continue;
+          if (!g[n] || (n !== t && !laWalkFree(M, n))) continue;
+          if (M.asked > 40) { M.asked = 0; yield; }
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
           const ng = gc + N8[q][2] * cost(n);
@@ -1030,9 +1046,12 @@ function laBuildStreetFurniture(W) {
       const clear = (x, z) => !W.streets.crossings.some(c => Math.abs(c.x - x) < H + SW + 4 && Math.abs(c.z - z) < H + SW + 4);
       const sight = ['sunsetThreads', 'brightByte', 'casaLuz', 'starLane'].map(k => laLot(k)).filter(Boolean);
       const clearSight = (x, z) => !sight.some(l => Math.abs(x - l.cx) < laM(8) && z > l.z1 && z < l.z1 + laM(35));
+      // (none before a shop's door: a bench there stands 5 to the side of it. Bright Byte's had its litter bin right in the way in)
+      const mo = laLot('motors'), cars = mo && { x: mo.x0 + 46, z: mo.z0 };
+      const beside = (x, z) => { const l = sight.find(q => Math.abs(x - q.cx) < 5 && z > q.z1 && z < q.z1 + laM(35)), d = l ? l.cx : cars && Math.abs(x - cars.x) < 5 && Math.abs(z - cars.z) < 5 ? cars.x : null; return d === null ? x : d + (x < d ? -5 : 5); };
       // (on the outer edge of the sidewalk, away from the line people walk)
       hs.forEach(s => [-1, 1].forEach(sd => {
-        for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6); if (clear(x, z)) spots.push({ x, z, r: sd > 0 ? 0 : Math.PI }); }
+        for (let x = s.a + 9; x < s.b - 4; x += laM(24)) { const z = s.z + sd * (H + SW - 0.6), at = beside(x, z); if (clear(at, z)) spots.push({ x: at, z, r: sd > 0 ? 0 : Math.PI }); }
         for (let x = s.a + 18; x < s.b - 6; x += laM(46)) { const z = s.z + sd * (H + 0.95); if (clear(x, z) && clearSight(x, z)) hydrants.push({ x, z, r: sd > 0 ? 0 : Math.PI }); }
       }));
       vs.forEach(s => [-1, 1].forEach(sd => {

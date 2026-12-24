@@ -56,8 +56,16 @@ function mailOfficeVisit() {
         ? interiorVisitNow : null;
     }
 
+// How long a walk to p may take before he gives up: never less than the way there needs, wherever he sets out from (some 6 u a
+// second, round things and all three times that). A caller's 60 s was too short from town to the asphalt plant: 46 s of walking
+// when nothing was in the way, and the job was dropped on its doorstep (BUG-341)
+function keloWalkTime(p, ms) {
+      const far = state.riding ? 0 : Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z);
+      return far > 20 ? Math.max(ms, 15000 + far * 500) : ms;
+    }
 function waitForArrival(timeoutMs = 15000) {
       const goal = { x: state.targetPos.x, z: state.targetPos.z };
+      timeoutMs = keloWalkTime(goal, timeoutMs);
       return new Promise(resolve => {
         let last = Date.now(), spent = 0;
         // (a walk something waits for is not turned back in the snow: js/seasons.js)
@@ -67,6 +75,8 @@ function waitForArrival(timeoutMs = 15000) {
         const check = () => {
           const now = Date.now();
           // (through deep snow he is slower, and so is the clock: js/seasons.js)
+          // (seeing to his snowshoes or the farm's gate, he walks to and fro on his own account: js/holds.js)
+          if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { last = now; setTimeout(check, 250); return; }
           spent += (now - last) * (typeof snowWalkClock === 'function' ? snowWalkClock() : 1);
           last = now;
           const d = Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z);

@@ -113,14 +113,14 @@ async function drinkFromLake(originLabel = 'Thirsty') {
         const before = state.hydration;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the lake shore';
-        state.targetPos = { x: shore.x, z: shore.z - 1.2 };
+        state.targetPos = { x: shore.x, z: shore.z + 0.3 };   // (dry, right at the water's edge)
         state.microPose = 'normal';
         state.moodEmoji = '💧';
         state.moodTitle = knows('water') ? 'Getting a drink at the lake' : 'Something about the water is calling me';
         renderAllUI();
         if (!(await walkThere(state.targetPos, 'the lake'))) { needsRetryAt.water = Date.now() + NEEDS_RETRY_MS; return false; }
         state.microPose = 'crouch_inspect';
-        await new Promise(r => setTimeout(r, Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)));   // js/jobtimes.js home.drink
+        if (!(await keloStay(Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)))) return false;   // js/jobtimes.js home.drink
         state.hydration = Math.min(100, state.hydration + 65);
         state.microPose = 'normal';
         state.speechBubble = knows('water') ? 'Ahh, much better.' : 'I scooped up some lake water... huh.';
@@ -159,7 +159,7 @@ async function eatSomething(originLabel = 'Hungry') {
         for (let t = 0, k = 0; t < mealMs; k++) {
           const step = Math.min(15000, mealMs - t);
           if (k % 3 === 1) state.speechBubble = ['Mm.', 'Another bite.', 'So good.'][k % 3];
-          await new Promise(r => setTimeout(r, step));
+          if (!(await keloStay(step))) return false;
           t += step;
         }
         if (atGarden) state.gardenPlots.forEach(p => { if (p.name === food) p.growth = Math.max(5, p.growth - 35); });

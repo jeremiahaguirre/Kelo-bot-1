@@ -105,6 +105,7 @@ plantSpot = function (kind, what) {
       if (!m) return {};
       const O = plantOrigin(kind);
       const p = { x: O.x + m.x * PU, z: O.z + PLANT_LANE_Z + m.z * PU };
+      if (what === 'panel') p.y = aggregatePlantSite().y + PLANT_SLAB_TOP + m.y * PU;
       if (what === 'bay') { p.rotY = 0; if (kind === 'batch') p.x += PLANT_HOPPER_BACK; }
       return p;
     };
@@ -301,15 +302,15 @@ buildAggregatePlantGround = function () {
       const arrow = (x, z, ry) => { k.box(M.paint, 3.2, 0.02, 0.5, x, y + 0.11, z, 'One-way arrow', ry); k.box(M.paint, 1.2, 0.02, 0.5, x + Math.cos(ry) * 1.2 - Math.sin(ry) * 0.5, y + 0.11, z - Math.sin(ry) * 1.2 - Math.cos(ry) * 0.5, 'One-way arrow', ry + 0.7); };
       arrow(146, -36, Math.PI / 2); arrow(210, -57.45 + 3.8, 0); arrow(292, -40, -Math.PI / 2); arrow(250, -22, Math.PI); arrow(160, -22, Math.PI);
       // The weighbridge: an 18 m x 3 m steel deck flush with the lane, its scale house and the readout
-      const W = P.weighbridge;
-      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y + 0.02, W.z, 'Weighbridge pit (concrete)');
-      k.box(M.galv, W.l, 0.08, W.w, W.x, y + 0.15, W.z, 'Weighbridge deck (18 m, 60 t)');
-      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(M.dark, 0.12, 0.02, W.w, x, y + 0.2, W.z, 'Weighbridge deck plate joint');
+      const W = P.weighbridge, over = m => { const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = -6; c.polygonOffsetUnits = -16; return c; }, steel = over(M.galv), joint = over(M.dark);   // (before the lane's own offset, js/roads.js)
+      k.box(M.concrete, W.l + 1.2, 0.3, W.w + 1.2, W.x, y - 0.1, W.z, 'Weighbridge pit (concrete)');
+      k.box(steel, W.l, 0.08, W.w, W.x, y + 0.055, W.z, 'Weighbridge deck (18 m, 60 t)');   // (its top 3 cm over the lane)
+      for (let x = W.x - W.l / 2 + 1.6; x < W.x + W.l / 2; x += 3.2) k.box(joint, 0.12, 0.02, W.w, x, y + 0.09, W.z, 'Weighbridge deck plate joint');
       k.box(M.cabin, 5, 2.6 * PU, 3.6, W.x, y + 1.3 * PU, W.z - 8.8, 'Scale house');
       k.box(M.dark, 5.4, 0.2, 4, W.x, y + 2.6 * PU + 0.1, W.z - 8.8, 'Scale house roof');
       k.box(M.glass, 3, 1.2 * PU, 0.08, W.x, y + 1.6 * PU, W.z - 6.96, 'Scale house window (over the weighbridge)');
-      const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0 });
-      readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 4.2); readout.userData.plantLabel = 'Weighbridge display';
+      const readout = makeSignMesh('00.0 t', { bg: '#111827', fg: '#f87171', width: 3.0, height: 1.0, thick: 0.05, posts: 2.75 });
+      readout.position.set(W.x + W.l / 2 + 2, y + 3.2, W.z - 6.4); readout.userData.plantLabel = 'Weighbridge display';
       g.add(readout);
       // The washout bay: a sloped concrete pad, a settling pit and a water tank with a hose stand
       const X = P.washout;
@@ -326,10 +327,11 @@ buildAggregatePlantGround = function () {
       // Gate posts and a red/white striped barrier arm
       k.box(M.yellow, 0.4, 1.8, 0.4, P.gate.x + 2, y + 0.9, P.gate.z + 6, 'Gate post');
       k.box(M.dark, 0.55, 0.5, 0.6, P.gate.x + 2, y + 1.6, P.gate.z + 6.3, 'Barrier counterweight');
-      const redMat = M.beaconRed;
-      for (let i = 0; i < 9; i++) {
-        k.box(i % 2 ? M.paint : redMat, 0.2, 0.2, 1.0, P.gate.x + 2, y + 1.6, P.gate.z - 2.6 + i, 'Barrier arm');
-      }
+      // (the arm swings up on its post for what comes driving, plantBarrierFrame: shut for good it lay across the only way in)
+      const arm = new THREE.Group();
+      arm.name = 'plant-barrier'; arm.position.set(P.gate.x + 2, y + 1.6, P.gate.z + 6); arm.userData.solidDoor = arm.userData.opensForVehicles = true;
+      for (let i = 0; i < 9; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 1.0), i % 2 ? M.paint : M.beaconRed); o.position.set(0, 0, -8.6 + i); o.castShadow = true; o.userData.plantLabel = 'Barrier arm'; arm.add(o); }
+      g.add(arm); plantBarrier.arm = arm;
       // Aggregate stockpile cones west of the cold-feed bins, in a row between the lane and the bridge ramp
       const SP = plantSpot('asphalt', 'stockpile');
       [[SP.x, SP.z + 13, 3.6, 3.2, M.gravel, 'Stockpile: 19 mm crushed stone'],
@@ -340,7 +342,8 @@ buildAggregatePlantGround = function () {
       [SP.z + 9.5, SP.z + 2.25].forEach(dz => k.box(M.concrete, 6.5, 2.0, 0.5, SP.x - 1.5, y + 1.0, dz, 'Stockpile bay divider'));
       // Yard floodlight masts (bldKit().bulb driven by skyDarkness)
       const K = typeof bldKit === 'function' ? bldKit() : null;
-      [[P.gate.x + 12, P.gate.z - 4], [W.x, W.z - 12], [P.asphalt.x - 16, P.asphalt.z + 10], [P.batch.x + 18, P.batch.z + 10]].forEach(([fx, fz]) => {
+      // (the first beside the way in, not in the inside of its bend, where the mixer's flank passes)
+      [[P.gate.x + 5, P.gate.z - 11], [W.x, W.z - 12], [P.asphalt.x - 16, P.asphalt.z + 10], [P.batch.x + 18, P.batch.z + 10]].forEach(([fx, fz]) => {
         k.box(M.concrete, 0.8, 0.5, 0.8, fx, y + 0.25, fz, 'Floodlight mast base');
         k.cyl(M.galv, 0.16, 11, fx, y + 5.5, fz, 'Yard floodlight mast');
         k.box(M.galv, 1.8, 0.14, 0.14, fx, y + 11.0, fz, 'Floodlight crossarm');
@@ -360,8 +363,8 @@ buildAggregatePlantGround = function () {
       const sign = (text, x, z, ry, bg = '#1d4ed8') => {
         const sy = gy(x, z);
         g.add(plantPart(new THREE.CylinderGeometry(0.12, 0.12, 4, 8), M.galv, 'Sign post', x, sy + 2, z));
-        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 6, height: 1.1 });
-        s.position.set(x, sy + 3.8, z); s.rotation.y = ry; s.userData.plantLabel = text;
+        const s = makeSignMesh(text, { bg, fg: '#ffffff', width: 6, height: 1.1, thick: 0.05 });   // (its board on the post's front face)
+        s.position.set(x + Math.sin(ry) * 0.17, sy + 3.8, z + Math.cos(ry) * 0.17); s.rotation.y = ry; s.userData.plantLabel = text;
         g.add(s);
       };
       sign('KELO-1 CONCRETE & ASPHALT', P.gate.x - 3, P.gate.z + 9, 0);
@@ -408,6 +411,24 @@ function plantSiteMoveTrucks() {
 // A road vehicle going into, out of or about the plant site follows the loop (SITE.plants.loop): in at
 // the gate, north up the queue lane, east along the load lane; out by the east leg to the exit. The
 // waypoints are driven in order before the final spot (one hook in js/vehicles.js driveVehicle).
+// The barrier at the gate: up for a vehicle on the move that comes near, and down again behind it. About 2 s each way
+const plantBarrier = { arm: null, clock: null, last: 0, up: 0 };
+const PLANT_BARRIER_NEAR = 34, PLANT_BARRIER_UP = 1.4, PLANT_BARRIER_S = 2;
+function plantBarrierFrame() {
+      const B = plantBarrier; if (!B.arm || typeof keloClock !== 'function') return;
+      if (!B.clock) B.clock = keloClock();
+      const now = B.clock(), dt = Math.min(100, Math.max(0, now - B.last)) / 1000, at = B.arm.position; B.last = now;
+      const drives = v => state.riding === v.id || (typeof vsScripted !== 'undefined' && vsScripted.has(v.id));
+      const near = (state.vehicles || []).some(v => { const m = vehicleMeshes[v.id], p = m ? m.position : v, d = Math.hypot(p.x - at.x, p.z - (at.z - 4)); return d < (drives(v) ? PLANT_BARRIER_NEAR : 9); });
+      // (and for the livestock hauler, whose way to the farm goes through here: js/farmhaul.js; its trailer is 15 units long)
+      const hauler = typeof farmHaulRigs === 'function' && farmHaulRigs().some(q => { const p = q.m.position, h = q.m.rotation.y; return Math.hypot(p.x - Math.cos(h) * 7 - at.x, p.z + Math.sin(h) * 7 - (at.z - 4)) < (q.going ? PLANT_BARRIER_NEAR : 14); });
+      // (and for him on foot, on his way through: he stood at the shut arm on every walk between the farm and the town)
+      const b = state.botPos, q = state.targetPos, d = b ? Math.hypot(b.x - at.x, b.z - (at.z - 4)) : Infinity, walks = !state.riding && (d < 3.5 || (d < PLANT_BARRIER_NEAR && Boolean(q) && Math.hypot(q.x - b.x, q.z - b.z) > 1));
+      const want = near || hauler || walks ? 1 : 0; if (B.up === want) return;
+      B.up = want > B.up ? Math.min(1, B.up + dt / PLANT_BARRIER_S) : Math.max(0, B.up - dt / PLANT_BARRIER_S);
+      B.arm.rotation.x = PLANT_BARRIER_UP * (B.up * B.up * (3 - 2 * B.up));
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(plantBarrierFrame);
 function plantLoopWaypoints(v, type, from, to) {
       if (!type || type.mode === 'air' || type.mode === 'water' || !from || !to) return [];
       if (v && !['truck', 'mixer', 'pickup'].includes(v.kind)) return [];
@@ -417,6 +438,12 @@ function plantLoopWaypoints(v, type, from, to) {
       const E1 = { x: L[3][0], z: L[3][1] }, E0 = { x: L[4][0], z: L[4][1] }, X = { x: L[5][0], z: L[5][1] };
       const onLane = x => ({ x: Math.max(Q1.x, Math.min(E1.x, x)), z: lz });
       const a = inside(from), b = inside(to);
+      // (a mixer's waiting place in the yard, js/plants.js PLANT_MIXER_WAIT: straight there from the gate's end of the
+      // loop and back to it, not along the load lane, where another truck may stand in the bay)
+      const bay = plantSpot('batch', 'bay'), waits = p => PLANT_MIXER_WAIT.some(([dx, dz]) => Math.hypot(p.x - bay.x - dx, p.z - bay.z - dz) < 6);
+      if (waits(from) && waits(to)) return [];
+      if (waits(to)) return a ? [onLane(from.x), E1, E0, Q0] : [G, Q0];
+      if (waits(from)) return b ? [Q0, Q1, onLane(to.x)] : [X, G];
       if (!a && b) return [G, Q0, Q1, onLane(to.x)];
       if (a && !b) return [onLane(from.x), E1, E0, X, G];
       if (a && b) {

@@ -27,7 +27,7 @@ const LA_DRIVE = {
                      // wheelbase turns at its 0.6 rad steering lock
   kerbOff: 9.67      // its middle from the street's centre line when pulled over: 0.3 m from the kerb
 };
-const laDriveTmpA = {}, laDriveTmpB = {}, laDriveTmpC = {}, laDriveTmpD = {}, laDriveTmpE = {}, laDriveTmpF = {};
+const laDriveTmpA = {}, laDriveTmpB = {}, laDriveTmpC = {}, laDriveTmpD = {}, laDriveTmpE = {}, laDriveTmpF = {}, laDriveTmpG = {};
 
 // The light for a way through a crossing: 'green' | 'amber' | 'red' (js/lacity.js laBuildSignals)
 function laSignalAt(W, ns) {
@@ -153,6 +153,23 @@ function laDriveAhead(d, o, p, ax, az) {
         if (gap - 2.5 <= 0.02) laDriveLimit(d, v, gap - 2.5, 0, 'car ahead');
         // (and room to stop behind it at its usual braking, should it stop as hard as a car can)
         laDriveLimit(d, d.v, along - d.len / 2 - o.len / 2 - 2.5 + vo * vo / (2 * d.spec.brakeHard), 0, 'car ahead');
+      } else laDriveAheadRound(d, o, dx, dz);
+    }
+// Going round a corner the car in front stands beside its line until it has turned itself: it looks along its curve, as for people.
+// (One waited just round the corner for somebody crossing, and the next drove into it.) Only one that is further on, by the way it heads.
+function laDriveAheadRound(d, o, dx, dz) {
+      const v = d.v, see = d.len / 2 + o.len / 2 + 4.5 + v * v / (2 * d.spec.brake);
+      if (Math.abs(dx) > see || Math.abs(dz) > see) return;
+      const Z = d.route.zones, path = d.route.path; let turning = false;
+      for (let i = 0; i < Z.length; i++) if (d.s < Z[i].s1 && d.s + see > Z[i].s0) { turning = true; break; }
+      const fx = Math.cos(o.car.rotation.y), fz = -Math.sin(o.car.rotation.y);
+      if (!turning || dx * fx + dz * fz <= 0) return;
+      for (let k = 2; k <= see; k += 1) {
+        const q = laPathAt(path, Math.min(path.len, d.s + k), laDriveTmpC), qx = q.x, qz = q.z;
+        if (Math.hypot(o.pos.x - qx, o.pos.z - qz) > 2.2) continue;
+        const r = laPathAt(path, Math.min(path.len, d.s + k + 1), laDriveTmpC), l = Math.hypot(r.x - qx, r.z - qz) || 1;
+        if (((r.x - qx) * fx + (r.z - qz) * fz) / l < 0.5) continue;
+        laDriveLimit(d, v, k - d.len / 2 - o.len / 2 - 2.5 + (o.v || 0) ** 2 / (2 * d.spec.brakeHard), 0, 'car ahead'); return;
       }
     }
 function laDriveLaneBusy(d, list, p, ax, az) {
@@ -201,10 +218,42 @@ function laDriveKeloOnFoot() {
     }
 // Someone in the road just ahead (not up on the sidewalk, LA_CURB high: waiting at the kerb by a car is not in
 // its way)
-function laDrivePerson(d, x, z, p, ax, az, y = 0) {
-      if (y > LA_CURB - 0.04) return;
-      const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az;
-      if (along > 0 && along < d.len / 2 + 9 && Math.abs(dx * az - dz * ax) < 2.0) laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person');
+// Is somebody `lat` to the side of a car's line in its way: within `half` of it, or walking (vLat to that side, units/s) into it
+// within `secs`? (looked at only where they are, they walked into the side of a car that was setting off)
+function laDriveInWay(lat, vLat, half, secs) { return Math.abs(lat) < half || (lat * vLat < 0 && Math.abs(lat) < half + Math.abs(vLat) * secs); }
+// The car a person at (x, z) would walk into with their next step to (nx, nz): LA's cars as boxes, a hand's breadth round them
+function laCarAtStep(W, nx, nz) {
+      const T = W.traffic; if (!T) return null;
+      for (const L of [T.cars, T.others || []]) for (const d of L) {
+        const dx = nx - d.pos.x, dz = nz - d.pos.z; if (Math.abs(dx) + Math.abs(dz) > d.len) continue;
+        const c = Math.cos(d.car.rotation.y), s = Math.sin(d.car.rotation.y);
+        if (Math.abs(dx * c - dz * s) < d.len / 2 + 0.35 && Math.abs(dx * s + dz * c) < 1.5 + 0.35) return d;
+      }
+      return null;
+    }
+// (vx, vz: their own walk, units/s: one who will be in its line two seconds on counts too. Going round a corner it looks along
+// its curve, not straight ahead)
+// Is a spot of the town on a carriageway? (the map says so: who walks over a crossing keeps the kerbs' height and counted as on the
+// sidewalk, and cars drove through them)
+function laOnRoad(x, z) {
+      const S = typeof laWorld !== 'undefined' && laWorld && laWorld.streets; if (!S) return false;
+      for (const s of S.hs) if (Math.abs(z - s.z) < LA_ROAD_HALF && x > s.a && x < s.b) return true;
+      for (const s of S.vs) if (Math.abs(x - s.x) < LA_ROAD_HALF && z > s.a && z < s.b) return true;
+      return false;
+    }
+function laDrivePerson(d, x, z, p, ax, az, y = 0, vx = 0, vz = 0) {
+      if (Math.abs(x - p.x) > 20 || Math.abs(z - p.z) > 20 || (y > LA_CURB - 0.04 && !(y < LA_CURB + 0.3 && laOnRoad(x, z)))) return;
+      const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az, near = d.len / 2 + 9;
+      if (Math.abs(dx) > near + 3 || Math.abs(dz) > near + 3) return;
+      if (along > 0 && along < near && laDriveInWay(dx * az - dz * ax, vx * az - vz * ax, 2.0, 2)) { laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person'); return; }
+      const Z = d.route.zones; let turning = false;
+      for (let i = 0; i < Z.length; i++) if (d.s < Z[i].s1 && d.s + near > Z[i].s0) { turning = true; break; }
+      if (!turning) return;
+      const path = d.route.path;
+      for (let k = d.len / 2; k <= near; k += 1.5) {
+        const q = laPathAt(path, Math.min(path.len, d.s + k), laDriveTmpG), t = Math.min(2, k / Math.max(2, d.v));
+        if (Math.hypot(x - q.x, z - q.z) < 2.2 || Math.hypot(x + vx * t - q.x, z + vz * t - q.z) < 2.0) { laDriveLimit(d, d.v, k - d.len / 2 - 1.5, 0, 'person'); return; }
+      }
     }
 
 // The driver, each frame. d: { car, rig, spec, len, route, s, v, pos (LA-local), light, ox/oz (where the car's
@@ -255,12 +304,12 @@ function laDrive(W, d, dt) {
         }
         if (!hold && W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
           const r = pp.root.position;
-          if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && Math.abs((r.x - p.x) * az - (r.z - p.z) * ax) < 2.6) { hold = true; break; }
+          if (Math.abs(r.x - c.c.x) < zebra && Math.abs(r.z - c.c.z) < zebra && laDriveInWay((r.x - p.x) * az - (r.z - p.z) * ax, pp.walking ? pp.speed * (Math.sin(pp.yaw) * az - Math.cos(pp.yaw) * ax) : 0, 2.6, 3)) { hold = true; break; }
         }
         // (Kelo-1 too, when he is on foot)
         if (!hold && laDriveKeloOnFoot()) {
           const kx = indoorTrip.pos.x - LA_ORIGIN.x, kz = indoorTrip.pos.z - LA_ORIGIN.z;
-          if (Math.abs(kx - c.c.x) < zebra && Math.abs(kz - c.c.z) < zebra && Math.abs((kx - p.x) * az - (kz - p.z) * ax) < 2.6) hold = true;
+          if (Math.abs(kx - c.c.x) < zebra && Math.abs(kz - c.c.z) < zebra && laDriveInWay((kx - p.x) * az - (kz - p.z) * ax, indoorTrip.path ? (indoorTrip.speed || 0) * (Math.sin(indoorTrip.rotY) * az - Math.cos(indoorTrip.rotY) * ax) : 0, 2.6, 3)) hold = true;
         }
         if (hold && line > -0.5) laDriveLimit(d, v, line, 0, st === 'red' ? 'red light' : st === 'amber' ? 'amber light' : 'crossing');
         const Lt = d.light; Lt.on = true; Lt.s = c.s; Lt.state = st; Lt.red = st !== 'green'; Lt.hold = hold; Lt.line = line;
@@ -273,9 +322,9 @@ function laDrive(W, d, dt) {
       }
       if (W.crowd && W.crowd.people) for (const pp of W.crowd.people) {
         if (pp.fixed || !pp.root.visible) continue;
-        laDrivePerson(d, pp.root.position.x, pp.root.position.z, p, ax, az, pp.root.position.y);
+        laDrivePerson(d, pp.root.position.x, pp.root.position.z, p, ax, az, pp.root.position.y, pp.walking ? Math.sin(pp.yaw) * pp.speed : 0, pp.walking ? Math.cos(pp.yaw) * pp.speed : 0);
       }
-      if (laDriveKeloOnFoot()) laDrivePerson(d, indoorTrip.pos.x - LA_ORIGIN.x, indoorTrip.pos.z - LA_ORIGIN.z, p, ax, az, indoorTrip.pos.y);
+      if (laDriveKeloOnFoot()) laDrivePerson(d, indoorTrip.pos.x - LA_ORIGIN.x, indoorTrip.pos.z - LA_ORIGIN.z, p, ax, az, indoorTrip.pos.y, indoorTrip.path ? Math.sin(indoorTrip.rotY) * (indoorTrip.speed || 0) : 0, indoorTrip.path ? Math.cos(indoorTrip.rotY) * (indoorTrip.speed || 0) : 0);
       let nv;
       if (d.aReq >= K.brake * 0.95) nv = Math.max(0, v - Math.min(d.aReq, K.brakeHard) * dt);
       else if (v < d.vCap) {
@@ -427,21 +476,23 @@ function laCarLightsTick(slots, cars, dark, dt, eye) {
     }
 
 // The background cars: each loop twice round as one route (lapLen: one lap), the cars spread along it
-function laBuildTraffic(W) {
+function* laBuildTraffic(W) {
       const level = typeof graphicsLevel === 'string' ? graphicsLevel : 'balanced';
       const g = new THREE.Group(); g.name = 'la-traffic';
       const cols = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0x16a34a, 0xf59e0b, 0x6b7280, 0x7c3aed, 0x0ea5e9];
       const cars = [], lampKit = laCarLampKit();
       const shadowGeo = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2);
       const shadowMat = new THREE.MeshBasicMaterial({ color: 0x090d16, transparent: true, opacity: 0.34, depthWrite: false });
-      LA_TRAFFIC_LOOPS.forEach((loop, li) => {
+      for (const [li, loop] of LA_TRAFFIC_LOOPS.entries()) {
         const P = loop.pts.map(([x, y]) => laSheet(x, y)), mid = { x: (P[0].x + P[1].x) / 2, z: (P[0].z + P[1].z) / 2 };
         const poly = [mid, P[1], P[2], P[3], P[0], P[1], P[2], P[3], P[0], mid];
         const route = laDriveLane(W, poly, false, false);
         route.lapLen = route.path.len / 2;
         const count = level === 'fast' ? Math.ceil(loop.cars / 2) : loop.cars;
         for (let i = 0; i < count; i++) {
+          yield;   // (a car a step)
           const m = laCarModel(cols[(li * 3 + i) % cols.length]), L = m.userData.len;
+          m.userData.solidMover = true;   // (solid to him while it drives, js/solid.js)
           const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.position.y = 0.04; sh.scale.set(L * 0.55, 1, 1.75); m.add(sh);
           g.add(m);
           const spec = { ...LA_DRIVE, vMax: 18.4 + ((li * 3 + i) % 4) * 1.0 };   // 11.5-13.4 m/s
@@ -451,7 +502,7 @@ function laBuildTraffic(W) {
           laDrivePose(d);
           cars.push(d);
         }
-      });
+      }
       W.group.add(g);
       W.traffic = { cars, crossings: W.streets.crossings, others: [] };
       W.carSpots = laCarSpotPool(cars, LA_CAR_SPOTS[level] !== undefined ? LA_CAR_SPOTS[level] : LA_CAR_SPOTS.balanced);
@@ -462,4 +513,4 @@ function laBuildTraffic(W) {
       });
     }
 
-LA_BUILDERS.push(function laTraffic(W) { laBuildTraffic(W); });
+LA_BUILDERS.push(function* laTraffic(W) { yield* laBuildTraffic(W); });

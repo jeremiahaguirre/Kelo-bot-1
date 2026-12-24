@@ -44,11 +44,11 @@ const PUSH_NOT = /\b(toy|parts|kit|tyre|tire|spare|hand tamper|trash|waste|garba
 const PUSH_NOT_BIN = /\b(toy|parts|kit|spare|cover|liners?|bags?|model)\b/i;
 const PUSH_HOME = { barrow: { x: 17.0, z: -19.4, ry: -Math.PI / 2 }, compactor: { x: 16.5, z: -16.1, ry: -Math.PI / 2 }, roller: { x: 16.6, z: -8.2, ry: Math.PI },
   striper: { x: 16.6, z: -22.4, ry: -Math.PI / 2 }, sprayer: { x: 16.6, z: -25.2, ry: -Math.PI / 2 },
-  bin: { x: 11.0, z: -25.0, ry: 0 }, handtruck: { x: 12.6, z: -25.0, ry: 0 }, cylindercart: { x: 19.6, z: -14.0, ry: 0 },
+  bin: { x: 11.0, z: -25.0, ry: 0 }, handtruck: { x: 12.6, z: -25.0, ry: 0 }, cylindercart: { x: 22.6, z: -20.8, ry: 0 },
   pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (beside the lane behind the Storehouse, with js/heavygoods.js HEAVY_HOME)
 // (side by side on the pavement east of the Post Office, the lake at z 8.6 and x 29; the barrow on the promenade)
 const PUSH_POST = { barrow: { x: 21.4, z: 7.5, ry: Math.PI / 2 }, striper: { x: 24.4, z: 4.6, ry: 0 }, compactor: { x: 25.55, z: 4.9, ry: 0 }, roller: { x: 26.85, z: 4.0, ry: 0 }, sprayer: { x: 28.25, z: 4.4, ry: 0 },
-  bin: { x: 22.9, z: 4.6, ry: 0 }, handtruck: { x: 18.4, z: 3.4, ry: 0 }, cylindercart: { x: 19.6, z: -14.0, ry: 0 }, pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (the pallet truck is his from the start and never waits there)
+  bin: { x: 22.9, z: 4.6, ry: 0 }, handtruck: { x: 18.4, z: 3.4, ry: 0 }, cylindercart: { x: 22.6, z: -20.8, ry: 0 }, pallettruck: { x: -3.4, z: -42.5, ry: Math.PI } };   // (the pallet truck is his from the start and never waits there)
 const PUSH_TIP = 0.75;                      // the barrow emptied: its handles up at 43 degrees
 const PUSH_HEAP = { gravel: 0x8d8a84, asphalt: 0x232326, soil: 0x5a4330 };
 
@@ -99,7 +99,8 @@ async function pushStraight(d) {
       const x = p.x + Math.sin(h) * d, z = p.z + Math.cos(h) * d;
       m.heading = h;
       state.targetPos = { x, z };
-      pushRoute = { x, z, held, signature: obstacleSignature(), i: 0, s: 0, v: 0, w: 0, pieces: [{ x: p.x, z: p.z, h, d }], end: { x, z, h } };
+      pushRouteFace = { x, z, ry: h };   // (planned anew on the way: still facing so)
+      pushRoute = { x, z, held, signature: obstacleSignature(), i: 0, s: 0, v: 0, w: 0, pieces: [{ x: p.x, z: p.z, h, d }], end: { x, z, h }, fixed: true };
       return choreGo(x, z, 0.06, 20000);
     }
 // Stand it up on its foot (or tip it back onto its wheels), stepping with it so that its wheels stay about where they are
@@ -249,7 +250,7 @@ async function pushToolTake(key) {
         if (!got) { choreLetGo(); pushObstacle(M, true); }
       }
       if (!got) return false;
-      M.ease = { ax: M.ax, az: M.az, ry: M.ry, th: M.th, t0: performance.now() };
+      M.ease = { ax: M.ax, az: M.az, ry: M.ry, th: M.th, ran: keloClock() };
       M.held = true; M.working = false; M.pull = M.tool.hold; M.lastT = 0;
       pushHeld = M;
       pushState()[key] = { at: 'yard', ...pushSpotOf(M) };
@@ -272,7 +273,7 @@ function pushToolLetGo(at = 'yard') {
       if (!M) return;
       pushHeld = null;
       M.held = false; M.working = false; M.ease = null; M.tip = null; M.up = M.upWant = 1;
-      M.settle = { th: M.th, t0: performance.now() };
+      M.settle = { th: M.th, ran: keloClock() };
       if (keloReach.fn) choreLetGo();
       state.ridingSpeed = 1;
       pushState()[M.key] = { at, ...pushSpotOf(M) };
@@ -284,7 +285,7 @@ async function pushTip(left = 0) {
       const M = pushHeld;
       if (!M || M.key !== 'barrow') return false;
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
-      M.tip = { t0: performance.now() };
+      M.tip = { ran: keloClock() };
       await sleep(900);
       M.heapWant = left;
       const cargo = left <= 0 ? M.cargo : null;
@@ -295,9 +296,9 @@ async function pushTip(left = 0) {
         scene.attach(cargo);
         const box = new THREE.Box3().setFromObject(cargo), from = cargo.position.clone(), q0 = cargo.quaternion.clone();
         const x = M.ax + Math.sin(M.ry) * 1.3, z = M.az + Math.cos(M.ry) * 1.3, low = box.isEmpty() ? 0 : cargo.position.y - box.min.y;
-        const to = new THREE.Vector3(x, pushGround(x, z) + low * 0.9, z), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, M.ry, 0)), t0 = performance.now();
+        const to = new THREE.Vector3(x, pushGround(x, z) + low * 0.9, z), q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, M.ry, 0)), ran = keloClock();
         for (let k = 0; k < 1;) {
-          k = Math.min(1, (performance.now() - t0) / 450);
+          k = Math.min(1, ran() / 450);
           cargo.position.lerpVectors(from, to, k); cargo.position.y = from.y + (to.y - from.y) * k * k;
           cargo.quaternion.copy(q0).slerp(q1, k);
           await sleep(16);
@@ -330,7 +331,7 @@ function pushFollow(M) {
       if (M.up !== M.upWant) M.up = M.upWant > M.up ? Math.min(1, M.up + dt / 1.1) : Math.max(0, M.up - dt / 1.1);
       let want = pushCarryTilt(M, M.ax, M.az, y), rate = 7;
       if (M.tip) {
-        const t = (now - M.tip.t0) / 1000, k = t < 1.1 ? smoothstep(t / 1.1) : t < 1.5 ? 1 : 1 - smoothstep((t - 1.5) / 0.9);
+        const t = M.tip.ran() / 1000, k = t < 1.1 ? smoothstep(t / 1.1) : t < 1.5 ? 1 : 1 - smoothstep((t - 1.5) / 0.9);
         want += (PUSH_TIP - want) * k; rate = 20;
         if (t > 2.4) M.tip = null;
       }
@@ -344,9 +345,9 @@ function pushFollow(M) {
       let ax = keloGroup.position.x + Math.sin(y) * d, az = keloGroup.position.z + Math.cos(y) * d, ry = y;
       const E = M.ease;
       if (E) {
-        const e = smoothstep(Math.min(1, (now - E.t0) / 600));
+        const e = smoothstep(Math.min(1, E.ran() / 600));
         ax = E.ax + (ax - E.ax) * e; az = E.az + (az - E.az) * e; ry = E.ry + Math.atan2(Math.sin(y - E.ry), Math.cos(y - E.ry)) * e;
-        if (now - E.t0 >= 600) M.ease = null;
+        if (e >= 1) M.ease = null;
       }
       pushSet(M, ax, az, ry, th);
       if (M.model) M.model.position.y = -T.axle[0] + (M.working ? (Math.sin(now * 0.31) * 0.5 + 0.5) * T.shake : 0);
@@ -357,7 +358,7 @@ function pushFrame() {
         const M = pushTools[k];
         if (M.held) pushFollow(M);
         else if (M.settle) {
-          const e = Math.min(1, (performance.now() - M.settle.t0) / 350);
+          const e = Math.min(1, M.settle.ran() / 350);
           pushSet(M, M.ax, M.az, M.ry, M.settle.th + (pushRestTilt(M, M.ax, M.az, M.ry) - M.settle.th) * smoothstep(e));
           if (M.model) M.model.position.y = -M.tool.axle[0];
           if (e >= 1) M.settle = null;

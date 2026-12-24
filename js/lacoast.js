@@ -7,6 +7,7 @@
 // Skate Rental. Made-up names only.
 
 const LA_PIER_Y = 1.0;               // the pier's deck height
+const LA_WHEEL_STEP = 0.095;         // the wheel's loading platform above it
 
 // --- The beach -----------------------------------------------------------------------------------------
 // A spot on the beach at sheet row py, a fraction f of the way from the top of the sand (f 0) to the waterline
@@ -420,7 +421,6 @@ function* laBuildPier(W) {
         laBox(gd, 2.6, 0.12, 2.0, col, 0, -hang + 0.06, 0);
         // (open on the +z side: that is where he steps in)
         laBox(gd, 2.6, 1.3, 0.1, col, 0, -hang + 0.71, -0.95);
-        laBox(gd, 2.6, 0.1, 0.1, col, 0, -hang + 1.35, 0.95);
         [-1, 1].forEach(sd => laBox(gd, 0.1, 1.3, 2.0, col, sd * 1.25, -hang + 0.71, 0));
         laBox(gd, 2.8, 0.14, 2.2, col, 0, -0.4, 0);
         laBox(gd, 2.2, 0.1, 0.6, M.white, 0, -hang + 0.12 + 0.55, -0.65);
@@ -430,9 +430,18 @@ function* laBuildPier(W) {
       }
       // the loading platform
       laBox(g, 6.0, 0.15, 4.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
+      // (and the floor he walks on there, js/kelo-ik.js: without it his feet went to the deck below, through the platform)
+      laBox(PF, 6.0, 0.1, 4.4, M.proxy, wc.x, Y + LA_WHEEL_STEP - 0.05, wc.z, { shadow: false });
       const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
-      W.wheel = { group: wheel, gondolas, R, hubY, c: wc, angle: 0, phase: 'turn', t: 0, step: Math.PI * 2 / 16, rider: null, hang, base: 0 };
+      // the bar across each opening, on a hinge at its left post: all sixteen in one drawing, put in place every frame (laWheelBars)
+      const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.1).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 16);
+      bars.name = 'la-wheel-bars'; bars.userData.laKeep = true; bars.castShadow = true;
+      bars.boundingSphere = new THREE.Sphere(new THREE.Vector3(wc.x, hubY - hang / 2, wc.z), R + hang + 4);   // (all round the wheel, wherever they are: seen only when the wheel is)
+      gondolas.forEach((gd, i) => bars.setColorAt(i, new THREE.Color(gCols[i % 4])));
+      g.add(bars);
+      gondolas.forEach(gd => { gd.userData.solidWith = [bars]; });   // (js/solid.js: his while he gets in and out; it swings faster than the index looks round)
+      W.wheel = { bars, barOpen: gondolas.map(() => 0), group: wheel, gondolas, R, hubY, c: wc, angle: 0, phase: 'turn', t: 0, step: Math.PI * 2 / 16, rider: null, hang, base: 0 };
       W.ticks.push(laWheelTick);
       // The roller coaster round the square: a looping track on white supports, a little train on it
       const cp = [];
@@ -478,22 +487,28 @@ function* laBuildPier(W) {
       const stGrp = new THREE.Group();
       stGrp.position.set(stDeck.x, Y, stDeck.z);
       stGrp.rotation.y = stYaw;
-      const stH = stationY - Y;
+      const stH = stationY - Y, zs = Math.sign(-stTan.z * stSide.x + stTan.x * stSide.z) || 1;   // (+Z may point at the track: the rail stood between the deck and the train, the gate on the far side, and he went through the rail)
       laBox(stGrp, 5.2, 0.25, 2.8, deck, 0, stH - 0.125, 0);
       [[-2.2, -1.1], [2.2, -1.1], [-2.2, 1.1], [2.2, 1.1]].forEach(([px, pz]) => laBox(stGrp, 0.24, stH, 0.24, M.white, px, stH / 2, pz));
       // Back & end safety rails + boarding gate on the track side (-Z in stGrp)
-      laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32);
-      [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32, { shadow: false }));
+      laBox(stGrp, 5.2, 0.08, 0.08, M.white, 0, stH + 1.0, 1.32 * zs);
+      [-2.5, -1.2, 0, 1.2, 2.5].forEach(px => laBox(stGrp, 0.08, 1.0, 0.08, M.white, px, stH + 0.5, 1.32 * zs, { shadow: false }));
       laBox(stGrp, 0.08, 0.08, 2.6, M.white, -2.5, stH + 1.0, 0);
-      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25));
-      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25);
+      [-1.4, 1.4].forEach(px => laBox(stGrp, 0.16, 2.4, 0.16, M.white, px, stH + 1.2, -1.25 * zs));
+      laBox(stGrp, 3.0, 0.24, 0.18, M.canopy, 0, stH + 2.4, -1.25 * zs);
       const cSign = laPolSignNight(W, 'COASTER', 2.8, 0.65, { bg: '#991b1b', fg: '#fde68a', on: 1.6, day: 0.25, family: 'Arial Black, Arial, sans-serif' });
-      cSign.position.set(0, stH + 2.4, -1.14);
+      cSign.position.set(0, stH + 2.4, -1.14 * zs);
+      if (zs < 0) cSign.rotation.y = Math.PI;
       stGrp.add(cSign);
-      // Ramp along +X from platform edge (x = 2.6) down to pier deck (x = 9.1)
-      const rampRun = 6.5, rampHyp = Math.hypot(rampRun, stH), rampPitch = -Math.atan2(stH, rampRun);
-      laBox(stGrp, rampHyp, 0.2, 2.2, deck, 2.6 + rampRun / 2, stH / 2 - 0.1, 0, { rz: rampPitch });
-      [-1.0, 1.0].forEach(pz => laBox(stGrp, 0.1, 1.0, 0.1, M.white, 2.6 + rampRun, 0.5, pz));
+      // A stair along +X from the platform's edge (x = 2.6) down to the pier's deck (x = 9.1): 13 rises of 17 cm, treads 34 cm deep. (It was
+      // a ramp, 28 degrees steep, nearly seven times what a ramp may be: his shins went into it)
+      const stRise = stH / 13, stRun = 6.5 / 12, stPitch = -Math.atan2(stH, 6.5), stHyp = Math.hypot(6.5, stH), stMid = 2.6 + 6.5 / 2, railH = laM(0.9);
+      for (let i = 1; i <= 12; i++) laBox(stGrp, stRun + 0.03, 0.09, 2.2, deck, 9.1 - (i - 0.5) * stRun, i * stRise - 0.045, 0);
+      [-1.06, 1.06].forEach(pz => {
+        laBox(stGrp, stHyp, 0.42, 0.1, M.white, stMid, stH / 2 - 0.12, pz, { rz: stPitch });                          // the string the treads are let into
+        laBox(stGrp, stHyp, 0.08, 0.08, M.white, stMid, stH / 2 + stRise / 2 + railH, pz, { rz: stPitch });               // the handrail, 0.9 m over the treads
+        [0.2, 3.2, 6.3].forEach(d => laBox(stGrp, 0.08, railH + 0.2, 0.08, M.white, 2.6 + d, stH * (1 - d / 6.5) + stRise / 2 + railH / 2 - 0.1, pz, { shadow: false }));
+      });
       g.add(stGrp);
       const coasterLen = curve.getLength();
       // the track's highest point: the train's speed anywhere is what it gains falling from there (the lift
@@ -570,6 +585,7 @@ function* laBuildPier(W) {
       // The carousel near the pier's land end: a striped canopy over horses that rise and fall as it turns
       const cc = RP.cc;
       laCyl(g, 7.2, 7.2, 0.4, new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }), cc.x, Y + 0.2, cc.z, 24);
+      laCyl(PF, 7.2, 7.2, 0.4, M.proxy, cc.x, Y + 0.2, cc.z, 24);   // (what he walks on there: he waded through it, his feet on the deck)
       // (L-102's historic carousel at the land end: an octagonal pavilion, eight posts, an octagonal roof with a dome
       // and lantern on top)
       const roofMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 }), domeMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4, metalness: 0.3 });
@@ -593,7 +609,7 @@ function* laBuildPier(W) {
       for (let i = 0; i < 10; i++) {
         const a = i / 10 * Math.PI * 2, h = new THREE.Group();
         h.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4); h.rotation.y = -a;
-        laCyl(h, 0.06, 0.06, 6.8, rail, 0, 3.4, 0, 6);
+        laCyl(h, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);   // (through the horse just ahead of its rider, who holds on to it: not through him)
         const body = new THREE.Group(); body.position.y = 1.8;
         laBox(body, 0.65, 0.8, 2.0, horseMat[i % 3], 0, 0, 0); laBox(body, 0.45, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.38, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
         [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.21, -0.78, b * 0.75));
@@ -689,11 +705,27 @@ function laWheelTick(t, dt) {
         const a = wh.angle + i * wh.step - Math.PI / 2;
         gd.position.set(wh.c.x + Math.cos(a) * wh.R, wh.hubY + Math.sin(a) * wh.R, wh.c.z);
       });
+      laWheelBars(wh);
       // a rider sits in his gondola
       if (wh.rider) {
         const gd = wh.gondolas[wh.rider.i];
         laPierSetHim(gd.position.x, gd.position.z - 0.65, gd.position.y - wh.hang + 0.12 + 0.55 + 0.05 - (KELO_LEG_Y - KELO_THIGH_R));
       }
+    }
+// How far the bar swings (0.9: his hand stays on it all the way) and where he stands meanwhile, from the gondola's middle: outside its swing
+const LA_WHEEL_SWING = 0.9, LA_WHEEL_STAND = { x: 1.4, z: 2.1 };
+const laWheelBarM = new THREE.Matrix4(), laWheelBarT = new THREE.Matrix4();
+function laWheelBars(wh) {
+      wh.gondolas.forEach((gd, i) => { laWheelBarM.makeTranslation(gd.position.x - 1.3, gd.position.y - wh.hang + 1.35, gd.position.z + 0.95).multiply(laWheelBarT.makeRotationY(-wh.barOpen[i] * LA_WHEEL_SWING)); wh.bars.setMatrixAt(i, laWheelBarM); });
+      wh.bars.instanceMatrix.needsUpdate = true;
+    }
+// He swings the bar of gondola i open or shut, his right hand on its free end (where he can reach it)
+async function laWheelBar(wh, i, open) {
+      const a0 = wh.barOpen[i], a1 = open ? 1 : 0, end = new THREE.Vector3(), gd = wh.gondolas[i];
+      const reach = () => { const t = wh.barOpen[i] * LA_WHEEL_SWING, h = 2.5, q = laPierPt({ x: gd.position.x - 1.3 + Math.cos(t) * h, z: gd.position.z + 0.95 + Math.sin(t) * h, y: gd.position.y - wh.hang + 1.4 }); end.set(q.x + LA_ORIGIN.x, q.y, q.z + LA_ORIGIN.z); return { l: null, r: Math.hypot(end.x - indoorTrip.pos.x, end.z - indoorTrip.pos.z) < 1.5 ? end : null }; };
+      if (typeof setKeloReach === 'function') setKeloReach(reach);
+      await laTween(800, k => { wh.barOpen[i] = a0 + (a1 - a0) * k * k * (3 - 2 * k); });
+      if (typeof clearKeloReach === 'function') clearKeloReach(reach);
     }
 // Which gondola is at the bottom (to board)
 function laWheelBottom(wh) {
@@ -719,8 +751,14 @@ async function laRideWheel(W) {
       for (let i = 0; i < 200 && wh.phase !== 'pause'; i++) await laWait(100);
       wh.hold = true;
       const gi = laWheelBottom(wh), gd = wh.gondolas[gi];
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.2), P(gd.position.x, gd.position.z - 0.3, Y + 0.12)], 1.2);
+      // up to it; he swings the bar open past him, steps in and pulls it shut
+      await laWalkLocal([P(gd.position.x + LA_WHEEL_STAND.x, gd.position.z + LA_WHEEL_STAND.z, Y + LA_WHEEL_STEP)], 1.2);
+      laFacePier(Math.PI);
+      indoorTrip.into = gd;
+      await laWheelBar(wh, gi, true);
+      await laWalkLocal([P(gd.position.x, gd.position.z - 0.02, Y + 0.12)], 1.2);
       laFacePier(0);
+      await laWheelBar(wh, gi, false);
       await laWait(300);
       indoorTrip.pose = () => keloAction('sit');
       wh.rider = { i: gi };
@@ -738,7 +776,11 @@ async function laRideWheel(W) {
       const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, y0 = indoorTrip.pos.y, out = laPierPt({ x: gd.position.x, z: gd.position.z - 0.3, y: Y + 0.12 }); out.x += LA_ORIGIN.x; out.z += LA_ORIGIN.z;
       await laTween(900, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (out.x - x0) * e; indoorTrip.pos.z = z0 + (out.z - z0) * e; indoorTrip.pos.y = y0 + (out.y - y0) * e + Math.sin(k * Math.PI) * 0.12; });
       await laWait(600);
-      await laWalkLocal([P(gd.position.x, gd.position.z + 2.4)], 1.2);
+      await laWheelBar(wh, gi, true);
+      await laWalkLocal([P(gd.position.x + LA_WHEEL_STAND.x, gd.position.z + LA_WHEEL_STAND.z, Y + LA_WHEEL_STEP)], 1.2);
+      laFacePier(Math.PI);
+      await laWheelBar(wh, gi, false);
+      indoorTrip.into = null;
       wh.hold = false;
       state.speechBubble = 'That was amazing.';
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: 'In LA', location: 'the pier, Los Angeles', mood: '🎡 On the wheel', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
@@ -768,6 +810,7 @@ async function laRideCoaster(W) {
         // step over into the front car and sit down, then off it goes
         C.boardK = 0;
         C.rider = true;
+        indoorTrip.into = C.cars[0].isObject3D ? C.cars[0] : C.cars[0].g || C.cars[0].group;
         await laTween(900, k => { C.boardK = k; });
         indoorTrip.pose = () => keloAction('sit');
         C.hold = false;
@@ -786,7 +829,7 @@ async function laRideCoaster(W) {
         // stand up and step back out on to the station deck
         indoorTrip.pose = null;
         await laTween(900, k => { C.boardK = 1 - k; });
-        C.rider = false;
+        C.rider = false; indoorTrip.into = null;
         C.boardK = 1;
         await laWait(800);
         C.hold = false;
@@ -801,7 +844,7 @@ async function laRideCoaster(W) {
         });
         await laWalkPier([C.stationRampTop, C.stationFoot]);
       } finally {
-        C.rider = false;
+        C.rider = false; indoorTrip.into = null;
         C.boardK = 1;
         C.hold = false;
         C.wantStop = false;
@@ -836,17 +879,19 @@ async function laRideCarousel(W) {
       if (!cr || !walletCanAfford(4)) return;
       if (!await laGoTo('carousel', W)) return;
       try {
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }]);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }]);   // (before its round platform, 7.2 out and 0.4 high)
         laFacePier(Math.PI);
         state.speechBubble = 'One ride on the carousel, please!';
         if (!walletSpend(4, 'Carousel ride (pier)', 'la-fun')) {
-          await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }]);
+          await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.8, y: cr.Y }]);
           return;
         }
         // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.5, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.6, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 7.0, y: cr.Y + 0.4 }], 1.2);
+        indoorTrip.into = cr.spin;
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
         await laTween(800, k => { cr.mountK = k; });
@@ -862,7 +907,8 @@ async function laRideCarousel(W) {
         await laTween(800, k => { cr.mountK = 1 - k; });
         cr.rider = null;
         cr.mountK = 1;
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.8, y: cr.Y }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.0, y: cr.Y + 0.4 }, { x: cr.c.x, z: cr.c.z + 7.6, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 9.3, y: cr.Y }], 1.2);
+        indoorTrip.into = null;
         cr.hold = false;
         await laWait(600);
         state.happiness = Math.min(100, (state.happiness || 0) + 6);
@@ -870,9 +916,9 @@ async function laRideCarousel(W) {
         else state.calmLevel = 8;
         state.speechBubble = 'That was lovely.';
         const pz = W.pier ? W.pier.walk.b.z - 2.6 : cr.c.z + 15.8;
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 8.0, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
-        cr.rider = null;
+        cr.rider = null; indoorTrip.into = null;
         cr.mountK = 1;
         cr.hold = false;
         cr.wantStop = false;
@@ -1046,22 +1092,21 @@ async function laSnack(W) {
       if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
-      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.2, z: tb.z }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 1.45, z: tb.z + 0.85 }]);
+      // (on and off the chair from beside it: from behind he went through its back)
+      const stood = { ...indoorTrip.pos };
       laFace(Math.PI / 2);
-      indoorTrip.pos.x = tb.x - 1.4 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
-      await laWait(2000);
+      await laTakeSeat({ x: tb.x - 1.4 + LA_ORIGIN.x, y: LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + LA_ORIGIN.z });
+      await laWait(700);
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       laEatTreat({ fill: 18 });
       state.speechBubble = `Mmm, ${st.food} by the ocean.`;
       await laWait(4000);
       if (typeof laJobFill === 'function') await laJobFill('la.stall.meal', t0, async k => { state.speechBubble = ['Mm.', 'A bite, a look at the sea.', 'Good stuff.'][k % 4]; await laWait(4000 + Math.random() * 4000); });
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = tb.x - 2.2 + LA_ORIGIN.x; indoorTrip.pos.y = LA_CURB;
-      await laWait(1200);
+      await laLeaveSeat(stood);
       // (out between the table columns to the stalls' row, then along it: never across the chairs)
       const fd = W.places.foodStalls.door;
-      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.8 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
     }
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
@@ -1137,11 +1182,12 @@ async function laPierTackle(W) {
     }
 
 // --- The four beach shops (A-106, I-101): a row facing the beach, fronts on the promenade plaza ----------------
-function laBuildBeachShops(W) {
+function* laBuildBeachShops(W) {
       const M = laMaterials(), Wd = 22.0, D = 28.0, fx = laSheet(425, 0).x;
       const zStart = laSheet(0, 905).z;
       const shops = [laBeachSurf, laBeachIceCream, laBeachGear, laBeachBikes];
-      shops.forEach((fn, i) => {
+      for (const [i, fn] of shops.entries()) {
+        yield;
         const z = zStart + Wd / 2 + i * (Wd + 0.6);
         try {
           const shop = fn(W, fx, z, Wd, D);
@@ -1151,7 +1197,8 @@ function laBuildBeachShops(W) {
           laPlace(W, shop.id, shop.name, { x: door.x, z: door.z, y: LA_CURB });
           if (shop.catalog && shop.catalog.length && !shop.custom) laShopActivity(shop.id, 1);
         } catch (e) { console.warn('LA beach shop', i, e); }
-      });
+      }
+      yield;
       // the plaza in front (concrete promenade) with palms in planters and string lights
       const g = new THREE.Group(), x0 = laSheet(345, 0).x, z1 = zStart + 4 * (Wd + 0.6);
       laBox(g, fx - x0, LA_CURB, z1 - zStart + 4, laFloor('concrete', { color: 0xc2bcb0 }, fx, z1), (x0 + fx) / 2, LA_CURB / 2, (zStart + z1) / 2, { shadow: false });
@@ -1713,13 +1760,17 @@ async function laRentBike(W) {
       if (bike.parent !== scene) scene.attach(bike);
       const bf = laBikeForward(bike) || fwd, mid = new THREE.Box3().setFromObject(bike).getCenter(new THREE.Vector3());
       const seat = mid.addScaledVector(bf, -0.25 * U);
-      await laWalkLocal([{ x: seat.x - LA_ORIGIN.x, z: seat.z - LA_ORIGIN.z, y: LA_CURB }]);
+      // (beside the saddle, on his own side of the bike, while he sets its height; then a leg over)
+      const nx = bf.z, nz = -bf.x, sd = (keloGroup.position.x - seat.x) * nx + (keloGroup.position.z - seat.z) * nz < 0 ? -1 : 1;
+      await laWalkLocal([{ x: seat.x + nx * sd * 0.62 - LA_ORIGIN.x, z: seat.z + nz * sd * 0.62 - LA_ORIGIN.z, y: LA_CURB }]);
       laFace(Math.atan2(bf.x, bf.z));
       // (he has turned all the way before he takes it: it rides with him as it is when he gets on)
       for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       // the saddle down to his height first (the rack's bikes are set for a bigger rider), then up onto it, hands to
       // the grips, feet to the pedals (laCruisePose, every frame)
       await laCruiseAdjust(bike, LA_CRUISE.fit);
+      indoorTrip.into = bike;
+      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z - z0) * e; }); }
       indoorTrip.pose = () => {};
       laCruiseMount(bike);
       await laWait(LA_CRUISE.mountS * 1000 + 100);
@@ -1743,6 +1794,9 @@ async function laRentBike(W) {
         laCruise.spin = null;
         scene.attach(bike);
       }
+      // (a leg back over it: he stands beside it on the side he got on from)
+      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, f = keloGroup.rotation.y, ox = Math.cos(f) * sd * 0.62, oz = -Math.sin(f) * sd * 0.62; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + ox * e; indoorTrip.pos.z = z0 + oz * e; }); }
+      indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)
       await laCruiseAdjust(bike, LA_CRUISE.postAt);
@@ -2025,7 +2079,7 @@ function laCoastNav(W) {
 function laPierPlaces(W, nav) {
       const { pz, Q, wc, cc, cs } = nav;
       laPlace(W, 'wheel', 'the Ferris wheel', Q(wc.x + 5.5, wc.z + 4.5));
-      laPlace(W, 'carousel', 'the carousel', Q(cc.x, cc.z + 8.0));
+      laPlace(W, 'carousel', 'the carousel', Q(cc.x, cc.z + 9.8));
       if (cs) laPlace(W, 'coaster', 'the roller coaster', laPierPt(cs));
       if (W.pier.obs) {
         const OB = W.pier.obs;
@@ -2041,7 +2095,7 @@ LA_BUILDERS.push(function* laCoast(W) {
       yield;
       laBuildAmusements(W);
       yield;
-      laBuildBeachShops(W);
+      yield* laBuildBeachShops(W);
       yield;
       // the promenade, the pier and the beach walk on the walking network (laCoastNav)
       const { pz, Q, wc, cc, cs } = laCoastNav(W);

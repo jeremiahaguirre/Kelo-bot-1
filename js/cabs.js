@@ -393,7 +393,8 @@ function cabFrame(now) {
         if (!m || !m.parent) continue;
         const riding = state.riding === v.id;
         const near = riding || camera.position.distanceToSquared(m.position) < CAB_NEAR * CAB_NEAR;
-        if (m.userData.cab === undefined) { if (!near) continue; cabBuild(m, v); }
+        // (built as he walks up to it, not in the frame he gets in: that one has enough to do)
+        if (m.userData.cab === undefined) { if (!near && !(keloGroup && keloGroup.position.distanceToSquared(m.position) < CAB_NEAR * CAB_NEAR)) continue; cabBuild(m, v); if (!riding) return; }
         const cab = m.userData.cab;
         if (!cab) continue;
         // (a Blender cab has its own wheel, levers, pedals and dash: the code-made ones, and js/cabdetail.js's,
@@ -539,18 +540,40 @@ function cabRiding() {
       return m && m.userData.cab ? m.userData.cab : null;
     }
 
-// His hands: the drive clip holds the wheel (js/kelo-clips.js); a control in use takes that hand
+// His hands: the drive clip holds the wheel (js/kelo-clips.js); a control in use takes that hand. It goes over to it, and
+// back, in CAB_HAND_MS: set there at once, it went 32 cm in a frame (the low-loader's lever, live, BUG-195)
+const CAB_HAND_MS = 450;
+// A hand's way between the two, kept with the cab: h.k 0 on the wheel, 1 on the control; h.at the control's place in the
+// vehicle's own frame (he lets go of it there). Sets `out`, or gives null when there is neither
+function cabHandWay(h, wheel, control, mesh, dt, out) {
+      if (control) h.at = mesh.worldToLocal((h.at || new THREE.Vector3()).copy(control));
+      // (just in the seat, or no wheel to come from: there already)
+      if (h.k === undefined || !wheel || !h.at) h.k = control ? 1 : 0;
+      else h.k = Math.max(0, Math.min(1, h.k + (control ? dt : -dt) / CAB_HAND_MS));
+      if (h.k === 0) return wheel ? out.copy(wheel) : null;
+      const e = h.k * h.k * (3 - 2 * h.k);
+      mesh.localToWorld(out.copy(h.at));
+      return wheel ? out.lerp(wheel, 1 - e) : control ? out : null;
+    }
 if (typeof keloClipRideReach === 'function') {
   const cabBaseRideReach = keloClipRideReach;
-  const cabReachOut = { l: null, r: null };
+  const cabReachOut = { l: null, r: null, ol: null, or: null }, cabReachAt = { l: new THREE.Vector3(), r: new THREE.Vector3() };
   keloClipRideReach = function () {
       const base = cabBaseRideReach();
       const cab = cabRiding();
-      if (!cab || !cab.hand || (!cab.hand.l && !cab.hand.r)) return base;
-      const cur = keloClip.cur;
-      if (!cur || cur.A.name !== 'drive' || cur.phase !== 'loop') return base;
-      cabReachOut.l = cab.hand.l || (base && base.l) || null;
-      cabReachOut.r = cab.hand.r || (base && base.r) || null;
-      return cabReachOut;
+      if (!cab || !cab.hand) return base;
+      const cur = keloClip.cur, mesh = vehicleMeshes[state.riding];
+      if (!cur || cur.A.name !== 'drive' || cur.phase !== 'loop') { cab.handWay = null; return base; }
+      if (!cab.handWay && !cab.hand.l && !cab.hand.r) return base;
+      const W = cab.handWay || (cab.handWay = { l: { k: 0 }, r: { k: 0 }, step: null }), step = typeof keloSim !== 'undefined' ? keloSim.step : 0;
+      // (once a frame, however often it is asked for: by the steps the game ran)
+      const dt = W.step === null ? 0 : Math.min(100, (step - W.step) * KELO_SIM_H * 1000);
+      W.step = step;
+      for (const s of ['l', 'r']) {
+        const w = base && base[s], q = cabHandWay(W[s], w, cab.hand[s], mesh, dt, cabReachAt[s]);
+        cabReachOut[s] = q; cabReachOut['o' + s] = q && W[s].k === 0 ? base['o' + s] || null : null;
+      }
+      if (!cab.hand.l && !cab.hand.r && W.l.k === 0 && W.r.k === 0) cab.handWay = null;
+      return cabReachOut.l || cabReachOut.r ? cabReachOut : null;
     };
 }

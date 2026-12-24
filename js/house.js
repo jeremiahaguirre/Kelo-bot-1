@@ -209,6 +209,7 @@ function buildKeloHouse3D() {
       const leaves = [-1, 1].map(side => {
         const leaf = new THREE.Group();
         leaf.userData.side = side;
+        leaf.userData.solidDoor = true;
         box(leafW - 0.02, 0.14, 0.07, doorMat, 0, 0.07, 0, leaf);
         box(leafW - 0.02, 0.1, 0.07, doorMat, 0, doorH - 0.09, 0, leaf);
         box(0.08, doorH - 0.04, 0.07, doorMat, -side * (leafW / 2 - 0.04), (doorH - 0.04) / 2, 0, leaf);
@@ -221,18 +222,21 @@ function buildKeloHouse3D() {
         house.add(leaf);
         return leaf;
       });
-      // Open while he is close by (and not asleep), eased each time the door is drawn
+      HOUSE.doorLeaf = leaves[0];   // (what hangs on the door goes with it: js/longterm-world.js)
+      // Open while he is close by (and not asleep), eased every frame
       // (by the real time since it was last drawn, so it swings at the same pace at any frame rate and
       // however many passes draw it in one frame)
       let doorOpen = 0, doorLastMs = null;
-      leaves[0].children[0].onBeforeRender = () => {
+      const doorFrame1 = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && state.currentLocKey !== 'bed';
+        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
         const now = performance.now(), dt = doorLastMs === null ? 1 / 60 : Math.min(0.1, (now - doorLastMs) / 1000);
         doorLastMs = now;
-        doorOpen += ((near ? 1 : 0) - doorOpen) * (1 - Math.exp(-5 * dt));
+        doorOpen = doorEase(doorOpen, near ? 1 : 0, 5 * dt);
         leaves.forEach(l => { l.position.x = l.userData.side * (leafW / 2 + doorOpen * (leafW - 0.06)); });
       };
+      // (every frame, not only when the camera has the door in view: it is solid to him while it is shut, js/solid.js)
+      if (typeof keloEveryFrame === 'function') keloEveryFrame(doorFrame1);
 
       // --- Modern two-tier cantilevered flat roof with cedar soffit, charcoal fascia, and frosted skylight
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.45, transparent: true, opacity: state.roofCutaway ? 0.16 : 0.96, side: THREE.DoubleSide });
@@ -381,6 +385,9 @@ function buildKeloHouse3D() {
       const bedPillow = cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
       // It all gives under him (js/softrest.js)
       if (typeof softRestPlace === 'function') softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6);
+      // where his hips are as he lies, sits on its edge and gets up beside it (js/kelo-clips.js keloBedPose)
+      HOUSE.bedLie = { x: HOUSE.x + bedX, edge: HOUSE.x + bedX + bedW / 2 - 0.03, y: floorY + 0.84, sit: floorY + 0.79, floor: floorY, hipZ: TOWN_LOCATIONS.bed.z - KELO_LEG_Y };
+      HOUSE.bedSide = { x: HOUSE.x + bedX + bedW / 2 + 0.42, z: HOUSE.z + bedFoot - 1.5 };   // where he stands before he gets in: beside it, so far up that his legs swing in clear of the footboard (js/scene.js walkGoalFor)
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);
       const headRail = mesh(new THREE.CylinderGeometry(0.08, 0.08, bedW + 0.24, 12), lightWood, bedX, floorY + 1.32, bedHead - 0.02);
@@ -540,7 +547,8 @@ function buildKeloHouse3D() {
       const seats = [-1, 1].map(s => cushion(cW / 2 - 0.26, 0.14, 0.7, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.6, cZ + 0.08, seat));
       [-1, 1].forEach(s => cushion(cW / 2 - 0.3, 0.5, 0.14, cushionMat, cX + s * (cW / 4 - 0.06), floorY + 0.9, cZ - 0.2, { round: [0.1, 0.1, 0.07], rumple: 0.008 }));
       // He sits on the near cushion's middle (js/scene.js); it gives under him, and the frame's padding under it a little
-      HOUSE.sofaSeat = { x: HOUSE.x + cX + (cW / 4 - 0.06), z: HOUSE.z + cZ + 0.2, h: floorY + 0.67 - 0.05 };
+      HOUSE.sofaSeat = { x: HOUSE.x + cX + (cW / 4 - 0.06), z: HOUSE.z + cZ + 0.28, h: floorY + 0.67 - 0.05 };
+      HOUSE.sofaSide = { x: HOUSE.sofaSeat.x, z: HOUSE.z + cZ + 1.15 };   // straight before it, between it and the low table: where he stands before he sits down (js/scene.js walkGoalFor); from the pin he rose sideways over the cushions
       if (typeof softRestPlace === 'function') softRestPlace('sofa', house, [seats[1]], 0.12, () => !state.isWalking && (state.currentLocKey === 'couch' || keloClipHolds()) && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 1.2);
       const pillow = cushion(0.38, 0.32, 0.12, fabricMat(0x0ea5e9), cX - cW / 2 + 0.45, floorY + 0.85, cZ - 0.08, { round: [0.12, 0.12, 0.06], rumple: 0.01, edge: 0.03 });
       pillow.rotation.z = 0.25;
@@ -696,8 +704,18 @@ function buildKeloHouse3D() {
       [[-half, pz0 + 0.65], [-half, pz1], [half, pz0 + 0.65], [half, pz1], [-gap - 0.6, pz1], [gap + 0.6, pz1]].forEach(p => walls.push(p));
       // (the bookshelf is 1.6 wide and 0.44 deep: three circles along it, so he can stand close enough to take a book)
       const furniture = [[bsX - 0.55, bsZ, 0.25], [bsX, bsZ, 0.25], [bsX + 0.55, bsZ, 0.25], [2.85, -d / 2 + 0.6, 0.5], [3.4, -d / 2 + 0.6, 0.45], [nsX, nsZ, 0.3]];
+      // (the porch rail as a line of thin posts too. A round post that a spot lies close behind is left out of the way there, js/scene.js
+      // obstacleHoldsTarget, as a tree he walks up to is: for his snow shovel's place all three of that side were, his way led straight through
+      // the rail, and he stood before it and gave up, BUG-368. These are thinner than any spot behind the rail is near it)
+      const rail = [];
+      [-1, 1].forEach(sx => {
+        for (let z = pz0 + 0.2; z < pz1; z += 0.25) rail.push([sx * half, z]);
+        for (let x = half; x > gap + 0.1; x -= 0.25) rail.push([sx * x, pz1]);
+        // (and the upper step's sides, half a unit high: from beside it his way led slanting over them)
+        for (const z of [0.05, 0.25, 0.45]) rail.push([sx * 0.95, d / 2 + porchD + z]);
+      });
       HOUSE.obstacles = walls.map(([x, z]) => ({ x: wx(x), z: wz(z), r: 0.32 }))
-        .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })));
+        .concat(furniture.map(([x, z, r]) => ({ x: wx(x), z: wz(z), r })), rail.map(([x, z]) => ({ x: wx(x), z: wz(z), r: -0.2 })));
       // Added once the rest of the scene is built, so the seeded valley trees keep their old spots and ids
       queueMicrotask(() => worldObstacles.push(...HOUSE.obstacles));
 

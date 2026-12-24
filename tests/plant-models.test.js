@@ -148,6 +148,21 @@ test('in the game: the model sits on the slab, the colliders come from the data,
   });
 });
 
+test('he works each plant at its operator\'s panel: within arm\'s reach, turned to it, his hands on its face (BUG-327)', async () => {
+  const r = J(`const out = {};
+    for (const kind of ['batch', 'asphalt']) { const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel'); out[kind] = { d: Math.hypot(p.x - c.x, p.z - c.z) / PU, y: (p.y - aggregatePlantSite().y) / PU }; }
+    return out;`);
+  // (room round him: nothing solid but the panel within a planned way's half width, or he finds no way out again, BUG-341)
+  const room = J(`return ['batch', 'asphalt'].map(k => { const c = plantSpot(k, 'control'), p = plantSpot(k, 'panel'); return Math.min(...aggregatePlantObstacles().filter(o => Math.hypot(o.x - p.x, o.z - p.z) > 0.7).map(o => obstacleProbe(o, c.x, c.z).d)); });`);
+  room.forEach((d, i) => assert.ok(d > 0.78, `${i ? 'asphalt' : 'batch'}: only ${d.toFixed(2)} u to the next solid thing`));
+  for (const kind of ['batch', 'asphalt']) {
+    assert.ok(r[kind].d > 0.4 && r[kind].d < 0.55, `${kind}: ${r[kind].d.toFixed(2)} m from him to the face`);
+    assert.ok(r[kind].y > 1 && r[kind].y < 1.25, `${kind}: the face ${r[kind].y.toFixed(2)} m up`);
+  }
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'plants.js'), 'utf8'), n = k => src.split(`await plantAtPanel('${k}')`).length - 1;
+  assert.deepStrictEqual([n('batch'), n('asphalt')], [1, 2], 'at the panel for the batch, and for the hot mix before and after he fetches the truck');
+});
+
 test('the trucks: the mixer truck fits under the mixer\'s chute and between its support legs; nothing solid is in the load lane\'s truck path', () => {
   ctx.__THREE = require('three');
   run(`THREE = __THREE; const __any = new Proxy(function () {}, { get: (o, p) => p === Symbol.toPrimitive ? () => 0 : __any, apply: () => __any });

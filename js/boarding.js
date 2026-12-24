@@ -12,6 +12,12 @@ const BOARD_OPEN = 1.25;     // radians the door swings open
 const boardDoors = new Map(); // vehicle id -> { open, until }
 const boardLog = [];
 function boardNote(what, v) { boardLog.push({ t: Math.round(performance.now()), what, kind: v.kind }); if (boardLog.length > 60) boardLog.shift(); }
+// How far from a machine's middle he can be and still be 2.2 from its boarding spot: half its length and width, and with room to spare
+// what the spot is moved out by (1.9 beside it, up to 1.8 further round what stands there)
+function boardReach(v, m) { const d = typeof drvSize === 'function' ? drvSize(v, m) : null; return d ? d.len / 2 + d.half + 6 : Infinity; }
+// On foot at work on it in the garage hall: his place at an excavator's drain plug is where he would get in, its door swung open on him
+// there and stayed open, he 12 cm in it (BUG-407)
+const boardWorkedOn = v => typeof indoorTrip !== 'undefined' && indoorTrip.active && typeof wnTrip !== 'undefined' && wnTrip.vehicle === v;
 let boardLastRiding = null, boardLastNow = 0;
 function boardFrame(now) {
       const dt = boardLastNow ? Math.min(0.1, (now - boardLastNow) / 1000) : 1 / 60;
@@ -23,6 +29,10 @@ function boardFrame(now) {
         if (v) { boardDoors.set(v.id, { until: now + 1800 }); boardNote(state.riding ? 'climbed in' : 'climbed out', v); }
         boardLastRiding = state.riding;
       }
+      // A door opens for him when his way ends at its boarding spot (0.3) and he is 2.2 from that: so never while his way ends 2.5 away
+      // or more, and only at a machine next to him. The spot itself is dear to work out (its cab, what stands round it): asked for every
+      // machine with a door, every frame he walked, it was a third of the farm's frame
+      const t = state.targetPos, p = state.botPos, near = !state.riding && state.isWalking && typeof boardingSpot === 'function' && Boolean(t) && Math.hypot(t.x - p.x, t.z - p.z) < 2.5;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id], door = m && m.userData.door;
         if (!door) continue;
@@ -30,9 +40,9 @@ function boardFrame(now) {
         let want = false;
         const D = boardDoors.get(v.id);
         if (D && now < D.until) want = true;
-        if (!state.riding && state.isWalking && typeof boardingSpot === 'function') {
-          const b = boardingSpot(v), t = state.targetPos;
-          if (t && Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;
+        if (near && !boardWorkedOn(v) && Math.hypot(v.x - p.x, v.z - p.z) < boardReach(v, m)) {
+          const b = boardingSpot(v);
+          if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;
         }
         const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? BOARD_OPEN * sign : 0;
         const cur = door.rotation.y;

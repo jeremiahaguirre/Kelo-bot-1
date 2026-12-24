@@ -65,11 +65,19 @@ describe('manoeuvre planner: bounded work per plan', () => {
   });
 });
 
+describe('manoeuvre planner: on a slow computer', () => {
+  it('a turn that takes 12,500 looks is found however long each takes, up to a limit', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify([[2100, 12500], [2100, 20000], [1900, 40000], [8100, 9000]].map(([ms, n]) => manOverTime(ms, n)).concat(manOverTime(1300, 100, 1200)))`));
+    assert.deepEqual(r, [false, true, false, true, true]);
+  });
+});
+
 describe('manoeuvre planner: a long plan spread over frames', () => {
   it('searched a slice at a time, it finds the same plan as all at once', () => {
     const ctx = load();
     const r = JSON.parse(runInCtx(ctx, `(() => {
-      __step = 1;   // (each clock read 1 ms later)
+      __step = 1 / 64;   // (each clock read a 64th of a ms later: it is read every 4 places, so 256 places take 1 ms)
       park('near', 6, -42);
       const s = { x: 0, z: -50, h: 0 }, g = { x: 0, z: -50, h: Math.PI }, me = drvDims.t, o = { tol: 1.0, tolH: 0.3 };
       const whole = manPlan(s, g, me, o);
@@ -82,10 +90,24 @@ describe('manoeuvre planner: a long plan spread over frames', () => {
     assert.ok(r.slices > 1, 'it took more than one slice: ' + r.slices);
     assert.ok(r.same, JSON.stringify(r));
   });
+  it('a slice ends in time however dear a place is (a dump truck held a frame up to 0.7 s)', () => {
+    const ctx = load();
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      __step = 0;
+      let took = 0; const base = manPoseHits; manPoseHits = (...a) => { __t += 0.1; return base(...a); };   // (each pose looked at takes 0.1 ms)
+      park('near', 6, -42);
+      const job = manPlanJob({ x: 0, z: -50, h: 0 }, { x: 0, z: -50, h: Math.PI }, drvDims.t, { tol: 1.0, tolH: 0.3, maxExp: 2000, maxMs: 1e9 });
+      let r, slices = 0;
+      do { const t = __t; r = job.step(12); took = Math.max(took, __t - t); slices++; } while (!r.done && slices < 10000);
+      return JSON.stringify({ took, slices });
+    })()`));
+    assert.ok(r.slices > 5, JSON.stringify(r));
+    assert.ok(r.took < 25, 'the longest slice of 12 ms: ' + JSON.stringify(r));
+  });
   it('while it is being planned the machine stands still, then it drives the plan', () => {
     const ctx = load();
     const r = JSON.parse(runInCtx(ctx, `(() => {
-      __step = 1;
+      __step = 1 / 64;
       park('near', 6, -42);
       state.botPos = { x: 0, z: -50 }; state.botRotY = 0; state.ridingSpeed = 1;
       manSetPoseGoal({ x: 0, z: -50, rotY: Math.PI - Math.PI / 2 });

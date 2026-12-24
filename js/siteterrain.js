@@ -11,12 +11,31 @@
 //     back into the slope over gentle banks.
 //   - South of the shore the lake bed drops away as it always did.
 
-// 0 to 1 smoothly as t goes 0 to 1
-function siteSmooth(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+// The same for shaders: the shore at world x (an expression in GLSL; north of z 4 no point is asked)
+function siteShoreGlsl(x, z) {
+      const P = SITE.southShore.line, f = v => (v < 0 ? `( ${v.toFixed(3)} )` : v.toFixed(3));
+      const sum = P.slice(1).map((p, i) => `${f(p[1] - P[i][1])} * clamp( ( ${x} - ${f(P[i][0])} ) / ${f(p[0] - P[i][0])}, 0.0, 1.0 )`).join(' + ');
+      return `( ${z ? `${z} < 4.0 ? ${f(SITE.lake.shoreZ)} : ` : ''}${f(SITE.lake.shoreZ)} + ${sum} )`;
+    }
+
+// The land pushed out into the lake has its beach by the real distance to the water, not by z: on its slanting
+// sides a rule by z fell between the ground's half-unit rows and drew teeth. 0 to 1: how much a spot is its beach; `from`
+// to `to` are units past the level ground's edge (the water starts 1.35 past it), the line between a little uneven.
+function siteNewBeach(x, z, from, to) {
+      const S = SITE.southShore, L = typeof KELO_ADDED_LAND !== 'undefined' && KELO_ADDED_LAND.find(l => l.id === 'south-shore');
+      if (!L || x < S.west || x > S.east || z < S.minZ || z > S.maxZ + 6) return 0;
+      const join = siteSmooth((x - S.west) / 3) * (1 - siteSmooth((x - S.east + 3) / 3)) * siteSmooth((z - S.minZ) / 2);
+      return join * siteSmooth((L.shoreDist(x, z) + 0.45 * Math.sin(x * 0.9 + z * 0.35) + 0.25 * Math.sin(z * 1.3 - x * 0.5) - from) / (to - from));
+    }
+// How well snow lies at a spot by the lake: 1 on the land, 0 on the wet beach and in the water
+function siteSnowHolds(x, z) { return z < siteShoreZ(x) + 0.3 ? 1 - siteNewBeach(x, z, -0.9, 1.1) : 0; }
 
 // How much the broad valley roll applies: none in and close round the town, the campus and the north
 // yard (their buildings and every spot in them keep the ground they always had), full 40 units out
 function siteRollWeight(x, z) {
+      // (46 units from each: all of it, without a square root)
+      const far = b => x <= b.minX - 46 || x >= b.maxX + 46 || z <= b.minZ - 46 || z >= b.maxZ + 46;
+      if (far(SITE.town) && far(SITE.campus) && far(SITE.northYard)) return 1;
       const boxDist = b => Math.hypot(Math.max(0, b.minX - x, x - b.maxX), Math.max(0, b.minZ - z, z - b.maxZ));
       const d = Math.min(boxDist(SITE.town), boxDist(SITE.campus), boxDist(SITE.northYard));
       return siteSmooth((d - 6) / 40);
@@ -53,7 +72,7 @@ function siteNaturalHeight(x, z) {
       // (the corner where two ranges meet takes a little of both, so it reads as one hillside)
       const both = Math.min(siteHillRise(dW), hN) * 0.25;
       // ridges and gullies on the hills, growing with height
-      const ridges = (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
+      const ridges = rise + both === 0 ? 0 : (Math.sin(x * 0.045 + 0.6) * Math.cos(z * 0.04) * 0.6 + Math.abs(Math.sin(x * 0.11 + z * 0.07)) * 0.4 - 0.2)
         * Math.min(1, (rise + both) / 14) * 4.5;
       h += rise + both + ridges;
       // single hills (SITE.terrain.hills)
@@ -87,10 +106,10 @@ function sitePadHeight(x, z, base) {
 // sand or snow): meadow on the valley floor, darker forest ground in the forests and on the hills,
 // rock on the mountains and the quarry's faces, snow on the high peaks, sand at the shore
 const siteMeadow = new THREE.Color(0x5d7d33), siteMeadowDeep = new THREE.Color(0x46662a), siteDryGrass = new THREE.Color(0x87884a), siteForest = new THREE.Color(0x3d5a28), siteLitter = new THREE.Color(0x5a4a30),
-  siteRock = new THREE.Color(0x77736a), siteMown = new THREE.Color(0x6a8a3a), siteQuarryRock = new THREE.Color(0x8a8378);
+  siteRock = new THREE.Color(0x77736a), siteMown = new THREE.Color(0x6a8a3a), siteQuarryRock = new THREE.Color(0x8a8378), siteBeachSand = new THREE.Color(0xd2c09a);
 function siteLandColour(c, x, y, z) {
       if (y > 115) return c.setHex(0xeef1f5).lerp(siteRock, Math.max(0, 1 - (y - 115) / 25) * 0.5);   // (snow only on the high peaks)
-      if (z > SITE.lake.shoreZ + 0.7 && y < 0.3) return c.setHex(0xd2c09a);
+      if (z > siteShoreZ(x) + 0.7 && y < 0.3) return c.setHex(0xd2c09a);
       // (the same wobble and dry patches as the island's own mesh, js/scene.js, so the meshes meet unseen)
       const wobble = Math.sin(x * 0.9) * Math.cos(z * 0.7) * 0.5 + Math.sin(x * 0.23 + z * 0.31) * 0.5;
       const dry = Math.max(0, Math.sin(x * 0.13 - z * 0.21) * Math.cos(z * 0.09 + x * 0.05));
@@ -104,6 +123,8 @@ function siteLandColour(c, x, y, z) {
       if (siteInBox(SITE.quarry, x, z, -2)) c.lerp(siteQuarryRock, 0.95); // (less, and the green left in it made it grass)
       // the runway field is kept mown, a shade lighter than the meadows round it
       if (z < SITE.runway.maxZ && typeof onRunwayField === 'function' && onRunwayField(x, z, -2)) c.lerp(siteMown, 0.55);
+      const beach = siteNewBeach(x, z, -3.4, -1.0);
+      if (beach > 0) c.lerp(siteBeachSand, beach);
       if (typeof keloRoadColour === 'function' && y < 40) keloRoadColour(c, x, z);
       return c;
     }

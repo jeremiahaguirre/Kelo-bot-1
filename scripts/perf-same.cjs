@@ -1,7 +1,7 @@
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,barnyard,barnside,barnin,seat1,seat2,seat3,seat4] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,barnyard,barnside,barnin,farmfield,seat1,seat2,seat3,seat4] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
@@ -59,6 +59,17 @@ async function begin(page, area) {
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
     let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area;
   }, area);
+  // (the same farm, the big tractor at work in the first field with the disc harrow, IMPL='spray' and so on; the camera over the field's edge)
+  if (area === 'farmfield') return page.evaluate(async op => {
+    const F = farmState(), X = farm2State(), f = F.fields[0], U = FARM_U; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; ensureCalendar().startDayOfYear = 140;
+    for (const k in F.owned) F.owned[k] = true; Object.assign(f, { disc: { soil: 'ploughed' }, plough: { soil: 'stubble' }, seed: { soil: 'harrowed', crop: 'wheat' }, spray: { soil: 'seeded', crop: 'wheat', g: 0.4, w: 0.6 } }[op]); farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true);
+    const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; farmFieldWorkable = () => ({ ok: true });
+    const n = farmStrips(f, op); f.op = { key: op, at: Date.now(), n, done: Array.from({ length: Math.max(0, n - 8) }, (_, i) => i) };
+    const c = { x: (f.x0 + f.x1) / 2, z: f.z1 }, y = getAnalyticalGroundHeight(c.x, c.z), V = [[c.x, y + 9, c.z + 14], [c.x, y, c.z - 12]]; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    __pictures(false); let end = null; state.isPracticing = true; farmWorkField(f, op).then(r => { end = r; }, e => { end = String(e); });
+    let i = 0; for (; i < 1500 && end === null && !(farmImplState.working && farmImplState.strip); i++) await __frames(20, 1000 / 30); __pictures(true);
+    return `${op}: at work after ${i} rounds, ${JSON.stringify(end)}`;
+  }, process.env.OP || 'disc');
   // (he stands in his house by the bed, the camera in the room; or out in the north yard or on the farm, the camera over it)
   if (/^(house|northyard|farm)$/.test(area)) { if (area !== 'house') await holdArea(page, area); return page.evaluate(area => { const L = area === 'house' ? TOWN_LOCATIONS.bed : area === 'farm' ? { x: SITE.farmSites[0].minX, z: SITE.farmSites[0].minZ } : { x: (SITE.northYard.minX + SITE.northYard.maxX) / 2, z: SITE.northYard.maxZ };
     const h1 = window.__hold1; window.__hold1 = () => { h1(); state.isBusy = true; state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; };
@@ -106,7 +117,7 @@ function profile(L, frames) {
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : area === 'farmfield' ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
     if (process.env.SEE) { const r = await Promise.all(S.map(s => s.page.evaluate(process.env.SEE))); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];

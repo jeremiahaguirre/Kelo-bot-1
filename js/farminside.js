@@ -253,7 +253,7 @@ function farmInPanes(g, glass) {
 // (hinges, tracks, trim, panes and the frame inside threw theirs into the walls' shadow, each one more draw)
 function farmInShadows(g) {
       if (!g.userData.inner) return;
-      g.traverse(o => { if (!o.isMesh) return; const shade = o.material === farmInShadeMat.m; o.castShadow = shade || Boolean(o.parent.userData.solidDoor); o.userData.castLocked = o.userData.fcamKeep = true; if (shade) { o.receiveShadow = false; o.name = 'farmBarn:shade'; o.userData.solidPass = 'only a shadow'; o.raycast = () => {}; } });
+      g.traverse(o => { if (!o.isMesh) return; const shade = o.material === farmInShadeMat.m; o.castShadow = shade || Boolean(o.parent.userData.solidDoor); o.userData.castLocked = o.userData.fcamKeep = true; if (shade) { o.receiveShadow = false; o.name = 'farmBarn:shade'; o.userData.solidPass = 'only a shadow'; o.raycast = () => {}; if (typeof KeloVehicleShadowLayers === 'function') o.layers = new KeloVehicleShadowLayers(o); /* (in the shadow pass alone, js/vehiclebudget.js: drawn in the picture too, unseen, it was a draw and a shader of its own) */ } });
     }
 // Shown or not; hidden it is still in his way (js/solid.js)
 function farmInShow(o, on) { if (o && (o.visible !== on || o.userData.solidKept === on)) { o.visible = on; o.userData.solidKept = !on; } }
@@ -275,10 +275,13 @@ function farmInsideFrame(now) {
       const I = farmIn, dt = Math.min(0.1, Math.max(0, (now - (I.t || now)) / 1000)), L = farmInTmp.a, near = farmInTmp.near; I.t = now;
       farmInLocal('barn', camera.position, L);
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - 9), Math.max(0, Math.abs(L.z) - 15)), low = camera.position.y - shell.position.y < 10 * FARM_U, inside = out === 0 && low;
-      if (out < FARM_IN.load) farmInBuild();
+      if (out < FARM_IN.load && (inside || !I.group || (I.round || 0) % 8 === 0)) farmInBuild();
       if (typeof snowDry !== 'undefined') { const b = shell.position; snowDry.at.value.copy(b); snowDry.size.value.set(9 * FARM_U, 9.7 * FARM_U, 15 * FARM_U); }
       // (the insides are there now, or his straw is more or less: his way round them too)
-      const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, Math.ceil(farmBaleStock().straw / 24)].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
+      // (asked every eighth frame: counting his straw in each was a third of what this costs while nobody is near)
+      if (!I.solidSig || (I.round = (I.round || 0) + 1) % 8 === 0) {
+        const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, Math.ceil(farmBaleStock().straw / 24)].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
+      }
       // the doors: for whoever comes to one, him, an animal, or somebody looking round
       near.n = near.s = near.pen0 = near.pen1 = near.hurry = false;
       const ask = (x, z) => { const D = FARM_IN.doorAt; if (Math.abs(x) < 3 && Math.abs(z - 15) < D) near.s = true; if (Math.abs(x) < 3 && Math.abs(z + 15) < D) near.n = true; };

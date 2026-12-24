@@ -281,7 +281,9 @@ function farmImplementModel(key) {
         fBox(1.8 * U, 0.25 * U, 0.3 * U, paint, -0.9 * U, 0.8 * U, 0, g);
         fBox(0.4 * U, 0.3 * U, W, paint, -2.0 * U, 0.9 * U, 0, g);
         for (let i = 0; i < 30; i++) { const z = -W / 2 + (i + 0.5) * W / 30; fRod([-2.0 * U, 0.85 * U, z], [-2.3 * U, 0.08 * U, z], 0.025 * U, dark, g); }
-        for (let i = 0; i < 10; i++) { const z = -W / 2 + (i + 0.5) * W / 10; const pw = fWheel(0.25 * U, 0.12 * U, false); pw.position.set(-2.55 * U, 0.25 * U, z); g.add(pw); }
+        // (the ten press wheels on one shaft: one thing that turns, three draws and not thirty)
+        const press = new THREE.Group(); press.position.set(-2.55 * U, 0.25 * U, 0); press.userData.wheelRadius = 0.25 * U; g.add(press);
+        for (let i = 0; i < 10; i++) { const pw = fWheel(0.25 * U, 0.12 * U, false); pw.userData = {}; pw.position.z = -W / 2 + (i + 0.5) * W / 10; press.add(pw); }
         fRod([-2.4 * U, 0.9 * U, 0], [-3.4 * U, 0.9 * U, 0], 0.07 * U, dark, g);
         fBox(2.6 * U, 1.6 * U, 2.2 * U, farmMat(FARM_PAINT.cream, { roughness: 0.4 }), -4.8 * U, 2.0 * U, 0, g);
         fBox(2.4 * U, 0.12 * U, 2.0 * U, paint, -4.8 * U, 2.85 * U, 0, g);
@@ -371,6 +373,7 @@ function farmImplementModel(key) {
       // (what never moves joined per material, and so is each wheel, boom, gang, reel and auger in itself: the sprayer alone was drawn in 105 pieces)
       const moving = []; g.traverse(o => { if (o !== g && o.isGroup && Object.keys(o.userData).length) moving.push(o); });
       moving.forEach(farmJoin);
+      moving.forEach(o => o.children.filter(q => q.isGroup && !q.children.length).forEach(q => o.remove(q)));   // (what the joined parts hung in)
       return farmJoin(g);
     }
 

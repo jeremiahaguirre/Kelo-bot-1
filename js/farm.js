@@ -339,7 +339,6 @@ function farmRenderImplements() {
           m = farmImplementModel(key);
           m.name = 'farmImpl:' + key;
           (m.userData.booms || []).forEach(b => { b.rotation.y = -b.userData.fold.side * Math.PI / 2 * 0.98; });   // (parked with its booms folded: open they lay through the drill and the barn)
-          if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m);
           farmGroup.add(m);
           farmImplMeshes[key] = m;
         }
@@ -353,6 +352,9 @@ function farmRenderImplements() {
         const p = farmImplParkSpot(key);
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, farmImplFacing(key) - Math.PI / 2, 0);
+        // (standing it is drawn with the yard's other still things, js/chunks.js, and it lets go of them by itself as it is drawn away. As things that move for good
+        // the row's drill and sprayer alone were 37 draws more in the sun's shadow, 4 % of a frame, 2026-12-24)
+        if (typeof chunkSettle === 'function' && !(farmImplState.coupling && farmImplState.coupling.key === key)) chunkSettle(m);
       });
     }
 // The box round what is drawn of a thing. (Not round what is hidden: the spray's mist and the spreader's fan, 24 m wide, are hidden till

@@ -2418,10 +2418,31 @@ function addObstacle(...list) {
     }
 
 // Changes whenever an obstacle is added, removed or moved, whoever did it
-function obstacleSignatureSum() {
-      let sum = 0;
-      for (const o of worldObstacles) sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37;
+// (asked several times in a frame, over more than a thousand things: added up once a frame, a quarter of them anew each time, so what somebody moves by hand
+// is noticed within four frames. Another list, a longer one or a new version: all of them at once)
+const obstacleSum = { frame: 0, at: -1, of: null, n: 0, ver: 0, sum: 0, part: [0, 0, 0, 0] };
+function obstaclePartSum(k) {
+      const L = worldObstacles, end = Math.floor(L.length * (k + 1) / 4); let sum = 0;
+      for (let i = Math.floor(L.length * k / 4); i < end; i++) { const o = L[i]; sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37; }
       return sum;
+    }
+function obstacleSignatureSum() {
+      const S = obstacleSum, P = S.part, same = S.frame && S.of === worldObstacles && S.n === worldObstacles.length && S.ver === obstacleVersion;
+      if (same && S.at === S.frame) return S.sum;
+      if (same) P[S.frame % 4] = obstaclePartSum(S.frame % 4); else for (let k = 0; k < 4; k++) P[k] = obstaclePartSum(k);
+      S.at = S.frame; S.of = worldObstacles; S.n = worldObstacles.length; S.ver = obstacleVersion; S.sum = P[0] + P[1] + P[2] + P[3];
+      return S.sum;
+    }
+// The things that reach within OBSTACLE_NEAR of a spot, in the list's own order: his own few steps look at these and not at the whole valley's
+// (K: whose spot, each keeps its own list till it is a few units off, or till something was added, gone or moved)
+const OBSTACLE_NEAR = 12, OBSTACLE_SLACK = 4, obstacleNearHim = { of: null }, obstacleNearGoal = { of: null };
+function obstaclesNear(x, z, K = obstacleNearHim) {
+      const sum = obstacleSignatureSum(), dx = x - K.x, dz = z - K.z;
+      if (K.of === worldObstacles && K.n === worldObstacles.length && K.ver === obstacleVersion && K.sum === sum && dx * dx + dz * dz < OBSTACLE_SLACK * OBSTACLE_SLACK) return K.list;
+      const far = OBSTACLE_NEAR + OBSTACLE_SLACK;
+      K.of = worldObstacles; K.n = worldObstacles.length; K.ver = obstacleVersion; K.sum = sum; K.x = x; K.z = z;
+      K.list = worldObstacles.filter(o => { const r = far + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0), a = o.x - x, b = o.z - z; return !(a * a + b * b > r * r); });
+      return K.list;
     }
 function obstacleSignature() {
       return `${obstacleVersion}|${worldObstacles.length}|${obstacleSignatureSum().toFixed(3)}`;
@@ -2572,7 +2593,7 @@ function arrivalRadius(target) {
         const p = state.botPos;
         return Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 ? Math.hypot(p.x - target.x, p.z - target.z) + 0.05 : 0.16;
       }
-      for (const o of worldObstacles) {
+      for (const o of obstaclesNear(target.x, target.z, obstacleNearGoal)) {
         if (obstacleHoldsTarget(o, target)) {
           r = Math.max(r, o.r + KELO_RADIUS + 0.1 - Math.hypot(target.x - o.x, target.z - o.z));
         }
@@ -3482,7 +3503,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target, among = worldObstacles) {
+function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
@@ -3757,6 +3778,7 @@ function keloMakeClock() {
 
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
+      obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and
       // finishKeloPose() (js/animations.js) blends him smoothly toward it

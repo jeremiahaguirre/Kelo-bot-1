@@ -115,10 +115,10 @@ with wall(1.61, 1.98, -1.24, '-z'): box(-.13, .13, -.08, .10, -.002, .006, 'scre
 LX = -1.62      # the middle of the ladder on the left
 # --- A platform each side of the feeder, on its brackets, with rails, a ladder up to each, lamps on masts
 for s in both():
-    W = 1.40 if s > 0 else 1.50                       # (the left one, that he works from, a hand wider)
+    W = 1.40 if s > 0 else 1.48                       # (the left one, that he works from, a hand wider)
     grating(-5.3, -.3, 1.40, .84, W, S, 20)
     if s > 0: railing([(-5.27, 1.40, 1.375), (-.45, 1.40, 1.375)], 1.0, Y, 1.6)
-    else: railing([(-5.27, 1.40, 1.475), (LX-.29, 1.40, 1.475)], 1.0, Y, 1.6); railing([(LX+.29, 1.40, 1.475), (-.32, 1.40, 1.475), (-.32, 1.40, .90)], 1.0, Y, 1.0)
+    else: railing([(-5.27, 1.40, 1.455), (LX-.29, 1.40, 1.455)], 1.0, Y, 1.6); railing([(LX+.29, 1.40, 1.455), (-.32, 1.40, 1.455), (-.32, 1.40, .90)], 1.0, Y, 1.0)
     for x in (-5.2, -4.0, -2.8, -1.6 if s > 0 else -2.1, -.45): prism([(.84, 1.05), (.84, 1.355), (W-.02, 1.355)], x-.02, x+.02, Y, 'x', 0)
     railing([(-5.27, 1.40, .90), (-5.27, 1.40, W-.025)], 1.0, Y, 1.0, r=.018)
     if s > 0: ladder(-3.62, 1.44, 2.40, 1.372, .42, Y, n=3)      # (the way up, folded against the rail)
@@ -126,7 +126,7 @@ for s in both():
     with wall(-3.3, 3.12, 1.30, 'x'): lamp(.20, .12, .06)
     box(-1.0, -.86, 1.86, 2.00, 1.29, 1.37, 'lever_yellow', .01); cyl((-.93, 1.93, 1.36), (-.93, 1.93, 1.40), .035, 'knob_red', seg=8)
 hose([(1.45, 1.42, .9), (.9, 1.36, 1.2), (-.6, 1.32, .98), (-2.4, 1.32, .92), (-4.9, 1.45, .84), (-5.3, 1.65, .5)], .022, B, 6, 4)
-access(LX, 1.40, 1.475, 3); console(-.52, 1.40, 1.17)
+access(LX, 1.40, 1.455, 3); console(-.52, 1.40, 1.17)
 empty('mark_stand', (-.88, 1.40, -1.17)); empty('mark_eye', (-.88, 3.02, -1.17))
 # --- The product conveyor from under the jaw to its head (7.6, 3.2), its struts, the crusher's discharge chute
 X0, Y0, X1, Y1 = .4, .7, 7.35, 3.2; A = math.atan2(Y1-Y0, X1-X0); LL = math.hypot(X1-X0, Y1-Y0)

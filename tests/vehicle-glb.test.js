@@ -382,7 +382,8 @@ const MODELS = {
     // js/quarryplant.js QP_CRUSHER: the swing jaw and the flywheels' shaft
     pivots: { jaw: [0.15, 3.05, 0], flywheels: [0.55, 2.55, 0] },
     // Metso Lokotrack LT106: 15.2 m long, 2.8 m wide, 3.4 m high in transport (+0.1 m: the beacon)
-    size: { len: [15.0, 15.3], height: [3.3, 3.5], width: [2.7, 2.9] }
+    // (the machine itself; the ladder on its left, down for work, stands out past it: out, est.)
+    size: { len: [15.0, 15.3], height: [3.3, 3.5], width: [2.7, 2.9] }, ladder: { side: 1.48, out: 0.26 }
   },
   'screenplant.glb': {
     builder: 'quarryScreenModel',
@@ -439,7 +440,8 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
       it('is the real size', () => {
         const { json } = readGlb(full);
         const sc = sceneOf(json);
-        const [len, height, width] = sc.size;
+        let [len, height, width] = sc.size;
+        if (spec.ladder) { const out = -sc.lo[2] - spec.ladder.side; assert.ok(out > 0.1 && out <= spec.ladder.out, `ladder ${out.toFixed(2)} m out`); width -= out; }
         assert.ok(len >= spec.size.len[0] && len <= spec.size.len[1], `length ${len.toFixed(2)} m`);
         assert.ok(height >= spec.size.height[0] && height <= spec.size.height[1], `height ${height.toFixed(2)} m`);
         assert.ok(width >= spec.size.width[0] && width <= spec.size.width[1], `width ${width.toFixed(2)} m`);

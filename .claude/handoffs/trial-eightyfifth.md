@@ -35,3 +35,5 @@ Looks update #2: main c7fcce53 (part 1, live), fix/skins5 33800b17. fix/looks-st
 - Join fix/looks-tunnel; then npm run test:affected once (a shallow clone: give it --base <sha>, else it picks 0 tests and ends well), smoke, an old save made on the live main, touches of the parts the last joins reach.
 - Then the full gates, one run, by the coordinator.
 - Test chains: one worktree each, two in one spoil each other.
+- Commands (NODE_PATH=$(npm root -g); live = a worktree of main c7fcce53, built): `node scripts/live-old-save.cjs <live _site> _site`, the same with IN_LA=1 (both passed on 90f0c02b, a young save); `node scripts/solid-check.cjs <part>` for m8, jobs1, jobs3, v8, v14, north12, la1: the cabs, MJF unit, boats and LA are what the last joins reach; `npm run smoke`.
+- Not run since 90f0c02b: smoke, old save, touches; affected tests as a whole not at all in Looks update #2 (nearest files only).

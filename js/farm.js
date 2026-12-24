@@ -275,8 +275,8 @@ async function farmFuelUp(v) {
 
 // --- The implements: parked in a row by the shed, or on the hitch -----------------------------------
 const farmImplMeshes = {};
-// The heading of the machine when it is at the implement in its place: north, but the sprayer's (east) and the header's (west)
-function farmImplFacing(key) { const e = key === 'sprayer' ? 1 : key === 'header' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
+// The heading of the machine when it is at the implement in its place: north, but the sprayer's (east), the header's and the hay wagon's (west)
+function farmImplFacing(key) { const e = key === 'sprayer' ? 1 : key === 'header' || key === 'balewagon' ? -1 : 0; return e ? e * (farmSite() && farmSite().id === 'west' ? -1 : 1) * Math.PI / 2 : Math.PI; }
 function farmImplParkSpot(key) {
       // Park clear of both doors and keep each coupling point on the apron. (The spreader and the cart by the farmhouse: west of the
       // shed they shut the only way to the row behind it.)
@@ -428,10 +428,12 @@ async function farmAtCoupling(v, key) {
       farmImplState.coupling = { key, vid: v.id };
       // (the grain cart and the spreader are drawn into their place from the lane, nose north, and he drives on out by the shed: with one
       // behind him there is no turning between the farmhouse and the ditch)
-      if ((key === 'cart' || key === 'spreader') && farmState().hitch) {
+      if ((key === 'cart' || key === 'spreader' || key === 'balewagon') && farmState().hitch) {
         const at = farmLocalOf(p.x, p.z);
-        for (const x of [9, 14]) {
-          if (!(await farmDrive(v, farmWorld(at.xm + x, FARM_GATE_DM + 1))) || state.riding !== v.id) continue;
+        // (the hay wagon into its own from the field road)
+        const from = key === 'balewagon' ? [[18, 1], [21, 1], [15, 1]].map(([x, d]) => [at.xm + x, at.dm + d]) : [9, 14].map(x => [at.xm + x, FARM_GATE_DM + 1]);
+        for (const [x, d] of from) {
+          if (!(await farmDrive(v, farmWorld(x, d))) || state.riding !== v.id) continue;
           const pull = farmRoundPath(drvRiding(), p, farmImplFacing(key), 'nose');
           if (pull && (await farmFollow(v, p, pull)) !== false && here()) return true;
         }
@@ -461,11 +463,18 @@ async function farmAtCoupling(v, key) {
     }
 // Away from the implement he set down, straight, till he is clear of it: a tractor forward, the combine back into its bay
 async function farmClearOf(v, key) {
-      const bay = farmCouplingPoint(key), h = state.botRotY, rev = key === 'header', d = rev ? Math.hypot(bay.x - state.botPos.x, bay.z - state.botPos.z) : 4, n = Math.ceil(d / 0.35), k = rev ? -1 : 1;
-      const me = typeof drvRiding === 'function' && drvRiding(), path = [{ ...state.botPos, h, rev }];
-      for (let i = 1; i <= n; i++) path.push({ x: path[0].x + Math.sin(h) * d * k * i / n, z: path[0].z + Math.cos(h) * d * k * i / n, h, rev });
-      if (me && n && farmPathClear(me, path)) await farmFollow(v, path[n], path);
+      const bay = farmCouplingPoint(key), h = state.botRotY, rev = key === 'header', k = rev ? -1 : 1, from = { ...state.botPos };
+      const me = typeof drvRiding === 'function' && drvRiding();
+      // (well away where there is room: turning round 2.5 m before the hay wagon he caught its corner by 2 cm and was held there for good)
+      for (const d of rev ? [Math.hypot(bay.x - from.x, bay.z - from.z)] : [10, 7, 4]) {
+        const n = Math.ceil(d / 0.35), path = [{ ...from, h, rev }];
+        for (let i = 1; i <= n; i++) path.push({ x: from.x + Math.sin(h) * d * k * i / n, z: from.z + Math.cos(h) * d * k * i / n, h, rev });
+        if (me && n && farmPathClear(me, path)) { await farmFollow(v, path[n], path); break; }
+      }
       if (farmImplState.coupling) farmImplState.coupling.left = true;   // (farmImplFrame lets go of it once he is clear: set down at a slant he may stand over it still, and was held there for good)
+      // (and he waits till the map of what is drawn there knows it: his next way was planned back through the baler he had just set down, and it held him for good)
+      const q = farmImplParked().find(o => o.key === key), D = me && q && typeof vsKnown === 'function' ? () => ({ boxes: null, D: vsKnown(v).D }) : null;
+      for (let i = 0; D && i < 40 && (farmImplState.coupling || vsPoseHits(v, q.x, q.z, 0, { len: q.hw * 1.6, half: q.hl * 0.8, cx: 0 }, 0, D()) === 0); i++) await new Promise(r => setTimeout(r, 200));
     }
 async function farmHitch(v, key) {
       const F = farmState();

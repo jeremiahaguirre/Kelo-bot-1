@@ -1139,8 +1139,8 @@ function llHeadsAt(at, heads) {
       return k ? [k[2], ...heads.filter(h => Math.abs(h - k[2]) > 0.01)] : heads;
     }
 function llDropsNear(ll, v, at, from = 0) {
-      const shut = p => (typeof drvBadGround === 'function' && drvBadGround(p.x, p.z)) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)), out = llDropsKnown(at).filter(p => llUnloadRoom(ll, v, p));
-      if (!from) out.push(...[{ x: at.x, z: at.z, r: 0 }].filter(p => !shut(p) && llUnloadRoom(ll, v, p))); const most = out.length + LL_DROP.TRIES;
+      const shut = p => (typeof drvBadGround === 'function' && drvBadGround(p.x, p.z)) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)), out = from ? [] : [{ x: at.x, z: at.z, r: 0 }].filter(p => !shut(p) && llUnloadRoom(ll, v, p));
+      out.push(...llDropsKnown(at).filter(p => llUnloadRoom(ll, v, p))); const most = out.length + LL_DROP.TRIES;
       for (let r = LL_DROP.STEP; r <= LL_DROP.NEAR && out.length < most; r += LL_DROP.STEP) for (let a = 0; a < 16 && out.length < most; a++) {
         const p = { x: at.x + Math.cos(a * Math.PI / 8) * r, z: at.z + Math.sin(a * Math.PI / 8) * r, r };
         if (!out.some(q => Math.hypot(q.x - p.x, q.z - p.z) < LL_DROP.APART) && !shut(p) && llUnloadRoom(ll, v, p)) out.push(p);

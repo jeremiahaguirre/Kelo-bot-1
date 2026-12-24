@@ -1977,7 +1977,7 @@ async function runNorthBuildingVisit(plan) {
       const outside = siteToWorld(site, site.outside.x, site.outside.z, 0);
       const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
       tripMood('Walking over to the north building', null);
-      if (far > 14 && typeof travelTo === 'function') await travelTo({ x: outside.x, z: outside.z }, 'Heading to the north building');
+      if (far > 14 && typeof travelTo === 'function') await travelTo({ x: outside.x, z: outside.z }, 'Heading to the north building', { door: true });
       // (he may have ridden part of the way, to where the road ends: the ride is parked there, he walks on)
       if (state.riding) {
         const rv = (state.vehicles || []).find(v => v.id === state.riding);

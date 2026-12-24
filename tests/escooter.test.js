@@ -127,7 +127,7 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     `);
     await runInCtx(ctx, `scooterPushHome(sc0)`);
     const r = runInCtx(ctx, `({ rolled, dock: SCOOTER_DOCK, plugged: sc0.plugged })`);
-    assert.equal(r.rolled.length, 3);
+    r.rolled = r.rolled.slice(-3);   // (the last move is the roll: before it he takes hold of it, and straightens up with it)
     assert.ok(Math.hypot(r.rolled[0].x - r.dock.x, r.rolled[0].z - r.dock.z) < 2, 'it starts at his side, by the dock');
     const d = p => Math.hypot(p.x - r.dock.x, p.z - r.dock.z);
     assert.ok(d(r.rolled[0]) > d(r.rolled[1]) && d(r.rolled[1]) > 0.01, 'half way: between where it was and the stand');
@@ -182,5 +182,44 @@ describe('off its dock', () => {
   it('he takes the last small step to the bar itself, not one of 2.6 u that is refused', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'escooter.js'), 'utf8'), at = src.indexOf('async function scooterRollOut('), f = src.slice(at, src.indexOf('\nasync function', at + 10) > 0 ? src.indexOf('\nasync function', at + 10) : undefined);
     assert.match(f, /far = 2\.6/); assert.match(f, /await scooterStepTo\(P\)/); assert.doesNotMatch(f, /P\.x - far/);
+  });
+});
+
+describe('home to its dock', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'escooter.js'), 'utf8'), cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b, src.indexOf(a)));
+  const D = { x: 21.4, z: 5.15, rotY: Math.PI / 2 };
+  const world = (botPos, botRotY) => {
+    const ctx = { Math, Object, Number, SCOOTER_DOCK: D, state: { botPos, botRotY }, keloMotion: { heading: 0 }, frames: [], scooterPushing: null, scooterTook: null, keloClock: () => () => 0, vehicleMeshes: {} };
+    ctx.keloTween = async (ms, f) => { ctx.ms = ms; for (let i = 0; i <= 60; i++) { f(i / 60); ctx.frames.push({ ...ctx.state.botPos, r: ctx.state.botRotY }); await null; } };
+    require('node:vm').createContext(ctx); require('node:vm').runInContext(cut('async function scooterTakeHold', '// Its model while') + cut('async function scooterStepTo', 'async function scooterRollOut') + cut('async function scooterStraighten', 'async function scooterWheelIn'), ctx); return ctx;
+  };
+  const off = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  it('come in slanting he straightens up with it before it rolls on, without a hop: the bar went 12.5 cm into him', async () => {
+    const p = { x: D.x - 0.5, z: D.z + 0.35 };
+    for (const [x, z, r] of [[21.09, 5.72, -2.49], [21.12, 5.75, -2.47], [20.7, 5.9, 2.6]]) {
+      const c = world({ x, z }, r); await c.scooterStraighten(p);
+      assert.ok(Math.hypot(c.state.botPos.x - p.x, c.state.botPos.z - p.z) < 1e-6); assert.ok(off(c.state.botRotY, Math.PI) < 1e-6, 'in line with the dock');
+      c.frames.forEach((f, i) => { if (i) { const g = c.frames[i - 1]; assert.ok(Math.hypot(f.x - g.x, f.z - g.z) < 0.03 && off(f.r, g.r) < 0.04); } });
+    }
+    const c = world({ x: 20.9, z: 5.8 }, 3.1); await c.scooterStraighten(p); assert.equal(c.frames.length, 0, 'straight already: on it goes');
+    assert.ok(cut('async function scooterWheelIn', '\n// Stuck').indexOf('await scooterStraighten(beside(0))') < cut('async function scooterWheelIn', '\n// Stuck').indexOf('return scooterRollOn(sc)'));
+  });
+  it('he turns so that it is at his right hand, standing, before he walks with it', async () => {
+    for (let k = 0; k < 24; k++) {
+      const a = k * Math.PI / 12, sc = { x: 1.9 * Math.sin(a), z: 1.9 * Math.cos(a), rotY: 0 }, c = world({ x: 0, z: 0 }, 1); await c.scooterTakeHold(sc);
+      const r = c.state.botRotY, right = -Math.cos(r) * sc.x + Math.sin(r) * sc.z, ahead = Math.sin(r) * sc.x + Math.cos(r) * sc.z;
+      assert.ok(Math.abs(right / ahead - 0.5 / 0.35) < 1e-6 && right > 0, `${k}: ${right}, ${ahead}`); assert.deepEqual({ ...c.state.botPos }, { x: 0, z: 0 }); assert.equal(c.scooterPushing, sc);
+    }
+  });
+});
+
+describe('ridden to a building', () => {
+  it('it is left beside the door, not on the spot before it, on his side, or on the other when that is taken', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'vehicles.js'), 'utf8'), at = src.indexOf('const RIDE_BESIDE_DOOR'), ctx = { Math, state: { botPos: { x: 80, z: 9 } }, taken: null, obstacleClearAt: (x, z) => !(ctx.taken && ctx.taken(x, z)) };
+    require('node:vm').createContext(ctx); require('node:vm').runInContext(src.slice(at, src.indexOf('// Long trips', at)), ctx);
+    const door = { x: 53.8, z: 2.25 }, a = ctx.rideDoorSpot(door); assert.ok(a.x - door.x > 2 && a.x - door.x < 2.6);
+    ctx.taken = x => x > door.x; const b = ctx.rideDoorSpot(door); assert.ok(door.x - b.x > 2);
+    ctx.taken = () => true; assert.equal(ctx.rideDoorSpot(door), door);
+    for (const f of ['workshopbuilding.js', 'workshopnorth.js']) assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', f), 'utf8'), /travelTo\(\{ x: outside\.x, z: outside\.z \}, '[^']+', \{ door: true \}\)/);
   });
 });

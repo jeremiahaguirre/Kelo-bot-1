@@ -619,8 +619,9 @@ async function oilBringPan(ctx) {
         await ctx.walk(H.shelf.x + 0.85, from === K.shelfAir ? H.shelf.z + 0.5 : H.shelf.z + 0.12);
         ctx.say(title);
         if (!(await garageTake(from, from, ctx))) return false;
-        await ctx.walk(H.pan.x + 0.95, H.pan.z);
-        await garageSetDown(to, ctx);
+        // (clear of the pump's pipe over its near end, BUG-475)
+        const air = from === K.shelfAir; await ctx.walk(H.pan.x + 0.95, H.pan.z + (air ? 0.4 : 0.8)); if (!air) await garageTurnTo(to.getWorldPosition(new THREE.Vector3()));
+        await garageSetDown(to, air ? ctx : null);
       }
       if (!D.filter && !J.hyd) useWorkshopSupply('oilFilter', 1, 'Oil change');
       const R = K.pan, out = { x: H.pan.x + 3.1, z: 10.9, h: -Math.PI / 2 }, him = oilHimAt(R);
@@ -760,8 +761,10 @@ async function oilEmpty(ctx) {
       const F = OIL_HOME.drums[0], top = oilWorld({ x: F.x + 0.12, y: 0.876 * OIL_U + 0.02, z: F.z });
       for (const n of [K.filterOld, K.airOld]) {
         if (!n.visible) continue;
-        await ctx.walk(H.x + 0.95, H.z - (n === K.airOld ? 0.2 : 0.4)); ctx.say('Old filters into their drum');
-        if (!(await garageTake(n, n, ctx))) break;
+        // (from the pan's far corner: the pump's pipe hangs over its near end, and his head was 19 cm in it for 2 to 3 s, BUG-475)
+        await ctx.walk(H.x + 0.95, H.z + (n === K.airOld ? 0.35 : 0.68)); ctx.say('Old filters into their drum');
+        if (n === K.filterOld) await garageTurnTo(n.getWorldPosition(b));
+        if (!(await garageTake(n, n, n === K.airOld ? ctx : null))) break;
         K.ringOld.visible = false;
         await ctx.walk(F.x + 0.95, F.z);
         const o = carriedObject; await garageDropIn(top, o, ctx);

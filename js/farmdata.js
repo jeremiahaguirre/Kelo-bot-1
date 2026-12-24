@@ -605,7 +605,8 @@ Object.assign(FARM_RETAIL, {
 // --- Where stage 2 goes on the farm (local metres, as the buildings: x from the gate side, d north) -----
 // The north-west of the steading was left empty in stage 1 for this. The north field becomes hay.
 const FARM2_LAYOUT = {
-  orchard: { x0: 7, x1: 36, d0: 104, d1: 156, rowM: 3.5, rows: { apple: 11, cherry: 3 }, treeM: { apple: 1.2, cherry: 2.5 } },
+  // (6 m before the rows at the ditch, 5 m at the pasture: with less the tractor caught the first post of a row with its nose as it turned in with the sprayer)
+  orchard: { x0: 9, x1: 35, d0: 104, d1: 156, rowM: 3.5, rows: { apple: 11, cherry: 3 }, treeM: { apple: 1.2, cherry: 2.5 } },
   plots: [
     { id: 'v1', name: 'Potato plot', crop: 'potato', x0: 7, x1: 36, d0: 160, d1: 172 },
     { id: 'v2', name: 'Carrot plot', crop: 'carrot', x0: 7, x1: 36, d0: 174, d1: 186 },

@@ -47,7 +47,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
   const [word, how] = (E.STOP || '').split('|'), most = +(E.MINS || 60) * 60; let stopped = false, back = 0;
   for (;;) {
     const s = await page.evaluate(async () => { await __frames(20); return { t: performance.now() / 1000, m: state.moodTitle, did: laLifeNow.did.slice(), phase: laTrip.phase, on: laLifeNow.running, busy: laTrip.busy }; }); window0 = window0 || s.t; await tell();
-    if (how && !stopped && s.m.includes(word)) {
+    if (how && !stopped && new RegExp(word).test(s.m)) {
       stopped = true; await page.evaluate(() => __frames(25)); console.log('=>', how, 'at', s.m, JSON.stringify(await boards()));
       if (how === 'home') await page.evaluate(() => { laTripReturn(); }); else if (how === 'off') { await page.evaluate(async () => { laTripAbortHome(); await __frames(200); }); await tell(); break; }
       else { await page.evaluate(() => savePersistentBrainState()); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof laTrip !== 'undefined' && typeof keloGroup !== 'undefined' && keloGroup && window.__frames, null, { timeout: 90000 }); await page.evaluate(async () => { window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); await __frames(30); }); await watch(); window0 = 0; console.log('after it', JSON.stringify(await boards())); if (E.SHORT) break; }

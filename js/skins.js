@@ -335,7 +335,7 @@ function skinHeadPoints(skin, R) {
       K.list = []; K.far = 0; K.plain = skin.id === 'classic';
       const C = KELO_SHAPE_CLASSIC.head, top = C.profile[C.profile.length - 1][1], reach = (x, y, z) => { let a = 0, b = 0.7; for (let i = 0; i < 9; i++) { const m = (a + b) / 2, h = y * m + 0.27; if (h > 0 && h < top && Math.hypot(x * m / C.sx, z * m / C.sz) < keloProfileR(C.profile, h)) a = m; else b = m; } return a; };
       const best = new Map(), fold = new Set((SKIN_UNDER_HOOD[skin.id] || []).map(n => R.parts && R.parts[n])), fx = new Set((skin.effects || []).map(n => R.parts && R.parts[n])), M = new THREE.Matrix4(), v = new THREE.Vector3(); R.head.updateWorldMatrix(true, true); const inv = R.head.matrixWorld.clone().invert();
-      R.head.traverseVisible(o => { if (!o.isMesh) return; let folds = 0; for (let p = o; p && p !== R.head; p = p.parent) { if (fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return; if (fold.has(p)) folds = 1; }
+      R.head.traverseVisible(o => { if (!o.isMesh) return; let folds = 0; for (let p = o; p && p !== R.head; p = p.parent) { if (fx.has(p) && !fold.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return; if (fold.has(p)) folds = 1; }
         const P = o.geometry.attributes.position; M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0, step = Math.ceil(P.count / 3000); i < P.count; i += step) { v.fromBufferAttribute(P, i).applyMatrix4(M); v.y -= 0.27; const l = v.length() || 1, k = (Math.round(v.x / l * 4) * 9 + Math.round(v.y / l * 4)) * 9 + Math.round(v.z / l * 4) + folds * 1000, b = best.get(k); if (!b || l > b[3]) best.set(k, [v.x, v.y, v.z, l, 0, folds]); } });
       best.forEach(q => { q[4] = q[3] > reach(q[0] / q[3], q[1] / q[3], q[2] / q[3]) + 0.02; K.list.push(q); K.far = Math.max(K.far, q[3]); }); K.folds = K.list.some(q => q[5]);
       const most = f => Math.max(0, ...K.list.filter(q => q[4] && !q[5]).map(f)); K.snout = most(q => (Math.abs(q[0]) < 0.15 && q[1] < 0.15 ? q[2] : 0)) - most(q => (q[1] < 0.15 ? Math.abs(q[0]) : 0)) > 0.08; return K;
@@ -781,7 +781,7 @@ const KELO_SKINS = [
         P['tip' + n].rotation.set(0, s * (0.16 * b + 0.12 * f), s * (0.07 * b - 1.0 * f));
         P['frill' + n].rotation.y = s * (0.12 * Math.sin(t * 1.3) * (1 - f) + 0.4 * f); P['frill' + n].scale.setScalar(1 - 0.55 * (R.cab || 0));   // (folded in a cab)
       }
-      P.horns.scale.set(1, 1 - 0.64 * (R.low || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam)
+      P.horns.scale.set(1, 1 - 0.64 * Math.max(R.low || 0, R.cab || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam or in a cab)
       const hang = f * (1 - q);
       for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);

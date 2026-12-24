@@ -204,7 +204,7 @@ function keloLongFloorAt(x, z, y0) {
 function keloLongIndoors() { return typeof indoorTrip !== 'undefined' && indoorTrip.active; }
 // (all of LA is one such trip: on its streets and its beach there is no door ahead of him. He carried the surfboard by its tail, 2.7 m of it
 // out in front, from the shop to the water and back)
-function keloLongUnderRoof() { return keloLongIndoors() && !(typeof laTrip !== 'undefined' && laTrip.phase === 'la' && !laTrip.room); }
+function keloLongUnderRoof(obj) { return !(obj && obj.userData.roomAbove) && keloLongIndoors() && !(typeof laTrip !== 'undefined' && laTrip.phase === 'la' && !laTrip.room); }
 
 // A surfboard under his arm (obj.userData.underArm: js/lacoast.js, down the sand and back): on its edge along his side, nose ahead, its upper rail in his
 // armpit, his palm flat on its outer face and his elbow out round it; his other arm swings free. How far out it hangs goes by how wide he is there
@@ -326,12 +326,12 @@ function keloLongPose(obj, dt) {
         // (a surfboard, wide as he is, stays ahead of his chest all the way down: upright, a palm on either face; indoors its nose out
         // ahead, under a door's head, and he holds it near its tail)
         const board = S.wide * sc > 0.6, side = board ? 0.03 : 0.22;
-        if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongUnderRoof() ? 1 : 0, keloLongUnderRoof() ? 1 : 0, 3, dt);
+        if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongUnderRoof(obj) ? 1 : 0, keloLongUnderRoof(obj) ? 1 : 0, 3, dt);
         const c = board ? 0.985 - 0.59 * G.inside : Math.max(0.3, Math.min(0.96, (KELO_LONG_TOP - Math.max(0, G.ground)) / len)), s = Math.sqrt(Math.max(0, 1 - c * c - side * side));
         _klA.set(-side, -c, -s * (board ? G.inside : 1)).normalize();
         sep = 0.3;
         G.R.set(-0.09 * B, 1.55 * B, 0.51 * B);
-        G.d = Math.max(0.35, Math.min(len * 0.7, (G.R.y - (board ? 0.3 : 0.12) - Math.max(0, G.ground)) / -_klA.y));
+        G.d = Math.max(0.35, Math.min(len * 0.7, (G.R.y - (board ? (obj.userData.roomAbove ? 0.44 : 0.3) : 0.12) - Math.max(0, G.ground)) / -_klA.y));
         if (board) { G.d += (0.3 - G.d) * G.inside; G.R.y -= 0.15 * B * G.inside; G.R.z += 0.06 * B * G.inside; }
         keloLongTurn(_klA, _klN.set(board ? -1 : 1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg. A surfboard's deck to his other side: so it only tips over sideways to lie before him with its deck up, never round through him)
         inward = Math.max(0, (board ? S.wideAt((G.d + sep / 2) / sc) : S.wide) * sc / 2 - (board ? 0.17 - 0.13 * G.inside : 0.17) * B);   // (a wide board: nearer the edge toward him, so that edge is clear of his chest)
@@ -534,7 +534,7 @@ function keloLongStands(obj) {
       const sc = obj.scale.x, len = S.len * sc, at = d => keloGroup.worldToLocal(obj.localToWorld(S.pt(d / sc).clone())), a = at(0), b = at(len), A = a.clone().sub(b).normalize();
       if (Math.abs(A.y) < 0.8) return null;
       const d = Math.max(0.3, Math.min(len - 0.12, (a.y - 1.45) / A.y));
-      return { A, d, sep: -Math.sign(A.y) * KELO_LONG_SEP, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) };
+      return keloLongRail(obj, S, { A, d, sep: -Math.sign(A.y) * KELO_LONG_SEP, R: at(d), q: keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(obj.getWorldQuaternion(new THREE.Quaternion())) });
     }
 // His fists closed on it where it lies: from here on it goes with them
 function keloLongTaken(obj, L) {

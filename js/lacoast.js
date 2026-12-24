@@ -1243,14 +1243,18 @@ function* laBuildBeachShops(W) {
     }
 
 // Pacific Surf Co.: weathered wood siding, a sign board, fabric awnings, surfboards on the front
+const LA_SURF_HOLES = [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0 }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0 }];   // (the front of Pacific Surf Co.: window, door, window)
+const laSurfBattens = (x, H) => { const h = LA_SURF_HOLES.find(o => x > o.x0 - 0.04 && x < o.x1 + 0.04); return h ? [[0, h.y0], [h.y1, H]].filter(([a, b]) => b > a) : [[0, H]]; };
 function laBeachSurf(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a7a68, roughness: 0.95 }), canvas = new THREE.MeshStandardMaterial({ color: 0xf1e6cc, roughness: 0.9, side: THREE.DoubleSide });
       const sh = laShopShell(W, { id: 'pacificSurf', name: 'Pacific Surf Co.', Wd, D, H, x: fx, z, ry: -Math.PI / 2, wall: wood, inner: new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 }) });
       const g = sh.g, f = new THREE.Group();
-      laFrontWall(f, Wd, H, [{ x0: -9.5, x1: -4.0, y0: 1.2, y1: 5.0, glass: true }, { x0: -1.8, x1: 1.8, y0: 0, y1: 4.8 }, { x0: 4.0, x1: 9.5, y0: 1.2, y1: 5.0, glass: true }], wood);
+      laFrontWall(f, Wd, H, LA_SURF_HOLES.map((o, i) => ({ ...o, glass: i !== 1 })), wood);
       const doorCtrl = laPolDoor(W, f, 0, 0, -0.15, 0, { w: 3.5, h: 4.5, double: true, wood: true, woodMat: wood, frameMat: M.steel });
-      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) laBox(f, 0.06, H, 0.06, new THREE.MeshStandardMaterial({ color: 0x6b5d4f }), x, H / 2, 0.03, { shadow: false });
+      // the battens on its boards: over and under what is open in the front, never across it (they stood in the doorway, and he walked through them)
+      const batten = new THREE.MeshStandardMaterial({ color: 0x6b5d4f });
+      for (let x = -Wd / 2 + 0.4; x < Wd / 2; x += 0.85) for (const [y0, y1] of laSurfBattens(x, H)) laBox(f, 0.06, y1 - y0, 0.06, batten, x, (y0 + y1) / 2, 0.03, { shadow: false });
       const sign = laPolSignNight(W, 'PACIFIC SURF CO.', 9.6, 1.4, { bg: '#b8683a', fg: '#fff7ed', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.0, 0.08); f.add(sign);
       [-2.6, 2.6].forEach(sx => laPolSconce(W, f, sx, 3.8, 0.05));
       [-6.8, 0, 6.8].forEach(x => { const aw = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.8), canvas); aw.position.set(x, 5.5, 0.75); aw.rotation.x = -0.9; f.add(aw); });
@@ -2090,9 +2094,11 @@ async function laRentSurfboard(W) {
           laFace(laShopYaw(s, Math.PI));
           await laStockTake(s.stock, rental); carrying = true;
           await laWait(1100);
-          await laWalkLocal([P(s.counter.x, s.counter.z)]);
+          // (upright under the high ceiling until he is clear of the rack and the wall behind it; then its nose out ahead of him for the door)
+          await laWalkLocal([P(rental.x - 0.6, s.counter.z), P(s.counter.x, s.counter.z)]);   // (round the counter's corner)
+          if (carriedObject) carriedObject.userData.roomAbove = false;
         } else if (typeof setCarriedObject === 'function') { setCarriedObject(laSurfboardModel(), 0); carrying = true; }
-        await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
+        await laWalkLocal([...counterOut, P(0, -7.6), P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);   // (straight before the door before he goes for it: the board's nose is far ahead of him)
         laShowRoomOf(s, false);
         inside = false;
 
@@ -2180,10 +2186,11 @@ async function laRentSurfboard(W) {
         state.speechBubble = !tally ? 'No waves for me today. Thanks all the same.' : tally.rode ? 'Awesome waves today! Thanks for the board.' : 'The waves won today. Thanks for the board.';
         // the board back in the rental rack where it came from
         if (rental && carrying) {
-          await laWalkLocal([P(rental.x, -20.4)]);
+          carriedObject.userData.roomAbove = true; await laWait(700);
+          await laWalkLocal([P(rental.x - 0.6, s.counter.z), P(rental.x, -20.4)]);
           laFace(laShopYaw(s, Math.PI));
           await laStockReturn(s.stock, rental); carrying = false; rental = null;
-          await laWalkLocal([P(s.counter.x, s.counter.z)]);
+          await laWalkLocal([P(8 - 0.6, s.counter.z), P(s.counter.x, s.counter.z)]);
         } else if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
         laState().surfPaid = 0;   // (the board is back: the next one is a new rental)
         await laWait(900);

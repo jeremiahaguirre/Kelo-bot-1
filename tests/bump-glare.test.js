@@ -14,3 +14,12 @@ it('the shipped three.js bump map gets the zero-vector guard (fails if an update
   assert.doesNotMatch(out, /return normalize\(/, 'an unguarded normalise is left');
   assert.match(out, /dot\( keloN, keloN \) > 0\.0 \? normalize\( keloN \) : surf_norm;/);
 });
+
+it('the shipped three.js shadow edge takes the same five samples for every pixel (BUG-339; fails if an update changes the line)', () => {
+  const chunk = JSON.parse(read('js/vendor/three/three-global.js').match(/var shadowmap_pars_fragment = ("(?:[^"\\]|\\.)*");/)[1]);
+  const patch = read('js/look.js').match(/const LOOK_SHADOW_OK = (\(function lookPatchShadowGrain[\s\S]*?\n    \}\)\(\));/)[1];
+  const THREE = { ShaderChunk: { shadowmap_pars_fragment: chunk } };
+  assert.equal(new Function('THREE', `return ${patch}`)(THREE), true, 'the line to change is not in three.js any more');
+  const sun = THREE.ShaderChunk.shadowmap_pars_fragment, f = sun.slice(sun.indexOf('float getShadow('), sun.indexOf('vogelDiskSample( 4, 5, phi )'));
+  assert.doesNotMatch(f, /interleavedGradientNoise/); assert.match(f, /const float phi = 0\.45;/);
+});

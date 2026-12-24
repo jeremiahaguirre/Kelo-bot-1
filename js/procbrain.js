@@ -11,33 +11,6 @@
 // smartProceduralDecision(context) is called first by generateProceduralDecision (js/agent.js); it
 // returns null to leave a moment (a gift, a photo, a decline) to the original generator.
 
-const PB_SEASON_SUBJECTS = {
-  Winter: ['the frozen lake edge', 'fresh snow on the ridge', 'icicles on the Workshop roof', 'animal tracks in the snow', 'the blue light of a winter noon'],
-  Spring: ['the first buds on the orchard', 'rain puddles on the road', 'snowmelt streams', 'the smell of wet soil', 'a robin building a nest'],
-  Summer: ['the heat shimmer over the meadow', 'lake ripples', 'the long evening light', 'dragonflies over the reeds', 'sun-warm stones on the beach'],
-  Autumn: ['falling larch needles', 'the first frost on the meadow', 'geese heading south', 'the orchard after harvest', 'wind in the dry grass']
-};
-const PB_NIGHT_SUBJECTS = ['the night sky', 'the moon on the lake', 'the stars over the valley', 'the town lights from the hill', 'the sound of the dark'];
-const PB_VERBS = {
-  place: ['map', 'sketch', 'listen to', 'photograph', 'walk all the way around', 'measure', 'find a new path to'],
-  nature: ['photograph', 'sketch', 'listen to', 'write a poem about', 'measure', 'compose a song about', 'sit quietly with'],
-  idea: ['teach himself about', 'redesign', 'write a poem about', 'invent a game around', 'experiment with', 'argue with himself about'],
-  thing: ['try out', 'study', 'take a closer look at', 'test the limits of', 'find the perfect spot for', 'invent a game with'],
-  // (a plan of his own is thought over, not experimented with; what can only be seen or heard is not taken apart)
-  plan: ['think over', 'write down', 'take a fresh look at', 'talk himself through'],
-  topic: ['teach himself about', 'read more about', 'write a poem about', 'invent a game around'],
-  hobby: ['think up something new for', 'write a poem about', 'invent a game around', 'plan the next step of'],
-  sound: ['listen to', 'write a poem about', 'compose a song about', 'sit quietly with'],
-  smell: ['write a poem about', 'sit quietly with', 'compose a song about'],
-  sight: ['photograph', 'sketch', 'write a poem about', 'sit quietly with', 'compose a song about'],
-  find: ['study', 'sketch', 'photograph', 'measure', 'take a closer look at', 'write a poem about']
-};
-// What goes with a subject: by what it is, not only by its kind ("race across the night sky", "photograph the smell of wet soil")
-const PB_FIND = /\b(fir|pipe|titanium|trail|footprints|soil|rope|spike|moss|tracks|icicles|needles|buds|stones|nest)\b/i;
-function pbVerbKind(s) {
-      if (!s || (s.cat !== 'nature' && s.cat !== 'free')) return s ? s.cat : 'free';
-      return /\bsmell\b/i.test(s.text) ? 'smell' : /\b(sound|echo|hum|wind)\b/i.test(s.text) ? 'sound' : PB_FIND.test(s.text) ? 'find' : 'sight';
-    }
 const PB_DOING = { get: 'getting', become: 'becoming', learn: 'learning', build: 'building', paint: 'painting', grow: 'growing', explore: 'exploring', print: 'printing', spend: 'spending', take: 'taking' };
 function pbPlanName(title) {
       const t = keloTopicName(keloLowerTitle(title)), m = /^(\w+)\s+(.+)$/.exec(t);
@@ -54,21 +27,22 @@ function pbPickWeighted(items) {
       return items[items.length - 1];
     }
 
+// One of the places he knows (js/goaltemplates.js GOAL_SPOTS), to look round at
+function pbLookRound(s) {
+      return { key: 'look:' + s.place, title: `Looking round ${s.place}`, emoji: '🧭', place: s.place, spot: () => s, act: 'look', about: s.place, say: pick(s.note), diary: `I went to ${s.place}. ${pick(s.note)}` };
+    }
+
 // Everything this free moment could be about, with where it is (if anywhere)
 function pbSubjects() {
-      const now = typeof worldNow === 'function' ? worldNow() : { season: 'Summer', isNight: false };
+      const now = readyNow();
       const out = [];
       const add = (text, cat, extra = {}) => { if (text) out.push({ text: String(text).slice(0, 70), cat, ...extra }); };
-      (PB_SEASON_SUBJECTS[now.season] || []).forEach(t => add(t, 'nature', { w: 1.1 }));
-      if (now.isNight) PB_NIGHT_SUBJECTS.forEach(t => add(t, 'nature', { w: 1.6 }));
-      if (typeof GOAL_SPOTS !== 'undefined') GOAL_SPOTS.forEach(s => add(s.place, 'place', { spot: s, w: 0.9 }));
+      readyDeedsNow().forEach(d => add(d.about, 'deed', { deed: d, w: now.isNight && d.key === 'stars' ? 1.6 : 1.1 }));
+      if (typeof GOAL_SPOTS !== 'undefined') GOAL_SPOTS.forEach(s => add(s.place, 'place', { deed: pbLookRound(s), w: 0.9 }));
       (state.concepts || []).slice(0, 6).forEach(c => add(`the idea of "${c.name}"`, 'idea', { revisit: c, w: 0.8 }));
       (state.webHistory || []).slice(0, 4).forEach(h => h && h.query && add(keloTopicName(String(h.query).toLowerCase().replace(/^what is\s+/, '')), 'topic', { w: 0.9 }));
       (state.hobbies || []).forEach(h => add(`my ${String(h.name).toLowerCase()}`, 'hobby', { w: 0.7 }));
       (typeof goalsOpen === 'function' ? goalsOpen() : []).forEach(g => add(pbPlanName(g.title), 'plan', { w: 1.2, goal: g }));
-      const things = typeof ownedItemNames === 'function' ? [...new Set(ownedItemNames())] : [];
-      things.slice(0, 10).forEach(n => add(`my ${String(n).replace(/^(an?|the|some)\s+/i, '').toLowerCase()}`, 'thing', { w: 0.5 }));
-      (typeof FREE_SUBJECTS !== 'undefined' ? FREE_SUBJECTS : []).forEach(t => add(t, 'free', { w: 0.6 }));
       return out;
     }
 
@@ -87,14 +61,7 @@ function pbChooseSubject() {
         return { ...s, w };
       });
       cands.sort((a, b) => b.w - a.w);
-      return pbPickWeighted(cands.slice(0, 7));
-    }
-
-function pbChooseVerb(s) {
-      const pool = PB_VERBS[pbVerbKind(s)] || (typeof FREE_VERBS !== 'undefined' ? FREE_VERBS : ['explore']);
-      const recent = pbRecentTitles(5);
-      const fresh = pool.filter(v => !recent.includes(v));
-      return pick(fresh.length ? fresh : pool);
+      return pbPickWeighted(cands.slice(0, 12));
     }
 
 // --- Varied lines -----------------------------------------------------------------------------------------
@@ -146,17 +113,15 @@ function pbTooSimilar(text) {
       });
     }
 
-function pbDiary(verb, subject, goal) {
+function pbDiary(doing, goal) {
       const tod = pbTimeOfDay();
       const firsts = [
-        `today I wanted to ${verb} ${subject}, so I did.`,
-        `I spent part of the ${tod} trying to ${verb} ${subject}.`,
-        `out of nowhere I felt like I had to ${verb} ${subject}.`,
-        `my ${tod} plan: ${verb} ${subject}. Nobody asked me to.`,
-        `I caught myself wanting to ${verb} ${subject}, and I let myself.`,
-        `I went to ${verb} ${subject}, just to see.`,
-        `there was a quiet hour, and I used it to ${verb} ${subject}.`,
-        `I decided to ${verb} ${subject} before I could talk myself out of it.`
+        `today I felt like ${doing}, so I did.`,
+        `I spent part of the ${tod} ${doing}.`,
+        `out of nowhere I felt like ${doing}.`,
+        `nobody asked me to, but I spent some of the ${tod} ${doing}.`,
+        `I caught myself ${doing}, and I let myself.`,
+        `there was a quiet hour, and I spent it ${doing}.`
       ];
       let text = '';
       for (let i = 0; i < 6; i++) {
@@ -167,30 +132,18 @@ function pbDiary(verb, subject, goal) {
       return text;
     }
 
-function pbSpeech(verb, subject) {
-      return pick([
-        `I'm going to ${verb} ${subject}.`,
-        `Right now I want to ${verb} ${subject}. Come along if you like!`,
-        `${subject[0].toUpperCase() + subject.slice(1)}. I need to ${verb} it, I can't explain why.`,
-        `Time to ${verb} ${subject}.`,
-        `Let's see what happens if I ${verb} ${subject}.`
-      ]);
-    }
-
 // The free decision without a key: the original generator builds the full decision (builds, opinions,
 // requests, concepts...); this chooses what it is about and writes its words
 function smartProceduralDecision(context = {}) {
       if (context.focus || context.image || context.declined) return null;
       const s = pbChooseSubject();
       if (!s) return null;
-      const verb = pbChooseVerb(s);
-      const d = generateProceduralDecision({ ...context, raw: true, verb, subject: s.text, revisit: s.revisit || null });
+      const d = generateProceduralDecision({ ...context, raw: true, deed: s.deed || readyThought(s.text), revisit: s.revisit || null });
       // (an idea he first worked out with the AI, or a foggy moment: kept as the original made it)
       if (!d || /remember|worked this out|Drawing on/i.test(String(d.thought || '')) || d.foggy) return d;
-      if (/fog/i.test(String(d.actionTitle || '')) && !String(d.actionTitle).toLowerCase().includes(verb)) return d;
-      if (s.spot) d.destination = { x: s.spot.x, z: s.spot.z, placeName: s.spot.place.replace(/^the /, '').replace(/^./, c => c.toUpperCase()) };
-      d.thought = `"${pick(['What if I', 'Maybe I should', 'I could', 'Why not'])} ${verb} ${s.text}? ${pbObservation()}"`;
-      d.speech = pbSpeech(verb, s.text);
-      d.diary = pbDiary(verb, s.text, s.goal);
+      if (!d.deed) return d;   // (a foggy moment, or a piece he welds: its words are its own)
+      const doing = readyDoing(d.deed);
+      d.thought = `"${d.deed.wonder || `I feel like ${doing}.`} ${pbObservation()}"`;
+      d.diary = pbDiary(doing, s.goal);
       return d;
     }

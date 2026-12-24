@@ -75,6 +75,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
+| `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
+| `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
@@ -127,6 +130,9 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
 | `workshop/wood-hand-tools.glb` | the woodshop bench's hand tools (No. 5 jack plane, bench chisel, panel saw, sanding block, steel rule, bar clamp), with a grip for each hand |
+| `workshop/metal-bench.glb` | the steel bench with its tube notcher, 14 in chop saw and 4 in vise (tools/blender/workshop/metal_bench.py) |
+| `workshop/metal-hand-tools.glb` | an angle grinder and safety glasses (tools/blender/workshop/metal_bench.py) |
+| `workshop/work-bench.glb` | his wood bench with its tools on the board, vise and toolbox (tools/blender/workshop/work_bench.py) |
 | `workshop/glass-tools.glb` | the glass studio's hand tools at real size: a 4 ft blowpipe and punty, jacks, a cherry paddle and a wet cherry block, each with a grip and a tip mark (tools/blender/workshop/glass_tools.py) |
 | `workshop/haas-part.glb` | the Haas job at real size: a 150 x 75 x 75 mm billet with its cut stages (faced, pocket, two holes, chamfered edges), a deburring tool and 150 mm calipers (tools/blender/workshop/haas_part.py) |
 | `workshop/wood-board.glb` | the maple board he mills in the woodshop (rough 4/4 x 6 in x 36 in to a 3/4 x 3-1/2 x 24 in part: jointed, planed, ripped and crosscut stages as morph targets) and a 3/4 in plywood push stick |

@@ -2,6 +2,7 @@
 //   node scripts/load-freeze.cjs <siteDir> [runs] [high|balanced|fast]      SECONDS=12     (GL draws skipped; one browser at a time)
 const path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs');
 const [SITE, RUNS = '5', LEVEL = 'high'] = process.argv.slice(2), SECONDS = Number(process.env.SECONDS || 12);
+require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
 (async () => {
   const srv = await serve(path.resolve(SITE)), base = `http://127.0.0.1:${srv.address().port}`;
   for (let r = 0; r < Number(RUNS); r++) {

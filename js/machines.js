@@ -117,7 +117,7 @@ function wsThing(name) {
 
 // "An SLA-printed resin miniature figure" -> "a resin miniature figure", for plain job titles
 function wsWhat(name) {
-      const t = plainItem(name).replace(/^\S+-(printed|built|machined|routed|milled|cut|jetted)\s+/i, '');
+      const t = plainItem(name).replace(/^\S+-(printed|built|machined|routed|milled|cut|jetted|fabricated)\s+/i, '');
       const low = /^[A-Z][a-z]+\b(?!-)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t;
       return (/^[aeiou]/i.test(low) ? 'an ' : 'a ') + low;
     }
@@ -959,12 +959,28 @@ let workshopJobRunning = null;
 
 // key: the machine; job: { make: product idea, vehicle, service ... } (each machine file reads it)
 // again: the record of a job a reload cut off (wsGoOn), gone on with at the stop it was at
+// The cycle a machine is busy with: it runs by itself, or its part still waits in it to be collected (at a station of another machine's
+// job, the station's). Before, a second Jet Fusion job was set up in the printer in the middle of the first one's build (BUG-271)
+function wsMachineTaken(key) {
+      const w = state.workshop;
+      return w && Array.isArray(w.cycles) ? w.cycles.find(c => c.alone && (c.stopKey || c.key) === key) || null : null;
+    }
+// (jobs somebody asked for are kept in the queue until then; a shop order or a build asks again by itself)
+const WS_ASKED_ONCE = new Set(['A Visitor Asked', 'Decided to Use a Machine', 'Shop Visit', 'Requested by Human']);
 async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', again = null) {
       const def = WORKSHOP_MACHINES[key];
       if (!def || !def.plan) return false;
       if (workshopJobRunning || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       // (the one a reload cut off comes first)
       if (!again && wsGoingWaits()) { const g = wsGoingWaits(); doWhenFree(() => wsGoOn(g), { key: 'ws-go-on:' + g.id }); return false; }
+      const taken = again ? null : wsMachineTaken(key);
+      if (taken) {
+        const left = wsCycleLeft(taken), what = plainItem(taken.product || 'a part');
+        if (WS_ASKED_ONCE.has(originLabel)) workshopQueueJob(key, job);
+        state.speechBubble = clipSaid(`The ${def.name} still has the ${what} in it${left > 0 ? `, about ${wsGameTime(left)} to go` : ', done and waiting for me'}. The next job goes in after that.`, 380);
+        renderAllUI();
+        return 'waiting';
+      }
       if (typeof buildWorkshop3D === 'function') buildWorkshop3D();
       // (once he was at the first stop its supplies were there, and some are used up by now)
       const begun = Boolean(again && again.at >= 0);
@@ -1279,6 +1295,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
           stopIdx, stopKey: stop.key || run.key, floor: planStop && planStop.floor || 1, collect: cyc.collect || null
         };
         if (cyc.alone && run.fail) rec.fail = run.fail;   // (it goes wrong while he is away: he finds it when he collects)
+        // (and the one just collected is over: still in the list as he set the next machine going, a reload before he was out of the building
+        // sent him back to collect it again, and there were two parts and the material gone twice, BUG-238)
+        if (run.prevRec) w.cycles = w.cycles.filter(c => c !== run.prevRec);
         w.cycles.push(rec);
         // (its own record stands for the job from here on)
         if (run.ledger && run.ledger === w.going) wsGoingEnd(run.ledger);
@@ -1528,7 +1547,7 @@ function wsQueueItemReady(q) {
         return Array.isArray(miss) && miss.length === 0;
       }
       const def = WORKSHOP_MACHINES[q.machine];
-      return Boolean(def && machineKnown(q.machine) && !missingSupplies(def, q.job || {}).length);
+      return Boolean(def && machineKnown(q.machine) && !wsMachineTaken(q.machine) && !missingSupplies(def, q.job || {}).length);
     }
 
 function wsMachineInventoryScore(def) {
@@ -1579,10 +1598,10 @@ function pickWorkshopActivity() {
           if (aBatch !== bBatch) return aBatch - bBatch;
           return (a.addedAt || 0) - (b.addedAt || 0);
         });
-        const readyQ = sorted.find(wsQueueItemReady) || sorted[0];
+        const readyQ = sorted.find(wsQueueItemReady) || sorted.find(q => !wsMachineTaken(q.machine));
         if (readyQ) return { key: readyQ.machine, job: readyQ.job || {}, queueId: readyQ.id };
       }
-      const machines = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo);
+      const machines = Object.values(WORKSHOP_MACHINES).filter(d => d.plan && !d.noSolo && !wsMachineTaken(d.key));
       const recent = new Set(w.log.slice(0, 4).map(l => l.key));
       // Ready to go (known and stocked), scored by inventory & least practised
       const ready = machines.filter(d => machineKnown(d.key) && !missingSupplies(d).length && !recent.has(d.key))

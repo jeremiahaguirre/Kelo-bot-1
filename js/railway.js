@@ -16,6 +16,7 @@ function laExpansionOn() {
 // The track's level along the corridor: the valley floor smoothed out (a railway climbs gently), level
 // for the last stretch into the tunnel
 const RAIL_STOP_FILE = 'buffer-stop.glb';
+const RAIL_STAIR_RAIL_FILE = 'station-stair-rail.glb';
 const RAIL_GAUGE = 1.435 * SITE.unitsPerMetre;
 const RAIL_TOP = 0.325;                         // the rail top above the profile's y (rails 0.17 tall, centred 0.24 up)
 const RAIL_PLATFORM_H = 1.1 * SITE.unitsPerMetre; // platform top above the rail top: 1.1 m, level boarding
@@ -211,8 +212,8 @@ function railBuild3D() {
       const face = new THREE.Group(); face.position.set(P.x, last.y, P.z); face.rotation.y = pry;
       const fadd = (geo, mat, x, y, z, label) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.userData.plantLabel = label; face.add(o); return o; };
       fadd(new THREE.BoxGeometry(18, 13, 2.4), M.concrete, 0, 6, 0, 'Tunnel portal');
-      const bore = fadd(new THREE.CylinderGeometry(4.2, 4.2, 2.6, 24, 1, false, 0, Math.PI), M.dark, 0, 5.2, 0, 'Tunnel to LA');
-      bore.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+      const bore = fadd(new THREE.CylinderGeometry(4.2, 4.2, 2.6, 24, 1, false, Math.PI / 2, Math.PI), M.dark, 0, 5.2, 0, 'Tunnel to LA');
+      bore.rotation.x = Math.PI / 2;   // (the round half up: it lay on its side, a quarter circle over the box)
       fadd(new THREE.BoxGeometry(8.4, 5.2, 2.6), M.dark, 0, 2.6, 0, 'Tunnel to LA');
       [-1, 1].forEach(sd => { const w = fadd(new THREE.BoxGeometry(1.6, 9, 14), M.concrete, sd * 9.5, 4.5, -6, 'Wing wall'); w.rotation.y = sd * 0.35; });
       railGroup.add(face);
@@ -266,12 +267,8 @@ function railBuild3D() {
           const top = I.platformY - k * ST.rise, bottom = ST.g - 0.4;
           add(new THREE.BoxGeometry(4 * PU, top - bottom, ST.tread), M.concrete, I.platformX, (top + bottom) / 2, z0 + (k - 0.5) * ST.tread, 0, 'Valley Station: stairs from East Road');
         }
-        // handrails both sides, 0.9 m over the step nosings, along the pitch
-        const pitch = Math.atan2(ST.rise, ST.tread), len = Math.hypot(ST.run + ST.tread, ST.n * ST.rise);
-        [-1.85 * PU, 1.85 * PU].forEach(ox => {
-          const hr = add(new THREE.BoxGeometry(0.08, 0.08, len), M.canopy, I.platformX + ox, (I.platformY + ST.g) / 2 + 0.9 * PU, z0 + (ST.run + ST.tread) / 2 - ST.tread / 2, 0, 'Stair handrail');
-          hr.rotation.x = pitch;
-        });
+        // handrails both sides on their posts (Blender: tools/blender/buildings/station_stair_rail.py)
+        if (typeof buildingPropModel === 'function') buildingPropModel(RAIL_STAIR_RAIL_FILE, railGroup, [-1.85 * PU, 1.85 * PU].map(ox => ({ x: I.platformX + ox, y: I.platformY, z: z0 })));
         // the paving from the stairs' foot to East Road (the stairs come down north of the road, clear of it)
         const F = I.footway, fy = gy(I.platformX, (F.z0 + F.z1) / 2);
         add(new THREE.BoxGeometry(F.w, 0.3, F.z1 - F.z0), M.concrete, I.platformX, fy - 0.1, (F.z0 + F.z1) / 2, 0, 'Valley Station: footway to East Road');

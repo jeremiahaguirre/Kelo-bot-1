@@ -20,3 +20,8 @@ test('left at a big project it is away, whether it still counts as plugged in or
   const { run } = loadBundle();
   assert.deepEqual(await J(run, `v.plugged = true; const a = forkliftAway(v); Object.assign(v, { x: C.x, z: C.z }); return JSON.stringify([a, forkliftAway(v)]);`), [true, false]);
 });
+test('left with its forks against the pallet by the lane it is set back to where it lines up, unseen; under the pallet from elsewhere it is not touched', async () => {
+  const { run } = loadBundle();
+  assert.deepEqual(await J(run, `const out = []; Object.assign(v, { x: 10, z: -31.43, rotY: 1.504 }); state.botPos = { x: 8, z: -31 }; out.push(forkliftStandRight()); state.botPos = { x: 200, z: 200 }; out.push(forkliftStandRight(), +v.z.toFixed(1), forkliftStandRight());
+    Object.assign(v, { x: 10, z: -31.43, rotY: 0 }); out.push(forkliftStandRight()); return JSON.stringify(out);`), [false, true, -26.9, false, false]);
+});

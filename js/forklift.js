@@ -540,12 +540,19 @@ function flBackToFront(v) {
       const C = FORKLIFT_CHARGER.park, d = v ? (v.rotY || 0) - C.rotY : 0;
       return Boolean(v) && Math.hypot(v.x - C.x, v.z - C.z) < 1.5 && Math.cos(d) < 0.5;
     }
+// Left with its forks against the big build's pallet by the lane (js/projects.js), no room there to turn: back where it lines up for it
+function flAgainstPallet(v) {
+      if (!v || typeof MEGA_PALLET === 'undefined') return null;
+      const P = MEGA_PALLET, f = flFwd(P.ry), dx = P.x - v.x, dz = P.z - v.z, ahead = dx * f.x + dz * f.z, aside = Math.abs(dx * f.z - dz * f.x), far = FL_SIZE.load + FL_PAD_LINE_UP;
+      return ahead > 1 && ahead < FL_SIZE.load + 2 && aside < 1 && Math.cos((v.rotY || 0) - P.ry) > 0.9 ? { x: P.x - f.x * far, z: P.z - f.z * far, rotY: P.ry } : null;
+    }
 function forkliftStandRight() {
       const v = theForklift(), C = FORKLIFT_CHARGER.park, m = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
-      if (!m || !flBackToFront(v) || forkliftBusy || v.flCrate || state.riding === v.id || (m.userData.load && m.userData.load.children.length)) return false;
-      if (Math.hypot(state.botPos.x - C.x, state.botPos.z - C.z) < 12 || flSpotSeen({ x: C.x, y: m.position.y + 1, z: C.z })) return false;
-      Object.assign(v, { x: C.x, z: C.z, rotY: C.rotY });
-      m.position.x = C.x; m.position.z = C.z; m.rotation.y = C.rotY;
+      const at = flBackToFront(v) ? C : flAgainstPallet(v);
+      if (!m || !at || forkliftBusy || v.flCrate || state.riding === v.id || (m.userData.load && m.userData.load.children.length)) return false;
+      if ([at, v].some(q => Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 12 || flSpotSeen({ x: q.x, y: m.position.y + 1, z: q.z }))) return false;
+      Object.assign(v, { x: at.x, z: at.z, rotY: at.rotY });
+      m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.rotY;
       forkliftChargerShow(v);
       return true;
     }

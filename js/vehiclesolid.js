@@ -781,6 +781,12 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       return hits;
     }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
+// All squares between two corners looked over again, a little each frame (vsMapFrame), before anything else: the farm's yard as a tool is put on or set
+// down. Off the valley's land only what is 16 u round him was: the long sprayer's tail stayed on the map where it had stood, and what was never looked at counted as clear
+function vsAskLand(x0, z0, x1, z1) {
+      if (!vsReady()) return;
+      for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) vsMap.ask.push([i, j, false]);
+    }
 function vsLookAt(points, r) {
       if (!vsReady()) return;
       for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) vsTile(i, j);

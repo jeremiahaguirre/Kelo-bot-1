@@ -399,6 +399,13 @@ function farmTrailYaw(m, h, p) {
       if (!farmImplState.trail) off *= Math.exp(-d / FARM_TRAIL.ease);
       return h + Math.max(-FARM_TRAIL.swing, Math.min(FARM_TRAIL.swing, off));
     }
+// Has a boom room to swing out to angle r? (The sprayer's fold back along its tank, 12 m long: opened as he set off they went through the milk house. They
+// wait till he is past it)
+function farmBoomFree(b, r) {
+      if (typeof vsInDrawn !== 'function' || !b.parent) return true;
+      const len = 11 * FARM_U, h = b.parent.rotation.y + r, s = b.userData.fold.side, c = b.parent.localToWorld(b.position.clone()), ux = Math.sin(h) * s, uz = Math.cos(h) * s;
+      return vsInDrawn([{ x: c.x + ux * len / 2, z: c.z + uz * len / 2, ux, uz, hl: len / 2, hw: 0.3, y0: c.y - 0.4, y1: c.y + 0.6 }]).max <= 0;
+    }
 function farmImplFrame(now) {
       const F = state.farm;
       if (!F || !farmGroup) return;
@@ -436,7 +443,7 @@ function farmImplFrame(now) {
         (U.spinners || []).forEach(s => { s.rotation.y += (work ? 0.6 : 0) * s.userData.spinY; });
         if (U.reel && (work || state.riding === vid)) U.reel.rotation.z -= work ? 0.08 : 0.01;   // (not with nobody in the cab)
         if (U.fan) U.fan.rotation.y += work ? 0.5 : 0;
-        if (U.booms) U.booms.forEach(b => { const want = work ? 0 : -b.userData.fold.side * Math.PI / 2 * 0.98; b.rotation.y += (want - b.rotation.y) * 0.04; });
+        if (U.booms) U.booms.forEach(b => { const want = work ? 0 : -b.userData.fold.side * Math.PI / 2 * 0.98; const r = b.rotation.y + (want - b.rotation.y) * 0.04; if (!work || Math.abs(want - b.rotation.y) < 0.01 || farmBoomFree(b, r)) b.rotation.y = r; });
         if (U.mist) U.mist.visible = work;
       };
       if (F.hitch) place(F.hitch.impl, F.hitch.vid, 'hitch');
@@ -535,6 +542,8 @@ async function farmClearOf(v, key) {
       const q = farmImplParked().find(o => o.key === key), D = me && q && typeof vsKnown === 'function' ? () => ({ boxes: null, D: vsKnown(v).D }) : null;
       for (let i = 0; D && i < 40 && (farmImplState.coupling || vsPoseHits(v, q.x, q.z, 0, { len: q.hw * 1.6, half: q.hl * 0.8, cx: 0 }, 0, D()) === 0); i++) await new Promise(r => setTimeout(r, 200));
     }
+// The yard on the map of what is drawn, gone over again: a tool came off its place or went on to it (js/vehiclesolid.js)
+function farmLookOver() { const a = farmWorld(0, 0), b = farmWorld(82, 114); if (typeof vsAskLand === 'function') vsAskLand(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)); }
 async function farmHitch(v, key) {
       const F = farmState();
       if (F.hitch && F.hitch.impl === key && F.hitch.vid === v.id) return true;
@@ -542,6 +551,7 @@ async function farmHitch(v, key) {
       try {
         // back up to it
         if (!(await farmAtCoupling(v, key))) return false;
+        farmLookOver();
         const back = farmSay(`Hitching the ${FARM_IMPLEMENTS[key].label.toLowerCase()}`, '🔗', 'Lower the arms, pin the hitch, lock the top link, hoses and the PTO shaft on.');
         await farmPause(jobMinutesMs(2));
         F.hitch = { vid: v.id, impl: key };
@@ -561,6 +571,7 @@ async function farmUnhitch() {
         farmImplState.working = null;
         if (farmImplState.coupling) farmImplState.coupling.near = true;
         farmRenderImplements();
+        farmLookOver();
         await farmClearOf(v, key);
       } finally { back(); if (farmImplState.coupling && !farmImplState.coupling.left) farmImplState.coupling = null; }
     }
@@ -1200,6 +1211,11 @@ async function farmOrchardIn(v, a, dir, riding) {
       return false;
     }
 async function farmApproachStrip(v, a, dir) {
+      // (there, but not along the strip, is not there: held on his curve he came to its start the wrong way round and set off across the field)
+      for (let i = 0; i < 3; i++) { if (!(await farmApproachOnce(v, a, dir))) return false; if (state.riding !== v.id || farmImplState.trail || Math.abs(manWrap(state.botRotY - dir * Math.PI / 2)) < 0.35) return true; }
+      return false;
+    }
+async function farmApproachOnce(v, a, dir) {
       const riding = () => (state.riding === v.id && typeof drvRiding === 'function' && drvRiding()) || null;
       if (farmImplState.trail) return farmOrchardIn(v, a, dir, riding);
       const follow = traj => farmFollow(v, a, traj);

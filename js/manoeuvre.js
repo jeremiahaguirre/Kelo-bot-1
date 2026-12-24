@@ -417,7 +417,8 @@ const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
 const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)
 const MAN_CORNER_ON = 7;         // the curve ends where the way goes on straight for this far
 const MAN_CORNER_MS = 4;
-const manCornerLast = { x: Infinity, z: Infinity, planX: Infinity, planZ: Infinity, tries: 0, job: null, to: null, frame: null, solid: null, at: null };
+const MAN_CORNER_SOON = 6;       // so far before the curve is looked for the ground is made ready
+const manCornerLast = { x: Infinity, z: Infinity, planX: Infinity, planZ: Infinity, tries: 0, job: null, to: null, frame: null, solid: null, ground: null, at: null };
 // The point `ahead` units along the route from p: { x, z, h: the way the route goes there, i: its leg }
 function manAlong(p, route, ahead) {
       let ax = p.x, az = p.z, left = ahead;
@@ -454,12 +455,25 @@ function manCorner(p, heading, speed, me) {
       }
       if (!legs.length) return false;
       const turn = Math.abs(manWrap(legs[0][0].h - heading)), left = dc - R * Math.tan(Math.min(turn, 2.2) / 2);   // (left: until its curve must begin)
-      if (turn < MAN_CORNER_TURN || left > 8) return false;
+      if (turn < MAN_CORNER_TURN || left > 8 + MAN_CORNER_SOON) return false;
+      // (the ground there first, a slice a frame while the corner is still ahead: begun where the curve is looked for, the truck had
+      // rolled on by the time it was there, and no curve fitted from where it was then)
       if (!K.job) {
-        const s = { x: p.x, z: p.z, h: heading }, end = legs[legs.length - 1], others = drvOtherVehicles(me);
-        if (!K.solid || K.ride !== state.riding || Math.hypot(p.x - K.at.x, p.z - K.at.z) > 12 || Math.hypot(end[end.length - 1].x - K.to.x, end[end.length - 1].z - K.to.z) > 12)
-          Object.assign(K, { solid: rigGround(me, s, end[end.length - 1], [], RIG_FINE), at: { x: p.x, z: p.z }, to: end[end.length - 1], ride: state.riding });
-        K.job = manCornerJob(s, legs, me, K.solid, others);
+        const s = { x: p.x, z: p.z, h: heading }, end = legs[legs.length - 1];
+        if (!(K.solid || K.ground) || K.ride !== state.riding || Math.hypot(p.x - K.at.x, p.z - K.at.z) > 12 || Math.hypot(end[end.length - 1].x - K.to.x, end[end.length - 1].z - K.to.z) > 12) {
+          const slice = { until: Infinity };
+          Object.assign(K, { solid: null, ground: { slice, steps: rigGroundSteps(me, s, end[end.length - 1], [], RIG_FINE, slice) }, at: { x: p.x, z: p.z }, to: end[end.length - 1], ride: state.riding });
+        }
+        if (!K.solid) {
+          K.frame = frame; K.ground.slice.until = performance.now() + (left > 8 ? MAN_CORNER_MS : MAN_SLICE_MS);
+          const r = K.ground.steps.next();
+          if (!r.done) return false;
+          Object.assign(K, { solid: r.value, ground: null });
+        }
+      }
+      if (left > 8) return false;
+      if (!K.job) {
+        K.job = manCornerJob({ x: p.x, z: p.z, h: heading }, legs, me, K.solid, drvOtherVehicles(me));
         K.job.next();
       }
       K.frame = frame;

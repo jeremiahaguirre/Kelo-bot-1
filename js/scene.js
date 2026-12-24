@@ -2719,6 +2719,14 @@ function pathCellsOf(o, R) {
       K.of.set(o, e);
       return e.cells;
     }
+// The cells that can lie within R of an obstacle: first and last column, first and last row. (A long thin one, the rail bridge's
+// walls, was looked at in a square as wide as it is long: 15 ms of every way he looked for)
+function pathCellRange(o, reach, R) {
+      let ex = reach, ez = reach;
+      if (o.hw !== undefined) { const c = o.rot ? Math.abs(Math.cos(o.rot)) : 1, s = o.rot ? Math.abs(Math.sin(o.rot)) : 0, hd = o.hd || 0; ex = Math.min(ex, c * o.hw + s * hd + R + PATH_CELL); ez = Math.min(ez, s * o.hw + c * hd + R + PATH_CELL); }
+      return [Math.max(0, Math.floor((o.x - ex - PATH_MIN_X) / PATH_CELL)), Math.min(PATH_COLS - 1, Math.floor((o.x + ex - PATH_MIN_X) / PATH_CELL)),
+        Math.max(0, Math.floor((o.z - ez - PATH_MIN_Z) / PATH_CELL)), Math.min(PATH_ROWS - 1, Math.floor((o.z + ez - PATH_MIN_Z) / PATH_CELL))];
+    }
 function pathBlockedGrid(to, from = null) {
       const blocked = new Uint8Array(PATH_COLS * PATH_ROWS);
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2728,8 +2736,7 @@ function pathBlockedGrid(to, from = null) {
         if (obstacleHoldsTarget(o, to) || touching.has(o)) continue;
         const reach = (o.r || 0) + R + PATH_CELL;
         if (!pathByTheBridge(o, reach)) { const L = pathCellsOf(o, R); for (let i = 0; i < L.length; i++) blocked[L[i]] = 1; continue; }
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -2740,8 +2747,7 @@ function pathBlockedGrid(to, from = null) {
       }
       touching.forEach((d0, o) => {
         const reach = (o.r || 0) + R + PATH_CELL;
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {

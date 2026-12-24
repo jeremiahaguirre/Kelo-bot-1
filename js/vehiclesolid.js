@@ -769,7 +769,9 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       return hits;
     }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
-function vsLookAt(points, r) {
+function vsLookAt(points, r) { for (const _ of vsLookAtSteps(points, r)); }
+// (one tile a step)
+function* vsLookAtSteps(points, r) {
       if (!vsReady()) return;
-      for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) vsTile(i, j);
+      for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) if (!vsMap.tiles.has(vsKey(i, j))) { vsTile(i, j); yield; }
     }

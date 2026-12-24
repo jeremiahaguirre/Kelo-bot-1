@@ -1378,6 +1378,17 @@ function boardingSpotInside(p) {
       return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
     }
 
+// The nearest place on a road, DRIVE_BESIDE at most from it, where a machine this long can stand facing any way (null: none)
+function driveRoadBeside(dest, d, G) {
+      if (typeof keloRoadAt !== 'function' || typeof drvBadGround !== 'function') return null;
+      const R = d.len / 2;
+      for (let r = 1; r <= DRIVE_BESIDE; r++) for (let k = 0, n = Math.max(8, Math.round(r * 4)); k < n; k++) {
+        const x = dest.x + Math.cos(k * 2 * Math.PI / n) * r, z = dest.z + Math.sin(k * 2 * Math.PI / n) * r, i = G ? drvCell(x, z) : -1;
+        if (keloRoadAt(x, z) && !drvBadGround(x, z) && obstacleClearAt(x, z, R) && !(i >= 0 && G[i] < R)) return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+      }
+      return null;
+    }
+
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground
 // (never on a roof, in a building or in the lake); a boat stays on the water short of the beach
 function vehicleDestination(v, type, target, posed = false) {
@@ -1389,7 +1400,12 @@ function vehicleDestination(v, type, target, posed = false) {
         const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m ? drvSize(v, m) : null;
         // (or something drawn there that no list has: js/vehiclesolid.js)
         const G = d && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(v)) : null, i = G ? drvCell(dest.x, dest.z) : -1;
-        if (d && (!obstacleClearAt(dest.x, dest.z, d.half + 0.3) || (i >= 0 && G[i] < d.half + 0.3))) return openGroundNear(dest, d.len / 2) || dest;
+        if (d && (!obstacleClearAt(dest.x, dest.z, d.half + 0.3) || (i >= 0 && G[i] < d.half + 0.3))) {
+          const open = openGroundNear(dest, d.len / 2);
+          // (the yard's streets are no open ground to that: asked for a spot in the LA bridge's wall, 5 u from the street, it went 53 u off and
+          // stopped there, BUG-483. Then the nearest road with room for it, if one is beside the place)
+          return (!open || Math.hypot(open.x - dest.x, open.z - dest.z) > DRIVE_BESIDE) && driveRoadBeside(dest, d, G) || open || dest;
+        }
       }
       if (type.mode === 'air' && type.kind !== 'plane' && typeof openGroundNear === 'function') {
         // Its own helipad or balloon field is made for landing on (the hangar wall beside the pad

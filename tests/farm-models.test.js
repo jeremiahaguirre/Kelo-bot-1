@@ -58,7 +58,7 @@ describe('farm buildings stand on the ground inside their lots, clear of each ot
         Object.keys(FARM_BUILDINGS).forEach(key => {
           if (FARM_BUILDINGS[key].inside) return;
           const g = farmBuildingModel(key), r = farmBuildingRect(key);
-          if (farmSite().id === 'west' && key !== 'dryer') g.rotation.y = Math.PI;
+          if (farmTurned(key)) g.rotation.y = Math.PI;
           g.position.set(r.x, getAnalyticalGroundHeight(r.x, r.z), r.z); g.updateMatrixWorld(true);
           let low = Infinity;
           g.traverse(o => {
@@ -90,7 +90,7 @@ describe('farm colliders come from the models (both sites)', () => {
     it(`site ${site}: the bins' and dryer's obstacles are their files' solid pieces, where they are drawn`, async () => {
       const ctx = ctxFor(site);
       const obs = JSON.parse(runInCtx(ctx, `(() => { ['bins', 'dryer'].forEach(k => { state.farm.buildings[k] = { stage: 'done', prog: 1 }; }); farmBuildingObstacles();
-        const r = {}; ['bins', 'dryer'].forEach(k => { r[k] = { rect: farmBuildingRect(k), flip: farmSite().id === 'west' && k !== 'dryer' ? -1 : 1 }; });
+        const r = {}; ['bins', 'dryer'].forEach(k => { r[k] = { rect: farmBuildingRect(k), flip: farmTurned(k) ? -1 : 1 }; });
         return JSON.stringify({ list: worldObstacles.filter(o => o.farm && o.piece), r, U: FARM_U }); })()`));
       for (const key of ['bins', 'dryer']) {
         const { pieces } = await glb(key), { rect, flip } = obs.r[key], U = obs.U;

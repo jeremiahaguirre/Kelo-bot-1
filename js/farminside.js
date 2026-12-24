@@ -17,10 +17,10 @@ const FARM_IN = {
 const FARM_BARN_LAMP = { colour: 0xffdfb0, y: 4.1, intensity: 95, distance: 30, decay: 1.6, up: 0.5 };
 const farmIn = { group: null, asked: false, lamp: null, k: 0, lens: null, t: 0, shown: null, doors: { n: 0, s: 0, pen0: 0, pen1: 0 } };
 
-function farmInFlip() { const S = farmSite(); return S && S.id === 'west' ? -1 : 1; }
-function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(); return { x: r.x + f * x * FARM_U, z: r.z + f * z * FARM_U }; }
+function farmInFlip(key) { return farmTurned(key) ? -1 : 1; }
+function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(key); return { x: r.x + f * x * FARM_U, z: r.z + f * z * FARM_U }; }
 // Where a world point is in the barn, in its own metres
-function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInFlip(); out.x = (p.x - r.x) / FARM_U * f; out.z = (p.z - r.z) / FARM_U * f; return out; }
+function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInFlip(key); out.x = (p.x - r.x) / FARM_U * f; out.z = (p.z - r.z) / FARM_U * f; return out; }
 
 // --- The cattle in the barn -------------------------------------------------------------------------------------
 // Stalls 0..11: west and east in turn from the door; x of a cow's middle in her stall, of the cow alley, at the feed
@@ -108,7 +108,7 @@ function farmBarnAlleyFree(s) { const q = s.stall; return !farm2V.big || !farm2V
 function farmBarnPut(s, a) {
       const q = s.stall = farmBarnSlot(s, a), p = farmInAt('barn', q.side * (q.pen ? q.x : FARM_BARN.stall), q.z);
       s.x = p.x; s.z = p.z; s.tx = p.x; s.tz = p.z; s.path.length = 0; s.pi = 0; s.mode = 'stand'; s.feeding = false;
-      if (!q.pen) s.h = q.side * farmInFlip() > 0 ? 0 : Math.PI;
+      if (!q.pen) s.h = q.side * farmInFlip('barn') > 0 ? 0 : Math.PI;
     }
 // What she does next in the barn: lies or stands in her stall, now and then out to the feed and back (true: she is seen to)
 function farmBarnNext(s, night) {

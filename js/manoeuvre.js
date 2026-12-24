@@ -802,7 +802,7 @@ function manStart(s, goal, me, opts, to, next = null) {
         return begin(hold);
       }
       const loop = manLoop(s, goal, me, share);
-      if (loop) return begin(loop);
+      if (loop) return begin(Object.assign(loop, { from: s, goal }));   // (as manPose does with one that was searched for)
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = search();
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
@@ -954,6 +954,9 @@ function manPose(dt) {
         // (found while it still rolls: driven once it stands)
         if (r.done && r.traj && still.v > 0) { T.ready = r; return still; }
         if (r.done && r.traj && T.close) r.traj.close = true;
+        // (where it began and what it was for: held on it, js/vehiclesolid.js remembers those, so the same is not planned again. With its last
+        // pose for the goal, up to 1.5 u beside it, the mixer drove the same 16 poses into the same railing five times, BUG-527)
+        if (r.done && r.traj && T.from && T.goal) Object.assign(r.traj, { from: T.from, goal: T.goal });
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);

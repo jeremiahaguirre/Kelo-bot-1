@@ -134,7 +134,7 @@ function vsExtent(id, m) {
 // --- Boxes in the world, and how deep one is in another --------------------------------------------------
 function vsPlace(boxes, x, y, z, a) {   // (a: rotation.y; its nose is local +x, on (cos a, -sin a))
       const c = Math.cos(a), s = Math.sin(a);
-      return boxes.map(b => ({ x: x + c * b.x + s * b.z, z: z - s * b.x + c * b.z, ux: c * b.ux + s * b.uz, uz: -s * b.ux + c * b.uz, hl: b.hl, hw: b.hw, y0: y + b.y0, y1: y + b.y1, part: b.part }));
+      return boxes.map(b => ({ x: x + c * b.x + s * b.z, z: z - s * b.x + c * b.z, ux: c * b.ux + s * b.uz, uz: -s * b.ux + c * b.uz, hl: b.hl, hw: b.hw, y0: y + b.y0, y1: y + b.y1, own: y, part: b.part }));   // (own: what it stands on, vsInDrawn)
     }
 // Two turned boxes on the ground: how far one is in the other, the shortest way out (0 or less: apart)
 function vsInto(a, b, pad) {
@@ -355,6 +355,18 @@ function vsFaceCells() {
       }
       return (vsFaceList.cells = g);
     }
+// The bands a body from y0 to y1 over the ground has something in
+function vsBands(y0, y1) { let bits = 0; for (let q = 0; q < VS_Q; q++) if (y1 > VS_HIGH[q] + 0.02 && y0 < VS_HIGH[q + 1] - 0.02) bits |= 1 << q; return bits; }
+// Is anything drawn in this square (its number from the map's middle) between two heights in the world? By the shapes themselves
+function vsReallyThere(u, v, y0, y1) {
+      const x = u * VS_CELL, z = v * VS_CELL, e = VS_CELL * 0.1; let hit = false;
+      for (const r of vsRecsOver(x - e, z - e, x + VS_CELL + e, z + VS_CELL + e, y0 - VS_HIGH[0])) {
+        if (r.b[1] > y1 || r.b[4] < y0 || !vsStill(r) || vsDoorway(r)) continue;
+        solidTriangles(r, x - e, y0, z - e, x + VS_CELL + e, y1, z + VS_CELL + e, t => { if (!hit) { const N = solidNearest(t, x + VS_CELL / 2, z + VS_CELL / 2, y0, y1); hit = Boolean(N && N.d < VS_CELL * 0.6); } });
+        if (hit) return true;
+      }
+      return false;
+    }
 // How deep a body is in what is drawn there: { max, sum, at }. (A square's middle in a box counts, with half a square round it)
 const VS_EDGE = 0.1;
 function vsInDrawn(body, pad = 0) {
@@ -369,14 +381,17 @@ function vsInDrawn(body, pad = 0) {
       for (const b of body) {
         const hl = b.hl + E, hw = b.hw + E, ax = Math.abs(b.ux), az = Math.abs(b.uz), ex = ax * hl + az * hw, ez = az * hl + ax * hw;
         if (Math.abs(b.x - gx) + Math.abs(b.z - gz) > 2) { gx = b.x; gz = b.z; g = getIslandGroundHeight(gx, gz); }
-        let bits = 0; for (let q = 0; q < VS_Q; q++) if (b.y1 - g > VS_HIGH[q] + 0.02 && b.y0 - g < VS_HIGH[q + 1] - 0.02) bits |= 1 << q;
-        if (!bits) continue;
+        const bits = vsBands(b.y0 - g, b.y1 - g); if (!bits) continue;
+        // (the bands the planners count this box in, over what it stands on. It stands some centimetres higher or lower than the ground right
+        // under the box, and that alone put the mixer's mirrors, 1.67 u up, in the band of a 1 m railing: held there for good on a way planned
+        // over it, BUG-527. In a band the plan does not have, what is drawn there is asked for its true height)
+        const sure = b.own === undefined ? bits : bits & vsBands(b.y0 - b.own, b.y1 - b.own);
         for (let u = Math.floor((b.x - ex) / VS_CELL), u1 = Math.floor((b.x + ex) / VS_CELL); u <= u1; u++) for (let v = Math.floor((b.z - ez) / VS_CELL), v1 = Math.floor((b.z + ez) / VS_CELL); v <= v1; v++) {
           const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N);
           if (i !== ti || j !== tj) { ti = i; tj = j; T = vsTile(i, j); }
-          if (!T || !(T[(v - j * VS_N) * VS_N + u - i * VS_N] & bits)) continue;
+          const there = T ? T[(v - j * VS_N) * VS_N + u - i * VS_N] & bits : 0; if (!there) continue;
           const dx = (u + 0.5) * VS_CELL - b.x, dz = (v + 0.5) * VS_CELL - b.z, d = Math.min(hl - Math.abs(dx * b.ux + dz * b.uz), hw - Math.abs(-dx * b.uz + dz * b.ux));
-          if (d > 0) { o.sum += d; if (d > o.max) { o.max = d; o.at = [dx + b.x, dz + b.z]; } }
+          if (d > 0 && ((there & sure) || vsReallyThere(u, v, b.y0, b.y1))) { o.sum += d; if (d > o.max) { o.max = d; o.at = [dx + b.x, dz + b.z]; } }
         }
       }
       return o;
@@ -743,7 +758,7 @@ function vsPlanBoxes(v) {
       const out = [];
       let high = 0;
       for (const b of W.out) {
-        let bits = 0; for (let q = 0; q < VS_Q; q++) if (b.y1 > VS_HIGH[q] + 0.02 && b.y0 < VS_HIGH[q + 1] - 0.02) bits |= 1 << q;
+        const bits = vsBands(b.y0, b.y1);
         high = Math.max(high, b.y1);
         if (!bits) continue;
         const L = out[out.length - 1];

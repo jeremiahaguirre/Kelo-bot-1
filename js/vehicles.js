@@ -1015,6 +1015,9 @@ function vehSteerSlew(rs, want, dt) {
       else { rs.steer = next; rs.steerVel = nv; }
       return rs.steer;
     }
+// No springs between their frame and what they stand on: they do not squat or dive. (Nodding by 2.3 degrees as it drove off, the grader's tail, 8.7 u
+// behind its middle, came down 35 cm, to the ground, and went 66 cm into the edge of the house pad behind it, BUG-528)
+const VEH_UNSPRUNG = new Set(['grader', 'dozer', 'excavator', 'soilroller', 'tandemroller', 'paver']);
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -1070,7 +1073,7 @@ function vehicleRideFrame(now) {
           if (moving || turned || settling || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
             if (moving || turned || settling || !rs.pitchSet) {
               const slope = axlesStand(m.position.x, m.position.z, a, rs.halfBase, rs.midBase).pitch;
-              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
+              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid || VEH_UNSPRUNG.has(v.kind) ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;
             rs.pitchSet = true;

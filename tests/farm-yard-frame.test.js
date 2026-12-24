@@ -29,3 +29,13 @@ test('a tool standing in its row belongs to its chunk, drawn away it is let go, 
     const wheels = m.children.filter(o => o.userData.wheelRadius && Math.abs(o.userData.wheelRadius - .25 * FARM_U) < 1e-6); out.push(wheels.length, wheels[0].children.length); return JSON.stringify(out); })()`));
   assert.equal(JSON.stringify(r), '[1,-1,1,true,1,3]');
 });
+test('nothing falls under the big barn\'s roof: the cut is in the shader the snow and the rain really get', () => {
+  const { ctx: B, run: go } = require('./bundle-sandbox.js').loadBundle(); B.THREE = require('three');
+  const [drawn, frag] = JSON.parse(go(`(() => { const o = { userData: {}, material: {} }; matterFallStops(o); const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.points.vertexShader, fragmentShader: THREE.ShaderLib.points.fragmentShader };
+    o.material.onBeforeCompile(sh); return JSON.stringify([sh.uniforms.dryAt === snowDry.at && sh.uniforms.drySize === snowDry.size, sh.fragmentShader]); })()`));
+  assert.ok(drawn); assert.match(frag, /\|\| barnDry\( vKeloFall \) \) discard/);
+  assert.doesNotMatch(require('fs').readFileSync(require('path').join(__dirname, '../js/seasons.js'), 'utf8'), /mat\.onBeforeCompile/, 'js/matterstate.js puts its own in its place');
+  // the roof of the model: 9.86 m at the ridge, 8.67 at the knee, 5.28 at the wall (tools/blender/farm/barn.py)
+  const m = frag.match(/min\( 1\.0 - ([\d.]+) \* q\.x, ([\d.]+) - ([\d.]+) \* q\.x \)/).slice(1).map(Number), y = q => 9.86 * Math.min(1 - m[0] * q, m[1] - m[2] * q);
+  for (const [x, h] of [[0, 9.86], [4.5, 8.67], [9, 5.28]]) assert.ok(Math.abs(y(x / 9) - h) < 0.03, `${x}: ${y(x / 9)}`);
+});

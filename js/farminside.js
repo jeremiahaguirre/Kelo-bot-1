@@ -11,6 +11,7 @@ const FARM_IN = {
   doorAt: 4.2,      // metres from its middle somebody has a door opened at
   doorSpeed: 1.1,   // m/s along the track (a 4.3 m leaf by hand)
   leaf: 4.35,       // metres the leaf slides
+  ridge: 9.86,      // the roof's sheet at the ridge over the ground; 8.67 at the knee, 5.28 at the wall (barn.py, js/seasons.js)
   swing: 1.5, swingSpeed: 1.1
 };
 // The barn's one real light, among the drawn lamps (barn_in.glb): over whoever is in there, between the lofts
@@ -276,7 +277,7 @@ function farmInsideFrame(now) {
       farmInLocal('barn', camera.position, L);
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - 9), Math.max(0, Math.abs(L.z) - 15)), low = camera.position.y - shell.position.y < 10 * FARM_U, inside = out === 0 && low;
       if (out < FARM_IN.load && (inside || !I.group || (I.round || 0) % 8 === 0)) farmInBuild();
-      if (typeof snowDry !== 'undefined') { const b = shell.position; snowDry.at.value.copy(b); snowDry.size.value.set(9 * FARM_U, 9.7 * FARM_U, 15 * FARM_U); }
+      if (typeof snowDry !== 'undefined') { const b = shell.position; snowDry.at.value.copy(b); snowDry.size.value.set(9 * FARM_U, FARM_IN.ridge * FARM_U, 15 * FARM_U); }   // (to the top of the roof's sheet, as the model has it: a hand lower, flakes hung under it)
       // (the insides are there now, or his straw is more or less: his way round them too)
       // (asked every eighth frame: counting his straw in each was a third of what this costs while nobody is near)
       if (!I.solidSig || (I.round = (I.round || 0) + 1) % 8 === 0) {
@@ -332,7 +333,7 @@ function farmInGlass(shell, show, dt, lamp) {
     }
 // The barn as a room for js/roomsight.js: with the lens in there, what stands outside is drawn only where a window or an open door shows it. The windows are where
 // the model's panes are, the doors as large as their leaves. (Its sides count as wall up to the ridge: whoever looks out over the eaves looks through the roof first)
-function farmInUnderRoof(x, y, z) { const dx = Math.abs(x) / 9; return dx < 0.99 && Math.abs(z) < 14.85 && y > 0 && y < 9.7 * Math.min(1 - 0.26 * dx, 1.52 - dx) - 0.35; }   // (metres, the barn's own)
+function farmInUnderRoof(x, y, z) { const dx = Math.abs(x) / 9; return dx < 0.99 && Math.abs(z) < 14.85 && y > 0 && y < FARM_IN.ridge * Math.min(1 - 0.2434 * dx, 1.2253 - 0.6897 * dx) - 0.35; }   // (metres, the barn's own)
 function farmInSight() {
       const g = farmBuildingMeshes.barn, P = g && g.userData.panes, D = g && g.userData.doors; if (!P || !P.glass.length || !D || !D.n || !D.s) return null;
       g.updateWorldMatrix(true, true);

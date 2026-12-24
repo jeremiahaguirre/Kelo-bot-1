@@ -358,7 +358,7 @@ function applySeasonLook(season = currentSeason()) {
       seasonApplied = season;
     }
 
-const snowDry = { at: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() } };   // a roof's middle at the ground, half its width, its ridge's height, half its length (js/farminside.js; 0: none)
+const snowDry = { at: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() } };   // a roof's middle at the ground, half its width, its ridge's height, half its length (js/farminside.js sets it, js/matterstate.js matterFallStops lets nothing fall in there; 0: none)
 function buildSnowfall() {
       const count = 1400;
       const pts = new Float32Array(count * 3);
@@ -372,11 +372,6 @@ function buildSnowfall() {
       const matOpts = { color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false };
       if (typeof roundPointTexture === 'function') matOpts.map = roundPointTexture();
       const mat = new THREE.PointsMaterial(matOpts);
-      // (none under the big barn's roof: the flakes fall round the camera, wherever it is)
-      mat.onBeforeCompile = sh => {
-        sh.uniforms.dryAt = snowDry.at; sh.uniforms.drySize = snowDry.size;
-        sh.vertexShader = 'uniform vec3 dryAt;\nuniform vec3 drySize;\n' + sh.vertexShader.replace(/}\s*$/, 'vec3 dw = abs((modelMatrix * vec4(position, 1.0)).xyz - dryAt), dq = dw / max(drySize, vec3(0.001));\nif (drySize.x > 0.0 && dq.x < 1.0 && dq.z < 1.0 && (modelMatrix * vec4(position, 1.0)).y - dryAt.y < drySize.y * min(1.0 - 0.13 * dq.x * 2.0, 1.52 - dq.x)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; }\n}');
-      };
       snowfall = new THREE.Points(geo, mat);
       snowfall.frustumCulled = false;
       snowfall.visible = false;

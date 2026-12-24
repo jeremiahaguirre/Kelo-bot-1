@@ -901,7 +901,7 @@ const KELO_SKINS = [
     id: 'nebula', name: 'Galaxy', priceCents: 499, currency: 'USD', rarity: 'legendary',
     blurb: 'A planet with a ring for a head, a body full of stars, and a galaxy turning round his waist.',
     view: { yaw: 0.3, elev: 0.1 },
-    palette: {
+    closes: ['ring'], palette: {
       shell: { color: 0xffffff, metalness: 0.2, roughness: 0.25, clearcoat: 1, clearcoatRoughness: 0.05, emissive: 0xffffff, emissiveIntensity: 0.55 },
       cream: { color: 0x1a1240 },
       cover: { color: 0x150e33, metalness: 0.3, roughness: 0.3 },

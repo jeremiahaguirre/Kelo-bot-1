@@ -161,7 +161,7 @@ beam(N + 'mud', pine, (-1.52, F(.02), 2.52), (-1.585, F(1.4), 2.5), .025, .025);
 n = 'wash'; B(n, enamel, .46, .02, .6, 1.36, .66, 3.8); [B(n, enamel, .46, .24, .03, 1.36, .78, 3.8 + s * .3) for s in (-1, 1)]; B(n, enamel, .03, .24, .6, 1.13, .78, 3.8); B(n, enamel, .04, .4, .63, 1.58, .86, 3.8)
 for s in (-1, 1): pipe(N + n, iron, [(1.18, F(0), 3.8 + s * .25), (1.18, F(.66), 3.8 + s * .25)], .017, 8); pipe(N + n, iron, [(1.54, F(0), 3.8 + s * .25), (1.54, F(.66), 3.8 + s * .25)], .017, 8)
 pipe(N + n, brass, [(1.57, F(.98), 3.8), (1.42, F(.98), 3.8), (1.42, F(.92), 3.8)], .012, 8, .03); [lathe(N + n, brass, [(.024, -.05), (.024, -.03), (.008, -.03), (.008, 0)], (1.57, F(1.0), 3.8 + s * .12), 8, 'x') for s in (-1, 1)]; pipe(N + n, steel, [(1.36, F(.66), 3.8), (1.36, F(.35), 3.8), (1.58, F(.35), 3.8)], .02, 8, .06)
-B(n, M('paint', 'soap', 0xd9c48a, 0, .5), .05, .025, .08, 1.36, .915, 4.1); pipe(N + n, brass, [(1.61, F(1.3), 3.15), (1.56, F(1.3), 3.15), (1.56, F(1.3), 3.45), (1.61, F(1.3), 3.45)], .008, 6, .02); B('mud', rubber, .9, .012, .55, 0, .006, 4.35); B('mud', galv, .5, .02, .34, 1.3, .01, 2.75); [boot(x, 2.72, .1, rubber, .3) for x in (1.2, 1.36)]
+B(n, M('paint', 'soap', 0xd9c48a, 0, .5), .05, .025, .08, 1.36, .915, 4.1); pipe(N + n, brass, [(1.61, F(1.3), 3.15), (1.56, F(1.3), 3.15), (1.56, F(1.3), 3.45), (1.61, F(1.3), 3.45)], .008, 6, .02); B('mud', rubber, .9, .012, .55, 0, .006, 4.35); B('mud', galv, .5, .02, .34, 1.3, .01, 2.75)
 B('mud', pine, .2, .025, .7, 1.5, 1.42, 4.15) ; [beam(N + 'mud', iron, (1.58, F(1.3), z), (1.45, F(1.41), z), .02, .012, (0, 0, 1)) for z in (3.9, 4.4)]; [B('mud', leather, .1, .03 + .01 * k, .2, 1.49, 1.45 + .006 * k, 3.95 + k * .21, (0, .2 * k, 0)) for k in range(3)]
 # === LIVING ROOM: the wood stove on its hearth before the brick breast, sofa, chair by the window, books
 n = 'hearth'; bricks(N + n, 4.25, -.54, 1.5, .14, F(0), CEIL, True); B(n, stone, 1.7, .012, 1.25, 4.25, .006, .15); [B(n, reds[(i * 3 + k * 2 + i * k) % 3], .204, .012, .092, 3.505 + k * .213, .016, -.42 + i * .1) for i in range(12) for k in range(8)]
@@ -298,4 +298,13 @@ pot('washbasket', wicker, -6.08, 0, -1.2, .2, .42); pillow(N + 'washbasket', lin
 # the desk: a paper basket, the glass on the wall that tells the weather
 pot('deskthings', wicker, -1.75, 0, -4.6, .13, .3); C('deskthings', paper, .1, .09, .1, -1.75, .28, -4.6, .045)
 lathe(N + 'deskthings', dark, [(0, 0), (.1, 0), (.1, .02), (.08, .03), (0, .03)], (.42, F(1.6), -4.86), 24, 'z', mtx=rotm((math.pi / 2, 0, 0))); lathe(N + 'deskthings', paper, [(.078, .031), (0, .032)], (.42, F(1.6), -4.86), 24, 'z', mtx=rotm((math.pi / 2, 0, 0))); torus(N + 'deskthings', brass, (.42, F(1.6), -4.828), .08, .006, 'z', 24, 5); box(N + 'deskthings', black, (.008, .06, .002), (.43, F(1.62), -4.827), (0, 0, -.5))
+# === IN HIS HANDS (js/farmhouselife.js): each made at the origin, drawn only while he uses it
+O_ = (0, 0, 0); yolk = M('paint', 'yolk', 0xe8a52c, 0, .35); eggwhite = M('paint', 'eggwhite', 0xf6f1e4, 0, .45)
+lathe('tool__pan', iron, [(0, 0), (.105, 0), (.125, .035), (.12, .036), (.1, .006), (0, .006)], O_, 20); beam('tool__pan', iron, (.115, .03, 0), (.29, .05, 0), .024, .01)
+for k, (x, z) in enumerate(((-.03, .035), (.045, .0), (-.03, -.045))): lathe('tool__eggs', eggwhite, [(.047, 0), (.04, .006), (0, .008)], (x, .007, z), 14); lathe('tool__eggs', yolk, [(.017, .006), (.013, .014), (0, .017)], (x, .007, z), 12)
+lathe('tool__bowl', enamel, [(0, 0), (.05, 0), (.1, .05), (.115, .085), (.11, .085), (.095, .05), (.045, .008), (0, .008)], O_, 20)
+for k in range(5): lathe('tool__bowl', egg, [(0, 0), (.016, .008), (.021, .025), (.014, .045), (0, .054)], (math.cos(k * 1.26) * .05, .035, math.sin(k * 1.26) * .05), 9)
+lathe('tool__plate', enamel, [(0, 0), (.06, 0), (.12, .014), (.122, .019), (.062, .007), (0, .007)], O_, 20); lathe('tool__slice', bread, [(0, 0), (.045, .002), (.05, .008), (.045, .014), (0, .015)], (0, .008, 0), 12)
+pipe('tool__log', log, [(-.2, 0, 0), (.2, .004, 0)], .05, 9); lathe('tool__spatula', steel, [(0, 0), (.004, .02), (.004, .14)], O_, 6); box('tool__spatula', dark, (.018, .12, .012), (0, .2, 0)); box('tool__spatula', steel, (.06, .004, .07), (0, .002, .03))
+lathe('tool__boot', rubber, [(0, .02), (.047, .02), (.046, .1), (.054, .24), (.048, .24), (.04, .1), (0, .05)], O_, 14); cushion('tool__boot', rubber, (.088, .08, .235), (0, .05, .05), .035, .01); cushion('tool__boot', black, (.096, .02, .25), (0, .01, .05), .009)
 save('farmhouse_in')

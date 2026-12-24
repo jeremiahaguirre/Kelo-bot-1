@@ -175,6 +175,7 @@ function farmHouseFrame(now) {
         const q = inside ? L : heIn ? him : null, R = q && farmHouseRoom(q.x, q.z); if (R) { const p = farmInAt('farmhouse', R[5], R[6]); H.lamp.position.set(p.x, shell.position.y + 0.25 + (S.up + 1.62) * FARM_U, p.z); }
         H.lamp.intensity = P.intensity * H.k + day; H.lamp.color.setHex(P.colour).lerp(farmHouseSky, day / (H.lamp.intensity || 1));
       }
+      if (typeof farmHouseLifeFrame === 'function') farmHouseLifeFrame(now, dt, H, shell);
       if (show && H.hands) { const w = worldNow(), h = w.hour + (w.minute || 0) / 60; H.hands.hour.rotation.z = -h / 12 * Math.PI * 2; H.hands.minute.rotation.z = -(h % 1) * Math.PI * 2; }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmHouseFrame);

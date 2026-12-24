@@ -344,6 +344,7 @@ function sndOutdoors(now) {
       if (w) { const p = w.pos || keloGroup.position; keloSoundLoop('water', 'water', p.x, p.y, p.z); }
       if (typeof solarKit !== 'undefined' && solarKit.water && solarKit.pole && solarKit.pole.mode === 'work') sndAtHim('water', 'water');
       if (typeof pastimeStoveGroup !== 'undefined' && pastimeStoveGroup && pastimeStoveGroup.userData.cooking) keloSoundLoop('stove', 'sizzle', PASTIME_SPOTS.stove.x, 1, PASTIME_SPOTS.stove.z);
+      if (typeof farmHouseSounds === 'function') farmHouseSounds();
       if (typeof pastimeFire !== 'undefined' && pastimeFire && pastimeFire.light && pastimeFire.light.intensity > 0.3) keloSoundLoop('fire', 'fire', PASTIME_SPOTS.campfire.x, gy(PASTIME_SPOTS.campfire.x, PASTIME_SPOTS.campfire.z), PASTIME_SPOTS.campfire.z);
       if (typeof ambCar !== 'undefined' && ambCar && ambCar.model && ambCar.model.visible && ambCar.wait <= 0) { const p = ambCar.model.position; keloSoundLoop('towncar', 'car', p.x, p.y + 0.5, p.z); }
     }

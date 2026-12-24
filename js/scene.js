@@ -3889,6 +3889,15 @@ function animateDiorama() {
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
+        } else if (typeof farmHousePose === 'function' && farmHousePose()) {
+          // At the farmhouse's table, or in its bed (js/farmhouselife.js)
+          const at = farmHousePose();
+          keloGroup.position.set(at.x, at.y, at.z);
+          keloGroup.rotation.set(at.rx, at.ry, 0);
+          if (at.act) keloAction(at.act);
+          weldingSparks.visible = false;
+          if (miningDebrisParticles) miningDebrisParticles.visible = false;
+          forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
           keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z);   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);

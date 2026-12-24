@@ -272,6 +272,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
         // the whole sleep; afterwards the night goes on with other things.
         const key = where === 'bed' ? 'home.sleep' : 'home.doze';
         if (!state.sleepRec || state.sleepRec.key !== key) state.sleepRec = { where, ...jobWorkRec(key) };
+        if (home && home.farm) state.sleepRec.farm = true;   // (after a reload he goes on sleeping there)
         const rec = state.sleepRec, goal = where === 'bed' ? 100 : 30;
         const perMin = Math.max(0, goal - state.health) / Math.max(1, jobWorkTotalMin(rec) - (Number(rec.doneMin) || 0));
         let last = Date.now();
@@ -302,6 +303,7 @@ async function goToSleep(originLabel = 'Sleepy', where = 'bed', home = null) {
         // ended here (slept out, or woken): the record goes. Only a reload leaves it, to carry the sleep on.
         state.sleepRec = null;
         state.isSleeping = false;
+        if (home && home.leave) { try { await home.leave(); } catch (e) { console.warn('farmhouse bed:', e); } }
         state.isPracticing = false;
       }
     }
@@ -321,7 +323,7 @@ function needsTick() {
 
       // A sleep cut off by a reload goes on for the rest of its time (state.sleepRec, goToSleep)
       if (state.sleepRec && typeof state.sleepRec === 'object') {
-        if (typeof jobWorkFrac === 'function' && jobWorkFrac(state.sleepRec) < 1) { goToSleep('Back to sleep', state.sleepRec.where === 'here' ? 'here' : 'bed'); return; }
+        if (typeof jobWorkFrac === 'function' && jobWorkFrac(state.sleepRec) < 1) { goToSleep('Back to sleep', state.sleepRec.where === 'here' ? 'here' : 'bed', state.sleepRec.farm && typeof farmHouseBed === 'function' ? farmHouseBed(true) : null); return; }
         state.sleepRec = null;
       }
       // Total exhaustion: he collapses wherever he is
@@ -333,8 +335,8 @@ function needsTick() {
       // Once he knows, he takes care of himself; before that, he sometimes tries things by accident
       const stopped = typeof megaStoppedFor === 'function' ? megaStoppedFor() : '';
       if ((state.hydration < 35 || stopped === 'water') && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
-      if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
-      if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
+      if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { if (typeof farmHouseMealHere === 'function' && farmHouseMealHere()) farm2Locked(farmHouseMeal); else eatSomething(); return; }
+      if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(undefined, 'bed', typeof farmHouseBed === 'function' ? farmHouseBed() : null); return; }
     }
 
 // Called from the animation loop while he walks: tired legs give way now and then

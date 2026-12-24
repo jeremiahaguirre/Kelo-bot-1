@@ -21,7 +21,7 @@ const LA_SURFER = {
   leash: 4.3,
   feet: [0.45, -0.62]          // front and back, along the board
 };
-const laSurfer = { on: false, t: 0, last: 0, step: null, done: null, fail: null, board: null, s: 0, d: 0, yaw: 0, v: 0, lean: 0, y: null, pitch: 0, roll: 0, off: null, w: 0, letGo: false,
+const laSurfer = { on: false, t: 0, last: 0, step: null, done: null, fail: null, board: null, flip: 0, s: 0, d: 0, yaw: 0, v: 0, lean: 0, y: null, pitch: 0, roll: 0, off: null, w: 0, letGo: false,
   tilt: 0, fell: 0, was: null, ease: null, same: false, sit: 0, pose: null, from: null, keys: null, keyT: 0, cyc: 0, stroke: 0, mode: '', ride: null, top: 0.05, view: null, Q: null, P: null };
 
 // --- Poses --------------------------------------------------------------------------------------------------------
@@ -86,10 +86,18 @@ function laSurferBoard(dt, first) {
       S.Q.setFromEuler(_lsrE.set(-S.pitch - 0.7 * hop, S.yaw, S.roll + 0.5 * hop, 'YXZ'));
       const g = S.board;
       if (!g) return;
-      g.quaternion.copy(S.Q).multiply(_lsrQ.setFromAxisAngle(_lsrV.set(0, 1, 0), Math.PI / 2));
+      g.quaternion.copy(S.Q).multiply(_lsrQ.setFromAxisAngle(_lsrV.set(0, 1, 0), Math.PI / 2 + S.flip));
       g.position.copy(_lsrV.set(0, -S.top, 0).applyQuaternion(S.Q)).add(S.P);
       g.userData.go();
     }
+
+// Half a turn if it lies on the water with its tail out to sea (its fins tell)
+function laSurferFlip(g) {
+      const box = new THREE.Box3(), c = new THREE.Vector3(); let at = null;
+      g.userData.board.traverse(o => { if (o.isMesh && o.material && o.material.name === 'fin') at = box.setFromObject(o, true).getCenter(c).x; });
+      return at !== null && at < g.position.x ? Math.PI : 0;
+    }
+function laSurferOwns(o) { const b = laSurfer.board && laSurfer.board.userData.board; for (let p = o; b && p; p = p.parent) if (p === b) return true; return false; }
 
 // --- He on the board ------------------------------------------------------------------------------------------------
 // What a pose asks for may change from one frame to the next (another pose, a hand that comes down on the board); he does not: such a
@@ -197,6 +205,7 @@ function laSurferOn(board, s, d, yaw) {
       const S = laSurfer;
       Object.assign(S, { on: true, last: performance.now() / 1000, board, s, d, yaw, v: 0, lean: 0, pitch: 0, roll: 0, off: null, w: 1, letGo: false, tilt: 0, stood: 0, fell: 0, step: null, keys: null, stroke: 0, mode: 'lie', ride: null });
       S.Q = S.Q || new THREE.Quaternion(); S.P = S.P || new THREE.Vector3();
+      S.flip = board ? laSurferFlip(board) : 0;
       S.top = board ? board.userData.top - board.userData.y : 0.05;
       laSurfMarkOn(); laSurfLeashOn();
       laSurfStep(S.last, laSurfNow.k); laSurferBoard(0, true);
@@ -206,7 +215,8 @@ function laSurferOn(board, s, d, yaw) {
       p.lGrip = keloLeftHand.userData.grip || 0; p.rGrip = keloRightHand.userData.grip || 0;
       S.pose = p; laSurferEaseFrom();
     }
-function laSurferOff() { const S = laSurfer; S.on = false; S.step = S.done = S.fail = S.keys = S.ride = S.off = null; S.board = null; laSurfLeashOff(); keloGroup.rotation.order = 'YXZ'; }
+function laSurferOff() { const S = laSurfer, f = S.fail; S.on = false; if (f) f(new Error('aborted'));   // (what waits for a step of his ends with it, and cleans up after itself)
+      S.step = S.done = S.fail = S.keys = S.ride = S.off = null; S.board = null; laSurfLeashOff(); keloGroup.rotation.order = 'YXZ'; }
 
 // --- What he does to the water (js/lasurfmark.js) ----------------------------------------------------------------------
 const _lsrF = {}, _lsrB2 = { s: 0, d: 0, ds: 0, dd: 1, v: 0, up: false, turn: 0, press: 1 };
@@ -418,13 +428,14 @@ async function laSurferFall(R) {
         // he: thrown, then in the water and carried a little with it
         const water = LA_SEA_Y + laSurferH(O.s, O.d), wet = O.y < water;
         O.vy = wet ? O.vy * Math.exp(-3 * dt) + (water - O.y) * 9 * dt : O.vy - 15.7 * dt;
-        if (wet && !under) { under = true; laSurfSplash(O.s, O.d, 1); } else if (under && !up && O.vy > 0 && O.y > water - 0.5) { up = true; laSurfRing(O.s, O.d, 0.2); }
+        if (wet && !under && S.t - S.fell > 0.4) { under = true; laSurfSplash(O.s, O.d, 1.25); } else if (under && !up && O.vy > 0 && O.y > water - 0.5) { up = true; laSurfRing(O.s, O.d, 0.2); }
         O.y += O.vy * dt; const e = Math.exp(-(wet ? 1.8 : 0.2) * dt); O.vs *= e; O.vd *= e; O.s += O.vs * dt; O.d += O.vd * dt;
         level.setFromAxisAngle(_lsrV.set(0, 1, 0), S.yaw0); O.Q.slerp(level, 1 - Math.exp(-3 * dt));
         const p = laSurfXZ(O.s, O.d, _lsrA); O.P.set(p.x + LA_ORIGIN.x, O.y, p.z + LA_ORIGIN.z);
         // the board: runs on by itself, no further than the leash
         const B = laSurferDir(S.yaw, _lsrB); S.v *= Math.exp(-1.1 * dt); S.s += B.s * S.v * dt; S.d += B.d * S.v * dt;
         const ds = S.s - O.s, dd = S.d - O.d, far = Math.hypot(ds, dd); if (far > LA_SURFER.leash) { const k = (far - LA_SURFER.leash) / far * Math.min(1, dt * 8); S.s -= ds * k; S.d -= dd * k; S.v *= Math.exp(-4 * dt); }
+        else if (S.keys && far < 2.9 && S.t - S.fell > 0.5) { const k = (2.9 - far) / Math.max(far, 0.05) * Math.min(1, dt * 3), n = far > 0.05 ? 1 : 0; S.s += (n ? ds : B.s * 0.05) * k; S.d += (n ? dd : B.d * 0.05) * k; }   // (nor on top of him)
       };
       S.yaw0 = S.yaw; S.fell = S.t;
       await laSurferDo(dt => { drift(dt); return !S.keys; });
@@ -457,6 +468,7 @@ const laSurferHomeward = () => laCalledHome() || Boolean(laLifeNow.errand) || la
 
 // His whole time on the water, from lying down on the board (ride: laBoardOnWater's) to where he lay down on it
 async function laSurfSession(ride, most = 3) {
+      const t0 = Date.now(), more = n => n < 1 || (n < most && laJobLeft('la.surf.session', t0) > 0);   // (a wave at least, then as many as his time allows)
       const S = laSurfer, L = LA_SURFER, tally = { rode: 0, fell: 0, missed: 0, longest: 0 };
       const at = laSurfSD(ride.position.x - LA_ORIGIN.x, ride.position.z - LA_ORIGIN.z, {});
       laSurferOn(ride, at.s, at.d, -Math.PI / 2);
@@ -466,7 +478,7 @@ async function laSurfSession(ride, most = 3) {
       state.moodTitle = 'Paddling out'; state.speechBubble = '';
       const outside = () => laSurferDOf(L.sWait, laSurferOutside());
       for (const [s, d] of L.out) { if (laSurferHomeward()) break; await laSurferDo(dt => laSurferPaddle(s, d, dt) || laSurferHomeward()); }
-      for (let n = 0, tries = 0; n < most && tries < 8 && !laSurferHomeward(); tries++) {
+      for (let n = 0, tries = 0; more(n) && tries < 8 && !laSurferHomeward(); tries++) {
         // back to the line-up, on the outside of what breaks
         state.moodTitle = 'Paddling to the line-up';
         let pick = null;

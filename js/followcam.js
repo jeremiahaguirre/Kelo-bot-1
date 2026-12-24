@@ -844,6 +844,7 @@ let fcamFadeLook = 0;
 const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
 function fcamFadeable(o) {
+  if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
   if (o.userData.fcamKeep) return false;   // (the Kuber he rides in: he is seen through its glass, and a car in one piece would go like a ghost)
   if (!o.isInstancedMesh) return true;
   if (!o.boundingSphere) o.computeBoundingSphere();

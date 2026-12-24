@@ -1317,6 +1317,8 @@ function laTripAbortHome(quiet) {
       laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
       laGait.hurry = false;
       laState().resume = null;
+      if (typeof laSurfer !== 'undefined' && laSurfer.on) laSurferOff();   // (out on the waves: js/lasurfer.js)
+      if (typeof laSurfMark !== 'undefined') laSurfMarkOff();
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
       if (typeof camera !== 'undefined' && camera && camera.layers && camera.layers.isEnabled(LA_HOLD_LAYER)) camera.layers.set(0);   // (called off while the camera was held blank)

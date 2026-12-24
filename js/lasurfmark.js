@@ -210,7 +210,7 @@ function laSurfFanOne(x, y, z, vx, vy, vz, size, mist, late = 0) {
 function laSurfFanDue(k, dt) { const F = laSurfFan; F.owed += k * dt * (F.max / LA_SURF_MARK.fan.high); const n = Math.floor(F.owed); F.owed -= n; return n; }
 // A splash where something goes into the water: a crown of drops all round, k: how big (1: he falls in)
 function laSurfSplash(s, d, k) {
-      const p = laSurfXZ(s, d, {}), y = LA_SEA_Y + laSurferH(s, d), n = Math.round(170 * k * (laSurfFan.max / LA_SURF_MARK.fan.high));
+      const p = laSurfXZ(s, d, {}), y = LA_SEA_Y + laSurferH(s, d), n = Math.round(300 * k * (laSurfFan.max / LA_SURF_MARK.fan.high));
       laSurfRing(s, d, 0.55 * k);
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = 0.25 + 0.4 * Math.random(), out = (0.8 + 2.4 * Math.random()) * Math.sqrt(k), mist = Math.random() < 0.35; laSurfFanOne(p.x + Math.cos(a) * r, y + 0.05, p.z + Math.sin(a) * r, Math.cos(a) * out, (2.2 + 5 * Math.random() * Math.random() + 1.5 * Math.random()) * Math.sqrt(k), Math.sin(a) * out, mist ? 0.14 + 0.2 * Math.random() : 0.015 + 0.03 * Math.random(), mist, 0.12 * Math.random()); }
     }

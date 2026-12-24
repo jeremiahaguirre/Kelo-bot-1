@@ -1947,12 +1947,12 @@ function laSurfboardModel() {
 
 // What he carries laid flat on the water across in front of him (js/kelo-handoff.js). A handle to move it by its middle comes
 // back: set { position, rotation }, then userData.go(); userData.top: the deck he lies on, .y the middle's height at rest
+const laSeen = o => o.layers.enable(LA_LAYER);
 async function laBoardOnWater() {
       const b = carriedObject || laSurfboardModel();
       setCarriedObject(null, 0, { placed: () => {} });
       await keloHandoffSettled();
       if (b.parent !== scene) scene.attach(b);   // (it could not be laid down: it lies there all the same)
-      b.traverse(o => o.layers.enable(LA_LAYER));   // (its real model may have come in after laSurfboardModel: it was not to be seen in LA)
       b.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(b, true), g = new THREE.Group();
       g.name = 'la-surfboard-afloat';
@@ -1960,7 +1960,7 @@ async function laBoardOnWater() {
       g.userData.board = b; g.userData.y = g.position.y;
       g.updateMatrixWorld(true);
       const rel = g.matrixWorld.clone().invert().multiply(b.matrixWorld);
-      g.userData.go = () => { g.updateMatrix(); b.matrix.multiplyMatrices(g.matrix, rel).decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true); };
+      g.userData.go = () => { g.updateMatrix(); b.matrix.multiplyMatrices(g.matrix, rel).decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true); b.traverse(laSeen); };   // (laSeen: its real model may come in only now, and was not to be seen in LA)
       // (the deck in the middle: its nose and tail are turned up)
       const ray = new THREE.Raycaster(new THREE.Vector3(g.position.x, box.max.y + 1, g.position.z), new THREE.Vector3(0, -1, 0)); ray.layers.enableAll();
       const hit = ray.intersectObject(b, true)[0];
@@ -1971,7 +1971,7 @@ async function laBoardOnWater() {
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
 async function laRentSurfboard(W) {
       const s = W && W.shops && W.shops.pacificSurf;
-      if (!s || !walletCanAfford(18)) return;
+      if (!s || !walletCanAfford(18) || laSurferNo()) return;   // (dark, a storm, a flat sea: no board is rented)
       if (!await laGoTo('pacificSurf', W)) return;
       const P = (x, zz, y = LA_CURB + 0.05) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       const counterWay = (s.counter && s.counter.via ? s.counter.via : []).map(v => P(v.x, v.z));
@@ -2016,7 +2016,7 @@ async function laRentSurfboard(W) {
         const pr = W.promenade, pxMid = (pr.x0 + pr.x1) / 2, py = laGroundLocal(pr.x1, 0) + 0.2;
         const doorP = P(s.door.x, s.door.z + 2.6, LA_CURB);
         const zSurf = laSheet(0, 1100).z;
-        const sandX = laSheet(305, 0).x, shoreX = laBeachEdge(zSurf), shallowX = shoreX - 3.3, waveX = shoreX - 10.0;   // (the waterline where he goes in: L-102's diagonal coast)
+        const sandX = laSheet(305, 0).x, shoreX = laBeachEdge(zSurf), shallowX = shoreX - 3.3;   // (the waterline where he goes in: L-102's diagonal coast)
         // (off the boardwalk at its west edge, a step down to the sand, then down the sand on its surface)
         const offA = { x: pr.x0 + 0.3, z: zSurf, y: py }, offB = { x: pr.x0 - 0.3, z: zSurf, y: laGroundLocal(pr.x0 - 0.3, zSurf) };
         state.moodTitle = 'Heading to the surf';
@@ -2032,46 +2032,17 @@ async function laRentSurfboard(W) {
           { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
         ]);
 
-        // the board he carries goes down on the water in front of him, its nose out to sea, and that one he lies down on
-        const at = (x, z) => { indoorTrip.pos.x = x; indoorTrip.pos.z = z; }, ease = k => k * k * (3 - 2 * k), P0 = indoorTrip.pos;
+        // the board he carries goes down on the water in front of him, its nose out to sea, and that one he surfs on, by himself (js/lasurfer.js)
         state.moodTitle = 'Laying the board on the water';
         laFace(Math.PI);
         await laWait(700);
         ride = await laBoardOnWater();
         carrying = false;
-        const wz0 = ride.position.z, wx0 = ride.position.x, wx1 = waveX + LA_ORIGIN.x, top = ride.userData.top, BACK = 1.25, BELLY = 0.36;   // (his feet that far behind its middle as he lies on it)
-        // onto it from the side, then down on his front
-        laFace(-Math.PI / 2);
-        await laWait(450);
-        const s0 = { x: P0.x, y: P0.y, z: P0.z };
-        await laTween(700, k => { const e = ease(k); at(s0.x + (wx0 + BACK - s0.x) * e, s0.z + (wz0 - s0.z) * e); P0.y = s0.y + (top - s0.y) * e + Math.sin(k * Math.PI) * 0.1; });
-        state.moodTitle = 'Paddling out';
-        indoorTrip.pose = () => keloAction('paddle');
-        await laTween(1100, k => { const e = ease(k); indoorTrip.lean = e * Math.PI / 2; P0.y = top + BELLY * e; });
-        // he and the board as one: its middle at (x, z), h over the still water, nose toward yaw, tipped by a and b
-        const onBoard = (x, z, h, yaw, a = 0, b = 0) => { const l = (indoorTrip.lean || 0) / (Math.PI / 2); ride.position.set(x, ride.userData.y + h, z); ride.rotation.set(a, yaw + Math.PI / 2, b, 'YXZ'); ride.userData.go(); laFace(yaw); at(x - Math.sin(yaw) * BACK * l, z - Math.cos(yaw) * BACK * l); P0.y = top + h + BELLY * l; };
-        await laTween(4200, k => onBoard(wx0 + (wx1 - wx0) * ease(k), wz0, Math.sin(k * Math.PI * 5) * 0.05, -Math.PI / 2, 0, Math.sin(k * Math.PI * 5) * 0.04));
-        // round to the shore, still lying on it
-        state.moodTitle = 'Waiting for a wave';
-        await laTween(2200, k => onBoard(wx1, wz0, Math.sin(k * Math.PI * 2) * 0.04, -Math.PI / 2 + Math.PI * ease(k)));
-
-        state.moodTitle = 'Surfing at Pacific Beach';
-        state.speechBubble = 'Here comes a good one — woohoo!';
-        let up = false;
-        await laTween(5200, k => {
-          const e = 1 - Math.pow(1 - k, 1.8), u = ease(Math.min(1, k / 0.17));   // (up on his feet as it takes him)
-          if (!up && k > 0.05) { up = true; indoorTrip.pose = () => keloAction('surf'); }
-          indoorTrip.lean = (1 - u) * Math.PI / 2;
-          const still = 1 - ease(Math.max(0, (k - 0.85) / 0.15));                 // (it runs out flat in the shallows)
-          onBoard(wx1 + (wx0 - wx1) * e, wz0 + Math.sin(k * Math.PI) * 3.5, Math.sin(k * Math.PI * 4) * 0.09, Math.PI / 2, Math.sin(k * Math.PI * 2) * 0.12 * still, (0.06 - Math.cos(k * Math.PI * 4) * 0.05) * still * Math.min(1, k * 8));
-        });
-        indoorTrip.pose = null; indoorTrip.lean = 0;
-        // off it to the side, and it comes up off the water into his hands again
+        const tally = await laSurfSession(ride);
+        // he stands beside it again, and it comes up off the water into his hands
         state.moodTitle = 'Picking up the board';
-        laFace(0);
-        const s1 = { x: P0.x, y: P0.y, z: P0.z }, foot = LA_SEA_Y - 0.06;
-        await laTween(700, k => { const e = ease(k); at(s1.x + (wx0 - s1.x) * e, s1.z + (wz0 - 0.62 - s1.z) * e); P0.y = s1.y + (foot - s1.y) * e + Math.sin(k * Math.PI) * 0.1; });
-        await laWait(300);
+        laFace(Math.PI);
+        await laWait(500);
         { const b = ride.userData.board; ride = null; carrying = true; setCarriedObject(b, 0, { lies: true }); await keloHandoffSettled(); }
 
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
@@ -2092,7 +2063,7 @@ async function laRentSurfboard(W) {
         inside = true;
         await laWalkLocal([P(s.door.x, s.door.z + 1.2, LA_CURB), P(s.entryIn.x, s.entryIn.z), ...counterWay, P(s.counter.x, s.counter.z)]);
         laFace(laShopYaw(s, s.counter.faceY));
-        state.speechBubble = 'Awesome waves today! Thanks for the board.';
+        state.speechBubble = tally.rode ? 'Awesome waves today! Thanks for the board.' : 'The waves won today. Thanks for the board.';
         // the board back in the rental rack where it came from
         if (rental && carrying) {
           await laWalkLocal([P(rental.x, -20.4)]);
@@ -2106,6 +2077,7 @@ async function laRentSurfboard(W) {
         inside = false;
       } finally {
         indoorTrip.pose = null; indoorTrip.lean = 0;
+        if (laSurfer.on) laSurferOff();
         dropRide();
         if (carrying && typeof setCarriedObject === 'function') setCarriedObject(null);
         if (inside) laShowRoomOf(s, false);

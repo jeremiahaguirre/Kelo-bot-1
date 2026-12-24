@@ -1,7 +1,9 @@
 // Kelo on the waves (js/lasurfer.js), from the shallows on: a trace of every frame, pictures, a clip. Its own clock, 30 frames a second.
 //   npm run build:site && node scripts/la-surf-ride.cjs <siteDir> <outDir>
 // START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>, CLOCK=2000 (seconds on the page's clock as he starts: the same waves every time), SKILL=<level>
-// PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
+// OUTING=1: the whole of it, from the shop's rental to the board handed back
+// ACT='<words of the card>|<js>': done once, a second after the card says so
+// PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
 (async () => {
@@ -16,7 +18,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     await wait(1500);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
-    laSurfDay = () => o.day; laSurferForce = o.force || '';
+    laSurfDay = () => o.day; laSurfNow.day = o.day; laSurfNow.heights.clear(); laSurferForce = o.force || '';
     state.cameraMode = 'follow';
     const z = laSheet(0, 1110).z, x = laBeachEdge(z) - 3.3, q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}), at = o.start === 'lineup' ? q : { x, z };
     if (o.start === 'lineup') { LA_SURFER.out.length = 0; EXPLORE_BOUNDS.minX -= 170; }
@@ -24,6 +26,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     await wait(300); fcamView.trail.length = 0; fcamSnapToTarget(at.x + LA_ORIGIN.x, LA_SEA_Y + 1.6, at.z + LA_ORIGIN.z, 7, 0.24);
     await wait(2500);
     if (o.skill) { const k = skillOf; skillOf = n => n === 'surfing' ? { ...k(n), level: o.skill } : k(n); }
+    addEventListener('unhandledrejection', e => console.log('surf: Error not caught', String(e.reason && e.reason.stack || e.reason)));
     window.__log = []; window.__t0 = performance.now(); const L = {};
     const up = renderWorld; renderWorld = function () {
       const S = laSurfer, g = keloGroup.position, r = up.apply(this, arguments), T = (performance.now() - window.__t0) / 1000;
@@ -36,11 +39,12 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       return r;
     };
     (async () => {
+      if (o.outing) { walletEarn(100, 'test'); window.__wallet = [walletBalance()]; await laRentSurfboard(laWorld); window.__wallet.push(walletBalance()); window.__tally = { wallet: window.__wallet }; return; }
       setCarriedObject(laSurfboardModel(), 0); await laWait(900);
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);
     })().then(() => { window.__done = true; }, e => { window.__done = String(e.stack || e); });
-  }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0) });
+  }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0), outing: E.OUTING });
   await page.evaluate(() => __frames(1));
   if (E.CLOCK) await page.evaluate(async c => { await __toClock(c); window.__t0 = performance.now(); }, +E.CLOCK);
   // (the sky's light is a picture too, and nothing had been drawn of it: the sea was black-green and the foam grey, in this script alone)
@@ -50,10 +54,13 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     await __frames(2); window.__nodraw = true; return Boolean(SKY_STATE.envKey);
   });
   if (!E.NOSKY && !(await sky())) console.log('the sky was not drawn');
-  const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0;
+  const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0, from = null, acted = 0;
   for (;;) {
     const at = await page.evaluate(() => ({ T: (performance.now() - __t0) / 1000, m: state.moodTitle, done: window.__done }));
-    if (E.FROM && at.T < +E.FROM) { await page.evaluate(k => __frames(k), 15); continue; }
+    if (E.ACT && !acted && at.m.includes(E.ACT.split('|')[0])) { acted = at.T; await page.evaluate(k => __frames(k), 30); console.log('act', at.T, JSON.stringify(await page.evaluate(E.ACT.split('|')[1]))); }
+    if (E.FROM && !(+E.FROM) && from === null) { if (at.m.includes(E.FROM)) from = at.T; else if (at.T <= SECS && !at.done) { await page.evaluate(k => __frames(k), 3); continue; } }
+    if (from !== null && E.FOR && at.T > from + +E.FOR) { console.log('from', from); break; }
+    if (+E.FROM && at.T < +E.FROM) { await page.evaluate(k => __frames(k), 15); continue; }
     if (at.done || at.T > SECS) { console.log('ends', at.T.toFixed(1), at.done, JSON.stringify(await page.evaluate(() => window.__tally || null))); break; }
     const inClip = E.CLIP && at.T >= clip[0] && at.T < clip[1], want = inClip || (pic && at.T - last >= every && (+pic || at.m.includes(pic)));
     if (want) {

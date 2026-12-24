@@ -436,6 +436,21 @@ function elFindBoard() {
       }
       return null;
     }
+// The line machine or bench he stands at and works on, not on his way to one: its key, or null (js/followcam.js fcamLineSide)
+const EL_WORK_AT = [...EL_BOARD_PLACES, 'laser', 'encbench'], EL_WORK_NEAR = 1.1, elWorkStands = new Map();
+function elAtWork() {
+      if (typeof indoorTrip === 'undefined' || !indoorTrip.active || indoorTrip.path || typeof workshopTrip === 'undefined' || workshopTrip.floor !== 2 || !state.isPracticing || typeof wsGroup === 'undefined' || !wsGroup) return null;
+      const x = keloGroup.position.x - wsGroup.position.x, z = keloGroup.position.z - wsGroup.position.z;
+      let at = null, near = EL_WORK_NEAR;
+      for (const key of EL_WORK_AT) {
+        const def = WORKSHOP_MACHINES[key];
+        if (!def || !wsModels[key]) continue;
+        let s = elWorkStands.get(key); if (!s) elWorkStands.set(key, s = machineStand(def));   // (asked every frame)
+        const d = Math.hypot(s.x - x, s.z - z);
+        if (d < near && Math.sin(keloGroup.rotation.y) * (def.at.x - x) + Math.cos(keloGroup.rotation.y) * (def.at.z - z) > 0) { near = d; at = key; }
+      }
+      return at;
+    }
 // A spot round a machine (its own space), as a Workshop-local point to walk to
 function elSpot(model, lx, lz) {
       const p = wshWorld(model, lx, 0, lz);

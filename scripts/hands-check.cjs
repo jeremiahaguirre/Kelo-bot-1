@@ -1,8 +1,9 @@
 // His hands and his body, frame by frame, as he climbs in and out of every vehicle and fuels it: scripts/solid-check.cjs's own run and clock, scripts/hands-page.js as the page's side.
-//   npm run build:site && node scripts/hands-check.cjs [climb1,climb2,fuel1...|all] [out.json]     (SITE=<_site>, JOBS=2, OWN=1: from where the game parks them, TRACE=1: where he and the vehicle are and what he says, fuel parts, CM=20: only what is over it)
+//   npm run build:site && node scripts/hands-check.cjs [climb1,climb2,fuel1...|all] [out.json]     (SITE=<_site>, JOBS=2, LEVEL=high, OWN=1: from where the game parks them, TRACE=1: where he and the vehicle are and what he says, fuel parts, CM=20: only what is over it)
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, 'solid-check.cjs'), src = fs.readFileSync(file, 'utf8'), m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(__dirname);
-m._compile(src.replace("'solid-page.js'", "'hands-page.js'").replace("page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'))", '0') + '\nmodule.exports.PARTS = PARTS;', file);
+const LEVEL = require('./perf-lib.cjs').levelOf ? require('./perf-lib.cjs').levelOf(process.env.LEVEL || 'fast') : process.env.LEVEL || 'fast';
+m._compile(src.replace("'kelo-graphics', 'fast'", `'kelo-graphics', '${LEVEL}'`).replace("'solid-page.js'", "'hands-page.js'").replace("page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'))", '0') + '\nmodule.exports.PARTS = PARTS;', file);
 const PARTS = m.exports.PARTS, { serve } = require('./perf-lib.cjs'), { chromium } = require('playwright');
 const play = async ({ step, arg, wait, free, S }) => {
   readyToOperate = () => true; lakeFrozen = () => false; checkSnowStuck = () => {}; scheduleReturnHome = () => {}; noticeNewPlaces = async () => {}; browseInternet = async () => {}; state.knowHow = state.knowHow || {};

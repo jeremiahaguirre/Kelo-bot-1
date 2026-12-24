@@ -40,6 +40,8 @@ def lathe(node, mat, prof, c=(0, 0, 0), seg=12, col=WHITE, caps=True, turn=0):
     if len(prof) == 3 and seg < 16: seg = 8          # (a small ring round a post)
     if not Q and len(prof) == 3 and seg == 8: prof = [(prof[1][0]-.029, prof[0][1]), (prof[1][0]-.029, prof[2][1])]
     if not Q and seg != 8: seg = seg if seg in (10, 16) and prof[0][0] > .5 else 5 if prof[0][0] < .12 else min(seg, 40) if seg > 16 else 8
+    if DIST: seg = seg if prof[0][0] > .5 and seg <= 16 else 20 if prof[0][0] > .5 else 8 if prof[0][0] > .14 else 4; prof = dist_line(prof)
+    if len(prof) < 2: return
     P, F = rings([[V((c[0]+q[0]*cos(a), c[1]+q[1], c[2]+q[0]*sin(a))) for a in (2*PI*(j+turn)/seg for j in range(seg))] for q in prof], caps=caps); add(node, mat, P, F, [q[2] if len(q) > 2 else col for q in prof for _ in range(seg)])
 pol = lambda a, r, y: V((cos(a)*r, y, sin(a)*r))
 def on(a, d):
@@ -47,16 +49,29 @@ def on(a, d):
     n, t = V((cos(a), 0, sin(a))), V((sin(a), 0, -cos(a))); return lambda u, v, w=0: n*(d+w) + t*u + V((0, v, 0))
 def sheet(node, mat, f, poly, w, c, back=False): add(node, mat, [f(u, v, w) for u, v in poly], [tuple(range(len(poly)))], c, (f(0, 0, 1)-f(0, 0, 0))*(-1 if back else 1))
 def prism(node, mat, f, poly, w0, w1, c):
-    if not Q and len(poly) == 4: sheet(node, mat, f, poly, w1, c); return
+    if DIST and len(poly) != 4: sheet(node, mat, f, poly, w0, c, True)
+    if not Q and (DIST or len(poly) == 4): sheet(node, mat, f, poly, w1, c); return
     P, F = rings([[f(u, v, w) for u, v in poly] for w in (w0, w1)]); add(node, mat, P, F, c)
 def fewer(P, by):
     """The same line with the points left out that lie within `by` of it."""
     if len(P) < 3: return P
     (ax, ay), (bx, by_) = P[0], P[-1]; l = math.hypot(bx-ax, by_-ay); D = [abs((bx-ax)*(ay-y)-(ax-x)*(by_-ay))/l if l > 1e-6 else math.hypot(x-ax, y-ay) for x, y in P[1:-1]]; k = D.index(max(D)) + 1
     return fewer(P[:k+1], by)[:-1] + fewer(P[k:], by) if D[k-1] > by else [P[0], P[-1]]
+def dist_line(prof):
+    """From 38 u on: only what is higher than a dot or two, or changes the colour by much."""
+    if prof[-1][1]-prof[0][1] < .2 and prof[0][0] < 3: return []
+    keep = [prof[0]]
+    for q, z in zip(prof[1:], prof[2:]+[None]):
+        if z is None or abs(q[1]-keep[-1][1]) + abs(q[0]-keep[-1][0]) > .10 or (len(q) > 2 and max(abs(a-b) for a, b in zip(q[2], keep[-1][2])) > .25): keep.append(q)
+    return keep
 def ridge(node, mat, f, path, wide, high, w=0, c=GOLD, closed=False):
     """A carved moulding along a line on a wall: two slopes that meet in a crest."""
-    if not Q and not (callable(wide) and len(path) < 5): path = fewer(path + [path[0]], .012)[:-1] if closed else fewer(path, .012)
+    if DIST and callable(wide):          # (a leaf is one flat lozenge, a scroll a flat band)
+        if len(path) == 3: (a, b), (m, n), (e, g) = path; k = wide(.5)/2; l = math.dist(path[0], path[2]) or 1; x, y = (g-b)/l*k, (e-a)/l*k; add(node, mat, [f(u, v, w+.02) for u, v in ((a, b), (m+x, n-y), (e, g), (m-x, n+y))], [(0, 1, 2, 3)], c, f(0, 0, 1)-f(0, 0, 0)); return
+        if node != 'Turn' and wide(0) < .02: return
+    elif DIST and wide < .04: return
+    if DIST: path = fewer(path + [path[0]], .05)[:-1] if closed else fewer(path, .03)
+    elif not Q and not (callable(wide) and len(path) < 5): path = fewer(path + [path[0]], .012)[:-1] if closed else fewer(path, .012)
     n = len(path); P = []; F = []; E = []; o, x, y = f(0, 0, 0), f(1, 0, 0), f(0, 1, 0); out = f(0, 0, 1)-o
     for i, (u, v) in enumerate(path):
         p, q = path[(i-1) % n if closed else max(i-1, 0)], path[(i+1) % n if closed else min(i+1, n-1)]; du, dv = q[0]-p[0], q[1]-p[1]; l = math.hypot(du, dv) or 1; t = i/max(n-1, 1); k = (wide(t) if callable(wide) else wide)/2; h = (high(t) if callable(high) else high)
@@ -67,9 +82,13 @@ def ridge(node, mat, f, path, wide, high, w=0, c=GOLD, closed=False):
     for i in range(n if closed else n-1): j = (i+1) % n; F += [(i*3, j*3, j*3+1, i*3+1), (i*3+1, j*3+1, j*3+2, i*3+2)]
     add(node, mat, P, F, c, out, E)
 def boss(node, mat, f, u, v, r, h, w=0, c=GOLD, seg=6):
+    if DIST:
+        if r >= .1: add(node, mat, [f(u+x*r*.8, v+y*r*.8, w+h*.6) for x, y in ((1, 0), (0, 1), (-1, 0), (0, -1))], [(0, 1, 2, 3)], c, f(0, 0, 1)-f(0, 0, 0))
+        return
     if not Q: seg = 5
     add(node, mat, [f(u, v, w+h)] + [f(u+r*cos(2*PI*j/seg), v+r*sin(2*PI*j/seg), w) for j in range(seg)], [(0, 1+j, 1+(j+1) % seg) for j in range(seg)], c, f(0, 0, 1)-f(0, 0, 0))
 def bulb(node, p, n, r=.045):
+    if DIST: q = V((0, 1, 0)).rotation_difference(V(n)); add(node, 'Bulb', [V(p) + q @ V((r*1.1*cos(a), r*.3, r*1.1*sin(a))) for a in (0, PI/2, PI, 3*PI/2)], [(0, 1, 2, 3)], WHITE, V(n)); return
     q = V((0, 1, 0)).rotation_difference(V(n)); m = 6 if Q else 4; R = [V(p) + q @ V((k*r*cos(a), h*r, k*r*sin(a))) for k, h in ((.6, -.3 if Q else -1.5), (1, .5)) for a in (2*PI*j/m for j in range(m))] + [V(p) + q @ V((0, 1.4*r, 0))]
     add(node, 'Bulb', R, [(j, (j+1) % m, m+(j+1) % m, m+j) for j in range(m)] + [(m+j, m+(j+1) % m, 2*m) for j in range(m)], WHITE, None)
 def scroll(f, node, u, v, r, a0, way, tail, w=0, turns=1.25, wide=.075, n=9):
@@ -88,6 +107,7 @@ def house():
     P = [V((0, TOP-.012, 0))] + [pol(2*PI*j/20, 7.0, TOP-.012) for j in range(20)]; add('Turn', 'Paint', P, [(0, 1+j, 1+(j+1) % 20) for j in range(20)], DARK, (0, 1, 0))
     for s in range(10):
         a = 2*PI*s/10; f = on(a, 0); d = 2.2
+        if DIST: add('Turn', 'Paint', [f(t*x*T10, TOP, x) for x in (2.2, 6.52) for t in (-1, 1)], [(0, 1, 3, 2)], tuple(.93*sum(c[k] for c in OAK)/5 for k in range(3)), (0, 1, 0)); d = 9
         while d < 6.5:                   # painted planks from trim to trim, each its own piece of oak, a shade darker at its ends
             e = min(d+.30, 6.52); g = .010; c = mix(OAK[random.randrange(5)], OAK[0], random.random()*.5); k = random.uniform(.86, 1.08); c = tuple(min(1, x*k) for x in c); n = 2
             P, C = [], []
@@ -115,7 +135,10 @@ def house():
         for i, h in enumerate(cols): y = Y0 + (Y1-Y0)*i/n; P += [f(-X, y, .012), f(X, y, .012)]; C += [lin(h)]*2
         add('Turn', 'Paint', P, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(n)], C, f(0, 0, 1)-f(0, 0, 0))
     LAY = [0]
-    def art(f, poly, h, h2=None): LAY[0] += 1; ys = [v for _, v in poly]; lo, hi = min(ys), max(ys); c = [mix(lin(h), lin(h2 if h2 is not None else h), (v-lo)/max(hi-lo, .01)) for _, v in poly]; poly = [(max(-X, min(X, u)), v) for u, v in poly]; sheet('Turn', 'Paint', f, poly, .012 + .0005*LAY[0], c)
+    def art(f, poly, h, h2=None):
+        if DIST and max(v for _, v in poly)-min(v for _, v in poly) < .16: return
+        if DIST: poly = fewer(poly + [poly[0]], .02)[:-1]
+        LAY[0] += 1; ys = [v for _, v in poly]; lo, hi = min(ys), max(ys); c = [mix(lin(h), lin(h2 if h2 is not None else h), (v-lo)/max(hi-lo, .01)) for _, v in poly]; poly = [(max(-X, min(X, u)), v) for u, v in poly]; sheet('Turn', 'Paint', f, poly, .012 + .0005*LAY[0], c)
     disc = lambda u, v, r, n=14: [(u+r*cos(2*PI*i/n), v+r*sin(2*PI*i/n)) for i in range(n)]
     def hills(f, y, amp, ph, h, h2, base=None): art(f, [(-X, base or Y0), (X, base or Y0)] + [(X-2*X*i/12, y + amp*(sin(i*.62+ph) + .45*sin(i*1.31+ph*2))) for i in range(13)], h, h2)
     def palm(f, u, v, h, lean, c, c2):
@@ -217,10 +240,11 @@ def house():
     f = on(PI/2, 8.7*C8); B = [(-1.86, 6.58), (1.86, 6.58), (1.86, 7.66), (1.2, 7.72)] + arc(0, 7.66, .8, .35, PI-.35, 7) + [(-1.2, 7.72), (-1.86, 7.66)]; prism('Stay', 'Paint', f, B, .02, .11, WINE); ridge('Stay', 'Gold', f, B, .09, .05, .105, closed=True)
     for q in (1, -1): scroll(f, 'Stay', q*.34, 7.86, .16, PI if q > 0 else 0, -q, (q*.02, 7.70), .112, wide=.07); leaf(f, 'Stay', q*.62, 7.74, 0 if q > 0 else PI, .46, .112); [prism('Stay', 'Paint', f, [(q*1.5-.05, 6.7), (q*1.5+.05, 6.7), (q*1.5+.05, 7.5), (q*1.5-.05, 7.5)], -.62, .03, WINE)]
     leaf(f, 'Stay', 0, 7.98, PI/2, .36, .112, .5); [bulb('Stay', f(u, 6.72 if v else 7.62, .12), f(0, 0, 1)-f(0, 0, 0)) for v in (0,) for u in (-1.6, -1.25, 1.25, 1.6)]
-# Drawn twice: Turn and Stay, and TurnFar and StayFar, the same with flat carving and fewer sides for further off; and the plain shape of each that throws the shadow
-Q, SUF = 1, ''; house()
+# Drawn three times: Turn and Stay; TurnFar and StayFar, the same with flat carving and fewer sides for further off; TurnDist and StayDist without what is smaller than a dot or two from 38 u on; and the plain shape of each that throws the shadow
+Q, SUF, DIST = 1, '', 0; house()
 Q, SUF = 0, 'Far'; random.seed(5); house()
-Q, SUF = 1, 'Shade'
+Q, SUF, DIST = 0, 'Dist', 1; random.seed(5); house()
+Q, SUF, DIST = 1, 'Shade', 0
 lathe('Turn', 'Paint', [(7.15, .02), (7.15, .38)], seg=20); lathe('Turn', 'Paint', [(2.2, .3), (2.2, 6.5)], seg=10); lathe('Turn', 'Paint', [(7.02, 6.5), (7.02, 6.6)], seg=10, turn=.5); lathe('Turn', 'Paint', [(6.95, 5.6), (6.95, 6.6), (6.85, 6.6), (6.85, 5.6)], seg=10, turn=.5, caps=False)
 for k_ in range(8): b = (k_+.5)/8*2*PI; lathe('Stay', 'Paint', [(.21, 0), (.15, .75), (.15, 6.5)], pol(b, 8.0, 0), 5)
 lathe('Stay', 'Paint', [(8.62, 6.25), (8.62, 6.6), (2.6, 8.4), (2.55, 9.1), (2.1, 10.2), (1.2, 11.1), (.5, 11.4), (.5, 12.1), (.1, 12.6), (.1, 13.4)], seg=8, turn=.5, caps=False)
@@ -228,7 +252,7 @@ lathe('Stay', 'Paint', [(8.62, 6.25), (8.62, 6.6), (2.6, 8.4), (2.55, 9.1), (2.1
 # --- shade from what is near, normals, out ------------------------------------------------------------------------------------------------------------------------
 MAT = {'Paint': (0xffffff, 0, .58), 'Gold': (0xd9a235, .85, .44), 'Mirror': (0xffffff, .55, .16), 'Bulb': (0xfff0c8, 0, .35)}
 DIRS = [V((cos(2.39996*i)*math.sqrt(1-((i+.5)/24)**2), sin(2.39996*i)*math.sqrt(1-((i+.5)/24)**2), (i+.5)/24)) for i in range(24)]; G = Matrix(((1/U, 0, 0, 0), (0, 0, -1/U, 0), (0, 1/U, 0, 0), (0, 0, 0, 1)))
-NODE = {n + s: bpy.data.objects.new(n + s, None) for s in ('', 'Far', 'Shade') for n in ('Turn', 'Stay')}; [bpy.context.scene.collection.objects.link(o) for o in NODE.values()]
+NODE = {n + s: bpy.data.objects.new(n + s, None) for s in ('', 'Far', 'Dist', 'Shade') for n in ('Turn', 'Stay')}; [bpy.context.scene.collection.objects.link(o) for o in NODE.values()]
 for node in NODE:
     al = bmesh.new()
     for (n, m), bm in parts.items():
@@ -237,11 +261,15 @@ for node in NODE:
     tree = BVHTree.FromBMesh(al)
     for (n, name), bm in parts.items():
         if n != node: continue
-        bm.normal_update(); L = bm.verts.layers.float_color['Color']; es = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(80 if name == 'Bulb' else 50 if n.endswith('Far') else 38)]
+        bm.normal_update(); L = bm.verts.layers.float_color['Color']; es = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(80 if name == 'Bulb' else 50 if n.endswith(('Far', 'Dist')) else 38)]
         if es: bmesh.ops.split_edges(bm, edges=es); bm.normal_update()
         if name != 'Bulb':
             for v in bm.verts:
                 q = V((0, 0, 1)).rotation_difference(v.normal); free = sum(1 for d in DIRS if tree.ray_cast(v.co + v.normal*.006, q @ d, .55)[0] is None)/len(DIRS); k = .55 + .45*min(1, free*1.2); v[L] = (*(min(1, c*k) for c in v[L][:3]), 1)
+        # drawn from the outside in: what faces out furthest first, the upper paint before what it covers (it was painted from the bottom up: 772,000 dots shaded for 453,000 seen)
+        bm.faces.index_update(); out = lambda f: (f.calc_center_median() - V((0, 3.4, 0))).dot(f.normal); at = lambda f: (lambda c: int((math.atan2(c.z, c.x) + PI)/PI*9.999))(f.calc_center_median())
+        rank = {f.index: i for i, f in enumerate(sorted(bm.faces, key=lambda f: (-round(out(f)*3), at(f), -out(f))))}; bm.faces.sort(key=lambda f: rank[f.index])
+        bm.verts.index_update(); bm.faces.index_update()
         NL = bm.verts.layers.float_vector['N']; LIT = [(lambda q: (q.x, -q.z, q.y))((v[NL] if v[NL].length > .1 else v.normal).normalized()) for v in bm.verts]
         bm.transform(G); me = bpy.data.meshes.new(node + name); bm.to_mesh(me); o = bpy.data.objects.new(node + name, me); bpy.context.scene.collection.objects.link(o); o.parent = NODE[node]
         if name not in bpy.data.materials:

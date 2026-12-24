@@ -15,7 +15,7 @@ function gap(G, S) {
   return best;
 }
 describe('the carousel', () => {
-  for (const [n, a, b] of [['near', TURN, STAY], ['further off', /^TurnFar/, /^StayFar/]]) {
+  for (const [n, a, b] of [['near', TURN, STAY], ['further off', /^TurnFar/, /^StayFar/], ['from far off', /^TurnDist/, /^StayDist/]]) {
     const T = pts(node(A, a)), S = pts(node(A, b));
     it(`${n}: the platform is 7.2 u in radius and 0.4 high, where he steps up and walks`, () => {
       const low = T.filter(p => p[1] < 0.5 && round(p) > 2.6); near(max(low, round), 7.2, 0.03, 'its rim'); near(max(low, p => p[1]), 0.4, 0.012, 'its top'); assert.ok(min(T, p => p[1]) >= 0, 'in the deck');
@@ -27,7 +27,7 @@ describe('the carousel', () => {
       assert.ok(max(T.filter(p => p[1] < 6.3), round) < 7.4, 'what turns meets a post'); near(max(S, p => p[1]), 13.6, 0.05, 'its top');
     });
     it(`${n}: nothing hangs in the air, turning part and standing part each by itself`, () => {
-      for (const re of [a, b]) { const G = node(A, re), bad = loose(G).map(l => [gap(G.filter(s => l.names.has(s)), G), l]).filter(([d]) => d >= .008); assert.equal(bad.length, 0, bad.slice(0, 8).map(([d, l]) => `${(d * 1000).toFixed(0)} mm ${l.name} x${l.n} at ${l.at} cm`).join('; ')); }
+      for (const re of [a, b]) { const G = node(A, re), bad = loose(G).map(l => [gap(G.filter(s => l.names.has(s)), G), l]).filter(([d]) => d >= (n === 'from far off' ? .05 : .008))   /* (seen from 24 m and more, where that is under three dots) */; assert.equal(bad.length, 0, bad.slice(0, 8).map(([d, l]) => `${(d * 1000).toFixed(0)} mm ${l.name} x${l.n} at ${l.at} cm`).join('; ')); }
     });
   }
   it('every pole goes up into the ceiling, at its lowest too', () => {
@@ -37,8 +37,19 @@ describe('the carousel', () => {
     assert.ok(low > high, `a pole comes ${(high - low).toFixed(2)} u through the canopy`);
   });
   it('what it costs: drawn near, further off, its shadow; the horses', () => {
-    assert.ok(faces(node(A, TURN)) + faces(node(A, STAY)) < 42000); assert.ok(faces(node(A, /Far/)) < 27000); assert.ok(faces(node(A, /Shade/)) < 1000);
+    assert.ok(faces(node(A, TURN)) + faces(node(A, STAY)) < 42000); assert.ok(faces(node(A, /Far/)) < 27000); assert.ok(faces(node(A, /Dist/)) < 13500); assert.ok(faces(node(A, /Shade/)) < 1000);
     assert.ok(faces(node(H, /^Mid$/)) < 2700 && faces(node(H, /^Far$/)) < 900 && faces(node(H, /^Shade$/)) < 260 && faces(node(H, /^Block$/)) < 60);
+  });
+  it('it is painted from the outside in, so that little is painted twice: what faces out furthest comes first', () => {
+    for (const s of node(A, /^(Turn|Stay)(Far|Dist)?Paint$/)) {
+      const out = s.T.map(([a, b, c]) => { const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n); return l < 1e-9 ? null : [0, 1, 2].reduce((q, k) => q + ((a[k] + b[k] + c[k]) / 3 * U - (k === 1 ? 3.4 : 0)) * n[k] / l, 0); }).filter(q => q !== null);
+      let low = Infinity, back = 0; for (const q of out) { if (q > low + 0.5) back++; low = Math.min(low, q); } assert.ok(back < out.length * 0.01, `${s.name}: ${back} of ${out.length} come after what they cover`);
+    }
+  });
+  it('it is drawn before the town, its horses before it, the nearest first; one form at a time, with room between coming and going', () => {
+    assert.match(src, /o\.renderOrder = -1/); assert.match(src, /m\.renderOrder = -2/); assert.match(src, /dist\[row\[k - 1\]\] > dist\[q\]/);
+    const f = new Function(/const LA_CAROUSEL_FAR = .*?;/.exec(src)[0] + /function laCarouselForm.*\n/.exec(src)[0] + 'return laCarouselForm')();
+    assert.deepEqual([f(5, -1), f(50, -1), f(13.5, 0), f(13.5, 1), f(14.5, 0), f(12.5, 1), f(38, 1), f(38, 2), f(40, 1), f(36, 2), f(5, 2)], [0, 2, 0, 1, 1, 0, 1, 2, 2, 1, 0]);
   });
   it('the horse from further off has the size of the carved one', () => {
     const N = pts(node(of('carousel-horse'), /^(Coat|Hair|Cloth|Trim|Brass)$/)); for (const re of [/^Mid$/, /^Far$/]) { const M = pts(node(H, re)); for (const k of [0, 1, 2]) { near(max(M, p => p[k]), max(N, p => p[k]), 0.06, re + ' ' + 'xyz'[k]); near(min(M, p => p[k]), min(N, p => p[k]), 0.06, re + ' ' + 'xyz'[k]); } }

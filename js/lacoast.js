@@ -906,16 +906,21 @@ function laCarouselHouse(W, cr, g, house, sign) {
       if (typeof laLoadVehicleGlb !== 'function') return;
       laLoadVehicleGlb('carousel.glb').then(root => {
         if (!root || !laIsLive(cr.spin)) return;
-        const own = new Map(), [turn, stay, turnFar, stayFar, turnShade, stayShade] = ['Turn', 'Stay', 'TurnFar', 'StayFar', 'TurnShade', 'StayShade'].map(n => laCloneVehicleGlb(root, n, 1.6, null, own)); if (!turn || !stay || !turnFar || !stayFar) return;
+        const own = new Map(), [turn, stay, turnFar, stayFar, turnDist, stayDist, turnShade, stayShade] = ['Turn', 'Stay', 'TurnFar', 'StayFar', 'TurnDist', 'StayDist', 'TurnShade', 'StayShade'].map(n => laCloneVehicleGlb(root, n, 1.6, null, own)); if (!turn || !stay || !turnFar || !stayFar || !turnDist || !stayDist) return;
         own.forEach(m => { m.side = THREE.FrontSide; if (m.name !== 'Bulb') return; m.emissive.setHex(0xffa646); m.emissiveIntensity = 0.12; W.nightMats = W.nightMats || []; W.nightMats.push({ mat: m, on: 1.15, day: 0.12, prop: 'emissiveIntensity' }); });
         // (the shadow by a plain shape of each, js/vehiclebudget.js KeloVehicleShadowLayers; by its far side, so it throws none on what it stands for)
         const dim = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); dim.shadowSide = THREE.BackSide;
-        [turn, stay, turnFar, stayFar].forEach(q => q.traverse(o => { if (o.isMesh) o.castShadow = false; }));
+        // (drawn before the town, and the horses before it, laCarouselCarved: near things first, so that what they hide is not painted for nothing)
+        const forms = [[turn, stay], [turnFar, stayFar], [turnDist, stayDist]];
+        forms.flat().forEach(q => q.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = -1; } }));
         [turnShade, stayShade].forEach(q => q && q.traverse(o => { if (o.isMesh) { o.material = dim; o.name = 'shadow'; o.receiveShadow = false; o.raycast = () => {}; o.layers = new KeloVehicleShadowLayers(o); Object.assign(o.userData, { vehicleShadow: true, solidPass: true }); } }));
-        const T = new THREE.Group(), S = new THREE.Group(); T.userData.laKeep = S.userData.laKeep = true; T.add(turn, turnFar); S.add(stay, stayFar); if (turnShade) T.add(turnShade); if (stayShade) S.add(stayShade);
+        const T = new THREE.Group(), S = new THREE.Group(); T.userData.laKeep = S.userData.laKeep = true; T.add(turn, turnFar, turnDist); S.add(stay, stayFar, stayDist); if (turnShade) T.add(turnShade); if (stayShade) S.add(stayShade);
         T.position.set(0, -0.4, 0); cr.spin.add(T); S.position.set(cr.c.x, cr.Y, cr.c.z); g.add(S); cr.pavilion = S;
-        // from LA_CAROUSEL_FAR of its middle on with flat carving and fewer sides ([comes in, goes out again])
-        let far = null; cr.house = () => { const d = _laHorseCam.setFromMatrixPosition(camera.matrixWorld).distanceTo(_laHorseAt.setFromMatrixPosition(S.matrixWorld)) * LA_HORSE_LENS / camera.projectionMatrix.elements[5], f = d > LA_CAROUSEL_FAR[far ? 0 : 1]; if (f === far) return; far = f; turn.visible = stay.visible = !f; turnFar.visible = stayFar.visible = f; };
+        // from LA_CAROUSEL_FAR of its middle on with flat carving and fewer sides, from LA_CAROUSEL_DIST on without what is smaller than a dot or two
+        let form = -1; cr.house = () => {
+          const d = _laHorseCam.setFromMatrixPosition(camera.matrixWorld).distanceTo(_laHorseAt.setFromMatrixPosition(S.matrixWorld)) * LA_HORSE_LENS / camera.projectionMatrix.elements[5], f = laCarouselForm(d, form);
+          if (f !== form) { form = f; forms.forEach((q, k) => q.forEach(o => { o.visible = k === f; })); }
+        };
         S.updateWorldMatrix(true, false); cr.house();
         sign.position.set(cr.c.x, cr.Y + 7.24, cr.c.z + 8.175);
         house.parent.remove(house); house.traverse(q => { if (q.isMesh && q.geometry) q.geometry.dispose(); });
@@ -927,7 +932,8 @@ function laCarouselHouse(W, cr, g, house, sign) {
 const LA_HORSE_COLOURS = [[0xf4ead6, 0x6b4a2c, 0xb3202e], [0x8a4218, 0xf0dfb8, 0x1f4fa3], [0xb4bac3, 0x3a3634, 0x6d2a8c], [0x3a3230, 0xd9d3c8, 0x147a4b], [0xd99e45, 0xfaf0da, 0xb3202e]];
 // From further off each is one skin with its carving on pictures (carousel-horse-far.glb, tools/blender/la-vehicles/carousel_horse_far.py): the carved one within
 // LA_HORSE_NEAR of the camera and for the one he rides, the middle one to LA_HORSE_FAR, then the far one (units; [comes in, goes out again], so none flutters)
-const LA_CAROUSEL_FAR = [13, 14];
+const LA_CAROUSEL_FAR = [13, 14], LA_CAROUSEL_DIST = [37, 39];   // ([comes in, goes out again], units)
+function laCarouselForm(d, was) { return d > LA_CAROUSEL_DIST[was === 2 ? 0 : 1] ? 2 : d > LA_CAROUSEL_FAR[was >= 1 ? 0 : 1] ? 1 : 0; }
 const LA_HORSE_NEAR = [5.5, 6], LA_HORSE_FAR = [10.6, 11.3], LA_HORSE_LENS = 1 / Math.tan(Math.PI / 8);   // (at the game camera's 45 degrees; a longer lens comes nearer)
 function laHorseLevel(d, was) { const n = LA_HORSE_NEAR[was === 0 ? 1 : 0], f = LA_HORSE_FAR[was === 2 ? 0 : 1]; return d < n ? 0 : d < f ? 1 : 2; }
 // Its pictures: colour; mask, how much is coat, hair and cloth, which take the horse's own colours; the way it faces, and in blue how much of it is brass
@@ -953,8 +959,8 @@ function laCarouselCarved(cr, drawn) {
         const n = cr.horses.length, own = new Map(), c = new THREE.Color(), M = new THREE.Matrix4(), made = [], places = () => { const q = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); q.setUsage(THREE.DynamicDrawUsage); return q; };
         const tint = LA_HORSE_COLOURS.map(q => q.map(h => c.setHex(h).convertSRGBToLinear().toArray())), tints = () => [0, 1, 2].map(() => new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3));
         // [the carved one, the middle one, the far one]: the horses that are drawn so now, their places and [coat, hair, cloth]
-        const levels = [0, 1, 2].map(() => ({ at: places(), tint: tints(), drawn: [] })), shade = places(), block = places(), was = new Int8Array(n).fill(1), P = new THREE.Vector3();
-        const keep = (m, lift) => { Object.assign(m.userData, { laKeep: true, realModel: true, castLocked: true, sharedGeometry: true }); m.computeBoundingSphere(); m.computeBoundingBox(); m.boundingSphere.radius += lift; m.boundingBox.min.y -= lift; m.boundingBox.max.y += lift; made.push(m); return m; };
+        const levels = [0, 1, 2].map(() => ({ at: places(), tint: tints(), drawn: [] })), shade = places(), block = places(), was = new Int8Array(n).fill(1), P = new THREE.Vector3(), row = cr.horses.map((b, i) => i), dist = new Float32Array(n);
+        const keep = (m, lift) => { Object.assign(m.userData, { laKeep: true, realModel: true, castLocked: true, sharedGeometry: true }); m.computeBoundingSphere(); m.computeBoundingBox(); m.boundingSphere.radius += lift; m.boundingBox.min.y -= lift; m.boundingBox.max.y += lift; m.renderOrder = -2; made.push(m); return m; };
         const shadow = (geometry, matrix, lift, plain) => {
           const m = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), n);
           m.name = 'shadow'; m.instanceMatrix = matrix; m.castShadow = true; m.receiveShadow = false; m.raycast = () => {}; m.layers = new KeloVehicleShadowLayers(m); Object.assign(m.userData, { vehicleShadow: true, solidPass: true });
@@ -1003,12 +1009,14 @@ function laCarouselCarved(cr, drawn) {
           const moved = y !== cr.horses[0].position.y; let other = y === null; y = cr.horses[0].position.y;
           if (plain) {
             cr.spin.updateWorldMatrix(true, false); cr.spin.worldToLocal(P.setFromMatrixPosition(camera.matrixWorld)); const lens = LA_HORSE_LENS / camera.projectionMatrix.elements[5], low = typeof graphicsLevel !== 'undefined' && graphicsLevel === 'fast' ? 1.6 : 1;
-            cr.horses.forEach((b, i) => { const q = b.parent.position, d = Math.hypot(P.x - q.x, P.y - b.position.y, P.z - q.z) * lens * low, l = cr.rider === i ? 0 : laHorseLevel(d, was[i]); if (l !== was[i]) { was[i] = l; other = true; } });
+            cr.horses.forEach((b, i) => { const q = b.parent.position, d = Math.hypot(P.x - q.x, P.y - b.position.y, P.z - q.z) * lens * low, l = cr.rider === i ? 0 : laHorseLevel(d, was[i]); dist[i] = d; if (l !== was[i]) { was[i] = l; other = true; } });
+            // (the nearest first: what stands behind it is not painted)
+            for (let i = 1; i < n; i++) { const q = row[i]; let k = i; while (k > 0 && dist[row[k - 1]] > dist[q]) { row[k] = row[k - 1]; k--; } if (k !== i) { row[k] = q; other = true; } }
           } else was.fill(0);
           if (!moved && !other) return;   // (it stands: nothing to send)
           const count = [0, 0, 0]; let s = 0;
-          cr.horses.forEach((b, i) => {
-            const l = was[i], L = levels[l], k = count[l]++; b.updateMatrix(); M.fromArray(still.array, i * 16).multiply(b.matrix).toArray(L.at.array, k * 16); if (l) { M.toArray(shade.array, 16 * s); if (other) block.array.set(still.array.subarray(i * 16, i * 16 + 16), s * 16); s++; }
+          row.forEach(i => {
+            const b = cr.horses[i], l = was[i], L = levels[l], k = count[l]++; b.updateMatrix(); M.fromArray(still.array, i * 16).multiply(b.matrix).toArray(L.at.array, k * 16); if (l) { M.toArray(shade.array, 16 * s); if (other) block.array.set(still.array.subarray(i * 16, i * 16 + 16), s * 16); s++; }
             else if (other) near.array.set(still.array.subarray(i * 16, i * 16 + 16), k * 16);
             if (other) L.tint.forEach((q, j) => q.array.set(tint[i % tint.length][j], k * 3));
           });

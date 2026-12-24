@@ -56,7 +56,10 @@ function farmBarnFloorAt(x, z) {
 // Stalls 0..11: west and east in turn from the door; x of a cow's middle in her stall, of the cow alley, at the feed
 const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 3.25, lock0: 10.795, lock: 0.71, bay: 3.75, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.7, z: -5.5, w: 3, d: 2.4, gate: -1.9 }, calf: { x: 7.4, z: -1.95, w: 1.6, d: 2, gate: -1.9 } };
 // (the feed line's openings: five headlocks 0.71 m apart in each 3.75 m bay, stalls.py; she eats at the one nearest her stall, her head through it)
-function farmBarnFeedZ(z) { const B = FARM_BARN; let best = B.lock0; for (let b = 0; b < 2; b++) for (let k = 0; k < 5; k++) { const q = B.lock0 - b * B.bay - k * B.lock; if (Math.abs(q - z) < Math.abs(best - z)) best = q; } return best; }
+// How far out her middle stands at the feed: a small one nearer, so that every one's neck, not her brisket, is over the curb (2.475 to 2.625 m out, 0.38 high)
+const farmBarnFeedX = s => 2.55 + 0.78 * (s && s.sc || 1);
+// (not the end ones of a bay, hard by the barn's posts)
+function farmBarnFeedZ(z) { const B = FARM_BARN; let best = 99; for (let b = 0; b < 2; b++) for (let k = 1; k < 4; k++) { const q = B.lock0 - b * B.bay - k * B.lock; if (Math.abs(q - z) < Math.abs(best - z)) best = q; } return best; }
 const farmBarnStallZ = i => FARM_BARN.z0 - ((i >> 1) + 0.5) * FARM_BARN.pitch;
 function farmBarnSlot(s, a = s.ref) {
       const herd = farm2State().herd, me = herd.indexOf(a), calf = Boolean(a && a.calf);
@@ -70,16 +73,16 @@ function farmBarnSlot(s, a = s.ref) {
 const farmBarnPt = (x, z, back) => { const p = farmInAt('barn', x, z); if (back) p.back = true; return p; };
 // What is under her feet in the barn: the slab, up over the curb onto a stall's bed, the straw of the pens (null: outside it, or the drawn stand-in)
 const farmInFloorTmp = { x: 0, z: 0 };
-function farmInFloor(x, z) {
+function farmInFloor(x, z, hoof) {   // (hoof: a cow steps up the kerb, 0.22 m at 6.2 m out; he goes up more gently)
       const g = farmBuildingMeshes.barn; if (!g || !g.userData.glb) return null;
       farmInFloorTmp.x = x; farmInFloorTmp.z = z; const p = farmInLocal('barn', farmInFloorTmp, farmInFloorTmp), ax = Math.abs(p.x), az = Math.abs(p.z); if (ax < 2.2 && az > 15 && az < 16.3) return g.position.y + 0.25 * (16.3 - az) / 1.3;   // (the ramp before either door)
       if (ax > 8.9 || az > 15) return null;
-      const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, (ax - 5.6) / 0.8)) * 0.29 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
+      const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, hoof ? (ax - 5.7) / 0.42 : (ax - 5.6) / 0.8)) * 0.29 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
       return g.position.y + 0.25 + bed * FARM_U;
     }
 // On along her path from the barn's door bay to her own place
 function farmBarnIn(s) {
-      const q = s.stall = farmBarnSlot(s), B = FARM_BARN, a = q.side; s.feeding = false;
+      const q = s.stall = farmBarnSlot(s), B = FARM_BARN, a = q.side; s.feeding = s.errand = false;
       if (q.pen) s.path.push(farmBarnPt(0, B.pen.gate), farmBarnPt(a * 3.4, B.pen.gate), farmBarnPt(a * q.x, q.z));
       else s.path.push(farmBarnPt(a * B.alley, B.in), farmBarnPt(a * B.alley, q.z), farmBarnPt(a * B.stall, q.z));
     }
@@ -112,15 +115,27 @@ function farmBarnWay(s, area) {
 // And from it back to the door bay ([] anywhere else)
 function farmBarnOut(s) {
       const q = s.area === 'barn' && s.stall, B = FARM_BARN; if (!q) return [];
-      s.stall = null;
+      s.stall = null; s.errand = false;
       if (q.pen) return [farmBarnPt(q.side * 3.4, B.pen.gate), farmBarnPt(0, B.pen.gate), farmBarnPt(0, B.in)];
       // (from the feed too she backs, her head out of the headlock, before she turns to the door)
       return [s.feeding ? farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true) : farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.alley, B.in), farmBarnPt(0, B.in)];
     }
 // One after another: on the way in and out she waits for the one before her (they went as one heap, each through the others), and in her stall for those nearer the door on her side to be out of the alley. true: she stands and waits
-const FARM_BARN_GAP = 0.45, farmBarnTmp = { x: 0, z: 0 };
+const FARM_BARN_GAP = 0.45, FARM_BARN_TURN = 1.9, farmBarnTmp = { x: 0, z: 0 };
 function farmBarnWalks(s) { return s.path.length > s.pi && (s.area === 'barn' || s.barnTrip); }
 function farmBarnInside(s) { const p = farmInLocal('barn', s, farmBarnTmp); return Math.abs(p.x) < 9 && Math.abs(p.z) < 15.5; }
+// Where a thing is under her chin: at the feed's curb, at the tank (her head goes over it and comes back over it, up)
+function farmBarnOver(s) {
+      if (!(s.area === 'barn' || s.barnTrip) || !farmBarnInside(s)) return false; const ax = Math.abs(farmBarnTmp.x), z = farmBarnTmp.z, wp = s.path[s.pi];
+      return (s.feeding && ax < FARM_BARN.alley + 0.3) || (z > 3.6 && z < 11.6 && ax < FARM_BARN.alley - 0.3 && ax > 2.6) || (z < 3.4 && ax > FARM_BARN.alley - 0.3 && Boolean(s.thirst || s.drinking || (wp && wp.back)));
+    }
+// On her way over it or back with her head still down: she stands till it is up
+function farmBarnHeadLow(s) {
+      const r = s.rig, wp = s.path[s.pi]; if (!wp || !r || r.wh === undefined || r.wh * s.sc > 0.84 || !farmBarnOver(s)) { s.headAt = 0; return false; }
+      const ax = Math.abs(farmBarnTmp.x), z = farmBarnTmp.z; if (!wp.back && (z > 3.6 ? ax > FARM_BARN.alley - 0.05 : ax < FARM_BARN.alley + 0.05)) return false;
+      // (two and a half seconds at the most: nobody lifts it while the herd is not drawn, in the shut barn)
+      const now = Date.now(); if (!s.headAt) s.headAt = now; return now - s.headAt < 2500;
+    }
 // Is any of o's body close before s, the way she goes (her head and her shoulder against five places along o)
 function farmBarnBefore(s, o) {
       const U = FARM_U, wp = s.path[s.pi], way = wp && wp.back ? -1 : 1, c = Math.cos(s.h) * way, n = -Math.sin(s.h) * way, L = U * s.sc, oc = Math.cos(o.h), on = -Math.sin(o.h), K = U * o.sc;
@@ -128,18 +143,22 @@ function farmBarnBefore(s, o) {
       for (const k of [0.95, 0.45]) for (const q of [-0.85, -0.4, 0, 0.45, 0.95]) { const dx = o.x + oc * K * q - s.x - c * L * k, dz = o.z + on * K * q - s.z - n * L * k; if (dx * dx + dz * dz < room * room && (o.x + oc * K * q - s.x) * c + (o.z + on * K * q - s.z) * n > 0.3 * L) return true; }
       return false;
     }
+const farmBarnVerge = (x, z) => (x >= 3 ? z > 11.6 : x < 1.2 && z > 9.6 && z <= 11.9);
 function farmBarnHold(s) {
-      s.holdFor = null;
+      s.holdFor = null; if (farmBarnHeadLow(s)) return true;
       if (!farmBarnWalks(s) || !farm2V.big) return false;
       const wp = s.path[s.pi], in0 = farmBarnInside(s), z0 = farmBarnTmp.z, side = Math.sign(farmBarnTmp.x), x0 = Math.abs(farmBarnTmp.x), out = wp.back && s.area !== 'barn';
+      // (come late: at the door bay till those of her side who are up, at the feed or the water, are back in their stalls)
+      if (in0 && z0 > 12.6 && x0 < 1 && s.area === 'barn' && s.stall && !s.stall.pen && farm2V.big.some(o => o !== s && !o.dead && o.errand && o.area === 'barn' && o.stall && o.stall.side === s.stall.side)) return true;
       for (const o of farm2V.big) {
         if (o === s || o.dead || o.boarded) continue;
         const walks = farmBarnWalks(o), in1 = farmBarnInside(o), oz = farmBarnTmp.z, os = Math.sign(farmBarnTmp.x);
         if (!walks && !(in0 && in1 && o.feeding)) continue;   // (one in her own place is in nobody's way, one at the feed stands across the alley)
-        // (still in her stall, about to back out: the ones nearer the door on her side first)
-        const first = out && walks && in1 && os === side && oz > z0 + 0.3 && oz < z0 + 4;
-        // (the two alleys come together inside the door: one side at a time over the bay, whoever is in it first)
-        const bay = s.area !== 'barn' && in0 && in1 && walks && side !== os && z0 > 11.6 && oz > 11.6 && x0 > 3 && (Math.abs(farmBarnTmp.x) < 3 || String(o.id) < String(s.id));
+        // (still in her stall, about to back out: the ones nearer the door on her side first, and whoever is at the feed or in the alley, beside her or farther in:
+        // two of them have not the room to turn about there. Once out in the alley she goes on)
+        const bed = out && x0 > 6.3 && in1 && os === side, ox = Math.abs(farmBarnTmp.x), first = bed && (ox > 6.3 ? walks && oz > z0 + 0.3 && oz < z0 + 4 : (walks || o.feeding) && oz - z0 < 2.7);
+        // (the two alleys and the way from the pens come together inside the door: one at a time over the bay, whoever is in it first)
+        const bay = s.area !== 'barn' && in0 && in1 && walks && farmBarnVerge(x0, z0) && ((ox < 3 && oz > 11.9) || (farmBarnVerge(ox, oz) && (side !== os || x0 > 3 !== ox > 3) && String(o.id) < String(s.id)));
         // (each before the other, as two that meet at the door bay: the one with the lower number)
         if (!first && !bay && !(farmBarnBefore(s, o) && !(walks && farmBarnBefore(o, s) && String(s.id) < String(o.id)))) continue;
         // (never round in a ring, each for the next)
@@ -149,12 +168,17 @@ function farmBarnHold(s) {
       }
       return false;
     }
-// Somebody on her side of the barn is on her feet: the alley is one cow wide
-function farmBarnAlleyFree(s) { const q = s.stall; return !farm2V.big || !farm2V.big.some(o => o !== s && !o.dead && ((o.feeding && o.stall && o.stall.side === q.side) || (farmBarnWalks(o) && (!o.stall || o.stall.side === q.side)))); }
+// May she leave her stall, for the feed or for the water (far: along the whole alley)? Not while another on her side is on her way, for the alley is one cow wide; not for
+// the feed where one eats beside her, she would turn about against her, or while one is at the water, who comes back behind them; for the water only when nobody eats
+function farmBarnAlleyFree(s, far) {
+      const q = s.stall, z = farmBarnFeedZ(q.z); if (!farm2V.big) return true;
+      return !farm2V.big.some(o => { if (o === s || o.dead || (o.stall ? o.stall.pen || o.stall.side !== q.side : !farmBarnWalks(o))) return false; return farmBarnWalks(o) || o.thirst || o.drinking || (o.feeding && (far || Math.min(Math.abs(farmBarnFeedZ(o.stall.z) - q.z), Math.abs(farmBarnFeedZ(o.stall.z) - z)) < FARM_BARN_TURN)); });
+    }
+const farmBarnFeedWay = (s, q) => { const a = q.side * FARM_BARN.alley, z = farmBarnFeedZ(q.z); return [farmBarnPt(a, q.z, true), farmBarnPt(a, z), farmBarnPt(q.side * farmBarnFeedX(s), z)]; };
 // Over to the headlock nearest her stall, to stand there for him; a function that lets her go on (a calf, or one in a pen, stays where she is)
 function farmBarnToFeed(s) {
       const q = s.stall, B = FARM_BARN; s.held = 0;
-      if (q && !q.pen && !s.feeding) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
+      if (q && !q.pen && !s.feeding) { s.path = farmBarnFeedWay(s, q); s.pi = 0; s.mode = 'walk'; s.feeding = s.errand = true; }
       return () => { s.t = Math.min(s.t, 5); };
     }
 // There already as the game starts: standing in it, head to the wall
@@ -170,7 +194,7 @@ function farmBarnNext(s, night) {
       if (typeof farmLoft !== 'undefined' && farmLoft.quiet > Date.now() && !(s.feeding && !q.pen)) { s.mode = s.mode === 'lie' ? 'lie' : 'stand'; s.t = 4 + Math.random() * 4; return true; }   // (he works in there: js/farmbarnwork.js; one at the feed goes back to her stall)
       if (q.pen) { s.mode = Math.random() < (night ? 0.7 : 0.35) ? 'lie' : 'graze'; s.t = 20 + Math.random() * 40; return true; }
       if (s.feeding) { s.path = [farmBarnPt(q.side * (B.feed + 0.9), farmBarnFeedZ(q.z), true), farmBarnPt(q.side * (B.alley + 0.35), q.z, true), farmBarnPt(q.side * B.stall, q.z)]; s.pi = 0; s.mode = 'walk'; s.feeding = false; }
-      else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = [farmBarnPt(q.side * B.alley, q.z, true), farmBarnPt(q.side * B.feed, farmBarnFeedZ(q.z))]; s.pi = 0; s.mode = 'walk'; s.feeding = true; }
+      else if (Math.random() < (night ? 0.12 : 0.4) && farmBarnAlleyFree(s)) { s.path = farmBarnFeedWay(s, q); s.pi = 0; s.mode = 'walk'; s.feeding = s.errand = true; }
       else { s.mode = Math.random() < (night ? 0.8 : 0.5) ? 'lie' : 'stand'; s.t = 25 + Math.random() * 50; }
       return true;
     }

@@ -178,21 +178,21 @@ function cattleBoard(s, dt) {
       if (Math.abs(dh) < 0.8 && k > 0) { s.x += dx / d * k; s.z += dz / d * k; }
       if (d < 0.02 && Math.abs(dh) < 0.02 && Math.abs(B.y - s.deck) < 0.02) { s.in = 1; s.h = B.h; s.deck = B.y; } return k;
     }
-// Thirsty: from her stall to the waterer in the cross-over (its two ball holes 8.35 m out, z 1.9 -+ 0.31, water 0.64 m up: tools/blender/farm/stalls.py),
-// a grown one in the calving pen to its bowl; then home. True: she is seen to. One at a hole at a time
-const CATTLE_WATER = { x: 8.35, z: [1.59, 2.21], h: 0.665, penX: 8.55, penZ: -1.0, penH: 0.775, reach: { dairy: 1.24, beef: 1.20 } };
+// Thirsty: from her stall to the waterer in the cross-over (an open tank, its lip 8.05 m out and 0.63 up, z 1.9, the water 0.59: tools/blender/farm/stalls.py),
+// a grown one in the calving pen to the tank there; then home. True: she is seen to. One at a tank at a time
+const CATTLE_WATER = { x: 8.05, z: 1.9, h: 0.605, penZ: -1.0, reach: 1.02 }   // (reach: from her middle to the lip, her chin over it and her muzzle in);
 function cattleDrink(s, night) {
       const q = s.stall, W = CATTLE_WATER; if (!cattle.ready || !q || s.kind === 'hen') return false;
       if (s.thirst) {   // she is there, or has drunk
-        if (!s.drinking) { s.drinking = (q.pen ? W.penH : W.h) / s.sc; s.mode = 'stand'; s.t = 14 + Math.random() * 14; return true; }
+        if (!s.drinking) { s.drinking = W.h / s.sc; s.mode = 'stand'; s.t = 14 + Math.random() * 14; return true; }
         s.drinking = 0; s.thirst = null; if (q.pen) { s.path = [farmBarnPt(q.side * 6.6, W.penZ, true), farmBarnPt(q.side * q.x, q.z)]; }
-        else s.path = [farmBarnPt(q.side * FARM_BARN.alley, W.z[q.n >> 1 & 1], true), farmBarnPt(q.side * FARM_BARN.alley, q.z), farmBarnPt(q.side * FARM_BARN.stall, q.z)];
+        else s.path = [farmBarnPt(q.side * FARM_BARN.alley, W.z, true), farmBarnPt(q.side * FARM_BARN.alley, q.z), farmBarnPt(q.side * FARM_BARN.stall, q.z)];
         s.pi = 0; s.mode = 'walk'; return true;
       }
-      if (s.feeding || s.lie > 0.1 || s.sc < 0.75 || Math.random() > (night ? 0.05 : 0.18)) return false;
-      const hole = q.pen ? 'pen' + q.side : q.side + ':' + (q.n >> 1 & 1); for (const o of farm2V.big || []) if (o !== s && o.thirst === hole) return false;
-      s.thirst = hole; const r = W.reach[s.kind] * s.sc, z = q.pen ? W.penZ : W.z[q.n >> 1 & 1];
-      s.path = q.pen ? [farmBarnPt(q.side * 6.4, z), farmBarnPt(q.side * (W.penX - r), z)] : [farmBarnPt(q.side * FARM_BARN.alley, q.z, true), farmBarnPt(q.side * FARM_BARN.alley, z), farmBarnPt(q.side * (W.x - r), z)]; s.pi = 0; s.mode = 'walk'; return true;
+      if (s.feeding || s.lie > 0.1 || s.sc < 0.75 || (!q.pen && !farmBarnAlleyFree(s, true)) || Math.random() > (night ? 0.05 : 0.18)) return false;
+      const hole = q.pen ? 'pen' + q.side : 'tank' + q.side; for (const o of farm2V.big || []) if (o !== s && o.thirst === hole) return false;
+      s.thirst = hole; s.errand = !q.pen; const r = W.reach * s.sc, z = q.pen ? W.penZ : W.z;
+      s.path = q.pen ? [farmBarnPt(q.side * 6.4, z), farmBarnPt(q.side * (W.x - r), z)] : [farmBarnPt(q.side * FARM_BARN.alley, q.z, true), farmBarnPt(q.side * FARM_BARN.alley, z), farmBarnPt(q.side * (W.x - r), z)]; s.pi = 0; s.mode = 'walk'; return true;
     }
 // Half her width, in metres, at her size (js/farm2view.js: her body in his way; js/farm2year.js: where he stands beside her)
 const cattleHalf = s => (cattle.ready && cattle.rigs[s.kind] ? cattleAge(cattle.rigs[s.kind], cattleCalfness(s.sc)).wide : (FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy).body[1]) * s.sc;
@@ -218,7 +218,7 @@ function cattleHome(r, s, i, o) {
     }
 const cattleO = { x: 0, z: 0 };
 function cattlePlant(r, s) { r.foot = [0, 1, 2, 3].map(i => { const o = cattleHome(r, s, i, {}); return { x: o.x, z: o.z, w: -1, w0: 0, lx: o.x, lz: o.z, up: 0 }; }); r.x = s.x; r.z = s.z; r.h = s.h; }
-function cattleGround(s, x, z) { const f = (s.area === 'barn' || s.barnTrip) && typeof farmInFloor === 'function' ? farmInFloor(x, z) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
+function cattleGround(s, x, z) { const f = (s.area === 'barn' || s.barnTrip) && typeof farmInFloor === 'function' ? farmInFloor(x, z, true) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
 const cattleAtNow = { x: 0, z: 0, h: 0, sc: 1 };
 // Her four hooves, one small piece of way on: down they stay where they are, up they swing to where her body will want them. Each goes by its own place's way: in a
 // turn the fore ones go one way and the hind ones the other (led by her middle's way alone they were left up to 0.4 m behind, drawn off the ground and dragged)
@@ -292,16 +292,17 @@ function cattleMove(r, s, dt, near, M) {
       const eat = s.g, want = cattleMuzzle(r, s, c); if (r.wh === undefined) r.wh = want; r.busy = Math.abs(want - r.wh) > 0.04; { const e = (want - r.wh) * Math.min(1, dt * (s.lie > 0.05 && s.lie < 0.95 ? 2.6 : 1.7)), m = 1.1 * dt; r.wh += Math.max(-m, Math.min(m, e)); }
       const walk = r.st * (0.022 * Math.sin(r.ph * 12.566 + 0.9)), graze = eat > 0.7 ? 1 : 0;
       { const tk = s.area === 'barn' && s.feeding ? 0.24 * s.g : 0; q.tuck = (q.tuck || 0) + (tk - (q.tuck || 0)) * Math.min(1, dt * 1.7); } r.neckA = cattleNeckTo(K, q, r.wh + walk, r.neckA); q.neck.a = r.neckA; q.neck.head = cattleHeadFor(r.neckA, q.tuck) + (graze ? 0.06 * Math.sin(r.t * 5.2) * Math.max(0, Math.sin(r.t * 0.9)) : 0);
+      const lock = s.area === 'barn' && (s.feeding || (s.path && s.path[s.pi] && s.path[s.pi].back)) && typeof farmBarnOver === 'function' && farmBarnOver(s);   // (laid back through the headlock)
       let yaw = graze ? 0.20 * Math.sin(r.t * 0.45 + r.seed) : 0.10 * Math.sin(r.t * 0.17 + r.seed) * (1 - r.st);
       const b = typeof state !== 'undefined' && state.botPos; r.sees = false;
       if (b && !graze && s.g < 0.3 && !(s.lie > 0.05 && s.lie < 0.95)) { const vx = b.x - s.x, vz = b.z - s.z, D = Math.hypot(vx, vz); if (D < CATTLE.see * FARM_U) { let a = Math.atan2(-vz, vx) - s.h; while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; if (Math.abs(a) < 2.1) { yaw = Math.max(-0.75, Math.min(0.75, a)) * (r.st > 0.4 ? 0.3 : 0.85); r.sees = true; } } }
       if (s.area === 'barn' && !s.feeding && s.stall && !s.stall.pen) yaw *= 0.35;
-      if (s.feeding && s.area === 'barn') yaw *= 0.5;
-      r.yaw += (yaw - r.yaw) * Math.min(1, dt * 1.8); q.neck.yaw = r.yaw + r.bend * 0.9;
+      if (s.feeding && s.area === 'barn') yaw *= 0.5; if (lock && !graze) yaw = 0;
+      r.yaw += (yaw - r.yaw) * Math.min(1, dt * 1.8); q.neck.yaw = r.yaw + r.bend * 0.9 * (lock ? 0.3 : 1);
       // ears: forward to what she looks at, flicked at flies; the tail swished; the jaw chewing cud lying or standing, tearing grass
       for (let e = 0; e < 2; e++) {
         r.earT[e] -= dt; if (r.earT[e] < 0) { r.earK[e] = 1; r.earT[e] = 1.5 + Math.random() * 7; } r.earK[e] = Math.max(0, r.earK[e] - dt * 2.4);
-        const E = q.ear[e], y = s.feeding && s.area === 'barn' ? -0.95 : (r.sees ? 0.38 : -0.12 + 0.12 * Math.sin(r.t * 0.31 + e * 2)) + 0.55 * Math.sin(r.earK[e] * 9.42) * r.earK[e]; E.y += (y - E.y) * Math.min(1, dt * 14); E.z = 0.10 - 0.35 * Math.sin(r.earK[e] * 6.28) * r.earK[e];
+        const E = q.ear[e], y = lock ? -1.1 : (r.sees ? 0.38 : -0.12 + 0.12 * Math.sin(r.t * 0.31 + e * 2)) + 0.55 * Math.sin(r.earK[e] * 9.42) * r.earK[e]; E.y += (y - E.y) * Math.min(1, dt * 14); r.earZ = (r.earZ || 0) + ((lock ? 1 : 0) - (r.earZ || 0)) * Math.min(1, dt * 5); E.z = 0.10 - 0.8 * r.earZ - 0.35 * Math.sin(r.earK[e] * 6.28) * r.earK[e] * (1 - r.earZ);
       }
       r.swishAt -= dt; if (r.swishAt < 0) { r.swish = 1; r.swishAt = 3 + Math.random() * 9; r.sw = Math.random() < 0.5 ? 1 : -1; } r.swish = Math.max(0, r.swish - dt * 0.55);
       const sw = Math.sin(r.swish * Math.PI * 2) * Math.sin(r.swish * Math.PI) * (r.sw || 1), calm = 1 - s.lie * 0.9; q.tail.z = (sw * 0.95 + 0.06 * Math.sin(r.ph * 6.2832) * r.st + 0.03 * Math.sin(r.t * 0.7)) * calm; q.tail.x = (Math.abs(sw) * 0.35 + 0.10 * r.st) * calm;
@@ -314,9 +315,10 @@ function cattleMuzzle(r, s, c) {
       const T = cattleAge(r.K, c);
       if (s.lie > 0.03) { const l = s.lie, low = T.lieH * 0.5, up = T.lieH; return l < 0.5 ? cattleMix(T.standH, low, cattleSs(l, 0, 0.3)) : cattleMix(low, up, cattleSs(l, 0.6, 1)); }
       if (s.drinking) return s.drinking;
+      const over = typeof farmBarnOver === 'function' && farmBarnOver(s); if (over && !(s.feeding && s.g > 0.02 && s.mode !== 'walk')) return Math.min(1.15, 0.95 / s.sc);   // (over the curb, over the tank's lip: js/farminside.js)
       const wp = s.path && s.path[s.pi], barn = (s.area === 'barn' && s.stall && !s.stall.pen) || (wp && wp.back && (s.area === 'barn' || s.barnTrip));   // (under the neck rail or in the headlock, until she has backed out of it)
-      const stand = barn ? (s.feeding && !(s.mode === 'walk' && wp && !wp.back) ? 0.62 : T.stallH) : s.mode === 'walk' ? T.standH * 0.93 : s.mode === 'look' ? T.standH * 1.05 : T.standH;
-      return cattleMix(stand, barn && s.feeding ? 0.21 : 0.01, s.g);
+      const stand = barn ? T.stallH : s.mode === 'walk' ? T.standH * 0.93 : s.mode === 'look' ? T.standH * 1.05 : T.standH;
+      return cattleMix(stand, barn && s.feeding ? 0.34 / s.sc : 0.01, s.g);
     }
 
 // --- Drawn: bones in a texture, one mesh of each body for all that wear it ------------------------------------------------

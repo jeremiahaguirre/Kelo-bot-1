@@ -1,7 +1,7 @@
 # The barn's stalls (js/farmdata.js FARM_BUILDINGS.stalls), fitted into barn.glb's frame: open feed alley in the middle,
 # cow alleys either side, six free stalls a side with their heads to the wall, a cross-over with a waterer, a calving pen
 # west and a calf pen east. After dairy free-stall barns: stall 1.25 x 2.5 m on a 200 mm curb, neck rail 1.7 m from the
-# curb, headlock panels of five on a 500 mm feed curb, rails 60 mm, loops 48 mm, tube gates 12 ft.
+# curb, headlock panels of five on a 380 mm feed curb (an Angus's brisket is 0.43 to 0.51 m up there), rails 60 mm, loops 48 mm, tube gates 12 ft.
 # blender -b --python tools/blender/farm/stalls.py  ->  assets/models/farm/stalls.glb
 import os, sys, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -24,6 +24,14 @@ def gate(n, hinge, along, w=3.4, y0=.25, bars=6, h=1.25):
     for y in (y0 + .12, y0 + h - .28): pipe(n, plate, [p(-.02, y), p(.06, y)], .012, 6); lathe(n, plate, [(.0, -.05), (.03, -.05), (.03, .05), (0, .05)], p(.06, Y(y) - FY), 8)
     pipe(n, plate, [p(w - .18, y0 + h - .3), p(w + .1, y0 + h - .3)], .009, 6); box(n, plate, (.07, .07, .07), p(w - .02, y0 + h - .3))
     for k in range(9): torus(n, plate, p(w + .01, y0 + h - .42 - k * .032), .016, .003, 'x' if k % 2 else 'z', 8, 4)   # its chain
+def tank(s, z, L):
+    """an open water tank against the wall, L long: outside 8.05 to 8.67 m out, walls 35 mm, a rolled lip"""
+    x = lambda v: s * v; box(F, conc, (.72, .12, L + .2), (x(8.36), Y(.06), z))
+    for a, b in ((8.0675, .035), (8.6525, .035)): box(F, poly, (b, .5, L), (x(a), Y(.37), z))
+    for q in (-1, 1): box(F, poly, (.55, .5, .035), (x(8.36), Y(.37), z + q * (L / 2 - .0175)))
+    box(F, poly, (.55, .3, L - .07), (x(8.36), Y(.27), z)); box(F, water, (.55, .012, L - .07), (x(8.36), Y(.584), z))
+    pipe(F, poly, [(x(8.0675), Y(.612), z - L / 2 + .0175), (x(8.0675), Y(.612), z + L / 2 - .0175), (x(8.6525), Y(.612), z + L / 2 - .0175), (x(8.6525), Y(.612), z - L / 2 + .0175), (x(8.0675), Y(.612), z - L / 2 + .0175)], .02, 8)
+    box(F, plate, (.16, .1, .14), (x(8.58), Y(.63), z + L / 2 - .13)); box(F, plate, (.012, .2, .3), (x(8.046), Y(.36), z))
 Z0 = 11.25; SW = 1.25
 for s in (-1, 1):
     # floors: the cow alley, scraped and grooved for grip, and the curb along the stalls
@@ -33,12 +41,12 @@ for s in (-1, 1):
     for k in range(7):  # the loops
         z = Z0 - k * SW; x = lambda v: s * v
         if k in (0, 6): z += -.06 if k == 0 else .06
-        pipe(P, galv, [(x(8.5), Y(.16), z), (x(8.5), Y(1.5), z)], .03, 8); foot(x(8.5), z, .16)
+        pipe(P, galv, [(x(8.5), Y(.16), z), (x(8.5), Y(1.72), z)], .03, 8); foot(x(8.5), z, .16)
         pipe(P, galv, [(x(8.5), Y(1.22), z), (x(6.72), Y(1.22), z), (x(6.55), Y(.62), z), (x(7.4), Y(.52), z), (x(8.5), Y(.62), z)], .024, 8, .22)
         for y in (1.22, .62): clamp(x(8.5), y, z)
-        clamp(x(7.95), 1.22, z); pipe(P, galv, [(x(7.95), Y(1.2), z), (x(7.95), Y(1.5), z)], .024, 8); clamp(x(7.95), 1.5, z)   # the riser it is set by
-    pipe(P, galv, [(s * 7.95, Y(1.5), Z0), (s * 7.95, Y(1.5), Z0 - 7.5)], .03, 8)                        # neck rail, 1.2 m over the bed: over a standing Jersey's neck (1.16)
-    pipe(P, galv, [(s * 8.5, Y(1.46), Z0), (s * 8.5, Y(1.46), Z0 - 7.5)], .024, 8)
+        clamp(x(7.95), 1.22, z); pipe(P, galv, [(x(7.95), Y(1.2), z), (x(7.95), Y(1.72), z)], .024, 8); clamp(x(7.95), 1.72, z)   # the riser it is set by
+    pipe(P, galv, [(s * 7.95, Y(1.72), Z0), (s * 7.95, Y(1.72), Z0 - 7.5)], .03, 8)                        # neck rail, 1.43 m over the bed: over a standing Angus's withers (1.33)
+    pipe(P, galv, [(s * 8.5, Y(1.68), Z0), (s * 8.5, Y(1.68), Z0 - 7.5)], .024, 8)
     for k in range(6):  # mats 4 x 6 ft, a brisket board, bedding; the number over each stall's head
         z = Z0 - (k + .5) * SW
         box(C, mat_, (1.83, .025, 1.2), (s * (CX + .2 + .915), Y(.173), z)); [box(C, mat_, (.02, .006, 1.16), (s * (CX + .3 + j * .19), Y(.188), z)) for j in range(10)]
@@ -48,25 +56,23 @@ for s in (-1, 1):
     # the feed line: curb, liner on the alley side, headlocks or a neck rail
     for bay in range(3):
         a, b = Z0 - bay * 3.75 - .1, Z0 - (bay + 1) * 3.75 + .1; zc = (a + b) / 2; L = a - b
-        box(C, conc, (.18, .5, L), (s * NX, Y(.25), zc)); box(F, liner, (.72, .01, L + .2), (s * (NX - .46), Y(.005), zc))
-        litter(F, feed, *sorted((s * (NX - .1), s * (NX - .78))), b + .05, a - .05, Y(.011), .16, .14, bay + 40 + s, 60)
+        box(C, conc, (.15, .38, L), (s * NX, Y(.19), zc)); box(F, liner, (.72, .01, L + .2), (s * (NX - .46), Y(.005), zc))
+        litter(F, feed, *sorted((s * (NX - .085), s * (NX - .56))), b + .05, a - .05, Y(.011), .30, .12, bay + 40 + s, 40); litter(F, feed, *sorted((s * (NX - .44), s * (NX - .80))), b + .05, a - .05, Y(.0108), .13, .12, bay + 50 + s, 30)   # heaped to where her mouth is, 0.34 m up
         if bay == 2 or (bay == 1 and s > 0):
-            pipe(C, galv, [(s * NX, Y(1.18), b), (s * NX, Y(1.18), a)], .03, 8); [box(C, plate, (.1, .1, .06), (s * NX, Y(1.18), q)) for q in (a - .02, b + .02)]
+            pipe(C, galv, [(s * NX, Y(1.48), b), (s * NX, Y(1.48), a)], .03, 8); [box(C, plate, (.1, .1, .06), (s * NX, Y(1.48), q)) for q in (a - .02, b + .02)]
             continue
-        for y in (.58, 1.45): pipe(C, galv, [(s * NX, Y(y), b), (s * NX, Y(y), a)], .024, 8); [box(C, plate, (.09, .09, .05), (s * NX, Y(y), q)) for q in (a - .02, b + .02)]
+        for y in (.43, 1.45): pipe(C, galv, [(s * NX, Y(y), b), (s * NX, Y(y), a)], .024, 8); [box(C, plate, (.09, .09, .05), (s * NX, Y(y), q)) for q in (a - .02, b + .02)]
         w = L / 5
-        for k in range(5):  # a neck opening: a fixed bar, the pivot bar swung out at the top (0.22 m clear below, 0.43 above), its latch and rubber stop
+        for k in range(5):  # a neck opening, open: a fixed bar and the pivot bar swung out at the top (0.47 m clear below, 0.62 above: an Angus's neck is 0.36 to 0.40 thick, her head 0.50 over the laid-back ears), its latch and rubber stop
             z = b + (k + .5) * w
-            pipe(C, galv, [(s * NX, Y(.58), z - .11), (s * NX, Y(1.45), z - .11)], .015, 7, caps=False)
-            pipe(C, galv, [(s * (NX + .03), Y(.58), z + .11), (s * (NX + .03), Y(1.45), z + .32)], .015, 7); box(C, plate, (.05, .06, .05), (s * (NX + .03), Y(.95), z + .2))
-            box(C, plate, (.05, .05, .13), (s * NX, Y(1.5), z + .11)); lathe(C, mat_, [(0, -.02), (.02, -.02), (.02, .02), (0, .02)], (s * NX, Y(1.5), z - .11), 8, 'z')
+            pipe(C, galv, [(s * NX, Y(.43), z - .25), (s * NX, Y(1.45), z - .25)], .015, 7, caps=False)
+            pipe(C, galv, [(s * (NX + .03), Y(.43), z + .25), (s * (NX + .03), Y(1.45), z + .40)], .015, 7); box(C, plate, (.05, .06, .05), (s * (NX + .03), Y(.95), z + .345))
+            box(C, plate, (.05, .05, .13), (s * NX, Y(1.5), z + .25)); lathe(C, mat_, [(0, -.02), (.02, -.02), (.02, .02), (0, .02)], (s * NX, Y(1.5), z - .25), 8, 'z')
     # the gate into the cow alley stands open, hung on a post at the stalls' south corner
     pipe(G, galv, [(s * CX, Y(0), Z0 + .1), (s * CX, Y(1.75), Z0 + .1)], .045, 10); foot(s * CX, Z0 + .1, 0, G); gate(G, (s * CX, Z0 + .13), (0, 1), 3.3)
-    # the cross-over: the waterer on its pad by the wall, two ball holes, its riser; a mineral tub
+    # the cross-over: an open tank on its pad by the wall (its lip 0.625 m up, the water 0.59), its riser and float box; a mineral tub
     wz = 1.9
-    box(F, conc, (1.0, .12, 1.7), (s * 8.15, Y(.06), wz)); box(F, poly, (.62, .42, 1.25), (s * 8.35, Y(.33), wz)); box(F, poly, (.68, .1, 1.31), (s * 8.35, Y(.59), wz)); box(F, plate, (.012, .2, .4), (s * 8.034, Y(.33), wz))
-    for q in (-.31, .31): lathe(F, water, [(0, 0), (.17, 0), (.17, .004), (0, .004)][::1], (s * 8.35, Y(.641), wz + q), 16); lathe(F, ball, [(0, -.0), (.12, .0), (.115, .045), (.075, .09), (0, .11)], (s * 8.35, Y(.643), wz + q), 16)
-    pipe(F, galv, [(s * 8.7, Y(.3), wz + .5), (s * 8.8, Y(.3), wz + .5), (s * 8.8, Y(3.0), wz + .5)], .014, 7, .05); [box(F, plate, (.05, .02, .06), (s * 8.82, Y(y), wz + .5)) for y in (.9, 1.8, 2.7)]
+    tank(s, wz, 1.3); pipe(F, galv, [(s * 8.62, Y(.68), wz + .52), (s * 8.8, Y(.68), wz + .52), (s * 8.8, Y(3.0), wz + .52)], .014, 7, .05); [box(F, plate, (.05, .02, .06), (s * 8.82, Y(y), wz + .52)) for y in (.9, 1.8, 2.7)]
     lathe(F, lime, [(0, .0), (.25, 0), (.29, .3), (.31, .3), (.31, .32), (.27, .32), (.25, .12), (0, .12)], (s * 7.2, Y(0), 3.2), 18); box(F, conc, (.24, .14, .24), (s * 7.2, Y(.18), 3.2), (0, .4, 0))
 # a swinging cow brush on the west cross-over's post
 pipe(F, galv, [(-NX - .1, Y(1.9), .15), (-NX - .5, Y(1.9), .15)], .03, 8); box(F, plate, (.02, .3, .16), (-NX - .11, Y(1.9), .15)); lathe(F, plate, [(0, 0), (.09, 0), (.09, .28), (0, .28)], (-NX - .5, Y(1.75), .15), 14); pipe(F, galv, [(-NX - .5, Y(1.75), .15), (-NX - .5, Y(.85), .15)], .02, 7)
@@ -84,8 +90,9 @@ for s, z1 in ((-1, -7.5), (1, -3.75)):
     gate('door__pen%d' % (s > 0), (s * NX, -.12), (0, -1), 3.4)
     if z1 < -4: rails((s * NX, -3.95), (s * NX, z1 + .2))
     litter(F, straw, *sorted((s * 2.85, s * 8.6)), z1 + .15, -.3, Y(.002), .16, .22, 70 + s, 420 if s < 0 else 240)
-    wz = -1.0   # a cast water bowl with its paddle on the wall post, a hay rack beside it
-    lathe(F, plate, [(.0, -.1), (.07, -.09), (.12, 0), (.13, .02), (.115, .02), (.06, -.07), (0, -.08)], (s * 8.55, Y(.75), wz), 16); lathe(F, water, [(0, 0), (.105, 0)][::-1], (s * 8.55, Y(.74), wz), 14); box(F, plate, (.05, .01, .1), (s * 8.62, Y(.752), wz)); box(F, plate, (.2, .16, .1), (s * 8.75, Y(.74), wz)); pipe(F, galv, [(s * 8.78, Y(.8), wz), (s * 8.78, Y(3.0), wz)], .011, 6)
+    wz = -1.0   # the calving pen has a tank of its own, the calves a cast water bowl with its paddle on the wall post; a hay rack beside it
+    if s < 0: tank(s, wz, .8); pipe(F, galv, [(s * 8.62, Y(.68), wz + .27), (s * 8.78, Y(.68), wz + .27), (s * 8.78, Y(3.0), wz + .27)], .011, 6, .04)
+    else: lathe(F, plate, [(.0, -.1), (.07, -.09), (.12, 0), (.13, .02), (.115, .02), (.06, -.07), (0, -.08)], (s * 8.55, Y(.75), wz), 16); lathe(F, water, [(0, 0), (.105, 0)][::-1], (s * 8.55, Y(.74), wz), 14); box(F, plate, (.05, .01, .1), (s * 8.62, Y(.752), wz)); box(F, plate, (.2, .16, .1), (s * 8.75, Y(.74), wz)); pipe(F, galv, [(s * 8.78, Y(.8), wz), (s * 8.78, Y(3.0), wz)], .011, 6)
     rz = -2.6; [pipe(F, galv, [(s * 8.8, Y(1.0), rz + k * .1), (s * 8.42, Y(1.7), rz + k * .1)], .006, 5) for k in range(-6, 7)]
     for q in ((8.8, 1.0), (8.42, 1.7), (8.8, 1.7)): pipe(F, galv, [(s * q[0], Y(q[1]), rz - .62), (s * q[0], Y(q[1]), rz + .62)], .012, 6)
     for q in (-.62, .62): pipe(F, galv, [(s * 8.42, Y(1.7), rz + q), (s * 8.8, Y(1.7), rz + q)], .012, 6)

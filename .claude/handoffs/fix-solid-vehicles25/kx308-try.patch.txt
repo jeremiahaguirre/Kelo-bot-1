@@ -1,0 +1,15 @@
+diff --git a/tools/blender/vehicles/excavator.py b/tools/blender/vehicles/excavator.py
+index 47e3a43..b5828bb 100644
+--- a/tools/blender/vehicles/excavator.py
++++ b/tools/blender/vehicles/excavator.py
+@@ -160,6 +160,8 @@ with on(dr):
+     for c, d in ((y0+.07, .705), (.735, y1-.06)): box(.04, dl-.04, c, d, -.003, .003, 'glass', 0)
+     rail([(.10, HA, -.010), (.10, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.010)], .010, S, .02); box(.04, dl-.04, HA-.016, HA+.016, -.011, .011, B, 0)
+     box(dl-.13, dl-.03, .755, .805, -.026, -.013, B, 0); box(dl-.12, dl-.06, .772, .79, -.040, -.024, S, 0); box(dl-.13, dl-.03, .755, .795, .011, .036, B, 0)
++    rail([(dl-.075, .35, -.010), (dl-.075, .35, -.05), (dl-.075, .64, -.05), (dl-.075, .64, -.010)], .010, S, .02)      # the low pull at its free edge, worked from the ground (js/cabdoors.js)
++    rail([(.20, HA, .010), (.20, HA, .055), (dl-.14, HA, .055), (dl-.14, HA, .010)], .010, B, .02)      # and the one inside, his hand slides along it as he draws it shut
+     for y in (.45, 1.42): cyl((.0, y-.05, .010), (.0, y+.05, .010), .015, S, seg=8)
+ empty('mark_door_L', (.18, HA, -.06), parent=dr)
+ 
+=== the row for KELO_DOORS (js/cabdoors.js)
+  excavator: { hinge: [-0.43, -1.13], y0: 0.73, len: 1.20, back: true, out: [0.695, 1.22, -1.18], in: [0.2, 1.58, -1.075], rail: [-0.18, 0.58], open: 1.0, first: 0, take: 0.12, leave: 0.92, turn: [0.72, 0.4], way: [[0, 1.0, -1.55], [0.5, 0.96, -1.88], [1.0, 0.58, -1.92]], via: [0.58, -1.86], at: [0.58, -1.80] }

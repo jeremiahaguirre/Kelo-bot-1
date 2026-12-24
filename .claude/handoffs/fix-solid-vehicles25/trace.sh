@@ -1,0 +1,4 @@
+#!/bin/bash
+# trace.sh tag name : one vehicle, door trace + touches
+S=/tmp/claude-0/s/270393804225/scratchpad; cd $S/t; export PRE="${P0:-} $(cat tr.pre)"; ONLY="$2" SEED=${SEED:-7} ./run.sh tr-$1 ${SITE_:-w} 0 pre pre.cjs
+node -e 'const l=JSON.parse(require("fs").readFileSync(process.argv[1]))[0];if(l.fail)console.log(l.fail);if(l.errors&&l.errors.length)console.log(String(l.errors[0]).slice(0,300));const m=l.log[0].end.match(/CAB(.*)BAC/);if(!m){console.log(l.log[0].end.slice(0,300));process.exit()}const r=JSON.parse(m[1]);console.log("past",JSON.stringify(r.past),"door",r.door,"sec",r.sIn/1000,r.sOut/1000,"ok",r.ok);let p="",c=0;for(const a of r.alien||[]){const k=a.split(" ").slice(0,7).join(" ");if(k===p){c++;if(c>3)continue}else c=0;p=k;console.log(a)}console.log("FREE",(r.free||[]).join("; "));for(const e of r.list)if(e[2]>150&&e[1]>3.5)console.log("  ",e[0],e[1],(e[2]/1000).toFixed(2),"@"+e[4],"u"+e[5])' $S/o/tr-$1.json | head -${N:-95}

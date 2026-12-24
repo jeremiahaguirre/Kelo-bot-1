@@ -64,4 +64,22 @@ npm test on the last commit, build:web, frame time, an old save on the last comm
 - scripts/all-jobs.cjs, 44 jobs the joins reach, beside live c7fcce53, on de8b4bcc, Low: no job lost (trip:excavator says there is no road up the mountain, on purpose); six better than live (field till, ted, rake, orchard spray apple and cherry, low-loader); do:fuelDepotRefuel 90 s for 65; machine:woodshop not ended after 1800 s on either; garage oil and hydraulics gave waiting-parts on both: not proven.
 - Frame time, High, software drawing, 7ee21617 against live, one browser each, in turns: town +5.0, +3.7, +3.0, +1.9, +2.6 % (live against itself +0.7 twice), about 0.35 ms, no single function behind it in the profile; Workshop 1 -11 to -13 % in four rounds, +4.4 in one that came after the house; once each: house +2.2, Workshop 2 -3.2, Workshop 3 -5.6, farm -14.0 %.
 - The town's frame time CURED: not speed-last undone but 15 more draws from fix/world-looks2: the sign lamps (LOOK-5) 8 instanced draws and 3 light patches, now 3 and 1 (js/signlamps.js signLampsBake, not drawn while no sign is in the lens), the house mirror's four parts from out in front of the whole front wall (js/house.js houseMirrorBehindWall). Same pictures by pixels, 12 places, 12 and 22 h. High, 4 rounds in turns against c7fcce53: town +0.9 % (live against itself +1.0), house +1.4 (-0.3), Workshop 1 -9.9, Workshop 2 -11.6, Workshop 3 -8, farm -16, north 1 -17. perf-same.cjs: never `house` before a workshop area, it leaves its camera on. Tools: draws.cjs (what is drawn, names), town.sh, sum.py.
-- To come: farm-work9 (then v6 with LA again), skins7, solid-vehicles12, bike-boarding; then test:affected as a whole, frame time, smoke and old save again.
+
+## Last joins of Update 3 #3, game code fe22ecbd (live is now main 8c6d6d21, the looks)
+In: main 8c6d6d21, fix/bike-boarding 505130e7 (its branch has moved on, 19d4c5f0: the horses, not in), fix/solid-vehicles12 2ab104a4, fix/farm-work9 debbccff, fix/skins7 2f725f48, fix/line-delivery 524fa1db. Code merged without a clash; js/vehiclesolid.js, js/boarding.js, js/vehicles.js, js/rigplan.js, js/garage.js: every line of each branch is there; js/fuelhose.js: this branch's filler places kept.
+Proven on da52dda1 (before line-delivery), High unless said:
+- 522 of 522 affected files against main (of 532); after line-delivery its 17 nearest pass. Smoke 168 models, 0 errors. Old save of the new live main with money: all there. build:web runs.
+- Same checker, LA: v6 towed and home, 0 touches (live fails: tow-failed); v7 hauled, 5.3 cm 0.4 s at the bridge (live: false); v9 filled, 0 touches.
+- all-jobs (Low): mow 515 s, bale 598, balesq 614, FeedCattle 488, plasma 299: true. Garage with its parts in stock (scripts/all-jobs-list.cjs now puts them there), beside live: oil pickup 801 s (live not over after 1800), oil excavator 813 (814), hydraulics 868 (874).
+- Into and out of the soil roller, bike, e-scooter: true, hands at most 4 cm from the roller's handles. The scooter's trap (BUG-499): gets out.
+- Classic: reflow oven and microscope played (nothing for Classic in the output I read); table saw 0 cm in his head but the job not over when the time ended.
+- On fe22ecbd: do:lineBringIn true 443 s, do:forkliftMovePallet true 115 s, l18 (the forklift from its charger, a board machine, back) done, 3.4 cm for under 0.1 s.
+Frame time against the new live, High, software drawing: Workshop 1 -8, Workshop 2 -10, Workshop 3 -13, farm -14 % (three rounds each).
+## OPEN
+1. The town against the new live: +2.7 % (six rounds, -3.9 to +9.3), live against itself 0.0 (-1.0 to +7.6); the same two builds read -1.6 and +7.2 one after the other: NOT proven equal. Draws 426 for 422. The one thing by name in the profile: vsMapFrame / vsTileSteps (js/vehiclesolid.js), 0.16 to 0.20 ms a frame, not in live; look whether it ends once the map is built, or goes on. Before these joins, against c7fcce53, the town was +0.9 for +1.0.
+2. The day and night was played on de8b4bcc, before vehicles11, 12, farm-work9, skins7, line-delivery. Not again since.
+3. Smoke, old save, build:web, frame time: not on fe22ecbd itself.
+4. npm test whole: not run (522 of 532 files were).
+5. In trap.js one drive of six ends 3 u beside its goal and says false: (44.5,1.5) heading 1.4, at (21.4,5.1).
+6. Still to come: solid-vehicles13, farm-work10, the horses.
+Tools: town.sh <out> <rounds> <build names under its folder b/>, sum.py, draws.cjs, day.sh, buy.cjs, trap.js, carry.js: the paths in them are this session's scratch folder.

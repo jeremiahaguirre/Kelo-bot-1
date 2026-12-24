@@ -1,0 +1,8 @@
+const LLN = 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', ll = await REG(LLN), v = await REG('A KX308 excavator'); await REG('A dump truck'); await REG('A motor grader with a 14 ft moldboard'); await REG('A crawler bulldozer with a six-way blade'); await free();
+const vb = [v.x, v.z, v.rotY]; if (typeof keloNextFrame === 'function') keloNextFrame = async () => {};
+for (const [x, z, h] of arg.cands) { Object.assign(ll, { x, z, rotY: h });
+  await step(`park ${x},${z},${h.toFixed(1)}`, async () => { const m = vehicleMeshes[ll.id], me = drvSize(ll, m), o = [];
+    let bad = 0; for (let u = -me.len / 2 - 2; u <= me.len / 2 + 2; u += 1.5) for (const w of [-1.5, 0, 1.5]) { const px = x + Math.cos(h) * (u + me.cx) + Math.sin(h) * w, pz = z - Math.sin(h) * (u + me.cx) + Math.cos(h) * w; if (!llOffRunway(px, pz) || drvBadGround(px, pz) || worldObstacles.some(q => obstacleProbe(q, px, pz).d < 0.6) || drvOtherVehicles(me).some(b => drvInBox(b, px, pz, 0.6))) bad++; }
+    for (const [p, dest] of [[vb, { x: -34, z: -6 }], [[104.7, -110.2, -1.53], { x: -150, z: -100 }]]) { put(v, p); const t = __clock.real(), r = await llLoadPlace(v, ll, dest); o.push(r ? `ok ${r.x.toFixed(0)},${r.z.toFixed(0)} h${r.rotY.toFixed(1)} cost ${r.cost.toFixed(0)}` : 'none', ((__clock.real() - t) / 1000).toFixed(1) + 's');
+      const q = r || { x: 62, z: -120 }, pts = articRoute(ll, LL_ARTIC, { x: q.x, z: q.z, h: (r ? r.rotY : 0) + Math.PI / 2 }, { x: x - Math.cos(h) * LL_RUN_IN, z: z + Math.sin(h) * LL_RUN_IN, h: h + Math.PI / 2 }, {}); o.push('home ' + (pts.length ? pts.length * 8 : 'none')); }
+    put(v, vb); return `stands in ${bad} | ${o.join(' | ')}`; }, 400000); }

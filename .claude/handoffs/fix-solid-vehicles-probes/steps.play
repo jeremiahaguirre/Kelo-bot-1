@@ -1,0 +1,5 @@
+const gs = drvFindPathSteps, L = []; drvFindPathSteps = function (...a) { const g = gs(...a); let i = 0; return { next() { const t = __clock.real(); const r = g.next(); L.push([i++, __clock.real() - t]); return r; }, [Symbol.iterator]() { return this; } }; };
+for (const [n, ps] of arg.asks) { const v = await REG(n); await free(); const bay = homeBayFor(v);
+  for (const p of ps) { put(v, [p[0], p[1], 0]); await wait(800); state.isBusy = true; L.length = 0;
+    await step(n + ' ' + p, async () => { const pn = performance.now; performance.now = () => __clock.real(); let ask = []; const w = drvWayAsk; try { await drvPlanFor(v, bay); } finally { performance.now = pn; state.isBusy = false; put(v, [bay.x, bay.z, bay.rotY]); }
+      return L.map(q => q).sort((a, b) => b[1] - a[1]).slice(0, 7).map(q => `#${q[0]}:${q[1].toFixed(1)}`).join(' ') + ' of ' + L.length; }, 60000); } }

@@ -261,7 +261,7 @@ function oilDollyMake(K, color, label, home) {
       return dolly;
     }
 // Where a thing on casters stands: its middle, and h the way from there to its handle. (its own -x is the handle's end)
-function oilPut(R, p) { R.x = p.x; R.z = p.z; R.h = p.h; R.g.position.set(p.x, 0, p.z); R.g.rotation.y = p.h + Math.PI / 2; R.g.updateMatrixWorld(true); if (R.hose) oilHoseShape(R); }
+function oilPut(R, p) { if (R.put) return R.put(p); R.x = p.x; R.z = p.z; R.h = p.h; R.g.position.set(p.x, 0, p.z); R.g.rotation.y = p.h + Math.PI / 2; R.g.updateMatrixWorld(true); if (R.hose) oilHoseShape(R); }
 function oilPanLevel(k) { const o = oilKit ? oilKit.pan.oil : null; if (o) { o.visible = k > 0.004; o.position.y = 0.075 * Math.min(1, k); } if (oilKit) oilKit.pan.level = k; }
 function oilPipe(k) { const p = oilKit ? oilKit.pump.pipe : null; if (p) { p.rotation.x = 0; p.position.y = 0.2 + 0.6 * (1 - k); } }
 const OIL_FUNNEL = [-0.19, 0, 0];   // (it stands beside the jug's handle, taken along with it: on the cap it was over his reach on the engine bay)
@@ -327,8 +327,9 @@ function oilEasePoses(from, to) {
 // Turned about on the spot, he walks round with its handle
 const oilSpinPoses = (from, h, side = 0) => { let da = oilTurn(from.h, h); if (side && Math.sign(da) !== side && Math.abs(da) > 2.6) da += side * Math.PI * 2; const n = Math.max(1, Math.ceil(Math.abs(da) / 0.06)); return Array.from({ length: n + 1 }, (_, i) => ({ x: from.x, z: from.z, h: from.h + da * i / n })); };
 async function oilRoll(ctx, R, poses, title = '', speech = null) {
-      if (!indoorTrip.active || !oilJob) return false;
-      oilJob.rolling = R;
+      if (!indoorTrip.active || (!oilJob && !R.free)) return false;   // (free: no part of an oil change, the column lifts)
+      if (oilJob) oilJob.rolling = R;
+      hallRolling = R;
       if (title) ctx.say(title, speech);
       const G = ctx.site.group.position, h0 = oilHimAt(R), k = hallHere(ctx.site);
       if (Math.hypot(k.x - h0.x, k.z - h0.z) > 0.04) await tripWalk([ctx.world(h0.x, h0.z)], 1.8);
@@ -364,7 +365,7 @@ async function oilRoll(ctx, R, poses, title = '', speech = null) {
         let pan = 0; for (let i = 1; i < poses.length; i++) pan += Math.hypot(poses[i].x - poses[i - 1].x, poses[i].z - poses[i - 1].z);
         await tripWalk(him.slice(1).map(p => ctx.world(p.x, p.z)), Math.min(1.9, 1.9 * total / Math.max(0.01, pan)));
         gone = total; oilPut(R, poses[poses.length - 1]);
-      } finally { go = false; free(); indoorTrip.faceFn = null; indoorTrip.back = false; oilJob && (oilJob.rolling = null); }
+      } finally { go = false; free(); indoorTrip.faceFn = null; indoorTrip.back = false; oilJob && (oilJob.rolling = null); hallRolling = null; }
       return indoorTrip.active;
     }
 // Its way from where it stands to a place, through the hall: turned about first where its handle points that way, on a spot where he can walk

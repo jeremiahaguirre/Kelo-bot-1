@@ -1,0 +1,15 @@
+diff --git a/js/farmmodels.js b/js/farmmodels.js
+index 30100df1..82022068 100644
+--- a/js/farmmodels.js
++++ b/js/farmmodels.js
+@@ -231,7 +231,9 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') {
+     [/four-?wheel-?drive articulated tractor|450 hp/, () => farmTractorModel(true)],
+     [/row-?crop tractor|farm tractor/, () => farmTractorModel(false)],
+     [/combine harvester/, () => farmCombineModel()],
+-    [/grain truck/, () => farmGrainTruckModel()]
++    // (whole: one thing. "... with a 20 ft box and roll tarp" was taken for a list of two, and his truck was drawn as an ornament with a cloth
++    // beside it, 1 u long: BUG-435)
++    [Object.assign(/grain truck/, { whole: true }), () => farmGrainTruckModel()]
+   );
+ }
+ 

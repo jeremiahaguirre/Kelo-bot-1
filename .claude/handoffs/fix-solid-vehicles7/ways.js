@@ -1,0 +1,10 @@
+(async () => { const F = farmState(), v = farmMachineOf('compact'), out = []; Object.assign(v, { x: 356.7, z: -133.1, rotY: 0 }); renderVehicles3D(); __put(356.7, -128); await wait(1000);
+ state.isPracticing = true; const p = farmPark(v); for (let i = 0; i < 100 && !drvRiding(); i++) await wait(100); await wait(500); const me = drvRiding(); const S9 = parkingSlotsFor(vehicleTypeFor(v.name), v.name)[0], to = { x: S9[0], z: S9[1] }, n = q => q.x.toFixed(0) + ',' + q.z.toFixed(0);
+ console.log('TRK me ' + JSON.stringify({ len: me.len, half: me.half, turnR: me.turnR, art: !!me.artic }) + ' slot ' + n(to));
+ console.log('TRK slots ' + JSON.stringify(parkingSlotsFor(vehicleTypeFor(v.name), v.name).slice(0, 4)));
+ for (const o of worldObstacles) { if (o.x > 338 && o.x < 405 && o.z > -168 && o.z < -118) console.log('TRK ob ' + (o.hw === undefined ? 'r' + (o.r || 0).toFixed(1) : (o.hw * 2).toFixed(1) + 'x' + (o.hd * 2).toFixed(1)) + ' at ' + o.x.toFixed(1) + ',' + o.z.toFixed(1) + ' rot ' + (o.rot || 0).toFixed(1) + ' ' + (o.parkedMachine ? 'parked' : '') + (o.name || o.kind || o.key || '')); }
+ for (const b of drvOtherVehicles(me)) if (b.x > 338 && b.x < 405 && b.z > -168 && b.z < -118) console.log('TRK veh ' + (b.hl * 2).toFixed(1) + 'x' + (b.hw * 2).toFixed(1) + ' at ' + n(b) + ' a ' + (b.a || 0).toFixed(1));
+ if (typeof farmImplBoxes === 'function') console.log('TRK impl ' + JSON.stringify(farmImplBoxes()).slice(0, 900));
+ const A = drvAhead, on = A.on; A.on = false;
+ for (const f of [[356.7, -133.1], [358.9, -133.3], [347, -133.5], [351, -137.8], [356.7, -133.5], [352.4, -133.4], [355.4, -132.7], [357, -140.1]]) { let L0 = drvLog.length; const w = drvWideLeg({ x: f[0], z: f[1] }, to, me); const e = drvLog[drvLog.length - 1]; console.log('TRK way from ' + f + ' ' + JSON.stringify({ room: e.room, steep: e.steep, tight: e.tight }) + ': ' + (w ? w.map(n).join(' ') : 'none') + ' len ' + (w || []).reduce((d, q, i) => d + Math.hypot(q.x - (i ? w[i - 1].x : f[0]), q.z - (i ? w[i - 1].z : f[1])), 0).toFixed(0)); }
+ A.on = on; return 'ok'; })()

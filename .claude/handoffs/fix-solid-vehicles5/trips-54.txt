@@ -1,0 +1,62 @@
+One run each. no LA, 835c349 / LA, 53cc1863
+v10 | A pickup truck into the garage hall and out: ok 83 s / ok 60 s
+v10 | A dump truck into the garage hall and out: ok 101 s / NO 80 s
+v9 | the fuel trailer to the excavator: ok 200 s / ok 200 s
+v7 | hauled: ok 449 s / NO 1 s
+v2a | A concrete mixer truck to 60,-20: ok 98 s / ok 98 s
+v2a | A concrete mixer truck to 104,-110: ok 30 s / ok 33 s
+v2a | A concrete mixer truck to 20,-30: ok 61 s / NO 52 s
+v2a | A concrete mixer truck home: ok 122 s / ok 161 s
+v5b | A concrete mixer truck to 72,-100: ok 112 s / -
+v5b | A concrete mixer truck to 30,-8: NO 173 s / NO 208 s
+v5a | A pickup truck to 72,-100: ok 37 s / -
+v5a | A pickup truck to 21,0: ok 48 s / ok 51 s
+v5a | A pickup truck to 60,-34: ok 37 s / ok 37 s
+v6 | towed in: ok 138 s / NO 128 s
+v6 | the wrecker home: ok 45 s / NO 6 s
+v2b | A heavy wrecker tow truck to 30,-8: NO 152 s / NO 152 s
+v2b | A heavy wrecker tow truck to 100,-100: ok 68 s / -
+v2b | A heavy wrecker tow truck home: ok 98 s / ok 76 s
+v1a | A pickup truck to 34,12: ok 18 s / ok 18 s
+v1a | A pickup truck to 72,-100: ok 23 s / -
+v1a | A pickup truck to 104,-100: ok 10 s / -
+v1a | A pickup truck to 21,0: ok 31 s / ok 29 s
+v1a | A pickup truck home: NO 0 s / NO 0 s
+v8 | boat trip: ok 278 s / ok 272 s
+v1b | A dump truck to 102,-98: ok 21 s / -
+v1b | A dump truck to 60,-20: ok 48 s / ok 63 s
+v1b | A dump truck home: NO 0 s / NO 0 s
+v3a | A crawler bulldozer with a six-way blade to 72,-140: ok 15 s / ok 15 s
+v3a | A crawler bulldozer with a six-way blade home: ok 30 s / ok 30 s
+v3b | A motor grader with a 14 ft moldboard to 72,-100: ok 14 s / -
+v3b | A motor grader with a 14 ft moldboard to 20,-140: ok 64 s / ok 96 s
+v3b | A motor grader with a 14 ft moldboard home: ok 40 s / ok 41 s
+v3c | A single-drum vibratory soil compactor to 40,-106: ok 24 s / ok 24 s
+v3c | A single-drum vibratory soil compactor home: ok 30 s / ok 39 s
+v4b | A tracked asphalt paver with a heated screed to 72,-140: NO 0 s / NO 0 s
+v4b | A tracked asphalt paver with a heated screed home: NO 0 s / NO 0 s
+v4a | A tandem vibratory asphalt roller to 72,-140: ok 17 s / ok 17 s
+v4a | A tandem vibratory asphalt roller home: ok 33 s / ok 33 s
+v4c | A 180 hp row-crop tractor with 3-point hitch and PTO to 60,-20: ok 25 s / ok 25 s
+v4c | A 180 hp row-crop tractor with 3-point hitch and PTO home: ok 30 s / ok 30 s
+v4d | A mountain bike to 30,-4: ok 42 s / ok 42 s
+v4d | A mountain bike to -10,6: ok 37 s / ok 37 s
+v4d | A mountain bike home: NO 0 s / NO 0 s
+drive1 | Pickup truck to 60,-20: ok 17 s / ok 17 s
+drive1 | Pickup truck to 72,-100: ok 18 s / ok 12 s
+drive1 | Pickup truck to 30,-8: ok 27 s / ok 34 s
+drive1 | Dump truck to 60,-20: ok 37 s / ok 37 s
+drive1 | Dump truck to 72,-60: ok 15 s / ok 15 s
+drive2 | Excavator to 60,-20: NO 0 s / NO 0 s
+drive2 | Excavator to 72,-60: NO 0 s / NO 0 s
+drive2 | Concrete mixer truck to 60,-20: ok 97 s / ok 97 s
+drive2 | Concrete mixer truck to 30,-8: ok 51 s / ok 51 s
+drive2 | Mountain bike to 10,6: ok 18 s / ok 18 s
+drive2 | Mountain bike to -20,6: NO 10 s / NO 10 s
+v5b | A concrete mixer truck to 62,-106: - / ok 111 s
+v5a | A pickup truck to 62,-106: - / ok 36 s
+v2b | A heavy wrecker tow truck to 90,-103.5: - / ok 67 s
+v1a | A pickup truck to 62,-106: - / ok 22 s
+v1a | A pickup truck to 90,-103.5: - / ok 17 s
+v1b | A dump truck to 90,-103.5: - / ok 19 s
+v3b | A motor grader with a 14 ft moldboard to 62,-106: - / ok 19 s

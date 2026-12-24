@@ -355,6 +355,11 @@ function buildGarageHall3D() {
         mmBox(carriage, 0.55, 0.5, 0.55, 'dark', out * 0.45, 0, 0);
         mmBox(carriage, 0.7, 0.08, 0.5, 'steel', -out * 0.15, 0.2, 0);
         col.userData.carriage = carriage;
+        // its bar, on the outer side: he pushes it by that (js/garagehall.js hallColumnRoller)
+        const bar = 0.95;
+        [-0.24, 0.24].forEach(z => mmBox(col, bar - 0.6, 0.05, 0.05, 'dark', out * (bar + 0.6) / 2, 1.075, z));
+        mmBox(col, 0.05, 0.05, 0.58, 'dark', out * bar, 1.075, 0);
+        const grip = col.userData.grip = mmGroup(col, 0, 0, 0); grip.rotation.y = out > 0 ? Math.PI : 0;
         parts.columns.push(carriage); parts.stands.push(col);
       });
       hallColumnsRoll(0, parts);
@@ -396,7 +401,7 @@ function buildGarageHall3D() {
       g.userData.parts = parts;
       g.userData.inside = inside;
       // the equipment joins per material on its own (the lift carriages move), then the shell
-      parts.stands.forEach((c, i) => wsMergeStatic(c, new Set(), [parts.columns[i]]));
+      parts.stands.forEach((c, i) => wsMergeStatic(c, new Set(), [parts.columns[i], c.userData.grip]));
       wsMergeStatic(inside, new Set(), parts.stands);
       wsMergeStatic(g, new Set(s.roofs), [inside]);
       scene.add(g);

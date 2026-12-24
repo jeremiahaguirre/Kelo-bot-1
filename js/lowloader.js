@@ -776,6 +776,19 @@ function llHaulPose(cargo, cm, on) {
         delete llHaulSaved[cargo.id];
       }
     }
+// The trailer rides on its kingpin and its own axles, so its slope is its own: how far it is turned up or down at the kingpin, in the tractor's frame.
+// (It lay in one plane with the tractor: a degree of the tractor's slope put its tail 17 u behind 0.3 u into the ground, and into the deck of the
+// quarry's weighbridge, BUG-558.) It takes a kerb with its wheels as it rolls on, not in one frame. The slope in the world stays in u.llPitch
+const LL_TRAIL_CLIMB = 0.5;   // units up or down for each unit rolled
+function llTrailerPitch(m, rel, Lt, moved) {
+      const u = m.userData, p = m.rotation.z || 0, ky = m.position.y + Math.sin(p) * LL_KINGPIN * HV_U;
+      const want = ky - wheelFloorAt(u.llAxle.x, u.llAxle.z), was = u.llRise;
+      const step = Number.isFinite(was) && moved < 5 ? Math.max(0.02, moved * LL_TRAIL_CLIMB) : Infinity;
+      u.llRise = Number.isFinite(was) ? was + Math.max(-step, Math.min(step, want - was)) : want;
+      const s = Math.max(-0.35, Math.min(0.35, u.llRise / Lt)), A = Math.sin(p) * Math.cos(rel), B = Math.cos(p);
+      u.llPitch = Math.asin(s);
+      return Math.asin(Math.max(-1, Math.min(1, s / Math.hypot(A, B)))) - Math.atan2(A, B);
+    }
 function lowloaderFrame() {
       if (typeof state === 'undefined' || !Array.isArray(state.vehicles)) return;
       if (!llResumed) llResumeLoads();
@@ -817,11 +830,13 @@ function lowloaderFrame() {
             u.llAxle.x = kx - Math.cos(tt) * Lt; u.llAxle.z = kz + Math.sin(tt) * Lt;
           }
         } else u.llLastK = { x: kx, z: kz };
+        const moved = Math.hypot(kx - u.llLastK.x, kz - u.llLastK.z);
         u.llLastK.x = kx; u.llLastK.z = kz;
         if (Math.abs(rel) > LL_MAX_ARTIC) rel = Math.sign(rel) * LL_MAX_ARTIC;
         const t = a + rel;
         u.llAxle.x = kx - Math.cos(t) * Lt; u.llAxle.z = kz + Math.sin(t) * Lt;
         u.trailer.rotation.y = rel;
+        u.trailer.rotation.z = typeof wheelFloorAt === 'function' ? llTrailerPitch(m, rel, Lt, moved) : 0;
         u.llArtic = rel;
         ll.trailerYaw = Math.round(rel * 1000) / 1000;
         if (typeof llAnim[ll.id] === 'function') llAnim[ll.id]();
@@ -835,7 +850,9 @@ function lowloaderFrame() {
           llV.set(spot.x, spot.y, 0);
           u.trailer.localToWorld(llV);
           cm.position.copy(llV);
-          cm.rotation.set(0, m.rotation.y + rel + (llRec(cargo) && llRec(cargo).loadedBack ? Math.PI : 0), 0);
+          // (leaning as the deck does)
+          const turned = Boolean(llRec(cargo) && llRec(cargo).loadedBack);
+          cm.rotation.set(0, m.rotation.y + rel + (turned ? Math.PI : 0), (u.llPitch || 0) * (turned ? -1 : 1));
           cargo.x = Math.round(cm.position.x * 100) / 100; cargo.z = Math.round(cm.position.z * 100) / 100; cargo.rotY = cm.rotation.y;
         }
       }

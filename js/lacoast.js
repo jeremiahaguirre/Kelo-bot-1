@@ -606,30 +606,16 @@ function* laBuildPier(W) {
       carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
       laBox(g, 0.12, 2.7, 0.12, M.steel, cc.x + 3.6, Y + 1.35, cc.z + 7.58);
       const spin = new THREE.Group(); spin.position.set(cc.x, Y + 0.4, cc.z); spin.userData.laKeep = true;
-      const horseMat = [0xf8fafc, 0xfacc15, 0x93c5fd].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-      const horses = [], tackMat = new THREE.MeshStandardMaterial({ color: 0x5b3420, roughness: 0.7 }), HORSE = LA_HORSE, still = new THREE.Group();   // (still: the poles and the steps, one mesh of each for all ten)
+      const horses = [];
       for (let i = 0; i < 10; i++) {
-        const a = i / 10 * Math.PI * 2, h = new THREE.Group();
-        h.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4); h.rotation.y = -a;
-        const own = new THREE.Group(); own.position.copy(h.position); own.rotation.y = -a; still.add(own);
-        laCyl(own, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);   // (through the horse just ahead of its rider, who holds on to it: not through him)
-        const body = new THREE.Group(); body.position.y = 1.8;
-        
-        // (a round barrel and a saddle: on a box his legs went down through its flanks. A stirrup each side, in his reach from the deck when it stands low)
-        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.7, 12, 1, true).rotateX(Math.PI / 2).scale(0.185, 0.38, 1), horseMat[i % 3]); body.add(barrel);
-        [-0.85, 0.85].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6).scale(0.185, 0.38, 0.26), horseMat[i % 3]); e.position.z = z; body.add(e); });
-        const saddle = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.62, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84).rotateX(-Math.PI / 2).scale(0.2, 0.4, 1), tackMat); saddle.position.z = -0.05; body.add(saddle);
-        body.children.forEach(o => { o.castShadow = o.receiveShadow = true; });   // (as laBox's: or they are not joined with them)
-        [-1, 1].forEach(sd => { laBox(body, 0.02, 0.62, 0.07, tackMat, sd * 0.285, -0.2, HORSE.z, { rz: sd * 0.26 }); laBox(body, 0.2, 0.035, 0.16, tackMat, sd * HORSE.x, HORSE.y, HORSE.z); });
-        laBox(body, 0.3, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.27, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.13, -0.78, b * 0.75));
-        laMergeStatic(body);
-        const P = HORSE.step; laBox(own, P.x1 - P.x0, P.h, P.z1 - P.z0, tackMat, (P.x0 + P.x1) / 2, P.h / 2, (P.z0 + P.z1) / 2);
-        h.add(body); spin.add(h); horses.push(body);
+        const a = i / 10 * Math.PI * 2, h = new THREE.Group(), body = new THREE.Group();
+        h.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4); h.rotation.y = -a; body.position.y = 1.8;
+        h.add(body); spin.add(h); horses.push(body);   // (body: where the horse is, up and down; the pictures of all ten hang on it)
       }
-      laMergeStatic(still); spin.add(still);
+      const drawn = laCarouselDrawn(spin, horses, rail);
       g.add(spin);
       W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1, w: 0 };
+      laCarouselCarved(W.carousel, drawn);
       // (it stops for boarding with horse 0 due south, at the gate: spin angle 3/2 pi, mod 2 pi)
       const boardTheta = Math.PI * 1.5;
       W.ticks.push((t, dt) => {
@@ -654,6 +640,7 @@ function* laBuildPier(W) {
           // (geared to its turning, as a real one: they went up and down while it stood, with him getting on. Horse 0 is low at the gate)
           cr.horses[i].position.y = 1.8 + Math.sin((cr.spin.rotation.y - boardTheta) * LA_HORSE.laps - Math.PI / 2 + i) * 0.38;
         }
+        if (cr.carved) cr.carved();
         if (cr.rider !== null) {
           const theta = cr.spin.rotation.y;
           const b = cr.horses[cr.rider];
@@ -890,6 +877,71 @@ async function laCarouselAtGate(cr) {
 // high its middle is over the deck at its lowest; beside: he stands so far out from it (of its circle's radius);
 // step: the low step beside it, for short riders, from its middle
 const LA_HORSE = { x: 0.46, y: -0.5, z: 0.02, laps: 6, low: 1.42, beside: 0.295, step: { x0: 0.62, x1: 1.24, z0: -0.52, z1: 0.38, h: 0.32 } };
+// The carousel's horses until their file is there (and if it never comes): plain shapes on the same spots (LA_HORSE)
+function laCarouselDrawn(spin, horses, rail) {
+      const horseMat = [0xf8fafc, 0xfacc15, 0x93c5fd].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+      const tackMat = new THREE.MeshStandardMaterial({ color: 0x5b3420, roughness: 0.7 }), HORSE = LA_HORSE, still = new THREE.Group();   // (still: the poles and the steps, one mesh of each for all ten)
+      horses.forEach((body, i) => {
+        const own = new THREE.Group(); own.position.copy(body.parent.position); own.rotation.copy(body.parent.rotation); still.add(own);
+        laCyl(own, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.7, 12, 1, true).rotateX(Math.PI / 2).scale(0.185, 0.38, 1), horseMat[i % 3]); body.add(barrel);
+        [-0.85, 0.85].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6).scale(0.185, 0.38, 0.26), horseMat[i % 3]); e.position.z = z; body.add(e); });
+        const saddle = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.62, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84).rotateX(-Math.PI / 2).scale(0.2, 0.4, 1), tackMat); saddle.position.z = -0.05; body.add(saddle);
+        body.children.forEach(o => { o.castShadow = o.receiveShadow = true; });   // (as laBox's: or they are not joined with them)
+        [-1, 1].forEach(sd => { laBox(body, 0.02, 0.62, 0.07, tackMat, sd * 0.285, -0.2, HORSE.z, { rz: sd * 0.26 }); laBox(body, 0.2, 0.035, 0.16, tackMat, sd * HORSE.x, HORSE.y, HORSE.z); });
+        laBox(body, 0.3, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.27, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.13, -0.78, b * 0.75));
+        laMergeStatic(body);
+        const P = HORSE.step; laBox(own, P.x1 - P.x0, P.h, P.z1 - P.z0, tackMat, (P.x0 + P.x1) / 2, P.h / 2, (P.z0 + P.z1) / 2);
+      });
+      laMergeStatic(still); spin.add(still);
+      return [still, ...horses.flatMap(b => b.children.slice())];
+    }
+// The carved horses (assets/models/la-vehicles/carousel-horse.glb, tools/blender/la-vehicles/carousel_horse.py): each surface once for all ten, coat, mane
+// and cloth in each horse's own colours; pole and horse go up and down, the block and the rod under the pole stay on the platform. [coat, hair, cloth]
+const LA_HORSE_COLOURS = [[0xf4ead6, 0x6b4a2c, 0xb3202e], [0x8a4218, 0xf0dfb8, 0x1f4fa3], [0xb4bac3, 0x3a3634, 0x6d2a8c], [0x3a3230, 0xd9d3c8, 0x147a4b], [0xd99e45, 0xfaf0da, 0xb3202e]];
+function laCarouselCarved(cr, drawn) {
+      if (typeof laLoadVehicleGlb !== 'function') return;
+      laLoadVehicleGlb('carousel-horse.glb').then(root => {
+        if (!root || !laIsLive(cr.spin)) return;
+        const n = cr.horses.length, own = new Map(), c = new THREE.Color(), M = new THREE.Matrix4(), at = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16), made = [];
+        const show = (name, matrix, lift) => {
+          const one = laCloneVehicleGlb(root, name, 1.6, null, own), S = vehicleShadowsOf(root.getObjectByName(name), 1.6), all = []; let lead = null;
+          one.updateMatrixWorld(true);
+          one.traverse(o => {
+            if (!o.isMesh || o.keloShadow) return;
+            const w = new THREE.InstancedMesh(o.geometry, o.material, n), k = ['Coat', 'Hair', 'Cloth'].indexOf(o.material.name), L = vehicleLists.get(o.geometry);
+            w.name = 'carousel ' + o.material.name; w.receiveShadow = true; w.castShadow = !S; w.instanceMatrix = matrix; lead = lead || w;
+            // (its size on the screen by the nearest horse that can be, not by the middle of them all; what is right for a vehicle is more than right for ten of them, most further off)
+            if (L) { L.dots = (r, q, cam) => vehicleDotsAt(r, cam, _laHorseAt.setFromMatrixPosition(q.matrixWorld).distanceTo(_laHorseCam.setFromMatrixPosition(cam.matrixWorld)) - 6.5) * 0.6; w.onBeforeRender = vehicleDrawBefore; w.onAfterRender = vehicleDrawAfter; }
+            if (k >= 0) for (let i = 0; i < n; i++) w.setColorAt(i, c.setHex(LA_HORSE_COLOURS[i % LA_HORSE_COLOURS.length][k]).convertSRGBToLinear());
+            if (!/Coat|Brass|Still/.test(o.material.name)) w.userData.solidPass = true;   // (it lies on the coat)
+            if (o.material.name === 'Brass') o.material.envMapIntensity = 0.6;   // (under a roof it sees half the sky)
+            all.push(w);
+          });
+          if (S && lead) {
+            const m = new THREE.InstancedMesh(S.geometry, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), n);
+            m.name = 'shadow'; m.instanceMatrix = matrix; m.castShadow = true; m.receiveShadow = false; m.raycast = () => {}; m.layers = new KeloVehicleShadowLayers(m); Object.assign(m.userData, { vehicleShadow: true, solidPass: true });
+            m.onBeforeShadow = (r, o, cam, sun, q) => { q.index = S.lists[Math.max(1, Math.min(2, lead.keloList || 0))]; };   // (soft: never the finest)
+            m.onAfterShadow = (r, o, cam, sun, q) => { q.index = S.lists[0]; };
+            all.push(m);
+          }
+          all.forEach(m => { Object.assign(m.userData, { laKeep: true, realModel: true, castLocked: true, sharedGeometry: true }); m.computeBoundingSphere(); m.computeBoundingBox(); m.boundingSphere.radius += lift; m.boundingBox.min.y -= lift; m.boundingBox.max.y += lift; made.push(m); });
+        };
+        const still = at.clone(); let was = null;
+        cr.horses.forEach((b, i) => { b.parent.updateMatrix(); b.parent.matrix.toArray(still.array, i * 16); });
+        cr.carved = () => {
+          if (was === cr.horses[0].position.y) return; was = cr.horses[0].position.y;   // (it stands: nothing to send)
+          cr.horses.forEach((b, i) => { b.updateMatrix(); M.fromArray(still.array, i * 16).multiply(b.matrix).toArray(at.array, i * 16); });
+          at.needsUpdate = true;
+        };
+        at.setUsage(THREE.DynamicDrawUsage); cr.carved();
+        show('Horse', at, 0.8); show('Stand', still, 0);
+        made.forEach(m => { cr.spin.add(m); if (typeof laOnLayers === 'function') laOnLayers(m); });
+        drawn.forEach(o => { if (o.parent) o.parent.remove(o); o.traverse(q => { if (q.isMesh && q.geometry) q.geometry.dispose(); }); });
+      });
+    }
+const _laHorseAt = new THREE.Vector3(), _laHorseCam = new THREE.Vector3();
 // A leg over horse 0 from the deck, or back down (js/boarding.js); up there he keeps his seat, his feet in the stirrups, both hands on the pole
 function laHorseStep(cr, dir) {
       const H = cr.horses[0], w = new THREE.Vector3(), yawOf = () => Math.atan2(H.matrixWorld.elements[8], H.matrixWorld.elements[10]);

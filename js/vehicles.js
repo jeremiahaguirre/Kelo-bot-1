@@ -261,9 +261,22 @@ function wheelFloorAt(x, z) {
       const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
       return r !== null && r > y - 0.05 && r < y + 0.12 ? r : y;
     }
+// Under its two axles, `half` before and behind its middle, the mean of both: parked and ridden alike, on both of them (BUG-501: parked it
+// stood on the ground under its middle, and across a kerb it dropped 10 cm as he took it)
+function axlesGroundY(x, z, yaw, half) {
+      const fx = Math.cos(yaw) * half, fz = -Math.sin(yaw) * half;
+      return (wheelFloorAt(x + fx, z + fz) + wheelFloorAt(x - fx, z - fz)) / 2;
+    }
+// Half its wheelbase, from its wheels
+function vehHalfBase(m, wheels = null) {
+      const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.halfBase;
+      let lo = Infinity, hi = -Infinity; const take = o => { lo = Math.min(lo, o.position.x); hi = Math.max(hi, o.position.x); };
+      if (wheels) wheels.forEach(take); else m.traverse(o => { if (o.userData && o.userData.wheelRadius) take(o); });
+      return hi >= lo ? Math.max(0.6, (hi - lo) / 2) : 1.2;
+    }
 function vehicleGroundY(v) {
-      const type = vehicleTypeFor(v.name);
-      const ground = wheelFloorAt(v.x, v.z);
+      const type = vehicleTypeFor(v.name), m = vehicleMeshes[v.id];
+      const ground = m && type && (type.mode === 'land' || type.mode === 'snow') ? axlesGroundY(v.x, v.z, v.rotY || 0, vehHalfBase(m)) : wheelFloorAt(v.x, v.z);
       return type && type.mode === 'water' ? Math.max(ground, WATER_LEVEL) - 0.05 : ground;
     }
 
@@ -581,8 +594,9 @@ function vehRideGroundY(m, centreY, t) {
       const u = m.userData || (m.userData = {});
       const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
-      const a = state.botRotY - Math.PI / 2, fx = Math.cos(a), fz = -Math.sin(a), p = state.botPos;
-      const want = L > 0 ? (wheelFloorAt(p.x + fx * L, p.z + fz * L) + wheelFloorAt(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
+      // (while he gets on it stands where it stood, not where he is)
+      const p = vehClimb && vehClimb.dir === 'in' && vehClimb.id === state.riding ? vehClimb.to : state.botPos;
+      const want = L > 0 ? axlesGroundY(p.x, p.z, state.botRotY - Math.PI / 2, L) : centreY;
       const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
       u.rideYT = t;
       // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
@@ -680,8 +694,7 @@ function vehicleRideStateFor(m) {
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
       if (rs.wheels.length >= 2) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
-      const xs = rs.wheels.map(w => w.position.x);
-      rs.halfBase = xs.length ? Math.max(0.6, (Math.max(...xs) - Math.min(...xs)) / 2) : 1.2;
+      rs.halfBase = vehHalfBase(m, rs.wheels);
       HYDRAULIC_PARTS.forEach(([key, prop, axis, rate]) => {
         const part = m.userData[key];
         if (part && part.isObject3D) rs.hyd.push({ part, prop, axis, rate, shown: part[prop][axis] });

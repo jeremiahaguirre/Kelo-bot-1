@@ -32,4 +32,20 @@ describe('curb: no one-frame step', () => {
     const body = src.slice(src.indexOf('function updateVehicles('), src.indexOf('m.position.set(state.botPos.x, y, state.botPos.z);'));
     assert.match(body, /vehRideGroundY\(m, y, t\)/);
   });
+  it('parked across a kerb it stands as it is ridden there, on both axles, and does not follow him as he gets on (BUG-501)', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      getIslandGroundHeight = (x, z) => x >= 10 ? 0.3 : 0; roadSurfaceTopAt = () => null;
+      const v = { id: 'pk', name: 'A mountain bike', x: 9.8, z: 0, rotY: 0 }, m = { userData: {} }, out = {};
+      state.vehicles = [v]; vehicleMeshes[v.id] = m;
+      vehicleRideStates.set(m, { halfBase: 0.85 });
+      out.parked = vehicleGroundY(v);
+      state.riding = v.id; state.botRotY = Math.PI / 2;
+      vehClimb = { id: v.id, dir: 'in', from: { x: 8, z: 1 }, to: { x: v.x, z: v.z } }; state.botPos = { x: 8, z: 1 };
+      out.on = vehRideGroundY(m, 0, 1);
+      vehClimb = null; state.botPos = { x: v.x, z: v.z }; out.ridden = vehRideGroundY(m, 0, 1.02);
+      return JSON.stringify(out);
+    })()`));
+    assert.deepEqual(r, { parked: 0.15, on: 0.15, ridden: 0.15 });
+  });
 });

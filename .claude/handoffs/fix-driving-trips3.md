@@ -11,7 +11,7 @@ Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 - The low-loader goes through the deck of the quarry's weighbridge, (-169,-160): a plate 4.8 x 28.8 u, 0.3 high, up to 163 cm by the checker, 1 to 1.8 s. He himself stands on it (js/quarry.js, "What he stands on at the weighbridge"), wheels do not. Live not looked at.
 - The checker counts the gloves on his hands as touched by what he drives: its fault; res.py leaves them out.
 ## Next
-BUG-549, 522, the paver's haul (v4b: in my play refused at once, 0 s, on the start too: no low-loader in that part's fleet, see its line in solid-parts-vehicles.cjs; play it with one), 553 (grain haul, farmPark), hooks of grader and combine, 507, 511, 515. For 522 see fix-driving-trips2.md, and try B.bends in js/maintenance.js's articWayJob call.
+BUG-549, 522, the paver's haul (v4b, seed 7: refused at once, 0 s, on the start too: "runs on tracks: it goes to another site on a low-loader, and ...", the rest cut off; js/lowloader.js says that only where lowloaderFor finds no rig. Why it finds none there: not looked into), 553 (grain haul, farmPark), hooks of grader and combine, 507, 511, 515. For 522 see fix-driving-trips2.md, and try B.bends in js/maintenance.js's articWayJob call.
 ## Not run
 test:affected on the final code (only the tests by name: rigs, low-loader, trailers, fuel, farm lane), frame times, old save (trailers of an old save stand with the jack up: only a unit test), build:web.
 ## Tools (folder; paths are this session's)

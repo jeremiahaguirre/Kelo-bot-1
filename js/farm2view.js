@@ -401,7 +401,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
         } else {
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
-          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * 0.6); return 0; }
+          if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
           const back = Boolean(wp && wp.back), want = back ? Math.atan2(dz, -dx) : Math.atan2(-dz, dx); let dh = want - s.h; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
           const turn = Math.sign(dh) * Math.min(Math.abs(dh), G.turn * dt);
           s.h += turn; moved += Math.abs(turn) * 0.35 * U;
@@ -428,7 +428,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
       const wantG = s.mode === 'graze' ? 1 : s.mode === 'peck' ? (Math.sin(now * 0.012 + s.x) > 0.2 ? 1 : 0.25) : 0;
       s.g += (wantG - s.g) * Math.min(1, dt * (big ? 1.5 : 6));
       const wantLie = s.mode === 'lie' ? 1 : 0;
-      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * 0.4) : Math.max(0, s.lie - dt * 0.6);
+      if (s.lie !== wantLie) s.lie = wantLie > s.lie ? Math.min(1, s.lie + dt * (big ? CATTLE.down : 0.4)) : Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6));
       return moved;
     }
 // Keep apart: from each other (by body size) and from him
@@ -499,6 +499,8 @@ function farm2AnimalsFrame(now) {
         const pad = Math.min((s.kind === 'hen' ? 0.15 : 0.5) * FARM_U, (r.x1 - r.x0) / 2, (r.z1 - r.z0) / 2);
         s.x = Math.max(r.x0 + pad, Math.min(r.x1 - pad, s.x)); s.z = Math.max(r.z0 + pad, Math.min(r.z1 - pad, s.z));
       });
+      // (the cattle's own bodies, js/cattle.js, once their files are there; the drawn ones until then)
+      const own = typeof cattleBegin === 'function' && cattleBegin();
       farm2V.sprites.forEach(s => {
         const kind = s.kind, M = A[kind];
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
@@ -506,11 +508,15 @@ function farm2AnimalsFrame(now) {
         // the ground under it, every step
         s.y = (s.area === 'barn' && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);
         const near = Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < detail;
+        if (own && kind !== 'hen') cattlePut(s, dt, near, T);
         const lie = s.dead ? 0 : s.lie, drop = s.dead ? (kind === 'hen' ? 0.1 : B.body[2]) * U * sc : -P.lieDrop * lie * sc;
         // body: up, heading, size; a hen tips forward to peck; a dead one lies on its side
         T.q.setFromAxisAngle(T.up, s.h);
         T.m.compose(T.p.set(s.x, s.y + drop, s.z), T.q, T.s.set(sc, sc, sc));
         if (s.dead) { T.r.makeRotationX(Math.PI / 2); T.m.multiply(T.r); }
+        if (own && kind !== 'hen') {
+          T.r.compose(T.p.set(s.x, s.y + 0.03, s.z), T.q, T.s.set(1.1 * U * sc, 1, 0.42 * U * sc)); M.blob.setMatrixAt(i, T.r); M.box.expandByPoint(T.v.set(s.x, s.y, s.z)); return;
+        }
         T.b.copy(T.m);
         const tip = kind === 'hen' ? P.tip * s.g : 0;
         if (tip) { const hx = B.hip[0] * U, hy = B.hip[1] * U; T.t.makeTranslation(hx, hy, 0); T.b.multiply(T.t); T.r.makeRotationZ(-tip); T.b.multiply(T.r); T.t.makeTranslation(-hx, -hy, 0); T.b.multiply(T.t); }
@@ -538,8 +544,8 @@ function farm2AnimalsFrame(now) {
         M.box.expandByPoint(T.v.set(s.x, s.y, s.z));
       });
       ['dairy', 'beef', 'hen'].forEach(k => {
-        const M = A[k], n = C[k];
-        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs; M.blob.count = n;
+        const M = A[k], n = own && k !== 'hen' ? 0 : C[k]; M.blob.count = C[k];
+        M.body.count = n; M.head.count = n; M.leg.count = n * M.legs;
         M.body.instanceMatrix.needsUpdate = true; M.head.instanceMatrix.needsUpdate = true; M.leg.instanceMatrix.needsUpdate = true; M.blob.instanceMatrix.needsUpdate = true;
         if (!M.boundAt || now - M.boundAt > 1500) {
           M.boundAt = now;
@@ -549,6 +555,7 @@ function farm2AnimalsFrame(now) {
           M.head.boundingSphere = M.body.boundingSphere; M.leg.boundingSphere = M.body.boundingSphere; M.blob.boundingSphere = M.body.boundingSphere;
         }
       });
+      if (own) cattleEnd({ dairy: A.dairy.box, beef: A.beef.box });
     }
 
 // --- All of it, refreshed (cheap when nothing changed: each part keeps a signature) -------------------------------------------

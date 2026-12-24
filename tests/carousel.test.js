@@ -32,6 +32,9 @@ describe('the carousel', () => {
   }
   it('every pole goes up into the ceiling, at its lowest too', () => {
     const LOW = +/low: ([\d.]+)/.exec(src)[1], top = max(pts(node(H, /^Mid$/)), p => p[1]), C = pts(node(A, TURN)).filter(p => Math.abs(round(p) - Math.hypot(5.4, 0.46)) < 0.3 && p[1] > 6); assert.ok(0.4 + LOW + top > min(C, p => p[1]), 'a pole ends in the air');
+    const high = 0.4 + LOW + 0.76 + top, R = node(A, /^StayPaint$/).flatMap(s => s.T).filter(t => t.every(p => p[1] * U > 6.6 && p[1] * U < 8.7 && Math.hypot(p[0], p[2]) * U > 2.2)); let low = 99;
+    for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, x = Math.cos(a) * 5.42 / U, z = Math.sin(a) * 5.42 / U; let y = -1; for (const t of R) { const [p, q, r] = t, D = (q[2] - r[2]) * (p[0] - r[0]) + (r[0] - q[0]) * (p[2] - r[2]); if (Math.abs(D) < 1e-9) continue; const u = ((q[2] - r[2]) * (x - r[0]) + (r[0] - q[0]) * (z - r[2])) / D, v = ((r[2] - p[2]) * (x - r[0]) + (p[0] - r[0]) * (z - r[2])) / D; if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) y = Math.max(y, (u * p[1] + v * q[1] + (1 - u - v) * r[1]) * U); } low = Math.min(low, y); }
+    assert.ok(low > high, `a pole comes ${(high - low).toFixed(2)} u through the canopy`);
   });
   it('what it costs: drawn near, further off, its shadow; the horses', () => {
     assert.ok(faces(node(A, TURN)) + faces(node(A, STAY)) < 42000); assert.ok(faces(node(A, /Far/)) < 27000); assert.ok(faces(node(A, /Shade/)) < 1000);

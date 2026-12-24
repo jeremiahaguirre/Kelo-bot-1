@@ -198,7 +198,8 @@ def house():
         P, F = rings([[f(t*H(d), y, d) for d, y in beam] for t in (-1, 1)]); add('Stay', 'Paint', P, F, WINE)
         # the ceiling between boards and eave, the canopy in stripes, its hanging edge in scallops of the same stripes
         A = 8.7*C8; add('Stay', 'Paint', [f(-H(6.3), EY-.01, 6.3), f(H(6.3), EY-.01, 6.3), f(H(A), EY-.01, A), f(-H(A), EY-.01, A)], [(0, 1, 2, 3)], IVORY, (0, -1, 0))
-        m = 6; Yr = lambda d: EY + 2.6*(1-d/A) - .16*sin(PI*min(1, max(0, (d-2.4)/(A-2.4)))); lev = (A, 6.4, 4.4, 2.3)
+        m = 6       # (the poles go up to 7.43, 5.42 out: the canopy is over them)
+        Yr = lambda d: EY + 2.68*(1-d/A) - .03*sin(PI*min(1, max(0, (d-2.4)/(A-2.4)))); lev = (A, 6.4, 4.4, 2.3)
         for i in range(m):
             t0, t1 = -1+2*i/m, -1+2*(i+1)/m; c = (RED, IVORY)[i % 2]; P = [f(t*H(d), Yr(d), d) for d in lev for t in (t0, t1)]; add('Stay', 'Paint', P, [(2*j, 2*j+1, 2*j+3, 2*j+2) for j in range(3)], c, f(0, 1, 1)-f(0, 0, 0))
             u0, u1 = t0*H(A), t1*H(A); g = on(a, A); q = [(u1, EY+.03), (u0, EY+.03)] + [((u0+u1)/2 - (u1-u0)/2*cos(z), 6.36 - .19*sin(z)) for z in (PI*j/6 for j in range(7))]; prism('Stay', 'Paint', g, q, -.03, .03, c); ridge('Stay', 'Gold', g, q[2:], .045, .02, .028)

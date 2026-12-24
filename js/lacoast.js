@@ -2086,9 +2086,8 @@ async function laRentSurfboard(W) {
 
 async function laGoSurfing(W) {
       const p = W && W.places && W.places.beach;
-      if (!p) return;
+      if (!p || laSurferNo()) return;   // (dark, a storm, a flat sea: he does not go)
       if (!(await laGoTo('beach', W))) return;
-      if (laSurferNo()) return;   // (dark, a storm, a flat sea)
       // no board (that is the Pacific Surf Co. rental): down the sand, along the water to the waves, and in the white water (js/lasurfer.js)
       const zIn = p.door.z, edge = laBeachEdge(zIn), t0 = Date.now(), a = laSurfSD(edge, zIn, {}).s, way = [], q = {};
       // (along the wet sand, three units up from the still water)

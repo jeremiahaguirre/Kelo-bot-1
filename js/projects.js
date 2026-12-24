@@ -1977,6 +1977,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
       const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2, [pal]); } finally { level(); } };
       try {
         const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
+        if (fl.plugged) { fl.plugged = false; if (typeof forkliftChargerShow === 'function') forkliftChargerShow(fl); }   // (it went on charging out there, and nobody brought it home)
         if ((await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true })) === false || p.status !== 'gathering') return false;
         state.moodTitle = 'Forks low, straight in under the pallet';
         renderAllUI();

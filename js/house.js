@@ -842,9 +842,18 @@ function houseMirrorStill(c) {
       H.ball.center.copy(keloGroup.position); H.ball.center.y += 1.5; H.ball.radius = 3;
       return !H.view.setFromProjectionMatrix(H.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(H.ball);
     }
+// It hangs on the inside of the front wall: from out in front of the house (12 u off: nearer, its edge shows
+// a hair's breadth slantwise through the window), with that wall whole, nobody sees it, and its four parts are not drawn
+function houseMirrorBehindWall() {
+      const H = houseMirror; if (!H.frame && H.mesh.parent) H.frame = H.mesh.parent.children.find(o => o.userData.buildingModel === 'wall-mirror.glb');
+      if (!H.frame || !camera) return;
+      H.mesh.getWorldPosition(H.at);
+      H.frame.visible = !(camera.position.z > H.at.z + 1 && camera.position.distanceToSquared(H.at) > 144 && houseFrontWall && houseFrontWall.mat.opacity > 0.995);
+    }
 function houseMirrorFrame() {
       const H = houseMirror, m = H.mesh;
       if (!m || typeof renderer === 'undefined' || !renderer) return;
+      houseMirrorBehindWall();
       if (!houseMirrorSeen()) { m.visible = false; H.n = 0; return; }   // (from afar: the model's own bright glass)
       const L = HOUSE_MIRROR_LEVELS[typeof graphicsLevel !== 'undefined' && graphicsLevel] || HOUSE_MIRROR_LEVELS.balanced;
       if (!H.rt || H.rt.height !== L.px) {

@@ -123,31 +123,61 @@ def torus(node, m, at, r, tube, axis='y', n=18, k=6, a0=0, a1=math.tau):
     steps = max(3, int(n * (a1 - a0) / math.tau))
     pipe(node, m, [c + q @ Vector((math.cos(a0 + (a1 - a0) * i / steps) * r, 0, math.sin(a0 + (a1 - a0) * i / steps) * r)) for i in range(steps + 1)], tube, k, caps=a1 - a0 < math.tau - .01)
 
+def _hay(p, size, at, cols, groove=.011):
+    """a point of a bale's skin: p in -0.5..0.5; uneven, its edges rounded, pressed in where a twine goes round it"""
+    h = math.sin(p[0] * 91.7 + p[1] * 47.3 + p[2] * 63.1 + at.x * 7 + at.z * 5 + at.y * 3) * .5
+    edge = sum(abs(abs(c) - .5) < 1e-6 for c in p); k = 1 - (.03 if edge >= 2 else 0) + h * .022
+    v = [p[c] * size[c] * k for c in range(3)]
+    if any(abs(p[0] - c) < 1e-6 for c in cols):
+        v[0] = p[0] * size[0]
+        for c in (1, 2): v[c] -= math.copysign(groove, v[c]) if abs(p[c]) > .49 else 0
+    return Vector(v)
 def bale(node, m, twine, at, size=(.9, .36, .46), turn=0, tilt=0):
-    """a small square bale (90 x 46 x 36 cm): packed, a little uneven, two twines"""
-    q = rotm((0, turn, tilt)); at = Vector(at); n = (4, 1, 2)
+    """a small square bale (90 x 46 x 36 cm): packed, a little uneven, two twines lying in the hay"""
+    q = rotm((0, turn, tilt)); at = Vector(at); T = (-.2 / size[0], .2 / size[0]); w = .032 / size[0]
+    G = ([-.5] + [t + d for t in T for d in (-w, 0, w)] + [.5], [-.5, .5], [-.5, 0, .5])
+    for ax in range(3):
+        a, b = [i for i in range(3) if i != ax]; A, B = G[a], G[b]
+        for s in (-1, 1):
+            V, F, U = [], [], []
+            for x in A:
+                for y in B:
+                    p = [0, 0, 0]; p[ax] = s * .5; p[a] = x; p[b] = y; V.append(q @ _hay(p, size, at, T) + at)
+            ou, ov = R.random(), R.random(); w_ = len(B)
+            for i in range(len(A) - 1):
+                for j in range(len(B) - 1):
+                    f = [i * w_ + j, (i + 1) * w_ + j, (i + 1) * w_ + j + 1, i * w_ + j + 1]
+                    u = [(x * size[a] + ou, y * size[b] + ov) for x, y in ((A[i], B[j]), (A[i + 1], B[j]), (A[i + 1], B[j + 1]), (A[i], B[j + 1]))]
+                    if (s > 0) == (ax == 1): f, u = f[::-1], u[::-1]
+                    F.append(f); U.append(u)
+            add(node, m, V, F, U)
+    # each twine a flat band 7 mm wide on the bottom of its groove, 1.5 mm proud of it, round the corners with it
+    for t in T:
+        ring = [_hay((t, y, z), size, at, T) for y, z in ((-.5, -.5), (-.5, 0), (-.5, .5), (.5, .5), (.5, 0), (.5, -.5))]
+        ring = [p + Vector((0, math.copysign(.0015, p.y), math.copysign(.0015, p.z) if abs(p.z) > .1 else 0)) for p in ring]
+        V = [q @ (p + Vector((d, 0, 0))) + at for p in ring for d in (-.0035, .0035)]; n = len(ring)
+        F = [[2 * i, 2 * i + 1, 2 * ((i + 1) % n) + 1, 2 * ((i + 1) % n)] for i in range(n)]
+        add(node, twine, V, F, [[(0, 0), (.007, 0), (.007, .3), (0, .3)]] * n)
+def flake(node, m, at, size=(.15, .36, .46), seed=1):
+    """one of the six slabs a bale falls apart into once its strings are off: loose at its edges, stalks sticking out"""
+    r = random.Random(seed); at = Vector(at); n = (2, 3, 4)
+    J = lambda p: Vector([p[c] * size[c] * (1 + .10 * math.sin(p[0] * 31 + p[1] * 57 + p[2] * 83 + c * 2.1 + seed)) for c in range(3)]) + at
     for ax in range(3):
         a, b = [i for i in range(3) if i != ax]
         for s in (-1, 1):
             V, F, U = [], [], []
             for i in range(n[a] + 1):
-                for j in range(n[b] + 1):
-                    p = [0, 0, 0]; p[ax] = s * .5; p[a] = i / n[a] - .5; p[b] = j / n[b] - .5
-                    h = math.sin(p[0] * 91.7 + p[1] * 47.3 + p[2] * 63.1 + at.x * 7 + at.z * 5 + at.y * 3) * .5
-                    edge = sum(abs(abs(c) - .5) < 1e-6 for c in p)
-                    k = 1 - (.03 if edge >= 2 else 0) + h * .022
-                    V.append(q @ Vector([p[c] * size[c] * k for c in range(3)]) + at)
-            ou, ov = R.random(), R.random()
+                for j in range(n[b] + 1): p = [0, 0, 0]; p[ax] = s * .5; p[a] = i / n[a] - .5; p[b] = j / n[b] - .5; V.append(J(p))
+            w = n[b] + 1
             for i in range(n[a]):
                 for j in range(n[b]):
-                    w = n[b] + 1; f = [i * w + j, (i + 1) * w + j, (i + 1) * w + j + 1, i * w + j + 1]
-                    u = [(x / n[a] * size[a] + ou, y / n[b] * size[b] + ov) for x, y in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
+                    f = [i * w + j, (i + 1) * w + j, (i + 1) * w + j + 1, i * w + j + 1]; u = [(x / n[a] * size[a], y / n[b] * size[b]) for x, y in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]
                     if (s > 0) == (ax == 1): f, u = f[::-1], u[::-1]
                     F.append(f); U.append(u)
-            add(node, m, V, F, U)
-    for x in (-.2, .2):
-        c = [(x, sy * size[1] * .508, sz * size[2] * .508) for sy, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
-        pipe(node, twine, [q @ Vector(p) + at for p in c], .004, 3, caps=False)
+            add(node, m, V, F, U, True)
+    for _ in range(26):
+        p = Vector((r.uniform(-.5, .5) * size[0], size[1] * r.uniform(.2, .5), r.choice((-.5, .5)) * size[2] * r.uniform(.7, 1))) + at; t = r.random() * math.tau; l = r.uniform(.06, .16)
+        beam(node, m, p, p + Vector((math.cos(t) * l, r.uniform(-.02, .07), math.sin(t) * l)), .005, .003)
 
 def litter(node, m, x0, x1, z0, z1, y, h, step=.22, seed=0, blades=30, blade_m=None):
     """loose straw lying from its edge up to h, uneven, blades sticking out"""
@@ -229,6 +259,7 @@ def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=
         for f in b['f']: u0.append(u0[-1] + len(f))
         if node.startswith('door__'):   # (a leaf slides away from what covered it: its boards stay whole)
             whole = {parts[j] for j in S if not m.startswith(('pine', 'galvanised'))}; S = {j for j in range(len(b['f'])) if parts[j] in whole}
+        if node.startswith('frame__'): S = set()   # (its feet, by a crack at the slab)
         soffit = eaves.get(m) if node.startswith('roof__') else None
         if m.startswith(never) and not soffit: S = set()
         if soffit and soffit.endswith('soffit'): S = set(range(len(b['f'])))   # (large sheets, seen only along their ends)

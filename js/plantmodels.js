@@ -1237,6 +1237,7 @@ function initPlantHover() {
 // --- Concrete pours (paths and pads) -------------------------------------------------------------
 // Stages: 'forms' (boards and stakes on a gravel base), 'pouring', 'poured' (wet, rough), 'screeded'
 // (flat and glossy), then curing by world days: forms stripped after a day, grey lightening to cured.
+let concreteSawn = null;
 function concretePourMesh(p, extent = 1) {
       const M = plantMats();
       const g = new THREE.Group();
@@ -1279,7 +1280,7 @@ function concretePourMesh(p, extent = 1) {
         const curing = stage === 'curing' || stage === 'cured';
         const col = new THREE.Color(0x6a6e73).lerp(new THREE.Color(0xd9d5cc), curing ? Math.pow(cured, 0.55) : 0);
         const mat = new THREE.MeshStandardMaterial({ color: col, roughness: stage === 'poured' || stage === 'pouring' ? 0.5 : stage === 'screeded' ? 0.2 : 0.4 + cured * 0.5, metalness: 0 });
-        const places = [], joints = [];
+        const places = [], joints = [], sawn = /^farm:/.test(p.forBuild || '') && stage !== 'screeded';   // (a building's floor: sawn, 7 mm wide and grey, not a black line)
         const n = Math.max(1, Math.ceil(len / 0.8));
         for (let i = 0; i < n; i++) {
           const d = (i + 0.5) * len / n;
@@ -1297,13 +1298,13 @@ function concretePourMesh(p, extent = 1) {
           const o = new THREE.Object3D();
           o.position.set(c.x, getIslandGroundHeight(c.x, c.z) + 0.151, c.z);
           o.rotation.y = ang;
-          o.scale.set(w * 0.98, 0.005, 0.025);
+          if (sawn) o.position.y -= 0.0018; o.scale.set(w * 0.98, 0.005, sawn ? 0.011 : 0.025);
           joints.push(o);
         }
         const slab = perfInstances(PLANT_GEO.box || plantUnitGeos().box, mat, places, { receiveShadow: true, castShadow: false });
         slab.userData.pourId = p.id;
         g.add(slab);
-        if (joints.length) g.add(perfInstances(PLANT_GEO.box, M.dark, joints, {}));
+        if (joints.length) g.add(perfInstances(PLANT_GEO.box, sawn ? (concreteSawn || (concreteSawn = new THREE.MeshStandardMaterial({ color: 0x8d8982, roughness: 0.95 }))) : M.dark, joints, {}));
         if (stage === 'screeded') {
           // A sheen of bleed water on top
           const sheen = new THREE.MeshStandardMaterial({ color: 0x9aa5b1, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.25 });

@@ -4,20 +4,25 @@
 // pen, the look at the herd from the feed alley, a cow treated at her headlock, small squares from the wagon up into the loft on the hay track.
 // Metres in the barn's own frame, as js/farminside.js; poses of a tool in units from where he stands (x to his left hand's side, y up, z before him).
 
-const FARM_TOOLS = {   // where each hangs on the south gable's rail (tools/blender/farm/barn_in.py), and where his hands take it: metres up its shaft, rear and front
-  fork: { x: -3.7, y: 2.12, z: 14.8, turn: [Math.PI, 0], grip: [1.62, 1.36] },
-  scraper: { x: -4.35, y: 0.485, z: 14.8, turn: [0, Math.PI], grip: [1.42, 1.16] }
+const FARM_TOOLS = {   // where each hangs on the south gable's rail (tools/blender/farm/barn_in.py), and where his hands have it: metres up its shaft, rear and front, at work and (wall) as he takes it down
+  fork: { x: -3.7, y: 2.12, z: 14.8, turn: [Math.PI, 0], grip: [1.72, 1.4575], wall: [1.17, 0.92] },
+  scraper: { x: -4.35, y: 0.485, z: 14.8, turn: [0, Math.PI], grip: [1.47, 1.2075], wall: [0.76, 0.5] }
 };
-// r: the hand at the shaft's end, t: where its business end points; both in units before him
+// r: the hand at the shaft's end, t: where its business end points; both in units from where he stands, in his own frame. He forks and pushes side on, as people do:
+// his work is FARM_SIDE to his one side, the shaft goes across before him, clear of his belly, and both arms reach it (searched for with his own arms and body:
+// .claude/handoffs/fix-farm-inside6/fork-lab.cjs)
+const FARM_SIDE = 1.0, FARM_TINES = 1.47;   // (radians; metres from him to the tines as they go in)
+const farmSide = (d, y) => [-Math.sin(FARM_SIDE) * d, y, Math.cos(FARM_SIDE) * d];
 const FARM_POSE = {
   carry: { r: [0.22, 1.1, 0.32], t: [0.18, 3.6, 0.4] },
-  low: { r: [0.08, 1.38, 0.08], t: [0, 0.14, 2.3] },
-  stab: { r: [0.08, 1.28, 0.26], t: [0, 0.06, 2.5] },
-  lift: { r: [0.12, 1.12, 0.12], t: [0, 1.35, 2.7] },
-  back: { r: [0.16, 1.05, 0.02], t: [0.1, 1.3, 2.6] },
-  toss: { r: [0.1, 1.42, 0.24], t: [-0.05, 2.1, 2.8] },
-  push0: { r: [0.1, 1.28, -0.02], t: [0, 0.02, 1.86] },
-  push1: { r: [0.08, 1.28, 0.28], t: [0, 0.02, 2.3] }
+  low: { r: [0.19, 1.59, 0.35], t: farmSide(2.35, 0.14) },
+  stab: { r: [0.1, 1.58, 0.36], t: farmSide(2.44, 0.06) },
+  lift: { r: [0.31, 1.44, 0.3], t: farmSide(2.6, 1.2) },
+  bear: { r: [0.39, 1.39, 0.07], t: [-1.1, 2.3, 1.9] },   // (a forkful carried as he walks)
+  back: { r: [0.3, 1.43, 0.32], t: farmSide(2.6, 1.35) },
+  toss: { r: [0.25, 1.3, 0.33], t: farmSide(2.6, 2) },
+  push0: { r: [0.16, 1.6, 0.34], t: farmSide(1.7, 0.02) },
+  push1: { r: [0.11, 1.53, 0.37], t: farmSide(1.95, 0.02) }
 };
 const farmHold = { g: null, key: '', P: null, from: null, k: 1, ms: 1, clock: null, wall: 0, load: null, w0: null, q0: null };
 const farmFly = [];       // what is in the air: { o, a, b, k, clock, ms, up, land }
@@ -33,6 +38,8 @@ function farmBarnV(x, y, z, out = new THREE.Vector3()) { const p = farmInAt('bar
 function farmBarnYaw(dx, dz) { const f = farmInFlip('barn'); return Math.atan2(f * dx, f * dz); }
 function farmBarnStand(x, z, dx, dz) { return farm2StandAt({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) }); }
 const farmEase = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+// Side on to his work that way (dx, dz of the barn's frame)
+function farmBarnSide(x, z, dx, dz) { return farm2StandAt({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) + FARM_SIDE }); }
 async function farmUntil(fn, ms) { const c = keloClock(); while (!fn()) { if (c() > ms) return false; await keloNextFrame(); } return true; }
 // Into the barn to work there: true once he stands before it and it is there with its inside. Otherwise the job is done as it was before the barn had one
 async function farmBarnReady() {
@@ -70,11 +77,11 @@ const farmV3 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k,
 function farmToolPose(P, Q) {
       const H = farmHold, W = farmWV, k = farmEase(H.k), a = H.from, b = H.P, r = a ? farmV3(a.r, b.r, k) : b.r, t = a ? farmV3(a.t, b.t, k) : b.t, yaw = keloGroup.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw), G = keloGroup.position;
       const at = (q, out) => out.set(G.x + q[0] * c + q[2] * s, G.y + q[1], G.z - q[0] * s + q[2] * c);
-      const R = at(r, W.R), D = at(t, W.D).sub(R).normalize(), Y = W.Y.copy(D).negate(), Z = W.Z.set(s * 0.3, 1, c * 0.3); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); W.X.crossVectors(Y, Z);
+      const R = at(r, W.R), D = at(t, W.D).sub(R).normalize(), Y = W.Y.copy(D).negate(), Z = W.Z.set(D.x * 0.3, 1, D.z * 0.3); Z.addScaledVector(Y, -Z.dot(Y)).normalize(); W.X.crossVectors(Y, Z);
       Q.setFromRotationMatrix(W.M.makeBasis(W.X, Y, Z)); P.copy(R).addScaledVector(D, FARM_TOOLS[H.key].grip[0] * FARM_U);
     }
 function farmToolHands() {
-      const H = farmHold, W = farmWV, g = H.g, G = FARM_TOOLS[H.key].grip; if (!g) return null; g.updateMatrixWorld(true);
+      const H = farmHold, W = farmWV, g = H.g, T = FARM_TOOLS[H.key]; if (!g) return null; const w = H.wall ? (H.wall > 0 ? 1 - farmEase(H.k) : farmEase(H.k)) : 0, G = [0, 1].map(i => T.grip[i] + (T.wall[i] - T.grip[i]) * w); g.updateMatrixWorld(true);
       return { l: g.localToWorld(W.l.set(0, G[1], 0)), r: g.localToWorld(W.r.set(0, G[0], 0)) };
     }
 function farmToolFrame() {
@@ -84,7 +91,10 @@ function farmToolFrame() {
       farmToolPose(W.P, W.Q);
       if (H.wall) { farmToolWall(H.key, W.P1, W.Q1); const k = farmEase(H.k), e = H.wall > 0 ? k : 1 - k; W.P.lerpVectors(W.P1, W.P.clone(), e); W.Q.copy(W.Q1.slerp(W.Q, e)); }
       H.g.position.copy(W.P); H.g.quaternion.copy(W.Q);
+      // (side on to it he looks at what he does, not past it)
+      if (!H.wall && !state.isWalking && H.P !== FARM_POSE.carry && typeof keloAnim !== 'undefined') { keloAnim.lookTarget = { x: 0.16, y: -0.72, z: 0 }; keloAnim.nextLookAt = Infinity; H.looks = true; } else if (H.looks) farmToolLook();
     }
+function farmToolLook() { farmHold.looks = false; keloAnim.lookTarget = { x: 0, y: 0, z: 0 }; keloAnim.nextLookAt = 0; }
 async function farmToolTo(name, ms, over = null) {
       const H = farmHold; if (!H.g) return false;
       const k = farmEase(H.k), was = H.from ? { r: farmV3(H.from.r, H.P.r, k), t: farmV3(H.from.t, H.P.t, k) } : H.P;
@@ -110,7 +120,7 @@ async function farmToolBack() {
     }
 // Out of his hands and on its pegs (a job broken off as well)
 function farmToolDrop() {
-      const H = farmHold, g = H.g; farmLoadOff(); clearKeloReach(farmToolHands); keloReach.walk = false; Object.assign(H, { g: null, wall: 0, k: 1, from: null });
+      const H = farmHold, g = H.g; if (H.looks) farmToolLook(); farmLoadOff(); clearKeloReach(farmToolHands); keloReach.walk = false; Object.assign(H, { g: null, wall: 0, k: 1, from: null });
       if (g) { if (farmIn.group) farmToolHang(H.key, g); else if (g.parent) g.parent.remove(g); }
     }
 function farmLoadOff() { const H = farmHold; if (H.load && H.load.parent) H.load.parent.remove(H.load); H.load = null; }
@@ -119,18 +129,32 @@ function farmLoadOn(kind) {
       m.scale.setScalar(1); m.rotation.set(Math.PI / 2, 0, 0); m.position.set(0, 0.17, 0.03); H.g.add(m); H.load = m;
     }
 // One forkful: into the heap before him, up, and over to where it goes (a world point; walk: where he carries it first). bite: called as the tines come up full
-async function farmForkful(kind, near, to, { bite = null, walk = null } = {}) {
-      const H = farmHold, d = near * FARM_U, low = { t: [0, 0.14, d - 0.05] }, dig = { t: [0, 0.06, d + 0.16] };
-      await farmToolTo('low', 550, low); await farmToolTo('stab', 320, dig);
+async function farmForkful(kind, to, { bite = null, walk = null } = {}) {
+      const H = farmHold;
+      await farmToolTo('low', 550); await farmToolTo('stab', 320);
       farmLoadOn(kind); if (bite) bite();
       await farmToolTo('lift', 600);
-      if (walk) { await farmToolTo('back', 300); if (!(await farm2StandAt(walk))) { farmLoadOff(); return false; } }
-      else { state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z); await farmUntil(() => Math.abs(manWrap(keloGroup.rotation.y - state.botRotY)) < 0.12, 1500); await farmToolTo('back', 260); }
-      await farmToolTo('toss', 260);
+      if (walk) { await farmToolTo('bear', 300); if (!(await farm2StandAt({ ...walk, face: walk.face + FARM_SIDE }))) { farmLoadOff(); return false; } }
+      else { state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z) + FARM_SIDE; await farmUntil(() => Math.abs(manWrap(keloGroup.rotation.y - state.botRotY)) < 0.12, 1500); }
+      await farmToolTo('back', 260); await farmToolTo('toss', 260);
       const m = H.load; H.load = null;
-      if (m) { scene.attach(m); m.name = 'farmForkful'; farmThrow(m, to, 520, 0.5, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), () => { m.scale.multiplyScalar(1.35); m.scale.y *= 0.5; farmClumps.push({ m, t: performance.now() }); while (farmClumps.length > 36) { const q = farmClumps.shift().m; if (q.parent) q.parent.remove(q); } }); }
+      if (m) { scene.attach(m); m.name = 'farmForkful'; farmThrow(m, to, 520, 0.5, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), () => { m.scale.multiplyScalar(1.35); m.scale.y *= 0.4; farmClumps.push({ m, t: performance.now() }); while (farmClumps.length > 36) { const q = farmClumps.shift().m; if (q.parent) q.parent.remove(q); } }); }
       await farmToolTo('lift', 320);
       return true;
+    }
+// A bale's strings are off: it falls apart into its six flakes, and he forks them away from one end. In laid the flakes take the bale's place
+const FARM_FLAKES = 6;
+async function farmFlakes(o, kind, laid) {
+      const g = new THREE.Group(), L = []; g.name = 'farmFlakes'; g.userData.solidPass = 'loose hay'; g.position.copy(o.position); g.quaternion.copy(o.quaternion);
+      for (let i = 0; i < FARM_FLAKES; i++) { const f = farmPiece('tool__flake_' + kind); if (!f) return o; f.position.x = (i - 2.5) * 0.15 * FARM_U; g.add(f); L.push(f); }
+      scene.add(g); if (o.parent) o.parent.remove(o); const k = laid.indexOf(o); if (k >= 0) laid[k] = g; else laid.push(g);
+      const c = keloClock(); await farmUntil(() => { const e = farmEase(c() / 700); L.forEach((f, i) => { const q = i - 2.5; f.position.x = q * (0.15 + 0.022 * e) * FARM_U; f.rotation.z = -q * 0.075 * e; f.rotation.y = Math.sin(i * 2.4) * 0.09 * e; f.position.y = Math.abs(q) * 0.006 * e * FARM_U; }); return e >= 1; }, 3000);
+      return g;
+    }
+// The k-th of n forkfuls out of it (0 the first); after the last it is gone
+function farmFlakesBite(g, k, n, laid) {
+      const left = Math.round(FARM_FLAKES * (1 - (k + 1) / n)); g.children.forEach((f, i) => { f.visible = i < left; }); if (left > 0) return;
+      if (g.parent) g.parent.remove(g); const i = laid.indexOf(g); if (i >= 0) laid.splice(i, 1);
     }
 // Something through the air from where it is to a point, up units over the straight line at the middle
 function farmThrow(o, to, ms, up, q, land = null) { const F = { o, a: o.position.clone(), qa: o.quaternion.clone(), b: to.clone(), q: q || o.quaternion.clone(), ms, up, clock: keloClock(), land, done: false }; farmFly.push(F); return F; }
@@ -157,6 +181,15 @@ async function farmBaleTake(kind) {
 async function farmStepBack(m) {
       const c = keloClock(), a = { ...state.botPos }, y = keloGroup.rotation.y, d = m * FARM_U;
       await farmUntil(() => { const k = farmEase(c() / 600), q = { x: a.x - Math.sin(y) * d * k, z: a.z - Math.cos(y) * d * k }; state.botPos = { ...q }; state.targetPos = q; state.botRotY = y; return c() >= 600; }, 3000);
+    }
+// The last half step to where he stands to work: he walks on to it, and what the walk leaves over goes at a step's own pace (it was one jump of up to 40 cm)
+async function farmStepIn(q) {
+      const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z); let d = off(); if (d > 1.2) return keloGoTo(q);
+      if (d > 0.17 && !state.riding) { let best = d, since = 0, last = 0; const c = keloClock(); state.targetPos = { x: q.x, z: q.z }; await farmUntil(() => { d = off(); if (d < best - 0.02) { best = d; since = c(); } last = c(); return d < 0.17 || last - since > 350 || Math.hypot(state.targetPos.x - q.x, state.targetPos.z - q.z) > 0.05; }, 3000); }
+      if (Math.hypot(state.targetPos.x - q.x, state.targetPos.z - q.z) > 0.05) return false;   // (sent elsewhere meanwhile)
+      const a = { ...state.botPos }, ms = off() / 1.6 * 1000, c = keloClock(); d = off();
+      if (d > 0.02) await farmUntil(() => { const k = Math.min(1, c() / ms), p = { x: a.x + (q.x - a.x) * k, z: a.z + (q.z - a.z) * k }; state.botPos = p; state.targetPos = { ...p }; return k >= 1; }, ms + 2000);
+      state.botPos = { x: q.x, z: q.z }; state.targetPos = { x: q.x, z: q.z }; return true;
     }
 async function farmBaleUp(o) { setCarriedObject(o, 0, { lies: true }); await keloHandoffSettled(); return carriedObject === o; }
 // Down out of his arms at a place in the barn (x, y, z: its underside); it lies there, with along: its long side north to south
@@ -205,8 +238,9 @@ async function farmLoftGo(up) {
       await farmUntil(() => !farmBarnHerdIn().some(s => { const q = farmInLocal('barn', s, farmBarnTmp); return Math.hypot(q.x - A.x, q.z - A.z0) < 2.1; }), 30000);
       Object.assign(U, { p: up ? 0 : A.end, on: true, feet: 0 }); farmClimbPose(); setKeloReach(farmClimbHands, 60000, { held: true }); keloReach.walk = true;
       if (!up) farmLoftSet(false);
-      const c = keloClock(), ms = A.end * 720;
-      await farmUntil(() => { const k = Math.min(1, c() / ms); U.p = up ? A.end * k : A.end * (1 - k); return k >= 1; }, ms + 30000);
+      // (he goes on only with his hands on it: he waits at the foot, and on the deck's edge as he comes down, until they have it)
+      const c = keloClock(), ms = A.end * 720; let done = 0, was = 0, waited = 0;
+      await farmUntil(() => { const t = c(), dt = t - was; was = t; if (farmClimbHands() && keloIK.reachW < 0.985 && waited < 2500) waited += dt; else done += dt; const k = Math.min(1, done / ms); U.p = up ? A.end * k : A.end * (1 - k); return k >= 1; }, ms + 30000);
       const q = farmInAt('barn', A.x, up ? A.top : A.z0 + 0.36); state.botPos = { ...q }; state.targetPos = { ...q }; state.botRotY = farmBarnYaw(0, -1);
       if (up) farmLoftSet(true);
       U.on = false; U.feet = 0; clearKeloReach(farmClimbHands); keloReach.walk = false; return true;
@@ -253,11 +287,13 @@ async function farmBarnFeed(kg) {
         if (out.length && (await farmToolTake('fork'))) {
           farmSay('Forking hay to the cows', '🐄', 'Strings off, and shaken out along the headlocks.');
           for (const [o, s, z] of out) {
+            let g = null;
             for (let k = 0; k < 3; k++) {
-              const zk = z + (k - 1) * 0.42; if (!(await farmBarnStand(-s * 0.1, zk, s, 0))) break;
-              await farmForkful('hay', 1.46, farmBarnV(s * 2.16, 0.05, z + (k - 1) * 0.55), { bite: () => { o.scale.y = FARM_U * [0.66, 0.33, 0.02][k]; if (k > 1) { scene.remove(o); laid.splice(laid.indexOf(o), 1); } } });
+              const zk = z + (1 - k) * 0.3; if (!(await farmBarnSide(s * (1.36 - FARM_TINES), zk, s, 0))) break;
+              if (!g) { farmToolTo('low', 700); g = await farmFlakes(o, 'hay', laid); }
+              await farmForkful('hay', farmBarnV(s * 2.16, 0.05, z + (k - 1) * 0.55), { bite: () => farmFlakesBite(g, k, 3, laid) });
             }
-            if (!o.parent) fed += 25;
+            if (g && !g.parent) fed += 25;
           }
         }
         await farmToolBack();
@@ -278,7 +314,7 @@ async function farmBarnPushUp() {
         if (!(await farmToolTake('scraper'))) return false;
         for (const s of [-1, 1]) for (let z = s < 0 ? 10.6 : 4.4; s < 0 ? z > 4 : z < 11; z += s < 0 ? -1.24 : 1.24) {
           if (farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return p.x * s > 1 && p.x * s < 3.9 && Math.abs(p.z - z) < 0.75; })) continue;   // (her head is through there)
-          if (!(await farmBarnStand(s * 0.78, z, s, 0))) return false;
+          if (!(await farmBarnSide(s * 0.92, z, s, 0))) return false;
           await farmToolTo('push0', 500); await farmToolTo('push1', 700); await farmToolTo('push0', 450);
         }
         return await farmToolBack();
@@ -298,9 +334,11 @@ async function farmBarnBedStalls() {
         farmSay('Forking fresh straw into the stalls', '🐄', 'A dry bed under every cow: it saves the udder and the legs.');
         for (const s of [-1, 1]) {
           const o = bales[s < 0 ? 0 : 1], free = [0, 1, 2, 3, 4, 5].map(k => 11.25 - (k + 0.5) * 1.25).filter(z => !farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return p.x * s > 5.2 && Math.abs(p.z - z) < 0.8; }));
+          let g = null;
           for (let k = 0; k < free.length; k++) {
-            if (!(await farmBarnStand(s * 5.3, 7.5, -s, 0))) break;
-            if (await farmForkful('straw', 1.44, farmBarnV(s * 7.3, 0.2, free[k]), { walk: { ...farmInAt('barn', s * 5.3, free[k]), face: farmBarnYaw(s, 0) }, bite: () => { o.scale.y = FARM_U * Math.max(0.05, 1 - (k + 1) / free.length); if (k === free.length - 1) { scene.remove(o); laid.splice(laid.indexOf(o), 1); } } })) n++;
+            await farmAlleyClear(s, 30000); if (!(await farmBarnSide(s * 5.3, 7.5, -s, 0))) break;   // (one on her way back to her stall goes first)
+            if (!g) { farmToolTo('low', 700); g = await farmFlakes(o, 'straw', laid); }
+            if (await farmForkful('straw', farmBarnV(s * 7.3, 0.2, free[k]), { walk: { ...farmInAt('barn', s * 5.3, free[k]), face: farmBarnYaw(s, 0) }, bite: () => farmFlakesBite(g, k, free.length, laid) })) n++;
           }
         }
         await farmToolBack(); return n;
@@ -314,11 +352,12 @@ async function farmBarnBedPen(name) {
       try {
         farmSay('Fetching straw for the calving pen', '🌾', `${name} is close to calving: a clean, deep bed first.`);
         if (!(await farmBaleTake('straw')) || !(await farmBarnStand(-5.1, -3.6, -1, 0))) return false;
-        const o = await farmBaleDown(-5.64, 0.1, -3.6); if (!o) return false; laid.push(o);
+        const o = await farmBaleDown(-5.67, 0.15, -3.6); if (!o) return false; laid.push(o);
         if (!(await farmToolTake('fork'))) return false;
         farmSay('Bedding the calving pen', '🐄', 'Straw shaken out deep and dry.');
         const to = [[-7.6, -1.7], [-7.8, -3.6], [-7.4, -5.8], [-5.4, -6.4], [-3.6, -5.6]];
-        for (let k = 0; k < to.length; k++) { if (!(await farmBarnStand(-4.2, -3.6, -1, 0))) break; await farmForkful('straw', 1.44, farmBarnV(to[k][0], 0.12, to[k][1]), { bite: () => { o.scale.y = FARM_U * Math.max(0.05, 1 - (k + 1) / to.length); if (k === to.length - 1) { scene.remove(o); laid.length = 0; } } }); }
+        let g = null;
+        for (let k = 0; k < to.length; k++) { if (!(await farmBarnSide(-4.2, -3.6, -1, 0))) break; if (!g) { farmToolTo('low', 700); g = await farmFlakes(o, 'straw', laid); } await farmForkful('straw', farmBarnV(to[k][0], 0.12, to[k][1]), { bite: () => farmFlakesBite(g, k, to.length, laid) }); }
         return await farmToolBack();
       } finally { farmBarnTidy(); }
     }

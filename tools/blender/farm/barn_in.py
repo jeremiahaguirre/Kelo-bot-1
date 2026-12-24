@@ -1,5 +1,5 @@
 # What is fitted inside the big barn (run by barn.py, which has the sizes): ladder, lamps and wiring, tools, hay and straw.
-steel = M('steel', 'tool', 0xa8b0bb, .9, .35); ash = M('oak', 'handle', 0xb98d57); straw = M('straw', 'straw', 0xdcb964); hay = M('straw', 'hay', 0x9c9a55); twine = M('rope', 'twine', 0xd8702a)
+steel = M('steel', 'tool', 0xa8b0bb, .9, .35); ash = M('oak', 'handle', 0xb98d57); straw = M('straw', 'straw', 0xdcb964); hay = M('straw', 'hay', 0x958858); twine = M('rope', 'twine', 0xd8702a)
 black = M('rubber', 'black', 0x1d1f22); grey = M('paint', 'grey', 0x8d9499, .2, .5); lens = M('own', 'lens', 0xfff3da, 0, .6, emit=0xffe2b0, emit_strength=0.0); alu = M('aluminium' if False else 'galvanised', 'conduit', 0xc4cacd, .8, .4)
 redp = M('paint', 'red', 0xb3261e); green = M('paint', 'green', 0x3f6b45); blue = M('plastic', 'blue', 0x2c5c94); whitep = M('plastic', 'white', 0xe9e7df); rope = M('rope', 'manila', 0xc2a470); kraft = M('kraft', 'sack', 0xc9ab7c); yellow = M('plastic', 'yellow', 0xe0a92a)
 i_ = 'fit__in'
@@ -104,12 +104,24 @@ lathe(i_, blue, [(0, 0), (.27, 0), (.29, .05), (.28, .3), (.295, .32), (.28, .34
 for k in range(3): box(i_, (redp, whitep, blue)[k], (.22, .24, .22), (5.85, Y(.12), 14.6 - k * .27), (0, .1 * k, 0))
 # --- one bale of hay and one of straw: the game lays out as many as he has (js/farminside.js FARM_BALES), in the loft and on these pallets in the north bay
 for n, m in (('stock__hay', hay), ('stock__straw', straw)): bale(n, m, twine, (0, .18, 0))
+for n, m in (('tool__flake_hay', hay), ('tool__flake_straw', straw)): flake(n, m, (0, .18, 0))
+def tuft(n, m):   # a forkful: a round heap closed underneath, stalks hanging over all its edges
+    r = random.Random(5); N = 14; rings = [(0, -.05), (.13, -.045), (.23, 0), (.22, .07), (.13, .15), (0, .19)]
+    V = [(math.cos(k / N * math.tau) * a * (1 + .16 * math.sin(k * 2.3 + i)), y + .02 * math.sin(k * 1.9 + i * 2), math.sin(k / N * math.tau) * a * .92 * (1 + .14 * math.cos(k * 1.7 + i))) for i, (a, y) in enumerate(rings) for k in range(N)]
+    F = [[i * N + k, (i + 1) * N + k, (i + 1) * N + (k + 1) % N, i * N + (k + 1) % N] for i in range(len(rings) - 1) for k in range(N)]
+    add(n, m, V, F, [[(V[j][0], V[j][2] + V[j][1]) for j in f] for f in F], True)
+    for _ in range(120):
+        t = r.random() * math.tau; a = r.uniform(.08, .23); y = r.uniform(-.03, .15) * (1.25 - a * 3); l = r.uniform(.09, .24); d = t + r.uniform(-.9, .9)
+        beam(n, m, (math.cos(t) * a, y, math.sin(t) * a), (math.cos(t) * a + math.cos(d) * l, y + r.uniform(-.55, .35) * l, math.sin(t) * a + math.sin(d) * l), .0055, .0035)
 # his tools: the business end at 0, the shaft up its y, the hollow to +z; a forkful of straw and one of hay to go on the tines
 f_ = 'tool__fork'; pipe(f_, ash, [(0, .46, 0), (0, 1.82, 0)], .0165, 10)
-pipe(f_, steel, [(-.095, .32, 0), (.095, .32, 0)], .007, 6); pipe(f_, steel, [(0, .32, 0), (0, .5, 0)], .011, 6); lathe(f_, steel, [(.012, .42), (.02, .44), (.018, .6)], (0, 0, 0), 8)
-for k in range(3): xx = -.095 + .095 * k; pipe(f_, steel, [(xx, .32, 0), (xx, .19, .025), (xx, 0, -.01)], .0045, 5, .06)
+# (four tines 30 cm long, 7 cm apart, bowed as a hay fork's are: out from the ferrule in two shoulders, hollow to +z, drawn to points)
+lathe(f_, steel, [(.013, .39), (.021, .42), (.019, .62)], (0, 0, 0), 10)
+for s_, w_, h_ in ((-1, .105, .335), (1, .105, .335), (-1, .035, .355), (1, .035, .355)):
+    P_ = [(0, .43, 0), (s_ * w_ * .55, .40, .002), (s_ * w_, h_, .008), (s_ * w_, .22, .034), (s_ * w_, .10, .03), (s_ * w_, 0, 0)]
+    pipe(f_, steel, P_[:4], .0062, 6, .03); pipe(f_, steel, P_[3:5], .0056, 6); pipe(f_, steel, P_[4:], .0042, 6)
 f_ = 'tool__scraper'; pipe(f_, ash, [(0, .13, 0), (0, 1.55, 0)], .0165, 10); box(f_, black, (.6, .13, .012), (0, .065, .02)); box(f_, plate, (.58, .05, .02), (0, .125, .02)); [pipe(f_, plate, [(d, .135, .02), (0, .36, 0)], .007, 5) for d in (-.15, .15)]
-for n, m in (('tool__straw', straw), ('tool__hay', hay)): litter(n, m, -.24, .24, -.2, .2, 0, .15, .1, 3, 70); litter(n, m, -.2, .2, -.17, .17, -.02, .06, .1, 4, 30)
+for n, m in (('tool__straw', straw), ('tool__hay', hay)): tuft(n, m)
 for k in range(6): box(i_, raw, (3.7, .02, .12), (-6.9, Y(.12), -14.3 + k * .74)); 
 for x in (-8.5, -7.4, -6.3, -5.3): box(i_, raw2, (.09, .1, 4.0), (x, Y(.06), -12.45))
 litter(i_, straw, -5.3, -3.6, -14.3, -10.2, Y(.002), .05, .25, 9, 90)

@@ -377,7 +377,7 @@ function farm2InHands(name, from = null) {
     }
 // To the spot, and turned to what he works at
 async function farm2StandAt(q) {
-      if (!(await farmGo(q, 240000)) || (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.15 && !(await keloGoTo(q)))) return false;
+      if (!(await farmGo(q, 240000)) || !(await farmStepIn(q))) return false;
       state.botRotY = q.face;
       for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
       return true;

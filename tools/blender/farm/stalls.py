@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *
 reset()
 Y = lambda y: FY + y
-galv = M('galvanised', 'galv', 0xb9c0c4, .8, .45); conc = M('concrete', 'curb', 0xb0aea6); grooved = M('concrete', 'alley', 0x8d8a82); mat_ = M('rubber', 'mat', 0x222427); straw = M('straw', 'straw', 0xdcb964); feed = M('straw', 'feed', 0x8a8447)
+galv = M('galvanised', 'galv', 0xb9c0c4, .8, .45); conc = M('concrete', 'curb', 0xb0aea6); grooved = M('concrete', 'alley', 0x8d8a82); mat_ = M('rubber', 'mat', 0x222427); straw = M('straw', 'straw', 0xdcb964); feed = M('straw', 'feed', 0x877c4e)
 plate = M('castiron', 'plate', 0x3b3f43, .6, .6); poly = M('plastic', 'trough', 0xd9a625); ball = M('plastic', 'ball', 0x2c5c94); wood = M('pine', 'board', 0xa58458); water = M('own', 'water', 0x8fb0bb, 0, .05); liner = M('plastic', 'liner', 0x9da19d); brist = M('plastic', 'brush', 0x2f7a4a); lime = M('plastic', 'mineral', 0xc75a3a)
 NX, CX, WX = 2.55, 6.2, 8.72       # feed line, stall curb, wall
 # frame: posts, loops and rails. walls: curbs, mats, headlocks. roof: gates and pens. fit: water, feed, bedding

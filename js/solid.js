@@ -473,6 +473,7 @@ function solidArmRoom(speed) {
 
 // --- Something in his way indoors ------------------------------------------------------------------
 // A walk held up: he looks for a way round (three times, a moment apart, for what moves or opens), and says so when there is none.
+const SOLID_NEAR_ENOUGH = 0.45;   // (as near as the thing itself lets him: he is there)
 function solidTripWatch(trip, hit) {
       const W = trip.held && trip.held.path === trip.path ? trip.held : (trip.held = { path: trip.path, best: Infinity, since: performance.now(), tries: trip.held && trip.held.goal === trip.path[trip.path.length - 1] ? trip.held.tries : 0, goal: trip.path[trip.path.length - 1] });
       let left = 0, x = trip.pos.x, z = trip.pos.z;
@@ -480,10 +481,10 @@ function solidTripWatch(trip, hit) {
       const now = performance.now(), plain = !(trip.site && trip.site.nodes);
       // (no floor plan here: he looks a few steps ahead, and round what stands there before he comes to it)
       if (plain && solidWayFrame(trip, W, hit, now)) return;
-      if (left < W.best - 0.04 || trip.pivot) { W.best = Math.min(W.best, left); W.since = now; return; }
+      if (left < W.best - 0.04 || (trip.pivot && (trip.pivotS || 0) < INDOOR_CORNER.longest)) { W.best = Math.min(W.best, left); W.since = now; return; }
       if (!hit || now - W.since < 600) return;
       // (as near as the thing itself lets him)
-      if (left < 0.45) { trip.path.length = 0; solidTripEnd(trip, true); return; }
+      if (left < SOLID_NEAR_ENOUGH) { trip.path.length = 0; solidTripEnd(trip, true); return; }
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
       // (looking for a way takes many tries against big shapes: a little every frame, he stands meanwhile, or the picture stood still, up to seconds in LA)

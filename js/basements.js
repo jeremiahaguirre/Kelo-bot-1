@@ -261,7 +261,7 @@ const INDOOR_CORNER = { pivot: 1.2, resume: 0.35, creep: 0.1, longest: 4 };   //
 function indoorCornerPace(angle) { const k = Math.max(0, Math.cos(angle)); return k * k; }
 function indoorPace(trip, dt, t) {
       const full = trip.speed * dt;
-      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pace = trip.speed; return full; }
+      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pivot = false; trip.pivotS = 0; trip.pace = trip.speed; return full; }   // (nor is he turning on the spot: the mark left from the walk before kept a held-up step waiting for ever, BUG-526)
       const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, P = trip.path, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
       let i = 0, x = trip.pos.x, z = trip.pos.z, ang = null, d = 0, want = trip.speed;
       // the way on, and the corners he will reach before he could slow down for them
@@ -305,6 +305,14 @@ function updateIndoorTrip(t) {
       // An elevator ride moves the car and whatever rides it here, in the frame that draws them
       if (trip.ride) tripRideStep(trip.ride, performance.now(), true);
       const pos = trip.pos;
+      // No walk of a trip waits for ever, whatever holds it (BUG-526): past its longest time (tripWalk) it ends, there if he is within
+      // an arm's length of it, and otherwise given up, which every job knows (as for something solid in the way)
+      if (!trip.path) trip.walkS = 0;
+      else if ((trip.walkS = (trip.walkS || 0) + dt) * 1000 > (trip.walkMaxMs || 90000)) {
+        const g = trip.path[trip.path.length - 1] || pos, off = Math.hypot(g.x - pos.x, g.z - pos.z);
+        console.warn(`A walk indoors took ${Math.round(trip.walkS)} s and is ended ${off.toFixed(2)} short: ${state.moodTitle}`);
+        solidTripEnd(trip, off < SOLID_NEAR_ENOUGH && Math.abs(g.y - pos.y) < 0.1);
+      }
       // (getting up off a chair finishes before he walks off, js/kelo-clips.js)
       const hold = (typeof keloClipHolds === 'function' && keloClipHolds())
         // (and at a roll-up door that is still rolling up: js/workshopbuilding.js wsDoorWalkWait)
@@ -366,7 +374,8 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.pose = null;
         indoorTrip.crouchTarget = 0;
         indoorTrip.speed = speed;
-        indoorTrip.walkStarted = Date.now();
+        indoorTrip.walkStarted = Date.now(); indoorTrip.walkS = 0;
+        indoorTrip.pivot = false; indoorTrip.pivotS = 0;
         let dist = indoorTrip.pos ? Math.hypot(points[0].x - indoorTrip.pos.x, points[0].z - indoorTrip.pos.z) : 0;
         for (let i = 1; i < points.length; i++) dist += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
         indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 3000 + 60000);

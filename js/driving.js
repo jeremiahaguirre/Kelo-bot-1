@@ -550,6 +550,14 @@ function* drvFindPathSteps(from, to) {
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
         let best = null;
+        // (a bike or a scooter, that he gets off and walks on from: one with its own length clear of steep ground. Sent to the foot of a bank its front
+        // wheel was refused there three times, and he gave the trip up, BUG-507)
+        const small = me.kind === 'bike' || me.kind === 'scooter', w = small ? Math.ceil(me.len * 0.5 / PATH_CELL) + 1 : 0;
+        const level = (x, z) => { for (let r = -w; r <= w; r++) for (let c = -w; c <= w; c++) { const i = drvCell(x + c * PATH_CELL, z + r * PATH_CELL); if (i < 0 || terrain[i]) return false; } return true; };
+        for (let rad = 1; small && rad < 24 && !best; rad++) for (let a = 0; a < 24 && !best; a++) {
+          const x = goal.x + Math.cos(a / 12 * Math.PI) * rad * PATH_CELL, z = goal.z + Math.sin(a / 12 * Math.PI) * rad * PATH_CELL, i = drvCell(x, z);
+          if (i >= 0 && !blocked[i] && level(x, z)) best = { x: cx(i % C), z: cz((i / C) | 0) };
+        }
         for (let rad = 1; rad < 12 && !best; rad++) for (let a = 0; a < 16 && !best; a++) {
           const x = goal.x + Math.cos(a / 16 * Math.PI * 2) * rad * PATH_CELL, z = goal.z + Math.sin(a / 16 * Math.PI * 2) * rad * PATH_CELL, i = drvCell(x, z);
           if (i >= 0 && !blocked[i]) best = { x: cx(i % C), z: cz((i / C) | 0) };

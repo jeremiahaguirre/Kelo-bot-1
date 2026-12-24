@@ -1423,7 +1423,9 @@ function drvStep(m, err, p, dist, dt) {
       const me = drvRiding();
       if (!me) { drvState.rev = false; return state.riding && state.ridingMode === 'water' && typeof boatBackStep === 'function' ? boatBackStep(p) : null; }
       if (me.artic) return drvArticStep(m, err, p, dist, dt, me);
-      drvPassCorner(p, me);
+      // (a corner just ticked off: `err` is still the turn to it, the next step has the turn to what comes after. The excavator at the
+      // edge of the route grid spun to the corner beside it, then on to the next point, planned its way again, and so on for good, BUG-283)
+      if (drvPassCorner(p, me) && me.tracked) return { rev: false, rateCap: 0, creep: 0, hold: false };
       const S = drvState, now = performance.now();
       // (held or backing up at the town's edge, js/manoeuvre.js manTownGuard: marked so for the walk's watch, which counted it as stuck)
       if (S.pullOn && S.pullOn.town) S.pullOn = null;
@@ -1495,6 +1497,10 @@ function drvStep(m, err, p, dist, dt) {
 const DRV_ROUNDS = 2, DRV_ROUND_AT = 5;
 function drvWayRound(p) {
       const S = drvState, now = performance.now(), q = typeof manAlong === 'function' && typeof currentPath !== 'undefined' ? manAlong(p, currentPath, DRV_ROUND_AT) : null;
+      // (not on a bike or a scooter: he gets off and walks the rest. The way round took him from the passage, 15 u from the garden, to the foot of the
+      // ferry pier, no nearer by foot: BUG-457)
+      const me = typeof drvRiding === 'function' ? drvRiding() : null;
+      if (me && (me.kind === 'bike' || me.kind === 'scooter')) return false;
       if (!S.rounds || S.rounds.ride !== state.riding || now - S.rounds.at > 120000) S.rounds = { ride: state.riding, n: 0, at: now };
       if (!q || S.rounds.n >= DRV_ROUNDS) return false;
       S.rounds.n++;

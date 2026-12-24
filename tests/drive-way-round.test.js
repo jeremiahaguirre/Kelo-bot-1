@@ -11,3 +11,9 @@ it('a way it cannot turn into is planned round, twice, then it gives up as befor
   assert.equal(r.out[1][0], true); assert.equal(r.out[2][0], false, 'the third time it gives up'); assert.equal(r.out[2][1], 'k');
   assert.equal(r.near, false, 'its place right before it: nothing to go round');
 });
+it('on a bike or a scooter there is no way round: he gets off and walks on (BUG-457)', () => {
+  const r = JSON.parse(run(`JSON.stringify((() => { const was = [state.riding, currentPath, drvRiding]; state.riding = 'q'; const out = {};
+    for (const kind of ['bike', 'scooter', 'pickup']) { drvRiding = () => ({ kind }); drvState.rounds = null; drvState.stuck = null; currentPath = [{ x: 4.8, z: -6.6 }, { x: 4.8, z: 1 }]; out[kind] = drvWayRound({ x: 5.8, z: -6.6 }); }
+    drvState.rounds = null; drvState.stuck = null; [state.riding, currentPath, drvRiding] = was; return out; })())`));
+  assert.deepEqual(r, { bike: false, scooter: false, pickup: true });
+});

@@ -250,6 +250,7 @@ function keloCabOf(m) {
       const fz = n => A[n] ? A[n].z - C.H.z : 0;
       C.straddle = Boolean(A.foot_L && A.foot_R) && fz('foot_L') * fz('foot_R') < 0 && Math.min(Math.abs(fz('foot_L')), Math.abs(fz('foot_R'))) > 0.25 * 1.6;
       // (over a rim or a saddle, or where his bar would be too far: close by the steps and straight on)
+      C.aside = KELO_STEP_ASIDE[drawn] || 0;
       C.near = Boolean(C.basket || C.straddle) || KELO_STEP_NEAR.has(drawn);
       keloCabSlideSeat(C);
       m.userData.keloCab = C;
@@ -360,9 +361,10 @@ function keloCabWorld(C, local, out) { return C.wrap.localToWorld(out.copy(local
 // under them all the way down, 2.3 s at the wrecker, BUG-521)
 const KELO_STEP_OUT = 0.3, KELO_STEP_TURN = 0.8;   // (further out his legs no longer reach the first tread; TURN: how much of the way up and the way in overlap)
 const KELO_STEP_NEAR = new Set(['excavator', 'helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's front wheel is in that way)
+const KELO_STEP_ASIDE = { lowloader: -0.11 };   // (on its steps he stands this far to the bar's side of their middle: its bar is 1.2 u behind them, and his hand stayed 8 to 10 cm short of it; further aside his foot misses the tread)
 function keloCabStepRoot(C, name, out) {
       const s = C.A[name];
-      return out.set(s.x, s.y, s.z + C.side * (C.near ? 0.1 : KELO_STEP_OUT));
+      return out.set(s.x + (C.aside || 0), s.y, s.z + C.side * (C.near ? 0.1 : KELO_STEP_OUT));
     }
 // His root with his hip joints on the (slid) H-point, model frame
 function keloCabSeatRoot(C, out) {

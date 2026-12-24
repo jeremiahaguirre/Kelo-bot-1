@@ -78,7 +78,7 @@ for s in both():
 with wall(4.133, .70, 0, 'x'): box(-.155, .155, -.052, .052, -.02, .003, 'decal_white', 0); text('KELO 1', .06, 'decal_black', .0045)
 
 cab(K); inside(K, .23, shift='pad', hoist=('hoist', 2.25, FL+.37, -.17))
-for s in both(): door_side(K)
+door_side(K); door_node(K)
 empty('mark_door_L', (1.80, 1.85, -1.18)); empty('mark_grab_L', (1.50, 1.9, -1.17)); empty('mark_step_1', (1.90, .62, -1.12)); empty('mark_step_2', (1.87, .97, -1.12))
 for nm, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
     with on(empty(nm, (FX, WR, z))): steer_wheel(WR, .28, side=1 if z > 0 else -1)

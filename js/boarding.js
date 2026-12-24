@@ -40,6 +40,7 @@ function boardFrame(now) {
         let want = false;
         const D = boardDoors.get(v.id);
         if (D && now < D.until) want = true;
+        if (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id) want = true;   // (as long as he climbs: it shut on him on the steps, BUG-504)
         if (near && !boardWorkedOn(v) && Math.hypot(v.x - p.x, v.z - p.z) < boardReach(v, m)) {
           const b = boardingSpot(v);
           if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;

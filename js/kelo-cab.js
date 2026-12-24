@@ -51,7 +51,7 @@ const KELO_GRAB_BARS = {
 };
 // The rail on the steps' other side, for his other hand (from the same grab mark). The big tractor's steps lean in: his one hand had
 // the front rail only from the second step up, and none on the way down below it, the other hung beside him all the way
-const KELO_GRAB_BARS2 = { tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
+const KELO_GRAB_BARS2 = { compact: [[0.56, -0.2, 0.31], [0.56, 0.13, 0.31]], tractor4wd: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]], combine: [[-0.53, -1.35, -0.6075], [-0.53, -0.47, -0.2115]] };   // (the combine's steps are made like the big tractor's)
 const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part of his arm's length lower than his shoulders: beside them his arms folded up, elbows out)
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what

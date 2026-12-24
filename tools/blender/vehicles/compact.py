@@ -83,7 +83,7 @@ for nm, a in (('grip_L', 60), ('grip_R', -60)): empty('mark_'+nm, (R*math.cos(ma
 with tag('dash'):
     prism([(.10, FLOOR), (.37, FLOOR), (.37, 1.36), (.20, 1.40), (.02, 1.30), (.04, 1.18), (.10, 1.10)], -.15, .15, I, b=.014)
 with at(.105, 1.352, 0, rz=60): box(-.006, .006, -.075, .075, -.115, .115, B, .004); box(-.0085, -.006, -.055, .055, -.095, .095, 'screen', 0)
-box(.345, .375, FLOOR, 1.35, -.27, .27, D, .006)
+box(.345, .375, FLOOR, 1.35, -.27, .27, D, .006); [rail([(.36, .96, s*.26), (.36, .96, s*.33), (.36, 1.33, s*.33), (.36, 1.33, s*.26)], .012, B, .03) for s in (-1, 1)]      # (a handhold each side of the console)
 for nm, x, z in (('clutch', .06, -.20), ('brake_L', .06, .20), ('brake_R', .06, .285)):
     pv = empty('ctl_'+nm, (x, FLOOR+.40, z))
     with on(pv):

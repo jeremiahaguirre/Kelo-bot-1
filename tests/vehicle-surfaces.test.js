@@ -33,3 +33,13 @@ it('the rim of a drawn wheel shows its face to the outside, its dish on the side
   const inward = JSON.parse(run(`(() => { const g = hvRimGeos(0.55, 0.32)[1], P = g.attributes.position, I = g.index, v = [0, 1, 2].map(() => new THREE.Vector3()); let s = 0; for (let i = 0; i < I.count; i += 3) { v.forEach((q, k) => q.fromBufferAttribute(P, I.getX(i + k))); const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])), c = v[0].clone().add(v[1]).add(v[2]); s += n.x * c.x + n.y * c.y; } return s; })()`));
   assert.ok(inward < 0, 'the barrel faces the axle');
 });
+
+it('cab glass is clear: the sun does not light a pale tint up into milk before him, in any vehicle file', () => {
+  let n = 0;
+  for (const f of fs.readdirSync(DIR).filter(f => f.endsWith('.glb'))) for (const m of json(f).materials.filter(m => m.name === 'glass')) {
+    const [r, g, b, a] = m.pbrMetallicRoughness.baseColorFactor; n++;
+    const c = run(`(() => { const m = new THREE.MeshStandardMaterial({ transparent: true, opacity: ${a}, metalness: 0 }); m.name = 'glass'; m.color.setRGB(${r}, ${g}, ${b}); const c = vglbMaterial(m); return { haze: c.opacity * (1 - c.metalness) * Math.max(c.color.r, c.color.g, c.color.b), shine: c.metalness, through: 1 - c.opacity, clear: c.transparent }; })()`);
+    assert.ok(c.clear && c.haze < 0.04 && c.through >= 0.8 && c.shine > 0.3, `${f}: ${JSON.stringify(c)}`);   // (before: a haze of 0.17)
+  }
+  assert.ok(n >= 12, `${n} files with cab glass`);
+});

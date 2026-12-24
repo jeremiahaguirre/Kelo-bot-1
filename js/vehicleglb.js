@@ -315,8 +315,12 @@ function vglbNothing() {
 
 // Each copy gets its own materials (so fading or tinting one vehicle leaves the rest alone), set up like
 // js/realmodels.js does: glTF colours are linear, and polished metal needs something to reflect
+// Cab glass: next to no colour of its own, the sky's shine on it. Sunlight on a pale tint lay over the whole pane like milk, and he was not to be
+// seen behind it (the recovery truck, 2026-12-24)
+const VGLB_GLASS = { color: 0x9fb6c0, opacity: 0.15, metalness: 0.7, roughness: 0.05 };
 function vglbMaterial(m, mesh = null) {
       const c = m.clone();
+      if (c.name === 'glass') { c.color.setHex(VGLB_GLASS.color); c.opacity = VGLB_GLASS.opacity; c.metalness = VGLB_GLASS.metalness; c.roughness = VGLB_GLASS.roughness; }
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
       if (c.metalness > 0.3 && !c.envMap && typeof materialReflections === 'function') {
         c.envMap = materialReflections();

@@ -46,6 +46,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
     if (o.part === 'water') { if (o.lineup) { LA_SURFER.out.length = 0; EXPLORE_BOUNDS.minX -= 170; const q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}); Object.assign(indoorTrip.pos, { x: q.x + LA_ORIGIN.x, y: LA_SEA_Y, z: q.z + LA_ORIGIN.z }); laFace(Math.PI); } else put(edge - 3.3, laGroundLocal(edge - 3.3, z)); await hold(); return void fin((async () => { state.moodTitle = 'Laying the board on the water'; await laWait(700); const g = await laBoardOnWater(LA_SEA_Y - 0.06); state.moodTitle = 'Getting on'; await laSurfSession(g, waves.length); state.moodTitle = 'Picking up the board'; laFace(Math.PI); await laWait(500); setCarriedObject(g.userData.board, 0, { lies: true }); await keloHandoffSettled(); state.moodTitle = 'Wading in'; await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }]); })()); }
     put(edge + 24, laGroundLocal(edge + 24, z)); await hold();
     fin((async () => {
+      state.moodTitle = 'Standing on the sand'; await laWait(4000);   // (the view comes round behind him)
       if (o.part === 'sand') { state.moodTitle = 'Down the sand'; await tuck(true); await laWalkLocal([...laSandWay(edge + 24, edge + 12, z), { x: edge + 12, z, y: laGroundLocal(edge + 12, z) }]); await tuck(false); await laWaxBoard(); state.moodTitle = 'Into the water'; await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }, { x: edge - 3.3, z, y: laGroundLocal(edge - 3.3, z) }]); }
       else await laShakeDry();
     })());

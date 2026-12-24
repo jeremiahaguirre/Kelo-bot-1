@@ -1992,8 +1992,8 @@ async function laWaxBoard() {
             w = Math.min(1, w + dt / 0.5); rub += dt;
             // (slowly along it and back while the rings go round)
             const a = rub * LA_WAX.turns * Math.PI * 2, up = 0.16 * (1 - laSurfSmooth(0, 1, w));
-            palm(0.3 + LA_WAX.half * 0.8 * Math.sin(rub * 0.7) + LA_WAX.ring * Math.cos(a), -0.12 + LA_WAX.ring * Math.sin(a), up + 0.13, hold.r);
-            palm(-LA_WAX.hold, -0.2, up + 0.115, hold.l);
+            palm(0.3 + LA_WAX.half * 0.8 * Math.sin(rub * 0.7) + LA_WAX.ring * Math.cos(a), -0.12 + LA_WAX.ring * Math.sin(a), up + 0.146, hold.r);
+            palm(-LA_WAX.hold, -0.2, up + 0.131, hold.l);
             return hold;
           };
           setKeloReach(reach);

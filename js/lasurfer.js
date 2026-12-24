@@ -192,6 +192,7 @@ function laSurferBody(dt) {
       _lsrV.set(p.x, p.y, p.z).applyQuaternion(Qb).add(base.P);
       if (W < 1) { G.position.lerp(_lsrV, soft); G.quaternion.slerp(_lsrQ2, soft); } else { G.position.copy(_lsrV); G.quaternion.copy(_lsrQ2); }
       KELO_JOINTS.forEach(([n, get]) => put(get(), p[n + 'X'], p[n + 'Y'], p[n + 'Z']));
+      if (S.shape && typeof keloLongFront === 'function') keloHead.rotateX(-0.9 * (keloLongFront().r - 0.37) * laSurfSmooth(0.3, 1.2, p.pitch) * soft);   // (a long snout: he lifts his chin over the board)
       setKeloGrip(keloLeftHand, p.lGrip); setKeloGrip(keloRightHand, p.rGrip);
       keloBody.position.set(0, KELO_HIP_Y, 0); keloHipsAt(keloLeftLeg, keloRightLeg, 0);
       const inB = S.shape && _lsrMl.compose(S.P, S.Q, _lsrN.set(1, 1, 1)).invert(), away = S.away || (S.away = new THREE.Vector3());

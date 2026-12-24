@@ -17,3 +17,7 @@ it('the sky lies at the far plane, writes no depth, tests it, and is a solid thi
 it('stars and the moon are see-through: three.js draws them after the sky whatever their order', () => {
   const s = read('realism.js'); assert.match(s, /starField = new THREE\.Points\(.*transparent: true/); assert.match(s, /moonSprite = new THREE\.Sprite\(.*transparent: true/);
 });
+it("Los Angeles' ground comes after what stands on it and before the sky, and gives way where something lies level with it", () => {
+  const s = read('lamap.js'), at = s.indexOf('groundPieces.forEach(({ name, geo })'), near = s.slice(at - 300, at + 500);
+  assert.ok(at > 0); assert.match(near, /gMat\.depthFunc = THREE\.LessDepth;/); const n = Number(/m\.renderOrder = ([\de.]+);/.exec(near)[1]); assert.ok(n > 9002 && n < SKY);
+});

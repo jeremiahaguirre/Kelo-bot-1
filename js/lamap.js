@@ -593,10 +593,12 @@ function* laBuildGround(W, ext) {
         bumpScale: 0.04,
         roughnessMap: rghMap
       });
+      gMat.depthFunc = THREE.LessDepth;   // (drawn last it must still lose where something lies exactly level with it, as when it was drawn first)
       groundPieces.forEach(({ name, geo }) => {
         const m = new THREE.Mesh(geo, gMat);
         m.receiveShadow = true;
         m.name = name;
+        m.renderOrder = 1e5;   // (after everything that stands on it, only the sky later: the ground under houses, pier and cars is never worked out)
         if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
         W.group.add(m);
       });

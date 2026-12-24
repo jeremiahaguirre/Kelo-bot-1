@@ -514,6 +514,7 @@ function farm2AnimalsFrame(now) {
       farm2V.sprites.forEach(s => {
         const kind = s.kind, M = A[kind];
         if (!M || C[kind] >= M.body.instanceMatrix.count) return;
+        if (kind !== 'hen' && farmInHides(s)) { s.y = farmInFloor(s.x, s.z) || s.y; return; }   // (in the shut barn: js/farminside.js)
         const i = C[kind]++, B = FARM2_BREEDS[kind], P = FARM2_POSE[kind] || { graze: 0, tip: 0, lieDrop: 0 }, sc = s.sc;
         // the ground under it, every step
         s.y = s.boarded && s.deck != null ? s.deck : ((s.area === 'barn' || s.barnTrip) && farmInFloor(s.x, s.z)) || getAnalyticalGroundHeight(s.x, s.z);

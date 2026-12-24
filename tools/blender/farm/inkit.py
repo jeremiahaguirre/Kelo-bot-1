@@ -21,7 +21,7 @@ def M(surface, tag, rgb, metal=0.0, rough=.7, **k):
 _solids = []
 def _solid(node, m, verts):
     """what a walker 1 m high meets of this part, 0.23 to 1.05 m over the floor: its bounds in plan (moving doors have their own shape)"""
-    if node.startswith(('door__', 'stock__', 'tool__')) or _surf.get(m) in ('straw', 'rope'): return   # (nor loose straw or a rope; the bales are laid out by the game)
+    if node.startswith(('door__', 'stock__', 'tool__', 'fit__shade')) or _surf.get(m) in ('straw', 'rope'): return   # (nor loose straw or a rope; the bales are laid out by the game)
     X, Y_, Z = zip(*[tuple(v) for v in verts])
     if max(Y_) > FY + .23 and min(Y_) < FY + 1.05: _solids.append([min(X), max(X), min(Z), max(Z), 1 if node.startswith(('walls__b_long', 'walls__c_', 'walls__d_end')) else 0])
 def solids():
@@ -42,7 +42,7 @@ def solids():
 
 def add(node, m, verts, faces, uvs, smooth=False):
     """verts [(x,y,z)] game frame metres, faces index lists (counter-clockwise from outside), uvs one list a face, in metres"""
-    b = _buf.setdefault((node, m), dict(v=[], f=[], u=[], s=[]))
+    b = _buf.setdefault((node, m), dict(v=[], f=[], u=[], s=[], part=[])); b['part'] += [len(b['v'])] * len(faces)   # (which part a face is of: its first corner)
     o = len(b['v'])
     _solid(node, m, verts)
     b['v'] += [tuple(v) for v in verts]
@@ -194,6 +194,57 @@ def pack(path, solid=()):
     J['scenes'][0]['extras'] = {'solids': solid}   # (js/farm.js farmBuildingObstacles: [x, z, half width, half depth, wall] in metres)
     j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + bytes(out)); print('packed %s: %.0f KB' % (os.path.basename(path), os.path.getsize(path) / 1024))
+
+# --- What a building shows from outside ------------------------------------------------------------------------------------------
+# Every building with an inside goes through this before save(): its faces sorted into three, by the material's name.
+#   "<surface>.<tag>"     seen from outside with its doors shut: always drawn, few and large
+#   "<surface>.<tag>~h"   seen too, but small (nothing over 7 cm thick on its second side): brackets, bolts, handles; drawn from near
+#   "<surface>.<tag>~i"   not seen from out there: frame, inner boards, the backs and edges of the boards; drawn with the inside only
+# A face is seen when a straight line from it gets away over the ground without meeting another one (glass counts as shut: the game
+# puts a dark pane there while the inside is not drawn). js/farminside.js farmInSplit takes them apart.
+def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
+    from mathutils.bvhtree import BVHTree
+    r = random.Random(3); V, F, own = [], [], []
+    for (node, m), b in _buf.items():
+        if node in skip: continue
+        o = len(V); V += b['v']
+        for k, f in enumerate(b['f']): F.append([i + o for i in f]); own.append((node, m, k))
+    n0 = len(V); V += [(-60, 0, -60), (60, 0, -60), (60, 0, 60), (-60, 0, 60)]; F.append([n0, n0 + 1, n0 + 2, n0 + 3])   # the ground
+    tree = BVHTree.FromPolygons(V, F, all_triangles=False); seen = {}
+    dirs = [Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, 1))).normalized() for _ in range(400)]
+    for k, (node, m, j) in enumerate(own):
+        P = [Vector(V[i]) for i in F[k]]; c = sum(P, Vector()) / len(P); n = Vector()
+        for a in range(1, len(P) - 1): n += (P[a] - P[0]).cross(P[a + 1] - P[0])
+        if n.length < 1e-12: continue
+        n.normalize(); spots = [c] + [c.lerp(p, .93) for p in P] + [c.lerp((p + q) / 2, .9) for p, q in zip(P, P[1:] + P[:1])] + [c.lerp(p, .988) for p in P]; hit = False
+        for a in range(rays):
+            d = r.choice(dirs); d = d if d.dot(n) > 0 else -d
+            if d.dot(n) < .03: continue
+            if tree.ray_cast(spots[a % len(spots)] + n * .0015, d, 80)[0] is None: hit = True; break
+        if hit: seen.setdefault((node, m), set()).add(j)
+    out = {}; count = [0, 0, 0]
+    for (node, m), b in list(_buf.items()):
+        if node in skip: continue
+        S = seen.get((node, m), set()); parts = b.pop('part'); u0 = [0]
+        for f in b['f']: u0.append(u0[-1] + len(f))
+        if node.startswith('door__'):   # (a leaf slides away from what covered it: its boards stay whole)
+            whole = {parts[j] for j in S if not m.startswith(('pine', 'galvanised'))}; S = {j for j in range(len(b['f'])) if parts[j] in whole}
+        soffit = eaves.get(m) if node.startswith('roof__') else None
+        if m.startswith(never) and not soffit: S = set()
+        if soffit and soffit.endswith('soffit'): S = set(range(len(b['f'])))   # (large sheets, seen only along their ends)
+        size = {}
+        for j, f in enumerate(b['f']): size.setdefault(parts[j], []).extend(f)
+        thin = {p: sorted(max(b['v'][i][a] for i in I) - min(b['v'][i][a] for i in I) for a in range(3))[1] < small or m.startswith(near) for p, I in size.items()}
+        for j, f in enumerate(b['f']):
+            t = 1 if j in S and thin[parts[j]] else 0 if j in S else 2; count[t] += len(f) - 2; name = soffit if soffit and t < 2 else m + ('', '~h', '~i')[t]
+            if name not in bpy.data.materials: q = bpy.data.materials[m].copy(); q.name = name; _surf[name] = name.split('.')[0]
+            q = out.setdefault((node, name), dict(v=[], f=[], u=[], s=[], at={})); I = []
+            for i in f:
+                if i not in q['at']: q['at'][i] = len(q['v']); q['v'].append(b['v'][i])
+                I.append(q['at'][i])
+            q['f'].append(I); q['u'] += b['u'][u0[j]:u0[j + 1]]; q['s'].append(b['s'][j])
+        del _buf[(node, m)]
+    _buf.update(out); print('from outside: %d triangles, small things %d, inside only %d' % tuple(count))
 
 def save(name):
     nodes = {}

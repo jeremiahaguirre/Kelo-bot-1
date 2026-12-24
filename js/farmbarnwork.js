@@ -51,7 +51,7 @@ function farmBarnStill() {
 function farmPiece(name) {
       const sc = farmGlbScene('barnIn'), node = sc && sc.children.find(o => o.name === name); if (!node) return null;
       const g = new THREE.Group(); g.name = 'farmTool:' + name; g.userData.solidPass = 'in his hands, or a loose forkful';
-      node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.castShadow = c.receiveShadow = true; g.add(c); });
+      node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.castShadow = /^stock/.test(name); c.receiveShadow = true; c.userData.castLocked = true; g.add(c); });   // (a bale is carried out in the sun too, the tools stay in the barn)
       g.scale.setScalar(FARM_U); return g;
     }
 function farmTool(key) {

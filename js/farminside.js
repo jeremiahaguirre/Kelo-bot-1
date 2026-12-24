@@ -5,8 +5,8 @@
 // to the wall, backs out and eats at the feed alley. Metres in a building's own frame (x, z from its middle, +z its front).
 
 const FARM_IN = {
-  see: 14,          // metres from the walls the inside is drawn at (through its windows)
-  seeOpen: 45,      // and through an open door
+  seeOpen: 45,      // metres from the walls the inside is drawn at, through an open door before the camera (its windows are dark glass from outside)
+  small: 45,        // and the small things outside: bolts, brackets, handles
   load: 70,         // and fetched at
   doorAt: 4.2,      // metres from its middle somebody has a door opened at
   doorSpeed: 1.1,   // m/s along the track (a 4.3 m leaf by hand)
@@ -210,18 +210,45 @@ function farmBalesBuild(sc) {
       }
     }
 
-// The finished barn's timber frame, loft and inner boards: a group of their own, drawn with the inside only (from the yard they were half its triangles,
-// and all of them drawn again for the shadows, behind closed walls)
+// The finished building in parts, each drawn only when it can be seen (tools/blender/farm/inkit.py outside() sorts the faces by the material's name):
+//   the outside      what shows of it from the yard with its doors shut: one mesh a surface, every colour of the plain paint in one
+//   ~h, "small"      brackets, bolts, handles: from FARM_IN.small metres on
+//   ~i, "inner"      frame, loft, the boards' backs: with the inside only
+//   the shade        plain boxes, never seen, that throw its shadow (the leaves throw their own)
+//   the panes        dark glass while the inside is not drawn, clear while it is
+const farmInTints = new Map(), farmInShadeMat = { m: null };
+function farmInTint(o) {
+      const key = o.material.userData.surfaceKey, S = key && SURFACES[key]; if (!S || !S.plain || S.metal) return;
+      let m = farmInTints.get(key);
+      if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmTint:' + key; m.userData.keepLook = true; farmInTints.set(key, m); }
+      const n = o.geometry.attributes.position.count, c = o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
+      o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = m;
+    }
+function farmInPart(at, name, list) {
+      const p = new THREE.Group(); p.name = name; p.userData.part = true; list.forEach(o => { for (const k of ['piece', 'glb', 'tag']) delete o.userData[k]; p.add(o); }); at.add(p); return p;
+    }
 function farmInSplit(g) {
       if (!g.userData.glb || g.userData.inner) return;
-      const inner = new THREE.Group(); inner.name = 'farmInside:frame'; inner.userData.inner = true;
-      g.children.slice().forEach(o => { if (o.isMesh && (/^(frame__|walls__a_girts)/.test(o.userData.piece || '') || (/^walls__/.test(o.userData.piece || '') && o.userData.boards))) { delete o.userData.piece; delete o.userData.glb; delete o.userData.boards; delete o.userData.shade; inner.add(o); } });
-      g.traverse(o => { if (o.isMesh && o.userData.shade) { farmInShade.add(o.material); delete o.userData.shade; } });
-      farmJoin(inner); g.add(inner); g.userData.inner = inner;
+      const inner = g.userData.inner = [], small = g.userData.small = [], doors = Object.values(g.userData.doors || {});
+      for (const at of [g, ...doors]) {
+        const L = at.children.filter(o => o.isMesh), of = t => L.filter(o => o.userData.tag === t);
+        const i = of('i'), h = of('h'); if (i.length) { inner.push(farmInPart(at, 'farmInside:frame', i)); } if (h.length) small.push(farmInPart(at, 'farmBarn:small', h));
+        for (const o of L) { farmInTint(o); if (o.material.name === 'own.shade') { farmInShadeMat.m = farmInShadeMat.m || new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); o.material = farmInShadeMat.m; } }
+        if (at === g) L.filter(o => o.material.name === 'own.glass').forEach(o => farmInPanes(g, o));
+      }
+      [...inner, ...small].forEach(farmJoin);
+      doors.forEach(d => { d.children.forEach(o => { if (o.isMesh) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(d); });
     }
-// The walls, the roof and the door leaves throw the barn's shadow; hinges, tracks, trim, panes and the frame inside threw theirs into it, each one more draw
-const farmInShade = new Set();
-function farmInShadows(g) { if (g.userData.inner) g.traverse(o => { if (o.isMesh) { o.castShadow = farmInShade.has(o.material); o.userData.castLocked = true; } }); }
+function farmInPanes(g, glass) {
+      const P = g.userData.panes || (g.userData.panes = { glass: [], dark: [], k: 0, m: new THREE.MeshStandardMaterial({ color: 0x58625b, roughness: 0.3, metalness: 0, transparent: true, emissive: 0xffd9a0, emissiveIntensity: 0 }) }), dark = new THREE.Mesh(glass.geometry.clone(), P.m);
+      dark.material.userData.keepLook = true; dark.name = 'farmBarn:panes'; glass.name = 'farmBarn:glass'; dark.position.copy(glass.position); dark.quaternion.copy(glass.quaternion); dark.scale.copy(glass.scale); dark.receiveShadow = true;
+      for (const o of [glass, dark]) o.userData = { noShadow: true, castLocked: true }; g.remove(glass); g.add(dark, glass); P.glass.push(glass); P.dark.push(dark);
+    }
+// (hinges, tracks, trim, panes and the frame inside threw theirs into the walls' shadow, each one more draw)
+function farmInShadows(g) {
+      if (!g.userData.inner) return;
+      g.traverse(o => { if (!o.isMesh) return; const shade = o.material === farmInShadeMat.m; o.castShadow = shade || Boolean(o.parent.userData.solidDoor); o.userData.castLocked = true; if (shade) { o.receiveShadow = false; o.name = 'farmBarn:shade'; o.userData.solidPass = 'only a shadow'; o.raycast = () => {}; } });
+    }
 // Shown or not; hidden it is still in his way (js/solid.js)
 function farmInShow(o, on) { if (o && (o.visible !== on || o.userData.solidKept === on)) { o.visible = on; o.userData.solidKept = !on; } }
 
@@ -233,7 +260,7 @@ function farmInBuild() {
       if (farmIn.group && farmIn.group.parent === farmGroup) { if (farmIn.group.visible) farmBalesBuild(sc); return; }
       const g = farmBuildingFromGlb('barnIn', sc); g.name = 'farmInside:barn'; g.position.copy(shell.position); g.rotation.copy(shell.rotation);
       g.traverse(o => { if (o.isMesh) { delete o.userData.piece; delete o.userData.glb; o.castShadow = false; if (/^own\.lens/.test(o.material.name)) { farmIn.lens = o.material; o.material.emissive.setHex(0xffe2b0); } } });
-      delete g.userData.stages; farmJoin(g); farmGroup.add(g); farmIn.group = g; farmIn.balesSig = null; farmBalesBuild(sc);
+      delete g.userData.stages; farmJoin(g); g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = true; } }); farmGroup.add(g); farmIn.group = g; farmIn.balesSig = null; farmBalesBuild(sc);
     }
 const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, pen1: false } };
 function farmInsideFrame(now) {
@@ -259,6 +286,7 @@ function farmInsideFrame(now) {
         // (and not shut on him while he stands where it swings, into the pen)
         farmInLocal('barn', state.botPos, L); if ((here || to) && Math.abs(L.x) > 1.6 && Math.hypot(Math.abs(L.x) - 2.55, L.z + 0.12) < 4) near[L.x < 0 ? 'pen0' : 'pen1'] = true; }
       if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (L.z > -4.6 && L.z < 0.7 && Math.abs(L.x) < 7.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
+      farmInLocal('barn', camera.position, L);
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};
       for (const k of ['n', 's']) {
@@ -270,19 +298,30 @@ function farmInsideFrame(now) {
         const step = FARM_IN.swingSpeed / FARM_IN.swing * dt, s = k === 'pen0' ? -1 : 1; D[k] = Math.max(0, Math.min(1, D[k] + (near[k] ? step : -step)));
         const a = -s * D[k] * FARM_IN.swing, hx = s * 2.55 * FARM_U, hz = -0.12 * FARM_U, c = Math.cos(a), n = Math.sin(a); pens[k].rotation.y = a; pens[k].position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz));
       }
-      const show = out < (open ? FARM_IN.seeOpen : FARM_IN.see);
-      farmInShow(I.group, show); farmInShow(shell.userData.inner, show);
+      // (drawn for a camera in there, or one that stands before an open door: from the side or behind a shut one there is nothing of it to see)
+      const show = I.drawn = inside || (out < FARM_IN.seeOpen && ((D.s > 0 && L.z > 14.9) || (D.n > 0 && L.z < -14.9)));
+      farmInShow(I.group, show); (shell.userData.inner || []).forEach(o => farmInShow(o, show)); (shell.userData.small || []).forEach(o => farmInShow(o, out < FARM_IN.small));
       if (st && st.userData.glb && (farmState().buildings.stalls || {}).stage === 'done') farmInShow(st, show);
       // the lamps: on while somebody is in there, and from dusk while the doors are open or he is by
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = Boolean(I.group) && (inside || (show && (open || dark > 0.25)));
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = Boolean(I.group) && (inside || farmInHe() || (show && (open || dark > 0.25)));
       if (!I.lamp) {
-        if (!on) return;
+        if (!on) { farmInGlass(shell, show, dt, 0); return; }
         const B = FARM_BARN_LAMP; I.lamp = new THREE.PointLight(B.colour, 0, B.distance * FARM_U, B.decay); I.lamp.visible = false; scene.add(I.lamp);
       }
       I.k = Math.max(0, Math.min(1, I.k + (on ? dt : -dt) / FARM_BARN_LAMP.up)); I.lamp.visible = on || I.k > 0;
       if (I.lens) I.lens.emissiveIntensity = 2.2 * I.k;
+      farmInGlass(shell, show, dt, I.k);
       if (!I.lamp.visible) return;
       farmInLocal('barn', camera.position, L); const p = farmInAt('barn', 0, Math.max(-9, Math.min(9, L.z)));
       I.lamp.position.set(p.x, shell.position.y + FARM_BARN_LAMP.y * FARM_U, p.z); I.lamp.intensity = FARM_BARN_LAMP.intensity * I.k * (3 - 2 * I.k) * I.k;
     }
+// The panes: dark while nothing is drawn behind them, clear within a third of a second when it is; lit from behind while its lamp is on
+function farmInGlass(shell, show, dt, lamp) {
+      const P = shell.userData.panes; if (!P) return;
+      P.k = Math.max(0, Math.min(1, P.k + (show ? dt : -dt) / 0.35)); P.m.opacity = 1 - P.k; P.m.emissiveIntensity = 0.5 * lamp; for (const o of P.dark) o.visible = P.k < 1; for (const o of P.glass) o.visible = P.k > 0;
+    }
+const farmInHeAt = { x: 0, z: 0 };
+function farmInHe() { if (!state.botPos) return false; const p = farmInLocal('barn', state.botPos, farmInHeAt); return Math.abs(p.x) < 9 && Math.abs(p.z) < 15; }
+// One of the herd behind its walls while nothing in there is drawn (he among them: she is moved all the same, his hands may be on her)
+function farmInHides(s) { return farmIn.drawn === false && Boolean(farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes) && farmBarnInside(s) && !farmInHe(); }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmInsideFrame);

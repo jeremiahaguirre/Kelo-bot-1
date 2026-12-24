@@ -497,14 +497,16 @@ function articBody(v, from) {
     }
 // One step on to (x, z, h) with the trailer's axles at (bx, bz): where they are then, how far it is folded, and the least room any of it has
 function articOn(B, room, x, z, h, bx, bz, look = true) {
-      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp, L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
+      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp, L = Math.hypot(kx - bx, kz - bz) || 1; let ux = (kx - bx) / L, uz = (kz - bz) / L;
+      // (B.swing: a load on a wheel-lift is held at that angle to the truck and comes round with it, js/maintenance.js maintLiftFrame)
+      if (B.swing) { const off = Math.atan2(sz * ux - sx * uz, sx * ux + sz * uz); if (Math.abs(off) > B.swing) { const g = Math.sign(off) * B.swing, c = Math.cos(g), n = Math.sin(g); ux = sx * c + sz * n; uz = sz * c - sx * n; } }
       const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), room: 2 };
       if (!look) return out;
       for (const a of B.front) { out.room = Math.min(out.room, room(x + sx * a, z + sz * a)); if (!out.room) return out; }
       for (const a of B.back) { out.room = Math.min(out.room, room(kx - ux * a, kz - uz * a)); if (!out.room) return out; }
       return out;
     }
-// (B: another tractor and trailer, js/fueldepot.js; looks: how long it may look)
+// (B: another tractor and trailer, js/fueldepot.js, js/maintenance.js, fits: its own closer look at a pose; looks: how long it may look)
 function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route), B = articBody(v, from), looks = ARTIC_LOOKS) {
       const R = A.turnR * 1.08, steps = Math.max(2, Math.min(ARTIC_PIECE, Math.round(R * 0.3))), cell = steps / 2, C = ARTIC_CELL, posed = Number.isFinite(goal.h), t0 = performance.now();
       // (how far it is from everywhere to the goal, for a round as wide as the rig)
@@ -531,7 +533,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
         let { bx, bz } = q, cost = 0, fold = 0, d = q.d, p = q;
         for (const o of pts) {
           const L = Math.hypot(o.x - p.x, o.z - p.z); d += L; const s = articOn(B, room, o.x, o.z, o.h, bx, bz, d > 6);
-          if (!s.room || s.fold > LL_MAX_ARTIC * 0.9) return null;
+          if (!s.room || s.fold > LL_MAX_ARTIC * 0.9 || (B.fits && d > 6 && !B.fits(o.x, o.z, o.h, s))) return null;
           bx = s.bx; bz = s.bz; fold = s.fold; cost += L * (s.room < 2 ? 1.6 : 1) * (roads && !onRoad(o.x, o.z) ? 1.25 : 1); p = o;
         }
         return { bx, bz, fold, cost, d };
@@ -583,9 +585,9 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       return [];
     }
 // Would the rig get along the route planner's way (after `lead`, a curve onto it) as it steers there: toward the next point, no tighter than its circle?
-function* articGoesJob(v, A, from, route, lead, room) {
-      const B = articBody(v, from); let { x, z, h } = from, { bx, bz } = B, d = 0;
-      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return s.room > 0; };
+function* articGoesJob(v, A, from, route, lead, room, B = articBody(v, from)) {
+      let { x, z, h } = from, { bx, bz } = B, d = 0;
+      const step = look => { const s = articOn(B, room, x, z, h, bx, bz, look); bx = s.bx; bz = s.bz; return s.room > 0 && (!look || !B.fits || B.fits(x, z, h, s)); };
       for (const p of (lead && lead.dense) || []) { x = p.x; z = p.z; h = p.h; step(false); d++; }
       for (const p of route) for (let n = 0, L; (L = Math.hypot(p.x - x, p.z - z)) > (p === route[route.length - 1] ? 3 : 1.5); n++) {
         if (n % 24 === 23) yield;

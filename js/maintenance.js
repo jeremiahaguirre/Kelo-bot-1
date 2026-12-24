@@ -452,7 +452,12 @@ function maintTowSpot(v, tow, service) {
         // (the bay the job uses for this service: js/garagehall.js garageLiftFor)
         const lift = typeof garageLiftFor === 'function' ? garageLiftFor(v, service) : 'columns';
         const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' || lift === 'floor' ? 'g2' : 'g4')) || bays[0];
-        if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
+        // (with LA the railway bridge's ramp runs 5 u before the hall's doors: on the yard's street then. The spot lay inside the ramp, and the
+        // tow set off 518 u round by the bridge for it and never came, BUG-480)
+        const la = typeof laExpansionOn === 'function' && laExpansionOn();
+        // (before the drive-through's neighbour, bay 2: the tow truck stands 14 u further on, and the street ends past bay 4)
+        const at = la ? bays.find(x => x.key === 'g2') || b : b;
+        if (at && at.front) return { x: at.front.x, z: at.front.z + (la ? 0 : Math.max(2.0, lead - 3.0)), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
         return { x: WORKSHOP_SITE.x + WS_DOORS.vehicle.x, z: WORKSHOP_SITE.z + WORKSHOP_SITE.d / 2 + Math.max(5.5, lead + 1.5), name: 'the Workshop' };
@@ -817,7 +822,32 @@ function maintTowRig(T, to) {
         for (const run of [14, 9]) goals.push({ x: to.x + Math.sin(h) * on, z: to.z + Math.cos(h) * on, h, run, cost: cost + (14 - run) });
       // (seated: what he walks round at the wheel-lift stands till he is in the cab. Taken away once it was lifted, his way
       // to the door went through between truck and pickup, where the drawn arm held him, and the tow was given up)
-      return { rig: { goals, load, join: true, seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+      return { rig: { goals, load, join: true, whole: from => maintTowWhole(T, to, goals, load, from), seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+    }
+// All of the way to the shop, truck and load together (js/lowloader.js articWayJob), where the roads as they are driven would not take both: with LA
+// the lane out of the yard ends at a wall 12 u from the bridge's, and the wrecker ran its nose into that (BUG-480). null: they do, or there is none
+const MAINT_TOW_LOOKS = 20000;
+async function maintTowWhole(T, to, goals, load, from) {
+      const m = vehicleMeshes[T.tow.id];
+      if (!m || typeof articWayJob !== 'function' || typeof drvCell !== 'function') return null;
+      const me = drvSize(T.tow, m), tb = parkBody(T.tow, m), round = Math.max(me.half, load.half) + 0.15, x0 = tb.cx - tb.len / 2 + round, x1 = tb.cx + tb.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), A = { turnR: me.turnR };
+      const l = Number.isFinite(from.l) ? from.l : from.h, kp = -load.hinge, back = [], start = { x: from.x, z: from.z, h: from.h };
+      for (let a = round; ; a += round) { back.push(Math.min(a, load.len - round)); if (a >= load.len - round) break; }
+      const B = { kp, Lt: load.len, back, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), swing: load.swing,
+        bx: from.x + Math.sin(from.h) * kp - Math.sin(l) * load.len, bz: from.z + Math.cos(from.h) * kp - Math.cos(l) * load.len };
+      const route = rigRouteFrom(to);
+      if (!route) return null;
+      // (truck and load as they are, corners and all: rounds along the middle cut a nose's corners off)
+      const own = Object.assign({}, me, { v: T.tow }), fit = rigFit(own, load, rigGround(own, start, goals[0], [...route, ...goals]), drvOtherVehicles(own).filter(o => o.v.id !== T.v.id), 0.1);
+      B.fits = (x, z, h, s) => fit({ x, z, h, l: Math.atan2(x + Math.sin(h) * kp - s.bx, z + Math.cos(h) * kp - s.bz) }) === 0;
+      const room = articRoom(Object.assign({}, T.tow, { load: T.v.id }), start, route, round);
+      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return null;
+      for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
+        if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
+        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));
+        if (way.length) return [{ ...start }, ...way.dense].map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }));
+      }
+      return null;
     }
 // While it tows, the tow machine is driven like an articulated rig (js/driving.js drvArticStep): forward only, never
 // turned round on the spot, its own front and the load's sides and back kept off everything

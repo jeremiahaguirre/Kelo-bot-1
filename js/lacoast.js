@@ -1952,6 +1952,7 @@ async function laBoardOnWater() {
       setCarriedObject(null, 0, { placed: () => {} });
       await keloHandoffSettled();
       if (b.parent !== scene) scene.attach(b);   // (it could not be laid down: it lies there all the same)
+      b.traverse(o => o.layers.enable(LA_LAYER));   // (its real model may have come in after laSurfboardModel: it was not to be seen in LA)
       b.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(b, true), g = new THREE.Group();
       g.name = 'la-surfboard-afloat';

@@ -1,6 +1,6 @@
 // Kelo on the waves (js/lasurfer.js), from the shallows on: a trace of every frame, pictures, a clip. Its own clock, 30 frames a second.
 //   npm run build:site && node scripts/la-surf-ride.cjs <siteDir> <outDir>
-// START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>
+// START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>, CLOCK=2000 (seconds on the page's clock as he starts: the same waves every time), SKILL=<level>
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
@@ -8,6 +8,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(path.resolve(SITE)), { browser, page, errors } = await boot(srv, { level: E.LEVEL || 'fast', width: w, height: h, settle: 300, nodraw: true, clock: true, seed: +(E.SEED || 5) });
   page.on('console', m => { if (/LA |surf|failed|Error/i.test(m.text())) console.log(m.text().slice(0, 600)); });
+  if (E.CLOCK) await page.evaluate(() => { window.__toClock = async sec => { const by = sec * 1000 - performance.now(); if (by < 0) return console.log('LA surf: the clock is past that'); window.__stepMs = by; await __frames(1); window.__stepMs = 0; }; });
   await page.evaluate(async o => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
@@ -22,6 +23,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     Object.assign(indoorTrip.pos, { x: at.x + LA_ORIGIN.x, y: LA_SEA_Y - 0.06, z: at.z + LA_ORIGIN.z }); laFace(Math.PI);
     await wait(300); fcamView.trail.length = 0; fcamSnapToTarget(at.x + LA_ORIGIN.x, LA_SEA_Y + 1.6, at.z + LA_ORIGIN.z, 7, 0.24);
     await wait(2500);
+    if (o.skill) { const k = skillOf; skillOf = n => n === 'surfing' ? { ...k(n), level: o.skill } : k(n); }
     window.__log = []; window.__t0 = performance.now(); const L = {};
     const up = renderWorld; renderWorld = function () {
       const S = laSurfer, g = keloGroup.position, r = up.apply(this, arguments), T = (performance.now() - window.__t0) / 1000;
@@ -38,8 +40,16 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);
     })().then(() => { window.__done = true; }, e => { window.__done = String(e.stack || e); });
-  }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN });
+  }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0) });
   await page.evaluate(() => __frames(1));
+  if (E.CLOCK) await page.evaluate(async c => { await __toClock(c); window.__t0 = performance.now(); }, +E.CLOCK);
+  // (the sky's light is a picture too, and nothing had been drawn of it: the sea was black-green and the foam grey, in this script alone)
+  const sky = () => page.evaluate(async () => {
+    window.__nodraw = false;
+    for (let i = 0; i < 20; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); }
+    await __frames(2); window.__nodraw = true; return Boolean(SKY_STATE.envKey);
+  });
+  if (!E.NOSKY && !(await sky())) console.log('the sky was not drawn');
   const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0;
   for (;;) {
     const at = await page.evaluate(() => ({ T: (performance.now() - __t0) / 1000, m: state.moodTitle, done: window.__done }));
@@ -52,6 +62,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       fs.writeFileSync(path.join(OUT, inClip ? `c${String(n++).padStart(5, '0')}.jpg` : `${at.T.toFixed(1).padStart(6, '0')}.jpg`), Buffer.from(j, 'base64'));
     } else await page.evaluate(k => __frames(k), E.CLIP || pic ? 3 : 15);
   }
+  if (E.EVAL) console.log(JSON.stringify(await page.evaluate(E.EVAL)));
   const log = await page.evaluate(() => window.__log); fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringify(log));
   let m = ''; for (const r of log) if (r.m !== m) { m = r.m; console.log(r.T, m, `s ${r.s} d ${r.d} v ${r.v} lens ${r.lens} far ${r.far}`); }
   for (const k of ['hd', 'a', 'b', 'fa', 'fb', 'g', 'cam']) { const t = log.filter(r => r.on).map(r => [Math.max(0, r.step[k] - (r.v || 0) / 30), r]).sort((x, y) => y[0] - x[0]).slice(0, 3); console.log('most moved in a frame past the board,', k, t.map(([v, r]) => `${v.toFixed(2)} at ${r.T} (${r.m})`).join('; ')); }

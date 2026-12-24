@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 
 const ctx = vm.createContext({ THREE: { ...THREE }, console, Math, performance: { now: () => 0 }, LA_ORIGIN: { x: 12000, z: 0 }, LA_LAYER: 5, LA_CURB: 0.12, LA_BUILDERS: [], window: {}, document: {} });
 const run = code => vm.runInContext(code, ctx);
-run(read('js/lamap.js')); run(read('js/lasurf.js'));
+run(read('js/lamap.js')); run(read('js/lasurf.js')); run(read('js/lasurfmark.js'));
 run('var laDay = 2.4; laSurfNow.day = laDay;');
 
 // The shader's own words as JS: numbers and scalar functions only are used in it (LA_SURF_GLSL), so the two languages differ
@@ -35,6 +35,25 @@ describe('LA surf', () => {
     }
     assert.equal(n, 24000); assert.ok(stood > 200, `${stood} places on a wave`);
     assert.ok(worst < 1e-9, `the two differ by ${worst}`);
+  });
+
+  it('the shader and JS reckon the same groove, track, rings and splash, and what stands on the water has them under it', () => {
+    const G = (() => { const body = (run('LA_SURF_GLSL') + run('LA_SURF_MARK_GLSL')).replace(/\/\/.*$/gm, '').replace(/\b(?:float|void)\s+(k\w+)\s*\(([^)]*)\)\s*\{/g, (_, n, a) => `function ${n}(${a.replace(/\bfloat\s+/g, '')}) {`).replace(/\bfloat\s+/g, 'let ');
+      return new Function(`const { sin, cos, exp, sqrt, max, min } = Math, clamp = (x, a, b) => min(max(x, a), b), mix = (a, b, k) => a + (b - a) * k; ${body}
+        return (s, q, M) => { kMarkClear(); for (let i = 1; i < M.n; i++) { const a = M.legs[i - 1], b = M.legs[i]; kMarkLeg(s, q, a.s, a.q, a.w, a.h, a.f, b.s, b.q, b.w, b.h, b.f); } kMarkTrack(); for (const r of M.rings) kMarkRing(s, q, r.s, r.q, r.age, r.amp); return { h: kMarkH, foam: kMarkF, ds: kMarkS, dq: kMarkQ }; };`)(); })();
+    run('laSurfStep(1000, 1); laSurfMarkOn();'); const M = run('laSurfMark'), at = run('laSurfMarkAt'), step = run('laSurfMarkStep');
+    let s = 20, d = 70, yaw = 0; for (let i = 0; i < 80; i++) { yaw += 0.05 * Math.sin(i / 9); const c = Math.cos(yaw), n = Math.sin(yaw); s += c * 0.3; d += n * 0.3; run('laSurfStep')(1000 + i / 30, 1); if (i === 50) run('laSurfRing')(s, d - 3, 0.55); step(1 / 30, { s, d, ds: c, dd: n, v: 9, up: true, turn: Math.sin(i / 9), press: 1 }); }
+    let worst = 0, deep = 0, rim = 0, white = 0, slope = 0;
+    for (let i = 0; i < 6000; i++) {
+      const a = s - 24 + (i % 100) * 0.3, b = M.q - 6 + Math.floor(i / 100) * 0.2, x = at(a, b, {}), y = G(a, b, M), e = 1e-4;
+      for (const k of ['h', 'foam', 'ds', 'dq']) worst = Math.max(worst, Math.abs(x[k] - y[k]));
+      deep = Math.min(deep, x.h); rim = Math.max(rim, x.h); white = Math.max(white, x.foam);
+      slope = Math.max(slope, Math.abs((at(a, b + e, {}).h - at(a, b - e, {}).h) / (2 * e) - x.dq) > 0.02 ? 1 + (slope | 0) : 0);
+    }
+    assert.ok(worst < 1e-9, `the two differ by ${worst}`); assert.ok(deep < -0.08 && rim > 0.01 && white > 0.4, `${deep} deep, ${rim} high, foam ${white}`);
+    assert.ok(slope < 60, `${slope} of 6000 slopes are not those of the height`);   // (only where two stretches meet)
+    const p = run('laSurfXZ')(s, d, {}), wet = run('laSurfAt')(p.x, p.z, {}).y; run('laSurfMarkOff()'); const dry = run('laSurfAt')(p.x, p.z, {}).y;
+    assert.ok(wet < dry - 0.03, `laSurfAt has the groove in it: ${wet} and ${dry}`); assert.equal(at(s, M.q, {}).h, 0);
   });
 
   it('a wave rises, breaks at the peak first and then along its length to the north, and is gone at the sand', () => {

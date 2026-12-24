@@ -7,7 +7,7 @@ const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(R
 
 const ctx = vm.createContext({ THREE: { ...THREE }, console, Math, performance: { now: () => 0 }, LA_ORIGIN: { x: 12000, z: 0 }, LA_LAYER: 5, LA_CURB: 0.12, LA_BUILDERS: [], window: {}, document: {}, state: {}, laTrip: {} });
 const run = code => vm.runInContext(code, ctx);
-run(read('js/lamap.js')); run(read('js/lasurf.js')); run(read('js/lasurfer.js'));
+run(read('js/lamap.js')); run(read('js/lasurf.js')); run(read('js/lasurfmark.js')); run(read('js/lasurfer.js'));
 // A ride at a skill from the moment the wave has him: { why, secs, along, deep, white } (deep: least deck over water; white: seconds in broken water)
 run(`function rideOnce(day, skill, dt = 1 / 30) {
   laSurfNow.day = day; laSurfNow.heights.clear();
@@ -31,6 +31,15 @@ describe('LA surfer', () => {
     assert.ok(r.white < 0.5, say);      // ahead of the broken water
     assert.ok(r.step < 16, say);        // (u/s: nothing leaps; 10 m/s)
     assert.ok(r.off < 0.3, say);        // the deck on the water
+  });
+
+  it('the board has its skin outside out (the game draws one side only), a full nose and its fins under the tail', () => {
+    const b = fs.readFileSync(path.join(ROOT, 'assets/models/items/surfboard.glb')), n = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + n)), bin = b.slice(28 + n), arr = (i, T, k) => { const a = j.accessors[i], v = j.bufferViews[a.bufferView], at = bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0); return new T(bin.buffer.slice(at, at + a.count * k * T.BYTES_PER_ELEMENT)); };
+    const of = name => { const p = j.meshes[0].primitives.find(q => j.materials[q.material].name === name); return { P: arr(p.attributes.POSITION, Float32Array, 3), I: arr(p.indices, Uint16Array, 1) }; };
+    const { P, I } = of('board'); let vol = 0; for (let i = 0; i < I.length; i += 3) { const [a, c, d] = [0, 1, 2].map(k => new THREE.Vector3().fromArray(P, I[i + k] * 3)); vol += a.dot(c.cross(d)) / 6; }
+    assert.ok(vol > 0.06 && vol < 0.085, `${(vol * 1000).toFixed(0)} litres`);
+    let nose = 0; for (let i = 0; i < P.length; i += 3) if (P[i] > 1.37 - 0.12 && P[i] < 1.37 - 0.04) nose = Math.max(nose, Math.abs(P[i + 2])); assert.ok(nose > 0.08, `10 cm from its tip ${nose} m to either side`);
+    const F = of('fin').P; for (let i = 0; i < F.length; i += 3) assert.ok(F[i] < -0.8, 'fins at the tail');
   });
 
   it('he sits further out than where the waves he waits for break', () => {

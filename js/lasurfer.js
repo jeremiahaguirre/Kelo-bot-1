@@ -227,7 +227,7 @@ function laSurferMarks(dt) {
       laSurfMarkStep(dt, B);
       const L = laSurfLeash.mesh;
       if (L) {
-        const a = keloLeftFoot.getWorldPosition(_lsrN), b = _lsrW.set(0.07, 0.02, -1.95).applyQuaternion(S.Q).add(S.P);
+        const a = keloLeftFoot.getWorldPosition(_lsrN), b = _lsrW.set(0.07, 0.05, -1.95).applyQuaternion(S.Q).add(S.P);
         laSurfLeashDraw(a, b, -Math.sin(S.yaw), -Math.cos(S.yaw));
       }
       if (dt <= 0) return;

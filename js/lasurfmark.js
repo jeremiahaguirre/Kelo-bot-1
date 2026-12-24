@@ -246,7 +246,7 @@ const _lshP = new THREE.Vector3(), _lshT = new THREE.Vector3(), _lshU = new THRE
 function laSurfLeashDraw(a, b, bx, bz) {
       const L = laSurfLeash, m = L.mesh; if (!m) return;
       const slack = Math.max(0, L.long - a.distanceTo(b)) * 0.42, P = m.geometry.attributes.position, N = m.geometry.attributes.normal, r = 0.011;
-      const at = (t, out) => { const i = 1 - t, k1 = 3 * i * i * t, k2 = 3 * i * t * t; out.copy(a).multiplyScalar(i * i * i + k1).addScaledVector(b, t * t * t + k2); out.x += bx * slack * (0.8 * k1 + 1.15 * k2) - bz * slack * (0.55 * k1 - 0.25 * k2); out.z += bz * slack * (0.8 * k1 + 1.15 * k2) + bx * slack * (0.55 * k1 - 0.25 * k2); out.y -= 0.12 * slack * (k1 + k2); return out; };
+      const at = (t, out) => { const i = 1 - t, k1 = 3 * i * i * t, k2 = 3 * i * t * t; out.copy(a).multiplyScalar(i * i * i + k1).addScaledVector(b, t * t * t + k2); out.x += bx * slack * (0.8 * k1 + 1.15 * k2) - bz * slack * (0.55 * k1 - 0.25 * k2); out.z += bz * slack * (0.8 * k1 + 1.15 * k2) + bx * slack * (0.55 * k1 - 0.25 * k2); out.y += slack * (0.1 * k1 - 0.05 * k2); return out; };   // (over the deck first, then down to the water behind it)
       for (let i = 0; i < L.rings; i++) {
         const t = i / (L.rings - 1); at(t, _lshP); at(Math.min(1, t + 0.02), _lshT); at(Math.max(0, t - 0.02), _lshL); _lshT.sub(_lshL).normalize();
         _lshU.set(0, 1, 0).cross(_lshT); if (_lshU.lengthSq() < 1e-6) _lshU.set(1, 0, 0); _lshU.normalize(); _lshV.crossVectors(_lshT, _lshU);

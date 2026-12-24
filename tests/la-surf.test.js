@@ -1,0 +1,117 @@
+// The surf south of LA's pier (js/lasurf.js): one account of the water, the same in the shader and in JS; where it is;
+// waves that stand up, break from one end to the other and run out; a flat sea everywhere else
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const THREE = require('three');
+const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+const ctx = vm.createContext({ THREE: { ...THREE }, console, Math, performance: { now: () => 0 }, LA_ORIGIN: { x: 12000, z: 0 }, LA_LAYER: 5, LA_CURB: 0.12, LA_BUILDERS: [], window: {}, document: {} });
+const run = code => vm.runInContext(code, ctx);
+run(read('js/lamap.js')); run(read('js/lasurf.js'));
+run('var laDay = 2.4; laSurfNow.day = laDay;');
+
+// The shader's own words as JS: numbers and scalar functions only are used in it (LA_SURF_GLSL), so the two languages differ
+// in their declarations alone
+function shaderAsJs(glsl) {
+  const body = glsl.replace(/\/\/.*$/gm, '').replace(/\b(?:float|void)\s+(k\w+)\s*\(([^)]*)\)\s*\{/g, (_, n, a) => `function ${n}(${a.replace(/\bfloat\s+/g, '')}) {`).replace(/\bfloat\s+/g, 'let ');
+  const make = new Function(`const { sin, cos, exp, sqrt, max, min } = Math, clamp = (x, a, b) => min(max(x, a), b), mix = (a, b, k) => a + (b - a) * k;
+    ${body}
+    return { A: kSurfA, bend: kSurfBend, at(s, q, W) { kH = 0; kFoam = 0; kWhite = 0; kTop = 0; kNear = 0; kBroke = -99; const A = kSurfA(s) * W.k, Tq = kSurfT(q); if (A > 0) for (const w of W.waves) kSurfWave(s, q, Tq, A, W.t, w.D, w.H, w.B0, w.kB, w.B1, w.seed, w.T); return { h: kH, foam: kFoam, white: kWhite, top: kTop, near: kNear, broke: kBroke }; } };`);
+  return make();
+}
+
+describe('LA surf', () => {
+  it('the shader and JS reckon the same water', () => {
+    const G = shaderAsJs(run('LA_SURF_GLSL')), N = run('laSurfNow'), step = run('laSurfStep'), water = run('laSurfWater'), bend = run('laSurfBend');
+    let worst = 0, stood = 0, n = 0, rnd = 7; const r = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+    for (let k = 0; k < 60; k++) {
+      step(1000 + r() * 400, 1);
+      for (let i = 0; i < 400; i++) {
+        const s = -30 + r() * 172, q = -12 + r() * 227, a = water(s, q, {}), b = G.at(s, q, N);
+        for (const key of ['h', 'foam', 'white', 'top', 'near', 'broke']) worst = Math.max(worst, Math.abs(a[key] - b[key]));
+        worst = Math.max(worst, Math.abs(bend(s, q) - G.bend(s, q))); if (a.h > 1) stood++; n++;
+      }
+    }
+    assert.equal(n, 24000); assert.ok(stood > 200, `${stood} places on a wave`);
+    assert.ok(worst < 1e-9, `the two differ by ${worst}`);
+  });
+
+  it('a wave rises, breaks at the peak first and then along its length to the north, and is gone at the sand', () => {
+    const N = run('laSurfNow'), step = run('laSurfStep'), brk = run('laSurfBreak'), S = run('LA_SURF');
+    step(1000, 1);
+    const big = { ...N.waves.slice().sort((a, b) => b.H - a.H)[0] }, T0 = run('laSurfTime')(big.n), when = {}, high = {};
+    for (let t = T0 - 26; t < T0 + 1; t += 0.05) {
+      step(t, 1); const w = N.waves.find(v => v.n === big.n); if (!w) continue;
+      for (const s of [0, 20, 40, 60, 80]) {
+        const o = run('laSurfWater')(s, w.D, {}); high[s] = Math.max(high[s] || 0, o.h);
+        if (when[s] === undefined && brk(s, w.B0, w.kB, w.B1, w.seed) > w.D) when[s] = t - T0;
+      }
+      if (t > T0 + 0.4) assert.ok(run('laSurfWater')(40, w.D, {}).h < 0.15, `${run('laSurfWater')(40, w.D, {}).h} high at the sand, ${(t - T0).toFixed(2)} s, D ${w.D}`);
+    }
+    const order = [0, 20, 40, 60, 80].map(s => when[s]);
+    for (let i = 1; i < order.length; i++) assert.ok(order[i] > order[i - 1] + 0.8, `breaks in turn: ${order.map(v => v.toFixed(1))}`);
+    // (a ride: 80 units of coast in so many seconds, over the ground with the wave's own way in)
+    const secs = order[4] - order[0]; assert.ok(secs > 7 && secs < 16, `the peel takes ${secs.toFixed(1)} s`);
+    // shoulder to head high for him (2.7 u tall): the biggest waves of an average day
+    assert.ok(high[40] > 1.9 && high[40] < 3.4, `${high[40].toFixed(2)} u high`);
+    assert.ok(S.day[0] >= 1.3 && S.day[1] <= 2.9);
+  });
+
+  it('comes in sets, and the size goes by the day, wind and rain', () => {
+    const day = run('laSurfDay'), [lo, hi] = run('LA_SURF').day, sizes = [];
+    for (let d = 1; d < 60; d++) { const v = day({ day: d }, { strength: 0.3 }, 0); assert.ok(v >= lo && v <= hi); sizes.push(v); assert.ok(day({ day: d }, { strength: 0.9 }, 1) >= v); }
+    assert.ok(Math.max(...sizes) - Math.min(...sizes) > 0.6, 'small days and big ones');
+    const H = Array.from({ length: 22 }, (_, n) => run('laSurfHeight')(5000 + n)), top = Math.max(...H);
+    assert.ok(H.filter(h => h > 0.8 * top).length >= 6 && H.filter(h => h < 0.55 * top).length >= 6, 'big ones and a calmer spell');
+    // a wave on its way in keeps its height when the wind changes
+    run('laSurfNow.day = 1.5'); assert.equal(run('laSurfHeight')(5000), H[0]); run('laSurfNow.day = laDay; laSurfNow.heights.clear()');
+    for (let n = 100; n < 400; n++) { const gap = run('laSurfTime')(n + 1) - run('laSurfTime')(n); assert.ok(gap > 8 && gap < 11.2); }
+  });
+
+  it('is one place: flat at the edges of its patch, at the pier, at the groin and out where the boats sail', () => {
+    const step = run('laSurfStep'), at = run('laSurfAt'), XZ = run('laSurfXZ'), S = run('LA_SURF');
+    for (let t = 1000; t < 1110; t += 3.7) {
+      step(t, 1);
+      for (let i = 0; i <= 60; i++) {
+        const s = S.s0 + (S.s1 - S.s0) * i / 60, d = S.q0 + (S.q1 - S.q0) * i / 60;
+        for (const [a, b] of [[S.s0, d], [S.s1, d], [s, S.q1]]) assert.ok(Math.abs(run('laSurfWater')(a, b, {}).h) < 1e-3, `${a},${b}`);
+        for (const [a, b] of [[S.s1 + 5, d], [S.s0 - 5, d], [s, S.q1 + 5]]) { const p = XZ(a, b, {}), o = at(p.x, p.z, {}); assert.equal(o.state, 'flat'); assert.equal(o.y, run('LA_SEA_Y')); }
+      }
+    }
+    // the pier's nearest corner (its square, turned as js/lacoast.js turns it) is well north of the patch
+    const c = (() => { const p = run('laSheet(298, 700)'), a = -16 * Math.PI / 180, q = run('laSheet(180, 835)'), dx = q.x - p.x, dz = q.z - p.z; return run('laSurfSD')(p.x + dx * Math.cos(a) + dz * Math.sin(a), p.z - dx * Math.sin(a) + dz * Math.cos(a), {}); })();
+    assert.ok(c.s > S.s1 + 80, `the pier is ${(c.s - S.s1).toFixed(0)} u off`);
+    // the lines he walks down to swim and with a rented board (sheet rows 1100 and 1120): no wave there yet
+    for (const py of [1100, 1120]) { const z = run('laSheet')(0, py).z, p = run('laSurfSD')(run('laBeachEdge')(z) - 6, z, {}); assert.ok(run("laSurfA")(p.s) < 0.1, `row ${py}`); }
+  });
+
+  it('gives board and body the height, the slope and the state of what is drawn', () => {
+    const step = run('laSurfStep'), at = run('laSurfAt'), XZ = run('laSurfXZ'), seen = new Set();
+    for (let t = 1000; t < 1060; t += 2.3) {
+      step(t, 1);
+      for (let i = 0; i < 80; i++) {
+        const p = XZ(5 + i, 12 + (i * 37) % 110, {}), o = at(p.x, p.z, {}), e = 0.02;
+        seen.add(o.state);
+        const nx = (at(p.x + e, p.z, {}).y - at(p.x - e, p.z, {}).y) / (2 * e);
+        if (o.state === 'green' && Math.abs(nx) < 1) assert.ok(Math.abs(nx - o.dx) < 0.12 + 0.1 * Math.abs(nx), `slope ${nx} and ${o.dx}`);
+      }
+    }
+    assert.deepEqual([...seen].sort(), ['breaking', 'flat', 'green', 'white']);
+  });
+
+  it('the drawn rows go in order out to sea and hold the crests, whatever the time', () => {
+    const plan = run('laSurfRowPlan()'), out = [], rows = run('laSurfRows'), step = run('laSurfStep'), N = run('laSurfNow');
+    for (let t = 1000; t < 1200; t += 0.7) {
+      step(t, 1); rows(plan, out);
+      for (let i = 1; i < plan.length; i++) assert.ok(out[i] >= out[i - 1] - 1e-9 && out[i] <= 215, `row ${i} at ${t}`);
+      for (const w of N.waves) if (w.D > 0 && w.D < 214) assert.ok(plan.some((p, i) => p.q !== undefined && Math.abs(out[i] - w.D) < 1e-6), `no lip on the crest at ${w.D}`);
+    }
+  });
+
+  it('is heard with the wave that breaks, and not far from it', () => {
+    const step = run('laSurfStep'), loud = run('laSurfLoud'), XZ = run('laSurfXZ'), here = XZ(50, -10, {}), far = XZ(700, 0, {}), L = [];
+    for (let t = 1000; t < 1100; t += 0.5) { step(t, 1); L.push(loud(here.x, here.z)); assert.ok(loud(far.x, far.z) < 0.35 * Math.max(0.3, L[L.length - 1]) + 0.12); }
+    assert.ok(Math.max(...L) > 1.7 * Math.min(...L), 'it swells and falls'); step(1000, 0); assert.equal(loud(here.x, here.z), 0);
+  });
+});

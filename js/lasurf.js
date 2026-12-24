@@ -73,7 +73,7 @@ void kSurfWave( float s, float q, float Tq, float A, float t, float D, float H, 
 	if ( x > 46.0 || D < -2.0 ) return;
 	float b = B - D;                                       // (past its breaking by so much; below 0: not yet)
 	float w = kSmooth( 1.0, 10.0, b ), k = kSmooth( -42.0, 1.0, b );
-	float Hs = H * A * ( 1.0 - kSmooth( 140.0, 212.0, D ) ) * ( 0.5 + 0.5 * kSmooth( -60.0, 0.0, b ) ) * ( 1.0 + 0.07 * sin( s * 0.09 + seed * 9.0 ) );
+	float Hs = H * A * ( 1.0 - kSmooth( 140.0, 212.0, D ) ) * ( 1.0 - kSmooth( 165.0, 214.0, q ) ) * ( 0.5 + 0.5 * kSmooth( -60.0, 0.0, b ) ) * ( 1.0 + 0.07 * sin( s * 0.09 + seed * 9.0 ) );
 	Hs *= ( 1.0 - 0.4 * w ) * ( 1.0 - w * 0.6 * ( 1.0 - kSmooth( 2.0, 50.0, D ) ) ) * kSmooth( -1.5, 9.0, D );
 	float size = 0.55 + 0.19 * H;
 	float wf = size * mix( mix( 12.0, 1.9, k ), 1.7, w ), wb = size * mix( 16.0, 7.5, k );
@@ -139,7 +139,7 @@ function laSurfWater(s, q, o) {
         if (x > 0) o.foam = 1 - (1 - o.foam) * (1 - 0.86 * S(-1, 4, B - q) * Math.exp(-(Tq - TD) / 5.2) * S(0, 0.5, H * A) * S(-30, -22, D));
         if (x > 46 || D < -2) continue;
         const b = B - D, w = S(1, 10, b), k = S(-42, 1, b);
-        let Hs = H * A * (1 - S(140, 212, D)) * (0.5 + 0.5 * S(-60, 0, b)) * (1 + 0.07 * Math.sin(s * 0.09 + seed * 9));
+        let Hs = H * A * (1 - S(140, 212, D)) * (1 - S(165, 214, q)) * (0.5 + 0.5 * S(-60, 0, b)) * (1 + 0.07 * Math.sin(s * 0.09 + seed * 9));
         Hs *= (1 - 0.4 * w) * (1 - w * 0.6 * (1 - S(2, 50, D))) * S(-1.5, 9, D);
         const size = 0.55 + 0.19 * H, wf = size * L(L(12, 1.9, k), 1.7, w), wb = size * L(16, 7.5, k);
         let h;
@@ -189,7 +189,7 @@ function laSurfHeight(n) {
       if (h === undefined) {
         const S = LA_SURF.set;
         h = laSurfNow.day * S[((n % S.length) + S.length) % S.length] * (0.94 + 0.12 * laSurfRnd(n, 2));
-        if (M.size > 40) M.clear();
+        if (M.size > 40) M.delete(M.keys().next().value);   // (the oldest: never one that is still on its way)
         M.set(n, h);
       }
       return h;
@@ -385,7 +385,7 @@ function laSurfDress(shader, rows) {
 	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );`);
       f = put(f, '// Fresnel: clear looking down', `// the green of a wave that stands up, light coming through where it is thin
 	float kThin = clamp( vSurfM.x * 0.5, 0.0, 1.0 );
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.030, 0.128, 0.122 ), 0.6 * kThin );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.030, 0.150, 0.138 ), 0.65 * kThin );
 	// thick foam is white and rough, with the shade of its own heaps in it; thin foam lets the water through
 	float kThick = smoothstep( 0.55, 1.0, kCover );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.845, 0.85 ) * mix( 0.80, 0.60 + 0.46 * kBody, kThick ), kSurfW * mix( 0.72, 0.97, kThick ) );
@@ -398,13 +398,13 @@ function laSurfDress(shader, rows) {
       f = f.replace(/vec3\( keloWave\.x \* ([\d.]+), 1\.0, keloWave\.y \* \1 \)/g, '( kSurfUp + vec3( keloWave.x * $1, 0.0, keloWave.y * $1 ) )');
       f = put(f, 'normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );', `// (the small chop that runs over a wave too: a face as smooth as glass threw the sun back as one white ball)
 	vec2 kChop = texture2D( waterNormals, vSurf.xy * 0.13 + vec2( waterTime * 0.03, 0.0 ) ).xy + texture2D( waterNormals, vSurf.yx * 0.31 - vec2( 0.0, waterTime * 0.05 ) ).xy - 1.0;
-	keloWorldN = normalize( keloWorldN + vec3( kChop.x, 0.0, kChop.y ) * 0.36 * smoothstep( 0.05, 0.6, vSurfM.y ) );
+	keloWorldN = normalize( keloWorldN + vec3( kChop.x, 0.0, kChop.y ) * ( 0.13 * kSurfIn + 0.25 * smoothstep( 0.05, 0.6, vSurfM.y ) ) );
 	keloWorldN = normalize( mix( keloWorldN, kSurfUp, 0.8 * kSurfW ) );
 	// (the foam's own heaps, lit from their sides)
 	kLean *= kSurfW * 1.05;
 	keloWorldN = normalize( keloWorldN + vec3( kLean.x * surfDir.x + kLean.y * surfDir.z, 0.0, kLean.x * surfDir.y + kLean.y * surfDir.w ) );
 	normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );`);
-      f = put(f, 'roughnessFactor = mix( roughnessFactor +', 'roughnessFactor = mix( roughnessFactor + 0.17 * smoothstep( 0.05, 0.6, vSurfM.y ) +');
+      f = put(f, 'roughnessFactor = mix( roughnessFactor +', 'roughnessFactor = mix( roughnessFactor + 0.22 * smoothstep( 0.05, 0.6, vSurfM.y ) +');
       f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - 0.5 * kSurfIn )');
       const lit = f.includes('#include <emissivemap_fragment>') ? '#include <emissivemap_fragment>' : 'if ( lookGlitter > 0.001 ) {';
       f = put(f, lit, `{
@@ -487,7 +487,7 @@ function laBuildSurf(W, sea) {
       const su = sea.material.userData.uniforms, mat = makeRealisticWaterMaterial({ depthTexture: su.depthMap.value, depthBox: su.depthBox.value });
       if (mat.userData.uniforms.waterNormals.value !== su.waterNormals.value) mat.userData.uniforms.waterNormals.value.dispose();
       Object.assign(mat.userData.uniforms, su);
-      mat.color.copy(sea.material.color);
+      mat.color.copy(sea.material.color); mat.envMapIntensity = sea.material.envMapIntensity;
       mat.userData.laLook = mat.userData.finish = 'water';
       W.laLook.waters.push(mat);
       const dressed = mat.onBeforeCompile;
@@ -545,7 +545,7 @@ function laSurfFrame(W, t) {
       U.surfTime.value = N.t; U.surfK.value = N.k; U.surfFirst.value = N.first;
       if (wind) U.surfWind.value.set(wind.dx * wind.strength * 2.5, wind.dz * wind.strength * 2.5);
       if (typeof SKY_STATE !== 'undefined' && typeof sunLight !== 'undefined' && sunLight) {
-        const e = SKY_STATE.day * (1 - 0.8 * (SKY_STATE.overcast || 0));
+        const e = SKY_STATE.day * laSurfSmooth(0, 0.4, SKY_STATE.sinElev) * (1 - 0.8 * (SKY_STATE.overcast || 0));   // (a low sun lends it little)
         U.surfGlow.value.setRGB(0.035 * sunLight.color.r, 0.2 * sunLight.color.g, 0.17 * sunLight.color.b).multiplyScalar(e);
       }
     }

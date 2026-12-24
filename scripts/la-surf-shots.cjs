@@ -1,5 +1,5 @@
 // The surf in LA, looked at (js/lasurf.js): stills and clips from fixed places, with the waves' own clock held.
-//   npm run build:site && node scripts/la-surf-shots.cjs <siteDir> <outDir> <fast|balanced|high> <hour> <shot,shot> [t0]     (a shot: name or name@seconds)
+//   npm run build:site && node scripts/la-surf-shots.cjs <siteDir> <outDir> <fast|balanced|high> <hour> <shot,shot> [t0]     (a shot: name, name@seconds or name@seconds@hour)
 // SIZE=2560x1440, DAY=<height of the set waves, u>, CLIP=<seconds>: frames at 30 a second in outDir/<shot>/, by t0 + n / 30 (true speed whatever the machine)
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE, OUT, LEVEL = 'high', HOUR = '15', SHOTS = 'face', T0 = '1000'] = process.argv.slice(2), [w, h] = (process.env.SIZE || '1280x720').split('x').map(Number), CLIP = +(process.env.CLIP || 0), PART = (process.env.PART || '0/1').split('/').map(Number);
@@ -13,10 +13,15 @@ const VIEWS = { '~lip': [15, -13, 1.9, 0, 0, 1.2, 40], '~near': [7, -9, 1.5, -1,
   await page.evaluate(async ({ hour, day }) => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 480 && !laTripTeleport(); i++) await wait(100);
+    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     await wait(2500);
-    const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour, isNight: hour < 6 || hour > 20, season: 'Summer', dayOfYear: 200 }; };
+    window.__hour = hour; const wn = worldNow; worldNow = function () { const hour = window.__hour; return { ...wn.apply(this, arguments), hour, isNight: hour < 6 || hour > 20, season: 'Summer', dayOfYear: 200 }; };
     if (day && typeof laSurfDay === 'function') laSurfDay = () => day;
+    // (a build from before the surf: the same places on its flat sea)
+    if (typeof laSurfPlace === 'undefined') {
+      const p = laSheet(0, 1420), th = Math.atan(LA_COAST.slope), P = { x: laBeachEdge(p.z), z: p.z, nx: -Math.cos(th), nz: -Math.sin(th), tx: Math.sin(th), tz: -Math.cos(th) };
+      window.laSurfPlace = () => P; window.laSurfNow = { waves: [] }; window.laSurfXZ = (s, d, o) => { o.x = P.x + s * P.tx + d * P.nx; o.z = P.z + s * P.tz + d * P.nz; return o; };
+    }
     if (location.hash === '#flat') laSurfFrame = () => { const S = laWorld.surf; S.patch.visible = S.spray.visible = false; S.sea.geometry = S.flat; };
     if (location.hash === '#still') laSurfHeight = () => 0;
     const peel = () => { let b = null; const N = laSurfNow; N.waves.forEach(w => { const s = (w.B0 - w.D) / w.kB; if (s > 4 && s < 85 && (!b || w.H > b.H)) b = { H: w.H, s, d: w.D - laSurfBend(s, w.D) }; }); return b || { s: 40, d: 60 }; };
@@ -35,16 +40,17 @@ const VIEWS = { '~lip': [15, -13, 1.9, 0, 0, 1.2, 40], '~near': [7, -9, 1.5, -1,
     // (the frames that only pass the time are not drawn; two before the picture are: the water mirrors the last one)
     const pass = async k => { for (const n = (window.__n || 0) + k; (window.__n || 0) < n;) await new Promise(r => requestAnimationFrame(r)); };
     if (skip) { window.__nodraw = true; await pass(skip); }
-    window.__nodraw = false; if (skip) await pass(2);
+    window.__nodraw = false; if (skip) { if (skip > 20) { const g = envWaits() ? 12 : 1; for (let i = 0; i < g; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await new Promise(r => setTimeout(r, 400)); } if (!SKY_STATE.envKey) console.log('LA surf: the sky was not drawn'); } await pass(2); }   // (the sky's light is a picture too: drawn again, or all shade was black)
     return new Promise(r => { window.__want = r; });
   }, { V, t, skip, near });
-  await draw(VIEWS.face, +T0, 60);   // (the light comes round to the hour)
-  await page.waitForFunction(() => { const S = laWorld.surf; return !S || (S.U.surfFoam.value.image && S.U.surfFoam.value.image.complete !== false); });
+  await draw(VIEWS.face, +T0, 25); await page.waitForTimeout(2500); await draw(VIEWS.face, +T0, 25);   // (the light comes round to the hour)
+  await page.waitForFunction(() => { const S = laWorld.surf; return !S || (S.U.surfFoam.value.image && S.U.surfFoam.value.image.complete !== false); }, null, { timeout: 100000 });
   if (process.env.EVAL) console.log(JSON.stringify(await page.evaluate(process.env.EVAL)));
   for (const one of SHOTS.split(',')) {
-    const [name, at] = one.split('@'), V = VIEWS[name] || name.split(':').map(Number), t = +(at || T0), id = name.replace(/:/g, '_'); near = name[0] === '~';
+    const [name, at, hr] = one.split('@'), hour = hr || HOUR, V = VIEWS[name] || name.split(':').map(Number), t = +(at || T0), id = name.replace(/:/g, '_'); near = name[0] === '~';
+    if (await page.evaluate(h => { const n = window.__hour !== h; window.__hour = h; return n; }, +hour)) { await draw(V, t, 25); await page.waitForTimeout(2500); await draw(V, t, 25); }   // (the light comes round, its photo of the sky too)
     await draw(V, t - 0.1, 12);
-    if (CLIP) { const d = path.join(OUT, id); fs.mkdirSync(d, { recursive: true }); const n = Math.round(CLIP * 30), a = Math.floor(n * PART[0] / PART[1]), b = Math.floor(n * (PART[0] + 1) / PART[1]); for (let i = a - 1; i < b; i++) { const j = await draw(V, t + i / 30); if (i >= a) fs.writeFileSync(path.join(d, String(i).padStart(4, '0') + '.jpg'), Buffer.from(j, 'base64')); } } else fs.writeFileSync(path.join(OUT, `${id}-${LEVEL}-${HOUR}-${t}.jpg`), Buffer.from(await draw(V, t), 'base64'));
+    if (CLIP) { const d = path.join(OUT, id); fs.mkdirSync(d, { recursive: true }); const n = Math.round(CLIP * 30), a = Math.floor(n * PART[0] / PART[1]), b = Math.floor(n * (PART[0] + 1) / PART[1]); for (let i = a - 1; i < b; i++) { const j = await draw(V, t + i / 30); if (i >= a) fs.writeFileSync(path.join(d, String(i).padStart(4, '0') + '.jpg'), Buffer.from(j, 'base64')); } } else fs.writeFileSync(path.join(OUT, `${id}-${LEVEL}-${hour}-${t}.jpg`), Buffer.from(await draw(V, t), 'base64'));
   }
   console.log('page errors', errors.length, errors.slice(0, 3)); await browser.close(); process.exit(0);
 })();

@@ -672,6 +672,9 @@ function farmPathInside(from, to) {
       const strip = typeof farmImplState !== 'undefined' && farmImplState.strip;
       if (strip && state.riding === strip.vehicle && strip.end.x === to.x && strip.end.z === to.z &&
           !farmCrossesFence(from, to) && segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      // (in or out of his house: its doors are narrower than these squares, js/farmhouse.js)
+      const house = typeof farmHouseWay === 'function' ? farmHouseWay(from, to) : null;
+      if (house) return house;
       const wide = farmDrivePath(from, to);
       if (wide) return wide;
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];

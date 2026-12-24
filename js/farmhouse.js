@@ -5,7 +5,7 @@
 const FARM_HOUSE = {
   hw: 6.5, hd: 5, up: 0.2,                       // (its floor over the slab: level with the porch)
   load: 70, seeOpen: 40, small: 45,              // metres from the walls: fetched at, drawn at through the open door, the porch's small things
-  door: { x: -0.53, z: 4.9, swing: 1.5, speed: 1.6, at: 2.6 },   // hung on its west jamb, opens into the mudroom
+  door: { x: -0.53, z: 4.9, swing: 1.5, speed: 2.4, at: 3, into: 4.4, leaf: 1.12 },   // hung on its west jamb, opens into the mudroom
   clock: { x: -3.67, y: 1.72, z: -0.565 },
   lamp: { colour: 0xffd9a0, intensity: 14, distance: 13, decay: 1.7, up: 0.5 },
   rooms: [   // x0, x1, z0, z1, its lamp
@@ -31,6 +31,47 @@ function farmHouseFloorAt(x, z) {
       farmHouseAt.b.x = x; farmHouseAt.b.z = z; const p = farmInLocal('farmhouse', farmHouseAt.b, farmHouseAt.b);
       return Math.abs(p.x) < FARM_HOUSE.hw && Math.abs(p.z) <= FARM_HOUSE.hd ? g.position.y + FARM_PORCH.top : null;
     }
+// His way through the rooms. The farm's own squares are wider than a door: they found no way in here and gave him one straight line through the walls. In here a plan
+// of the house by the decimetre, the same on both sites; from the yard by the spot before the porch steps. null: neither end is in the house or on its porch
+const FARM_HOUSE_PLAN = { x0: -7, z0: -5.5, w: 14, d: 14.5, cell: 0.1, porch: 7.6, step: { x: 0, z: 8.4 }, ease: 0.11 };
+const farmHousePlan = { sig: '', shut: null };
+function farmHouseWay(from, to) {
+      if (state.riding || !farmHouseOpen()) return null;
+      const P = FARM_HOUSE_PLAN, S = FARM_HOUSE, a = farmInLocal('farmhouse', from, {}), b = farmInLocal('farmhouse', to, {}), at = q => farmInAt('farmhouse', q.x, q.z);
+      const home = q => Math.abs(q.x) < S.hw + 0.2 && q.z > -S.hd && q.z < P.porch, ha = home(a), hb = home(b); if (!ha && !hb) return null;
+      if (!ha) { const s = at(P.step); return [...(Math.hypot(a.x - P.step.x, a.z - P.step.z) < 0.4 ? [] : farmPathInside(from, s)), ...farmHouseSearch(P.step, b, s, to, at)]; }
+      if (!hb) { const s = at(P.step), out = farmHouseSearch(a, P.step, from, s, at); return currentPathPartial ? out : [...out, ...farmPathInside(s, to)]; }
+      return farmHouseSearch(a, b, from, to, at);
+    }
+function farmHouseSearch(a, b, from, to, at) {
+      const P = FARM_HOUSE_PLAN, C = Math.round(P.w / P.cell), R = Math.round(P.d / P.cell), r = KELO_RADIUS / FARM_U, cx = i => P.x0 + (i % C + 0.5) * P.cell, cz = i => P.z0 + (((i / C) | 0) + 0.5) * P.cell;
+      const cell = q => Math.max(0, Math.min(R - 1, Math.floor((q.z - P.z0) / P.cell))) * C + Math.max(0, Math.min(C - 1, Math.floor((q.x - P.x0) / P.cell))), sig = obstacleSignature(), H = farmHousePlan;
+      if (H.sig !== sig) {   // (how near the nearest thing is, up to his radius and a little more: 2 shut, 1 close)
+        H.sig = sig; H.shut = new Uint8Array(C * R); const far = r + P.ease, mid = at({ x: P.x0 + P.w / 2, z: P.z0 + P.d / 2 });
+        for (const o of worldObstacles) {
+          if (o.machines || Math.abs(o.x - mid.x) > 40 || Math.abs(o.z - mid.z) > 40) continue;
+          const q = farmInLocal('farmhouse', o, {}), hw = (o.hw === undefined || o.rot ? Math.hypot(o.hw || 0, o.hd || 0) + (o.r || 0) : o.hw) / FARM_U + far, hd = (o.hw === undefined || o.rot ? Math.hypot(o.hw || 0, o.hd || 0) + (o.r || 0) : o.hd) / FARM_U + far;
+          for (let k = Math.max(0, Math.floor((q.z - hd - P.z0) / P.cell)); k <= Math.min(R - 1, Math.floor((q.z + hd - P.z0) / P.cell)); k++) for (let c = Math.max(0, Math.floor((q.x - hw - P.x0) / P.cell)); c <= Math.min(C - 1, Math.floor((q.x + hw - P.x0) / P.cell)); c++) {
+            const i = k * C + c; if (H.shut[i] === 2) continue; const w = at({ x: cx(i), z: cz(i) }), d = obstacleProbe(o, w.x, w.z).d / FARM_U; if (d < far) H.shut[i] = d < r + 0.01 ? 2 : 1;
+          }
+        }
+      }
+      // (the front door stands open by the time he is there: its leaf is in his way as it stands then)
+      const start = cell(a), goal = cell(b), shut = H.shut.map((v, i) => (v === 2 || farmHouseLeafAt(cx(i), cz(i)) < r + 0.03 ? 1 : 0)), free = !pointBlocked(to.x, to.z, to); shut[start] = 0; if (free) shut[goal] = 0;
+      // (stood against something: the squares round him he can step to are open)
+      const off = []; for (let k = -3; k <= 3; k++) for (let c = -3; c <= 3; c++) { const i = start + k * C + c; if (i >= 0 && i < C * R && shut[i] === 0 && i !== start) { const w = at({ x: cx(i), z: cz(i) }); if (segmentClear(from.x, from.z, w.x, w.z, to)) off.push(i); } }
+      const h = i => Math.hypot(cx(i) - b.x, cz(i) - b.z), near = pathNearestReached(shut, C, R, start, goal, off, h), end = near === null ? goal : near; currentPathPartial = near !== null;
+      if (end === start) return [near === null ? { x: to.x, z: to.z } : { x: from.x, z: from.z }];
+      const last = near === null ? to : at({ x: cx(end), z: cz(end) }), e = { x: cx(end), z: cz(end) }, out = new Set(off);
+      const step = (i, from0) => (!shut[i] ? (H.shut[i] ? 2.5 : 1) : from0 === start && out.has(i) ? 2.5 : 0);
+      let cells = farmGridSearch(C, R, start, end, P.cell, i => Math.hypot(cx(i) - e.x, cz(i) - e.z), step), lead = [];
+      if (!cells) for (const i of off.sort((p, q) => h(p) - h(q))) { cells = farmGridSearch(C, R, i, end, P.cell, k => Math.hypot(cx(k) - e.x, cz(k) - e.z), step); if (cells) { lead = [at({ x: cx(i), z: cz(i) })]; break; } }
+      if (!cells) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
+      return farmGridPull(from, last, [...lead, ...cells.map(i => at({ x: cx(i), z: cz(i) }))], (p, q) => segmentClear(p.x, p.z, q.x, q.z, to) && farmHouseLeafClear(farmInLocal('farmhouse', p, {}), farmInLocal('farmhouse', q, {}), r));
+    }
+// How far a point of the house is from the front door's leaf, open
+function farmHouseLeafAt(x, z) { const D = FARM_HOUSE.door, c = Math.cos(D.swing), n = -Math.sin(D.swing), t = Math.max(0, Math.min(D.leaf, (x - D.x) * c + (z - D.z) * n)); return Math.hypot(x - D.x - c * t, z - D.z - n * t); }
+function farmHouseLeafClear(p, q, r) { for (let k = 1, n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.1); k <= n; k++) if (farmHouseLeafAt(p.x + (q.x - p.x) * k / n, p.z + (q.z - p.z) * k / n) < r) return false; return true; }
 // The finished outside: the timber frame is behind its boards for good, so it goes; the sheathing and the roof throw the shadow; its panes are one material, dark until the rooms are drawn
 function farmHouseDress(g) {
       if (!g.userData.glb) return;
@@ -48,7 +89,7 @@ function farmHouseDress(g) {
       // (joined here by who throws a shadow and who does not: joined together the clapboards would throw theirs too)
       const at = { true: new THREE.Group(), false: new THREE.Group() };
       g.children.slice().forEach(o => { if (o.isMesh) { const s = o.userData.shade; for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; at[s].add(o); } });
-      const door = (g.userData.doors || {}).front; if (door) { door.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; }); farmJoin(door); door.traverse(o => { if (o.isMesh) { o.castShadow = o.material !== farmHouse.glass; o.userData.castLocked = true; } }); }
+      const door = (g.userData.doors || {}).front; if (door) { door.userData.solidDoor = true; door.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; }); farmJoin(door); door.traverse(o => { if (o.isMesh) { o.castShadow = o.material !== farmHouse.glass; o.userData.castLocked = true; } }); }
       for (const s of ['true', 'false']) { at[s].name = 'farmHouse:' + (s === 'true' ? 'shade' : 'outside'); at[s].userData.part = true; farmJoin(at[s]); g.add(at[s]); at[s].traverse(o => { if (o.isMesh) { o.castShadow = s === 'true'; o.userData.castLocked = true; } }); }
       farmJoin(small); small.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = true; } }); g.add(small); g.userData.small = small;
     }
@@ -83,9 +124,10 @@ function farmHouseFrame(now) {
       const sig = [Boolean(farmBarnSolidsHave('farmhouse')), Boolean(farmBarnSolidsHave('farmhouseIn'))].join(); if (sig !== H.sig) { H.sig = sig; farmBuildingObstacles(); }
       const him = state.botPos ? farmInLocal('farmhouse', state.botPos, farmHouseAt.b) : null, heIn = Boolean(him) && Math.abs(him.x) < S.hw && Math.abs(him.z) < S.hd;
       // the front door: for him as he comes to it, from either side
-      const D = S.door, near = Boolean(him && H.group) && Math.abs(him.x) < 1.6 && Math.abs(him.z - S.hd) < D.at, step = D.speed / D.swing * dt, leaf = (shell.userData.doors || {}).front;
+      const D = S.door, near = Boolean(him && H.group) && Math.abs(him.x) < 1.6 && him.z - S.hd < D.at && S.hd - him.z < D.into, step = D.speed / D.swing * dt, leaf = (shell.userData.doors || {}).front;
       H.door = Math.max(0, Math.min(1, H.door + (near ? step : -step)));
-      if (leaf) { const a = H.door * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); }
+      // (his own body is told of the swinging leaf at once: found on the round over everything, it was shut to him for seconds after it stood open)
+      if (leaf) { const a = H.door * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U, turned = leaf.rotation.y !== a; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (turned && typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }
       const show = H.drawn = Boolean(H.group) && (inside || (H.door > 0 && out < S.seeOpen && L.z > S.hd));
       if (H.group) farmInShow(H.group, show); farmInShow(shell.userData.small, out < S.small);
       H.pane = Math.max(0, Math.min(1, H.pane + (show ? dt : -dt) / 0.35));

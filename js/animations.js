@@ -401,7 +401,7 @@ function finishKeloPose(t) {
         // (a big new way to face is stepped round to with the turn clip, js/kelo-mocap.js)
         const err = Math.atan2(Math.sin(g.y - a.yaw), Math.cos(g.y - a.yaw));
         const wantVel = Math.max(-4.5, Math.min(4.5, err * 7));
-        a.yawVel = (a.yawVel || 0) + Math.max(-28 * dt, Math.min(28 * dt, wantVel - (a.yawVel || 0)));
+        a.yawVel = Math.max(-4.5, Math.min(4.5, (a.yawVel || 0) + Math.max(-28 * dt, Math.min(28 * dt, wantVel - (a.yawVel || 0)))));
         let turn = a.yawVel * dt;
         if (Math.abs(turn) >= Math.abs(err) && Math.sign(turn) === Math.sign(err)) { turn = err; a.yawVel = 0; }
         a.yaw += turn;

@@ -1846,6 +1846,65 @@ function laSurfboardModel() {
       return m;
     }
 
+// The one board all the way (BUG-331: the one he carried was gone in a frame, another was under him, and a third in his hands after).
+// He lays it on the water across in front of him, hops on as it comes round nose first beneath his feet, and it goes with him.
+// `ride`: a frame at his feet that holds it, its deck at the height of his soles; null when his hands could not lay it down
+const LA_BOARD = { ahead: 0.6, hopMs: 700, hop: 0.24 };
+async function laBoardMount(his) {
+      const obj = typeof carriedObject !== 'undefined' ? carriedObject : null;
+      if (!obj || !keloGroup) return;
+      const laid = await new Promise(done => {
+        setCarriedObject(null, 0, { placed: done });
+        setTimeout(() => done(null), 3500);
+      });
+      if (!laid) return;
+      // (it lies on the water; up again from his haunches first: his frame goes down with him)
+      for (let i = 0; i < 40 && (keloHandoffBusy() || Math.abs(keloGroup.position.y - indoorTrip.pos.y) > 0.04); i++) await laWait(50);
+      const ride = new THREE.Group();
+      ride.name = 'surfboard he rides';
+      keloGroup.updateMatrixWorld(true);
+      keloGroup.add(ride);
+      ride.attach(laid);
+      his(ride);   // (his to clear away from now on, called home or not)
+      ride.userData.board = laid;
+      // (its deck: what his soles come to, its fins and the turned-up nose left out)
+      laid.updateMatrixWorld(true);
+      const c = new THREE.Box3().setFromObject(laid).getCenter(new THREE.Vector3()), hit = new THREE.Raycaster(new THREE.Vector3(c.x, c.y + 2, c.z), new THREE.Vector3(0, -1, 0), 0, 4);
+      hit.layers.enableAll();
+      const top = hit.intersectObject(laid, true)[0], mid = ride.worldToLocal(c.clone());
+      Object.assign(ride.userData, { deck: top ? ride.worldToLocal(top.point.clone()).y : mid.y, x0: mid.x, z0: mid.z, p0: laid.position.clone(), q0: laid.quaternion.clone() });
+      await laBoardHop(ride, true);
+    }
+// On to it, or (on: false) off again, back to how he laid it: it turns about its own middle while he is in the air
+async function laBoardHop(ride, on) {
+      const U = ride.userData, b = U.board, y0 = LA_SEA_Y - 0.06, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), v = new THREE.Vector3(), y1 = LA_SEA_Y + 0.04, w0 = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
+      const yaw = keloGroup.rotation.y, way = on ? 1 : -1;
+      await laTween(LA_BOARD.hopMs, k => {
+        const e = smoothstep(k), t = on ? e : 1 - e;   // (t: 0 as it lay, 1 under him)
+        indoorTrip.pos.x = w0.x + Math.sin(yaw) * U.z0 * e * way; indoorTrip.pos.z = w0.z + Math.cos(yaw) * U.z0 * e * way;
+        const y = y0 + (y1 - y0) * t + LA_BOARD.hop * Math.sin(Math.PI * k);
+        indoorTrip.pos.y = y;
+        // (it stays on the water where it is, he comes over it: in his frame it goes back as he goes ahead, and down as he goes up)
+        q.setFromAxisAngle(up, -Math.PI / 2 * t);   // (its nose ahead)
+        v.copy(U.p0); v.x -= U.x0; v.z -= U.z0; v.applyQuaternion(q);
+        const deckAt = (LA_SEA_Y - 0.06 + U.deck) * (1 - t) + y1 * t;   // (how high its deck is on the water)
+        b.position.set(v.x + U.x0 * (1 - t), v.y + deckAt - U.deck - y, v.z + U.z0 * (1 - t));
+        b.quaternion.copy(U.q0).premultiply(q);
+      });
+    }
+// Off it, and the same one up into his hands again
+async function laBoardDismount(ride) {
+      const b = ride.userData.board;
+      ride.rotation.set(0, 0, 0);
+      await laBoardHop(ride, false);
+      scene.attach(b);
+      if (ride.parent) ride.parent.remove(ride);
+      ride.userData.board = null;
+      setCarriedObject(b, 0, { lies: true });
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      return true;
+    }
+
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
 async function laRentSurfboard(W) {
       const s = W && W.shops && W.shops.pacificSurf;
@@ -1910,15 +1969,18 @@ async function laRentSurfboard(W) {
         ]);
 
         // put the board under Kelo, paddle out, then ride a wave back to the shallows
-        if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
-        ride = laSurfboardModel();
-        ride.rotation.set(0, Math.PI / 2, 0);
-        ride.position.set(0, 0.02, 0);
-        keloGroup.add(ride);
-
         laFace(-Math.PI / 2);
+        await laWait(400);
+        if (carrying) { carrying = false; await laBoardMount(r => { ride = r; }); }
+        if (!ride) {   // (his hands could not lay it down)
+          ride = laSurfboardModel();
+          ride.rotation.set(0, Math.PI / 2, 0);
+          ride.position.set(0, 0.02, 0);
+          keloGroup.add(ride);
+        }
+
         state.moodTitle = 'Paddling out';
-        const wx0 = shallowX + LA_ORIGIN.x, wx1 = waveX + LA_ORIGIN.x, wz0 = zSurf + LA_ORIGIN.z;
+        const wx0 = indoorTrip.pos.x, wx1 = waveX + LA_ORIGIN.x, wz0 = zSurf + LA_ORIGIN.z;
         await laTween(3000, k => {
           const e = k * k * (3 - 2 * k);
           indoorTrip.pos.x = wx0 + (wx1 - wx0) * e;
@@ -1942,13 +2004,14 @@ async function laRentSurfboard(W) {
           }
         });
         indoorTrip.pose = null;
-        indoorTrip.pos.x = wx0; indoorTrip.pos.y = LA_SEA_Y - 0.06; indoorTrip.pos.z = wz0;
-        dropRide();
+        indoorTrip.pos.x = wx0; indoorTrip.pos.z = wz0;
+        // (off it and the same board up again, before he goes back up the sand)
+        if (ride.userData.board) { carrying = await laBoardDismount(ride); ride = null; }
+        else { indoorTrip.pos.y = LA_SEA_Y - 0.06; dropRide(); }
 
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        const carryBack = rental ? await laGarmentModel('surfboard', rental.color) : laSurfboardModel();
-        if (typeof setCarriedObject === 'function') { setCarriedObject(carryBack, 0); carrying = true; }
+        if (!carrying) { setCarriedObject(rental ? await laGarmentModel('surfboard', rental.color) : laSurfboardModel(), 0); carrying = true; }
 
         // walk back to Pacific Surf Co. and return the board
         await laWalkLocal([

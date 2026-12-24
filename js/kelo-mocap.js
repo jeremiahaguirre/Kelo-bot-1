@@ -17,6 +17,7 @@ const KELO_MC = {
   bounce: 1.3,      // a bit more up-and-down than a person: cuter
   arms: 1.15,
   turnSeg: 0.85,    // seconds for one ~90° step-round on the spot
+  turnTop: 7,       // rad/s, the fastest he ever steps round
   turnMin: 0.35,    // a smaller change of facing just turns, without stepping
   segAngle: 1.4     // a bigger turn is split into steps-round of about this much
 };
@@ -170,10 +171,12 @@ function keloMcTurnYaw(a, want, dt, canStep) {
       T.s = Math.min(T.n, T.s + dt / dur);
       const k = Math.min(T.n - 1, Math.floor(T.s)), local = T.s - k;
       const frac = (k + keloMcAt(C.turn.y, local * (C.turn.n - 1))) / T.n;
-      const ny = T.yaw0 + T.dir * T.total * frac;
+      // (a turn made longer on its way goes on from where he is, no faster than he can step round: it hopped ahead 1.4 rad in a frame, and
+      // setting off right then he went on at that pace, round and round: BUG-331, the surfboard's nose with him)
+      const far = T.yaw0 + T.dir * T.total * frac, top = KELO_MC.turnTop * dt, ny = a.yaw + Math.max(-top, Math.min(top, far - a.yaw));
       a.yawVel = dt > 0 ? keloMcWrap(ny - a.yaw) / dt : 0;
       a.yaw = ny;
-      if (T.s >= T.n) { T.end = true; a.yawVel = 0; }
+      if (T.s >= T.n && Math.abs(far - ny) < 1e-6) { T.end = true; a.yawVel = 0; }
       return true;
     }
 

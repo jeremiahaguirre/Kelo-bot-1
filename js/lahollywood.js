@@ -172,6 +172,8 @@ function laGarmentModel(kind, color) {
           } else (parts[p.part] || parts.Garment).add(me); });
         else laGarmentFallback(kind, color).forEach(p => (parts[p.part] || parts.Garment).add(new THREE.Mesh(p.geo, p.mat)));
         g.scale.set(1.0001, 1, 1);   // (already life size: setCarriedObject leaves it as it is)
+        // (held as the surfboard it is, stood on its tail ahead of him, a palm on either face: js/longtools.js. It hung flat across his face, 35 cm from his palms, BUG-331)
+        if (kind === 'surfboard') g.userData.longKind = 'bar';
         g.traverse(o => { if (o.isMesh && typeof LA_LAYER !== 'undefined') o.layers.enable(LA_LAYER); });
         return g;
       });

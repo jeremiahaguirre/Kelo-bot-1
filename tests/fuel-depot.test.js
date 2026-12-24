@@ -310,8 +310,8 @@ describe('he can walk to the nozzle from where he parks', () => {
       worldObstacles = [{ x: 40, z: -130, hw: 5, hd: 2, rot: 0, parkedMachine: 'e' }, ...${JSON.stringify(walls)}];
       const was = worldObstacles, stop = z => ({ x: 44, z, rotY: 0, bowser: { x: 37, z, rotY: 0 } });
       const near = Boolean(fuelFootWay(ex, tr, stop(-136.2), fuelRound(ex, tr))), wide = Boolean(fuelFootWay(ex, tr, stop(-140), fuelRound(ex, tr))), kept = worldObstacles === was;
-      const L = await fuelTowLineBeside(ex, tr), field = L && onRunwayReserve(L.goal.x, L.goal.z, 1);
-      return { near, wide, kept, foot: Boolean(L && L.foot), again: L && Boolean(fuelFootWay(ex, tr, { ...L.goal, rotY: L.rotY, bowser: { ...L.bowser, rotY: L.rotY } }, fuelRound(ex, tr))), field };
+      const L = (await fuelTowLines(ex, tr))[0], field = L && onRunwayReserve(L.goal.x, L.goal.z, 1);
+      return { near, wide, kept, foot: Boolean(L), again: L && Boolean(fuelFootWay(ex, tr, { ...L.goal, rotY: L.rotY, bowser: { ...L.bowser, rotY: L.rotY } }, fuelRound(ex, tr))), field };
     `);
   it('open ground: a stop with a way is found, off the runway field, and the list of obstacles is left as it was', async () => {
     const r = await at([]);

@@ -234,7 +234,9 @@ function parkObstaclesFrame() {
       list.forEach(v => {
         const b = parkBody(v, vehicleMeshes[v.id]), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
         parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
-        if (b.bucket) parkObs.push({ x: v.x + fx * b.bucket.lx, z: v.z + fz * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
+        // (where its house has it: an excavator beside a truck it has loaded holds its arm over the dig, not ahead)
+        const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
+        if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }

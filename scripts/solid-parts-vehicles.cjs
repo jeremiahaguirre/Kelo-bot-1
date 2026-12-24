@@ -70,7 +70,7 @@ const play = async ({ step, arg, wait, free, own }) => {
   if (arg.job) await J[arg.job]();
 };
 const SNOWT = 'A snowmobile trailer with a tilt deck', LOWBOY = 'A lowboy trailer for hauling the excavator';
-const DOZER = 'A crawler bulldozer with a six-way blade', CRUSHER = 'A mobile jaw crusher', GRAIN = 'A tandem-axle grain truck with a 20 ft box and roll tarp';
+const PAVER = 'A tracked asphalt paver with a heated screed', SCREEN = 'A screening plant', DOZER = 'A crawler bulldozer with a six-way blade', CRUSHER = 'A mobile jaw crusher', GRAIN = 'A tandem-axle grain truck with a 20 ft box and roll tarp';
 const all = a => FLEET.concat(a || []);
 const P = {
   v1: { trips: [['A pickup truck', [34, 12], [72, -100], [104, -100], [21, 0], 'home'], ['A dump truck', [102, -98], [60, -20], 'home']] },
@@ -90,6 +90,8 @@ const P = {
   v22: { fleet: ['A pickup truck', CRUSHER], job: 'bowser', v: CRUSHER },
   // (on open ground: where it parks at first, between the two Workshops, it fills the lane and the live game drew the trailer into it)
   v23: { fleet: ['A pickup truck', GRAIN], job: 'bowser', v: GRAIN, from: [40, -138, 0.2] },
+  v24: { fleet: ['A pickup truck', PAVER], job: 'bowser', v: PAVER },
+  v25: { fleet: ['A pickup truck', SCREEN], job: 'bowser', v: SCREEN },
   v10: { fleet: all(), job: 'hall', vs: ['A pickup truck', 'A dump truck'], away: [72, -140, 0] },
   v11: { fleet: ['A pickup truck', 'A snowmobile'], job: 'trailer', cargo: 'A snowmobile', trailer: SNOWT, tow: 'A pickup truck', to: 'mountain', day: 100 },
   v12: { fleet: ['A dump truck', 'A KX308 excavator'], job: 'trailer', cargo: 'A KX308 excavator', trailer: LOWBOY, tow: 'A dump truck', to: null },

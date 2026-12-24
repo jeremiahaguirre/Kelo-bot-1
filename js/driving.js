@@ -330,7 +330,11 @@ function drvOtherVehicles(me) {
         const m = vehicleMeshes[v.id], drawn = m && m.parent;
         if (!drawn && !Number.isFinite(v.x)) return;
         if (drawn && type.mode === 'air' && typeof getIslandGroundHeight === 'function' && m.position.y > getIslandGroundHeight(m.position.x, m.position.z) + 6.5) return;
-        const d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 }, a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
+        let d = m ? drvSize(v, m) : { len: 7.5, half: 1.5, cx: 0 };
+        // (an excavator with its house turned: its body alone, its arm is not ahead of it. The truck it had loaded counted as standing in it and
+        // did not get away; where the arm is the last check knows, js/vehiclesolid.js)
+        if (m && m.userData && m.userData.house && m.userData.house.rotation && Math.abs(Math.sin(m.userData.house.rotation.y / 2)) > 0.15 && typeof parkBody === 'function') { const pb = parkBody(v, m); d = { len: pb.len, cx: pb.cx, half: d.half }; }
+        const a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
         out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
       });
       // (the fuel trailer, js/fueldepot.js: no vehicle of its own)
@@ -1653,7 +1657,8 @@ function drvStuckSpots() {
 function drvBlockedMove(p, nx, nz, sx, sz) {
       const me = drvRiding();
       if (!me) return false;
-      const lead = me.len * 0.48, px = sz, pz = -sx;
+      // (an articulated rig's nose is at its tractor, not half the whole rig's length ahead: it stopped 6 u before the fuel depot, beside its way)
+      const lead = me.artic ? (me.cx || 0) + me.len / 2 : me.len * 0.48, px = sz, pz = -sx;
       // (the buildings its nose could reach, looked for once for the three points)
       const fx = nx + sx * lead, fz = nz + sz * lead, near = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => {
         if (!o.building) return false;

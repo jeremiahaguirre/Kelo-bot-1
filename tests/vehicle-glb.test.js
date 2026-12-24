@@ -211,8 +211,8 @@ const MODELS = {
     // js/towtruck.js wreckerModel: the wheels, the door, the wheel-lift with its sliding beam, the boom with its own, the ropes, outriggers and jacks
     pivots: {
       wheel_FL: [3.55, 0.55, -1.04], wheel_FR: [3.55, 0.55, 1.04], wheel_R1: [-2.25, 0.55, 0], wheel_R2: [-3.6, 0.55, 0], door: [2.9, 0, -1.22], seat: [1.95, 2.03 - 0.3 / U, -0.5],
-      lift: [-4.6, 0.75, 0], liftReach: [-4.6 - 0.2 * Math.cos(1.35), 0.75 + 0.2 * Math.sin(1.35), 0], boom: [-1.5, 2.55, 0], boomExt: [-4.2, 2.55, 0], ropes: [-1.95, 2.8, 0], lines: [-4.55, 2.68, 0], hook: [-4.55, 1.88, 0],
-      outrig_L: [-1.3, 0.72, -1.11], outrig_R: [-1.3, 0.72, 1.11], jack_L: [-1.3, 0.52, -1.11], jack_R: [-1.3, 0.52, 1.11]
+      lift: [-4.6, 0.75, 0], liftReach: [-4.6 - 0.2 * Math.cos(1.35), 0.75 + 0.2 * Math.sin(1.35), 0], boom: [-1.5, 2.55, 0], boomExt: [-4.2, 2.55, 0], ropes: [-1.95, 2.8, 0], lines: [-4.55, 2.68, 0], hook: [-4.55, 1.81, 0],
+      outrig_L: [-0.595, 0.72, -1.11], outrig_R: [-0.595, 0.72, 1.11], jack_L: [-0.595, 0.52, -1.11], jack_R: [-0.595, 0.52, 1.11]
     },
     parents: { liftReach: 'lift', boomExt: 'boom', ropes: 'boom', lines: 'boomExt', hook: 'boomExt', jack_L: 'outrig_L', jack_R: 'outrig_R' },
     zRotations: { lift: -1.35 },

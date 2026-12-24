@@ -28,13 +28,13 @@ for s in both():
     box(-4.40, 4.78, .84, 1.12, .39, .47, D, 0); leaf_springs(FX, .67, .43, 1.1, 2)
     prism([(-3.46, .80), (-2.44, .80), (-2.72, .98), (-3.18, .98)], .47, .57, D, b=0)
     for x in (1.55, 2.60): box(x-.05, x+.05, 1.11, 1.43, .38, .48, D, 0)
-for x in (-4.20, -1.70, -.55, .75, 2.30, 4.35): box(x-.05, x+.05, .88, 1.06, -.40, .40, D, 0)
+for x in (-4.20, -1.70, -.30, .75, 2.30, 4.35): box(x-.05, x+.05, .88, 1.06, -.40, .40, D, 0)
 axle_beam(A1, R, 1.94, True); axle_beam(A2, R, 1.94, True); axle_beam(FX, R, 2.0)
 cyl((A1+.3, .60, 0), (2.35, .82, 0), .05, S, seg=8); cyl((A2+.3, .60, 0), (A1-.18, .58, 0), .05, S, seg=8); box(2.3, 4.2, .80, 1.25, -.28, .28, D, 0)
 
 # --- Tanks with the steps up to the doors, stacks behind the cab, the bar he pulls himself up by
 for s in both():
-    tank(.62, 2.20, .80, .86, .30); steps_on(1.42, 1.82, 1.24, .92, (.615, 1.015), .22)
+    tank(.62, 1.86, .80, .86, .30); steps_on(1.42, 1.82, 1.24, .92, (.615, 1.015), .22)
     stack(1.20, 1.10, 1.14, 3.78, .075, 'chrome', (1.72, 2.72)); cyl((1.20, 1.19, 1.10), (1.20, 1.19, .42), .05, 'exhaust_steel', seg=10)
     for y in (1.52, 2.80): box(1.14, 1.36, y, y+.045, .98, 1.17, D, 0)
     cyl((1.405, 1.56, 1.28), (1.405, 2.56, 1.28), .015, 'chrome', seg=6); [cyl((1.405, y, 1.28), (1.405, y, 1.21), .013, 'chrome', seg=6) for y in (1.60, 2.52)]
@@ -48,7 +48,7 @@ box(4.60, 4.72, .98, 1.87, -.54, .54, 'chrome', .035); box(4.717, 4.728, 1.05, 1
 for i in range(9): y = 1.09+i*.080; prism([(4.727, y-.014), (4.745, y-.004), (4.745, y+.006), (4.727, y+.014)], -.47, .47, 'chrome', b=0)
 box(4.727, 4.750, 1.05, 1.79, -.014, .014, 'chrome', 0)
 with wall(4.722, 1.83, 0, 'x'): quad(-.09, .09, -.022, .022, .002, 'decal_red'); quad(-.07, .07, -.005, .005, .004, 'decal_white')
-n = 9; ro = .69
+n = 8; ro = .69
 for s in both():
     F = [(math.cos(math.radians(8 + 178*i/n)), math.sin(math.radians(8 + 178*i/n))) for i in range(n+1)]
     loft([[(FX+ro*c, R+ro*q, .72), (FX+ro*c, R+ro*q, 1.16), (FX+(ro-.015)*c, R+(ro-.015)*q, 1.215), (FX+(ro-.06)*c, R+(ro-.06)*q, 1.225), (FX+(ro-.055)*c, R+(ro-.055)*q, 1.19), (FX+(ro-.03)*c, R+(ro-.03)*q, 1.15), (FX+(ro-.03)*c, R+(ro-.03)*q, .72)] for c, q in F], P)
@@ -67,7 +67,7 @@ for s in both():
 b_ = lambda x, z: [(x-.05, .50, z), (x, .53, z), (x, .95, z), (x-.05, .98, z), (x-.16, .98, z), (x-.16, .50, z)]
 loft([b_(4.84, -1.235), b_(4.94, -1.20), b_(5.04, -1.00), b_(5.05, 0), b_(5.04, 1.00), b_(4.94, 1.20), b_(4.84, 1.235)], S)
 box(5.02, 5.075, .66, .92, -.30, .30, B, .010); [cyl((5.085, .70, z), (5.085, .88, z), .016, S, seg=8) for z in (-.15, .15)]; box(5.06, 5.10, .685, .70, -.18, .18, S, 0); box(5.06, 5.10, .88, .895, -.18, .18, S, 0)      # the front winch's rollers
-rail([(5.07, .79, 0), (5.105, .79, 0), (5.115, .73, .02), (5.105, .69, 0)], .013, S, .02)
+rail([(5.07, .79, 0), (5.095, .79, 0), (5.105, .73, .02), (5.095, .69, 0)], .013, S, .02)
 with wall(5.054, .58, 0, 'x'): box(-.155, .155, -.045, .045, -.012, .004, 'decal_white', 0); text('KELO 25', .055, 'decal_black', .0055)
 
 cab(K, visor=P); inside(K, .25, shift='lever', hoist=('boom', 2.04, 1.80, -.18)); door_side(K); door_node(K)
@@ -88,26 +88,26 @@ for nm, x in (('wheel_R1', A1), ('wheel_R2', A2)):
 # --- The recovery body: deck, headboard with the light bridge and the chains, lockers along both sides, over the wheels too
 box(REAR, FRONT, DECK-.065, DECK, -.75, .75, S, 0)
 for i in range(9): x = .20 - i*.52; box(x-.012, x+.012, DECK, DECK+.007, -.70, .70, S, 0)
-box(FRONT-.05, FRONT, DECK-.06, 2.34, -1.02, 1.02, W, .008)
+box(FRONT-.055, FRONT-.010, DECK-.055, 2.34, -1.02, 1.02, W, .008)
 for z in (-.75, 0, .75): prism([(z-.04, 1.24), (z+.04, 1.24), (z+.03, 2.30), (z-.03, 2.30)], FRONT-.075, FRONT-.045, W, 'x', 0)
-box(FRONT-.08, FRONT, 2.86, 2.94, -1.06, 1.06, D, .008)
+box(FRONT-.076, FRONT+.002, 2.864, 2.936, -1.00, 1.00, D, 0)
 for z in (-.56, -.32, .32, .56):      # chains on their hooks
     box(FRONT-.12, FRONT-.05, 2.125, 2.150, z-.045, z+.045, S, 0); L_ = .62 if abs(z) > .4 else .50
-    hose([(FRONT-.10, 2.145, z-.03), (FRONT-.10, 1.86, z-.055), (FRONT-.10, 2.145-L_, z), (FRONT-.10, 1.86, z+.055), (FRONT-.10, 2.145, z+.03)], .015, 'chain', 4, 2)
+    hose([(FRONT-.10, 2.145, z-.03), (FRONT-.10, 1.86, z-.055), (FRONT-.10, 2.145-L_, z), (FRONT-.10, 1.86, z+.055), (FRONT-.10, 2.145, z+.03)], .015, 'chain', 3, 2)
 for s in both():
-    box(FRONT-.08, FRONT, DECK-.06, 2.94, .98, 1.06, D, .008)
+    box(FRONT-.08, FRONT+.006, DECK-.05, 2.94, .98, 1.06, D, .008)
     with wall(FRONT-.07, 2.80, .62, '-x'): box(-.128, .128, -.073, .073, -.004, .07, B, 0); box(-.115, .115, -.060, .060, .066, .076, 'glow_white', 0); box(-.02, .02, .06, .10, .0, .03, D, 0)
     lathe([(.072, 0), (.066, .09), (.034, .125), (0, .128)], 'glow_amber', 'y', FRONT-.04, 2.935, .82, 10, cap=False)
-    prism([(FRONT, .66), (FRONT, TOP), (REAR, TOP), (REAR, 1.27), (-1.12, 1.27), (-1.12, .66)], .74, 1.21, W, b=.012)
+    prism([(FRONT, .66), (FRONT, TOP), (REAR, TOP), (REAR, 1.27), (-.42, 1.27), (-.42, .66)], .74, 1.21, W, b=.012)
     for i in range(2):      # the tall lockers ahead of the wheels, then the row over them
-        with wall(.15 - i*.82, 1.335, 1.208): door(.77, 1.23, W, hinge=1 if i else -1, b=0)
-    for i in range(5):
-        with wall(-1.41 - i*.602, 1.645, 1.208): door(.56, .61, W, hinge=0, b=0)
+        with wall(.315 - i*.485, 1.335, 1.208): door(.455, 1.23, W, hinge=1 if i else -1, b=0)
+    for i in range(6):
+        with wall(-.745 - i*.641, 1.645, 1.208): door(.60, .61, W, hinge=0, b=0)
     box(REAR+.02, FRONT-.02, 1.975, 2.14, 1.205, 1.219, P, 0)      # the red band with his name on it
     with wall(-1.86, 2.0575, 1.219): text('RECOVERY', .125, 'decal_white')
-    box(REAR, -1.12, 1.245, 1.285, 1.19, 1.235, 'rubber', 0)
-    for i in range(10): u = -1.30 - i*.30; quad(u-.11, u+.11, 1.297, 1.327, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
-    for i in range(5): u = .40 - i*.32; quad(u-.12, u+.12, .672, .702, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
+    box(REAR, -.42, 1.245, 1.285, 1.19, 1.235, 'rubber', 0)
+    for i in range(12): u = -.62 - i*.31; quad(u-.11, u+.11, 1.297, 1.327, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
+    for i in range(3): u = .40 - i*.32; quad(u-.12, u+.12, .672, .702, 1.2115, 'lamp_tape' if i % 2 else 'decal_white')
     box(REAR+.02, FRONT-.10, TOP-.004, TOP+.006, .78, 1.17, S, 0)
     box(-4.27, -4.20, .90, 1.27, .56, .62, D, 0); mudflap(-4.235, .80, .56, .20, .92); box(-4.28, -4.20, .90, .96, .44, 1.08, D, 0)
     # the tail: lamps, the cross tube with its stripes, the wheel-lift's levers on their valve box
@@ -120,8 +120,8 @@ for s in both():
     box(-4.56, -4.34, .84, 1.02, 1.08, 1.37, D, 0); box(-4.54, -4.36, 1.018, 1.030, 1.20, 1.36, S, 0)
     for x, m in ((-4.51, 'knob_red'), (-4.39, 'bit_black')): cyl((x, 1.03, 1.3), (x, 1.12, 1.3), .008, S, seg=6); ball(x, 1.13, 1.3, .021, m, 8, 1.1)
     # the wheel-lift's bracket under the tail
-    prism([(-4.72, .66), (-4.66, .60), (-4.32, .60), (-4.32, 1.14), (-4.52, 1.14), (-4.72, .88)], .182, .235, D, b=0); box(-4.46, -4.32, .86, 1.10, .22, .41, D, 0)
-box(-4.40, -4.32, .62, .74, -.20, .20, D, 0); cyl((-4.60, .75, -.262), (-4.60, .75, .262), .050, S, seg=12)
+    prism([(-4.645, .70), (-4.60, .60), (-4.32, .60), (-4.32, 1.14), (-4.50, 1.14), (-4.645, .84)], .182, .235, D, b=0); box(-4.46, -4.32, .86, 1.10, .22, .41, D, 0)
+box(-4.40, -4.32, .62, .74, -.20, .20, D, 0); cyl((-4.60, .75, -.262), (-4.60, .75, .262), .040, S, seg=8)
 
 # --- The mast the boom stands on, its lift rams' feet
 box(-1.80, -1.20, DECK-.01, 2.12, -.235, .235, P, .02); box(-2.05, -.95, DECK-.01, DECK+.035, -.44, .44, D, 0)
@@ -140,7 +140,7 @@ with on(boom):
         with wall(-1.10, -.01, .216): text('KELO 25 T', .13, 'decal_white')
         with wall(-2.52, 0, .216): stripes(.18, .30, 3)
         # a winch: drum with its rope, flanges, gearbox
-        cyl((-.45, .37, .05), (-.45, .37, .26), .119, S, seg=14)
+        cyl((-.45, .37, .05), (-.45, .37, .26), .119, S, seg=12)
         for z in (.045, .262): cyl((-.45, .37, z-.009), (-.45, .37, z+.009), .165, D, seg=12)
         cyl((-.45, .37, .27), (-.45, .37, .37), .10, D, seg=12); prism([(-.62, .20), (-.28, .20), (-.38, .42), (-.52, .42)], .285, .305, D, b=0)
     cyl((-1.35, -.18, -.475), (-1.35, -.18, .475), .034, S, seg=8); box(-.68, -.22, .200, .232, -.34, .34, D, .004); prism([(-.60, .22), (-.30, .22), (-.40, .42), (-.50, .42)], -.020, .020, D, b=0)
@@ -155,8 +155,8 @@ with on(ext):
     for z in (-.13, .13): lathe([(.0, -.024), (.130, -.024), (.119, -.006), (.119, .006), (.130, .024), (0, .024)], S, 'z', -.23, .13, z, 11, cap=False)
 lines = empty('lines', (-.35, .13, 0), parent=ext)
 with on(lines):
-    for z in (-.13, .13): cyl((0, 0, z), (0, -.80, z), .009, S, seg=5)
-hook = empty('hook', (-.35, -.67, 0), parent=ext)
+    for z in (-.13, .13): cyl((0, 0, z), (0, -.87, z), .009, S, seg=5)
+hook = empty('hook', (-.35, -.74, 0), parent=ext)
 with on(hook):
     for z in (-.13, .13):
         with same(steel='frame_dark'):
@@ -173,23 +173,25 @@ with on(lift):
         hose([(-.10, .06, .150), (-.45, .075, .172), (-.85, .065, .172), (-1.18, .06, .160)], .012, 'rubber', 4, 1)
 reach = empty('liftReach', (-.20, 0, 0), parent=lift)
 with on(reach):
-    box(-1.20, .28, -.080, .080, -.118, .118, S, .008); lathe([(.0, -.13), (.115, -.13), (.115, .13), (.05, .14), (0, .14)], D, 'y', -1.20, 0, 0, 12, cap=False)
-    box(-1.30, -1.10, -.095, .095, -1.10, 1.10, D, .012)
+    box(-1.20, .28, -.060, .095, -.118, .118, S, .008); lathe([(.0, -.06), (.115, -.06), (.115, .15), (.05, .16), (0, .16)], D, 'y', -1.20, 0, 0, 12, cap=False)
+    box(-1.30, -1.10, -.052, .125, -1.10, 1.10, D, .012)      # (nothing on the beam is lower than its forks: js/machinepark.js parkBody measures the truck by the boxes of its parts, stowed)
     for s in both():
-        box(-1.325, -1.075, -.108, .108, .66, .955, 'paint_amber', .010); prism([(-1.30, -.095), (-1.30, .0), (-1.62, .0), (-1.93, .064), (-1.93, .044), (-1.55, -.046)], .72, .895, 'paint_amber', b=0)      # (a dished wedge: flat on the ground when the arm is down, the tyre in its hollow 0.42 m up when it lifts)
+        box(-1.325, -1.075, -.060, .140, .66, .955, 'paint_amber', .010); prism([(-1.30, -.060), (-1.30, .0), (-1.62, .0), (-1.93, .064), (-1.93, .044), (-1.55, -.046)], .72, .895, 'paint_amber', b=0)      # (a dished wedge: flat on the ground when the arm is down, the tyre in its hollow 0.42 m up when it lifts)
        
         box(-1.96, -1.86, .048, .225, .655, .960, 'paint_amber', .012); prism([(-1.87, .045), (-1.70, .010), (-1.87, .17)], .79, .825, 'paint_amber', b=0)
         for x in (-1.40, -1.50, -1.60): box(x-.012, x+.012, -.004, .004, .74, .875, S, 0)
-        cyl((-1.20, .10, .81), (-1.20, .145, .81), .030, S, seg=8)
-        box(-1.27, -1.13, .09, .15, .42, .55, S, 0); cyl((-1.20, .125, .41), (-1.20, .125, .56), .030, 'belt', seg=8)      # the wheel strap on its ratchet
-        with wall(-1.302, 0, .38, '-x'): stripes(.40, .13, 5)
+        cyl((-1.20, .13, .81), (-1.20, .17, .81), .030, S, seg=8)
+        box(-1.27, -1.13, .12, .18, .42, .55, S, 0); cyl((-1.20, .155, .41), (-1.20, .155, .56), .030, 'belt', seg=8)      # the wheel strap on its ratchet
+        with wall(-1.302, .032, .38, '-x'): stripes(.40, .13, 5)
 
+# (just behind the front lockers: from -0.75 back to the tyres it is open down low, there the garage hall's rolling lift puts its forks in,
+# js/garagehall.js HALL_COLUMNS)
 # --- Outriggers: the beam slides out of its housing across the frame, the jack goes down to the ground
-box(-1.42, -1.18, .59, .85, -1.00, 1.00, D, .008)
+box(-.715, -.475, .59, .85, -1.00, 1.00, D, .008)
 for nm, s in (('L', -1), ('R', 1)):
-    o = empty('outrig_' + nm, (-1.30, .72, s*1.11))
+    o = empty('outrig_' + nm, (-.595, .72, s*1.11))
     with on(o), at(mirror=s < 0): box(-.085, .085, -.095, .095, -.95, .0, S, 0); box(-.10, .10, -.24, .44, -.085, .085, P, .012); box(-.112, .112, .40, .455, -.097, .097, D, .004); [quad(-.09, .09, v, v+.035, .0865, 'decal_white') for v in (.30, .20)]
     j = empty('jack_' + nm, (0, -.20, 0), parent=o)
-    with on(j): box(-.065, .065, -.14, .50, -.052, .052, S, 0); lathe([(0, -.18), (.15, -.18), (.15, -.155), (.07, -.125), (0, -.125)], D, 'y', seg=12, cap=False)
+    with on(j): box(-.065, .065, -.14, .50, -.052, .052, S, 0); lathe([(0, -.18), (.145, -.18), (.145, -.155), (.07, -.125), (0, -.125)], D, 'y', seg=12, cap=False)
 apart('steering wheel and dash', 'wheel', 'dash'); apart('steering wheel and seat', 'wheel', 'seat')
 finish('wrecker', share=True)

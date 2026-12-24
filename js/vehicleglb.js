@@ -277,11 +277,22 @@ function vglbApply(wrap, file, glbRoot) {
         if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
       });
       wrap.userData.glbModel = file;
+      if (wrap.userData.cabFile) vglbCabTakes(wrap);
       vglbRemeasure(wrap);
       if (typeof vehicleGrainWatch === 'function') vehicleGrainWatch(wrap);   // (js/vehiclesurfaces.js)
       return true;
     }
 
+// A cab drawn in code with his marks in it (cabDrawn), and a file with a whole cab of its own (cabFile, js/towtruck.js): the file's marks, wheel and levers
+// count from now on, also on the vehicle's mesh, which got the drawn ones when it was built (js/vehicles.js buildVehicleMesh). Else he drives with his
+// hands on a wheel that is not there, and js/cabs.js puts its own dash into the file's. Not while he climbs in or out: his way goes by the old marks
+function vglbCabTakes(wrap) {
+      delete wrap.userData.cabDrawn;
+      const m = wrap.parent; if (!m || !m.userData || m.userData.anchors !== wrap.userData.anchors) return;
+      if ((typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloCabBoarding === 'function' && keloCabBoarding())) { setTimeout(() => { if (wrap.parent === m) vglbCabTakes(wrap); }, 500); return; }
+      const { controls, anchorRot, anchorOn, glbModel } = wrap.userData; Object.assign(m.userData, { controls, anchorRot, anchorOn, glbModel });
+      delete m.userData.cabDrawn; delete m.userData.keloCab;
+    }
 // Driving, parking and hauling measure a vehicle's visible meshes once and keep the result (js/driving.js
 // drvSize, js/machinepark.js parkBody, js/trips.js tripCargoBox): measure again now its look has changed
 function vglbRemeasure(wrap) {

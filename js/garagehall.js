@@ -199,7 +199,10 @@ async function hallColumnsPush(ctx, wheels) {
         }
         n++; parts.rolled = wheels ? n / 4 : 1 - n / 4;
       }
-      await ctx.walk(start.x, start.z);
+      // (where he stood may be in the handle of a column that is at its wheel now: beside it then. He got through as long as the column still counted as
+      // the thing in his hands, 40 s, js/solid.js; a truck he had to walk round for longer, and he gave the whole job up there)
+      const s = Math.sign(start.x - HALL_LIFT_BAY.x) || 1, by = wheels && HALL_COLUMNS.some(([x, z]) => Math.sign(x) === s && Math.hypot(start.x - HALL_LIFT_BAY.x - x, start.z - z) < HALL_COLUMN_BAR + 0.6);
+      await ctx.walk(by ? HALL_LIFT_BAY.x + s * (Math.abs(HALL_COLUMNS[0][0]) + HALL_COLUMN_BAR + 0.6) : start.x, start.z);
       return indoorTrip.active;
     }
 // (a job he broke off: he is on his way out, from where each of them stands)

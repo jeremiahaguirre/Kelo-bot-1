@@ -60,6 +60,9 @@ describe('wrecker.glb: the recovery truck', () => {
     const low = async legs => { let y = 9, z = 0; const { root } = await pose({ legs }); corners(root, ['outrig_L', 'outrig_R'], (a, b, c) => { y = Math.min(y, b); z = Math.max(z, Math.abs(c)); }); return { y, z }; };
     const road = await low(0), out = await low(1); assert.ok(road.y > 0.3 && road.z < 1.3, JSON.stringify(road)); assert.ok(Math.abs(out.y) < 0.02 && out.z > 1.95, JSON.stringify(out));
   });
+  it('down low it is open just ahead of the back wheels, where the hall\'s rolling lift puts its forks in (js/garagehall.js HALL_COLUMNS)', () => {
+    let wide = 0; corners(read(FILE), ['body', 'outrig_L', 'outrig_R'], (x, y, z) => { if (x < -0.76 && x > -1.6 && y < 0.93) wide = Math.max(wide, Math.abs(z)); }); assert.ok(wide < 0.6, 'something stands ' + wide.toFixed(2) + ' m out there');
+  });
   it('its door swings clear of the grab bar, and its handle and pull are where his hand goes', () => {
     const { KELO } = { KELO: /wrecker: \{ hinge: \[[^\]]+\], len: [\d.]+, s: 'r', out: \[([^\]]+)\], in: \[([^\]]+)\], rail: \[([^\]]+)\]/.exec(require('node:fs').readFileSync(path.join(__dirname, '../js/cabdoors.js'), 'utf8')) }, [out, pull, rail] = KELO.slice(1).map(t => t.split(',').map(Number));
     const root = read(FILE); let handle = 9, bar = 9, ends = [9, -9]; corners(root, ['door'], (x, y, z, o, m) => { const d = Math.hypot(x - out[0], y - out[1], z - out[2]); if (m === 'chrome') handle = Math.min(handle, d); if (Math.abs(y - pull[1]) < 0.02 && Math.abs(z - pull[2]) < 0.02) ends = [Math.min(ends[0], x), Math.max(ends[1], x)]; });

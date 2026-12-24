@@ -52,6 +52,13 @@ describe('the oil change', () => {
     assert.ok(!r.half && r.r2, 'called away at the second: the others still count as in'); assert.equal(r.all.length, 4 + 2 + 2, 'gone on with, only the two that are not out yet');
     assert.ok(r.back && r.r3 === 0 && same(r.out, O), 'and all out again'); assert.ok(r.near > 0.4, 'he has room beside what stands there: ' + r.near); assert.ok(r.step < 0.09 && r.bar < 1e-6, JSON.stringify([r.step, r.bar])); assert.ok(Math.abs(r.home[0] + 8.5) < 1e-6);
   });
+  it('from a spot that a column has rolled over meanwhile he goes back beside its handle, not into it', async () => {
+    const r = JSON.parse(await run(`(async () => { const L = HALL_LIFT_BAY.x, was = [oilRoll, indoorTrip.active, indoorTrip.pos], G = wnBuilt.hall.position, out = [];
+      indoorTrip.active = true; oilRoll = async (c, R, P) => { P.forEach(p => oilPut(R, p)); return true; };
+      try { for (const x of [-3.1, 3.1, -4.5]) { hallColumnsRoll(0); indoorTrip.pos = { x: G.x + L + x, y: 0, z: G.z + 3.6 }; const walks = []; await hallColumnsPush({ site: { group: wnBuilt.hall }, walk: async (a, b) => { walks.push([a - L, b]); } }, true); out.push(walks[walks.length - 1]); } return JSON.stringify(out); }
+      finally { [oilRoll, indoorTrip.active, indoorTrip.pos] = was; hallColumnsRoll(0); } })()`)), C = J('HALL_COLUMNS'), bar = J('HALL_COLUMN_BAR');
+    r.forEach(([x, z], i) => { assert.ok(Math.abs(x) > Math.abs(C[0][0]) + bar + 0.4, 'he ends ' + x + ' from the lane'); assert.equal(Math.sign(x), [-1, 1, -1][i]); assert.ok(Math.abs(z - 3.6) < 1e-6); });
+  });
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {
     const r = J(`(() => { const K = oilKit, P = K.pan, box = o => { o.updateWorldMatrix(true, true); return new THREE.Box3().setFromObject(o, true); }, q = b => [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z];
       oilPut(P, { x: 0, z: 0, h: -Math.PI / 2 }); const o = { pan: q(box(K.M.pan)), fl: wnBuilt.hall.position.y + HALL_FLOOR_Y, on: {} };

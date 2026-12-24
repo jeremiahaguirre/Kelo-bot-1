@@ -43,15 +43,13 @@ if (typeof parkingSlotsFor === 'function') {
 // (the tiller between the baler and the orchard sprayer: at 7.6 it stood in the mouth of the lane beside the machine shed, whoever came out of it was held
 // by it and gave a turn up, and no way back into the lane was found, BUG-490)
 // (the tedder and the rake, 5.2 and 6.6 m wide, in the front yard by the field road: from behind the machine shed the ways out are 4.5 m wide)
-const FARM2_IMPL_ROW = { tiller: 46.8, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 11, tedder: 39.2, rake: 46.4, baler: 43.2, airblast: 50.4, balewagon: 54, mixer: 37 };
+const FARM2_IMPL_ROW = { tiller: 46.8, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 11, tedder: 39.2, rake: 45.9, baler: 43.2, airblast: 50.4, balewagon: 27, mixer: 37 };
 // (the compact tractor's tools and the mower nearer the machine shed: 6 m before the packing shed's wall there was no lining up square
 // to them, he set the tiller down crosswise and it jumped round 4 u (BUG-380); nearer still and the sprayer stands in the shed's wall)
 // (and the hay tools as near to it as each is deep: before the hay shed there was no way back with the tedder on, it jumped 5.8 u into its place, BUG-420)
-const FARM2_IMPL_DM = { tiller: 75.5, planter: 75.5, cultivator: 75.5, digger: 75.5, airblast: 76, mower: 41.2, tedder: 22, rake: 22, baler: 75.5, squarebaler: 41.2, balewagon: 94.2, mixer: 75.5 };   // (they stood so close together once that the tractor could not stand square before any of them)
-// (the square baler, the longest behind the big one, opposite the gap between the packing shed and the hay shed: in the 7 m before the bins he found no way back
-// with it and it jumped 5 u into its place. The hay wagon, longer still, on the strip behind the grain bins: he draws it in there from the field road, nose west.
-// The feed mixer in the front yard, drawn in from the lane as the grain cart is, beside the way between the farmhouse and the milk house, not in it:
-// the big tractor went round by the ditch then and stuck there. Before the bins he drove through it to hitch it)
+const FARM2_IMPL_DM = { tiller: 75.5, planter: 75.5, cultivator: 75.5, digger: 75.5, airblast: 76, mower: 41.2, tedder: 22, rake: 22.5, baler: 75.5, squarebaler: 41.2, balewagon: 41.2, mixer: 77 };   // (they stood so close together once that the tractor could not stand square before any of them)
+// (the mower, the square baler and the hay wagon, the longest, in the row before the machine shed, 14 m before them to turn in; the feed mixer behind it.
+// All of these places were looked for with the way out and the way back in of each tool as tractor and tool are drawn, 2026-12-24)
 function farm2ImplSpot(key) {
       if (key === 'rollermill') { const w = farmBuildingRect('workshop'); return { x: w.x - 1.5 * FARM_U * (farmSite().id === 'west' ? -1 : 1), z: w.z - 2 * FARM_U, rot: 0 }; }
       const keys = Object.keys(FARM_IMPLEMENTS).filter(k => FARM_IMPLEMENTS[k].stage2 && k !== 'rollermill'), i = Math.max(0, keys.indexOf(key));

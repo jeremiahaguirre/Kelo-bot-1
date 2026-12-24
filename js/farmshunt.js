@@ -4,6 +4,13 @@
 // ends before the farm): short arcs ahead and back at full lock left, straight or full lock right, each looked at with farmPathClear (js/farm.js, the raised
 // tool too; `clear`: another look, outside the farm), and from every few places the one curve (drvLineUpPath) that may finish it. A slice a frame; the machine stands still meanwhile.
 const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
+// He stands before a way is looked for: found from where he was as the search began, the first step set him back there, 1.1 u, as he had rolled on
+async function farmStandStill() {
+      const id = state.riding, on = () => typeof keloMotion !== 'undefined' && keloMotion && keloMotion.speed > 0.05;
+      let still = 0, was = { ...state.botPos };   // (his speed keeps its last number once he stands)
+      for (let i = 0; i < 300 && on() && still < 3 && state.riding === id && !manState.traj; i++) { still = Math.hypot(state.botPos.x - was.x, state.botPos.z - was.z) < 0.003 ? still + 1 : 0; was = { ...state.botPos }; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); }
+      return state.riding === id;
+    }
 // The poses of one move from p: way 1 ahead or -1 back, lock -1, 0 or 1
 function farmShuntMove(p, way, lock, R, L) {
       const n = Math.max(1, Math.ceil(L / 0.35)), flip = way < 0 ? Math.PI : 0, a0 = p.h + flip, out = [];
@@ -16,6 +23,7 @@ function farmShuntMove(p, way, lock, R, L) {
     }
 // From where he stands to `goal` with heading h1: `how` 'back' (and backs the last bit), or 'nose' (the last bit ahead). The poses for farmFollow, or false
 async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) {
+      if (!(await farmStandStill())) return false;
       const K = FARM_SHUNT, R = me.turnR, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, side = how === 'nose' ? -1 : 1, id = state.riding, trail = typeof farmImplState !== 'undefined' && farmImplState.trail;   // (with the sprayer on its drawbar: .l its heading, js/farm.js farmPathClear)
       if (typeof vsLookAt === 'function') vsLookAt([p, goal], 14);
       // (where he stands already nearer to something than a way is planned: off from there he goes by what is drawn, no deeper into it than he is)
@@ -61,7 +69,7 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 // tools, up to 3 m deep (2026-12-24). Here the way is looked for with tractor and tool as they are (farmPathClear), led by the distance to the place over
 // the farm's squares, round what stands there (farmGuide), and driven as planned, on open stretches at the pace of any drive
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
-const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 24000, ms: 8, tryEvery: 4, reach: 22, straight: 5.5, curve: 2.6, rev: 0.9, brake: 1.2 };
+const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 12000, ms: 8, tryEvery: 4, reach: 22, straight: 5.5, curve: 2.6, rev: 0.9, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // How far it is from each square of the farm to `to`, round what stands there: { W, far: a square's distance }. A slice a frame
 async function farmGuide(from, to) {
@@ -104,6 +112,7 @@ function farmRoutePace(T, last) {
     }
 // The way from where he is to `to` (within `near`), or out of the yard towards it: poses for farmFollow, .out when it ends in the open. False: none
 async function farmToolRoute(me, to, near) {
+      if (!(await farmStandStill())) return false;
       const K = FARM_ROUTE, R = me.turnR, id = state.riding, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY || 0 }, leave = !farmInYard(to);
       if (typeof vsLookAt === 'function') vsLookAt([p, to], 14);
       const W = await farmGuide(p, to); if (!W || state.riding !== id) return false;
@@ -132,8 +141,16 @@ async function farmToolRoute(me, to, near) {
       }
       farmToolRoute.why = { seen, tight }; return false;
     }
+// Is the orchard sprayer's tractor (or a place) in the orchard?
+function farmAmongTrees(id, p = state.botPos) { const h = state.farm.hitch, q = farmLocalOf(p.x, p.z), O = FARM2_LAYOUT.orchard; return Boolean(h && h.vid === id && h.impl === FARM_TRAIL.impl && q.dm > O.d0 - 2 && q.dm < O.d1 + 2 && q.xm > 4 && q.xm < O.x1 + 4); }
 // Before a drive: with a tool on, that begins or ends in the yard. 'there' when it is there, else the drive goes on from where he is then
 async function farmToolDrive(v, target, near = 0) {
+      // (the orchard sprayer among the trees follows on its drawbar: out to the end of the rows with it so, and on from there)
+      if (state.farm.hitch && state.farm.hitch.vid === v.id && farmAmongTrees(v.id) && !manState.traj && !farmImplState.strip && !farmImplState.trail && !farmAmongTrees(v.id, target)) {
+        const at = farmLocalOf(state.botPos.x, state.botPos.z), O = FARM_ORCHARD, end = at.xm < (O.west + O.east) / 2 ? 0 : 1; farmImplState.trail = true;
+        try { for (const dm of O.from.slice(0, 2)) if (await farmDrive(v, farmWorld(O.head[end], dm), 1, 90000, 2)) break; } finally { farmImplState.trail = false; }
+        if (state.riding !== v.id) return false;
+      }
       const me = typeof drvRiding === 'function' && drvRiding(), to = { x: target.x, z: target.z }, d = () => Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z);
       if (!me || !me.v || manState.traj || farmImplState.strip || farmImplState.trail || !farmToolOn(v.id) || !farmInSite(state.botPos.x, state.botPos.z) || !farmInSite(to.x, to.z) || d() < Math.max(3, near)) return false;
       if (!farmInYard(state.botPos)) {

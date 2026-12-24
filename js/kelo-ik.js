@@ -787,7 +787,7 @@ function keloApplyReach(t, dt, ctx) {
       // work a little beyond them (a push stick at the end of a rip): he leans in from the hips, eased, as a driver or
       // a woodworker does, instead of his hands stopping short of them
       let leanWant = 0;
-      if (mode === 'ride' || (mode === 'world' && keloReach.held)) {
+      if ((mode === 'ride' && !(rideTg && rideTg.upright)) || (mode === 'world' && keloReach.held)) {   // (upright: going in by a cab's steps with the door in his hand, js/cabdoors.js: leaning for the wheel from there put his chest in it)
         const sh = keloLeftArm.position, shY = Math.max(0.3, sh.y);
         for (const [W, p, arm] of [[K.reachWL, K.hasReachL ? K.reachPosL : null, keloLeftArm], [K.reachWR, K.hasReachR ? K.reachPosR : null, keloRightArm]]) {
           if (W < 0.002 || !p) continue;

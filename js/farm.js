@@ -136,6 +136,7 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
 // (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
 // and he is sent again a couple of times before the step gives up)
+const FARM_NOSE_NEAR = 3;
 async function farmGo(target, ms = 240000, within = 0) {   // (within: only a place on the way, so near is there)
       const goal = { x: target.x, z: target.z };
       state.targetPos = { ...goal };
@@ -149,6 +150,10 @@ async function farmGo(target, ms = 240000, within = 0) {   // (within: only a pl
         const strip = farmImplState.strip;
         if (strip && (state.riding !== strip.vehicle || Math.abs(state.botPos.z - strip.end.z) > 1)) return false;
         if (Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < near) return true;
+        // (its nose at the place, and something stands on that: there, as any drive has it, js/vehicles.js driveVehicleRun. Sent off again and again the grain
+        // truck stood a unit off the buyer's place by the road, and the haul came to nothing, BUG-553)
+        const nose = state.riding && !(farmToolOn(state.riding) || strip) && typeof drvState !== 'undefined' && drvState.nearEnough;
+        if (nose && nose.id === state.riding && nose.at >= t0 && Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < FARM_NOSE_NEAR) return true;
         if (Math.hypot(state.targetPos.x - goal.x, state.targetPos.z - goal.z) > 0.05) {
           if (++resent > 2) return false;
           state.targetPos = { ...goal };

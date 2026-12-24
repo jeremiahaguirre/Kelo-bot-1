@@ -1024,7 +1024,7 @@ function keloCabClimbFeet(dir, C) {
       while (i < ks.length - 2 && u > ks[i + 1]) i++;
       const k = Math.max(0, Math.min(1, (u - ks[i]) / Math.max(1e-6, ks[i + 1] - ks[i])));
       // the leading foot takes turns: the driver's left (R) first going up
-      const lead = (i % 2 === 0) === (dir === 'in') ? 'R' : 'L';
+      const lead = (i % 2 === 0) === (dir === 'in' && !(typeof keloDoorSideways === 'function' && keloDoorSideways())) ? 'R' : 'L';   // (in by a door he goes in facing forward: the foot by the seat first, js/cabdoors.js)
       // (a foot going over a saddle takes the whole stretch: up, across, down)
       const crossing = X && ['L', 'R'].some(sd => keloCabCrosses(st[sd][i], st[sd][Math.min(n, i + 1)], X));
       for (const side of ['L', 'R']) {
@@ -1034,7 +1034,7 @@ function keloCabClimbFeet(dir, C) {
         // (the leading foot over the first half of the stretch, more of it for a long one: the combine's first tread,
         // well up and out from where he stands, took a foot 17 cm a frame over half; the other foot over the second half)
         const w = Math.min(0.85, Math.max(0.5, a.distanceTo(b) / (1.2 * 1.6)));
-        const kk = crossing || rim ? smoothstep(k) : side === lead ? smoothstep(k / w) : smoothstep((k - 0.5) / 0.5);
+        const kk = crossing || rim ? smoothstep(k) : side === lead ? smoothstep(k / w) : typeof keloDoorSideways === 'function' && dir === 'in' && keloDoorSideways() ? smoothstep((k - 0.3) / 0.45) : smoothstep((k - 0.5) / 0.5);
         const out = _kcbClimb[side].copy(a).lerp(b, kk);
         // (up first and then in over the edge, out over it and then down: straight across, the foot and the shin over it went through the sill and the floor)
         if (cab && !crossing && Math.abs(b.y - a.y) > 0.05) { const m = KELO_STEP_SWING, soon = smoothstep(kk / m), late = smoothstep((kk - 1 + m) / m), up = b.y > a.y, h = up ? late : soon; out.x = a.x + (b.x - a.x) * h; out.z = a.z + (b.z - a.z) * h; out.y = a.y + (b.y - a.y) * (up ? soon : late); }

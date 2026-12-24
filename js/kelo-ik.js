@@ -78,7 +78,7 @@ function keloReachTargets() {
         const p = keloReach.fn();
         if (!p) return null;
         const ok = q => q && Number.isFinite(q.x) && Number.isFinite(q.y) && Number.isFinite(q.z) ? q : null;
-        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); return l || r ? keloReachSides(l, r) : null; }
+        if (p.l !== undefined || p.r !== undefined) { const l = ok(p.l), r = ok(p.r); if (p.sure) return { l, r, sure: p.sure }; return l || r ? keloReachSides(l, r) : null; }
         return ok(p) ? { both: p } : null;
       } catch (e) { return null; }
     }
@@ -744,10 +744,10 @@ function keloApplyReach(t, dt, ctx) {
       if (rawL && Number.isFinite(rawL.x)) {
         _ikReachL.copy(rawL); K.holdL = false;
         if (!K.hasReachL) { K.reachPosL.copy(_ikReachL); K.hasReachL = true; }
-        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
+        else if (ride) keloIkEaseOwn(K, 'L', _ikReachL, gm, gmi, rideTg && rideTg.sure === 'l' ? 1 : 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.ol);
         else if (mode === 'world' && keloReach.held && K.reachWL > 0.98) K.reachPosL.copy(_ikReachL);
         else if (mode === 'handoff' && !state.isWalking) keloIkHandTo(K.reachPosL, _ikReachL, posRate, dt);
-        else if (mode !== 'world' || timed) K.reachPosL.lerp(_ikReachL, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
+        else if (mode !== 'world' || timed) K.reachPosL.lerp(_ikReachL, worldTg && worldTg.sure === 'l' ? 1 : 1 - Math.exp(-posRate * dt));   // (sure: on a door he turns, js/cabdoors.js; timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('L', K.reachPosL, _ikReachL, posRate, dt); folL = true; }
         if (!ride) K.rideOwnL = false;
       } else if (K.hasReachL) {
@@ -758,10 +758,10 @@ function keloApplyReach(t, dt, ctx) {
       if (rawR && Number.isFinite(rawR.x)) {
         _ikReachR.copy(rawR); K.holdR = false;
         if (!K.hasReachR) { K.reachPosR.copy(_ikReachR); K.hasReachR = true; }
-        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
+        else if (ride) keloIkEaseOwn(K, 'R', _ikReachR, gm, gmi, rideTg && rideTg.sure === 'r' ? 1 : 1 - Math.exp(-posRate * dt), dt, rideTg && rideTg.or);
         else if (mode === 'world' && keloReach.held && K.reachWR > 0.98) K.reachPosR.copy(_ikReachR);
         else if (mode === 'handoff' && !state.isWalking) keloIkHandTo(K.reachPosR, _ikReachR, posRate, dt);
-        else if (mode !== 'world' || timed) K.reachPosR.lerp(_ikReachR, 1 - Math.exp(-posRate * dt));   // (timed by their clips; js/longtools.js carries a long tool's grips with him)
+        else if (mode !== 'world' || timed) K.reachPosR.lerp(_ikReachR, worldTg && worldTg.sure === 'r' ? 1 : 1 - Math.exp(-posRate * dt));   // (sure: on a door he turns, js/cabdoors.js; timed by their clips; js/longtools.js carries a long tool's grips with him)
         else { keloIkFollow('R', K.reachPosR, _ikReachR, posRate, dt); folR = true; }
         if (!ride) K.rideOwnR = false;
       } else if (K.hasReachR) {

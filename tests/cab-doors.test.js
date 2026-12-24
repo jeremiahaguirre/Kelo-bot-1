@@ -1,0 +1,31 @@
+'use strict';
+// Cab doors by his hand (js/cabdoors.js): a door he can work turns only while his palm is on its handle or its pull, the handle is within
+// reach of a man on the ground, and he stands clear of its sweep all the way round.
+const { describe, it } = require('node:test'), assert = require('node:assert'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), THREE = require('three');
+const src = fs.readFileSync(path.join(__dirname, '../js/cabdoors.js'), 'utf8'), U = 1.6;
+function world() {
+  const log = [], obj = () => { const o = new THREE.Object3D(); o.updateMatrixWorld(true); return o; }, D = new THREE.Object3D(), m = new THREE.Object3D(); m.add(D); D.position.set(0.98 * U, 0, -0.8 * U); m.userData = { door: D, doorHinge: 'front' }; m.updateMatrixWorld(true);
+  const ctx = vm.createContext({ THREE, Math, Map, Object, Boolean, String, KELO_PALM: 0.06, keloCabOf: () => ({ model: { userData: { glbModel: 'x/pickup.glb' } }, steps: [] }), boardNote: w => log.push(w), state: {}, vehClimb: null,
+    keloLeftHand: obj(), keloRightHand: obj(), keloLeftElbow: obj(), keloRightElbow: obj() });
+  vm.runInContext(src.slice(0, src.indexOf("if (typeof updateVehicles === 'function'")) + ';globalThis.X = { KELO_DOORS, KELO_DOOR, keloDoorPoint, keloDoorTurn, keloDoorAt, keloDoorWayAt, boardHandles };', ctx);
+  const put = p => { const h = ctx.keloRightHand, e = ctx.keloRightElbow; e.position.copy(p).add(new THREE.Vector3(0, 0.38, 0)); h.position.copy(p).add(new THREE.Vector3(0, 0.06, 0)); h.updateMatrixWorld(true); e.updateMatrixWorld(true); };
+  return { ctx, X: ctx.X, m, D, log, put, S: { m, D, K: ctx.X.KELO_DOORS.pickup, s: 'r', v: {} } };
+}
+describe('cab doors by his hand', () => {
+  it('no hand on it: the door stays where it is; with his palm on the handle it turns, and stops when he lets go', () => {
+    const { X, D, put, S } = world(), K = S.K, at = new THREE.Vector3();
+    put(new THREE.Vector3(0, 5, 0)); for (let i = 0; i < 30; i++) X.keloDoorTurn(S, K.out, K.open, 1 / 30); assert.strictEqual(D.rotation.y, 0); S.off = 0;
+    for (let i = 0; i < 15; i++) { put(X.keloDoorPoint(S.m, K, K.out, X.keloDoorAt(S), at)); X.keloDoorTurn(S, K.out, K.open, 1 / 30); }
+    const a = X.keloDoorAt(S); assert.ok(a > 0.4, 'turned ' + a); assert.ok(D.rotation.y < 0, 'a front hinged door opens outward');
+    put(new THREE.Vector3(0, 5, 0)); X.keloDoorTurn(S, K.out, K.open, 1 / 30); assert.strictEqual(X.keloDoorAt(S), a);
+  });
+  it('the marks go round with the door', () => {
+    const { X, D, m, S } = world(); D.rotation.y = -0.8; const [out] = X.boardHandles(m), want = D.localToWorld(new THREE.Vector3((S.K.out[0] - 0.98) * U, S.K.out[1] * U, (S.K.out[2] + 0.8) * U)); assert.ok(out.distanceTo(want) < 1e-6);
+  });
+  it('every door: the handle in his reach from the ground (1.4 m), he clear of the door all the way round', () => {
+    const { X } = world();
+    for (const [n, K] of Object.entries(X.KELO_DOORS)) { assert.ok(K.out[1] <= 1.4, n + ' handle ' + K.out[1]); const s = K.hinge[0] > K.out[0] ? -1 : 1;
+      for (let a = 0; a <= K.open; a += 0.05) { const [x, z] = X.keloDoorWayAt(K, a), ex = K.hinge[0] + s * K.len * Math.cos(a), ez = K.hinge[1] - K.len * Math.sin(a), t = Math.max(0, Math.min(1, ((x - K.hinge[0]) * (ex - K.hinge[0]) + (z - K.hinge[1]) * (ez - K.hinge[1])) / K.len ** 2)), d = Math.hypot(x - K.hinge[0] - t * (ex - K.hinge[0]), z - K.hinge[1] - t * (ez - K.hinge[1]));
+        assert.ok(d > 0.22, n + ' at ' + a.toFixed(2) + ' rad: ' + d.toFixed(2) + ' m'); } }
+  });
+});

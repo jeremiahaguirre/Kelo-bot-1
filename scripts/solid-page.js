@@ -294,7 +294,7 @@
     });
     return best;
   };
-  S.cabStart = v => { S.cab = { v, id: v.id, t: 0, any: { in: 0, seat: 0, out: 0 }, T: new Map(), out: false, sat: false, door: { ms: 0, free: 0, was: null } }; };
+  S.cabStart = v => { S.cab = { v, id: v.id, t: 0, any: { in: 0, seat: 0, out: 0 }, past: { in: [0, 0], seat: [0, 0], out: [0, 0] }, T: new Map(), out: false, sat: false, door: { ms: 0, free: 0, was: null } }; };
   S.cabHolds = m => {   // where a palm may be on something: the marks of grips and handles, along the bars
     const C = typeof keloCabOf === 'function' ? keloCabOf(m) : null, H = [], w = o => o.getWorldPosition(V()); if (!C) return H;
     for (const o of [C.hand.l, C.hand.r, C.grab]) if (o) H.push(w(o)); for (const b of [C.bar, C.bar2]) if (b) for (let i = 0; i <= 12; i++) H.push(w(b[0]).lerp(w(b[1]), i / 12)); if (typeof boardHandles === 'function') H.push(...boardHandles(m)); return H;
@@ -305,19 +305,19 @@
     const K = S.cab, m = vehicleMeshes[K.id]; if (!m) return; if (S.frames % 6 === 0 || !K.own) K.own = cabOwn(m);
     const climb = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === K.id ? vehClimb : null, ph = climb ? climb.dir : state.riding === K.id ? 'seat' : K.sat ? 'out' : 'in'; if (state.riding === K.id) K.sat = true; if (ph === 'seat' && K.any.out) K.any.again = 1;
     const near = Math.hypot(keloGroup.position.x - m.position.x, keloGroup.position.z - m.position.z) < 10;   // (something else he brushes is counted once he is by the vehicle)
-    const R = seatRoom(m), H = S.cabHolds(m), body = S.cabBody(), here = new Set(); let any = false; K.t += ms;
+    const R = seatRoom(m), H = S.cabHolds(m), body = S.cabBody(), here = new Set(); let any = false, deepest = 0; K.t += ms;
     for (const it of [...K.own, ...items.filter(q => !under2(q.o, m))]) {
       if (!S.shown(it.o) || under2(it.o, keloGroup) || (typeof carriedObject !== 'undefined' && carriedObject && under2(it.o, carriedObject))) continue; const own = under2(it.o, m);
       for (const [n, a, b, r] of body) { if (!own && (!near || /sole|shin/.test(n))) continue;   // (the ground's plants round his feet)
-        const h = S.cabTouch(it, n, a, b, r, R, own ? H : []); if (!h) continue; any = true;
+        const h = S.cabTouch(it, n, a, b, r, R, own ? H : []); if (!h) continue; any = true; deepest = Math.max(deepest, h.deep);
         const key = ph + ' ' + n + ' ' + (own ? '' : 'OTHER ') + (it.o.name || (it.o.parent && it.o.parent.name) || it.name || it.geo.type); let e = K.T.get(key); if (!e) K.T.set(key, e = { ms: 0, run: 0, long: 0, deep: 0, at: null, u: 0 }); if (here.has(key)) { if (h.deep <= e.deep) continue; } else { here.add(key); e.ms += ms; e.run = e.lastF >= S.frames - 1 ? e.run + ms : ms; e.lastF = S.frames; e.long = Math.max(e.long, e.run); }
         if (h.deep > e.deep) { e.deep = h.deep; e.ok = h.ok; const c = keloCabOf(m), l = (c ? c.wrap : m).worldToLocal(h.at.clone()); e.at = [l.x / U, l.y / U, l.z / U].map(x => +x.toFixed(2)); e.u = +(typeof keloCab !== 'undefined' && ph === 'out' && keloCab.out ? keloCab.out.u || 0 : c && c.climbU || 0).toFixed(2); } }
     }
-    if (any) K.any[ph] += ms;
+    if (any) K.any[ph] += ms; [0.035, 0.09].forEach((d, i) => { if (deepest > d * U) K.past[ph][i] += ms; });   // (past: ms with any touch deeper than 3.5 cm, than 9 cm)
     // a door that moves with no palm on it
-    const D = m.userData.door; if (D) { const y = D.rotation.y; if (K.door.was !== null && Math.abs(y - K.door.was) > 1e-4) { K.door.ms += ms; const hs = typeof boardHandles === 'function' ? boardHandles(m) : [], palms = body.filter(q => q[0].startsWith('hand')).map(q => q[2]); if (!hs.some(h => palms.some(p => p.distanceTo(h) < 0.1 * U))) K.door.free += ms; } K.door.was = y; }
+    const D = m.userData.door; if (D) { const y = D.rotation.y; if (K.door.was !== null && Math.abs(y - K.door.was) > 1e-4) { K.door.ms += ms; const hs = typeof boardHandles === 'function' ? boardHandles(m) : [], palms = body.filter(q => q[0].startsWith('hand')).map(q => q[2]); const off = Math.min(9, ...hs.flatMap(h => palms.map(p => p.distanceTo(h) / U))); if (off >= 0.05) { K.door.free += ms; (K.door.when = K.door.when || []).push(ph + ' ' + Math.abs(y).toFixed(2) + ' rad, palm ' + Math.round(off * 100) + ' cm'); } } K.door.was = y; }
   };
-  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
+  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 3 === 0).slice(0, 30), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
   // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
   S.arms = { walking: 0, ms: 0, things: new Map() };
   const A1 = V(), A2 = V();

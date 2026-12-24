@@ -69,7 +69,7 @@ function boardFrame(now) {
       const t = state.targetPos, p = state.botPos, near = !state.riding && state.isWalking && typeof boardingSpot === 'function' && Boolean(t) && Math.hypot(t.x - p.x, t.z - p.z) < 2.5;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id], door = m && m.userData.door;
-        if (!door) continue;
+        if (!door || (typeof keloDoorByHand === 'function' && keloDoorByHand(v, m))) continue;   // (by his hand: js/cabdoors.js)
         // walking up to its door to get in: open it when he is a step away
         let want = false, coming = false;
         const D = boardDoors.get(v.id);

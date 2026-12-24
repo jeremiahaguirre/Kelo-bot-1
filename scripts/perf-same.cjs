@@ -1,7 +1,7 @@
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,seat1,seat2,seat3,seat4] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,barnyard,barnside,barnin,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,seat1,seat2,seat3,seat4] [frames=300] [copies=3]      (LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
@@ -13,6 +13,7 @@ async function open(site, first) {
   await page.addInitScript(glCounts, { nodraw: true }); await page.addInitScript(CLOCK, 7);
   await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); localStorage.setItem('kelo1_perf_level', 'high'); } catch (e) {} }, LEVEL);
   if (first) await page.addInitScript(first);
+  if (process.env.SAVE) await page.addInitScript(s => { for (const k in s) if (k !== 'kelo-graphics') localStorage.setItem(k, s[k]); }, JSON.parse(require('fs').readFileSync(process.env.SAVE)));   // (SAVE=<a game's localStorage as json>: played on from there)
   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
   await page.evaluate(async () => {
     const C = window.__clock; window.alert = () => {}; decideNextAction = async () => {}; getStuckInSnow = () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; noticeNewPlaces = async () => false; tryActivity = async () => false;
@@ -49,6 +50,15 @@ async function begin(page, area) {
       return P.length + ' vehicles, waiting ' + vglbPending.length + ', in the picture ' + P.filter(q => Math.hypot(q.x - c.x, q.z - c.z) < 20).length;
     }, (process.env.HIS || 'A pickup truck;A dump truck;A combine harvester;A row-crop tractor;An excavator;A grain truck;A soil compactor;A concrete mixer truck;A snowmobile;A helicopter').split(';'));
   }
+  // (the farm of a SAVE, built, twelve cattle: barnyard: he walks to and fro before the big barn's south wall, its doors shut; barnin: he and the camera in it)
+  if (/^barn(yard|side|in)$/.test(area)) return page.evaluate(async area => {
+    const F = farmState(), X = farm2State(), b = farmBuildingRect('barn'), U = FARM_U, at = (x, z, h) => { const q = { x: b.x + x * U, z: b.z + z * U }; return [q.x, getAnalyticalGroundHeight(q.x, q.z) + h * U, q.z]; };
+    if (!window.__farmBuilt) { window.__farmBuilt = true; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; X.hay.round = 12; X.hay.square = 60; X.herd = []; for (let i = 0; i < 12; i++) X.herd.push(farm2NewAnimal(i % 2 ? 'beef' : 'dairy')); X.herdOut = false; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; }
+    const V = { barnyard: [at(12, 34, 4), at(0, 12, 2)], barnside: [at(24, 12, 2.5), at(4, 0, 2)], barnin: [at(0, 13, 1.7), at(0, -10, 1.5)] }[area], E = { barnyard: [at(-14, 22, 0), at(10, 22, 0)], barnside: [at(12, 22, 0), at(12, 19, 0)], barnin: [at(0, 9, 0), at(0, -9, 0)] }[area].map(q => ({ x: q[0], z: q[2] }));
+    controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
+    let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area;
+  }, area);
   // (he stands in his house by the bed, the camera in the room; or out in the north yard or on the farm, the camera over it)
   if (/^(house|northyard|farm)$/.test(area)) { if (area !== 'house') await holdArea(page, area); return page.evaluate(area => { const L = area === 'house' ? TOWN_LOCATIONS.bed : area === 'farm' ? { x: SITE.farmSites[0].minX, z: SITE.farmSites[0].minZ } : { x: (SITE.northYard.minX + SITE.northYard.maxX) / 2, z: SITE.northYard.maxZ };
     const h1 = window.__hold1; window.__hold1 = () => { h1(); state.isBusy = true; state.botPos = { x: L.x, z: L.z }; state.targetPos = { ...state.botPos }; };
@@ -66,6 +76,16 @@ async function begin(page, area) {
     const a = G.localToWorld(new THREE.Vector3(...E[0])), b = G.localToWorld(new THREE.Vector3(...E[1]));
     exploreCameraUpdate = () => { camera.position.copy(a); controls.target.copy(b); camera.lookAt(b); return true; };
     return area + ' at ' + at.map(v => v.toFixed(1));
+  }, area);
+  // (the farmhouse of a SAVE: houseyard: he walks to and fro in the yard before it, its door shut; housefield: the same from the field with the whole yard behind; a room's name: he and the camera in that room)
+  if (/^(house(yard|field)|kitchen|mudroom|living|bathroom|desk|bedroom)$/.test(area)) return page.evaluate(async area => {
+    const F = farmState(), X = farm2State(), b = farmBuildingRect('farmhouse'), U = FARM_U, f = farmInFlip('farmhouse'), at = (x, z, h) => { const q = { x: b.x + f * x * U, z: b.z + f * z * U }; return [q.x, getAnalyticalGroundHeight(b.x, b.z) + h * U, q.z]; };
+    if (!window.__farmBuilt) { window.__farmBuilt = true; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; }
+    const V = { houseyard: [at(7, 19, 2.4), at(0, 0, 1.8)], housefield: [at(30, 40, 3), at(0, 0, 2)], kitchen: [at(-2.1, -0.2, 1.95), at(-5.2, 3, 1.15)], mudroom: [at(0.9, 2.7, 1.95), at(-0.9, 4.8, 1.3)], living: [at(2.1, 4.6, 1.95), at(4.7, 0.2, 1.1)], bathroom: [at(-3.8, -0.95, 2), at(-5.6, -4.2, 1)], desk: [at(-1.6, -1, 1.95), at(-0.4, -4.6, 1.25)], bedroom: [at(1.5, -1.2, 2), at(4.3, -4.2, 0.9)] }[area];
+    const E = (/^house/.test(area) ? [at(-7, 15, 0), at(7, 15, 0)] : [at(0, 1, 0), at(0, 1.5, 0)]).map(q => ({ x: q[0], z: q[2] }));
+    controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
+    let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (/^house/.test(area) && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area;
   }, area);
   return page.evaluate(([north, F]) => {
     window.__hold = null; clearInterval(window.__iv); buildWorkshop3D(); shopVisitStart('f' + (north ? 1 : F));

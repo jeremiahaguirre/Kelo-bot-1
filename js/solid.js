@@ -190,9 +190,10 @@ function solidTree(g) {
       return T;
     }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
+const SOLID_WHOLE = { start: 0, count: Infinity };
 const _solidTri = new Float64Array(9), _solidRuns = [];
 function solidTriangles(r, x0, y0, z0, x1, y1, z1, fn) {
-      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.drawRange;
+      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.userData.solidWhole ? SOLID_WHOLE : r.geo.drawRange;   // (solidWhole: a part of it is left out of the picture only, js/farmhouse.js)
       if (!T.levels.length) return;
       _solidM.fromArray(m); _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(_solidInv.copy(_solidM).invert());
       const a = _solidBox.min, b = _solidBox.max, lx0 = a.x, ly0 = a.y, lz0 = a.z, lx1 = b.x, ly1 = b.y, lz1 = b.z, st = _solidRuns, t = _solidTri, from = Math.floor(range.start / 3), to = Math.min(T.tris, range.count === Infinity ? T.tris : Math.floor((range.start + range.count) / 3));

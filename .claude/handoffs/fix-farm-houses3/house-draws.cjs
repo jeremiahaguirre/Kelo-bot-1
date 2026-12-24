@@ -1,0 +1,25 @@
+// S=<scratch with farm.json> [LEVEL=high] [HOUR=11] [VIEWS=yard,kitchen] [STAY=ms at each, the world's batches take some 20 s] [IN='js'] node house-draws.cjs <_site> [_site2 ...]   The farmhouse's own draws and triangles, picture and shadows apart, by mesh and material, from the yard and in each room; and the lamps the shaders are made for
+const path = require('path'), fs = require('fs'), { serve, boot } = require('../../../scripts/perf-lib.cjs');
+async function one(site) {
+  const srv = await serve(path.resolve(site)), save = JSON.parse(fs.readFileSync(process.env.S + '/farm.json')), level = process.env.LEVEL || 'high';
+  const { browser, page, errors } = await boot(srv, { level, nodraw: true, width: 640, height: 360, settle: 300, init: `(() => { const s = ${JSON.stringify(save)}; for (const k in s) if (k !== 'kelo-graphics') localStorage.setItem(k, s[k]); })()` });
+  const out = await page.evaluate(async ([HOUR, ONLY, STAY, IN]) => {
+    if (IN) (0, eval)(IN);
+    const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; const iv = () => { state.isBusy = true; requestAnimationFrame(iv); }; iv();
+    const F = farmState(), X = farm2State(); for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true);
+    { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: HOUR, isNight: HOUR > 20 }; }; }
+    const b = farmBuildingRect('farmhouse'), U = FARM_U, f = farmInFlip('farmhouse'), y0 = getAnalyticalGroundHeight(b.x, b.z), at = (x, z, h) => [b.x + f * x * U, y0 + h * U, b.z + f * z * U];
+    const E = { yard: [at(7, 19, 2.4), at(0, 0, 1.8)], field: [at(30, 40, 3), at(0, 0, 2)], kitchen: [at(-2.1, -0.2, 1.95), at(-5.2, 3, 1.15)], mudroom: [at(0.9, 2.7, 1.95), at(-0.9, 4.8, 1.3)], living: [at(2.1, 4.6, 1.95), at(4.7, 0.2, 1.1)], bathroom: [at(-3.8, -0.95, 2), at(-5.6, -4.2, 1)], desk: [at(-1.6, -1, 1.95), at(-0.4, -4.6, 1.25)], bedroom: [at(1.5, -1.2, 2), at(4.3, -4.2, 0.9)] };
+    let V = E.kitchen; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    let T = null; const rb = renderer.renderBufferDirect; renderer.renderBufferDirect = function (cam, sc, geo, mat, o, group) {
+      if (T) { let q = o, n = []; for (; q && q !== scene; q = q.parent) if (q.name) n.push(q.name); const all = geo.index ? geo.index.count : geo.attributes.position.count, c = Math.min(all - geo.drawRange.start, geo.drawRange.count), own = n.some(s => /farm(House|Inside|Building)?:?farmhouse|farmHouse/i.test(s)) || (typeof farmBuildingMeshes !== 'undefined' && (() => { for (let q = o; q; q = q.parent) if (q === farmBuildingMeshes.farmhouse) return true; })()), sh = cam !== camera, t = (group ? Math.min(group.count, c) : c) / 3 * (o.isInstancedMesh ? o.count : 1); T.all[sh ? 1 : 0][0]++; T.all[sh ? 1 : 0][1] += t; if (own) { const k = (sh ? 'SHADOW ' : '') + (n[0] || o.type) + ' | ' + ([].concat(o.material).map(m => m.name || m.type).join()), r = T.by[k] || (T.by[k] = [0, 0]); r[0]++; r[1] += t; T.own[sh ? 1 : 0][0]++; T.own[sh ? 1 : 0][1] += t; } }
+      return rb.apply(this, arguments); };
+    const res = {}, rw = renderWorld; let last = null; renderWorld = function () { T = { by: {}, all: [[0, 0], [0, 0]], own: [[0, 0], [0, 0]] }; try { return rw.apply(this, arguments); } finally { last = T; T = null; } };
+    { const q = at(0, 1.2, 0); state.botPos = { x: q[0], z: q[2] }; state.targetPos = { ...state.botPos }; }
+    for (let i = 0; i < 50 && !(typeof farmHouse !== 'undefined' && farmHouse.group); i++) { await wait(200); farmRenderBuildings(); if (typeof farmHouse === 'undefined' && i > 15) break; }
+    for (const k in E) { if (ONLY && !ONLY.split(',').includes(k)) continue; V = E[k]; const q = /yard|field/.test(k) ? at(0, 25, 0) : at(0, 1.2, 0); state.botPos = { x: q[0], z: q[2] }; state.targetPos = { ...state.botPos }; await wait(+STAY || 5000); const P = last, w = a => a.map(v => `${v[0]}/${Math.round(v[1])}`).join(' + shadow '); res[k] = [`all ${w(P.all)}; the house ${w(P.own)}`, ...Object.entries(P.by).sort((a, c) => c[1][1] - a[1][1]).map(([q, v]) => `${q} ${v[0]}/${Math.round(v[1])}`)]; }
+    let real = 0; scene.traverse(o => { if (o.isPointLight && !o.userData.keloStandIn) real++; }); res.lamps = ['want ' + JSON.stringify(steadyLights.want) + ' real ' + real + ' grown ' + steadyLights.grown]; return res;
+  }, [+(process.env.HOUR || 11), process.env.VIEWS || '', process.env.STAY, process.env.IN]);
+  return [site, ...Object.entries(out).map(([k, v]) => `${k}: ${v[0]}` + (process.env.SHORT ? '' : '\n     ' + v.slice(1).join('\n     '))), 'page errors ' + errors.length + ' ' + errors.slice(0, 2)].join('\n');
+}
+Promise.all(process.argv.slice(2).map(one)).then(r => { console.log(r.join('\n\n')); process.exit(0); }, e => { console.error(e); process.exit(1); });

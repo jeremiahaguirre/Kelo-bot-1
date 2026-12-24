@@ -8,11 +8,12 @@ const FARM_HOUSE = {
   door: { x: -0.53, z: 4.9, swing: 1.5, speed: 2.4, at: 3, into: 4.4, leaf: 1.12 },   // hung on its west jamb, opens into the mudroom
   clock: { x: -3.67, y: 1.72, z: -0.565 },
   lamp: { colour: 0xffd9a0, intensity: 11, day: 9.5, distance: 13, decay: 1.5, up: 0.5 },
-  rooms: [   // x0, x1, z0, z1, its lamp
-    ['kitchen', -6.4, -1.65, -0.65, 5, -3.7, 2.45], ['hall', -1.65, 1.65, -0.65, 2.25, 0, 0.8], ['mudroom', -1.65, 1.65, 2.25, 5, 0, 3.55], ['living', 1.65, 6.4, -0.65, 5, 4, 2.2],
-    ['bathroom', -6.4, -3.35, -5, -0.65, -4.85, -2.6], ['desk', -2.35, 0.95, -5, -0.65, -0.7, -2.4], ['bedroom', 0.95, 6.4, -5, -0.65, 3.75, -2.2]]
+  rooms: [   // x0, x1, z0, z1, its lamp (the mudroom's light a little off its lamp, away from the open front door: half a metre from its leaf it glared there); in the order the rooms' file has them (farmhouse_in.py ROOMS: a piece's name ends in ~ and its room)
+    ['bathroom', -6.4, -3.35, -5, -0.65, -4.85, -2.6], ['kitchen', -6.4, -1.65, -0.65, 5, -3.7, 2.45], ['mudroom', -1.65, 1.65, 2.25, 5, 0.3, 2.95], ['hall', -1.65, 1.65, -0.65, 2.25, 0, 0.8],
+    ['desk', -2.35, 0.95, -5, -0.65, -0.7, -2.4], ['living', 1.65, 6.4, -0.65, 5, 4, 2.2], ['bedroom', 0.95, 6.4, -5, -0.65, 3.75, -2.2]],
+  gaps: [[0, 1, -5.075, -0.65, -4.125, -0.65], [1, 3, -1.65, 0, -1.65, 1.6], [2, 3, -0.6, 2.25, 0.6, 2.25], [3, 4, -1.6, -0.65, 0.2, -0.65], [3, 5, 1.65, 0, 1.65, 1.6], [5, 6, 1.825, -0.65, 2.775, -0.65]]   // the openings between two of them: rooms, ends in plan
 };
-const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false };
+const farmHouse = { group: null, lamp: null, k: 0, day: 0, want: false, glow: [], t: 0, door: 0, pane: 0, hands: null, lens: [], glass: null, sig: '', drawn: false, seen: -1 };
 const farmHouseSky = new THREE.Color(0xe4ecf2);   // (daylight off the walls)
 const farmHouseAt = { a: { x: 0, z: 0 }, b: { x: 0, z: 0 } };
 
@@ -84,25 +85,24 @@ function farmHouseDress(g) {
         if (/^own\.glass/.test(o.material.name)) { o.material = farmHouse.glass; o.userData.glass = true; }
         if (/^own\.lens/.test(o.material.name)) { if (!farmHouse.lens.includes(o.material)) farmHouse.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); }
         farmHouseTint(o);
-        o.userData.shade = /^(walls__b_long|walls__d_gable|roof__a_deck|roof__f_chimney|fit__b_posts|fit__d_porchroof|door__front)$/.test(p) && !o.userData.glass;
       });
       g.children.slice().forEach(o => { if (o.isMesh && /^fit__(e_light|f_chairs)$/.test(o.userData.piece || '')) { delete o.userData.piece; delete o.userData.glb; small.add(o); } });
-      // (joined here by who throws a shadow and who does not: joined together the clapboards would throw theirs too)
-      const at = { true: new THREE.Group(), false: new THREE.Group() };
-      g.children.slice().forEach(o => { if (o.isMesh) { const s = o.userData.shade; for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; at[s].add(o); } });
-      const door = (g.userData.doors || {}).front; if (door) { door.userData.solidDoor = true; door.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; }); farmJoin(door); door.traverse(o => { if (o.isMesh) { o.castShadow = o.material !== farmHouse.glass; o.userData.castLocked = true; } }); }
-      for (const s of ['true', 'false']) { at[s].name = 'farmHouse:' + (s === 'true' ? 'shade' : 'outside'); at[s].userData.part = true; farmJoin(at[s]); g.add(at[s]); at[s].traverse(o => { if (o.isMesh) { o.castShadow = s === 'true'; o.userData.castLocked = true; } }); }
-      farmJoin(small); small.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = true; } }); g.add(small); g.userData.small = small;
+      // (all that is painted, one shape: the sheathing, the roof's deck, the posts and the trim. It alone throws the shadow; the clapboards would throw theirs on themselves)
+      const paint = farmHouseTints.get('paint'), join = (q, cast) => { q.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'glass', 'boards']) delete o.userData[k]; o.castShadow = false; }); farmJoin(q); q.children.forEach(o => { if (o.isMesh) { o.castShadow = cast && o.material === paint; o.userData.castLocked = true; } }); };
+      const door = (g.userData.doors || {}).front, at = new THREE.Group(); if (door) { door.userData.solidDoor = true; join(door, true); }
+      at.name = 'farmHouse:outside'; at.userData.part = true; g.children.slice().forEach(o => { if (o.isMesh) at.add(o); }); join(at, true); g.add(at);
+      join(small, false); g.add(small); g.userData.small = small;
     }
-// Every colour of a plain surface (paint, plastic, rubber) in one mesh, the colours in its corners: the rooms in half the draws
+// Every colour of a surface in one mesh, the colours in its corners: a surface is one draw. And a material nothing else in the world has: js/picturebatch.js joined the rooms with the
+// yard round them and sent all their triangles, empty, while the house was shut
 const farmHouseTints = new Map();
 function farmHouseTint(o) {
       const own = /^own\.(clap|bead|art)/.exec(o.material.name);
-      const key = own ? own[0].slice(0, 8) : o.material.userData.surfaceKey, S = own ? null : key && SURFACES[key]; if (!own && (!S || !S.plain || S.metal)) return;
+      const key = own ? own[0].slice(0, 8) : o.material.userData.surfaceKey, S = own ? null : key && SURFACES[key]; if (!own && !S) return;
       let m = farmHouseTints.get(key);
       if (!m && own) { m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: farmHouseDrawn(own[1]), roughness: own[1] === 'bead' ? 0.55 : 0.78 }); m.name = 'farmHouse:' + own[1]; m.userData.keepLook = true; farmHouseTints.set(key, m); }
       if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmHouseTint:' + key; m.userData.keepLook = true; farmHouseTints.set(key, m); }
-      const n = o.geometry.attributes.position.count, c = own ? o.material.color.clone().convertLinearToSRGB() : o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
+      const n = o.geometry.attributes.position.count, u = o.material.userData.surfaceOwn, c = own ? o.material.color.clone().convertLinearToSRGB() : u ? { r: u[0], g: u[1], b: u[2] } : o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
       o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = m;
     }
 // What is drawn on them: the shadow line of a clapboard under the one above it, the bead between two boards of a wall, his pictures. As lines of a picture they
@@ -140,12 +140,37 @@ function farmHouseBuild(shell) {
       const H = farmHouse, sc = farmGlbLoad('farmhouseIn'); if (!sc) return;
       if (H.group && H.group.parent === farmGroup) return;
       const g = farmBuildingFromGlb('farmhouseIn', sc); g.name = 'farmInside:farmhouse'; g.position.copy(shell.position); g.rotation.copy(shell.rotation); delete g.userData.stages;
-      g.traverse(o => { if (!o.isMesh) return; for (const k of ['piece', 'glb', 'boards', 'shade']) delete o.userData[k]; if (/^own\.lens/.test(o.material.name)) { if (!H.lens.includes(o.material)) H.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); } if (/^own\.glow/.test(o.material.name)) { if (!H.glow.includes(o.material)) H.glow.push(o.material); o.material.emissive.setHex(0xffd49a); } farmHouseTint(o); });
-      farmJoin(g);
+      g.traverse(o => { if (!o.isMesh) return; o.userData.room = +(/~(\d)$/.exec(o.userData.piece || '') || [0, 0])[1]; for (const k of ['piece', 'glb', 'boards', 'shade']) delete o.userData[k]; if (/^own\.lens/.test(o.material.name)) { if (!H.lens.includes(o.material)) H.lens.push(o.material); o.material.emissive.setHex(0xffe2b0); } if (/^own\.glow/.test(o.material.name)) { if (!H.glow.includes(o.material)) H.glow.push(o.material); o.material.emissive.setHex(0xffd49a); } farmHouseTint(o); if (/^own\.jar/.test(o.material.name)) o.material.forceSinglePass = true; });
+      farmHouseByRoom(g);
       H.hands = {};
       for (const k of ['hour', 'minute']) { const n = sc.children.find(o => o.name === 'tool__' + k), q = H.hands[k] = new THREE.Group(), C = FARM_HOUSE.clock; q.name = 'farmHouse:' + k; if (n) n.traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); q.add(c); } }); q.scale.setScalar(FARM_U); q.position.set(C.x * FARM_U, 0.25 + (FARM_HOUSE.up + C.y) * FARM_U, C.z * FARM_U); g.add(q); }
       g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.castLocked = o.userData.fcamKeep = true; } });
       g.visible = false; g.userData.solidKept = true; farmGroup.add(g); H.group = g;
+    }
+// The rooms' parts joined by surface, room after room: each shape knows where every room begins in it (corners)
+function farmHouseByRoom(g) {
+      const parts = g.children.filter(o => o.isMesh).sort((a, b) => a.userData.room - b.userData.room), at = new Map(), n = FARM_HOUSE.rooms.length; parts.forEach(o => g.remove(o));
+      for (const o of parts) { let L = at.get(o.material); if (!L) at.set(o.material, L = new Array(n + 1).fill(0)); L[o.userData.room + 1] += (o.geometry.index || o.geometry.attributes.position).count; delete o.userData.room; o.castShadow = false; g.add(o); }
+      at.forEach(L => { for (let i = 1; i <= n; i++) L[i] += L[i - 1]; });
+      farmJoin(g); g.children.forEach(o => { const L = o.isMesh && at.get(o.material); if (L && L[n] === (o.geometry.index || o.geometry.attributes.position).count) { o.userData.rooms = L; o.geometry.userData.solidWhole = true; } }); farmHouse.seen = -1; farmHouseSend(g, (1 << n) - 1);   // (for him the whole of it stands there. All of it named by number: js/picturebatch.js leaves such a shape alone)
+    }
+// The rooms in sight from a place in the house, one bit each: its own, and what shows through the openings, each no wider than the one before leaves it
+function farmHouseSee(x, z, room, from = -1, l = null, r = null, deep = 0) {
+      let seen = 1 << room; if (deep > 4) return seen;
+      FARM_HOUSE.gaps.forEach((G, i) => {
+        if (i === from || (G[0] !== room && G[1] !== room)) return; const next = G[0] === room ? G[1] : G[0], dx = G[4] - G[2], dz = G[5] - G[3], m = 0.12 / Math.hypot(dx, dz);   // (12 cm to spare: he looks round a jamb with the picture's edge)
+        let a = [G[2] - dx * m - x, G[3] - dz * m - z], b = [G[4] + dx * m - x, G[5] + dz * m - z]; const t = Math.max(0, Math.min(1, ((x - G[2]) * dx + (z - G[3]) * dz) / (dx * dx + dz * dz)));
+        if (Math.hypot(G[2] + dx * t - x, G[3] + dz * t - z) < 0.4) { seen |= farmHouseSee(x, z, next, i, l, r, deep + 1); return; }   // (in the opening itself)
+        const turn = (p, q) => p[0] * q[1] - p[1] * q[0]; if (turn(a, b) < 0) [a, b] = [b, a];
+        if (l) { if (turn(l, a) < 0) a = l; if (turn(b, r) < 0) b = r; if (turn(a, b) <= 0 || a[0] * b[0] + a[1] * b[1] < 0 && turn(l, r) >= 0 && turn(a, r) < 0) return; }
+        seen |= farmHouseSee(x, z, next, i, a, b, deep + 1);
+      });
+      return seen;
+    }
+// Only those are sent: of every surface the stretch from the first room in sight to the last
+function farmHouseSend(g, seen) {
+      if (farmHouse.seen === seen) return; farmHouse.seen = seen; const lo = Math.log2(seen & -seen), hi = 31 - Math.clz32(seen);
+      for (const o of g.children) { const L = o.userData.rooms; if (!L) continue; o.geometry.setDrawRange(L[lo], L[hi + 1] - L[lo]); farmInShow(o, L[hi + 1] > L[lo]); }
     }
 function farmHouseRoom(x, z) { return FARM_HOUSE.rooms.find(r => x >= r[1] && x < r[2] && z >= r[3] && z < r[4]) || null; }
 function farmHouseFrame(now) {
@@ -163,6 +188,7 @@ function farmHouseFrame(now) {
       // (his own body is told of the swinging leaf at once: found on the round over everything, it was shut to him for seconds after it stood open)
       if (leaf) { const a = H.door * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U, turned = leaf.rotation.y !== a; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (turned && typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }
       const show = H.drawn = Boolean(H.group) && (inside || (H.door > 0 && out < S.seeOpen && L.z > S.hd));
+      if (show) { const x = Math.max(-6.39, Math.min(6.39, L.x)), z = Math.max(-4.99, Math.min(4.99, L.z)), at = inside ? S.rooms.indexOf(farmHouseRoom(x, z)) : -1; farmHouseSend(H.group, at < 0 ? (1 << S.rooms.length) - 1 : farmHouseSee(x, z, at)); }   // (from the porch every window shows its room)
       if (H.group) farmInShow(H.group, show); farmInShow(shell.userData.small, out < S.small);
       H.pane = Math.max(0, Math.min(1, H.pane + (show ? dt : -dt) / 0.35));
       // the lamps: while somebody is in there and it is dark, out of doors or under low clouds; by day the light of its windows does. His lit windows show from outside

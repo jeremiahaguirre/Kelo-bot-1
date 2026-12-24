@@ -15,9 +15,9 @@ Y = lambda y: FY + y                     # over the slab
 F = lambda y: FY + UP + y                # over the floor
 CEIL = 2.55
 R = inkit.R
-white = M('paint', 'trim', 0xe6e1d4); side = M('own', 'clap', 0xd9d3c4, 0, .7); sheath = M('plywood', 'sheath', 0xb9925f); stud = M('pine', 'stud', 0xc79d66); shingle = M('stone', 'shingle', 0x3f4347); brick = M('masonry', 'brick', 0x8a4b3a)
-porch = M('paintedwood', 'porch', 0x75695a); blue = M('paint', 'porchceiling', 0xa9c4c4); green = M('paint', 'door', 0x35564a); iron = M('castiron', 'iron', 0x2a2b2d, .6, .6); brass = M('brass', 'brass', 0xb08d4a, .9, .35); galv = M('galvanised', 'gutter', 0xaeb4b8, .8, .4)
-glass = M('own', 'glass', 0x9fb4bd, .0, .08, alpha=.2); curtain = M('cotton', 'curtain', 0xe6dfcd); stone = M('concrete', 'foot', 0x8d8b85)
+white = M('paint', 'trim', 0xe6e1d4); side = M('own', 'clap', 0xd9d3c4, 0, .7); sheath = M('paint', 'sheath', 0xb9925f); stud = M('pine', 'stud', 0xc79d66); shingle = M('stone', 'shingle', 0x3f4347); brick = M('terracotta', 'band', 0x8a4b3a)
+porch = M('paintedwood', 'porch', 0x75695a); blue = M('paint', 'porchceiling', 0xa9c4c4); green = M('paint', 'door', 0x35564a); iron = M('castiron', 'iron', 0x2a2b2d, .6, .6); black_ = M('paint', 'iron', 0x2a2b2d, 0, .5); brass = M('brass', 'brass', 0xb08d4a, .9, .35); galv = M('paint', 'gutter', 0xaeb4b8, 0, .4)
+glass = M('own', 'glass', 0x9fb4bd, .0, .08, alpha=.2); curtain = M('cotton', 'curtain', 0xe6dfcd); stone = M('stone', 'foot', 0x8d8b85)
 
 ALLF = list(inkit._F)
 def seen(ids, *a, **k):   # a box of which only these faces are made (0 +x, 1 -x, 2 +y, 3 -y, 4 +z, 5 -z): the rest nobody can ever see
@@ -108,7 +108,7 @@ for s in (-1, 1):   # gables
         y = H + .075 + i * .15; half = max(.03, (RY - y - .05) / RISE)
         lap('z', -half, half, Y(y), s * 6.5, s); box('walls__d_gable', sheath, (.05, .152, 2 * half), (s * 6.455, Y(y), 0))
     box('walls__f_trim', white, (.03, .5, .4), (s * 6.525, Y(H + 1.9), 0))
-    for j in range(5): box('walls__f_trim', iron, (.02, .05, .3), (s * 6.545, Y(H + 1.74 + j * .08), 0), (0, 0, s * -.5))
+    for j in range(5): box('walls__f_trim', black_, (.02, .05, .3), (s * 6.545, Y(H + 1.74 + j * .08), 0), (0, 0, s * -.5))
 # the front door's frame, its light over the porch
 for d in (-1, 1): box('walls__g_windows', white, (.1, 2.16, .05), (d * .6, F(1.08), 5.025)); box('walls__g_windows', white, (.03, 2.1, .17), (d * .535, F(1.05), 4.93))
 box('walls__g_windows', white, (1.4, .13, .06), (0, F(2.165), 5.03)); box('walls__g_windows', white, (1.1, .03, .17), (0, F(2.085), 4.93)); box('walls__g_windows', stone, (1.1, .02, .2), (0, F(-.005), 4.93))
@@ -133,7 +133,7 @@ for s in (-1, 1):
     for e in (-1, 1): pipe('roof__d_gutter', galv, [(e * (W / 2 + .1), ye, s * (half + .04)), (e * (W / 2 + .1), ye - .2, s * (half - .1)), (e * 6.42, ye - .45, s * 5.06), (e * 6.42, Y(.1), s * 5.06)], .035, 8, .05)
 box('roof__e_ridge', shingle, (W + 1.0, .02, .3), (0, Y(RY + .115), 0))
 CX, CZ = 3.9, -.72
-reds = [M('terracotta', 'brick%d' % i, c) for i, c in enumerate((0x8f5442, 0x7d4638, 0x9c6450))]; mortar = M('concrete', 'mortar', 0xa39c90)
+reds = [M('terracotta', 'brick%d' % i, c) for i, c in enumerate((0x8f5442, 0x7d4638, 0x9c6450))]; mortar = M('stone', 'mortar', 0xa39c90)
 def bricks(node, cx, cz, w, d, y0, h, front=False):
     """a stack in running bond, each brick 20 x 6 cm with its joint; front: only the face to +z"""
     box(node, mortar, (w - .012, h, d - .012), (cx, y0 + h / 2, cz))
@@ -164,8 +164,8 @@ q = rotm((.13, 0, 0))
 box('fit__d_porchroof', sheath, (PW + .3, .03, 2.65), (0, F(2.79), 6.28), mtx=q)
 for i in range(9): box('fit__d_porchroof', shingle, (PW + .36, .012, .35), Vector((0, F(2.81), 6.28)) + q @ Vector((0, .003 * (i % 2) + .004, -1.17 + i * .294)), mtx=q)
 box('fit__d_porchroof', white, (PW + .3, .16, .03), (0, F(2.6), 7.58))
-pipe('fit__e_light', iron, [(.85, F(1.95), 5.02), (.85, F(2.0), 5.14), (.85, F(1.95), 5.2)], .009, 6, .03); lens = M('own', 'lens', 0xa8a497, 0, .6, emit=0xffe2b0, emit_strength=0.0)
-lathe('fit__e_light', iron, [(.07, .0), (.02, .06), (0, .06)], (.85, F(1.9), 5.2), 12); lathe('fit__e_light', lens, [(0, -.14), (.045, -.12), (.05, -.02), (.05, .005)], (.85, F(1.9), 5.2), 12)
+pipe('fit__e_light', black_, [(.85, F(1.95), 5.02), (.85, F(2.0), 5.14), (.85, F(1.95), 5.2)], .009, 6, .03); lens = M('own', 'lens', 0xa8a497, 0, .6, emit=0xffe2b0, emit_strength=0.0)
+lathe('fit__e_light', black_, [(.07, .0), (.02, .06), (0, .06)], (.85, F(1.9), 5.2), 12); lathe('fit__e_light', lens, [(0, -.14), (.045, -.12), (.05, -.02), (.05, .005)], (.85, F(1.9), 5.2), 12)
 for x in (2.2, 3.4):   # two slat chairs of his on the porch
     c = 'fit__f_chairs'
     for sx in (-1, 1):

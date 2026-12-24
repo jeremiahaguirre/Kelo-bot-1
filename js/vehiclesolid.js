@@ -111,6 +111,39 @@ function vsBoxes(id, m) {
       }
       return S;
     }
+// A truck on sloping ground leans with it (js/vehicles.js, m.rotation.z: nose up is more than 0) and its top comes out over its wheels: 5 u up on a
+// slope of 1 in 10 half a unit. Its top grazed the garage hall's corner by 13 cm, as neither the plans nor the last check knew.
+// VS_LEAN: under this it stands level; over the most (as js/vehicles.js leans it) the ground makes a step there, no slope
+const VS_LEAN = 0.012, VS_LEAN_MOST = 0.35;
+function vsLeans(id, S) { if (S.land === undefined) { const v = (state.vehicles || []).find(q => q.id === id), t = v && typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null; S.land = Boolean(t && (t.mode === 'land' || t.mode === 'snow')); } return S.land; }
+// One box leaned by a: moved along the nose by its height, and as much longer that way as it is high
+function vsLeanBox(b, s, c) { const hy = Math.abs(s) * (b.y1 - b.y0) / 2; return { ...b, x: b.x * c - (b.y0 + b.y1) / 2 * s, hl: b.hl + Math.abs(b.ux) * hy, hw: b.hw + Math.abs(b.uz) * hy, y0: b.y0 + b.x * s, y1: b.y1 + b.x * s }; }
+// Its boxes as it is drawn now, lean and all
+function vsLeaned(id, m, S = vsBoxes(id, m)) {
+      const a = m.rotation.z || 0;
+      if (!(Math.abs(a) > VS_LEAN) || !vsLeans(id, S)) return S.out;
+      const L = S.lean; if (L && L.of === S.out && Math.abs(L.a - a) < 0.002) return L.out;
+      const s = Math.sin(a), c = Math.cos(a);
+      return (S.lean = { of: S.out, a, out: S.out.map(b => vsLeanBox(b, s, c)) }).out;
+    }
+// How it will lean at a pose, for the planners: from the heights its wheels stand on, one for each cell of the route grid, looked up once
+// (a height asks the ground for what lies on it: too dear for every pose of a plan)
+const vsFloorG = { of: null, y: null };
+function vsFloorAt(x, z) {
+      const u = (x - PATH_MIN_X) / PATH_CELL - 0.5, w = (z - PATH_MIN_Z) / PATH_CELL - 0.5, c = Math.floor(u), r = Math.floor(w);
+      if (c < 0 || r < 0 || c + 1 >= PATH_COLS || r + 1 >= PATH_ROWS) return NaN;
+      const Y = vsFloorG.y, at = i => { let y = Y[i]; if (y !== y) y = Y[i] = wheelFloorAt(PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL, PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL); return y; };
+      const i = r * PATH_COLS + c, a = u - c, b = w - r;
+      return (at(i) * (1 - a) + at(i + 1) * a) * (1 - b) + (at(i + PATH_COLS) * (1 - a) + at(i + PATH_COLS + 1) * a) * b;
+    }
+function vsLeanAt(v, x, z, fx, fz) {
+      const m = v && vsMeshOf(v.id); if (!m || !m.isObject3D || typeof PATH_COLS === 'undefined' || typeof wheelFloorAt !== 'function') return 0;
+      const had = vsShapes[v.id], S = had && had.m === m ? had : vsBoxes(v.id, m); if (!vsLeans(v.id, S)) return 0;
+      const G = vsFloorG; if (!G.y || G.of !== drvTerrainKey) { G.of = drvTerrainKey; G.y = new Float32Array(PATH_COLS * PATH_ROWS).fill(NaN); }   // (dug, filled or built on: the land's own squares are made anew then)
+      if (S.base === undefined) S.base = vehicleRideStateFor(m).halfBase;
+      const a = Math.atan2(vsFloorAt(x + fx * S.base, z + fz * S.base) - vsFloorAt(x - fx * S.base, z - fz * S.base), 2 * S.base);
+      return Math.abs(a) > VS_LEAN && Math.abs(a) < VS_LEAN_MOST ? a : 0;
+    }
 // Its widest and its ends as drawn, in its own frame: { x0, x1, half } (the planners' size: js/driving.js drvSize)
 function vsExtent(id, m) {
       let x0 = Infinity, x1 = -Infinity, half = 0;
@@ -172,7 +205,7 @@ function vsVehiclesNear(x, z, r, own, out) {
         const R = S ? S.r : 4;
         if (Math.abs(px - x) > r + R || Math.abs(pz - z) > r + R) return;
         const a = drawn ? m.rotation.y : (at && at.rotY) || 0, y = drawn ? m.position.y : getIslandGroundHeight(px, pz);
-        const boxes = S ? vsPlace(S.out, px, y, pz, a) : [{ x: px, z: pz, ux: Math.cos(a), uz: -Math.sin(a), hl: 3.5, hw: 1.4, y0: y, y1: y + 3 }];
+        const boxes = S ? vsPlace(vsLeaned(id, m, S), px, y, pz, a) : [{ x: px, z: pz, ux: Math.cos(a), uz: -Math.sin(a), hl: 3.5, hw: 1.4, y0: y, y1: y + 3 }];
         out.push({ id, name, moving, boxes });
       };
       const moves = id => state.riding === id || (typeof llLive !== 'undefined' && llLive.has(id)) || (typeof vsScripted !== 'undefined' && vsScripted.has(id));
@@ -374,7 +407,7 @@ function vsInDrawn(body, pad = 0) {
 // Is it at a pose near the start s deeper in what is drawn than at s, as vsTry would find? The test for the planners, or null
 function vsDeeper(v, s) {
       const m = vsMeshOf(v.id); if (!m || !m.isObject3D || !vsReady()) return null;
-      const out = vsBoxes(v.id, m).out, at = (x, z, h) => vsInDrawn(vsPlace(out, x, m.position.y, z, h - Math.PI / 2)).max, d0 = at(s.x, s.z, s.h);
+      const out = vsBoxes(v.id, m).out, at = (x, z, h) => { const a = vsLeanAt(v, x, z, Math.sin(h), Math.cos(h)); return vsInDrawn(vsPlace(a ? out.map(b => vsLeanBox(b, Math.sin(a), Math.cos(a))) : out, x, m.position.y, z, h - Math.PI / 2)).max; }, d0 = at(s.x, s.z, s.h);
       return (x, z, h) => at(x, z, h) > (d0 > 0 ? d0 + 0.01 : 0);
     }
 // How deep a body (boxes in the world) is in each vehicle there: Map vehicle -> depth; only those it is in
@@ -395,7 +428,7 @@ function vsPieces(v, from) {
       for (const q of list) {
         const m = vsMeshOf(q.id); if (!m) continue;
         const lead = !q.to, a = lead ? from.h - Math.PI / 2 : m.rotation.y, x = lead ? from.x : m.position.x, z = lead ? from.z : m.position.z;
-        const all = vsPlace(vsBoxes(q.id, m).out, x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
+        const all = vsPlace(vsLeaned(q.id, m), x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
         // (a low-loader's trailer hangs on its kingpin, and its load stands on that)
         if (u.trailer && u.llAxle && typeof LL_KINGPIN !== 'undefined') {
           const under = o => { while (o && o !== m) { if (o === u.trailer) return true; o = o.parent; } return false; }, k = LL_KINGPIN * HV_U;
@@ -739,18 +772,20 @@ function vsPlanBoxes(v) {
         const L = out[out.length - 1];
         if (L && L.bits === bits && L.ux > 0.999 && b.ux > 0.999 && Math.abs((b.x - b.hl) - (L.x + L.hl)) < 0.1) {
           const z0 = Math.min(L.z - L.hw, b.z - b.hw), z1 = Math.max(L.z + L.hw, b.z + b.hw);
-          if (z1 - z0 - 2 * Math.min(L.hw, b.hw) < VS_PLAN_JOIN) { const x0 = L.x - L.hl, x1 = b.x + b.hl; L.x = (x0 + x1) / 2; L.hl = (x1 - x0) / 2; L.z = (z0 + z1) / 2; L.hw = (z1 - z0) / 2; continue; }
+          if (z1 - z0 - 2 * Math.min(L.hw, b.hw) < VS_PLAN_JOIN) { const x0 = L.x - L.hl, x1 = b.x + b.hl; L.x = (x0 + x1) / 2; L.hl = (x1 - x0) / 2; L.z = (z0 + z1) / 2; L.hw = (z1 - z0) / 2; L.y0 = Math.min(L.y0, b.y0); L.y1 = Math.max(L.y1, b.y1); continue; }
         }
-        out.push({ x: b.x, z: b.z, ux: b.ux, uz: b.uz, hl: b.hl, hw: b.hw, bits });
+        out.push({ x: b.x, z: b.z, ux: b.ux, uz: b.uz, hl: b.hl, hw: b.hw, y0: b.y0, y1: b.y1, bits });
       }
       S.plan = out; S.planOf = S.out; out.high = high;
       return out;
     }
 function vsHigh(v) { const B = vsPlanBoxes(v); return B ? B.high : 3; }
+// How far out its top comes: leaned by a, or as it is drawn now if that is more (it noses down as it brakes)
+function vsLeanOut(v, a, boxes) { const m = v.id === state.riding && vsMeshOf(v.id); return Math.sin(Math.max(Math.abs(a), m && Math.abs(m.rotation.z || 0) > VS_LEAN && vsLeans(v.id, vsShapes[v.id] || vsBoxes(v.id, m)) ? Math.abs(m.rotation.z) : 0)) * (boxes ? boxes.high : 3); }
 // Is all of it clear at a pose with pad to spare, by the grid of distances alone: a few lookups. (No: not known, look closely)
 function vsPoseClear(v, x, z, h, size, pad = 0) {
       const boxes = vsPlanBoxes(v), D = vsNearGrid(boxes ? boxes.high : 3); if (!D) return false;
-      const fx = Math.sin(h), fz = Math.cos(h), L = size.len, n = Math.max(1, Math.round(L / (2 * size.half))), need = Math.hypot(L / n / 2, size.half) + VS_EDGE + 0.05 + pad;
+      const fx = Math.sin(h), fz = Math.cos(h), L = size.len, n = Math.max(1, Math.round(L / (2 * size.half))), need = Math.hypot(L / n / 2, size.half) + VS_EDGE + 0.05 + pad + (v ? vsLeanOut(v, vsLeanAt(v, x, z, fx, fz), boxes) : 0);
       if (need + PATH_CELL * 0.71 >= VS_FAR) return false;
       for (let q = 0; q < n; q++) {
         const a = (size.cx || 0) - L / 2 + L * (q + 0.5) / n, X = x + fx * a, Z = z + fz * a, i = drvCell(X, Z);
@@ -780,13 +815,17 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
         if (Math.hypot(f.x - x, f.z - z) > f.r + L / 2 + Math.abs(cx) + half + 1 || railBridgeColliderOnTop(x, z)) continue;
         for (const b of boxes && boxes.length ? boxes : [{ x: cx, z: 0, ux: 1, uz: 0, hl: L / 2, hw: half }]) if (vsInto({ x: x + fx * b.x - fz * b.z, z: z + fz * b.x + fx * b.z, ux: fx * b.ux - fz * b.uz, uz: fz * b.ux + fx * b.uz, hl: b.hl, hw: b.hw }, f, VS_EDGE + 0.05 + pad) > 0) return 1;
       }
-      let clear = need + PATH_CELL * 0.71 < VS_FAR;
+      // (with room for the most it can lean it is clear without asking how much that is)
+      let clear = need + PATH_CELL * 0.71 < VS_FAR, air = Infinity;
       for (let q = 0; q < n && clear; q++) {
         const a = cx - L / 2 + L * (q + 0.5) / n, X = x + fx * a, Z = z + fz * a, i = drvCell(X, Z);
         if (i < 0 || D[i] - Math.hypot(PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL - X, PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL - Z) < need) clear = false;
+        else air = Math.min(air, D[i] - Math.hypot(PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL - X, PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL - Z) - need);
       }
-      if (clear) return 0;
-      const list = boxes && boxes.length ? boxes : [{ x: cx, z: 0, ux: 1, uz: 0, hl: L / 2, hw: half, bits: 255 }], E = VS_EDGE + 0.05 + pad;
+      if (clear && (!v || !boxes || air > VS_LEAN_MOST * boxes.high)) return 0;
+      const lean = v && boxes ? vsLeanAt(v, x, z, fx, fz) : 0;
+      if (clear && air >= Math.abs(Math.sin(lean)) * boxes.high) return 0;
+      const list = lean && boxes.length ? boxes.map(b => vsLeanBox(b, Math.sin(lean), Math.cos(lean))) : boxes && boxes.length ? boxes : [{ x: cx, z: 0, ux: 1, uz: 0, hl: L / 2, hw: half, bits: 255 }], E = VS_EDGE + 0.05 + pad;
       let hits = 0, ti = NaN, tj = NaN, T = null;
       for (const b of list) {
         // (its own x lies along the nose, its z to the right of it)

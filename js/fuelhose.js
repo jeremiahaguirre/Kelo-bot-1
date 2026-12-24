@@ -6,8 +6,8 @@ const FUEL_HOSE = { n: 44, m: 6, r: 0.021 * 1.6 };
 // Where the filler is on each kind (metres on the model: +x its nose, z - its left side); the skin there is found by a ray from the side, so
 // the cap sits on what is drawn. Both sides given: it has a tank on each, and he takes the one nearer the pump.
 const FUEL_FILLERS = {
-  truck: [[0.42, 0.93, -1]], mixer: [[0.42, 0.93, -1]], graintruck: [[0.42, 0.93, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.4, 0.95, -1], [0.4, 0.95, 1]],
-  pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.6, 1.25, -1], [-1.6, 1.25, 1]],
+  truck: [[1.2, 0.93, -1]], mixer: [[1.2, 0.93, -1]], graintruck: [[1.53, 0.92, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.95, 0.95, -1], [0.95, 0.95, 1]],
+  pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.9, 1.3, -1], [-1.9, 1.3, 1]],
   // (between the wheels, or clear of them: never on a tyre)
   farmtractor: [[0.2, 1.15, 1], [0.2, 1.15, -1]], farmbigtractor: [[0.6, 1.2, -1], [0.6, 1.2, 1]], combine: [[-1.8, 1.3, -1], [-1.8, 1.3, 1]], grader: [[-4.25, 1.2, -1], [-4.25, 1.2, 1]],
   soilroller: [[-1.9, 1.2, -1], [-1.9, 1.2, 1]], tandemroller: [[-0.4, 1.15, -1], [-0.4, 1.15, 1]], paver: [[-0.5, 1.1, -1], [-0.5, 1.1, 1]], crusher: [[0.2, 1.2, -1], [0.2, 1.2, 1]], screenplant: [[-6, 1.3, -1], [-6, 1.3, 1]],
@@ -159,9 +159,16 @@ async function fuelStep(p) {
       await keloTween(250 + d * 700, k => { const e = k * k * (3 - 2 * k); state.botPos.x = b.x + (p.x - b.x) * e; state.botPos.z = b.z + (p.z - b.z) * e; state.targetPos = { ...state.botPos }; });
     }
 async function fuelStepOff() { const p = fuelStepFrom; fuelStepFrom = null; if (p && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 1.4) await fuelStep(p); }
+// Straight back from p, as far as his walk keeps off the boxes round machines (0.8 u at the most; null: further). Sent to p itself he was led to the
+// nearest corner of the bulldozer's box, 0.65 u off to the side, and gave up there
+function fuelBefore(p, face) {
+      for (let d = 0; d <= 0.81; d += 0.1) { const q = { x: p.x - Math.sin(face) * d, z: p.z - Math.cos(face) * d }; if (typeof worldObstacles === 'undefined' || !worldObstacles.some(o => o.hw !== undefined && obstacleProbe(o, q.x, q.z).d < KELO_RADIUS + 0.02)) return q; }
+      return null;
+    }
 async function fuelStandAt(p, face) {
       await fuelStepOff();
-      if (!(await choreStand(p.x, p.z, face, 0.22))) return false;
+      const q = fuelBefore(p, face) || p;
+      if (!(await choreStand(q.x, q.z, face, 0.22))) return false;
       const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z), s = typeof solidStandSpot === 'function' ? solidStandSpot(p.x, p.z, face) : p;
       if (d > 0.1 && d < 1.3 && s && Math.hypot(s.x - p.x, s.z - p.z) < 0.25) { fuelStepFrom = { ...state.botPos }; await fuelStep(s); }
       await keloTween(450, () => {});

@@ -24,11 +24,23 @@ fix/solid-world11, fix/farm-work8, LA, speed; trial/eightyfifth last. The shas c
 npm test whole, build:web, LA, frame time, the other field jobs, the jobs of the garage hall.
 ## Tools
 trial-eightysixth/trace-job-high.cjs: fix-farm-work7's trace-job on High (LEVEL). The welding job's key is do:makerWeldRun.
-## BUG-473 cured (Update 3 #2, 2026-12-24)
-- js/fueldepot.js fuelTowLineBeside: a stop counts only if he can walk from where he gets out to the nozzle and on to a filler the hose reaches (fuelFootWay, truck and trailer counted where they will stand) and the rig can be driven there (articRoute). Looked at again where it really stands (fuelFootWayNow), up to three places.
-- Found on the way, all in the live game too: driveVehicle sends any stop on the runway's field to z -147 (runwayKeepOff), so the chosen line was never reached; the truck, just hitched, was held by its own trailer (vsNearNow kept from before; fuelTows clears it); no line was ever looked for east of x 86 (crusher). js/vehicles.js: with towArtic the planned line itself is driven (rigFollow).
-- Played on High, one run each, 0 touches, 0 page errors: scripts/solid-check.cjs v9, v19, v20 (excavator in three places), v21 bulldozer, v22 jaw crusher, v23 grain truck on open ground.
-- Not cured: the grain truck where it first parks, in the lane between the Workshops (24.8, -29.8): it fills the lane, no stop there. Live "does" it with the trailer drawn into the truck's body. In the game it drives to the pump by itself.
-- Changed above line 340 of js/fueldepot.js too: fuelTows (hitched/unhitched).
-## Next
-- Join, shas from the coordinator: solid-world11, farm-work8, hands-items7, solid-vehicles10, fix/la-boards, fix/speed-last, last trial/eightyfifth. After each: node --check, nearest tests, push. Then test:affected once, smoke, an old save of live main with money, one play each of bowser trip, field job, boat trip, welding job. No full npm test.
+## Joined by Update 3 #2, in this order
+hands-items7 db99f90f (solid-world11 c52f645d in it), solid-vehicles10 0c8ed574, farm-work8 dcceacc0, trial/eightyfifth 2014d12e (all looks), la-boards 591e45e8, speed-last 0ab12a2e. b335b064 is still not in it. Next, shas from the coordinator: skins6, vehicles11.
+Chosen in the joins:
+- Fuel trailer (three cures): the stop by the way on foot (fuelTowLines, fuelFootWay), truck and trailer planned together (Driving #40, fuelTowWay), the screening plant's filler (Hands #7). Out: FUEL_TOW_ROOM, fuelTowSpots, fuelTowPicks.
+- LA: Coastal Beach Gear and the surfboard are the looks' versions (js/lacoast.js, js/lahollywood.js whole); Hands #7's e1344a63 and 58dbbccb are out in these two files, their cures in js/longtools.js, kelo-mocap.js, animations.js stay.
+- graintruck.glb built anew: the looks' model with the opening end gate (ctl_endgate, js/farmhaul.js needs it). numpy<2 for Blender: see trial-eightyfifth.md.
+- One filler for hose and jerry can (fuelCanFiller asks fuelFillers first). FUEL_FILLERS moved for the looks' truck, mixer, grain truck, low-loader and dozer: the old places missed the new models.
+- js/rigplan.js: both limits kept (never past the goal, never through the farm's wire). js/cabs.js: both.
+## BUG-473, how it works now
+- He parks where he can walk from the door to the nozzle and on to the filler. Truck and trailer are on his walking map while he fuels (fuelRigOnMap); by itself that takes 8 s. fuelBefore: he walks to the spot straight out from the filler and steps in from there.
+- Hitching: from ahead of the trailer one curve in reverse (fuelBackLine). Before, 0.01 rad in how he arrived decided whether the search found a way.
+- driveVehicle sends any stop on the runway's field to z -147 (runwayKeepOff): no stop is chosen there.
+## Checked, High, one run each, page errors 0 everywhere
+- On the last code: fuel trips v9 372 s, v19 257, v20 283, v21 dozer 333, v22 crusher 453, v23 grain truck 319, v24 paver 281, v25 screening plant 453: all filled; touches 0, but v19 one of 6.9 cm for 0.1 s. At the pump: dump truck, mixer, grain truck, pickup, low-loader from its own bay. LA: surfboard trip, beach shop. 625 nearest tests pass.
+- On 4204d271 (before the last fuel changes): test:affected against da5d8f7c, every one of the 524 files (package.json changed): one failed, scripts/skin-body.cjs asked for no level name; cured, passes. Smoke 168 models. Old save of live main with money (oldsave-money.cjs): wallet 12,000.25, ledger, LA, vehicles, fuel, diary all there. Field job ted 489 s, boat trip 279 s, welding a stool 709 s.
+## Not cured
+- The grain truck where it first parks, between the Workshops (24.8, -29.8): no room for the trailer. In the game it drives to the pump by itself.
+- The empty low-loader put at (20, -30) between the Workshops does not get out (artic-no-room), the same before the looks.
+## Not run
+npm test on the last commit, build:web, frame time, an old save on the last commit.

@@ -651,7 +651,7 @@ function woodMillModel(key, drawn) {
         g.add(m);
         const n = k => m.getObjectByName(k), spin = n(WOOD_MILL[key].spin);
         const size = woodGlbSize(rec.scene);
-        // (the table saw's push stick lies on its left wing, there from the start, until he takes it up)
+        // (the table saw's push stick lies right of its fence, there from the start, until he takes it up)
         const push = WOOD_MILL[key].push ? woodPushStickMake() : null;
         if (push) { m.add(push); woodPushHome(push); }
         return mmFinish(g, key, { glb: m, work: spin, spin, arm: n('arm') || null, feedA: n('mark_feed_a'), feedB: n('mark_feed_b'), part: n('mark_feed_a'), push, w: size.w, d: size.d });
@@ -714,8 +714,9 @@ function woodPushStickMake() {
       push.userData.grip = ps.getObjectByName('grip_push');
       return push;
     }
-// Where it lies on the saw: on the left wing's front half, pointing away from him, its heel and handle toward him
-const WOOD_PUSH_HOME = { x: -0.43, z: 0.25 };
+// Where it lies on the saw: right of the fence, pointing away from him, its heel and handle toward him, by the hand that
+// pushes with it. (On the left wing the one arm took it up and the other pushed: they crossed under his chin, BUG-492)
+const WOOD_PUSH_HOME = { x: 0.25, z: 0.13 }, WOOD_PUSH_OVER = 0.12;   // (lifted that far over the fence, metres)
 function woodPushHome(push, out) {
       const p = out || push.position;
       p.set(WOOD_PUSH_HOME.x, 34 * WOOD_IN, WOOD_PUSH_HOME.z);
@@ -809,11 +810,15 @@ async function woodUnloadLumber(ctx) {
 async function woodBoardOffRack(ctx, B) {
       const rack = typeof workshopModel === 'function' ? workshopModel('lumberrack') : null, def = WORKSHOP_MACHINES.lumberrack;
       const top = rack && def ? woodRackTop(rack) : null;
-      if (top) await woodToRack(ctx, rack, def, top);
+      const down = () => { if (typeof skinAway !== 'undefined') skinAway.fold = performance.now() + 6000; };   // (horns, a crest down while he is by it)
+      down(); if (top) await woodToRack(ctx, rack, def, top);
       woodBoardStage(B, woodMillState().stage);
       woodBoardRecentre(B, woodMillState().stage);
-      setCarriedObject(B.board, 0, top ? { from: top } : null);
-      await keloHandoffSettled();
+      // (it lies at his elbows with a shelf of lumber over it: he leans to it no more than his arms need. Bent as for a thing on a table his head was 7 to 20 cm in the boards, BUG-493)
+      const T = typeof indoorTrip !== 'undefined' ? indoorTrip : null, at = top && new THREE.Box3().setFromObject(top).getCenter(new THREE.Vector3()), lean = at && T && !T.pose && typeof routerLean === 'function';
+      if (lean) { routerLean(() => at); down(); await ctx.wait(350); }
+      const pose = lean ? T.pose : null;
+      try { setCarriedObject(B.board, 0, top ? { from: top } : null); await keloHandoffSettled(); } finally { if (pose && T.pose === pose) T.pose = null; }
     }
 // The board's pose on a machine (in the machine model's frame, glb metres): its fence edge's middle at mark a..b (e 0-1)
 function woodBoardOn(u, key, e, stage, out) {
@@ -874,8 +879,9 @@ function woodMitreHands(B, u, stage) {
 // (on the push stick's grip once he has taken it up), his left flat on the board's left half, holding it to the fence,
 // no nearer the blade than the table's front edge; once the board has gone on past, flat on the table there
 // (the push stick taken up once the board's back end is this far in front of the blade: its handle, 0.2 m back from
-// the heel, then in front of his shoulders, not behind them, where no hand goes)
-const WOOD_RIP_STICK = 0.22, WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
+// the heel, then in front of his shoulders, not behind them, where no hand goes). With it he stands that much further
+// back (WOOD_RIP_BACK, as far as his arms let him): its handle comes up toward him and was in his chin, 12 cm in the Lightning Bot's (BUG-492)
+const WOOD_RIP_STICK = 0.22, WOOD_RIP_SIDE = -0.23, WOOD_RIP_NEAR = 0.52, WOOD_RIP_BACK = 0.24, WOOD_RIP_LEFT = 0.34, _wrA = new THREE.Vector3(), _wrB = new THREE.Vector3();
 // His shoulder (side -1 left, 1 right: +x in his own frame), in the shop (without his body built: the small Kelo's,
 // js/kelo-body.js KELO_SHOULDER), and his arm's reach (shoulder to palm, as js/kelo-ik.js stretches it)
 function woodShoulder(side, out) {
@@ -996,17 +1002,18 @@ async function woodMillPass(ctx, key, title, ms, speech) {
         else await ctx.animate(ms * (k1 - k0), run);
         if (i === segs - 1 || !cur || T) continue;
         if (M.along && def.at) {
-          // (on along with the board, to the front rail; the last of the cut with the push stick off the wing, its heel
+          // (on along with the board, to the front rail; the last of the cut with the push stick from beside the fence, its heel
           // on the board's end: his hand never nearer the blade than the stick's handle)
-          await goTo(WOOD_RIP_SIDE, bodyZ(k1), 0, -1, false);
-          if (P && !rip.push && trailZ(k1) <= WOOD_RIP_STICK) {
+          const stick = P && (rip.push || trailZ(k1) <= WOOD_RIP_STICK);
+          await goTo(WOOD_RIP_SIDE, bodyZ(k1) + (stick ? Math.max(0, Math.min(WOOD_RIP_BACK, woodArmReach() / WOOD_U - 0.45)) : 0), 0, -1, false);
+          if (stick && !rip.push) {
             rip.push = P;
-            // (he leans in after the stick, as far as its handle goes, until it is back on the wing: upright he was 25 cm short)
+            // (he leans in after the stick, as far as its handle goes, until it is back by the fence: upright he was 25 cm short)
             if (typeof routerLean === 'function' && P.userData.grip) { const at = new THREE.Vector3(); routerLean(() => P.userData.grip.getWorldPosition(at)); }
             await ctx.wait(450);
             if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = P;
             const s0 = P.position.clone(), r0 = P.quaternion.clone();
-            await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); woodPushOn(B, from, P); P.position.lerpVectors(s0, P.position, e); P.quaternion.slerpQuaternions(r0, P.quaternion, e); });
+            await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); woodPushOn(B, from, P); P.position.lerpVectors(s0, P.position, e); P.position.y += Math.sin(Math.PI * e) * WOOD_PUSH_OVER; P.quaternion.slerpQuaternions(r0, P.quaternion, e); });
           }
           continue;
         }
@@ -1021,9 +1028,9 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       woodBoardStage(B, st.stage);
       savePersistentBrainState();
       if (rip.push) {
-        // (the push stick laid back on the wing, his hand on it)
+        // (the push stick laid back by the fence, his hand on it)
         const s0 = rip.push.position.clone(), r0 = rip.push.quaternion.clone(), s1 = woodPushHome(rip.push, new THREE.Vector3()), r1 = new THREE.Quaternion().setFromAxisAngle(_wmY, Math.PI / 2);
-        await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); rip.push.position.lerpVectors(s0, s1, e); rip.push.quaternion.slerpQuaternions(r0, r1, e); });
+        await ctx.animate(600, k => { const e = k * k * (3 - 2 * k); rip.push.position.lerpVectors(s0, s1, e); rip.push.position.y += Math.sin(Math.PI * e) * WOOD_PUSH_OVER; rip.push.quaternion.slerpQuaternions(r0, r1, e); });
         if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === rip.push) keloHeldTool.obj = null;
         rip.push = null;
         if (typeof indoorTrip !== 'undefined') indoorTrip.pose = null;

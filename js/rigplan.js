@@ -448,6 +448,8 @@ async function rigDrive(v, target, rig) {
       // (on the move the curve must start where it is now: what fits in one slice is taken, a longer one is planned standing)
       const quick = () => { const r = rigToJob(me(), pose(), rig.goals, { load: rig.load, others: rig.others && rig.others() }).step(MAN_SLICE_MS); return r.done ? r.path : undefined; };
       let path = far() < RIG_NEAR ? (await plan({})) || (rig.join && far() < RIG_NEAR / 2 ? await plan({ deep: true, maxMs: 2500 }) : null) : null;
+      // (the roads there would not take truck and load: all of the way planned with both, js/maintenance.js maintTowWhole)
+      if (!path && rig.whole) path = await rig.whole(pose());
       if (!path && rig.join) {
         const route = rigRouteFrom(target), first = route && route.find(p => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) >= 4);
         const off = first ? Math.abs(manWrap(Math.atan2(first.x - state.botPos.x, first.z - state.botPos.z) - state.botRotY)) : 0;

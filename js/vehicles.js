@@ -273,8 +273,17 @@ function registerVehicle(name) {
 // What wheels stand on at (x, z): a road's drawn top where one is laid (js/roads.js; they were 3 to 6 cm down in the asphalt), else
 // the ground. (Not a kerb's top: this is asked under an axle's middle, not under its wheels.)
 function wheelFloorAt(x, z) {
-      const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null;
+      const y = getIslandGroundHeight(x, z), r = typeof roadSurfaceTopAt === 'function' ? roadSurfaceTopAt(x, z) : null, s = wheelSlabAt(x, z);
+      if (s !== null && s > y && !(r !== null && r > s)) return s;
       return r !== null && r > y - 0.05 && r < y + 0.12 ? r : y;
+    }
+// The concrete they drive on by the buildings: the Workshop hangar's floor, its apron and the road behind it, the north yard's
+// halls. Without it a truck stood 12 cm down in the hangar's floor and its low parts went through the slab (BUG-481)
+function wheelSlabAt(x, z) {
+      const H = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null;
+      if (H && typeof WS_F1 === 'number' && Math.abs(x - H.x) < H.w / 2 && Math.abs(z - H.z) <= H.d / 2) return WORKSHOP_PAD_Y + WS_F1;
+      const s = typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(x, z) : null;
+      return s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
     }
 function vehicleGroundY(v) {
       const type = vehicleTypeFor(v.name);
@@ -1362,6 +1371,17 @@ function boardingSpotInside(p) {
       return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
     }
 
+// The nearest place on a road, DRIVE_BESIDE at most from it, where a machine this long can stand facing any way (null: none)
+function driveRoadBeside(dest, d, G) {
+      if (typeof keloRoadAt !== 'function' || typeof drvBadGround !== 'function') return null;
+      const R = d.len / 2;
+      for (let r = 1; r <= DRIVE_BESIDE; r++) for (let k = 0, n = Math.max(8, Math.round(r * 4)); k < n; k++) {
+        const x = dest.x + Math.cos(k * 2 * Math.PI / n) * r, z = dest.z + Math.sin(k * 2 * Math.PI / n) * r, i = G ? drvCell(x, z) : -1;
+        if (keloRoadAt(x, z) && !drvBadGround(x, z) && obstacleClearAt(x, z, R) && !(i >= 0 && G[i] < R)) return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 };
+      }
+      return null;
+    }
+
 // Where a vehicle can really stop for this target: an aircraft sets down on open, dry, gentle ground
 // (never on a roof, in a building or in the lake); a boat stays on the water short of the beach
 function vehicleDestination(v, type, target, posed = false) {
@@ -1373,7 +1393,12 @@ function vehicleDestination(v, type, target, posed = false) {
         const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m ? drvSize(v, m) : null;
         // (or something drawn there that no list has: js/vehiclesolid.js)
         const G = d && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(v)) : null, i = G ? drvCell(dest.x, dest.z) : -1;
-        if (d && (!obstacleClearAt(dest.x, dest.z, d.half + 0.3) || (i >= 0 && G[i] < d.half + 0.3))) return openGroundNear(dest, d.len / 2) || dest;
+        if (d && (!obstacleClearAt(dest.x, dest.z, d.half + 0.3) || (i >= 0 && G[i] < d.half + 0.3))) {
+          const open = openGroundNear(dest, d.len / 2);
+          // (the yard's streets are no open ground to that: asked for a spot in the LA bridge's wall, 5 u from the street, it went 53 u off and
+          // stopped there, BUG-483. Then the nearest road with room for it, if one is beside the place)
+          return (!open || Math.hypot(open.x - dest.x, open.z - dest.z) > DRIVE_BESIDE) && driveRoadBeside(dest, d, G) || open || dest;
+        }
       }
       if (type.mode === 'air' && type.kind !== 'plane' && typeof openGroundNear === 'function') {
         // Its own helipad or balloon field is made for landing on (the hangar wall beside the pad

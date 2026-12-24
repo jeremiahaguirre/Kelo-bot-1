@@ -256,7 +256,8 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
           if (!visit.readyAt || visit.leaving || state.targetPos?.x !== office.x || state.targetPos.z !== office.z) return false;
         } else if (!(distanceToOffice() < Math.max(0.6, radius))) return false;
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
-        const parcels = state.mailbox.slice();
+        // (what a machine of the board line waits for first: he takes only so many a trip)
+        const parcels = state.mailbox.slice().sort((p, q) => (q.kind === 'linecrate') - (p.kind === 'linecrate'));
         let skipped = false;
         renderAllUI();
         let delivered = 0;

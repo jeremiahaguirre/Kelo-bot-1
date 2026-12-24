@@ -119,7 +119,7 @@ const SITE = {
     face: { x: -270, z: -290 },        // where the first face is opened
     floorY: 0.6,
     crusher: { x: -190, z: -205 }, screens: { x: -175, z: -192 }, office: { x: -160, z: -178 },
-    weighbridge: { x: -170, z: -165 },
+    weighbridge: { x: -170, z: -175 },   // (all of its 30 units on the level yard, which begins at z -160: its north end stood in the bank)
     stockpiles: [{ id: 'gravel', x: -215, z: -180 }, { id: 'aggregate', x: -235, z: -180 }, { id: 'fines', x: -255, z: -180 }]
   },
   // The gold vein he drills for: up the north-west foothills, just north of the quarry

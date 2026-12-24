@@ -137,12 +137,14 @@ function* siteRefreshMeshSteps(mesh, box) {
       return put;
     }
 
-// What he stands on at the weighbridge, or null: its concrete, and the deck on it (js/scene.js keloFloorAt; he waded through the plate)
+// What he and wheels stand on at the weighbridge, or null: its concrete, and the deck on it (js/scene.js keloFloorAt, js/vehicles.js
+// wheelSlabAt; he waded through the plate)
+var QUARRY_SCALE_TOP = { rim: 0.02, deck: 0.05 };   // over the yard round it
 var quarryScale;   // { x, z, y }: where it is built, on ground so high (var: the floor is asked for while the scripts are still loading)
 function quarryFloorAt(x, z) {
       const S = quarryScale; if (!S) return null;
       const dx = Math.abs(x - S.x), dz = Math.abs(z - S.z);
-      return dx < 2.4 && dz < 14.4 ? S.y + 0.35 : dx < 3 && dz < 15 ? S.y + 0.25 : null;
+      return dx < 2.4 && dz < 14.4 ? S.y + QUARRY_SCALE_TOP.deck : dx < 3 && dz < 15 ? S.y + QUARRY_SCALE_TOP.rim : null;
     }
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------
 let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryCrusherFly = null, quarryDust = null, quarryCrushing = false;
@@ -409,11 +411,13 @@ function quarryBuild3D() {
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(mx, mz, 1.2, 0.9, { quarry: true, part: 'explosives magazine' }));
         // the weighbridge (aligned north-south with quarry_road)
         const W = S.weighbridge, wy = gy(W.x, W.z);
-        box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
-        box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
+        // (let into the yard, its deck flush with it, as the plants' is: it stood 22 cm proud, and wheels went through it, BUG-558)
+        const over = m => { const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = -6; c.polygonOffsetUnits = -16; return c; };
+        box(over(M.concrete), 30, 0.3, 6, W.x, wy + QUARRY_SCALE_TOP.rim - 0.15, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
+        box(over(M.steel), 28.8, 0.1, 4.8, W.x, wy + QUARRY_SCALE_TOP.deck - 0.05, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2, posts: 3.8 }) : null;   // (it hung in the air; its posts go 0.2 into the ground)
-        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 4.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
+        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 15); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 14.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
         quarryShowStock();
       }
       if (quarryObs.length) {

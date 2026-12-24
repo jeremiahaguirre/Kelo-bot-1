@@ -283,7 +283,8 @@ function wheelSlabAt(x, z) {
       const H = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null;
       if (H && typeof WS_F1 === 'number' && Math.abs(x - H.x) < H.w / 2 && Math.abs(z - H.z) <= H.d / 2) return WORKSHOP_PAD_Y + WS_F1;
       const s = typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(x, z) : null;
-      return s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      const h = s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      return h !== null ? h : typeof quarryFloorAt === 'function' ? quarryFloorAt(x, z) : null;   // (the quarry's weighbridge, js/quarry.js, BUG-558)
     }
 // Under its two axles, `half` before and behind its middle, the mean of both: parked and ridden alike, on both of them (BUG-501: parked it
 // stood on the ground under its middle, and across a kerb it dropped 10 cm as he took it)

@@ -123,6 +123,7 @@ if (typeof activeBuild === 'function') {
       if (!['gathering', 'testing', 'complete'].includes(p.status)) { agendaDone(t.id, `The ${String(p.bom.name).toLowerCase()} is finished.`); return true; }
       if (activeBuild() !== p) return 'waiting';
       const work = assemblyWork();
+      if (!work && typeof assemblyRests === 'function' && assemblyRests(p)) { agendaWait(t.id, { type: 'time', label: p.waitingOn || 'a better moment for it', until: p.restUntil }); return 'waiting'; }
       if (!work) { agendaWait(t.id, { type: 'delivery', label: 'the next parts kit from my list' }); return 'waiting'; }
       agendaSyncBuild(t, p);
       const r = await work();

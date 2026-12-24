@@ -196,6 +196,9 @@ function keloLongFloorAt(x, z, y0) {
 
 // On a trip into a building: doors, shelves and lamps around him
 function keloLongIndoors() { return typeof indoorTrip !== 'undefined' && indoorTrip.active; }
+// (all of LA is one such trip: on its streets and its beach there is no door ahead of him. He carried the surfboard by its tail, 2.7 m of it
+// out in front, from the shop to the water and back)
+function keloLongUnderRoof() { return keloLongIndoors() && !(typeof laTrip !== 'undefined' && laTrip.phase === 'la' && !laTrip.room); }
 
 // Where the tool goes this frame, in his own frame: his right hand's grip (R), his left's (L), its turn (q), and how
 // far his right hand is from its head (d).
@@ -291,7 +294,7 @@ function keloLongPose(obj, dt) {
         // (a surfboard, wide as he is, stays ahead of his chest all the way down: upright, a palm on either face; indoors its nose out
         // ahead, under a door's head, and he holds it near its tail)
         const board = S.wide * sc > 0.6, side = board ? 0.03 : 0.22;
-        if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongIndoors() ? 1 : 0, keloLongIndoors() ? 1 : 0, 3, dt);
+        if (board) G.inside = dampTo(G.obj === obj && !first ? G.inside : keloLongUnderRoof() ? 1 : 0, keloLongUnderRoof() ? 1 : 0, 3, dt);
         const c = board ? 0.985 - 0.59 * G.inside : Math.max(0.3, Math.min(0.96, (KELO_LONG_TOP - Math.max(0, G.ground)) / len)), s = Math.sqrt(Math.max(0, 1 - c * c - side * side));
         _klA.set(-side, -c, -s * (board ? G.inside : 1)).normalize();
         sep = 0.3;

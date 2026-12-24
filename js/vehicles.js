@@ -1927,8 +1927,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           }
         }
       }
+      // (opts.planned: the whole way from where it stands, tractor and trailer, as poses it follows exactly, js/fueldepot.js fuelTowWay)
+      const own = opts && opts.planned && state.riding === v.id ? await opts.planned({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY }) : null;
+      if (own) { target = own.goal; own.path.exact = true; Object.assign(manState, { traj: own.path, i: 0, s: 0, v: 0, pause: 0, goal: target, rider: v.id }); }
       let runIn = false;
-      if (artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      if (!own && artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
         const pts = near || await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
@@ -1943,7 +1946,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
       }
-      let linedUp = false;
+      let linedUp = Boolean(own);
       if (lead) {
         state.targetPos = { ...lead };
         await waitForDriveArrival();
@@ -1960,7 +1963,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (posed && rigged === null) await driveSpinFirst(v, target, opts.rotY + Math.PI / 2);
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
       if (rigged === null) try {
-        state.targetPos = vehicleDestination(v, type, target, posed);
+        state.targetPos = own ? { ...target } : vehicleDestination(v, type, target, posed);
         // a stop with a heading: once it is near, the route is planned again from there, which plans the
         // manoeuvre into the pose (js/manoeuvre.js manConsider)
         let replanned = false;
@@ -1982,14 +1985,17 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (posed) manSetPoseGoal(null);
       }
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
-      const arriveAt = vehicleDestination(v, type, target, posed);
+      const arriveAt = own ? target : vehicleDestination(v, type, target, posed);
       // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
       // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
       const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
       const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
       // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
       const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
-      const reached = rigged !== null ? rigged : Boolean(nose) || short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE);
+      // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
+      const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= size.len / 2 + DRIVE_ARRIVE_TOLERANCE;
+      if (!beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
+      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

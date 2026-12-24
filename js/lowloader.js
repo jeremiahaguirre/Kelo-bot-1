@@ -446,8 +446,8 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // Workshop (7 u wide, its corner at (64, -111)) it has to go out past the lane first and come back, and it stood at that corner for good
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. [] if none
 const ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40;
-function articRoom(v, from, route) {
-      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = LL_ROUND + 0.6, S = 8;
+function articRoom(v, from, route, round = LL_ROUND) {
+      const own = o => o.parkedMachine && (o.parkedMachine === v.id || o.parkedMachine === v.load), B = new Map(), got = new Map(), wide = round + 0.6, S = 8;
       for (const o of typeof worldObstacles !== 'undefined' ? worldObstacles : []) {
         if (own(o)) continue;
         const r = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + wide;
@@ -469,10 +469,10 @@ function articRoom(v, from, route) {
         let r = got.get(k);
         if (r === undefined) {
           r = 2;
-          if ((typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || llDrawnNear(v, x, z, LL_ROUND, true)) r = 0;
+          if ((typeof drvBadGround === 'function' && drvBadGround(x, z)) || (typeof drvOffGridGrade === 'function' && drvCell(x, z) < 0 && drvOffGridGrade(x, z)) || (town && drvInTown(x, z)) || !beside(x, z) || llDrawnNear(v, x, z, round, true)) r = 0;
           else {
-            for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < LL_ROUND) { r = 0; break; } if (d < wide) r = 1; }
-            for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, LL_ROUND) ? 0 : 1;
+            for (const o of B.get(Math.floor(x / S) * 4096 + Math.floor(z / S)) || []) { const d = obstacleProbe(o, x, z).d; if (d < round) { r = 0; break; } if (d < wide) r = 1; }
+            for (const b of others) if (r && drvInBox(b, x, z, wide)) r = drvInBox(b, x, z, round) ? 0 : 1;
             if (r === 2 && llDrawnNear(v, x, z, wide)) r = 1;
           }
           got.set(k, r);
@@ -480,26 +480,27 @@ function articRoom(v, from, route) {
         return r;
       };
     }
-// Where along the rig its rounds sit, and where the trailer's axles are now
+// Where along the rig its rounds sit (front: ahead of the tractor's origin; back: behind its hitch, which is at kp), and where the trailer's axles are now
 function articBody(v, from) {
       const U = LL_U, Lt = (LL_KINGPIN - llTrackX(v)) * U, m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, ax = m && m.userData && m.userData.llAxle, front = [], back = [];
       for (let a = 3.8 * U - 1.2; a > LL_DECK_FRONT * U; a -= 2.4) front.push(a);
       for (let a = (LL_KINGPIN - LL_DECK_FRONT) * U + 1.2, e = (LL_KINGPIN - llDeckRear(v)) * U - 1.2; ; a += 2.4) { back.push(Math.min(a, e)); if (a >= e) break; }
       const kx = from.x + Math.sin(from.h) * LL_KINGPIN * U, kz = from.z + Math.cos(from.h) * LL_KINGPIN * U;
       const near = ax && !from.straight && Math.hypot(ax.x - kx, ax.z - kz) < Lt * 1.5;
-      return { Lt, front, back, bx: near ? ax.x : kx - Math.sin(from.h) * Lt, bz: near ? ax.z : kz - Math.cos(from.h) * Lt };
+      return { kp: LL_KINGPIN * U, Lt, front, back, bx: near ? ax.x : kx - Math.sin(from.h) * Lt, bz: near ? ax.z : kz - Math.cos(from.h) * Lt };
     }
 // One step on to (x, z, h) with the trailer's axles at (bx, bz): where they are then, how far it is folded, and the least room any of it has
 function articOn(B, room, x, z, h, bx, bz, look = true) {
-      const U = LL_U, sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * LL_KINGPIN * U, kz = z + sz * LL_KINGPIN * U, L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
+      const sx = Math.sin(h), sz = Math.cos(h), kx = x + sx * B.kp, kz = z + sz * B.kp, L = Math.hypot(kx - bx, kz - bz) || 1, ux = (kx - bx) / L, uz = (kz - bz) / L;
       const out = { bx: kx - ux * B.Lt, bz: kz - uz * B.Lt, fold: Math.acos(Math.max(-1, Math.min(1, ux * sx + uz * sz))), room: 2 };
       if (!look) return out;
       for (const a of B.front) { out.room = Math.min(out.room, room(x + sx * a, z + sz * a)); if (!out.room) return out; }
       for (const a of B.back) { out.room = Math.min(out.room, room(kx - ux * a, kz - uz * a)); if (!out.room) return out; }
       return out;
     }
-function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route)) {
-      const R = A.turnR * 1.08, B = articBody(v, from), C = ARTIC_CELL, posed = Number.isFinite(goal.h), t0 = performance.now();
+// (B: another tractor and trailer, js/fueldepot.js; looks: how long it may look)
+function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route), B = articBody(v, from), looks = ARTIC_LOOKS) {
+      const R = A.turnR * 1.08, steps = Math.max(2, Math.min(ARTIC_PIECE, Math.round(R * 0.3))), cell = steps / 2, C = ARTIC_CELL, posed = Number.isFinite(goal.h), t0 = performance.now();
       // (how far it is from everywhere to the goal, for a round as wide as the rig)
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const q of [from, goal, ...route]) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
@@ -518,7 +519,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route))
           }
         } }
       const roads = typeof drvRoads === 'function' && typeof drvCell === 'function' ? drvRoads() : null, onRoad = (x, z) => { const i = drvCell(x, z); return i < 0 || roads[i]; };
-      const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / 2)},${Math.round(q.z / 2)},${Math.round(DUBINS_MOD(q.h) / (Math.PI / 24)) % 48},${Math.round(q.fold * 3)}`;
+      const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell)},${Math.round(q.z / cell)},${Math.round(DUBINS_MOD(q.h) / (Math.PI / 24)) % 48},${Math.round(q.fold * 3)}`;
       const start = { x: from.x, z: from.z, h: from.h, bx: B.bx, bz: B.bz, fold: 0, g: 0, d: 0, k: 0, up: null, pts: [] };
       // (on along a curve [{ x, z, h }] from q: the trailer's axles and the cost at its end, or null where it does not go)
       const run = (q, pts) => {
@@ -538,7 +539,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route))
         return pts;
       };
       Q.put(0, start);
-      for (let n = 0; Q.n && n < ARTIC_LOOKS; n++) {
+      for (let n = 0; Q.n && n < looks; n++) {
         if (n % 8 === 7) yield;
         const q = Q.take();
         if (q.old) continue;
@@ -557,7 +558,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route))
         }
         for (const k of [0, 1, -1, 0.5, -0.5]) {
           const pts = []; let { x, z, h } = q;
-          for (let s = 0; s < ARTIC_PIECE; s++) { const dh = k / R; x += Math.sin(h + dh / 2); z += Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
+          for (let s = 0; s < steps; s++) { const dh = k / R; x += Math.sin(h + dh / 2); z += Math.cos(h + dh / 2); h += dh; pts.push({ x, z, h }); }
           const i = at(x, z); if (i < 0 || D[i] === Infinity) continue;
           const e = run(q, pts); if (!e) continue;
           const p = { x, z, h, bx: e.bx, bz: e.bz, fold: e.fold, d: e.d, k, up: q, pts, g: q.g + e.cost + Math.abs(k) * 0.15 + Math.abs(k - q.k) * 0.3 }, id = key(p), o = seen.get(id);

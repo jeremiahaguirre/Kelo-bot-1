@@ -8,7 +8,7 @@ const FARM_LIFE = {
   counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.05, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.98, 0.9, 0.62] },
   table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], put: [-3.0, 2.45] },
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
-  bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.7, -3.75] },
+  bed: { by: [4.88, -3.68, -1, 0], at: [3.75, 0.72, -3.16] },
   fireH: 5, coldC: 8, hungry: 72, nights: 3
 };
 const farmLife = { pose: null, boots: null, bootsOf: null, fit: new WeakMap(), props: new Map(), pan: null, food: null, tap: null, water: false, fire: 0, cooking: false, fireMat: null };
@@ -71,6 +71,7 @@ async function farmLifeBootsTo(on) {
     }
 // Boots off, hands washed under the tap and dried
 async function farmHouseWash() {
+      if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null, 0, { stow: true }); await keloHandoffSettled(); }   // (his hands free)
       const S = FARM_LIFE; if (!(await farmGo(farmInAt('farmhouse', 0, 6.3), 240000, 0.5)) || !(await farmLifeInside())) return false;
       await farmLifeBootsTo(false);
       if (!(await farmLifeStand(S.basin.by))) return false;
@@ -99,7 +100,6 @@ async function farmHouseMeal() {
       const hour = worldNow().hour, name = hour < 10 ? 'breakfast' : hour < 16 ? 'the midday meal' : 'supper';
       farmSay(`Going in to cook ${name}`, '🏡', `The farm pays me in food: ${menu.from}.`);
       try {
-        if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null); await keloHandoffSettled(); }
         if (!(await farmHouseWash()) || !(await farmLifeStand(S.counter.by))) return false;
         farmSay(`Fetching the eggs for ${name}`, '🥚', 'Laid this week, a hundred steps from this bowl.');
         await farmLifeTake('bowl'); if (!(await farmLifeStand(S.range.by))) return false;
@@ -167,11 +167,19 @@ function farmHouseChores(add) {
       if (state.fullness < FARM_LIFE.hungry && T.mealDay !== day && farmHouseMenu()) add(state.fullness < 45 ? 84 : 57, 'house:meal', 'Cook and eat in the farmhouse', farmHouseMeal);
       if (farmHouseCold() && !farmHouseBurning() && T.stoveDay !== day) add(39, 'house:stove', 'Light the wood stove in the farmhouse', async () => { const ok = await farmHouseStove(); if (ok) T.stoveDay = day; return ok; });
     }
+// Behind the stove's glass: logs in their embers and flames over them
+function farmLifeFlames() {
+      const c = document.createElement('canvas'), W = c.width = 128, H = c.height = 96, g = c.getContext('2d'); g.fillStyle = '#120503'; g.fillRect(0, 0, W, H); let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const bed = g.createLinearGradient(0, H, 0, H * 0.45); bed.addColorStop(0, '#ff6a18'); bed.addColorStop(1, 'rgba(120,20,4,0)'); g.fillStyle = bed; g.fillRect(0, H * 0.45, W, H);
+      for (const [n, col, w, h] of [[13, 'rgba(226,72,14,0.75)', 15, 62], [11, 'rgba(255,146,36,0.8)', 9, 44], [8, 'rgba(255,226,130,0.9)', 5, 26]]) for (let i = 0; i < n; i++) { const x = 12 + rnd() * (W - 24), t = h * (0.55 + rnd() * 0.45), b = H - 14; g.fillStyle = col; g.beginPath(); g.moveTo(x - w / 2, b); g.quadraticCurveTo(x - w * 0.7, b - t * 0.5, x + (rnd() - 0.5) * w * 1.6, b - t); g.quadraticCurveTo(x + w * 0.7, b - t * 0.45, x + w / 2, b); g.fill(); }
+      for (const [x, y, w] of [[14, H - 17, 98], [30, H - 27, 74]]) { g.fillStyle = '#1c0b06'; g.beginPath(); g.ellipse(x + w / 2, y, w / 2, 6, 0.04, 0, 7); g.fill(); g.strokeStyle = '#ff7a20'; g.lineWidth = 1.5; g.stroke(); }
+      const t = keloPictureTexture(new THREE.CanvasTexture(c)); t.flipY = false; return t;
+    }
 // Every frame the house is there (js/farmhouse.js farmHouseFrame): the boots, the water, the fire behind the stove's glass
 function farmHouseLifeFrame(now, dt, H, shell) {
       if (!H.group) return; const L = farmLife; farmLifeBoots(H, shell);
       if (!L.fireMat) H.group.traverse(o => { if (o.isMesh && /^own\.fire/.test(o.material.name)) L.fireMat = o.material; });
-      L.fire = Math.max(0, Math.min(1, L.fire + (farmHouseBurning() ? dt : -dt) / 4)); if (L.fireMat && H.drawn) { L.fireMat.emissive.setHex(0xff7a22); L.fireMat.emissiveIntensity = L.fire * (1.5 + 0.35 * Math.sin(now * 0.011) + 0.25 * Math.sin(now * 0.027 + 1)); }
+      L.fire = Math.max(0, Math.min(1, L.fire + (farmHouseBurning() ? dt : -dt) / 4)); if (L.fireMat && H.drawn) { if (!L.fireMat.emissiveMap) { L.fireMat.emissiveMap = farmLifeFlames(); L.fireMat.emissive.setHex(0xffffff); L.fireMat.needsUpdate = true; } L.fireMat.emissiveIntensity = L.fire * (1.1 + 0.25 * Math.sin(now * 0.011) + 0.25 * Math.sin(now * 0.027 + 1)); }
       if (L.water && !L.tap) { L.tap = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.014, 0.21 * FARM_U, 8), new THREE.MeshStandardMaterial({ color: 0xcfe4ec, roughness: 0.05, transparent: true, opacity: 0.55 })); L.tap.name = 'farmHouse:water'; L.tap.userData.solidPass = 'water'; scene.add(L.tap); }
       if (L.tap) { L.tap.visible = L.water; if (L.water) { const t = FARM_LIFE.basin.tap; farmLifeV([t[0], t[1] - 0.115, t[2]], L.tap.position); L.tap.scale.x = 1 + 0.12 * Math.sin(now * 0.05); } }
     }

@@ -961,7 +961,7 @@ function farmBuildingDone(key) {
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 // He sleeps in his own bed in town, always: the farmhouse had no rooms and no bed, and he stood asleep before its door (BUG-305); it has them now
-// (js/farmhouse.js), but a night there is not one of his activities yet. An old save where he had moved in ('farm') sleeps in town as well.
+// (js/farmhouse.js), and a night there now and then is one of his activities (js/farmhouselife.js), his home stays in town. An old save where he had moved in ('farm') sleeps in town as well.
 function farmChooseHome() {
       const F = farmState();
       if (F.home === 'town') return;

@@ -29,6 +29,7 @@ const SHADER_WARM = {
   LAMPS_MOST_MS: 12000,    // a slow machine: the lamps come on after this, prepared or not
   LAMPS_MS: 6,             // spent a frame on every shader anew, for more lamps
   LINK_MS: 4,              // spent a frame on finishing prepared shaders before they are drawn
+  ONE_MS: 4,               // after this much of one of these in a frame the others wait for the next
   TEXTURE_MS: 3,           // spent a frame on sending pictures to the graphics card before they are drawn (at least one)
   START_MS: 40,            // the same before the first picture, in slices so the page stays alive (12 left it waiting: the queue was done 2 s before)
   MODELS_MS: 3500,         // the first picture waits this long at most, from when the world stands, for the models on their way
@@ -946,10 +947,12 @@ function shaderWarmFrame(now) {
       // (what the first picture did without: a few at a time, the next when the driver has those. What he turns to waits for no others)
       if (shaderWarmFirst.rest && shaderWarm.calm) shaderWarmFirst.rest = false;
       if (shaderWarmFirst.rest) shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
+      const t0 = performance.now(), spent = () => performance.now() - t0 > SHADER_WARM.ONE_MS;
       if (!(shaderWarmFirst.rest && shaderWarm.asking)) shaderWarmBuild();
-      shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
+      // (one of the three a frame: a shader asked for, one taken up and a picture sent, 10 to 30 ms each, made one frame in the first half minute too long)
+      if (spent()) shaderWarm.asking = true; else shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
       shaderWarmLetGo(performance.now());
-      shaderWarmSend(SHADER_WARM.TEXTURE_MS);
+      if (!spent()) shaderWarmSend(SHADER_WARM.TEXTURE_MS);
     }
 
 if (typeof keloEveryFrame === 'function') { keloEveryFrame(shaderWarmFrame); keloEveryFrame(shaderWarmShapesFrame); }

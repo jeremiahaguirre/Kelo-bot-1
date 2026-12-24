@@ -101,6 +101,7 @@ with at(K):
         zd = .712
         # over the mudguard the fixed quarter window, its post in front of the mudguard, where the door hangs
         for a, b, c, d in ((HF-.02, HF+.03, FLOOR, RF), (-1.90, -.40, RF-.05, RF), (-1.90, HF, WH, WH+.035)): box(a, b, c, d, zd-.018, zd+.014, B, 0)
+        for y in (1.72, 2.62): box(-.955, -.925, y-.04, y+.04, .720, .745, S, 0)      # (the hinges' leaves on the post)
         box(-1.90, HF-.02, WH+.03, RF-.04, zd-.004, zd+.002, 'glass', 0)
         rail([(-.36, FLOOR+.30, .72), (-.33, FLOOR+.30, .757), (-.33, FLOOR+1.0, .757), (-.36, FLOOR+1.0, .72)], .014, B, .03)
         mirror([(-.35, RF-.03, .72), (-.33, RF-.03, 1.08), (-.33, RF-.17, 1.13)], .17, .30)
@@ -122,7 +123,7 @@ def door_leaf():
     box(.03, DW-.03, y0+.045, y1-.035, .012, .018, 'glass', 0)
     for y in (1.72, 2.62): cyl((0, y-.05, .028), (0, y+.05, .028), .013, S, seg=6)
     box(DW-.12, DW-.02, 1.68, 1.80, .028, .038, B, 0); rail([(DW-.10, 1.74, .036), (DW-.10, 1.74, .062), (DW-.035, 1.74, .062), (DW-.035, 1.74, .036)], .009, S, .01)
-    rail([(.06, 2.02, .004), (.06, 2.02, -.04), (DW-.07, 2.02, -.04), (DW-.07, 2.02, .004)], .010, B, .02)
+    rail([(.06, 2.02, .014), (.06, 2.02, -.04), (DW-.07, 2.02, -.04), (DW-.07, 2.02, .014)], .010, B, .02)
 with on(empty('door', (DH, 0, -.722))):
     with at(mirror=True): door_leaf()
 with at(DH, 0, .722): door_leaf()

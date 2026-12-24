@@ -132,11 +132,12 @@ with on(house):
         empty('mark_joy_%s_grip' % nm, (0, .15, 0), parent=j)
     prism([(.68, y0), (.78, y0), (.76, y0+.22), (.73, y0+.24), (.67, y0+.24)], sz-.17, sz+.17, I, b=.012)
     for dz, nm in ((-.1, 'L'), (.1, 'R')):
+        box(.605, .72, y0+.19, y0+.30, sz+dz-.014, sz+dz+.014, D, 0)      # (the bracket on the console that it turns in)
         t = empty('ctl_travel_'+nm, (.62, y0+.3, sz+dz), parent=house)
         with on(t):
             lathe([(.030, -.012), (.024, .012), (.010, .035)], 'bit_black', 'y', seg=8, cap=False); cyl((0, -.02, 0), (-.06, .36, 0), .010, 'bit_steel', seg=6); box(-.085, -.045, .355, .45, -.019, .019, 'bit_black', .008)
             with at(-.1, -.17, 0, rz=20): box(-.10, .10, -.012, .012, -.04, .04, 'rubber', 0); [box(-.08+k*.045, -.065+k*.045, .012, .017, -.035, .035, 'rubber', 0) for k in range(4)]
-            cyl((-.03, -.15, 0), (.0, -.10, 0), .014, 'bit_steel', seg=6)
+            cyl((-.03, -.15, 0), (.0, 0, 0), .014, 'bit_steel', seg=6)
         empty('mark_travel_%s_grip' % nm, (-.065, .4, 0), parent=t); empty('mark_pedal_travel_'+nm, (-.12, -.15, 0), parent=t)
     sp = empty('ctl_swing', (.66, y0+.02, sz+.24), parent=house, rz=.35)
     with on(sp): box(-.18, 0, .003, .028, -.04, .04, 'rubber', 0); [box(-.16+k*.045, -.145+k*.045, .027, .032, -.035, .035, 'rubber', 0) for k in range(4)]; box(-.03, .02, -.035, .010, -.03, .03, D, 0)

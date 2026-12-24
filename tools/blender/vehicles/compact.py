@@ -22,7 +22,7 @@ for nm, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
 prism([(-.42, .39), (-.16, .33), (.16, .33), (.42, .39), (.42, .47), (.16, .53), (-.16, .53), (-.42, .47)], FX-.07, FX+.07, D, 'x', .010)
 for s in both():
     lathe([(.085, .38), (.085, .49), (.06, .52)], D, x=FX, y=FR, seg=12); lathe([(.12, .20), (.12, .44), (.15, .45), (.15, .53)], D, x=RX, y=RR, seg=16); ram((FX-.12, .43, .06), (FX-.12, .43, .36), .022, .55)
-cyl((FX-.30, .44, 0), (FX+.18, .44, 0), .045, S, seg=10)
+cyl((FX-.30, .44, 0), (FX+.18, .44, 0), .045, S, seg=10); box(FX-.09, FX+.09, .50, .60, -.09, .09, D, .008)      # (the axle's pivot under the frame)
 loft([[(x, a, -w), (x, a, w), (x, .84, w), (x, .84, -w)] for x, a, w in ((-.30, .48, .20), (.40, .50, .18), (1.62, .60, .17))], D, b=.014)
 box(.40, 1.30, .80, 1.14, -.19, .19, D, .02)
 prism([(-1.24, .46), (-1.12, .38), (-.50, .38), (-.28, .48), (-.28, .70), (-.40, .92), (-1.24, .96)], -.215, .215, P2, b=.02)
@@ -58,7 +58,7 @@ for s in both():
     box(-1.252, -1.148, 1.66, 1.78, .455, .470, S, 0); box(-1.252, -1.148, 1.66, 1.78, .530, .545, S, 0); cyl((-1.20, 1.74, .44), (-1.20, 1.74, .56), .013, S, seg=8); cyl((-1.20, 1.69, .44), (-1.20, 1.69, .56), .010, 'knob_red', seg=8)
 rail([(-1.20, 2.36, -.50), (-1.20, 2.525, -.50), (-1.20, 2.525, .50), (-1.20, 2.36, .50)], .026, D, .10)
 with wall(-1.235, 2.10, 0, '-x'): flat([(-.17, -.12, .003), (.17, -.12, .003), (.03, .18, .003), (-.03, .18, .003)], 'decal_red'); flat([(-.125, -.09, .0045), (.125, -.09, .0045), (0, .135, .0045)], 'lamp_amber')
-box(-1.234, -1.216, 2.05, 2.09, -.48, .48, D, 0)
+box(-1.234, -1.216, 2.05, 2.09, -.48, .48, D, 0); box(-1.234, -1.222, 1.985, 2.07, -.165, .165, D, 0)      # (the bar and the sign's plate)
 linkage(-1.20, -1.60, .50, .16, .30, .86, D)
 cyl((-1.22, .68, 0), (-1.66, .68, 0), .019, S, seg=8); prism([(-.10, .63), (-.10, .77), (.10, .77), (.10, .63), (.088, .63), (.088, .758), (-.088, .758), (-.088, .63)], -1.62, -1.42, 'lever_yellow', 'x', b=0); box(-1.68, -1.10, .475, .505, -.04, .04, D, 0)
 
@@ -80,7 +80,7 @@ seat(SX, CUSH, 0, 'seat', w=.46, base=.94-CUSH, back=.42, arms=False)
 SWX, SWY, R = HX + .45, HY + .40, .18
 sw = empty('steeringWheel', (SWX, SWY, 0), rx=-math.pi/2, ry=-.6)
 with on(sw), at(ry=90): steering(R, .015, column=.20)
-with on(sw): cyl((0, 0, -.18), (0, 0, -.44), .024, B, seg=10)
+with on(sw): cyl((0, 0, -.18), (0, 0, -.80), .024, B, seg=10)      # (the column, down into the console)
 for nm, a in (('grip_L', 60), ('grip_R', -60)): empty('mark_'+nm, (R*math.cos(math.radians(a)), R*math.sin(math.radians(a)), 0), parent=sw)
 with tag('dash'):
     prism([(.10, FLOOR), (.37, FLOOR), (.37, 1.36), (.20, 1.40), (.02, 1.30), (.04, 1.18), (.10, 1.10)], -.15, .15, I, b=.014)
@@ -89,7 +89,7 @@ box(.345, .375, FLOOR, 1.35, -.27, .27, D, .006); [rail([(.36, .96, s*.26), (.36
 for nm, x, z in (('clutch', .06, -.20), ('brake_L', .06, .20), ('brake_R', .06, .285)):
     pv = empty('ctl_'+nm, (x, FLOOR+.40, z))
     with on(pv):
-        cyl((0, 0, -.05 if z > 0 else .05), (0, 0, 0), .011, S, seg=8); cyl((0, 0, 0), (-.05, -.26, 0), .010, S, seg=6)
+        cyl((0, 0, {'clutch': .055, 'brake_L': -.055, 'brake_R': -.14}[nm]), (0, 0, 0), .011, S, seg=8); cyl((0, 0, 0), (-.05, -.26, 0), .010, S, seg=6)
         with at(-.05, -.26, 0, rz=-12): box(-.012, .012, -.04, .04, -.034, .034, 'rubber', 0)
     empty('mark_pedal_'+nm, (-.05, -.26, 0), parent=pv)
 tp = empty('ctl_throttle', (HX+.98, FLOOR+.02, .37), rz=-.4)
@@ -97,10 +97,11 @@ with on(tp): box(-.18, 0, 0, .018, -.03, .03, 'rubber', 0); box(-.03, .02, -.022
 empty('mark_pedal_throttle', (-.1, .03, 0), parent=tp)
 for nm, x, z, m in (('transmission', -.52, -.40, 'bit_black'), ('hitch', -.60, .40, 'lever_yellow'), ('pto', -.74, .46, 'lever_yellow')):
     box(x-.09, x+.09, .94, 1.16, z-.045, z+.045, I, .010) if nm != 'pto' else box(x-.06, x+.06, 1.0, 1.15, z-.03, z+.03, I, .008)
+    box(x-.03, x+.03, 1.02, 1.05, *((-.553, z) if z < 0 else (z, .553)), D, 0)      # (its arm from the mudguard)
     lv = empty('ctl_'+nm, (x, 1.16 if nm != 'pto' else 1.15, z))
     with on(lv): lever(.13, (-.02, 0), m)
     empty('mark_%s_grip' % nm, (-.02, .13, 0), parent=lv)
-jy = empty('ctl_loader', (-.36, 1.15, .42)); box(-.42, -.30, .78, 1.15, .38, .46, D, .008)
+jy = empty('ctl_loader', (-.36, 1.15, .42)); box(-.40, -.30, FLOOR-.02, 1.15, .38, .46, D, .008)
 with on(jy): lever(.20, (-.03, 0), 'bit_black')
 empty('mark_loader_grip', (-.03, .20, 0), parent=jy)
 empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.55, FLOOR, 0)); empty('mark_step_1', (.10, .38, -.70)); empty('mark_grab_L', (-.20, 1.18, -.64))

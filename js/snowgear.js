@@ -50,7 +50,7 @@ function snowGearRise() { return gearRun.rise; }
 // --- Where each part is drawn ---------------------------------------------------------------------------------------
 // (toe up, deck towards `ry`, leaning back a little)
 const _gUp = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2 - 0.09, 0, 0)), _gTurn = new THREE.Quaternion();
-const _gYax = new THREE.Vector3(0, 1, 0);
+const _gYax = new THREE.Vector3(0, 1, 0), _gPiv = new THREE.Vector3();
 function gearUpright(P, Q, x, y, z, ry, side, G) {
       P.set(x + Math.cos(ry) * side, y + G.tail, z - Math.sin(ry) * side);
       _gTurn.setFromAxisAngle(_gYax, ry + Math.PI);
@@ -81,6 +81,9 @@ function gearPose(kind, at, i, P, Q) {
         m.updateMatrixWorld(true);
         m.localToWorld(P.set(o.x, o.y + G.hard, o.z + s * G.side));
         m.getWorldQuaternion(Q);
+        // (an older game has them on the low-loader's deck: they turn with its trailer, not with the truck in front of it)
+        const T = m.userData.trailer;
+        if (T && T.rotation.y && o.x < T.position.x) { _gTurn.setFromAxisAngle(_gX.set(0, 1, 0).applyQuaternion(Q), T.rotation.y); T.getWorldPosition(_gPiv); P.sub(_gPiv).applyQuaternion(_gTurn).add(_gPiv); Q.premultiply(_gTurn); }
         return Q.multiply(_gTurn.setFromAxisAngle(_gYax, Math.PI / 2));
       }
       // in his hands in front of him, or slung across his back
@@ -112,6 +115,8 @@ function gearFrame() {
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
           o.visible = Boolean(g) && g.at !== 'new';
+          // (on a vehicle or on him they go along: nothing that stands in a vehicle's way. The low-loader was held fast by his own skis on its deck, BUG-545)
+          o.userData.vsVehicle = Boolean(g) && /^(veh|back|feet|hands)$/.test(g.at);
           if (!o.visible || (far && !gearRun.on)) continue;
           const M = gearRun.move, pole = i >= 2, mv = M && M.kind === kind ? M : null;
           const at = mv ? mv.to : g.at;
@@ -365,6 +370,8 @@ function gearVehBed(kind, v) {
         const p = m.localToWorld(new THREE.Vector3(x, 0, z)); p.y = m.position.y + 6;
         ray.set(p, down);
         const h = ray.intersectObject(m, true).find(q => keloIkShown(q.object));
+        // (not on a trailer's deck: that swings round behind the truck, and machines are driven up on it)
+        for (let q = h && m.userData.trailer && h.object; q; q = q.parent) if (q === m.userData.trailer) return null;
         return h ? m.worldToLocal(h.point).y : null;   // (its own height: it may stand on a slope)
       };
       const side = m.worldToLocal(_gP.set(state.botPos.x, 0, state.botPos.z)).z < 0 ? -1 : 1, half = G.tail * 0.95;

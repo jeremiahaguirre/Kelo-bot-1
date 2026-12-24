@@ -177,6 +177,11 @@ for e in (-1, 1):
     F = [[0, 1, 5, 4], [1, 2, 6, 5], [3, 2, 1, 0], [4, 5, 6, 7]]
     if e < 0: F = [f[::-1] for f in F]
     add('fit__ramp', conc, A, F, [[((A[i][0] if k == 0 else A[i][1]) if k < 2 else A[i][2], A[i][2] if k == 0 else (A[i][0] if k == 1 else A[i][1])) for i in f] for k, f in enumerate(F)])
+# --- the slab he and the cows stand on, 6 cm over the pour (js/plantmodels.js draws that), sawn every 3 m, 7 mm wide
+fl = M('concrete', 'floor', 0xd9d5cc); saw = M('paint', 'saw', 0x8d8982, 0, .95)
+for i in range(10): box('fit__floor', fl, (17.8, .08, 2.99), (0, Y(-.04), -13.455 + i * 2.99))
+for i in range(9): box('fit__floor', saw, (17.8, .004, .007), (0, Y(-.0012), -11.96 + i * 2.99))
+box('fit__floor', saw, (.007, .004, 29.8), (0, Y(-.0012), 0))
 # --- its shadow: plain thick boxes in the shape of walls, gables and roof, the windows left open; never seen (js/farminside.js farmInSplit), so all of it within the boards and the roof's sheet: the picture's soft corner shades see it. The leaves throw their own
 keep_ = R.getstate(); q = 'fit__shade'; dark = M('own', 'shade', 0x000000)
 for s in (-1, 1):

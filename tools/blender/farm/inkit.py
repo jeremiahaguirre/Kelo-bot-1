@@ -232,7 +232,7 @@ def pack(path, solid=()):
 #   "<surface>.<tag>~i"   not seen from out there: frame, inner boards, the backs and edges of the boards; drawn with the inside only
 # A face is seen when a straight line from it gets away over the ground without meeting another one (glass counts as shut: the game
 # puts a dark pane there while the inside is not drawn). js/farminside.js farmInSplit takes them apart.
-def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
+def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'concrete.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
     from mathutils.bvhtree import BVHTree
     r = random.Random(3); V, F, own = [], [], []
     for (node, m), b in _buf.items():

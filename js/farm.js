@@ -748,7 +748,7 @@ function farmRenderBuildings() {
           // (its Blender model once that is in: then this one is built again from it)
           g = farmBuildingModelFor(key, () => { const old = farmBuildingMeshes[key]; if (old && !old.userData.glb && farmGroup) { farmGroup.remove(old); delete farmBuildingMeshes[key]; farmRenderBuildings(); } });
           const r = farmBuildingRect(key);
-          g.position.set(r.x, FARM_BUILDINGS[key].inside ? getAnalyticalGroundHeight(r.x, r.z) + 0.15 : getAnalyticalGroundHeight(r.x, r.z), r.z);
+          g.position.set(r.x, getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[key].inside && !g.userData.glb ? 0.15 : 0), r.z);   // (a model from Blender has the slab's height in it)
           // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
           // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
           if (farmTurned(key)) g.rotation.y = Math.PI;
@@ -2619,7 +2619,7 @@ function farmIdeaTick() {
 
 // --- Old saves, the scene, the ticks -----------------------------------------------------------------
 function farmAfterGroundChange() {
-      Object.keys(farmBuildingMeshes).forEach(k => { const g = farmBuildingMeshes[k], r = farmBuildingRect(k); g.position.y = getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[k].inside ? 0.15 : 0); });
+      Object.keys(farmBuildingMeshes).forEach(k => { const g = farmBuildingMeshes[k], r = farmBuildingRect(k); g.position.y = getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[k].inside && !g.userData.glb ? 0.15 : 0); });
       farmBuildFence(); farmBuildLane(); farmBuildStakes();
       (state.concretePours || []).filter(p => /^farm:/.test(p.forBuild || '')).forEach(p => { if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
     }

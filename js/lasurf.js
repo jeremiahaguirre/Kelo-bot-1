@@ -240,7 +240,7 @@ const LA_SURF_ROWS = {
   front: [-16, -11, -7.5, -5.2, -3.8, -2.9, -2.2, -1.65, -1.2, -0.8, -0.5, -0.25], back: [0.35, 0.9, 1.7, 2.8, 4.4, 6.5, 9.5, 13.5], wide: 4,
   lip: [[0, 1], [0.2, 1], [0.42, 1], [0.64, 1], [0.84, 1], [1, 1], [0.92, -1], [0.7, -1], [0.48, -1], [0.24, -1], [0, -1]]   // (tip side, under side: from the tip back to the crest)
 };
-const LA_SURF_LOOK = { high: { step: 1.3, spray: 1400 }, balanced: { step: 1.75, spray: 800 }, fast: { step: 2.9, spray: 300 } };
+const LA_SURF_LOOK = { high: { step: 1.3, spray: 1400 }, balanced: { step: 1.75, spray: 800 }, fast: { step: 3.4, spray: 200 } };
 function laSurfRowPlan() {
       const R = LA_SURF_ROWS, rows = [{ w: -1 }];
       for (let w = 0; w < LA_SURF.crests; w++) {

@@ -99,8 +99,10 @@ function farm2BuildOrchard() {
     }
 
 // --- Hay: swaths, windrows, bales on the field and the stack in the shed ------------------------------------------------
+// (what is on the wagon does not lie on the field as well: eight bales were to be seen twice all the way home, and he drove into those he had loaded)
+function farm2BalesLying(X) { const B = X.fieldBales || { round: 0, square: 0 }, on = X.wagonBales || 0; return { ...B, round: Math.max(0, B.round - on), square: B.round ? B.square : Math.max(0, B.square - on) }; }
 function farm2BuildHay() {
-      const X = farm2State(), H = farm2HayField(), B = X.fieldBales || { round: 0, square: 0 }, S = H && H.swath, op = H && H.op;
+      const X = farm2State(), H = farm2HayField(), B = farm2BalesLying(X), S = H && H.swath, op = H && H.op;
       const sig = `${H ? H.id : ''}|${S ? S.stage + Math.round(S.m / 10) : ''}|${op ? op.key + op.done.join('') : ''}|${B.round}|${B.square}|${X.hay.round}|${X.hay.square}|${farm2Done('hayshed')}`;
       if (sig === farm2V.haySig) return;
       farm2V.haySig = sig;

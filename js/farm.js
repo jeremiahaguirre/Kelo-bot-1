@@ -500,7 +500,9 @@ async function farmAtCoupling(v, key) {
       }
       // (with the tool on: to where he has it straight ahead of its place, and back from there)
       const h0 = farmImplFacing(key), leads = !nose && (farmToolOn(v.id) || (typeof FARM_BARE !== 'undefined' && FARM_BARE.test(v.kind) && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) > 14)) && drvRiding() ? farmAhead(drvRiding(), p, h0) : []; let lead = short;
-      for (const q of leads) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q, 2)) === 'there') { lead = q; break; } }
+      // (facing the way whence it backs in, where there is a way to stand so; else as he comes. He came to before the farmhouse with the sprayer, 16 m long,
+      // nose to the north, found no way round from there and stood in that place for good, in his second year, 2026-12-24)
+      for (const q of leads.flatMap(l => [[l, l.h], [l, null]]).sort((a, b) => (a[1] === null) - (b[1] === null))) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q[0], 2, q[1])) === 'there') { lead = q[0]; break; } }
       if (lead === short && !(await farmDrive(v, lead)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - lead.x, state.botPos.z - lead.z) < 2.2)) { farmImplState.coupling = null; return false; }
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where
@@ -1234,6 +1236,12 @@ async function farmApproachOnce(v, a, dir) {
         // (it stood across the end of the strip, 4 m from the fence, and set off on it like that: 'a clear run across the field', over and
         // over, on main too, 2026-12-23)
         if (line === false) line = farmRoundPath(now, a, dir);
+        // (where the strip starts was worked out from far off, before he knew what is drawn there: beside the pasture the sprayer's tail stood in its fence, no way
+        // led there, and the middle field was never sprayed. Looked at again from here, further in if need be)
+        if (line === false && typeof vsLookAt === 'function') {
+          const x0 = a.x; vsLookAt([a], 20); await new Promise(r => setTimeout(r, 1200)); if (!riding()) return false;
+          farmStripRoom(v, a, dir); if (Math.abs(a.x - x0) > 0.5) line = farmLineUpPath(riding(), a, dir) || farmRoundPath(riding(), a, dir);
+        }
         if (line === false) line = await farmShuntPath(now, a, dir * Math.PI / 2);   // (nor one curve: a three-point turn, js/farmshunt.js)
         return line === false ? false : line ? follow(line) : farmDrive(v, a, 1);
       };

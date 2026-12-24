@@ -140,7 +140,7 @@ async function farmRouteStraight(T, R, clear) {
 // (a curve worked out elsewhere, driven as fast as its bends let him: the last metres before each tool and each bay were done at a crawl)
 function farmPaced(T) { if (T && T.length > 1 && !T.pace && !T[0].l) T.pace = farmRoutePace(T, 0.4); return T; }
 // The way from where he is to `to` (within `near`), or out of the yard towards it: poses for farmFollow, .out when it ends in the open. False: none
-async function farmToolRoute(me, to, near) {
+async function farmToolRoute(me, to, near, face = null) {   // (face: the heading he is to have there)
       if (!(await farmStandStill())) return false;
       const K = FARM_ROUTE, R = me.turnR, id = state.riding, p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY || 0 }, leave = !farmInYard(to);
       if (typeof vsLookAt === 'function') vsLookAt([p, to], 14);
@@ -158,8 +158,8 @@ async function farmToolRoute(me, to, near) {
       while (heap.length && seen < K.most) {
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         if (leave && n.from && !farmInYard(n) && !farmOnFieldRoad(n)) return done(n, [], true);
-        if (!leave && n.from && Math.hypot(n.x - to.x, n.z - to.z) < near) return done(n, [], false);
-        if (seen++ % K.tryEvery === 0 && !leave && Math.hypot(n.x - to.x, n.z - to.z) < K.reach) { const end = farmTurnTo(n, to, R); if (end && clear([{ x: n.x, z: n.z, h: n.h, rev: false }, ...end])) return done(n, end, false); }
+        if (!leave && n.from && Math.hypot(n.x - to.x, n.z - to.z) < near && (face === null || Math.abs(manWrap(n.h - face)) < 0.35)) return done(n, [], false);
+        if (seen++ % K.tryEvery === 0 && !leave && Math.hypot(n.x - to.x, n.z - to.z) < K.reach) { const one = face === null ? farmTurnTo(n, to, R) : drvLineUpPath(n, n.h, to, face, R, c => !c[0].rev && c.length < 110 && clear(c)), end = one && face !== null ? one.slice(1) : one; if (end && clear([{ x: n.x, z: n.z, h: n.h, rev: false }, ...end])) return done(n, end, false); }
         for (const way of [1, -1]) for (const lock of [0, 1, -1]) {
           const poses = farmShuntMove(n, way, lock, R, K.step), e = poses[poses.length - 1], d = dist(e); if (d === Infinity) continue;
           const g = n.g + K.step * (way < 0 ? K.back : 1) + (n.way && n.way !== way ? K.turn : 0) + (n.lock !== lock ? K.lock : 0), k = key(e);
@@ -176,7 +176,7 @@ function farmAmongTrees(id, p = state.botPos) { const h = state.farm.hitch, q = 
 // in it and round again, 60 s each time, and parked as it came (2026-12-24)
 const FARM_BARE = /^farm(tractor|bigtractor|compact)$/;
 // Before a drive: with a tool on or a tractor alone, that begins or ends in the yard. 'there' when it is there, else the drive goes on from where he is then
-async function farmToolDrive(v, target, near = 0) {
+async function farmToolDrive(v, target, near = 0, face = null) {
       // (the orchard sprayer among the trees follows on its drawbar: out to the end of the rows with it so, and on from there)
       if (state.farm.hitch && state.farm.hitch.vid === v.id && farmAmongTrees(v.id) && !manState.traj && !farmImplState.strip && !farmImplState.trail && !farmAmongTrees(v.id, target)) {
         const at = farmLocalOf(state.botPos.x, state.botPos.z), O = FARM_ORCHARD, end = at.xm < (O.west + O.east) / 2 ? 0 : 1; farmImplState.trail = true;
@@ -193,11 +193,11 @@ async function farmToolDrive(v, target, near = 0) {
         if (q && Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 6 && !(await farmDrive(v, q, 1, 180000, 3)) && state.riding !== v.id) return false;
         if (state.riding !== v.id) return false;
       }
-      let T = await farmToolRoute(me, to, Math.max(1, near));
+      let T = await farmToolRoute(me, to, Math.max(1, near), face);
       // (from the end of a strip by the pasture there is no such way about: turned round on to the field road first, 9 m nearer the yard, and planned from there)
       if (!T && state.riding === v.id && !farmInYard(state.botPos) && farmInYard(to)) {
         const l = farmLocalOf(state.botPos.x, state.botPos.z);
-        if (l.dm > FARM_YARD.d1 + 12 && l.xm > 64 && l.xm < 110 && (await farmDrive(v, farmWorld(77.2, l.dm - 9), 1, 90000, 3)) && state.riding === v.id) T = await farmToolRoute(drvRiding(), to, Math.max(1, near));
+        if (l.dm > FARM_YARD.d1 + 12 && l.xm > 64 && l.xm < 110 && (await farmDrive(v, farmWorld(77.2, l.dm - 9), 1, 90000, 3)) && state.riding === v.id) T = await farmToolRoute(drvRiding(), to, Math.max(1, near), face);
       }
       if (!T || state.riding !== v.id) return false;
       const e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);

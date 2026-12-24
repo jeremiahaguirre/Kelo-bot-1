@@ -40,6 +40,10 @@ describe('a planned way', () => {
     assert.ok(v[0] < v[1] && v[1] < v[2] && v[0] < 3.1, v.join());
   });
 });
+describe('the hay wagon', () => it('the bales on it no longer lie on the field, round ones and small squares', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/farm2view.js'), 'utf8').split('\n').find(l => l.startsWith('function farm2BalesLying')), f = new Function(src + '; return farm2BalesLying;')();
+  assert.deepEqual([f({ fieldBales: { round: 12, square: 5 }, wagonBales: 8 }), f({ fieldBales: { round: 0, square: 40 }, wagonBales: 40 }), f({ fieldBales: { round: 3, square: 0 } }), f({})].map(q => [q.round, q.square]), [[4, 5], [0, 0], [3, 0], [0, 0]]);
+}));
 describe('the big tractor\'s cab door (BUG-504)', () => {
   const buf = fs.readFileSync(path.join(__dirname, '../assets/models/vehicles/tractor4wd.glb')), json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
   it('is a part of its own, hinged where the drawn model has it', () => {

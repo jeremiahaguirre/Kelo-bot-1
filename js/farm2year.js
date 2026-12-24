@@ -691,6 +691,7 @@ async function farm2HaulBales() {
           const minutes = 1 + (load ? load / 2 : B.square / 6);
           await farmPause(jobMinutesMs(minutes));
           X.wagonBales = load || B.square;
+          farm2Refresh3D(true); if (typeof vsAskLand === 'function') vsAskLand(f.x0, f.z0, f.x1, f.z1);
           farmSay('Hauling the hay to the shed', '🚜');
           if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');

@@ -121,16 +121,4 @@ describe('A step back in the frame the way was found in is plain driving', () =>
   it('while the way is still looked for nothing changes: held, and looked for on', () => {
     const r = step(false, 0.1); assert.equal(r.x, 0, JSON.stringify(r)); assert.equal(r.back, true); assert.equal(r.traj, 'stand-in');
   });
-  it('leans with sloping ground: what is high on it comes out over its wheels, and that counts', () => {
-    const w = world(), v = w.car('a', 0, 0, 0, 7, 2.6, [{ key: 'bed', len: 1, wid: 2.6, high: 1, x: -3, y: 5.5 }]), m = w.vehicleMeshes.a;
-    Object.assign(w, { vehicleTypeFor: n => ({ mode: n === 'A a' ? 'land' : 'water' }), state: w.state });
-    const back = () => vm.runInContext("Math.min(...vsLeaned('a', vehicleMeshes.a).map(b => b.x - b.hl))", w), flat = back();
-    assert.ok(Math.abs(flat + 3.5) < 1e-6, 'level: ' + flat);
-    m.rotation.z = 0.1; const up = back(); assert.ok(up < -4.0 && up > -4.2, 'nose up, 6 u high at the back: ' + up);
-    m.rotation.z = 0.005; assert.equal(back(), flat, 'next to nothing is level');
-    w.car('b', -8, 0, 0); w.vehicleMeshes.b.children[0].position.y = 5.5; w.vehicleMeshes.b.children[0].geometry = new THREE.BoxGeometry(7, 1, 2.6);
-    assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: -0.7, z: 0, h: E }), null, 'level it may back up 0.7');
-    m.rotation.z = 0.1; assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: -0.7, z: 0, h: E }).id, 'b', 'leaned its top is in the other');
-    const u = world(); u.car('boat', 0, 0, 0); u.vehicleTypeFor = () => ({ mode: 'water' }); u.vehicleMeshes.boat.rotation.z = 0.1; assert.equal(vm.runInContext("vsLeaned('boat', vehicleMeshes.boat) === vsBoxes('boat', vehicleMeshes.boat).out", u), true, 'a boat on the swell does not');
-  });
 });

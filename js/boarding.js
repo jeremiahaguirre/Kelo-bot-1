@@ -29,7 +29,7 @@ function boardDoorLen(door) {
       return len * door.scale.x;
     }
 // Does he stand where the open door would swing shut? (the excavator's went 12.5 cm into his trunk as he stood by it, just out of it)
-const BOARD_CLEAR = 0.3 * 1.6, BOARD_WAITS = 1500;
+const BOARD_CLEAR = 0.3 * 1.6, BOARD_WAITS = 3000;
 function boardInSwing(m, door) {
       if (state.riding || !_boardAt || !door.parent || !door.parent.worldToLocal) return false;
       const len = boardDoorLen(door); if (!len) return false;
@@ -38,6 +38,19 @@ function boardInSwing(m, door) {
       if (r > len + room || r < 1e-6) return false;
       const a = Math.atan2(z, x), side = Math.asin(Math.min(1, room / r));
       return a > -side && a < Math.abs(door.rotation.y) + side;
+    }
+// The open door stands across his way: round its free edge first, by two points put before the next one of his way. No route knows it (it is open for
+// some seconds): he stood against the excavator's till it shut, on him
+const BOARD_ROUND = 0.42;
+function boardRoundDoor(m, door) {
+      if (!_boardAt || !door.parent || !door.parent.worldToLocal || typeof currentPath === 'undefined' || !currentPath.length || currentPath[0].door || (typeof keloSim !== 'undefined' && !keloSim.walking)) return;
+      const len = boardDoorLen(door), P = door.parent, H = door.position, way = m.userData.doorHinge === 'front' ? -1 : 1; if (!len) return;
+      const ux = Math.cos(door.rotation.y) * way, uz = -Math.sin(door.rotation.y) * way, at = q => { const l = P.worldToLocal(_boardAt.set(q.x, m.position.y, q.z)), x = l.x - H.x, z = l.z - H.z; return { along: x * ux + z * uz, off: x * uz - z * ux }; };
+      const a = at(state.botPos), b = at(currentPath[0]), k = door.getWorldScale(_boardAt).x / (door.scale.x || 1) || 1, room = BOARD_ROUND / k;
+      if (Math.hypot(a.along, a.off) > len + 3 * room || a.off * b.off >= 0) return;   // (away from it, or his next point is on his own side of it)
+      const t = a.off / (a.off - b.off), cut = a.along + (b.along - a.along) * t; if (cut < -room || cut > len + room) return;
+      const s = Math.sign(a.off), put = (d, o) => { const l = P.localToWorld(_boardAt.set(H.x + ux * d + uz * o, 0, H.z + uz * d - ux * o)); return { x: l.x, z: l.z, door: true }; };
+      currentPath.unshift(put(len + 1.2 * room, s * 0.9 * room), put(len + 1.4 * room, -s * 0.7 * room));
     }
 let boardLastRiding = null, boardLastNow = 0;
 function boardFrame(now) {
@@ -58,16 +71,18 @@ function boardFrame(now) {
         const m = vehicleMeshes[v.id], door = m && m.userData.door;
         if (!door) continue;
         // walking up to its door to get in: open it when he is a step away
-        let want = false;
+        let want = false, coming = false;
         const D = boardDoors.get(v.id);
         if (D && now < D.until) want = true;
         if (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id) want = true;   // (as long as he climbs: it shut on him on the steps, BUG-504)
         if (near && !boardWorkedOn(v) && Math.hypot(v.x - p.x, v.z - p.z) < boardReach(v, m)) {
           const b = boardingSpot(v);
-          if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;
+          if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = coming = true;
         }
         const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;   // (the big tractor's right back, clear of his shoulder on the top steps)
         const cur = door.rotation.y;
+        // (only as he leaves: on his way in the door is what he goes to)
+        if (D && now < D.until + BOARD_WAITS && !coming && !state.riding && Math.abs(cur) > 0.3 && Math.abs(m.position.x - p.x) + Math.abs(m.position.z - p.z) < 14) boardRoundDoor(m, door);
         // (it waits for him to step out of its way, BOARD_WAITS ms at most: standing open it can be what keeps him there)
         const W = !goal && cur && boardInSwing(m, door) ? (door.userData.boardWaits = door.userData.boardWaits || now) : (door.userData.boardWaits = 0);
         if (cur !== goal && !(W && now - W < BOARD_WAITS)) {

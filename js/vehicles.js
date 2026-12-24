@@ -2105,7 +2105,13 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // 1.5); false if it stopped short of one)
       // (the low-loader by itself: held by what stands there it backs out along its own tracks and goes on from there, below)
       const solo = v.kind === 'lowloader' && !(opts && (opts.towArtic || opts.rig || opts.planned)) && state.riding === v.id && typeof articBackOut === 'function';
-      const heldUp = () => solo && Boolean(drvState.articHeld);
+      // (given up as stuck on a plain way: held as well. It only left out what it could not turn into: the loaded rig swung wide on open ground, was
+      // no nearer to its next point, gave up, and drove straight at the place itself, which it reached slanting: the quarry shift with LA)
+      const wasBlocked = state.walkBlocked, heldUp = () => {
+        const b = state.walkBlocked;
+        if (solo && !drvState.articHeld && drvState.articSolo === v.id && state.riding === v.id && b && b.why === 'stuck' && b.at >= driveStartedAt && b !== wasBlocked) { state.walkBlocked = wasBlocked; drvArticHeld('stuck'); }
+        return solo && Boolean(drvState.articHeld);
+      };
       if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; }
       const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }

@@ -268,7 +268,7 @@ function farmInBuild() {
       g.traverse(o => { if (o.isMesh) { delete o.userData.piece; delete o.userData.glb; o.castShadow = false; if (/^own\.lens/.test(o.material.name)) { farmIn.lens = o.material; o.material.emissive.setHex(0xffe2b0); } } });
       delete g.userData.stages; farmJoin(g); g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = o.userData.fcamKeep = true; } }); farmGroup.add(g); farmIn.group = g; farmIn.balesSig = null; farmBalesBuild(sc);
     }
-const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, pen1: false } };
+const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, pen1: false, hurry: false } };
 function farmInsideFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return;
       const shell = farmBuildingMeshes.barn; if (!shell || !shell.userData.glb) return;
@@ -280,12 +280,12 @@ function farmInsideFrame(now) {
       // (the insides are there now, or his straw is more or less: his way round them too)
       const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, Math.ceil(farmBaleStock().straw / 24)].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
       // the doors: for whoever comes to one, him, an animal, or somebody looking round
-      near.n = near.s = near.pen0 = near.pen1 = false;
+      near.n = near.s = near.pen0 = near.pen1 = near.hurry = false;
       const ask = (x, z) => { const D = FARM_IN.doorAt; if (Math.abs(x) < 3 && Math.abs(z - 15) < D) near.s = true; if (Math.abs(x) < 3 && Math.abs(z + 15) < D) near.n = true; };
       if (low && out < 6) ask(L.x, L.z);
       if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 19.2) ask(L.x, L.z);
-        // (on his way out or in: the leaf needs four seconds, so it starts while he is still seven metres off; he walked into its edge)
-        if (Math.abs(L.x) < 7 && Math.abs(L.z) < 22 && state.targetPos) { const zz = L.z, xx = L.x; farmInLocal('barn', state.targetPos, L); if (zz > 8 && (zz - 15) * (L.z - 15) < 0 && Math.abs(L.z) < 60) near.s = true; if (zz < -8 && (zz + 15) * (L.z + 15) < 0) near.n = true; L.x = xx; L.z = zz; }
+        // (on his way out or in: twelve metres off already, and pushed twice as fast; at his quickest walk he brushed its edge)
+        if (Math.abs(L.x) < 8 && Math.abs(L.z) < 27 && state.targetPos) { const zz = L.z, xx = L.x; farmInLocal('barn', state.targetPos, L); if (zz > 5 && (zz - 15) * (L.z - 15) < 0 && Math.abs(L.z) < 60) near.s = near.hurry = true; if (zz < -5 && (zz + 15) * (L.z + 15) < 0) near.n = near.hurry = true; L.x = xx; L.z = zz; }
         // (a pen's gate: on his way into it or out of it)
         farmInLocal('barn', state.botPos, L); const inPen = q => (q.z < -0.1 && q.z > (q.x < 0 ? -7.5 : -3.75) && Math.abs(q.x) > 2.4 && Math.abs(q.x) < 8.8 ? (q.x < 0 ? 'pen0' : 'pen1') : null), here = inPen(L); let to = null;
         if (Math.abs(L.x) < 9 && Math.abs(L.z) < 15 && state.targetPos) { farmInLocal('barn', state.targetPos, L); to = inPen(L); }
@@ -297,7 +297,7 @@ function farmInsideFrame(now) {
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};
       for (const k of ['n', 's']) {
-        const step = FARM_IN.doorSpeed / FARM_IN.leaf * dt; D[k] = Math.max(0, Math.min(1, D[k] + (near[k] ? step : -step)));
+        const step = FARM_IN.doorSpeed * (near.hurry && near[k] ? 2 : 1) / FARM_IN.leaf * dt; D[k] = Math.max(0, Math.min(1, D[k] + (near[k] ? step : -step)));
         if (dr[k]) dr[k].position.x = D[k] * FARM_IN.leaf * FARM_U; if (D[k] > 0.01) open = true;
       }
       for (const k of ['pen0', 'pen1']) if (pens[k]) {

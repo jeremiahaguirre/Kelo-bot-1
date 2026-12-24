@@ -10,7 +10,7 @@ Played on High, day 200, seed 7, beside live 8c6d6d21.
 4. The tow with LA (2d3bab3): it goes round the corner as before (out over the track: a train runs only with him in it), then on along the hall's east side (js/maintenance.js maintTowClear). A real train run past them: 0.34 u to the tow truck, 0.63 u to the pickup. The pickup gets into the hall and out again from there, the wrecker and the pickup get home, nothing touched.
 5. Bikes: no change. The mountain bike must turn into a passage 1.5 u wide beside the Post Office; neither its circle nor a swing on the spot fits (tried, taken out). Past it the nearest it can get to (-10,6) is 11 u off (the bank). He gets off and walks on (BUG-457). The e-bike at (83,28): its place is moved to the top of the bank, too steep for it (stop-slope), 8 u short; it tries three times. Not cured.
 ## Trips on High with LA, before the tow change: nothing touched
-Dump truck 9 of 9, mixer 5 of 6 (home: broken down, low oil, as in #43), grain truck 6 of 6 (quarry 175 s, 155 at 7abd39c6: other turn spots); live's grain truck stops on the first.
+Dump truck 8 of 8, mixer 5 of 6 (home: broken down, low oil, as in #43), grain truck 6 of 6 (quarry 175 s, 155 at 7abd39c6: other turn spots); live's grain truck stops on the first.
 ## Open
 1. A truck that leans on sloping ground: its top grazed the hall's side wall corner at (74,-140), 3 to 13 cm, up to 0.4 s. Plans and last check know no lean (live the same code). Not seen in the last 6 runs, as it takes another way now; not cured.
 2. The tow's 0.34 u beside a train is thin (21 cm).

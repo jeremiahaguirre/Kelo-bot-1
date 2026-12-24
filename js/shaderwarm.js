@@ -774,7 +774,7 @@ function steadyLightsWorld(cam) {
     }
 // LA is built and drawn for the first time behind the black of the tunnel (js/latrip.js): there the count grows at once, so
 // that everything is drawn, and made, for the lamps it will be seen with
-function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming); }
+function steadyLightsInTheDark() { return typeof laTrip !== 'undefined' && Boolean(laTrip.building || laTrip.warming || laTrip.dark); }
 function steadyLightsFrame(cam, inPlay = false) {
       const S = steadyLights;
       if (window.KELO_SHADER_WARM_OFF || !cam || !cam.layers) return;
@@ -887,7 +887,9 @@ function shaderWarmFrame(now) {
       }
       if (typeof document !== 'undefined' && document.hidden) return;
       if (shaderWarmFirst.hold) return shaderWarmHoldFrame(performance.now());
-      if (shaderWarm.away) return;
+      // (nor in the dark of the tunnel: the camera draws nothing there for a while, and what was made then was made for no lamps at all,
+      // 37 shaders of LA in one frame, 233 to 317 ms. The trip prepares everything itself, js/latrip.js. BUG-164)
+      if (shaderWarm.away || steadyLightsInTheDark()) return;
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       shaderWarmBuild();
       shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);

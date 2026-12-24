@@ -10,7 +10,7 @@ Branch fix/la-last (LA last #1, 2026-12-24), from fix/la-boards 591e45e. NOT liv
 
 ## Measured (High)
 - Before -> after, seeds 7, 23, 61: cruiser 0.8 s, 6.9 cm (2 seeds played before) -> 0 of 3; Bright Byte 1.0 and 1.2 s in 2 of 3 -> 0 of 3; Pacific Surf's shop and Beach Gear were 0 of 3 before by chance of what he buys: bodyboard bought, 2 of 2 -> 0 of 3; ball and cooler 2 of 2 (18 to 19 cm) -> 0 (one seed).
-- Every article of the seven shops with stock bought once (33; parts buy-*): 0 touches, all bought.
+- 32 articles in six shops bought once each (parts buy-*; not Sunset Threads' tops, which he tries on): 0 touches, all bought.
 - All 31 activities and the three other desks to their end: 0 touches, 0 steps not done, 0 page errors.
 - The office shift at full length (the longest job, 120 game minutes, 3673 s): ends, paid 140, he walks out. While he sits one frame in 60 was measured.
 - Night, 21 h: shop fronts, streets, station hall, wheel, dealer looked at as stills, a walk over the station bridge and a ride on the wheel played: nothing black, nothing glaring. The hall is as on main.

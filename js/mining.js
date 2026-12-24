@@ -146,17 +146,18 @@ function pileShape(site) {
 // How much the dirt piles raise the ground here (used by getAnalyticalGroundHeight), so a pile
 // settles onto slopes, fills dips and grows with every shovelful
 function dirtPileRaiseAt(x, z) {
-      let total = 0;
+      let total = typeof dirtTipRaiseAt === 'function' ? dirtTipRaiseAt(x, z) : 0;   // (his dirt tip, js/disposal.js)
       for (const site of state.digSites) {
         if (!(site.dirt > 0)) continue;
-        const { h, r } = pileShape(site);
-        if (r <= 0) continue;
         const p = pileOffset(site);
-        const t = Math.hypot(x - p.x, z - p.z) / r;
-        // A cone with a softly rounded top and toe
-        if (t < 1) total += h * (1 - t) * (1 + 0.35 * t) * (t > 0.85 ? (1 - t) / 0.15 * 0.5 + 0.5 : 1);
+        total += pileRaise(pileShape(site), Math.hypot(x - p.x, z - p.z));
       }
       return total;
+    }
+// The height of a heap of that shape d from its middle: a cone with a softly rounded top and toe
+function pileRaise({ h, r }, d) {
+      const t = r > 0 ? d / r : 1;
+      return t < 1 ? h * (1 - t) * (1 + 0.35 * t) * (t > 0.85 ? (1 - t) / 0.15 * 0.5 + 0.5 : 1) : 0;
     }
 
 function updateDirtPile3D(site) {
@@ -170,15 +171,20 @@ function updateDirtPile3D(site) {
       // The pile is the ground itself: reshape the terrain around it (wide enough to cover it shrinking too)
       refreshTerrainAround(p.x, p.z, Math.max(4.5, pileShape(site).r + 1));
       if (!(site.dirt > 0)) return;
-      // A few clods and stones resting on the slope of the pile
-      const { r } = pileShape(site);
+      const clods = dirtClods3D(p, site.dirt, site.id);
+      scene.add(clods);
+      dirtPileMeshes[site.id] = clods;
+    }
+// A few clods and stones resting on the slope of a pile of that much dirt at p
+function dirtClods3D(p, dirt, id) {
+      const { r } = pileShape({ dirt });
       const clods = new THREE.Group();
       const dirtMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1, flatShading: true });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8f9c, roughness: 0.9, flatShading: true });
       // Crumbly soil and real rock (js/materials.js)
       if (typeof finishMaterial === 'function') { finishMaterial(dirtMat, 'soil'); finishMaterial(stoneMat, 'stone'); }
-      const rng = makeRng(`${site.id}-clods`);
-      for (let i = 0; i < Math.min(16, 4 + Math.floor(site.dirt * 2)); i++) {
+      const rng = makeRng(`${id}-clods`);
+      for (let i = 0; i < Math.min(16, 4 + Math.floor(dirt * 2)); i++) {
         const a = rng() * Math.PI * 2, rr = Math.sqrt(rng()) * r * 0.85;
         const cx = p.x + Math.cos(a) * rr, cz = p.z + Math.sin(a) * rr;
         const clodGeo = new THREE.DodecahedronGeometry(0.07 + rng() * 0.12, 1);
@@ -189,8 +195,7 @@ function updateDirtPile3D(site) {
         clod.castShadow = true;
         clods.add(clod);
       }
-      scene.add(clods);
-      dirtPileMeshes[site.id] = clods;
+      return clods;
     }
 
 // Ask for missing equipment once (no duplicate letters)
@@ -257,10 +262,22 @@ async function fillDigSite(site) {
 
 // Kelo-1 goes to a spot and digs. Returns what happened.
 let digWorkActive = false;
-async function digAt(x, z, originLabel = 'Digging') {
+// opts.asked: a place somebody (or he) just named. Where he may not dig, or his machines would not get to the pile, he says at once why not
+// and digs at the nearest place that will do (BUG-503)
+async function digAt(x, z, originLabel = 'Digging', opts = {}) {
       if (state.isBusy || state.isBuilding || state.isPracticing) return 'busy';
       x = Math.round(clampNumber(x, WORLD_MIN_X + 1, WORLD_MAX_X - 1, 0) * 10) / 10;
       z = Math.round(clampNumber(z, WORLD_VALLEY_MIN_Z + 1, 7, -20) * 10) / 10;
+      let instead = '';
+      if (opts.asked) {
+        const why = await digWhyNot(x, z), at = why ? await digInstead(x, z) : null;
+        if (state.isBusy || state.isBuilding || state.isPracticing) return 'busy';
+        if (at) {
+          instead = `Not at (${x}, ${z}): ${why}. I'll dig at (${at.x}, ${at.z}) instead.`;
+          state.speechBubble = instead; renderAllUI(); if (typeof showToast === 'function') showToast(`⛏️ ${instead}`);
+          x = at.x; z = at.z;
+        }
+      }
       // Town isn't his to dig up
       if (typeof inTown === 'function' && inTown(x, z)) {
         state.speechBubble = "That's in town. I'll dig somewhere open instead.";
@@ -324,7 +341,7 @@ async function digAt(x, z, originLabel = 'Digging') {
         state.microPose = 'normal';
         state.moodEmoji = '⛏️';
         state.moodTitle = 'Heading out to dig';
-        state.speechBubble = `Grabbing my ${digToolModelName(site)} and heading to ${placeLabel}.`;
+        state.speechBubble = `${instead ? instead + ' ' : ''}Grabbing my ${digToolModelName(site)} and heading to ${placeLabel}.`;
         renderAllUI();
         if (!(await walkThere({ x: site.x - 0.9, z: site.z }, 'the dig site')) || Math.hypot(state.botPos.x - (site.x - 0.9), state.botPos.z - site.z) > 1.5) {
           state.moodTitle = 'Could not reach the dig site';
@@ -433,6 +450,25 @@ function canDigAt(x, z) {
       if (typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 })) return false;
       return Boolean(siteNear(x, z)) || (!earthworkBlocked(x, z) && Boolean(pileSideFor(x, z)));
     }
+// Why he will not dig there, in his words, or null: what stands there, or that neither the excavator nor the truck gets to its pile
+async function digWhyNot(x, z) {
+      const site = siteNear(x, z), blocked = !site && (typeof inTown === 'function' && inTown(x, z) ? 'town' : earthworkBlocked(x, z) || (!canDigAt(x, z) && 'what stands there'));
+      if (blocked) return blocked === 'town' ? 'that is in town' : `that is too close to ${blocked}`;
+      if (site && site.dirt < PILE_LIMIT * 0.7) return null;
+      return typeof digNoHaul === 'function' ? digNoHaul(x, z, site ? site.pile : pileSideFor(x, z)) : null;
+    }
+// The nearest place to it that will do
+async function digInstead(x, z) {
+      const shut = (a, b) => typeof digRigShut === 'function' && digRigShut(a, b);
+      let looks = 0;
+      for (let r = 4; r <= 100; r += 4) for (let k = 0, n = Math.max(8, Math.round(r / 2)); k < n; k++) {
+        const a = Math.round((x + Math.cos(k / n * Math.PI * 2) * r) * 10) / 10, b = Math.round((z + Math.sin(k / n * Math.PI * 2) * r) * 10) / 10;
+        if (a < WORLD_MIN_X + 6 || a > WORLD_MAX_X - 1 || b < WORLD_VALLEY_MIN_Z + 1 || siteNear(a, b) || !canDigAt(a, b) || shut(a, b)) continue;
+        if (!(await digWhyNot(a, b))) return { x: a, z: b };
+        if (++looks >= 8) return null;
+      }
+      return null;
+    }
 // The nearest place to dig that still uncovers something buried at f (a hole within 3.2 of it does), or null
 function digSpotFor(f) {
       let best = null;
@@ -449,10 +485,12 @@ function chooseDigSpot() {
       const unfinished = state.digSites.filter(s => s.depth < MAX_DEPTH && !(s.dirt >= PILE_LIMIT && shut(s.x, s.z)));
       if (unfinished.length && Math.random() < 0.6) return pick(unfinished);
       // Somewhere open: off every building, its grounds, and with room for the pile beside it
+      // (with LA and his machines: in the field beside the Workshop, the one place they get to, BUG-502. Of the whole valley it was all but never hit)
       let x = 0, z = 0;
+      const field = typeof digNoWay === 'function' && digNoWay(0);
       for (let i = 0; i < 40; i++) {
-        x = Math.round(randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6) * 10) / 10;
-        z = Math.round(randRange(-36, TOWN.minZ - 0.5) * 10) / 10;
+        x = Math.round((field ? randRange(76, WORLD_MAX_X - 1) : randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6)) * 10) / 10;
+        z = Math.round((field ? randRange(WORLD_VALLEY_MIN_Z + 1, TOWN.minZ - 0.5) : randRange(-36, TOWN.minZ - 0.5)) * 10) / 10;
         if (!shut(x, z) && !earthworkBlocked(x, z) && pileSideFor(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
       }
       return { x, z };

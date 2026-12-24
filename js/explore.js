@@ -1538,6 +1538,7 @@ function explorePlaces() {
       if (typeof STOREHOUSE !== 'undefined') add('Town', 'storehouse', '📦', 'Storehouse', STOREHOUSE.x, STOREHOUSE.z, { dist: 16 });
       if (typeof MUSEUM !== 'undefined') add('Town', 'museum', '🏛️', 'Museum', MUSEUM.x, MUSEUM.z, { dist: 26 });
       if (typeof DISPOSAL_PIT !== 'undefined') add('Town', 'disposal_pit', '🕳️', 'Disposal Pit', DISPOSAL_PIT.x, DISPOSAL_PIT.z, { dist: 16, pitch: 0.75 });
+      if (typeof dirtTipAt !== 'undefined' && dirtTipAt) add('Town', 'dirt_tip', '🟤', 'Dirt tip', dirtTipAt.x, dirtTipAt.z, { dist: 18, pitch: 0.6 });
       if (typeof VEHICLE_YARD !== 'undefined') add('Vehicles', 'yard', '🚚', 'Vehicle yard', (VEHICLE_YARD.minX + VEHICLE_YARD.maxX) / 2, (VEHICLE_YARD.minZ + VEHICLE_YARD.maxZ) / 2, { dist: 24, pitch: 0.7 });
       if (typeof MACHINE_PARK !== 'undefined' && MACHINE_PARK[0]) { const mp = MACHINE_PARK[0]; add('Vehicles', 'machine_park', '🚜', 'Machine park', (mp.x0 + mp.x1) / 2, (mp.z0 + mp.z1) / 2, { dist: 38, pitch: 0.7 }); }
       if (typeof farmSite === 'function' && farmSite()) { const fs = farmSite(); add('Farm', 'farm', '🌾', 'The farm', (fs.minX + fs.maxX) / 2, (fs.minZ + fs.maxZ) / 2, { dist: 95, pitch: 0.8 }); }

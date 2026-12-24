@@ -139,6 +139,8 @@ function rigStraight(e, d, load) {
       }
       return out;
     }
+// (the most places looked at: the longest turn ever found on the farm took 13,600, the mixer's in the yard 12,500; past that he only stood there)
+const RIG_MAX_EXP = 16000;
 const RIG_BACK = { near: 8, places: 250, after: 300 };
 function rigFromGoal(ends, s, { clear, moves, len, R, near, tolP, tolH }) {
       const list = [], seen = new Set(), todo = [];
@@ -199,7 +201,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       };
       const moves = [];
       for (const rev of opts.forward ? [false] : [false, true]) for (const st of [-1, 0, 1]) moves.push([rev, st]);
-      const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, maxExp = opts.maxExp || MAN_MAX_EXP, t0 = performance.now();
+      const tolP = opts.tol || 1, tolH = opts.tolH || 0.3, maxExp = opts.maxExp || (opts.maxMs ? MAN_MAX_EXP : RIG_MAX_EXP), t0 = performance.now();
       const len = Math.max(RIG_STEP, R * 0.095) * (opts.pace || 1), near = PATH_CELL * (opts.near || 1);
       let spent = 0, exp = 0, begun = false, result = null;
       const done = (i, rest) => {
@@ -237,17 +239,18 @@ function rigPlanJob(s, goal, me, opts = {}) {
           } else if (Math.hypot(n.x - goal.x, n.z - goal.z) < tolP && (goal.h === null || goal.h === undefined || Math.abs(manWrap(n.h - goal.h)) < tolH)) return (result = done(ni));
           for (const [rev, st] of moves) {
             const d = rev ? -1 : 1;
-            let q = n, good = true;
-            for (let sub = 1; sub <= 3 && good; sub++) {
+            // (first where it comes to, then whether that is new, then whether it is clear: most moves of a long search end where it has been, and looking
+            // at the ground for each of those was most of its time)
+            const via = []; let q = n;
+            for (let sub = 1; sub <= 3; sub++) {
               const l = len / 3, h = q.h + d * st * l / R, w = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h };
               w.l = load ? rigLoadTurn(q, w, load) : h;
-              good = (!half || half((q.x + w.x) / 2, (q.z + w.z) / 2, q.h + (w.h - q.h) / 2)) && ok(w);   // (each third: js/manoeuvre.js manPlanJob)
-              q = w;
+              via.push(w); q = w;
             }
-            if (!good) continue;
             const key = Math.floor(q.x / near) * 4194304 + Math.floor(q.z / near) * 128 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * RIG_HEADINGS) + RIG_HEADINGS) % RIG_HEADINGS);
             const g = n.g + len * (rev ? 2 : 1) + (rev !== n.rev && n.p >= 0 ? 3.5 : 0) + (st !== n.st ? 0.25 : 0) + (st ? 0.08 : 0);
             if (g >= (best.has(key) ? best.get(key) : Infinity)) continue;
+            if (!via.every((w, k) => { const a = k ? via[k - 1] : n; return (!half || half((a.x + w.x) / 2, (a.z + w.z) / 2, a.h + (w.h - a.h) / 2)) && ok(w); })) continue;   // (each third: js/manoeuvre.js manPlanJob)
             best.set(key, g);
             nodes.push({ x: q.x, z: q.z, h: q.h, l: q.l, g, p: ni, rev, st });
             put(heap, g + guess(q) * 1.15, nodes.length - 1);

@@ -339,11 +339,13 @@ async function fuelHitchUp(tow) {
     }
 // Where the truck stops beside a machine: the bowser behind it within its hose of where he stands to fuel it, on
 // clear ground, and not on that spot (live: the truck stopped over his boarding spot and the walk there gave up)
+// (off the runway and its taxiway: a drive there is sent elsewhere, js/agent.js runwayKeepOff, and the truck stood 19 u from the paver)
+function fuelMayStop(x, z) { return typeof runwayKeepOff !== 'function' || Math.abs(runwayKeepOff({ x, z }).z - z) < 0.01; }
 function fuelTowStopBeside(v) {
       const s = boardingSpot(v), ax = s.x - v.x, az = s.z - v.z, a0 = Math.atan2(az, ax);
       for (const da of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, Math.PI]) {
         const a = a0 + da, p = { x: s.x + Math.cos(a) * 9, z: s.z + Math.sin(a) * 9 };
-        if (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 3.5)) return p;
+        if (fuelMayStop(p.x, p.z) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 3.5))) return p;
       }
       return { x: s.x + Math.cos(a0) * 9, z: s.z + Math.sin(a0) * 9 };
     }
@@ -351,6 +353,7 @@ function fuelTowStopBeside(v) {
 // along a line beside the machine's boarding spot to `goal`, so the bowser, trailing its hitch (fuelBowserFollow),
 // is pulled into line and stops just past the spot, within its hose. (Live: a stop 9 u from the spot left the
 // bowser trailing the way the truck came in, 13.2 u off; the hose reaches 9.6.) Null when no line beside it is clear.
+const FUEL_TOW_ROOM = 3.4;   // (from the machine's side to the middle of the rig: half the truck, and two units for him: in 1.2 he found no way out again)
 function fuelTowLineBeside(v, tow) {
       const s = boardingSpot(v), m = vehicleMeshes[tow.id], U = 1.6;
       const pb = m && typeof parkBody === 'function' ? parkBody(tow, m) : null, back = pb ? pb.cx - pb.len / 2 : -3.0;
@@ -359,11 +362,15 @@ function fuelTowLineBeside(v, tow) {
       let nx = s.x - v.x, nz = s.z - v.z; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
       // (inside the world with room for the truck, out of the home town, on dry ground, nothing solid in the way.
       // Live: a line whose start lay 4.9 u past the world's south edge, z -172: the truck stopped 9 u short of it)
-      const inWorld = (x, z) => typeof WORLD_MIN_X === 'undefined' || (x > WORLD_MIN_X + 3 && x < WORLD_MAX_X - 3 && z > WORLD_MIN_Z + 3 && z < WORLD_MAX_Z - 3);
-      const clear = (x, z) => inWorld(x, z)
+      // (and east of it as far as the plant's site goes, where the crushing plant's machines stand: no line was ever found there)
+      const PS = typeof SITE !== 'undefined' && SITE.plants, inWorld = (x, z) => typeof WORLD_MIN_X === 'undefined' || (x > WORLD_MIN_X + 3 && x < WORLD_MAX_X - 3 && z > WORLD_MIN_Z + 3 && z < WORLD_MAX_Z - 3) || Boolean(PS && x > 0 && x < PS.maxX - 3 && z > PS.minZ + 3 && z < PS.maxZ - 3);
+      const clear = (x, z) => inWorld(x, z) && fuelMayStop(x, z)
         && !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z))
         && !(typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.2)
         && (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.4));
+      // (and where the rig then stands he can walk between it and the machine, to a filler on its other side: beside the excavator he stood shut in)
+      const vm = vehicleMeshes[v.id], vp = vm && typeof parkBody === 'function' ? parkBody(v, vm) : null, vw = vm && typeof drvSize === 'function' ? drvSize(v, vm).wid : 3, vc = Math.cos(v.rotY || 0), vs = -Math.sin(v.rotY || 0);
+      const gap = (x, z) => { const dx = x - v.x, dz = z - v.z, a = Math.max(0, Math.abs(dx * vc + dz * vs - (vp ? vp.cx : 0)) - (vp ? vp.len / 2 : 3)), b = Math.max(0, Math.abs(dx * -vs + dz * vc) - vw / 2); return Math.hypot(a, b); };
       let best = null;
       // (beside the spot and square to it first; tilted up to 1 rad, a shorter straight run in, or the bowser
       // stopping a little before the spot, where the world's edge or something solid is in the way; a run in that
@@ -374,7 +381,7 @@ function fuelTowLineBeside(v, tow) {
         if (Math.hypot(bx - s.x, bz - s.z) > FUEL_BOWSER.hoseM * U - 2) continue;
         const via = { x: bx - tx * run, z: bz - tz * run }, goal = { x: bx + tx * trail, z: bz + tz * trail };
         let ok = true;
-        for (let k = 0, end = run + trail + front; ok; k = Math.min(end, k + 1.5)) { ok = clear(via.x + tx * k, via.z + tz * k); if (k >= end) break; }
+        for (let k = 0, end = run + trail + front; ok; k = Math.min(end, k + 1.5)) { const x = via.x + tx * k, z = via.z + tz * k; ok = clear(x, z) && (k < run - 2 || gap(x, z) > FUEL_TOW_ROOM); if (k >= end) break; }
         if (!ok) continue;
         const d = Math.hypot(via.x - tow.x, via.z - tow.z), along = d > 1 ? ((via.x - tow.x) * tx + (via.z - tow.z) * tz) / d : 1;
         const score = d + (18 - run) * 6 + Math.abs(ang) * 20 + (off - 2.5) * 4 + Math.abs(sh - 2) * 1.5 + (1 - along) * 10;

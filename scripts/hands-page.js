@@ -7,7 +7,8 @@
   S.row = k => rows[S.step + ' | ' + k] || (rows[S.step + ' | ' + k] = {});
   const most = (k, d, at) => { const r = S.row(k); if (d > 20) r.over20 = (r.over20 || 0) + 1; if (!(d <= r.max)) { r.max = d; r.at = at + ' at ' + (window.__clock.now / 1000 - 60).toFixed(1) + ' s, ' + String(state.moodTitle).slice(0, 40); } };
   S.frame = () => {
-    frames++; keloGroup.updateWorldMatrix(true, true);
+    frames++; scene.updateMatrixWorld();   // (as the drawing does, which is left out here: the plant barrier went up and still counted as down, and the truck stood before it for good)
+    keloGroup.updateWorldMatrix(true, true);
     const cur = keloClip.cur, drive = cur && cur.A.name === 'drive' ? cur : null, ph = drive ? drive.phase : state.riding ? 'riding' : 'afoot';
     const now = { p: keloGroup.position.clone(), l: palm(keloLeftHand, keloLeftElbow), r: palm(keloRightHand, keloRightElbow), ride: state.riding, ph };
     const m = state.riding && vehicleMeshes[state.riding]; now.v = m ? m.position.clone() : null;

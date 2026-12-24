@@ -377,7 +377,7 @@ function solidRayHits(t, p, a, u, v, s) {   // (does the line from p along axis 
 const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
 function solidFree() {
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && !indoorTrip.path) return true;
-      if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
+      if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds()) || (typeof farmLife !== 'undefined' && farmLife.pose)) return true;   // (farmLife.pose: on the farmhouse's chair or bed, js/farmhouselife.js)
       if (!keloSim.walking && (state.currentLocKey === 'bed' || (state.currentLocKey === 'couch' && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 0.05)) || (typeof readingSeat === 'function' && readingSeat()) || (typeof solarStand === 'function' && solarStand())) return true;
       if (typeof keloCarriedBy !== 'undefined' && keloCarriedBy) return true;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;

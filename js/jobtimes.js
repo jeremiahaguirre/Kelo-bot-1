@@ -150,6 +150,9 @@ const JOB_TIMES = Object.freeze({
   'shopmaker.flowers': 10,
   'upgrade.build': 20,
   'home.read': 30,
+  'farm.shower': 4,                   // in the farmhouse (js/farmhouselife.js): a shower, the papers at the desk, a short rest with a book
+  'farm.papers': 8,
+  'farm.rest': 8,
   'home.hobby.session': 30,
   'shop.serve.customer': 3,
   'shop.restock': 10,

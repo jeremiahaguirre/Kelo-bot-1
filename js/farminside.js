@@ -247,12 +247,15 @@ function farmBalesBuild(sc) {
 //   the shade        plain boxes, never seen, that throw its shadow (the leaves throw their own)
 //   the panes        dark glass while the inside is not drawn, clear while it is
 const farmInTints = new Map(), farmInShadeMat = { m: null };
-function farmInTint(o) {
-      const key = o.material.userData.surfaceKey, S = key && SURFACES[key]; if (!S || !S.plain || S.metal) return;
-      let m = farmInTints.get(key);
-      if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = 'farmTint:' + key; m.userData.keepLook = true; farmInTints.set(key, m); }
-      const n = o.geometry.attributes.position.count, c = o.material.color, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
+function farmTintMat(pool, key, name) {   // one white material a surface, in the pool of whoever asks: the house keeps its own (js/farmhouse.js says why)
+      let m = pool.get(key); if (!m) { m = surfaceDress(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true }), key); m.name = name + ':' + key; m.userData.keepLook = true; pool.set(key, m); } return m;
+    }
+function farmTintPut(o, m, c) {
+      const n = o.geometry.attributes.position.count, A = new Float32Array(n * 3); for (let i = 0; i < n; i++) { A[i * 3] = c.r; A[i * 3 + 1] = c.g; A[i * 3 + 2] = c.b; }
       o.geometry.setAttribute('color', new THREE.BufferAttribute(A, 3)); o.material = m;
+    }
+function farmInTint(o) {
+      const key = o.material.userData.surfaceKey, S = key && SURFACES[key]; if (S && S.plain && !S.metal) farmTintPut(o, farmTintMat(farmInTints, key, 'farmTint'), o.material.color);
     }
 function farmInPart(at, name, list) {
       const p = new THREE.Group(); p.name = name; p.userData.part = true; list.forEach(o => { for (const k of ['piece', 'glb', 'tag']) delete o.userData[k]; p.add(o); }); at.add(p); return p;

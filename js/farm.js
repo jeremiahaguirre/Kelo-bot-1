@@ -760,7 +760,7 @@ function farmRenderBuildings() {
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn') farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); if (key === 'farmhouse') farmHouseDress(g); if (key === 'coop' && g.userData.glb) farmCoopDress(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn') farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
       });
       farmBuildingObstacles();
     }
@@ -802,10 +802,10 @@ function farmBuildingObstacles() {
         const cs = farmBuildingColliders(key);
         if (cs) { cs.forEach(c => list.push(c)); return; }
         // (the finished barn he goes into: whole for the machines, for him its walls, posts and stalls)
-        const inner = key === 'barn' && b.stage === 'done' ? farmBarnSolids() : null;
+        const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : key === 'coop' && typeof farmCoopSolids === 'function' ? farmCoopSolids() : null;
         if (inner) list.push(...inner);
         // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
-        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) });
+        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) || (key === 'farmhouse' && typeof farmLifeIn === 'function' && farmLifeIn()) });   // (a page loaded with him in the house: until its files are in it is no box round him, he was put out through the wall)
       });
       const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r, o.machines]));
       if (sig === farmObstacleList.sig) return;
@@ -962,8 +962,8 @@ function farmBuildingDone(key) {
       if (key === 'farmhouse') farmChooseHome();
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
-// He sleeps in his own bed in town, always: the farmhouse is an outside only, with no rooms and no bed, and he stood asleep before its door
-// (BUG-305). An old save where he had moved in ('farm') sleeps in town as well.
+// He sleeps in his own bed in town, always: the farmhouse had no rooms and no bed, and he stood asleep before its door (BUG-305); it has them now
+// (js/farmhouse.js), and a night there now and then is one of his activities (js/farmhouselife.js), his home stays in town. An old save where he had moved in ('farm') sleeps in town as well.
 function farmChooseHome() {
       const F = farmState();
       if (F.home === 'town') return;

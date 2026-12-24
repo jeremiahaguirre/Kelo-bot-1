@@ -1,0 +1,32 @@
+# Handoff: Farm houses #3 (2026-12-24), branch fix/farm-houses3 (from fix/farm-houses2 126d0d1f; main and fix/farm-inside6 not merged in)
+Rules: CLAUDE.md, GEMINI.md sections 3 to 5, .claude/plans/farm-inside.md on main, the coordinator's order to #3 (points 1 to 6). No AI lines in commits; no pull request. Read fix-farm-houses2.md too. N = .claude/handoffs/fix-farm-houses3.
+## Done
+1. SPEED (js/farmhouse.js). Cause in the yard: js/picturebatch.js joined the hidden rooms with the yard and sent about 76k empty triangles. Now one material a surface, colours in the corners, which that batch leaves alone. The rooms' file is sorted by room (farmhouse_in.py by_room, names end in ~0 to ~6, long faces cut at the room lines); farmHouseSee finds the rooms in sight through the openings, farmHouseSend sends that stretch. The order of ROOMS in the script and FARM_HOUSE.rooms in the game must be the same (tests/farm-house-rooms.test.js).
+   - His body still meets all of it: geometry.userData.solidWhole (js/solid.js). One painted shape and the door throw the shadow.
+   - The rooms are joined over about 50 pictures (farmHouseSteps) instead of in one, and sent ahead.
+   - The one light was innocent: the count of lamps the shaders are made for stayed 15 as the door opened, day and evening (js/shaderwarm.js holds it).
+   - The mudroom's light moved 60 cm: it glared on the open front door.
+2. HIS CHAIR: js/solid.js solidFrame pushed his place out of the chair as he sat down, the walk brought him back, and so on. solidFree now knows farmLife.pose; the hold in farmHousePose is gone.
+3. RELOADS: at night he waits for the rooms' files (farmHouseComing, two minutes at most) and lies down again in that bed; over a meal he goes on at the cooked plate (farmHouseLog().table), eggs taken once; while the files come in the closed house does not put him out through the wall (js/farm.js).
+## Measured
+- perf-same, 2 browsers each, 160 pictures, this branch against af7474a, High: yard -1.0 % (+/- 2.9), field -1.5 % (+/- 2.4). Low (an earlier build of the day, before the joining over pictures): -3.9 % (0.9), -0.7 % (0.6). The start against itself 0.0 % (+/- 1.5) and 0.0 % (1.2). The spread is wider than the 1.5 % asked for: 3 copies would be better. perf-same draws nothing (GPU time is not in it); it counts 27k triangles more than af7474a in yard and field, draws equal.
+- Rooms against the start 126d0d1f, High, same earlier build: kitchen -0.3 %, mudroom -5.8, bathroom -0.4, desk -0.7, bedroom +0.9; living +10.7 in one run of 80 pictures, -5.0 (+/- 0.7) in the repeat with 200. Low: kitchen -4.1 (+/- 5.3), living -3.7 (1.0). 11 to 12 draws fewer in most rooms.
+- Door opening: 0 new shaders, 0 pictures, 5 small shapes (35 shapes, 1 shader, 1 picture before). Joining the rooms: at most 5.1 ms a picture when alone. Real milliseconds of a drawn picture mean nothing here (no graphics card: 500 ms each).
+- Same picture: 13 views by day against the start, mean difference 0.2 to 3 of 255, hall and mudroom apart (their light moved). Evening views looked at, not compared with the start.
+- By himself, days.play.js, one game day each, seed 7, STEP 100, solid.js off: he chose the meal once per calendar day (08:52 and 02:xx in summer, 09:09 and 01:55 in harvest), always to its end, about 400 s of the 43,200. Farm jobs apart from the meal the same as af7474a: harvest 5 and 5, summer 3 and 3. Two different runs of free will, one seed: no proof of more than that.
+- A night begun by his own tiredness (js/needs.js), his other free will off: goes in, washes, lights the stove, sleeps, gets up, boots on. In the days above he slept in town each time.
+## Open, in this order
+a. Point 2, rest: winter and a second seed not played; the stove never seen chosen by itself in a day; the night never came up in a free day.
+b. FOUND, in af7474a too: in the summer play "plough" ends 86 (af7474a) and 87 (here) times with "reaching the implement", and "Putting the tmr mixer back" takes over two hours of the day. It may come from the quick player (STEP=100, solid off) or from this made-up state; not looked into. Until then the summer day says nothing about field work, and the harvest day had no field work in it.
+c. Point 3, nothing built. My plan: gloves only for the stove (boots off, leather gloves on from the boot bench, logs, fire, gloves off, then hands washed), so that no pair stays on his hands away from the farm: js/leathergloves.js would send him back from town to lay them down. Desk: chair and lamp are there, KELO_ACTS has type and read, no writing; the chore 'budget' (farm2FeedReview) could be done there. Shower: the tub's rim is 59 cm high, he needs a step over it; the curtain is modelled drawn back. Short rest: home.doze, armchair or sofa.
+d. Point 4: done only smoke (0 page errors) and build:web. Not done: cameras going in, building stages, old save, farm jobs beside af7474a, the six skins, lit windows seen from the yard.
+e. Point 5 (clip) and point 6 (chicken coop): not begun.
+f. A reload with the farm on the west site cannot happen to a player: the save's farm moves to the east on loading (js/sitemigrate.js).
+g. tests: nothing tests the chair, the reloads or the box round him while the files come in; they were only played.
+## Commands (S=<scratch with farm.json>: gunzip -c .claude/handoffs/fix-farm-work5/built.json.gz > $S/farm.json; exported; apt-get install python3-numpy for Blender)
+- SAVE=$S/farm.json node scripts/perf-same.cjs <A> <B> high houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom 160 2 (alone on the machine; perf-same.cjs is fix/farm-inside6's with these areas added)
+- node $N/house-draws.cjs <site>.. (STAY=22000: the world's batches settle after some 20 s); [HOUR=21] node $N/door-open.cjs <site>
+- [SEED] [SITEID=west] [THEN=second.js: loaded again in the middle] node $N/play.cjs _site $N/meal1.play.js '{"at":"eat"}'; night1/night2 '{"sleep":15000}'; edge.play.js (who moves him as he eats)
+- NODRAW=1 STEP=100 node $N/play.cjs _site $N/days.play.js '{"season":"winter","hours":24}': about 20 times real time, some 35 minutes a day, four side by side
+## Gates (last build)
+test:affected --base 126d0d1f: 118 of 533 files picked, 118 passed. solid-check, 8 parts (meal, stove, night, wash; meal, night, two walks west): 0 touches, every step done, 0 page errors. smoke 0 page errors, 0 local 4xx. build:web ready. The full npm test was not run.

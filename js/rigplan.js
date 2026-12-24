@@ -139,6 +139,26 @@ function rigStraight(e, d, load) {
       }
       return out;
     }
+const RIG_BACK = { near: 8, places: 250, after: 300 };
+function rigFromGoal(ends, s, { clear, moves, len, R, near, tolP, tolH }) {
+      const list = [], seen = new Set(), todo = [];
+      for (const g of ends) for (const r of [0, 0.5, 0.95]) for (let k = 0; k < (r ? 8 : 1); k++) for (const t of [0, 0.6, -0.6]) todo.push({ x: g.x + Math.sin(k * Math.PI / 4) * r * tolP, z: g.z + Math.cos(k * Math.PI / 4) * r * tolP, h: g.h + t * tolH });
+      const add = q => { const key = Math.floor(q.x / near) * 4194304 + Math.floor(q.z / near) * 128 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * RIG_HEADINGS) + RIG_HEADINGS) % RIG_HEADINGS); if (seen.has(key)) return; seen.add(key); list.push(q); };
+      let i = 0, j = 0;
+      return over => {
+        for (; i < todo.length; i++) { if (over()) return undefined; if (clear(todo[i])) add(todo[i]); }
+        for (; j < list.length; j++) {
+          if (j >= RIG_BACK.places || Math.hypot(list[j].x - s.x, list[j].z - s.z) < 4) return true;
+          if (over()) return undefined;
+          for (const [rev, st] of moves) {
+            const d = rev ? -1 : 1; let q = list[j], good = true;
+            for (let sub = 1; sub <= 3 && good; sub++) { const l = len / 3, h = q.h + d * st * l / R; q = { x: q.x + Math.sin(h) * l * d, z: q.z + Math.cos(h) * l * d, h }; good = clear(q); }
+            if (good) add(q);
+          }
+        }
+        return false;
+      };
+    }
 // The search, a slice at a time like js/manoeuvre.js manPlanJob (same moves, same costs). opts: tol, tolH, maxExp,
 // maxMs, load, forward (never backs), shot(pose) -> the rest of the way from there, or null
 function rigPlanJob(s, goal, me, opts = {}) {
@@ -194,6 +214,10 @@ function rigPlanJob(s, goal, me, opts = {}) {
         drvNote('rig-plan', { poses: out.length, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
         return { done: true, traj: out, failed: false };
       };
+      // Not found among the first few hundred places: a short look from the goal's end: is there a pose to stand in at it at all, and a way out from there? A place shut in, or one something stands
+      // on, was found out only when every place round him had been looked at: he stood 12 to 31 s for it (BUG-377). Few places round the goal are looked at
+      // before it is plain that there is a way on. -> true: search, false: there is no way, undefined: not done yet
+      let back = !clear || opts.forward || !Number.isFinite(goal.h) || Math.hypot(goal.x - s.x, goal.z - s.z) < RIG_BACK.near ? null : rigFromGoal(opts.more || [goal], s, { clear, moves, len, R, near, tolP, tolH });
       const step = sliceMs => {
         if (result) return result;
         const at = performance.now(), over = () => performance.now() - at > sliceMs;
@@ -201,6 +225,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
         if (!begun) { begun = true; if (opts.rig) solid.far = { x: goal.x, z: goal.z, map: far }; put(heap, guess(start), 0); }
         for (;;) {
           if (!heap.length || exp >= maxExp) return (result = done(-1));
+          if (back && exp >= RIG_BACK.after) { const q = back(over); if (q === undefined) { spent += performance.now() - at; return { done: false }; } back = null; if (!q) return (result = done(-1)); }
           if ((exp & 15) === 15) {
             if (manOverTime(spent + performance.now() - at, exp, opts.maxMs)) return (result = done(-1));
             if (over()) { spent += performance.now() - at; exp++; return { done: false }; }
@@ -276,9 +301,11 @@ if (typeof manPlanJob === 'function') {
       // (a point on its route, not a stop: or further on along the route's way, if something is parked there or in the
       // turn to it. Live: home from the hall, the machine it had just set down stood there, and it turned round in eight
       // legs in an open yard)
-      const aims = [];
+      // (but not through the farm's wire: straight on past the yard's corner lay the ditch outside it, and he searched 12 s for a way there, BUG-377)
+      const aims = [], wired = typeof farmInSite === 'function' && typeof farmSite === 'function' && farmSite() && farmInSite(goal.x, goal.z);
       for (const d of opts.tol >= 1.5 && Number.isFinite(goal.h) ? [0, 8, 16, 26, 36] : [0]) {
-        const g = d ? { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h } : goal, solid = opts.solid || rigGround(me, s, g);
+        const g = d ? { x: goal.x + Math.sin(goal.h) * d, z: goal.z + Math.cos(goal.h) * d, h: goal.h } : goal, solid = d && wired && !farmInSite(g.x, g.z) ? null : opts.solid || rigGround(me, s, g);
+        if (!solid) break;
         if (!d || !rigFit(me, null, solid, others)(g)) aims.push({ g, d, solid });
       }
       if (!me.tracked && goal.h !== null && goal.h !== undefined) {

@@ -117,21 +117,28 @@ function farmShedChores(add) {
 async function farmShedWork(ms, hands, each) {
       const c = keloClock(), fn = () => hands(c()); setKeloReach(fn, ms + 4000); try { while (c() < ms) { await keloNextFrame(); if (each) each(c()); if (state.riding) return false; } return true; } finally { clearKeloReach(fn); }
     }
+// A tool in his hands as he walks: at `at` before him (metres, his own frame), turned by `rot`, his hands on it at l and r (the tool's own metres). Drawn where his hands hold it, not set down
+// and taken up again between two places as js/items3d.js setCarriedObject does it (that put the broom away as he began to sweep)
+function farmShedCarry(tool, at, rot, l, r) {
+      const L = new THREE.Vector3(), Q = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), up = new THREE.Quaternion();
+      const fn = () => { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up); tool.position.set(at[0], at[1], at[2]).multiplyScalar(FARM_U).applyQuaternion(up).add(keloGroup.position); tool.quaternion.copy(up).multiply(q); tool.updateMatrixWorld(true); return { l: l ? L.set(...l).applyMatrix4(tool.matrixWorld) : null, r: Q.set(...r).applyMatrix4(tool.matrixWorld) }; };
+      tool.visible = true; if (tool.parent !== scene) scene.add(tool); setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
+    }
 async function farmShedSweep() {
       const S = FARM_SHED, C = farmShed, up = new THREE.Vector3(0, 1, 0), head = new THREE.Vector3(), top = new THREE.Vector3(), d = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sweep the workshop', '🧹', 'Filings, oat chaff and one bolt I have been looking for since spring.');
-      if (!(await farm2StandAt(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return farmRouteWait('reaching the machine shed'); const broom = farmShedPiece('broom'); if (!broom) return false; broom.visible = false; scene.add(broom);
+      if (!(await farm2StandAt(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return farmRouteWait('reaching the machine shed'); const broom = farmShedPiece('broom'); if (!broom) return false; const carry = () => farmShedCarry(broom, [-0.1, 0.16, 0.42], [0, 0, 0.12], [0, 0.82, 0], [0, 1.12, 0]);
       const rail = farmShedV(S.broom.rail[0], S.broom.rail[1] + 0.55, S.broom.rail[2] - 0.05);
       try {
         if (!(await farmShedWork(900, () => ({ l: null, r: rail })))) return false; C.broomOut = true;
         for (const [x, z] of S.sweep) {
-          setCarriedObject(broom, 0, { inHand: true }); broom.visible = true; if (!(await farm2StandAt(farmShedSpot(x, z, 0, -1)))) return farmRouteWait('sweeping the machine shed'); setCarriedObject(null); scene.add(broom); broom.visible = true; farmSay('Sweeping the workshop', '🧹', 'Long strokes, everything towards the door.');
-          const hands = t => { const k = (t / 1500) % 1, f = k < 0.6 ? farmLifeSmooth(k / 0.6) : 1 - farmLifeSmooth((k - 0.6) / 0.4), side = ((Math.floor(t / 1500) % 3) - 1) * 0.28; farmShedV(x + side, k < 0.6 ? 0 : 0.05 * Math.sin((k - 0.6) / 0.4 * Math.PI), z - 0.62 - 0.42 * f, head); farmShedV(x + 0.1 + side * 0.3, 1.32, z - 0.22 - 0.1 * f, top);
-            d.subVectors(top, head).normalize(); broom.position.copy(head); broom.quaternion.setFromUnitVectors(up, d); r.copy(head).addScaledVector(d, 1.38 * FARM_U); l.copy(head).addScaledVector(d, 0.95 * FARM_U); return { l, r }; };
+          carry(); if (!(await farm2StandAt(farmShedSpot(x, z, 0, -1)))) return farmRouteWait('sweeping the machine shed'); farmSay('Sweeping the workshop', '🧹', 'Long strokes, everything towards the door.');
+          const hands = t => { const k = (t / 1500) % 1, f = k < 0.6 ? farmLifeSmooth(k / 0.6) : 1 - farmLifeSmooth((k - 0.6) / 0.4), side = ((Math.floor(t / 1500) % 3) - 1) * 0.12 - 0.12; farmShedV(x + side, k < 0.6 ? 0 : 0.05 * Math.sin((k - 0.6) / 0.4 * Math.PI), z - 0.62 - 0.42 * f, head); farmShedV(x + 0.16, 1.2, z - 0.4 - 0.08 * f, top);
+            d.subVectors(top, head).normalize(); broom.position.copy(head); broom.quaternion.setFromUnitVectors(up, d); r.copy(head).addScaledVector(d, 1.2 * FARM_U); l.copy(head).addScaledVector(d, 0.86 * FARM_U); return { l, r }; };
           if (!(await farmShedWork(Math.max(6000, jobMinutesMs(0.8)), hands))) return false;
         }
-        setCarriedObject(broom, 0, { inHand: true }); if (!(await farm2StandAt(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return false; await farmShedWork(700, () => ({ l: null, r: rail }));
+        carry(); if (!(await farm2StandAt(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return false; await farmShedWork(700, () => ({ l: null, r: rail }));
         farmShedLog().sweep = Math.floor(farmDayNow()); farmDiary('Swept the workshop', '🧹', 'I swept the workshop corner of the machine shed from the bench to the door and hung the broom back on its rail.'); return true;
-      } finally { setCarriedObject(null); scene.remove(broom); C.broomOut = false; }
+      } finally { clearKeloReach(); scene.remove(broom); C.broomOut = false; }
     }
 async function farmShedSharpen() {
       const S = FARM_SHED, G = S.grind, at = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sharpen the mower blades', '⚙️', 'A dull blade tears the grass. A sharp one cuts it.'); if (!(await farm2StandAt(farmShedSpot(G.at[0], G.at[1], 0, -1)))) return farmRouteWait('reaching the grinder');
@@ -155,15 +162,15 @@ async function farmShedGrease() {
       const S = FARM_SHED, C = farmShed, v = farmMachineOf('tractor'), name = farmPlain(v.name).replace(/ with .*$/, ''), l = new THREE.Vector3(), r = new THREE.Vector3(), lie = farmShedV(S.gun.lie[0], S.gun.lie[1] + 0.02, S.gun.lie[2]); farmSay(`Going to grease the ${name}`, '🛢️', 'Ten minutes with the grease gun, or a week with the parts dealer.');
       if (!(await farm2StandAt(farmShedSpot(S.gun.at[0], S.gun.at[1], 0, -1)))) return farmRouteWait('reaching the workshop corner'); const gun = farmShedPiece('greasegun'); if (!gun) return false;
       try {
-        if (!(await farmShedWork(900, () => ({ l: null, r: lie })))) return false; C.gunOut = true; setCarriedObject(gun, 0, { inHand: true }); let done = 0;
+        if (!(await farmShedWork(900, () => ({ l: null, r: lie })))) return false; C.gunOut = true; const carry = () => farmShedCarry(gun, [-0.05, 0.98, 0.46], [0, 1.25, 0], [0, -0.02, 0.05], [0, 0.03, -0.18]); let done = 0; carry();
         for (const along of [1.9 * FARM_U, 0.2 * FARM_U, -1.6 * FARM_U]) {
-          const g = farmShedGreasePoint(v, along); if (!g || pointBlocked(g.spot.x, g.spot.z, g.spot)) continue; setCarriedObject(gun, 0, { inHand: true }); if (!(await farm2StandAt(g.spot))) continue; setCarriedObject(null); scene.add(gun); farmSay(`Greasing the ${name}`, '🛢️', done ? 'Next fitting. Wipe it, on with the coupler, three strokes.' : 'Wipe the fitting first, or the dirt goes in with the grease.');
+          const g = farmShedGreasePoint(v, along); if (!g || pointBlocked(g.spot.x, g.spot.z, g.spot)) continue; carry(); if (!(await farm2StandAt(g.spot))) continue; farmSay(`Greasing the ${name}`, '🛢️', done ? 'Next fitting. Wipe it, on with the coupler, three strokes.' : 'Wipe the fitting first, or the dirt goes in with the grease.');
           const y = Math.atan2(-g.n.x, -g.n.z), tip = 0.44 * FARM_U; const hands = t => { const k = farmLifeSmooth(Math.min(1, t / 700)), pump = Math.max(0, Math.sin(t / 260)) * 0.05 * FARM_U; gun.position.copy(g.p).addScaledVector(g.n, tip + (1 - k) * 0.12 * FARM_U); gun.position.y += 0.05 * FARM_U; gun.rotation.set(0, y, 0); gun.updateMatrixWorld(true); l.set(0, 0, -0.03).applyMatrix4(gun.matrixWorld); r.set(0, 0.05, -0.2).applyMatrix4(gun.matrixWorld); r.y += pump; return { l, r }; };
           if (!(await farmShedWork(Math.max(6000, jobMinutesMs(1)), hands))) return false; done++;
         }
-        setCarriedObject(gun, 0, { inHand: true }); if (!(await farm2StandAt(farmShedSpot(S.gun.at[0], S.gun.at[1], 0, -1)))) return farmRouteWait('reaching the workshop corner'); await farmShedWork(700, () => ({ l: null, r: lie })); if (!done) return false;
+        carry(); if (!(await farm2StandAt(farmShedSpot(S.gun.at[0], S.gun.at[1], 0, -1)))) return farmRouteWait('reaching the workshop corner'); await farmShedWork(700, () => ({ l: null, r: lie })); if (!done) return false;
         farmShedLog().grease = Math.floor(farmDayNow()); farmDiary(`Greased the ${name}`, '🛢️', `I went round the ${name} with the grease gun, ${done} fittings, and looked for leaks and loose bolts while I was down there.`); return true;
-      } finally { setCarriedObject(null); scene.remove(gun); C.gunOut = false; }
+      } finally { clearKeloReach(); scene.remove(gun); C.gunOut = false; }
     }
 // At the stone mill (js/farm.js farmSellAndMill): beside it, a sack of wheat up over the hopper's lip and tipped, or his hands in the flour bin
 function farmShedMillSpot() { return farmShedOpen() && farmShed.mill ? farmShedSpot(...FARM_SHED.flour.stand, 0, -1) : null; }

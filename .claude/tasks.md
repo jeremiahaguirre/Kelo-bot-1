@@ -646,6 +646,8 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 - [ ] BUG-534 (New game #3, summer, 14.4 clock hours; same code before update 4) He stood still for 10 to 40 minutes: a job set for later (the gas cylinder's next try) counted as one he waits for. On fix/new-game3: only one due within 15 s does (js/agent.js freeJobSoon); one set for later keeps its 45 minutes from when it is due. tests/idle-later-job.test.js.
 - [ ] BUG-535 (New game #3, summer) BUG-532's old save: the dirt pile on the gas cylinder's place had no free side to move to and stayed, ten tries to bring the cylinder home. On fix/new-game3: on loading it goes back into its hole (js/mining.js tidyEarthworksInBuildings). tests/dig-goods-place.test.js.
 - [ ] BUG-536 (New game #3, winter) A machine's papers lay 1.1 clock hours at the Post Office while he built on the lighthouse. On fix/new-game3: a long job of building stops for them and does not start before them (js/projects.js megaWhyNotNow, js/electronicscrate.js lineMailCome). tests/line-papers.test.js.
+- [ ] BUG-537 (New game #3, summer) All six machines stood from 19.37 clock hours and 2.1 hours later he had made no board: nothing led from the line to one. On fix/new-game3: when the sixth stands, the first board is queued, once, before other jobs (js/electronicscrate.js lineFirstBoard). tests/line-papers.test.js.
+- [ ] BUG-538 (New game #3, summer; same code on live) A second friendly goat went into the disposal pit as a spare copy. On fix/new-game3: an animal is never one (js/disposal.js unwantedItem). tests/dispose-no-animals.test.js.
 
 ## Menu merge (2026-12-18)
 

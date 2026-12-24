@@ -1110,7 +1110,7 @@ function farmTurnPath(me, goal, dir) {
 function farmPens(from) {
       const X = state.farm && state.farm.mixed; if (!X || !X.laidOut || typeof farm2RectWorld !== 'function') return [];
       const L = [FARM2_LAYOUT.pen, FARM2_LAYOUT.run]; if (!(state.farm.hitch && state.farm.hitch.impl === 'airblast')) L.push(FARM2_LAYOUT.orchard);   /* (with its own sprayer on it is where he works) */ if (X.pasture && X.pasture.fenced > 0) L.push(FARM2_LAYOUT.pasture);
-      return L.map(farm2RectWorld).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2, hw: (q.z1 - q.z0) / 2 }));
+      return L.map(R => ({ ...farm2RectWorld(R), air: R === FARM2_LAYOUT.pen ? 0.4 * FARM_U : 0 })).filter(q => !(from.x > q.x0 && from.x < q.x1 && from.z > q.z0 && from.z < q.z1)).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, a: 0, hl: (q.x1 - q.x0) / 2 + q.air, hw: (q.z1 - q.z0) / 2 + q.air }));   // (0.4 m clear of the cows' pen: the sprayer's folded booms reached over its rails)
     }
 // Is a path of poses clear for the machine and the raised tool behind it, all the way?
 // (what stands round him is gathered once for all the paths looked at in one go; then every 16th pose of a path first, then those between:

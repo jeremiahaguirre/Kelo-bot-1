@@ -115,6 +115,7 @@ function farm2BuildHay() {
         const rows = [];
         for (let i = 0; i < n; i++) { if (!S && !(op.done[i])) continue; rows.push(H.z1 - (i + 0.5) * (H.z1 - H.z0) / n); }
         const segs = Math.floor((H.x1 - H.x0 - 4) / 4), im = farm2Instanced(G.row, rows.length * segs, 'farm2Swath', farm2TintMat()), pts = [];
+        im.userData.solidPass = 'cut hay is driven over: as a solid thing the windrows held the baler, and the hay was never baled (2026-12-24)';
         const wide = { swath: [0.9, 0.22], tedded: [1.7, 0.07], windrow: [0.75, 0.42] }[stage] || [0.9, 0.2];
         const dry = S ? Math.max(0, Math.min(1, (78 - S.m) / 60)) : 0;
         c.setHex(0x6f9a3a).lerp(new THREE.Color(0xc9b26a), dry);

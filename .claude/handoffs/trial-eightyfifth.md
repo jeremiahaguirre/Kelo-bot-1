@@ -1,13 +1,13 @@
 Follow GEMINI.md sections 3, 4 and 4.5.
-# trial/eightyfifth (Looks update #1, 2026-12-24): all finished sets in ONE update. NOT live. The coordinator merges to main, after part 1, with the full gates.
+# trial/eightyfifth (Looks update #1 and #2, 2026-12-24): all finished sets in ONE update. NOT live. The coordinator merges to main, after part 1, with the full gates.
 
 ## In it (one merge or patch each; trial/seventyninth b335b064 is NOT in it: check `git merge-base --is-ancestor b335b064 HEAD` stays false)
 vehicle-looks3 0d92856b (own files only), item-models15 88c6068e, airplane-trailer3 a8b6e555, skins4 c0514d37, factory-line12 89b0555a, machine-looks8 37682305, small-bugs5 2bd9919b (BUG-238 too), weld-look2 abeccfc8, trial/eightythird 9cdbb785.
-**Missing: fix/skins5 (Skins #13), when its READY sha comes.** Not READY when all else is done: close with skins4 and tell the coordinator.
+Looks update #2: main c7fcce53 (part 1, live), fix/skins5 33800b17. **Missing: fix/looks-start** (Looks start #1, the slow start), when the coordinator sends its sha.
 
 ## Decided in the joins
 - Laser cutter: the board line's (973 x 765 mm, the maker's size) stays, dressed in sheet 6's look (tools/blender/workshop/smt_line.py laser()); machines/laser.glb and its pipe to the wall are out.
-- MJF build unit: rolls into its gap the machine looks' way (BUG-270). The whole job was played, it ends with the part stored; his left hand is 22 cm off for 9 frames as he begins to turn the unit. NOT seen: whether it goes right into the gap.
+- MJF build unit: rolls into its gap the machine looks' way (BUG-270). Seen from the printer into the gap, 3 cm clear of the station; whole job played on 90f0c02b, ends with the part stored. His hands were crossed and 30 cm off as he turned it: cured (5e146e82), under 12 cm in the whole turn. As in the live game: his head dips into the station's front as he unpacks (not cured, no number).
 - Paddles of canoe and kayak: in his reach (small bugs) and resting on the new boats (vehicle-rest test); worked out on the shapes, not looked at.
 - BUG-455: the airplane trailer's sign on a plate. Its .glb is built with look.py of a8b6e555 (the newer one makes it too big). planetrailer, wingstand, stepstool are among the exceptions of tests/vehicle-budget.test.js.
 - Blender here: python 3.12 needs numpy: `pip install --target <dir> --python-version 3.12 --only-binary=:all: "numpy<2"`, then PYTHONPATH=<dir>.
@@ -25,8 +25,15 @@ First picture, High, software drawing, a fresh browser each, 7 rounds: 234874d3 
 - Ruled out: the number of shaders (132 and 135), their own compile time (about 30 ms each on both), pictures, shapes and draws sent before it (the same).
 - Next: which join brings it: build e.g. 73ee9a85, e4f67e27, 1aacdda6, 4f15e590, e4b7b47e, b05ca38f, 92a5c576 and run `node .claude/handoffs/trial-eightyfifth/start-one.cjs <_site> classic 1` in turns, 4 rounds or more (single runs scatter by 3 s). Tools beside it: start-tl (stages), start-prog (who waits), start-cost, start-gpu.
 
+## Looks update #2
+- The sheet: trial-eightyfifth/sheet-small-1.jpg and sheet-small-2.jpg (before = live c7fcce53). The snow pair is Medium. No pictures of: ice auger, snowman, the plate under the airplane trailer's sign.
+- Places looked at by day, High: town, Workshop 1 to 3, north 1 to 4, hall, LA street, farm meadow (no farm built on it).
+- Boats: 7 canoe trips on this build, 6 end; one came back "false", the canoe left out at (5.4, 26.2) (he was busy as the script began; cause not found). Rowboat and kayak 2 of 2.
+- skins5 joined: 913 nearest tests pass (skins, cabs, vehicles, machines, bundle), smoke 168 models, 0 page errors. Skins classic, ember, obsidian_star, nebula_violet in 12 of the new vehicles, live: 0.9 cm at most in anything, hands within 2.7 cm of Classic's.
+- scripts/solid-film.cjs drew a machine's far stand-in too (a second door on the parts washer): cured. fix-machine-looks8/washer-before-now.jpg still shows it.
+- Pictures: a machine on a Workshop floor is only drawn while somebody is on that floor: shopVisitStart('f1'), then svTravel({ floor: 1 to 3, north 11 to 14, x, z, yaw }). Both builds in the same camera mode (state.cameraMode): Follow keeps the roof on, Explore lifts it, so the light differs.
+
 ## OPEN 2
-- One picture of each place (town, Workshop 1 and 2, north 1 and 3, hall, farm), looked at.
-- The sheet for Jeremiah, promised before it goes live: before (part 1) and after side by side, High, 2x, into .claude/handoffs/trial-eightyfifth/, path to the coordinator: parts washer (fix-machine-looks8/washer-before-now.jpg), the vehicles' new mounts and letters round tubes (forklift, combine, mixer, helicopter: scripts/vehicle-sides.cjs), PACIFIC AUTO on LA's car carrier (la/car-carrier), small bugs (fix-small-bugs5/snow-x90-before-after.jpg: its left side is small-bugs4, not the live game; fix-small-bugs4/rowboat-in, canoe-in, kayak-in.jpg), and both laser cutters with one line why (fix-machine-looks4/sheet-6.jpg, factory-line-views/laser.jpg is the line's before).
-- Then the full gates, one run, when the coordinator says so.
+- Join fix/looks-start; then npm run test:affected once, smoke, an old save made on the live main, touches of the parts the last joins reach.
+- Then the full gates, one run, by the coordinator.
 - Test chains: one worktree each, two in one spoil each other.

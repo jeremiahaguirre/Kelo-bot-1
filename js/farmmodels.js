@@ -227,12 +227,14 @@ function farmGrainTruckModel() {
 
 // Vehicle models by name (js/items3d.js ITEM_MODEL_RULES: first match wins)
 if (typeof ITEM_MODEL_RULES !== 'undefined') {
-  ITEM_MODEL_RULES.unshift(
+  // (whole: by the full name it is ordered by, never two things side by side, js/items3d.js splitItemList: "... a 20 ft box and roll tarp" was a
+  // small truck beside a tarp, and he sat in the air over it)
+  ITEM_MODEL_RULES.unshift(...[
     [/four-?wheel-?drive articulated tractor|450 hp/, () => farmTractorModel(true)],
     [/row-?crop tractor|farm tractor/, () => farmTractorModel(false)],
     [/combine harvester/, () => farmCombineModel()],
     [/grain truck/, () => farmGrainTruckModel()]
-  );
+  ].map(r => { r[0].whole = true; return r; }));
 }
 
 // --- Implements (built at full size, +x toward the tractor, hitch point at the origin) --------------

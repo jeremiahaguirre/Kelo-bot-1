@@ -3,7 +3,7 @@
 // everything measured, and a long walk takes a third of its time or less. It stops by itself at the end of the frame in which window.__stopWhen() is
 // true; `await __frames(n)` then lets n frames go by, and it stands still again (pictures, one after the other, however long each takes). Use: await page.addInitScript(liveClock), later window.__warp = true.
 module.exports = () => {
-  const rNow = performance.now.bind(performance), rRaf = window.requestAnimationFrame.bind(window), D0 = Date.now(), n0 = rNow(), RD = Date;
+  const rNow = window.__realNow = performance.now.bind(performance), rRaf = window.requestAnimationFrame.bind(window), D0 = Date.now(), n0 = rNow(), RD = Date;
   let V = n0, seq = 1, last = rNow(), rafs = []; const timers = new Map(), ch = new MessageChannel();
   window.__step = 1000 / 30;
   performance.now = () => V;

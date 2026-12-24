@@ -647,6 +647,9 @@ function* drvFindPathSteps(from, to) {
       let off = 0, on = 0;
       cells.forEach(c => { if (roads[c]) on++; else off++; });
       drvNote('route', { found, cells: cells.length, road: on, offroad: off, goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
+      // (the only way on leads by a place its front was stopped at: kept off it there was no way at all, and he said it was blocked. The mixer beside
+      // the roller at (36, 1) was held by a hair and stayed there. The places are forgotten and it is looked at once more, twice a ride at most)
+      if (!found && drvStuckLet()) return yield* drvFindPathSteps(from, to);
       if (!found) {
         // no way through (a machine parked across the road, the road not built yet): it stays put and waits
         // rather than strike out across open ground or the beach
@@ -1660,6 +1663,14 @@ function drvStuckAt(x, z) {
 function drvStuckSpots() {
       const S = drvState, now = performance.now();
       return S.stuck && S.stuckRide === state.riding ? S.stuck.filter(q => now - q.at < DRV_STUCK_MS) : [];
+    }
+const DRV_STUCK_LETS = 2;
+function drvStuckLet() {
+      const S = drvState, now = performance.now(), L = S.stuckLet && S.stuckLet.ride === state.riding && now - S.stuckLet.at < DRV_STUCK_MS ? S.stuckLet : (S.stuckLet = { ride: state.riding, n: 0, at: now });
+      if (L.n >= DRV_STUCK_LETS || !drvStuckSpots().length) return false;
+      L.n++; L.at = now; S.stuck = [];
+      drvNote('stuck-let', { n: L.n });
+      return true;
     }
 // Would this piece of movement put its leading end onto ground it must not drive on? (It may always
 // move off such ground: only a step from good ground onto bad is refused.)

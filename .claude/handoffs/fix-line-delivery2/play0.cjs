@@ -6,7 +6,7 @@ const open = new Function('CLOCK', 'L', cut('const PAGE = ', 'const one = ') + '
 (async () => {
   const [site, run, cap = '900', cut, then] = process.argv.slice(2), srv = await serve(path.resolve(site)), b = await chromium.launch(); let ctx = null; const nc = b.newContext.bind(b); b.newContext = async o => ctx || (ctx = await nc(o));
   const play = async (run, cap) => {
-    const page = await open(`http://127.0.0.1:${srv.address().port}`, b, { day: 200, hour: 9, prep: '' });
+    const page = await open(`http://127.0.0.1:${srv.address().port}`, b, { day: 200, hour: +(process.env.HOUR || 9), prep: '' });
   page.on('console', m => { if (/^LOG/.test(m.text())) console.log(m.text().slice(4)); });
   const out = await page.evaluate(async ({ run, cap }) => {
     const C = window.__clock, log = [], r0 = C.real(); let res = null, title = '', held = solid.held, lastBy = '', gave = null; __put(4, -9);

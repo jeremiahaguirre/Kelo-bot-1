@@ -19,10 +19,11 @@ Rules: CLAUDE.md, GEMINI.md sections 3 to 5, .claude/plans/farm-inside.md on mai
 ## Open
 1. West: farmBarnWagonIn gives false, the tractor stops at x -20.8, z -20.2 and farmToolDrive goes no further; why is not known. He then goes to the hay shed as before, and the card says shed while the squares show in the loft: not true yet.
 2. The whole haul from the field in one piece (2 minutes of real time were not enough), and a full load of squares: time against live.
-3. Not run: solid-check.cjs's own parts, the rest of all-jobs, an old save from today's main, frame time in yard and barn, the camera going in (Explore, Follow; in the loft only the outer walls hold it), smoke, build:web. GEMINI.md is not updated.
+3. Not run: solid-check.cjs's own parts, the rest of all-jobs, an old save from today's main, frame time in yard and barn, the camera going in (Explore, Follow; in the loft only the outer walls hold it).
 4. "0.46 u under the ground": his root dips while he walks everywhere, also on the slab and in the loft (0.05 to 0.4 m in the trace), his feet stay at floor height; standing it is right. It is not only north of the barn. Not compared with live.
 5. White specks in the air in the pictures inside (winter day): snow falling indoors or dust, not looked at.
-6. Milk house: a cow being milked is still brought out to the pen to be treated.
+6. A job broken off while he is up in the loft sets him down at the ladder's foot at once (farmBarnTidy): he should climb down.
+7. Milk house: a cow being milked is still brought out to the pen to be treated.
 ## Next
 The open points, then point 2 of the order: coop first, then farmhouse, pump house, machine shed and workshop corner, milk house, packing shed, hay shed. None of them is begun.
 ## Commands (N = .claude/handoffs/fix-farm-inside5; S=<scratch with farm.json>: gunzip -c .claude/handoffs/fix-farm-work5/built.json.gz; exported; apt-get install python3-numpy for Blender)
@@ -31,3 +32,4 @@ The open points, then point 2 of the order: coop first, then farmhouse, pump hou
 - W=1280 RATIO=0.5625 node $N/barn-shots.cjs _site <out> up,drop,fork,pen,hoist,... (2 to 4 minutes, in the background)
 - blender -b --python tools/blender/farm/barn.py (writes barn and barn_in)
 ## Gates
+npm run test:affected --base 4f3aab9: 58 test files picked, 1182 results passed, 1 failed: tests/solid.test.js "no new file moves him by itself", which lists every file that writes his place. I added js/farmbarnwork.js to that list with its three reasons; solid.test.js alone after that: 32 of 32. The whole affected run was not repeated. tests/farm-barn-*.test.js: 20 of 20 (farm-barn-work.test.js is new; in farm-barn-herd.test.js the loft's full count went from 750 to 600, four high instead of five). smoke: 168 real models, 0 page errors, 0 local 4xx. build:site and build:web ready. The full npm test was not run.

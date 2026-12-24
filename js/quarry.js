@@ -67,7 +67,7 @@ function quarryCutAt(x, z, natural) {
     }
 // The level bed the weighbridge lies in: 1 under it, less and less round it. (Stripping the yard takes half a unit off it aslant, and the
 // bank begins at its north end: the deck stood out of the ground at one end and in it at the other, BUG-558)
-const QUARRY_BED = { hw: 6, side: 4, s: 15.4, south: 4, n: 18.5, north: 9 };
+const QUARRY_BED = { hw: 6, side: 4, s: 15.4, south: 4, n: 22, north: 12 };
 function quarryScaleBed(x, z) {
       const W = SITE.quarry.weighbridge, B = QUARRY_BED, dx = Math.abs(x - W.x) - B.hw, dz = z - W.z, ez = dz > 0 ? dz - B.n : -dz - B.s, end = dz > 0 ? B.north : B.south;
       if (dx >= B.side || ez >= end) return 0;

@@ -2451,8 +2451,7 @@ async function digBringExcavator(ex, at, opts) {
       const search = digDropSpot(ll, ex, at);
       if (typeof boardingSpot === 'function' && vehicleMeshes[ex.id]) {
         const b = boardingSpot(ex), d = Math.hypot(b.x - ex.x, b.z - ex.z) || 1;   // (a step clear of its door)
-        state.targetPos = { x: b.x + (b.x - ex.x) / d * 1.5, z: b.z + (b.z - ex.z) / d * 1.5 };
-        await waitForArrival(60000);
+        await keloGoTo({ x: b.x + (b.x - ex.x) / d * 1.5, z: b.z + (b.z - ex.z) / d * 1.5 }, 60000, 1);   // (not there: the drive walks him up to it itself)
       }
       const drop = await search;
       if (!drop) { digNoRig.push({ x: at.x, z: at.z }); state.speechBubble = 'No low-loader gets near that dig, so the excavator stays where it is. The dirt waits.'; renderAllUI(); return false; }
@@ -2464,12 +2463,13 @@ async function digBringExcavator(ex, at, opts) {
 // there. So where its way goes through there it lines up first, on the middle of it, nose toward it, and goes straight through: the stops
 // before the drive proper, [{ x, z, h }]
 async function gapStops(v, to) {
-      const G = DRV_GAP, m = vehicleMeshes[v.id], west = p => p.x < DIG_GAP.x;
-      if (!(typeof laExpansionOn === 'function' && laExpansionOn()) || !m || typeof manOpenPoseNear !== 'function' || typeof drvPlanFor !== 'function') return [];
+      const G = typeof DRV_GAP !== 'undefined' ? DRV_GAP : null, m = vehicleMeshes[v.id], west = p => p.x < DIG_GAP.x;
+      if (!G || !(typeof laExpansionOn === 'function' && laExpansionOn()) || !m || typeof manOpenPoseNear !== 'function' || typeof drvPlanFor !== 'function') return [];
       const me = drvSize(v, m);
       if (me.half < G.half || me.artic || me.tracked) return [];
       // (where does its way cross the line between the two, and which way? Further north it is the yard's street or the bridge's lane. A way
-      // that is told only as far as its first stretch, short of the line: the plain side it is bound for)
+      // that is told only as far as its first stretch, short of the line: through there if it is from or to the ground behind the town. The one to
+      // the quarry is told so too, and went a long way round through here)
       const way = await drvPlanFor(v, to);
       let through = 0, crossed = false;   // (-1: westward)
       for (let i = 0; way && i < way.length && !through; i++) {
@@ -2478,7 +2478,8 @@ async function gapStops(v, to) {
         const z = p.z + (q.z - p.z) * (DIG_GAP.x - p.x) / (q.x - p.x); crossed = true;
         if (z > G.z0 && z < G.z1) through = Math.sign(q.x - p.x);
       }
-      if (!crossed && west(v) !== west(to)) through = Math.sign(to.x - v.x);
+      const back = west(to) ? to : v;
+      if (!crossed && west(v) !== west(to) && back.x > -62 && back.z > -75 && back.z < -20) through = Math.sign(to.x - v.x);
       if (!through) return [];
       // Three stops: well before it, on its line ten units on (still in front of it: a curve that ended only at the far end lay askew all the way
       // through), and out at the other end, tail and all; a little nearer where something stands there

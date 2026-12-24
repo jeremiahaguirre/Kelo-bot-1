@@ -32,6 +32,7 @@ describe('a wide truck through the gap behind the Workshop', () => {
     assert.deepEqual(await stops(game(), `${to}; way = [{ x: 60, z: -106 }, { x: 0, z: -106 }, to]`), []);
     assert.deepEqual(await stops(game(), `${to}; ${by}; laExpansionOn = () => false`), []);
     assert.equal((await stops(game(), `${to}; way = [{ x: 70, z: -40 }]`)).length, 3);
+    assert.deepEqual(await stops(game(), 'to = { x: -175, z: -178 }; way = [{ x: 70, z: -90 }]'), []);   // (to the quarry)
   });
 });
 

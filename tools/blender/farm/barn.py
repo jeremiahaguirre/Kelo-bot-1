@@ -31,7 +31,7 @@ for zi, z in enumerate(BENTS):
         box(f, timber, (.2, H - .3, .2), (s * NX, Y((H - .3) / 2 + .05), z)); box(f, plate, (.26, .1, .26), (s * NX, Y(.05), z))
         # lower and upper rafter, queen post, struts, and the knee braces under the tie beam
         beam(f, timber, (s * 8.88, Y(H + .02), z), (s * KX, Y(KY - .12), z), .1, .22); beam(f, timber, (s * KX, Y(KY - .12), z), (0, Y(RY - .12), z), .1, .22)
-        box(f, timber, (.15, KY - H - .3, .15), (s * KX, Y((KY + H) / 2), z)); beam(f, timber, (s * (KX + .1), Y(H + .1), z), (s * 6.6, Y(H + 1.62), z), .1, .14)
+        box(f, timber, (.15, KY - H - .13, .15), (s * KX, Y((KY + H) / 2 - .085), z)); beam(f, timber, (s * (KX + .1), Y(H + .1), z), (s * 6.6, Y(H + 1.62), z), .1, .14)
         beam(f, timber, (s * KX, Y(KY - .95), z), (s * 2.1, Y(RY - .72), z), .09, .14)
         beam(f, timber, (s * 8.75, Y(H - 1.05), z), (s * 7.9, Y(H - .28), z), .1, .14); beam(f, timber, (s * (NX - .06), Y(H - 1.0), z), (s * (NX - .85), Y(H - .28), z), .1, .14)
         for dz in (-.058, .058):  # bolted plates at the joints
@@ -40,7 +40,7 @@ for zi, z in enumerate(BENTS):
                 for bx in (-.2, .2):
                     for by in (-.09, .09): bolt(f, galv, (px + bx * w / .62, Y(py + by), z + math.copysign(.086, dz) + (0 if dz > 0 else -.014)), 'z')
     beam(f, timber, (-8.88, Y(H - .15), z), (8.88, Y(H - .15), z), .15, .28); beam(f, timber, (-KX, Y(KY - .2), z), (KX, Y(KY - .2), z), .1, .2)
-    box(f, timber, (.12, RY - KY - .3, .12), (0, Y((RY + KY) / 2 - .16), z))
+    box(f, timber, (.12, RY - KY - .09, .12), (0, Y((RY + KY) / 2 - .165), z))
     for dz in (-.083, .083): box(f, plate, (.5, .3, .008), (0, Y(RY - .24), z + dz))
 for i in range(8):  # along the barn: plates, loft beams with braces, ledgers
     a, b = BENTS[i], BENTS[i + 1]; f = 'frame__b_bay%d' % i

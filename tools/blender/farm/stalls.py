@@ -89,6 +89,8 @@ for s, z1 in ((-1, -7.5), (1, -3.75)):
     rz = -2.6; [pipe(F, galv, [(s * 8.8, Y(1.0), rz + k * .1), (s * 8.42, Y(1.7), rz + k * .1)], .006, 5) for k in range(-6, 7)]
     for q in ((8.8, 1.0), (8.42, 1.7), (8.8, 1.7)): pipe(F, galv, [(s * q[0], Y(q[1]), rz - .62), (s * q[0], Y(q[1]), rz + .62)], .012, 6)
     for q in (-.62, .62): pipe(F, galv, [(s * 8.42, Y(1.7), rz + q), (s * 8.8, Y(1.7), rz + q)], .012, 6)
+    for q in (-.55, .55): box(F, plate, (.08, .05, .04), (s * 8.83, Y(1.0), rz + q)); box(F, plate, (.08, .05, .04), (s * 8.83, Y(1.7), rz + q))   # screwed to the wall boards' girts
+    box(F, feed, (.17, .56, 1.12), (s * 8.7, Y(1.38), rz), (0, 0, s * .2))   # the hay in it, stalks sticking out
     for k in range(120):
-        z = rz + R.uniform(-.55, .55); t = R.random(); x = 8.78 - .3 * t * R.random(); beam(F, feed, (s * x, Y(1.1 + .55 * t), z), (s * (x - R.uniform(-.05, .14)), Y(1.1 + .55 * t + R.uniform(-.1, .14)), z + R.uniform(-.12, .12)), .006, .004)
+        z = rz + R.uniform(-.55, .55); t = R.random() * .95; x = 8.78 - .3 * t * R.random(); beam(F, feed, (s * x, Y(1.1 + .55 * t), z), (s * (x - R.uniform(-.05, .14)), Y(1.1 + .55 * t + R.uniform(-.1, .05)), z + R.uniform(-.12, .12)), .006, .004)
 save('stalls')

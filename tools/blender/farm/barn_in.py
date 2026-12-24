@@ -18,7 +18,7 @@ def lamp(x, y, z, drop=0):  # a vapour-tight barn lamp: cast cap, glass jar, wir
         pipe(i_, plate, [(x + c * .078, y - .11, z + s * .078), (x + c * .078, y - .23, z + s * .078), (x, y - .285, z)], .003, 4, .04)
     torus(i_, plate, (x, y - .19, z), .078, .003, 'y', 14, 4)
 NAVE = [BENTS[1], BENTS[3], BENTS[5], BENTS[7]]; SIDE = [9.375, 5.625, 1.875, -3.75, -9.375]
-for z in NAVE: lamp(0, Y(H - .29), z, .28)
+for z in NAVE: lamp(0, Y(H - .29), z, .05)
 for s in (-1, 1):
     for z in SIDE: lamp(s * 4.3, Y(LOFT - .27), round(z / .6) * .6 - .2, 0)   # under a joist
 # conduit: from the panel up the south gable's post, along the loft beam, over to each lamp, saddles every 1.2 m
@@ -38,12 +38,14 @@ pipe(i_, alu, [(NX + .09, Y(1.6), 14.88), (NX + .33, Y(1.6), 14.88)], .0105, 6)
 for s, x in ((1, NX + .09), (-1, -NX - .09)):  # switch boxes and a covered outlet by each side of the door
     box(i_, alu, (.075, .115, .05), (x, Y(1.25), 14.87)); box(i_, whitep, (.07, .11, .006), (x, Y(1.25), 14.842)); box(i_, whitep, (.012, .03, .016), (x, Y(1.26), 14.834), (.3, 0, 0))
     pipe(i_, alu, [(x, Y(1.6), 14.88), (x, Y(1.3), 14.88)], .0105, 6)
+box(i_, deck, (1.6, 1.5, .02), (NX + .98, Y(1.55), 14.905))   # the board they are on
 # fire extinguisher and a first-aid box
-lathe(i_, redp, [(.0, 0), (.075, .0), (.08, .02), (.08, .4), (.05, .46), (.022, .48), (.022, .5), (0, .5)], (NX + .95, Y(.95), 14.79), 16); box(i_, plate, (.05, .05, .1), (NX + .95, Y(1.47), 14.77)); pipe(i_, black, [(NX + .97, Y(1.46), 14.74), (NX + 1.06, Y(1.42), 14.72), (NX + 1.06, Y(1.1), 14.74)], .011, 6, .06); box(i_, plate, (.12, .03, .1), (NX + .95, Y(1.2), 14.84))
+lathe(i_, redp, [(.0, 0), (.075, .0), (.08, .02), (.08, .4), (.05, .46), (.022, .48), (.022, .5), (0, .5)], (NX + .95, Y(.95), 14.79), 16); box(i_, plate, (.05, .05, .1), (NX + .95, Y(1.47), 14.77)); pipe(i_, black, [(NX + .97, Y(1.46), 14.74), (NX + 1.06, Y(1.42), 14.72), (NX + 1.06, Y(1.1), 14.74)], .011, 6, .06); box(i_, plate, (.12, .03, .2), (NX + .95, Y(1.2), 14.83))
 box(i_, whitep, (.32, .24, .12), (NX + 1.45, Y(1.6), 14.84)); box(i_, redp, (.12, .035, .004), (NX + 1.45, Y(1.6), 14.778)); box(i_, redp, (.035, .12, .004), (NX + 1.45, Y(1.6), 14.778))
 # --- the tool wall: south gable west of the door, a rail with pegs, everything hangs on two of them or on its hook
 TZ = 14.86
 beam(i_, timber, (-8.55, Y(1.72), TZ + .02), (-3.3, Y(1.72), TZ + .02), .03, .12)
+for x in (-8.4, -6.7, -4.9, -3.4): box(i_, timber, (.09, 1.4, .025), (x, Y(1.6), TZ + .037))   # cleats over the wall's girts, the rail on them
 def peg(x):
     for d in (-.035, .035): pipe(i_, ash, [(x + d, Y(1.72), TZ + .01), (x + d, Y(1.735), TZ - .11)], .009, 6)
 def handle(x, y0, y1): pipe(i_, ash, [(x, Y(y0), TZ - .06), (x, Y(y1), TZ - .06)], .0165, 8)
@@ -92,7 +94,7 @@ for l in range(5):
     for k in range(2):
         a = R.uniform(-.05, .05); V = []
         cx, cz = px + (-.24 if k == 0 else .24), pz + R.uniform(-.03, .03)
-        for sx in (0, 1): lathe(i_, kraft, [(.0, -.4), (.05, -.405), (.075, -.36), (.082, 0), (.075, .36), (.05, .405), (0, .4)], (cx - .11 + sx * .22, Y(.21 + l * .135), cz), 10, 'z', True, rotm((math.pi / 2, 0, 0)) @ Matrix.Diagonal((1.55, 1, .8)))
+        for sx in (0, 1): lathe(i_, kraft, [(.0, -.4), (.05, -.405), (.075, -.36), (.082, 0), (.075, .36), (.05, .405), (0, .4)], (cx - .11 + sx * .22, Y(.193 + l * .128), cz), 10, 'z', True, rotm((math.pi / 2, 0, 0)) @ Matrix.Diagonal((1.55, 1, .8)))
 lathe(i_, blue, [(0, 0), (.27, 0), (.29, .05), (.28, .3), (.295, .32), (.28, .34), (.28, .62), (.29, .86), (.27, .9), (0, .9)], (6.55, Y(0), 14.45), 22); torus(i_, plate, (6.55, Y(.87), 14.45), .285, .012, 'y', 22, 5)
 for k in range(3): box(i_, (redp, whitep, blue)[k], (.22, .24, .22), (5.85, Y(.12), 14.6 - k * .27), (0, .1 * k, 0))
 # --- straw for bedding: under the loft in the two north bays on the west, small squares laid in bond on pallets

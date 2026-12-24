@@ -36,6 +36,14 @@ function farmBarnSlot(s, a = s.ref) {
       return { side: calf ? 1 : -1, pen: true, x: P.x + ((k * 0.62) % 1 - 0.5) * 3, z: P.z + ((k * 0.38 + 0.5) % 1 - 0.5) * (calf ? 1.4 : 4.4), n };
     }
 const farmBarnPt = (x, z, back) => { const p = farmInAt('barn', x, z); if (back) p.back = true; return p; };
+// What is under her feet in the barn: the slab, up over the curb onto a stall's bed, the straw of the pens (null: outside it, or the drawn stand-in)
+const farmInFloorTmp = { x: 0, z: 0 };
+function farmInFloor(x, z) {
+      const g = farmBuildingMeshes.barn; if (!g || !g.userData.glb) return null;
+      farmInFloorTmp.x = x; farmInFloorTmp.z = z; const p = farmInLocal('barn', farmInFloorTmp, farmInFloorTmp), ax = Math.abs(p.x); if (ax > 8.9 || Math.abs(p.z) > 15) return null;
+      const bed = p.z > 3.75 && p.z < 11.25 ? Math.max(0, Math.min(1, (ax - 5.6) / 0.8)) * 0.24 : ax > 2.7 && p.z < -0.2 && p.z > (p.x < 0 ? -7.5 : -3.75) ? 0.12 : 0;
+      return g.position.y + 0.25 + bed * FARM_U;
+    }
 // On along her path from the barn's door bay to her own place
 function farmBarnIn(s) {
       const q = s.stall = farmBarnSlot(s), B = FARM_BARN, a = q.side; s.feeding = false;

@@ -45,7 +45,7 @@ function boardFrame(now) {
           const b = boardingSpot(v);
           if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = true;
         }
-        const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;
+        const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;   // (the big tractor's right back, clear of his shoulder on the top steps)
         const cur = door.rotation.y;
         if (cur !== goal) {
           const was = Math.abs(cur) > 0.05;

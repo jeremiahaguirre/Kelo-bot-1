@@ -54,6 +54,12 @@ describe('the big tractor\'s cab door (BUG-504)', () => {
     const n = json.nodes.find(q => q.name === 'door'), D = ask(make('east'), 'TRACTOR4WD_DIM.door'); assert.ok(n && n.children && n.children.length, 'the door with its frame and glass');
     assert.ok(Math.abs(n.translation[0] - D[0]) < 0.005 && Math.abs(n.translation[2] - D[1]) < 0.005, JSON.stringify(n.translation));
   });
+  it('open, it stands clear of his shoulders on the steps and of the rail behind it', () => {
+    const open = Number(/doorOpen: ([\d.]+), farm: 'bigtractor'/.exec(fs.readFileSync(path.join(__dirname, '../js/farmmodels.js'), 'utf8'))[1]), D = ask(make('east'), 'TRACTOR4WD_DIM.door'), x = json.nodes.find(q => q.name === 'mark_step_5').translation[0];
+    // (0.565 m wide; his shoulders 0.21 m to a side and 0.07 round; the rail upright at -0.97, -1.10, 0.018 round)
+    const at = r => [D[0] + r * Math.cos(open), D[1] - r * Math.sin(open)]; let rail = 9; for (let r = 0; r <= 0.565; r += 0.005) { const p = at(r); assert.ok(p[0] < x - 0.28, 'at ' + r.toFixed(2) + ': ' + p[0].toFixed(3)); rail = Math.min(rail, Math.hypot(p[0] + 0.97, p[1] + 1.10)); }
+    assert.ok(rail > 0.035, 'the rail ' + rail.toFixed(3));
+  });
   it('the steps lean in to it: each further in than the one below', () => {
     const z = [1, 2, 3, 4, 5].map(i => json.nodes.find(q => q.name === 'mark_step_' + i).translation[2]); for (let i = 1; i < 5; i++) assert.ok(z[i] > z[i - 1] + 0.1, z.join());
   });

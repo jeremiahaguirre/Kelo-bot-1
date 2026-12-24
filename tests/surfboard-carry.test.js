@@ -8,3 +8,10 @@ it('a surfboard stands upright in his hands on the streets and the beach of LA, 
   assert.equal(roof({ active: true }, { phase: 'home', room: null }), true); assert.equal(roof({ active: false }, { phase: 'home' }), false);
   assert.match(s, /if \(board\) G\.inside = dampTo\([^;]*keloLongUnderRoof\(\)/);
 });
+
+it('down the sand and back he has it under one arm, and before him again where he steps into the water or onto the boardwalk', () => {
+  const s = read('js/lacoast.js'), a = s.indexOf('async function laRentSurfboard'), f = s.slice(a, s.indexOf('async function laGoSurfing', a));
+  assert.deepEqual([...f.matchAll(/await tuck\((true|false)\)/g)].map(m => m[1]), ['true', 'false', 'true', 'false']);
+  assert.ok(f.indexOf('await tuck(false)') < f.indexOf('laBoardOnWater()'));
+  assert.match(read('js/longtools.js'), /if \(G\.oneHand\) G\.reach\.l = null;/);
+});

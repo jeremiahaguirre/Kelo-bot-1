@@ -2024,13 +2024,19 @@ async function laRentSurfboard(W) {
         await laWalkLocal([
           { x: pxMid, z: doorP.z, y: py },
           { x: pxMid, z: zSurf, y: py },
-          offA, offB,
+          offA, offB
+        ]);
+        // (on the sand it goes under his arm; upright before him again as he steps into the water)
+        const tuck = async on => { const b = carriedObject; if (!b) return; b.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); };
+        await tuck(true);
+        await laWalkLocal([
           ...laSandWay(offB.x, sandX, zSurf),
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
           ...laSandWay(sandX, shoreX, zSurf),
-          { x: shoreX, z: zSurf, y: LA_SEA_Y },
-          { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
+          { x: shoreX, z: zSurf, y: LA_SEA_Y }
         ]);
+        await tuck(false);
+        await laWalkLocal([{ x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }]);
 
         // the board he carries goes down on the water in front of him, its nose out to sea, and that one he surfs on, by himself (js/lasurfer.js)
         state.moodTitle = 'Laying the board on the water';
@@ -2049,12 +2055,17 @@ async function laRentSurfboard(W) {
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
 
         // walk back to Pacific Surf Co. and return the board
+        await laWalkLocal([{ x: shoreX, z: zSurf, y: LA_SEA_Y }]);
+        await tuck(true);
         await laWalkLocal([
-          { x: shoreX, z: zSurf, y: LA_SEA_Y },
           ...laSandWay(shoreX, sandX, zSurf),
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
           ...laSandWay(sandX, offB.x, zSurf),
-          offB, offA,
+          offB
+        ]);
+        await tuck(false);
+        await laWalkLocal([
+          offA,
           { x: pxMid, z: zSurf, y: py },
           { x: pxMid, z: doorP.z, y: py },
           doorP

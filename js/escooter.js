@@ -237,7 +237,7 @@ async function scooterRollOut(sc) {
       // (turned the way he walks before he takes hold: turning with the bar in his hand, it was up to 49 cm off it for half a second, BUG-383)
       if (!(await choreStand(P.x, P.z, Math.atan2(bx, bz), 0.35))) return true;
       // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
-      if (typeof keloTween === 'function') await scooterStepTo({ x: P.x - far, z: P.z });   // (the Dragon's long snout: a little farther from the bar)
+      if (typeof keloTween === 'function') await scooterStepTo(P);   // (`far` is how far it rolls here, not the snout's room at the cable: with that he never took the step)
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
       state.moodTitle = 'Wheeling the e-scooter off its dock';
       if (typeof renderAllUI === 'function') renderAllUI();

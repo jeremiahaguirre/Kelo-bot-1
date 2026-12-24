@@ -1,0 +1,6 @@
+(async()=>{ const cr=laWorld.carousel, o=new THREE.Vector3(); cr.spin.getWorldPosition(o); const rt=new THREE.WebGLRenderTarget(640,360), out=[]; const parts=()=>{const l=[];cr.spin.traverse(m=>{if(m.isInstancedMesh)l.push(m)});return l};
+ const pic=()=>{__nodraw=false; const b=new Uint8Array(640*360*4); renderer.shadowMap.needsUpdate=true; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene,camera); renderer.readRenderTargetPixels(rt,0,0,640,360,b); renderer.setRenderTarget(null); __nodraw=true; return b};
+ for(const d of [240,120,60,30,12,5,30,240]){ exploreCameraUpdate=()=>{camera.position.set(o.x+d*.8,o.y+2+d*.12,o.z+d*.6);controls.target.set(o.x,o.y+2,o.z);camera.lookAt(o.x,o.y+2,o.z);camera.updateMatrixWorld();return true}; await __frames(40,1000/60);
+  const L=parts(), a=pic(), a2=pic(), was=L.map(m=>m.visible); L.forEach(m=>m.visible=true); const b=pic(); L.forEach((m,i)=>m.visible=was[i]); let dif=0,noise=0,sum=0; for(let i=0;i<a.length;i++){ if(a[i]!==b[i])dif++; if(a[i]!==a2[i])noise++; sum+=a[i]; }
+  out.push(`${d} u: hidden ${was.filter(q=>!q).length} of ${L.length}, hidden with something to draw ${L.filter((m,i)=>!was[i]&&m.count).length}, dots off ${dif}, noise ${noise}, mean light ${(sum/a.length).toFixed(0)}, counts ${L.map(m=>m.count).join('')}`); }
+ return out; })()

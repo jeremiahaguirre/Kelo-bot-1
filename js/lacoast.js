@@ -1015,6 +1015,8 @@ function laCarouselCarved(cr, drawn) {
           stood.far = keep(q, 0); made.splice(made.indexOf(stood.drawn.pop()), 1); shadow(parts[3], still, 0);   // (one shadow for all ten)
           plain = 1; cr.shade = shadow(parts[2], shade, 2.6, true);
         }
+        // (none of them to draw: out of the picture, it cost as much as a draw. Not before its shader is there, or it would be made as he walks up to it)
+        const some = (m, k) => { m.count = k; m.visible = k > 0 || !(typeof renderer !== 'undefined' && renderer && renderer.properties && renderer.properties.get(m.material).currentProgram); };
         // Every frame: who is drawn how, and where they are
         cr.carved = () => {
           const moved = y !== cr.horses[0].position.y; let other = y === null; y = cr.horses[0].position.y;
@@ -1031,8 +1033,8 @@ function laCarouselCarved(cr, drawn) {
             else if (other) near.array.set(still.array.subarray(i * 16, i * 16 + 16), k * 16);
             if (other) L.tint.forEach((q, j) => q.array.set(tint[i % tint.length][j], k * 3));
           });
-          levels.forEach((L, l) => { L.at.needsUpdate = true; L.drawn.forEach(m => { m.count = count[l]; }); if (other) L.tint.forEach(q => { q.needsUpdate = true; }); });
-          if (plain) { cr.shade.count = stood.far.count = s; stood.drawn.forEach(m => { m.count = count[0]; }); shade.needsUpdate = true; if (other) block.needsUpdate = near.needsUpdate = true; }
+          levels.forEach((L, l) => { L.at.needsUpdate = true; L.drawn.forEach(m => some(m, count[l])); if (other) L.tint.forEach(q => { q.needsUpdate = true; }); });
+          if (plain) { cr.shade.count = stood.far.count = s; stood.drawn.forEach(m => some(m, count[0])); shade.needsUpdate = true; if (other) block.needsUpdate = near.needsUpdate = true; }
         };
         cr.carved();
         made.forEach(m => { cr.spin.add(m); if (typeof laOnLayers === 'function') laOnLayers(m); });

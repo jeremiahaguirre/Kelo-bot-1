@@ -1980,7 +1980,7 @@ function scheduleNextOrganicImpulse() {
           } else {
             _busyStuckSince = 0;
           }
-          if (keloIsFree() && !hasQueuedFreeJob()) {
+          if (keloIsFree() && !freeJobSoon()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
             } else if (!lifeStillOnTheWay()) {   // (only this timer of his waits: Nudge him, a note, rain and what his body needs do not)
@@ -2799,6 +2799,10 @@ function hasQueuedFreeJob() {
       }
       return freeQueue.length > 0;
     }
+// One that is due now or in a moment: he waits for that with starting anything else. One that comes later he does not stand waiting for: with the
+// gas cylinder to be tried again in ten minutes, then twenty, then forty, he stood still all that time (BUG-534)
+const FREE_JOB_SOON_MS = 15000;
+function freeJobSoon() { return hasQueuedFreeJob() && freeQueue.some(j => j.notBefore - Date.now() <= FREE_JOB_SOON_MS); }
 
 // Each call site names its job with opts.key (its argument included), so two different jobs never merge and the
 // same job is queued once. A call without a key is its own job: it never merges with another (the old default,
@@ -2810,7 +2814,7 @@ function doWhenFree(fn, opts = {}) {
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
       const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
-      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
+      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + delay + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
       if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;
@@ -3026,10 +3030,11 @@ function lifeStillOnTheWay(now = Date.now()) {
     }
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
-      if (!keloIsFree() || hasQueuedFreeJob()) return;
+      if (!keloIsFree() || freeJobSoon()) return;
       // Tidy first: new things he is still holding go to the Storehouse
       // (and what he took down to use goes back on its own shelf)
-      if (typeof putAwayItems === 'function' && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {
+      // (one that he could not get to now has its time in the queue, js/storehouse.js: until then he does something else)
+      if (typeof putAwayItems === 'function' && !freeQueue.some(j => j.key === 'putaway') && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {
         putAwayItems();
         return;
       }

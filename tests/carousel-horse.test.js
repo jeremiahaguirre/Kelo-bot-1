@@ -38,3 +38,10 @@ describe('the carousel horse', () => {
   });
   it('is drawn once for all ten, its plain stand-in only until it is there', () => { assert.match(src, /new THREE\.InstancedMesh\(o\.geometry, o\.material, n\)/); assert.match(src, /drawn\.forEach\(o => \{ if \(o\.parent\) o\.parent\.remove\(o\);/); });
 });
+
+it('a part of the carousel with nothing to draw is out of the picture, once its shader is there', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'lacoast.js'), 'utf8'), at = src.match(/const some = (\(m, k\) => \{[^\n]*\});/);
+  assert.ok(at); const made = {}, some = new Function('renderer', 'return ' + at[1])({ properties: { get: () => made } }), m = { visible: true };
+  some(m, 0); assert.equal(m.visible, true); made.currentProgram = {}; some(m, 0); assert.equal(m.visible, false); some(m, 3); assert.deepEqual([m.visible, m.count], [true, 3]);
+  assert.match(src, /L\.drawn\.forEach\(m => some\(m, count\[l\]\)\)/); assert.match(src, /stood\.drawn\.forEach\(m => some\(m, count\[0\]\)\)/);
+});

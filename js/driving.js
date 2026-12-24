@@ -1326,6 +1326,30 @@ async function drvPlanFor(v, to) {
       }
       return undefined;
     }
+// Past the grid's edge, to a place past the same edge with no road by it, two ways take turns with LA there: inside the edge the planner
+// sends him out over it, outside it drvChainRoute sends him back in by a gate. Each begins with a turn round that brought him over the edge
+// again: the dump truck drove round and round by (-65, -130) on its way to the quarry, for good (BUG-546). Sent back in a second time on one
+// drive (one goal, one vehicle), he keeps to the way out: over the open ground from where he is, unless that is blocked
+// drvState.ring: { ride, x, z: the goal, n: how often he was sent back in, inside: planned out over the edge since }
+function drvRing(to) {
+      const R = drvState.ring;
+      return R && R.ride === state.riding && Math.hypot(R.x - to.x, R.z - to.z) < 1 ? R : { ride: state.riding, x: to.x, z: to.z, n: 0, inside: true };
+    }
+function drvRingLeft(from, to) { if (!pathOffGrid(from) && pathOffGrid(to)) drvState.ring = { ...drvRing(to), inside: true }; }
+// Is he sent back in, and not for the first time?
+function drvRingIn(from, to) {
+      if (!pathOffGrid(from) || !pathOffGrid(to) || !drvSameSide(from, to) || drvChainOnBridge(from) || drvChainNearest(to, drvChainGraph(), DRV_CHAIN_OFF)) return false;
+      const R = drvRing(to);
+      if (R.inside) drvState.ring = { ...R, n: R.n + 1, inside: false };
+      return drvState.ring.n > 1;
+    }
+function drvRingOut(base, from, to, me) {
+      currentPathPartial = false;
+      const way = drvOffGridPath(base, from, to, me);
+      if (way && way.length && !currentPathPartial) { drvNote('ring-out', { n: drvState.ring.n }); return way; }
+      currentPathPartial = false;
+      return null;
+    }
 if (typeof findPath === 'function') {
   const drvBaseFindPath = findPath;
   findPath = function (from, to) {
@@ -1336,22 +1360,25 @@ if (typeof findPath === 'function') {
       return drvAskAhead((a, b) => drvWay(a, b, me), from, to, me);
     };
   const drvWay = function (from, to, me) {
+      if (drvState.ring && drvRing(to) !== drvState.ring) drvState.ring = null;   // (another drive)
       const gate = drvFarmGateWay(drvBaseFindPath, from, to, me);
       if (gate) return gate.path || drvWay(from, gate.to, me);
       if (typeof pathOffGrid === 'function' && (pathOffGrid(from) || pathOffGrid(to))) {
         let chain = null;
         try { chain = me.v && me.kind !== 'boat' ? drvChainRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
-        if (chain) return chain;
+        if (chain && !drvRingIn(from, to)) return chain;
+        if (chain) { const out = drvRingOut(drvBaseFindPath, from, to, me); if (out) return out; return chain; }
         const beside = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) && pathOffGrid(to) && drvSameSide(from, to);
         if (beside && Math.hypot(to.x - from.x, to.z - from.z) > 2 * me.len) { const out = drvOutsideRoute(from, to); if (out) { currentPathPartial = false; return out; } }
         let exit = null;
         // (only for a goal well beyond the grid: DRV_EXIT_FAR)
         const far = pathOffGrid(to) && Math.hypot(pathGridEdge(to).x - to.x, pathGridEdge(to).z - to.z) > DRV_EXIT_FAR;
         try { exit = me.v && me.kind !== 'boat' && far && !beside ? drvGridExitRoute(from, to) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js grid exit:', e); }
-        if (exit) return exit;
+        if (exit) { drvRingLeft(from, to); return exit; }
         // (the low-loader and trucks with a trailer keep the ways they were proved on, js/lowloader.js, js/rigplan.js)
         let edge = null;
         try { edge = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) !== pathOffGrid(to) ? drvEdgeRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js edge route:', e); currentPathPartial = false; }
+        if (edge) drvRingLeft(from, to);
         return edge || drvOffGridPath(drvBaseFindPath, from, to, me);
       }
       // (on the bridge now, or going to a place on it: by its road there too, though both are on the grid)

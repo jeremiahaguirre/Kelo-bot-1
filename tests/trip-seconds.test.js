@@ -42,3 +42,10 @@ describe('a tow with LA', () => {
     assert.equal(r.near, false); assert.equal(r.lane, true);
   });
 });
+describe('the only way on leads by a place its front was stopped at', () => {
+  it('those places are forgotten, twice a minute at most, and only when there are any', () => {
+    const r = get(`let t = 1000; performance = { now: () => t }; drvState.backoffs = 0; const let0 = drvStuckLet(); drvState.stuckLet = null; drvStuckAt(3, 4); const had = drvStuckSpots().length, a = drvStuckLet(), left = drvStuckSpots().length;
+      drvStuckAt(3, 4); const b = drvStuckLet(); drvStuckAt(3, 4); const c = drvStuckLet(); t += DRV_STUCK_MS + 1; drvStuckAt(3, 4); return JSON.stringify({ let0, had, a, left, b, c, later: drvStuckLet() });`);
+    assert.deepEqual(r, { let0: false, had: 1, a: true, left: 0, b: true, c: false, later: true });
+  });
+});

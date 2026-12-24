@@ -1,0 +1,4 @@
+const w=require('./wt.cjs').wd; let s=w.play.toString();
+const pre=`window.__cut=60000; const LG=[]; { const dn=drvNote; drvNote=function(w,e){ if(LG.length<700)LG.push(((__clock.now)/1000-60).toFixed(0)+' '+w+JSON.stringify(e||{}).replace(/"/g,'').slice(0,170)+'@'+state.botPos.x.toFixed(0)+','+state.botPos.z.toFixed(0)); return dn.apply(this,arguments);}; let tk=''; setInterval(()=>{const m=typeof manState!=='undefined'&&manState, k=[state.targetPos.x.toFixed(0),state.targetPos.z.toFixed(0),m&&m.traj?'MAN':'',String(state.moodTitle).slice(0,20)].join(' '); if(k!==tk&&LG.length<900){tk=k;LG.push(((__clock.now)/1000-60).toFixed(0)+' T '+k);}},300); setTimeout(()=>step('TRACE',async()=>LG.join('\\n'),100),120000); }`;
+const i=s.indexOf('{',s.indexOf('=>'))+1; const src=s.slice(0,i)+pre+s.slice(i);
+module.exports={qd:{...w,arg:{...w.arg,to:[['north yard',72,-112],['quarry',-175,-178]]},play:{toString:()=>src}}};

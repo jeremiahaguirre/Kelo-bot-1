@@ -1,0 +1,5 @@
+(async()=>{ const N=60, pr=WebGL2RenderingContext.prototype, C={}, un=[]; for(const k of Object.getOwnPropertyNames(pr)){ let d=Object.getOwnPropertyDescriptor(pr,k); if(typeof d.value!=='function')continue; const f=d.value; pr[k]=function(){C[k]=(C[k]||0)+1; return f.apply(this,arguments)}; un.push(()=>pr[k]=f);} 
+ let obj=0,vis=0; const P=THREE.Object3D.prototype, um=P.updateMatrixWorld; P.updateMatrixWorld=function(f){C.zMatrixWorld=(C.zMatrixWorld||0)+1; return um.call(this,f)}; const F=THREE.Frustum.prototype, io=F.intersectsObject; F.intersectsObject=function(o){C.zFrustum=(C.zFrustum||0)+1; return io.call(this,o)};
+ await __frames(N,1000/60); un.forEach(f=>f()); P.updateMatrixWorld=um; F.intersectsObject=io;
+ for(const k in C) C[k]=+(C[k]/N).toFixed(1); const L={},T={}; let mats=new Set(); scene.traverse(o=>{obj++; if(o.isLight) L[o.type]=(L[o.type]||0)+1;}); scene.traverseVisible(o=>{vis++; if(o.isLight) T[o.type]=(T[o.type]||0)+1; if(o.material)[].concat(o.material).forEach(m=>mats.add(m.uuid))});
+ return {C,obj,vis,L,visL:T,mats:mats.size,progs:renderer.info.programs.length,hooks:keloFrameHooks.length,tex:renderer.info.memory.textures}; })()

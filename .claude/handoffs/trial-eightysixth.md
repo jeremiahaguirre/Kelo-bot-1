@@ -159,3 +159,14 @@ New game, $0, on 19eece08 (newgame0.js, stopped by hand after 31,900 clock s): h
 The mixer (v5b) is BUG-527, the grader over the slab BUG-528, both with Driving #47.
 BUG-512, his night, on 19eece08 beside live (night.js): new walks out on 3 mornings of 3, no "Shut in at"; live is shut in on the 2nd.
 STILL TO DO on 5fa3b5ae, asked by the coordinator: the battery job in the hall; climbs in and out of wrecker, low-loader, grain truck, paver, by picture too; a dozen jobs indoors in Workshop, house and LA; one whole day and night; the new game's start; smoke. Then what stands under NOT done, and v5b's lost trip.
+
+## Update 3 #7 (2026-12-24), game code fad2f106 (live is main 8c6d6d21)
+Joined: solid-vehicles18 a16b902a, new-game2 526aac4f (61b2e18a), solid-vehicles18 91158856, cherry-picks 3a8cf7dc5, 28c07ae9e, 282950ef7, 503a145a1. 36 nearest test files 989 pass, 0 fail, 6 skipped (wrecker.glb is not in live either, BUG-543). Full tests: the coordinator.
+Two cures of my own: js/lacoast.js, the carousel's parts with no horse to draw are out of the picture (8 of 12 far off; 0 dots off at 8 places); js/escooter.js scooterRollOut, he steps up to the bar again (`far` there is 2.6 u, not the snout's room; from 92d91b4): 12.5 cm in the bar, now 0.
+### Frame time (scripts/perf-same.cjs, now with areas street and beach and HOUR=22; REST=3600, alone, 4 rounds in turns, new against live)
+Before the carousel's cure: LA street High 12 h +1.9, 22 h +2.5, Low +3.6 %; town 22 h +2.9; no difference: town 12 h -0.4, Low +0.2; farm +1.3, Low +0.2; beach +0.6, +0.7. After it (e1e506d2): LA street 22 h -0.8 (live against itself -1.5), Low +1.0 (+1.1), town 22 h +0.4 (+0.8). Under about 2 % cannot be seen. NOT measured on fad2f106.
+Start to playable: High 2.69 s (live 2.81), Low 2.67 (2.74); all models in the same.
+### Played beside live, High, one play each (touches of him new / live)
+Battery job in the hall 0.92 / 10.83 s, true on both; turning, laser, PCB mill, glass studio, SLS, FDM, SLA 0 / 0; every machine's stand: Workshop 1, north 1 to 4, hall 0 (live north 3+4 0.03); Workshop 2+3 0.10 / 0, a shin 5 cm in a cast-iron body for 2 frames, not cured (BUG-542); l18 to its end 0.03 s / live not to its end, 0.23 s; soil roller in, drive, out 0 / 0; drive2 0 / 1.79 s with and without LA; v5b arrives; grain truck 6 of 6 places / live 0; train, Kuber, shops in LA 0 / 0; cooking, eating, reading, music the same; to bed from 16 places 0.03 / 0.17 s. Photo mode: the same picture at the same moment.
+OPEN, old, live has it too: the dump truck with LA to the quarry circles by (-65,-130) for good, 0 of 3 starts on either build; in the long play live left the yard another way and arrived. Past the grid's west edge it plans by the bridge lane to the gate (-61.4,-173.7), inside again out by (-60.8,-149), each with a turn round.
+Not a proof: painting, flowers, printer, digging, throwing away in my house jobs said no at once on both.

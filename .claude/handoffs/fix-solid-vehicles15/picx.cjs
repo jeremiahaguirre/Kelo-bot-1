@@ -1,0 +1,2 @@
+const b=require('./old-veh.cjs').v10, w=(la)=>({...b,arg:{...b.arg,la},play:{toString:()=>`async c=>{ await (${b.play.toString()})(c); const v=state.vehicles.find(q=>q.name==='A dump truck'),p=state.vehicles.find(q=>q.name==='A pickup truck'); console.log('POS',JSON.stringify([v.x,v.z,p.x,p.z])); state.isPracticing=true; state.botPos={x:v.x+7,z:v.z+4}; state.targetPos={...state.botPos}; c.S.at=true; await c.wait(1500); }`}});
+module.exports={picL:w(true),picN:w(false)};

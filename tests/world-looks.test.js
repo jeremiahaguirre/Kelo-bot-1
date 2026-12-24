@@ -58,3 +58,8 @@ test("LOOK-3: the furnace's light shows only while its door is up", () => {
   const r = ask(`const b = { parent: { userData: { door: { position: { y: 0.8 } } } }, visible: true, material: { uniforms: { up: { value: 1 } } } }, out = []; glassBeams.push(b); for (const k of [0, 0.5, 1]) { b.parent.userData.door.position.y = 0.8 + k * GLASS_DOOR_LIFT; glassBeamFrame(); out.push([b.visible, +b.material.uniforms.up.value.toFixed(2)]); } glassBeams.pop(); return out;`);
   assert.deepEqual(r, [[false, 0], [true, 0.5], [true, 1]]);
 });
+test('BUG-463: the morning mist on the lake thins out at its edges and round the boat he is in', () => {
+  const T = require('three'), src = fs.readFileSync(path.join(__dirname, '../js/realism.js'), 'utf8'), at = src.indexOf('mistMat.onBeforeCompile = shader => {'), body = src.slice(at + 'mistMat.onBeforeCompile = shader => {'.length, src.indexOf('mistMat.customProgramCacheKey')).replace(/};\s*$/, '');
+  const s = { uniforms: {}, vertexShader: T.ShaderLib.basic.vertexShader, fragmentShader: T.ShaderLib.basic.fragmentShader }; new Function('shader', 'mistBoat', body)(s, { value: 0 });
+  assert.ok(s.uniforms.mistBoat && s.vertexShader.includes('vMistAt = (') && s.fragmentShader.includes('mistE.x * mistE.y') && s.fragmentShader.includes('mistBoat.xy'));
+});

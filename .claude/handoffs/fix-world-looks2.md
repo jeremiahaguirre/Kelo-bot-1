@@ -11,6 +11,8 @@
 - BUG-403 watched walking once: sinks about 0.5 u, prints. BUG-453: no sinking on the promenade (z 6 to 7.9); from z 8 on is the snowy beach, wider than 1.2 u, and there he sinks.
 - LA street at night: the lamps' pool is twice as wide and lies on the pavement too (js/lacity.js). Looked at on Low and High.
 
+- BUG-463 (asked by Hands and items #6): the lake's morning mist fades at its edges and within 4 to 8 u of the vehicle he rides (js/realism.js). Staged picture at 7 h, before and after, without a boat; not watched rowing.
+
 ## Not done here
 - BUG-324 and 345: already cured in trial/eightyfifth (wsBayLampFrame, hallLampFrame; found in code, not looked at). Not cured twice.
 - Seen: winter ground at noon looks grey-brown, not white. Not looked into.

@@ -1646,6 +1646,17 @@ function fireflyPlace(i) {
     // 2. Morning lake mist ribbons
     mistGroup = new THREE.Group();
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    // (thin to nothing at its edges, which showed as straight cuts on the water, and none round the boat he is in: it lay inside the hull, BUG-463)
+    const mistBoat = mistMat.userData.boat = { value: new THREE.Vector4(0, 0, 0, 0) };
+    mistMat.onBeforeCompile = shader => {
+      shader.uniforms.mistBoat = mistBoat;
+      shader.vertexShader = 'varying vec2 vMistUv; varying vec2 vMistAt;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvMistUv = uv; vMistAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+      shader.fragmentShader = 'uniform vec4 mistBoat; varying vec2 vMistUv; varying vec2 vMistAt;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+	vec2 mistE = smoothstep( vec2( 0.0 ), vec2( 0.3, 0.5 ), min( vMistUv, 1.0 - vMistUv ) );
+	diffuseColor.a *= mistE.x * mistE.y * mix( 1.0, smoothstep( 4.0, 8.0, distance( vMistAt, mistBoat.xy ) ), mistBoat.z );
+	#include <opaque_fragment>`);
+    };
+    mistMat.customProgramCacheKey = () => 'lakeMist';
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
       m.userData.solidPass = 'morning mist';   // (it lay across the lake as solid as a wall: the rowboat stood behind it for good)
@@ -1762,6 +1773,7 @@ function fireflyPlace(i) {
     if (mistGroup) {
       mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * 0.04;
       mistGroup.visible = mistGroup.userData.mat.opacity > 0.01;
+      { const b = mistGroup.userData.mat.userData.boat.value; b.set(state.botPos.x, state.botPos.z, Math.max(0, Math.min(1, b.z + (state.riding ? 0.04 : -0.04))), 0); }
       if (mistGroup.visible) mistGroup.children.forEach((c, i) => { c.position.x = -18 + i * 12 + Math.sin(t * 0.08 + i) * 4; });
     }
 

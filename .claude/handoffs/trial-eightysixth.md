@@ -44,3 +44,8 @@ Chosen in the joins:
 - The empty low-loader put at (20, -30) between the Workshops does not get out (artic-no-room), the same before the looks.
 ## Not run
 npm test on the last commit, build:web, frame time, an old save on the last commit.
+## Next (Update 3 #2 stopped at its context limit; none of this begun)
+1. Join fix/hands-items7 b62cb0f6 (db99f90f is in; in js/fueldepot.js this branch's cure leads), then fix/farm-work8 52bae9d7 (dcceacc0 is in; it touches js/rigplan.js), then trial/eightyfifth 324271e9 or newer (2014d12e is in; looks-tunnel is still to come there). Then skins6, vehicles11 as the shas come.
+2. `git fetch --unshallow` before a merge: a short clone gave wrong merge bases (6,100 commits as new, not 598).
+3. After each: node --check, nearest tests, push. At the end npm run test:affected -- <sha> once, smoke, oldsave-money.cjs <live _site> <this _site>, and v9, v21, v22 again: LEVEL=high node scripts/solid-check.cjs v9,v21,v22.
+4. PR 176 was closed without merging, not by this machine. Do not open another unless asked.

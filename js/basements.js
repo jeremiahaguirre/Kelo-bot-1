@@ -180,7 +180,10 @@ async function routeInsideOverFrames(search) {
 function* routeInsideSteps(site, a, b, room, bare = false) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const own = site.obstacles(), all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
+      // (a rough circle he starts in or walks into is no wall for this walk, see below: then what is drawn under it has to be, or the
+      // straight line went through the airplane he was building, and he was stopped by it every time, BUG-531)
+      const own = site.obstacles(), kept = own.filter(c => Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z)) > c.r);
+      const all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, kept)) : own, trimmed = new Uint8Array(all.length);
       const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;

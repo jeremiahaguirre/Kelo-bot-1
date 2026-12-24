@@ -93,9 +93,10 @@ MX, MW, MH = 3.0, 1.9, 1.6
 mx = piece('mixer', 'Twin-shaft mixer (2.0 m³, 2 x 37 kW)')
 box('mixer_trough', (MX, MH, MW), (0, MY0 + MH / 2, MIX_Z), white, mx, bevel=0.12, segs=3)
 box('mixer_cover', (MX + 0.1, 0.12, MW + 0.1), (0, MY0 + MH + 0.06, MIX_Z), grey, mx)
-box('inspection_hatch', (0.9, 0.05, 0.7), (-0.6, MY0 + MH + 0.15, MIX_Z + 0.3), dark, mx)
+box('inspection_hatch', (0.9, 0.05, 0.7), (-0.6, MY0 + MH + 0.14, MIX_Z + 0.3), dark, mx)
 for s in (-1, 1):
     box('gearbox', (0.5, 0.6, 0.55), (s * (MX / 2 + 0.3), MY0 + MH * 0.45, MIX_Z + s * 0.45), dark, mx)
+    cyl('gear_shaft', 0.12, 0.2, (s * (MX / 2 + 0.03), MY0 + MH * 0.45, MIX_Z + s * 0.45), galv, 'x', mx, 12)
     box('mixer_motor', (0.8, 0.5, 0.5), (s * (MX / 2 + 0.95), MY0 + MH * 0.45, MIX_Z + s * 0.45), blue, mx)
 frustum('discharge_hopper', (1.0, 0.7), (0.6, 0.45), 0.35, (0, MY0 - 0.18, MIX_Z), grey, mx)
 for n, s in ((1, -1), (2, 1)):
@@ -152,7 +153,7 @@ for i, (key, lab, fm) in enumerate(fills):
     f = node('fill_%s_%d' % (key, i + 1), (0, BIN_TOP - 0.3, zc), b, lab)
     f['fillDrop'] = min(2.2, BIN_TOP - 0.3 - gy - 0.5)
     f['nofar'] = 1
-    frustum('heap', (0.5, 0.4), (CH_W - 0.15, cw - 0.12), 0.5, (0, 0, 0), fm, f)
+    frustum('heap', (0.5, 0.4), (CH_W - 0.08, cw - 0.08), 0.5, (0, 0, 0), fm, f)
 for zb in (BZ0, BZ1):
     box('bin_end', (CH_W, BIN_TOP - 1.2 - DECK, 0.08), (0, (BIN_TOP - 1.2 + DECK) / 2, zb), white, piece('bin_end_%d' % int(-zb), 'Aggregate bin end wall'))
 mark('bins', -CH_W / 2 - 4.5, 0.0, (BZ0 + BZ1) / 2, 'work: load the aggregate bins with the loader (west side)')
@@ -170,11 +171,15 @@ bl = piece('agg_belt', 'Aggregate weighing and transfer belt (1.0 x 15.63 m)')
 conveyor('weigh', 'Aggregate weighing and transfer belt conveyor (1.0 x 15.63 m)', BELT_A, BELT_B, BELT_W, blue, beltm, bl, cover=galv)
 for t in (0.55, 0.8):
     p = [BELT_A[i] + (BELT_B[i] - BELT_A[i]) * t for i in range(3)]
-    for x in (-0.85, 0.85):
+    box('belt_cap', (2.05, 0.12, 0.15), (0, p[1] - 0.42, p[2]), blue, bl)
+    for x in (-0.95, 0.95):   # (on the chassis beams)
         box('belt_bent', (0.15, p[1] - 0.45 - DECK, 0.15), (x, DECK + (p[1] - 0.45 - DECK) / 2, p[2]), blue, bl)
 beam('belt_head_chute', (0, BELT_B[1] + 0.1, BELT_B[2] + 0.4), (0, MY0 + MH + 0.1, MIX_Z - 0.6), 0.8, 0.6, grey, bl)
 beam('belt_walk', (0.95, belt_y(-8.0) + 0.1, -8.0), (0.95, BELT_B[1] - 0.2, BELT_B[2] - 0.2), 0.6, 0.05, galv, bl)
 detail(rod('belt_rail', (1.25, belt_y(-8.0) + 1.2, -8.0), (1.25, BELT_B[1] + 0.9, BELT_B[2] - 0.2), 0.025, yellow, bl, 6))
+for i in range(6):   # (the walk's brackets on the belt frame, its rail's posts)
+    t = 0.03 + 0.94 * i / 5; z = -8.0 + (BELT_B[2] - 0.2 + 8.0) * t; y = (belt_y(-8.0) + 0.1) * (1 - t) + (BELT_B[1] - 0.2) * t; r = (belt_y(-8.0) + 1.2) * (1 - t) + (BELT_B[1] + 0.9) * t
+    detail(rod('belt_walk_bracket', (0.55, belt_y(z) - 0.2, z), (0.9, y, z), 0.035, blue, bl, 6), rod('belt_walk_arm', (0.65, y - 0.04, z), (1.25, y - 0.04, z), 0.03, blue, bl, 6), rod('belt_rail_post', (1.25, y - 0.04, z), (1.25, r, z), 0.02, yellow, bl, 6))
 mark('belt_walk', 0.95, belt_y(-5.0) + 0.1, -5.0, 'work: walk the belt, check the idlers and the splice')
 
 # --- Two 75 t cement silos, west, with their D273 screws to the cement weigh hopper ------------------------
@@ -185,6 +190,7 @@ for n, (sx, sz) in ((1, (-5.0, -5.0)), (2, (-5.0, -10.0))):
     cyl('silo_shell', SR, SCYL, (sx, SLEG + SCONE + SCYL / 2, sz), white, 'y', si, 28)
     cyl('silo_cone', SR, SCONE, (sx, SLEG + SCONE / 2, sz), white, 'y', si, 28, r2=0.18)
     cyl('silo_roof', SR + 0.05, 0.2, (sx, STOP + 0.1, sz), blue, 'y', si, 28, r2=SR - 0.25)
+    box('silo_outlet', (0.55, 0.4, 0.5), (sx + 0.12, SLEG + 0.02, sz), galv, si)   # (the screw is fed from it)
     box('silo_filter', (1.0, 0.9, 1.0), (sx, STOP + 0.65, sz), galv, si)
     for (dx, dz) in ((-1.05, -1.05), (1.05, -1.05), (-1.05, 1.05), (1.05, 1.05)):
         box('silo_leg', (0.22, SLEG + 1.0, 0.22), (sx + dx, (SLEG + 1.0) / 2, sz + dz), blue, si)
@@ -218,10 +224,10 @@ detail(rod('water_line', (3.0, 0.6, -4.2), (1.9, 0.6, -3.4), 0.05, galv, None, 8
 mark('water', 3.0, 0.0, -3.4, 'work: the water pump, meter and tank valve')
 for i, z in enumerate((-8.4, -9.7)):
     t = piece('admix%d' % (i + 1), 'Admixture tote %d (1000 L IBC)' % (i + 1), 'solid')
-    box('tote', (1.0, 1.0, 1.2), (4.6, 0.66, z), ibc, t)
+    box('tote', (1.0, 1.0, 1.2), (4.6, 0.64, z), ibc, t)
     box('tote_pallet', (1.0, 0.15, 1.2), (4.6, 0.075, z), dark, t)
     for dx in (-0.5, 0.5):
-        detail(box('tote_cage', (0.03, 1.0, 1.2), (4.6 + dx, 0.66, z), galv, t))
+        detail(box('tote_cage', (0.03, 1.0, 1.2), (4.6 + dx, 0.64, z), galv, t))
 mark('admix', 3.6, 0.0, -9.05, 'work: the admixture totes and dosing pump')
 
 # --- Control cabin (20 ft container), east of the bins ------------------------------------------------------
@@ -235,7 +241,7 @@ box('door', (0.06, 2.05, 0.9), (CX - CW / 2 - 0.02, 0.3 + 1.025, CZ - 2.0), dark
 box('step', (0.8, 0.3, 1.2), (CX - CW / 2 - 0.45, 0.15, CZ - 2.0), galv, cr)
 box('aircon', (0.6, 0.5, 0.9), (CX + CW / 2 + 0.3, 1.9, CZ + 1.5), galv, cr)
 for i, (m, nm) in enumerate(((green, 'beacon_green'), (amber, 'beacon_amber'))):
-    bnode = node(nm, (CX, 0.3 + CHH + 0.3, CZ + 2.2 - i * 0.6), cr, 'Running light' if i == 0 else 'Service light (filters or mixer wear)')
+    bnode = node(nm, (CX, 0.3 + CHH + 0.27, CZ + 2.2 - i * 0.6), cr, 'Running light' if i == 0 else 'Service light (filters or mixer wear)')
     cyl('beacon', 0.12, 0.25, (0, 0, 0), m, 'y', bnode, 12)
 # (he works the plant from the panel beside the cabin: from there he looks along the belt to the mixer and the truck)
 red = mat('panel_red', 0xb91c1c, rough=0.45)

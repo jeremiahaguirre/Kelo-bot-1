@@ -1,0 +1,33 @@
+# Wizard: a bent, starry pointed hat, a long white beard, a wide-sleeved robe with a rope belt and potions, a crystal staff on his back.
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from clothes import *
+C, SX, SZ = CHEST, 1.0, 0.84; X90 = RX(PI / 2)
+J = [(0.24, -0.06), (0.235, 0.05), (0.25, 0.18), (0.262, 0.3), (0.252, 0.42), (0.222, 0.52), (0.17, 0.6), (0.11, 0.65)]
+put('body', 'robe', [lathe(PELVIS, 32, 1.1, 0.88), shell(J, -0.05, 0.64, SX, SZ, 0.0, 0.007, 5, rows=14, seg=36)]); neck0('gold'); put('body', 'robe', lathe([(0.1, 0.6), (0.15, 0.62), (0.185, 0.71), (0.178, 0.715), (0.135, 0.66), (0.09, 0.64)], 30, 1.05, 0.95, 1)); put('body', 'gold', torus(0.182, 0.008, 34, 6, 1.05, 0.95, T(0, 0.714, 0)))
+put('body', 'gold', [torus(0.243, 0.014, 40, 6, SX, SZ, T(0, y, 0)) for y in (0.045, 0.07)] + [tube([(0.05, 0.05, 0.215), (0.06, -0.05, 0.26), (0.075, -0.2, 0.3)], 0.011, 7, 3), ball(0.024, 10, 7, 1, 1.4, 1, T(0.076, -0.22, 0.302))])
+skirt('robe', 'robecloth', [(0.246, 0.04), (0.275, -0.15), (0.31, -0.45), (0.36, -0.88)], sz=0.9, waves=10, amp=0.07, nu=36, nv=12, gap=None, swing=0.6)
+for i, (a, c) in enumerate(((0.85, 'led'), (1.2, 'pink'), (-0.95, 'green'))):      # potions on the belt
+    M = facing(*on(J, SX, SZ, -0.02, a, 0.035)); put('body', c, ball(0.034, 14, 9, M=M @ T(0, -0.02, 0))); put('body', 'gold', [cyl(0.013, 0.013, 0.04, 10, 0.002, M @ T(0, 0.02, 0)), torus(0.012, 0.004, 10, 5, M=M @ T(0, 0.045, 0) @ X90)])
+shoulders(0.1, 'robe', 'gold', r0=0.105); both('Arm', 'robe', [sleeve(0.09, 0.088, -0.01, -0.36, 0.006, 7, top=0.1)]); both('Elbow', 'robe', ball(0.084, 18, 11)); lining = flared([(0.148, -0.268), (0.1, -0.17), (0.0, -0.13)], 5, 0.09, 28, y1=0.0)
+if sum(p.normal.y for p in lining.data.polygons) > 0: lining.data.flip_normals()      # (seen from below, into the sleeve)
+W_ = pair('cuff', 'Elbow', (0, 0, 0)); put(W_, 'robe', [flared([(0.15, -0.27), (0.158, -0.265), (0.125, -0.16), (0.09, -0.05), (0.07, 0.0)], 5, 0.09, 28), lining]); put(W_, 'gold', flared([(0.143, -0.262), (0.145, -0.274), (0.164, -0.274), (0.16, -0.25), (0.15, -0.25)], 5, 0.09, 28, y0=-0.27, y1=0.0)); both('Elbow', 'joint', capsule(0.052, 0.046, FORE - 0.02, -0.01, 0, 16)); both('Hand', 'joint', [ball(0.037, 16, 10), cyl(0.034, 0.034, 0.06, 14, M=T(0, 0.012, 0))])
+legs(0.09, (0.09, 0.076), 0.07, (0.078, 0.066), ('robe', 'robe'), None); boots(0.1, 0.095, 0.18, 0.05, 0.15, 0.07, 'purple', 'rubber', 'gold'); both('Foot', 'purple', tube([(0, 0.055 - ANKLE, 0.18), (0, 0.06 - ANKLE, 0.25), (0, 0.1 - ANKLE, 0.29), (0, 0.13 - ANKLE, 0.265)], lambda t: 0.05 * (1 - t) ** 0.7 + 0.012, 10, 4)); both('Foot', 'gold', ball(0.021, 10, 7, M=T(0, 0.132 - ANKLE, 0.262)))
+# the head: a moustache and beard of white locks, bushy brows
+face0('gold'); R = random.Random(4); node('beard', 'head', (0, 0.12, 0.2)); put('beard', 'white', [ball(0.2, 20, 12, 1.25, 0.5, 0.42, T(0, 0.035, 0.0)), ball(0.1, 16, 10, 1.3, 1.6, 0.5, T(0, -0.1, 0.075)), ball(0.09, 16, 10, 1.2, 0.7, 1, T(0, 0.045, 0.065)), tube([(0, -0.1, 0.06), (0, -0.35, 0.085), (0, -0.56, 0.05)], lambda t: 0.075 * (1 - t) + 0.01, 10, 4)])
+for k, (n, L, w, y, z) in enumerate(((11, 0.62, 0.062, 0.0, 0.06), (9, 0.5, 0.06, 0.03, 0.085), (7, 0.36, 0.055, 0.05, 0.1))):
+    for i in range(n): a = (i / (n - 1) * 2 - 1); x = a * (0.27 - 0.03 * k); l = L * (1 - 0.55 * a * a) * R.uniform(0.92, 1.06); put('beard', 'white', lock([(x, y + 0.13 * a * a, z - 0.16 * a * a - 0.03), (x * 0.95, y - l * 0.35, z + 0.045 - 0.12 * a * a), (x * 0.6 + R.uniform(-0.02, 0.02), y - l * 0.75, z + 0.055), (x * 0.25, y - l, z + 0.02)], w, 0.6, 7, 4, 0.7))
+for s in (1, -1): put('beard', 'white', lock([(0, 0.045, 0.135), (s * 0.08, 0.055, 0.15), (s * 0.18, 0.02, 0.11), (s * 0.25, 0.05, 0.05)], 0.038, 0.8, 8, 4, 0.7)); put('head', 'white', lock([(s * 0.05, 0.4, 0.292), (s * 0.13, 0.432, 0.268), (s * 0.24, 0.4, 0.2)], 0.032, 0.8, 7, 4, 0.8))
+# the hat: a wide wavy brim, a cone that bends over, a band with a buckle, stars, a moon at its tip
+h = node('hat', 'head', (0, 0.468, 0)); BR = lathe([(0.2, 0.0), (0.3, -0.02), (0.45, -0.005), (0.462, 0.006), (0.45, 0.014), (0.33, 0.004), (0.302, 0.012), (0.282, 0.042), (0.2, 0.045)], 56, 1.0, 1.0, 1)      # (it turns up into the cone: a brim that only touched it left daylight under the band)
+for v in BR.data.vertices: a = math.atan2(v.co.x, v.co.z); v.co.x *= 1 + 0.05 * smooth(0.3, 0.45, math.hypot(v.co.x, v.co.z)); v.co.y += 0.05 * smooth(0.25, 0.46, math.hypot(v.co.x, v.co.z)) * cos(2 * a + 0.4)
+put(h, 'robe', BR); AX = [(0, 0.0, 0), (0, 0.16, -0.01), (0.02, 0.32, -0.04), (0.08, 0.46, -0.1), (0.19, 0.52, -0.17), (0.29, 0.47, -0.21)]; HT = tube(AX, lambda t: 0.292 * (1 - t) ** 0.85 + 0.012 + 0.012 * sin(t * 40) * t, 32, 6); cone = cling(HT); put(h, 'robe', HT)
+ring = lambda y, t: loop([cone(y, i / 40 * 2 * PI, t * 0.4)[0] for i in range(40)], t, 7); put(h, 'gold', [ring(0.075, 0.015), ring(0.118, 0.01)] + buckle(0.1, 0.085, facing(*cone(0.097, 0, 0.012)), 0.013, 0.02))      # (above the wave of the brim, all the way round)
+put(h, 'gold', xf(plate([(0.052 * cos(a), 0.052 * sin(a)) for a in [0.75 + i / 12 * 4.8 for i in range(13)]] + [(0.018 + 0.036 * cos(a), 0.036 * sin(a)) for a in [5.3 - i / 9 * 4.3 for i in range(10)]], 0.016, 0.003, 1), T(0.305, 0.415, -0.21))); put(h, 'gold', torus(0.016, 0.0055, 10, 5, M=T(0.296, 0.462, -0.21)))
+def onhat(o, y, a):      # a flat thing laid on the hat as it really is: bent, waved
+    c = along(AX, y / 0.58, 5); rr = max(0.05, cone(y, a, 0, c.x, c.z)[0].xz.length)
+    for v in o.data.vertices: q = a + v.co.x / rr; v.co = cone(y + v.co.y, q, v.co.z, c.x, c.z)[0]
+    return o
+for y, a, r in ((0.2, 0.7, 0.036), (0.27, -0.3, 0.03), (0.19, -1.3, 0.034), (0.35, 0.55, 0.024), (0.2, 2.3, 0.034), (0.28, 3.4, 0.03), (0.19, 4.0, 0.03)): put(h, 'led', onhat(plate(star(r, r * 0.42), 0.018, 0.002, 1), y, a))
+# the staff: a gnarled stick, its crystal held in claws
+st = node('staff', 'body', (0, 0.3, -0.3)); Q = RZ(0.42); put(st, 'wood', [tube([(0, -0.86, 0), (0.02, -0.5, 0.01), (-0.015, -0.1, 0), (0.018, 0.3, -0.01), (0, 0.62, 0)], lambda t: 0.024 + 0.006 * sin(t * 21), 9, 5, 1, Q)] + [tube([(0, 0.6, 0), (sin(b) * 0.075, 0.68, cos(b) * 0.075), (sin(b) * 0.055, 0.8, cos(b) * 0.055)], lambda t: 0.018 * (1 - t) + 0.005, 6, 4, 1, Q) for b in (0.3, 2.4, 4.5)]); put(st, 'led', crystal(0.05, 0.19, Q @ T(0, 0.62, 0))); put(st, 'gold', [torus(0.03, 0.009, 16, 6, M=Q @ T(0, y, 0)) for y in (0.57, -0.02)]); put('body', 'gold', [box(0.045, 0.045, 0.14, 0.01, 1, T(x, y, -0.25)) for x, y in ((0.0, 0.3), (-0.09, 0.47))])
+dress(J, SX, SZ, keep=('robe',), also=lambda slot, c: slot == 'gold' and c.y < -0.1 and c.z > 0.2); save('nebula_violet')

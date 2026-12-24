@@ -761,9 +761,11 @@ async function fuelByCans(v, fuel, { src = null, until = null, keep = false, tri
           await fuelPumpWait(got);
           if (!inHand) { await fuelCanTake(src, fuel); inHand = true; }
           fuelSay(`Carrying a can of ${fuel} to the ${fuelPlain(v)}`);
-          if (!(await fuelWalkTo(boardingSpot(v), 1.5, 90000, 3))) { src.back(got); return false; }
+          const F = await fuelCanFiller(v);
+          // (right in front of its filler; no way there: where he gets in)
+          if (!(F && await fuelCanStand(F.stand)) && !(await fuelWalkTo(boardingSpot(v), 1.5, 90000, 3))) { src.back(got); return false; }
           fuelSay(`Pouring ${fuel} into the ${fuelPlain(v)}`, `Glug, glug: ${Math.round(got)} L into the ${fuelPlain(v)}.`);
-          await fuelPause(2200);
+          if (!(await fuelCanPour(v, F))) await fuelPause(2200);
           fuelPour(v, got);
         }
         if (inHand) fuelDepotNote(`Fuelled the ${fuelPlain(v)} with a jerry can`, 'Fuelling a Machine');
@@ -773,6 +775,115 @@ async function fuelByCans(v, fuel, { src = null, until = null, keep = false, tri
       } finally {
         if (inHand && !kept) await fuelCanBack(src);
       }
+    }
+// --- The can at the filler (BUG-302: he stood with his back to the truck, the can upright) ---
+const FUEL_CAN = { stand: 1.1, heights: [1.35, 1.2, 1.45, 1.05, 0.9, 0.75, 0.6, 0.45], along: [-0.3, -0.2, -0.38, 0.1, 0, 0.25], hold: 0.27, flat: 0.45 };   // units; hold: his hands over the can's foot, of its height
+// Its filler: a point on its side as high as he pours, toward its back, and where he stands before it. Found once a trip,
+// a look a frame; the neck and its cap stay on the machine.
+async function fuelCanFiller(v) {
+      const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      if (!m || !m.parent || typeof keloGroup === 'undefined' || !keloGroup || typeof vehicleSizeOf !== 'function') return null;
+      m.updateMatrixWorld(true);
+      // (the one the pump's hose goes to, where it has one, js/fuelhose.js: one filler, one cap)
+      for (const F of typeof fuelFillers === 'function' ? fuelFillers(v, state.botPos) : []) {
+        const n = new THREE.Vector3(-Math.sin(F.face), 0, -Math.cos(F.face)), stand = { x: F.at.x + n.x * FUEL_CAN.stand, z: F.at.z + n.z * FUEL_CAN.stand };
+        if (typeof boardingSpotInside === 'function' && boardingSpotInside(stand)) continue;
+        const R = 0.046 * 1.6, z0 = 0.036 * 1.6, cap = F.cap;   // (the cap swings up about its top edge)
+        m.userData.fuelNeck = { hinge: { rotation: { set x(a) { cap.rotation.x = a; cap.position.set(0, R - R * Math.cos(a), z0 - R * Math.sin(a)); } } } };
+        return { p: F.at.clone(), n, stand, ground: getIslandGroundHeight(F.at.x, F.at.z) };
+      }
+      const at = (p, n) => ({ p, n, stand: { x: p.x + n.x * FUEL_CAN.stand, z: p.z + n.z * FUEL_CAN.stand } }), known = m.userData.fuelCanAt, turn = new THREE.Quaternion();
+      const free = F => !(typeof boardingSpotInside === 'function' && boardingSpotInside(F.stand)) && Math.abs(getIslandGroundHeight(F.stand.x, F.stand.z) - F.ground) < 0.3;
+      if (known) { const F = at(m.localToWorld(known.p.clone()), known.n.clone().applyQuaternion(m.getWorldQuaternion(turn))); F.ground = getIslandGroundHeight(F.p.x, F.p.z); if (free(F)) return F; }
+      const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, size = vehicleSizeOf(v), ray = new THREE.Raycaster(), from = new THREE.Vector3(), dir = new THREE.Vector3();
+      if (!size) return null;
+      const long = Math.max(size.x, size.z), wide = Math.min(size.x, size.z), a = v.rotY || 0, ux = Math.cos(a), uz = -Math.sin(a), ahead = size.x >= size.z ? [ux, uz] : [-uz, ux], out = [-ahead[1], ahead[0]];
+      const near = Math.sign((state.botPos.x - v.x) * out[0] + (state.botPos.z - v.z) * out[1]) || 1, tries = [];
+      if (type && type.mode === 'water') { const b = boardingSpot(v), d = Math.hypot(v.x - b.x, v.z - b.z) || 1; tries.push({ x: b.x, z: b.z, d: [(v.x - b.x) / d, (v.z - b.z) / d], fixed: b }); }
+      else for (const side of [near, -near]) for (const k of FUEL_CAN.along) tries.push({ x: v.x + ahead[0] * long * k + out[0] * side * (wide / 2 + 1.5), z: v.z + ahead[1] * long * k + out[1] * side * (wide / 2 + 1.5), d: [-out[0] * side, -out[1] * side] });
+      for (const t of tries) {
+        const ground = getIslandGroundHeight(t.x, t.z);
+        for (const h of FUEL_CAN.heights) {
+          await keloNextFrame();
+          ray.set(from.set(t.x, ground + h, t.z), dir.set(t.d[0], 0, t.d[1])); ray.far = wide / 2 + 1.5;
+          const hit = ray.intersectObject(m, true).find(q => q.object.isMesh && q.object.visible && q.face);
+          if (!hit || /glass|window|wheel|tire|tyre|rubber|track|lamp|light/i.test(hit.object.name + ' ' + (hit.object.material.name || ''))) continue;
+          // (its side stands up there, and faces him)
+          const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          if (Math.abs(n.x * t.d[0] + n.z * t.d[1]) < 0.7) continue;
+          const F = at(hit.point.clone(), new THREE.Vector3(-t.d[0], 0, -t.d[1])); F.ground = ground;
+          if (t.fixed) F.stand = { ...t.fixed }; else if (!free(F)) continue;
+          m.userData.fuelCanAt = { p: m.worldToLocal(F.p.clone()), n: F.n.clone().applyQuaternion(m.getWorldQuaternion(turn).invert()) };
+          if (!m.userData.fuelNeck) fuelNeck(m);
+          return F;
+        }
+      }
+      return null;
+    }
+function fuelNeck(m) {
+      const g = new THREE.Group(), K = m.userData.fuelCanAt, U = 1.6 / (m.getWorldScale(new THREE.Vector3()).x || 1), mat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.55, metalness: 0.2 });
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * U, 0.036 * U, 0.03 * U, 20, 1, true), mat), cap = new THREE.Mesh(new THREE.CylinderGeometry(0.038 * U, 0.038 * U, 0.018 * U, 20), mat), hinge = new THREE.Group();
+      mat.side = THREE.DoubleSide; neck.position.y = 0.012 * U; hinge.position.set(0, 0.03 * U, -0.04 * U); cap.position.z = 0.04 * U; hinge.add(cap); g.add(neck, hinge); g.name = 'fuel-neck';
+      g.position.copy(K.p); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), K.n); m.add(g); m.userData.fuelNeck = { g, hinge };
+    }
+// Right there, not just near it, and he stands still (tried again from where he stopped)
+async function fuelCanStand(p) {
+      const off = () => Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z);
+      for (let i = 0; i < 3 && off() > 0.25; i++) { state.targetPos = { x: p.x, z: p.z }; if ((await waitForArrival(90000)) === false && off() > 4) return false; }
+      if (off() > 0.6) return false;
+      state.targetPos = { ...state.botPos };
+      return true;
+    }
+// Where the can's spout is and which way it lies along, in its own frame
+function fuelCanShape(obj) {
+      const u = obj.userData; if (u.fuelCanShape) return u.fuelCanShape;
+      obj.updateMatrixWorld(true);
+      const inv = obj.matrixWorld.clone().invert(), all = new THREE.Box3(), cap = new THREE.Box3(), p = new THREE.Vector3(), M = new THREE.Matrix4();
+      obj.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const P = o.geometry.attributes.position, isCap = /cap/i.test((o.material && o.material.name || '') + ' ' + o.name); M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i).applyMatrix4(M); all.expandByPoint(p); if (isCap) cap.expandByPoint(p); } });
+      const c = all.getCenter(new THREE.Vector3()), s = all.getSize(new THREE.Vector3()), byX = s.x >= s.z, spout = cap.isEmpty() ? new THREE.Vector3(byX ? all.max.x : c.x, all.max.y, byX ? c.z : all.max.z) : cap.getCenter(new THREE.Vector3());
+      const along = byX ? new THREE.Vector3(Math.sign(spout.x - c.x) || 1, 0, 0) : new THREE.Vector3(0, 0, Math.sign(spout.z - c.z) || 1), across = new THREE.Vector3(-along.z, 0, along.x), k = obj.scale.x;
+      return (u.fuelCanShape = { spout: spout.clone(), along, hands: [1, -1].map(q => c.clone().setY(all.min.y + s.y * FUEL_CAN.hold).addScaledVector(across, q * ((byX ? s.z : s.x) / 2 + 0.02 / k))) });
+    }
+let fuelStream = null;
+// He faces the filler, the can comes up in both hands, tips with its spout at the neck, empties and comes down again. False: nothing to pour with.
+async function fuelCanPour(v, F) {
+      const obj = typeof carriedObject !== 'undefined' && carriedObject && carriedObject.parent === keloGroup ? carriedObject : null, m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      if (!F || !obj || !m || typeof setKeloReach !== 'function' || Math.hypot(state.botPos.x - F.stand.x, state.botPos.z - F.stand.z) > 0.8) return false;
+      const face = Math.atan2(F.p.x - state.botPos.x, F.p.z - state.botPos.z), here = { ...state.botPos };
+      state.botRotY = face; state.microPose = 'normal';
+      for (let i = 0; i < 30 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - face), Math.cos(keloGroup.rotation.y - face))) > 0.1; i++) await fuelPause(100);
+      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      if (carriedObject !== obj || obj.parent !== keloGroup) return false;
+      const S = fuelCanShape(obj), k = obj.scale.x, lead = new THREE.Vector3(Math.sin(face), 0, Math.cos(face)), tilt = new THREE.Vector3(lead.z, 0, -lead.x), neck = m.userData.fuelNeck;
+      const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), P = new THREE.Vector3(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), G = new THREE.Quaternion(), l = new THREE.Vector3(), rr = new THREE.Vector3(), w = new THREE.Vector3();
+      const level = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), face - Math.atan2(S.along.x, S.along.z)), hold = obj.userData.armHold = { p: p0.clone(), q: q0.clone() };
+      // (up: 0 as he carried it, 1 at the filler; tip: how far over, radians)
+      const J = { up: 0, tip: 0 }, mouth = F.p.clone().addScaledVector(F.n, 0.07).setY(F.p.y + 0.09);
+      const set = () => {
+        T.setFromAxisAngle(tilt, J.tip).multiply(level); P.copy(S.spout).multiplyScalar(k).applyQuaternion(T).negate().add(mouth);
+        keloGroup.updateMatrixWorld(true); keloGroup.worldToLocal(P); Q.copy(keloGroup.getWorldQuaternion(G).invert()).multiply(T);
+        hold.p.lerpVectors(p0, P, J.up); hold.p.y += 0.12 * Math.sin(Math.PI * J.up); hold.q.slerpQuaternions(q0, Q, J.up);
+        obj.position.copy(hold.p); obj.quaternion.copy(hold.q); obj.updateMatrixWorld(true);
+      };
+      const hands = () => { if (carriedObject !== obj) return null; set(); return { l: obj.localToWorld(l.copy(S.hands[0])), r: obj.localToWorld(rr.copy(S.hands[1])) }; };
+      const still = () => carriedObject === obj && Math.hypot(state.botPos.x - here.x, state.botPos.z - here.z) < 0.3, ease = q => q * q * (3 - 2 * q);
+      if (!fuelStream) { fuelStream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.15, transparent: true, opacity: 0.85 })); fuelStream.name = 'fuel-stream'; }
+      setKeloReach(hands, 60000, { held: true });
+      try {
+        await fuelPause(450);
+        await keloTween(1200, q => { J.up = ease(q); J.tip = 0.9 * ease(q); if (neck) neck.hinge.rotation.x = -2.1 * ease(Math.min(1, q * 1.6)); });
+        scene.add(fuelStream);
+        await keloTween(2600, q => {
+          J.tip = 0.9 + 0.85 * ease(Math.min(1, q * 1.4)); set(); obj.localToWorld(w.copy(S.spout));
+          const on = J.tip > 1.3 && q < 0.96, y = F.p.y + 0.01, h = Math.max(0.02, w.y - y); fuelStream.visible = on && still(); fuelStream.scale.set(0.014, h, 0.014); fuelStream.position.set((w.x + F.p.x) / 2, y + h / 2, (w.z + F.p.z) / 2);
+        });
+        fuelStream.visible = false;
+        await keloTween(1100, q => { J.up = 1 - ease(q); J.tip = 1.75 * (1 - ease(Math.min(1, q * 1.3))); if (neck) neck.hinge.rotation.x = -2.1 * (1 - ease(Math.max(0, q * 1.6 - 0.6))); });
+      } finally {
+        scene.remove(fuelStream); if (neck) neck.hinge.rotation.x = 0;
+        clearKeloReach(hands); delete obj.userData.armHold;
+      }
+      return true;
     }
 function fuelDepotNote(text, originLabel) {
       if (Array.isArray(state.diaryEntries)) state.diaryEntries.unshift({ time: originLabel, location: 'the fuel depot', mood: '⛽ Fuelled up', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, ${text}.` });

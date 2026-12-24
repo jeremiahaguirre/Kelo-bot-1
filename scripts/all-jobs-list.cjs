@@ -11,6 +11,7 @@ const ACTS = {
   chatWithCompanion: ['chatWithCompanion()'], petCompanion: ['petCompanion()'], playFetch: ['playFetch()'], dropPetTreat: ['dropPetTreat()'],
   walkToNetNodeAndLookUp: ['walkToNetNodeAndLookUp("how bridges stand up", "a visitor")'], disposeItem: ['disposeItem("A broken umbrella")'],
   farmHaulSupplies: ['farmHaulSupplies()', { prep: 'farm' }], forkliftMovePallet: ['forkliftMovePallet()'], forkliftNorthSetUp: ['forkliftNorthSetUp()'],
+  lineBringIn: ['(lineNewGame(), LINE_ORDER.forEach(k => { lineRecord()[k] = { at: k === "laser" ? "asked" : "placed" }; }), wsDropModel("laser"), lineShow(), lineCratePut("laser"), wait(3000).then(() => lineBringIn()))'],
   forkliftFetchPoCrate: ['(state.poCrate = { what: "a table saw", at: Date.now(), name: "A table saw" }, wait(3000).then(() => forkliftFetchPoCrate()))'], fuelDepotRefuel: ['(findVehicle("truck").fuel = 20, fuelDepotRefuel(findVehicle("truck")))'],
   doReadyDeed: ['doReadyDeed(readyDeed("garden"))'], goalWalkAndNote: ['goalWalkAndNote({ x: 40, z: 15 }, "The lake is calm.")'], researchJob: ['researchJob("quarrying")', { fresh: true }], practiceHobby: ['practiceHobby(state.hobbies && state.hobbies[0] || { name: "juggling", style: "tricks", level: 1, sessions: 0 })'],
   eatStoredFood: ['eatStoredFood("A loaf of bread")'], useItemFor: ['useItemFor("A kite", "fly kite")'], warmUpByFire: ['warmUpByFire()', { ...W, hour: 18 }], learnToUse: ['(Object.keys(state.knowHow).forEach(k => { delete state.knowHow[k]; }), learnToUse("A telescope"))'], refuelWith: ['(findVehicle("truck").fuel = 20, refuelWith("A jerry can of diesel"))'],
@@ -35,10 +36,11 @@ const ACTS = {
 };
 // Pieces of other jobs: they run inside the ones named
 const PARTS = {
+  planeMove: 'the whole trip both ways, scripts/solid-check.cjs planehaul', planeHaul: 'planeMove', planeWingOff: 'planeMove', planeWingFit: 'planeMove',
   solarBegin: 'cleanTheSolarPanels, solarBringHome',  clearAirfield: 'flyBuiltAirplane',   decideNextAction: 'his own choice, the free play of scripts/play-check.cjs', buildNextSubAssembly: 'build:', runBuildTests: 'build:', choreBringHome: 'mowTheLawn, broken off', poCrateCarryByHand: 'forkliftFetchPoCrate', flEmptyBack: 'loadingBayRun', scooterPushHome: 'scooter with no charge',
-  farmHaulSale: 'farm season', farmRunPlan: 'farm:from the start', farmRunSeason: 'farm:field', farm2Locked: 'farm2:', farm2RunPlan: 'farm2:from the start', farm2Learn: 'farm2:', farmHaulSuppliesTick: 'farmHaulSupplies', heavyHome: 'loadingBayRun', liftPalletTrip: 'loadingBayRun', trolleyBringHome: 'loadingBayRun', trolleyUnpack: 'loadingBayRun',
+  farmHaulSale: 'farm season', farmRunPlan: 'farm:from the start', farmRunSeason: 'farm:field', farm2Locked: 'farm2:', farm2RunPlan: 'farm2:from the start', farm2Learn: 'farm2:', farmHaulSuppliesTick: 'farmHaulSupplies', heavyHome: 'loadingBayRun', liftPalletTrip: 'loadingBayRun', liftPartsTrip: 'loadingBayRun', forkliftBringHome: 'forkliftMovePallet', trolleyBringHome: 'loadingBayRun', trolleyUnpack: 'loadingBayRun',
   llCarryRun: 'low-loader', runMachineJob: 'machine:', wsCollectCycle: 'machine:', noticeWiltingPlant: 'waterPlants', buildMegaStage: 'mega:', pushToolsHome: 'mowTheLawn', quarryRunPlan: 'quarry:from the start', quarryRunShift: 'quarry:shift', rwRunTask: 'road:', gearBringHome: 'clearTheSnow', researchTransport: 'trip:', takeTrip: 'trip:', tripBogDown: 'trip: in deep snow',
-  buildPlannedUpgrade: 'codeAnUpgrade', runRoutineStep: 'codeAnUpgrade', runUpgradeRoutine: 'codeAnUpgrade', boatRowAshore: 'goBoating'
+  printerErrandInWorkshop: 'setUpPrinter', buildPlannedUpgrade: 'codeAnUpgrade', runRoutineStep: 'codeAnUpgrade', runUpgradeRoutine: 'codeAnUpgrade', boatRowAshore: 'goBoating'
 };
 // (in the page) everything he owns, knows and has built, so nothing is refused for want of a tool
 async function prepare(prep, wait, put, opts) {

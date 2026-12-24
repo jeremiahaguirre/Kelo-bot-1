@@ -339,3 +339,13 @@ describe('fuel depot levels across a reload', () => {
     assert.deepEqual(JSON.parse(r), { diesel: 16000, gasoline: 30000, bowserL: 300 });
   });
 });
+
+// BUG-302: he stood with his back to the truck, the can upright in his hands
+it('the can tips over the filler in both his hands: its spout there, his hands on its sides, his head clear of it', () => {
+  const { loadReal } = require('./north-real'), { run } = loadReal();
+  const r = JSON.parse(run(`(() => { const g = new THREE.Group(), m = (w, h, d, x, y, n) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial()); b.material.name = n; b.position.set(x, y, 0); g.add(b); }; m(0.35, 0.47, 0.17, 0, 0.235, 'paint'); m(0.07, 0.07, 0.05, 0.15, 0.44, 'cap'); g.scale.setScalar(1.6);
+    const S = fuelCanShape(g); return JSON.stringify({ spout: S.spout.toArray(), along: S.along.toArray(), hands: S.hands.map(h => h.toArray()) }); })()`));
+  assert.ok(Math.abs(r.spout[0] - 0.15) < 0.01 && Math.abs(r.spout[1] - 0.44) < 0.01, 'the spout is its cap: ' + r.spout);
+  assert.deepEqual(r.along, [1, 0, 0]);
+  assert.ok(r.hands[0][2] * r.hands[1][2] < 0 && Math.abs(r.hands[0][2]) > 0.085 && Math.abs(r.hands[0][2]) < 0.12, 'a hand on each side: ' + JSON.stringify(r.hands));
+});

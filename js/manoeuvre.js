@@ -950,7 +950,7 @@ function manPose(dt) {
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
       const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
-      let want = T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
+      let want = T.pace ? T.pace[Math.min(T.length - 1, M.i + 1)] : T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       if (typeof vsAheadCap === 'function') want = Math.min(want, vsAheadCap(M.v));   // (something came to stand on it: js/vehiclesolid.js)
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));
       let step = Math.max(0.05, M.v) * dt;

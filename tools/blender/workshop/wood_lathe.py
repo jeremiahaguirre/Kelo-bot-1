@@ -37,6 +37,7 @@ box('bed_web', 0.0, BED_TOP - 0.13, 0.0, 1.70, 0.06, 0.24, iron)
 box('headstock', -0.68, 0.99, 0.0, 0.34, 0.20, 0.30, paint, bevel=0.02)   # top 1.09 m: the overall 47 in less the 4 in riser
 tube('motor', (-0.76, 0.60, -0.10), (-0.48, 0.60, -0.10), 0.11, m=paint)
 box('belt_cover', -0.80, 0.80, -0.10, 0.05, 0.42, 0.20, paint)
+tube('handwheel_shaft', (-0.88, H, 0), (-0.82, H, 0), 0.018, m=iron)
 tube('handwheel', (-0.885, H, 0), (-0.855, H, 0), 0.055, m=iron)
 box('control_box', -0.66, 1.00, 0.18, 0.18, 0.16, 0.06, black, bevel=0.008)
 tube('speed_knob', (-0.70, 1.00, 0.21), (-0.70, 1.00, 0.235), 0.018, m=black)

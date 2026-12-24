@@ -15,7 +15,7 @@ const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadReal } = require('./north-real');
 
-const PART = 'Taurus-machined bronze ship propeller';
+const PART = 'gantry-milled bronze ship propeller';
 
 describe('the finished part off the GM-2-5AX table onto its skid with the jib', () => {
   it('he lifts it from the table onto the empty skid at P/D A1 by the remote, clear of the machine', async () => {
@@ -32,9 +32,9 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       scene.add(sk); forkliftPartsPallet = sk;
       state.workshop.pallets = [{ what: 'big casting for the gantry mill', x: sk.position.x, z: sk.position.z, ry: sk.rotation.y, floor: 1, empty: true }];
       // the machined part on the table
-      workshopState().gmTable = 'casting'; u.work.visible = true;
+      workshopState().gmTable = 'casting'; u.work.visible = true; gmEyeLay(model);
       const before = new THREE.Box3().setFromObject(u.work.children[0]);
-      u.gantry.position.z = 0.4;
+      u.gantry.position.x = 0.4;
       const tableTop = before.min.y, solids = [];
       const addSolids = (root, what, keep) => { root.updateMatrixWorld(true); root.traverse(o => { if (!o.isMesh) return;
         let p = o, skip = false; while (p) { if (p === u.work) { skip = true; break; } p = p.parent; } if (skip) return;
@@ -49,7 +49,7 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       const check = () => {
         frames++;
         if (rig.operator !== 'kelo') bad.push('the jib moved without the remote in his hands');
-        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.z; measureSolids(); }
+        if (gantryAtMove === null) { gantryAtMove = u.gantry.position.x; measureSolids(); }
         rig.root.updateMatrixWorld(true);
         const load = rig.load;
         const hook = new THREE.Box3(); rig.hook.traverse(o => { if (o.isMesh && o.visible && !(load && (o === load || load.getObjectById(o.id)))) hook.union(new THREE.Box3().setFromObject(o)); });
@@ -63,6 +63,10 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       };
       wsAnimate = async (ms, fn) => { const n = Math.max(8, Math.ceil(ms / 250)); for (let i = 0; i <= n; i++) { fn(i / n, i / n * ms / 1000); check(); } };
       machineStep = async (c, title, ms, anim) => { log.push(['step', title]); if (anim) anim(1, ms / 1000); return true; };
+      keloGroup = new THREE.Group(); scene.add(keloGroup);
+      tripWalk = async pts => { indoorTrip.pos = { ...pts[pts.length - 1] }; keloGroup.position.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z); };
+      // (where he stands as he takes hold of a thing, and how far from him it is, metres)
+      const gh = gmHands; gmHands = (at, out) => { const p = at(), q = indoorTrip.pos; log.push(['hands', +(Math.hypot(p.x - q.x, p.z - q.z) / 1.6).toFixed(2), +((p.y - q.y) / 1.6).toFixed(2)]); return gh(at, out); };
       tripFace = () => {};
       setCarriedObject = (o, ms, opts) => { log.push(['carry', o ? o.name : null]); carriedObject = o; if (!o && opts && opts.placed) opts.placed(new THREE.Group()); };
       keloHandoffSettled = async () => {};
@@ -80,25 +84,26 @@ describe('the finished part off the GM-2-5AX table onto its skid with the jib', 
       return JSON.stringify({ ok, log, bad: [...new Set(bad)], frames, shown: u.work.visible, gmTable: workshopState().gmTable === undefined ? null : workshopState().gmTable,
         before: box(before), first: box(firstLoad), onSkid: box(pb), skid: box(skidB), partOnHook: Boolean(rig.load),
         operator: rig.operator, parked: rig.remote.parked.visible, pose: rig.pose, park: rig.park, stand: rig.remote.stand, rec: state.workshop.pallets[0],
-        gantryAtMove, gantryHome: -u.len / 2 + 0.7, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
+        gantryAtMove, gantryHome: u.home, near: (() => { const n = northSkidNear(sk.position.x, sk.position.z); return n && { casting: Boolean(n.casting), part: Boolean(n.part) }; })() });
     })()`));
     assert.equal(r.ok, true, JSON.stringify(r.log.slice(-4)));
     assert.deepEqual(r.bad, [], r.bad.join('\n'));
     assert.ok(r.frames > 50, 'frames checked: ' + r.frames);
-    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the back before the jib moved');
+    assert.ok(Math.abs(r.gantryAtMove - r.gantryHome) < 1e-6, 'the gantry parked at the far end before the jib moved');
     r.first.forEach((v, i) => assert.ok(Math.abs(v - r.before[i]) < 0.01, `lifted from where the table's block was drawn: ${r.first} vs ${r.before}`));
     assert.equal(r.shown, false, 'no block left drawn on the table');
     assert.equal(r.gmTable, null, 'the table is empty in his records');
     assert.ok(r.onSkid, 'the part is on the skid');
     assert.ok(Math.abs(r.onSkid[1] - r.skid[4]) < 0.01, `set down on the skid's deck: bottom ${r.onSkid[1]} vs deck ${r.skid[4]}`);
-    [0, 2].forEach(i => assert.ok(Math.abs(r.onSkid[i] - r.skid[i]) < 0.02 && Math.abs(r.onSkid[i + 3] - r.skid[i + 3]) < 0.02, `squared on the skid: ${r.onSkid} vs ${r.skid}`));
+    [0, 2].forEach(i => assert.ok(Math.abs(r.onSkid[i] + r.onSkid[i + 3] - r.skid[i] - r.skid[i + 3]) < 0.04 && r.onSkid[i] > r.skid[i] - 0.01 && r.onSkid[i + 3] < r.skid[i + 3] + 0.01, `in the middle of the skid, square on it: ${r.onSkid} vs ${r.skid}`));
     assert.equal(r.partOnHook, false);
     const walks = r.log.filter(l => l[0] === 'walk');
     assert.deepEqual(walks[0].slice(1, 3), [r.stand.x, r.stand.z].map(v => +v.toFixed(2)), 'first to the remote');
     assert.equal(walks[0][3], null, 'remote still in its holder as he walks up');
     assert.ok(walks.slice(1).every(w => w[3] === 'kelo'), 'the remote in his hands for the rest of the lift');
-    assert.ok(r.log.some(l => l[0] === 'say' && /slinging/i.test(l[1])) && r.log.some(l => l[0] === 'say' && /unhooking/i.test(l[1])), 'he slings and unhooks it');
-    assert.ok(r.log.filter(l => l[0] === 'reach').length >= 2, 'reaching to sling it and to unhook it');
+    assert.ok(r.log.some(l => l[0] === 'say' && /^hooking the/i.test(l[1])) && r.log.some(l => l[0] === 'say' && /unhooking/i.test(l[1])), 'he hooks it on and off');
+    const hands = r.log.filter(l => l[0] === 'hands');
+    assert.ok(hands.length >= 4 && hands.every(h => h[1] <= 0.62 && h[2] > 0 && h[2] < 0.7), 'his hands at the hook and the lifting eye, near enough for his arms: ' + JSON.stringify(hands));
     assert.equal(r.operator, null); assert.ok(r.parked, 'the remote back in its holder');
     assert.deepEqual(r.pose, r.park, 'the jib parked');
     assert.equal(r.rec.empty, false); assert.equal(r.rec.part, PART, 'his records: the skid carries the part');

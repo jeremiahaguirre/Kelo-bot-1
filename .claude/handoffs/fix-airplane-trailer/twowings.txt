@@ -1,0 +1,1 @@
+t.body='north';delete t.bodyX;t.prop=1;t.how={ramp:0,racks:{},jack:1,chocks:{L:false,R:false},straps:{}};tripStateNow().hitch=null;Object.assign(v,{x:planeSite('north').x,z:planeSite('north').z,rotY:planeSite('north').rotY});t.wings={L:'stand:north',R:'stand:north'};p.site=planeSite('north');

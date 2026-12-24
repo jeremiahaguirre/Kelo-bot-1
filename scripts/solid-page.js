@@ -265,7 +265,7 @@
   }
   // --- what lifts and carries: the forklift with its forks as high as they are and what lies on them; the pallet truck, hand truck,
   // cylinder cart and barrow with their load; the cranes' arms with what hangs on them; the freight lifts' cars. Its shape is taken
-  // anew whenever a part of it has moved (sig). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
+  // anew whenever a part of it has moved (sig; his airplane's when a wing goes off or on). Its own: what it stands on or hangs from, and the pallet the forks are in just now.
   const rd = (v, k) => Math.round((v || 0) / k);
   function lifters() {
     const L = [];
@@ -282,7 +282,7 @@
   function vehicles(ms) {
     if (typeof vehicleMeshes === 'undefined') return;
     const LL = lifters(), has = new Set(LL.map(l => l.id));
-    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: '' };
+    for (const l of (state.vehicles || []).concat(bowser, rig).filter(v => !has.has(v.id)).flatMap(v => { const g = meshOf(v.id), t = g && g.userData && g.userData.trailer, a = { v, id: v.id, name: v.name, g, sig: /airplane/i.test(v.name || '') && state.planeTrip && state.planeTrip.wings ? Object.values(state.planeTrip.wings).join() : '' };
       // (the low-loader's trailer turns on its kingpin: a shape of its own, where it is drawn. Kept straight behind the tractor it "stood" in the Workshop in every bend it passed clear)
       return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;

@@ -9,263 +9,199 @@
 # radius 0.31; the cab door hinged at (-0.43, 0, -1.13) on the house. Tracks 0.45 m wide on a 1.75 m
 # gauge, 2.2 m over the tracks (Kubota KX080-4: width 2.2 m, track 450 mm), 2.3 m blade. The hydraulic rams stay the drawn ones (they re-aim
 # every frame between the parts).
+# What it is made of (looks: look.py; shapes est. from the maker's pictures): the tracks' shoes on their links with rollers and toothed sprockets, the
+# backfill blade (its edge on the ground), the slew bearing with its bolts, the round counterweight, hood, tank and tool box round the cab, the swing
+# post, a boom and stick of welded plate with their hoses, lugs where the drawn rams hang, the bucket with its ears, cutters and teeth.
+# The driver's place (KX080-4, est. from the operator's manual pictures): a pilot joystick at the front of each armrest console, two travel levers with
+# their pedals ahead of the seat, the boom-swing pedal right of them, the blade lever and throttle dial on the right console, the red lock lever left.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vkit import *
-import math
+from look import *
 
-reset()
-paint = mat('paint_yellow', 0xf2a900, metal=0.12, rough=0.38)
-paintc = mat('paint_yellow_cap', 0xf5b20c, metal=0.12, rough=0.35)
-iron = mat('iron', 0x2c2f33, metal=0.5, rough=0.65)
-steel = mat('steel', 0x6b7179, metal=0.7, rough=0.45)
-black = mat('black', 0x141619, rough=0.7)
-glassm = mat('glass', 0x9fb8cc, metal=0.1, rough=0.05, alpha=0.32)
-chrome = mat('chrome', 0xdde3e8, metal=1.0, rough=0.15)
-seatm = mat('seat', 0x26292e, rough=0.85)
-lamp = mat('lamp_white', 0xfff6d8, rough=0.2, emit=0xfff0c8, emit_strength=0.6)
-amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.5)
-red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.5)
-hazard = mat('hazard_black', 0x1b1b1b, rough=0.6)
+colour('paint_yellow', 0xf2a900, .12, .38); colour('paint_yellow_cap', 0xf5b20c, .12, .35); colour('track', 0x3b3a39, .55, .6)
+body = begin(); glass(0x9fb8cc, .30)
+Y, YC, D, B, S, I = 'paint_yellow', 'paint_yellow_cap', 'frame_dark', 'black', 'steel', 'console_grey'
+deg = math.radians; TZ = .875
 
-deg = math.radians
-def arc_plate(cx, cy, r, a0, a1, t, n=12):
-    pts = [(cx + r * math.cos(a0 + (a1 - a0) * i / n), cy + r * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
-    pts += [(cx + (r + t) * math.cos(a0 + (a1 - a0) * i / n), cy + (r + t) * math.sin(a0 + (a1 - a0) * i / n)) for i in range(n, -1, -1)]
-    return pts
-def beam(pts, hs):
-    up, dn = [], []
-    for i, p in enumerate(pts):
-        a = pts[max(0, i - 1)]; b = pts[min(len(pts) - 1, i + 1)]
-        tx, ty = b[0] - a[0], b[1] - a[1]; L = math.hypot(tx, ty) or 1; tx /= L; ty /= L
-        h = hs[i]
-        up.append((p[0] - ty * h, p[1] + tx * h)); dn.append((p[0] + ty * h, p[1] - tx * h))
-    return up + dn[::-1]
+# --- Undercarriage
+for s in both():
+    crawler(TZ, .45, [(1.15, .33, .285), (-1.15, .33, .285)], .154, None, t=.030, grouser=.020, m='track', gap=.06, chain=.36)
+    lathe([(.10, TZ-.11), (.24, TZ-.11), (.257, TZ-.08), (.257, TZ+.08), (.24, TZ+.11), (.18, TZ+.11), (.16, TZ+.07), (.09, TZ+.06), (.09, TZ+.13), (0, TZ+.135)], D, x=1.15, y=.33, seg=16, cap=False)
+    prism([(-.86, .25), (.88, .25), (.96, .31), (.96, .42), (.84, .47), (-.70, .50), (-.86, .44)], TZ-.13, TZ+.13, D, b=.015)
+    for z in (TZ-.155, TZ+.125): prism([(.80, .27), (1.18, .29), (1.20, .37), (.80, .41)], z, z+.03, D, b=0)
+    for i in range(4): x = -.66 + i*.44; lathe([(.095, TZ-.10), (.095, TZ+.10), (.05, TZ+.115), (.05, TZ+.16), (0, TZ+.16)], S, x=x, y=.165, seg=8); box(x-.04, x+.04, .13, .30, TZ+.125, TZ+.15, D, 0)
+    lathe([(.055, TZ-.09), (.055, TZ+.09), (0, TZ+.095)], S, x=0, y=.535, seg=8); box(-.03, .03, .40, .52, TZ-.13, TZ-.10, D, 0)
+    with wall(.10, .37, TZ+.13): bolts([(-.5, .05), (-.2, .05), (.2, .05), (.5, .05)], .012); info(.16, .06)
+    lathe([(.20, .60), (.20, .74), (.16, .77), (.16, .80)], D, x=-1.15, y=.33, seg=16); box(-1.28, -.74, .24, .42, .62, .68, D, .01); box(-.92, -.74, .27, .42, .62, .80, D, 0)      # the travel motor and its plate on the frame
+    loft([[(.62, .28, .50), (.62, .54, .50), (-.62, .54, .50), (-.62, .28, .50)], [(.80, .27, .76), (.80, .45, .76), (-.80, .45, .76), (-.80, .27, .76)]], D, b=.012)
+    # the backfill blade's arms on their pins
+    loft([[(x, y-.055, z-.05), (x, y-.055, z+.05), (x, y+.055, z+.05), (x, y+.055, z-.05)] for x, y, z in ((.60, .40, .56), (1.25, .32, .56), (1.86, .27, .56))], Y); cyl((.70, .39, .48), (.70, .39, .64), .045, S, seg=10)
+prism([(.70, -.55), (.78, -.40), (.78, .40), (.70, .55), (-.70, .55), (-.78, .40), (-.78, -.40), (-.70, -.55)], .28, .56, D, 'y', .015)
+box(.62, .88, .54, .66, -.10, -.06, D, 0); box(.62, .88, .54, .66, .06, .10, D, 0); box(.60, .90, .50, .56, -.12, .12, D, 0)      # the lug of its lift ram (drawn from 0.75, 0.6 to 1.8, 0.35)
+lathe([(.72, .55), (.72, .59), (.79, .60), (.79, .655), (.74, .66), (.74, .735)], D, 'y', seg=28)
+for i in range(16): a = 2*math.pi*i/16; cyl((.765*math.cos(a), .65, .765*math.sin(a)), (.765*math.cos(a), .672, .765*math.sin(a)), .014, S, seg=5, cap=True)
+arc_ = lambda cx, cy, r, a0, a1, n: [(cx+r*math.cos(deg(a0+(a1-a0)*i/n)), cy+r*math.sin(deg(a0+(a1-a0)*i/n))) for i in range(n+1)]
+prism(arc_(2.25, .285, .40, 140, 222, 8) + arc_(2.25, .285, .425, 222, 140, 8), -1.13, 1.13, Y, b=0)
+box(1.79, 1.86, .33, .39, -1.10, 1.10, Y, 0); box(1.80, 1.87, .13, .19, -1.10, 1.10, Y, 0); prism([(1.935, .54), (1.965, .565), (1.91, .575), (1.90, .55)], -1.13, 1.13, Y, b=0); prism([(1.90, .06), (1.92, .06), (1.99, -.012), (1.965, -.015)], -1.15, 1.15, D, b=0)
+for z in (-1.14, -.56, 0, .56, 1.14): prism([(1.93, .56), (1.82, .42), (1.80, .16), (1.93, .02), (1.86, .20), (1.86, .38)], z-.010, z+.010, Y, b=0)
+for z in (-.08, .08): prism([(1.72, .29), (1.86, .26), (1.86, .44), (1.78, .42), (1.72, .39)], z-.014, z+.014, D, b=0)
+cyl((1.80, .35, -.11), (1.80, .35, .11), .028, S)
+with wall(1.79, .36, .56, '-x'): stripes(.8, .055, 8)
+with wall(1.79, .36, -.56, '-x'): stripes(.8, .055, 8)
+for nm, z in (('wheel_SL', -TZ), ('wheel_SR', TZ)):
+    with on(empty(nm, (-1.15, .33, z))), at(mirror=z < 0):
+        n, q = 13, []
+        for k in range(n):
+            for f, r in ((-.30, .225), (-.12, .272), (.12, .272), (.30, .225)): a = 2*math.pi*(k+f)/n; q.append((r*math.cos(a), r*math.sin(a)))
+        prism(q, -.035, .035, D, b=0); lathe([(.17, .03), (.17, .085), (.14, .10), (.075, .105), (.07, .135), (0, .14)], S, seg=16, cap=False); ring(.12, 8, .010, D, .10, .010)
 
-body = empty('body')
-# --- Undercarriage: track frames, the tracks (plates and grousers round sprocket and idler), rollers
-C = [(-1.15, 0.33, 0.31), (1.15, 0.33, 0.29)]
-def belt_points(n):
-    (x0, y0, r0), (x1, y1, r1) = C
-    segs = [('line', (x0, y0 + r0), (x1, y1 + r1)), ('arc', (x1, y1, r1), math.pi / 2, -math.pi / 2),
-            ('line', (x1, y1 - r1), (x0, y0 - r0)), ('arc', (x0, y0, r0), -math.pi / 2, -3 * math.pi / 2)]
-    lens = [math.dist(s[1], s[2]) if s[0] == 'line' else abs(s[3] - s[2]) * s[1][2] for s in segs]
-    tot = sum(lens); out = []
-    for i in range(n):
-        d = tot * i / n
-        for s, L in zip(segs, lens):
-            if d <= L:
-                f = d / L
-                if s[0] == 'line':
-                    x = s[1][0] + (s[2][0] - s[1][0]) * f; y = s[1][1] + (s[2][1] - s[1][1]) * f
-                    ang = math.atan2(s[2][1] - s[1][1], s[2][0] - s[1][0])
-                else:
-                    a = s[2] + (s[3] - s[2]) * f; cx, cy, r = s[1]
-                    x = cx + r * math.cos(a); y = cy + r * math.sin(a); ang = a - math.pi / 2
-                out.append((x, y, ang)); break
-            d -= L
-    return out
-for s in (-1, 1):
-    z = s * 0.875
-    for i, (x, y, ang) in enumerate(belt_points(36)):
-        nx, ny = -math.sin(ang), math.cos(ang)  # outward normal for the top run (the belt goes clockwise)
-        box('plate%d_%d' % (s, i), (0.18, 0.035, 0.45), (x + nx * 0.02, y + ny * 0.02, z), iron, body, rot=(0, 0, ang))
-        box('grouser%d_%d' % (s, i), (0.035, 0.05, 0.45), (x + nx * 0.055, y + ny * 0.055, z), iron, body, rot=(0, 0, ang))
-    box('track_frame%d' % s, (2.2, 0.34, 0.3), (0, 0.38, z), steel, body, bevel=0.06)
-    box('track_guard%d' % s, (1.6, 0.05, 0.36), (0.05, 0.57, z), steel, body)
-    cyl('idler%d' % s, 0.29, 0.3, (1.15, 0.33, z), iron, 'z', body, 22)
-    cyl('idler_hub%d' % s, 0.16, 0.34, (1.15, 0.33, z), steel, 'z', body, 14)
-    for i in range(4):
-        cyl('roller%d_%d' % (s, i), 0.09, 0.3, (-0.68 + i * 0.45, 0.13, z), steel, 'z', body, 12)
-    cyl('carrier%d' % s, 0.07, 0.2, (0, 0.62, z), steel, 'z', body, 10)
-    cyl('motor%d' % s, 0.22, 0.22, (-1.15, 0.33, z * 0.8), steel, 'z', body, 16)
-box('centre_frame', (1.4, 0.42, 1.5), (0, 0.40, 0), steel, body, bevel=0.08)
-cyl('slew_ring', 0.79, 0.14, (0, 0.66, 0), steel, 'y', body, 32, r2=0.78)
-# the backfill blade and its arms
-profile('blade', arc_plate(2.25, 0.12, 0.42, deg(140), deg(222), 0.04, 8), 2.3, paint, body)
-box('blade_edge', (0.05, 0.08, 2.3), (1.97, -0.15 + 0.1, 0), iron, body)
-for zz in (-0.6, 0.6):
-    box('blade_arm%.1f' % zz, (1.32, 0.12, 0.12), (1.22, 0.31, zz), paint, body, rot=(0, 0, math.atan2(0.2 - 0.42, 1.85 - 0.6)))
-for i in range(8):
-    box('hazard%d' % i, (0.012, 0.12, 0.12), (1.86, 0.3, -0.84 + i * 0.24), hazard if i % 2 else paintc, body, rot=(0, 0, -0.5))
-# drive sprockets: toothed, spinning (they carry userData.wheelRadius in the drawn model)
-def sprocket(name, z):
-    e = empty(name, (-1.15, 0.33, z))
-    n = 20; pts = []
-    for i in range(n * 2):
-        a = math.pi * i / n; rr = 0.31 if i % 2 else 0.31 * 0.86
-        pts.append((math.cos(a) * rr, math.sin(a) * rr))
+# --- The house on its bearing: deck, counterweight, covers, hood, tank with steps and rail, the swing post
+house = empty('house', (0, .73, 0))
+x0, x1, z0, z1, y0, y1, ft = -.48, .98, -1.12, -.14, .2, 1.65, .06; cz = (z0+z1)/2; px = lambda y: x1 + ft*(1 - (y-y0)/(y1-y0))
+with on(house):
+    prism([(1.15, -.98), (1.06, -1.10), (-.90, -1.10), (-1.22, -.70), (-1.34, -.35), (-1.38, 0), (-1.34, .35), (-1.22, .70), (-.90, 1.10), (1.06, 1.10), (1.15, .98)], .0, .15, D, 'y', .012)
+    cw = arc_(0, 0, 1.45, 132, 228, 12); inn = lambda k: [(x*k, z*k) for x, z in cw]
+    rows = [(.10, .955), (.16, .985), (.22, 1.0), (.74, 1.0), (.84, .985), (.885, .95)]
+    loft([[(x, y, -z) for x, z in inn(k)] + [(-.70, y, 1.08*k), (-.70, y, -1.08*k)] for y, k in rows], Y)
+    for z in (-.80, .80):      # tail lamps set in the corners
+        a = math.asin(z/1.45); 
+        with at(-1.45*math.cos(a), .66, z, ry=math.degrees(a)), wall(0, 0, 0, '-x'): box(-.075, .075, -.045, .045, -.03, .012, B, 0); box(-.06, .06, -.03, .03, .010, .022, 'lamp_red', 0)
+    with wall(-1.452, .60, .0, '-x'): box(-.30, .30, -.09, .09, -.05, .004, B, 0); text('KELO 1', .10, 'decal_yellow', .0055)
+    with wall(-1.442, .30, 0, '-x'): stripes(.62, .08, 8)
+    for z in (-.35, .35): lathe([(.05, 0), (.05, .02), (.035, .03), (0, .03)], D, 'y', -1.05, .88, z, 10, cap=False)
+    prism([(-.72, .14), (-.46, .14), (-.46, .84), (-.52, .88), (-.72, .88)], -1.08, .12, Y, b=.012)
+    # the hood over the engine: doors, vents, the cap, the stack
+    q = [(.10, .15), (.10, .80), (.14, .87), (1.0, .87), (1.075, .80), (1.10, .70), (1.10, .15)]; prism(q, -1.02, -.13, Y, 'x', .012)
+    with at(-.575, .868, .56), wall(0, 0, 0, 'y'): door(.72, .72, YC, hinge=-1, latch=False, t=.022); louvre(.44, .5, 7, D)
+    with wall(-.575, .46, 1.10): door(.72, .44, Y, hinge=-1)
+    with wall(-.61, .48, 1.112): louvre(.48, .28, 6, D)
+    with wall(-.61, .285, 1.1145): text('8T', .07)
+    _r = 'exhaust_steel'; cyl((-.30, .86, .93), (-.30, 1.10, .93), .05, S, seg=12); look_sweep([Vector((-.30, 1.08, .93)), Vector((-.30, 1.20, .93)), Vector((-.33, 1.25, .93)), Vector((-.39, 1.28, .93))], .036, _r, 10); cyl((-.38, 1.274, .93), (-.396, 1.282, .93), .031, B)
+    # tank and tool box on the right, a step to climb over them, the rail
+    prism([(.54, .15), (.54, .76), (.58, .81), (1.03, .81), (1.09, .75), (1.09, .15)], -.08, .97, Y, 'x', .012)
+    box(-.135, -.075, .15, .82, .56, 1.08, B, 0)
+    with wall(.68, .48, 1.09): door(.46, .46, Y, hinge=1)
+    with wall(.18, .48, 1.09): door(.40, .46, Y, hinge=-1)
+    with wall(.18, .60, 1.1045): sign(.10)
+    with wall(.18, .46, 1.1045): info(.14, .08)
+    with wall(.97, .52, .82, 'x'): door(.36, .40, Y, hinge=1, latch=True)
+    for i in range(6): box(.02+i*.14, .11+i*.14, .808, .816, .60, 1.02, S, 0)
+    lathe([(.055, 0), (.055, .03), (.045, .045), (0, .045)], S, 'y', .86, .81, .66, 12, cap=False)
+    rail([(.10, .78, 1.045), (.10, 1.18, 1.045), (.92, 1.18, 1.045), (.92, .78, 1.045)], .016, B, .07); cyl((.10, .98, 1.045), (.92, .98, 1.045), .011, B)
+    rail([(.92, 1.18, 1.045), (.985, 1.10, 1.02), (.985, .84, 1.02), (.94, .78, 1.02)], .012, B, .04)
+    # the swing post the boom stands in: two cheeks on the deck, the pins, the hoses that go up to the boom
+    for z in (-.02, .40):
+        prism([(.55, .14), (1.17, .14), (1.21, .24), (1.21, .66), (1.15, .76), (.98, .76), (.80, .58), (.55, .40)], z, z+.04, Y, b=.006)
+    box(.58, .78, .14, .36, .02, .40, Y, .01); cyl((1.05, .28, -.03), (1.05, .28, .45), .045, S, seg=10); cyl((1.05, .62, -.045), (1.05, .62, .465), .060, S, seg=12)
+    # the cab: floor, skirt, posts, glass, roof, lamps, wiper, mirror, grab bar
+    box(x0-.02, x1+.04, y0-.07, y0, z0-.01, z1+.01, D, .01); box(x0+.05, x1-.04, y0-.002, y0+.006, z0+.06, z1-.06, 'rubber', 0)
+    for z in (z0+.04, z1-.04):
+        prism([(px(y0)-.035, y0-.01), (px(y0)+.035, y0-.01), (px(y1)+.035, y1+.02), (px(y1)-.035, y1+.02)], z-.034, z+.034, B, b=.010); box(x0-.02, x0+.05, y0-.01, y1+.02, z-.034, z+.034, B, .010); box(x0, x1, y1-.05, y1+.01, z-.022, z+.022, B, 0); box(x0, x1+.05, y0-.005, y0+.05, z-.022, z+.022, B, 0)
+    xq = .80; box(xq-.022, xq+.022, y0, y1, z0+.016, z0+.056, B, 0); prism([(xq+.02, y0+.04), (px(y0+.04)-.03, y0+.04), (px(y1-.04)-.03, y1-.04), (xq+.02, y1-.04)], z0+.032, z0+.038, 'glass', b=0)
+    prism([(x0+.04, y0+.04), (px(y0+.04)-.03, y0+.04), (px(y1-.04)-.03, y1-.04), (x0+.04, y1-.04)], z1-.038, z1-.032, 'glass', b=0); box(.26, .30, y0, y1, z1-.056, z1-.016, B, 0)
+    for a, b in ((y0+.04, 1.02), (1.05, y1-.04)): prism([(px(a)-.003, a), (px(a)+.003, a), (px(b)+.003, b), (px(b)-.003, b)], z0+.07, z1-.07, 'glass', b=0)
+    for y in (y0+.02, 1.035, y1-.025): prism([(px(y)-.02, y-.024), (px(y)+.02, y-.024), (px(y)+.02, y+.024), (px(y)-.02, y+.024)], z0+.06, z1-.06, B, b=0)
+    box(x0-.018, x0+.03, y0, .925, z0+.06, z1-.06, Y, 0); box(x0+.03, x0+.04, y0+.02, .92, z0+.07, z1-.07, I, 0); box(x0+.003, x0+.009, .92, y1-.04, z0+.06, z1-.06, 'glass', 0); box(x0-.015, x0+.035, .905, .95, z0+.06, z1-.06, B, 0); box(x0-.015, x0+.035, y1-.05, y1, z0+.06, z1-.06, B, 0)
+    RO = lambda k, y: [(x0-.07+k, y, z0-.055+k), (x1+.15-k, y, z0-.055+k), (x1+.15-k, y, z1+.055-k), (x0-.07+k, y, z1+.055-k)]
+    loft([RO(.03, y1), RO(0, y1+.02), RO(0, y1+.075), RO(.05, y1+.105), RO(.13, y1+.108), RO(.15, y1+.145), RO(.22, y1+.16)], YC); box(x0+.03, x1-.03, y1-.014, y1+.002, z0+.06, z1-.06, I, 0)
+    for z in (z0+.16, z1-.16):
+        with wall(x1+.15, y1+.05, z, 'x'): lamp(.15, .075, .045)
+    with wall(x0-.07, y1+.05, z1-.18, '-x'): lamp(.15, .075, .04)
+    lathe([(.05, 0), (.05, .03), (.042, .04)], B, 'y', x0+.12, y1+.135, z1-.16, 12); lathe([(.042, .035), (.042, .09), (.03, .12), (0, .125)], 'lamp_amber', 'y', x0+.12, y1+.135, z1-.16, 12, cap=False)
+    cyl((px(1.05), 1.05, cz+.18), (px(1.05)+.035, 1.05, cz+.18), .018, B); rail([(px(1.05)+.026, 1.05, cz+.18), (px(1.38)+.022, 1.38, cz-.02)], .006, B); rail([(px(1.18)+.012, 1.18, cz-.10), (px(1.56)+.012, 1.56, cz+.06)], .007, 'rubber')
+    mirror([(px(1.45), 1.45, z0+.04), (1.03, 1.45, z0-.05), (1.03, 1.28, z0-.11)], .13, .24)
+    rail([(px(.45), .45, z0+.03), (px(.45), .45, z0-.06), (px(1.25), 1.25, z0-.06), (px(1.25), 1.25, z0+.03)], .015, S, .05)
+
+    # --- The driver's place
+    sx, sy, sz = .04, .55, cz; HX, HY = sx-.09, sy+.1
+    seat(sx, sy, sz, 'seat', base=y0-sy, back=.62)
     for s in (-1, 1):
-        profile(name + '_teeth%d' % s, pts, 0.04, iron, e, zc=s * 0.09)
-    cyl(name + '_hub', 0.17, 0.27, (0, 0, 0), steel, 'z', e, 16)
-    cyl(name + '_cap', 0.08, 0.3, (0, 0, 0), iron, 'z', e, 10, r2=0.09)
-    for i in range(6):
-        a = 2 * math.pi * i / 6
-        cyl(name + '_bolt%d' % i, 0.018, 0.31, (math.cos(a) * 0.12, math.sin(a) * 0.12, 0), iron, 'z', e, 6)
-sprocket('wheel_SL', -0.875)
-sprocket('wheel_SR', 0.875)
+        z = sz + s*.37
+        with tag('console'): prism([(sx-.16, sy-.13), (sx+.26, sy-.13), (sx+.35, sy-.03), (sx+.35, sy+.17), (sx+.20, sy+.19), (sx-.16, sy+.19)], z-.075, z+.075, I, b=.016)
+        box(sx-.04, sx+.18, y0, sy-.12, z-.055, z+.055, D, 0); box(sx-.17, sx+.12, sy+.185, sy+.235, z-.058, z+.058, 'seat_passenger', .016)
+    def joy(m='bit_black'):
+        lathe([(.038, -.012), (.032, .010), (.020, .018), (.024, .028), (.013, .042)], 'bit_black', 'y', seg=9, cap=False); cyl((0, -.03, 0), (0, .11, 0), .009, 'bit_steel', seg=6)
+        prism([(-.021, .095), (.020, .095), (.026, .145), (.032, .178), (.008, .198), (-.022, .190), (-.027, .15)], -.019, .019, m, b=.007); box(0, .014, .191, .204, -.009, .009, 'lever_yellow', 0)
+    for s, nm in ((-1, 'L'), (1, 'R')):
+        j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house)
+        with on(j): joy()
+        empty('mark_joy_%s_grip' % nm, (0, .15, 0), parent=j)
+    prism([(.60, y0), (.74, y0), (.72, y0+.28), (.68, y0+.30), (.60, y0+.30)], sz-.17, sz+.17, I, b=.012)
+    for dz, nm in ((-.1, 'L'), (.1, 'R')):
+        t = empty('ctl_travel_'+nm, (.62, y0+.3, sz+dz), parent=house)
+        with on(t):
+            lathe([(.030, -.012), (.024, .012), (.010, .035)], 'bit_black', 'y', seg=8, cap=False); cyl((0, -.02, 0), (-.06, .36, 0), .010, 'bit_steel', seg=6); box(-.085, -.045, .355, .45, -.019, .019, 'bit_black', .008)
+            with at(-.1, -.17, 0, rz=20): box(-.10, .10, -.012, .012, -.04, .04, 'rubber', 0); [box(-.08+k*.045, -.065+k*.045, .012, .017, -.035, .035, 'rubber', 0) for k in range(4)]
+            cyl((-.03, -.15, 0), (.0, -.10, 0), .014, 'bit_steel', seg=6)
+        empty('mark_travel_%s_grip' % nm, (-.065, .4, 0), parent=t); empty('mark_pedal_travel_'+nm, (-.12, -.15, 0), parent=t)
+    sp = empty('ctl_swing', (.66, y0+.02, sz+.24), parent=house, rz=.35)
+    with on(sp): box(-.18, 0, .003, .028, -.04, .04, 'rubber', 0); [box(-.16+k*.045, -.145+k*.045, .027, .032, -.035, .035, 'rubber', 0) for k in range(4)]; box(-.03, .02, -.035, .010, -.03, .03, D, 0)
+    empty('mark_pedal_swing', (-.09, .035, 0), parent=sp)
+    bl = empty('ctl_blade', (sx+.3, sy+.19, sz+.47), parent=house)
+    with tag('console'): prism([(sx+.18, sy+.06), (sx+.36, sy+.06), (sx+.36, sy+.17), (sx+.33, sy+.185), (sx+.18, sy+.185)], sz+.43, sz+.495, I, b=.004)
+    with on(bl): cyl((0, -.02, 0), (0, .13, 0), .008, 'bit_steel', seg=6); ball(0, .14, 0, .022, 'bit_black', 8)
+    empty('mark_blade_grip', (0, .14, 0), parent=bl)
+    with on(empty('ctl_throttle', (sx+.19, sy+.19, sz+.43), parent=house)): lathe([(.026, -.012), (.026, .012), (.020, .020), (0, .021)], 'bit_steel', 'y', seg=10, cap=False); box(-.003, .003, .020, .024, 0, .020, 'knob_red', 0)
+    lk = empty('ctl_lock', (sx+.05, sy+.19, sz-.46), parent=house, rz=-.3)
+    with on(lk): box(-.02, .02, -.03, .02, -.008, .030, 'bit_black', 0); cyl((0, 0, 0), (.12, .02, 0), .009, 'bit_steel', seg=6); box(.11, .175, .004, .036, -.016, .016, 'knob_red', .006)
+    empty('mark_lock_grip', (.14, .02, 0), parent=lk)
+    with at(x1-.09, 1.05, z1-.14, ry=35): box(-.016, .016, -.075, .075, -.095, .095, B, .006); box(-.0185, -.0165, -.06, .06, -.08, .08, 'screen', 0)
+    box(x1-.09, x1+.0, 1.02, 1.08, z1-.10, z1-.05, B, 0)
+    empty('mark_hpoint', (HX, HY, sz), parent=house); empty('mark_eye', (HX+.07, HY+.72, sz), parent=house); empty('mark_floor_heel', (HX+.5, y0, sz), parent=house); empty('mark_grab_L', (px(.85), .85, z0-.06), parent=house)
 
-# --- The house, on the slew ring
-house = empty('house', (0, 0.73, 0))
-box('deck', (2.55, 0.16, 2.24), (-0.12, 0.08, 0), steel, house, bevel=0.05)
-cw = [(1.45 * math.cos(deg(132 + i * 96 / 14)), 1.45 * math.sin(deg(132 + i * 96 / 14))) for i in range(15)] + [(-0.7, -1.08), (-0.7, 1.08)]
-# the curved counterweight round the back: its outline is in plan (x, z), so it is drawn lying down
-cwo = profile('counterweight', [(x, -z) for x, z in cw], 0.72, paint, house, bevel=0.05)
-cwo.location = g2b(0, 0.52 - 0.36 + 0.36, 0)
-cwo.rotation_euler = (math.pi / 2, 0, 0)
-cwo.location = g2b(0, 0.16 + 0.36, 0) if False else cwo.location
-for s in (-1, 1):
-    box('tail_lamp%d' % s, (0.05, 0.08, 0.14), (-1.25 + 0.8 * 0.14, 0.72, s * 0.8 * 1.04), red, house)
-box('logo_plate', (0.01, 0.17, 0.7), (-1.455, 0.6, 0), black, house)
-# engine hood (right rear) with its grille, exhaust; tank and tool box ahead of it
-box('engine_hood', (0.95, 0.7, 1.0), (-0.62, 0.52, 0.6), paint, house, bevel=0.09)
-box('hood_cap', (0.8, 0.06, 0.85), (-0.62, 0.88, 0.6), paintc, house, bevel=0.03)
-for i in range(6):
-    box('vent%d' % i, (0.5, 0.012, 0.04), (-0.6, 0.915, 0.36 + i * 0.09), black, house)
-    box('louvre%d' % i, (0.6, 0.03, 0.01), (-0.62, 0.32 + i * 0.07, 1.102), black, house)
-cyl('exhaust', 0.045, 0.32, (-0.45, 1.06, 0.85), chrome, 'y', house, 10)
-box('tank', (0.92, 0.66, 0.56), (0.52, 0.50, 0.82), paint, house, bevel=0.08)
-box('step_tread', (0.8, 0.012, 0.5), (0.52, 0.84, 0.82), steel, house)
-for x in (0.1, 0.95):
-    cyl('rail_post%.2f' % x, 0.018, 0.34, (x, 1.01, 1.08), black, 'y', house, 8)
-box('rail_top', (0.87, 0.036, 0.036), (0.525, 1.18, 1.08), black, house)
-# the boom foot brackets
-for s in (-1, 1):
-    profile('boom_foot%d' % s, [(0.55, 0.15), (1.18, 0.15), (1.2, 0.82), (0.85, 0.82)], 0.07, paint, house, zc=0.22 + s * 0.2)
-# the cab on the left: floor, skirt, pillars, roof, glass (front, back, right side), seat and consoles
-x0, x1, z0, z1, y0, y1, ft = -0.48, 0.98, -1.12, -0.14, 0.2, 1.65, 0.06
-L, W, H = x1 - x0, z1 - z0, y1 - y0
-cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-box('cab_floor', (L, 0.08, W), (cx, y0 - 0.04, cz), steel, house)
-box('cab_skirt', (L + 0.04, 0.12, W + 0.04), (cx, y0 - 0.08, cz), paint, house, bevel=0.03)
-for (xa, xb, z) in ((x1 + ft, x1, z0 + 0.045), (x1 + ft, x1, z1 - 0.045), (x0, x0, z0 + 0.045), (x0, x0, z1 - 0.045)):
-    box('pillar%.2f_%.2f' % (xa, z), (0.08, H, 0.08), ((xa + xb) / 2, y0 + H / 2, z), black, house, rot=(0, 0, math.atan2(xa - xb, H)))
-box('cab_roof', (L + 0.22, 0.12, W + 0.18), (cx + 0.04, y1 + 0.06, cz), paintc, house, bevel=0.05)
-box('cab_roof_top', (L - 0.1, 0.05, W - 0.12), (cx, y1 + 0.135, cz), paintc, house, bevel=0.03)
-box('glass_front', (0.01, H, W - 0.09), (x1 + ft / 2, y0 + H / 2, cz), glassm, house, rot=(0, 0, math.atan2(ft, H)))
-box('glass_back', (0.01, H * 0.5, W - 0.09), (x0, y1 - H * 0.25, cz), glassm, house)
-box('back_panel', (0.05, H * 0.5, W - 0.04), (x0, y0 + H * 0.25, cz), paint, house)
-box('glass_right', (L, H, 0.01), (cx + ft / 4, y0 + H / 2, z1), glassm, house)
-sx, sy, sz = 0.04, 0.55, -0.63
-box('seat_cushion', (0.5, 0.13, 0.5), (sx, sy - 0.065, sz), seatm, house, bevel=0.05)
-box('seat_back', (0.12, 0.62, 0.5), (sx - 0.27, sy + 0.3, sz), seatm, house, bevel=0.05, rot=(0, 0, 0.12))
-box('headrest', (0.1, 0.18, 0.3), (sx - 0.3, sy + 0.72, sz), seatm, house, bevel=0.04, rot=(0, 0, 0.12))
-box('seat_spring', (0.3, 0.2, 0.3), (sx - 0.02, sy - 0.24, sz), black, house)
-# --- The driver's place, on the house (it slews with him). Kubota KX080-4 layout (est. from the operator's manual
-# pictures; no dimensioned sheet): a pilot joystick at the front of each armrest console, two travel levers with their
-# pedals in front of the seat, the boom-swing pedal right of them, the dozer-blade lever and the throttle dial on the
-# right console, the safety lock lever on the left one (up to climb out), the display on the right front pillar.
-# H-point 0.10 m over the cushion (0.45 m over the floor: an excavator seat sits low behind its consoles)
-HX, HY, HZ = sx - 0.09, sy + 0.1, sz
-red_knob = mat('lock_red', 0xd81e1e, rough=0.4)
-screen = mat('screen', 0x10161c, rough=0.15, emit=0x2a4a5a, emit_strength=0.3)
-for s, nm in ((-1, 'L'), (1, 'R')):
-    box('console%d' % s, (0.5, 0.34, 0.16), (sx + 0.1, sy + 0.02, sz + s * 0.37), black, house, bevel=0.04)
-    box('armpad%d' % s, (0.3, 0.04, 0.12), (sx - 0.03, sy + 0.21, sz + s * 0.37), seatm, house)
-    j = empty('ctl_joy_' + nm, (sx + 0.27, sy + 0.19, sz + s * 0.37), parent=house)
-    cyl('joy_boot' + nm, 0.04, 0.03, (0, 0.015, 0), black, 'y', j, 10)
-    rod('joy_stalk' + nm, (0, 0, 0), (0, 0.11, 0), 0.012, steel, j)
-    box('joy_grip' + nm, (0.05, 0.11, 0.045), (0, 0.15, 0), black, j, bevel=0.012)
-    empty('mark_joy_%s_grip' % nm, (0, 0.15, 0), parent=j)
-# the travel levers and their pedals on a stand in front of the seat
-box('travel_stand', (0.12, 0.3, 0.34), (0.66, y0 + 0.15, sz), black, house)
-for dz, nm in ((-0.1, 'L'), (0.1, 'R')):
-    t = empty('ctl_travel_' + nm, (0.62, y0 + 0.3, sz + dz), parent=house)
-    rod('travel_rod' + nm, (0, 0, 0), (-0.06, 0.36, 0), 0.012, steel, t)
-    box('travel_grip' + nm, (0.04, 0.08, 0.04), (-0.065, 0.4, 0), black, t)
-    empty('mark_travel_%s_grip' % nm, (-0.065, 0.4, 0), parent=t)
-    box('travel_pedal' + nm, (0.2, 0.025, 0.08), (-0.1, -0.17, 0), black, t, rot=(0, 0, 0.35))
-    empty('mark_pedal_travel_' + nm, (-0.12, -0.15, 0), parent=t)
-sp = empty('ctl_swing', (0.66, y0 + 0.02, sz + 0.24), parent=house, rz=0.35)
-box('swing_pedal', (0.18, 0.025, 0.08), (-0.09, 0.015, 0), black, sp)
-empty('mark_pedal_swing', (-0.09, 0.035, 0), parent=sp)
-# the blade lever and the throttle dial on the right console, the lock lever on the left one
-bl = empty('ctl_blade', (sx + 0.3, sy + 0.19, sz + 0.47), parent=house)
-rod('blade_rod', (0, 0, 0), (0, 0.13, 0), 0.01, steel, bl)
-cyl('blade_knob', 0.022, 0.04, (0, 0.14, 0), black, 'y', bl, 10)
-empty('mark_blade_grip', (0, 0.14, 0), parent=bl)
-td = empty('ctl_throttle', (sx + 0.19, sy + 0.19, sz + 0.43), parent=house)
-cyl('throttle_dial', 0.03, 0.025, (0, 0.0125, 0), steel, 'y', td, 14)
-lk = empty('ctl_lock', (sx + 0.05, sy + 0.19, sz - 0.46), parent=house, rz=-0.3)
-rod('lock_rod', (0, 0, 0), (0.12, 0.02, 0), 0.01, steel, lk)
-box('lock_knob', (0.05, 0.03, 0.03), (0.14, 0.02, 0), red_knob, lk)
-empty('mark_lock_grip', (0.14, 0.02, 0), parent=lk)
-# the display on the right front pillar, the grab bar outside the left front pillar
-box('display', (0.03, 0.14, 0.18), (x1 - 0.06, 1.05, z1 - 0.12), black, house, rot=(0, -0.7, 0))
-box('display_glass', (0.005, 0.12, 0.16), (x1 - 0.075, 1.05, z1 - 0.135), screen, house, rot=(0, -0.7, 0))
-px = lambda y: x1 + ft * (y - y0) / H   # the front pillar leans forward
-rod('grab_bar', (px(0.45), 0.45, z0 - 0.06), (px(1.25), 1.25, z0 - 0.06), 0.016, chrome, house)
-for y in (0.45, 1.25):
-    rod('grab_post%.2f' % y, (px(y), y, z0 - 0.06), (px(y), y, z0 + 0.03), 0.012, chrome, house)
-# anchors for his body (on the house): H-point, eyes, the grab bar, the step on the track, the door handle (on the door)
-empty('mark_hpoint', (HX, HY, HZ), parent=house)
-empty('mark_eye', (HX + 0.07, HY + 0.72, HZ), parent=house)
-empty('mark_floor_heel', (HX + 0.5, y0, HZ), parent=house)
-empty('mark_grab_L', (px(0.85), 0.85, z0 - 0.06), parent=house)
-box('wiper', (0.012, H * 0.55, 0.012), (x1 + ft * 0.6 + 0.02, y0 + H * 0.3, cz + W * 0.12), black, house)
-for z in (-0.25, -1.0):
-    box('worklight%.2f' % z, (0.06, 0.1, 0.16), (1.08, 1.71, z), lamp, house)
-cyl('beacon', 0.07, 0.13, (-0.35, 1.85, -0.3), amber, 'y', house, 12)
-box('mirror', (0.04, 0.22, 0.14), (1.02, 1.25, -1.24), black, house)
-# the cab door, hinged at the back pillar (the game swings it open when he climbs in)
-door = empty('door', (x0 + 0.05, 0, z0 - 0.01), parent=house)
-dl = L * 0.82
-box('door_glass', (dl, H - 0.06, 0.01), (dl / 2, y0 + H / 2, 0), glassm, door)
-for (a, b, c, d) in ((0, y0 + 0.03, 0, y1 - 0.03), (0, y1 - 0.03, dl, y1 - 0.03), (dl, y1 - 0.03, dl + ft * 0.3, y0 + 0.05), (dl + ft * 0.3, y0 + 0.05, 0, y0 + 0.03)):
-    Lf = math.hypot(c - a, d - b)
-    box('door_frame%.2f_%.2f' % (a, b), (Lf + 0.03, 0.036, 0.036), ((a + c) / 2, (b + d) / 2, 0), black, door, rot=(0, 0, math.atan2(d - b, c - a)))
-for s in (-1, 1):
-    box('door_handle%d' % s, (0.12, 0.035, 0.05), (0.18, y0 + H * 0.45, s * 0.035), chrome, door)
-empty('mark_door_L', (0.18, y0 + H * 0.45, -0.06), parent=door)
+# --- The door on the cab's back post
+dr = empty('door', (x0+.05, 0, z0-.01), parent=house); dl = 1.20; HA = y0 + 1.45*.45
+with on(dr):
+    for a, b, c, d in ((0, .045, y0+.02, y1-.02), (dl-.045, dl, y0+.02, y1-.02), (.04, dl-.04, y1-.065, y1-.02), (.04, dl-.04, y0+.02, y0+.075), (.04, dl-.04, .70, .74)): box(a, b, c, d, -.015, .015, B, .005)
+    for c, d in ((y0+.07, .705), (.735, y1-.06)): box(.04, dl-.04, c, d, -.003, .003, 'glass', 0)
+    rail([(.10, HA, -.010), (.10, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.010)], .010, S, .02); box(.04, dl-.04, HA-.016, HA+.016, -.011, .011, B, 0)
+    box(dl-.13, dl-.03, .755, .805, -.026, -.013, B, 0); box(dl-.12, dl-.06, .772, .79, -.040, -.024, S, 0); box(dl-.13, dl-.03, .755, .795, .011, .036, B, 0)
+    for y in (.45, 1.42): cyl((.0, y-.05, .010), (.0, y+.05, .010), .015, S, seg=8)
+empty('mark_door_L', (.18, HA, -.06), parent=dr)
 
-# --- Boom, stick and bucket, each on its own pin (hvExcavatorModel's pivots and rest angles)
-boom = empty('boom', (1.05, 0.62, 0.22), parent=house, rz=0.75)
-bp = [(-0.1, 0), (0.9, 0.2), (1.7, 0.34), (2.25, 0.18), (2.85, -0.25), (3.15, -0.5)]
-profile('boom_beam', beam(bp, [0.18, 0.2, 0.22, 0.2, 0.16, 0.14]), 0.3, paint, boom, bevel=0.03)
-for (x, y, w, r) in ((0, 0, 0.36, 0.14), (3.12, -0.48, 0.36, 0.11), (1.7, 0.5, 0.2, 0.08)):
-    cyl('boom_pin%.1f' % x, r, w, (x, y, 0), iron, 'z', boom, 16)
-for s in (-1, 1):
-    box('boom_stripe%d' % s, (0.75, 0.09, 0.005), (1.1, 0.18, s * 0.152), black, boom, rot=(0, 0, 0.18))
-box('boom_light', (0.06, 0.1, 0.14), (1.0, 0.42, 0), lamp, boom)
-stick = empty('stick', (3.12, -0.48, 0), parent=boom, rz=-1.55)
-profile('stick_beam', [(-0.38, 0.14), (0, 0.17), (1.72, 0.08), (1.78, -0.03), (1.72, -0.09), (0, -0.14), (-0.38, -0.04)], 0.24, paint, stick, bevel=0.025)
-for (x, y, w, r) in ((1.74, -0.02, 0.3, 0.07), (-0.34, 0.08, 0.2, 0.06)):
-    cyl('stick_pin%.2f' % x, r, w, (x, y, 0), iron, 'z', stick, 14)
-bucket = empty('bucket', (1.74, -0.02, 0), parent=stick, rz=0.35)
-profile('bucket_shell', arc_plate(0.22, -0.32, 0.4, deg(105), deg(330), 0.03, 16), 0.6, iron, bucket)
-side = [(0.22 + 0.43 * math.cos(deg(105 + i * 225 / 12)), -0.32 + 0.43 * math.sin(deg(105 + i * 225 / 12))) for i in range(13)]
-for s in (-1, 1):
-    profile('bucket_side%d' % s, side, 0.03, paint, bucket, zc=s * 0.31)
-box('bucket_link', (0.16, 0.12, 0.66), (0.06, 0.06, 0), paint, bucket, bevel=0.03)
-lip = (0.22 + 0.4 * math.cos(deg(330)), -0.32 + 0.4 * math.sin(deg(330)))
-for i in range(5):
-    cyl('tooth%d' % i, 0.035, 0.15, (lip[0] + 0.06, lip[1] + 0.1, -0.24 + i * 0.12), iron, 'y', bucket, 4, r2=0.005, rot=(0, 0, -deg(30)))
-box('cutting_edge', (0.08, 0.04, 0.62), (lip[0] + 0.01, lip[1] + 0.02, 0), iron, bucket, rot=(0, 0, deg(60)))
+# --- Boom, stick and bucket, each on its own pin (the drawn pivots and rest angles; the rams are drawn from lug to lug)
+def plates(V, w, fl, m=Y):
+    """A welded beam along the points (x, y, half height): its web w wide, a flange fl wide over it and under it."""
+    up, dn = [], []
+    for i, (x, y, h) in enumerate(V):
+        a, b = V[max(0, i-1)], V[min(len(V)-1, i+1)]; t = Vector((b[0]-a[0], b[1]-a[1])).normalized(); up.append((x-t.y*h, y+t.x*h)); dn.append((x+t.y*h, y-t.x*h))
+    loft([[(*u, -w/2), (*u, w/2), (*d, w/2), (*d, -w/2)] for u, d in zip(up, dn)], m)
+    for L, O in ((up, dn), (dn, up)): loft([[(*p, -fl/2), (*p, fl/2), (*(Vector(p)+(Vector(p)-Vector(o)).normalized()*.014)[:], fl/2), (*(Vector(p)+(Vector(p)-Vector(o)).normalized()*.014)[:], -fl/2)] for p, o in zip(L, O)], m)
+pin = lambda x, y, r, w: (cyl((x, y, -w/2), (x, y, w/2), r, D, seg=12), cyl((x, y, -w/2-.016), (x, y, w/2+.016), r*.55, S, seg=8))
+boom = empty('boom', (1.05, .62, .22), parent=house, rz=.75)
+with on(boom):
+    plates([(-.10, 0, .12), (.10, .03, .15), (.5, .10, .165), (1.0, .17, .175), (1.5, .185, .175), (1.9, .12, .165), (2.3, -.03, .15), (2.85, -.33, .125), (3.05, -.445, .105)], .22, .27)
+    pin(0, 0, .13, .34); pin(1.6, .48, .055, .22)
+    for z in (-.105, .105):
+        prism([(1.40, .33), (1.80, .30), (1.68, .54), (1.54, .56)], z-.012, z+.012, Y, b=0); prism([(.86, .02), (1.30, .02), (1.18, -.20), (1.02, -.21)], z-.012, z+.012, Y, b=0)
+        prism([(2.92, -.27), (3.08, -.32), (3.22, -.42), (3.23, -.54), (3.12, -.60), (2.98, -.54), (2.84, -.44)], z*1.42-.014, z*1.42+.014, Y, b=0)
+    pin(1.1, -.16, .055, .24); pin(3.12, -.48, .085, .34)
+    for s in both():
+        with at(.72, .135, .11, rz=9.5): text('KELO 1', .13); 
+        with wall(2.15, .03, .11): sign(.09)
+        hose([(.02, .20, .10), (.5, .285, .10), (1.0, .365, .10), (1.36, .385, .12), (1.62, .36, .135), (1.95, .29, .135), (2.35, .135, .135), (2.90, -.17, .135), (3.10, -.24, .16), (3.26, -.42, .15)], .012, n=2)
+        for x, y in ((.5, .285), (1.0, .365), (2.35, .13)): box(x-.03, x+.03, y-.035, y+.012, .07, .135, D, 0)
+    with wall(1.28, .10, .115): lamp(.10, .13, .05)
+stick = empty('stick', (3.12, -.48, 0), parent=boom, rz=-1.55)
+with on(stick):
+    plates([(-.12, .02, .125), (.10, .0, .13), (.5, .0, .118), (1.2, -.01, .092), (1.70, -.018, .066)], .17, .21)
+    lathe([(.066, -.13), (.066, .13)], Y, x=1.74, y=-.02, seg=14); pin(1.74, -.02, .040, .27); pin(0, 0, .07, .24); pin(-.34, .10, .045, .20)
+    for z in (-.088, .088): prism([(-.40, .06), (-.39, .14), (-.30, .16), (-.06, .155), (-.02, -.10), (-.14, -.11)], z-.013, z+.013, Y, b=0); prism([(-.10, .10), (.24, .10), (.12, .25), (0, .26)], z-.012, z+.012, Y, b=0)
+    pin(.05, .20, .045, .21)
+    for s in both(): hose([(-.02, .13, .112), (.25, .135, .112), (.42, .12, .10), (.62, .105, .07)], .011, n=2)
+    with wall(.75, .0, .085): info(.14, .07)
+bucket = empty('bucket', (1.74, -.02, 0), parent=stick, rz=.35)
+with on(bucket):
+    prism(arc_(.22, -.32, .40, 105, 326, 13) + arc_(.22, -.32, .422, 326, 105, 13), -.30, .30, D, b=0)
+    lx, ly = .22+.41*math.cos(deg(326)), -.32+.41*math.sin(deg(326)); t = Vector((-math.sin(deg(326)), math.cos(deg(326)))); n_ = Vector((math.cos(deg(326)), math.sin(deg(326)))); P_ = lambda a, b: tuple((Vector((lx, ly)) + t*a + n_*b)[:])
+    for s in both():
+        prism(arc_(.22, -.32, .418, 105, 326, 13) + [P_(.10, 0), (.30, .02)], .285, .310, Y, b=0); prism([P_(-.10, .03), P_(.10, .03), P_(.12, -.02), P_(.06, -.12), P_(-.02, -.10)], .305, .328, D, b=0)
+        for a in (170, 230, 285): x, y = arc_(.22, -.32, .425, a, a, 1)[0]; cb(x, y, .20, .05, .05, .20, D, 0)
+        prism([(-.055, -.06), (-.06, .02), (.02, .160), (.10, .155), (.17, .06), (.26, .05), (.20, -.03)], .135, .160, Y, b=0); lathe([(.055, .13), (.055, .175)], D, x=0, y=0, seg=12)
+    box(.03, .26, .035, .075, -.16, .16, Y, 0); pin(.06, .115, .028, .32); cyl((0, 0, -.18), (0, 0, .18), .030, S, seg=10)
+    loft([[(*P_(a, b), z) for a, b in ((-.05, -.018), (.075, -.006), (.075, .006), (-.05, .018))] for z in (-.30, .30)], D)
+    for i in range(5): z = -.25 + i*.125; loft([[(*P_(a, b), z+d) for b, d in ((-h, -w), (h, -w), (h, w), (-h, w))] for a, h, w in ((-.01, .028, .030), (.08, .026, .028), (.20, .005, .018))], S)
 
-empty('seat', (0.04, 0.73 + 0.55 - 0.3 / 1.6, -0.63))
-# the step: the top of the left track ahead of the house (found by casting down onto it), near its outer edge (1.1): from its
-# middle the grab bar, at 1.18, was behind his shoulder and he never got hold of it
-bpy.context.view_layer.update()
-hit = bpy.context.scene.ray_cast(bpy.context.evaluated_depsgraph_get(), g2b(1.3, 3.0, -1.02), Vector((0, 0, -1)))
-assert hit[0] and hit[1].z < 0.9, 'track top under the step'
-empty('mark_step_1', (1.3, hit[1].z, -1.02))
-print('VKIT step on the track at %.3f m' % hit[1].z)
-# nothing in the driver's place cuts anything else (each control on its own boot or stand is its mounting), and
-# nothing but the cab's own fittings is inside the cab
-bpy.context.view_layer.update()
-cab = ['seat_cushion', 'seat_back', 'headrest', 'seat_spring', 'console-1', 'console1', 'armpad-1', 'armpad1', 'cab_floor', 'travel_stand', 'display']
-ctls = [o.name for o in bpy.data.objects if o.name.startswith('ctl_')]
-for c in ctls:
-    mount = {'ctl_joy_L': ['console-1'], 'ctl_joy_R': ['console1'], 'ctl_blade': ['console1'], 'ctl_throttle': ['console1'], 'ctl_lock': ['console-1'],
-             'ctl_travel_L': ['travel_stand'], 'ctl_travel_R': ['travel_stand'], 'ctl_swing': ['cab_floor']}.get(c, [])
-    assert_apart(c, c, [x for x in cab if x not in mount] + [d for d in ctls if d > c])
-x0s, x1s = x0 + 0.05, x1 - 0.06
-space = box('cab_space', (x1s - x0s, y1 - y0 - 0.02, z1 - z0 - 0.18), ((x0s + x1s) / 2, (y0 + y1) / 2, (z0 + z1) / 2), black, house)
-inside = set(cab + ['display_glass', 'wiper'])
-ctl = set(m.name for c in ctls for m in meshes_of(c))
-others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl and o != space and not o.name.startswith('glass_')]
-assert_apart('cab space', space, others)
-bpy.data.objects.remove(space)
-join_parts()
-share_meshes()
-export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/excavator.glb')))
+empty('seat', (.04, .73 + .55 - .3/1.6, -.63)); empty('mark_step_1', (1.3, .63, -1.02))
+apart('seat and console', 'seat', 'console')
+finish('excavator')

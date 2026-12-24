@@ -442,11 +442,12 @@ function hvRimGeos(r, w, dish = 0.12) {
       const low = hvLow(), seg = low ? 14 : 28, ri = r * 0.62;
       const prof = [[ri * 0.98, -w * 0.42], [ri, -w * 0.38], [ri * 0.95, -w * 0.1], [ri * 0.55, dish * w], [ri * 0.3, dish * w + 0.02], [ri * 0.22, dish * w + 0.06], [0.001, dish * w + 0.07]];
       const disc = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), seg);
-      disc.rotateX(-Math.PI / 2);
+      disc.rotateX(Math.PI / 2);   // (its dish and its face to +z, as the nuts: turned the other way there was only a hole to see, BUG-255)
       const out = [disc];
-      const inner = new THREE.CylinderGeometry(ri * 0.98, ri * 0.98, w * 0.84, seg, 1, true);
-      inner.rotateX(Math.PI / 2);
-      out.push(inner);
+      // (the barrel in front of the disc, seen from inside, and its lip over the tyre's bead)
+      const barrel = new THREE.LatheGeometry([[ri * 1.05, w * 0.44], [ri * 0.98, w * 0.42], [ri * 0.95, -w * 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), seg);
+      barrel.rotateX(Math.PI / 2);
+      out.push(barrel);
       if (!low) for (let i = 0; i < 10; i++) {
         const a = i / 10 * Math.PI * 2, g = new THREE.CylinderGeometry(0.018, 0.018, 0.05, 6);
         g.rotateX(Math.PI / 2);

@@ -1,13 +1,11 @@
-# Blender LA Vehicle Models (`assets/models/la-vehicles/`)
+# The Los Angeles vehicles (CC0, own work)
 
-All `.glb` models in `assets/models/la-vehicles/` and their Blender generator scripts in `tools/blender/la-vehicles/` are original work created for Kelo-bot-1 and released under **CC0 1.0 Universal (Public Domain)**.
+One script a vehicle on the detail kit of `../vehicles/look.py`, with `carkit.py` for what cars share (one skin round the body, windows, wheels).
 
-## Coordinate & Material Convention
-- Built in **real-world metres** (`1.0 m` in GLB = `1.6` world units in-game via `LA_U`), facing `+X`, standing on `y = 0`.
-- Paintable body materials use canonical names (`CarPaint`, `BusPaint`, `BusStripe`, `TruckPaint`, `ServingGlow`) so `js/lamotors.js` binds each vehicle's real runtime paint + `hvGrime` weathering and night-lit serving window material dynamically.
-- Street sedans & pickups keep `js/lamotors.js` spinning/steering wheels (`laCarWheels`) and live brake/indicator lamps (`laCarLamps`).
+    apt-get install -y python3-numpy
+    blender -b --python tools/blender/la-vehicles/sedan.py        # sedan.glb and parked-sedan.glb
+    # coupe.py (the Kuber), crewcab.py (pickup.glb), bus.py, foodtruck.py, carrier.py, ebike.py, escooter.py
 
-## Regenerating
-```bash
-PYTHONDONTWRITEBYTECODE=1 blender -b --python tools/blender/la-vehicles/build_all.py
-```
+`DRAFT=1` in front: two seconds, no budget, never commit it. `js/lamotors.js` puts the parts on: `Body`, `Wheel` (its place on the axle here is only for
+the test that everything holds together), `Door` (the Kuber's, on its hinge), `Sig_L` and `Sig_R` (indicators), and binds the materials it paints or lights by name: CarPaint, BusPaint, BusStripe,
+TruckPaint, TruckCab, ServingGlow, HeadLamp, BrakeLamp, BusHead, BusSign, TruckHead, CarrierHead, ScooterHead, BikePaint, ScooterPaint.

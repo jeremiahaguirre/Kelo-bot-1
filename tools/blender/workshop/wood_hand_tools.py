@@ -39,6 +39,7 @@ for s, z in (('l', W / 2 - 0.0035), ('r', -W / 2)):
 plate('plane_frog', [(0.030, 0.007), (-0.002, 0.045), (-0.030, 0.045), (-0.040, 0.007)], -0.022, 0.022, iron, p)
 plate('plane_iron', [(0.063, 0.0), (0.0665, 0.003), (-0.050, 0.1195), (-0.0535, 0.116)], -0.0254, 0.0254, steel, p)
 plate('plane_cap', [(0.050, 0.020), (0.054, 0.024), (-0.028, 0.106), (-0.034, 0.100)], -0.022, 0.022, steel, p)
+tube('plane_screw', (-0.050, 0.048, 0), (-0.020, 0.030, 0), 0.0035, m=steel, parent=p, seg=8)   # (the wheel turns on it, out of the frog)
 tube('plane_wheel', (-0.050, 0.048, -0.010), (-0.050, 0.048, 0.010), 0.011, m=brass, parent=p, seg=14)
 # the tote: a handle leaning forward over a wide foot, its horn pointing back over the hand
 plate('plane_tote', [(-0.160, 0.007), (-0.075, 0.007), (-0.082, 0.022), (-0.100, 0.030), (-0.098, 0.070), (-0.088, 0.092), (-0.094, 0.104), (-0.118, 0.106),

@@ -159,4 +159,21 @@ describe('escooter: stand-up e-scooter & outdoor house charging dock', () => {
     ctx.scooterBacking = { sc, m: { position: { y: 0, set() {} } }, from: { x: 21.4, z: 5.15 }, k: { x: 20.8, z: 4.7 }, bx: 0, bz: 1, far: 2.6, got: 0 };
     for (const [z, at] of [[5.7, 6.15], [5.5, 6.15], [9, 7.75]]) { ctx.state.botPos.z = z; ctx.scooterBackFrame(); assert.ok(Math.abs(sc.z - at) < 1e-6, `${z}: ${sc.z}`); assert.equal(sc.x, 21.4); }
   });
+  it('one charging cable: its plug hangs on the post or sits in the scooter, and goes from the one to the other without a jump (BUG-246)', async () => {
+    const THREE = await import('three'), src = require('fs').readFileSync(require('path').join(__dirname, '../js/escooter.js'), 'utf8');
+    const ctx = { THREE, Math }; require('vm').createContext(ctx);
+    require('vm').runInContext(`var scooterDockGroup = new THREE.Group(); scooterDockGroup.userData = { postZ: -1, k: null, plug: new THREE.Object3D(), cable: new THREE.Mesh() };
+      ${src.slice(src.indexOf('function scooterPlugAt'), src.indexOf('// He kneels between the post'))}`, ctx);
+    let last = null;
+    for (let i = 0; i <= 40; i++) {
+      ctx.scooterCableAt(i / 40);
+      const u = ctx.scooterDockGroup.userData, p = u.plug.position.clone(), a = u.cable.geometry.attributes.position, n = a.count;
+      const end = new THREE.Vector3(); for (let k = n - 7; k < n; k++) end.add(new THREE.Vector3().fromBufferAttribute(a, k)); end.divideScalar(7);
+      assert.ok(end.distanceTo(p) < 0.09, `the cable ends at its plug (${end.distanceTo(p)})`);
+      for (let k = 0; k < n; k++) assert.ok(a.getY(k) > 0.05, 'nowhere in the pad');
+      if (last) assert.ok(last.distanceTo(p) < 0.08, 'no jump');
+      last = p;
+    }
+    assert.doesNotMatch(src, /cablePlugged|cableHooked/);
+  });
 });

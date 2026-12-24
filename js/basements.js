@@ -348,7 +348,8 @@ function updateIndoorTrip(t) {
       state.botRotY = trip.rotY;
       state.botAltitudeY = pos.y;
       keloGroup.position.set(pos.x, pos.y - trip.crouch, pos.z);
-      keloGroup.rotation.set(0, trip.rotY, 0);
+      if (trip.lean) keloGroup.rotation.order = 'YXZ';
+      keloGroup.rotation.set(trip.lean || 0, trip.rotY, 0);   // (lean: down on his front on a surfboard, js/lacoast.js)
       // How far below the ground floor he is (shown in the panel; never moves him by itself)
       const site = trip.site;
       const below = site ? site.group.position.y - pos.y : 0;
@@ -1098,7 +1099,7 @@ async function takeJob(site, job) {
 function asrsTransitModel(site, builder) {
       if (!builder) return null;
       const obj = builder();
-      if (typeof lifeSize === 'function') lifeSize(obj, 1.4);
+      if (typeof lifeSize === 'function') lifeSize(obj, obj.userData.realSize ? Infinity : 1.4);   // (as large as he holds it next: a 1.2 m auger came along the belt as 0.88 m)
       // (a long tool stands on the belt the way he carries it: he faces it from the belt's end, js/longtools.js)
       const stood = typeof keloLongUpright === 'function' && keloLongKind(obj) ? keloLongUpright(obj) : null;
       if (stood) obj.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, 0)).multiply(stood.q);

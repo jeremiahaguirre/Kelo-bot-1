@@ -1,0 +1,9 @@
+const path=require('path');const {serve}=require('../../../scripts/perf-lib.cjs');const {chromium}=require('playwright');
+(async()=>{const srv=await serve(path.resolve(process.argv[2])),base=`http://127.0.0.1:${srv.address().port}`,b=await chromium.launch(),p=await(await b.newContext({viewport:{width:320,height:240}})).newPage();
+await p.route('**/*',q=>(!q.request().url().startsWith(base)?q.fulfill({status:404,body:''}):q.continue()));
+await p.addInitScript(()=>{Error.stackTraceLimit=25;try{localStorage.setItem('kelo-graphics','high')}catch(e){}
+ const G=WebGL2RenderingContext.prototype,L=window.__L=[];const lk=G.linkProgram;G.linkProgram=function(x){const e={i:L.length,at:performance.now(),by:new Error().stack.split('\n').slice(2,16).map(q=>q.trim().split(' ')[1]).join('<')};x.__e=e;L.push(e);return lk.call(this,x)};
+ const gp=G.getProgramParameter;G.getProgramParameter=function(x,k){const a=performance.now(),r=gp.call(this,x,k),d=performance.now()-a;if(x.__e){if(d>20)(x.__e.force=x.__e.force||[]).push([Math.round(d),k,Math.round(a),new Error().stack.split('\n').slice(2,18).map(q=>q.trim().split(' ')[1]).join('<')]);x.__e.wait=(x.__e.wait||0)+d;if(k===35718&&!x.__e.used){x.__e.used=performance.now()}}return r}});
+await p.goto(base+'/index.html',{waitUntil:'commit'});
+const r=await p.evaluate(()=>new Promise(ok=>{const look=()=>{try{if(shaderWarmFirst.t0&&!shaderWarmFirst.hold){const L=__L,P=renderer.info.programs;return ok({t:performance.now(),links:L.length,used:L.filter(e=>e.used).length,wait:Math.round(L.reduce((a,e)=>a+(e.wait||0),0)),top:L.filter(e=>e.wait>20).map(e=>[Math.round(e.at),Math.round(e.used||0),Math.round(e.wait),e.i,e.by,e.force]),progs:P.map(q=>[q.name,q.cacheKey.length,q.cacheKey.slice(-160)])})}}catch(e){}setTimeout(look,10)};look()}));
+require('fs').writeFileSync(process.argv[3],JSON.stringify(r));console.log(r.t|0,'links',r.links,'used',r.used,'wait',r.wait,'progs',r.progs.length,);await b.close();srv.close()})();

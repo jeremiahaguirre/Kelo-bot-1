@@ -92,7 +92,7 @@ const WORKSHOP_SUPPLIES = {
 // What each kind of thing is for (js/itemuse.js): the most specific rules go first
 if (typeof ITEM_KINDS !== 'undefined') {
   const rules = [
-    { kind: 'made part', label: 'a part he made in his Workshop, for builds and repairs', re: /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b/i, uses: ['build', 'fix', 'display'], per: 1, unit: 'build' },
+    { kind: 'made part', label: 'a part he made in his Workshop, for builds and repairs', re: /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|gantry|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b/i, uses: ['build', 'fix', 'display'], per: 1, unit: 'build' },
     { kind: 'homemade gadget', label: 'a gadget he built in his Workshop', re: /homemade (weather station|FM radio|radio|robot-friend controller|game console)/i, uses: ['gadget', 'listen', 'play', 'measure'] }
   ];
   Object.entries(WORKSHOP_SUPPLIES).forEach(([key, s]) => {
@@ -193,7 +193,7 @@ const WS_CYCLES = {
   // Haas VS-1/VS-3: a small aluminium part, facing plus profile and pockets, a cycle of about 30 min
   haasvs1: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
   haasvs3: { step: /^Cutting with flood coolant/, hours: 0.5, alone: true, collect: 'Opening the doors, blowing the chips off' },
-  // Waldrich Coburg Taurus: roughing and finishing a big casting, about 6 h
+  // GM-2-5AX gantry mill: roughing and finishing a big casting, about 6 h
   // (JOB_TIMES taurus: 30 game min, unattended; Jeremiah's short times, 2026-12-21)
   taurus: { step: /^Milling /, hours: 0.5, alone: true, collect: 'Stopping the gantry and checking the part' },
   // LPKF ProtoMat: milling the traces of a small two-layer board, about 45 min
@@ -787,7 +787,7 @@ function supplyOwned(key) {
     }
 
 // Things he made himself ("An SLA-printed resin miniature") are never mistaken for supplies
-const MADE_THING_RE = /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b|\bhomemade\b|3-?D-printed|\bgarage-fabricated\b|\bwelded (steel|aluminium|stainless)\b|\bcast concrete\b/i;
+const MADE_THING_RE = /\b(FDM|SLA|DLP|MSLA|SLS|DMLS|MJF|PolyJet|binder-jetted|DED|EBM|LOM)-(printed|built)\b|\b(Haas|Taurus|gantry|Avid|AltMill|ShopSaber|Laguna|PCB|plasma|wire-EDM)-(machined|routed|milled|cut)\b|\bhomemade\b|3-?D-printed|\bgarage-fabricated\b|\bwelded (steel|aluminium|stainless)\b|\bcast concrete\b/i;
 function isMadeThing(name) {
       return MADE_THING_RE.test(String(name || ''));
     }
@@ -810,7 +810,7 @@ function wsExtraNeeds(def, job = {}) {
       if (k === 'laser') extra.push('opticalLens');
       if (k === 'waterjet' && /lens|optic/i.test(make)) extra.push('opticalLens');
       if ((k === 'fdm' || k === 'haasvs1' || k === 'haasvs3' || k === 'avid4896' || k === 'shopsaber') && /carbon|drone|quadcopter/i.test(make)) extra.push('carbonSheet');
-      if (k === 'bandsaw') extra.push('bandsawBlade');
+      if (k === 'bandsaw' || k === 'ded') extra.push('bandsawBlade');   // (the robot's part is sawn off its base plate)
       if (k === 'garage') extra.push('jackStands');
       return extra;
     }
@@ -1017,6 +1017,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
       let reached = !again;   // (gone on with, and he couldn't get there: the record stays)
       workshopJobRunning = { key, at: Date.now(), title: plan.title || '', product: plan.product || '' };
       state.isPracticing = true;
+      let home = null;   // (what he made, still in his hands when the job is booked)
       try {
         // First the supplies: off the Storehouse shelves and into his hands (they come with him)
         // (gone on with after a reload: not again what a stop has used up already)
@@ -1062,7 +1063,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
         let stops = (again ? wsStopsFrom(plan, again.at, key) : plan.stops || []).map((st, i) => (i === 0 && sup.fetched.length ? { ...st, act: async ctx => { await wsSetDownLow(ctx, sup.fetched, st); return st.act(ctx); } } : st));
         // A heavy part made upstairs: at the end of the last stop he puts it on the pallet at the machine's P/D
         const heavyPD = plan.product && wsHeavyMade(def, job) ? wsHeavyPD(key) : null;
-        stops = wsPalletAtEnd(stops, heavyPD, plan.product);
+        stops = placeTakeAlong(wsPalletAtEnd(stops, heavyPD, plan.product), plan.product, Boolean(heavyPD) || placeStays(plan.product));   // (js/realplaces.js)
         // (every step of it done before the reload: only driven out, or only booked)
         const over = !again ? '' : (plan.over && plan.over()) || (!plan.visit && !stops.length ? 'book' : '');
         if (over === 'drive') stops = [{ key, floor: 1, origIdx: (plan.stops || []).length - 1, act: async () => true }];
@@ -1101,6 +1102,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
         if (w.log.length > 30) w.log.length = 30;
         const t0 = Date.now();
         if (ok && plan.finish) { if (again) wsFinishAs(plan, again.product); else plan.finish(); }
+        if (ok && !heavyPD) home = wsMadeSince(t0, plan.product);
         // (a heavy part made upstairs: down by the forklift to the hangar, under the name it was made as)
         if (ok && heavyPD) await wsBringHeavyDown(key, def, job, wsMadeSince(t0, plan.product));
         else if (!ok && plan.failed) plan.failed();
@@ -1114,6 +1116,7 @@ async function runMachineJob(key, job = {}, originLabel = 'In the Workshop', aga
         // (a plan's own clean-up: what a job stopped part way left in his hands is set down, js/garage.js)
         await cleanup();
         state.isPracticing = false;
+        if (home) await placeProductHome(plan.product, home);
       }
     }
 
@@ -1248,7 +1251,7 @@ async function machineStep(ctx, title, ms, anim = null, speech = null) {
           }
           window.__wsHeld = null;
         }
-        if (isCycle) await wsCycleStep(ctx, cyc, title, wrappedAnim);
+        if (isCycle) await wsCycleStep(ctx, cyc, title, Object.assign(wrappedAnim, { byClock: Boolean(anim && anim.byClock) }));
         else if (anim || liveWp) await ctx.animate(ms, wrappedAnim);
         else await ctx.wait(ms);
       } finally {
@@ -1312,7 +1315,8 @@ async function wsCycleStep(ctx, cyc, title, anim) {
         ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
         const t0 = performance.now(), ran = keloClock();
         while (performance.now() - t0 < 2500) {
-          try { anim(0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
+          // (byClock: as far as it really is, so it goes on from there when he leaves, BUG-320)
+          try { anim(anim.byClock ? Math.min(1, (Date.now() - rec.startAt) / rec.durMs) : 0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
           await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
         }
         run.leave = true;
@@ -1370,6 +1374,7 @@ async function wsCollectCycle(rec) {
       workshopJobRunning = { key: rec.key, at: Date.now(), title: plan.title || '', product: rec.product || plan.product || '' };
       state.isPracticing = true;
       wsCycleLive.add(rec.id);
+      let home = null;
       wsCycleRun = { key: rec.key, job: rec.job, plan, rec, leave: false, ledger: rec, paid: JSON.parse(JSON.stringify(rec.used || {})), slot: 'collect' };
       try {
         state.currentLocKey = 'workshop';
@@ -1410,7 +1415,7 @@ async function wsCollectCycle(rec) {
         const heavyPD = product && wsHeavyMade(def, rec.job || {}) ? wsHeavyPD(rec.key) : null;
         // (his own work at it done, and a later stop begun before the reload: on from that one)
         const later = !rec.alone && rec.done && rec.at > (rec.stopIdx || 0) ? wsStopsFrom(plan, rec.at, rec.key) : null;
-        const stops = wsPalletAtEnd(later || [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product);
+        const stops = placeTakeAlong(wsPalletAtEnd(later || [collect, ...(plan.stops || []).map((st, i) => ({ ...st, origIdx: i })).slice((rec.stopIdx || 0) + 1)], heavyPD, product), product, Boolean(heavyPD) || placeStays(product));   // (js/realplaces.js)
         // (every step of it done before a reload: only driven out, or only booked)
         const over = (plan.over && plan.over()) || (later && !later.length ? 'book' : '');
         if (over) stops.splice(0, stops.length, { key: rec.key, floor: rec.floor || 1, origIdx: (plan.stops || []).length - 1, act: async () => true });
@@ -1437,6 +1442,7 @@ async function wsCollectCycle(rec) {
         const t0 = Date.now();
         if (ok) wsFinishAs(plan, rec.product);
         else { if (plan.failed) plan.failed(); if (!wsQueueSettle(rec.job, false)) wsQueueAgain(rec); }
+        if (ok && !heavyPD) home = wsMadeSince(t0, product);
         if (ok) wsQueueSettle(rec.job, true);
         if (ok && heavyPD) await wsBringHeavyDown(rec.key, def, rec.job || {}, wsMadeSince(t0, product));
         savePersistentBrainState();
@@ -1449,6 +1455,7 @@ async function wsCollectCycle(rec) {
         // (the plan's own clean-up, as at the end of a job's first visit: once per visit)
         if (plan.cleanup) { try { await plan.cleanup(); } catch (e) { console.warn('job clean-up', e); } }
         state.isPracticing = false;
+        if (home) await placeProductHome(rec.product || plan.product, home);
       }
     }
 
@@ -1472,12 +1479,26 @@ function wsQueueAgain(rec) {
       return true;
     }
 
+// A save from before BUG-238 may hold two cycles of one job: the one he had collected and the one he started after it. The
+// first goes. (Of two jobs alike the one that is done first is always collected first, so a done one before a later step of
+// the same job is that job's own.)
+function wsCyclesTidy(w) {
+      const list = w.cycles.filter(c => c && c.id), job = c => JSON.stringify({ ...(c.job || {}), product: 0 });   // (its plan, made again after a reload, may name the product anew)
+      const gone = list.filter((a, i) => a.alone && !wsCycleLive.has(a.id) && wsCycleLeft(a) <= 0 && list.slice(i + 1).some(b => b.key === a.key && (b.stopIdx || 0) > (a.stopIdx || 0)
+        && b.startAt >= a.startAt + a.durMs && job(a) === job(b)));
+      if (!gone.length) return 0;
+      w.cycles = w.cycles.filter(c => !gone.includes(c));
+      savePersistentBrainState();
+      return gone.length;
+    }
+
 // Every few seconds: a cycle that is done, or a hands-on job left half done (a reload), gets him back
 // (not while his hands are full: it waits, queued, until they are free)
 function wsCycleTick() {
       const w = state.workshop, cut = wsGoingWaits();
       if (cut && Date.now() >= wsGoingNextAt && typeof doWhenFree === 'function' && wsHandsFree()) { doWhenFree(() => wsGoOn(cut), { key: 'ws-go-on:' + cut.id }); return; }
       if (!w || !Array.isArray(w.cycles) || !w.cycles.length) return;
+      wsCyclesTidy(w);
       const rec = w.cycles.find(c => !wsCycleLive.has(c.id) && !c.collecting && (c.alone ? wsCycleLeft(c) <= 0 : true));
       if (!rec || typeof doWhenFree !== 'function' || !wsHandsFree()) return;
       doWhenFree(() => wsCollectCycle(rec), { key: 'ws-collect:' + rec.id });

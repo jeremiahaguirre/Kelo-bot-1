@@ -1091,7 +1091,7 @@ async function laSnack(W) {
         await laWalkLocal([{ x: st.x, z: st.z + 2.8 }]);
         return;
       }
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), 0, { from: new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z) });
+      await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.2, st.z - 1.2 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
       await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 1.45, z: tb.z + 0.85 }]);
@@ -1123,7 +1123,7 @@ async function laPierPretzels(W) {
       await laWait(1200);
       const paid = walletCanAfford(4) && walletSpend(4, 'Salted pretzel (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'A free sample bite of warm pretzel—thank you!';
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+      await laTake(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
       await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
       laFacePier(0);
       await laWait(1800);
@@ -1147,7 +1147,7 @@ async function laPierLemonade(W) {
       await laWait(1100);
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
-      if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+      await laTake(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
       await laWait(1800);
       if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
       state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12));
@@ -1170,7 +1170,7 @@ async function laPierTackle(W) {
       if (typeof laJobFill === 'function') await laJobFill('la.shop.tackle', t0, async k => { state.speechBubble = ['Look at this reel.', 'Squid jigs…', 'Pier rods.'][k % 3]; await laWait(4000 + Math.random() * 4000); });
       if (walletCanAfford(6) && walletSpend(6, 'Brass pier lure souvenir (Tackle & Bait)', 'la-shop')) {
         laTillSound();
-        if (typeof setCarriedObject === 'function') setCarriedObject(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), 0, { from: laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2) });
+        await laTake(laItemModel({ name: 'Pier lure souvenir', model: 'Souvenir', color: 0x38bdf8 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
         state.speechBubble = 'Got a shiny brass pier lure for my collection!';
         await laWait(2000);
         if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
@@ -1343,7 +1343,7 @@ async function laEatIceCream(W) {
       // (the thing itself at its real size: a strawberry cone, a paper cup of mint chip, a root beer float in its mug)
       const treat = laItemModel(it);
       const win = P(-3.6, 0.3, 1.1);
-      if (typeof setCarriedObject === 'function') setCarriedObject(treat, 0, { from: new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z) });
+      await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
       const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
@@ -1363,6 +1363,26 @@ async function laEatIceCream(W) {
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);
     }
 
+// What stands on Coastal Beach Gear's shelves (js/lahollywood.js laGarmentStock slots, in the shop's frame): each kind on its own
+// shelf of a bay, side by side at its real size, faces to the aisle
+const LA_BEACH_SHELF = { x: 4.0, y: [0.32, 1.12, 1.92], z0: -8.0, bay: 3.0, tub: { x: 4.0, z: -6.6, w: 0.95, h: 0.75 } };
+function laBeachGoods() {
+      const S = LA_BEACH_SHELF, out = [];
+      // [kind, id, side, bay, shelf, how far apart, turned to face +x, colours, up (its lowest point under its origin)]
+      const row = (kind, id, sd, bay, r, gap, ry, cols, up = 0) => { const n = Math.floor((S.bay - 0.1) / gap); [-1, 1].forEach(face => { for (let i = 0; i < n; i++) out.push({ kind, id, color: cols[i % cols.length], x: sd * S.x + face * 0.5, y: S.y[r] + up, z: S.z0 - bay * S.bay - S.bay / 2 + (i - (n - 1) / 2) * gap, ry: ry + (face < 0 ? Math.PI : 0), rack: 'shelf' }); }); };
+      const W = [0xffffff], caps = [0x1e3a5f];
+      row('ball', 'cb-ball', -1, 0, 0, 0.7, 0, W); row('ball', 'cb-ball', -1, 0, 1, 0.7, 0, W); row('bucket', 'cb-bucket', -1, 0, 2, 0.46, 0, W);
+      row('ball', 'cb-ball', -1, 1, 0, 0.7, 0, W); row('bucket', 'cb-bucket', -1, 1, 1, 0.46, 0, W); row('shades', 'cb-shades', -1, 1, 2, 0.4, Math.PI / 2, [0x60a5fa]);
+      row('bucket', 'cb-bucket', -1, 2, 0, 0.46, 0, W); row('visor', 'cb-visor', -1, 2, 1, 0.42, 0, W); row('cap', 'cb-cap', -1, 2, 2, 0.42, 0, caps, 0.024 * LA_U);
+      for (let b = 1; b < 3; b++) { row('cooler', 'cb-cooler', 1, b, 0, 0.9, Math.PI / 2, W); row('cooler', 'cb-cooler', 1, b, 1, 0.9, Math.PI / 2, W); }
+      row('bucket', 'cb-bucket', 1, 1, 2, 0.46, 0, W); row('visor', 'cb-visor', 1, 2, 2, 0.42, 0, W);
+      // towels lie along the shelf, three deep and two on those
+      [-1, 1].forEach(face => [0, 1].forEach(r => { for (let c = 0; c < 2; c++) for (let k = 0; k < 5; k++) { const up = k > 2 ? 1 : 0; out.push({ kind: 'towel', id: 'cb-towel', color: 0xffffff, x: S.x + face * (0.24 + (up ? k - 2.5 : k) * 0.256), y: S.y[r] + up * 0.222, z: S.z0 - 0.8 - c * 1.35, ry: Math.PI / 2, rack: 'shelf' }); } }));
+      row('ball', 'cb-ball', 1, 0, 2, 0.7, 0, W);
+      for (let i = 0; i < 9; i++) out.push({ kind: 'umbrella', id: 'cb-umbrella', color: 0xffffff, x: S.tub.x + (i % 3 - 1) * 0.27 - 0.03, y: 0.06, z: S.tub.z + (Math.floor(i / 3) - 1) * 0.27, ry: 0, rack: 'tub' });
+      return out;
+    }
+
 // Coastal Beach Gear & Souvenirs: sandy stucco, a blue sign board, a big open canopy front with racks
 function laBeachGear(W, fx, z, Wd, D) {
       const M = laMaterials(), H = 9.0;
@@ -1373,66 +1393,47 @@ function laBeachGear(W, fx, z, Wd, D) {
       const sign = laPolSignNight(W, 'COASTAL BEACH GEAR', 11.0, 1.2, { bg: '#bae6fd', fg: '#0c4a6e', on: 1.3, day: 0.1, family: 'Arial Black, Arial, sans-serif' }); sign.position.set(0, 7.5, 0.08); f.add(sign);
       const sub = laSignPlane('& SOUVENIRS', 4.8, 0.7, { bg: '#bae6fd', fg: '#0c4a6e' }); sub.position.set(0, 6.5, 0.08); f.add(sub);
       laBox(f, Wd - 1.5, 0.25, 2.6, M.white, 0, 5.9, 1.3);
-      // racks and bins out front
-      // (real goods, js/lahollywood.js laGarmentStock: there were spheres, slabs and cylinders in their places, BUG-359)
-      const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6], U = LA_U, out = [], blue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 });
-      const put = (list, kind, id, x, y, z, ry = 0, rz = 0, color = 0xffffff) => list.push({ kind, id, x, y, z, ry, rz, color, rack: 'show' });
-      // two bins of beach balls: four on the bottom, one on top of them
-      [-6.8, 6.8].forEach(x => {
-        laBox(f, 2.4, 0.12, 1.6, blue, x, 0.3, 2.0); [-1, 1].forEach(s => { laBox(f, 2.4, 0.95, 0.06, blue, x, 0.48, 2.0 + s * 0.8); laBox(f, 0.06, 0.95, 1.6, blue, x + s * 1.2, 0.48, 2.0); });
-        [[-0.75, -0.36], [0, -0.36], [0.75, -0.36], [-0.75, 0.36], [0, 0.36], [0.75, 0.36]].forEach(([dx, dz], i) => put(out, 'ball', 'cb-ball-show', x + dx, 0.36 + 0.01, 2.0 + dz, i * 1.3));
-        [[-0.375, 0], [0.375, 0]].forEach(([dx, dz], i) => put(out, 'ball', 'cb-ball-show', x + dx, 0.36 + 0.42, 2.0 + dz, 0.7 + i));
-      });
-      // (A-106) the outdoor display under the canopy: tees and bags hanging along its edge, a towel rack,
-      // boogie boards in a rack, a beach umbrella, sand toys in a bin
-      const cm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
-      laClothesRun(f, -8.4, 2.3, 8.4, 2.3, 5.6, cm);
-      [-3.6, -2.2, -0.8].forEach((x, i) => { laBox(f, 0.5, 0.6, 0.18, cm[(i + 2) % 5], x, 4.6, 2.35, { shadow: false }); laBox(f, 0.04, 0.4, 0.04, M.steel, x, 5.2, 2.35, { shadow: false }); });
-      // rolled towels on three open shelves
-      [-4.2, -1.4].forEach(x => laBox(f, 0.08, 2.2, 1.3, M.steel, x, 1.1, 1.9));
-      [0.3, 1.0, 1.7].forEach((y, r) => { laBox(f, 2.8, 0.06, 1.3, M.steel, -2.8, y, 1.9); for (let i = r ? 0 : 2; i < (r ? 8 : 6); i++) put(out, 'towel', 'cb-towel-show', -3.9 + i * 0.315, y + 0.03, 1.9); });
-      // boogie boards on their tails between the bars of a rack
-      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9); [1.45, 2.35].forEach(z => laBox(f, 2.6, 0.05, 0.05, M.steel, 2.6, 0.8, z)); [1.32, 3.88].forEach(x => [1.45, 2.35].forEach(z => laBox(f, 0.05, 0.8, 0.05, M.steel, x, 0.4, z)));
-      for (let i = 0; i < 6; i++) put(out, 'boogie', 'cb-boogie-show', 1.65 + i * 0.38, 0.2 + 0.525 * U, 1.9, 0, Math.PI / 2, cols[(i + 1) % 5]);
-      put(out, 'umbrella', 'cb-umbrella-show', 9.6, 0, 2.8);
-      // sand buckets on a low table
-      laBox(f, 1.3, 0.7, 0.9, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }), 4.9, 0.35, 2.2);
-      for (let i = 0; i < 6; i++) put(out, 'bucket', 'cb-bucket-show', 4.5 + (i % 3) * 0.4, 0.7, 2.0 + Math.floor(i / 3) * 0.4, i);
-      laGarmentStock(f, out);
+      // out front, under the canopy, all real goods (laGarmentStock, models in tools/blender/items/models/): balls and sand
+      // buckets in bins, tees along the canopy's edge, rolled towels on a stand, bodyboards in a rack, an umbrella put up
+      const U = LA_U, blue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 });
+      const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6], out = [];
+      const bin = (x, z, w, d, h, bed, m) => { laBox(f, w, bed, d, m, x, bed / 2, z); [-1, 1].forEach(e => { laBox(f, w, h, 0.05, m, x, h / 2, z + e * (d / 2 - 0.025)); laBox(f, 0.05, h, d, m, x + e * (w / 2 - 0.025), h / 2, z); }); };
+      [-6.8, 6.8].forEach(x => { bin(x, 2.0, 2.4, 1.5, 1.05, 0.7, blue); for (let i = 0; i < 6; i++) out.push({ kind: 'ball', id: 'cb-show', color: 0xffffff, x: x - 0.76 + (i % 3) * 0.76, y: 0.71, z: 1.64 + Math.floor(i / 3) * 0.7, ry: i * 1.3, rack: 'bin' }); });
+      laBox(f, 16.8, 0.04, 0.04, M.steel, 0, 5.4, 2.3); [-8.3, -2.8, 2.8, 8.3].forEach(x => laBox(f, 0.03, 0.4, 0.03, M.steel, x, 5.6, 2.3, { shadow: false }));
+      for (let i = 0; i < 15; i++) out.push({ kind: 'tee', id: 'cb-show', color: cols[i % 5], x: -7.7 + i * 1.1, y: 5.42, z: 2.3, ry: 0, rack: 'canopy' });
+      laBox(f, 2.8, 0.7, 0.9, wood, -2.8, 0.35, 1.8);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) for (let k = 0; k < 3 - r; k++) out.push({ kind: 'towel', id: 'cb-show', color: 0xffffff, x: -3.45 + c * 1.3, y: 0.7 + r * 0.222, z: 1.544 + (k + r / 2) * 0.256, ry: 0, rack: 'stand' });
+      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9);
+      for (let i = 0; i < 6; i++) out.push({ kind: 'boogie', id: 'cb-show', color: cols[(i + 1) % 5], x: 1.6 + i * 0.4, y: 0.2 + 0.525 * U, z: 1.9, ry: 0, rz: Math.PI / 2, rack: 'rack' });
+      laCyl(f, 0.36, 0.42, 0.24, M.concrete, 9.6, 0.27, 2.8, 16); out.push({ kind: 'umbrellaUp', id: 'cb-show', color: 0xffffff, x: 9.6, y: 0.2, z: 2.8, ry: 0.3, rack: 'ground' });
+      bin(4.9, 2.2, 1.2, 0.9, 0.6, 0.45, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }));
+      for (let i = 0; i < 6; i++) out.push({ kind: 'bucket', id: 'cb-show', color: 0xffffff, x: 4.52 + (i % 3) * 0.38, y: 0.46, z: 2.0 + Math.floor(i / 3) * 0.4, ry: i, rack: 'bin' });
+      const rackStock = laGarmentStock(f, out);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       const inner = laInteriorGroup(g, sh.F);
-      // two islands of open shelves, back to back, what each browse spot looks at within its reach (z -11 to the left, -15 to the right)
-      const slots = [], G = { y: [0.3, 0.95, 1.6], z0: -17.1, z1: -7.9 };
-      [-4.0, 4.0].forEach(x => {
-        laBox(inner, 0.08, 2.4, 9.5, wood, x, 1.2, -12.5); [-1, 1].forEach(e => laBox(inner, 1.6, 2.4, 0.08, wood, x, 1.2, -12.5 + e * 4.75));
-        G.y.forEach(y => laBox(inner, 1.6, 0.06, 9.5, wood, x, y, -12.5));
+      // two gondolas either side of the aisle: a base and two shelves (0.2, 0.7 and 1.2 m) on each face, 0.55 m deep, a lip along each
+      const goods = laBeachGoods(), SH = LA_BEACH_SHELF;
+      [-1, 1].forEach(sd => {
+        laBox(inner, 0.08, 2.7, 9.4, wood, sd * SH.x, 1.35, -12.5);
+        [-1, 1].forEach(e => laBox(inner, 1.9, 2.2, 0.06, wood, sd * SH.x, 1.1, -12.5 + e * 4.7));
+        SH.y.forEach((y, r) => { laBox(inner, 1.88, r ? 0.05 : y, 9.34, M.white, sd * SH.x, r ? y - 0.025 : y / 2, -12.5, { shadow: !r }); [-1, 1].forEach(e => laBox(inner, 0.03, 0.12, 9.34, M.steel, sd * SH.x + e * 0.94, y + 0.04, -12.5, { shadow: false })); });
       });
-      const row = (kind, id, side, face, lv, from, n, step, ry, color) => { for (let i = 0; i < n; i++) put(slots, kind, id, side * 4.0 + face * 0.42, G.y[lv] + 0.03, from - i * step, ry, 0, Array.isArray(color) ? color[i % color.length] : color); };
-      // left, toward the aisle: balls below, buckets, then caps and sunglasses at his hand; the same goods round the back
-      for (const face of [1, -1]) {
-        row('ball', 'cb-ball', -1, face, 0, -8.4, 12, 0.74, 0.6); row('bucket', 'cb-bucket', -1, face, 1, -8.3, 18, 0.5, face > 0 ? 0 : Math.PI);
-        row('cap', 'cb-cap', -1, face, 2, -11.3, 10, 0.55, face > 0 ? 0 : Math.PI, 0x1e3a5f);
-        // right: coolers below, rolled towels, visors at the top
-        row('cooler', 'cb-cooler', 1, face, 0, -8.5, 10, 0.88, face > 0 ? Math.PI / 2 : -Math.PI / 2); row('towel', 'cb-towel', 1, face, 1, -8.2, face < 0 ? 27 : 14, face < 0 ? 0.33 : 0.66, Math.PI / 2); row('visor', 'cb-visor', 1, face, 2, -8.3, 19, 0.47, face > 0 ? 0 : Math.PI);
-      }
-      row('shades', 'cb-shades', -1, 1, 2, -9.9, 4, 0.34, Math.PI / 2);   // (few of them: they are the finest of the models)
-      put(slots, 'umbrella', 'cb-umbrella-show', 8.2, 0, -8.0);
-      // rolled umbrellas standing in a bin at the end of the aisle
-      laBox(inner, 0.8, 0.06, 0.8, wood, -1.35, 0.05, -18.3); [-1, 1].forEach(e => { laBox(inner, 0.8, 0.9, 0.05, wood, -1.35, 0.45, -18.3 + e * 0.4); laBox(inner, 0.05, 0.9, 0.8, wood, -1.35 + e * 0.4, 0.45, -18.3); });
-      [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2], [0, 0]].forEach(([dx, dz], i) => put(slots, 'furled', 'cb-umbrella', -1.35 + dx, 0.08, -18.3 + dz, i * 0.9));
-      const stock = laGarmentStock(inner, slots);
-      laClothesRun(inner, -Wd / 2 + 1.0, -5.5, -Wd / 2 + 1.0, -18.5, 2.48, cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
-      laCounter(inner, 5.5, -20.5, 5.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
+      // the umbrellas stand rolled up in a tub at the end of the right-hand one
+      const T = SH.tub; laBox(inner, T.w, 0.06, T.w, blue, T.x, 0.03, T.z); [-1, 1].forEach(e => { laBox(inner, T.w, T.h, 0.05, blue, T.x, T.h / 2, T.z + e * (T.w / 2 - 0.025)); laBox(inner, 0.05, T.h, T.w, blue, T.x + e * (T.w / 2 - 0.025), T.h / 2, T.z); });
+      // shop tees on a rail along the left wall, on show
+      laBox(inner, 0.05, 0.05, 13.0, M.steel, -Wd / 2 + 1.1, 1.35 * U, -12.0);
+      [-1, 1].forEach(e => laBox(inner, 0.6, 0.05, 0.05, M.steel, -Wd / 2 + 0.8, 1.35 * U, -12.0 + e * 6.45));
+      for (let k = 0; k < 34; k++) goods.push({ kind: 'tee', id: 'cb-show', color: cols[Math.floor(k / 5) % 5], x: -Wd / 2 + 1.1, y: 1.35 * U + 0.04, z: -18.2 + k * 0.375, ry: 0, rack: 'tees' });
+      const stock = laGarmentStock(inner, goods);
+      laCounter(inner, 5.5, -20.5, 5.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white).position.y = 0;   // (inner stands on the shop's floor already)
       laBox(inner, Wd - 1.5, 4.5, 0.2, sand, 0, 2.25, -23.2);
       laMergeStatic(g);
-      return { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', g, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, counter: { x: 5.5, z: -18.6, faceY: Math.PI },
-        browse: [
-          { x: -2.45, z: -11.0, faceY: -Math.PI / 2, via: [{ x: 0, z: -11.0 }], reach: { x: -3.3, y: 1.4, z: -11.0 }, items: ['cb-ball', 'cb-bucket', 'cb-shades', 'cb-cap'] },
-          { x: 2.45, z: -15.0, faceY: Math.PI / 2, via: [{ x: 0, z: -15.0 }], reach: { x: 3.3, y: 1.4, z: -15.0 }, items: ['cb-towel', 'cb-cooler', 'cb-visor'] },
-          { x: -0.1, z: -18.3, faceY: -Math.PI / 2, via: [{ x: 0, z: -18.3 }], reach: { x: -1.0, y: 1.6, z: -18.3 }, items: ['cb-umbrella'] }
-        ],
-        stock,
+      // (he stands before the shelf a thing is on, and takes it from there)
+      const at = (id, sd, z) => { const g0 = goods.filter(q => q.id === id && Math.sign(q.x) === sd).sort((p, q) => Math.abs(p.x) - Math.abs(q.x) || Math.abs(p.z - z) - Math.abs(q.z - z) || q.y - p.y)[0]; return { x: sd * 2.15, z: g0.z, faceY: sd * Math.PI / 2, reach: { x: g0.x, y: LA_CURB + 0.05 + g0.y + 0.15, z: g0.z }, items: [id] }; };
+      return { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', g, stock, rackStock, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, counter: { x: 5.5, z: -18.6, faceY: Math.PI },
+        browse: [at('cb-ball', -1, -9.4), at('cb-bucket', -1, -12.5), at('cb-shades', -1, -12.5), at('cb-cap', -1, -15.6), at('cb-visor', -1, -15.6), at('cb-towel', 1, -9.4), at('cb-cooler', 1, -12.5),
+          { x: T.x - 1.5, z: T.z, faceY: Math.PI / 2, reach: { x: T.x, y: LA_CURB + 1.3, z: T.z }, items: ['cb-umbrella'] }],
         catalog: [
           { id: 'cb-umbrella', name: 'Striped beach umbrella', price: 35, kind: 'thing', model: 'Beach umbrella' },
           { id: 'cb-towel', name: 'Big beach towel', price: 18, kind: 'thing', model: 'Towel' },
@@ -1440,7 +1441,7 @@ function laBeachGear(W, fx, z, Wd, D) {
           { id: 'cb-bucket', name: 'Sand bucket and spade', price: 9, kind: 'toy', model: 'Bucket' },
           { id: 'cb-shades', name: 'Mirrored sunglasses', price: 15, kind: 'wear', category: 'clothing', wear: { slot: 'eyes', kind: 'sunglasses', color: 0x60a5fa, metal: 1 }, model: 'Sunglasses' },
           { id: 'cb-cap', name: "Pier captain's cap", price: 22, kind: 'wear', category: 'clothing', wear: { slot: 'head', kind: 'cap', color: 0x1e3a5f }, model: 'Baseball cap' },
-          { id: 'cb-visor', name: 'Boardwalk sun visor', price: 16, kind: 'wear', category: 'clothing', wear: { slot: 'eyes', kind: 'visor', color: 0x38bdf8 }, model: 'Sunglasses' },
+          { id: 'cb-visor', name: 'Boardwalk sun visor', price: 16, kind: 'wear', category: 'clothing', wear: { slot: 'head', kind: 'sunvisor', color: 0x1a80bf }, model: 'Sun visor' },
           { id: 'cb-cooler', name: 'Little cooler', price: 40, kind: 'thing', model: 'Cooler' }
         ] };
     }
@@ -1473,7 +1474,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       // the helmet shelf (0.9 m) in the back left corner, helmets facing the aisle
       const shelfTop = FL + 0.9 * U;
       laBox(inner, 0.7, 0.9 * U, 3.2, new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.8 }), wallX + 0.3, FL + 0.45 * U, -15.6);
-      for (let i = 0; i < 4; i++) slots.push({ kind: 'helmet', id: 'sb-helmet', color: [0x2563eb, 0xf43f5e, 0x10b981, 0xfacc15][i], x: wallX + 0.3, y: shelfTop, z: -14.4 - i * 0.8, ry: 0, rack: 'shelf' });
+      for (let i = 0; i < 4; i++) slots.push({ kind: 'helmet', id: 'sb-helmet', color: [0x2563eb, 0xf43f5e, 0x10b981, 0xfacc15][i], x: wallX + 0.42, y: shelfTop, z: -14.4 - i * 0.8, ry: 0, rack: 'shelf' });
       const stock = laGarmentStock(inner, slots);
       laBox(inner, 6.5, 1.1, 1.4, M.steel, 0, 0.55, -20.5);
       laBox(inner, Wd - 1.5, 4.5, 0.2, grey, 0, 2.25, -23.2);
@@ -1481,7 +1482,7 @@ function laBeachBikes(W, fx, z, Wd, D) {
       return { id: 'bikeRental', name: 'Surfside Bike & Skate Rental', g, stock, rackStock, door: { x: 4.5, z: 1.0 }, entryIn: { x: 4.5, z: -3.2 }, counter: { x: 4.5, z: -14.8, faceY: Math.PI },
         browse: [
           { x: -8.6, z: -9.5, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: face + 0.2, y: FL + 0.75 * U, z: -9.5 }, items: ['sb-skate'] },
-          { x: -8.4, z: -15.4, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: wallX + 0.3, y: shelfTop + 0.1 * U, z: -15.4 }, items: ['sb-helmet'] }],
+          { x: -8.4, z: -15.4, faceY: -Math.PI / 2, via: [{ x: -8.6, z: -3.2 }], reach: { x: wallX + 0.42, y: shelfTop + 0.1 * U, z: -15.4 }, items: ['sb-helmet'] }],
         catalog: [
           { id: 'sb-skate', name: 'Surfside skateboard', price: 85, kind: 'vehicle', model: 'Skateboard' },
           { id: 'sb-helmet', name: 'Youth bike helmet', price: 39, kind: 'thing', model: 'Helmet' }
@@ -1575,8 +1576,11 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
       if (Math.abs(to - from) < 0.002) return;
       const hand = () => ({ r: laCruiseSaddle(bike, new THREE.Vector3()) });
       if (typeof setKeloReach === 'function') setKeloReach(hand, ms + 2000);
-      const title = state.moodTitle;
+      const title = state.moodTitle, S0 = laCruiseSaddle(bike, new THREE.Vector3());
       state.moodTitle = 'Setting the saddle to my height';
+      // (up to it and leaning over it: from where he had parked it his hand stayed 33 cm short of the saddle)
+      if (S0 && !state.riding) { await laStepNear(S0, 0.45); const out = Math.hypot(S0.x - indoorTrip.pos.x, S0.z - indoorTrip.pos.z), h = S0.y - indoorTrip.pos.y; indoorTrip.pose = () => reachPose(h, out); }
+      const posed = indoorTrip.pose;
       try {
         await laWait(500);   // (his hand onto it)
         const ran = keloClock();
@@ -1589,6 +1593,7 @@ async function laCruiseAdjust(bike, top, ms = 1400) {
         await laWait(300);
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach(hand);
+        if (posed && indoorTrip.pose === posed) { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
         state.moodTitle = title;
       }
     }
@@ -1877,63 +1882,26 @@ function laSurfboardModel() {
       return m;
     }
 
-// The one board all the way (BUG-331: the one he carried was gone in a frame, another was under him, and a third in his hands after).
-// He lays it on the water across in front of him, hops on as it comes round nose first beneath his feet, and it goes with him.
-// `ride`: a frame at his feet that holds it, its deck at the height of his soles; null when his hands could not lay it down
-const LA_BOARD = { ahead: 0.6, hopMs: 700, hop: 0.24 };
-async function laBoardMount(his) {
-      const obj = typeof carriedObject !== 'undefined' ? carriedObject : null;
-      if (!obj || !keloGroup) return;
-      const laid = await new Promise(done => {
-        setCarriedObject(null, 0, { placed: done });
-        setTimeout(() => done(null), 3500);
-      });
-      if (!laid) return;
-      // (it lies on the water; up again from his haunches first: his frame goes down with him)
-      for (let i = 0; i < 40 && (keloHandoffBusy() || Math.abs(keloGroup.position.y - indoorTrip.pos.y) > 0.04); i++) await laWait(50);
-      const ride = new THREE.Group();
-      ride.name = 'surfboard he rides';
-      keloGroup.updateMatrixWorld(true);
-      keloGroup.add(ride);
-      ride.attach(laid);
-      his(ride);   // (his to clear away from now on, called home or not)
-      ride.userData.board = laid;
-      // (its deck: what his soles come to, its fins and the turned-up nose left out)
-      laid.updateMatrixWorld(true);
-      const c = new THREE.Box3().setFromObject(laid).getCenter(new THREE.Vector3()), hit = new THREE.Raycaster(new THREE.Vector3(c.x, c.y + 2, c.z), new THREE.Vector3(0, -1, 0), 0, 4);
-      hit.layers.enableAll();
-      const top = hit.intersectObject(laid, true)[0], mid = ride.worldToLocal(c.clone());
-      Object.assign(ride.userData, { deck: top ? ride.worldToLocal(top.point.clone()).y : mid.y, x0: mid.x, z0: mid.z, p0: laid.position.clone(), q0: laid.quaternion.clone() });
-      await laBoardHop(ride, true);
-    }
-// On to it, or (on: false) off again, back to how he laid it: it turns about its own middle while he is in the air
-async function laBoardHop(ride, on) {
-      const U = ride.userData, b = U.board, y0 = LA_SEA_Y - 0.06, up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), v = new THREE.Vector3(), y1 = LA_SEA_Y + 0.04, w0 = { x: indoorTrip.pos.x, z: indoorTrip.pos.z };
-      const yaw = keloGroup.rotation.y, way = on ? 1 : -1;
-      await laTween(LA_BOARD.hopMs, k => {
-        const e = smoothstep(k), t = on ? e : 1 - e;   // (t: 0 as it lay, 1 under him)
-        indoorTrip.pos.x = w0.x + Math.sin(yaw) * U.z0 * e * way; indoorTrip.pos.z = w0.z + Math.cos(yaw) * U.z0 * e * way;
-        const y = y0 + (y1 - y0) * t + LA_BOARD.hop * Math.sin(Math.PI * k);
-        indoorTrip.pos.y = y;
-        // (it stays on the water where it is, he comes over it: in his frame it goes back as he goes ahead, and down as he goes up)
-        q.setFromAxisAngle(up, -Math.PI / 2 * t);   // (its nose ahead)
-        v.copy(U.p0); v.x -= U.x0; v.z -= U.z0; v.applyQuaternion(q);
-        const deckAt = (LA_SEA_Y - 0.06 + U.deck) * (1 - t) + y1 * t;   // (how high its deck is on the water)
-        b.position.set(v.x + U.x0 * (1 - t), v.y + deckAt - U.deck - y, v.z + U.z0 * (1 - t));
-        b.quaternion.copy(U.q0).premultiply(q);
-      });
-    }
-// Off it, and the same one up into his hands again
-async function laBoardDismount(ride) {
-      const b = ride.userData.board;
-      ride.rotation.set(0, 0, 0);
-      await laBoardHop(ride, false);
-      scene.attach(b);
-      if (ride.parent) ride.parent.remove(ride);
-      ride.userData.board = null;
-      setCarriedObject(b, 0, { lies: true });
-      if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
-      return true;
+// What he carries laid flat on the water across in front of him (js/kelo-handoff.js). A handle to move it by its middle comes
+// back: set { position, rotation }, then userData.go(); userData.top: the deck he lies on, .y the middle's height at rest
+async function laBoardOnWater() {
+      const b = carriedObject || laSurfboardModel();
+      setCarriedObject(null, 0, { placed: () => {} });
+      await keloHandoffSettled();
+      if (b.parent !== scene) scene.attach(b);   // (it could not be laid down: it lies there all the same)
+      b.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(b, true), g = new THREE.Group();
+      g.name = 'la-surfboard-afloat';
+      box.getCenter(g.position);
+      g.userData.board = b; g.userData.y = g.position.y;
+      g.updateMatrixWorld(true);
+      const rel = g.matrixWorld.clone().invert().multiply(b.matrixWorld);
+      g.userData.go = () => { g.updateMatrix(); b.matrix.multiplyMatrices(g.matrix, rel).decompose(b.position, b.quaternion, b.scale); b.updateMatrixWorld(true); };
+      // (the deck in the middle: its nose and tail are turned up)
+      const ray = new THREE.Raycaster(new THREE.Vector3(g.position.x, box.max.y + 1, g.position.z), new THREE.Vector3(0, -1, 0)); ray.layers.enableAll();
+      const hit = ray.intersectObject(b, true)[0];
+      g.userData.top = hit ? hit.point.y : box.max.y;
+      return g;
     }
 
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
@@ -1947,8 +1915,9 @@ async function laRentSurfboard(W) {
       let inside = false, carrying = false, ride = null, rental = null;
       const dropRide = () => {
         if (!ride) return;
-        if (ride.parent) ride.parent.remove(ride);
-        ride.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+        const b = ride.userData.board;
+        if (b.parent) b.parent.remove(b);
+        b.traverse(o => { if (o.geometry) o.geometry.dispose(); });
         ride = null;
       };
       try {
@@ -1999,50 +1968,50 @@ async function laRentSurfboard(W) {
           { x: shallowX, z: zSurf, y: LA_SEA_Y - 0.06 }
         ]);
 
-        // put the board under Kelo, paddle out, then ride a wave back to the shallows
+        // the board he carries goes down on the water in front of him, its nose out to sea, and that one he lies down on
+        const at = (x, z) => { indoorTrip.pos.x = x; indoorTrip.pos.z = z; }, ease = k => k * k * (3 - 2 * k), P0 = indoorTrip.pos;
+        state.moodTitle = 'Laying the board on the water';
+        laFace(Math.PI);
+        await laWait(700);
+        ride = await laBoardOnWater();
+        carrying = false;
+        const wz0 = ride.position.z, wx0 = ride.position.x, wx1 = waveX + LA_ORIGIN.x, top = ride.userData.top, BACK = 1.25, BELLY = 0.36;   // (his feet that far behind its middle as he lies on it)
+        // onto it from the side, then down on his front
         laFace(-Math.PI / 2);
-        await laWait(400);
-        if (carrying) { carrying = false; await laBoardMount(r => { ride = r; }); }
-        if (!ride) {   // (his hands could not lay it down)
-          ride = laSurfboardModel();
-          ride.rotation.set(0, Math.PI / 2, 0);
-          ride.position.set(0, 0.02, 0);
-          keloGroup.add(ride);
-        }
-
+        await laWait(450);
+        const s0 = { x: P0.x, y: P0.y, z: P0.z };
+        await laTween(700, k => { const e = ease(k); at(s0.x + (wx0 + BACK - s0.x) * e, s0.z + (wz0 - s0.z) * e); P0.y = s0.y + (top - s0.y) * e + Math.sin(k * Math.PI) * 0.1; });
         state.moodTitle = 'Paddling out';
-        const wx0 = indoorTrip.pos.x, wx1 = waveX + LA_ORIGIN.x, wz0 = zSurf + LA_ORIGIN.z;
-        await laTween(3000, k => {
-          const e = k * k * (3 - 2 * k);
-          indoorTrip.pos.x = wx0 + (wx1 - wx0) * e;
-          indoorTrip.pos.y = LA_SEA_Y + 0.04 + Math.sin(k * Math.PI * 5) * 0.05;
-          indoorTrip.pos.z = wz0;
-          if (ride) ride.rotation.x = Math.sin(k * Math.PI * 5) * 0.06;
-        });
+        indoorTrip.pose = () => keloAction('paddle');
+        await laTween(1100, k => { const e = ease(k); indoorTrip.lean = e * Math.PI / 2; P0.y = top + BELLY * e; });
+        // he and the board as one: its middle at (x, z), h over the still water, nose toward yaw, tipped by a and b
+        const onBoard = (x, z, h, yaw, a = 0, b = 0) => { const l = (indoorTrip.lean || 0) / (Math.PI / 2); ride.position.set(x, ride.userData.y + h, z); ride.rotation.set(a, yaw + Math.PI / 2, b, 'YXZ'); ride.userData.go(); laFace(yaw); at(x - Math.sin(yaw) * BACK * l, z - Math.cos(yaw) * BACK * l); P0.y = top + h + BELLY * l; };
+        await laTween(4200, k => onBoard(wx0 + (wx1 - wx0) * ease(k), wz0, Math.sin(k * Math.PI * 5) * 0.05, -Math.PI / 2, 0, Math.sin(k * Math.PI * 5) * 0.04));
+        // round to the shore, still lying on it
+        state.moodTitle = 'Waiting for a wave';
+        await laTween(2200, k => onBoard(wx1, wz0, Math.sin(k * Math.PI * 2) * 0.04, -Math.PI / 2 + Math.PI * ease(k)));
 
-        laFace(Math.PI / 2);
         state.moodTitle = 'Surfing at Pacific Beach';
         state.speechBubble = 'Here comes a good one — woohoo!';
-        indoorTrip.pose = () => keloAction('celebrate');
-        await laTween(4400, k => {
-          const e = 1 - Math.pow(1 - k, 1.8);
-          indoorTrip.pos.x = wx1 + (wx0 - wx1) * e;
-          indoorTrip.pos.y = LA_SEA_Y + 0.08 + Math.sin(k * Math.PI * 4) * 0.09;
-          indoorTrip.pos.z = wz0 + Math.sin(k * Math.PI) * 3.5;
-          if (ride) {
-            ride.rotation.z = Math.sin(k * Math.PI * 2) * 0.12;
-            ride.rotation.x = -0.06 + Math.cos(k * Math.PI * 4) * 0.05;
-          }
+        let up = false;
+        await laTween(5200, k => {
+          const e = 1 - Math.pow(1 - k, 1.8), u = ease(Math.min(1, k / 0.17));   // (up on his feet as it takes him)
+          if (!up && k > 0.05) { up = true; indoorTrip.pose = () => keloAction('surf'); }
+          indoorTrip.lean = (1 - u) * Math.PI / 2;
+          const still = 1 - ease(Math.max(0, (k - 0.85) / 0.15));                 // (it runs out flat in the shallows)
+          onBoard(wx1 + (wx0 - wx1) * e, wz0 + Math.sin(k * Math.PI) * 3.5, Math.sin(k * Math.PI * 4) * 0.09, Math.PI / 2, Math.sin(k * Math.PI * 2) * 0.12 * still, (0.06 - Math.cos(k * Math.PI * 4) * 0.05) * still * Math.min(1, k * 8));
         });
-        indoorTrip.pose = null;
-        indoorTrip.pos.x = wx0; indoorTrip.pos.z = wz0;
-        // (off it and the same board up again, before he goes back up the sand)
-        if (ride.userData.board) { carrying = await laBoardDismount(ride); ride = null; }
-        else { indoorTrip.pos.y = LA_SEA_Y - 0.06; dropRide(); }
+        indoorTrip.pose = null; indoorTrip.lean = 0;
+        // off it to the side, and it comes up off the water into his hands again
+        state.moodTitle = 'Picking up the board';
+        laFace(0);
+        const s1 = { x: P0.x, y: P0.y, z: P0.z }, foot = LA_SEA_Y - 0.06;
+        await laTween(700, k => { const e = ease(k); at(s1.x + (wx0 - s1.x) * e, s1.z + (wz0 - 0.62 - s1.z) * e); P0.y = s1.y + (foot - s1.y) * e + Math.sin(k * Math.PI) * 0.1; });
+        await laWait(300);
+        { const b = ride.userData.board; ride = null; carrying = true; setCarriedObject(b, 0, { lies: true }); await keloHandoffSettled(); }
 
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
-        if (!carrying) { setCarriedObject(rental ? await laGarmentModel('surfboard', rental.color) : laSurfboardModel(), 0); carrying = true; }
 
         // walk back to Pacific Surf Co. and return the board
         await laWalkLocal([
@@ -2072,7 +2041,7 @@ async function laRentSurfboard(W) {
         laShowRoomOf(s, false);
         inside = false;
       } finally {
-        indoorTrip.pose = null;
+        indoorTrip.pose = null; indoorTrip.lean = 0;
         dropRide();
         if (carrying && typeof setCarriedObject === 'function') setCarriedObject(null);
         if (inside) laShowRoomOf(s, false);

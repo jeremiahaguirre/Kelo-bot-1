@@ -170,7 +170,7 @@ const MAKER_CAPS = [
     name: noun => `A cast concrete ${noun}` },
   { key: 'haasvs1', mat: ['aluminium', 'steel'], maxCm: 50, forms: /bracket|plate|hub|knob|mount|bottle opener|block|part|spindle|pedal|compass|sundial/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
   { key: 'haasvs3', mat: ['aluminium', 'steel'], maxCm: 100, forms: /mold|mould|frame plate|plate|bracket|hub|mount|housing|block|part/i, name: (noun, m) => `A Haas-machined ${m === 'steel' ? 'steel' : 'aluminium'} ${noun}` },
-  { key: 'taurus', mat: ['aluminium', 'steel', 'metal'], maxCm: 400, forms: /propeller|spar|wing spar|turbine housing|gantry|beam|large plate/i, name: (noun, m) => `A Taurus-machined ${m === 'aluminium' ? 'aluminium' : m === 'steel' ? 'steel' : 'bronze'} ${noun}` },
+  { key: 'taurus', mat: ['aluminium', 'steel', 'metal'], maxCm: 400, forms: /propeller|spar|wing spar|turbine housing|gantry|beam|large plate/i, name: (noun, m) => `A gantry-milled ${m === 'aluminium' ? 'aluminium' : m === 'steel' ? 'steel' : 'bronze'} ${noun}` },
   { key: 'plasma', mat: ['steel'], maxCm: 120, forms: /gusset|bracket|sign|silhouette|plate|wall art|stencil|coaster|tag|cutout|plaque/i, name: noun => `A plasma-cut steel ${noun}` },
   // Sodick wire EDM: 400 x 300 x 250 mm travel, cuts any conductive plate to a profile
   { key: 'edm', mat: ['steel', 'stainless', 'aluminium', 'titanium', 'metal'], maxCm: 40, forms: /gear|punch|die|key\b|spline|sprocket|cam\b|bracket|tool|blade|bottle opener|template|plate|pawl|ratchet/i,
@@ -413,7 +413,7 @@ async function edmCollect(ctx, name) {
           await ctx.walk(...to(top.x, z)); ctx.face(...to(top.x, 0));
           ctx.say('Wiping it dry', 'Off the plate, wiped dry, on the machine\'s top.');
           m.children.filter(c => c.userData && c.userData.amKept).forEach(c => m.remove(c));
-          const laid = amPieceLike(carriedObject, m); laid.position.copy(top); laid.visible = false; laid.userData = { amKept: true }; m.add(laid);
+          const laid = amPieceLike(carriedObject, m); laid.position.copy(top); laid.visible = false; laid.userData = { amKept: true }; m.add(placeProduct(laid));
           await ctx.wait(700); await wshPut(laid); laid.visible = true;
         }
       }
@@ -437,7 +437,7 @@ if (typeof WORKSHOP_MACHINES !== 'undefined' && WORKSHOP_MACHINES.migtig && !WOR
       return {
         title: `Fabricating ${wsWhat(name)}`, product: name, speech: 'Measure the vehicle, cut the steel, tack it, weld it.',
         stops: [
-          { floor: 1, key: 'plasma', act: async ctx => { await plasmaCut(ctx, 'steel parts'); return true; } }
+          { floor: 1, key: 'plasma', act: async ctx => { await plasmaCut(ctx, 'set of parts'); return true; } }
         ],
         // The welding itself is a job at the welding table, with his hands, hood and gun (makerWeldRun): the thing is made
         // when that is done, not here

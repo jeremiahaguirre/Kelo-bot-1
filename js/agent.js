@@ -353,6 +353,7 @@ const state = {
   "paintingsSold": [],
   "activityCooldowns": {},
   "tripState": {},
+  "planeTrip": {},
   "recentDecisionTitles": [],
   "lastWeldAt": 0,
   "knowsSnow": false,
@@ -392,6 +393,7 @@ const state = {
   "snowGear": null,   // where his snowshoes and skis are: js/snowgear.js
   "knowsIceRule": false,
   "knowsIceSafe": false,
+  "iceAugerSeen": false,
   "iceTestedWinter": null,
   "iceLastTest": null,
   "knowsKiteWind": false,
@@ -1351,7 +1353,7 @@ function loadPersistentBrainState() {
         try { raw = keloStore.getItem(BRAIN_KEY); } catch (e) { noteDamagedSave(BRAIN_KEY, null); throw e; }
         // A brand-new device has nothing to start over from: stamp it now, or its next load would wipe
         // the first session's map, Museum and shelves (freshWorldOnce below only runs with a save)
-        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); showDamagedSaveDialog(); return; }
+        if (!raw) { try { keloStore.setItem(FRESH_WORLD_KEY, String(Date.now())); } catch (e) {} if (typeof siteMigrateOnce === 'function') siteMigrateOnce(false); if (typeof lineNewGame === 'function') lineNewGame(); showDamagedSaveDialog(); return; }
         const saved = parseSavedKey(BRAIN_KEY, raw);
         if (!saved) throw new Error('The saved game is damaged');
         // The big rarely-changing parts live under their own keys (older saves kept them in the main one)
@@ -1368,6 +1370,7 @@ function loadPersistentBrainState() {
             saved.shop.listings.forEach(l => { if (l && !l.image && typeof pictures[l.id] === 'string') l.image = pictures[l.id]; });
           }
         } catch (e) {}
+        if (typeof gmNewWords === 'function') gmNewWords(saved);   // (what the gantry mill made has a plainer name now: js/gmcasting.js)
         // Restore everything that was saved, as long as it has the same shape as today's state
         Object.keys(saved).forEach(k => {
           // Only his own fields (never inherited names like __proto__), and never the moment-to-moment ones

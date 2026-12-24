@@ -9,229 +9,193 @@
 # Pivots (all COMBINE_DIM's): the unloading auger on the grain tank's back-left corner (-2.2, 3.55, -1.58), folded
 # along the left side, its spout 6.0 m out; js/farm.js swings it out (about y) while it unloads. The grain heap in
 # the tank and the header hitch point stay the drawn ones.
+# What it is made of (looks: look.py, farmkit.py; shapes est. from pictures of the S700s): side shields with their joints and band, the rotary screen,
+# the open grain tank with its flaps and augers, the feeder house, the cab with its curved front and door, ladder and landing, chopper and spreader.
+# The driver's place (John Deere CommandView III, est. from photos): the seat on the centre line, a tilting 15 in wheel on its pedestal, two brake
+# pedals right of the column, the tilt pedal left, the CommandPro lever on the right armrest, the display on the corner post, the trainer's seat left.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from vkit import *
-import math
+from farmkit import *
 
-reset()
-paint = mat('paint_teal', 0x1d6a86, metal=0.15, rough=0.32)
-paint2 = mat('paint_teal_dark', 0x154d62, metal=0.15, rough=0.4)
-dark = mat('chassis_dark', 0x262b30, rough=0.65)
-cream = mat('rim_cream', 0xe7dcc0, metal=0.3, rough=0.4)
-rubber = mat('tyre', 0x17181b, rough=0.95)
-steel = mat('steel', 0x9aa4ab, metal=0.75, rough=0.35)
-chrome = mat('exhaust_steel', 0x30343a, metal=0.6, rough=0.4)
-glassm = mat('glass', 0x9fc4d8, metal=0.1, rough=0.05, alpha=0.35)
-lamp = mat('lamp_white', 0xfff4d6, rough=0.2, emit=0xfff0c8, emit_strength=0.6)
-amber = mat('lamp_amber', 0xf59e0b, rough=0.3, emit=0xf59e0b, emit_strength=0.4)
-red = mat('lamp_red', 0xd81e1e, rough=0.3, emit=0xff2a1a, emit_strength=0.4)
-yellow = mat('pto_yellow', 0xe0a92a, rough=0.45)
-seatm = mat('seat', 0x2b2f35, rough=0.85)
-seatp = mat('seat_passenger', 0x2b2f35, rough=0.85)   # the other seats: body_seat is the driver's alone (the seat that slides for Kelo-1)
+colour('paint_teal', 0x1d6a86, .15, .32); colour('paint_teal_dark', 0x154d62, .15, .4); colour('rim_cream', 0xe7dcc0, .2, .4); colour('chassis_dark', 0x262b30, 0, .65)
+body = begin(); glass(0x9fc4d8, .30)
+P, P2, Y, D, B, S = 'paint_teal', 'paint_teal_dark', 'rim_cream', 'chassis_dark', 'black', 'steel'
+SAME['frame_dark'] = D
+FX, FR, FZ, FW = 1.6, .95, 1.67, .65; RX, RR, RZ, RW = -3.1, .62, 1.2, .45      # wheels (COMBINE_DIM)
+AX, AY, AZ, AL = -2.2, 3.55, -1.58, 6.0; FLOOR, CUSH, ROOF = 2.3, 2.75, 3.85
 
-FX, FR, FZ, FW = 1.6, 0.95, 1.67, 0.65          # drive wheels (COMBINE_DIM)
-RX, RR, RZ, RW = -3.1, 0.62, 1.2, 0.45          # steering wheels
-AX, AY, AZ, AL = -2.2, 3.55, -1.58, 6.0         # unloading auger pivot and length
-FLOOR, CUSH, ROOF = 2.3, 2.75, 3.85             # cab floor, seat cushion top, roof underside
-body = empty('body')
+# --- Wheels, axles, the frame under the body
+for nm, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
+    with on(empty(nm, (FX, FR, z))): ag_wheel(FR, FW, .55, 13, 24, side=1 if z > 0 else -1, nuts=10)
+for nm, z in (('wheel_RL', -RZ), ('wheel_RR', RZ)):
+    with on(empty(nm, (RX, RR, z))): ag_wheel(RR, RW, .33, 10, 19, side=1 if z > 0 else -1, bar=.04)
+box(FX-.20, FX+.20, .75, 1.15, -1.32, 1.32, D, .03); cyl((RX, .62, -1.12), (RX, .62, 1.12), .075, D); box(RX-.14, RX+.14, .58, .82, -.95, .95, D, .02); prism([(RX-.40, 1.30), (RX+.40, 1.30), (RX+.12, .74), (RX-.12, .74)], -.26, .26, D, b=.02)
+for s in both():
+    lathe([(.30, 1.10), (.30, 1.32), (.22, 1.36), (.20, 1.52)], D, x=FX, y=FR, seg=16); prism([(FX-.28, 1.30), (FX+.28, 1.30), (FX+.20, .80), (FX-.20, .80)], .95, 1.12, D, b=.01)
+    box(-4.3, 1.35, 1.12, 1.30, .86, .98, D, .008); ram((RX+.10, .72, .22), (RX+.12, .72, .84), .032, .6); hose([(-1.0, 1.15, 1.0), (.2, 1.02, 1.02), (1.35, 1.10, .95)], .018)
+box(-2.6, .9, .98, 1.34, -.80, .80, D, .04); box(-.6, .5, .90, 1.10, -.7, .7, 'wear_steel', 0)      # (the cleaning shoe's belly)
 
-def ag_tyre(name, r, w, parent, side, n):
-    cyl(name + '_tyre', r * 0.97, w, (0, 0, 0), rubber, 'z', parent, 28, cap=False)   # open sides: the walls and rim close them
-    cyl(name + '_web', r * 0.8, 0.02, (0, 0, 0), dark, 'z', parent, 24)
-    for s in (-1, 1):
-        torus(name + '_wall%d' % s, r * 0.84, r * 0.12, (0, 0, s * (w / 2 - r * 0.12)), rubber, 'z', parent, major=28, minor=5)
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        for s in (-1, 1):
-            box(name + '_lug%d_%d' % (i, s), (0.08, 0.06, w * 0.5), (math.cos(a + s * 0.05) * (r - 0.03), math.sin(a + s * 0.05) * (r - 0.03), s * w * 0.24), rubber, parent, rot=(0, s * 0.45, a + math.pi / 2))
-    rr = r * 0.62
-    cyl(name + '_rim', rr, w * 0.5, (0, 0, side * (w * 0.25 - 0.02)), cream, 'z', parent, 24)
-    cyl(name + '_dish', rr * 0.7, 0.04, (0, 0, side * (w * 0.5 - 0.03)), cream, 'z', parent, 24)
-    cyl(name + '_hub', rr * 0.3, 0.08, (0, 0, side * (w * 0.5 - 0.05)), dark, 'z', parent, 12)
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        cyl(name + '_bolt%d' % i, 0.02, 0.04, (math.cos(a) * rr * 0.5, math.sin(a) * rr * 0.5, side * (w * 0.5 - 0.03)), dark, 'z', parent, 6)
+# --- The side shields: four doors a side, joints between them, dark below, the light band on top; the body inside them
+X_ = [1.40, 1.39, .36, .35, -1.05, -1.06, -2.45, -2.46, -3.95, -3.96, -4.55, -4.78]
+low = lambda x: 1.30 if x > -2.1 else 1.30 + .24*min(1, (-2.1-x)/.5) if x > -3.9 else 1.62
+top = lambda x: 2.90 if x > -3.9 else 2.90 - .42*((-3.9-x)/.9)**1.5
+bul = lambda t: 1.262 + .062*(1 - (2*t-1)**4)
+for s in both():
+    G = []
+    for x in X_:
+        y0, y1 = low(x), top(x); k = 0 if x > -4.4 else (.05 if x > -4.7 else .16); T = (0, .02, .22, .235, .5, .80, .97, 1)
+        G.append([(x, y0 + (y1-y0)*t, bul(t) - k - (.02 if t in (0, 1) else 0)) for t in T] + [(x, y1, 1.10)])
+    cells(G, lambda i, j: B if i in (0, 2, 4, 6, 8) and j < 7 else P2 if j < 2 else B if j == 2 else P, lambda q: (0, .15*(q.y-2.1), q.z))
+    loft([[(x, 2.905, 1.10), (x, 2.905, 1.352), (x, 3.0, 1.352), (x, 3.0, 1.10)] for x in (1.40, -2.42)], Y); loft([[(x, y-.004, 1.10), (x, y-.004, 1.30-k), (x, y+.05, 1.30-k), (x, y+.05, 1.10)] for x, y, k in ((-2.42, 2.905, 0), (-3.9, 2.905, 0), (-4.35, 2.775, .02), (-4.78, 2.50, .16))], Y)
+    for x in (.10, -1.32, -2.72, -4.22):
+        with wall(x, 1.98, 1.322 if x > -4 else 1.318): box(-.075, .075, -.022, .022, -.012, .008, B, .004); box(-.05, .05, -.006, .016, .004, .020, S, .004)
+    with wall(-1.75, 1.78, 1.319): louvre(1.0, .26, 5, D)
+    with wall(-.35, 1.78, 1.319): louvre(1.0, .26, 5, D)
+    with wall(-.35, 2.42, 1.3245): text('KELO', .24, 'decal_white')
+    with wall(.86, 2.34, 1.322): sign(.13); 
+    with wall(.86, 2.12, 1.322): info(.18, .10)
+    with wall(-3.2, 2.02, 1.3235) if s < 0 else wall(-2.72, 2.42, 1.3235): sign(.12)
+    if s < 0:
+        with wall(-3.2, 2.42, 1.322): louvre(1.1, .44, 8, D)
+    else:      # the big rotary screen that keeps the chaff out of the cooler
+        lathe([(.44, 1.30), (.44, 1.40), (.40, 1.42), (.385, 1.415)], D, x=-3.2, y=2.42, seg=28); lathe([(.395, 1.402), (.0, 1.402)], B, x=-3.2, y=2.42, seg=24, cap=False)
+        for i in range(12):
+            a = math.pi*i/6; c, q = math.cos(a), math.sin(a); flat([(-3.2+.06*c-.006*q, 2.42+.06*q+.006*c, 1.408), (-3.2+.06*c+.006*q, 2.42+.06*q-.006*c, 1.408), (-3.2+.39*c+.008*q, 2.42+.39*q-.008*c, 1.408), (-3.2+.39*c-.008*q, 2.42+.39*q+.008*c, 1.408)], S)
+        for r in (.14, .26): lathe([(r-.005, 1.409), (r+.005, 1.409)], S, x=-3.2, y=2.42, seg=20, cap=False)
+        lathe([(.06, 1.40), (.06, 1.43), (0, 1.435)], S, x=-3.2, y=2.42, seg=12, cap=False); box(-3.225, -3.175, 2.42, 2.83, 1.405, 1.445, D, .006)
+box(-4.6, 1.38, 1.34, 2.90, -1.18, 1.18, D, .02)
+# the deck behind the tank: the engine's hood with louvres, the stack, a rail
+loft([[(x, 2.86, -w), (x, h-.06, -w), (x, h, -w+.08), (x, h, w-.08), (x, h-.06, w), (x, 2.86, w)] for x, h, w in ((-2.46, 3.36, 1.10), (-3.7, 3.32, 1.08), (-4.25, 3.10, 1.0), (-4.45, 2.90, .95))], P)
+for z in (-.62, 0, .62):
+    with wall(-3.1, 3.341, z, 'y'): louvre(.8, .44, 6, D)
+for s in both():
+    with wall(-3.1, 3.10, 1.087): louvre(.9, .24, 4, D)
+exhaust(-2.75, 3.30, .98, .70, .06, 'exhaust_steel')
+# the back: hood, chopper with its knives' cover, tailboard with vanes, spreader discs, lamps, the slow-vehicle sign, a ladder
+box(-4.80, -4.56, 1.62, 2.46, -1.05, 1.05, P2, .03)
+prism([(-4.42, 1.66), (-4.86, 1.70), (-4.98, 1.30), (-4.98, 1.10), (-4.50, 1.04), (-4.20, 1.30)], -1.02, 1.02, D, b=.02)
+for s in both():
+    lathe([(0, .98), (.33, .98), (.34, .99), (.34, 1.01), (.10, 1.03), (.06, 1.08), (0, 1.08)], S, 'y', -4.70, 0, .50, 18, cap=False)
+    for i in range(4):
+        with at(-4.70, .985, .50, ry=90*i+20): box(.07, .33, -.055, .0, -.006, .006, S, 0)
+    for z in (.20, .45, .70, .95): prism([(-4.97, 1.115), (-4.55, 1.065), (-4.60, .97), (-5.0, 1.03)], z-.005, z+.005, S, b=0)
+    with wall(-4.80, 2.02, .90, '-x'):
+        box(-.075, .075, -.17, .17, -.004, .012, B, .006)
+        for v, m in ((.10, 'lamp_red'), (0, 'lamp_amber'), (-.10, 'lamp_white')): lathe([(.046, .010), (.043, .024), (0, .030)], m, y=v, seg=12, cap=False)
+    with wall(-4.80, 2.32, .58, '-x'): stripes(.40, .08, 5, 'decal_white', 'decal_red')
+with wall(-4.8005, 2.05, 0, '-x'): flat([(-.19, -.13, .003), (.19, -.13, .003), (.03, .20, .003), (-.03, .20, .003)], 'decal_red'); flat([(-.14, -.10, .0045), (.14, -.10, .0045), (.0, .15, .0045)], 'lamp_amber')
+ladder_z = -.45
+for z in (ladder_z-.17, ladder_z+.17): cyl((-4.86, 1.75, z), (-4.86, 2.62, z), .015, S, seg=6); [cyl((-4.86, y, z), (-4.78, y, z), .012, S, seg=6) for y in (1.82, 2.40)]
+for y in (1.80, 2.05, 2.30, 2.55): cyl((-4.86, y, ladder_z-.17), (-4.86, y, ladder_z+.17), .013, S, seg=6)
 
-# --- Wheels
-for name, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
-    ag_tyre(name, FR, FW, empty(name, (FX, FR, z)), 1 if z > 0 else -1, 20)
-for name, z in (('wheel_RL', -RZ), ('wheel_RR', RZ)):
-    ag_tyre(name, RR, RW, empty(name, (RX, RR, z)), 1 if z > 0 else -1, 16)
+# --- The grain tank: sheet walls on ribs, flaps that widen it, the filling auger, the cross augers' covers, the window behind the cab
+T0, T1, TB, TH = -2.40, 1.0, 3.0, 3.60
+for s in both():
+    box(T0, T1, 2.96, TH, 1.352, 1.375, P, 0); 
+    for i in range(6): x = T0+.12+i*.632; box(x-.03, x+.03, 2.99, TH, 1.372, 1.394, P, 0)
+    plate([(T0, TH-.01, 1.365), (T1, TH-.01, 1.365), (T1+.05, 3.93, 1.392), (T0-.05, 3.93, 1.392)], .014, P2); box(T0-.05, T1+.05, 3.915, 3.945, 1.375, 1.40, S, 0)
+    for x in (-1.9, -.7, .5): prism([(1.366, TH-.05), (1.398, TH-.05), (1.398, 3.90), (1.386, 3.90)], x-.02, x+.02, D, 'x', b=0)
+for x, k in ((T0, -1), (T1, 1)):
+    box(x-.012, x+.012, 2.96, TH, -1.37, 1.37, P, 0); plate([(x, TH-.01, -1.365), (x, TH-.01, 1.365), (x+.05*k, 3.93, 1.39), (x+.05*k, 3.93, -1.39)], .014, P2); box(x+.05*k-.012, x+.05*k+.012, 3.915, 3.945, -1.40, 1.40, S, 0)
+box(T0, T1, 2.95, 3.02, -1.36, 1.36, 'wear_steel', 0)
+for z in (-.45, .45): prism([(z-.17, 3.01), (z+.17, 3.01), (z, 3.16)], T0+.02, T1-.02, 'wear_steel', 'x', b=0)
+cyl((.55, 3.0, .85), (-.55, 3.74, .10), .13, S, seg=12); box(-.75, -.45, 3.70, 3.72, -.10, .30, S, 0); cyl((-.68, 3.01, .1), (-.60, 3.72, .1), .022, D)
+for z in (-.7, 0, .7): cyl((T0+.01, 3.55, z), (T1-.01, 3.55, z), .018, D, seg=6)
+with wall(T1+.012, 3.30, -.0, 'x'): box(-.45, .45, -.20, .20, -.004, .008, B, 0); quad(-.42, .42, -.17, .17, .0095, 'screen')
 
-# --- Chassis: drive axle housing and final drives, rear steering axle
-box('drive_axle', (0.4, 0.4, 2.7), (FX, FR, 0), dark, body)
-for s in (-1, 1):
-    cyl('final_drive%d' % s, 0.32, 0.25, (FX, FR, s * 1.22), dark, 'z', body, 16)
-box('rear_axle', (0.24, 0.24, 2.2), (RX, RR + 0.05, 0), dark, body)
-box('rear_axle_mount', (0.5, 0.6, 0.6), (RX, RR + 0.4, 0), dark, body)
+# --- The feeder house down to the header's face, its rams, the drive shaft's coupler, the platform's front beam
+prism([(1.30, 1.30), (3.02, .80), (3.06, .82), (3.06, 1.66), (2.98, 1.76), (1.30, 2.18)], -.70, .70, P, b=.02)
+for s in both():
+    with at(1.30, 1.72, .701, rz=-14.5): box(.10, 1.60, -.02, .02, -.004, .012, P2, 0); box(.10, 1.60, .22, .25, -.004, .012, P2, 0)
+    ram((1.72, .80, .80), (2.76, 1.12, .80), .055, .55); box(1.62, 1.80, .72, .88, .72, .88, D, 0); box(2.70, 2.82, 1.02, 1.20, .69, .83, D, .006)
+    box(3.03, 3.11, .80, 2.0, .60, .75, D, .008); prism([(3.05, 1.88), (3.18, 2.02), (3.18, 1.90), (3.10, 1.80)], .62, .73, D, b=0)
+box(3.03, 3.11, .80, .92, -.75, .75, D, .008); box(3.03, 3.10, 1.62, 1.74, -.75, .75, D, .008); box(3.055, 3.065, .9, 1.65, -.62, .62, B, 0)
+for i in range(4): box(3.062, 3.075, 1.0+i*.17, 1.03+i*.17, -.60, .60, S, 0)
+cyl((2.92, 1.0, -.68), (3.24, 1.0, -.68), .035, S); lathe([(.10, 3.0), (.12, 3.16), (.105, 3.16), (.09, 3.0)], 'lever_yellow', 'x', 0, 1.0, -.68, 14); box(2.95, 3.05, .90, 1.10, -.80, -.62, D, 0)
+box(1.40, 3.12, 2.16, 2.225, -.89, .89, D, .012); prism([(1.36, 1.80), (1.70, 2.17), (1.36, 2.17)], -.8, -.72, D, b=0); prism([(1.36, 1.80), (1.70, 2.17), (1.36, 2.17)], .72, .8, D, b=0)
+box(1.33, 1.50, 2.10, 2.90, -.86, .86, D, .012)
 
-# --- Body: the separator housing (rotor and sieves inside), side panels with louvres and doors, the cream band
-# (it stops at the cab's back wall, x 1.4; under the cab only its nose runs on, below the cab floor)
-box('separator', (5.8, 1.65, 2.6), (-1.5, 2.075, 0), paint, body, bevel=0.06)
-box('separator_nose', (1.2, 0.9, 2.6), (2.0, 1.7, 0), paint, body, bevel=0.04)
-box('band', (5.6, 0.1, 2.7), (-1.4, 2.95, 0), cream, body)
-for s in (-1, 1):
-    for i in range(3):
-        box('side_door%d_%d' % (s, i), (1.2, 1.1, 0.02), (-3.4 + i * 1.5, 2.05, s * 1.305), paint2, body)
-        box('door_latch%d_%d' % (s, i), (0.12, 0.04, 0.03), (-2.9 + i * 1.5, 2.3, s * 1.32), dark, body)
-    for i in range(10):
-        box('louvre%d_%d' % (s, i), (0.05, 0.9, 0.025), (-4.2 + i * 0.12, 2.1, s * 1.31), dark, body)
-    box('sieve_hatch%d' % s, (1.0, 0.4, 0.02), (-0.2, 1.55, s * 1.305), dark, body)
-    box('tail_lamp%d' % s, (0.04, 0.16, 0.12), (-5.02, 1.95, s * 0.95), red, body)
-    box('rear_amber%d' % s, (0.04, 0.1, 0.1), (-5.02, 1.78, s * 0.95), amber, body)
-# engine deck behind the tank: the rotary screen and the exhaust stack
-cyl('rotary_screen', 0.42, 0.12, (-3.4, 3.03, 0.3), dark, 'y', body, 20)
-cyl('screen_rim', 0.45, 0.06, (-3.4, 3.0, 0.3), cream, 'y', body, 20)
-cyl('exhaust', 0.07, 1.05, (-2.7, 3.475, 1.0), chrome, 'y', body, 12, r2=0.08)
-cyl('exhaust_cap', 0.09, 0.06, (-2.7, 3.98, 1.0), dark, 'y', body, 12)
-# straw chopper and spreader at the back
-box('chopper', (0.6, 1.2, 2.2), (-4.7, 1.6, 0), dark, body, bevel=0.05)
-for s in (-1, 1):
-    cyl('spreader_disc%d' % s, 0.32, 0.05, (-4.7, 1.0, s * 0.5), dark, 'y', body, 20)
-box('spreader_deflector', (0.4, 0.05, 2.0), (-4.85, 1.28, 0), steel, body)
+# --- The cab: floor, posts, the curved front glass from the floor up, the door on the left, the roof with its lamps
+xf = lambda z: 3.06 + .13*(1 - (z/.86)**2); RZ_ = [-.86 + 1.72*i/8 for i in range(9)]
+prism([(1.47, -.88), (3.06, -.88)] + [(xf(z)+.02, z) for z in RZ_[1:-1]] + [(3.06, .88), (1.47, .88)], 2.222, FLOOR, D, 'y', b=0); prism([(1.52, -.82), (3.02, -.82), (3.10, -.4), (3.13, 0), (3.10, .4), (3.02, .82), (1.52, .82)], FLOOR-.002, FLOOR+.006, 'rubber', 'y', b=0)
+cells([[(xf(z), y, z) for y in (FLOOR-.01, 3.86)] for z in RZ_], lambda i, j: 'glass', lambda q: (1, 0, q.z*.3))
+for y0, y1 in ((FLOOR-.01, FLOOR+.045), (3.78, 3.86)): loft([[(xf(z)-.014, y0, z), (xf(z)+.012, y0, z), (xf(z)+.012, y1, z), (xf(z)-.014, y1, z)] for z in RZ_], B)
+for s in both():
+    box(3.02, 3.09, FLOOR-.01, 3.87, .825, .885, B, .012); box(1.47, 1.56, FLOOR-.01, 3.87, .80, .885, B, .012)
+    a, b, z = 1.555, 3.025, .862
+    for x0, x1, y0, y1 in ((a, a+.045, FLOOR+.02, 3.83), (b-.045, b, FLOOR+.02, 3.83), (a+.04, b-.04, 3.785, 3.83), (a+.04, b-.04, FLOOR+.02, FLOOR+.07)): box(x0, x1, y0, y1, z-.014, z+.014, B, 0)
+    box(a+.03, b-.03, FLOOR+.06, 3.80, z-.003, z+.003, 'glass', 0)
+    for y in (2.55, 3.60): cyl((3.03, y-.05, .892), (3.03, y+.05, .892), .012, S, seg=6)
+    mirror([(3.06, 3.74, .87), (3.03, 3.72, 1.12), (3.03, 3.56, 1.12)], .17, .34)
+    with wall(3.262, 3.915, .30, 'x'): lamp(.17, .075, .05)
+    with wall(3.250, 3.915, .58, 'x'): lamp(.17, .075, .05)
+    with at(3.13, 3.915, .84, ry=-40):
+        with wall(0, 0, 0, 'x'): lamp(.14, .075, .05)
+    with wall(1.44, 3.90, .72, '-x'): lamp(.15, .075, .04)
+box(1.50, 1.53, FLOOR, 2.95, -.81, .81, 'console_grey', 0); box(1.512, 1.518, 2.94, 3.86, -.81, .81, 'glass', 0); box(1.50, 1.53, 2.93, 2.98, -.81, .81, B, 0)
+RO = [(1.42, -.80), (1.50, -.94), (2.95, -.96), (3.20, -.82), (3.29, -.40), (3.30, 0), (3.29, .40), (3.20, .82), (2.95, .96), (1.50, .94), (1.42, .80)]; mid = lambda k: [(2.36+(x-2.36)*k, z*k) for x, z in RO]
+loft([[(x, y, z) for x, z in mid(k)] for y, k in ((3.845, .97), (3.86, 1.0), (3.95, 1.0), (3.985, .95), (4.0, .75))], P); box(1.58, 3.0, 3.825, 3.848, -.80, .80, 'console_grey', 0)
+rail([(xf(-.1)+.014, 3.80, -.1), (xf(-.1)+.016, 2.95, .20)], .008, B); cyl((xf(.3)+.014, 2.72, .32), (xf(.05)+.016, 3.42, .02), .008, 'rubber', seg=5)
+lathe([(.045, 0), (.045, .03), (.03, .05), (0, .052)], 'lamp_amber', 'x', 1.37, 3.93, -.62, 10, cap=False); box(1.36, 1.46, 3.90, 3.96, -.66, -.58, B, 0)
+rail([(2.44, 3.14, -.860), (2.44, 3.14, -.90), (2.40, 3.30, -.90), (2.40, 3.30, -.860)], .010, S, .01)
 
-# --- Grain tank with its fold-down extensions and grilles
-box('tank', (3.4, 0.9, 2.8), (-0.7, 3.45, 0), paint, body, bevel=0.04)
-for s in (-1, 1):
-    box('tank_ext%d' % s, (3.3, 0.06, 0.5), (-0.7, 3.88, s * 1.14), paint2, body, rot=(0.12 * s, 0, 0))
-for i in range(4):
-    box('tank_grille%d' % i, (3.2, 0.05, 0.05), (-0.7, 3.92, (i - 1.5) * 0.7), dark, body)
-box('tank_window', (0.02, 0.4, 0.9), (1.0, 3.45, 0), glassm, body)
-
-# --- Feeder house (the header hangs on its face), lift cylinders, the PTO coupler
-fh = [(1.95, 0.85), (3.05, 0.75), (3.05, 2.15), (1.95, 2.15)]
-profile('feeder', fh, 1.4, paint, body, bevel=0.04)
-box('feeder_face', (0.06, 1.3, 1.5), (3.08, 1.45, 0), dark, body)
-for s in (-1, 1):
-    rod('lift_barrel%d' % s, (1.75, 0.8, s * 0.76), (2.4, 1.2, s * 0.76), 0.055, dark, body, 10)
-    rod('lift_rod%d' % s, (2.35, 1.17, s * 0.76), (2.75, 1.42, s * 0.76), 0.032, steel, body, 8)
-cyl('pto_shaft', 0.055, 0.28, (3.12, 1.0, -0.68), steel, 'x', body, 10)
-cyl('pto_guard', 0.1, 0.18, (3.04, 1.0, -0.68), yellow, 'x', body, 10, r2=0.12)
-
-# --- Cab on the front: floor platform, glass, pillars, roof with work lights; ladder up the left side
-box('cab_floor', (1.7, 0.15, 1.8), (2.25, FLOOR - 0.075, 0), dark, body)
-H = ROOF - FLOOR
-box('cab_glass', (1.6, H, 1.7), (2.3, (FLOOR + ROOF) / 2, 0), glassm, body)
-for x in (1.5, 3.1):
-    for s in (-1, 1):
-        box('pillar%.1f_%d' % (x, s), (0.07, H, 0.07), (x, (FLOOR + ROOF) / 2, s * 0.85), dark, body)
-box('cab_roof', (1.9, 0.15, 1.95), (2.3, ROOF + 0.075, 0), paint, body, bevel=0.04)
-for z in (-0.75, -0.25, 0.25, 0.75):
-    box('work_lamp%.2f' % z, (0.06, 0.06, 0.18), (3.24, ROOF + 0.06, z), lamp, body)
-box('beacon', (0.1, 0.05, 0.1), (1.5, ROOF + 0.12, 0.7), amber, body)   # folded down for transport (4.0 m)
-for s in (-1, 1):
-    box('mirror%d' % s, (0.04, 0.32, 0.16), (2.9, 3.3, s * 1.12), dark, body)
-    rod('mirror_arm%d' % s, (2.9, 3.4, s * 1.1), (2.9, 3.5, s * 0.86), 0.015, dark, body)
-# inside: seat (cushion top 2.75 m) centred in the cab
-box('seat_cushion', (0.45, 0.15, 0.45), (2.1, CUSH - 0.075, 0), seatm, body)
-box('seat_back', (0.1, 0.6, 0.45), (1.84, CUSH + 0.3, 0), seatm, body, rot=(0, 0, 0.12))
-box('seat_base', (0.3, CUSH - 0.15 - FLOOR, 0.3), (2.1, (FLOOR + CUSH - 0.15) / 2, 0), dark, body)
-
-# --- The driver's place. John Deere S700 CommandView III layout (est. from JD S700 cab photos and the operator's
-# manual pictures; no dimensioned sheet): the seat on the centre line, a tilting wheel on a pedestal in front of it,
-# two brake pedals right of the column and the column-tilt pedal left of it; the CommandPro lever at the front of the
-# right armrest console, the CommandCenter display on the right front corner post, the trainer seat on the left.
-# H-point 0.10 m over the cushion and about 0.13 m ahead of the backrest (0.55 m over the floor); a 15 in (0.38 m)
-# wheel 0.46 m ahead of and 0.38 m over the H-point, its plane 30 degrees from flat (column 60 degrees down, forward)
-HX, HY, HZ = 2.02, CUSH + 0.1, 0.0
-gauge = mat('gauge_face', 0xe8ecef, rough=0.4)
-screen = mat('screen', 0x10161c, rough=0.15, emit=0x2a4a5a, emit_strength=0.3)
-box('headrest', (0.1, 0.2, 0.3), (1.74, CUSH + 0.69, 0), seatm, body)
-box('armrest_L', (0.42, 0.06, 0.09), (2.06, CUSH + 0.2, -0.33), seatm, body)
-# the right armrest console (CommandARM): the lever at its front, switches along its top
-box('console', (0.62, 0.22, 0.17), (2.08, CUSH + 0.06, 0.38), dark, body)
-box('console_pad', (0.36, 0.03, 0.12), (1.96, CUSH + 0.185, 0.38), seatp, body)
-for i in range(3):
-    box('console_sw%d' % i, (0.05, 0.012, 0.035), (2.2 + i * 0.06, CUSH + 0.176, 0.42), mat('button', 0x9aa4ab, rough=0.4), body)
-# the steering pedestal (the column tilts on it), the gauge pod on its top
-box('pedestal', (0.22, 0.48, 0.24), (2.78, FLOOR + 0.24, 0), dark, body)
-WX, WY, WZ, WRIM = HX + 0.495, HY + 0.38, HZ, 0.19
-A = math.radians(60)
-sw = empty('ctl_steering', (WX, WY, WZ), rz=-A)
-torus('rim', WRIM, 0.016, (0, 0, 0), dark, axis='x', parent=sw, major=24, minor=6)
-for a in (90, 210, 330):
-    rod('spoke%d' % a, (0, 0, 0), (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), 0.012, dark, sw)
-cyl('hub', 0.05, 0.05, (0.01, 0, 0), dark, 'x', sw, 14)
-rod('column', (0.04, 0, 0), (0.6, 0, 0), 0.032, dark, sw)   # into the pedestal top (2.78 m)
-for nm, a in (('grip_L', 150), ('grip_R', 30)):
-    empty('mark_' + nm, (0, WRIM * math.sin(math.radians(a)), WRIM * math.cos(math.radians(a))), parent=sw)
-# the brake pedals, hung on a cross shaft from the pedestal's right side (left and right wheel brakes, latched
-# together on the road), and the column-tilt pedal on its left
-cyl('brake_shaft', 0.015, 0.17, (2.80, FLOOR + 0.32, 0.2), steel, 'z', body, 8)
-for nm, z in (('brake_L', 0.162), ('brake_R', 0.24)):
-    bp = empty('ctl_' + nm, (2.80, FLOOR + 0.32, z))
-    rod(nm + '_arm', (0, 0, 0), (0.05, -0.16, 0), 0.011, steel, bp)
-    box(nm + '_pad', (0.025, 0.09, 0.062), (0.07, -0.17, 0), dark, bp, rot=(0, 0, 0.3))
-    empty('mark_pedal_' + nm, (0.055, -0.17, 0), parent=bp)
-tp = empty('ctl_tilt', (2.78, FLOOR + 0.03, -0.17), rz=0.35)
-box('tilt_pad', (0.12, 0.02, 0.07), (-0.06, 0.012, 0), dark, tp)
-empty('mark_pedal_tilt', (-0.06, 0.03, 0), parent=tp)
-# the CommandPro lever (ground speed forward and back, header and reel buttons under the thumb)
-hv = empty('ctl_hydro', (2.33, CUSH + 0.15, 0.38))
-rod('hydro_stalk', (0, 0, 0), (0, 0.07, 0), 0.012, steel, hv)
-box('hydro_grip', (0.1, 0.06, 0.055), (0.01, 0.1, 0), dark, hv, bevel=0.012)
-box('hydro_btns', (0.04, 0.012, 0.035), (0.03, 0.135, 0), mat('lever_yellow', 0xf2c200, rough=0.4), hv)
-empty('mark_hydro_grip', (0.01, 0.1, 0), parent=hv)
-# the throttle: a three-position engine speed rocker on the console
-th = empty('ctl_throttle', (2.32, CUSH + 0.16, 0.44))
-box('throttle_rocker', (0.04, 0.02, 0.025), (0, 0.01, 0), gauge, th)
-# the CommandCenter display on the right front corner post, the gauge pod on the pedestal
-box('display_arm', (0.04, 0.04, 0.18), (2.95, 3.12, 0.7), dark, body)
-box('display', (0.03, 0.2, 0.26), (2.9, 3.2, 0.56), dark, body, rot=(0, -0.6, 0))
-box('display_glass', (0.005, 0.17, 0.23), (2.882, 3.2, 0.548), screen, body, rot=(0, -0.6, 0))
-box('cornerpost_pod', (0.07, 0.24, 0.12), (3.03, 3.0, 0.76), dark, body)
-# the fold-down trainer seat against the left wall
-box('trainer_seat', (0.36, 0.08, 0.3), (2.45, CUSH - 0.05, -0.64), seatp, body)
-box('trainer_back', (0.3, 0.4, 0.05), (2.45, CUSH + 0.2, -0.82), seatp, body)
-# anchors for his body: H-point, eyes, the ladder (rungs, the handrail), the door handle
-empty('mark_hpoint', (HX, HY, HZ))
-empty('mark_eye', (HX + 0.07, HY + 0.72, HZ))
-empty('mark_floor_heel', (HX + 0.62, FLOOR, HZ))
-# ladder: stringers and rungs from the ground to the platform, a handrail
-for z in (-1.1, -1.42):
-    rod('ladder_rail%.2f' % z, (2.8, 0.45, z), (2.45, FLOOR, z), 0.022, steel, body)
+# --- The landing left of the cab, its rails, the ladder down past the tyre
+grating(1.85, 2.66, 2.325, -1.425, -.88, S, 8); box(1.85, 2.66, 2.18, 2.285, -.95, -.88, D, 0); box(1.85, 1.90, 2.20, 2.30, -1.42, -.88, D, 0); box(2.61, 2.66, 2.20, 2.30, -1.42, -.88, D, 0)
+rail([(2.65, 2.32, -1.40), (2.65, 3.25, -1.40), (1.86, 3.25, -1.40), (1.86, 2.32, -1.40)], .020, Y, .08); rail([(2.65, 2.80, -1.40), (1.86, 2.80, -1.40)], .014, Y); rail([(1.86, 3.25, -1.36), (1.86, 3.25, -.90), (1.86, 2.32, -.90)], .018, Y, .06); rail([(1.86, 3.25, -1.40), (1.86, 3.25, -1.34)], .018, Y)
+lx = lambda y: 2.8 - .35*(y-.45)/(FLOOR-.45)
+for z in (-1.10, -1.42): prism([(lx(.45)-.03, .42), (lx(.45)+.03, .42), (lx(2.30)+.03, 2.30), (lx(2.30)-.03, 2.30)], z-.010, z+.010, S, b=0)
 for i in range(6):
-    f = (i + 0.5) / 6
-    box('rung%d' % i, (0.06, 0.025, 0.32), (2.8 - 0.35 * f, 0.45 + (FLOOR - 0.45) * f, -1.26), steel, body)
-box('platform', (0.8, 0.05, 0.55), (2.25, FLOOR - 0.03, -1.15), steel, body)
-rod('handrail', (2.65, FLOOR + 0.95, -1.4), (1.85, FLOOR + 0.95, -1.4), 0.02, yellow, body)
-for i in range(6):
-    f = (i + 0.5) / 6
-    empty('mark_step_%d' % (i + 1), (2.8 - 0.35 * f, 0.45 + (FLOOR - 0.45) * f + 0.0125, -1.26))
-empty('mark_grab_L', (2.25, FLOOR + 0.95, -1.4))
-box('door_handle', (0.14, 0.03, 0.03), (2.4, FLOOR + 0.9, -0.87), dark, body)
-empty('mark_door_L', (2.4, FLOOR + 0.9, -0.9))
+    f = (i+.5)/6; x, y = 2.8 - .35*f, .45 + (FLOOR-.45)*f; box(x-.045, x+.045, y-.022, y+.0125, -1.415, -1.105, S, .003); [box(x-.035+k*.03, x-.025+k*.03, y+.012, y+.017, -1.40, -1.12, B, 0) for k in range(3)]
+    empty('mark_step_%d' % (i+1), (x, y+.0125, -1.26))
+rail([(2.86, 1.25, -1.43), (2.90, 1.30, -1.46), (2.74, 2.55, -1.46), (2.65, 2.75, -1.41)], .015, Y, .05)
 
-# --- The unloading auger: tube folded along the left side, its spout 6.0 m out (a part of its own: 'spout')
+# --- The driver's place
+HX, HY, HZ = 2.02, CUSH+.1, 0
+seat(2.1, CUSH, 0, 'seat', w=.50, base=FLOOR-CUSH, back=.58)
+with tag('seat'): box(1.70, 1.80, CUSH+.56, CUSH+.80, -.15, .15, 'seat', .03); box(1.86, 2.26, CUSH+.17, CUSH+.23, -.375, -.285, 'seat', .015); box(1.84, 1.90, CUSH-.06, CUSH+.20, -.36, -.30, 'seat', 0); box(1.84, 1.90, CUSH-.07, CUSH-.03, -.35, -.18, 'seat', 0)
+with tag('console'):
+    prism([(1.78, CUSH+.02), (1.80, CUSH+.15), (2.34, CUSH+.15), (2.42, CUSH+.08), (2.40, CUSH-.02), (2.2, CUSH-.05)], .295, .465, 'console_grey', b=.014); box(1.90, 2.16, FLOOR, CUSH+.0, .31, .45, D, .01)
+    prism([(2.66, FLOOR), (2.90, FLOOR), (2.86, FLOOR+.50), (2.70, FLOOR+.50)], -.12, .12, 'console_grey', b=.014)
+box(1.80, 2.14, CUSH+.145, CUSH+.185, .315, .445, 'seat_passenger', .012)
+for i in range(4): box(2.17+(i % 2)*.05, 2.20+(i % 2)*.05, CUSH+.148, CUSH+.162, .32+(i//2)*.04, .345+(i//2)*.04, ('lever_yellow', 'bit_steel', 'knob_red', 'bit_steel')[i], 0)
+A = math.radians(60); WX, WY, R_ = HX+.495, HY+.38, .19
+sw = empty('ctl_steering', (WX, WY, 0), rz=-A)
+with on(sw): steering(R_, .016, column=.10); cyl((.09, 0, 0), (.60, 0, 0), .032, B, seg=10); box(.02, .06, -.0, .09, -.06, .06, B, .01)
+for nm, a in (('grip_L', 150), ('grip_R', 30)): empty('mark_'+nm, (0, R_*math.sin(math.radians(a)), R_*math.cos(math.radians(a))), parent=sw)
+cyl((2.80, FLOOR+.32, .10), (2.80, FLOOR+.32, .285), .015, S)
+for nm, z in (('brake_L', .162), ('brake_R', .24)):
+    bp = empty('ctl_'+nm, (2.80, FLOOR+.32, z))
+    with on(bp):
+        cyl((0, 0, -.018), (0, 0, .018), .022, S, seg=8); cyl((0, 0, 0), (.055, -.16, 0), .010, S, seg=6)
+        with at(.07, -.17, 0, rz=17): box(-.012, .008, -.045, .045, -.031, .031, 'rubber', .004); [box(-.016, -.011, -.03+i*.03-.005, -.03+i*.03+.005, -.028, .028, 'rubber', 0) for i in range(3)]
+    empty('mark_pedal_'+nm, (.055, -.17, 0), parent=bp)
+tp = empty('ctl_tilt', (2.78, FLOOR+.03, -.17), rz=.35)
+with on(tp): box(-.12, .01, .002, .022, -.035, .035, 'rubber', .004); box(-.01, .02, -.035, .01, -.03, .05, S, 0)
+empty('mark_pedal_tilt', (-.06, .03, 0), parent=tp)
+hv = empty('ctl_hydro', (2.33, CUSH+.15, .38))
+with on(hv): lathe([(.04, -.02), (.032, .01), (.018, .02), (.010, .04)], 'rubber', 'y', seg=10, cap=False); cyl((0, 0, 0), (.004, .08, 0), .010, S, seg=6); prism([(-.045, .072), (.05, .072), (.065, .10), (.052, .13), (-.035, .135), (-.052, .10)], -.027, .027, 'bit_black', b=.012); box(.02, .045, .128, .140, -.016, .016, 'lever_yellow', 0)
+empty('mark_hydro_grip', (.01, .1, 0), parent=hv)
+with on(empty('ctl_throttle', (2.32, CUSH+.16, .44))): box(-.022, .022, -.045, .018, -.013, .013, 'bit_steel', .003)
+with at(2.90, 3.18, .60, ry=33): box(-.016, .016, -.11, .11, -.145, .145, B, .008); box(-.0185, -.0165, -.095, .095, -.13, .13, 'screen', 0)
+rail([(2.91, 3.16, .62), (2.98, 3.12, .72), (3.04, 3.12, .83)], .016, B, .04); box(2.98, 3.05, 2.86, 3.04, .74, .84, 'console_grey', .008); box(2.975, 2.982, 2.90, 3.01, .76, .82, 'screen', 0)
+box(2.28, 2.64, CUSH-.10, CUSH-.01, -.80, -.50, 'seat_passenger', .025); box(2.30, 2.62, CUSH-.06, CUSH+.40, -.835, -.785, 'seat_passenger', .02); box(2.36, 2.56, FLOOR, CUSH-.09, -.78, -.60, D, 0)
+box(1.55, 1.75, 3.60, 3.83, -.45, .45, 'console_grey', .012)
+empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.62, FLOOR, 0)); empty('mark_grab_L', (2.25, FLOOR+.95, -1.4)); empty('mark_door_L', (2.4, FLOOR+.9, -.9))
+empty('seat', (2.1, CUSH-.3/1.6, 0))
+
+# --- The unloading auger (js/farm.js swings it out about y): turret, elbow, tube with its joints, the rubber spout, a lamp; its cradle on the tank
+lathe([(.20, 2.95), (.27, 2.95), (.27, 3.02), (.22, 3.04), (.22, 3.10)], D, 'y', AX, 0, AZ, 18); box(AX-.20, AX+.20, 2.88, 2.96, AZ-.20, -1.30, D, .01); prism([(AX-.18, 2.60), (AX+.18, 2.60), (AX+.18, 2.92), (AX-.18, 2.92)], -1.42, -1.31, D, b=0)
+box(.70, .80, 3.18, 3.36, -1.62, -1.37, D, .008)
 auger = empty('auger', (AX, AY, AZ))
-cyl('auger_tube', 0.17, AL, (AL / 2, 0, 0), cream, 'x', auger, 16)
-for i in range(4):
-    cyl('auger_band%d' % i, 0.185, 0.06, (0.6 + i * 1.6, 0, 0), dark, 'x', auger, 16)
-box('auger_rest', (0.12, 0.25, 0.12), (4.3, -0.25, 0), dark, auger)
-cyl('auger_turret', 0.24, 0.5, (0, -0.2, 0), dark, 'y', auger, 16)
-spout = empty('spout', (AL, -0.3, 0), parent=auger)
-cyl('spout_cone', 0.12, 0.6, (0, 0, 0), dark, 'y', spout, 12, r2=0.2)   # wide at the top like the drawn one
-
-# where Kelo-1 sits (userData.seat, his origin 0.3 units under the cushion top)
-empty('seat', (2.1, CUSH - 0.3 / 1.6, 0))
-
-# nothing in the driver's place cuts anything else (the column into the pedestal and the pedals on their shaft are
-# their mountings, so those two pairs are not checked)
-cab = ['seat_cushion', 'seat_back', 'seat_base', 'headrest', 'armrest_L', 'console', 'console_pad', 'display', 'trainer_seat', 'trainer_back', 'cab_floor']
-# nothing but the driver's place is inside the cab's free space (glass to glass, floor to roof)
-bpy.context.view_layer.update()
-inside = set(cab + ['pedestal', 'brake_shaft', 'console_sw0', 'console_sw1', 'console_sw2', 'display_glass', 'display_arm', 'cornerpost_pod'])
-ctl = set(m.name for e in bpy.data.objects if e.name.startswith('ctl_') for m in meshes_of(e))
-others = [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in inside and o.name not in ctl and o.name != 'cab_glass']   # (the glass is the cab's skin)
-space = box('cab_space', (1.48, 1.52, 1.6), (2.3, (FLOOR + ROOF) / 2, 0), dark)
-assert_apart('cab space', space, others)
-bpy.data.objects.remove(space)
-assert_apart('steering', 'ctl_steering', cab + ['ctl_hydro', 'ctl_brake_L', 'ctl_brake_R', 'ctl_tilt', 'display_arm'])
-assert_apart('brakes', ['ctl_brake_L'], ['ctl_brake_R', 'pedestal', 'cab_floor', 'ctl_tilt'])
-assert_apart('brake_R', ['ctl_brake_R'], ['pedestal', 'cab_floor'])
-assert_apart('tilt', 'ctl_tilt', ['pedestal', 'seat_base'])
-assert_apart('lever', ['ctl_hydro', 'ctl_throttle'], ['seat_cushion', 'seat_back', 'armrest_L', 'console_pad', 'display'])
-assert_apart('seat', ['seat_cushion', 'seat_back', 'headrest'], ['console', 'armrest_L', 'pedestal', 'trainer_seat', 'trainer_back'])
-join_parts()
-export(os.path.abspath(os.path.join(os.path.dirname(__file__), '../../../assets/models/vehicles/combine.glb')))
+with on(auger):
+    lathe([(.20, -.50), (.20, -.10), (.215, -.08), (.215, .02), (.17, .12), (.08, .185), (0, .19)], Y, 'y', seg=18, cap=False)
+    cyl((0, 0, 0), (AL, 0, 0), .168, Y, seg=18)
+    for x in (.45, 1.6, 3.2, 4.8): lathe([(.166, x-.05), (.19, x-.05), (.19, x-.012), (.178, x-.012), (.178, x+.012), (.19, x+.012), (.19, x+.05), (.166, x+.05)], D, 'x', seg=18, cap=False)
+    prism([(.22, .10), (3.1, .155), (3.1, .19), (.30, .30), (.18, .24)], -.012, .012, Y, b=0)
+    lathe([(.166, AL-.02), (.185, AL), (.185, AL+.03), (.10, AL+.12), (0, AL+.13)], D, 'x', seg=18, cap=False)
+    with wall(AL-.35, -.02, -.167, '-z'): lamp(.10, .06, .05)
+    with wall(2.4, .0, -.1685, '-z'): text('KELO 1', .17, 'decal_black', .002, r=.1685)
+sp = empty('spout', (AL, -.3, 0), parent=auger)
+with on(sp): loft([[(w*math.cos(2*math.pi*k/14)+o, y, w*math.sin(2*math.pi*k/14)) for k in range(14)] for y, w, o in ((.30, .165, 0), (.08, .185, 0), (-.10, .165, .01), (-.30, .135, .02))], 'rubber', cap=False); lathe([(.178, .05), (.195, .05), (.195, .09), (.178, .09)], S, 'y', seg=14, ring=True)
+apart('wheel and console', 'wheel', 'console'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
+finish('combine')

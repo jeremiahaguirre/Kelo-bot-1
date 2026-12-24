@@ -73,12 +73,15 @@ const SNOWT = 'A snowmobile trailer with a tilt deck', LOWBOY = 'A lowboy traile
 const PAVER = 'A tracked asphalt paver with a heated screed', SCREEN = 'A screening plant', DOZER = 'A crawler bulldozer with a six-way blade', CRUSHER = 'A mobile jaw crusher', GRAIN = 'A tandem-axle grain truck with a 20 ft box and roll tarp';
 const all = a => FLEET.concat(a || []);
 const P = {
+  // (goals beside the row-crop tractor's bay, x 28 to 36, z -6.6 to -2.6: (30, -8) and (30, -4) lay against and in the parked tractor, and what a trip came to hung on a centimetre of it)
   v1: { trips: [['A pickup truck', [34, 12], [72, -100], [104, -100], [21, 0], 'home'], ['A dump truck', [102, -98], [60, -20], 'home']] },
-  v2: { trips: [['A concrete mixer truck', [60, -20], [104, -110], [20, -30], 'home'], ['A heavy wrecker tow truck', [30, -8], [100, -100], 'home']] },
+  v2: { trips: [['A concrete mixer truck', [60, -20], [104, -110], [20, -30], 'home'], ['A heavy wrecker tow truck', [30, -12], [100, -100], 'home']] },
   v3: { trips: [['A crawler bulldozer with a six-way blade', [72, -140], 'home'], ['A motor grader with a 14 ft moldboard', [72, -100], [20, -140], 'home'], ['A single-drum vibratory soil compactor', [40, -106], 'home']] },
-  v4: { trips: [['A tandem vibratory asphalt roller', [72, -140], 'home'], ['A tracked asphalt paver with a heated screed', [72, -140], 'home'], ['A 180 hp row-crop tractor with 3-point hitch and PTO', [60, -20], 'home'], ['A mountain bike', [30, -4], [-10, 6], 'home']] },
+  v4: { trips: [['A tandem vibratory asphalt roller', [72, -140], 'home'], ['A tracked asphalt paver with a heated screed', [72, -140], 'home'], ['A 180 hp row-crop tractor with 3-point hitch and PTO', [60, -20], 'home'], ['A mountain bike', [30, 1], [-10, 6], 'home']] },
   // others left where he drives: on the bypass, in the yard's mouth, nose to nose in the lane
-  v5: { put: [['A dump truck', 68.5, -20, 1.57], ['A motor grader with a 14 ft moldboard', 66, -60, 1.57], ['A tandem vibratory asphalt roller', 36, 1, 0]], trips: [['A pickup truck', [72, -100], [21, 0], [60, -34]], ['A concrete mixer truck', [72, -100], [30, -8]]] },
+  // (crawlers cross the land on the low-loader: the paver by itself only round its own yard)
+  paver: { trips: [['A tracked asphalt paver with a heated screed', [24, -152], [-8, -152], 'home']] },
+  v5: { put: [['A dump truck', 68.5, -20, 1.57], ['A motor grader with a 14 ft moldboard', 66, -60, 1.57], ['A tandem vibratory asphalt roller', 36, 1, 0]], trips: [['A pickup truck', [72, -100], [21, 0], [60, -34]], ['A concrete mixer truck', [72, -100], [30, -12]]] },
   v6: { fleet: ['A pickup truck', 'A heavy wrecker tow truck'], job: 'tow', from: [63.5, -44, 1.776] },
   v7: { ll: LL, fleet: all([LL]), job: 'haul', from: [104.7, -110.2, -1.53], to: [-150, -100] },
   v8: { fleet: ['A pickup truck', 'A rowboat', 'A boat trailer', 'A dump truck'], job: 'boat' },

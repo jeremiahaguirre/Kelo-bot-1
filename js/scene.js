@@ -152,6 +152,8 @@ function keloFloorAt(x, z) {
       if (scale !== null && scale > y) y = scale;
       const porch = typeof farmPorchFloorAt === 'function' ? farmPorchFloorAt(x, z) : null;   // (the farmhouse's porch and its step, js/farmmodels.js)
       if (porch !== null && porch > y) y = porch;
+      const barn = typeof farmBarnFloorAt === 'function' ? farmBarnFloorAt(x, z) : null;   // (the big barn's slab and stall beds, js/farminside.js)
+      if (barn !== null && barn > y) y = barn;
       const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
       if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
@@ -2434,6 +2436,8 @@ function obstacleProbe(o, x, z) {
       if ((o.overhead || o.under) && typeof railBridgeColliderOnTop === 'function' && railBridgeColliderOnTop(x, z) === Boolean(o.under)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       // (up on an open span's road, what stands on the ground under it is not in the way)
       if (!o.railBridge && typeof railBridgeAboveGround === 'function' && railBridgeAboveGround(x, z)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
+      // (a building he goes into on foot, whole: in the way of machines only, its walls and posts are his, js/farm.js farmBuildingObstacles)
+      if (o.machines && !(typeof state !== 'undefined' && state.riding)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       if (o.hw === undefined) {
         const dx = x - o.x, dz = z - o.z, d = Math.sqrt(dx * dx + dz * dz);
         P.d = d - o.r;
@@ -2696,6 +2700,7 @@ const PATH_MARGIN = 0.18;
 // The cells an obstacle keeps him out of, worked out once and kept with it for as long as it stands where it is (every
 // search on foot or in a vehicle asked the distance to each of them again: half of a route search). None are kept for what
 // the rail bridge has a say in: that depends on where he is (js/railbridge.js).
+const PATH_NO_CELLS = new Int32Array(0);
 const pathCellsKept = { of: new WeakMap(), probe: null };
 function pathByTheBridge(o, reach) {
       if (o.overhead || o.under || o.railBridge) return true;
@@ -2706,6 +2711,7 @@ function pathByTheBridge(o, reach) {
 function pathCellsOf(o, R) {
       const K = pathCellsKept;
       if (K.probe !== obstacleProbe) { K.probe = obstacleProbe; K.of = new WeakMap(); }
+      if (o.machines && !(typeof state !== 'undefined' && state.riding)) return PATH_NO_CELLS;
       let e = K.of.get(o);
       if (e && e.x === o.x && e.z === o.z && e.r === o.r && e.hw === o.hw && e.hd === o.hd && e.rot === o.rot) return e.cells;
       const reach = (o.r || 0) + R + PATH_CELL, cells = [];

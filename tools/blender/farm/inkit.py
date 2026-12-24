@@ -18,10 +18,33 @@ def M(surface, tag, rgb, metal=0.0, rough=.7, **k):
     mat(n, rgb, metal, rough, **k)
     return n
 
+_solids = []
+def _solid(node, m, verts):
+    """what a walker 1 m high meets of this part, 0.23 to 1.05 m over the floor: its bounds in plan (moving doors have their own shape)"""
+    if node.startswith(('door__', 'stock__')) or _surf.get(m) == 'straw': return   # (nor loose straw; the bales are laid out by the game)
+    X, Y_, Z = zip(*[tuple(v) for v in verts])
+    if max(Y_) > FY + .23 and min(Y_) < FY + 1.05: _solids.append([min(X), max(X), min(Z), max(Z), 1 if node.startswith(('walls__b_long', 'walls__c_', 'walls__d_end')) else 0])
+def solids():
+    """the parts' bounds joined where one box covers two without taking in more than 0.03 m2 of free floor"""
+    L = [b for b in _solids]; area = lambda b: (b[1] - b[0]) * (b[3] - b[2])
+    changed = True
+    while changed:
+        changed = False; out = []
+        for b in sorted(L, key=area, reverse=True):
+            for q in out:
+                if q[4] != b[4]: continue
+                u = [min(q[0], b[0]), max(q[1], b[1]), min(q[2], b[2]), max(q[3], b[3]), q[4]]
+                over = max(0, min(q[1], b[1]) - max(q[0], b[0])) * max(0, min(q[3], b[3]) - max(q[2], b[2]))
+                if area(u) - area(q) - area(b) + over < (.12 * max(u[1] - u[0], u[3] - u[2]) if q[4] else .03) and max(q[0], b[0]) - min(q[1], b[1]) < .3 and max(q[2], b[2]) - min(q[3], b[3]) < .3: q[:] = u; changed = True; break
+            else: out.append(list(b))
+        L = out
+    return [[round((b[0] + b[1]) / 2, 3), round((b[2] + b[3]) / 2, 3), round((b[1] - b[0]) / 2, 3), round((b[3] - b[2]) / 2, 3), b[4]] for b in L]
+
 def add(node, m, verts, faces, uvs, smooth=False):
     """verts [(x,y,z)] game frame metres, faces index lists (counter-clockwise from outside), uvs one list a face, in metres"""
     b = _buf.setdefault((node, m), dict(v=[], f=[], u=[], s=[]))
     o = len(b['v'])
+    _solid(node, m, verts)
     b['v'] += [tuple(v) for v in verts]
     t = TILE.get(_surf.get(m), 1)
     for f, u in zip(faces, uvs):
@@ -143,7 +166,7 @@ def litter(node, m, x0, x1, z0, z1, y, h, step=.22, seed=0, blades=30, blade_m=N
 def bolt(node, m, at, axis='z', r=.018):
     lathe(node, m, [(0, 0), (r, 0), (r, .014), (0, .014)], at, 6, axis, False)
 
-def pack(path):
+def pack(path, solid=()):
     """Smaller on the way to the player: places as 16-bit steps of the mesh's own size (under half a millimetre in a 30 m barn), normals as bytes, texture
     places as 16-bit steps with their size in extras.uv, short indexes (KHR_mesh_quantization). js/farmmodels.js farmGlbFloats makes them numbers again."""
     import json, struct
@@ -168,6 +191,7 @@ def pack(path):
     while len(out) % 4: out.append(0)
     J['accessors'], J['bufferViews'], J['buffers'] = accs, views, [{'byteLength': len(out)}]
     for k in ('extensionsUsed', 'extensionsRequired'): J[k] = sorted(set(J.get(k, [])) | {'KHR_mesh_quantization'})
+    J['scenes'][0]['extras'] = {'solids': solid}   # (js/farm.js farmBuildingObstacles: [x, z, half width, half depth, wall] in metres)
     j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(out)) + struct.pack('<I4s', len(j), b'JSON') + j + struct.pack('<I4s', len(out), b'BIN\0') + bytes(out)); print('packed %s: %.0f KB' % (os.path.basename(path), os.path.getsize(path) / 1024))
 
@@ -181,6 +205,6 @@ def save(name):
         me.polygons.foreach_set('use_smooth', b['s']); me.update()
         o = bpy.data.objects.new(node + '_' + m, me); bpy.context.scene.collection.objects.link(o); o.parent = nodes[node]
     bpy.context.view_layer.update()
-    export(os.path.join(OUT, name + '.glb')); pack(os.path.join(OUT, name + '.glb'))
+    export(os.path.join(OUT, name + '.glb')); pack(os.path.join(OUT, name + '.glb'), solids()); _solids.clear()
     _buf.clear()
     for o in list(bpy.context.scene.objects): bpy.data.objects.remove(o)   # (the next file has its own parts only: barn_in.glb had the whole barn in it again, drawn twice)

@@ -1142,6 +1142,7 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
 function drvGrown(list, from, to, by) {
       const R = KELO_RADIUS + PATH_MARGIN + 0.01;
       return list.map(o => {
+        if (o.machines) o = { ...o, machines: false };   // (planned for a machine, also while he is still on foot)
         if (o.hw === undefined && !(o.r > 0)) return o;
         const a = obstacleProbe(o, from.x, from.z).d, g = Math.min(by, a - R, obstacleProbe(o, to.x, to.z).d - R);
         return g > 0 ? (o.hw === undefined ? { ...o, r: o.r + g } : { ...o, hw: o.hw + g, hd: o.hd + g }) : o;

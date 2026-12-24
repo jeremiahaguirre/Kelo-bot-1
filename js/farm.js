@@ -799,10 +799,13 @@ function farmBuildingObstacles() {
         // the bins and the dryer: each solid piece of the model, from its real bounds (farmPieceColliders)
         const cs = farmBuildingColliders(key);
         if (cs) { cs.forEach(c => list.push(c)); return; }
+        // (the finished barn he goes into: whole for the machines, for him its walls, posts and stalls)
+        const inner = key === 'barn' && b.stage === 'done' ? farmBarnSolids() : null;
+        if (inner) list.push(...inner);
         // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
-        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined });
+        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) });
       });
-      const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r]));
+      const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r, o.machines]));
       if (sig === farmObstacleList.sig) return;
       worldObstacles = worldObstacles.filter(o => !o.farm);
       list.forEach(o => worldObstacles.push(o));

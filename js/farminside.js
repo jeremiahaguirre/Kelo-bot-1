@@ -22,6 +22,33 @@ function farmInAt(key, x, z) { const r = farmBuildingRect(key), f = farmInFlip(k
 // Where a world point is in the barn, in its own metres
 function farmInLocal(key, p, out) { const r = farmBuildingRect(key), f = farmInFlip(key); out.x = (p.x - r.x) / FARM_U * f; out.z = (p.z - r.z) / FARM_U * f; return out; }
 
+// --- He in the barn ---------------------------------------------------------------------------------------------
+// What is in his way in there: the parts' own bounds, 0.23 to 1.05 m over the floor, as the models bring them (tools/blender/farm/inkit.py solids), in the
+// world; null while the barn is not there as a model (then it is one closed box, js/farm.js farmBuildingObstacles)
+function farmBarnSolids() {
+      const g = farmBuildingMeshes.barn, F = farmState().buildings; if (!g || !g.userData.glb) return null;
+      const out = [], f = farmInFlip('barn');
+      for (const key of ['barn', 'barnIn', 'stalls']) {
+        if (key === 'stalls' && (F.stalls || {}).stage !== 'done') continue;
+        const rec = typeof farmGlbCache !== 'undefined' && farmGlbCache.get(FARM_GLB_FILES[key]), L = rec && rec.scene && rec.scene.userData.solids;
+        if (!L) { if (key === 'barn') return null; continue; }
+        for (const [x, z, hw, hd, wall] of L) { const p = farmInAt('barn', x, z); out.push({ x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, barn: true, low: !wall }); }
+      }
+      // (his straw in the north bay, as far as it reaches)
+      const S = FARM_BALES.straw[0], n = farmBaleStock().straw, rows = Math.min(S.nz, Math.ceil(n / (S.nx * S.ny)));
+      if (rows) { const d = rows * 0.47, p = farmInAt('barn', S.x + S.nx * 0.455, S.z + d / 2); out.push({ x: p.x, z: p.z, hw: S.nx * 0.455 * FARM_U, hd: d / 2 * FARM_U, farm: true, barn: true, low: true }); }
+      return out;
+    }
+function farmBarnSolidsHave(key) { const rec = farmGlbCache.get(FARM_GLB_FILES[key]); return rec && rec.scene; }
+// Can he go in: finished, and there as a model
+function farmBarnOpen() { const b = farmState().buildings.barn; return Boolean(b && b.stage === 'done' && farmObstacleList.some(o => o.barn)); }
+// The slab and the stalls' beds as his floor (js/scene.js keloFloorAt), or null
+function farmBarnFloorAt(x, z) {
+      const S = typeof state !== 'undefined' && state.farm && state.farm.site;
+      if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || typeof farmBuildingMeshes === 'undefined' || (state.farm.buildings.barn || {}).stage !== 'done') return null;
+      return farmInFloor(x, z);
+    }
+
 // --- The cattle in the barn -------------------------------------------------------------------------------------
 // Stalls 0..11: west and east in turn from the door; x of a cow's middle in her stall, of the cow alley, at the feed
 const FARM_BARN = { stall: 7.2, alley: 4.45, feed: 3.25, lock0: 10.795, lock: 0.71, bay: 3.75, in: 13.2, z0: 11.25, pitch: 1.25, pen: { x: 5.7, z: -5.5, w: 3, d: 2.4, gate: -1.9 }, calf: { x: 7.4, z: -1.95, w: 1.6, d: 2, gate: -1.9 } };
@@ -205,11 +232,17 @@ function farmInsideFrame(now) {
       farmInLocal('barn', camera.position, L);
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - 9), Math.max(0, Math.abs(L.z) - 15)), low = camera.position.y - shell.position.y < 10 * FARM_U, inside = out === 0 && low;
       if (out < FARM_IN.load) farmInBuild();
+      // (the insides are there now, or his straw is more or less: his way round them too)
+      const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, Math.ceil(farmBaleStock().straw / 24)].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
       // the doors: for whoever comes to one, him, an animal, or somebody looking round
       near.n = near.s = near.pen0 = near.pen1 = false;
       const ask = (x, z) => { const D = FARM_IN.doorAt; if (Math.abs(x) < 3 && Math.abs(z - 15) < D) near.s = true; if (Math.abs(x) < 3 && Math.abs(z + 15) < D) near.n = true; };
       if (low && out < 6) ask(L.x, L.z);
-      if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 16) ask(L.x, L.z); }
+      if (state.botPos) { farmInLocal('barn', state.botPos, L); if (Math.abs(L.x) < 5 && Math.abs(L.z) < 16) ask(L.x, L.z);
+        // (a pen's gate: on his way into it or out of it)
+        const inPen = q => (q.z < -0.1 && q.z > (q.x < 0 ? -7.5 : -3.75) && Math.abs(q.x) > 2.4 && Math.abs(q.x) < 8.8 ? (q.x < 0 ? 'pen0' : 'pen1') : null), here = inPen(L); let to = null;
+        if (Math.abs(L.x) < 9 && Math.abs(L.z) < 15 && state.targetPos) { farmInLocal('barn', state.targetPos, L); to = inPen(L); }
+        if (here !== to) { if (here) near[here] = true; if (to) near[to] = true; } }
       if (farm2V.big) for (const s of farm2V.big) if (s.path.length > s.pi) { farmInLocal('barn', s, L); ask(L.x, L.z); if (s.stall || s.area !== 'barn') { if (L.z > -4.6 && L.z < 0.7 && Math.abs(L.x) < 7.2) near[L.x < 0 ? 'pen0' : 'pen1'] = true; } }
       let open = false;
       const D = I.doors, dr = shell.userData.doors || {}, st = farmBuildingMeshes.stalls, pens = st && st.userData.doors || {};

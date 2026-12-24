@@ -620,7 +620,7 @@ function farmBuildingFromGlb(key, scene) {
         const m = /^(frame|walls|roof|fit|door)__/.exec(node.name);
         if (!m) return;
         // (a door or gate moves: its own group, never joined with the rest: js/farminside.js)
-        const door = m[1] === 'door' ? doors[node.name.slice(6)] = new THREE.Group() : null; if (door) { door.name = node.name; g.add(door); stages.walls.push(door); }
+        const door = m[1] === 'door' ? doors[node.name.slice(6)] = new THREE.Group() : null; if (door) { door.name = node.name; door.userData.solidDoor = true; g.add(door); stages.walls.push(door); }
         node.traverse(o => {
           if (!o.isMesh) return;
           const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material));   // (its own copy: joining the finished building disposes it)

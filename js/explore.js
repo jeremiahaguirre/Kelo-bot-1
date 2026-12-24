@@ -768,7 +768,7 @@ let exploreBoxesKept = { from: null, n: -1, ver: -1, frame: 0, list: [] };
 function exploreWallBoxes() {
       if (typeof worldObstacles === 'undefined') return [];
       const K = exploreBoxesKept, ver = typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0;
-      if (K.from !== worldObstacles || K.n !== worldObstacles.length || K.ver !== ver || ++K.frame > 60) exploreBoxesKept = { from: worldObstacles, n: worldObstacles.length, ver, frame: 0, list: worldObstacles.filter(o => o.hw !== undefined) };
+      if (K.from !== worldObstacles || K.n !== worldObstacles.length || K.ver !== ver || ++K.frame > 60) exploreBoxesKept = { from: worldObstacles, n: worldObstacles.length, ver, frame: 0, list: worldObstacles.filter(o => o.hw !== undefined && !o.low) };
       return exploreBoxesKept.list;
     }
 

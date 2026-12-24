@@ -107,6 +107,11 @@ function lineCratePut(key) {
       return true;
     }
 
+// Its papers lie at the Post Office and he can take them now (not while something else stands on the pad, or right after a walk there that came to nothing)
+function lineMailCome() {
+      const m = state.mailbox.find(q => q.kind === 'linecrate'), key = m && lineRecord() && LINE_ORDER.find(k => lineStep(k) === 'asked' && lineRecord()[k].mail === m.id);
+      return Boolean(key && (HVY[key] || !state.poCrate) && canTry('mail'));
+    }
 function lineFree() { return !(lineBusy || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.riding || state.isCollectingMail); }
 // Something of it is under way: on the pad, on the forks, on the platform or upstairs, or the pallet truck is out
 function linePending() {

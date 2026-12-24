@@ -24,12 +24,17 @@ function glassHeatBeam() {
 	#include <colorspace_fragment>
 }` });
       const m = new THREE.Mesh(geo, mat); m.name = 'furnace light'; m.visible = false; m.castShadow = m.receiveShadow = false;
-      Object.assign(m.userData, { noShadow: true, castLocked: true, keepLook: true, noCollide: true });
+      Object.assign(m.userData, { noShadow: true, castLocked: true, keepLook: true, solidPass: 'light' });
       if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(m);
-      glassBeams.push(m); return m;
+      return m;
     }
+// (hung on the furnace only while its door is up: light is no part of the machine's size, nor of what he bumps into)
 function glassBeamFrame() {
-      for (const b of glassBeams) { const d = b.parent && b.parent.userData.door, k = d ? Math.max(0, Math.min(1, (d.position.y - 0.8) / GLASS_DOOR_LIFT)) : 0; b.visible = k > 0.01; b.material.uniforms.up.value = k; }
+      for (const { host, door, beam } of glassBeams) {
+        const k = Math.max(0, Math.min(1, (door.position.y - 0.8) / GLASS_DOOR_LIFT)), on = k > 0.01;
+        if (on !== beam.visible) { beam.visible = on; if (on) host.add(beam); else host.remove(beam); }
+        beam.material.uniforms.up.value = k;
+      }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(glassBeamFrame);
 function glassFurnaceModel() {
@@ -51,7 +56,7 @@ function glassFurnaceModel() {
       mmBox(door, 0.5, 0.5, 0.05, 'steel', 0, 0, 0);
       mmBox(door, 0.42, 0.42, 0.02, 'firebrick', 0, 0.04, -0.03);
       mmCyl(door, 0.012, 0.25, 'chrome', 0, 0.1, 0.035, { axis: 'x' });
-      const beam = glassHeatBeam(); beam.position.set(0, 0.88, 0.7); g.add(beam);
+      const beam = glassHeatBeam(); beam.position.set(0, 0.88, 0.7); glassBeams.push({ host: g, door, beam });
       // Burner at the back with its gas train (valve, regulator, pipe down to the floor), thermocouple controller
       mmCyl(g, 0.05, 0.1, 'steel', 0.4, 0.95, -0.65, { axis: 'z' });
       mmCyl(g, 0.09, 0.05, 'blue', 0.4, 0.95, -0.72, { axis: 'z' });
@@ -60,7 +65,7 @@ function glassFurnaceModel() {
       mmRBox(g, 0.3, 0.22, 0.1, 'plasticDark', -0.45, 1.2, 0.65, { r: 0.012 });
       mmLabel(g, '2100 F', 0.2, 0.07, -0.45, 1.32, 0.703, { bg: '#020617', fg: '#f97316' });
       mmButtons(g, 3, -0.45, 1.25, 0.7, { gap: 0.05 });
-      return mmFinish(g, 'glassfurnace', { inside, door, beam, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
+      return mmFinish(g, 'glassfurnace', { inside, door, plate: { y: 0.87, z: 0.6 }, w: 1.4, d: 1.2 });
     }
 
 function gloryHoleModel() {

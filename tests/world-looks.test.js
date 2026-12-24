@@ -55,8 +55,9 @@ test('LOOK-2: a puff of smoke or dust thins out before what is behind it', () =>
   assert.ok(r.v && r.f && r.u.includes('lookPrev') && r.u.includes('lookSSR')); assert.equal(r.key, 'lookSoftPuff');
 });
 test("LOOK-3: the furnace's light shows only while its door is up", () => {
-  const r = ask(`const b = { parent: { userData: { door: { position: { y: 0.8 } } } }, visible: true, material: { uniforms: { up: { value: 1 } } } }, out = []; glassBeams.push(b); for (const k of [0, 0.5, 1]) { b.parent.userData.door.position.y = 0.8 + k * GLASS_DOOR_LIFT; glassBeamFrame(); out.push([b.visible, +b.material.uniforms.up.value.toFixed(2)]); } glassBeams.pop(); return out;`);
-  assert.deepEqual(r, [[false, 0], [true, 0.5], [true, 1]]);
+  const r = ask(`const held = [], host = { add: b => held.push(b), remove: b => held.splice(held.indexOf(b), 1) }, b = { host, door: { position: { y: 0.8 } }, beam: { visible: false, material: { uniforms: { up: { value: 1 } } } } }, out = []; glassBeams.push(b);
+    for (const k of [0, 0.5, 1, 0]) { b.door.position.y = 0.8 + k * GLASS_DOOR_LIFT; glassBeamFrame(); out.push([b.beam.visible, held.length, +b.beam.material.uniforms.up.value.toFixed(2)]); } glassBeams.pop(); return out;`);
+  assert.deepEqual(r, [[false, 0, 0], [true, 1, 0.5], [true, 1, 1], [false, 0, 0]]);
 });
 test('BUG-463: the morning mist on the lake thins out at its edges and round the boat he is in', () => {
   const T = require('three'), src = fs.readFileSync(path.join(__dirname, '../js/realism.js'), 'utf8'), at = src.indexOf('mistMat.onBeforeCompile = shader => {'), body = src.slice(at + 'mistMat.onBeforeCompile = shader => {'.length, src.indexOf('mistMat.customProgramCacheKey')).replace(/};\s*$/, '');

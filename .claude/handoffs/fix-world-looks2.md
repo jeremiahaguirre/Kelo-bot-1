@@ -25,4 +25,4 @@
 scripts/looks-rig.cjs now sets controls.target too: before, the mirror could be dark in its pictures.
 
 ## Tests
-Affected set against b86d1628 (431 of 463 files): still running when this was written.
+Affected set against b86d1628: 431 files, 1 failure (the furnace's light cone counted in the furnace's size). Cured: the cone hangs on the furnace only while its door is up. The 56 files the changes after that run reach: 504 of 504. The 431 were not run again; no full npm test.

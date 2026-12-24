@@ -21,7 +21,7 @@ Full npm test, build:web, an old save, Low and Balanced, frame time on floor 2 w
 
 ## Open findings
 - Not mine, in the trial too: Pacific Surf, he stands 0.5 u in the shop's floor for 0.4 s (11772.7,79.2), 6.9 cm; the beach cruiser at his thigh 0.8 s, 6.9 cm (11753.3,138.9); Casa Luz 4.2 cm for a moment. Bright Byte 3.5 cm for 1 s at (11997.5,-207.4): seen in 2 runs of 3 with this branch, not in the one of the trial.
-- Beach Gear: what he carries went 18.4 cm into the stock for 0.4 s, seen once in five runs.
+- Beach Gear: what he carries went 18.4 cm into the stock for 0.4 s, seen once in four runs (an earlier build of this branch), not in the last two.
 - pop-check: the laser's cut panel is "from nowhere" in his hands (it is made as he takes it), before and after.
 - scripts/pop-check.cjs here still stops at once; fix/item-models15's scripts work, with state.workshop.line deleted at the start.
 

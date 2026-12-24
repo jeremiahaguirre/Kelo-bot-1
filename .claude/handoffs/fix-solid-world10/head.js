@@ -1,0 +1,13 @@
+(() => { const S = window.__solid, f0 = S.frame; const T = S.tr = { head: {}, frames: 0 }; let items = [], n = 0, last = null;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(); let cap = null;
+  const fit = () => { const B = new THREE.Box3(), inv = new THREE.Matrix4().copy(keloHead.matrixWorld).invert(), v = new THREE.Vector3(), M = new THREE.Matrix4(); const ant = typeof keloAntenna !== 'undefined' ? keloAntenna : null; const skip = o => { while (o && o !== keloHead) { if (o === ant) return true; o = o.parent; } return false; };
+    keloHead.traverseVisible(o => { if (!o.isMesh || skip(o)) return; const p = o.geometry.attributes.position; M.multiplyMatrices(inv, o.matrixWorld); for (let i = 0; i < p.count; i += 3) B.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(M)); });
+    const s = B.getSize(new THREE.Vector3()), c = B.getCenter(new THREE.Vector3()), r = Math.min(s.x, s.y, s.z) / 2; T.size = s.toArray().map(q => +q.toFixed(3)); cap = { c, r, s }; };
+  S.frame = ms => { f0(ms); if (state.riding || keloGroup.visible === false) return; T.frames++;
+    if (!cap || T.frames % 150 === 0) fit(); const p = keloGroup.position; if (n++ % 8 === 0 || !last || last.distanceTo(p) > 0.5) { items = S.gather(p.x, p.z, 1.6); last = p.clone(); }
+    const sc = Math.hypot(...keloHead.matrixWorld.elements.slice(4, 7)), hx = Math.max(0, cap.s.x / 2 - cap.r), hy = Math.max(0, cap.s.y / 2 - cap.r); const up = hy > hx;
+    a.copy(cap.c); b.copy(cap.c); if (up) { a.y -= hy; b.y += hy; } else { a.x -= hx; b.x += hx; } keloHead.localToWorld(a); keloHead.localToWorld(b);
+    const lying = keloBody.matrixWorld.elements[5] / Math.hypot(...keloBody.matrixWorld.elements.slice(4, 7)) < 0.6; if (lying) return;
+    for (const it of items) { const d = S.depth(it, a, b, cap.r * sc); if (d <= S.tol || !S.shown(it.o)) continue; let q = it.o, own = false; while (q && !own) { own = q === keloGroup || (typeof carriedObject !== 'undefined' && q === carriedObject) || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)); q = q.parent; } if (own) continue;
+      const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.toArray().map(v => v.toFixed(1)).join() + '|' + S.step, h = T.head[k] || (T.head[k] = { ms: 0, cm: 0 }); h.ms += ms; const cm = d / 1.6 * 100; if (cm > h.cm) { h.cm = +cm.toFixed(1); h.at = p.toArray().map(v => +v.toFixed(2)); h.rot = +keloGroup.rotation.y.toFixed(2); h.head = a.toArray().map(v => +v.toFixed(2)); h.size = it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)); h.walk = Boolean(indoorTrip.active && indoorTrip.path); } } };
+})()

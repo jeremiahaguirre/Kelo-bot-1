@@ -1385,6 +1385,9 @@ function driveGameMs() {
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
+// (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
+// that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
+function driveAtGate() { return typeof keloSeeingTo === 'function' && keloSeeingTo(); }   // (js/holds.js)
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1395,6 +1398,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
+          if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
           const d = Math.hypot(tp.x - p.x, tp.z - p.z);
           const near = Math.max(0.6, typeof arrivalRadius === 'function' ? arrivalRadius(tp) + 0.15 : 0);
           const manoeuvring = state.riding && typeof manState !== 'undefined' && !!manState.traj;
@@ -1850,7 +1854,8 @@ async function drivePassing(v, wp, last = false) {
       const mesh = vehicleMeshes[v.id], me = typeof drvSize === 'function' && mesh ? drvSize(v, mesh) : null, wide = Math.max(8, ((me && me.turnR) || 0) + 1);
       state.targetPos = { x: wp.x, z: wp.z };
       let best = Infinity, bestAt = driveGameMs();
-      while (state.riding === v.id && vehFramesRunning()) {
+      while ((state.riding === v.id || driveAtGate()) && vehFramesRunning()) {
+        if (driveAtGate()) { best = Infinity; bestAt = driveGameMs(); await new Promise(r => setTimeout(r, 250)); continue; }
         const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
         if (d < (last ? Math.max(2, arrivalNear(state.targetPos)) : wide) || (best < wide && d > best + 3)) return true;
         if (d < best - 0.4) { best = d; bestAt = now; }

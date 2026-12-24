@@ -329,7 +329,7 @@ async function farm2FeedCattle() {
 // --- The hens by hand: feed out of the sack into the hopper on the coop's wall, eggs out of the tray under the nest boxes ----------------------
 // (he stood 2.5 m off the coop with hanging arms and empty hands, 87 and 104 seconds, BUG-294)
 // The hopper hangs between the door and the window; the tray lies along the foot of the nest-box bank on the west wall (js/farm2models.js)
-const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.56, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
+const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.4, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
 function farm2CoopAt(x, z) { const r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z); return { x: r.x + x, z: r.z + z, y, r }; }
 function farm2HopperSpot() { const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
 function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
@@ -389,22 +389,26 @@ async function farm2PourFeed(sack, ms) {
         }
       } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
     }
-// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in
+// One egg after another out of the tray into the flat on his other hand: down, picked up, over, laid in. (He stands close, and takes them
+// where they lie before him: 56 cm off and 35 cm to either side his hand stopped up to 37 cm short of them)
 async function farm2GatherEggs(flat, eggs, ms) {
       const G = farm2CoopGear, clock = keloClock(), S = farm2EggSpot(), lie = Math.min(FARM2_EGG_TRAY.cells, eggs), full = Math.min(30, eggs), trips = Math.max(1, Math.round(ms / 2600)), y = farm2CoopAt(0, 0).y + (FARM2_EGG_TRAY.h + 0.2) * FARM_U;
       const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), egg = new THREE.Mesh(new THREE.SphereGeometry(0.0215 * FARM_U, 10, 8), new THREE.MeshStandardMaterial({ color: 0xb5714a, roughness: 0.55 }));
       egg.scale.set(1.3, 1, 1); egg.castShadow = true; scene.add(egg); G.busy = true;
       const hand = () => {
         const t = Math.min(0.9999, clock() / ms) * trips, i = Math.floor(t), k = t - i, e = q => q * q * (3 - 2 * q);
-        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.16) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.7 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
-        const f = k < 0.4 ? 1 - e(k / 0.4) : k < 0.5 ? 0 : k < 0.9 ? e((k - 0.5) / 0.4) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
-        egg.visible = k >= 0.45 && k < 0.95; egg.position.copy(H); egg.position.y -= 0.03 * FARM_U;
-        const got = (i + (k >= 0.45 ? 1 : 0)) / trips, in_ = (i + (k >= 0.95 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * in_)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
+        A.set(S.x + (FARM2_EGG_TRAY.stand - 0.04) * FARM_U, y, S.z + (((i * 7) % 9) / 8 - 0.5) * 0.3 * FARM_U); flat.obj.getWorldPosition(B); B.y += 0.1 * FARM_U; B.x += 0.02;
+        const f = k < 0.34 ? 1 - e(k / 0.34) : k < 0.52 ? 0 : k < 0.84 ? e((k - 0.52) / 0.32) : 1; H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.12 * FARM_U;
+        egg.visible = k >= 0.48 && k < 0.96;
+        const got = (i + (k >= 0.48 ? 1 : 0)) / trips, inn = (i + (k >= 0.96 ? 1 : 0)) / trips; farm2ShowEggs(flat.item, Math.round(full * inn)); if (G.tray) farm2ShowEggs(G.tray, Math.round(lie * (1 - got)));
         return H;
       };
       const reach = () => ({ l: null, r: hand() });
+      // (the egg is in his palm, wherever that is: drawn where the hand was meant to be, it flew up to 37 cm before it)
+      const inPalm = () => { const [p, q] = [keloLeftHand, keloRightHand].map((h, i) => h.localToWorld((i ? A2 : A1).set(0, -KELO_PALM, 0))); egg.position.copy(p.distanceToSquared(H) < q.distanceToSquared(H) ? p : q); egg.position.y -= 0.02 * FARM_U; };
+      const A1 = new THREE.Vector3(), A2 = new THREE.Vector3();
       if (typeof setKeloReach === 'function') setKeloReach(reach);
-      try { while (clock() < ms) { await keloNextFrame(); if (state.riding) break; } }
+      try { while (clock() < ms) { await keloNextFrame(); inPalm(); if (state.riding) break; } }
       finally { if (typeof clearKeloReach === 'function') clearKeloReach(reach); scene.remove(egg); egg.geometry.dispose(); egg.material.dispose(); farm2ShowEggs(flat.item, full); if (G.tray) farm2ShowEggs(G.tray, 0); G.busy = false; G.shown = -1; }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farm2EggTrayFrame);
@@ -470,16 +474,51 @@ function farm2SupplyOrder(keys, why) {
 
 // --- Health, calving and the daily look ------------------------------------------------------------------------
 function farm2AnimalSpot(a) { const R = farm2Rects(); const r = a.inPen || !R.herdOut ? R.pen : R.pasture; return a.x != null ? { x: a.x, z: a.z } : { x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 }; }
+// Up to a cow or a calf, to her side: she stands for him, his hands on her flank. (He went for a spot 1.7 u from her middle whichever way she stood, inside
+// her as often as not: solid, he never got there and gave the sick one up.) From the barn or the milk house, where he does not go in, she comes out to the
+// pen for it and goes back after (he treated her from outside the wall, 21 u off). a.outFor, saved: she is in the pen for this only. A function that lets her go
+// again, or null
+async function farm2Beside(a) {
+      const s0 = farm2Sprite(a.id), back = () => { if (a.outFor) { a.outFor = false; a.inPen = false; farm2Place3D(); } };
+      if (s0 && !a.inPen && (s0.area === 'barn' || s0.area === 'milk')) {
+        a.inPen = a.outFor = true; farm2Place3D();
+        farmSay(`Bringing ${a.name || 'her'} out to the pen`, '🐄');
+        const t0 = Date.now(); while (s0.path.length > s0.pi && Date.now() - t0 < 240000 / farmFastK()) await farmPause(500);
+      }
+      const letGo = await farm2BesideHer(a);
+      if (!letGo) { back(); return null; }
+      return () => { letGo(); back(); };
+    }
+async function farm2BesideHer(a) {
+      for (let n = 0; n < 3; n++) {
+        const s = farm2Sprite(a.id), at = s || farm2AnimalSpot(a);
+        if (Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) > 14 && !(await farmGo(at, 240000, 12))) { if (n > 1) return null; continue; }
+        if (!s) return () => {};
+        s.held = Date.now() + 90000;
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * FARM_U * s.sc, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
+        const sides = [1, -1].map(k => ({ k, x: s.x + nx * d * k, z: s.z + nz * d * k })).sort((p, q) => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) - Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z));
+        for (const q of sides) {
+          if (!(await farm2StandAt({ x: q.x, z: q.z, face: Math.atan2(-nx * q.k, -nz * q.k) }))) continue;
+          s.held = Date.now() + 30 * 60000;
+          const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
+          const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
+          if (typeof setKeloReach === 'function') setKeloReach(reach);
+          return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
+        }
+        s.held = 0;   // (she stands against a rail or another one: again, from where she is then)
+      }
+      return null;
+    }
 async function farm2Treat(a) {
       const X = farm2State();
-      const p = farm2Sprite(a.id) || farm2AnimalSpot(a);
-      if (!(await farmGo({ x: p.x + 1.2, z: p.z + 1.2 }, 240000))) return farmRouteWait('reaching the animal');
+      const letGo = await farm2Beside(a);
+      if (!letGo) return farmRouteWait('reaching the animal');
       const T = { mastitis: 'Strip the quarter, a CMT paddle: clinical mastitis. Intramammary antibiotic, her milk kept out of the tank for the withdrawal days.',
         lameness: 'Lift the foot, trim it, a block on the good claw.', 'foot rot': 'Swollen between the claws: clean, a long-acting antibiotic, dry bedding.',
         pinkeye: 'A cloudy eye: a patch and an antibiotic shot.', scours: 'Weak and loose: electrolytes in a bottle twice a day, kept warm.' }[a.sick] || 'Temperature, a look, the right treatment.';
       const kit = farmStock('vetkit') >= 0.1;
       farmSay(`Treating ${a.name}`, '🩺', kit ? T : `I have no vet supplies left, so I call the vet out for ${a.name}.`);
-      await farmPause(jobMinutesMs(kit ? 5 : 10));
+      try { await farmPause(jobMinutesMs(kit ? 5 : 10)); } finally { letGo(); }
       if (kit) farmUse('vetkit', 0.15);
       else { farm2Earn(-180, `Vet call for ${a.name}`); farm2SupplyOrder(['vetkit'], 'The vet kit is used up'); }
       X.vet.unshift({ day: Math.floor(farmDayNow()), who: a.name, what: a.sick, by: kit ? 'him' : 'the vet' });
@@ -490,10 +529,10 @@ async function farm2Treat(a) {
 async function farm2CheckCalf(b) {
       const X = farm2State(), calf = X.herd.find(a => a.id === b.id);
       if (!calf) return farmRouteWait('finding the calf');
-      const p = farm2Sprite(calf.id) || farm2AnimalSpot(calf);
-      if (!(await farmGo({ x: p.x + 1, z: p.z + 1 }, 240000))) return farmRouteWait('reaching the calf');
+      const letGo = await farm2Beside(calf);
+      if (!letGo) return farmRouteWait('reaching the calf');
       farmSay('A new calf', '🐮', `${b.dam}'s ${b.sex === 'm' ? 'bull' : 'heifer'} calf: up and sucking, navel dipped in iodine, an ear tag in. Colostrum in the first hours is everything.`);
-      await farmPause(jobMinutesMs(4));
+      try { await farmPause(jobMinutesMs(4)); } finally { letGo(); }
       if (farmStock('vetkit') > 0.05) farmUse('vetkit', 0.05);
       b.checked = true;
       const dam = X.herd.find(a => a.name === b.dam); if (dam) dam.inPen = false;

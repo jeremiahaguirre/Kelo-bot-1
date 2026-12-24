@@ -29,3 +29,9 @@ it('with the gate open he drives through it', () => {
 it('both on one side of the fence: the wide way as before', () => {
   for (const [a, b] of [[{ x: 330, z: -40 }, { x: 420, z: -60 }], [{ x: 180, z: -24 }, { x: 290, z: -40 }]]) assert.ok(way(a, b).wide > 0);
 });
+it('a drive to somewhere goes on after the gate: while he is out of the cab opening it, his own spot is no arrival (no combine got from the farm to the garage hall)', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { const T = [], st = setTimeout, ride = state.riding; setTimeout = f => { T.push(f); return 0; }; const tick = () => { const q = T.splice(0); q.forEach(f => f()); }; let got = null;
+    try { state.riding = null; state.botPos = { x: 336, z: -20 }; state.targetPos = { ...state.botPos }; farmGateRt.busy = true; const seen = []; waitForDriveArrival(600000, 40000).then(v => { got = v; }); const first = T.length; tick(); tick(); seen.push(T.length);
+      farmGateRt.busy = false; state.riding = 'd'; state.targetPos = { x: 86, z: -120 }; tick(); seen.push(T.length); state.botPos = { x: 86, z: -120 }; tick(); return JSON.stringify({ first, seen, left: T.length }); } finally { setTimeout = st; farmGateRt.busy = false; state.riding = ride; } })()`));
+  assert.deepEqual(r, { first: 1, seen: [1, 1], left: 0 });
+});

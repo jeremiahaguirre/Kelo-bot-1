@@ -267,6 +267,9 @@ test('the edge of a floor more than a step high is known to his planner, that of
   const l = edge(0.52), by = (x, z) => l.some(o => Math.hypot(o.x - x, o.z - z) < 0.3);
   for (const p of [[-1, 3], [1, 3], [0, 2], [0, 4]]) assert.ok(by(...p), 'known at ' + p);
   assert.ok(!by(0, 3), 'its middle is free'); assert.strictEqual(edge(0.28).length, 0, 'a low one he steps up on to');
+  // (a crack between two pieces of it is no edge)
+  const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 6 && z >= -6 && z <= 6 && Math.abs(z - 1.1) > 0.1 ? 3 : 0);'); w.add(12, 3, 7, 0, -2.5); w.add(12, 3, 4.8, 0, 3.6); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  assert.strictEqual(w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 4 && Math.abs(o.z - 1.1) < 1).length, 0, 'the crack');
 });
 test('a staff door\'s leaf is known to his planner where it will stand open, shut as it is; the doorway beside it is free', () => {
   const w = world(`var WS_DOOR = { swing: 1.5 }, host = new THREE.Group(), leaf = new THREE.Group(); scene.add(host); host.add(leaf); leaf.position.set(-0.75, 0, 2); leaf.userData.wsOut = 1;

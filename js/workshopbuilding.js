@@ -872,8 +872,8 @@ function buildWorkshop3D() {
       for (let x = -hx + 0.3; x <= hx - 0.2; x += W / 5) mmBox(wsGroup, 0.14, 0.5, D - 0.4, mmMat('navy'), x, WS_EAVE - 0.6, 0);
       // A 10 t bridge crane over the high bay. The bay is 4 units (2.5 m) wide and runs the
       // length of the building, so the runways run along z (hung from the floor-3 deck) and the bridge spans x.
-      // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there.
-      const C10 = { rw: [-7.45, -4.35], z0: -7.1, z1: 2.05, y: WS_F3 - 1.6, railH: 0.25 };
+      // Their north ends stop short of the stair landings (z 2.2 on): no head room under a crane there, and his head comes to 2.0 as he turns (BUG-443).
+      const C10 = { rw: [-7.45, -4.35], z0: -7.1, z1: 1.8, y: WS_F3 - 1.6, railH: 0.25 };
       const c10x = (C10.rw[0] + C10.rw[1]) / 2, c10half = (C10.rw[1] - C10.rw[0]) / 2, c10top = C10.y + C10.railH;
       C10.rw.forEach(x => {
         mmBox(wsGroup, 0.25, C10.railH, C10.z1 - C10.z0, yellow, x, C10.y, (C10.z0 + C10.z1) / 2);

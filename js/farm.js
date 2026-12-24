@@ -201,7 +201,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       const type = vehicleTypeFor(v.name);
-      state.ridingSpeed = type.speed * speedK * Math.min(3, farmFastK());
+      state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)
       const from = { ...state.botPos };
       const ok = await farmGo(target, ms, straight);
       if (state.riding !== v.id) return false;

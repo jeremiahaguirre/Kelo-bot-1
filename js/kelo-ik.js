@@ -411,7 +411,7 @@ function keloApplyIK(t, dt, ctx) {
             // lifting off: remember where from, and look where it will land
             F.planted = false;
             F.liftX = F.lx; F.liftY = F.ly; F.liftZ = F.lz;
-            F.landProbed = 0; F.rel = 0; F.go = null;
+            F.landProbed = 0; F.rel = 0; F.go = null; F.off = F.push = null;
             // (a late lift-off, e.g. the start clip handing over to the walk cycle with this foot already
             // mid-swing, lets go over the rest of the swing instead of leaping to the animated foot)
             F.liftP = S.prog;
@@ -419,7 +419,8 @@ function keloApplyIK(t, dt, ctx) {
             // already in the air when a different swing takes over (stopping: the settle step brings home
             // the foot that was swinging): carry on from where the foot is, not from where it lifted off
             F.liftX = F.tx; F.liftZ = F.tz;
-            F.landProbed = 0; F.rel = 0;
+            F.landProbed = 0; F.rel = 0; F.off = null;
+            F.push = { x: F.vx || 0, z: F.vz || 0 };   // (and goes on with the speed it has: it stood still in the air for a frame)
             F.liftP = S.prog;
           }
           F.src = src;
@@ -446,11 +447,20 @@ function keloApplyIK(t, dt, ctx) {
           const clear = Math.max(0, A.y - (floorY + KELO_IK.ankle));
           // the first bit of the swing lets go of the planted spot (from where the swing really began)
           const p0 = Math.min(0.95, F.liftP || 0);
-          let rel = smoothstep((p - p0) / ((1 - p0) * (0.3 + 0.7 * Math.min(1, p0 / 0.3))));
-          // (over 4 frames at the least as he sets off: as a turn on the spot ran into a walk, the step was half over in one frame and his
-          // foot 22 cm on, BUG-268. At a walk the step itself is as quick as that and has its own time)
-          rel = F.rel = Math.min(rel, (F.rel || 0) + dt * (14 + 46 * smoothstep(((a.speed || 0) - 0.5) / 0.8)));
-          T.set(F.liftX + (A.x - F.liftX) * rel, g + KELO_IK.ankle + clear, F.liftZ + (A.z - F.liftZ) * rel);
+          // (he takes the step's own path from there, and how far his foot was off it goes away over the swing. Held on its spot
+          // while the step went on without it, the foot caught up at 10.9 cm a frame, six times his walk, BUG-268)
+          const y = g + KELO_IK.ankle + clear;
+          if (!F.off) F.off = { x: F.liftX - A.x, y: F.ty !== undefined && Math.abs(F.ty - y) < 0.6 ? F.ty - y : 0, z: F.liftZ - A.z };
+          else {   // (it gathers speed over the first quarter: the step's own path may be in full swing by then)
+            const h = 1 - smoothstep((p - p0) / ((1 - p0) * 0.25));
+            F.off.x -= (A.x - F.ax) * h; F.off.z -= (A.z - F.az) * h;
+          }
+          F.ax = A.x; F.az = A.z;
+          if (F.push) { const e = Math.exp(-30 * dt); F.push.x *= e; F.push.z *= e; F.off.x += F.push.x * dt; F.off.z += F.push.z * dt; }
+          let rel = smoothstep((p - p0) / ((1 - p0) * 0.85));
+          // (and over 4 frames at the least: as a turn on the spot ran into a walk, the step was half over in one frame)
+          rel = F.rel = Math.min(rel, (F.rel || 0) + dt * 14);
+          T.set(A.x + F.off.x * (1 - rel), y + F.off.y * (1 - rel), A.z + F.off.z * (1 - rel));
           if (!lockXZ) T.set(A.x, g + KELO_IK.ankle + clear, A.z);
           // (on stairs up first and then forward, down the other way round: over the nosings between the two treads)
           else if (F.go) {
@@ -462,6 +472,7 @@ function keloApplyIK(t, dt, ctx) {
           F.pitch = F.pitch * (1 - k) + (F.landPitch || 0) * k;
           F.w = 0;
         }
+        if (F.tx !== undefined && dt > 0) { F.vx = F.w ? 0 : (T.x - F.tx) / dt; F.vz = F.w ? 0 : (T.z - F.tz) / dt; }
         F.tx = T.x; F.ty = T.y; F.tz = T.z;
       }
       if (keloFootOn.fn || keloFootOn.w > 0) keloFootToPedal(dt, ph, yaw, floorY);
@@ -485,7 +496,8 @@ function keloApplyIK(t, dt, ctx) {
           // Out of reach (the end of a stance up a steep slope): the heel comes up rather than the
           // planted foot sliding over the ground
           const hp = hip.position, R = (KELO_THIGH + KELO_SHIN) * 0.999, horiz = Math.hypot(n.x - hp.x, n.z - hp.z);
-          if (F.planted && horiz < R) n.y = Math.max(n.y, hp.y - Math.sqrt(R * R - horiz * horiz));
+          // (and as it lifts off it goes on from up there: it was drawn down to the floor for a frame, 9 cm, BUG-268)
+          if (F.planted && horiz < R) { const y = Math.max(n.y, hp.y - Math.sqrt(R * R - horiz * horiz)); F.ty += y - n.y; n.y = y; }
         }
         // knee forward, turned with the leg's own twist
         _ikPole.set(Math.sin(hip.rotation.y), 0, Math.cos(hip.rotation.y));

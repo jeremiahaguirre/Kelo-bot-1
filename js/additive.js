@@ -1018,8 +1018,8 @@ async function amTurnUnit(ctx, unit, ...rys) {
         const f = wrap(Math.atan2(k.x - c.x, k.z - c.z) - a0), e = da ? Math.max(0, Math.min(1, f / da)) : 1;
         unit.rotation.y = r0 + da * e;
       };
-      const free = wshHands(() => { follow(); unit.updateMatrixWorld(true); return { l: unit.localToWorld(H.set(-0.1, 0.55, 0.245)), r: unit.localToWorld(B.set(0.1, 0.55, 0.245)) }; });
-      const iv = setInterval(follow, 16);
+      const free = wshHands(() => { follow(); unit.updateMatrixWorld(true); return wshPair(unit.localToWorld(H.set(-0.1, 0.55, 0.245)), unit.localToWorld(B.set(0.1, 0.55, 0.245))); });
+      const iv = setInterval(follow, 16), faced = amFacing(unit);   // (looking where he walks his hands did not reach its handle)
       try {
         await ctx.wait(300);
         await amWalkLegs(ctx, pts);
@@ -1028,7 +1028,7 @@ async function amTurnUnit(ctx, unit, ...rys) {
         const r1 = unit.rotation.y, dr = wrap(ry - r1);
         await ctx.animate(400, e => { unit.rotation.y = r1 + dr * e * e * (3 - 2 * e); });
         unit.rotation.y = ry;
-      } finally { clearInterval(iv); free(); }
+      } finally { clearInterval(iv); faced(); free(); }
       return true;
     }
 // Pushed (or pulled) sideways on its casters in a straight line to `to` (building coordinates), its turn kept: he

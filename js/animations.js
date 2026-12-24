@@ -461,10 +461,13 @@ function finishKeloPose(t) {
         const yawRate = locoOn ? keloMotion.yawRate : (a.yawVel || 0) * (shuffle > 0.05 ? 0 : 1);
         const P = keloMcPose(a, dt, v, cycW, shuffle, walking, yawRate), I = keloMcI;
         if (!a.settle) {
-          out.lLegX += P[I.lLegX]; out.rLegX += P[I.rLegX];
-          out.lLegZ += P[I.lLegZ]; out.rLegZ += P[I.rLegZ];
-          out.lKneeX += P[I.lKneeX]; out.rKneeX += P[I.rKneeX];
-          out.lFootX += P[I.lFootX]; out.rFootX += P[I.rFootX];
+          // (off again before he had come to rest: the walk comes in as fast as the pose he stopped in goes out. Both at once
+          // folded his knee twice, and the foot in the air went up 11 cm in one frame, BUG-268)
+          const w = a.settleFade ? 1 - a.settleFade.k * Math.exp(-12 * dt) : 1;
+          out.lLegX += P[I.lLegX] * w; out.rLegX += P[I.rLegX] * w;
+          out.lLegZ += P[I.lLegZ] * w; out.rLegZ += P[I.rLegZ] * w;
+          out.lKneeX += P[I.lKneeX] * w; out.rKneeX += P[I.rKneeX] * w;
+          out.lFootX += P[I.lFootX] * w; out.rFootX += P[I.rFootX] * w;
           out.lift += P[I.lift];
           a.stepLift = P[I.lift];   // (js/eyecam.js takes it back out)
           const ph = a.ikPhase;

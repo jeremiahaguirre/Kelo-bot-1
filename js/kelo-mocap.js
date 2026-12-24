@@ -18,6 +18,7 @@ const KELO_MC = {
   arms: 1.15,
   turnSeg: 0.85,    // seconds for one ~90° step-round on the spot
   turnMin: 0.35,    // a smaller change of facing just turns, without stepping
+  slow: 0.2,        // (u/s) under this his steps get slower, not shorter: from a turn into a walk he took 4 cm steps, four a second (BUG-268)
   segAngle: 1.4     // a bigger turn is split into steps-round of about this much
 };
 let keloMcClips = null;
@@ -230,8 +231,8 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
       // covers (not the clock): speeding up or slowing down mid-step, the planted foot still keeps
       // pace with his hips
       const flight = typeof keloFlightNow === 'function' && walking ? keloFlightNow() : null;
-      const want = flight ? flight.stride : Math.max(v, 0.05) / f;   // (on stairs so many treads: js/kelo-ik.js)
-      a.mcStride = a.mcStride ? dampTo(a.mcStride, want, flight ? 12 : 4, dt) : want;
+      const want = flight ? flight.stride : Math.max(v, KELO_MC.slow) / f;   // (on stairs so many treads: js/kelo-ik.js)
+      a.mcStride = a.mcStride ? dampTo(a.mcStride, want, flight ? 12 : want > a.mcStride ? 8 : 4, dt) : want;
       const stride = a.mcStride;
       // (and on the landings between two flights, where he stops to turn)
       a.flightT = flight ? 0 : (a.flightT === undefined ? 9 : a.flightT) + dt;
@@ -294,7 +295,8 @@ function keloMcPose(a, dt, v, cycW, turnW, walking, yawRate) {
         if (up > 0.001) { T.fill(0); for (const i of KELO_MC_BACK) T[I[i]] = i === 'shift' ? L : 1; keloMcAdd(P, C.walk, u * C.walk.n, w * cw * up, true, T); }
       }
       // Turning as he walks: what veering changes, by how far he turns per stride
-      const turnPer = Math.max(-0.35, Math.min(0.35, (yawRate || 0) / f));
+      // (eased in and out: at a corner it was all there in one frame, and his foot 8 cm to the side, BUG-268)
+      const turnPer = a.mcVeer = dampTo(a.mcVeer || 0, Math.max(-0.35, Math.min(0.35, (yawRate || 0) / f)), 8, dt);
       if (cw > 0.001 && Math.abs(turnPer) > 0.005) {
         for (let i = 0; i < nch; i++) T[i] = 1;
         T[I.shift] = L;

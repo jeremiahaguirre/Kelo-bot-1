@@ -121,7 +121,7 @@ function keloModelReadParts(root) {
         });
       });
       // the file's own materials are not used (his skin's palette is)
-      root.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m.dispose()); });
+      root.traverse(o => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach(skinLetGo); });
       if (!out.body || !out.head || !out.lFoot) throw new Error('kelo.glb is missing joints');
       return out;
     }
@@ -256,7 +256,7 @@ function keloSkinReadFile(root) {
         own(c, list); walk(c, c.name);
       });
       walk(root, null);
-      root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
+      root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); skinLetGo(o.material); } });
       if (!parts.body || !parts.head || !parts.lFoot) throw new Error('joints are missing');
       return { parts, moves };
     }
@@ -406,7 +406,7 @@ function keloSkinPutOn(file, skin, M, joints, R) {
         const id = new THREE.Mesh(new THREE.PlaneGeometry(k === 'back' ? 0.1 : 0.15, k === 'back' ? 0.05 : 0.075), M.id);
         id.position.set(x, y, z); id.rotation.y = k === 'back' ? Math.PI : turn; id.userData.effect = true; joints.body.add(id);
       });
-      if (typeof skin.stuff === 'function') Object.keys(own).forEach(k => { if (own[k] !== M[k]) own[k].dispose(); });
+      if (typeof skin.stuff === 'function') Object.keys(own).forEach(k => { if (own[k] !== M[k]) skinLetGo(own[k]); });
     }
 // Put a skin on as soon as its file and its shaders are there; the last one asked for wins
 async function keloWearSoon(id) {
@@ -416,7 +416,9 @@ async function keloWearSoon(id) {
       try {
         const ok = await loadKeloSkinFile(id); await keloSkinPause();
         if (!mine()) return false;
-        if (ok && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
+        // (before the first picture nobody sees him: he puts it on at once, and its shaders are made with all the others; waiting for them here held the start up by a second)
+        const unseen = typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold;
+        if (ok && !unseen && typeof shaderWarmModel === 'function' && typeof buildKeloFigure === 'function' && typeof keloGroup !== 'undefined' && keloGroup && keloGroup.parent) {
           fig = buildKeloFigure(id); keloSkinArc(fig.group); await keloSkinPause();
           // (in his own file's body he waits for all its shaders; in the drawn one, his file late on a slow line, two seconds at most: on a loaded machine it was over 40)
           const warm = shaderWarmModel(fig.group); await (!drawn ? warm : Promise.race([warm, new Promise(go => setTimeout(go, 2000))]));

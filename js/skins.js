@@ -383,8 +383,13 @@ function skinStandAway(skin, R) {
       let l = skinSits.ahead + (Math.abs(a) > 0.004 ? a / SKIN_HEAD_UP : 0), q = skinSits.aside + (Math.abs(b) > 0.004 ? b / SKIN_HEAD_UP : 0); const w = Math.max(1, Math.hypot(l, q) / SKIN_LEAN_MAX); A.ahead = l / w; A.aside = q / w; if (w > 1.01 || Math.hypot(a, b) > 0.08) A.size = Math.max(0.8, skinSits.size - 0.08); return A;
     }
 const skinSits = { ahead: 0, aside: 0, turn: 1, size: 1, lift: 0 }, SKIN_SITS_UP = [0, 0, 1, 1];
+// A material he no longer wears is thrown away, and with the last of a kind its shader. While the first picture is being made ready that stood still for a second and
+// more (the graphics side finishes everything asked of it first): till then it is kept, and goes some seconds after the picture is up, one a frame
+const skinOld = [];
+function skinLetGo(m) { if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) skinOld.push(m); else m.dispose(); }
+function skinLetGoFrame() { if (skinOld.length && !shaderWarmFirst.hold) { const now = performance.now(); if (!skinOld.at) skinOld.at = now + 8000; else if (now > skinOld.at) skinOld.shift().dispose(); } }
 // At the end of the frame, his pose finished (js/animations.js finishKeloPose): how near his head came to anything
-function skinLook() { if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < 120) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
+function skinLook() { skinLetGoFrame(); if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < 120) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
 function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C ? C.model.userData.glbModel : skinSeatLA(); return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
 // Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
 function skinSit(dt) {
@@ -1571,7 +1576,7 @@ function equipKeloSkinLook(id, now = false, fig = null) {
       mats.forEach(m => {
         if (live.has(m)) return;
         if (!m.userData.skinSurface) ['map', 'emissiveMap', 'normalMap', 'roughnessMap', 'alphaMap'].forEach(t => { if (m[t] && m[t].dispose && !m[t].userData.shared) m[t].dispose(); });   // (shared pictures stay)
-        m.dispose();
+        skinLetGo(m);
       });
       void oldEyes;
       if (typeof weldGloveForeOf !== 'undefined') weldGloveForeOf.clear();   // (his cuffs measure the new forearms)

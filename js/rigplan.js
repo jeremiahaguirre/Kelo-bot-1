@@ -141,16 +141,16 @@ function rigStraight(e, d, load) {
     }
 // (the most places looked at: the longest turn ever found on the farm took 13,600, the mixer's in the yard 12,500; past that he only stood there)
 const RIG_MAX_EXP = 16000;
-const RIG_BACK = { near: 8, places: 250, after: 300 };
+const RIG_BACK = { near: 8, steps: [[300, 250], [4000, 3000]] };   // (after so many places looked at from him, so many from the goal)
 function rigFromGoal(ends, s, { clear, moves, len, R, near, tolP, tolH }) {
       const list = [], seen = new Set(), todo = [];
       for (const g of ends) for (const r of [0, 0.5, 0.95]) for (let k = 0; k < (r ? 8 : 1); k++) for (const t of [0, 0.6, -0.6]) todo.push({ x: g.x + Math.sin(k * Math.PI / 4) * r * tolP, z: g.z + Math.cos(k * Math.PI / 4) * r * tolP, h: g.h + t * tolH });
       const add = q => { const key = Math.floor(q.x / near) * 4194304 + Math.floor(q.z / near) * 128 + ((Math.round(manWrap(q.h) / (Math.PI * 2) * RIG_HEADINGS) + RIG_HEADINGS) % RIG_HEADINGS); if (seen.has(key)) return; seen.add(key); list.push(q); };
       let i = 0, j = 0;
-      return over => {
+      return (over, places) => {
         for (; i < todo.length; i++) { if (over()) return undefined; if (clear(todo[i])) add(todo[i]); }
         for (; j < list.length; j++) {
-          if (j >= RIG_BACK.places || Math.hypot(list[j].x - s.x, list[j].z - s.z) < 4) return true;
+          if (j >= places || Math.hypot(list[j].x - s.x, list[j].z - s.z) < 4) return true;
           if (over()) return undefined;
           for (const [rev, st] of moves) {
             const d = rev ? -1 : 1; let q = list[j], good = true;
@@ -219,7 +219,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
       // Not found among the first few hundred places: a short look from the goal's end: is there a pose to stand in at it at all, and a way out from there? A place shut in, or one something stands
       // on, was found out only when every place round him had been looked at: he stood 12 to 31 s for it (BUG-377). Few places round the goal are looked at
       // before it is plain that there is a way on. -> true: search, false: there is no way, undefined: not done yet
-      let back = !clear || opts.forward || !Number.isFinite(goal.h) || Math.hypot(goal.x - s.x, goal.z - s.z) < RIG_BACK.near ? null : rigFromGoal(opts.more || [goal], s, { clear, moves, len, R, near, tolP, tolH });
+      let turn = 0, back = !clear || opts.forward || !Number.isFinite(goal.h) || Math.hypot(goal.x - s.x, goal.z - s.z) < RIG_BACK.near ? null : rigFromGoal(opts.more || [goal], s, { clear, moves, len, R, near, tolP, tolH });
       const step = sliceMs => {
         if (result) return result;
         const at = performance.now(), over = () => performance.now() - at > sliceMs;
@@ -227,7 +227,7 @@ function rigPlanJob(s, goal, me, opts = {}) {
         if (!begun) { begun = true; if (opts.rig) solid.far = { x: goal.x, z: goal.z, map: far }; put(heap, guess(start), 0); }
         for (;;) {
           if (!heap.length || exp >= maxExp) return (result = done(-1));
-          if (back && exp >= RIG_BACK.after) { const q = back(over); if (q === undefined) { spent += performance.now() - at; return { done: false }; } back = null; if (!q) return (result = done(-1)); }
+          if (back && exp >= RIG_BACK.steps[turn][0]) { const q = back(over, RIG_BACK.steps[turn][1]); if (q === undefined) { spent += performance.now() - at; return { done: false }; } if (++turn >= RIG_BACK.steps.length) back = null; if (!q) return (result = done(-1)); }
           if ((exp & 15) === 15) {
             if (manOverTime(spent + performance.now() - at, exp, opts.maxMs)) return (result = done(-1));
             if (over()) { spent += performance.now() - at; exp++; return { done: false }; }

@@ -19,7 +19,7 @@ from truckkit import *
 colour('paint_blue', 0x1a4bb8, .3, .34); colour('paint_trailer', 0x30343b, .3, .5); colour('floorboards', 0x7a5a38, 0, .85); colour('lamp_tape', 0xc81e1e)
 body = begin(); glass()
 P, D, B, S, T = 'paint_blue', 'frame_dark', 'black', 'steel', 'paint_trailer'
-K = SimpleNamespace(X0=.5, X1=2.0, ZW=1.22, FL=1.5, BELT=2.24, ROOF=3.04, S=.14, HX=.93, HY=2.13, HZ=-.5, DX=1.95, paint=P)
+K = SimpleNamespace(X0=.5, X1=2.0, ZW=1.22, FL=1.5, BELT=2.24, ROOF=3.04, S=.14, HX=.93, HY=2.13, HZ=-.5, DX=1.95, SKIRT=.23, paint=P)
 R, A1, A2, FX = .55, -.2, -1.5, 3.0
 
 # --- Tractor: frame, axles, springs, the fifth wheel on its slide, deck plate, air lines

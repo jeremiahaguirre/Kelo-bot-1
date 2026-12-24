@@ -66,8 +66,12 @@ function wreckerModel() {
         P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), red);
         Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
         Q.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
-        Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
-        if (s < 0) TD.add(hvRBox(0.03, 0.03, 0.16, 0.01), 'chrome', x0 + 0.3 - (x1 - 0.05), belt - 0.12, 0.07);
+        if (s > 0) Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        if (s < 0) {   // (the door comes down over the top step; its handle low on it, worked from the ground, and inside the pull along the sill: js/cabdoors.js)
+          const dx = x => x - (x1 - 0.05), lo = fl - 0.23;
+          TD.add(hvRBox(1.4, 0.17, 0.02, 0.008), red, dx(2.17), lo + 0.085, -0.03); TD.add(hvRBox(0.17, 0.056, 0.008, 0.004), 'black', dx(1.56), fl - 0.165, -0.043); TD.add(hvRBox(0.13, 0.022, 0.024, 0.008), 'chrome', dx(1.56), fl - 0.16, -0.058);
+          TD.add(hvRBox(0.52, 0.026, 0.026, 0.01), 'black', dx(1.915), belt + 0.10, 0.15); [1.68, 2.15].forEach(x => { TD.add(hvRBox(0.022, 0.15, 0.022, 0.008), 'black', dx(x), belt + 0.03, 0.15); TD.add(hvRBox(0.022, 0.022, 0.12, 0.008), 'black', dx(x), belt - 0.05, 0.095); });
+        }
         Q.add(hvDecalGeo(0.7, 0.16, 'logo'), 'decal', cx, fl + 0.32, s * (zw + 0.04), 0, s > 0 ? 0 : Math.PI, 0);
         P.add(hvRodGeo([x0 + 0.05, 1.6, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome');
         hvMirror(P, x1 + 0.12, 2.5, s * 1.52, x1 - 0.05, 2.55, s * zw, 0.18, 0.38);

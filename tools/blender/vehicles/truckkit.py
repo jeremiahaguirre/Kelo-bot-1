@@ -36,7 +36,10 @@ def door_side(K, handle='chrome'):
     prism([(xb-.055, K.BELT-.01), (xb, K.BELT-.01), (q(top), top), (q(top)-.055, top)], z-t, z-.004, K.paint, b=0)
     G = [(xa+.04, K.BELT-.01), (xb-.04, K.BELT-.01), (q(top)-.04, top-.04), (xa+.04, top-.04)]; prism(G, z-.030, z-.024, 'glass', b=0)
     box(xa+.05, xb-.05, K.BELT-.004, K.BELT+.012, z-.034, z-.002, 'black', 0)
-    with wall(xa+.14, K.FL-.02, z): box(-.07, .07, -.028, .028, -.002, .006, 'black', 0); box(-.06, .055, -.004, .018, .004, .026, handle, .006)
+    low = getattr(K, 'SKIRT', 0)      # (a high cab's door comes down over the top step, its handle on that part)
+    if low: box(xa, xb-.03, K.FL-low, K.FL-.05, z-.002, z+.018, K.paint, .006); box(xa+.03, xb-.06, K.FL-low-.012, K.FL-low+.006, z, z+.016, 'black', 0); z += .018
+    with wall(xa+.14, K.FL-(low-.06 if low else .02), z): box(-.07, .07, -.028, .028, -.002, .006, 'black', 0); box(-.06, .055, -.004, .018, .004, .026, handle, .006)
+    z = K.ZW
     box(xa+.02, xb-.03, K.FL+.02, K.BELT-.03, z-t-.012, z-t+.004, 'console_grey', .006); box(xa+.12, xb-.35, K.BELT-.30, K.BELT-.25, z-t-.06, z-t, 'black', .012)
     r = K.DX - .77; y = K.BELT + .10; w = z-t-.10; cyl((r-.24, y, w), (r+.24, y, w), .013, 'black', seg=6); [rail([(x, K.BELT-.05, z-t-.004), (x, K.BELT-.05, w), (x, y, w)], .011, 'black', .03, 5) for x in (r-.23, r+.23)]      # the pull along the sill, his hand slides along it from the step to the seat
     for y in (K.FL+.10, K.BELT-.12): cyl((xb+.012, y-.045, z-.012), (xb+.012, y+.045, z-.012), .012, 'steel', seg=6); box(xb-.02, xb+.035, y-.02, y+.02, z-.030, z-.012, 'steel', 0)

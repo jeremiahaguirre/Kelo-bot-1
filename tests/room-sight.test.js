@@ -95,4 +95,33 @@ describe('Sight out of a closed room', () => {
       return [w.axis, n(w.at), n(w.a), n(w.b), n(w.y0), n(w.y1), ...w.holes[0].map(n)]; })()`);
     assert.deepEqual([...r], ['x', 45, 90, 110, 3, 6, 95, 97, 3.5, 4.5]);
   });
+
+  it('a roll-up door that is down is wall; up, thinned out, hidden or too narrow it is not', () => {
+    const r = run(`(() => { ${setup}
+      const part = new THREE.Mesh(new THREE.BoxGeometry(2, 2.98, 0.05), new THREE.MeshStandardMaterial()); part.position.set(8, 1.51, 0.05); part.userData.wsDrop = 2.98;
+      const d = { kind: 'roll', part, open: 0 }; globalThis.WS_DOOR_LIST = [d];
+      const R = sightRoom(box, walls), seen = () => { look(R, [8, 1.8, 6], [8, 1.8, -10]); return sightBall(8, 1.5, -10, 0.5); }, out = {};
+      out.down = seen(); d.open = 0.1; out.moving = seen(); d.open = 0;
+      part.material.opacity = 0.5; out.thin = seen(); part.material.opacity = 1; part.visible = false; out.hidden = seen(); part.visible = true;
+      fcamFades.set(part, 1); fcamMeshes.set(part, { box: [7, 0, 0.02, 9, 3, 0.08] }); out.faded = seen(); fcamFades.clear();
+      out.again = seen(); part.scale.x = 0.8; part.userData.wsDrop = 2.97; out.narrow = seen();
+      delete globalThis.WS_DOOR_LIST; sight.on = false; sight.rooms = null; return out; })()`);
+    assert.deepEqual({ ...r }, { down: false, moving: true, thin: true, hidden: true, faded: true, again: false, narrow: true });
+  });
+
+  it('through an opening into the next room: what is in there, and what shows through its own openings, no more', () => {
+    const r = run(`(() => { ${setup}
+      // (behind the wall at z 0 a second room, z -6 to 0, with one window in its back wall)
+      const stuff = { opacity: 1 }, w2 = [walls[0], { ...W('x', -6, 0, 10, [[2, 4, 1, 3]]), mat: stuff }, W('z', 0, -6, 0), W('z', 10, -6, 0)];
+      const A = { key: 'a', ok: () => true, ...sightRoom(box, walls) }, B = { key: 'b', ok: () => true, ...sightRoom({ ...box, z0: -6, z1: 0 }, w2) };
+      sightNext(A, B); sightNext(B, A);
+      sight.rooms = [A, B]; sight.n = 0; sight.la = null; sight.tried = 0; const at = (P, to) => { const c = new THREE.PerspectiveCamera(56, 16 / 9, 0.05, 900); c.position.set(...P); c.lookAt(...to); c.updateMatrixWorld(); sightFrame(c, new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)), 0); };
+      const out = {};
+      at([8, 1.8, 6], [8, 1.8, -10]); out.inThere = sightBall(8, 1.5, -3, 0.2); out.behindIt = sightBall(8, 1.5, -20, 0.5);
+      stuff.opacity = 0.12; at([8, 1.8, 6], [8, 1.8, -10]); out.wallThin = sightBall(8, 1.5, -20, 0.5); stuff.opacity = 1;
+      at([3, 1.8, 6], [3, 1.8, -10]); out.throughBoth = sightBall(3, 1.8, -20, 0.2);
+      at([8, 1.8, -5], [8, 1.8, 10]); out.back = [sightBall(8, 1.5, 3, 0.2), sightBall(8, 1.5, 20, 0.5)].join();
+      sight.on = false; sight.rooms = null; return out; })()`);
+    assert.deepEqual({ ...r }, { inThere: true, behindIt: false, wallThin: true, throughBoth: true, back: 'true,false' });
+  });
 });

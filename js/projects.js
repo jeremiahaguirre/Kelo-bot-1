@@ -2019,6 +2019,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
         await forkliftGetOff(fl);
       }
     }
+const MEGA_HAUL_TRIES = 3;
 async function megaHaulLoads(p, g, a, idx, work) {
       const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
@@ -2057,7 +2058,13 @@ async function megaHaulLoads(p, g, a, idx, work) {
         } else if (how === 'truck') {
           const H = await heavyBring(a.item, work.x, work.z, true);
           if (p.status !== 'gathering') return 'interrupted';
-          if (!H) { state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+          if (!H) {
+            // (three loads running that did not get there: a rest from it, and other work meanwhile, not the same try for hours, BUG-513)
+            W.haulFails = (Number(W.haulFails) || 0) + 1;
+            state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`;
+            if (W.haulFails >= MEGA_HAUL_TRIES) { W.haulFails = 0; return 'stopped for now'; }
+            return 'interrupted';
+          }
           megaSetDown.push(heavyLeavePallet(H));
         } else {
           if (done > 0) {
@@ -2084,7 +2091,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           await new Promise(r => setTimeout(r, 800));
         }
         if (how !== 'forklift' && forkOut) forkOut--;
-        W.hauled[idx] = done + load;
+        W.hauled[idx] = done + load; W.haulFails = 0;
         if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }

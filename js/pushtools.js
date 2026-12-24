@@ -387,9 +387,10 @@ function pushHomeSoon(delayMs = 4000) {
       if (typeof doWhenFree === 'function') doWhenFree(pushToolsHome, { key: 'push-home', delayMs });
     }
 // Wheel one that is out back beside the Storehouse; the next one after that
+let pushHomeFails = 0;
 async function pushToolsHome() {
       if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding) return false;
-      const S = pushState(), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home');
+      const S = pushState(), rests = k => Boolean(pushTools[k].goods && typeof heavyRests === 'function' && heavyRests(pushTools[k].goods.rec)), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home' && !rests(k));   // (what would not come home is left for a while, js/heavygoods.js)
       if (!key) return true;
       if (pushTools[key].goods) return heavyHome();   // (with something still on it)
       const M = pushTools[key], H = PUSH_HOME[key], fromPost = S[key].at === 'post', plain = pushToolOwned(key).replace(/^(an?|the|some)\s+/i, '').toLowerCase();
@@ -411,12 +412,15 @@ async function pushToolsHome() {
         // the last few centimetres into its own place, as it settles
         S[key] = { at: 'home', ...pushSpotOf(M) };
         savePersistentBrainState();
+        pushHomeFails = -1;
         return true;
       } finally {
         pushToolLetGo();
         state.isBusy = false;
         renderAllUI();
-        if (Object.keys(S).some(k => S[k] && S[k].at !== 'home' && pushTools[k])) pushHomeSoon(8000);
+        pushHomeFails++;
+        // (three tries that failed: other work first, and later each time)
+        if (Object.keys(S).some(k => S[k] && S[k].at !== 'home' && pushTools[k])) pushHomeSoon(pushHomeFails < 3 ? 8000 : Math.min(40, 5 * Math.pow(2, Math.min(3, pushHomeFails - 3))) * 60000);
       }
     }
 // js/agent.js receiveItem: it waits on the promenade; he wheels it home

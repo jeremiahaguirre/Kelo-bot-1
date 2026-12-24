@@ -250,7 +250,9 @@ function skinLowOver(skin) {
 function skinSeated(R) { // on a seat, a saddle or his knees, or lying down
       const a = -R.lLeg.rotation.x, b = -R.rLeg.rotation.x, low = Math.min(a, b);
       if (R.group === keloGroup && (Math.abs(keloGroup.rotation.x) > 0.5 || Math.abs(keloGroup.rotation.z) > 0.5 || state.riding || typeof laCruise !== 'undefined' && laCruise.want)) return 1;
-      return keloSmooth(0.5, 1.1, low);
+      // (on one knee: the shin under him lies back, the other thigh is up before him; what hangs behind him went 8 to 21 cm into the ground)
+      const knee = (leg, k, other) => (R.group === keloGroup && state.isWalking || !k ? 0 : keloSmooth(0.9, 1.3, leg.rotation.x + k.rotation.x) * keloSmooth(0.6, 1, -other.rotation.x));
+      return Math.max(keloSmooth(0.5, 1.1, low), knee(R.lLeg, R.lKnee, R.rLeg), knee(R.rLeg, R.rKnee, R.lLeg));
     }
 // What he puts on was made for Classic's head: his welding hood grows by the skin's `hood` [across, up, deep], a hat sits on the top his head
 // has now. R.hat is 1 while something is on his head: crests, horns and the like lie down under it
@@ -817,7 +819,7 @@ const KELO_SKINS = [
       leg: { kind: 'capsule', hip: 0.1, thigh: [0.1, 0.095], knee: 0.088, shin: [0.096, 0.088] },
       boot: { kind: 'ball', w: 0.13, h: 0.11, l: 0.2, toe: 0.06 }
     },
-    model: true, wide: true, hood: [1.2, 1.2, 1.66], under: ['dress', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
+    model: true, wide: true, kneelBack: 0.14, hood: [1.2, 1.2, 1.66], under: ['dress', 'heart'], effects: ['breath', 'pupilL', 'pupilR'],
     stuff: M => ({ scale: Object.assign(M.shell.clone(), { map: null, bumpMap: null, normalMap: null, roughnessMap: null, roughness: 0.3, color: new THREE.Color(0x37c283), userData: {} }), web: new THREE.MeshStandardMaterial({ color: 0xb8432a, roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide, emissive: 0x3a0c04, emissiveIntensity: 0.5 }),
       ivory: new THREE.MeshStandardMaterial({ color: 0xfff4da, roughness: 0.35 }), mouth: new THREE.MeshStandardMaterial({ color: 0x8a1e22, roughness: 0.6 }), fire: skinGlow(0xffa040, 1), flame: skinLit(skinRamp('fire', [[0, '#7a0a04'], [0.25, '#e2330a'], [0.55, '#ff8a10'], [0.85, '#ffd84a'], [1, '#fff6c8']])) }),
     // wings that beat (more as he runs) and fold where there is little room; a tail that sways, hangs down indoors and curls round him on a seat; now and then he breathes fire

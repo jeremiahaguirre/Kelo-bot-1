@@ -13,7 +13,7 @@ vehicle-looks3 0d92856b (own files only), item-models15 88c6068e, airplane-trail
 - Blender here: python 3.12 needs numpy: `pip install --target <dir> --python-version 3.12 --only-binary=:all: "numpy<2"`, then PYTHONPATH=<dir>.
 
 ## Measured
-- Affected tests, all passed: 2890, 3758, 3785, 1474, 4127, 4030 (sets 1 to 5, machine looks), 4487 (small bugs and welding together, 92a5c576). The last join (9cdbb785 and the machine files' later loading): see the end of this file.
+- Affected tests, all passed: 2890, 3758, 3785, 1474, 4127, 4030 (sets 1 to 5, machine looks), 4487 (small bugs and welding together, 92a5c576). The last join (9cdbb785 and the machine files loading later, f32616f5): 1787 of 1787.
 - On 92a5c576: smoke 168 models, 0 page errors; a save made on 234874d3 loads, 0 page errors (a young one, one vehicle).
 - Touches (solid-check.cjs set to High; m8 m3 v14 v15 v8 jobs1 jobs3 shop1 shop23 north12 north34 hall farm planebay m2 la1, farm by season), against 234874d3: no more than there but one, 5 cm for 0.1 s on Workshop floor 3 from the PCB mill. In both alike: farmhouse south (6.9 cm, stops 1.1 u short) and m2, the airplane pushed with a truck beside it (3.3 s). Field work was not played (he learns the tractor first).
 - Frame time, High, perf-same.cjs against 234874d3: town +1.9, Workshop 1 -0.4, 2 -7.4, north 1 +1.4, hall -1.9 % (1 + 1 each); north 3 +2.0 (+/- 2.2), farm -0.1 % (+/- 0.8) (3 + 3).
@@ -29,4 +29,4 @@ First picture, High, software drawing, a fresh browser each, 7 rounds: 234874d3 
 - One picture of each place (town, Workshop 1 and 2, north 1 and 3, hall, farm), looked at.
 - The sheet for Jeremiah, promised before it goes live: before (part 1) and after side by side, High, 2x, into .claude/handoffs/trial-eightyfifth/, path to the coordinator: parts washer (fix-machine-looks8/washer-before-now.jpg), the vehicles' new mounts and letters round tubes (forklift, combine, mixer, helicopter: scripts/vehicle-sides.cjs), PACIFIC AUTO on LA's car carrier (la/car-carrier), small bugs (fix-small-bugs5/snow-x90-before-after.jpg: its left side is small-bugs4, not the live game; fix-small-bugs4/rowboat-in, canoe-in, kayak-in.jpg), and both laser cutters with one line why (fix-machine-looks4/sheet-6.jpg, factory-line-views/laser.jpg is the line's before).
 - Then the full gates, one run, when the coordinator says so.
-- npm scripts here: tests run in a worktree of their own, never two chains in one.
+- Test chains: one worktree each, two in one spoil each other.

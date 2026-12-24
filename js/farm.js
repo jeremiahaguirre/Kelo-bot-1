@@ -483,7 +483,7 @@ async function farmClearOf(v, key) {
       const bay = farmCouplingPoint(key), h = state.botRotY, rev = key === 'header', k = rev ? -1 : 1, from = { ...state.botPos };
       const me = typeof drvRiding === 'function' && drvRiding();
       // (well away where there is room: turning round 2.5 m before the hay wagon he caught its corner by 2 cm and was held there for good)
-      for (const d of rev ? [Math.hypot(bay.x - from.x, bay.z - from.z)] : [10, 7, 4, 3, 2, 1.2]) {
+      for (const d of rev ? [Math.hypot(bay.x - from.x, bay.z - from.z)] : [...(key === 'balewagon' ? [14, 12] : []), 10, 7, 4, 3, 2, 1.2]) {   // (from the hay wagon on to where the strip is wider: he turned round against the hen run)
         const n = Math.ceil(d / 0.35), path = [{ ...from, h, rev }];
         for (let i = 1; i <= n; i++) path.push({ x: from.x + Math.sin(h) * d * k * i / n, z: from.z + Math.cos(h) * d * k * i / n, h, rev });
         if (me && n && farmPathClear(me, path)) { await farmFollow(v, path[n], path); break; }
@@ -1065,6 +1065,7 @@ function farmPens(from) {
 // (what stands round him is gathered once for all the paths looked at in one go; then every 16th pose of a path first, then those between:
 // a way that is shut is nearly always shut at one of those. A search that found nothing held the page for up to 10 s, 2026-12-23)
 const FARM_CLEAR_FAR = 160, FARM_CLEAR_STEPS = [[0, 16], [8, 16], [4, 8], [2, 4], [1, 2]];
+const FARM_AIR = 0.08;   // (as js/rigplan.js RIG_AIR)
 let farmClearCtx = null;
 // Too steep there? The ground of the farm stays as it is while its land is not worked on: each half unit of it is looked at once a
 // quarter of an hour (this was 96 of 100 ms of a search)
@@ -1089,7 +1090,7 @@ function farmClearAround(me) {
         others: drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : []), known, tiedAt: tied && farmImplParkSpot(tied.key),
         x: state.botPos.x, z: state.botPos.z, near: worldObstacles.filter(o => obstacleProbe(o, state.botPos.x, state.botPos.z).d < FARM_CLEAR_FAR),
         tiedBox: tied && farmImplState.round && !(F.hitch && F.hitch.impl === tied.key) && !(tied.key === 'header' && F.headerOn) ? farmImplParked().find(o => o.key === tied.key) || null : null, tiedH: tied && farmImplFacing(tied.key),
-        now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, 0, known) : 0 });
+        now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, FARM_AIR, known) : 0 });
     }
 function farmPathClear(me, path) {
       const C = farmClearAround(me), { tool, footprint, extent, known, now, tiedAt: at } = C, others = C.others.concat(farmPens(path[0]));
@@ -1122,7 +1123,7 @@ function farmPathClear(me, path) {
         // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
         // stands out of its box. No worse than where he stands now)
         if (T && known) return vsPoseHits(me.v, pose.x, pose.z, pose.h, me, FARM_TRAIL.pad, known) > pnow;   // (among the trees a hand's breadth clear of them: planned to a hair he was held by the first post of a row)
-        return Boolean(known) && i % 2 === 0 && !(at && Math.hypot(pose.x - at.x, pose.z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, pose.x, pose.z, pose.h, me, 0, known) > now;
+        return Boolean(known) && i % 2 === 0 && !(at && Math.hypot(pose.x - at.x, pose.z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, pose.x, pose.z, pose.h, me, FARM_AIR, known) > now;
       };
       for (const [from, by] of FARM_CLEAR_STEPS) for (let i = from; i < path.length; i += by) if (shut(i)) return false;
       return true;

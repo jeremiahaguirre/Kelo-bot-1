@@ -90,6 +90,8 @@ function rigFit(me, load, solid, others, pad = 0) {
         return n;
       };
     }
+// (a hand's breadth of air more than it needs: planned to a hair it was held on its way by the corner of the hen run, 1 cm deep, and stood there for good)
+const RIG_AIR = 0.08;
 // Is a pose clear, yes or no: as rigFit with no load, but done at the first point that is not
 function rigClear(me, solid, others, pad = 0) {
       const body = manFootprint({ len: me.len + 2 * pad, half: me.half + pad, cx: me.cx }), reach = body.reduce((m, [a, b]) => Math.max(m, Math.hypot(a, b)), 0);
@@ -102,7 +104,7 @@ function rigClear(me, solid, others, pad = 0) {
           const X = q.x + fx * a + fz * b, Z = q.z + fz * a - fx * b;
           if (solid(X, Z) || (near.length && near.some(({ o }) => drvInBox(o, X, Z, 0.25)))) return false;
         }
-        return !solid.drawn || vsPoseHits(me.artic ? null : me.v, q.x, q.z, q.h, me, pad) === 0;
+        return !solid.drawn || vsPoseHits(me.artic ? null : me.v, q.x, q.z, q.h, me, pad + RIG_AIR) === 0;
       };
     }
 // The load's heading after the truck went from a to b (it is pulled along by its held end: js/maintenance.js maintLiftFrame)

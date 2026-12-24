@@ -36,7 +36,7 @@ describe('LA, the last touches', () => {
     }
   });
   it('the cruiser: he sets the saddle first, then turns along the bike, then gets on (BUG-485)', () => {
-    const f = cut(coast, 'async function laRentBike('), a = f.indexOf('laCruiseAdjust(bike, LA_CRUISE.fit)'), b = f.indexOf('laFace(Math.atan2(bf.x, bf.z))'), c = f.indexOf('laCruiseMount(bike)');
+    const f = cut(coast, 'async function laRentBike('), a = f.indexOf('laCruiseAdjust(bike, LA_CRUISE.fit)'), b = f.indexOf('laFace(Math.atan2(bf.x, bf.z))'), c = f.indexOf("laCruiseStep(bike, 'in', seat)");   // (a leg over it, js/boarding.js)
     assert.ok(a > 0 && a < b && b < c); assert.equal(f.indexOf('laFace(Math.atan2(bf.x, bf.z))', b + 5), -1);
   });
 });

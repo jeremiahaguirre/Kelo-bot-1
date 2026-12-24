@@ -607,17 +607,26 @@ function* laBuildPier(W) {
       laBox(g, 0.12, 2.7, 0.12, M.steel, cc.x + 3.6, Y + 1.35, cc.z + 7.58);
       const spin = new THREE.Group(); spin.position.set(cc.x, Y + 0.4, cc.z); spin.userData.laKeep = true;
       const horseMat = [0xf8fafc, 0xfacc15, 0x93c5fd].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
-      const horses = [];
+      const horses = [], tackMat = new THREE.MeshStandardMaterial({ color: 0x5b3420, roughness: 0.7 }), HORSE = LA_HORSE, still = new THREE.Group();   // (still: the poles and the steps, one mesh of each for all ten)
       for (let i = 0; i < 10; i++) {
         const a = i / 10 * Math.PI * 2, h = new THREE.Group();
         h.position.set(Math.cos(a) * 5.4, 0, Math.sin(a) * 5.4); h.rotation.y = -a;
-        laCyl(h, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);   // (through the horse just ahead of its rider, who holds on to it: not through him)
+        const own = new THREE.Group(); own.position.copy(h.position); own.rotation.y = -a; still.add(own);
+        laCyl(own, 0.06, 0.06, 6.8, rail, 0, 3.4, 0.46, 6);   // (through the horse just ahead of its rider, who holds on to it: not through him)
         const body = new THREE.Group(); body.position.y = 1.8;
-        laBox(body, 0.65, 0.8, 2.0, horseMat[i % 3], 0, 0, 0); laBox(body, 0.45, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.38, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
-        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.21, -0.78, b * 0.75));
+        
+        // (a round barrel and a saddle: on a box his legs went down through its flanks. A stirrup each side, in his reach from the deck when it stands low)
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1.7, 14).rotateX(Math.PI / 2).scale(0.185, 0.38, 1), horseMat[i % 3]); body.add(barrel);
+        [-0.85, 0.85].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10).scale(0.185, 0.38, 0.26), horseMat[i % 3]); e.position.z = z; body.add(e); });
+        const saddle = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.62, 14, 1, false, -Math.PI * 0.42, Math.PI * 0.84).rotateX(-Math.PI / 2).scale(0.2, 0.4, 1), tackMat); saddle.position.z = -0.05; body.add(saddle);
+        [-1, 1].forEach(sd => { laBox(body, 0.02, 0.62, 0.07, tackMat, sd * 0.285, -0.2, HORSE.z, { rz: sd * 0.26 }); laBox(body, 0.2, 0.035, 0.16, tackMat, sd * HORSE.x, HORSE.y, HORSE.z); });
+        laBox(body, 0.3, 0.9, 0.45, horseMat[i % 3], 0, 0.65, 0.85); laBox(body, 0.27, 0.38, 0.7, horseMat[i % 3], 0, 1.1, 1.15);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a2, b]) => laBox(body, 0.16, 0.95, 0.16, horseMat[i % 3], a2 * 0.13, -0.78, b * 0.75));
         laMergeStatic(body);
+        const P = HORSE.step; laBox(own, P.x1 - P.x0, P.h, P.z1 - P.z0, tackMat, (P.x0 + P.x1) / 2, P.h / 2, (P.z0 + P.z1) / 2);
         h.add(body); spin.add(h); horses.push(body);
       }
+      laMergeStatic(still); spin.add(still);
       g.add(spin);
       W.carousel = { c: cc, spin, horses, rider: null, Y, hold: false, wantStop: false, mountK: 1, w: 0 };
       // (it stops for boarding with horse 0 due south, at the gate: spin angle 3/2 pi, mod 2 pi)
@@ -641,7 +650,8 @@ function* laBuildPier(W) {
           else cr.spin.rotation.y = prev + dth;
         }
         for (let i = 0; i < cr.horses.length; i++) {
-          cr.horses[i].position.y = 1.8 + Math.sin(t * 2 + i) * 0.38;
+          // (geared to its turning, as a real one: they went up and down while it stood, with him getting on. Horse 0 is low at the gate)
+          cr.horses[i].position.y = 1.8 + Math.sin((cr.spin.rotation.y - boardTheta) * LA_HORSE.laps - Math.PI / 2 + i) * 0.38;
         }
         if (cr.rider !== null) {
           const theta = cr.spin.rotation.y;
@@ -650,7 +660,7 @@ function* laBuildPier(W) {
           const hx = Math.cos(a) * 5.4, hz = Math.sin(a) * 5.4;
           const cosT = Math.cos(theta), sinT = Math.sin(theta);
           // on the horse; while mounting or getting down (mountK 0..1) between it and the platform beside it
-          const k = cr.mountK, ox = 1 + (1 - k) * 0.12;
+          const k = cr.mountK, ox = 1 + (1 - k) * LA_HORSE.beside;
           laPierSetHim(cr.c.x + (hx * cosT + hz * sinT) * ox, cr.c.z + (-hx * sinT + hz * cosT) * ox, cr.Y + 0.4 + (b.position.y + 0.4 - (KELO_LEG_Y - KELO_THIGH_R)) * k, theta - a);
         }
       });
@@ -875,6 +885,22 @@ async function laCarouselAtGate(cr) {
       await laTween(3000, k => { cr.spin.rotation.y = r0 + d * (k * k * (3 - 2 * k)); });
     }
 
+// A carousel horse: the middle of each stirrup's tread from the middle of its body (units), how often it goes up and down a turn, and how
+// high its middle is over the deck at its lowest; beside: he stands so far out from it (of its circle's radius);
+// step: the low step beside it, for short riders, from its middle
+const LA_HORSE = { x: 0.46, y: -0.5, z: 0.02, laps: 6, low: 1.42, beside: 0.295, step: { x0: 0.62, x1: 1.24, z0: -0.52, z1: 0.38, h: 0.32 } };
+// A leg over horse 0 from the deck, or back down (js/boarding.js); up there he keeps his seat, his feet in the stirrups, both hands on the pole
+function laHorseStep(cr, dir) {
+      const H = cr.horses[0], w = new THREE.Vector3(), yawOf = () => Math.atan2(H.matrixWorld.elements[8], H.matrixWorld.elements[10]);
+      if (typeof keloStepOverStart !== 'function') return null;
+      const frame = () => { H.updateWorldMatrix(true, false); H.getWorldPosition(w); return { x: w.x, y: w.y - LA_HORSE.low, z: w.z, yaw: yawOf() }; }, F = frame(), deck = F.y;
+      const at = dir === 'in' ? { x: indoorTrip.pos.x, z: indoorTrip.pos.z, yaw: keloGroup.rotation.y } : (() => { const p = H.localToWorld(new THREE.Vector3(5.4 * LA_HORSE.beside, 0, 0)); return { x: p.x, z: p.z, yaw: F.yaw }; })();
+      const foot = (LA_HORSE.low + LA_HORSE.y + 0.02 + KELO_IK.ankle) / 1.6, seat = () => ({ hips: [-0.03, (LA_HORSE.low + 0.4 + KELO_THIGH_R - 0.02) / 1.6, 0], out: [-0.04, foot, LA_HORSE.x / 1.6], in: [-0.04, foot, -LA_HORSE.x / 1.6], lean: 0.08, splay: 0.8 }), S = LA_HORSE.step, q = new THREE.Vector3();
+      const floor = (x, z) => { H.worldToLocal(q.set(x, deck, z)); return deck + (q.x > S.x0 && q.x < S.x1 && q.z > S.z0 && q.z < S.z1 ? S.h : 0); };
+      return keloStepOverStart({ id: 'horse', kind: 'horse', dir, frame, seat, stay: dir === 'in', at, floor,
+        grips: () => [-1, 1].map(s => H.localToWorld(new THREE.Vector3(s * 0.03, 0.78 + s * 0.12, 0.4))), off: () => laTrip.abort || !indoorTrip.active });
+    }
+
 // Ride the pier carousel: walk to the edge, mount horse 0, ride ~9 seconds, dismount cleanly
 async function laRideCarousel(W) {
       const cr = W && W.carousel;
@@ -891,13 +917,14 @@ async function laRideCarousel(W) {
         // it stops with horse 0 at the gate; he steps up on to the platform beside it and climbs on
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.6, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 7.0, y: cr.Y + 0.4 }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.6, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 7.05, y: cr.Y + 0.4 }], 1.2);
         indoorTrip.into = cr.spin;
-        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 5.4 * 1.12, y: cr.Y + 0.4 }], 1.2);
+        await laWalkPier([{ x: cr.c.x, z: cr.c.z + 5.4 * (1 + LA_HORSE.beside), y: cr.Y + 0.4 }], 1.2);
         cr.mountK = 0;
         cr.rider = 0;
-        await laTween(800, k => { cr.mountK = k; });
-        indoorTrip.pose = () => keloAction('sit');
+        indoorTrip.pose = () => {};
+        const up = laHorseStep(cr, 'in');
+        await laTween(up ? up.T * 1000 : 800, k => { cr.mountK = k; });
         cr.hold = false;
         state.moodTitle = 'Riding the carousel';
         state.speechBubble = 'Up and down! This is so relaxing.';
@@ -905,8 +932,10 @@ async function laRideCarousel(W) {
         // round to the gate again, stop, and down he gets
         cr.wantStop = true;
         await laCarouselAtGate(cr);   // (within a turn it stops at the gate)
+        const down = laHorseStep(cr, 'out');
+        await laTween(down ? down.T * 1000 : 800, k => { cr.mountK = 1 - k; });
         indoorTrip.pose = null;
-        await laTween(800, k => { cr.mountK = 1 - k; });
+        await laWait(350);
         cr.rider = null;
         cr.mountK = 1;
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 7.0, y: cr.Y + 0.4 }, { x: cr.c.x, z: cr.c.z + 7.6, y: cr.Y }, { x: cr.c.x, z: cr.c.z + 9.3, y: cr.Y }], 1.2);
@@ -921,6 +950,7 @@ async function laRideCarousel(W) {
         await laWalkPier([{ x: cr.c.x, z: cr.c.z + 9.6, y: cr.Y }, { x: cr.c.x, z: pz, y: cr.Y }]);
       } finally {
         cr.rider = null; indoorTrip.into = null;
+        if (keloStepOver && keloStepOver.id === 'horse' && keloStepOver.stay) keloStepOver = null;
         cr.mountK = 1;
         cr.hold = false;
         cr.wantStop = false;
@@ -1621,7 +1651,8 @@ function laCruisePelvis(lean) {
       return { low, x: hx, z: hz };
     }
 // Getting on (he holds the bike, which he faces along): where the bike goes under him and how high his feet come up
-function laCruiseMount(bike) {
+// (seated: he is up on it already, a leg over it, js/boarding.js)
+function laCruiseMount(bike, seated = false) {
       const C = laCruise;
       if (!['FrontWheel', 'RearWheel', 'Crank', 'Steer'].every(n => bike.getObjectByName(n))) return null;   // (not a bike it knows)
       if (bike.parent !== keloGroup) keloGroup.attach(bike);
@@ -1637,8 +1668,34 @@ function laCruiseMount(bike) {
       C.rise = (sad.y - gnd.y) - C.pelvis.low;
       // (the saddle's middle right under his seat's, its top at his seat's bottom: wheels on the ground once he is up)
       C.p1 = new THREE.Vector3(C.pelvis.x - sad.x, C.pelvis.low - sad.y, C.pelvis.z - sad.z);
+      C.was = null; C.wasS = 0;
+      if (seated) { C.w = C.k = 1; C.was = stepOverSnap(); keloStepOver = null; }
       C.bike = bike;   // (only now: laCruisePose runs once everything it needs is there)
       return C;
+    }
+// The crank turned until the pedal on his side (sd as in js/boarding.js) is down, over ms: with his foot on it, or before it
+async function laCruiseCrank(bike, sd, ms) {
+      const C = bike.getObjectByName('Crank'); if (!C) return;
+      const a = C.rotation.z, to = sd * Math.PI / 2, d = Math.atan2(Math.sin(to - a), Math.cos(to - a));
+      if (!ms) { C.rotation.z = a + d; bike.updateMatrixWorld(true); return; }
+      await laTween(ms, k => { C.rotation.z = a + d * k * k * (3 - 2 * k); });
+    }
+// A leg over it (js/boarding.js): from beside it into the saddle, or back; the bike stands. to: where his place is after it
+async function laCruiseStep(bike, dir, to) {
+      const f = laBikeForward(bike), g = laCruisePoint(bike, 'Frame', [0, 0, 0], new THREE.Vector3()), P = indoorTrip.pos, x0 = P.x, z0 = P.z;
+      if (!f || !g || typeof keloStepOverStart !== 'function') { P.x = to.x; P.z = to.z; return; }
+      const F = { x: g.x, y: P.y, z: g.z, yaw: Math.atan2(f.x, f.z) }, v = () => new THREE.Vector3(), low = laCruisePelvis(LA_CRUISE.lean).low, crank = bike.getObjectByName('Crank');
+      const seat = (F, sd) => {
+        const z0 = crank ? crank.rotation.z : 0; laCruiseCrank(bike, sd, 0);
+        const h = laCruiseSaddle(bike, v()), a = KELO_IK.ankle, b = LA_CRUISE.ball, th = 0.2; h.y += KELO_LEG_Y - low;
+        const at = [1, -1].map(q => { const p = laCruisePedal(bike, q, v()); p.y += a * Math.cos(th) + b * Math.sin(th); p.addScaledVector(f, a * Math.sin(th) - b * Math.cos(th)); return stepOverIn(F, sd, p); }), i = at[0][2] > at[1][2] ? 0 : 1; if (crank) crank.rotation.z = z0;
+        return { hips: stepOverIn(F, sd, h), out: at[i], in: at[1 - i], lean: LA_CRUISE.lean, toe: th, tip: th };
+      };
+      const S = keloStepOverStart({ id: 'la', kind: 'cruiser', dir, frame: () => F, seat: dir === 'in' ? seat : stepOverDrawn, floor: () => F.y, at: dir === 'in' ? { x: x0, z: z0, yaw: keloGroup.rotation.y } : { ...to, yaw: F.yaw },
+        grips: () => [1, -1].map(q => laCruisePoint(bike, 'Steer', [LA_CRUISE.grip[0], LA_CRUISE.grip[1], q * LA_CRUISE.grip[2]], v())), off: () => laTrip.abort || !indoorTrip.active });
+      if (dir === 'in') laCruiseCrank(bike, S.sd, 500);
+      await laTween(S.T * 1000, k => { const e = k * k * (3 - 2 * k); P.x = x0 + (to.x - x0) * e; P.z = z0 + (to.z - z0) * e; });
+      for (let i = 0; i < 40 && S.on && keloStepOver === S; i++) await laWait(50);
     }
 function laCruiseDismount() { laCruise.want = 0; }
 // Pedalling along LA-local points (not walking: no stride, the bike carries him): he speeds up to `speed` units/s,
@@ -1745,6 +1802,8 @@ function laCruisePose() {
         hand.rotation.set(hand.rotation.x * (1 - k), hand.rotation.y * (1 - k), hand.rotation.z * (1 - k));
         if (typeof setKeloGrip === 'function') setKeloGrip(hand, LA_CRUISE.gripK * k);
       });
+      // (out of how he sat down into this, over a moment)
+      if (C.was) { const q = 1 - smoothstep(Math.min(1, C.wasS / 0.3)); C.wasS += dt; if (q <= 0) C.was = null; else stepOverJoints().forEach((o, i) => o.quaternion.slerp(C.was.j[i], q)); }
       keloGroup.updateMatrixWorld(true);
       if (!C.want && C.w <= 0) { C.bike = null; }
     }
@@ -1805,15 +1864,16 @@ async function laRentBike(W) {
       // the saddle down to his height first (the rack's bikes are set for a bigger rider), then up onto it, hands to
       // the grips, feet to the pedals (laCruisePose, every frame)
       await laCruiseAdjust(bike, LA_CRUISE.fit);
+      await laWalkLocal([{ x: seat.x + nx * sd * 0.76 - LA_ORIGIN.x, z: seat.z + nz * sd * 0.76 - LA_ORIGIN.z, y: LA_CURB }]);   // (his arm clear of it)
       // (he has turned all the way before he takes it: it rides with him as it is when he gets on. After the saddle, which he turns to
       // while he sets it: it swung a quarter round under him, stood across his way at the end, and he got off along its frame, BUG-485)
       laFace(Math.atan2(bf.x, bf.z));
       for (let i = 0; i < 40; i++) { const kf = new THREE.Vector3(0, 0, 1).applyQuaternion(keloGroup.getWorldQuaternion(new THREE.Quaternion())); kf.y = 0; if (kf.normalize().dot(bf) > 0.996) break; await laWait(100); }
       indoorTrip.into = bike;
-      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + (seat.x - x0) * e; indoorTrip.pos.z = z0 + (seat.z - z0) * e; }); }
       indoorTrip.pose = () => {};
-      laCruiseMount(bike);
-      await laWait(LA_CRUISE.mountS * 1000 + 100);
+      await laCruiseStep(bike, 'in', seat);
+      laCruiseMount(bike, true);
+      await laWait(200);
       // (the wheels and crank turn in laCruisePose, just before his feet go to the pedals: turned in an LA tick after
       // his pose, his feet trailed the pedals by a frame's turn, 17 cm live at 3 fps)
       const spin = laBikeSpinner(bike); laCruise.spin = spin;
@@ -1827,15 +1887,15 @@ async function laRentBike(W) {
         await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W, { xn, xs, y: py });
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
+        await laCruiseCrank(bike, sd, 450);   // (the pedal on his side down, his feet still on them)
         laCruiseDismount();
-        for (let i = 0; i < 20 && laCruise.bike; i++) await laWait(100);
         laCruise.bike = null;
-        indoorTrip.pose = null;
         laCruise.spin = null;
         scene.attach(bike);
+        indoorTrip.pose = null;
       }
       // (a leg back over it: he stands beside it on the side he got on from)
-      { const x0 = indoorTrip.pos.x, z0 = indoorTrip.pos.z, f = keloGroup.rotation.y, ox = Math.cos(f) * sd * 0.62, oz = -Math.sin(f) * sd * 0.62; await laTween(700, k => { const e = k * k * (3 - 2 * k); indoorTrip.pos.x = x0 + ox * e; indoorTrip.pos.z = z0 + oz * e; }); }
+      { const f = keloGroup.rotation.y; await laCruiseStep(bike, 'out', { x: indoorTrip.pos.x + Math.cos(f) * sd * 0.76, z: indoorTrip.pos.z - Math.sin(f) * sd * 0.76 }); }
       indoorTrip.into = null;
       await laWait(500);
       // (the saddle back up where the shop keeps it, so it goes back on the rack as it came off)

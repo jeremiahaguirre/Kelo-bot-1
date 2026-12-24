@@ -545,9 +545,9 @@ function kayakBoatModel() {
 
 // The bicycle: a Trek FX 2 Disc, size M (Trek's geometry chart, also on bikeinsights.com): 700x35c wheels (0.692 m
 // across), 1.06 m wheelbase (here 1.0625), chainstays 450 mm, bottom bracket 281 mm up (65 mm drop), frame stack
-// 557 mm and reach 397 mm, head tube 130 mm at 71.5 degrees, seat tube 445 mm, 170 mm cranks. Drawn units (1.6 a
-// metre). The saddle and the bars stay where Kelo sits and holds them, so the seat tube runs from the bottom
-// bracket toward the saddle (78.8 degrees; the FX's is 74 with the saddle 5 cm further back).
+// 557 mm and reach 397 mm, head tube 130 mm at 71.5 degrees, 170 mm cranks. Drawn units (1.6 a metre).
+// Sized to him: the seat tube is 375 mm (a small's; the M's is 445) and the saddle 0.745 m up, its lowest: at the M's
+// 0.94 m his feet hung 24 cm over the pedals. It runs from the bottom bracket up at 78.8 degrees (the FX's is 74).
 const BIKE_R = 0.346 * 1.6;
 const BIKE_GEO = (() => {
       const U = 1.6, rear = [-0.85, BIKE_R], front = [0.85, BIKE_R];
@@ -555,9 +555,10 @@ const BIKE_GEO = (() => {
       const headTop = [bb[0] + 0.397 * U, bb[1] + 0.557 * U];
       const ha = 71.5 * Math.PI / 180, headLow = [headTop[0] + Math.cos(ha) * 0.13 * U, headTop[1] - Math.sin(ha) * 0.13 * U];
       const sd = [-0.33 - bb[0], 1.42 - bb[1]], sl = Math.hypot(sd[0], sd[1]);
-      const seatTop = [bb[0] + sd[0] / sl * 0.445 * U, bb[1] + sd[1] / sl * 0.445 * U];
+      const seatTop = [bb[0] + sd[0] / sl * 0.375 * U, bb[1] + sd[1] / sl * 0.375 * U];
+      const saddleY = 0.745 * U, saddleX = bb[0] + sd[0] / sd[1] * (saddleY - 0.08 - bb[1]);
       const c = 0.17 * U, crankR = [bb[0] + 0.6 * c, bb[1] - 0.8 * c], crankL = [bb[0] - 0.6 * c, bb[1] + 0.8 * c];
-      return { rear, front, bb, headTop, headLow, seatTop, crankR, crankL };
+      return { rear, front, bb, headTop, headLow, seatTop, saddleX, saddleY, crankR, crankL };
     })();
 function bicycleModel() {
       const frameColor = 0x0d9488, dark = 0x111827, silver = 0xcbd5e1;
@@ -576,7 +577,7 @@ function bicycleModel() {
         w.add(hub);
         b.add(at(w, x, BIKE_R, 0));
       });
-      const { rear, bb, seatTop, headTop, headLow, front, crankR, crankL } = BIKE_GEO;
+      const { rear, bb, seatTop, saddleX, saddleY, headTop, headLow, front, crankR, crankL } = BIKE_GEO;
       const tube = (a, c, r = 0.04, z = 0) => b.add(gMatSet(rod([a[0], a[1], z], [c[0], c[1], z], r, frameColor, { metalness: 0.4, roughness: 0.4 }), 'paint:0d9488@1.4'));
       tube(seatTop, headTop);
       tube(headLow, bb, 0.05);
@@ -591,9 +592,9 @@ function bicycleModel() {
       b.add(gMatSet(rod([headTop[0], headTop[1], 0], [0.6, 1.5, 0], 0.035, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       b.add(gMatSet(rod([0.6, 1.5, -0.38], [0.6, 1.5, 0.38], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       [-0.38, 0.38].forEach(z => b.add(gMatSet(rod([0.6, 1.5, z], [0.6, 1.5, z + Math.sign(z) * 0.12], 0.045, dark), 'rubber:111827@1.5')));
-      b.add(gMatSet(rod([seatTop[0], seatTop[1], 0], [-0.33, 1.42, 0], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
+      b.add(gMatSet(rod([seatTop[0], seatTop[1], 0], [saddleX, saddleY - 0.08, 0], 0.03, silver, { metalness: 0.8 }), 'alu:cbd5e1'));
       const saddle = gMatSet(slab([[-0.2, 0], [0.25, 0.01], [0.28, 0.05], [-0.18, 0.08], [-0.25, 0.05]], 0.2, dark), 'seat:111827');
-      b.add(at(saddle, -0.33, 1.42, 0));
+      b.add(at(saddle, saddleX, saddleY - 0.08, 0));
       // Crank, chainring and pedals
       const ring = gMatSet(mesh(new THREE.TorusGeometry(0.13, 0.02, 6, 20), silver, { metalness: 0.9 }), 'alu:cbd5e1');
       b.add(at(ring, bb[0], bb[1], 0.11));
@@ -601,7 +602,7 @@ function bicycleModel() {
       b.add(gMatSet(rod([bb[0], bb[1], -0.13], [crankL[0], crankL[1], -0.13], 0.025, silver), 'alu:cbd5e1'));
       b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), crankR[0], crankR[1], 0.22));
       b.add(at(gMatSet(mesh(gRBox(0.16, 0.04, 0.14, 0.012), dark), 'rubber:111827@0.8'), crankL[0], crankL[1], -0.22));
-      return miniature(b, { seat: { x: -0.35, y: 1.5 - KELO_SIT_OFFSET, z: 0 } });
+      return miniature(b, { seat: { x: saddleX, y: saddleY - KELO_SIT_OFFSET, z: 0 } });
     }
 
 function electricScooterModel() {

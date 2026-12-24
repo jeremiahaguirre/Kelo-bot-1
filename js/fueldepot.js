@@ -949,6 +949,11 @@ function fuelDepotNext(fuel) {
       return (state.vehicles || []).filter(v => fuelNeededBy(v) === fuel && state.riding !== v.id && !v.broken && !fuelCooling(v) && fuelLeft(v) < (fuelWanted.has(v.id) ? 99 : 60))
         .sort((a, b) => rank(a) - rank(b) || fuelLeft(a) - fuelLeft(b))[0] || null;
     }
+// What else stands where one is filled (not what has to be filled there itself, nor what cannot be driven home)
+function fuelAtPump(fuel, next) {
+      const P = FUEL_DEPOT.pumps[fuel];
+      return (state.vehicles || []).find(q => q !== next && state.riding !== q.id && !q.broken && Math.abs(q.x - P.x) < 4 && q.z < P.z && q.z > P.z - 9 && homeBayFor(q) && Math.hypot(q.x - homeBayFor(q).x, q.z - homeBayFor(q).z) > 2.2) || null;
+    }
 function fuelDepotQueue(fuel, wanted = null) {
       if (typeof doWhenFree !== 'function') return;
       if (wanted) { if (fuelCooling(wanted)) return; fuelWanted.add(wanted.id); }
@@ -958,6 +963,11 @@ function fuelDepotQueue(fuel, wanted = null) {
         const v = fuelDepotNext(fuel);
         // (one queued while he was at another: that one was enough for now)
         if (!v || (!fuelWanted.has(v.id) && Date.now() < fuelRestUntil)) return;
+        // (one that was filled and still stands at the pump goes home first: a game loaded while he was driving it home left it there, and he
+        // drove up behind it with the next one again and again, BUG-540)
+        const there = fuelAtPump(fuel, v);
+        if (there && !(await returnVehicleHome(there))) coolDownActivity('depot:' + v.id);
+        if (fuelCooling(v)) return;
         fuelWanted.delete(v.id);
         const had = fuelLeft(v), ok = await fuelDepotRefuel(v, undefined, { trips: FUEL_AUTO_CANS });
         if (!ok && !(fuelLeft(v) >= 25 && fuelLeft(v) > had) && typeof coolDownActivity === 'function') coolDownActivity('depot:' + v.id);

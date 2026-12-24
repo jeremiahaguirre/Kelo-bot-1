@@ -289,20 +289,25 @@ function laSurfLines(S) {
 // (js/lasurfmark.js): with him on a board the squares round him are taken out of the grid and that piece is put in their place, a
 // corner there being its own s, q and row code. Along its rim every corner lies on one of the grid's: no gap
 const LA_SURF_PIECE = { s: [-3.3, 2.6], q: 1.5, rows: 32 };   // (from him, along the coast and out to sea; the grid's own rows in it, at the most)
+// The grid lies in the list in bands along the coast, each from the sand out to sea: of each only the rows that can be in the picture are drawn (laSurfSeen).
+// A corner of this water costs more than anything else on the beach, and most of them were behind the lens or past its edges
+const LA_SURF_BANDS = { high: 8, balanced: 7, fast: 5 };
 function laSurfGeometry(C, R, level) {
       const [more, wide] = LA_SURF_MARK.fine[level], K = LA_SURF_PIECE, step = (LA_SURF.s1 - LA_SURF.s0) / (C - 1), c2 = Math.ceil((K.s[1] - K.s[0]) / step) + 2 + wide, r2 = K.rows + more;
       const base = R * C, pos = new Float32Array((base + r2 * c2) * 3), at = (r2 - 1) * (c2 - 1) * 6, all = at + (R - 1) * (C - 1) * 6, idx = new Uint32Array(all);
       let t = 0;
-      const grid = (o, rows, cols) => { for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = o + r * cols + c, b = a + 1, d = a + cols, e = d + 1; idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } };
+      const grid = (o, rows, cols, c0 = 0, c1 = cols - 1) => { for (let r = 0; r < rows - 1; r++) for (let c = c0; c < c1; c++) { const a = o + r * cols + c, b = a + 1, d = a + cols, e = d + 1; idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } };
       for (let r = 0, v = 0; r < R; r++) for (let c = 0; c < C; c++) { pos[v++] = c; pos[v++] = r; pos[v++] = -1; }
       // (the piece is drawn first: it is nearest, and the water behind it is not worked out twice)
-      grid(base, r2, c2); grid(0, R, C);
+      grid(base, r2, c2);
+      const n = LA_SURF_BANDS[level], bands = [];
+      for (let b = 0; b < n; b++) { const a = Math.round((C - 1) * b / n), z = Math.round((C - 1) * (b + 1) / n); bands.push({ c0: a, c1: z, at: t, from: 0, to: R - 1, group: { start: 0, count: 0, materialIndex: 0 } }); grid(0, R, C, a, z); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       g.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage));
-      g.setDrawRange(at, all - at);
-      g.userData = { C, R, c2, r2, more, wide, base, at, all, out: null, sAt: new Float32Array(c2), sTo: new Float32Array(c2), qAt: new Float32Array(r2), qTo: new Float32Array(r2), code: new Float32Array(r2), codeTo: new Float32Array(r2) };
+      g.userData = { bands, use: 0, first: { start: 0, count: 0, materialIndex: 0 }, C, R, c2, r2, more, wide, base, at, all, out: null, sAt: new Float32Array(c2), sTo: new Float32Array(c2), qAt: new Float32Array(r2), qTo: new Float32Array(r2), code: new Float32Array(r2), codeTo: new Float32Array(r2) };
       const m = laSurfXZ((LA_SURF.s0 + LA_SURF.s1) / 2, (LA_SURF.q0 + LA_SURF.q1) / 2, {});
+      for (const B of bands) { B.group.start = B.at; B.group.count = (B.c1 - B.c0) * (R - 1) * 6; g.groups.push(B.group); }
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m.x, LA_SEA_Y, m.z), Math.hypot(LA_SURF.s1 - LA_SURF.s0, LA_SURF.q1 - LA_SURF.q0) / 2 + 4);
       g.boundingBox = new THREE.Box3().setFromCenterAndSize(g.boundingSphere.center, new THREE.Vector3(1, 0.02, 1).multiplyScalar(g.boundingSphere.radius * 1.42));
       g.computeBoundingSphere = g.computeBoundingBox = () => {};   // (its numbers are not places: they would be measured wrong)
@@ -310,16 +315,45 @@ function laSurfGeometry(C, R, level) {
     }
 // The squares [c0, c1) x [r0, r1) out of the grid, or back in it
 function laSurfCut(g, on, c0, c1, r0, r1) {
-      const { C, at } = g.userData, I = g.index, idx = I.array;
-      for (let r = r0; r < r1; r++) {
-        let t = at + (r * (C - 1) + c0) * 6; I.addUpdateRange(t, (c1 - c0) * 6);
-        for (let c = c0; c < c1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; if (on) for (let k = 0; k < 6; k++) idx[t++] = a; else { idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } }
+      const { C, bands } = g.userData, I = g.index, idx = I.array;
+      for (const B of bands) {
+        const from = Math.max(c0, B.c0), to = Math.min(c1, B.c1), wide = B.c1 - B.c0; if (from >= to) continue;
+        for (let r = r0; r < r1; r++) {
+          let t = B.at + (r * wide + from - B.c0) * 6; I.addUpdateRange(t, (to - from) * 6);
+          for (let c = from; c < to; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; if (on) for (let k = 0; k < 6; k++) idx[t++] = a; else { idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } }
+        }
       }
       I.needsUpdate = true;
     }
+// What of the patch this camera can see, just before its picture is drawn (scene.onBeforeRender: every camera's, with its place known). Each side of the picture is
+// a plane, and what a plane says along a band is a straight line in q: so from where to where in q the band is in sight. Reckoned with room for the
+// waves' height, their bend and the thrown lip
+const LA_SURF_ROOM = { low: 1.5, high: 5.5, q: 9.5 };
+const _laSurfEye = new THREE.Matrix4(), _laSurfSides = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1]];
+function laSurfSeen(S, cam) {
+      const g = S.plain, G = g.userData, P = laSurfPlace(), R = LA_SURF_ROOM, all = S.drawn < 4 || !cam, e = _laSurfEye;
+      if (!all) e.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const m = e.elements, ox = LA_ORIGIN.x + P.x, oz = LA_ORIGIN.z + P.z;
+      g.groups.length = 0;
+      if (G.use) { G.first.start = G.at - G.use; G.first.count = G.use; g.groups.push(G.first); }
+      for (const B of G.bands) {
+        let q0 = -Infinity, q1 = Infinity;
+        if (!all) for (const [row, sign] of _laSurfSides) {
+          // (the plane w + sign * (x, y or z) >= 0 over the band)
+          const nx = m[3] + sign * m[row], ny = m[7] + sign * m[4 + row], nz = m[11] + sign * m[8 + row], w = m[15] + sign * m[12 + row];
+          const along = nx * P.tx + nz * P.tz, out = nx * P.nx + nz * P.nz, s0 = laSurfColAt(S, B.c0), s1 = laSurfColAt(S, B.c1);
+          const k = w + nx * ox + nz * oz + ny * LA_SEA_Y + Math.max(along * s0, along * s1) + Math.max(-ny * R.low, ny * R.high) + Math.abs(out) * R.q;
+          if (Math.abs(out) < 1e-9) { if (k < 0) q1 = -Infinity; } else if (out > 0) q0 = Math.max(q0, -k / out); else q1 = Math.min(q1, -k / out);
+        }
+        if (q0 > q1) continue;
+        let r0 = 0, r1 = S.rows.length - 1; while (r0 < r1 && S.rows[r0 + 1] <= q0) r0++; while (r1 > r0 && S.rows[r1 - 1] >= q1) r1--;
+        if (r0 >= r1) continue;
+        const line = (B.c1 - B.c0) * 6; B.group.start = B.at + r0 * line; B.group.count = (r1 - r0) * line; g.groups.push(B.group);
+      }
+    }
 function laSurfPiece(S, on) {
       const g = S.plain, G = g.userData, was = G.out;
-      if (!on) { if (was) { laSurfCut(g, false, ...was); G.out = null; g.setDrawRange(G.at, G.all - G.at); } return; }
+      if (!on) { if (was) { laSurfCut(g, false, ...was); G.out = null; } G.use = 0; return; }
       const { q0, q1, s0, s1 } = LA_SURF, K = LA_SURF_PIECE, him = laSurfMark, R = S.plan.length, step = (s1 - s0) / (G.C - 1), n = G.c2 - G.wide - 1;
       const c0 = Math.max(0, Math.min(G.C - 1 - n, Math.floor((him.s + K.s[0] - s0) / step))), c1 = c0 + n;
       let r0 = 0, r1 = R - 1; while (r0 < R - 2 && S.rows[r0 + 1] <= him.q - K.q) r0++; while (r1 > r0 + 1 && S.rows[r1 - 1] >= him.q + K.q) r1--;
@@ -344,7 +378,7 @@ function laSurfPiece(S, on) {
         p[v++] = end ? G.sTo[i] : G.sAt[i]; p[v++] = side ? G.qTo[j] : G.qAt[j]; p[v++] = side ? G.codeTo[j] : G.code[j];
       }
       P.addUpdateRange(from, rows * G.c2 * 3); P.needsUpdate = true;
-      const use = (rows - 1) * (G.c2 - 1) * 6; g.setDrawRange(G.at - use, G.all - G.at + use);
+      G.use = (rows - 1) * (G.c2 - 1) * 6;
     }
 // The sea's flat sheet with the patch left out of it
 function laSurfHoleGeometry(sea) {
@@ -571,13 +605,18 @@ function laBuildSurf(W, sea) {
       W.laLook.waters.push(mat);
       const dressed = mat.onBeforeCompile;
       mat.onBeforeCompile = shader => { dressed(shader); Object.assign(shader.uniforms, U); laSurfDress(shader, U.surfRows.value.length * 2, U.surfCols.value.length * 4); };
-      const S = { U, mat, plan, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), cols: 0, plain: null, level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), mat), spray: null, drawn: 0, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
+      const S = { U, mat, plan, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), cols: 0, plain: null, level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), [mat]), spray: null, drawn: 0, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
       S.patch.name = 'la-ground-surf';   // (the ground's name: nobody bumps into it, js/lamap.js laSolidPieces)
       S.patch.receiveShadow = true;
       S.patch.raycast = () => {};        // (its shape is made on the graphics card)
       S.patch.userData = { fx: 'LA surf', laKeep: true, noShadow: true };
       W.group.add(S.patch);
       W.surf = S;
+      if (typeof scene !== 'undefined' && scene && !scene.userData.laSurfSeen) {
+        scene.userData.laSurfSeen = true;
+        const before = scene.onBeforeRender;
+        scene.onBeforeRender = function (rr, sc, cam, target) { const F = typeof laWorld !== 'undefined' && laWorld && laWorld.surf; if (F && F.patch.visible) laSurfSeen(F, cam); return before.call(this, rr, sc, cam, target); };
+      }
       laSurfFit(W, S);
       const own = W.dispose;
       W.dispose = () => { S.flat.dispose(); S.hole.dispose(); S.plain.dispose(); laSurfPaintOff(); if (laSurfFan.mesh) { laSurfFan.mesh.geometry.dispose(); laSurfFan.mesh.material.dispose(); laSurfFan.mesh = null; } laSurfNow.k = 0; if (typeof own === 'function') own(); };

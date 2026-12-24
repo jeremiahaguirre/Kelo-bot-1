@@ -3,7 +3,7 @@
 // START=lineup (he lies at the line-up at once), FORCE=ride|fall, WAVES=1, LEVEL=fast|balanced|high, HOUR=15, DAY=2.3, SKIN=<id>, SEED=5, SECS=<at most>, CLOCK=2000 (seconds on the page's clock as he starts: the same waves every time), SKILL=<level>
 // OUTING=1 (or body: bodysurfing): the whole of it, from the shop's rental to the board handed back
 // ACT='<words of the card>|<js>': done once, a second after the card says so
-// COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over: with him and all his marks, with him alone in the sea, and with all but
+// COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over (PARTS=last: and with the water drawn after all else): with him and all his marks, with him alone in the sea, and with all but
 // one part (PARTS=mesh,marks,fan,board,leash), in turns with the picture without any of it, TURNS (40) rounds; the middle half of what each round says. Software GL. Nothing else may run beside it
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
@@ -75,25 +75,42 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       for (;;) { const T = await page.evaluate(() => (performance.now() - __t0) / 1000); if (T >= at) break; await page.evaluate(k => __frames(k), Math.max(1, Math.min(15, Math.round((at - T) * 30)))); }
       const names = await page.evaluate(only => {
         const W = laWorld, S = W.surf, U = S.U, gl = renderer.getContext(), px = new Uint8Array(4), old = typeof laSurfPiece === 'undefined', G = S.patch.geometry, fan = laSurfFan.mesh, board = laSurfer.board && laSurfer.board.userData.board, leash = laSurfLeash.mesh, n = U.markN.value;
+        let fine = true; const sea = keloGroup.position.clone(), lies = keloGroup.quaternion.clone(), up = new THREE.Quaternion(), q = laSurfXZ(laSurfer.s, -8, {}), sand = { x: q.x + LA_ORIGIN.x, y: laGroundLocal(q.x, q.z), z: q.z + LA_ORIGIN.z };
         const parts = {
-          mesh: on => { if (old) { S.patch.geometry = on ? G : S.plain; laSurfLines(S, on); } else laSurfPiece(S, on); }, marks: on => { U.markN.value = on ? n : 0; }, fan: on => { if (fan) fan.visible = on; },
-          board: on => { if (board) board.visible = on; }, leash: on => { if (leash) leash.visible = on; }, him: on => { keloGroup.visible = on; }
-        }, set = on => { for (const k in parts) parts[k](on.includes(k)); U.markHim.value.z = on.length > 1 ? 1 : 0; };
-        const every = Object.keys(parts), kinds = { bare: [], 'all of it': every, 'he alone': ['him'] };
-        for (const k of (only || '').split(',')) if (parts[k]) kinds['all but ' + k] = every.filter(x => x !== k);
-        const draw = () => { const t = __realNow(); if (!old && laSurfMark.on && U.markN.value) laSurfPaintDraw(U); renderWorld(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return __realNow() - t; };
-        // (one drawing of each kind a round, in a new order each round, each set against its own round: what else the machine does falls on all alike)
+          mesh: on => { fine = on; if (old) { S.patch.geometry = on ? G : S.plain; laSurfLines(S, on); } else laSurfPiece(S, on); }, marks: on => { U.markN.value = on ? n : 0; }, fan: on => { if (fan) fan.visible = on; },
+          board: on => { if (board) board.visible = on; }, leash: on => { if (leash) leash.visible = on; }, him: on => { keloGroup.visible = on; },
+          // (he stands on the sand, straight in from where he is, and the picture is the same one)
+          sand: on => { const p = on ? sand : sea; keloGroup.position.set(p.x, p.y, p.z); keloGroup.quaternion.copy(on ? up : lies); keloGroup.updateMatrixWorld(true); }
+        }, set = on => { for (const k in parts) parts[k](on.includes(k)); U.markHim.value.z = on.includes('marks') ? 1 : 0; };
+        // (the water after all else that is solid: what stands before it has it not reckoned there)
+        parts.last = on => { S.patch.renderOrder = S.sea.renderOrder = on ? 1 : 0; };
+        const every = Object.keys(parts).filter(k => k !== 'sand' && k !== 'last'), kinds = { bare: [], 'all of it': every, 'he alone': ['him'], 'he on the sand': ['him', 'sand'] }; if ((only || '').includes('last')) kinds['but the water last'] = [...every, 'last'];
+        for (const k of (only || '').split(',')) if (every.includes(k)) kinds['all but ' + k] = every.filter(x => x !== k);
+        const draw = () => { const t = __realNow(); if (fine && !old) laSurfPiece(S, true); if (!old && laSurfMark.on && U.markN.value) laSurfPaintDraw(U); renderWorld(); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return __realNow() - t; };
+        // (what changes from kind to kind goes to the graphics card with a first drawing, which does not count: in the game nothing is switched.
+        // One drawing of each kind a round, in a new order each round, each set against its own round: what else the machine does falls on all alike)
         window.__cost = rounds => {
           window.__nodraw = false; const names = Object.keys(kinds), R = names.map(() => []); for (let i = 0; i < 3; i++) draw();
-          for (let k = 0; k < rounds; k++) { const at = k % names.length, v = []; for (let i = 0; i < names.length; i++) { const j = k & 1 ? (at + names.length - i) % names.length : (at + i) % names.length; set(kinds[names[j]]); v[j] = draw(); } v.forEach((x, j) => R[j].push(x)); }
+          for (let k = 0; k < rounds; k++) { const at = k % names.length, v = []; for (let i = 0; i < names.length; i++) { const j = k & 1 ? (at + names.length - i) % names.length : (at + i) % names.length; set(kinds[names[j]]); draw(); v[j] = draw(); } v.forEach((x, j) => R[j].push(x)); }
           set(every); window.__nodraw = true; return R;
         };
+        // (what is drawn of each: calls, thousand triangles; and is he in the picture on the sand)
+        window.__drawn = {}; const was = window.__draw; for (const k in kinds) { let D = 0, T = 0; window.__draw = t => { D++; T += t; }; set(kinds[k]); draw(); window.__drawn[k] = [D, Math.round(T / 1000)]; } window.__draw = was;
+        const v = new THREE.Vector3(sand.x, sand.y + 1, sand.z).project(camera); window.__drawn.sandSeen = Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && v.z < 1; set(every);
         return Object.keys(kinds);
       }, E.PARTS);
+      console.log(JSON.stringify(await page.evaluate(() => __drawn)));
       const R = await page.evaluate(n => __cost(n), +(E.TURNS || 40)); names.forEach((k, j) => { all[k] = (all[k] || []).concat(R[j]); });
     }
-    const against = (a, b) => { const v = all[a].map((x, i) => (x / all[b][i] - 1) * 100).sort((x, y) => x - y), n = v.length, cut = v.slice(n >> 2, n - (n >> 2)), m = cut.reduce((x, y) => x + y, 0) / cut.length; return `+${m.toFixed(1)} % (give or take ${(1.4 * (v[(3 * n) >> 2] - v[n >> 2]) / Math.sqrt(n)).toFixed(1)})`; };
-    const names = Object.keys(all), bare = all.bare.slice().sort((a, b) => a - b); console.log(E.LEVEL || 'fast', `without any of it ${bare[bare.length >> 1].toFixed(1)} ms;`, names.slice(1).map(k => `${k} ${against(k, 'bare')}`).join(', '), '; what he does to the sea', against('all of it', 'he alone'), names.slice(3).map(k => `${k.slice(8)} ${against('all of it', k)}`).join(', '), '; page errors', errors.length, errors.slice(0, 2)); await browser.close(); process.exit(0);
+    const against = (a, b) => { const v = all[a].map((x, i) => (x / all[b][i] - 1) * 100).sort((x, y) => x - y), n = v.length, cut = v.slice(n >> 2, n - (n >> 2)), m = cut.reduce((x, y) => x + y, 0) / cut.length; return `${m < 0 ? '' : '+'}${m.toFixed(1)} % (give or take ${(1.4 * (v[(3 * n) >> 2] - v[n >> 2]) / Math.sqrt(n)).toFixed(1)})`; };
+    // (what else the machine does only ever adds: the quickest fifth of each kind's drawings says it best)
+    const quick = k => { const v = all[k].slice().sort((a, b) => a - b).slice(0, Math.max(3, Math.ceil(all[k].length / 5))); return v.reduce((a, b) => a + b, 0) / v.length; };
+    console.log(E.LEVEL || 'fast', 'the quickest fifth, ms:', Object.keys(all).map(k => `${k} ${quick(k).toFixed(1)} (${((quick(k) / quick('bare') - 1) * 100).toFixed(1)} %)`).join(', '));
+    const names = Object.keys(all), bare = all.bare.slice().sort((a, b) => a - b); console.log(E.LEVEL || 'fast', `without any of it ${bare[bare.length >> 1].toFixed(1)} ms;`, names.slice(1).map(k => `${k} ${against(k, 'bare')}`).join(', '), '; what he does to the sea', against('all of it', 'he alone'), '; all of it over him on the sand', against('all of it', 'he on the sand'), names.slice(4).map(k => `${k.slice(8)} ${against('all of it', k)}`).join(', '), '; page errors', errors.length, errors.slice(0, 2)); await browser.close(); process.exit(0);
+  }
+  // SCRIPTS=1: what the scripts of a frame take, ms, him riding against him standing on the sand: one part after the other, nothing drawn
+  if (E.SCRIPTS) {
+    await page.evaluate(() => { window.__sc = {}; for (const n of ['laSurferFrame', 'laSurfFrame', 'finishKeloPose', 'laSurferBoard', 'laSurferBody', 'laSurferMarks', 'keloApplyIK', 'renderWorld']) { let f; try { f = eval(n); } catch (e) { continue; } const g = function () { const t = __realNow(), r = f.apply(this, arguments), c = __sc[n] = __sc[n] || {}, m = laSurfer.on ? laSurfer.mode : 'sand', v = c[m] = c[m] || []; v.push(__realNow() - t); return r; }; eval(n + ' = g'); } });
   }
   const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0, from = null, acted = 0;
   for (;;) {
@@ -110,6 +127,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       fs.writeFileSync(path.join(OUT, inClip ? `c${String(n++).padStart(5, '0')}.jpg` : `${at.T.toFixed(1).padStart(6, '0')}.jpg`), Buffer.from(j, 'base64'));
     } else await page.evaluate(k => __frames(k), E.CLIP || pic ? 3 : 15);
   }
+  if (E.SCRIPTS) console.log('scripts, ms a frame (middle one)', JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(__sc).map(([n, c]) => [n, Object.fromEntries(Object.entries(c).map(([m, v]) => [m, +v.sort((a, b) => a - b)[v.length >> 1].toFixed(3)]))])))));
   if (E.EVAL) console.log(JSON.stringify(await page.evaluate(E.EVAL)));
   const log = await page.evaluate(() => window.__log); fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringify(log));
   let m = ''; for (const r of log) if (r.m !== m) { m = r.m; console.log(r.T, m, `s ${r.s} d ${r.d} v ${r.v} lens ${r.lens} far ${r.far}`); }

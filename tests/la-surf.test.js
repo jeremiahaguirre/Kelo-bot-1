@@ -142,6 +142,23 @@ describe('LA surf', () => {
     }
   });
 
+  it('whatever a lens can see of the patch is drawn, and what is behind it is not', () => {
+    const S = run(`laSurfNow.at = null; (() => { const plan = laSurfRowPlan(), cols = laSurfCols(1.75), S = { plan, cols, drawn: 9, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode) }; S.plain = laSurfGeometry(cols, plan.length, 'balanced'); return S; })()`);
+    const look = run('laSurfSeen'), rows = run('laSurfRows'), step = run('laSurfStep'), xz = run('laSurfXZ'), dOf = run('laSurfBend'), O = run('LA_ORIGIN'), sea = run('LA_SEA_Y'), colAt = run('laSurfColAt'), G = S.plain.userData;
+    let rnd = 11, seen = 0, kept = 0, all = 0; const r = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647, v = new THREE.Vector3();
+    for (let k = 0; k < 60; k++) {
+      step(2000 + k * 7.3, 1); rows(S.plan, S.rows);
+      const cam = new THREE.PerspectiveCamera(50, 1.78, 0.1, 3000), a = xz(-60 + 230 * r(), -40 + 220 * r(), {}), b = xz(-30 + 172 * r(), 150 * r(), {});
+      cam.position.set(a.x + O.x, sea + 2 + 6 * r(), a.z + O.z); cam.lookAt(b.x + O.x, sea + 1, b.z + O.z); cam.updateMatrixWorld(true);
+      look(S, cam); const on = new Set(); for (const g of S.plain.groups) { kept += g.count; for (let i = g.start; i < g.start + g.count; i++) on.add(S.plain.index.array[i]); } all += S.plain.index.count - G.at;
+      for (let row = 0; row < G.R; row++) for (let c = 0; c < G.C; c += 3) for (const y of [0, 3]) {
+        const s = colAt(S, c), q = S.rows[row], p = xz(s, q - dOf(s, q), {}); v.set(p.x + O.x, sea + y, p.z + O.z).project(cam);
+        if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1) { seen++; assert.ok(on.has(row * G.C + c), `row ${row}, column ${c}, view ${k}`); }
+      }
+    }
+    assert.ok(seen > 5000, `${seen} corners in sight`); assert.ok(kept / all < 0.75, `${(kept / all).toFixed(2)} of it drawn`);
+  });
+
   it('is heard with the wave that breaks, and not far from it', () => {
     const step = run('laSurfStep'), loud = run('laSurfLoud'), XZ = run('laSurfXZ'), here = XZ(50, -10, {}), far = XZ(700, 0, {}), L = [];
     for (let t = 1000; t < 1100; t += 0.5) { step(t, 1); L.push(loud(here.x, here.z)); assert.ok(loud(far.x, far.z) < 0.35 * Math.max(0.3, L[L.length - 1]) + 0.12); }

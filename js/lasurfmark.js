@@ -214,7 +214,7 @@ function laSurfPaintDraw(U) {
 
 // --- The spray he throws -------------------------------------------------------------------------------------------------
 // Drops and puffs, each born with a place and a way to go and then left to fall: the graphics card reckons where it is
-const laSurfFan = { mesh: null, at: 0, max: 0, a: null, b: null, c: null, owed: 0, from: -1, to: -1, t0: 0 };
+const laSurfFan = { mesh: null, at: 0, max: 0, a: null, b: null, c: null, owed: 0, n: 0, over: 0, t0: 0 };
 const LA_SURF_FAN = `
 attribute vec4 fanA; attribute vec4 fanB; attribute vec2 fanC; uniform float fanTime;
 varying vec3 vSpray; vec3 kFanGo;
@@ -256,14 +256,17 @@ function laSurfFanMake(S) {
       S.patch.parent.add(m);
       return m;
     }
-function laSurfFanClear() { const F = laSurfFan; F.at = 0; F.owed = 0; F.from = -1; if (F.c) { F.c.array.fill(0); F.c.needsUpdate = true; } }
+function laSurfFanClear() { const F = laSurfFan; F.at = F.n = F.over = 0; F.owed = 0; if (F.c) { F.c.array.fill(0); F.c.needsUpdate = true; } }
 // One of them from (x, y, z) (LA-local, y in the world) off at (vx, vy, vz); it lives until it is down on the water again
 function laSurfFanOne(x, y, z, vx, vy, vz, size, mist, late = 0) {
       const F = laSurfFan; if (!F.a || !F.max) return;
-      const i = F.at; F.at = (i + 1) % F.max;
-      F.a.array.set([x, y, z, laSurfNow.t - F.t0 + late], i * 4); F.b.array.set([vx, vy, vz, size], i * 4);
-      F.c.array[i * 2] = Math.max(0.12, vy / 7.85 + 0.06) * (mist ? 0.95 : 1); F.c.array[i * 2 + 1] = mist ? 1 : 0;
-      F.dirty = true;
+      // (into the first place whose drop has fallen, so that the list is no longer than what is in the air: only so many are drawn)
+      const t = laSurfNow.t - F.t0, live = Math.max(0.12, vy / 7.85 + 0.06) * (mist ? 0.95 : 1);
+      let i = F.at; while (i < F.max && F.a.array[i * 4 + 3] + F.c.array[i * 2] > t) i++;
+      if (i >= F.max) { i = F.over = (F.over + 1) % F.max; F.at = F.max; } else F.at = i + 1;
+      F.a.array.set([x, y, z, t + late], i * 4); F.b.array.set([vx, vy, vz, size], i * 4);
+      F.c.array[i * 2] = live; F.c.array[i * 2 + 1] = mist ? 1 : 0;
+      F.dirty = true; if (i >= F.n) F.n = i + 1;
     }
 // So many of them this frame: k a second
 function laSurfFanDue(k, dt) { const F = laSurfFan; F.owed += k * dt * (F.max / LA_SURF_MARK.fan.high); const n = Math.floor(F.owed); F.owed -= n; return n; }
@@ -277,9 +280,10 @@ function laSurfSplash(s, d, k) {
 function laSurfFanDraw(S, level) {
       const F = laSurfFan, on = laSurfMark.on; laSurfMark.level = level;
       if (!on) { if (F.mesh && F.mesh.visible) F.mesh.visible = false; return; }
-      if (!F.mesh || F.mesh.parent !== S.patch.parent) { laSurfFanMake(S); F.t0 = laSurfNow.t; F.at = 0; }
-      F.max = LA_SURF_MARK.fan[level] || LA_SURF_MARK.fan.balanced; if (F.at >= F.max) F.at = 0;
-      const m = F.mesh, from = S.spray.material; m.visible = true; m.geometry.instanceCount = F.max;
+      if (!F.mesh || F.mesh.parent !== S.patch.parent) { laSurfFanMake(S); F.t0 = laSurfNow.t; F.n = F.over = 0; }
+      F.max = LA_SURF_MARK.fan[level] || LA_SURF_MARK.fan.balanced; F.at = 0; F.n = Math.min(F.n, F.max);
+      const now = laSurfNow.t - F.t0; while (F.n > 0 && F.a.array[F.n * 4 - 1] + F.c.array[F.n * 2 - 2] <= now) F.n--;
+      const m = F.mesh, from = S.spray.material; m.visible = true; m.geometry.instanceCount = F.n;
       if (m.material.envMap !== from.envMap) { m.material.envMap = from.envMap; m.material.needsUpdate = true; }
       m.material.envMapIntensity = from.envMapIntensity; m.material.emissive.copy(from.emissive);
       m.material.userData.U.fanTime.value = laSurfNow.t - F.t0;

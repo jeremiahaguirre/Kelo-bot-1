@@ -386,16 +386,17 @@ async function farmBarnHaulIn(n) {
     }
 // A look at every one from the feed alley, a hand on the headlocks, and over the rails of the pens
 async function farmBarnLook(say, ms) {
-      let said = false;   // at: side, where along the alley, how far apart his hands, how high: the bars of the headlocks, the neck rail, the pens' rails
+      const still = farmBarnStill(); let said = false;   // at: side, where along the alley, how far apart his hands, how high: the bars of the headlocks, the neck rail, the pens' rails
       const at = [[-1, 9.62, 0.36, 1], [1, 8.91, 0.36, 1], [-1, 5.87, 0.36, 1], [1, 5.6, 0.22, 1.18], [-1, -5.6, 0.22, 1.05], [1, -3.2, 0.22, 1.05]];
       const hold = () => { const s = farmWV.look; return s ? { l: farmBarnV(2.5 * s[0], s[2], s[1] - s[3] * s[0], farmWV.hl || (farmWV.hl = new THREE.Vector3())), r: farmBarnV(2.5 * s[0], s[2], s[1] + s[3] * s[0], farmWV.hr || (farmWV.hr = new THREE.Vector3())) } : null; };
       try {
         for (const [s, z, w, y] of at) {
+          await farmUntil(() => !farmBarnHerdIn().some(q => { const p = farmInLocal('barn', q, farmBarnTmp); return p.x * s > 2 && p.x * s < 3.9 && Math.abs(p.z - z) < 1; }), 30000);   // (no head through the bars where he goes)
           if (!(await farmBarnStand(s * 1.98, z, s, 0))) return false;
           await farmStepBack(-0.2);   // (up to the bars)
           if (!said) { say(); said = true; }
           farmWV.look = [s, z, y, w]; setKeloReach(hold, 10 * 60000, { held: true }); await farmPause(ms / at.length); clearKeloReach(hold); farmWV.look = null; await farmStepBack(0.2);
         }
         return true;
-      } finally { clearKeloReach(hold); farmWV.look = null; }
+      } finally { still(); clearKeloReach(hold); farmWV.look = null; }
     }

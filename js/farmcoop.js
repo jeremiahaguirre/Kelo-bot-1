@@ -4,7 +4,7 @@
 const FARM_COOP = {
   hw: 3, hd: 2, floor: 0.25, see: 26, day: 7,                              // floor: units over the ground; see: metres its inside is drawn from; days between two cleanings
   door: { x: -1.97, z: 1.98, swing: 1.5, near: 2.2 }, step: { x: -1.5, z: 3.0 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
-  nest: { x: -2.64, z: -1.1, w: 0.33, y: [0.59, 0.99], stand: -1.975, at: [-0.6, 0.05] },
+  nest: { x: -2.64, z: -1.1, w: 0.33, y: [0.59, 0.99], stand: -1.975, at: [-0.58, 0.05] },
   feeder: { x: 0.55, z: 0.55, stand: -0.09 }, lamp: { x: 0, y: 1.85, z: 0.3 },
   board: { y: 0.515, from: -1.74, to: -1.28, stand: -0.5, at: [-1.2, 0.2, 1.6], handle: 0.86 }
 };

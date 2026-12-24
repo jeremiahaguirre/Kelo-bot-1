@@ -803,7 +803,7 @@ function farmBuildingObstacles() {
         const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : null;
         if (inner) list.push(...inner);
         // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
-        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) });
+        list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) || (key === 'farmhouse' && typeof farmLifeIn === 'function' && farmLifeIn()) });   // (a page loaded with him in the house: until its files are in it is no box round him, he was put out through the wall)
       });
       const sig = JSON.stringify(list.map(o => [o.x, o.z, o.hw, o.r, o.machines]));
       if (sig === farmObstacleList.sig) return;

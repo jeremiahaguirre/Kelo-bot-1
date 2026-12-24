@@ -323,6 +323,7 @@ function needsTick() {
 
       // A sleep cut off by a reload goes on for the rest of its time (state.sleepRec, goToSleep)
       if (state.sleepRec && typeof state.sleepRec === 'object') {
+        if (state.sleepRec.farm && typeof farmHouseComing === 'function' && farmHouseComing()) return;   // (his bed in the farmhouse: its rooms are still being fetched)
         if (typeof jobWorkFrac === 'function' && jobWorkFrac(state.sleepRec) < 1) { goToSleep('Back to sleep', state.sleepRec.where === 'here' ? 'here' : 'bed', state.sleepRec.farm && typeof farmHouseBed === 'function' ? farmHouseBed(true) : null); return; }
         state.sleepRec = null;
       }

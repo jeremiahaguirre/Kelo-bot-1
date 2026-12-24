@@ -12,7 +12,7 @@ const FARM_LIFE = {
   fireH: 5, coldC: 8, hungry: 72, nights: 3
 };
 const farmLife = { pose: null, boots: null, bootsOf: null, fit: new WeakMap(), props: new Map(), pan: null, food: null, tap: null, water: false, fire: 0, cooking: false, fireMat: null };
-function farmHouseLog() { const X = farm2State(); return X.house || (X.house = { mealDay: -9, nightDay: -9, fireTill: 0, boots: false, meals: 0 }); }
+function farmHouseLog() { const X = farm2State(); return X.house || (X.house = { mealDay: -9, nightDay: -9, fireTill: 0, boots: false, meals: 0, table: null }); }
 function farmLifeV(p, out = new THREE.Vector3()) { const q = farmInAt('farmhouse', p[0], p[2]); return out.set(q.x, farmLifeY() + p[1] * FARM_U, q.z); }
 function farmLifeY() { return farmBuildingMeshes.farmhouse.position.y + FARM_PORCH.top; }
 function farmLifeYaw(dx, dz) { const f = farmInFlip('farmhouse'); return Math.atan2(f * dx, f * dz); }
@@ -35,7 +35,6 @@ function farmLifeSmooth(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 
 // --- Sitting and lying: from where he stands onto it and back, never in one frame
 function farmHousePose() {
       const P = farmLife.pose; if (!P) return null;
-      state.botPos.x = P.stand.x; state.botPos.z = P.stand.z;   // (where he gets up to: over a long meal he was edged in between chair and table)
       const k = farmLifeSmooth(P.clock() / P.ms), a = P.from, b = P.to; P.out.x = a.x + (b.x - a.x) * k; P.out.y = a.y + (b.y - a.y) * k; P.out.z = a.z + (b.z - a.z) * k; P.out.rx = P.rx; P.out.ry = P.ry; P.out.act = P.act; return P.out;
     }
 function farmLifePose(to, act, ry, rx = 0, ms = 900) { const g = keloGroup.position, was = farmLife.pose; farmLife.pose = { stand: was ? was.stand : { x: state.botPos.x, z: state.botPos.z }, from: { x: g.x, y: g.y, z: g.z }, to, act, ry, rx, ms, clock: keloClock(), out: {} }; }
@@ -94,12 +93,13 @@ function farmHouseMenu() {
       return { meal: 'fried eggs' + (veg ? ` with ${names[veg]}` : '') + (loaf ? ' and bread' : ''), from: [`eggs from my own hens`, veg && `${names[veg]} from the plots`, loaf && 'bread of my own flour'].filter(Boolean).join(', '),
         use: () => { farm2StoreTake('eggs', 0.25); if (veg) farm2StoreTake(veg, 0.4); if (loaf) F.flour = Math.max(0, Math.round((F.flour - 0.3) * 100) / 100); } };
     }
-function farmHouseMealHere() { return farmLifeHere() && !state.riding && !farmBusy && Math.floor(farmDayNow()) !== farmHouseLog().mealDay && Boolean(farmHouseMenu()); }
+function farmHouseMealHere() { return farmLifeHere() && !state.riding && !farmBusy && Math.floor(farmDayNow()) !== farmHouseLog().mealDay && Boolean(farmHouseLog().table || farmHouseMenu()); }
 async function farmHouseMeal() {
-      const S = FARM_LIFE, menu = farmHouseMenu(), L = farmLife; if (!menu || !farmHouseOpen()) return false;
+      const S = FARM_LIFE, T = farmHouseLog(), ready = T.table, menu = ready || farmHouseMenu(), L = farmLife; if (!menu || !farmHouseOpen()) return false;   // (ready: cooked already, the page was loaded again as he ate)
       const hour = worldNow().hour, name = hour < 10 ? 'breakfast' : hour < 16 ? 'the midday meal' : 'supper';
-      farmSay(`Going in to cook ${name}`, '🏡', `The farm pays me in food: ${menu.from}.`);
+      if (ready) farmSay(`Going back to ${name}`, '🍽️', 'It is on the table already. Cold eggs are still eggs.'); else farmSay(`Going in to cook ${name}`, '🏡', `The farm pays me in food: ${menu.from}.`);
       try {
+        if (ready) { if (!farmLifeIn() && !(await farmHouseWash())) return false; if (!(await farmLifeInside()) || !(await farmLifeStand(S.table.by))) return false; } else {
         if (!(await farmHouseWash()) || !(await farmLifeStand(S.counter.by))) return false;
         farmSay(`Fetching the eggs for ${name}`, '🥚', 'Laid this week, a hundred steps from this bowl.');
         await farmLifeTake('bowl'); if (!(await farmLifeStand(S.range.by))) return false;
@@ -108,16 +108,17 @@ async function farmHouseMeal() {
         farmLifePut('eggs', S.range.pan); const spat = farmLifePut('spatula', S.range.pan), c = keloClock(), hand = new THREE.Vector3(), tip = new THREE.Vector3();
         const stir = () => { const t = c() / 1000, a = t * 1.7, x = S.range.pan[0] + Math.cos(a) * 0.05, z = S.range.pan[2] + Math.sin(a) * 0.06; farmLifeV([x, S.range.pan[1] + 0.012, z], tip); farmLifeV([x + 0.09, S.range.pan[1] + 0.22, z - 0.02], hand); if (spat) { spat.position.copy(tip); spat.quaternion.setFromUnitVectors(farmLifeUpY, hand.clone().sub(tip).normalize()); } return { r: hand }; };
         setKeloReach(stir, 10 * 60000); try { if (!(await keloStay(Math.max(9000, jobMs('home.cook.meal'))))) return false; } finally { clearKeloReach(stir); farmLifeGone('spatula'); }
-        L.cooking = false; farmLifeGone('eggs'); farmLifeGone('pan'); farmLifeGone('bowl'); menu.use();
+        L.cooking = false; farmLifeGone('eggs'); farmLifeGone('pan'); farmLifeGone('bowl'); menu.use(); T.table = { meal: menu.meal, from: menu.from };
         const plate = farmLifePiece('plate'); for (const k of ['eggs', 'slice']) { const q = farmLifePiece(k); if (q) { q.scale.setScalar(k === 'eggs' ? 0.75 : 1); q.position.set(k === 'eggs' ? -0.02 : 0.055, 0.004, k === 'eggs' ? 0 : 0.04); plate.add(q); } }
         setCarriedObject(plate); await keloHandoffSettled(); if (!(await farmLifeStand(S.table.by))) return false;
+        }
         await farmLifeDown(); const g = farmLifePut('plate', S.table.plate), food = ['eggs', 'slice'].map(k => farmLifePiece(k)); food.forEach((q, i) => { q.scale.setScalar(i ? 1 : 0.75); q.position.set(i ? 0.055 : -0.02, 0.004, i ? 0.04 : 0); g.add(q); });
         // eating: a piece goes up from the plate, and there is less on it every time
         const seat = farmLifeV(S.table.seat), yaw = farmLifeYaw(-1, 0); farmLifePose({ x: seat.x, y: seat.y - (KELO_LEG_Y - KELO_THIGH_R), z: seat.z }, 'eat', yaw);
         farmSay(`Eating ${menu.meal}`, '🍽️', `${menu.from[0].toUpperCase()}${menu.from.slice(1)}. Nothing on this plate came from a shop.`);
         const ms = Math.max(9000, jobMs('home.eat.meal')), n = 8; for (let k = 1; k <= n; k++) { if (!(await keloStay(ms / n))) return false; const s = 1 - k / n; food[0].scale.setScalar(Math.max(0.001, 0.75 * Math.min(1, s * 1.6))); food[1].scale.setScalar(Math.max(0.001, Math.min(1, s * 2.2))); }
         food.forEach(q => { q.visible = false; }); state.fullness = Math.min(100, state.fullness + 45); state.happiness = Math.min(100, state.happiness + 6);
-        const T = farmHouseLog(); T.mealDay = Math.floor(farmDayNow()); T.meals++; if (!Array.isArray(state.mealsCooked)) state.mealsCooked = []; state.mealsCooked.unshift({ meal: menu.meal, from: menu.from, note: '', at: Date.now() }); state.mealsCooked.length = Math.min(30, state.mealsCooked.length);
+        T.mealDay = Math.floor(farmDayNow()); T.meals++; T.table = null; if (!Array.isArray(state.mealsCooked)) state.mealsCooked = []; state.mealsCooked.unshift({ meal: menu.meal, from: menu.from, note: '', at: Date.now() }); state.mealsCooked.length = Math.min(30, state.mealsCooked.length);
         if (typeof bumpLifeStat === 'function') bumpLifeStat('mealsCooked');
         await farmLifeUp(); farmLifeGone('plate');
         farmDiary(`Cooked ${menu.meal} at the farm`, '🍳', `I took my boots off, washed my hands and cooked ${menu.meal} on the range in the farmhouse: ${menu.from}. I ate at the table by the window and went back out.`);
@@ -147,16 +148,26 @@ async function farmHouseStove(alone = true) {
 
 // --- A night there: after a late day on the farm, or before a harvest that waits for him. At most every third night, a harvest aside. What js/needs.js goToSleep needs of another bed
 function farmHouseHarvestWaits() { return typeof farm2Chores === 'function' && farm2State().startedAt > 0 && farm2Chores().some(c => /^(harvest|pick)/.test(c.key)); }
+async function farmLifeLie() {
+      const S = FARM_LIFE.bed; if (!(await farmLifeStand(S.by))) return false;
+      const at = farmLifeV(S.at), f = farmInFlip('farmhouse'); farmLifePose({ x: at.x, y: at.y, z: at.z }, 'sleep', f > 0 ? 0 : Math.PI, f > 0 ? -Math.PI / 2 : Math.PI / 2, 1); farmHouseLog().nightDay = Math.floor(farmDayNow()); return true;
+    }
+function farmLifeIn() { const q = state.botPos && farmInLocal('farmhouse', state.botPos, {}); return Boolean(q) && Math.abs(q.x) < FARM_HOUSE.hw && Math.abs(q.z) < FARM_HOUSE.hd; }
+// The house stands, but its files are not in yet (just after a page load): at most two minutes, then his bed in town will do
+function farmHouseComing() {
+      const b = farmState().buildings.farmhouse; if (!b || b.stage !== 'done' || !farmSite() || farmHouseOpen()) return false;
+      const L = farmLife, now = performance.now(); if (!L.comingFrom) L.comingFrom = now; return now - L.comingFrom < 120000;
+    }
 function farmHouseBed(again = false) {
       if (!again) { if (!farmLifeHere() || state.riding || farmBusy) return null; const day = Math.floor(farmDayNow()), T = farmHouseLog(); if (!(worldNow().isNight && (day - T.nightDay >= FARM_LIFE.nights || farmHouseHarvestWaits()))) return null; }
       else if (!farmHouseOpen()) return null;
-      const S = FARM_LIFE.bed, early = farmHouseHarvestWaits();
+      const early = farmHouseHarvestWaits();
       return { farm: true, place: 'the farmhouse', asleep: 'Asleep in the farmhouse', woke: early ? 'Up early for the harvest' : 'Woke up on the farm', says: () => (early ? 'Up already. The harvest is right outside the door.' : 'I slept to the sound of the farm. The day begins at the door here.'),
         go: async () => {
+          if (again && farmLifeIn()) { farmHouseLog().boots = false; if (!(await farmLifeInside())) return false; return farmLifeLie(); }   // (the page was loaded again as he slept: he stands by the bed)
           farmSay('Staying the night on the farm', '🌙', early ? 'The harvest starts early. I sleep here tonight.' : 'It got late. Tonight I sleep out here.');
           if (!(await farmHouseWash())) return false; if (farmHouseCold() && !farmHouseBurning()) await farmHouseStove(false);
-          if (!(await farmLifeStand(S.by))) return false;
-          const at = farmLifeV(S.at), f = farmInFlip('farmhouse'); farmLifePose({ x: at.x, y: at.y, z: at.z }, 'sleep', f > 0 ? 0 : Math.PI, f > 0 ? -Math.PI / 2 : Math.PI / 2, 1); farmHouseLog().nightDay = Math.floor(farmDayNow()); return true;
+          return farmLifeLie();
         },
         leave: async () => { if (farmLife.pose) { await farmLifeUp(); await farmHouseOut(); } } };
     }
@@ -164,7 +175,7 @@ function farmHouseBed(again = false) {
 // --- When: with the farm's other chores (js/farm2year.js farm2Chores)
 function farmHouseChores(add) {
       if (!farmLifeHere()) return; const T = farmHouseLog(), day = Math.floor(farmDayNow());
-      if (state.fullness < FARM_LIFE.hungry && T.mealDay !== day && farmHouseMenu()) add(state.fullness < 45 ? 84 : 57, 'house:meal', 'Cook and eat in the farmhouse', farmHouseMeal);
+      if (state.fullness < FARM_LIFE.hungry && T.mealDay !== day && (T.table || farmHouseMenu())) add(state.fullness < 45 ? 84 : 57, 'house:meal', 'Cook and eat in the farmhouse', farmHouseMeal);
       if (farmHouseCold() && !farmHouseBurning() && T.stoveDay !== day) add(39, 'house:stove', 'Light the wood stove in the farmhouse', async () => { const ok = await farmHouseStove(); if (ok) T.stoveDay = day; return ok; });
     }
 // Behind the stove's glass: logs in their embers and flames over them

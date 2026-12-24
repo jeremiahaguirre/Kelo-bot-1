@@ -14,7 +14,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   await page.evaluate(async o => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    if (o.skin) { state.keloSkin = o.skin; if (typeof applyKeloSkin === 'function') applyKeloSkin(o.skin); }
+    if (o.skin) equipKeloSkinLook(o.skin);
     for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     await wait(1500);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
@@ -59,7 +59,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     await page.evaluate(async () => { while (!state.moodTitle.includes('Waiting for a wave')) await __frames(3); laSurferDuck = () => false; const S = laSurfer; S.keys = null; S.step = () => false; });
     for (const id of await page.evaluate(() => KELO_SKINS.map(s => s.id))) for (const how of ['lie', 'stand']) {
       const j = await page.evaluate(async ({ id, how }) => {
-        const S = laSurfer; if (state.keloSkin !== id) { state.keloSkin = id; applyKeloSkin(id); for (let i = 0; i < 40; i++) { await __frames(2); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }
+        const S = laSurfer; if (window.__skin !== id) { window.__skin = id; equipKeloSkinLook(id); for (const t0 = __realNow(); __realNow() - t0 < 2500;) { await __frames(1); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }
         S.step = () => { S.v = 0; S.mode = how === 'lie' ? 'lie' : 'ride'; S.lean = S.tilt = 0; S.pose = laSurfPoseOf(LA_SURF_POSES[how]); return false; };
         await __frames(35); keloGroup.traverse(o => o.layers.enable(LA_LAYER)); window.__nodraw = false; const p = new Promise(r => { window.__want = r; }); await __frames(1); const q = await p; window.__nodraw = true; return q;
       }, { id, how });

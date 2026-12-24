@@ -306,6 +306,8 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-24 UPDATE 4 PLANNED (Jeremiah's wishes; nothing built yet; starts as slots get free, at most six machines): real waves in LA that he surfs by himself (SURF-1, job `.claude/plans/la-surf.md`); the farm buildings' insides as detailed as skins and machines, farmhouse with real rooms, new chores (FARM-IN-1 to 3, job `.claude/plans/farm-inside.md`); clean-up of the bug list (CLEAN-1, LEFT-1). First pictures go to Jeremiah: the waves before the riding is built, the big barn before the other buildings. All in `.claude/tasks.md`, "UPDATE 4".
+- 2026-12-24 running (six), all for update 3: Update 3 #3 trial/eightysixth, Farm #16 fix/farm-work10, Driving #43 fix/solid-vehicles13, Carousel #1 fix/carousel, Skins #16 fix/skins8, Board line new game #2 fix/line-delivery2 (this line replaces the 05:14 one). The looks update is LIVE since 05:27 UTC (8c6d6d21, 4632 tests). New games: all six circuit board machines are free and he brings them in himself (Jeremiah: "No but they won't cost him anything").
 - 2026-12-24 05:13 UTC TESTING, learned (Farm #15): the touch checker never looked at the tool behind the tractor (scripts/solid-page.js before fix/farm-work9), on live neither: farm and tow touch counts from before that are too low. Compare two builds only by the SAME checker.
 - 2026-12-24 05:14 UTC running (six): Update 3 #3 trial/eightysixth, Farm #16 fix/farm-work10, Skins #15 fix/skins7, Driving #43 fix/solid-vehicles13, Boarding #2 fix/carousel-horses, Board line new game #1 fix/line-delivery. OPEN for update 3: the town 2 to 5 % slower than live on High; Jeremiah sees the new farmyard and the carousel horse before he is asked.
 

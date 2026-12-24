@@ -107,6 +107,11 @@ function lineCratePut(key) {
       return true;
     }
 
+// Its papers lie at the Post Office and he can take them now (not while something else stands on the pad, or right after a walk there that came to nothing)
+function lineMailCome() {
+      const m = state.mailbox.find(q => q.kind === 'linecrate'), key = m && lineRecord() && LINE_ORDER.find(k => lineStep(k) === 'asked' && lineRecord()[k].mail === m.id);
+      return Boolean(key && (HVY[key] || !state.poCrate) && canTry('mail'));
+    }
 function lineFree() { return !(lineBusy || forkliftBusy || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping || state.riding || state.isCollectingMail); }
 // Something of it is under way: on the pad, on the forks, on the platform or upstairs, or the pallet truck is out
 function linePending() {
@@ -116,6 +121,25 @@ function linePending() {
       if (heavy) return heavy;
       const key = LINE_ORDER.find(k => LINE_ROLL[k] && ['post', 'lift', 'up'].includes(lineStep(k)));
       return key ? { key } : lineTruckAt().at !== 'park' ? { key: null } : null;
+    }
+// The whole line stands: a board off it is the next thing he makes there. He left it standing for hours, whatever machine he fell on by chance came first (BUG-537)
+function lineFirstBoard(next) {
+      const l = lineRecord(), w = state.workshop;
+      if (next || l.first || linePending()) return false;
+      l.first = Date.now();
+      if ((w.log || []).some(q => q.key === 'pcbline' && q.ok) || w.queue.some(q => q.machine === 'pcbline')) return false;
+      state.speechBubble = 'All six machines stand on floor 2. Now for the first circuit board!';
+      return Boolean(workshopQueueJob('pcbline', {}, { priority: 'high' }));
+    }
+// He sees to it before whatever else he would do by himself (js/agent.js runAutonomousLifeTick): reads up on it, asks for what it needs, and makes it as soon
+// as that is there. Queued alone it never had its turn in 1.9 clock hours: his other plans always came first (BUG-539). false: nothing to do about it now
+function lineBoardStep() {
+      const w = state.workshop, q = lineRecord() && w.line.first && !lineNext() && (w.queue || []).find(e => e.machine === 'pcbline' && e.status === 'queued' && e.priority === 'high');
+      if (!q || (typeof workshopJobRunning !== 'undefined' && workshopJobRunning) || wsMachineTaken('pcbline')) return false;
+      if (!machineKnown('pcbline')) return () => researchMachine('pcbline', 'The first circuit board');
+      const miss = missingSupplies(WORKSHOP_MACHINES.pcbline, q.job || {});
+      if (miss.length) return miss.every(supplyAwaited) ? false : () => { requestSupplies(WORKSHOP_MACHINES.pcbline, miss, 'The first circuit board'); return 'needs-materials'; };
+      return () => workshopOnMyOwn({ key: 'pcbline', job: q.job || {}, queueId: q.id });
     }
 function lineTick() {
       const l = lineRecord();
@@ -131,6 +155,7 @@ function lineTick() {
         if (Math.hypot(state.botPos.x - S.x, state.botPos.z - S.z) > 45) { delete l.empty; poCrateShow(); savePersistentBrainState(); }
       }
       if (!lineFree()) return;
+      lineFirstBoard(key);
       if (linePending()) doWhenFree(() => lineBringIn(), { key: 'line-bring-in' });
       else if (key && lineStep(key) === 'want') lineAsk();
     }

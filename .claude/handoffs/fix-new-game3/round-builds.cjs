@@ -1,0 +1,25 @@
+// The way finder beside his big builds (js/basements.js routeInsideSteps, BUG-531): each build half made and whole in his hangar and hall, 200 ways from spots round it
+// to spots round it. Per build: what one search costs (first and second time), how many ways are found, how many go through what is drawn. node round-builds.cjs <_site> [pairs=80] [builds=ultralight,canoe,kayak,gokart]
+const path = require('path'), S = path.resolve(__dirname, '../../../scripts') + '/', { serve, boot } = require(S + 'perf-lib.cjs');
+(async () => { const srv = await serve(path.resolve(process.argv[2])), { browser, page, errors } = await boot(srv, { level: 'fast', nodraw: true, seed: 7, settle: 2000, width: 320, height: 200 });
+  page.on('console', m => { if (/^PROBE/.test(m.text())) console.log(m.text()); }); const r = await page.evaluate(async ([N, keys]) => {
+    const wait = ms => new Promise(q => setTimeout(q, ms)), out = []; decideNextAction = async () => {}; tryActivity = async () => false; agendaTick = goalsTick = runAutonomousLifeTick = () => false; animateDiorama = () => {}; state.isBusy = true; buildWorkshop3D();
+    let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (const key of keys) for (const part of [0.5, 1]) {
+      const bom = bomFromTemplate(key), n = Math.ceil(bom.subs.length * part); bom.subs.slice(0, n).forEach(q => { q.built = true; (q.steps || []).forEach(t => { t.done = true; }); });
+      const p = { id: 'b' + key, bom, status: 'building', progress: {}, createdAt: 1 }; state.buildProjects = [p]; const at = siteFor(p); placeAssemblyMesh(p); scene.updateMatrixWorld(true); wsContentsCache.t = -9999;
+      const site = workshopSite(), o = site.group.position, c = { x: at.x - o.x, z: at.z - o.z };
+      if (Math.abs(c.x) > 60 || at.bay > 2) { out.push([key, part, 'not in bay 1 or 2: ' + at.name]); removeAssemblyMesh(p.id); continue; }
+      Object.assign(workshopTrip, { active: true, floor: 1 }); Object.assign(indoorTrip, { active: true, site, pos: { x: at.x, y: WS_F1, z: at.z } });
+      solid.plans.clear(); const k0 = solidPlanKey(site, WS_F1); for (let i = 0; i < 4000 && !(solid.plans.get(k0) && !solid.planJob && i > 500); i++) { solidScanFrame(4); solidPlanFrame(); if (i % 20 === 0) await wait(1); } console.log('PROBE', key, part, 'plan', Math.round(performance.now()));
+      const P = solid.plans.get(k0); if (!P) { out.push([key, part, 'no plan']); continue; } const C = SOLID.PLAN_CELL, own = site.obstacles();
+      const drawn = (x, z, r) => { for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const wx = x + o.x + i * C, wz = z + o.z + j * C; if (Math.hypot(i, j) * C <= r && P.full.has(Math.floor(wx / C) * 100003 + Math.floor(wz / C))) return true; } return false; };
+      const box = new THREE.Box3().setFromObject(assemblyMeshes[p.id]), spots = [], hl = wsHangarLocal(); for (let i = 0; i < 40000 && spots.length < 60; i++) { const q = { x: box.min.x - o.x - 1.5 + rnd() * (box.max.x - box.min.x + 3), z: box.min.z - o.z - 1.5 + rnd() * (box.max.z - box.min.z + 3) }; if (q.x > hl.x0 + 0.5 && q.x < hl.x1 - 0.5 && q.z > hl.z0 + 0.5 && q.z < hl.z1 - 0.5 && !drawn(q.x, q.z, 0.35)) spots.push(q); }
+      if (spots.length < 8) { out.push([key, part, 'no room round it ' + spots.length]); continue; }
+      const t1 = [], t2 = []; let found = 0, through = 0, inside = 0; const len = [];
+      for (let i = 0; i < N; i++) { const a = spots[Math.floor(rnd() * spots.length)], b = spots[Math.floor(rnd() * spots.length)]; let t = performance.now(), w = routeInsideOrNull(site, a, b); t1.push(performance.now() - t); t = performance.now(); routeInsideOrNull(site, a, b); t2.push(performance.now() - t);
+        if (own.some(q => Math.min(Math.hypot(a.x - q.x, a.z - q.z), Math.hypot(b.x - q.x, b.z - q.z)) <= q.r)) inside++; if (!w) continue; found++; let q = a, bad = false, l = 0; for (const u of w) { const d = Math.hypot(u.x - q.x, u.z - q.z); l += d; for (let e = 0; e < d; e += 0.1) if (drawn(q.x + (u.x - q.x) * e / d, q.z + (u.z - q.z) * e / d, 0.12)) bad = true; q = u; } len.push(l); if (bad) through++; if (i % 10 === 0) await wait(1); }
+      const st = v => { v.sort((a, b) => a - b); return `${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)}/${v[v.length >> 1].toFixed(1)}/${v[Math.floor(v.length * 0.95)].toFixed(1)}/${v[v.length - 1].toFixed(1)}`; };
+      out.push([key, part, at.name, `spots ${spots.length} drawn squares ${P.full.size} own circles ${own.length}`, `in a rough circle ${inside}`, `found ${found} of ${N}`, `through ${through}`, `ms mean/median/95/worst first ${st(t1)} second ${st(t2)}`]); removeAssemblyMesh(p.id); indoorTrip.active = workshopTrip.active = false; await wait(20);
+    } return out; }, [+(process.argv[3] || 80), (process.argv[4] || 'ultralight').split(',')]);
+  r.forEach(l => console.log(l.join(' | '))); console.log('page errors', errors.length, errors.slice(0, 2).join('|')); await browser.close(); srv.close(); })().catch(e => { console.error(String(e.stack || e).slice(0, 900)); process.exit(1); });

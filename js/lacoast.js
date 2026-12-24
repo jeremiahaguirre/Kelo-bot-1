@@ -1374,34 +1374,65 @@ function laBeachGear(W, fx, z, Wd, D) {
       const sub = laSignPlane('& SOUVENIRS', 4.8, 0.7, { bg: '#bae6fd', fg: '#0c4a6e' }); sub.position.set(0, 6.5, 0.08); f.add(sub);
       laBox(f, Wd - 1.5, 0.25, 2.6, M.white, 0, 5.9, 1.3);
       // racks and bins out front
-      const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6];
-      [-6.8, 6.8].forEach((x, k) => { laBox(f, 2.4, 1.0, 1.5, new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), x, 0.5, 2.0); for (let i = 0; i < 5; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), new THREE.MeshStandardMaterial({ color: cols[(i + k) % 5], roughness: 0.5 })); b.position.set(x - 0.75 + (i % 3) * 0.75, 1.25, 1.7 + Math.floor(i / 3) * 0.6); f.add(b); } });
+      // (real goods, js/lahollywood.js laGarmentStock: there were spheres, slabs and cylinders in their places, BUG-359)
+      const cols = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xf472b6], U = LA_U, out = [], blue = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 }), wood = new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 });
+      const put = (list, kind, id, x, y, z, ry = 0, rz = 0, color = 0xffffff) => list.push({ kind, id, x, y, z, ry, rz, color, rack: 'show' });
+      // two bins of beach balls: four on the bottom, one on top of them
+      [-6.8, 6.8].forEach(x => {
+        laBox(f, 2.4, 0.12, 1.6, blue, x, 0.3, 2.0); [-1, 1].forEach(s => { laBox(f, 2.4, 0.95, 0.06, blue, x, 0.48, 2.0 + s * 0.8); laBox(f, 0.06, 0.95, 1.6, blue, x + s * 1.2, 0.48, 2.0); });
+        [[-0.75, -0.36], [0, -0.36], [0.75, -0.36], [-0.75, 0.36], [0, 0.36], [0.75, 0.36]].forEach(([dx, dz], i) => put(out, 'ball', 'cb-ball-show', x + dx, 0.36 + 0.01, 2.0 + dz, i * 1.3));
+        [[-0.375, 0], [0.375, 0]].forEach(([dx, dz], i) => put(out, 'ball', 'cb-ball-show', x + dx, 0.36 + 0.42, 2.0 + dz, 0.7 + i));
+      });
       // (A-106) the outdoor display under the canopy: tees and bags hanging along its edge, a towel rack,
       // boogie boards in a rack, a beach umbrella, sand toys in a bin
       const cm = cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
       laClothesRun(f, -8.4, 2.3, 8.4, 2.3, 5.6, cm);
       [-3.6, -2.2, -0.8].forEach((x, i) => { laBox(f, 0.5, 0.6, 0.18, cm[(i + 2) % 5], x, 4.6, 2.35, { shadow: false }); laBox(f, 0.04, 0.4, 0.04, M.steel, x, 5.2, 2.35, { shadow: false }); });
-      laBox(f, 0.08, 2.2, 0.08, M.steel, -4.2, 1.1, 1.8); laBox(f, 0.08, 2.2, 0.08, M.steel, -1.4, 1.1, 1.8); laBox(f, 2.8, 0.06, 0.06, M.steel, -2.8, 2.15, 1.8);
-      for (let i = 0; i < 6; i++) laBox(f, 0.42, 1.8, 0.05, cm[i % 5], -4.0 + i * 0.48, 1.2, 1.8, { shadow: false });
-      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9);
-      for (let i = 0; i < 6; i++) laBox(f, 0.06, 1.65, 0.6, cm[(i + 1) % 5], 1.6 + i * 0.4, 0.95, 1.9, { rz: 0.12, shadow: false });
-      laCyl(f, 0.04, 0.04, 3.4, M.steel, 9.6, 1.7, 2.8, 6);
-      const umb = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.7, 12), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.8 })); umb.position.set(9.6, 3.4, 2.8); f.add(umb);
-      laBox(f, 1.2, 0.7, 0.9, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }), 4.9, 0.35, 2.2);
-      for (let i = 0; i < 4; i++) laCyl(f, 0.12, 0.16, 0.3, cm[(i + 3) % 5], 4.5 + (i % 2) * 0.6, 0.85, 2.0 + Math.floor(i / 2) * 0.4, 8);
+      // rolled towels on three open shelves
+      [-4.2, -1.4].forEach(x => laBox(f, 0.08, 2.2, 1.3, M.steel, x, 1.1, 1.9));
+      [0.3, 1.0, 1.7].forEach((y, r) => { laBox(f, 2.8, 0.06, 1.3, M.steel, -2.8, y, 1.9); for (let i = r ? 0 : 2; i < (r ? 8 : 6); i++) put(out, 'towel', 'cb-towel-show', -3.9 + i * 0.315, y + 0.03, 1.9); });
+      // boogie boards on their tails between the bars of a rack
+      laBox(f, 2.6, 0.2, 0.9, M.steel, 2.6, 0.1, 1.9); [1.45, 2.35].forEach(z => laBox(f, 2.6, 0.05, 0.05, M.steel, 2.6, 0.8, z)); [1.32, 3.88].forEach(x => [1.45, 2.35].forEach(z => laBox(f, 0.05, 0.8, 0.05, M.steel, x, 0.4, z)));
+      for (let i = 0; i < 6; i++) put(out, 'boogie', 'cb-boogie-show', 1.65 + i * 0.38, 0.2 + 0.525 * U, 1.9, 0, Math.PI / 2, cols[(i + 1) % 5]);
+      put(out, 'umbrella', 'cb-umbrella-show', 9.6, 0, 2.8);
+      // sand buckets on a low table
+      laBox(f, 1.3, 0.7, 0.9, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 }), 4.9, 0.35, 2.2);
+      for (let i = 0; i < 6; i++) put(out, 'bucket', 'cb-bucket-show', 4.5 + (i % 3) * 0.4, 0.7, 2.0 + Math.floor(i / 3) * 0.4, i);
+      laGarmentStock(f, out);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       const inner = laInteriorGroup(g, sh.F);
-      [-4.0, 4.0].forEach(x => { laBox(inner, 1.4, 2.2, 9.5, new THREE.MeshStandardMaterial({ color: 0xd8b98a, roughness: 0.7 }), x, 1.1, -12.5); [-1, 1].forEach(sd => laProducts(inner, x + sd * 0.75, -8.2, x + sd * 0.75, -16.8, 0.55, 2, cols, [0.28, 0.35, 0.28], 0.55)); });
+      // two islands of open shelves, back to back, what each browse spot looks at within its reach (z -11 to the left, -15 to the right)
+      const slots = [], G = { y: [0.3, 0.95, 1.6], z0: -17.1, z1: -7.9 };
+      [-4.0, 4.0].forEach(x => {
+        laBox(inner, 0.08, 2.4, 9.5, wood, x, 1.2, -12.5); [-1, 1].forEach(e => laBox(inner, 1.6, 2.4, 0.08, wood, x, 1.2, -12.5 + e * 4.75));
+        G.y.forEach(y => laBox(inner, 1.6, 0.06, 9.5, wood, x, y, -12.5));
+      });
+      const row = (kind, id, side, face, lv, from, n, step, ry, color) => { for (let i = 0; i < n; i++) put(slots, kind, id, side * 4.0 + face * 0.42, G.y[lv] + 0.03, from - i * step, ry, 0, Array.isArray(color) ? color[i % color.length] : color); };
+      // left, toward the aisle: balls below, buckets, then caps and sunglasses at his hand; the same goods round the back
+      for (const face of [1, -1]) {
+        row('ball', 'cb-ball', -1, face, 0, -8.4, 12, 0.74, 0.6); row('bucket', 'cb-bucket', -1, face, 1, -8.3, 18, 0.5, face > 0 ? 0 : Math.PI);
+        row('cap', 'cb-cap', -1, face, 2, -11.3, 10, 0.55, face > 0 ? 0 : Math.PI, 0x1e3a5f);
+        // right: coolers below, rolled towels, visors at the top
+        row('cooler', 'cb-cooler', 1, face, 0, -8.5, 10, 0.88, face > 0 ? Math.PI / 2 : -Math.PI / 2); row('towel', 'cb-towel', 1, face, 1, -8.2, face < 0 ? 27 : 14, face < 0 ? 0.33 : 0.66, Math.PI / 2); row('visor', 'cb-visor', 1, face, 2, -8.3, 19, 0.47, face > 0 ? 0 : Math.PI);
+      }
+      row('shades', 'cb-shades', -1, 1, 2, -9.9, 4, 0.34, Math.PI / 2);   // (few of them: they are the finest of the models)
+      put(slots, 'umbrella', 'cb-umbrella-show', 8.2, 0, -8.0);
+      // rolled umbrellas standing in a bin at the end of the aisle
+      laBox(inner, 0.8, 0.06, 0.8, wood, -1.35, 0.05, -18.3); [-1, 1].forEach(e => { laBox(inner, 0.8, 0.9, 0.05, wood, -1.35, 0.45, -18.3 + e * 0.4); laBox(inner, 0.05, 0.9, 0.8, wood, -1.35 + e * 0.4, 0.45, -18.3); });
+      [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2], [0, 0]].forEach(([dx, dz], i) => put(slots, 'furled', 'cb-umbrella', -1.35 + dx, 0.08, -18.3 + dz, i * 0.9));
+      const stock = laGarmentStock(inner, slots);
       laClothesRun(inner, -Wd / 2 + 1.0, -5.5, -Wd / 2 + 1.0, -18.5, 2.48, cols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })));
       laCounter(inner, 5.5, -20.5, 5.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.5, 4.5, 0.2, sand, 0, 2.25, -23.2);
       laMergeStatic(g);
       return { id: 'beachGear', name: 'Coastal Beach Gear & Souvenirs', g, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: -3.2 }, counter: { x: 5.5, z: -18.6, faceY: Math.PI },
         browse: [
-          { x: 0, z: -11.0, faceY: -Math.PI / 2, reach: { x: -2.8, y: 1.4, z: -11.0 }, items: ['cb-ball', 'cb-bucket', 'cb-shades', 'cb-cap'] },
-          { x: 0, z: -15.0, faceY: Math.PI / 2, reach: { x: 2.8, y: 1.4, z: -15.0 }, items: ['cb-umbrella', 'cb-towel', 'cb-cooler', 'cb-visor'] }
+          { x: -2.45, z: -11.0, faceY: -Math.PI / 2, via: [{ x: 0, z: -11.0 }], reach: { x: -3.3, y: 1.4, z: -11.0 }, items: ['cb-ball', 'cb-bucket', 'cb-shades', 'cb-cap'] },
+          { x: 2.45, z: -15.0, faceY: Math.PI / 2, via: [{ x: 0, z: -15.0 }], reach: { x: 3.3, y: 1.4, z: -15.0 }, items: ['cb-towel', 'cb-cooler', 'cb-visor'] },
+          { x: -0.1, z: -18.3, faceY: -Math.PI / 2, via: [{ x: 0, z: -18.3 }], reach: { x: -1.0, y: 1.6, z: -18.3 }, items: ['cb-umbrella'] }
         ],
+        stock,
         catalog: [
           { id: 'cb-umbrella', name: 'Striped beach umbrella', price: 35, kind: 'thing', model: 'Beach umbrella' },
           { id: 'cb-towel', name: 'Big beach towel', price: 18, kind: 'thing', model: 'Towel' },

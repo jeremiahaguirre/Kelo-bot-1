@@ -37,7 +37,7 @@ describe('the oil change', () => {
         box(3, 1.2, 0.6); box(3 + 2 * over, 1.6, 2.2); m.position.set(G.x + spot.x, F, G.z + spot.z); scene.add(m); vehicleMeshes[v.id] = m; oilJob = { v, hyd: true, done: {} };
         try { const S = oilSpec(v); out[name] = { hand: S.plug.x - S.stand.x, head: spot.x - 1.5 - over - S.stand.x, same: Math.abs(S.stand.z - S.plug.z) }; } finally { oilJob = was; scene.remove(m); delete vehicleMeshes[v.id]; }
       } return out; })()`);
-    assert.ok(Math.abs(r.flat.hand - 0.55) < 0.06, JSON.stringify(r)); assert.ok(r['cab over it'].head > 0.54 && r['cab over it'].hand < 0.75, JSON.stringify(r));
+    assert.ok(Math.abs(r.flat.hand - 0.55) < 0.06, JSON.stringify(r)); assert.ok(r['cab over it'].head > 0.46 && r['cab over it'].hand < 0.65, JSON.stringify(r));   // (0.54 and 0.75 while he leaned over it; he bends his knees now and his head stays back, tests/oil-head-room.test.js, BUG-467)
     assert.ok(r['far over it'].hand < 0.91, 'never out of reach: ' + JSON.stringify(r)); for (const q of Object.values(r)) assert.ok(q.same < 1e-6);
   });
   it('the pan is its real size on the floor, and the wrenches and filters lie on it, clear of each other', () => {

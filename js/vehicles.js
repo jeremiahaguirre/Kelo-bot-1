@@ -2378,8 +2378,16 @@ function scheduleReturnHome(v) {
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
 
+// (at a building's door, `door`: he leaves what he rides to one side of it, clear of the way in, and goes the last steps on foot. Left on the spot
+// before the Workshop's staff door, its bar kept him from going in or out, 3 of 12 times)
+const RIDE_BESIDE_DOOR = 2.3;   // (between the staff door and the big doors on either side of it)
+function rideDoorSpot(door) {
+      const p = state.botPos, open = q => (typeof obstacleClearAt !== 'function' || obstacleClearAt(q.x, q.z, 0.7)) && (typeof vsDrawnNear !== 'function' || !vsDrawnNear(q.x, q.z, 0.6));
+      const sides = [-1, 1].map(s => ({ x: door.x + s * RIDE_BESIDE_DOOR, z: door.z + 0.3 })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      return sides.find(open) || door;
+    }
 // Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
-async function travelTo(target, label) {
+async function travelTo(target, label, { door = false } = {}) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
@@ -2393,7 +2401,7 @@ async function travelTo(target, label) {
       const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
       for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
-      if (ride && (await driveVehicle(ride, target, label)) !== false) {
+      if (ride && (await driveVehicle(ride, door ? rideDoorSpot(target) : target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }

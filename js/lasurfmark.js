@@ -13,12 +13,13 @@ const LA_SURF_MARK = {
   rings: 6,
   life: 2.7,         // seconds a track lasts
   every: 0.14,       // seconds between two points of it, riding (0.4 lying)
-  rows: 15, cols: 30, // finer lines of the drawn patch, round him
+  rows: 11, cols: 22, // finer lines of the drawn patch, round him, at the most
+  fine: { high: [11, 22], balanced: [11, 20], fast: [7, 12] }, points: { high: 20, balanced: 20, fast: 12 },   // (rows, columns; points of the track)
   fan: { high: 1000, balanced: 600, fast: 260 }
 };
 const laSurfMark = {
   on: false, n: 0, legs: Array.from({ length: LA_SURF_MARK.legs }, () => ({ s: 0, q: 0, w: 0.4, h: 0, f: 0, h0: 0, f0: 0, age: 0 })), rings: Array.from({ length: LA_SURF_MARK.rings }, () => ({ s: 0, q: 0, age: 99, amp: 0 })),
-  box: [0, 0, 0, 0], s: 0, q: 0, since: 0, ring: 0, dent: 0, still: 0, drawn: null
+  box: [0, 0, 0, 0], s: 0, q: 0, since: 0, ring: 0, dent: 0, still: 0, level: ''
 };
 
 // kMarkLeg: a stretch of track (or of the board) from s0, q0 to s1, q1: half its width w, depth h, foam f at either end. The nearest
@@ -127,9 +128,11 @@ function laSurfMarkStep(dt, B) {
       if (M.n < 2) M.n = 2;
       // (deepest at the tail, nothing at the nose: a bulge before it would stand in the board)
       put(L[0], 2.25, 0.5, 0, 0); put(L[1], -1.75, 0.5, M.dent, foam);
+      const most = Math.min(L.length, C.points[laSurfMark.level] || C.points.balanced);   // (fewer of them stand further apart: the track is as long)
+      if (M.n > most) M.n = most;
       M.since += dt;
-      if (M.n < 3 || M.since > (B.up ? C.every : 0.4)) {
-        M.since = 0; if (M.n < L.length) M.n++;
+      if (M.n < 3 || M.since > (B.up ? C.every * 18 / (most - 2) : 0.4)) {
+        M.since = 0; if (M.n < most) M.n++;
         const last = L[M.n - 1]; for (let i = M.n - 1; i > 2; i--) L[i] = L[i - 1]; L[2] = last;
         put(last, -1.75, 0.5, M.dent, foam);
       }
@@ -216,7 +219,7 @@ function laSurfSplash(s, d, k) {
     }
 // Drawn with the patch (js/lasurf.js laSurfFrame)
 function laSurfFanDraw(S, level) {
-      const F = laSurfFan, on = laSurfMark.on;
+      const F = laSurfFan, on = laSurfMark.on; laSurfMark.level = level;
       if (!on) { if (F.mesh && F.mesh.visible) F.mesh.visible = false; return; }
       if (!F.mesh || F.mesh.parent !== S.patch.parent) { laSurfFanMake(S); F.t0 = laSurfNow.t; F.at = 0; }
       F.max = LA_SURF_MARK.fan[level] || LA_SURF_MARK.fan.balanced; if (F.at >= F.max) F.at = 0;

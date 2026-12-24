@@ -278,15 +278,15 @@ function laSurfRows(plan, out) {
 const laSurfCols = step => Math.ceil((LA_SURF.s1 - LA_SURF.s0) / step) + 1;
 const laSurfRowCode = p => (p.w + 1) * 8 + ((p.side || 0) + 1) * 2 + (p.q || 0);
 function laSurfLines(S, fine) {
-      const M = LA_SURF_MARK, n = S.cols, { s0, s1, q0, q1 } = LA_SURF, put = (arr, i, v) => arr[i >> 2].setComponent(i & 3, v);
+      const [more, wide] = LA_SURF_MARK.fine[S.level], n = S.cols, { s0, s1, q0, q1 } = LA_SURF, put = (arr, i, v) => arr[i >> 2].setComponent(i & 3, v);
       const col = S.U.surfCols.value, row = S.U.surfRows.value, him = laSurfMark;
-      for (let i = 0, c = 0, e = 0, k = fine ? M.cols : 0; c < n || e < k; i++) {
-        const a = c < n ? s0 + (s1 - s0) * c / (n - 1) : Infinity, b = e < k ? Math.max(s0 + 0.01, Math.min(s1 - 0.01, him.s - 7 + 10.8 * e / (k - 1))) : Infinity;
+      for (let i = 0, c = 0, e = 0, k = fine ? wide : 0; c < n || e < k; i++) {
+        const a = c < n ? s0 + (s1 - s0) * c / (n - 1) : Infinity, b = e < k ? Math.max(s0 + 0.01, Math.min(s1 - 0.01, him.s - 5.5 + 8.8 * e / (k - 1))) : Infinity;
         if (a <= b) { put(col, i, a); c++; } else { put(col, i, b); e++; }
       }
       const at = (i, q, code) => { const v = row[i >> 1]; if (i & 1) { v.z = q; v.w = code; } else { v.x = q; v.y = code; } };
-      for (let i = 0, c = 0, e = 0, k = fine ? M.rows : 0, R = S.plan.length; c < R || e < k; i++) {
-        const a = c < R ? S.rows[c] : Infinity, b = e < k ? Math.max(q0 + 0.05, Math.min(q1 - 0.05, him.q - 2.1 + 4.2 * e / (k - 1))) : Infinity;
+      for (let i = 0, c = 0, e = 0, k = fine ? more : 0, R = S.plan.length; c < R || e < k; i++) {
+        const a = c < R ? S.rows[c] : Infinity, b = e < k ? Math.max(q0 + 0.05, Math.min(q1 - 0.05, him.q - 1.9 + 3.8 * e / (k - 1))) : Infinity;
         if (a <= b) { at(i, a, S.codes[c]); c++; } else { at(i, b, 2); e++; }   // (never between the lip's own rows: those are at one q)
       }
     }
@@ -591,7 +591,7 @@ function laSurfFrame(W, t) {
       for (let i = 0; i < N.waves.length; i++) { const w = N.waves[i]; U.surfW.value[i].set(w.D, w.H, w.B0, w.kB); U.surfX.value[i].set(w.B1, w.seed, w.T, 0); }
       laSurfRows(S.plan, S.rows);
       const fine = laSurfMark.on;   // (somebody on a board out there)
-      if (fine && !S.fine) S.fine = laSurfGeometry(S.cols + LA_SURF_MARK.cols, S.plan.length + LA_SURF_MARK.rows);
+      if (fine && !S.fine) S.fine = laSurfGeometry(S.cols + LA_SURF_MARK.fine[S.level][1], S.plan.length + LA_SURF_MARK.fine[S.level][0]);
       if (S.patch.geometry !== (fine ? S.fine : S.plain)) S.patch.geometry = fine ? S.fine : S.plain;
       laSurfLines(S, fine); laSurfMarkDraw(U); U.markHim.value.set(laSurfMark.s, laSurfMark.q, fine ? 1 : 0); laSurfFanDraw(S, S.level);
       U.surfRun.value.fromArray(N.run);

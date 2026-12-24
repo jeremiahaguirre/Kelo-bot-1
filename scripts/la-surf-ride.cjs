@@ -54,6 +54,19 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     await __frames(2); window.__nodraw = true; return Boolean(SKY_STATE.envKey);
   });
   if (!E.NOSKY && !(await sky())) console.log('the sky was not drawn');
+  // SKINS=1: each skin lying on the board and standing on it, two pictures a skin, and nothing else
+  if (E.SKINS) {
+    await page.evaluate(async () => { while (!state.moodTitle.includes('Waiting for a wave')) await __frames(3); laSurferDuck = () => false; const S = laSurfer; S.keys = null; S.step = () => false; });
+    for (const id of await page.evaluate(() => KELO_SKINS.map(s => s.id))) for (const how of ['lie', 'stand']) {
+      const j = await page.evaluate(async ({ id, how }) => {
+        const S = laSurfer; if (state.keloSkin !== id) { state.keloSkin = id; applyKeloSkin(id); for (let i = 0; i < 40; i++) { await __frames(2); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }
+        S.step = () => { S.v = 0; S.mode = how === 'lie' ? 'lie' : 'ride'; S.lean = S.tilt = 0; S.pose = laSurfPoseOf(LA_SURF_POSES[how]); return false; };
+        await __frames(35); keloGroup.traverse(o => o.layers.enable(LA_LAYER)); window.__nodraw = false; const p = new Promise(r => { window.__want = r; }); await __frames(1); const q = await p; window.__nodraw = true; return q;
+      }, { id, how });
+      fs.writeFileSync(path.join(OUT, `${id}-${how}.jpg`), Buffer.from(j, 'base64'));
+    }
+    console.log('page errors', errors.length, errors.slice(0, 3)); await browser.close(); process.exit(0);
+  }
   const SECS = +(E.SECS || 200), clip = (E.CLIP || '').split(',').map(Number), pic = E.PIC, every = +pic || 0.5; let last = -9, n = 0, from = null, acted = 0;
   for (;;) {
     const at = await page.evaluate(() => ({ T: (performance.now() - __t0) / 1000, m: state.moodTitle, done: window.__done }));

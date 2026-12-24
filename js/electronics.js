@@ -223,7 +223,7 @@ async function elScopeCheck(ctx0, b, flagged) {
       try { await machineStep(ctx, 'Checking the joints under the microscope', elGameMin(1), null, flagged ? 'Flat now, and shiny on both ends.' : 'Shiny little hills of solder, every one.'); } finally { free(); }
       await elStrap(ctx, false);
       elSay(ctx, 'Taking the board');
-      await wshTake(b);
+      await elTake(ctx, b);
       return true;
     }
 // The test bench: the same bench 1.2 m wide, with a supply, an oscilloscope, a bench multimeter and a padded cradle for the
@@ -241,7 +241,7 @@ async function elTestIt(ctx0, box, gadget) {
       if (!model || !def || !ctx0.walk || !box) return false;
       const ctx = { ...ctx0, def, model };
       elSay(ctx, 'Taking it to the test bench');
-      if (!(await wshTake(box))) return false;
+      if (!(await elTake(ctx, box))) return false;
       await elBackToStand(ctx);
       // (the last job's gadget went into his things when it was finished: this one takes its place)
       model.children.filter(c => c.userData && c.userData.elBox && c !== box).forEach(c => model.remove(c));
@@ -485,7 +485,7 @@ async function elLoadReel(ctx0) {
       elSay(ctx, 'Getting a full reel of parts from the shelving');
       await elBackToStand(ctx);
       elSay(ctx, 'Taking a full reel of parts off the shelving');
-      if (!(await wshTake(shelf.userData.reel))) return false;
+      if (!(await elTake(ctx, shelf.userData.reel))) return false;
       elSay(ctx, 'Taking the reel to the placer');
       await elBackToStand(ctx0);
       const reel = smtReel();
@@ -496,6 +496,12 @@ async function elLoadReel(ctx0) {
       u.reelIn = true;
       if (typeof liftPartsUse === 'function') liftPartsUse();
       return true;
+    }
+// Into his hands, done with the machine's controls first: that pose (js/workshopbuilding.js wsWorkPose) played on over the take, and with
+// some of its clips his arms were 24 to 28 cm wide of the board a moment later (BUG-449)
+async function elTake(ctx, obj) {
+      if (ctx && typeof ctx.idle === 'function') ctx.idle();
+      return wshTake(obj);
     }
 // The board into his hands if it is not there already: from wherever it was left (he walks to it)
 async function elFetchBoard(ctx) {
@@ -508,7 +514,7 @@ async function elFetchBoard(ctx) {
       const def = key && WORKSHOP_MACHINES[key];
       if (key === 'reflow') return elTakeFromExit(ctx, b);
       if (def && ctx.walk && typeof machineStand === 'function') { const s = machineStand(def); await ctx.walk(s.x, s.z); if (ctx.face) ctx.face(def.at.x, def.at.z); }
-      return wshTake(b);
+      return elTake(ctx, b);
     }
 
 // The SMT conveyors: the board rides on the rails at railY, in the machine's own space; between two machines it
@@ -698,7 +704,7 @@ async function elEncTakeOff(ctx, sla) {
         other: () => W(box, -EL_BOX.w / 2, EL_BOX.h, 0)
       });
       if (sla) box.rotation.x = 0;
-      await wshTake(box);
+      await elTake(ctx, box);
       if (box.parent) box.parent.remove(box);
       if (sla) pu.platform.position.y = 0.26; else pu.gantry.position.y = 0.12;
     }
@@ -753,7 +759,7 @@ async function elTakeFromStack(ctx, stack, title) {
       const top = S ? await placeStackReady(ctx, S, stack === 'sheets' ? 'New acrylic onto the bench' : 'New blanks onto the bench', () => elBackToStand(ctx)) : elStackTop(bench.userData[stack]);
       if (!top) return false;
       elSay(ctx, title);
-      const ok = await wshTake(top);
+      const ok = await elTake(ctx, top);
       if (ok && carriedObject) carriedObject.userData.elStock = stack;
       return ok;
     }
@@ -828,7 +834,7 @@ async function elMillTake(ctx, b) {
       elBoardStage(b, { milled: true });
       elSay(ctx, 'Taking the board off the mill');
       await smtOpen(ctx, hood, 0, 1);
-      await wshTake(b);
+      await elTake(ctx, b);
       // (the hood comes down by itself on its dampers behind his hands: he has the board in them)
       await ctx.animate(900, k => hood(1 - k));
     }
@@ -887,7 +893,7 @@ async function laserStep(ctx, name, { w = 0.19, d = 0.06 } = {}) {
       part.position.set(at.x, at.y + 0.0004, at.z);
       m.add(part);
       ctx.say(`Lifting ${wsWhat(name)} out of the sheet`);
-      await wshTake(part);
+      await elTake(ctx, part);
       if (part.parent) part.parent.remove(part);
       await lidTo(1, 0);
       // (the skeleton goes in the offcut bin under the lid while it is shut)
@@ -961,7 +967,7 @@ async function elTakeFromExit(ctx0, b) {
       const ctx = { ...ctx0, model: m, def: WORKSHOP_MACHINES.reflow }, u = m.userData, [x, z] = EL_EXIT(u);
       elSay(ctx, 'Taking the board off the end of the line');
       await elWalkTo(ctx, m, x, z, x, u.railZ);
-      return wshTake(b);
+      return elTake(ctx, b);
     }
 // The printer at part k of a print: the board in under the stencil, the blades over it, the board out
 function elPrintAt(m, b, k) {
@@ -1152,7 +1158,7 @@ registerWorkshopMachine({
           await smtOpen(ctx, door, 0, 1);
           await slide(0, 1);
           elSay(ctx, 'Taking the board out of the AOI');
-          await wshTake(b);
+          await elTake(ctx, b);
           await slide(1, 0);
           await ctx.animate(700, k => door(1 - k));
           if (await elScopeCheck(ctx, b, aoiFound)) aoiFound = false;
@@ -1177,7 +1183,7 @@ registerWorkshopMachine({
             await machineStep(ctx, 'Soldering the pins from below', elGameMin(2), k => elSolderAt(u, k), 'A little fountain of solder, pin after pin.');   // (about 2 game min, fluxer to cooling)
           } finally { if (u.pot) u.pot.position.copy(u.pot.userData.home); }
           await elSolderLid(ctx, true);
-          await wshTake(b);
+          await elTake(ctx, b);
           machineSkill('wave', 2);
           return true;
         } },
@@ -1248,7 +1254,7 @@ registerWorkshopMachine({
           // the board into the enclosure
           if (b) {
             elSay(ctx, 'The board into the enclosure');
-            await wshTake(b);
+            await elTake(ctx, b);
             box.attach(b); b.rotation.set(0, 0, 0);
             b.position.set(0, EL_BOX.t + 0.006, 0);
             b.updateMatrixWorld(true);
@@ -1257,7 +1263,7 @@ registerWorkshopMachine({
           // the front panel onto its front
           if (panel) {
             elSay(ctx, 'Fitting the front panel');
-            await wshTake(panel);
+            await elTake(ctx, panel);
             box.attach(panel);
             panel.rotation.set(-Math.PI / 2, 0, 0);
             panel.position.set(0, 0.002, EL_BOX.d / 2 + 0.003);

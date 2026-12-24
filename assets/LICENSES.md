@@ -455,6 +455,8 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/ebike.glb` | 55 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-bike |
 | `la-vehicles/escooter.glb` | 18 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-scooter |
 | `la-vehicles/carousel-horse.glb` | 453 KB | CC0 1.0 (original work) | the pier carousel's ten horses, their poles and mounting blocks (`js/lacoast.js`) |
+| `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
+| `la-vehicles/carousel.glb` | 1.8 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.

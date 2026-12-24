@@ -14,7 +14,7 @@ U, PI = 1.6, math.pi; sin, cos, tan = math.sin, math.cos, math.tan
 bpy.ops.wm.read_factory_settings(use_empty=True); random.seed(5)
 lin = lambda h: tuple((c/12.92 if c <= .04045 else ((c+.055)/1.055)**2.4) for c in (((h >> k) & 255)/255 for k in (16, 8, 0)))
 mix = lambda a, b, t: tuple(x + (y-x)*t for x, y in zip(a, b))
-IVORY, CREAM, RED, WINE, NAVY, TEAL, WHITE, DARK = map(lin, (0xf6ecd4, 0xfde68a, 0xb91c1c, 0x7a1420, 0x1d3f86, 0x1f7a78, 0xffffff, 0x2a1a10)); GOLD = (1, 1, 1)
+IVORY, CREAM, RED, WINE, NAVY, TEAL, WHITE, DARK = map(lin, (0xeadfc6, 0xfde68a, 0xb91c1c, 0x7a1420, 0x1d3f86, 0x1f7a78, 0xf1ebdf, 0x2a1a10)); GOLD = (1, 1, 1)
 parts = {}
 def add(node, mat, P, F, c=WHITE, out=None, light=None):
     """Points and faces, one colour or one a point; light: which way each point is lit, if not as it lies; out: which way a sheet faces (a direction, or None for a closed shape)."""
@@ -38,8 +38,8 @@ def rings(R, closed=False, caps=True):
 def lathe(node, mat, prof, c=(0, 0, 0), seg=12, col=WHITE, caps=True, turn=0):
     """prof: (radius, height[, colour])."""
     if len(prof) == 3 and seg < 16: seg = 8          # (a small ring round a post)
-    if not Q and len(prof) == 3 and seg == 8: prof = [(prof[1][0]-.012, prof[0][1]), (prof[1][0]-.012, prof[2][1])]
-    if not Q: seg = seg if seg in (10, 16) and prof[0][0] > .5 else 5 if prof[0][0] < .12 else min(seg, 40) if seg > 16 else 8
+    if not Q and len(prof) == 3 and seg == 8: prof = [(prof[1][0]-.029, prof[0][1]), (prof[1][0]-.029, prof[2][1])]
+    if not Q and seg != 8: seg = seg if seg in (10, 16) and prof[0][0] > .5 else 5 if prof[0][0] < .12 else min(seg, 40) if seg > 16 else 8
     P, F = rings([[V((c[0]+q[0]*cos(a), c[1]+q[1], c[2]+q[0]*sin(a))) for a in (2*PI*(j+turn)/seg for j in range(seg))] for q in prof], caps=caps); add(node, mat, P, F, [q[2] if len(q) > 2 else col for q in prof for _ in range(seg)])
 pol = lambda a, r, y: V((cos(a)*r, y, sin(a)*r))
 def on(a, d):
@@ -61,7 +61,7 @@ def ridge(node, mat, f, path, wide, high, w=0, c=GOLD, closed=False):
     for i, (u, v) in enumerate(path):
         p, q = path[(i-1) % n if closed else max(i-1, 0)], path[(i+1) % n if closed else min(i+1, n-1)]; du, dv = q[0]-p[0], q[1]-p[1]; l = math.hypot(du, dv) or 1; t = i/max(n-1, 1); k = (wide(t) if callable(wide) else wide)/2; h = (high(t) if callable(high) else high)
         z = ((x-o)*-dv + (y-o)*du)/l*min(1.4, h/max(k, .004)); E += [out+z, out-z] if not Q else [out+z, out, out-z]       # (lit as a round moulding; from further off flat, but lit the same)
-        if not Q: P += [f(u-dv/l*k, v+du/l*k, w+h*.5), f(u+dv/l*k, v-du/l*k, w+h*.5)]; continue
+        if not Q: P += [f(u-dv/l*k, v+du/l*k, w+min(h*.5, .010)), f(u+dv/l*k, v-du/l*k, w+min(h*.5, .010))]; continue
         P += [f(u-dv/l*k, v+du/l*k, w), f(u, v, w+h), f(u+dv/l*k, v-du/l*k, w)]
     if not Q: add(node, mat, P, [(i*2, (i+1) % n*2, (i+1) % n*2+1, i*2+1) for i in range(n if closed else n-1)], c, out, E); return
     for i in range(n if closed else n-1): j = (i+1) % n; F += [(i*3, j*3, j*3+1, i*3+1), (i*3+1, j*3+1, j*3+2, i*3+2)]
@@ -70,8 +70,8 @@ def boss(node, mat, f, u, v, r, h, w=0, c=GOLD, seg=6):
     if not Q: seg = 5
     add(node, mat, [f(u, v, w+h)] + [f(u+r*cos(2*PI*j/seg), v+r*sin(2*PI*j/seg), w) for j in range(seg)], [(0, 1+j, 1+(j+1) % seg) for j in range(seg)], c, f(0, 0, 1)-f(0, 0, 0))
 def bulb(node, p, n, r=.045):
-    q = V((0, 1, 0)).rotation_difference(V(n)); m = 6 if Q else 4; R = [V(p) + q @ V((k*r*cos(a), h*r, k*r*sin(a))) for k, h in (((.6, -.3), (1, .5)) if Q else ((1, 0),)) for a in (2*PI*j/m for j in range(m))] + [V(p) + q @ V((0, 1.4*r, 0))]
-    add(node, 'Bulb', R, ([(j, (j+1) % m, m+(j+1) % m, m+j) for j in range(m)] if Q else []) + [(len(R)-1-m+j, len(R)-1-m+(j+1) % m, len(R)-1) for j in range(m)], WHITE, None)
+    q = V((0, 1, 0)).rotation_difference(V(n)); m = 6 if Q else 4; R = [V(p) + q @ V((k*r*cos(a), h*r, k*r*sin(a))) for k, h in ((.6, -.3 if Q else -1.5), (1, .5)) for a in (2*PI*j/m for j in range(m))] + [V(p) + q @ V((0, 1.4*r, 0))]
+    add(node, 'Bulb', R, [(j, (j+1) % m, m+(j+1) % m, m+j) for j in range(m)] + [(m+j, m+(j+1) % m, 2*m) for j in range(m)], WHITE, None)
 def scroll(f, node, u, v, r, a0, way, tail, w=0, turns=1.25, wide=.075, n=9):
     """A carved C: from the end of its tail in to a curl round (u, v)."""
     A = (u+r*cos(a0), v+r*sin(a0)); l = math.dist(tail, A)*.55; K = (A[0]+way*sin(a0)*l, A[1]-way*cos(a0)*l)       # (the tail sweeps into the curl, no corner)
@@ -107,7 +107,7 @@ def house():
 
     # --- the drum: five painted panels and five mirrors ----------------------------------------------------------------------------------------------------------
     D = 2.2; HW = D*T10; CEIL = 6.5
-    lathe('Turn', 'Paint', [((D-.02)/cos(PI/10), TOP-.01, IVORY), ((D-.02)/cos(PI/10), CEIL+.05, IVORY)], seg=10, caps=False)
+    lathe('Turn', 'Paint', [((D-.002)/cos(PI/10), TOP-.01, IVORY), ((D-.002)/cos(PI/10), CEIL+.05, IVORY)], seg=10, caps=False)
     def frame(w, y0, y1, r): return [(-w, y0), (w, y0), (w, y1-r)] + [(w-r+r*cos(a), y1-r+r*sin(a)) for a in (PI/8, PI/4, 3*PI/8)] + [(w-r, y1), (-w+r, y1)] + [(-w+r-r*sin(a), y1-r+r*cos(a)) for a in (PI/8, PI/4, 3*PI/8)] + [(-w, y1-r)]
     X, Y0, Y1 = HW-.20, 1.30, 4.55
     def sky(f, *cols):
@@ -115,7 +115,7 @@ def house():
         for i, h in enumerate(cols): y = Y0 + (Y1-Y0)*i/n; P += [f(-X, y, .012), f(X, y, .012)]; C += [lin(h)]*2
         add('Turn', 'Paint', P, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(n)], C, f(0, 0, 1)-f(0, 0, 0))
     LAY = [0]
-    def art(f, poly, h, h2=None): LAY[0] += 1; ys = [v for _, v in poly]; lo, hi = min(ys), max(ys); c = [mix(lin(h), lin(h2 if h2 is not None else h), (v-lo)/max(hi-lo, .01)) for _, v in poly]; poly = [(max(-X, min(X, u)), v) for u, v in poly]; sheet('Turn', 'Paint', f, poly, .012 + .0022*LAY[0], c)
+    def art(f, poly, h, h2=None): LAY[0] += 1; ys = [v for _, v in poly]; lo, hi = min(ys), max(ys); c = [mix(lin(h), lin(h2 if h2 is not None else h), (v-lo)/max(hi-lo, .01)) for _, v in poly]; poly = [(max(-X, min(X, u)), v) for u, v in poly]; sheet('Turn', 'Paint', f, poly, .012 + .0005*LAY[0], c)
     disc = lambda u, v, r, n=14: [(u+r*cos(2*PI*i/n), v+r*sin(2*PI*i/n)) for i in range(n)]
     def hills(f, y, amp, ph, h, h2, base=None): art(f, [(-X, base or Y0), (X, base or Y0)] + [(X-2*X*i/12, y + amp*(sin(i*.62+ph) + .45*sin(i*1.31+ph*2))) for i in range(13)], h, h2)
     def palm(f, u, v, h, lean, c, c2):
@@ -130,11 +130,11 @@ def house():
         if k == 0: sky(f, 0xffd27a, 0xff9e57, 0xe8637a, 0x7a4a94, 0x39346e); art(f, disc(.10, 2.55, .30, 18), 0xfff0b0, 0xffd15e); art(f, [(-X, Y0), (X, Y0), (X, 2.42), (-X, 2.42)], 0x274b7a, 0xe0785a); waves(f, 1.75, 2.38, 0xffd58a, 6); art(f, [(-X, Y0), (X, Y0), (X, 1.42), (.1, 1.62), (-X, 1.78)], 0xc98f52, 0xe7b877); palm(f, -.22, 1.62, 2.05, .16, 0x2a1c26, 0x1c2f2c); palm(f, -.38, 1.68, 1.45, -.03, 0x2a1c26, 0x24403a)
         if k == 1: sky(f, 0xd9f1f7, 0xa9dcf0, 0x6dbbe4, 0x3f8fd0); [art(f, [(u-.26, v), (u+.28, v)] + arc(u+.14, v+.06, .12, 0, PI, 5) + arc(u-.08, v+.07, .16, 0, PI, 6), 0xf4fbff, 0xffffff) for u, v in ((-.12, 3.55), (.2, 4.0))]; art(f, [(-X, Y0), (X, Y0), (X, 2.45), (-X, 2.45)], 0x0f5e86, 0x3fa7bf); hills(f, 2.50, .05, 1.0, 0x5f9c8a, 0x8fc0a4, 2.44); boat(f, .02, 1.98, 1.35); waves(f, 1.36, 2.0, 0xd7f3f3, 6); boat(f, -.32, 2.42, .42); [gull(f, *g) for g in ((-.28, 3.2, 1.2), (.30, 3.35, .9), (.18, 3.0, .7))]
         if k == 2:
-            sky(f, 0xf6b7a0, 0xc98bb5, 0x6a63b0, 0x2b3a7c, 0x18234f); [art(f, disc(u, v, .013, 5), 0xfff4cf) for u, v in ((-.4, 4.2), (-.1, 4.35), (.3, 4.1), (.42, 3.8), (-.3, 3.85))]; art(f, [(-X, Y0), (X, Y0), (X, 2.0), (-X, 2.0)], 0x1b2f66, 0xb878a0); C = (.0, 2.92, .52)
+            sky(f, 0xf6b7a0, 0xc98bb5, 0x6a63b0, 0x2b3a7c, 0x18234f); [art(f, disc(u, v, .013, 5), 0xfff4cf) for u, v in ((-.4, 4.2), (-.1, 4.35), (.3, 4.1), (.42, 3.8), (-.3, 3.85))]; art(f, [(-X, Y0), (X, Y0), (X, 2.0), (-X, 2.0)], 0x1b2f66, 0xb878a0); waves(f, 1.36, 1.9, 0xffc9b0, 6); C = (.0, 2.92, .52)
             for j in range(16): a, b = 2*PI*j/16, 2*PI*(j+1)/16; art(f, [(C[0]+r*cos(q), C[1]+r*sin(q)) for r, q in ((C[2], a), (C[2], b), (C[2]-.035, b), (C[2]-.035, a))], 0xffe08a)
             for j in range(8): a = PI*j/8; n_ = (-sin(a)*.007, cos(a)*.007); art(f, [(C[0]+s*C[2]*cos(a)+q*n_[0], C[1]+s*C[2]*sin(a)+q*n_[1]) for s, q in ((1, 1), (1, -1), (-1, -1), (-1, 1))], 0xf0c0a8)
             for j in range(16): art(f, disc(C[0]+C[2]*cos(2*PI*j/16), C[1]+C[2]*sin(2*PI*j/16), .035, 6), (0xd8433a, 0xf7d154, 0x4fb6c9, 0xffffff)[j % 4])
-            [art(f, [(C[0]+s*.02, C[1]), (C[0]+s*.36, 2.12), (C[0]+s*.41, 2.12)], 0xf3e3d0) for s in (1, -1)]; art(f, [(-X, 2.02), (X, 2.02), (X, 2.14), (-X, 2.14)], 0x6b3f2c, 0x9a6044); [art(f, [(u, 1.62), (u+.03, 1.62), (u+.03, 2.03), (u, 2.03)], 0x4b2c25) for u in (-.45, -.22, .02, .25, .45)]; waves(f, 1.36, 1.9, 0xffc9b0, 6)
+            [art(f, [(C[0]+s*.02, C[1]), (C[0]+s*.36, 2.12), (C[0]+s*.41, 2.12)], 0xf3e3d0) for s in (1, -1)]; art(f, [(-X, 2.02), (X, 2.02), (X, 2.14), (-X, 2.14)], 0x6b3f2c, 0x9a6044); [art(f, [(u, 1.62), (u+.03, 1.62), (u+.03, 2.03), (u, 2.03)], 0x4b2c25) for u in (-.45, -.22, .02, .25, .45)]
         if k == 3:
             sky(f, 0xfff0c9, 0xf9dca0, 0xa9d6df, 0x62aeda); art(f, disc(-.2, 3.75, .17), 0xfff6cf); hills(f, 3.02, .16, .4, 0x7f8fb8, 0xb9bfdb); hills(f, 2.72, .13, 2.1, 0x5c8a66, 0x94b57a); hills(f, 2.35, .09, 3.6, 0x3f7a3f, 0x9dbd58); art(f, [(-.05, Y0), (.22, Y0), (.10, 1.9), (.16, 2.2), (.11, 2.34), (.08, 2.2), (-.0, 1.9)], 0xe9c98a, 0xf3dfae); hills(f, 1.72, .05, 5.0, 0x2f6a34, 0x6da144)
             for j in range(26): u, v = random.uniform(-X+.05, X-.05), random.uniform(Y0+.04, 1.74); art(f, disc(u, v, random.uniform(.022, .04), 5), (0xf97316, 0xfb923c, 0xef4444)[j % 3]); LAY[0] -= 1
@@ -149,7 +149,7 @@ def house():
             ridge('Turn', 'Mirror', f, frame(X-.07, Y0+.07, Y1-.07, .18), .03, .008, .013, hi, closed=True)
             for sd in (1, -1): [bulb('Turn', f(sd*(X+.045), y, .075), f(0, 0, 1)-f(0, 0, 0)) for y in (1.55, 2.25, 2.95, 3.65)]
         ridge('Turn', 'Gold', f, frame(X+.045, Y0-.045, Y1+.045, .24), .11, .065, .004, closed=True)
-        if s % 2: [sheet('Turn', 'Paint', f, [(q*X, Y1), (q*(X-.24), Y1), (q*(X-.10), Y1-.03), (q*(X-.03), Y1-.10), (q*X, Y1-.24)], .062, IVORY) for q in (1, -1)]
+        if s % 2: [sheet('Turn', 'Paint', f, [(q*X, Y1), (q*(X-.24), Y1), (q*(X-.10), Y1-.03), (q*(X-.03), Y1-.10), (q*X, Y1-.24)], .062 if Q else .018, IVORY) for q in (1, -1)]
         # the crest over it: a blue shield, scrolls, a small round mirror
         prism('Turn', 'Paint', f, [(-HW+.06, 4.80), (HW-.06, 4.80), (HW-.06, 5.55)] + arc(0, 5.55, HW-.06, 0, PI, 10)[1:-1] + [(-HW+.06, 5.55)], -.03, .045, NAVY if s % 2 else RED); ridge('Turn', 'Gold', f, [(-HW+.09, 4.83), (HW-.09, 4.83), (HW-.09, 5.55)] + arc(0, 5.55, HW-.09, 0, PI, 10)[1:-1] + [(-HW+.09, 5.55)], .06, .035, .042, closed=True)
         add('Turn', 'Mirror', [f(u, v, .06) for u, v in disc(0, 5.52, .22, 14)], [tuple(range(14))], [mix(lo_, hi_, .5+.5*sin(2*PI*j/14)) for j in range(14) for lo_, hi_ in ((lin(0x9fb9c9), WHITE),)], f(0, 0, 1)-f(0, 0, 0)); ridge('Turn', 'Gold', f, disc(0, 5.52, .245, 14), .07, .05, .042, closed=True)
@@ -167,7 +167,7 @@ def house():
         g = lambda u, v, w=0: f(3.95+v, u, CEIL-w)          # a gold rosette on the blue, and the ring the pole runs through
         [ridge('Turn', 'Gold', g, [(.09*cos(q), .09*sin(q)), (.24*cos(q), .24*sin(q)), (.42*cos(q), .42*sin(q))], lambda t: .02+.38*t*(1-t)*1.4, .02, .002) for q in (2*PI*j/8 for j in range(8))]; boss('Turn', 'Gold', g, 0, 0, .11, .06, .002, seg=8)
         c = f(5.4, -.46, 0); lathe('Turn', 'Gold', [(.075, CEIL-.05), (.13, CEIL-.05), (.19, CEIL-.012), (.19, CEIL+.01)], c, 10, caps=False)
-        b = a + PI/10; h = lambda r, u, y: pol(b, r, y) + V((sin(b), 0, -cos(b)))*u; P, F = rings([[h(r, u, y) for u, y in ((-.10, CEIL+.02), (.10, CEIL+.02), (.10, CEIL-.17), (.05, CEIL-.22), (-.05, CEIL-.22), (-.10, CEIL-.17))] for r in (2.3, 7.05)]); add('Turn', 'Paint', P, F, RED)
+        b = a + PI/10; h = lambda r, u, y: pol(b, r, y) + V((sin(b), 0, -cos(b)))*u; P, F = rings([[h(r, u, y) for u, y in ((-.10, CEIL+.02), (.10, CEIL+.02), (.10, CEIL-.17), (.05, CEIL-.22), (-.05, CEIL-.22), (-.10, CEIL-.17))] for r in (2.12, 7.05)]); add('Turn', 'Paint', P, F, RED)
         add('Turn', 'Gold', [h(r, u, y) for r in (2.35, 7.0) for u, y in ((-.03, CEIL-.215), (0, CEIL-.24), (.03, CEIL-.215))], [(0, 1, 4, 3), (1, 2, 5, 4)], GOLD, (0, -1, 0)); [bulb('Turn', h(r, 0, CEIL-.235), (0, -1, 0)) for r in (3.2, 4.1, 5.0, 5.9)]
 
     # --- rounding boards ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -175,7 +175,7 @@ def house():
     for s in range(10):
         a = 2*PI*s/10; f = on(a, RB); k = 5; w = 2*W/k; B = [(W, HIGH), (-W, HIGH)]
         for i in range(k): B += [(q[0], q[1]) for q in arc(-W+w*(i+.5), BOT, w/2, PI, 2*PI, 5)[0 if i == 0 else 1:]]
-        B = [(u, BOT + (v-BOT)*.55 if v < BOT else v) for u, v in B]; prism('Turn', 'Paint', f, B, 0, .09, IVORY); ridge('Turn', 'Gold', f, B[2:], .07, .035, .088); ridge('Turn', 'Gold', f, B[2:], .05, -.02, .0)
+        B = [(u, BOT + (v-BOT)*.55 if v < BOT else v) for u, v in B]; prism('Turn', 'Paint', f, B, 0, .09, IVORY); ridge('Turn', 'Gold', f, B[2:], .07, .035, .088); ridge('Turn', 'Gold', lambda u, v, w=0, f=f: f(u, v, -w), B[2:], .05, .02, .0)
         sheet('Turn', 'Paint', f, [(-W+.16, 5.72), (W-.16, 5.72), (W-.16, 6.36), (-W+.16, 6.36)], .094, RED if s % 2 else NAVY); ridge('Turn', 'Gold', f, [(-W+.16, 5.72), (W-.16, 5.72), (W-.16, 6.36), (-W+.16, 6.36)], .045, .025, .09, closed=True)
         prism('Turn', 'Paint', f, [(-W-.03, 6.44), (W+.03, 6.44), (W+.03, 6.66), (-W-.03, 6.66)], .05, .16, RED); [ridge('Turn', 'Gold', f, [(-W-.05, y), (W+.05, y)], .05, .03, .158) for y in (6.45, 6.65)]; [bulb('Turn', f(-W+2*W*(i+.5)/7, 6.55, .17), f(0, 0, 1)-f(0, 0, 0)) for i in range(7)]
         E = [(.36*cos(2*PI*j/18), 6.04+.255*sin(2*PI*j/18)) for j in range(18)]; add('Turn', 'Mirror', [f(u, v, .112) for u, v in E], [tuple(range(18))], [mix(lin(0x9fb9c9), WHITE, .5+.5*sin(2*PI*j/18)) for j in range(18)], f(0, 0, 1)-f(0, 0, 0)); ridge('Turn', 'Gold', f, [(u*1.10, 6.04+(v-6.04)*1.14) for u, v in E], .10, .07, .09, closed=True)
@@ -194,7 +194,7 @@ def house():
             e = b + q*PI/8; f = on(e, 8.0*C8); x = 8.0*sin(PI/8); s = q       # (seen along the eave; the post stands at x on the side it comes from)
             S = lambda u, v, w=0, f=f, s=s: f(s*(x-u), v, w); prism('Stay', 'Paint', S, [(.12, 5.62), (.24, 5.66)] + arc(1.10, 5.52, .86, PI, PI/2, 5)[1:] + [(1.10, 6.48), (.12, 6.48)], -.035, .035, IVORY)
             for side in (1, -1): G = lambda u, v, w=0, side=side, S=S: S(u, v, side*w); ridge('Stay', 'Gold', G, [(.17, 5.66)] + arc(1.10, 5.52, .86, PI, PI/2, 6)[1:], .06, .03, .034); scroll(G, 'Stay', .34, 6.20, .15, 0, 1, (.72, 6.38), .034, wide=.06, n=10)
-        a = k_/8*2*PI; f = on(a, 0); H = lambda d: d*tan(PI/8); beam = [(7.80, 6.36), (8.06, 6.36), (8.06, 6.60), (7.80, 6.60)]
+        a = k_/8*2*PI; f = on(a, 0); H = lambda d: d*tan(PI/8); beam = [(7.34, 6.36), (7.60, 6.36), (7.60, EY-.01), (7.34, EY-.01)]
         P, F = rings([[f(t*H(d), y, d) for d, y in beam] for t in (-1, 1)]); add('Stay', 'Paint', P, F, WINE)
         # the ceiling between boards and eave, the canopy in stripes, its hanging edge in scallops of the same stripes
         A = 8.7*C8; add('Stay', 'Paint', [f(-H(6.3), EY-.01, 6.3), f(H(6.3), EY-.01, 6.3), f(H(A), EY-.01, A), f(-H(A), EY-.01, A)], [(0, 1, 2, 3)], IVORY, (0, -1, 0))
@@ -205,12 +205,12 @@ def house():
             bulb('Stay', g((u0+u1)/2, 6.50, .035), f(0, 0, 1)-f(0, 0, 0), .055)
         ridge('Stay', 'Gold', on(a, A), [(-H(A)-.02, EY+.02), (H(A)+.02, EY+.02)], .10, .05, .025)
         P = [p for d in lev for p in [pol(b, d/C8, Yr(d)+.055)] + [pol(b, d/C8, Yr(d)-.01) + V((sin(b), 0, -cos(b)))*z for z in (-.07, .07)]]; add('Stay', 'Gold', P, [x for j in range(3) for x in ((j*3, j*3+3, j*3+4, j*3+1), (j*3, j*3+2, j*3+5, j*3+3))], GOLD, (0, 1, 0)); c = pol(b, 8.7, EY); lathe('Stay', 'Gold', [(.0, -.36), (.07, -.27), (.09, -.18), (.05, -.08), (.10, .0), (.12, .10), (.06, .20), (.045, .28), (.08, .36), (.0, .48)], c, 8, caps=False)
-    RD = 2.5; lathe('Stay', 'Paint', [(RD+.10, 8.30, WINE), (RD+.10, 8.46, WINE), (RD, 8.48, IVORY), (RD, 8.98, IVORY), (RD+.12, 9.02, RED), (RD+.12, 9.12, RED), (RD-.1, 9.13, RED)], seg=16, turn=.5, caps=False)
-    for k_ in range(16): f = on(2*PI*k_/16, RD*cos(PI/16)); h = RD*sin(PI/16); prism('Stay', 'Paint', f, [(-h+.09, 8.55), (h-.09, 8.55), (h-.09, 8.92), (-h+.09, 8.92)], -.02, .02, NAVY if k_ % 2 else RED); boss('Stay', 'Gold', f, 0, 8.735, .10, .05, .02, seg=8); bulb('Stay', pol(2*PI*(k_+.5)/16, RD+.11, 9.07), pol(2*PI*(k_+.5)/16, 1, 0), .055)
+    RD = 2.5; lathe('Stay', 'Paint', [(2.3/C8, Yr(2.3), WINE), (2.3/C8, 8.62, WINE)], seg=8, turn=.5, caps=False); lathe('Stay', 'Paint', [(RD+.10, 8.30, WINE), (RD+.10, 8.46, WINE), (RD, 8.48, IVORY), (RD, 8.98, IVORY), (RD+.12, 9.02, RED), (RD+.12, 9.12, RED), (RD-.1, 9.13, RED)], seg=16, turn=.5, caps=False)
+    for k_ in range(16): f = on(2*PI*k_/16, RD*cos(PI/16)); h = RD*sin(PI/16); prism('Stay', 'Paint', f, [(-h+.09, 8.55), (h-.09, 8.55), (h-.09, 8.92), (-h+.09, 8.92)], -.02, .012, NAVY if k_ % 2 else RED); boss('Stay', 'Gold', f, 0, 8.735, .10, .05, .012, seg=8); bulb('Stay', pol(2*PI*(k_+.5)/16, RD+.11, 9.07), pol(2*PI*(k_+.5)/16, 1, 0), .055)
     DOME = [(RD*cos(t)**.9, 9.12 + 2.25*sin(t)) for t in (PI/2*j/6*.93 for j in range(7))]
     for k_ in range(16): a0, a1 = 2*PI*(k_-.5)/16, 2*PI*(k_+.5)/16; P = [pol(a, r, y) for r, y in DOME for a in (a0, a1)]; add('Stay', 'Paint', P, [(2*j, 2*j+1, 2*j+3, 2*j+2) for j in range(6)], (RED, IVORY)[k_ % 2], pol((a0+a1)/2, 1, .6)); t = V((sin(a1), 0, -cos(a1))); P = [p for r, y in DOME for p in (pol(a1, r+.045, y+.02), pol(a1, r, y)+t*.035, pol(a1, r, y)-t*.035)]; add('Stay', 'Gold', P, [x for j in range(6) for x in ((j*3, j*3+3, j*3+4, j*3+1), (j*3, j*3+2, j*3+5, j*3+3))], GOLD, pol(a1, 1, .6))
     lathe('Stay', 'Paint', [(.62, 11.28, WINE), (.62, 11.40, WINE), (.42, 11.42, IVORY), (.42, 12.05, IVORY), (.62, 12.10, RED), (.60, 12.18, RED), (.30, 12.46, RED), (.08, 12.66, RED)], seg=12)
-    for k_ in range(6): a = 2*PI*k_/6; f = on(a, .42*cos(PI/12)); sheet('Stay', 'Mirror', f, [(-.09, 11.52), (.09, 11.52), (.09, 11.86), (0, 11.95), (-.09, 11.86)], .012, lin(0xd8e8f0)); c = pol(a+PI/6, .53, 0); lathe('Stay', 'Gold', [(.045, 11.39), (.03, 11.48), (.03, 11.98), (.045, 12.11)], c, 6, caps=False)
+    for k_ in range(6): a = 2*PI*k_/6; f = on(a, .42*cos(PI/12)); sheet('Stay', 'Mirror', f, [(-.09, 11.52), (.09, 11.52), (.09, 11.86), (0, 11.95), (-.09, 11.86)], .012 if Q else .004, lin(0xd8e8f0)); c = pol(a+PI/6, .53, 0); lathe('Stay', 'Gold', [(.045, 11.39), (.03, 11.48), (.03, 11.98), (.045, 12.11)], c, 6, caps=False)
     lathe('Stay', 'Gold', [(.08, 12.62), (.13, 12.70), (.06, 12.78), (.05, 12.84), (.15, 12.93), (.17, 13.04), (.13, 13.14), (.04, 13.20), (.03, 13.40), (.0, 13.60)], seg=10)
     # the crest the name hangs on (js/lacoast.js: 3.4 x 0.72, its middle 7.24 up, 8.17 before the middle), over the gate
     f = on(PI/2, 8.7*C8); B = [(-1.86, 6.58), (1.86, 6.58), (1.86, 7.66), (1.2, 7.72)] + arc(0, 7.66, .8, .35, PI-.35, 7) + [(-1.2, 7.72), (-1.86, 7.66)]; prism('Stay', 'Paint', f, B, .02, .11, WINE); ridge('Stay', 'Gold', f, B, .09, .05, .105, closed=True)
@@ -225,7 +225,7 @@ for k_ in range(8): b = (k_+.5)/8*2*PI; lathe('Stay', 'Paint', [(.21, 0), (.15, 
 lathe('Stay', 'Paint', [(8.62, 6.25), (8.62, 6.6), (2.6, 8.4), (2.55, 9.1), (2.1, 10.2), (1.2, 11.1), (.5, 11.4), (.5, 12.1), (.1, 12.6), (.1, 13.4)], seg=8, turn=.5, caps=False)
 
 # --- shade from what is near, normals, out ------------------------------------------------------------------------------------------------------------------------
-MAT = {'Paint': (0xffffff, 0, .36), 'Gold': (0xd9a235, .85, .32), 'Mirror': (0xffffff, .55, .16), 'Bulb': (0xfff0c8, 0, .35)}
+MAT = {'Paint': (0xffffff, 0, .58), 'Gold': (0xd9a235, .85, .44), 'Mirror': (0xffffff, .55, .16), 'Bulb': (0xfff0c8, 0, .35)}
 DIRS = [V((cos(2.39996*i)*math.sqrt(1-((i+.5)/24)**2), sin(2.39996*i)*math.sqrt(1-((i+.5)/24)**2), (i+.5)/24)) for i in range(24)]; G = Matrix(((1/U, 0, 0, 0), (0, 0, -1/U, 0), (0, 1/U, 0, 0), (0, 0, 0, 1)))
 NODE = {n + s: bpy.data.objects.new(n + s, None) for s in ('', 'Far', 'Shade') for n in ('Turn', 'Stay')}; [bpy.context.scene.collection.objects.link(o) for o in NODE.values()]
 for node in NODE:

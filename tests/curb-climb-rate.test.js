@@ -48,4 +48,23 @@ describe('curb: no one-frame step', () => {
     })()`));
     assert.deepEqual(r, { parked: 0.15, on: 0.15, ridden: 0.15 });
   });
+  it("on a bank each axle stands on the floor, though the wheels' middle is not the vehicle's own (BUG-501)", () => {
+    const { run } = loadBundle();
+    const worst = JSON.parse(run(`(() => {
+      getIslandGroundHeight = (x, z) => 0.24 * x + 0.15 * Math.sin(x); roadSurfaceTopAt = () => null; let worst = 0;
+      for (const [half, mid] of [[2.09, 0.2], [4.5, 0.22], [5.33, -0.6], [5.5, 0.13], [0.85, 0]]) for (let x = -20; x < 20; x += 0.7) for (const yaw of [0, 0.8, Math.PI]) {
+        const { y, pitch } = axlesStand(x, 0, yaw, half, mid); if (Math.abs(pitch) >= 0.35) continue;
+        for (const q of [mid + half, mid - half]) worst = Math.max(worst, Math.abs(y + Math.sin(pitch) * q - wheelFloorAt(x + Math.cos(yaw) * q * Math.cos(pitch), 0)));
+      }
+      return JSON.stringify(worst);
+    })()`));
+    assert.ok(worst < 0.012, 'a wheel ' + (worst * 62.5).toFixed(1) + ' cm off the floor');
+  });
+  it('an axle in a group of another size is counted where it is drawn (the concrete mixer), and one wheel alone says nothing', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'vehicles.js'), 'utf8'), THREE = require('three');
+    const [half, mid] = new Function('THREE', 'vehicleRideStates', 'const _axleAt = new THREE.Vector3();' + src.slice(src.indexOf('function vehHalfBase('), src.indexOf('function vehicleGroundY(')) + 'return [vehHalfBase, vehMidBase]')(THREE, new Map());
+    const made = (xs, k) => { const m = new THREE.Group(), g = new THREE.Group(); g.scale.setScalar(k); m.add(g); xs.forEach(x => { const w = new THREE.Object3D(); w.position.x = x; w.userData.wheelRadius = 0.5; g.add(w); }); return m; };
+    const A = made([2.95, -2.38, -3.7], 1.6), B = made([-1.5, -1.5], 1), r = [half(A), mid(A), half(B), mid(B)].map(v => +v.toFixed(3));
+    assert.deepEqual(r, [5.32, -0.6, 0.6, 0]);
+  });
 });

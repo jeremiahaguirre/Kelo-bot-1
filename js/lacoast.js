@@ -604,7 +604,7 @@ function* laBuildPier(W) {
       carEave.position.set(cc.x, Y + 6.5, cc.z); house.add(carEave);
       laCyl(house, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 12.9, cc.z, 8);
       laCyl(house, 0.6, 0.6, 6.8, M.white, cc.x, Y + 3.6, cc.z, 12);
-      const carSign = laPolSignNight(W, 'CAROUSEL', 3.4, 0.72, { bg: '#991b1b', fg: '#fde68a', on: 1.5, day: 0.2, family: 'Arial Black, Arial, sans-serif' });
+      const carSign = laPolSignNight(W, 'CAROUSEL', 3.4, 0.72, { bg: '#991b1b', fg: '#fde68a', on: 0.55, day: 0.2, family: 'Arial Black, Arial, sans-serif' });
       carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
       laBox(house, 0.12, 2.7, 0.12, M.steel, cc.x + 3.6, Y + 1.35, cc.z + 7.58);
       laMergeStatic(house);
@@ -907,7 +907,7 @@ function laCarouselHouse(W, cr, g, house, sign) {
       laLoadVehicleGlb('carousel.glb').then(root => {
         if (!root || !laIsLive(cr.spin)) return;
         const own = new Map(), [turn, stay, turnFar, stayFar, turnShade, stayShade] = ['Turn', 'Stay', 'TurnFar', 'StayFar', 'TurnShade', 'StayShade'].map(n => laCloneVehicleGlb(root, n, 1.6, null, own)); if (!turn || !stay || !turnFar || !stayFar) return;
-        own.forEach(m => { if (m.name !== 'Bulb') return; m.emissive.setHex(0xffa646); m.emissiveIntensity = 0.12; W.nightMats = W.nightMats || []; W.nightMats.push({ mat: m, on: 1.15, day: 0.12, prop: 'emissiveIntensity' }); });
+        own.forEach(m => { m.side = THREE.FrontSide; if (m.name !== 'Bulb') return; m.emissive.setHex(0xffa646); m.emissiveIntensity = 0.12; W.nightMats = W.nightMats || []; W.nightMats.push({ mat: m, on: 1.15, day: 0.12, prop: 'emissiveIntensity' }); });
         // (the shadow by a plain shape of each, js/vehiclebudget.js KeloVehicleShadowLayers; by its far side, so it throws none on what it stands for)
         const dim = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }); dim.shadowSide = THREE.BackSide;
         [turn, stay, turnFar, stayFar].forEach(q => q.traverse(o => { if (o.isMesh) o.castShadow = false; }));

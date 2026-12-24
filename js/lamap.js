@@ -64,6 +64,8 @@ function laGroundLocal(x, z) {
         const shore = laShorePx(py), k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - shore);
         // (the sand falls 0.7 to the waterline however wide it is; under the sea, 12 cm a metre)
         y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < shore ? (shore - px) * LA_K * 0.12 : 0);
+        // (and south of the pier the sandbank the surf breaks on: js/lasurf.js)
+        if (y < -3.7 && typeof laSurfBank === 'function') y = -0.7 - laSurfBank((px - 1000) * LA_K, z, -0.7 - y);
       }
       // the hills (north)
       if (py < LA_PLAN.hillsFoot) {
@@ -473,6 +475,9 @@ function* laBuildWorldSteps() {
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
       try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
+      // the waves he rides, south of the pier (js/lasurf.js); last, so that nobody settles, joins or measures them: their shape is made on the graphics card
+      if (typeof laBuildSurf === 'function') try { laBuildSurf(W, W.parts.sea); } catch (e) { console.warn('LA surf', e); }
+      yield;
       // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
       // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
       // afternoon or a storm lights them too; his clock only where the sky state is missing

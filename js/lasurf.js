@@ -1,0 +1,539 @@
+// Kelo-bot-1 — js/lasurf.js
+// The surf (Jeremiah, 2026-12-24: "I want waves for him to actually surf in la expansion"): one spot on LA's beach
+// south of the pier where swell comes in from outside in sets, stands up over a sandbank, breaks along its length from
+// its south end to its north (a peel to ride) and runs in to the sand as white water. Everywhere else the sea is as it was.
+//
+// Where: along the coast s (0 at the peak, + north toward the pier), out to sea d (0 at the waterline), both in units,
+// from LA_SURF.at. laSurfSD turns a place on the map into s and d. The crests bend a little: q is d with that bend taken
+// out (laSurfQ), so a crest is a line of equal q.
+// One account of the water: LA_SURF_GLSL (the shader) and laSurfWater (the same lines in JS; tests/la-surf.test.js turns
+// the shader's text into JS and holds the two together). What stands on the water asks laSurfAt(x, z, out).
+// The waves are a plain function of time: wave n reaches the sand at laSurfTime(n); nothing is simulated and nothing saved.
+
+const LA_SURF = {
+  py: 1420,                               // the peak's sheet row; the spot ends at s1, north of the lines he walks in by
+  s0: -30, s1: 142, q0: -12, q1: 215,     // the drawn patch: past the waterline on the sand, out to where the swell begins
+  a: 16, b: 0.344,                        // a wave's speed over the ground: c * c = a + b * d (4 u/s at the sand, 7.4 where it breaks: 4.6 m/s)
+  period: 9.6, jitter: 1.4,               // seconds between two waves, and how uneven that is
+  set: [0.42, 0.5, 0.78, 0.95, 1, 0.9, 0.97, 0.7, 0.5, 0.4, 0.38],   // a set and the calmer spell after it, over and over
+  most: 6, crests: 4,                     // waves reckoned with at once, and those that still stand
+  near: 330, far: 390,                    // from the camera: all of it nearer than this, none of it past that
+  day: [1.45, 2.8]                        // the set waves' height on a small day and on a big one (0.9 m and 1.75 m; he is 1.7 m)
+};
+const laSurfNow = {
+  at: null, k: 0, t: 0, day: 2.2, n0: null, waves: Array.from({ length: LA_SURF.most }, () => ({ n: null, D: 0, H: 0, B0: 0, kB: 0, B1: 0, seed: 0, T: 0 })), run: [0, 0, 0, 0], heights: new Map()
+};
+
+// --- The place -------------------------------------------------------------------------------------------
+function laSurfPlace() {
+      if (laSurfNow.at) return laSurfNow.at;
+      const p = laSheet(0, LA_SURF.py), th = Math.atan(LA_COAST.slope);
+      // (n: out to sea, square to the waterline; t: along it, northward)
+      return (laSurfNow.at = { x: laBeachEdge(p.z), z: p.z, nx: -Math.cos(th), nz: -Math.sin(th), tx: Math.sin(th), tz: -Math.cos(th) });
+    }
+// An LA-local place as { s, d } (into out), and back
+function laSurfSD(x, z, out) {
+      const P = laSurfPlace(), dx = x - P.x, dz = z - P.z;
+      out.s = dx * P.tx + dz * P.tz; out.d = dx * P.nx + dz * P.nz;
+      return out;
+    }
+function laSurfXZ(s, d, out) {
+      const P = laSurfPlace();
+      out.x = P.x + s * P.tx + d * P.nx; out.z = P.z + s * P.tz + d * P.nz;
+      return out;
+    }
+
+// --- The water, for the shader ------------------------------------------------------------------------------
+// surfW[i]: where wave i's crest is (q), its height, how far out it breaks at the peak, how fast that comes in going north
+// surfX[i]: how far out it breaks at the least, its own number (0..1), when it is at the sand (seconds from now)
+// surfRun: how far up the sand the last two waves run, and their numbers
+const LA_SURF_GLSL = `
+float kSmooth( float a, float b, float x ) { float k = clamp( ( x - a ) / ( b - a ), 0.0, 1.0 ); return k * k * ( 3.0 - 2.0 * k ); }
+// how much of the waves there is along the coast: all of them at the peak and north of it, none at the spot's ends
+float kSurfA( float s ) { return kSmooth( -28.0, 0.0, s ) * ( 1.0 - kSmooth( 90.0, 140.0, s ) ); }
+float kSurfBend( float s, float q ) { return ( 3.0 * sin( s * 0.041 + 0.6 ) + 1.2 * sin( s * 0.113 + 2.0 ) ) * kSurfA( s ) * kSmooth( 5.0, 70.0, q ) * ( 1.0 - kSmooth( 170.0, 212.0, q ) ); }
+// how far out a wave breaks at s: furthest at the peak, nearer and nearer the sand to the north (the peel), quickly nearer to the south
+float kSurfBreak( float s, float B0, float kB, float B1, float seed ) {
+	float w = ( s < 0.0 ? B0 + s * 2.2 : B0 - kB * s ) + 2.2 * sin( s * 0.16 + seed * 6.28 ) - B1;
+	return B1 + 0.5 * ( w + sqrt( w * w + 36.0 ) );
+}
+// seconds a wave still has from q to the sand
+float kSurfT( float q ) { return 5.81395 * ( sqrt( max( 16.0 + 0.344 * q, 0.5 ) ) - 4.0 ); }
+float kH; float kFoam; float kWhite; float kTop; float kNear; float kBroke;
+// one wave's share of the water at s, q (Tq: kSurfT there, A: kSurfA there); adds to the k numbers above
+void kSurfWave( float s, float q, float Tq, float A, float t, float D, float H, float B0, float kB, float B1, float seed, float TD ) {
+	float x = q - D;
+	if ( x < -36.0 || H * A < 0.01 ) return;
+	float B = kSurfBreak( s, B0, kB, B1, seed );
+	// the foam it left where it had broken: whole, then lace, then threads
+	if ( x > 0.0 ) {
+		float left = 0.86 * kSmooth( -1.0, 4.0, B - q ) * exp( -( Tq - TD ) / 5.2 ) * kSmooth( 0.0, 0.5, H * A ) * kSmooth( -30.0, -22.0, D );
+		kFoam = 1.0 - ( 1.0 - kFoam ) * ( 1.0 - left );
+	}
+	if ( x > 46.0 || D < -2.0 ) return;
+	float b = B - D;                                       // (past its breaking by so much; below 0: not yet)
+	float w = kSmooth( 1.0, 10.0, b ), k = kSmooth( -42.0, 1.0, b );
+	float Hs = H * A * ( 1.0 - kSmooth( 140.0, 212.0, D ) ) * ( 0.5 + 0.5 * kSmooth( -60.0, 0.0, b ) ) * ( 1.0 + 0.07 * sin( s * 0.09 + seed * 9.0 ) );
+	Hs *= ( 1.0 - 0.4 * w ) * ( 1.0 - w * 0.6 * ( 1.0 - kSmooth( 2.0, 50.0, D ) ) ) * kSmooth( -1.5, 9.0, D );
+	float size = 0.55 + 0.19 * H;
+	float wf = size * mix( mix( 12.0, 1.9, k ), 1.7, w ), wb = size * mix( 16.0, 7.5, k );
+	float h;
+	if ( x < 0.0 ) {
+		float u = - x / wf, e = exp( - u ), r = 2.0 / ( exp( u * 0.95 ) + exp( - u * 0.95 ) );
+		h = mix( mix( r * r, e, k ), exp( - u * u * 0.75 ), w );
+	} else {
+		float u = x / wb, r = 2.0 / ( exp( u ) + exp( - u ) );
+		h = mix( r * r, exp( - u * 0.9 ), w * 0.75 );
+	}
+	float dip = ( x + 2.7 * wf ) / ( 1.7 * wf );
+	h -= 0.17 * k * ( 1.0 - w ) * exp( - dip * dip );      // (the water drawn out of the trough in front of it)
+	h *= Hs;
+	// the broken water: heaps that roll, and where the lip comes down a wall of it thrown up
+	float white = w * kSmooth( -3.6 * wf, -1.1 * wf, x ) * ( 1.0 - kSmooth( 2.0, 11.0, x ) );
+	float land = kSmooth( 3.0, 5.0, b ) * ( 1.0 - kSmooth( 6.0, 12.0, b ) ), at = ( x + 1.9 * size ) / ( 1.1 * size );
+	float heap = sin( s * 1.31 + q * 0.9 + t * 3.1 + seed * 20.0 ) * sin( q * 1.7 - s * 0.63 - t * 2.3 ) + 0.6 * sin( s * 2.7 - t * 4.1 + seed * 7.0 ) * sin( s * 0.47 + q * 2.3 + t * 1.9 );
+	h += Hs * ( 0.17 * heap * white + 0.42 * land * exp( - at * at ) * ( 0.75 + 0.35 * sin( s * 1.9 + seed * 30.0 + t * 2.0 ) ) );
+	kH += h;
+	float lip = kSmooth( -7.0, 1.0, b ) * ( 1.0 - w ) * kSmooth( 0.8, 1.6, Hs ) * exp( - x * x * 1.6 );   // (it feathers just before it goes)
+	float f = max( max( white, 0.75 * lip ), land * exp( - at * at * 0.5 ) );
+	kFoam = 1.0 - ( 1.0 - kFoam ) * ( 1.0 - f );
+	kWhite = max( kWhite, white );
+	kTop = max( kTop, k * ( 1.0 - w ) * h );
+	if ( x > - 3.0 * wf && x < 14.0 && Hs > 0.25 && Hs > kNear ) { kNear = Hs; kBroke = b; }
+}
+`;
+// (the uniforms, and the whole of it at one place)
+const LA_SURF_GLSL_SUM = `
+uniform vec4 surfW[ ${LA_SURF.most} ]; uniform vec4 surfX[ ${LA_SURF.most} ]; uniform float surfTime; uniform float surfK;
+void kSurfWater( float s, float q ) {
+	kH = 0.0; kFoam = 0.0; kWhite = 0.0; kTop = 0.0; kNear = 0.0; kBroke = -99.0;
+	float A = kSurfA( s ) * surfK, Tq = kSurfT( q );
+	for ( int i = 0; i < ${LA_SURF.most}; i ++ ) kSurfWave( s, q, Tq, A, surfTime, surfW[ i ].x, surfW[ i ].y, surfW[ i ].z, surfW[ i ].w, surfX[ i ].x, surfX[ i ].y, surfX[ i ].z );
+}
+`;
+
+// --- The same in JS -------------------------------------------------------------------------------------------
+const laSurfSmooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+const laSurfLerp = (a, b, k) => a + (b - a) * k;
+function laSurfA(s) { return laSurfSmooth(-28, 0, s) * (1 - laSurfSmooth(90, 140, s)); }
+function laSurfBend(s, q) { return (3 * Math.sin(s * 0.041 + 0.6) + 1.2 * Math.sin(s * 0.113 + 2)) * laSurfA(s) * laSurfSmooth(5, 70, q) * (1 - laSurfSmooth(170, 212, q)); }
+function laSurfQ(s, d) { let q = d; for (let i = 0; i < 6; i++) q = d + laSurfBend(s, q); return q; }
+function laSurfBreak(s, B0, kB, B1, seed) {
+      const w = (s < 0 ? B0 + s * 2.2 : B0 - kB * s) + 2.2 * Math.sin(s * 0.16 + seed * 6.28) - B1;
+      return B1 + 0.5 * (w + Math.sqrt(w * w + 36));
+    }
+function laSurfT(q) { return 5.81395 * (Math.sqrt(Math.max(16 + 0.344 * q, 0.5)) - 4); }
+// Where a crest is, sec seconds before it reaches the sand (the other way round)
+function laSurfCrest(sec) { const u = Math.max(0.71, 4 + sec / 5.81395); return (u * u - 16) / 0.344; }
+function laSurfSpeed(q) { return Math.sqrt(LA_SURF.a + LA_SURF.b * Math.max(0, q)); }
+// The water at s, q, into o: { h, foam, white, top, near, broke }
+function laSurfWater(s, q, o) {
+      o.h = 0; o.foam = 0; o.white = 0; o.top = 0; o.near = 0; o.broke = -99;
+      const N = laSurfNow, A = laSurfA(s) * N.k, t = N.t;
+      if (A <= 0) return o;
+      const Tq = laSurfT(q), S = laSurfSmooth, L = laSurfLerp;
+      for (let i = 0; i < N.waves.length; i++) {
+        const { D, H, B0, kB, B1, seed, T: TD } = N.waves[i], x = q - D;
+        if (x < -36 || H * A < 0.01) continue;
+        const B = laSurfBreak(s, B0, kB, B1, seed);
+        if (x > 0) o.foam = 1 - (1 - o.foam) * (1 - 0.86 * S(-1, 4, B - q) * Math.exp(-(Tq - TD) / 5.2) * S(0, 0.5, H * A) * S(-30, -22, D));
+        if (x > 46 || D < -2) continue;
+        const b = B - D, w = S(1, 10, b), k = S(-42, 1, b);
+        let Hs = H * A * (1 - S(140, 212, D)) * (0.5 + 0.5 * S(-60, 0, b)) * (1 + 0.07 * Math.sin(s * 0.09 + seed * 9));
+        Hs *= (1 - 0.4 * w) * (1 - w * 0.6 * (1 - S(2, 50, D))) * S(-1.5, 9, D);
+        const size = 0.55 + 0.19 * H, wf = size * L(L(12, 1.9, k), 1.7, w), wb = size * L(16, 7.5, k);
+        let h;
+        if (x < 0) { const u = -x / wf, r = 1 / Math.cosh(u * 0.95); h = L(L(r * r, Math.exp(-u), k), Math.exp(-u * u * 0.75), w); }
+        else { const u = x / wb, r = 1 / Math.cosh(u); h = L(r * r, Math.exp(-u * 0.9), w * 0.75); }
+        const dip = (x + 2.7 * wf) / (1.7 * wf);
+        h = (h - 0.17 * k * (1 - w) * Math.exp(-dip * dip)) * Hs;
+        const white = w * S(-3.6 * wf, -1.1 * wf, x) * (1 - S(2, 11, x)), land = S(3, 5, b) * (1 - S(6, 12, b)), at = (x + 1.9 * size) / (1.1 * size);
+        const heap = Math.sin(s * 1.31 + q * 0.9 + t * 3.1 + seed * 20) * Math.sin(q * 1.7 - s * 0.63 - t * 2.3) + 0.6 * Math.sin(s * 2.7 - t * 4.1 + seed * 7) * Math.sin(s * 0.47 + q * 2.3 + t * 1.9);
+        h += Hs * (0.17 * heap * white + 0.42 * land * Math.exp(-at * at) * (0.75 + 0.35 * Math.sin(s * 1.9 + seed * 30 + t * 2)));
+        o.h += h;
+        const lip = S(-7, 1, b) * (1 - w) * S(0.8, 1.6, Hs) * Math.exp(-x * x * 1.6);
+        o.foam = 1 - (1 - o.foam) * (1 - Math.max(white, 0.75 * lip, land * Math.exp(-at * at * 0.5)));
+        o.white = Math.max(o.white, white);
+        o.top = Math.max(o.top, k * (1 - w) * h);
+        if (x > -3 * wf && x < 14 && Hs > 0.25 && Hs > o.near) { o.near = Hs; o.broke = b; }
+      }
+      return o;
+    }
+// The water at an LA-local place, now: out = { y (its height in the world), dx, dz (how it rises per unit along x and z),
+// state ('green': unbroken, 'breaking': the lip is going over here, 'white': broken, 'flat': no wave here), h, foam }
+const _surfSD = { s: 0, d: 0 }, _surfO = {};
+function laSurfAt(x, z, out) {
+      const P = laSurfPlace(), e = 0.12, hAt = (s, d) => laSurfWater(s, laSurfQ(s, d), _surfO).h;
+      laSurfSD(x, z, _surfSD);
+      const { s, d } = _surfSD, inside = laSurfNow.k > 0 && s > LA_SURF.s0 && s < LA_SURF.s1 && d > LA_SURF.q0 && d < LA_SURF.q1;
+      if (!inside) { out.y = LA_SEA_Y; out.h = out.dx = out.dz = out.foam = 0; out.state = 'flat'; return out; }
+      const hs = (hAt(s + e, d) - hAt(s - e, d)) / (2 * e), hd = (hAt(s, d + e) - hAt(s, d - e)) / (2 * e), o = laSurfWater(s, laSurfQ(s, d), _surfO);
+      out.h = o.h; out.y = LA_SEA_Y + o.h; out.foam = o.foam;
+      out.dx = hs * P.tx + hd * P.nx; out.dz = hs * P.tz + hd * P.nz;
+      out.state = o.near < 0.25 ? 'flat' : o.broke < -1 ? 'green' : o.broke < 6 ? 'breaking' : 'white';
+      return out;
+    }
+
+// --- The waves of the day ---------------------------------------------------------------------------------------
+function laSurfRnd(n, k) { const v = Math.sin(n * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); }
+function laSurfTime(n) { return n * LA_SURF.period + (laSurfRnd(n, 1) - 0.5) * LA_SURF.jitter; }
+// The set waves' height today: the swell differs from day to day, wind and rain put some on it
+function laSurfDay(world, wind, rain) {
+      const [lo, hi] = LA_SURF.day, swell = laSurfRnd((world && world.day) || 1, 5);
+      return lo + (hi - lo) * Math.max(0, Math.min(1, 0.12 + 0.62 * swell + 0.45 * ((wind && wind.strength) || 0) + 0.15 * (rain || 0)));
+    }
+// Wave n's height, settled when it is first seen out there (a change of wind never changes a wave on its way in)
+function laSurfHeight(n) {
+      const M = laSurfNow.heights;
+      let h = M.get(n);
+      if (h === undefined) {
+        const S = LA_SURF.set;
+        h = laSurfNow.day * S[((n % S.length) + S.length) % S.length] * (0.94 + 0.12 * laSurfRnd(n, 2));
+        if (M.size > 40) M.clear();
+        M.set(n, h);
+      }
+      return h;
+    }
+// The waves at time t (seconds), nearest the sand first; k: how much of them is there (0..1)
+function laSurfStep(t, k) {
+      const N = laSurfNow, first = Math.floor((t - 9) / LA_SURF.period) - 1;
+      N.t = t % 10000; N.k = k;
+      let i = 0; const run = N.run; run[0] = run[1] = 0;
+      for (let n = first; i < N.waves.length; n++) {
+        const T = laSurfTime(n) - t;
+        if (T < -9.6) continue;
+        const w = N.waves[i++], H = laSurfHeight(n), of = H / N.day, big = laSurfSmooth(0.5, 0.82, of), day = laSurfSmooth(LA_SURF.day[0] - 0.7, LA_SURF.day[1], N.day);
+        w.n = n; w.T = Math.max(T, laSurfT(-45)); w.D = laSurfCrest(T); w.H = H; w.seed = laSurfRnd(n, 3);
+        w.B1 = 11 * H; w.B0 = laSurfLerp(w.B1 + 8, Math.max(w.B1 + 10, 48 + 66 * day), big); w.kB = laSurfLerp(0.2, 0.88, big);
+        // (up the sand for 1.8 s, down again more slowly)
+        const up = -T + 0.6; if (up > 0) { const r = (2.6 + 2.6 * H) * (up / 1.8) * Math.exp(1 - up / 1.8), j = r > run[0] ? 0 : r > run[1] ? 1 : -1; if (j === 0) { run[1] = run[0]; run[3] = run[2]; } if (j >= 0) { run[j] = r; run[j + 2] = w.seed; } }
+      }
+      return N;
+    }
+// The sandbank the waves break on: how deep the sea is at an LA-local place where it would be `deep` (js/lamap.js laGroundLocal)
+function laSurfBank(x, z, deep) {
+      const o = laSurfSD(x, z, _surfSD), A = laSurfA(o.s);
+      if (A <= 0 || deep < 3 || o.d > 215) return deep;
+      const edge = laSurfBreak(o.s, 118, 0.88, 28, 0) + 8;
+      return laSurfLerp(deep, Math.min(deep, 3 + 0.25 * Math.max(0, o.d - edge)), A);
+    }
+// How loud the surf is here (0..1.6) for a listener at an LA-local place: with each wave that breaks and rolls in, by its size
+function laSurfLoud(x, z) {
+      const N = laSurfNow;
+      if (!(N.k > 0)) return 0;
+      const o = laSurfSD(x, z, _surfSD); let sum = 0;
+      for (let i = 0; i < N.waves.length; i++) {
+        const w = N.waves[i]; if (w.D < -2 || w.D > w.B0 + 6) continue;
+        // (where it is breaking now, and how much of it is broken)
+        const s = Math.max(0, Math.min(95, (w.B0 - w.D) / Math.max(0.2, w.kB))), far = Math.hypot(o.s - s, o.d - w.D);
+        sum += w.H / 2.4 * laSurfSmooth(-6, 8, w.B0 - w.D) * laSurfSmooth(-2, 14, w.D) * (0.45 + 0.55 * s / 95) * 40 / (40 + far);
+      }
+      return Math.min(1.6, sum) * N.k;
+    }
+
+// --- Drawn ---------------------------------------------------------------------------------------------------------
+// The patch: rows along the crests, columns across them. The rows go with the waves (laSurfRows, each frame, about 160
+// numbers), closest together where a wave is steep; eight of each wave's rows lie on its crest and are the lip: thrown
+// forward and falling where it breaks, folded away to nothing everywhere else.
+const LA_SURF_ROWS = {
+  front: [-16, -11, -7.5, -5.2, -3.8, -2.9, -2.2, -1.65, -1.2, -0.8, -0.5, -0.25], back: [0.35, 0.9, 1.7, 2.8, 4.4, 6.5, 9.5, 13.5], wide: 5,
+  lip: [[0, 1], [0.3, 1], [0.65, 1], [1, 1], [1, -1], [0.7, -1], [0.35, -1], [0, -1]]   // (tip side, under side: from the tip back to the crest)
+};
+const LA_SURF_LOOK = { high: { step: 1.15, spray: 460 }, balanced: { step: 1.5, spray: 280 }, fast: { step: 2.3, spray: 110 } };
+function laSurfRowPlan() {
+      const R = LA_SURF_ROWS, rows = [{ w: -1 }];
+      for (let w = 0; w < LA_SURF.crests; w++) {
+        for (let i = 0; i < R.wide; i++) rows.push({ w, lo: i / R.wide });
+        R.front.forEach(x => rows.push({ w, x }));
+        // (going out to sea the lip comes first, its under side from the crest to the tip, then its top back to the crest)
+        R.lip.slice().reverse().forEach(([q, side]) => rows.push({ w, x: 0, q, side }));
+        R.back.forEach(x => rows.push({ w, x }));
+        for (let i = 1; i <= R.wide; i++) rows.push({ w, hi: i / R.wide });
+      }
+      return rows;
+    }
+function laSurfRows(plan, out) {
+      const V = laSurfNow.waves, R = LA_SURF_ROWS, n = LA_SURF.crests, { q0, q1 } = LA_SURF, F = R.front[0], K = R.back[R.back.length - 1];
+      let first = 0; while (first < V.length - n && V[first].D < -2) first++;
+      laSurfNow.first = first;
+      const at = i => Math.max(q0 + 0.1, Math.min(q1 - 0.1, V[first + i].D));
+      for (let r = 0; r < plan.length; r++) {
+        const p = plan[r];
+        if (p.w < 0) { out[r] = q0; continue; }
+        const D = at(p.w), lo = p.w ? (at(p.w - 1) + D) / 2 : q0, hi = p.w < n - 1 ? (D + at(p.w + 1)) / 2 : q1;
+        const a = Math.max(lo, D + F), b = Math.min(hi, D + K);
+        out[r] = p.lo !== undefined ? lo + (a - lo) * p.lo : p.hi !== undefined ? b + (hi - b) * p.hi : Math.max(lo, Math.min(hi, D + p.x));
+      }
+      return out;
+    }
+function laSurfGeometry(step) {
+      const plan = laSurfRowPlan(), R = plan.length, C = Math.ceil((LA_SURF.s1 - LA_SURF.s0) / step) + 1, pos = new Float32Array(R * C * 3), lip = new Float32Array(R * C * 2), idx = new Uint32Array((R - 1) * (C - 1) * 6);
+      let v = 0, t = 0;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++, v++) {
+        pos[v * 3] = LA_SURF.s0 + (LA_SURF.s1 - LA_SURF.s0) * c / (C - 1); pos[v * 3 + 1] = r; pos[v * 3 + 2] = plan[r].w;
+        lip[v * 2] = plan[r].q || 0; lip[v * 2 + 1] = plan[r].side || 0;
+        if (r < R - 1 && c < C - 1) { const a = v, b = v + 1, d = v + C, e = d + 1; idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('surfLip', new THREE.BufferAttribute(lip, 2));
+      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      const m = laSurfXZ((LA_SURF.s0 + LA_SURF.s1) / 2, (LA_SURF.q0 + LA_SURF.q1) / 2, {});
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m.x, LA_SEA_Y, m.z), Math.hypot(LA_SURF.s1 - LA_SURF.s0, LA_SURF.q1 - LA_SURF.q0) / 2 + 4);
+      g.boundingBox = new THREE.Box3().setFromCenterAndSize(g.boundingSphere.center, new THREE.Vector3(1, 0.02, 1).multiplyScalar(g.boundingSphere.radius * 1.42));
+      g.computeBoundingSphere = g.computeBoundingBox = () => {};   // (its numbers are not places: they would be measured wrong)
+      return g;
+    }
+// The sea's flat sheet with the patch left out of it
+function laSurfHoleGeometry(sea) {
+      const p = sea.geometry.parameters, o = sea.position, hw = p.width / 2, hh = p.height / 2, q = {};
+      const hole = [[LA_SURF.s0, LA_SURF.q0], [LA_SURF.s0, LA_SURF.q1], [LA_SURF.s1, LA_SURF.q1], [LA_SURF.s1, LA_SURF.q0]].map(([s, d]) => { laSurfXZ(s, d, q); return new THREE.Vector2(q.x - o.x, -(q.z - o.z)); });
+      const shape = new THREE.Shape([new THREE.Vector2(-hw, -hh), new THREE.Vector2(hw, -hh), new THREE.Vector2(hw, hh), new THREE.Vector2(-hw, hh)]);
+      shape.holes.push(new THREE.Path(hole));
+      return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+    }
+
+const LA_SURF_VERTEX = rows => `
+${LA_SURF_GLSL}${LA_SURF_GLSL_SUM}
+attribute vec2 surfLip;
+uniform vec4 surfRows[ ${Math.ceil(rows / 4)} ]; uniform vec4 surfAt; uniform vec4 surfDir; uniform float surfFirst;
+varying vec4 vSurf; varying vec3 vSurfN; varying vec2 vSurfM;
+float kSurfRise( float s, float q ) { return q < 0.0 ? 0.03 - q * ( 0.0072 + 0.000018 * s ) : 0.03 * ( 1.0 - kSmooth( 0.0, 2.0, q ) ); }
+vec3 kSurfPlace( float s, float q, float y ) { float d = q - kSurfBend( s, q ); return vec3( surfAt.x + s * surfDir.x + d * surfDir.z, surfAt.y + y, surfAt.z + s * surfDir.y + d * surfDir.w ); }
+vec3 kSurfPos; 
+void kSurfVertex() {
+	float s = position.x; int r = int( position.y + 0.5 ); float q = surfRows[ r / 4 ][ r % 4 ];
+	float e = 0.14;
+	kSurfWater( s, q + e ); float hq = kH; kSurfWater( s, q - e ); hq = ( hq - kH ) / ( 2.0 * e );
+	kSurfWater( s + e, q ); float hs = ( kH ) ; kSurfWater( s, q );
+	hs = ( hs - kH ) / e;
+	float y = kH + kSurfRise( s, q ) * surfK * kSmooth( -28.0, -20.0, s ) * ( 1.0 - kSmooth( 128.0, 140.0, s ) ), at = q;
+	vec2 n = vec2( hs, hq );                              // (how the water rises along the coast and out to sea)
+	vec3 N = vec3( - n.x, 1.0, - n.y );
+	float sheet = 0.0;
+	if ( surfLip.y != 0.0 ) {
+		int i = int( position.z + surfFirst + 0.5 );
+		float H = surfW[ i ].y * kSurfA( s ) * surfK, D = surfW[ i ].x;
+		float b = kSurfBreak( s, surfW[ i ].z, surfW[ i ].w, surfX[ i ].x, surfX[ i ].y ) - D;
+		float c = sqrt( 16.0 + 0.344 * max( D, 0.0 ) ), age = b / c;
+		// thrown forward off the crest from the moment it breaks: each part of the sheet falls from when it left
+		float on = kSmooth( 1.2, 2.0, H ) * kSmooth( 0.0, 0.08, age ) * ( 1.0 - kSmooth( 0.75, 1.15, age ) );
+		if ( on > 0.0 && D > 4.0 ) {
+			float g = sqrt( H / 2.4 ), f = age * surfLip.x, vx = ( 4.6 + 0.5 * sin( s * 1.7 + surfX[ i ].y * 40.0 ) ) * g, vy = 1.5 * g;
+			float ox = - vx * f, oy = vy * f - 7.85 * f * f;
+			vec2 tan1 = normalize( vec2( - vx, vy - 15.7 * f ) ), up = vec2( - tan1.y, tan1.x ) * -1.0;   // (along the sheet, and square to it on its upper side)
+			float thick = ( 0.30 * ( 1.0 - surfLip.x ) + 0.05 ) * g;
+			if ( surfLip.y < 0.0 ) { ox -= up.x * thick * on; oy -= up.y * thick * on; }
+			at = q + ox * on; 
+			float base = kH; kSurfWater( s, at ); float under = kH;
+			kSurfWater( s, q );
+			y = max( base + oy * on, under - 0.05 );
+			vec2 m = surfLip.y > 0.0 ? up : - up;
+			N = mix( N, vec3( - n.x, m.y, m.x ), on * kSmooth( 0.0, 0.3, surfLip.x + ( surfLip.y < 0.0 ? 0.3 : 0.0 ) ) );
+			sheet = on;
+			kFoam = max( kFoam, on * ( surfLip.y > 0.0 ? 0.62 + 0.38 * surfLip.x : 0.35 + 0.6 * surfLip.x * surfLip.x ) );
+		}
+	}
+	kSurfPos = kSurfPlace( s, at, y );
+	vSurfN = normalize( vec3( N.x * surfDir.x + N.z * surfDir.z, N.y, N.x * surfDir.y + N.z * surfDir.w ) );
+	vSurf = vec4( s, at - 0.85 * kH, kFoam, at );
+	vSurfM = vec2( max( kTop, sheet * 1.6 ), kH );
+}
+`;
+const LA_SURF_FRAGMENT = `
+${LA_SURF_GLSL}
+uniform sampler2D surfFoam; uniform float surfTime; uniform float surfK; uniform vec4 surfRun; uniform vec3 surfGlow; uniform vec4 surfDir;
+varying vec4 vSurf; varying vec3 vSurfN; varying vec2 vSurfM;
+float kSurfFoamAt( float cover, out float body ) {
+	vec2 u = vSurf.xy * 0.062;
+	vec3 a = texture2D( surfFoam, u + vec2( 0.0, surfTime * 0.004 ) ).rgb;
+	#ifdef KELO_SURF_PLAIN
+	body = a.g;
+	float lace = a.r;
+	#else
+	vec3 c = texture2D( surfFoam, vec2( u.y, - u.x ) * 2.7 + vec2( surfTime * 0.011, 0.3 ) ).rgb;
+	body = a.g * 0.45 + c.g * 0.55;
+	float lace = a.r * 0.68 + c.r * 0.32;
+	#endif
+	float hole = 1.0 - cover;
+	return cover <= 0.004 ? 0.0 : smoothstep( hole - 0.10, hole + 0.16, lace * 0.94 + 0.03 );
+}
+`;
+function laSurfDress(shader, rows) {
+      const put = (text, from, to) => { const i = text.indexOf(from); if (i < 0) throw new Error('LA surf: the water shader has changed: ' + from); return text.slice(0, i) + to + text.slice(i + from.length); };
+      let v = LA_SURF_VERTEX(rows) + shader.vertexShader;
+      v = put(v, '#include <beginnormal_vertex>', 'kSurfVertex();\n\tvec3 objectNormal = vSurfN;');
+      shader.vertexShader = put(v, '#include <begin_vertex>', 'vec3 transformed = kSurfPos;');
+      let f = LA_SURF_FRAGMENT + shader.fragmentShader;
+      f = put(f, 'float keloShallow = 1.0 -', `vec3 kSurfUp = normalize( vSurfN );
+	keloDepth = max( 0.0, keloDepth + vSurfM.y );
+	float keloShallow = 1.0 -`);
+      f = put(f, 'vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );', `float kSurfIn = kSurfA( vSurf.x ) * surfK;
+	keloFoam *= 1.0 - kSurfIn;
+	// the last of a wave running up the sand and out again: a thin sheet with a line of foam along its edge
+	float kRunA = surfRun.x * ( 0.8 + 0.14 * sin( vSurf.x * 0.21 + surfRun.z * 40.0 ) + 0.1 * sin( vSurf.x * 0.57 + surfRun.z * 90.0 ) );
+	float kRunB = surfRun.y * ( 0.8 + 0.14 * sin( vSurf.x * 0.21 + surfRun.w * 40.0 ) + 0.1 * sin( vSurf.x * 0.57 + surfRun.w * 90.0 ) );
+	float kEdge = vSurf.w + max( kRunA, kRunB ) * kSurfIn;
+	if ( kEdge < 0.0 ) discard;
+	float kCover = vSurf.z;
+	kCover = max( kCover, ( 1.0 - smoothstep( 0.0, 1.5, kEdge ) ) * 0.8 * smoothstep( 0.0, 0.15, kEdge ) * kSurfIn );
+	kCover = max( kCover, ( 1.0 - smoothstep( 0.0, 14.0, kEdge ) ) * 0.42 * kSurfIn );
+	float kBody, kSurfW = kSurfFoamAt( kCover, kBody );
+	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );`);
+      f = put(f, '// Fresnel: clear looking down', `// the green of a wave that stands up, light coming through where it is thin
+	float kThin = clamp( vSurfM.x * 0.5, 0.0, 1.0 );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.022, 0.150, 0.135 ), 0.75 * kThin );
+	// thick foam is white and rough, with the shade of its own heaps in it; thin foam lets the water through
+	float kThick = smoothstep( 0.55, 1.0, kCover );
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.845, 0.85 ) * mix( 0.80, 0.62 + 0.42 * kBody, kThick ), kSurfW * mix( 0.72, 0.97, kThick ) );
+	// Fresnel: clear looking down`);
+      f = put(f, 'normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );', 'dot( normalize( cameraPosition - vKeloW ), kSurfUp ), 0.0, 1.0 ), 4.0 );');
+      f = put(f, '+ keloFoam * 0.6, 0.0, 1.0 );', `+ keloFoam * 0.6, 0.0, 1.0 );
+	diffuseColor.a = max( diffuseColor.a, max( kSurfW, smoothstep( 0.15, 0.8, vSurfM.y ) ) );
+	keloFoam = max( keloFoam, kSurfW );`);
+      f = put(f, 'vec3( 0.0, 1.0, 0.0 ), keloFar', 'kSurfUp, keloFar');
+      f = f.replace(/vec3\( keloWave\.x \* ([\d.]+), 1\.0, keloWave\.y \* \1 \)/g, '( kSurfUp + vec3( keloWave.x * $1, 0.0, keloWave.y * $1 ) )');
+      f = put(f, 'normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );', `keloWorldN = normalize( mix( keloWorldN, kSurfUp, 0.8 * kSurfW ) );
+	normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );`);
+      const lit = f.includes('#include <emissivemap_fragment>') ? '#include <emissivemap_fragment>' : 'if ( lookGlitter > 0.001 ) {';
+      f = put(f, lit, `{
+		vec3 kSee = normalize( vKeloW - cameraPosition );
+		float kBack = pow( max( dot( kSee, normalize( lookSunDir + vec3( 0.0, 0.25, 0.0 ) ) ), 0.0 ), 3.0 );
+		totalEmissiveRadiance += surfGlow * kThin * kThin * ( 0.16 + 1.5 * kBack ) * ( 1.0 - 0.85 * kSurfW );
+	}
+	${lit}`);
+      shader.fragmentShader = f;
+    }
+
+// The spray: small soft puffs, each thrown up from where a wave is breaking at the moment it is born, falling back in an arc
+const LA_SURF_SPRAY = `
+${LA_SURF_GLSL}
+uniform vec4 surfW[ ${LA_SURF.most} ]; uniform vec4 surfX[ ${LA_SURF.most} ]; uniform float surfTime; uniform float surfK; uniform vec4 surfAt; uniform vec4 surfDir; uniform float surfFirst; uniform vec2 surfWind;
+attribute vec4 surfSeed;
+varying vec3 vSpray;
+float kRnd( float a ) { return fract( sin( a * 91.345 ) * 47453.5453 ); }
+vec3 kSprayPlace() {
+	float life = 0.75 + 0.6 * surfSeed.x, u = surfTime / life + surfSeed.y, n = floor( u ), age = ( u - n ) * life, r = mod( n, 97.0 ) * 0.137 + surfSeed.z * 7.0;
+	int i = int( surfFirst + 0.5 ) + int( surfSeed.w * 3.0 );
+	float a1 = kRnd( r ), a2 = kRnd( r + 1.7 ), a3 = kRnd( r + 3.1 ), a4 = kRnd( r + 5.9 );
+	vSpray = vec3( 0.0 );
+	float D = surfW[ i ].x, c = sqrt( 16.0 + 0.344 * max( D, 0.0 ) ), D0 = D + c * age;
+	// (most of them right behind the lip, the rest along the wall of white water)
+	float s = ( surfW[ i ].z - D0 ) / max( surfW[ i ].w, 0.2 ) - ( a1 < 0.7 ? a1 * 9.0 : a1 * a1 * 45.0 ) + 1.0;
+	float H = surfW[ i ].y * kSurfA( s ) * surfK, b = kSurfBreak( s, surfW[ i ].z, surfW[ i ].w, surfX[ i ].x, surfX[ i ].y ) - D0;
+	if ( H < 1.0 || s < -14.0 || b < -1.0 || D0 < 12.0 || D0 > 190.0 ) return vec3( 0.0, -50.0, 0.0 );
+	float big = H / 2.4, fresh = 1.0 - kSmooth( 6.0, 26.0, b ), up = ( 1.5 + 5.2 * a2 * a2 * ( 0.35 + 0.65 * fresh ) ) * big;
+	float q = D0 - 1.6 * a3 * big - ( c * ( 0.75 + 0.35 * a4 ) ) * age, y = H * ( 0.35 + 0.45 * a3 ) * ( 0.6 + 0.4 * fresh ) + up * age - 6.5 * age * age;
+	s += ( a4 - 0.5 ) * 3.0 * age;
+	float d = q - kSurfBend( s, q );
+	vSpray.x = ( 0.16 + 0.34 * a3 ) * big * ( 0.6 + 1.3 * age ) ;
+	vSpray.y = 0.62 * kSmooth( 0.0, 0.06, age ) * ( 1.0 - kSmooth( 0.35 * life, life, age ) ) * kSmooth( 1.1, 2.0, H );
+	vSpray.z = a2;
+	return vec3( surfAt.x + s * surfDir.x + d * surfDir.z + surfWind.x * age * age, surfAt.y + max( y, 0.05 ), surfAt.z + s * surfDir.y + d * surfDir.w + surfWind.y * age * age );
+}
+`;
+function laSurfSpray(U, count) {
+      const g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(count * 4);
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
+      g.setIndex([0, 1, 2, 0, 2, 3]);
+      for (let i = 0; i < seed.length; i++) seed[i] = laSurfRnd(i, 11);
+      g.setAttribute('surfSeed', new THREE.InstancedBufferAttribute(seed, 4));
+      g.instanceCount = count;
+      const mat = new THREE.MeshStandardMaterial({ color: 0xe8f0f2, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
+      mat.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, U);
+        shader.vertexShader = LA_SURF_SPRAY + 'varying vec2 vPuff;\n' + shader.vertexShader
+          .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
+          .replace('#include <begin_vertex>', 'vec3 transformed = kSprayPlace(); vPuff = position.xy;')
+          .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n\tmvPosition.xy += position.xy * vSpray.x;\n\tgl_Position = projectionMatrix * mvPosition;');
+        shader.fragmentShader = 'varying vec3 vSpray; varying vec2 vPuff; uniform sampler2D surfFoam;\n' + shader.fragmentShader
+          .replace('#include <color_fragment>', `float kR = length( vPuff ), kP = texture2D( surfFoam, vPuff * 0.09 + vSpray.z * 7.0 ).g;
+	diffuseColor.a = vSpray.y * ( 1.0 - smoothstep( 0.25, 1.0, kR ) ) * smoothstep( 0.18, 0.75, kP + 0.35 * ( 1.0 - kR ) );
+	if ( diffuseColor.a < 0.01 ) discard;`);
+      };
+      const m = new THREE.Mesh(g, mat);
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -1, -1), new THREE.Vector3(1, 1, 1));
+      g.computeBoundingSphere = g.computeBoundingBox = () => {};
+      return m;
+    }
+
+// Built last of all (js/lamap.js laBuildWorldSteps), where the home water shader is there to dress
+function laBuildSurf(W, sea) {
+      if (typeof makeRealisticWaterMaterial !== 'function' || !sea.material.userData.uniforms) return null;
+      const P = laSurfPlace(), V4 = n => Array.from({ length: n }, () => new THREE.Vector4());
+      const foam = new THREE.TextureLoader().load('assets/textures/seafoam.webp');
+      foam.wrapS = foam.wrapT = THREE.RepeatWrapping;
+      foam.anisotropy = typeof graphics === 'function' ? graphics().anisotropy || 1 : 1;
+      laLookInit(W).textures.push(foam);
+      const plan = laSurfRowPlan();
+      const U = {
+        surfW: { value: V4(LA_SURF.most) }, surfX: { value: V4(LA_SURF.most) }, surfRows: { value: V4(Math.ceil(plan.length / 4)) }, surfRun: { value: new THREE.Vector4() },
+        surfTime: { value: 0 }, surfK: { value: 0 }, surfFirst: { value: 0 }, surfFoam: { value: foam }, surfGlow: { value: new THREE.Color(0, 0, 0) }, surfWind: { value: new THREE.Vector2() },
+        surfAt: { value: new THREE.Vector4(P.x, LA_SEA_Y, P.z, 0) }, surfDir: { value: new THREE.Vector4(P.tx, P.tz, P.nx, P.nz) }
+      };
+      // the sea's own water (its pictures, its depth map, its light), with the waves in it
+      const su = sea.material.userData.uniforms, mat = makeRealisticWaterMaterial({ depthTexture: su.depthMap.value, depthBox: su.depthBox.value });
+      if (mat.userData.uniforms.waterNormals.value !== su.waterNormals.value) mat.userData.uniforms.waterNormals.value.dispose();
+      Object.assign(mat.userData.uniforms, su);
+      mat.userData.laLook = 'water';
+      W.laLook.waters.push(mat);
+      const dressed = mat.onBeforeCompile;
+      mat.onBeforeCompile = shader => { dressed(shader); Object.assign(shader.uniforms, U); laSurfDress(shader, plan.length); };
+      const S = { U, mat, plan, rows: new Float32Array(plan.length), level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), mat), spray: null, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
+      S.patch.name = 'la-ground-surf';   // (the ground's name: nobody bumps into it, js/lamap.js laSolidPieces)
+      S.patch.receiveShadow = true;
+      S.patch.raycast = () => {};        // (its shape is made on the graphics card)
+      S.patch.userData = { fx: 'LA surf', laKeep: true, noShadow: true };
+      W.group.add(S.patch);
+      W.surf = S;
+      laSurfFit(W, S);
+      const own = W.dispose;
+      W.dispose = () => { S.flat.dispose(); S.hole.dispose(); laSurfNow.k = 0; if (typeof own === 'function') own(); };
+      W.ticks.push(t => laSurfFrame(W, t));
+      return S;
+    }
+// As fine as the graphics level asks for (again when it is changed)
+function laSurfFit(W, S) {
+      const level = typeof graphicsLevel === 'string' && LA_SURF_LOOK[graphicsLevel] ? graphicsLevel : 'balanced';
+      if (S.level === level) return;
+      S.level = level;
+      S.patch.geometry.dispose();
+      S.patch.geometry = laSurfGeometry(LA_SURF_LOOK[level].step);
+      S.mat.defines = Object.assign({}, S.mat.defines); delete S.mat.defines.KELO_SURF_PLAIN;
+      if (level === 'fast') S.mat.defines.KELO_SURF_PLAIN = '';
+      S.mat.needsUpdate = true;
+      if (!S.spray) {
+        S.spray = laSurfSpray(S.U, LA_SURF_LOOK.high.spray);
+        S.spray.name = 'la-ground-spray'; S.spray.raycast = () => {}; S.spray.renderOrder = 2;
+        S.spray.userData = { fx: 'LA surf spray', laKeep: true, noShadow: true };
+        S.spray.layers.mask = S.patch.layers.mask;
+        S.patch.parent.add(S.spray);
+      }
+      S.spray.geometry.instanceCount = LA_SURF_LOOK[level].spray;
+    }
+const _laSurfSpot = { x: 0, z: 0 };
+function laSurfFrame(W, t) {
+      const S = W.surf;
+      if (typeof camera === 'undefined' || !camera) return;
+      laSurfXZ(56, 90, _laSurfSpot);
+      const far = Math.hypot(camera.position.x - LA_ORIGIN.x - _laSurfSpot.x, camera.position.y, camera.position.z - LA_ORIGIN.z - _laSurfSpot.z);
+      const k = 1 - laSurfSmooth(LA_SURF.near, LA_SURF.far, far), on = k > 0, N = laSurfNow;
+      if (S.patch.visible !== on) { S.patch.visible = S.spray.visible = on; S.sea.geometry = on ? S.hole : S.flat; }
+      if (!on) { N.k = 0; return; }
+      laSurfFit(W, S);
+      const wind = typeof windNow === 'function' ? windNow() : null;
+      N.day = laSurfDay(typeof worldNow === 'function' ? worldNow() : null, wind, typeof rainShown !== 'undefined' ? rainShown : 0);
+      laSurfStep(t, k);
+      const U = S.U;
+      for (let i = 0; i < N.waves.length; i++) { const w = N.waves[i]; U.surfW.value[i].set(w.D, w.H, w.B0, w.kB); U.surfX.value[i].set(w.B1, w.seed, w.T, 0); }
+      laSurfRows(S.plan, S.rows);
+      for (let i = 0; i < U.surfRows.value.length; i++) { const v = U.surfRows.value[i], j = i * 4; v.set(S.rows[j] || 0, S.rows[j + 1] || 0, S.rows[j + 2] || 0, S.rows[j + 3] || 0); }
+      U.surfRun.value.fromArray(N.run);
+      U.surfTime.value = N.t; U.surfK.value = N.k; U.surfFirst.value = N.first;
+      if (wind) U.surfWind.value.set(wind.dx * wind.strength * 2.5, wind.dz * wind.strength * 2.5);
+      if (typeof SKY_STATE !== 'undefined' && typeof sunLight !== 'undefined' && sunLight) {
+        const e = SKY_STATE.day * (1 - 0.8 * (SKY_STATE.overcast || 0));
+        U.surfGlow.value.setRGB(0.05 * sunLight.color.r, 0.34 * sunLight.color.g, 0.27 * sunLight.color.b).multiplyScalar(e);
+      }
+    }

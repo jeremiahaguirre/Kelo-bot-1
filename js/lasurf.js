@@ -240,7 +240,7 @@ const LA_SURF_ROWS = {
   front: [-16, -11, -7.5, -5.2, -3.8, -2.9, -2.2, -1.65, -1.2, -0.8, -0.5, -0.25], back: [0.35, 0.9, 1.7, 2.8, 4.4, 6.5, 9.5, 13.5], wide: 4,
   lip: [[0, 1], [0.2, 1], [0.42, 1], [0.64, 1], [0.84, 1], [1, 1], [0.92, -1], [0.7, -1], [0.48, -1], [0.24, -1], [0, -1]]   // (tip side, under side: from the tip back to the crest)
 };
-const LA_SURF_LOOK = { high: { step: 1.3, spray: 460 }, balanced: { step: 1.75, spray: 280 }, fast: { step: 2.9, spray: 110 } };
+const LA_SURF_LOOK = { high: { step: 1.3, spray: 1400 }, balanced: { step: 1.75, spray: 800 }, fast: { step: 2.9, spray: 300 } };
 function laSurfRowPlan() {
       const R = LA_SURF_ROWS, rows = [{ w: -1 }];
       for (let w = 0; w < LA_SURF.crests; w++) {
@@ -444,12 +444,13 @@ vec3 kSprayPlace() {
 	float s = ( surfW[ i ].z - D0 ) / max( surfW[ i ].w, 0.2 ) - ( a1 < 0.7 ? a1 * 9.0 : a1 * a1 * 45.0 ) + 1.0;
 	float H = surfW[ i ].y * kSurfA( s ) * surfK, b = kSurfBreak( s, surfW[ i ].z, surfW[ i ].w, surfX[ i ].x, surfX[ i ].y ) - D0;
 	if ( H < 1.0 || s < -14.0 || b < -1.0 || D0 < 12.0 || D0 > 190.0 ) return vec3( 0.0, -50.0, 0.0 );
-	float big = H / 2.4, fresh = 1.0 - kSmooth( 6.0, 26.0, b ), up = ( 1.5 + 5.2 * a2 * a2 * ( 0.35 + 0.65 * fresh ) ) * big;
-	float q = D0 - 1.6 * a3 * big - ( c * ( 0.75 + 0.35 * a4 ) ) * age, y = H * ( 0.35 + 0.45 * a3 ) * ( 0.6 + 0.4 * fresh ) + up * age - 6.5 * age * age;
+	float big = H / 2.4, fresh = 1.0 - kSmooth( 6.0, 26.0, b ), up = ( 1.8 + 5.6 * a2 * a2 * ( 0.35 + 0.65 * fresh ) ) * big;
+	float q = D0 - 1.6 * a3 * big - ( c * ( 0.75 + 0.35 * a4 ) ) * age, y = H * ( 0.72 + 0.35 * a3 ) * ( 0.6 + 0.4 * fresh ) + up * age - 6.5 * age * age;
 	s += ( a4 - 0.5 ) * 3.0 * age;
 	float d = q - kSurfBend( s, q );
-	vSpray.x = ( 0.16 + 0.34 * a3 ) * big * ( 0.6 + 1.3 * age ) ;
-	vSpray.y = 0.62 * kSmooth( 0.0, 0.06, age ) * ( 1.0 - kSmooth( 0.35 * life, life, age ) ) * kSmooth( 1.1, 2.0, H );
+	bool mist = surfSeed.x > 0.72;                         // (most are drops, some a mist that spreads)
+	vSpray.x = mist ? ( 0.22 + 0.3 * a3 ) * big * ( 0.6 + 1.6 * age ) : 0.03 + 0.055 * a3 * a3;
+	vSpray.y = ( mist ? 0.34 : 0.95 ) * kSmooth( 0.0, 0.06, age ) * ( 1.0 - kSmooth( 0.35 * life, life, age ) ) * kSmooth( 1.1, 2.0, H );
 	vSpray.z = a2;
 	return vec3( surfAt.x + s * surfDir.x + d * surfDir.z + surfWind.x * age * age, surfAt.y + max( y, 0.05 ), surfAt.z + s * surfDir.y + d * surfDir.w + surfWind.y * age * age );
 }
@@ -457,12 +458,13 @@ vec3 kSprayPlace() {
 function laSurfSpray(U, count) {
       const g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(count * 4);
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));   // (lit from above; without any it took the way it faces, and was dark as smoke)
       g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
       g.setIndex([0, 1, 2, 0, 2, 3]);
       for (let i = 0; i < seed.length; i++) seed[i] = laSurfRnd(i, 11);
       g.setAttribute('surfSeed', new THREE.InstancedBufferAttribute(seed, 4));
       g.instanceCount = count;
-      const mat = new THREE.MeshStandardMaterial({ color: 0xe8f0f2, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, transparent: true, depthWrite: false });
       mat.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, U);
         shader.vertexShader = LA_SURF_SPRAY + 'varying vec2 vPuff;\n' + shader.vertexShader
@@ -471,7 +473,7 @@ function laSurfSpray(U, count) {
           .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n\tmvPosition.xy += position.xy * vSpray.x;\n\tgl_Position = projectionMatrix * mvPosition;');
         shader.fragmentShader = 'varying vec3 vSpray; varying vec2 vPuff; uniform sampler2D surfFoam;\n' + shader.fragmentShader
           .replace('#include <color_fragment>', `float kR = length( vPuff ), kP = texture2D( surfFoam, vPuff * 0.09 + vSpray.z * 7.0 ).g;
-	diffuseColor.a = vSpray.y * ( 1.0 - smoothstep( 0.25, 1.0, kR ) ) * smoothstep( 0.18, 0.75, kP + 0.35 * ( 1.0 - kR ) );
+	diffuseColor.a = vSpray.y * ( 1.0 - smoothstep( 0.2, 1.0, kR ) ) * ( vSpray.x < 0.13 ? 1.0 : smoothstep( 0.18, 0.75, kP + 0.35 * ( 1.0 - kR ) ) );
 	if ( diffuseColor.a < 0.01 ) discard;`);
       };
       const m = new THREE.Mesh(g, mat);
@@ -529,6 +531,7 @@ function laSurfFit(W, S) {
       if (!S.spray) {
         S.spray = laSurfSpray(S.U, LA_SURF_LOOK.high.spray);
         S.spray.name = 'la-ground-spray'; S.spray.raycast = () => {}; S.spray.renderOrder = 2;
+        S.spray.frustumCulled = false;   // (nobody files it under a square of the map by its shape, which is no place: js/chunks.js; it was never drawn)
         S.spray.userData = { fx: 'LA surf spray', laKeep: true, noShadow: true };
         S.spray.layers.mask = S.patch.layers.mask;
         S.patch.parent.add(S.spray);

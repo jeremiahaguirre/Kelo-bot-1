@@ -690,7 +690,7 @@ async function oilDrain(ctx) {
 async function oilFilterSwap(ctx) {
       const J = oilJob, S = J.S, v = J.v, P = oilJobParts(), side = S.mode === 'floor', can = J.can, up = new THREE.Vector3(0, 1, 0), K = oilKit, hgt = 0.3 * can.scale.y, mid = new THREE.Vector3();
       const axis = () => { can.updateWorldMatrix(true, false); return can.localToWorld(mid.set(0, 0.18, 0)); };   // (its middle, a hand's height up it)
-      const face = () => oilWorld(S.filter), a0 = side ? -0.3 : 0.55;
+      const face = () => oilWorld(S.filter), a0 = side ? 1 : 0.55;   // (beside it the wrench's handle goes out to his right: straight toward him it was in his chest, BUG-468)
       if (S.mode !== 'floor' || S.filter.z !== S.plug.z) await garageTurnTo(face());
       const spin = k => { can.quaternion.copy(J.can0.q).multiply(new THREE.Quaternion().setFromAxisAngle(up, k * 7)); can.position.copy(J.can0.p); can.position.y -= 0.03 * k; };
       await oilWithTool(ctx, 'filterWrench', [0, 0.29, 0], face, async g => {

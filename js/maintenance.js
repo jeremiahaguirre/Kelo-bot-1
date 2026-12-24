@@ -811,6 +811,7 @@ async function maintTowEnds(v, tow, to, lift) {
           E.score += on ? Math.round(on.length * 0.3) : 1000;
         }
       }
+      maintNote('tow-ends', { ends: out.map(E => [E.rear ? 'rear' : 'front', +E.spot.x.toFixed(1), +E.spot.z.toFixed(1), E.score].join(' ')) });
       return out.sort((p, q) => p.score - q.score);
     }
 // What hangs behind the tow machine, for js/rigplan.js: how far behind its middle it is held, its length and half its width

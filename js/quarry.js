@@ -62,7 +62,21 @@ let quarryCutOff = false;
 function quarryNaturalNoCut(x, z) { quarryCutOff = true; try { return siteNaturalHeight(x, z); } finally { quarryCutOff = false; } }
 function quarryCutAt(x, z, natural) {
       if (quarryCutOff) return 0;
-      const Q = state && state.quarry;
+      const Q = state && state.quarry, bed = Q && Q.stage >= 4 ? quarryScaleBed(x, z) : 0, cut = bed < 1 ? quarryDugAt(Q, x, z, natural) : 0;
+      return bed > 0 ? cut + (natural - SITE.quarry.floorY - cut) * bed : cut;
+    }
+// The level bed the weighbridge lies in: 1 under it, less and less round it. (Stripping the yard takes half a unit off it aslant, and the
+// bank begins at its north end: the deck stood out of the ground at one end and in it at the other, BUG-558)
+const QUARRY_BED = { hw: 6, side: 4, s: 15.4, south: 4, n: 18.5, north: 9 };
+function quarryScaleBed(x, z) {
+      const W = SITE.quarry.weighbridge, B = QUARRY_BED, dx = Math.abs(x - W.x) - B.hw, dz = z - W.z, ez = dz > 0 ? dz - B.n : -dz - B.s, end = dz > 0 ? B.north : B.south;
+      if (dx >= B.side || ez >= end) return 0;
+      const out = Math.hypot(Math.max(0, dx) / B.side, Math.max(0, ez) / end);
+      return out >= 1 ? 0 : 1 - out;
+    }
+// (all the ground that changes with the quarry: the bed's north end lies past the site's edge)
+function quarryGroundBox() { const S = SITE.quarry; return { minX: S.minX - 10, maxX: S.maxX + 10, minZ: S.minZ - 10, maxZ: Math.max(S.maxZ + 10, S.weighbridge.z + QUARRY_BED.n + QUARRY_BED.north + 3) }; }
+function quarryDugAt(Q, x, z, natural) {
       if (!Q || Q.stage < 2 || !siteInBox(SITE.quarry, x, z, 6)) return 0;
       const F = SITE.quarry.floorY;
       // stripped topsoil over the working area
@@ -417,7 +431,7 @@ function quarryBuild3D() {
         box(over(M.steel), 28.8, 0.1, 4.8, W.x, wy + QUARRY_SCALE_TOP.deck - 0.05, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2, posts: 3.8 }) : null;   // (it hung in the air; its posts go 0.2 into the ground)
-        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 15); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 14.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
+        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 10); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 9.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
         quarryShowStock();
       }
       if (quarryObs.length) {
@@ -464,7 +478,7 @@ function quarryFrame(now) {
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(quarryFrame);
 function quarryRefresh() {
-      siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 });
+      siteRefreshValley(quarryGroundBox());
       quarryBuild3D();
     }
 
@@ -860,7 +874,7 @@ function quarryRegisterGoal() {
       });
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
-      try { quarryState(); quarryRegisterGoal(); if (quarryState().stage >= 2) siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 }); quarryBuild3D(); } catch (e) { console.warn('quarry', e); }
+      try { quarryState(); quarryRegisterGoal(); if (quarryState().stage >= 2) siteRefreshValley(quarryGroundBox()); quarryBuild3D(); } catch (e) { console.warn('quarry', e); }
       const quarryShiftTick = () => { try { quarryShiftCheck(); } catch (e) {} };
       if (typeof perfEvery === 'function') perfEvery(60000, quarryShiftTick); else setInterval(quarryShiftTick, 60000);
     }, 1200));

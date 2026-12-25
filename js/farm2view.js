@@ -415,6 +415,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
           // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds)
           if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
           if (!(s.pass > 0) && typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
+          // (on the way with the herd, one after another through a gate: the nearest to it goes, the next stands till she has room. All at once each gave way to
+          // the others, and four of six turned about before the pen's gate for a minute and a half)
+          if (big && wp && !(s.pass > 0) && s.area !== 'barn' && !s.barnTrip && cowQueue(s, wp, dist)) { s.mode = 'stand'; return 0; }
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
           if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
@@ -487,6 +490,17 @@ function cowSpot(s, r, pad, pick) {
         if (ok) return p;
       }
       return null;
+    }
+// On the way with the herd: another close by has less of the same way to go, and she is not standing in that one's way
+function cowQueue(s, wp, dist) {
+      const left = s.path.length - s.pi, U = FARM_U;
+      for (const o of farm2V.big || []) {
+        if (o === s || o.dead || o.boarded || !o.path || !(o.path.length > o.pi) || o.area !== s.area || o.held > Date.now()) continue;
+        const n = o.path.length - o.pi, q = o.path[o.pi], e = Math.hypot(q.x - o.x, q.z - o.z); if (n > left || (n === left && (e > dist || (e === dist && o.x > s.x))) || Math.hypot(o.x - s.x, o.z - s.z) > 3.4 * U) continue;
+        if (o.by === s && o.stuck > 0.2) continue;   // (she is what holds that one up: on, and out of her way)
+        return true;
+      }
+      return false;
     }
 // Held up by another. True: she has given it up
 function cowStuck(s, wp, dt) {

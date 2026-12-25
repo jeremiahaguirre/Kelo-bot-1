@@ -611,7 +611,7 @@ async function farm2MoveHerd(out) {
       X.herdOut = out;
       farm2Place3D();
       let t0 = Date.now();
-      const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length > s.pi);
+      const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length - s.pi > (out ? 1 : 0));   // (out: the last one is through the pasture's gate; to her own spot in it she goes without him)
       if (inBarn) { const L = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen'); await farmUntil(() => !L.some(farmBarnInside), 150000); t0 = Date.now(); }
       if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();

@@ -1,0 +1,24 @@
+# Update 4 join #3 (2026-12-25), branch trial/update4c (from trial/update4b 54d8792a). No PR, no AI lines
+In it: fix/solid-vehicles32 69557338, fix/farm-join3 ddffe0b2 (merge 27e44a48). The coordinator's full gates on 27e44a48: 5292 pass, 2 fail (a test, cured by the coordinator in e3a8a022), smoke 0, both builds and an old save good. After it only task list and handoff.
+## Done
+1. BUG-570 quarry step 5: with LA true, 1895 game s (seeds 7 and 11, they play alike); without LA true, 2489 s, first try. Nothing touched by a vehicle. js/quarrymachines.js QM_PARK_LA (both machines (-80,-180), (-95,-180)); js/vehiclesolid.js vsLandAgain and js/lowloader.js llLookOver: outside the valley's grid the map of drawn things never learned of what was built later (the topsoil bank). The play must take the glove post away when it goes back to stage 3 (done in trial-update4/q5.l). Played before 69557338 and the farm.
+2. BUG-569 is no fault of the game: never low in a drawn picture (354 here, 230 on live). Only the paver looked at. scripts/live-old-save-park.cjs corrected, NOT run since the correction.
+3. Tow from (20,-30): towed in, 0.48 u off (js/maintenance.js MAINT_LIFT_ASKEW, tests/tow-askew.test.js). (40,-28) is in the Workshop's wall, no real place; at (40,-30.4) the tow truck gets there, he cannot walk to the wheels and leaves it. Not played with LA.
+4. Dark corner at the weighbridge: the haul road's end stuck out under the deck; it ends at the deck's foot now (js/sitedata.js). Pictures looked at (Balanced, noon). The quarry shift was not played to its end since.
+5. scripts/all-jobs.cjs --la 1: every job with LA.
+## Every-job check with LA, build before 69557338 and the farm: 513 of 558 plays, 246 jobs on both builds (every-job-n6.json)
+In a group: 13 or so looked worse. Alone on 27e44a48 beside live (alone-n9.json), one play each, 15 jobs: none lost. Oil change 782 / 778 s, AltMill 833 / 830, asphalt plant 413 / 410; EDM, EBM, DED, FDM, LOM, MSLA equal; weld 437 / 426.
+Slower by over 10 %: disposeItem 59.4 / 52.9, drive pickup 41.2 / 36.4 (his hand on the door as he gets in and out, traced), trip dump truck 42.1 / 37.8 (it turns back on both). disposeItem and the dump truck not traced.
+Touches: the every-job tool does not measure them. NOT DONE.
+Farm jobs on 27e44a48 beside live with LA (farm-jobs-n9.json): 31 jobs on both; bottling milk 109 / 1213 s; FeedReview 110.5 / 99.6 (+11 %), eggs 338 / 309, hens 118 / 109; all else within 8 %.
+## Open, in this order
+1. LOST: farm2:SprayOrchard apple and cherry with LA (live 525 s true), before and after the farm merge. farmWaiting "a clear approach to the field". Traced alone (so.l, DAY=130): ours gives up at 210 s, live too, at 638 s. His way round the orchard's north-east corner has a point at (380.2,-161.2), 1.5 u from the pump house's west wall (x 381.68, roof edge 381.1, z -165.7 to -159.9): 'no-room-to-turn' at (379.3,-160.8). Look at js/farm.js farmApproachStrip (1268): that point further west or north. The strips come in another order on ours than on live.
+2. Not in the results yet: 'farm2:Pick cherry', farm:from the start, farm2 plan, farmland:*, farmbuild:* on the new farm; the last 45 plays of the big run (shape:, road, quarry:shift alone with a longer cap, walk:disposal_pit 66 / 6 s and own:workshopOnMyOwn 888 / 33 s alone: the first by where he stood, the second by what he chose, both NOT checked).
+   Go on: put the json as <out>/results.json, same command, --out <out>; it goes on from there. Take out entries that begin with PAGE first.
+3. Merge fix/play-finds2 (BUG-575, 576) and what the coordinator names (Farm join #3's additions, fix/la-surf11, fix/driving-end). After each: affected tests, smoke.
+4. BUG-571 excavator to (100,-22) with LA: rig stuck at (87.8,-47.7), 91 u short, watchdog fires (live gives up earlier).
+5. BUG-511 mountain bike: not worked on.
+## Not run
+Jobs without LA; trip table's second play; trips past the farm; old saves after the joins by me; frame times (yard, Workshop, farm, LA beach; High, Balanced, Low).
+## Tools (trial-update4c/)
+setup.sh of trial-update4 first, then copy these over t/. pj.sh out js build la (PREP=farm|quarry). tw.sh tag build: both tows. job.sh list (DAY= day of the year). df.py: what differs so far in a running every-job check. Command: node scripts/all-jobs.cjs --site b/n --main b/live --la 1 --jobs 4 --out <dir>; suspects alone: --group 1 --only '^(...)$'. A watcher in the background is stopped after two hours: start the run itself with nohup.

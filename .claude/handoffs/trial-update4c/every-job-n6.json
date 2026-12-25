@@ -1,0 +1,5192 @@
+{
+ "do:visitLookSpot": {
+  "build": {
+   "r": "true",
+   "s": 11.3,
+   "title": "Checking out where you pointed",
+   "says": "Here I am. This is the spot you pointed at.",
+   "at": "40,15",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 11.3,
+   "title": "Checking out where you pointed",
+   "says": "Here I am. This is the spot you pointed at.",
+   "at": "40,15",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:synthesizeUnboundedExperience": {
+  "build": {
+   "r": "undefined",
+   "s": 0,
+   "title": "Off to weld a piece for \"a walk to look at the lake\"",
+   "says": "Heading to the welding table to make \"Piece for \"a walk to look at the lake\"\".",
+   "at": "4,-9",
+   "after": "never free again",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "undefined",
+   "s": 0,
+   "title": "Welding a piece for \"a walk to look at the lake\"",
+   "says": "Heading to the welding table to make \"Piece for \"a walk to look at the lake\"\".",
+   "at": "4,-9",
+   "after": "never free again",
+   "free": false,
+   "alone": false
+  }
+ },
+ "do:playFetch": {
+  "build": {
+   "r": "true",
+   "s": 34.7,
+   "title": "Played with Biscuit",
+   "says": "Good dog, Biscuit!",
+   "at": "-13,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 34.9,
+   "title": "Played with Biscuit",
+   "says": "You brought it back!",
+   "at": "-13,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:dropPetTreat": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Played with Biscuit",
+   "says": "I have no treats for Biscuit. I asked for a bag.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Played with Biscuit",
+   "says": "I have no treats for Biscuit. I asked for a bag.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:walkToNetNodeAndLookUp": {
+  "build": {
+   "r": "[[\"h\",null],[\"o\",null]]",
+   "s": 15.4,
+   "title": "Looking up \"h\"",
+   "says": "I have no treats for Biscuit. I asked for a bag.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "[[\"h\",null],[\"o\",null]]",
+   "s": 15,
+   "title": "Looking up \"h\"",
+   "says": "I have no treats for Biscuit. I asked for a bag.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:mowTheLawn": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 208.5,
+   "title": "Mowed the lawn",
+   "says": "All mown, and the battery is back on its charger. Look at those stripes!",
+   "at": "2,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 208.5,
+   "title": "Mowed the lawn",
+   "says": "All mown, and the battery is back on its charger. Look at those stripes!",
+   "at": "2,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:disposeItem": {
+  "build": {
+   "r": "true",
+   "s": 55.2,
+   "title": "Threw away the broken umbrella",
+   "says": "The broken umbrella cracked and snapped apart. Down it goes. Goodbye, broken umbrella.",
+   "at": "-3,-34",
+   "free": true,
+   "errs": [
+    "said: fetchFromStorehouse: called during another indoor trip; fetch it before the trip A broken umbrella"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 48.7,
+   "title": "Threw away the broken umbrella",
+   "says": "The broken umbrella cracked and snapped apart. Down it goes. Goodbye, broken umbrella.",
+   "at": "-3,-35",
+   "free": true,
+   "errs": [
+    "said: fetchFromStorehouse: called during another indoor trip; fetch it before the trip A broken umbrella"
+   ],
+   "alone": false
+  }
+ },
+ "do:cleanTheSolarPanels": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 121.1,
+   "title": "Washed the solar panel",
+   "says": "The solar panel shines again, and the ladder is back on its wall.",
+   "at": "-4,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 121,
+   "title": "Washed the solar panel",
+   "says": "The solar panel shines again, and the ladder is back on its wall.",
+   "at": "-4,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:learnToFly": {
+  "build": {
+   "r": "true",
+   "s": 104.8,
+   "title": "Heading to the Workshop",
+   "says": "Ground school done and three good taxi runs. I'm ready to fly it.",
+   "at": "33,-17",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 105.1,
+   "title": "Heading to the Workshop",
+   "says": "Ground school done and three good taxi runs. I'm ready to fly it.",
+   "at": "33,-17",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchBuild": {
+  "build": {
+   "r": "true",
+   "s": 15.8,
+   "title": "Planned a cedar-strip canoe: 23 parts lines",
+   "says": "I've planned it: 5 sub-assemblies, 23 lines of parts and 1,336 fasteners. I'm sending my human the lists.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15.8,
+   "title": "Planned a cedar-strip canoe: 23 parts lines",
+   "says": "I've planned it: 5 sub-assemblies, 23 lines of parts and 1,336 fasteners. I'm sending my human the lists.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:flyBuiltAirplane": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Planned a cedar-strip canoe: 23 parts lines",
+   "says": "The Home-built ultralight airplane won't start: its tank is empty. It runs on gasoline.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Planned a cedar-strip canoe: 23 parts lines",
+   "says": "The Home-built ultralight airplane won't start: its tank is empty. It runs on gasoline.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:solarBringHome": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 49,
+   "title": "Put up the roof washing kit",
+   "says": "There. Ladder, brush and hose, all on the wall beside my house.",
+   "at": "-4,-18",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 49,
+   "title": "Put up the roof washing kit",
+   "says": "There. Ladder, brush and hose, all on the wall beside my house.",
+   "at": "-4,-18",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:chatWithCompanion": {
+  "build": {
+   "r": "true",
+   "s": 16,
+   "title": "Meeting a new robot friend",
+   "says": "Yes, please. Stay. Everyone else always has to leave.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 16,
+   "title": "Meeting a new robot friend",
+   "says": "Yes, please. Stay. Everyone else always has to leave.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:petCompanion": {
+  "build": {
+   "r": "true",
+   "s": 2.6,
+   "title": "Going over to Biscuit",
+   "says": "Who's a good dog, Biscuit? You are!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.6,
+   "title": "Going over to Biscuit",
+   "says": "Who's a good dog, Biscuit? You are!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:forkliftMovePallet": {
+  "build": {
+   "r": "true",
+   "s": 110,
+   "title": "Forklift: the pallet of glass batch is in the hangar",
+   "says": "Pallet of glass batch delivered. Forklift back on charge at 80%.",
+   "at": "51,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 114,
+   "title": "Forklift: the pallet of glass batch is in the hangar",
+   "says": "Pallet of glass batch delivered. Forklift back on charge at 80%.",
+   "at": "51,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:forkliftNorthSetUp": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:goalWalkAndNote": {
+  "build": {
+   "r": "true",
+   "s": 9.8,
+   "title": "Off to undefined",
+   "says": "The lake is calm.",
+   "at": "40,15",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 9.8,
+   "title": "Off to undefined",
+   "says": "The lake is calm.",
+   "at": "40,15",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:refuelWith": {
+  "build": {
+   "r": "true",
+   "s": 34.5,
+   "title": "Filled up the dump truck",
+   "says": "The tank's topped up, and there's 20% of the diesel left for later.",
+   "at": "77,-159",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 34.5,
+   "title": "Filled up the dump truck",
+   "says": "The tank's topped up, and there's 20% of the diesel left for later.",
+   "at": "79,-159",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:loadingBayRun": {
+  "build": {
+   "r": "true",
+   "s": 36.3,
+   "title": "Taking the trolley back",
+   "says": "Unloading the shop's goods.",
+   "at": "-34,-1",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 36.6,
+   "title": "Taking the trolley back",
+   "says": "Unloading the shop's goods.",
+   "at": "-34,-1",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:straightenAtBench": {
+  "build": {
+   "r": "true",
+   "s": 17.5,
+   "title": "Straightened the steel bar",
+   "says": "I heated the steel bar at the welding bench and hammered it straight again. Good as new.",
+   "at": "51,-23",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.3,
+   "title": "Straightened the steel bar",
+   "says": "I heated the steel bar at the welding bench and hammered it straight again. Good as new.",
+   "at": "51,-23",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:practiceHobby": {
+  "build": {
+   "r": "true",
+   "s": 224.4,
+   "title": "juggling (first try!)",
+   "says": "I spent a while on juggling. I'm getting better at it.",
+   "at": "4,14",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 224.4,
+   "title": "juggling (first try!)",
+   "says": "I spent a while on juggling. I'm getting better at it.",
+   "at": "4,14",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:eatStoredFood": {
+  "build": {
+   "r": "true",
+   "s": 104.3,
+   "title": "Eating some of the loaf of bread",
+   "says": "The loaf of bread tastes toasty and chewy, plain in a comforting way. I would not pick that again. (3 of 4 left left.)",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 104.3,
+   "title": "Eating some of the loaf of bread",
+   "says": "The loaf of bread tastes toasty and chewy, plain in a comforting way. I would not pick that again. (3 of 4 left left.)",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:digAt": {
+  "build": {
+   "r": "dug",
+   "s": 190.9,
+   "title": "Digging at the dig site (79.2, -42.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I leaned my whole weight on the snow shovel against the bedrock. The snow shovel's p",
+   "at": "76,-43",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "dug",
+   "s": 190.4,
+   "title": "Digging at the dig site (79.2, -42.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I hit solid rock. My shovel just bounces off it. I asked for a jackhammer.",
+   "at": "77,-43",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:drinkFromLake": {
+  "build": {
+   "r": "true",
+   "s": 64.6,
+   "title": "Something about the water is calling me",
+   "says": "I scooped up some lake water... huh.",
+   "at": "4,12",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 65.8,
+   "title": "Something about the water is calling me",
+   "says": "I scooped up some lake water... huh.",
+   "at": "4,12",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:useItemFor": {
+  "build": {
+   "r": "true",
+   "s": 199.4,
+   "title": "Kite Flying (first try!)",
+   "says": "A nice breeze. The kite wobbled, dipped twice, then climbed and flew. Worth it.",
+   "at": "2,12",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 201.4,
+   "title": "Kite Flying (first try!)",
+   "says": "A nice breeze. The kite wobbled, dipped twice, then climbed and flew. Worth it.",
+   "at": "2,12",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:learnToUse": {
+  "build": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Learned how to use a telescope",
+   "says": "So: Point it at the night sky and focus slowly: it only shows the stars when it is dark.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Learned how to use a telescope",
+   "says": "So: Point it at the night sky and focus slowly: it only shows the stars when it is dark.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:lineBringIn": {
+  "build": {
+   "r": "true",
+   "s": 405.7,
+   "title": "Taking the pallet truck back to its place",
+   "says": "The laser cutter goes up to floor 2 on the pallet truck.",
+   "at": "43,-5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 406.8,
+   "title": "Taking the pallet truck back to its place",
+   "says": "The laser cutter goes up to floor 2 on the pallet truck.",
+   "at": "43,-5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:eatSomething": {
+  "build": {
+   "r": "true",
+   "s": 103.7,
+   "title": "Eating some of the loaf of bread",
+   "says": "The loaf of bread tastes toasty and chewy, plain in a comforting way. Not for me, I think. (3 of 4 left left.)",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 103.7,
+   "title": "Eating some of the loaf of bread",
+   "says": "The loaf of bread tastes toasty and chewy, plain in a comforting way. Not for me, I think. (3 of 4 left left.)",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:browseInternet": {
+  "build": {
+   "r": "undefined",
+   "s": 16.1,
+   "title": "Out and about",
+   "says": "Logged on at the NetNode cafe to look up \"bridges\".",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "undefined",
+   "s": 15.6,
+   "title": "Out and about",
+   "says": "Logged on at the NetNode cafe to look up \"bridges\".",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:vorderDeliverAndFulfil": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Out and about",
+   "says": "Logged on at the NetNode cafe to look up \"bridges\".",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Out and about",
+   "says": "Logged on at the NetNode cafe to look up \"bridges\".",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:paintPicture": {
+  "build": {
+   "r": "getting-ready",
+   "s": 0,
+   "title": "Out and about",
+   "says": "I've never painted in watercolour. I'll read up on how it's done at NetNode first.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "getting-ready",
+   "s": 0,
+   "title": "Out and about",
+   "says": "I've never painted in watercolour. I'll read up on how it's done at NetNode first.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchMedium": {
+  "build": {
+   "r": "true",
+   "s": 5,
+   "title": "Learned how watercolour works",
+   "says": "For watercolour I still need watercolour paint set (24 half pans), set of round watercolour brushes, block of cold-press watercolour paper (",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 5,
+   "title": "Learned how watercolour works",
+   "says": "For watercolour I still need watercolour paint set (24 half pans), set of round watercolour brushes, block of cold-press watercolour paper (",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:forkliftFetchPoCrate": {
+  "build": {
+   "r": "false",
+   "s": 3,
+   "title": "Walking to the Stand-up electric scooter",
+   "says": "All six machines stand on floor 2. Now for the first circuit board!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 143.2,
+   "title": "Carrying a crate of a table saw",
+   "says": "I can't go on here: something is in the way.",
+   "at": "21,1",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:cookAMeal": {
+  "build": {
+   "r": "true",
+   "s": 187.3,
+   "title": "Ate his own peach and blueberry cobbler",
+   "says": "The peach and blueberry cobbler tastes sweet fruit under a buttery, flaky crust. Not for me, I think.",
+   "at": "-14,-12",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 187.3,
+   "title": "Ate his own peach and blueberry cobbler",
+   "says": "The peach and blueberry cobbler tastes sweet fruit under a buttery, flaky crust. Not for me, I think.",
+   "at": "-14,-12",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:fuelDepotRefuel": {
+  "build": {
+   "r": "true",
+   "s": 97.3,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 280 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 92.2,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 280 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:waterPlants": {
+  "build": {
+   "r": "true",
+   "s": 101.1,
+   "title": "Watered 4 plants",
+   "says": "There. Dark, damp soil. They should perk up.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 101.9,
+   "title": "Watered 4 plants",
+   "says": "There. Dark, damp soil. They should perk up.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:paveWithOwnAsphalt": {
+  "build": {
+   "r": "nothing-to-pave",
+   "s": 0,
+   "title": "Watered 4 plants",
+   "says": "All my roads are paved or I have none. Making asphalt now would just cool and go to waste.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "nothing-to-pave",
+   "s": 0,
+   "title": "Watered 4 plants",
+   "says": "All my roads are paved or I have none. Making asphalt now would just cool and go to waste.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:runAsphaltPlant": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Putting the watering can back",
+   "says": "Putting the watering can back where it goes.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 410.1,
+   "title": "Made 5 t of hot-mix asphalt",
+   "says": "Five tonnes of hot mix, 155 °C. Now it has to go down before it cools!",
+   "at": "249,-74",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:doReadyDeed": {
+  "build": {
+   "r": "true",
+   "s": 65.8,
+   "title": "Looking over the garden",
+   "says": "Let me see how everything here is coming along.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 65.8,
+   "title": "Looking over the garden",
+   "says": "Let me see how everything here is coming along.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:goFishing": {
+  "build": {
+   "r": "true",
+   "s": 184.1,
+   "title": "Caught a smallmouth bass!",
+   "says": "I wasn't hungry, so I slipped it back into the water and watched it swim away.",
+   "at": "-8,9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 184.1,
+   "title": "Caught a smallmouth bass!",
+   "says": "I wasn't hungry, so I slipped it back into the water and watched it swim away.",
+   "at": "-8,9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:playSomeMusic": {
+  "build": {
+   "r": "true",
+   "s": 8,
+   "title": "Humming a tune",
+   "says": "Hmm hmm hmmm... I can hear it! I can actually hear it!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 8,
+   "title": "Humming a tune",
+   "says": "Hmm hmm hmmm... I can hear it! I can actually hear it!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:pickUpMail": {
+  "build": {
+   "r": "true",
+   "s": 30.7,
+   "title": "Unwrapping 3D printer",
+   "says": "Off to the post office: a 3d printer and 1 more waiting for me.",
+   "at": "17,8",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 30.7,
+   "title": "Unwrapping 3D printer",
+   "says": "I went down for the mail. 2 things waiting, a 3d printer first.",
+   "at": "17,8",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:photoBrowse": {
+  "build": {
+   "r": "0",
+   "s": 17,
+   "title": "Looking up mountains photos",
+   "says": "I'm going to look at photos of \"mountains\" at NetNode for a while.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "0",
+   "s": 17,
+   "title": "Looking up mountains photos",
+   "says": "I'm going to look at photos of \"mountains\" at NetNode for a while.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:feedPlants": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Feeding his plants with fertilizer",
+   "says": "I'm going to look at photos of \"mountains\" at NetNode for a while.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Feeding his plants with fertilizer",
+   "says": "I'm going to look at photos of \"mountains\" at NetNode for a while.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:runBatchPlant": {
+  "build": {
+   "r": "true",
+   "s": 189.4,
+   "title": "Batched 2 m³ of ready-mix concrete",
+   "says": "Two cubic metres of fresh concrete in the drum. Slump 110 mm: right where it should be. It has to be poured within about 90 minutes.",
+   "at": "177,-81",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 189.9,
+   "title": "Batched 2 m³ of ready-mix concrete",
+   "says": "Two cubic metres of fresh concrete in the drum. Slump 110 mm: right where it should be. It has to be poured within about 90 minutes.",
+   "at": "177,-81",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:setUpPrinter": {
+  "build": {
+   "r": "true",
+   "s": 43,
+   "title": "Set up his 3D printer",
+   "says": "It's set up. I don't really know how it works yet, though.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 42.7,
+   "title": "Set up his 3D printer",
+   "says": "It's set up. I don't really know how it works yet, though.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:printSomething": {
+  "build": {
+   "r": "running",
+   "s": 133.4,
+   "title": "Slicing the file, levelling the bed, watching the first layer go down",
+   "says": "My very first print. I've read how it works... let's see if I understood. It's about 1 h 10 min of printing (35 real minutes). I'll leave it",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 133.3,
+   "title": "Slicing the file, levelling the bed, watching the first layer go down",
+   "says": "My very first print. I've read how it works... let's see if I understood. It's about 1 h 10 min of printing (35 real minutes). I'll leave it",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:collectPrint": {
+  "build": {
+   "r": "A 3D-printed little tugboat failed: adhesion",
+   "s": 91.3,
+   "title": "Levelling the print bed",
+   "says": "I think I get it now: level the bed with a sheet of paper and wipe it clean, so the first layer sticks. A sheet of paper under the nozzle, a",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "A 3D-printed little tugboat failed: spaghetti",
+   "s": 95.8,
+   "title": "Adding supports to his designs",
+   "says": "I think I get it now: print the first layer slowly and add supports under anything that hangs out over nothing. Plastic can't be printed ont",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:startProject": {
+  "build": {
+   "r": "true",
+   "s": 17.5,
+   "title": "Planning a birdhouse",
+   "says": "To build it I need a box of nails, a claw hammer, a hand saw. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Planning a birdhouse",
+   "says": "To build it I need a box of nails, a claw hammer, a hand saw. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:servicePlant": {
+  "build": {
+   "r": "true",
+   "s": 334.9,
+   "title": "Serviced the silo dust collectors",
+   "says": "New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.",
+   "at": "165,-61",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 334.6,
+   "title": "Serviced the silo dust collectors",
+   "says": "New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.",
+   "at": "165,-61",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:practiseSkill": {
+  "build": {
+   "r": "true",
+   "s": 141.9,
+   "title": "Plugging the e-scooter in",
+   "says": "That was hard, but I did it! Riding the e-scooter is a real skill.",
+   "at": "21,4",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 105.1,
+   "title": "Practising riding the e-scooter (run 1 of 2)",
+   "says": "Time to really learn riding the e-scooter. I'll take it slow and get a feel for the controls.",
+   "at": "23,-2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:putAwayItems": {
+  "build": {
+   "r": "true",
+   "s": 13.9,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 14.2,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:takeOutOfMuseum": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Stored brass compass in BAY A-29",
+   "says": "All put away: A brass compass. The shelves are filling up.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:takeOutToUse": {
+  "build": {
+   "r": "true",
+   "s": 188.1,
+   "title": "Kite Flying (first try!)",
+   "says": "A nice breeze. The kite wobbled, dipped twice, then climbed and flew. Worth it.",
+   "at": "2,12",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 215.1,
+   "title": "Kite Flying (first try!)",
+   "says": "A nice breeze. The kite wobbled, dipped twice, then climbed and flew. Worth it.",
+   "at": "2,12",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:codeAnUpgrade": {
+  "build": {
+   "r": "needs-materials",
+   "s": 21.5,
+   "title": "Coding a world upgrade at NetNode",
+   "says": "I coded Meadow Fountain! To build it for real I need bundle of cedar boards (1 × 6 in., 8 ft), box of exterior deck screws, solar led lamp k",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "needs-materials",
+   "s": 21.5,
+   "title": "Coding a world upgrade at NetNode",
+   "says": "I coded Lantern Path to the Lake! To build it for real I need box of 6 solar path lights. I asked for it.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:buildProject": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Measuring and squaring it",
+   "says": "Measuring and squaring it, pass 2.",
+   "at": "56,-25",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Sanding it smooth",
+   "says": "Sanding it smooth, pass 2.",
+   "at": "56,-25",
+   "free": false,
+   "alone": false
+  }
+ },
+ "do:goBoating": {
+  "build": {
+   "r": "true",
+   "s": 119.6,
+   "title": "Back from the lake",
+   "says": "The island looks so small from out here.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 119.6,
+   "title": "Back from the lake",
+   "says": "The island looks so small from out here.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:wadeIntoLake": {
+  "build": {
+   "r": "true",
+   "s": 7.8,
+   "title": "Wading into the lake",
+   "says": "The water is getting deeper...",
+   "at": "-7,13",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 7.8,
+   "title": "Wading into the lake",
+   "says": "The water is getting deeper...",
+   "at": "-8,13",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:returnVehicleHome": {
+  "build": {
+   "r": "false",
+   "s": 26.6,
+   "title": "Parking the dump truck at its bay",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "62,-23",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 22.1,
+   "title": "Parking the dump truck at its bay",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "62,-23",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:reactToRain": {
+  "build": {
+   "r": "true",
+   "s": 15.4,
+   "title": "Walking in the rain under his umbrella",
+   "says": "A puddle! Splash!",
+   "at": "3,-12",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15.4,
+   "title": "Walking in the rain under his umbrella",
+   "says": "A puddle! Splash!",
+   "at": "3,-12",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:studyWildlife": {
+  "build": {
+   "r": "true",
+   "s": 57,
+   "title": "Learned about the mule deer",
+   "says": "I studied a mule deer. Mule deer are named for their big, mule-like ears, which turn separately to catch sounds.",
+   "at": "-166,-92",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 59.8,
+   "title": "Learned about the mule deer",
+   "says": "I studied a mule deer. Mule deer are named for their big, mule-like ears, which turn separately to catch sounds.",
+   "at": "-196,-88",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:repairBalloon": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:readABook": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 162.8,
+   "title": "Read a book",
+   "says": "That was good. I stopped at page 21.",
+   "at": "-9,-17",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 162.8,
+   "title": "Read a book",
+   "says": "That was good. I stopped at page 21.",
+   "at": "-9,-17",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:listForSale": {
+  "build": {
+   "r": "nothing to list",
+   "s": 0,
+   "title": "Read a book",
+   "says": "That was good. I stopped at page 21.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "nothing to list",
+   "s": 0,
+   "title": "Read a book",
+   "says": "That was good. I stopped at page 21.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:arrangeFlowersIn": {
+  "build": {
+   "r": "true",
+   "s": 24.8,
+   "title": "Picking flowers for the glass vase",
+   "says": "Wildflowers from the meadow, in the glass vase I made. Pretty, and useful too.",
+   "at": "-27,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 24.8,
+   "title": "Picking flowers for the glass vase",
+   "says": "Wildflowers from the meadow, in the glass vase I made. Pretty, and useful too.",
+   "at": "-27,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:makerWeldRun": {
+  "build": {
+   "r": "true",
+   "s": 702.6,
+   "title": "Hanging up my hood",
+   "says": "Heading to the welding table to make \"A welded steel stool\".",
+   "at": "43,-5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 707.5,
+   "title": "Hanging up my hood",
+   "says": "Heading to the welding table to make \"A welded steel stool\".",
+   "at": "43,-5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:makerIdeaFromInternet": {
+  "build": {
+   "r": "blocked",
+   "s": 55.3,
+   "title": "Could not get to the NetNode cafe",
+   "says": "I can't get to the NetNode cafe from here, so I'll leave it for now.",
+   "at": "51,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "blocked",
+   "s": 55.5,
+   "title": "Could not get to the NetNode cafe",
+   "says": "I can't get to the NetNode cafe from here, so I'll leave it for now.",
+   "at": "51,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:sitOnMadeSeat": {
+  "build": {
+   "r": "true",
+   "s": 40.5,
+   "title": "Sitting on the handmade oak bench he made",
+   "says": "A seat I made with my own hands, by my own fire ring.",
+   "at": "-33,-13",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 40.5,
+   "title": "Sitting on the handmade oak bench he made",
+   "says": "I made this handmade oak bench myself, and it holds me. That's the best test there is.",
+   "at": "-33,-13",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:storeThingsInMade": {
+  "build": {
+   "r": "true",
+   "s": 20.7,
+   "title": "Filling the dovetailed walnut box he made",
+   "says": "My dovetailed walnut box holds spool of pla filament, spool of brass edm wire, spool of 316l stainless welding wire, jar of sac305 solder pa",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 20.7,
+   "title": "Filling the dovetailed walnut box he made",
+   "says": "My dovetailed walnut box holds spool of pla filament, spool of brass edm wire, spool of 316l stainless welding wire, jar of sac305 solder pa",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:cookFoodOrder": {
+  "build": {
+   "r": "no order",
+   "s": 0,
+   "title": "Filling the dovetailed walnut box he made",
+   "says": "My dovetailed walnut box holds spool of pla filament, spool of brass edm wire, spool of 316l stainless welding wire, jar of sac305 solder pa",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "no order",
+   "s": 0,
+   "title": "Filling the dovetailed walnut box he made",
+   "says": "My dovetailed walnut box holds spool of pla filament, spool of brass edm wire, spool of 316l stainless welding wire, jar of sac305 solder pa",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:runWeldJob": {
+  "build": {
+   "r": "PAGE page.evaluate: Target page, context or browser has been closed",
+   "s": 0,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 430.4,
+   "title": "Placed a steel star",
+   "says": "There. \"a steel star\" is standing at his Museum now.",
+   "at": "-23,-8",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:makerCastRun": {
+  "build": {
+   "r": "PAGE page.evaluate: Target page, context or browser has been closed",
+   "s": 0,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Tapping the form to bring the air out · 2 min left",
+   "says": "Tap, tap, tap: the bubbles come up and the face fills in.",
+   "at": "154,-81",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:msla": {
+  "build": {
+   "r": "PAGE page.evaluate: Target page, context or browser has been closed",
+   "s": 0,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 74.7,
+   "title": "Left the MSLA printer running",
+   "says": "The Elegoo Saturn (MSLA/LCD) is running: about 2 h to go. I'll come back for MSLA-printed resin enclosure.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:fdm": {
+  "build": {
+   "r": "running",
+   "s": 55.7,
+   "title": "Left the FDM printer running",
+   "says": "The Prusa FDM printer is running: about 3 h to go. I'll come back for FDM-printed go-kart dash mount.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 35.5,
+   "title": "Left the FDM printer running",
+   "says": "The Prusa FDM printer is running: about 3 h to go. I'll come back for FDM-printed cable clip set.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:sla": {
+  "build": {
+   "r": "running",
+   "s": 57.1,
+   "title": "Left the SLA printer running",
+   "says": "The Formlabs Form 3 (SLA) is running: about 4 h to go. I'll come back for SLA-printed resin jewellery master.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 59.7,
+   "title": "Left the SLA printer running",
+   "says": "The Formlabs Form 3 (SLA) is running: about 4 h to go. I'll come back for SLA-printed resin jewellery master.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:edm": {
+  "build": {
+   "r": "running",
+   "s": 195,
+   "title": "Left the wire EDM running",
+   "says": "The Sodick wire EDM is running: about 1 h 30 min to go. I'll come back for wire-EDM-cut steel gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 171.8,
+   "title": "Left the wire EDM running",
+   "says": "The Sodick wire EDM is running: about 1 h 30 min to go. I'll come back for wire-EDM-cut steel gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:dlp": {
+  "build": {
+   "r": "running",
+   "s": 57.3,
+   "title": "Left the DLP printer running",
+   "says": "The Anycubic DLP printer is running: about 2 h to go. I'll come back for DLP-printed resin micro gear.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 60.4,
+   "title": "Left the DLP printer running",
+   "says": "The Anycubic DLP printer is running: about 2 h to go. I'll come back for DLP-printed resin micro gear.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:ebm": {
+  "build": {
+   "r": "running",
+   "s": 195.5,
+   "title": "Left the EBM printer running",
+   "says": "The Arcam Q10 (EBM) is running: about 15 h to go. I'll come back for EBM-printed titanium implant cup.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 174.5,
+   "title": "Left the EBM printer running",
+   "says": "The Arcam Q10 (EBM) is running: about 15 h to go. I'll come back for EBM-printed titanium lattice bracket.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:lom": {
+  "build": {
+   "r": "running",
+   "s": 48.2,
+   "title": "Left the LOM printer running",
+   "says": "The Mcor LOM printer is running: about 5 h to go. I'll come back for LOM-built paper architectural model.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 35,
+   "title": "Left the LOM printer running",
+   "says": "The Mcor LOM printer is running: about 5 h to go. I'll come back for LOM-built laminated mold pattern.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:mjf": {
+  "build": {
+   "r": "running",
+   "s": 174,
+   "title": "Left the MJF printer running",
+   "says": "The HP Jet Fusion 5200 (MJF) is running: about 11 h to go. I'll come back for MJF-printed nylon go-kart pedal.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 176.1,
+   "title": "Left the MJF printer running",
+   "says": "The HP Jet Fusion 5200 (MJF) is running: about 11 h to go. I'll come back for MJF-printed nylon gear set.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:sls": {
+  "build": {
+   "r": "running",
+   "s": 185.7,
+   "title": "Left the SLS printer running",
+   "says": "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon drone arm.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 181.1,
+   "title": "Left the SLS printer running",
+   "says": "The EOS Formiga P 110 (SLS) is running: about 12 h to go. I'll come back for SLS-printed nylon go-kart duct.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:polyjet": {
+  "build": {
+   "r": "running",
+   "s": 161.3,
+   "title": "Left the PolyJet printer running",
+   "says": "The Stratasys J850 (PolyJet) is running: about 6 h to go. I'll come back for PolyJet-printed multi-colour prototype.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 185.9,
+   "title": "Left the PolyJet printer running",
+   "says": "The Stratasys J850 (PolyJet) is running: about 6 h to go. I'll come back for PolyJet-printed clear enclosure.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:dmls": {
+  "build": {
+   "r": "running",
+   "s": 169.8,
+   "title": "Left the DMLS printer running",
+   "says": "The EOS M 290 (DMLS/SLM) is running: about 16 h to go. I'll come back for DMLS-printed stainless rocket nozzle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 166.2,
+   "title": "Left the DMLS printer running",
+   "says": "The EOS M 290 (DMLS/SLM) is running: about 16 h to go. I'll come back for DMLS-printed stainless rocket nozzle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:pcbmill": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The LPKF ProtoMat PCB mill isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Machining a bronze ship propeller",
+   "says": "The LPKF ProtoMat PCB mill isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:laser": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The Trotec laser cutter / marker isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Machining a bronze ship propeller",
+   "says": "The Trotec laser cutter / marker isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:pcbline": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The Reflow oven isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The Reflow oven isn't in its place on floor 2 yet. That job waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:binder": {
+  "build": {
+   "r": "running",
+   "s": 175.8,
+   "title": "Left the binder jet printer running",
+   "says": "The ExOne InnoventX (binder jetting) is running: about 4 h to go. I'll come back for binder-jetted stainless gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 170.6,
+   "title": "Left the binder jet printer running",
+   "says": "The ExOne InnoventX (binder jetting) is running: about 4 h to go. I'll come back for binder-jetted stainless gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:ded": {
+  "build": {
+   "r": "running",
+   "s": 52.5,
+   "title": "Left the DED cell running",
+   "says": "The DED robot cell is running: about 3 h to go. I'll come back for DED-built stainless turbine blade.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 47.3,
+   "title": "Left the DED cell running",
+   "says": "The DED robot cell is running: about 3 h to go. I'll come back for DED-built stainless flange.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:plasma": {
+  "build": {
+   "r": "true",
+   "s": 294.6,
+   "title": "Stored plasma-cut steel go-kart frame gusset in BAY A-29",
+   "says": "All put away: A plasma-cut steel go-kart frame gusset. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 294.1,
+   "title": "Stored plasma-cut steel bracket in BAY A-29",
+   "says": "All put away: A plasma-cut steel bracket. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:migtig": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Stored plasma-cut steel go-kart frame gusset in BAY A-29",
+   "says": "For the MIG/TIG welder I still need sheet of 10-gauge steel plate. It is already on my list or on the way.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Stored plasma-cut steel bracket in BAY A-29",
+   "says": "For the MIG/TIG welder I still need sheet of 10-gauge steel plate. It is already on my list or on the way.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:shopsaber": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the freight lift to floor 1",
+   "says": "The ShopSaber IS 510 runs by itself now: about 30 min. I'll come back for it.",
+   "at": "29,-70",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the freight lift to floor 1",
+   "says": "The ShopSaber IS 510 runs by itself now: about 30 min. I'll come back for it.",
+   "at": "29,-70",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:avid4896": {
+  "build": {
+   "r": "running",
+   "s": 885.7,
+   "title": "Left the Avid PRO4896 running",
+   "says": "The Avid CNC PRO4896 is running: about 30 min to go. I'll come back for Avid-routed plywood sign.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the freight lift to floor 1",
+   "says": "The Avid CNC PRO4896 runs by itself now: about 30 min. I'll come back for it.",
+   "at": "41,-40",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:avid60120": {
+  "build": {
+   "r": "not-ready",
+   "s": 0,
+   "title": "Left the Avid PRO4896 running",
+   "says": "For the Avid CNC PRO60120 I still need 4x8 sheet of baltic birch plywood. It is already on my list or on the way.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the freight lift to floor 1",
+   "says": "The Avid CNC PRO60120 runs by itself now: about 30 min. I'll come back for it.",
+   "at": "29,-70",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:glassstudio": {
+  "build": {
+   "r": "running",
+   "s": 726.9,
+   "title": "Left the annealer running",
+   "says": "The Annealer (lehr) is running: about 12 h to go. I'll come back for hand-blown glass ornament.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 707.5,
+   "title": "Left the annealer running",
+   "says": "The Annealer (lehr) is running: about 12 h to go. I'll come back for hand-blown glass cup.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:tires mixer": {
+  "build": {
+   "r": "false",
+   "s": 275.8,
+   "title": "Driving the concrete mixer truck to the garage hall",
+   "says": "I couldn't get into the Workshop just now. I'll try the Garage lift bay later.",
+   "at": "88,-149",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 29 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:altmill": {
+  "build": {
+   "r": "waiting",
+   "s": 225.5,
+   "title": "Forklift: out of the rear door, across the road, in at the south door and into t",
+   "says": "The MDF sheet stock for the AltMill has to go up by the forklift first; it waits in the hangar until it can. I'll start the job when it is u",
+   "at": "36,-10",
+   "free": true,
+   "errs": [
+    "said: workshop stop Error: the forklift found no way on\n    at l (http://127.0.0.1:43621/js/kelo.05e4d85d0a.js:1551:67878)\n    at async forkliftRunPlan (http://127.0."
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 829.6,
+   "title": "Left the AltMill running",
+   "says": "The Sienci AltMill 4x8 is running: about 30 min to go. I'll come back for AltMill-routed MDF speaker baffle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:laguna": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "[Step 1/2] Left the Laguna SmartShop running",
+   "says": "The Laguna SmartShop runs by itself now: about 30 min. I'll come back for it.",
+   "at": "33,-68",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "[Step 1/2] Left the Laguna SmartShop running",
+   "says": "The Laguna SmartShop runs by itself now: about 30 min. I'll come back for it.",
+   "at": "35,-67",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:woodshop": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Sanding the edges",
+   "says": "Snug, no gaps. No glue yet.",
+   "at": "36,-38",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Paring the joint with a chisel",
+   "says": "Snug, no gaps. No glue yet.",
+   "at": "35,-38",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:haasvs1": {
+  "build": {
+   "r": "running",
+   "s": 173.1,
+   "title": "Left the Haas VS-1 running",
+   "says": "The Haas VS-1 is running: about 10 min to go. I'll come back for Haas-machined steel go-kart spindle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 172.4,
+   "title": "Left the Haas VS-1 running",
+   "says": "The Haas VS-1 is running: about 10 min to go. I'll come back for Haas-machined steel go-kart spindle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:tires excavator": {
+  "build": {
+   "r": "true",
+   "s": 726.5,
+   "title": "Finished a track service on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 0% now.",
+   "at": "84,-106",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 673.3,
+   "title": "Finished a track service on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 2% now.",
+   "at": "83,-148",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:haasvs3": {
+  "build": {
+   "r": "running",
+   "s": 178.8,
+   "title": "Left the Haas VS-3 running",
+   "says": "The Haas VS-3 is running: about 10 min to go. I'll come back for Haas-machined aluminium drone frame plate.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 178.7,
+   "title": "Left the Haas VS-3 running",
+   "says": "The Haas VS-3 is running: about 10 min to go. I'll come back for Haas-machined aluminium mold plate.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "machine:taurus": {
+  "build": {
+   "r": "false",
+   "s": 31.8,
+   "title": "Machining a bronze ship propeller",
+   "says": "The casting isn't on its skid at P/D A1, so there's nothing for the jib to lift.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 31.8,
+   "title": "Machining a bronze ship propeller",
+   "says": "The casting isn't on its skid at P/D A1, so there's nothing for the jib to lift.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:hydraulics excavator": {
+  "build": {
+   "r": "false",
+   "s": 131.3,
+   "title": "Driving the kx308 excavator home",
+   "says": "I couldn't get into the Workshop just now. I'll try the Garage lift bay later.",
+   "at": "84,-106",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Running every cylinder end to end",
+   "says": "Up, down, out, in, to push the last of the air back to the tank. Smooth, no judder.",
+   "at": "86,-126",
+   "free": false,
+   "alone": false
+  }
+ },
+ "machine:woodturning": {
+  "build": {
+   "r": "true",
+   "s": 385.9,
+   "title": "Stored turned cherry bowl in BAY A-29",
+   "says": "All put away: A turned cherry bowl. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 382.2,
+   "title": "Stored turned cherry bowl in BAY A-29",
+   "says": "All put away: A turned cherry bowl. The shelves are filling up.",
+   "at": "8,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:oil pickup": {
+  "build": {
+   "r": "false",
+   "s": 96.4,
+   "title": "Driving the pickup truck to the garage hall",
+   "says": "I couldn't get into the Workshop just now. I'll try the Garage lift bay later.",
+   "at": "82,-116",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 837.4,
+   "title": "Finished an oil change with new oil and air filters on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "99,-105",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:oil excavator": {
+  "build": {
+   "r": "true",
+   "s": 863.8,
+   "title": "Finished an oil change with new oil and air filters on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 4% now.",
+   "at": "80,-161",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 845.2,
+   "title": "Finished an oil change with new oil and air filters on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 3% now.",
+   "at": "83,-148",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:oil truck": {
+  "build": {
+   "r": "false",
+   "s": 103.1,
+   "title": "Driving the dump truck to the garage hall",
+   "says": "I couldn't get into the Workshop just now. I'll try the Garage lift bay later.",
+   "at": "94,-106",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Driving the dump truck home",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "84,-150",
+   "free": false,
+   "alone": false
+  }
+ },
+ "trip:canoe": {
+  "build": {
+   "r": "true",
+   "s": 109.7,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 113.3,
+   "title": "Back from the lake",
+   "says": "The island looks so small from out here.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:kayak": {
+  "build": {
+   "r": "true",
+   "s": 62.2,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 100.4,
+   "title": "Back from the lake",
+   "says": "I can see Ogopogo's ripples!",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:dump truck": {
+  "build": {
+   "r": "turned-back",
+   "s": 41.8,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "76,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 37.8,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "79,-159",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:body pickup": {
+  "build": {
+   "r": "true",
+   "s": 560.7,
+   "title": "Finished a weld repair on the frame on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-104",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 545.4,
+   "title": "Finished a weld repair on the frame on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "99,-105",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:scooter": {
+  "build": {
+   "r": "true",
+   "s": 55.6,
+   "title": "Bringing the stand-up electric scooter home",
+   "says": "Made it, all on the right ground for the stand-up electric scooter.",
+   "at": "23,4",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 55.6,
+   "title": "Bringing the stand-up electric scooter home",
+   "says": "Made it, all on the right ground for the stand-up electric scooter.",
+   "at": "23,4",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:bike": {
+  "build": {
+   "r": "true",
+   "s": 159.5,
+   "title": "Bringing the mountain bike home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "25,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 157.2,
+   "title": "Bringing the mountain bike home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "25,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:pickup": {
+  "build": {
+   "r": "turned-back",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "I can't get over to the pickup truck from here, so the trip waits.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 172.5,
+   "title": "Bringing the pickup truck home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "25,-7",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:excavator": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "There is no road up the mountain for the KX308 excavator, and it is much too far to crawl.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the pickup truck home",
+   "says": "There is no road up the mountain for the KX308 excavator, and it is much too far to crawl.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:helicopter": {
+  "build": {
+   "r": "true",
+   "s": 182.8,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "196,-191",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 181.7,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "196,-191",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:rowboat": {
+  "build": {
+   "r": "true",
+   "s": 74.5,
+   "title": "Back from the lake",
+   "says": "I can see Ogopogo's ripples!",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 110.7,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:tires pickup": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 22 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 21 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "alone": false
+  }
+ },
+ "trip:airplane": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Flying the helicopter home",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:brakes pickup": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 1 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "100,-119",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 1 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "100,-119",
+   "free": false,
+   "alone": false
+  }
+ },
+ "drive:dump truck": {
+  "build": {
+   "r": "there",
+   "s": 78.4,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "101,-24",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 76.5,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "101,-25",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:motor grader with a 14 f": {
+  "build": {
+   "r": "there",
+   "s": 102.5,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "99,-26",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 80.9,
+   "title": "A drive",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "87,-25",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:pickup truck": {
+  "build": {
+   "r": "there",
+   "s": 58.7,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "105,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 36.4,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "101,-25",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:tires truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 25 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 25 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "alone": false
+  }
+ },
+ "garage:brakes truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 4 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "83,-125",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 5 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "84,-124",
+   "free": false,
+   "alone": false
+  }
+ },
+ "drive:KX308 excavator": {
+  "build": {
+   "r": "false",
+   "s": 588.3,
+   "title": "Taking the low-loader back to its place",
+   "says": "I can't go on here: the kx308 excavator is in the way.",
+   "at": "90,-10",
+   "free": true,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 50.4,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:concrete mixer truck": {
+  "build": {
+   "r": "false",
+   "s": 116,
+   "title": "A drive",
+   "says": "I can't go on here: the kx308 excavator is in the way.",
+   "at": "111,-7",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 117.4,
+   "title": "A drive",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "108,-19",
+   "free": true,
+   "alone": false
+  }
+ },
+ "mega:lighthouse": {
+  "build": {
+   "r": "interrupted",
+   "s": 33.4,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the rock plinth and tower takes is gone (1,530 bags of concrete mix (80 lb), 1,750 concrete blocks), so it isn't built.",
+   "at": "-50,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "interrupted",
+   "s": 33.4,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the rock plinth and tower takes is gone (1,530 bags of concrete mix (80 lb), 1,750 concrete blocks), so it isn't built.",
+   "at": "-50,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "mega:observatory": {
+  "build": {
+   "r": "interrupted",
+   "s": 7.8,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the concrete plinth takes is gone (460 bags of concrete mix (80 lb), 37 lengths of rebar (6 m)), so it isn't built.",
+   "at": "-28,-26",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "interrupted",
+   "s": 7.8,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the concrete plinth takes is gone (460 bags of concrete mix (80 lb), 37 lengths of rebar (6 m)), so it isn't built.",
+   "at": "-28,-26",
+   "free": true,
+   "alone": false
+  }
+ },
+ "mega:ferry_pier": {
+  "build": {
+   "r": "interrupted",
+   "s": 5.6,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the first bent takes is gone (2 pressure-treated pilings, bag of galvanized carriage bolts), so it isn't built.",
+   "at": "10,8",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "interrupted",
+   "s": 28,
+   "title": "Planning the first bent of the Okanagan Ferry Pier",
+   "says": "Some of what the first bent takes is gone (2 pressure-treated pilings, bag of galvanized carriage bolts), so it isn't built.",
+   "at": "10,8",
+   "free": true,
+   "alone": false
+  }
+ },
+ "mega:foothill_bridge": {
+  "build": {
+   "r": "interrupted",
+   "s": 26.1,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the east tower takes is gone (2 steel columns and a steel stair, bag of structural bolts), so it isn't built.",
+   "at": "-134,-112",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "interrupted",
+   "s": 26.1,
+   "title": "Planning the first bent of the Okanagan Ferry Pier",
+   "says": "Some of what the east tower takes is gone (2 steel columns and a steel stair, bag of structural bolts), so it isn't built.",
+   "at": "-134,-112",
+   "free": true,
+   "alone": false
+  }
+ },
+ "mega:boathouse_restore": {
+  "build": {
+   "r": "interrupted",
+   "s": 9.8,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Some of what the piles takes is gone (8 pressure-treated pilings, bag of galvanized carriage bolts), so it isn't built.",
+   "at": "-61,-2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "interrupted",
+   "s": 9.8,
+   "title": "Planning the first bent of the Okanagan Ferry Pier",
+   "says": "Some of what the piles takes is gone (8 pressure-treated pilings, bag of galvanized carriage bolts), so it isn't built.",
+   "at": "-61,-2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:battery pickup": {
+  "build": {
+   "r": "true",
+   "s": 452.4,
+   "title": "Finished a new battery on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-104",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 437.1,
+   "title": "Finished a new battery on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-105",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:picnic": {
+  "build": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Planning a picnic table",
+   "says": "To build it I need a box of wood screws, a hand saw, a cordless drill. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15.9,
+   "title": "Planning a picnic table",
+   "says": "To build it I need a box of wood screws, a hand saw, a cordless drill. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:bench": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a garden bench",
+   "says": "To build it I need a box of wood screws, a tin of wood stain, a hand saw, a cordless drill. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.6,
+   "title": "Planning a garden bench",
+   "says": "To build it I need a box of wood screws, a tin of wood stain, a hand saw, a cordless drill. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:raisedbed": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a raised garden bed",
+   "says": "To build it I need bags of garden soil, a hand saw. I've written letters asking for them. I couldn't ask for a box of nails, a claw hammer y",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Planning a raised garden bed",
+   "says": "To build it I need bags of garden soil, a box of nails, a claw hammer, a hand saw. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:feeder": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a bird feeder",
+   "says": "To build it I need a hand saw, a cordless drill. I've written letters asking for them. I couldn't ask for a bag of birdseed yet: too many of",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a bird feeder",
+   "says": "To build it I need a bag of birdseed, a hand saw. I've written letters asking for them. I couldn't ask for a cordless drill yet: too many of",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:windchime": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a wind chime",
+   "says": "To build it I need a hand saw. I've written letters asking for them. I couldn't ask for copper pipes, a spool of fishing line yet: too many ",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a wind chime",
+   "says": "To build it I need a hand saw. I've written letters asking for them. I couldn't ask for copper pipes, a spool of fishing line yet: too many ",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:doghouse": {
+  "build": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Planning a doghouse",
+   "says": "To build it I need a bundle of asphalt roof shingles, a box of nails, a claw hammer, a hand saw. I've written letters asking for them.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a doghouse",
+   "says": "To build it I need a box of nails, a claw hammer, a hand saw. I've written letters asking for them. I couldn't ask for a bundle of asphalt r",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:kayakrack": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a kayak rack",
+   "says": "To build it I need a bag of carriage bolts, a hand saw. I've written letters asking for them. I couldn't ask for a length of foam pipe insul",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a kayak rack",
+   "says": "To build it I need a hand saw. I've written letters asking for them. I couldn't ask for a bag of carriage bolts, a length of foam pipe insul",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "project:treehouse": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "Planning a treehouse platform",
+   "says": "To build it I need a hand saw, a claw hammer. I've written letters asking for them. I couldn't ask for cedar decking boards, a box of struct",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.4,
+   "title": "Planning a treehouse platform",
+   "says": "To build it I need cedar decking boards, a box of structural lag screws, a coil of rope, a hand saw, a cordless drill. I've written letters ",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "shape:chop a tree": {
+  "build": {
+   "r": "true",
+   "s": 322.7,
+   "title": "Chopped down a tree",
+   "says": "Down it came: 1 load of firewood, and the stump can stay as a seat.",
+   "at": "8,-10",
+   "free": true,
+   "errs": [
+    "said: fetchFromStorehouse: called during another indoor trip; fetch it before the trip An axe"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 322.7,
+   "title": "Chopped down a tree",
+   "says": "Down it came: 1 load of firewood, and the stump can stay as a seat.",
+   "at": "8,-10",
+   "free": true,
+   "errs": [
+    "said: fetchFromStorehouse: called during another indoor trip; fetch it before the trip An axe"
+   ],
+   "alone": false
+  }
+ },
+ "drive:tracked asphalt paver wi": {
+  "build": {
+   "r": "false",
+   "s": 328.8,
+   "title": "Loading the tracked asphalt paver with a heated screed on the low-loader",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "-78,-157",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 118.9,
+   "title": "Bringing the tracked asphalt paver with a heated screed out to where the low-loa",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "-11,-156",
+   "free": true,
+   "alone": false
+  }
+ },
+ "shape:plant seeds": {
+  "build": {
+   "r": "true",
+   "s": 159.8,
+   "title": "Planted flowers",
+   "says": "Flowers, right here. They should be up in no time.",
+   "at": "-49,0",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 159.8,
+   "title": "Planted flowers",
+   "says": "Flowers, right here. They should be up in no time.",
+   "at": "-49,0",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:heavy wrecker tow truck": {
+  "build": {
+   "r": "there",
+   "s": 76.1,
+   "title": "A drive",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "105,-14",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 104.3,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "103,-25",
+   "free": true,
+   "alone": false
+  }
+ },
+ "shape:gravel road": {
+  "build": {
+   "r": "needs-materials",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "To build a road I need a load of gravel. I asked for it.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "needs-materials",
+   "s": 0,
+   "title": "Planted flowers",
+   "says": "To build a road I need a load of gravel. I asked for it.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "own:tendShop": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "To build a road I need a load of gravel. I asked for it.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Planted flowers",
+   "says": "To build a road I need a load of gravel. I asked for it.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:bulldozer": {
+  "build": {
+   "r": "there",
+   "s": 593.7,
+   "title": "Taking the low-loader back to its place",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "145,4",
+   "free": true,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 104.1,
+   "title": "Bringing the bulldozer out to where the low-loader can load it",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "17,-158",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:mountain bike": {
+  "build": {
+   "r": "there",
+   "s": 57.7,
+   "title": "Discovered something under the ground",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "109,-18",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 56.5,
+   "title": "Discovered something under the ground",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "105,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:Stand-up electric scoote": {
+  "build": {
+   "r": "there",
+   "s": 59.4,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "106,-18",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 58.7,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "102,-15",
+   "free": true,
+   "alone": false
+  }
+ },
+ "drive:low-loader: a heavy-haul": {
+  "build": {
+   "r": "false",
+   "s": 52.9,
+   "title": "A drive",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "99,1",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 80.4,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "1,-166",
+   "free": true,
+   "alone": false
+  }
+ },
+ "own:printOnMyOwn": {
+  "build": {
+   "r": "running",
+   "s": 131.4,
+   "title": "Slicing the file, levelling the bed, watching the first layer go down",
+   "says": "My very first print. I've read how it works... let's see if I understood. It's about 1 h 10 min of printing (35 real minutes). I'll leave it",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 131.3,
+   "title": "Slicing the file, levelling the bed, watching the first layer go down",
+   "says": "My very first print. I've read how it works... let's see if I understood. It's about 1 h 10 min of printing (35 real minutes). I'll leave it",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "garage:engine pickup": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "Chain on both heads, hook in the middle.",
+   "at": "100,-125",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "Chain on both heads, hook in the middle.",
+   "at": "100,-125",
+   "free": false,
+   "alone": false
+  }
+ },
+ "walk:weld": {
+  "build": {
+   "r": "true",
+   "s": 14.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "51,-23",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 17.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "51,-23",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:garden": {
+  "build": {
+   "r": "true",
+   "s": 14,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 14.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-9,5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "skins: all put on, one after the other": {
+  "build": {
+   "r": "worn",
+   "s": 120,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "worn",
+   "s": 120,
+   "title": "Plugging the e-scooter in",
+   "says": "I wonder what's over by West Island Meadow… Let's go see!",
+   "at": "20,4",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:storehouse": {
+  "build": {
+   "r": "true",
+   "s": 2.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "8,-10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 7.3,
+   "title": "Plugging the e-scooter in",
+   "says": "I wonder what's over by West Island Meadow… Let's go see!",
+   "at": "8,-10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:cafe": {
+  "build": {
+   "r": "true",
+   "s": 13.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-22,1",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15.2,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-22,1",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:post_office": {
+  "build": {
+   "r": "true",
+   "s": 13.6,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "8,1",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 14,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "8,1",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:cyber": {
+  "build": {
+   "r": "true",
+   "s": 24.4,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 24,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:shoreline": {
+  "build": {
+   "r": "true",
+   "s": 9.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 9.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:bed": {
+  "build": {
+   "r": "true",
+   "s": 15.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-10,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-10,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:couch": {
+  "build": {
+   "r": "true",
+   "s": 2.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-8,-13",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 2.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-8,-13",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:meadow": {
+  "build": {
+   "r": "true",
+   "s": 4.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-28,-5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 7.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-28,-4",
+   "free": true,
+   "alone": false
+  }
+ },
+ "quarry:from the start": {
+  "build": {
+   "r": "step 0 to 3, \"machine out of reach\"",
+   "s": 305.4,
+   "title": "Surveying the quarry benches",
+   "says": "There's no open ground near the kx308 excavator for the low-loader to pull up straight and load it. It stays where it is.",
+   "at": "-232,-238",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "step 0 to 3, \"machine out of reach\"",
+   "s": 395.8,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:mountain_peak": {
+  "build": {
+   "r": "true",
+   "s": 49.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-240,-345",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 49.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-240,-345",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:workshop": {
+  "build": {
+   "r": "true",
+   "s": 11.3,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 53,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:aggregate_plant": {
+  "build": {
+   "r": "true",
+   "s": 15,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "144,-14",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 15,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "144,-14",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:disposal_pit": {
+  "build": {
+   "r": "true",
+   "s": 65.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "3,-35",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 6,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "0,-32",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:museum": {
+  "build": {
+   "r": "true",
+   "s": 8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-23,-8",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 7.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-23,-8",
+   "free": true,
+   "alone": false
+  }
+ },
+ "walk:east_cliff": {
+  "build": {
+   "r": "true",
+   "s": 58.8,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-136,-304",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 58.5,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-136,-304",
+   "free": true,
+   "alone": false
+  }
+ },
+ "own:workshopOnMyOwn": {
+  "build": {
+   "r": "running",
+   "s": 887.9,
+   "title": "Left the Avid PRO4896 running",
+   "says": "The Avid CNC PRO4896 is running: about 30 min to go. I'll come back for Avid-routed plywood sign.",
+   "at": "42,-32",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "running",
+   "s": 33.3,
+   "title": "Left the LOM printer running",
+   "says": "The Mcor LOM printer is running: about 5 h to go. I'll come back for LOM-built paper architectural model.",
+   "at": "54,2",
+   "free": true,
+   "alone": false
+  }
+ },
+ "own:keloExploreToDiscover": {
+  "build": {
+   "r": "true",
+   "s": 0,
+   "title": "Walking to West Wildflower Meadow",
+   "says": "I wonder what's over by West Island Meadow… Let's go see!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 0,
+   "title": "Walking to West Wildflower Meadow",
+   "says": "I wonder what's over by West Island Meadow… Let's go see!",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:from the start": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past",
+   "at": "637,-49",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past",
+   "at": "344,-26",
+   "free": false,
+   "alone": false
+  }
+ },
+ "road:new": {
+  "build": {
+   "r": "step 1 to 2, \"waiting\" for survey kit (on my parts list)",
+   "s": 2.7,
+   "title": "Build a 22 m paved road: parts list sent",
+   "says": "I wrote out everything the job takes and sent it: 12 lines. I'll start each step when its machines and materials are here.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "step 1 to 2, \"waiting\" for survey kit (on my parts list)",
+   "s": 2.7,
+   "title": "Build a 22 m paved road: parts list sent",
+   "says": "I wrote out everything the job takes and sent it: 12 lines. I'll start each step when its machines and materials are here.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:farmHaulSupplies": {
+  "build": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:FeedHens": {
+  "build": {
+   "r": "true",
+   "s": 109.2,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-168",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 109.2,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-168",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:CollectEggs": {
+  "build": {
+   "r": "true",
+   "s": 299.6,
+   "title": "Packing eggs",
+   "says": "Washed, candled, sized: 5 dozen into cartons and into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 299.6,
+   "title": "Packing eggs",
+   "says": "Washed, candled, sized: 5 dozen into cartons and into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:BottleMilk": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Bottling milk",
+   "says": "300 L in the bulk tank at 3 °C. 300 L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.",
+   "at": "424,-88",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Bottling milk",
+   "says": "300 L in the bulk tank at 3 °C. 300 L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.",
+   "at": "424,-88",
+   "free": false,
+   "alone": false
+  }
+ },
+ "farm2:FeedCattle": {
+  "build": {
+   "r": "true",
+   "s": 491.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 502.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:HealthCheck": {
+  "build": {
+   "r": "true",
+   "s": 134.5,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 3.3 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 135.3,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 3.3 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchJob": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Found a Workshop",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Found a Workshop",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:SellSurplus": {
+  "build": {
+   "r": "true",
+   "s": 354.4,
+   "title": "Seeing the hauler out",
+   "says": "Daisy walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 360.2,
+   "title": "Seeing the hauler out",
+   "says": "Daisy walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchMachine": {
+  "build": {
+   "r": "true",
+   "s": 164.9,
+   "title": "Learned how the Trotec laser cutter / marker works",
+   "says": "A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is i",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 164.9,
+   "title": "Learned how the Trotec laser cutter / marker works",
+   "says": "A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is i",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:noticeNewPlaces": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Learned how the Trotec laser cutter / marker works",
+   "says": "A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is i",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Learned how the Trotec laser cutter / marker works",
+   "says": "A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is i",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:warmUpByFire": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:FeedReview": {
+  "build": {
+   "r": "true",
+   "s": 111,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 16.2 t of hay and 2.2 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "369,-140",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 110.3,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 16.2 t of hay and 2.2 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "369,-140",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:stargaze": {
+  "build": {
+   "r": "true",
+   "s": 26.7,
+   "title": "Stargazing through the telescope",
+   "says": "I can see Cygnus (the Northern Cross). Cygnus is a swan flying down the Milky Way. Its brightest star, Deneb, is one of the most distant sta",
+   "at": "-29,-5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 26.7,
+   "title": "Stargazing through the telescope",
+   "says": "I can see Cygnus (the Northern Cross). Cygnus is a swan flying down the Milky Way. Its brightest star, Deneb, is one of the most distant sta",
+   "at": "-29,-5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:MoveHerd out": {
+  "build": {
+   "r": "true",
+   "s": 199.3,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 214,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:from the start": {
+  "build": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:goSwimming": {
+  "build": {
+   "r": "true",
+   "s": 166.6,
+   "title": "Swimming in the lake",
+   "says": "Now for real: out into the deep part!",
+   "at": "-2,10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 166.6,
+   "title": "Swimming in the lake",
+   "says": "Now for real: out into the deep part!",
+   "at": "-2,10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:goToSleep": {
+  "build": {
+   "r": "true",
+   "s": 159.5,
+   "title": "Woke up rested",
+   "says": "I feel brand new.",
+   "at": "-10,-16",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 159.5,
+   "title": "Woke up rested",
+   "says": "I feel brand new.",
+   "at": "-10,-16",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:sitByCampfire": {
+  "build": {
+   "r": "true",
+   "s": 6.8,
+   "title": "Laying logs for tonight's fire",
+   "says": "It's too bright for a fire now. The logs are ready for tonight.",
+   "at": "-34,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 6.8,
+   "title": "Laying logs for tonight's fire",
+   "says": "It's too bright for a fire now. The logs are ready for tonight.",
+   "at": "-34,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:summerCampfireStory": {
+  "build": {
+   "r": "true",
+   "s": 10.3,
+   "title": "Telling stories by the campfire",
+   "says": "Warm summer dusk by the fire—let me tell a story about the valley.",
+   "at": "-31,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 10.3,
+   "title": "Telling stories by the campfire",
+   "says": "Warm summer dusk by the fire—let me tell a story about the valley.",
+   "at": "-31,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:learnConstellation": {
+  "build": {
+   "r": "true",
+   "s": 23.3,
+   "title": "Found Ursa Major",
+   "says": "There! That's Ursa Major, the Big Dipper. The two stars at the end of the Big Dipper's bowl point straight to Polaris, the North Star.",
+   "at": "-31,-5",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 23.3,
+   "title": "Found Ursa Major",
+   "says": "There! That's Ursa Major, the Big Dipper. The two stars at the end of the Big Dipper's bowl point straight to Polaris, the North Star.",
+   "at": "-31,-5",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:walkOnIce": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchSnowTravel": {
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Found a Workshop",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "after": "never free again",
+   "free": false,
+   "alone": false
+  },
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Found a Workshop",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "4,-9",
+   "after": "never free again",
+   "free": false,
+   "alone": false
+  }
+ },
+ "do:clearTheSnow": {
+  "build": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 87.4,
+   "title": "Cleared the snow",
+   "says": "My front path is clear.",
+   "at": "-7,-11",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"ok\":true,\"reason\":\"\"}",
+   "s": 89.4,
+   "title": "Cleared the snow",
+   "says": "My front path is clear.",
+   "at": "-7,-11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "trip:snowmobile": {
+  "build": {
+   "r": "true",
+   "s": 127.8,
+   "title": "Bringing the snowmobile home",
+   "says": "Woohoo! This is what it was made for.",
+   "at": "31,-3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 127.7,
+   "title": "Bringing the snowmobile home",
+   "says": "Woohoo! This is what it was made for.",
+   "at": "31,-3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "own:getStuckInSnow": {
+  "build": {
+   "r": "undefined",
+   "s": 3.5,
+   "title": "Bringing the snowmobile home",
+   "says": "Woohoo! This is what it was made for.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "undefined",
+   "s": 3.5,
+   "title": "Bringing the snowmobile home",
+   "says": "Woohoo! This is what it was made for.",
+   "at": "4,-9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:buildSnowmanActivity": {
+  "build": {
+   "r": "true",
+   "s": 31.3,
+   "title": "Building a snowman",
+   "says": "The snow is packing together nicely—time to build a snowman!",
+   "at": "-15,-10",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 30.8,
+   "title": "Building a snowman",
+   "says": "The snow is packing together nicely—time to build a snowman!",
+   "at": "-15,-10",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:firstLookAtIce": {
+  "build": {
+   "r": "true",
+   "s": 9.5,
+   "title": "Looking at the frozen lake",
+   "says": "Last time the water closed right over my head. I'm not stepping out there until I know it holds.",
+   "at": "-1,9",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 9.5,
+   "title": "Looking at the frozen lake",
+   "says": "Last time the water closed right over my head. I'm not stepping out there until I know it holds.",
+   "at": "-1,9",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:researchIce": {
+  "build": {
+   "r": "true",
+   "s": 18.6,
+   "title": "Learned how to test lake ice",
+   "says": "About 10 centimetres of clear ice holds a person. With a hand auger I can drill a test hole and measure it.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 18.6,
+   "title": "Learned how to test lake ice",
+   "says": "About 10 centimetres of clear ice holds a person. With a hand auger I can drill a test hole and measure it.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:testTheIce": {
+  "build": {
+   "r": "false",
+   "s": 0,
+   "title": "Learned how to test lake ice",
+   "says": "I need an ice auger to drill a test hole. Until then I stay on the shore.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Learned how to test lake ice",
+   "says": "I need an ice auger to drill a test hole. Until then I stay on the shore.",
+   "at": "-5,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "do:flyBalloon": {
+  "build": {
+   "r": "true",
+   "s": 84.7,
+   "title": "Crashed the hot air balloon",
+   "says": "Ow. The hot air balloon is in pieces: the envelope is torn, the burner frame is bent and the basket cracked. A balloon can't fight the wind.",
+   "at": "76,-40",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 84.5,
+   "title": "Crashed the hot air balloon",
+   "says": "Ow. The hot air balloon is in pieces: the envelope is torn, the burner frame is bent and the basket cracked. A balloon can't fight the wind.",
+   "at": "76,-39",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field plough": {
+  "build": {
+   "r": "true",
+   "s": 672.2,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Six bottoms turning the sod over, every furrow laid against the last.",
+   "at": "348,-93",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 655,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Six bottoms turning the sod over, every furrow laid against the last.",
+   "at": "348,-93",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field mow": {
+  "build": {
+   "r": "true",
+   "s": 431.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the south field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 429.3,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the south field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field till": {
+  "build": {
+   "r": "true",
+   "s": 639.2,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the south field turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "339,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 626.1,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the south field turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field ted": {
+  "build": {
+   "r": "true",
+   "s": 432,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 426.8,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field disc": {
+  "build": {
+   "r": "true",
+   "s": 500.9,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Two gangs of discs breaking the furrows down into a seedbed.",
+   "at": "348,-93",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 499.9,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Two gangs of discs breaking the furrows down into a seedbed.",
+   "at": "348,-93",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field plant": {
+  "build": {
+   "r": "true",
+   "s": 573.2,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) going in, two rows to a bed, drip tape laid with it.",
+   "at": "339,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 565.1,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) going in, two rows to a bed, drip tape laid with it.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field rake": {
+  "build": {
+   "r": "true",
+   "s": 447.4,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 442.8,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field fertilize": {
+  "build": {
+   "r": "true",
+   "s": 409.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Urea and MAP spun out 24 m wide: 65 kg of nitrogen a hectare.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 409.1,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Urea and MAP spun out 24 m wide: 65 kg of nitrogen a hectare.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field cultivate": {
+  "build": {
+   "r": "true",
+   "s": 541,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the south field uprooted while they are small.",
+   "at": "339,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 532.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the south field uprooted while they are small.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field seed": {
+  "build": {
+   "r": "true",
+   "s": 433.4,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) at 120 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 429,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) at 120 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field bale": {
+  "build": {
+   "r": "true",
+   "s": 488.6,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Pickup down on the windrow, the chamber filling: net wrap, tailgate up, and out rolls a 4 × 5 ft bale.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 484.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Pickup down on the windrow, the chamber filling: net wrap, tailgate up, and out rolls a 4 × 5 ft bale.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field dig": {
+  "build": {
+   "r": "true",
+   "s": 626.2,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "The digger lifts the spring wheat onto the shaker chain; I pick them into the bins behind.",
+   "at": "339,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 614.2,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "The digger lifts the spring wheat onto the shaker chain; I pick them into the bins behind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field spray": {
+  "build": {
+   "r": "true",
+   "s": 426.8,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 422.8,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field balesq": {
+  "build": {
+   "r": "true",
+   "s": 488,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Small squares, tied with two strings, thrown into the wagon behind.",
+   "at": "332,-91",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 481,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Small squares, tied with two strings, thrown into the wagon behind.",
+   "at": "331,-91",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field orchardspray": {
+  "build": {
+   "r": "true",
+   "s": 524.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "339,-160",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 516.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm:field harvest": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the header off",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "452,-65",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Taking the header off",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "432,-62",
+   "free": false,
+   "alone": false
+  }
+ },
+ "farm2:Prune apple": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pruning the apple trees",
+   "says": "Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.",
+   "at": "336,-206",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pruning the apple trees",
+   "says": "Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.",
+   "at": "336,-206",
+   "free": false,
+   "alone": false
+  }
+ },
+ "farm2:Prune cherry": {
+  "build": {
+   "r": "true",
+   "s": 612.6,
+   "title": "Pruning the cherry trees",
+   "says": "Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.",
+   "at": "374,-251",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 612.5,
+   "title": "Pruning the cherry trees",
+   "says": "Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.",
+   "at": "374,-251",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:SprayOrchard apple": {
+  "main": {
+   "r": "true",
+   "s": 524.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  },
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"a clear approach to the field\",\"retry\":true,\"until\":1797959643833}",
+   "s": 522.6,
+   "title": "Orchard spraying the orchard",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "381,-163",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:SprayOrchard cherry": {
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"a clear approach to the field\",\"retry\":true,\"until\":1797959647266}",
+   "s": 0,
+   "title": "Orchard spraying the orchard",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "381,-163",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 534.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:Pick cherry": {
+  "build": {
+   "r": "true",
+   "s": 435.9,
+   "title": "Into the cooler",
+   "says": "0 kg of cherries sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 435.9,
+   "title": "Into the cooler",
+   "says": "0 kg of cherries sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farm2:Pick apple": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Picking apples",
+   "says": "Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.",
+   "at": "374,-234",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Picking apples",
+   "says": "Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.",
+   "at": "374,-234",
+   "free": false,
+   "alone": false
+  }
+ },
+ "farmbuild:farmhouse": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the farmhouse\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the farmhouse\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:barn": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the big barn\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the big barn\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:shed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the machine shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the machine shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:workshop": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the workshop corner\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the workshop corner\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:bins": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain bins\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain bins\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:dryer": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain dryer and auger\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain dryer and auger\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:fueltank": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the fuel tank\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the fuel tank\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:stand": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the farm stand\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the farm stand\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:packshed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the packing shed and cooler\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the packing shed and cooler\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:hayshed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the hay shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the hay shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:coop": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the chicken coop\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the chicken coop\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:milkhouse": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the milk house and robot milker\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the milk house and robot milker\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:stalls": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the barn stalls and feed alley\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the barn stalls and feed alley\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmbuild:well": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the well and pump house\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the well and pump house\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmland:clear": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Could not get to NetNode",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "333,-22",
+   "free": false,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past",
+   "at": "341,-17",
+   "free": false,
+   "alone": false
+  }
+ },
+ "quarry:shift": {
+  "main": {
+   "r": "machine out of reach",
+   "s": 760,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  },
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Backing the low-loader up to the kx308 excavator",
+   "says": "Reversing slowly, straight back, watching the ramps in the mirrors.",
+   "at": "-72,-128",
+   "free": false,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  }
+ },
+ "la:stroll": {
+  "build": {
+   "r": "done",
+   "s": 23.1,
+   "title": "At Café Solana",
+   "says": "Café Solana!",
+   "at": "12205,156",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:motors": {
+  "build": {
+   "r": "done",
+   "s": 132.6,
+   "title": "In Pacific Motors",
+   "says": "Thank you! Pacific Motors electric bike — it's coming home with me.",
+   "at": "12160,210",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmland:grade": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Grading the farm site",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "636,-115",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Grading the farm site",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "636,-115",
+   "free": false,
+   "alone": false
+  }
+ },
+ "la:shop:sunsetThreads": {
+  "build": {
+   "r": "done",
+   "s": 443.1,
+   "title": "In Sunset Threads",
+   "says": "Thank you! Gold silk neck scarf — it's coming home with me.",
+   "at": "11912,-198",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:motors:lounge": {
+  "build": {
+   "r": "done",
+   "s": 185.6,
+   "title": "At Pacific Motors",
+   "says": "I could get used to this.",
+   "at": "12160,209",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:brightByte": {
+  "build": {
+   "r": "done",
+   "s": 189.6,
+   "title": "In Bright Byte",
+   "says": "Thank you! Noise-cancelling headphones — it's coming home with me.",
+   "at": "12003,-198",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:pacificSurf": {
+  "build": {
+   "r": "done",
+   "s": 250.2,
+   "title": "In Pacific Surf Co.",
+   "says": "Thank you! Pacific Surf Co. T-shirt — it's coming home with me.",
+   "at": "11759,77",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:casaLuz": {
+  "build": {
+   "r": "done",
+   "s": 141.7,
+   "title": "In Casa Luz",
+   "says": "Thank you! Wrought-iron lantern — it's coming home with me.",
+   "at": "12095,-198",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:beachGear": {
+  "build": {
+   "r": "done",
+   "s": 220.5,
+   "title": "In Coastal Beach Gear & Souvenirs",
+   "says": "Thank you! Big beach towel — it's coming home with me.",
+   "at": "11759,122",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:starLane": {
+  "build": {
+   "r": "done",
+   "s": 193.5,
+   "title": "In Star Lane Souvenirs",
+   "says": "Thank you! LA snow globe — it's coming home with me.",
+   "at": "12191,-198",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:shop:bikeRental": {
+  "build": {
+   "r": "done",
+   "s": 110.7,
+   "title": "In Surfside Bike & Skate Rental",
+   "says": "Thank you! Youth bike helmet — it's coming home with me.",
+   "at": "11759,149",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmland:drain": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Digging the drainage ditches",
+   "says": "A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.",
+   "at": "325,-351",
+   "free": false,
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Digging the drainage ditches",
+   "says": "A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.",
+   "at": "325,-351",
+   "free": false,
+   "alone": false
+  }
+ },
+ "la:pier:obs": {
+  "build": {
+   "r": "done",
+   "s": 155,
+   "title": "On the observation deck",
+   "says": "Gulls riding the wind.",
+   "at": "11703,-27",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:foodStalls": {
+  "build": {
+   "r": "done",
+   "s": 317.1,
+   "title": "At the food stalls",
+   "says": "A bite, a look at the sea.",
+   "at": "11764,-56",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:wheel": {
+  "build": {
+   "r": "done",
+   "s": 230.2,
+   "title": "On the Ferris wheel",
+   "says": "That was amazing.",
+   "at": "11634,-19",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:coaster": {
+  "build": {
+   "r": "done",
+   "s": 66.4,
+   "title": "Riding the roller coaster",
+   "says": "Whoa, what a rush!",
+   "at": "11662,-50",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:pierPretzels": {
+  "build": {
+   "r": "done",
+   "s": 97,
+   "title": "At the Pier Pretzel Stand",
+   "says": "Salty.",
+   "at": "11658,3",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:carousel": {
+  "build": {
+   "r": "done",
+   "s": 57.6,
+   "title": "Riding the carousel",
+   "says": "That was lovely.",
+   "at": "11687,11",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:pierLemonade": {
+  "build": {
+   "r": "done",
+   "s": 93.4,
+   "title": "At the Pier Lemonade Stand",
+   "says": "Cold.",
+   "at": "11687,-19",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:pierTackle": {
+  "build": {
+   "r": "done",
+   "s": 156.8,
+   "title": "Browsing Pier Tackle & Bait",
+   "says": "Got a shiny brass pier lure for my collection!",
+   "at": "11676,-22",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:iceCream": {
+  "build": {
+   "r": "done",
+   "s": 100.8,
+   "title": "At Boardwalk Ice Cream",
+   "says": "Before it melts…",
+   "at": "11757,100",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:coast:arcade": {
+  "build": {
+   "r": "done",
+   "s": 334.4,
+   "title": "Playing an arcade game",
+   "says": "High score!",
+   "at": "11777,-67",
+   "free": true,
+   "alone": false
+  }
+ },
+ "farmland:fence": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "To build it I need 1,530 bags of concrete mix (80 lb), 1,750 concrete blocks, a claw hammer. I've written letters asking for them.",
+   "at": "320,-43",
+   "free": false,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Planning the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "To build it I need 1,530 bags of concrete mix (80 lb), 1,750 concrete blocks, a claw hammer. I've written letters asking for them.",
+   "at": "1,6",
+   "free": false,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  }
+ },
+ "la:coast:bikeRental": {
+  "build": {
+   "r": "done",
+   "s": 339.9,
+   "title": "Riding a beach cruiser",
+   "says": "Back in one piece. Thank you!",
+   "at": "11756,138",
+   "free": true,
+   "alone": false
+  }
+ },
+ "la:downtown:penthouse": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Leaving his penthouse",
+   "says": "The ocean on one side, the hills on the other.",
+   "at": "12223,-99",
+   "free": false,
+   "alone": false
+  }
+ }
+}

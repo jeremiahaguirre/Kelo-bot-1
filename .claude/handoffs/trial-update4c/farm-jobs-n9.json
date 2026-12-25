@@ -1,0 +1,633 @@
+{
+ "do:farmHaulSupplies": {
+  "build": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:FeedHens": {
+  "build": {
+   "r": "true",
+   "s": 118.3,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-172",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 109.2,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-168",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:CollectEggs": {
+  "build": {
+   "r": "true",
+   "s": 337.5,
+   "title": "Into the cooler",
+   "says": "Cartons on the shelf at one degree, the date on every lid.",
+   "at": "333,-148",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 309.2,
+   "title": "Packing eggs",
+   "says": "Washed, candled, sized: 5 dozen into cartons and into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:HealthCheck": {
+  "build": {
+   "r": "true",
+   "s": 129.8,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 0.5 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 129.8,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 0.5 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:FeedCattle": {
+  "build": {
+   "r": "true",
+   "s": 510.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 503.3,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:BottleMilk": {
+  "build": {
+   "r": "true",
+   "s": 108.5,
+   "title": "Filling the bottles",
+   "says": "Four at a time under the spouts, then the caps on, then the next row.",
+   "at": "419,-95",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 1212.5,
+   "title": "Bottling milk",
+   "says": "300 L in the bulk tank at 3 °C. 300 L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.",
+   "at": "424,-88",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:FeedReview": {
+  "build": {
+   "r": "true",
+   "s": 110.5,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 19.3 t of hay and 2.8 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "382,-151",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 99.6,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 19.3 t of hay and 2.8 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "370,-139",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:SellSurplus": {
+  "build": {
+   "r": "true",
+   "s": 355.2,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "323,-19",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 360.2,
+   "title": "Seeing the hauler out",
+   "says": "Daisy walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:from the start": {
+  "build": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:MoveHerd out": {
+  "build": {
+   "r": "true",
+   "s": 145.5,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 197.8,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field disc": {
+  "build": {
+   "r": "true",
+   "s": 514.1,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Two gangs of discs breaking the furrows down into a seedbed.",
+   "at": "348,-92",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 500.9,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Two gangs of discs breaking the furrows down into a seedbed.",
+   "at": "348,-93",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field plough": {
+  "build": {
+   "r": "true",
+   "s": 705.3,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Six bottoms turning the sod over, every furrow laid against the last.",
+   "at": "348,-92",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 655,
+   "title": "Putting the 450 hp four-wheel-drive articulated tractor away",
+   "says": "Six bottoms turning the sod over, every furrow laid against the last.",
+   "at": "348,-93",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field fertilize": {
+  "build": {
+   "r": "true",
+   "s": 390.4,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Urea and MAP spun out 24 m wide: 65 kg of nitrogen a hectare.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 411.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Urea and MAP spun out 24 m wide: 65 kg of nitrogen a hectare.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field seed": {
+  "build": {
+   "r": "true",
+   "s": 446.6,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) at 120 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 445,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) at 120 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field spray": {
+  "build": {
+   "r": "true",
+   "s": 442.8,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 437,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Booms out, 24 m wide, nozzles low: the weeds before they shade the crop.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field till": {
+  "build": {
+   "r": "true",
+   "s": 643.1,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the south field turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "339,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 626.1,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the south field turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field plant": {
+  "build": {
+   "r": "true",
+   "s": 583.7,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) going in, two rows to a bed, drip tape laid with it.",
+   "at": "339,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 576.3,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "AAC Brandon (CWRS spring wheat) going in, two rows to a bed, drip tape laid with it.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field cultivate": {
+  "build": {
+   "r": "true",
+   "s": 551.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the south field uprooted while they are small.",
+   "at": "339,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 541.8,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the south field uprooted while they are small.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field dig": {
+  "build": {
+   "r": "true",
+   "s": 632.4,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "The digger lifts the spring wheat onto the shaker chain; I pick them into the bins behind.",
+   "at": "339,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 613.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "The digger lifts the spring wheat onto the shaker chain; I pick them into the bins behind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field orchardspray": {
+  "build": {
+   "r": "true",
+   "s": 533.4,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "339,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 528.3,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field mow": {
+  "build": {
+   "r": "true",
+   "s": 452.3,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the south field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 429.3,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the south field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field ted": {
+  "build": {
+   "r": "true",
+   "s": 446.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 439.5,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field rake": {
+  "build": {
+   "r": "true",
+   "s": 453.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 451.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field bale": {
+  "build": {
+   "r": "true",
+   "s": 507.9,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Pickup down on the windrow, the chamber filling: net wrap, tailgate up, and out rolls a 4 × 5 ft bale.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 490.5,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Pickup down on the windrow, the chamber filling: net wrap, tailgate up, and out rolls a 4 × 5 ft bale.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field balesq": {
+  "build": {
+   "r": "true",
+   "s": 496.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Small squares, tied with two strings, thrown into the wagon behind.",
+   "at": "332,-91",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 499.1,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Small squares, tied with two strings, thrown into the wagon behind.",
+   "at": "331,-91",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm:field harvest": {
+  "build": {
+   "r": "true",
+   "s": 1064.3,
+   "title": "Putting the combine harvester, class 7 (rotary) away",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "423,-172",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 1036.4,
+   "title": "Putting the combine harvester, class 7 (rotary) away",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "424,-172",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:Prune cherry": {
+  "build": {
+   "r": "true",
+   "s": 616.7,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "374,-251",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 612.5,
+   "title": "Pruning the cherry trees",
+   "says": "Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.",
+   "at": "374,-251",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:Prune apple": {
+  "build": {
+   "r": "true",
+   "s": 1635,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "374,-234",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 1632.7,
+   "title": "Pruning the apple trees",
+   "says": "Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.",
+   "at": "374,-234",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:SprayOrchard apple": {
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"a clear approach to the field\",\"retry\":true,\"until\":1797959680733}",
+   "s": 559.5,
+   "title": "Could not get to NetNode",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "376,-204",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 524.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:SprayOrchard cherry": {
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"a clear approach to the field\",\"retry\":true,\"until\":1797959680733}",
+   "s": 559.5,
+   "title": "Could not get to NetNode",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "376,-204",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 524.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:Pick apple": {
+  "main": {
+   "r": "true",
+   "s": 973.9,
+   "title": "Into the cooler",
+   "says": "0 kg of apples sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": true
+  },
+  "build": {
+   "r": "true",
+   "s": 986.6,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "alone": true
+  }
+ },
+ "farm2:Pick cherry": {
+  "main": {
+   "r": "true",
+   "s": 435.9,
+   "title": "Into the cooler",
+   "says": "0 kg of cherries sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "alone": true
+  }
+ }
+}

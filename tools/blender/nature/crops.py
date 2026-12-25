@@ -193,7 +193,7 @@ def corn(look, x):
             low = look != 'leafy' and k < 4      # the lower leaves only show close by
             if low != bool(x):
                 continue
-            z = h * ((0.1 + 0.1 * k) if look == 'leafy' else (0.16 + 0.1 * k))
+            z = h * ((0.12 + 0.13 * k) if look == 'leafy' else (0.16 + 0.1 * k))
             # two-ranked across the row, as corn stands
             strap('plant', p + UP * z, a0 + k * math.pi + rnd.uniform(-0.45, 0.45), L * (1 - 0.05 * abs(k - 3)) * rnd.uniform(0.85, 1.1), 0.075 if not dry else 0.05, 0.75 if not dry else 0.35, 0.75 if not dry else 1.0, 3 if x else 2)
         if look == 'leafy' or x:
@@ -221,7 +221,7 @@ def potato(look, x):
                 oval('plant', at, a + b, L * (1.1 if b == 0 else 0.85), L * 0.62, droop + rnd.uniform(-0.15, 0.15))
         if x:
             continue
-        for k in range(3 if look != 'sprout' else 0):
+        for k in range(3 if look != 'sprout' else 1):
             stalk('plant', p, p + polar(k * 2.1) * w * 0.6 + UP * H * 0.85, 0.014)
         if look == 'flower':
             for k in range(4):
@@ -238,11 +238,11 @@ def carrot(look, x):
             L = H * rnd.uniform(1.0, 1.25)
             if look == 'sprout':
                 strap('plant', p, a, L, 0.006, 0.95, 0.1, 2); continue
-            strap('plant', p, a, L, 0.006, 0.92, 0.35, 2)
+            strap('plant', p, a, L, 0.006, 1.12, 0.22, 2)
             d, s = polar(a), polar(a + 1.57)
             for m in range(2):        # the feathered frond
                 t = 0.55 + 0.3 * m
-                c = p + d * L * t * 0.77 + UP * L * (0.92 * t - 0.35 * t * t)
+                c = p + d * L * t * 0.77 + UP * L * (1.12 * t - 0.22 * t * t)
                 r = L * 0.3 * (1.25 - t)
                 tri('plant', c - d * r * 0.25, c + s * r + d * r * 0.5 + UP * r * 0.3, c + d * r * 0.4)
                 tri('plant', c - d * r * 0.25, c + d * r * 0.4, c - s * r + d * r * 0.5 + UP * r * 0.3)
@@ -254,6 +254,7 @@ def squash(look, x):
     H = {'sprout': 0.07, 'leafy': 0.36, 'flower': 0.48, 'turning': 0.5, 'ripe': 0.36}[look]
     if look == 'sprout':
         for p in places(3, 1, 0.05):
+            stalk('plant', p, p + UP * 0.05, 0.008)
             for k in range(0 if x else 4):
                 oval('plant', p + UP * 0.05, k * 1.57, 0.09, 0.07, 0.25)
         return

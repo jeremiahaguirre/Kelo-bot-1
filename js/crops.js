@@ -13,7 +13,7 @@
 // The plants sway with the trees' wind (js/realism.js), and the wind runs over the cover as a slow light wave.
 const CROP_PATCH_X = 1.52 * FARM_U, CROP_PATCH_Z = 0.76 * FARM_U, CROP_TILE = 3.04 * FARM_U;
 // How far the plants stand out (units), and the second set between them
-const CROP_REACH = { high: [36, 12.5], balanced: [31, 10.5], fast: [26, 8] };
+const CROP_REACH = { high: [36, 11.8], balanced: [31, 10.5], fast: [26, 8] };
 // Each crop's heights by look (metres, as the models), its picture from above, and what shows between the rows
 const CROP_STANDS = {
   wheat: { tall: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.87 }, tile: { sprout: 'wheat_leafy', leafy: 'wheat_leafy', any: 'wheat_ear' }, second: 'head' },
@@ -117,10 +117,10 @@ ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').re
 		vec2 cropRoot = instanceMatrix[3].xz;
 		float cropX = cropRoot.x + instanceMatrix[0].x * transformed.x;
 		transformed.y *= cropGrow * mix( 1.0, cropSink, smoothstep( cropReach.x, cropReach.y, distance( cropRoot, cameraPosition.xz ) ) );
-		transformed.y *= 1.0 - cropWinter * cropBury;
+		transformed.y = transformed.y * ( 1.0 - cropWinter * cropBury );
 		// the strip under the knife (z from, z to, standing from x, to x)
 		if ( cropRoot.y > cropCut.x && cropRoot.y < cropCut.y ) { if ( ( cropX > cropCut.z && cropX < cropCut.w ) == ${stub ? 'true' : 'false'} ) transformed.y = -0.2; }
-	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( instanceMatrix[3].xz );\n\tvColor.rgb = mix( vColor.rgb, ' + CROP_SNOW + ', cropWinter * 0.25 );')}`;
+	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( instanceMatrix[3].xz );\n\tvColor.rgb = mix( vColor.rgb, ' + CROP_SNOW + ', cropWinter * 0.12 );')}`;
         shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
       };
       m.customProgramCacheKey = () => 'cropPlants' + (stub ? 'Stub' : '');
@@ -155,7 +155,7 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 		// from the side the picture is drawn out downward: stems
 		float cropDown = 1.0 - vCrop.z;
 		vec2 cropUv = vCrop.w > 1.5 ? vec2( vCrop.x, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vCrop.w > 0.5 ? vec2( vCrop.y, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vec2( vCrop.x, - vCrop.y );
-		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)} ).rgb;
+		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)}, vCropFar.z * 1.6 ).rgb;   // (smoother where the plants end)
 		float cropC = mix( smoothstep( cropCovers.x, cropCovers.x + 0.14, cropT.b ), cropCovers.y, vCropFar.x );
 		vec3 cropOn = mix( cropPlant, cropSecond, cropT.g ) * cropT.r * cropCovers.z * vCropFar.y * mix( cropDeep, 1.0, vCropFar.z );
 		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z ) * mix( 1.0, 0.45, cropDown );
@@ -313,6 +313,8 @@ function farmFillCrop(f, force = false) {
       const M = farmFieldMeshes[f.id];
       if (!M || !camera) return;
       const K = cropKit(f, M);
+      const buried = SEASON_SNOW.value > 0.5;
+      if (M.weeds) M.weeds.visible = !buried;   // (under the snow)
       if (!cropParts && !K.asked) { K.asked = true; natureWhenLoaded('crops', parts => { cropParts = parts; }); }
       const st = CROP_STANDS[f.crop] ? farmCropStage(f) : null, look = st && st.look !== 'bare' ? st.look : null, cutting = Boolean(f.op && CROP_CUTS[f.op.key]);
       const corn = (f.crop || f.lastCrop) === 'corn', stub = f.soil === 'stubble' || (cutting && f.op.key === 'harvest') ? (corn ? 'corn' : 'any') : cutting && f.op.key === 'mow' ? 'hay' : '';
@@ -321,6 +323,7 @@ function farmFillCrop(f, force = false) {
       if (K.kind !== kind) { cropRemake(f, M, K, kind, look, stub); force = true; }
       if (force || K.level !== level) { K.level = level; cropLook(f, M, K, look, stub, reach, near); force = true; }
       if (cutting) cropCutFrame(f, K); else if (K.cutting !== null) { K.cutting = null; K.cut.value.set(1, -1, 0, 0); }
+      if (K.buried !== buried) { K.buried = buried; force = true; }
       cropLookWhere();
       if (!force && K.key === K.cutting && K.cos === cropSee.cos && K.dx * cropSee.x + K.dz * cropSee.z > CROP_TURN && Math.abs(camera.position.x - K.x) + Math.abs(camera.position.z - K.z) < 3) return;
       K.dx = cropSee.x; K.dz = cropSee.z; K.cos = cropSee.cos; K.key = K.cutting; K.x = camera.position.x; K.z = camera.position.z;
@@ -329,7 +332,9 @@ function farmFillCrop(f, force = false) {
       const stands = (s, x) => s === K.cutting || (rows[s] !== null && x > rows[s][0] && x < rows[s][1]), cut = (s, x) => s === K.cutting || !(rows[s] !== null && x > rows[s][0] && x < rows[s][1]);
       if (K.plants) cropFill(f, K, K.plants, reach + 3, stands);
       if (K.extra) cropFill(f, K, K.extra, near + 3, stands);
-      if (K.stub) cropFill(f, K, K.stub, reach * 0.7 + 3, cut);
+      // (a meadow lies wholly under it: its plants are not drawn at all, or the shading of corners would still see them)
+      if (buried && f.crop === 'hay') ['plants', 'extra', 'stub'].forEach(k => { if (K[k]) K[k].visible = false; });
+      if (K.stub && !(buried && stub === 'hay')) cropFill(f, K, K.stub, reach * 0.7 + 3, cut);
       if (K.straw) cropFill(f, K, K.straw, reach * 0.7 + 3, cut, true);
     }
 function cropRemake(f, M, K, kind, look, stub) {
@@ -356,7 +361,7 @@ function cropLook(f, M, K, look, stub, reach, near) {
       K.P.cropGrow.value = H / S.tall[look]; K.P.cropSink.value = closed ? 0.5 : 0.05;   // (the near set shares both)
       U.cropBlow.value = Math.min(1, H / 0.5) * (S.rows ? 0.3 : 1);
       if (H > 1.6) U.cropSide.value.set(1.0, 1.0, 0.95); else U.cropSide.value.set(1.7, 0.07, 0.6);   // (corn shows its leaves from the side, the others their stems)
-      U.cropBury.value = f.crop === 'hay' ? 0.97 : Math.max(0.12, 0.6 - 0.6 * H);
+      U.cropBury.value = f.crop === 'hay' ? 0.97 : Math.max(0.12, 0.4 - 0.4 * H);
       U.cropTile.value = cropTile(tile);
       cropDeepen(U.cropPlant.value.setHex(natureCropRoleHex(f.crop, look, 'plant'))); cropDeepen(U.cropSecond.value.setHex(natureCropRoleHex(f.crop, look, cropOf(S.second, look) || 'plant')));
       // (a young crop lies over its field's earth, a closed one hides it)

@@ -888,6 +888,8 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
         reached = true;
       } finally {
         if (stop) stop(reached);
+        // (the survey kit out of the way of the machines that come next)
+        if (reached && !pushed && gearKey === 'survey' && typeof jobToolAside === 'function') await jobToolAside(e, null, (e.width || RW_LANE_UNITS) / 2 + 8);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
       }
@@ -1318,6 +1320,7 @@ function proRoadMesh(e) {
         if (!geo) return;
         const m = new THREE.Mesh(geo, rwMat(stage, look));
         m.receiveShadow = true;
+        m.name = 'road bed';   // (ground to drive and walk on: js/solid.js)
         g.add(m);
       };
       strip(cur, 0, prog);
@@ -1328,7 +1331,7 @@ function proRoadMesh(e) {
         const off = (W / 2 + 0.9) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
         Object.assign(side, { x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off });
         const geo = roadRibbon(side, 0.9, () => 0.012, step);
-        if (geo) g.add(new THREE.Mesh(geo, rwMat('ditch', { color: 0x3f2e1f, rough: 1 })));
+        if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('ditch', { color: 0x3f2e1f, rough: 1 })), { name: 'road ditch' }));
       });
       if (e.culvert && !e.runway) {
         const c = rwAlong(e, e.culvert.d), ang = Math.atan2(e.toX - e.x, e.toZ - e.z);
@@ -1337,6 +1340,7 @@ function proRoadMesh(e) {
         // (under the road, its top just below the ground, its two ends in the ditches. Its top stood 0.46 u, 29 cm, out of the road, and no machine
         // of his got over it, BUG-572)
         pipe.position.set(c.x, getIslandGroundHeight(c.x, c.z) - 0.4, c.z);
+        pipe.name = 'culvert pipe';
         g.add(pipe);
         if (e.headwalls) [-1, 1].forEach(s => {
           const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
@@ -1344,6 +1348,7 @@ function proRoadMesh(e) {
           wall.rotation.y = ang + Math.PI / 2;
           wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) - 0.1, p.z);
           wall.castShadow = true;
+          wall.name = 'culvert headwall';
           g.add(wall);
         });
       }
@@ -1364,6 +1369,7 @@ function proRoadMesh(e) {
           const lath = perfInstances(new THREE.BoxGeometry(0.05, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.9 }), posts, { castShadow: true });
           const tape = perfInstances(new THREE.BoxGeometry(0.12, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), flags);
           lath.userData.pushedOver = tape.userData.pushedOver = true;   // (by any machine, js/vehiclesolid.js)
+          lath.name = 'survey stake'; tape.name = 'survey flag';
           g.add(lath, tape); g.userData.stakes = { e, stakes, lath, tape }; rwStakeRows.set(e.id, g);
         }
       }
@@ -1372,12 +1378,12 @@ function proRoadMesh(e) {
         const lift = RW_STAGE_LOOK.asphalt.lift + 0.012;
         const dash = 3 * RW_UNITS_PER_M, gap = 6 * RW_UNITS_PER_M;
         const c = roadRibbon(e, 0.16, () => lift, 0.3, d => d % (dash + gap) < dash);
-        if (c) g.add(new THREE.Mesh(c, rwMat('yellow', { color: 0xfacc15, rough: 0.7 })));
+        if (c) g.add(Object.assign(new THREE.Mesh(c, rwMat('yellow', { color: 0xfacc15, rough: 0.7 })), { name: 'road lines' }));
         [-1, 1].forEach(s => {
           const off = (W / 2 - 0.25) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
           const side = { ...e, x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off };
           const geo = roadRibbon(side, 0.16, () => lift, 0.3);
-          if (geo) g.add(new THREE.Mesh(geo, rwMat('white', { color: 0xf8fafc, rough: 0.7 })));
+          if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('white', { color: 0xf8fafc, rough: 0.7 })), { name: 'road lines' }));
         });
       }
       if (e.runway && typeof runwayDressing === 'function') runwayDressing(e, g);

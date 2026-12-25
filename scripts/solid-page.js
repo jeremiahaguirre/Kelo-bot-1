@@ -336,6 +336,9 @@
   // both ends (its own shape as it was when first seen; a boom or a bed that has moved since is not followed). A chord that
   // meets a face of anything else is a touch deeper than 3 cm. Only vehicles that move this frame; the one it tows, and
   // what rides on or hangs from it, are its own.
+  // Loose earth a machine works and drives through, and the laths of a survey it bends over (js/roadworks.js rwStakesFrame): no touch for a vehicle.
+  // Only these, by their own name
+  const GIVES = new Set(['windrow', 'survey stake', 'survey flag']);
   const vlast = new Map(), rc = { p: null };
   function chordsOf(g, foot = 0.4) {
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tris = [];
@@ -396,7 +399,7 @@
       const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (typeof farmImplMeshes !== 'undefined' && state.farm) { const F = state.farm; if (F.hitch && F.hitch.vid === v.id) own.add(farmImplMeshes[F.hitch.impl]); if (F.headerOn && v.kind === 'combine') own.add(farmImplMeshes.header); } if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
-        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;
+        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
         if (B.max.y - B.min.y < 0.061) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {

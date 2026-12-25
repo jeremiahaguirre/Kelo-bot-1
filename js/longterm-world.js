@@ -749,10 +749,10 @@
     const reduced = Boolean(window.keloReducedMotion);
 
     if (aurora) {
-      // (a clear night in three; cloud and falling snow hide them)
-      const grey = typeof skyMesh !== 'undefined' && skyMesh && skyMesh.material.uniforms.skyGrey ? skyMesh.material.uniforms.skyGrey.value : 0;
+      // (one winter night in three; rain clouds hide them, the thin cloud of winter's light flakes hardly)
+      const clear = Math.max(0, Math.min(1, 2.2 - 3.2 * (typeof SKY_STATE !== 'undefined' && SKY_STATE.overcast || 0)));
       const showAurora = !inLA && !reduced && season === 'Winter' && dark > 0.55 && auroraNight(), u = aurora.material.uniforms;
-      u.glow.value += ((showAurora ? Math.max(0, 1 - 1.4 * grey) * (0.8 + 0.2 * Math.sin(t * 0.21)) : 0) - u.glow.value) * 0.01;
+      u.glow.value += ((showAurora ? clear * (0.8 + 0.2 * Math.sin(t * 0.21)) : 0) - u.glow.value) * 0.01;
       aurora.visible = u.glow.value > 0.02;
       if (aurora.visible) {
         u.time.value = t % 3600;

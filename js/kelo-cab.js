@@ -551,7 +551,8 @@ if (typeof updateVehicles === 'function') {
       const cur = keloClip.cur, P = keloGroup.position, rot = keloGroup.rotation;
       // (facing the cab side; a basket's side-on, facing along its wall with the toe hole beside him: facing it, his knee
       // went into the wicker as he stepped up)
-      const turnYaw = rot.y + keloCabSeatTurn(C), seatYaw = turnYaw + C.face, faceYaw = C.basket ? turnYaw + C.basket.face : turnYaw + C.side * Math.PI / 2;
+      // (the house's swing is in rot already, js/vehicles.js: counted twice he sat turned 1.3 rad out of the excavator's seat as it swung 1.3, his hands 23 cm off its joysticks)
+      const house = m.userData.house, turnYaw = rot.y + keloCabSeatTurn(C) - (house ? house.rotation.y : 0), seatYaw = turnYaw + C.face, faceYaw = C.basket ? turnYaw + C.basket.face : turnYaw + C.side * Math.PI / 2;
       // (from facing the cab side to the seat's facing, the short way round: a quarter turn either way)
       const sideOff = Math.atan2(Math.sin(faceYaw - seatYaw), Math.cos(faceYaw - seatYaw));
       const local = keloCabSeatRoot(C, new THREE.Vector3());

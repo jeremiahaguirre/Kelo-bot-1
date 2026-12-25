@@ -130,7 +130,7 @@ function keloDoorFollow(S, goal, dt) {
       if (far(now) > arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = goal ? Math.max(now, best) : best; }   // (out: never back over him)
       else for (let a = now; Math.abs(a - now) < 0.3; a += st) { if (far(Math.max(0, Math.min(S.K.open, a))) > arm) break; want = Math.max(0, Math.min(S.K.open, a)); }
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
-      if (S.K.tuck && goal === 0 && now < 0.06 && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); if (keloDoorAt(S) < 1e-4) boardNote('door shut', S.v); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)
+      if (S.K.tuck && goal === 0 && now < 0.06 && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)
       if (now > 0.06) S.drew = true;
       keloDoorTurn(S, S.in, Math.max(least, want), dt);
     }

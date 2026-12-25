@@ -16,9 +16,10 @@ const QM_KINDS = { crusher: { len: 15.2, w: 2.8 }, screenplant: { len: 18.7, w: 
 // (js/lowloader.js), 32 u apart, the crusher in front as it goes first: each turns on its tracks in a circle of half its length (12.2 and 15 u). Until 2026-12-23 the screen
 // plant lay across Pass Road and the crusher on the LA railway's line, BUG-343
 const QM_PARK = { crusher: [[135, -95, Math.PI / 2]], screenplant: [[160, -115, Math.PI / 2]] }, QM_PARK_OLD = { crusher: [105, -60], screenplant: [60, -62] };
-// (with LA the road over the railway comes down right there, x 95 to 137: the crusher stood in its railing and never got away, so the quarry was never
-// set up. Its place is south of that road then, with room to turn)
-const QM_PARK_LA = { crusher: [[150, -75, Math.PI / 2]] };
+// (with LA the railway lies between those places and the quarry, and the only road over it is the bridge, right beside them: the crusher stood in its
+// railing, then south of it, and the quarry was never set up. Both stand on the quarry's side then, in the open field above Bridge Lane, nose to the
+// lane, as the low-loader does: it loads them where they stand, BUG-570)
+const QM_PARK_LA = { crusher: [[-80, -180, -Math.PI / 2]], screenplant: [[-95, -180, -Math.PI / 2]] };
 function qmPark(kind) { return (typeof laExpansionOn === 'function' && laExpansionOn() && QM_PARK_LA[kind]) || QM_PARK[kind]; }
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'crusher')) {

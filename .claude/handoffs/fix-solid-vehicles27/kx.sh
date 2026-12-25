@@ -1,0 +1,3 @@
+# kx.sh key "vehicle" : reads lines "tag|marks" , at most 4 at once, one line of sums, the parts, worst touches
+S=/tmp/claude-0/s/019887288051/scratchpad; cd $S/t; export NODE_PATH=$(npm root -g); K=$1; V=$2; T=(); while IFS='|' read -r t m; do [ -z "$t" ] && continue; T+=($t); (P0="{const K=KELO_DOORS['$K'];$m}" N=900 ./trace.sh $t "$V" > ../o/$t.sum 2>&1) & [ $(jobs -r | wc -l) -ge 4 ] && wait -n; done; wait
+for t in ${T[@]}; do echo "== $t $(grep past ../o/$t.sum | sed 's/\([0-9]\)\.[0-9]\{3,\}/\1/g; s/"//g')"; ./parts.sh $t | cut -c1-240; grep "FREE" ../o/$t.sum | cut -c1-170; grep "^   " ../o/$t.sum | sort -k5,5nr | cut -c1-90 | head -${M:-4}; done

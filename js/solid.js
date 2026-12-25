@@ -249,6 +249,7 @@ function solidOwn() {   // (what is his: in his hands, under him, or the thing h
       const own = [keloGroup];
       if (typeof carriedObject !== 'undefined' && carriedObject) own.push(carriedObject);
       if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.push(keloHeldTool.obj);
+      if (typeof jobToolGoing !== 'undefined' && jobToolGoing) own.push(jobToolGoing);
       if (typeof vehicleMeshes !== 'undefined' && state.riding && vehicleMeshes[state.riding]) own.push(vehicleMeshes[state.riding]);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into) own.push(indoorTrip.into, ...(indoorTrip.into.userData && indoorTrip.into.userData.solidWith || []));   // (a gondola, and with it its bar, a carousel, a cab: from the step in to the step out)
       return own;

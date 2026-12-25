@@ -49,6 +49,7 @@ for (const id of ['wheel','arcade','foodStalls','pierPretzels','pierLemonade','p
       function laPenthouseOwned() {}
       function laShowRoomOf() {}
       function walletCanAfford() {}
+      function laSurferNo() { return ''; }   // (js/lasurfer.js: a sea to go out on)
     `);
     for (const file of ['lalife','lacoast','ladowntown']) loadScript(ctx, 'js/' + file + '.js');
     for (const ok of [true, false]) {

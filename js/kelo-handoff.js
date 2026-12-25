@@ -15,6 +15,8 @@
 //   from: a world point (or Object3D: it is hidden and the carried model takes its place) to pick up from
 //   lies: true to take obj itself up from where and how it lies in the world (a tool he laid down, js/jobtools.js)
 //   to: a world point (the bottom of the thing goes there) to put down at
+//   floor: how high a long thing is laid down, when that is not his own floor (a surfboard on the water he wades in)
+//   way: a world vector: the way it comes off first (a wheel off its hub, straight out from under the fender), or goes on last
 //   placed(obj): called at the contact frame with the thing set down; the caller owns it from then on
 //   real: true when the place shows its own model at once: the set-down thing is removed at contact
 //   stow: true to put it away without setting it down (eaten, pocketed): it shrinks away in his hands
@@ -176,8 +178,11 @@ function keloHandoffUp(obj, opts) {
       // (after a put-down still going on, this one waits its turn)
       const delay = H.down ? Math.max(0, H.down.contact - H.down.t + 0.15) : 0;
       H.up = { obj, t: -delay, contact: deep ? KELO_HANDOFF.contactUpLow : high ? KELO_HANDOFF.contactUp : heavy ? KELO_HANDOFF.contactUpHeavy : KELO_HANDOFF.contactUp, attached: false, k: 0, p0: null, q0: null, lies, long, flat,
-        clip: keloHandoffTripPose() ? null : deep ? 'pickLow' : high ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide };
+        clip: keloHandoffTripPose() ? null : deep ? 'pickLow' : high ? 'pickHigh' : heavy ? 'pickUpHeavy' : 'pickUp', started: false, hide, way: opts.way || null };
     }
+// A way in the world, in his own frame
+const _hoWay = new THREE.Vector3();
+function keloHandoffWay(w) { return _hoWay.copy(w).applyQuaternion(_hoQ.copy(keloGroup.quaternion).invert()).divideScalar(keloGroup.scale.x || 1); }
 
 // Whether it is laid down on its side: a long upright thing on the ground (a pickaxe too: it doesn't stand on its point)
 function keloHandoffDownPlan(obj, opts) {
@@ -203,13 +208,13 @@ function keloHandoffDown(obj, opts) {
       // (a long tool goes down in his two fists, which stay on its handle all the way: js/longtools.js)
       let lie = null;
       if (!opts.to && long && typeof keloLongLie === 'function' && obj.parent === keloGroup && !keloHandoffTripPose()) {
-        const p = keloGroup.localToWorld(new THREE.Vector3(0, 0, 0.6));
-        lie = keloLongLie(obj, 0.6, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : keloHandoffFloorY()) - keloGroup.position.y);
+        const ahead = keloLongFlat(obj) ? 0.95 : 0.6, p = keloGroup.localToWorld(new THREE.Vector3(0, 0, ahead));   // (a surfboard: its rail clear of his toes)
+        lie = keloLongLie(obj, ahead, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : Number.isFinite(opts.floor) ? opts.floor : keloHandoffFloorY()) - keloGroup.position.y);
       }
       if (lie) keloLong.lie = lie;
       const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);
       H.down = { obj, t: 0, long: lie, stood, contact: deep ? KELO_HANDOFF.contactDownLow : KELO_HANDOFF.contactDown, to, high, off: obj.position.clone().sub(_hoV), q: obj.quaternion.clone(), qEnd, lay,
-        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high ? 'putHigh' : 'putDown', started: false };
+        placed: opts.placed || null, real: Boolean(opts.real), parent: opts.parent || null, clip: keloHandoffTripPose() ? null : deep ? 'putLow' : high ? 'putHigh' : 'putDown', started: false, way: opts.way || null };
       u.hoYaw = keloGroup.rotation.y; u.hoStand = { x: keloGroup.position.x, z: keloGroup.position.z };
     }
 
@@ -346,10 +351,11 @@ function keloHandoffUpFrame(U, dt) {
       }
       // in his hands: from where it lay into the carrying grip as he straightens up (keloHoldInHands has
       // just put it where it is carried)
-      U.k = Math.min(1, U.k + dt / (U.long ? 0.8 : 0.4));
+      U.k = Math.min(1, U.k + dt / (U.long || U.way ? 0.8 : 0.4));
       if (U.long) { if (U.k >= 1) H.up = null; return; }   // (in his fists all the way up, js/longtools.js)
-      const k = smoothstep(U.k);
-      obj.position.lerpVectors(U.p0, obj.position, k);
+      const k = U.way ? smoothstep(Math.max(0, (U.k - 0.4) / 0.6)) : smoothstep(U.k);
+      if (U.way) obj.position.lerpVectors(_hoV.copy(U.p0).addScaledVector(keloHandoffWay(U.way), smoothstep(Math.min(1, U.k / 0.5))), obj.position, k);
+      else obj.position.lerpVectors(U.p0, obj.position, k);
       _hoQ.copy(U.q0).slerp(obj.quaternion, k);
       obj.quaternion.copy(_hoQ);
       // (his hands let the reach go as the carrying grip takes over)
@@ -399,13 +405,13 @@ function keloHandoffDownFrame(D, dt) {
       // follows his hands down...
       keloHandoffHandsLocal(_hoV).add(D.off);
       // ...and arrives exactly on its spot at the contact frame
-      const ease = D.stood ? D.contact : 0.32, a = smoothstep((D.t - (D.contact - ease)) / ease);   // (a long tool stood on a belt: all the way there, it has further to go)
+      const ease = D.stood ? D.contact : D.way ? Math.min(0.7, D.contact) : 0.32, on = (D.t - (D.contact - ease)) / ease, a = smoothstep(D.way ? on / 0.6 : on);   // (a long tool stood on a belt: all the way there, it has further to go)
       // (laid flat: it rests on its thin side, its middle over the spot, turned with him: D.qEnd is in his frame)
       if (D.lay) {
         _hoW.set(D.to.x, D.to.y + u.hoBackZ, D.to.z).sub(_hoBox.min.set(0, (u.hoBottom + u.hoH / 2) * obj.scale.y, 0).applyQuaternion(_hoQ.copy(D.qEnd).premultiply(keloGroup.quaternion)));
       }
       else _hoW.set(D.to.x, D.to.y - (D.stood ? D.stood.bottom : u.hoBottom * obj.scale.y), D.to.z);
-      keloGroup.worldToLocal(_hoW);
+      keloGroup.worldToLocal(_hoW); if (D.way) _hoW.addScaledVector(keloHandoffWay(D.way), 1 - smoothstep(Math.max(0, (on - 0.5) / 0.5)));
       if (D.stood) { _hoW.x -= D.stood.x; _hoW.z -= D.stood.z; }
       obj.position.lerpVectors(_hoV, _hoW, a);
       obj.quaternion.copy(D.q).slerp(D.qEnd, a);

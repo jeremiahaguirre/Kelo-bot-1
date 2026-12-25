@@ -117,22 +117,27 @@ with on(house):
     seat(sx, sy, sz, 'seat', base=y0-sy, back=.62)
     for s in (-1, 1):
         z = sz + s*.37
-        with tag('console'): prism([(sx-.16, sy-.13), (sx+.26, sy-.13), (sx+.35, sy-.03), (sx+.35, sy+.17), (sx+.20, sy+.19), (sx-.16, sy+.19)], z-.075, z+.075, I, b=.016)
-        box(sx-.04, sx+.18, y0, sy-.12, z-.055, z+.055, D, 0); box(sx-.17, sx+.12, sy+.185, sy+.235, z-.058, z+.058, 'seat_passenger', .016)
+        # (the left one lifts up with its joystick, about its back end, to let him in: js/kelo-cab.js KELO_CAB_FOLD)
+        cn = empty('ctl_console_L', (sx-.12, sy, z), parent=house) if s < 0 else None
+        with (on(cn) if cn else at(0, 0, 0)), (at(-(sx-.12), -sy, -z) if cn else at(0, 0, 0)), tag('console'): prism([(sx-.16, sy-.13), (sx+.26, sy-.13), (sx+.35, sy-.03), (sx+.35, sy+.17), (sx+.20, sy+.19), (sx-.16, sy+.19)], z-.075, z+.075, I, b=.016)
+        with (on(cn) if cn else at(0, 0, 0)), (at(-(sx-.12), -sy, -z) if cn else at(0, 0, 0)): box(sx-.17, sx+.12, sy+.185, sy+.235, z-.058, z+.058, 'seat_passenger', .016)
+        box(sx-.04, sx+.18, y0, sy-.12, z-.055, z+.055, D, 0)
+        if cn: cl = cn
     def joy(m='bit_black'):
         lathe([(.038, -.012), (.032, .010), (.020, .018), (.024, .028), (.013, .042)], 'bit_black', 'y', seg=9, cap=False); cyl((0, -.03, 0), (0, .11, 0), .009, 'bit_steel', seg=6)
         prism([(-.021, .095), (.020, .095), (.026, .145), (.032, .178), (.008, .198), (-.022, .190), (-.027, .15)], -.019, .019, m, b=.007); box(0, .014, .191, .204, -.009, .009, 'lever_yellow', 0)
     for s, nm in ((-1, 'L'), (1, 'R')):
-        j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house)
+        j = empty('ctl_joy_'+nm, (sx+.27, sy+.19, sz+s*.37), parent=house) if s > 0 else empty('ctl_joy_'+nm, (.39, .19, 0), parent=cl)
         with on(j): joy()
         empty('mark_joy_%s_grip' % nm, (0, .15, 0), parent=j)
-    prism([(.60, y0), (.74, y0), (.72, y0+.28), (.68, y0+.30), (.60, y0+.30)], sz-.17, sz+.17, I, b=.012)
+    prism([(.68, y0), (.78, y0), (.76, y0+.22), (.73, y0+.24), (.67, y0+.24)], sz-.17, sz+.17, I, b=.012)
     for dz, nm in ((-.1, 'L'), (.1, 'R')):
+        box(.605, .72, y0+.19, y0+.30, sz+dz-.014, sz+dz+.014, D, 0)      # (the bracket on the console that it turns in)
         t = empty('ctl_travel_'+nm, (.62, y0+.3, sz+dz), parent=house)
         with on(t):
             lathe([(.030, -.012), (.024, .012), (.010, .035)], 'bit_black', 'y', seg=8, cap=False); cyl((0, -.02, 0), (-.06, .36, 0), .010, 'bit_steel', seg=6); box(-.085, -.045, .355, .45, -.019, .019, 'bit_black', .008)
             with at(-.1, -.17, 0, rz=20): box(-.10, .10, -.012, .012, -.04, .04, 'rubber', 0); [box(-.08+k*.045, -.065+k*.045, .012, .017, -.035, .035, 'rubber', 0) for k in range(4)]
-            cyl((-.03, -.15, 0), (.0, -.10, 0), .014, 'bit_steel', seg=6)
+            cyl((-.03, -.15, 0), (.0, 0, 0), .014, 'bit_steel', seg=6)
         empty('mark_travel_%s_grip' % nm, (-.065, .4, 0), parent=t); empty('mark_pedal_travel_'+nm, (-.12, -.15, 0), parent=t)
     sp = empty('ctl_swing', (.66, y0+.02, sz+.24), parent=house, rz=.35)
     with on(sp): box(-.18, 0, .003, .028, -.04, .04, 'rubber', 0); [box(-.16+k*.045, -.145+k*.045, .027, .032, -.035, .035, 'rubber', 0) for k in range(4)]; box(-.03, .02, -.035, .010, -.03, .03, D, 0)
@@ -156,6 +161,8 @@ with on(dr):
     for c, d in ((y0+.07, .705), (.735, y1-.06)): box(.04, dl-.04, c, d, -.003, .003, 'glass', 0)
     rail([(.10, HA, -.010), (.10, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.010)], .010, S, .02); box(.04, dl-.04, HA-.016, HA+.016, -.011, .011, B, 0)
     box(dl-.13, dl-.03, .755, .805, -.026, -.013, B, 0); box(dl-.12, dl-.06, .772, .79, -.040, -.024, S, 0); box(dl-.13, dl-.03, .755, .795, .011, .036, B, 0)
+    rail([(dl-.075, .35, .0), (dl-.075, .35, -.05), (dl-.075, .64, -.05), (dl-.075, .64, .0)], .010, S, .02)      # the low pull at its free edge, worked from the ground (js/cabdoors.js)
+    rail([(.20, HA, .0), (.20, HA, .055), (dl-.14, HA, .055), (dl-.14, HA, .0)], .010, B, .02)      # and the one inside, his hand slides along it as he draws it shut
     for y in (.45, 1.42): cyl((.0, y-.05, .010), (.0, y+.05, .010), .015, S, seg=8)
 empty('mark_door_L', (.18, HA, -.06), parent=dr)
 
@@ -202,6 +209,6 @@ with on(bucket):
     loft([[(*P_(a, b), z) for a, b in ((-.05, -.018), (.075, -.006), (.075, .006), (-.05, .018))] for z in (-.30, .30)], D)
     for i in range(5): z = -.25 + i*.125; loft([[(*P_(a, b), z+d) for b, d in ((-h, -w), (h, -w), (h, w), (-h, w))] for a, h, w in ((-.01, .028, .030), (.08, .026, .028), (.20, .005, .018))], S)
 
-empty('seat', (.04, .73 + .55 - .3/1.6, -.63)); empty('mark_step_1', (1.3, .63, -1.02))
+empty('seat', (.04, .73 + .55 - .3/1.6, -.63)); empty('mark_step_1', (.50, .63, -1.10))      # (the track's edge beside the doorway: from its front end he went in through the windscreen, BUG-541)
 apart('seat and console', 'seat', 'console')
 finish('excavator')

@@ -86,11 +86,11 @@ for s in (-1, 1):
     box(x-.045, x+.045, BURN-.185, BURN-.105, -.105, .105, 'steel', .010); cyl((x, BURN-.11, -.115), (x, BURN-.11, .115), .02, 'steel', seg=8); cyl((x, BURN-.15, -.10), (x, BURN-.15, .10), .012, 'knob_brass', seg=6); lathe([(0, 0), (.018, 0), (.018, .025), (0, .028)], 'knob_red' if s > 0 else 'lever_yellow', 'z', x, BURN-.15, -.125, 8)
     tx, tz = TANKS[0 if s < 0 else 1]; hose([(x, BURN-.15, -.09), (s*.24, BURN-.32, -.24), (s*.42, 1.90, -.33), (s*.60, WALL+.10, -.40), (s*.56, 1.0, -.34), (tx + .04, .885, tz)], .011, 'rubber', 6, 4)
 hose([(-.42, .885, .27), (-.52, .98, .10), (-.52, .98, -.08), (-.44, .885, -.27)], .011, 'rubber', 6, 4)
-# the blast valve: a lever under the burner, hinged at the frame; pulled down it opens (its grip 2.15 m up)
+# the blast valve: a lever under the burner, hinged at the frame; pulled it opens; a long pull handle, its grip 1.15 m up, where he reaches it (at 2.05 m his hand was 60 cm short of it); it hangs 38 cm out from the middle of his head, clear of every skin's ears (tests/skin-cab.test.js)
 box(.02, .16, BURN-.17, BURN-.13, .02, .235, 'steel', .008)
 bv = empty('ctl_blast_valve', (.05, BURN - .15, .22))
-with on(bv): cyl((0, .012, 0), (-.02, -.37, 0), .010, 'steel', seg=8); cyl((-.0, 0, -.022), (0, 0, .022), .016, 'steel', seg=8); lathe([(.010, -.46), (.021, -.455), (.024, -.42), (.021, -.38), (.024, -.35), (.012, -.34)], 'grip_black', 'y', -.02, 0, 0, 10)
-empty('mark_blast_grip', (-.02, -.4, 0), parent=bv)
+with on(bv): cyl((0, .012, 0), (.11, -.37, .105), .010, 'steel', seg=8); cyl((-.0, 0, -.022), (0, 0, .022), .016, 'steel', seg=8); cyl((.11, -.36, .105), (.11, -1.22, .105), .007, 'steel', seg=6); lathe([(.010, -1.38), (.021, -1.375), (.024, -1.34), (.021, -1.30), (.024, -1.27), (.012, -1.21)], 'grip_black', 'y', .11, 0, .105, 10)
+empty('mark_blast_grip', (.11, -1.30, .105), parent=bv)
 # the parachute vent's red line: from the crown down the envelope's middle, tied off at the burner frame, its loose end by the pilot
 vl = empty('ctl_vent_line', (-.3, BURN - .12, -.3))
 with on(vl):

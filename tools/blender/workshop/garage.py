@@ -63,11 +63,12 @@ def lift2():
         c = e('carriage_%d' % i, s*(IN/2+.1), .2, 0)
         b(*sorted((s*(IN/2-.03), s*(IN/2+.2))), .10, .75, -.145, .145, 'shop_dark', c)
         for z in (-1, 1): b(*sorted((s*(IN/2+.02), s*(IN/2+.16))), .14, .70, *sorted((z*.140, z*.152)), 'black_plastic', c)   # (its slides on the column)
-        for z, reach in ((-1, .75), (1, .95)):
-            root = (s*(IN/2-.05), .085, z*.11); tip = (s*(IN/2-reach), .085, z*.78)
+        # (asymmetric, as the maker's: the posts by the front third of the car, so its doors open behind them, the pads under its frame's rails; short arms in front, long ones to the rear)
+        for z, reach, along in ((-1, 1.036, -.05), (1, 1.036, 1.5)):
+            root = (s*(IN/2-.05), .085, z*.11); tip = (s*(IN/2-reach), .085, along)
             t(root, tip, .045, 'shop_blue', c, seg=8)
             t((root[0], .04, root[2]), (root[0], .16, root[2]), .05, 'steel', c)
-            t((tip[0], .06, tip[2]), (tip[0], .115, tip[2]), .06, 'rubber', c)
+            t((tip[0], .06, tip[2]), (tip[0], .14, tip[2]), .035, 'steel', c); t((tip[0], .14, tip[2]), (tip[0], .16, tip[2]), .06, 'rubber', c)   # (screwed up over the arm)
     b(-W/2, W/2, H-.12, H, -.09, .09, 'shop_blue')
     b(W/2-.02-.27, W/2-.02, 1.25, 1.75, .17, .33, 'shop_grey')
     t((W/2-.16, 1.75, .25), (W/2-.16, 2.0, .25), .08, 'shop_dark')

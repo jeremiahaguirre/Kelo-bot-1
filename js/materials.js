@@ -246,12 +246,12 @@ function applyMaterialLook(model, itemName) {
         if (!o.isMesh || !o.material || !o.material.isMeshStandardMaterial || o.material.map || (o.userData && (o.userData.isLabel || o.userData.realModel))) return;
         const mat = o.material;
         if (mat.userData.keepLook) return; // modelled with its own finish (js/itemmodels.js)
-        const key = guessPartMaterial(mat, named, explicit);
+        const own = mat.userData.madeOf, key = own || guessPartMaterial(mat, named, explicit);   // (madeOf: it says itself what it is, and how rough. A truck's aluminium tank was guessed bright steel and glared in the sun)
         if (!key) return;
         const m = MATERIALS[key];
         if (!m.look) return;
         const look = m.look;
-        mat.roughness = look.roughness;
+        mat.roughness = own ? Math.max(mat.roughness, look.roughness) : look.roughness;
         mat.metalness = look.metalness;
         if (m.family === 'metal') {
           const hsl = {};

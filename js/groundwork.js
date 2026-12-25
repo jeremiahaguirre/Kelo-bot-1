@@ -118,7 +118,8 @@ function atResearchDesk(cafe) {
     }
 
 async function researchJob(key, originLabel = 'Researching the Right Way') {
-      const job = GROUND_JOBS[key];
+      // (his own copy: the welding job's title and gear change with the next piece he thinks of, js/welding.js weldPlanFor, and he read about aluminium and had learned steel, BUG-566)
+      const job = GROUND_JOBS[key] ? { ...GROUND_JOBS[key] } : null;
       if (!job || jobKnown(key)) return false;
       if (state.isBusy || state.isBrowsing || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isBusy = true;

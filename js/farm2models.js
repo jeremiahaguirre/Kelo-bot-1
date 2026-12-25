@@ -295,6 +295,7 @@ if (typeof farmBuildingModel === 'function') {
 }
 
 // --- The compact tractor (55 hp, front loader, open ROPS, 3-point hitch) ---------------------------------------
+// assets/models/vehicles/compact.glb (tools/blender/vehicles/compact.py, js/vehicleglb.js) is drawn over it
 function farm2CompactModel() {
       const U = FARM_U, b = new THREE.Group();
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.32, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 }), yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.4 });
@@ -305,12 +306,12 @@ function farm2CompactModel() {
       fBox(0.3 * U, 0.5 * U, 0.58 * U, dark, 1.5 * U, 0.95 * U, 0, b);
       fBox(0.9 * U, 0.7 * U, 0.8 * U, paint, -0.75 * U, 0.95 * U, 0, b);
       [-1, 1].forEach(s => fBox(0.9 * U, 0.06 * U, 0.35 * U, paint, -0.8 * U, 1.35 * U, s * 0.55 * U, b));
-      fBox(0.4 * U, 0.12 * U, 0.4 * U, dark, -0.85 * U, 1.42 * U, 0, b);
-      fBox(0.08 * U, 0.4 * U, 0.4 * U, dark, -1.05 * U, 1.65 * U, 0, b);
+      fBox(0.4 * U, 0.12 * U, 0.4 * U, dark, -0.7 * U, 1.09 * U, 0, b);
+      fBox(0.08 * U, 0.4 * U, 0.4 * U, dark, -0.95 * U, 1.35 * U, 0, b);
       // the roll bar
       [-1, 1].forEach(s => fRod([-1.2 * U, 1.3 * U, s * 0.5 * U], [-1.2 * U, 2.55 * U, s * 0.5 * U], 0.05 * U, dark, b));
       fRod([-1.2 * U, 2.55 * U, -0.5 * U], [-1.2 * U, 2.55 * U, 0.5 * U], 0.05 * U, dark, b);
-      const steer = new THREE.Mesh(new THREE.TorusGeometry(0.15 * U, 0.02 * U, 8, 16), dark); steer.rotation.y = Math.PI / 2; steer.rotation.x = 0.7; steer.position.set(-0.4 * U, 1.7 * U, 0); b.add(steer);
+      const steer = new THREE.Mesh(new THREE.TorusGeometry(0.15 * U, 0.02 * U, 8, 16), dark); steer.rotation.set(-Math.PI / 2, -0.6, 0); steer.position.set(-0.35 * U, 1.65 * U, 0); steer.userData.steeringWheel = true; b.add(steer);   // (as the row-crop tractor's: the GLB's hangs on it)
       fCyl(0.04 * U, 0.04 * U, 0.7 * U, 8, dark, 0.4 * U, 1.6 * U, 0.2 * U, b);
       // the loader: two arms from the towers to a bucket ahead of the nose
       [-1, 1].forEach(s => { fBox(0.12 * U, 0.6 * U, 0.12 * U, yellow, 0.2 * U, 1.3 * U, s * 0.42 * U, b); fRod([0.2 * U, 1.55 * U, s * 0.45 * U], [1.9 * U, 0.6 * U, s * 0.45 * U], 0.06 * U, yellow, b); });
@@ -323,8 +324,8 @@ function farm2CompactModel() {
       fCyl(0.085 * U, 0.1 * U, 0.12 * U, 10, yellow, -1.55 * U, 0.68 * U, 0, b, 'z');
       fBox(0.13 * U, 0.05 * U, 0.19 * U, yellow, -1.56 * U, 0.75 * U, 0, b);
       const hitch = new THREE.Object3D(); hitch.position.set(-1.65 * U, 0.5 * U, 0); b.add(hitch);
-      const seat = { x: -0.85 * U, y: 1.5 * U - KELO_SIT_OFFSET, z: 0 };
-      return miniature(farmJoin(b), { seat, hitch, fronts, farm: 'compact' });
+      const seat = { x: -0.7 * U, y: 1.15 * U - KELO_SIT_OFFSET, z: 0 };
+      return miniature(farmJoin(b), { seat, hitch, fronts, boardX: 0.1 * U, farm: 'compact' });
     }
 if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift([/compact utility tractor|\b55 hp\b/i, () => farm2CompactModel()]);
 

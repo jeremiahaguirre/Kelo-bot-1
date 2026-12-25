@@ -69,7 +69,7 @@ function boardFrame(now) {
       const t = state.targetPos, p = state.botPos, near = !state.riding && state.isWalking && typeof boardingSpot === 'function' && Boolean(t) && Math.hypot(t.x - p.x, t.z - p.z) < 2.5;
       for (const v of state.vehicles) {
         const m = vehicleMeshes[v.id], door = m && m.userData.door;
-        if (!door) continue;
+        if (!door || (typeof keloDoorByHand === 'function' && keloDoorByHand(v, m))) continue;   // (by his hand: js/cabdoors.js)
         // walking up to its door to get in: open it when he is a step away
         let want = false, coming = false;
         const D = boardDoors.get(v.id);
@@ -102,8 +102,8 @@ if (typeof boardingSpot === 'function') {
       const p = boardBaseSpot(v);
       const type = vehicleTypeFor(v.name), m = vehicleMeshes[v.id];
       if (!m || !type || type.mode !== 'land' || typeof drvSize !== 'function') return p;
-      const d = drvSize(v, m), seat = m.userData.seat || { x: 0, z: 0 }, a = v.rotY || 0;
-      const at = sideZ => ({ x: v.x + Math.cos(a) * seat.x + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * seat.x + Math.cos(a) * sideZ });
+      const d = drvSize(v, m), seat = m.userData.seat || { x: 0, z: 0 }, along = m.userData.boardX === undefined ? seat.x : m.userData.boardX, a = v.rotY || 0;   // (boardX: beside its steps, not beside its seat: the combine's front tyre stands between)
+      const at = sideZ => ({ x: v.x + Math.cos(a) * along + Math.sin(a) * sideZ, z: v.z - Math.sin(a) * along + Math.cos(a) * sideZ });
       const door = at(Math.min(seat.z - 1.9, -(d.half + 0.9)));
       // (the door side inside something: the other side; both: the nearest spot by the door he can stand on,
       // js/vehicles.js. The e-scooter's dock has the cafe east and a bench and a post west: the door spot stayed

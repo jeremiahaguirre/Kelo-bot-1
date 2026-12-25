@@ -179,7 +179,7 @@ const fcamView = {
   trail: [], still: 0, last: null, turnTo: null, back: null, tight: 0, bias: 0, lift: 0, inK: 0, fov: 0, near: 0, seatOk: 0, biasAt: 0, cuts: 0, lookAt: 0
 };
 const fcamRay = new THREE.Raycaster(), fcamRayO = new THREE.Vector3(), fcamRayD = new THREE.Vector3(), fcamHits = [];
-const fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
+const fcamChest = new THREE.Vector3(), fcamSpot = new THREE.Vector3(), fcamPivot = new THREE.Vector3();
 let fcamList = [], fcamOwn = null;
 
 // Does this view place the camera? (js/explore.js, and js/basements.js for his trips inside: down in a
@@ -621,7 +621,7 @@ function fcamFrame(dt) {
     if (gone > 6) t.length = 0;
     if (gone > 0.7) { t.push({ x: T.x, y: T.y, z: T.z }); if (t.length > 60) t.shift(); }
   }
-  const floorAt = (x, z) => exploreSolidGroundAt(x, z) + 0.85;
+  const sea = typeof laSurfer !== 'undefined' && laSurfer.on, floorAt = (x, z) => sea ? Math.max(exploreSolidGroundAt(x, z) + 0.85, laSurferLensFloor(x, z)) : exploreSolidGroundAt(x, z) + 0.85;
   // (the wall of his room: looked for a few times a second, drawn in and let out at the usual speeds)
   // (in a room of known size it is that, at once; as he comes in, only once the lens is in the doorway after him: he can stop
   // right inside, and it was left standing there, close behind him)
@@ -684,14 +684,18 @@ function fcamWalkGoal(dt) {
   V.insideT = V.roofNow === V.inside ? 0 : V.insideT + dt;
   if (V.insideT > 0.25) { V.inside = V.roofNow; V.insideT = 0; }
   const lift = typeof indoorTrip !== 'undefined' && indoorTrip.active && Boolean(indoorTrip.ride || indoorTrip.rideTail > 0);
-  const want = lift ? FCAM_LIFT : V.inside ? FCAM_IN : FCAM_OUT;
+  const surf = typeof laSurferView === 'function' ? laSurferView() : null;   // (on his surfboard: js/lasurfer.js)
+  // (on the board he lies, sits and goes under: it looks at his chest where that is, not where it would be if he stood)
+  V.surfK = (V.surfK || 0) + ((surf ? 1 : 0) - (V.surfK || 0)) * fcamDamp(4, dt);
+  if (V.surfK > 0.01) spot.lerp(keloBody.localToWorld(fcamChest.set(0, 0.5, 0)), V.surfK);
+  const want = surf || (lift ? FCAM_LIFT : V.inside ? FCAM_IN : FCAM_OUT);
   V.base += (want.dist - V.base) * fcamDamp(6, dt);
   V.basePitch += (want.pitch - V.basePitch) * fcamDamp(6, dt);
   // the player turned, tipped or zoomed it (a zoom is the length he left it at, against the usual one)
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), back = work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), back = surf ? surf.yaw : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;
@@ -846,6 +850,7 @@ let fcamFadeLook = 0;
 const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
 function fcamFadeable(o) {
+  if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
   if (o.userData.fcamKeep) return false;   // (the Kuber he rides in: he is seen through its glass, and a car in one piece would go like a ghost)
   if (!o.isInstancedMesh) return true;
   if (!o.boundingSphere) o.computeBoundingSphere();

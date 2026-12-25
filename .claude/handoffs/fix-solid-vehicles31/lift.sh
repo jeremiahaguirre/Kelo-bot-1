@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/955042618968/scratchpad/t; for s in tires brakes engine; do (EXTRA=/tmp/claude-0/s/955042618968/scratchpad/t/lift.cjs SITE=/tmp/claude-0/s/955042618968/scratchpad/w LOG=1 MAX=900 timeout 1200 node solid-high.cjs lift_$s /tmp/claude-0/s/955042618968/scratchpad/o/lift2-$s.json > /tmp/claude-0/s/955042618968/scratchpad/o/lift2-$s.txt 2>&1) & done; wait

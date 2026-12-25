@@ -1651,12 +1651,12 @@ function workshopChance() {
       return 0.1;
     }
 
-function workshopOnMyOwn() {
+function workshopOnMyOwn(given = null) {   // (given: this very job of the queue, { key, job, queueId })
       const capped = (typeof keloInventoryCrowded === 'function' && keloInventoryCrowded()) || (typeof keloRequestsCapped === 'function' && keloRequestsCapped());
       // The forklift: charge it when it's low, move a pallet now and then, or ask for one
-      if (typeof forkliftOnMyOwn === 'function' && Math.random() < forkliftChance()) return forkliftOnMyOwn();
-      if (!capped && typeof forkliftWanted === 'function' && Math.random() < 0.08 && forkliftWanted()) return true;
-      const pick = pickWorkshopActivity();
+      if (!given && typeof forkliftOnMyOwn === 'function' && Math.random() < forkliftChance()) return forkliftOnMyOwn();
+      if (!given && !capped && typeof forkliftWanted === 'function' && Math.random() < 0.08 && forkliftWanted()) return true;
+      const pick = given || pickWorkshopActivity();
       if (!pick) return false;
       const isOrderOrService = Boolean(pick.queueId || (typeof garageServiceDue === 'function' && garageServiceDue()));
       if (capped && !isOrderOrService) return false;

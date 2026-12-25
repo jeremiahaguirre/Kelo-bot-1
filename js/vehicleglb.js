@@ -24,6 +24,7 @@ const VGLB_PIVOT_TOLERANCE = 0.12;  // units: a GLB pivot further than this from
 const VGLB_MODELS = [
   { fn: 'pickupTruckModel', file: 'pickup.glb' },
   { fn: 'farmTractorModel', file: 'tractor.glb', args: 'row-crop' },
+  { fn: 'farm2CompactModel', file: 'compact.glb' },
   { fn: 'farmTractorModel', file: 'tractor4wd.glb', args: '4WD articulated (big = true): js/farmmodels.js TRACTOR4WD_DIM' },
   { fn: 'forkliftModel', file: 'forklift.glb' },
   { fn: 'excavatorModel', file: 'excavator.glb', args: 'js/heavymodels.js hvExcavatorModel' },
@@ -47,6 +48,7 @@ const VGLB_MODELS = [
   { fn: 'quarryCrusherModel', file: 'crusher.glb' },
   { fn: 'quarryScreenModel', file: 'screenplant.glb' },
   { fn: 'lowloaderModel', file: 'lowloader.glb', args: 'the tractor with its cab, and the trailer with its telescopic well; wrapped in js/lowloader.js' },
+  { fn: 'wreckerModel', file: 'wrecker.glb', args: 'wrapped in js/towtruck.js (its boom, wheel-lift and outriggers: wreckerBoomPose, js/maintenance.js maintLiftArm)' },
   { fn: 'planeTrailerModel', file: 'planetrailer.glb', args: 'js/planetrailer.js (its moving parts and how they are set)' },
   { fn: 'planeWingStandModel', file: 'wingstand.glb', args: 'js/planetrip.js' },
   { fn: 'planeStoolModel', file: 'stepstool.glb', args: 'js/planetrip.js' },
@@ -275,11 +277,22 @@ function vglbApply(wrap, file, glbRoot) {
         if (g.on && g.local) (wrap.userData.anchorOn || (wrap.userData.anchorOn = {}))[g.name.slice(5)] = { part: g.on, pos: g.local.pos.clone() };
       });
       wrap.userData.glbModel = file;
+      if (wrap.userData.cabFile) vglbCabTakes(wrap);
       vglbRemeasure(wrap);
       if (typeof vehicleGrainWatch === 'function') vehicleGrainWatch(wrap);   // (js/vehiclesurfaces.js)
       return true;
     }
 
+// A cab drawn in code with his marks in it (cabDrawn), and a file with a whole cab of its own (cabFile, js/towtruck.js): the file's marks, wheel and levers
+// count from now on, also on the vehicle's mesh, which got the drawn ones when it was built (js/vehicles.js buildVehicleMesh). Else he drives with his
+// hands on a wheel that is not there, and js/cabs.js puts its own dash into the file's. Not while he climbs in or out: his way goes by the old marks
+function vglbCabTakes(wrap) {
+      delete wrap.userData.cabDrawn;
+      const m = wrap.parent; if (!m || !m.userData || m.userData.anchors !== wrap.userData.anchors) return;
+      if ((typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloCabBoarding === 'function' && keloCabBoarding())) { setTimeout(() => { if (wrap.parent === m) vglbCabTakes(wrap); }, 500); return; }
+      const { controls, anchorRot, anchorOn, glbModel } = wrap.userData; Object.assign(m.userData, { controls, anchorRot, anchorOn, glbModel });
+      delete m.userData.cabDrawn; delete m.userData.keloCab;
+    }
 // Driving, parking and hauling measure a vehicle's visible meshes once and keep the result (js/driving.js
 // drvSize, js/machinepark.js parkBody, js/trips.js tripCargoBox): measure again now its look has changed
 function vglbRemeasure(wrap) {
@@ -302,8 +315,45 @@ function vglbNothing() {
 
 // Each copy gets its own materials (so fading or tinting one vehicle leaves the rest alone), set up like
 // js/realmodels.js does: glTF colours are linear, and polished metal needs something to reflect
+// Cab glass: next to no colour of its own, the sky's shine on it. Sunlight on a pale tint lay over the whole pane like milk, and he was not to be
+// seen behind it (the recovery truck, 2026-12-24)
+// The lamps of the vehicle files: dark while a vehicle stands, lit while he drives it in the dark (js/vehicles.js vehicleRideFrame calls vglbLampsSet).
+// Most of them are corners of the one mesh `bits`, known by the lamp colours of tools/blender/vehicles/look.py; the forklift's and the recovery
+// truck's are materials of their own. White shines only ahead: a reversing lamp stays dark
+const VGLB_LAMPS = { white: 1.5, red: 0.85, amber: 0.6 }, VGLB_LAMP_MAT = /^(?:lamp|glow)_(white|red|amber)$/;
+const vglbLampOn = new WeakMap();   // a `bits` material -> its uniform { value: 0 or 1 }
+function vglbLampShader(m) {
+      const on = { value: 0 }; vglbLampOn.set(m, on);
+      m.onBeforeCompile = sh => {
+        sh.uniforms.vglbLit = on;
+        // (the colours as the files hold them, linear: lamp_white, lamp_red, lamp_amber; a red knob or sign is 0.011 away)
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vVglbLamp;').replace('#include <begin_vertex>', `#include <begin_vertex>
+vVglbLamp = distance(color.rgb, vec3(0.906, 0.878, 0.761)) < 0.006 && normal.x > -0.3 ? vec3(1.0, 0.92, 0.72) * ${VGLB_LAMPS.white.toFixed(2)} : distance(color.rgb, vec3(0.576, 0.012, 0.012)) < 0.006 ? vec3(1.0, 0.03, 0.02) * ${VGLB_LAMPS.red.toFixed(2)} : distance(color.rgb, vec3(0.914, 0.341, 0.004)) < 0.006 ? vec3(1.0, 0.36, 0.01) * ${VGLB_LAMPS.amber.toFixed(2)} : vec3(0.0);`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vVglbLamp;\nuniform float vglbLit;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vVglbLamp * vglbLit;');
+      };
+      m.customProgramCacheKey = () => 'vglbLamps';
+    }
+function vglbLampsSet(root, lit) {
+      root.traverse(o => {
+        if (!o.isMesh || !o.userData.vglb) return;
+        for (const m of [].concat(o.material)) {
+          const on = vglbLampOn.get(m), k = VGLB_LAMP_MAT.exec(m.name || '');
+          if (on) on.value = lit ? 1 : 0;
+          else if (k && m.emissive) m.emissiveIntensity = lit ? VGLB_LAMPS[k[1]] / Math.max(0.05, m.emissive.r, m.emissive.g, m.emissive.b) : 0;
+        }
+      });
+    }
+const VGLB_GLASS = { color: 0x9fb6c0, opacity: 0.15, metalness: 0.7, roughness: 0.05, glint: 1.6 };
+// (the moon or a lamp in the pane is a glint, never a star over the whole cab: the grain truck's windscreen at night)
+function vglbGlassShader(sh) {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\nreflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(${VGLB_GLASS.glint.toFixed(1)}));`);
+    }
 function vglbMaterial(m, mesh = null) {
       const c = m.clone();
+      if (c.name === 'glass') { c.color.setHex(VGLB_GLASS.color); c.opacity = VGLB_GLASS.opacity; c.metalness = VGLB_GLASS.metalness; c.roughness = VGLB_GLASS.roughness; c.onBeforeCompile = vglbGlassShader; c.customProgramCacheKey = () => 'vglbGlass'; }
+      if (c.transparent) c.forceSinglePass = true;   // (a thin pane seen from both sides: once is enough, not its back and then its front)
+      if (c.name === 'bits' && c.vertexColors) vglbLampShader(c);
+      if (VGLB_LAMP_MAT.test(c.name) && c.emissive) c.emissiveIntensity = 0;
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);
       if (c.metalness > 0.3 && !c.envMap && typeof materialReflections === 'function') {
         c.envMap = materialReflections();
@@ -540,6 +590,7 @@ function vglbWrapBuilder(build, pick) {
     }
 
 if (typeof pickupTruckModel === 'function') pickupTruckModel = vglbWrapBuilder(pickupTruckModel, () => 'pickup.glb');
+if (typeof farm2CompactModel === 'function') farm2CompactModel = vglbWrapBuilder(farm2CompactModel, () => 'compact.glb');
 if (typeof farmTractorModel === 'function') farmTractorModel = vglbWrapBuilder(farmTractorModel, args => (args[0] ? 'tractor4wd.glb' : 'tractor.glb'));
 if (typeof excavatorModel === 'function') excavatorModel = vglbWrapBuilder(excavatorModel, () => 'excavator.glb');
 if (typeof dumpTruckModel === 'function') dumpTruckModel = vglbWrapBuilder(dumpTruckModel, () => 'dumptruck.glb');

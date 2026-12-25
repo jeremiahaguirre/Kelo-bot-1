@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/019887288051/scratchpad; cd $S/t; export NODE_PATH=$(npm root -g); for j in low mixer; do for s in start w; do ./whole.sh $j $s & done; done; wait; ./res.sh w-low-start-7 w-low-w-7 w-mixer-start-7 w-mixer-w-7

@@ -65,8 +65,8 @@ function garageDoorHung(door, grip) {
 const PARTSWASHER_BESIDE = { side: [0.6, 0.72], out: [0.6, 0.22] };   // (js/additive.js AM_DOOR_BESIDE: this door goes on 17 cm past its handle)
 const PARTSWASHER_LOAD = new THREE.Vector3(0, 0.2, 0.42);   // (from its turntable's middle to the near side of what lies on it, units)
 
-const LIFT2 = { x: 12, z: 5.6 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it
-gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { ...LIFT2, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
+const LIFT2 = { x: 12, z: 4.2, back: 1.4 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it (back: so far behind its posts a car's middle stands on it, or its doors open into them)
+gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { x: LIFT2.x, z: LIFT2.z, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
 gh({ key: 'lift4', name: 'Four-post lift', short: 'four-post lift', at: { ...LIFT4, ry: 0 }, size: { w: 5.2, h: 3.6, d: 9.1 }, posts: [-1, 1].flatMap(x => [-1, 1].map(z => ({ x: x * 2.4, z: z * 3.9, r: 0.35 }))), skill: 'Using a four-post lift', model: () => fourPostLiftModel(8.8, 3.2), stand: { x: 9.0, z: -4.0 } });
 gh({ key: 'tirechanger', name: 'Tire changer', short: 'tire changer', at: { x: 1.1, z: -11.4, ry: 0 }, size: { w: 1.42, h: 2.84, d: 1.79 }, skill: 'Changing tires', model: tireChangerModel });
 gh({ key: 'balancer', name: 'Wheel balancer', short: 'wheel balancer', at: { x: 3.25, z: -11.4, ry: 0 }, size: { w: 1.8, h: 2.1, d: 1.3 }, skill: 'Balancing wheels', model: wheelBalancerModel });
@@ -207,7 +207,7 @@ function garageCarSide(dy = 0.55) {
 // machine's own stand (live, 2026-12-21). Only where there is a clear way to that spot; else from where he is.
 // (size: the thing itself, for a bare point: a wheel picked off the hub is as wide as the wheel. Distances are to its
 // near face along the line to him, not to its middle)
-async function garageStepTo(ctx, at, size = null) {
+async function garageStepTo(ctx, at, size = null, step0 = 0) {
       if (!ctx || typeof ctx.walk !== 'function' || !at || typeof keloGroup === 'undefined' || !keloGroup || !ctx.site || !ctx.site.group) return;
       let c = null, hx = 0, hz = 0;
       const halves = o => { const b = new THREE.Box3().setFromObject(o); return b.isEmpty() ? null : b; };
@@ -230,7 +230,7 @@ async function garageStepTo(ctx, at, size = null) {
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
       // (a vehicle's side: a little further off, he bends to it and his chest met the fender over it, 10 cm at 0.4, nothing from 0.6 on;
       // his hands come as near to it from 0.9 as from 0.4, measured)
-      const step = at.side && !size ? GARAGE_SIDE_STEP : GARAGE_REACH_STEP;
+      const step = step0 || (at.side && !size ? GARAGE_SIDE_STEP : GARAGE_REACH_STEP);
       if (d - r <= step) { if (d > 0.2) await garageTurnTo(c); return; }
       const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
       // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
@@ -286,7 +286,7 @@ async function garageTake(model, from, ctx = null, opts = null) {
       await keloHandoffSettled();
       // (his hands off the machine's controls first: held there, they went to the rotor only as it left the lathe, 27 cm short, BUG-122)
       if (ctx && typeof ctx.idle === 'function') ctx.idle();
-      await garageStepTo(ctx, from, model);
+      await garageStepTo(ctx, from, model, opts && opts.step);
       const part = model.clone(true), c = new THREE.Group();
       // (at the size it is drawn at: a machine's parts are in metres inside a group scaled 1.6, and a wheel shrank from
       // 1.09 to 0.68 units as he took it)
@@ -312,9 +312,9 @@ async function garageTake(model, from, ctx = null, opts = null) {
       return true;
     }
 // Out of his hands into part's place (part shows as he lets go), or onto a world point { x, y, z } (put back on the car)
-async function garageSetDown(part, ctx = null) {
+async function garageSetDown(part, ctx = null, opts = null) {
       if (!garageCanCarry() || typeof carriedObject === 'undefined' || !carriedObject) { if (part && part.isObject3D) part.visible = true; return; }
-      await garageStepTo(ctx, part, carriedObject);
+      await garageStepTo(ctx, part, carriedObject, opts && opts.step);
       let to = part, shown = false;
       if (part && part.isObject3D) {
         part.updateMatrixWorld(true);
@@ -323,7 +323,7 @@ async function garageSetDown(part, ctx = null) {
       }
       const up = await garageBendTo(part && part.isObject3D ? part : to, carriedObject);
       try {
-        setCarriedObject(null, 0, { to, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
+        setCarriedObject(null, 0, { to, way: (opts && opts.way) || null, placed: obj => { if (obj) keloHandoffDispose(obj); if (part && part.isObject3D) part.visible = true; shown = true; } });
         await keloHandoffSettled();
       } finally { if (up) await up(); }
       if (!shown && part && part.isObject3D) part.visible = true;
@@ -382,7 +382,7 @@ registerWorkshopMachine({
     const vname = plainItem(v.name).toLowerCase();
     // The lift for it, where he stands beside the vehicle on it, and under it
     const lift = garageLiftFor(v, service), spot = hallLiftSpot(lift), size = vehicleSizeOf(v);
-    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? 2.4 : lift === 'lift2' ? 1.5 : 0.9) };
+    const side = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.75, z: spot.z + (/^(tires|brakes)$/.test(service) ? (lift === 'columns' ? 1.2 : 2.4) : lift === 'lift2' ? 1.5 : 0.9) };   // (on the column lifts between two of them: at 2.4 he was to stand in the handle of one, and stood 35 to 40 s before it, BUG-557)
     const nose = { x: spot.x - (size ? Math.min(size.x, size.z) / 2 : 1.4) - 0.45, z: spot.z - 2.2 };
     const low = () => garageCarSide(0.75), hub = () => garageCarSide(0.62), big = lift === 'columns' || lift === 'floor', hood = () => (!big && hallHoodPoint(vehicleMeshes[v.id])) || garageCarSide(big ? 1.35 : 1.1);   // (a big machine's hood is 1.5 m over his reach: he works at the side of its frame, BUG-206)
     hood.still = true;
@@ -425,7 +425,7 @@ registerWorkshopMachine({
         // (a wheel off the hub into his hands, to the tire changer; a rotor for the brake lathe)
         const tc = hallMachineModel(service === 'tires' ? 'tirechanger' : 'brakelathe'), tu = tc && tc.userData;
         const part = tu && (service === 'tires' ? tu.sideWheel || tu.wheel : tu.rotor);
-        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null; await garageTake(part, w || garageCarSide(), ctx); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
+        if (part) { ctx.say(service === 'tires' ? 'Lifting the wheel off the hub' : 'Taking the rotor off the hub'); const w = service === 'tires' ? hallWheelNear() : null; await garageTake(part, w || garageCarSide(), ctx, w ? { step: 0.85, way: new THREE.Vector3(-0.75, 0, 0) } : null); if (w && carriedObject) { wnTrip.wheelOff = w.name; hallVehicleParts(vehicleMeshes[v.id]); } }
         return true;
       });
     }
@@ -436,7 +436,11 @@ registerWorkshopMachine({
         await nitrile(ctx, machineStand(ctx.def));
         // 1. The wheel stood against the rubber pad, the bead breaker blade pushes the bead off the rim
         // (the wheel he carried over stood against the pad)
-        if (u.sideWheel) await garageSetDown(u.sideWheel, ctx);
+        if (u.sideWheel) {   // (squatting before the wheel's own place, not before the machine's housing: his shins were in it for 2.7 s)
+          const b = new THREE.Box3().setFromObject(u.sideWheel, true), G = ctx.site.group.position;
+          if (!b.isEmpty()) { try { await ctx.walk((b.min.x + b.max.x) / 2 + 0.12 - G.x, b.max.z + 0.75 - G.z); } catch (e) { /* from where he stands */ } }
+          await garageSetDown(u.sideWheel, ctx, { step: 0.85 });
+        }
         await machineStep(ctx, 'Breaking the bead on the tire changer', 3000, k => {
           const push = Math.sin(Math.min(1, k * 2.5) * Math.PI);
           u.breaker.rotation.z = -0.32 * push;
@@ -470,13 +474,15 @@ registerWorkshopMachine({
         const u = ctx.model.userData;
         useWorkshopSupply('wheelWeights', 4, 'Balancing');
         // (the wheel he carried over onto the balancer's shaft)
-        await garageSetDown(u.wheel, ctx);
+        const off = new THREE.Vector3(-0.6, 0, 0);   // (along its shaft)
+        await ctx.animate(500, k => { u.hood.rotation.x = -1.1 * k; });   // (the hood up and back first: the wheel went on through it)
+        await garageSetDown(u.wheel, ctx, { way: off, step: 0.85 });
         await machineStep(ctx, 'Spinning each wheel on the balancer', 4000, (k, t) => {
-          u.hood.rotation.z = k > 0.1 && k < 0.85 ? 0 : 1.1;
+          u.hood.rotation.x = -1.1 * (1 - smoothstep(k / 0.1) * (1 - smoothstep((k - 0.85) / 0.12)));
           u.wheel.rotation.x = k > 0.15 && k < 0.8 ? t * 30 : 0;
         }, '15 grams on the inside... spin again: zero, zero. Balanced.');
         // (off the shaft and carried back to the car)
-        if (!(await garageTake(u.wheel, u.wheel, ctx))) u.wheel.visible = false;
+        if (!(await garageTake(u.wheel, u.wheel, ctx, { way: off, step: 0.85 }))) u.wheel.visible = false;
         machineSkill('balancer', 4);
         return true;
       });

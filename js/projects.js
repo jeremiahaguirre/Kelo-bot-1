@@ -229,6 +229,8 @@ function megaStageProgress(p, plan) {
     }
 // Why he would not work on a stage right now (null when he can): the dark, a break, sleep, his needs
 function megaWhyNotNow(p, t = megaNow()) {
+      // (the papers of a machine of the board line lie at the Post Office: he goes for them first. They lay there 1.1 clock hours while he built on, BUG-536)
+      if (typeof lineMailCome === 'function' && lineMailCome()) return 'a machine for floor 2 has come';
       const hr = megaWorldHour(t);
       if (hr < MEGA_DAY_START || hr >= MEGA_DAY_END) return 'it is dark: I build in daylight';
       if (megaWork(p).restUntil > t) return 'I am taking a break';

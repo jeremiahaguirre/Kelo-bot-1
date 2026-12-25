@@ -32,7 +32,7 @@ def station(SX, CUSH, FLOOR, arm, brake):
         for z in (-.09, -.035): lathe([(.026, -.010), (.026, .006), (.022, .008)], S, 'y', z=z, seg=12, cap=False); lathe([(0, .0065), (.022, .0065)], 'screen', 'y', z=z, seg=10, cap=False)
         for i in range(3): box(-.012, .012, -.01, .012, .035+i*.034-.011, .035+i*.034+.011, ('lever_yellow', 'bit_black', 'knob_red')[i], 0)
     with wall(PX-.10, (PT+FLOOR)/2+.05, 0, '-x'): info(.09, .06)
-    sw = empty('ctl_steering', (SWX, SWY, 0), rz=-A)
+    sw = empty('ctl_steering', (SWX + .05, SWY, 0), rz=-A)      # (drawn 5 cm out on its column: his belly was in the rim as he got up)
     with on(sw): steering(R, .016, column=.33); lathe([(.034, .16), (.034, .30)], B, 'x', seg=10)
     for nm, a in (('grip_L', 150), ('grip_R', 30)): empty('mark_' + nm, (0, R*math.sin(math.radians(a)), R*math.cos(math.radians(a))), parent=sw)
     pl = empty('ctl_propel', (SX+.2, CUSH+(.15 if arm > .34 else .14), arm))

@@ -99,7 +99,8 @@ function exploreSyncFromCamera() {
     }
 
 function exploreClampState(s) {
-      s.target.x = exploreClamp(s.target.x, EXPLORE_BOUNDS.minX, EXPLORE_BOUNDS.maxX);
+      // (on his surfboard he is out past LA's shore, and the view with him: js/lasurfer.js)
+      s.target.x = exploreClamp(s.target.x, EXPLORE_BOUNDS.minX - (typeof laSurfer !== 'undefined' && laSurfer.on ? 170 : 0), EXPLORE_BOUNDS.maxX);
       s.target.z = exploreClamp(s.target.z, EXPLORE_BOUNDS.minZ, EXPLORE_BOUNDS.maxZ);
       s.dist = exploreClamp(s.dist, state.cameraMode === 'follow' ? EXPLORE_LIMITS.minFollow : EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
       s.pitch = exploreClamp(s.pitch, EXPLORE_LIMITS.minPitch, EXPLORE_LIMITS.maxPitch);

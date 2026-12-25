@@ -269,6 +269,7 @@ function agendaWaitSatisfied(t) {
 // The things he is waiting for are at the Post Office: that makes going for the mail more urgent
 function agendaMailWaiting() {
       const mail = state.mailbox || [];
+      if (mail.some(m => m.kind === 'linecrate')) return true;   // (a machine of the board line has come: its papers lay there over an hour until he felt like fetching mail, BUG-533)
       return agendaOpenTasks().some(t => t.status === 'waiting' && t.waitingFor && (agendaItemsAtPostOffice(t.waitingFor.items)
         // a kit sent from one of this task's own parts lists
         || mail.some(m => m.jobKit && ((t.data && t.data.reqIds) || []).includes(m.jobKit.reqId))));

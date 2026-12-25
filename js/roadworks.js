@@ -1153,6 +1153,40 @@ function rwMat(key, look) {
       rwMatCache[key] = m;
       return m;
     }
+// A survey stake stands in the ground at `at`; pushed over by a machine it leans the way it was pushed, bent: [that way, how far] (radians), and
+// stays so (e.bent in the road's edit, saved with it). BUG-568: the compactor drove straight through them as it turned onto its road and off it
+const RW_STAKE = 0.6, rwStakeRows = new Map(), _rwStakeAxis = { v: null };
+function rwStakeLean(at, bent) {
+      const { o, f } = at, a = bent ? bent[1] : 0, dx = bent ? Math.sin(bent[0]) : 0, dz = bent ? Math.cos(bent[0]) : 0, up = Math.cos(a), out = Math.sin(a), on = (q, h) => {
+        q.position.set(at.x + dx * out * h, at.y + Math.max(up * h, 0.025 * out), at.z + dz * out * h);
+        q.quaternion.setFromAxisAngle((_rwStakeAxis.v || (_rwStakeAxis.v = new THREE.Vector3())).set(dz, 0, -dx), a);
+      };
+      on(o, RW_STAKE / 2); on(f, 0.58);
+    }
+// How far a machine's side stands past the stake, and which way it pushes it: out over its nearest side. l: the stake in the machine's frame, size: drvSize
+function rwStakePush(size, a, b) {
+      const L = size.len / 2 - Math.abs(a - (size.cx || 0)), W = size.half - Math.abs(b);
+      return L <= 0 || W <= 0 ? null : L < W ? { in: L, a: Math.sign(a - (size.cx || 0)) || 1, b: 0 } : { in: W, a: 0, b: Math.sign(b) || 1 };
+    }
+function rwStakesFrame() {
+      if (!rwStakeRows.size || !state.riding) return;
+      const v = state.vehicles.find(q => q.id === state.riding), m = v && vehicleMeshes[v.id]; if (!m || (m.userData.alt || 0) > 1) return;
+      const size = drvSize(v, m), C = Math.cos(m.rotation.y), S = Math.sin(m.rotation.y), far = size.len / 2 + Math.abs(size.cx || 0) + size.half;
+      for (const [id, g] of rwStakeRows) {
+        if (!g.parent) { rwStakeRows.delete(id); continue; }
+        const R = g.userData.stakes; let moved = false;
+        for (let i = 0; i < R.stakes.length; i++) {
+          const at = R.stakes[i], x = at.x - m.position.x, z = at.z - m.position.z; if (Math.abs(x) > far || Math.abs(z) > far) continue;
+          const push = rwStakePush(size, x * C - z * S, x * S + z * C); if (!push) continue;
+          const lean = push.in >= RW_STAKE ? Math.PI / 2 : Math.asin(push.in / RW_STAKE), was = (R.e.bent || {})[i]; if (was && was[1] >= lean - 0.01) continue;
+          const way = was ? was[0] : Math.atan2(push.a * C + push.b * S, -push.a * S + push.b * C);
+          (R.e.bent || (R.e.bent = {}))[i] = [+way.toFixed(2), +lean.toFixed(2)]; rwStakeLean(at, R.e.bent[i]);
+          at.o.updateMatrix(); at.f.updateMatrix(); R.lath.setMatrixAt(i, at.o.matrix); R.tape.setMatrixAt(i, at.f.matrix); moved = true;
+        }
+        if (moved) R.lath.instanceMatrix.needsUpdate = R.tape.instanceMatrix.needsUpdate = true;
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(rwStakesFrame);
 function proRoadMesh(e) {
       const g = new THREE.Group();
       const W = e.width || RW_LANE_UNITS, len = Math.hypot(e.toX - e.x, e.toZ - e.z);
@@ -1196,19 +1230,20 @@ function proRoadMesh(e) {
       // Survey stakes with orange flagging along both edges (gone once the base is down)
       const staked = ['staked', 'cleared', 'graded', 'subgrade'].includes(cur) || ['staked', 'cleared', 'graded', 'subgrade'].includes(prev);
       if (staked && typeof perfInstances === 'function') {
-        const posts = [], flags = [];
+        const posts = [], flags = [], stakes = [];
         const reach = cur === 'staked' ? prog : 1;
         for (let d = 0; d <= len * reach; d += Math.max(4.8, len / 60)) {
           [-1, 1].forEach(s => {
             const p = rwAlong(e, d / (len || 1), s * (W / 2 + 0.35));
             const y = getIslandGroundHeight(p.x, p.z);
-            const o = new THREE.Object3D(); o.position.set(p.x, y + 0.3, p.z); posts.push(o);
-            const f = new THREE.Object3D(); f.position.set(p.x, y + 0.58, p.z); flags.push(f);
+            const o = new THREE.Object3D(), f = new THREE.Object3D(), at = { x: p.x, y, z: p.z, o, f };
+            rwStakeLean(at, (e.bent || {})[stakes.length] || null); stakes.push(at); posts.push(o); flags.push(f);
           });
         }
         if (posts.length) {
-          g.add(perfInstances(new THREE.BoxGeometry(0.05, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.9 }), posts, { castShadow: true }));
-          g.add(perfInstances(new THREE.BoxGeometry(0.12, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), flags));
+          const lath = perfInstances(new THREE.BoxGeometry(0.05, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.9 }), posts, { castShadow: true });
+          const tape = perfInstances(new THREE.BoxGeometry(0.12, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), flags);
+          g.add(lath, tape); g.userData.stakes = { e, stakes, lath, tape }; rwStakeRows.set(e.id, g);
         }
       }
       // Lines: a dashed yellow centre line and white edge lines (a road), or runway markings

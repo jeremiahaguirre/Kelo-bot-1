@@ -139,6 +139,7 @@ function farmPlain(s) { return String(s || '').replace(/^(an?|the)\s+/i, ''); }
 // He walks (or rides) to a spot and waits until he is there (long trips: up to `ms`)
 // (measured to where he was sent, not to state.targetPos: a walk that gives up resets that to where he stands,
 // and he is sent again a couple of times before the step gives up)
+const FARM_NOSE_NEAR = 3;
 async function farmGo(target, ms = 240000, within = 0) {   // (within: only a place on the way, so near is there)
       const goal = { x: target.x, z: target.z };
       farmWayCard('Off to work on the farm', '🌾', 'There is work waiting on the farm.');
@@ -148,11 +149,16 @@ async function farmGo(target, ms = 240000, within = 0) {   // (within: only a pl
       let paused = 0;
       const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
-        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
-        if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
+        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through. And while he straps on or takes off his snowshoes: given
+        // up at once then, setting up the quarry's crusher ended "stuck" in the snow, three times in 10 s)
+        if (typeof keloSeeingTo === 'function' ? keloSeeingTo() : typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const strip = farmImplState.strip;
         if (strip && (state.riding !== strip.vehicle || Math.abs(state.botPos.z - strip.end.z) > 1)) return false;
         if (Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < near) return true;
+        // (its nose at the place, and something stands on that: there, as any drive has it, js/vehicles.js driveVehicleRun. Sent off again and again the grain
+        // truck stood a unit off the buyer's place by the road, and the haul came to nothing, BUG-553)
+        const nose = state.riding && !(farmToolOn(state.riding) || strip) && typeof drvState !== 'undefined' && drvState.nearEnough;
+        if (nose && nose.id === state.riding && nose.at >= t0 && Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < FARM_NOSE_NEAR) return true;
         if (Math.hypot(state.targetPos.x - goal.x, state.targetPos.z - goal.z) > 0.05) {
           if (++resent > 2) return false;
           state.targetPos = { ...goal };
@@ -2495,7 +2501,9 @@ async function farmLandStep(key) {
               // fence and by its post, one on top of the other, and the lane was never finished, 2026-12-23)
               const last = S.id !== 'west' && idx === P.length - 1, at = last ? farmWorld(9, FARM_GATE_DM) : { x: P[idx][0], z: P[idx][1] }, by = S.id !== 'west' ? farmWorld(20, FARM_GATE_DM + 9) : { x: at.x, z: at.z + 3 };   // (in the yard from the first stretch on: beside the grader's spot at the road's end, 3 u off, there is no room for both, BUG-388)
               // (a hand's width does not matter here: the grader stood 1 u beside its spot and tried again and again)
-              const there = async (v, q, speed) => (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
+              // (one that stands there already is left alone: he got off the grader, which stood before the gate, to walk round to the truck in the yard and
+              // came no more past it, over and over, BUG-548)
+              const there = async (v, q, speed) => (state.riding !== v.id && Math.hypot(v.x - q.x, v.z - q.z) < 3) || (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
               if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
             }
             await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));

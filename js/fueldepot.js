@@ -138,7 +138,7 @@ function fuelDepotApron(g, y0) {
       const F = FUEL_DEPOT, w = F.bund.hw * 2, d = 12, geo = new THREE.PlaneGeometry(w, d, 24, 15).rotateX(-Math.PI / 2), P = geo.attributes.position, z0 = -F.bund.hd - 6;
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i) + z0; P.setY(i, getIslandGroundHeight(F.x + x, F.z + z) - y0 + 0.03); }
       geo.computeVertexNormals();
-      const a = new THREE.Mesh(geo, floorMaterial('concrete', { color: 0x8f8a82 })); a.position.set(0, 0, z0); a.receiveShadow = true; a.name = 'depot_ground_slab'; a.userData.solidPass = 'the ground itself'; g.add(a);
+      const a = new THREE.Mesh(geo, floorMaterial('concrete', { color: 0x8f8a82, snow: true })); a.position.set(0, 0, z0); a.receiveShadow = true; a.name = 'depot_ground_slab'; a.userData.solidPass = 'the ground itself'; g.add(a);
       FUEL_DEPOT_FUELS.forEach(f => { const q = F.pumps[f], low = getIslandGroundHeight(q.x, q.z) - y0, h = Math.max(0.05, 0.02 - low + 0.1); const o = new THREE.Mesh(new THREE.BoxGeometry(2.2, h, 1.3), floorMaterial('concrete', { color: 0xaaa69d })); o.position.set(q.x - F.x, 0.02 - h / 2, q.z - F.z); o.receiveShadow = true; o.name = 'pump_foot'; g.add(o); });
     }
 // (no grass through its concrete: the apron and the floor inside the bund's walls, BUG-464)
@@ -505,14 +505,14 @@ function fuelTowTurn(tow) { const m = vehicleMeshes[tow.id], me = m && typeof dr
 
 // The way there for the truck with the trailer behind it, both looked at, forward only (js/lowloader.js articWayJob): to the first of these
 // lines ({ goal, rotY }) it can get to. For driveVehicle's opts.planned; null: none, then it goes as before
-const FUEL_TOW_LOOKS = 15000, FUEL_TOW_TRIES = 12;
+const FUEL_TOW_BENDS = [1, 1.5, 2.2], FUEL_TOW_LOOKS = 15000, FUEL_TOW_TRIES = 12;
 function fuelTowWay(tow, lines) {
       const m = vehicleMeshes[tow.id];
       if (!m || !fuelDepotBowser || typeof articWayJob !== 'function' || typeof drvSize !== 'function' || typeof drvCell !== 'function') return null;
       return async from => {
         const me = drvSize(tow, m), pb = parkBody(tow, m), U = 1.6, round = Math.max(me.half, FUEL_BOWSER.wM * U / 2) + 0.15, b = fuelDepotBowser.position;
         const x0 = me.cx - me.len / 2 + round, x1 = me.cx + me.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), T = FUEL_BOWSER.lenM * U / 2, L = FUEL_BOWSER.hitchM * U;
-        const B = { kp: pb.cx - pb.len / 2, Lt: L, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), back: [L - T / 2, L, L + T - round], bx: b.x, bz: b.z };
+        const B = { kp: pb.cx - pb.len / 2, Lt: L, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), back: [L - T / 2, L, L + T - round], bx: b.x, bz: b.z, bends: FUEL_TOW_BENDS };
         // (only where both have room as they stop there)
         const stands = q => { if (q.rotY === undefined) return true; const h = q.rotY + Math.PI / 2, s = Math.sin(h), c = Math.cos(h); return articOn(B, articRoom(tow, from, [q.goal], round), q.goal.x, q.goal.z, h, q.goal.x + s * (B.kp - L), q.goal.z + c * (B.kp - L)).room > 0; };
         for (const q of lines.filter(stands).slice(0, FUEL_TOW_TRIES)) {
@@ -949,6 +949,11 @@ function fuelDepotNext(fuel) {
       return (state.vehicles || []).filter(v => fuelNeededBy(v) === fuel && state.riding !== v.id && !v.broken && !fuelCooling(v) && fuelLeft(v) < (fuelWanted.has(v.id) ? 99 : 60))
         .sort((a, b) => rank(a) - rank(b) || fuelLeft(a) - fuelLeft(b))[0] || null;
     }
+// What else stands where one is filled (not what has to be filled there itself, nor what cannot be driven home)
+function fuelAtPump(fuel, next) {
+      const P = FUEL_DEPOT.pumps[fuel];
+      return (state.vehicles || []).find(q => q !== next && state.riding !== q.id && !q.broken && Math.abs(q.x - P.x) < 4 && q.z < P.z && q.z > P.z - 9 && homeBayFor(q) && Math.hypot(q.x - homeBayFor(q).x, q.z - homeBayFor(q).z) > 2.2) || null;
+    }
 function fuelDepotQueue(fuel, wanted = null) {
       if (typeof doWhenFree !== 'function') return;
       if (wanted) { if (fuelCooling(wanted)) return; fuelWanted.add(wanted.id); }
@@ -958,6 +963,11 @@ function fuelDepotQueue(fuel, wanted = null) {
         const v = fuelDepotNext(fuel);
         // (one queued while he was at another: that one was enough for now)
         if (!v || (!fuelWanted.has(v.id) && Date.now() < fuelRestUntil)) return;
+        // (one that was filled and still stands at the pump goes home first: a game loaded while he was driving it home left it there, and he
+        // drove up behind it with the next one again and again, BUG-544)
+        const there = fuelAtPump(fuel, v);
+        if (there && !(await returnVehicleHome(there))) coolDownActivity('depot:' + v.id);
+        if (fuelCooling(v)) return;
         fuelWanted.delete(v.id);
         const had = fuelLeft(v), ok = await fuelDepotRefuel(v, undefined, { trips: FUEL_AUTO_CANS });
         if (!ok && !(fuelLeft(v) >= 25 && fuelLeft(v) > had) && typeof coolDownActivity === 'function') coolDownActivity('depot:' + v.id);

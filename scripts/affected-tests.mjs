@@ -9,6 +9,7 @@
 //   - it names a changed source file (e.g. 'look.js' or path.join(..., 'look.js'));
 //   - it uses a top-level name (function/const/let/class) that a changed js/ game script declares (they share one global scope);
 //   - it reads through the whole js folder (a guard over all scripts) and any js/ script changed;
+//   - it reads a whole folder of models and a model in that folder changed, or the script in tools/blender/ that makes it (BUG-555);
 //   - it is tests/bundle-load.test.js and any script in index.html changed (the whole bundle must still load);
 //   - tests/harness.js, tests/bundle-sandbox.js, package.json or package-lock.json changed (then every test runs).
 // The full suite (`npm test`) still runs once before anything merges to main.
@@ -51,6 +52,14 @@ const namesByFile = new Map(srcChanged.filter(f => f.startsWith('js/')).map(f =>
 const anyJsChange = srcChanged.some(f => f.startsWith('js/'));
 const anyBundleChange = srcChanged.some(f => bundleScripts.has(f)) || changed.has('index.html');
 
+// A model's Blender script counts as the model it makes; a script that makes none of its own (vkit.py, look.py) as its whole folder.
+const models = new Set(), modelDirs = new Set();
+for (const f of changed) {
+  const m = /^tools\/blender\/(.+)\.py$/.exec(f), made = m && `assets/models/${m[1]}.glb`;
+  if (made && fs.existsSync(path.join(ROOT, made))) models.add(made);
+  if (/^assets\/models\/.+\.glb$/.test(f) || made) modelDirs.add(path.dirname(made || f).split('/').pop());
+}
+
 const picked = new Map();
 for (const t of tests) {
   if (runAll) { picked.set(t, 'harness/deps changed'); continue; }
@@ -59,7 +68,9 @@ for (const t of tests) {
   const text = fs.readFileSync(path.join(ROOT, t), 'utf8');
   if (anyJsChange && /readdirSync\(/.test(text) && /['"`]js['"`]/.test(text)) { picked.set(t, 'reads all of js/'); continue; }
   const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) || []);
-  for (const f of changed) {
+  const whole = /readdirSync\(/.test(text) && /\.glb/.test(text) && [...modelDirs].find(d => new RegExp(`['"\`/]${d}['"\`/]`).test(text));
+  if (whole) { picked.set(t, `reads all of ${whole}/`); continue; }
+  for (const f of new Set([...changed, ...models])) {
     const baseName = path.basename(f), dir = path.dirname(f);
     // The path itself, or path.join(..., 'dir', 'name') style: the name plus its folder in quotes (root files need only the name).
     const namesFile = text.includes(f) || (text.includes(baseName) && (dir === '.' || new RegExp(`['"\`]${dir.split('/').pop()}['"\`/]`).test(text)));

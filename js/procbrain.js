@@ -29,7 +29,7 @@ function pbPickWeighted(items) {
 
 // One of the places he knows (js/goaltemplates.js GOAL_SPOTS), to look round at
 function pbLookRound(s) {
-      return { key: 'look:' + s.place, title: `Looking round ${s.place}`, emoji: '🧭', place: s.place, spot: () => s, act: 'look', about: s.place, say: pick(s.note), diary: `I went to ${s.place}. ${pick(s.note)}` };
+      return { key: 'look:' + s.place, title: `Looking round ${s.place}`, emoji: '🧭', place: s.place, spot: () => s, ...(s.face ? { face: () => s.face } : {}), act: 'look', about: s.place, say: pick(s.note), diary: `I went to ${s.place}. ${pick(s.note)}` };
     }
 
 // Everything this free moment could be about, with where it is (if anywhere)

@@ -1,0 +1,135 @@
+| A pickup truck | 7.6 cm 0.73 s thigh / 3.4 cm 3.37 s sole / 9.7 cm 1.57 s thigh door 1.5 free 1.5 |
+      now seat sole l ctl_pedal_brake_rubber 3.4 cm 3.37 s @0.87,0.54,-0.29 u1
+      now out thigh l body_seat_cloth 6.9 cm 0.77 s @0.17,0.65,-0.25 u0.19
+      now out trunk body_seat_cloth 9.7 cm 0.43 s @0.16,0.73,-0.58 u0.54 over the seat limit
+      now in thigh l body_seat_cloth 6.9 cm 0.43 s @0.1,0.63,-0.67 u0.67
+      now in trunk body_seat_cloth 7.6 cm 0.37 s @0.15,0.72,-0.62 u0.7
+| A heavy wrecker tow truck | 12.5 cm 2.90 s trunk / 4.3 cm 2.43 s forearm / 9.4 cm 0.57 s head door 1.1 free 1.1 |
+      now in trunk hv-atlas 12.5 cm 1.00 s @0.23,1.1,-0.27 u0.09
+      now in thigh l hv-atlas 6.9 cm 1.20 s @0.2,1.1,-0.24 u0.11
+      now seat forearm l SphereGeometry 4.3 cm 1.90 s @2.15,2.3,-0.25 u1
+      now in thigh r hv-atlas 6.9 cm 1.00 s @0.83,1.1,-0.72 u0.19
+      now in trunk hv-steel 12.5 cm 0.53 s @0.44,1.13,-0.45 u0.15
+| A helicopter | 12.5 cm 0.73 s arm / 3.4 cm 3.57 s sole / 0.0 cm 0.00 s |
+      now seat sole r ctl_pedal_L_steel 3.4 cm 3.57 s @0.82,0.83,0.17 u1
+      now seat sole l ctl_pedal_R_steel 3.4 cm 3.57 s @0.82,0.83,0.33 u1
+      now in arm r body_seat 4.7 cm 0.30 s @0,1.16,0.45 u0.81
+      now in head body_glass 7.7 cm 0.13 s @0.15,1.43,0.56 u0.82
+      now in thigh r body_paint_white 6.9 cm 0.13 s @0.11,0.74,0.53 u0.84
+| A combine harvester | 9.9 cm 1.77 s thigh / 3.4 cm 3.57 s sole / 8.4 cm 2.07 s arm door 2.5 free 2.5 |
+      now seat sole r body_console_grey 3.4 cm 3.57 s @2.67,2.41,-0.07 u1
+      now in thigh r body_seat_passenger 6.9 cm 0.47 s @2.62,2.73,-0.75 u0.77
+      now in thigh l body_seat_passenger 6.9 cm 0.33 s @2.61,2.7,-0.81 u0.72
+      now out arm l wheel_FL_tyre 4.7 cm 0.47 s @2.46,1.32,-1.89 u0.76
+      now out thigh l body_seat_passenger 6.9 cm 0.30 s @2.48,2.72,-0.5 u0.22
+| A low-loader: a heavy-haul tractor | 5.0 cm 0.50 s shin / 0.0 cm 0.00 s / 5.0 cm 0.30 s thigh door 1.5 free 1.5 |
+      now in shin l body_rubber 5 cm 0.17 s @1.21,1.49,-1.15 u0.79
+      now in shin l body_paint_blue 5 cm 0.13 s @1.21,1.41,-1.22 u0.76
+      now in shin l body_frame_dark 5 cm 0.10 s @1.21,1.49,-1.15 u0.79
+      now out thigh l body_paint_blue 4.8 cm 0.10 s @1.18,1.38,-1.22 u0.63
+      now in thigh r body_steel 3.3 cm 0.13 s @1.33,0.94,-1.3 u0.36
+| A snowmobile | 4.3 cm 0.07 s forearm / 0.0 cm 0.00 s / 0.0 cm 0.00 s |
+      now in forearm l body_black 4.3 cm 0.03 s @0.17,1.07,0.29 u0.79
+      now in shin r body_black 3 cm 0.03 s @-0.08,0.55,-0.28 u0.97
+| A 180 hp row-crop tractor with 3-p | 4.7 cm 2.07 s arm / 3.4 cm 3.53 s sole / 4.7 cm 1.73 s forearm door 2.5 free 2.5 |
+      now seat sole r body_console_grey 3.4 cm 3.53 s @-0.3,1.56,-0.07 u1
+      now in arm l door_glass 4.7 cm 1.27 s @-0.45,1.73,-1.06 u0.21
+      now out forearm l door_glass 4.3 cm 0.67 s @-0.43,1.98,-0.79 u0.49
+      now in forearm l body_paint_teal 4.3 cm 0.53 s @-0.52,1.45,-1.24 u0.17
+      now in sole r body_console_grey 3.4 cm 0.53 s @-0.26,1.56,-0.08 u0.87
+| A KX308 excavator | 4.7 cm 2.13 s forearm / 0.0 cm 0.00 s / 5.6 cm 1.23 s forearm door 3.2 free 3.2 |
+      now in forearm r ctl_console_L_console_grey 4.3 cm 1.20 s @0.14,1.71,-1.03 u0.79
+      now out forearm r ctl_console_L_console_grey 4.3 cm 0.73 s @0.22,1.63,-0.99 u0
+      now in arm r ctl_console_L_console_grey 4.7 cm 0.63 s @0.06,1.66,-1.02 u0.89
+      now out arm r ctl_console_L_console_grey 4.7 cm 0.63 s @0.08,1.66,-0.98 u0
+      now in forearm r house_black 4.3 cm 0.33 s @0.78,1.8,-1.1 u0.47
+| A mountain bike | 4.3 cm 0.03 s forearm / 0.0 cm 0.00 s / 4.3 cm 0.07 s forearm |
+      now out forearm l body_frame_teal 4.3 cm 0.07 s @0.04,0.72,-0.01 u0.63
+      now in forearm l body_frame_teal 4.3 cm 0.03 s @0.01,0.68,-0.01 u0.4
+| A 450 hp four-wheel-drive articula | 3.4 cm 0.90 s sole / 3.4 cm 3.57 s sole / 6.9 cm 1.37 s thigh door 2.5 free 2.5 |
+      now seat sole r body_console_grey 3.4 cm 3.57 s @0.09,2.21,-0.08 u1
+      now seat trunk ctl_steering_black 3.2 cm 1.47 s @-0.29,2.94,0 u1
+      now out thigh r body_seat_passenger 6.9 cm 0.33 s @-0.3,2.54,-0.52 u0.26
+      now out arm l door_glass 4.7 cm 0.30 s @-0.91,2.64,-1.2 u0.48
+      now out shin r body_seat_passenger 5 cm 0.27 s @-0.28,2.52,-0.49 u0.26
+| A bulldozer | 6.3 cm 1.03 s arm / 0.0 cm 0.00 s / 5.0 cm 1.23 s forearm door 2.0 free 2.0 |
+      now out forearm r body_black 4.3 cm 0.63 s @-0.34,2.36,-0.74 u0.32
+      now in arm r body_black 4.7 cm 0.50 s @-0.34,2.68,-0.77 u0.53
+      now out arm r body_glass 4.7 cm 0.43 s @-0.33,2.41,-0.77 u0.33
+      now in forearm r body_black 4.3 cm 0.40 s @-0.34,2.69,-0.8 u0.53
+      now out arm r body_black 4.7 cm 0.30 s @-0.38,2.38,-0.74 u0.32
+| An electric scooter | 4.1 cm 0.93 s hand / 4.1 cm 3.57 s hand / 4.1 cm 1.00 s hand |
+      now seat hand l steerPivot_rubber 4.1 cm 3.57 s @0.26,0.87,0.18 u0
+      now seat hand r steerPivot_rubber 4.1 cm 3.57 s @0.26,0.87,-0.18 u0
+      now seat hand l steerPivot_steel 4.1 cm 3.57 s @0.27,0.87,0.18 u0
+      now seat hand r steerPivot_steel 4.1 cm 3.57 s @0.27,0.87,-0.18 u0
+      now out hand l steerPivot_rubber 4.1 cm 1.00 s @0.26,0.87,0.18 u0
+| A 55 hp compact utility tractor wi | 4.3 cm 0.07 s hand / 0.0 cm 0.00 s / 0.0 cm 0.00 s |
+      now in hand l body_paint_teal 4.1 cm 0.07 s @-0.25,1,-0.91 u0.2
+      now in forearm l body_paint_teal 4.3 cm 0.03 s @-0.25,1.07,-0.91 u0.21
+| A motor grader with a 14 ft moldbo | 12.5 cm 1.97 s arm / 3.9 cm 2.20 s trunk / 12.5 cm 1.60 s arm door 1.5 free 1.5 |
+      now seat trunk ctl_steering_black 3.9 cm 2.20 s @-0.57,2.38,0 u1
+      now out arm l door_glass 4.7 cm 0.93 s @-1.41,2.26,-1.07 u0.39
+      now out forearm l door_glass 4.3 cm 0.90 s @-1.41,2.26,-1.07 u0.39
+      now in arm l door_glass 4.7 cm 0.73 s @-1.34,1.67,-1.26 u0.34
+      now in forearm l door_glass 4.3 cm 0.67 s @-1.34,1.67,-1.26 u0.34
+| A go-kart | 5.0 cm 0.80 s shin / 5.0 cm 6.57 s shin / 5.0 cm 0.63 s shin |
+      now seat shin l CircleGeometry 5 cm 6.57 s @0.35,0.02,0.06 u0
+      now seat shin r CircleGeometry 5 cm 6.57 s @0.35,0.02,-0.06 u0
+      now seat hand l cab 4.1 cm 6.30 s @0.34,0.57,0.13 u0
+      now seat hand r cab 4.1 cm 6.30 s @0.34,0.57,-0.13 u0
+      now in shin l CircleGeometry 5 cm 0.80 s @0.34,0.02,-0.04 u0
+| A grain truck | 5.0 cm 0.70 s shin / 0.0 cm 0.00 s / 5.0 cm 0.83 s shin door 1.5 free 1.5 |
+      now in shin r body_seat 5 cm 0.23 s @2.43,1.64,-0.7 u0.9
+      now out shin r body_seat 5 cm 0.20 s @2.45,1.67,-0.63 u0.08
+      now out forearm l body_paint_white 4.3 cm 0.20 s @1.49,2.11,-1.05 u0.34
+      now out shin l body_seat 5 cm 0.13 s @2.42,1.74,-0.68 u0.12
+      now in arm r door_paint_white 4.7 cm 0.13 s @2.58,1.18,-2.01 u0.14
+| A tracked asphalt paver with a hea | 6.9 cm 0.93 s shin / 0.0 cm 0.00 s / 5.0 cm 1.10 s forearm |
+      now out forearm l body_console_grey 4.3 cm 0.60 s @-0.97,2.27,-0.5 u0.03
+      now in shin l body_seat 5 cm 0.37 s @-1.16,1.97,-0.99 u0.61
+      now out hand l body_console_grey 4.1 cm 0.33 s @-0.94,2.13,-0.57 u0.07
+      now out shin l body_seat 5 cm 0.23 s @-1.1,1.91,-0.7 u0.11
+      now in thigh l body_seat 3.7 cm 0.20 s @-1.11,1.9,-0.71 u0.89
+| A tracked jaw crusher | 5.0 cm 0.83 s forearm / 4.7 cm 3.57 s arm / 4.7 cm 0.63 s forearm |
+      now seat arm l body_paint_yellow 4.7 cm 3.57 s @-0.75,2.38,-0.86 u1
+      now seat arm r body_paint_yellow 4.7 cm 3.57 s @-0.79,2.41,-1.44 u1
+      now seat forearm l body_paint_yellow 4.3 cm 3.57 s @-0.67,2.38,-0.86 u1
+      now seat forearm r body_paint_yellow 4.3 cm 3.57 s @-0.64,2.41,-1.44 u1
+      now in forearm l body_paint_yellow 4.3 cm 0.57 s @-1.89,2.15,-1.45 u0.56
+| A dump truck | 3.4 cm 0.13 s sole / 0.0 cm 0.00 s / 6.9 cm 0.27 s trunk door 2.0 free 2.0 |
+      now out trunk ctl_steering_black 4.8 cm 0.17 s @1.24,2.2,-0.64 u0.11
+      now out thigh l body_paint_red 6.9 cm 0.03 s @1.3,1.22,-1.15 u0.65
+      now out shin l body_paint_red 5 cm 0.03 s @1.3,1.22,-1.15 u0.65
+      now out shin l body_steel 5 cm 0.03 s @1.3,0.99,-1.29 u0.65
+      now out forearm r ctl_steering_black 4.3 cm 0.03 s @1.44,2.36,-0.76 u0.03
+| A single-drum vibratory soil compa | 6.9 cm 0.97 s shin / 3.7 cm 1.83 s trunk / 6.9 cm 0.23 s thigh door 3.1 free 3.1 |
+      now seat trunk ctl_steering_black 3.7 cm 1.83 s @0.05,1.75,0 u1
+      now in shin l body_frame_dark 5 cm 0.23 s @-0.08,0.91,-0.75 u0.42
+      now in thigh l body_frame_dark 6.9 cm 0.17 s @-0.08,0.93,-0.75 u0.42
+      now in forearm l ctl_steering_black 4.3 cm 0.27 s @0.08,1.73,0 u0.85
+      now in trunk ctl_steering_black 4.6 cm 0.23 s @0.06,1.75,-0.06 u0.95
+| A tracked screening plant | 4.7 cm 0.37 s forearm / 0.0 cm 0.00 s / 6.9 cm 0.73 s thigh |
+      now out thigh l OTHER steerPivot_black 6.9 cm 0.23 s @0.5,0.81,-2 u0.87
+      now out thigh l OTHER steerPivot_steel 6.9 cm 0.23 s @0.48,0.82,-2.01 u0.87
+      now in forearm r body_paint_yellow 4.3 cm 0.33 s @2.29,2.6,-1.48 u0.77
+      now out thigh r OTHER steerPivot_rubber 6.9 cm 0.17 s @0.49,0.87,-2.16 u0.89
+      now out thigh r OTHER steerPivot_steel 6.9 cm 0.17 s @0.49,0.86,-2.16 u0.89
+| A concrete mixer truck | 3.4 cm 0.13 s sole / 0.0 cm 0.00 s / 6.9 cm 0.27 s trunk door 2.0 free 2.0 |
+      now out trunk ctl_steering_black 4.8 cm 0.17 s @1.24,2.2,-0.64 u0.11
+      now out thigh l body_paint_white 6.9 cm 0.03 s @1.3,1.22,-1.15 u0.65
+      now out shin l body_paint_white 5 cm 0.03 s @1.3,1.22,-1.15 u0.65
+      now out shin l body_steel 5 cm 0.03 s @1.3,0.99,-1.29 u0.65
+      now out forearm r ctl_steering_black 4.3 cm 0.03 s @1.44,2.36,-0.76 u0.03
+| A tandem vibratory asphalt roller | 6.9 cm 1.00 s shin / 0.0 cm 0.00 s / 6.9 cm 0.80 s thigh |
+      now in shin l body_steel 5 cm 0.50 s @0.13,0.88,-0.64 u0.39
+      now in shin l body_frame_dark 5 cm 0.47 s @0.13,1.15,-0.57 u0.42
+      now in thigh r body_steel 6.9 cm 0.30 s @0.33,1.45,-0.58 u0.68
+      now out thigh r body_steel 6.9 cm 0.23 s @0.33,1.65,-0.57 u0.24
+      now out shin l body_frame_dark 5 cm 0.27 s @0.46,1.49,-0.15 u0.14
+| A forklift | 6.9 cm 1.60 s sole / 3.4 cm 3.37 s sole / 8.4 cm 1.70 s sole |
+      now seat sole l ctl_pedal_brake_black 3.4 cm 3.37 s @0.17,0.69,-0.04 u1
+      now out sole l body_paint_yellow 3.4 cm 1.47 s @0.19,0.73,-0.44 u0.14
+      now out trunk ctl_steering_black 8.4 cm 0.30 s @0,1.41,-0.15 u0.16
+      now in sole r wheel_FL_tyre 3.4 cm 0.70 s @0.25,0.42,-0.54 u0.47
+      now in sole r body_paint_yellow 3.4 cm 0.60 s @0.25,0.42,-0.52 u0.47

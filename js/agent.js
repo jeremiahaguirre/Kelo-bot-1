@@ -1201,7 +1201,7 @@ Return JSON:
         state.microPose = 'normal';
         state.autonomyTag = originLabel;
         state.moodEmoji = synth.emoji || '✨';
-        state.moodTitle = synth.actionTitle;
+        state.moodTitle = weldOnTheWay(synth.actionTitle);
         state.currentObsession = synth.wondering;
         state.speechBubble = synth.speech;
         state.changedLatelySummary = `Decided on his own: ${synth.actionTitle}`;
@@ -1966,6 +1966,8 @@ function scheduleNextOrganicImpulse() {
             || (typeof llRecovering !== 'undefined' && llRecovering)   // (a low-loader recovery, js/lowloader.js)
             || (typeof haulDirtRunning !== 'undefined' && haulDirtRunning)   // (a dirt haul, first drive to pit dump)
             || (typeof choreRunning !== 'undefined' && Boolean(choreRunning))   // (a chore, or sitting with his book: js/chores.js, js/reading.js)
+            // (a drive from the walk up to it to the climb out: standing beside the low-loader while its way was planned, the caller's flags went)
+            || (typeof vehDriveRunning !== 'undefined' && Boolean(vehDriveRunning)) || (typeof keloDrivesUnderWay !== 'undefined' && Boolean(keloDrivesUnderWay))
             || Boolean(state.riding);   // (at the wheel: not free, and no flag is stale for it)
           if (!keloIsFree() && !state.isWalking && !state.isSleeping && !onLATrip && !realJob) {
             if (!_busyStuckSince) _busyStuckSince = Date.now();
@@ -2511,6 +2513,9 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
       return decision;
     }
 
+// The card while he is only on his way: runWeldJob (js/workshop.js) says "Welding" once he is at the table (BUG-566)
+function weldOnTheWay(title) { return String(title || '').replace(/^Welding\b/, 'Off to weld').slice(0, 80); }
+
 // Apply any decision object, validating everything that comes from the LLM or generator
 function applyDecision(decision, originLabel) {
       // Using one of his things for something it can't do becomes him saying so (js/itemuse.js)
@@ -2567,7 +2572,7 @@ function applyDecision(decision, originLabel) {
 
       state.autonomyTag = originLabel;
       state.moodEmoji = emoji;
-      state.moodTitle = deed ? (deed.place ? `Off to ${deed.place}` : 'Lost in thought').slice(0, 80) : title;
+      state.moodTitle = deed ? (deed.place ? `Off to ${deed.place}` : 'Lost in thought').slice(0, 80) : weldOnTheWay(title);
       state.currentObsession = str(decision.thought, 300, `"${title}"`);
       state.speechBubble = str(decision.speech, 400, `I decided to ${title.toLowerCase()}.`);
       state.changedLatelySummary = `Decided on his own: ${title}${deed ? '' : ` at ${currentPlaceLabel()}`}`;
@@ -3040,6 +3045,8 @@ function runAutonomousLifeTick() {
       }
       // What he was waiting for is at the Post Office: he goes for it, then carries on (js/agenda.js)
       if (typeof agendaMailWaiting === 'function' && typeof pickUpMail === 'function' && agendaMailWaiting() && canTryKey('mail')) { tryKey('mail', () => pickUpMail('What I Was Waiting For Came')); return; }
+      // The first circuit board, once all six machines stand (js/electronicscrate.js)
+      if (typeof lineBoardStep === 'function' && canTryKey('firstboard')) { const step = lineBoardStep(); if (step) { tryKey('firstboard', step); return; } }
       // Focus: the next step of the task he committed to comes before any whim (js/agenda.js)
       if (typeof agendaLifeTick === 'function' && agendaLifeTick()) return;
       // A painting a visitor asked for (or he planned) whose supplies have now arrived (js/paintstudio.js)

@@ -34,10 +34,10 @@ function wreckerModel() {
       P.add(hvRBox(0.36, 0.46, 2.5, 0.08), 'steel', 4.85, 0.82, 0);                                    // push bumper
       [-0.85, 0.85].forEach(z => P.add(hvRBox(0.12, 0.34, 0.16, 0.03), 'rubber', 5.06, 0.82, z));      // push pads
       [-0.6, 0.6].forEach(z => P.add(hvTubeGeo([[4.98, 0.62, z - 0.07], [5.06, 0.55, z], [4.98, 0.62, z + 0.07]], 0.025), 'black'));   // tow hooks
-      const tank = hvCyl(0.32, 0.32, 1.3, low ? 14 : 28); tank.rotateZ(Math.PI / 2);
+      const tank = hvCyl(0.3, 0.3, 1.24, low ? 14 : 28); tank.rotateZ(Math.PI / 2);
       [-1, 1].forEach(s => {
-        P.add(tank, 'alu', 0.15, 0.78, s * 0.86);                                                       // twin saddle tanks
-        [-0.4, 0.7].forEach(x => P.add(hvCyl(0.335, 0.335, 0.05, 28), 'black', x, 0.78, s * 0.86, 0, 0, Math.PI / 2));
+        P.add(tank, 'steel', 1.24, 0.8, s * 0.86);                                                       // twin saddle tanks
+        [0.8, 1.68].forEach(x => P.add(hvCyl(0.315, 0.315, 0.05, 28), 'black', x, 0.8, s * 0.86, 0, 0, Math.PI / 2));
         hvSteps(P, 1.62, 0.6, s * 1.24, 2, 0.4, 0.42, 0.22);
       });
       // --- Hood, front fenders, grille and lights (a long conventional nose)
@@ -66,10 +66,14 @@ function wreckerModel() {
         P.add(hvRodGeo([x1 - 0.02, belt, s * (zw - 0.04)], [x1 - 0.2, roofY, s * (zw - 0.06)], 0.045), red);
         Q.add(new THREE.PlaneGeometry(L - 0.12, roofY - belt - 0.04), 'glass', cx - 0.03, (belt + roofY) / 2, s * zw);
         Q.add(hvTubeGeo([[x0 + 0.1, belt + 0.02, s * zw * 1.01], [x0 + 0.1, roofY - 0.04, s * zw * 1.01], [x1 - 0.22, roofY - 0.04, s * zw * 1.01], [x1 - 0.06, belt + 0.02, s * zw * 1.01]], 0.015, false), 'black');
-        Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
-        if (s < 0) TD.add(hvRBox(0.03, 0.03, 0.16, 0.01), 'chrome', x0 + 0.3 - (x1 - 0.05), belt - 0.12, 0.07);
+        if (s > 0) Q.add(hvRBox(0.03, 0.03, 0.2, 0.01), 'chrome', x0 + 0.3, belt - 0.12, s * (zw + 0.04));
+        if (s < 0) {   // (the door comes down over the top step; its handle low on it, worked from the ground, and inside the pull along the sill: js/cabdoors.js)
+          const dx = x => x - (x1 - 0.05), lo = fl - 0.23;
+          TD.add(hvRBox(1.4, 0.17, 0.02, 0.008), red, dx(2.17), lo + 0.085, -0.03); TD.add(hvRBox(0.17, 0.056, 0.008, 0.004), 'black', dx(1.56), fl - 0.165, -0.043); TD.add(hvRBox(0.13, 0.022, 0.024, 0.008), 'chrome', dx(1.56), fl - 0.16, -0.058);
+          TD.add(hvRBox(0.52, 0.026, 0.026, 0.01), 'black', dx(1.915), belt + 0.10, 0.15); [1.68, 2.15].forEach(x => { TD.add(hvRBox(0.022, 0.15, 0.022, 0.008), 'black', dx(x), belt + 0.03, 0.15); TD.add(hvRBox(0.022, 0.022, 0.12, 0.008), 'black', dx(x), belt - 0.05, 0.095); });
+        }
         Q.add(hvDecalGeo(0.7, 0.16, 'logo'), 'decal', cx, fl + 0.32, s * (zw + 0.04), 0, s > 0 ? 0 : Math.PI, 0);
-        P.add(hvRodGeo([x0 + 0.05, 1.6, s * (zw + 0.06)], [x0 + 0.05, 2.5, s * (zw + 0.06)], 0.018), 'chrome');
+        P.add(hvRodGeo([1.405, 1.56, s * 1.28], [1.405, 2.56, s * 1.28], 0.018), 'chrome'); [1.6, 2.52].forEach(y => P.add(hvRodGeo([1.405, y, s * 1.28], [1.46, y, s * 1.2], 0.014), 'chrome'));   // (clear of the door's free edge)
         hvMirror(P, x1 + 0.12, 2.5, s * 1.52, x1 - 0.05, 2.55, s * zw, 0.18, 0.38);
         hvExhaust(P, x0 - 0.12, 1.3, s * 1.3, 2.45, 0.08);                                              // stacks to 3.75 m
       });
@@ -91,23 +95,23 @@ function wreckerModel() {
       P.add(new THREE.BoxGeometry(L - 0.1, 0.012, zw * 2 - 0.1), 'black', cx, fl + 0.006, 0);
       // --- Recovery body: side toolboxes, the deck, rear fenders, the boom's turret
       [-1, 1].forEach(s => {
-        P.add(hvRBox(3.7, 0.92, 0.52, 0.04), white, -0.75, 1.56, s * 1.0);
-        for (let i = 0; i < 3; i++) P.add(hvRBox(1.1, 0.78, 0.02, 0.02), 'paint:d6dbe1', -2.0 + i * 1.22, 1.56, s * 1.265);   // locker doors
-        [-1.6, -0.4, 0.8].forEach(x => P.add(hvRBox(0.16, 0.04, 0.03, 0.01), 'chrome', x, 1.8, s * 1.28));
-        P.add(hvDecalGeo(3.4, 0.08, 'reflect'), 'decal', -0.75, 1.13, s * 1.262, 0, s > 0 ? 0 : Math.PI, 0);
-        P.add(hvRBox(2.9, 0.1, 0.58, 0.03), 'steel', -2.92, 1.3, s * 1.12);                              // rear fenders
-        P.add(hvRBox(0.03, 0.55, 0.5, 0.02), 'rubber', -4.3, 0.58, s * 1.0);                             // mud flaps
+        P.add(hvRBox(4.84, 0.89, 0.47, 0.04), white, -1.86, 1.715, s * 0.975); P.add(hvRBox(0.98, 0.66, 0.47, 0.04), white, 0.07, 0.99, s * 0.975);
+        for (let i = 0; i < 6; i++) P.add(hvRBox(0.6, 0.62, 0.02, 0.02), 'paint:d6dbe1', -0.745 - i * 0.641, 1.65, s * 1.21);   // locker doors
+        [0.315, -0.17].forEach(x => P.add(hvRBox(0.455, 1.25, 0.02, 0.02), 'paint:d6dbe1', x, 1.345, s * 1.21));
+        P.add(hvDecalGeo(3.0, 0.06, 'reflect'), 'decal', -2.75, 1.31, s * 1.222, 0, s > 0 ? 0 : Math.PI, 0);
+        P.add(hvRBox(0.03, 0.62, 0.5, 0.02), 'rubber', -4.24, 0.52, s * 0.8);                             // mud flaps
       });
       // the wheel-lift's valve box at the back corner on each side, two levers standing up from it (WRECKER_LEVERS)
       [-1, 1].forEach(s => {
         P.add(hvRBox(0.2, 0.2, 0.3, 0.02), 'steel', WRECKER_LEVERS.x, 0.92, s * 1.2);
         [-0.06, 0.06].forEach(x => { P.add(hvCyl(0.008, 0.008, 0.12, 6), 'chrome', WRECKER_LEVERS.x + x, 1.07, s * WRECKER_LEVERS.z); P.add(hvCyl(0.02, 0.02, 0.045, 8), 'black', WRECKER_LEVERS.x + x, WRECKER_LEVERS.y, s * WRECKER_LEVERS.z); });
       });
-      P.add(hvUV(new THREE.BoxGeometry(4.4, 0.12, 2.3), 'tread'), 'atlas', -0.9, 1.16, 0);
-      P.add(hvCyl(0.6, 0.7, 1.1, low ? 14 : 24), 'steel', -1.5, 1.75, 0);
+      P.add(hvUV(new THREE.BoxGeometry(4.8, 0.06, 1.5), 'tread'), 'atlas', -1.86, 1.15, 0);
+      P.add(hvRBox(0.05, 1.2, 2.04, 0.01), white, 0.535, 1.74, 0); P.add(hvRBox(0.6, 0.95, 0.47, 0.03), red, -1.5, 1.65, 0);            // headboard, the mast under the boom
+      [-0.256, 0.256].forEach(z => P.add(hvRBox(0.52, 1.56, 0.05, 0.02), red, -1.5, 1.96, z)); P.add(hvRBox(0.24, 0.26, 2.0, 0.02), 'steel', -0.595, 0.72, 0);
       // rear: cross member, lamps, conspicuity tape, the hazard chevrons
       P.add(hvRBox(0.14, 0.3, 2.4, 0.03), 'steel', -4.5, 1.0, 0);
-      [-1.0, 1.0].forEach(z => { P.add(hvRBox(0.04, 0.16, 0.28, 0.03), 'lamp:ff2414', -4.58, 1.3, z); P.add(hvRBox(0.04, 0.1, 0.12, 0.03), 'lamp:ffa31a', -4.58, 1.3, z * 0.78); });
+      [-1.0, 1.0].forEach(z => { P.add(hvRBox(0.05, 0.3, 0.14, 0.03), 'lamp:ff2414', -4.32, 1.68, z); P.add(hvRBox(0.05, 0.13, 0.14, 0.03), 'lamp:ffa31a', -4.32, 1.45, z); });
       P.add(hvDecalGeo(1.8, 0.1, 'hazard'), 'atlas', -4.575, 1.0, 0, 0, -Math.PI / 2, 0);
       P.build(root);
       TD.build(tdoor); root.add(tdoor);
@@ -119,15 +123,18 @@ function wreckerModel() {
       const mg = new THREE.Group();
       mg.scale.setScalar(HV_U);
       root.add(mg);
-      const boom = new THREE.Group(), B = hvParts(1);
-      B.add(hvRBox(3.0, 0.42, 0.5, 0.06), red, -1.5, 0, 0);
-      B.add(hvRBox(1.0, 0.3, 0.36, 0.04), white, -2.8, 0, 0);                                            // extension, slid in
-      B.add(hvCyl(0.22, 0.22, 0.3, 14), 'steel', -3.1, -0.05, 0, Math.PI / 2);                          // sheave
-      B.add(hvCyl(0.02, 0.02, 0.9, 6), 'black', -3.1, -0.5, 0);                                          // winch cable
-      B.add(hvRBox(0.16, 0.16, 0.1, 0.03), 'iron', -3.1, -0.98, 0);                                      // hook block
-      B.build(boom);
-      boom.position.set(-1.5, 2.55, 0);
-      mg.add(boom);
+      // the boom (wreckerBoomPose): the outer beam with its winches, the beam that slides out of it with the head, the ropes along its top, the
+      // two lines and the hooks that hang from the head; its lift rams re-aim by themselves (js/heavykit.js hvRam), beside the file's model too
+      const part = (x, y, z, to, fill) => { const g = new THREE.Group(), Q = hvParts(1); fill(Q); Q.build(g); g.position.set(x, y, z); to.add(g); return g; };
+      const boom = part(-1.5, 2.55, 0, mg, Q => { Q.add(hvRBox(2.94, 0.42, 0.43, 0.04), red, -1.21, 0, 0); Q.add(hvCyl(0.12, 0.12, 0.6, 12), 'steel', -0.45, 0.37, 0, Math.PI / 2); });
+      const boomExt = part(-2.7, 0, 0, boom, Q => { Q.add(hvRBox(1.98, 0.3, 0.33, 0.02), white, 0.79, 0, 0); Q.add(hvRBox(0.32, 0.42, 0.4, 0.04), 'steel', -0.21, 0.06, 0); });
+      const ropes = part(-0.45, 0.25, 0, boom, Q => [-0.13, 0.13].forEach(z => Q.add(hvRodGeo([0, 0, z], [-2.48, 0, z], 0.01), 'black')));
+      const lines = part(-0.35, 0.13, 0, boomExt, Q => [-0.13, 0.13].forEach(z => Q.add(hvRodGeo([0, 0, z], [0, -0.87, z], 0.01), 'black')));
+      const hook = part(-0.35, -0.74, 0, boomExt, Q => [-0.13, 0.13].forEach(z => Q.add(hvRBox(0.1, 0.32, 0.07, 0.02), 'iron', 0, -0.17, z)));
+      [-0.4, 0.4].forEach(z => hvRam(root, root, root, [-1.76, 1.29, z], boom, [-1.35 / HV_U, -0.18 / HV_U, z / HV_U], 0.06, 0.04, 'steel', 0.58));
+      // the outriggers: the beam out of its housing, the jack down to the ground
+      const [outrig_L, outrig_R] = [-1, 1].map(i => part(-0.595, 0.72, i * 1.11, mg, Q => { Q.add(hvRBox(0.17, 0.19, 0.95, 0.01), 'steel', 0, 0, -i * 0.475); Q.add(hvRBox(0.2, 0.68, 0.17, 0.02), red, 0, 0.1, 0); }));
+      const [jack_L, jack_R] = [outrig_L, outrig_R].map(o => part(0, -0.2, 0, o, Q => { Q.add(hvRBox(0.13, 0.6, 0.1, 0.01), 'steel', 0, 0.2, 0); Q.add(hvCyl(0.15, 0.15, 0.04, 12), 'black', 0, -0.16, 0); }));
       const lift = new THREE.Group(), LA = hvParts(1);
       LA.add(hvRBox(1.6, 0.22, 0.34, 0.04), 'steel', -0.8, 0, 0);
       LA.build(lift);
@@ -144,10 +151,23 @@ function wreckerModel() {
       lift.position.set(-4.6, 0.75, 0);
       lift.rotation.z = -WRECKER_LIFT.stowed;   // (+x forward: the arm points back, so tipping it up is negative z)
       mg.add(lift);
-      return miniature(root, { seat: HV_SEAT(1.95, 2.03, -0.5), lift, liftReach: reach, boom, wrecker: true, door: tdoor, doorHinge: 'front', cabDrawn: 'wrecker',
+      // (as they are built: the file's parts are matched to them there, also when it comes in the middle of a tow, js/vehicleglb.js vglbPlan)
+      [lift, reach, boom, boomExt, ropes, lines, hook, outrig_L, outrig_R, jack_L, jack_R].forEach(o => { o.userData.restPos = o.position.clone(); o.userData.restQuat = o.quaternion.clone(); });
+      return miniature(root, { seat: HV_SEAT(1.95, 2.03, -0.5), lift, liftReach: reach, boom, boomExt, ropes, lines, hook, outrig_L, outrig_R, jack_L, jack_R, wrecker: true, door: tdoor, doorHinge: 'front', cabDrawn: 'wrecker', cabFile: true,
         // (its steps are straight over each other: he stands on the balls of his feet, his ankles 5 cm outside the treads' edge, 1.35 m out. With his
         // feet in their middle his shins went through the upper step, 1.3 s getting in and 1.5 s getting out)
-        anchors: hvCabMarks(1.95, 2.03, -0.5, 1.5, [[1.62, 0.615, 1.4], [1.62, 1.015, 1.4]], 1.47) });
+        anchors: hvCabMarks(1.95, 2.03, -0.5, 1.5, [[1.62, 0.615, 1.4], [1.62, 1.015, 1.4]], 1.405) });
+    }
+// The recovery boom and the outriggers, set by hand (metres and radians): lift 0 (at rest) to 0.9 up, out 0 to 1.6, drop how far the hooks hang
+// under the head (0.87 at rest: low enough that js/machinepark.js parkBody counts the boom to the truck), legs 0 to 1 (the beams 0.8 m out first, then the jacks 0.34 m down to the ground). The lines hang straight down
+const WRECKER_BOOM = { lift: 0.9, out: 1.6, drop: 0.87, legOut: 0.8, legDown: 0.34 };
+function wreckerBoomPose(u, p) {
+      if (!u || !u.boom || !u.boomExt) return false;
+      const W = WRECKER_BOOM, to = (v, hi) => Math.max(0, Math.min(hi, Number(v) || 0)), a = to(p.lift, W.lift), out = to(p.out, W.out), drop = Math.max(0.3, Number.isFinite(p.drop) ? p.drop : W.drop), legs = to(p.legs, 1);
+      u.boom.rotation.z = -a; u.boomExt.position.x = -2.7 - out; u.ropes.scale.x = (2.48 + out) / 2.48;
+      u.lines.rotation.z = a; u.lines.scale.y = drop / W.drop; u.hook.rotation.z = a; u.hook.position.set(-0.35 + Math.sin(a) * drop, 0.13 - Math.cos(a) * drop, 0);
+      [['L', -1], ['R', 1]].forEach(([n, i]) => { u['outrig_' + n].position.z = i * (1.11 + W.legOut * Math.min(1, legs * 2)); u['jack_' + n].position.y = -0.2 - W.legDown * Math.max(0, legs * 2 - 1); });
+      return true;
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab --------------
@@ -159,6 +179,8 @@ if (typeof GEAR_KNOWHOW !== 'undefined' && !GEAR_KNOWHOW.some(r => r.key === 'wr
     how: 'Back square up to the casualty, lower the wheel-lift under its front tyres, strap both wheels, lift them clear, take it out of gear and brakes off, then drive smoothly with wide turns: it swings behind you.' });
 }
 if (typeof SKILL_WORDS !== 'undefined') SKILL_WORDS.unshift({ kind: 'wrecker', re: WRECKER_RE, verb: 'driving', noun: 'tow truck' });
+// (from Blender: assets/models/vehicles/wrecker.glb, tools/blender/vehicles/wrecker.py; the one above stands there until it is loaded)
+if (typeof vglbWrapBuilder === 'function') wreckerModel = vglbWrapBuilder(wreckerModel, () => 'wrecker.glb');
 if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift([/\b(tow ?truck|wrecker|recovery truck|rotator truck)\b/, () => wreckerModel()]);
 if (typeof DRV_WIDTH_M !== 'undefined') DRV_WIDTH_M.wrecker = 2.5;
 if (typeof PARK_HEAVY !== 'undefined') PARK_HEAVY.add('wrecker');

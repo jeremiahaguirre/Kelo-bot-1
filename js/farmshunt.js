@@ -223,7 +223,7 @@ async function farmToolDrive(v, target, near = 0, face = null) {
     }
 // Into its bay as it is to stand there, nose first (js/farm.js farmPark): to before it, and in by one curve or a turn to and fro. False: no way
 async function farmBayIn(v, bay) {
-      if (!FARM_BARE.test(v.kind) || state.riding !== v.id) return false;
+      if (!(FARM_BARE.test(v.kind) || v.kind === 'graintruck') || state.riding !== v.id) return false;   // (the grain truck too, BUG-553)
       const h = (bay[2] || 0) + Math.PI / 2, at = { x: bay[0], z: bay[1] }, l = farmLocalOf(at.x, at.z);
       // (the compact tractor comes out of the gap by the hay shed, on the bay's one side; the others from the yard before theirs)
       const pre = v.kind === 'farmcompact' ? { x: at.x + Math.sin(h) * 8, z: at.z + Math.cos(h) * 8 } : farmWorld(l.xm, l.dm - 3.5);

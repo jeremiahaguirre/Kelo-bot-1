@@ -236,6 +236,8 @@ function skinBeside() {
       const p = keloGroup.position, r = 1.1; if (solidRoom(solidAround(p.x, p.z, p.y, r), p.x, p.z, p.y, r).d < r - 0.01) skinSide.till = now + 700;
       return skinSide.near = now < skinSide.till;
     }
+// A surfboard under his arm: his wing on that side would go through it
+function skinArmFull() { return Boolean(typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.underArm); }
 // Something low over his way on foot, that Classic's head just clears: a rack's beam, a gate's rail. Hat, horns, crest lie down before they reach it. (A wall
 // or a machine before him is no roof: under a roof it is free as high as his chest and his face)
 const skinLow = { at: 0, till: 0 };
@@ -454,6 +456,8 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
     }
 // On his back in a bed: what stands up from his head lies down as in a low cab, and he lies as far down the bed as the rest of his head needs to the headboard (js/kelo-clips.js keloBedPose)
 function skinLies(R) { return R.group === keloGroup && !state.riding && Math.abs(keloGroup.rotation.x) > 0.5; }
+// The parts of the skin he wears that are no body: fire in his breath, smoke, snowflakes round him
+function skinEffectParts() { const R = keloSkinRig, id = keloSkinBuilt && keloSkinBuilt.skin, s = R && R.parts && KELO_SKINS.find(k => k.id === id); return new Set(s ? (s.effects || []).map(n => R.parts[n]).filter(Boolean) : []); }
 function skinBedDown() { return keloSkinRig && keloSkinRig.bedDown || 0; }
 // (and the back of a big head is held up: he lies with his chest a little raised, as on a high pillow, so far that his head is no deeper in the bedding than it gives, js/softrest.js)
 function skinBedTilt() { const T = keloSkinRig && keloSkinRig.bedTilt; if (!T) return 0; const k = Math.min(1, Math.max(0, (-keloGroup.rotation.x - 0.9) / 0.6)); return T * k * k * (3 - 2 * k); }
@@ -503,7 +507,7 @@ function skinBackFit(skin, R, dt) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; if (live && skinLies(R)) R.lieAt = performance.now(); const lies = live && performance.now() - (R.lieAt || -1e9) < 2500 ? 1 : 0;   // (and till his head is well away from the pillow)
+        let seat = typeof laSurfer !== 'undefined' && laSurfer.on && laSurfer.mode === 'sit' ? 1 : skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside() || skinArmFull()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; if (live && skinLies(R)) R.lieAt = performance.now(); const lies = live && performance.now() - (R.lieAt || -1e9) < 2500 ? 1 : 0;   // (and till his head is well away from the pillow)
         near('cab', Math.max(cab, lies, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low, lies) : 0); near('low', Math.max(low, lies)); near('lies', lies); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
@@ -846,7 +850,8 @@ const KELO_SKINS = [
       }
       P.horns.scale.set(1, 1 - 0.64 * Math.max(R.low || 0, R.cab || 0), 1 - 0.42 * f);   // (they do not reach so far behind him by a wall, nor so high under a low beam or in a cab)
       const hang = f * (1 - q);
-      for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : -0.1) * q, (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
+      for (let i = 0; i < 5; i++) P['tail' + i].rotation.set(((i ? 0.17 : -0.75) * (1 - hang) + (i ? 0.03 : -1.42) * hang) * (1 - q) + (i ? 0 : typeof laSurfer !== 'undefined' && laSurfer.on ? 0.3 : -0.1) * q,   // (astride a surfboard: up off its deck behind him)
+        (0.13 + 0.1 * run) * Math.sin(t * 1.6 - i * 0.6) * (1 - f) + 0.72 * q, 0);
       const c = t % 11, fire = keloSmooth(8.4, 8.8, c) * (1 - keloSmooth(10, 10.6, c)) * (1 - R.tight) * (1 - R.hat);
       P.jaw.rotation.x = (0.06 + 0.03 * Math.sin(t * 1.9)) * (1 - (R.cab || 0)) + 0.28 * fire; P.breath.visible = fire > 0.02; P.breath.scale.set(0.4 + 0.6 * fire, 0.4 + 0.6 * fire, fire * (0.85 + 0.15 * Math.sin(t * 23)) + 0.001); P.heart.scale.setScalar(1 + 0.08 * Math.sin(t * 2.6) + 0.25 * fire);
     }

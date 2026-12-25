@@ -184,7 +184,7 @@ function cabBuild(m, v) {
         }
         if (!wh) {
           const old = typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null;
-          if (old) { old.userData.steeringWheel = false; old.visible = false; }
+          if (old) { old.userData.steeringWheel = false; old.visible = false; cab.hidWheel = old; }
           wh = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.026, 10, 40), cabMat('black'));
           wh.rotation.y = Math.PI / 2; wh.rotation.x = 0.5;
           wh.position.set(0.55, 0.72, 0);
@@ -382,6 +382,12 @@ function cabScreenExtra(m, v, kind) {
     }
 
 // --- Every frame -----------------------------------------------------------------------------------
+function cabWheelBack(m, cab, glb) {
+      const o = cab.hidWheel, rs = typeof vehicleRideStates !== 'undefined' && vehicleRideStates.get(m);
+      o.visible = glb; o.userData.steeringWheel = glb;
+      if (rs && !rs.steering.some(s => s.o === o)) rs.steering.push({ o });
+      delete m.userData.keloCab;   // (his hands were hung on the other one)
+    }
 const _cabW = new THREE.Vector3(), _cabHandL = new THREE.Vector3(), _cabHandR = new THREE.Vector3();
 let cabLastNow = 0;
 function cabFrame(now) {
@@ -400,9 +406,11 @@ function cabFrame(now) {
         // (a Blender cab has its own wheel, levers, pedals and dash: the code-made ones, and js/cabdetail.js's,
         // would sit inside it as duplicates)
         const glb = cabGlbInterior(m);
-        if (glb !== Boolean(cab.glb)) {
+        if (glb !== Boolean(cab.glb) && !(cab.hidWheel && riding && typeof keloCabBoarding === 'function' && keloCabBoarding())) {
           cab.glb = glb;
           if (cab.madeWheel) cab.madeWheel.userData.steeringWheel = !glb;
+          // (the wheel hidden for the made one is the one the file's hangs on: hidden still, he held nothing in both older tractors)
+          if (cab.hidWheel) cabWheelBack(m, cab, glb);
           if (typeof keloWheelCache !== 'undefined') keloWheelCache.delete(m);
         }
         cab.root.visible = near && !glb;
@@ -417,8 +425,9 @@ function cabGlbInterior(m) {
       // (a finished build, the ultralight, has them deeper: as js/kelo-cab.js found them. Missed here, a second cockpit stood in its
       // own, and his hands went to that one's levers, 40 cm off the stick the whole flight)
       if (m.userData.fixedWing && typeof keloCabOf === 'function') return Boolean(keloCabOf(m));
+      // (the balloon has a place to stand and no seat: a second burner lever hung in its basket, and as it rose his hand left the vent line for that, 80 cm off, 1.5 s: BUG-571)
       const w = m.userData.keloCab ? m.userData.keloCab.model : m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
-      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
+      return Boolean(w && w.userData.anchors && (w.userData.anchors.hpoint || w.userData.anchors.stand) && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
     }
 
 function cabUpdate(m, v, cab, riding, dt, now) {

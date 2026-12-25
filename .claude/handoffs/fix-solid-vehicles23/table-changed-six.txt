@@ -1,0 +1,6 @@
+| A motor grader with a 14 ft moldbo | 12.5 cm 0.57 s trunk / 4.0 cm 2.40 s trunk / 12.5 cm 0.63 s trunk door 2.8 free 2.8 |
+| A grain truck | 5.0 cm 0.43 s shin / 0.0 cm 0.00 s / 5.0 cm 0.27 s shin door 1.5 free 1.5 |
+| A tandem vibratory asphalt roller | 6.9 cm 0.53 s thigh / 0.0 cm 0.00 s / 6.9 cm 0.43 s thigh |
+| A single-drum vibratory soil compa | 5.0 cm 0.30 s trunk / 4.1 cm 1.83 s trunk / 4.1 cm 0.03 s hand door 2.3 free 2.3 |
+| A low-loader: a heavy-haul tractor | 4.0 cm 0.23 s trunk / 0.0 cm 0.00 s / 4.3 cm 0.03 s forearm door 1.6 free 1.6 |
+| A tracked asphalt paver with a hea | 5.0 cm 0.67 s shin / 0.0 cm 0.00 s / 5.0 cm 1.03 s forearm |

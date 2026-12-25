@@ -244,9 +244,9 @@ async function laStepNear(at, want = 0.55) {
 // A thing into his hands from where it stands: he goes up to it, leans in to it, takes it, stands up. (Taken from where he looked at it, it flew
 // to him over a metre and more.) served: handed to him over a counter, on its near edge; back: a step back to where he stood; put: its own way
 // to lie there
-async function laTake(obj, from, { served = false, back = false, put = null } = {}) {
+async function laTake(obj, from, { served = false, back = false, put = null, want = 0.55 } = {}) {
       if (typeof setCarriedObject !== 'function') return;
-      const p0 = { x: indoorTrip.pos.x, y: indoorTrip.pos.y, z: indoorTrip.pos.z }, d = await laStepNear(from), at = from.clone();
+      const p0 = { x: indoorTrip.pos.x, y: indoorTrip.pos.y, z: indoorTrip.pos.z }, d = await laStepNear(from, want), at = from.clone();
       if (served && d > 0.62) { const k = 0.6 / d, q = indoorTrip.pos; at.x = q.x + (from.x - q.x) * k; at.z = q.z + (from.z - q.z) * k; }
       if (served) obj.userData.popOk = 'handed to him over the counter';
       const down = !served && typeof garageBendTo === 'function' ? await garageBendTo(at, obj) : null;
@@ -536,7 +536,8 @@ function laFade(on, text = '') {
       const el = laFadeEl();
       document.getElementById('laTunnelText').textContent = text;
       el.style.opacity = on ? '1' : '0';
-      return laWait(750);
+      const w = laWait(750); w.catch(() => {});   // (broken off with the trip it throws: whoever waits for it hears that; if nobody does it is no error of the page: BUG-540)
+      return w;
     }
 
 // --- Home and LA: which world the camera draws -----------------------------------------------------------
@@ -1317,6 +1318,8 @@ function laTripAbortHome(quiet) {
       laTrip.overBridge = false;   // (an arrival over the footbridge cut short: nowhere to start from)
       laGait.hurry = false;
       laState().resume = null;
+      if (typeof laSurfer !== 'undefined' && laSurfer.on) laSurferOff();   // (out on the waves: js/lasurfer.js)
+      if (typeof laSurfMark !== 'undefined') laSurfMarkOff();
       try { if (typeof laLifeStop === 'function') laLifeStop(); } catch (e) {}
       try { laSceneExit(); } catch (e) {}
       if (typeof camera !== 'undefined' && camera && camera.layers && camera.layers.isEnabled(LA_HOLD_LAYER)) camera.layers.set(0);   // (called off while the camera was held blank)

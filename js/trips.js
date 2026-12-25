@@ -443,9 +443,13 @@ function pickupTruckModel() {
       // The tow hitch: a receiver and a ball
       b.add(at(mesh(new THREE.BoxGeometry(0.4, 0.12, 0.12), dark), D.hitchX + 0.25, 0.62, 0));
       b.add(at(mesh(new THREE.SphereGeometry(0.09, 10, 8), chrome, { metalness: 0.9 }), D.hitchX, 0.74, 0));
-      return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX });
+      const door = new THREE.Group(); door.position.set(0.985 * 1.6, 0, -0.8 * 1.6); b.add(door);   // (the driver's, hinged at its front edge: he got in and out through a shut one, BUG-541)
+      return miniature(b, { seat: { x: 0.4, y: D.cushion - KELO_SIT_OFFSET, z: -0.5 }, hitchX: D.hitchX, door, doorHinge: 'front' });
     }
 
+// The jack on a trailer's tongue: unhitched it stands on it with its coupler `lift` over a truck's ball, and on its wheels. (At the ball's own
+// height the truck pushed the ball into the coupler as it backed up, and dragged it out sideways as it set off)
+const TRIP_JACK = { back: 0.6, z: 0.18, lift: 0.22, crank: 0.16, ms: 2600 };
 const TRIP_CRANK = 0.18;   // how long the winch's crank is
 function trailerModel(lower) {
       const tk = trailerKindOf(lower) || TRAILER_KINDS[0];
@@ -483,7 +487,12 @@ function trailerModel(lower) {
       // A-frame tongue, coupler and a jack stand
       [-W / 2 + 0.1, W / 2 - 0.1].forEach(z => b.add(rod([L / 2 - 0.1, y - 0.12, z], [tongue - 0.15, 0.7, 0], 0.06, steel, { metalness: 0.6 })));
       b.add(at(mesh(new THREE.BoxGeometry(0.35, 0.14, 0.18), dark, { metalness: 0.7 }), tongue - 0.1, 0.74, 0));
-      b.add(rod([tongue - 0.6, 0.7, 0.18], [tongue - 0.6, 0.06, 0.18], 0.04, dark));
+      b.add(rod([tongue - TRIP_JACK.back, 0.7, TRIP_JACK.z], [tongue - TRIP_JACK.back, 0.06, TRIP_JACK.z], 0.04, dark));
+      // (its leg slides out of that as he turns the crank on top, tripStandTrailer)
+      const leg = rod([tongue - TRIP_JACK.back, 0.56, TRIP_JACK.z], [tongue - TRIP_JACK.back, 0.06, TRIP_JACK.z], 0.028, 0x9ca3af, { metalness: 0.8 }), legY = leg.position.y; leg.name = 'jack leg'; b.add(leg);
+      const jackCrank = at(group(), tongue - TRIP_JACK.back, 0.74, TRIP_JACK.z);
+      jackCrank.add(rod([0, -0.05, 0], [0, 0, 0], 0.02, 0x9ca3af)); jackCrank.add(rod([0, 0, 0], [-TRIP_JACK.crank, 0, 0], 0.02, 0x9ca3af)); jackCrank.add(rod([-TRIP_JACK.crank, 0, 0], [-TRIP_JACK.crank, 0.1, 0], 0.03, 0x1f2937));
+      b.add(jackCrank);
       // Tail lights
       [-W / 2 + 0.1, W / 2 - 0.1].forEach(z => b.add(at(mesh(new THREE.BoxGeometry(0.05, 0.12, 0.2), 0xef4444, { emissive: 0xef4444, emissiveIntensity: 0.4 }), -L / 2 - 0.02, y - 0.05, z)));
       // Loading ramps, folded up until he lowers them (none on a boat trailer: they stood in the boat's way into the water)
@@ -496,7 +505,7 @@ function trailerModel(lower) {
       const straps = group();
       straps.visible = false;
       b.add(straps);
-      return miniature(b, { trailerKey: tk.key, deckY: y + 0.05, deckLen: L, width: W, tongue, ramp, straps, winch, axleX: (axles[0] + axles[axles.length - 1]) / 2 });
+      return miniature(b, { trailerKey: tk.key, deckY: y + 0.05, deckLen: L, width: W, tongue, ramp, straps, winch, jack: { leg, legY, crank: jackCrank }, axleX: (axles[0] + axles[axles.length - 1]) / 2 });
     }
 
 function ratchetStrapsModel() {
@@ -585,7 +594,8 @@ function tripCargoBox(cargo) {
 // On its hitch: the coupler on the ball, the wheels on the ground. (Its slope came from the ground under its deck alone: on the beach the
 // coupler stood in the air half a unit off the ball.) hitch: the ball, { x, y, z }; b: the way it points
 const TRIP_COUPLER = 0.74, tripBallV = new THREE.Vector3();
-function tripBall(tm, hx) { tm.updateMatrixWorld(true); tripBallV.set(hx, TRIP_COUPLER, 0); return tm.localToWorld(tripBallV); }
+// (tr: the trailer over it, still on its jack or on it again: so much higher)
+function tripBall(tm, hx, tr = null) { tm.updateMatrixWorld(true); tripBallV.set(hx, TRIP_COUPLER, 0); tm.localToWorld(tripBallV); if (tr) tripBallV.y += TRIP_JACK.lift * tripJackUp(tr, true); return tripBallV; }
 function tripHangTrailer(tr, m, ball, b) {
       const u = m.userData, L = u.tongue || 4, axle = u.axleX === undefined ? -0.35 : u.axleX, f = tripFwd(b);
       let pitch = m.rotation.z || 0, x = ball.x, z = ball.z, y = 0;
@@ -600,7 +610,39 @@ function tripHangTrailer(tr, m, ball, b) {
       m.rotation.set(0, b, pitch);
       tr.x = x; tr.z = z; tr.rotY = b;
     }
+// Unhitched, on its jack: the wheels on the ground and the coupler over the ground ahead of them, as high as he has cranked it
+function tripStandTrailer(tr, m) {
+      const u = m.userData, L = u.tongue || 4, axle = u.axleX === undefined ? -0.35 : u.axleX, x = tr.x, z = tr.z, b = tr.rotY || 0, f = tripFwd(b), up = TRIP_JACK.lift * tripJackUp(tr, false);
+      const key = [x, z, b, up].join(); if (u.stands === key && u.standsAt && m.position.equals(u.standsAt)) return;
+      let pitch = 0, y = 0;
+      for (let i = 0; i < 3; i++) {
+        const c = Math.cos(pitch), n = Math.sin(pitch), out = L * c - TRIP_COUPLER * n, g = getIslandGroundHeight(x + f.x * axle * c, z + f.z * axle * c);
+        pitch = Math.asin(Math.max(-0.6, Math.min(0.6, (getIslandGroundHeight(x + f.x * out, z + f.z * out) + up + TRIP_COUPLER * (1 - c) - g) / (L - axle))));
+        y = g - axle * Math.sin(pitch);
+      }
+      m.position.set(x, y, z); m.rotation.set(0, b, pitch);
+      u.stands = key; u.standsAt = m.position.clone();
+    }
+// How far its jack is out, 0 to 1 (one of an older save: up when it stands by itself, in when it is on a truck)
+function tripJackUp(tr, hitched) { return Number.isFinite(tr.jack) ? tr.jack : hitched ? 0 : 1; }
+function tripJackShow(tr, m, hitched) {
+      const J = m.userData.jack, k = tripJackUp(tr, hitched);
+      if (J && J.at !== k) { J.at = k; J.leg.position.y = J.legY - k * (TRIP_JACK.lift + 0.04); J.crank.rotation.y = k * Math.PI * 6; }
+    }
+// He walks to the jack on his own side of the tongue and cranks: up off the ball (1), or down onto it (0)
+async function tripJack(trailer, to) {
+      const rm = tripMesh(trailer), J = rm && rm.userData.jack, from = tripJackUp(trailer, true);
+      if (!J || from === to) return;
+      const b = trailer.rotY || 0, u = (rm.userData.tongue || 4) - TRIP_JACK.back, k = (state.botPos.x - trailer.x) * Math.sin(b) + (state.botPos.z - trailer.z) * Math.cos(b) < 0 ? -1 : 1, hand = new THREE.Vector3();
+      await keloGoTo(tripBeside(trailer, trailer, u, TRIP_JACK.z + 0.75 * k), 25000, 2);
+      const spot = tripBeside(trailer, trailer, u, TRIP_JACK.z), near = Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 1.6;
+      const grip = () => { hand.set(-TRIP_JACK.crank, 0.05, 0); return J.crank.localToWorld(hand); };
+      if (near) { state.targetPos = { ...state.botPos }; state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z); setKeloReach(grip, 60000); await tripSleep(600); }
+      try { const ran = keloClock(); for (let q = 0; q < 1; await keloNextFrame()) { q = Math.min(1, ran() / TRIP_JACK.ms); trailer.jack = from + (to - from) * q; } }
+      finally { trailer.jack = to; if (near) clearKeloReach(grip); }
+    }
 function tripPlaceTrailer(tr, m, x, z, b) {
+      if (m.userData.jack) { Object.assign(tr, { x, z, rotY: b }); tripStandTrailer(tr, m); return; }
       const u = m.userData, half = (u.deckLen || 4.8) / 2;
       const hf = getIslandGroundHeight(x + Math.cos(b) * half, z - Math.sin(b) * half);
       const hr = getIslandGroundHeight(x - Math.cos(b) * half, z + Math.sin(b) * half);
@@ -631,7 +673,8 @@ function tripOnTrailer(v) {
       return Boolean((sl && sl.deck && sl.cargoId === v.id) || (ts && ts.loads && Object.values(ts.loads).includes(v.id)));
     }
 function tripFrame() {
-      const ts = state.tripState;
+      const ts = state.tripState, on = ts && ts.hitch ? ts.hitch.trailer : null;
+      for (const v of state.vehicles) if (v.kind === 'trailer') { const m = tripMesh(v); if (!m || !m.userData.jack) continue; tripJackShow(v, m, v.id === on); if (v.id !== on) tripStandTrailer(v, m); }
       if (!ts) return;
       // A hitched trailer follows the ball: its tongue points at the hitch, its axle trails behind
       const h = ts.hitch;
@@ -641,13 +684,13 @@ function tripFrame() {
         if (tow && tr && tm && rm) {
           // (it points at the very ball it hangs on, which leans with the truck: aimed at the place on the flat below it, the hand's width
           // between the two turned the trailer back a little every frame, and in a long bend it stopped following)
-          const ball = tripBall(tm, tripHitchX(tow)), dx = ball.x - tr.x, dz = ball.z - tr.z;
+          const ball = tripBall(tm, tripHitchX(tow), tr), dx = ball.x - tr.x, dz = ball.z - tr.z;
           const b = tripRig.backing !== undefined ? tripRig.backing : Math.hypot(dx, dz) > 0.01 ? Math.atan2(-dz, dx) : (tr.rotY || 0);   // (backing: as planned, tripBackTrailer)
           tripHangTrailer(tr, rm, ball, b);
         }
       }
       // (he is out of the truck: the trailer still hangs on the ball; it jumped up 19 cm on the beach)
-      else if (h) { const tr = state.vehicles.find(v => v.id === h.trailer), rm = tr && tripMesh(tr), tw = state.vehicles.find(v => v.id === h.tow), tm = tw && tripMesh(tw); if (rm && tm) tripHangTrailer(tr, rm, tripBall(tm, tripHitchX(tw)), tr.rotY || 0); }
+      else if (h) { const tr = state.vehicles.find(v => v.id === h.trailer), rm = tr && tripMesh(tr), tw = state.vehicles.find(v => v.id === h.tow), tm = tw && tripMesh(tw); if (rm && tm) tripHangTrailer(tr, rm, tripBall(tm, tripHitchX(tw), tr), tr.rotY || 0); }
       // Winching a boat on or floating it off: it slides between the deck and the water
       const sl = tripRig.slide;
       if (sl) {
@@ -1265,6 +1308,7 @@ async function tripReverse(v, to, speed = 1.3, own = [], way = null) {   // (own
         state.botPos = { x: q.x, z: q.z };
         state.targetPos = { ...state.botPos };
         state.botRotY = q.h;
+        if (way && way.each) way.each(q);
         if (q.b !== undefined) tripRig.backing = q.b;   // (the trailer behind it goes as planned with it)
         if (p >= 1) break;
         await keloNextFrame();
@@ -1307,7 +1351,9 @@ async function tripHitchUp(tow, trailer) {
       if (!(await rigDrive(tow, spot, { others, goals: [12, 8, 5, 3].map((back, i) => ({ x: spot.x, z: spot.z, h: b + Math.PI / 2, back, cost: i * 4 })) }))) return false;
       tow.x = state.botPos.x; tow.z = state.botPos.z; tow.rotY = state.botRotY - Math.PI / 2;
       if (typeof burnFuel === 'function') burnFuel(tow, Math.hypot(tow.x - from.x, tow.z - from.z) * 1.4);
+      if (rm && rm.userData.jack) trailer.jack = tripJackUp(trailer, false);   // (still over the ball)
       ts.hitch = { tow: tow.id, trailer: trailer.id, home: { x: spot.x, z: spot.z, rotY: b } };
+      if (rm && rm.userData.jack) { await tripExitVehicle(tow); state.speechBubble = 'Coupler over the ball. Jack down...'; renderAllUI(); await tripJack(trailer, 0); }
       state.speechBubble = 'Clunk. Coupler on the ball, latch locked, safety chains crossed, lights plugged in.';
       renderAllUI();
       await tripSleep(1800);
@@ -1862,6 +1908,7 @@ async function runHaulTrip(plan) {
       if (key === 'boat') await east();
       if (!(await toSlot()) && !(key !== 'boat' && state.riding === tow.id && (await east()) && (await toSlot()))) return tripStop(`I can't get over to the ${tp} from here, so the trip stops here.`);
       await tripExitVehicle(tow);
+      await tripJack(trailer, 1);
       tripUnhitch();
       state.speechBubble = `Unhitched. The ${cp} stays strapped on its ${trp} for next time.`;
       renderAllUI();

@@ -106,7 +106,7 @@ function farmTractorModel(big = false) {
         pivot.add(fWheel(fr, 0.42 * U)); pivot.userData.steer = true; b.add(pivot); return pivot;
       });
       // 4946 mm long (deere.com): front weights at x 2.62, the PTO stub at -2.30
-      fBox(2.5 * U, 0.75 * U, 0.85 * U, paint, 1.0 * U, 1.65 * U, 0, b);                         // hood
+      fBox(2.02 * U, 0.75 * U, 0.85 * U, paint, 1.24 * U, 1.65 * U, 0, b);                         // hood
       fBox(0.3 * U, 0.7 * U, 0.8 * U, dark, 2.22 * U, 1.45 * U, 0, b);                          // grille
       for (let i = 0; i < 6; i++) fBox(0.03 * U, 0.6 * U, 0.06 * U, farmMat(0x9aa0a6, { metalness: 0.8 }), 2.38 * U, 1.45 * U, (i - 2.5) * 0.12 * U, b);
       fBox(0.24 * U, 0.35 * U, 0.9 * U, dark, 2.5 * U, 0.95 * U, 0, b);                         // front weights
@@ -120,16 +120,16 @@ function farmTractorModel(big = false) {
       });
       // cab
       const cy = 1.55 * U;
-      fBox(1.7 * U, 0.25 * U, 1.5 * U, dark, -1.15 * U, cy, 0, b);
-      fBox(1.6 * U, 1.25 * U, 1.42 * U, glassM, -1.15 * U, cy + 0.75 * U, 0, b);
-      [[-0.37, -0.7], [-0.37, 0.7], [-1.93, -0.7], [-1.93, 0.7]].forEach(([x, z]) => fBox(0.07 * U, 1.25 * U, 0.07 * U, dark, x * U, cy + 0.75 * U, z * U, b));
-      fBox(1.85 * U, 0.14 * U, 1.65 * U, paint, -1.15 * U, cy + 1.42 * U, 0, b);
-      [-0.55, 0.55].forEach(z => fBox(0.08 * U, 0.06 * U, 0.16 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), -0.25 * U, cy + 1.4 * U, z * U, b));
-      fBox(0.45 * U, 0.15 * U, 0.45 * U, dark, -1.3 * U, cy + 0.3 * U, 0, b);                   // seat
-      fBox(0.1 * U, 0.5 * U, 0.45 * U, dark, -1.55 * U, cy + 0.55 * U, 0, b);
+      fBox(1.7 * U, 0.25 * U, 1.5 * U, dark, -0.65 * U, cy, 0, b);
+      fBox(1.6 * U, 1.25 * U, 1.42 * U, glassM, -0.65 * U, cy + 0.75 * U, 0, b);
+      [[0.13, -0.7], [0.13, 0.7], [-1.43, -0.7], [-1.43, 0.7]].forEach(([x, z]) => fBox(0.07 * U, 1.25 * U, 0.07 * U, dark, x * U, cy + 0.75 * U, z * U, b));
+      fBox(1.85 * U, 0.14 * U, 1.65 * U, paint, -0.65 * U, cy + 1.42 * U, 0, b);
+      [-0.55, 0.55].forEach(z => fBox(0.08 * U, 0.06 * U, 0.16 * U, farmMat(0xfff4d6, { emissive: 0xfff0c8, emissiveIntensity: 0.5 }), 0.25 * U, cy + 1.4 * U, z * U, b));
+      fBox(0.45 * U, 0.15 * U, 0.45 * U, dark, -0.8 * U, cy + 0.3 * U, 0, b);                   // seat
+      fBox(0.1 * U, 0.5 * U, 0.45 * U, dark, -1.05 * U, cy + 0.55 * U, 0, b);
       const steer = new THREE.Mesh(new THREE.TorusGeometry(0.18 * U, 0.025 * U, 8, 18), dark);
       // tilted back 0.6 rad from upright on its column; it turns about its own z (js/vehicles.js), the GLB's steeringWheel hangs on it
-      steer.rotation.set(-Math.PI / 2, -0.6, 0); steer.position.set(-0.95 * U, cy + 0.88 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
+      steer.rotation.set(-Math.PI / 2, -0.6, 0); steer.position.set(-0.41 * U, cy + 0.88 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
       fCyl(0.05 * U, 0.06 * U, 1.1 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), 0.4 * U, 2.45 * U, 0.33 * U, b);   // exhaust
       // 3-point hitch arms and the PTO
       const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });
@@ -139,8 +139,9 @@ function farmTractorModel(big = false) {
       fCyl(0.11 * U, 0.13 * U, 0.14 * U, 10, yellow, -2.16 * U, 0.85 * U, 0, b, 'z');
       fBox(0.16 * U, 0.06 * U, 0.24 * U, yellow, -2.18 * U, 0.94 * U, 0, b);
       const hitch = new THREE.Object3D(); hitch.position.set(-2.3 * U, 0.6 * U, 0); b.add(hitch);
-      const seat = { x: -1.3 * U, y: cy + 0.38 * U - KELO_SIT_OFFSET, z: 0 };
-      const root = miniature(farmJoin(b), { seat, hitch, fronts, farm: 'tractor' });
+      const seat = { x: -0.8 * U, y: cy + 0.38 * U - KELO_SIT_OFFSET, z: 0 };
+      const door = new THREE.Group(); door.position.set(-0.42 * U, 0, -0.722 * U); b.add(door);   // (hinged at its back edge, in front of the mudguard)
+      const root = miniature(farmJoin(b), { seat, hitch, fronts, door, doorOpen: 1.6, boardX: -0.2 * U, farm: 'tractor' });
       return root;
     }
 
@@ -189,7 +190,8 @@ function farmCombineModel() {
       load.position.set(-0.7 * U, 3.45 * U, 0); load.scale.y = 0.01; load.visible = false; load.userData.grain = true; b.add(load);
       const front = new THREE.Object3D(); front.position.set(3.4 * U, 0.6 * U, 0); b.add(front);
       const seat = { x: 2.1 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-      return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, farm: 'combine' });
+      const door = new THREE.Group(); door.position.set(2.22 * U, 0, -0.862 * U); b.add(door);   // (hinged at its back edge, over the landing)
+      return miniature(farmJoin(b), { seat, front, header: front, auger, spout, grainMesh: load, door, doorOpen: 1.6, boardX: 2.8 * U, farm: 'combine' });
     }
 
 // A farm grain truck: Freightliner M2 106 day cab (106 in = 2.69 m bumper to back of cab, freightliner.com via

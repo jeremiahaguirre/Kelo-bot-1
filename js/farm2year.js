@@ -186,7 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
-      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add);   // (his meal and the stove in the farmhouse)
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add); if (typeof farmPackChores === 'function') farmPackChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -827,9 +827,10 @@ async function farm2PackPlot(p) {
       const { crop, kg } = p.toPack, C = FARM_CROPS[crop];
       // to the packing shed: wash, grade and into the cooler
       farmSay(`Taking the ${C.label.toLowerCase()} to the packing shed`, '📦');
-      if (!(await farmGo(farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
+      const indoors = typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(indoors ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
       farmSay('Washing and packing', '📦', `${kg} kg of ${C.label.toLowerCase()} through the ${crop === 'potato' || crop === 'carrot' ? 'barrel washer' : 'sorting table'}, graded, packed and into the cooler at ${crop === 'squash' ? '12' : '1'} °C.`);
-      await farmTimedWork(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80));
+      if (indoors) { if (!(await farmPackJob(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80), crop))) return farmRouteWait('packing the harvest'); } else await farmTimedWork(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80));
       farmUse('boxes', kg / 20);
       farm2StoreAdd(crop, kg);
       delete p.toPack;
@@ -892,9 +893,10 @@ async function farm2PackFruit(crop) {
       if (!B.toPack) return true;
       const { kg } = B.toPack;
       farmSay(`Taking the ${C.label.toLowerCase()} to the cooler`, '📦');
-      if (!(await farmGo(farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
+      const indoors = typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(indoors ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
       farmSay('Into the cooler', '📦', `${kg} kg of ${C.label.toLowerCase()} sorted, the bruised ones out for the cows, the rest into the cooler.`);
-      await farmTimedWork(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60));
+      if (indoors) { if (!(await farmPackJob(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60), crop))) return farmRouteWait('packing the fruit'); } else await farmTimedWork(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60));
       farm2StoreAdd(crop, kg);
       delete B.toPack;
       X.fruitLog = X.fruitLog || []; X.fruitLog.unshift({ crop, kg, day: Math.floor(farmDayNow()), year: worldNow().year }); if (X.fruitLog.length > 20) X.fruitLog.length = 20;

@@ -175,4 +175,13 @@ describe('LA surf', () => {
     const worst = run(`(() => { let most = 0; for (let t = 1000; t < 1100; t += 0.9) { laSurfStep(t, 1); for (const q of [2, 6, 10, 14]) for (let s = -29; s < 141; s += 0.25) { if (s > 0 && s < 100) continue; most = Math.max(most, Math.abs(laSurfWater(s + 0.25, q, {}).foam - laSurfWater(s, q, {}).foam)); } } return most; })()`);
     assert.ok(worst < 0.4, `foam ${worst} apart within a quarter of a unit`);
   });
+
+  it('the finer water round him covers its place once: no triangle of it over another', () => {
+    const worst = run(`(() => { let most = 0; const S = { plan: laSurfRowPlan(), cols: 0 }; S.rows = new Float32Array(S.plan.length); S.codes = S.plan.map(laSurfRowCode);
+      for (const level of ['high', 'balanced', 'fast']) { S.cols = laSurfCols(LA_SURF_LOOK[level].step); S.plain = laSurfGeometry(S.cols, S.plan.length, level); const G = S.plain.userData, I = S.plain.index.array, P = S.plain.attributes.position.array;
+        for (let k = 0; k < 60; k++) { laSurfStep(1000 + k * 1.7, 1); laSurfRows(S.plan, S.rows); laSurfMark.s = k % 3 ? 139.4 - k * 0.7 : 20 + k; laSurfMark.q = 3 + k * 0.9; laSurfPiece(S, true); const [c0, c1, r0, r1] = G.out; let sum = 0;
+          for (let i = G.at - G.use; i < G.at; i += 3) { const a = I[i] * 3, b = I[i + 1] * 3, c = I[i + 2] * 3; sum += Math.abs((P[b] - P[a]) * (P[c + 1] - P[a + 1]) - (P[c] - P[a]) * (P[b + 1] - P[a + 1])) / 2; }
+          const area = (laSurfColAt(S, c1) - laSurfColAt(S, c0)) * (S.rows[r1] - S.rows[r0]); most = Math.max(most, Math.abs(sum - area) / area); } } return most; })()`);
+    assert.ok(worst < 1e-3, `${(worst * 100).toFixed(1)} % laid on twice`);
+  });
 });

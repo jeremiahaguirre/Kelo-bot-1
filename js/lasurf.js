@@ -300,6 +300,8 @@ function laSurfGeometry(C, R, level) {
       for (let r = 0, v = 0; r < R; r++) for (let c = 0; c < C; c++) { pos[v++] = c; pos[v++] = r; pos[v++] = -1; }
       // (the piece is drawn first: it is nearest, and the water behind it is not worked out twice)
       grid(base, r2, c2);
+      // (its last corner cut the other way: there both the piece's rims are drawn in to the grid's corners, and one triangle lay over its neighbours, the water twice as thick, a pale wedge)
+      { const e = base + r2 * c2 - 1, d = e - 1, b = e - c2, a = b - 1; [a, b, e, a, e, d].forEach((v, k) => { idx[t - 6 + k] = v; }); }
       const n = LA_SURF_BANDS[level], bands = [];
       for (let b = 0; b < n; b++) { const a = Math.round((C - 1) * b / n), z = Math.round((C - 1) * (b + 1) / n); bands.push({ c0: a, c1: z, at: t, from: 0, to: R - 1, group: { start: 0, count: 0, materialIndex: 0 } }); grid(0, R, C, a, z); }
       const g = new THREE.BufferGeometry();

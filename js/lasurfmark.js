@@ -67,6 +67,8 @@ uniform highp sampler2D markMap; uniform vec4 markAt; uniform vec4 markBox; unif
 vec4 kMarkRead( float s, float q ) {
 	if ( markN < 0.5 || s < markBox.x || s > markBox.y || q < markBox.z || q > markBox.w ) return vec4( 0.0 );
 	vec2 u = ( vec2( s, q ) - markAt.xy ) * markAt.zw, e = clamp( min( u, 1.0 - u ) * 20.0, 0.0, 1.0 ); e *= e * ( 3.0 - 2.0 * e );   // (fades out at the picture's rim)
+	// (and before the surf's own rim, where the flat sea begins: his rings lifted the one off the other there, and a thin pale line ran along it)
+	e.x *= smoothstep( 0.0, 2.5, min( min( s - ${LA_SURF.s0.toFixed(1)}, ${LA_SURF.s1.toFixed(1)} - s ), ${LA_SURF.q1.toFixed(1)} - q ) );
 	return e.x * e.y > 0.0 ? textureLod( markMap, u, 0.0 ) * e.x * e.y : vec4( 0.0 );
 }
 `;

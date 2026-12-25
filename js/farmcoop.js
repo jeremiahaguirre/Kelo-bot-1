@@ -170,7 +170,7 @@ function farmCoopViewBox(p) {
     }
 // Under a roof the sun throws him no shadow and he seemed to hang over the floor: a soft dark patch under him and one under each boot, smaller as the boot is lifted. One draw.
 const farmFeet = { mesh: null, v: null, m: null, over: 0 };
-function farmFeetFloor(p) { let y = farmCoopFloorAt(p.x, p.z); farmFeet.over = y === null ? 0.02 : 0.066; if (y === null) y = farmHouseFloorAt(p.x, p.z); return y; }   // (over: the coop's litter lies 6 cm deep over its boards)
+function farmFeetFloor(p) { let y = farmCoopFloorAt(p.x, p.z); farmFeet.over = y === null ? 0.02 : 0.066; if (y === null) y = farmHouseFloorAt(p.x, p.z); return y === null && typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(p.x, p.z) : y; }   // (over: the coop's litter lies 6 cm deep over its boards)
 function farmFeetFrame() {
       const F = farmFeet, p = state.botPos, y = p && !state.riding && typeof farmGroup !== 'undefined' && farmGroup && farmGroup.userData.near !== false && farmSite() && keloGroup.visible && keloLeftFoot ? farmFeetFloor(p) : null, on = y !== null && Math.abs(keloGroup.position.y - y) < 1; if (F.mesh) F.mesh.visible = on; if (!on) return;
       if (!F.mesh) {

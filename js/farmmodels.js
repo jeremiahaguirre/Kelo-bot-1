@@ -391,7 +391,7 @@ const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
       if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
-      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens;
+      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
       return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
@@ -577,7 +577,7 @@ function farmApplyBuildingLook(g, b) {
 // pieces at the same sizes) until then or if the file can't load. The gate's file has the posts and the
 // "hinge" node with the "leaf" on it.
 const FARM_GLB_DIR = 'assets/models/farm/';
-const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb' };
+const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb', well: 'pumphouse.glb' };
 // A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
 function farmGlbMat(m) {
       const s = /^([a-z]+)\./.exec(m.name || '');

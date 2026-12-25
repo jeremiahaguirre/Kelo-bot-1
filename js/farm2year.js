@@ -794,7 +794,7 @@ async function farm2Plant(p) {
       return true;
     }
 async function farm2Irrigate(p, on) {
-      const X = farm2State(), r = farmBuildingRect('well');
+      const X = farm2State(), r = farmBuildingRect('well'); if (typeof farmPumpOpen === 'function' && farmPumpOpen()) return farmPumpIrrigate(p, on);   // (in the pump house, by its valve: js/farmpump.js)
       if (!(await farmGo({ x: r.x + r.hw + 1.5, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the work site');
       farmSay(on ? 'Opening the drip' : 'Closing the drip', '💧', on ? `The ${p.name.toLowerCase()} is down to ${Math.round(p.m * 100)}% soil moisture: valve open, the pump kicks on, 40 L a minute through the filter to the drip tape.` : `The ${p.name.toLowerCase()} is wet enough (${Math.round(p.m * 100)}%): valve closed.`);
       await farmPause(jobMinutesMs(1));

@@ -333,7 +333,20 @@ async function gearOff(kind, to, spot, v) {
 
 // --- Where they go ----------------------------------------------------------------------------------------------------
 // Against the wall beside the door he is at: the face of the building nearest to it, clear of the doorway itself
-function gearWallSpot(p) {
+// Clear of every vehicle, and of the way the one he is about to drive, `mine`, sets off: all round a machine that turns about on its tracks, before and
+// behind one on wheels. (Stood up beside the jaw crusher they held it as it turned to the low-loader, and the quarry was never set up.)
+function gearClearOfVehicles(x, z, mine) {
+      if (typeof drvSize !== 'function' || typeof vehicleMeshes === 'undefined') return true;
+      return !(state.vehicles || []).some(o => {
+        const m = vehicleMeshes[o.id]; if (!m || !m.isObject3D || Math.hypot(o.x - x, o.z - z) > 24) return false;
+        const d = drvSize(o, m), a = m.rotation.y, dx = x - m.position.x, dz = z - m.position.z, lx = dx * Math.cos(a) - dz * Math.sin(a) - d.cx, lz = dx * Math.sin(a) + dz * Math.cos(a);
+        const own = mine && o.id === mine.id;
+        if (own && (d.tracked || GEAR_TURNS.has(o.kind))) return Math.hypot(Math.abs(d.cx) + d.len / 2, d.half) + 0.7 > Math.hypot(dx, dz);
+        return Math.abs(lx) < d.len / 2 + (own ? 8 : 0.5) && Math.abs(lz) < d.half + (own ? 1.2 : 0.5);
+      });
+    }
+const GEAR_TURNS = new Set(['crusher', 'screenplant']);
+function gearWallSpot(p, mine = null) {
       if (Math.abs(p.x - HOUSE.x) < 3.5 && Math.abs(p.z - (HOUSE.z + HOUSE.d / 2)) < 3.5 || snowGearInHouse(p)) return { ...gearHomeSpot(), home: true };
       let best = null;
       for (const o of worldObstacles) {
@@ -343,7 +356,7 @@ function gearWallSpot(p) {
           for (let k = -wide + 0.4; k <= wide - 0.4; k += 0.4) {
             const lx = nx * (half + 0.09) + (nx ? 0 : k), lz = nz * (half + 0.09) + (nz ? 0 : k), x = o.x + lx * c + lz * s, z = o.z - lx * s + lz * c;
             const d = Math.hypot(x - p.x, z - p.z);
-            if (d < 1.35 || d > 4.5 || (best && d >= best.d)) continue;
+            if (d < 1.35 || d > 4.5 || (best && d >= best.d) || !gearClearOfVehicles(x, z, mine)) continue;
             const ry = Math.atan2(nx * c + nz * s, -nx * s + nz * c), f = gearFrontSpot({ x, z, ry });
             if (obstacleClearAt(f.x, f.z, KELO_RADIUS) && !snowUnderRoof(f)) best = { x, z, ry, d };
           }
@@ -351,9 +364,9 @@ function gearWallSpot(p) {
       }
       // (no wall near: upright in the snow or the ground beside his way, not in it)
       const y = keloFloorAt(p.x, p.z);
-      for (let k = 0; !best && k < 16; k++) {
-        const a = k * Math.PI / 4, r = k < 8 ? 1.8 : 2.6, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
-        if ([[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
+      for (let k = 0; !best && k < (mine ? 72 : 16); k++) {
+        const a = k * Math.PI / 4, r = k < 8 ? 1.8 : k < 16 ? 2.6 : 2 + Math.floor(k / 8) * 1.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
+        if (gearClearOfVehicles(x, z, mine) && [[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
       }
       return best;
     }
@@ -393,7 +406,7 @@ async function snowGearAboard(v) {
       const has = gearWorn() || gearCarried();
       if (!has || state.riding || gearIndoors()) return false;
       if (gearVehAstride(v)) return gearWorn() ? gearOff(has, 'back') : false;
-      return gearVehBed(has, v) ? gearOff(has, 'veh', null, v) : gearOff(has, 'stand', gearWallSpot(state.botPos));
+      return gearVehBed(has, v) ? gearOff(has, 'veh', null, v) : gearOff(has, 'stand', gearWallSpot(state.botPos, v));
     }
 // Before anything he does not do on them (a way indoors that starts where he stands, his skates, the train): off, by the
 // wall here, and back to where he was. True when he had them with him.

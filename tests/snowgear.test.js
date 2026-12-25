@@ -60,3 +60,16 @@ test('on a vehicle or on him they are in no vehicle\'s way, standing somewhere t
   const p = JSON.parse(go(`JSON.stringify(gearParts.skis[0].position)`));
   assert.ok(Math.abs(p.x + 4) < 0.5 && Math.abs(p.z - 8) < 0.3, JSON.stringify(p));
 });
+
+test('what he takes off at a vehicle stands clear of it and of the way it sets off', () => {
+  run(`var vehicleMeshes = {}, drvSize; state.vehicles = [{ id: 'c', name: 'A jaw crusher', kind: 'crusher', x: 135, z: -95 }, { id: 't', name: 'A dump truck', kind: 'truck', x: 300, z: 300 }];
+    for (const v of state.vehicles) { const m = new THREE.Group(); m.isObject3D = true; m.position.set(v.x, 0, v.z); m.rotation.y = 0; vehicleMeshes[v.id] = m; }
+    drvSize = v => v.kind === 'crusher' ? { len: 18, half: 2.4, cx: 0, tracked: false } : { len: 12, half: 2.2, cx: 0, tracked: false };`);
+  const clear = (x, z, id) => run(`gearClearOfVehicles(${x}, ${z}, state.vehicles.find(v => v.id === '${id}'))`);
+  assert.equal(clear(132.6, -94.4, 'c'), false);   // where they stood and held it
+  assert.equal(clear(135, -95 + 9, 'c'), false);   // beside it, but its end comes round there
+  assert.equal(clear(135, -95 + 10.2, 'c'), true);
+  assert.equal(clear(135, -95 + 3.5, ''), true);   // it stays where it is: beside it will do
+  assert.equal(clear(300 + 12, 300, 't'), false);  // before the truck
+  assert.equal(clear(300, 300 + 3.6, 't'), true);  // beside it
+});

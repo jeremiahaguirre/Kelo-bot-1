@@ -36,11 +36,34 @@ it('what stands of a strip: all, none, up to the knife from either side, as a sa
   assert.deepEqual(r, { none: [0, 100], done: null, old: [25, 100], oldBack: [0, 75], cut: [30, 100], through: null, again: [30, 100], spray: [0, 100] });
 });
 
-it('the cover is cut at the knife to the centimetre: nothing of the strip lies beyond it, the others are not touched', async () => {
-  const r = await J(`const was = getAnalyticalGroundHeight; getAnalyticalGroundHeight = (x, z) => x * 0.02 + z * 0.01; try {
-    const base = [], n = 2, per = 12; for (let s = 0; s < n; s++) for (let i = 0; i < per; i++) { const x = i * 100 / (per - 1), z = s * 10; base.push(x, x * 0.02 + z * 0.01, z); }
-    const mesh = { userData: { strips: { n, perStrip: per, base: Float32Array.from(base), was: ['0|100', '0|100'] } }, geometry: { attributes: { position: { array: Float32Array.from(base), addUpdateRange(a, b) { this.range = [a, b]; } } } } };
-    cropStripStands(mesh, 1, 33.33, 100); const a = mesh.geometry.attributes.position.array, X = s => Array.from({ length: per }, (_, i) => a[(s * per + i) * 3]), off = Array.from({ length: per }, (_, i) => Math.abs(a[(per + i) * 3 + 1] - (a[(per + i) * 3] * 0.02 + 0.1)));
-    return { lo: Math.min(...X(1)), hi: Math.max(...X(1)), other: Math.min(...X(0)), range: mesh.geometry.attributes.position.range, off: Math.max(...off) }; } finally { getAnalyticalGroundHeight = was; }`);
-  assert.ok(Math.abs(r.lo - 33.33) < 0.01 && Math.abs(r.hi - 100) < 0.01 && r.other === 0, JSON.stringify(r)); assert.deepEqual(r.range, [36, 36]); assert.ok(r.off < 0.01, 'and it lies on the ground there');
+const COVER = `const was = getAnalyticalGroundHeight; getAnalyticalGroundHeight = (x, z) => x * 0.02 + z * 0.01;
+    const n = 2, nx = 11, nz = 5, per = nx * nz, h = 10, base = [], up = []; for (let s = 0; s < n; s++) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = i * 10, z = 20 - (s + 1) * h + k * h / (nz - 1); base.push(x, x * 0.02 + z * 0.01 + 0.05, z); up.push(1, 0); }
+    const A = (a, r) => ({ array: Float32Array.from(a), addUpdateRange(q, b) { r.push([q, b]); } }), ranges = [], attributes = { position: A(base, ranges), cropUp: A(up, []) };
+    const mesh = { userData: { strips: { n, perStrip: per, z1: 20, h, base: Float32Array.from(base), up: Float32Array.from(up), was: ['', ''] } }, geometry: { attributes } }, P = attributes.position.array, U = attributes.cropUp.array;
+    const V = s => Array.from({ length: per }, (_, i) => ({ x: P[(s * per + i) * 3], y: P[(s * per + i) * 3 + 1], z: P[(s * per + i) * 3 + 2], up: U[(s * per + i) * 2] }));`;
+
+it('the cover stands back from the knife by the edge\'s depth, low there, on the ground, and no other strip is touched', async () => {
+  const r = await J(`${COVER} try { const all = [0, 100]; cropStripStands(mesh, 1, 33.33, 100, [all, all]); const v = V(1), o = V(0);
+    return { lo: Math.min(...v.map(q => q.x)), hi: Math.max(...v.map(q => q.x)), low: v.filter(q => q.x < 35).map(q => q.up), other: Math.min(...o.map(q => q.x)), ranges, off: Math.max(...v.map(q => Math.abs(q.y - q.x * 0.02 - q.z * 0.01 - 0.05))), back: CROP_EDGE.back, per }; } finally { getAnalyticalGroundHeight = was; }`);
+  assert.ok(Math.abs(r.lo - 33.33 - r.back) < 0.01 && Math.abs(r.hi - 100 + r.back) < 0.01 && r.other === 0, JSON.stringify(r)); assert.ok(r.low.length && r.low.every(u => u < 0.01), 'it begins at the ground');
+  assert.deepEqual(r.ranges, [[r.per * 3, r.per * 3]]); assert.ok(r.off < 0.01, 'and it lies on the ground there');
+});
+
+it('beside a cut strip the cover stands back, beside a standing one it goes on without a groove, and the edge opens without a jump', async () => {
+  const r = await J(`${COVER} try { const all = [0, 100], at = (s, x) => V(s).filter(q => Math.abs(q.x - x) < 0.01), z1 = q => Math.max(...q.map(p => p.z)), open = {};
+    for (const [k, side] of [['whole', all], ['none', null], ['half', [50, 100]]]) { cropStripStands(mesh, 1, 0, 100, [all, side]); open[k] = [z1(at(1, 30)), z1(at(1, 80)), Math.min(...at(1, 30).map(q => q.up)), Math.min(...at(1, 80).map(q => q.up))]; }
+    let jump = 0, last = null; for (let x = 0; x <= 100; x += 0.05) { cropStripStands(mesh, 1, 0, 100, [all, [x, 100]]); const z = V(1).map(q => q.z); if (last) z.forEach((q, i) => { jump = Math.max(jump, Math.abs(q - last[i])); }); last = z; }
+    return { ...open, jump }; } finally { getAnalyticalGroundHeight = was; }`);
+  assert.deepEqual(r.whole.map(q => +q.toFixed(2)), [10, 10, 1, 1]); assert.deepEqual(r.none.map(q => +q.toFixed(2)), [9.05, 9.05, 0, 0]); assert.deepEqual(r.half.map(q => +q.toFixed(2)), [9.05, 10, 0, 1]);
+  assert.ok(r.jump < 0.1, `it moves ${r.jump} units at once for 5 cm of the knife's way`);
+});
+
+it('the knife takes a plant whole: a leaf and an ear stand where their stem does', async () => {
+  const r = await J(`const P = [0, 0, 0, 0.02, 0, 0, 0.1, 1, 0,  0.1, 1, 0.01, 0.1, 1.1, 0.02, 0.12, 1.1, 0,  0.5, 0, 0, 0.52, 0, 0, 0.5, 1, 0,  0.5, 0.5, 0, 0.3, 0.6, 0, 0.3, 0.62, 0]; return Array.from(cropRoots(Float32Array.from(P), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).filter((_, i) => i % 2 === 0).map(q => +q.toFixed(2))`);
+  assert.deepEqual(r, [0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
+});
+
+it('every crop that closes has its edge in the model, the plots and young crops none', () => {
+  const b = fs.readFileSync(path.join(ROOT, 'assets/models/nature/crops.glb')), names = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString()).nodes.map(n => n.name);
+  for (const n of ['crope_wheat_any_', 'crope_canola_any_', 'crope_canola_flower_', 'crope_corn_any_', 'crope_hay_any_', 'crope_any_verge_leaf']) assert.ok(names.some(q => q.startsWith(n)), n);
 });

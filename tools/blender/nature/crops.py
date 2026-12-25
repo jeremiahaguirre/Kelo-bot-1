@@ -6,7 +6,8 @@
 # A patch is 1.52 m along the row (x) and 0.76 m across (y): four drill rows of wheat, one row of corn. js/crops.js
 # plants them edge to edge near the camera; behind and under them lies the closed stand (a raised cover with the
 # picture from above), so a patch carries only what stands out of it.
-# Object names: crop_<crop>_<look>_<role> is what is seen as far as the patches go, cropx_... what is added close by.
+# Object names: crop_<crop>_<look>_<role> is what is seen as far as the patches go, cropx_... what is added close by,
+# crope_<crop>_<look or any>_<role> its edge seen from the side (crope_any_verge: the grass along the field's border).
 # Roles (js/naturefarm.js gives the colour): plant, leaf, head, tassel, ear, flower, fruit, pod, root.
 # The picture (3.04 m square, it tiles): red how light, green how much of it is ear or flower, blue how high.
 # Heights: wheat 0.9 m, canola 1.3, corn 2.6, potato 0.55, carrot 0.42, squash 0.65, bean 0.45, hay 0.75, as
@@ -338,6 +339,108 @@ def stubble(x):
             straw(0.02 + 0.2 * (1 - abs(y) / (PY * 0.8)) * rnd.uniform(0.3, 1), 0.06, y)
 
 
+# --- the edge ---------------------------------------------------------------------------------------------
+# Where a crop ends, at a cut strip and at the field's border, it is seen from the side and down to the ground:
+# 1.52 m along the edge and 0.6 m into the crop (its outer face at y = -0.3), every stalk whole, no two of a height.
+def edge_places(n, crowd=1.6):
+    # (thicker toward the inside, so the outer face has gaps and one looks into it)
+    return [Vector(((i + rnd.uniform(0.1, 0.9)) / n * PX - PX / 2, -0.3 + 0.6 * rnd.uniform(0, 1) ** (1 / crowd), 0)) for i in range(n)]
+
+
+def out_lean(p, most):
+    # what stands outermost leans out most
+    return polar(rnd.uniform(0, 6.28)) * rnd.uniform(0, 0.06) + Vector((rnd.uniform(-0.03, 0.03), -most * max(0.0, 1 - (p.y + 0.3) / 0.35) * rnd.uniform(0, 1) ** 2, 0))
+
+
+def edge_wheat():
+    for i, p in enumerate(edge_places(112)):
+        h = 0.87 * rnd.uniform(0.74, 1.06) - 0.09
+        bend = out_lean(p, 0.2)
+        mid, top = p + bend * 0.35 + UP * h * 0.55, p + bend + UP * h
+        s = polar(rnd.uniform(0, 3.14)) * 0.0045
+        quad('plant', p - s, p + s, mid + s * 0.8, mid - s * 0.8); tri('plant', mid - s * 0.8, mid + s * 0.8, top)
+        a = math.atan2(bend.y, bend.x)
+        ax = (polar(a) * rnd.uniform(0.4, 1.3) + UP).normalized()
+        c = top + ax * 0.045
+        spike('head', c, ax, 0.105, 0.0095, 1 + i % 2)
+        q, tip = polar(a + 1.57), c + ax * 0.05
+        tri('head', tip - q * 0.002, tip + q * 0.002, tip + ax * 0.05 + q * 0.017 * (i % 2 * 2 - 1))
+        if i % 3 == 0:                             # its leaves, dry and hanging
+            strap('plant', p.lerp(mid, rnd.uniform(0.5, 1.0)), rnd.uniform(0, 6.28), rnd.uniform(0.14, 0.24), 0.013, 0.5, rnd.uniform(0.9, 1.5), 2)
+    for i in range(9):                             # and some that have gone over
+        p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-0.3, 0.0), 0))
+        t = p + Vector((rnd.uniform(-0.4, 0.4), rnd.uniform(-0.16, 0.1), rnd.uniform(0.12, 0.4)))
+        stalk('plant', p, t, 0.01); spike('head', t, (t - p) + UP * -0.1, 0.1, 0.009, 1)
+
+
+def edge_canola(look):
+    for i, p in enumerate(edge_places(34)):
+        h, a0 = 1.25 * rnd.uniform(0.74, 1.05), rnd.uniform(0, 6.28)
+        bend = out_lean(p, 0.22)
+        fork = p + bend * 0.5 + UP * h * rnd.uniform(0.42, 0.6)
+        post('plant', p, fork, 0.013)
+        for k in range(3):
+            a = a0 + k * 2.1 + rnd.uniform(-0.3, 0.3)
+            at = p.lerp(fork, 1 if k < 2 else 0.65)
+            top = at + bend * 0.5 + polar(a) * (0.03 if k == 0 else rnd.uniform(0.09, 0.19)) + UP * (p.z + h - at.z) * (1 if k == 0 else rnd.uniform(0.5, 0.95))
+            stalk('plant', at, top, 0.009)
+            if look == 'flower':
+                for m in range(4):
+                    b, r = a + m * 2.4, 0.03 * (1 - m * 0.13)
+                    c = top + polar(b) * r + UP * (m * 0.022 - 0.05)
+                    q, w, s, up = polar(b + 0.78), 0.021, polar(b + 2.35), UP * 0.008
+                    quad('flower', c - q * w + up, c - s * w - up, c + q * w + up, c + s * w - up)
+            else:
+                for m in range(5):                 # the pods, all the way down the stem
+                    b = a + m * 2.2
+                    q = top.lerp(at, 0.1 * m + 0.02)
+                    ax = polar(b, 0.9).normalized()
+                    s = polar(b + 1.57) * 0.005
+                    tri('pod', q, q + ax * 0.035 + s, q + ax * 0.078); tri('pod', q, q + ax * 0.078, q + ax * 0.035 - s)
+        if look == 'flower':
+            for k in range(3):
+                oval('plant', p + bend * 0.3 + UP * h * (0.15 + 0.13 * k), a0 + k * 2.2, 0.18, 0.085, 0.1 - 0.15 * k)
+
+
+def edge_corn():
+    for i in range(14):
+        p = Vector(((i // 2 + 0.5 + rnd.uniform(-0.3, 0.3)) / 7 * PX - PX / 2, (-0.17 if i % 2 else 0.2) + rnd.uniform(-0.05, 0.05), 0))
+        a0, h = rnd.uniform(-0.8, 0.8) + 1.57, 2.5 * rnd.uniform(0.86, 1.03)
+        t = p + polar(rnd.uniform(0, 6.28)) * rnd.uniform(0, 0.12) + UP * h
+        post('plant', p, t, 0.028, 0.011)
+        for k in range(10):                        # leaves from the foot up, the lowest dead and hanging
+            z = 0.07 + 0.085 * k + rnd.uniform(-0.02, 0.02)
+            low = k < 4
+            strap('plant', p.lerp(t, z), a0 + k * math.pi + rnd.uniform(-0.7, 0.7), rnd.uniform(0.42, 0.62) if low else 0.78 * rnd.uniform(0.75, 1.05), 0.048, 0.2 if low else 0.4, rnd.uniform(1.1, 1.5) if low else rnd.uniform(0.8, 1.1), 3)
+        for k in range(3):
+            stalk('tassel', t - UP * 0.05, t + polar(k * 1.6 + a0) * (0.09 if k else 0.01) + UP * (0.17 if k else 0.26), 0.02)
+        b = a0 + (0.2 if i % 2 else 3.3)
+        spike('ear', p.lerp(t, 0.42) + polar(b) * 0.06, polar(b, 0.4), 0.27, 0.036)
+
+
+def edge_hay():
+    for i, p in enumerate(edge_places(70, 1.2)):
+        a, h = rnd.uniform(0, 6.28), 0.75 * rnd.uniform(0.6, 1.02)
+        if i % 5 < 3:
+            strap('plant', p, a, h * 1.15, 0.012, 0.93, rnd.uniform(0.15, 0.5), 2); continue
+        top = p + out_lean(p, 0.15) + UP * h
+        stalk('leaf', p, top, 0.008)
+        for k in range(4):
+            oval('leaf', p.lerp(top, 0.3 + 0.2 * k), a + k * 2.4, 0.045, 0.03, 0.4)
+        if i % 2:
+            spike('flower', top + UP * 0.015, UP, 0.045, 0.014, 1)
+
+
+def verge():
+    # the grass that grows over the border of the ploughed ground: tufts, not a line
+    for t in range(9):
+        c = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.gauss(0, 0.13), 0))
+        big = rnd.uniform(0.5, 1.15)
+        for i in range(9):
+            p = c + polar(rnd.uniform(0, 6.28)) * rnd.uniform(0, 0.06) * big
+            strap('leaf', p, rnd.uniform(0, 6.28), 0.27 * big * rnd.uniform(0.6, 1.2), 0.011, 0.95, rnd.uniform(0.2, 0.7), 2)
+
+
 def straw(z, dz, y=None):
     p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-PY / 2, PY / 2) if y is None else y, z))
     a, L = rnd.uniform(0, 6.28), rnd.uniform(0.1, 0.28)
@@ -494,6 +597,8 @@ for crop, (fn, looks) in CROPS.items():
 for x in (False, True):
     rnd.seed(3); tris.clear(); stubble(x); flush('crop%s_any_stubble' % ('x' if x else ''))
     rnd.seed(4); tris.clear(); cornstubble(x); flush('crop%s_corn_stubble' % ('x' if x else ''))
+for name, fn in {'wheat_any': edge_wheat, 'canola_flower': lambda: edge_canola('flower'), 'canola_any': lambda: edge_canola('ripe'), 'corn_any': edge_corn, 'hay_any': edge_hay, 'any_verge': verge}.items():
+    rnd.seed('edge' + name); tris.clear(); fn(); flush('crope_' + name)
 # (no normals: the game lights a field from above as one, js/crops.js)
 os.makedirs(OUT_DIR, exist_ok=True)
 bpy.ops.object.select_all(action='DESELECT')

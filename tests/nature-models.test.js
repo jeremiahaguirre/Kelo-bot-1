@@ -85,7 +85,7 @@ describe('nature models (Blender, assets/models/nature)', () => {
   it('crops.glb: a patch for every crop and growth look, at its real height', () => {
     const def = MODELS.crops;
     const { json, size } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', def.file));
-    assert.ok(size < 560 * 1024, `${def.file} is ${Math.round(size / 1024)} KB`);
+    assert.ok(size < 680 * 1024, `${def.file} is ${Math.round(size / 1024)} KB`);
     const H = {
       wheat: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.85 },
       canola: { sprout: 0.08, leafy: 0.3, flower: 1.2, turning: 1.3, ripe: 1.25 },

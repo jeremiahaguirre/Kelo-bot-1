@@ -58,6 +58,7 @@ test('its doors are drawn once: shut they are one thing, and the show of its sta
 });
 test('one step short of his place he takes the step, though the walk there was given up', async () => {
   let walks = 0; const c = vm.createContext({ Math, state: { botPos: { x: 0.74, z: 0 }, botRotY: 0 }, keloGroup: { rotation: { y: 1 } }, farmShedFree: async () => {}, farm2StandAt: async () => { walks++; c.state.botPos = { x: 0.5, z: 0 }; return false; }, farmStepIn: async q => { c.state.botPos = { x: q.x, z: q.z }; return true; }, farmUntil: async () => true });
+  c.farmFaceTo = async f => { c.state.botRotY = f; };   // (js/farmbarnwork.js, tests/farm-hay-broken-off.test.js)
   vm.runInContext(cut('async function farmShedStand(q)', 'async function farmShedSweep') + '; stand = farmShedStand;', c); assert.equal(await c.stand({ x: 0, z: 0, face: 1 }), true); assert.equal(walks, 0); assert.equal(c.state.botPos.x, 0);
   c.state.botPos = { x: 9, z: 0 }; assert.equal(await c.stand({ x: 0, z: 0, face: 1 }), true, 'from further off he walks, then steps'); assert.equal(walks, 1);
 });

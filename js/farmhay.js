@@ -87,7 +87,7 @@ async function farmHayMove(k, p, q, ms) { const o = farmHay.tools[k], a = o.posi
 // A place and a turn before him, as he stands: at (metres, his own frame), its long side turned by the angles given
 function farmHayBefore(at, rot, p, q) { q.setFromAxisAngle(farmPackQ.up, keloGroup.rotation.y); p.set(...at).multiplyScalar(FARM_U).applyQuaternion(q).add(keloGroup.position); q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot))); }
 const FARM_HAY_CARRY = { fork: [[0.02, 0.62, 1.15], [0.12, Math.PI, 0]], probe: [[0, 0.78, 0.85], [0.35, Math.PI, 0]] };
-function farmHayCarry(k) { const [at, rot] = FARM_HAY_CARRY[k], G = FARM_HAY_GRIP[k]; return farmShedCarry(farmHay.tools[k], at, rot, G[0], G[1]); }
+function farmHayCarry(k) { const [at, rot] = FARM_HAY_CARRY[k], G = FARM_HAY_GRIP[k]; return farmShedCarry(farmHay.tools[k], at, rot, G[0], G[1], 700); }
 // Just off its hook, before him: the fork tines up as it hung
 function farmHayUp(k, p, q) { const at = FARM_HAY_CARRY[k][0]; if (k === 'fork') farmHayBefore([0.02, 1.75, 0.5], [-1.25, Math.PI, 0], p, q); else farmHayBefore([at[0], at[1] + 0.25, 0.65], [-1.0, Math.PI, 0], p, q); }
 async function farmHayTake(k) {
@@ -168,7 +168,7 @@ function farmHayCowSpot(s) {
 // Hay by hand: the fork into the opened bale, a tuft on it, over onto the heap, again; the last forkful he takes along. true: done, the fork with its hay in his hands; false: called away
 const farmHayPose = (() => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); return (at, rot, ms) => { farmHayBefore(at, rot, p, q); return farmHayMove('fork', p, q, ms); }; })();
 async function farmHayFork(ms) {
-      const S = FARM_HAY, C = farmHay, T = farmHayPiece('tuft'), pose = farmHayPose; C.work = true; let ok = false; farmHayPileOff(C.heap); const heap = C.heap = farmHayPile('shed'); C.tuft = T;
+      const S = FARM_HAY, C = farmHay, T = farmHayPiece('tuft'), pose = farmHayPose; C.work = true; farmHayPileOff(C.heap); const heap = C.heap = farmHayPile('shed'); C.tuft = T;
       try {
         if (!heap || !(await farmHayTake('fork'))) return false; if (!(await farmShedStand(farmHaySpot(...S.fork.work, 0, -1)))) return false; clearKeloReach(); farmHayTuft(false); farmHayV(S.heap[0], 0, S.heap[1], heap.position); farmHayPileSet(heap, 0);
         const n = Math.max(3, Math.min(8, Math.round(ms / 4200)));
@@ -177,8 +177,8 @@ async function farmHayFork(ms) {
           if (i === n - 1) break; if (!(await pose([0.55, 0.66, 0.92], [0.12, Math.PI + 0.45, 0], 900))) return false;   // (off the tines, down onto the heap)
           scene.attach(T); const F = farmThrow(T, heap.position.clone().setY(heap.position.y + 0.1 * FARM_U), 320, 0.02 * FARM_U); await farmUntil(() => F.done, 2000); farmHayTuft(false); farmHayPileSet(heap, (i + 1) / (n - 1));
         }
-        farmHayCarry('fork'); return ok = true;
-      } finally { C.work = false; if (!ok) farmHayForkEnd(); }
+        farmHayCarry('fork'); return true;
+      } finally { C.work = false; }
     }
 // The forkful on the tines, or none
 function farmHayTuft(on) { const C = farmHay, T = C.tuft; T.scale.setScalar(1); T.position.set(0, 0.03, 0.12); T.quaternion.identity(); T.visible = on; T.userData.solidPass = 'loose hay'; C.tools.fork.add(T); }
@@ -195,24 +195,35 @@ async function farmHayMore(k) {
       if (!(await farmHayPose([0.02, 0.72, 1.0], [-0.1, Math.PI, 0], 900))) return false; farmHayCarry('fork'); return true;
     }
 // What they have before them now, saved: drawn from here on by what is left in the bunk
-function farmHayFedBook() { const X = farm2State(), l = farmHayFed.live; if (l) X.hayHeap = { at: l.at, n: l.n, kg: Math.max(1, X.bunk) }; else delete X.hayHeap; farmHayFed.live = null; }
+// (less what of this day is over: in the evening a third of the heap was gone the moment he had laid it down)
+function farmHayFedBook() { const X = farm2State(), l = farmHayFed.live, d = farmDayNow(); if (l) X.hayHeap = { at: l.at, n: l.n, kg: Math.max(1, X.bunk - farm2CattleDemand(d).tmr * (X.herdOut ? 0 : d - Math.floor(d))) }; else delete X.hayHeap; farmHayFed.live = null; }
 // The whole of it: forked together in the shed, carried to the herd a forkful at a time, the fork back on its hook. kg: how much hay. true, or false: called away before the herd had it
 async function farmHayFeed(kg, ms, where, say) {
-      const n = Math.max(2, Math.min(3, Math.round(kg / 60))), C = farmHayFed, P = farmHayFeedPlaces(where, n), X = farm2State(), old = where === 'pen' && X.hayHeap && X.hayHeap.at === 'pen' ? farmHayLeft() * 0.5 : 0, still = where === 'barn' ? farmBarnStill() : null; let fed = false;
-      try {
+      const n = Math.max(2, Math.min(3, Math.round(kg / 60))), C = farmHayFed, P = farmHayFeedPlaces(where, n), X = farm2State(), old = where === 'pen' && X.hayHeap && X.hayHeap.at === 'pen' ? farmHayLeft() * 0.5 : 0, still = where === 'barn' ? farmBarnStill() : null; let thrown = 0, whole = false; C.part = 0;
+      const work = async () => {
         if (!(await farmHayFork(ms))) return false;
         for (let i = 0; i < n; i++) {
           if (i && !(await farmHayMore(1 - i / (n - 1)))) return false; const there = say(i, n);
           if (!(where === 'barn' ? await farmBarnReady() : await farmGo(P[i].at, 240000, 1))) return false; if (there) there();
-          if (!C.live) C.live = { at: where, n, k: where === 'pen' ? [old] : [] }; if (!(await farmHayToss(P[i], where === 'barn'))) return false; if (where === 'pen') C.live.k[0] = Math.max(old, (i + 1) / n); else C.live.k[i] = 0.55; C.t = 0; farmHayCarry('fork');
+          if (!C.live) C.live = { at: where, n, k: where === 'pen' ? [old] : [] }; if (!(await farmHayToss(P[i], where === 'barn'))) return false; if (where === 'pen') C.live.k[0] = Math.max(old, (i + 1) / n); else C.live.k[i] = 0.55; thrown = i + 1; C.t = 0; farmHayCarry('fork');
         }
-        fed = C.live.done = true;   // (it stays so till farm2FeedCattle has booked it, farmHayFedBook)
-      } finally { if (!fed) { farmHayForkEnd(); C.live = null; } if (still) still(); }
-      (farm2V.big || []).forEach(s => { if (s.area === where) s.t = Math.min(s.t, 1 + Math.random() * 6); });
-      if (!(await farmGo(farmHayAt(4.8, 2.4), 240000)) || !(await farmHayBack('fork'))) farmHayForkEnd(); farmHayPileOff(farmHay.heap); farmHay.heap = farmHay.tuft = null; return true;
+        return true;
+      };
+      try { whole = await work(); } catch (e) { farmHayForkEnd(); throw e; } finally { if (thrown) { C.live.done = true; C.part = thrown / n; } else C.live = null; if (still) still(); }   // (it stays so till farm2FeedCattle has booked it, farmHayFedBook)
+      if (thrown) (farm2V.big || []).forEach(s => { if (s.area === where) s.t = Math.min(s.t, 1 + Math.random() * 6); });
+      await farmHayHome(); if (whole) { farmHayPileOff(farmHay.heap); farmHay.heap = null; } return whole;
     }
-// Broken off: the hay off the fork; the fork is put away
-function farmHayForkEnd() { const C = farmHay; clearKeloReach(); if (C.tuft) { C.tuft.removeFromParent(); C.tuft = null; } if (C.heap) { farmHayPileOff(C.heap); C.heap = null; } if (C.tools && C.out === 'fork') { C.out = null; farmHayHang('fork'); } }
+// The fork back on its hook by his own hand, a forkful still on it first shaken off onto the heap in the shed; only from a seat, or with no way back, it is there without him
+async function farmHayHome() {
+      const C = farmHay, H = FARM_HAY.heap, T = C.tuft; if (C.out === 'fork' && !state.riding) {
+        if (T && T.visible && T.parent === scene) T.visible = false; const full = Boolean(T && T.visible && C.heap); if (full) farmHayCarry('fork');
+        if (full && (await farmGo(farmHayAt(H[0] + 0.1, 2.6), 240000)) && (await farmShedStand(farmHaySpot(H[0] + 0.1, H[1] + 1.0, 0, -1)))) { clearKeloReach(); if ((await farmHayPose([0.1, 0.32, 0.8], [0.75, Math.PI, 0], 800)) && (await farmHayPose([0.1, 0.12, 0.95], [0.85, Math.PI, 0], 450))) { farmHayTuft(false); farmHayPileSet(C.heap, Math.min(1, Math.max(0, C.heap.userData.k) + 0.3)); await farmHayPose([0.02, 0.72, 1.0], [-0.1, Math.PI, 0], 700); farmHayCarry('fork'); } }
+        if (await farmGo(farmHayAt(4.8, 2.4), 240000)) await farmHayBack('fork');
+      }
+      if (C.out === 'fork') farmHayForkEnd(); else { clearKeloReach(); if (C.tuft) { C.tuft.removeFromParent(); C.tuft = null; } }
+    }
+// Nobody brings it back: it hangs there again, the hay off it. (What he had forked together in the shed lies there till he forks anew)
+function farmHayForkEnd() { const C = farmHay; clearKeloReach(); if (C.tuft) { C.tuft.removeFromParent(); C.tuft = null; } if (C.tools && C.out === 'fork') { C.out = null; farmHayHang('fork'); } }
 function farmHayChores(add) {
       if (!farmHayOpen() || !farmHayRows().length) return; const X = farm2State(), T = X.hayWork || (X.hayWork = {}), day = Math.floor(farmDayNow()); if (T.probe === undefined) T.probe = day - 5; if (day - T.probe >= FARM_HAY.days.probe) add(32, 'hay:probe', 'Check the hay for damp and heat', farmHayProbe);
     }

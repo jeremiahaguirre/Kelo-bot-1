@@ -175,9 +175,11 @@ async function farmShedWork(ms, hands, each) {
     }
 // A tool in his hands as he walks: at `at` before him (metres, his own frame), turned by `rot`, his hands on it at l and r (the tool's own metres). Drawn where his hands hold it, not set down
 // and taken up again between two places as js/items3d.js setCarriedObject does it (that put the broom away as he began to sweep)
-function farmShedCarry(tool, at, rot, l, r) {
-      const L = new THREE.Vector3(), Q = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), up = new THREE.Quaternion();
-      const fn = () => { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up); tool.position.set(at[0], at[1], at[2]).multiplyScalar(FARM_U).applyQuaternion(up).add(keloGroup.position); tool.quaternion.copy(up).multiply(q); tool.updateMatrixWorld(true); return { l: l ? L.set(...l).applyMatrix4(tool.matrixWorld) : null, r: Q.set(...r).applyMatrix4(tool.matrixWorld) }; };
+// (ms: how long it takes to come there from where it was, seen from him: the hay fork fell from over his head to his hip in one picture)
+function farmShedCarry(tool, at, rot, l, r, ms = 0) {
+      const L = new THREE.Vector3(), Q = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), up = new THREE.Quaternion(), P1 = new THREE.Vector3(...at).multiplyScalar(FARM_U), c = keloClock(); let P0 = null, Q0 = null;
+      if (ms && tool.parent === scene) { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up).invert(); P0 = tool.position.clone().sub(keloGroup.position).applyQuaternion(up); Q0 = up.clone().multiply(tool.quaternion); if (P0.distanceTo(P1) > 2.5 * FARM_U) P0 = null; }
+      const fn = () => { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up); const k = P0 ? farmLifeSmooth(Math.min(1, c() / ms)) : 1; if (k < 1) { tool.position.lerpVectors(P0, P1, k); tool.quaternion.slerpQuaternions(Q0, q, k).premultiply(up); } else { P0 = null; tool.position.copy(P1); tool.quaternion.copy(up).multiply(q); } tool.position.applyQuaternion(up).add(keloGroup.position); tool.updateMatrixWorld(true); return { l: l ? L.set(...l).applyMatrix4(tool.matrixWorld) : null, r: Q.set(...r).applyMatrix4(tool.matrixWorld) }; };
       tool.visible = true; if (tool.parent !== scene) scene.add(tool); setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
     }
 // (what he still carried from another job is set down first: a compressor hose hung over his arm at the grinder)
@@ -185,7 +187,7 @@ async function farmShedFree() { if (typeof carriedObject !== 'undefined' && carr
 // To a place in there and on it to the centimetre: farm2StandAt ends up to 12 cm off, and his arms are short
 async function farmShedStand(q) {   // (js/farmbarnwork.js. One step off he takes that step: planned as a walk of its own it was given up now and then, 46 cm short of the flour bin, and he stood there with his hands still)
       await farmShedFree(); const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z); if (off() > 1.2 && !(await farm2StandAt(q)) && off() > 1.2) return false;
-      state.botRotY = q.face; if (!(await farmStepIn(q))) return false; state.botRotY = q.face; await farmUntil(() => Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) < 0.08, 3000); return true;
+      if (!(await farmStepIn(q))) return false; await farmFaceTo(q.face); return true;
     }
 async function farmShedSweep() {
       const S = FARM_SHED, C = farmShed, up = new THREE.Vector3(0, 1, 0), head = new THREE.Vector3(), top = new THREE.Vector3(), d = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sweep the workshop', '🧹', 'Filings, oat chaff and one bolt I have been looking for since spring.');

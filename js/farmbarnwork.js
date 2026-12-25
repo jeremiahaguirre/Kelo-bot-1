@@ -38,9 +38,15 @@ function farmBarnV(x, y, z, out = new THREE.Vector3()) { const p = farmInAt('bar
 function farmBarnYaw(dx, dz) { const f = farmInFlip('barn'); return Math.atan2(f * dx, f * dz); }
 // To where he works in here: he comes to a stop, steps over the rest, turns to it. (farm2StandAt walks him on to 0.2 u beside it: his arms are 0.44 m long, and with the fork
 // still up his hands came 21 cm off the shaft, 14 so.) If something held him back and he does not stand there, farm2StandAt has him walk on to it
+// He turns on the spot, 230 degrees a second at most: told only which way to face he was round in one picture, a hay fork swinging 1.6 m with him
+async function farmFaceTo(face) {
+      if (typeof keloGroup === 'undefined' || !keloGroup || state.riding) { state.botRotY = face; return; }
+      const a = keloGroup.rotation.y, d = manWrap(face - a), ms = Math.abs(d) / 4 * 1500, c = keloClock(), set = y => { state.botRotY = y; if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = y; };   // (eased: at its quickest one and a half times the mean)
+      if (Math.abs(d) > 0.02) await farmUntil(() => { const k = Math.min(1, c() / ms); set(a + d * k * k * (3 - 2 * k)); return k >= 1 || state.riding; }, ms + 2000); if (!state.riding) set(face);
+    }
 async function farmBarnSpot(q) {
       if (!(await farmGo(q, 240000)) || !(await farmStepIn(q))) return false;
-      state.botRotY = q.face; for (let i = 0; i < 20 && Math.abs(manWrap(keloGroup.rotation.y - q.face)) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      await farmFaceTo(q.face);
       return Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) <= 0.2 || farm2StandAt(q);
     }
 function farmBarnStand(x, z, dx, dz) { return farmBarnSpot({ ...farmInAt('barn', x, z), face: farmBarnYaw(dx, dz) }); }
@@ -142,7 +148,7 @@ async function farmForkful(kind, to, { bite = null, walk = null } = {}) {
       farmLoadOn(kind); if (bite) bite();
       await farmToolTo('lift', 600);
       if (walk) { await farmToolTo('bear', 300); if (!(await farm2StandAt({ ...walk, face: walk.face + FARM_SIDE }))) { farmLoadOff(); return false; } }
-      else { state.botRotY = Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z) + FARM_SIDE; await farmUntil(() => Math.abs(manWrap(keloGroup.rotation.y - state.botRotY)) < 0.12, 1500); }
+      else await farmFaceTo(Math.atan2(to.x - state.botPos.x, to.z - state.botPos.z) + FARM_SIDE);
       await farmToolTo('back', 260); await farmToolTo('toss', 260);
       const m = H.load; H.load = null;
       if (m) { scene.attach(m); m.name = 'farmForkful'; farmThrow(m, to, 520, 0.5, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6), () => { m.scale.multiplyScalar(1.35); m.scale.y *= 0.4; farmClumps.push({ m, t: performance.now() }); while (farmClumps.length > 36) { const q = farmClumps.shift().m; if (q.parent) q.parent.remove(q); } }); }

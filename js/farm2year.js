@@ -292,7 +292,7 @@ async function farm2FeedCattle() {
       let hayUse = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
       let cornUse = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), wheatUse = Math.min(wheat, wheatKg);
       let mineralUse = Math.min(farmStock('mineral'), want * FARM_FEED.tmr.mineral);
-      let mixer = useMixer;
+      let mixer = useMixer, cut = false;
       // no diesel (or he can't drive it yet): the cattle are fed by hand rather than not at all
       if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
       if (mixer) {
@@ -321,7 +321,10 @@ async function farm2FeedCattle() {
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
         fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible);
         if (fork) {
-          if (!(await farmHayFeed(hayUse, jobMinutesMs(2 + hayUse / 40), farm2InBarn() ? 'barn' : 'pen', () => farmSay('Taking hay to the cows', '🌾', 'A good forkful, over to the herd.')))) return farmRouteWait('reaching the cows with the hay');
+          if (!(await farmHayFeed(hayUse, jobMinutesMs(2 + hayUse / 40), farm2InBarn() ? 'barn' : 'pen', () => farmSay('Taking hay to the cows', '🌾', 'A good forkful, over to the herd.')))) {
+            // (broken off: the forkfuls they have before them already are eaten and come off the stack, the rest he owes them)
+            const part = farmHayFed.part || 0; if (!part) return farmRouteWait('reaching the cows with the hay'); cut = true; hayUse *= part; cornUse = wheatUse = mineralUse = 0;
+          }
         } else {
           await farmPause(jobMinutesMs(2 + hayUse / 40)); const there = farmSay('Taking hay to the cows', '🌾');
           if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2));
@@ -338,6 +341,7 @@ async function farm2FeedCattle() {
       farmTakeGrain('corn', cornUse / 1000); farmTakeGrain('wheat', wheatUse / 1000); farmUse('mineral', mineralUse);
       X.bunk = Math.round((X.bunk + hayUse + cornUse + wheatUse + mineralUse) * 10) / 10;
       if (typeof farmHayFedBook === 'function') farmHayFedBook();   // (the heap before them: js/farmhay.js)
+      if (cut) return farmRouteWait('reaching the cows with the hay');
       X.lastFeed = Math.floor(farmDayNow());
       farmLog(`Fed the cattle ${Math.round(hayUse + cornUse + wheatUse)} kg`);
       // low on hay: the decision is made now, not when it runs out
@@ -390,8 +394,7 @@ async function farm2StandAt(q) {
       // (farmGo ends short of it, he is still walking: he walks on. Set there in one step from 90 cm off, js/solid.js held him back every other time and his work began out of his reach)
       const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z);
       if (off() > 0.2) { state.targetPos = { x: q.x, z: q.z }; if (!(await farmUntil(() => off() <= 0.2, 3000)) && !(await keloGoTo(q))) return false; }
-      state.botRotY = q.face;
-      for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      await farmFaceTo(q.face);   // (js/farmbarnwork.js)
       return true;
     }
 // The sack goes up in both hands, over the hopper's lip, and is tipped further and further as it empties; then down again

@@ -221,13 +221,14 @@ function laGarmentStock(inner, slots) {
       }))).then(() => { stock.ready = true; return stock; });
       return stock;
     }
-const _laGarmentNone = new THREE.Matrix4().makeScale(0, 0, 0), laGarmentE = new THREE.Euler(), laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
+let _laGarmentNone = null;   // (the matrix of a thing not to be seen)
+const laGarmentE = new THREE.Euler(), laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
 function laGarmentSlotShow(stock, s, on) {
       const list = stock.meshes[s.kind]; if (!list) return;
       if (s.m) laGarmentM4.fromArray(s.m);
       else laGarmentM4.compose(laGarmentV.set(s.x, s.y, s.z), laGarmentQ.setFromEuler(laGarmentE.set(0, s.ry || 0, s.rz || 0, 'YXZ')), laGarmentS.set(1, 1, 1));
       if (!on) laGarmentM4.makeScale(0, 0, 0);
-      list.forEach(im => { im.setMatrixAt(s.k, im.userData.only && !s[im.userData.only] ? _laGarmentNone : laGarmentM4); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+      list.forEach(im => { im.setMatrixAt(s.k, im.userData.only && !s[im.userData.only] ? _laGarmentNone || (_laGarmentNone = new THREE.Matrix4().makeScale(0, 0, 0)) : laGarmentM4); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
       s.taken = !on;
     }
 // Take a slot's thing off its display into his hands: hidden there, a real copy lifted from exactly where it was

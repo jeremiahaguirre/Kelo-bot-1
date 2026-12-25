@@ -103,12 +103,13 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok(Math.hypot(out.x - 50, out.z + 160) >= 30 && Math.hypot(out.x - 50, out.z + 160) <= 72, JSON.stringify(out));
     assert.ok([...r.notes].includes('lowloader-load-place'));
   });
-  it('no open place near it at all: not loaded, not driven, it stays', async () => {
+  // (it stayed where it was until 2026-12-25: a road of his was then staked and never built, BUG-572)
+  it('no open place near it at all: not loaded, it goes on its own tracks', async () => {
     const ctx = setup();
     runInCtx(ctx, `openGroundAt = () => false;`);
     const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul, notes: maintLog.map(n => n.what) }))`);
-    assert.equal(r.res, false);
-    assert.deepEqual([...r.order], []);
+    assert.notEqual(r.res, false);
+    assert.deepEqual([...r.order], ['own tracks']);
     assert.equal(r.rec, undefined);
     assert.ok([...r.notes].includes('lowloader-no-load-place'));
   });
@@ -146,9 +147,19 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.deepEqual([...r.order], ['rig to site', 'ramps down', 'move riding', 'ramps up', 'own tracks', 'rig home'], 'not loaded or chained again');
     assert.equal(r.rec, undefined);
   });
-  it('a haul that stops short: still chained on the deck with its record, nothing unloaded; the machine is not driven', async () => {
+  it('a haul that stops short where the machine can go on by itself: let down there, and on its own tracks to the site (BUG-572)', async () => {
     const ctx = setup();
-    runInCtx(ctx, `var shortBy = 30;`);
+    runInCtx(ctx, `var shortBy = 30; drvPlanFor = async () => [{ x: 1, z: 1 }];`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: state.vehicles[1].llHaul, load: state.vehicles[0].load, notes: maintLog.map(n => n.what) }))`);
+    assert.notEqual(r.res, false);
+    assert.equal(r.load || null, null, 'off the deck');
+    assert.equal(r.rec, undefined);
+    assert.ok([...r.notes].includes('lowloader-drop-here'));
+    assert.ok([...r.order].lastIndexOf('own tracks') > [...r.order].indexOf('rig to site'), [...r.order].join());
+  });
+  it('a haul that stops short where it can not: still chained on the deck with its record, nothing unloaded; the machine is not driven', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `var shortBy = 30; drvPlanFor = async () => null;`);
     const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, order: order.slice(), rec: { ...state.vehicles[1].llHaul }, load: state.vehicles[0].load, broken: state.vehicles[1].broken }))`);
     assert.equal(r.res, false);
     assert.equal(r.load, 'x', 'still on the deck');

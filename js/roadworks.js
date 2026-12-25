@@ -921,7 +921,8 @@ const RW_STEP_RUN = {
       const mixer = findVehicle('mixer');
       // (no mixer truck, or he could not get to it: no headwalls poured, nothing used)
       if (!mixer) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
-      if (!(await rwDrive(mixer, rwAlong(e, 0.5, RW_LANE_UNITS * 1.1), 'Taking the ready-mix to the culvert'))) return 'unreachable';
+      // (on the graded road over the pipe, its chute reaches both ends: beside the road it was sent into the ditch he had just dug, and stopped 8 u off)
+      if (!(await rwDrive(mixer, rwAlong(e, 0.5), 'Taking the ready-mix to the culvert'))) return 'unreachable';
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
       await rwWorkMinutes(15);
       if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');

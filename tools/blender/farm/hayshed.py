@@ -90,7 +90,27 @@ for _ in range(120): a = q.random() * math.tau; r = .74 + q.uniform(-.01, .02); 
 def tuft(n, rx, ry, rz, blades, seed):
     q = random.Random(seed); lathe(n, loose, [(0, -ry * .5), (rx * .7, -ry * .4), (rx, 0), (rx * .75, ry * .5), (rx * .3, ry * .8), (0, ry * .9)], (0, ry * .5, 0), 11)
     for _ in range(blades): a = q.random() * math.tau; r = rx * q.uniform(.4, .95); y = ry * q.uniform(.2, 1.2); l = q.uniform(.08, .2); beam(n, loose, (math.cos(a) * r, y, math.sin(a) * r), (math.cos(a + .4) * (r + l), y + q.uniform(-.06, .09), math.sin(a + .4) * (r + l)), .006, .003)
-tuft('tool__tuft', .17, .13, .17, 50, 5); tuft('tool__heap', .42, .34, .42, 110, 6)
+tuft('tool__tuft', .17, .13, .17, 50, 5)
+def lump(n, R, H, seed, stalks):
+    """a forkful let go: an uneven mound that runs out flat, matted over with stalks lying every way, the outer ones on the floor, some standing off. The game lays several into and onto each other (js/farmhay.js farmHayPile)"""
+    q = random.Random(seed); K, M = 6, 15; w = [q.uniform(0, math.tau) for _ in range(5)]
+    edge = lambda a: R * (1 + .13 * math.sin(2 * a + w[0]) + .10 * math.sin(3 * a + w[1]) + .06 * math.sin(7 * a + w[2]))
+    def up(x, z): a = math.atan2(z, x); r = min(1, math.hypot(x, z) / edge(a)); return H * (1 - r * r) ** 1.15 * (1 + .16 * math.sin(9 * x / R + w[3]) * math.cos(8 * z / R + w[4]))
+    V = [(0, up(0, 0), 0)]
+    for k in range(1, K + 1):
+        for j in range(M): a = (j + .5 * (k % 2)) / M * math.tau; r = edge(a) * k / K; x, z = math.cos(a) * r, math.sin(a) * r; V.append((x, up(x, z) * q.uniform(.86, 1.14) if k < K else -.004, z))
+    at = lambda k, j: 1 + (k - 1) * M + j % M; F = [[0, at(1, j + 1), at(1, j)] for j in range(M)]
+    for k in range(1, K):
+        for j in range(M): F += ([[at(k, j), at(k, j + 1), at(k + 1, j)], [at(k, j + 1), at(k + 1, j + 1), at(k + 1, j)]] if k % 2 == 0 else [[at(k, j), at(k + 1, j + 1), at(k + 1, j)], [at(k, j), at(k, j + 1), at(k + 1, j + 1)]])
+    add(n, hay, V, F, [[(V[i][0], V[i][2]) for i in f] for f in F], True)
+    for i in range(stalks):
+        a, r = q.random() * math.tau, math.sqrt(q.random()) * 1.12; x, z = math.cos(a) * r * edge(a), math.sin(a) * r * edge(a); t, l = q.random() * math.tau, q.uniform(.07, .2); dx, dz = math.cos(t) * l / 2, math.sin(t) * l / 2
+        lift = q.uniform(.02, .10) if q.random() < .22 else 0; p0 = Vector((x - dx, max(.003, up(x - dx, z - dz) + .004), z - dz)); p1 = Vector((x + dx, max(.003, up(x + dx, z + dz) + .005) + lift, z + dz)); m = (p0 + p1) / 2; m.y = max(m.y, up(m.x, m.z) + .006)
+        for A, B in ((p0, m), (m, p1)):   # (a stalk in two pieces with a bend, three sides each, no ends)
+            d = (B - A).normalized(); s = d.cross(Vector((0, 1, 0))).normalized() * .0032; u = s.cross(d).normalized() * .0045; c = [-s, s, u]; W = [A + o for o in c] + [B + o for o in c]; g = [[0, 1, 4, 3], [1, 2, 5, 4], [2, 0, 3, 5]]
+            if (W[1] - W[0]).cross(W[3] - W[0]).dot(u) > 0: g = [f[::-1] for f in g]
+            e = q.random(); add(n, hay, W, g, [[(e, 0), (e + .006, 0), (e + .006, .1), (e, .1)]] * 3, True)
+lump('tool__heap', .33, .2, 6, 230)
 # (the fork: the ends of its tines at 0, its handle back along +z; the probe: its tip at 0, its grip back along +z)
 for x in (-.09, -.03, .03, .09): pipe('tool__fork', steel, [(x, .02, 0), (x, 0, .12), (x * .9, .005, .28), (0, .02, .34)], .004, 6, .03)
 pipe('tool__fork', steel, [(0, .02, .33), (0, .03, .5)], .011, 8); pipe('tool__fork', ash, [(0, .03, .45), (0, .03, 1.62)], .0145, 10)

@@ -319,9 +319,13 @@ async function farm2FeedCattle() {
         if (fed) { hayUse = fed; cornUse = wheatUse = mineralUse = 0; } else {
         if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
-        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible); if (!fork) await farmPause(jobMinutesMs(2 + hayUse / 40)); else if (!(await farmHayFork(jobMinutesMs(2 + hayUse / 40)))) return farmRouteWait('reaching the hay');
-        const there = farmSay('Taking hay to the cows', '🌾');
-        try { if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2)); } finally { if (fork) farmHayForkEnd(); }
+        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible);
+        if (fork) {
+          if (!(await farmHayFeed(hayUse, jobMinutesMs(2 + hayUse / 40), farm2InBarn() ? 'barn' : 'pen', () => farmSay('Taking hay to the cows', '🌾', 'A good forkful, over to the herd.')))) return farmRouteWait('reaching the cows with the hay');
+        } else {
+          await farmPause(jobMinutesMs(2 + hayUse / 40)); const there = farmSay('Taking hay to the cows', '🌾');
+          if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2));
+        }
         }
       }
       // take it from the stack and the bins
@@ -333,6 +337,7 @@ async function farm2FeedCattle() {
       H.loose = Math.max(0, Math.round((H.loose - need) * 10) / 10);
       farmTakeGrain('corn', cornUse / 1000); farmTakeGrain('wheat', wheatUse / 1000); farmUse('mineral', mineralUse);
       X.bunk = Math.round((X.bunk + hayUse + cornUse + wheatUse + mineralUse) * 10) / 10;
+      if (typeof farmHayFedBook === 'function') farmHayFedBook();   // (the heap before them: js/farmhay.js)
       X.lastFeed = Math.floor(farmDayNow());
       farmLog(`Fed the cattle ${Math.round(hayUse + cornUse + wheatUse)} kg`);
       // low on hay: the decision is made now, not when it runs out

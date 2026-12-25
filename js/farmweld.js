@@ -46,6 +46,12 @@ function farmWeldFrame(now) {
       const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
       if (!C.on) C.hinge.visible = show && (due || C.keep) && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;   // (a hand's length on the bench: across the hall it is a few dots, and 4 draws)
     }
+// Is it of the welding corner? The table is part of the shed and never fades before the lens; the hinge, the torch's collar and the hood did, one by one
+function farmWeldOwns(o) {
+      const C = farmWeld, rig = typeof weldRig !== 'undefined' && weldRig.away ? weldRig.group : null;
+      for (let p = o; p; p = p.parent) if (p === C.hinge || p === C.hook || p === C.hood || p === C.gloves || p === C.gun || (rig && p === rig) || (rig && /^weldGlove/.test(p.name))) return true;
+      return false;
+    }
 // What only hangs or lies there, drawn in as few goes as it has materials: hook, hood, torch and gloves were 18 draws for a corner he works in every 18 days. (Its parts without a picture of their own are one material, their colours in the points)
 function farmWeldStill(name, from) {
       const by = new Map(), G = new THREE.Group(); G.name = name;

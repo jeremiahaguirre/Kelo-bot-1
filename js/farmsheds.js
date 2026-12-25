@@ -2,7 +2,7 @@
 // Loaded after farmcoop.js. The machine shed with its workshop corner and the two mills (assets/models/farm/shed.glb, shed_in.glb, workshop.glb, mill.glb; tools/blender/farm/shed.py,
 // shed_in.py): the man door, the overhead doors on their tracks, its lamps, what of it is drawn from where, his way in, and his jobs there. Metres in the shed's own frame, +z its front.
 const FARM_SHED = {
-  hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
+  hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7, wall: 0.7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
   man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
   ways: [[2.1, 6.5], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.5], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.7, 6.5]],
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
@@ -125,7 +125,7 @@ function farmShedFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmShedMade(), C = farmShed, S = FARM_SHED; if (!g || !g.userData.still) return;
       if (farmFar('shed', C, C.man > 0 || C.look || C.of !== g || (C.roll[0] > 0 && C.roll[0] < 1) || (C.roll[1] > 0 && C.roll[1] < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('shed', camera.position, farmShedTmp.l), H = farmInLocal('shed', state.botPos, farmShedTmp.h), F = farmState(); C.t = now;
-      const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), low = camera.position.y - g.position.y < S.high * FARM_U, inside = out === 0 && low, he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd;
+      const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), low = camera.position.y - g.position.y < S.high * FARM_U, he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd, inside = out <= (he ? S.wall : 0) && low;   // (he is in and the lens comes after him through the wall: the hall was gone for half a second, and what he welds with hung in the air)
       if (C.of !== g) { for (const k of ['hall', 'mill']) if (C[k]) { farmGroup.remove(C[k]); C[k] = null; } C.of = g; }
       if (out < S.load || he) {
         if (!C.hall) C.hall = farmShedPart('shedIn', 'farmShed:hall', /^(fit|stock)__/);

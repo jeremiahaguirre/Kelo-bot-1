@@ -7,17 +7,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *  # noqa: F401,F403
 from inkit import _buf
 reset()
-pole = M('pine', 'pole', 0x9c8a62, 0, .85); wood = M('pine', 'frame', 0xb9986a, 0, .8); board = M('pine', 'board', 0xa58a63, 0, .85); roofm = M('galvanised', 'roof', 0x5e6a72, .55, .5); galv = M('galvanised', 'galv', 0xb4babd, .8, .42)
-trim = M('paint', 'trim', 0x4a545b, .1, .5); gravel = M('gravel', 'pad', 0x9d978a, 0, .95); dark = M('steel', 'dark', 0x3f4448, .8, .45); steel = M('steel', 'bright', 0xb9c0c4, .9, .32); red = M('paint', 'red', 0xb3261e, 0, .4)
-black = M('plastic', 'black', 0x1c1e21, 0, .45); ash = M('oak', 'handle', 0xb98d56, 0, .6); paper = M('kraft', 'paper', 0xece7d8, 0, .9); lens = M('own', 'lens', 0xfff4e0, 0, .4); face = M('own', 'dial', 0xf2f2ee, 0, .4)
-hay = M('straw', 'hay', 0xbcab74, 0, 1); wrap = M('straw', 'wrap', 0xcdc092, 0, .95); net = M('own', 'net', 0xdcdcc8, 0, .7); loose = M('straw', 'loose', 0xb9a763, 0, 1)
+pole = wood = M('pine', 'frame', 0xb0925f, 0, .8); board = wood; roofm = M('galvanised', 'roof', 0x5e6a72, .55, .5); galv = M('galvanised', 'galv', 0xb4babd, .8, .42)
+trim = roofm; stone = M('own', 'stone', 0x5d584e, 0, .95); gravel = M('gravel', 'pad', 0x9d978a, 0, .95); dark = M('steel', 'dark', 0x3f4448, .8, .45); steel = galv; red = M('paint', 'red', 0xb3261e, 0, .4)
+black = dark; ash = wood; paper = M('kraft', 'paper', 0xece7d8, 0, .9); lens = M('own', 'lens', 0xfff4e0, 0, .4); face = paper
+hay = M('straw', 'hay', 0xbcab74, 0, 1); wrap = M('straw', 'wrap', 0xcdc092, 0, .95); net = wrap; loose = hay
 W, D, H, SL = 8.0, 4.0, 5.2, .3; F = lambda y: FY + y; top = lambda z: F(H) + .24 + (D - abs(z)) * SL; rnd = random.Random(8)
 # --- the pad: gravel, its edges sloped to the ground, stones along them
 P, Q = (W + .3, D + .3), (W + .85, D + .85); V = [(sx * P[0], FY, sz * P[1]) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [(sx * Q[0], -.02, sz * Q[1]) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 fs = [[0, 3, 2, 1]] + [[i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i] for i in range(4)]; add('frame__pad', gravel, V, fs, [[(V[k][0], V[k][2]) for k in f] for f in fs])
 for _ in range(150):
     s = rnd.choice((0, 1, 2, 3)); u = rnd.uniform(-1, 1); k = rnd.uniform(.1, 1); x, z = ((u * P[0], (1 if s else -1) * (P[1] + k * .5)) if s < 2 else ((1 if s == 2 else -1) * (P[0] + k * .5), u * P[1])); r = rnd.uniform(.02, .05)
-    box('frame__stones', gravel, (r * 2, r * 1.3, r * 1.6), (x, FY * (1 - k * .9), z), (rnd.random(), rnd.random() * 3, rnd.random()))
+    box('frame__stones', stone, (r * 2, r * 1.3, r * 1.6), (x, FY * (1 - k * .9), z), (rnd.random(), rnd.random() * 3, rnd.random()))
 # --- poles with their collars of concrete, carriers, knee braces, bolts
 XS = [-8 + 3.2 * i + (.09 if i == 0 else -.09 if i == 5 else 0) for i in range(6)]
 for s in (-1, 1):
@@ -79,8 +79,7 @@ def round_bale(n, seed, open_=False):
     q = random.Random(seed); R0, L, N = .75, 1.2, 22
     side = [(-L / 2 + .03, R0 - .035), (-L / 2 + .09, R0 - .004), (-.2, R0), (.2, R0), (L / 2 - .09, R0 - .004), (L / 2 - .03, R0 - .035)]
     lathe(n, hay if open_ else wrap, [(r, z) for z, r in side], (0, 0, 0), N, 'z')
-    for s in (-1, 1): e = [(0, .0), (.1, .012), (.2, -.006), (.32, .012), (.44, -.004), (.56, .012), (.66, -.002), (R0 - .035, -.03)]; p = [(r, s * (L / 2 + d)) for r, d in e]; lathe(n, hay, p[::-1] if s > 0 else p, (0, 0, 0), N, 'z')
-    if not open_: [lathe(n, net, [(R0 + .0025, z), (R0 + .0025, z + .008)], (0, 0, 0), N, 'z') for z in (-.45, -.27, -.09, .09, .27, .45)]
+    for s in (-1, 1): e = [(0, .0), (.1, .012), (.2, -.006), (.32, .012), (.44, -.004), (.56, .012), (.66, -.002), (R0 - .035, -.03)]; p = [(r, s * (L / 2 + d)) for r, d in e]; lathe(n, hay if open_ else wrap, p[::-1] if s > 0 else p, (0, 0, 0), N, 'z')
 round_bale('tool__round', 3); round_bale('tool__open', 4, True)
 q = random.Random(12)
 for _ in range(120): a = q.random() * math.tau; r = .74 + q.uniform(-.01, .02); z = q.uniform(-.58, .58); b = a + q.uniform(-.25, .25); l = q.uniform(.05, .16); beam('tool__open', loose, (math.cos(a) * r, math.sin(a) * r, z), (math.cos(b) * (r + l * .5), math.sin(b) * (r + l * .5), z + q.uniform(-.08, .08)), .006, .003)
@@ -91,5 +90,5 @@ tuft('tool__tuft', .17, .13, .17, 50, 5); tuft('tool__heap', .42, .34, .42, 110,
 # (the fork: the ends of its tines at 0, its handle back along +z; the probe: its tip at 0, its grip back along +z)
 for x in (-.09, -.03, .03, .09): pipe('tool__fork', steel, [(x, .02, 0), (x, 0, .12), (x * .9, .005, .28), (0, .02, .34)], .004, 6, .03)
 pipe('tool__fork', steel, [(0, .02, .33), (0, .03, .5)], .011, 8); pipe('tool__fork', ash, [(0, .03, .45), (0, .03, 1.62)], .0145, 10)
-pipe('tool__probe', steel, [(0, 0, .02), (0, 0, .6)], .005, 8); lathe('tool__probe', steel, [(0, -.02), (.005, .02), (0, .02)], (0, 0, 0), 8, 'z'); pipe('tool__probe', black, [(-.12, 0, .62), (.12, 0, .62)], .014, 10); lathe('tool__probe', dark, [(0, 0), (.04, 0), (.04, .03), (0, .03)], (0, .05, .6), 18, 'z'); lathe('tool__probe', face, [(0, 0), (.035, 0), (.035, .003), (0, .003)], (0, .05, .63), 18, 'z'); box('tool__probe', red, (.003, .028, .001), (.004, .058, .634), (0, 0, .6))
+pipe('tool__probe', steel, [(0, 0, .02), (0, 0, .6)], .005, 8); lathe('tool__probe', steel, [(0, -.02), (.005, .02), (0, .02)], (0, 0, 0), 8, 'z'); pipe('tool__probe', black, [(-.12, 0, .62), (.12, 0, .62)], .014, 10); lathe('tool__probe', dark, [(0, 0), (.04, 0), (.04, .03), (0, .03)], (0, .05, .6), 18, 'z'); lathe('tool__probe', face, [(0, 0), (.035, 0), (.035, .003), (0, .003)], (0, .05, .63), 18, 'z'); box('tool__probe', dark, (.003, .028, .001), (.004, .058, .634), (0, 0, .6))
 save('hayshed')

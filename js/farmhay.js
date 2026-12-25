@@ -2,7 +2,7 @@
 // Loaded after farmpack.js. The hay shed (assets/models/farm/hayshed.glb, tools/blender/farm/hayshed.py): the stack of round bales by what the store holds, the opened one he forks from, what
 // is in his way, the lamps, and his jobs: the probe in the bales, the bale list, hay by the fork. The bales weigh 450 kg: only the loader moves them. Metres in the shed's own frame, +z its front.
 const FARM_HAY = {
-  hw: 8, hd: 4, floor: 0.25, pad: [8.3, 4.3, 0.55], see: 45, bale: { r: 0.75, w: 1.2, kg: 450 }, cols: 9, x0: -7.0, z0: -3.1, step: 1.24, rows: 3, up: 1.29,
+  hw: 8, hd: 4, floor: 0.25, pad: [8.3, 4.3, 0.55], see: 24, bale: { r: 0.75, w: 1.2, kg: 450 }, cols: 9, x0: -7.0, z0: -3.1, step: 1.24, rows: 3, up: 1.29,
   open: [6.9, -2.98], solid: [[6.9, -2.98, 0.75, 0.62]], heap: [6.0, -1.0],
   probe: { hook: [7.89, 1.2, -1.3], at: [7.5, -1.3], stand: 0.76, y: 0.96, deep: 0.42, long: 0.62 }, fork: { hook: [7.89, 1.95, -1.0], at: [7.5, -1.0], work: [6.75, -1.3] }, board: { at: [7.55, -0.33], y: 1.33, x: 7.92, z: -0.35 },
   lamps: { x: 2, y: 4.3, z: 1.6, lit: 26, distance: 18, decay: 1.4 }, days: { probe: 7 }
@@ -28,9 +28,17 @@ function farmHayFloorAt(x, z) {
 
 // --- How it is drawn -------------------------------------------------------------------------------------------------------
 function farmHayGeo(name) { const sc = farmGlbScene('hayshed'), n = sc && sc.children.find(o => o.name === 'tool__' + name), L = []; if (n) n.traverse(o => { if (o.isMesh) L.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: farmGlbMat(o.material) }); }); return L; }
-function farmHayPiece(name) { const g = new THREE.Group(); farmHayGeo(name).forEach(q => { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = true; g.add(m); }); g.name = 'farmHay:' + name; g.userData.solidPass = 'in his hands'; g.userData.ownSize = true; g.scale.setScalar(FARM_U); return g; }
+// Small things of several materials as one drawing: their colours in the points
+let farmHaySmallMat = null;
+function farmHayOne(L) {
+      const geo = farmJoinGeos(L.map(({ geo, mat }) => { const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, c = new Float32Array(n * 3), k = mat.color; for (let i = 0; i < n; i++) { c[i * 3] = k.r; c[i * 3 + 1] = k.g; c[i * 3 + 2] = k.b; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g; }));
+      return new THREE.Mesh(geo, farmHaySmallMat || (farmHaySmallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.15 })));
+    }
+function farmHayPiece(name) { const g = new THREE.Group(), L = farmHayGeo(name); (L.length > 1 ? [farmHayOne(L)] : L.map(q => new THREE.Mesh(q.geo, q.mat))).forEach(m => { m.castShadow = true; g.add(m); }); g.name = 'farmHay:' + name; g.userData.solidPass = 'in his hands'; g.userData.ownSize = true; g.scale.setScalar(FARM_U); return g; }
 function farmHayDress(g) {
-      const near = new THREE.Group(); near.name = 'farmHay:near'; near.userData.part = true; g.children.slice().forEach(o => { if (o.isMesh && /^(fit__|frame__(plates|bolts|stones))/.test(o.userData.piece || '')) near.add(o); }); near.children.forEach(o => { for (const k of ['piece', 'glb', 'tag']) delete o.userData[k]; o.castShadow = false; });
+      const near = new THREE.Group(); near.name = 'farmHay:near'; near.userData.part = true; g.children.slice().forEach(o => { if (o.isMesh && /^(fit__|frame__(plates|bolts|stones))/.test(o.userData.piece || '')) near.add(o); }); { const small = near.children.filter(o => !/^own\.lens/.test(o.material.name)), one = farmHayOne(small.map(o => { o.updateMatrix(); return { geo: o.geometry.clone().applyMatrix4(o.matrix), mat: o.material }; })); one.receiveShadow = true; one.name = 'farmHay:small'; small.forEach(o => near.remove(o)); near.add(one); }
+      near.children.forEach(o => { for (const k of ['piece', 'glb', 'tag']) delete o.userData[k]; o.castShadow = false; });
+      g.children.forEach(o => { if (o.isMesh && /^(frame__(foot|pad)|roof__under|walls__gablein)/.test(o.userData.piece || '')) { o.castShadow = false; o.userData.castLocked = true; } });   // (the roof over them throws the shadow)
       farmJoin(near); near.traverse(o => { if (o.isMesh && /^own\.lens/.test(o.material.name)) { if (!farmHay.lens.includes(o.material)) farmHay.lens.push(o.material); o.material.emissive.setHex(0xfff2de); } }); g.add(near); g.userData.near = near;
       if (typeof makeSignMesh === 'function') { const U = FARM_U, s = makeSignMesh('NO SMOKING', { bg: '#b3261e', fg: '#ffffff', width: 0.9 * U, height: 0.26 * U }); s.position.set(7.94 * U, FARM_HAY.floor + 1.9 * U, 4.02 * U); s.scale.multiplyScalar(0.7); s.userData.sign = true; near.add(s); }
     }
@@ -40,7 +48,7 @@ function farmHayInView() { const Q = farmHaySeen; farmHayV(0, 2, 0, Q.s.center);
 function farmHayStack(g) {
       const C = farmHay, S = FARM_HAY, X = farm2State(), n = Math.min(farmHaySlots.length, Math.max(0, Math.round(X.hay.round))), some = n > 0 || (X.hay.loose || 0) > 5, sig = `${g.uuid}|${farmInFlip('hayshed')}|${n}|${some}`; if (sig === C.sig) return;
       if (C.sig && C.of === g && !C.work && farmHayInView()) return; if (C.work && C.of === g) return;
-      if (!C.bales) { const L = farmHayGeo('round'); if (!L.length) return; C.bales = L.map(q => { const I = new THREE.InstancedMesh(q.geo, q.mat, farmHaySlots.length); I.name = 'farmHay:bales'; I.receiveShadow = I.castShadow = true; I.userData.solidPass = 'the stack: its own boxes, farmHaySolids'; return I; }); C.open = farmHayPiece('open'); C.open.userData.solidPass = 'its own box, farmHaySolids'; }
+      if (!C.bales) { const L = farmHayGeo('round'); if (!L.length) return; C.bales = L.map(q => { const I = new THREE.InstancedMesh(q.geo, q.mat, farmHaySlots.length); I.name = 'farmHay:bales'; I.receiveShadow = I.castShadow = true; I.userData.solidPass = 'the stack: its own boxes, farmHaySolids'; return I; }); C.open = farmHayPiece('open'); C.open.userData.solidPass = 'its own box, farmHaySolids'; C.open.children.forEach(o => { o.castShadow = false; }); }
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3(FARM_U, FARM_U, FARM_U), z = new THREE.Vector3(0, 0, 1), c = new THREE.Color(), box = new THREE.Box3();
       for (let i = 0; i < n; i++) { const [x, y, d] = farmHaySlots[i], h = Math.sin(i * 12.9898) * 43758.5453, u = h - Math.floor(h); farmHayV(x, y, d + (u - 0.5) * 0.05, v); box.expandByPoint(v); m.compose(v, q.setFromAxisAngle(z, u * Math.PI * 2), s); c.setScalar(0.9 + 0.14 * u); C.bales.forEach(I => { I.setMatrixAt(i, m); I.setColorAt(i, c); }); }
       C.bales.forEach(I => { I.count = n; I.visible = n > 0; I.instanceMatrix.needsUpdate = true; if (I.instanceColor) I.instanceColor.needsUpdate = true; if (n) { I.boundingSphere = box.clone().expandByScalar(1.4).getBoundingSphere(new THREE.Sphere()); I.boundingBox = box.clone().expandByScalar(1.4); } if (I.parent !== scene) scene.add(I); });
@@ -51,10 +59,10 @@ function farmHayFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || !farmSite()) return; const C = farmHay, S = FARM_HAY, U = FARM_U, g = farmHayMade(), on = Boolean(g && g.userData.near) && farmGroup.userData.near !== false;
       if (C.bales && !on) { C.bales.forEach(I => { I.visible = false; }); C.open.visible = false; C.hid = true; } if (!on) return; if (C.hid) { C.hid = false; C.bales.forEach(I => { I.visible = C.n > 0; }); C.sig = ''; }
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('hayshed', camera.position, C.l), H = farmInLocal('hayshed', state.botPos, C.h), he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd + 1, far = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)); C.t = now;
-      farmHayStack(g); farmInShow(g.userData.near, far < S.see); const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, lit = he && dark > 0.2; C.k = Math.max(0, Math.min(1, C.k + (lit ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 1.2 * C.k;
+      if (!C.looked || now - C.looked > 400 || now < C.looked || C.of !== g || !C.sig) { C.looked = now; farmHayStack(g); } farmInShow(g.userData.near, far < S.see); const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, lit = he && dark > 0.2; C.k = Math.max(0, Math.min(1, C.k + (lit ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 1.2 * C.k;
       if (C.k > 0) { if (!farmHouse.lamp) { const P = FARM_HOUSE.lamp; farmHouse.lamp = new THREE.PointLight(P.colour, 0, P.distance * U, P.decay); scene.add(farmHouse.lamp); } const l = farmHouse.lamp, P = S.lamps; farmHayV(H.x < 0 ? -P.x : P.x, P.y, P.z, l.position); l.color.setHex(0xfff0d8); l.intensity = C.k * P.lit * dark; l.distance = P.distance * U; l.decay = P.decay; l.visible = true; C.lampOn = true; }
       else if (C.lampOn && farmHouse.lamp) { const P = FARM_HOUSE.lamp; C.lampOn = false; farmHouse.lamp.distance = P.distance * U; farmHouse.lamp.decay = P.decay; farmHouse.lamp.intensity = 0; farmHouse.lamp.visible = false; }
-      if (!C.tools) { C.tools = {}; for (const k of ['fork', 'probe']) { const o = farmHayPiece(k); if (!o.children.length) { C.tools = null; return; } C.tools[k] = o; scene.add(o); } } if (C.toolsOf !== g) { C.toolsOf = g; for (const k in C.tools) farmHayHang(k); }
+      if (!C.tools) { C.tools = {}; for (const k of ['fork', 'probe']) { const o = farmHayPiece(k); if (!o.children.length) { C.tools = null; return; } C.tools[k] = o; o.children.forEach(m => { m.castShadow = false; }); scene.add(o); } } if (C.toolsOf !== g) { C.toolsOf = g; for (const k in C.tools) farmHayHang(k); }
       for (const k in C.tools) if (C.out !== k) farmInShow(C.tools[k], far < S.see);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmHayFrame);

@@ -891,18 +891,9 @@ function farmBuildWild() {
       const S = farmSite();
       if (!S) return;
       farmWildLayout();
-      if (farmWildMeshes) farmWildMeshes.forEach(m => { farmGroup.remove(m); m.geometry.dispose(); });
-      const bark = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.9 });
-      const pine = new THREE.MeshStandardMaterial({ color: 0x2f4d2a, roughness: 0.85, flatShading: true });
-      const aspen = new THREE.MeshStandardMaterial({ color: 0x7c9a3c, roughness: 0.8, flatShading: true });
-      aspen.userData.seasonal = 'leaf';
+      if (farmWildMeshes) farmWildMeshes.forEach(m => { farmGroup.remove(m); if (!m.geometry.userData.natureShared) m.geometry.dispose(); });
       const stone = new THREE.MeshStandardMaterial({ color: 0x8c877d, roughness: 0.95, flatShading: true });
-      // (with its root plate, in the ground while it stands: seen once it is pushed over)
-      const trunkG = new THREE.LatheGeometry([[0.03, -0.5], [0.3, -0.42], [0.55, -0.22], [0.27, -0.02], [0.2, 0.12], [0.12, 2.2]].map(q => new THREE.Vector2(q[0], q[1])), 7);
-      const pineG = new THREE.ConeGeometry(1.3, 4.2, 7); pineG.translate(0, 3.6, 0);
-      const aspenG = new THREE.IcosahedronGeometry(1.4, 0); aspenG.scale(1, 1.5, 1); aspenG.translate(0, 3.4, 0);
       const stoneG = new THREE.DodecahedronGeometry(0.6, 0); stoneG.scale(1.2, 0.65, 1);
-      const T = farmWildSpots.trees, P = T.filter(t => t.pine), A = T.filter(t => !t.pine);
       const mk = (geo, mat, list, name) => {
         const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
         m.name = name; m.userData.farm = true; m.userData.spots = list;
@@ -910,7 +901,7 @@ function farmBuildWild() {
         farmGroup.add(m);
         return m;
       };
-      farmWildMeshes = [mk(trunkG, bark, T, 'farmTrunks'), mk(pineG, pine, P, 'farmPines'), mk(aspenG, aspen, A, 'farmAspens'), mk(stoneG, stone, farmWildSpots.stones, 'farmStones')];
+      farmWildMeshes = [mk(stoneG, stone, farmWildSpots.stones, 'farmStones'), ...farmTreesBuild(farmWildSpots.trees)];   // (the trees: js/farmtrees.js)
       farmRefreshWild();
     }
 // While he clears the land: what the dozer's blade comes to goes over, away from the machine and out of its track, a stone rolls aside. (Since
@@ -1030,22 +1021,21 @@ function farmDrawWild(only) {
       // Stones he picked before there were decks are on piles along the north fence
       const pileAt = k => farmWorld(10 + (k % 6) * 34, 216 - Math.floor(k / 6) * 1.2);
       let picked = 0;
-      farmWildMeshes.forEach(mesh => {
-        const stone = mesh.name === 'farmStones', trunk = mesh.name === 'farmTrunks'; let any = false;
-        mesh.userData.spots.forEach((t, i) => {
-          const w = t.wild; if (only && !only(w)) return; any = true;
+      const rocks = farmWildMeshes.find(o => o.name === 'farmStones'), place = (t, i, stone) => {
+          const w = t.wild; if (only && !only(w)) return false;
           let P = farmWildPose(w), sc = t.s;
           if (!P) {
-            if (!stone) { mesh.setMatrixAt(i, m.makeScale(0, 0, 0)); return; }
+            if (!stone) { t.m = null; return true; }
             const p = pileAt(picked % 6); picked++; sc = t.s * 0.8; P = { x: p.x + Math.sin(i * 2.3) * 2.4, z: p.z + Math.cos(i * 1.7) * 1.4, h: 0, tilt: 0, a: 0, limbs: 1 };
           }
           v.set(P.x, getAnalyticalGroundHeight(P.x, P.z) - (stone ? 0.1 : 0.15) + (stone ? 0 : 0.35 * P.tilt) + P.h, P.z);
           q.setFromAxisAngle(up, t.r); if (!stone && P.tilt) q.premultiply(tip.setFromAxisAngle(ax.set(Math.cos(P.a), 0, -Math.sin(P.a)), P.tilt * 1.55));
-          if (!stone && !trunk) sc *= P.limbs;   // (the limbs come off under the saw, the trunk stays)
-          mesh.setMatrixAt(i, m.compose(v, q, s.set(sc, sc * (stone ? 1 : 0.9 + (i % 5) * 0.06), sc)));
-        });
-        if (any) { mesh.instanceMatrix.needsUpdate = true; farmInstancedBounds(mesh); }
-      });
+          m.compose(v, q, s.set(sc, sc * (stone ? 1 : 0.9 + (i % 5) * 0.06), sc)); if (stone) rocks.setMatrixAt(i, m); else { (t.m || (t.m = new THREE.Matrix4())).copy(m); t.limbs = P.limbs; }   // (the limbs come off under the saw, the trunk stays)
+          return true;
+      };
+      let any = false; if (rocks) rocks.userData.spots.forEach((t, i) => { if (place(t, i, true)) any = true; });
+      if (any) { rocks.instanceMatrix.needsUpdate = true; farmInstancedBounds(rocks); }
+      any = false; farmWildSpots.trees.forEach((t, i) => { if (place(t, i, false)) any = true; }); if (any) farmTreesDeal();
     }
 // One strip of the land cleared: with the dozer out along its one half and back along the other, the trees pushed over and along with the stones to the
 // heap at its east end, what was left fetched after; then the limbs off with the saw at the heap. What is done stays done (land.deck, land.lie, land.leafy),

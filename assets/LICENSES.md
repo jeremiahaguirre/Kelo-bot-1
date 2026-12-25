@@ -407,6 +407,7 @@ them into the game's own trees and plants (the game's materials and painted leaf
 |---|---|---|---|---|
 | `nature/broadleaf.glb` | 269 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes), the meadows' far trees (1 light shape) |
 | `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |
+| `nature/farmtrees.glb` | 162 KB | original (tools/blender/nature/farmtrees.py) | CC0 1.0 | the young spruces and birches on the farm's uncleared land (2 shapes each, a light one for far off, the log with its root plate) |
 | `nature/rocks.glb` | 38 KB | original (tools/blender/nature/rocks.py) | CC0 1.0 | valley boulders (3 shapes), lakeside pebbles (2 shapes) |
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |

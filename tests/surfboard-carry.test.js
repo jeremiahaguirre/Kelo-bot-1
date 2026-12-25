@@ -84,3 +84,11 @@ it('a thick forearm keeps its room beside the board until it stands before him, 
   const k = read('js/skins.js'), full = o => new Function('carriedObject', /function skinArmFull\(\) [^\n]+/.exec(k)[0] + 'return skinArmFull();')(o);
   assert.equal(full(null), false); assert.equal(full({ userData: {} }), false); assert.equal(full({ userData: { underArm: true } }), true); assert.match(k, /near\('tight', [^;]*skinArmFull\(\)/);
 });
+
+it('the room a snout needs is never measured down again in the same skin', () => {
+  const s = read('js/longtools.js'), a = s.indexOf('const keloLongFrontOf'), body = new THREE.Group(), head = new THREE.Group(), snout = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0.3, 0.6], 3)));
+  body.add(head); head.add(snout); const built = { skin: 'ember' }, arm = new THREE.Group(), front = new Function('THREE', 'keloBody', 'keloHead', 'keloLeftArm', 'keloRightArm', 'keloSkinBuilt', s.slice(a, s.indexOf('function keloLongRibs()')) + 'return keloLongFront;')(THREE, body, head, arm, arm, built);
+  body.updateMatrixWorld(true); const z = front().z; assert.ok(z > 0.55, z);
+  head.rotation.y = 1.5; body.add(new THREE.Group()); body.updateMatrixWorld(true); assert.equal(front().z, z);   // (his head turned aside as he is looked at again)
+  built.skin = 'classic'; head.remove(snout); assert.ok(front().z < 0.4);
+});

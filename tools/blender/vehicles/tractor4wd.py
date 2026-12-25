@@ -113,9 +113,8 @@ with on(empty('door', (DH, 0, -.842))):      # (js/boarding.js swings it open fo
     box(.02, W-.02, lo+.02, hi-.02, -.003, .003, 'glass', 0)
     for y in (2.40, 3.40): cyl((-.004, y-.06, -.020), (-.004, y+.06, -.020), .012, S, seg=6)
     # (a long upright handle, down to where he has it standing on the third step, 9 cm out so that his arm is clear of the glass; the rail inside at his shoulder's height, he draws it shut by it: js/cabdoors.js)
-    for y in (2.38, 3.02): box(W-.150, W-.090, y-.03, y+.03, -.020, -.010, B, 0)
-    rail([(W-.12, 2.38, -.014), (W-.12, 2.38, -.093), (W-.12, 3.02, -.093), (W-.12, 3.02, -.014)], .011, S, .03)
-    rail([(.10, 3.00, .014), (.10, 3.00, .072), (W-.08, 3.00, .072), (W-.08, 3.00, .014)], .010, B, .02)
+    rail([(W-.12, 2.38, -.002), (W-.12, 2.38, -.093), (W-.12, 3.02, -.093), (W-.12, 3.02, -.002)], .011, S, .012, seg=4, arc=1)
+    rail([(.10, 3.00, .002), (.10, 3.00, .072), (W-.08, 3.00, .072), (W-.08, 3.00, .002)], .010, B, 0, seg=4)
 # (the landing is open over the steps, and they lean in: straight under one another he went up through each of them and through the landing)
 LZ = [-1.72+i*.185 for i in range(5)]; LY = [.47+i*.3825 for i in range(5)]
 for a, b in ((-1.02, -.81), (-.39, .20)): box(a, b, FLOOR-.05, FLOOR-.012, -1.12, -.85, D, 0)

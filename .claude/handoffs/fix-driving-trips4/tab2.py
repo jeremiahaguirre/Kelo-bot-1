@@ -13,7 +13,7 @@ G={}
 for k in sorted(R):
   q=R[k]
   if not(q.get('live') and q.get('new')): continue
-  g=k[:k.index('-',3)]
+  g='-'.join(k.split('-')[:2])
   for s in('live','new'):
     a=q[s]; x=G.setdefault(g,{}).setdefault(s,[0,0,0,0,0,0,0]); x[0]+=1; x[1]+=a['v']; x[2]+=a['m']; x[3]+=len(a['lost']); x[4]+=a['t']; x[5]+=a['err']; x[6]+=bool(a['fail'])
   L={s:set(x.split('=')[0] for x in q[s]['lost']) for s in q}

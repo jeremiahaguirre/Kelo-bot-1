@@ -20,6 +20,19 @@ Game code c4b81e44. All plays on High's checker, seed 7, one play each unless sa
 - LATE=1 sets the quarry to stage 5; "from the start" sets it back itself.
 - run.sh takes one of four locks (slot/1 to 4), so any number of lists may wait together: never more than four browsers.
 ## Gates on c4b81e44
-build:web ready; smoke 168 real models, 0 page errors, 0 local 4xx; a save of live loads, 0 page errors, LA, vehicle and planted edit kept (its wallet was 0: money not proven). test:affected and the table: running, see below when done.
+build:web ready; smoke 168 real models, 0 page errors, 0 local 4xx; a save of live loads, 0 page errors, LA, vehicle and planted edit kept (its wallet was 0: money not proven).
+test:affected --base 2cf871db: 310 of 573 files picked, all pass.
+## The table on c4b81e44, 160 plays, all to the end, page errors 0; live / new, 20 parts each
+| seed, LA | vehicles in things | he | trips not finished | game s |
+|---|---|---|---|---|
+| 7, no | 0.19 / 0.06 s | 1.82 / 1.90 s | 6 / 6 | 3238 / 3203 |
+| 11, no | 0.19 / 0.06 s | 1.82 / 1.26 s | 6 / 6 | 3239 / 3189 |
+| 7, LA | 0.06 / 0.06 s | 1.79 / 1.46 s | 11 / 7 | 2735 / 3318 |
+| 11, LA | 0.06 / 0.06 s | 1.79 / 2.02 s | 11 / 7 | 2739 / 3314 |
+No trip lost that live finishes. Won with LA: v7's haul, v6's tow in and the wrecker home, v2b's wrecker home. Seed 11 is hardly a second look: 75 of 80 pairs of plays are the same to the second.
+Longer than live by over a tenth: v9 the fuel trailer 263 to 267 / 190 s; with LA drive2 218 / 180, and v2b, v6, v7, which live gives up.
+Not finished, on live too: mountain bike to (-10,6), (-20,6); excavator to (60,-20), (72,-60) and v4b's paver (no low-loader in those parts); with LA the mixer to (20,-30).
 ## Not run
-Full npm test, frame times, pictures of the weighbridge's new place and of the leaning trailer (measured only, never looked at).
+Full npm test; frame times (the trailer's slope asks two floors a frame for each low-loader); LA on the final code for the quarry shift (played on 5a3096e4, before the bikes' change).
+## Looked at (pic.cjs, dusk and snow, not by day)
+The deck lies flush, clear of the office and the sign; the trailer's wheels stand on the ground on the deck and on the bank. A dark sliver beside the deck's west edge, by the looks of it the corner of the haul road's end: not looked into, live not looked at.

@@ -195,11 +195,11 @@ function hvGraderModel() {
       P.add(hvRBox(0.1, 0.5, 1.4, 0.03), 'iron', -5.62, 1.0, 0);
       // --- Cab over the articulation, steps and rails up the left side
       const dg = {};
-      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.15, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45, doorInto: dg });
+      hvCab(P, { x0: -1.55, x1: 0.3, z0: -0.78, z1: 0.78, y0: 1.5, y1: 3.15, paint, roof: paintC, frontTilt: 0.22, seat: [-0.75, 2.0, 0], consoles: true, backGlass: 0.7, midPillar: 0.45, frontHinge: [0.05, -0.90], doorInto: dg });
       P.add(hvRBox(2.0, 0.08, 1.9, 0.03), 'steel', -0.62, 1.44, 0);                            // cab deck
       P.add(hvUV(new THREE.BoxGeometry(1.7, 0.012, 0.3), 'tread'), 'atlas', -0.6, 1.49, -0.95);
-      hvSteps(P, -1.0, 0.5, -1.0, 3, 0.32, 0.4, 0.2);
-      P.add(hvTubeGeo([[-1.3, 1.5, -1.05], [-1.3, 2.4, -1.05], [0.15, 2.4, -1.05], [0.15, 1.5, -1.05]], 0.02, false), 'black');
+      hvSteps(P, -1.02, 0.5, -1.0, 3, 0.32, 0.4, 0.2);
+      P.add(hvTubeGeo([[-1.3, 1.5, -1.05], [-1.3, 2.4, -1.05], [-1.6, 2.4, -1.05], [-1.6, 1.5, -1.05]], 0.02, false), 'black');   // (behind the door)
       hvMirror(P, 0.45, 2.65, -0.98, 0.3, 2.85, -0.78); hvMirror(P, 0.45, 2.65, 0.98, 0.3, 2.85, 0.78);
       // the articulation joint
       P.add(hvCyl(0.12, 0.12, 0.7, 14), 'iron', PIV, 1.05, 0);
@@ -248,7 +248,7 @@ function hvGraderModel() {
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
       [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
-      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door, doorOpen: 2.4 });   // (right back: he stands on its steps where it swings, his arms were in its glass)
+      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door, doorHinge: 'front', doorOpen: 0.95 });
     }
 
 // ============================================ Excavator =============================================

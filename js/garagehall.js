@@ -280,7 +280,17 @@ function garageLiftFor(v, service) {
 function hallLiftSpot(lift) {
       if (lift === 'floor') return { x: GARAGE_HALL_BAYS[1].x, z: 1.2 };
       const d = lift === 'columns' ? null : WORKSHOP_MACHINES[lift];
-      return d && d.at ? { x: d.at.x, z: d.at.z } : { x: HALL_LIFT_BAY.x, z: 1.2 };
+      return d && d.at ? { x: d.at.x, z: d.at.z + (lift === 'lift2' ? LIFT2.back : 0) } : { x: HALL_LIFT_BAY.x, z: 1.2 };
+    }
+// Whether a vehicle stands on the two-post lift's place
+function hallLift2Near(x, z) { const s = hallLiftSpot('lift2'), p = hallToWorld(s.x, s.z); return Math.hypot(p.x - x, p.z - z) < 1; }
+// How far the two-post lift's pads, down, are under the frame of the car over them (units), measured with it on the floor: up they went together, the pads 13 cm under it
+const HALL_PAD = { x: 0.75, z: 1.0, top: 0.256, at: 0.15 };
+function hallPadGap() {
+      const mesh = wnTrip.vehicle && vehicleMeshes[wnTrip.vehicle.id]; if (!mesh) return 0; if (mesh.userData.padGap !== undefined) return mesh.userData.padGap;
+      const F = WORKSHOP_PAD_Y + HALL_FLOOR_Y, y = mesh.position.y, R = new THREE.Raycaster(), p = mesh.position, was = y - F; let g = HALL_PAD.at; R.layers.enableAll(); mesh.updateMatrixWorld(true);
+      const hit = R.set ? (R.set(new THREE.Vector3(p.x - HALL_PAD.x, F + was + 0.02, p.z + HALL_PAD.z), new THREE.Vector3(0, 1, 0)), R.intersectObject(mesh, true).find(h => h.object.userData.vglb && !h.object.keloShadow)) : null;
+      if (hit) { const q = hit.point.y - F - was - HALL_PAD.top - 0.004; if (q > 0.02 && q < 0.6) g = q; } return (mesh.userData.padGap = g);
     }
 // Raise the lift he uses (and the vehicle on it) to h over the floor
 async function hallLiftTo(ctx, h, ms = 2500) {
@@ -288,9 +298,10 @@ async function hallLiftTo(ctx, h, ms = 2500) {
       if (wnTrip.lift === 'floor' || Math.abs(from - h) < 0.01) return;
       const m = wnTrip.lift === 'columns' ? null : hallMachineModel(wnTrip.lift);
       const parts = m ? m.userData.carriages || m.userData.runways : wnBuilt.hall.userData.parts.columns;
+      const gap = wnTrip.lift === 'lift2' ? hallPadGap() : 0, up = y => (y > 0 ? y + gap : 0), a0 = up(from), a1 = up(h);   // (the pads come up to its frame first, and only then it goes up on them)
       await ctx.animate(ms, k => {
-        const y = from + (h - from) * k * k * (3 - 2 * k);
-        (Array.isArray(parts) ? parts : [parts]).forEach(p => garageMove(p, 'y', (wnTrip.lift === 'lift4' ? Math.max(0, y - HALL_RUNWAY.up) : y) / (m && m.userData.unit || 1)));
+        const a = a0 + (a1 - a0) * k * k * (3 - 2 * k), y = Math.max(0, a - gap);
+        (Array.isArray(parts) ? parts : [parts]).forEach(p => garageMove(p, 'y', (wnTrip.lift === 'lift4' ? Math.max(0, y - HALL_RUNWAY.up) : gap ? a : y) / (m && m.userData.unit || 1)));
         wnTrip.liftH = y;
         // (looked up each frame: the vehicles are drawn anew now and then, js/vehicles.js renderVehicles3D)
         const mesh = v && vehicleMeshes[v.id];

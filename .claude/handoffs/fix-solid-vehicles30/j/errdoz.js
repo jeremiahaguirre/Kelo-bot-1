@@ -1,0 +1,1 @@
+(async () => { const v = await REG('A bulldozer'); Object.assign(v, { x: 63.5, z: -44, rotY: 1.776 }); renderVehicles3D(); await wait(2500); if (!(await driveVehicle(v, { x: 118, z: -62 }, 'Out with it'))) return 'no drive out'; await free(); return [v.name, await returnVehicleHome(v), v.x.toFixed(1), v.z.toFixed(1), JSON.stringify(window.__fr)]; })()

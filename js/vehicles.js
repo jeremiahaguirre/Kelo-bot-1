@@ -1483,8 +1483,8 @@ function driveGameMs() {
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
 // (or a quarter of its length, if that is more: the dump truck, 11.7 u long, had turned round and stood 2.5 u from its place, and planned
-// and shuffled 12 s for the rest)
-function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? me.len / 4 : 0); }
+// and shuffled 12 s for the rest. Always nearer than what counts as there: the recovery truck, 16 u, stopped 4.02 u from its bay, and that was "not there")
+function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? Math.min(me.len / 4, DRIVE_ARRIVE_TOLERANCE - 0.3) : 0); }
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)

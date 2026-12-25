@@ -851,6 +851,7 @@ const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
 function fcamFadeable(o) {
   if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
+  if (o.userData.fcamRow) return true;
   if (o.userData.fcamKeep) return false;   // (the Kuber he rides in: he is seen through its glass, and a car in one piece would go like a ghost)
   if (!o.isInstancedMesh) return true;
   if (!o.boundingSphere) o.computeBoundingSphere();
@@ -882,7 +883,8 @@ function fcamFadeStart(o) {
   const first = fresh.map(fcamFadeCopy);
   fresh.forEach((m, i) => fcamFadeFirst.set(m, first[i]));
   f.ready = false;
-  const probe = new THREE.Mesh(o.geometry, first.length > 1 ? first : first[0]);
+  const mats = first.length > 1 ? first : first[0], probe = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, mats, 1) : new THREE.Mesh(o.geometry, mats);
+  if (o.isInstancedMesh && o.instanceColor) probe.setColorAt(0, new THREE.Color());
   probe.receiveShadow = o.receiveShadow;
   const was = renderer.getRenderTarget(), target = typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null, done = () => { f.ready = true; };
   try { if (target !== was) renderer.setRenderTarget(target); renderer.compileAsync(probe, camera, scene).then(done, done); } catch (e) { done(); }
@@ -893,6 +895,7 @@ function fcamFadeStart(o) {
 // So does every other thing made of many meshes (a parked scooter's stem had faded and its handlebar hung in the air, the bottle's white band stood without the
 // bottle): a vehicle, and what js/weldstudio.js says of its own bay. An empty list: it never fades (the table he works at with all that lies on it, his gloves)
 function fcamFadeThing(o) {
+  if (o.userData && o.userData.fcamRow) return o.userData.fcamRow;
   let top = null;
   if (typeof vehicleMeshes !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && Object.values(vehicleMeshes).includes(p)) top = p;
   if (top) return fcamFadeAll([top]);
@@ -1006,6 +1009,68 @@ function fcamCloseBy(P, at, out) {
     if (n >= FCAM_CLOSE_HITS) out.add(c);
   }
 }
+// A wood is drawn as one mesh, hundreds of trees at once (js/realism.js, js/siteterrain.js, js/lacity.js): it cannot fade, and at the gold vein one fir filled
+// two thirds of the picture for a minute (BUG-575). The tree that stands before the lens is taken out of its row, as a mesh of its own with the row's look, and
+// fades like any other thing; back in its row once it is whole again. window.KELO_ROWS: lists of the meshes that make up a tree (crown and trunk, same number = same tree)
+const fcamRowOut = new Set(), fcamRowNone = new THREE.Matrix4().makeScale(0, 0, 0), fcamRowM = new THREE.Matrix4();
+let fcamRowNear = [], fcamRowAt = { t: -1e9, x: 0, z: 0 };
+const fcamRowShown = m => { for (let p = m; p; p = p.parent) { if (!p.visible) return false; if (typeof scene !== 'undefined' && p === scene) return true; } return false; };
+function fcamRowLook(T, now) {
+  const A = fcamRowAt, L = fcamView.p;
+  if (now - A.t < 500 && Math.hypot(T.x - A.x, T.z - A.z) < 1.5) return fcamRowNear;
+  A.t = now; A.x = T.x; A.z = T.z; fcamRowNear = [...fcamRowOut];
+  for (const parts of (typeof window !== 'undefined' && window.KELO_ROWS) || []) {
+    const o = parts[0];
+    if (!o.parent || !o.geometry || !fcamRowShown(o)) continue;
+    const a = o.instanceMatrix.array, w = o.matrixWorld.elements, R = 12;   // (the rows stand unturned in the world)
+    for (let i = 0; i < o.count; i++) {
+      const x = a[i * 16 + 12] + w[12], z = a[i * 16 + 14] + w[14];   // (near him, or near the lens on its way to him)
+      if (!(Math.abs(x - T.x) < R && Math.abs(z - T.z) < R || Math.abs(x - L.x) < R && Math.abs(z - L.z) < R) || !a[i * 16 + 5]) continue;
+      for (const q of parts) if (i < q.count && q.geometry) fcamRowNear.push(fcamRowThing(parts, q, i));
+    }
+  }
+  return fcamRowNear;
+}
+// One tree's crown or trunk as the fading looks at things (fcamLook)
+function fcamRowThing(parts, q, i) {
+  q.getMatrixAt(i, fcamRowM); fcamRowM.premultiply(q.matrixWorld);
+  if (!q.geometry.boundingBox) q.geometry.computeBoundingBox();
+  const b = new THREE.Box3().copy(q.geometry.boundingBox).applyMatrix4(fcamRowM);
+  return { parts, i, o: null, g: q.geometry, box: [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], inv: fcamRowM.clone().invert().elements, many: false, solid: true, out: null };
+}
+// Is the lens in its crown, boughs all round it, or right under it? (from there the crown was a black roof over half the picture)
+const FCAM_ROW_ROUND = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, z]) => ({ x, y: 0, z })), FCAM_ROW_UP = { x: 0, y: 1, z: 0 }, FCAM_ROW_ROOF = 4;
+function fcamRowIn(c, P) {
+  const b = c.box;
+  if (!(P.x > b[0] && P.x < b[3] && P.z > b[2] && P.z < b[5] && P.y > b[1] - FCAM_ROW_ROOF && P.y < b[4])) return false;
+  return fcamMeshHit(c, P, FCAM_ROW_UP, 0, FCAM_ROW_ROOF) < Infinity || (P.y > b[1] && FCAM_ROW_ROUND.every(d => fcamMeshHit(c, P, d, 0, b[3] - b[0] + b[5] - b[2]) < Infinity));
+}
+function fcamRowKeep(c, now) {
+  const has = [...fcamRowOut].find(r => r.parts === c.parts && r.i === c.i);
+  if (has) { fcamFadeKeep(has.kin[0], now); return 0; }
+  const kin = c.parts.filter(q => c.i < q.count).map(q => {
+    const g = new THREE.InstancedMesh(q.geometry, q.material, 1);
+    q.getMatrixAt(c.i, fcamRowM); g.setMatrixAt(0, fcamRowM);
+    if (q.instanceColor) { const col = new THREE.Color(); q.getColorAt(c.i, col); g.setColorAt(0, col); }
+    g.castShadow = q.castShadow; g.receiveShadow = q.receiveShadow; g.layers.mask = q.layers.mask; g.renderOrder = q.renderOrder; g.frustumCulled = false;
+    g.position.copy(q.position); g.userData.keloStandIn = true; g.userData.castLocked = true;
+    q.parent.add(g); g.updateMatrixWorld(true);
+    return g;
+  });
+  kin.forEach(g => { g.userData.fcamRow = kin; });
+  const r = { ...c, kin, keep: c.parts.map(q => { if (c.i >= q.count) return null; const m = new THREE.Matrix4(); q.getMatrixAt(c.i, m); q.setMatrixAt(c.i, fcamRowNone); q.instanceMatrix.needsUpdate = true; return m; }) };
+  fcamRowOut.add(r); fcamFadeKeep(kin[0], now);
+  return 1;
+}
+function fcamRowBack() {
+  for (const r of fcamRowOut) {
+    if (r.kin.some(g => fcamFades.has(g))) continue;
+    // (written anew by its wood meanwhile: that stays)
+    r.parts.forEach((q, k) => { if (!r.keep[k] || r.i >= q.instanceMatrix.count) return; q.getMatrixAt(r.i, fcamRowM); if (fcamRowM.elements[5] === 0) { q.setMatrixAt(r.i, r.keep[k]); q.instanceMatrix.needsUpdate = true; } });
+    r.kin.forEach(g => { g.removeFromParent(); g.dispose(); });
+    fcamRowOut.delete(r);
+  }
+}
 const fcamCloseSet = new Set();
 function fcamFadeStep(T, dt) {
   if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
@@ -1017,9 +1082,10 @@ function fcamFadeStep(T, dt) {
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0;
-    const close = fcamCloseSet, soon = lead(1); close.clear(); fcamCarried();
+    const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now); close.clear(); fcamCarried(); fcamHeld.push(...rows);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
-    for (const c of close) if (!fcamWorksWith(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
+    for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);
+    for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -1028,6 +1094,7 @@ function fcamFadeStep(T, dt) {
       const x = P.tx - P.x, y = (hand ? hand.y : T.y + dy) - P.y, z = P.tz - P.z, L = Math.hypot(x, y, z);
       if (L < near + 0.2) continue;
       const d = { x: x / L, y: y / L, z: z / L };
+      if (!hand) for (const c of rows) if (begun < 2 && fcamMeshHit(c, P, d, 0, L - near) < Infinity) begun += fcamRowKeep(c, now);
       for (const c of fcamNear) {
         if (begun >= 2) break;   // (two new ones a look: building a see-through copy takes a moment)
         const f = fcamFades.get(c.o);
@@ -1056,6 +1123,7 @@ function fcamFadeStep(T, dt) {
       const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
       });
   }
+  if (fcamRowOut.size) fcamRowBack();
 }
 // (the view is not over his shoulder now: everything comes back)
 function fcamFadeRest(dt) { if (fcamFades.size) { fcamFadeLook = Infinity; fcamFadeStep(null, dt); fcamFadeLook = 0; } }

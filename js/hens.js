@@ -145,7 +145,7 @@ function henNext(s, night, away) {
       const wn = worldNow(), L = henLocal(s), inside = henIn(L.x), X = farm2State(), shut = farm2HensIndoors(), day = !night && wn.hour > 5; s.scr = 0; const R = Math.random(), far = away;
       if (s.lift > 0.1) {   // up on the bar or in the nest
         if (s.slot != null) { if (night) { s.mode = 'roost'; s.sleep = true; s.t = 20 + R * 40; return; } const i = s.slot, N = HENS.roost.n, p = henSlotAt(i); for (const f of [i + N - 1, i + N, i + N + 1, i + 2 * N, i + 2 * N - 1, i + 2 * N + 1]) if (henAlive(hens.slots[f]) && Math.abs(henSlotAt(f).x - p.x) < 0.22) { s.mode = 'roost'; s.sleep = false; s.t = 1 + R * 2; return; }
-          s.sleep = false; const x = Math.max(HENS.inner[0], Math.min(HENS.inner[1], p.x)); const him = hens.him; if (!henFree(x, HENS.roost.from) || henCrowd(s, x, HENS.roost.from) || (him && Math.hypot(him.x - x, him.z - HENS.roost.from) < 0.95)) { s.mode = 'roost'; s.t = 0.6 + R; return; } henHop(s, x, HENS.roost.from + R * 0.2, 0, 'look', 0.42 - 0.05 * Math.floor(i / N)); hens.slots[i] = null; s.slot = null; return; }
+          s.sleep = false; const x = Math.max(HENS.inner[0], Math.min(HENS.inner[1], p.x)); const him = hens.him; if (!henFree(x, HENS.roost.from) || henCrowd(s, x, HENS.roost.from) || (him && henFromHim(him, x, HENS.roost.from) < 0.95)) { s.mode = 'roost'; s.t = 0.6 + R; return; } henHop(s, x, HENS.roost.from + R * 0.2, 0, 'look', 0.42 - 0.05 * Math.floor(i / N)); hens.slots[i] = null; s.slot = null; return; }
         if (s.hole != null) { const z = henHoleZ(s.hole), to = henLand(s, HENS.nest.from, z); if (!to) { s.t = 0.4 + R * 0.5; s.mode = 'nest'; return; } if (s.lift > HENS.nest.bar[s.hole % 2] + 0.03) { henHop(s, HENS.nest.perch, z, HENS.nest.bar[s.hole % 2], 'look', 0.02); return; } hens.holes[s.hole] = null; s.hole = null; henHop(s, to.x, to.z, 0, 'look', 0.12 + 0.12 * Math.hypot(to.x - HENS.nest.from, to.z - z)); return; }
       }
       henLeaves(s);
@@ -162,7 +162,9 @@ function henNext(s, night, away) {
 // Where she comes down from the nests: before her own, or off to a side if he or another stands there
 const HEN_LANDS = [[0, 0], [0.1, 0.45], [0.1, -0.45], [0.5, 0], [0.4, 0.8], [0.4, -0.8], [1, 0], [0.9, 0.7], [0.9, -0.7]];
 const henOff = (h, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, u = Math.max(0, Math.min(1, ((h.x - ax) * dx + (h.z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(h.x - ax - dx * u, h.z - az - dz * u); };   // (how far he is off the line from a to b)
-function henLand(s, x, z) { const h = hens.him; for (const [a, b] of HEN_LANDS) { const px = x + a, pz = z + b; if (henFree(px, pz) && !henCrowd(s, px, pz) && !(h && (Math.hypot(h.x - px, h.z - pz) < 0.8 || henOff(h, HENS.nest.perch, z, px, pz) < 0.7))) return { x: px, z: pz }; } return null; }
+// How far a spot is from him, and from where he will be in half a second: on her way down she cannot turn aside, and she came down before his feet (5 cm, one frame)
+function henFromHim(h, x, z) { return h.to ? henOff({ x, z }, h.x, h.z, h.to.x, h.to.z) : Math.hypot(h.x - x, h.z - z); }
+function henLand(s, x, z) { const h = hens.him; for (const [a, b] of HEN_LANDS) { const px = x + a, pz = z + b; if (henFree(px, pz) && !henCrowd(s, px, pz) && !(h && (henFromHim(h, px, pz) < 0.8 || henOff(h, HENS.nest.perch, z, px, pz) < 0.7))) return { x: px, z: pz }; } return null; }
 const hensNested = () => hensLive() && (hens.holes.some(o => henAlive(o) && (o.lift > 0.1 || o.hop)) || hens.list.some(o => o.hop && o.lx < -1));   // (one still in the nests: he waits with his hand)
 const henHoleZ = k => FARM_COOP.nest.z + (Math.floor(k / 2) + 0.5) * FARM_COOP.nest.w;
 function henCrowd(s, x, z) { const w = farmInAt('coop', x, z); let n = false; farm2V.sprites.forEach(o => { if (!n && o !== s && o.kind === 'hen' && !(o.lift > 0.1) && Math.abs(o.x - w.x) < 0.24 * FARM_U && Math.abs(o.z - w.z) < 0.24 * FARM_U) n = true; }); return n; }

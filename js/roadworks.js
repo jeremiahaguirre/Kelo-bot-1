@@ -779,21 +779,24 @@ function rwSecRange(t) {
     }
 // A machine of his still standing on the line (the dozer at the end of its clearing, the truck where it tipped) is driven off it first, to beside
 // the road: the grader stopped behind it, 13 to 25 u short of the end, at every try (BUG-572). keep: the machines this work is done with
-async function rwClearLine(e, keep = []) {
+async function rwClearLine(e, keep = [], ditches = false) {
       if (!e || typeof segDist !== 'function') return;
       const half = (e.width || RW_LANE_UNITS) / 2, ry = Math.atan2(-(e.toZ - e.z), e.toX - e.x), len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1;
       for (const v of [...(state.vehicles || [])]) {
         const m = vehicleMeshes[v.id], type = vehicleTypeFor(v.name);
         if (keep.includes(v.id) || !m || !type || type.mode !== 'land' || v.broken || state.riding === v.id || (v.llHaul && v.llHaul.onLowloader)) continue;
         const size = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7 };
-        if (segDist(v.x, v.z, e) > half + size.len / 2) continue;
-        const f = Math.max(0, Math.min(1, ((v.x - e.x) * (e.toX - e.x) + (v.z - e.z) * (e.toZ - e.z)) / (len * len))), off = half + size.len / 2 + 3;
+        const near = half + (ditches ? 9 + size.half : size.len / 2 + 1);   // (the ditches and the heaps beside them too)
+        if (segDist(v.x, v.z, e) > near) continue;
+        const f = Math.max(0, Math.min(1, ((v.x - e.x) * (e.toX - e.x) + (v.z - e.z) * (e.toZ - e.z)) / (len * len)));
         let done = false;
-        for (const g of [f, 1 - f, 0.5]) for (const s of [1, -1]) {
+        // (beyond where the ditches are dug and their earth lies, 8.4 u from the road's edge)
+        for (const more of [0, 5, 12]) for (const g of [f, 1 - f, 0.5]) for (const s of [1, -1]) {
+          const off = half + 11 + size.half + more;
           const p = rwAlong(e, g, s * off);
           if (done || offLimits(p.x, p.z, 0.5) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(p.x, p.z, size.half + 0.5))) continue;
           state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
-          done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > half + size.len / 2;
+          done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > near;
         }
       }
     }
@@ -921,6 +924,7 @@ const RW_STEP_RUN = {
       const mixer = findVehicle('mixer');
       // (no mixer truck, or he could not get to it: no headwalls poured, nothing used)
       if (!mixer) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
+      await rwClearLine(e, [mixer.id]);
       // (on the graded road over the pipe, its chute reaches both ends: beside the road it was sent into the ditch he had just dug, and stopped 8 u off)
       if (!(await rwDrive(mixer, rwAlong(e, 0.5), 'Taking the ready-mix to the culvert'))) return 'unreachable';
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
@@ -990,13 +994,19 @@ const RW_STEP_RUN = {
     rwSay(t, `${t.title}: paving`, 'The truck backs up to the paver and tips the hot mix into the hopper.');
     // (he could not get to the paver or the truck: no mat laid, no hot mix counted as used)
     if (!(await rwDrive(paver, rwAlong(e, f0), 'Setting the paver at the joint'))) return 'unreachable';
-    if (!(await rwDrive(truck, rwAlong(e, Math.max(0, f0 - 0.08), -0.2), 'Backing the hot mix up to the paver'))) return 'unreachable';
+    // (the truck ahead of the paver, its tail to the hopper, the roller behind it: all three were sent to the one spot, and the truck never got
+    // to the paver, BUG-572)
+    const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, rot = Math.atan2(-(e.toZ - e.z), e.toX - e.x), long = v => (vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).len : 9);
+    const ahead = rwAlong(e, f0 + ((long(paver) + long(truck)) / 2 + 1.5) / len);
+    if ((await driveVehicle(truck, ahead, 'Backing the hot mix up to the paver', { rotY: rot })) === false || Math.hypot(truck.x - ahead.x, truck.z - ahead.z) > RW_ARRIVE) return 'unreachable';
     // (the roller is brought up behind the paver before the mat goes down: a hot mat is never laid that it can't
     // get to, so whatever is laid is rolled, used and counted together)
     const roller = rwGearOwned('tandemroller');
-    if (roller && !(await rwDrive(roller, rwAlong(e, f0), 'Bringing the roller up behind the paver'))) return 'unreachable';
+    const behind = roller && rwAlong(e, f0 - ((long(paver) + long(roller)) / 2 + 1.5) / len);
+    if (roller && ((await driveVehicle(roller, behind, 'Bringing the roller up behind the paver')) === false || Math.hypot(roller.x - behind.x, roller.z - behind.z) > 14)) return 'unreachable';
     await rwTipTruck(truck);
     rwHopperLoaded(paver, true);
+    await rwClearLine(e, [paver.id, ...(roller ? [roller.id] : [])]);   // (the empty truck out of the paver's way)
     const stop = rwWatch(e, 'hot', f0, f1);
     let laid;
     // (a mat that stopped short shows only as far as it really went, as in rwPass)
@@ -1008,6 +1018,7 @@ const RW_STEP_RUN = {
     // Breakdown rolling right behind the paver, while it's hot (the mat is laid and counted; if the roller
     // stops short he says so: the rest gets rolled on the next pass)
     J.hmaDone += HMA_TONNES;
+    if (roller) await rwClearLine(e, [roller.id]);
     if (roller && !(await rwDrive(roller, rwAlong(e, f1), 'Breakdown rolling while it is hot'))) state.speechBubble = 'The roller didn\'t get all the way along the new mat. I\'ll roll the rest on the next pass.';
     if (RW_GEAR.paver.skill) gainSkill(RW_GEAR.paver.skill[0], RW_GEAR.paver.skill[1], 5);
     savePersistentBrainState();
@@ -1089,7 +1100,7 @@ async function rwRunTask(t) {
       state.isPracticing = true;
       let r;
       try {
-        if (!J.runway) await rwClearLine(rwEdit(t), (RW_STEP_GEAR[key] || []).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id));
+        if (!J.runway) await rwClearLine(rwEdit(t), (RW_STEP_GEAR[key] || []).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
         r = await run(t);
       } finally {
         state.isPracticing = false;
@@ -1282,13 +1293,15 @@ function proRoadMesh(e) {
         const c = rwAlong(e, e.culvert.d), ang = Math.atan2(e.toX - e.x, e.toZ - e.z);
         const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, W + 2.4, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, side: THREE.DoubleSide }));
         pipe.rotation.set(0, ang, Math.PI / 2, 'YXZ');
-        pipe.position.set(c.x, getIslandGroundHeight(c.x, c.z) + 0.1, c.z);
+        // (under the road, its top just below the ground, its two ends in the ditches. Its top stood 0.46 u, 29 cm, out of the road, and no machine
+        // of his got over it, BUG-572)
+        pipe.position.set(c.x, getIslandGroundHeight(c.x, c.z) - 0.4, c.z);
         g.add(pipe);
         if (e.headwalls) [-1, 1].forEach(s => {
           const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
-          const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
           wall.rotation.y = ang + Math.PI / 2;
-          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) + 0.3, p.z);
+          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) - 0.1, p.z);
           wall.castShadow = true;
           g.add(wall);
         });

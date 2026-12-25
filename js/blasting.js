@@ -387,6 +387,9 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (offLimits(px, pz, 0.5)) return null;
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
+            // (only what stands there for good: the small circles round things drawn near him (js/solid.js) were his own survey stakes, and
+            // the job then waited for ever at its clearing step; a parked machine of his drives off, BUG-572)
+            if (ob.drawn || ob.parkedMachine) continue;
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);
             if (t && !t.hosting) { trees.add(t); continue; }                // (never the tree with his treehouse)

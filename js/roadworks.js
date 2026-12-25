@@ -1243,6 +1243,7 @@ function proRoadMesh(e) {
         if (posts.length) {
           const lath = perfInstances(new THREE.BoxGeometry(0.05, 0.6, 0.05), new THREE.MeshStandardMaterial({ color: 0xd6b98c, roughness: 0.9 }), posts, { castShadow: true });
           const tape = perfInstances(new THREE.BoxGeometry(0.12, 0.06, 0.02), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 }), flags);
+          lath.userData.pushedOver = tape.userData.pushedOver = true;   // (by any machine, js/vehiclesolid.js)
           g.add(lath, tape); g.userData.stakes = { e, stakes, lath, tape }; rwStakeRows.set(e.id, g);
         }
       }

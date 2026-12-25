@@ -1346,14 +1346,16 @@ function proRoadMesh(e) {
         pipe.rotation.set(0, ang, Math.PI / 2, 'YXZ');
         // (under the road, its top just below the ground, its two ends in the ditches. Its top stood 0.46 u, 29 cm, out of the road, and no machine
         // of his got over it, BUG-572)
-        pipe.position.set(c.x, getIslandGroundHeight(c.x, c.z) - 0.4, c.z);
+        // (under the lowest ground along it: on a slope its one end stood out of the ditch)
+        let low = Infinity; for (let o = -1; o <= 1; o += 0.25) { const q = rwAlong(e, e.culvert.d, o * (W / 2 + 1.2)); low = Math.min(low, getIslandGroundHeight(q.x, q.z)); }
+        pipe.position.set(c.x, low - 0.4, c.z);
         pipe.name = 'culvert pipe';
         g.add(pipe);
         if (e.headwalls) [-1, 1].forEach(s => {
           const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
           const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
           wall.rotation.y = ang + Math.PI / 2;
-          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) + 0.08, p.z);   // (its top 45 cm above the ground: high enough for js/vehiclesolid.js to keep machines off it. At 34 the roller went through it, BUG-572)
+          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) - 0.61, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
           wall.castShadow = true;
           wall.name = 'culvert headwall';
           g.add(wall);

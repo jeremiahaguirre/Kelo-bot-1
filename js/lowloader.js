@@ -651,7 +651,7 @@ async function llWayOut(ll, d, rotY) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!bay || typeof drvCell !== 'function') return true;
       const a = bay.rotY || 0, from = { x: d.x, z: d.z, h: rotY + Math.PI / 2, straight: true }, goal = { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN, h: a + Math.PI / 2 };
-      const far = Math.hypot(goal.x - from.x, goal.z - from.z) > 200;   // (far out it has the road, and all the room there is)
+      const far = Math.hypot(goal.x - from.x, goal.z - from.z) > 260;   // (far out it has the road, and all the room there is. Not at 234: with LA it let the paver down by the east shore and never got home)
       return far || (await articInSlices(articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none

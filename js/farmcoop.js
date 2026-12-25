@@ -3,7 +3,8 @@
 // light, eggs one by one out of the nests into a wire basket, feed into the hanging feeder, the droppings board scraped clean. Metres in the coop's own frame, +z its front.
 const FARM_COOP = {
   hw: 3, hd: 2, floor: 0.25, see: 26, day: 7,                              // floor: units over the ground; see: metres its inside is drawn from; days between two cleanings
-  door: { x: -1.97, z: 1.98, swing: 1.6, near: 2.8 }, step: { x: -1.4, z: 3.7 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
+  door: { x: -1.97, z: 1.98, swing: 1.6, near: 2.8 }, beside: [-2.02, 2.46, 0.03, 0.46, 1],   // (beside: the open leaf, he cut round its end on his way out)
+  step: { x: -1.4, z: 3.7 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
   nest: { x: -2.64, z: -1.1, w: 0.33, y: [0.59, 0.99], stand: -1.975, at: [-0.58, 0.05] },
   feeder: { x: 0.55, z: 0.55, stand: -0.22 }, lamp: { x: 0, y: 1.85, z: 0.3 },
   board: { y: 0.515, from: -1.74, to: -1.28, stand: -0.5, at: [-1.2, 0.2, 1.6], handle: 0.86 }
@@ -13,7 +14,7 @@ const farmCoopV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('co
 function farmCoopMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.coop, b = farmState().buildings.coop; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmCoopSolids() {
       const g = farmBuildingMeshes.coop, sc = farmBarnSolidsHave('coop'), L = sc && sc.userData.solids; if (!g || !g.userData.glb || !L) return null; const f = farmInFlip('coop');
-      return L.map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, coop: true, low: !wall }));
+      return [...L, FARM_COOP.beside].map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, coop: true, low: !wall }));
     }
 function farmCoopOpen() { return Boolean(farmCoopMade()) && farmObstacleList.some(o => o.coop); }
 function farmCoopFloorAt(x, z) {

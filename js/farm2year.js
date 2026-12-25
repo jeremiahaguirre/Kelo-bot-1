@@ -265,6 +265,8 @@ async function farm2Learn(v) {
 
 // --- Feeding: his own hay and grain, mixed -------------------------------------------------------------------------
 function farm2Spot(key, dx = 0, dz = 0) { const r = farmBuildingRect(key); return { x: r.x + dx * FARM_U, z: r.z + r.hd + 2.5 * FARM_U + dz * FARM_U }; }
+// Where he takes the hens' feed: on the open floor of the machine shed (by its front wall, where the workshop's door was, the bag went 22 cm into the wall)
+function farmFeedSpot() { return typeof farmShedOpen === 'function' && farmShedOpen() ? farmShedSpot(2.1, 1.5, 0, -1) : farm2Spot('workshop', 0, -3); }
 // With the mixer from the hay to the mill. The row of tools stands across the way south, and there is no room to turn between it and the hay shed (he
 // stood there backing to and fro till the time was up, 2026-12-23): on round the shed's back, out to the field road, and to the front of the machine shed
 function farm2MillWay() { const H = farmBuildingRect('hayshed'), W = farmBuildingRect('workshop'); return [{ x: H.x - H.hw - 6, z: H.z }, { x: H.x, z: H.z - H.hd - 5 }, { x: W.x, z: W.z + 30 }]; }
@@ -440,7 +442,7 @@ async function farm2FeedHens() {
         if (farmStock('layerfeed') < kg) farm2SupplyOrder(['layerfeed'], 'The bins are empty and the hens need feed');
         if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens' };
         farmSay('Going to feed the hens', '🐔');
-        if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('fetching the feed');
+        if (!(await farmGo(farmFeedSpot(), 240000))) return farmRouteWait('fetching the feed');
         const sack = farm2InHands('A bag of layer ration');
         if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
         const got = Math.min(kg, farmStock('layerfeed'));
@@ -452,7 +454,7 @@ async function farm2FeedHens() {
       }
       const mill = farmState().owned.rollermill;
       farmSay('Getting feed for the hens', '🐔');
-      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
+      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farmFeedSpot(), 240000))) return farmRouteWait('reaching the mill');
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
       { const go = () => farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5))); await (mill && typeof farmShedMash === 'function' ? farmShedMash(go) : go()); }
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);

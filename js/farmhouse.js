@@ -41,7 +41,8 @@ const farmHousePlan = { sig: '', shut: null };
 function farmHouseWay(from, to) {
       if (state.riding || !farmHouseOpen()) return null;
       const P = FARM_HOUSE_PLAN, S = FARM_HOUSE, a = farmInLocal('farmhouse', from, {}), b = farmInLocal('farmhouse', to, {}), at = q => farmInAt('farmhouse', q.x, q.z);
-      const home = q => Math.abs(q.x) < S.hw + 0.2 && q.z > -S.hd && q.z < P.porch, ha = home(a), hb = home(b); if (!ha && !hb) return null;
+      const home = q => q.z > -S.hd && (q.z < S.hd ? Math.abs(q.x) < S.hw + 0.2 : Math.abs(q.x) < S.hw * 0.8 + 0.1 && q.z < P.porch),   // (the porch is narrower than the house: on the grass beside its end he was sent back to its step, and on his way again)
+        ha = home(a), hb = home(b); if (!ha && !hb) return null;
       if (!ha) { const s = at(P.step); return [...(Math.hypot(a.x - P.step.x, a.z - P.step.z) < 0.4 ? [] : farmPathInside(from, s)), ...farmHouseSearch(P.step, b, s, to, at)]; }
       if (!hb) { const s = at(P.step), out = farmHouseSearch(a, P.step, from, s, at); return currentPathPartial ? out : [...out, ...farmPathInside(s, to)]; }
       return farmHouseSearch(a, b, from, to, at);

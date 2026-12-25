@@ -15,17 +15,16 @@
 //     the ground; rebuilt when one moves or when he gets in), so he walks round them to the door.
 //   - Old saves: a heavy machine left on an old bay is moved to its new bay once (state.machineParkV).
 
-const MACHINE_PARK = [{ x0: 50.1, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 12, z0: -171, z1: -151 }];
+const MACHINE_PARK = [{ x0: 49.3, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 12, z0: -171, z1: -151 }];
 // The east row by the machines' own widths (js/vehicles.js PARK_ROOM), 2.5 u between two of them, so that each has its place and he
-// walks in between: excavator, dozer, dump truck, grader. Nothing between the dozer and the truck, x 62.4 to 71: there Pass Road comes down, and the
+// walks in between: grader, dozer, dump truck, excavator (the grader, 16.5 u, not east of Pass Road: its tail shut the lane behind the row, where the low-
+// loader lets the paver down with LA, and its nose the truck's way if it stood nearer the street). Nothing between the dozer and the truck, x 62.4 to 71: there Pass Road comes down, and the
 // low-loader with the jaw crusher on it swings its nose in there to turn west to the quarry. Even the short compactor there left it no way round, and
 // with the grader there the quarry was never set up. The compactor stands in the west row
-const MACHINE_PARK_OWN = { excavator: 52.4, dozer: 59.75, truck: 73.6, grader: 81.4 };
-// (the grader a little toward the apron: 16.5 u long, its tail shut the lane behind the row, where the low-loader lets the paver down with LA)
-const PARK_OWN_Z = { grader: -157 };
+const MACHINE_PARK_OWN = { grader: 51.9, dozer: 59.75, truck: 73.6, excavator: 81.4 };
 const PARK_WEST_OWN = { soilroller: -34.5 };   // (on the overflow ground, clear of the low-loader's own place: at -17.5 or -26 it stood on the straight the low-loader takes along the row to load the paver there, and the haul was lost with LA)
 const MACHINE_PARK_BAYS = [
-  ...Object.entries(MACHINE_PARK_OWN).map(([k, x]) => [x, PARK_OWN_Z[k] || -161, -Math.PI / 2]),
+  ...Object.values(MACHINE_PARK_OWN).map(x => [x, -161, -Math.PI / 2]),
   [8, -161, -Math.PI / 2], [-0.5, -161, -Math.PI / 2], [-9, -161, -Math.PI / 2], [-17.5, -161, -Math.PI / 2]
 ];
 const MACHINE_PARK_OVERFLOW = [-26, -34.5, -43, -51.5].map(x => [x, -161, -Math.PI / 2]);
@@ -87,7 +86,7 @@ if (typeof registerVehicle === 'function') {
 // Old saves: heavy machines on old bays go to their new ones (once, right after loading, before anything is drawn). All of them are
 // taken off their old places first: one still standing on its neighbour's old bay would count as in the way there
 const PARK_V4_X = [54.2, 60.6, 67, 73.4, 79.8, 8, 1.6, -4.8, -11.2, -17.6, -24, -30.4, -36.8, -43.2, -49.6, -56];   // (6.4 u apart: he could not walk out from between the two widest)
-const PARK_V5_X = [67.7, 75.5, 82.45];   // (grader, truck and compactor, before the lane at the end of Pass Road was left free)
+const PARK_V5_X = [52.4, 67.7, 75.5, 82.45];   // (excavator, grader, truck and compactor, before the lane at the end of Pass Road was left free)
 function parkMoveOld() {
       if (!state.vehicles || state.machineParkV === 6) return;
       const v5 = state.machineParkV === 5, oldSpots = v5 ? PARK_V5_X.map(x => [x, -161]) : state.machineParkV === 4 ? [] : [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];

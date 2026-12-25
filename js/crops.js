@@ -356,8 +356,7 @@ function cropDeepen(c) { const m = Math.max(c.r, c.g, c.b) || 1, k = 0.5; return
 function cropLook(f, M, K, look, stub, reach, near) {
       const U = K.U;
       K.B.cropReach.value.set(reach * 0.35, reach * 0.7); K.B.cropGrow.value = stub === 'hay' ? 0.55 : 1;
-      M.soil.renderOrder = 0;
-      if (!look) return;
+      if (!look) { cropSoilShown(f, M, false); return; }
       const S = CROP_STANDS[f.crop], H = cropHeight(f.crop, f.g), cover = cropCover(f.crop, f.g, look), tile = cropOf(S.tile, look), closed = cover > 0.97;
       U.cropH.value = H * FARM_U;
       U.cropLift.value.set(closed ? (H > 1.6 ? 0.3 : 0.58) : 0.06, closed ? 0.86 : 0.45); U.cropDeep.value = closed ? (H > 1.6 ? 0.55 : 0.76) : 0.85;   // (deep down between the plants it is darker)
@@ -381,8 +380,19 @@ function cropLook(f, M, K, look, stub, reach, near) {
         c.setXYZ(i, k * (1 - e * 0.25), k * (1 - e * 0.45), k * (1 - e * 0.6));
       }
       c.needsUpdate = true;
-      M.soil.renderOrder = closed ? 2 : 0;   // (under a closed stand it shows only at the edge: painted last, where nothing covers it)
+      cropSoilShown(f, M, closed && !f.op);
       cropStandCut(f, K);
+    }
+// Under a closed stand nobody sees the earth: only its outermost ring is drawn, where the plants stand before the cover
+function cropSoilShown(f, M, ringOnly) {
+      const g = M.soil.geometry, all = M.soilAll || (M.soilAll = g.index);
+      if (ringOnly && !M.soilRing) {
+        const P = g.attributes.position, keep = [];
+        for (let i = 0; i < all.count; i += 3) { const v = [0, 1, 2].map(k => all.getX(i + k)); if (v.some(q => P.getX(q) <= f.x0 + 0.01 || P.getX(q) >= f.x1 - 0.01 || P.getZ(q) <= f.z0 + 0.01 || P.getZ(q) >= f.z1 - 0.01)) keep.push(...v); }
+        M.soilRing = new THREE.BufferAttribute(new all.array.constructor(keep), 1);
+      }
+      const want = ringOnly ? M.soilRing : all;
+      if (g.index !== want) g.setIndex(want);
     }
 function cropStandCut(f, K) { for (let s = 0; s < K.n; s++) { const q = cropStanding(f, s); cropStripStands(K.stand, s, q ? q[0] : f.x0, q ? q[1] : f.x0); } }
 

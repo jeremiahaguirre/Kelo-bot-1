@@ -8,7 +8,7 @@ const [A, B, LEVEL = 'balanced', STEPS = '16'] = process.argv.slice(2);
   const P = await Promise.all([A, A, B].map(async d => boot(await serve(path.resolve(d)), { level: LEVEL, width: 640, height: 360, seed: 7, settle: 500, nodraw: true })));
   for (const { page } of P) await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 2400 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 2400 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 14, isNight: false }; }; if (typeof laSurfDay === 'function') laSurfDay = () => 2.7;
     await wait(6000);
     const p = laSheet(0, 1420), th = Math.atan(LA_COAST.slope), o = { x: laBeachEdge(p.z), z: p.z }, at = (s, d) => [o.x + s * Math.sin(th) - d * Math.cos(th) + LA_ORIGIN.x, o.z - s * Math.cos(th) - d * Math.sin(th) + LA_ORIGIN.z];

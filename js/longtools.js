@@ -301,6 +301,8 @@ function keloLongCuff() {
       };
       go(keloRightElbow); return (C.more = Math.min(0.1, r - 0.06));
     }
+// How much of that he needs just now: under his arm all of it, and out from there until it stands before him (gone at once, his forearm went through it on the way)
+const keloLongCuffed = (arm, G) => arm ? 1 : G.was === 'arm' ? 1 - smoothstep((G.fade - 0.7) / 0.3) : 0;
 // He looks past a board that stands before him, a long snout to its side (js/kelo-ik.js): how far his head turns
 function keloLongLookPast(dt) {
       const G = keloLong, D = typeof keloHand !== 'undefined' && keloHand.down, obj = keloLongHeld() || (D && D.stood ? D.obj : null), on = obj && keloLongFlat(obj)   /* (also as he stands it back in its rack) */ && !(G.state === 'arm' && G.fade > 0.45), to = on ? 1.35 * Math.max(0, keloLongFront().r - 0.37) : 0;
@@ -445,7 +447,7 @@ function keloLongPose(obj, dt) {
       const ease = (was, to) => (!Number.isFinite(was) ? to : dampTo(was, to, 5, dt)), fat = kind === 'bar' && S.thick * sc > 0.1 && st !== 'lie' ? S.thick * sc / 2 - 0.01 : 0;
       const board = keloLongFlat(obj), go = (was, to, v) => (!Number.isFinite(was) ? to : was + Math.max(-v * dt, Math.min(v * dt, to - was)));
       // (a surfboard: from its rail his palms part first, then come in over its two faces; and out to the rail before they meet: never through it)
-      const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + 0.012 + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) + (arm ? keloLongCuff() : 0) : fat;
+      const face = board ? -1 : 1, rail = board ? S.wideAt(Math.max(0, G.d + sep / 2) / sc) * sc / 2 : 0, flat = board && Math.abs(G.inward) < rail - 0.005 || board && fat ? S.thick * sc / 2 + KELO_PALM_HALF + 0.012 + (G.was === 'lie' && G.fade < 1 ? 0.03 : 0) + keloLongCuff() * keloLongCuffed(arm, G) : fat;
       const half = board ? go(G.half, flat, 0.9) : kind === 'skis' ? Math.max(0, S.thick * sc / 2 - 0.01) : kind === 'bar' ? ease(G.half, fat) : 0;
       if (half > 0.03) {
         if (kind === 'skis') keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);

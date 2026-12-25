@@ -18,7 +18,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
     if (o.skin) equipKeloSkinLook(o.skin);
-    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     await wait(1500);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
     laSurfDay = () => o.day; laSurfNow.day = o.day; laSurfNow.heights.clear(); laSurferForce = o.force || '';

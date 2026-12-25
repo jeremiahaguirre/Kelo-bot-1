@@ -234,7 +234,7 @@ async function laStockTake(st, slot) {
       const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
       // (a surfboard stands edge on to him, half a metre wide: no nearer than its rail lets him, and he takes it straight up as it stands)
       const wide = slot.kind === 'surfboard'; if (wide) obj.userData.roomAbove = true;
-      await laTake(obj, from, { want: wide ? 0.98 : 0.55, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
       await laStepBack(p0);
       return obj;
     }

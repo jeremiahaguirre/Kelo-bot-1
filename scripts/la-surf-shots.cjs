@@ -13,7 +13,7 @@ const VIEWS = { '~lip': [15, -13, 1.9, 0, 0, 1.2, 40], '~near': [7, -9, 1.5, -1,
   await page.evaluate(async ({ hour, day }) => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     await wait(2500);
     window.__hour = hour; const wn = worldNow; worldNow = function () { const hour = window.__hour; return { ...wn.apply(this, arguments), hour, isNight: hour < 6 || hour > 20, season: 'Summer', dayOfYear: 200 }; };
     if (day && typeof laSurfDay === 'function') laSurfDay = () => day;

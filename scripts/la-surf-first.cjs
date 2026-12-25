@@ -5,7 +5,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), [SITE
   const { page, errors } = await boot(await serve(path.resolve(SITE)), { level: LEVEL, width: 320, height: 180, seed: 7, settle: 500 });
   console.log(LEVEL, JSON.stringify(await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 2400 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 2400 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 14, isNight: false }; };
     await wait(25000);
     const p = laSheet(0, 1420), at = (x, y, z) => new THREE.Vector3(p.x + x + LA_ORIGIN.x, y, p.z + z + LA_ORIGIN.z), e = laBeachEdge(p.z) - p.x, eye = at(e + 20, 2.6, -60), to = at(e - 60, 0, -30);

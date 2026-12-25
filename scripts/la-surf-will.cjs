@@ -33,7 +33,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
         return life.apply(this, a);
       };
     }
-    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
   }, { will: Boolean(E.WILL), seed: +(E.SEED || 5), held: Boolean(E.DAYS), want: Boolean(E.WANT || E.STOP) });
   await watch();
   if (E.DAYS) {

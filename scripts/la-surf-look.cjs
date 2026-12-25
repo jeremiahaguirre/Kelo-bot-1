@@ -12,7 +12,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
   await page.evaluate(async o => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); walletEarn(100, 'test');
-    for (let i = 0; i < 900 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 900 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
     laSurfDay = () => 2.3; laSurfNow.day = 2.3; laSurfNow.heights.clear(); state.cameraMode = 'follow';
     const k = skillOf; skillOf = n => n === 'surfing' ? { ...k(n), level: o.skill } : k(n);

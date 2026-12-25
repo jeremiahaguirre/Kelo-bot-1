@@ -70,3 +70,17 @@ it('the rental boards stand edge on in their rack, so he draws one straight out 
   const back = read('js/lahollywood.js'), f = back.slice(back.indexOf('function laStockReturn('), back.indexOf('function laGarmentSlotFor('));
   assert.match(f, /slot\.kind === 'boogie' \|\| slot\.kind === 'surfboard'/); assert.match(f, /D\.stood = \{ \.\.\.keloLongStood\(held, keloLongShape\(held\), false, D\.qEnd\), x: 0, z: 0 \}/);
 });
+
+it('the board goes nose first: what he lies down on leads with the end that was ahead of him, not with its fins', () => {
+  const s = read('js/lacoast.js'), f = s.slice(s.indexOf('function laBoardAfloat()'), s.indexOf('function laBoardBeside(')), line = /const ends = [^\n]+/.exec(f)[0];
+  const at = (yaw, flip) => { const him = new THREE.Group(), b = new THREE.Group(); him.position.set(5, 0, 3); him.rotation.y = yaw; him.updateMatrixWorld(true); him.add(b); b.rotation.y = flip; b.updateMatrixWorld(true);
+    const r = new Function('S', 'b', 'keloGroup', line + 'return { nose, tail };')({ len: 4, pt: d => new THREE.Vector3(0.6, 0, d - 2) }, b, him); return him.worldToLocal(r.nose.clone()).z - him.worldToLocal(r.tail.clone()).z; };
+  for (const yaw of [0, 1.5, -2.6]) for (const flip of [0, Math.PI]) assert.ok(at(yaw, flip) > 3.9, `${yaw} ${flip}: ${at(yaw, flip)}`);
+});
+
+it('a thick forearm keeps its room beside the board until it stands before him, and wings fold while it is under his arm', () => {
+  const s = read('js/longtools.js'), f = new Function('smoothstep', /const keloLongCuffed = [^\n]+/.exec(s)[0] + 'return keloLongCuffed;')(x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); });
+  assert.equal(f(true, {}), 1); assert.equal(f(false, { was: 'arm', fade: 0.6 }), 1); assert.equal(f(false, { was: 'arm', fade: 1 }), 0); assert.equal(f(false, { was: 'lie', fade: 0.2 }), 0);
+  const k = read('js/skins.js'), full = o => new Function('carriedObject', /function skinArmFull\(\) [^\n]+/.exec(k)[0] + 'return skinArmFull();')(o);
+  assert.equal(full(null), false); assert.equal(full({ userData: {} }), false); assert.equal(full({ userData: { underArm: true } }), true); assert.match(k, /near\('tight', [^;]*skinArmFull\(\)/);
+});

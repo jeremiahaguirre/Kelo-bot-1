@@ -6,7 +6,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
   const R = await page.evaluate(async views => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    for (let i = 0; i < 900 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
     await wait(3000); laSurfDay = () => 2.7;
     const W = laWorld, S = W.surf, gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, a = new Uint8Array(w * h * 4), b = new Uint8Array(w * h * 4), look = laSurfSeen, cam = camera, out = [];
     let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, full = () => { const G = S.plain.userData; S.plain.groups.length = 0; if (G.use) S.plain.groups.push({ start: G.at - G.use, count: G.use, materialIndex: 0 }); for (const B of G.bands) S.plain.groups.push({ start: B.at, count: (B.c1 - B.c0) * (G.R - 1) * 6, materialIndex: 0 }); };

@@ -30,14 +30,29 @@ const KELO_DOORS = {
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
 };
 KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
+// (little room beside it, the Workshop's roller curtain, a fuel pump: a door 0.85 rad open, and he nearer to it all the way, keloDoorRoom)
+KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.60], [0.85, 0.02, -1.87]], via: [-0.02, -1.86], at: [0.12, -1.32] };
 const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6 };
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 const _kdA = new THREE.Vector3(), _kdB = new THREE.Vector3(), _kdC = new THREE.Vector3(), _kdS = new THREE.Vector3(), _kdH = new THREE.Vector3();
+// Whether there is room to open it all the way and go round it, where the vehicle stands: asked once a place
+function keloDoorRoom(m, K) {
+      const P = m.position, y = m.rotation.y, R = m.userData.doorRoom; if (keloDoor && keloDoor.m === m) return keloDoor.K; if (R && ((state.riding && vehicleMeshes[state.riding] === m) || (Math.abs(R.x - P.x) + Math.abs(R.z - P.z) < 0.05 && Math.abs(R.y - y) < 0.02))) return R.full ? K : K.tight;
+      const D = m.userData.door, U = keloDoorU(D), v = new THREE.Vector3(), box = new THREE.Box3(), way = K.way, spots = [way[way.length - 1].slice(1), way[way.length - 2].slice(1), K.via]; let full = true;
+      const at = ([x, z]) => D.parent.localToWorld(v.set(D.position.x + (x - K.hinge[0]) * U, D.position.y, D.position.z + (z - K.hinge[1]) * U));
+      m.updateWorldMatrix(true, false); D.parent.updateWorldMatrix(true, false); for (const s of spots) {
+        at(s); if (typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' && worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && Math.abs((o.x || 0) - v.x) < 60 && Math.abs((o.z || 0) - v.z) < 60 && obstacleProbe(o, v.x, v.z).d < 0.6)) full = false;
+        if (full && typeof WS_DOOR_LIST !== 'undefined') for (const d of WS_DOOR_LIST) if (d.kind === 'roll' && d.part && d.part.parent) { box.setFromObject(d.part); if (v.x > box.min.x - 0.6 && v.x < box.max.x + 0.6 && v.z > box.min.z - 0.6 && v.z < box.max.z + 0.6) full = false; }   // (shut or open: it comes down behind him)
+        if (!full) break;
+      }
+      m.userData.doorRoom = { x: P.x, z: P.z, y, full }; return full ? K : K.tight;
+    }
 function keloDoorOf(m) {
       const D = m && m.userData && m.userData.door, C = D && typeof keloCabOf === 'function' ? keloCabOf(m) : null; if (!C || !D.parent) return null;
       const K = KELO_DOORS[String(C.model.userData.cabDrawn || C.model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')] || null;
       // (on a trailer's deck there is no ground beside its door to work it from: he went 12.5 cm through it, half open. There it turns as before)
+      if (K && K.tight && typeof state !== 'undefined' && typeof vehicleMeshes !== 'undefined') return keloDoorRoom(m, K);
       return K && K.back && typeof getIslandGroundHeight === 'function' && m.position.y - getIslandGroundHeight(m.position.x, m.position.z) > KELO_DOOR.deck ? null : K;
     }
 const keloDoorWay = m => (m.userData.doorHinge === 'front' ? -1 : 1);

@@ -832,7 +832,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const reach = (g, side) => Math.hypot(g[0] - sh[0], g[1] - sh[1], g[2] - sh[2] - side * 0.19);
     const B = at('mark_blast_grip'), V = at('mark_vent_grip');
     assert.ok(reach(B, Math.sign(B[2])) < 0.75, `blast valve grip ${reach(B, Math.sign(B[2])).toFixed(2)} m from the shoulder`);
-    assert.ok(B[1] - S[1] > 1.8, 'the blast valve is overhead');
+    assert.ok(B[1] - S[1] > 0.95 && B[1] - S[1] < 1.3, `the blast valve's long pull ends where his hand is (his shoulders are 1.0 m over the floor): ${B[1] - S[1]}`);
     assert.ok(reach(V, Math.sign(V[2])) < 0.75 && V[1] - S[1] > 1.0 && V[1] - S[1] < 1.6, 'vent line grip at chest height, in reach');
     [B, V].forEach(g => assert.ok(Math.abs(g[0]) < 0.685 && Math.abs(g[2]) < 0.485, 'inside the basket'));
     // climbing in: from the toe hole, the rope handle on the rim within the arm's reach (shoulder 1.45 m over the step,

@@ -233,6 +233,9 @@ lathe(n, pbk, [(0, 0), (.24, 0), (.27, .1), (.265, .1), (.235, .008), (0, .008)]
 for k in range(2): [beam(n, rd, (14.4 + sx * .13, Y(0), -3.75 + k * .0 + sz * .11 - .0), (14.4 + sx * .03, Y(.3), -3.75 + sz * .03), .03, .008) for sx in (-1, 1) for sz in (-1, 1)] if k == 0 else [pipe(n, st, [(14.4, Y(.26), -3.75), (14.4, Y(.42), -3.75)], .02, 8), box(n, st, (.1, .02, .05), (14.4, Y(.43), -3.75))]
 n = 'fit__waste'; lathe(n, rd, [(0, 0), (.2, 0), (.21, .5), (.215, .52), (.2, .5), (.19, .02), (0, .02)], (1.95, Y(0), -7.6), 18); lathe(n, rd, [(.215, .52), (.1, .6), (0, .62)], (1.95, Y(0), -7.6), 18)
 # the blade in his hand at the grinder, and the grease gun
+# the gate's strap hinge (js/farmweld.js): 0 at the middle of its seam, on the table; its barrel at -x with the pin's ends, the leaf at +x, the seam along z
+n = 'tool__hinge'; box(n, st, (.165, .008, .12), (.1, .004, 0)); [lathe(n, iron, [(0, 0), (.017, 0), (.017, .056), (.009, .056), (.009, 0)], (0, .017, z0), 14, 'z') for z0 in (-.06, .004)]; lathe(n, zn, [(0, 0), (.0085, 0), (.0085, .14), (0, .14)], (0, .017, -.07), 10, 'z'); [lathe(n, iron, [(0, 0), (.0065, 0), (.0065, .0006), (0, .0006)], (x, .008, z), 10, mtx=rotm((-math.pi / 2, 0, 0))) for x in (.09, .15) for z in (-.036, .036)]
+box('tool__hingecrack', pbk, (.0035, .0012, .118), (.0185, .0083, 0), (0, .02, 0))
 n = 'tool__blade'; box(n, st, (.46, .006, .065), (0, 0, 0)); [box(n, zn, (.13, .003, .012), (s * .165, 0, -.036), (.35, 0, 0)) for s in (-1, 1)]; lathe(n, iron, [(0, -.004), (.013, -.004), (.013, .004), (0, .004)], (0, 0, 0), 12)
 greasegun('tool__greasegun', (0, 0, 0))
 for s in ('fit__plugs',): outlet(s, 5.0, 1.15 - .0, -7.86, 'b'); outlet(s, 10.2, 1.2, -7.86, 'b'); outlet(s, 14.88, 1.2, -6.6, 'e')

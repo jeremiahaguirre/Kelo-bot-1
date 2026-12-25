@@ -307,6 +307,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-25 02:15 UTC LIVE UPDATE 3 PLAYED in winter, summer and with a finished farm: no page errors, no jumps on foot; five old faults found (BUG-562 to 566), four cured on fix/play-finds for update 4. The join goes on as trial/update4b; a paver haul with LA is still lost there.
 - 2026-12-25 01:27 UTC UPDATE 4 is being joined on trial/update4; six machines, what each does and what is open: .claude/tasks.md "UPDATE 4". Going live needs Jeremiah's own yes.
 - 2026-12-25 01:13 UTC MERGED, update 3 (Jeremiah's own yes): trial/eightysixth 2691ac037834f5b1f7faaba90856eb60d21a515f, npm test 4919 of 4919. Next: update 4, .claude/tasks.md "UPDATE 4", needs his own yes; a whole play-through and a fresh Windows build of update 3.
 - 2026-12-24 trial/eightysixth (Update 3 #8), NOT live, game code b25591f: BUG-546 cured, the dump truck, the pickup and the grain truck no longer circle past the grid's west edge on their way to the quarry with LA unlocked (js/driving.js drvRingIn); every other trip played is as before. Nearest tests, build:web, smoke and an old save are good; the full tests are the coordinator's, the frame times are being measured. .claude/handoffs/trial-eightysixth.md, "Update 3 #8".

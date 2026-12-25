@@ -678,6 +678,8 @@ function finishKeloPose(t) {
       // a big head keeps out of the machine he stands at (js/skins.js)
       if (typeof skinLook === 'function') skinLook(dt);
       if (typeof keloClipEndFrame === 'function') keloClipEndFrame();
+      // His surfboard's leash, from where the board and his ankle are now (js/lasurfmark.js)
+      if (typeof laSurfLeashFrame === 'function') laSurfLeashFrame();
     }
 
 // Whatever he carries sits in his hands: held between them while carrying, and gripped like a tool while digging

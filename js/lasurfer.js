@@ -291,8 +291,8 @@ function laSurferOn(board, s, d, yaw) {
       S.top = board ? board.userData.top - board.userData.y : 0.05;
       S.shape = board ? laSurferShape() : null; S.hull = board ? laSurferHull() : null; if (S.away) S.away.set(0, 0, 0);
       laSurfNow.keen = Boolean(board);   // (js/lasurf.js laSurfHeight)
-      laSurfMarkOn(); if (board) laSurfLeashOn();
-      laSurfStep(S.last, laSurfNow.k); laSurferBoard(0, true);
+      laSurfMarkOn();
+      laSurfStep(S.last, laSurfNow.k); laSurferBoard(0, true); if (board) laSurfLeashOn(board.userData.board, true);   // (round his ankle since the sand, js/lacoast.js laStrapLeash)
       const p = laSurfPoseOf({}), inv = S.Q.clone().invert(), at = keloGroup.position.clone().sub(S.P).applyQuaternion(inv), e = new THREE.Euler().setFromQuaternion(inv.multiply(keloGroup.quaternion), 'YXZ');
       p.x = at.x; p.y = at.y; p.z = at.z; p.yaw = e.y; p.pitch = e.x; p.roll = e.z;
       KELO_JOINTS.forEach(([n, get]) => { const r = get().rotation; p[n + 'X'] = r.x; p[n + 'Y'] = r.y; p[n + 'Z'] = r.z; });
@@ -300,7 +300,7 @@ function laSurferOn(board, s, d, yaw) {
       S.pose = p; laSurferEaseFrom();
     }
 function laSurferOff() { const S = laSurfer, f = S.fail; S.on = laSurfNow.keen = false; if (f) f(new Error('aborted'));   // (what waits for a step of his ends with it, and cleans up after itself)
-      S.step = S.done = S.fail = S.keys = S.ride = S.off = null; S.board = null; laSurfLeashOff(); keloGroup.rotation.order = 'YXZ'; }
+      S.step = S.done = S.fail = S.keys = S.ride = S.off = null; S.board = null; keloGroup.rotation.order = 'YXZ'; }
 
 // --- What he does to the water (js/lasurfmark.js) ----------------------------------------------------------------------
 const _lsrF = {}, _lsrB2 = { s: 0, d: 0, ds: 0, dd: 1, v: 0, up: false, turn: 0, press: 1 };
@@ -309,11 +309,6 @@ function laSurferMarks(dt) {
       B.s = S.s; B.d = S.d; B.ds = D.s; B.dd = D.d; B.v = S.v; B.up = up; B.turn = turn;
       B.press = S.swim ? 0.5 : S.off ? 0.25 : S.mode === 'sit' ? 0.8 : 1;
       laSurfMarkStep(dt, B);
-      const L = laSurfLeash.mesh;
-      if (L) {
-        const a = keloLeftFoot.getWorldPosition(_lsrN), b = _lsrW.set(0.07, 0.05, -1.95).applyQuaternion(S.Q).add(S.P);
-        laSurfLeashDraw(S, a, b, -Math.sin(S.yaw), -Math.cos(S.yaw), Math.max(0, dt));
-      }
       if (dt <= 0) return;
       // spray from (z along the board, x to its left), thrown along the board by f, to its left by l, up by u
       const throwIt = (z, x, f, l, u, size, mist) => { const s = S.s + D.s * z - D.d * x, d = S.d + D.d * z + D.s * x, p = laSurfXZ(s, d, _lsrA), px = p.x, pz = p.z, vs = D.s * f - D.d * l, vd = D.d * f + D.s * l; laSurfFanOne(px, LA_SEA_Y + laSurferH(s, d) + 0.02, pz, vs * P.tx + vd * P.nx, u, vs * P.tz + vd * P.nz, size, mist, Math.random() * dt); };

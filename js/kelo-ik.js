@@ -328,7 +328,7 @@ function keloApplyIK(t, dt, ctx) {
       // glides his whole body (climbing out of a cab, getting up off a seat: js/kelo-clips.js keloClipRoot):
       // feet locked to the ground while the root slides past them re-plant in jumps every few frames
       const clipGlide = typeof keloClip !== 'undefined' && keloClip.root && (keloClip.root.k > 1e-3 || keloClip.root.kt > 1e-3);
-      const lockXZ = footMode && !clipGlide && !onCabStep;
+      const lockXZ = footMode && !clipGlide && !onCabStep && !(typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.steps);   // (steps: an action that sets his feet elsewhere, they go there with it. Locked, the foot jumped 16 cm in a frame each time it had strayed so far)
 
       // A ride (elevator car) carries his planted feet along; a jump to a new place lets go of them
       const root = K.lastRoot || (K.lastRoot = new THREE.Vector3().copy(P));

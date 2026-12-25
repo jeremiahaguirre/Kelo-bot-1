@@ -1449,7 +1449,7 @@ function laBeachSurf(W, fx, z, Wd, D) {
       // the rental boards: three white longboards in a floor rack right of the counter, edge on to him: he holds one so, a palm on either face, and draws it
       // straight out by its rail with no turn between its neighbours (face on they stood 7 cm apart and it had to turn in the rack)
       laBox(inner, 3.2, 0.25, 1.0, M.steel, 8.0, LA_CURB + 0.05 + 0.12, -21.8);
-      [7.0, 8.0, 9.0].forEach(x => slots.push({ kind: 'surfboard', id: 'ps-rental', color: 0xf8fafc, x, y: LA_CURB + 0.05 + 0.25 + 1.37 * U, z: -21.8, ry: LA_RENTAL_RY, rz: Math.PI / 2, rack: 'rental' }));
+      [7.0, 8.0, 9.0].forEach(x => slots.push({ kind: 'surfboard', id: 'ps-rental', color: 0xf8fafc, x, y: LA_CURB + 0.05 + 0.25 + 1.37 * U, z: -21.8, ry: LA_RENTAL_RY, rz: Math.PI / 2, rack: 'rental', leash: true }));
       const stock = laGarmentStock(inner, slots);
       laCounter(inner, 2.5, -20.0, 6.5, 1.06, 0, new THREE.MeshStandardMaterial({ color: 0xc8a27a, roughness: 0.7 }), M.white);
       laBox(inner, Wd - 1.5, 4.5, 0.2, wood, 0, 2.25, -23.0);
@@ -2199,6 +2199,7 @@ async function laWaxBoard() {
           keloRightHand.remove(wax); wax = null;
           keloDoing(null);
           await laWait(1300);
+          if (!laSurferHomeward()) await laStrapLeash(g, true);
         });
       } finally {
         if (reach) clearKeloReach(reach);
@@ -2206,11 +2207,57 @@ async function laWaxBoard() {
         if (wax && wax.parent) wax.parent.remove(wax);
       }
     }
+// The leash off the board's tail and round the ankle of his back foot, or off that and coiled on the tail again (js/lasurfmark.js), while the board lies on the sand
+// (g: its handle). He goes along it to its tail, kneels beside it, and one hand brings the cuff while the cord runs out of its coil; both close it round his leg
+const LA_STRAP = { back: 0.66, side: 0.3 };   // (so far short of the coil's middle he stands; so far from the board's rail)
+async function laStrapLeash(g, on) {
+      const L = laSurfLeash; if (L.board !== g.userData.board || on === L.cuff > 0) return;
+      const yaw = indoorTrip.rotY, home = laHere(), title = state.moodTitle, A = laSurfAnkle(), e = L.rings - 1; laSurfLeashBoard();
+      const t = new THREE.Vector3(0, 0, -1).applyQuaternion(L.Q).setY(0).normalize(), over = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), c = L.P.clone().addScaledVector(t, -LA_LEASH.at - LA_STRAP.back), off = laSurfDeckAt(L.shape, LA_LEASH.at + LA_STRAP.back).w + LA_STRAP.side;
+      const x = c.x - over.x * off - LA_ORIGIN.x, z = c.z - over.z * off - LA_ORIGIN.z, v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion();
+      // (his hand on the cuff's front, on the outer side as it closes; the other one leads its end round. Winding the cord up he goes round and round over the coil with the cuff in his hand)
+      let both = 0; const R = A.r + LA_LEASH.thick + 0.04, near = t.z * over.x - t.x * over.z > 0 ? 1 : -1;
+      const reach = () => {
+        laSurfCuffPlace(L.cuff, v, q); const open = laSurfSmooth(0, 1, L.cuff), one = new THREE.Vector3(0, 0, 0.055 + (R * 1.15 - 0.055) * open).applyQuaternion(q).add(v); let two = null;
+        if (both) two = w.set(-near * R * 1.1, 0.02, 0.1 - 0.12 * Math.max(0, L.cuff - 2)).applyQuaternion(q).add(v);
+        return near > 0 ? { l: two, r: one } : { l: one, r: two };   // (the hand on the board's side)
+      };
+      state.moodTitle = on ? 'Strapping on the leash' : 'Taking off the leash';
+      await laWalkLocal([{ x, z, y: laGroundLocal(x, z) }], 1.4);
+      laFace(Math.atan2(t.x, t.z));
+      await laWait(500);
+      try {
+        keloDoing('strapAnkle'); await laWait(1150);
+        both = on ? 0 : 1; setKeloReach(reach, 60000, { held: true });
+        await laWait(900);
+        if (on) {
+          const out = k => { const n = Math.floor(k * (e + 1)); for (let i = 0; i < n; i++) L.c[i] = 0; };
+          await laTween(1200, k => { L.cuff = Math.max(L.cuff, 2 * k); if (k > 0.4) both = 1; out(Math.min(0.75, 0.35 + k)); });
+          await laTween(700, k => { L.cuff = 2 + k; out(0.75 + 0.25 * k); });
+          await laWait(600);   // (he presses it closed)
+        } else {
+          await laTween(600, k => { L.cuff = 3 - k; });
+          await laTween(900, k => { L.cuff = 2 - 1.3 * k; if (k > 0.5) both = 0; });
+          await laTween(2600, k => {   // (turn upon turn, from the plug on)
+            L.cuff = 0.7 - 0.5 * laSurfSmooth(0.6, 1, k); const n = k * (e + 1.5); L.lay = Math.max(0, Math.min(1, 1 - n / e)); L.layK = laSurfSmooth(0, 0.15, k) * (1 - laSurfSmooth(0.88, 1, k));
+            for (let i = e; i >= 0; i--) { const c = Math.max(0, Math.min(1, (n - (e - i)) / 1.5)); if (c > 0 && L.c[i] === 0 && L.p) for (let h = 0; h < 3; h++) L.s0[i * 3 + h] = L.p[i * 3 + h]; L.c[i] = Math.max(L.c[i], i ? c : 0); }
+          });
+          L.layK = 0;
+          await laTween(600, k => { L.cuff = 0.2 * (1 - k); });
+          L.c[0] = 1; await laWait(250);
+        }
+      } finally { L.layK = 0; clearKeloReach(reach); keloDoing(null); }
+      await laWait(1250);
+      await laWalkLocal([home], 1.4); laFace(yaw); await laWait(500);
+      state.moodTitle = title;
+    }
+// Turned round with it on already: the board down on the sand, and the leash off his ankle
+async function laLeashAway() { if (carriedObject) carriedObject.userData.underArm = false; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); await laBoardOnSand(g => laStrapLeash(g, false)); }
 // Out of the water he lays the board on the sand and shakes himself dry: the drops fly off him
 async function laShakeDry() {
       state.moodTitle = 'Shaking off the water';
       try {
-        await laBoardOnSand(async () => {
+        await laBoardOnSand(async g => {
           laSurfMarkOn();
           keloDoing('shakeDry');
           const t0 = performance.now(), v = new THREE.Vector3();
@@ -2221,6 +2268,7 @@ async function laShakeDry() {
           await laWait(1500);
           keloDoing(null);
           await laWait(300);
+          await laStrapLeash(g, false);
         });
       } finally { keloDoing(null); laSurfMarkOff(); }
     }
@@ -2307,7 +2355,7 @@ async function laRentSurfboard(W) {
         rental = s.stock && s.stock.ready && typeof laGarmentSlotFor === 'function' ? laGarmentSlotFor(s.stock, 'ps-rental', { x: rack.x, z: -21.8 }) : null;
         if (rental) {
           await laSurfRackTake(s, rental, P, () => { carrying = true; });
-        } else if (typeof setCarriedObject === 'function') { setCarriedObject(laSurfboardModel(), 0); carrying = true; }
+        } else if (typeof setCarriedObject === 'function') { setCarriedObject(laSurfboardModel(), 0); carrying = true; laSurfLeashOn(carriedObject); }
         await laWalkLocal([...counterOut, P(0, -7.6), P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);   // (straight before the door before he goes for it: the board's nose is far ahead of him)
         laShowRoomOf(s, false);
         inside = false;
@@ -2370,6 +2418,8 @@ async function laRentSurfboard(W) {
         await tuck(false);
         await laShakeDry();
         }
+        // (called home with it on his ankle already: off it here)
+        if (at > 1 && laSurfLeashWorn()) await laLeashAway();
         // (from wherever he turned round)
         if (at > 1) await tuck(true);
         if (at > 1) await laWalkLocal([

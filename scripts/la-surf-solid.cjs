@@ -62,7 +62,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
   await page.evaluate(async ({ part, waves, tries }) => { const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__done = 0; window.__on = true; const fin = p => p.then(() => { window.__done = 1; }, e => { window.__done = String(e.stack || e); }), z = laSheet(0, 1100).z, edge = laBeachEdge(z);
     const put = (x, y) => { Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y, z: z + LA_ORIGIN.z }); laFace(Math.PI); };
-    const hold = async () => { window.__on = false; await __frames(3); setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); await __frames(150); window.__on = true; };
+    const hold = async () => { window.__on = false; await __frames(3); setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); laSurfLeashOn(carriedObject, /quick|water|wade/.test(part)); await __frames(150); window.__on = true; };
     window.__warp = true;
     if (part === 'all') return void fin((async () => { laJobLeft = () => 0; await laRentSurfboard(laWorld); })());
     // quick: under his arm up and down the sand, then lying, paddling and riding one wave, begun out at the line-up (a skin a minute)

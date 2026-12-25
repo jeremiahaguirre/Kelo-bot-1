@@ -211,17 +211,23 @@ function laGarmentStock(inner, slots) {
           stock.group.add(im);
           return im;
         });
+        // (a rental board has its leash coiled on its tail, js/lasurfmark.js)
+        if (root && mine.some(s => s.leash) && typeof laSurfCoilGeo === 'function') {
+          const b = new THREE.Group(); b.userData = { itemName: 'A surfboard', longKind: 'bar' }; parts.forEach(p => b.add(new THREE.Mesh(p.geo, p.mat)));
+          const geo = laSurfCoilGeo(b), mat = laSurfLeashMat(); if (inner.userData.frRoom) laFrRoomLit(mat, inner.userData.frRoom);
+          if (geo) { const im = new THREE.InstancedMesh(geo, mat, mine.length); im.name = 'la-surf-leash-coils'; im.castShadow = false; im.receiveShadow = true; im.userData = { laKeep: true, only: 'leash' }; im.layers.enable(LA_LAYER); stock.group.add(im); stock.meshes[kind].push(im); }
+        }
         mine.forEach((s, k) => { s.k = k; laGarmentSlotShow(stock, s, true); });
       }))).then(() => { stock.ready = true; return stock; });
       return stock;
     }
-const laGarmentE = new THREE.Euler(), laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
+const _laGarmentNone = new THREE.Matrix4().makeScale(0, 0, 0), laGarmentE = new THREE.Euler(), laGarmentM4 = new THREE.Matrix4(), laGarmentQ = new THREE.Quaternion(), laGarmentV = new THREE.Vector3(), laGarmentS = new THREE.Vector3();
 function laGarmentSlotShow(stock, s, on) {
       const list = stock.meshes[s.kind]; if (!list) return;
       if (s.m) laGarmentM4.fromArray(s.m);
       else laGarmentM4.compose(laGarmentV.set(s.x, s.y, s.z), laGarmentQ.setFromEuler(laGarmentE.set(0, s.ry || 0, s.rz || 0, 'YXZ')), laGarmentS.set(1, 1, 1));
       if (!on) laGarmentM4.makeScale(0, 0, 0);
-      list.forEach(im => { im.setMatrixAt(s.k, laGarmentM4); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
+      list.forEach(im => { im.setMatrixAt(s.k, im.userData.only && !s[im.userData.only] ? _laGarmentNone : laGarmentM4); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; });
       s.taken = !on;
     }
 // Take a slot's thing off its display into his hands: hidden there, a real copy lifted from exactly where it was
@@ -234,7 +240,7 @@ async function laStockTake(st, slot) {
       const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
       // (a surfboard stands edge on to him, half a metre wide: no nearer than its rail lets him, and he takes it straight up as it stands)
       const wide = slot.kind === 'surfboard'; if (wide) obj.userData.roomAbove = true;
-      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); if (slot.leash) laSurfLeashOn(obj); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
       await laStepBack(p0);
       return obj;
     }

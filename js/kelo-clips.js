@@ -61,6 +61,8 @@ const KP = (() => {
     // down on his left knee, right foot planted in front (hips 0.5 above the ground)
     kneelOver: { lLegX: 0.12, lKneeX: 1.45, lFootX: 1.2, rLegX: -1.551, rLegY: -0.148, rLegZ: 1.701, rKneeX: 1.62, lift: 0.5 - KELO_LEG_Y, bodyX: 1.0, headX: 0.05, lArmX: -1.2, rArmX: -1.2, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.5, rElbowX: -0.5 },
     kneel: { lLegX: 0.12, lKneeX: 1.62, lFootX: 1.2, rLegX: -1.72, rKneeX: 1.62, rLegZ: 0.08, lift: 0.5 - KELO_LEG_Y },
+    // down on his other knee, the foot of the leash (js/lacoast.js laStrapLeash) planted in front, his chest down over it
+    strapAnkle: { rLegX: 0.12, rKneeX: 1.62, rFootX: 1.2, lLegX: -1.72, lKneeX: 1.62, lLegZ: -0.08, lift: 0.5 - KELO_LEG_Y, bodyX: 0.95, headX: 0.15, lArmX: -1.2, rArmX: -1.2, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.5, rElbowX: -0.5 },
     // a working stance: left foot forward, knees soft
     stance: { lLegX: -0.2, lKneeX: 0.22, rLegX: 0.18, rKneeX: 0.12 },
     // lying flat on his back (the bed tips his whole body over)
@@ -459,6 +461,10 @@ const KELO_CLIP_DEFS = {
     [0, KP.kneelOver],
     [0.6, { lift: -0.2, bodyX: 0.35, headX: 0.1, lLegX: 0.35, lKneeX: 0.75, lFootX: 0.4, rLegX: -1.028, rLegY: 0.577, rLegZ: 0.735, rKneeX: 1.25, rFootX: -0.35 }, 's'], [1.15, {}, 's']] },
   kneelOver: { k: [[0, KP.kneelOver], [1.1, { bodyX: 1.02, headX: 0.02, headY: 0.12 }, 's'], [2.2, {}, 's']], base: 'first' },
+  // Down to his own ankle, a strap round it or off it; his hands reach for it (setKeloReach)
+  strapAnkleDown: { k: [[0, {}], [0.4, keloClipSquat(0.2, { bodyX: 0.3, headX: 0.25 }), 's'], [1.1, KP.strapAnkle, 'b']] },
+  strapAnkleUp: { k: [[0, KP.strapAnkle], [0.6, keloClipSquat(0.22, { bodyX: 0.4, headX: 0.1 }), 's'], [1.15, {}, 's']] },
+  strapAnkle: { k: [[0, KP.strapAnkle], [1.2, { headX: 0.12, headY: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
   // Out of the water: he shakes it off, his chest one way and his head after it, his arms out loose; then he looks himself over
   shakeDry: { k: [
     [0, { lift: -0.05, bodyX: 0.32, headX: 0.12, lLegX: -0.2, rLegX: -0.2, lLegZ: -0.12, rLegZ: 0.12, lKneeX: 0.4, rKneeX: 0.4, lFootX: -0.2, rFootX: -0.2, lArmZ: -0.7, rArmZ: 0.7, lElbowX: -0.6, rElbowX: -0.6 }],
@@ -734,6 +740,7 @@ const KELO_ACTS = {
   celebrate: { loop: ['celebrate'] },
   strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
   kneelOver: { in: 'kneelOverDown', loop: ['kneelOver'], out: 'kneelOverUp', hold: 1 },
+  strapAnkle: { in: 'strapAnkleDown', loop: ['strapAnkle'], out: 'strapAnkleUp', hold: 1, steps: 1 },
   shakeDry: { loop: ['shakeDry'], bi: 0.35 },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },

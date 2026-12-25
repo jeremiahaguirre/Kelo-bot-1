@@ -1,6 +1,6 @@
 // A whole surf in LA looked at (js/lacoast.js laRentSurfboard): at each moment the player's own view and close ones from fixed sides of him, side by side, a folder a stage.
 //   npm run build:site && node scripts/la-surf-look.cjs <siteDir> <outDir>     then: ffmpeg -pattern_type glob -i '<outDir>/<stage>/*.jpg' -vf tile=2x6 sheet.jpg
-// PART=all|shop|sand|water|dry  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|..'   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
+// PART=all|shop|sand|water|dry|leash  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|..'   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
 // SIZE=480x360  LEVEL=fast  HOUR=11  SKIN=<id>  SKILL=5  SEED=5  MAX=<real seconds>
 // CLIP='<words>@<from>-<to>|..' or CLIP=1: only the player's view, every frame (30 a second) of those stages between those of their seconds, numbered in <outDir>/clip, the stage and second of each in clip.json; SKIP='<words>' leaves stages out
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs'), E = process.env;
@@ -38,7 +38,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
     const env = updateEnvironment; updateEnvironment = function () { const was = window.__nodraw; window.__nodraw = false; try { return env.apply(this, arguments); } finally { window.__nodraw = was; } };
     window.__nodraw = false; for (let i = 0; i < 20; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); } window.__nodraw = true;
     const z = laSheet(0, 1100).z, edge = laBeachEdge(z), put = (x, y) => { Object.assign(indoorTrip.pos, { x: x + LA_ORIGIN.x, y, z: z + LA_ORIGIN.z }); laFace(Math.PI); };
-    const hold = async () => { setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); await __frames(60); }, tuck = async on => { carriedObject.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); };
+    const hold = async () => { setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); laSurfLeashOn(carriedObject, o.part === 'dry' || o.part === 'water'); await __frames(60); }, tuck = async on => { carriedObject.userData.underArm = on; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); };
     window.__done = 0; const fin = p => p.then(() => { window.__done = 1; }, e => { window.__done = String(e.stack || e); });
     // (the hut: from its door to the board out on the promenade, then back to the counter with it)
     if (o.part === 'shop') { const s = laWorld.shops.pacificSurf, d = laShopToLocal(s, s.door.x, s.door.z + 2.6); Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, y: LA_CURB, z: d.z + LA_ORIGIN.z }); laGoTo = async () => true; keloEveryFrame(() => { if (walletBalance() < 100 && !laLifeNow.errand) laLifeNow.errand = { id: 'station', resolve() {} }; }); return void fin(laRentSurfboard(laWorld)); }
@@ -47,6 +47,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
     put(edge + 24, laGroundLocal(edge + 24, z)); await hold();
     fin((async () => {
       state.moodTitle = 'Standing on the sand'; await laWait(4000);   // (the view comes round behind him)
+      if (o.part === 'leash') { await laBoardOnSand(async g => { await laStrapLeash(g, true); state.moodTitle = 'Strapped on'; await laWait(400); await laStrapLeash(g, false); state.moodTitle = 'Off again'; }); return; }   // (only the leash, on and off)
       if (o.part === 'sand') { state.moodTitle = 'Down the sand'; await tuck(true); await laWalkLocal([...laSandWay(edge + 24, edge + 12, z), { x: edge + 12, z, y: laGroundLocal(edge + 12, z) }]); await tuck(false); await laWaxBoard(); state.moodTitle = 'Into the water'; await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }, { x: edge - 3.3, z, y: laGroundLocal(edge - 3.3, z) }]); }
       else await laShakeDry();
     })());

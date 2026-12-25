@@ -70,7 +70,7 @@ describe('LA surfer', () => {
   });
 
   it('the leash is a soft cord: it keeps its length, lies on the water behind him, never stands out of it nor goes through the board', () => {
-    const r = JSON.parse(run(`(() => { const S = laSurfer, L = laSurfLeash, out = [];
+    const r = JSON.parse(run(`(() => { const S = laSurfer, L = laSurfLeash, out = []; laGroundLocal = () => LA_SEA_Y - 9;   /* (the water is deep there) */
       const F = { len: 3.9, n: 24, w: [], y: [], thick: 0.1 }; for (let i = 0; i <= 24; i++) { F.w.push(0.4 * Math.sqrt(Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, i / 24))))); F.y.push(0.1 * Math.pow(i / 12 - 1, 2)); }
       Object.assign(S, { Q: new THREE.Quaternion(), P: new THREE.Vector3(), shape: F }); laSurfNow.k = 0; L.p = null; L.mesh = null;
       for (const v of [0, 1.9, 8]) { let z = 0, high = -9, stretch = 0, inside = 0, far = 0, ms = 0; L.p = null;

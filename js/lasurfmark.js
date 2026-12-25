@@ -292,58 +292,231 @@ function laSurfFanDraw(S, level) {
       if (F.dirty) { F.a.needsUpdate = F.b.needsUpdate = F.c.needsUpdate = true; F.dirty = false; }
     }
 
+// (scratch)
+const _lshP = new THREE.Vector3(), _lshT = new THREE.Vector3(), _lshU = new THREE.Vector3(), _lshV = new THREE.Vector3(), _lshQ = new THREE.Quaternion(), _lshS = { s: 0, d: 0 };
 // --- The leash: from the plug before the board's tail to the ankle of his back foot --------------------------------------------
-// A soft cord: a row of points, each falling, lying on the water (which holds it back: it trails) or on the board, every one as far from the next as
-// the cord is long between them. Its own even steps, whatever the frame; some hundredths of a millisecond a frame
-const laSurfLeash = { mesh: null, rings: 22, round: 5, long: 4.4, r: 0.011, step: 1 / 60, left: 0, p: null, o: null, at: null, h: [0, 0, 0, 0] };
-function laSurfLeashOn() {
-      const L = laSurfLeash;
-      if (L.mesh) return L.mesh;
-      const rows = L.rings * 2 - 1, n = rows * L.round, idx = [], g = new THREE.BufferGeometry();
+// A soft cord: a row of points, each falling, lying on the water (which holds it back: it trails), on the sand or on the board, every one as far from the next as
+// the cord is long between them. Its own even steps, whatever the frame; some hundredths of a millisecond a frame.
+// Off his ankle it lies coiled on the board's tail, its cuff closed round the coil (rental boards have it so in their rack): the same cord, its points held in the coil
+// (c: 1 in it, 0 free; g: how far it is still drawn there). cuff: 0 round the coil, 2 open at his ankle, 3 closed round it (js/lacoast.js laStrapLeash)
+const laSurfLeash = { mesh: null, strap: null, board: null, rings: 22, sub: 3, round: 5, long: 4.4, r: 0.011, step: 1 / 60, left: 0, last: 0, p: null, o: null, at: null, h: [0, 0, 0, 0], y: [0, 0, 0, 0], c: null, g: null, cuff: 0, drawn: -1, P: null, Q: null, F: null };
+const LA_LEASH = { plug: [0.07, 0.05, -1.95], at: -1.6, wide: 0.17, half: 0.27, gap: 0.026, band: 0.08, thick: 0.013, cuffN: 30 };   // (u, in the board's own space, z to its nose: the plug; the coil's middle, half its width and length, from turn to turn; how broad and thick the cuff is)
+const laSurfLeashRows = () => (laSurfLeash.rings - 1) * laSurfLeash.sub + 1;
+// The board's own space, as js/lasurfer.js has it: its deck's middle, y up, z to its nose, from its model's. Its fins tell the tail and which side is down
+function laSurfBoardFrame(b) {
+      const S = keloLongShape(b); if (!S) return null;
+      const sc = b.scale.x, box = new THREE.Box3(), c = new THREE.Vector3(), m = new THREE.Matrix4(), inv = b.matrixWorld.clone().invert(); let fin = null, n = 0;
+      b.updateMatrixWorld(true); inv.copy(b.matrixWorld).invert();
+      b.traverse(o => { if (!o.isMesh || !o.material || o.material.name !== 'fin') return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)).getCenter(c); fin = (fin || new THREE.Vector3()).add(c); n++; });
+      if (fin) fin.divideScalar(n);
+      let tail = S.pt(0), nose = S.pt(S.len); const flip = Boolean(fin && fin.distanceTo(nose) < fin.distanceTo(tail)); if (flip) [tail, nose] = [nose, tail];
+      const mid = S.pt(S.len / 2), Z = nose.clone().sub(tail).normalize(), Y = new THREE.Vector3(0, 0, 1).applyQuaternion(S.toFrame.clone().invert()), bow = S.bowAt(S.len / 2), down = fin && fin.clone().sub(mid).dot(Y) > bow ? -1 : 1;
+      mid.addScaledVector(Y, bow + down * S.thick / 2); Y.multiplyScalar(down);
+      const len = S.len * sc, N = 24, w = [], y = [];
+      for (let i = 0; i <= N; i++) { const f = Math.min(0.985, Math.max(0.015, i / N)), d = S.len * (flip ? 1 - f : f); w.push(S.wideAt(d) * sc / 2); y.push((S.bowAt(d) - bow) * sc * down); }
+      return { at: mid, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(Y.clone().cross(Z), Y, Z)), shape: { len, n: N, w, y, thick: S.thick * sc } };
+    }
+const laSurfDeckAt = (F, z) => { const t = Math.max(0, Math.min(F.n - 1e-6, (z / F.len + 0.5) * F.n)), i = Math.floor(t), k = t - i; return { y: F.y[i] + (F.y[i + 1] - F.y[i]) * k, w: F.w[i] + (F.w[i + 1] - F.w[i]) * k }; };
+// The coil on the deck, in the board's space: the cord's middle line, laSurfLeashRows() points from its ankle's end (the innermost turn) to the plug
+function laSurfCoil(F) {
+      const C = LA_LEASH, r = laSurfLeash.r, W = Math.min(C.wide, laSurfDeckAt(F, C.at).w - 0.05), way = [], deck = z => laSurfDeckAt(F, z).y + r + 0.014 * Math.exp(-(((z - C.at) / 0.08) ** 2));   // (over the cuff's under side)
+      way.push([C.plug[0], C.plug[1], C.plug[2]]); let sum = 0;
+      for (let a = 0; a < 80; a += 0.05) {
+        const t = a / 6.2832, x = Math.max(0.03, W - C.gap * t), h = Math.max(0.06, C.half - C.gap * t), z = C.at - Math.cos(a) * h;
+        const q = [Math.sin(a) * x, deck(z), z], l = way[way.length - 1]; if (a < 0.3) q[1] += (C.plug[1] - q[1]) * (1 - a / 0.3) * 0.5;
+        sum += Math.hypot(q[0] - l[0], q[1] - l[1], q[2] - l[2]); way.push(q); if (sum > laSurfLeash.long) break;
+      }
+      const rows = laSurfLeashRows(), out = new Float32Array(rows * 3); let i = 0, at = 0;
+      for (let k = 0; k < rows; k++) {
+        const want = Math.min(sum, laSurfLeash.long) * k / (rows - 1);
+        for (;;) { const a = way[i], b = way[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (at + d >= want || i + 2 >= way.length) { const f = d ? Math.min(1, (want - at) / d) : 0; for (let c = 0; c < 3; c++) out[(rows - 1 - k) * 3 + c] = a[c] + (b[c] - a[c]) * f; break; } at += d; i++; }
+      }
+      return out;
+    }
+function laSurfTubeGeo() {
+      const L = laSurfLeash, rows = laSurfLeashRows(), n = rows * L.round, idx = [], g = new THREE.BufferGeometry();
       for (let i = 0; i < rows - 1; i++) for (let k = 0; k < L.round; k++) { const a = i * L.round + k, b = i * L.round + (k + 1) % L.round; idx.push(a, b, a + L.round, b, b + L.round, a + L.round); }
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
-      const m = L.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.55 }));
-      m.name = 'la-surf-leash'; m.frustumCulled = false; m.raycast = () => {}; m.layers.enable(LA_LAYER); m.userData = { laKeep: true };
-      scene.add(m);
-      return m;
+      return g;
     }
-function laSurfLeashOff() { const L = laSurfLeash; if (L.mesh) { scene.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); L.mesh = null; } L.p = L.o = null; }
+// A tube round a line of rows (x, y, z each)
+function laSurfTube(g, line) {
+      const L = laSurfLeash, rows = laSurfLeashRows(), P = g.attributes.position, N = g.attributes.normal, r = L.r;
+      for (let i = 0; i < rows; i++) {
+        const j = i * 3, a = Math.max(0, i - 1) * 3, b = Math.min(rows - 1, i + 1) * 3;
+        _lshT.set(line[b] - line[a], line[b + 1] - line[a + 1], line[b + 2] - line[a + 2]).normalize();
+        _lshU.set(0, 1, 0).cross(_lshT); if (_lshU.lengthSq() < 1e-6) _lshU.set(1, 0, 0); _lshU.normalize(); _lshV.crossVectors(_lshT, _lshU);
+        for (let k = 0; k < L.round; k++) { const c = LA_LEASH_RIM[k * 2], s = LA_LEASH_RIM[k * 2 + 1], v = i * L.round + k, nx = _lshU.x * c + _lshV.x * s, ny = _lshU.y * c + _lshV.y * s, nz = _lshU.z * c + _lshV.z * s; N.setXYZ(v, nx, ny, nz); P.setXYZ(v, line[j] + nx * r, line[j + 1] + ny * r, line[j + 2] + nz * r); }
+      }
+      P.needsUpdate = N.needsUpdate = true;
+    }
+const LA_LEASH_RIM = Array.from({ length: 10 }, (_, i) => (i & 1 ? Math.sin : Math.cos)((i >> 1) * 6.2832 / 5));
+// The cuff: a soft band, its middle line in the plane x z (y across the band), u 0 to 1 from the end the cord hangs on. Round the coil; open as a U; closed round his
+// ankle, as that is in the skin he wears, its end laid over its beginning
+function laSurfCuffLine(u, k, A, out) {   // (k: 0 to 1 round the coil to open, 2 to 3 open to closed)
+      const C = LA_LEASH, R = A.r, a = (u - 0.5) * 2, W = laSurfLeash.coilW + 0.02, H = 0.018;
+      // (flat round the coil: over it, round its sides, under it to the middle)
+      const all = 4 * W + 4 * H, d = Math.abs(a) * all / 2, s = Math.sign(a) || 1; let x0, z0; if (d < W) { x0 = d; z0 = H; } else if (d < W + 2 * H) { x0 = W; z0 = H - (d - W); } else { x0 = W - (d - W - 2 * H); z0 = -H; } x0 *= s;
+      const U = R * 1.2, e = Math.abs(a) * (Math.PI * R + 0.03), q = U * Math.PI / 2; let x1, z1; if (e < q) { x1 = U * Math.sin(e / U); z1 = U * Math.cos(e / U); } else { x1 = U; z1 = -(e - q); } x1 *= s;
+      const th = a * Math.PI * 1.06, h = laSurfAnkleR(A, th) + C.thick / 2 + 0.004 + (a > 0.9 ? C.thick * Math.min(1, (a - 0.9) / 0.06) : 0), x2 = A.x + Math.sin(th) * h, z2 = A.z + Math.cos(th) * h;
+      const f = laSurfSmooth(0, 1, k), g = laSurfSmooth(2, 3, k);
+      out[0] = (x0 + (x1 - x0) * f) * (1 - g) + x2 * g; out[1] = (z0 + (z1 - z0) * f) * (1 - g) + z2 * g; return out;
+    }
+function laSurfCuffGeo() {
+      const n = LA_LEASH.cuffN, g = new THREE.BufferGeometry(), idx = [];
+      // (four faces, each with corners of its own, and the two ends)
+      for (let f = 0; f < 4; f++) for (let i = 0; i < n - 1; i++) { const a = (f * n + i) * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const e = 8 * n; idx.push(e, e + 1, e + 2, e + 1, e + 3, e + 2, e + 4, e + 6, e + 5, e + 5, e + 6, e + 7);
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((e + 8) * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array((e + 8) * 3), 3)); g.setIndex(idx);
+      return g;
+    }
+function laSurfCuffShape(g, k, A) {
+      const n = LA_LEASH.cuffN, P = g.attributes.position, N = g.attributes.normal, t = LA_LEASH.thick / 2, b = LA_LEASH.band / 2, m = [], q = [0, 0];
+      for (let i = 0; i < n; i++) { laSurfCuffLine(i / (n - 1), k, A, q); m.push([q[0], q[1]]); }
+      const set = (v, x, y, z, nx, ny, nz) => { P.setXYZ(v, x, y, z); N.setXYZ(v, nx, ny, nz); }, e = 8 * n;
+      for (let i = 0; i < n; i++) {
+        const a = m[Math.max(0, i - 1)], c = m[Math.min(n - 1, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, tx = (c[0] - a[0]) / d, tz = (c[1] - a[1]) / d, ox = -tz, oz = tx, [x, z] = m[i];   // (o: outward)
+        const X = x + ox * t, Z = z + oz * t, x0 = x - ox * t, z0 = z - oz * t, v = i * 2;
+        set(v, X, -b, Z, ox, 0, oz); set(v + 1, X, b, Z, ox, 0, oz); set(2 * n + v, X, b, Z, 0, 1, 0); set(2 * n + v + 1, x0, b, z0, 0, 1, 0);
+        set(4 * n + v, x0, b, z0, -ox, 0, -oz); set(4 * n + v + 1, x0, -b, z0, -ox, 0, -oz); set(6 * n + v, x0, -b, z0, 0, -1, 0); set(6 * n + v + 1, X, -b, Z, 0, -1, 0);
+        if (i === 0 || i === n - 1) { const w = i ? e + 4 : e, s = i ? 1 : -1; set(w, X, -b, Z, tx * s, 0, tz * s); set(w + 1, X, b, Z, tx * s, 0, tz * s); set(w + 2, x0, -b, z0, tx * s, 0, tz * s); set(w + 3, x0, b, z0, tx * s, 0, tz * s); }
+      }
+      P.needsUpdate = N.needsUpdate = true;
+    }
+// His ankle in the skin he wears: over his foot, where the leg is slimmest, how far it reaches each way (from its convex outline there), in his shin's space. Once a skin
+const laSurfAnkles = { skin: null, n: 0, A: null };
+function laSurfAnkleR(A, th) { let r = 9; const n = A.h.length; for (let i = 0; i < n; i++) { const c = Math.cos(th - i * 2 * Math.PI / n); if (c > 0.2 && A.h[i] / c < r) r = A.h[i] / c; } return r; }
+function laSurfAnkle() {
+      const H = laSurfAnkles, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : null, n = keloLeftKnee.children.length + keloLeftFoot.children.length;
+      if (H.A && H.skin === skin && H.n === n) return H.A;
+      const N = 24, b = LA_LEASH.band / 2, ys = [], cuts = new Map(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(), m = new THREE.Matrix4(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      for (let i = 0; i < 7; i++) ys.push(-KELO_SHIN + 0.06 + i * 0.035);
+      const planes = []; for (const y of ys) for (const o of [-b, 0, b]) { const q = Math.round((y + o) * 1e4) / 1e4; if (!cuts.has(q)) { cuts.set(q, []); planes.push(q); } }
+      const go = (o, M) => {
+        if (!o.visible || fx.has(o)) return;
+        const G = o.isMesh && !(o.material && o.material.transparent && o.material.opacity < 0.5) && o.geometry.attributes.position;
+        if (G) { const X = o.geometry.index, c = X ? X.count : G.count; for (let i = 0; i + 2 < c; i += 3) { for (let e = 0; e < 3; e++) v[e].fromBufferAttribute(G, X ? X.getX(i + e) : i + e).applyMatrix4(M); const lo = Math.min(v[0].y, v[1].y, v[2].y), hi = Math.max(v[0].y, v[1].y, v[2].y); for (const y of planes) if (lo <= y && hi >= y) for (let e = 0; e < 3; e++) { const a = v[e], d = v[(e + 1) % 3], k = (y - a.y) / (d.y - a.y); if (k >= 0 && k <= 1) cuts.get(y).push(a.x + (d.x - a.x) * k, a.z + (d.z - a.z) * k); } } }
+        for (const c of o.children) { if (c !== keloLeftFoot) c.updateMatrix(); go(c, c === keloLeftFoot ? m.makeTranslation(c.position.x, c.position.y, c.position.z).clone() : M.clone().multiply(c.matrix)); }
+      };
+      go(keloLeftKnee, new THREE.Matrix4());
+      let best = null;
+      for (const y of ys) {
+        const pts = [-b, 0, b].flatMap(o => cuts.get(Math.round((y + o) * 1e4) / 1e4)); if (pts.length < 6) continue;
+        let x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
+        const A = { y, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: 0, h: [] };
+        for (let k = 0; k < N; k++) { const s = Math.sin(k * 2 * Math.PI / N), c = Math.cos(k * 2 * Math.PI / N); let h = 0; for (let i = 0; i < pts.length; i += 2) h = Math.max(h, (pts[i] - A.x) * s + (pts[i + 1] - A.z) * c); A.h.push(h); A.r = Math.max(A.r, h); }
+        if (!best || A.r < best.r - 0.004) best = A;
+      }
+      Object.assign(H, { skin, n, A: best || { y: -KELO_SHIN + 0.12, x: 0, z: 0, r: 0.12, h: Array(N).fill(0.12) } });
+      return H.A;
+    }
+const laSurfLeashMat = () => new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.55, side: THREE.DoubleSide });
+// The coil with its cuff as one thing in the model's own space, for the boards that stand in the rack (js/lahollywood.js laGarmentStock)
+function laSurfCoilGeo(b) {
+      const F = laSurfBoardFrame(b); if (!F) return null;
+      const L = laSurfLeash, g = laSurfTubeGeo(), c = laSurfCuffGeo(), line = laSurfCoil(F.shape), M = new THREE.Matrix4().compose(F.at, F.q, new THREE.Vector3(1, 1, 1));
+      L.coilW = Math.min(LA_LEASH.wide, laSurfDeckAt(F.shape, LA_LEASH.at).w - 0.05); laSurfTube(g, line); laSurfCuffShape(c, 0, laSurfAnkle());
+      const at = laSurfCuffHome(F.shape, new THREE.Vector3(), new THREE.Quaternion()); c.applyMatrix4(new THREE.Matrix4().compose(at.p, at.q, new THREE.Vector3(1, 1, 1)));
+      const out = new THREE.BufferGeometry(), n = g.attributes.position.count, join = k => { const a = new Float32Array((n + c.attributes.position.count) * 3); a.set(g.attributes[k].array); a.set(c.attributes[k].array, n * 3); return new THREE.BufferAttribute(a, 3); };
+      out.setAttribute('position', join('position')); out.setAttribute('normal', join('normal')); out.setIndex([...g.index.array, ...Array.from(c.index.array, i => i + n)]); g.dispose(); c.dispose();
+      return out.applyMatrix4(M);
+    }
+// Where the cuff is while it holds the coil, in the board's space: across the coil's middle, the band's width along the board
+const LA_CUFF_TURN = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)));
+function laSurfCuffHome(F, p, q) { p.set(0, laSurfDeckAt(F, LA_LEASH.at).y + 0.0245, LA_LEASH.at); q.copy(LA_CUFF_TURN); return { p, q }; }
+// On the board b: coiled, or with worn already round his ankle (a proof that begins on the water)
+function laSurfLeashOn(b, worn) {
+      const L = laSurfLeash;
+      if (L.board !== b) {
+        laSurfLeashOff();
+        const F = laSurfBoardFrame(b); if (!F) return null;
+        const make = (g, name) => { const m = new THREE.Mesh(g, laSurfLeashMat()); m.name = name; m.frustumCulled = false; m.raycast = () => {}; m.layers.enable(LA_LAYER); m.userData = { laKeep: true }; scene.add(m); return m; };
+        Object.assign(L, { board: b, F, shape: F.shape, coilW: Math.min(LA_LEASH.wide, laSurfDeckAt(F.shape, LA_LEASH.at).w - 0.05), coil: laSurfCoil(F.shape), line: new Float32Array(laSurfLeashRows() * 3), c: new Float32Array(L.rings).fill(1), g: new Float32Array(L.rings).fill(1), s0: new Float32Array(L.rings * 3), cuff: 0, drawn: -1, still: false, last: performance.now() / 1000, P: L.P || new THREE.Vector3(), Q: L.Q || new THREE.Quaternion(), tip: L.tip || new THREE.Vector3(), from: null });
+        L.mesh = make(laSurfTubeGeo(), 'la-surf-leash'); L.strap = make(laSurfCuffGeo(), 'la-surf-leash-cuff');
+      }
+      if (worn && L.cuff < 3) { L.cuff = 3; L.c.fill(0); L.g.fill(0); L.p = L.o = null; }
+      laSurfLeashFrame();
+      return L.mesh;
+    }
+function laSurfLeashOff() { const L = laSurfLeash; for (const k of ['mesh', 'strap']) if (L[k]) { scene.remove(L[k]); L[k].geometry.dispose(); L[k].material.dispose(); L[k] = null; } L.p = L.o = L.board = null; }
+const laSurfLeashWorn = () => Boolean(laSurfLeash.board) && laSurfLeash.cuff > 0;
+// The board's own place and turn just now
+function laSurfLeashBoard() { const L = laSurfLeash, b = L.board; b.updateWorldMatrix(true, false); b.matrixWorld.decompose(L.P, _lshQ, _lshV); L.P.copy(L.F.at).applyMatrix4(b.matrixWorld); L.Q.copy(_lshQ).multiply(L.F.q); }
+// The cuff's place: round the coil; at his ankle; and between them the way his hand takes it, up off the deck and from before him on to his leg
+const _lshCA = new THREE.Vector3(), _lshCB = new THREE.Vector3(), _lshCC = new THREE.Vector3(), _lshCD = new THREE.Vector3(), _lshCQ = new THREE.Quaternion(), _lshCR = new THREE.Quaternion(), _lshCM = [0, 0];
+function laSurfCuffPlace(k, p, q) {
+      const L = laSurfLeash, A = laSurfAnkle();
+      laSurfCuffHome(L.shape, _lshCA, _lshCQ); _lshCA.applyQuaternion(L.Q).add(L.P); _lshCQ.premultiply(L.Q);
+      if (k <= 0) { p.copy(_lshCA); q.copy(_lshCQ); return; }
+      keloLeftKnee.updateWorldMatrix(true, false); keloLeftKnee.matrixWorld.decompose(_lshCD, _lshCR, _lshCB); _lshCD.set(0, A.y, 0).applyMatrix4(keloLeftKnee.matrixWorld);
+      if (k >= 2) { p.copy(_lshCD); q.copy(_lshCR); return; }
+      const t = laSurfSmooth(0, 2, k), i = 1 - t;
+      _lshCB.set(0, 1, 0).applyQuaternion(L.Q).multiplyScalar(0.3).add(_lshCA); _lshCC.set(0, 0.04, 0.42 + A.r).applyQuaternion(_lshCR).add(_lshCD);
+      p.set(0, 0, 0).addScaledVector(_lshCA, i * i * i).addScaledVector(_lshCB, 3 * i * i * t).addScaledVector(_lshCC, 3 * i * t * t).addScaledVector(_lshCD, t * t * t);
+      q.copy(_lshCQ).slerp(_lshCR, laSurfSmooth(0.05, 0.75, t));
+      if (L.layK > 0) { const r = L.lay * (laSurfLeashRows() - 1), i0 = Math.min(laSurfLeashRows() - 2, Math.floor(r)) * 3; _lshCB.fromArray(L.coil, i0).lerp(_lshCC.fromArray(L.coil, i0 + 3), r - i0 / 3); _lshCB.y += 0.13; p.lerp(_lshCB.applyQuaternion(L.Q).add(L.P), L.layK); }   // (lay: how far along the cord he is winding it up)
+    }
+// At the end of every frame, he and his board in their places (js/animations.js finishKeloPose)
+function laSurfLeashFrame() {
+      const L = laSurfLeash, b = L.board; if (!b) return;
+      let top = b; while (top.parent) top = top.parent; if (top !== scene) { laSurfLeashOff(); return; }   // (the board is gone, its leash with it)
+      const now = performance.now() / 1000, dt = Math.max(0, Math.min(0.1, now - L.last)), e = L.rings - 1; L.last = now;
+      laSurfLeashBoard();
+      const A = laSurfAnkle(); if (L.drawn !== L.cuff || L.ankle !== A) { laSurfCuffShape(L.strap.geometry, L.cuff, A); L.drawn = L.cuff; L.ankle = A; }
+      laSurfCuffPlace(L.cuff, L.strap.position, L.strap.quaternion);
+      let coiled = true; for (let i = 0; i <= e; i++) { if (L.c[i] < 1) coiled = false; L.g[i] = Math.max(0, Math.min(1, L.g[i] + (L.c[i] >= 1 ? dt : -dt) / 0.2)); if (L.g[i] < 1) coiled = false; }
+      if (coiled) { L.p = L.o = null; L.mesh.position.copy(L.P); L.mesh.quaternion.copy(L.Q); if (!L.still) { laSurfTube(L.mesh.geometry, L.coil); L.still = true; } return; }
+      L.still = false; L.mesh.quaternion.identity();
+      // (the cord's end: on the cuff's own end, and as long as that holds the coil at the coil's inner end)
+      laSurfCuffLine(0.03, L.cuff, A, _lshCM); const h = Math.hypot(_lshCM[0], _lshCM[1]) || 1, a = L.tip.set(_lshCM[0] * (1 + 0.012 / h), 0, _lshCM[1] * (1 + 0.012 / h)).applyQuaternion(L.strap.quaternion).add(L.strap.position), k = laSurfSmooth(0, 0.4, L.cuff);
+      if (k < 1) a.lerp(_lshP.fromArray(L.coil, 0).applyQuaternion(L.Q).add(L.P), 1 - k);
+      const plug = _lshCC.fromArray(L.coil, (laSurfLeashRows() - 1) * 3).applyQuaternion(L.Q).add(L.P); _lshCD.set(0, 0, -1).applyQuaternion(L.Q);
+      laSurfLeashDraw(L, a, plug, _lshCD.x, _lshCD.z, dt);
+    }
 // S: him (js/lasurfer.js: the board's place P, its turn Q, its shape); a: his ankle, b: the plug (world); (bx, bz): the way the board's tail points
-const _lshP = new THREE.Vector3(), _lshT = new THREE.Vector3(), _lshU = new THREE.Vector3(), _lshV = new THREE.Vector3(), _lshQ = new THREE.Quaternion(), _lshS = { s: 0, d: 0 };
 function laSurfLeashStep(S, a, b, bx, bz, dt) {
-      const L = laSurfLeash, n = L.rings, seg = L.long / (n - 1), e = n - 1, G = 14, B = S.P;
+      const L = laSurfLeash, n = L.rings, seg = L.long / (n - 1), e = n - 1, G = 14, B = S.P, held = L.fix || (L.fix = new Uint8Array(n));
+      for (let i = 0; i < n; i++) held[i] = i === 0 || i === e || L.c && L.c[i] > 0 ? 1 : 0;
       let p = L.p, o = L.o, first = !p;
-      if (first) { p = L.p = new Float64Array(n * 3); o = L.o = new Float64Array(n * 3); L.at = new THREE.Vector3().copy(B); }
-      if (first || B.distanceToSquared(L.at) > 9) {
+      if (first) {
+        p = L.p = new Float64Array(n * 3); o = L.o = new Float64Array(n * 3); L.at = new THREE.Vector3().copy(B); L.left = 0;
+        // (out of the coil: from where it lies in it)
+        if (L.c && L.c[e] > 0) { for (let i = 0; i < n; i++) laSurfCoilAt(S, i, p); o.set(p); first = false; }
+      }
+      if (first || B.distanceToSquared(L.at) > 9 && !(L.c && L.c[e] > 0)) {
         // laid out behind the board in one bow, and half a second to come to rest
         const far = Math.max(0, L.long - a.distanceTo(b)) / 2, wide = 0.12;
         for (let i = 0; i < n; i++) { const t = i / e, u = Math.sin(t * Math.PI) * far, w = Math.cos(t * Math.PI) * wide; p[i * 3] = o[i * 3] = a.x + (b.x - a.x) * t + bx * u - bz * w; p[i * 3 + 1] = o[i * 3 + 1] = a.y + (b.y - a.y) * t + 0.05; p[i * 3 + 2] = o[i * 3 + 2] = a.z + (b.z - a.z) * t + bz * u + bx * w; }
         L.at.copy(B); L.left = 0; dt = 0.5; first = true;
       }
       // the water under it, asked for at four places along it
-      for (let i = 0; i < 4; i++) { const j = Math.round(e * i / 3) * 3; laSurfSD(p[j] - LA_ORIGIN.x, p[j + 2] - LA_ORIGIN.z, _lshS); L.h[i] = LA_SEA_Y + laSurferH(_lshS.s, _lshS.d); }
+      for (let i = 0; i < 4; i++) { const j = Math.round(e * i / 3) * 3; laSurfSD(p[j] - LA_ORIGIN.x, p[j + 2] - LA_ORIGIN.z, _lshS); L.y[i] = _lshS.d < 14 ? laGroundLocal(p[j] - LA_ORIGIN.x, p[j + 2] - LA_ORIGIN.z) + L.r : -1e9; L.h[i] = L.y[i] > LA_SEA_Y + 0.9 ? -1e9 : LA_SEA_Y + laSurferH(_lshS.s, _lshS.d); }   // (dry sand higher than any wave runs)
       L.left = Math.min(first ? 0.5 : 0.1, L.left + dt);
-      const steps = Math.floor(L.left / L.step + 1e-6); if (!steps) { laSurfLeashEnds(p, a, b, e); return; }
+      const steps = Math.floor(L.left / L.step + 1e-6); if (!steps) { laSurfLeashEnds(p, a, b, e); laSurfLeashHeld(S, p, o); return; }
       L.left -= steps * L.step;
       const vx = (B.x - L.at.x) / steps, vy = (B.y - L.at.y) / steps, vz = (B.z - L.at.z) / steps, ax = p[0], ay = p[1], az = p[2], cx = p[e * 3], cy = p[e * 3 + 1], cz = p[e * 3 + 2], F = S.shape, inv = _lshQ.copy(S.Q).invert();
       L.at.copy(B);
+      laSurfLeashHeld(S, p, o);
       for (let q = 1; q <= steps; q++) {
         const k = q / steps;
         for (let i = 1; i < e; i++) {
+          if (held[i]) continue;
           const j = i * 3, u = i / e * 3, c = Math.min(2, Math.floor(u)), sea = L.h[c] + (L.h[c + 1] - L.h[c]) * (u - c), wet = p[j + 1] < sea + 0.02, x = p[j], y = p[j + 1], z = p[j + 2], keep = wet ? 1 - 0.14 / (1 + 20 * (Math.abs(x - o[j]) + Math.abs(z - o[j + 2]))) : 0.97, keepY = wet ? 0.5 : 0.97;   // (the faster it goes the more it skips over the water)
           p[j] += (x - o[j]) * keep; p[j + 2] += (z - o[j + 2]) * keep;
           p[j + 1] += (y - o[j + 1]) * keepY + (wet ? Math.min(0.1, (sea - y) * 0.25) : -G * L.step * L.step);
           o[j] = x; o[j + 1] = y; o[j + 2] = z;
+          const low = L.y[c] + (L.y[c + 1] - L.y[c]) * (u - c); if (p[j + 1] < low) { p[j + 1] = low; o[j + 1] = low; o[j] += (p[j] - o[j]) * 0.5; o[j + 2] += (p[j + 2] - o[j + 2]) * 0.5; }   // (the sand drags at it)
         }
         p[0] = ax + (a.x - ax) * k; p[1] = ay + (a.y - ay) * k; p[2] = az + (a.z - az) * k; p[e * 3] = cx + (b.x - cx) * k; p[e * 3 + 1] = cy + (b.y - cy) * k; p[e * 3 + 2] = cz + (b.z - cz) * k;
         for (let it = 0; it < 10; it++) for (let m = 0; m < e; m++) {
-          const i = it & 1 ? e - 1 - m : m, j = i * 3, x = p[j + 3] - p[j], y = p[j + 4] - p[j + 1], z = p[j + 5] - p[j + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, w0 = i ? 1 : 0, w1 = i + 1 < e ? 1 : 0, f = (d - seg) / d / (w0 + w1 || 1);
+          const i = it & 1 ? e - 1 - m : m, j = i * 3, x = p[j + 3] - p[j], y = p[j + 4] - p[j + 1], z = p[j + 5] - p[j + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, w0 = held[i] ? 0 : 1, w1 = held[i + 1] ? 0 : 1, f = (d - seg) / d / (w0 + w1 || 1);
           p[j] += x * f * w0; p[j + 1] += y * f * w0; p[j + 2] += z * f * w0; p[j + 3] -= x * f * w1; p[j + 4] -= y * f * w1; p[j + 5] -= z * f * w1;
           // (it bends, it does not fold: no point nearer to the next but one than this)
-          if (i + 2 <= e) { const X = p[j + 6] - p[j], Y = p[j + 7] - p[j + 1], Z = p[j + 8] - p[j + 2], D = Math.sqrt(X * X + Y * Y + Z * Z) || 1e-6; if (D < seg * 1.72) { const h = (D - seg * 1.72) / D * 0.25, v1 = i + 2 < e ? 1 : 0; p[j] += X * h * w0; p[j + 1] += Y * h * w0; p[j + 2] += Z * h * w0; p[j + 6] -= X * h * v1; p[j + 7] -= Y * h * v1; p[j + 8] -= Z * h * v1; } }
+          if (i + 2 <= e) { const X = p[j + 6] - p[j], Y = p[j + 7] - p[j + 1], Z = p[j + 8] - p[j + 2], D = Math.sqrt(X * X + Y * Y + Z * Z) || 1e-6; if (D < seg * 1.72) { const h = (D - seg * 1.72) / D * 0.25, v1 = held[i + 2] ? 0 : 1; p[j] += X * h * w0; p[j + 1] += Y * h * w0; p[j + 2] += Z * h * w0; p[j + 6] -= X * h * v1; p[j + 7] -= Y * h * v1; p[j + 8] -= Z * h * v1; } }
         }
         // never in the board: on its deck, held a little by the wax, or under it
         if (F) for (let i = 1; i < e; i++) {
+          if (held[i]) continue;
           const j = i * 3; _lshP.set(p[j] - B.x + vx * (steps - q), p[j + 1] - B.y + vy * (steps - q), p[j + 2] - B.z + vz * (steps - q)); if (_lshP.lengthSq() > F.len * F.len) continue; _lshP.applyQuaternion(inv);
           const t = _lshP.z / F.len + 0.5; if (t <= 0 || t >= 1) continue;
           const c = Math.min(F.n - 1, Math.floor(t * F.n)), g = t * F.n - c, wide = F.w[c] + (F.w[c + 1] - F.w[c]) * g, deck = F.y[c] + (F.y[c + 1] - F.y[c]) * g, top = deck + L.r, low = deck - F.thick - L.r;
@@ -356,18 +529,22 @@ function laSurfLeashStep(S, a, b, bx, bz, dt) {
       laSurfLeashEnds(p, a, b, e);
     }
 function laSurfLeashEnds(p, a, b, e) { p[0] = a.x; p[1] = a.y; p[2] = a.z; p[e * 3] = b.x; p[e * 3 + 1] = b.y; p[e * 3 + 2] = b.z; }
+// Its point i in the coil, and those that lie there or are being laid there (c between 0 and 1: from s0 to its place)
+function laSurfCoilAt(S, i, out) { const L = laSurfLeash; _lshP.fromArray(L.coil, i * L.sub * 3).applyQuaternion(S.Q).add(S.P); out[i * 3] = _lshP.x; out[i * 3 + 1] = _lshP.y; out[i * 3 + 2] = _lshP.z; }
+function laSurfLeashHeld(S, p, o) {
+      const L = laSurfLeash; if (!L.c) return;
+      for (let i = 1; i < L.rings - 1; i++) { const c = L.c[i], j = i * 3; if (!(c > 0)) continue; laSurfCoilAt(S, i, p); if (c < 1) { const k = laSurfSmooth(0, 1, c); for (let h = 0; h < 3; h++) p[j + h] = L.s0[j + h] + (p[j + h] - L.s0[j + h]) * k; p[j + 1] += 0.1 * Math.sin(Math.PI * k); } for (let h = 0; h < 3; h++) o[j + h] = p[j + h]; }
+    }
 function laSurfLeashDraw(S, a, b, bx, bz, dt) {
-      const L = laSurfLeash, m = L.mesh; if (!m) return;
+      const L = laSurfLeash, m = L.mesh, e = L.rings - 1, sub = L.sub, line = L.line; if (!m) return;
       laSurfLeashStep(S, a, b, bx, bz, dt);
-      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, p = L.p, r = L.r; m.position.copy(S.P);   // (its numbers from the board: LA lies far out, where they would be too coarse for a cord)
-      // (a smooth line through its points: each of them, and one between every two)
-      for (let i = 0; i < L.rings * 2 - 1; i++) {
-        const c = i >> 1, h = i & 1, j = c * 3, j0 = Math.max(0, c - 1) * 3, j1 = Math.min(L.rings - 1, c + 1) * 3, j2 = Math.min(L.rings - 1, c + 2) * 3;
-        if (h) { for (let k = 0; k < 3; k++) _lshP.setComponent(k, (9 * (p[j + k] + p[j1 + k]) - p[j0 + k] - p[j2 + k]) / 16); _lshT.set(p[j1] - p[j], p[j1 + 1] - p[j + 1], p[j1 + 2] - p[j + 2]).normalize(); }
-        else { _lshP.fromArray(p, j); _lshT.set(p[j1] - p[j0], p[j1 + 1] - p[j0 + 1], p[j1 + 2] - p[j0 + 2]).normalize(); }
-        _lshP.sub(S.P);
-        _lshU.set(0, 1, 0).cross(_lshT); if (_lshU.lengthSq() < 1e-6) _lshU.set(1, 0, 0); _lshU.normalize(); _lshV.crossVectors(_lshT, _lshU);
-        for (let k = 0; k < L.round; k++) { const c = Math.cos(k * 6.2832 / L.round), s = Math.sin(k * 6.2832 / L.round), j = i * L.round + k, nx = _lshU.x * c + _lshV.x * s, ny = _lshU.y * c + _lshV.y * s, nz = _lshU.z * c + _lshV.z * s; N.setXYZ(j, nx, ny, nz); P.setXYZ(j, _lshP.x + nx * r, _lshP.y + ny * r, _lshP.z + nz * r); }
+      const p = L.p; m.position.copy(S.P);   // (its numbers from the board: LA lies far out, where they would be too coarse for a cord)
+      // (a smooth line through its points; where it still lies in the coil, the coil's own)
+      for (let i = 0; i <= e; i++) for (let h = 0; h < (i < e ? sub : 1); h++) {
+        const t = h / sub, j0 = Math.max(0, i - 1) * 3, j = i * 3, j1 = Math.min(e, i + 1) * 3, j2 = Math.min(e, i + 2) * 3, r = (i * sub + h) * 3, t2 = t * t, t3 = t2 * t;
+        const k0 = (2 * t2 - t - t3) / 2, k1 = (3 * t3 - 5 * t2 + 2) / 2, k2 = (4 * t2 + t - 3 * t3) / 2, k3 = (t3 - t2) / 2, w = L.g ? h ? Math.min(L.g[i], L.g[Math.min(e, i + 1)]) : L.g[i] : 0;
+        line[r] = p[j0] * k0 + p[j] * k1 + p[j1] * k2 + p[j2] * k3 - S.P.x; line[r + 1] = p[j0 + 1] * k0 + p[j + 1] * k1 + p[j1 + 1] * k2 + p[j2 + 1] * k3 - S.P.y; line[r + 2] = p[j0 + 2] * k0 + p[j + 2] * k1 + p[j1 + 2] * k2 + p[j2 + 2] * k3 - S.P.z;
+        if (w > 0) { _lshP.fromArray(L.coil, r).applyQuaternion(S.Q); line[r] += (_lshP.x - line[r]) * w; line[r + 1] += (_lshP.y - line[r + 1]) * w; line[r + 2] += (_lshP.z - line[r + 2]) * w; }
       }
-      P.needsUpdate = N.needsUpdate = true;
+      laSurfTube(m.geometry, line);
     }

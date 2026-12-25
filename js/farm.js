@@ -1703,7 +1703,7 @@ async function farmRunDryer() {
 
 // --- The look of the fields: soil, crop, weeds ---------------------------------------------------------
 const farmFieldMeshes = {};
-const FARM_SOIL_COLOURS = { sod: 0x6d8a3a, stubble: 0xb59a5e, ploughed: 0x4a3524, harrowed: 0x6b5138, seeded: 0x5f4632 };
+const FARM_SOIL_COLOURS = { sod: 0x6d8a3a, stubble: 0xa89055, ploughed: 0x4a3524, harrowed: 0x6b5138, seeded: 0x5f4632 };
 function farmSoilColourAt(c, f, x, z) {
       const look = farmStripLook(f, x, z);
       c.setHex(FARM_SOIL_COLOURS[look] || FARM_SOIL_COLOURS.sod);
@@ -1752,76 +1752,19 @@ function farmRecolourSoil(f, mesh) {
       for (let i = 0; i < pos.count; i++) { farmSoilColourAt(c, f, pos.getX(i), pos.getZ(i)); col.setXYZ(i, c.r, c.g, c.b); }
       col.needsUpdate = true;
     }
-// The crop clumps: full density near the camera, a few further out (the soil carries the colour)
-const FARM_CROP_NEAR = 40, FARM_CROP_MID = 150;
-function farmCropMeshFor(f) {
-      const M = farmFieldMeshes[f.id];
-      const st = farmCropStage(f);
-      const look = st ? st.look : null;
-      const want = look && look !== 'bare' ? f.crop + ':' + look : null;
-      if (M.cropKey !== want) {
-        if (M.crop) { farmGroup.remove(M.crop); M.crop.dispose && M.crop.dispose(); M.crop = null; }
-        if (want) {
-          const geo = farmClumpGeometry(f.crop, look);
-          const max = M.spots.length;
-          const im = new THREE.InstancedMesh(geo, farmCropMat(), max);
-          im.name = 'farmCrop:' + f.id; im.castShadow = false; im.receiveShadow = true;
-          im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
-          im.count = 0; im.frustumCulled = true;
-          if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(im);
-          farmGroup.add(im);
-          M.crop = im;
-        }
-        M.cropKey = want; M.cropCam = null;
-      }
-      return M.crop;
-    }
-function farmFillCrop(f, force = false) {
-      const M = farmFieldMeshes[f.id], im = farmCropMeshFor(f);
-      if (!im || !camera) return;
-      const cx = camera.position.x, cz = camera.position.z;
-      const key = `${Math.round(cx / 12)}|${Math.round(cz / 12)}|${f.op ? f.op.done.join('') + (f.op.cur ?? '') + Math.round((f.op.prog || 0) * 10) : ''}|${Math.round(f.g * 50)}|${Math.round(f.p * 10)}`;
-      if (!force && M.cropCam === key) return;
-      // (refilling ~8 000 spots is a few ms: not more than every 400 ms per field)
-      const nowMs = performance.now();
-      if (!force && nowMs - (M.cropAt || 0) < 400) return;
-      M.cropAt = nowMs;
-      M.cropCam = key;
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-      const st = farmCropStage(f), grow = st ? Math.min(1, 0.35 + f.g * 1.2) : 1;
-      let n = 0;
-      const box = new THREE.Box3();
-      for (const [x, z, j, y] of M.spots) {
-        const d = Math.hypot(x - cx, z - cz);
-        if (d > FARM_CROP_MID || (d > FARM_CROP_NEAR && j > 0.12)) continue;
-        if (farmHarvestedAt(f, x, z)) continue;
-        q.setFromAxisAngle(up, j * 6.28);
-        const k = (0.85 + j * 0.3) * grow * (d > FARM_CROP_NEAR ? 1.15 : 1);
-        m.compose(p.set(x, y, z), q, s.set(k, k, k));
-        im.setMatrixAt(n, m);
-        // pests brown a patch of the field
-        const dmg = f.p > 0 ? Math.max(0, f.p * 1.4 - Math.abs(Math.sin(x * 0.05 + z * 0.04))) : 0;
-        c.setRGB(1 - dmg * 0.25, 1 - dmg * 0.45, 1 - dmg * 0.6);
-        im.setColorAt(n, c);
-        box.expandByPoint(p);
-        n++;
-      }
-      im.count = n;
-      im.instanceMatrix.needsUpdate = true;
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      box.expandByScalar(5);
-      im.geometry = im.geometry;   // (shared geometry: bounds live on the mesh below)
-      im.boundingSphere = box.isEmpty() ? null : box.getBoundingSphere(new THREE.Sphere());
-      M.cropBox = box;
-    }
+// The crop clumps: js/crops.js (farmFillCrop)
 // Weeds: rosettes and grassy weeds where the field's weed pressure is
 function farmFillWeeds(f) {
       const M = farmFieldMeshes[f.id];
       if (!M.weeds) {
-        const parts = [...farmBlades(5, 0.35 * FARM_U, 0.06 * FARM_U, 0x3f6b2a, 0.5, 0.15 * FARM_U, 0.4)];
-        const geo = farmJoinGeos(parts);
+        // a rosette of narrow leaves and a few stalks above it, lit from above as the crop is (js/crops.js)
+        const parts = [...farmBlades(9, 0.2 * FARM_U, 0.035 * FARM_U, 0x55803a, 0.9, 0.05 * FARM_U, 0.4), ...farmBlades(7, 0.34 * FARM_U, 0.022 * FARM_U, 0x63893f, 0.35, 0.09 * FARM_U, 1.1)];
+        // (each blade runs to a point)
+        parts.forEach(g => { const P = g.attributes.position, h = Math.max(...Array.from({ length: P.count }, (_, i) => P.getY(i))), top = [...Array(P.count).keys()].filter(i => P.getY(i) > h - 1e-4), mx = (P.getX(0) + P.getX(2)) / 2, mz = (P.getZ(0) + P.getZ(2)) / 2; for (const i of top) { P.setX(i, mx + (P.getX(i) - mx) * 0.12); P.setZ(i, mz + (P.getZ(i) - mz) * 0.12); } });
+        const geo = farmJoinGeos(parts), up = geo.attributes.normal;
+        for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
         if (typeof markSway === 'function') markSway(geo, 0, 0.6 * FARM_U, 0.5);
-        const im = new THREE.InstancedMesh(geo, farmCropMat(), 1600);
+        const im = new THREE.InstancedMesh(geo, cropWeedMaterial(), 1600);
         im.name = 'farmWeeds:' + f.id; im.count = 0;
         im.userData.solidPass = 'soft plants bend aside';   // (js/solid.js: the weeds held the tractor that came to spray them, 2026-12-23)
         // (the crop material draws per-clump colours, so the weeds carry them too)
@@ -1830,8 +1773,8 @@ function farmFillWeeds(f) {
         farmGroup.add(im);
         M.weeds = im;
       }
-      const im = M.weeds, w = f.soil === 'ploughed' ? 0 : f.w;
-      const key = Math.round(w * 40) + '|' + f.soil + '|' + (f.op ? f.op.done.join('') : '');
+      const im = M.weeds, young = f.soil === 'seeded' && f.crop ? Math.min(1, f.g / 0.2) : 0, w = young ? f.w : 0;   // (they come up with the crop: on ploughed ground, stubble and grass nothing stands)
+      const key = Math.round(w * 40) + '|' + Math.round(young * 20) + '|' + f.soil + '|' + (f.op ? f.op.key + f.op.done.join('') : '');
       if (M.weedKey === key) return;
       M.weedKey = key;
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -1839,10 +1782,10 @@ function farmFillWeeds(f) {
       const box = new THREE.Box3();
       for (const [x, z, j, y] of M.spots) {
         if (n >= 1600) break;
-        if (((j * 97.13) % 1) > w * 0.35) continue;
-        if (farmStripLook(f, x, z) === 'ploughed' || farmHarvestedAt(f, x, z)) continue;
+        if (((j * 97.13) % 1) >= w * 0.35) continue;
+        if (farmStripLook(f, x, z) !== 'seeded' || farmHarvestedAt(f, x, z)) continue;
         q.setFromAxisAngle(up, j * 9);
-        const k = 0.6 + j;
+        const k = (0.6 + j) * young;
         m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, k, k));
         im.setMatrixAt(n++, m);
         box.expandByPoint(p);

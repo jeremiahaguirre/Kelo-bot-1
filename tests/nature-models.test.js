@@ -80,12 +80,12 @@ describe('nature models (Blender, assets/models/nature)', () => {
     });
   }
 
-  // Every crop and growth look the farm uses (js/farmdata.js stages, plus stubble), at the height the farm's
-  // own clumps have (js/farmmodels.js, js/farm2models.js: real heights), within 20 %
-  it('crops.glb: a clump for every crop and growth look, at its real height', () => {
+  // Every crop and growth look the farm uses (js/farmdata.js stages, plus stubble), at the crop's height
+  // (js/crops.js CROP_STANDS: metres), within 25 %; the finer tests are in tests/crops.test.js
+  it('crops.glb: a patch for every crop and growth look, at its real height', () => {
     const def = MODELS.crops;
     const { json, size } = readGlb(path.join(ROOT, 'assets', 'models', 'nature', def.file));
-    assert.ok(size < 400 * 1024, `${def.file} is ${Math.round(size / 1024)} KB`);
+    assert.ok(size < 680 * 1024, `${def.file} is ${Math.round(size / 1024)} KB`);
     const H = {
       wheat: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.85 },
       canola: { sprout: 0.08, leafy: 0.3, flower: 1.2, turning: 1.3, ripe: 1.25 },

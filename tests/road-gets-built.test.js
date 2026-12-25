@@ -64,4 +64,11 @@ describe('a road of his own gets built', () => {
     const r = runInCtx(ctx, `drvTerrain = () => 1; pointBlocked = () => false; const at = bad => { drvBadGround = (x, z) => Math.abs(x - bad) < 0.7; return rwRouteOk(0, -40, 30, -40); }; [at(200), at(15), at(-6.5), at(36.5), at(-12)]`);
     assert.deepEqual([...r], [true, false, false, false, true]);
   });
+  it('with no room beside the road a machine goes home to its bay; only the one whose turn it is stays on the line', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => { park('mixer', 15, -40); offLimits = (x, z) => z > -100; homeBayFor = () => ({ x: 80, z: -160, rotY: 0 }); await rwClearLine(${ROAD}); return { x: state.vehicles[0].x, n: moved.length }; })()`);
+    assert.deepEqual({ ...r }, { x: 80, n: 1 });
+    const turn = (key, loads) => [...runInCtx(ctx, `rwTurnOf({ data: { x: 0, z: -40, toX: 30, toZ: -40, width: 5.6, baseLoads: ${loads} } }, '${key}')`)];
+    assert.deepEqual([turn('base', 0), turn('base', 99), turn('pave', 0), turn('grade', 0)], [['truck'], ['grader'], ['paver'], ['grader']]);
+  });
 });

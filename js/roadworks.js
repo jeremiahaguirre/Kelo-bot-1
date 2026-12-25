@@ -839,6 +839,13 @@ async function rwClearLine(e, keep = [], ditches = false) {
           state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
           done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > near;
         }
+        // (no room beside it, the other machines and the ditches take it all: home to its own place then. The mixer stayed in the middle of the road where it
+        // had poured the headwalls, and no load of gravel got past it, BUG-572)
+        const bay = !done && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        if (bay && segDist(bay.x, bay.z, e) > near) {
+          state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} is done here. Back to its place with it.`;
+          await driveVehicle(v, { x: bay.x, z: bay.z }, `Taking the ${rwPlain(v.name).replace(/ with .*$/, '')} back to its place`, { rotY: bay.rotY, ownPower: true });
+        }
       }
     }
 async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rwSecRange(t)[1], back = false } = {}) {

@@ -50,10 +50,8 @@ function natureOrchardFrom(parts) {
       };
     })();
 
-// --- Crop clumps: one Blender model per crop and growth look (one square metre of field each) ----------------------
-// The farm keeps choosing the look from the stage (js/farmdata.js) and fills the field with the clump as before
-// (js/farm.js farmFillCrop: instanced, one draw call, scaled with growth, browned by pests, near the camera).
-// Each role gets the colour the drawn clump gave it (js/farmmodels.js, js/farm2models.js), from FARM_CROPS.
+// --- The crops' colours -----------------------------------------------------------------------------------------------
+// Each part of a crop's model (js/crops.js, tools/blender/nature/crops.py) by its role, from FARM_CROPS.
 function natureCropRoleHex(crop, look, role) {
       const C = FARM_CROPS[crop] || FARM_CROPS.wheat, green = C.colour.green, ripe = C.colour.ripe;
       if (look === 'stubble') return C.use && C.use !== 'grain' ? 0x9a8a5e : 0xb89b5e;
@@ -78,43 +76,3 @@ function natureCropRoleHex(crop, look, role) {
         default: return green;
       }
     }
-
-const natureClumps = {};   // "crop:look" -> geometry
-let natureCropParts = null;
-function natureClumpFor(crop, look) {
-      const key = crop + ':' + look;
-      if (natureClumps[key] !== undefined) return natureClumps[key];
-      const U = typeof FARM_U === 'number' ? FARM_U : NATURE_UPM;
-      const prefix = 'crop_' + (look === 'stubble' ? 'any_stubble' : crop + '_' + look) + '_';
-      const list = [];
-      natureCropParts.forEach((g, name) => {
-        if (!name.startsWith(prefix)) return;
-        const part = natureFarmPart(natureCropParts, name, natureCropRoleHex(crop, look, name.slice(prefix.length)), U);
-        // darker low down, as the drawn clumps (farmColGeo)
-        const P = part.attributes.position, col = part.attributes.color;
-        for (let i = 0; i < P.count; i++) { const k = 0.75 + 0.25 * Math.min(1, P.getY(i) / 1.5); col.setXYZ(i, col.getX(i) * k, col.getY(i) * k, col.getZ(i) * k); }
-        list.push(part);
-      });
-      if (!list.length) return (natureClumps[key] = null);
-      const geo = farmJoinGeos(list);
-      const grain = !FARM_CROPS[crop] || FARM_CROPS[crop].use === 'grain' || !FARM_CROPS[crop].use;
-      if (typeof markSway === 'function') markSway(geo, 0, (grain ? 1.2 : 0.8) * U, grain ? 0.6 : 0.5);
-      geo.computeBoundingSphere();
-      geo.userData.natureModel = 'crop';
-      return (natureClumps[key] = geo);
-    }
-
-(function natureHookCrops() {
-      if (typeof farmClumpGeometry !== 'function' || typeof natureWhenLoaded !== 'function') return;
-      const drawnClump = farmClumpGeometry;
-      farmClumpGeometry = function (crop, look) {
-        if (natureCropParts) { const g = natureClumpFor(crop, look); if (g) return g; }
-        else natureWhenLoaded('crops', parts => {
-          if (natureCropParts) return;
-          natureCropParts = parts;
-          // every field and plot draws its clumps again from the new models on its next refresh
-          if (typeof farmFieldMeshes !== 'undefined') Object.values(farmFieldMeshes).forEach(M => { if (M) { M.cropKey = '\u0000'; M.cropCam = null; } });
-        });
-        return drawnClump.apply(this, arguments);
-      };
-    })();

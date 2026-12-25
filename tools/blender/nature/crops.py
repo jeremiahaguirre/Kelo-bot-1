@@ -1,258 +1,358 @@
-# Kelo-1 — the farm's crop clumps, one per crop and growth look, built in metres.
+# Kelo-1 — the farm's crops, built in metres: a patch of standing crop for every crop and growth look, and the
+# picture of the closed stand from above.
 # Run: blender -b --python tools/blender/nature/crops.py
-# Writes assets/models/nature/crops.glb.
+# Writes assets/models/nature/crops.glb and assets/textures/farm/crop_<tile>.webp.
 #
-# One clump is one square metre of field (js/farmmodels.js draws one every 1.6 x 1.6 units, about 8 700 per
-# field, instanced, one draw call), so each is a few dozen triangles. The heights are the ones the farm code
-# already uses (js/farmmodels.js says they are real: wheat to 0.9 m, canola 1.3 m, corn 2.6 m; js/farm2models.js
-# potato 0.55 m, carrot 0.42 m, squash 0.65 m, bean 0.45 m, hay 0.75 m); they agree with general agronomy
-# figures but were NOT checked against a published source here.
-#
-# Object names: crop_<crop>_<look>_<role>. The game (js/naturefarm.js) gives each role its colour from the
-# farm's own palette (FARM_CROPS colours: green, turning, ripe), so the crops keep their colours and seasons.
-# Roles: plant (stems and leaves: green, turning or ripe), head, tassel, ear, flower, fruit, pod, root.
-# The looks are every look js/farmdata.js gives a stage (sprout, leafy, head, flower, turning, ripe) and the
-# stubble left after harvest.
+# A patch is 1.52 m along the row (x) and 0.76 m across (y): four drill rows of wheat, one row of corn. js/crops.js
+# plants them edge to edge near the camera; behind and under them lies the closed stand (a raised cover with the
+# picture from above), so a patch carries only what stands out of it.
+# Object names: crop_<crop>_<look>_<role> is what is seen as far as the patches go, cropx_... what is added close by.
+# Roles (js/naturefarm.js gives the colour): plant, leaf, head, tassel, ear, flower, fruit, pod, root.
+# The picture (3.04 m square, it tiles): red how light, green how much of it is ear or flower, blue how high.
+# Heights: wheat 0.9 m, canola 1.3, corn 2.6, potato 0.55, carrot 0.42, squash 0.65, bean 0.45, hay 0.75, as
+# js/farmmodels.js and js/farm2models.js always had them (not checked against a published source here).
 import sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import *
+import numpy as np
 
-reset()
-mat = material('crop', (0.3, 0.45, 0.15), 0.85)
-GOLD = 2.39996
-objs = []
-current = {}
-
-
-def mesh_for(role):
-    if role not in current:
-        bm = bmesh.new()
-        current[role] = bm
-    return current[role]
+PX, PY = 1.52, 0.76
+UP = Vector((0, 0, 1))
+rnd = random.Random(11)
+tris = {}      # role -> list of (a, b, c), for the patch being made
 
 
-def flush(name):
-    for role, bm in current.items():
-        if not bm.faces:
-            bm.free(); continue
-        objs.append(new_object('crop_%s_%s' % (name, role), bm, mat, smooth=False))
-    current.clear()
+def tri(role, a, b, c):
+    tris.setdefault(role, []).append((Vector(a), Vector(b), Vector(c)))
 
 
-def blade(role, x, y, ang, length, width, lean, segs=2, twist=0.0, z0=0.0):
-    """A leaf blade: a tapering strip rising from (x, y) and arching out toward `ang`."""
-    bm = mesh_for(role)
-    d = Vector((math.cos(ang), math.sin(ang), 0))
-    side = Vector((-d.y, d.x, 0))
+def quad(role, a, b, c, d):
+    tri(role, a, b, c); tri(role, a, c, d)
+
+
+def polar(a, z=0.0):
+    return Vector((math.cos(a), math.sin(a), z))
+
+
+def stalk(role, p, top, w):
+    """A stem: one thin triangle turned any way (it is a millimetre thing: never seen as flat)."""
+    s = polar(rnd.uniform(0, math.pi)) * w / 2
+    tri(role, p - s, p + s, top)
+
+
+def post(role, p, top, w, w2=None):
+    """A thick stem: two crossed strips."""
+    w2 = w * 0.7 if w2 is None else w2
+    a = rnd.uniform(0, math.pi)
+    for k in (0, math.pi / 2):
+        s = polar(a + k)
+        quad(role, p - s * w / 2, p + s * w / 2, top + s * w2 / 2, top - s * w2 / 2)
+
+
+def strap(role, p, ang, length, width, rise, droop, segs=3):
+    """A long leaf: goes up by `rise`, arches over and hangs by `droop` (both parts of its length)."""
+    d, s = polar(ang), polar(ang + math.pi / 2)
     prev = None
     for i in range(segs + 1):
         t = i / segs
-        h = length * t
-        out = lean * length * t * t
-        c = Vector((x, y, z0)) + d * out + Vector((0, 0, h * (1 - 0.35 * lean * t * t)))
-        w = width * (1 - t * 0.85)
-        s = side * math.cos(twist * t) + Vector((0, 0, math.sin(twist * t) * 0.3))
-        a, b = bm.verts.new(c - s * w / 2), bm.verts.new(c + s * w / 2)
+        c = p + d * length * t * (1 - 0.25 * rise) + UP * length * (rise * t - droop * t * t)
+        c.z = max(c.z, 0.01)
+        w = width * (0.55 + 0.9 * t if t < 0.4 else 0.91 * (1 - t) / 0.6) if i else width * 0.5
+        a, b = c - s * w / 2, c + s * w / 2
         if prev:
-            bm.faces.new((prev[0], prev[1], b, a))
+            if i == segs:
+                tri(role, prev[0], prev[1], c)
+            else:
+                quad(role, prev[0], prev[1], b, a)
         prev = (a, b)
 
 
-def stem(role, x, y, h, r, lean_ang=0.0, lean=0.0, sides=3):
-    bm = mesh_for(role)
-    top = Vector((x + math.cos(lean_ang) * lean * h, y + math.sin(lean_ang) * lean * h, h))
-    base = [bm.verts.new((x + math.cos(2 * math.pi * k / sides) * r, y + math.sin(2 * math.pi * k / sides) * r, 0)) for k in range(sides)]
-    tip = bm.verts.new(top)
-    for k in range(sides):
-        bm.faces.new((base[k], base[(k + 1) % sides], tip))
-    return top
+def oval(role, p, ang, length, width, tilt):
+    """A leaf blade folded along its midrib: four corners, two halves."""
+    d = polar(ang) * math.cos(tilt) + UP * math.sin(tilt)
+    s = polar(ang + math.pi / 2)
+    m = p + d * length * 0.45
+    tip = p + d * length
+    tri(role, p, m + s * width / 2 + UP * width * 0.16, tip); tri(role, p, tip, m - s * width / 2 + UP * width * 0.16)
 
 
-def spindle(role, c, length, r, axis=Vector((0, 0, 1)), sides=4):
-    """A closed spindle (wheat ear, pod, ear of corn, carrot shoulder)."""
-    bm = mesh_for(role)
+def spike(role, c, axis, length, r, sides=2):
+    """An ear, a pod: two crossed lozenges (one, for what stands behind others)."""
     axis = axis.normalized()
-    u = axis.cross(Vector((1, 0, 0)) if abs(axis.x) < 0.9 else Vector((0, 1, 0))).normalized()
-    v = axis.cross(u)
-    ring = [bm.verts.new(c + (u * math.cos(2 * math.pi * k / sides) + v * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)]
-    a, b = bm.verts.new(c - axis * length / 2), bm.verts.new(c + axis * length / 2)
+    u = axis.cross(polar(rnd.uniform(0, 6.28))).normalized()
+    for s in (u, axis.cross(u))[:sides]:
+        a, b = c - axis * length * 0.5, c + axis * length * 0.5
+        m = c - axis * length * 0.08
+        tri(role, a, m + s * r, b); tri(role, a, b, m - s * r)
+
+
+def solid(role, c, axis, length, r, sides=6):
+    """A fruit or a root's shoulder: a closed body of three rings."""
+    axis = axis.normalized()
+    u = axis.cross(Vector((0.3, 0.9, 0.2))).normalized(); v = axis.cross(u)
+    rings = [[c + axis * length * t + (u * math.cos(k * 2 * math.pi / sides) + v * math.sin(k * 2 * math.pi / sides)) * r * q for k in range(sides)] for t, q in ((-0.36, 0.72), (0, 1), (0.36, 0.6))]
+    ends = [c - axis * length / 2, c + axis * length / 2]
     for k in range(sides):
-        bm.faces.new((ring[k], ring[(k + 1) % sides], b))
-        bm.faces.new((ring[(k + 1) % sides], ring[k], a))
+        j = (k + 1) % sides
+        tri(role, ends[0], rings[0][j], rings[0][k]); tri(role, ends[1], rings[2][k], rings[2][j])
+        for n in range(2):
+            quad(role, rings[n][k], rings[n][j], rings[n + 1][j], rings[n + 1][k])
 
 
-def leaf(role, c, length, width, ang, tilt):
-    """A flat oval leaf (4 triangles, folded a little along the midrib)."""
-    bm = mesh_for(role)
-    d = Vector((math.cos(ang) * math.cos(tilt), math.sin(ang) * math.cos(tilt), math.sin(tilt)))
-    s = Vector((-math.sin(ang), math.cos(ang), 0))
-    up = d.cross(s).normalized()
-    p0 = bm.verts.new(c); p1 = bm.verts.new(c + d * length)
-    l = bm.verts.new(c + d * length * 0.45 + s * width / 2 - up * width * 0.12)
-    r = bm.verts.new(c + d * length * 0.45 - s * width / 2 - up * width * 0.12)
-    bm.faces.new((p0, l, p1)); bm.faces.new((p0, p1, r))
+def places(n, rows, across=0.02):
+    """n plants on `rows` drill rows of the patch: evenly along the row with a little jitter."""
+    out = []
+    per = -(-n // rows)
+    for i in range(n):
+        r, k = i % rows, i // rows
+        out.append(Vector(((k + 0.5 + rnd.uniform(-0.35, 0.35)) / per * PX - PX / 2, (r + 0.5) / rows * PY - PY / 2 + rnd.uniform(-across, across), 0)))
+    return out
 
-
-def blob(role, c, r, squash=1.0, sub=1):
-    bm = mesh_for(role)
-    ret = bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=r)
-    for vv in ret['verts']:
-        vv.co.z *= squash
-        vv.co += c
-
-
-def flower_disc(role, c, r, petals=5, tilt=0.0):
-    bm = mesh_for(role)
-    centre = bm.verts.new(c + Vector((0, 0, 0.005)))
-    rim = [bm.verts.new(c + Vector((math.cos(2 * math.pi * k / petals) * r, math.sin(2 * math.pi * k / petals) * r, tilt * r))) for k in range(petals)]
-    for k in range(petals):
-        bm.faces.new((centre, rim[k], rim[(k + 1) % petals]))
-
-
-def ring_pos(i, n, spread):
-    a = i * GOLD
-    rr = spread * math.sqrt((i + 0.5) / n)
-    return math.cos(a) * rr, math.sin(a) * rr, a
-
-
-rnd = random.Random(7)
 
 # --- grain ------------------------------------------------------------------------------------------------
-def wheat(look):
-    H = {'sprout': 0.1, 'leafy': 0.35, 'head': 0.85, 'turning': 0.88, 'ripe': 0.85}[look]
-    n = 5 if look == 'sprout' else 8
-    for i in range(n):
-        x, y, a = ring_pos(i, n, 0.42)
-        if look in ('sprout', 'leafy'):
-            blade('plant', x, y, a + 0.6, H * rnd.uniform(0.8, 1.1), 0.018, 0.35, 2, 0.5)
-        else:
-            top = stem('plant', x, y, H - 0.08, 0.006, a, 0.04 + (0.08 if look == 'ripe' else 0))
-            if i % 2 == 0:
-                blade('plant', x, y, a + 1.3, H * 0.45, 0.016, 0.6, 2)
-            if i < 7:
-                ax = Vector((math.cos(a) * (0.35 if look == 'ripe' else 0.12), math.sin(a) * (0.35 if look == 'ripe' else 0.12), 1))
-                spindle('head', top + ax.normalized() * 0.04, 0.09, 0.011, ax, 3)
+def wheat(look, x):
+    H = {'sprout': 0.1, 'leafy': 0.35, 'head': 0.85, 'turning': 0.88, 'ripe': 0.87}[look]
+    if look in ('sprout', 'leafy'):
+        for p in places({'sprout': 28, 'leafy': 26}[look] * (2 if x else 1), 4):
+            strap('plant', p, rnd.uniform(0, 6.28), H * rnd.uniform(1.0, 1.35), 0.011 if look == 'sprout' else 0.017, 0.95, 0.3 if look == 'leafy' else 0.15, 2)
+        return
+    for i, p in enumerate(places(84 if x else 40, 4, 0.045)):
+        a, h = rnd.uniform(0, 6.28), H * (rnd.uniform(0.82, 1.0) if x else rnd.uniform(0.93, 1.04)) - 0.09
+        lean = rnd.uniform(0.01, 0.09)
+        top = p + polar(a) * lean + UP * h
+        stalk('plant', p, top, 0.009)
+        nod = {'head': 0.15, 'turning': 0.45, 'ripe': 0.8}[look] * rnd.uniform(0.6, 1.3)
+        ax = (polar(a) * nod + UP).normalized()
+        c = top + ax * 0.045
+        spike('head', c, ax, 0.105, 0.0085, 1 if x else 2)
+        # the beard: awns beyond the ear
+        s = polar(a + 1.57)
+        tip = c + ax * 0.05
+        for k in ((i % 2 * 2 - 1,) if x else (-1, 1)):
+            tri('head', tip - s * 0.002, tip + s * 0.002, tip + ax * 0.05 + s * 0.017 * k)
+        if i % 8 < (3 if look == 'head' else 1):
+            strap('plant', p + polar(a) * lean * 0.6 + UP * h * rnd.uniform(0.5, 0.78), a + rnd.uniform(-1.5, 1.5), 0.2, 0.014, 0.6, 0.35 if look == 'head' else 0.95, 2)
 
 
-def canola(look):
+def canola(look, x):
     H = {'sprout': 0.08, 'leafy': 0.3, 'flower': 1.2, 'turning': 1.3, 'ripe': 1.25}[look]
     if look in ('sprout', 'leafy'):
-        n = 4 if look == 'sprout' else 8
-        for i in range(n):
-            x, y, a = ring_pos(i, n, 0.35)
-            stem('plant', x * 0.3, y * 0.3, H * 0.5, 0.004)
-            leaf('plant', Vector((x * 0.3, y * 0.3, H * 0.5)), (0.07 if look == 'sprout' else 0.2), (0.05 if look == 'sprout' else 0.13), a, 0.5)
+        n, L = (4, 0.05) if look == 'sprout' else (6, 0.2)
+        for p in places(12, 3):
+            t = p + UP * H * (0.45 if x else 0.62)
+            for k in range(n // 2 if x else n):
+                oval('plant', t, k * 6.28 / n + rnd.uniform(-0.4, 0.4), L * rnd.uniform(0.8, 1.2), L * 0.62, 0.45 if not x else 0.1)
         return
-    for i in range(6):
-        x, y, a = ring_pos(i, 6, 0.38)
-        top = stem('plant', x, y, H, 0.008, a, 0.05)
-        leaf('plant', Vector((x, y, H * 0.35)), 0.16, 0.08, a + 0.5, 0.4)
-        # the raceme: a cloud of yellow flowers, later the pods
-        if look == 'flower':
-            blob('flower', top + Vector((0, 0, -0.04)), 0.09, 0.6)
-        else:
+    for p in places(9 if x else 8, 3 if x else 2, 0.08):
+        a0, h = rnd.uniform(0, 6.28), H * rnd.uniform(0.88, 1.0) * (0.86 if x else 1)
+        fork = p + UP * h * 0.55
+        post('plant', p, fork, 0.012)
+        for k in range(3):
+            a = a0 + k * 2.1 + rnd.uniform(-0.3, 0.3)
+            out = 0.03 if k == 0 else rnd.uniform(0.1, 0.17)
+            top = fork + polar(a) * out + UP * h * (0.45 if k == 0 else rnd.uniform(0.26, 0.42))
+            stalk('plant', fork, top, 0.009)
+            if look == 'flower':
+                # the raceme: four-petalled flowers round the top of the stem, buds above
+                for m in range(3 if x else 4):
+                    b, r = a + m * 2.4, 0.03 * (1 - m * 0.13)
+                    c = top + polar(b) * r + UP * (m * 0.022 - 0.05)
+                    q, w = polar(b + 0.78), 0.021
+                    s = polar(b + 2.35)
+                    up = UP * 0.008
+                    quad('flower', c - q * w + up, c - s * w - up, c + q * w + up, c + s * w - up)
+            else:
+                for m in range(4):
+                    b = a + m * 2.2
+                    q = top + UP * (-0.05 * m - 0.02)
+                    ax = polar(b, 1.1).normalized()
+                    s = polar(b + 1.57) * 0.0045
+                    tri('pod', q, q + ax * 0.035 + s, q + ax * 0.075); tri('pod', q, q + ax * 0.075, q + ax * 0.035 - s)
+        if look != 'ripe':
             for k in range(3):
-                spindle('pod', top + Vector((math.cos(a + k * 2.1) * 0.04, math.sin(a + k * 2.1) * 0.04, -0.06 - k * 0.07)), 0.07, 0.006, Vector((math.cos(a + k * 2.1), math.sin(a + k * 2.1), 1.5)), 3)
+                oval('plant', p + UP * h * (0.25 + 0.13 * k), a0 + k * 2.2, 0.17, 0.08, 0.2 if look == 'flower' else -0.3)
 
 
-def corn(look):
+def corn(look, x):
     H = {'sprout': 0.2, 'leafy': 0.9, 'head': 2.4, 'turning': 2.5, 'ripe': 2.5}[look]
-    # two plants per square metre-clump (rows 76 cm, ~8 plants/m2 drawn as 2)
-    for j, (dx, dy) in enumerate([(-0.35, 0.0), (0.35, 0.2)]):
-        stem('plant', dx, dy, H, 0.02, 0, 0, 3)
-        nl = 3 if look == 'sprout' else 4
-        for k in range(nl):
-            a = k * 2.6 + j
-            h0 = H * (0.12 + 0.18 * k)
-            blade('plant', dx + math.cos(a) * 0.01, dy + math.sin(a) * 0.01, a, H * (0.5 if look == 'sprout' else 0.45), 0.08, 0.85, 2, 0.0, h0 if look != 'sprout' else 0.0)
-        if look in ('head', 'turning', 'ripe'):
+    n = 8
+    dry = look == 'ripe'
+    for i, p in enumerate(places(n, 1, 0.03)):
+        if x and look in ('sprout', 'leafy'):
+            continue
+        a0, h = rnd.uniform(-0.5, 0.5) + 1.57, H * rnd.uniform(0.93, 1.02)
+        if look == 'sprout':
             for k in range(3):
-                a = k * 2.1
-                spindle('tassel', Vector((dx + math.cos(a) * 0.04, dy + math.sin(a) * 0.04, H + 0.12)), 0.28, 0.008, Vector((math.cos(a) * 0.5, math.sin(a) * 0.5, 1)), 3)
-            spindle('ear', Vector((dx + 0.06, dy, H * 0.5)), 0.24, 0.03, Vector((0.4, 0, 1)), 3)
+                strap('plant', p, a0 + k * 2.6, 0.2, 0.02, 0.9, 0.35, 2)
+            continue
+        if not x:
+            post('plant', p, p + UP * h * (0.62 if look == 'leafy' else 1), 0.026, 0.01)
+        L = 0.62 if look == 'leafy' else 0.78
+        for k in range(6 if look == 'leafy' else 8):
+            low = look != 'leafy' and k < 4      # the lower leaves only show close by
+            if low != bool(x):
+                continue
+            z = h * ((0.1 + 0.1 * k) if look == 'leafy' else (0.16 + 0.1 * k))
+            # two-ranked across the row, as corn stands
+            strap('plant', p + UP * z, a0 + k * math.pi + rnd.uniform(-0.45, 0.45), L * (1 - 0.05 * abs(k - 3)) * rnd.uniform(0.85, 1.1), 0.075 if not dry else 0.05, 0.75 if not dry else 0.35, 0.75 if not dry else 1.0, 3)
+        if look == 'leafy' or x:
+            continue
+        t = p + UP * h
+        for k in range(4):
+            stalk('tassel', t - UP * 0.05, t + polar(k * 1.6 + a0) * (0.09 if k else 0.01) + UP * (0.17 if k else 0.26), 0.02)
+        ax = polar(a0 + (0.2 if i % 2 else 3.3), 1.5 if not dry else 0.4)
+        spike('ear', p + UP * h * 0.42 + polar(a0 + (0.2 if i % 2 else 3.3)) * 0.06, ax, 0.27, 0.034)
 
 
-# --- stage-2 crops ----------------------------------------------------------------------------------------
-def potato(look):
-    H = {'sprout': 0.12, 'leafy': 0.4, 'flower': 0.55, 'turning': 0.4, 'ripe': 0.15}[look]
-    for i in range(5):
-        x, y, a = ring_pos(i, 5, 0.25)
-        stem('plant', x, y, H, 0.01, a, 0.4)
-    n = 4 if look == 'sprout' else 11
-    for i in range(n):
-        x, y, a = ring_pos(i, n, 0.35)
-        leaf('plant', Vector((x * (0.5 if look == 'sprout' else 1), y * (0.5 if look == 'sprout' else 1), H * 0.7 + (i % 3) * 0.1 * H)), 0.06 if look == 'sprout' else 0.14, 0.04 if look == 'sprout' else 0.08, a, 0.25 if look != 'ripe' else -0.3)
-    if look == 'flower':
-        for i in range(5):
-            flower_disc('flower', Vector((math.cos(i * 1.3) * 0.2, math.sin(i * 1.3) * 0.2, H + 0.04)), 0.035)
+# --- the plots --------------------------------------------------------------------------------------------
+def potato(look, x):
+    H = {'sprout': 0.12, 'leafy': 0.4, 'flower': 0.53, 'turning': 0.4, 'ripe': 0.16}[look]
+    w = {'sprout': 0.1, 'leafy': 0.24, 'flower': 0.33, 'turning': 0.33, 'ripe': 0.33}[look]
+    for p in places(5, 1, 0.03):
+        n = {'sprout': 5, 'leafy': 9, 'flower': 10, 'turning': 9, 'ripe': 6}[look]
+        for k in range(n):
+            a, q = k * 2.4 + rnd.uniform(-0.3, 0.3), math.sqrt((k + 0.5) / n)
+            z = H * (0.95 - 0.55 * q * q) * (0.75 if x else 1) * rnd.uniform(0.85, 1.05)
+            at = p + polar(a) * w * q * 0.7 + UP * z
+            L = {'sprout': 0.07, 'ripe': 0.1}.get(look, 0.15)
+            droop = -0.6 if look == 'ripe' else 0.25 - 0.5 * q
+            for b in (-0.75, 0, 0.75):          # a compound leaf: three leaflets
+                oval('plant', at, a + b, L * (1.1 if b == 0 else 0.85), L * 0.62, droop + rnd.uniform(-0.15, 0.15))
+        if x:
+            continue
+        for k in range(3 if look != 'sprout' else 0):
+            stalk('plant', p, p + polar(k * 2.1) * w * 0.6 + UP * H * 0.85, 0.014)
+        if look == 'flower':
+            for k in range(4):
+                c = p + polar(k * 1.7) * 0.11 + UP * (H + 0.035)
+                for m in range(5):
+                    tri('flower', c, c + polar(m * 1.257, 0.25) * 0.022, c + polar(m * 1.257 + 1.257, 0.25) * 0.022)
 
 
-def carrot(look):
-    H = {'sprout': 0.06, 'leafy': 0.2, 'head': 0.38, 'ripe': 0.42}[look]
-    for dy in (-0.3, 0.3):
-        n = 3 if look == 'sprout' else 7
-        for i in range(n):
-            a = i * GOLD
-            blade('plant', 0.05 * math.cos(a), dy + 0.05 * math.sin(a), a, H, 0.035, 0.45, 2, 1.2)
-        if look in ('head', 'ripe'):
-            spindle('root', Vector((0.05, dy, 0.01)), 0.06, 0.022, Vector((0, 0, 1)), 5)
+def carrot(look, x):
+    H = {'sprout': 0.06, 'leafy': 0.2, 'head': 0.36, 'ripe': 0.4}[look]
+    for p in places(16, 2, 0.012):
+        for k in range(2 if look == 'sprout' else 3):
+            a = rnd.uniform(0, 6.28)
+            L = H * rnd.uniform(1.0, 1.25)
+            if look == 'sprout':
+                strap('plant', p, a, L, 0.006, 0.95, 0.1, 2); continue
+            strap('plant', p, a, L, 0.006, 0.92, 0.35, 2)
+            d, s = polar(a), polar(a + 1.57)
+            for m in range(2):        # the feathered frond
+                t = 0.55 + 0.3 * m
+                c = p + d * L * t * 0.77 + UP * L * (0.92 * t - 0.35 * t * t)
+                r = L * 0.3 * (1.25 - t)
+                tri('plant', c - d * r * 0.25, c + s * r + d * r * 0.5 + UP * r * 0.3, c + d * r * 0.4)
+                tri('plant', c - d * r * 0.25, c + d * r * 0.4, c - s * r + d * r * 0.5 + UP * r * 0.3)
+        if look in ('head', 'ripe') and not x:
+            spike('root', p + UP * 0.012, UP, 0.06, 0.02)
 
 
-def squash(look):
-    R = {'sprout': 0.12, 'leafy': 0.45, 'flower': 0.6, 'turning': 0.65, 'ripe': 0.55}[look]
-    n = 2 if look == 'sprout' else 8
-    for i in range(n):
-        x, y, a = ring_pos(i, n, R)
-        sz = 0.07 if look == 'sprout' else 0.2
-        stem('plant', x * 0.5, y * 0.5, 0.25 if look != 'sprout' else 0.06, 0.006, a, 0.3)
-        leaf('plant', Vector((x, y, 0.22 if look != 'sprout' else 0.05)), sz * 1.2, sz * 1.2, a, 0.15)
-    if look == 'flower':
-        for i in range(2):
-            spindle('flower', Vector(((i - 0.5) * 0.4, 0.2, 0.28)), 0.12, 0.045, Vector((0, 0.3, 1)), 5)
-    if look in ('turning', 'ripe'):
-        blob('fruit', Vector((0.15, -0.1, 0.09)), 0.1, 1.0, 2)
-        # stretch the fruit (a butternut-like squash ~ 25 cm long)
-        bm = current['fruit']
-        for vv in bm.verts:
-            vv.co.y = -0.1 + (vv.co.y + 0.1) * 1.9
+def squash(look, x):
+    H = {'sprout': 0.07, 'leafy': 0.36, 'flower': 0.48, 'turning': 0.5, 'ripe': 0.36}[look]
+    if look == 'sprout':
+        for p in places(3, 1, 0.05):
+            for k in range(0 if x else 4):
+                oval('plant', p + UP * 0.05, k * 1.57, 0.09, 0.07, 0.25)
+        return
+    for i, p in enumerate(places(9 if look != 'leafy' else 7, 3 if look != 'leafy' else 1, 0.1)):
+        a, z = rnd.uniform(0, 6.28), H * rnd.uniform(0.55, 1.0) * (0.7 if x else 1)
+        c = p + UP * z
+        stalk('plant', p + polar(a) * 0.12, c, 0.014)
+        # a big five-cornered leaf, cupped
+        r = 0.16 * rnd.uniform(0.8, 1.15) * (0.75 if look == 'ripe' else 1)
+        rim = [c + polar(a + m * 1.257) * r * (1 if m else 0.7) + UP * r * (0.28 if look != 'ripe' else -0.35 + 0.3 * (m % 2)) for m in range(5)]
+        for m in range(5):
+            tri('plant', c, rim[m], rim[(m + 1) % 5])
+        if x:
+            continue
+        if look == 'flower' and i % 3 == 0:
+            q = c + polar(a) * 0.1 + UP * 0.05
+            for m in range(5):
+                tri('flower', q, q + polar(m * 1.257, 0.8) * 0.05, q + polar(m * 1.257 + 1.0, 0.8) * 0.05)
+        if look in ('turning', 'ripe') and i % 4 == 1:
+            g = Vector((p.x * 0.8, p.y * 0.6, 0.062))
+            ax = polar(a)
+            solid('fruit', g, ax, 0.25, 0.05, 8); solid('fruit', g - ax * 0.07, ax, 0.14, 0.062, 8)
 
 
-def bean(look):
-    H = {'sprout': 0.08, 'leafy': 0.3, 'flower': 0.4, 'ripe': 0.45}[look]
-    for i in range(4):
-        x, y, a = ring_pos(i, 4, 0.2)
-        stem('plant', x, y, H, 0.008, a, 0.25)
-    n = 2 if look == 'sprout' else 10
-    for i in range(n):
-        x, y, a = ring_pos(i, n, 0.25)
-        leaf('plant', Vector((x, y, H * 0.75)), 0.09, 0.07, a, 0.2)
-    if look == 'flower':
-        for i in range(4):
-            flower_disc('flower', Vector((math.cos(i * 1.6) * 0.15, math.sin(i * 1.6) * 0.15, H * 0.6)), 0.02)
-    if look == 'ripe':
-        for i in range(6):
-            a = i * 1.1
-            spindle('pod', Vector((math.cos(a) * 0.16, math.sin(a) * 0.16, H * 0.4)), 0.13, 0.008, Vector((math.sin(a) * 0.3, 0.1, 1)), 3)
+def bean(look, x):
+    H = {'sprout': 0.08, 'leafy': 0.3, 'flower': 0.4, 'ripe': 0.44}[look]
+    for p in places(9, 1, 0.02):
+        n = {'sprout': 1}.get(look, 5)
+        w = 0.05 if look == 'sprout' else 0.13
+        for k in range(n if not (x and look == 'sprout') else 0):
+            a, q = k * 2.4 + rnd.uniform(-0.4, 0.4), (k + 0.5) / n
+            at = p + polar(a) * w * math.sqrt(q) + UP * H * (0.94 - 0.5 * q) * (0.7 if x else 1)
+            for b in (-1.5, 0, 1.5):
+                oval('plant', at, a + b, 0.085 if look != 'sprout' else 0.05, 0.065 if look != 'sprout' else 0.035, 0.2 - q * 0.6)
+        if x:
+            continue
+        post('plant', p, p + UP * H * 0.85, 0.008)
+        if look == 'flower':
+            for k in range(3):
+                c = p + polar(k * 2.1) * 0.1 + UP * H * 0.98
+                for m in (0, 1.57):
+                    tri('flower', c, c + polar(m, 0.8) * 0.022, c + polar(m + 2.2, 0.8) * 0.022)
+        if look == 'ripe':
+            for k in range(4):
+                a = k * 1.7
+                spike('pod', p + polar(a) * 0.14 + UP * H * 0.4, polar(a + 1.0, -1.3), 0.13, 0.007)
 
 
-def hay(look):
+def hay(look, x):
     H = {'sprout': 0.15, 'leafy': 0.4, 'head': 0.65, 'ripe': 0.75}[look]
-    n = 6 if look == 'sprout' else 11
-    for i in range(n):
-        x, y, a = ring_pos(i, n, 0.5)
-        blade('plant', x, y, a + 0.4, H * rnd.uniform(0.85, 1.05), 0.022, 0.3, 2)
-    for i in range(3 if look == 'sprout' else 8):
-        x, y, a = ring_pos(i, 8, 0.4)
-        leaf('leaf', Vector((x, y, H * 0.55)), 0.05, 0.03, a, 0.3)
-    if look in ('head', 'ripe'):
-        for i in range(7 if look == 'ripe' else 3):
-            spindle('flower', Vector((math.cos(i * 2.1) * 0.35, math.sin(i * 2.1) * 0.35, H - 0.03)), 0.06, 0.016, Vector((0, 0, 1)), 4)
+    for i in range(46 if x else 26):
+        p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-PY / 2, PY / 2), 0))
+        a = rnd.uniform(0, 6.28)
+        if i % 5 < 3:                              # orchardgrass
+            strap('plant', p, a, H * rnd.uniform(0.95, 1.2) * (0.85 if x else 1), 0.011, 0.93, rnd.uniform(0.15, 0.4), 2)
+            continue
+        h = H * rnd.uniform(0.8, 0.98) * (0.85 if x else 1)      # alfalfa: leafy to the top
+        top = p + polar(a) * 0.08 + UP * h
+        stalk('leaf', p, top, 0.007)
+        for k in range(4 if not x else 3):
+            t = 0.55 + 0.14 * k
+            oval('leaf', p.lerp(top, t), a + k * 2.4, 0.045 if look != 'sprout' else 0.03, 0.03, 0.4)
+            oval('leaf', p.lerp(top, t), a + k * 2.4 + 1.2, 0.045 if look != 'sprout' else 0.03, 0.03, 0.2)
+        if not x and (look == 'ripe' or (look == 'head' and i % 3 == 0)):
+            spike('flower', top + UP * 0.015, UP, 0.045, 0.014)
 
 
-def stubble(look):
-    for i in range(12):
-        x, y, a = ring_pos(i, 12, 0.6)
-        stem('plant', x, y, rnd.uniform(0.12, 0.2), 0.006, a, 0.1)
+def stubble(x):
+    # cut straws in their drill rows, and what the combine threw out behind
+    if not x:
+        for p in places(44, 4, 0.02):
+            q = polar(rnd.uniform(0, 6.28)) * 0.012
+            h = rnd.uniform(0.13, 0.19)
+            s = polar(rnd.uniform(0, 3.14)) * 0.004
+            quad('plant', p - s, p + s, p + q + s + UP * h, p + q - s + UP * h)
+        for i in range(16):
+            straw(0.01, 0.05)
+    else:
+        for i in range(110):       # the swath: a loose heap along the middle of the pass
+            y = max(-1, min(1, rnd.gauss(0, 0.45))) * PY * 0.8
+            straw(0.02 + 0.2 * (1 - abs(y) / (PY * 0.8)) * rnd.uniform(0.3, 1), 0.06, y)
+
+
+def straw(z, dz, y=None):
+    p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-PY / 2, PY / 2) if y is None else y, z))
+    a, L = rnd.uniform(0, 6.28), rnd.uniform(0.1, 0.28)
+    d = polar(a) * L / 2 + UP * rnd.uniform(-dz, dz) * 0.5
+    s = polar(a + 1.57) * 0.0045
+    lo = max(0, 0.006 - (p - d).z, 0.006 - (p + d).z)
+    p = p + UP * lo
+    quad('leaf', p - d - s, p + d - s, p + d + s, p - d + s)
+
+
+def cornstubble(x):
+    if not x:
+        for p in places(8, 1, 0.03):
+            post('plant', p, p + polar(rnd.uniform(0, 6.28)) * 0.02 + UP * rnd.uniform(0.18, 0.28), 0.026, 0.026)
+    for i in range(26 if x else 12):
+        p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-PY / 2, PY / 2), rnd.uniform(0.01, 0.12 if x else 0.03)))
+        strap('leaf', p, rnd.uniform(0, 6.28), rnd.uniform(0.2, 0.45), 0.04, 0.15, 0.2, 2)
 
 
 CROPS = {
@@ -265,27 +365,141 @@ CROPS = {
     'bean': (bean, ['sprout', 'leafy', 'flower', 'ripe']),
     'hay': (hay, ['sprout', 'leafy', 'head', 'ripe']),
 }
+SECOND = ('head', 'flower', 'tassel', 'pod', 'fruit')
+
+
+# --- the closed stand from above --------------------------------------------------------------------------
+def picture(name, plant, H, thick, size):
+    """`thick` times the patches of 3.04 m x 3.04 m, seen from straight above, wrapped at the edges."""
+    N, M = size * 2, 3.04
+    z = np.zeros((N, N), np.float32); lum = np.full((N, N), 0.3, np.float32); two = np.zeros((N, N), np.float32)
+    for again in range(thick):
+        for ix in range(2):
+            for iy in range(4):
+                for x in (False, True):
+                    tris.clear(); plant(x)
+                    ox, oy = (ix + 0.5) * PX, (iy + 0.5) * PY
+                    for role, L in tris.items():
+                        tint = 1 if role in SECOND else 0
+                        for t in L:
+                            P = np.array([((v.x + ox) / M * N, (v.y + oy) / M * N, v.z) for v in t], np.float32)
+                            n = (t[1] - t[0]).cross(t[2] - t[0])
+                            if n.length < 1e-12:
+                                continue
+                            n.normalize()
+                            if n.z < 0:
+                                n = -n
+                            shade = 0.62 + 0.38 * max(0.0, n.dot(Vector((0.42, 0.3, 0.86)).normalized())) + rnd.uniform(-0.05, 0.05)
+                            x0, x1 = int(np.floor(P[:, 0].min())), int(np.ceil(P[:, 0].max()))
+                            y0, y1 = int(np.floor(P[:, 1].min())), int(np.ceil(P[:, 1].max()))
+                            d = (P[1, 0] - P[0, 0]) * (P[2, 1] - P[0, 1]) - (P[2, 0] - P[0, 0]) * (P[1, 1] - P[0, 1])
+                            if abs(d) < 1e-4:
+                                d = 1e-4
+                            X, Y = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+                            u = ((X - P[0, 0]) * (P[2, 1] - P[0, 1]) - (P[2, 0] - P[0, 0]) * (Y - P[0, 1])) / d
+                            v = ((P[1, 0] - P[0, 0]) * (Y - P[0, 1]) - (X - P[0, 0]) * (P[1, 1] - P[0, 1])) / d
+                            e = 0.02
+                            m = (u >= -e) & (v >= -e) & (u + v <= 1 + e)
+                            if not m.any():
+                                continue
+                            h = P[0, 2] + u * (P[1, 2] - P[0, 2]) + v * (P[2, 2] - P[0, 2])
+                            yy, xx, hh = Y[m].astype(int) % N, X[m].astype(int) % N, h[m]
+                            on = hh > z[yy, xx]
+                            z[yy[on], xx[on]] = hh[on]; lum[yy[on], xx[on]] = shade; two[yy[on], xx[on]] = tint
+    # deep between the plants it is dark: how far below what stands round it
+    around = z.copy()
+    for r in (3, 9, 27):
+        for ax in (0, 1):
+            around = sum(np.roll(around, k * r // 3, ax) for k in range(-3, 4)) / 7
+    hi = max(H * 0.95, 0.01)
+    dark = np.clip(1 - 1.1 * np.clip(around - z, 0, None) / hi - 0.35 * np.clip(1 - z / hi, 0, 1), 0.16, 1)
+    A = np.stack([lum * dark, two, np.clip(z / hi, 0, 1)], 2).reshape(size, 2, size, 2, 3).mean((1, 3))
+    save(name, A)
+
+
+def save(name, A):
+    img = bpy.data.images.new(name, A.shape[1], A.shape[0])
+    B = np.ones((A.shape[0], A.shape[1], 4), np.float32); B[:, :, :3] = A
+    img.pixels.foreach_set(B.ravel())
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'assets', 'textures', 'farm', 'crop_%s.webp' % name)
+    img.filepath_raw = os.path.abspath(f); img.file_format = 'WEBP'
+    img.save(quality=82)
+    print('picture %-14s mean light %.2f, second colour %.2f, height %.2f, bare %.3f' % (name, A[:, :, 0].mean(), A[:, :, 1].mean(), A[:, :, 2].mean(), (A[:, :, 2] < 0.02).mean()))
+
+
+def ground():
+    """The bare ground, 3.04 m square: red ploughed furrows, green worked and drilled earth, blue straw lying on stubble."""
+    n = 512
+    g = np.random.default_rng(5)
+    y, x = np.mgrid[0:n, 0:n] / n
+
+    def noise(f):
+        a = g.random((f, f)); i = x * f; j = y * f
+        i0, j0 = i.astype(int), j.astype(int); u, v = i - i0, j - j0; u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+        q = lambda b, c: a[(j0 + b) % f, (i0 + c) % f]
+        return (q(0, 0) * (1 - u) + q(0, 1) * u) * (1 - v) + (q(1, 0) * (1 - u) + q(1, 1) * u) * v
+    clod = 0.45 * noise(24) + 0.3 * noise(56) + 0.25 * noise(130)
+    fine = 0.3 * noise(48) + 0.35 * noise(110) + 0.35 * noise(230)
+    w = (y * 8 + 0.12 * (noise(6) - 0.5) + 0.35 * (clod - 0.5)) % 1            # eight furrows of 38 cm
+    slice_ = np.where(w < 0.72, 0.62 + 0.45 * w, 0.95 - 2.6 * (w - 0.72))      # the turned slice, then the furrow's dark side
+    R = np.clip(slice_ * (0.62 + 0.75 * clod), 0, 1)
+    d = np.abs(((y * 16 + 0.05 * (noise(10) - 0.5)) % 1) - 0.5)
+    G = np.clip((0.55 + 0.75 * fine) * np.where(d < 0.12, 0.8, 1.0), 0, 1)
+    tris.clear()
+    B = np.clip(0.42 + 0.35 * fine, 0, 1)
+    d = np.abs(((y * 16) % 1) - 0.5)
+    B = np.where((d < 0.14) & (noise(200) > 0.42), 0.62 + 0.35 * noise(180), B)
+    for i in range(2600):
+        a, L, px, py = g.uniform(0, 6.28), g.uniform(16, 48), g.uniform(0, n), g.uniform(0, n)
+        t = np.arange(0, L, 0.5); s = g.uniform(0.75, 1)
+        B[(py + np.sin(a) * t).astype(int) % n, (px + np.cos(a) * t).astype(int) % n] = s
+    save('ground', np.stack([R, G, B], 2).astype(np.float32))
+
+
+if '--no-pictures' not in sys.argv:
+    PICTURES = [('wheat_leafy', wheat, 'leafy', 0.35, 8, 512), ('wheat_ear', wheat, 'ripe', 0.87, 14, 512), ('canola_leafy', canola, 'leafy', 0.3, 2, 256),
+                ('canola_flower', canola, 'flower', 1.2, 7, 512), ('canola_pod', canola, 'ripe', 1.25, 14, 512), ('corn_leafy', corn, 'leafy', 0.9, 2, 256),
+                ('corn_top', corn, 'head', 2.6, 4, 512), ('potato', potato, 'flower', 0.55, 2, 256), ('carrot', carrot, 'ripe', 0.42, 1, 256),
+                ('squash', squash, 'flower', 0.5, 2, 256), ('bean', bean, 'leafy', 0.33, 3, 256), ('hay', hay, 'ripe', 0.75, 14, 512)]
+    only = [a[7:] for a in sys.argv if a.startswith('--only=')]
+    for name, fn, look, H, thick, size in PICTURES:
+        if not only or name in only[0].split(','):
+            rnd.seed(name); picture(name, lambda x: fn(look, x), H, thick, size)
+    ground()
+
+# --- the patches ------------------------------------------------------------------------------------------
+reset()
+mat = material('crop', (0.3, 0.45, 0.15), 0.85)
+objs = []
+
+
+def flush(name):
+    for role, L in tris.items():
+        bm = bmesh.new()
+        for t in L:
+            bm.faces.new([bm.verts.new(v) for v in t])
+        bmesh.ops.remove_doubles(bm, verts=bm.verts[:], dist=0.0004)
+        ob = new_object('%s_%s' % (name, role), bm, mat, smooth=True)
+        objs.append(ob)
+    tris.clear()
+
+
 for crop, (fn, looks) in CROPS.items():
     for look in looks:
-        fn(look)
-        flush('%s_%s' % (crop, look))
-stubble('stubble')
-flush('any_stubble')
-
-# a check render: one row of every crop's ripe-ish look
-show = [o for o in objs if any(o.name.startswith('crop_%s_%s_' % (c, l)) for c, l in
-        [('wheat', 'head'), ('canola', 'flower'), ('corn', 'head'), ('potato', 'flower'), ('carrot', 'ripe'), ('squash', 'turning'), ('bean', 'ripe'), ('hay', 'head')])]
-groups = {}
-for o in show:
-    groups.setdefault('_'.join(o.name.split('_')[1:3]), []).append(o)
-for i, (k, os_) in enumerate(sorted(groups.items())):
-    for o in os_:
-        o.location.x = (i % 4) * 1.6; o.location.y = (i // 4) * 1.6
-render_check(show, 'crops.png', res=640)
-for o in show:
-    o.location = (0, 0, 0)
-export(objs, 'crops.glb')
-print('objects', len(objs))
+        for x in (False, True):
+            rnd.seed('%s%s%s' % (crop, look, x)); tris.clear(); fn(look, x)
+            flush('crop%s_%s_%s' % ('x' if x else '', crop, look))
+for x in (False, True):
+    rnd.seed(3); tris.clear(); stubble(x); flush('crop%s_any_stubble' % ('x' if x else ''))
+    rnd.seed(4); tris.clear(); cornstubble(x); flush('crop%s_corn_stubble' % ('x' if x else ''))
+# (no normals: the game lights a field from above as one, js/crops.js)
+os.makedirs(OUT_DIR, exist_ok=True)
+bpy.ops.object.select_all(action='DESELECT')
 for o in objs:
-    if o.name.endswith('_plant'):
-        lo, hi = bounds([o]); print('  %s  h=%.2f m  tris=%d' % (o.name, (hi - lo).z, tri_count([o])))
+    o.select_set(True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT_DIR, 'crops.glb'), export_format='GLB', use_selection=True, export_apply=True, export_yup=True,
+                          export_normals=False, export_texcoords=False, export_materials='NONE', export_colors=False, export_extras=False, export_cameras=False, export_lights=False)
+n = {}
+for o in objs:
+    k = '_'.join(o.name.split('_')[:3]); n[k] = n.get(k, 0) + tri_count([o])
+print('triangles', n)

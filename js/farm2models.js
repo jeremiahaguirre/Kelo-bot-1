@@ -428,59 +428,6 @@ if (typeof ITEM_MODEL_RULES !== 'undefined') ITEM_MODEL_RULES.unshift(...Object.
   { whole: true, test: l => l === FARM_IMPLEMENTS[k].ask.toLowerCase() }, () => miniature(farmImplementModel(k), { farmImplement: k })]));
 
 
-// --- Vegetable and hay clumps (one per square metre, as the grain crops) ------------------------------------
-function farm2ClumpGeometry(crop, look) {
-      const U = FARM_U, C = FARM_CROPS[crop], green = C.colour.green, parts = [];
-      const leaves = (n, r, h, hex, tilt = 0.6, size = 0.12, spread = 0.3) => {
-        for (let i = 0; i < n; i++) { const a = i * 2.39996, rr = spread * Math.sqrt((i + 0.5) / n) * U; const leaf = new THREE.CircleGeometry(size * U, 6); leaf.rotateX(-Math.PI / 2 + tilt); leaf.rotateY(a); leaf.translate(Math.cos(a) * rr, (h + (i % 3) * 0.05) * U, Math.sin(a) * rr); leaf.computeVertexNormals(); parts.push(farmColGeo(leaf, hex)); }
-      };
-      if (look === 'stubble') parts.push(...farmBlades(6, 0.08 * U, 0.05 * U, 0x9a8a5e, 0.05, 0.5 * U, 0.3));
-      else if (crop === 'potato') {
-        const H = { sprout: 0.12, leafy: 0.4, flower: 0.55, turning: 0.4, ripe: 0.15 }[look] || 0.1;
-        const col = look === 'turning' ? 0x8a8a45 : look === 'ripe' ? 0x7a6a45 : green;
-        parts.push(...farmBlades(5, H * U, 0.03 * U, col, 0.4, 0.25 * U, 0.4));
-        leaves(look === 'sprout' ? 4 : 10, 0.3, H * 0.7, col, 0.5, 0.11, 0.35);
-        if (look === 'flower') for (let i = 0; i < 5; i++) { const fl = new THREE.OctahedronGeometry(0.05 * U, 0); fl.translate(Math.cos(i * 1.3) * 0.2 * U, (H + 0.04) * U, Math.sin(i * 1.3) * 0.2 * U); parts.push(farmColGeo(fl, 0xf3f0f5)); }
-      } else if (crop === 'carrot') {
-        const H = { sprout: 0.06, leafy: 0.2, head: 0.38, ripe: 0.42 }[look] || 0.06;
-        // feathery fronds in two rows to a bed
-        [-0.3, 0.3].forEach((dz, j) => farmBlades(look === 'sprout' ? 3 : 7, H * U, 0.05 * U, green, 0.45, 0.12 * U, j).forEach(g => { g.translate(0, 0, dz * U); parts.push(g); }));
-        if (look === 'ripe' || look === 'head') [-0.3, 0.3].forEach(dz => { const top = new THREE.ConeGeometry(0.035 * U, 0.06 * U, 5); top.translate(0.05 * U, 0.02 * U, dz * U); parts.push(farmColGeo(top, 0xe07a1f)); });
-      } else if (crop === 'squash') {
-        const R = { sprout: 0.12, leafy: 0.45, flower: 0.6, turning: 0.65, ripe: 0.55 }[look] || 0.1;
-        const col = look === 'ripe' ? 0x7f8a45 : green;
-        leaves(look === 'sprout' ? 2 : 7, R, 0.25, col, 0.9, look === 'sprout' ? 0.07 : 0.2, R);
-        if (look === 'flower') for (let i = 0; i < 2; i++) { const fl = new THREE.ConeGeometry(0.07 * U, 0.12 * U, 5, 1, true); fl.rotateX(Math.PI); fl.translate((i - 0.5) * 0.4 * U, 0.3 * U, 0.2 * U); parts.push(farmColGeo(fl, 0xf2b31b)); }
-        if (look === 'turning' || look === 'ripe') { const fr = new THREE.SphereGeometry(0.1 * U, 8, 6); fr.scale(1, 1, 2); fr.translate(0.15 * U, 0.1 * U, -0.1 * U); parts.push(farmColGeo(fr, look === 'ripe' ? 0xd9a03a : 0x9aa94a)); }
-      } else if (crop === 'bean') {
-        const H = { sprout: 0.08, leafy: 0.3, flower: 0.4, ripe: 0.45 }[look] || 0.08;
-        parts.push(...farmBlades(4, H * U, 0.025 * U, green, 0.3, 0.2 * U, 0.2));
-        leaves(look === 'sprout' ? 2 : 9, 0.25, H * 0.75, green, 0.4, 0.07, 0.25);
-        if (look === 'flower') for (let i = 0; i < 4; i++) { const fl = new THREE.OctahedronGeometry(0.03 * U, 0); fl.translate(Math.cos(i * 1.6) * 0.15 * U, H * 0.6 * U, Math.sin(i * 1.6) * 0.15 * U); parts.push(farmColGeo(fl, 0xf7f2e8)); }
-        if (look === 'ripe') for (let i = 0; i < 6; i++) { const pod = new THREE.CylinderGeometry(0.012 * U, 0.012 * U, 0.14 * U, 4); pod.rotateZ(0.3); pod.translate(Math.cos(i * 1.1) * 0.16 * U, H * 0.4 * U, Math.sin(i * 1.1) * 0.16 * U); parts.push(farmColGeo(pod, 0x5aa83a)); }
-      } else {
-        // hay: orchardgrass tillers and alfalfa stems, purple flowers at first bloom
-        const H = { sprout: 0.15, leafy: 0.4, head: 0.65, ripe: 0.75 }[look] || 0.12;
-        parts.push(...farmBlades(look === 'sprout' ? 6 : 10, H * U, 0.035 * U, look === 'ripe' ? 0x6a9a45 : green, 0.3, 0.5 * U, 0.6));
-        leaves(look === 'sprout' ? 3 : 8, 0.4, H * 0.6, 0x4f8a35, 0.3, 0.05, 0.4);
-        if (look === 'ripe' || look === 'head') for (let i = 0; i < (look === 'ripe' ? 7 : 3); i++) { const fl = new THREE.OctahedronGeometry(0.035 * U, 0); fl.scale(1, 1.6, 1); fl.translate(Math.cos(i * 2.1) * 0.35 * U, (H - 0.03) * U, Math.sin(i * 2.1) * 0.35 * U); parts.push(farmColGeo(fl, 0x8a5bb8)); }
-      }
-      const geo = farmJoinGeos(parts);
-      if (typeof markSway === 'function') markSway(geo, 0, 0.8 * U, 0.5);
-      geo.computeBoundingSphere();
-      return geo;
-    }
-if (typeof farmClumpGeometry === 'function') {
-  const farm2OrigClump = farmClumpGeometry;
-  farmClumpGeometry = function (crop, look) {
-      const C = FARM_CROPS[crop];
-      if (!C || C.use === 'grain' || !C.use) return farm2OrigClump(crop, look);
-      const key = crop + ':' + look;
-      if (!farmClumpCache[key]) farmClumpCache[key] = farm2ClumpGeometry(crop, look);
-      return farmClumpCache[key];
-    };
-}
-
 // --- Orchard trees: a tall-spindle tree (trunk, leader, short limbs), blossom and fruit, instanced -------
 let farm2TreeGeos = null;
 function farm2TreeGeometries() {

@@ -1,0 +1,447 @@
+// Kelo-bot-1 — js/crops.js
+// Loaded after naturefarm.js. How a sown field looks. Three things, one draw call each:
+//   the stand   one raised cover over the whole field with the crop seen from above on it (assets/textures/farm/
+//               crop_*.webp, tools/blender/nature/crops.py). It is what closes the field: no soil shows through a
+//               full crop at any distance and any graphics level. Near the camera it lies low, further off it
+//               rises to the crop's own height.
+//   the plants  patches of real stems, leaves and ears (assets/models/nature/crops.glb) that stand out of the cover
+//               near the camera and sink into it with distance: nothing ends at a line, nothing pops up. Close by a
+//               second set stands between them.
+//   the stubble where the combine, the mower or the digger has been, with the straw it threw out.
+// The cut is where the knife is: the cover's edge and the plants follow it every frame (cropCutFrame), and what is
+// left standing of a strip is kept in the field's own record (f.op.cut), so a half cut strip is one after a reload too.
+// The plants sway with the trees' wind (js/realism.js), and the wind runs over the cover as a slow light wave.
+const CROP_PATCH_X = 1.52 * FARM_U, CROP_PATCH_Z = 0.76 * FARM_U, CROP_TILE = 3.04 * FARM_U;
+// How far the plants stand out (units), and the second set between them
+const CROP_REACH = { high: [38, 12], balanced: [32, 10], fast: [26, 8] };
+// Each crop's heights by look (metres, as the models), its picture from above, and what shows between the rows
+const CROP_STANDS = {
+  wheat: { tall: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.87 }, tile: { sprout: 'wheat_leafy', leafy: 'wheat_leafy', any: 'wheat_ear' }, second: 'head' },
+  canola: { tall: { sprout: 0.08, leafy: 0.3, flower: 1.2, turning: 1.3, ripe: 1.25 }, tile: { sprout: 'canola_leafy', leafy: 'canola_leafy', flower: 'canola_flower', any: 'canola_pod' }, second: { flower: 'flower', any: 'pod' } },
+  corn: { tall: { sprout: 0.2, leafy: 0.9, head: 2.4, turning: 2.5, ripe: 2.5 }, tile: { sprout: 'corn_leafy', leafy: 'corn_leafy', any: 'corn_top' }, second: 'tassel' },
+  potato: { tall: { sprout: 0.12, leafy: 0.4, flower: 0.55, turning: 0.4, ripe: 0.16 }, tile: { any: 'potato' }, second: { flower: 'flower' }, rows: 1 },
+  carrot: { tall: { sprout: 0.06, leafy: 0.2, head: 0.38, ripe: 0.42 }, tile: { any: 'carrot' }, second: {}, rows: 1 },
+  squash: { tall: { sprout: 0.07, leafy: 0.36, flower: 0.48, turning: 0.5, ripe: 0.36 }, tile: { any: 'squash' }, second: { flower: 'flower' }, rows: 1 },
+  bean: { tall: { sprout: 0.08, leafy: 0.3, flower: 0.4, ripe: 0.45 }, tile: { any: 'bean' }, second: {}, rows: 1 },
+  hay: { tall: { sprout: 0.15, leafy: 0.4, head: 0.65, ripe: 0.75 }, tile: { any: 'hay' }, second: {} }
+};
+// The pictures' own mean light, evened out so the cover is as light as the plants that stand in it
+const CROP_LIGHT = { wheat_leafy: 1.05, wheat_ear: 1.05, canola_leafy: 0.72, canola_flower: 1.05, canola_pod: 1.4, corn_leafy: 0.85, corn_top: 0.74, potato: 0.68, carrot: 0.8, squash: 0.7, bean: 0.85, hay: 0.78 };
+// How high in its picture a crop is where only its rows' crowns show (a third of the ground): what a young one is drawn from
+const CROP_CROWN = { wheat_leafy: 0.5, canola_leafy: 0.85, corn_leafy: 0.57, potato: 0.77, carrot: 0.43, squash: 0.85, bean: 0.63, hay: 0.71 };
+const CROP_CUTS = { harvest: 1, mow: 1, dig: 1 };   // the passes that take the crop off
+const cropOf = (t, look) => (typeof t === 'string' ? t : t[look] || t.any);
+let cropParts = null;          // the models' parts, once loaded
+const cropGeos = {}, cropTiles = {};
+
+// A crop's height now, in metres: it grows on from one look into the next
+function cropHeight(crop, g) {
+      const C = FARM_CROPS[crop], T = CROP_STANDS[crop].tall;
+      let was = 0, h = 0;
+      C.stages.forEach((s, i) => {
+        if (g < s[0] || !T[s[2]]) return;
+        const next = C.stages[i + 1] ? C.stages[i + 1][0] : s[0] + 0.05, t = Math.min(1, (g - s[0]) / ((next - s[0]) * 0.6));
+        h = was + (T[s[2]] - was) * (was ? t : 0.5 + 0.5 * t);
+        was = T[s[2]];
+      });
+      return h;
+    }
+// How much of the ground a crop covers now: 1 is a closed stand (between the rows of a plot some earth always shows)
+function cropCover(crop, g, look) {
+      const S = CROP_STANDS[crop], full = S.rows ? 0.84 : 1;
+      if (look === 'sprout') return 0.3 * full;
+      if (look === 'leafy') { const s = FARM_CROPS[crop].stages, i = s.findIndex(q => q[2] === 'leafy'), t = Math.min(1, (g - s[i][0]) / (s[i + 1][0] - s[i][0])); return (0.55 + 0.45 * t) * full; }
+      return S.rows && look === 'ripe' && crop === 'potato' ? 0.5 : full;
+    }
+function cropTile(name) {
+      if (!cropTiles[name]) {
+        const t = cropTiles[name] = new THREE.TextureLoader().load(`assets/textures/farm/crop_${name}.webp`);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+      }
+      return cropTiles[name];
+    }
+// One patch of a crop at a look, all its parts in one geometry: place, colour, and how far it sways
+function cropPatchGeometry(crop, look, extra) {
+      const key = (extra ? 'cropx_' : 'crop_') + (look === 'stubble' && crop !== 'corn' ? 'any' : crop) + '_' + look;
+      if (cropGeos[key] !== undefined) return cropGeos[key];
+      const list = [];
+      cropParts.forEach((g, name) => { if (name.startsWith(key + '_')) list.push([g, new THREE.Color(natureCropRoleHex(crop, look, name.slice(key.length + 1)))]); });
+      if (!list.length) return (cropGeos[key] = null);
+      let n = 0, m = 0, top = 0.01;
+      list.forEach(([g]) => { n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; });
+      const pos = new Float32Array(n * 3), nor = new Int8Array(n * 3), col = new Float32Array(n * 3), sway = new Float32Array(n), idx = new (n > 65535 ? Uint32Array : Uint16Array)(m);
+      list.forEach(([g]) => { const P = g.attributes.position; for (let i = 0; i < P.count; i++) top = Math.max(top, P.getY(i)); });
+      const low = look === 'stubble' ? 0.7 : 0.5;     // darker down in the stand
+      let o = 0, q = 0;
+      list.forEach(([g, c]) => {
+        const P = g.attributes.position;
+        for (let i = 0; i < (g.index ? g.index.count : P.count); i++) idx[q++] = o + (g.index ? g.index.getX(i) : i);
+        for (let i = 0; i < P.count; i++, o++) {
+          const y = P.getY(i), t = Math.max(0, Math.min(1, y / top)), k = low + (1 - low) * t;
+          pos[o * 3] = P.getX(i) * FARM_U; pos[o * 3 + 1] = y * FARM_U; pos[o * 3 + 2] = P.getZ(i) * FARM_U; nor[o * 3 + 1] = 127;
+          col[o * 3] = c.r * k; col[o * 3 + 1] = c.g * k; col[o * 3 + 2] = c.b * k;
+          sway[o] = look === 'stubble' ? 0 : t * t * Math.min(1, top) * 0.7;
+        }
+      });
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('keloSway', new THREE.BufferAttribute(sway, 1));
+      geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      geo.computeBoundingSphere();
+      geo.userData.natureModel = 'crop';
+      return (cropGeos[key] = geo);
+    }
+
+// --- The materials: one of each per field, all with the same programs ----------------------------------------------
+// The stand and the plants are lit alike (all of it faces up, as a field does from any side), so where the one goes
+// over into the other shows in no light.
+// (and dull: straw and leaves have no shine at a flat angle, which would lay a grey veil over a field)
+const CROP_DULL = '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( 0.0 ); material.specularColorBlended = vec3( 0.0 ); material.specularF90 = 0.0;';
+const CROP_WAVE = `float cropWave( vec2 p ) { float a = dot( p, keloWindDir ) * 0.11 - keloWindTime * 0.9, b = dot( p, vec2( - keloWindDir.y, keloWindDir.x ) ) * 0.05;
+	return 1.0 + ( sin( a + 1.7 * sin( b ) ) + 0.5 * sin( a * 2.3 + b * 3.1 ) ) * 0.05 * cropBlow; }`;
+function cropPlantMaterial(U, stub) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+      m.onBeforeCompile = shader => {
+        foliageSwayShader(shader);
+        Object.assign(shader.uniforms, U);
+        shader.vertexShader = `uniform float cropGrow; uniform vec2 cropReach; uniform float cropSink; uniform vec4 cropCut; uniform float cropBlow;
+${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
+	vec3 cropAt = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
+	{
+		vec2 cropRoot = ( modelMatrix * instanceMatrix[3] ).xz;
+		transformed.y *= cropGrow * mix( 1.0, cropSink, smoothstep( cropReach.x, cropReach.y, distance( cropRoot, cameraPosition.xz ) ) );
+		// the strip under the knife (z from, z to, standing from x, to x)
+		if ( cropRoot.y > cropCut.x && cropRoot.y < cropCut.y ) { if ( ( cropAt.x > cropCut.z && cropAt.x < cropCut.w ) == ${stub ? 'true' : 'false'} ) transformed.y = -0.2; }
+	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( ( modelMatrix * instanceMatrix[3] ).xz );')}`;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', CROP_DULL);
+      };
+      m.customProgramCacheKey = () => 'cropPlants' + (stub ? 'Stub' : '');
+      return m;
+    }
+// The weeds': sways and is lit as the crop, nothing more (js/farm.js farmFillWeeds)
+let cropWeedMat = null;
+function cropWeedMaterial() {
+      if (cropWeedMat) return cropWeedMat;
+      cropWeedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+      cropWeedMat.onBeforeCompile = shader => { foliageSwayShader(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', CROP_DULL); };
+      cropWeedMat.customProgramCacheKey = () => 'cropWeeds';
+      return cropWeedMat;
+    }
+function cropStandMaterial(U) {
+      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 });
+      m.onBeforeCompile = shader => {
+        Object.assign(shader.uniforms, U, FOLIAGE_WIND);
+        shader.vertexShader = `attribute vec2 cropUp; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
+${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
+	{
+		float cropD = distance( transformed.xz, cameraPosition.xz );
+		float cropRough = sin( transformed.x * 1.31 + transformed.z * 0.37 ) * sin( transformed.z * 0.83 - transformed.x * 0.21 );
+		float cropRise = smoothstep( cropReach.x * 0.3, cropReach.y, cropD );
+		transformed.y += cropUp.x * cropH * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
+		vCrop = vec4( transformed.x, transformed.z, cropUp );
+		vCropFar = vec3( smoothstep( 25.0, 110.0, cropD ), cropWave( transformed.xz ) * ( 1.0 + 0.06 * cropRough ), cropRise );
+	}`)}`;
+        shader.fragmentShader = `uniform sampler2D cropTile; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
+${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	{
+		// from the side the picture is drawn out downward: stems
+		float cropDown = 1.0 - vCrop.z;
+		vec2 cropUv = vCrop.w > 1.5 ? vec2( vCrop.x, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vCrop.w > 0.5 ? vec2( vCrop.y, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vec2( vCrop.x, - vCrop.y );
+		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)} ).rgb;
+		float cropC = mix( smoothstep( cropCovers.x, cropCovers.x + 0.14, cropT.b ), cropCovers.y, vCropFar.x );
+		vec3 cropOn = mix( cropPlant, cropSecond, cropT.g ) * cropT.r * cropCovers.z * vCropFar.y * mix( cropDeep, 1.0, vCropFar.z );
+		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z ) * mix( 1.0, 0.45, cropDown );
+		diffuseColor.rgb *= cropOn;
+		#ifndef OPAQUE
+		diffuseColor.a = vCrop.w > 0.5 ? 0.0 : cropC;      // (a young crop: the earth shows between)
+		#endif
+	}`).replace('#include <lights_physical_fragment>', CROP_DULL)}`;
+      };
+      m.customProgramCacheKey = () => 'cropStand';
+      return m;
+    }
+
+// --- A field's stand ---------------------------------------------------------------------------------------------------
+// The pass that takes this field's crop off, and in how many strips (the cover is made strip by strip, js/farm.js farmStrips)
+function cropPassOf(f) { return f.op && CROP_CUTS[f.op.key] ? f.op.key : f.crop === 'hay' ? 'mow' : CROP_STANDS[f.crop] && CROP_STANDS[f.crop].rows ? 'dig' : 'harvest'; }
+function cropStandMesh(f, n, mat) {
+      const w = f.x1 - f.x0, h = (f.z1 - f.z0) / n, nx = Math.max(2, Math.ceil(w / 3)), nz = Math.max(2, Math.ceil(h / 2.2));
+      // each strip: its top, then the walls at its two long sides and at its two ends
+      const perStrip = (nx + 1) * (nz + 1) + (nx + 1) * 4 + (nz + 1) * 4, N = perStrip * n;
+      const pos = new Float32Array(N * 3), up = new Float32Array(N * 2), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), idx = [];
+      let o = 0;
+      const put = (x, z, top, side, nx1, nz1) => { pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + (top ? 0.05 : 0); pos[o * 3 + 2] = z; up[o * 2] = top; up[o * 2 + 1] = side; nor[o * 3] = nx1 * 60; nor[o * 3 + 1] = 112; nor[o * 3 + 2] = nz1 * 60; return o++; };
+      const X = i => f.x0 + w * i / nx;
+      for (let s = 0; s < n; s++) {
+        const z1 = f.z1 - s * h, z0 = z1 - h, Z = k => z0 + (z1 - z0) * k / nz, t0 = o;
+        for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) put(X(i), Z(k), 1, 0, 0, 0);
+        for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const a = t0 + i * (nz + 1) + k, b = a + nz + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+        for (const [z, d] of [[z0, -1], [z1, 1]]) {
+          const q = o;
+          for (let i = 0; i <= nx; i++) { put(X(i), z, 1, 2, 0, d); put(X(i), z, 0, 2, 0, d); }
+          for (let i = 0; i < nx; i++) { const a = q + i * 2, b = a + 2; if (d > 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
+        }
+        for (const [x, d] of [[f.x0, -1], [f.x1, 1]]) {
+          const q = o;
+          for (let k = 0; k <= nz; k++) { put(x, Z(k), 1, 1, d, 0); put(x, Z(k), 0, 1, d, 0); }
+          for (let k = 0; k < nz; k++) { const a = q + k * 2, b = a + 2; if (d < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('cropUp', new THREE.BufferAttribute(up, 2));
+      geo.setIndex(N > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+      geo.computeBoundingSphere(); geo.boundingSphere.radius += 5;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.name = 'farmCropStand:' + f.id; mesh.receiveShadow = true; mesh.raycast = () => {};
+      mesh.userData.solidPass = 'soft plants bend aside';
+      mesh.userData.strips = { n, perStrip, base: pos.slice(), was: Array.from({ length: n }, () => f.x0 + '|' + f.x1) };
+      if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(mesh);
+      return mesh;
+    }
+// Strip s stands from x = lo to hi (lo >= hi: it is all cut). Whatever lies beyond is drawn in onto the cut's edge
+function cropStripStands(mesh, s, lo, hi) {
+      const S = mesh.userData.strips, key = lo + '|' + hi;
+      if (s >= S.n || S.was[s] === key) return;
+      S.was[s] = key;
+      const P = mesh.geometry.attributes.position, a = P.array, B = S.base, i0 = s * S.perStrip;
+      if (hi < lo) hi = lo;
+      for (let i = i0; i < i0 + S.perStrip; i++) {
+        const x = B[i * 3], z = B[i * 3 + 2], c = Math.max(lo, Math.min(hi, x));
+        a[i * 3] = c;
+        a[i * 3 + 1] = c === x ? B[i * 3 + 1] : getAnalyticalGroundHeight(c, z) + B[i * 3 + 1] - getAnalyticalGroundHeight(x, z);
+      }
+      P.addUpdateRange(i0 * 3, S.perStrip * 3); P.needsUpdate = true;
+    }
+// What still stands of strip i: [from x, to x], or null when nothing does
+function cropStanding(f, i) {
+      const op = f.op;
+      if (!op || !CROP_CUTS[op.key]) return [f.x0, f.x1];
+      if (op.done[i]) return null;
+      const c = op.cut && op.cut[i];
+      if (c) return c[0] < c[1] ? c : null;
+      if (op.cur === i && op.prog > 0) { const x = f.x0 + (f.x1 - f.x0) * (op.dir > 0 ? op.prog : 1 - op.prog); return op.dir > 0 ? [x, f.x1] : [f.x0, x]; }   // (a save from before f.op.cut)
+      return [f.x0, f.x1];
+    }
+function cropStripAt(f, n, z) { return Math.max(0, Math.min(n - 1, Math.floor((f.z1 - z) / ((f.z1 - f.z0) / n)))); }
+
+// --- The plants near the camera ----------------------------------------------------------------------------------------
+function cropSpots(f) {
+      const nx = Math.max(1, Math.round((f.x1 - f.x0) / CROP_PATCH_X)), nz = Math.max(1, Math.round((f.z1 - f.z0) / CROP_PATCH_Z)), dx = (f.x1 - f.x0) / nx, dz = (f.z1 - f.z0) / nz;
+      const at = new Float32Array(nx * nz);
+      for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) at[k * nx + i] = getAnalyticalGroundHeight(f.x0 + (i + 0.5) * dx, f.z0 + (k + 0.5) * dz);
+      return { nx, nz, dx, dz, y: at };
+    }
+function cropInstanced(f, name, geo, mat, max) {
+      const im = new THREE.InstancedMesh(geo, mat, max);
+      im.name = 'farmCrop' + name + ':' + f.id; im.castShadow = false; im.receiveShadow = true; im.count = 0; im.visible = false; im.raycast = () => {};
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3);
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(im);
+      farmGroup.add(im);
+      return im;
+    }
+// Pests brown a patch of the field
+function cropPests(f, x, z) { return f.p > 0 ? Math.max(0, f.p * 1.4 - Math.abs(Math.sin(x * 0.05 + z * 0.04))) : 0; }
+// Only what the camera looks at is planted, with 25 degrees to spare on each side: planted anew once he has gone 3 units or
+// looked 12 degrees round, in the same frame, so it is never seen missing. (Looking steeply down, all round.)
+const cropSee = { x: 0, z: 1, cos: -1, at: new THREE.Vector3() }, CROP_TURN = Math.cos(12 * Math.PI / 180);
+function cropLookWhere() {
+      const v = camera.getWorldDirection(cropSee.at), l = Math.hypot(v.x, v.z);
+      if (l < 0.75) { cropSee.cos = -1; cropSee.x = 0; cropSee.z = 1; return; }
+      const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1) * Math.hypot(1, camera.aspect));   // (to the picture's corner)
+      cropSee.x = v.x / l; cropSee.z = v.z / l; cropSee.cos = Math.cos(Math.min(Math.PI, half + 0.44));
+    }
+// Fill a set with the patches within `reach` of the camera that `want(strip, x)` lets stand (swath: only those along the middle of a strip)
+function cropFill(f, K, im, reach, want, swath) {
+      const S = K.spots, cx = camera.position.x, cz = camera.position.z, a = im.instanceMatrix.array, c = im.instanceColor.array, n = K.n, max = im.instanceMatrix.count, h = (f.z1 - f.z0) / n;
+      const i0 = Math.max(0, Math.floor((cx - reach - f.x0) / S.dx)), i1 = Math.min(S.nx - 1, Math.floor((cx + reach - f.x0) / S.dx)), k0 = Math.max(0, Math.floor((cz - reach - f.z0) / S.dz)), k1 = Math.min(S.nz - 1, Math.floor((cz + reach - f.z0) / S.dz));
+      let o = 0, lo = Infinity, hi = -Infinity;
+      const L = [];
+      for (let k = k0; k <= k1; k++) {
+        const z = f.z0 + (k + 0.5) * S.dz, s = cropStripAt(f, n, z);
+        if (swath && Math.abs(z - (f.z1 - (s + 0.5) * h)) > S.dz * 0.5) continue;
+        for (let i = i0; i <= i1; i++) {
+          const x = f.x0 + (i + 0.5) * S.dx, d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
+          if (d > reach * reach || (d > 36 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x)) continue;
+          L.push({ d, k, i });
+        }
+      }
+      // the nearest first: what stands behind them is then not painted for nothing
+      L.sort((p, q) => p.d - q.d);
+      for (const { k, i } of L) {
+          if (o >= max) break;
+          const x = f.x0 + (i + 0.5) * S.dx, z = f.z0 + (k + 0.5) * S.dz, j = Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1, t = j < 0.5 ? 1 : -1, y = S.y[k * S.nx + i], q = o * 16;
+          // turned end for end every other one; sideways never, or the rows would break
+          a.fill(0, q, q + 16); a[q] = t * S.dx / CROP_PATCH_X; a[q + 5] = 0.93 + 0.14 * ((j * 13) % 1); a[q + 10] = t * S.dz / CROP_PATCH_Z; a[q + 12] = x; a[q + 13] = y; a[q + 14] = z; a[q + 15] = 1;
+          const b = 0.9 + 0.2 * ((j * 7) % 1), e = cropPests(f, x, z);
+          c[o * 3] = b * (1 - e * 0.25); c[o * 3 + 1] = b * (1 - e * 0.45); c[o * 3 + 2] = b * (1 - e * 0.6);
+          if (y < lo) lo = y;
+          if (y > hi) hi = y;
+          o++;
+      }
+      im.count = o; im.visible = o > 0;
+      if (!o) return;
+      im.instanceMatrix.clearUpdateRanges(); im.instanceMatrix.addUpdateRange(0, o * 16); im.instanceMatrix.needsUpdate = true;
+      im.instanceColor.clearUpdateRanges(); im.instanceColor.addUpdateRange(0, o * 3); im.instanceColor.needsUpdate = true;
+      im.boundingSphere = im.boundingSphere || new THREE.Sphere(); im.boundingSphere.center.set(cx, (lo + hi) / 2, cz); im.boundingSphere.radius = reach + (hi - lo) / 2 + 5;
+    }
+
+// --- All of it for one field (js/farm.js calls it when the field changes, and every frame) --------------------------------
+function cropDrop(K) {
+      ['stand', 'plants', 'extra', 'stub', 'straw'].forEach(k => { const o = K[k]; K[k] = null; if (!o) return; farmGroup.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); });
+    }
+function cropKit(f, M) {
+      if (M.crop) return M.crop;
+      const v = value => ({ value }), cut = v(new THREE.Vector4(1, -1, 0, 0)), blow = v(1);
+      const U = { cropH: v(1), cropLift: v(new THREE.Vector2()), cropReach: v(new THREE.Vector2(20, 30)), cropTile: v(null), cropPlant: v(new THREE.Color()), cropSecond: v(new THREE.Color()), cropCovers: v(new THREE.Vector3()), cropDeep: v(0.6), cropSide: v(new THREE.Vector3()), cropBlow: blow };
+      const P = { cropGrow: v(1), cropReach: U.cropReach, cropSink: v(0.5), cropCut: cut, cropBlow: blow }, E = { ...P, cropReach: v(new THREE.Vector2()) };
+      const B = { cropGrow: v(1), cropReach: v(new THREE.Vector2()), cropSink: v(0.1), cropCut: cut, cropBlow: v(0) };
+      return (M.crop = { U, P, E, B, cut, spots: cropSpots(f), n: 1, look: null, kind: '', key: '', x: 1e9, z: 1e9, dx: 0, dz: 0, cos: 9, cutting: null, mat: { stand: cropStandMaterial(U), plants: cropPlantMaterial(P), extra: cropPlantMaterial(E), stub: cropPlantMaterial(B, true) } });
+    }
+function farmFillCrop(f, force = false) {
+      const M = farmFieldMeshes[f.id];
+      if (!M || !camera) return;
+      const K = cropKit(f, M);
+      if (!cropParts && !K.asked) { K.asked = true; natureWhenLoaded('crops', parts => { cropParts = parts; }); }
+      const st = CROP_STANDS[f.crop] ? farmCropStage(f) : null, look = st && st.look !== 'bare' ? st.look : null, cutting = Boolean(f.op && CROP_CUTS[f.op.key]);
+      const corn = (f.crop || f.lastCrop) === 'corn', stub = f.soil === 'stubble' || (cutting && f.op.key === 'harvest') ? (corn ? 'corn' : 'any') : cutting && f.op.key === 'mow' ? 'hay' : '';
+      const level = typeof graphicsLevel === 'string' && CROP_REACH[graphicsLevel] ? graphicsLevel : 'balanced', reach = CROP_REACH[level][0], near = CROP_REACH[level][1];
+      const kind = (look ? f.crop + ':' + look : '') + '|' + stub + '|' + (cutting ? f.op.key : '') + '|' + (cropParts ? 1 : 0);
+      if (K.kind !== kind) { cropRemake(f, M, K, kind, look, stub); force = true; }
+      if (force || K.level !== level) { K.level = level; cropLook(f, M, K, look, stub, reach, near); force = true; }
+      if (cutting) cropCutFrame(f, K); else if (K.cutting !== null) { K.cutting = null; K.cut.value.set(1, -1, 0, 0); }
+      cropLookWhere();
+      if (!force && K.key === K.cutting && K.cos === cropSee.cos && K.dx * cropSee.x + K.dz * cropSee.z > CROP_TURN && Math.abs(camera.position.x - K.x) + Math.abs(camera.position.z - K.z) < 3) return;
+      K.dx = cropSee.x; K.dz = cropSee.z; K.cos = cropSee.cos; K.key = K.cutting; K.x = camera.position.x; K.z = camera.position.z;
+      const rows = Array.from({ length: K.n }, (_, i) => (look ? cropStanding(f, i) : null));
+      // (in the strip under the knife both stand; the cut itself is drawn: cropPlantMaterial)
+      const stands = (s, x) => s === K.cutting || (rows[s] !== null && x > rows[s][0] && x < rows[s][1]), cut = (s, x) => s === K.cutting || !(rows[s] !== null && x > rows[s][0] && x < rows[s][1]);
+      if (K.plants) cropFill(f, K, K.plants, reach + 3, stands);
+      if (K.extra) cropFill(f, K, K.extra, near + 3, stands);
+      if (K.stub) cropFill(f, K, K.stub, reach * 0.7 + 3, cut);
+      if (K.straw) cropFill(f, K, K.straw, reach * 0.7 + 3, cut, true);
+    }
+function cropRemake(f, M, K, kind, look, stub) {
+      cropDrop(K); K.kind = kind; K.n = farmStrips(f, look ? cropPassOf(f) : 'harvest'); K.look = look; K.cutting = null;
+      const S = K.spots, R = CROP_REACH.high, set = r => Math.min(S.nx * S.nz, Math.ceil(Math.PI * (r + 6) * (r + 6) / (S.dx * S.dz)) + 60), add = (k, name, geo, mat, r) => { if (geo) K[k] = cropInstanced(f, name, geo, mat, set(r)); };
+      if (look) { K.stand = cropStandMesh(f, K.n, K.mat.stand); farmGroup.add(K.stand); }
+      if (!cropParts) return;
+      if (look) { add('plants', '', cropPatchGeometry(f.crop, look), K.mat.plants, R[0]); add('extra', 'Near', cropPatchGeometry(f.crop, look, true), K.mat.extra, R[1]); }
+      if (stub === 'hay') add('stub', 'Stubble', cropPatchGeometry('hay', 'sprout'), K.mat.stub, R[0] * 0.7);
+      else if (stub) { add('stub', 'Stubble', cropPatchGeometry(stub, 'stubble'), K.mat.stub, R[0] * 0.7); add('straw', 'Straw', cropPatchGeometry(stub, 'stubble', true), K.mat.stub, R[0] * 0.7); }
+    }
+// (thin stems against the dark come out deeper in colour than a flat face of the same: the cover is given that depth)
+function cropDeepen(c) { const m = Math.max(c.r, c.g, c.b) || 1, k = 0.5; return c.setRGB(c.r * Math.pow(c.r / m, k), c.g * Math.pow(c.g / m, k), c.b * Math.pow(c.b / m, k)); }
+// Height, cover, colours and light for the crop as it is today
+function cropLook(f, M, K, look, stub, reach, near) {
+      const U = K.U;
+      K.B.cropReach.value.set(reach * 0.35, reach * 0.7); K.B.cropGrow.value = stub === 'hay' ? 0.55 : 1;
+      M.soil.visible = true;
+      if (!look) return;
+      const S = CROP_STANDS[f.crop], H = cropHeight(f.crop, f.g), cover = cropCover(f.crop, f.g, look), tile = cropOf(S.tile, look), closed = cover > 0.97;
+      U.cropH.value = H * FARM_U;
+      U.cropLift.value.set(closed ? (H > 1.6 ? 0.3 : 0.42) : 0.06, closed ? 0.86 : 0.45); U.cropDeep.value = closed ? 0.55 : 0.85;   // (deep down between the plants it is darker)
+      U.cropReach.value.set(reach * 0.55, reach); K.E.cropReach.value.set(near * 0.5, near);
+      K.P.cropGrow.value = H / S.tall[look]; K.P.cropSink.value = closed ? 0.5 : 0.05;   // (the near set shares both)
+      U.cropBlow.value = Math.min(1, H / 0.5) * (S.rows ? 0.3 : 1);
+      if (H > 1.6) U.cropSide.value.set(1.0, 1.0, 0.95); else U.cropSide.value.set(1.7, 0.07, 0.6);   // (corn shows its leaves from the side, the others their stems)
+      U.cropTile.value = cropTile(tile);
+      cropDeepen(U.cropPlant.value.setHex(natureCropRoleHex(f.crop, look, 'plant'))); cropDeepen(U.cropSecond.value.setHex(natureCropRoleHex(f.crop, look, cropOf(S.second, look) || 'plant')));
+      // (a young crop lies over its field's earth, a closed one hides it)
+      const m = K.mat.stand;
+      if (m.transparent === closed) { m.transparent = !closed; m.depthWrite = closed; m.needsUpdate = true; }
+      K.stand.renderOrder = closed ? 1 : -1;   // (a closed one after all that stands in it and before it: nothing is painted twice)
+      // (from which height in the picture on it is plant, how much of it is on average, and how light)
+      U.cropCovers.value.set(closed ? -0.2 : 0.03 + (CROP_CROWN[tile] - 0.03) * Math.min(1, (1 - cover / (S.rows ? 0.84 : 1)) / 0.7), cover, CROP_LIGHT[tile]);
+      // the field's own unevenness, and what the pests have browned
+      const c = K.stand.geometry.attributes.color, base = K.stand.userData.strips.base;
+      for (let i = 0; i < c.count; i++) {
+        const x = base[i * 3], z = base[i * 3 + 2], e = cropPests(f, x, z), k = 0.95 + 0.08 * Math.sin(x * 0.061 + 1.3 * Math.sin(z * 0.047)) + 0.05 * Math.sin(z * 0.13 + x * 0.027);
+        c.setXYZ(i, k * (1 - e * 0.25), k * (1 - e * 0.45), k * (1 - e * 0.6));
+      }
+      c.needsUpdate = true;
+      M.soil.visible = !closed || Boolean(f.op);   // (under a closed stand nobody sees it)
+      cropStandCut(f, K);
+    }
+function cropStandCut(f, K) { for (let s = 0; s < K.n; s++) { const q = cropStanding(f, s); cropStripStands(K.stand, s, q ? q[0] : f.x0, q ? q[1] : f.x0); } }
+
+// --- The cut -----------------------------------------------------------------------------------------------------------
+// Where the knife (or the digger's share) is now: the tool itself, and for the combine's header the knife behind its
+// foremost point (measured once along the way it points)
+const cropKnives = new WeakMap(), CROP_KNIFE = { header: 0.8 };
+function cropKnifeAt(impl) {
+      const m = farmImplMeshes[impl];
+      if (!m || state.riding == null) return null;
+      m.updateWorldMatrix(true, false);
+      const e = m.matrixWorld.elements;
+      if (CROP_KNIFE[impl] === undefined) return e[12];
+      const h = state.botRotY || 0;
+      let reach = cropKnives.get(m);
+      if (reach === undefined) {
+        const turn = new THREE.Matrix4().makeRotationY(-h), b = new THREE.Box3(), v = new THREE.Vector3(); reach = 0;
+        m.traverse(o => {
+          if (!o.isMesh || !o.visible) return;
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          b.copy(o.geometry.boundingBox);
+          for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).applyMatrix4(o.matrixWorld); v.x -= e[12]; v.z -= e[14]; reach = Math.max(reach, v.applyMatrix4(turn).z); }
+        });
+        cropKnives.set(m, reach -= CROP_KNIFE[impl]);
+      }
+      return e[12] + Math.sin(h) * reach;
+    }
+function cropCutFrame(f, K) {
+      const op = f.op, i = op.cur != null && !op.done[op.cur] ? op.cur : null, h = Math.sin(state.botRotY || 0);
+      if (i !== null && farmImplState.working === FARM_OPS[op.key].impl && Math.abs(h) > 0.9) {
+        const x = cropKnifeAt(farmImplState.working);
+        if (x !== null) { const c = (op.cut = op.cut || {})[i] || (op.cut[i] = [f.x0, f.x1]); if (h > 0) c[0] = Math.max(c[0], Math.min(f.x1, x)); else c[1] = Math.min(c[1], Math.max(f.x0, x)); }
+      }
+      if (op.cut) for (const q in op.cut) if (op.done[q]) delete op.cut[q];
+      K.cutting = i;
+      if (i === null) K.cut.value.set(1, -1, 0, 0);
+      else { const q = cropStanding(f, i), d = (f.z1 - f.z0) / K.n; K.cut.value.set(f.z1 - (i + 1) * d, f.z1 - i * d, q ? q[0] : f.x0, q ? q[1] : f.x0); }
+      if (K.stand) cropStandCut(f, K);
+    }
+
+// --- The ground: furrows, worked earth, straw --------------------------------------------------------------------------
+// The field's soil (js/farm.js) keeps its colours; this gives it what lies in it, close by and far (one picture, three uses)
+let cropGroundMat = null;
+function cropGroundMaterial() {
+      if (cropGroundMat) return cropGroundMat;
+      const m = cropGroundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
+      m.onBeforeCompile = shader => {
+        shader.uniforms.cropTile = { value: cropTile('ground') };
+        shader.vertexShader = 'attribute vec3 cropGround; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCropGround = cropGround; vCropXZ = transformed.xz;');
+        shader.fragmentShader = 'uniform sampler2D cropTile; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	{ vec3 cropG = texture2D( cropTile, vec2( vCropXZ.x, - vCropXZ.y ) / ${CROP_TILE.toFixed(4)} ).rgb * vec3( 1.39, 1.15, 1.43 );
+	diffuseColor.rgb *= mix( 1.0, dot( cropG * cropG, vCropGround ), min( 1.0, vCropGround.x + vCropGround.y + vCropGround.z ) ); }`);
+      };
+      m.customProgramCacheKey = () => 'cropGround';
+      return m;
+    }
+function cropGroundFill(f, mesh) {
+      const P = mesh.geometry.attributes.position;
+      let a = mesh.geometry.attributes.cropGround;
+      if (!a) { a = new THREE.BufferAttribute(new Uint8Array(P.count * 3), 3, true); mesh.geometry.setAttribute('cropGround', a); }
+      for (let i = 0; i < P.count; i++) {
+        const s = f.op && f.op.key === 'harvest' ? 'stubble' : farmStripLook(f, P.getX(i), P.getZ(i));
+        a.setXYZ(i, s === 'ploughed' ? 1 : 0, s === 'harrowed' || s === 'seeded' ? 1 : 0, s === 'stubble' ? 1 : 0);
+      }
+      a.needsUpdate = true;
+    }
+{
+  const buildSoil = farmBuildSoil, recolourSoil = farmRecolourSoil, soilColour = farmSoilColourAt;
+  farmBuildSoil = function (f) { const mesh = buildSoil(f); mesh.material = cropGroundMaterial(); cropGroundFill(f, mesh); return mesh; };
+  farmRecolourSoil = function (f, mesh) { recolourSoil(f, mesh); cropGroundFill(f, mesh); };
+  // under a crop being combined lies stubble already: it shows just where the knife has been. A mown meadow is short grass, not earth
+  farmSoilColourAt = function (c, f, x, z) {
+      soilColour(c, f, x, z);
+      if (f.op && f.op.key === 'harvest') c.setHex(FARM_SOIL_COLOURS.stubble);
+      else if (f.crop === 'hay' && f.soil === 'seeded' && ((f.op && f.op.key === 'mow') || (f.g > 0.05 && f.g < 0.4))) c.setHex(0x76874a);
+      return c;
+    };
+}

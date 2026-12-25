@@ -1659,6 +1659,8 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       // paver, "the way is blocked", BUG-547)
       const stands = (c, h) => {
         const hx = Math.cos(h), hz = -Math.sin(h), hw = vb.half || 1.5 * HV_U;
+        // (nor on what is drawn and in no list: the paver's place beside Pass Road was right on a street lamp, at (67.9, -66), and it was held there)
+        if (look) for (let t = vb.cx - vb.len / 2 + hw; t <= vb.cx + vb.len / 2 - hw + 1.4; t += 1.5) if (llDrawnNear(ll, c.x + hx * t, c.z + hz * t, hw + 0.2, true)) return false;
         for (let t = vb.cx - vb.len / 2; ; t = Math.min(t + 1.5, vb.cx + vb.len / 2)) { for (const sd of [0, -1, 1]) if (!open1(c.x + hx * t + hz * sd * hw, c.z + hz * t - hx * sd * hw)) return false; if (t >= vb.cx + vb.len / 2 - 1e-6) return true; }
       };
       const route = typeof articRoute === 'function' && LL_ARTIC;

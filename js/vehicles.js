@@ -2024,7 +2024,7 @@ async function driveSpinFirst(v, target, h) {
 // How far the low-loader backs out along its own tracks when it is held, the first time, the second and the third
 const ARTIC_OUTS = [8, 16, 30];
 async function driveVehicleRun(v, target, label, opts = {}) {
-      const driveStartedAt = Date.now();
+      const driveStartedAt = Date.now(), droveFrom = { x: v.x, z: v.z };
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
@@ -2292,11 +2292,14 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const short = Math.min(Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z), led ? Math.hypot(state.botPos.x - mv.x, state.botPos.z - mv.z) : Infinity);
       const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
       // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
+      // (the place itself is taken, a wall's corner 2 u from it: the way there was led beside it, js/driving.js, and as near as any drive ends is there. The
+      // paver 2.4 u from its place gave up its last turn, and the whole haul was "not there". One that got nowhere from where it stood is not)
+      const tk = typeof drvState !== 'undefined' && drvState.taken, besideTaken = !posed && gaveUp && tk && tk.id === v.id && tk.at >= driveStartedAt && Math.hypot(tk.x - arriveAt.x, tk.z - arriveAt.z) < 1 && Math.hypot(droveFrom.x - arriveAt.x, droveFrom.z - arriveAt.z) > DRIVE_ARRIVE_TOLERANCE * 2;
       const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
       // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
       const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= Math.max(DRIVE_BESIDE, size.len / 2 + DRIVE_ARRIVE_TOLERANCE);
       if (!beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
-      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
+      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp && !besideTaken ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

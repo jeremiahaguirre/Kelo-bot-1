@@ -1850,9 +1850,15 @@ if (typeof driveVehicle === 'function') {
         if (!(await lowloaderTransport(v, target, label))) return false;
         // (let down beside a place that is taken, a wall 2 u from it: that is as near as it gets. Driven on, the paver turned in the corner of the
         // garage hall until it stood wedged there, the haul was "not there" and it did not get out again for the way home)
-        const r = llBesideTaken(v, target, opts) || await driveVehicle(v, target, label, Object.assign({}, opts || {}, { ownPower: true }));
+        const beside = llBesideTaken(v, target, opts), last = () => driveVehicle(v, target, label, Object.assign({}, opts || {}, { ownPower: true })), off = () => Math.hypot(v.x - target.x, v.z - target.z);
+        let r = beside || await last();
         // (opts.keepRig: the caller has more to do at the machine first, and sends the rig home itself, llRigHome)
-        if (!(opts && opts.keepRig)) await llRigHome(state.vehicles.find(x => x.id === llLastRig));
+        if (!(opts && opts.keepRig)) {
+          const rig = state.vehicles.find(x => x.id === llLastRig);
+          await llRigHome(rig);
+          // (the rig itself stood in the way of the last metres: once more, now that it is gone. The excavator stayed 1.7 u short, and no ditch was dug, BUG-572)
+          if (!beside && rig && r === false && !v.broken && off() < LL_TRANSPORT_MIN && Math.hypot(rig.x - v.x, rig.z - v.z) > 20) r = await last();
+        }
         return r;
       }
       return llBaseDrive(v, target, label, opts);

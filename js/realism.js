@@ -1584,7 +1584,7 @@ function updateGrassTufts() {
       grassState.near = [];
       grassState.floors = grassFloorRects().filter(r => r.maxX > tg.x - R - 1 && r.minX < tg.x + R + 1 && r.maxZ > tg.z - R - 1 && r.minZ < tg.z + R + 1);
       (typeof worldObstacles !== 'undefined' ? worldObstacles : []).forEach(o => { if (Math.hypot(o.x - tg.x, o.z - tg.z) < R + (o.r || 1) + 1) grassState.near.push(o); });
-      (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ }); });
+      (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, ...(e.pro ? { hw: (e.width || 5.6) / 2 + (e.ditches ? 1.5 : 0.3) } : {}) }); });   // (a road of his own as wide as it is, its ditches too: grass stood in it, BUG-572)
       // The LA-only roads, the bridge's ramps and their verges while LA is on (js/roads.js laOnlyGroundAt)
       grassState.near.push(...grassLaRoadsNear(tg.x, tg.z, R));
       // His concrete paths and pads (js/plants.js)

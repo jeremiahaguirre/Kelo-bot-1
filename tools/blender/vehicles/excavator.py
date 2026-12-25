@@ -161,8 +161,8 @@ with on(dr):
     for c, d in ((y0+.07, .705), (.735, y1-.06)): box(.04, dl-.04, c, d, -.003, .003, 'glass', 0)
     rail([(.10, HA, -.010), (.10, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.010)], .010, S, .02); box(.04, dl-.04, HA-.016, HA+.016, -.011, .011, B, 0)
     box(dl-.13, dl-.03, .755, .805, -.026, -.013, B, 0); box(dl-.12, dl-.06, .772, .79, -.040, -.024, S, 0); box(dl-.13, dl-.03, .755, .795, .011, .036, B, 0)
-    rail([(dl-.075, .35, -.010), (dl-.075, .35, -.05), (dl-.075, .64, -.05), (dl-.075, .64, -.010)], .010, S, .02)      # the low pull at its free edge, worked from the ground (js/cabdoors.js)
-    rail([(.20, HA, .010), (.20, HA, .055), (dl-.14, HA, .055), (dl-.14, HA, .010)], .010, B, .02)      # and the one inside, his hand slides along it as he draws it shut
+    rail([(dl-.075, .35, .0), (dl-.075, .35, -.05), (dl-.075, .64, -.05), (dl-.075, .64, .0)], .010, S, .02)      # the low pull at its free edge, worked from the ground (js/cabdoors.js)
+    rail([(.20, HA, .0), (.20, HA, .055), (dl-.14, HA, .055), (dl-.14, HA, .0)], .010, B, .02)      # and the one inside, his hand slides along it as he draws it shut
     for y in (.45, 1.42): cyl((.0, y-.05, .010), (.0, y+.05, .010), .015, S, seg=8)
 empty('mark_door_L', (.18, HA, -.06), parent=dr)
 

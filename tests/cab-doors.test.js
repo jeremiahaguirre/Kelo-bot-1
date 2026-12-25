@@ -61,4 +61,9 @@ describe('cab doors by his hand', () => {
     for (let i = 1; i < 90; i++) assert.ok(Math.abs(r.out[i] - r.out[i - 1]) <= r.rate / 30 + 1e-6);
     const K = src.match(/excavator: \{.*open: ([\d.]+)/), v = +src.match(/shove: ([\d.]+)/)[1]; let a = 0.4, w = v, t = 0; while (a < +K[1]) { w = Math.max(1, w - 2 / 60); a += w / 60; t += 1 / 60; } assert.ok(t < 0.3, t + ' s');
   });
+  it('a back-hinged door is his to work only from the ground beside it, never up on a trailer', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/cabdoors.js'), 'utf8'), f = src.match(/function keloDoorOf\([\s\S]*?\n    \}/)[0], deck = +src.match(/deck: ([\d.]+) \* 1\.6/)[1] * 1.6;
+    const at = (glb, y) => Boolean(require('node:vm').runInNewContext(`${f} keloDoorOf({ position: { x: 0, y: ${y}, z: 0 }, userData: { door: { parent: {} } } })`, { KELO_DOOR: { deck }, KELO_DOORS: { excavator: { back: true }, pickup: {} }, getIslandGroundHeight: () => 1, keloCabOf: () => ({ model: { userData: { glbModel: 'vehicles/' + glb + '.glb' } } }) }));
+    assert.equal(at('excavator', 1.03), true); assert.equal(at('excavator', 2.69), false); assert.equal(at('pickup', 2.69), true);
+  });
 });

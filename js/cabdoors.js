@@ -19,13 +19,15 @@ const KELO_DOORS = {
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
 };
 KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
-const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4 };
+const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6 };
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 const _kdA = new THREE.Vector3(), _kdB = new THREE.Vector3(), _kdC = new THREE.Vector3(), _kdS = new THREE.Vector3(), _kdH = new THREE.Vector3();
 function keloDoorOf(m) {
       const D = m && m.userData && m.userData.door, C = D && typeof keloCabOf === 'function' ? keloCabOf(m) : null; if (!C || !D.parent) return null;
-      return KELO_DOORS[String(C.model.userData.cabDrawn || C.model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')] || null;
+      const K = KELO_DOORS[String(C.model.userData.cabDrawn || C.model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '')] || null;
+      // (on a trailer's deck there is no ground beside its door to work it from: he went 12.5 cm through it, half open. There it turns as before)
+      return K && K.back && typeof getIslandGroundHeight === 'function' && m.position.y - getIslandGroundHeight(m.position.x, m.position.z) > KELO_DOOR.deck ? null : K;
     }
 const keloDoorWay = m => (m.userData.doorHinge === 'front' ? -1 : 1);
 // A metre in the frame the door hangs in: 1.6 in a drawn model's, 1 in a file's own (the mixer's)

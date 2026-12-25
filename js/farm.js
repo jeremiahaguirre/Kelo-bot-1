@@ -2336,7 +2336,7 @@ async function farmLandStep(key) {
           const v = gear[key === 'grade' && L.graded > 0.5 && gear[1] ? 1 : 0][1];
           const done = Math.floor(L[prop] * sweeps + 1e-6);
           farmSay(key === 'clear' ? 'Clearing the farm site' : 'Grading the farm site', key === 'clear' ? '🌲' : '🚜', key === 'clear'
-            ? 'Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past the east fence.'
+            ? 'Pushing over the pines and aspens with the dozer and shoving them out past the east fence with the glacier stones. At the heap I take their limbs off with the saw.'
             : `Cutting the knolls and filling the hollows to one level (${Math.round(farmSiteY() / FARM_U)} m above the valley's roads), the grader trimming behind.`);
           if (key === 'clear') farmFellStart(v);
           for (let i = done; i < sweeps; i++) {

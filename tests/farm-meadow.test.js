@@ -97,3 +97,16 @@ it('short of a strip he only goes to a spot with room to turn: not 2.6 u beside 
     finally { [farmDrive, farmLineUpPath, farmTurnPath, farmRoundPath, farmFollow, segmentClear, drvRiding, worldObstacles] = kept; state.riding = null; } })()`));
   assert.ok(r.open[0] < 444.8, 'in the open: short of it ' + r.open); assert.ok(r.tank[0] > 444.8, 'beside the tank: into the field first ' + r.tank);
 });
+it('clearing (BUG-560): what stands before the blade goes along with it, the crowns take trees at its sides too, the heap keeps its trees whole till they are sawn, and a reload in between loses nothing', () => {
+  const r = J(`state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; const L = state.farm.land; farmWildLayout(); farmWildMeshes = []; L.deckFrom = 0;
+    const T = farmWildOf(0).filter(q => !q.stone), ride0 = drvRiding, clock0 = keloClock; let ms = 0; keloClock = () => { const t = ms; return () => ms - t; }; drvRiding = () => ({ len: 8.7, half: 2.65 });
+    state.riding = 'd'; farmFellStart({ id: 'd' }); state.botRotY = Math.PI / 2; farmFelling.strip = 0; farmFelling.blade = []; const [a, b] = T; state.botPos = { x: a.t.x - 4, z: a.t.z }; farmFellFrame();
+    const on = farmFelling.blade.includes(a), p0 = farmWildPose(a); ms = 600; const p1 = farmWildPose(a); ms = 60000; const p2 = farmWildPose(a), feet = Math.abs(p2.z - state.botPos.z), tip = Math.abs(p2.z + Math.cos(p2.a) * 5 - state.botPos.z);
+    farmFellStop(); L.lie = {}; L.deck = {}; L.leafy = {}; for (const q of farmWildOf(0)) { q.t.ride = null; L.deck[q.key] = 1; if (!q.stone) L.leafy[q.key] = 1; }
+    const kept = JSON.parse(JSON.stringify(L)); farmWildSpots.all = null; farmWildLayout(); state.farm.land = kept; const D = farmWildOf(0).map(q => ({ stone: q.stone, x: farmWildPose(q).x, limbs: farmWildPose(q).limbs })); const other = farmWildPose(farmWildOf(3)[0]).tilt;
+    drvRiding = ride0; keloClock = clock0; farmWildMeshes = null; state.riding = null;
+    return { on, t0: p0.tilt, t1: p1.tilt, t2: p2.tilt, limbs: p2.limbs, feet, tip, out: Math.min(...D.map(d => d.x)) - farmSite().maxX, whole: D.every(d => d.stone ? !d.limbs : d.limbs === 1), other,
+      near: [farmByHeaps({ x: farmSite().maxX + 6, z: -30 }), farmByHeaps({ x: farmSite().maxX + 40, z: -30 })], fenced: (state.farm.land.fenced = 1, farmByHeaps({ x: farmSite().maxX + 6, z: -30 })) };`);
+  assert.ok(r.on && r.t0 === 0 && r.t1 > 0.05 && r.t1 < 0.95 && r.t2 === 1 && r.limbs === 1, JSON.stringify(r)); assert.ok(r.tip > r.feet + 3, 'the crown points out to the side');
+  assert.ok(r.out > 3 && r.whole && r.other === 0, JSON.stringify(r)); assert.deepEqual(r.near, [true, false]); assert.equal(r.fenced, false);
+});

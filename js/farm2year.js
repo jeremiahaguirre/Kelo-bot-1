@@ -186,7 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
-      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add);   // (his meal and the stove in the farmhouse)
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -644,12 +644,13 @@ async function farm2PickUpDeadHens() {
 // --- Milk and eggs ---------------------------------------------------------------------------------------------------
 async function farm2BottleMilk() {
       const X = farm2State();
-      if (!(await farmGo(farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
+      const indoors = typeof farmMilkOpen === 'function' && farmMilkOpen();   // (in by the door, to the vat and the bench: js/farmmilk.js)
+      if (!(await farmGo(indoors ? farmMilkSpot(...FARM_MILK.vat.at, -1, 0) : farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
       const batch = X.tankL;
       const bottles = Math.floor(farmStock('bottles'));
       const L = Math.min(X.tankL, Math.max(0, bottles), 300);
       farmSay('Bottling milk', '🥛', `${Math.round(X.tankL)} L in the bulk tank at 3 °C. ${L ? `${Math.round(L)} L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.` : 'No bottles left: it goes to the calves.'}`);
-      await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
+      if (L > 0 && indoors) { if (!(await farmMilkBottles(L))) return farmRouteWait('bottling the milk'); } else await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
       if (L > 0) { farmUse('bottles', Math.floor(L)); farm2StoreAdd('milk', Math.floor(L)); }
       if (bottles < 60) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
       const rest = batch - L;

@@ -59,8 +59,8 @@ function farmShedWay(from, to) {
       if (!a) return [...farmPathInside(from, step), out, ...farmShedRound(sill, to, true)]; if (!b) return [...farmShedRound(from, sill, true), out, step, ...farmPathInside(step, to)];
       return farmShedRound(from, to);
     }
-function farmShedRound(from, to, keep) {
-      const clear = (p, q) => segmentClear(p.x, p.z, q.x, q.z, to), P = [{ x: from.x, z: from.z }, ...FARM_SHED.ways.map(q => farmShedAt(...q)), { x: to.x, z: to.z }], n = P.length, D = P.map(() => Infinity), via = [], done = new Set(); D[0] = 0;
+function farmShedRound(from, to, keep, ways = FARM_SHED.ways.map(q => farmShedAt(...q))) {
+      const clear = (p, q) => segmentClear(p.x, p.z, q.x, q.z, to), P = [{ x: from.x, z: from.z }, ...ways, { x: to.x, z: to.z }], n = P.length, D = P.map(() => Infinity), via = [], done = new Set(); D[0] = 0;
       for (;;) { let i = -1; for (let k = 0; k < n; k++) if (!done.has(k) && D[k] < Infinity && (i < 0 || D[k] < D[i])) i = k; if (i < 0 || i === n - 1) break; done.add(i); for (let k = 1; k < n; k++) { const d = D[i] + Math.hypot(P[k].x - P[i].x, P[k].z - P[i].z) + 0.01; if (d < D[k] && clear(P[i], P[k])) { D[k] = d; via[k] = i; } } }
       if (D[n - 1] === Infinity) return [...(keep ? [P[0]] : []), P[n - 1]]; const out = []; for (let k = n - 1; k > 0; k = via[k]) out.unshift(P[k]); return keep ? [P[0], ...out] : out;
     }

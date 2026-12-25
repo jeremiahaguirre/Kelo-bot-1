@@ -113,9 +113,10 @@ async function farmShedWeld() {
     }
 // The bead goes with the hinge from here on (the rig's own is wiped when it is put away)
 function farmWeldBeadKeep() {
-      const C = farmWeld, G = new THREE.Group(), inv = new THREE.Matrix4(); C.hinge.updateWorldMatrix(true, false); inv.copy(C.hinge.matrixWorld).invert(); if (!weldRig.bead) return; const root = weldRig.bead.isObject3D ? weldRig.bead : weldRig.bead.group || weldRig.bead.mesh; if (!root) return; root.updateWorldMatrix(true, true);
-      root.traverse(o => { if (!o.isMesh || !o.visible) return; const c = o.clone(false); if (o.isInstancedMesh) { c.instanceMatrix = o.instanceMatrix.clone(); c.count = o.count; if (o.instanceColor) c.instanceColor = o.instanceColor.clone(); } else c.geometry = o.geometry.clone(); c.material = o.material; c.matrixAutoUpdate = false; c.matrix.multiplyMatrices(inv, o.matrixWorld); c.userData = { castLocked: true, solidPass: 'the bead' }; c.castShadow = false; G.add(c); });
-      C.bead = G; C.hinge.add(G);
+      const C = farmWeld, b = weldRig.bead && weldRig.bead.solid; if (!b || !b.count) return; C.hinge.updateWorldMatrix(true, false); b.updateWorldMatrix(true, false);
+      const n = b.count, c = new THREE.InstancedMesh(b.geometry, b.material, n), inv = C.hinge.matrixWorld.clone().invert().multiply(b.matrixWorld), m = new THREE.Matrix4(), k = new THREE.Color();
+      for (let i = 0; i < n; i++) { b.getMatrixAt(i, m); c.setMatrixAt(i, m.premultiply(inv)); if (b.instanceColor) { b.getColorAt(i, k); c.setColorAt(i, k); } }
+      c.name = 'farmWeld:bead'; c.receiveShadow = true; Object.assign(c.userData, { castLocked: true, solidPass: 'the bead' }); C.bead = c; C.hinge.add(c);
     }
 // The rig given back to the Studio as it was
 function farmWeldEnd(plan) {

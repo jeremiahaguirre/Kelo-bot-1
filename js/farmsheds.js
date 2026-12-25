@@ -164,7 +164,7 @@ function farmShedChores(add) {
       if (!farmShedOpen() || !farmShedCorner() || !farmGlbScene('shedIn')) return; const T = farmShedLog(), D = FARM_SHED.days, day = Math.floor(farmDayNow()), due = (k, n) => { if (T[k] === undefined) T[k] = day - n + 2 + n % 3; return day - T[k] >= n; };
       if (due('sweep', D.sweep)) add(34, 'shed:sweep', 'Sweep the workshop in the machine shed', farmShedSweep); if (due('sharp', D.sharp) && !worldNow().frozen) add(35, 'shed:sharpen', 'Sharpen the mower blades', farmShedSharpen);
       if (due('grease', D.grease) && farmMachineOf('tractor') && !state.riding) add(36, 'shed:grease', 'Grease and check the tractor', farmShedGrease);
-      if (typeof farmShedWeld === 'function' && farmWeldPlace() && due('weld', D.weld)) add(37, 'shed:weld', 'Weld the cracked gate hinge', farmShedWeld);
+      if (typeof farmShedWeld === 'function' && farmSite().id !== 'west' && farmWeldPlace() && due('weld', D.weld)) add(37, 'shed:weld', 'Weld the cracked gate hinge', farmShedWeld);
     }
 // One stretch of work with both hands where hands(t) says, every frame; false when he was called away
 async function farmShedWork(ms, hands, each) {

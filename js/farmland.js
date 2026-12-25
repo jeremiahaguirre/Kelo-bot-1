@@ -920,6 +920,7 @@ function farmClearedAt(z) {
       return c >= 1 || z > S.maxZ - (S.maxZ - S.minZ) * c;
     }
 function farmBuildWild() {
+      farmPushLoaded();
       const S = farmSite();
       if (!S) return;
       farmWildLayout();
@@ -983,11 +984,21 @@ function farmWildPose(q) {
       if (!decked && !(q.strip / FARM_CLEAR_SWEEPS >= L.deckFrom - 1e-6)) return null;
       const d = farmDeckAt(q.strip); return { ...farmSlotPose(q, d.x, d.z, 1, 0), tilt: 1, limbs: q.stone || !(L.leafy && L.leafy[q.key]) ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1 };   // (leafy: he could not get to it with the saw, it lies there as it fell)
     }
+// land.push, saved: what the blade has before it, as it lies there, looked at every other second: loaded again in the middle it lies there (farmBuildWild). The forty
+// trees of a strip stood up again, each in its old place, and he did it all once more (2026-12-25)
+let farmBladeKept = 0;
+function farmBladePose(q) { const p = farmWildPose(q), l = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; if (p.h > 0.05) l.push(+p.h.toFixed(2)); return l; }
+function farmBladeKeep(W) {
+      const L = state.farm.land, n = W.blade ? W.blade.length : 0; if (!n) { if (L.push && farmFelling.on) delete L.push; return; }
+      if (L.push && Date.now() - farmBladeKept < 2000) return; farmBladeKept = Date.now(); L.push = {}; for (const q of W.blade) L.push[q.key] = farmBladePose(q);
+    }
+// (loaded again in the middle of a push)
+function farmPushLoaded() { const L = state.farm && state.farm.land; if (!L || !L.push || farmFelling.on) return; for (const k in L.push) if (!(L.deck && L.deck[k])) farmLying()[k] = L.push[k]; delete L.push; }
 // The blade lets go of what it pushed: it lies there now, as high in the heap as it was
 function farmBladeDown() {
       const W = farmFelling; if (!W.blade) return; const lie = farmLying();
-      for (const q of W.blade) { const p = farmWildPose(q); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; q.t.ride = null; if (p.h > 0.05) lie[q.key].push(+p.h.toFixed(2)); }
-      W.blade = null; farmRefreshWild();
+      for (const q of W.blade) { lie[q.key] = farmBladePose(q); q.t.ride = null; }
+      W.blade = null; delete state.farm.land.push; farmRefreshWild();
     }
 // Where the dozer has gone over the wild land the ground is torn to bare earth: the squares of 3 u it was on, as it goes. Not saved (a thousand squares): the
 // strips done before the page was loaded show his two ways along each, as uneven
@@ -1011,6 +1022,32 @@ function farmTearFrame() {
       col.needsUpdate = true;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTearFrame());
+// The dozer's tracks pressed into that earth: a print of three grousers under the tail of each track, metre by metre as it goes, the oldest given up for the newest.
+// One draw, there only while land is being cleared, gone once the ground is graded (or the page is loaded again)
+const FARM_TRACKS = { most: 2400, step: 0.96, side: 1.67, wide: 0.95, tail: 2.5, mesh: null, n: 0, x: 1e9, z: 1e9 };
+function farmTrackPrint() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.clearRect(0, 0, 64, 64);
+      for (let k = 0; k < 3; k++) { const y = 3 + k * 21.3; g.fillStyle = 'rgba(38,26,17,0.8)'; g.fillRect(2, y, 60, 6); g.fillStyle = 'rgba(58,41,27,0.42)'; g.fillRect(2, y + 6, 60, 9); g.fillStyle = 'rgba(150,118,84,0.3)'; g.fillRect(2, y + 15, 60, 3); }
+      const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    }
+function farmTrackFrame() {
+      const T = FARM_TRACKS, W = farmFelling, L = state.farm && state.farm.land; if (T.mesh && (!L || L.graded >= 1 || T.mesh.parent !== farmGroup)) { if (T.mesh.parent) T.mesh.parent.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh.material.map.dispose(); T.mesh.material.dispose(); T.mesh = null; T.n = 0; }
+      if (!W.on || !W.v || state.riding !== W.v.id || !farmGroundMesh || typeof document === 'undefined') return;
+      const p = state.botPos, d = Math.hypot(p.x - T.x, p.z - T.z); if (d < T.step) return; T.x = p.x; T.z = p.z; if (d > 3) return;
+      if (!T.mesh) {
+        const g = new THREE.PlaneGeometry(T.wide, T.step * 1.02); g.rotateX(-Math.PI / 2);
+        const m = T.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: farmTrackPrint(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), T.most);
+        m.name = 'farmTrackPrints'; m.userData.solidPass = 'prints in the earth'; m.userData.farm = true; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m); farmGroup.add(m);
+      }
+      const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), at = getAnalyticalGroundHeight, M = new THREE.Matrix4(), up = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3();
+      for (const l of [-T.side, T.side]) {
+        const x = p.x - sn * T.tail + cs * l, z = p.z - cs * T.tail - sn * l, y = (u, w) => at(x + sn * u + cs * w, z + cs * u - sn * w), k = T.step / 2, w = T.wide / 2;
+        f.set(sn * 2 * k, y(k, 0) - y(-k, 0), cs * 2 * k).normalize(); r.set(cs * 2 * w, y(0, w) - y(0, -w), -sn * 2 * w).normalize(); up.crossVectors(f, r).normalize(); if (up.y < 0) up.negate(); r.crossVectors(up, f).normalize();
+        M.makeBasis(r, up, f).setPosition(x, y(0, 0) + 0.035, z); T.mesh.setMatrixAt(T.n % T.most, M); T.n++;
+      }
+      T.mesh.count = Math.min(T.n, T.most); T.mesh.instanceMatrix.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTrackFrame());
 function farmFellFrame() {
       const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
       const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;
@@ -1040,6 +1077,7 @@ function farmFellFrame() {
         } }
       // (down: it lies there, saved with the farm)
       for (const t of W.going) if (t.fell && t.fell.ran() >= FARM_FELL_MS) { const q = t.wild, P = farmWildPose(q); farmLying()[q.key] = [+P.x.toFixed(2), +P.z.toFixed(2), +P.a.toFixed(3), 0]; t.fell = null; }
+      farmBladeKeep(W);
       if (W.going.length || W.saw || (W.blade && W.blade.length)) farmDrawWild(q => q.t.fell || q.t.ride || (W.saw && W.saw.key === q.key) || W.going.includes(q.t));
       W.going = W.going.filter(t => t.fell);
     }

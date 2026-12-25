@@ -672,10 +672,13 @@ async function farm2CollectEggs() {
       const cool = farm2Done('packshed');
       // (until he is there the eggs are in his hands, not in the cooler: nothing is booked)
       farmSay(`Taking the eggs to the ${cool ? 'packing shed' : 'kitchen'}`, '🥚');
-      if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
+      const inside = cool && typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(inside ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;
       farmSay('Packing eggs', '🥚', `Washed, candled, sized: ${dozen} dozen into cartons and into the ${cool ? 'cooler' : 'kitchen fridge'}.${loose ? ` ${loose} left over${dozen * 12 + 12 <= eggs ? ' with no cartons for them' : ''}: they go in a flat for the kitchen.` : ''}`);
-      await farmPause(jobMinutesMs(1 + eggs / 12));
+      const packed = inside ? await farmPackEggs(eggs, dozen, jobMinutesMs(1 + eggs / 12)) : null;   // (at the egg bench in there)
+      if (packed === false) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: 'packing the eggs' }; }
+      if (packed === null) await farmPause(jobMinutesMs(1 + eggs / 12));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       farmUse('cartons', dozen);
       farm2StoreAdd('eggs', dozen);

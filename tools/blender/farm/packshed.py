@@ -13,7 +13,7 @@ inox = M('machined', 'inox', 0xcfd5d8, .92, .26); inoxb = M('steel', 'brushed', 
 black = M('plastic', 'black', 0x1c1e21, 0, .45); grey = M('plastic', 'grey', 0x8f979c, 0, .4); red = M('plastic', 'red', 0xb3261e, 0, .4); blue = M('plastic', 'blue', 0x1f5a9c, 0, .4); crate_ = M('plastic', 'crate', 0x2f7a4c, 0, .5)
 motor = M('paint', 'motor', 0x2c5f94, .3, .45); wood = M('pine', 'pallet', 0xbd9a68, 0, .85); card = M('kraft', 'card', 0xb68d5c, 0, .9); pulp = M('kraft', 'pulp', 0xa9a69a, 0, 1); paper = M('kraft', 'paper', 0xece7d8, 0, .9); copper = M('brass', 'copper', 0xb8714a, .95, .3)
 hose = M('rubber', 'hosered', 0x8e2a22, 0, .6); gum = M('rubber', 'gum', 0x15171a, 0, .8); ash = M('oak', 'handle', 0xb98d56, 0, .6); foam = M('rubber', 'foam', 0x5b6670, 0, .95)
-glass = M('own', 'glass', 0xbcd0d6, 0, .08); lens = M('own', 'lens', 0xfff4e0, 0, .4); screen = M('own', 'screen', 0x16384a, 0, .25); shade = M('own', 'shade', 0x000000, 0, 1); crop = M('own', 'crop', 0xffffff, 0, .75); egg = M('own', 'egg', 0xd9a87c, 0, .5)
+glass = M('own', 'glass', 0xbcd0d6, 0, .08); lens = M('own', 'lens', 0xfff4e0, 0, .4); screen = M('own', 'screen', 0x16384a, 0, .25); shade = M('own', 'shade', 0x000000, 0, 1); crop = M('own', 'crop', 0xffffff, 0, .75); egg = M('own', 'egg', 0xc58a5e, 0, .55)
 W, D, H, C, SL = 5.0, 4.0, 3.6, 3.3, .32; F = lambda y: FY + y; top = lambda z: F(H) + (D - abs(z)) * SL
 DOOR = (-1.2, 1.2, 0, 2.4); FRONT = [DOOR, (-4.1, -2.5, 1.25, 2.25)]; BACK = [(.3, 1.9, 1.9, 2.6), (2.6, 4.2, 1.9, 2.6)]; WEST = [(1.2, 2.8, 1.75, 2.55)]; EAST = [(.2, 1.8, 1.75, 2.55)]
 rnd = random.Random(5)
@@ -127,7 +127,7 @@ pallet('fit__pallet1', -4.0, -3.05); pallet('fit__pallet2', -2.62, -3.05)
 for z, y in ((-.02, .5), (-.02, 1.05), (-.02, 1.6)): box('fit__crack', zinc, (2.2, .02, .36), (-3.4, F(y), z))   # (the shelf for eggs, along the cooler's front wall)
 [pipe('fit__crack', zinc, [(x, F(.01), z), (x, F(1.9), z)], .014, 8) for x in (-4.48, -2.32) for z in (-.19, .1)]
 def carton(node, x, y, z, m=pulp): box(node, m, (.1, .035, .3), (x, y + .0175, z)); box(node, m, (.09, .032, .29), (x, y + .05, z))
-for i in range(12): carton('fit__crack', -4.3 + (i % 6) * .14, F(1.06) + (i // 6) * .068, -.03)
+# (the cartons on the shelf at 1.06 m are drawn by what the store holds, js/farmpack.js)
 # --- the barrel washer: slats on two hoops, four wheels, motor, tray, spray bar, the hopper at its east end, the chute onto the conveyor
 BX0, BX1, BY, BZ, R_ = 2.7, 4.45, 1.0, -3.12, .4
 for i in range(28): a = i / 28 * math.tau; box('door__drum', wood, (BX1 - BX0, .02, .07), ((BX0 + BX1) / 2, F(BY + R_ * math.cos(a)), BZ + R_ * math.sin(a)), (a, 0, 0))
@@ -167,7 +167,7 @@ pipe('fit__sink', inoxb, [(4.78, F(1.05), QZ + .5), (4.78, F(1.7), QZ + .5), (4.
 # --- the egg bench on the west wall: candler, basket, cartons; the shelf over it with boxes laid flat
 EZ0, EZ1, EY = .75, 3.05, .76
 box('fit__eggbench', inox, (.62, .03, EZ1 - EZ0), (-4.52, F(EY - .015), 1.9)); box('fit__eggbench', inoxb, (.56, .02, EZ1 - EZ0 - .1), (-4.52, F(.24), 1.9)); [pipe('fit__eggbench', inoxb, [(x, F(.02), z), (x, F(EY - .03), z)], .02, 8) for x in (-4.77, -4.27) for z in (EZ0 + .06, 1.9, EZ1 - .06)]
-box('fit__candler', dark, (.18, .16, .24), (-4.56, F(EY + .08), 1.5)); lathe('fit__candler', black, [(.03, 0), (.035, .04), (.028, .045), (.02, .02)], (-4.56, F(EY + .16), 1.5), 16); lathe('fit__candler', lens, [(0, 0), (.02, 0), (.02, .02), (0, .02)], (-4.56, F(EY + .16), 1.5), 12)
+box('fit__candler', dark, (.18, .16, .24), (-4.43, F(EY + .08), 1.46)); lathe('fit__candler', black, [(.03, 0), (.035, .04), (.028, .045), (.02, .02)], (-4.43, F(EY + .16), 1.46), 16); lathe('fit__candler', lens, [(0, 0), (.02, 0), (.02, .02), (0, .02)], (-4.43, F(EY + .16), 1.46), 12)
 [carton('fit__cartons', -4.7 + (i % 2) * .12, F(EY) + (i // 2) * .068, 2.75) for i in range(8)]; box('fit__eggshelf', wood, (.34, .024, 2.0), (-4.68, F(1.55), 1.75)); [beam('fit__eggshelf', dark, (-4.55, F(1.54), z), (-4.84, F(1.32), z), .02, .02) for z in (1.0, 1.75, 2.5)]
 for i in range(14): box('fit__eggshelf', card, (.3, .008, .5), (-4.68 + rnd.uniform(-.008, .008), F(1.566 + i * .009), 1.12 + rnd.uniform(-.01, .01)))
 [carton('fit__eggshelf', -4.76 + (i % 2) * .12, F(1.562) + (i // 2 % 3) * .068, 1.62 + (i // 6) * .32) for i in range(12)]
@@ -189,6 +189,7 @@ def heap(n, r, rx, seed):
 heap(44, .034, 1.25, 3); box('tool__heap', crop, (.37, .012, .27), (0, .165, 0))
 lathe('tool__potato', crop, [(.032 * math.sin(a), -.042 * math.cos(a)) for a in [math.pi * k / 7 for k in range(8)]], (0, 0, 0), 12); lathe('tool__egg', egg, [(.022 * math.sin(a), -.028 * math.cos(a) * (1.12 if math.cos(a) < 0 else 1)) for a in [math.pi * k / 7 for k in range(8)]], (0, 0, 0), 12)
 box('tool__carton', pulp, (.3, .035, .1), (0, .0175, 0)); [box('tool__carton', pulp, (.004, .012, .09), (-.125 + i * .05, .04, 0)) for i in range(6)]; [lathe('tool__carton', egg, [(0, .012), (.019, .024), (.02, .036), (.013, .052), (0, .058)], (-.125 + i * .05 + (.025 if i < 5 else -.0) * 0, .0, s * .024), 9) for i in range(6) for s in (-1, 1)]
+carton('tool__box', 0, 0, 0); box('tool__lid', pulp, (.1, .032, .3), (.05, .016, 0))   # (a full one, shut; the lid turns on its back edge)
 HX = 2.35; box('fit__reel', dark, (.3, .1, .05), (HX, F(1.3), 3.835)); [lathe('fit__reel', red, [(0, 0), (.2, 0), (.2, .008), (0, .008)], (HX, F(1.3), z), 24, 'z') for z in (3.62, 3.79)]; [torus('fit__reel', hose, (HX, F(1.3), 3.64 + i * .027), .15, .013, 'z', 26, 7) for i in range(6)]; pipe('fit__reel', hose, [(HX - .15, F(1.3), 3.65), (HX - .16, F(.85), 3.65)], .012, 8)
 box('fit__rail', inoxb, (.8, .05, .015), (1.72, F(1.25), 3.838)); pipe('fit__rail', ash, [(1.6, F(.08), 3.78), (1.6, F(1.35), 3.8)], .0125, 10); box('fit__rail', inoxb, (.4, .04, .03), (1.6, F(.05), 3.78)); box('fit__rail', gum, (.4, .035, .008), (1.6, F(.018), 3.78)); pipe('fit__rail', ash, [(1.95, F(.1), 3.78), (1.95, F(1.35), 3.8)], .0125, 10); box('fit__rail', blue, (.26, .03, .07), (1.95, F(.09), 3.78)); box('fit__rail', liner, (.25, .07, .06), (1.95, F(.04), 3.78))
 box('fit__basin', panel, (.4, .14, .3), (-1.9, F(.82), 3.7)); lathe('fit__basin', inoxb, [(0, 0), (.02, 0), (.02, .006), (0, .006)], (-1.9, F(.892), 3.68), 10); pipe('fit__basin', inoxb, [(-1.9, F(.89), 3.8), (-1.9, F(1.02), 3.8), (-1.9, F(1.02), 3.68)], .01, 8, .03); pipe('fit__basin', liner, [(-1.9, F(.75), 3.72), (-1.9, F(.5), 3.72), (-1.9, F(.5), 3.84)], .02, 8, .04)

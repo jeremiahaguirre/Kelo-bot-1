@@ -134,7 +134,7 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.45, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
+      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.41, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
     },
     // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
     rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },

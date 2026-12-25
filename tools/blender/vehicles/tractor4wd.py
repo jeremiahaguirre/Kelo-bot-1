@@ -141,7 +141,7 @@ with tag('console'):
     prism([(-.82, CUSH-.02), (-.80, CUSH+.17), (-.26, CUSH+.17), (-.19, CUSH+.13), (-.19, CUSH+.02), (-.40, CUSH-.05)], .295, .465, I, b=.014); box(-.62, -.40, FLOOR, CUSH-.03, .32, .44, D, .008)
     prism([(.08, FLOOR), (.32, FLOOR), (.29, FLOOR+.44), (.24, FLOOR+.50), (.11, FLOOR+.45)], -.11, .11, I, b=.014)
 box(-.82, -.58, CUSH+.165, CUSH+.20, .32, .44, 'seat_passenger', .012)
-WX, WY, RW = HPX + .46, HPY + .38, .19; A = math.radians(60)
+WX, WY, RW = HPX + .50, HPY + .38, .19; A = math.radians(60)
 sw = empty('ctl_steering', (WX, WY, 0), rz=-A)
 with on(sw): steering(RW, .016, column=.18); cyl((.16, 0, 0), (.60, 0, 0), .030, B, seg=10); box(.03, .07, -.0, .09, -.06, .06, B, .01)
 for nm, a in (('grip_L', 150), ('grip_R', 30)): empty('mark_'+nm, (0, RW*math.sin(math.radians(a)), RW*math.cos(math.radians(a))), parent=sw)

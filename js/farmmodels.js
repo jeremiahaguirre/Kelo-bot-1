@@ -129,7 +129,7 @@ function farmTractorModel(big = false) {
       fBox(0.1 * U, 0.5 * U, 0.45 * U, dark, -1.05 * U, cy + 0.55 * U, 0, b);
       const steer = new THREE.Mesh(new THREE.TorusGeometry(0.18 * U, 0.025 * U, 8, 18), dark);
       // tilted back 0.6 rad from upright on its column; it turns about its own z (js/vehicles.js), the GLB's steeringWheel hangs on it
-      steer.rotation.set(-Math.PI / 2, -0.6, 0); steer.position.set(-0.45 * U, cy + 0.88 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
+      steer.rotation.set(-Math.PI / 2, -0.6, 0); steer.position.set(-0.41 * U, cy + 0.88 * U, 0); steer.userData.steeringWheel = true; b.add(steer);
       fCyl(0.05 * U, 0.06 * U, 1.1 * U, 10, farmMat(0x30343a, { roughness: 0.4, metalness: 0.6 }), 0.4 * U, 2.45 * U, 0.33 * U, b);   // exhaust
       // 3-point hitch arms and the PTO
       const yellow = farmMat(FARM_PAINT.yellow, { roughness: 0.45 }), steel = farmMat(FARM_PAINT.steel, { metalness: 0.75, roughness: 0.35 });

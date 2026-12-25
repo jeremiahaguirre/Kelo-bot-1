@@ -307,7 +307,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
-- 2026-12-25 03:15 UTC UPDATE 4: machine shed and hen house approved by Jeremiah (the look, not going live). The join is trial/update4b (surf, cab doors and play finds are in; no trip known lost), the farm is joined on fix/farm-join. What each of the six machines does: .claude/tasks.md "UPDATE 4".
+- 2026-12-25 06:10 UTC UPDATE 4: recovery truck, machine shed and hen house approved by Jeremiah (the look). All farm buildings are built; the farm is joined on fix/farm-join2, the rest on trial/update4b (trip table beside live: second round). Trap for checks: scripts/solid-check.cjs without LOG=1, or with a site path in front of the job names, reads "0 touches" also for a job that never began: always see that the job ran. What each of the six machines does: .claude/tasks.md "UPDATE 4".
 - 2026-12-25 02:15 UTC LIVE UPDATE 3 PLAYED in winter, summer and with a finished farm: no page errors, no jumps on foot; five old faults found (BUG-562 to 566), four cured on fix/play-finds for update 4. The join goes on as trial/update4b; a paver haul with LA is still lost there.
 - 2026-12-25 01:27 UTC UPDATE 4 is being joined on trial/update4; six machines, what each does and what is open: .claude/tasks.md "UPDATE 4". Going live needs Jeremiah's own yes.
 - 2026-12-25 01:13 UTC MERGED, update 3 (Jeremiah's own yes): trial/eightysixth 2691ac037834f5b1f7faaba90856eb60d21a515f, npm test 4919 of 4919. Next: update 4, .claude/tasks.md "UPDATE 4", needs his own yes; a whole play-through and a fresh Windows build of update 3.

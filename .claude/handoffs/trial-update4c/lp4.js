@@ -1,0 +1,9 @@
+(async () => { decideNextAction = async () => {}; const V = k => state.vehicles.find(v => v.kind === k), cr = V('crusher'), sp = V('screenplant'), ll = V('lowloader'), out = [];
+ for (let i = 0; i < 100 && !vsReady(); i++) await wait(100);
+ for (const [k, n, x] of [['compactor','Road Roller Compactor',-34.5],['excavator','Excavator',81.4],['truck','Dump Truck',73.6]]) { let o = V(k); if (!o) { registerVehicle(n); o = V(k); } if (o) Object.assign(o, { x, z: -161, rotY: -Math.PI / 2 }); } out.push(state.vehicles.filter(v => v.z < -100).map(v => v.kind + '@' + Math.round(v.x) + ',' + Math.round(v.z)).join(' '));
+ for (const [c, s] of [[[-80,-180,Math.PI/2],[-95,-180,Math.PI/2]],[[-80,-180,-Math.PI/2],[-95,-180,-Math.PI/2]]]) { Object.assign(cr, { x: c[0], z: c[1], rotY: c[2] }); Object.assign(sp, { x: s[0], z: s[1], rotY: s[2] }); renderVehicles3D(); await wait(1200);
+  for (const [v, to] of [[cr, { x: -184.04, z: -205 }], [sp, { x: -175, z: -192 }]]) { const t0 = performance.now(), b = parkBody(v, vehicleMeshes[v.id]), p = await llLoadPlace(v, ll, to), pl = p && (!p.move || Boolean(await drvPlanFor(v, p)));
+  let ob = 0; for (let t = b.cx - b.len / 2 - 1; t <= b.cx + b.len / 2 + 1; t += 1) for (const q of [-4, 0, 4]) { const x = v.x + Math.cos(v.rotY) * t + Math.sin(v.rotY) * q, z = v.z - Math.sin(v.rotY) * t + Math.cos(v.rotY) * q; if (drvBadGround(x, z) || llDrawnNear(v, x, z, 0.6, true)) ob++; }
+  let g = [[-12, 0], [12, 0], [0, 0], [0, 12], [0, -12]].map(q => +getAnalyticalGroundHeight(v.x + q[0], v.z + q[1]).toFixed(1));
+  out.push(v.kind + ' ' + [v.x, v.z, v.rotY.toFixed(1)] + ' len ' + b.len.toFixed(1) + ' in ' + ob + ' g ' + g + ' place ' + JSON.stringify(p, (k, q) => typeof q === 'number' ? +q.toFixed(1) : q) + ' own ' + pl + ' ' + Math.round(performance.now() - t0) + 'ms'); } }
+ return out.join('\n'); })()

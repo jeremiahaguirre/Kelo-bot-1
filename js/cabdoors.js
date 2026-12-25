@@ -23,6 +23,8 @@ const KELO_DOORS = {
   // the big tractor and the combine: five steps that lean in, the door over them. From the third step, leaning in to the handle's low end and back as the door comes past him
   tractor4wd: { hinge: [-0.90, -0.842], len: 0.565, back: true, low: 2.155, slow: 0.5, stop: [0.72, 0.30], last: 0.001, room: 0.3, rate: 2.2, shove: 2.8, twist: 1.1, tuck: [0.53, 0, 0.8, 0.18], perch: [0.385, 0.6], step: 1.2475, out: [-0.455, 2.42, -0.935], in: [-0.7, 3.0, -0.77], rail: [-0.75, -0.42], open: 1.6, first: 0, take: 0.6, leave: 0.55, turn: [0.9, 0.6], way: [[0, -0.50, -1.24], [0.5, -0.50, -1.42], [0.9, -0.52, -1.54], [1.6, -0.55, -1.54]] },
   combine: { hinge: [2.22, -0.862], len: 0.802, back: true, low: 2.32, slow: 0.5, stop: [0.72, 0.30], last: 0.001, room: 0.3, rate: 1.8, shove: 2.8, twist: 1.3, tuck: [0.53, 0, 0.8, 0.12], perch: [0.385, 0.6], step: 1.2475, out: [2.87, 2.45, -0.955], in: [2.42, 3.2, -0.79], rail: [2.42, 2.90], open: 1.3, first: 0, take: 0.6, leave: 0.55, turn: [0.9, 0.6], way: [[0, 2.90, -1.28], [0.4, 2.90, -1.52], [0.75, 2.86, -1.66], [1.0, 2.80, -1.72], [1.3, 2.70, -1.66]] },
+  // the dozer: he stands on its track, on the guard's tread plate, in front of the door's free edge, and turns to it as it swings out beside him (face: rad, shut and open)
+  dozer: { hinge: [-1.576, -0.817], len: 1.18, back: true, low: 1.57, slow: 0.5, stop: [0.78, 0.30], last: 0.001, room: 0.3, rate: 1.4, shove: 2.8, twist: 1.1, tuck: [0.53, 0, 0.8, 0.12], perch: [0.355, 0.61], step: 1.747, face: [-0.4, -1.0], drop: 0.9, out: [-0.50, 2.65, -0.91], in: [-0.9, 2.6, -0.745], rail: [-1.1, -0.6], open: 0.7, first: 0, take: 0.42, leave: 0.55, turn: [0.9, 0.6], way: [[0, -0.04, -1.29], [0.3, -0.04, -1.36], [0.7, -0.34, -1.40]] },
   // the high cabs: their doors come down over the top step, the handle on that part
   lowloader: { hinge: [1.95, -1.22], len: 1.34, s: 'r', out: [0.75, 1.33, -1.255], in: [1.18, 2.34, -1.07], rail: [0.98, 1.38], open: 0.96, way: [[0, 0.49, -1.55], [0.35, 0.67, -2.00], [0.75, 1.02, -2.43], [0.96, 1.21, -2.56]], via: [0.74, -2.33], at: [1.04, -1.80] },
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
@@ -128,6 +130,8 @@ function keloDoorFollow(S, goal, dt) {
       if (far(now) > arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = goal ? Math.max(now, best) : best; }   // (out: never back over him)
       else for (let a = now; Math.abs(a - now) < 0.3; a += st) { if (far(Math.max(0, Math.min(S.K.open, a))) > arm) break; want = Math.max(0, Math.min(S.K.open, a)); }
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
+      if (S.K.tuck && goal === 0 && now < 0.06 && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); if (keloDoorAt(S) < 1e-4) boardNote('door shut', S.v); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)
+      if (now > 0.06) S.drew = true;
       keloDoorTurn(S, S.in, Math.max(least, want), dt);
     }
 // A door hinged behind him: what he holds is beside or behind his back. He turns toward it from the hips, as far as he needs to have it beside him, and back again
@@ -151,12 +155,13 @@ function keloDoorPerch(S, dt) {
       if (S.step === 0) { const w = at(keloDoorAt(S)), left = go(w.x, w.z, 1.6); if (left < 0.4) keloDoorHand(S, K.out, dt); if (left < 0.02 && keloDoorHeld(S)) S.step = 1; }
       else if (S.step === 1) { keloDoorHand(S, K.out, dt); keloDoorTurn(S, K.out, goal, dt); const w = at(keloDoorAt(S) + (S.off ? 0 : 0.1 * Math.sign(goal - keloDoorAt(S)))); go(w.x, w.z, 1.6); if (Math.abs(keloDoorAt(S) - goal) < 1e-3) { S.step = 2; S.on = null; } }
       else if (go(S.home.x, S.home.z, 1.6) < 0.02) { S.perched = true; S.part = 'climb'; if (S.dir === 'out') S.part = 'down'; }
+      if (K.face) { const want = S.step === 2 ? 0 : K.face[0] + (K.face[1] - K.face[0]) * keloDoorAt(S) / K.open, d = want - (S.face || 0); S.face = (S.face || 0) + Math.sign(d) * Math.min(Math.abs(d), 3 * dt); if (S.part !== 'perch' && Math.abs(S.face) > 0.02) { S.part = 'perch'; S.perched = false; } keloGroup.rotation.y = S.yaw + S.face; }   // (a door that swings out beside him: he turns to it, and back before he goes on)
       P.x = S.x; P.z = S.z; return S.part === 'perch';
     }
-// Meanwhile his other hand holds on to the grab bar
+// Meanwhile his other hand holds on to the grab bar (drop: that part of his arm's length lower than his shoulder: a mirror stands at that height on the dozer's)
 function keloDoorPerchBar(S, o) {
       const H = S.bar || (S.bar = { from: keloGroup.worldToLocal(keloDoorPalm(o, new THREE.Vector3())), arc: {}, p: new THREE.Vector3(), t: 0 }); H.t += (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60;
-      const to = keloCabGrabPoint(S.C, o, _kdH), k = Math.min(1, H.t / KELO_DOOR.reachS); keloCabBarHeld(o); return k >= 1 ? H.p.copy(to) : keloCabHandWay(H.from, to, k, H.p, H.arc);
+      const B = S.K.drop && S.C.bar, to = B ? keloCabBarPoint(B[0].getWorldPosition(_kdA), B[1].getWorldPosition(_kdB), o, _kdH, S.K.drop) : keloCabGrabPoint(S.C, o, _kdH), k = Math.min(1, H.t / KELO_DOOR.reachS); keloCabBarHeld(o); return k >= 1 ? H.p.copy(to) : keloCabHandWay(H.from, to, k, H.p, H.arc);
     }
 // tuck [from where in the climb, to the side, up, forward]: from there on his other hand is by his chest till the door is shut. He turns to the pull from the hips,
 // and that hand swept out through the front post

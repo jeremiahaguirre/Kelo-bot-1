@@ -150,7 +150,7 @@ describe('LA surf', () => {
       step(2000 + k * 7.3, 1); rows(S.plan, S.rows);
       const cam = new THREE.PerspectiveCamera(50, 1.78, 0.1, 3000), a = xz(-60 + 230 * r(), -40 + 220 * r(), {}), b = xz(-30 + 172 * r(), 150 * r(), {});
       cam.position.set(a.x + O.x, sea + 2 + 6 * r(), a.z + O.z); cam.lookAt(b.x + O.x, sea + 1, b.z + O.z); cam.updateMatrixWorld(true);
-      look(S, cam); const on = new Set(); for (const g of S.plain.groups) { kept += g.count; for (let i = g.start; i < g.start + g.count; i++) on.add(S.plain.index.array[i]); } all += S.plain.index.count - G.at;
+      look(S, cam); const on = new Set(); for (const g of S.plain.groups) { kept += g.count; for (let i = g.start; i < g.start + g.count; i++) on.add(S.plain.index.array[i]); } all += G.all - G.at;
       for (let row = 0; row < G.R; row++) for (let c = 0; c < G.C; c += 3) for (const y of [0, 3]) {
         const s = colAt(S, c), q = S.rows[row], p = xz(s, q - dOf(s, q), {}); v.set(p.x + O.x, sea + y, p.z + O.z).project(cam);
         if (Math.abs(v.x) < 1 && Math.abs(v.y) < 1 && Math.abs(v.z) < 1) { seen++; assert.ok(on.has(row * G.C + c), `row ${row}, column ${c}, view ${k}`); }

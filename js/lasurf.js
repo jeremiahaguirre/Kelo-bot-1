@@ -262,8 +262,11 @@ function laSurfRowPlan() {
       }
       return rows;
     }
+// How far up the sand there is water at all now (the shader's kEdge): the grid begins there. Up to its full 12 u it lay unseen on the dry sand, right before the lens,
+// every dot of it worked out as water
+const laSurfWet = () => Math.max(LA_SURF.q0, -1.04 * Math.max(laSurfNow.run[0], laSurfNow.run[1], 0) - 0.1);
 function laSurfRows(plan, out) {
-      const V = laSurfNow.waves, R = LA_SURF_ROWS, n = LA_SURF.crests, { q0, q1 } = LA_SURF, F = R.front[0], K = R.back[R.back.length - 1];
+      const V = laSurfNow.waves, R = LA_SURF_ROWS, n = LA_SURF.crests, { q1 } = LA_SURF, q0 = laSurfWet(), F = R.front[0], K = R.back[R.back.length - 1];
       let first = 0; while (first < V.length - n && V[first].D < -2) first++;
       laSurfNow.first = first;
       const at = i => Math.max(q0 + 0.1, Math.min(q1 - 0.1, V[first + i].D));
@@ -276,14 +279,54 @@ function laSurfRows(plan, out) {
       }
       return out;
     }
+// Far off, most of the grid's triangles were a dot or two of the picture, and each was paid for as if it were several (24 u up the sand: a tenth to a sixth of the frame).
+// So by how large the nearest wave looks (at: how many of 360 lines one unit of it takes, however fine the screen is), first every other row and column, then three in four,
+// glide on to their neighbours, and only when they lie on them, with nothing between, are they left out: nothing jumps. Never with him on a board.
+// [begins, done]; drops: the same for the spray's drops, in real dots; ease: how fast, a second
+const LA_SURF_THIN = { at: [[14, 12.5], [12, 10.5]], drops: [9, 5.5], near: 12, ease: 1.2 };
+// (which rows stay: 2 always, 1 until three in four go, 0 the first to go; in the plan's order for one wave. Those between the shore and the first
+// two waves stay: the lace of foam lies there, and was gone without them)
+const LA_SURF_KEEP = { lo: [0, 0, 1, 0], front: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0], lip: [2, 0, 1, 0, 0, 2, 0, 1, 0, 0, 2], back: [0, 1, 0, 2, 0, 1, 0, 2], hi: [0, 1, 0, 2] };
+function laSurfThinPlan(plan, C, bands, wide) {
+      const K = LA_SURF_KEEP, one = [...K.lo, ...K.front, ...K.lip, ...K.back, ...K.hi], rk = plan.map((p, r) => !r || (p.w < 2 && (p.lo > 0 || p.hi)) ? 2 : one[(r - 1) % one.length]), side = p => p.side || 0;
+      // (a row goes to the nearest one that stays, of its own wave and its own side of the lip)
+      const near = (r, l) => { for (let d = 1; d < plan.length; d++) for (const i of [r - d, r + d]) if (plan[i] && rk[i] >= l && plan[i].w === plan[r].w && side(plan[i]) === side(plan[r])) return i; return r; };
+      // (columns: a band's two ends stay; on a level whose columns are wide apart already one step less goes)
+      const ck = new Array(C).fill(0), ct = [new Array(C), new Array(C)];
+      for (const B of bands) for (let c = B.c0; c <= B.c1; c++) { const j = c - B.c0; ck[c] = c === B.c1 || j % 4 === 0 ? 2 : j % 2 === 0 ? 1 : 0; if (wide && ck[c] < 2) ck[c]++; }
+      for (let c = 0; c < C; c++) for (const l of [1, 2]) { let i = c; while (ck[i] < l) i--; ct[l - 1][c] = i; }
+      const pick = (k, l, a, z) => { const o = []; for (let i = a; i <= z; i++) if (k[i] >= l) o.push(i); return o; };
+      return { rk, ck, ct, rt: [1, 2].map(l => plan.map((p, r) => rk[r] >= l ? r : near(r, l))), rows: [0, 1, 2].map(l => pick(rk, l, 0, plan.length - 1)), cols: bands.map(B => [0, 1, 2].map(l => pick(ck, l, B.c0, B.c1))) };
+    }
+// How much of it is left out now, 0 to 2
+let laSurfThinDots = 99;   // (dots of the picture to a unit of the nearest wave)
+function laSurfThinWant(cam) {
+      const e = laSurfSD(cam.position.x - LA_ORIGIN.x, cam.position.z - LA_ORIGIN.z, _surfSD), T = LA_SURF_THIN, over = (v, a, b) => Math.max(a - v, v - b, 0);
+      const far = Math.hypot(over(e.s, LA_SURF.s0, LA_SURF.s1), over(e.d, T.near, LA_SURF.q1), cam.position.y - LA_SEA_Y), dots = 180 * cam.projectionMatrix.elements[5] / Math.max(far, 0.1);
+      laSurfThinDots = dots * renderer.domElement.height / 360;
+      return T.at.reduce((n, [a, b]) => n + Math.max(0, Math.min(1, (a - dots) / (a - b))), 0);
+    }
+function laSurfThin(S, now) {
+      const cam = camera, L = S.thinSeen, gone = !L || Math.abs(cam.position.x - L.x) + Math.abs(cam.position.y - L.y) + Math.abs(cam.position.z - L.z) > 12;
+      const wants = laSurfThinWant(cam), want = laSurfMark.on ? 0 : wants, go = Math.max(0, now - (S.thinAt || 0)) / 1000 * LA_SURF_THIN.ease;
+      S.thinAt = now; (S.thinSeen = L || new THREE.Vector3()).copy(cam.position);
+      const was = S.thin || 0; S.thin = gone ? want : was + Math.max(-go, Math.min(go, want - was));   // (a cut of the camera: at once)
+      const T = S.plain.userData.thin, l = Math.min(2, Math.floor(S.thin)), k = laSurfSmooth(0, 1, S.thin - l), to = l < 2 ? T.rt[l] : null, R = S.rows, N = S.codesNow;
+      for (let r = 0; r < R.length; r++) N[r] = S.codes[r];
+      if (k > 0 && to) for (let r = 0; r < R.length; r++) if (T.rk[r] === l) { const i = to[r]; R[r] += (R[i] - R[r]) * k; N[r] += (S.codes[i] - N[r]) * k; }
+      S.thinSet = l;
+      if (S.spray) { const n = LA_SURF_LOOK[S.level].spray, [a, b] = LA_SURF_THIN.drops; S.spray.geometry.instanceCount = S.mist + Math.round((n - S.mist) * Math.max(0, Math.min(1, (laSurfThinDots - b) / (a - b)))); }
+      const key = l + k; if (S.thinCols === key) return; S.thinCols = key;
+      for (let c = 0; c < S.cols; c++) { let s = laSurfColAt(S, c); if (k > 0 && T.ck[c] === l) s += (laSurfColAt(S, T.ct[l][c]) - s) * k; S.U.surfCols.value[c >> 2].setComponent(c & 3, s); }
+    }
 // Where each column is along the coast, and each row (q, and what it is: its wave, which side of the lip and how far along it, in one
 // number). Each frame, some hundred numbers
 const laSurfCols = step => Math.ceil((LA_SURF.s1 - LA_SURF.s0) / step) + 1;
 const laSurfColAt = (S, c) => LA_SURF.s0 + (LA_SURF.s1 - LA_SURF.s0) * c / (S.cols - 1);
 const laSurfRowCode = p => (p.w + 1) * 8 + ((p.side || 0) + 1) * 2 + (p.q || 0);
 function laSurfLines(S) {
-      const row = S.U.surfRows.value;
-      for (let i = 0; i < S.plan.length; i++) { const v = row[i >> 1]; if (i & 1) { v.z = S.rows[i]; v.w = S.codes[i]; } else { v.x = S.rows[i]; v.y = S.codes[i]; } }
+      const row = S.U.surfRows.value, C = S.codesNow || S.codes;
+      for (let i = 0; i < S.plan.length; i++) { const v = row[i >> 1]; if (i & 1) { v.z = S.rows[i]; v.w = C[i]; } else { v.x = S.rows[i]; v.y = C[i]; } }
     }
 // The patch's grid (a corner is the number of its column and of its row, and -1), and after it a finer piece for the groove he makes
 // (js/lasurfmark.js): with him on a board the squares round him are taken out of the grid and that piece is put in their place, a
@@ -291,10 +334,19 @@ function laSurfLines(S) {
 const LA_SURF_PIECE = { s: [-3.3, 2.6], q: 1.5, rows: 32 };   // (from him, along the coast and out to sea; the grid's own rows in it, at the most)
 // The grid lies in the list in bands along the coast, each from the sand out to sea: of each only the rows that can be in the picture are drawn (laSurfSeen).
 // A corner of this water costs more than anything else on the beach, and most of them were behind the lens or past its edges
-const LA_SURF_BANDS = { high: 8, balanced: 7, fast: 5 };
+// [south of the waves' full height, where they are at it, north of it]: there the water mirrors nothing of the shore (laSurfDress), and those bands have a
+// shader without that search in it
+const LA_SURF_BANDS = { high: [1, 5, 2], balanced: [1, 4, 2], fast: [1, 3, 1] }, LA_SURF_FULL = [-6.7, 102];
+function laSurfBandEnds(level, C) {
+      const { s0, s1 } = LA_SURF, step = (s1 - s0) / (C - 1), on = [0, Math.ceil((LA_SURF_FULL[0] - s0) / step), Math.floor((LA_SURF_FULL[1] - s0) / step), C - 1], out = [];
+      LA_SURF_BANDS[level].forEach((n, k) => { for (let b = 0; b < n; b++) out.push({ c0: Math.round(on[k] + (on[k + 1] - on[k]) * b / n), c1: Math.round(on[k] + (on[k + 1] - on[k]) * (b + 1) / n), full: k === 1, at: [0, 0, 0], group: { start: 0, count: 0, materialIndex: 0 } }); });
+      return out;
+    }
 function laSurfGeometry(C, R, level) {
       const [more, wide] = LA_SURF_MARK.fine[level], K = LA_SURF_PIECE, step = (LA_SURF.s1 - LA_SURF.s0) / (C - 1), c2 = Math.ceil((K.s[1] - K.s[0]) / step) + 2 + wide, r2 = K.rows + more;
-      const base = R * C, pos = new Float32Array((base + r2 * c2) * 3), at = (r2 - 1) * (c2 - 1) * 6, all = at + (R - 1) * (C - 1) * 6, idx = new Uint32Array(all);
+      const base = R * C, pos = new Float32Array((base + r2 * c2) * 3), at = (r2 - 1) * (c2 - 1) * 6, all = at + (R - 1) * (C - 1) * 6;
+      const bands = laSurfBandEnds(level, C);
+      const thin = laSurfThinPlan(laSurfRowPlan(), C, bands, LA_SURF_LOOK[level].step > 3), idx = new Uint32Array(all + [1, 2].reduce((v, l) => v + bands.reduce((u, B, b) => u + (thin.cols[b][l].length - 1) * (thin.rows[l].length - 1) * 6, 0), 0));
       let t = 0;
       const grid = (o, rows, cols, c0 = 0, c1 = cols - 1) => { for (let r = 0; r < rows - 1; r++) for (let c = c0; c < c1; c++) { const a = o + r * cols + c, b = a + 1, d = a + cols, e = d + 1; idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } };
       for (let r = 0, v = 0; r < R; r++) for (let c = 0; c < C; c++) { pos[v++] = c; pos[v++] = r; pos[v++] = -1; }
@@ -302,14 +354,15 @@ function laSurfGeometry(C, R, level) {
       grid(base, r2, c2);
       // (its last corner cut the other way: there both the piece's rims are drawn in to the grid's corners, and one triangle lay over its neighbours, the water twice as thick, a pale wedge)
       { const e = base + r2 * c2 - 1, d = e - 1, b = e - c2, a = b - 1; [a, b, e, a, e, d].forEach((v, k) => { idx[t - 6 + k] = v; }); }
-      const n = LA_SURF_BANDS[level], bands = [];
-      for (let b = 0; b < n; b++) { const a = Math.round((C - 1) * b / n), z = Math.round((C - 1) * (b + 1) / n); bands.push({ c0: a, c1: z, at: t, from: 0, to: R - 1, group: { start: 0, count: 0, materialIndex: 0 } }); grid(0, R, C, a, z); }
+      for (const B of bands) { B.at[0] = t; grid(0, R, C, B.c0, B.c1); }
+      // (and the two thinner ones)
+      for (const l of [1, 2]) for (const full of [false, true]) bands.forEach((B, i) => { if (B.full !== full) return; const cs = thin.cols[i][l], rs = thin.rows[l]; B.at[l] = t; for (let r = 0; r < rs.length - 1; r++) for (let c = 0; c < cs.length - 1; c++) { const a = rs[r] * C + cs[c], b = rs[r] * C + cs[c + 1], d = rs[r + 1] * C + cs[c], e = rs[r + 1] * C + cs[c + 1]; idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } });
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
       g.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage));
-      g.userData = { bands, use: 0, first: { start: 0, count: 0, materialIndex: 0 }, C, R, c2, r2, more, wide, base, at, all, out: null, sAt: new Float32Array(c2), sTo: new Float32Array(c2), qAt: new Float32Array(r2), qTo: new Float32Array(r2), code: new Float32Array(r2), codeTo: new Float32Array(r2) };
+      g.userData = { bands, thin, whole: [0, 1].map(materialIndex => ({ start: 0, count: 0, materialIndex })), use: 0, first: { start: 0, count: 0, materialIndex: 0 }, C, R, c2, r2, more, wide, base, at, all, out: null, sAt: new Float32Array(c2), sTo: new Float32Array(c2), qAt: new Float32Array(r2), qTo: new Float32Array(r2), code: new Float32Array(r2), codeTo: new Float32Array(r2) };
       const m = laSurfXZ((LA_SURF.s0 + LA_SURF.s1) / 2, (LA_SURF.q0 + LA_SURF.q1) / 2, {});
-      for (const B of bands) { B.group.start = B.at; B.group.count = (B.c1 - B.c0) * (R - 1) * 6; g.groups.push(B.group); }
+      for (const B of bands) { B.group.start = B.at[0]; B.group.count = (B.c1 - B.c0) * (R - 1) * 6; g.groups.push(B.group); }
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3(m.x, LA_SEA_Y, m.z), Math.hypot(LA_SURF.s1 - LA_SURF.s0, LA_SURF.q1 - LA_SURF.q0) / 2 + 4);
       g.boundingBox = new THREE.Box3().setFromCenterAndSize(g.boundingSphere.center, new THREE.Vector3(1, 0.02, 1).multiplyScalar(g.boundingSphere.radius * 1.42));
       g.computeBoundingSphere = g.computeBoundingBox = () => {};   // (its numbers are not places: they would be measured wrong)
@@ -321,7 +374,7 @@ function laSurfCut(g, on, c0, c1, r0, r1) {
       for (const B of bands) {
         const from = Math.max(c0, B.c0), to = Math.min(c1, B.c1), wide = B.c1 - B.c0; if (from >= to) continue;
         for (let r = r0; r < r1; r++) {
-          let t = B.at + (r * wide + from - B.c0) * 6; I.addUpdateRange(t, (to - from) * 6);
+          let t = B.at[0] + (r * wide + from - B.c0) * 6; I.addUpdateRange(t, (to - from) * 6);
           for (let c = from; c < to; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; if (on) for (let k = 0; k < 6; k++) idx[t++] = a; else { idx[t++] = a; idx[t++] = b; idx[t++] = d; idx[t++] = b; idx[t++] = e; idx[t++] = d; } }
         }
       }
@@ -336,10 +389,17 @@ function laSurfSeen(S, cam) {
       const g = S.plain, G = g.userData, P = laSurfPlace(), R = LA_SURF_ROOM, all = S.drawn < 4 || !cam, e = _laSurfEye;
       if (!all) e.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       const m = e.elements, ox = LA_ORIGIN.x + P.x, oz = LA_ORIGIN.z + P.z;
+      const l = S.thinSet || 0, rows = G.thin.rows[l];
       g.groups.length = 0;
       if (G.use) { G.first.start = G.at - G.use; G.first.count = G.use; g.groups.push(G.first); }
-      for (const B of G.bands) {
-        let q0 = -Infinity, q1 = Infinity;
+      // (a thinned one whole: so few corners that two pieces cost less than a look at each band)
+      if (l) {
+        for (const p of G.whole) p.count = 0;
+        for (let b = 0; b < G.bands.length; b++) { const B = G.bands[b], p = G.whole[B.full ? 1 : 0]; if (!p.count) p.start = B.at[l]; p.count += (G.thin.cols[b][l].length - 1) * (rows.length - 1) * 6; }
+        G.whole[1].materialIndex = laSurfNow.k === 1 ? 1 : 0; g.groups.push(...G.whole); return;
+      }
+      for (let b = 0; b < G.bands.length; b++) {
+        const B = G.bands[b]; let q0 = -Infinity, q1 = Infinity;
         if (!all) for (const [row, sign] of _laSurfSides) {
           // (the plane w + sign * (x, y or z) >= 0 over the band)
           const nx = m[3] + sign * m[row], ny = m[7] + sign * m[4 + row], nz = m[11] + sign * m[8 + row], w = m[15] + sign * m[12 + row];
@@ -348,9 +408,9 @@ function laSurfSeen(S, cam) {
           if (Math.abs(out) < 1e-9) { if (k < 0) q1 = -Infinity; } else if (out > 0) q0 = Math.max(q0, -k / out); else q1 = Math.min(q1, -k / out);
         }
         if (q0 > q1) continue;
-        let r0 = 0, r1 = S.rows.length - 1; while (r0 < r1 && S.rows[r0 + 1] <= q0) r0++; while (r1 > r0 && S.rows[r1 - 1] >= q1) r1--;
+        let r0 = 0, r1 = rows.length - 1; while (r0 < r1 && S.rows[rows[r0 + 1]] <= q0) r0++; while (r1 > r0 && S.rows[rows[r1 - 1]] >= q1) r1--;
         if (r0 >= r1) continue;
-        const line = (B.c1 - B.c0) * 6; B.group.start = B.at + r0 * line; B.group.count = (r1 - r0) * line; g.groups.push(B.group);
+        const line = (G.thin.cols[b][0].length - 1) * 6; B.group.start = B.at[0] + r0 * line; B.group.count = (r1 - r0) * line; B.group.materialIndex = B.full && laSurfNow.k === 1 ? 1 : 0; g.groups.push(B.group);
       }
     }
 function laSurfPiece(S, on) {
@@ -519,8 +579,12 @@ function laSurfDress(shader, rows, cols) {
 	normal = normalize( ( viewMatrix * vec4( keloWorldN, 0.0 ) ).xyz );`);
       f = put(f, 'roughnessFactor = mix( roughnessFactor +', 'roughnessFactor = mix( roughnessFactor + 0.22 * smoothstep( 0.05, 0.6, vSurfM.y ) +');
       // (broken water mirrors the sky, not the things on the shore: the search for those, dot by dot, stops where the surf is)
-      f = put(f, 'if ( lookSSR > 0.001 ) {', 'if ( lookSSR > 0.001 && kSurfIn < 0.96 ) {');
-      f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - smoothstep( 0.0, 0.96, kSurfIn ) )');
+      // (and where they are at their full height throughout, the bands in the middle, it is not in the shader at all: not every card leaves out what an if says)
+      f = put(f, 'if ( lookSSR > 0.001 ) {', '#ifdef KELO_SURF_FULL\n\tif ( false ) {\n\t#else\n\tif ( lookSSR > 0.001 && kSurfIn < 0.85 ) {\n\t#endif');
+      // (and where it does search, not in steps smaller than a dot far off, and in somewhat longer ones: a mast's mirror image stays where it was)
+      f = put(f, 'float kT = 0.5, kHit', 'float kT = max( 0.5, 0.025 * length( vKeloW - cameraPosition ) ), kHit');
+      f = f.replace(/kT \*= 1\.30*;/, 'kT *= 1.4;');
+      f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - smoothstep( 0.0, 0.85, kSurfIn ) )');
       const lit = f.includes('#include <emissivemap_fragment>') ? '#include <emissivemap_fragment>' : 'if ( lookGlitter > 0.001 ) {';
       f = put(f, lit, `{
 		vec3 kSee = normalize( vKeloW - cameraPosition );
@@ -559,6 +623,12 @@ vec3 kSprayPlace() {
 	return vec3( surfAt.x + s * surfDir.x + d * surfDir.z + surfWind.x * age * age, surfAt.y + max( y, 0.05 ), surfAt.z + s * surfDir.y + d * surfDir.w + surfWind.y * age * age );
 }
 `;
+// The same drops as ever, the mist of them first: how many that is. Far off, where a drop is less than a dot of the picture wide, fewer and fewer of those come after it
+function laSurfSprayOrder(g, count) {
+      const a = g.attributes.surfSeed, all = g.userData.seed || (g.userData.seed = a.array.slice()), of = [...Array(count).keys()], mist = of.filter(i => all[i * 4] > 0.72);
+      [...mist, ...of.filter(i => all[i * 4] <= 0.72)].forEach((i, n) => { for (let k = 0; k < 4; k++) a.array[n * 4 + k] = all[i * 4 + k]; });
+      a.needsUpdate = true; g.instanceCount = count; return mist.length;
+    }
 function laSurfSpray(U, count) {
       const g = new THREE.InstancedBufferGeometry(), seed = new Float32Array(count * 4);
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -602,15 +672,20 @@ function laBuildSurf(W, sea) {
         surfAt: { value: new THREE.Vector4(P.x, LA_SEA_Y, P.z, 0) }, surfDir: { value: new THREE.Vector4(P.tx, P.tz, P.nx, P.nz) }
       };
       // the sea's own water (its pictures, its depth map, its light), with the waves in it
-      const su = sea.material.userData.uniforms, mat = makeRealisticWaterMaterial({ depthTexture: su.depthMap.value, depthBox: su.depthBox.value });
-      if (mat.userData.uniforms.waterNormals.value !== su.waterNormals.value) mat.userData.uniforms.waterNormals.value.dispose();
-      Object.assign(mat.userData.uniforms, su);
-      mat.color.copy(sea.material.color); mat.envMapIntensity = sea.material.envMapIntensity; mat.userData.laSea = true;
-      mat.userData.laLook = mat.userData.finish = 'water';
-      W.laLook.waters.push(mat);
-      const dressed = mat.onBeforeCompile;
-      mat.onBeforeCompile = shader => { dressed(shader); Object.assign(shader.uniforms, U); laSurfDress(shader, U.surfRows.value.length * 2, U.surfCols.value.length * 4); };
-      const S = { U, mat, plan, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), cols: 0, plain: null, level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), [mat]), spray: null, drawn: 0, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
+      const su = sea.material.userData.uniforms;
+      const make = () => {
+        const mat = makeRealisticWaterMaterial({ depthTexture: su.depthMap.value, depthBox: su.depthBox.value });
+        if (mat.userData.uniforms.waterNormals.value !== su.waterNormals.value) mat.userData.uniforms.waterNormals.value.dispose();
+        Object.assign(mat.userData.uniforms, su);
+        mat.color.copy(sea.material.color); mat.envMapIntensity = sea.material.envMapIntensity; mat.userData.laSea = true;
+        mat.userData.laLook = mat.userData.finish = 'water';
+        W.laLook.waters.push(mat);
+        const dressed = mat.onBeforeCompile;
+        mat.onBeforeCompile = shader => { dressed(shader); Object.assign(shader.uniforms, U); laSurfDress(shader, U.surfRows.value.length * 2, U.surfCols.value.length * 4); };
+        return mat;
+      };
+      const mat = make(), full = make();   // (full: the bands in the middle, LA_SURF_BANDS)
+      const S = { U, mat, full, plan, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), codesNow: new Float32Array(plan.length), cols: 0, plain: null, level: '', patch: new THREE.Mesh(new THREE.BufferGeometry(), [mat, full]), spray: null, drawn: 0, sea, flat: sea.geometry, hole: laSurfHoleGeometry(sea) };
       S.patch.name = 'la-ground-surf';   // (the ground's name: nobody bumps into it, js/lamap.js laSolidPieces)
       S.patch.receiveShadow = true;
       S.patch.raycast = () => {};        // (its shape is made on the graphics card)
@@ -635,11 +710,14 @@ function laSurfFit(W, S) {
       S.level = level;
       if (S.plain) S.plain.dispose(); else S.patch.geometry.dispose();
       S.cols = laSurfCols(LA_SURF_LOOK[level].step);
-      for (let c = 0; c < S.cols; c++) S.U.surfCols.value[c >> 2].setComponent(c & 3, laSurfColAt(S, c));
+      S.thinCols = -1;   // (where the columns are: laSurfThin)
       S.patch.geometry = S.plain = laSurfGeometry(S.cols, S.plan.length, level);
-      S.mat.defines = Object.assign({}, S.mat.defines); delete S.mat.defines.KELO_SURF_PLAIN; S.mat.defines.KELO_NO_WAKES = '';
-      if (level === 'fast') S.mat.defines.KELO_SURF_PLAIN = '';
-      S.mat.needsUpdate = true;
+      for (const m of [S.mat, S.full]) {
+        m.defines = Object.assign({}, m.defines); delete m.defines.KELO_SURF_PLAIN; m.defines.KELO_NO_WAKES = '';
+        if (level === 'fast') m.defines.KELO_SURF_PLAIN = '';
+        if (m === S.full) m.defines.KELO_SURF_FULL = '';
+        m.needsUpdate = true;
+      }
       if (!S.spray) {
         S.spray = laSurfSpray(S.U, LA_SURF_LOOK.high.spray);
         S.spray.name = 'la-ground-spray'; S.spray.raycast = () => {}; S.spray.renderOrder = 2;
@@ -648,7 +726,7 @@ function laSurfFit(W, S) {
         S.spray.layers.mask = S.patch.layers.mask;
         S.patch.parent.add(S.spray);
       }
-      S.spray.geometry.instanceCount = LA_SURF_LOOK[level].spray;
+      S.mist = laSurfSprayOrder(S.spray.geometry, LA_SURF_LOOK[level].spray);
     }
 const _laSurfSpot = { x: 0, z: 0 };
 function laSurfFrame(W, t) {
@@ -675,9 +753,9 @@ function laSurfFrame(W, t) {
       laSurfStep(t, k);
       const U = S.U;
       for (let i = 0; i < N.waves.length; i++) { const w = N.waves[i]; U.surfW.value[i].set(w.D, w.H, w.B0, w.kB); U.surfX.value[i].set(w.B1, w.seed, w.T, 0); }
-      laSurfRows(S.plan, S.rows);
+      laSurfRows(S.plan, S.rows); laSurfThin(S, performance.now());
       const fine = laSurfMark.on;   // (somebody on a board out there)
-      laSurfLines(S); laSurfPiece(S, fine && laSurfMark.n > 0); laSurfMarkDraw(U);
+      laSurfLines(S); laSurfPiece(S, fine && laSurfMark.n > 0 && S.thin === 0); laSurfMarkDraw(U);
       if (fine || early) laSurfPaintDraw(U);   // (early: its shaders made ready with the rest)
       U.markHim.value.set(laSurfMark.s, laSurfMark.q, fine ? 1 : 0); laSurfFanDraw(S, S.level);
       U.surfRun.value.fromArray(N.run);

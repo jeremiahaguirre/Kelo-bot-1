@@ -19,7 +19,9 @@ function farmShedMade() { const g = typeof farmBuildingMeshes !== 'undefined' &&
 function farmShedCorner() { const b = farmState().buildings.workshop, g = farmBuildingMeshes.workshop; return Boolean(b && b.stage === 'done' && g && g.userData.glb); }
 // What he walks round in there: the parts' own bounds from the files, the overhead doors' openings (he goes by the man door), the mills he owns
 function farmShedSolids() {
-      const g = farmShedMade(); if (!g) return null; const out = [], F = farmState(), S = FARM_SHED, put = (x, z, hw, hd, wall) => { const p = farmShedAt(x, z); out.push({ x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, shed: true, low: !wall }); };
+      const g = farmShedMade(); if (!g) return null; const out = [], F = farmState(), S = FARM_SHED, put = (x, z, hw, hd, wall) => { const p = farmShedAt(x, z), o = { x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, shed: true, low: !wall, seen: Math.abs(x) > S.hw || Math.abs(z) > S.hd }; out.push(o);
+        // (for a machine that goes by, js/farm.js farmPathClear: seen, outside the walls, the spouts' feet, as they are drawn; a wall no farther out than the building's own size)
+        if (!o.seen && (Math.abs(x) + hw > S.hw || Math.abs(z) + hd > S.hd)) { const cut = (c, h, m) => { const l = Math.max(c - h, -m), r = Math.min(c + h, m); return [(l + r) / 2, (r - l) / 2]; }, [u, a] = cut(x, hw, S.hw), [w, b] = cut(z, hd, S.hd), q = farmShedAt(u, w); o.flush = { x: q.x, z: q.z, hw: a * FARM_U, hd: b * FARM_U, farm: true, shed: true }; } };
       for (const key of ['shed', 'shedIn', 'workshop']) { if (key === 'workshop' && !farmShedCorner()) continue; const sc = farmBarnSolidsHave(key), L = sc && sc.userData.solids; if (!L) { if (key === 'shed') return null; continue; } for (const q of L) put(...q); }
       S.doors.forEach((d, i) => { if (farmShed.roll[i] < 1) put(d, S.hd - 0.1, S.half, 0.12, 1); }); for (const q of S.beside) put(...q);   // (the open leaf)
       const v = farmShedHeld(); if (v && state.riding !== v.id) { const p = farmInLocal('shed', v, {}); put(p.x, p.z, 1.1, 2.3); }   // (the tractor in there, nose north)

@@ -17,21 +17,28 @@ P, Q = (W + .3, D + .3), (W + .85, D + .85); V = [(sx * P[0], FY, sz * P[1]) for
 fs = [[0, 3, 2, 1]] + [[i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i] for i in range(4)]; add('frame__pad', gravel, V, fs, [[(V[k][0], V[k][2]) for k in f] for f in fs])
 # --- poles with their collars of concrete, carriers, knee braces, bolts
 XS = [-8 + 3.2 * i + (.09 if i == 0 else -.09 if i == 5 else 0) for i in range(6)]
+# (in the order it is built, js/farmmodels.js shows the pieces one after the other: nothing hangs in the air before what holds it)
+SX = [(s, i, x) for s in (-1, 1) for i, x in enumerate(XS)]
+for s, i, x in SX: box('frame__foot', gravel, (.34, .05, .34), (x, F(.015), s * 3.93))
+for s, i, x in SX: box('frame__pole%d%d' % (s > 0, i), pole, (.14, H, .14), (x, F(H / 2), s * 3.93))
 for s in (-1, 1):
-    for i, x in enumerate(XS):
-        n = 'frame__pole%d%d' % (s > 0, i); box(n, pole, (.14, H, .14), (x, F(H / 2), s * 3.93)); box('frame__foot', gravel, (.34, .05, .34), (x, F(.015), s * 3.93))
-        for d in (-1, 1):
-            if abs(x + d * .8) < 8: beam('frame__brace', wood, (x + d * .07, F(H - .95), s * 3.93), (x + d * .85, F(H - .12), s * 3.93), .09, .04)
-        for y in (H - .06, H + .1): bolt('frame__bolts', galv, (x, F(y), s * 4.045) if s > 0 else (x, F(y), -4.06), 'z', .02)
     for d in (-.09, .09): box('frame__carrier', wood, (16.3, .235, .04), (0, F(H + .02), s * 3.93 + d))
     for x in (-4.9, 0, 4.9): box('frame__carrier', wood, (.5, .2, .035), (x, F(H + .02), s * 3.93 + s * .13))
+for s, i, x in SX:
+    for d in (-1, 1):
+        if abs(x + d * .8) < 8: beam('frame__brace', wood, (x + d * .07, F(H - .95), s * 3.93), (x + d * .85, F(H - .12), s * 3.93), .09, .04)
+for s, i, x in SX:
+    for y in (H - .06, H + .1): bolt('frame__bolts', galv, (x, F(y), s * 4.045) if s > 0 else (x, F(y), -4.06), 'z', .02)
 # --- nine Fink trusses with their nail plates, the bracing along their lower chords
 for i in range(9):
     x = -7.95 + i * 15.9 / 8; n = 'frame__truss%d' % i; y0 = F(H) + .19
     box(n, wood, (.04, .1, 8.0), (x, y0, 0)); [beam(n, wood, (x, top(4.45) - .06, s * 4.45), (x, top(0) - .06, 0), .04, .1) for s in (-1, 1)]
     for s in (-1, 1):
         a, b, c = (x, y0, s * 1.33), (x, top(s * 2.0) - .1, s * 2.0), (x, top(0) - .1, 0); beam(n, wood, a, b, .036, .07); beam(n, wood, a, c, .036, .07)
-        for p in (a, b, (x, y0 + .03, s * 3.8)): [box('frame__plates', galv, (.002, .13, .17), (x + d * .021, p[1], p[2])) for d in (-1, 1)]
+for i in range(9):
+    x = -7.95 + i * 15.9 / 8; y0 = F(H) + .19
+    for s in (-1, 1):
+        for p in ((x, y0, s * 1.33), (x, top(s * 2.0) - .1, s * 2.0), (x, y0 + .03, s * 3.8)): [box('frame__plates', galv, (.002, .13, .17), (x + d * .021, p[1], p[2])) for d in (-1, 1)]
     [box('frame__plates', galv, (.002, .16, .2), (x + d * .021, top(0) - .12, 0)) for d in (-1, 1)]
 for z in (-1.33, 1.33): box('frame__runner', wood, (15.9, .04, .09), (0, F(H) + .26, z))
 for x0, x1 in ((-7.95, -5.96), (5.96, 7.95)):

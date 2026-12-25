@@ -783,7 +783,7 @@ function rwSecRange(t) {
 // A machine of his still standing on the line (the dozer at the end of its clearing, the truck where it tipped) is driven off it first, to beside
 // the road: the grader stopped behind it, 13 to 25 u short of the end, at every try (BUG-572). keep: the machines this work is done with
 async function rwClearLine(e, keep = [], ditches = false) {
-      if (!e || typeof segDist !== 'function') return;
+      if (!e || typeof segDist !== 'function' || typeof vehicleMeshes === 'undefined') return;
       const half = (e.width || RW_LANE_UNITS) / 2, ry = Math.atan2(-(e.toZ - e.z), e.toX - e.x), len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1;
       for (const v of [...(state.vehicles || [])]) {
         const m = vehicleMeshes[v.id], type = vehicleTypeFor(v.name);
@@ -999,14 +999,14 @@ const RW_STEP_RUN = {
     if (!(await rwDrive(paver, rwAlong(e, f0), 'Setting the paver at the joint'))) return 'unreachable';
     // (the truck ahead of the paver, its tail to the hopper, the roller behind it: all three were sent to the one spot, and the truck never got
     // to the paver, BUG-572)
-    const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, rot = Math.atan2(-(e.toZ - e.z), e.toX - e.x), long = v => (vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).len : 9);
+    const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, rot = Math.atan2(-(e.toZ - e.z), e.toX - e.x), long = v => (typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).len : 9);
     const ahead = rwAlong(e, f0 + ((long(paver) + long(truck)) / 2 + 1.5) / len);
     if ((await driveVehicle(truck, ahead, 'Backing the hot mix up to the paver', { rotY: rot })) === false || Math.hypot(truck.x - ahead.x, truck.z - ahead.z) > RW_ARRIVE) return 'unreachable';
     // (the roller is brought up behind the paver before the mat goes down: a hot mat is never laid that it can't
     // get to, so whatever is laid is rolled, used and counted together)
     const roller = rwGearOwned('tandemroller');
     const behind = roller && rwAlong(e, f0 - ((long(paver) + long(roller)) / 2 + 1.5) / len);
-    if (roller && ((await driveVehicle(roller, behind, 'Bringing the roller up behind the paver')) === false || Math.hypot(roller.x - behind.x, roller.z - behind.z) > 14)) return 'unreachable';
+    if (roller && ((await driveVehicle(roller, behind, 'Bringing the roller up behind the paver')) === false || Math.hypot(roller.x - behind.x, roller.z - behind.z) > RW_ARRIVE * 2)) return 'unreachable';
     await rwTipTruck(truck);
     rwHopperLoaded(paver, true);
     await rwClearLine(e, [paver.id, ...(roller ? [roller.id] : [])]);   // (the empty truck out of the paver's way)

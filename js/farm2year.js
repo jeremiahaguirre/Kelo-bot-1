@@ -186,7 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
-      if (typeof farmHouseChores === 'function') farmHouseChores(add);   // (his meal and the stove in the farmhouse)
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -452,9 +452,9 @@ async function farm2FeedHens() {
       }
       const mill = farmState().owned.rollermill;
       farmSay('Getting feed for the hens', '🐔');
-      if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
+      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
-      await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
+      { const go = () => farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5))); await (mill && typeof farmShedMash === 'function' ? farmShedMash(go) : go()); }
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
       const sack = farm2InHands('A bag of layer ration');

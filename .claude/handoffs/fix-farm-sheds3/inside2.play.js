@@ -1,0 +1,4 @@
+// after the reload: where the tractor stands, the door, and that he can grease it once more
+H.hold(); await H.go(4000); const v = farmMachineOf('tractor'), s = farmBay(v.kind), q0 = farmInLocal('shed', v, {}); { const q = farmInAt('shed', 2.1, 10.5); state.botPos = { ...q }; state.targetPos = { ...q }; } await H.until(() => farmShedOpen() && farmShed.hall, 60000); await H.go(4000);
+const q = farmInLocal('shed', v, {}), a = `saved at ${q0.x.toFixed(2)} ${q0.z.toFixed(2)} m; now ${q.x.toFixed(2)} ${q.z.toFixed(2)}, ${Math.hypot(v.x - s[0], v.z - s[1]).toFixed(2)} u off its bay, turned ${v.rotY}, held ${farmShed.held}, door ${farmShed.roll[0]}`;
+H.start(() => farmShedGrease()); await H.until(() => !H.running(), 400000); return a + `; greasing again: ${JSON.stringify(H.result())}, door ${farmShed.roll[0].toFixed(2)}, ${Math.hypot(v.x - s[0], v.z - s[1]).toFixed(2)} u off its bay`;

@@ -178,7 +178,9 @@ function cropStandMesh(f, n, mat) {
       const perStrip = (nx + 1) * (nz + 1) + (nx + 1) * 4 + (nz + 1) * 4, N = perStrip * n;
       const pos = new Float32Array(N * 3), up = new Float32Array(N * 2), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), idx = [];
       let o = 0;
-      const put = (x, z, top, side, nx1, nz1) => { pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + (top ? 0.05 : 0); pos[o * 3 + 2] = z; up[o * 2] = top; up[o * 2 + 1] = side; nor[o * 3] = nx1 * 60; nor[o * 3 + 1] = 112; nor[o * 3 + 2] = nz1 * 60; return o++; };
+      // (at the field's own edge the cover stands back and lower: there the plants themselves are the edge, not a wall)
+      const IN = 0.9, X0 = f.x0 + IN, X1 = f.x1 - IN, Z0 = f.z0 + IN, Z1 = f.z1 - IN;
+      const put = (x, z, top, side, nx1, nz1) => { if (top && (x <= f.x0 || x >= f.x1 || z <= f.z0 + 1e-6 || z >= f.z1 - 1e-6)) top = 0.4; x = Math.max(X0, Math.min(X1, x)); z = Math.max(Z0, Math.min(Z1, z)); pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + (top ? 0.05 : 0); pos[o * 3 + 2] = z; up[o * 2] = top; up[o * 2 + 1] = side; nor[o * 3] = nx1 * 60; nor[o * 3 + 1] = 112; nor[o * 3 + 2] = nz1 * 60; return o++; };
       const X = i => f.x0 + w * i / nx;
       for (let s = 0; s < n; s++) {
         const z1 = f.z1 - s * h, z0 = z1 - h, Z = k => z0 + (z1 - z0) * k / nz, t0 = o;
@@ -274,14 +276,16 @@ function cropFill(f, K, im, reach, want, swath) {
         for (let i = i0; i <= i1; i++) {
           const x = f.x0 + (i + 0.5) * S.dx, d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
           if (d > reach * reach || (d > 10 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x, z)) continue;
-          L.push({ d, k, i });
+          L.push({ d, k, i, e: 0 });
+          // (the field's edge is seen from the side, down to the ground: four times as many there)
+          if (im === K.plants && (k === 0 || i === 0 || k === S.nz - 1 || i === S.nx - 1)) for (let e = 1; e < 4; e++) L.push({ d, k, i, e });
         }
       }
       // the nearest first: what stands behind them is then not painted for nothing
       L.sort((p, q) => p.d - q.d);
-      for (const { k, i } of L) {
+      for (const { k, i, e: again } of L) {
           if (o >= max) break;
-          const x = f.x0 + (i + 0.5) * S.dx, z = f.z0 + (k + 0.5) * S.dz, j = Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1, t = j < 0.5 ? 1 : -1, y = S.y[k * S.nx + i], q = o * 16;
+          const along = k === 0 || k === S.nz - 1, x = f.x0 + (i + 0.5) * S.dx + (along ? [0, 0.27, -0.21, 0.12][again] * S.dx : 0), z = f.z0 + (k + 0.5) * S.dz + (along ? [0, 0.12, -0.1, 0.05][again] : [0, 0.33, -0.3, 0.15][again]) * S.dz, j = Math.abs(Math.sin(i * 12.9898 + k * 78.233 + again * 3.7) * 43758.5453) % 1, t = j < 0.5 ? 1 : -1, y = S.y[k * S.nx + i], q = o * 16;
           // turned end for end every other one; sideways never, or the rows would break
           a.fill(0, q, q + 16); a[q] = t * S.dx / CROP_PATCH_X; a[q + 5] = 0.93 + 0.14 * ((j * 13) % 1); a[q + 10] = t * S.dz / CROP_PATCH_Z; a[q + 12] = x; a[q + 13] = y; a[q + 14] = z; a[q + 15] = 1;
           const b = 0.9 + 0.2 * ((j * 7) % 1), e = cropPests(f, x, z);
@@ -339,7 +343,7 @@ function farmFillCrop(f, force = false) {
     }
 function cropRemake(f, M, K, kind, look, stub) {
       cropDrop(K); K.kind = kind; K.n = farmStrips(f, look ? cropPassOf(f) : 'harvest'); K.look = look; K.cutting = null;
-      const S = K.spots, R = CROP_REACH.high, set = r => Math.min(S.nx * S.nz, Math.ceil(Math.PI * (r + 6) * (r + 6) / (S.dx * S.dz)) + 60), add = (k, name, geo, mat, r) => { if (geo) K[k] = cropInstanced(f, name, geo, mat, set(r)); };
+      const S = K.spots, R = CROP_REACH.high, set = r => Math.min(S.nx * S.nz * 4, Math.ceil(Math.PI * (r + 6) * (r + 6) / (S.dx * S.dz)) + 400), add = (k, name, geo, mat, r) => { if (geo) K[k] = cropInstanced(f, name, geo, mat, set(r)); };
       if (look) { K.stand = cropStandMesh(f, K.n, K.mat.stand); farmGroup.add(K.stand); }
       if (!cropParts) return;
       if (look) { add('plants', '', cropPatchGeometry(f.crop, look), K.mat.plants, R[0]); add('extra', 'Near', cropPatchGeometry(f.crop, look, true), K.mat.extra, R[1]); }
@@ -352,7 +356,7 @@ function cropDeepen(c) { const m = Math.max(c.r, c.g, c.b) || 1, k = 0.5; return
 function cropLook(f, M, K, look, stub, reach, near) {
       const U = K.U;
       K.B.cropReach.value.set(reach * 0.35, reach * 0.7); K.B.cropGrow.value = stub === 'hay' ? 0.55 : 1;
-      M.soil.visible = true;
+      M.soil.renderOrder = 0;
       if (!look) return;
       const S = CROP_STANDS[f.crop], H = cropHeight(f.crop, f.g), cover = cropCover(f.crop, f.g, look), tile = cropOf(S.tile, look), closed = cover > 0.97;
       U.cropH.value = H * FARM_U;
@@ -377,7 +381,7 @@ function cropLook(f, M, K, look, stub, reach, near) {
         c.setXYZ(i, k * (1 - e * 0.25), k * (1 - e * 0.45), k * (1 - e * 0.6));
       }
       c.needsUpdate = true;
-      M.soil.visible = !closed || Boolean(f.op);   // (under a closed stand nobody sees it)
+      M.soil.renderOrder = closed ? 2 : 0;   // (under a closed stand it shows only at the edge: painted last, where nothing covers it)
       cropStandCut(f, K);
     }
 function cropStandCut(f, K) { for (let s = 0; s < K.n; s++) { const q = cropStanding(f, s); cropStripStands(K.stand, s, q ? q[0] : f.x0, q ? q[1] : f.x0); } }

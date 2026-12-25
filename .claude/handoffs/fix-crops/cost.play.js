@@ -1,7 +1,7 @@
 // What the fields' own meshes cost to draw (software GL, 1280 x 720), for cost.cjs: COST, PARTS and WHOLE in the page. arg: {crop, level}
 window.KELO_SOLID_OFF = true; H.hold(); H.farm(); const G = getAnalyticalGroundHeight, F = farmState(), f = F.fields[0], out = []; { const c = ensureCalendar(); c.startDayOfYear = 200; c.epoch = Date.now() - ((10 - c.startHour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }
 farm2State().herd = []; F.fields.forEach(q => { Object.assign(q, { crop: arg.crop || q.planned, soil: 'seeded', g: 1, w: 0.02, p: 0, op: null, grainM: 14 }); farmRefreshFieldLook(q); });
-const x = f.x0 + (f.x1 - f.x0) * 0.4, z = f.z1 - 10, y0 = farmWorld(60, 70), V = { field: [x, 5, z + 4, x + 4, z - 14], eye: [x, 2.5, z, x + 5, z - 12], yard: [y0.x, 5, y0.z, x, z - 30] }; let v = V.field;
+const x = f.x0 + (f.x1 - f.x0) * 0.4, z = f.z1 - 10, y0 = farmWorld(60, 70), V = { field: [x, 5, z + 4, x + 4, z - 14], eye: [x, 2.5, z, x + 5, z - 12], yard: [y0.x, 5, y0.z, x, z - 30], road: [f.x0 - 9, 4, f.z1 - 6, f.x0 + 12, f.z1 - 22] }; let v = V.field;
 exploreCameraUpdate = () => { camera.position.set(v[0], G(v[0], v[2]) + v[1], v[2]); camera.fov = 50; camera.near = 0.2; camera.updateProjectionMatrix(); controls.target.set(v[3], G(v[3], v[4]) + 0.4, v[4]); camera.lookAt(controls.target); camera.updateMatrixWorld(true); return true; };
 await H.go(1500); F.fields.forEach(q => farmFillCrop(q, true)); await H.go(500);
 const gl = renderer.getContext(), px = new Uint8Array(4), mid = a => a.slice().sort((p, q) => p - q)[a.length >> 1], sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);

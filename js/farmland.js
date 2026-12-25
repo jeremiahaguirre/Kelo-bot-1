@@ -920,6 +920,7 @@ function farmClearedAt(z) {
       return c >= 1 || z > S.maxZ - (S.maxZ - S.minZ) * c;
     }
 function farmBuildWild() {
+      farmPushLoaded();
       const S = farmSite();
       if (!S) return;
       farmWildLayout();
@@ -983,11 +984,21 @@ function farmWildPose(q) {
       if (!decked && !(q.strip / FARM_CLEAR_SWEEPS >= L.deckFrom - 1e-6)) return null;
       const d = farmDeckAt(q.strip); return { ...farmSlotPose(q, d.x, d.z, 1, 0), tilt: 1, limbs: q.stone || !(L.leafy && L.leafy[q.key]) ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1 };   // (leafy: he could not get to it with the saw, it lies there as it fell)
     }
+// land.push, saved: what the blade has before it, as it lies there, looked at every other second: loaded again in the middle it lies there (farmBuildWild). The forty
+// trees of a strip stood up again, each in its old place, and he did it all once more (2026-12-25)
+let farmBladeKept = 0;
+function farmBladePose(q) { const p = farmWildPose(q), l = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; if (p.h > 0.05) l.push(+p.h.toFixed(2)); return l; }
+function farmBladeKeep(W) {
+      const L = state.farm.land, n = W.blade ? W.blade.length : 0; if (!n) { if (L.push && farmFelling.on) delete L.push; return; }
+      if (L.push && Date.now() - farmBladeKept < 2000) return; farmBladeKept = Date.now(); L.push = {}; for (const q of W.blade) L.push[q.key] = farmBladePose(q);
+    }
+// (loaded again in the middle of a push)
+function farmPushLoaded() { const L = state.farm && state.farm.land; if (!L || !L.push || farmFelling.on) return; for (const k in L.push) if (!(L.deck && L.deck[k])) farmLying()[k] = L.push[k]; delete L.push; }
 // The blade lets go of what it pushed: it lies there now, as high in the heap as it was
 function farmBladeDown() {
       const W = farmFelling; if (!W.blade) return; const lie = farmLying();
-      for (const q of W.blade) { const p = farmWildPose(q); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; q.t.ride = null; if (p.h > 0.05) lie[q.key].push(+p.h.toFixed(2)); }
-      W.blade = null; farmRefreshWild();
+      for (const q of W.blade) { lie[q.key] = farmBladePose(q); q.t.ride = null; }
+      W.blade = null; delete state.farm.land.push; farmRefreshWild();
     }
 // Where the dozer has gone over the wild land the ground is torn to bare earth: the squares of 3 u it was on, as it goes. Not saved (a thousand squares): the
 // strips done before the page was loaded show his two ways along each, as uneven
@@ -1040,6 +1051,7 @@ function farmFellFrame() {
         } }
       // (down: it lies there, saved with the farm)
       for (const t of W.going) if (t.fell && t.fell.ran() >= FARM_FELL_MS) { const q = t.wild, P = farmWildPose(q); farmLying()[q.key] = [+P.x.toFixed(2), +P.z.toFixed(2), +P.a.toFixed(3), 0]; t.fell = null; }
+      farmBladeKeep(W);
       if (W.going.length || W.saw || (W.blade && W.blade.length)) farmDrawWild(q => q.t.fell || q.t.ride || (W.saw && W.saw.key === q.key) || W.going.includes(q.t));
       W.going = W.going.filter(t => t.fell);
     }

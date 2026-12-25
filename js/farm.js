@@ -145,8 +145,9 @@ async function farmGo(target, ms = 240000, within = 0) {   // (within: only a pl
       let paused = 0;
       const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
-        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through)
-        if (typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
+        // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through. And while he straps on or takes off his snowshoes: given
+        // up at once then, setting up the quarry's crusher ended "stuck" in the snow, three times in 10 s)
+        if (typeof keloSeeingTo === 'function' ? keloSeeingTo() : typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const strip = farmImplState.strip;
         if (strip && (state.riding !== strip.vehicle || Math.abs(state.botPos.z - strip.end.z) > 1)) return false;
         if (Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z) < near) return true;

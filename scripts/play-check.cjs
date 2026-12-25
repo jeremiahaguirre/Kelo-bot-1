@@ -45,7 +45,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
     };
     shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle();
-    const free = decideNextAction, tick = runAutonomousLifeTick; window.__free0 = free; window.__tick0 = tick; if (act) { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; }
+    const free = decideNextAction, tick = runAutonomousLifeTick; window.__free0 = free; window.__tick0 = tick; const will = Boolean(arg && arg.freeWill); if (act && !will) { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; }
     // (the season from the first frame on, or the snow would still be melting in the pictures)
     if (day) ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + +day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     while (C.now < 60000) await C.go(50);
@@ -56,9 +56,9 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
       const put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
       (async () => { for (let i = 0; i < 600 && !keloIsFree(); i++) await wait(200); let r; if (act === 'part') {
           // (as scripts/solid-check.cjs plays it: marked as at work between the steps, the mark off while a routine of the game's own runs)
-          let held = true; const hold = setInterval(() => { if (held) { state.isPracticing = true; _busyStuckSince = 0; } }, 33), said = [];
+          let held = !will; const hold = setInterval(() => { if (held) { state.isPracticing = true; _busyStuckSince = 0; } }, 33), said = [];
           const free = async () => { state.isBusy = false; for (let i = 0; i < 600; i++) { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; if (f) return; await wait(200); } };
-          const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); held = state.isPracticing = true; } };
+          const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { if (!will) { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); held = state.isPracticing = true; } } };
           const step = async (what, f, max) => { window.__step = what; let e; try { e = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e = 'error ' + (x && x.message); } window.__notes.push('STEP ' + what + ': ' + (typeof e === 'object' ? JSON.stringify(e) : e)); return e; };
           try { const S = window.__solid = new Proxy({ step: '' }, { get: (o, k) => (k in o || typeof k === 'symbol' || k === 'then' ? o[k] : () => {}) }); await window.__play({ wait, free, step, own, arg, S }); r = 'the part is over'; } catch (e) { r = 'error ' + (e && e.stack); } clearInterval(hold); held = state.isPracticing = false; window.__over = true;
         } else try { r = await window.__act(wait, put); } catch (e) { r = 'error ' + (e && e.stack); }

@@ -69,7 +69,10 @@ function cloudPuffsLook(cam) {
       if (seen.length < 4) return;
       seen.sort((a, b) => b.depth - a.depth || a.o.id - b.o.id);
       const moon = typeof moonSprite !== 'undefined' && moonSprite && moonSprite.visible && moonSprite.material.opacity > 0 ? moonSprite : null;
-      if (moon && seen[0].depth > depthOf(moon.matrixWorld.elements) && P.frustum.intersectsSprite(moon)) return;
+      // (set, it goes on round under the ground, and in every view that way the clouds were drawn one by one, 55 draws beside the pump house at noon: lower than the lens
+      // with every puff over it, no line of sight goes through both)
+      const under = o => { const e = o.matrixWorld.elements; return e[13] + 0.5 * Math.hypot(e[0], e[1], e[2]) * 1.4143; }, over = o => { const e = o.matrixWorld.elements; return e[13] - 0.5 * Math.hypot(e[0], e[1], e[2]) * 1.4143; };
+      if (moon && seen[0].depth > depthOf(moon.matrixWorld.elements) && P.frustum.intersectsSprite(moon) && !(under(moon) < c[13] && seen.every(q => over(q.o) > c[13]))) return;
       const A = P.mesh.geometry.attributes, at = A.puffAt.array, size = A.puffSize.array, col = A.puffColour.array;
       seen.forEach(({ o }, i) => {
         const e = o.matrixWorld.elements, m = o.material;

@@ -184,7 +184,7 @@ def corn(look, x):
         a0, h = rnd.uniform(-0.5, 0.5) + 1.57, H * rnd.uniform(0.93, 1.02)
         if look == 'sprout':
             for k in range(3):
-                strap('plant', p, a0 + k * 2.6, 0.2, 0.02, 0.9, 0.35, 2)
+                strap('plant', p, a0 + k * 2.6, 0.3, 0.022, 0.9, 0.28, 2)
             continue
         if not x:
             post('plant', p, p + UP * h * (0.62 if look == 'leafy' else 1), 0.026, 0.01)

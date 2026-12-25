@@ -101,21 +101,26 @@ function cropPatchGeometry(crop, look, extra) {
 // without it is lighter to draw.
 const CROP_WAVE = `float cropWave( vec2 p ) { float a = dot( p, keloWindDir ) * 0.11 - keloWindTime * 0.9, b = dot( p, vec2( - keloWindDir.y, keloWindDir.x ) ) * 0.05;
 	return 1.0 + ( sin( a + 1.7 * sin( b ) ) + 0.5 * sin( a * 2.3 + b * 3.1 ) ) * 0.05 * cropBlow; }`;
+// Winter: the snow of the land past the town (js/realism.js SEASON_SNOW, 0 to 1) lies on the fields too. It buries what is
+// low, so of a drilled crop only the tips show in their rows, and a meadow and an empty field are white (cropBury: how
+// much of the crop's own height goes under).
+const CROP_SNOW = 'vec3( 0.855, 0.879, 0.913 )';
 function cropPlantMaterial(U, stub) {
       const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       m.onBeforeCompile = shader => {
         foliageSwayShader(shader);
-        Object.assign(shader.uniforms, U);
-        shader.vertexShader = `uniform float cropGrow; uniform vec2 cropReach; uniform float cropSink; uniform vec4 cropCut; uniform float cropBlow;
+        Object.assign(shader.uniforms, U, { cropWinter: SEASON_SNOW });
+        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; uniform float cropGrow; uniform vec2 cropReach; uniform float cropSink; uniform vec4 cropCut; uniform float cropBlow;
 ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
 		// (the fields' group stands at nought: a patch's own place is its place in the world)
 		vec2 cropRoot = instanceMatrix[3].xz;
 		float cropX = cropRoot.x + instanceMatrix[0].x * transformed.x;
 		transformed.y *= cropGrow * mix( 1.0, cropSink, smoothstep( cropReach.x, cropReach.y, distance( cropRoot, cameraPosition.xz ) ) );
+		transformed.y *= 1.0 - cropWinter * cropBury;
 		// the strip under the knife (z from, z to, standing from x, to x)
 		if ( cropRoot.y > cropCut.x && cropRoot.y < cropCut.y ) { if ( ( cropX > cropCut.z && cropX < cropCut.w ) == ${stub ? 'true' : 'false'} ) transformed.y = -0.2; }
-	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( instanceMatrix[3].xz );')}`;
+	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( instanceMatrix[3].xz );\n\tvColor.rgb = mix( vColor.rgb, ' + CROP_SNOW + ', cropWinter * 0.25 );')}`;
         shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
       };
       m.customProgramCacheKey = () => 'cropPlants' + (stub ? 'Stub' : '');
@@ -126,25 +131,25 @@ let cropWeedMat = null;
 function cropWeedMaterial() {
       if (cropWeedMat) return cropWeedMat;
       cropWeedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-      cropWeedMat.onBeforeCompile = shader => { foliageSwayShader(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
+      cropWeedMat.onBeforeCompile = shader => { foliageSwayShader(shader); shader.uniforms.cropWinter = SEASON_SNOW; shader.vertexShader = 'uniform float cropWinter;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed *= 1.0 - cropWinter;'); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
       cropWeedMat.customProgramCacheKey = () => 'cropWeeds';
       return cropWeedMat;
     }
 function cropStandMaterial(U) {
       const m = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 });
       m.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, U, FOLIAGE_WIND);
-        shader.vertexShader = `attribute vec2 cropUp; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
+        Object.assign(shader.uniforms, U, FOLIAGE_WIND, { cropWinter: SEASON_SNOW });
+        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; attribute vec2 cropUp; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
 ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
 		float cropD = distance( transformed.xz, cameraPosition.xz );
 		float cropRough = sin( transformed.x * 1.31 + transformed.z * 0.37 ) * sin( transformed.z * 0.83 - transformed.x * 0.21 );
 		float cropRise = smoothstep( cropReach.x * 0.3, cropReach.y, cropD );
-		transformed.y += cropUp.x * cropH * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
+		transformed.y += cropUp.x * cropH * ( 1.0 - cropWinter * cropBury ) * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
 		vCrop = vec4( transformed.x, transformed.z, cropUp );
 		vCropFar = vec3( smoothstep( 25.0, 110.0, cropD ), cropWave( transformed.xz ) * ( 1.0 + 0.06 * cropRough ), cropRise );
 	}`)}`;
-        shader.fragmentShader = `uniform sampler2D cropTile; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
+        shader.fragmentShader = `uniform float cropWinter; uniform sampler2D cropTile; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
 ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		// from the side the picture is drawn out downward: stems
@@ -154,7 +159,7 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 		float cropC = mix( smoothstep( cropCovers.x, cropCovers.x + 0.14, cropT.b ), cropCovers.y, vCropFar.x );
 		vec3 cropOn = mix( cropPlant, cropSecond, cropT.g ) * cropT.r * cropCovers.z * vCropFar.y * mix( cropDeep, 1.0, vCropFar.z );
 		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z ) * mix( 1.0, 0.45, cropDown );
-		diffuseColor.rgb *= cropOn;
+		diffuseColor.rgb = mix( diffuseColor.rgb * cropOn, ${CROP_SNOW} * ( 0.93 + 0.07 * cropT.b ), cropWinter * ( vCrop.w > 0.5 ? 0.55 : 0.96 ) );
 		#ifndef OPAQUE
 		diffuseColor.a = vCrop.w > 0.5 ? 0.0 : cropC;      // (a young crop: the earth shows between)
 		#endif
@@ -299,9 +304,9 @@ function cropDrop(K) {
 function cropKit(f, M) {
       if (M.crop) return M.crop;
       const v = value => ({ value }), cut = v(new THREE.Vector4(1, -1, 0, 0)), blow = v(1);
-      const U = { cropH: v(1), cropLift: v(new THREE.Vector2()), cropReach: v(new THREE.Vector2(20, 30)), cropTile: v(null), cropPlant: v(new THREE.Color()), cropSecond: v(new THREE.Color()), cropCovers: v(new THREE.Vector3()), cropDeep: v(0.6), cropSide: v(new THREE.Vector3()), cropBlow: blow };
-      const P = { cropGrow: v(1), cropReach: U.cropReach, cropSink: v(0.5), cropCut: cut, cropBlow: blow }, E = { ...P, cropReach: v(new THREE.Vector2()) };
-      const B = { cropGrow: v(1), cropReach: v(new THREE.Vector2()), cropSink: v(0.1), cropCut: cut, cropBlow: v(0) };
+      const U = { cropH: v(1), cropLift: v(new THREE.Vector2()), cropReach: v(new THREE.Vector2(20, 30)), cropTile: v(null), cropPlant: v(new THREE.Color()), cropSecond: v(new THREE.Color()), cropCovers: v(new THREE.Vector3()), cropDeep: v(0.6), cropBury: v(0), cropSide: v(new THREE.Vector3()), cropBlow: blow };
+      const P = { cropGrow: v(1), cropReach: U.cropReach, cropSink: v(0.5), cropBury: U.cropBury, cropCut: cut, cropBlow: blow }, E = { ...P, cropReach: v(new THREE.Vector2()) };
+      const B = { cropGrow: v(1), cropReach: v(new THREE.Vector2()), cropSink: v(0.1), cropBury: v(0.6), cropCut: cut, cropBlow: v(0) };
       return (M.crop = { U, P, E, B, cut, spots: cropSpots(f), n: 1, look: null, kind: '', key: '', x: 1e9, z: 1e9, dx: 0, dz: 0, cos: 9, cutting: null, mat: { stand: cropStandMaterial(U), plants: cropPlantMaterial(P), extra: cropPlantMaterial(E), stub: cropPlantMaterial(B, true) } });
     }
 function farmFillCrop(f, force = false) {
@@ -351,6 +356,7 @@ function cropLook(f, M, K, look, stub, reach, near) {
       K.P.cropGrow.value = H / S.tall[look]; K.P.cropSink.value = closed ? 0.5 : 0.05;   // (the near set shares both)
       U.cropBlow.value = Math.min(1, H / 0.5) * (S.rows ? 0.3 : 1);
       if (H > 1.6) U.cropSide.value.set(1.0, 1.0, 0.95); else U.cropSide.value.set(1.7, 0.07, 0.6);   // (corn shows its leaves from the side, the others their stems)
+      U.cropBury.value = f.crop === 'hay' ? 0.97 : Math.max(0.12, 0.6 - 0.6 * H);
       U.cropTile.value = cropTile(tile);
       cropDeepen(U.cropPlant.value.setHex(natureCropRoleHex(f.crop, look, 'plant'))); cropDeepen(U.cropSecond.value.setHex(natureCropRoleHex(f.crop, look, cropOf(S.second, look) || 'plant')));
       // (a young crop lies over its field's earth, a closed one hides it)
@@ -416,11 +422,12 @@ function cropGroundMaterial() {
       if (cropGroundMat) return cropGroundMat;
       const m = cropGroundMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1 });
       m.onBeforeCompile = shader => {
-        shader.uniforms.cropTile = { value: cropTile('ground') };
+        shader.uniforms.cropTile = { value: cropTile('ground') }; shader.uniforms.cropWinter = SEASON_SNOW;
         shader.vertexShader = 'attribute vec3 cropGround; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCropGround = cropGround; vCropXZ = transformed.xz;');
-        shader.fragmentShader = 'uniform sampler2D cropTile; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        shader.fragmentShader = 'uniform float cropWinter; uniform sampler2D cropTile; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	{ vec3 cropG = texture2D( cropTile, vec2( vCropXZ.x, - vCropXZ.y ) / ${CROP_TILE.toFixed(4)} ).rgb * vec3( 1.39, 1.15, 1.43 );
-	diffuseColor.rgb *= mix( 1.0, dot( cropG * cropG, vCropGround ), min( 1.0, vCropGround.x + vCropGround.y + vCropGround.z ) ); }`);
+	diffuseColor.rgb *= mix( 1.0, dot( cropG * cropG, vCropGround ), min( 1.0, vCropGround.x + vCropGround.y + vCropGround.z ) );
+	diffuseColor.rgb = mix( diffuseColor.rgb, ${CROP_SNOW} * ( 0.9 + 0.1 * dot( cropG, vCropGround ) ), cropWinter * 0.97 ); }`);
       };
       m.customProgramCacheKey = () => 'cropGround';
       return m;

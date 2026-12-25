@@ -58,6 +58,7 @@ function farmPackDress(g) {
     }
 function farmPackFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmPackMade(), C = farmPack, S = FARM_PACK, U = FARM_U; if (!g || !g.userData.moved) return;
+      if (farmFar('packshed', C, C.of !== g || C.work || C.door > 0 || C.cool > 0)) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('packshed', camera.position, C.l), H = farmInLocal('packshed', state.botPos, C.h), hx = H.x, hz = H.z, D = g.userData.doors, e = farmLifeSmooth, M = farmMilkSet; C.t = now; if (C.of !== g) { C.of = g; farmBuildingObstacles(); }
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), inside = out === 0 && camera.position.y < g.position.y + (S.ceil + 0.2) * U, he = Math.abs(hx) < S.hw && Math.abs(hz) < S.hd, lz = L.z, lx = L.x;
       // (the big door for one who goes in or out, the cooler's for one who goes in there)

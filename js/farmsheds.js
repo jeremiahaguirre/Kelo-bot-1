@@ -123,6 +123,7 @@ function farmShedLook(o) {
 function farmShedMill(key) { return Boolean((key === 'mill' || key === 'rollermill') && farmShedMade() && farmShed.mill); }   // (the drawn stand-in is not needed: js/farm.js farmRenderImplements)
 function farmShedFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmShedMade(), C = farmShed, S = FARM_SHED; if (!g || !g.userData.still) return;
+      if (farmFar('shed', C, C.man > 0 || C.look || C.of !== g || (C.roll[0] > 0 && C.roll[0] < 1) || (C.roll[1] > 0 && C.roll[1] < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('shed', camera.position, farmShedTmp.l), H = farmInLocal('shed', state.botPos, farmShedTmp.h), F = farmState(); C.t = now;
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), low = camera.position.y - g.position.y < S.high * FARM_U, inside = out === 0 && low, he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd;
       if (C.of !== g) { for (const k of ['hall', 'mill']) if (C[k]) { farmGroup.remove(C[k]); C[k] = null; } C.of = g; }

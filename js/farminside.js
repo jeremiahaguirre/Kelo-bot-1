@@ -283,12 +283,21 @@ function farmInShadows(g) {
       if (!g.userData.inner) return;
       g.traverse(o => { if (!o.isMesh) return; const shade = o.material === farmInShadeMat.m; o.castShadow = shade || Boolean(o.parent.userData.solidDoor); o.userData.castLocked = o.userData.fcamKeep = true; if (shade) { o.receiveShadow = false; o.name = 'farmBarn:shade'; o.userData.solidPass = 'only a shadow'; o.raycast = () => {}; if (typeof KeloVehicleShadowLayers === 'function') o.layers = new KeloVehicleShadowLayers(o); /* (in the shadow pass alone, js/vehiclebudget.js: drawn in the picture too, unseen, it was a draw and a shader of its own) */ } });
     }
+// A building he and the camera are both far from, with nothing in it on the move, is looked after in every sixth picture only (its own step of time takes up to a tenth of a second
+// at once, so nothing gets slower). Eight buildings, each asked in every picture: a third of what the yard cost beside the one of before
+const farmInWhere = { x: NaN, z: NaN, of: null, at: null };
+const FARM_FAR = { every: 6, eye: 16, he: 14 };   // (units from its place's edge, js/farmland.js farmPlacesNow)
+function farmFar(key, C, moving) {
+      C.farTurn = (C.farTurn || 0) + 1; if (moving || !C.t || C.farTurn % FARM_FAR.every === 0 || !state.botPos || state.riding) return false;
+      const L = farmPlacesNow(), b = L && L.find(q => q.key === key); if (!b) return false;
+      const far = (p, d) => Math.max(Math.abs(p.x - b.x) - b.hw, Math.abs(p.z - b.z) - b.hd) > d; return far(camera.position, FARM_FAR.eye) && far(state.botPos, FARM_FAR.he);
+    }
 // Shown or not; hidden it is still in his way (js/solid.js)
 // (rest: hidden, and he is not by its building: nothing in there moves and nobody asks after it, js/matrixfast.js need not go through it in every picture)
 function farmInShow(o, on) {
       if (!o) return; if (o.visible !== on || o.userData.solidKept === on) { o.visible = on; o.userData.solidKept = !on; }
       if (on) { o.userData.rest = false; return; } if (o.userData.restAt === undefined && o.parent) { const e = o.matrixWorld.elements; if (e[12] || e[14]) o.userData.restAt = farmPlaceAt(e[12], e[14]); }
-      const at = o.userData.restAt, p = state.botPos; o.userData.rest = Boolean(at && p) && farmPlaceAt(p.x, p.z) !== at;
+      const at = o.userData.restAt, p = state.botPos, W = farmInWhere; if (p && (W.x !== p.x || W.z !== p.z || W.of !== farmPlacesNow())) { W.x = p.x; W.z = p.z; W.of = farmPlacesNow(); W.at = farmPlaceAt(p.x, p.z); } o.userData.rest = Boolean(at && p) && W.at !== at;
     }
 
 // --- Drawn only when it can be seen ---------------------------------------------------------------------------------
@@ -305,6 +314,7 @@ const farmInTmp = { a: { x: 0, z: 0 }, near: { n: false, s: false, pen0: false, 
 function farmInsideFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return;
       const shell = farmBuildingMeshes.barn; if (!shell || !shell.userData.glb) return;
+      { const D = farmIn.doors; if (farmFar('barn', farmIn, (D.n > 0 && D.n < 1) || (D.s > 0 && D.s < 1) || (D.pen0 > 0 && D.pen0 < 1) || (D.pen1 > 0 && D.pen1 < 1))) return; }
       const I = farmIn, dt = Math.min(0.1, Math.max(0, (now - (I.t || now)) / 1000)), L = farmInTmp.a, near = farmInTmp.near; I.t = now;
       farmInLocal('barn', camera.position, L);
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - 9), Math.max(0, Math.abs(L.z) - 15)), low = camera.position.y - shell.position.y < 10 * FARM_U, inside = out === 0 && low;

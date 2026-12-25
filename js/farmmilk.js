@@ -104,6 +104,7 @@ function farmMilkSet(o, a, hx, hz, dx = 0, dy = 0) {   // (a leaf turned by a ab
     }
 function farmMilkFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmMilkMade(), C = farmMilk, S = FARM_MILK; if (!g || !g.userData.moved) return;
+      if (farmFar('milkhouse', C, C.of !== g || C.man > 0 || C.arm > 0 || C.lever > 0 || C.door[0] > 0 || C.door[1] > 0 || (C.gate[0] > 0 && C.gate[0] < 1) || (C.gate[1] > 0 && C.gate[1] < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('milkhouse', camera.position, C.l), H = farmInLocal('milkhouse', state.botPos, C.h), hx = H.x, hz = H.z, D = g.userData.doors; C.t = now;
       if (C.of !== g) { C.of = g; farmBuildingObstacles(); } const e = farmLifeSmooth, out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), inside = out === 0 && camera.position.y < g.position.y + (S.ceil + 0.2) * FARM_U, he = Math.abs(hx) < S.hw && Math.abs(hz) < S.hd;
       const lx = L.x, lz = L.z, M = S.man, near = Math.abs(hx - M.x) < 3.6 && hz > 1.6 && hz - S.hd < M.near && !state.riding && (hz < S.hd + 0.1 || (Math.abs(hx - M.x) < 0.9 && hz - S.hd < 1.3) || farmMilkIn(farmBoundFor()));   // (not for one who only walks by: the whole inside was drawn for him)

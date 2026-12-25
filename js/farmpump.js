@@ -39,6 +39,7 @@ const farmPumpValve = p => Math.max(0, farm2Veg().findIndex(q => q.id === p.id))
 const farmPumpFrost = () => Boolean(farmDayInfo(farmDayNow()).frozen);
 function farmPumpFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmPumpMade(), C = farmPump, S = FARM_PUMP; if (!g || !g.userData.inside) return;
+      if (farmFar('well', C, C.hand || C.door > 0)) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('well', camera.position, {}), out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), show = out < S.see; C.t = now; farmInShow(g.userData.inside, show);
       if (C.solid !== farmBarnSolidsHave('well')) { C.solid = farmBarnSolidsHave('well'); farmBuildingObstacles(); }
       const him = farmInLocal('well', state.botPos, {}), D = S.door, near = !state.riding && Math.abs(him.x) < 1.2 && Math.abs(him.z - 1.5) < D.near, was = C.door, swing = C.door = Math.max(0, Math.min(1, C.door + (near ? dt : -dt) * 2.2)), leaf = (g.userData.doors || {}).main;

@@ -113,7 +113,7 @@ for d, L in ((-7.5, -4.9), (7.5, -3.6)):
 for k, (x, z, r) in enumerate(((-7.4, -1.6, .34), (-7.1, 1.2, .2), (-8.0, 2.9, .15), (7.6, 1.4, .3), (7.2, -1.3, .22), (-10.1, -6.6, .28), (-11.3, -6.5, .16), (9.2, -5.6, .2), (6.1, -5.9, .14))):
     for q_ in (1, .72, .45): film(oil, [(x + math.cos(-a) * r * q_ * (1 + .16 * math.sin(a * 3 + k) + .1 * math.sin(a * 5 + k * 2)), z + math.sin(-a) * r * q_ * (1 + .2 * math.sin(a * 2 + k))) for a in [i / 22 * math.tau for i in range(22)]], .0016 + .0003 / q_)
 # --- the broom, by itself: his hands take it (js/farmshed.js); at rest on the rail
-n = 'tool__broom'; pipe(n, ash_, [(0, .1, 0), (0, 1.5, 0)], .013, 8); box(n, ash_, (.45, .045, .07), (0, .1, 0)); [box(n, M('straw', 'bristle', 0xb08d4a, 0, .95), (.026, .08, .056), (-.21 + i * .03, .04, 0), (0, 0, .03 * math.sin(i * 2.1))) for i in range(15)]
+n = 'tool__broom'; pipe(n, ash_, [(0, .1, 0), (0, 1.2, 0)], .013, 8); box(n, ash_, (.45, .045, .07), (0, .1, 0)); [box(n, M('straw', 'bristle', 0xb08d4a, 0, .95), (.026, .08, .056), (-.21 + i * .03, .04, 0), (0, 0, .03 * math.sin(i * 2.1))) for i in range(15)]
 save('shed_in')
 
 # --- THE WORKSHOP CORNER ------------------------------------------------------------------------------------------------------------------------------
@@ -233,6 +233,26 @@ n = 'stock__flour'; fx, fz = 14.05, -.1
 box(n, pl, (.62, .06, .62), (fx, Y(.72), fz)); [box(n, pl, (.07, .72, .07), (fx + sx * .27, Y(.36), fz + sz * .27)) for sx in (-1, 1) for sz in (-1, 1)]; [box(n, pl, (.56, .07, .03), (fx, Y(.2), fz + s * .27)) for s in (-1, 1)]; [box(n, pl, (.03, .07, .56), (fx + .27, Y(.2), fz))]
 lathe(n, ok, [(0, .75), (.27, .75), (.275, .77), (.275, 1.0), (.26, 1.02), (0, 1.02)], (fx, Y(0), fz), 28); [torus(n, br, (fx, Y(v), fz), .277, .004, 'y', 28, 4) for v in (.79, .98)]; funnel(n, ok, (fx, fz), .06, .25, 1.13, 1.5, .014); [box(n, ok, (.03, .42, .03), (fx + sx * .2, Y(1.22), fz + sz * .2)) for sx in (-1, 1) for sz in (-1, 1)]; funnel(n, ok, (fx, fz), .03, .06, 1.02, 1.13, .008); box(n, M('straw', 'wheat', 0xc79a4a, 0, .9), (.4, .012, .4), (fx, Y(1.42), fz)); lathe(n, gy, [(0, 0), (.08, 0), (.085, .02), (.085, .24), (0, .27)], (fx + .08, Y(.4), fz + .06), 16); lathe(n, br, [(.035, 0), (.035, .02), (0, .02)], (fx - .24, Y(1.03), fz), 12)
 funnel(n, ok, (fx - .33, fz), .05, .07, .74, .84, .01); box(n, ok, (.16, .1, .12), (fx - .3, Y(.88), fz)); lathe(n, zn, [(0, .02), (.17, .02), (.18, .06), (.18, .56), (.19, .57), (.175, .56), (.175, .05), (0, .04)], (fx - .36, Y(0), fz), 22); lathe(n, M('canvas', 'meal', 0xe6d9b8, 0, 1), [(.17, .0), (.09, .05), (0, .07)], (fx - .36, Y(.4), fz), 18)
-n = 'stock__flour'; tz = -.55 + .0
-box(n, ok, (.55, .035, .7), (14.55, Y(.8), 1.05 + .0)) if False else None
+# before it, at his height (his shoulders are 1.04 m up, his arms 46 cm long): two steps of 21 cm up to the hopper's lip; a table with the sacks of wheat, 12 kg each, and a crate
+# for the empty ones; a stool with the flour sack he fills. The sacks and the scoop are drawn by js/farmsheds.js: they go through his hands
+for x0, x1, h in ((13.42, 13.76, .21), (13.74, 14.42, .42)):
+    for k in range(4): box(n, pl, (x1 - x0, .03, .13), ((x0 + x1) / 2, Y(h - .015), .325 + k * .137))
+    for z in (.285, .775): box(n, pl, (x1 - x0 - .02, .09, .03), ((x0 + x1) / 2 + .01, Y(h - .075), z)); [box(n, pl, (.06, h - .03, .03), (x, Y((h - .03) / 2), z)) for x in (x0 + .05, x1 - .03)]
+    box(n, pl, (.02, .09, .47), (x0 + .02, Y(h - .075), .53))
+for k in range(4): box(n, pl, (1.4, .03, .118), (13.05, Y(.705), 1.36 + k * .125))
+for z in (1.33, 1.76): box(n, pl, (1.34, .08, .03), (13.05, Y(.65), z)); box(n, pl, (1.3, .06, .03), (13.05, Y(.18), z)); [box(n, pl, (.06, .69, .06), (13.05 + s * .64, Y(.345), z + (.03 if z < 1.5 else -.03))) for s in (-1, 1)]
+for k in range(2): box(n, pl, (.35, .085, .014), (12.55, Y(.765 + k * .09), 1.31)); box(n, pl, (.35, .085, .014), (12.55, Y(.765 + k * .09), 1.79)); [box(n, pl, (.014, .085, .494), (12.55 + s * .168, Y(.765 + k * .09), 1.55)) for s in (-1, 1)]
+box(n, pl, (.34, .03, .34), (13.64, Y(.585), -.62)); [box(n, pl, (.04, .57, .04), (13.64 + sx * .13, Y(.285), -.62 + sz * .13)) for sx in (-1, 1) for sz in (-1, 1)]; [box(n, pl, (.26, .04, .02), (13.64, Y(.2), -.62 + s * .13)) for s in (-1, 1)]
+funnel(n, kr, (13.58, -.61), .085, .095, .6, .86, .003, .06, .068); box(n, M('canvas', 'meal', 0xe6d9b8, 0, 1), (.165, .004, .11), (13.58, Y(.76), -.61)); box(n, gn, (.1, .08, .002), (13.58, Y(.71), -.543))
+# a sack of wheat, 45 x 30 x 14 cm, its middle at 0 and its tied mouth at +z; the scoop, his grip at 0 and its bowl at +z
+n = 'tool__wheatsack'; nu, nv = 9, 12; V_ = []; UV = []
+for j in range(nv + 1):
+    t = j / nv * 2 - 1; e = (1 - abs(t) ** 5) ** .5
+    for i in range(nu * 2):
+        a = i / (nu * 2) * math.tau; c, q_ = math.cos(a), math.sin(a); sg = lambda v, p_: math.copysign(abs(v) ** p_, v); w = .15 * (.72 + .28 * e) * sg(c, .55); V_.append((w * (.62 if t > .93 else 1), .07 * e * sg(q_, .8) * (1 + .05 * math.sin(i * 2.3 + j)), t * .225)); UV.append((i / nu * .4, t * .3))
+F = [[j * nu * 2 + i, j * nu * 2 + (i + 1) % (nu * 2), (j + 1) * nu * 2 + (i + 1) % (nu * 2), (j + 1) * nu * 2 + i] for j in range(nv) for i in range(nu * 2)]
+add(n, sack, V_, F, [[UV[k] for k in f] for f in F], True)
+n = 'tool__scoop'; pipe(n, ash_, [(0, 0, -.05), (0, 0, .08)], .012, 8); A_ = [i / 8 * math.pi + math.pi for i in range(9)]
+for z0, z1, r0, r1 in ((.08, .1, .012, .045), (.1, .25, .045, .042)):
+    q_ = [(math.cos(a) * r_, math.sin(a) * r_, z) for z, r_ in ((z0, r0), (z1, r1)) for a in A_]; F = [[i, i + 1, i + 10, i + 9] for i in range(8)]; F = F + [f[::-1] for f in F]; add(n, zn, q_, F, [[(0, 0), (0, .05), (.1, .05), (.1, 0)]] * 16)
 save('mill')

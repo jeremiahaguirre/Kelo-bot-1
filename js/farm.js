@@ -2040,7 +2040,7 @@ async function farmSellAndMill() {
         const bags = sacks ?? Math.min(Math.floor(F.looseFlour / 10), Math.floor(farmStock('sacks')));
         farmSay('Bagging flour', '🫓', `Weighing and closing ${bags} flour sacks.`);
         F.work = packing || { key: 'bagFlour', ms: jobMinutesMs(bags), done: 0, amount: bags };
-        await jobPhase(F.work, 'done', F.work.ms, farmPause);
+        { const go = () => jobPhase(F.work, 'done', F.work.ms, farmPause); await (typeof farmShedMillWork === 'function' ? farmShedMillWork('bag', go) : go()); }
         if (farmStock('sacks') < bags || F.looseFlour < bags * 10) return short('flour and sacks');
         delete F.work;
         farmPackFlour(F, false, bags);

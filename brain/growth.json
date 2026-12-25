@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-25T06:27:10.997Z",
-  "runs": 97,
+  "updatedAt": "2026-12-25T18:50:46.799Z",
+  "runs": 98,
   "curiosities": [
-    "1250 Avenue of the Americas"
+    "130 West 57th Street"
   ],
   "entries": [
     {
@@ -3411,6 +3411,38 @@
       },
       "shapeFrom": "1540 Broadway",
       "nextCuriosity": "1250 Avenue of the Americas",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798224646799",
+      "at": 1798224646799,
+      "brain": "procedural",
+      "topic": "1250 Avenue of the Americas",
+      "title": "Dreaming of 140 West 57th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"1250 Avenue of the Americas\" and drifted from 30 Rockefeller Plaza to 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "30 Rockefeller Plaza",
+          "url": "https://en.wikipedia.org/wiki/30_Rockefeller_Plaza",
+          "extract": "30 Rockefeller Plaza is a skyscraper that forms the centerpiece of Rockefeller Center in the Midtown Manhattan neighborhood of New York City, New York. Completed in 1933, the 66-story, 850-foot-tall building was designed in the Art Deco style by Raymond Hood, Rockefeller Center's"
+        },
+        {
+          "title": "140 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/140_West_57th_Street",
+          "extract": "140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. It was built from 1907 to 1909 and designed by Pollard and Steinam, who also simultaneously desig"
+        }
+      ],
+      "concept": {
+        "name": "Rockefeller Street Theory",
+        "emoji": "🧩",
+        "definition": "The idea that 30 rockefeller plaza and 140 west 57th street share a hidden pattern.",
+        "builtFrom": [
+          "30 Rockefeller Plaza",
+          "140 West 57th Street"
+        ]
+      },
+      "shapeFrom": "140 West 57th Street",
+      "nextCuriosity": "130 West 57th Street",
       "coreMemory": null
     }
   ]

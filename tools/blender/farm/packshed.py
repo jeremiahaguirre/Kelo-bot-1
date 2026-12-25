@@ -194,5 +194,5 @@ box('fit__rail', inoxb, (.8, .05, .015), (1.72, F(1.25), 3.838)); pipe('fit__rai
 box('fit__basin', panel, (.4, .14, .3), (-1.9, F(.82), 3.7)); lathe('fit__basin', inoxb, [(0, 0), (.02, 0), (.02, .006), (0, .006)], (-1.9, F(.892), 3.68), 10); pipe('fit__basin', inoxb, [(-1.9, F(.89), 3.8), (-1.9, F(1.02), 3.8), (-1.9, F(1.02), 3.68)], .01, 8, .03); pipe('fit__basin', liner, [(-1.9, F(.75), 3.72), (-1.9, F(.5), 3.72), (-1.9, F(.5), 3.84)], .02, 8, .04)
 lathe('fit__bin', grey, [(0, 0), (.16, 0), (.19, .55), (.2, .55), (.18, .58), (0, .6)], (-2.6, F(0), 3.55), 20); box('fit__switch', liner, (.08, .12, .02), (1.36, F(1.15), 3.835)); pipe('fit__conduit', grey, [(1.36, F(1.21), 3.835), (1.36, F(C), 3.835)], .009, 6)
 for x, z in ((.3, -2.2), (3.2, -2.2), (.3, 1.4), (3.2, 1.4), (-3.2, 2.0)): box('fit__lamps', trim, (1.3, .07, .12), (x, F(C - .037), z)); box('fit__lens', lens, (1.24, .03, .1), (x, F(C - .085), z))
-outside(skip=('fit__shade', *{n for n, _ in _buf if n.startswith('tool__')}))
+outside(skip=('fit__shade', *{n for n, _ in _buf if n.startswith('tool__')}), never=('pine', 'paint.panel', 'paint.motor'))   # (its siding and trim are painted steel)
 save('packshed')

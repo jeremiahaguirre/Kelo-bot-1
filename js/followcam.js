@@ -567,7 +567,7 @@ function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slac
 function fcamRoomAt(p) {
   const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
   if (la && fcamInBox(la, p, 0)) return la;
-  const farm = typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null;   // (the farmhouse's rooms: js/farmhouse.js)
+  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null);   // (the farmhouse's rooms: js/farmhouse.js)
   if (farm) return farm;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;

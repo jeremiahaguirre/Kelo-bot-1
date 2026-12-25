@@ -5,7 +5,7 @@ const FARM_COOP = {
   hw: 3, hd: 2, floor: 0.25, see: 26, day: 7,                              // floor: units over the ground; see: metres its inside is drawn from; days between two cleanings
   door: { x: -1.97, z: 1.98, swing: 1.6, near: 2.8 }, step: { x: -1.4, z: 3.7 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
   nest: { x: -2.64, z: -1.1, w: 0.33, y: [0.59, 0.99], stand: -1.975, at: [-0.58, 0.05] },
-  feeder: { x: 0.55, z: 0.55, stand: -0.09 }, lamp: { x: 0, y: 1.85, z: 0.3 },
+  feeder: { x: 0.55, z: 0.55, stand: -0.22 }, lamp: { x: 0, y: 1.85, z: 0.3 },
   board: { y: 0.515, from: -1.74, to: -1.28, stand: -0.5, at: [-1.2, 0.2, 1.6], handle: 0.86 }
 };
 const farmCoop = { door: 0, pop: 1, eggs: null, shown: -1, dust: null, taken: 0, scraping: 0, t: 0 };
@@ -81,15 +81,16 @@ async function farmCoopGather(eggs, ms) {
         for (let s = 0; s < 2 && ok; s++) {
           if (!(await farm2StandAt(farmCoopSpot(N.stand, N.at[s], -1, 0)))) { ok = false; break; }
           const mine = []; for (let i = lie - 1; i >= 0; i--) if ((Math.floor((i % 10) / 2) < 3) === (s === 0)) mine.push(i); if (!mine.length) continue;
-          const each = Math.max(1500, ms / Math.max(1, lie));
+          const each = Math.max(1500, ms / Math.max(1, lie)); mine.sort((a, b) => (b % 2) - (a % 2)); let level = -1;   // (the upper holes first, then he bends to the lower)
           for (const i of mine) {
+            if (i % 2 !== level) { level = i % 2; keloDoing(level ? 'workMid' : 'workLow'); await farmPause(500); }
             const c = keloClock(); let had = false;
             const hand = () => { const k = Math.min(1, c() / each), e = farmLifeSmooth; farmCoopEggAt(i, A); A.y += 0.05; basket.getWorldPosition(B); B.y += 0.22 * FARM_U; const f = k < 0.36 ? 1 - e(k / 0.36) : k < 0.5 ? 0 : e((k - 0.5) / 0.38); H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.1 * FARM_U; return { l: null, r: H }; };
-            setKeloReach(hand, each + 4000); const T = () => { const k = c() / each; egg.visible = k >= 0.46 && k < 0.9; if (egg.visible) { keloRightHand.localToWorld(P.set(0, -KELO_PALM, 0)); egg.position.copy(P); } if (k >= 0.46 && !had) { had = true; C.gone.add(i); farmCoopHide(i); } };
+            setKeloReach(hand, each + 4000, { held: true }); const T = () => { const k = c() / each; egg.visible = k >= 0.46 && k < 0.9; if (egg.visible) { keloRightHand.localToWorld(P.set(0, -KELO_PALM, 0)); egg.position.copy(P); } if (k >= 0.46 && !had) { had = true; C.gone.add(i); farmCoopHide(i); } };
             try { while (c() < each) { await keloNextFrame(); T(); if (state.riding) { ok = false; break; } } } finally { clearKeloReach(hand); } heap.count = Math.min(30, heap.count + 1); if (!ok) break;
           }
         }
-      } finally { scene.remove(egg); C.gone.clear(); }
+      } finally { keloDoing(null); scene.remove(egg); C.gone.clear(); }
       return ok ? basket : null;
     }
 farmCoop.gone = new Set();
@@ -107,4 +108,60 @@ async function farmCoopClean() {
         }
         X.coopDay = farmDayNow(); farmDiary('Cleaned the hen house', '🐔', 'I scraped the droppings board under the roosts clean, from one end to the other.'); farmHouseChoreDone('coop:muck'); return true;
       } finally { scene.remove(tool); C.scraping = 0; }
+    }
+// Every other day: fresh water into the drinker's pan, fresh straw into the nests, and a scoop of grain out of the can under the window thrown on the litter
+const farmCoopTendDue = () => { const X = farm2State(); return farmDayNow() - (X.coopTend === undefined ? farmDayNow() - 3 : X.coopTend) >= 2; };
+const COOP_TEND = { drinker: [1.75, -0.22], can: [-1.93, 1.34], lid: [-2.6, 0.79, 1.55], hand: 0.05 };
+// His hands from place to place (coop's metres) in ms: keys [[share, left or null, right or null]...]; each(k) every frame
+async function farmCoopHands(ms, keys, each = null) {
+      const c = keloClock(), L = new THREE.Vector3(), R = new THREE.Vector3(), A = new THREE.Vector3(), e = farmLifeSmooth, at = (j, o) => { const k = Math.min(1, c() / ms); let i = 0; while (i < keys.length - 2 && keys[i + 1][0] <= k) i++; const a = keys[i], b = keys[i + 1], f = e(Math.max(0, Math.min(1, (k - a[0]) / (b[0] - a[0] || 1)))); if (!a[j] || !b[j]) return null; farmCoopV(...a[j], o); return o.lerp(farmCoopV(...b[j], A), f); };
+      const hand = () => ({ l: at(1, L), r: at(2, R) }); setKeloReach(hand, ms + 4000, { held: true });
+      try { while (c() < ms) { await keloNextFrame(); if (each) each(Math.min(1, c() / ms), at); if (state.riding) return false; } } finally { clearKeloReach(hand); } return true;
+    }
+function farmCoopWad() {   // (an armful of straw: stalks lying every way)
+      const n = 90, m = new THREE.InstancedMesh(new THREE.BoxGeometry(0.004, 0.004, 0.26), typeof surfaceMaterial === 'function' ? surfaceMaterial('straw', 0xdcb964) : new THREE.MeshStandardMaterial({ color: 0xdcb964 }), n), M = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+      for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.085 * Math.sqrt((i % 30 + 0.5) / 30); m.setMatrixAt(i, M.compose(p.set(((i * 0.618) % 1 - 0.5) * 0.16, r * Math.sin(a) * 0.8, r * Math.cos(a)), q.setFromEuler(E.set(Math.sin(i * 1.7) * 0.5, Math.PI / 2 + Math.sin(i * 2.9) * 0.6, 0)), one)); }
+      const g = new THREE.Group(); g.name = 'farmCoop:straw'; m.castShadow = true; g.add(m); g.scale.setScalar(FARM_U); g.userData.solidPass = 'in his hands'; g.userData.ownSize = true; return g;
+    }
+async function farmCoopTend() {
+      const S = FARM_COOP, X = farm2State(), P = HENS.drinker, W = COOP_TEND, v = new THREE.Vector3(), w = new THREE.Vector3(); if (!farmCoopOpen()) return false;
+      farmSay('Going to see to the hens', '🐔', 'Fresh water, clean straw, a handful of grain.');
+      // water: the can tipped over the pan's near edge
+      const can = farm2InHands('Watering Can'); if (!(await farm2StandAt(farmCoopSpot(W.drinker[0], W.drinker[1], 0, 1)))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
+      const T = can.tilt; can.obj.updateWorldMatrix(true, true); const box = new THREE.Box3(), inv = new THREE.Matrix4().copy(T.matrixWorld).invert(); can.item.traverse(o => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } });
+      const spout = new THREE.Vector3(0, box.max.y * 0.92, box.max.z * 0.97), hold = new THREE.Vector3(0, box.max.y, 0), base = new THREE.Vector3(0, 0, box.min.z * 0.6), ms = Math.max(6000, jobMinutesMs(1)), c = keloClock(), L = new THREE.Vector3(), R = new THREE.Vector3(), floor = farmCoopV(0, HENS.drinker.lip - 0.02, 0).y; let pouring = false;
+      farmSay('Filling the drinker', '💧', `Clean water for ${X.flock.n} hens.`); const src = () => { if (!pouring) return null; T.updateWorldMatrix(true, false); return { pos: v.copy(spout).applyMatrix4(T.matrixWorld), dir: new THREE.Vector3(0, -1, 0), speed: 0.5, spread: 0.06, rate: 150, floorY: floor, splash: true }; };
+      if (typeof pcWater !== 'undefined' && pcWater) pcWater.source = src; const reach = () => { T.updateWorldMatrix(true, false); return { l: L.copy(base).applyMatrix4(T.matrixWorld), r: R.copy(hold).applyMatrix4(T.matrixWorld) }; }; setKeloReach(reach, ms + 60000, { held: true }); keloDoing('workLow');
+      try {
+        while (c() < ms && !state.riding) { const t = c(), a = farmLifeSmooth(Math.min(1, t / 1500)) * farmLifeSmooth(Math.min(1, (ms - t) / 1200)), rot = a * (0.75 + 0.35 * t / ms); T.rotation.x = rot; pouring = a > 0.9; can.obj.getWorldPosition(w); const over = farmCoopV(P.x, HENS.drinker.lip + 0.46, P.z - 0.15, v), s = Math.sin(rot), k = Math.cos(rot); T.position.y = a * (over.y - (spout.y * k - spout.z * s) - w.y); const f = farmInFlip('coop'), ahead = (over.z - w.z) * f; T.position.z = a * (ahead - (spout.y * s + spout.z * k)); T.position.x = a * (over.x - w.x) * f; await keloNextFrame(); }
+      } finally { pouring = false; if (typeof pcWater !== 'undefined' && pcWater && pcWater.source === src) pcWater.source = null; clearKeloReach(reach); keloDoing(null); T.rotation.x = 0; T.position.set(0, 0, 0); setCarriedObject(null); }
+      if (state.riding) return false;
+      // straw: an armful before each half of the nests, pushed in hole by hole
+      if (hensNested() && (await farm2StandAt(farmCoopSpot(-0.45, 0, -1, -0.15)))) for (const t = keloClock(); hensNested() && t() < 9000;) await keloNextFrame();
+      const N = S.nest, wad = farmCoopWad(); scene.add(wad); wad.visible = false;
+      try {
+        for (let s = 0; s < 2; s++) {
+          if (!(await farm2StandAt(farmCoopSpot(N.stand, N.at[s], -1, 0)))) return false; farmSay('Fresh straw in the nests', '🌾', 'Soft and clean, so the eggs stay whole.');
+          for (const k of [9, 7, 5, 3, 1, 8, 6, 4, 2, 0]) { if ((Math.floor(k / 2) < 3) !== (s === 0)) continue; keloDoing(k % 2 ? 'workMid' : 'workLow'); const z = N.z + (Math.floor(k / 2) + 0.5) * N.w, y = N.y[k % 2] + 0.10, near = [N.stand - 0.40, k % 2 ? 0.92 : 0.60, N.at[s]], q = (p, d) => [p[0], p[1], p[2] + d];
+            if (!(await farmCoopHands(2200, [[0, q(near, 0.08), q(near, -0.08)], [0.2, q(near, 0.08), q(near, -0.08)], [0.55, [N.x + 0.17, y, z + 0.07], [N.x + 0.17, y, z - 0.07]], [0.7, [N.x + 0.15, y - 0.03, z + 0.09], [N.x + 0.15, y - 0.03, z - 0.09]], [1, q(near, 0.08), q(near, -0.08)]], (f, at) => { wad.visible = f < 0.72; at(1, v); at(2, w); wad.position.lerpVectors(v, w, 0.5); wad.position.y -= 0.02; wad.rotation.y = Math.PI / 2; const k1 = f < 0.6 ? 1 : 1 - (f - 0.6) / 0.12 * 0.7; wad.scale.set(FARM_U, FARM_U * k1, FARM_U); }))) return false; wad.visible = false; }
+        }
+      } finally { keloDoing(null); scene.remove(wad); wad.children[0].geometry.dispose(); }
+      // grain: the lid off with his left hand, a scoop with his right, and out over the litter
+      const lid = ((farmCoopMade() || { userData: {} }).userData.doors || {}).lid, scoop = farmCoopPiece('scoop'), C = W.lid;
+      if (lid && scoop && (await farm2StandAt(farmCoopSpot(W.can[0], W.can[1], -1, 0.2)))) {
+        farmSay('A scoop of grain for the hens', '🌽', 'It keeps them scratching the litter over.'); const up = [C[0] + 0.16, C[1] + 0.22, C[2] + 0.08], rest = [W.can[0] - 0.36, 0.88, W.can[1] - 0.20], put = f => { const k = farmLifeSmooth(Math.min(1, f / 0.22)) * (1 - farmLifeSmooth(Math.max(0, (f - 0.78) / 0.22)));  lid.position.set((up[0] - C[0]) * k * FARM_U, (up[1] - C[1]) * k * FARM_U, (up[2] - C[2]) * k * FARM_U); };
+        const lh = f => { const k = farmLifeSmooth(Math.min(1, f / 0.22)) * (1 - farmLifeSmooth(Math.max(0, (f - 0.78) / 0.22))); return [0, 1, 2].map(i => C[i] + (up[i] - C[i]) * k); }, keys = []; for (let i = 0; i <= 20; i++) { const f = i / 20, l = lh(f), r = f < 0.3 ? rest : f < 0.55 ? [C[0] + 0.10, 0.70, C[2] - 0.06] : rest; keys.push([f, l, r]); }
+        scene.add(scoop); const hold1 = () => { keloRightHand.localToWorld(v.set(0, -KELO_PALM, 0)); scoop.position.copy(v); scoop.rotation.y = keloGroup.rotation.y; }; let has = true; (async () => { while (has) { hold1(); await keloNextFrame(); } })();   // (in his hand as he turns and walks too)
+        try {
+          let ok = await farmCoopHands(1400, [[0, null, rest], [0.4, rest, rest], [1, C, rest]], hold1, keloDoing('workMid')); if (ok) ok = await farmCoopHands(4200, keys, f => { put(f); hold1(); }); lid.position.set(0, 0, 0); keloDoing(null);
+          if (ok && (await farm2StandAt(farmCoopSpot(-1.35, 0.9, 1, -0.5)))) { const from = [-1.05, 1.0, 0.75], out = [-0.85, 1.05, 0.55]; let on = false; const grain = () => on ? { pos: v.copy(scoop.position), dir: w.set(farmInFlip('coop') * 0.8, 0.1, -farmInFlip('coop') * 0.45), speed: 2.2, spread: 0.5, rate: 160, floorY: farmCoopV(0, 0.03, 0).y, splash: false } : null; if (typeof pcGrain !== 'undefined' && pcGrain) pcGrain.source = grain;
+            try { for (let i = 0; i < 2 && ok; i++) ok = await farmCoopHands(1500, [[0, null, from], [0.35, null, from], [0.6, null, out], [1, null, from]], f => { hold1(); on = f > 0.4 && f < 0.62; }); } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === grain) pcGrain.source = null; } }
+        } finally { has = false; keloDoing(null); scene.remove(scoop); lid.position.set(0, 0, 0); }
+      }
+      X.coopTend = farmDayNow(); return true;
+    }
+// The follow camera's room in it, up to the low side of its roof (js/followcam.js)
+function farmCoopViewBox(p) {
+      const g = p && typeof farmSite === 'function' && farmSite() && farmCoopMade(); if (!g) return null; const S = FARM_COOP, q = farmInLocal('coop', p, {}), y0 = g.position.y + S.floor; if (Math.abs(q.x) > S.hw - 0.05 || Math.abs(q.z) > S.hd - 0.05 || p.y < y0 - 1 || p.y > y0 + 2 * FARM_U) return null;
+      const a = farmInAt('coop', -S.hw + 0.16, -S.hd + 0.16), b = farmInAt('coop', S.hw - 0.16, S.hd - 0.16); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), y0, y1: y0 + 1.85 * FARM_U };
     }

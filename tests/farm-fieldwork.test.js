@@ -68,3 +68,9 @@ it('from his first step on a farm job has its own card, not the one of what he d
       state.moodTitle = 'Filling up'; state.riding = 't'; farmWayCard('Off', 'x'); say(); return out; } finally { [renderAllUI, farmGo] = kept; farmBusy = null; state.riding = null; }`);
   assert.deepEqual(r, ['Stored framing kit', 'Fetching the row-crop tractor', 'Hitching the plough', 'Filling up']);
 });
+
+it('a field that still wants the work after it was worked is not begun again in the same go: each once, then an end', async () => {
+  const r = await J(`${FARM} const kept = [farmFieldWorkable, worldNow, farmFastK], log = []; try { F.fields.forEach(f => { f.soil = 'stubble'; }); farmFieldWorkable = () => ({ ok: true }); worldNow = () => ({ hour: 10, isNight: false }); farmFastK = () => 1; state.riding = null; F.hitch = null;
+      const r = await farmFieldsInTurn('plough', F.fields[0], async f => { log.push(f.id); return log.length < 40; }); return { r, log, n: F.fields.length }; } finally { [farmFieldWorkable, worldNow, farmFastK] = kept; }`);
+  assert.equal(r.r, true); assert.equal(r.log.length, r.n); assert.equal(new Set(r.log).size, r.n);
+});

@@ -42,7 +42,7 @@ function farmWeldFrame(now) {
       const C = farmWeld; if (now - C.t < 500 && now >= C.t) return; C.t = now; if (typeof farmGroup === 'undefined' || !farmGroup || !farmSite() || !farmWeldPlace()) return;
       const g = farmShedMade(), show = Boolean(farmShed.drawn); if (C.of !== g && C.hook) { [C.hook, C.hood, C.hinge, C.gloves, C.gun].forEach(o => { if (o) o.removeFromParent(); }); Object.assign(C, { hook: null, hood: null, hinge: null, gloves: null, gun: null }); } C.of = g;
       if (show && !C.hook) farmWeldMake(); if (!C.hook) return; if (show && !C.gloves && !C.on) farmWeldGlovesMake();
-      C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on;
+      C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;
       const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
       if (!C.on) C.hinge.visible = show && (due || C.keep) && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;   // (a hand's length on the bench: across the hall it is a few dots, and 4 draws)
     }

@@ -38,7 +38,7 @@ describe('the Machine Park', () => {
     for (const turn of [0, 3, 5]) {
       const ctx = park();
       runInCtx(ctx, `state.machineParkV = 4; ${JSON.stringify(NAMES)}.forEach((n, i) => { const v = registerVehicle(n); v.x = PARK_V4_X[(i * 3 + ${turn}) % 10]; v.z = -161; v.rotY = -Math.PI / 2; }); parkMoveOld();`);
-      assert.equal(runInCtx(ctx, 'state.machineParkV'), 5);
+      assert.equal(runInCtx(ctx, 'state.machineParkV'), 6);
       for (const v of J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, own: MACHINE_PARK_OWN[v.kind] }))')) { assert.ok(Math.abs(v.x) < 100, v.kind + ' has a place'); if (v.own) assert.equal(v.x, v.own, v.kind); }
       for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
       const was = J(ctx, 'state.vehicles.map(v => v.x)');
@@ -49,8 +49,19 @@ describe('the Machine Park', () => {
   it('an old save: they stand on their new places as soon as it is loaded, not seconds later in the picture', () => {
     const ctx = park();
     runInCtx(ctx, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n); state.vehicles.forEach((v, i) => { v.x = [54.2, 60.6, 67, 73.4, 79.8, 8, 1.6, -4.8][i]; v.z = -161; }); state.machineParkV = 4; loadPersistentBrainState();`);
-    assert.equal(J(ctx, 'state.machineParkV'), 5);
+    assert.equal(J(ctx, 'state.machineParkV'), 6);
     for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
+  });
+  it('the lane at the end of Pass Road stays free, in a new game and in a save of before it (the low-loader turns west there with the jaw crusher on it)', () => {
+    const lane = ctx => J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))').filter(v => v.x > 62.5 && v.x < 71 && v.z < -140);
+    const fresh = park(); runInCtx(fresh, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n);`);
+    assert.deepEqual(lane(fresh), []);
+    assert.deepEqual(J(fresh, `state.vehicles.filter(v => v.kind === 'soilroller' || v.kind === 'paver').map(v => [v.kind, v.x])`).sort(), [['paver', -0.5], ['soilroller', -34.5]]);   // (the tandem roller, here before it, has 8 as ever: the compactor pushes nobody on)
+    const old = park();
+    runInCtx(old, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n); const at5 = { excavator: 52.4, dozer: 59.75, grader: 67.7, truck: 75.5, soilroller: 82.45 }; state.vehicles.forEach(v => { if (at5[v.kind]) { v.x = at5[v.kind]; v.z = -161; } }); state.machineParkV = 5; parkMoveOld();`);
+    assert.deepEqual(lane(old), []);
+    for (const v of J(old, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, own: MACHINE_PARK_OWN[v.kind] }))')) if (v.own) assert.equal(v.x, v.own, v.kind);
+    for (const g of gaps(old)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
   });
   it('one that is broken down, on the low-loader or left somewhere else stays where it is', () => {
     const ctx = park();

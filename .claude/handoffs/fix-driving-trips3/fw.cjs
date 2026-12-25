@@ -1,0 +1,14 @@
+// fw.cjs: the fuel trailer hitched at the depot; for each machine/place: which lines, what the look for a way costs. ENV M='name|x,z,r;...'
+const play = async ({ step, arg, wait, free, own }) => {
+  readyToOperate = () => true; scheduleReturnHome = () => {}; noticeNewPlaces = async () => {}; browseInternet = async () => {}; window.__cut = 9000; await free();
+  const REG = async n => { let v = state.vehicles.find(o => o.name === n); if (!v) { state.toolInventory.push(n); v = registerVehicle(n); } renderVehicles3D(); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await wait(100); return v; };
+  const tow = await REG('A pickup truck'); await REG('A KX308 excavator'); await REG('A dump truck'); await wait(2000);
+  const b = fuelDepotBowser.position; Object.assign(tow, { x: b.x + 7.7, z: b.z, rotY: 0 }); renderVehicles3D(); await wait(300); fuelTows(tow.id); await wait(500);
+  for (const M of arg.ms) { const [n, at] = M.split('|'); const v = await REG(n); if (at) { const p = at.split(',').map(Number); Object.assign(v, { x: p[0], z: p[1], rotY: p[2] }); renderVehicles3D(); await wait(1500); }
+    state.botPos = { x: tow.x, z: tow.z }; state.targetPos = { ...state.botPos };
+    await step(n + ' ' + (at || ''), async () => { const lines = await fuelTowLines(v, tow, []); fuelRigOnMap(null); const L = [], aw = articWayJob;
+      articWayJob = function* (tv, A, from, goal, route, room, B, looks) { const t0 = performance.now(); let n = 0, rt = 0; const why = {}; const r2 = (x, z) => { n++; return room(x, z); }; const w = yield* aw(tv, A, from, goal, route, r2, B, looks); L.push(`${goal.x.toFixed(1)},${goal.z.toFixed(1)},${(goal.h ?? 9).toFixed(2)} ${w.length ? 'WAY ' + w.dense.length : 'none'} ${Math.round(performance.now() - t0)}ms room ${n}`); return w; };
+      const t0 = performance.now(), c0 = window.__clock.now; const plan = fuelTowWay(tow, lines); let w; if (!arg.drive) w = await plan({ x: tow.x, z: tow.z, h: Math.PI / 2 }); else await own(() => driveVehicle(tow, lines[0].goal, 'x', { rotY: lines[0].rotY, via: lines[0].via, towArtic: fuelTowTurn(tow), planned: async f => { L.push('from ' + JSON.stringify(f)); const S = lines.map(q => q.goal.x.toFixed(1) + ',' + q.goal.z.toFixed(1)); L.push(S.join(' ')); w = await plan(f); return w; } })); articWayJob = aw;
+      return JSON.stringify(state.vehicles.map(o=>[o.kind,+o.x.toFixed(1),+o.z.toFixed(1),+(o.rotY||0).toFixed(2)].join()))+` at ${v.x.toFixed(1)},${v.z.toFixed(1)} lines ${lines.length} took ${((window.__clock.now - c0) / 1000).toFixed(1)} s -> ${w ? w.goal.x.toFixed(1) + ',' + w.goal.z.toFixed(1) + ' len ' + w.path.length : 'NONE'} || ${L.join(' | ')}`; }, 200000); }
+};
+module.exports = { fw: { play, arg: { drive: Boolean(process.env.DRIVE), ms: (process.env.M || "A KX308 excavator|").split(';') }, extra: true, game: 1500 } };

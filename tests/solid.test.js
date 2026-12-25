@@ -182,7 +182,9 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
 // (assembly.js: the last step to the airplane's tail, at most 40 cm, eased, planeStepIn: he was put there in one frame before)
 // (fuelhose.js: the last step to a vehicle's filler and the same step back, under 0.8 m, eased, only where solidStandSpot has room for him, fuelStep: his walk ends that far off a machine)
-const WRITERS = { 'assembly.js': 3, 'fuelhose.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (farmbarnwork.js: off the barn's ladder at the spot his feet have climbed to; a step of 20 to 45 cm to or from a bale or the headlocks, eased, farmStepBack; the last half step on to where he works, at a step's pace, farmStepIn; and to the ladder's foot when a job breaks off while he is up in the loft)
+// (farmmilk.js: sideways along the filling bench with the crate in his hands, at most 1.3 m, eased, at 0.55 m/s, only where the way is clear, farmMilkCarry: walking he would turn from the bench)
+const WRITERS = { 'farmmilk.js': 1, 'farmbarnwork.js': 5, 'assembly.js': 3, 'fuelhose.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -217,6 +219,14 @@ test('a pickup he has just parked goes into the list his way is planned by; a ma
     for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
     const n = w.ctx.worldObstacles.filter(o => o.drawn).length; if (boxed) assert.strictEqual(n, 0); else assert.ok(n > 10, `${n} circles`);
   }
+});
+test('the e-scooter he wheels is no thing in his way where it stood: not when the look round began before he took hold of it either', () => {
+  const w = world('this.vehicleMeshes = typeof vehicleMeshes === "undefined" ? {} : vehicleMeshes; var inHand = null; function scooterInHand() { return inHand; } this.hold = m => { inHand = m; };'), m = w.add(1.4, 1.2, 0.4, 3, 0); w.ctx.vehicleMeshes = { s: m }; w.look();
+  w.ctx.keloGroup.position.set(0, 0, 0); w.ctx.state.botPos = { x: 0, z: 0 }; w.ctx.performance.now = () => Date.now(); w.tick(5000); w.ctx.solid.frames += 12;
+  const drawn = n => { for (let i = 0; i < n; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn).length; };
+  assert.ok(drawn(400) > 2, 'it stands there');
+  w.ctx.hold(m); assert.strictEqual(drawn(400), 0, 'in his hands: gone at once, not 4 s later');
+  w.ctx.hold(null); assert.ok(drawn(400) > 2, 'set down');
 });
 test('what stops him outdoors is known to his planner at once, however lately it came there', () => {
   const w = world(), m = w.add(3, 2, 0.4, 0, 9); w.look(); w.put(0, 0); m.position.z = 1.4; w.look(); w.ctx.solid.frames += 60;

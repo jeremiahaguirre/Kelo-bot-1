@@ -27,6 +27,12 @@ describe('the planners ask the same squares as the last check', () => {
       for (let k = 0; k < D.length; k++) { const x = PATH_MIN_X + (k % PATH_COLS + 0.5) * PATH_CELL, z = PATH_MIN_Z + (Math.floor(k / PATH_COLS) + 0.5) * PATH_CELL; e = Math.max(e, Math.abs(D[k] - Math.min(VS_FAR, ...S.map(q => Math.hypot(q[0] - x, q[1] - z))))); } return e; })()`);
     assert.ok(worst < 0.01, `off by ${worst}`);
   });
+  it('what was built after a square was looked at is on the map once the land is looked at again', async () => {
+    const w = world(); w.keloNextFrame = async () => {};
+    w.run(`vsMap.tiles.set(vsKey(2, 2), { i: 2, j: 2, sign: 0, cells: null }); vsTileJob = (i, j) => i === 2 && j === 2 ? { i, j, sign: 5, steps: (function* () { yield; const c = new Uint8Array(VS_N * VS_N); c[0] = 1; return c; })() } : null;`);
+    await w.run('vsLandAgain(0, 0, 40, 40)');
+    assert.equal(w.run('vsMap.tiles.get(vsKey(2, 2)).cells[0]'), 1); assert.equal(w.run('vsMap.tiles.get(vsKey(2, 2)).sign'), 5);
+  });
   it('one thing taken away, the cells round it are free again', () => {
     const w = world(); w.run('post(3.1, 2.2); post(5.6, 2.2); vsNearGrid(3)');
     w.run('vsMap.tiles.clear(); vsMap.ver++; post(5.6, 2.2); vsMap.tiles.get(vsKey(0, 0)).sign = 99');

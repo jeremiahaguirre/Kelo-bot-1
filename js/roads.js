@@ -598,7 +598,7 @@ function* roadSurfaceSteps() {
       geo.computeBoundingSphere();
       geo.userData.roadLift = new Float32Array(lifts);
       const extra = { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-      const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k === 'paint' ? 'asphalt' : k, { color: 0xffffff, extra: k === 'paint' ? { ...extra, polygonOffsetFactor: -4, polygonOffsetUnits: -8 } : extra, ...(k === 'concrete' ? { size: null } : null) })));
+      const m = new THREE.Mesh(geo, kinds.map(k => floorMaterial(k === 'paint' ? 'asphalt' : k, { color: 0xffffff, snow: true, extra: k === 'paint' ? { ...extra, polygonOffsetFactor: -4, polygonOffsetUnits: -8 } : extra, ...(k === 'concrete' ? { size: null } : null) })));
       m.name = 'roadSurfaces';
       m.renderOrder = -1;   // (first of all solid things: the ground hidden under the roads and the shore's gravel is then never shaded)
       m.receiveShadow = true;

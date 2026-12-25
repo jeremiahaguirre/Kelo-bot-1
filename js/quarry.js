@@ -62,7 +62,21 @@ let quarryCutOff = false;
 function quarryNaturalNoCut(x, z) { quarryCutOff = true; try { return siteNaturalHeight(x, z); } finally { quarryCutOff = false; } }
 function quarryCutAt(x, z, natural) {
       if (quarryCutOff) return 0;
-      const Q = state && state.quarry;
+      const Q = state && state.quarry, bed = Q && Q.stage >= 4 ? quarryScaleBed(x, z) : 0, cut = bed < 1 ? quarryDugAt(Q, x, z, natural) : 0;
+      return bed > 0 ? cut + (natural - SITE.quarry.floorY - cut) * bed : cut;
+    }
+// The level bed the weighbridge lies in: 1 under it, less and less round it. (Stripping the yard takes half a unit off it aslant, and the
+// bank begins at its north end: the deck stood out of the ground at one end and in it at the other, BUG-558)
+const QUARRY_BED = { hw: 6, side: 10, s: 15.4, south: 4, n: 22, north: 12 };
+function quarryScaleBed(x, z) {
+      const W = SITE.quarry.weighbridge, B = QUARRY_BED, dx = Math.abs(x - W.x) - B.hw, dz = z - W.z, ez = dz > 0 ? dz - B.n : -dz - B.s, end = dz > 0 ? B.north : B.south;
+      if (dx >= B.side || ez >= end) return 0;
+      const out = Math.hypot(Math.max(0, dx) / B.side, Math.max(0, ez) / end);
+      return out >= 1 ? 0 : 1 - out;
+    }
+// (all the ground that changes with the quarry: the bed's north end lies past the site's edge)
+function quarryGroundBox() { const S = SITE.quarry; return { minX: S.minX - 10, maxX: S.maxX + 10, minZ: S.minZ - 10, maxZ: Math.max(S.maxZ + 10, S.weighbridge.z + QUARRY_BED.n + QUARRY_BED.north + 3) }; }
+function quarryDugAt(Q, x, z, natural) {
       if (!Q || Q.stage < 2 || !siteInBox(SITE.quarry, x, z, 6)) return 0;
       const F = SITE.quarry.floorY;
       // stripped topsoil over the working area
@@ -137,12 +151,14 @@ function* siteRefreshMeshSteps(mesh, box) {
       return put;
     }
 
-// What he stands on at the weighbridge, or null: its concrete, and the deck on it (js/scene.js keloFloorAt; he waded through the plate)
+// What he and wheels stand on at the weighbridge, or null: its concrete, and the deck on it (js/scene.js keloFloorAt, js/vehicles.js
+// wheelSlabAt; he waded through the plate)
+var QUARRY_SCALE_TOP = { rim: 0.02, deck: 0.05 };   // over the yard round it
 var quarryScale;   // { x, z, y }: where it is built, on ground so high (var: the floor is asked for while the scripts are still loading)
 function quarryFloorAt(x, z) {
       const S = quarryScale; if (!S) return null;
       const dx = Math.abs(x - S.x), dz = Math.abs(z - S.z);
-      return dx < 2.4 && dz < 14.4 ? S.y + 0.35 : dx < 3 && dz < 15 ? S.y + 0.25 : null;
+      return dx < 2.4 && dz < 14.4 ? S.y + QUARRY_SCALE_TOP.deck : dx < 3 && dz < 15 ? S.y + QUARRY_SCALE_TOP.rim : null;
     }
 // --- 3D: stakes, the crusher, screens and stackers, stockpiles, the office and weighbridge ------------
 let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryCrusherFly = null, quarryDust = null, quarryCrushing = false;
@@ -409,11 +425,13 @@ function quarryBuild3D() {
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(mx, mz, 1.2, 0.9, { quarry: true, part: 'explosives magazine' }));
         // the weighbridge (aligned north-south with quarry_road)
         const W = S.weighbridge, wy = gy(W.x, W.z);
-        box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
-        box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
+        // (let into the yard, its deck flush with it, as the plants' is: it stood 22 cm proud, and wheels went through it, BUG-558)
+        const over = m => { const c = m.clone(); c.polygonOffset = true; c.polygonOffsetFactor = -6; c.polygonOffsetUnits = -16; return c; };
+        box(over(M.concrete), 30, 0.3, 6, W.x, wy + QUARRY_SCALE_TOP.rim - 0.15, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
+        box(over(M.steel), 28.8, 0.1, 4.8, W.x, wy + QUARRY_SCALE_TOP.deck - 0.05, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
         const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2, posts: 3.8 }) : null;   // (it hung in the air; its posts go 0.2 into the ground)
-        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 4.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
+        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 10); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 9.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
         quarryShowStock();
       }
       if (quarryObs.length) {
@@ -460,7 +478,7 @@ function quarryFrame(now) {
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(quarryFrame);
 function quarryRefresh() {
-      siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 });
+      siteRefreshValley(quarryGroundBox());
       quarryBuild3D();
     }
 
@@ -693,7 +711,10 @@ async function quarryShift() {
         if (tr.id !== work.truck || !(tr.load > 0)) return 'broken';
         if (tr && typeof driveVehicle === 'function') {
           if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-          if ((await driveVehicle(tr, crushSpot, 'Hauling the shot rock to the crusher')) === false) return 'machine out of reach';
+          // (straight ahead first, out from beside the excavator: turning where it had been loaded, the truck met it and gave up)
+          const say = 'Hauling the shot rock to the crusher', QUARRY_PULL_OUT = 10, a = tr.rotY || 0, m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tr.id], beside = ex && Math.hypot(ex.x - tr.x, ex.z - tr.z) < QUARRY_PULL_OUT;
+          const out = beside && m ? await driveVehicle(tr, { x: tr.x + Math.cos(a) * QUARRY_PULL_OUT, z: tr.z - Math.sin(a) * QUARRY_PULL_OUT }, say, { rotY: a, stayIn: true, lineUp: QUARRY_PULL_OUT }) : false;
+          if ((await driveVehicle(tr, crushSpot, say, out === false ? {} : { seated: true })) === false) return 'machine out of reach';
           if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
           else await new Promise(r => setTimeout(r, 3000));
           tr.load = 0;
@@ -856,7 +877,7 @@ function quarryRegisterGoal() {
       });
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
-      try { quarryState(); quarryRegisterGoal(); if (quarryState().stage >= 2) siteRefreshValley({ minX: SITE.quarry.minX - 10, maxX: SITE.quarry.maxX + 10, minZ: SITE.quarry.minZ - 10, maxZ: SITE.quarry.maxZ + 10 }); quarryBuild3D(); } catch (e) { console.warn('quarry', e); }
+      try { quarryState(); quarryRegisterGoal(); if (quarryState().stage >= 2) siteRefreshValley(quarryGroundBox()); quarryBuild3D(); } catch (e) { console.warn('quarry', e); }
       const quarryShiftTick = () => { try { quarryShiftCheck(); } catch (e) {} };
       if (typeof perfEvery === 'function') perfEvery(60000, quarryShiftTick); else setInterval(quarryShiftTick, 60000);
     }, 1200));

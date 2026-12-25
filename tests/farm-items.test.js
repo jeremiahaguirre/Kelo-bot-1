@@ -16,3 +16,10 @@ it('every farm implement is shown as itself; bulk loads as a heap of 10 m³', ()
     assert.ok(v > 8.5 && v < 11.5, `${n}: ${v.toFixed(1)} m³`);
   }
 });
+
+it('the straw he asks for comes as small square bales, 10 m³ of them', () => {
+  const { run } = loadReal();
+  const r = run(`(() => { const m = buildItemModel3D(FARM_SUPPLIES.bedding.ask, { label: false }); let n = 0; m.traverse(o => { if (o.isMesh) n++; }); return { ask: FARM_SUPPLIES.bedding.ask, size: new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3()).toArray(), n }; })()`);
+  assert.match(r.ask, /^Straw bales/);
+  const v = r.size[0] * r.size[1] * r.size[2]; assert.ok(v > 9.5 && v < 14, r.size.map(q => q.toFixed(2)).join(' x ') + ' m, ' + v.toFixed(1) + ' m³');
+});

@@ -284,7 +284,9 @@ function farmImplementModel(key) {
         fBox(1.8 * U, 0.25 * U, 0.3 * U, paint, -0.9 * U, 0.8 * U, 0, g);
         fBox(0.4 * U, 0.3 * U, W, paint, -2.0 * U, 0.9 * U, 0, g);
         for (let i = 0; i < 30; i++) { const z = -W / 2 + (i + 0.5) * W / 30; fRod([-2.0 * U, 0.85 * U, z], [-2.3 * U, 0.08 * U, z], 0.025 * U, dark, g); }
-        for (let i = 0; i < 10; i++) { const z = -W / 2 + (i + 0.5) * W / 10; const pw = fWheel(0.25 * U, 0.12 * U, false); pw.position.set(-2.55 * U, 0.25 * U, z); g.add(pw); }
+        // (the ten press wheels on one shaft: one thing that turns, three draws and not thirty)
+        const press = new THREE.Group(); press.position.set(-2.55 * U, 0.25 * U, 0); press.userData.wheelRadius = 0.25 * U; g.add(press);
+        for (let i = 0; i < 10; i++) { const pw = fWheel(0.25 * U, 0.12 * U, false); pw.userData = {}; pw.position.z = -W / 2 + (i + 0.5) * W / 10; press.add(pw); }
         fRod([-2.4 * U, 0.9 * U, 0], [-3.4 * U, 0.9 * U, 0], 0.07 * U, dark, g);
         fBox(2.6 * U, 1.6 * U, 2.2 * U, farmMat(FARM_PAINT.cream, { roughness: 0.4 }), -4.8 * U, 2.0 * U, 0, g);
         fBox(2.4 * U, 0.12 * U, 2.0 * U, paint, -4.8 * U, 2.85 * U, 0, g);
@@ -318,6 +320,9 @@ function farmImplementModel(key) {
         const hop = new THREE.Mesh(new THREE.CylinderGeometry(1.1 * U, 0.35 * U, 1.3 * U, 4), farmMat(0xe2e0d8, { roughness: 0.4 }));
         hop.rotation.y = Math.PI / 4; hop.position.set(-1.6 * U, 1.7 * U, 0); hop.castShadow = true; g.add(hop);
         fBox(1.6 * U, 0.15 * U, 1.6 * U, paint, -1.6 * U, 0.85 * U, 0, g);
+        // (four legs on parking castors, as the real mounted ones have: with nothing under it, it hung 0.7 m over the yard)
+        for (const [x, z] of [[-0.95, -0.68], [-0.95, 0.68], [-2.25, -0.68], [-2.25, 0.68]]) { fBox(0.07 * U, 0.66 * U, 0.07 * U, paint, x * U, 0.48 * U, z * U, g); fCyl(0.09 * U, 0.09 * U, 0.05 * U, 14, dark, x * U, 0.09 * U, z * U, g, 'x'); }
+        [-1, 1].forEach(q => fBox(1.3 * U, 0.05 * U, 0.05 * U, paint, -1.6 * U, 0.3 * U, q * 0.68 * U, g));
         const spinners = [-1, 1].map(s => {
           const sp = new THREE.Group(); sp.position.set(-2.1 * U, 0.7 * U, s * 0.35 * U);
           fCyl(0.32 * U, 0.32 * U, 0.03 * U, 16, steel, 0, 0, 0, sp);
@@ -347,6 +352,8 @@ function farmImplementModel(key) {
         fBox(1.5 * U, 0.06 * U, W, farmMat(0x3a4b2e, { roughness: 0.9 }), 0.9 * U, 0.18 * U, 0, g);
         fBox(0.15 * U, 0.8 * U, W, paint, 0.0, 0.6 * U, 0, g);
         [-1, 1].forEach(s => fBox(1.6 * U, 0.9 * U, 0.08 * U, paint, 0.8 * U, 0.6 * U, s * W / 2, g));
+        // (its skid shoes: it lies on them on the ground, and glides on them over it)
+        [-0.42, 0, 0.42].forEach(q => { fBox(0.7 * U, 0.05 * U, 0.16 * U, steel, 0.6 * U, 0.025 * U, q * W, g); fBox(0.4 * U, 0.12 * U, 0.08 * U, dark, 0.6 * U, 0.1 * U, q * W, g); });
         // rear feeder-house mounting frame/hooks and PTO drive coupler
         [-1, 1].forEach(s => {
           fBox(0.22 * U, 0.72 * U, 0.08 * U, dark, -0.14 * U, 0.62 * U, s * 0.65 * U, g);
@@ -374,6 +381,7 @@ function farmImplementModel(key) {
       // (what never moves joined per material, and so is each wheel, boom, gang, reel and auger in itself: the sprayer alone was drawn in 105 pieces)
       const moving = []; g.traverse(o => { if (o !== g && o.isGroup && Object.keys(o.userData).length) moving.push(o); });
       moving.forEach(farmJoin);
+      moving.forEach(o => o.children.filter(q => q.isGroup && !q.children.length).forEach(q => o.remove(q)));   // (what the joined parts hung in)
       return farmJoin(g);
     }
 
@@ -381,14 +389,15 @@ function farmImplementModel(key) {
 // Each model is centred on its footprint with its door side to the south (+z), in units. Parts are
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
-const FARM_PORCH = { deep: 2.4, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard
+const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard; lead: he is up on it that far before its edge, his foot is there before him (his thigh went 5 cm into it)
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
-      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
-      const r = farmBuildingRect('farmhouse'), dz = z - r.z - r.hd;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || (typeof farmByBuilding === 'function' && !farmByBuilding(x, z))) return null;
+      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump; const shed = typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null; if (shed !== null) return shed; const dairy = typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null; if (dairy !== null) return dairy; const packing = typeof farmPackFloorAt === 'function' ? farmPackFloorAt(x, z) : null; if (packing !== null) return packing; const hay = typeof farmHayFloorAt === 'function' ? farmHayFloorAt(x, z) : null; if (hay !== null) return hay;
+      const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
-      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= FARM_PORCH.deep * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
+      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
     }
 function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();
@@ -571,7 +580,29 @@ function farmApplyBuildingLook(g, b) {
 // pieces at the same sizes) until then or if the file can't load. The gate's file has the posts and the
 // "hinge" node with the "leaf" on it.
 const FARM_GLB_DIR = 'assets/models/farm/';
-const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb' };
+const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb', well: 'pumphouse.glb', shed: 'shed.glb', shedIn: 'shed_in.glb', workshop: 'workshop.glb', mill: 'mill.glb', milkhouse: 'milkhouse.glb', packshed: 'packshed.glb', hayshed: 'hayshed.glb' };
+// A pane of a file's own glass, seen through. Both its faces in one pass: in two, three.js set the material up anew for each in every picture, as dear as ten draws
+function farmPane(m, opacity) { m.transparent = true; m.opacity = opacity; m.forceSinglePass = true; m.depthWrite = false; }
+// A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
+function farmGlbMat(m) {
+      const s = /^([a-z]+)\./.exec(m.name || '');
+      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
+      const S = surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex()); if (m.name === 'straw.feed') S.userData.solidPass = 'loose feed along the headlocks: he wades through it';
+      return S;   // (the file's colour is linear, the table's is as on screen)
+    }
+// The packed files' numbers (tools/blender/farm/inkit.py pack) as plain ones again: the meshes are joined and measured as such
+function farmGlbFloats(root) {
+      root.traverse(o => {
+        const g = o.isMesh && o.geometry, uv = g && g.userData.uv; if (!g) return;
+        for (const k of ['position', 'normal', 'uv']) {
+          const a = g.attributes[k]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute)) continue;
+          const n = a.itemSize, out = new Float32Array(a.count * n), q = k === 'uv' && uv ? uv : 1;
+          for (let i = 0; i < a.count; i++) { out[i * n] = a.getX(i) * q; out[i * n + 1] = a.getY(i) * q; if (n > 2) out[i * n + 2] = a.getZ(i) * q; }
+          g.setAttribute(k, new THREE.BufferAttribute(out, n));
+        }
+      });
+      return root;
+    }
 const farmGlbCache = new Map();   // file -> { scene, failed, promise }
 let farmGlbLoader = null;
 function farmGlbScene(key) { const r = farmGlbCache.get(FARM_GLB_FILES[key]); return r && r.scene; }
@@ -588,7 +619,7 @@ function farmGlbLoad(key, onReady) {
           const shared = typeof realModelQueue !== 'undefined' && typeof startRealModelLoads === 'function' && typeof realModelLoadDone === 'function';
           rec.promise = new Promise(resolve => {
             const done = sc => { if (shared) realModelLoadDone(); resolve(sc); };
-            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = gltf.scene; rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
+            const job = () => farmGlbLoader.load(FARM_GLB_DIR + file, gltf => { rec.scene = farmGlbFloats(gltf.scene); rec.scene.updateMatrixWorld(true); done(rec.scene); }, undefined, () => { rec.failed = true; done(null); });
             if (shared) { realModelQueue.push(job); startRealModelLoads(); } else job();
           });
         }
@@ -599,18 +630,22 @@ function farmGlbLoad(key, onReady) {
 // A building from its file: the pieces' meshes (shared geometry and materials), scaled to units, by stage
 function farmBuildingFromGlb(key, scene) {
       const g = new THREE.Group(), stages = { frame: [], walls: [], roof: [], fit: [] };
+      const doors = {};
       scene.children.forEach(node => {
-        const m = /^(frame|walls|roof|fit)__/.exec(node.name);
+        const m = /^(frame|walls|roof|fit|door)__/.exec(node.name);
         if (!m) return;
+        // (a door or gate moves: its own group, never joined with the rest: js/farminside.js)
+        const door = m[1] === 'door' ? doors[node.name.slice(6)] = new THREE.Group() : null; if (door) { door.name = node.name; door.userData.solidDoor = true; g.add(door); stages.walls.push(door); }
         node.traverse(o => {
           if (!o.isMesh) return;
-          const c = new THREE.Mesh(o.geometry.clone(), o.material);   // (its own copy: joining the finished building disposes it)
+          const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material));   // (its own copy: joining the finished building disposes it)
           c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U);
-          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true;
+          c.castShadow = true; c.receiveShadow = true; c.userData.piece = node.name; c.userData.glb = true; { const t = /~([ih])$/.exec(o.material.name); if (t) c.userData.tag = t[1]; }   // (seen only inside, or small: js/farminside.js farmInSplit)
+          if (door) { door.add(c); return; }
           stages[m[1]].push(c); g.add(c);
         });
       });
-      g.userData.stages = stages; g.userData.key = key; g.userData.glb = true;
+      g.userData.stages = stages; g.userData.key = key; g.userData.glb = true; g.userData.doors = doors;
       return g;
     }
 // The colliders of a model's pieces, in the model's own frame (units): [{ piece, x, z, hw, hd } or { piece, x, z, r }]

@@ -190,9 +190,10 @@ function solidTree(g) {
       return T;
     }
 // Every triangle of a thing that may come within a box of the world: fn(nine numbers, in the world)
+const SOLID_WHOLE = { start: 0, count: Infinity };
 const _solidTri = new Float64Array(9), _solidRuns = [];
 function solidTriangles(r, x0, y0, z0, x1, y1, z1, fn) {
-      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.drawRange;
+      const T = solidTree(r.geo), R = RAY_FAST.ROW, m = r.m, range = r.geo.userData.solidWhole ? SOLID_WHOLE : r.geo.drawRange;   // (solidWhole: a part of it is left out of the picture only, js/farmhouse.js)
       if (!T.levels.length) return;
       _solidM.fromArray(m); _solidBox.min.set(x0, y0, z0); _solidBox.max.set(x1, y1, z1); _solidBox.applyMatrix4(_solidInv.copy(_solidM).invert());
       const a = _solidBox.min, b = _solidBox.max, lx0 = a.x, ly0 = a.y, lz0 = a.z, lx1 = b.x, ly1 = b.y, lz1 = b.z, st = _solidRuns, t = _solidTri, from = Math.floor(range.start / 3), to = Math.min(T.tris, range.count === Infinity ? T.tris : Math.floor((range.start + range.count) / 3));
@@ -248,6 +249,7 @@ function solidOwn() {   // (what is his: in his hands, under him, or the thing h
       const own = [keloGroup];
       if (typeof carriedObject !== 'undefined' && carriedObject) own.push(carriedObject);
       if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj) own.push(keloHeldTool.obj);
+      if (typeof jobToolGoing !== 'undefined' && jobToolGoing) own.push(jobToolGoing);
       if (typeof vehicleMeshes !== 'undefined' && state.riding && vehicleMeshes[state.riding]) own.push(vehicleMeshes[state.riding]);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into) own.push(indoorTrip.into, ...(indoorTrip.into.userData && indoorTrip.into.userData.solidWith || []));   // (a gondola, and with it its bar, a carousel, a cab: from the step in to the step out)
       return own;
@@ -357,9 +359,10 @@ function solidModel(o) {
 // ramps' coping of the rail bridge, one open mesh 359 u long, had him inside it on open ground all over the north yard: he stopped 2.1 u
 // short of the pickup's door, "I can't get over to the pickup", and its walls were none to him)
 const SOLID_WAYS = [[0, 1], [0, -1], [2, 1], [2, -1], [1, 1]];   // (axis, direction)
+// (the farmhouse's rooms are joined to one shape a surface, geometry.userData.solidWhole: with panelling on every side he is in a room, not in a thing)
 function solidWithin(list, x, z, y) {
       const p = [x + 1.3e-4, y + (SOLID.FOOT + SOLID.TOP) / 2 + 2.1e-4, z + 1.7e-4];   // (a hair off: straight at the edge between two triangles both count)
-      return list.some(r => !r.round && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
+      return list.some(r => !r.round && !r.geo.userData.solidWhole && r.b[0] <= x && r.b[3] >= x && r.b[2] <= z && r.b[5] >= z && SOLID_WAYS.every(([a, s]) => {
         const lo = [...p], hi = [...p], u = (a + 1) % 3, v = (a + 2) % 3;
         if (s > 0) hi[a] = r.b[a + 3] + 0.1; else lo[a] = r.b[a] - 0.1;
         let n = 0; solidTriangles(r, lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], t => { if (solidRayHits(t, p, a, u, v, s)) n++; });
@@ -376,7 +379,7 @@ const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep',
 function solidFree() {
       if (solid.loose) return true;   // (let through once: solidShutIn)
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && !indoorTrip.path) return true;
-      if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds())) return true;
+      if (state.riding || (state.isSleeping && !keloSim.walking) || (typeof vehClimb !== 'undefined' && vehClimb) || (typeof keloClipHolds === 'function' && keloClipHolds()) || (typeof farmLife !== 'undefined' && farmLife.pose)) return true;   // (farmLife.pose: on the farmhouse's chair or bed, js/farmhouselife.js)
       if (!keloSim.walking && (state.currentLocKey === 'bed' || (state.currentLocKey === 'couch' && typeof HOUSE !== 'undefined' && HOUSE.sofaSeat && Math.hypot(keloGroup.position.x - HOUSE.sofaSeat.x, keloGroup.position.z - HOUSE.sofaSeat.z) < 0.05)) || (typeof readingSeat === 'function' && readingSeat()) || (typeof solarStand === 'function' && solarStand())) return true;
       if (typeof keloCarriedBy !== 'undefined' && keloCarriedBy) return true;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null;
@@ -837,6 +840,7 @@ function solidLooseFrame() {
     }
 function* solidYardSteps(p) {
       const T = SOLID_YARD.TILE, Y = solidYard, own = solidOwn();
+      if (Y.push) own.push(Y.push);
       if (typeof vehicleMeshes !== 'undefined') { const boxed = new Set(worldObstacles.map(o => o.parkedMachine)); for (const id in vehicleMeshes) if (vehicleMeshes[id] && boxed.has(id)) own.push(vehicleMeshes[id]); }   // (parked heavy machines have boxes of their own, js/machinepark.js; a farm tractor, a car or a bicycle has none and is drawn in here)
       let changed = false; const next = new Map();
       for (const [k, t] of Y.tiles) { if (Math.hypot((t.i + 0.5) * T - p.x, (t.j + 0.5) * T - p.z) < SOLID_YARD.FAR) next.set(k, t); else if (t.list.length) changed = true; }
@@ -881,6 +885,10 @@ function solidYardFrame() {
       if (!solid.inOf && (solid.put || state.walkBlocked && now - (Y.shutAt || -1e9) > 2000)) { solid.put = false; Y.shutAt = now; solidPutIn(p.x, p.z, keloFloorAt(p.x, p.z)); }
       const inOf = solid.inOf ? [...solid.inOf].map(o => o.id).join() : '';
       if (inOf !== (Y.inOf || '')) { Y.inOf = inOf; Y.from = null; Y.job = null; }
+      // (the e-scooter he wheels stands nowhere: a look round begun as he got off it still had it where it stood, he went round that bare spot with
+      // it and came to its dock slanting, js/escooter.js)
+      const push = typeof scooterInHand === 'function' && scooterInHand() || null;
+      if (push !== (Y.push || null)) { Y.push = push; Y.from = null; Y.job = null; }
       if (!Y.job) { if (now - Y.at < SOLID_YARD.AGAIN_MS && Y.from && Math.hypot(p.x - Y.from.x, p.z - Y.from.z) < 6) return; Y.at = now; Y.from = { x: p.x, z: p.z }; Y.job = solidYardSteps(Y.from); }
       for (const t0 = performance.now(); performance.now() - t0 < 1;) {
         const r = Y.job.next(); if (!r.done) continue;

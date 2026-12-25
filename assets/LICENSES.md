@@ -119,6 +119,11 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 |---|---|
 | `farm/bins.glb` | the three grain bins (staged: jacks, rings, roofs, ladders and fans) |
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
+| `farm/barn.glb`, `farm/barn_in.glb` | the big barn: timber frame, lofts, boards, sliding doors and roof (staged); lamps and wiring, ladder, tools, hay and straw inside |
+| `farm/farmhouse.glb`, `farm/farmhouse_in.glb` | the farmhouse: frame, clapboard, windows, porch and roof (staged); its rooms downstairs with everything in them |
+| `farm/coop.glb` | the chicken coop, its outside and its inside: nests, roosts, feeder, drinker, tools |
+| `farm/pumphouse.glb` | the well's pump house: casing, pressure tank, pump, filter, valves, gauges, panels, heat lamp |
+| `farm/stalls.glb` | the barn's free stalls, headlocks, feed curbs, waterers and pens (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 
 ## Workshop machines and hand tools (`assets/models/workshop/`)
@@ -302,7 +307,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/cello.glb` | 206 KB | `cello.py` | CC0 1.0 (original work) | cello |
 | `items/crowbar.glb` | 44 KB | `crowbar.py` | CC0 1.0 (original work) | crowbar, pry bar |
 | `items/rolled-rug.glb` | 105 KB | `rolled-rug.py` | CC0 1.0 (original work) | a rug rolled up |
-| `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
+| `items/surfboard.glb` | 18 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |
 | `items/bike-helmet.glb` | 22 KB | `bike-helmet.py` | CC0 1.0 (original work) | youth bike helmet (LA, Surfside Bike & Skate) |
@@ -404,6 +409,7 @@ them into the game's own trees and plants (the game's materials and painted leaf
 |---|---|---|---|---|
 | `nature/broadleaf.glb` | 269 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes), the meadows' far trees (1 light shape) |
 | `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |
+| `nature/farmtrees.glb` | 162 KB | original (tools/blender/nature/farmtrees.py) | CC0 1.0 | the young spruces and birches on the farm's uncleared land (2 shapes each, a light one for far off, the log with its root plate) |
 | `nature/rocks.glb` | 38 KB | original (tools/blender/nature/rocks.py) | CC0 1.0 | valley boulders (3 shapes), lakeside pebbles (2 shapes) |
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |
@@ -436,8 +442,8 @@ Original work made for Kelo-1 in Blender 4.0 by `tools/blender/animals/build_all
 |---|---|---|---|
 | `animals/dog.glb` | 63 KB | CC0 1.0 (original work) | companion dog |
 | `animals/cat.glb` | 60 KB | CC0 1.0 (original work) | companion cat |
-| `animals/dairy-cow.glb` | 44 KB | CC0 1.0 (original work) | farm Holstein dairy cow |
-| `animals/beef-cow.glb` | 37 KB | CC0 1.0 (original work) | farm Angus beef cow |
+| `animals/dairy-cattle.glb` | 512 KB | CC0 1.0 (original work, `tools/blender/cattle/cattle.py`) | farm Jersey cattle, `js/cattle.js` |
+| `animals/beef-cattle.glb` | 512 KB | CC0 1.0 (original work, `tools/blender/cattle/cattle.py`) | farm Angus cattle, `js/cattle.js` |
 | `animals/hen.glb` | 33 KB | CC0 1.0 (original work) | farm hen |
 | `animals/mule-deer.glb` | 78 KB | CC0 1.0 (original work) | valley mule deer (with seasonal antlers) |
 | `animals/red-tailed-hawk.glb` | 29 KB | CC0 1.0 (original work) | valley red-tailed hawk |

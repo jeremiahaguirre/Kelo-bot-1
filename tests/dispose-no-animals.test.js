@@ -21,3 +21,9 @@ test('nor does his tidying-up put one in the pit, as a second one or one he has 
     state.disposedItems = ['I have more than one.', "I haven't touched it in 40 days.", 'It ate my hat.'].map(why => ({ name: 'A friendly goat', why })); return JSON.stringify([c, animalsBackFromPit(), state.disposedItems.length]); })()`));
   assert.deepEqual(r, [['A red scarf'], 2, 1]);
 });
+test('whoever asks for it, the AI, a visitor or his owner: he keeps it and says so; things about animals are things', async () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(await run(`(async () => { renderAllUI = savePersistentBrainState = () => {}; ownedItemNames = () => ['A friendly goat']; findOwnedName = n => n; travelTo = dropIntoPit = () => { throw new Error('off to the pit'); }; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false;
+    state.belongings = [{ name: 'A friendly goat' }]; const ok = await disposeItem('A friendly goat', 'My human asked me to.'); return JSON.stringify([ok, state.belongings.length, /friend/.test(state.speechBubble), state.isPracticing, [['A bag of dog treats', 'A cat figurine', 'A bag of birdseed', 'A hot dog', 'A wooden bird box', 'A dog bed', 'A rubber duck'], ['A friendly goat', 'A pair of homing pigeons', 'A tank of glowing jellyfish', 'A dog named Rex']].flat().filter(livingAnimal)]); })()`));
+  assert.deepEqual(r, [false, 1, true, false, ['A friendly goat', 'A pair of homing pigeons', 'A tank of glowing jellyfish', 'A dog named Rex']]);
+});

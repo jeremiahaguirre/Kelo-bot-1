@@ -832,6 +832,7 @@ function makeRealisticWaterMaterial(opts = null) {
         shallowColor: { value: new THREE.Color(0x5f9c94) },
         deepColor: { value: new THREE.Color(0x06222c) },
         waterDeepA: { value: own ? 0.93 : 1 },   // (the lake's own bed ends out there: nothing shows through deep water)
+        waterDeepAt: { value: new THREE.Vector2(3, 5.8) },   // (from which depth to which)
         waterTime: { value: 0 },
         waterRain: { value: 0 },
         waterRipples: { value: 0 },
@@ -844,7 +845,7 @@ function makeRealisticWaterMaterial(opts = null) {
           '#include <project_vertex>\n\tvKeloW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
-uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
 uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
@@ -898,17 +899,21 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	diffuseColor.rgb = mix( diffuseColor.rgb, keloToLinear( shallowColor ), keloShallow );
 	// darker with depth, out past the shelf
 	diffuseColor.rgb = mix( diffuseColor.rgb, keloToLinear( deepColor ), 0.7 * smoothstep( 2.0, 7.5, keloDepth ) );
-	float keloRipple = texture2D( waterNormals, vKeloW.xz * 0.21 + vec2( waterTime * 0.021, - waterTime * 0.017 ) ).g;
+	float keloRipple = keloDepth < 0.5 ? texture2D( waterNormals, vKeloW.xz * 0.21 + vec2( waterTime * 0.021, - waterTime * 0.017 ) ).g : 0.5;   // (the foam at the edge alone asks for it)
 	float keloFoam = ( 1.0 - smoothstep( 0.0, 0.08 + 0.06 * keloRipple, keloDepth ) ) * smoothstep( 0.5, 0.7, keloRipple + 0.2 * sin( waterTime * 0.9 + vKeloW.x * 0.35 ) );
 	// a second, fainter line of foam that laps in and out a little way off the beach
 	float keloLap = ( 1.0 - smoothstep( 0.06, 0.4, keloDepth ) ) * smoothstep( 0.82, 1.0, sin( keloDepth * 16.0 - waterTime * 1.4 + keloRipple * 2.0 ) ) * smoothstep( 0.35, 0.6, keloRipple );
 	keloFoam = max( keloFoam, keloLap * 0.55 );
+	#ifdef KELO_NO_WAKES
+	vec3 keloWake = vec3( 0.0 );
+	#else
 	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );
+	#endif
 	keloFoam = max( keloFoam, keloWake.z );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
-	diffuseColor.a = clamp( mix( mix( mix( 0.93, waterDeepA, smoothstep( 3.0, 5.8, keloDepth ) ), 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
+	diffuseColor.a = clamp( mix( mix( mix( 0.93, waterDeepA, smoothstep( waterDeepAt.x, waterDeepAt.y, keloDepth ) ), 0.32, keloShallow ), 1.0, keloGraze * 0.75 ) + keloFoam * 0.6, 0.0, 1.0 );`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor + 0.16 * waterRain, 0.8, keloFoam );')
           .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 	vec2 keloW2 = vKeloW.xz;
@@ -1518,9 +1523,10 @@ function grassLaRoadsNear(cx, cz, R) {
 
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
-      if (bareSoilAt(x, z)) return true;
+      if (bareSoilAt(x, z) || (typeof farmTornAt === 'function' && farmTornAt(x, z))) return true;
       // the farm lane and tracks are gravel (js/farmland.js)
       if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
+      if (typeof henGrassOff === 'function' && henGrassOff(x, z)) return true;   // (the hens' run is scratched bare, js/hens.js)
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];
@@ -1568,7 +1574,7 @@ function updateGrassTufts() {
       const far = cam.y - getAnalyticalGroundHeight(cam.x, cam.z) > 45;
       grassTufts.visible = !far;
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}|${typeof laExpansionOn === 'function' && laExpansionOn() ? 'la' : ''}`;
+      const key = `${R}|${col.version}|${typeof farmTorn !== 'undefined' ? farmTorn.set.size >> 3 : 0}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}|${typeof laExpansionOn === 'function' && laExpansionOn() ? 'la' : ''}`;
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.14;
       // Ground that keeps changing (a fill or a dig being animated) re-lays the grass at most every 1.5 s
       const now = performance.now();

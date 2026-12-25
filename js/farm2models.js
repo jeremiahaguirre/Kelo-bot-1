@@ -562,7 +562,8 @@ function farm2AnimalGeometries() {
 // Each GLB exports named Body, Head (neck-pivot local), and Leg (hip-pivot local) nodes in real metres.
 // Sub-materials are baked into sRGB vertex colours so farm2view.js keeps its single-draw-call InstancedMeshes
 // and home-world fur material (THREE.ColorManagement.enabled === false, js/lighting.js).
-const FARM2_ANIMAL_GLBS = { dairy: 'dairy-cow.glb', beef: 'beef-cow.glb', hen: 'hen.glb' };
+// (the cattle have bodies of their own, js/cattle.js; the shapes above stand in for them until those files are there)
+const FARM2_ANIMAL_GLBS = { hen: 'hen.glb' };
 let farm2AnimalGlbsStarted = false;
 function farm2LinToSrgb(c) {
       return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(Math.max(0, c), 1 / 2.4) - 0.055;
@@ -716,7 +717,7 @@ let farm2HayGeos = null;
 function farm2HayGeometries() {
       if (farm2HayGeos) return farm2HayGeos;
       const U = FARM_U;
-      const round = farmJoinGeos([farm2CylG(0.6 * U, 0.6 * U, 1.5 * U, 16, 0xc8b06a, 0, 0.6 * U, 0, Math.PI / 2), farm2CylG(0.61 * U, 0.61 * U, 1.3 * U, 16, 0xe6e2d6, 0, 0.6 * U, 0, Math.PI / 2)]);
+      const round = farmJoinGeos([farm2CylG(0.75 * U, 0.75 * U, 1.2 * U, 18, 0xc8b06a, 0, 0.75 * U, 0, Math.PI / 2), farm2CylG(0.76 * U, 0.76 * U, 1.06 * U, 18, 0xe6e2d6, 0, 0.75 * U, 0, Math.PI / 2)]);
       const square = farmJoinGeos([farm2BoxG(0.9 * U, 0.36 * U, 0.46 * U, 0xc9b26a, 0, 0.18 * U, 0), farm2BoxG(0.02 * U, 0.37 * U, 0.47 * U, 0xd8c08a, 0.2 * U, 0.18 * U, 0), farm2BoxG(0.02 * U, 0.37 * U, 0.47 * U, 0xd8c08a, -0.2 * U, 0.18 * U, 0)]);
       // a swath/windrow segment: a low rounded mound 4 units long (scaled per stage)
       const mound = new THREE.CylinderGeometry(1, 1, 4, 8, 1, false, 0, Math.PI); mound.rotateZ(Math.PI / 2); mound.rotateX(-Math.PI / 2);

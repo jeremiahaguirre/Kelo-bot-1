@@ -56,22 +56,6 @@ const EXPECTED_ANIMALS = [
     maxKb: 120
   },
   {
-    file: 'dairy-cow.glb',
-    parts: ['Body', 'Head', 'Leg'],
-    // Jersey dairy cow facing +X: length ~2.1-2.7 m, height ~1.20-1.50 m, width ~0.48-0.75 m
-    sizeRange: [[2.0, 2.75], [1.18, 1.52], [0.45, 0.80]],
-    minYRange: [-0.04, 0.03],
-    maxKb: 120
-  },
-  {
-    file: 'beef-cow.glb',
-    parts: ['Body', 'Head', 'Leg'],
-    // Black Angus beef cow facing +X: length ~2.2-2.8 m, height ~1.25-1.55 m, width ~0.60-0.90 m
-    sizeRange: [[2.1, 2.85], [1.22, 1.58], [0.58, 0.92]],
-    minYRange: [-0.04, 0.03],
-    maxKb: 120
-  },
-  {
     file: 'hen.glb',
     parts: ['Body', 'Head', 'Leg'],
     // ISA Brown laying hen facing +X: length ~0.38-0.56 m, height ~0.36-0.54 m, width ~0.18-0.34 m
@@ -160,10 +144,9 @@ describe('Blender animal JS wiring: safe disposal and zero missing references', 
     assert.match(src, /matchRendererEncoding/);
   });
 
-  it('js/farm2models.js loads dairy-cow.glb, beef-cow.glb, hen.glb and re-solves grazing poses', () => {
+  it('js/farm2models.js loads hen.glb and re-solves the poses; the cattle come from js/cattle.js', () => {
     const src = fs.readFileSync(path.join(ROOT, 'js', 'farm2models.js'), 'utf8');
-    assert.match(src, /dairy-cow\.glb/);
-    assert.match(src, /beef-cow\.glb/);
+    assert.doesNotMatch(src, /(dairy|beef)-cow\.glb/);
     assert.match(src, /hen\.glb/);
     assert.match(src, /farm2LinToSrgb/);
     assert.match(src, /farm2SolvePoses\(\)/);
@@ -176,34 +159,5 @@ describe('Blender animal JS wiring: safe disposal and zero missing references', 
     }
     assert.match(src, /!o\.userData\.sharedGeometry/);
     assert.match(src, /matchRendererEncoding/);
-  });
-
-  it('dairy-cow.glb and beef-cow.glb Head meshes reach the grass (y <= 0.03 m) at a natural grazing angle', () => {
-    for (const [file, neckY] of [['dairy-cow.glb', 0.98], ['beef-cow.glb', 0.98]]) {
-      const { buf, json } = parseGlb(path.join(MODEL_DIR, file));
-      const jsonLen = buf.readUInt32LE(12);
-      const binOff = 20 + jsonLen + 8;
-      const node = json.nodes.find(n => n.name === 'Head');
-      const mesh = json.meshes[node.mesh];
-      const pts = [];
-      for (const prim of mesh.primitives) {
-        const acc = json.accessors[prim.attributes.POSITION];
-        const bv = json.bufferViews[acc.bufferView];
-        const start = binOff + (bv.byteOffset || 0) + (acc.byteOffset || 0);
-        const stride = bv.byteStride || 12;
-        for (let i = 0; i < acc.count; i++) pts.push([buf.readFloatLE(start + i * stride), buf.readFloatLE(start + i * stride + 4)]);
-      }
-      const lowAt = phi => {
-        const c = Math.cos(-phi), s = Math.sin(-phi);
-        let low = Infinity;
-        for (const [x, y] of pts) { const Y = neckY + x * s + y * c; if (Y < low) low = Y; }
-        return low;
-      };
-      let lo = 0, hi = 1.6;
-      for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (lowAt(m) > 0.03) lo = m; else hi = m; }
-      const phi = (lo + hi) / 2;
-      assert.ok(phi > 0.4 && phi < 1.4, `${file} graze angle ${phi.toFixed(3)} rad outside natural [0.4, 1.4] rad`);
-      assert.ok(lowAt(phi) <= 0.035, `${file} muzzle lowestY ${lowAt(phi).toFixed(3)} m fails to reach grass`);
-    }
   });
 });

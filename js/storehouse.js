@@ -1176,10 +1176,12 @@ async function putAwayItems() {
           if (more && await jobToolPickTwo(lying, jobLaidFind(more.name))) { items = []; pair = jobPair(laid.name, more.name); returns = [laid, more]; }
           else if (jobToolInHand() && returns.some(c => jobSameName(c.name, jobToolInHand()))) { items = []; returns = [returns.find(c => jobSameName(c.name, jobToolInHand()))]; }
           else if (await jobToolPick(lying)) { items = []; returns = [laid]; }
-          else if (lying.obj.parent && (lying.missed = (lying.missed || 0) + 1) < 4) {
-            // (could not get to it now: it stays lying there and he tries again later, it never comes into his hands from afar)
+          else if (lying.obj.parent) {
+            // (could not get to it now: it stays lying there and he tries again, later each time, half an hour at most. It never comes into his
+            // hands from afar: at the fourth try it did, and the first one still lay there, BUG-530)
+            lying.missed = (lying.missed || 0) + 1;
             returns = returns.filter(c => !jobLaidFind(c.name));
-            if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: 60000 }); return false; }
+            if (!items.length && !returns.length) { doWhenFree(putAwayItems, { key: 'putaway', delayMs: Math.min(1800000, 60000 * 2 ** (lying.missed - 1)) }); return false; }
           }
           if (jobLaid.length) doWhenFree(putAwayItems, { key: 'putaway', delayMs: 3000 });
         }

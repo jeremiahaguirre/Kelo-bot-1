@@ -1,0 +1,13 @@
+<!DOCTYPE html><canvas id=c></canvas><script src="/js/vendor/three/three-global.js"></script><script>
+var FARM_U=1.6,state={botPos:{x:99,z:99}},graphicsLevel='high',farm2Group=new THREE.Group(),getAnalyticalGroundHeight=()=>0;THREE.ColorManagement.enabled=false;
+var renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.8;renderer.shadowMap.type=THREE.PCFSoftShadowMap;var scene=new THREE.Scene();scene.background=new THREE.Color(0xa9bccb);var camera=new THREE.PerspectiveCamera(30,1.6,.1,200);
+var sun=new THREE.DirectionalLight(0xfff2e0,2.6);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-6,right:6,top:6,bottom:-6});scene.add(sun,new THREE.HemisphereLight(0xcfe0ff,0x8a7a5a,.9),farm2Group);
+var gr=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0x93a070}));gr.receiveShadow=true;scene.add(gr);
+</script><script src="/js/cattle.js"></script><script>
+var T={m:new THREE.Matrix4(),r:new THREE.Matrix4(),q:new THREE.Quaternion(),s:new THREE.Vector3(),p:new THREE.Vector3(),up:new THREE.Vector3(0,1,0)};
+async function boot(){cattleBegin();while(!cattle.ready)await new Promise(r=>setTimeout(r,30));}
+// shot: {s:{sprite},t:seconds run,walk:m/s,cam:[..],look:[..],fov,bot}
+function shot(o){const cs=o.list||[o.s];const L=cs.map((x,i)=>Object.assign({id:'a'+(i+3),kind:'dairy',x:0,y:0,z:0,h:0,sc:1,lie:0,g:0,mode:'stand',area:'pen',ref:{}},x));state.botPos=o.bot?{x:o.bot[0]*1.6,z:o.bot[1]*1.6}:{x:99,z:99};camera.position.set(...o.cam.map(v=>v*1.6));camera.lookAt(...o.look.map(v=>v*1.6));camera.fov=o.fov||30;camera.updateProjectionMatrix();
+const n=Math.round((o.t||3)*30);for(const s of L)s.x=s.x*1.6-(o.walk||0)*1.6*(o.t||3)*(o.walk?1:0);for(let i=0;i<n;i++){for(const s of L)s.x+=(o.walk||0)*1.6/30;cattleBegin();const b={dairy:new THREE.Box3(),beef:new THREE.Box3()};for(const s of L){cattlePut(s,1/30,true,T);b[s.kind].expandByPoint(new THREE.Vector3(s.x,1,s.z));}cattleEnd(b);}
+renderer.render(scene,camera);return renderer.domElement.toDataURL('image/jpeg',.9)}
+</script>

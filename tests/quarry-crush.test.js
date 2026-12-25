@@ -28,9 +28,10 @@ function load() {
     globalThis.quarryState = () => Q;
     globalThis.quarryReach = () => 10;
     // (his excavator and dump truck: a shift needs both)
-    const digger = { id: 'digger', name: 'An excavator' }, truck = { id: 'truck', name: 'A dump truck', load: 0 };
+    const digger = { id: 'digger', name: 'An excavator', x: 0, z: 0 }, truck = { id: 'truck', name: 'A dump truck', load: 0, x: 7, z: 0, rotY: -Math.PI / 2 };
+    globalThis.vehicleMeshes = { truck: {} }; globalThis.drives = [];
     globalThis.quarryMachine = re => (re === QUARRY_EXCAVATOR_RE ? digger : truck);
-    globalThis.driveVehicle = async () => true; globalThis.truckTip = async () => {}; globalThis.renderVehicles3D = () => {};
+    globalThis.driveVehicle = async (v, to, say, opts) => { drives.push({ id: v.id, x: Math.round(to.x), z: Math.round(to.z), ...(opts || {}) }); return true; }; globalThis.truckTip = async () => {}; globalThis.renderVehicles3D = () => {};
     globalThis.work = [];
     globalThis.quarryWorkAt = async (spot, ms, pose, mood) => { work.push({ ms, mood }); return true; };
     globalThis.blastRock = async () => ({ ok: true });
@@ -68,6 +69,9 @@ describe('quarry: the crusher is a plant that runs unattended', () => {
       return out;
     })()`);
     assert.equal(r.first, 'crushing');
+    // (loaded beside the excavator it rolls straight ahead first, and stays in the seat on to the crusher)
+    const d = JSON.parse(runInCtx(ctx, 'JSON.stringify(drives.slice(-2))'));
+    assert.deepEqual([d[0].id, d[0].x, d[0].z, d[0].stayIn, d[1].id, d[1].seated], ['truck', 7, 10, true, 'truck', true]);
     // 20 game minutes: 1/72 of a 12 h real world day = 600 s real
     assert.ok(r.until >= 599000 && r.until <= 600500, `crusher runs ${r.until} ms`);
     assert.equal(r.running, true);

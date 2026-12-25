@@ -1,0 +1,3 @@
+// on the build before: a farm with everything done but the shed ("shed": its stage and share), saved; the save as json (one line, for SAVE=)
+H.hold(); H.farm(); const F = farmState(); Object.assign(F.buildings.shed, arg.shed); if (arg.shed.stage !== 'done') Object.assign(F.buildings.workshop, { stage: 'staked', prog: 0 }); farmRenderBuildings(); await H.go(4000); state.wallet = state.wallet; savePersistentBrainStateNow(); await H.go(1000);
+const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return 'SAVE' + JSON.stringify(o);

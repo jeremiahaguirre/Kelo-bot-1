@@ -618,6 +618,7 @@ if (typeof garageHallVisit === 'function') {
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
 const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
+const MAINT_LIFT_ASKEW = [0.1, -0.1, 0.18, -0.18];   // radians: how far off its line the tow truck may stand where there is no room straight behind it (maintTowEnds)
 const MAINT_REACH = 1.5, MAINT_REACH_TURN = 0.2;   // how close (units) and how straight (radians) the tow machine must stop to hook up
 const MAINT_TOW_ARRIVE = 4;   // units: the tow machine got to the shop spot
 // (or as near as a drive there counts as arrived: a spot by a building is reached at its edge, js/scene.js
@@ -791,12 +792,20 @@ async function maintTowEnds(v, tow, to, lift) {
         const E = { rear, spot, faceA, score: to && ((to.x - v.x) * fx + (to.z - v.z) * fz) * sgn < 0 ? 1 : 0, opts: { rotY: faceA } };
         out.push(E);
         if (!planned || !to) continue;
-        const h = faceA + Math.PI / 2, me = Object.assign({}, drvSize(tow, vehicleMeshes[tow.id]), { v: tow });
+        const h0 = faceA + Math.PI / 2, me = Object.assign({}, drvSize(tow, vehicleMeshes[tow.id]), { v: tow }), near = drvOtherVehicles(me);
+        // (no room for it straight in line: a little askew then, about the end it takes hold of. In the mouth of the lane between the Workshops the pickup
+        // was never towed in: straight behind it the tow truck's side stood in what is beside the road)
+        let h = h0;
+        if (lift && rigFit(me, null, rigGround(me, spot, spot), near)({ x: spot.x, z: spot.z, h })) for (const d of MAINT_LIFT_ASKEW) {
+          const o = tb.len / 2 - tb.cx, at = { x: spot.x + (Math.sin(h0 + d) - Math.sin(h0)) * o, z: spot.z + (Math.cos(h0 + d) - Math.cos(h0)) * o };
+          if (rigFit(me, null, rigGround(me, at, at), near)({ x: at.x, z: at.z, h: h0 + d })) continue;
+          h = h0 + d; Object.assign(spot, at); E.faceA = faceA + d; E.askew = d; break;
+        }
         E.opts = { rig: { goals: [16, 12, 8, 5, 3].map((back, i) => ({ x: spot.x, z: spot.z, h, back, cost: i * 6 })) } };
-        const fit = rigFit(me, null, rigGround(me, spot, spot), drvOtherVehicles(me));
+        const fit = rigFit(me, null, rigGround(me, spot, spot), near);
         E.score = fit({ x: spot.x, z: spot.z, h }) ? 5000 : 0;
         // (he gets in there: never a spot with its cab door over the water)
-        const door = typeof boardingSpot === 'function' ? boardingSpot(Object.assign({}, tow, { x: spot.x, z: spot.z, rotY: faceA })) : spot;
+        const door = typeof boardingSpot === 'function' ? boardingSpot(Object.assign({}, tow, { x: spot.x, z: spot.z, rotY: E.faceA })) : spot;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(door.x, door.z) < WATER_LEVEL + 0.02) E.score += 5000;
         const was = maintTow, T = { tow, v, trail: [], following: true, lift, rear, hitchOff: tb.cx - tb.len / 2 };
         const way = rigRouteAs(tow, { x: spot.x, z: spot.z, h }, to, () => { maintTow = T; }, () => { maintTow = was; });
@@ -807,10 +816,14 @@ async function maintTowEnds(v, tow, to, lift) {
         E.score += Math.round(L);
         if (turnTo > 0.35) {
           // (what hangs on the hook is not in its own way)
-          const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
-          E.score += on ? Math.round(on.length * 0.3) : 1000;
+          const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h0 }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
+          // (no curve on to the way: the whole of it, truck and load together, as he will drive it. With LA a pickup before the hall north of the
+          // Workshop was lifted by the end from which there is none, though by the other there is, BUG-522)
+          const rig = on ? null : maintTowRig(T, to), whole = rig && (await maintTowWhole(T, to, rig.rig.goals, rig.rig.load, { x: spot.x, z: spot.z, h, l: h0 }, way));
+          E.score += on ? Math.round(on.length * 0.3) : whole === 'goes' ? 1000 : whole ? Math.round(whole.length * 0.3) : 2000;
         }
       }
+      maintNote('tow-ends', { ends: out.map(E => [E.rear ? 'rear' : 'front', +E.spot.x.toFixed(1), +E.spot.z.toFixed(1), E.score].join(' ')) });
       return out.sort((p, q) => p.score - q.score);
     }
 // What hangs behind the tow machine, for js/rigplan.js: how far behind its middle it is held, its length and half its width
@@ -853,8 +866,8 @@ async function maintTowClear(T, to, load, from, me) {
     }
 // All of the way to the shop, truck and load together (js/lowloader.js articWayJob), where the roads as they are driven would not take both: with LA
 // the lane out of the yard ends at a wall 12 u from the bridge's, and the wrecker ran its nose into that (BUG-480). null: they do, or there is none
-const MAINT_TOW_LOOKS = 20000;
-async function maintTowWhole(T, to, goals, load, from) {
+const MAINT_TOW_LOOKS = 20000, MAINT_TOW_ASKED = { looks: 1500, goals: 2 };   // (ASKED: before he sets out. All of it took him 156 s, and from an end with a way one is found in about a hundred looks)
+async function maintTowWhole(T, to, goals, load, from, asked = null) {   // (asked: the route from there, when he only asks. 'goes': the roads as they are driven will do)
       const m = vehicleMeshes[T.tow.id];
       if (!m || typeof articWayJob !== 'function' || typeof drvCell !== 'function') return null;
       const me = drvSize(T.tow, m), tb = parkBody(T.tow, m), round = Math.max(me.half, load.half) + 0.15, x0 = tb.cx - tb.len / 2 + round, x1 = tb.cx + tb.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), A = { turnR: me.turnR };
@@ -862,16 +875,19 @@ async function maintTowWhole(T, to, goals, load, from) {
       for (let a = round; ; a += round) { back.push(Math.min(a, load.len - round)); if (a >= load.len - round) break; }
       const B = { kp, Lt: load.len, back, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), swing: load.swing,
         bx: from.x + Math.sin(from.h) * kp - Math.sin(l) * load.len, bz: from.z + Math.cos(from.h) * kp - Math.cos(l) * load.len };
-      const route = rigRouteFrom(to);
+      const route = asked || rigRouteFrom(to);
       if (!route) return null;
       // (truck and load as they are, corners and all: rounds along the middle cut a nose's corners off)
       const own = Object.assign({}, me, { v: T.tow }), fit = rigFit(own, load, rigGround(own, start, goals[0], [...route, ...goals]), drvOtherVehicles(own).filter(o => o.v.id !== T.v.id), 0.1);
       B.fits = (x, z, h, s) => fit({ x, z, h, l: Math.atan2(x + Math.sin(h) * kp - s.bx, z + Math.cos(h) * kp - s.bz) }) === 0;
       const room = articRoom(Object.assign({}, T.tow, { load: T.v.id }), start, route, round);
-      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return null;
+      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return asked ? 'goes' : null;
+      let tries = asked ? MAINT_TOW_ASKED.goals : Infinity;
       for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
+        if (tries <= 0) break;
         if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
-        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));
+        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, asked ? MAINT_TOW_ASKED.looks : MAINT_TOW_LOOKS));
+        tries--;
         maintNote('tow-whole', { at: [start.x, start.z, start.h, l].map(q => +q.toFixed(2)), to: [g.x, g.z].map(q => +q.toFixed(1)), n: way.length });
         if (way.length) return [{ ...start }, ...way.dense].map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }));
       }
@@ -1094,8 +1110,8 @@ async function maintLiftLeave(P) {
 // truck all the way to the tyres he has to kneel at)
 // A truck while he hooks it up: round its lifted axle only as wide as lets him kneel before the tyres, as wide as it is behind that (all of its width
 // kept him 0.6 u from the first tyre, and no long truck was ever towed in, live too, BUG-522; narrow all along, he ran into its tail on the way to the
-// second). Not a grader, whose blade stands out over its wheels, nor a combine
-const MAINT_LIFT_TRUCK = new Set(['truck', 'mixer', 'graintruck']);
+// second). The grader's blade and the combine's header are as wide as the box behind the wheels has them
+const MAINT_LIFT_TRUCK = new Set(['truck', 'mixer', 'graintruck', 'grader', 'combine']);
 function maintLiftTruckBoxes(v, tow, rear) {
       const m = vehicleMeshes[v.id], b = parkBody(v, m), a = v.rotY || 0, P = [0, 1].map(i => maintLiftPlace(tow, v, rear, 'wheel', i)).filter(Boolean).map(p => m.worldToLocal(new THREE.Vector3(p.x, 0, p.z)));
       const box = (x0, x1, half) => obstacleBox(v.x + Math.cos(a) * (x0 + x1) / 2, v.z - Math.sin(a) * (x0 + x1) / 2, (x1 - x0) / 2, half, { rot: a, towWork: true });

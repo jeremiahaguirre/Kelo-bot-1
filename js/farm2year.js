@@ -120,6 +120,8 @@ function farm2Chores() {
       // milk and eggs
       if (X.tankL >= 120 || (X.tankL > 20 && (X.tankDays || 0) >= 2)) add((X.tankDays || 0) >= 2 || X.tankL > 800 ? 78 : 45, 'milk', 'Pasteurize and bottle the milk', farm2BottleMilk);
       if (X.flock.nestEggs >= 36 || (X.flock.nestEggs >= 12 && day - (X.lastEggs || 0) >= 2)) add(day - (X.lastEggs || day) >= 2 || X.flock.nestEggs >= 120 ? 58 : 40, 'eggs', 'Collect, wash and pack the eggs', farm2CollectEggs);
+      if (typeof farmCoopOpen === 'function' && farmCoopOpen() && X.flock.n > 0 && farmCoopDirt() >= 1) add(37, 'coop:muck', 'Clean the hen house', farmCoopClean);
+      if (typeof farmCoopOpen === 'function' && farmCoopOpen() && X.flock.n > 0 && farmCoopTendDue()) add(33, 'coop:tend', 'Give the hens fresh water and straw', farmCoopTend);
       // herd out on grass in the season, back to the pen for winter
       if (cattle.length && X.pasture.fenced >= 1) {
         // (with a margin each way, so they are not walked back and forth: out once the grass has come back,
@@ -130,6 +132,8 @@ function farm2Chores() {
         if (want !== Boolean(X.herdOut)) add(52, 'moveherd', want ? 'Turn the herd out on the pasture' : 'Bring the herd in off the pasture', () => farm2MoveHerd(want));
       }
       if (cattle.length && day - (X.lastCheck || 0) >= 3) add(30 + (day - (X.lastCheck || 0)), 'healthcheck', 'Walk through the herd: condition, feet, eyes', farm2HealthCheck);
+      // fresh straw in the stalls, about once a week in the season they lie there
+      if (farm2Done('stalls') && cattle.length && farmStock('bedding') >= 3 * 0.15 && (!X.herdOut || !farm2GrazingSeason(d)) && day - (X.lastBedding || 0) >= 7 && typeof farmBarnOpen === 'function' && farmBarnOpen()) add(27, 'bedstalls', 'Fork fresh straw into the stalls', farm2BedStalls);
       // the hay chain
       farm2ClaimHayField();
       const H = farm2HayField();
@@ -143,7 +147,7 @@ function farm2Chores() {
         if (S && (S.stage === 'swath' || S.stage === 'tedded') && S.m <= 42 && workable('rake')) add(62, 'rake', 'Rake the hay into windrows', () => farm2Pass(H, 'rake'));
         if (S && S.stage === 'windrow' && S.m <= FARM_CROPS.hay.baleMoisture + 2 && workable('bale')) add(76, 'bale', 'Bale the hay', () => farm2Bale(H));
       }
-      if (X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0) add(54, 'haulhay', 'Haul the bales to the hay shed', farm2HaulBales);
+      if (X.fieldBales && (X.fieldBales.round + X.fieldBales.square) > 0) add(54, 'haulhay', typeof farmBarnOpen === 'function' && farmBarnOpen() ? (!X.fieldBales.round ? 'Haul the small squares to the barn loft' : X.fieldBales.square ? 'Haul the bales to the hay shed and the barn loft' : 'Haul the bales to the hay shed') : 'Haul the bales to the hay shed', farm2HaulBales);
       // the plots
       farm2Veg().forEach(p => {
         if (p.toPack) { add(81, 'pack:' + p.id, 'Pack the harvested vegetables', () => farm2PackPlot(p)); return; }
@@ -172,7 +176,7 @@ function farm2Chores() {
       // selling and the books
       const stock = Object.keys(X.store).filter(k => FARM_RETAIL[k] && farm2StoreUnits(k) >= (k === 'beef' ? 1 : 4));
       if (stock.length && day - (X.lastSell || 0) >= 3) add(34 + stock.length, 'sell', 'Stock the stand and list produce on the website', farm2Sell);
-      if (cattle.length && ((doy >= 235 && X.budgetYear !== yr) || (B.hayShortKg > 0 && day - (X.budgetDay || 0) >= 30))) add(57, 'budget', 'Work out the winter feed budget', farm2FeedReview);
+      if (cattle.length && ((doy >= 235 && X.budgetYear !== yr) || (B.hayShortKg > 0 && day - (X.budgetDay || 0) >= 30))) add(57, 'budget', 'Work out the winter feed budget', async () => { const r = await farm2FeedReview(); if (r === true && typeof farmHouseDesk === 'function' && farmLifeHere()) await farmHouseDesk('The winter feed budget: what the herd needs, what I have, what I still have to buy.'); return r; });
       if (doy >= 60 && doy <= 120 && X.seedYear !== yr && X.plots.length) add(53, 'seedorder', 'Order seed and supplies for the year', farm2YearOrder);
       // calves and steers: dairy bull calves go to a neighbour at a week; beef steers at about 18 months
       const bull = X.herd.find(a => a.calf && a.kind === 'dairy' && a.sex === 'm' && d - a.born >= 7);
@@ -182,6 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add); if (typeof farmPackChores === 'function') farmPackChores(add); if (typeof farmHayChores === 'function') farmHayChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -223,7 +228,8 @@ async function farm2RunYear(t) {
     }
 async function farm2DoChore(t, chore) {
       const X = farm2State();
-      const r = await farm2Locked(async () => chore.run());
+      const r = await farm2Locked(async () => { if (typeof farmHouseChoreStart === 'function') await farmHouseChoreStart(chore.key); return chore.run(); });
+      if (r === true && typeof farmHouseChoreDone === 'function') farmHouseChoreDone(chore.key);
       if (r === false) return false;
       X.lastChore = { key: chore.key, label: chore.label, day: Math.floor(farmDayNow()), ok: r === true };
       if (r === true) { t.data.chores = (t.data.chores || 0) + 1; return true; }
@@ -259,6 +265,8 @@ async function farm2Learn(v) {
 
 // --- Feeding: his own hay and grain, mixed -------------------------------------------------------------------------
 function farm2Spot(key, dx = 0, dz = 0) { const r = farmBuildingRect(key); return { x: r.x + dx * FARM_U, z: r.z + r.hd + 2.5 * FARM_U + dz * FARM_U }; }
+// Where he takes the hens' feed: on the open floor of the machine shed (by its front wall, where the workshop's door was, the bag went 22 cm into the wall)
+function farmFeedSpot() { return typeof farmShedOpen === 'function' && farmShedOpen() ? farmShedSpot(2.1, 1.5, 0, -1) : farm2Spot('workshop', 0, -3); }
 // With the mixer from the hay to the mill. The row of tools stands across the way south, and there is no room to turn between it and the hay shed (he
 // stood there backing to and fro till the time was up, 2026-12-23): on round the shed's back, out to the field road, and to the front of the machine shed
 function farm2MillWay() { const H = farmBuildingRect('hayshed'), W = farmBuildingRect('workshop'); return [{ x: H.x - H.hw - 6, z: H.z }, { x: H.x, z: H.z - H.hd - 5 }, { x: W.x, z: W.z + 30 }]; }
@@ -268,6 +276,8 @@ function farm2PenSpot() { const p = farmWorld(FARM2_LAYOUT.pen.x1 + 2.5, 44); re
 // (FARM2_SPOKES.pasture). He stood in the gateways, and the cows walked through him
 const FARM2_HERD_SIDE = { pen: [74, 40.6], pasture: [42.5, 110] };
 function farm2HerdSpot(k) { const p = farmWorld(...FARM2_HERD_SIDE[k]); return { x: p.x, z: p.z }; }
+// Is the herd in the big barn now, so that his work with it is in there (js/farmbarnwork.js)
+function farm2InBarn() { return typeof farmBarnReady === 'function' && farmBarnHerdIn().length > 0; }
 async function farm2FeedCattle() {
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
@@ -279,9 +289,9 @@ async function farm2FeedCattle() {
       const tractor = farmMachineOf('tractor');
       const useMixer = tractor && farmState().owned.mixer && (!farmVehicleBlock(tractor));
       // what goes in: as much of the recipe as there is; short on one part, more of the other
-      const hayUse = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
-      const cornUse = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), wheatUse = Math.min(wheat, wheatKg);
-      const mineralUse = Math.min(farmStock('mineral'), want * FARM_FEED.tmr.mineral);
+      let hayUse = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
+      let cornUse = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), wheatUse = Math.min(wheat, wheatKg);
+      let mineralUse = Math.min(farmStock('mineral'), want * FARM_FEED.tmr.mineral);
       let mixer = useMixer;
       // no diesel (or he can't drive it yet): the cattle are fed by hand rather than not at all
       if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
@@ -300,15 +310,19 @@ async function farm2FeedCattle() {
         farmSay('Feeding the cows', '🐄', `${Math.round(hayUse + cornUse + wheatUse)} kg of ration down the feed alley; the cows come up to the headlocks.`);
         farmImplState.working = 'mixer'; await farmPause(jobMinutesMs(1 + (hayUse + cornUse + wheatUse) / 300)); farmImplState.working = null;
         await farmUnhitch(); await farmPark(tractor);
+        // (the herd in the barn: what lies in the alley there goes back to the headlocks by hand)
+        if (farm2InBarn() && (await farmBarnReady())) await farmBarnPushUp();
       } else {
         farmSay('Getting feed for the cows', '🐄');
+        // (the herd in the barn: small squares down from its loft; hay only, the grain waits for the mixer)
+        let fork = false; const fed = X.hay.square >= 1 && farm2InBarn() && (await farmBarnReady()) ? await farmBarnFeed(hayUse) : 0;
+        if (fed) { hayUse = fed; cornUse = wheatUse = mineralUse = 0; } else {
         if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
-        await farmPause(jobMinutesMs(2 + hayUse / 40));
+        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible); if (!fork) await farmPause(jobMinutesMs(2 + hayUse / 40)); else if (!(await farmHayFork(jobMinutesMs(2 + hayUse / 40)))) return farmRouteWait('reaching the hay');
         const there = farmSay('Taking hay to the cows', '🌾');
-        if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen');
-        there();
-        await farmPause(jobMinutesMs(2));
+        try { if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2)); } finally { if (fork) farmHayForkEnd(); }
+        }
       }
       // take it from the stack and the bins
       const H = X.hay, fromLoose = Math.min(H.loose || 0, hayUse);
@@ -331,7 +345,7 @@ async function farm2FeedCattle() {
 // The hopper hangs between the door and the window; the tray lies along the foot of the nest-box bank on the west wall (js/farm2models.js)
 const FARM2_HOPPER = { h: 0.12, stand: 0.8 }, FARM2_EGG_TRAY = { h: 0.66, out: 0.6, stand: 0.4, cells: 20 };   // (metres: their foot over the coop's ground, how far he stands off)
 function farm2CoopAt(x, z) { const r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z); return { x: r.x + x, z: r.z + z, y, r }; }
-function farm2HopperSpot() { const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
+function farm2HopperSpot() { if (typeof farmCoopOpen === 'function' && farmCoopOpen()) return farmCoopSpot(FARM_COOP.feeder.stand, FARM_COOP.feeder.z, 1, 0); const r = farmBuildingRect('coop'); return { x: r.x, z: r.z + r.hd + FARM2_HOPPER.stand * FARM_U, face: Math.PI }; }
 function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
 const farm2CoopGear = { tray: null };
 // Both, at the finished coop (js/farm2view.js, with its run)
@@ -367,15 +381,19 @@ function farm2InHands(name, from = null) {
     }
 // To the spot, and turned to what he works at
 async function farm2StandAt(q) {
-      if (!(await farmGo(q, 240000)) || (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.15 && !(await keloGoTo(q)))) return false;
+      if (!(await farmGo(q, 240000))) return false;
+      // (farmGo ends short of it, he is still walking: he walks on. Set there in one step from 90 cm off, js/solid.js held him back every other time and his work began out of his reach)
+      const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z);
+      if (off() > 0.2) { state.targetPos = { x: q.x, z: q.z }; if (!(await farmUntil(() => off() <= 0.2, 3000)) && !(await keloGoTo(q))) return false; }
       state.botRotY = q.face;
       for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
       return true;
     }
 // The sack goes up in both hands, over the hopper's lip, and is tipped further and further as it empties; then down again
 async function farm2PourFeed(sack, ms) {
-      const ground = farm2CoopAt(0, 0).y, floor = ground + (FARM2_HOPPER.h + 0.5) * FARM_U, at = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), clock = keloClock(), T = sack.tilt; let on = true;
+      const ground = farm2CoopAt(0, 0).y + (typeof farmCoopOpen === 'function' && farmCoopOpen() ? 0.12 * FARM_U : 0), floor = ground + (FARM2_HOPPER.h + 0.5) * FARM_U, at = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), clock = keloClock(), T = sack.tilt; let on = true;
       const src = () => { if (!on || !sack.obj.parent || T.rotation.x < 1.2) return null; T.updateWorldMatrix(true, false); at.set(0, 0.62 * FARM_U, 0).applyMatrix4(T.matrixWorld); return { pos: at, dir: new THREE.Vector3(0, -1, 0), speed: 0.6, spread: 0.12, rate: 90, floorY: floor, splash: false }; };
+      const inn = typeof farmCoopOpen === 'function' && farmCoopOpen(), lip = inn ? farmBuildingMeshes.coop.position.y + FARM_COOP.floor + 0.82 * FARM_U : 0;
       // (a hand at either side of it, a third up)
       const reach = () => { T.updateWorldMatrix(true, false); return { l: L.set(-0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld), r: R.set(0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld) }; };
       if (typeof pcGrain !== 'undefined' && pcGrain) pcGrain.source = src;
@@ -384,7 +402,8 @@ async function farm2PourFeed(sack, ms) {
       try {
         while (clock() < ms && !state.riding) {
           const t = clock(), k = t / ms, a = e(t / up) * e((ms - t) / up); sack.obj.getWorldPosition(w);
-          T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k);
+          if (inn) { const q = 1.95 + 0.35 * k; T.rotation.x = a * q; T.position.y = a * (lip - 0.62 * Math.cos(q) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; }   // (in the coop: its mouth down into the tube, short of the chain it hangs on)
+          else { T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k); }
           await keloNextFrame();
         }
       } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
@@ -421,7 +440,7 @@ async function farm2FeedHens() {
         if (farmStock('layerfeed') < kg) farm2SupplyOrder(['layerfeed'], 'The bins are empty and the hens need feed');
         if (farmStock('layerfeed') < 1) return { type: 'supply', label: 'layer ration for the hens' };
         farmSay('Going to feed the hens', '🐔');
-        if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('fetching the feed');
+        if (!(await farmGo(farmFeedSpot(), 240000))) return farmRouteWait('fetching the feed');
         const sack = farm2InHands('A bag of layer ration');
         if (!(await farm2StandAt(farm2HopperSpot()))) { setCarriedObject(null); return farmRouteWait('reaching the coop'); }
         const got = Math.min(kg, farmStock('layerfeed'));
@@ -433,9 +452,9 @@ async function farm2FeedHens() {
       }
       const mill = farmState().owned.rollermill;
       farmSay('Getting feed for the hens', '🐔');
-      if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
+      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farmFeedSpot(), 240000))) return farmRouteWait('reaching the mill');
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
-      await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
+      { const go = () => farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5))); await (mill && typeof farmShedMash === 'function' ? farmShedMash(go) : go()); }
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
       const sack = farm2InHands('A bag of layer ration');
@@ -480,6 +499,12 @@ function farm2AnimalSpot(a) { const R = farm2Rects(); const r = a.inPen || !R.he
 // again, or null
 async function farm2Beside(a) {
       const s0 = farm2Sprite(a.id), back = () => { if (a.outFor) { a.outFor = false; a.inPen = false; farm2Place3D(); } };
+      // (in the barn with him able to go in: she eats at her headlock and stands there for him, a calf or a cow in a pen where she is)
+      if (s0 && s0.area === 'barn' && farm2InBarn() && (await farmBarnReady())) {
+        const done = farmBarnToFeed(s0); await farmUntil(() => !(s0.path.length > s0.pi), 60000);
+        const letGo = await farm2BesideHer(a); if (letGo) return () => { letGo(); done(); };
+        done();
+      }
       if (s0 && !a.inPen && (s0.area === 'barn' || s0.area === 'milk')) {
         a.inPen = a.outFor = true; farm2Place3D();
         farmSay(`Bringing ${a.name || 'her'} out to the pen`, '🐄');
@@ -495,14 +520,16 @@ async function farm2BesideHer(a) {
         if (Math.hypot(at.x - state.botPos.x, at.z - state.botPos.z) > 14 && !(await farmGo(at, 240000, 12))) { if (n > 1) return null; continue; }
         if (!s) return () => {};
         s.held = Date.now() + 90000;
-        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = B.body[1] * FARM_U * s.sc, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
+        const B = FARM2_BREEDS[s.kind] || FARM2_BREEDS.dairy, r = cattleHalf(s) * FARM_U, d = r + (typeof SOLID !== 'undefined' ? SOLID.R : 0.4) + (a.calf ? 0.15 : 0.27), nx = Math.sin(s.h), nz = Math.cos(s.h);
         const sides = [1, -1].map(k => ({ k, x: s.x + nx * d * k, z: s.z + nz * d * k })).sort((p, q) => Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) - Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z));
         for (const q of sides) {
           if (!(await farm2StandAt({ x: q.x, z: q.z, face: Math.atan2(-nx * q.k, -nz * q.k) }))) continue;
           s.held = Date.now() + 30 * 60000;
-          const y = s.y + (s.lie > 0.5 ? 0.6 : B.bodyY + (a.calf ? 0.42 : 0.1)) * FARM_U * s.sc, inn = a.calf ? r * 0.5 : r + 0.16, ux = Math.cos(s.h), uz = -Math.sin(s.h);
-          const hand = k => new THREE.Vector3(s.x + nx * inn * q.k + ux * k, Math.max(y, s.y + 0.5), s.z + nz * inn * q.k + uz * k), l = hand(0.3 * s.sc), rr = hand(-0.3 * s.sc), reach = () => ({ l, r: rr });
-          if (typeof setKeloReach === 'function') setKeloReach(reach);
+          // (on her own skin, wherever that is as she gets up and stands)
+          const y = B.bodyY + (a.calf ? 0.42 : 0.1), ux = Math.cos(s.h), uz = -Math.sin(s.h), l = new THREE.Vector3(), rr = new THREE.Vector3(); let was = '';
+          const hand = (k, o) => { if (!cattleTouch(s, q.k, k / FARM_U, s.lie > 0.5 ? 0.5 : y * s.sc, o)) o.set(s.x + nx * r * q.k + ux * k, s.y + y * s.sc * FARM_U, s.z + nz * r * q.k + uz * k); };
+          const reach = () => { const key = [s.x, s.z, s.y, s.h, s.lie].map(v => v.toFixed(2)).join(); if (key !== was) { was = key; hand(0.3 * s.sc, l); hand(-0.3 * s.sc, rr); } return { l, r: rr }; };
+          if (typeof setKeloReach === 'function') setKeloReach(reach, 30 * 60000, { held: true });
           return () => { s.held = 0; if (typeof clearKeloReach === 'function') clearKeloReach(reach); };
         }
         s.held = 0;   // (she stands against a rail or another one: again, from where she is then)
@@ -511,6 +538,7 @@ async function farm2BesideHer(a) {
     }
 async function farm2Treat(a) {
       const X = farm2State();
+      farmSay(`Going to see to ${a.name}`, '🩺');
       const letGo = await farm2Beside(a);
       if (!letGo) return farmRouteWait('reaching the animal');
       const T = { mastitis: 'Strip the quarter, a CMT paddle: clinical mastitis. Intramammary antibiotic, her milk kept out of the tank for the withdrawal days.',
@@ -540,6 +568,12 @@ async function farm2CheckCalf(b) {
       return true;
     }
 async function farm2CalvingPen(a) {
+      if (typeof farmBarnReady === 'function' && farmBarnOpen() && farmStock('bedding') >= FARM_BALES.strawM3 && (await farmBarnReady()) && (await farmBarnBedPen(a.name))) {
+        a.inPen = true; farm2Place3D();
+        farmSay(`${a.name} is close to calving`, '🐄', 'Springing, restless, her tail raised: into the calving pen on clean straw. I will check her every few hours.');
+        const s = farm2Sprite(a.id), at = farmInAt('barn', -1.2, 3); await farm2StandAt({ ...at, face: farmBarnYaw(0, -1) });
+        await farmUntil(() => !s || !(s.path.length > s.pi), jobMinutesMs(3)); return true;
+      }
       const pen = farm2PenSpot();
       if (!(await farmGo(pen, 240000))) return farmRouteWait('reaching the work site');
       farmSay(`${a.name} is close to calving`, '🐄', 'Springing, restless, her tail raised: into the calving pen with clean bedding. I will check her every few hours.');
@@ -551,24 +585,37 @@ async function farm2CalvingPen(a) {
 async function farm2HealthCheck() {
       const X = farm2State(), C = farm2Cattle();
       const R = farm2Rects(), r = X.herdOut ? R.pasture : R.pen;
-      if (!(await farmGo({ x: (r.x0 + r.x1) / 2, z: r.z1 + 1 }, 240000))) return farmRouteWait('reaching the work site');
       const thin = C.filter(a => a.bcs < 2.6), low = farm2FeedBudget();
-      farmSay('Walking through the herd', '🔎', `${C.length} head. Condition ${Math.round(C.reduce((s, a) => s + a.bcs, 0) / Math.max(1, C.length) * 10) / 10} on average${thin.length ? `, ${thin.map(a => a.name).join(' and ')} on the thin side` : ''}. Feet, eyes, manure all looked at. Bunk: ${low.bunkDays} days; ${X.flock.n} hens laying about ${X.flock.layToday} a day.`);
-      await farmPause(jobMinutesMs(1 + C.length / 2));
+      farmSay('Going to look the herd over', '🔎');
+      const say = () => farmSay('Walking through the herd', '🔎', `${C.length} head. Condition ${Math.round(C.reduce((s, a) => s + a.bcs, 0) / Math.max(1, C.length) * 10) / 10} on average${thin.length ? `, ${thin.map(a => a.name).join(' and ')} on the thin side` : ''}. Feet, eyes, manure all looked at. Bunk: ${low.bunkDays} days; ${X.flock.n} hens laying about ${X.flock.layToday} a day.`);
+      const ms = jobMinutesMs(1 + C.length / 2);
+      if (!(farm2InBarn() && (await farmBarnReady()) && (await farmBarnLook(say, ms)))) {
+        if (!(await farmGo({ x: (r.x0 + r.x1) / 2, z: r.z1 + 1 }, 240000))) return farmRouteWait('reaching the work site');
+        say(); await farmPause(ms);
+      }
       X.lastCheck = Math.floor(farmDayNow());
       return true;
+    }
+async function farm2BedStalls() {
+      const X = farm2State(); if (!(await farmBarnReady())) return farmRouteWait('reaching the barn');
+      const n = await farmBarnBedStalls(); if (!n) return farmRouteWait('bedding the stalls');
+      X.lastBedding = Math.floor(farmDayNow()); farmLog(`Fresh straw in ${n} stalls`); return true;
     }
 async function farm2MoveHerd(out) {
       const X = farm2State();
       const pen = farm2HerdSpot('pen'), gate = farm2HerdSpot('pasture');
       // he opens the gate the herd leaves by, walks behind them, and shuts the other one after them
-      if (!(await farmGo(out ? pen : gate, 240000))) return farmRouteWait('reaching the pen');
-      farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? 'East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.' : `The pasture is grazed down${farm2GrazingSeason() ? '' : ' and the season is over'}: back down the lane to the pen, the bunk, and the barn stalls at night.`);
+      // (they stand in the barn: he sends them out from its feed alley)
+      farmSay(out ? 'Going to let the herd out' : 'Going to fetch the herd in', '🐄');
+      const inBarn = out && farm2InBarn() && (await farmBarnReady()) && (await farmBarnStand(0, 7.5, 0, 1));
+      if (!inBarn && !(await farmGo(out ? pen : gate, 240000))) return farmRouteWait('reaching the pen');
+      farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? (inBarn ? 'Up and out, girls: they back out of their stalls one after another, out by the south doors and up the field road past the bins to the pasture gate.' : 'East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.') : `The pasture is grazed down${farm2GrazingSeason() ? '' : ' and the season is over'}: back down the lane to the pen, the bunk, and the barn stalls at night.`);
       const wasOut = X.herdOut;
       X.herdOut = out;
       farm2Place3D();
-      const t0 = Date.now();
-      const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length > s.pi);
+      let t0 = Date.now();
+      const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length - s.pi > (out ? 1 : 0));   // (out: the last one is through the pasture's gate; to her own spot in it she goes without him)
+      if (inBarn) { const L = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen'); await farmUntil(() => !L.some(farmBarnInside), 150000); t0 = Date.now(); }
       if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('following the herd');
@@ -578,6 +625,7 @@ async function farm2MoveHerd(out) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('moving the whole herd');
       }
+      if (!out && farm2InBarn() && (await farmBarnReady()) && (await farmBarnStand(0, 7.5, 0, 1))) { farmSay('Seeing the herd into the stalls', '🐄', 'Every one in her own stall, water running, the gates shut.'); await farmPause(jobMinutesMs(0.5)); }
       farmLog(out ? 'Herd out on pasture' : 'Herd in off the pasture');
       return true;
     }
@@ -596,12 +644,13 @@ async function farm2PickUpDeadHens() {
 // --- Milk and eggs ---------------------------------------------------------------------------------------------------
 async function farm2BottleMilk() {
       const X = farm2State();
-      if (!(await farmGo(farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
+      const indoors = typeof farmMilkOpen === 'function' && farmMilkOpen();   // (in by the door, to the vat and the bench: js/farmmilk.js)
+      if (!(await farmGo(indoors ? farmMilkSpot(...FARM_MILK.vat.at, -1, 0) : farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
       const batch = X.tankL;
       const bottles = Math.floor(farmStock('bottles'));
       const L = Math.min(X.tankL, Math.max(0, bottles), 300);
       farmSay('Bottling milk', '🥛', `${Math.round(X.tankL)} L in the bulk tank at 3 °C. ${L ? `${Math.round(L)} L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.` : 'No bottles left: it goes to the calves.'}`);
-      await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
+      if (L > 0 && indoors) { if (!(await farmMilkBottles(L))) return farmRouteWait('bottling the milk'); } else await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
       if (L > 0) { farmUse('bottles', Math.floor(L)); farm2StoreAdd('milk', Math.floor(L)); }
       if (bottles < 60) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
       const rest = batch - L;
@@ -612,20 +661,27 @@ async function farm2BottleMilk() {
     }
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
+      if (typeof farmCoopOpen === 'function' && farmCoopOpen()) {   // (in by the door, to the nests)
+        farmSay('Collecting eggs', '🥚', `${eggs} eggs in the nests, out of the straw into the basket, one at a time.`); if (!(await farmGo(farmCoopSpot(-0.45, 0, -1, -0.15), 240000)) || !(await farmCoopGather(eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK())))) { setCarriedObject(null, 0, { stow: true }); return { type: 'time', label: 'getting to the coop' }; }
+      } else {
       if (!(await farmGo(farm2EggSpot(), 240000))) return { type: 'time', label: 'getting to the coop' };
       const flat = farm2InHands('egg flat'); farm2ShowEggs(flat.item, 0); if (realModelsPending(flat.obj)) { await realModelsPending(flat.obj); farm2ShowEggs(flat.item, 0); }
       if (!(await farm2StandAt(farm2EggSpot()))) { setCarriedObject(null); return { type: 'time', label: 'getting to the coop' }; }
       farmSay('Collecting eggs', '🥚', `${eggs} eggs from the tray under the nest boxes into the flat.`);
       await farm2GatherEggs(flat, eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK()));
+      }
       if (X.flock.dead > 0) { const r = await farm2PickUpDeadHens(); if (r !== true) return r; }
       // he carries them to the packing shed (its cooler), or the farmhouse kitchen before the shed is built
       const cool = farm2Done('packshed');
       // (until he is there the eggs are in his hands, not in the cooler: nothing is booked)
       farmSay(`Taking the eggs to the ${cool ? 'packing shed' : 'kitchen'}`, '🥚');
-      if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
+      const inside = cool && typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(inside ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;
       farmSay('Packing eggs', '🥚', `Washed, candled, sized: ${dozen} dozen into cartons and into the ${cool ? 'cooler' : 'kitchen fridge'}.${loose ? ` ${loose} left over${dozen * 12 + 12 <= eggs ? ' with no cartons for them' : ''}: they go in a flat for the kitchen.` : ''}`);
-      await farmPause(jobMinutesMs(1 + eggs / 12));
+      const packed = inside ? await farmPackEggs(eggs, dozen, jobMinutesMs(1 + eggs / 12)) : null;   // (at the egg bench in there)
+      if (packed === false) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: 'packing the eggs' }; }
+      if (packed === null) await farmPause(jobMinutesMs(1 + eggs / 12));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       farmUse('cartons', dozen);
       farm2StoreAdd('eggs', dozen);
@@ -673,6 +729,13 @@ async function farm2Bale(f) {
       await farmPause(jobMinutesMs(2));
       return farm2Pass(f, key);
     }
+function farm2HayIn() { return farm2State().hay.square && typeof farmBarnOpen === 'function' && farmBarnOpen() ? 'Hay in the shed and the loft' : 'Hay in the shed'; }
+// In from the fields with the wagon on: down the field road and in along the front of the yard. Straight for the hay shed it was sent in between the barn, the milk
+// house and the dryer, 12 m long, and stood there for good. (Not from the barn or the shed: he is in the yard then)
+async function farmHayYard(v) {
+      const q = farmWorld(76, 28), l = farmLocalOf(state.botPos.x, state.botPos.z); if (l.xm < 62 || l.dm < 34 || (state.farm.hitch || {}).impl !== 'balewagon') return true;
+      return farmDrive(v, q, 1, 120000, 4 * FARM_U);
+    }
 async function farm2HaulBales() {
       const X = farm2State(), B = X.fieldBales, v = farmMachineOf('compact') || farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: 'a tractor' };
@@ -690,14 +753,22 @@ async function farm2HaulBales() {
           farmSay('Loading bales', '🌾', B.round ? 'Bale spear into each bale, onto the wagon, eight to a load.' : 'Small squares onto the wagon, stacked tight.');
           const minutes = 1 + (load ? load / 2 : B.square / 6);
           await farmPause(jobMinutesMs(minutes));
-          X.wagonBales = load || B.square;
+          X.wagonBales = load || B.square; X.wagonSquare = !load;
           farm2Refresh3D(true); if (typeof vsAskLand === 'function') vsAskLand(f.x0, f.z0, f.x1, f.z1);
+          // (the small squares go into the barn's loft: the wagon before its north door)
+          if (!load && k <= 1 && typeof farmBarnHaulIn === 'function' && farmBarnOpen() && farmState().owned.balewagon) {
+            farmSay('Hauling the small squares to the barn', '🚜');
+            await farmHayYard(v); if (state.riding !== v.id) return farmRouteWait('reaching the barn');
+            const there = await farmBarnWagonIn(v);
+            if (there) { const n = B.square; await farmUnboard(v); const up = await farmBarnHaulIn(n); if (up < n) X.hay.square += B.square; B.square = 0; X.wagonBales = 0; X.wagonSquare = false; X.hay.q = Math.round(((X.hay.q || 0.8) * 0.6 + B.q * 0.4) * 100) / 100; break; }
+          }
           farmSay('Hauling the hay to the shed', '🚜');
+          if (farmState().owned.balewagon) await farmHayYard(v);
           if (!(await farmDrive(v, hs))) return farmRouteWait('reaching the hay shed');
           farmSay('Stacking hay in the shed', '🌾', 'Off the wagon and onto the stack, butt to butt, out of the rain.');
           await farmPause(jobMinutesMs(minutes));
         }
-        B.round -= load; X.hay.round += load; X.wagonBales = 0;
+        B.round -= load; X.hay.round += load; X.wagonBales = 0; X.wagonSquare = false;
         if (i === trips - 1 && B.square) { X.hay.square += B.square; B.square = 0; }
         X.hay.q = Math.round(((X.hay.q || 0.8) * 0.6 + B.q * 0.4) * 100) / 100;
         farm2Refresh3D(true);
@@ -705,7 +776,7 @@ async function farm2HaulBales() {
       B.round = 0; B.square = 0;
       if (farmState().hitch) await farmUnhitch();
       await farmPark(v);
-      farmDiary('Hay in the shed', '🌾', `Another cut in: the stack is ${X.hay.round} round bales and ${X.hay.square} small squares, about ${Math.round(farm2HayKg() / 100) / 10} t, quality ${Math.round(X.hay.q * 100)}%. ${farm2FeedBudget().hayShortKg > 0 ? 'Still not enough for the winter at this rate.' : 'Enough for the winter if nothing goes wrong.'}`);
+      farmDiary(farm2HayIn(), '🌾', `Another cut in: the stack is ${X.hay.round} round bales and ${X.hay.square} small squares, about ${Math.round(farm2HayKg() / 100) / 10} t, quality ${Math.round(X.hay.q * 100)}%. ${farm2FeedBudget().hayShortKg > 0 ? 'Still not enough for the winter at this rate.' : 'Enough for the winter if nothing goes wrong.'}`);
       return true;
     }
 
@@ -727,7 +798,7 @@ async function farm2Plant(p) {
       return true;
     }
 async function farm2Irrigate(p, on) {
-      const X = farm2State(), r = farmBuildingRect('well');
+      const X = farm2State(), r = farmBuildingRect('well'); if (typeof farmPumpOpen === 'function' && farmPumpOpen()) return farmPumpIrrigate(p, on);   // (in the pump house, by its valve: js/farmpump.js)
       if (!(await farmGo({ x: r.x + r.hw + 1.5, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the work site');
       farmSay(on ? 'Opening the drip' : 'Closing the drip', '💧', on ? `The ${p.name.toLowerCase()} is down to ${Math.round(p.m * 100)}% soil moisture: valve open, the pump kicks on, 40 L a minute through the filter to the drip tape.` : `The ${p.name.toLowerCase()} is wet enough (${Math.round(p.m * 100)}%): valve closed.`);
       await farmPause(jobMinutesMs(1));
@@ -759,9 +830,10 @@ async function farm2PackPlot(p) {
       const { crop, kg } = p.toPack, C = FARM_CROPS[crop];
       // to the packing shed: wash, grade and into the cooler
       farmSay(`Taking the ${C.label.toLowerCase()} to the packing shed`, '📦');
-      if (!(await farmGo(farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
+      const indoors = typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(indoors ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
       farmSay('Washing and packing', '📦', `${kg} kg of ${C.label.toLowerCase()} through the ${crop === 'potato' || crop === 'carrot' ? 'barrel washer' : 'sorting table'}, graded, packed and into the cooler at ${crop === 'squash' ? '12' : '1'} °C.`);
-      await farmTimedWork(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80));
+      if (indoors) { if (!(await farmPackJob(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80), crop))) return farmRouteWait('packing the harvest'); } else await farmTimedWork(p.toPack, 'vegetables', jobMinutesMs(1 + kg / 80));
       farmUse('boxes', kg / 20);
       farm2StoreAdd(crop, kg);
       delete p.toPack;
@@ -824,9 +896,10 @@ async function farm2PackFruit(crop) {
       if (!B.toPack) return true;
       const { kg } = B.toPack;
       farmSay(`Taking the ${C.label.toLowerCase()} to the cooler`, '📦');
-      if (!(await farmGo(farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
+      const indoors = typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(indoors ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot('packshed'), 240000))) return farmRouteWait('reaching the packing shed');
       farmSay('Into the cooler', '📦', `${kg} kg of ${C.label.toLowerCase()} sorted, the bruised ones out for the cows, the rest into the cooler.`);
-      await farmTimedWork(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60));
+      if (indoors) { if (!(await farmPackJob(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60), crop))) return farmRouteWait('packing the fruit'); } else await farmTimedWork(B.toPack, 'fruit', jobMinutesMs(1 + kg / 60));
       farm2StoreAdd(crop, kg);
       delete B.toPack;
       X.fruitLog = X.fruitLog || []; X.fruitLog.unshift({ crop, kg, day: Math.floor(farmDayNow()), year: worldNow().year }); if (X.fruitLog.length > 20) X.fruitLog.length = 20;
@@ -881,6 +954,7 @@ async function farm2Beef(a) {
 async function farm2FeedReview() {
       const X = farm2State(), b = farm2FeedBudget(), F = farmState(), d = Math.floor(farmDayNow());
       if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
+      if (typeof farmHayOpen === 'function' && farmHayOpen()) { farmSay('Counting the bales', '📋', 'The bales in the stack against the list by the tools.'); if (!(await farmHayList(6000))) return farmRouteWait('reaching the bale list'); }
       const dem = farm2CattleDemand();
       const lines = [`Feed budget for the next ${b.days} days: ${Math.round(b.hayNeedKg / 1000 * 10) / 10} t of hay and ${Math.round(b.grainNeedKg / 100) / 10} t of grain`,
         `In the shed: ${Math.round(b.hayHaveKg / 100) / 10} t of hay${b.hayComingKg ? `, about ${Math.round(b.hayComingKg / 100) / 10} t still to cut` : ''}; in the bins: ${Math.round(b.grainHaveKg / 100) / 10} t of corn and wheat`];

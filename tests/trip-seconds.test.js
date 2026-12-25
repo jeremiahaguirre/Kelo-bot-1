@@ -18,6 +18,7 @@ describe('a turn of several legs', () => {
   it('is over a quarter of its length from a place that asks for no heading; a short machine at 2.4 u as before', () => {
     const r = get(`const long = driveNearUnposed(); me.len = 7; const short = driveNearUnposed(); me.len = 20; me.tracked = true; return JSON.stringify([long, short, driveNearUnposed()]);`);
     assert.ok(Math.abs(r[0] - 2.915) < 1e-6); assert.deepEqual(r.slice(1), [2.4, 2.4]);
+    assert.ok(get(`me.len = 20; me.tracked = false; return JSON.stringify([driveNearUnposed()]);`)[0] < get(`return JSON.stringify([DRIVE_ARRIVE_TOLERANCE]);`)[0], 'a long one stops nearer than what counts as there');
   });
 });
 describe('under the rail bridge', () => {

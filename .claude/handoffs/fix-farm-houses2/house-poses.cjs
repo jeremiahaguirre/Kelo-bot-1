@@ -1,0 +1,34 @@
+// S=<scratch with farm.json> node house-poses.cjs <_site> <out> a|b   How he looks at it: a: at the range, sitting down, eating; b: his boots, the fire, in the bed
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { serve } = require('../../../scripts/perf-lib.cjs');
+const [,, SITE, OUT, ACT] = process.argv; fs.mkdirSync(OUT, { recursive: true });
+(async () => {
+  const srv = await serve(path.resolve(SITE)), b = await chromium.launch(), p = await b.newPage({ viewport: { width: 640, height: 420 } }), errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (/^#/.test(m.text())) console.log(m.text().slice(0, 220)); });
+  await p.exposeFunction('__shot', (n, d) => fs.writeFileSync(`${OUT}/${ACT}-${String(n).padStart(2, '0')}.jpg`, Buffer.from(d.split(',')[1], 'base64')));
+  const save = JSON.parse(fs.readFileSync(process.env.S + '/farm.json')); await p.addInitScript(([s, l]) => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('kelo-graphics', l); }, [save, process.env.LEVEL || 'low']);
+  await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 60000, waitUntil: 'commit' }); await p.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && farmSite(), null, { timeout: 60000 });
+  const r = await p.evaluate(async ([act, site, every]) => {
+    const wait = ms => new Promise(r => setTimeout(r, ms)), F = farmState(), X = farm2State(), V = {}, draw = renderWorld; renderWorld = () => {}; state.isBusy = true; decideNextAction = async () => {}; needsTick = () => {}; if (carriedObject) setCarriedObject(null);
+    if (site) { const c = FARM_SITE_CANDIDATES.find(s => s.id === site); F.site = { ...c, y: farmSurveySite(c).y }; }
+    for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.startedAt = X.startedAt || Date.now(); farmInit3D(); farmRenderBuildings(); farm2StoreAdd('eggs', 5); farm2StoreAdd('potato', 20); F.flour = 20; state.fullness = 50; F.land.gates = F.land.gates || 0;
+    { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: act === 'night' ? 22 : 12, isNight: act === 'night' }; }; } if (act === 'stove') farmHouseCold = () => true; const jm = jobMs; jobMs = k => Math.min(12000, jm(k)); const sl = window.jobWorkTotalMin;
+    state.riding = null; console.log('# begins'); const at = (x, z) => farmInAt('farmhouse', x, z), q0 = at(0, 11); keloGroup.position.x = q0.x; keloGroup.position.z = q0.z; Object.assign(state.botPos, q0); state.targetPos = { ...q0 };
+    const CAM = { out: [3, 2.2, 10, 0, 1, 6], mudroom: [-0.9, 1.8, 2.6, 1.1, 0.8, 3.7], kitchen: [-2.3, 1.9, 0.4, -5.3, 0.9, 2.2], living: [2.3, 1.8, 3.2, 4.6, 0.8, 0.2], bedroom: [1.6, 1.9, -1.2, 4.3, 0.6, -3.9], hall: [0, 1.9, 2, 0, 1, -1], desk: [0, 1.9, -1, -1, 1, -4], bathroom: [-3.8, 1.8, -1, -5.6, 0.8, -4] };
+    exploreCameraUpdate = () => { const l = farmInLocal('farmhouse', state.botPos, V), R = farmHouseRoom(l.x, l.z), k = R ? R[0] : 'out', C = act === 'meal' && k === 'kitchen' && l.x > -4 ? [-5.6, 1.6, 3.9, -3.2, 0.85, 2.7] : CAM[k], a = at(C[0], C[2]), t = at(C[3], C[5]), y = farmBuildingMeshes.farmhouse.position.y + 0.57; camera.position.set(a.x, y + C[1] * FARM_U, a.z); controls.target.set(t.x, y + C[4] * FARM_U, t.z); camera.lookAt(controls.target); return true; };
+    farmGlbLoad('farmhouse'); for (let i = 0; i < 100 && !(farmHouse.group && farmHouseOpen()); i++) await wait(250);
+    console.log('# open ' + farmHouseOpen()); state.isBusy = state.isPracticing = state.isBuilding = false; farmBusy = null;
+    // (put where he does it, for the look only: his ways and the touches are scripts/solid-check.cjs housemeal, housestove, housenight, housewash)
+    const L = FARM_LIFE, put = b => { const q = at(b[0], b[1]); Object.assign(state.botPos, q); state.targetPos = { ...q }; state.botRotY = farmLifeYaw(b[2], b[3]); keloGroup.position.set(q.x, keloFloorAt(q.x, q.z), q.z); }, cam = c => { exploreCameraUpdate = () => { const a = at(c[0], c[2]), t = at(c[3], c[5]), y = farmBuildingMeshes.farmhouse.position.y + 0.57; camera.position.set(a.x, y + c[1] * FARM_U, a.z); controls.target.set(t.x, y + c[4] * FARM_U, t.z); camera.lookAt(controls.target); return true; }; exploreCameraUpdate(); };
+    let n = 0; const shot = async ms => { await wait(ms); exploreCameraUpdate(); camera.updateMatrixWorld(); draw(); draw(); await window.__shot(++n, renderer.domElement.toDataURL('image/jpeg', 0.9)); };
+    state.isBusy = true; state.currentLocKey = 'custom'; await wait(1500);
+    if (act === 'a') {
+      cam([-3.3, 1.5, -0.35, -5.6, 0.95, 0.15]); put(L.range.by); farmLifePut('bowl', L.range.set); farmLifePut('pan', L.range.pan, -0.9); farmLifePut('eggs', L.range.pan); const sp = farmLifePut('spatula', L.range.pan), h = new THREE.Vector3(), t = new THREE.Vector3(); const f = () => { farmLifeV([L.range.pan[0], L.range.pan[1] + 0.012, L.range.pan[2]], t); farmLifeV([L.range.pan[0] + 0.09, L.range.pan[1] + 0.22, L.range.pan[2] - 0.02], h); sp.position.copy(t); sp.quaternion.setFromUnitVectors(farmLifeUpY, h.clone().sub(t).normalize()); return { r: h }; }; setKeloReach(f, 60000); await shot(2000); clearKeloReach(f);
+      cam([-4.9, 1.45, 1.6, -3.3, 0.8, 2.9]); put(L.table.by); const g = farmLifePut('plate', L.table.plate); for (const k of ['eggs', 'slice']) { const q = farmLifePiece(k); q.scale.setScalar(k === 'eggs' ? 0.75 : 1); q.position.set(k === 'eggs' ? -0.02 : 0.055, 0.004, k === 'eggs' ? 0 : 0.04); g.add(q); } const s0 = farmLifeV(L.table.seat); farmLifePose({ x: s0.x, y: s0.y - (KELO_LEG_Y - KELO_THIGH_R), z: s0.z }, 'eat', farmLifeYaw(-1, 0)); await wait(2500); await shot(1500);
+    } else {
+      farmHouseLog().boots = true; farmHouseLog().boots = false;
+      farmHouseLog().fireTill = farmDayNow() + 1; cam([2.9, 1.5, 2.6, 4.4, 0.7, 0.3]); put(L.stove.by); await shot(6000);
+      cam([5.3, 1.7, -1.9, 3.9, 0.6, -3.9]); put(L.bed.by); await wait(500); const q = farmLifeV(L.bed.at), f = farmInFlip('farmhouse'); farmLifePose({ x: q.x, y: q.y, z: q.z }, 'sleep', f > 0 ? 0 : Math.PI, f > 0 ? -Math.PI / 2 : Math.PI / 2, 1); for (const ms of [1000, 1500, 3000]) { await shot(ms); const k = keloGroup.position, l = farmInLocal('farmhouse', k, {}); console.log('# lies ' + l.x.toFixed(2) + ',' + l.z.toFixed(2) + ' y ' + ((k.y - farmLifeY()) / FARM_U).toFixed(2) + ' seen ' + keloGroup.visible + ' pose ' + Boolean(farmLife.pose) + ' walking ' + state.isWalking + ' ' + keloAnim.mode); }
+    }
+    return { n };
+  }, [ACT, process.env.SITEID || '', +process.env.EVERY || 3000]);
+  console.log(JSON.stringify(r)); console.log('errors', errs.length, errs.slice(0, 3)); await b.close(); srv.close(); process.exit(0);
+})().catch(e => { console.error(e.message); process.exit(1); });

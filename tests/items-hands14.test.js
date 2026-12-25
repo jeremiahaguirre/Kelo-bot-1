@@ -48,7 +48,7 @@ test('a thing on a table he cannot walk straight up to: he goes round to a side 
 
 test('surfing: the board he carries is the one he lies on and takes home again', () => {
   const s = cut(read('lacoast.js'), 'async function laRentSurfboard', 'async function laGoSurfing');
-  assert.match(s, /ride = await laBoardOnWater\(\)/); assert.match(s, /setCarriedObject\(b, 0, \{ lies: true \}\)/);
+  assert.match(s, /ride = laBoardAfloat\(\)/); assert.match(s, /const b = ride\.userData\.board; ride = null; carrying = true; laBoardBeside\(b\);/);
   assert.equal((s.match(/laSurfboardModel\(\)/g) || []).length, 1, 'only without a rack to take one from');
   assert.equal(/keloGroup\.add\(ride\)|carryBack/.test(s), false);
 });

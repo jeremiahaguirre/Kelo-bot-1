@@ -651,6 +651,7 @@ function vsStopped(v, hit, traj) {
       const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (state.ridingMode === 'water' && typeof boatHeld === 'function') { if (boatHeld(long)) H.since = now; return; }   // (js/vehicles.js: he backs water)
       if (hit.moving && long < VS_WAIT_MS) return;
+      if (me0 && me0.artic && typeof drvArticHeld === 'function' && drvArticHeld(hit.name || 'something')) { H.since = now; return; }
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
       if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z).toFixed(2), by: hit.name });
@@ -841,6 +842,16 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
 function vsAskLand(x0, z0, x1, z1) {
       if (!vsReady()) return;
       for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) vsMap.ask.push([i, j, false]);
+    }
+// The same at once, a few milliseconds of each frame, for who plans a long way there from afar. Off the valley's grid a square once looked at was never
+// looked at again but close by him: the bank of topsoil at the quarry, made since, was not on the map, and the low-loader drove its load into it, BUG-570
+async function vsLandAgain(x0, z0, x1, z1) {
+      if (!vsReady()) return;
+      let t0 = performance.now();
+      for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) {
+        const J = vsTileJob(i, j), late = async () => { if (performance.now() - t0 > 3) { await keloNextFrame(); t0 = performance.now(); } };
+        if (J) { let r; do { r = J.steps.next(); await late(); } while (!r.done); vsTilePut(J, r.value); } else await late();
+      }
     }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
 function vsLookAt(points, r) { for (const _ of vsLookAtSteps(points, r)); }

@@ -180,7 +180,11 @@ async function routeInsideOverFrames(search) {
 function* routeInsideSteps(site, a, b, room, bare = false) {
       // (a spot he starts from or walks to inside the extra room only trims that circle back to it,
       // so the walk up to a machine still goes round the machine, not through it)
-      const own = site.obstacles(), all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, own)) : own, trimmed = new Uint8Array(all.length);
+      // (a rough circle he starts in or walks into is no wall for this walk, see below: then what is drawn under it has to be, or the
+      // straight line went through the airplane he was building, and he was stopped by it every time, BUG-531)
+      const own = site.obstacles(), kept = own.filter(c => Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z)) > c.r);
+      const all = !bare && typeof solidExtras === 'function' ? own.concat(solidExtras(site, kept)) : own, trimmed = new Uint8Array(all.length);
+      yield;   // (each of these by itself, so that none of them is one long moment of a frame)
       const circles = all.map((c, i) => {
         const near = Math.min(Math.hypot(a.x - c.x, a.z - c.z), Math.hypot(b.x - c.x, b.z - c.z));
         const r = near > c.r ? Math.min(c.r + room, near - 0.02) : 0;
@@ -189,9 +193,12 @@ function* routeInsideSteps(site, a, b, room, bare = false) {
       }).filter(c => c.r > 0);
       const cut = all.filter((c, i) => trimmed[i]).map(c => ({ x: c.x, z: c.z, r: c.r + room }));   // (the trimmed ones, whole)
       if (indoorSegmentClear(a, b, circles)) return [b];
+      yield;
       const nodes = site.nodes, table = indoorSeenTable(nodes, all, room), seen = table && table.seen, N = nodes.length;
       const pts = [a, b], at = [-1, -1];   // (at: a spot's place in the table)
+      yield;
       for (let i = 0; i < N; i++) {
+        if (i % 32 === 31) yield;
         const n = nodes[i];
         let free = true;
         for (let j = 0; free && j < circles.length; j++) {
@@ -215,7 +222,7 @@ function* routeInsideSteps(site, a, b, room, bare = false) {
         for (let i = 0; i < openN; i++) if (open[i] !== u) open[w++] = open[i];
         openN = w;
         const pu = pts[u], du = dist[u], ux = X[u], uz = Z[u], row = seen && at[u] >= 0 ? at[u] * N : -1;
-        let sectors = null;
+        let sectors = null, lines = 0;
         for (let i = 0; i < openN; i++) {
           const v = open[i], k = row >= 0 && at[v] >= 0 ? row + at[v] : -1, known = k >= 0 ? seen[k] : 0;
           if (known > 1 && !trimmed[known - 2]) continue;
@@ -227,7 +234,8 @@ function* routeInsideSteps(site, a, b, room, bare = false) {
           if (!(nd < dist[v])) continue;
           if (known !== 1) {
             const p = pts[v];
-            if (!sectors) sectors = indoorSectors(pu, circles);
+            if (!sectors) { sectors = indoorSectors(pu, circles); yield; }
+            else if (++lines % 24 === 0) yield;
             const clear = indoorSegmentClear(pu, p, sectors[indoorSectorOf(dx, dz)]);
             if (k >= 0) {
               // (a circle trimmed for this walk says nothing about the next one)

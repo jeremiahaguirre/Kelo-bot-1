@@ -283,7 +283,8 @@ function wheelSlabAt(x, z) {
       const H = typeof WORKSHOP_HANGAR !== 'undefined' ? WORKSHOP_HANGAR : null;
       if (H && typeof WS_F1 === 'number' && Math.abs(x - H.x) < H.w / 2 && Math.abs(z - H.z) <= H.d / 2) return WORKSHOP_PAD_Y + WS_F1;
       const s = typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(x, z) : null;
-      return s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      const h = s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
+      return h !== null ? h : typeof quarryFloorAt === 'function' ? quarryFloorAt(x, z) : null;   // (the quarry's weighbridge, js/quarry.js, BUG-558)
     }
 // Under its two axles, `half` before and behind its middle, the mean of both: parked and ridden alike, on both of them (BUG-501: parked it
 // stood on the ground under its middle, and across a kerb it dropped 10 cm as he took it)
@@ -1486,8 +1487,8 @@ function driveGameMs() {
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
 // (or a quarter of its length, if that is more: the dump truck, 11.7 u long, had turned round and stood 2.5 u from its place, and planned
-// and shuffled 12 s for the rest)
-function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? me.len / 4 : 0); }
+// and shuffled 12 s for the rest. Always nearer than what counts as there: the recovery truck, 16 u, stopped 4.02 u from its bay, and that was "not there")
+function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? Math.min(me.len / 4, DRIVE_ARRIVE_TOLERANCE - 0.3) : 0); }
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
@@ -2024,8 +2025,10 @@ async function driveSpinFirst(v, target, h) {
       manSpinRun(state.botPos, target, at.d);
       await driveManoeuvre(v);
     }
+// How far the low-loader backs out along its own tracks when it is held, the first time, the second and the third
+const ARTIC_OUTS = [8, 16, 30];
 async function driveVehicleRun(v, target, label, opts = {}) {
-      const driveStartedAt = Date.now();
+      const driveStartedAt = Date.now(), droveFrom = { x: v.x, z: v.z };
       const type = vehicleTypeFor(v.name);
       // Nothing parks on the runway field or its taxiway (js/agent.js)
       if (typeof runwayKeepOff === 'function') target = runwayKeepOff(target);
@@ -2111,6 +2114,16 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
       // 1.5); false if it stopped short of one)
+      // (the low-loader by itself: held by what stands there it backs out along its own tracks and goes on from there, below)
+      const solo = v.kind === 'lowloader' && !(opts && (opts.towArtic || opts.rig || opts.planned)) && state.riding === v.id && typeof articBackOut === 'function';
+      // (given up as stuck on a plain way: held as well. It only left out what it could not turn into: the loaded rig swung wide on open ground, was
+      // no nearer to its next point, gave up, and drove straight at the place itself, which it reached slanting: the quarry shift with LA)
+      const wasBlocked = state.walkBlocked, heldUp = () => {
+        const b = state.walkBlocked;
+        if (solo && !drvState.articHeld && drvState.articSolo === v.id && state.riding === v.id && b && b.why === 'stuck' && b.at >= driveStartedAt && b !== wasBlocked) { state.walkBlocked = wasBlocked; drvArticHeld('stuck'); }
+        return solo && Boolean(drvState.articHeld);
+      };
+      if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; }
       const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
@@ -2118,12 +2131,12 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           let best = Infinity, bestAt = driveGameMs();
           for (;;) {
             const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
-            if (d < (wp.last ? 1.5 : 8) || state.riding !== v.id) break;
+            if (d < (wp.last ? 1.5 : 8) || state.riding !== v.id || heldUp()) break;
             if (d < best - 0.4) { best = d; bestAt = now; }
             if (now - bestAt > 30000) break;
             await new Promise(r => setTimeout(r, 100));
           }
-          if (state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
+          if (heldUp() || state.riding !== v.id || Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z) >= (wp.last ? 1.5 : 8)) return false;
         } } finally { if (typeof drvState !== 'undefined') { drvState.articFollow = false; drvState.articWay = null; } }
         return true;
       };
@@ -2135,9 +2148,15 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // A leg longer than articRoute plans whose route sets off behind the rig: first a forward route at its
       // turning circle onto the route (js/lowloader.js articLeadIn); the route planner on from there
       // (the whole of it planned first where those ways would not take tractor and trailer there, js/lowloader.js articWholeWay)
-      const whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY) : null;
+      const artOn = opts && opts.via && Number.isFinite(opts.rotY) ? Math.hypot(target.x - opts.via.x, target.z - opts.via.z) : 0;   // (the run-in after the via, looked at with it)
+      let whole = v.kind === 'lowloader' && !towArtic && state.riding === v.id && typeof articWholeWay === 'function' ? await articWholeWay(v, artA, (opts && opts.via) || target, opts && opts.rotY, false, artOn) : null;
+      // (only as far as the grid's edge: to there, and the rest planned from there)
+      if (whole && whole.gate) {
+        await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = '';
+        whole = !heldUp() && opts && Number.isFinite(opts.rotY) ? await articWholeWay(v, artA, opts.via || target, opts.rotY, false, artOn) : null; if (whole && whole.gate) whole = null;
+      }
       if (whole && !(opts && Number.isFinite(opts.rotY))) { await articFollowPts(whole); state.targetPos = { ...state.botPos }; currentPathKey = ''; }
-      if (!whole && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
+      if (!whole && !heldUp() && type.articulated && typeof articLeadIn === 'function' && typeof findPath === 'function') {
         const g = (opts && opts.via) || target;
         // (or a nearer one with no forward route straight into its pose. Live: loaded in front of the garage hall facing
         // south, its way behind it, 105 u: it swung wide on the plain route and gave up, 'stuck')
@@ -2162,14 +2181,14 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // ARTIC_NEAR a forward route into the pose, tried every 10 units nearer until one fits. Live: the loaded rig
       // drove the plain route to its via at the quarry, arrived facing west for a run-in east, and stopped ('stuck')
       let near = whole;
-      if (!near && type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      if (!near && !heldUp() && type.articulated && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2, dg = () => Math.hypot(g.x - state.botPos.x, g.z - state.botPos.z);
         if (dg() > ARTIC_NEAR) {
           state.targetPos = { x: g.x, z: g.z };
           let best = Infinity, bestAt = driveGameMs(), tried = Infinity;
           for (;;) {
             const d = dg(), now = driveGameMs();
-            if (state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
+            if (heldUp() || state.riding !== v.id || (state.walkBlocked && state.walkBlocked.at >= driveStartedAt)) break;
             if (d <= ARTIC_NEAR && tried - d >= 10) {
               tried = d;
               // (planned while it rolls on, a few units at most: the points are 8 u apart and taken from 8 u off)
@@ -2196,7 +2215,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const own = opts && opts.planned && state.riding === v.id ? await opts.planned({ x: state.botPos.x, z: state.botPos.z, h: state.botRotY }) : null;
       if (own) { target = own.goal; own.path.exact = true; Object.assign(manState, { traj: own.path, i: 0, s: 0, v: 0, pause: 0, goal: target, rider: v.id }); }
       let runIn = false;
-      if (!own && artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function') {
+      const intoPose = async near => {
         const g = opts.via || target, h = opts.rotY + Math.PI / 2;
         const pts = near || await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, { x: g.x, z: g.z, h });
         // (a straight run-in from the via to the stop, dead ahead on the pose's heading: driven on along the same
@@ -2210,7 +2229,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         }
         if (!(await articFollowPts(pts))) runIn = false;
         if (runIn) state.targetPos = { ...state.botPos };
-      }
+      };
+      const intoPoseToo = !own && artA && opts && Number.isFinite(opts.rotY) && typeof articRoute === 'function';
+      if (intoPoseToo && !heldUp()) await intoPose(near);
       let linedUp = Boolean(own);
       if (lead) {
         state.targetPos = { ...lead };
@@ -2223,11 +2244,11 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           if (path) { path.exact = true; Object.assign(manState, { traj: path, i: 0, s: 0, v: 0, pause: 0, goal: target, rider: v.id }); linedUp = true; }
         }
       }
-      const posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
-      if (posed && opts.via) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
-      if (posed && rigged === null) await driveSpinFirst(v, target, opts.rotY + Math.PI / 2);
+      let posed = !runIn && !linedUp && opts && Number.isFinite(opts.rotY) && !towArtic && type.mode === 'land' && typeof manSetPoseGoal === 'function';
+      if (posed && opts.via && !heldUp()) { state.targetPos = { x: opts.via.x, z: opts.via.z }; await waitForDriveArrival(); }
+      if (posed && rigged === null && !heldUp()) await driveSpinFirst(v, target, opts.rotY + Math.PI / 2);
       if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
-      if (rigged === null) try {
+      const lastWay = async () => { try {
         state.targetPos = own ? { ...target } : vehicleDestination(v, type, target, posed);
         // a stop with a heading: once it is near, the route is planned again from there, which plans the
         // manoeuvre into the pose (js/manoeuvre.js manConsider)
@@ -2248,19 +2269,42 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (posed && Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) < 3) await driveSpin(v, opts.rotY + Math.PI / 2);
       } finally {
         if (posed) manSetPoseGoal(null);
+      } };
+      if (rigged === null && !heldUp()) await lastWay();
+      // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
+      if (solo) {
+        for (let n = 0; n < ARTIC_OUTS.length && heldUp() && state.riding === v.id; n++) {
+          drvState.articHeld = null; drvState.articSolo = null;
+          const g = (opts && opts.via) || target, out = await articBackOut(v, ARTIC_OUTS[n]);
+          if (state.riding !== v.id) break;
+          drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
+          let on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn);
+          if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) continue; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn) || []; }
+          drvNote('artic-again', { out, way: on ? on.length : 0 });
+          if (!on) { drvState.articHeld = 'no way'; continue; }
+          runIn = false;
+          if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
+          else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
+        }
+        drvState.articSolo = null; drvState.articHeld = null;
       }
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
       const arriveAt = own ? target : vehicleDestination(v, type, target, posed);
       // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
       // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
-      const short = Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z);
+      // (a bike whose place lies on a bank: there where the way was led to instead, js/driving.js, and on from there on foot, BUG-507)
+      const mv = typeof drvState !== 'undefined' && drvState.movedTo, led = mv && mv.id === v.id && Math.hypot(mv.for.x - arriveAt.x, mv.for.z - arriveAt.z) < 1;
+      const short = Math.min(Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z), led ? Math.hypot(state.botPos.x - mv.x, state.botPos.z - mv.z) : Infinity);
       const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
       // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
+      // (the place itself is taken, a wall's corner 2 u from it: the way there was led beside it, js/driving.js, and as near as any drive ends is there. The
+      // paver 2.4 u from its place gave up its last turn, and the whole haul was "not there". One that got nowhere from where it stood is not)
+      const tk = typeof drvState !== 'undefined' && drvState.taken, besideTaken = !posed && gaveUp && tk && tk.id === v.id && tk.at >= driveStartedAt && Math.hypot(tk.x - arriveAt.x, tk.z - arriveAt.z) < 1 && Math.hypot(droveFrom.x - arriveAt.x, droveFrom.z - arriveAt.z) > DRIVE_ARRIVE_TOLERANCE * 2;
       const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
       // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
       const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= Math.max(DRIVE_BESIDE, size.len / 2 + DRIVE_ARRIVE_TOLERANCE);
       if (!beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
-      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
+      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp && !besideTaken ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;
@@ -2389,8 +2433,16 @@ function scheduleReturnHome(v) {
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
 
+// (at a building's door, `door`: he leaves what he rides to one side of it, clear of the way in, and goes the last steps on foot. Left on the spot
+// before the Workshop's staff door, its bar kept him from going in or out, 3 of 12 times)
+const RIDE_BESIDE_DOOR = 2.3;   // (between the staff door and the big doors on either side of it)
+function rideDoorSpot(door) {
+      const p = state.botPos, open = q => (typeof obstacleClearAt !== 'function' || obstacleClearAt(q.x, q.z, 0.7)) && (typeof vsDrawnNear !== 'function' || !vsDrawnNear(q.x, q.z, 0.6));
+      const sides = [-1, 1].map(s => ({ x: door.x + s * RIDE_BESIDE_DOOR, z: door.z + 0.3 })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      return sides.find(open) || door;
+    }
 // Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
-async function travelTo(target, label) {
+async function travelTo(target, label, { door = false } = {}) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
@@ -2404,7 +2456,7 @@ async function travelTo(target, label) {
       const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
       for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
-      if (ride && (await driveVehicle(ride, target, label)) !== false) {
+      if (ride && (await driveVehicle(ride, door ? rideDoorSpot(target) : target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }
@@ -2877,9 +2929,10 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the edge of the lake';
         state.moodEmoji = '🌊';
-        state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
+        state.moodTitle = state.knowsLakeDanger ? 'Off to look at the deep water' : 'Off to the lake';   // (the card says what he does: he wades once he is there, BUG-566)
         renderAllUI();
         if (!(await walkThere({ x, z: siteLakeZ(x, 9.4) }, 'the edge of the lake'))) return false;
+        state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {

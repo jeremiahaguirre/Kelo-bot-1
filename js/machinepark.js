@@ -6,7 +6,7 @@
 //     yard's slope and a second bay (the yard is not levelled: the ground there only falls 0.5 units to the
 //     helipad, so levelling gains no room, and the helipad stays as it is). Its second bay is kept free.
 //   - The Machine Park in the north yard: two rows of bays for the road machines (dozer,
-//     grader, rollers, paver, the mixer), noses south toward the apron (they drive straight out), inside the route planner's grid (x <= 86): five, each
+//     grader, rollers, paver, the mixer), noses south toward the apron (they drive straight out), inside the route planner's grid (x <= 86): four, each
 //     as wide as its machine, on the North Apron's north side (x 50-86) and eight, 8.5 units apart, west of the taxiway reserve (x -58..12). (At 6.4 units
 //     the two widest stood 0.9 u from each other: he climbed out between them and could not walk away.) The apron and
 //     the open yard are in front of them to turn in. Overflow for the yard bays too.
@@ -15,10 +15,14 @@
 //     the ground; rebuilt when one moves or when he gets in), so he walks round them to the door.
 //   - Old saves: a heavy machine left on an old bay is moved to its new bay once (state.machineParkV).
 
-const MACHINE_PARK = [{ x0: 50.1, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 12, z0: -171, z1: -151 }];
+const MACHINE_PARK = [{ x0: 49.3, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 12, z0: -171, z1: -151 }];
 // The east row by the machines' own widths (js/vehicles.js PARK_ROOM), 2.5 u between two of them, so that each has its place and he
-// walks in between: excavator, dozer, grader, dump truck, soil compactor
-const MACHINE_PARK_OWN = { excavator: 52.4, dozer: 59.75, grader: 67.7, truck: 75.5, soilroller: 82.45 };
+// walks in between: grader, dozer, dump truck, excavator (the grader, 16.5 u, not east of Pass Road: its tail shut the lane behind the row, where the low-
+// loader lets the paver down with LA, and its nose the truck's way if it stood nearer the street). Nothing between the dozer and the truck, x 62.4 to 71: there Pass Road comes down, and the
+// low-loader with the jaw crusher on it swings its nose in there to turn west to the quarry. Even the short compactor there left it no way round, and
+// with the grader there the quarry was never set up. The compactor stands in the west row
+const MACHINE_PARK_OWN = { grader: 51.9, dozer: 59.75, truck: 73.6, excavator: 81.4 };
+const PARK_WEST_OWN = { soilroller: -34.5 };   // (on the overflow ground, clear of the low-loader's own place: at -17.5 or -26 it stood on the straight the low-loader takes along the row to load the paver there, and the haul was lost with LA)
 const MACHINE_PARK_BAYS = [
   ...Object.values(MACHINE_PARK_OWN).map(x => [x, -161, -Math.PI / 2]),
   [8, -161, -Math.PI / 2], [-0.5, -161, -Math.PI / 2], [-9, -161, -Math.PI / 2], [-17.5, -161, -Math.PI / 2]
@@ -38,11 +42,11 @@ const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
 const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1, graintruck: 14.6 };
 function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
-      const own = MACHINE_PARK_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
+      const own = MACHINE_PARK_OWN[kind] ?? PARK_WEST_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
       const west = rest.filter(b => b[0] < 30), east = rest.filter(b => b[0] >= 30);
       // (its own place first; one that has none leaves the others' alone while there is room in the west row)
-      const bays = own !== undefined ? [...east.filter(b => b[0] === own), ...west, ...east.filter(b => b[0] !== own)] : [...west, ...east];
-      const all = [...bays, ...MACHINE_PARK_OVERFLOW];
+      const bays = own !== undefined ? [...[...rest, ...MACHINE_PARK_OVERFLOW].filter(b => b[0] === own), ...west.filter(b => b[0] !== own), ...east.filter(b => b[0] !== own)] : [...west, ...east];
+      const all = [...bays, ...MACHINE_PARK_OVERFLOW.filter(b => b[0] !== own)];
       return all;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
@@ -82,16 +86,17 @@ if (typeof registerVehicle === 'function') {
 // Old saves: heavy machines on old bays go to their new ones (once, right after loading, before anything is drawn). All of them are
 // taken off their old places first: one still standing on its neighbour's old bay would count as in the way there
 const PARK_V4_X = [54.2, 60.6, 67, 73.4, 79.8, 8, 1.6, -4.8, -11.2, -17.6, -24, -30.4, -36.8, -43.2, -49.6, -56];   // (6.4 u apart: he could not walk out from between the two widest)
+const PARK_V5_X = [52.4, 67.7, 75.5, 82.45];   // (excavator, grader, truck and compactor, before the lane at the end of Pass Road was left free)
 function parkMoveOld() {
-      if (!state.vehicles || state.machineParkV === 5) return;
-      const oldSpots = state.machineParkV === 4 ? [] : [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
+      if (!state.vehicles || state.machineParkV === 6) return;
+      const v5 = state.machineParkV === 5, oldSpots = v5 ? PARK_V5_X.map(x => [x, -161]) : state.machineParkV === 4 ? [] : [[26.5, 0.6], [26.5, -4.6], ...(typeof YARD_SLOTS !== 'undefined' ? YARD_SLOTS : []), ...(typeof YARD_OLD_SLOTS !== 'undefined' ? YARD_OLD_SLOTS : []), ...((typeof rwParkingSlots === 'function' && rwParkingSlots()) || [])];
       const moving = [];
       state.vehicles.forEach(v => {
         // (in the middle of something: on the low-loader or waiting for it, broken down, being driven)
         if (!PARK_HEAVY.has(v.kind) || v.llHaul || v.broken || v.id === state.riding || state.vehicles.some(r => r.kind === 'lowloader' && r.load === v.id)) return;
         // (v3 parked the excavator in the yard's second bay: it now lives in the Machine Park)
-        const spots = v.kind === 'excavator' && state.machineParkV !== 4 ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
-        if (spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6) || PARK_V4_X.some(x => Math.hypot(v.x - x, v.z + 161) < 2.3)) moving.push({ v, x: v.x, z: v.z });
+        const spots = v.kind === 'excavator' && !v5 && state.machineParkV !== 4 ? [...oldSpots, YARD_HEAVY_BAYS[1]] : oldSpots;
+        if (spots.some(([x, z]) => Math.hypot(v.x - x, v.z - z) < 0.6) || !v5 && PARK_V4_X.some(x => Math.hypot(v.x - x, v.z + 161) < 2.3)) moving.push({ v, x: v.x, z: v.z });
       });
       moving.sort((p, q) => (MACHINE_PARK_OWN[p.v.kind] === undefined) - (MACHINE_PARK_OWN[q.v.kind] === undefined));
       moving.forEach(({ v }) => { v.x = v.z = 1e6; });
@@ -103,7 +108,7 @@ function parkMoveOld() {
           : bays.find(([x, z]) => !state.vehicles.some(o => o !== v && Math.hypot(o.x - x, o.z - z) < 3.2));
         Object.assign(v, bay ? { x: bay[0], z: bay[1], rotY: bay[2] !== undefined ? bay[2] : 0 } : { x, z });
       });
-      state.machineParkV = 5;
+      state.machineParkV = 6;
       if (typeof renderVehicles3D === 'function') renderVehicles3D();
     }
 // (right behind the loading of the save, before there is a picture: from a timer, on a busy start, they stood on their old places for
@@ -213,7 +218,7 @@ function parkBody(v, m) {
       if (clear !== null && clear < 2.4) body.union(boom);
       return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.foot || d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
     }
-let parkObs = [], parkObsKey = '';
+let parkObs = [], parkObsKey = '', parkTools = null;
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
       if (state.riding !== parkLastRiding) {
@@ -227,9 +232,9 @@ function parkObstaclesFrame() {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
         return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}`;
-      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || '');
-      if (key === parkObsKey) return;
-      parkObsKey = key;
+      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || ''), tools = !state.riding && typeof farmToolsStanding === 'function' ? farmToolsStanding() : null;   // (and the farm's tools in their row: he brushed 7.5 cm into the mower's wheel on his way to the tractor)
+      if (key === parkObsKey && tools === parkTools) return;
+      parkObsKey = key; parkTools = tools;
       if (parkObs.length) { worldObstacles = worldObstacles.filter(o => !o.parkedMachine); parkObs = []; }
       list.forEach(v => {
         if (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work === v.id) return;   // (he hooks it up to the tow truck: js/maintenance.js maintLiftGround has its shape then)
@@ -239,6 +244,7 @@ function parkObstaclesFrame() {
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
+      if (tools) for (const t of tools) parkObs.push(obstacleBox(t.x, t.z, t.hl, t.hw, { rot: t.a || 0, parkedMachine: 'farmtool:' + t.key }));
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }
 // He has just climbed into this machine: its parked box goes now, not at the next frame's rebuild. For the first

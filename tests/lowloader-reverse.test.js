@@ -8,7 +8,7 @@ const { createGameContext, runInCtx, loadScript } = require('./harness');
 
 function reverse(startYaw, dist) {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js']);
-  runInCtx(ctx, `globalThis.HV_U = 1.6; function renderAllUI() {} function showToast() {} function savePersistentBrainState() {}`);
+  runInCtx(ctx, `globalThis.HV_U = 1.6; function renderAllUI() {} function showToast() {} function savePersistentBrainState() {} function getIslandGroundHeight() { return 0; }`);
   loadScript(ctx, 'js/towtruck.js');
   loadScript(ctx, 'js/maintenance.js');
   loadScript(ctx, 'js/lowloader.js');

@@ -214,7 +214,7 @@ function renderViewer() {
             <div class="flex gap-1">
               ${it.laRoleAt ? `<button data-la-film="${escapeHtml(String(it.laRoleAt))}" class="px-1.5 py-0.5 rounded bg-sky-600/90 hover:bg-sky-500 text-3xs text-white">▶ Play film</button>`
                 : (it.sub === 'Painting' || it.sub === 'Film Poster') ? '' : `<button data-take="${which === 'museum' ? 'display' : 'use'}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-emerald-700/80 hover:bg-emerald-600 text-3xs text-white">${which === 'museum' ? 'Put outside' : 'Use it'}</button>`}
-              <button data-take="dispose" data-from="${which}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-rose-800/80 hover:bg-rose-700 text-3xs text-white">Throw out</button>
+              ${which !== 'museum' && typeof livingAnimal === 'function' && livingAnimal(it.name) ? '' : `<button data-take="dispose" data-from="${which}" data-name="${escapeHtml(it.name || '')}" class="px-1.5 py-0.5 rounded bg-rose-800/80 hover:bg-rose-700 text-3xs text-white">Throw out</button>`}
             </div>
           </figure>` : '<div></div>';
         const rows = [0, 1, 2].map(r => `

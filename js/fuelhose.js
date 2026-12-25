@@ -108,7 +108,7 @@ function fuelFillers(v, from) {
         for (const [x, y, s] of list) {
           if (caps.some(c => c.s === s)) continue;
           const o = m.localToWorld(new THREE.Vector3(x * U, y * U, s * far)), d = new THREE.Vector3(0, 0, -s).transformDirection(m.matrixWorld);
-          const hit = new THREE.Raycaster(o, d, 0, far + 0.4).intersectObject(m, true).find(h => { let q = h.object; while (q && q.visible) q = q.parent; return !q && h.face && !h.object.isSprite && !(h.object.material && h.object.material.transparent); });
+          const hit = new THREE.Raycaster(o, d, 0, far + 0.4).intersectObject(m, true).find(h => { let q = h.object; while (q && q.visible) q = q.parent; return !q && h.face && !h.object.isSprite && !(h.object.material && h.object.material.transparent && !h.object.material.userData.fcamFade); });   // (see-through only for the camera, js/followcam.js: its steel is there all the same)
           if (!hit) continue;
           const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(d) > 0) n.negate(); if (n.dot(d) > -0.5) n.copy(d).negate();
           const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, metalness: 0.3 });
@@ -118,6 +118,7 @@ function fuelFillers(v, from) {
           g.position.copy(hit.point); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); scene.add(g); on.attach(g);
           caps.push({ s, g, cap });
         }
+        if (!caps.length) delete m.userData.fuelFiller;   // (none found: looked for again the next time)
       }
       return F.map(c => {
         const at = c.g.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(c.g.matrixWorld), f = Math.hypot(n.x, n.z) || 1, dx = n.x / f, dz = n.z / f, stand = { x: at.x + dx * 1.0 + dz * 0.16, z: at.z + dz * 1.0 - dx * 0.16 };

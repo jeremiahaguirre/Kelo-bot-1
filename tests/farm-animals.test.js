@@ -714,3 +714,10 @@ describe('a calf keeps up with the herd on the way (BUG-257)', () => {
     assert.ok(calf > cow * 0.85 && calf <= cow, `calf ${calf} m/s, cow ${cow}`);
   });
 });
+it('the herd goes through a gate one after another: the nearest first, the next waits close behind her, one far behind walks on (no turning about before the gate)', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/farm2view.js'), 'utf8'), body = src.match(/function cowQueue\(s, wp, dist\) \{[\s\S]*?\n    \}/)[0], farm2V = {};
+  const cowQueue = new Function('farm2V', 'FARM_U', body + '; return cowQueue;')(farm2V, 1.6), gate = { x: 0, z: 0 }, cow = (x, o = {}) => ({ x, z: 0, path: [gate, { x: -40, z: 0 }], pi: 0, area: 'pasture', ...o }), q = s => cowQueue(s, s.path[s.pi], Math.hypot(s.x, s.z));
+  const a = cow(3), b = cow(6), c = cow(20); farm2V.big = [a, b, c];
+  assert.deepEqual([a, b, c].map(q), [false, true, false]); a.pi = 1; assert.equal(q(b), true, 'she is just through: still close'); a.x = -3; assert.equal(q(b), false);
+  const d = cow(3, { by: b, stuck: 1 }); farm2V.big = [d, b]; assert.equal(q(b), false, 'she holds the first one up: on, out of her way'); farm2V.big = [cow(3, { path: [], pi: 0 }), b]; assert.equal(q(b), false);
+});

@@ -77,6 +77,8 @@ async function run(browser, base, name) {
   }, { arg: part.arg || {}, BEGIN: 60000, la: Boolean(process.env.LA || (part.arg || {}).la) });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8'));
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
+  if (process.env.EVAL) { page.on('console', m => { if (/^SAY /.test(m.text())) console.log(m.text().slice(4)); }); await page.evaluate(process.env.EVAL + '; 0'); }   // (EVAL='js': run in the page before the part begins; what it logs as 'SAY ...' is printed)
+  if (process.env.TOL) await page.evaluate(cm => { window.__solid.tol = cm * 0.016; }, +process.env.TOL);   // (TOL=2: touches from 2 cm on)
   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
   const boot = Date.now() - t0;
   const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg, costs }) => {

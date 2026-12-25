@@ -232,7 +232,9 @@ async function laStockTake(st, slot) {
       obj.matrix.copy(mw); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale); if (obj.scale.x === 1) obj.scale.x = 1.0001; obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
       const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
-      await laTake(obj, from, { put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      // (a surfboard stands edge on to him, half a metre wide: no nearer than its rail lets him, and he takes it straight up as it stands)
+      const wide = slot.kind === 'surfboard'; if (wide) obj.userData.roomAbove = true;
+      await laTake(obj, from, { want: wide ? 1.2 + 0.4 * Math.max(0, keloLongFront().r - 0.37) : 0.55, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
       await laStepBack(p0);
       return obj;
     }
@@ -253,7 +255,7 @@ function laStockReturn(st, slot) {
         const to = inner.localToWorld(new THREE.Vector3(slot.x, slot.y, slot.z));
         if (slot.kind === 'surfboard' || slot.kind === 'boogie') to.y -= LA_GARMENT_SIZE[slot.kind].d / 2 * LA_U;
         else if (LA_GARMENT_SIZE[slot.kind] && !LA_STOCK_SITS.has(slot.kind)) to.y -= LA_GARMENT_SIZE[slot.kind].h * LA_U;
-        const stands = slot.kind === 'boogie' && !slot.m, held = carriedObject;
+        const stands = (slot.kind === 'boogie' || slot.kind === 'surfboard') && !slot.m, held = carriedObject;
         setCarriedObject(null, 0, { to, parent: inner, placed: o => {
           o.updateMatrixWorld(true);
           if (!stands) slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();
@@ -269,7 +271,8 @@ function laStockReturn(st, slot) {
           const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, slot.ry || 0, slot.rz || 0, 'YXZ'));
           D.qEnd = keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(inner.getWorldQuaternion(new THREE.Quaternion())).multiply(turn);
           inner.localToWorld(D.to.set(slot.x, slot.y, slot.z)); D.to.y += held.userData.hoBottom * held.scale.y;
-          D.contact = KELO_HANDOFF.contactDown; if (D.clip) D.clip = 'putDown';
+          if (D.stood) D.stood = { ...keloLongStood(held, keloLongShape(held), false, D.qEnd), x: 0, z: 0 }, D.to.copy(to);   // (a surfboard: back as it stood, edge on, not turned face on between its neighbours)
+          else { D.contact = KELO_HANDOFF.contactDown; if (D.clip) D.clip = 'putDown'; }
         }
         setTimeout(done, 3000);
       });

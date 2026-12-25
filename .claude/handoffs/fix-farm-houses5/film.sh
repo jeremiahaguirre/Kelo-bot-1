@@ -1,0 +1,3 @@
+# S=<scratch with farm.json> film.sh <out folder> '<json>' : W, HH, LEVEL from the environment; then a sheet of every k-th picture (COLS across, TILE wide)
+D=$(dirname "$0"); O=$1; rm -rf "$O"; OUT=$O STEP=41.6667 timeout ${LIMIT:-3000} node $D/play.cjs ${SITE:-_site} $D/film.play.js "$2" > "$O.log" 2>&1; cut -c1-220 "$O.log" | tail -${LINES_:-40}
+C=$(ls "$O" | wc -l); ROWS=$(( (C + ${COLS:-5} - 1) / ${COLS:-5} )); [ -n "$NOSHEET" ] || ffmpeg -v error -y -framerate 1 -i "$O/%05d.jpg" -vf "scale=${TILE:-320}:-1,drawtext=text='%{n}':fontcolor=yellow:fontsize=18:x=4:y=4,tile=${COLS:-5}x${ROWS:-6}" -frames:v 1 -q:v 5 "$O.jpg"

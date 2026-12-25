@@ -371,10 +371,11 @@ function laPolDoor(W, parent, x, y, z, ry = 0, opts = {}) {
 const LA_DOOR = { ahead: 2.4, ms: 380, lensMs: 1500 };
 const _laDoorAt = new THREE.Vector3();
 // In the door's own frame (z = 0 the leaves, + outside): does the way from `at` along `path` go through it within LA_DOOR.ahead?
-function laDoorWanted(D, at, path, toDoor) {
+function laDoorWanted(D, at, path, toDoor, more = 0) {
       const half = D.w / 2, a = toDoor(at.x, at.z);
       if (Math.abs(a.x) < half + 0.3 && a.z < 0.9 && a.z > (D.slide ? -0.9 : -D.leafW - 0.5)) return true;
-      let x = a.x, z = a.z, left = LA_DOOR.ahead;
+      let x = a.x, z = a.z, left = LA_DOOR.ahead + more;   // (more: a surfboard's nose is so far ahead of him)
+     
       for (const q of path || []) {
         const b = toDoor(q.x, q.z), bx = b.x, bz = b.z, L = Math.hypot(bx - x, bz - z);
         if ((z > 0) !== (bz > 0)) { const k = z / (z - bz); return k * L <= left && Math.abs(x + (bx - x) * k) < half; }
@@ -385,11 +386,12 @@ function laDoorWanted(D, at, path, toDoor) {
     }
 function laDoorsTick(W, dt) {
       const at = indoorTrip.active && indoorTrip.pos;
+      const long = at && typeof carriedObject !== 'undefined' && carriedObject && typeof keloLongFlat === 'function' && keloLongFlat(carriedObject) ? 3.6 : 0;
       for (const D of W.polDoors) {
         if (!D.inv) { D.group.updateWorldMatrix(true, false); D.inv = D.group.matrixWorld.clone().invert(); D.at = new THREE.Vector3().setFromMatrixPosition(D.group.matrixWorld); D.to = (x, z) => _laDoorAt.set(x, D.at.y, z).applyMatrix4(D.inv); }
         const near = at && Math.abs(at.x - D.at.x) < 9 && Math.abs(at.z - D.at.z) < 9;
         if (!near && !D.auto) continue;
-        const now = performance.now(), want = near && Math.abs(at.y - D.at.y) < 1.5 && laDoorWanted(D, at, indoorTrip.path, D.to), open = D.getOpen();
+        const now = performance.now(), want = near && Math.abs(at.y - D.at.y) < 1.5 && laDoorWanted(D, at, indoorTrip.path, D.to, long), open = D.getOpen();
         if (want) { if (open < 1 && !D.hand) { D.auto = true; D.setOpen(open + dt * 1000 / LA_DOOR.ms); } D.since = now; continue; }
         if (!D.auto || D.hand) continue;
         // (once the lens that follows him is through as well)

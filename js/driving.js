@@ -550,11 +550,19 @@ function* drvFindPathSteps(from, to) {
       if (gi >= 0 && blocked[gi]) {
         // the nearest spot it can reach from the destination (it never parks on the slope or in a car)
         let best = null;
+        // (a bike or a scooter, that he gets off and walks on from: one with its own length clear of steep ground. Sent to the foot of a bank its front
+        // wheel was refused there three times, and he gave the trip up, BUG-507)
+        const small = me.kind === 'bike' || me.kind === 'scooter', w = small ? Math.ceil(me.len * 0.5 / PATH_CELL) + 1 : 0;
+        const level = (x, z) => { for (let r = -w; r <= w; r++) for (let c = -w; c <= w; c++) { const i = drvCell(x + c * PATH_CELL, z + r * PATH_CELL); if (i < 0 || terrain[i]) return false; } return true; };
+        for (let rad = 1; small && rad < 24 && !best; rad++) for (let a = 0; a < 24 && !best; a++) {
+          const x = goal.x + Math.cos(a / 12 * Math.PI) * rad * PATH_CELL, z = goal.z + Math.sin(a / 12 * Math.PI) * rad * PATH_CELL, i = drvCell(x, z);
+          if (i >= 0 && !blocked[i] && level(x, z)) best = { x: cx(i % C), z: cz((i / C) | 0) };
+        }
         for (let rad = 1; rad < 12 && !best; rad++) for (let a = 0; a < 16 && !best; a++) {
           const x = goal.x + Math.cos(a / 16 * Math.PI * 2) * rad * PATH_CELL, z = goal.z + Math.sin(a / 16 * Math.PI * 2) * rad * PATH_CELL, i = drvCell(x, z);
           if (i >= 0 && !blocked[i]) best = { x: cx(i % C), z: cz((i / C) | 0) };
         }
-        if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); goal = best; }
+        if (best) { drvNote('goal-moved', { from: [goal.x, goal.z].map(n => +n.toFixed(1)), to: [best.x, best.z].map(n => +n.toFixed(1)) }); if (small && state.riding) drvState.movedTo = { id: state.riding, for: { x: to.x, z: to.z }, x: best.x, z: best.z }; else if (state.riding) drvState.taken = { id: state.riding, x: to.x, z: to.z, at: Date.now() }; goal = best; }
       }
       yield;
       const nearR = 7 + me.len * 0.5;
@@ -1154,6 +1162,7 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
 function drvGrown(list, from, to, by) {
       const R = KELO_RADIUS + PATH_MARGIN + 0.01;
       return list.map(o => {
+        if (o.machines) o = { ...o, machines: false };   // (planned for a machine, also while he is still on foot)
         if (o.hw === undefined && !(o.r > 0)) return o;
         const a = obstacleProbe(o, from.x, from.z).d, g = Math.min(by, a - R, obstacleProbe(o, to.x, to.z).d - R);
         return g > 0 ? (o.hw === undefined ? { ...o, r: o.r + g } : { ...o, hw: o.hw + g, hd: o.hd + g }) : o;
@@ -1394,9 +1403,9 @@ if (typeof findPath === 'function') {
 
 // --- While it moves (js/motion.js keloLocomote asks each step) ---------------------------------------
 // Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
-function drvBadGround(x, z) {
+function drvBadGround(x, z, land = drvTerrain()) {   // (land: the grid, asked for once by whoever looks at thousands of places)
       const i = drvCell(x, z);
-      return i >= 0 && drvTerrain()[i] === 1;
+      return i >= 0 && land[i] === 1;
     }
 function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
@@ -1561,6 +1570,7 @@ function drvWayRound(p) {
 // it gives up and says so (walkGiveUp) rather than folding or clipping.
 function drvArticStep(m, err, p, dist, dt, me) {
       const S = drvState, now = performance.now(), A = me.artic;
+      drvArticTrail(p, m.heading, me);
       S.rev = false; S.turning = false; S.backoff = null; S.pullOn = null;
       const who = dist > 1 ? drvMoversAhead(p, m.heading, me, false) : null;
       let hold = false;
@@ -1580,9 +1590,31 @@ function drvArticStep(m, err, p, dist, dt, me) {
       if (clip) {
         if (!S.clipSince) { S.clipSince = now; drvNote('artic-clip', { at: clip }); }
         hold = true;
-        if (now - S.clipSince > 8000) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
+        if (now - S.clipSince > DRV_ARTIC_HELD_MS && drvArticHeld('clip')) S.clipSince = 0;
+        if (now - S.clipSince > 8000 && S.clipSince) { S.clipSince = 0; drvNote('artic-no-room'); if (typeof walkGiveUp === 'function') walkGiveUp('no-room-for-the-rig'); }
       } else S.clipSince = 0;
       return { rev: false, rateCap: m.speed / R, creep: Math.abs(steerErr) > 0.3 && dist > 1.5 ? 0.6 : 0, hold, steerErr };
+    }
+// The low-loader's own tracks, a pose every DRV_TRAIL.STEP: tractor, and where the trailer's axles stood. Held by something that stands there it
+// backs out along them (js/lowloader.js articBackOut): where it has just been there is room, for the trailer too. Before, it only ever went
+// forward: a centimetre in at the garage hall's corner it stood there, planned the same way every second and gave up, for good (BUG-545)
+const DRV_TRAIL = { STEP: 0.3, LONG: 34 }, DRV_ARTIC_HELD_MS = 1500;
+function drvArticTrail(p, h, me) {
+      const S = drvState, m = me.v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[me.v.id] : null, ax = m && m.userData && m.userData.llAxle;
+      if (!ax) return;
+      const T = S.articTrail && S.articTrail.id === me.v.id ? S.articTrail : (S.articTrail = Object.assign([], { id: me.v.id })), l = T[T.length - 1], d = l ? Math.hypot(p.x - l.x, p.z - l.z) : Infinity;
+      if (l && d < DRV_TRAIL.STEP) return;
+      if (l && d > 3) T.length = 0;   // (it was set somewhere else since)
+      T.push({ x: p.x, z: p.z, h, ax: ax.x, az: ax.z });
+      if (T.length > DRV_TRAIL.LONG / DRV_TRAIL.STEP) T.shift();
+    }
+// It can't go on ahead. True when the drive under way (js/vehicles.js driveVehicleRun: articSolo) gets it out of there: every wait of it ends now
+function drvArticHeld(why) {
+      const S = drvState;
+      if (!S.articSolo || S.articSolo !== state.riding) return false;
+      if (!S.articHeld) { S.articHeld = why; drvNote('artic-held', { by: why }); }
+      state.targetPos = { x: state.botPos.x, z: state.botPos.z }; currentPathKey = '';
+      return true;
     }
 // How far to steer to keep on a planned curve W { pts: [{ x, z, h }] a unit apart, i }: its bend there, how far the heading is off it and how far
 // the rig stands beside it. (Only aimed at the next point, 8 to 16 u ahead, it left the curve by 2 u and met the Workshop's corner)
@@ -1600,8 +1632,17 @@ function drvArticTrack(W, p, m) {
 function drvArticClipped(me, p, heading) {
       const pts = typeof me.artic.corners === 'function' ? me.artic.corners(me.v, p, heading) : [];
       // (its own parked footprint and the machine on its deck are skipped inside drvSpotBlocked: no list swapped per frame)
-      for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15)) return [+x.toFixed(1), +z.toFixed(1)];
+      for (const [x, z] of pts) if (drvSpotBlocked(x, z, me, 0.15) && !drvArticLeaves(me, x, z, heading)) return [+x.toFixed(1), +z.toFixed(1)];
       return null;
+    }
+// A corner by another vehicle that lies behind it, and by nothing else: driving on takes it away from there. (The low-loader had let the excavator down
+// behind its trailer in the quarry; that held it, and to get free it backed up, into the excavator)
+function drvArticLeaves(me, x, z, heading) {
+      if (drvBadGround(x, z)) return false;
+      // (its own parked box, there or left over, is none; a parked machine has a box among the obstacles, a little wider than itself)
+      const own = o => o.parkedMachine === me.v.id || (me.v.load && o.parkedMachine === me.v.load);
+      const on = [...drvOtherVehicles(me).filter(o => drvInBox(o, x, z, 0.15)), ...worldObstacles.filter(o => !own(o) && obstacleProbe(o, x, z).d < 0.15)];
+      return on.length > 0 && on.every(o => (o.v || o.parkedMachine) && (x - o.x) * Math.sin(heading) + (z - o.z) * Math.cos(heading) > 0);
     }
 // Driven straight on by `far`: its front end stays on clear ground all the way, and there its body touches nothing more
 // than it does now (on the way its flank may still brush the margin of what it is passing)
@@ -1721,7 +1762,7 @@ function drvBlockedMove(p, nx, nz, sx, sz) {
         if (will && !was) {
           const now = performance.now();
           drvState.frontStuck = true; drvStuckAt(wx1, wz1);
-          if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); }
+          if (now - drvState.lastStop > 1500) { drvState.lastStop = now; drvNote('stop-slope', { at: [nx, nz].map(n => +n.toFixed(1)) }); drvArticHeld('slope'); }
           return true;
         }
         if (near.length) {

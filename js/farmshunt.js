@@ -206,19 +206,22 @@ async function farmToolDrive(v, target, near = 0, face = null) {
         if (q && Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 6 && !(await farmDrive(v, q, 1, 180000, 3)) && state.riding !== v.id) return false;
         if (state.riding !== v.id) return false;
       }
+      // (looked for a moment ago from here to there, and there was none: not again, it takes him 20 s, standing)
+      const no = farmToolDrive.no, p0 = { ...state.botPos }; if (no && no.id === v.id && Date.now() - no.at < 60000 && Math.hypot(no.x - p0.x, no.z - p0.z) < 1 && Math.hypot(no.to.x - to.x, no.to.z - to.z) < 8) return false;
       let T = await farmToolRoute(me, to, Math.max(1, near), face);
       // (from the end of a strip by the pasture there is no such way about: turned round on to the field road first, 9 m nearer the yard, and planned from there)
       if (!T && state.riding === v.id && !farmInYard(state.botPos) && farmInYard(to)) {
         const l = farmLocalOf(state.botPos.x, state.botPos.z);
         if (l.dm > FARM_YARD.d1 + 12 && l.xm > 64 && l.xm < 110 && (await farmDrive(v, farmWorld(77.2, l.dm - 9), 1, 90000, 3)) && state.riding === v.id) T = await farmToolRoute(drvRiding(), to, Math.max(1, near), face);
       }
+      if (!T && state.riding === v.id && (farmToolRoute.why || {}).seen > 4000) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
       if (!T || state.riding !== v.id) return false;
       const e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
       return ok && !T.out && state.riding === v.id && d() < Math.max(1.05, near) ? 'there' : false;
     }
 // Into its bay as it is to stand there, nose first (js/farm.js farmPark): to before it, and in by one curve or a turn to and fro. False: no way
 async function farmBayIn(v, bay) {
-      if (!FARM_BARE.test(v.kind) || state.riding !== v.id) return false;
+      if (!(FARM_BARE.test(v.kind) || v.kind === 'graintruck') || state.riding !== v.id) return false;   // (the grain truck too, BUG-553)
       const h = (bay[2] || 0) + Math.PI / 2, at = { x: bay[0], z: bay[1] }, l = farmLocalOf(at.x, at.z);
       // (the compact tractor comes out of the gap by the hay shed, on the bay's one side; the others from the yard before theirs)
       const pre = v.kind === 'farmcompact' ? { x: at.x + Math.sin(h) * 8, z: at.z + Math.cos(h) * 8 } : farmWorld(l.xm, l.dm - 3.5);

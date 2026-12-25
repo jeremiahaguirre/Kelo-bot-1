@@ -214,7 +214,7 @@ async function farmToolDrive(v, target, near = 0, face = null) {
         const l = farmLocalOf(state.botPos.x, state.botPos.z);
         if (l.dm > FARM_YARD.d1 + 12 && l.xm > 64 && l.xm < 110 && (await farmDrive(v, farmWorld(77.2, l.dm - 9), 1, 90000, 3)) && state.riding === v.id) T = await farmToolRoute(drvRiding(), to, Math.max(1, near), face);
       }
-      if (!T && state.riding === v.id && (farmToolRoute.why || {}).seen >= FARM_ROUTE.most) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
+      if (!T && state.riding === v.id && (farmToolRoute.why || {}).seen > 4000) farmToolDrive.no = { id: v.id, at: Date.now(), x: p0.x, z: p0.z, to };
       if (!T || state.riding !== v.id) return false;
       const e = T[T.length - 1], ok = await farmFollow(v, { x: e.x, z: e.z }, T);
       return ok && !T.out && state.riding === v.id && d() < Math.max(1.05, near) ? 'there' : false;

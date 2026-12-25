@@ -546,6 +546,12 @@ async function farmAtCoupling(v, key) {
       // (a three-point turn where one curve does not fit, js/farmshunt.js)
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR))) path = way(); }
+      // (come to its place with the tool on, but crosswise, and no way to turn there: out to a spot before it and in again from there. The hay wagon stayed on
+      // the tractor and went into its bay with it, live too, 2026-12-25)
+      if (!path && !nose && farmToolOn(v.id)) for (const q of leads.concat(land)) {
+        if (state.riding !== v.id) return false; if (here() && Math.abs(manWrap(state.botRotY - h)) < 0.35) break;
+        if (Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) > 2 && !(await farmDrive(v, q, 1, 90000, 3))) continue; path = await look(); if (path) break;
+      }
       if (path) {
         // (from here on it is his own, and he waits till the map of what is drawn there says so: on his way to it he went through the drill)
         farmImplState.coupling.near = true;

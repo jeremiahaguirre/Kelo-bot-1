@@ -3,7 +3,7 @@ const V = require('./solid-parts-vehicles.cjs'), LL = V.v7.arg.ll, b = V.v4b.arg
 const pick = 'A pickup truck', mix = 'A concrete mixer truck', dump = 'A dump truck';
 const over = [[-152, -100], [-170, -183], [-150, -110]];
 const M = { p4: one('v4b', { fleet: [...b.fleet, LL] }),
-  t66: one('v6', { v: pick, from: [66, -90, 1.57] }), t20: one('v6', { v: pick, from: [20, -30, 0] }), t40: one('v6', { v: mix, fleet: [mix, 'A heavy wrecker tow truck'], from: [40, -28, 0] }),
+  t66: one('v6', { v: pick, from: [66, -90, 1.57] }), t20: one('v6', { v: pick, from: [20, -30, 0] }), t40: one('v6', { v: mix, fleet: [mix, 'A heavy wrecker tow truck'], from: [40, -30.4, 0] }),
   wbd: one('v4b', { fleet: [dump], trips: [[dump, ...over]] }), wbl: one('v4b', { fleet: [LL], trips: [[LL, ...over]] }) };
 const gr = 'A motor grader with a 14 ft moldboard', co = 'A combine harvester, class 7 (rotary)', at = [63.5, -44, 1.776];
 Object.assign(M, { tg: one('v6', { v: gr, fleet: [gr, 'A heavy wrecker tow truck'], from: at }), tc: one('v6', { v: process.env.COMB || co, fleet: ['A heavy wrecker tow truck'], from: at }),

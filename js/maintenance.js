@@ -618,6 +618,7 @@ if (typeof garageHallVisit === 'function') {
 // ever goes where the tow machine has just been), unhooks there and leaves it for the repair.
 const MAINT_TOWERS = ['wrecker', 'dozer', 'truck', 'excavator', 'grader', 'mixer', 'farmbigtractor', 'farmtractor'];
 const MAINT_CHAIN = 3;   // units of chain between the two
+const MAINT_LIFT_ASKEW = [0.1, -0.1, 0.18, -0.18];   // radians: how far off its line the tow truck may stand where there is no room straight behind it (maintTowEnds)
 const MAINT_REACH = 1.5, MAINT_REACH_TURN = 0.2;   // how close (units) and how straight (radians) the tow machine must stop to hook up
 const MAINT_TOW_ARRIVE = 4;   // units: the tow machine got to the shop spot
 // (or as near as a drive there counts as arrived: a spot by a building is reached at its edge, js/scene.js
@@ -791,12 +792,20 @@ async function maintTowEnds(v, tow, to, lift) {
         const E = { rear, spot, faceA, score: to && ((to.x - v.x) * fx + (to.z - v.z) * fz) * sgn < 0 ? 1 : 0, opts: { rotY: faceA } };
         out.push(E);
         if (!planned || !to) continue;
-        const h = faceA + Math.PI / 2, me = Object.assign({}, drvSize(tow, vehicleMeshes[tow.id]), { v: tow });
+        const h0 = faceA + Math.PI / 2, me = Object.assign({}, drvSize(tow, vehicleMeshes[tow.id]), { v: tow }), near = drvOtherVehicles(me);
+        // (no room for it straight in line: a little askew then, about the end it takes hold of. In the mouth of the lane between the Workshops the pickup
+        // was never towed in: straight behind it the tow truck's side stood in what is beside the road)
+        let h = h0;
+        if (lift && rigFit(me, null, rigGround(me, spot, spot), near)({ x: spot.x, z: spot.z, h })) for (const d of MAINT_LIFT_ASKEW) {
+          const o = tb.len / 2 - tb.cx, at = { x: spot.x + (Math.sin(h0 + d) - Math.sin(h0)) * o, z: spot.z + (Math.cos(h0 + d) - Math.cos(h0)) * o };
+          if (rigFit(me, null, rigGround(me, at, at), near)({ x: at.x, z: at.z, h: h0 + d })) continue;
+          h = h0 + d; Object.assign(spot, at); E.faceA = faceA + d; E.askew = d; break;
+        }
         E.opts = { rig: { goals: [16, 12, 8, 5, 3].map((back, i) => ({ x: spot.x, z: spot.z, h, back, cost: i * 6 })) } };
-        const fit = rigFit(me, null, rigGround(me, spot, spot), drvOtherVehicles(me));
+        const fit = rigFit(me, null, rigGround(me, spot, spot), near);
         E.score = fit({ x: spot.x, z: spot.z, h }) ? 5000 : 0;
         // (he gets in there: never a spot with its cab door over the water)
-        const door = typeof boardingSpot === 'function' ? boardingSpot(Object.assign({}, tow, { x: spot.x, z: spot.z, rotY: faceA })) : spot;
+        const door = typeof boardingSpot === 'function' ? boardingSpot(Object.assign({}, tow, { x: spot.x, z: spot.z, rotY: E.faceA })) : spot;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(door.x, door.z) < WATER_LEVEL + 0.02) E.score += 5000;
         const was = maintTow, T = { tow, v, trail: [], following: true, lift, rear, hitchOff: tb.cx - tb.len / 2 };
         const way = rigRouteAs(tow, { x: spot.x, z: spot.z, h }, to, () => { maintTow = T; }, () => { maintTow = was; });
@@ -807,10 +816,10 @@ async function maintTowEnds(v, tow, to, lift) {
         E.score += Math.round(L);
         if (turnTo > 0.35) {
           // (what hangs on the hook is not in its own way)
-          const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
+          const on = await rigPlanTo(me, { x: spot.x, z: spot.z, h, l: h0 }, rigJoins(spot, way), { load: maintTowLoad(T), others: drvOtherVehicles(me).filter(o => o.v.id !== v.id) });
           // (no curve on to the way: the whole of it, truck and load together, as he will drive it. With LA a pickup before the hall north of the
           // Workshop was lifted by the end from which there is none, though by the other there is, BUG-522)
-          const rig = on ? null : maintTowRig(T, to), whole = rig && (await maintTowWhole(T, to, rig.rig.goals, rig.rig.load, { x: spot.x, z: spot.z, h, l: h }, way));
+          const rig = on ? null : maintTowRig(T, to), whole = rig && (await maintTowWhole(T, to, rig.rig.goals, rig.rig.load, { x: spot.x, z: spot.z, h, l: h0 }, way));
           E.score += on ? Math.round(on.length * 0.3) : whole === 'goes' ? 1000 : whole ? Math.round(whole.length * 0.3) : 2000;
         }
       }

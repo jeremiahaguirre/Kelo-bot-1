@@ -838,6 +838,16 @@ function vsAskLand(x0, z0, x1, z1) {
       if (!vsReady()) return;
       for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) vsMap.ask.push([i, j, false]);
     }
+// The same at once, a few milliseconds of each frame, for who plans a long way there from afar. Off the valley's grid a square once looked at was never
+// looked at again but close by him: the bank of topsoil at the quarry, made since, was not on the map, and the low-loader drove its load into it, BUG-570
+async function vsLandAgain(x0, z0, x1, z1) {
+      if (!vsReady()) return;
+      let t0 = performance.now();
+      for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) {
+        const J = vsTileJob(i, j), late = async () => { if (performance.now() - t0 > 3) { await keloNextFrame(); t0 = performance.now(); } };
+        if (J) { let r; do { r = J.steps.next(); await late(); } while (!r.done); vsTilePut(J, r.value); } else await late();
+      }
+    }
 // The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
 function vsLookAt(points, r) { for (const _ of vsLookAtSteps(points, r)); }
 // (one tile a step)

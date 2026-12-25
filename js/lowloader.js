@@ -1561,6 +1561,7 @@ async function lowloaderTransport(v, to, job) {
       llRecovering = true; llHauling = v.id;
       try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; }
     }
+const LL_LAND = 90;   // units round the place it goes to: looked over before the way there is planned
 async function llTransportRun(v, to, job) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
       const ll = lowloaderFor(v);
@@ -1585,6 +1586,7 @@ async function llTransportRun(v, to, job) {
       v.llHaul = Object.assign(v.llHaul || {}, { to: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) }, job: String(job || '').slice(0, 80) });
       maintNote('lowloader-move', { id: v.id, ll: ll.id, from: [+v.x.toFixed(1), +v.z.toFixed(1)], to: v.llHaul.to });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      if (typeof vsLandAgain === 'function') await vsLandAgain(to.x - LL_LAND, to.z - LL_LAND, to.x + LL_LAND, to.z + LL_LAND);
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
       let side = null, heading = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {

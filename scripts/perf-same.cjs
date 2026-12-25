@@ -47,8 +47,10 @@ async function begin(page, area) {
   if (area === 'drive') { await holdArea(page, 'town'); return page.evaluate(async () => {
     state.belongings.push({ name: 'A pickup truck', category: 'vehicle' }); const v = registerVehicle('A pickup truck'); renderVehicles3D(); for (let i = 0; i < 40 && (i < 12 || vglbPending.length); i++) await __frames(10, 50);
     Object.assign(v, { x: 40, z: -106, rotY: Math.PI }); renderVehicles3D(); state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos };
-    clearInterval(window.__iv); window.__iv = setInterval(() => { if (window.__hold) Object.assign(window.__hold, { x: state.botPos.x, z: state.botPos.z, dist: 16, pitch: .4 }); }, 16);
-    const E = [[-20, -106], [60, -150]]; window.__legs = []; (async () => { for (let i = 0; ; i++) { window.__legs.push(String(await driveVehicle(v, { x: E[i % 2][0], z: E[i % 2][1] }, 'A drive'))); await new Promise(r => setTimeout(r, 200)); } })();
+    window.__hold1 = () => { if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; };   // (held as practising or busy he does not drive off: the drive holds him itself)
+    clearInterval(window.__iv); window.__iv = setInterval(() => { const c = keloClip.cur; if (c && c.A.name === 'drive' && c.phase === 'in') c.t = 99;   // (his climb in runs by real time here: it would last minutes)
+      if (window.__hold) Object.assign(window.__hold, { x: state.botPos.x, z: state.botPos.z, dist: 16, pitch: .4 }); }, 16);
+    const E = [[-20, -106], [60, -150]]; window.__legs = []; state.isPracticing = state.isBusy = false; (async () => { for (let i = 0; ; i++) { window.__legs.push(String(await driveVehicle(v, { x: E[i % 2][0], z: E[i % 2][1] }, 'A drive'))); await new Promise(r => setTimeout(r, 200)); } })();
     return 'pickup';
   }); }
   if (area === 'yard') {   // (his parked vehicles in the picture: HIS, names by `;`)

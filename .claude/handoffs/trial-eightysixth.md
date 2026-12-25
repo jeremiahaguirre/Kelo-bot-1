@@ -186,6 +186,19 @@ Day and night, hours 0 to 9 on both: vehicles 0, page errors 0, stood 0; he live
 New game, $0: four machines asked for one after another, about 8,000 clock s each. Fifth, sixth and first board: not seen.
 NOT done: frame times on the last code (last-round/ft.sh, alone on the machine: LA street, town, farm; High and Low); smoke, build:web.
 
+## Update 3 #8 (2026-12-24), game code b25591f (live is main 8c6d6d21)
+### The ring, BUG-546: cured (js/driving.js only, tests/drive-ring.test.js)
+Cause, by the log: with LA there drvChainRoute's `inward` branch takes a truck past the grid's edge for one that must come in by a gate, though the quarry lies outside too; inside, drvGridExitRoute sends it out again. The `edge-route` note is that gate's way on to the quarry, not a way home.
+Cure: drvState.ring counts how often he is sent back in on one drive (one goal, one vehicle). The first time nothing changes; the second time drvRingIn refuses it and drvRingOut goes over the open ground (note `ring-out`); blocked there: as before.
+### Beside fad2f106 (High, one play each; cmpb.py)
+- With LA to the quarry: all 17 arrive (12 yard spots, qf, qh, three starts), 23 to 97 s, 0 touches. The spots that arrived before: the same second. Pickup 142 s and home (fad2f106 never).
+- 20 parts with and without LA: 39 of 40 pairs the same in every step, time and touch; v9 with LA 266 / 264 s once, then 264 on both, twice. l18, mixer both ways, grain truck, dump truck, pickup without LA: the same.
+- NOT the same: the grain truck with LA went into the ring and came out by itself, 176 s; now 153.
+- Grain truck's way home refused once: broken down by chance (wh.cjs says why); on fad2f106 too with seed 11. The mixer's way home from the farm road with LA is refused on both, not looked into.
+- Nearest tests 668 of 668; build:web, smoke (0 page errors), old save of live: good. Full tests: the coordinator.
+### Tools
+q8.txt (the table, for q.sh), cmpb.py <scratch> <new> <old>, wq.cjs (pickup), wh.cjs (why no way home), ft2.sh <scratch> <new> <rounds> and ftsum.py (frame times). perf-same has the area `drive`: his pickup by the north and south road; his climb in is skipped there, it runs by real time under that tool's clock.
+
 ### The last numbers of Update 3 #7, on fad2f106 (before BUG-546's cure), High, no LA, beside live
 Day and night, hours 0 to 23, one play an hour (solid-parts-late.cjs, 29 min of game clock), all 48 whole: vehicles in things 0 / 0 s, page errors 0 / 0, never 30 s stood with a way to go. He in things, live / new: 5.29 / 7.92 s: snowball he rolls 2.52 / 6.08 (at most 5.1 / 6.9 cm; the card came up 10 / 21 times, for each about the same), e-scooter 1.58 s in 20 hours, at most 5.1 cm / 1.34 s all in hour 13, 12.5 cm, his doorstep 0.93 / 0.03, else 0.26 / 0.47. On foot 39,448 / 44,830 m, driven 4,788 / 477 m: practice rides on the e-scooter about 151 / 20, he does not repeat a practice at once (read in js/loopguard.js as meant); one ride is the same, 23 m.
 New game, $0 (fix-line-delivery2/newgame0.js), to its end: machines sent at 62, 8,106, 16,131, 24,164, 31,879, 39,567 clock s, each set down before the next was asked for; the first board, a homemade weather station, tested and stored at 53,949 s; wallet 0, ledger empty. One walk given up, at 49,088 s: held at the Workshop's door by the bar of his own parked e-scooter (0.3 to 0.6, 9.0 to 9.7); he went on by himself.
@@ -193,3 +206,8 @@ New game, $0 (fix-line-delivery2/newgame0.js), to its end: machines sent at 62, 
 1 of about 23 homecomings, live 0 of about 153: wheeling it in at its dock he stands at (20.99, 5.63) from 236 to 237 s of the play, card "Bringing the e-scooter home", while the bar comes past at (21.28, 5.39): trunk 12.5 cm in steerPivot_rubber, 10.8 in steerPivot_steel, 0.67 s. He came in from the north side, by (22.4, 9.8), 232.5 s. Cause not looked for; js/escooter.js scooterRideHome, scooterWheelIn, scooterRollOn.
 Play it again (about 4 min): `bash last-round/setup.sh <scratch>`, the _site of fad2f106 as <scratch>/b/n5, then
 `echo "late13 n5 0 late13 solid-parts-late.cjs 582 0 3000" > <scratch>/l; NODE_PATH=$(npm root -g) bash <scratch>/t/q.sh <scratch>/l 1`; the hits are in <scratch>/o/late13.txt. Seed 582, no LA, LATE off, High. The whole output and where he was every half second: last-round/hour13.txt. On other game code his hour may run otherwise and not come by here: play fad2f106 first.
+
+### Update 3 #8, after that: frame times and v8, v9
+Frame times of b25591f against live, alone, 3 rounds in turns (live against itself): HIGH 12 h town +0.9 % (-2.6), farm +0.3 (-0.9), LA street -1.4 (+0.3), beach -1.4 (-0.9), drive 0.0 (+0.6); 22 h town +1.9 (+0.2), street +2.3 (+0.8). LOW 12 h town +1.5 (+0.1), farm +1.1 (-0.2), street +2.8 (+1.8), beach +1.4 (+1.7), drive +1.1 (+0.2); 22 h town -0.7 (-0.3), street +3.3 (-0.3). Really slower: only LA street on Low at 22 h, about 0.4 ms (all three rounds). High at 22 h not settled (rounds -0.3 to +5.7).
+v8, v9 on 382edad6 beside live, High, seeds 7, 11, 23, with and without LA: v8 261 s (live 283 to 287), nothing in the boat trailer in 6 of 6; v9 263 to 267 s (live 190). No vehicle in a thing in 12 plays; he once, v9, LA, seed 23, one frame, 3.2 cm.
+v9's 77 s more (vu.cjs logs it): hose work by hand live skips 51.5 (filling the trailer 23.5, fuelling the excavator 28); standing before he tows off 8.3 (fuelTowWay searches 9.2 s for a way for the whole rig and finds none); then he stops by the machine, gets out, in again and on 6 u: 8; longer walk with the hose 6.2; the rest small. Not changed: the coordinator's word first.

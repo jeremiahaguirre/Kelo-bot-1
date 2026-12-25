@@ -280,8 +280,10 @@ function garageLiftFor(v, service) {
 function hallLiftSpot(lift) {
       if (lift === 'floor') return { x: GARAGE_HALL_BAYS[1].x, z: 1.2 };
       const d = lift === 'columns' ? null : WORKSHOP_MACHINES[lift];
-      return d && d.at ? { x: d.at.x, z: d.at.z } : { x: HALL_LIFT_BAY.x, z: 1.2 };
+      return d && d.at ? { x: d.at.x, z: d.at.z + (lift === 'lift2' ? LIFT2.back : 0) } : { x: HALL_LIFT_BAY.x, z: 1.2 };
     }
+// Whether a vehicle stands on the two-post lift's place
+function hallLift2Near(x, z) { const s = hallLiftSpot('lift2'), p = hallToWorld(s.x, s.z); return Math.hypot(p.x - x, p.z - z) < 1; }
 // Raise the lift he uses (and the vehicle on it) to h over the floor
 async function hallLiftTo(ctx, h, ms = 2500) {
       const v = wnTrip.vehicle, from = wnTrip.liftH || 0;

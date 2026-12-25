@@ -46,6 +46,7 @@ function keloDoorRoom(m, K) {
         if (full && typeof WS_DOOR_LIST !== 'undefined') for (const d of WS_DOOR_LIST) if (d.kind === 'roll' && d.part && d.part.parent) { box.setFromObject(d.part); if (v.x > box.min.x - 0.6 && v.x < box.max.x + 0.6 && v.z > box.min.z - 0.6 && v.z < box.max.z + 0.6) full = false; }   // (shut or open: it comes down behind him)
         if (!full) break;
       }
+      if (full && typeof hallLift2Near === 'function' && hallLift2Near(P.x, P.z)) full = false;   // (on the two-post lift: its post stands before the door's edge)
       m.userData.doorRoom = { x: P.x, z: P.z, y, full }; return full ? K : K.tight;
     }
 function keloDoorOf(m) {

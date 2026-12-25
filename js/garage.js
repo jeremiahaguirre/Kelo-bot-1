@@ -65,8 +65,8 @@ function garageDoorHung(door, grip) {
 const PARTSWASHER_BESIDE = { side: [0.6, 0.72], out: [0.6, 0.22] };   // (js/additive.js AM_DOOR_BESIDE: this door goes on 17 cm past its handle)
 const PARTSWASHER_LOAD = new THREE.Vector3(0, 0.2, 0.42);   // (from its turntable's middle to the near side of what lies on it, units)
 
-const LIFT2 = { x: 12, z: 5.6 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it
-gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { ...LIFT2, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
+const LIFT2 = { x: 12, z: 4.2, back: 1.4 }, LIFT4 = { x: 12, z: -4.6 };      // bay 4: the two-post in front, the four-post behind it (back: so far behind its posts a car's middle stands on it, or its doors open into them)
+gh({ key: 'lift2', name: 'Two-post lift', short: 'two-post lift', at: { x: LIFT2.x, z: LIFT2.z, ry: 0 }, size: { w: 5.6, h: 5.8, d: 1 }, posts: [{ x: -2.5, z: 0, r: 0.4 }, { x: 2.5, z: 0, r: 0.4 }], skill: 'Using a two-post lift', model: () => twoPostLiftModel(4.5, 1.6), stand: { x: 9.6, z: 7.4 } });
 gh({ key: 'lift4', name: 'Four-post lift', short: 'four-post lift', at: { ...LIFT4, ry: 0 }, size: { w: 5.2, h: 3.6, d: 9.1 }, posts: [-1, 1].flatMap(x => [-1, 1].map(z => ({ x: x * 2.4, z: z * 3.9, r: 0.35 }))), skill: 'Using a four-post lift', model: () => fourPostLiftModel(8.8, 3.2), stand: { x: 9.0, z: -4.0 } });
 gh({ key: 'tirechanger', name: 'Tire changer', short: 'tire changer', at: { x: 1.1, z: -11.4, ry: 0 }, size: { w: 1.42, h: 2.84, d: 1.79 }, skill: 'Changing tires', model: tireChangerModel });
 gh({ key: 'balancer', name: 'Wheel balancer', short: 'wheel balancer', at: { x: 3.25, z: -11.4, ry: 0 }, size: { w: 1.8, h: 2.1, d: 1.3 }, skill: 'Balancing wheels', model: wheelBalancerModel });

@@ -1,0 +1,21 @@
+// Which roofs let the sun through: per building, places on the floor from which something is seen towards the sun, though nothing there throws a shadow. arg {"hours":[9,11,16],"keys":[...]}
+H.hold(); { const F = farmState(); F.owned.mill = F.owned.rollermill = true; } H.farm(); await H.go(5000); H.free = false; const out = [];
+const hourTo = h => { const cal = ensureCalendar(); cal.startDayOfYear = arg.doy || 172; cal.epoch = Date.now() - ((h - cal.startHour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); };
+let cam = null; exploreCameraUpdate = () => { if (!cam) return false; camera.position.set(cam[0], cam[1], cam[2]); controls.target.set(cam[3].x + 0.5, cam[3].y + 2, cam[3].z + 0.5); camera.lookAt(controls.target); camera.updateMatrixWorld(true); return true; };
+const R = new THREE.Raycaster(), up = new THREE.Vector3(), o = new THREE.Vector3(), box = new THREE.Box3();
+const shown = m => { for (let q = m; q; q = q.parent) if (!q.visible) return false; return true; };
+for (const h of arg.hours || [9, 11, 16]) { hourTo(h); await H.go(1500); scene.updateMatrixWorld(true);
+  let sun = null; scene.traverse(q => { if (q.isDirectionalLight && q.castShadow && (!sun || q.intensity > sun.intensity) && q.visible) sun = q; }); const dir = sun.getWorldPosition(new THREE.Vector3()).sub(sun.target.getWorldPosition(new THREE.Vector3())).normalize();
+  for (const [key, away] of (arg.keys || Object.keys(farmBuildingMeshes)).flatMap(k => [[k, 0], [k, 45]])) { const g = farmBuildingMeshes[key]; if (!g || !g.visible) { out.push(h + ' ' + key + ': not there'); continue; }
+    cam = [g.position.x + away, g.position.y + 2.5 + away / 6, g.position.z + away, g.position]; await H.go(1200); scene.updateMatrixWorld(true);   // (seen from inside it, and from the yard: what throws the shadow may change with the distance)
+    const all = []; g.traverse(m => { if (m.isMesh && !m.isInstancedMesh && !Array.isArray(m.material) && (m.castShadow || !(m.material.transparent && m.material.opacity < 0.9)) && m.visible && m.material.visible !== false) all.push(m); });
+    farmGroup.traverse(m => { if (m.isMesh && !m.isInstancedMesh && !Array.isArray(m.material) && m.castShadow && !all.includes(m)) { let q = m; while (q && q !== g) q = q.parent; if (!q) all.push(m); } });
+    all.forEach(m => { if (m.castShadow && Object.hasOwn(m, 'raycast')) delete m.raycast; });   // (the shade boxes: seen by no ray, but they throw the shadow)
+    const cast = all.filter(m => m.castShadow && shown(m)), side = new Map(); box.setFromObject(g); const spots = []; let n = 0, cover = 0, leak = 0; const who = {};
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { o.set(box.min.x + (i + .47) / 7 * (box.max.x - box.min.x), g.position.y + 0.8, box.min.z + (j + .53) / 5 * (box.max.z - box.min.z)); n++;
+      R.set(o, dir); R.far = 90; all.forEach(m => { side.set(m.material, side.has(m.material) ? side.get(m.material) : m.material.side); m.material.side = THREE.DoubleSide; }); const seen = R.intersectObjects(all.filter(m => shown(m) && m.material.colorWrite !== false), false)[0]; side.forEach((v, m) => { m.side = v; });
+      if (!seen) continue; cover++;
+      const S = new Map(); cast.forEach(m => { const q = m.material; if (!S.has(q)) { S.set(q, q.side); } }); S.forEach((v, q) => { const d = q.shadowSide; q.side = d === null || d === undefined ? v : d === THREE.FrontSide ? THREE.BackSide : d === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide;   /* (the faces turned from the sun are drawn: those are turned to this ray, which comes from below) */  }); const hits = []; cast.forEach(m => THREE.Mesh.prototype.raycast.call(m, R, hits)); const c = hits[0];   /* (straight: the shade plates have layers of their own) */ S.forEach((v, q) => { q.side = v; });
+      if (!c) { leak++; { const L = farmInLocal(key, o, {}), r = v => (Math.round(v * 10) / 10); spots.push(r(L.x) + ',' + r(L.z)); } const k = (seen.object.name || seen.object.userData.piece || '?') + '/' + seen.object.material.name; who[k] = (who[k] || 0) + 1; } }
+    out.push(`${h} ${key} ${away ? 'from the yard' : 'from inside'}: covered ${cover} of ${n}, sun through ${leak} ${leak ? JSON.stringify(who).slice(0, 120) + ' at (m) ' + spots.join(' ') : ''}`); } }
+out.unshift('buildings: ' + Object.keys(farmBuildingMeshes).join(' ')); return out.join('\n');

@@ -91,7 +91,7 @@ function weldStudioFixtures(g, post, glow) {
       if (post) [[WELD_HOOD.hook, 3.1], [WELD_EXTRACTOR, 5.5]].forEach(([p, h]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, h, 0.2), post); m.position.set(p.x, h / 2, p.z - 0.1); m.castShadow = true; g.add(m); });
     }
 // Where the strap lies on the hook (world)
-const weldHookRest = out => weldLocal(WELD_HOOD.hook.x, WELD_HOOD.hook.y, WELD_HOOD.hook.z + 0.335 * WELD_U, out);
+const weldHookRest = out => weldRig.away ? out.copy(weldRig.away.hook) : weldLocal(WELD_HOOD.hook.x, WELD_HOOD.hook.y, WELD_HOOD.hook.z + 0.335 * WELD_U, out);
 // A mark of the hood in the hood's own space (units, shell tipped by tip): what the file says, or its measure
 const WELD_HOOD_MARK = { strap: [0, 0.1893, 0.076], pad: [0, 0.1347, 0.1689], l: [-0.085, -0.2679, 0.1332], r: [0.085, -0.2679, 0.1332], m: [0, -0.2679, 0.1332] };
 function weldHoodMark(g, n, tip, out) {
@@ -108,7 +108,7 @@ const _whKey = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), tip: 
 const _whK = [_whKey(), _whKey()], _whOut = _whKey();
 // step i (0..5) as the place of the knobs' axis, its turn and its tip
 function weldHoodKey(g, i, k) {
-      const face = keloGroup.rotation.y, back = Math.PI + WELD_HOOD_SPOT.face, w = weldHoodBig(g), B = WELD_HOOD.big;
+      const face = keloGroup.rotation.y, back = Math.PI + (weldRig.away ? weldRig.away.face : WELD_HOOD_SPOT.face), w = weldHoodBig(g), B = WELD_HOOD.big;
       if (i <= 2) {
         k.yaw = back; k.pitch = WELD_HOOD.tilt; k.tip = 0; k.q.setFromEuler(_whE.set(k.pitch, k.yaw, 0));
         k.p.copy(weldHookRest(_whA)).sub(weldHoodMark(g, 'strap', 0, _whB).applyQuaternion(k.q));

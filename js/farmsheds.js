@@ -11,7 +11,7 @@ const FARM_SHED = {
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
     sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2, stand: [12.28, 3.2], wheel: [12.65, 0.95, 3.3], r: 0.07, rest: [12.69, 0.985, 3.0] }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
   grind: { at: [3.98, -6.395], wheel: [4.16, 1.02, -6.848] }, gun: { at: [8.62, -6.45], lie: [8.62, 0.96, -7.08] }, broom: { at: [-1.17, 7.39], rail: [-1.0, 0.5, 7.76] },
-  sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12 }
+  sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12, weld: 18 }
 };
 const farmShed = { t: 0, man: 0, roll: [0, 0], hall: null, mill: null, k: 0, sig: '', lens: [], tools: {}, gunOut: false, want: [0, 0], shut: true };
 const farmShedAt = (x, z) => farmInAt('shed', x, z), farmShedV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('shed', x, z); return o.set(q.x, farmBuildingMeshes.shed.position.y + FARM_SHED.floor + y * FARM_U, q.z); };
@@ -167,6 +167,7 @@ function farmShedChores(add) {
       if (!farmShedOpen() || !farmShedCorner() || !farmGlbScene('shedIn')) return; const T = farmShedLog(), D = FARM_SHED.days, day = Math.floor(farmDayNow()), due = (k, n) => { if (T[k] === undefined) T[k] = day - n + 2 + n % 3; return day - T[k] >= n; };
       if (due('sweep', D.sweep)) add(34, 'shed:sweep', 'Sweep the workshop in the machine shed', farmShedSweep); if (due('sharp', D.sharp) && !worldNow().frozen) add(35, 'shed:sharpen', 'Sharpen the mower blades', farmShedSharpen);
       if (due('grease', D.grease) && farmMachineOf('tractor') && !state.riding) add(36, 'shed:grease', 'Grease and check the tractor', farmShedGrease);
+      if (typeof farmShedWeld === 'function' && farmSite().id !== 'west' && farmWeldPlace() && due('weld', D.weld) && farmWeldOffer()) add(37, 'shed:weld', 'Weld the cracked gate hinge', farmShedWeld);
     }
 // One stretch of work with both hands where hands(t) says, every frame; false when he was called away
 async function farmShedWork(ms, hands, each) {

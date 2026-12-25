@@ -178,7 +178,9 @@ const weldRig = {
 const _weldV = new THREE.Vector3(), _weldV2 = new THREE.Vector3();
 
 // Studio-local to world (the studio group is not rotated)
+// (weldRig.away: he welds at another table, js/farmweld.js: this same table's places, turned and set down there)
 function weldLocal(x, y, z, out = new THREE.Vector3()) {
+      const A = weldRig.away; if (A) { const c = Math.cos(A.rot), n = Math.sin(A.rot); return out.set(A.x + x * c + z * n, A.gy + y, A.z - x * n + z * c); }
       const gy = weldStudio ? weldStudio.gy : getAnalyticalGroundHeight(WELD_STUDIO.x, WELD_STUDIO.z);
       return out.set(WELD_STUDIO.x + x, gy + y, WELD_STUDIO.z + z);
     }
@@ -684,6 +686,7 @@ function weldFrameShown(o) {
 // Put every part where the saved setup says it is
 function syncWeldRig() {
       if (!weldRig.built) return;
+      if (weldRig.away) { farmWeldSync(); return; }
       const s = weldSetupState();
       const P = weldRig.parts, C = weldRig.cables;
       const at = (obj, name, dx = 0, dy = 0, dz = 0) => { weldMark(name, obj.position); obj.position.x += dx; obj.position.y += dy; obj.position.z += dz; };
@@ -1376,7 +1379,8 @@ async function weldGunUp(info) {
 async function weldGunDown() {
       if (!weldRig.holdingGun) return;
       weldRig.pose = null;
-      await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 800);
+      const R = (weldRig.away && weldRig.away.gunRest) || WELD_GUN_REST;
+      await weldReach(v => weldLocal(R.x, WELD_GUN_REST.y + 0.03, R.z, v), 800);
       const n = weldTool.node; if (n) weldEase(weldRig.parts.gun, 420, weldTool.drawn);   // (from where it was drawn in his hand)
       weldRig.holdingGun = false;
       syncWeldRig();
@@ -2284,7 +2288,7 @@ function updateWeldArc(dt) {
         keloWeldTipGlow.getWorldPosition(_weldV); if (loose) pool.y -= K.gap;
         if (own) weldSeamDir(weldRig.pose && weldRig.pose.u || 0, d, out); else out.set(0, 0, 1);
         weldRig.arcAt.copy(pool);
-        weldArcTable(...(own ? [WELD_STUDIO.x - 1.2, WELD_STUDIO.x + 1.2, WELD_STUDIO.z - 0.7, WELD_STUDIO.z + 0.7, tableY] : [0, 0, 0, 0, -99]));
+        weldArcTable(...(own ? weldRig.away ? weldRig.away.table : [WELD_STUDIO.x - 1.2, WELD_STUDIO.x + 1.2, WELD_STUDIO.z - 0.7, WELD_STUDIO.z + 0.7, tableY] : [0, 0, 0, 0, -99]));
         weldArcShow(pool, _weldV, kind, own ? d : null, dt, Boolean(own && weldRig.seam && weldRig.seam.over));
         weldSparksThrow(sparks, K.sparks, dt, p => {
           const a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * 2.2; p.x = pool.x; p.y = pool.y + 0.004; p.z = pool.z;
@@ -2316,7 +2320,7 @@ function updateWeldArc(dt) {
         if (typeof forgeArcLight !== 'undefined' && forgeArcLight) forgeArcLight.intensity = 0;
       }
       weldArcRest(dt);
-      weldSparksFrame(sparks, dt, (x, z) => (Math.abs(x - WELD_STUDIO.x) < 1.2 && Math.abs(z - WELD_STUDIO.z) < 0.7 ? tableY : loose ? loose.floor : weldStudio.gy + 0.06));
+      weldSparksFrame(sparks, dt, weldRig.away ? weldRig.away.under : (x, z) => (Math.abs(x - WELD_STUDIO.x) < 1.2 && Math.abs(z - WELD_STUDIO.z) < 0.7 ? tableY : loose ? loose.floor : weldStudio.gy + 0.06));
       weldRig.fumes.forEach(f => {
         if (f.userData.life >= 1) { f.visible = false; return; }
         // (up off the pool, then faster and faster into the mouth of the extractor over the table)
@@ -2377,6 +2381,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // A reload mid-weld: he took the hood and gloves off, and the arc stopped
   setTimeout(() => {
     const s = weldSetupState();
+    if (s.awayWas) { Object.assign(s, s.awayWas); delete s.awayWas; }   // (a reload in the middle of a weld at the farm)
     if (s.hoodAt === 'head') s.hoodAt = 'cart';
     if (s.glovesAt === 'hands') s.glovesAt = 'cart';
     syncWeldRig();

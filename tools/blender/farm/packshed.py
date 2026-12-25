@@ -90,6 +90,7 @@ for s in (-1, 1):
     for x in (-4.94, 4.94): pipe('roof__gutter', trim, [(x, top(4.42) - .02, s * 4.485), (x, F(H - .2), s * 4.06), (x, .1, s * 4.06), (x, .06, s * 4.25)], .035, 8, .06)
     for x in (-5.3, 5.3): beam('roof__fascia', trim, (x, top(4.42) + .03, s * 4.42), (x, top(0) + .03, 0), .024, .16)
     beam('fit__shade', shade, (0, top(4.3) + .05, s * 4.3), (0, top(0) + .05, 0), 10.4, .04)
+for x in (-(W - .07), (W - .07)): q = [(x, F(H) - .02, -D), (x, F(H) - .02, D), (x, top(0) + .03, 0)]; add('fit__shade', shade, q, [[0, 1, 2], [2, 1, 0]], [[(q[i][1], q[i][2]) for i in f] for f in ([0, 1, 2], [2, 1, 0])])   # (the gables over the walls: the sun came in there, over the ceiling)
 beam('roof__cap', roofm, (-5.31, top(0) + .125, 0), (5.31, top(0) + .125, 0), .34, .03)
 # --- the sliding door on its track, a lamp over it
 Z = D + .085

@@ -96,7 +96,7 @@ void kSurfWave( float s, float q, float Tq, float A, float t, float D, float H, 
 	kH += h;
 	if ( kLight > 0.5 ) return;
 	float lip = kSmooth( -7.0, 1.0, b ) * ( 1.0 - w ) * kSmooth( 0.8, 1.6, Hs ) * exp( - x * x * 1.6 );   // (it feathers just before it goes)
-	float f = max( max( white, 0.75 * lip ), land * exp( - at * at * 0.5 ) );
+	float f = max( max( white, 0.75 * lip ), land * exp( - at * at * 0.5 ) ) * kSmooth( 0.0, 0.5, H * A );   // (to nothing where the surf ends along the coast: it was cut off there in one straight line)
 	kFoam = 1.0 - ( 1.0 - kFoam ) * ( 1.0 - f );
 	kWhite = max( kWhite, white );
 	kTop = max( kTop, k * ( 1.0 - w ) * h );
@@ -153,7 +153,7 @@ function laSurfWater(s, q, o) {
         h += Hs * (0.17 * heap * white + 0.42 * land * Math.exp(-at * at) * (0.75 + 0.35 * Math.sin(s * 1.9 + seed * 30 + t * 2)));
         o.h += h;
         const lip = S(-7, 1, b) * (1 - w) * S(0.8, 1.6, Hs) * Math.exp(-x * x * 1.6);
-        o.foam = 1 - (1 - o.foam) * (1 - Math.max(white, 0.75 * lip, land * Math.exp(-at * at * 0.5)));
+        o.foam = 1 - (1 - o.foam) * (1 - Math.max(white, 0.75 * lip, land * Math.exp(-at * at * 0.5)) * S(0, 0.5, H * A));
         o.white = Math.max(o.white, white);
         o.top = Math.max(o.top, k * (1 - w) * h);
         if (x > -3 * wf && x < 14 && Hs > 0.25 && Hs > o.near) { o.near = Hs; o.broke = b; }

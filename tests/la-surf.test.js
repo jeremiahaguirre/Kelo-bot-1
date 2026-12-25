@@ -170,4 +170,9 @@ describe('LA surf', () => {
       for (let i = 0; i < w.count; i++) { if (Math.abs(w.getX(i)) > 8999) continue; laSurfSD(w.getX(i), w.getZ(i), o); s0 = Math.min(s0, o.s); s1 = Math.max(s1, o.s); q1 = Math.max(q1, o.d); } return JSON.stringify([s0 - LA_SURF.s0, LA_SURF.s1 - s1, LA_SURF.q1 - q1]); })()`));
     for (const over of r) assert.ok(over > 0.003 && over < 0.03, `${r} over the rim`);
   });
+
+  it('the white water thins out along the coast to the end of the surf: no straight edge', () => {
+    const worst = run(`(() => { let most = 0; for (let t = 1000; t < 1100; t += 0.9) { laSurfStep(t, 1); for (const q of [2, 6, 10, 14]) for (let s = -29; s < 141; s += 0.25) { if (s > 0 && s < 100) continue; most = Math.max(most, Math.abs(laSurfWater(s + 0.25, q, {}).foam - laSurfWater(s, q, {}).foam)); } } return most; })()`);
+    assert.ok(worst < 0.25, `foam ${worst} apart within a quarter of a unit`);
+  });
 });

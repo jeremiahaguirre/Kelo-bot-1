@@ -10,7 +10,7 @@ const FARM_SHED = {
   lamp: { y: 4.4, lit: 90, day: 60, distance: 26, decay: 1.5 },
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
     sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2, stand: [12.28, 3.2], wheel: [12.65, 0.95, 3.3], r: 0.07, rest: [12.69, 0.985, 3.0] }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
-  grind: { at: [3.98, -6.395], wheel: [4.16, 1.02, -6.848] }, gun: { at: [8.62, -6.5], lie: [8.62, 0.96, -7.08] }, broom: { at: [-1.17, 7.39], rail: [-1.0, 0.5, 7.76] },
+  grind: { at: [3.98, -6.395], wheel: [4.16, 1.02, -6.848] }, gun: { at: [8.62, -6.45], lie: [8.62, 0.96, -7.08] }, broom: { at: [-1.17, 7.39], rail: [-1.0, 0.5, 7.76] },
   sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12 }
 };
 const farmShed = { t: 0, man: 0, roll: [0, 0], hall: null, mill: null, k: 0, sig: '', lens: [], tools: {}, gunOut: false, want: [0, 0], shut: true };
@@ -108,8 +108,8 @@ function farmShedDirt() {
         q.uniforms.shedStraw = { value: straw };
         q.fragmentShader = 'uniform sampler2D shedStraw;\n' + q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
           { vec2 p = (vMapUv - 0.5) * vec2(30.0, -16.0); float wall = min(15.0 - abs(p.x), 8.0 - abs(p.y)), n = 0.5 + 0.25 * sin(p.x * 1.7 + 1.3 * sin(p.y * 1.1)) + 0.25 * sin(p.y * 2.3 + 1.7 * sin(p.x * 0.9)), way = smoothstep(3.3, 2.6, abs(abs(p.x) - 7.5)) * smoothstep(-5.0, -4.0, p.y);
-          vec2 mill = (p - vec2(13.5, 0.7)) / vec2(1.5, 2.6); float share = (0.05 + 1.0 * exp(-wall / 0.7) * (0.5 + 0.5 * n)) * (1.0 - 0.9 * way) + 0.95 * exp(-dot(mill, mill)) * (0.5 + 0.5 * n);
-          vec4 s = texture2D(shedStraw, p / 2.0); float a = max(s.a * (1.0 - smoothstep(share - 0.04, share + 0.04, s.g)), 0.22 * share * share); vec3 c = mix(vec3(0.50, 0.36, 0.12), vec3(0.84, 0.68, 0.30), clamp((s.r - 0.62) * 2.6, 0.0, 1.0));
+          vec2 mill = (p - vec2(13.5, 0.7)) / vec2(1.5, 2.6); float share = (0.06 + 1.1 * exp(-wall / 0.7) * (0.5 + 0.5 * n)) * (1.0 - 0.9 * way) + 1.15 * exp(-dot(mill, mill)) * (0.5 + 0.5 * n);
+          vec4 s = texture2D(shedStraw, p / 2.0); float a = max(s.a * (1.0 - smoothstep(share - 0.04, share + 0.04, s.g)), 0.34 * share * share); vec3 c = mix(vec3(0.50, 0.36, 0.12), vec3(0.84, 0.68, 0.30), clamp((s.r - 0.62) * 2.6, 0.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, c, a); diffuseColor.a = a + diffuseColor.a * (1.0 - a); }`);
       };
       return o;
@@ -179,7 +179,10 @@ function farmShedCarry(tool, at, rot, l, r) {
 // (what he still carried from another job is set down first: a compressor hose hung over his arm at the grinder)
 async function farmShedFree() { if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null); await keloHandoffSettled(); } }
 // To a place in there and on it to the centimetre: farm2StandAt ends up to 12 cm off, and his arms are short
-async function farmShedStand(q) { await farmShedFree(); return (await farm2StandAt(q)) && farmStepIn(q); }   // (js/farmbarnwork.js)
+async function farmShedStand(q) {   // (js/farmbarnwork.js. One step off he takes that step: planned as a walk of its own it was given up now and then, 46 cm short of the flour bin, and he stood there with his hands still)
+      await farmShedFree(); const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z); if (off() > 1.2 && !(await farm2StandAt(q)) && off() > 1.2) return false;
+      state.botRotY = q.face; if (!(await farmStepIn(q))) return false; state.botRotY = q.face; await farmUntil(() => Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) < 0.08, 3000); return true;
+    }
 async function farmShedSweep() {
       const S = FARM_SHED, C = farmShed, up = new THREE.Vector3(0, 1, 0), head = new THREE.Vector3(), top = new THREE.Vector3(), d = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sweep the workshop', '🧹', 'Filings, oat chaff and one bolt I have been looking for since spring.');
       if (!(await farmShedStand(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return farmRouteWait('reaching the machine shed'); const broom = farmShedPiece('broom'); if (!broom) return false; const carry = () => farmShedCarry(broom, [0.25, 0.1, 0.27], [0, Math.PI / 2, 0], null, [0, 0.86, 0]);

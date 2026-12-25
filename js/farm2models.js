@@ -716,7 +716,7 @@ let farm2HayGeos = null;
 function farm2HayGeometries() {
       if (farm2HayGeos) return farm2HayGeos;
       const U = FARM_U;
-      const round = farmJoinGeos([farm2CylG(0.6 * U, 0.6 * U, 1.5 * U, 16, 0xc8b06a, 0, 0.6 * U, 0, Math.PI / 2), farm2CylG(0.61 * U, 0.61 * U, 1.3 * U, 16, 0xe6e2d6, 0, 0.6 * U, 0, Math.PI / 2)]);
+      const round = farmJoinGeos([farm2CylG(0.75 * U, 0.75 * U, 1.2 * U, 18, 0xc8b06a, 0, 0.75 * U, 0, Math.PI / 2), farm2CylG(0.76 * U, 0.76 * U, 1.06 * U, 18, 0xe6e2d6, 0, 0.75 * U, 0, Math.PI / 2)]);
       const square = farmJoinGeos([farm2BoxG(0.9 * U, 0.36 * U, 0.46 * U, 0xc9b26a, 0, 0.18 * U, 0), farm2BoxG(0.02 * U, 0.37 * U, 0.47 * U, 0xd8c08a, 0.2 * U, 0.18 * U, 0), farm2BoxG(0.02 * U, 0.37 * U, 0.47 * U, 0xd8c08a, -0.2 * U, 0.18 * U, 0)]);
       // a swath/windrow segment: a low rounded mound 4 units long (scaled per stage)
       const mound = new THREE.CylinderGeometry(1, 1, 4, 8, 1, false, 0, Math.PI); mound.rotateZ(Math.PI / 2); mound.rotateX(-Math.PI / 2);

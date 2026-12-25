@@ -186,7 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
-      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add); if (typeof farmPackChores === 'function') farmPackChores(add);   // (his meal and the stove in the farmhouse)
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add); if (typeof farmPackChores === 'function') farmPackChores(add); if (typeof farmHayChores === 'function') farmHayChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -315,15 +315,13 @@ async function farm2FeedCattle() {
       } else {
         farmSay('Getting feed for the cows', '🐄');
         // (the herd in the barn: small squares down from its loft; hay only, the grain waits for the mixer)
-        const fed = X.hay.square >= 1 && farm2InBarn() && (await farmBarnReady()) ? await farmBarnFeed(hayUse) : 0;
+        let fork = false; const fed = X.hay.square >= 1 && farm2InBarn() && (await farmBarnReady()) ? await farmBarnFeed(hayUse) : 0;
         if (fed) { hayUse = fed; cornUse = wheatUse = mineralUse = 0; } else {
         if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
-        await farmPause(jobMinutesMs(2 + hayUse / 40));
+        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible); if (!fork) await farmPause(jobMinutesMs(2 + hayUse / 40)); else if (!(await farmHayFork(jobMinutesMs(2 + hayUse / 40)))) return farmRouteWait('reaching the hay');
         const there = farmSay('Taking hay to the cows', '🌾');
-        if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen');
-        there();
-        await farmPause(jobMinutesMs(2));
+        try { if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2)); } finally { if (fork) farmHayForkEnd(); }
         }
       }
       // take it from the stack and the bins
@@ -677,10 +675,13 @@ async function farm2CollectEggs() {
       const cool = farm2Done('packshed');
       // (until he is there the eggs are in his hands, not in the cooler: nothing is booked)
       farmSay(`Taking the eggs to the ${cool ? 'packing shed' : 'kitchen'}`, '🥚');
-      if (!(await farmGo(farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
+      const inside = cool && typeof farmPackOpen === 'function' && farmPackOpen();
+      if (!(await farmGo(inside ? farmPackSpot(...FARM_PACK.sill, 0, -1) : farm2Spot(cool ? 'packshed' : 'farmhouse'), 240000))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: `getting the eggs to the ${cool ? 'cooler' : 'kitchen'}` }; }
       const dozen = Math.min(Math.floor(eggs / 12), Math.floor(farmStock('cartons'))), loose = eggs - dozen * 12;
       farmSay('Packing eggs', '🥚', `Washed, candled, sized: ${dozen} dozen into cartons and into the ${cool ? 'cooler' : 'kitchen fridge'}.${loose ? ` ${loose} left over${dozen * 12 + 12 <= eggs ? ' with no cartons for them' : ''}: they go in a flat for the kitchen.` : ''}`);
-      await farmPause(jobMinutesMs(1 + eggs / 12));
+      const packed = inside ? await farmPackEggs(eggs, dozen, jobMinutesMs(1 + eggs / 12)) : null;   // (at the egg bench in there)
+      if (packed === false) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return { type: 'time', label: 'packing the eggs' }; }
+      if (packed === null) await farmPause(jobMinutesMs(1 + eggs / 12));
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       farmUse('cartons', dozen);
       farm2StoreAdd('eggs', dozen);
@@ -953,6 +954,7 @@ async function farm2Beef(a) {
 async function farm2FeedReview() {
       const X = farm2State(), b = farm2FeedBudget(), F = farmState(), d = Math.floor(farmDayNow());
       if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
+      if (typeof farmHayOpen === 'function' && farmHayOpen()) { farmSay('Counting the bales', '📋', 'The bales in the stack against the list by the tools.'); if (!(await farmHayList(6000))) return farmRouteWait('reaching the bale list'); }
       const dem = farm2CattleDemand();
       const lines = [`Feed budget for the next ${b.days} days: ${Math.round(b.hayNeedKg / 1000 * 10) / 10} t of hay and ${Math.round(b.grainNeedKg / 100) / 10} t of grain`,
         `In the shed: ${Math.round(b.hayHaveKg / 100) / 10} t of hay${b.hayComingKg ? `, about ${Math.round(b.hayComingKg / 100) / 10} t still to cut` : ''}; in the bins: ${Math.round(b.grainHaveKg / 100) / 10} t of corn and wheat`];

@@ -305,7 +305,7 @@ const MODELS = {
     // and the moldboard (resting turned 0.45 rad) on it, the two tandem axles, the cab door
     pivots: {
       front: [-0.375, 0, 0], wheel_FL: [3.523, 0.66, -1.0705], wheel_FR: [3.523, 0.66, 1.0705], wheel_R1: [-2.6 + 1.523 / 2, 0.66, 0],
-      wheel_R2: [-2.6 - 1.523 / 2, 0.66, 0], blade: [-0.375 + 1.875 * (3.523 + 0.375) / (4.45 + 0.375), 0.28, 0], door: [-1.5, 0, -0.79],
+      wheel_R2: [-2.6 - 1.523 / 2, 0.66, 0], blade: [-0.375 + 1.875 * (3.523 + 0.375) / (4.45 + 0.375), 0.28, 0], door: [0.05, 0, -0.79],
       seat: [-0.75, 2.0 - 0.3 / U, 0]
     },
     parents: { wheel_FL: 'front', wheel_FR: 'front', blade: 'front' },

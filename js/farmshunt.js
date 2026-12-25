@@ -3,7 +3,7 @@
 // the hay shed, the orchard's corner about as much, and he gave the job up there (BUG-405). A small search as js/manoeuvre.js has it for the valley (its grid
 // ends before the farm): short arcs ahead and back at full lock left, straight or full lock right, each looked at with farmPathClear (js/farm.js, the raised
 // tool too; `clear`: another look, outside the farm), and from every few places the one curve (drvLineUpPath) that may finish it. A slice a frame; the machine stands still meanwhile.
-const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
+const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, mostTrail: 50000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
 // He stands before a way is looked for: found from where he was as the search began, the first step set him back there, 1.1 u, as he had rolled on
 async function farmStandStill() {
       const id = state.riding, on = () => typeof keloMotion !== 'undefined' && keloMotion && keloMotion.speed > 0.05;
@@ -40,8 +40,8 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
       const heap = [], best = new Map(), push = n => { let i = heap.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].f <= n.f) break; heap[i] = heap[u]; i = u; } heap[i] = n; };
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
       const start = { ...p, g: 0, f: left(p), way: 0, from: null, poses: [] }; push(start); best.set(key(start), 0);
-      let t0 = performance.now(), seen = 0;
-      while (heap.length && seen < K.most) {
+      let t0 = performance.now(), seen = 0; const most = trail ? K.mostTrail : K.most;   // (what is behind on its drawbar has a heading of its own, so many more places to look at: at the orchard's ends he gave up looking with a way there, BUG-582)
+      while (heap.length && seen < most) {
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         if (seen++ % K.tryEvery === 0 || left(n) < 6) {
           const end = Math.hypot(n.x - q.x, n.z - q.z) < 0.05 && Math.abs(manWrap(n.h - h1)) < 0.03 ? [] : drvLineUpPath(n, n.h, q, h1, R, c => c.length < (trail ? 260 : 100) && ((c[0].l = n.l), clear(me, c) || off(c)));

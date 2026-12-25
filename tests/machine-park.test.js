@@ -56,6 +56,7 @@ describe('the Machine Park', () => {
     const lane = ctx => J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))').filter(v => v.x > 62.5 && v.x < 71 && v.z < -140);
     const fresh = park(); runInCtx(fresh, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n);`);
     assert.deepEqual(lane(fresh), []);
+    assert.deepEqual(J(fresh, `state.vehicles.filter(v => v.kind === 'soilroller' || v.kind === 'paver').map(v => [v.kind, v.x])`).sort(), [['paver', -0.5], ['soilroller', -17.5]]);   // (the tandem roller, here before it, has 8 as ever: the compactor pushes nobody on)
     const old = park();
     runInCtx(old, `for (const n of ${JSON.stringify(NAMES)}) registerVehicle(n); const at5 = { excavator: 52.4, dozer: 59.75, grader: 67.7, truck: 75.5, soilroller: 82.45 }; state.vehicles.forEach(v => { if (at5[v.kind]) { v.x = at5[v.kind]; v.z = -161; } }); state.machineParkV = 5; parkMoveOld();`);
     assert.deepEqual(lane(old), []);

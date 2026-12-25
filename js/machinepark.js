@@ -21,6 +21,7 @@ const MACHINE_PARK = [{ x0: 50.1, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 1
 // low-loader with the jaw crusher on it swings its nose in there to turn west to the quarry. Even the short compactor there left it no way round, and
 // with the grader there the quarry was never set up. The compactor stands in the west row
 const MACHINE_PARK_OWN = { excavator: 52.4, dozer: 59.75, truck: 73.6, grader: 81.4 };
+const PARK_WEST_OWN = { soilroller: -17.5 };   // (the row's far end: in the first place it sent the paver to one beside the recovery truck it did not get into)
 const MACHINE_PARK_BAYS = [
   ...Object.values(MACHINE_PARK_OWN).map(x => [x, -161, -Math.PI / 2]),
   [8, -161, -Math.PI / 2], [-0.5, -161, -Math.PI / 2], [-9, -161, -Math.PI / 2], [-17.5, -161, -Math.PI / 2]
@@ -40,10 +41,10 @@ const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
 const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1, graintruck: 14.6 };
 function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
-      const own = MACHINE_PARK_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
+      const own = MACHINE_PARK_OWN[kind] ?? PARK_WEST_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
       const west = rest.filter(b => b[0] < 30), east = rest.filter(b => b[0] >= 30);
       // (its own place first; one that has none leaves the others' alone while there is room in the west row)
-      const bays = own !== undefined ? [...east.filter(b => b[0] === own), ...west, ...east.filter(b => b[0] !== own)] : [...west, ...east];
+      const bays = own !== undefined ? [...rest.filter(b => b[0] === own), ...west.filter(b => b[0] !== own), ...east.filter(b => b[0] !== own)] : [...west, ...east];
       const all = [...bays, ...MACHINE_PARK_OVERFLOW];
       return all;
     }

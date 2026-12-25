@@ -84,4 +84,10 @@ describe('LA surfer', () => {
     for (const x of r) { const say = JSON.stringify(x); assert.ok(x.high < 0.08, say); assert.ok(x.stretch < 0.2, say); assert.ok(x.inside < 0.02, say); }
     assert.ok(r[1].far > 3 && r[2].far > 3, 'it trails behind the tail');
   });
+
+  it('off the board his feet come down on the ground there, not on the water', () => {
+    const y = run("Object.assign(laSurfer, { pose: laSurfPoseOf(LA_SURF_POSES.lie), keys: null }); { const k = laSurferKeys([0.2, 'haul'], [0.3, LA_SURF_POSES.beside]); for (let i = 0; i < 40; i++) { laSurferKeyStep(1 / 60); k.y = -0.9; } } laSurfer.pose.y");
+    assert.ok(Math.abs(y + 0.9) < 1e-9, `${y}`);
+    const s = read('js/lasurfer.js'); assert.equal((s.match(/= laSurferKeys\(/g) || []).length, 2); assert.equal((s.match(/\.y = laSurferBedY\(\) - S\.P\.y; return !S\.keys/g) || []).length, 2);
+  });
 });

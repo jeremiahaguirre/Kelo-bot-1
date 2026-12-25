@@ -55,7 +55,7 @@ const laSurfMix = (a, b, k, out) => { for (const c of LA_SURF_CH) out[c] = a[c] 
 // From the pose he is in through these: [seconds, pose name or pose], one after the other
 // (the same on the board's other side)
 const laSurfMirror = p => { const o = { ...p }; for (const c of ['x', 'yaw', 'roll']) if (o[c]) o[c] = -o[c]; for (const c in p) { const m = /^([lr])([A-Z].*)$/.exec(c); if (m) o[(m[1] === 'l' ? 'r' : 'l') + m[2]] = /[YZ]$/.test(c) ? -p[c] : p[c]; } for (const c of ['headY', 'headZ', 'bodyY', 'bodyZ']) if (o[c]) o[c] = -o[c]; return o; };
-function laSurferKeys(...keys) { const S = laSurfer; S.from = { ...S.pose }; S.keys = keys.map(([t, p]) => [t, laSurfPoseOf(typeof p === 'string' ? LA_SURF_POSES[p] : p)]); S.keyT = 0; }
+function laSurferKeys(...keys) { const S = laSurfer; S.from = { ...S.pose }; S.keys = keys.map(([t, p]) => [t, laSurfPoseOf(typeof p === 'string' ? LA_SURF_POSES[p] : p)]); S.keyT = 0; return S.keys[S.keys.length - 1][1]; }   // (gives the last of them as he will take it: what is changed in that one on the way counts)
 const laSurferKeysDone = () => !laSurfer.keys;
 function laSurferKeyStep(dt) {
       const S = laSurfer;
@@ -597,8 +597,7 @@ async function laSurfSession(ride, most = 3) {
       // (its nose to the sand: he stands beside it then as he did when he got on, and wades in with it)
       await laSurferDo(dt => { const left = laSurferWrap(Math.PI / 2 - S.yaw); S.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, left)); S.v *= Math.exp(-2 * dt); Object.assign(S.pose, laSurfLiePose); laSurferStroke(dt, Math.abs(left) > 0.3 ? 0.3 : 0); return Math.abs(left) < 0.02; });
       // off it on the side and on his feet
-      const beside = laSurfPoseOf({ ...LA_SURF_POSES.beside, x: -keloLongWadeX(ride.userData.board), z: -KELO_WADE.ahead, y: 0 });
-      laSurferKeys([0.55, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.62, y: -0.15, pitch: 0.9, hands: 0, lArmX: -1.8, rArmX: -1.8, lElbowX: -0.5, rElbowX: -0.5 })], [0.7, beside]);   // (over its rail, then down)
+      const beside = laSurferKeys([0.55, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.62, y: -0.15, pitch: 0.9, hands: 0, lArmX: -1.8, rArmX: -1.8, lElbowX: -0.5, rElbowX: -0.5 })], [0.7, { ...LA_SURF_POSES.beside, x: -keloLongWadeX(ride.userData.board), z: -KELO_WADE.ahead, y: laSurferBedY() - S.P.y }]);   // (over its rail, then down: his feet on the ground under him, wherever that is by then. They stood on the water)
       await laSurferDo(() => { beside.y = laSurferBedY() - S.P.y; return !S.keys; });
       S.board = null; S.letGo = true;
       while (S.on) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }
@@ -696,8 +695,7 @@ async function laBodySurfSession(t0) {
       // on his feet
       state.moodTitle = 'Standing up in the shallows'; S.mode = 'lie';
       if (S.d > 7) { await laSurferDo(dt => laSurferPaddle(S.s, 5, dt, 2.6)); }
-      const up = laSurfPoseOf({ ...LA_SURF_POSES.beside, x: 0, yaw: 0, y: 0 });
-      laSurferKeys([0.5, { ...LA_SURF_POSES.push, y: -0.1, z: -0.8, pitch: 0.8, hands: 0 }], [0.8, up]);
+      const up = laSurferKeys([0.5, { ...LA_SURF_POSES.push, y: -0.1, z: -0.8, pitch: 0.8, hands: 0 }], [0.8, { ...LA_SURF_POSES.beside, x: 0, yaw: 0, y: laSurferBedY() - S.P.y }]);
       await laSurferDo(dt => { const D = laSurferDir(S.yaw, _lsrB); S.v *= Math.exp(-3 * dt); S.s += D.s * S.v * dt; S.d += D.d * S.v * dt; up.y = laSurferBedY() - S.P.y; return !S.keys; });
       S.letGo = true;
       while (S.on) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }

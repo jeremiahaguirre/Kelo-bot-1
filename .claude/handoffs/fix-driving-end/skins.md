@@ -1,0 +1,32 @@
+skin | dozer | grader | combine | truck | mixer | tractor | roller
+---|---|---|---|---|---|---|---
+aegis | 64 cm 3.5 s | 27 cm 7.6 s | 17 cm 5.1 s | 24 cm 4.0 s | 34 cm 4.1 s | 30 cm 5.5 s | 16 cm 3.7 s
+aurora_borealis | 57 cm 3.3 s | 17 cm 5.5 s | 41 cm 3.9 s | 0 cm 0.0 s | 0 cm 0.0 s | 52 cm 5.2 s | 26 cm 3.9 s
+ember | 60 cm 6.0 s | 25 cm 8.6 s | 28 cm 6.1 s | 24 cm 6.0 s | 26 cm 6.0 s | 41 cm 6.9 s | 27 cm 2.9 s
+autumn_maple | 59 cm 3.7 s | 24 cm 5.3 s | 37 cm 5.2 s | 9 cm 1.5 s | 29 cm 2.5 s | 50 cm 4.3 s | 33 cm 2.9 s
+spark | 56 cm 6.3 s | 28 cm 9.4 s | 29 cm 6.4 s | 18 cm 4.5 s | 7 cm 3.1 s | 29 cm 7.7 s | 16 cm 4.7 s
+nebula | 51 cm 7.4 s | 39 cm 11.0 s | 21 cm 6.3 s | 3 cm 0.0 s | 29 cm 8.4 s | 24 cm 7.6 s | 4 cm 1.6 s
+nebula_violet | 51 cm 5.2 s | 19 cm 8.8 s | 20 cm 5.6 s | 12 cm 0.5 s | 11 cm 0.7 s | 36 cm 6.0 s | 14 cm 2.9 s
+clockwork | 44 cm 4.3 s | 15 cm 7.6 s | 23 cm 5.3 s | 2 cm 0.0 s | 2 cm 0.0 s | 41 cm 4.3 s | 19 cm 2.9 s
+sunflower_field | 40 cm 3.7 s | 16 cm 2.9 s | 29 cm 5.2 s | 5 cm 0.3 s | 0 cm 0.0 s | 33 cm 5.6 s | 2 cm 0.0 s
+explorer | 39 cm 3.9 s | 15 cm 6.3 s | 16 cm 5.6 s | 9 cm 2.4 s | 8 cm 2.1 s | 32 cm 4.3 s | 12 cm 2.9 s
+solar_flare | 37 cm 3.9 s | 8 cm 1.7 s | 17 cm 5.2 s | 16 cm 2.5 s | 8 cm 0.4 s | 31 cm 4.1 s | 14 cm 2.9 s
+twirl | 39 cm 3.6 s | 17 cm 4.3 s | 18 cm 3.9 s | 4 cm 0.1 s | 3 cm 0.0 s | 23 cm 5.5 s | 6 cm 2.7 s
+sunset_studio | 36 cm 4.1 s | 20 cm 0.8 s | 14 cm 2.4 s | 4 cm 2.0 s | 8 cm 4.4 s | 30 cm 5.1 s | 10 cm 2.8 s
+okanagan_pine | 33 cm 5.2 s | 23 cm 3.3 s | 20 cm 5.2 s | 3 cm 0.0 s | 4 cm 0.1 s | 27 cm 6.7 s | 11 cm 2.8 s
+hollywood_noir | 31 cm 3.5 s | 13 cm 3.1 s | 20 cm 4.5 s | 2 cm 0.0 s | 0 cm 0.0 s | 27 cm 6.4 s | 6 cm 2.8 s
+marshmallow | 24 cm 1.6 s | 14 cm 0.8 s | 9 cm 1.6 s | 11 cm 0.5 s | 1 cm 0.0 s | 12 cm 3.6 s | 0 cm 0.0 s
+kitbot | 31 cm 3.6 s | 12 cm 3.1 s | 12 cm 3.2 s | 6 cm 0.4 s | 0 cm 0.0 s | 24 cm 6.0 s | 3 cm 1.2 s
+glacial_frost | 26 cm 1.2 s | 6 cm 0.1 s | 5 cm 0.7 s | 0 cm 0.0 s | 0 cm 0.0 s | 21 cm 3.5 s | 0 cm 0.0 s
+obsidian_star | 28 cm 2.1 s | 0 cm 0.0 s | 13 cm 1.6 s | 0 cm 0.0 s | 0 cm 0.0 s | 14 cm 2.1 s | 2 cm 0.0 s
+pacific_surfer | 26 cm 2.4 s | 10 cm 1.1 s | 11 cm 2.8 s | 0 cm 0.0 s | 0 cm 0.0 s | 13 cm 4.3 s | 0 cm 0.0 s
+arctic_rescue | 26 cm 2.1 s | 8 cm 0.4 s | 11 cm 1.5 s | 0 cm 0.0 s | 0 cm 0.0 s | 13 cm 3.3 s | 0 cm 0.0 s
+carbon_stealth | 20 cm 1.6 s | 14 cm 0.4 s | 10 cm 1.9 s | 2 cm 0.0 s | 0 cm 0.0 s | 13 cm 4.1 s | 0 cm 0.0 s
+venice_pastel | 24 cm 0.9 s | 8 cm 0.9 s | 10 cm 2.3 s | 3 cm 0.4 s | 0 cm 0.0 s | 14 cm 2.8 s | 0 cm 0.0 s
+kuber_vip | 22 cm 0.5 s | 2 cm 0.0 s | 1 cm 0.0 s | 2 cm 0.0 s | 0 cm 0.0 s | 16 cm 2.8 s | 0 cm 0.0 s
+titanium_pro | 22 cm 0.5 s | 13 cm 0.5 s | 10 cm 2.1 s | 0 cm 0.0 s | 0 cm 0.0 s | 13 cm 2.8 s | 0 cm 0.0 s
+lake_emerald | 23 cm 0.8 s | 12 cm 0.7 s | 9 cm 1.9 s | 0 cm 0.0 s | 0 cm 0.0 s | 13 cm 2.5 s | 0 cm 0.0 s
+cyber_synth | 23 cm 0.9 s | 8 cm 0.8 s | 7 cm 1.7 s | 0 cm 0.0 s | 0 cm 0.0 s | 14 cm 2.8 s | 0 cm 0.0 s
+cobalt_racer | 18 cm 0.7 s | 11 cm 0.3 s | 6 cm 0.7 s | 0 cm 0.0 s | 0 cm 0.0 s | 8 cm 1.3 s | 0 cm 0.0 s
+classic | 22 cm 0.7 s | 11 cm 0.7 s | 9 cm 1.7 s | 0 cm 0.0 s | 0 cm 0.0 s | 13 cm 2.8 s | 0 cm 0.0 s
+copper_foundry | 12 cm 0.3 s | 4 cm 0.3 s | 0 cm 0.0 s | 0 cm 0.0 s | 0 cm 0.0 s | 5 cm 0.9 s | 0 cm 0.0 s

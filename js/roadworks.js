@@ -446,11 +446,13 @@ function rwNeeds(J) {
     }
 
 // Is a corridor this wide clear (buildings, town, water, steep ground, other roads and pours)?
+// (and room past both its ends for half a machine: the grader, 14 u long, could not stand at the start of one laid out 2 u from a wall, BUG-572)
+const RW_END_ROOM = 8;
 function rwRouteOk(x, z, toX, toZ, w = RW_LANE_UNITS) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return false;
       const dx = (toX - x) / len, dz = (toZ - z) / len;
-      for (let d = 0; d <= len; d += 1.2) {
+      for (let d = -RW_END_ROOM; d <= len + RW_END_ROOM; d += 1.2) {
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (pz > 8.4 || offLimits(px, pz, 0.5)) return false;

@@ -46,6 +46,18 @@ function farmWeldFrame(now) {
       const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
       if (!C.on) C.hinge.visible = show && (due || C.keep);
     }
+// What only hangs or lies there, drawn in as few goes as it has materials: hook, hood, torch and gloves were 18 draws for a corner he works in every 18 days. (Its parts without a picture of their own are one material, their colours in the points)
+function farmWeldStill(name, from) {
+      const by = new Map(), G = new THREE.Group(); G.name = name;
+      for (const o of from) { o.updateWorldMatrix(true, true); o.traverse(m => { if (!m.isMesh || m.name === 'weldShadow') return; const M = m.material, q = m.geometry.attributes, plain = !M.map || m.geometry.attributes.position.count < 200, k = M.transparent ? M.uuid : plain ? 'plain' : [M.map.uuid, M.normalMap && M.normalMap.uuid, M.roughness, M.metalness, M.color.getHexString(), Boolean(q.color)].join(); if (!by.has(k)) by.set(k, { M, plain: plain && !M.transparent, L: [] }); by.get(k).L.push(m); }); }
+      for (const { M, plain, L } of by.values()) {
+        let n = 0; const g = L.map(m => { const q = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); q.applyMatrix4(m.matrixWorld); n += q.attributes.position.count; return q; }), out = new THREE.BufferGeometry(), names = ['position', 'normal', ...(plain ? ['color'] : ['uv', 'color'].filter(a => g.every(q => q.attributes[a])))];
+        for (const a of names) { const size = plain && a === 'color' ? 3 : g[0].attributes[a].itemSize, A = new Float32Array(n * size); let o = 0; g.forEach((q, i) => { const c = q.attributes.position.count, s = q.attributes[a]; for (let j = 0; j < c; j++) for (let e = 0; e < size; e++) A[o++] = plain && a === 'color' ? L[i].material.color.toArray()[e] : s.array instanceof Float32Array && !s.isInterleavedBufferAttribute ? s.array[j * size + e] : s.getComponent(j, e); }); out.setAttribute(a, new THREE.BufferAttribute(A, size)); }
+        let mat = M; if (plain) { mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 }); mat.defines = { ...mat.defines, KELO_LINEAR_COLORS: '' }; }
+        const m = new THREE.Mesh(out, mat); m.name = name; m.receiveShadow = true; Object.assign(m.userData, { castLocked: true, solidPass: 'the welding corner\'s own things' }); G.add(m);
+      }
+      scene.add(G); return G;
+    }
 function farmWeldMake() {
       const C = farmWeld, W = FARM_WELD, was = weldRig.away, own = o => { o.traverse(q => { if (q.isMesh) { q.castShadow = false; q.receiveShadow = true; Object.assign(q.userData, { castLocked: true, solidPass: 'the welding corner\'s own things' }); } }); scene.add(o); return o; };
       const hook = weldHoodPart('hood_hook'), hood = weldHoodPart('weld_hood') && buildWeldHoodModel(); if (!hook || !hood || !hood.userData.gear || !weldToolsLoad()) return;
@@ -53,15 +65,15 @@ function farmWeldMake() {
         const A = weldRig.away; C.hook = own(new THREE.Group()); C.hook.name = 'farmWeld:hook'; C.hook.add(hook); C.hook.position.copy(farmShedV(W.hook.x, W.hook.y, W.hook.z)); C.hook.rotation.y = A.face + Math.PI; own(C.hook);
         C.hood = own(hood); C.hood.name = 'farmWeld:hood'; const T = weldHoodKey(hood, 0, _whOut); hood.position.copy(T.p); hood.quaternion.copy(T.q); weldHoodTip(hood, 0);
         const gun = weldToolMake(WELD_TOOL.mig); if (gun) { C.gun = own(gun); C.gun.name = 'farmWeld:gun'; const R = A.gunRest; weldLocal(R.x, WELD_GUN_REST.y + WELD_GUN_LIES.mig_gun, R.z, gun.position); gun.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, Math.PI / 2, 'YXZ')).premultiply(new THREE.Quaternion().setFromAxisAngle(farmPackQ.up, A.rot)); }
+        const live = [C.hook, C.hood, C.gun].filter(Boolean); C.hook = farmWeldStill('farmWeld:hook', [C.hook]); C.hood = farmWeldStill('farmWeld:hood', [C.hood]); if (C.gun) C.gun = farmWeldStill('farmWeld:gun', [C.gun]); live.forEach(o => o.removeFromParent());
       } finally { weldRig.away = was; }
       C.hinge = farmShedPiece('hinge'); C.crack = farmShedPiece('hingecrack'); C.crack.scale.setScalar(1); C.hinge.add(C.crack); C.hinge.name = 'farmWeld:hinge'; scene.add(C.hinge); farmWeldLay();
     }
 function farmWeldLay() { const o = farmWeld.hinge; farmShedV(...FARM_WELD.bench.lie, o.position); o.rotation.set(0, farmInFlip('shed') > 0 ? -Math.PI / 2 : Math.PI / 2, 0); }
 // The gloves as they lie, kept as one still thing for when nobody wears them
 function farmWeldGlovesKeep() {
-      const C = farmWeld; if (C.gloves || !weldGloves.left) return; const G = new THREE.Group(); G.name = 'farmWeld:gloves';
-      for (const k of ['left', 'right']) { const g = weldGloves[k]; g.group.updateWorldMatrix(true, true); g.group.traverse(o => { if (!o.isMesh) return; const m = new THREE.Mesh(o.geometry.clone(), o.material); m.applyMatrix4(o.matrixWorld); m.receiveShadow = true; Object.assign(m.userData, { castLocked: true, solidPass: 'gloves on the table' }); G.add(m); }); }
-      G.visible = false; scene.add(G); C.gloves = G;
+      const C = farmWeld; if (C.gloves || !weldGloves.left) return; const G = farmWeldStill('farmWeld:gloves', [weldGloves.left.group, weldGloves.right.group]);
+      G.visible = false; C.gloves = G;
     }
 // To a place in the corner; between the hook and the table he goes round the table's end
 async function farmWeldGo(at) {

@@ -48,7 +48,8 @@ function farmMachineSpec(v) { return Object.values(FARM_MACHINES).find(M => M.re
 // combine by the field road in front of its header, nose to it. (It stood nose to tail between the big tractor and the truck and could
 // not swing out, and its header lay in the gap between the packing shed and the hay shed, where no combine gets to, 2026-12-23.) Road
 // machines working on the farm keep their own slots by the plant
-const FARM_BAYS = { farmtractor: [8, 51.4, 0], farmbigtractor: [17.8, 51.4, 0], graintruck: [34, 51.4, 0], combine: [67.125, 106.2, Math.PI] };
+// (the 180 hp tractor 1.4 m farther off the shed than the others: beside it, at the shed's corner, the small one had 10 cm to spare, and mostly found no way round)
+const FARM_BAYS = { farmtractor: [8, 50, 0], farmbigtractor: [17.8, 51.4, 0], graintruck: [34, 51.4, 0], combine: [67.125, 106.2, Math.PI] };
 function farmBay(kind) { const b = FARM_BAYS[kind], p = b && farmWorld(b[0], b[1]); return p ? [p.x, p.z, b[2] && farmSite().id === 'west' ? 0 : b[2]] : null; }
 function farmParkingSlots() { return farmSite() ? Object.keys(FARM_BAYS).map(farmBay) : null; }
 // (the four bays of before, whichever came first in the first: a machine saved in one stands in its own now, js/sitemigrate.js)
@@ -177,6 +178,7 @@ async function farmBoard(v) {
       // (climbs in from beside the door, js/vehicles.js vehClimbIn: not set into the seat at once)
       if (typeof vehClimbIn === 'function') await vehClimbIn(v); else state.botPos = { x: v.x, z: v.z };
       state.targetPos = { ...state.botPos };
+      if (typeof manState !== 'undefined') manState.traj = null;   // (a turn begun while he climbed in, to where he had stood: with it under way no way through the yard was planned, js/farmshunt.js, and he came to the hay wagon through it)
       if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
       return true;
     }

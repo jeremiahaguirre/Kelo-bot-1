@@ -19,3 +19,8 @@ test('where he stands is clear, however many bales there are', () => {
   for (let n = 0; n <= slots.length; n++) { const at = { probe: S.probe.at, fork: S.fork.at, work: S.fork.work, board: S.board.at }; probes(n).forEach(([x, z], i) => { at['bale' + i] = [x, z + S.probe.stand]; }); assert.deepEqual(Object.entries(at).filter(([, q]) => gap(...q, n) < R - 0.005).map(([k, q]) => `${n} ${k} ${gap(...q, n).toFixed(3)}`), []); }
 });
 test('he moves no bale by hand: 450 kg', () => { assert.ok(S.bale.kg > 25); assert.ok(!/setCarriedObject|farmHayPiece\('round'\)/.test(src)); });
+test('the roof throws a shadow: of its two thin sheets the under side does, whose back is to the sun, and the small things and the upper sheet do not', () => {
+  const m = src.match(/\/\^\(frame__\(foot\|pad\)[^/]*\//); assert.ok(m, 'the list of what throws none'); const none = new RegExp(m[0].slice(1, -1));
+  assert.ok(!none.test('roof__under') && !none.test('walls__gablein') && none.test('roof__steel') && none.test('walls__gable'));
+  for (const n of ['packshed', 'milkhouse']) assert.match(fs.readFileSync(path.join(__dirname, `../tools/blender/farm/${n}.py`), 'utf8'), /^\s*for x in \(-\(W - \.07\), \(W - \.07\)\): .*'fit__shade'/m, n + ': no shade in its gables');
+});

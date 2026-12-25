@@ -1379,7 +1379,8 @@ async function weldGunUp(info) {
 async function weldGunDown() {
       if (!weldRig.holdingGun) return;
       weldRig.pose = null;
-      await weldReach(v => weldLocal(WELD_GUN_REST.x, WELD_GUN_REST.y + 0.03, WELD_GUN_REST.z, v), 800);
+      const R = (weldRig.away && weldRig.away.gunRest) || WELD_GUN_REST;
+      await weldReach(v => weldLocal(R.x, WELD_GUN_REST.y + 0.03, R.z, v), 800);
       const n = weldTool.node; if (n) weldEase(weldRig.parts.gun, 420, weldTool.drawn);   // (from where it was drawn in his hand)
       weldRig.holdingGun = false;
       syncWeldRig();

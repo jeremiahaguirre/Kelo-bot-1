@@ -3197,9 +3197,41 @@ function findPath(from, to) {
       const now = performance.now(), key = pathNoKey(from, to);
       const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
       if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
-      const path = findPathNow(from, to);
+      const path = pathLoadRoom(findPathNow(from, to), from, to);
       if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
       return path;
+    }
+// With something in his arms that sticks out he keeps so far from a wall that it clears it too, where there is room: his ways hug the corners at his own
+// radius, and he swings wide of a bend at speed: the feed sack went along the big barn 16 to 21 cm deep in its boards. The bends of the way are moved, each as
+// far as the way stays clear (pathLoadRoom), and beside a wall he bears off from it as he goes (pathLoadBear)
+const PATH_LOAD = { most: 0.9, air: 0.12, o: null, at: 0, w: 0 };
+function pathLoadNeed() {
+      const o = !state.riding && typeof carriedObject !== 'undefined' && carriedObject, L = PATH_LOAD; if (!o || !o.parent || typeof THREE === 'undefined' || !THREE.Box3 || typeof keloGroup === 'undefined' || !keloGroup) return 0;
+      const t = Date.now(); if (L.o === o && t - L.at < 1000) return L.w; if (L.o !== o) L.w = 0;
+      o.updateWorldMatrix(true, true); const back = new THREE.Matrix4().copy(keloGroup.matrixWorld).invert(), b = new THREE.Box3(), m = new THREE.Matrix4(); let w = 0;
+      o.traverse(q => { if (!q.isMesh || !q.visible || !q.geometry) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(back, q.matrixWorld)); w = Math.max(w, Math.abs(b.min.x), Math.abs(b.max.x), b.max.z); });   // (to the sides, and ahead: he turns)
+      w = Number.isFinite(w) ? Math.min(L.most, w * keloGroup.scale.x) + L.air : 0; Object.assign(L, { o, at: t, w: w > KELO_RADIUS + PATH_MARGIN ? w : 0 }); return L.w;
+    }
+// Off the nearest wall: which way (a unit) and how much is wanting, or null where the other side is as near
+function pathLoadOff(x, z, need) {
+      const near = worldObstacles.filter(o => obstacleProbe(o, x, z).d < need + 0.3), room = (u, w) => near.reduce((d, o) => Math.min(d, obstacleProbe(o, u, w).d), need), d = room(x, z); if (d >= need - 0.01) return null;
+      const gx = room(x + 0.05, z) - room(x - 0.05, z), gz = room(x, z + 0.05) - room(x, z - 0.05), l = Math.hypot(gx, gz); if (l < 1e-6) return null;
+      const k = Math.max(0.05, need - d); return room(x + gx / l * k, z + gz / l * k) > d ? { x: gx / l, z: gz / l, k } : null;
+    }
+function pathLoadBear(x, z, wp, dir) {
+      const need = pathLoadNeed(); if (!need || wp.door || Math.hypot(wp.x - x, wp.z - z) < 1.5) return dir;
+      const o = pathLoadOff(x, z, need); if (!o) return dir;
+      const k = Math.min(1, o.k / 0.3), into = Math.min(0, dir[0] * o.x + dir[1] * o.z), u = dir[0] - into * o.x * k + o.x * k * 0.5, w = dir[1] - into * o.z * k + o.z * k * 0.5, l = Math.hypot(u, w) || 1; return [u / l, w / l];
+    }
+function pathLoadRoom(path, from, to) {
+      const need = path && path.length > 1 ? pathLoadNeed() : 0; if (!need) return path;
+      const out = path.map(p => ({ ...p }));
+      for (let i = 0; i < out.length - 1; i++) for (let n = 0, a = i ? out[i - 1] : from, b = out[i + 1]; n < 6 && !out[i].door; n++) {
+        const q = out[i], o = pathLoadOff(q.x, q.z, need); if (!o) break;
+        const r = { ...q, x: q.x + o.x * o.k, z: q.z + o.z * o.k }; if (!segmentClear(a.x, a.z, r.x, r.z, to) || !segmentClear(r.x, r.z, b.x, b.z, to)) break;
+        out[i] = r;
+      }
+      return out;
     }
 function findPathNow(from, to) {
       currentPathPartial = false;
@@ -3510,7 +3542,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       const wp = currentPath[0] || goal;
       const dx = wp.x - px, dz = wp.z - pz;
       const len = Math.hypot(dx, dz) || 1;
-      return [dx / len, dz / len];
+      return pathLoadBear(px, pz, wp, [dx / len, dz / len]);
     }
 
 // Hard guarantee: never end a step inside something solid

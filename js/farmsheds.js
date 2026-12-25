@@ -3,7 +3,7 @@
 // shed_in.py): the man door, the overhead doors on their tracks, its lamps, what of it is drawn from where, his way in, and his jobs there. Metres in the shed's own frame, +z its front.
 const FARM_SHED = {
   hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
-  man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 6.5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
+  man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
   ways: [[2.1, 6.5], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.5], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.7, 6.5]],
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
   sight: { eave: 6, ridge: 7.6, pane: [2.5, 3.5], windows: [['b', -12.76, 1.5], ['b', -7.5, 1.8], ['b', 7.5, 1.8], ['b', 2.14, 1.8], ['e', -3.6, 1.8], ['e', 2.6, 1.8], ['w', 0, 1.8]], strip: [5.2, 2.2, 2.8], man: [2.1, 1, -0.12, 2.15], leaf: [2.2, 0.42, 1.34, 1.86] },   // (metres: the panes in its walls and doors, as tools/blender/farm/shed.py has them; sides as its back, east and west)

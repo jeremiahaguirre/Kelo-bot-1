@@ -1,0 +1,4 @@
+# S=<scratch with farm.json> SITE=<_site> clip.sh scene ... : scenes of coop.mp4 side by side; clip.sh join puts them together
+D=$(dirname "$0"); declare -A SEC=([morning]=8 [eggs]=6 [water]=5.5 [feed]=5 [evening]=7 [shut]=5)
+if [ "$1" = join ]; then rm -f $S/list; for s in morning eggs water feed evening shut; do ffmpeg -v error -y -framerate 24 -i "$S/f_$s/%05d.jpg" -c:v libx264 -pix_fmt yuv420p -crf 27 -preset slower $S/f_$s.mp4; echo "file '$S/f_$s.mp4'" >> $S/list; done; ffmpeg -v error -y -f concat -safe 0 -i $S/list -c copy -movflags +faststart $D/coop.mp4; ffprobe -v error -show_entries format=duration,size -of csv $D/coop.mp4; exit; fi
+for s in "$@"; do rm -rf $S/f_$s; OUT=$S/f_$s STEP=41.6667 W=1280 HH=720 LEVEL=high node $D/../fix-farm-houses5/play.cjs $SITE $D/coop-film.play.js "{\"scene\":\"$s\",\"sec\":${SEC[$s]},\"every\":41.6667}" > $S/f_$s.txt 2>&1 & done; wait

@@ -466,6 +466,15 @@ const KELO_CLIP_DEFS = {
     [1.1, { lArmX: -0.45, lElbowX: -0.05, lGrip: 0, bodyX: 0.52 }, 'i'],
     [1.5, { bodyX: 0.3, headX: 0.3, headZ: 0.15 }, 's'],   // looks at it, pleased
     [1.9, {}, 's']], base: 'first' },
+  // Bent to something low before him, his hands led to it (js/farmcoop.js): the lower nests, the drinker, a can's lid
+  workLow: { k: [
+    [0, keloClipSquat(0.36, { bodyX: 0.44, headX: 0.12, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 })],
+    [1.6, keloClipSquat(0.33, { bodyX: 0.41, bodyZ: 0.03, headX: 0.16, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 }), 's'],
+    [3.4, {}, 's']], base: 'first' },
+  workMid: { k: [
+    [0, keloClipSquat(0.10, { bodyX: 0.24, headX: 0.16, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 })],
+    [1.8, keloClipSquat(0.08, { bodyX: 0.22, bodyZ: -0.03, headX: 0.12, lArmX: -0.8, rArmX: -0.8, lElbowX: -0.4, rElbowX: -0.4 }), 's'],
+    [3.6, {}, 's']], base: 'first' },
   // Watering: can held out in front, leaning in, sweeping the rose slowly over the plants
   waterPour: { k: [
     [0, kpm(KP.stance, { lArmX: -0.95, rArmX: -0.95, lArmZ: 0.1, rArmZ: -0.1, lElbowX: -0.5, rElbowX: -0.5, lHandX: -0.1, rHandX: -0.15, lGrip: 0.8, rGrip: 0.85, bodyX: 0.18, headX: 0.38 })],
@@ -718,6 +727,7 @@ const KELO_ACTS = {
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
   strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
+  workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   water: { loop: ['waterPour'], bi: 0.5 },

@@ -1521,6 +1521,7 @@ function grassBlockedAt(x, z) {
       if (bareSoilAt(x, z) || (typeof farmTornAt === 'function' && farmTornAt(x, z))) return true;
       // the farm lane and tracks are gravel (js/farmland.js)
       if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
+      if (typeof henGrassOff === 'function' && henGrassOff(x, z)) return true;   // (the hens' run is scratched bare, js/hens.js)
       const floors = grassState.floors || [];
       for (let i = 0; i < floors.length; i++) {
         const r = floors[i];

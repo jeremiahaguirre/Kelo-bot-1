@@ -204,6 +204,7 @@ function farmRoadWay(from, to, home = false) {
       return [{ x: PATH_MAX_X - 8, z: L[1], near: 7 }, stop, ...through];
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   // (straight: a place on such a way itself, and how near will do)
+      if (typeof farmShedHeld === 'function' && !manState.traj && !farmShed.moving && farmShedHeld() === v && !(await farmShedDriveOut(v))) return false;   // (out of the shed's bay first)
       if (!(await farmBoard(v))) return false;
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
@@ -349,6 +350,7 @@ function farmRenderImplements() {
           farmGroup.add(m);
           farmImplMeshes[key] = m;
         }
+        if (typeof farmShedMill === 'function' && (key === 'mill' || key === 'rollermill')) m.visible = !farmShedMill(key);
         if (key === 'mill') {
           const w = farmBuildingRect('workshop');
           m.position.set(w.x + 2.2 * FARM_U, getAnalyticalGroundHeight(w.x, w.z) + 0.25, w.z - 2 * FARM_U);
@@ -756,18 +758,18 @@ function farmRenderBuildings() {
           if (g) farmGroup.remove(g);
           // (its Blender model once that is in: then this one is built again from it)
           g = farmBuildingModelFor(key, () => { const old = farmBuildingMeshes[key]; if (old && !old.userData.glb && farmGroup) { farmGroup.remove(old); delete farmBuildingMeshes[key]; farmRenderBuildings(); } });
-          const r = farmBuildingRect(key);
+          const r = farmBuildingRect(key === 'workshop' && g.userData.glb ? 'shed' : key);   // (the corner's file is made in the shed's own frame)
           g.position.set(r.x, getAnalyticalGroundHeight(r.x, r.z) + (FARM_BUILDINGS[key].inside && !g.userData.glb ? 0.15 : 0), r.z);   // (a model from Blender has the slab's height in it)
           // (the west site is a mirror, so its buildings face the other way; not the dryer, whose cart hopper must face
           // the yard, away from the bins, on both sites, as its unload spot does: farmCartToDryer)
-          if (farmTurned(key)) g.rotation.y = Math.PI;
+          if (farmTurned(key) && !(key === 'workshop' && g.userData.glb)) g.rotation.y = Math.PI;
           if (key === 'dryer') { const fl = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshStandardMaterial({ color: 0xff8a2a, emissive: 0xff6a00, emissiveIntensity: 1.2 })); fl.position.set(3.15 * FARM_U, 1.6 * FARM_U, 2.6 * FARM_U); /* at the burner's fan (farmBuildingModel) */ fl.visible = false; g.add(fl); g.userData.flame = fl; }
           g.name = 'farmBuilding:' + key;
           farmGroup.add(g);
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); if (key === 'farmhouse') farmHouseDress(g); if (key === 'coop' && g.userData.glb) farmCoopDress(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn') farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); if (key === 'farmhouse') farmHouseDress(g); if (key === 'coop' && g.userData.glb) farmCoopDress(g); if (key === 'well' && g.userData.glb) farmPumpDress(g); if (key === 'shed' && g.userData.glb) farmShedDress(g); if (key === 'milkhouse' && g.userData.glb) farmMilkDress(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn' || ((key === 'shed' || key === 'milkhouse') && g.userData.glb)) farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
       });
       farmBuildingObstacles();
     }
@@ -799,6 +801,7 @@ function farmBuildingObstacles() {
         const b = F.buildings[key], B = FARM_BUILDINGS[key];
         if (!b || !['frame', 'walls', 'roof', 'done'].includes(b.stage) || B.inside || key === 'stand') return;
         const r = farmBuildingRect(key);
+        const hall = key === 'shed' && b.stage === 'done' && typeof farmShedSolids === 'function' ? farmShedSolids() : null; if (hall) { list.push(...hall); return; }
         if (key === 'shed') {
           list.push({ x: r.x, z: r.z - r.hd + 0.3, hw: r.hw, hd: 0.3, farm: true });
           list.push({ x: r.x - r.hw + 0.3, z: r.z, hw: 0.3, hd: r.hd, farm: true }, { x: r.x + r.hw - 0.3, z: r.z, hw: 0.3, hd: r.hd, farm: true });
@@ -809,7 +812,7 @@ function farmBuildingObstacles() {
         const cs = farmBuildingColliders(key);
         if (cs) { cs.forEach(c => list.push(c)); return; }
         // (the finished barn he goes into: whole for the machines, for him its walls, posts and stalls)
-        const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : key === 'coop' && typeof farmCoopSolids === 'function' ? farmCoopSolids() : null;
+        const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : key === 'coop' && typeof farmCoopSolids === 'function' ? farmCoopSolids() : key === 'well' && typeof farmPumpSolids === 'function' ? farmPumpSolids() : key === 'milkhouse' && typeof farmMilkSolids === 'function' ? farmMilkSolids() : null;
         if (inner) list.push(...inner);
         // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
         list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) || (key === 'farmhouse' && typeof farmLifeIn === 'function' && farmLifeIn()) });   // (a page loaded with him in the house: until its files are in it is no box round him, he was put out through the wall)
@@ -2043,20 +2046,20 @@ async function farmSellAndMill() {
         if (mill && Number.isFinite(mill.readyAt) && !jobMachineReady(mill))
           return { type: 'time', label: `the stone mill to finish (${Math.ceil(jobMachineLeftMs(mill) * farmFastK() / 30000)} min; it runs on its own)`, until: mill.readyAt };
         const w = farmBuildingRect('workshop');
-        if (!(await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
+        if (!(await farmGo((typeof farmShedMillSpot === 'function' && farmShedMillSpot()) || { x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
         const t = wheat ?? Math.min(0.4, F.bins.wheat?.t || 0);
         if (!t || (F.bins.wheat?.t || 0) < t) return short('wheat for the mill');
         if (!mill || !Number.isFinite(mill.readyAt)) {
           farmSay('Milling flour', '🫓', `${Math.round(t * 1000)} kg of wheat into the stone mill's hopper: it grinds on its own now, whole-wheat flour into the bin.`);
           F.work = mill || { key: 'mill', ms: farmProcessMs('mill', t), done: 0, amount: t };
-          await jobPhase(F.work, 'setup', jobSetupMs('farm.mill.run'), farmPause);
+          { const go = () => jobPhase(F.work, 'setup', jobSetupMs('farm.mill.run'), farmPause); await (typeof farmShedMillWork === 'function' ? farmShedMillWork('setup', go) : go()); }
           F.work.started = true;
           F.work.readyAt = Date.now() + F.work.ms / farmFastK();
           savePersistentBrainState();
           return { type: 'time', label: 'the stone mill to finish (it runs on its own)', until: F.work.readyAt };
         }
         farmSay('Emptying the mill', '🫓', `${Math.round(t * 1000)} kg of wheat ground: the flour bin out from under the stones, sifted.`);
-        await jobPhase(F.work, 'unload', jobUnloadMs('farm.mill.run'), farmPause);
+        { const go = () => jobPhase(F.work, 'unload', jobUnloadMs('farm.mill.run'), farmPause); await (typeof farmShedMillWork === 'function' ? farmShedMillWork('unload', go) : go()); }
         if ((F.bins.wheat?.t || 0) < t) return short('wheat for the mill');
         delete F.work;
         F.milledForStand = true;
@@ -2067,11 +2070,11 @@ async function farmSellAndMill() {
         farmDiary('Milled my own flour', '🫓', `I milled ${Math.round(got * 1000)} kg of my own wheat into ${kg} kg of whole-wheat flour. ${bags ? (bags === 1 ? 'One bag went home to my kitchen.' : 'Two bags went home to my kitchen.') : 'No sacks left to bag it.'} Bread from seed I planted: that feels like something.`);
       } else if (F.looseFlour >= 10 && farmStock('sacks') >= 1 && F.buildings.workshop?.stage === 'done') {
         const w = farmBuildingRect('workshop');
-        if (!(await farmGo({ x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
+        if (!(await farmGo((typeof farmShedMillSpot === 'function' && farmShedMillSpot()) || { x: w.x + 2.2 * FARM_U, z: w.z }, 240000))) return farmRouteWait('reaching the mill');
         const bags = sacks ?? Math.min(Math.floor(F.looseFlour / 10), Math.floor(farmStock('sacks')));
         farmSay('Bagging flour', '🫓', `Weighing and closing ${bags} flour sacks.`);
         F.work = packing || { key: 'bagFlour', ms: jobMinutesMs(bags), done: 0, amount: bags };
-        await jobPhase(F.work, 'done', F.work.ms, farmPause);
+        { const go = () => jobPhase(F.work, 'done', F.work.ms, farmPause); await (typeof farmShedMillWork === 'function' ? farmShedMillWork('bag', go) : go()); }
         if (farmStock('sacks') < bags || F.looseFlour < bags * 10) return short('flour and sacks');
         delete F.work;
         farmPackFlour(F, false, bags);

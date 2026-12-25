@@ -121,6 +121,7 @@ function farm2Chores() {
       if (X.tankL >= 120 || (X.tankL > 20 && (X.tankDays || 0) >= 2)) add((X.tankDays || 0) >= 2 || X.tankL > 800 ? 78 : 45, 'milk', 'Pasteurize and bottle the milk', farm2BottleMilk);
       if (X.flock.nestEggs >= 36 || (X.flock.nestEggs >= 12 && day - (X.lastEggs || 0) >= 2)) add(day - (X.lastEggs || day) >= 2 || X.flock.nestEggs >= 120 ? 58 : 40, 'eggs', 'Collect, wash and pack the eggs', farm2CollectEggs);
       if (typeof farmCoopOpen === 'function' && farmCoopOpen() && X.flock.n > 0 && farmCoopDirt() >= 1) add(37, 'coop:muck', 'Clean the hen house', farmCoopClean);
+      if (typeof farmCoopOpen === 'function' && farmCoopOpen() && X.flock.n > 0 && farmCoopTendDue()) add(33, 'coop:tend', 'Give the hens fresh water and straw', farmCoopTend);
       // herd out on grass in the season, back to the pen for winter
       if (cattle.length && X.pasture.fenced >= 1) {
         // (with a margin each way, so they are not walked back and forth: out once the grass has come back,
@@ -185,7 +186,7 @@ function farm2Chores() {
       if (grown.length > FARM2_STALLS) add(41, 'sellcow', 'Sell a cow: the stalls are full', farm2SellSurplus);
       const steer = X.herd.find(a => a.calf && a.kind === 'beef' && a.sex === 'm' && d - a.born >= FARM_ANIMALS.beef.sellDays && a.kg >= FARM_ANIMALS.beef.sellKg * 0.9);
       if (steer) add(42, 'beef', `Send ${steer.name} for beef`, () => farm2Beef(steer));
-      if (typeof farmHouseChores === 'function') farmHouseChores(add);   // (his meal and the stove in the farmhouse)
+      if (typeof farmHouseChores === 'function') farmHouseChores(add); if (typeof farmShedChores === 'function') farmShedChores(add); if (typeof farmMilkChores === 'function') farmMilkChores(add);   // (his meal and the stove in the farmhouse)
       return out.sort((a, b) => b.score - a.score);
     }
 // One blocked job must not erase another job's retry time.
@@ -392,6 +393,7 @@ async function farm2StandAt(q) {
 async function farm2PourFeed(sack, ms) {
       const ground = farm2CoopAt(0, 0).y + (typeof farmCoopOpen === 'function' && farmCoopOpen() ? 0.12 * FARM_U : 0), floor = ground + (FARM2_HOPPER.h + 0.5) * FARM_U, at = new THREE.Vector3(), L = new THREE.Vector3(), R = new THREE.Vector3(), clock = keloClock(), T = sack.tilt; let on = true;
       const src = () => { if (!on || !sack.obj.parent || T.rotation.x < 1.2) return null; T.updateWorldMatrix(true, false); at.set(0, 0.62 * FARM_U, 0).applyMatrix4(T.matrixWorld); return { pos: at, dir: new THREE.Vector3(0, -1, 0), speed: 0.6, spread: 0.12, rate: 90, floorY: floor, splash: false }; };
+      const inn = typeof farmCoopOpen === 'function' && farmCoopOpen(), lip = inn ? farmBuildingMeshes.coop.position.y + FARM_COOP.floor + 0.82 * FARM_U : 0;
       // (a hand at either side of it, a third up)
       const reach = () => { T.updateWorldMatrix(true, false); return { l: L.set(-0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld), r: R.set(0.2 * FARM_U, 0.2 * FARM_U, 0).applyMatrix4(T.matrixWorld) }; };
       if (typeof pcGrain !== 'undefined' && pcGrain) pcGrain.source = src;
@@ -400,7 +402,8 @@ async function farm2PourFeed(sack, ms) {
       try {
         while (clock() < ms && !state.riding) {
           const t = clock(), k = t / ms, a = e(t / up) * e((ms - t) / up); sack.obj.getWorldPosition(w);
-          T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k);
+          if (inn) { const q = 1.95 + 0.35 * k; T.rotation.x = a * q; T.position.y = a * (lip - 0.62 * Math.cos(q) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; }   // (in the coop: its mouth down into the tube, short of the chain it hangs on)
+          else { T.position.y = a * (ground + (0.86 + 0.16 * k) * FARM_U - w.y); T.position.z = -a * 0.13 * FARM_U; T.rotation.x = a * (1.3 + 0.55 * k); }
           await keloNextFrame();
         }
       } finally { on = false; if (typeof pcGrain !== 'undefined' && pcGrain && pcGrain.source === src) pcGrain.source = null; if (typeof clearKeloReach === 'function') clearKeloReach(reach); T.rotation.x = 0; T.position.set(0, 0, 0); }
@@ -449,9 +452,9 @@ async function farm2FeedHens() {
       }
       const mill = farmState().owned.rollermill;
       farmSay('Getting feed for the hens', '🐔');
-      if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
+      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
-      await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
+      { const go = () => farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5))); await (mill && typeof farmShedMash === 'function' ? farmShedMash(go) : go()); }
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
       const sack = farm2InHands('A bag of layer ration');
@@ -641,12 +644,13 @@ async function farm2PickUpDeadHens() {
 // --- Milk and eggs ---------------------------------------------------------------------------------------------------
 async function farm2BottleMilk() {
       const X = farm2State();
-      if (!(await farmGo(farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
+      const indoors = typeof farmMilkOpen === 'function' && farmMilkOpen();   // (in by the door, to the vat and the bench: js/farmmilk.js)
+      if (!(await farmGo(indoors ? farmMilkSpot(...FARM_MILK.vat.at, -1, 0) : farm2Spot('milkhouse'), 240000))) return farmRouteWait('reaching the milkhouse');
       const batch = X.tankL;
       const bottles = Math.floor(farmStock('bottles'));
       const L = Math.min(X.tankL, Math.max(0, bottles), 300);
       farmSay('Bottling milk', '🥛', `${Math.round(X.tankL)} L in the bulk tank at 3 °C. ${L ? `${Math.round(L)} L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.` : 'No bottles left: it goes to the calves.'}`);
-      await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
+      if (L > 0 && indoors) { if (!(await farmMilkBottles(L))) return farmRouteWait('bottling the milk'); } else await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
       if (L > 0) { farmUse('bottles', Math.floor(L)); farm2StoreAdd('milk', Math.floor(L)); }
       if (bottles < 60) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
       const rest = batch - L;
@@ -658,7 +662,7 @@ async function farm2BottleMilk() {
 async function farm2CollectEggs() {
       const X = farm2State(), eggs = X.flock.nestEggs;
       if (typeof farmCoopOpen === 'function' && farmCoopOpen()) {   // (in by the door, to the nests)
-        farmSay('Collecting eggs', '🥚', `${eggs} eggs in the nests, out of the straw into the basket, one at a time.`); if (!(await farmGo(farmCoopSpot(FARM_COOP.nest.stand, FARM_COOP.nest.at[0], -1, 0), 240000)) || !(await farmCoopGather(eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK())))) { setCarriedObject(null, 0, { stow: true }); return { type: 'time', label: 'getting to the coop' }; }
+        farmSay('Collecting eggs', '🥚', `${eggs} eggs in the nests, out of the straw into the basket, one at a time.`); if (!(await farmGo(farmCoopSpot(-0.45, 0, -1, -0.15), 240000)) || !(await farmCoopGather(eggs, Math.max(60, jobMinutesMs(1 + eggs / 24) / farmFastK())))) { setCarriedObject(null, 0, { stow: true }); return { type: 'time', label: 'getting to the coop' }; }
       } else {
       if (!(await farmGo(farm2EggSpot(), 240000))) return { type: 'time', label: 'getting to the coop' };
       const flat = farm2InHands('egg flat'); farm2ShowEggs(flat.item, 0); if (realModelsPending(flat.obj)) { await realModelsPending(flat.obj); farm2ShowEggs(flat.item, 0); }
@@ -791,7 +795,7 @@ async function farm2Plant(p) {
       return true;
     }
 async function farm2Irrigate(p, on) {
-      const X = farm2State(), r = farmBuildingRect('well');
+      const X = farm2State(), r = farmBuildingRect('well'); if (typeof farmPumpOpen === 'function' && farmPumpOpen()) return farmPumpIrrigate(p, on);   // (in the pump house, by its valve: js/farmpump.js)
       if (!(await farmGo({ x: r.x + r.hw + 1.5, z: r.z + r.hd + 1.5 }, 240000))) return farmRouteWait('reaching the work site');
       farmSay(on ? 'Opening the drip' : 'Closing the drip', '💧', on ? `The ${p.name.toLowerCase()} is down to ${Math.round(p.m * 100)}% soil moisture: valve open, the pump kicks on, 40 L a minute through the filter to the drip tape.` : `The ${p.name.toLowerCase()} is wet enough (${Math.round(p.m * 100)}%): valve closed.`);
       await farmPause(jobMinutesMs(1));

@@ -1,0 +1,3 @@
+// on the build before: the farm done, three Jerseys, he bottles nothing: saved (one line, for SAVE=)
+H.hold(); H.farm(); const X = farm2State(); X.startedAt = X.startedAt || Date.now(); X.herd = [0, 1, 2].map(() => farm2NewAnimal('dairy')); X.herd.forEach(a => { a.calved = Math.floor(farmDayNow()) - 60; }); X.tankL = 77; { const p = farmWorld(65, 57); Object.assign(X.herd[0], { x: p.x, z: p.z }); } savePersistentBrainStateNow(); await H.go(500);
+const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); } return 'SAVE' + JSON.stringify(o);

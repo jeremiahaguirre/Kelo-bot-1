@@ -219,7 +219,7 @@ function cattleHome(r, s, i, o) {
     }
 const cattleO = { x: 0, z: 0 };
 function cattlePlant(r, s) { r.foot = [0, 1, 2, 3].map(i => { const o = cattleHome(r, s, i, {}); return { x: o.x, z: o.z, w: -1, w0: 0, lx: o.x, lz: o.z, up: 0 }; }); r.x = s.x; r.z = s.z; r.h = s.h; }
-function cattleGround(s, x, z) { const f = (s.area === 'barn' || s.barnTrip) && typeof farmInFloor === 'function' ? farmInFloor(x, z, true) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
+function cattleGround(s, x, z) { const dairy = typeof farmMilkGround === 'function' ? farmMilkGround(s, x, z) : null; if (dairy !== null) return dairy; const f = (s.area === 'barn' || s.barnTrip) && typeof farmInFloor === 'function' ? farmInFloor(x, z, true) : null; return f != null ? f : s.boarded ? s.y : getAnalyticalGroundHeight(x, z); }
 const cattleAtNow = { x: 0, z: 0, h: 0, sc: 1 };
 // Her four hooves, one small piece of way on: down they stay where they are, up they swing to where her body will want them. Each goes by its own place's way: in a
 // turn the fore ones go one way and the hind ones the other (led by her middle's way alone they were left up to 0.4 m behind, drawn off the ground and dragged)

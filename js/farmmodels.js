@@ -387,15 +387,15 @@ function farmImplementModel(key) {
 // Each model is centred on its footprint with its door side to the south (+z), in units. Parts are
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
-const FARM_PORCH = { deep: 2.4, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard
+const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard; lead: he is up on it that far before its edge, his foot is there before him (his thigh went 5 cm into it)
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
       if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
-      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens;
+      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump; const shed = typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null; if (shed !== null) return shed; const dairy = typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null; if (dairy !== null) return dairy;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
-      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= FARM_PORCH.deep * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
+      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
     }
 function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();
@@ -578,7 +578,7 @@ function farmApplyBuildingLook(g, b) {
 // pieces at the same sizes) until then or if the file can't load. The gate's file has the posts and the
 // "hinge" node with the "leaf" on it.
 const FARM_GLB_DIR = 'assets/models/farm/';
-const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb' };
+const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb', well: 'pumphouse.glb', shed: 'shed.glb', shedIn: 'shed_in.glb', workshop: 'workshop.glb', mill: 'mill.glb', milkhouse: 'milkhouse.glb' };
 // A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
 function farmGlbMat(m) {
       const s = /^([a-z]+)\./.exec(m.name || '');

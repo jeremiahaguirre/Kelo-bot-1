@@ -142,7 +142,7 @@ function scatCardEdge(m, cut) {
       m.alphaTest = cut;
       if (m.alphaToCoverage !== soft) { m.alphaToCoverage = soft; m.needsUpdate = true; }
     }
-function scatCardEdges() { [scatCardMats, scatFirMats].forEach(l => (l || []).forEach(m => scatCardEdge(m, m.alphaTest))); }
+function scatCardEdges() { [scatCardMats, scatFirMats, farmTreeMats].forEach(l => (l || []).forEach(m => scatCardEdge(m, m.alphaTest))); }
 function scatLeafCards(tree, M) {
       if (!scatCardMats) {
         const tex = scatLeafCardTexture();
@@ -201,7 +201,7 @@ function scatLeafCards(tree, M) {
     }
 // Firs: each tier's cone shrinks to a dark core and gets a skirt of drooping needle-branch cards
 // (alpha-cut, painted twig with needles), so the outline is feathery instead of a stack of cones.
-let scatFirMats = null, scatFirTex = null;
+let scatFirMats = null, scatFirTex = null, farmTreeMats = null;   // (farmTreeMats: js/farmtrees.js)
 function scatFirBranchTexture() {
       if (scatFirTex) return scatFirTex;
       const W = 128, H = 256, cv = document.createElement('canvas'); cv.width = W; cv.height = H;

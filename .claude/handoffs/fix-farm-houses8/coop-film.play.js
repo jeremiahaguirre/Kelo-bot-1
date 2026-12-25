@@ -2,7 +2,7 @@
 const setHour = h => { const cal = ensureCalendar(); cal.startDayOfYear = 172; cal.epoch = Date.now() - ((h - cal.startHour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); };
 const SC = {
   morning: { hour: 4, then: 7.4, wait: 400, E: [6.9, 1.25, 2.9], T: [3.3, 0.35, 0.1], E2: [6.2, 0.75, 2.2], T2: [3.7, 0.2, 0.2], fov: 42 },
-  eggs: { hour: 9, act: farm2CollectEggs, when: /^Collecting eggs/, until: () => farmInLocal('coop', keloGroup.position, {}).x < -1.75 && keloReach.fn, wait: 2600, E: [-0.95, 1.4, -1.45], T: [-2.3, 0.85, -0.35], E2: [-1.15, 1.3, -1.4], T2: [-2.35, 0.85, -0.45], fov: 56 },
+  eggs: { hour: 9, act: farm2CollectEggs, when: /^Collecting eggs/, until: () => farmInLocal('coop', keloGroup.position, {}).x < -1.75 && keloReach.fn, wait: 2600, E: [-1.4, 1.45, 0.85], T: [-2.35, 0.86, -0.42], E2: [-1.5, 1.35, 0.65], T2: [-2.4, 0.86, -0.45], fov: 52 },
   water: { hour: 9, act: farmCoopTend, when: /^Filling the drinker/, wait: 300, E: [0.35, 1.35, 1.35], T: [1.6, 0.5, 0.05], E2: [0.6, 1.15, 1.1], T2: [1.65, 0.42, 0.1], fov: 48 },
   feed: { hour: 9, act: farm2FeedHens, when: /^(Feeding|Filling)/, wait: 0, E: [1.9, 1.45, 1.55], T: [0.1, 0.85, 0.35], E2: [1.7, 1.25, 1.65], T2: [0.15, 0.75, 0.4], fov: 50 },
   evening: { hour: 16, then: 21.02, wait: 15000, E: [-1.75, 1.45, 1.45], T: [0.4, 0.62, -1.3], E2: [-1.2, 1.3, 1.0], T2: [0.6, 0.66, -1.5], fov: 50, lamp: true },

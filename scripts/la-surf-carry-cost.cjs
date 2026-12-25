@@ -8,7 +8,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), [LEVE
     const r = await page.evaluate(async () => {
       const wait = ms => new Promise(r => setTimeout(r, ms));
       window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-      for (let i = 0; i < 9000 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+      for (let i = 0; i < 1500 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
       const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 14, isNight: false, season: 'Summer', dayOfYear: 200 }; };
       if (typeof laSurfDay === 'function') laSurfDay = () => 2.3; if (carriedObject) setCarriedObject(null, 0, { stow: true });
       state.cameraMode = 'follow'; await wait(1500);

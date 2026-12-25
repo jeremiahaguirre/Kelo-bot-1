@@ -444,7 +444,7 @@ function farmFillCrop(f, force = false) {
       if (!cropParts && !K.asked) { K.asked = true; natureWhenLoaded('crops', parts => { cropParts = parts; }); }
       const st = CROP_STANDS[f.crop] ? farmCropStage(f) : null, look = st && st.look !== 'bare' ? st.look : null, cutting = Boolean(f.op && CROP_CUTS[f.op.key]);
       const corn = (f.crop || f.lastCrop) === 'corn', stub = f.soil === 'stubble' || (cutting && f.op.key === 'harvest') ? (corn ? 'corn' : 'any') : cutting && f.op.key === 'mow' ? 'hay' : '';
-      const level = typeof graphicsLevel === 'string' && CROP_REACH[graphicsLevel] ? graphicsLevel : 'balanced', plot = CROP_STANDS[f.crop] && CROP_STANDS[f.crop].rows, near = CROP_REACH[level][1] * (plot ? 0.85 : 1), reach = CROP_REACH[level][0] * (plot ? 0.88 : 1);   // (the plots' low plants are lost in their cover sooner)
+      const level = typeof graphicsLevel === 'string' && CROP_REACH[graphicsLevel] ? graphicsLevel : 'balanced', plot = CROP_STANDS[f.crop] && CROP_STANDS[f.crop].rows, near = CROP_REACH[level][1] * (plot ? 0.85 : 1), reach = CROP_REACH[level][0] * (plot ? (level === 'balanced' ? 0.76 : 0.88) : 1);   // (the plots' low plants are lost in their cover sooner)
       K.again = plot ? 1 : 4;
       const kind = (look ? f.crop + ':' + look : '') + '|' + stub + '|' + (cutting ? f.op.key : '') + '|' + (cropParts ? 1 : 0);
       if (K.kind !== kind) { cropRemake(f, M, K, kind, look, stub); force = true; }

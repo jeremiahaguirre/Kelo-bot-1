@@ -1,0 +1,22 @@
+# Driving #63 (2026-12-25), branch fix/driving-end (from fix/solid-vehicles32 6955733). NOT live, no PR, main NOT merged in
+Steps of the task: 1 cured in parts (see WHOLE ROADS), 2 measured, not cured, 3 done, 4 to 7 NOT begun, BUG-577 NOT begun.
+## 1. BUG-572: a road he lays out himself is never built
+It fails in the game. On main 5045ba95, his own road (seed 7) stops at clearing, 'unreachable' twice (a second road there ran out of time, no result). Causes, each found in a run and cured:
+- js/blasting.js: the rock check counted his own survey stakes and parked machines as rock: waited for ever.
+- js/vehiclesolid.js + roadworks/grading: stakes and the windrow stopped machines (userData.pushedOver: never in the way of a vehicle).
+- js/lowloader.js: the load place lay inside the big hangar (llUnderHall; the whole machine must have room there; run-in looked at every 1.2 u). None, or further than half the way: the machine goes on its own tracks. A haul that stops short with a straight trailer lets it down there ('lowloader-drop-here'). TWO RULES in tests/lowloader-transport.test.js were changed for that, told to the coordinator.
+- js/vehiclesolid.js: the balloon was one box 27 u wide from 2 m up (a fourth height band, over 8 u). articRoute did not see light parked vehicles.
+- js/earthworks.js: ditches: out on one side, back on the other, facing along; a place out of reach is left out, three in a row stop it.
+- js/roadworks.js: rwClearLine (a machine left on the line is driven off, clear of the ditches); the culvert pipe is under the road (its top stood 29 cm out of it); the mixer stands on the road; truck ahead of the paver, roller behind it (all three were sent to one spot); rwReachableLine (with LA the meadow west of the Workshop, south of the bridge ramp, is shut to every machine: another line); 5 u of room past both ends (pick.cjs: 229 of 437 lines pass, a pick took 11 to 64 ms).
+- js/plantsite.js plantPileStop: a truck sent to a plant's stockpile stopped against the plant, 22 u short; now on the lane beside it (the road's base, the runway's base and dug rock).
+Steps finished by themselves (step alone, stage before it set by the script): clear, grade, drain with headwalls (seed 12), subgrade, base, compact, prime, stripe. PAVE: not seen finished (ran out of time, 2300 game s, three machines fetched one by one).
+Check settings: rwWeatherOk off (the check's day is in winter; the game rightly waits for spring), knowledge, supplies and machines given, fuel full. The low-loader's trailer goes up to 1.2 m into heaps of his own earth for 0.1 to 0.6 s in some runs (checker's worst 298 to 389 cm not looked into): OPEN.
+WHOLE ROADS (plan to paint): see the end of this file.
+## 2. BUG-573: all 30 skins at 7 cabs
+fix-driving-end/skins.md: the part of the head past the first thing hit, as skinin.cjs (not depth into it), loose effects left out; seconds over 3 cm, sitting included. Classic has it too (dozer 22 cm 0.7 s). Worst: aegis, aurora, ember, maple, spark at the dozer (56 to 64 cm); grader nebula 39 cm 11 s. Much of it is hats and horns SEATED, not only at the door. Not measured: paver, tandem roller, excavator, pickup, low-loader, wrecker, grain truck, 4WD. Idea: head turn, nod and tilt per cab and skin over the climb, searched offline with skincab.cjs's hull points and kept as a small table; no rays at run time.
+## 3. BUG-574: done
+js/perf.js perfOutdoorDist: from the nearest side of what is drawn; things up to 8 u as before. All placed things go through it (paths, fences, rows, pads, roads). lowpic.cjs on Low: main draws neither of two roads 95 u out, the branch both, seen in pictures; far off both hidden. Frame time of the change not measured. Other files' own distance rules: read through by grep only, none like it found.
+## Tests run
+road-gets-built (new) 3, vehicle-solid 15, vehicle-solid-plan 14, lowloader-transport 19, blasting 13, roadworks-supplies 4, four more low-loader files: pass. NOT run: test:affected as a whole, smoke, build:web. build:site builds.
+## Tools (fix-driving-end/): run fix-solid-vehicles30/setup.sh <scratchpad> first, copy fix-solid-vehicles32/* and these into <scratchpad>/t
+mkroad.js writes j/froad-{home,farm,la}[d].js (d: from the clearing on), mkstep.js j/froad-S<step>.js; fr.sh tag "home:7 S5:12" site (CAP game s, MAX real s) runs them side by side, rep.cjs prints them short; skincab.cjs site out cab skins ms; pick.cjs; lowpic.cjs.

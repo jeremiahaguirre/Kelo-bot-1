@@ -13,8 +13,12 @@ N = .claude/handoffs/fix-crops, P = .claude/handoffs/fix-farm-sheds3/play.cjs. J
 5. COST beside the start build, the fields' own meshes against a whole frame (N/cost.cjs, software GL 1280 x 720, in turn): High eye +0.9 %, in the field -1.1 %, from the road -0.6 %; Balanced eye -0.3, road -2.2 %; Low eye -2.1, road -3.5 %. From the yard, on the code before the field's edge was changed: -2.6 / -4.2 / -5.2 %. (A texture lookup with a bias doubled the cover's cost: do not bring it back.)
 6. Old clump code removed: farmClumpGeometry, farm2ClumpGeometry, farmCropMat, natureClumpFor. farmFillCrop is in js/crops.js now.
 ## Gates, on the final code
-(still running as this is written)
+78 affected test files beside fix/farm-check2: all passed. Smoke: 168 models, 0 page errors, 0 local 4xx. build:site and build:web good. Combine and reload played again. An old save made on the start build (N of fix-farm-check2, save-make.play.js: wheat and canola half grown, a field ploughed 3 of 25): every field the same as on the start build, 0 errors (N/old-fields.play.js).
+## Next, first
+- THE INNER CUT EDGE from close by (N/cut-edge-close.jpg, 7 to 9 units off) is a flat striped wall, as the field's outer edge was before it was cured. The cure there: the cover stands back 0.9 u and only 0.4 high at the edge, and four times the patches along it (cropStandMesh `put`, cropFill `e`). The same is wanted beside a cut strip and at the knife, only while the strip next to it is cut (else grooves run through an uncut field). Then measure again.
 ## Open, not checked
+- before-plots.jpg shows the plots barer than they were: a plot was only planted anew each frame once the mixed farm had started, which the test farm had not. crops.jpg has a fair pair (look.play.js cured).
+- The hay's, canola's and vegetables' sheets were last looked at before the edge change.
 - Cost with the combine at work, in winter and on the plots was not measured; no real graphics card, only the software one.
 - Balanced and Low: looked at for ripe wheat and corn, on a build before the edge and winter changes.
 - The west farm site was not looked at. Full npm test not run.

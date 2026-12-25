@@ -50,7 +50,9 @@ function farmCoopPiece(name) {
       n.traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry, farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); g.add(c); } }); g.scale.setScalar(FARM_U); return g;
     }
 // (the egg's own shape, baked to units)
-function farmLifeEgg() { const p = farmCoopPiece('egg'), m = p && p.children[0]; if (!m) return null; const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return { geometry: g, material: m.material, scale: p.scale }; }
+// (a colour of the file's own is linear, the game's are as on the screen: the eggs were red as tomatoes)
+function farmOwnColour(m) { if (!m.userData.asOnScreen) { m.userData.asOnScreen = true; m.color.convertLinearToSRGB(); } return m; }
+function farmLifeEgg() { const p = farmCoopPiece('egg'), m = p && p.children[0]; if (!m) return null; farmOwnColour(m.material); const g = m.geometry.clone(); g.applyMatrix4(m.matrix); return { geometry: g, material: m.material, scale: p.scale }; }
 function farmCoopDirt() { const X = farm2State(); return Math.max(0, Math.min(1, (farmDayNow() - (X.coopDay === undefined ? farmDayNow() - 4 : X.coopDay)) / FARM_COOP.day)); }
 // Its lamp on the timer, 0 to 1: from five while it is dark, and in the evening on till the hens are up (they go in at nine; it went out that very minute), then down slowly over a quarter of an hour
 function farmCoopLight(h, dark) { return dark > 0.2 && h > 5 ? Math.max(0, Math.min(1, (21.75 - h) / 0.25)) : 0; }

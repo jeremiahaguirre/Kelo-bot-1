@@ -15,3 +15,7 @@ it('the coop\'s lamp burns till the hens are up on the roosts, then goes down sl
   const r = JSON.parse(loadBundle().run('JSON.stringify([[12, 0], [20.5, 0.8], [21.2, 1], [21.6, 1], [21.8, 1], [3, 1], [5.2, 0.9]].map(a => farmCoopLight(...a)))'));
   assert.equal(r[0], 0); assert.equal(r[1], 1); assert.equal(r[2], 1); assert.ok(r[3] > 0.3 && r[3] < 0.9); assert.equal(r[4], 0); assert.equal(r[5], 0); assert.equal(r[6], 1);
 });
+it('an egg is brown on the screen, not red: a colour of the file\'s own is turned once', () => {
+  const { ctx, run } = loadBundle(); ctx.THREE = require('three'); const c = JSON.parse(run('(() => { const m = new THREE.MeshStandardMaterial(); m.color.setRGB(0.5583, 0.2542, 0.1119); farmOwnColour(m); farmOwnColour(m); return JSON.stringify(m.color.toArray()); })()'));
+  [0xc5, 0x8a, 0x5e].forEach((v, i) => assert.ok(Math.abs(c[i] - v / 255) < 0.01, String(c)));
+});

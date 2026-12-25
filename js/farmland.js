@@ -920,7 +920,8 @@ const farmFelling = { on: false, v: null, going: [], blade: null, saw: null };
 function farmFellSolid(on) { (farmWildMeshes || []).forEach(m => { if (on) m.userData.solidPass = 'the dozer pushes it over'; else delete m.userData.solidPass; }); }   // (js/solid.js)
 function farmFellStart(v) { Object.assign(farmFelling, { on: true, v }); farmFellSolid(true); }
 function farmFellStop() { if (farmFelling.on) { farmBladeDown(); Object.assign(farmFelling, { on: false, v: null, saw: null }); farmFellSolid(false); } }
-const FARM_FELL_MS = 1300, FARM_CLEAR_SWEEPS = 8;
+const FARM_CROWN = 1.5;   // (so far before the blade the first trunk lies: the crowns are as wide to each side, and one ended in the blade)
+const FARM_PUSH_MS = 950, FARM_FELL_MS = 1300, FARM_CLEAR_SWEEPS = 8;
 function farmLying() { const L = state.farm.land; return L.lie || (L.lie = {}); }
 function farmWildList() {
       const W = farmWildSpots; if (W.all && W.all.of === W.trees[0] && W.all.length === W.trees.length + W.stones.length) return W.all;
@@ -946,7 +947,8 @@ function farmDeckAt(strip) { const S = farmSite(); return { x: S.maxX + 4, z: S.
 // Where it is now: { x, z, h, tilt 0 standing .. 1 lying, a, limbs 1 .. 0 }, or null once a farm of before took it away
 function farmWildPose(q) {
       const t = q.t, L = state.farm.land, lie = L.lie && L.lie[q.key], f = t.fell;
-      if (t.ride) { const r = t.ride, to = r.to(), ms = r.ms || (r.ms = Math.max(500, Math.hypot(to.x - r.from.x, to.z - r.from.z) * 400)), u = Math.min(1, r.ran() / ms), e = u * u * (3 - 2 * u), da0 = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)), da = r.da === undefined ? da0 : da0 + 2 * Math.PI * Math.round((r.da - da0) / (2 * Math.PI)); r.da = da;   // (the same way round all through: as the dozer turned, a log half round to it swung over to the other way in one frame, BUG-489)
+      if (t.ride && t.ride.fall && t.ride.ran() < FARM_PUSH_MS) return { ...t.ride.fall(), h: 0, tilt: (t.ride.ran() / FARM_PUSH_MS) ** 2, limbs: 1 };
+      if (t.ride) { const r = t.ride, to = r.to(), ms = r.ms || (r.ms = Math.max(500, Math.hypot(to.x - r.from.x, to.z - r.from.z) * 400)), u = Math.max(0, Math.min(1, (r.ran() - (r.fall ? FARM_PUSH_MS : 0)) / ms)), e = u * u * (3 - 2 * u), da0 = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)), da = r.da === undefined ? da0 : da0 + 2 * Math.PI * Math.round((r.da - da0) / (2 * Math.PI)); r.da = da;   // (the same way round all through: as the dozer turned, a log half round to it swung over to the other way in one frame, BUG-489)
         return { x: r.from.x + (to.x - r.from.x) * e, z: r.from.z + (to.z - r.from.z) * e, h: r.from.h + (to.h - r.from.h) * e, tilt: r.from.tilt + (1 - r.from.tilt) * e, a: r.from.a + da * e, limbs: r.from.limbs }; }
       if (lie) { const limbs = q.stone || lie[3] ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1; return { x: lie[0], z: lie[1], h: lie[4] || 0, tilt: 1, a: lie[2], limbs }; }
       if (f) { const u = Math.min(1, f.ran() / FARM_FELL_MS), out = 1 - (1 - Math.min(1, u * 1.5)) ** 2; return { x: t.x + f.ox * out, z: t.z + f.oz * out, h: 0, tilt: u * u, a: Math.atan2(f.dx, f.dz), limbs: 1 }; }
@@ -963,7 +965,7 @@ function farmBladeDown() {
 function farmFellFrame() {
       const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
       const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;
-      const under = (x, z, wide) => { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) return null; const ahead = dx * sn + dz * cs, lat = dx * cs - dz * sn; return ahead < -me.len / 2 || ahead > me.len / 2 + 0.5 || Math.abs(lat) > me.half + wide ? null : { ahead, lat }; };
+      const under = (x, z, wide, more = 0) => { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) return null; const ahead = dx * sn + dz * cs, lat = dx * cs - dz * sn; return ahead < -me.len / 2 || ahead > me.len / 2 + 0.5 + more || Math.abs(lat) > me.half + wide ? null : { ahead, lat }; };
       if (me) for (const q of farmWildList()) { const t = q.t;
         if ((W.blade && q.strip === W.strip) || t.fell || t.ride || farmDecked(q) || farmClearedAt(t.z) || (state.farm.land.lie && state.farm.land.lie[q.key])) continue;
         const wide = q.stone ? 0.9 : 0.5, u = under(t.x, t.z, wide); if (!u) continue;
@@ -975,10 +977,17 @@ function farmFellFrame() {
       // it; the crowns before the blade reach out to its sides and take the trees there along, a stone only the blade itself does)
       if (me && W.blade) { const crowns = Math.min(3, W.blade.reduce((n, q) => n + (q.stone || !q.t.ride.from.limbs ? 0 : 0.6), 0));
         for (const q of farmWildOf(W.strip)) { const l = farmLying()[q.key]; if (q.t.ride || q.t.fell || farmDecked(q)) continue;
-          const m = farmWildMid(q), u = under(m.x, m.z, q.stone ? 1 : 1 + crowns); if (!u || (u.ahead < 0 && Math.abs(u.lat) > me.half + 1)) continue;
+          // (a lying trunk by its foot, its middle or its top, whichever the blade comes to first)
+          const meets = (x, z) => { const u = under(x, z, q.stone ? 1 : 1 + crowns, 3), mid = u && Math.abs(u.lat) <= me.half + 1; return u && (mid ? u.ahead <= me.len / 2 + (q.stone ? 0.5 : 2) : u.ahead >= me.len / 2); };
+          if (!(l && !q.stone ? [1.1, 0.1, 2.1, ...(l[3] ? [] : [3.4, 5])] : [0]).some(k => meets((l || [q.t.x])[0] + (k && Math.sin(l[2]) * k * q.t.s), (l ? l[1] : q.t.z) + (k && Math.cos(l[2]) * k * q.t.s)))) continue;
           const from = farmWildPose(q); if (l) delete farmLying()[q.key]; W.blade.push(q);
-          const go = () => { const b = state.botPos, r = state.botRotY || 0, m = me.len / 2; return farmSlotPose(q, b.x + Math.sin(r) * m, b.z + Math.cos(r) * m, Math.sin(r), Math.cos(r)); }, to = go();
-          q.t.ride = { ran: keloClock(), from, to: go, ms: Math.max(from.tilt < 1 ? FARM_FELL_MS : 500, Math.hypot(to.x - from.x, to.z - from.z) * 400) }; if (from.tilt < 1) from.a = to.a;
+          const go = () => { const b = state.botPos, r = state.botRotY || 0, m = me.len / 2 + FARM_CROWN; return farmSlotPose(q, b.x + Math.sin(r) * m, b.z + Math.cos(r) * m, Math.sin(r), Math.cos(r)); }, R = q.t.ride = { ran: keloClock(), from, to: go };
+          // (a standing tree leans over first, ahead and to its own side, and falls; its foot stays where it stood till the blade comes to it. Lying it is taken
+          // along to its place in the heap: both at once, it slid along upright. Nothing on the ground gets under the machine: the blade has it before it)
+          const up = from.tilt < 1, side = farmBladeSlot(q).l < 0 ? -1 : 1, foot = { x: from.x, z: from.z }, long = q.stone ? 0 : (from.limbs && !up ? 5 : 2.2) * q.t.s, a0 = from.a;
+          const at = () => { const b = state.botPos, r = state.botRotY || 0, sn = Math.sin(r), cs = Math.cos(r), a = up ? r + side * 0.9 : a0, back = Math.min(0, Math.cos(a - r) * long), now = (foot.x - b.x) * sn + (foot.z - b.z) * cs - me.len / 2 + back; if (R.near === undefined) R.near = Math.min(0, now); const push = Math.min(FARM_CROWN, R.near + R.ran() / (R.near < 0 ? 400 : 900)) - now; if (push > 0) { foot.x += sn * push; foot.z += cs * push; } return { x: foot.x, z: foot.z, a }; };
+          if (up) { R.fall = at; R.ms = 1100; } else R.ms = Math.max(700, Math.hypot(go().x - from.x, go().z - from.z) * 300);
+          R.from = { get x() { return at().x; }, get z() { return at().z; }, get a() { return at().a; }, h: from.h, tilt: 1, limbs: from.limbs };
         } }
       // (down: it lies there, saved with the farm)
       for (const t of W.going) if (t.fell && t.fell.ran() >= FARM_FELL_MS) { const q = t.wild, P = farmWildPose(q); farmLying()[q.key] = [+P.x.toFixed(2), +P.z.toFixed(2), +P.a.toFixed(3), 0]; t.fell = null; }
@@ -1034,7 +1043,7 @@ async function farmClearStrip(v, i, sawMs) {
       const side = k => left().filter(q => (farmWildMid(q).z > deck.z ? 1 : -1) === k);
       // (into the heap: it settles there as he leaves it; a stone runs on ahead of the blade no faster than it is pushed: in half a second it shot 8 u forward)
       const heap = async () => {
-        const nose = (drvRiding() || { len: 8.7 }).len / 2; if (!(await way(S.maxX - 14, deck.z, 0.8, 2)) || !(await way(deck.x - nose, deck.z, 0.6, 1))) return false;
+        const nose = (drvRiding() || { len: 8.7 }).len / 2; if (!(await way(S.maxX - 14, deck.z, 0.8, 2)) || !(await way(deck.x - nose - FARM_CROWN, deck.z, 0.6, 1))) return false;
         for (const q of W.blade) { const from = farmWildPose(q); q.t.ride = { ran: keloClock(), from, to: () => farmSlotPose(q, deck.x, deck.z, 1, 0) }; }
         for (let k = 0; k < 40 && W.blade.some(q => q.t.ride.ran() < (q.t.ride.ms || 500)); k++) await farmPause(200);
         const done = W.blade; W.blade = null; for (const q of done) { if (!q.stone && farmWildPose(q).limbs) leafy[q.key] = 1; q.t.ride = null; q.t.decked = true; onDeck[q.key] = 1; }

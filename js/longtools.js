@@ -303,7 +303,7 @@ function keloLongCuff() {
     }
 // He looks past a board that stands before him, a long snout to its side (js/kelo-ik.js): how far his head turns
 function keloLongLookPast(dt) {
-      const G = keloLong, obj = keloLongHeld(), on = obj && keloLongFlat(obj) && !(G.state === 'arm' && G.fade > 0.45), to = on ? 1.35 * Math.max(0, keloLongFront().r - 0.37) : 0;
+      const G = keloLong, D = typeof keloHand !== 'undefined' && keloHand.down, obj = keloLongHeld() || (D && D.stood ? D.obj : null), on = obj && keloLongFlat(obj)   /* (also as he stands it back in its rack) */ && !(G.state === 'arm' && G.fade > 0.45), to = on ? 1.35 * Math.max(0, keloLongFront().r - 0.37) : 0;
       return (G.look = dampTo(G.look || 0, to, 7, dt));
     }
 
@@ -598,8 +598,9 @@ function keloLongHeadUp(obj) {
       const S = keloLongShape(obj), kind = keloLongKind(obj);
       return kind === 'rod' || S.headW * obj.scale.x / 2 > KELO_LONG_WIDE && S.len * obj.scale.x > 2 && kind !== 'axe';
     }
-function keloLongStood(obj, S, up) {
-      const q = keloLongTurn(new THREE.Vector3(0, up ? 1 : -1, 0), new THREE.Vector3(up ? -1 : 0, 0, up ? 0 : 1), S, new THREE.Quaternion());
+// (as: or turned so, in his own frame)
+function keloLongStood(obj, S, up, as) {
+      const q = as ? as.clone() : keloLongTurn(new THREE.Vector3(0, up ? 1 : -1, 0), new THREE.Vector3(up ? -1 : 0, 0, up ? 0 : 1), S, new THREE.Quaternion());
       const p0 = obj.position.clone(), q0 = obj.quaternion.clone(), parent = obj.parent;
       if (parent) parent.remove(obj);
       obj.position.set(0, 0, 0); obj.quaternion.copy(q); obj.updateMatrixWorld(true);

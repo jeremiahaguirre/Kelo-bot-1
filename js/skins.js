@@ -236,6 +236,8 @@ function skinBeside() {
       const p = keloGroup.position, r = 1.1; if (solidRoom(solidAround(p.x, p.z, p.y, r), p.x, p.z, p.y, r).d < r - 0.01) skinSide.till = now + 700;
       return skinSide.near = now < skinSide.till;
     }
+// A surfboard under his arm: his wing on that side would go through it
+function skinArmFull() { return Boolean(typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.underArm); }
 // Something low over his way on foot, that Classic's head just clears: a rack's beam, a gate's rail. Hat, horns, crest lie down before they reach it. (A wall
 // or a machine before him is no roof: under a roof it is free as high as his chest and his face)
 const skinLow = { at: 0, till: 0 };
@@ -484,7 +486,7 @@ function skinBackFit(skin, R, dt) {
 function skinFrame(skin, R, dt = 1 / 60) {
       const live = R.group === keloGroup, near = (k, to) => { R[k] = R[k] === undefined ? to : R[k] + (to - R[k]) * (1 - Math.exp(-dt * 6)); };
       if (R.lLeg) { // (held for a moment after, so that they do not go open and shut as he shifts)
-        let seat = typeof laSurfer !== 'undefined' && laSurfer.on && laSurfer.mode === 'sit' ? 1 : skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; if (live && skinLies(R)) { R.lieAt = performance.now(); skinBedLook(skin, R, dt); } const lies = live && performance.now() - (R.lieAt || -1e9) < 2500 ? 1 : 0;   // (and till his head is well away from the pillow)
+        let seat = typeof laSurfer !== 'undefined' && laSurfer.on && laSurfer.mode === 'sit' ? 1 : skinSeated(R); const now = performance.now(); if (seat > 0.6) R.satAt = now; else if (live && now - R.satAt < 1500) seat = 1; near('seat', seat); near('tight', live && (skinIndoors() || skinBeside() || skinArmFull()) ? 1 : seat); } const low = live ? Number(skinLowOver(skin)) : 0; const cab = live ? Number(skinUnderRoof(skin, R, dt)) : 0; if (live && skinLies(R)) { R.lieAt = performance.now(); skinBedLook(skin, R, dt); } const lies = live && performance.now() - (R.lieAt || -1e9) < 2500 ? 1 : 0;   // (and till his head is well away from the pillow)
         near('cab', Math.max(cab, lies, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low, lies) : 0); near('low', Math.max(low, lies)); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);

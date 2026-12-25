@@ -26,7 +26,7 @@ describe('LA, the last touches', () => {
   });
   it('a bodyboard goes back on its own place standing on its tail: no other place is kept for it (BUG-484)', () => {
     const f = cut(hw, 'function laStockReturn(');
-    assert.match(f, /stands = slot\.kind === 'boogie' && !slot\.m/); assert.match(f, /if \(!stands\) slot\.m =/); assert.match(f, /D\.qEnd = /);
+    assert.match(f, /stands = \(slot\.kind === 'boogie' \|\| slot\.kind === 'surfboard'\) && !slot\.m/); assert.match(f, /if \(!stands\) slot\.m =/); assert.match(f, /D\.qEnd = /);
   });
   it('Bright Byte: the console and the watch are taken over the long side of their table, 0.3 m in (BUG-486)', () => {
     const M = 1.6;

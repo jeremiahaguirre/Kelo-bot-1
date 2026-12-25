@@ -60,3 +60,13 @@ it('as he wades in the board tips over from under his arm on to the water, deck 
   assert.ok(most < 0.12, `his palm jumps ${most}`);
   const deck = new THREE.Vector3(-1, 0, 0).applyQuaternion(out.q); assert.ok(deck.y > 0.999); assert.ok(Math.abs(out.P.y + thick / 2 - y - C.draft) < 1e-6);
 });
+
+it('the rental boards stand edge on in their rack, so he draws one straight out and puts it back the same way with no turn between its neighbours', () => {
+  const s = read('js/lacoast.js'), ry = +/const LA_RENTAL_RY = ([^;]+);/.exec(s)[1].replace('Math.PI', Math.PI), xs = /\[([\d., ]+)\]\.forEach\(x => slots\.push\(\{ kind: 'surfboard', id: 'ps-rental'/.exec(s)[1].split(',').map(Number);
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, ry, Math.PI / 2, 'YXZ')), across = new THREE.Vector3(0, 0, 1).transformDirection(m), face = new THREE.Vector3(0, 1, 0).transformDirection(m);
+  assert.ok(Math.abs(across.z) > 0.999 && Math.abs(face.x) > 0.999, `${across.toArray()} ${face.toArray()}`);   // (its width in and out of the rack, its faces to its neighbours)
+  assert.ok(face.x > 0, 'the deck the way he holds it, or it rolls over in his hands');
+  for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] - 0.24 > 0.7, 'room for his hand and forearm between two');
+  const back = read('js/lahollywood.js'), f = back.slice(back.indexOf('function laStockReturn('), back.indexOf('function laGarmentSlotFor('));
+  assert.match(f, /slot\.kind === 'boogie' \|\| slot\.kind === 'surfboard'/); assert.match(f, /D\.stood = \{ \.\.\.keloLongStood\(held, keloLongShape\(held\), false, D\.qEnd\), x: 0, z: 0 \}/);
+});

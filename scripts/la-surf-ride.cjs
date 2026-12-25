@@ -6,6 +6,7 @@
 // COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over (PARTS=last: and with the water drawn after all else): with him and all his marks, with him alone in the sea, and with all but
 // one part (PARTS=mesh,marks,fan,board,leash), in turns with the picture without any of it, TURNS (40) rounds; the middle half of what each round says. Software GL. Nothing else may run beside it
 //   VIEW=his,side,sea,shore: COST from these places, one after the other: his own view; from the side, as far from him on the sand as from him on the wave; from the sea with him near; from the beach with the one on the sand near
+// LATE=1: he goes on whatever the hour (in the game he takes no wave after half past six)
 // EACH=<js>: after every picture, its answer printed
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
@@ -22,7 +23,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     for (let i = 0; i < 9000 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     await wait(1500);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: o.hour, isNight: o.hour < 6 || o.hour > 20, season: 'Summer', dayOfYear: 200 }; };
-    laSurfDay = () => o.day; laSurfNow.day = o.day; laSurfNow.heights.clear(); laSurferForce = o.force || '';
+    laSurfDay = () => o.day; laSurfNow.day = o.day; laSurfNow.heights.clear(); laSurferForce = o.force || ''; if (o.late) laSurferNo = () => '';
     state.cameraMode = 'follow';
     const z = laSheet(0, 1110).z, x = laBeachEdge(z) - 3.3, q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}), at = o.start === 'lineup' ? q : { x, z };
     if (o.start === 'lineup') { LA_SURFER.out.length = 0; if (typeof LA_SURF_INSIDE !== 'undefined') LA_SURF_INSIDE.out.length = 0; EXPLORE_BOUNDS.minX -= 170; }
@@ -48,7 +49,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);
     })().then(() => { window.__done = true; }, e => { window.__done = String(e.stack || e); });
-  }, { start: E.START, force: E.FORCE, waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0), outing: E.OUTING });
+  }, { start: E.START, force: E.FORCE, late: Boolean(E.LATE), waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0), outing: E.OUTING });
   await page.evaluate(() => __frames(1));
   if (E.CLOCK) await page.evaluate(async c => { await __toClock(c); window.__t0 = performance.now(); }, +E.CLOCK);
   // (the sky's light is a picture too, and nothing had been drawn of it: the sea was black-green and the foam grey, in this script alone)
@@ -57,11 +58,13 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
     for (let i = 0; i < 60; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); for (const t0 = __realNow(); __realNow() - t0 < 400;) await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); }   // (its shaders are made meanwhile: with other browsers beside it that takes seconds)
     await __frames(2); window.__nodraw = true; return Boolean(SKY_STATE.envKey);
   });
+  // (and made anew as the hour goes on: with nothing drawn just then all shade was black)
+  await page.evaluate(() => { const env = updateEnvironment; updateEnvironment = function () { const was = window.__nodraw; window.__nodraw = false; try { return env.apply(this, arguments); } finally { window.__nodraw = was; } }; });
   if (!E.NOSKY && !(await sky())) console.log('the sky was not drawn');
-  // SKINS=1: each skin lying on the board and standing on it, two pictures a skin, and nothing else
+  // SKINS=1 (or their ids, a comma between): each skin lying on the board and standing on it, two pictures a skin, and nothing else
   if (E.SKINS) {
     await page.evaluate(async () => { while (!state.moodTitle.includes('Waiting for a wave')) await __frames(3); laSurferDuck = () => false; const S = laSurfer; S.keys = null; S.step = () => false; });
-    for (const id of await page.evaluate(() => KELO_SKINS.map(s => s.id))) for (const how of ['lie', 'stand']) {
+    for (const id of E.SKINS === '1' ? await page.evaluate(() => KELO_SKINS.map(s => s.id)) : E.SKINS.split(',')) for (const how of ['lie', 'stand']) {
       const j = await page.evaluate(async ({ id, how }) => {
         const S = laSurfer; if (window.__skin !== id) { window.__skin = id; equipKeloSkinLook(id); for (const t0 = __realNow(); __realNow() - t0 < 2500;) { await __frames(1); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }
         S.step = () => { S.v = 0; S.mode = how === 'lie' ? 'lie' : 'ride'; S.lean = S.tilt = 0; S.pose = laSurfPoseOf(LA_SURF_POSES[how]); return false; };

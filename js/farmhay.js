@@ -4,7 +4,7 @@
 const FARM_HAY = {
   hw: 8, hd: 4, floor: 0.25, pad: [8.3, 4.3, 0.55], see: 45, bale: { r: 0.75, w: 1.2, kg: 450 }, cols: 9, x0: -7.0, z0: -3.1, step: 1.24, rows: 3, up: 1.29,
   open: [6.9, -2.98], solid: [[6.9, -2.98, 0.75, 0.62]], heap: [6.0, -1.0],
-  probe: { hook: [7.89, 1.2, -1.3], at: [7.5, -1.3], stand: 0.76, y: 0.96, deep: 0.42, long: 0.62 }, fork: { hook: [7.89, 1.95, -1.0], at: [7.5, -1.0], work: [6.75, -1.3] }, board: { at: [7.55, -0.1], y: 1.33, x: 7.92, z: -0.14 },
+  probe: { hook: [7.89, 1.2, -1.3], at: [7.5, -1.3], stand: 0.76, y: 0.96, deep: 0.42, long: 0.62 }, fork: { hook: [7.89, 1.95, -1.0], at: [7.5, -1.0], work: [6.75, -1.3] }, board: { at: [7.55, -0.33], y: 1.33, x: 7.92, z: -0.35 },
   lamps: { x: 2, y: 4.3, z: 1.6, lit: 26, distance: 18, decay: 1.4 }, days: { probe: 7 }
 };
 const farmHay = { t: 0, k: 0, lens: [], l: {}, h: {}, sig: '', n: 0, solidsAt: '' };

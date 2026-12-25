@@ -3,8 +3,8 @@
 // shed_in.py): the man door, the overhead doors on their tracks, its lamps, what of it is drawn from where, his way in, and his jobs there. Metres in the shed's own frame, +z its front.
 const FARM_SHED = {
   hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
-  man: { hinge: 1.62, z: 7.97, swing: 1.8, near: 3.4 }, step: { x: 2.1, z: 9.8 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 6.9 },
-  ways: [[2.1, 6.9], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.9], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.9, 6.9]],
+  man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 6.5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
+  ways: [[2.1, 6.5], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.5], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.7, 6.5]],
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
   lamp: { y: 4.4, lit: 90, day: 60, distance: 26, decay: 1.5 },
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
@@ -20,7 +20,8 @@ function farmShedCorner() { const b = farmState().buildings.workshop, g = farmBu
 function farmShedSolids() {
       const g = farmShedMade(); if (!g) return null; const out = [], F = farmState(), S = FARM_SHED, put = (x, z, hw, hd, wall) => { const p = farmShedAt(x, z); out.push({ x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, shed: true, low: !wall }); };
       for (const key of ['shed', 'shedIn', 'workshop']) { if (key === 'workshop' && !farmShedCorner()) continue; const sc = farmBarnSolidsHave(key), L = sc && sc.userData.solids; if (!L) { if (key === 'shed') return null; continue; } for (const q of L) put(...q); }
-      S.doors.forEach((d, i) => { if (farmShed.roll[i] < 1) put(d, S.hd - 0.1, S.half, 0.12, 1); }); const v = farmShedHeld(); if (v && state.riding !== v.id) { const p = farmInLocal('shed', v, {}); put(p.x, p.z, 1.1, 2.3); }   // (the tractor in there, nose north)
+      S.doors.forEach((d, i) => { if (farmShed.roll[i] < 1) put(d, S.hd - 0.1, S.half, 0.12, 1); }); for (const q of S.beside) put(...q);   // (the open leaf)
+      const v = farmShedHeld(); if (v && state.riding !== v.id) { const p = farmInLocal('shed', v, {}); put(p.x, p.z, 1.1, 2.3); }   // (the tractor in there, nose north)
       for (const [own, key] of [['mill', 'flour'], ['rollermill', 'roller']]) if (F.owned[own] && farmBarnSolidsHave('mill')) for (const q of S.mills[key]) put(...q);
       return out;
     }

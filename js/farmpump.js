@@ -2,11 +2,11 @@
 // Loaded after farmcoop.js. The well's pump house and what he does in it (assets/models/farm/pumphouse.glb, tools/blender/farm/pumphouse.py): its door, the gauge, the four levers of the
 // drip (one a plot, along the pipe is open), the heat lamp against frost; he turns a plot's lever and sets the timer. Metres in the house's own frame, +z its front.
 const FARM_PUMP = {
-  hw: 1.5, hd: 1.5, in: 1.4, floor: 0.25, see: 22, door: { x: -0.45, z: 1.5, swing: 1.65, near: 2.3 }, step: { x: 0, z: 2.55 }, sill: { x: 0, z: 1.0 }, back: { x: -0.1, z: -0.25 },
+  hw: 1.5, hd: 1.5, in: 1.4, floor: 0.25, see: 9, door: { x: -0.45, z: 1.5, swing: 1.65, near: 2.3 }, step: { x: 0, z: 2.55 }, sill: { x: 0, z: 1.0 }, back: { x: -0.1, z: -0.25 },
   valves: { x: [-0.28, -0.10, 0.08, 0.26], y: 1.14, z: -1.138, lever: 0.10, pipe: 1.32 }, stand: { x: 0.08, z: -0.75 }, timer: { x: -1.33, y: 1.40, z: -0.52, stand: [-0.98, -0.42] },
   gauge: { x: 0.47, y: 0.88 }, heat: { x: -0.72, y: 1.72, z: -0.92 }
 };
-const farmPump = { door: 0, turn: [], p: 0.55, t: 0 };
+const farmPump = { door: 0, turn: [], p: 0.55, t: 0, n: 0 };
 const farmPumpV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('well', x, z); return o.set(q.x, farmBuildingMeshes.well.position.y + FARM_PUMP.floor + y * FARM_U, q.z); };
 function farmPumpMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.well, b = farmState().buildings.well; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmPumpSolids() {
@@ -43,13 +43,14 @@ function farmPumpFrame(now) {
       if (C.solid !== farmBarnSolidsHave('well')) { C.solid = farmBarnSolidsHave('well'); farmBuildingObstacles(); }
       const him = farmInLocal('well', state.botPos, {}), D = S.door, near = !state.riding && Math.abs(him.x) < 1.2 && Math.abs(him.z - 1.5) < D.near, was = C.door, swing = C.door = Math.max(0, Math.min(1, C.door + (near ? dt : -dt) * 2.2)), leaf = (g.userData.doors || {}).main;
       if (leaf && (was !== swing || !C.set)) { C.set = true; const a = -farmLifeSmooth(swing) * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }
-      if (!show) return;
+      const heIn = Math.abs(him.x) < S.hw && Math.abs(him.z) < S.hd; if (!show && !heIn) return;   // (its window is half a metre: from 9 m off nothing of the inside is to be made out)
+      if (!C.hand && C.n > 0 && C.n-- && !heIn && out > 0) return; C.n = 12;                      // (nobody in there: looked at every twelfth picture)
       const X = farm2State(), veg = farm2Veg(); let any = false; g.userData.levers.forEach((o, i) => { const p = veg[i], open = Boolean(p && X.irrigating[p.id]); any = any || open; const k = C.hand && C.hand.i === i ? C.hand.k : open ? 1 : 0; if (C.turn[i] !== k) { C.turn[i] = k; farmPumpTurn(o, (1 - k) * Math.PI / 2, S.valves.x[i], S.valves.y); } });
       // (the needle: between the switch's 40 and 60 psi of 100 while water runs, still at the top when none does)
       const nd = g.userData.doors.needle, to = any ? 0.5 + 0.07 * Math.sin(now / 5200) : 0.58; C.p += (to - C.p) * Math.min(1, dt * 1.5); if (nd) farmPumpTurn(nd, (135 - 270 * C.p) * Math.PI / 180, S.gauge.x, S.gauge.y);
-      const cold = farmPumpFrost(), dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, inside = out === 0 && camera.position.y < g.position.y + 2.7 * FARM_U, heIn = Math.abs(him.x) < S.hw && Math.abs(him.z) < S.hd; if (g.userData.bulb) { g.userData.bulb.emissive.setHex(0xff4a22); g.userData.bulb.emissiveIntensity = cold ? 2.4 : 0; }
+      const cold = farmPumpFrost(), dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, inside = out === 0 && camera.position.y < g.position.y + 2.7 * FARM_U; if (g.userData.bulb) { g.userData.bulb.emissive.setHex(0xff4a22); g.userData.bulb.emissiveIntensity = cold ? 2.4 : 0; }
       if (inside || heIn) { if (!farmHouse.lamp) { const P = FARM_HOUSE.lamp; farmHouse.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); scene.add(farmHouse.lamp); }   // (the house's own lamp: he is never in both)
-        const lamp = farmHouse.lamp, red = cold && dark > 0.4; farmPumpV(...(red ? [S.heat.x, S.heat.y - 0.12, S.heat.z] : [0.55, 1.75, 0.55]), lamp.position); lamp.color.setHex(red ? 0xff7a4a : cold ? 0xf2dcd0 : 0xe4ecf2); lamp.intensity = red ? 9 : 14 * (1 - dark) + 1.2 * dark; lamp.visible = true; }
+        const lamp = farmHouse.lamp, red = cold && dark > 0.4; farmPumpV(...(red ? [S.heat.x, S.heat.y - 0.12, S.heat.z] : [0.55, 1.75, 0.55]), lamp.position); lamp.color.setHex(red ? 0xff7a4a : cold ? 0xf2dcd0 : 0xe4ecf2); lamp.intensity = red ? 9 : 14 * (1 - dark); lamp.visible = lamp.intensity > 0.01; }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmPumpFrame);
 

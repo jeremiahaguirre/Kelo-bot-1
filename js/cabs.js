@@ -425,8 +425,9 @@ function cabGlbInterior(m) {
       // (a finished build, the ultralight, has them deeper: as js/kelo-cab.js found them. Missed here, a second cockpit stood in its
       // own, and his hands went to that one's levers, 40 cm off the stick the whole flight)
       if (m.userData.fixedWing && typeof keloCabOf === 'function') return Boolean(keloCabOf(m));
+      // (the balloon has a place to stand and no seat: a second burner lever hung in its basket, and as it rose his hand left the vent line for that, 80 cm off, 1.5 s: BUG-571)
       const w = m.userData.keloCab ? m.userData.keloCab.model : m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
-      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
+      return Boolean(w && w.userData.anchors && (w.userData.anchors.hpoint || w.userData.anchors.stand) && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
     }
 
 function cabUpdate(m, v, cab, riding, dt, now) {

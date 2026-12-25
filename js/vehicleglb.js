@@ -351,6 +351,7 @@ function vglbGlassShader(sh) {
 function vglbMaterial(m, mesh = null) {
       const c = m.clone();
       if (c.name === 'glass') { c.color.setHex(VGLB_GLASS.color); c.opacity = VGLB_GLASS.opacity; c.metalness = VGLB_GLASS.metalness; c.roughness = VGLB_GLASS.roughness; c.onBeforeCompile = vglbGlassShader; c.customProgramCacheKey = () => 'vglbGlass'; }
+      if (c.transparent) c.forceSinglePass = true;   // (a thin pane seen from both sides: once is enough, not its back and then its front)
       if (c.name === 'bits' && c.vertexColors) vglbLampShader(c);
       if (VGLB_LAMP_MAT.test(c.name) && c.emissive) c.emissiveIntensity = 0;
       if (typeof matchRendererEncoding === 'function') matchRendererEncoding(c);

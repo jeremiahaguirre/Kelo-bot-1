@@ -17,11 +17,11 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
       const t = performance.now(), dt = (t - last) / 1000, g = keloGroup.position, moved = was ? g.distanceTo(was) : 1; last = t; was = g.clone();
       const wet = laTrip.phase === 'la' && laWorld && indoorTrip.pos && indoorTrip.pos.x - LA_ORIGIN.x < laBeachEdge(indoorTrip.pos.z - LA_ORIGIN.z) - 1 && g.y < LA_SEA_Y + 0.5;
       const I = window.__idle; I.now = wet && !laSurfer.on && moved < 0.004 && !keloHandoffBusy() ? I.now + dt : 0; if (I.now > I.most) { I.most = I.now; I.at = state.moodTitle; }
-      if (state.moodTitle !== m) { m = state.moodTitle; __log.push([Math.round(t / 1000), m, walletBalance(), carriedObject ? 1 : 0, laLifeNow.at]); }
+      if (state.moodTitle !== m) { m = state.moodTitle; __log.push([Math.round(t / 1000), m, walletBalance(), carriedObject ? carriedObject.userData.itemName || carriedObject.name || 'something' : '', laLifeNow.at]); }
     });
   }, +(E.HOUR || 11));
   const boards = () => page.evaluate(() => { let n = 0; const seen = []; scene.traverse(o => { if (o.name === 'la-garment-surfboard' || (o.userData.itemName && /surfboard/i.test(o.userData.itemName))) { let p = o, him = false; for (; p; p = p.parent) if (p === keloGroup) him = true; n++; seen.push(him ? 'his hands' : (o.parent && (o.parent.name || o.parent.type))); } }); return { boards: n, seen, carried: carriedObject ? carriedObject.userData.itemName || carriedObject.name : null, surfer: laSurfer.on, marks: laSurfMark.on, phase: laTrip.phase, wallet: walletBalance(), paid: Boolean(laState().surfPaid), resume: laState().resume && laState().resume.wantActivity, idle: +__idle.most.toFixed(1), idleAt: __idle.at, pose: Boolean(indoorTrip.pose) }; });
-  const tell = async () => { for (const r of await page.evaluate(() => __log.splice(0))) if (!E.QUIET) console.log('  ', r[0], r[1], '$' + r[2], r[3] ? 'carrying' : '', r[4] || ''); };
+  let told = 0; const tell = async () => { for (; told < errors.length; told++) console.log('PAGE ERROR', String(errors[told]).slice(0, 300)); for (const r of await page.evaluate(() => __log.splice(0))) if (!E.QUIET) console.log('  ', r[0], r[1], '$' + r[2], r[3] ? 'carrying ' + r[3] : '', r[4] || ''); };
   await page.evaluate(async o => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); if (o.held) laLife = async () => {}; laSetUnlocked(true, 'test'); walletEarn(100, 'test'); if (o.want) window._laWantActivity = 'coast:pacificSurf';

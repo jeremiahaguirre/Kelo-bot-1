@@ -569,7 +569,7 @@ function fcamRoomAt(p) {
   if (la && fcamInBox(la, p, 0)) return la;
   const farm = typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null;   // (the farmhouse's rooms: js/farmhouse.js)
   if (farm) return farm;
-  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed;
+  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }

@@ -161,6 +161,8 @@ function sightRooms() {
   if (barn) { add('barn', barn.box, barn.walls, barn.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
   const shed = typeof farmShedSight === 'function' && farmShedSight();   // (and its machine shed)
   if (shed) { add('shed', shed.box, shed.walls, shed.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
+  const dairy = typeof farmMilkSight === 'function' && farmMilkSight();   // (and the milk house)
+  if (dairy) { add('milkhouse', dairy.box, dairy.walls, dairy.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
   // Los Angeles: the rooms built with laShopShell (js/lashops.js): the same three walls, the glass front all open
   if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.roofs || []) {
     if (!r.shellH) continue;
@@ -189,7 +191,8 @@ function sightFrame(cam, frustum, now) {
     const n = sightWalls.length + (typeof interiorRooms !== 'undefined' ? Object.keys(interiorRooms).length : 0);
     const la = typeof laWorld !== 'undefined' && laWorld && laWorld.roofs ? laWorld : null, m = n + (la ? la.roofs.length : 0) / 1000;   // (LA is built when he gets there, and again on his next trip)
     const barn = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes || null, shed = typeof farmShedMade === 'function' && typeof farmState === 'function' && farmShedMade() ? farmBuildingMeshes.shed.userData.still || null : null;   // (built, or built anew)
-    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn || shed !== S.shed) { S.n = m; S.la = la; S.barn = barn; S.shed = shed; S.rooms = sightRooms(); }
+    const dairy = typeof farmMilkMade === 'function' && typeof farmState === 'function' && farmMilkMade() ? farmBuildingMeshes.milkhouse.userData.panes || null : null;
+    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn || shed !== S.shed || dairy !== S.dairy) { S.dairy = dairy; S.n = m; S.la = la; S.barn = barn; S.shed = shed; S.rooms = sightRooms(); }
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;

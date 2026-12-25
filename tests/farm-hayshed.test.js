@@ -24,3 +24,8 @@ test('the roof throws a shadow: of its two thin sheets the under side does, whos
   assert.ok(!none.test('roof__under') && !none.test('walls__gablein') && none.test('roof__steel') && none.test('walls__gable'));
   for (const n of ['packshed', 'milkhouse']) assert.match(fs.readFileSync(path.join(__dirname, `../tools/blender/farm/${n}.py`), 'utf8'), /^\s*for x in \(-\(W - \.07\), \(W - \.07\)\): .*'fit__shade'/m, n + ': no shade in its gables');
 });
+test('the heap he forks: every forkful of it lies on the floor or on another, and one is a loose mound, wider than high', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../js/farmhay.js'), 'utf8'), from = src.indexOf('const FARM_HAY_LUMPS'), L = new Function(src.slice(from, src.indexOf('};', from) + 2) + 'return FARM_HAY_LUMPS;')();
+  const b = box(/^tool__heap/), R = b[1][0], H = b[1][1]; assert.ok(b[0][1] > -0.03 && b[0][1] < 0.005 && R > 0.3 && R < 0.6 && H > 0.15 && H < 0.4, JSON.stringify(b));
+  for (const name in L) L[name].forEach(([x, z, y, w], i) => { if (y > 0) assert.ok(L[name].slice(0, i).some(([a, b, c, v]) => c < y && Math.hypot(a - x, b - z) < 0.3 && c + 0.2 * v >= y), `${name} ${i} hangs in the air`); });
+});

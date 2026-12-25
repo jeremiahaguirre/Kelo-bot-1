@@ -41,8 +41,8 @@ function farmWeldGloveRests() { const [x, z] = FARM_WELD.gloves.lie, o = farmShe
 function farmWeldFrame(now) {
       const C = farmWeld; if (now - C.t < 500 && now >= C.t) return; C.t = now; if (typeof farmGroup === 'undefined' || !farmGroup || !farmSite() || !farmWeldPlace()) return;
       const g = farmShedMade(), show = Boolean(farmShed.drawn); if (C.of !== g && C.hook) { [C.hook, C.hood, C.hinge, C.gloves, C.gun].forEach(o => { if (o) o.removeFromParent(); }); Object.assign(C, { hook: null, hood: null, hinge: null, gloves: null, gun: null }); } C.of = g;
-      if (show && !C.hook) farmWeldMake(); if (!C.hook) return;
-      C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on;
+      if (show && !C.hook) farmWeldMake(); if (!C.hook) return; if (show && !C.gloves && !C.on) farmWeldGlovesMake();
+      C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;
       const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
       if (!C.on) C.hinge.visible = show && (due || C.keep) && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;   // (a hand's length on the bench: across the hall it is a few dots, and 4 draws)
     }
@@ -70,10 +70,14 @@ function farmWeldMake() {
       C.hinge = farmShedPiece('hinge'); C.crack = farmShedPiece('hingecrack'); C.crack.scale.setScalar(1); C.hinge.add(C.crack); C.hinge.name = 'farmWeld:hinge'; scene.add(C.hinge); farmWeldLay();
     }
 function farmWeldLay() { const o = farmWeld.hinge; farmShedV(...FARM_WELD.bench.lie, o.position); o.rotation.set(0, farmInFlip('shed') > 0 ? -Math.PI / 2 : Math.PI / 2, 0); }
-// The gloves as they lie, kept as one still thing for when nobody wears them
-function farmWeldGlovesKeep() {
-      const C = farmWeld; if (C.gloves || !weldGloves.left) return; const G = farmWeldStill('farmWeld:gloves', [weldGloves.left.group, weldGloves.right.group]);
-      G.visible = false; C.gloves = G;
+// The gloves as they lie, one still thing for when nobody wears them: there from the beginning (they were only made in his first weld, and none lay on the table before it)
+function farmWeldGlovesMake() {
+      const C = farmWeld, E = typeof REAL_MODELS === 'undefined' ? null : REAL_MODELS.find(e => /welding-gloves/.test(e.file)); if (C.gloves || C.glovesAsked || !E || typeof THREE.GLTFLoader !== 'function') return; C.glovesAsked = true;
+      loadRealModelFile(E).then(root => {
+        C.glovesAsked = false; if (!root || C.gloves || !C.hook || !farmWeldPlace()) return; const set = { left: null, right: null, kind: 'farmWeld' }, home = new THREE.Group(), [x, z] = FARM_WELD.gloves.lie, o = farmShedV(x, FARM_WELD.top, z).clone(); o.y += 0.004; weldGlovesFrom(root, set, WELD_GLOVE, home);
+        for (const k of ['left', 'right']) { set[k].rest = { o, yaw: farmWeldAway().rot }; weldGloveShape(set[k], 0.033); } home.updateMatrixWorld(true);
+        C.gloves = farmWeldStill('farmWeld:gloves', [set.left.group, set.right.group]); C.gloves.visible = false; home.traverse(m => { if (m.isMesh) m.geometry.dispose(); }); C.t = 0;
+      }, () => {});   // (no file, no gloves: asked for no more)
     }
 // To a place in the corner; between the hook and the table he goes round the table's end
 async function farmWeldGo(at) {
@@ -122,7 +126,7 @@ async function farmShedWeld() {
         weldLastPlan = farmWeldPlan();
         weldRig.away = farmWeldAway(); S.hoodAt = 'cart'; S.glovesAt = 'cart'; weldRig.seam = (u, out = new THREE.Vector3()) => farmShedV(W.seam.x + 0.0005, W.top + 0.0105, W.seam.z - W.seam.half + 2 * W.seam.half * u, out);
         weldRig.steadyAt = weldLocal(W.steady[0], WELD_TOP + WELD_FLAT.high, W.steady[1]); clearWeldBead(); syncWeldRig(); await farmUntil(() => Boolean(weldGloves.left), 6000); farmWeldGloveRests(); syncWeldRig(); farmWeldFrame(C.t + 1000);
-        await keloNextFrame(); await keloNextFrame(); farmWeldGlovesKeep(); C.gloves && (C.gloves.visible = false); farmWeldFrame(C.t + 1000);
+        farmWeldFrame(C.t + 1000);
         farmSay('Putting my welding hood on', '⛑️', 'Eyes first. The arc is brighter than the sun.'); if (!(await farmWeldAt(W.hook.at, () => weldHoodCarry(1)))) return false;
         farmSay('Pulling the welding gloves on', '🧤', 'Dry leather, cuffs over the wrists.'); if (!(await farmWeldAt(W.gloves.at, async () => { await weldGlovesOn(); S.glovesAt = 'hands'; syncWeldRig(); }))) return false;
         if (!(await farmWeldAt(W.stand, async stay => {

@@ -540,9 +540,14 @@ const MAX_SHAPES = 20;
 const KELO_INVENTORY_SOFT_CAP = 42;
 const KELO_OPEN_REQUESTS_CAP = 6;
 
-function keloOpenRequestsCount() {
+// What he waits for from his human. His questions and his wishes for new code are no deliveries: nobody has to answer them, and
+// six left lying once kept him from asking for anything ever again, the next machine of the board line too (BUG-525).
+// all: those counted as well (whether he writes another question or wish)
+const KELO_OPEN_QUESTIONS_CAP = 3;
+function keloIsQuestion(r) { return Boolean(r) && r.category === 'Open Question'; }
+function keloOpenRequestsCount(all = false) {
       return Array.isArray(state.requestsToUser)
-        ? state.requestsToUser.filter(r => r && !r.fulfilled && !r.declined).length
+        ? state.requestsToUser.filter(r => r && !r.fulfilled && !r.declined && (all || !(keloIsQuestion(r) || r.category === 'code'))).length
         : 0;
     }
 
@@ -550,8 +555,8 @@ function keloInventoryCrowded() {
       return Array.isArray(state.belongings) && state.belongings.length >= KELO_INVENTORY_SOFT_CAP;
     }
 
-function keloRequestsCapped() {
-      return keloOpenRequestsCount() >= KELO_OPEN_REQUESTS_CAP;
+function keloRequestsCapped(all = false) {
+      return keloOpenRequestsCount(all) >= KELO_OPEN_REQUESTS_CAP;
     }
 
 function keloHasActiveVorder() {
@@ -1975,7 +1980,7 @@ function scheduleNextOrganicImpulse() {
           } else {
             _busyStuckSince = 0;
           }
-          if (keloIsFree() && !hasQueuedFreeJob()) {
+          if (keloIsFree() && !freeJobSoon()) {
             if (state.unopenedNotesQueue.length > 0) {
               await processNextUnopenedVisitorNote();
             } else if (!lifeStillOnTheWay()) {   // (only this timer of his waits: Nudge him, a note, rain and what his body needs do not)
@@ -2612,7 +2617,9 @@ function applyDecision(decision, originLabel) {
       }
 
       const q = decision.askQuestion;
-      if (q && typeof q === 'object' && str(q.question, 300) && !keloRequestsCapped() && !hasOpenRequest(r => r.question === str(q.question, 300))) {
+      if (q && typeof q === 'object' && str(q.question, 300) && !keloRequestsCapped(true)
+        && !hasOpenRequest(r => r.question === str(q.question, 300) || (keloIsQuestion(r) && r.title === str(q.title, 80, 'A Question')))   // (the same one once)
+        && state.requestsToUser.filter(r => keloIsQuestion(r) && !r.fulfilled).length < KELO_OPEN_QUESTIONS_CAP) {
         state.requestsToUser.unshift({
           id: newRequestId('free'),
           category: 'Open Question',
@@ -2792,6 +2799,10 @@ function hasQueuedFreeJob() {
       }
       return freeQueue.length > 0;
     }
+// One that is due now or in a moment: he waits for that with starting anything else. One that comes later he does not stand waiting for: with the
+// gas cylinder to be tried again in ten minutes, then twenty, then forty, he stood still all that time (BUG-534)
+const FREE_JOB_SOON_MS = 15000;
+function freeJobSoon() { return hasQueuedFreeJob() && freeQueue.some(j => j.notBefore - Date.now() <= FREE_JOB_SOON_MS); }
 
 // Each call site names its job with opts.key (its argument included), so two different jobs never merge and the
 // same job is queued once. A call without a key is its own job: it never merges with another (the old default,
@@ -2803,7 +2814,7 @@ function doWhenFree(fn, opts = {}) {
       if (freeQueue.some(j => j.key === key)) return false;
       const now = Date.now();
       const delay = Math.max(0, Number.isFinite(opts.delayMs) ? opts.delayMs : 3000);
-      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
+      freeQueue.push({ fn, key, notBefore: now + delay, expires: now + delay + (opts.maxWaitMs || 45 * 60000), onDrop: typeof opts.onDrop === 'function' ? opts.onDrop : null });
       if (!freeQueueTimer) freeQueueTimer = setInterval(runFreeQueue, 2500);
       if (delay < 2500) setTimeout(runFreeQueue, delay + 25);
       return true;
@@ -2846,7 +2857,7 @@ function hasOpenRequest(test) {
 function addItemRequest(item, category, why, context, opts = {}) {
       if (!item) return false;
       if (hasOpenRequest(r => r.requestedGear === item)) return true;
-      if (keloRequestsCapped()) return false;
+      if (keloRequestsCapped() && !(opts && opts.line)) return false;   // (a machine of the board line is asked for whatever else is open: one at a time)
       // Tools, and the materials and fuel his jobs use up (which only come from the owner), are still asked for
       const supply = category === 'material' || category === 'fuel';
       if (keloInventoryCrowded() && category !== 'tool' && !(supply && !(opts && opts.wish))) return false;
@@ -3019,10 +3030,11 @@ function lifeStillOnTheWay(now = Date.now()) {
     }
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
-      if (!keloIsFree() || hasQueuedFreeJob()) return;
+      if (!keloIsFree() || freeJobSoon()) return;
       // Tidy first: new things he is still holding go to the Storehouse
       // (and what he took down to use goes back on its own shelf)
-      if (typeof putAwayItems === 'function' && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {
+      // (one that he could not get to now has its time in the queue, js/storehouse.js: until then he does something else)
+      if (typeof putAwayItems === 'function' && !freeQueue.some(j => j.key === 'putaway') && (typeof storehouseHasPutAway === 'function' ? storehouseHasPutAway() : state.unstoredItems.length)) {
         putAwayItems();
         return;
       }

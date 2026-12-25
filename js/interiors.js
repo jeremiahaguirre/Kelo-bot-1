@@ -21,7 +21,7 @@
 const INTERIOR_SPECS = {
   cafe: {
     name: 'Bean & Byte Cafe', w: 3.8, d: 2.8, H: 2.4, floor: 0.24, door: { x: 0.9, w: 0.8, h: 1.64 }, camDist: 6.5,
-    walkIn: [{ x: 0.9, z: 2.0, ground: true }, { x: 0.9, z: 1.35 }, { x: 0.9, z: 0.75 }],
+    walkIn: [{ x: 0.9, z: 2.0, ground: true }, { x: 0.9, z: 1.35 }, { x: 0.9, z: 0.28 }],   // (the last one so far in that the way to and from the table goes round the open leaf, js/scene.js cafeDoorHang)
     // Furniture footprints (building-local x, z, half width, half depth)
     blocks: [['counter', 0.8, -1.01, 1.0, 0.29], ['table', -1.05, 0.55, 0.23, 0.23], ['chair', -1.05, 0.1, 0.14, 0.14],
       ['chair2', -0.6, 0.55, 0.14, 0.14], ['plant', -1.55, 1.05, 0.2, 0.2]],

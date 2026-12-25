@@ -525,7 +525,46 @@ async function flLegIn(site, from, pick, circles, hitFn = null) {
       return leg;
     }
 
+// Home from out of doors as with a crate from the pad: into the hangar by the big door, and from there by the indoor way. Straight there by road it
+// has no room to turn in the wing: it stood back to front in its bay and could not get out again, and a new game's big build tried that way out for
+// hours (BUG-513)
+async function forkliftHomeByHangar(v) {
+      if (typeof workshopAreaAt !== 'function' || !v || workshopAreaAt(v.x, v.z)) return false;
+      const S = WORKSHOP_SITE, P = flHangarPlace(), f = flFwd(P.ry), far = FL_SIZE.load + 2.5, at = { x: S.x + P.x - f.x * far, z: S.z + P.z - f.z * far };
+      if ((await driveVehicle(v, at, 'Driving the forklift to its charger', { rotY: P.ry, stayIn: true, seated: state.riding === v.id })) !== false && await forkliftHomeInside(v)) return true;
+      if (state.riding === v.id) await forkliftGetOff(v);
+      return false;
+    }
+// One that stands back to front in its bay all the same (a game saved with it so): put right while nobody sees it
+function flBackToFront(v) {
+      const C = FORKLIFT_CHARGER.park, d = v ? (v.rotY || 0) - C.rotY : 0;
+      return Boolean(v) && Math.hypot(v.x - C.x, v.z - C.z) < 1.5 && Math.cos(d) < 0.5;
+    }
+// Left with its forks against the big build's pallet by the lane (js/projects.js), no room there to turn: back where it lines up for it
+function flAgainstPallet(v) {
+      if (!v || typeof MEGA_PALLET === 'undefined') return null;
+      const P = MEGA_PALLET, f = flFwd(P.ry), dx = P.x - v.x, dz = P.z - v.z, ahead = dx * f.x + dz * f.z, aside = Math.abs(dx * f.z - dz * f.x), far = FL_SIZE.load + FL_PAD_LINE_UP;
+      return ahead > 1 && ahead < FL_SIZE.load + 2 && aside < 1 && Math.cos((v.rotY || 0) - P.ry) > 0.9 ? { x: P.x - f.x * far, z: P.z - f.z * far, rotY: P.ry } : null;
+    }
+function forkliftStandRight() {
+      const v = theForklift(), C = FORKLIFT_CHARGER.park, m = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
+      const at = flBackToFront(v) ? C : flAgainstPallet(v);
+      if (!m || !at || forkliftBusy || v.flCrate || state.riding === v.id || (m.userData.load && m.userData.load.children.length)) return false;
+      if ([at, v].some(q => Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 12 || flSpotSeen({ x: q.x, y: m.position.y + 1, z: q.z }))) return false;
+      Object.assign(v, { x: at.x, z: at.z, rotY: at.rotY });
+      m.position.x = at.x; m.position.z = at.z; m.rotation.y = at.rotY;
+      forkliftChargerShow(v);
+      return true;
+    }
+if (typeof perfEvery === 'function') perfEvery(3000, forkliftStandRight);
 async function forkliftToCharger(v, label = 'Charging the forklift') {
+      if (await forkliftHomeByHangar(v)) {
+        state.moodEmoji = '🔌'; state.moodTitle = label; state.speechBubble = `Battery at ${Math.round(forkliftCharge(v))}%. Plugging it in.`;
+        renderAllUI();
+        if (typeof gainSkill === 'function') gainSkill('vehicle-forklift', 'Driving the forklift', 1);
+        savePersistentBrainState();
+        return true;
+      }
       if (typeof driveVehicle === 'function' && (await driveVehicle(v, { x: FORKLIFT_CHARGER.park.x, z: FORKLIFT_CHARGER.park.z }, 'Driving the forklift to its charger', { rotY: FORKLIFT_CHARGER.park.rotY })) === false) return false;
       state.moodEmoji = '🔌';
       state.moodTitle = label;
@@ -994,7 +1033,7 @@ if (typeof returnVehicleHome === 'function') {
 // for the way home, BUG-300): not at its charger, nothing on its forks, nobody at work with it
 function forkliftAway(v) {
       const C = FORKLIFT_CHARGER.park, m = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
-      return Boolean(v) && !v.plugged && !v.broken && !v.flCrate && !forkliftBusy && state.riding !== v.id && !(m && m.userData.load && m.userData.load.children.length) && Math.hypot(v.x - C.x, v.z - C.z) > 2.5;
+      return Boolean(v) && !v.broken && !v.flCrate && !forkliftBusy && state.riding !== v.id && !(m && m.userData.load && m.userData.load.children.length) && Math.hypot(v.x - C.x, v.z - C.z) > 2.5;
     }
 async function forkliftBringHome(v) {
       if (!forkliftAway(v) || (typeof readyToOperate === 'function' && readyToOperate(v.name, v, { quiet: true }) !== true)) return false;

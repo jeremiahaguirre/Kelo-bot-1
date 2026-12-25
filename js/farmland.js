@@ -20,6 +20,8 @@ const FARM_GATE_DM = 10;     // the gate and the farm lane: 10 m in from the sou
 const FARM_FIELD_ROAD_XM = 74;
 const FARM_HEADLAND_DM = 3;  // the south headland track (between the south fence and the South field, which starts 6 m in)
 const FARM_STEAD = { x0: 0, x1: 72, d0: 0, d1: 100 };   // the farmyard (house, barn, shed, bins)
+const FARM_APRON = { x0: 56.5, x1: 72, d1: 111 };       // and behind the bins, to the pasture's fence: the combine and its header stood on the grass there
+function farmOnYard(l) { return l.xm < FARM_STEAD.x1 && (l.dm < FARM_STEAD.d1 || (l.xm > FARM_APRON.x0 && l.dm < FARM_APRON.d1)); }
 const FARM_FIELDS_LAYOUT = [
   { id: 'f1', name: 'South field', x0: 78, x1: 196, d0: 6, d1: 72 },
   { id: 'f2', name: 'Middle field', x0: 78, x1: 196, d0: 76, d1: 142 },
@@ -276,7 +278,7 @@ function farmOnRoad(x, z) {
       if (farmLaneProbe(x, z).d < 3.5) return true;
       if (!farmInSite(x, z)) return false;
       const l = farmLocalOf(x, z);
-      return (Math.abs(l.dm - FARM_GATE_DM) < 2.5 && l.xm < FARM_FIELD_ROAD_XM + 2) || (Math.abs(l.xm - FARM_FIELD_ROAD_XM) < 2.5) || (l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1)
+      return (Math.abs(l.dm - FARM_GATE_DM) < 2.5 && l.xm < FARM_FIELD_ROAD_XM + 2) || (Math.abs(l.xm - FARM_FIELD_ROAD_XM) < 2.5) || farmOnYard(l)
         || (S.id === 'west' && Math.abs(l.dm - FARM_HEADLAND_DM) < 2.5 && l.xm > FARM_FIELD_ROAD_XM - 2);
     }
 // The camera may go there
@@ -764,7 +766,7 @@ function farmGroundColour(c, x, y, z) {
       if (w > 0.02) {
         if (farmInSite(x, z)) {
           const l = farmLocalOf(x, z);
-          const stead = l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1;
+          const stead = farmOnYard(l);
           c.lerp(stead ? farmGroundColours.yard : farmGroundColours.meadow, w);
         } else c.lerp(farmGroundColours.cut, w * 0.8);
       }
@@ -1107,7 +1109,7 @@ function farmGravelSegs() {
 // On the gravel (within margin m units of its edge)
 function farmGravelAt(x, z, m) {
       // (the farmyard is gravel as far as it is graded: wild grass stood round the gas tank and before the barn, BUG-285)
-      if (farmSite() && state.farm.land.graded > 0.5 && farmInSite(x, z)) { const l = farmLocalOf(x, z); if (l.xm < FARM_STEAD.x1 && l.dm < FARM_STEAD.d1) return true; }
+      if (farmSite() && state.farm.land.graded > 0.5 && farmInSite(x, z)) { const l = farmLocalOf(x, z); if (farmOnYard(l)) return true; }
       const segs = farmGravelSegs();
       for (let i = 0; i < segs.length; i++) {
         const [ax, az, bx, bz, w] = segs[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;

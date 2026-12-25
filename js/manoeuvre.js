@@ -80,7 +80,8 @@ function manHardGrid(to, from, me) {
       // (what is drawn is looked at as it is drawn, manPoseHits; the list of round and square things, 0.73 u wider than they are for
       // a man on foot, counts only where nothing is drawn near: a lake, a hole, the inside of a building)
       const seen = me && me.v && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(me.v)) : null;
-      for (let i = 0; i < N; i++) g[i] = T[i] | (B[i] && !(seen && seen[i] < DRV_LISTED) ? 1 : 0) | (town ? town[i] : 0);
+      const face = seen && typeof vsFaceCells === 'function' ? vsFaceCells() : null;   // (under the rail bridge: not among what is seen drawn)
+      for (let i = 0; i < N; i++) g[i] = T[i] | (B[i] && !(seen && seen[i] < DRV_LISTED && !(face && face[i])) ? 1 : 0) | (town ? town[i] : 0);
       if (seen) { g.near = seen; g.need = me.half; }
       // (a long machine: every cell the town reaches into, not only those with their middle in it; its side lay up to 0.2 u
       // over the edge on a planned turn, BUG-128)
@@ -782,6 +783,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       if (roll) s = roll.to;
       if (roll && manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
+      const close = opts.tolH < 0.1;   // (into a bay)
       const share = {}, search = () => (opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share));
       // (still rolling: the loop in the next frame, what the search needs in the one after, then the search. All of it in the frame that
       // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive)
@@ -795,17 +797,17 @@ function manStart(s, goal, me, opts, to, next = null) {
           return job.step(ms);
         } };
         if (typeof keloSim !== 'undefined') hold.pending.frame = keloSim.lastT;
-        Object.assign(hold, { from: s, goal, next: null, roll });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+        Object.assign(hold, { from: s, goal, next: null, roll, close });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
         drvNote('manoeuvre-planning');
         return begin(hold);
       }
       const loop = manLoop(s, goal, me, share);
-      if (loop) return begin(loop);
+      if (loop) return begin(Object.assign(loop, { from: s, goal }));   // (as manPose does with one that was searched for)
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = search();
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
       if (typeof keloSim !== 'undefined') job.frame = keloSim.lastT;   // (not in the second step of this same frame either: manPose)
-      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next;
+      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next; hold.close = close;
       drvNote('manoeuvre-planning');
       return begin(hold);
     }
@@ -918,6 +920,19 @@ function manSpinRun(p, to, d) {
       const T = Array.from({ length: n + 1 }, (_, i) => ({ x: p.x + (to.x - p.x) * i / n, z: p.z + (to.z - p.z) * i / n, h, rev }));
       Object.assign(manState, { traj: T, i: 0, s: 0, v: 0, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
     }
+// How long the leg is that ends or goes on at pose i, all of it one way (units)
+const MAN_LEG_LONG = 10;
+function manLegLen(T, i) {
+      if (!T.legLen) {
+        T.legLen = [0];
+        for (let a = 1; a < T.length;) {
+          let b = a, L = 0;
+          for (; b < T.length && T[b].rev === T[a].rev; b++) L += Math.hypot(T[b].x - T[b - 1].x, T[b].z - T[b - 1].z);
+          for (; a < b; a++) T.legLen[a] = L;
+        }
+      }
+      return T.legLen[i] || 0;
+    }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
       const M = manState, T = M.traj;
@@ -938,6 +953,10 @@ function manPose(dt) {
         const r = T.ready || T.pending.step(slice);
         // (found while it still rolls: driven once it stands)
         if (r.done && r.traj && still.v > 0) { T.ready = r; return still; }
+        if (r.done && r.traj && T.close) r.traj.close = true;
+        // (where it began and what it was for: held on it, js/vehiclesolid.js remembers those, so the same is not planned again. With its last
+        // pose for the goal, up to 1.5 u beside it, the mixer drove the same 16 poses into the same railing five times, BUG-527)
+        if (r.done && r.traj && T.from && T.goal) Object.assign(r.traj, { from: T.from, goal: T.goal });
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);
@@ -963,7 +982,9 @@ function manPose(dt) {
       let toStop = 0;
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
-      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      // (a long leg of one as well, in the open: the dump truck crept 17 u back and 40 u on through the north yard, 36 s. Into a bay it stays slow)
+      const long = !T.close && manLegLen(T, Math.min(T.length - 1, M.i + 1)) > MAN_LEG_LONG;
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? (long ? 1.4 : 0.9) : T.rolling ? MAN_CORNER_SPEED : T.loop || long ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
       let want = T.pace ? T.pace[Math.min(T.length - 1, M.i + 1)] : T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       if (typeof vsAheadCap === 'function') want = Math.min(want, vsAheadCap(M.v));   // (something came to stand on it: js/vehiclesolid.js)
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));

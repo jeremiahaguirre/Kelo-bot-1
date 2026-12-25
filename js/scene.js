@@ -2328,6 +2328,7 @@ function createPOILabelsDOM() {
 function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+const CAFE_DOOR_AT = new THREE.Vector3();
 function cafeDoorHang(cafe) {
       let hinge = null, open = 0, last = null;
       const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
@@ -2363,10 +2364,13 @@ function cafeDoorHang(cafe) {
       keloEveryFrame(() => {
         if (!hinge) { hang(); return; }
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
+        // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
+        const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
-        hinge.rotation.y = open * 1.5;
+        hinge.rotation.y = open * 1.75;
       });
     }
 
@@ -3343,6 +3347,7 @@ function walkGiveUp(why) {
       currentPathKey = '';
       walkStuck.fails = 0;
       walkStuck.key = '';
+      if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
       if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);
@@ -3460,8 +3465,8 @@ function nextPathDirection(px, pz, target, dt = 0) {
       if (walkSqueezeTo && (moved || Math.hypot(walkSqueezeTo.x - px, walkSqueezeTo.z - pz) < 0.2)) walkSqueezeTo = null;
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
       // Near a corner of the path and the one after it is in plain view: on to that one (at speed he
-      // swings wide of a corner and would otherwise loop back to touch it)
-      while (!walkSqueezeTo && currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
+      // swings wide of a corner and would otherwise loop back to touch it; not one round an open door, js/boarding.js boardRoundDoor)
+      while (!walkSqueezeTo && currentPath.length > 1 && !currentPath[0].door && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
       // The way is shut: he got as close as he can
       if (currentPathPartial && currentPath.length <= 1) {
         const end = currentPath[0];
@@ -3681,7 +3686,7 @@ function keloWalkStep(h, st) {
         hold();
       }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
-      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
+      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos, { x: fx, z: fz })) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
         const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);

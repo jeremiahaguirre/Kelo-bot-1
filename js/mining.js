@@ -264,6 +264,19 @@ async function fillDigSite(site) {
 let digWorkActive = false;
 // opts.asked: a place somebody (or he) just named. Where he may not dig, or his machines would not get to the pile, he says at once why not
 // and digs at the nearest place that will do (BUG-503)
+// Out of the hole with the tool still in his hands: set down inside it, it lay behind a drop he does not step over, and he never got to it
+// again (BUG-529). Straight back from the middle past the hole's edge (as wide as digAt makes it), or slanting where something stands
+async function digStepOut(site) {
+      const p = state.botPos, out = 1.6 + site.depth * 0.45 + 0.7, a0 = Math.atan2(p.x - site.x, p.z - site.z);
+      if (!(typeof jobToolInHand === 'function' && jobToolInHand()) || site.depth < 0.6 || Math.hypot(p.x - site.x, p.z - site.z) >= out - 0.4) return true;
+      state.microPose = 'normal';
+      for (const turn of [0, 0.8, -0.8, 1.6, -1.6]) {
+        const q = { x: site.x + Math.sin(a0 + turn) * out, z: site.z + Math.cos(a0 + turn) * out };
+        if (pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.3) continue;   // (nor into another hole)
+        if (await choreGo(q.x, q.z, 0.4, 20000)) { state.targetPos = { x: state.botPos.x, z: state.botPos.z }; return true; }
+      }
+      return false;
+    }
 async function digAt(x, z, originLabel = 'Digging', opts = {}) {
       if (state.isBusy || state.isBuilding || state.isPracticing) return 'busy';
       x = Math.round(clampNumber(x, WORLD_MIN_X + 1, WORLD_MAX_X - 1, 0) * 10) / 10;
@@ -383,6 +396,8 @@ async function digAt(x, z, originLabel = 'Digging', opts = {}) {
           if (typeof setCarriedObject === 'function') setCarriedObject(null);
           hauled = await haulDirt(site);
         }
+
+        await digStepOut(site);
 
         // Anything buried here at this depth?
         const found = HIDDEN_FINDS.filter(f => !state.foundItems.some(g => g.id === f.id)

@@ -346,6 +346,7 @@ async function stargaze(originLabel = 'Looking Up') {
       if (!scope || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       if (!readyToOperate(scope)) return false;
       const night = typeof worldNow === 'function' ? worldNow().isNight : false;
+      if (typeof pursuitDone === 'function') pursuitDone('stargaze');   // js/loopguard.js: not again at once, whichever way he comes to it
       state.isPracticing = true;
       let placed = null;
       try {
@@ -399,7 +400,7 @@ async function stargaze(originLabel = 'Looking Up') {
 
 function stargazeChance() {
       const owns = [...state.toolInventory, ...state.belongings.map(b => b.name), ...state.toys.map(t => t.name)].some(n => /telescope/i.test(n));
-      if (!owns) return 0;
+      if (!owns || (typeof pursuitResting === 'function' && pursuitResting('stargaze'))) return 0;
       return typeof worldNow === 'function' && worldNow().isNight ? 0.25 : 0.02;
     }
 

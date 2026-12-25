@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 
 const { run } = loadBundle();
+// (a day in summer, open water: from 25 December on, by the real date, the lake was frozen here and he walked on it)
+run('ensureCalendar(); state.calendar.startDayOfYear = 200; state.calendar.epoch = Date.now();');
 describe('the boards from the beach to the dock', () => {
   it('begin on dry ground and rise without a step to the deck, no steeper than 15 degrees', () => {
     const r = JSON.parse(run(`(() => { dockGroup = {}; const W = DOCK_WAY, D = DOCK_DECK, ys = []; for (let z = W.z0; z <= D.z0 + 0.2; z += 0.1) ys.push(dockDeckTopAt(D.x, z));

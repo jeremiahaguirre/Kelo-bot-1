@@ -261,7 +261,9 @@ function buildRealisticSky() {
         // Overcast (rain, falling snow): the blue drains to a soft grey of about the same brightness
         .replace('gl_FragColor = vec4( texColor, 1.0 );', 'vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );\n\t\tvec3 keloSky = retColor * skyGain;\n\t\tkeloSky = mix( keloSky, vec3( dot( keloSky, vec3( 0.3, 0.59, 0.11 ) ) * 0.92 ), skyGrey );\n\t\tgl_FragColor = vec4( keloSky + skyTint * ( 1.0 - 0.7 * max( direction.y, 0.0 ) ), 1.0 );');
       skyMesh.material.fog = false;
-      skyMesh.renderOrder = -10;
+      // Last of all solid things, at the far plane (its shader puts it there, and it writes no depth): only the dots that stay sky are
+      // worked out, not the ones a house or a hill covers. What is see-through (stars, moon, clouds, glass, water) is drawn after every solid thing anyway
+      skyMesh.renderOrder = 1e6;   // (above every solid thing's)
       skyMesh.frustumCulled = false;
       scene.add(skyMesh);
       // The same sky in its own little scene: the lake reflects it

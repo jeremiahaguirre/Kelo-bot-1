@@ -155,10 +155,10 @@ const KELO_CLIP_DEFS = {
     [4.6, { bodyLift: -0.01 }, 's'],
     [6.8, { bodyLift: 0.03, bodyX: -0.04, headX: -0.05, lArmZ: -0.16, rArmZ: 0.16, rGrip: 0.6 }, 's'],
     [9.2, {}, 's']], base: 'first' },
-  sleepShift: { k: [   // rolls a little onto one side and back, one knee drawn up
+  sleepShift: { k: [   // rolls a little onto one side and back, one knee drawn up (his arm stays beside him: on his back his forearm stood straight up)
     [0, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3 })],
-    [1.6, { bodyZ: 0.25, headY: 0.6, rLegX: -0.5, rKneeX: 0.9, rArmX: -0.6, rElbowX: -1.2, rArmY: 0.4 }, 's'],
-    [5.0, { bodyZ: 0.26, headY: 0.62, rLegX: -0.52, rKneeX: 0.95, rArmX: -0.62, rElbowX: -1.25, rArmY: 0.4, bodyLift: 0.03 }, 's'],
+    [1.6, { bodyZ: 0.25, headY: 0.6, rLegX: -0.5, rKneeX: 0.9 }, 's'],
+    [5.0, { bodyZ: 0.26, headY: 0.62, rLegX: -0.52, rKneeX: 0.95, bodyLift: 0.03 }, 's'],
     [7.0, {}, 's'], [8.0, {}, 'l']], base: 'first' },
   wake: { k: [
     [0, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3, root: 1, tilt: 1 })],

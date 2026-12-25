@@ -285,9 +285,42 @@ function wheelSlabAt(x, z) {
       const s = typeof workshopSlabTopAt === 'function' ? workshopSlabTopAt(x, z) : null;
       return s !== null ? s : typeof hallFloorAt === 'function' ? hallFloorAt(x, z) : null;
     }
+// Under its two axles, `half` before and behind its middle, the mean of both: parked and ridden alike, on both of them (BUG-501: parked it
+// stood on the ground under its middle, and across a kerb it dropped 10 cm as he took it)
+// mid: how far before the vehicle's own middle its wheels' middle lies. How it leans is worked out with it, for that lifts or drops its middle
+// (asked half before and half behind its own middle instead, a grader stood with its front wheels 24 cm off a steep bank). The answer stays in _axles
+const _axles = { y: 0, pitch: 0 }, _axleAt = new THREE.Vector3();
+function axlesStand(x, z, yaw, half, mid = 0) {
+      const c = Math.cos(yaw), s = -Math.sin(yaw); let f = 0, b = 0, k = 1;
+      for (let i = 0; i < 3; i++) {   // (leaning, its wheels stand nearer together on the map: asked again there)
+        const p = (mid + half) * k, q = (mid - half) * k;
+        f = wheelFloorAt(x + c * p, z + s * p); b = wheelFloorAt(x + c * q, z + s * q);
+        _axles.pitch = Math.max(-0.35, Math.min(0.35, Math.asin(Math.max(-1, Math.min(1, (f - b) / (2 * half))))));
+        const was = k; k = Math.cos(_axles.pitch); if (Math.abs(k - was) < 0.002) break;
+      }
+      _axles.y = (f + b) / 2 - mid * Math.sin(_axles.pitch);
+      return _axles;
+    }
+function axlesGroundY(x, z, yaw, half, mid = 0) { return axlesStand(x, z, yaw, half, mid).y; }
+// Half its wheelbase, from its wheels, and where the middle of them is
+function vehHalfBase(m, wheels = null) {
+      const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.halfBase;
+      const [lo, hi] = vehWheelEnds(m, wheels); return hi >= lo ? Math.max(0.6, (hi - lo) / 2) : 1.2;
+    }
+function vehMidBase(m, wheels = null) {
+      const rs = vehicleRideStates.get(m); if (!wheels && rs) return rs.midBase || 0;
+      const [lo, hi] = vehWheelEnds(m, wheels); return hi - lo > 1.2 ? (hi + lo) / 2 : 0;   // (one wheel only is counted on what stands on tracks: it says nothing)
+    }
+function vehWheelEnds(m, wheels) {
+      // (in the vehicle's own frame: a concrete mixer's hang in a group 1.6 times as big, and its axles were asked 3.8 m too near together)
+      let lo = Infinity, hi = -Infinity;
+      const take = o => { let x = o.position.x; if (o.parent && o.parent !== m && o.parent.updateMatrix) { _axleAt.copy(o.position); for (let q = o.parent; q && q !== m; q = q.parent) { q.updateMatrix(); _axleAt.applyMatrix4(q.matrix); } x = _axleAt.x; } lo = Math.min(lo, x); hi = Math.max(hi, x); };
+      if (wheels) wheels.forEach(take); else if (m.traverse) m.traverse(o => { if (o.userData && o.userData.wheelRadius) take(o); });
+      return [lo, hi];
+    }
 function vehicleGroundY(v) {
-      const type = vehicleTypeFor(v.name);
-      const ground = wheelFloorAt(v.x, v.z);
+      const type = vehicleTypeFor(v.name), m = vehicleMeshes[v.id];
+      const ground = m && type && (type.mode === 'land' || type.mode === 'snow') ? axlesGroundY(v.x, v.z, v.rotY || 0, vehHalfBase(m), vehMidBase(m)) : wheelFloorAt(v.x, v.z);
       return type && type.mode === 'water' ? Math.max(ground, WATER_LEVEL) - 0.05 : ground;
     }
 
@@ -610,8 +643,9 @@ function vehRideGroundY(m, centreY, t) {
       const u = m.userData || (m.userData = {});
       const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
       const L = rs && rs.halfBase > 0 ? rs.halfBase : 0;
-      const a = state.botRotY - Math.PI / 2, fx = Math.cos(a), fz = -Math.sin(a), p = state.botPos;
-      const want = L > 0 ? (wheelFloorAt(p.x + fx * L, p.z + fz * L) + wheelFloorAt(p.x - fx * L, p.z - fz * L)) / 2 : centreY;
+      // (while he gets on it stands where it stood, not where he is)
+      const p = vehClimb && vehClimb.dir === 'in' && vehClimb.id === state.riding ? vehClimb.to : state.botPos;
+      const want = L > 0 ? axlesGroundY(p.x, p.z, state.botRotY - Math.PI / 2, L, rs.midBase) : centreY;
       const dt = u.rideYT === undefined ? 0 : Math.max(0, Math.min(0.25, t - u.rideYT));
       u.rideYT = t;
       // (a new ride, or moved a long way since the last frame: starts on the ground where it is)
@@ -715,8 +749,7 @@ function vehicleRideStateFor(m) {
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
       if (rs.wheels.length >= 2) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
-      const xs = rs.wheels.map(w => w.position.x);
-      rs.halfBase = xs.length ? Math.max(0.6, (Math.max(...xs) - Math.min(...xs)) / 2) : 1.2;
+      rs.halfBase = vehHalfBase(m, rs.wheels); rs.midBase = vehMidBase(m, rs.wheels);
       HYDRAULIC_PARTS.forEach(([key, prop, axis, rate]) => {
         const part = m.userData[key];
         if (part && part.isObject3D) rs.hyd.push({ part, prop, axis, rate, shown: part[prop][axis] });
@@ -982,6 +1015,9 @@ function vehSteerSlew(rs, want, dt) {
       else { rs.steer = next; rs.steerVel = nv; }
       return rs.steer;
     }
+// No springs between their frame and what they stand on: they do not squat or dive. (Nodding by 2.3 degrees as it drove off, the grader's tail, 8.7 u
+// behind its middle, came down 35 cm, to the ground, and went 66 cm into the edge of the house pad behind it, BUG-528)
+const VEH_UNSPRUNG = new Set(['grader', 'dozer', 'excavator', 'soilroller', 'tandemroller', 'paver']);
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -1036,9 +1072,8 @@ function vehicleRideFrame(now) {
           const settling = Math.abs(rs.acc) > 0.02;
           if (moving || turned || settling || !rs.pitchSet || Math.abs(rs.pitchGoal - rs.pitch) > 1e-3) {
             if (moving || turned || settling || !rs.pitchSet) {
-              const L = rs.halfBase, x = m.position.x, z = m.position.z;
-              const slope = Math.atan2(wheelFloorAt(x + fx * L, z + fz * L) - wheelFloorAt(x - fx * L, z - fz * L), 2 * L);
-              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
+              const slope = axlesStand(m.position.x, m.position.z, a, rs.halfBase, rs.midBase).pitch;
+              rs.pitchGoal = Math.max(-0.35, Math.min(0.35, slope - (m.userData.rigid || VEH_UNSPRUNG.has(v.kind) ? 0 : Math.max(-0.04, Math.min(0.04, rs.acc * 0.01)))));   // (rigid: a forklift has no springs; nodding as it braked, it put its fork tips 4 cm into the pallet)
             }
             rs.pitch = rs.pitchSet ? dampTo(rs.pitch, rs.pitchGoal, 6, dt) : rs.pitchGoal;
             rs.pitchSet = true;
@@ -1370,7 +1405,10 @@ function boardingSpotInside(p) {
       if (typeof worldObstacles === 'undefined' || typeof obstacleProbe !== 'function') return false;
       // (boxes and circles alike: the concrete plant's solids are circles, js/plantsite.js; counting boxes only left
       // him standing inside two of them at (174.1, -62) after a climb-out, stuck)
-      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < (typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3));
+      const R = typeof KELO_RADIUS === 'number' ? KELO_RADIUS : 0.3, P = typeof window !== 'undefined' && window.keloFerryPierBox && typeof boatPierStanding === 'function' && boatPierStanding() ? window.keloFerryPierBox : null;
+      // (the ferry pier's deck is in no list of things in the way: he got off the bike beside its end, his shins in the boards)
+      if (P && p.x > P.x0 + 0.6 - R && p.x < P.x1 - 0.6 + R && p.z > P.z0 - R && p.z < P.z1 && (typeof getAnalyticalGroundHeight !== 'function' || getAnalyticalGroundHeight(p.x, p.z) < 0.45)) return true;
+      return worldObstacles.some(o => (o.hw !== undefined || o.r > 0) && obstacleProbe(o, p.x, p.z).d < R);
     }
 
 // The nearest place on a road, DRIVE_BESIDE at most from it, where a machine this long can stand facing any way (null: none)
@@ -1436,6 +1474,9 @@ function driveGameMs() {
       return typeof keloSim === 'object' && keloSim && Number.isFinite(keloSim.step) ? keloSim.step * KELO_SIM_H * 1000 : Date.now();
     }
 const DRIVE_NEAR_UNPOSED = 2.4;
+// (or a quarter of its length, if that is more: the dump truck, 11.7 u long, had turned round and stood 2.5 u from its place, and planned
+// and shuffled 12 s for the rest)
+function driveNearUnposed() { const me = typeof drvRiding === 'function' ? drvRiding() : null; return Math.max(DRIVE_NEAR_UNPOSED, me && !me.tracked && !me.artic ? me.len / 4 : 0); }
 const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated rig's forward route into the pose is planned (js/lowloader.js articRoute: up to 160)   // units: near enough to a goal with no heading, rather than turning round for it
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
@@ -1460,7 +1501,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < DRIVE_NEAR_UNPOSED) {
+          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
@@ -2337,8 +2378,16 @@ function scheduleReturnHome(v) {
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
 
+// (at a building's door, `door`: he leaves what he rides to one side of it, clear of the way in, and goes the last steps on foot. Left on the spot
+// before the Workshop's staff door, its bar kept him from going in or out, 3 of 12 times)
+const RIDE_BESIDE_DOOR = 2.3;   // (between the staff door and the big doors on either side of it)
+function rideDoorSpot(door) {
+      const p = state.botPos, open = q => (typeof obstacleClearAt !== 'function' || obstacleClearAt(q.x, q.z, 0.7)) && (typeof vsDrawnNear !== 'function' || !vsDrawnNear(q.x, q.z, 0.6));
+      const sides = [-1, 1].map(s => ({ x: door.x + s * RIDE_BESIDE_DOOR, z: door.z + 0.3 })).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      return sides.find(open) || door;
+    }
 // Long trips: if he has an e-scooter, bike, land vehicle or aircraft, he rides instead of walking
-async function travelTo(target, label) {
+async function travelTo(target, label, { door = false } = {}) {
       const dist = Math.hypot(target.x - state.botPos.x, target.z - state.botPos.z);
       // Only something he knows how to use and that has fuel/charge in it (otherwise he walks)
       const usable = v => !v.broken && (typeof readyToOperate !== 'function' || readyToOperate(v.name, v, { quiet: true })) && (typeof safeToFly !== 'function' || safeToFly(v))
@@ -2352,7 +2401,7 @@ async function travelTo(target, label) {
       const near = v => v.kind !== 'air' || Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < dist * 0.7;
       for (const v of kinds.flatMap(k => state.vehicles.filter(o => o.kind === k))) if (near(v) && usable(v) && (typeof canDriveWay !== 'function' || await canDriveWay(v, target))) { ride = v; break; }
       // (one he could not get to: he walks instead)
-      if (ride && (await driveVehicle(ride, target, label)) !== false) {
+      if (ride && (await driveVehicle(ride, door ? rideDoorSpot(target) : target, label)) !== false) {
         state.targetPos = { x: state.botPos.x, z: state.botPos.z };
         return;
       }

@@ -316,9 +316,11 @@ async function tipDirtIntoPit(truck, tip3 = null) {
       return load;
     }
 
+function livingAnimal(name) { return typeof itemKindOf === 'function' && (itemKindOf(name) || {}).kind === 'companion'; }
 // Things he'd happily part with: junk from digging, and second copies of the same thing
 function unwantedItem() {
-      const names = ownedItemNames();
+      // (a living animal is nobody's spare copy: a second friendly goat went into the pit, BUG-538)
+      const names = ownedItemNames().filter(n => !livingAnimal(n));
       const junk = state.belongings.find(b => b.category === 'junk');
       if (junk) return junk.name;
       // (spare cans, packets and boxes of things that get used up, and log stacks for lumber, are kept)
@@ -327,11 +329,26 @@ function unwantedItem() {
       return dupe || null;
     }
 
+// An animal he threw in as a spare copy comes back on loading, once: it stands on its shelf again as before (BUG-538). Only those: what went in for
+// any other reason, somebody's wish above all, stays gone
+const SPARE_WHY = 'I already have one of these.', SPARE_WHYS = /^(I already have one of these|I have more than one|I haven't touched it in \d+ days)\.$/;   // (the last two: js/tidyup.js)
+function animalsBackFromPit() {
+      const back = (state.disposedItems || []).filter(d => d && SPARE_WHYS.test(d.why) && typeof d.name === 'string' && livingAnimal(d.name));
+      if (!back.length) return 0;
+      state.disposedItems = state.disposedItems.filter(d => !back.includes(d));
+      back.forEach(d => { state.belongings.unshift({ name: d.name, category: 'companion', from: 'the Disposal Pit' }); state.unstoredItems.push(d.name); storePlaceNewCopy(d.name); });
+      state.diaryEntries.unshift({ time: 'At home', location: 'his Storehouse', mood: '🐐 Back where it belongs', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
+        text: `Dear Diary, an animal is never a spare. ${back.map(d => d.name).join(' and ')} ${back.length > 1 ? 'are' : 'is'} back with me, and I won't do that again.` });
+      savePersistentBrainState();
+      return back.length;
+    }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('DOMContentLoaded', () => setTimeout(() => { try { animalsBackFromPit(); } catch (e) { console.warn('back from the pit', e); } }, 1100));
+
 function disposeUnwanted() {
       const name = unwantedItem();
       if (!name) return false;
       const isJunk = state.belongings.some(b => b.name === name && b.category === 'junk');
-      return disposeItem(name, isJunk ? pick(['It was just cluttering up my shelves.', 'I kept it, but I have no use for it.']) : 'I already have one of these.');
+      return disposeItem(name, isJunk ? pick(['It was just cluttering up my shelves.', 'I kept it, but I have no use for it.']) : SPARE_WHY);
     }
 
 function disposalChance() {

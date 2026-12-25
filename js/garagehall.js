@@ -181,7 +181,7 @@ function hallColumnPts(i, wheels) {
       const L = HALL_LIFT_BAY.x, [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i], bend = Math.abs(z1 - z0) > 0.05 ? [{ x: L + x0, z: z1 }] : [];
       return wheels ? [...bend, { x: L + x1, z: z1 }] : [...bend, { x: L + x0, z: z0 }];
     }
-// All four, those on his side first, round the machine to the others and back to where he stood. False: he was called away
+// All four, those on his side first, round the machine to the others; pushed in, he goes back to where he stood. False: he was called away
 async function hallColumnsPush(ctx, wheels) {
       const parts = wnBuilt.hall && wnBuilt.hall.userData.parts;
       if (!parts || !parts.stands) return false;
@@ -199,7 +199,7 @@ async function hallColumnsPush(ctx, wheels) {
         }
         n++; parts.rolled = wheels ? n / 4 : 1 - n / 4;
       }
-      await ctx.walk(start.x, start.z);
+      if (wheels) await ctx.walk(start.x, start.z);   // (drawn back, one of them stands where he stood beside the machine: he goes on from here)
       return indoorTrip.active;
     }
 // (a job he broke off: he is on his way out, from where each of them stands)

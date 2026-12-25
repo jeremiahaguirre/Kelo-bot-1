@@ -344,6 +344,8 @@ function outcomeFavouriteNow() {
         const s = o.stats[k];
         if (!s || s.n < 2.5 || o.prefs[k] === 'dislikes') return null;
         if (typeof canTry === 'function' && !canTry(k)) return null;
+        if (k === 'stargaze' && typeof pursuitOpen === 'function' && !pursuitOpen(k)) return null;   // (by day, or only just done: js/loopguard.js)
+        if ((k === 'hobby' && typeof hobbyChoices === 'function' && !hobbyChoices().length) || (k === 'skill' && typeof skillChoices === 'function' && !skillChoices().length)) return null;
         const b = outcomeBias(k) * (o.prefs[k] === 'likes' ? 1.2 : 1);
         return b >= 1.3 ? { key: k, w: b, run: OUTCOME_RUNNERS[k] } : null;
       }).filter(Boolean);

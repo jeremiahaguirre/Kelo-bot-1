@@ -305,14 +305,7 @@ async function lineTake(v, load, onTouch) {
       const h = u.carriage.position.y;
       await flMastTo(v, () => ({ h: h + 0.05, t: flLevelTilt(v) }), 700);
     }
-// Home to its charger as with a crate from the pad (js/forklift.js): into the hangar by the big door, and from there by the indoor way. Straight there by
-// road it had no room to turn in the wing: it stood back to front in its bay, and could not get out for the next machine
-async function lineForkHome(v) {
-      const S = WORKSHOP_SITE, P = flHangarPlace(), f = flFwd(P.ry), far = FL_SIZE.load + 2.5, at = { x: S.x + P.x - f.x * far, z: S.z + P.z - f.z * far };
-      if ((await driveVehicle(v, at, 'Driving the forklift to its charger', { rotY: P.ry, stayIn: true, seated: true })) !== false && await forkliftHomeInside(v)) return true;
-      await forkliftGetOff(v);
-      return (await forkliftToCharger(v)) !== false;
-    }
+async function lineForkHome(v) { return (await forkliftToCharger(v)) !== false; }
 async function lineForkTrip(key) {
       const v = theForklift();
       if (!v || forkliftBusy || forkliftCharge(v) < 15) { if (v && !forkliftBusy) await forkliftToCharger(v, 'The forklift needs charging first'); return false; }

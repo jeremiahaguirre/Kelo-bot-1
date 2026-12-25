@@ -418,7 +418,8 @@ if (typeof rwRouteOk === 'function') {
   const blastBaseRouteOk = rwRouteOk;
   rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS, ends = typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0) {
       if (blastBaseRouteOk(x, z, toX, toZ, w, ends)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
-      const c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
+      let c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
+      if (c && typeof rwLineSteep === 'function' && rwLineSteep(x, z, toX, toZ, w, c.blasts)) c = null;   // (steeper than his machines drive, and no rock that is blasted)
       blastLastCheck = c;
       return !!c;
     };

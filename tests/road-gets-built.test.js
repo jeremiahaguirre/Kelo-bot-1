@@ -47,4 +47,21 @@ describe('a road of his own gets built', () => {
     })()`);
     assert.deepEqual({ ...r }, { ok: true, x: 20, toX: 44, kept: 5 });
   });
+  it('it is never sent to where another vehicle stands, nor half onto something', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      vehicleMeshes = {}; drvInBox = (b, x, z, pad) => Math.abs(x - b.x) < b.hl + pad && Math.abs(z - b.z) < b.hw + pad;
+      drvOtherVehicles = me => state.vehicles.filter(v => v !== me.v).map(v => ({ x: v.x, z: v.z, hl: 4, hw: 1.5, v }));
+      park('truck', 28, -40); const free = rwRoomFor(state.vehicles[0], { x: 28, z: -20 }, 0); await rwClearLine(${ROAD}); const a = { x: state.vehicles[0].x, z: state.vehicles[0].z };
+      state.vehicles.length = 0; park('truck', 28, -40); park('mixer', a.x + 5, a.z); const taken = rwRoomFor(state.vehicles[0], a, 0);
+      await rwClearLine(${ROAD}, ['mixer']); const b = state.vehicles[0];
+      return { free, taken, off: segDist(b.x, b.z, ${ROAD}), apart: Math.abs(b.z - a.z) >= 3 || Math.abs(b.x - a.x - 5) >= 8 };
+    })()`);
+    assert.equal(r.free, true); assert.equal(r.taken, false); assert.ok(r.off > 12, 'off the line: ' + r.off); assert.ok(r.apart, 'not in the mixer');
+  });
+  it('no road over ground his machines do not drive, out to where the longest of them stands past its ends', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `drvTerrain = () => 1; pointBlocked = () => false; const at = bad => { drvBadGround = (x, z) => Math.abs(x - bad) < 0.7; return rwRouteOk(0, -40, 30, -40); }; [at(200), at(15), at(-6.5), at(36.5), at(-12)]`);
+    assert.deepEqual([...r], [true, false, false, false, true]);
+  });
 });

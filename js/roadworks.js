@@ -448,6 +448,19 @@ function rwNeeds(J) {
 // Is a corridor this wide clear (buildings, town, water, steep ground, other roads and pours)?
 // (and room past both its ends for half a machine: the grader, 14 u long, could not stand at the start of one laid out 2 u from a wall, BUG-572)
 const RW_END_ROOM = 5;
+// Is any of the line, or of the ground its longest machine stands on past both ends, steeper than his machines drive (js/driving.js DRV_MAX_GRADE)?
+// The farm's road was laid out over such ground, and the grader stopped 5 u before its end at every try (BUG-572)
+// (blasts: rock there is blasted away first, js/blasting.js, so it is not looked at round them)
+const RW_NOSE_ROOM = 8, RW_BLAST_LEVELS = 5;
+function rwLineSteep(x, z, toX, toZ, w = RW_LANE_UNITS, blasts = null) {
+      if (typeof drvBadGround !== 'function' || typeof drvTerrain !== 'function') return false;
+      const len = Math.hypot(toX - x, toZ - z) || 1, dx = (toX - x) / len, dz = (toZ - z) / len, land = drvTerrain();
+      for (let d = -RW_NOSE_ROOM; d <= len + RW_NOSE_ROOM; d += 0.8) for (const o of [-w / 2, -w / 4, 0, w / 4, w / 2]) {
+        const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
+        if (drvBadGround(px, pz, land) && !(blasts || []).some(b => Math.hypot(b.x - px, b.z - pz) < RW_BLAST_LEVELS)) return true;
+      }
+      return false;
+    }
 function rwRouteOk(x, z, toX, toZ, w = RW_LANE_UNITS, ends = RW_END_ROOM) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return false;
@@ -461,6 +474,7 @@ function rwRouteOk(x, z, toX, toZ, w = RW_LANE_UNITS, ends = RW_END_ROOM) {
           if (slope > 1.1) return false;
         }
       }
+      if (rwLineSteep(x, z, toX, toZ, w)) return false;
       // Not across his other roads or concrete
       const near = (state.worldEdits || []).some(e => e.type === 'road' && typeof segDist === 'function' && [0, 0.5, 1].some(f => segDist(x + (toX - x) * f, z + (toZ - z) * f, e) < (e.width || 1.5) / 2 + w / 2 + 1));
       return !near;
@@ -481,6 +495,7 @@ function rwPickRoute(near = null) {
 async function rwMachinesReach(J) {
       const v = ['dozer', 'grader', 'truck', 'excavator'].map(k => rwGearOwned(k)).find(q => q && q.id && !(q.llHaul && q.llHaul.onLowloader));
       if (!v || typeof drvPlanFor !== 'function') return true;
+      if (rwLineSteep(J.x, J.z, J.toX, J.toZ, J.width || RW_LANE_UNITS, J.blasts)) return false;
       for (const p of [{ x: J.x, z: J.z }, { x: J.toX, z: J.toZ }]) if (Math.hypot(v.x - p.x, v.z - p.z) > 6 && (await drvPlanFor(v, p)) === null) return false;
       return true;
     }
@@ -493,7 +508,7 @@ async function rwReachableLine(t) {
         const r = rwPickRoute(null);
         if (!r) return false;
         const at = { x: r.from.x, z: r.from.z, toX: r.to.x, toZ: r.to.z };
-        if (!(await rwMachinesReach(at))) continue;
+        if (!(await rwMachinesReach({ ...at, blasts: typeof blastLastCheck !== 'undefined' && blastLastCheck ? blastLastCheck.blasts : null }))) continue;
         const c = typeof blastRouteCheck === 'function' ? blastRouteCheck(at.x, at.z, at.toX, at.toZ, J.width || RW_LANE_UNITS) : null;
         const e = rwEdit(t);
         if (e) { removeEditMesh(e.id); state.worldEdits = state.worldEdits.filter(q => q !== e); }
@@ -780,6 +795,20 @@ function rwSecRange(t) {
       const s = t.data.sec || 0;
       return [s / RWY_SECTIONS, (s + 1) / RWY_SECTIONS];
     }
+// Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
+// vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
+function rwRoomFor(v, p, h) {
+      const m = vehicleMeshes[v.id], d = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
+      const others = typeof drvOtherVehicles === 'function' ? drvOtherVehicles({ v }) : [], G = typeof vsNearGrid === 'function' && typeof drvCell === 'function' ? vsNearGrid(vsHigh(v)) : null;
+      const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
+      for (let i = 0; i <= n; i++) {
+        const t = (d.cx || 0) + d.len * (i / n - 0.5), x = p.x + hx * t, z = p.z + hz * t, c = G ? drvCell(x, z) : -1;
+        if (offLimits(x, z, 0.5) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + 0.5)) || (c >= 0 && G[c] < d.half + 0.3)) return false;
+        if (typeof drvBadGround === 'function' && drvBadGround(x, z)) return false;
+        if (others.some(b => drvInBox(b, x, z, d.half + 0.8))) return false;
+      }
+      return true;
+    }
 // A machine of his still standing on the line (the dozer at the end of its clearing, the truck where it tipped) is driven off it first, to beside
 // the road: the grader stopped behind it, 13 to 25 u short of the end, at every try (BUG-572). keep: the machines this work is done with
 async function rwClearLine(e, keep = [], ditches = false) {
@@ -794,10 +823,11 @@ async function rwClearLine(e, keep = [], ditches = false) {
         const f = Math.max(0, Math.min(1, ((v.x - e.x) * (e.toX - e.x) + (v.z - e.z) * (e.toZ - e.z)) / (len * len)));
         let done = false;
         // (beyond where the ditches are dug and their earth lies, 8.4 u from the road's edge)
-        for (const more of [0, 5, 12]) for (const g of [f, 1 - f, 0.5]) for (const s of [1, -1]) {
+        for (const more of [0, 5, 12, 20]) for (const g of [f, 1 - f, 0.5, 0.25, 0.75]) for (const s of [1, -1]) {
+          if (done) break;
           const off = half + 11 + size.half + more;
           const p = rwAlong(e, g, s * off);
-          if (done || offLimits(p.x, p.z, 0.5) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(p.x, p.z, size.half + 0.5))) continue;
+          if (!rwRoomFor(v, p, ry)) continue;
           state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
           done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > near;
         }

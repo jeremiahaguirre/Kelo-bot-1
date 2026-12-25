@@ -8,7 +8,7 @@ const play = async ({ step, arg, wait, free, own, S }) => {
   // THAT climb, in the middle of the wrecker. And should anything else than this script put him in or out after all, the row says so: "DISTURBED")
   practiseSkill = async () => false; doWhenFree = () => {}; const _start = vehClimbStart; let mine = null, alien = []; vehClimbStart = function (v, dir, ...q) { if (S.cab && mine !== dir) alien.push(dir + ' ' + v.name.slice(0, 20)); return _start.call(this, v, dir, ...q); };
   const REG = async n => { let v = state.vehicles.find(o => o.name === n); if (!v) { state.toolInventory.push(n); v = registerVehicle(n); } const r = knowHowRule(n); if (r) state.knowHow[r.key] = { at: 1 }; renderVehicles3D(); for (let i = 0; i < 100 && !vehicleMeshes[v.id]; i++) await wait(100); v.fuel = 100; return v; };
-  await free(); if (arg.skin && typeof wearSkin === 'function') { await wearSkin(arg.skin); await wait(3000); }
+  await free(); if (arg.skin) { state.skins = state.skins || { owned: [] }; state.skins.owned = KELO_SKINS.map(q => q.id); equipKeloSkin(arg.skin, { quiet: true }); await wait(3000); if (keloSkinBuilt.skin !== arg.skin) throw new Error('not worn: ' + arg.skin); }
   for (const name of arg.names) { await step(name, () => own(async () => {
     state.isPracticing = true; try { alien = []; for (let i = 0; i < 100 && (vehDriveRunning || vehClimb || state.riding || keloCabBoarding()); i++) await wait(200);
     const v = await REG(name); await wait(1500); Object.assign(v, { x: arg.at[0], z: arg.at[1], rotY: arg.at[2] }); renderVehicles3D(); for (let i = 0; i < 60; i++) { let ok = 0; vehicleMeshes[v.id].traverse(o => { if (o.userData.vglb) ok = 1; }); if (ok) break; await wait(200); } await wait(800);

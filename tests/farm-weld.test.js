@@ -10,3 +10,8 @@ test('he stands clear of the table and the welder, the seam on the table within 
   for (const at of [W.stand, W.gloves.at, W.hook.at, W.round]) { assert.ok(gap(at, W.table) > 0.3, String(at)); assert.ok(gap(at, [13.94, 14.38, -7.7, -6.79]) > 0.3, String(at)); }
   assert.ok(W.seam.x > x0 && W.seam.x < x1 && W.seam.z - W.seam.half > z0 && W.seam.z + W.seam.half < z1 && Math.abs(W.seam.x - W.stand[0] - 0.41) < 0.03);
 });
+test('gas and wire are the Studio\'s own stock, asked for as there, one weld\'s worth a time; hood and gloves are the corner\'s own', () => {
+  assert.match(src, /groundworkReady\('weld_mig'[^\n]*tools: \[\], materials: WELD_CONSUMABLES\.mig\.steel/); assert.match(src, /if \(struck\) useWeldSupplies\(farmWeldPlan\(\)\)/); assert.match(read('js/farmsheds.js'), /farmWeldOffer\(\)/);
+});
+test('led away in the middle he stops: the arc, the hood and the hinge are not left behind', () => { assert.match(src, /weldRunBead\(W\.beadMs, stay\)/); assert.match(src, /throw FARM_WELD_LEFT/); });
+test('the torch lies before his right arm, clear of the hinge and the gloves', () => { const z = W.stand[1] + W.gunRest.x / 1.6; assert.ok(W.gunRest.x < -0.2 && z < W.seam.z - W.seam.half - 0.05 && z > W.gloves.lie[1] + 0.15, String(z)); });

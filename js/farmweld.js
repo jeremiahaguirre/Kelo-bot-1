@@ -11,7 +11,11 @@ const FARM_WELD = {
   socket: [14.07, 0.29, -6.9], beadMs: 26000, steady: [0.17, 0.585],
   gunRest: { x: -0.4, z: 0.66 }   // (the torch, in the Studio table's units: before his right arm. On his left, as the Studio's lies, his cuff went 10 cm through his chest on the way)
 };
-const farmWeld = { t: 0, on: false, hinge: null, crack: null, bead: null, hood: null, hook: null, gloves: null, held: false, of: null };
+const farmWeld = { t: 0, on: false, hinge: null, crack: null, bead: null, hood: null, hook: null, gloves: null, held: false, of: null, asked: 0 };
+// Hood, gloves and machine are the corner's own; its gas and wire are the Welding Studio's, the same bottle and spool (js/itemuse.js): one weld's worth a time, and what is out is asked for at the Post Office as there
+const farmWeldPlan = () => ({ process: 'mig', metal: 'steel', key: 'weld_mig', info: WELD_PROCESSES.mig, consumables: WELD_CONSUMABLES.mig.steel });
+const farmWeldStocked = () => WELD_CONSUMABLES.mig.steel.every(m => hasItem(m.re));
+const farmWeldOffer = () => farmWeldStocked() || !jobKnown('weld_mig') || !(Date.now() - farmWeld.asked < 4 * 60000);   // (out of it he asks once, and again after four minutes)
 function farmWeldPlace() { return Boolean(farmShedOpen() && farmShedCorner() && farmGlbScene('shedIn') && typeof weldRig !== 'undefined' && weldRig.built); }
 function farmWeldAway() {
       const W = FARM_WELD, f = farmInFlip('shed'), U = FARM_U, face = Math.atan2(f, 0), rot = face - Math.PI, seam = farmShedV(W.seam.x, W.top, W.seam.z);
@@ -67,12 +71,14 @@ async function farmWeldGo(at) {
       return (await farmShedStand(q)) && off() < 0.15;
     }
 // He stands there, turned to his work, and the rig has his arms from where they are drawn; fn(), and he is let go again
+const FARM_WELD_LEFT = { left: true };
 async function farmWeldAt(at, fn) {
       weldRig.active = false; weldRig.face = null; if (!(await farmWeldGo(at))) return false; clearKeloReach();
       await farmUntil(() => Math.max(keloAnim.lFold || 0, keloAnim.rFold || 0) < 0.06, 1200);   // (his arms, folded in front of him past the table's end, down first: reached for the torch from there, his cuff went 10 cm into his chest)
       Object.assign(weldRig, { active: true, at: null, face: keloGroup.rotation.y, pose: null, lean: 0.05 }); weldRig.hand.left = weldRig.hand.right = null; weldArmsAsDrawn(); ['left', 'right'].forEach(k => { weldRig.ik[k] = weldRig.drawnPalm.bent[k].slice(); });
       keloGroup.updateMatrixWorld(true); [['left', keloLeftHand, keloLeftArm, keloLeftElbow], ['right', keloRightHand, keloRightArm, keloRightElbow]].forEach(([k, h, a, e]) => { const p = weldPalmWorld(new THREE.Vector3(), h); p.userData = 'palm'; weldRig.hand[k] = p; weldRig.ik[k] = [a.rotation.x, a.rotation.z, e.rotation.x, a.rotation.y]; });
-      try { return (await fn()) !== false; } finally { weldRig.pose = null; if (!weldRig.holdingGun) { weldRig.active = false; weldRig.face = null; } }
+      const q = farmShedSpot(...at, 1, 0), stay = () => { if (Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 0.6 || state.riding) throw FARM_WELD_LEFT; };   // (called to something else: he stops there, or he walked off with the torch lit and his hood down)
+      try { const ok = (await fn(stay)) !== false; stay(); return ok; } catch (e) { if (e !== FARM_WELD_LEFT) throw e; return false; } finally { weldRig.pose = null; if (!weldRig.holdingGun) { weldRig.active = false; weldRig.face = null; } }
     }
 // The hinge between his hands on its way from one place to another (its own place and turn at both ends)
 async function farmWeldMove(p1, q1, ms) {
@@ -88,10 +94,10 @@ const FARM_WELD_GRIP = { l: [0.1, 0.01, -0.06], r: [0.1, 0.01, 0.06] };
 function farmWeldGrips(l, r) { const o = farmWeld.hinge; o.updateMatrixWorld(true); l.set(...FARM_WELD_GRIP.l).applyMatrix4(o.matrixWorld); r.set(...FARM_WELD_GRIP.r).applyMatrix4(o.matrixWorld); const a = keloGroup.rotation.y, side = v => (v.x - keloGroup.position.x) * Math.cos(a) - (v.z - keloGroup.position.z) * Math.sin(a); return side(l) >= side(r) ? { l, r } : { l: r, r: l }; }
 async function farmShedWeld() {
       const W = FARM_WELD, C = farmWeld, S = weldSetupState(); if (!farmWeldPlace()) return farmRouteWait('reaching the machine shed');
-      if (!jobKnown('weld_mig')) { groundworkReady('weld_mig', 'The cracked hinge of the barn gate'); return false; }   // (he looks it up at NetNode first)
+      const job = GROUND_JOBS.weld_mig; if (!groundworkReady('weld_mig', 'The cracked hinge of the barn gate', { job: { ...job, tools: [], materials: WELD_CONSUMABLES.mig.steel } })) { C.asked = Date.now(); return false; }   // (he looks it up at NetNode first)
       farmSay('Going to weld the gate hinge', '🔥', 'The barn gate\'s hinge has cracked along its barrel. A short bead and it swings again.');
       if (!(await farmShedStand(farmShedSpot(...W.bench.at, 0, -1)))) return farmRouteWait('reaching the machine shed'); await farmUntil(() => Boolean(C.hook), 6000); if (!C.hook || !weldRigTake('farm')) return false;
-      const Q = new THREE.Quaternion().setFromAxisAngle(farmPackQ.up, farmInFlip('shed') < 0 ? Math.PI : 0), p = new THREE.Vector3(), lie = farmShedV(W.seam.x - 0.0185, W.top, W.seam.z).clone(); let ok = false, plan = null;
+      const Q = new THREE.Quaternion().setFromAxisAngle(farmPackQ.up, farmInFlip('shed') < 0 ? Math.PI : 0), p = new THREE.Vector3(), lie = farmShedV(W.seam.x - 0.0185, W.top, W.seam.z).clone(); let ok = false, plan = weldLastPlan || null, struck = false;
       try {
         C.on = true; S.awayWas = { hoodAt: S.hoodAt, glovesAt: S.glovesAt }; C.hinge.visible = true; C.crack.visible = true; if (C.bead) { C.bead.removeFromParent(); C.bead = null; }
         const bench = C.hinge.position.clone(), benchQ = C.hinge.quaternion.clone();
@@ -100,16 +106,16 @@ async function farmShedWeld() {
         carry(); farmSay('Taking the hinge to the welding table', '🔩', 'Cracked right along the barrel. That is what a winter of slamming does.'); if (!(await farmShedStand(farmShedSpot(...W.stand, 1, 0)))) return false;
         if (!(await farmWeldMove(lie, Q, 1100))) return false; clearKeloReach();
         // the Studio's rig, here
-        plan = weldLastPlan; weldLastPlan = { process: 'mig', metal: 'steel', key: 'weld_mig', info: WELD_PROCESSES.mig, consumables: [] };
+        weldLastPlan = farmWeldPlan();
         weldRig.away = farmWeldAway(); S.hoodAt = 'cart'; S.glovesAt = 'cart'; weldRig.seam = (u, out = new THREE.Vector3()) => farmShedV(W.seam.x + 0.0005, W.top + 0.0105, W.seam.z - W.seam.half + 2 * W.seam.half * u, out);
         weldRig.steadyAt = weldLocal(W.steady[0], WELD_TOP + WELD_FLAT.high, W.steady[1]); clearWeldBead(); syncWeldRig(); await farmUntil(() => Boolean(weldGloves.left), 6000); farmWeldGloveRests(); syncWeldRig(); farmWeldFrame(C.t + 1000);
         await keloNextFrame(); await keloNextFrame(); farmWeldGlovesKeep(); C.gloves && (C.gloves.visible = false); farmWeldFrame(C.t + 1000);
         farmSay('Putting my welding hood on', '⛑️', 'Eyes first. The arc is brighter than the sun.'); if (!(await farmWeldAt(W.hook.at, () => weldHoodCarry(1)))) return false;
         farmSay('Pulling the welding gloves on', '🧤', 'Dry leather, cuffs over the wrists.'); if (!(await farmWeldAt(W.gloves.at, async () => { await weldGlovesOn(); S.glovesAt = 'hands'; syncWeldRig(); }))) return false;
-        if (!(await farmWeldAt(W.stand, async () => {
-          farmSay('Tacking the hinge', '⚡', 'A tack at each end, so the heat cannot pull it crooked.'); await weldGunUp(WELD_PROCESSES.mig); await farmWeldAim(); await weldTacks([0.04, 0.96]);
-          farmSay('Welding the cracked gate hinge', '🔥', 'Hood down. Slow and even along the crack, watching the puddle.'); C.crack.visible = false; await weldRunBead(W.beadMs);
-          farmSay('Looking the weld over', '🔎', 'Even ripples, no holes. That will hold.'); await weldDrawn(1.2); await weldGunDown(); weldRig.pose = { kind: 'look' }; await weldDrawn(2.5);
+        if (!(await farmWeldAt(W.stand, async stay => {
+          farmSay('Tacking the hinge', '⚡', 'A tack at each end, so the heat cannot pull it crooked.'); await weldGunUp(WELD_PROCESSES.mig); stay(); await farmWeldAim(); stay(); struck = true; await weldTacks([0.04, 0.96]); stay();
+          farmSay('Welding the cracked gate hinge', '🔥', 'Hood down. Slow and even along the crack, watching the puddle.'); C.crack.visible = false; await weldRunBead(W.beadMs, stay); stay();
+          farmSay('Looking the weld over', '🔎', 'Even ripples, no holes. That will hold.'); await weldDrawn(1.2); stay(); await weldGunDown(); weldRig.pose = { kind: 'look' }; await weldDrawn(2.5);
         }))) return false;
         farmWeldBeadKeep();
         farmSay('Taking the welding gloves off', '🧤', 'Off by the fingertips and back on the table.'); if (!(await farmWeldAt(W.gloves.at, async () => { await weldGlovesOff(); S.glovesAt = 'cart'; syncWeldRig(); }))) return false;
@@ -118,7 +124,7 @@ async function farmShedWeld() {
         farmSay('Laying the hinge back', '🔩', 'Cool enough to carry. It goes back on the gate with the next round.'); if (!(await farmWeldGo(W.stand)) || !(await farmPackWork(800, () => farmWeldGrips(new THREE.Vector3(), new THREE.Vector3())))) return false;
         carry(); if (!(await farmShedStand(farmShedSpot(...W.bench.at, 0, -1))) || !(await farmWeldMove(bench, benchQ, 1100))) return false;
         farmShedLog().weld = Math.floor(farmDayNow()); farmDiary('Welded the gate hinge', '🔥', 'The barn gate\'s hinge had cracked along its barrel. I tacked it at both ends and ran one bead over it at the table in the machine shed.'); ok = true; return true;
-      } finally { if (plan !== undefined) farmWeldEnd(plan); clearKeloReach(); weldRigFree('farm'); C.on = false; if (!ok) { farmWeldLay(); C.crack.visible = true; if (C.bead) { C.bead.removeFromParent(); C.bead = null; } } }
+      } finally { if (plan !== undefined) farmWeldEnd(plan); if (struck) useWeldSupplies(farmWeldPlan()); clearKeloReach(); weldRigFree('farm'); C.on = false; if (!ok) { farmWeldLay(); C.crack.visible = true; if (C.bead) { C.bead.removeFromParent(); C.bead = null; } } }
     }
 // The bead goes with the hinge from here on (the rig's own is wiped when it is put away)
 function farmWeldBeadKeep() {

@@ -5,9 +5,10 @@
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *  # noqa: F401,F403
+from inkit import _buf
 reset()
 siding = M('paintedwood', 'white', 0xe6e4dc, 0, .6); trim = M('paintedwood', 'trim', 0x3a4148, 0, .55); stud = M('pine', 'stud', 0xc9a470, 0, .8); roofm = M('galvanised', 'roof', 0x4d555b, .55, .5)
-under = M('plywood', 'under', 0xc6a273, 0, .8); pvc = M('plastic', 'pvc', 0xeceeec, 0, .38); slab = M('concrete', 'slab', 0x9aa0a0, 0, .62); mat_ = M('rubber', 'mat', 0x23262a, 0, .9)
+under = M('plywood', 'under', 0xc6a273, 0, .8); pvc = M('plastic', 'pvc', 0xeceeec, 0, .38); slab = M('concrete', 'slab', 0xaaa79c, 0, .62); mat_ = M('rubber', 'mat', 0x23262a, 0, .9)
 inox = M('machined', 'inox', 0xcfd5d8, .92, .26); inoxb = M('steel', 'brushed', 0xb9c0c4, .9, .36); zinc = M('galvanised', 'zinc', 0xaeb6ba, .85, .4); dark = M('steel', 'dark', 0x4a4f53, .8, .45)
 black = M('plastic', 'black', 0x1c1e21, 0, .45); grey = M('plastic', 'grey', 0x8f979c, 0, .4); red = M('plastic', 'red', 0xb3261e, 0, .4); blue = M('plastic', 'blue', 0x1f5a9c, 0, .4); white = M('paint', 'white', 0xe9ecec, 0, .35)
 hose = M('rubber', 'hose', 0x2b2d30, 0, .7); hoser = M('rubber', 'hosered', 0x8e2a22, 0, .6); ash = M('oak', 'handle', 0xb98d56, 0, .6); copper = M('brass', 'copper', 0xb8714a, .95, .3); brass = M('brass', 'valve', 0xb08a45, .9, .35); gum = M('rubber', 'gum', 0x15171a, 0, .8)
@@ -17,6 +18,8 @@ W, D, H, C, T = 4.0, 4.0, 3.4, 3.02, .15; F = lambda y: FY + y; SL = .35        
 top = lambda z: F(H) + (D - abs(z)) * SL
 COW = (2.3, 3.7, 0, 2.2); MAN = (-1.7, -.7, 0, 2.1)
 FRONT = [MAN, COW, (-3.35, -2.35, 1.2, 2.15)]; BACK = [COW, (-2.7, -1.5, 1.75, 2.35)]; WEST = [(-.35, .55, 1.3, 2.2), (1.4, 2.6, 1.3, 2.2)]; EAST = [(-2.4, -1.2, 1.6, 2.3), (1.2, 2.4, 1.6, 2.3)]
+# (what is in his way, given by hand where parts lie so near each other that their bounds would close a doorway: the walls beside their openings, the wall inside, the reel, the screen)
+def _wall(along, pos, holes): L = [(x0, x1) for x0, x1, a, b in rects(-4, 4, 0, .3, [h for h in holes if h[2] < .05])]; return [(x0, x1, pos - .09, pos + .09) if along == 'x' else (pos - .09, pos + .09, x0, x1) for x0, x1 in L]
 def rects(a0, a1, b0, b1, holes):
     A = sorted({a0, a1, *[h[0] for h in holes], *[h[1] for h in holes]})
     for x0, x1 in zip(A, A[1:]):
@@ -27,6 +30,9 @@ def rects(a0, a1, b0, b1, holes):
         if b1 > y + .001: yield x0, x1, y, b1
 def axes(along, pos, out):
     return ((lambda a, y, d=0: (a, y, pos + out * d)), (lambda l, h, d: (l, h, d))) if along == 'x' else ((lambda a, y, d=0: (pos + out * d, y, a)), (lambda l, h, d: (d, h, l)))
+FIXED.update({'walls__c_front': _wall('x', 3.93, FRONT), 'walls__c_back': _wall('x', -3.93, BACK), 'walls__c_west': _wall('z', -3.93, []), 'walls__c_east': _wall('z', 3.93, []), 'fit__partition': [(.59, .71, -3.84, -.63), (.59, .71, .43, 3.84)], 'fit__reel': [(.33, .6, 2.58, 2.98)], 'fit__screen': [(.55, .6, .45, .85)]})
+for q in ('front', 'back', 'west', 'east'): FIXED['walls__c_lin_' + q] = []; FIXED['frame__' + q] = []
+FIXED.update({'fit__copper': [], 'walls__trim': [], 'walls__track': [], 'walls__lamp': [], 'fit__pane': [], 'roof__gutter': [(x - .05, x + .05, z - .08, z + .08) for x in (-3.94, 3.94) for z in (-4.12, 4.12)]})
 # --- the slab, a ramp at each cow door, the grooved mat down their lane, the drain with its grating
 box('frame__slab', slab, (8, FY, 8), (0, FY / 2, 0))
 for z, s in ((D, 1), (-D, -1)):
@@ -54,14 +60,19 @@ def wall(name, along, pos, out, holes):
     n = 17   # lap siding, a board every 20 cm
     for i in range(n):
         y0, y1 = -.1 + i * (H + .1) / n, -.1 + (i + 1) * (H + .1) / n
-        for x0, x1, a, b in rects(-e, e, y0, y1, holes): box('walls__' + name, siding, S(x1 - x0, b - a + .012, .014), P((x0 + x1) / 2, F((a + b) / 2), -.006 if i % 1 else -.005), None)
-        for x0, x1, a, b in rects(-e, e, y0, y0 + .018, holes): box('walls__' + name, siding, S(x1 - x0, b - a, .012), P((x0 + x1) / 2, F((a + b) / 2), .008))
+        cut = sorted([h for h in holes if h[2] < y1 - .001 and h[3] > y0 + .001]); x = -e; run = []
+        for h in cut:
+            if h[2] > y0 + .02 or h[3] < y1 - .02:   # (beside, under and over an opening that ends within this board)
+                run += [(x, h[0], y0, y1)]; run += [(h[0], h[1], y0, h[2])] if h[2] > y0 + .02 else []; run += [(h[0], h[1], h[3], y1)] if h[3] < y1 - .02 else []
+            else: run.append((x, h[0], y0, y1))
+            x = h[1]
+        for x0, x1, a, b in run + [(x, e, y0, y1)]: box('walls__c_' + name, siding, S(x1 - x0, b - a + .02, .012), P((x0 + x1) / 2, F((a + b) / 2), .002), (-out * .075, 0, 0) if along == 'x' else (0, 0, out * .075))
     i0, i1 = (-3.85, 3.85)
-    for x0, x1, a, b in rects(i0, i1, 0, C, holes): box('walls__lin_' + name, pvc, S(x1 - x0, b - a, .02), P((x0 + x1) / 2, F((a + b) / 2), -.14))
+    for x0, x1, a, b in rects(i0, i1, 0, C, holes): box('walls__c_lin_' + name, pvc, S(x1 - x0, b - a, .02), P((x0 + x1) / 2, F((a + b) / 2), -.14))
     for i in range(20):   # the panels' joints
         s = i0 + .2 + i * .385
-        for x0, x1, a, b in rects(s, s + .012, .12, C, [(h[0] - .08, h[1] + .08, h[2] - .08, h[3] + .08) for h in holes]): box('walls__lin_' + name, pvc, S(.012, b - a, .006), P(s, F((a + b) / 2), -.153))
-    for x0, x1, a, b in rects(i0, i1, 0, .1, holes): box('walls__lin_' + name, grey, S(x1 - x0, .1, .014), P((x0 + x1) / 2, F(.05), -.157))
+        for x0, x1, a, b in rects(s, s + .012, .12, C, [(h[0] - .08, h[1] + .08, h[2] - .08, h[3] + .08) for h in holes]): box('walls__c_lin_' + name, pvc, S(.012, b - a, .006), P(s, F((a + b) / 2), -.153))
+    for x0, x1, a, b in rects(i0, i1, 0, .1, holes): box('walls__c_lin_' + name, grey, S(x1 - x0, .1, .014), P((x0 + x1) / 2, F(.05), -.157))
     for h in holes:
         w = .09; door = h[2] < .05
         for s in (h[0] - w / 2, h[1] + w / 2): box('walls__trim', trim, S(w, h[3] - h[2] + (w if door else 2 * w), .03), P(s, F((h[2] + h[3]) / 2 + (w / 2 if door else 0)), .02))
@@ -175,7 +186,7 @@ pipe('fit__jar', hose, [(1.84, F(.96), 1.12), (1.84, F(.8), 1.12), (1.93, F(.72)
 pipe('fit__line', inox, [(1.84, F(1.43), 1.12), (1.84, F(2.72), 1.12), (.95, F(2.72), 1.12), (.95, F(2.72), -2.55), (-1.55, F(2.72), -2.55), (-1.55, F(1.52), -2.55)], .02, 10, .08)
 for q in ((1.4, 1.12), (.95, .2), (.95, -1.6), (.1, -2.55), (-.9, -2.55)): pipe('fit__line', zinc, [(q[0], F(2.72), q[1]), (q[0], F(C), q[1])], .005, 6); torus('fit__line', zinc, (q[0], F(2.72), q[1]), .024, .004, 'z' if q[1] in (.2, -1.6) else 'x', 12, 4)
 box('fit__pump', dark, (.5, .06, .7), (1.15, F(.05), -3.3)); lathe('fit__pump', blue, [(0, 0), (.14, 0), (.15, .02), (.15, .3), (0, .32)], (1.15, F(.26), -3.62), 18, 'z'); lathe('fit__pump', dark, [(0, 0), (.11, 0), (.12, .24), (0, .26)], (1.15, F(.24), -3.28), 16, 'z'); lathe('fit__pump', inoxb, [(0, 0), (.13, 0), (.13, .42), (0, .46)], (1.7, F(.02), -3.55), 18)
-pipe('fit__pump', white, [(1.15, F(.36), -3.3), (1.15, F(2.6), -3.3), (1.3, F(2.6), -3.3), (1.3, F(2.6), .8), (1.7, F(2.6), .8), (1.7, F(1.83), .8)], .03, 10, .1); pipe('fit__pump', white, [(1.27, F(.36), -3.45), (1.7, F(.6), -3.55), (1.7, F(.46), -3.55)], .02, 8, .05)
+pipe('fit__copper', white, [(1.15, F(.36), -3.3), (1.15, F(2.6), -3.3), (1.3, F(2.6), -3.3), (1.3, F(2.6), .8), (1.7, F(2.6), .8), (1.7, F(1.83), .8)], .03, 10, .1); pipe('fit__pump', white, [(1.27, F(.36), -3.45), (1.7, F(.6), -3.55), (1.7, F(.46), -3.55)], .02, 8, .05)
 for z in (-2.6, -1.0): box('fit__pump', zinc, (.02, .4, .03), (1.3, F(2.81), z))
 # --- MILK ROOM. The bulk tank: a closed cylinder lying on four feet by the back wall
 TX, TZ, TY = -2.35, -2.75, .92
@@ -255,7 +266,7 @@ box('fit__crates', ash, (.52, .02, .46), (-3.5, F(.034), 3.5)); [box('fit__crate
 lathe('tool__bottle', pane, [(0, 0), (.04, 0), (.043, .008), (.043, .15), (.036, .18), (.021, .205), (.019, .225), (.022, .23), (.022, .238)], (0, 0, 0), 14); lathe('tool__milk', milk, [(0, .004), (.039, .005), (.04, .15), (.033, .178), (.018, .203), (0, .203)], (0, 0, 0), 12); lathe('tool__cap', blue, [(.0235, .226), (.0235, .241), (0, .242)], (0, 0, 0), 12)
 # --- the hot-water tank, the hose on its reel, squeegee and brush on their rail, hand basin, towels, bin, charts, boots, switch and lamps
 lathe('fit__boiler', white, [(0, .05), (.27, .05), (.28, .07), (.28, 1.48), (.27, 1.52), (.1, 1.55), (0, 1.55)], (.27, F(0), 3.5), 28); [box('fit__boiler', dark, (.05, .06, .05), (.27 + .18 * a, F(.03), 3.5 + .18 * b)) for a in (-1, 1) for b in (-1, 1)]; box('fit__boiler', grey, (.02, .16, .12), (-.012, F(.4), 3.5))
-pipe('fit__boiler', copper, [(.2, F(1.54), 3.5), (.2, F(2.55), 3.5), (.55, F(2.55), 3.5), (.55, F(2.55), SZ + .04), (.55, F(1.02), SZ + .04)], .011, 8, .05); pipe('fit__boiler', copper, [(.34, F(1.54), 3.5), (.34, F(2.65), 3.5), (.55, F(2.65), 3.5), (.55, F(2.65), SZ - .06), (.55, F(1.02), SZ - .06)], .011, 8, .05); lathe('fit__boiler', brass, [(0, 0), (.02, 0), (.02, .06), (0, .06)], (.34, F(1.75), 3.5), 10)
+pipe('fit__copper', copper, [(.2, F(1.54), 3.5), (.2, F(2.55), 3.5), (.55, F(2.55), 3.5), (.55, F(2.55), SZ + .04), (.55, F(1.02), SZ + .04)], .011, 8, .05); pipe('fit__copper', copper, [(.34, F(1.54), 3.5), (.34, F(2.65), 3.5), (.55, F(2.65), 3.5), (.55, F(2.65), SZ - .06), (.55, F(1.02), SZ - .06)], .011, 8, .05); lathe('fit__boiler', brass, [(0, 0), (.02, 0), (.02, .06), (0, .06)], (.34, F(1.75), 3.5), 10)
 for q in range(4): box('fit__boiler', brass, (.02, .13, .01), (.585, F(2.6), -1.4 + q * 1.3))
 HZ = 2.78; box('fit__reel', dark, (.05, .3, .1), (.575, F(1.35), HZ)); lathe('fit__reel', red, [(0, 0), (.2, 0), (.2, .008), (0, .008)], (.36, F(1.35), HZ), 24, 'x'); lathe('fit__reel', red, [(0, 0), (.2, 0), (.2, .008), (0, .008)], (.54, F(1.35), HZ), 24, 'x')
 for i in range(6): torus('fit__reel', hoser, (.382 + i * .028, F(1.35), HZ), .15, .013, 'x', 26, 7)
@@ -273,5 +284,5 @@ box('fit__switch', white, (.08, .12, .02), (-.52, F(1.15), 3.83)); pipe('fit__sw
 for i, s in enumerate((-1, 1)): box('fit__boots', blue, (.1, .05, .27), (-2.95 + i * .13, F(.025), 3.62)); lathe('fit__boots', blue, [(0, 0), (.055, 0), (.06, .28), (.052, .28), (.05, .05), (0, .05)], (-2.95 + i * .13, F(.04), 3.69), 14)
 for x, z, l in ((-1.7, -1.9, 1.3), (-1.7, 1.7, 1.3), (1.55, 0, 1.3), (3.0, -2.2, 1.2), (3.0, 2.1, 1.2)):
     box('fit__lamps', white, (l if x < 1 else .12, .07, .12 if x < 1 else l), (x, F(C - .037), z)); box('fit__lens', lens, (l - .06 if x < 1 else .1, .03, .1 if x < 1 else l - .06), (x, F(C - .085), z))
-outside()
+outside(skip=('fit__shade', *{n for n, _ in _buf if n.startswith('tool__')}))   # (what he holds is whole: the crates showed four bars of theirs)
 save('milkhouse')

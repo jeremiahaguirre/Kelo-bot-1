@@ -9,9 +9,9 @@ const FARM_MILK = {
   cow: { x: 3, stand: 1.35, slide: 1.62, hw: 0.7, gate: 3.52, inZ: 2.67, outZ: -0.37, ms: 210 },   // (ms: seconds in the box: washed, cupped, milked, sprayed)
   arm: { x: 0.68, y: 0.1 }, lamp: { x: -1.5, y: 2.6, z: 0, lit: 42, day: 26, distance: 13, decay: 1.5 },
   windows: [['f', -2.85, 1, 1.2, 2.15], ['b', -2.1, 1.2, 1.75, 2.35], ['w', 0.1, 0.9, 1.3, 2.2], ['w', 2, 1.2, 1.3, 2.2], ['e', -1.8, 1.2, 1.6, 2.3], ['e', 1.8, 1.2, 1.6, 2.3]],
-  vat: { at: [-2.67, -1.0], l: [-3.09, 0.945, -0.7], r: [-3.09, 0.945, -1.28] },
-  fill: { stand: -2.86, z: 0.95, deck: 0.72, near: -3.305, far: -3.405, pitch: 0.1, row: 0.045, grip: 0.215, lever: [-3.22, 1.11, 1.31], pull: 0.13, from: [0.32, 0.32], to: [1.78, 2.24], up: 0.256 },
-  gauge: { at: [-2.25, -1.68], button: [-2.25, 1.06, -2.05], rest: [-2.4, 0.93, -2.07] }, screen: { at: [0.13, 0.65], touch: [0.553, 1.19, 0.7], rest: [0.553, 1.06, 0.5] },
+  vat: { at: [-2.635, -1.0], l: [-3.05, 0.945, -0.85], r: [-3.05, 0.945, -1.15] },
+  fill: { stand: -2.86, z: 0.95, deck: 0.72, near: -3.305, far: -3.395, pitch: 0.1, row: 0.045, grip: 0.215, front: 0.1, lever: [-3.22, 1.11, 1.31], pull: 0.13, from: [0.32, 0.32], to: [1.78, 2.24], up: 0.256 },
+  gauge: { at: [-2.25, -1.68], button: [-2.25, 1.06, -2.05], rest: [-2.4, 0.93, -2.07] }, screen: { at: [0.13, 0.65], touch: [0.553, 1.17, 0.8], rest: [0.553, 1.06, 0.5] },
   sink: { at: [-0.31, -2.05], bowl: [0.13, 0.76, -1.95], rim: [0.06, 0.815, -2.28] }, rail: { at: [-0.45, 3.36], y: 1.0, x: -0.45, z: 3.755 }, sweep: [[-2.1, 1.0], [-1.3, 1.0], [-0.5, 1.0]],
   days: { wash: 2, check: 3 }
 };
@@ -19,7 +19,7 @@ const farmMilk = { t: 0, man: 0, k: 0, door: [0, 0], gate: [1, 0], arm: 0, lever
 const farmMilkAt = (x, z) => farmInAt('milkhouse', x, z), farmMilkV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('milkhouse', x, z); return o.set(q.x, farmBuildingMeshes.milkhouse.position.y + FARM_MILK.floor + y * FARM_U, q.z); };
 function farmMilkMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.milkhouse, b = farmState().buildings.milkhouse; return Boolean(g && g.userData.glb && g.userData.doors && b && b.stage === 'done') && g; }
 function farmMilkSolids() {
-      const sc = farmMilkMade() && farmBarnSolidsHave('milkhouse'), L = sc && sc.userData.solids; if (!L) return null; const C = FARM_MILK.cow, put = ([x, z, hw, hd, wall]) => { const p = farmMilkAt(x, z); return { x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, milk: true, low: !wall }; };
+      const sc = farmMilkMade() && farmBarnSolidsHave('milkhouse'), L = sc && sc.userData.solids; if (!L) return null; const C = FARM_MILK.cow, put = ([x, z, hw, hd, wall]) => { const p = farmMilkAt(x, z); return { x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, milk: true, low: !(wall || Math.abs(x) > 3.8 || Math.abs(z) > 3.8) }; };
       return [...L, [C.x, 3.93, C.hw, 0.07, 1], [C.x, -3.93, C.hw, 0.07, 1]].map(put);   // (the cows' doorways are not his)
     }
 function farmMilkOpen() { return Boolean(farmMilkMade()) && farmObstacleList.some(o => o.milk); }
@@ -57,7 +57,7 @@ function farmMilkMay(a, turn) {
       if (!farmMilkMade()) return false; const s = farm2V.sprites.get(a.id); if (!s) return false; if (s.area === 'milk') return !s.milkOut;
       if (s.milked === turn || s.area !== 'pen' || s.path.length > s.pi) return false; for (const o of farm2V.sprites.values()) if (o !== s && (o.area === 'milk' || o.milkWay)) return false; return true;
     }
-const farmMilkTurnKey = () => { const w = worldNow(); return Math.floor(farmDayNow()) + (w.hour < 12 ? 'a' : 'b'); };
+function farmMilkTurnKey() { const w = worldNow(); return Math.floor(farmDayNow()) + (w.hour < 12 ? 'a' : 'b'); }
 // Her way out: on through the box and the back door, round by the field road to the pen's east gate or straight on to the pasture. Still before the front door she turns back
 function farmMilkOut(s, area) {
       const L = farmInLocal('milkhouse', s, farmMilk.p), A = farm2Areas(), pt = p => ({ x: p.x, z: p.z }); s.milkOut = false;
@@ -116,7 +116,7 @@ const farmMilkM = { m: new THREE.Matrix4(), q: new THREE.Quaternion(), s: new TH
 function farmMilkGeo(name) { const sc = farmGlbScene('milkhouse'), n = sc && sc.children.find(o => o.name === 'tool__' + name), L = []; if (n) n.traverse(o => { if (o.isMesh) L.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: farmGlbMat(o.material) }); }); return L; }
 function farmMilkCrates(show, he) {
       const C = farmMilk; if (!C.crates && show && farmGlbScene('milkhouse')) {
-        const X = C.crates = { at: [0, 1].map(() => ({ p: new THREE.Vector3(), rows: [0, 0], caps: [0, 0], spot: '' })) }; for (const [k, n] of [['crate', 2], ['bottle', 16], ['milk', 16], ['cap', 16]]) { const q = farmMilkGeo(k)[0]; if (!q) { C.crates = null; return; } const I = X[k] = new THREE.InstancedMesh(q.geo, q.mat, n); if (k === 'bottle') { q.mat.transparent = true; q.mat.opacity = 0.3; q.mat.depthWrite = false; } I.name = 'farmMilk:' + k; I.frustumCulled = false; I.receiveShadow = true; I.userData.solidPass = 'in his hands'; I.userData.ownSize = true; I.userData.castLocked = true; scene.add(I); }
+        const X = C.crates = { at: [0, 1].map(() => ({ p: new THREE.Vector3(), rows: [0, 0], caps: [0, 0], spot: '' })) }; for (const [k, n] of [['crate', 2], ['bottle', 16], ['milk', 16], ['cap', 16]]) { const q = farmMilkGeo(k)[0]; if (!q) { C.crates = null; return; } const I = X[k] = new THREE.InstancedMesh(q.geo, q.mat, n); if (k === 'bottle') { q.mat.transparent = true; q.mat = q.mat.clone(); q.mat.opacity = 0.42; q.mat.depthWrite = false; } I.name = 'farmMilk:' + k; I.frustumCulled = false; I.receiveShadow = true; I.userData.solidPass = 'in his hands'; I.userData.ownSize = true; I.userData.castLocked = true; scene.add(I); }
         farmMilkFresh();
       }
       const X = C.crates; if (!X) return; if (X.of !== C.of) { X.of = C.of; farmMilkFresh(); } if (!show && !he && X.used && !C.work) farmMilkFresh(); for (const k of ['crate', 'bottle', 'milk', 'cap']) farmInShow(X[k], show);
@@ -136,7 +136,7 @@ function farmMilkChores(add) {
       if (due('wash', D.wash)) add(39, 'milk:wash', 'Wash down the milk house', farmMilkWash); if (due('check', D.check)) add(38, 'milk:check', 'Check the milk tank and the robot', farmMilkCheck);
     }
 // A crate in his hands, a hand at either end of it; where the crate is his hands are
-function farmMilkHands(c, l, r) { const F = FARM_MILK.fill, f = farmInFlip('milkhouse'), U = FARM_U, s = Math.cos(keloGroup.rotation.y - Math.atan2(-f, 0)) >= 0 ? 1 : -1; l.set(c.p.x, c.p.y + F.grip * U, c.p.z + f * s * 0.2 * U); r.set(c.p.x, c.p.y + F.grip * U, c.p.z - f * s * 0.2 * U); return { l, r }; }
+function farmMilkHands(c, l, r) { const F = FARM_MILK.fill, f = farmInFlip('milkhouse'), U = FARM_U, s = Math.cos(keloGroup.rotation.y - Math.atan2(-f, 0)) >= 0 ? 1 : -1; const x = c.p.x + f * F.front * U; l.set(x, c.p.y + F.grip * U, c.p.z + f * s * 0.2 * U); r.set(x, c.p.y + F.grip * U, c.p.z - f * s * 0.2 * U); return { l, r }; }
 async function farmMilkMove(c, to, ms, lift = 0) { const a = c.p.clone(), l = new THREE.Vector3(), r = new THREE.Vector3(); return farmShedWork(ms, t => { const k = Math.min(1, t / ms), e = farmLifeSmooth(k); c.p.lerpVectors(a, to, e); c.p.y += Math.sin(Math.PI * k) * lift * FARM_U; farmMilkDraw(); return farmMilkHands(c, l, r); }); }
 // From here along the bench with it before him, his face to it all the way
 async function farmMilkCarry(c, z) {
@@ -155,7 +155,7 @@ async function farmMilkBottles(L) {
           if (!(await farmMilkMove(c, P(F.near, F.from[i], 0.012), 500)) || !(await farmMilkCarry(c, F.z)) || !(await farmMilkMove(c, P(F.near, F.z), 250))) return false;
           for (const row of [0, 1]) {
             if (row && !(await farmMilkMove(c, P(F.far, F.z), 900))) return false; const lev = S.fill.lever, rest = new THREE.Vector3();
-            const hand = k => { farmMilkHands(c, l, r); farmMilkV(lev[0], lev[1] - k * F.pull, lev[2], rest); C.lever = k; const f = farmInFlip('milkhouse'), left = Math.sin(keloGroup.rotation.y) * f < 0; (left ? r : l).copy(rest); return { l, r }; };
+            const hand = k => { farmMilkHands(c, l, r); farmMilkV(lev[0], lev[1] - k * F.pull, lev[2], rest); C.lever = k; const f = farmInFlip('milkhouse'), left = Math.sin(keloGroup.rotation.y) * f < 0; (left ? l : r).copy(rest); return { l, r }; };
             if (!(await farmShedWork(7600, t => { const k = t < 900 ? 0 : t < 1500 ? farmLifeSmooth((t - 900) / 600) : t < 6300 ? 1 : 1 - farmLifeSmooth(Math.min(1, (t - 6300) / 500)); c.rows[row] = Math.max(c.rows[row], Math.max(0, Math.min(1, (t - 1500) / 4700))); farmMilkDraw(); return hand(k); }))) return false;
             if (!(await farmShedWork(1500, t => { const k = Math.sin(Math.PI * Math.min(1, t / 1300)); if (t > 650 && !c.caps[row]) { c.caps[row] = 1; farmMilkDraw(); } return hand(Math.max(0, k)); }))) return false; C.lever = 0;
           }

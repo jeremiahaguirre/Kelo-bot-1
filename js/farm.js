@@ -396,6 +396,14 @@ function farmImplParked() {
       }
       return out;
     }
+// The same for him on foot (js/machinepark.js), but not one that hangs on a machine: the same list until a tool is taken, put back, bought or its model has come
+const farmToolsKept = { sig: '', site: null, list: null };
+function farmToolsStanding() {
+      const F = typeof state !== 'undefined' && state.farm, K = farmToolsKept, S = F && F.site; if (!S || !F.owned) { K.list = null; K.sig = ''; return null; }
+      let sig = (F.hitch && F.hitch.impl || '') + '|' + Boolean(F.headerOn) + '|' + S.id; for (const key in farmImplMeshes) if (F.owned[key]) sig += '|' + key + farmImplMeshes[key].children.length;
+      if (sig !== K.sig || S !== K.site) { K.sig = sig; K.site = S; K.list = farmImplParked().filter(q => !(F.hitch && F.hitch.impl === q.key) && !(q.key === 'header' && F.headerOn)); if (!K.list.length) K.list = null; }
+      return K.list;
+    }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its
 // parts move while it works
 const farmImplState = { coupling: null, working: null, strip: null, lastPos: null, yaw: 0, rode: null, trail: false, spraying: false, round: false };

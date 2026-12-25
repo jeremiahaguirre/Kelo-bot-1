@@ -77,9 +77,9 @@ async function begin(page, area) {
   if (/^(by|in)_|^(meadow|wild)$/.test(area)) return page.evaluate(async area => {
     const F = farmState(), X = farm2State(), U = FARM_U, wild = area === 'wild';
     if (!window.__farmBuilt) { window.__farmBuilt = true; X.herd = [];
-      if (wild) { Object.assign(F.land, { cleared: 0, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0, lie: undefined, deck: undefined, leafy: undefined, deckFrom: 0 }); F.fields = []; for (const k in F.buildings) F.buildings[k].stage = 'none'; farmTorn.set.clear(); farmTorn.from = 0; farmInit3D(); farmRefreshGround(); }
+      if (wild) { Object.assign(F.land, { cleared: 0, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0, lie: undefined, deck: undefined, leafy: undefined, deckFrom: 0 }); F.fields = []; for (const k in F.buildings) F.buildings[k].stage = 'none'; if (typeof farmTorn !== 'undefined') { farmTorn.set.clear(); farmTorn.from = 0; } farmInit3D(); farmRefreshGround(); }
       else { for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; X.hay.round = 12; X.hay.square = 60; for (let i = 0; i < 12; i++) X.herd.push(farm2NewAnimal(i % 2 ? 'beef' : 'dairy')); }
-      X.herdOut = area === 'meadow'; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); if (wild) farmBuildWild(); }
+      X.herdOut = area === 'meadow'; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); if (wild && typeof farmBuildWild === 'function') farmBuildWild(); }
     const [how, key] = area.split('_'), inside = how === 'in' && typeof farmInFlip === 'function', b = key ? farmBuildingRect(key) : null, f = key && typeof farmTurned === 'function' && farmTurned(key) ? -1 : 1, B = key && FARM_BUILDINGS[key], h = B && B.d / 2;
     const at = (x, z, y) => { const q = { x: b.x + f * x * U, z: b.z + f * z * U }; return [q.x, getAnalyticalGroundHeight(b.x, b.z) + y * U, q.z]; }, W = (xm, dm, y) => { const q = farmWorld(xm, dm); return [q.x, getAnalyticalGroundHeight(q.x, q.z) + y * U, q.z]; };
     const V = area === 'meadow' ? [W(56, 108, 3), W(56, 150, 0)] : wild ? [W(50, 20, 3), W(60, 80, 3)] : inside ? [at(B.w * 0.3, h * 0.7, 1.9), at(-B.w * 0.25, -h * 0.6, 1)] : [at(4, h + 13, 3), at(0, 0, 1.6)];

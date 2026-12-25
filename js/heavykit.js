@@ -669,12 +669,13 @@ function hvCab(P, o) {
       P.add(new THREE.PlaneGeometry(L, H), 'glass', cx + ft / 4, y0 + H / 2, z1);
       // the door on the -z side: its own node hinged at the back pillar (a glass door in a black frame,
       // a handle outside and in); o.door receives it so the model can open it
-      const door = hvGroup(x0 + 0.05, 0, z0 - 0.01), D = hvParts(), dl = L * 0.82;
-      D.add(new THREE.PlaneGeometry(dl, H - 0.06), 'glass', dl / 2, y0 + H / 2, 0);
-      D.add(hvTubeGeo([[0, y0 + 0.03, 0], [0, y1 - 0.03, 0], [dl, y1 - 0.03, 0], [dl + ft * 0.3, y0 + 0.05, 0], [0, y0 + 0.03, 0]], 0.018, false), 'black');
-      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', 0.18, y0 + H * 0.45, -0.035);
-      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', 0.18, y0 + H * 0.45, 0.035);
+      const fh = o.frontHinge, w = fh ? -1 : 1, door = hvGroup(fh ? fh[0] : x0 + 0.05, 0, z0 - 0.01), D = hvParts(), dl = fh ? fh[0] - fh[1] : L * 0.82, df = fh ? 0 : ft * 0.3;   // (frontHinge [hinge, free edge]: hinged at the front, a fixed pane behind it)
+      D.add(new THREE.PlaneGeometry(dl, H - 0.06), 'glass', w * dl / 2, y0 + H / 2, 0);
+      D.add(hvTubeGeo([[0, y0 + 0.03, 0], [0, y1 - 0.03, 0], [w * dl, y1 - 0.03, 0], [w * dl + df, y0 + 0.05, 0], [0, y0 + 0.03, 0]], 0.018, false), 'black');
+      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', fh ? 0.12 - dl : 0.18, y0 + H * 0.45, -0.035);
+      D.add(hvRBox(0.12, 0.035, 0.05, 0.01), 'chrome', fh ? 0.12 - dl : 0.18, y0 + H * 0.45, 0.035);
       D.build(door);
+      if (fh) P.add(new THREE.PlaneGeometry(fh[1] - x0, H - 0.06), 'glass', (fh[1] + x0) / 2, y0 + H / 2, z0);
       if (o.doorInto) o.doorInto.door = door;
       // wiper on the front glass
       P.add(new THREE.BoxGeometry(0.012, H * 0.55, 0.012), 'black', x1 + ft * 0.6 + 0.02, y0 + H * 0.3, cz + W * 0.12, 0.35, 0, -tilt);

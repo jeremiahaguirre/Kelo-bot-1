@@ -746,7 +746,7 @@ function vehicleRideStateFor(m) {
       let maxX = -Infinity;
       m.traverse(o => {
         if (o.userData && o.userData.wheelRadius) { rs.wheels.push(o); maxX = Math.max(maxX, o.position.x); }
-        if (o.userData && o.userData.steeringWheel) rs.steering.push({ o, base: o.rotation.z });
+        if (o.userData && o.userData.steeringWheel) rs.steering.push({ o });
       });
       // The front axle steers (wheels whose own axle is along z, from wheel() in gearmodels.js)
       if (rs.wheels.length >= 2) rs.front = rs.wheels.filter(w => w.position.x > maxX - 0.3 && w.userData.wheelAxis !== 'y' && !w.userData.noSteer);
@@ -783,7 +783,8 @@ function _vehEmitPuff(x, y, z, color, size, life, vx, vy, vz) {
       slot.baseScale = size;
       slot.mesh.position.set(x, y, z);
       slot.mesh.scale.setScalar(size * VEH_PUFF);
-      slot.mesh.material.color.setHex(color);
+      // (nothing lights a puff in the dark: by night it hung behind the truck like a lamp)
+      slot.mesh.material.color.setHex(color).multiplyScalar(1 - 0.88 * (typeof skyDarkness === 'function' ? skyDarkness() : 0));
       slot.mesh.material.opacity = 0.35;
       slot.mesh.visible = true;
     }
@@ -982,13 +983,12 @@ function vehHeadPoolPlace(pool, x, z, fx, fz) {
 // the grips through js/kelo-clips.js keloClipRideReach, before the frame hooks run vehicleRideFrame): posed
 // after it, his hands trailed the oars by a frame (about 4.5 cm, fix/std-blender-kelo)
 let boatOarLastNow = 0;
-function vehWheelTurn(s, turn) { s.o.rotation.z = s.base - turn; s.o.userData.turned = turn; }
 function boatOarsBeforePose() {
       const now = performance.now(), raw = boatOarLastNow ? (now - boatOarLastNow) / 1000 : 1 / 60;
       boatOarLastNow = now;
       const v = state.riding && (state.vehicles || []).find(x => x.id === state.riding), m = v && vehicleMeshes[v.id];
       const rs = m && vehicleRideStates.get(m), n = rs && rs.oarNext;
-      if (rs && rs.steerNext === v) rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
+      if (rs && rs.steerNext === v && raw > 0) cabControlsFrame(v, m, rs, Math.min(0.05, raw), true);   // (js/cabcontrols.js)
       if (!n || n.v !== v || raw <= 0 || raw > 0.5) return;
       boatOarFrame(v, n.u, rs, true, n.moving, n.speedAbs, Math.min(0.05, Math.max(1 / 120, raw)));
     }
@@ -1001,7 +1001,7 @@ if (vehicleKeloPoseBase) {
 }
 // How brightly a lamp on a vehicle glows, drawn or from its Blender file (the lens that is seen, whichever it is)
 function vehGlow(o, much) { if (!o) return; if (o.isMesh && o.material && o.material.emissive) o.material.emissiveIntensity = much; o.children.forEach(c => vehGlow(c, much)); }
-// The front wheels (and the wheel he holds, 5x) turn at a hand's pace: the steering speeds up and slows down
+// The front wheels (and the wheel he holds, js/cabcontrols.js) turn at a hand's pace: the steering speeds up and slows down
 // (VEH_STEER_ACC) up to VEH_STEER_RATE, and eases onto the angle it wants. The wanted angle jumps (a reverse leg flips
 // its sign; stopping drops it to 0) and an easing toward it started the wheel at full speed in one frame (his grip
 // on it went 0.8 -> 8.2 cm in a frame, fix/std-blender-kelo #11).
@@ -1019,6 +1019,8 @@ function vehSteerSlew(rs, want, dt) {
 // No springs between their frame and what they stand on: they do not squat or dive. (Nodding by 2.3 degrees as it drove off, the grader's tail, 8.7 u
 // behind its middle, came down 35 cm, to the ground, and went 66 cm into the edge of the house pad behind it, BUG-528)
 const VEH_UNSPRUNG = new Set(['grader', 'dozer', 'excavator', 'soilroller', 'tandemroller', 'paver']);
+// The Blender file a vehicle wears (on its mesh or on the model inside it), or nothing while it is still the drawn one
+function vehGlbOf(m) { if (m.userData.glbModel) return m.userData.glbModel; for (const c of m.children) if (c.userData.glbModel) return c.userData.glbModel; return ''; }
 function vehicleRideFrame(now) {
       const rawDt = vehicleRideLastNow ? (now - vehicleRideLastNow) / 1000 : 1 / 60;
       vehicleRideLastNow = now;
@@ -1053,8 +1055,13 @@ function vehicleRideFrame(now) {
         vehSteerSlew(rs, steerWant, dt);
         rs.front.forEach(w => { w.rotation.y = rs.steer; });
         // (the wheel he holds is turned before his pose, boatOarsBeforePose: turned here, after it, his hands trailed its grips a frame)
-        if (riding && rs.steering.length && typeof vehicleKeloPoseBase === 'function') rs.steerNext = v;
-        else rs.steering.forEach(s => vehWheelTurn(s, rs.steer * 5));
+        if (riding && typeof vehicleKeloPoseBase === 'function') { rs.steerNext = v; rs.ctlRest = false; }
+        else { rs.steerNext = null; if (rs.ctlRest === false) cabControlsFrame(v, m, rs, dt, false); }   // (left turned as he got out: back to the middle)
+        // Its lamps, from its Blender file: lit while he drives it in the dark (set when that changes, or when the file has just come)
+        if (typeof vglbLampsSet === 'function' && !m.userData.standRide) {
+          const lit = riding && isDark, file = vehGlbOf(m);
+          if (file && (rs.lampsLit !== lit || rs.lampsFile !== file)) { rs.lampsLit = lit; rs.lampsFile = file; vglbLampsSet(m, lit); }
+        }
         // Stand-up e-scooter steered T-bar, kickstand, headlight/taillight & deck LEDs
         if (m.userData.standRide) {
           if (m.userData.steerPivot) m.userData.steerPivot.rotation.y = rs.steer * 0.65;

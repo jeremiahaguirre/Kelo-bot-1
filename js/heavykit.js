@@ -134,8 +134,8 @@ function hvMat(key) {
         case 'chrome':    // hydraulic rods, stacks, trim
           m = S({ color: col || 0xe9edf1, roughness: 0.12, metalness: 1 });
           break;
-        case 'alu':       // brushed aluminium (fuel tanks, step plates)
-          m = S({ color: col || 0xc9ced4, roughness: 0.3, metalness: 0.9 });
+        case 'alu':       // brushed aluminium (fuel tanks, step plates): satin (brighter, the sun lay on a round tank as a white bar that glowed over the ground, on High)
+          m = S({ color: col || 0xc9ced4, roughness: 0.6, metalness: 0.9 }); m.userData.madeOf = 'aluminium';
           break;
         case 'rubber':    // tyres and hoses
           m = hvGrime(S({ color: col || 0x1b1c1f, roughness: 0.9, metalness: 0 }), { top: 1.0, dirt: 0.45, wear: 0, dirtColor: 0x73604a, mottle: 0.25 });

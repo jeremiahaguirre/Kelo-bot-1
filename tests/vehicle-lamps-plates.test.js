@@ -62,7 +62,7 @@ describe('what real vehicles have', () => {
     const nose = n === 'pickup' ? 2.7 : 2.2; for (let x = 1.45; x < nose; x += .0713) for (const s of [1, -1]) { let was = high(x, .003 * s); for (let z = .053; z < .8; z += .05) { const y = high(x, z * s); if (y < 0) break; assert.ok(y <= was + .004, `at x ${x.toFixed(2)}, z ${(z * s).toFixed(2)} it rises ${((y - was) * 100).toFixed(1)} cm`); was = y; } }
   });
   it('no maker\'s name or model number is written on a vehicle: KELO, or what the thing is', () => {
-    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|OVERSIZE LOAD|WING|56V|1033|33  OCEAN PARK|PACIFIC AUTO|KUBER ?)$/, bad = [];
+    const OK = /^(KELO.*|KD5|KG140|KT12|8T|80 T|WATER|RECOVERY|OVERSIZE LOAD|WING|56V|1033|33  OCEAN PARK|PACIFIC AUTO|KUBER ?)$/, bad = [];
     for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(ROOT, 'tools/blender', d)).filter(f => f.endsWith('.py'))) for (const m of fs.readFileSync(path.join(ROOT, 'tools/blender', d, f), 'utf8').matchAll(/\b(?:text|plate_on)\((?:[^'()\n]|\([^()\n]*\))*'([^']+)'/g)) if (!/^[a-z-]/.test(m[1]) && !OK.test(m[1])) bad.push(`${f}: ${m[1]}`);
     assert.deepEqual(bad, []);
   });
@@ -73,4 +73,10 @@ it('the Kuber says FREE or HIRED, never both: two parts in its file, and the rid
   const s = fs.readFileSync(path.join(__dirname, '../js/lalife.js'), 'utf8'), ride = s.slice(s.indexOf('async function laKuberRide('));
   const at = ['laKuberDoor(car, true)', 'sign(true)', "laKuberSeatClip('in')", "laKuberSeatClip('out')", 'sign(false)', 'laKuberGo(W, d, away)'].map(t => ride.indexOf(t));
   assert.ok(at.every((v, i) => v > 0 && (!i || v > at[i - 1])), at.join());
+});
+describe('the low-loader by day', () => {
+  it('its headlamp pods are black: their polished backs threw the sun back and looked like lamps left on', () => {
+    const near = open('vehicles/lowloader').filter(t => t.p.every(p => p[0] > 3.45 && p[0] < 3.72 && p[1] > 1.28 && p[1] < 1.56 && Math.abs(p[2]) > .68 && Math.abs(p[2]) < 1.16));
+    assert.ok(near.length > 40, 'pods found: ' + near.length); assert.deepEqual([...new Set(near.filter(t => /chrome|steel/.test(t.mat) || (/paint|metal/.test(t.mat) && Math.min(...t.c) > .5)).map(t => t.mat))], []);
+  });
 });

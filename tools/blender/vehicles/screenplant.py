@@ -75,13 +75,18 @@ exhaust(-5.45, 2.795, .82, .28, .05, 'exhaust_steel', guard=False); lathe([(0, 0
 lathe([(.055, 0), (.055, .03), (.045, .035), (.045, .12), (.02, .145), (0, .145)], 'lamp_amber', 'y', -5.4, 2.795, -.9, 10)
 # the control panel on the left house
 with wall(-5.1, 2.1, -.88, 'x'): box(-.17, .17, -.28, .28, -.01, .12, G, .012); box(-.12, .12, .02, .2, .119, .125, 'screen', 0); [box(-.12+i*.06, -.09+i*.06, -.07, -.04, .118, .13, ('bit_green', 'lever_yellow', 'bit_black', 'bit_black')[i], 0) for i in range(4)]; cyl((0, -.17, .118), (0, -.17, .15), .032, 'knob_red', seg=8)
+LX = 2.05       # the middle of the ladder on the left
 # --- A walkway each side of the screen, on brackets, with rails; lamps on masts
 for s in both():
-    grating(-2.2, 3.8, 1.62, 1.10, 1.60, S, 18); railing([(-2.17, 1.62, 1.10), (-2.17, 1.62, 1.575), (3.77, 1.62, 1.575), (3.77, 1.62, 1.10)], 1.0, Y, 2.0)
+    grating(-2.2, 3.8, 1.62, 1.10, 1.60, S, 18)
+    if s > 0: railing([(-2.17, 1.62, 1.10), (-2.17, 1.62, 1.575), (3.77, 1.62, 1.575), (3.77, 1.62, 1.10)], 1.0, Y, 2.0)
+    else: railing([(-2.17, 1.62, 1.10), (-2.17, 1.62, 1.575), (LX-.29, 1.62, 1.575)], 1.0, Y, 2.0); railing([(LX+.29, 1.62, 1.575), (3.77, 1.62, 1.575), (3.77, 1.62, 1.10)], 1.0, Y, 2.0)
     for x in (-2.1, .8, 3.7): prism([(.98, 1.05), (.98, 1.585), (1.58, 1.585)], x-.02, x+.02, Y, 'x', 0)
     cyl((3.6, 1.6, 1.50), (3.6, 3.30, 1.50), .022, D, seg=6)
     with wall(3.6, 3.26, 1.50, '-x'): lamp(.20, .12, .05)
     cyl((-1.95, 1.6, 1.52), (-1.95, 2.0, 1.52), .015, D, seg=5); box(-2.01, -1.89, 1.98, 2.12, 1.49, 1.57, 'lever_yellow', .01); cyl((-1.95, 2.05, 1.56), (-1.95, 2.05, 1.60), .035, 'knob_red', seg=8)
+access(LX, 1.62, 1.575, 4); console(3.50, 1.62, 1.20)
+empty('mark_stand', (3.14, 1.62, -1.20)); empty('mark_eye', (3.14, 3.24, -1.20))
 # --- The springs the screen box sits on, their posts; the chutes under it down to the belts
 for x, yb in ((-1.6, 1.52), (3.0, 2.68)):
     for s in both():

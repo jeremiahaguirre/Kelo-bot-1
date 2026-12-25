@@ -99,7 +99,7 @@ for s in both():
     box(XP-.025, XP+.025, Y0-.01, Y1+.02, Z1-.065, Z1-.005, B, .008); box(XP+.02, X1-.06, Y0+.04, Y1-.03, Z1-.040, Z1-.034, 'glass', 0)
     box(X0, X1, Y1-.05, Y1+.01, Z1-.06, Z1-.008, B, 0); box(XP, X1, Y0, Y0+.05, Z1-.06, Z1-.012, B, 0)
     rail([(X1-.02, 1.8025, Z1-.01), (X1-.02, 1.8025, .865), (X1-.02, 2.89, .865), (X1-.02, 2.89, Z1-.01)], .017, B, .05)
-    mirror([(X1-.02, 2.86, .86), (X1+.06, 2.86, 1.0), (X1+.06, 2.70, 1.06)], .15, .26)
+    mirror([(X1-.02, 2.86, .86), (X1+.09, 2.86, .89), (X1+.09, 2.70, .925)], .13, .26)
     with wall(X1+.17, Y1+.055, Z1-.13, 'x'): lamp(.15, .085, .05)
     with wall(X1+.17, Y1+.055, Z1-.36, 'x'): lamp(.15, .085, .05)
     with wall(X0-.11, Y1+.055, Z1-.13, '-x'): lamp(.15, .085, .05)
@@ -166,6 +166,6 @@ with on(bl):
         with wall(1.35, -.01, 1.455): text('KELO 1', .13)
 
 empty('seat', (SX, CUSH-.3/1.6, 0)); empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.5, Y0, 0))
-empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.62*K, 1.51*K+.01, -TZ)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
+empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.50*K, 1.51*K+.01, -TZ)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
 apart('seat and console', 'seat', 'console')
 finish('dozer')

@@ -248,7 +248,7 @@ function hvGraderModel() {
       root.add(front);
       // lift rams from the saddle down to the blade hangers, the side-shift ram
       [-0.42, 0.42].forEach(z => hvRam(root, front, front, [fx(1.55), 2.1, z], board, [-0.06, 0.42, z * 1.3], 0.07, 0.042, paint + '@0.3', 0.55));
-      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door });
+      return miniature(root, { seat: HV_SEAT(-0.75, 2.0, 0), blade: board, front, bladeLen: C.moldboard * HV_U, door: dg.door, doorOpen: 2.4 });   // (right back: he stands on its steps where it swings, his arms were in its glass)
     }
 
 // ============================================ Excavator =============================================
@@ -347,7 +347,7 @@ function hvExcavatorModel() {
       hvRam(root, house, house, [1.05, 0.28, 0.22], boom, [1.1, -0.16, 0], 0.085, 0.05, paint + '@0.3', 0.58);
       hvRam(root, boom, boom, [1.6, 0.48, 0], stick, [-0.34, 0.1, 0], 0.075, 0.045, paint + '@0.3', 0.6);
       hvRam(root, stick, stick, [0.05, 0.2, 0], bucket, [0.06, 0.12, 0], 0.065, 0.04, paint + '@0.3', 0.58);
-      return miniature(root, { seat: HV_SEAT(0.04, 0.73 + 0.55, -0.63), house, boom, stick, bucket, door: dx.door });
+      return miniature(root, { seat: HV_SEAT(0.04, 0.73 + 0.55, -0.63), house, boom, stick, bucket, door: dx.door, doorOpen: 2.7, boardX: 0.75 * HV_U });
     }
 
 // ============================================= Dump truck ===========================================

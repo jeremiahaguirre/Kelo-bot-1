@@ -220,7 +220,7 @@ function surfaceDress(mat, key) {
       if (!S || !mat || !mat.isMeshStandardMaterial || mat.userData.surfaceKey) return mat;
       mat.userData.surfaceKey = key; mat.userData.lookWear = true; // (no scuff texture on top: js/look.js)
       const rich = typeof graphics !== 'function' || graphics().normalDetail !== false;
-      if (!S.metal) mat.roughness = S.rough; else { mat.roughness = Math.min(mat.roughness, S.rough + 0.12); mat.metalness = Math.max(mat.metalness, S.metal * 0.8); }
+      if (!S.metal) mat.roughness = S.rough; else { if (!mat.userData.madeOf) mat.roughness = Math.min(mat.roughness, S.rough + 0.12); mat.metalness = Math.max(mat.metalness, S.metal * 0.8); }
       if (S.metal && typeof materialReflections === 'function' && !mat.envMap) { mat.envMap = materialReflections(); mat.envMapIntensity = 1; }
       const D = surfaceDrawn(S.drawn);
       mat.map = S.plain ? null : D.map; mat.bumpMap = null; mat.roughnessMap = null;

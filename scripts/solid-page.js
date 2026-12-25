@@ -163,7 +163,7 @@
     if (inside(T, mid)) return r + (d < r - 1e-6 ? d : r);
     return d < r - 1e-6 ? r - d : 0;
   }
-  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, shown: o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; } });
+  Object.assign(S, { build, triangles, treeOf, nearest, inside, gather, shapeOf, treeFor, depth, path, visit, into, segHitsTri, seatRoom: r => seatRoom(r), shown: o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; } });
   // --- who moved him: the last writers of state.botPos (their stack is only read when he touches something)
   let writer = null; Error.stackTraceLimit = 12;
   { let bp = state.botPos; Object.defineProperty(state, 'botPos', { configurable: true, enumerable: true, get: () => bp, set: v => { bp = v; writer = new Error(); } }); }
@@ -245,11 +245,79 @@
       if (!/^(seated|lying|boarding)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; if (through && through.at) h.own = through.at; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }
+    if (S.cab) S.cabFrame(ms);
     arms(ms);
     vehicles(ms);
     last.y = keloGroup.position.y;
     S.cost += S.real() - t0;
   };
+  // --- THE measure of getting in and out (Driving #52): S.cabStart(v) from the first step to the vehicle, S.cabEnd() once he is out and away.
+  // Every touch counts, whatever is going on: no kinds, no names left out, no height below which he "steps over". All of him: trunk, head, both arms,
+  // hands, thighs, shins down to the ankle, soles. Three things are allowed, each up to a depth (CAB_OK, metres into his capsule), more than that counts:
+  //   hand   palm and fingers on what he holds: a grip, a bar or a door handle within 12 cm of his palm
+  //   sole   what his sole stands on: contact from under it
+  //   seat   the cushion under him and the back behind him, by where the contact lies from his H-point, only trunk and thighs, never a control, glass or a door
+  const CAB_OK = { hand: 0.05, sole: 0.03, seat: 0.06 }, CAB_NOSEAT = /ctl|steer|lever|pedal|glass|door|window|column/i, cq = V(), ct = [V(), V(), V()], cb = V(), cAB = V(), cAC = V(), cAP = V();
+  function nearTri(p, a, b, c, out) {   // the point of a triangle nearest to p
+    cAB.subVectors(b, a); cAC.subVectors(c, a); cAP.subVectors(p, a); const d1 = cAB.dot(cAP), d2 = cAC.dot(cAP); if (d1 <= 0 && d2 <= 0) return out.copy(a);
+    cAP.subVectors(p, b); const d3_ = cAB.dot(cAP), d4 = cAC.dot(cAP); if (d3_ >= 0 && d4 <= d3_) return out.copy(b);
+    const vc = d1 * d4 - d3_ * d2; if (vc <= 0 && d1 >= 0 && d3_ <= 0) return out.copy(a).addScaledVector(cAB, d1 / (d1 - d3_));
+    cAP.subVectors(p, c); const d5 = cAB.dot(cAP), d6 = cAC.dot(cAP); if (d6 >= 0 && d5 <= d6) return out.copy(c);
+    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return out.copy(a).addScaledVector(cAC, d2 / (d2 - d6));
+    const va = d3_ * d6 - d5 * d4; if (va <= 0 && d4 - d3_ >= 0 && d5 - d6 >= 0) return out.copy(b).lerp(c, (d4 - d3_) / (d4 - d3_ + d5 - d6));
+    const den = 1 / (va + vb + vc); return out.copy(a).addScaledVector(cAB, vb * den).addScaledVector(cAC, vc * den);
+  }
+  S.cabBody = () => {   // [part, from, to, radius]
+    keloGroup.updateWorldMatrix(true, true); const w = o => o.getWorldPosition(V()), k = keloGroup.matrixWorld.elements, sc = Math.hypot(k[4], k[5], k[6]), hip = w(keloBody), e = keloBody.matrixWorld.elements, up = V().set(e[4], e[5], e[6]).normalize();
+    const top = hip.clone().addScaledVector(up, (KELO_SHOULDER.y - KELO_HIP_Y) * sc - 0.1), out = [['trunk', hip.clone().addScaledVector(up, 0.12), top, R_TRUNK]], he = keloHead.matrixWorld.elements, hu = V().set(he[4], he[5], he[6]).normalize(), h0 = w(keloHead); out.push(['head', h0.clone().addScaledVector(hu, 0.1), h0.clone().addScaledVector(hu, 0.2), 0.13]);
+    for (const [L, K, F, A, E, H, s] of [[keloLeftLeg, keloLeftKnee, keloLeftFoot, keloLeftArm, keloLeftElbow, keloLeftHand, 'l'], [keloRightLeg, keloRightKnee, keloRightFoot, keloRightArm, keloRightElbow, keloRightHand, 'r']]) {
+      const l = w(L), n = w(K), f = w(F), el = w(E), ha = w(H), d = KELO_IK.ankle - 0.035;
+      out.push(['thigh ' + s, l, n, R_THIGH], ['shin ' + s, n, f, R_SHIN], ['sole ' + s, F.localToWorld(V().set(0, -d, -0.05)), F.localToWorld(V().set(0, -d, 0.14)), 0.035], ['arm ' + s, w(A).lerp(el, 0.25), el, R_ARM], ['forearm ' + s, el, el.clone().lerp(ha, Math.max(0.1, 1 - R_ARM * 0.9 / el.distanceTo(ha))), R_ARM * 0.9]   /* (its round end stops at the wrist: beyond is his palm, measured as such) */, ['hand ' + s, ha, H.localToWorld(V().set(0, -KELO_PALM, 0)), 0.045]);
+    }
+    return out;
+  };
+  // One limb against one thing: { deep (units), at (world), ok (what allows it, or '') } of the deepest touch that counts
+  S.cabTouch = (it, n, a, b, r, R, holds) => {
+    const s = shapeOf(it), B = it.box; if (B.min.x > Math.max(a.x, b.x) + r || B.max.x < Math.min(a.x, b.x) - r || B.min.y > Math.max(a.y, b.y) + r || B.max.y < Math.min(a.y, b.y) - r || B.min.z > Math.max(a.z, b.z) + r || B.max.z < Math.min(a.z, b.z) - r) return null;
+    const T = treeFor(s), t = T.tri, M = it.i < 0 ? it.o.matrixWorld : it.m, p = into(s, a), q = into(s, b), g = r * s.k, part = n.split(' ')[0], nm = (it.o.name || '') + ' ' + ((it.o.parent && it.o.parent.name) || ''), noSeat = CAB_NOSEAT.test(nm), len = a.distanceTo(b), N = Math.max(2, Math.ceil(len / 0.05)); let best = null;
+    visit(T, Math.min(p[0], q[0]) - g, Math.min(p[1], q[1]) - g, Math.min(p[2], q[2]) - g, Math.max(p[0], q[0]) + g, Math.max(p[1], q[1]) + g, Math.max(p[2], q[2]) + g, o => {
+      for (let i = 0; i < 3; i++) { ct[i].set(t[o + i * 3], t[o + i * 3 + 1], t[o + i * 3 + 2]); if (s.inv) ct[i].applyMatrix4(M); }
+      let d = 1e9; const at = V(), on = V();
+      for (let i = 0; i <= N; i++) { cq.copy(a).lerp(b, i / N); nearTri(cq, ct[0], ct[1], ct[2], cb); const e = cq.distanceTo(cb); if (e < d) { d = e; at.copy(cb); on.copy(cq); } }
+      if (d >= r) return; if (d < 0.03 && segHitsTri(p, q, [t[o], t[o + 1], t[o + 2]], [t[o + 3], t[o + 4], t[o + 5]], [t[o + 6], t[o + 7], t[o + 8]]) >= 0) d = -0.02;
+      const deep = r - d; let ok = '';
+      if (part === 'hand' && holds.some(h => h.distanceTo(at) < 0.12 * U)) ok = 'hand';
+      else if (part === 'sole' && at.y < on.y - 0.4 * Math.abs(d)) ok = 'sole';
+      else if ((part === 'trunk' || part === 'thigh') && R && !noSeat) { const v = at.clone().sub(R.h), x = v.dot(R.x) / U, y = v.dot(R.y) / U, z = v.dot(R.z) / U; if (Math.abs(z) < 0.3 && ((y < 0 && y > -0.2 && x < 0.4 && x > -0.4) || (part === 'trunk' && x < -0.03 && x > -0.35 && y > -0.2 && y < 0.7))) ok = 'seat'; }
+      if (deep <= S.tol || (ok && deep <= CAB_OK[ok] * U + S.tol) || (best && deep <= best.deep)) return;
+      best = { deep, at, ok };
+    });
+    return best;
+  };
+  S.cabStart = v => { S.cab = { v, id: v.id, t: 0, any: { in: 0, seat: 0, out: 0 }, past: { in: [0, 0], seat: [0, 0], out: [0, 0] }, T: new Map(), out: false, sat: false, door: { ms: 0, free: 0, was: null } }; };
+  S.cabHolds = m => {   // where a palm may be on something: the marks of grips and handles, along the bars
+    const C = typeof keloCabOf === 'function' ? keloCabOf(m) : null, H = [], w = o => o.getWorldPosition(V()); if (!C) return H;
+    for (const o of [C.hand.l, C.hand.r, C.grab]) if (o) H.push(w(o)); for (const b of [C.bar, C.bar2]) if (b) for (let i = 0; i <= 12; i++) H.push(w(b[0]).lerp(w(b[1]), i / 12)); if (typeof boardHandles === 'function') H.push(...boardHandles(m)); return H;
+  };
+  // (every shape of the vehicle itself, none passed over by its name: only what is not a solid at all, a glow or a shape with nothing drawn)
+  function cabOwn(m) { const out = []; m.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.opacity < 0.05) return; if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, _m); out.push({ o, i, m: new THREE.Matrix4().multiplyMatrices(o.matrixWorld, _m), geo: o.geometry }); } else out.push({ o, i: -1, geo: o.geometry }); }); return out; }
+  S.cabFrame = ms => {
+    const K = S.cab, m = vehicleMeshes[K.id]; if (!m) return; if (S.frames % 6 === 0 || !K.own) K.own = cabOwn(m);
+    const climb = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === K.id ? vehClimb : null, ph = climb ? climb.dir : state.riding === K.id ? 'seat' : K.sat ? 'out' : 'in'; if (state.riding === K.id) K.sat = true; if (ph === 'seat' && K.any.out) K.any.again = 1;
+    const near = Math.hypot(keloGroup.position.x - m.position.x, keloGroup.position.z - m.position.z) < 10;   // (something else he brushes is counted once he is by the vehicle)
+    const R = seatRoom(m), H = S.cabHolds(m), body = S.cabBody(), here = new Set(); let any = false, deepest = 0; K.t += ms;
+    for (const it of [...K.own, ...items.filter(q => !under2(q.o, m))]) {
+      if (!S.shown(it.o) || under2(it.o, keloGroup) || (typeof carriedObject !== 'undefined' && carriedObject && under2(it.o, carriedObject))) continue; const own = under2(it.o, m);
+      for (const [n, a, b, r] of body) { if (!own && (!near || /sole|shin/.test(n))) continue;   // (the ground's plants round his feet)
+        const h = S.cabTouch(it, n, a, b, r, R, own ? H : []); if (!h) continue; any = true; deepest = Math.max(deepest, h.deep);
+        const key = ph + ' ' + n + ' ' + (own ? '' : 'OTHER ') + (it.o.name || (it.o.parent && it.o.parent.name) || it.name || it.geo.type); let e = K.T.get(key); if (!e) K.T.set(key, e = { ms: 0, run: 0, long: 0, deep: 0, at: null, u: 0 }); if (here.has(key)) { if (h.deep <= e.deep) continue; } else { here.add(key); e.ms += ms; e.run = e.lastF >= S.frames - 1 ? e.run + ms : ms; e.lastF = S.frames; e.long = Math.max(e.long, e.run); }
+        if (h.deep > e.deep) { e.deep = h.deep; e.ok = h.ok; const c = keloCabOf(m), l = (c ? c.wrap : m).worldToLocal(h.at.clone()); e.at = [l.x / U, l.y / U, l.z / U].map(x => +x.toFixed(2)); e.u = +(typeof keloCab !== 'undefined' && ph === 'out' && keloCab.out ? keloCab.out.u || 0 : c && c.climbU || 0).toFixed(2); } }
+    }
+    if (any) K.any[ph] += ms; [0.035, 0.09].forEach((d, i) => { if (deepest > d * U) K.past[ph][i] += ms; });   // (past: ms with any touch deeper than 3.5 cm, than 9 cm)
+    // a door that moves with no palm on it
+    const D = m.userData.door; if (D) { const y = D.rotation.y; if (K.door.was !== null && Math.abs(y - K.door.was) > 1e-4) { K.door.ms += ms; const hs = typeof boardHandles === 'function' ? boardHandles(m) : [], palms = body.filter(q => q[0].startsWith('hand')).map(q => q[2]); const off = Math.min(9, ...hs.flatMap(h => palms.map(p => p.distanceTo(h) / U))); if (off >= 0.05) { K.door.free += ms; (K.door.when = K.door.when || []).push(ph + ' ' + Math.abs(y).toFixed(2) + ' rad, palm ' + Math.round(off * 100) + ' cm'); } } K.door.was = y; }
+  };
+  S.cabEnd = () => { const K = S.cab; S.cab = null; return { any: K.any, past: K.past, t: K.t, door: K.door.ms ? [K.door.ms, K.door.free] : null, free: (K.door.when || []).filter((_, i) => i % 9 === 0).slice(0, 5), list: [...K.T].map(([k, e]) => [k, +(e.deep / U * 100).toFixed(1), Math.round(e.ms), Math.round(e.long), e.at, e.u, e.ok || '']).sort((a, b) => b[1] * b[2] - a[1] * a[2]).slice(0, 14) }; };
   // His forearms and hands while he walks (at work they are meant to be on things): each frame with one of them over 3 cm deep in a thing once
   S.arms = { walking: 0, ms: 0, things: new Map() };
   const A1 = V(), A2 = V();

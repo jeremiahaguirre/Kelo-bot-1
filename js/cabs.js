@@ -184,7 +184,7 @@ function cabBuild(m, v) {
         }
         if (!wh) {
           const old = typeof keloSteeringWheelOf === 'function' ? keloSteeringWheelOf(m) : null;
-          if (old) { old.userData.steeringWheel = false; old.visible = false; }
+          if (old) { old.userData.steeringWheel = false; old.visible = false; cab.hidWheel = old; }
           wh = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.026, 10, 40), cabMat('black'));
           wh.rotation.y = Math.PI / 2; wh.rotation.x = 0.5;
           wh.position.set(0.55, 0.72, 0);
@@ -382,6 +382,12 @@ function cabScreenExtra(m, v, kind) {
     }
 
 // --- Every frame -----------------------------------------------------------------------------------
+function cabWheelBack(m, cab, glb) {
+      const o = cab.hidWheel, rs = typeof vehicleRideStates !== 'undefined' && vehicleRideStates.get(m);
+      o.visible = glb; o.userData.steeringWheel = glb;
+      if (rs && !rs.steering.some(s => s.o === o)) rs.steering.push({ o });
+      delete m.userData.keloCab;   // (his hands were hung on the other one)
+    }
 const _cabW = new THREE.Vector3(), _cabHandL = new THREE.Vector3(), _cabHandR = new THREE.Vector3();
 let cabLastNow = 0;
 function cabFrame(now) {
@@ -400,9 +406,11 @@ function cabFrame(now) {
         // (a Blender cab has its own wheel, levers, pedals and dash: the code-made ones, and js/cabdetail.js's,
         // would sit inside it as duplicates)
         const glb = cabGlbInterior(m);
-        if (glb !== Boolean(cab.glb)) {
+        if (glb !== Boolean(cab.glb) && !(cab.hidWheel && riding && typeof keloCabBoarding === 'function' && keloCabBoarding())) {
           cab.glb = glb;
           if (cab.madeWheel) cab.madeWheel.userData.steeringWheel = !glb;
+          // (the wheel hidden for the made one is the one the file's hangs on: hidden still, he held nothing in both older tractors)
+          if (cab.hidWheel) cabWheelBack(m, cab, glb);
           if (typeof keloWheelCache !== 'undefined') keloWheelCache.delete(m);
         }
         cab.root.visible = near && !glb;

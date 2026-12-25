@@ -1,0 +1,3 @@
+// tris.cjs file.glb : triangles per mesh, the biggest first
+const fs = require('fs'), b = fs.readFileSync(process.argv[2]), n = b.readUInt32LE(12), j = JSON.parse(b.slice(20, 20 + n)); const out = {}; let t = 0;
+for (const nd of j.nodes) if (nd.mesh !== undefined) for (const p of j.meshes[nd.mesh].primitives) { const c = (p.indices !== undefined ? j.accessors[p.indices].count : j.accessors[p.attributes.POSITION].count) / 3, k = nd.name + ' ' + (j.materials[p.material] || {}).name; out[k] = (out[k] || 0) + c; t += c; } console.log(process.argv[2].split('/').pop(), t); console.log(Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, +process.argv[3] || 14).map(e => e.join(': ')).join('\n'));

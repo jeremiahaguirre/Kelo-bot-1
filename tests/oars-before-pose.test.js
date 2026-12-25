@@ -45,14 +45,15 @@ describe('oars before his pose', () => {
     const r = run(`(() => {
       const v = { id: 'rc', name: 'A row-crop tractor' }, m = { userData: {}, position: { x: 0, z: 0 }, rotation: { y: 0 }, traverse() {} };
       state.vehicles = [v]; state.riding = 'rc'; vehicleMeshes.rc = m;
-      const rs = vehicleRideStateFor(m), wheel = { rotation: { z: 0 } };
-      rs.steering = [{ o: wheel, base: 0.1 }]; rs.steer = 0.2; rs.steerNext = v;
-      let seen = null;
-      vehicleKeloPoseBase = () => { seen = wheel.rotation.z; };
+      const rs = vehicleRideStateFor(m); rs.steer = 0.2; rs.steerNext = v;
+      let turned = 0, seen = null;
+      cabControlsFrame = (w, mm, r, dt, riding) => { if (w === v && mm === m && r === rs && dt > 0 && riding) turned++; };
+      vehicleKeloPoseBase = () => { seen = turned; };
+      boatOarLastNow = performance.now() - 16;
       finishKeloPose(0);
       return seen;
     })()`);
-    assert.ok(Math.abs(r - (0.1 - 0.2 * 5)) < 1e-9, String(r));
+    assert.equal(r, 1);
   });
 });
 
@@ -65,7 +66,7 @@ describe('his hands on a turned steering wheel', () => {
       keloClip.cur = { A: { name: 'drive' }, phase: 'loop' }; keloClip.optsNow = { wheel: wh };
       const out = [];
       for (let k = -30; k <= 30; k++) {
-        vehWheelTurn({ o: wh, base: 0 }, k / 10);
+        wh.rotation.z = -k / 10; wh.userData.turned = k / 10;   // (as js/cabcontrols.js cabWheelTurn leaves it)
         const q = keloClipRideReach();
         out.push({ turn: k / 10, l: Math.atan2(q.l.y, q.l.x), r: Math.atan2(q.r.y, q.r.x), rl: Math.hypot(q.l.x, q.l.y), rr: Math.hypot(q.r.x, q.r.y) });
       }

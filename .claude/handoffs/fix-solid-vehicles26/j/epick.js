@@ -1,0 +1,1 @@
+(async () => { const v = await REG('A pickup truck'); if (!(await driveVehicle(v, { x: 118, z: -62 }, 'Out with it'))) return 'no drive out'; await free(); return [v.name, await returnVehicleHome(v), v.x, v.z]; })()

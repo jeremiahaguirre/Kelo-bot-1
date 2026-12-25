@@ -19,7 +19,7 @@ const HEADS = {
   'pickup.glb': { hp: [0.404, 1.04, -0.5], head: [0.022, 0.735, 0], seat: 0.148 },
   'roller.glb': { hp: [-0.056, 2.35, 0], head: [0.022, 0.735, 0] },
   'tandemroller.glb': { hp: [0.565, 2.77, 0], head: [0.022, 0.735, 0] },
-  'tractor.glb': { hp: [-1.936, 3.248, 0], head: [0.022, 0.735, 0] },
+  'tractor.glb': { hp: [-1.136, 3.248, 0], head: [0.022, 0.735, 0] },
   'tractor4wd.glb': { hp: [-0.608, 4.24, 0], head: [0.022, 0.735, 0] },
   'ultralight.glb': { hp: [-0.16, 0.939, 0], head: [0.022, 0.735, 0] },
 };

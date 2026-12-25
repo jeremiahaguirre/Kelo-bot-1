@@ -436,6 +436,24 @@ def ladder(x, y0, y1, z, w=.4, m='paint_yellow', out=.0, n=None):
     k = n or max(2, round((y1-y0)/.29))
     for i in range(k): y = y0 + (i+.5)*(y1-y0)/k; cyl((x-w/2, y, z), (x+w/2, y, z), .016, 'steel', seg=6)
 
+def access(x, floor, edge, n, w=.46, m='paint_yellow'):
+    """The way up to a service platform on the left (z < 0), as the tracked plants have it: a ladder that leans in to the platform's edge, its two
+    stringers going on up as handrails past the floor (est., after ISO 2867: treads at most 0.40 m apart, handrails 1 m over the floor). With his marks."""
+    foot, lean, top = .24, .24, floor + 1.0; z = lambda y: -(edge + .015 + lean*(floor-y)/floor)
+    for s in (-1, 1): rail([(x+s*w/2, foot, z(foot)), (x+s*w/2, top, z(top)), (x+s*(w/2+.055), top, -edge)], .021, m, .04, 8)
+    for i in range(n):
+        y = floor*(i+1)/(n+1); box(x-w/2, x+w/2, y-.025, y, z(y)-.03, z(y)+.03, 'steel', .004); empty('mark_step_%d' % (i+1), (x, y, z(y)))
+    empty('mark_grab_1', (x+w/2, floor+.55, z(floor+.55)))
+
+def console(x, floor, z):
+    """A control stand at the end of a platform, on a post, facing -x: a sloping desk with a screen, keys, the red stop and two levers he holds."""
+    y = floor + .92; cyl((x+.08, floor, -z), (x+.08, y-.10, -z), .035, 'frame_dark', seg=8); box(x+.0, x+.16, floor, floor+.012, -z-.09, -z+.09, 'frame_dark', 0)
+    prism([(x-.05, y-.11), (x-.05, y-.03), (x+.16, y+.09), (x+.16, y-.11)], -z-.27, -z+.27, 'frame_dark', b=.01)
+    with at(x+.055, y+.032, -z, rz=math.degrees(math.atan2(.12, .21))): box(-.05, .07, .0, .006, -.10, .10, 'screen', 0); [cyl((-.085, 0, k*.05), (-.085, .012, k*.05), .014, 'bit_green' if k < 0 else 'bit_black', seg=8) for k in (-1, 0, 1)]
+    cyl((x+.11, y+.055, -z+.235), (x+.11, y+.10, -z+.235), .026, 'knob_red', seg=10)
+    for s, n in ((-1, 'L'), (1, 'R')):
+        cyl((x-.02, y-.02, -z+s*.19), (x-.03, y+.10, -z+s*.19), .009, 'steel', seg=6); cyl((x-.03, y+.08, -z+s*.19), (x-.035, y+.18, -z+s*.19), .018, 'bit_black', seg=8); empty('mark_grip_' + n, (x-.033, y+.13, -z+s*.19))
+
 def pack(path):
     """Smaller on the way to the player: the normals as signed bytes (glTF's KHR_mesh_quantization; js/vehiclesurfaces.js makes them floats again on
     loading), corners that are the same after that written once. Nothing is rounded but the normals (under half a degree)."""

@@ -40,11 +40,12 @@ it('the low-loader: once its file is on, the file\'s own wheel, seat and marks c
 });
 
 // The doors hinged behind him: what his palm takes is there in the file, on the door, outside and inside, all along the rail
-const BACK = ['excavator', 'roller'];
+const BACK = ['excavator', 'roller', 'tractor'];
 for (const name of BACK) it(`the ${name}'s own file: the door has the pull outside and the rail inside where his palm goes`, async () => {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), b = fs.readFileSync(path.join(__dirname, `../assets/models/vehicles/${name}.glb`));
   const g = await new Promise((ok, no) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', ok, no)), K = new Function(doors + ' return KELO_DOORS;')()[name], T3 = require('../node_modules/three');
   g.scene.updateMatrixWorld(true); const D = g.scene.getObjectByName('door'), T = new T3.Triangle(), q = new T3.Vector3(), at = { out: K.out, in: K.in }; for (let i = 0; i < 5; i++) at['rail' + i] = [K.rail[0] + (K.rail[1] - K.rail[0]) * i / 4, K.in[1], K.in[2]];
+  if (K.perch) { const st = g.scene.getObjectByName('mark_step_1').getWorldPosition(new T3.Vector3()); assert.ok(Math.abs(st.y - K.step) < 0.01, 'the step he works it from: ' + st.y); }
   const far = {}; D.traverse(o => { if (!o.isMesh) return; const a = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : a.count, v = i => new T3.Vector3().fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(o.matrixWorld);
     for (let i = 0; i < n; i += 3) { T.set(v(i), v(i + 1), v(i + 2)); for (const k in at) { const p = new T3.Vector3(...at[k]); T.closestPointToPoint(p, q); far[k] = Math.min(far[k] ?? 9, q.distanceTo(p)); } } });
   for (const k in at) assert.ok(far[k] < 0.03, `${name} ${k}: the nearest part of the door is ${(far[k] * 100).toFixed(1)} cm from his palm`);

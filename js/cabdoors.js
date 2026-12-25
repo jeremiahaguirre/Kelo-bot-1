@@ -5,7 +5,7 @@
 //        draws the door shut after him as he sits down;
 //   out: he pushes it open by the pull, gets out, goes round its edge and walks it shut by the handle.
 // It is a part of the climb (js/kelo-cab.js): the climb's clip stands still while he is at the door on his feet.
-// Metres in the model's frame. out, in: where his palm goes on the shut door; open: how far it opens (rad); len: from its hinge to its edge;
+// Metres in the model's frame. out, in: where his palm goes on the shut door; open: how far it opens (rad); perch: worked from a step, step: how high that is (keloDoorPerch); len: from its hinge to its edge;
 // way: where he stands with the door that far open [rad, x, z]; via: round its edge; s: which hand (r: the driver's left); rail: from where to where his hand slides along
 // the pull inside; first: how far he opens it before he moves out; back: hinged at the back (he turns to it from the hips, keloDoorTwist, shuts the last of it from the seat, and getting out pushes it the last of its way, KELO_DOOR.shove); rate: rad/s from the ground; at: in the doorway, where the climb itself starts and ends.
 const KELO_DOORS = {
@@ -18,6 +18,8 @@ const KELO_DOORS = {
   // stands by the seat till it is shut and sits down then; getting out he opens it from there. slow: the least of the climb's pace while the door comes after him; stop: where in the
   // climb he stands, in and out; last: how far open it may still be as he sits down; low: its lower edge; room: how near his shoulder his hand may be; rate: from the ground
   roller: { hinge: [-0.575, -0.712], len: 1.08, back: true, low: 0.97, slow: 0.5, stop: [0.7, 0.3], last: 0.001, room: 0.3, rate: 2.2, out: [0.43, 1.2, -0.762], in: [0.05, 1.76, -0.625], rail: [-0.42, 0.33], open: 1.3, first: 0, take: 0.3, leave: 0.92, turn: [0.8, 0.5], way: [[0, 0.735, -1.13], [0.5, 0.71, -1.42], [0.9, 0.36, -1.68], [1.3, 0.03, -1.85]], via: [0.15, -1.60], at: [0.12, -1.50] },
+  // the tractor's handle is out of his reach from the ground: from its first step, his feet there, his hips by the door's free edge as it comes past
+  tractor: { hinge: [-0.42, -0.722], len: 0.5, back: true, low: 1.51, slow: 0.5, stop: [0.63, 0.42], last: 0.001, room: 0.3, rate: 2.2, twist: 1.1, perch: [0.24, 0.74], step: 0.775, out: [0.02, 1.74, -0.784], in: [-0.2, 2.42, -0.682], rail: [-0.34, 0], open: 1.45, first: 0, take: 0.45, leave: 0.7, turn: [0.9, 0.6], way: [[0, 0.10, -1.12], [0.6, 0.15, -1.20], [0.9, 0.11, -1.24], [1.2, 0.03, -1.22], [1.45, -0.05, -1.11]] },
   // the high cabs: their doors come down over the top step, the handle on that part
   lowloader: { hinge: [1.95, -1.22], len: 1.34, s: 'r', out: [0.75, 1.33, -1.255], in: [1.18, 2.34, -1.07], rail: [0.98, 1.38], open: 0.96, way: [[0, 0.49, -1.55], [0.35, 0.67, -2.00], [0.75, 1.02, -2.43], [0.96, 1.21, -2.56]], via: [0.74, -2.33], at: [1.04, -1.80] },
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
@@ -98,7 +100,7 @@ function keloDoorFeet(S, dt) {
 function keloDoorFeetFrom(w) { return { L: w.L.clone(), R: w.R.clone(), last: 'L', go: null }; }
 const keloDoorShownFeet = () => ({ L: new THREE.Vector3().setFromMatrixPosition(keloLeftFoot.matrixWorld), R: new THREE.Vector3().setFromMatrixPosition(keloRightFoot.matrixWorld) });
 function keloDoorStart(v, m, dir) {
-      const K = keloDoorOf(m), C = keloCabOf(m); if (!K) return null; const P = keloClip.last && dir === 'in' ? keloClip.last : keloGroup.position;
+      const K = keloDoorOf(m), C = keloCabOf(m); if (!K) return null; if (K.perch) return { v, m, K, C, D: m.userData.door, dir, s: dir === 'in' ? 'l' : 'r', up: true, in: K.in.slice(), yaw: 0, vx: 0, vz: 0, step: 0, part: 'climb', on: null, t: 0 }; const P = keloClip.last && dir === 'in' ? keloClip.last : keloGroup.position;
       const S = { v, m, K, C, D: m.userData.door, dir, s: K.back ? (dir === 'in' ? 'l' : 'r') : K.s || C.door, up: C.steps.length > 0, x: P.x, z: P.z, y: P.y, in: K.rail ? K.in.slice() : K.in, yaw: keloClip.lastRot && dir === 'in' ? keloClip.lastRot.y : keloGroup.rotation.y, vx: 0, vz: 0, dy: 0, step: 0, part: dir === 'in' ? 'walk' : 'climb', on: null, t: 0 };
       if (dir === 'in') { S.dy = S.y - getIslandGroundHeight(S.x, S.z); if (Math.abs(S.dy) > 0.15) S.dy = 0;
         keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); if (Math.hypot(_kdS.x - S.x, _kdS.z - S.z) > 1.5 * 1.6) return null; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); }
@@ -131,13 +133,28 @@ function keloDoorTwist(S, dt) {
       let want = 0; const G = keloGroup.rotation;
       if (S.K.back && S.part === 'climb' && S.on && S.on !== KELO_DOOR_TUCK && !(S.sat > 0)) {
         keloDoorPoint(S.m, S.K, S.on, keloDoorAt(S), _kdA).sub(keloGroup.position); const w = S.s === 'l' ? -1 : 1, b = Math.atan2(Math.sin(Math.atan2(_kdA.x, _kdA.z) - G.y), Math.cos(Math.atan2(_kdA.x, _kdA.z) - G.y)) * w;
-        want = w * Math.max(0, Math.min(KELO_DOOR_TWIST[S.dir], (b < -2 ? b + 2 * Math.PI : b) - KELO_DOOR_TWIST.side));
+        want = w * Math.max(0, Math.min((S.dir === 'in' && S.K.twist) || KELO_DOOR_TWIST[S.dir], (b < -2 ? b + 2 * Math.PI : b) - KELO_DOOR_TWIST.side));
       }
       const T = S.twist || 0, d = want - T, k = (S.twistV = Math.min(KELO_DOOR_TWIST.rate, (S.twistV || 0) + 12 * dt, Math.sqrt(24 * Math.abs(d)) + 0.05)); S.twist = T + Math.sign(d) * Math.min(Math.abs(d), k * dt); if (!d) S.twistV = 0;
       G.y += S.twist;
     }
 // Getting out: from the seat his arm may have it no further. After 0.15 s without a move he goes on (he sat there 1.6 s for the last degree, his shins in the seat)
 function keloDoorStuck(S, a, dt) { S.stuck = keloDoorHeld(S) && a - (S.was || 0) < 1e-4 ? (S.stuck || 0) + dt : 0; S.was = a; return S.stuck >= 0.15; }
+// A door whose handle he does not reach from the ground: he works it from one of its steps (perch: where in the climb, in and out), his feet on the step, his other hand on the
+// grab bar. way is then where his hips are, beside the door's free edge as it comes past him. True while he is at it; P and he himself go back to the climb's own place at the end
+function keloDoorPerch(S, dt) {
+      const K = S.K, P = keloGroup.position, goal = S.dir === 'in' ? K.open : 0; if (S.part !== 'perch') { S.part = 'perch'; S.step = 0; S.on = null; S.off = 0; S.s = 'l'; S.yaw = keloGroup.rotation.y; S.x = P.x; S.z = P.z; S.home = { x: P.x, z: P.z }; }
+      const go = (x, z, v) => { const dx = x - S.x, dz = z - S.z, d = Math.hypot(dx, dz), k = Math.min(1, v * dt / Math.max(1e-6, d)); S.x += dx * k; S.z += dz * k; return d * (1 - k); }, at = a => { const w = keloDoorWayAt(K, a); return keloDoorStand(S.m, w[0], w[1], _kdS); };
+      if (S.step === 0) { const w = at(keloDoorAt(S)), left = go(w.x, w.z, 1.6); if (left < 0.4) keloDoorHand(S, K.out, dt); if (left < 0.02 && keloDoorHeld(S)) S.step = 1; }
+      else if (S.step === 1) { keloDoorHand(S, K.out, dt); keloDoorTurn(S, K.out, goal, dt); const w = at(keloDoorAt(S) + (S.off ? 0 : 0.1 * Math.sign(goal - keloDoorAt(S)))); go(w.x, w.z, 1.6); if (Math.abs(keloDoorAt(S) - goal) < 1e-3) { S.step = 2; S.on = null; } }
+      else if (go(S.home.x, S.home.z, 1.6) < 0.02) { S.perched = true; S.part = 'climb'; if (S.dir === 'out') S.part = 'down'; }
+      P.x = S.x; P.z = S.z; return S.part === 'perch';
+    }
+// Meanwhile his other hand holds on to the grab bar
+function keloDoorPerchBar(S, o) {
+      const H = S.bar || (S.bar = { from: keloGroup.worldToLocal(keloDoorPalm(o, new THREE.Vector3())), arc: {}, p: new THREE.Vector3(), t: 0 }); H.t += (typeof keloAnim !== 'undefined' && keloAnim.dt) || 1 / 60;
+      const to = keloCabGrabPoint(S.C, o, _kdH), k = Math.min(1, H.t / KELO_DOOR.reachS); keloCabBarHeld(o); return k >= 1 ? H.p.copy(to) : keloCabHandWay(H.from, to, k, H.p, H.arc);
+    }
 // Shut from outside: he lets go of the handle and turns to where he is going, as fast as he turns on his feet. True while he is at it
 function keloDoorLet(S, to, dt) {
       S.on = null; S.let += dt; S.vx = S.vz = 0; const t = Math.atan2(Math.sin(to - S.yaw), Math.cos(to - S.yaw)); S.yaw += Math.sign(t) * Math.min(Math.abs(t), 4.5 * dt);
@@ -167,6 +184,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
         else if ((S.idle = (S.idle || 0) + dt) > 3) { keloDoor = null; return; }   // (no climb came)
         P.set(S.x, S.y, S.z); keloGroup.rotation.y = S.yaw; return;
       }
+      if (K.perch && !S.perched && (S.part === 'perch' || S.part === 'climb')) { if (!inn) { if ((S.idle = (S.idle || 0) + dt) > 3) keloDoor = null; return; } if (S.part === 'perch' || (C.climbU || 0) >= K.perch[0]) { cur.sp = 0; keloDoorPerch(S, dt); } return; }
       if (S.part === 'climb') {
         if (!S.up) keloGroup.rotation.y = keloCab.last.seatYaw; keloDoorTwist(S, dt); S.u = C.climbU || 0; keloDoorFollow(S, 0, dt); const shut = keloDoorAt(S) < 1e-4;
         if (inn && !shut && cur.t > cur.clip.d - 0.12) { cur.t = Math.min(cur.t, cur.clip.d - (S.up ? 0.02 : 0.06)); if (!S.up || cur.t > cur.clip.d - 0.03) { cur.sp = 0; S.sat = (S.sat || 0) + dt; } }   // (seated, till it is shut)
@@ -182,7 +200,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
     };
   const doorBaseReach = keloClipRideReach;
   keloClipRideReach = function () {
-      const G = doorBaseReach(), S = keloDoor; if (!S || S.dir !== 'in' || !S.on) return G;
+      const G = doorBaseReach(), S = keloDoor; if (S && S.dir === 'in' && S.part === 'perch') { const R = { l: null, r: keloDoorPerchBar(S, 'r') }; if (S.on) R.l = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R; } if (!S || S.dir !== 'in' || !S.on) return G;
       const p = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())), R = { l: G && G.l || null, r: G && G.r || null };
       if (S.part === 'walk') R[S.s === 'l' ? 'r' : 'l'] = null;   // (the climb's own reach for the bar had it 52 cm off in a frame, he at the grain truck's door)
       if (S.part === 'done') { if (!R[S.s]) return G; p.lerp(R[S.s], smoothstep(Math.min(1, S.let / 0.35))); }
@@ -196,9 +214,10 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
   const doorBaseRoot = keloClipRoot;
   keloClipRoot = function (dt) {
       const cur = keloClip.cur, L = keloCab.last, out = cur && cur.A.name === 'drive' && cur.phase === 'out' && !state.riding && L ? cur : null, P = keloGroup.position; let S = keloDoor;
-      if (out && (!S || S.dir !== 'out' || S.cur !== out)) { const v = state.vehicles.find(q => q.id === L.id), m = v && vehicleMeshes[v.id]; S = m && keloDoorOf(m) ? keloDoorStart(v, m, 'out') : null; if (S) { S.cur = out; keloDoor = S; keloDoorStand(m, S.K.way[0][1], S.K.way[0][2], _kdS); if (vehClimb && Math.hypot(vehClimb.to.x - _kdS.x, vehClimb.to.z - _kdS.z) > 0.8 * 1.6) S = keloDoor = null; } }
+      if (out && (!S || S.dir !== 'out' || S.cur !== out)) { const v = state.vehicles.find(q => q.id === L.id), m = v && vehicleMeshes[v.id]; S = m && keloDoorOf(m) ? keloDoorStart(v, m, 'out') : null; if (S) { S.cur = out; keloDoor = S; if (!S.K.perch) keloDoorStand(m, S.K.way[0][1], S.K.way[0][2], _kdS); if (!S.K.perch && vehClimb && Math.hypot(vehClimb.to.x - _kdS.x, vehClimb.to.z - _kdS.z) > 0.8 * 1.6) S = keloDoor = null; } }
       if (!out || !S || S.dir !== 'out') { if (S && S.dir === 'out') keloDoor = null; return doorBaseRoot(dt); }
-      const K = S.K, y = P.y, pre = P.clone(); keloDoorStand(S.m, K.at[0], K.at[1], P); P.y = y; doorBaseRoot(dt); const to = keloGroup.rotation.y;
+      const K = S.K, y = P.y, pre = P.clone(); if (K.at) { keloDoorStand(S.m, K.at[0], K.at[1], P); P.y = y; } doorBaseRoot(dt); const to = keloGroup.rotation.y;
+      if (S.part === 'down') return; if (K.perch && (S.part === 'perch' || (keloCab.out && keloCab.out.u >= K.perch[1]))) { out.sp = 0; keloDoorPerch(S, dt); if (keloMotion && keloMotion.root && keloMotion.root.prev) keloMotion.root.prev.copy(P); return; }
       if (S.part === 'climb') {
         const u = keloCab.out ? keloCab.out.u : 0; keloDoorTwist(S, dt); S.u = u; keloDoorFollow(S, K.open, dt); const a = keloDoorAt(S);
         if (!S.up) keloGroup.rotation.y = L.seatYaw; if (((u < 0.05 ? (K.back ? (S.shove === undefined || a < K.open - 0.25) : !keloDoorStuck(S, a, dt)) && a < (K.first !== undefined ? K.first : S.up ? 0.06 : 0.12) : a < S.least + (S.up ? -0.01 : 0.02) && a < K.open - (S.up ? 0.08 : 0.01)) || (S.up && !K.back && u > 0.4 && u < 0.5 && a < K.open - 0.08) || (K.stop && u >= K.stop[1] && u < K.stop[1] + 0.06 && S.shove === undefined)) && (S.wait = (S.wait || 0) + dt) < (S.up ? 1.6 : 0.9)) out.sp = 0;   // (it opens before he goes out by it; never stands there for good)
@@ -219,7 +238,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
     };
   const doorBaseGrab = keloCabGrabOut;
   keloCabGrabOut = function () {
-      const G = doorBaseGrab(), S = keloDoor; if (!S || S.dir !== 'out') return G; const R = { l: G && G.l || null, r: G && G.r || null };
+      const G = doorBaseGrab(), S = keloDoor; if (!S || S.dir !== 'out' || S.part === 'down') return G; if (S.part === 'perch') { const R = { l: null, r: keloDoorPerchBar(S, 'r') }; if (S.on) R.sure = 'l', R.l = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R; } const R = { l: G && G.l || null, r: G && G.r || null };
       const o = S.s === 'l' ? 'r' : 'l', u = keloCab.out ? keloCab.out.u : 0; if (S.part === 'climb' && !S.up && S.C.hand[o] && u < 0.6) { const H = S.other || (S.other = { arc: {}, p: new THREE.Vector3() }); if (u < 0.3) R[o] = S.C.hand[o].getWorldPosition(H.p); else { if (!H.palm) H.palm = keloGroup.worldToLocal(keloDoorPalm(o, new THREE.Vector3())); R[o] = keloCabArc(H.palm, keloCabPalmRaw(o, _kdS), (u - 0.3) / 0.3, H.p, H.arc); } }
       if (S.part === 'done') { const H = S.drop || (S.drop = { from: keloGroup.worldToLocal(keloDoorPoint(S.m, S.K, S.K.out, 0, new THREE.Vector3())), arc: {}, p: new THREE.Vector3() }); R[o] = null; R[S.s] = keloCabArc(H.from, keloCabPalmRaw(S.s, _kdS), Math.min(1, S.let / KELO_DOOR.letS), H.p, H.arc); R.sure = S.s; }   // (from the handle to where his arm hangs)
       if (S.part === 'walk') R.l = R.r = null; if (S.on && S.K.back && S.part === 'climb') keloCabBarHeld(S.s); if (S.on && S.part !== 'done') R.sure = S.s, R[S.s] = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R;
@@ -227,7 +246,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
   // He gets in from where he stands to take the handle
   const doorBaseSpot = boardingSpot;
   boardingSpot = function (v) {
-      const p = doorBaseSpot(v), m = p && v && vehicleMeshes[v.id], K = m && keloDoorOf(m); if (!K) return p;
+      const p = doorBaseSpot(v), m = p && v && vehicleMeshes[v.id], K = m && keloDoorOf(m); if (!K || K.perch) return p;
       const q = keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); return Math.hypot(q.x - p.x, q.z - p.z) < 1.5 * 1.6 && !(typeof boardingSpotInside === 'function' && boardingSpotInside(q)) ? { x: q.x, z: q.z } : p;
     };
 }

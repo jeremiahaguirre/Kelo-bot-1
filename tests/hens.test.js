@@ -37,4 +37,15 @@ describe('the hens', () => {
   it('in the morning they come down and out', () => { assert.equal(r.up, 0); assert.ok(r.out >= 35, String(r.out)); });
   it('the beak comes to the ground as she pecks, her feet stand on it', () => { assert.ok(!r.nan); assert.ok(r.beak >= 0 && r.beak < 0.03, String(r.beak)); assert.ok(Math.abs(r.foot) < 0.006, String(r.foot)); });
   it('the file: three bodies of one skin, 7,200, 1,900 and 630 triangles at most, the rooster in the same corners', () => { const T = file.meshes.map(m => file.accessors[m.primitives[0].indices].count / 3); assert.deepEqual(T.map((t, i) => t <= [7200, 1900, 630][i]), [true, true, true], T.join()); for (const m of file.meshes) assert.ok('_CALF' in m.primitives[0].attributes); });
+  it('every part of her has its skin outward (seen from inside she was lit from below, her back black), and she is round: 20 cm wide, her belly 11 cm off the ground at most, her head under 42 cm', () => {
+    const bin = buf.subarray(20 + n + 8), get = i => { const a = file.accessors[i], v = file.bufferViews[a.bufferView], T = { 5126: Float32Array, 5125: Uint32Array, 5123: Uint16Array, 5122: Int16Array, 5121: Uint8Array }[a.componentType], c = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type], o = (v.byteOffset || 0) + (a.byteOffset || 0), st = v.byteStride || T.BYTES_PER_ELEMENT * c, D = new DataView(bin.buffer, bin.byteOffset), rd = { 5126: 'getFloat32', 5125: 'getUint32', 5123: 'getUint16', 5122: 'getInt16', 5121: 'getUint8' }[a.componentType];
+      return Array.from({ length: a.count }, (_, k) => Array.from({ length: c }, (_, j) => D[rd](o + k * st + j * T.BYTES_PER_ELEMENT, true))); };
+    for (const m of file.meshes) {
+      const p = m.primitives[0], P = get(p.attributes.POSITION), I = get(p.indices).map(q => q[0]), up = P.map((_, i) => i), root = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+      for (let i = 0; i < I.length; i += 3) { up[root(I[i + 1])] = root(I[i]); up[root(I[i + 2])] = root(I[i]); }
+      const parts = new Map(); for (let i = 0; i < I.length; i += 3) { const r = root(I[i]), q = parts.get(r) || parts.set(r, []).get(r); q.push(i); }
+      const big = [...parts.values()].map(q => { const V = [...new Set(q.flatMap(i => [I[i], I[i + 1], I[i + 2]]))].map(i => P[i]), o = [0, 1, 2].map(k => V.reduce((s, v) => s + v[k], 0) / V.length), sz = [0, 1, 2].map(k => [Math.min(...V.map(v => v[k])), Math.max(...V.map(v => v[k]))]); let vol = 0;
+        for (const i of q) { const [a, b, c] = [0, 1, 2].map(j => P[I[i + j]].map((x, k) => x - o[k])); vol += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]); } return { vol: vol / 6, sz }; }).sort((a, b) => Math.abs(b.vol) - Math.abs(a.vol));
+      for (const b of big.slice(0, 3)) assert.ok(b.vol > 0, `${m.name}: ${b.vol}`); const [x, y, z] = big[0].sz.map(q => q.map(v => v / 16384)); assert.ok(z[1] - z[0] > 0.2 && y[0] < 0.11 && y[0] > 0.08 && y[1] < 0.42, JSON.stringify([x, y, z]));
+    } });
 });

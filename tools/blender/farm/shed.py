@@ -118,6 +118,7 @@ for k, d in enumerate(DOORS):
         for a, b, y0, y1 in holes: box(p, glass, (b - a, y1 - y0, .008), ((a + b) / 2, Y(y), z + .01)); [box(p, trim, (b - a + .06, .03, .062), ((a + b) / 2, Y(v), z)) for v in (y0, y1)]; [box(p, trim, (.03, y1 - y0, .062), (v, Y(y), z)) for v in (a, b)]
         if i != 2: [box(p, white, (5.8, .025, .012), (d, Y(y + v), z + .03)) for v in (-.3, -.1, .1, .3)]
         for v in (-2.9, -1.45, 0, 1.45, 2.9): box(p, zinc, (.07, .98, .012), (d + v, Y(y), z - .031)); 
+        if i < 4: box(p, white, (5.94, .05, .012), (d, Y(i + 1.0), z - .02))   # (the lip over the joint: daylight stood in it)
         if i < 4: [box(p, zinc, (.06, .12, .02), (d + v, Y(i + .985), z - .042)) for v in (-2.9, -1.45, 0, 1.45, 2.9)]
         for s in (-1, 1): lathe(p, zinc, [(0, -.01), (.024, -.01), (.024, .01), (0, .01)], (d + s * (DW + .02), Y(y - .44), 7.76), 10, 'x'); pipe(p, zinc, [(d + s * (DW - .1), Y(y - .44), 7.76), (d + s * (DW + .02), Y(y - .44), 7.76)], .006, 5)
         if i == 0: box(p, black, (5.96, .03, .045), (d, Y(-.0), z)); box(p, steel, (.22, .035, .03), (d, Y(.35), z + .045)); [box(p, steel, (.03, .035, .045), (d + s * .1, Y(.35), z + .03)) for s in (-1, 1)]
@@ -145,7 +146,7 @@ for s in (-1, 1):
 for x in (-7.5, 0, 7.5):
     lathe('roof__z_vent', zinc, [(.17, -.05), (.17, .3), (.24, .36), (.3, .5), (.27, .62), (.12, .74), (0, .77)], (x, Y(RY + .02), 0), 14); [beam('roof__z_vent', trim, (x + math.cos(a) * .27, Y(RY + .4), math.sin(a) * .27), (x + math.cos(a + .3) * .27, Y(RY + .63), math.sin(a + .3) * .27), .012, .05) for a in [i / 12 * math.tau for i in range(12)]]
 # --- the slab: sawn joints; the ramps before the doors; lines, wheel marks and oil as thin films on it
-fl = M('stone', 'floor', 0xc4c1b8, 0, .85); saw = M('paint', 'saw', 0x77746d, 0, .95)
+fl = M('stone', 'floor', 0xc3b7a2, 0, .85); saw = M('paint', 'saw', 0x77746d, 0, .95)
 for i in range(6):
     for k in range(4): box('fit__floor', fl, (4.93, .08, 3.98), (-12.35 + i * 4.94, Y(-.04), -5.97 + k * 3.98))
 for i in range(5): box('fit__floor', saw, (.008, .004, 15.9), (-9.88 + i * 4.94, Y(-.0012), 0))
@@ -159,7 +160,9 @@ for side in 'bewf':
     holes = hole(side) if side != 'f' else [(d - DW, d + DW, -.12, DH) for d in DOORS] + [(MAN[0], MAN[1], -.12, MAN[2])]
     for a, b, y0, y1 in rects(-W if side in 'bf' else -D, W if side in 'bf' else D, -.12, H, holes):
         m, y, l, h = (a + b) / 2, Y((y0 + y1) / 2), b - a, y1 - y0; box(q, dark, (l, h, .006) if side in 'bf' else (.006, h, l), {'b': (m, y, -D + .012), 'f': (m, y, D - .012), 'e': (W - .012, y, m), 'w': (-W + .012, y, m)}[side])
-for k, d in enumerate(DOORS): box('door__%s0' % 'we'[k], dark, (2 * DW + .1, .985, .006), (d, Y(.5), D - .2)); [box('door__%s%d' % ('we'[k], i), dark, (2 * DW + .1, 1.03, .006), (d, Y(i + .5), D - .2)) for i in range(1, 5)]
+# (the gables, or the sun came in over the wall and lay across the workshop; the doors' own ones 35 cm wider, or it came in beside them)
+for s in (-1, 1): q_ = [(s * (W - .012 - e), Y(yy), z) for e in (0, .006) for yy, z in ((H - .02, -D), (H - .02, D), (RY, 0))]; add(q, dark, q_, [f[::k] for f in ([0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]) for k in (1, -1)], [[(0, 0)] * len(f) for f in ([0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]) for k in (1, -1)])
+for k, d in enumerate(DOORS): box('door__%s0' % 'we'[k], dark, (2 * DW + .7, .985, .006), (d, Y(.5), D - .2)); [box('door__%s%d' % ('we'[k], i), dark, (2 * DW + .7, 1.03, .006), (d, Y(i + .5), D - .2)) for i in range(1, 5)]
 box(q, dark, (30.3, .006, .3), (0, Y(RY - .03), 0)); [box(q, dark, (30.0, .12, .006), (0, Y(H - .0), s * (D - .012))) for s in (-1, 1)]
 R.setstate(keep_); outside()
 save('shed')

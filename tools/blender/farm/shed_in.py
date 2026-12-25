@@ -101,17 +101,49 @@ for i in range(5):
 n = 'fit__ladder'; [box(n, og, (3.6, .08, .03), (-1.4, Y(v), -7.8)) for v in (1.5, 1.9)]; [pipe(n, zn, [(-3.0 + i * .3, Y(1.5), -7.8), (-3.0 + i * .3, Y(1.9), -7.8)], .015, 6) for i in range(12)]; [pipe(n, bk, [(x, Y(1.4), -7.9), (x, Y(1.4), -7.74), (x, Y(1.47), -7.73)], .009, 6) for x in (-2.6, -.2)]
 n = 'fit__bags'; pallet(n, -1.0, -7.2); [box(n, (sack, kr)[k % 2], (.56, .13, .44), (-1.29 + (k % 2) * .58, Y(.19 + (k // 4) * .128), -7.44 + ((k // 2) % 2) * .47), (0, .03 * (k % 3 - 1), 0)) for k in range(14)]
 pallet(n, 1.0, -7.2, 0); pallet(n, 1.0, -7.2, .124); pallet(n, 1.02, -7.18, .248, .04)
-# --- marks on the floor: a yellow line round the bays, wheel marks, oil, thin as paint
-fm = M('own', 'line', 0xf0c93a, 0, .8); tm = M('own', 'marks', 0x2d2b28, 0, .9, alpha=.2); oil = M('own', 'oil', 0x15130f, 0, .35, alpha=.3); n = 'stock__marks'
-def film(m_, pts, y=.0012): add(n, m_, [(x, Y(y), z) for x, z in pts], [list(range(len(pts)))], [[(x, z) for x, z in pts]])
-for x in (-10.75, -4.25, 4.25, 10.75): film(fm, [(x - .04, 7.6), (x + .04, 7.6), (x + .04, -5.6), (x - .04, -5.6)])
-for d, L in ((-7.5, -4.9), (7.5, -3.6)):
-    for s in (-1, 1):
-        for i in range(int((7.8 - L) / .16)):
-            z = 7.8 - i * .16; x = d + s * .95 + .05 * math.sin(i * .11 + s); 
-            for e in (-1, 1): a, b = x + e * .02, x + e * .24; film(tm, [(a, z), (a, z - .055), (b, z + .035), (b, z + .09)] if e > 0 else [(a, z - .055), (a, z), (b, z + .09), (b, z + .035)], .0014)
-for k, (x, z, r) in enumerate(((-7.4, -1.6, .34), (-7.1, 1.2, .2), (-8.0, 2.9, .15), (7.6, 1.4, .3), (7.2, -1.3, .22), (-10.1, -6.6, .28), (-11.3, -6.5, .16), (9.2, -5.6, .2), (6.1, -5.9, .14))):
-    for q_ in (1, .72, .45): film(oil, [(x + math.cos(-a) * r * q_ * (1 + .16 * math.sin(a * 3 + k) + .1 * math.sin(a * 5 + k * 2)), z + math.sin(-a) * r * q_ * (1 + .2 * math.sin(a * 2 + k))) for a in [i / 22 * math.tau for i in range(22)]], .0016 + .0003 / q_)
+# (the marks on the floor are one picture: shed_floor.py)
+# --- THE REPAIR BAY between the two doors: a hay wagon's running gear, its rear axle up on stands, one wheel off and lying beside it, the hub open; the jack, a creeper, a lamp on a
+# tripod with its cable, an air hose from the column with the impact wrench, a pan, a bucket, blocks, an open box of parts
+gr = P('gear', 0x8a4030, .75); gc = P('rim', 0xcdbf98, .6); n = 'fit__bay'; gx, zf, zr, tr, wr = -2.25, 1.55, -1.45, .86, .36
+def wheel(c, ax, on=True):
+    bigtyre(n, c, wr, .2, ax); m_ = rotm((0, 0, -math.pi / 2)) if ax == 'x' else Matrix.Identity(3)
+    lathe(n, gc, [(.2, -.085), (.205, -.09), (.19, -.05), (.17, -.01), (.06, .0), (.06, .006), (.17, -.004), (.195, .05), (.205, .09), (.2, .085)], c, 20, mtx=m_)
+    [lathe(n, zn, [(0, -.014), (.011, -.014), (.011, .016), (0, .016)], Vector(c) + m_ @ Vector((math.cos(a) * .1, 0, math.sin(a) * .1)), 6, mtx=m_) for a in [i / 5 * math.tau for i in range(5)]] if on else None
+up_ = .07   # (the rear axle is jacked up that far)
+for z, u in ((zf, 0), (zr, up_)):
+    box(n, gr, (1.46, .09, .09), (gx, Y(wr + u), z)); box(n, gr, (1.0, .1, .1), (gx, Y(wr + .2 + u), z)); [box(n, gr, (.08, .16, .1), (gx + s * .42, Y(wr + .1 + u), z)) for s in (-1, 1)]; [box(n, gr, (.04, .26, .09), (gx + s * .5, Y(wr + .36 + u), z)) for s in (-1, 1)]
+    for s in (-1, 1): lathe(n, iron, [(.0, -.06), (.05, -.06), (.055, .0), (.075, .01), (.075, .022), (.04, .03), (.04, .07), (0, .075)] if s > 0 else [(0, -.075), (.04, -.07), (.04, -.03), (.075, -.022), (.075, -.01), (.055, 0), (.05, .06), (0, .06)], (gx + s * (tr - .06), Y(wr + u), z), 14, 'x')
+beam(n, gr, (gx, Y(wr + .06), zf), (gx, Y(wr + up_ + .06), zr), .09, .09); [beam(n, gr, (gx, Y(wr + .05), zf - 1.1), (gx + s * .55, Y(wr + up_ + .04), zr + .03), .05, .05) for s in (-1, 1)]
+pipe(n, gr, [(gx, Y(wr), zf + .05), (gx, Y(wr - .02), zf + .5), (gx, Y(.16), zf + 1.75)], .035, 8, .1); torus(n, iron, (gx, Y(.15), zf + 1.82), .06, .016, 'y', 14, 6); box(n, pl, (.3, .1, .14), (gx, Y(.05), zf + 1.6)); [beam(n, gr, (gx + s * .5, Y(wr), zf + .02), (gx, Y(wr - .02), zf + .55), .04, .04) for s in (-1, 1)]
+[wheel((gx + s * tr, Y(wr), zf), 'x') for s in (-1, 1)]; wheel((gx + tr, Y(wr + up_), zr), 'x'); wheel((gx - 1.12, Y(.11), zr + .95), 'y', False)
+[lathe(n, zn, [(0, -.02), (.008, -.02), (.008, .02), (0, .02)], (gx - tr + .02, Y(wr + up_ + math.cos(a) * .058), zr + math.sin(a) * .058), 6, 'x') for a in [i / 5 * math.tau for i in range(5)]]
+for s in (-1, 1):   # the stands
+    c = (gx + s * .55, zr); [beam(n, ye, (c[0] + sx * .12, Y(0), c[1] + sz * .12), (c[0] + sx * .025, Y(.27), c[1] + sz * .025), .03, .008) for sx in (-1, 1) for sz in (-1, 1)]; [box(n, ye, (.2, .02, .012), (c[0], Y(.1), c[1] + sz * .085)) for sz in (-1, 1)]; pipe(n, st, [(c[0], Y(.22), c[1]), (c[0], Y(.372), c[1])], .018, 8); box(n, st, (.09, .014, .06), (c[0], Y(.378), c[1]))
+# the floor jack, its handle up; the creeper; pan, bucket, blocks, box, rag, the nuts in a tin
+j = (gx + .02, -2.25); [box(n, rd, (.012, .12, .56), (j[0] + s * .11, Y(.11), j[1])) for s in (-1, 1)]; [lathe(n, iron, [(0, -.02), (.05, -.02), (.05, .02), (0, .02)], (j[0] + s * .14, Y(.05), j[1] + e), 12, 'x') for s in (-1, 1) for e in (-.24, .24)]; beam(n, rd, (j[0], Y(.12), j[1] - .1), (j[0], Y(.2), j[1] + .24), .1, .04); lathe(n, iron, [(0, 0), (.05, 0), (.05, .02), (0, .02)], (j[0], Y(.22), j[1] + .25), 12); pipe(n, st, [(j[0], Y(.14), j[1] - .22), (j[0], Y(1.0), j[1] - .75)], .014, 8); pipe(n, pbk, [(j[0], Y(.87), j[1] - .67), (j[0], Y(1.02), j[1] - .762)], .018, 8)
+q = rotm((0, .25, 0)); c = Vector((-.62, 0, -.35)); b = lambda m_, s_, p_: box(n, m_, s_, c + q @ Vector((p_[0], Y(p_[1]), p_[2])), mtx=q); b(pbk, (.44, .03, .95), (0, .085, 0)); b(rd, (.3, .05, .2), (0, .12, -.36)); [b(st, (.03, .025, .98), (s * .22, .075, 0)) for s in (-1, 1)]
+[lathe(n, pbk, [(0, -.012), (.028, -.012), (.028, .012), (0, .012)], c + q @ Vector((sx * .2, Y(.034), sz * .4)), 10, 'x') for sx in (-1, 1) for sz in (-1, 0, 1)]; [lathe(n, st, [(0, .0), (.012, 0), (.012, .035), (0, .035)], c + q @ Vector((sx * .2, Y(.035), sz * .4)), 6) for sx in (-1, 1) for sz in (-1, 0, 1)]
+lathe(n, pbk, [(0, .004), (.2, .004), (.23, .09), (.222, .09), (.195, .012), (0, .012)], (gx - tr + .02, Y(0), zr - .02), 18); lathe(n, zn, [(0, .004), (.11, .004), (.145, .27), (.152, .275), (.14, .27), (.108, .012), (0, .012)], (-3.75, Y(0), -.95), 18); torus(n, zn, (-3.75, Y(.27), -.95), .146, .004, 'x', 14, 4, 0, math.pi)
+for k in range(3): box(n, pl, (.4, .09, .14), (-3.72, Y(.045 + k * .09), .75), (0, (.1, -.25, .4)[k], 0))
+box(n, kr, (.36, .2, .3), (-.72, Y(.1), 1.25), (0, .3, 0)); lathe(n, iron, [(.03, 0), (.055, 0), (.055, .03), (.03, .03)], (-.72, Y(.2), 1.22), 14); tin(n, bl, -3.45, 0, -1.95, .05, .07); box(n, rag, (.26, .012, .2), (-3.4, Y(.006), -1.55), (0, .7, 0)); box(n, st, (.3, .012, .03), (-3.15, Y(.006), -.95), (0, .5, 0))
+# the lamp on its tripod, its cable to the column; the air drop on the column, the hose over the floor to the wrench
+t = (-3.6, -2.55); [pipe(n, bk, [(t[0], Y(.55), t[1]), (t[0] + math.cos(a) * .36, Y(0), t[1] + math.sin(a) * .36)], .011, 6) for a in (.5, 2.6, 4.7)]; pipe(n, bk, [(t[0], Y(.4), t[1]), (t[0], Y(1.35), t[1])], .013, 8); q = rotm((0, .85, 0)) @ rotm((.45, 0, 0)); c = Vector((t[0], Y(1.4), t[1])); box(n, ye, (.3, .2, .07), c, mtx=q); box(n, lens, (.26, .16, .01), c + q @ Vector((0, 0, .037)), mtx=q); torus(n, bk, c + q @ Vector((0, .1, 0)), .05, .008, 'z', 10, 5, 0, math.pi)
+box(n, gy, (.1, .16, .06), (0, Y(1.25), -7.36)); pipe(n, zn, [(0, Y(1.33), -7.35), (0, Y(4.9), -7.35), (0, Y(4.96), -5.0)], .009, 6, .05); pipe(n, og, [c + q @ Vector((0, -.05, -.04)), (t[0] - .05, Y(.6), t[1] - .1), (t[0] - .1, Y(.02), t[1] - .4), (-2.9, Y(.012), -4.0), (-3.2, Y(.012), -5.0), (-1.9, Y(.012), -5.9), (-.35, Y(.012), -6.2), (-.02, Y(.03), -7.1), (0, Y(1.17), -7.33)], .007, 6, .3)
+pipe(n, zn, [(.16, Y(4.9), -7.4), (.16, Y(1.2), -7.4)], .013, 8); box(n, bl, (.05, .12, .05), (.16, Y(1.35), -7.4)); lathe(n, br, [(0, -.06), (.014, -.06), (.014, 0), (0, 0)], (.16, Y(1.2), -7.4), 8)
+pipe(n, pr, [(.16, Y(1.15), -7.4), (.17, Y(.4), -7.36), (.2, Y(.014), -7.0), (.1, Y(.014), -5.4), (-1.2, Y(.014), -4.6), (-1.0, Y(.014), -3.4), (-2.6, Y(.014), -3.2), (-3.5, Y(.014), -2.1), (-3.35, Y(.03), -1.28)], .009, 6, .4)
+box(n, st, (.06, .07, .16), (-3.33, Y(.035), -1.17), (0, .15, 0)); box(n, pbk, (.045, .05, .13), (-3.4, Y(.03), -1.24), (0, 1.3, 0)); lathe(n, st, [(0, 0), (.018, 0), (.018, .07), (0, .07)], (-3.32, Y(.04), -1.09), 8, 'z')
+# --- what stands about along the walls: buckets, a shop vac, boots, a scrap drum, a tarp on a pallet, cans, a clock and a calendar; chaff blown together in the corners
+n = 'fit__about'
+for k in range(4): lathe(n, (pw, pye, pw, bl)[k], [(0, 0), (.125, 0), (.15, .3), (.156, .3), (.156, .32), (.146, .32)], (11.75, Y(k * .06), 7.5), 16)
+lathe(n, zn, [(0, .004), (.13, .004), (.17, .28), (.178, .285), (.165, .28), (.127, .012), (0, .012)], (12.2, Y(0), 7.55), 16)
+lathe(n, pbk, [(0, .08), (.2, .08), (.21, .42), (.2, .44), (0, .44)], (4.0, Y(0), 7.4), 18); lathe(n, pr, [(.205, .44), (.2, .52), (.12, .62), (0, .63)], (4.0, Y(0), 7.4), 18); [lathe(n, pbk, [(0, -.015), (.035, -.015), (.035, .015), (0, .015)], (4.0 + sx * .16, Y(.035), 7.4 + sz * .16), 10, 'x') for sx in (-1, 1) for sz in (-1, 1)]; pipe(n, pbk, [(4.0, Y(.36), 7.2), (4.0, Y(.34), 7.05), (3.6, Y(.1), 6.98), (3.45, Y(.03), 7.35), (3.5, Y(.03), 7.65), (3.62, Y(.5), 7.72)], .022, 8, .12)
+for s in (0, 1): box(n, pgn, (.1, .1, .28), (1.35 + s * .13, Y(.05), 7.6), (0, .1 * s, 0)); lathe(n, pgn, [(.055, .08), (.06, .34), (.052, .34), (.05, .1)], (1.35 + s * .13, Y(0), 7.67), 12)
+drum(n, rd, -11.6, 7.45, 0, .7); [pipe(n, (iron, st, zn)[k % 3], [(-11.6 + math.cos(k * 1.3) * .1, Y(.3), 7.45 + math.sin(k * 1.3) * .1), (-11.6 + math.cos(k * 1.3) * .24, Y(1.0 + .1 * (k % 3)), 7.45 + math.sin(k * 1.3) * .2)], .012 + .004 * (k % 2), 6) for k in range(6)]
+pallet(n, 13.6, 7.25); box(n, bl, (.95, .22, .75), (13.6, Y(.232), 7.25), (0, .04, 0)); box(n, bl, (.8, .1, .6), (13.62, Y(.39), 7.24), (0, -.06, 0)); pipe(n, pye, [(13.15, Y(.45), 7.0), (13.6, Y(.455), 7.3), (14.0, Y(.45), 7.1)], .006, 5, .2)
+for k, m_ in enumerate((pr, pr, pye)): jug(n, m_, -12.5 - k * .42, 0, 7.55, 1.9)
+lathe(n, wh, [(0, 0), (.15, 0), (.15, .03), (.16, .035), (.16, 0)], (.55, Y(2.25), 7.84), 22, mtx=rotm((-math.pi / 2, 0, 0))); [box(n, bk, (.008, l, .002), (.55 + math.sin(a) * l / 2, Y(2.25) + math.cos(a) * l / 2, 7.805), (0, 0, -a)) for l, a in ((.08, .9), (.12, 3.6))]
+box(n, wh, (.3, .42, .004), (-.35, Y(1.75), 7.86)); box(n, bl, (.3, .2, .005), (-.35, Y(1.86), 7.858)); [box(n, gy, (.26, .003, .005), (-.35, Y(1.56 + i * .035), 7.857)) for i in range(5)]
+for i, (x0, x1, z0, z1) in enumerate(((-14.85, -14.2, .4, 1.5), (-14.8, -13.6, 7.2, 7.85), (-4.1, -2.9, -7.85, -7.3), (1.9, 2.4, -7.85, -7.6), (10.85, 11.5, 7.2, 7.85), (14.2, 14.85, 6.2, 7.8), (12.7, 13.6, -7.85, -7.35), (14.3, 14.85, .3, 1.2), (-10.6, -10.9 + .9, 7.4, 7.85))): litter('stock__chaff', grain, x0, x1, z0, z1, Y(.002), .05, .16, i + 3, 16)
 # --- the broom, by itself: his hands take it (js/farmshed.js); at rest on the rail
 n = 'tool__broom'; pipe(n, ash_, [(0, .1, 0), (0, 1.2, 0)], .013, 8); box(n, ash_, (.45, .045, .07), (0, .1, 0)); [box(n, M('straw', 'bristle', 0xb08d4a, 0, .95), (.026, .08, .056), (-.21 + i * .03, .04, 0), (0, 0, .03 * math.sin(i * 2.1))) for i in range(15)]
 save('shed_in')

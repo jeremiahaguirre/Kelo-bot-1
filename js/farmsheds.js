@@ -69,12 +69,17 @@ function farmShedPiece(name) {
 // A file's parts as one group in the hall, a draw a material; `re`: only those
 function farmShedPart(key, name, re) {
       const sc = farmGlbLoad(key); if (!sc) return null; const g = new THREE.Group(); g.name = name; g.position.copy(farmBuildingMeshes.shed.position);
-      sc.children.forEach(node => { if (!re.test(node.name)) return; node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); farmShedLook(c); if (/^stock__marks/.test(node.name)) c.userData.solidPass = 'marks on the floor'; g.add(c); }); });
-      farmJoin(g); g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.castLocked = o.userData.fcamKeep = true; } }); farmGroup.add(g); return g;
+      sc.children.forEach(node => { if (!re.test(node.name)) return; node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); farmShedLook(c); if (/^stock__chaff/.test(node.name)) c.userData.solidPass = 'loose chaff'; g.add(c); }); });
+      if (key === 'shedIn') g.add(farmShedDirt()); farmJoin(g); g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.castLocked = o.userData.fcamKeep = true; } }); farmGroup.add(g); return g;
+    }
+// The dirt on its floor: one picture over the whole slab (tools/blender/farm/shed_floor.py)
+function farmShedDirt() {
+      const S = FARM_SHED, t = new THREE.TextureLoader().load('assets/textures/farm/shed_floor_2k.webp', () => { m.visible = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      const m = new THREE.MeshStandardMaterial({ name: 'farmShed:dirt', map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.92, visible: false }), o = new THREE.Mesh(new THREE.PlaneGeometry(S.hw * 2 * FARM_U, S.hd * 2 * FARM_U).rotateX(-Math.PI / 2), m); o.position.y = S.floor + 0.003; o.userData.solidPass = 'dirt on the floor'; return o;
     }
 function farmShedLook(o) {
       const m = o.material; if (/^own\.lens/.test(m.name)) { if (!farmShed.lens.includes(m)) farmShed.lens.push(m); m.emissive.setHex(0xfff0d8); } if (/^own\.pane/.test(m.name)) { m.transparent = true; m.opacity = 0.25; }
-      if (/^own\.(marks|oil|line)/.test(m.name)) { m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; if (!/line/.test(m.name)) { m.transparent = true; m.opacity = /oil/.test(m.name) ? 0.3 : 0.2; } } farmInTint(o);
+      farmInTint(o);
     }
 function farmShedMill(key) { return Boolean((key === 'mill' || key === 'rollermill') && farmShedMade() && farmShed.mill); }   // (the drawn stand-in is not needed: js/farm.js farmRenderImplements)
 function farmShedFrame(now) {

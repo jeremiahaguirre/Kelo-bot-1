@@ -312,7 +312,7 @@ function laSurferMarks(dt) {
       const L = laSurfLeash.mesh;
       if (L) {
         const a = keloLeftFoot.getWorldPosition(_lsrN), b = _lsrW.set(0.07, 0.05, -1.95).applyQuaternion(S.Q).add(S.P);
-        laSurfLeashDraw(a, b, -Math.sin(S.yaw), -Math.cos(S.yaw));
+        laSurfLeashDraw(S, a, b, -Math.sin(S.yaw), -Math.cos(S.yaw), Math.max(0, dt));
       }
       if (dt <= 0) return;
       // spray from (z along the board, x to its left), thrown along the board by f, to its left by l, up by u

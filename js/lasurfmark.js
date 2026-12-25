@@ -291,27 +291,79 @@ function laSurfFanDraw(S, level) {
     }
 
 // --- The leash: from the plug before the board's tail to the ankle of his back foot --------------------------------------------
-const laSurfLeash = { mesh: null, rings: 15, round: 5, long: 4.4 };
+// A soft cord: a row of points, each falling, lying on the water (which holds it back: it trails) or on the board, every one as far from the next as
+// the cord is long between them. Its own even steps, whatever the frame; some hundredths of a millisecond a frame
+const laSurfLeash = { mesh: null, rings: 22, round: 5, long: 4.4, r: 0.011, step: 1 / 60, left: 0, p: null, o: null, at: null, h: [0, 0, 0, 0] };
 function laSurfLeashOn() {
       const L = laSurfLeash;
       if (L.mesh) return L.mesh;
-      const n = L.rings * L.round, idx = [], g = new THREE.BufferGeometry();
-      for (let i = 0; i < L.rings - 1; i++) for (let k = 0; k < L.round; k++) { const a = i * L.round + k, b = i * L.round + (k + 1) % L.round; idx.push(a, b, a + L.round, b, b + L.round, a + L.round); }
+      const rows = L.rings * 2 - 1, n = rows * L.round, idx = [], g = new THREE.BufferGeometry();
+      for (let i = 0; i < rows - 1; i++) for (let k = 0; k < L.round; k++) { const a = i * L.round + k, b = i * L.round + (k + 1) % L.round; idx.push(a, b, a + L.round, b, b + L.round, a + L.round); }
       g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
       const m = L.mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.55 }));
       m.name = 'la-surf-leash'; m.frustumCulled = false; m.raycast = () => {}; m.layers.enable(LA_LAYER); m.userData = { laKeep: true };
       scene.add(m);
       return m;
     }
-function laSurfLeashOff() { const L = laSurfLeash; if (L.mesh) { scene.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); L.mesh = null; } }
-// a: his ankle, b: the plug (world); (bx, bz): the way the board's tail points. What it is longer than the way between them trails behind, in the water
-const _lshP = new THREE.Vector3(), _lshT = new THREE.Vector3(), _lshU = new THREE.Vector3(), _lshV = new THREE.Vector3(), _lshL = new THREE.Vector3();
-function laSurfLeashDraw(a, b, bx, bz) {
+function laSurfLeashOff() { const L = laSurfLeash; if (L.mesh) { scene.remove(L.mesh); L.mesh.geometry.dispose(); L.mesh.material.dispose(); L.mesh = null; } L.p = L.o = null; }
+// S: him (js/lasurfer.js: the board's place P, its turn Q, its shape); a: his ankle, b: the plug (world); (bx, bz): the way the board's tail points
+const _lshP = new THREE.Vector3(), _lshT = new THREE.Vector3(), _lshU = new THREE.Vector3(), _lshV = new THREE.Vector3(), _lshQ = new THREE.Quaternion(), _lshS = { s: 0, d: 0 };
+function laSurfLeashStep(S, a, b, bx, bz, dt) {
+      const L = laSurfLeash, n = L.rings, seg = L.long / (n - 1), e = n - 1, G = 14, B = S.P;
+      let p = L.p, o = L.o, first = !p;
+      if (first) { p = L.p = new Float64Array(n * 3); o = L.o = new Float64Array(n * 3); L.at = new THREE.Vector3().copy(B); }
+      if (first || B.distanceToSquared(L.at) > 9) {
+        // laid out behind the board in one bow, and half a second to come to rest
+        const far = Math.max(0, L.long - a.distanceTo(b)) / 2, wide = 0.12;
+        for (let i = 0; i < n; i++) { const t = i / e, u = Math.sin(t * Math.PI) * far, w = Math.cos(t * Math.PI) * wide; p[i * 3] = o[i * 3] = a.x + (b.x - a.x) * t + bx * u - bz * w; p[i * 3 + 1] = o[i * 3 + 1] = a.y + (b.y - a.y) * t + 0.05; p[i * 3 + 2] = o[i * 3 + 2] = a.z + (b.z - a.z) * t + bz * u + bx * w; }
+        L.at.copy(B); L.left = 0; dt = 0.5; first = true;
+      }
+      // the water under it, asked for at four places along it
+      for (let i = 0; i < 4; i++) { const j = Math.round(e * i / 3) * 3; laSurfSD(p[j] - LA_ORIGIN.x, p[j + 2] - LA_ORIGIN.z, _lshS); L.h[i] = LA_SEA_Y + laSurferH(_lshS.s, _lshS.d); }
+      L.left = Math.min(first ? 0.5 : 0.1, L.left + dt);
+      const steps = Math.floor(L.left / L.step + 1e-6); if (!steps) { laSurfLeashEnds(p, a, b, e); return; }
+      L.left -= steps * L.step;
+      const vx = (B.x - L.at.x) / steps, vy = (B.y - L.at.y) / steps, vz = (B.z - L.at.z) / steps, ax = p[0], ay = p[1], az = p[2], cx = p[e * 3], cy = p[e * 3 + 1], cz = p[e * 3 + 2], F = S.shape, inv = _lshQ.copy(S.Q).invert();
+      L.at.copy(B);
+      for (let q = 1; q <= steps; q++) {
+        const k = q / steps;
+        for (let i = 1; i < e; i++) {
+          const j = i * 3, u = i / e * 3, c = Math.min(2, Math.floor(u)), sea = L.h[c] + (L.h[c + 1] - L.h[c]) * (u - c), wet = p[j + 1] < sea + 0.02, x = p[j], y = p[j + 1], z = p[j + 2], keep = wet ? 1 - 0.14 / (1 + 20 * (Math.abs(x - o[j]) + Math.abs(z - o[j + 2]))) : 0.995;   // (the faster it goes the more it skips over the water)
+          p[j] += (x - o[j]) * keep; p[j + 2] += (z - o[j + 2]) * keep;
+          p[j + 1] += (y - o[j + 1]) * keep + (wet ? (sea - y) * 0.12 : -G * L.step * L.step);
+          o[j] = x; o[j + 1] = y; o[j + 2] = z;
+        }
+        p[0] = ax + (a.x - ax) * k; p[1] = ay + (a.y - ay) * k; p[2] = az + (a.z - az) * k; p[e * 3] = cx + (b.x - cx) * k; p[e * 3 + 1] = cy + (b.y - cy) * k; p[e * 3 + 2] = cz + (b.z - cz) * k;
+        for (let it = 0; it < 10; it++) for (let m = 0; m < e; m++) {
+          const i = it & 1 ? e - 1 - m : m, j = i * 3, x = p[j + 3] - p[j], y = p[j + 4] - p[j + 1], z = p[j + 5] - p[j + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, w0 = i ? 1 : 0, w1 = i + 1 < e ? 1 : 0, f = (d - seg) / d / (w0 + w1 || 1);
+          p[j] += x * f * w0; p[j + 1] += y * f * w0; p[j + 2] += z * f * w0; p[j + 3] -= x * f * w1; p[j + 4] -= y * f * w1; p[j + 5] -= z * f * w1;
+          // (it bends, it does not fold: no point nearer to the next but one than this)
+          if (i + 2 <= e) { const X = p[j + 6] - p[j], Y = p[j + 7] - p[j + 1], Z = p[j + 8] - p[j + 2], D = Math.sqrt(X * X + Y * Y + Z * Z) || 1e-6; if (D < seg * 1.72) { const h = (D - seg * 1.72) / D * 0.25, v1 = i + 2 < e ? 1 : 0; p[j] += X * h * w0; p[j + 1] += Y * h * w0; p[j + 2] += Z * h * w0; p[j + 6] -= X * h * v1; p[j + 7] -= Y * h * v1; p[j + 8] -= Z * h * v1; } }
+        }
+        // never in the board: on its deck, held a little by the wax, or under it
+        if (F) for (let i = 1; i < e; i++) {
+          const j = i * 3; _lshP.set(p[j] - B.x + vx * (steps - q), p[j + 1] - B.y + vy * (steps - q), p[j + 2] - B.z + vz * (steps - q)); if (_lshP.lengthSq() > F.len * F.len) continue; _lshP.applyQuaternion(inv);
+          const t = _lshP.z / F.len + 0.5; if (t <= 0 || t >= 1) continue;
+          const c = Math.min(F.n - 1, Math.floor(t * F.n)), g = t * F.n - c, wide = F.w[c] + (F.w[c + 1] - F.w[c]) * g, deck = F.y[c] + (F.y[c + 1] - F.y[c]) * g, top = deck + L.r, low = deck - F.thick - L.r;
+          if (Math.abs(_lshP.x) > wide + L.r || _lshP.y > top || _lshP.y < low) continue;
+          const up = _lshP.y > deck - F.thick * 0.6; _lshP.set(0, (up ? top : low) - _lshP.y, 0).applyQuaternion(S.Q);
+          p[j] += _lshP.x; p[j + 1] += _lshP.y; p[j + 2] += _lshP.z;
+          if (up) { const h = 0.35; o[j] += (p[j] - vx - o[j]) * h; o[j + 1] = p[j + 1] - vy; o[j + 2] += (p[j + 2] - vz - o[j + 2]) * h; }
+        }
+      }
+      laSurfLeashEnds(p, a, b, e);
+    }
+function laSurfLeashEnds(p, a, b, e) { p[0] = a.x; p[1] = a.y; p[2] = a.z; p[e * 3] = b.x; p[e * 3 + 1] = b.y; p[e * 3 + 2] = b.z; }
+function laSurfLeashDraw(S, a, b, bx, bz, dt) {
       const L = laSurfLeash, m = L.mesh; if (!m) return;
-      const slack = Math.max(0, L.long - a.distanceTo(b)) * 0.42, P = m.geometry.attributes.position, N = m.geometry.attributes.normal, r = 0.011;
-      const at = (t, out) => { const i = 1 - t, k1 = 3 * i * i * t, k2 = 3 * i * t * t; out.copy(a).multiplyScalar(i * i * i + k1).addScaledVector(b, t * t * t + k2); out.x += bx * slack * (0.8 * k1 + 1.15 * k2) - bz * slack * (0.55 * k1 - 0.25 * k2); out.z += bz * slack * (0.8 * k1 + 1.15 * k2) + bx * slack * (0.55 * k1 - 0.25 * k2); out.y += slack * (0.1 * k1 - 0.05 * k2); return out; };   // (over the deck first, then down to the water behind it)
-      for (let i = 0; i < L.rings; i++) {
-        const t = i / (L.rings - 1); at(t, _lshP); at(Math.min(1, t + 0.02), _lshT); at(Math.max(0, t - 0.02), _lshL); _lshT.sub(_lshL).normalize();
+      laSurfLeashStep(S, a, b, bx, bz, dt);
+      const P = m.geometry.attributes.position, N = m.geometry.attributes.normal, p = L.p, r = L.r; m.position.copy(S.P);   // (its numbers from the board: LA lies far out, where they would be too coarse for a cord)
+      // (a smooth line through its points: each of them, and one between every two)
+      for (let i = 0; i < L.rings * 2 - 1; i++) {
+        const c = i >> 1, h = i & 1, j = c * 3, j0 = Math.max(0, c - 1) * 3, j1 = Math.min(L.rings - 1, c + 1) * 3, j2 = Math.min(L.rings - 1, c + 2) * 3;
+        if (h) { for (let k = 0; k < 3; k++) _lshP.setComponent(k, (9 * (p[j + k] + p[j1 + k]) - p[j0 + k] - p[j2 + k]) / 16); _lshT.set(p[j1] - p[j], p[j1 + 1] - p[j + 1], p[j1 + 2] - p[j + 2]).normalize(); }
+        else { _lshP.fromArray(p, j); _lshT.set(p[j1] - p[j0], p[j1 + 1] - p[j0 + 1], p[j1 + 2] - p[j0 + 2]).normalize(); }
+        _lshP.sub(S.P);
         _lshU.set(0, 1, 0).cross(_lshT); if (_lshU.lengthSq() < 1e-6) _lshU.set(1, 0, 0); _lshU.normalize(); _lshV.crossVectors(_lshT, _lshU);
         for (let k = 0; k < L.round; k++) { const c = Math.cos(k * 6.2832 / L.round), s = Math.sin(k * 6.2832 / L.round), j = i * L.round + k, nx = _lshU.x * c + _lshV.x * s, ny = _lshU.y * c + _lshV.y * s, nz = _lshU.z * c + _lshV.z * s; N.setXYZ(j, nx, ny, nz); P.setXYZ(j, _lshP.x + nx * r, _lshP.y + ny * r, _lshP.z + nz * r); }
       }

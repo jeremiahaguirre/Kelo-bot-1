@@ -6,6 +6,7 @@
 // COST=<seconds>,<seconds>..: at each of these moments the same picture drawn over and over (PARTS=last: and with the water drawn after all else): with him and all his marks, with him alone in the sea, and with all but
 // one part (PARTS=mesh,marks,fan,board,leash), in turns with the picture without any of it, TURNS (40) rounds; the middle half of what each round says. Software GL. Nothing else may run beside it
 //   VIEW=his,side,sea,shore: COST from these places, one after the other: his own view; from the side, as far from him on the sand as from him on the wave; from the sea with him near; from the beach with the one on the sand near
+// EACH=<js>: after every picture, its answer printed
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
 const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
@@ -133,6 +134,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       last = at.T;
       const j = await page.evaluate(async () => { window.__nodraw = false; const p = new Promise(r => { window.__want = r; }); await __frames(1); const q = await p; window.__nodraw = true; return q; });
       fs.writeFileSync(path.join(OUT, inClip ? `c${String(n++).padStart(5, '0')}.jpg` : `${at.T.toFixed(1).padStart(6, '0')}.jpg`), Buffer.from(j, 'base64'));
+      if (E.EACH) console.log(at.T.toFixed(2), JSON.stringify(await page.evaluate(E.EACH)));
     } else await page.evaluate(k => __frames(k), E.CLIP || pic ? 3 : 15);
   }
   if (E.SCRIPTS) console.log('scripts, ms a frame (middle one)', JSON.stringify(await page.evaluate(() => Object.fromEntries(Object.entries(__sc).map(([n, c]) => [n, Object.fromEntries(Object.entries(c).map(([m, v]) => [m, +v.sort((a, b) => a - b)[v.length >> 1].toFixed(3)]))])))));

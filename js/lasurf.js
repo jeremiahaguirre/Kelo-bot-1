@@ -12,7 +12,7 @@
 
 const LA_SURF = {
   py: 1420,                               // the peak's sheet row; the spot ends at s1, north of the lines he walks in by
-  s0: -30, s1: 142, q0: -12, q1: 215,     // the drawn patch: past the waterline on the sand, out to where the swell begins
+  s0: -30, s1: 142, q0: -12, q1: 215, rim: 0.01,     // the drawn patch: past the waterline on the sand, out to where the swell begins
   a: 16, b: 0.344,                        // a wave's speed over the ground: c * c = a + b * d (4 u/s at the sand, 7.4 where it breaks: 4.6 m/s)
   period: 9.6, jitter: 1.4,               // seconds between two waves, and how uneven that is
   set: [0.42, 0.5, 0.78, 0.95, 1, 0.9, 0.97, 0.7, 0.5, 0.4, 0.38],   // a set and the calmer spell after it, over and over
@@ -382,8 +382,9 @@ function laSurfPiece(S, on) {
     }
 // The sea's flat sheet with the patch left out of it
 function laSurfHoleGeometry(sea) {
-      // (the patch lies 0.4 over its rim: no gap between the two, whatever the lens)
-      const e = 0.4, q = {};
+      // (the patch lies 1 cm over its rim: no gap between the two, whatever the lens. It was 0.4, and there, both at one height and both seen
+      // through, the water was laid on twice: a pale straight strip in the shallows)
+      const e = LA_SURF.rim, q = {};
       return laSeaGeometry(sea.userData.outline, [[LA_SURF.s0 + e, LA_SURF.q0], [LA_SURF.s0 + e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q1 - e], [LA_SURF.s1 - e, LA_SURF.q0]].map(([s, d]) => { laSurfXZ(s, d, q); return [q.x, q.z]; }));
     }
 

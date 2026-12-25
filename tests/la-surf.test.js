@@ -164,4 +164,10 @@ describe('LA surf', () => {
     for (let t = 1000; t < 1100; t += 0.5) { step(t, 1); L.push(loud(here.x, here.z)); assert.ok(loud(far.x, far.z) < 0.35 * Math.max(0.3, L[L.length - 1]) + 0.12); }
     assert.ok(Math.max(...L) > 1.7 * Math.min(...L), 'it swells and falls'); step(1000, 0); assert.equal(loud(here.x, here.z), 0);
   });
+
+  it('the flat sea and the patch lie over each other by a hair only: both are seen through, and where both lay there was a pale strip', () => {
+    const r = JSON.parse(run(`(() => { const w = laSurfHoleGeometry({ userData: { outline: [[-9000, -9000], [-9000, 9000], [9000, 9000], [9000, -9000]] } }).attributes.position, o = {}; let s0 = 1e9, s1 = -1e9, q1 = -1e9;
+      for (let i = 0; i < w.count; i++) { if (Math.abs(w.getX(i)) > 8999) continue; laSurfSD(w.getX(i), w.getZ(i), o); s0 = Math.min(s0, o.s); s1 = Math.max(s1, o.s); q1 = Math.max(q1, o.d); } return JSON.stringify([s0 - LA_SURF.s0, LA_SURF.s1 - s1, LA_SURF.q1 - q1]); })()`));
+    for (const over of r) assert.ok(over > 0.003 && over < 0.03, `${r} over the rim`);
+  });
 });

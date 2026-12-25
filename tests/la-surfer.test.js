@@ -68,4 +68,20 @@ describe('LA surfer', () => {
     run("laSurfNow.day = 2; laSurfStep(1000, 0); Object.assign(laSurfer, { Q: new THREE.Quaternion(), P: new THREE.Vector3(), board: null, swim: false, mode: 'lie', s: 130, d: 5, yaw: 0, lean: 0, pitch: 0, roll: 0, fell: 0 }); laSurfMark.dent = 0; laSurferBoard(0, true)");
     assert.ok(Math.abs(run('laSurfer.P.y') - run('LA_SEA_Y + LA_SURFER.float')) < 1e-6);
   });
+
+  it('the leash is a soft cord: it keeps its length, lies on the water behind him, never stands out of it nor goes through the board', () => {
+    const r = JSON.parse(run(`(() => { const S = laSurfer, L = laSurfLeash, out = [];
+      const F = { len: 3.9, n: 24, w: [], y: [], thick: 0.1 }; for (let i = 0; i <= 24; i++) { F.w.push(0.4 * Math.sqrt(Math.sin(Math.PI * Math.min(0.97, Math.max(0.03, i / 24))))); F.y.push(0.1 * Math.pow(i / 12 - 1, 2)); }
+      Object.assign(S, { Q: new THREE.Quaternion(), P: new THREE.Vector3(), shape: F }); laSurfNow.k = 0; L.p = null; L.mesh = null;
+      for (const v of [0, 1.9, 8]) { let z = 0, high = -9, stretch = 0, inside = 0, far = 0, ms = 0; L.p = null;
+        for (let i = 0; i < 600; i++) { z += v / 60; S.P.set(LA_ORIGIN.x, LA_SEA_Y + 0.06, z); const a = new THREE.Vector3(0.1, v > 5 ? 0.12 : 0.3, -1.3).add(S.P), b = new THREE.Vector3(0.07, 0.12, -1.75).add(S.P);
+          laSurfLeashStep(S, a, b, 0, -1, 1 / 60); if (i < 300) continue; const p = L.p; far = Math.max(far, 0);
+          for (let k = 0; k < L.rings; k++) { const y = p[k * 3 + 1] - S.P.y, dz = p[k * 3 + 2] - S.P.z, dx = p[k * 3] - S.P.x; far = Math.max(far, -dz); if (dz < -2.3) high = Math.max(high, p[k * 3 + 1] - LA_SEA_Y); if (k) stretch = Math.max(stretch, Math.abs(Math.hypot(p[k * 3] - p[k * 3 - 3], p[k * 3 + 1] - p[k * 3 - 2], p[k * 3 + 2] - p[k * 3 - 1]) / (L.long / (L.rings - 1)) - 1));
+            const t = dz / F.len + 0.5; if (k > 1 && k < L.rings - 2 && t > 0 && t < 1) { const c = Math.floor(t * 24), g = t * 24 - c, w = F.w[c] + (F.w[c + 1] - F.w[c]) * g, top = F.y[c] + (F.y[c + 1] - F.y[c]) * g; if (Math.abs(dx) < w && y < top - 0.004 && y > top - F.thick + 0.004) inside = Math.max(inside, Math.min(top - y, y - top + F.thick)); } } }
+        out.push({ v, high, stretch, inside, far }); }
+      L.p = null; S.shape = null; return JSON.stringify(out); })()`));
+    if (process.env.SAY) console.log(r);
+    for (const x of r) { const say = JSON.stringify(x); assert.ok(x.high < 0.08, say); assert.ok(x.stretch < 0.2, say); assert.ok(x.inside < 0.02, say); }
+    assert.ok(r[1].far > 3 && r[2].far > 3, 'it trails behind the tail');
+  });
 });

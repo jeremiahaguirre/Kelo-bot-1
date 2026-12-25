@@ -13,7 +13,7 @@
 // The plants sway with the trees' wind (js/realism.js), and the wind runs over the cover as a slow light wave.
 const CROP_PATCH_X = 1.52 * FARM_U, CROP_PATCH_Z = 0.76 * FARM_U, CROP_TILE = 3.04 * FARM_U;
 // How far the plants stand out (units), and the second set between them
-const CROP_REACH = { high: [38, 12], balanced: [32, 10], fast: [26, 8] };
+const CROP_REACH = { high: [36, 12.5], balanced: [31, 10.5], fast: [26, 8] };
 // Each crop's heights by look (metres, as the models), its picture from above, and what shows between the rows
 const CROP_STANDS = {
   wheat: { tall: { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.87 }, tile: { sprout: 'wheat_leafy', leafy: 'wheat_leafy', any: 'wheat_ear' }, second: 'head' },
@@ -56,7 +56,7 @@ function cropCover(crop, g, look) {
 function cropTile(name) {
       if (!cropTiles[name]) {
         const t = cropTiles[name] = new THREE.TextureLoader().load(`assets/textures/farm/crop_${name}.webp`);
-        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2;
       }
       return cropTiles[name];
     }
@@ -97,25 +97,26 @@ function cropPatchGeometry(crop, look, extra) {
 // --- The materials: one of each per field, all with the same programs ----------------------------------------------
 // The stand and the plants are lit alike (all of it faces up, as a field does from any side), so where the one goes
 // over into the other shows in no light.
-// (and dull: straw and leaves have no shine at a flat angle, which would lay a grey veil over a field)
-const CROP_DULL = '#include <lights_physical_fragment>\n\tmaterial.specularColor = vec3( 0.0 ); material.specularColorBlended = vec3( 0.0 ); material.specularF90 = 0.0;';
+// All of it is dull: straw and leaves have no shine at a flat angle (it lay as a grey veil over a field), and a material
+// without it is lighter to draw.
 const CROP_WAVE = `float cropWave( vec2 p ) { float a = dot( p, keloWindDir ) * 0.11 - keloWindTime * 0.9, b = dot( p, vec2( - keloWindDir.y, keloWindDir.x ) ) * 0.05;
 	return 1.0 + ( sin( a + 1.7 * sin( b ) ) + 0.5 * sin( a * 2.3 + b * 3.1 ) ) * 0.05 * cropBlow; }`;
 function cropPlantMaterial(U, stub) {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
+      const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
       m.onBeforeCompile = shader => {
         foliageSwayShader(shader);
         Object.assign(shader.uniforms, U);
         shader.vertexShader = `uniform float cropGrow; uniform vec2 cropReach; uniform float cropSink; uniform vec4 cropCut; uniform float cropBlow;
 ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
-	vec3 cropAt = ( modelMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;
 	{
-		vec2 cropRoot = ( modelMatrix * instanceMatrix[3] ).xz;
+		// (the fields' group stands at nought: a patch's own place is its place in the world)
+		vec2 cropRoot = instanceMatrix[3].xz;
+		float cropX = cropRoot.x + instanceMatrix[0].x * transformed.x;
 		transformed.y *= cropGrow * mix( 1.0, cropSink, smoothstep( cropReach.x, cropReach.y, distance( cropRoot, cameraPosition.xz ) ) );
 		// the strip under the knife (z from, z to, standing from x, to x)
-		if ( cropRoot.y > cropCut.x && cropRoot.y < cropCut.y ) { if ( ( cropAt.x > cropCut.z && cropAt.x < cropCut.w ) == ${stub ? 'true' : 'false'} ) transformed.y = -0.2; }
-	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( ( modelMatrix * instanceMatrix[3] ).xz );')}`;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', CROP_DULL);
+		if ( cropRoot.y > cropCut.x && cropRoot.y < cropCut.y ) { if ( ( cropX > cropCut.z && cropX < cropCut.w ) == ${stub ? 'true' : 'false'} ) transformed.y = -0.2; }
+	}`).replace('#include <color_vertex>', '#include <color_vertex>\n\tvColor.rgb *= cropWave( instanceMatrix[3].xz );')}`;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;');
       };
       m.customProgramCacheKey = () => 'cropPlants' + (stub ? 'Stub' : '');
       return m;
@@ -124,13 +125,13 @@ ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').re
 let cropWeedMat = null;
 function cropWeedMaterial() {
       if (cropWeedMat) return cropWeedMat;
-      cropWeedMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-      cropWeedMat.onBeforeCompile = shader => { foliageSwayShader(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', CROP_DULL); };
+      cropWeedMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      cropWeedMat.onBeforeCompile = shader => { foliageSwayShader(shader); shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;'); };
       cropWeedMat.customProgramCacheKey = () => 'cropWeeds';
       return cropWeedMat;
     }
 function cropStandMaterial(U) {
-      const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -2 });
+      const m = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 });
       m.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, U, FOLIAGE_WIND);
         shader.vertexShader = `attribute vec2 cropUp; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
@@ -157,7 +158,7 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 		#ifndef OPAQUE
 		diffuseColor.a = vCrop.w > 0.5 ? 0.0 : cropC;      // (a young crop: the earth shows between)
 		#endif
-	}`).replace('#include <lights_physical_fragment>', CROP_DULL)}`;
+	}`)}`;
       };
       m.customProgramCacheKey = () => 'cropStand';
       return m;
@@ -247,14 +248,14 @@ function cropInstanced(f, name, geo, mat, max) {
     }
 // Pests brown a patch of the field
 function cropPests(f, x, z) { return f.p > 0 ? Math.max(0, f.p * 1.4 - Math.abs(Math.sin(x * 0.05 + z * 0.04))) : 0; }
-// Only what the camera looks at is planted, with 25 degrees to spare on each side: planted anew once he has gone 3 units or
-// looked 12 degrees round, in the same frame, so it is never seen missing. (Looking steeply down, all round.)
-const cropSee = { x: 0, z: 1, cos: -1, at: new THREE.Vector3() }, CROP_TURN = Math.cos(12 * Math.PI / 180);
+// Only what the camera looks at is planted, with 15 degrees to spare on each side: planted anew once he has gone 3 units or
+// looked 8 degrees round, in the same frame, so it is never seen missing. (Looking steeply down, all round.)
+const cropSee = { x: 0, z: 1, cos: -1, at: new THREE.Vector3() }, CROP_TURN = Math.cos(8 * Math.PI / 180);
 function cropLookWhere() {
       const v = camera.getWorldDirection(cropSee.at), l = Math.hypot(v.x, v.z);
       if (l < 0.75) { cropSee.cos = -1; cropSee.x = 0; cropSee.z = 1; return; }
       const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1) * Math.hypot(1, camera.aspect));   // (to the picture's corner)
-      cropSee.x = v.x / l; cropSee.z = v.z / l; cropSee.cos = Math.cos(Math.min(Math.PI, half + 0.44));
+      cropSee.x = v.x / l; cropSee.z = v.z / l; cropSee.cos = Math.cos(Math.min(Math.PI, half + 0.26));
     }
 // Fill a set with the patches within `reach` of the camera that `want(strip, x)` lets stand (swath: only those along the middle of a strip)
 function cropFill(f, K, im, reach, want, swath) {
@@ -267,7 +268,7 @@ function cropFill(f, K, im, reach, want, swath) {
         if (swath && Math.abs(z - (f.z1 - (s + 0.5) * h)) > S.dz * 0.5) continue;
         for (let i = i0; i <= i1; i++) {
           const x = f.x0 + (i + 0.5) * S.dx, d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
-          if (d > reach * reach || (d > 36 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x)) continue;
+          if (d > reach * reach || (d > 10 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x)) continue;
           L.push({ d, k, i });
         }
       }
@@ -345,7 +346,7 @@ function cropLook(f, M, K, look, stub, reach, near) {
       if (!look) return;
       const S = CROP_STANDS[f.crop], H = cropHeight(f.crop, f.g), cover = cropCover(f.crop, f.g, look), tile = cropOf(S.tile, look), closed = cover > 0.97;
       U.cropH.value = H * FARM_U;
-      U.cropLift.value.set(closed ? (H > 1.6 ? 0.3 : 0.42) : 0.06, closed ? 0.86 : 0.45); U.cropDeep.value = closed ? 0.55 : 0.85;   // (deep down between the plants it is darker)
+      U.cropLift.value.set(closed ? (H > 1.6 ? 0.3 : 0.58) : 0.06, closed ? 0.86 : 0.45); U.cropDeep.value = closed ? (H > 1.6 ? 0.55 : 0.76) : 0.85;   // (deep down between the plants it is darker)
       U.cropReach.value.set(reach * 0.55, reach); K.E.cropReach.value.set(near * 0.5, near);
       K.P.cropGrow.value = H / S.tall[look]; K.P.cropSink.value = closed ? 0.5 : 0.05;   // (the near set shares both)
       U.cropBlow.value = Math.min(1, H / 0.5) * (S.rows ? 0.3 : 1);
@@ -383,6 +384,7 @@ function cropKnifeAt(impl) {
       const h = state.botRotY || 0;
       let reach = cropKnives.get(m);
       if (reach === undefined) {
+        m.updateWorldMatrix(false, true);
         const turn = new THREE.Matrix4().makeRotationY(-h), b = new THREE.Box3(), v = new THREE.Vector3(); reach = 0;
         m.traverse(o => {
           if (!o.isMesh || !o.visible) return;
@@ -412,7 +414,7 @@ function cropCutFrame(f, K) {
 let cropGroundMat = null;
 function cropGroundMaterial() {
       if (cropGroundMat) return cropGroundMat;
-      const m = cropGroundMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -1 });
+      const m = cropGroundMat = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1 });
       m.onBeforeCompile = shader => {
         shader.uniforms.cropTile = { value: cropTile('ground') };
         shader.vertexShader = 'attribute vec3 cropGround; varying vec3 vCropGround; varying vec2 vCropXZ;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCropGround = cropGround; vCropXZ = transformed.xz;');

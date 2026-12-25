@@ -113,10 +113,10 @@ def places(n, rows, across=0.02):
 def wheat(look, x):
     H = {'sprout': 0.1, 'leafy': 0.35, 'head': 0.85, 'turning': 0.88, 'ripe': 0.87}[look]
     if look in ('sprout', 'leafy'):
-        for p in places({'sprout': 28, 'leafy': 26}[look] * (2 if x else 1), 4):
+        for p in places({'sprout': 20, 'leafy': 24}[look] * (3 if x else 1), 4):
             strap('plant', p, rnd.uniform(0, 6.28), H * rnd.uniform(1.0, 1.35), 0.011 if look == 'sprout' else 0.017, 0.95, 0.3 if look == 'leafy' else 0.15, 2)
         return
-    for i, p in enumerate(places(84 if x else 40, 4, 0.045)):
+    for i, p in enumerate(places(80 if x else 36, 4, 0.045)):
         a, h = rnd.uniform(0, 6.28), H * (rnd.uniform(0.82, 1.0) if x else rnd.uniform(0.93, 1.04)) - 0.09
         lean = rnd.uniform(0.01, 0.09)
         top = p + polar(a) * lean + UP * h
@@ -124,13 +124,13 @@ def wheat(look, x):
         nod = {'head': 0.15, 'turning': 0.45, 'ripe': 0.8}[look] * rnd.uniform(0.6, 1.3)
         ax = (polar(a) * nod + UP).normalized()
         c = top + ax * 0.045
-        spike('head', c, ax, 0.105, 0.0085, 1 if x else 2)
+        spike('head', c, ax, 0.105, 0.0085, 1)
         # the beard: awns beyond the ear
         s = polar(a + 1.57)
         tip = c + ax * 0.05
-        for k in ((i % 2 * 2 - 1,) if x else (-1, 1)):
+        for k in (i % 2 * 2 - 1,):
             tri('head', tip - s * 0.002, tip + s * 0.002, tip + ax * 0.05 + s * 0.017 * k)
-        if i % 8 < (3 if look == 'head' else 1):
+        if i % 10 < (3 if look == 'head' else 1):
             strap('plant', p + polar(a) * lean * 0.6 + UP * h * rnd.uniform(0.5, 0.78), a + rnd.uniform(-1.5, 1.5), 0.2, 0.014, 0.6, 0.35 if look == 'head' else 0.95, 2)
 
 
@@ -140,10 +140,11 @@ def canola(look, x):
         n, L = (4, 0.05) if look == 'sprout' else (6, 0.2)
         for p in places(12, 3):
             t = p + UP * H * (0.45 if x else 0.62)
+            stalk('plant', p, t, 0.008)
             for k in range(n // 2 if x else n):
                 oval('plant', t, k * 6.28 / n + rnd.uniform(-0.4, 0.4), L * rnd.uniform(0.8, 1.2), L * 0.62, 0.45 if not x else 0.1)
         return
-    for p in places(9 if x else 8, 3 if x else 2, 0.08):
+    for p in places(12 if x else 6, 3, 0.07):
         a0, h = rnd.uniform(0, 6.28), H * rnd.uniform(0.88, 1.0) * (0.86 if x else 1)
         fork = p + UP * h * 0.55
         post('plant', p, fork, 0.012)
@@ -169,7 +170,7 @@ def canola(look, x):
                     s = polar(b + 1.57) * 0.0045
                     tri('pod', q, q + ax * 0.035 + s, q + ax * 0.075); tri('pod', q, q + ax * 0.075, q + ax * 0.035 - s)
         if look != 'ripe':
-            for k in range(3):
+            for k in range(3 if x else 1):
                 oval('plant', p + UP * h * (0.25 + 0.13 * k), a0 + k * 2.2, 0.17, 0.08, 0.2 if look == 'flower' else -0.3)
 
 
@@ -194,11 +195,11 @@ def corn(look, x):
                 continue
             z = h * ((0.1 + 0.1 * k) if look == 'leafy' else (0.16 + 0.1 * k))
             # two-ranked across the row, as corn stands
-            strap('plant', p + UP * z, a0 + k * math.pi + rnd.uniform(-0.45, 0.45), L * (1 - 0.05 * abs(k - 3)) * rnd.uniform(0.85, 1.1), 0.075 if not dry else 0.05, 0.75 if not dry else 0.35, 0.75 if not dry else 1.0, 3)
+            strap('plant', p + UP * z, a0 + k * math.pi + rnd.uniform(-0.45, 0.45), L * (1 - 0.05 * abs(k - 3)) * rnd.uniform(0.85, 1.1), 0.075 if not dry else 0.05, 0.75 if not dry else 0.35, 0.75 if not dry else 1.0, 3 if x else 2)
         if look == 'leafy' or x:
             continue
         t = p + UP * h
-        for k in range(4):
+        for k in range(3):
             stalk('tassel', t - UP * 0.05, t + polar(k * 1.6 + a0) * (0.09 if k else 0.01) + UP * (0.17 if k else 0.26), 0.02)
         ax = polar(a0 + (0.2 if i % 2 else 3.3), 1.5 if not dry else 0.4)
         spike('ear', p + UP * h * 0.42 + polar(a0 + (0.2 if i % 2 else 3.3)) * 0.06, ax, 0.27, 0.034)
@@ -209,7 +210,7 @@ def potato(look, x):
     H = {'sprout': 0.12, 'leafy': 0.4, 'flower': 0.53, 'turning': 0.4, 'ripe': 0.16}[look]
     w = {'sprout': 0.1, 'leafy': 0.24, 'flower': 0.33, 'turning': 0.33, 'ripe': 0.33}[look]
     for p in places(5, 1, 0.03):
-        n = {'sprout': 5, 'leafy': 9, 'flower': 10, 'turning': 9, 'ripe': 6}[look]
+        n = {'sprout': 5, 'leafy': 9, 'flower': 9, 'turning': 8, 'ripe': 6}[look] - (0 if x else 3)
         for k in range(n):
             a, q = k * 2.4 + rnd.uniform(-0.3, 0.3), math.sqrt((k + 0.5) / n)
             z = H * (0.95 - 0.55 * q * q) * (0.75 if x else 1) * rnd.uniform(0.85, 1.05)
@@ -232,7 +233,7 @@ def potato(look, x):
 def carrot(look, x):
     H = {'sprout': 0.06, 'leafy': 0.2, 'head': 0.36, 'ripe': 0.4}[look]
     for p in places(16, 2, 0.012):
-        for k in range(2 if look == 'sprout' else 3):
+        for k in range(2 if look == 'sprout' or not x else 4):
             a = rnd.uniform(0, 6.28)
             L = H * rnd.uniform(1.0, 1.25)
             if look == 'sprout':
@@ -280,7 +281,7 @@ def squash(look, x):
 def bean(look, x):
     H = {'sprout': 0.08, 'leafy': 0.3, 'flower': 0.4, 'ripe': 0.44}[look]
     for p in places(9, 1, 0.02):
-        n = {'sprout': 1}.get(look, 5)
+        n = {'sprout': 1}.get(look, 5 if x else 3)
         w = 0.05 if look == 'sprout' else 0.13
         for k in range(n if not (x and look == 'sprout') else 0):
             a, q = k * 2.4 + rnd.uniform(-0.4, 0.4), (k + 0.5) / n
@@ -303,7 +304,7 @@ def bean(look, x):
 
 def hay(look, x):
     H = {'sprout': 0.15, 'leafy': 0.4, 'head': 0.65, 'ripe': 0.75}[look]
-    for i in range(46 if x else 26):
+    for i in range(58 if x else 24):
         p = Vector((rnd.uniform(-PX / 2, PX / 2), rnd.uniform(-PY / 2, PY / 2), 0))
         a = rnd.uniform(0, 6.28)
         if i % 5 < 3:                              # orchardgrass
@@ -457,8 +458,8 @@ def ground():
 
 
 if '--no-pictures' not in sys.argv:
-    PICTURES = [('wheat_leafy', wheat, 'leafy', 0.35, 8, 512), ('wheat_ear', wheat, 'ripe', 0.87, 14, 512), ('canola_leafy', canola, 'leafy', 0.3, 2, 256),
-                ('canola_flower', canola, 'flower', 1.2, 7, 512), ('canola_pod', canola, 'ripe', 1.25, 14, 512), ('corn_leafy', corn, 'leafy', 0.9, 2, 256),
+    PICTURES = [('wheat_leafy', wheat, 'leafy', 0.35, 8, 512), ('wheat_ear', wheat, 'ripe', 0.87, 16, 512), ('canola_leafy', canola, 'leafy', 0.3, 2, 256),
+                ('canola_flower', canola, 'flower', 1.2, 8, 512), ('canola_pod', canola, 'ripe', 1.25, 15, 512), ('corn_leafy', corn, 'leafy', 0.9, 2, 256),
                 ('corn_top', corn, 'head', 2.6, 4, 512), ('potato', potato, 'flower', 0.55, 2, 256), ('carrot', carrot, 'ripe', 0.42, 1, 256),
                 ('squash', squash, 'flower', 0.5, 2, 256), ('bean', bean, 'leafy', 0.33, 3, 256), ('hay', hay, 'ripe', 0.75, 14, 512)]
     only = [a[7:] for a in sys.argv if a.startswith('--only=')]

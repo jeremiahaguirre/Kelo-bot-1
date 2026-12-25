@@ -2514,7 +2514,13 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
     }
 
 // The card while he is only on his way: runWeldJob (js/workshop.js) says "Welding" once he is at the table (BUG-566)
-function weldOnTheWay(title) { return String(title || '').replace(/^Welding\b/, 'Off to weld').slice(0, 80); }
+// (while wire, gas or gear is still to come the piece waits, js/workshop.js runWeldJob: he only plans it and goes nowhere)
+function weldOnTheWay(title) { return String(title || '').replace(/^Welding\b/, weldMustWait(title) ? 'Planning to weld' : 'Off to weld').slice(0, 80); }
+function weldMustWait(title) {
+  if (typeof weldPlanFor !== 'function' || typeof missingForJob !== 'function') return false;
+  const kept = Object.keys(GROUND_JOBS).filter(k => k.startsWith('weld_')).map(k => [k, { ...GROUND_JOBS[k] }]);   // (asking changes nothing: he may be reading up on one of them)
+  try { const key = weldPlanFor({ title: String(title || '') }).key; return !jobKnown(key) || missingForJob(key).length > 0; } catch (e) { return false; } finally { for (const [k, j] of kept) Object.assign(GROUND_JOBS[k], j); }
+}
 
 // Apply any decision object, validating everything that comes from the LLM or generator
 function applyDecision(decision, originLabel) {

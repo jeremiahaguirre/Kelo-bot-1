@@ -2,6 +2,7 @@
 
 ## Bug audit queue (started 2026-12-21, found on main 154bf8a9)
 
+- [ ] BUG-568 (Driving #60, 2026-12-25): the soil compactor drives through thin posts (0.05 x 0.6 u) beside its own road job, up to 40 cm deep, at (-22.6,-37.2) to (-24.1,-39.5) on its way home; an earlier build at (-7.5,-52.1). Probably the road's stakes (js/roadworks.js), not checked: driven round, or taken up first.
 - [ ] BUG-555 (parts of vehicle models in the air; test:affected did not pick the tests): cured on fix/solid-vehicles27, not on main.
 - [ ] BUG-559 (the steering wheel stood still while he drove, 12 vehicle files; no wheel at all in the two older tractors): cured on fix/solid-vehicles28 (js/cabcontrols.js), NOT live. Tick it when it is on main.
 - [ ] (no number yet, Driving #58, 2026-12-25) tests/dock-way.test.js fails 2 of 14 at some times of the day (red at 01:00 UTC, green with the clock 8 h back, the same on 8af5ec8b): the test, or the swimming, hangs on the real clock.

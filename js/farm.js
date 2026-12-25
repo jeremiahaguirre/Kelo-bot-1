@@ -574,12 +574,26 @@ async function farmAtCoupling(v, key) {
       // (there, but crosswise, is not there: the mixer jumped 6 u round into its place)
       return here() && (nose || Math.abs(manWrap(state.botRotY - h)) < 0.35);
     }
+// Before the tool he set down, where ten units straight ahead leave no room to turn: ahead only as far as a bend away from there is free, the tool as solid as
+// the rest, and round it. (Before the seed drill he pulled up to the rails of the cattle pen, 1.4 u free before him and behind: no way was found from there in
+// any run, the valley's driver worked him out in a minute or more, now and then not at all, BUG-579.) Null: ten ahead do, or there is no such bend
+function farmClearBend(me, from, h) {
+      const R = me.turnR, bends = p => [1.5, 1.1, 0.8].flatMap(k => [1, -1].map(lock => farmShuntMove(p, 1, lock, R, R * k))), was = farmImplState.round; farmImplState.round = true;
+      try {
+        for (const d of [10, 8.5, 7, 6, 5, 4.2, 3.5, 2.8, 2]) {
+          const n = Math.ceil(d / 0.35), path = [{ ...from, h, rev: false }]; for (let i = 1; i <= n; i++) path.push({ x: from.x + Math.sin(h) * d * i / n, z: from.z + Math.cos(h) * d * i / n, h, rev: false });
+          if (!farmPathClear(me, path)) continue; const end = path[n], arc = bends(end).find(a => farmPathClear(me, [{ ...end }, ...a])); if (arc) return d === 10 ? null : path.concat(arc);
+        }
+      } finally { farmImplState.round = was; }
+      return null;
+    }
 // Away from the implement he set down, straight, till he is clear of it: a tractor forward, the combine back into its bay
 async function farmClearOf(v, key) {
       const bay = farmCouplingPoint(key), h = state.botRotY, rev = key === 'header', k = rev ? -1 : 1, from = { ...state.botPos };
       const me = typeof drvRiding === 'function' && drvRiding();
-      // (well away where there is room: turning round 2.5 m before a tool he caught its corner by 2 cm and was held there for good)
-      for (const d of rev ? [Math.hypot(bay.x - from.x, bay.z - from.z)] : [10, 7, 4, 3, 2, 1.2]) {
+      const bend = !rev && me && farmClearBend(me, from, h); if (bend) await farmFollow(v, bend[bend.length - 1], farmPaced(bend));
+      // (else well away where there is room: turning round 2.5 m before a tool he caught its corner by 2 cm and was held there for good)
+      for (const d of bend ? [] : rev ? [Math.hypot(bay.x - from.x, bay.z - from.z)] : [10, 7, 4, 3, 2, 1.2]) {
         const n = Math.ceil(d / 0.35), path = [{ ...from, h, rev }];
         for (let i = 1; i <= n; i++) path.push({ x: from.x + Math.sin(h) * d * k * i / n, z: from.z + Math.cos(h) * d * k * i / n, h, rev });
         if (me && n && farmPathClear(me, path)) { await farmFollow(v, path[n], path); break; }

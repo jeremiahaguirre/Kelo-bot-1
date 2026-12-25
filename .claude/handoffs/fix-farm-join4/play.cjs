@@ -3,7 +3,7 @@
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), { serve, glCounts } = require('../../../scripts/perf-lib.cjs'), { CLOCK } = require('../../../scripts/solid-check.cjs');
 (async () => {
   const [,, site, file, arg = '{}'] = process.argv, srv = await serve(path.resolve(site)), save = JSON.parse(fs.readFileSync(process.env.SAVE || process.env.S + '/farm.json')), b = await chromium.launch(), p = await (await b.newContext({ viewport: { width: +(process.env.W || 400), height: +(process.env.HH || 225) }, serviceWorkers: 'block' })).newPage(), errors = [];
-  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => { if (/^PLAY /.test(m.text())) console.log(m.text().slice(5)); });
+  p.on('pageerror', e => errors.push(String(e.stack || e.message).slice(0, 600))); p.on('console', m => { if (/^PLAY /.test(m.text())) console.log(m.text().slice(5)); });
   if (process.env.OUT) { fs.mkdirSync(process.env.OUT, { recursive: true }); await p.exposeFunction('__save', (n, d) => fs.writeFileSync(process.env.OUT + '/' + n, Buffer.from(d.slice(d.indexOf(',') + 1), 'base64'))); }
   if (process.env.NODRAW) await p.addInitScript(glCounts, { nodraw: true });
   // (nothing is drawn while window.__draw is off: the start costs no pictures)

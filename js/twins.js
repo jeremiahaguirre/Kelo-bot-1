@@ -248,6 +248,7 @@ function twinBatchHolds(r, B, id) {
       const e = o.matrixWorld.elements;
       if (e[0] * (e[5] * e[10] - e[9] * e[6]) - e[4] * (e[1] * e[10] - e[9] * e[2]) + e[8] * (e[1] * e[6] - e[5] * e[2]) <= 0) return false;
       if (L.pass === T.pass ? !L.same : !twinLookSame(m, L)) return false;
+      if (r.geo.boundingSphere === null) r.geo.computeBoundingSphere();   // (its shape was swapped between the look round and its turn, or let go of its measure: three.js would do the same, BUG-516)
       T.sphere.copy(r.geo.boundingSphere).applyMatrix4(o.matrixWorld);
       if (!T.frustum.intersectsSphere(T.sphere)) return true;
       const w = B.where, k = id * 19, A = B.anchor, c = m.color;

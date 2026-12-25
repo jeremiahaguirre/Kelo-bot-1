@@ -35,3 +35,16 @@ test("the plants' flood lamps stand clear of the truck loop and of every road", 
   const r = ask(`const P = SITE.plants, W = P.weighbridge, X = P.washout; return [[P.gate.x - 3, P.gate.z + 9], [P.gate.x + 12, P.gate.z + 7], [W.x + W.l / 2 + 4, W.z + 6], [X.x - 2, X.z + 6]].map(([x, z]) => [1.9, 1.6, 1.3, 1.0].find(o => [-1.5, 1.5].every(d => signLampClear(x + d, z + 0.17 + o))) || 0);`);
   r.forEach((o, i) => assert.ok(o >= 1, `sign ${i}: ${o}`));
 });
+test('the lamps are one draw a material and the light on boards and walls one for four sheets, not one a kind and part; the mirror behind the whole front wall is not drawn', () => {
+  const s = fs.readFileSync(path.join(__dirname, '../js/signlamps.js'), 'utf8'), h = fs.readFileSync(path.join(__dirname, '../js/house.js'), 'utf8');
+  assert.ok(!/InstancedMesh/.test(s) && /by\.forEach\(\(B, n\) =>/.test(s) && /i \+= 4/.test(s));
+  const THREE = require('three'), places = new Function('THREE', 'SIGN_LAMP', s.slice(s.indexOf('function signLampPlaces('), s.indexOf('function signLampsBake(')) + 'return signLampPlaces;')(THREE, { u: 1.6 });
+  const S = (kind, plan) => ({ ry: 0.3, frame: new THREE.Matrix4().makeRotationY(0.3).setPosition(5, 2, 1), spec: { kind }, plan }), foot = { y: 0.5, z: 0 };
+  const r = [places(S('bar', { w: 4, foot }), 'arm').length, places(S('bar', { w: 4, foot }), 'bar').length, places(S('neck', { w: 7, foot, xs: [-2, 0, 2] }), 'lamp').length];
+  assert.deepEqual(r, [2, 1, 3]);
+  assert.match(h, /H\.frame\.visible = !\(camera\.position\.z > H\.at\.z \+ 1 && [^;]*houseFrontWall\.mat\.opacity > 0\.995\)/);
+  // (nor are they drawn while no sign with lamps is in the lens)
+  const lens = new Function('THREE', 'signLamps', 'camera', s.slice(s.indexOf('const signLens ='), s.indexOf('function signLampsFrame(')) + 'return signLampsInLens();'), cam = new THREE.PerspectiveCamera(50, 1.6, 0.1, 900); cam.updateMatrixWorld();
+  const list = z => ({ list: [{ on: true, at: new THREE.Vector3(0, 0, z), plan: { w: 4 } }] });
+  assert.equal(lens(THREE, list(-40), cam), true); assert.equal(lens(THREE, list(60), cam), false);
+});

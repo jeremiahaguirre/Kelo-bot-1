@@ -1,0 +1,39 @@
+8c8
+< const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
+---
+> const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs'), ...(process.env.EXTRA ? require(process.env.EXTRA) : {}) };
+13c13
+<   try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+---
+>   try { localStorage.setItem('kelo-graphics', 'high'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+63d62
+<   if (process.env.LEVEL) await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); } catch (e) {} }, process.env.LEVEL);   // (LEVEL=high, balanced or fast, which it is without: what is built only on the higher levels stands there too)
+71d69
+<     if (arg.freeWill !== true && state.workshop) delete state.workshop.line;   // (floor 2's board line stands, as in a save from before it was brought in: js/electronicsmove.js. A part that plays its delivery calls lineNewGame itself)
+77a76
+>   if (process.env.LATE) { await page.evaluate(require('./pc-jobs.cjs').LATER, { late: true, built: 0 }); await page.evaluate(async () => { for (let i = 0; i < 90; i++) { if (typeof state !== 'undefined') state.isPracticing = true; await window.__clock.go(1000 / 30); } }); }
+80c79
+<   await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
+---
+>   await page.evaluate(f => { window.__ft = f; }, process.env.FT || ''); await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
+94c93
+<     const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
+---
+>     const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.end += ` @he ${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)}${state.speechBubble?' "'+String(state.speechBubble).slice(0,90)+'"':''}`; e.v = state.vehicles.map(v => [v.name.slice(0, 22), +v.x.toFixed(1), +v.z.toFixed(1), +(v.rotY || 0).toFixed(2)].join()).join(' | '); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
+104c103
+<       took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
+---
+>       took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (window.__ft && S.step.includes(window.__ft)) { const k = keloGroup.position; (window.__fl = window.__fl || []).length < 90 && window.__fl.push([+((C.now - from) / 1000).toFixed(2), state.riding ? 'ride' : 'foot', typeof vehClimb !== 'undefined' && vehClimb ? 'climb ' + vehClimb.dir : '-', keloSim.walking ? 'walk' : '', 'drawn', k.x.toFixed(2), k.y.toFixed(2), k.z.toFixed(2), 'bot', state.botPos.x.toFixed(2), state.botPos.z.toFixed(2)].join(' ')); } if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
+106c105
+<     return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), level: graphicsLevel, ...S.report() };
+---
+>     return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), fl: window.__fl, ml: typeof maintLog !== 'undefined' ? maintLog.slice(-60).map(e => JSON.stringify(e).slice(0, 220)) : 0 /*__ml*/, game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
+129c128
+<   console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, level ${process.env.LEVEL || 'fast'}, site ${SITE}`);
+---
+>   console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, site ${SITE}`);
+150,151c149
+<   console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); { const w = out.filter(r => r.level && r.level !== (process.env.LEVEL || 'fast')); if (w.length) console.log('ENDED ON ANOTHER LEVEL: ' + w.map(r => r.name + ' ' + r.level).join(', ')); }
+<   console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
+---
+>   console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));

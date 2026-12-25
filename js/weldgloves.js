@@ -465,6 +465,9 @@ function weldGloveFollow(g, hand, dt) {
       }
       weldGloveShape(g, dt); return true;
     }
+// His palm and wrist as his skin draws them, there or not: asked of the hand as it is now, for another skin brings its own (a list kept from the
+// skin before left the new one's palm standing in the glove, and its corners came through the leather). What he holds stays as it is
+function wgOwnPalm(hand, on) { for (const c of hand.children) if (c.isMesh && keloBuiltParts.has(c)) c.visible = on; }
 const WG_NONE = { at: 'none', group: {} };   // (his leather pair is not loaded: the others still hide his fingers inside them)
 // Every frame, after his pose is final (js/welding.js updateWeldingRigAfterPose)
 function weldGlovesFrame(dt) {
@@ -478,7 +481,7 @@ function weldGlovesFrame(dt) {
         g.group.visible = Boolean(shown);
         const hand = weldGloveHand(side), bare = !(shown && g.at === 'on') && !(thin && nitrileGloves[side].at === 'on') && !wgMore.some(q => q[side] && q[side].at === 'on');
         // (inside a glove that is on, his own fingers are not drawn: in a tight fist the thumb came through the leather)
-        if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); (hand.userData.palmSkin || (hand.userData.palmSkin = hand.children.filter(c => c.isMesh))).forEach(c => { c.visible = bare; }); }   // (nor his palm: its square corner showed by the first knuckle)
+        if (hand && hand.userData.thumb) { hand.userData.thumb.visible = bare; hand.userData.fingers.forEach(q => { q.base.visible = bare; }); wgOwnPalm(hand, bare); }   // (nor his palm: its square corner showed by the first knuckle)
         if (!shown || !hand) continue;
         did = weldGloveFollow(g, hand, dt) || did;
       }

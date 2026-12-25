@@ -1528,7 +1528,7 @@ async function noticeNewPlaces() {
       if (!todo.length || state.isBusy || state.isBuilding || state.isCollectingMail || state.isPracticing || state.isSleeping || state.riding) return false;
       // (nor on his way on foot to a vehicle he was sent for: he went to the Workshop instead and the drive gave up)
       if ((typeof vehDriveRunning !== 'undefined' && vehDriveRunning) || (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay)) return false;
-      if (typeof hasQueuedFreeJob === 'function' && hasQueuedFreeJob()) return false;
+      if (typeof freeJobSoon === 'function' && freeJobSoon()) return false;
       state.isBusy = true;
       try {
         // (a trip away, e.g. the LA train, ends the walk: he is not here to find anything; tried again later)

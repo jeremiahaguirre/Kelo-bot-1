@@ -305,8 +305,8 @@ describe('he can walk to the nozzle from where he parks', () => {
       fuelDrawnBoxes = (id, m, x, z, r) => [id === 'bowser' ? box(x, z, r, 2.5, 1.4, 0.6) : box(x, z, r, 3.6, 1.6, 0)];
       fuelRigs = { bowser: { hook: { x: -2, z: 0 }, reel: { x: -1.9, z: 0 }, out: { x: -1, z: 0 } } };
       fuelPumpSpot = (h, o) => ({ x: h.x + o.x * 0.85, z: h.z + o.z * 0.85 });
-      fuelFillers = () => [{ at: { x: 40, z: -132 }, stand: { x: 40, z: -133.6 }, n: { x: 0, z: -1 } }];
-      fuelHoseWay = (a, b) => [a, b]; fuelRoundBox = () => null;
+      fuelFillers = () => [{ at: { x: 40, z: -132 }, stand: { x: 40, z: -133.6 }, n: { x: 0, z: -1 }, face: 0 }];
+      fuelHoseWay = (a, b) => [a, b]; fuelRoundBox = () => null; fuelBefore = p => p;
       worldObstacles = [{ x: 40, z: -130, hw: 5, hd: 2, rot: 0, parkedMachine: 'e' }, ...${JSON.stringify(walls)}];
       const was = worldObstacles, stop = z => ({ x: 44, z, rotY: 0, bowser: { x: 37, z, rotY: 0 } });
       const near = Boolean(fuelFootWay(ex, tr, stop(-136.2), fuelRound(ex, tr))), wide = Boolean(fuelFootWay(ex, tr, stop(-140), fuelRound(ex, tr))), kept = worldObstacles === was;

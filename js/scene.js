@@ -330,7 +330,7 @@ function initDiorama3D() {
       });
 
       // The world's shaders are prepared before the first picture (js/shaderwarm.js shaderWarmHold): the game runs, the
-      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most. In the background where the
+      // canvas is still hidden, and nothing is drawn until they are ready, 6 s at most (10 while the driver is still at them). In the background where the
       // GPU driver can (KHR_parallel_shader_compile), else in slices.
       keloShaderWarmup.t0 = performance.now();
       keloShaderWarmup.parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile'));
@@ -1758,7 +1758,7 @@ function buildNetNode3D() {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
       glass.position.set(0, 1.0, 1.52);
       const screenMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      const frontScreens = [-1.15, 0, 1.15].map(x => {
+      const frontScreens = [-1.4, -0.55, 0.3].map(x => {   // (beside the doorway, 0.9 to 1.7: the third hung in it, he walked out through it)
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), screenMat);
         screen.position.set(x, 1.2, 1.56);
         net.add(screen);
@@ -2330,6 +2330,7 @@ function createPOILabelsDOM() {
 function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+const CAFE_DOOR_AT = new THREE.Vector3();
 function cafeDoorHang(cafe) {
       let hinge = null, open = 0, last = null;
       const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
@@ -2365,10 +2366,13 @@ function cafeDoorHang(cafe) {
       keloEveryFrame(() => {
         if (!hinge) { hang(); return; }
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
+        // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
+        const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
-        hinge.rotation.y = open * 1.5;
+        hinge.rotation.y = open * 1.75;
       });
     }
 
@@ -2418,12 +2422,20 @@ function addObstacle(...list) {
     }
 
 // Changes whenever an obstacle is added, removed or moved, whoever did it
-// (at every asking the whole list, a few hundredths of a millisecond: added up a quarter a frame, a thing moved by hand was noticed up to four frames late, and he
-// went another way round the e-scooter as it was wheeled out, 2026-12-24)
-function obstacleSignatureSum() {
-      let sum = 0;
-      for (const o of worldObstacles) sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37;
+// (asked several times in a frame, over more than a thousand things: added up once a frame, a quarter of them anew each time, so what somebody moves by hand
+// is noticed within four frames. Another list, a longer one or a new version: all of them at once)
+const obstacleSum = { frame: 0, at: -1, of: null, n: 0, ver: 0, sum: 0, part: [0, 0, 0, 0] };
+function obstaclePartSum(k) {
+      const L = worldObstacles, end = Math.floor(L.length * (k + 1) / 4); let sum = 0;
+      for (let i = Math.floor(L.length * k / 4); i < end; i++) { const o = L[i]; sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37; }
       return sum;
+    }
+function obstacleSignatureSum() {
+      const S = obstacleSum, P = S.part, same = S.frame && S.of === worldObstacles && S.n === worldObstacles.length && S.ver === obstacleVersion;
+      if (same && S.at === S.frame) return S.sum;
+      if (same) P[S.frame % 4] = obstaclePartSum(S.frame % 4); else for (let k = 0; k < 4; k++) P[k] = obstaclePartSum(k);
+      S.at = S.frame; S.of = worldObstacles; S.n = worldObstacles.length; S.ver = obstacleVersion; S.sum = P[0] + P[1] + P[2] + P[3];
+      return S.sum;
     }
 // The things that reach within OBSTACLE_NEAR of a spot, in the list's own order: his own few steps look at these and not at the whole valley's
 // (K: whose spot, each keeps its own list till it is a few units off, or till something was added, gone or moved)
@@ -2738,6 +2750,14 @@ function pathCellsOf(o, R) {
       K.of.set(o, e);
       return e.cells;
     }
+// The cells that can lie within R of an obstacle: first and last column, first and last row. (A long thin one, the rail bridge's
+// walls, was looked at in a square as wide as it is long: 15 ms of every way he looked for)
+function pathCellRange(o, reach, R) {
+      let ex = reach, ez = reach;
+      if (o.hw !== undefined) { const c = o.rot ? Math.abs(Math.cos(o.rot)) : 1, s = o.rot ? Math.abs(Math.sin(o.rot)) : 0, hd = o.hd || 0; ex = Math.min(ex, c * o.hw + s * hd + R + PATH_CELL); ez = Math.min(ez, s * o.hw + c * hd + R + PATH_CELL); }
+      return [Math.max(0, Math.floor((o.x - ex - PATH_MIN_X) / PATH_CELL)), Math.min(PATH_COLS - 1, Math.floor((o.x + ex - PATH_MIN_X) / PATH_CELL)),
+        Math.max(0, Math.floor((o.z - ez - PATH_MIN_Z) / PATH_CELL)), Math.min(PATH_ROWS - 1, Math.floor((o.z + ez - PATH_MIN_Z) / PATH_CELL))];
+    }
 function pathBlockedGrid(to, from = null) {
       const blocked = new Uint8Array(PATH_COLS * PATH_ROWS);
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2747,8 +2767,7 @@ function pathBlockedGrid(to, from = null) {
         if (obstacleHoldsTarget(o, to) || touching.has(o)) continue;
         const reach = (o.r || 0) + R + PATH_CELL;
         if (!pathByTheBridge(o, reach)) { const L = pathCellsOf(o, R); for (let i = 0; i < L.length; i++) blocked[L[i]] = 1; continue; }
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -2759,8 +2778,7 @@ function pathBlockedGrid(to, from = null) {
       }
       touching.forEach((d0, o) => {
         const reach = (o.r || 0) + R + PATH_CELL;
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -3179,9 +3197,41 @@ function findPath(from, to) {
       const now = performance.now(), key = pathNoKey(from, to);
       const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
       if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
-      const path = findPathNow(from, to);
+      const path = pathLoadRoom(findPathNow(from, to), from, to);
       if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
       return path;
+    }
+// With something in his arms that sticks out he keeps so far from a wall that it clears it too, where there is room: his ways hug the corners at his own
+// radius, and he swings wide of a bend at speed: the feed sack went along the big barn 16 to 21 cm deep in its boards. The bends of the way are moved, each as
+// far as the way stays clear (pathLoadRoom), and beside a wall he bears off from it as he goes (pathLoadBear)
+const PATH_LOAD = { most: 0.9, air: 0.12, o: null, at: 0, w: 0 };
+function pathLoadNeed() {
+      const o = !state.riding && typeof carriedObject !== 'undefined' && carriedObject, L = PATH_LOAD; if (!o || !o.parent || typeof THREE === 'undefined' || !THREE.Box3 || typeof keloGroup === 'undefined' || !keloGroup) return 0;
+      const t = Date.now(); if (L.o === o && t - L.at < 1000) return L.w; if (L.o !== o) L.w = 0;
+      o.updateWorldMatrix(true, true); const back = new THREE.Matrix4().copy(keloGroup.matrixWorld).invert(), b = new THREE.Box3(), m = new THREE.Matrix4(); let w = 0;
+      o.traverse(q => { if (!q.isMesh || !q.visible || !q.geometry) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(back, q.matrixWorld)); w = Math.max(w, Math.abs(b.min.x), Math.abs(b.max.x), b.max.z); });   // (to the sides, and ahead: he turns)
+      w = Number.isFinite(w) ? Math.min(L.most, w * keloGroup.scale.x) + L.air : 0; Object.assign(L, { o, at: t, w: w > KELO_RADIUS + PATH_MARGIN ? w : 0 }); return L.w;
+    }
+// Off the nearest wall: which way (a unit) and how much is wanting, or null where the other side is as near
+function pathLoadOff(x, z, need) {
+      const near = worldObstacles.filter(o => obstacleProbe(o, x, z).d < need + 0.3), room = (u, w) => near.reduce((d, o) => Math.min(d, obstacleProbe(o, u, w).d), need), d = room(x, z); if (d >= need - 0.01) return null;
+      const gx = room(x + 0.05, z) - room(x - 0.05, z), gz = room(x, z + 0.05) - room(x, z - 0.05), l = Math.hypot(gx, gz); if (l < 1e-6) return null;
+      const k = Math.max(0.05, need - d); return room(x + gx / l * k, z + gz / l * k) > d ? { x: gx / l, z: gz / l, k } : null;
+    }
+function pathLoadBear(x, z, wp, dir) {
+      const need = pathLoadNeed(); if (!need || wp.door || Math.hypot(wp.x - x, wp.z - z) < 1.5) return dir;
+      const o = pathLoadOff(x, z, need); if (!o) return dir;
+      const k = Math.min(1, o.k / 0.3), into = Math.min(0, dir[0] * o.x + dir[1] * o.z), u = dir[0] - into * o.x * k + o.x * k * 0.5, w = dir[1] - into * o.z * k + o.z * k * 0.5, l = Math.hypot(u, w) || 1; return [u / l, w / l];
+    }
+function pathLoadRoom(path, from, to) {
+      const need = path && path.length > 1 ? pathLoadNeed() : 0; if (!need) return path;
+      const out = path.map(p => ({ ...p }));
+      for (let i = 0; i < out.length - 1; i++) for (let n = 0, a = i ? out[i - 1] : from, b = out[i + 1]; n < 6 && !out[i].door; n++) {
+        const q = out[i], o = pathLoadOff(q.x, q.z, need); if (!o) break;
+        const r = { ...q, x: q.x + o.x * o.k, z: q.z + o.z * o.k }; if (!segmentClear(a.x, a.z, r.x, r.z, to) || !segmentClear(r.x, r.z, b.x, b.z, to)) break;
+        out[i] = r;
+      }
+      return out;
     }
 function findPathNow(from, to) {
       currentPathPartial = false;
@@ -3356,6 +3406,7 @@ function walkGiveUp(why) {
       currentPathKey = '';
       walkStuck.fails = 0;
       walkStuck.key = '';
+      if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
       if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);
@@ -3473,8 +3524,8 @@ function nextPathDirection(px, pz, target, dt = 0) {
       if (walkSqueezeTo && (moved || Math.hypot(walkSqueezeTo.x - px, walkSqueezeTo.z - pz) < 0.2)) walkSqueezeTo = null;
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
       // Near a corner of the path and the one after it is in plain view: on to that one (at speed he
-      // swings wide of a corner and would otherwise loop back to touch it)
-      while (!walkSqueezeTo && currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
+      // swings wide of a corner and would otherwise loop back to touch it; not one round an open door, js/boarding.js boardRoundDoor)
+      while (!walkSqueezeTo && currentPath.length > 1 && !currentPath[0].door && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
       // The way is shut: he got as close as he can
       if (currentPathPartial && currentPath.length <= 1) {
         const end = currentPath[0];
@@ -3491,7 +3542,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       const wp = currentPath[0] || goal;
       const dx = wp.x - px, dz = wp.z - pz;
       const len = Math.hypot(dx, dz) || 1;
-      return [dx / len, dz / len];
+      return pathLoadBear(px, pz, wp, [dx / len, dz / len]);
     }
 
 // Hard guarantee: never end a step inside something solid
@@ -3694,7 +3745,7 @@ function keloWalkStep(h, st) {
         hold();
       }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
-      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
+      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos, { x: fx, z: fz })) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
         const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);
@@ -3770,6 +3821,7 @@ function keloMakeClock() {
 
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
+      obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and
       // finishKeloPose() (js/animations.js) blends him smoothly toward it
@@ -3912,7 +3964,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
-          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z);   // sunk into the mattress (js/house.js, js/softrest.js)
+          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z + (typeof skinBedDown === 'function' ? skinBedDown() : 0));   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)
           keloAction('sleep');

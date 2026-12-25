@@ -47,7 +47,7 @@ function farmBarnOpen() { const b = farmState().buildings.barn; return Boolean(b
 // The slab and the stalls' beds as his floor (js/scene.js keloFloorAt), or null
 function farmBarnFloorAt(x, z) {
       const S = typeof state !== 'undefined' && state.farm && state.farm.site;
-      if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || typeof farmBuildingMeshes === 'undefined' || (state.farm.buildings.barn || {}).stage !== 'done') return null;
+      if (!S || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || typeof farmBuildingMeshes === 'undefined' || (state.farm.buildings.barn || {}).stage !== 'done' || !farmByBuilding(x, z)) return null;
       const up = typeof farmLoftFloor === 'function' ? farmLoftFloor(x, z) : null; if (up !== null) return up;
       return farmInFloor(x, z);
     }
@@ -284,7 +284,12 @@ function farmInShadows(g) {
       g.traverse(o => { if (!o.isMesh) return; const shade = o.material === farmInShadeMat.m; o.castShadow = shade || Boolean(o.parent.userData.solidDoor); o.userData.castLocked = o.userData.fcamKeep = true; if (shade) { o.receiveShadow = false; o.name = 'farmBarn:shade'; o.userData.solidPass = 'only a shadow'; o.raycast = () => {}; if (typeof KeloVehicleShadowLayers === 'function') o.layers = new KeloVehicleShadowLayers(o); /* (in the shadow pass alone, js/vehiclebudget.js: drawn in the picture too, unseen, it was a draw and a shader of its own) */ } });
     }
 // Shown or not; hidden it is still in his way (js/solid.js)
-function farmInShow(o, on) { if (o && (o.visible !== on || o.userData.solidKept === on)) { o.visible = on; o.userData.solidKept = !on; } }
+// (rest: hidden, and he is not by its building: nothing in there moves and nobody asks after it, js/matrixfast.js need not go through it in every picture)
+function farmInShow(o, on) {
+      if (!o) return; if (o.visible !== on || o.userData.solidKept === on) { o.visible = on; o.userData.solidKept = !on; }
+      if (on) { o.userData.rest = false; return; } if (o.userData.restAt === undefined && o.parent) { const e = o.matrixWorld.elements; if (e[12] || e[14]) o.userData.restAt = farmPlaceAt(e[12], e[14]); }
+      const at = o.userData.restAt, p = state.botPos; o.userData.rest = Boolean(at && p) && farmPlaceAt(p.x, p.z) !== at;
+    }
 
 // --- Drawn only when it can be seen ---------------------------------------------------------------------------------
 function farmInBuild() {

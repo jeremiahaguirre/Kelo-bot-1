@@ -8,11 +8,11 @@ const path = require('node:path');
 const { createGameContext, runInCtx } = require('./harness');
 const DAMP_TO = fs.readFileSync(path.join(__dirname, '..', 'js/animations.js'), 'utf8').match(/^const dampTo = .*;$/m)[0];
 
-it('a truck that braked hard stands level a second later', () => {
+const brake = (name, kind) => {
   const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/vehicles.js']);
   const r = JSON.parse(runInCtx(ctx, `
     ${DAMP_TO}
-    state.vehicles = [{ id: 'f', name: 'A pickup truck', kind: 'car', x: 0, z: 0, rotY: 0, fuel: 100, wear: 0 }];
+    state.vehicles = [{ id: 'f', name: '${name}', kind: '${kind}', x: 0, z: 0, rotY: 0, fuel: 100, wear: 0 }];
     state.riding = 'f';
     getIslandGroundHeight = () => 0; globalThis.groundKindAt = () => 'road'; globalThis.groundIsDry = () => false; _vehEmitPuff = () => {}; _vehTickDust = () => {};
     (() => {
@@ -24,6 +24,14 @@ it('a truck that braked hard stands level a second later', () => {
       for (let i = 0; i < 180; i++) { t += 1000 / 60; vehicleRideFrame(t); }
       return JSON.stringify({ most, rest: m.rotation.z });
     })()`));
+  return r;
+};
+it('a truck that braked hard stands level a second later', () => {
+  const r = brake('A pickup truck', 'car');
   assert.ok(r.most > 0.01, `it dives as it stops (${r.most} rad)`);
   assert.ok(Math.abs(r.rest) < 0.002, `level again: ${r.rest} rad`);
+});
+// (BUG-528: the grader's tail, 8.7 u behind its middle, came down 35 cm as it pulled away, into the edge of the pad behind it)
+it('what has no springs does not nod at all: the grader, the bulldozer, a roller', () => {
+  for (const [n, k] of [['A motor grader with a 14 ft moldboard', 'grader'], ['A crawler bulldozer with a six-way blade', 'dozer'], ['A tandem vibratory asphalt roller', 'tandemroller']]) assert.equal(Math.abs(brake(n, k).most), 0, n);
 });

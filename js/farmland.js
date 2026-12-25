@@ -81,6 +81,20 @@ function farmBuildingRect(key) {
       const c = farmWorld(B.at[0], B.at[1]);
       return { x: c.x, z: c.z, hw: B.w * FARM_U / 2, hd: B.d * FARM_U / 2, w: B.w * FARM_U, d: B.d * FARM_U };
     }
+// Which building a spot is in or by (5 units round it, their ramps and the porch with them), or null: asked many times a frame, so the places are kept
+const FARM_BY = 5, farmPlaces = { S: null, x: 0, z: 0, id: '', list: [] };
+function farmPlacesNow() {
+      const S = farmSite(), P = farmPlaces; if (!S) return null;
+      if (P.S !== S || P.x !== S.minX || P.z !== S.maxZ || P.id !== S.id) { P.S = S; P.x = S.minX; P.z = S.maxZ; P.id = S.id; P.list = Object.keys(FARM_BUILDINGS).map(key => { const r = farmBuildingRect(key); return { key, x: r.x, z: r.z, hw: r.hw + FARM_BY, hd: r.hd + FARM_BY }; }); }
+      return P.list;
+    }
+function farmPlaceAt(x, z) {
+      const L = farmPlacesNow(); if (!L) return null;
+      let best = null, d = Infinity; for (const b of L) { const dx = Math.abs(x - b.x), dz = Math.abs(z - b.z); if (dx > b.hw || dz > b.hd) continue; const q = Math.max(dx / b.hw, dz / b.hd); if (q < d) { d = q; best = b.key; } }
+      return best;
+    }
+// Is it by any of them
+function farmByBuilding(x, z) { const L = farmPlacesNow(); if (L) for (const b of L) if (Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd) return true; return false; }
 function farmFieldRect(L) {
       const a = farmWorld(L.x0, L.d0), b = farmWorld(L.x1, L.d1);
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };
@@ -97,6 +111,23 @@ function farmFieldIndexAt(x, z, pad = 0) {
       return -1;
     }
 // Does a straight drive from a to b go over a crop field (other than the ones a and b are in)? Sampled every unit
+// The farmhouse's porch and its step, half a metre round them: he goes up there to the door, and past it on the grass. On his way by he went along its edge and off its corner, 4.7 cm in it
+const FARM_PORCH_BY = 0.8;
+function farmPorchBox() {
+      const b = state.farm && state.farm.buildings && state.farm.buildings.farmhouse; if (!b || b.stage !== 'done' || typeof FARM_PORCH === 'undefined') return null;
+      const r = farmBuildingRect('farmhouse'), f = typeof farmTurned === 'function' && farmTurned('farmhouse') ? -1 : 1, a = r.z + f * r.hd, e = a + f * ((FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U + FARM_PORCH_BY), w = r.hw * 0.8 + FARM_PORCH_BY;
+      return { x0: r.x - w, x1: r.x + w, z0: Math.min(a, e), z1: Math.max(a, e) };
+    }
+function farmOnPorch(Q, x, z) { return x > Q.x0 && x < Q.x1 && z > Q.z0 && z < Q.z1; }
+// Does the straight line lead over it, from and to a spot that is not on it
+function farmOverPorch(a, b) {
+      const Q = farmPorchBox(); if (!Q || farmOnPorch(Q, a.x, a.z) || farmOnPorch(Q, b.x, b.z)) return false;
+      let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[a.x, b.x - a.x, Q.x0, Q.x1], [a.z, b.z - a.z, Q.z0, Q.z1]]) {
+        if (Math.abs(d) < 1e-9) { if (p <= lo || p >= hi) return false; continue; }
+        const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); if (t0 >= t1) return false;
+      }
+      return true;
+    }
 function farmOverFields(a, b) {
       const fa = farmFieldIndexAt(a.x, a.z, 1), fb = farmFieldIndexAt(b.x, b.z, 1), L = Math.hypot(b.x - a.x, b.z - a.z);
       for (let s = 0; s <= L; s += 1) {
@@ -316,6 +347,7 @@ function farmPathBlocked() {
           if (G.blocked[r * G.cols + c] !== 1 && obstacleProbe(o, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell).d < pad) G.blocked[r * G.cols + c] = 1;
         }
       }
+      const Q = farmPorchBox(); if (Q) for (let r = Math.max(0, Math.floor((Q.z0 - G.z0) / G.cell)); r <= Math.min(G.rows - 1, Math.floor((Q.z1 - G.z0) / G.cell)); r++) for (let c = Math.max(0, Math.floor((Q.x0 - G.x0) / G.cell)); c <= Math.min(G.cols - 1, Math.floor((Q.x1 - G.x0) / G.cell)); c++) if (farmOnPorch(Q, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell)) G.blocked[r * G.cols + c] = 1;
       G.sig = sig;
       return G;
     }
@@ -569,7 +601,7 @@ function farmGridPath(from, to, tight = false) {
       const cells = farmGridSearch(C, R, start, goal, G.cell, i => Math.hypot(cx(i % C) - to.x, cz((i / C) | 0) - to.z), (j, i) => (shut(j, i) ? 0 : blocked[j] ? 6 : 1));
       // (his own square free and all those round it narrow, between the front wheels of a tractor: once more, those squares too)
       if (!cells) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
-      return farmGridPull(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b));
+      return farmGridPull(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b) && !farmOverPorch(a, b));
     }
 // The shortest way over a grid of C by R squares: cost(to, from) is what a step onto a square counts, 0 for a shut one. null when there is none
 function farmGridSearch(C, R, start, goal, cell, h, cost) {
@@ -676,10 +708,11 @@ function farmPathInside(from, to) {
       const house = typeof farmHouseWay === 'function' ? farmHouseWay(from, to) : null;
       if (house) return house;
       const hens = typeof farmCoopWay === 'function' ? farmCoopWay(from, to) : null; if (hens) return hens;
+      const pump = typeof farmPumpWay === 'function' ? farmPumpWay(from, to) : null; if (pump) return pump;
       const shed = typeof farmShedWay === 'function' ? farmShedWay(from, to) : null; if (shed) return shed; const dairy = typeof farmMilkWay === 'function' ? farmMilkWay(from, to) : null; if (dairy) return dairy; const packing = typeof farmPackWay === 'function' ? farmPackWay(from, to) : null; if (packing) return packing;
       const wide = farmDrivePath(from, to);
       if (wide) return wide;
-      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];
+      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to) && !farmOverPorch(from, to)) return [{ x: to.x, z: to.z }];
       return farmGridPath(from, to);
     }
 function farmCrossesFence(a, b) {
@@ -688,11 +721,13 @@ function farmCrossesFence(a, b) {
     }
 // One of them in the farm and the other out of it, with its fence all round: the way between them goes through the gate, open or shut
 function farmFenceBetween(a, b) { return Boolean(farmSite()) && state.farm.land.fenced >= 1 && farmInSite(a.x, a.z, 0) !== farmInSite(b.x, b.z, 0); }
+// At the heaps outside the east line, while there is no fence yet
+function farmByHeaps(p) { const S = farmSite(); return !(state.farm.land.fenced >= 1) && p.x >= S.maxX && p.x < S.maxX + 24 && p.z > S.minZ - 4 && p.z < S.maxZ + 4; }
 // Is this point on the farm side of the lane (the farm, or past the north yard's grid on the lane)?
 function farmPathRegion(p) {
       const S = farmSite();
       if (!S) return false;
-      if (farmInSite(p.x, p.z, 4)) return true;
+      if (farmInSite(p.x, p.z, 4) || farmByHeaps(p)) return true;
       const L = farmLaneProbe(p.x, p.z);
       return L.d < 16 && L.s > 22;
     }
@@ -704,6 +739,7 @@ if (typeof findPath === 'function') {
       if (!a && !b) return farmOrigFindPath(from, to);
       // (with the gate shut the fence says which side he is on: a step outside it, at the latch, counted as in, and his way home went back
       // through the shut gate)
+      // (while there is no fence the heaps outside the east line are reached straight over it. He went 300 u round by the gate that is not there, BUG-560)
       const side = state.farm.land.fenced >= 1 && !farmGateOpen() ? 0 : 2;
       const lane = farmLanePoints().map(([x, z]) => ({ x, z }));
       const gate = farmGatePoint(1.5), inGate = farmGatePoint(5);
@@ -715,7 +751,7 @@ if (typeof findPath === 'function') {
       const shut = !farmGateOpen() && state.farm.land.fenced >= 1, end = lane[lane.length - 1];
       const shortOf = (pts, dir) => { const at = farmGateHeld(from, dir), m = Math.hypot(at.x - end.x, at.z - end.z); return [...pts.filter(p => Math.hypot(p.x - end.x, p.z - end.z) > m + 0.5), at]; };
       if (a && b) {
-        const ina = farmInSite(from.x, from.z, side), inb = farmInSite(to.x, to.z, side);
+        const ina = farmInSite(from.x, from.z, side) || farmByHeaps(from), inb = farmInSite(to.x, to.z, side) || farmByHeaps(to);
         if (ina && inb) { currentPathPartial = false; return farmPathInside(from, to); }
         if (!ina && !inb) return [{ x: to.x, z: to.z }];
         if (inb) { const i = fromLane(from); if (shut) return shortOf(lane.slice(i + 1).map(p => ({ ...p })), 'in'); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
@@ -767,6 +803,7 @@ function farmGroundColour(c, x, y, z) {
       // As the north patch draws the yard and its roads (js/scene.js buildNorthPatch3D)
       if (typeof keloRoadColour === 'function' && keloRoadColour(c, x, z)) return c;
       if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z) && y < 0.6) { c.setHex(0x8a8070); return c; }
+      if (F.graded < 1 && farmTornAt(x, z)) c.lerp(farmGroundColours.cut, 0.8 + 0.12 * Math.sin(x * 1.7 + z * 0.9));   // (behind the dozer, till it is graded)
       const w = farmGradeWeight(S, x, z, F.graded) * farmEdgeWeight(S, x, z);
       if (w > 0.02) {
         if (farmInSite(x, z)) {
@@ -883,20 +920,13 @@ function farmClearedAt(z) {
       return c >= 1 || z > S.maxZ - (S.maxZ - S.minZ) * c;
     }
 function farmBuildWild() {
+      farmPushLoaded();
       const S = farmSite();
       if (!S) return;
       farmWildLayout();
-      if (farmWildMeshes) farmWildMeshes.forEach(m => { farmGroup.remove(m); m.geometry.dispose(); });
-      const bark = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 0.9 });
-      const pine = new THREE.MeshStandardMaterial({ color: 0x2f4d2a, roughness: 0.85, flatShading: true });
-      const aspen = new THREE.MeshStandardMaterial({ color: 0x7c9a3c, roughness: 0.8, flatShading: true });
-      aspen.userData.seasonal = 'leaf';
+      if (farmWildMeshes) farmWildMeshes.forEach(m => { farmGroup.remove(m); if (!m.geometry.userData.natureShared) m.geometry.dispose(); });
       const stone = new THREE.MeshStandardMaterial({ color: 0x8c877d, roughness: 0.95, flatShading: true });
-      const trunkG = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5); trunkG.translate(0, 1.1, 0);
-      const pineG = new THREE.ConeGeometry(1.3, 4.2, 7); pineG.translate(0, 3.6, 0);
-      const aspenG = new THREE.IcosahedronGeometry(1.4, 0); aspenG.scale(1, 1.5, 1); aspenG.translate(0, 3.4, 0);
       const stoneG = new THREE.DodecahedronGeometry(0.6, 0); stoneG.scale(1.2, 0.65, 1);
-      const T = farmWildSpots.trees, P = T.filter(t => t.pine), A = T.filter(t => !t.pine);
       const mk = (geo, mat, list, name) => {
         const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length));
         m.name = name; m.userData.farm = true; m.userData.spots = list;
@@ -904,20 +934,22 @@ function farmBuildWild() {
         farmGroup.add(m);
         return m;
       };
-      farmWildMeshes = [mk(trunkG, bark, T, 'farmTrunks'), mk(pineG, pine, P, 'farmPines'), mk(aspenG, aspen, A, 'farmAspens'), mk(stoneG, stone, farmWildSpots.stones, 'farmStones')];
+      farmWildMeshes = [mk(stoneG, stone, farmWildSpots.stones, 'farmStones'), ...farmTreesBuild(farmWildSpots.trees)];   // (the trees: js/farmtrees.js)
       farmRefreshWild();
     }
 // While he clears the land: what the dozer's blade comes to goes over, away from the machine and out of its track, a stone rolls aside. (Since
-// vehicles are solid the first tree held the dozer for good, and no new farm got past its first job, 2026-12-23.) He then takes the limbs off
-// each tree with the saw, and the dozer pushes the logs and the stones of the strip along to its end, outside the east fence, where they stay: a deck
-// a strip. (They went in one frame at the end of a strip, the trees gone and the stones on their piles.) on: the trees are no wall to a vehicle; v: the
+// vehicles are solid the first tree held the dozer for good, and no new farm got past its first job, 2026-12-23.) Whole as they are the trees go along before
+// the blade, with the stones, to the strip's end outside the east fence, where they stay, a deck a strip, and there he takes their limbs off with the saw,
+// several from one place (BUG-560: limbed where they fell, one by one, and pushed in three goes with an empty way back each, the land took 8585 s). (They went in one frame at the end of a strip, the trees gone and the stones on their piles.) on: the trees are no wall to a vehicle; v: the
 // dozer; blade: what it pushes along now, in its order. land.lie, saved: what lies about, { key: [x, z, way it points, 1: limbs off, how high in a heap] };
+// land.deck, saved: { key: 1 } what is on the deck of the strip he is at; land.leafy, saved: the trees in the heaps that still have their limbs.
 // land.deckFrom, saved: how much was cleared the old way, without decks (the stones of that part on the piles by the north fence).
 const farmFelling = { on: false, v: null, going: [], blade: null, saw: null };
 function farmFellSolid(on) { (farmWildMeshes || []).forEach(m => { if (on) m.userData.solidPass = 'the dozer pushes it over'; else delete m.userData.solidPass; }); }   // (js/solid.js)
 function farmFellStart(v) { Object.assign(farmFelling, { on: true, v }); farmFellSolid(true); }
 function farmFellStop() { if (farmFelling.on) { farmBladeDown(); Object.assign(farmFelling, { on: false, v: null, saw: null }); farmFellSolid(false); } }
-const FARM_FELL_MS = 1300, FARM_CLEAR_SWEEPS = 8;
+const FARM_CROWN = 1.5;   // (so far before the blade the first trunk lies: the crowns are as wide to each side, and one ended in the blade)
+const FARM_PUSH_MS = 950, FARM_FELL_MS = 1300, FARM_CLEAR_SWEEPS = 8;
 function farmLying() { const L = state.farm.land; return L.lie || (L.lie = {}); }
 function farmWildList() {
       const W = farmWildSpots; if (W.all && W.all.of === W.trees[0] && W.all.length === W.trees.length + W.stones.length) return W.all;
@@ -925,6 +957,7 @@ function farmWildList() {
       const n = {}; for (const q of all) { q.strip = Math.max(0, Math.min(FARM_CLEAR_SWEEPS - 1, Math.floor((S.maxZ - q.t.z) / D * FARM_CLEAR_SWEEPS))); const k = q.strip + (q.stone ? 's' : 't'); q.slot = n[k] = (n[k] === undefined ? -1 : n[k]) + 1; q.t.wild = q; }
       all.of = W.trees[0]; return (W.all = all);
     }
+function farmDecked(q) { const d = state.farm.land.deck; return Boolean(q.t.decked || (d && d[q.key])); }
 function farmWildOf(strip) { return farmWildList().filter(q => q.strip === strip); }
 // Where a thing lies in the heap before the blade: f ahead of it, l to its left, h up. Logs two side by side in a stack of six rows, the stones before them
 function farmBladeSlot(q) {
@@ -935,49 +968,122 @@ function farmBladeSlot(q) {
 // (the middle of a log is 1.1 from its foot; it lies across the way the blade goes)
 function farmSlotPose(q, x, z, sn, cs) {
       const o = farmBladeSlot(q), px = x + sn * o.f + cs * o.l, pz = z + cs * o.f - sn * o.l; if (q.stone) return { x: px, z: pz, a: 0, h: 0 };
-      return { x: px - cs * 1.1 * q.t.s, z: pz + sn * 1.1 * q.t.s, a: Math.atan2(cs, -sn), h: o.h };   // (a: the way it points from its foot, sin a along x)
+      const k = o.l < 0 ? -1.1 : 1.1;   // (feet to the middle, the crowns out to both sides: that is where he gets at the limbs)
+      return { x: px - cs * k * q.t.s, z: pz + sn * k * q.t.s, a: Math.atan2(cs * k, -sn * k), h: o.h };   // (a: the way it points from its foot, sin a along x)
     }
 function farmDeckAt(strip) { const S = farmSite(); return { x: S.maxX + 4, z: S.maxZ - (strip + 0.5) * (S.maxZ - S.minZ) / FARM_CLEAR_SWEEPS }; }
 // Where it is now: { x, z, h, tilt 0 standing .. 1 lying, a, limbs 1 .. 0 }, or null once a farm of before took it away
 function farmWildPose(q) {
       const t = q.t, L = state.farm.land, lie = L.lie && L.lie[q.key], f = t.fell;
-      if (t.ride) { const r = t.ride, to = r.to(), ms = r.ms || (r.ms = Math.max(500, Math.hypot(to.x - r.from.x, to.z - r.from.z) * 400)), u = Math.min(1, r.ran() / ms), e = u * u * (3 - 2 * u), da0 = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)), da = r.da === undefined ? da0 : da0 + 2 * Math.PI * Math.round((r.da - da0) / (2 * Math.PI)); r.da = da;   // (the same way round all through: as the dozer turned, a log half round to it swung over to the other way in one frame, BUG-489)
-        return { x: r.from.x + (to.x - r.from.x) * e, z: r.from.z + (to.z - r.from.z) * e, h: r.from.h + (to.h - r.from.h) * e, tilt: 1, a: r.from.a + da * e, limbs: r.from.limbs }; }
+      if (t.ride && t.ride.fall && t.ride.ran() < FARM_PUSH_MS) return { ...t.ride.fall(), h: 0, tilt: (t.ride.ran() / FARM_PUSH_MS) ** 2, limbs: 1 };
+      if (t.ride) { const r = t.ride, to = r.to(), ms = r.ms || (r.ms = Math.max(500, Math.hypot(to.x - r.from.x, to.z - r.from.z) * 400)), u = Math.max(0, Math.min(1, (r.ran() - (r.fall ? FARM_PUSH_MS : 0)) / ms)), e = u * u * (3 - 2 * u), da0 = Math.atan2(Math.sin(to.a - r.from.a), Math.cos(to.a - r.from.a)), da = r.da === undefined ? da0 : da0 + 2 * Math.PI * Math.round((r.da - da0) / (2 * Math.PI)); r.da = da;   // (the same way round all through: as the dozer turned, a log half round to it swung over to the other way in one frame, BUG-489)
+        return { x: r.from.x + (to.x - r.from.x) * e, z: r.from.z + (to.z - r.from.z) * e, h: r.from.h + (to.h - r.from.h) * e, tilt: r.from.tilt + (1 - r.from.tilt) * e, a: r.from.a + da * e, limbs: r.from.limbs }; }
       if (lie) { const limbs = q.stone || lie[3] ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1; return { x: lie[0], z: lie[1], h: lie[4] || 0, tilt: 1, a: lie[2], limbs }; }
       if (f) { const u = Math.min(1, f.ran() / FARM_FELL_MS), out = 1 - (1 - Math.min(1, u * 1.5)) ** 2; return { x: t.x + f.ox * out, z: t.z + f.oz * out, h: 0, tilt: u * u, a: Math.atan2(f.dx, f.dz), limbs: 1 }; }
-      if (!t.decked && !farmClearedAt(t.z)) return { x: t.x, z: t.z, h: 0, tilt: 0, a: 0, limbs: 1 };
-      if (!t.decked && !(q.strip / FARM_CLEAR_SWEEPS >= L.deckFrom - 1e-6)) return null;
-      const d = farmDeckAt(q.strip); return { ...farmSlotPose(q, d.x, d.z, 1, 0), tilt: 1, limbs: !q.stone && L.leafy && L.leafy[q.key] ? 1 : 0 };   // (leafy: he could not get to it with the saw, it lies there as it fell)
+      const decked = farmDecked(q); if (!decked && !farmClearedAt(t.z)) return { x: t.x, z: t.z, h: 0, tilt: 0, a: 0, limbs: 1 };
+      if (!decked && !(q.strip / FARM_CLEAR_SWEEPS >= L.deckFrom - 1e-6)) return null;
+      const d = farmDeckAt(q.strip); return { ...farmSlotPose(q, d.x, d.z, 1, 0), tilt: 1, limbs: q.stone || !(L.leafy && L.leafy[q.key]) ? 0 : farmFelling.saw && farmFelling.saw.key === q.key ? farmFelling.saw.left : 1 };   // (leafy: he could not get to it with the saw, it lies there as it fell)
     }
+// land.push, saved: what the blade has before it, as it lies there, looked at every other second: loaded again in the middle it lies there (farmBuildWild). The forty
+// trees of a strip stood up again, each in its old place, and he did it all once more (2026-12-25)
+let farmBladeKept = 0;
+function farmBladePose(q) { const p = farmWildPose(q), l = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; if (p.h > 0.05) l.push(+p.h.toFixed(2)); return l; }
+function farmBladeKeep(W) {
+      const L = state.farm.land, n = W.blade ? W.blade.length : 0; if (!n) { if (L.push && farmFelling.on) delete L.push; return; }
+      if (L.push && Date.now() - farmBladeKept < 2000) return; farmBladeKept = Date.now(); L.push = {}; for (const q of W.blade) L.push[q.key] = farmBladePose(q);
+    }
+// (loaded again in the middle of a push)
+function farmPushLoaded() { const L = state.farm && state.farm.land; if (!L || !L.push || farmFelling.on) return; for (const k in L.push) if (!(L.deck && L.deck[k])) farmLying()[k] = L.push[k]; delete L.push; }
 // The blade lets go of what it pushed: it lies there now, as high in the heap as it was
 function farmBladeDown() {
       const W = farmFelling; if (!W.blade) return; const lie = farmLying();
-      for (const q of W.blade) { const p = farmWildPose(q); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; q.t.ride = null; if (p.h > 0.05) lie[q.key].push(+p.h.toFixed(2)); }
-      W.blade = null; farmRefreshWild();
+      for (const q of W.blade) { lie[q.key] = farmBladePose(q); q.t.ride = null; }
+      W.blade = null; delete state.farm.land.push; farmRefreshWild();
     }
+// Where the dozer has gone over the wild land the ground is torn to bare earth: the squares of 3 u it was on, as it goes. Not saved (a thousand squares): the
+// strips done before the page was loaded show his two ways along each, as uneven
+const farmTorn = { set: new Set(), from: -1, x: 1e9, z: 1e9 };
+function farmTornAt(x, z) {
+      const S = farmSite(), L = state.farm.land; if (!S || L.graded >= 1 || !(L.cleared > 0 || farmTorn.set.size)) return false;
+      if (farmTorn.from < 0) farmTorn.from = L.cleared || 0;
+      if (farmTorn.set.has(Math.round(x / 3) + ',' + Math.round(z / 3))) return true;
+      if (L.cleared < farmTorn.from) farmTorn.from = L.cleared;   // (another farm)
+      const D = (S.maxZ - S.minZ) / FARM_CLEAR_SWEEPS, k = (S.maxZ - z) / D; if (k < 0 || k >= farmTorn.from * FARM_CLEAR_SWEEPS || x < S.minX || x > S.maxX + 8) return false;
+      const u = Math.abs((k % 1) - 0.5) * D; return Math.abs(u - D / 4 - 4 * Math.sin(x * 0.047 + Math.floor(k) * 2.1)) < 4 + 1.6 * Math.sin(x * 0.31 + z * 0.2);
+    }
+function farmTearFrame() {
+      const W = farmFelling, T = farmTorn, me = W.on && state.riding && W.v && state.riding === W.v.id && farmGroundMesh && drvRiding(); if (!me) return;
+      const p = state.botPos; if (Math.hypot(p.x - T.x, p.z - T.z) < 1.4 || !farmInSite(p.x, p.z, 8)) return; T.x = p.x; T.z = p.z;
+      if (T.from < 0) T.from = state.farm.land.cleared || 0;
+      const n = T.set.size, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); for (let a = 0; a <= me.len / 2; a += 1.5) for (const l of [-2.4, 0, 2.4]) { const w = l * (1 + 0.45 * Math.sin((p.x + p.z) * 0.6 + l)); T.set.add(Math.round((p.x + sn * a + cs * w) / 3) + ',' + Math.round((p.z + cs * a - sn * w) / 3)); }
+      if (T.set.size === n) return;
+      const g = farmGroundMesh.geometry, P = g.attributes.position, col = g.attributes.color, c = new THREE.Color();
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); if (Math.abs(x - p.x) > 8 || Math.abs(z - p.z) > 8) continue; farmGroundColour(c, x, P.getY(i), z); col.setXYZ(i, c.r, c.g, c.b); }
+      col.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTearFrame());
+// The dozer's tracks pressed into that earth: a print of three grousers under the tail of each track, metre by metre as it goes, the oldest given up for the newest.
+// One draw, there only while land is being cleared, gone once the ground is graded (or the page is loaded again)
+const FARM_TRACKS = { most: 2400, step: 0.96, side: 1.67, wide: 0.95, tail: 2.5, mesh: null, n: 0, x: 1e9, z: 1e9 };
+function farmTrackPrint() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.clearRect(0, 0, 64, 64);
+      for (let k = 0; k < 3; k++) { const y = 3 + k * 21.3; g.fillStyle = 'rgba(38,26,17,0.8)'; g.fillRect(2, y, 60, 6); g.fillStyle = 'rgba(58,41,27,0.42)'; g.fillRect(2, y + 6, 60, 9); g.fillStyle = 'rgba(150,118,84,0.3)'; g.fillRect(2, y + 15, 60, 3); }
+      const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    }
+function farmTrackFrame() {
+      const T = FARM_TRACKS, W = farmFelling, L = state.farm && state.farm.land; if (T.mesh && (!L || L.graded >= 1 || T.mesh.parent !== farmGroup)) { if (T.mesh.parent) T.mesh.parent.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh.material.map.dispose(); T.mesh.material.dispose(); T.mesh = null; T.n = 0; }
+      if (!W.on || !W.v || state.riding !== W.v.id || !farmGroundMesh || typeof document === 'undefined') return;
+      const p = state.botPos, d = Math.hypot(p.x - T.x, p.z - T.z); if (d < T.step) return; T.x = p.x; T.z = p.z; if (d > 3) return;
+      if (!T.mesh) {
+        const g = new THREE.PlaneGeometry(T.wide, T.step * 1.02); g.rotateX(-Math.PI / 2);
+        const m = T.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: farmTrackPrint(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), T.most);
+        m.name = 'farmTrackPrints'; m.userData.solidPass = 'prints in the earth'; m.userData.farm = true; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m); farmGroup.add(m);
+      }
+      const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), at = getAnalyticalGroundHeight, M = new THREE.Matrix4(), up = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3();
+      for (const l of [-T.side, T.side]) {
+        const x = p.x - sn * T.tail + cs * l, z = p.z - cs * T.tail - sn * l, y = (u, w) => at(x + sn * u + cs * w, z + cs * u - sn * w), k = T.step / 2, w = T.wide / 2;
+        f.set(sn * 2 * k, y(k, 0) - y(-k, 0), cs * 2 * k).normalize(); r.set(cs * 2 * w, y(0, w) - y(0, -w), -sn * 2 * w).normalize(); up.crossVectors(f, r).normalize(); if (up.y < 0) up.negate(); r.crossVectors(up, f).normalize();
+        M.makeBasis(r, up, f).setPosition(x, y(0, 0) + 0.035, z); T.mesh.setMatrixAt(T.n % T.most, M); T.n++;
+      }
+      T.mesh.count = Math.min(T.n, T.most); T.mesh.instanceMatrix.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTrackFrame());
 function farmFellFrame() {
       const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
       const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;
-      const under = (x, z, wide) => { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) return null; const ahead = dx * sn + dz * cs, lat = dx * cs - dz * sn; return ahead < -me.len / 2 || ahead > me.len / 2 + 0.5 || Math.abs(lat) > me.half + wide ? null : { ahead, lat }; };
-      if (me && !W.blade) for (const q of farmWildList()) { const t = q.t;
-        if (t.fell || t.ride || t.decked || farmClearedAt(t.z) || (state.farm.land.lie && state.farm.land.lie[q.key])) continue;
+      const under = (x, z, wide, more = 0) => { const dx = x - p.x, dz = z - p.z; if (Math.abs(dx) > 12 || Math.abs(dz) > 12) return null; const ahead = dx * sn + dz * cs, lat = dx * cs - dz * sn; return ahead < -me.len / 2 || ahead > me.len / 2 + 0.5 + more || Math.abs(lat) > me.half + wide ? null : { ahead, lat }; };
+      if (me) for (const q of farmWildList()) { const t = q.t;
+        if ((W.blade && q.strip === W.strip) || t.fell || t.ride || farmDecked(q) || farmClearedAt(t.z) || (state.farm.land.lie && state.farm.land.lie[q.key])) continue;
         const wide = q.stone ? 0.9 : 0.5, u = under(t.x, t.z, wide); if (!u) continue;
         // (to the side it stands on, and a little on ahead)
         const side = u.lat < 0 ? -1 : 1, by = side * (me.half + wide + 0.6) - u.lat, ax = cs * side * 0.94 + sn * 0.34, az = -sn * side * 0.94 + cs * 0.34;
         t.fell = { ran: keloClock(), ox: cs * by + sn * 1.2, oz: -sn * by + cs * 1.2, dx: ax, dz: az }; W.going.push(t); fresh = true;
       }
-      // (pushing the strip clear: what the blade comes to goes along before it, each thing to its own place in the heap)
-      if (me && W.blade) for (const q of farmWildOf(W.strip)) { const l = farmLying()[q.key]; if (!l || q.t.ride || q.t.decked || (W.trimmed && !q.stone && !l[3])) continue;
-        const mx = q.stone ? l[0] : l[0] + Math.sin(l[2]) * 1.1 * q.t.s, mz = q.stone ? l[1] : l[1] + Math.cos(l[2]) * 1.1 * q.t.s; if (!under(mx, mz, 1)) continue;
-        const from = farmWildPose(q); delete farmLying()[q.key]; W.blade.push(q);
-        q.t.ride = { ran: keloClock(), from, to: () => { const b = state.botPos, r = state.botRotY || 0, m = me.len / 2; return farmSlotPose(q, b.x + Math.sin(r) * m, b.z + Math.cos(r) * m, Math.sin(r), Math.cos(r)); } };
-      }
+      // (pushing the strip clear: what the blade comes to goes along before it, each thing to its own place in the heap, a standing tree over and down on
+      // it; the crowns before the blade reach out to its sides and take the trees there along, a stone only the blade itself does)
+      if (me && W.blade) { const crowns = Math.min(3, W.blade.reduce((n, q) => n + (q.stone || !q.t.ride.from.limbs ? 0 : 0.6), 0));
+        for (const q of farmWildOf(W.strip)) { const l = farmLying()[q.key]; if (q.t.ride || q.t.fell || farmDecked(q)) continue;
+          // (a lying trunk by its foot, its middle or its top, whichever the blade comes to first)
+          const meets = (x, z) => { const u = under(x, z, q.stone ? 1 : 1 + crowns, 3), mid = u && Math.abs(u.lat) <= me.half + 1; return u && (mid ? u.ahead <= me.len / 2 + (q.stone ? 0.5 : 2) : u.ahead >= me.len / 2); };
+          if (!(l && !q.stone ? [1.1, 0.1, 2.1, ...(l[3] ? [] : [3.4, 5])] : [0]).some(k => meets((l || [q.t.x])[0] + (k && Math.sin(l[2]) * k * q.t.s), (l ? l[1] : q.t.z) + (k && Math.cos(l[2]) * k * q.t.s)))) continue;
+          const from = farmWildPose(q); if (l) delete farmLying()[q.key]; W.blade.push(q);
+          const go = () => { const b = state.botPos, r = state.botRotY || 0, m = me.len / 2 + FARM_CROWN; return farmSlotPose(q, b.x + Math.sin(r) * m, b.z + Math.cos(r) * m, Math.sin(r), Math.cos(r)); }, R = q.t.ride = { ran: keloClock(), from, to: go };
+          // (a standing tree leans over first, ahead and to its own side, and falls; its foot stays where it stood till the blade comes to it. Lying it is taken
+          // along to its place in the heap: both at once, it slid along upright. Nothing on the ground gets under the machine: the blade has it before it)
+          const up = from.tilt < 1, side = farmBladeSlot(q).l < 0 ? -1 : 1, foot = { x: from.x, z: from.z }, long = q.stone ? 0 : (from.limbs && !up ? 5 : 2.2) * q.t.s, a0 = from.a;
+          const at = () => { const b = state.botPos, r = state.botRotY || 0, sn = Math.sin(r), cs = Math.cos(r), a = up ? r + side * 0.9 : a0, back = Math.min(0, Math.cos(a - r) * long), now = (foot.x - b.x) * sn + (foot.z - b.z) * cs - me.len / 2 + back; if (R.near === undefined) R.near = Math.min(0, now); const push = Math.min(FARM_CROWN, R.near + R.ran() / (R.near < 0 ? 400 : 900)) - now; if (push > 0) { foot.x += sn * push; foot.z += cs * push; } return { x: foot.x, z: foot.z, a }; };
+          if (up) { R.fall = at; R.ms = 1100; } else R.ms = Math.max(700, Math.hypot(go().x - from.x, go().z - from.z) * 300);
+          R.from = { get x() { return at().x; }, get z() { return at().z; }, get a() { return at().a; }, h: from.h, tilt: 1, limbs: from.limbs };
+        } }
       // (down: it lies there, saved with the farm)
       for (const t of W.going) if (t.fell && t.fell.ran() >= FARM_FELL_MS) { const q = t.wild, P = farmWildPose(q); farmLying()[q.key] = [+P.x.toFixed(2), +P.z.toFixed(2), +P.a.toFixed(3), 0]; t.fell = null; }
+      farmBladeKeep(W);
       if (W.going.length || W.saw || (W.blade && W.blade.length)) farmDrawWild(q => q.t.fell || q.t.ride || (W.saw && W.saw.key === q.key) || W.going.includes(q.t));
       W.going = W.going.filter(t => t.fell);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(farmFellFrame);
+// The middle of a thing on the ground: a lying trunk's, else where it stands
+function farmWildMid(q) { const l = farmLying()[q.key], k = l && !q.stone ? 1.1 * q.t.s : 0; return l ? { x: l[0] + Math.sin(l[2]) * k, z: l[1] + Math.cos(l[2]) * k } : { x: q.t.x, z: q.t.z }; }
 function farmRefreshWild() { if (farmWildMeshes) farmDrawWild(null); }
 function farmDrawWild(only) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tip = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), ax = new THREE.Vector3();
@@ -985,92 +1091,107 @@ function farmDrawWild(only) {
       // Stones he picked before there were decks are on piles along the north fence
       const pileAt = k => farmWorld(10 + (k % 6) * 34, 216 - Math.floor(k / 6) * 1.2);
       let picked = 0;
-      farmWildMeshes.forEach(mesh => {
-        const stone = mesh.name === 'farmStones', trunk = mesh.name === 'farmTrunks'; let any = false;
-        mesh.userData.spots.forEach((t, i) => {
-          const w = t.wild; if (only && !only(w)) return; any = true;
+      const rocks = farmWildMeshes.find(o => o.name === 'farmStones'), place = (t, i, stone) => {
+          const w = t.wild; if (only && !only(w)) return false;
           let P = farmWildPose(w), sc = t.s;
           if (!P) {
-            if (!stone) { mesh.setMatrixAt(i, m.makeScale(0, 0, 0)); return; }
+            if (!stone) { t.m = null; return true; }
             const p = pileAt(picked % 6); picked++; sc = t.s * 0.8; P = { x: p.x + Math.sin(i * 2.3) * 2.4, z: p.z + Math.cos(i * 1.7) * 1.4, h: 0, tilt: 0, a: 0, limbs: 1 };
           }
           v.set(P.x, getAnalyticalGroundHeight(P.x, P.z) - (stone ? 0.1 : 0.15) + (stone ? 0 : 0.35 * P.tilt) + P.h, P.z);
           q.setFromAxisAngle(up, t.r); if (!stone && P.tilt) q.premultiply(tip.setFromAxisAngle(ax.set(Math.cos(P.a), 0, -Math.sin(P.a)), P.tilt * 1.55));
-          if (!stone && !trunk) sc *= P.limbs;   // (the limbs come off under the saw, the trunk stays)
-          mesh.setMatrixAt(i, m.compose(v, q, s.set(sc, sc * (stone ? 1 : 0.9 + (i % 5) * 0.06), sc)));
-        });
-        if (any) { mesh.instanceMatrix.needsUpdate = true; farmInstancedBounds(mesh); }
-      });
+          m.compose(v, q, s.set(sc, sc * (stone ? 1 : 0.9 + (i % 5) * 0.06), sc)); if (stone) rocks.setMatrixAt(i, m); else { (t.m || (t.m = new THREE.Matrix4())).copy(m); t.limbs = P.limbs; }   // (the limbs come off under the saw, the trunk stays)
+          return true;
+      };
+      let any = false; if (rocks) rocks.userData.spots.forEach((t, i) => { if (place(t, i, true)) any = true; });
+      if (any) { rocks.instanceMatrix.needsUpdate = true; farmInstancedBounds(rocks); }
+      any = false; farmWildSpots.trees.forEach((t, i) => { if (place(t, i, false)) any = true; }); if (any) farmTreesDeal();
     }
-// One strip of the land cleared: over it with the dozer and every tree and stone down or aside, the limbs off with the saw, then everything pushed along
-// to the strip's end. What is done stays done (land.lie), so he goes on from there. True, or false when he could not get somewhere.
+// One strip of the land cleared: with the dozer out along its one half and back along the other, the trees pushed over and along with the stones to the
+// heap at its east end, what was left fetched after; then the limbs off with the saw at the heap. What is done stays done (land.deck, land.lie, land.leafy),
+// so he goes on from there. True, or false when he could not get somewhere.
 async function farmClearStrip(v, i, sawMs) {
-      const S = farmSite(), W = farmFelling, L = state.farm.land, all = farmWildOf(i), deck = farmDeckAt(i), lie = farmLying(), west = { x: S.minX + 6, z: deck.z }, near = 3;
+      const S = farmSite(), W = farmFelling, L = state.farm.land, all = farmWildOf(i), deck = farmDeckAt(i), lie = farmLying(), near = 3, half = (S.maxZ - S.minZ) / FARM_CLEAR_SWEEPS / 4;
       if (!(L.deckFrom >= 0)) L.deckFrom = L.cleared || 0;
-      const left = () => all.filter(q => !lie[q.key] && !q.t.ride);
-      // (from place to place along the strip, past what it took on its way. A thing close by and to one side it cannot turn to: it circled there for two
-      // minutes. That one waits for the next time over, when he comes at it from 20 u off)
-      const over = async (list, at, dir, again) => {
-        for (const q of list.slice().sort((a, b) => dir * (at(a).x - at(b).x))) {
-          if (W.blade ? !lie[q.key] : lie[q.key] || q.t.fell) continue;
-          const c = at(q), dx = (c.x - state.botPos.x) * dir, dz = Math.abs(c.z - state.botPos.z);
-          if (!again && dx < 6 && dz > dx + 4) continue;
-          const off = c.x - 20 * dir; if (again && !(await farmDrive(v, { x: off < S.minX + 6 || off > S.maxX - 6 ? c.x + 20 * dir : off, z: c.z }, 1, 60000, near)) && state.riding !== v.id) return false;
-          if (!(await farmDrive(v, c, W.blade ? 0.7 : 1, 45000, near)) && state.riding !== v.id) return false;
+      const onDeck = L.deck || (L.deck = {}), leafy = L.leafy || (L.leafy = {}), left = () => all.filter(q => !farmDecked(q) && !q.t.ride), way = (x, z, k = 0.8, n = near) => farmDrive(v, { x, z }, k, 120000, n);
+      // (from thing to thing along the way, past what it took on its way. A thing close by and to one side it cannot turn to: it circled there for two
+      // minutes. That one waits for the next time over)
+      const over = async (list, dir) => {
+        for (const q of list.sort((a, b) => dir * (farmWildMid(a).x - farmWildMid(b).x))) {
+          if (q.t.ride || q.t.fell || farmDecked(q)) continue;
+          const c = farmWildMid(q), dx = (c.x - state.botPos.x) * dir, dz = Math.abs(c.z - state.botPos.z);
+          if (dx < 6 && dz > dx + 4) continue;
+          if (dx < 0) continue;
+          if (!(await farmDrive(v, c, 0.8, 25000 + 450 * Math.max(0, dx), near)) && state.riding !== v.id) return false;
         }
         return true;
       };
-      // (out along the one half of the strip, back along the other, then what is left: one weave over the whole of it left a third behind)
-      const lane = (list, at, n) => (n < 2 && list.some(q => (at(q).z > deck.z) === !n) ? list.filter(q => (at(q).z > deck.z) === !n) : list);
-      for (let n = 0; n < 5 && left().length; n++) {
-        const dir = state.riding === v.id && state.botPos.x > (S.minX + S.maxX) / 2 ? -1 : 1;
-        if (!n && !(await farmDrive(v, dir > 0 ? west : { x: S.maxX - 6, z: deck.z }))) return false;
-        const at = q => ({ x: q.t.x, z: q.t.z }); if (!(await over(lane(left(), at, n), at, dir, n > 1))) return false;
-      }
-      await farmPause(FARM_FELL_MS + 200);
-      const rough = () => all.filter(q => !q.stone && lie[q.key] && !lie[q.key][3]), saw = async list => {
-        if (!list.length) return;
-        await farmUnboard(v); farmFellSolid(false);
-        if (typeof holdJobTool === 'function') await holdJobTool(/chainsaw/i, 'digging', { here: true, from: { x: v.x, y: getAnalyticalGroundHeight(v.x, v.z) + 2, z: v.z } });
-        const ms = Math.min(jobMinutesMs(0.7), sawMs / Math.max(1, all.filter(q => !q.stone).length));
-        // (out along the one half of the strip and back along the other)
-        const x0 = state.botPos.x, far = Math.abs(x0 - S.minX) > Math.abs(x0 - S.maxX) ? -1 : 1, half = q => (lie[q.key][1] > deck.z ? 0 : 1);
-        // (not where another trunk lies: he stood 5 cm in one as he sawed the next, BUG-489)
-        const crowded = (p, me) => all.some(o => { const k = lie[o.key]; if (o === me || !k) return false; const len = o.stone ? 0 : 2.4 * o.t.s, sx = Math.sin(k[2]), sz = Math.cos(k[2]), d = Math.max(0, Math.min(len, (p.x - k[0]) * sx + (p.z - k[1]) * sz)); return Math.hypot(p.x - k[0] - sx * d, p.z - k[1] - sz * d) < 1.5; }) ? 1 : 0;
-        for (const q of list.sort((a, b) => half(a) - half(b) || (half(a) ? -far : far) * (lie[a.key][0] - lie[b.key][0]))) {
-          const l = lie[q.key], c = { x: l[0] + Math.sin(l[2]) * 2.6 * q.t.s, z: l[1] + Math.cos(l[2]) * 2.6 * q.t.s }; let there = false;
-          // (at its far end, its middle or its foot, on either side, the nearest to him first, not far outside the farm's own land: beside a stone or another
-          // tree there was no room at the two places he knew, and three trees of 85 kept their limbs. While there is no fence yet a little past the land's edge
-          // is as good: a tree that fell over it was never sawn, and lost its limbs at once at the heap, BUG-489)
-          const sides = [2.6, 1.3, 0.2].flatMap(u => [1, -1].map(k => ({ x: l[0] + Math.sin(l[2]) * u * q.t.s + Math.cos(l[2]) * k * 2.6 * q.t.s, z: l[1] + Math.cos(l[2]) * u * q.t.s - Math.sin(l[2]) * k * 2.6 * q.t.s, u }))).filter(p => farmInSite(p.x, p.z, L.fenced > 0 ? 0 : 12)).sort((a, b) => crowded(a, q) - crowded(b, q) || b.u - a.u || Math.hypot(a.x - state.botPos.x, a.z - state.botPos.z) - Math.hypot(b.x - state.botPos.x, b.z - state.botPos.z));
-          for (const at of sides) if ((there = await farmGo(at, 30000))) break;
-          if (!there) continue;
-          state.botRotY = Math.atan2(c.x - state.botPos.x, c.z - state.botPos.z); state.microPose = 'digging';
-          const ran = keloClock(), T = Math.max(3000, ms) / farmFastK(); W.saw = { key: q.key, left: 1 };
-          while (ran() < T) { W.saw.left = Math.max(0, 1 - ran() / T); await new Promise(r => setTimeout(r, 50)); }
-          l[3] = 1; W.saw = null; state.microPose = 'normal'; farmDrawWild(k => k === q);
-        }
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        farmFellSolid(true); savePersistentBrainState();
-      };
-      await saw(rough());
-      for (let n = 0; n < 6 && all.some(q => lie[q.key] && !q.t.decked); n++) {
-        if (n < 2 && !(await farmDrive(v, west))) return false;   // (after that only the few left: straight to them, not from the strip's far end)
-        // (its limbs come off where it fell: at the heap he had to go out by the gate and round the farm to it. One he could not get to in two tries goes as it is)
-        if (n === 1 || n === 2) await saw(rough());
-        W.trimmed = n < 4; W.strip = i; W.blade = [];
-        const mid = q => { const l = lie[q.key] || [0, 0, 0]; return q.stone ? { x: l[0], z: l[1] } : { x: l[0] + Math.sin(l[2]) * 1.1 * q.t.s, z: l[1] + Math.cos(l[2]) * 1.1 * q.t.s }; };
-        const at = new Map(all.map(q => [q.key, mid(q)])), nose = (drvRiding() || { len: 8.7 }).len / 2;
-        const ok = await over(lane(all.filter(q => lie[q.key] && !q.t.decked && (n > 3 || q.stone || lie[q.key][3])), q => at.get(q.key), n), q => at.get(q.key), 1, n > 1) && await farmDrive(v, { x: S.maxX - 14, z: deck.z }, 0.7, 120000, 2) && await farmDrive(v, { x: deck.x - nose, z: deck.z }, 0.6, 120000, 1);
-        if (!ok) { farmBladeDown(); return false; }
-        // (it settles in the heap he leaves; a stone runs on ahead of the blade no faster than it is pushed: in half a second it shot 8 u forward)
+      const side = k => left().filter(q => (farmWildMid(q).z > deck.z ? 1 : -1) === k);
+      // (into the heap: it settles there as he leaves it; a stone runs on ahead of the blade no faster than it is pushed: in half a second it shot 8 u forward)
+      const heap = async () => {
+        const nose = (drvRiding() || { len: 8.7 }).len / 2; if (!(await way(S.maxX - 14, deck.z, 0.8, 2)) || !(await way(deck.x - nose - FARM_CROWN, deck.z, 0.6, 1))) return false;
         for (const q of W.blade) { const from = farmWildPose(q); q.t.ride = { ran: keloClock(), from, to: () => farmSlotPose(q, deck.x, deck.z, 1, 0) }; }
         for (let k = 0; k < 40 && W.blade.some(q => q.t.ride.ran() < (q.t.ride.ms || 500)); k++) await farmPause(200);
-        const done = W.blade; W.blade = null; for (const q of done) { if (farmWildPose(q).limbs) (L.leafy || (L.leafy = {}))[q.key] = 1; q.t.ride = null; q.t.decked = true; }
+        const done = W.blade; W.blade = null; for (const q of done) { if (!q.stone && farmWildPose(q).limbs) leafy[q.key] = 1; q.t.ride = null; q.t.decked = true; onDeck[q.key] = 1; }
+        savePersistentBrainState(); return true;
+      };
+      const load = () => { W.strip = i; W.blade = []; }, fail = () => { farmBladeDown(); return false; };
+      for (let n = 0; n < 8 && left().length; n++) {
+        if (!(await farmBoard(v))) return false;
+        const rest = left(), west = state.botPos.x < (S.minX + S.maxX) / 2, first = Math.min(...rest.map(q => farmWildMid(q).x));
+        if (n < 2 && rest.length > 6) {
+          // (from the west, as he comes with the dozer: along the one half and into the heap. From the east: out along the one half, round at the end with what he
+          // has, back along the other)
+          if (west) { if (!(await farmDrive(v, { x: Math.max(S.minX + 2, first - 14), z: deck.z + half }))) return false; load(); if (!(await over(side(1), 1)) || !(await heap())) return fail(); continue; }
+          const a = side(1).length ? 1 : -1; if (!(await way(S.maxX - 24, deck.z + a * half, 1))) return false;
+          load(); if (!(await over(side(a), -1))) return fail();
+          const end = Math.max(S.minX - 3, Math.min(first, state.botPos.x) - 6);
+          for (const [x, z] of [[end + 8, deck.z + a * half], [end, deck.z]]) if (!(await way(x, z)) && state.riding !== v.id) return fail();
+          // (what stands in that corner before he is round: behind him once he heads east, it cost a whole way there and back)
+          for (const q of left().filter(q => farmWildMid(q).x < end + 14 && (farmWildMid(q).z - state.botPos.z) * -a > -7).sort((p, q) => a * (farmWildMid(q).z - farmWildMid(p).z))) if (!q.t.ride && !(await farmDrive(v, farmWildMid(q), 0.8, 15000, near)) && state.riding !== v.id) return fail();
+          if (!(await way(end + 6, deck.z - a * half)) && state.riding !== v.id) return fail();
+          if (!(await over(left(), 1)) || !(await heap())) return fail();
+        } else {
+          // (the few left: to the one farthest from the heap, from 20 u off, and the others on the way back)
+          // (the blade ready on the way there too: he drove over a tree that lay there)
+          const q = rest.find(q => farmWildMid(q).x === first), c = farmWildMid(q); load(); if (!(await way(Math.max(S.minX + 4, c.x - 20), c.z + (deck.z - c.z) * 0.3, 1)) && state.riding !== v.id) return fail();
+          if (!q.t.ride && !(await farmDrive(v, c, 0.8, 45000, near)) && state.riding !== v.id) return fail(); if (!(await over(left(), 1)) || !(await heap())) return fail();
+        }
       }
-      // (one he cannot get to in six times over goes to the heap all the same: it would hold every machine that comes after)
-      for (const q of all) if (!q.t.decked && lie[q.key]) { q.t.decked = true; if (!q.stone && !lie[q.key][3]) (L.leafy || (L.leafy = {}))[q.key] = 1; }
-      for (const q of all) if (q.t.decked) delete lie[q.key];   // (it stays marked: it is on the deck whether the strip counts as cleared yet or not)
+      // (one he cannot get to in eight times over goes to the heap all the same: it would hold every machine that comes after)
+      for (const q of left()) { const p = farmWildPose(q); delete lie[q.key]; if (p.limbs && !q.stone) leafy[q.key] = 1; q.t.decked = true; onDeck[q.key] = 1; }
+      if (!(await farmLimbHeap(v, i, sawMs))) return false;
+      for (const q of all) { delete lie[q.key]; delete onDeck[q.key]; }   // (it stays marked: it is on the deck whether the strip counts as cleared yet or not)
+      return true;
+    }
+// The limbs off the trees in a strip's heap: along its one side and along the other, a step on and two or four of them from one place. He stands behind the
+// crown he saws at, where the ones before it have gone
+async function farmLimbHeap(v, i, sawMs) {
+      const L = state.farm.land, W = farmFelling, deck = farmDeckAt(i), leafy = L.leafy || {}, rough = farmWildOf(i).filter(q => !q.stone && leafy[q.key]); if (!rough.length) return true;
+      await farmUnboard(v); farmFellSolid(false);
+      if (typeof holdJobTool === 'function') await holdJobTool(/chainsaw/i, 'digging', { here: true, from: { x: v.x, y: getAnalyticalGroundHeight(v.x, v.z) + 2, z: v.z } });
+      const ms = Math.max(3500, Math.min(jobMinutesMs(0.13), sawMs / rough.length)) / farmFastK(), slot = q => farmBladeSlot(q), near = state.botPos.z < deck.z ? 1 : -1;
+      try {
+        // (up the one side, round the far end past the stones and back down the other: from the one side straight over to the other he looked for a way
+        // between the machine and the heap and wandered off over the land)
+        const end = Math.max(...farmWildOf(i).map(q => slot(q).f)) + 3;
+        for (const k of [near, -near]) {
+          const up = k === near ? 1 : -1, row = rough.filter(q => (slot(q).l > 0 ? 1 : -1) === k).sort((a, b) => up * (slot(a).f - slot(b).f)); if (!row.length) continue;
+          if (up < 0) for (const l of [6, -6]) await farmGo({ x: deck.x + end, z: deck.z - near * l }, 30000);
+          while (row.length) {
+            const f = slot(row[0]).f, some = row.splice(0, Math.max(1, row.filter(q => Math.abs(slot(q).f - f) < 1).length)); let there = false;
+            for (const l of [5.4, 6.6, 4.6]) if ((there = await farmGo({ x: deck.x + f - 2.7 * up, z: deck.z - k * l }, 30000))) break;
+            if (!there) continue;   // (it lies in the heap as it fell)
+            for (const q of some) {
+              const p = farmWildPose(q), c = { x: p.x + Math.sin(p.a) * 3 * q.t.s, z: p.z + Math.cos(p.a) * 3 * q.t.s }; state.botRotY = Math.atan2(c.x - state.botPos.x, c.z - state.botPos.z); state.microPose = 'digging';
+              const ran = keloClock(); W.saw = { key: q.key, left: 1 }; while (ran() < ms) { W.saw.left = Math.max(0, 1 - ran() / ms); await new Promise(r => setTimeout(r, 50)); }
+              delete leafy[q.key]; W.saw = null; farmDrawWild(w => w === q);
+            }
+            state.microPose = 'normal';
+          }
+        }
+      } finally { W.saw = null; state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); farmFellSolid(true); }
+      savePersistentBrainState();
       return true;
     }
 

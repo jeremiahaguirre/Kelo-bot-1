@@ -1,0 +1,3 @@
+const x=require('./extra.cjs'); const src=x.dirt.play.toString().replace("await step('the dirt hauled'","{const f=digDropSpot; digDropSpot=async function(a,b,c){const t=window.__clock.real(),g=window.__clock.now; const r=await f.apply(this,arguments); DN.push('DROP'+JSON.stringify(r)+' real '+Math.round(window.__clock.real()-t)+' game '+Math.round(window.__clock.now-g)); return r;};} await step('the dirt hauled'").replace(".slice(-22)",".filter(q=>/DROP|fail|none/.test(q)).slice(-22)");
+const d=at=>({...x.dirt,play:{toString:()=>src},arg:at?{at}:{},game:3000});
+module.exports={h0:d([-20.2,-35.2]),h1:d([25,-34]),h2:d([-50,-30]),h3:d([60,-30])};

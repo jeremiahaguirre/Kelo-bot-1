@@ -7,6 +7,7 @@
 const WELD_U = 1.6;                       // units a metre
 const WELD_ARC = {
   light: 12,                             // the arc's light at exposure 1 (candela): divided by the exposure, the same in the picture at every hour
+  most: 16.4,                             // and never more than this in the picture (times the exposure): at 18.7, the top of its jumps at night, bright steel under it burnt out white over 43 % of the picture's height from close by, at 16.4 it does not (BUG-230)
   soft: 1.25,                             // (units squared) nearer than its root it grows no further: the ceiling on plate, gloves and chest. Light and soft go together: the plate under it as before, hood, chest and the wall behind far more (BUG-333)
   scatter: 0.55,                          // how much of it bare metal throws back all round (ground and rolled steel is no mirror: lit from beside, table and work stayed black)
   reach: 9,                               // as far as the lamp itself goes (js/scene.js)
@@ -172,7 +173,7 @@ function weldArcShow(pool, tip, kind, dir, dt, over = false) {
         forgeArcLight.position.copy(pool); forgeArcLight.position.y += over ? -WELD_ARC.height * 0.4 : WELD_ARC.height;
         if (over) forgeArcLight.position.addScaledVector(_wlA, WELD_ARC.height); if (dir) forgeArcLight.position.addScaledVector(dir, WELD_ARC.ahead);
         forgeArcLight.color.setRGB(0.80, 0.89, 1.0);
-        const I = forgeArcLight.intensity = WELD_ARC.light / ex * A.flick; weldArcU[9] = 0.80 * I; weldArcU[10] = 0.89 * I; weldArcU[11] = I;
+        const I = forgeArcLight.intensity = Math.min(WELD_ARC.light / ex * A.flick, WELD_ARC.most / weldExposure()); weldArcU[9] = 0.80 * I; weldArcU[10] = 0.89 * I; weldArcU[11] = I;
       }
       weldArcU[0] = pool.x; weldArcU[1] = pool.y + 0.03; weldArcU[2] = pool.z; weldArcU[3] = 1;
       weldArcBody();

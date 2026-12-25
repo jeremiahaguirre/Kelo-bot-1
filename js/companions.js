@@ -561,6 +561,7 @@ function buildCompanionBot3D() {
       const tipGlow = new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 1.0 });
       const g = new THREE.Group();
       g.name = 'Robot friend';
+      g.userData.solidLiving = true;   // (no furniture to his ways: it makes way for him. js/solid.js)
       g.rotation.order = 'YXZ';
       const add = (parent, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
       // One wheel with a hub, in a fork
@@ -801,12 +802,14 @@ function updateCompanionBot(t) {
         goal.x = c.pos.x; goal.z = c.pos.z;
       }
 
-      c._stepOpts.keep = c.mode === 'rest' ? 0 : BOT_SPEC.keep;
+      c._stepOpts.keep = c.mode === 'rest' && !companionMakesWay(c) ? 0 : BOT_SPEC.keep;
+      if (c.mode === 'rest' && companionMakesWay(c)) companionStandClear(c, goal);
       const moved = companionStep(c, goal, moveSpeed, dt, c._stepOpts);
       const goalD = Math.hypot(goal.x - c.pos.x, goal.z - c.pos.z);
       if (moved < 0.002 && goalD > 0.5 && !chatting && c.mode !== 'idle' && c.mode !== 'inspect' && c.mode !== 'assist_work') c.stuckTime += dt;
       else c.stuckTime = 0;
       // Night: if it can't get to the bedside, it parks where it is (and the diary won't say it kept watch)
+      if (c.restHere && c.mode === 'rest' && moved > 0.004) { c.restHere = false; c.restStuck = 0; }
       if (c.mode === 'rest' && !c.restHere) {
         if (goalD > 0.35 && moved < 0.003) { c.restStuck += dt; c.stuckTime = c.restStuck; } else c.restStuck = 0;
         if (c.restStuck > 6) c.restHere = true;
@@ -1204,6 +1207,7 @@ function buildPet3D() {
       const coatM = fur(coat, 11), lightM = fur(light, 13), darkM = fur(dark, 17);
       const g = new THREE.Group();
       g.name = cat ? 'Pet cat' : 'Pet dog';
+      g.userData.solidLiving = true;   // (no furniture to his ways: it gets up and makes way for him. js/solid.js)
       g.rotation.order = 'YXZ';
       const add = (parent, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; parent.add(o); return o; };
       const s = species.scale;   // see the size notes at the top of this file
@@ -1409,6 +1413,33 @@ function onCompanionVisitorEvent(kind, visitor, text) {
       petSay(p.kind === 'cat' ? 'Mrrp?' : 'Woof?', 2500);
     }
 
+// Lying on its rug or parked by his bed it stays where it is while he sleeps or stands about; as he comes walking by it gets up and makes
+// way, and goes back when he is past. (Its rug lies in the only way out from beside his bed: it slept there at night and in the rain, and
+// he was shut in for good, BUG-512)
+function companionMakesWay(c) { return Boolean(state.isWalking) && !state.riding && Math.hypot(state.botPos.x - c.pos.x, state.botPos.z - c.pos.z) < 3; }
+
+// Where to meanwhile: straight off from him, not back to its place while he is still going by (it ran a ring and came back under his feet)
+function companionStandClear(c, goal) {
+      const dx = c.pos.x - state.botPos.x, dz = c.pos.z - state.botPos.z, d = Math.hypot(dx, dz) || 1, go = d < 1.9 ? 1.2 : 0;
+      goal.x = c.pos.x + dx / d * go; goal.z = c.pos.z + dz / d * go;
+    }
+// His pace meanwhile: a slow step while it gets up in front of him, and close by he all but waits for it to be out of his way, his feet not
+// in it. Three seconds at most: cornered, it does not hold him
+const COMPANION_WAIT = { FAR: 1.7, NEAR: 1.15, S: 3 };
+function companionWaitPace(p, heading) {
+      if (state.riding) return 1;
+      const now = companionGameClock;
+      for (const c of [companionPet, companionBot]) {
+        if (!c || c.mode !== 'rest' || !companionMakesWay(c)) continue;
+        const dx = c.pos.x - p.x, dz = c.pos.z - p.z, d = Math.hypot(dx, dz);
+        if (d > COMPANION_WAIT.FAR || dx * Math.sin(heading) + dz * Math.cos(heading) < d * 0.2) continue;
+        if (d > COMPANION_WAIT.NEAR) return 0.35;
+        if (!(now - c.waitAt < 12)) c.waitAt = now;
+        return now - c.waitAt < COMPANION_WAIT.S ? 0.04 : 0.6;
+      }
+      return 1;
+    }
+
 // How close its centre comes to his: its nose stays outside his body (KELO_RADIUS)
 function petKeepDist(p) {
       const S = p.species;
@@ -1574,13 +1605,16 @@ function updatePetAnimal(t) {
       }
 
       // Keeps its nose off Kelo-1 (and clear of the robot); at fetch delivery it comes in close on purpose
-      p._stepOpts.keep = (p.mode === 'rest' || (companionFetch && companionFetch.phase === 'carry')) ? 0 : petKeepDist(p);
+      const up = p.mode === 'rest' && companionMakesWay(p);   // (at once, and a little further off than when it walks beside him)
+      p._stepOpts.keep = ((p.mode === 'rest' && !up) || (companionFetch && companionFetch.phase === 'carry')) ? 0 : petKeepDist(p) + (up ? 0.5 : 0);
+      if (up) { companionStandClear(p, goal); speed = S.trot; }
       const moved = companionStep(p, goal, speed, dt, p._stepOpts);
       const goalD = Math.hypot(goal.x - p.pos.x, goal.z - p.pos.z);
       // Not getting anywhere toward a goal (any mode): counts as stuck, so the way is planned again
       if (moved < 0.002 && goalD > 0.5 && p.mode !== 'wait' && p.mode !== 'idle' && p.mode !== 'sniff') p.stuckTime += dt;
       else p.stuckTime = 0;
       // Can't reach the rug: it curls up where it is
+      if (p.restHere && p.mode === 'rest' && moved > 0.004) { p.restHere = false; p.restStuck = 0; }   // (up, to make way for him)
       if (p.mode === 'rest' && !p.restHere) {
         if (goalD > 0.3 && moved < 0.003) { p.restStuck += dt; p.stuckTime = p.restStuck; } else p.restStuck = 0;
         if (p.restStuck > 6) p.restHere = true;

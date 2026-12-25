@@ -220,6 +220,14 @@ test('a pickup he has just parked goes into the list his way is planned by; a ma
     const n = w.ctx.worldObstacles.filter(o => o.drawn).length; if (boxed) assert.strictEqual(n, 0); else assert.ok(n > 10, `${n} circles`);
   }
 });
+test('the e-scooter he wheels is no thing in his way where it stood: not when the look round began before he took hold of it either', () => {
+  const w = world('this.vehicleMeshes = typeof vehicleMeshes === "undefined" ? {} : vehicleMeshes; var inHand = null; function scooterInHand() { return inHand; } this.hold = m => { inHand = m; };'), m = w.add(1.4, 1.2, 0.4, 3, 0); w.ctx.vehicleMeshes = { s: m }; w.look();
+  w.ctx.keloGroup.position.set(0, 0, 0); w.ctx.state.botPos = { x: 0, z: 0 }; w.ctx.performance.now = () => Date.now(); w.tick(5000); w.ctx.solid.frames += 12;
+  const drawn = n => { for (let i = 0; i < n; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn).length; };
+  assert.ok(drawn(400) > 2, 'it stands there');
+  w.ctx.hold(m); assert.strictEqual(drawn(400), 0, 'in his hands: gone at once, not 4 s later');
+  w.ctx.hold(null); assert.ok(drawn(400) > 2, 'set down');
+});
 test('what stops him outdoors is known to his planner at once, however lately it came there', () => {
   const w = world(), m = w.add(3, 2, 0.4, 0, 9); w.look(); w.put(0, 0); m.position.z = 1.4; w.look(); w.ctx.solid.frames += 60;
   const list = () => { for (let i = 0; i < 300; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn && o.z < 3).length; };

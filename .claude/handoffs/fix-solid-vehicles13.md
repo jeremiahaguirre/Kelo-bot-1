@@ -1,0 +1,30 @@
+Follow GEMINI.md section 3 Blender rules and 4.5 owners.
+# Driving #43 (2026-12-24), branch fix/solid-vehicles13 (from fix/solid-vehicles12 2ab104a)
+Played on High, day 200, seed 7, one run each, live main c7fcce53 beside it where said.
+## Done
+1. BUG-502, digs in the field beside the Workshop with LA. Live finishes none (3 of 3 stop, excavator staged close by). On #42's build the whole haul stopped earlier than the gap: the low-loader could not turn round in that field, wedged at the bridge at (57,-105) on its way home and shut the dump truck in. Now: the excavator tracks there from the north yard by itself (js/vehicles.js digOwnTracks; it tracked 83 u the other way to meet the rig before); the truck tips onto a dirt tip in the field's corner at (101,-81) (js/disposal.js DIRT_TIP: a heap that grows, a sign, on the minimap and in Explore, there while LA is). Digs at (84,-28), (80,-24), (84,-41): 223, 218, 266 s, 4 loads, nothing touched; (78,-34) on an earlier step of it: 255 s, the same. With LA he picks only in that field (x 76 to 83).
+2. BUG-503. digAt refuses (25,-28) itself, live too ("too close to the Workshop"), and then he did nothing. Now a place somebody or he himself names (opts.asked) is answered after 0.2 to 0.3 s and he digs at the nearest place that will do: played, (13.7,-39.3). The same where neither truck nor excavator gets to the pile (js/vehicles.js digNoHaul).
+3. The search for a set-down place runs while he walks over to the machine: he stands 0.5 s for it (was 23 s in the same haul). The search itself: 0.5 to 9.6 s, same slice a frame as before.
+4. Wide trucks (DRV_GAP). They go through the gap behind the Workshop lined up, on one straight line (gapStops): LA, dump truck, mixer, grain truck, two times each way: all arrive, nothing touched; live's dump truck and mixer never get behind the town with LA.
+5. The grain truck was LOST on #42's branch (not by DRV_GAP: planned as wide as it is, it could not leave the yard's bay). Without a farm it now stands in the Machine Park (js/farm.js); one saved in the yard goes there on load. 6 of 6 trips, nothing touched (live 6 of 6, 6.8 s in things).
+6. The low-loader's ways ran along the LA rails: shut to it (js/lowloader.js articRoom); a plain way counts as passable for it only with half a unit to spare.
+## Wide trucks' trips (north yard, quarry, behind the town, field, farm road, home): finished here / live
+no LA: dump truck 6/6 / 5/6, mixer 6/6 / 6/6, grain truck 6/6 / 6/6. LA: dump truck 6/6 / 3/6, mixer 5/6 / 5/6 (here all but home: it had broken down on the way, low oil pressure, the test never serviced it; from behind the town it gets home; live does not get behind the town), grain truck 6/6 / 6/6. Longer here by more than 10 s: dump truck to the north yard 81 s / 65 s (no LA) and from there to the field with LA 60 to 68 s / 30 s (it loops round north instead; #42's build the same). With LA the mixer once took 153 s from behind the town to the field, about 90 s more than the others: it turned to and fro beside the pit before it stood in line. The LA trips were played on the last code, the others before the last change, which touches LA only.
+## Table: 20 parts (v1a to v10, drive1, drive2), with and without LA (before the last two changes to gapStops and digBringExcavator)
+Vehicles in things: no LA 0.9 s (v10, a pickup, single frames), LA 1.1 s (v10 0.6, v7 0.4: BUG-495, v5b 0.1). 0 page errors. Not finished: the excavator's and the paver's drives in parts without a low-loader (as meant), and three trips that stop at the same place on live: the mountain bike to (-10,6) and (-20,6) by the Post Office, the mixer from (104,-110) to (20,-30) with LA. The other parts were not played on live again.
+## Frame times (High, the dump truck, in turns, two runs each, game's work without drawing)
+mean ms here / live: no LA 3.1 to 5.2 / 3.0 to 4.1; LA 3.4 to 4.8 / 3.2 to 4.0. p95 on the way to the north yard 15 / 8 to 9 ms. Longest single frame with LA 176 and 188 ms here, 88 and 118 live; #42's build 139: a wide truck's turns planned in one piece (js/manoeuvre.js manCorner, rigGround), not cured.
+## Old save
+Made on live (LA, a pickup and a flower where the tip is, the grain truck behind the yard, two digs): loads with 0 page errors, pickup and flower beside it (the flower 40 u off), the grain truck in the Machine Park, its dig hauled in 250 s. Live: 0 loads.
+## Open
+1. BUG-495: one try (does the boom swing clear before it turns) changed nothing, taken back. 5.3 cm, 0.4 s.
+2. New: with LA the tow's last curve before the garage hall lies 2.5 u beside the track's middle (stop at (113.5,-123.8)): a train there would touch it. Seen in the plan, not played with a train.
+3. New: by hand with LA, the strip between the yard and the East Road (z over -19) and x over 100 are refused: the loaded truck does not get out.
+4. New: the mountain bike sticks beside the Post Office at (5.8,-6.7) going west, live too.
+5. A pile further east than x 90 is not drawn: the ground that is reshaped ends there. He picks no dig that near.
+6. How the excavator gets on from that field to another site with LA, on the low-loader, was not played. Nor a build that stands on both of the tip's places (then it is the pit, by the gap).
+## Tests
+390 of 529 test files are in reach (npm run test:affected --base 2ab104a), all run on the last code: one fails, tests/weld-look.test.js (BUG-230, the arc's size), by chance: alone 1 of 24 times here, 2 of 24 at 2ab104a. Nothing here touches it. New: tests/dirt-tip.test.js, tests/wide-truck-gap.test.js, two in tests/lowloader-way-drawn.test.js.
+NOT run: build:web, npm run smoke, the full npm test.
+## Tools (folder fix-solid-vehicles13; they need extra.cjs of fix-solid-vehicles11, solid-high as there; paths are this session's)
+hk.cjs hauls, by.cjs a dig asked for, wt.cjs and wt4.cjs wide trucks, rh.cjs the rig home, kn.cjs which let-down places and headings work, ft.cjs frame times (COST=1), os.cjs old save, shot.cjs pictures of the tip, show.py, wsum.py, par.sh.

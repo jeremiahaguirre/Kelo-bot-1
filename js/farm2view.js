@@ -152,7 +152,7 @@ function farm2BuildFences() {
       const sig = `${Math.round(X.pasture.fenced * 4)}|${coop}|${stalls}`;
       if (sig === farm2V.fenceSig) return;
       farm2V.fenceSig = sig;
-      if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh) { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
+      if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh || o.name === 'henYard') { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
       const g = new THREE.Group(); g.name = 'farm2Fences'; farm2V.fences = g; farm2Group.add(g);
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]].map(([a, b]) => farmWorld(a, b));
       const runs = [];
@@ -182,7 +182,7 @@ function farm2BuildFences() {
       if (coop) {
         const R = FARM2_LAYOUT.run, c = [[R.x0, R.d0], [R.x0, R.d1], [R.x1, R.d1], [R.x1, R.d0], [R.x0, R.d0]].map(([a, b]) => farmWorld(a, b)), rr = [];
         for (let i = 0; i < 4; i++) rr.push([c[i].x, c[i].z, c[i + 1].x, c[i + 1].z]);
-        const p = farm2RunGateAt();
+        const p = farm2RunGateAt(), bare = typeof henGroundMesh === 'function' && henGroundMesh(); if (bare) g.add(bare);
         g.add(farm2FenceMesh(rr, { postM: 2, h: 1.5, strands: [0.2, 0.5, 0.8, 1.1, 1.4], wireColour: 0xb8bcc0, wireK: 1.2, gaps: [{ x: p.x, z: p.z, r: 1.4 }, { ...farmWorld(R.x0, (R.d0 + R.d1) / 2), r: 1.95 * FARM_U }] }));   // (none along the coop's own wall: a post stood on the hens' plank)
         g.add(farm2RunGateModel(p)); if (!(typeof FARM_GLB_FILES !== 'undefined' && farmGlbScene('coop'))) g.add(farm2CoopGearModel());   // (the drawn stand-in's own; the model has its feeder and its nests inside)
       }
@@ -419,6 +419,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
           if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
           if (typeof farmMilkHold === 'function' && farmMilkHold(s)) { s.mode = 'stand'; s.wait = 0; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           if (!(s.pass > 0) && typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
+          // (on the way with the herd, one after another through a gate: the nearest to it goes, the next stands till she has room. All at once each gave way to
+          // the others, and four of six turned about before the pen's gate for a minute and a half)
+          if (big && wp && !(s.pass > 0) && s.area !== 'barn' && !s.barnTrip && cowQueue(s, wp, dist)) { s.mode = 'stand'; return 0; }
           s.mode = 'walk'; s.g += (0 - s.g) * Math.min(1, dt * 3);
           // stand up first if lying, then turn toward it, and only then walk (no sliding sideways)
           if (s.lie > 0.05) { s.lie = Math.max(0, s.lie - dt * (big ? CATTLE.up : 0.6)); return 0; }
@@ -491,6 +494,17 @@ function cowSpot(s, r, pad, pick) {
         if (ok) return p;
       }
       return null;
+    }
+// On the way with the herd: another close by has less of the same way to go, and she is not standing in that one's way
+function cowQueue(s, wp, dist) {
+      const left = s.path.length - s.pi, U = FARM_U;
+      for (const o of farm2V.big || []) {
+        if (o === s || o.dead || o.boarded || !o.path || !(o.path.length > o.pi) || o.area !== s.area || o.held > Date.now()) continue;
+        const n = o.path.length - o.pi, q = o.path[o.pi], e = Math.hypot(q.x - o.x, q.z - o.z); if (n > left || (n === left && (e > dist || (e === dist && o.x > s.x))) || Math.hypot(o.x - s.x, o.z - s.z) > 3.4 * U) continue;
+        if (o.by === s && o.stuck > 0.2) continue;   // (she is what holds that one up: on, and out of her way)
+        return true;
+      }
+      return false;
     }
 // Held up by another. True: she has given it up
 function cowStuck(s, wp, dt) {

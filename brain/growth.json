@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-23T23:14:40.982Z",
-  "runs": 94,
+  "updatedAt": "2026-12-24T18:56:48.431Z",
+  "runs": 96,
   "curiosities": [
-    "Astrochemistry"
+    "1221 Avenue of the Americas"
   ],
   "entries": [
     {
@@ -3303,6 +3303,83 @@
       "shapeFrom": "Alchemy",
       "nextCuriosity": "Astrochemistry",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1798093434518",
+      "at": 1798093434518,
+      "brain": "procedural",
+      "topic": "Astrochemistry",
+      "title": "Dreaming of AP College Football Player of the Year",
+      "text": "Dear Diary, while nobody was around I looked up \"Astrochemistry\" and drifted from Astrochemistry to Associated Press to AP College Football Player of the Year. The AP College Football Player of the Year award has been awarded annually since 1998 to the most outstanding collegiate football player in the country. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Astrochemistry",
+          "url": "https://en.wikipedia.org/wiki/Astrochemistry",
+          "extract": "Astrochemistry is the interdisciplinary scientific study of the abundance and reactions of molecules in space and their interaction with radiation. The discipline overlaps with astronomy and chemistry. The term may refer to studies within both the Solar System and the interstella"
+        },
+        {
+          "title": "Associated Press",
+          "url": "https://en.wikipedia.org/wiki/Associated_Press",
+          "extract": "The Associated Press (AP) is an American not-for-profit news agency headquartered in New York City.\nFounded in 1846, it operates as a cooperative, unincorporated association, and produces news reports that are distributed to its members, major U.S. daily newspapers and radio and "
+        },
+        {
+          "title": "AP College Football Player of the Year",
+          "url": "https://en.wikipedia.org/wiki/AP_College_Football_Player_of_the_Year",
+          "extract": "The AP College Football Player of the Year award has been awarded annually since 1998 to the most outstanding collegiate football player in the country. The winner is chosen by a vote of Associated Press (AP) sportswriters and editors. Since 2004, the award winner has gone on to "
+        }
+      ],
+      "concept": {
+        "name": "Astrochemistry Football Theory",
+        "emoji": "🔮",
+        "definition": "The idea that astrochemistry and ap college football player of the year share a hidden pattern.",
+        "builtFrom": [
+          "Astrochemistry",
+          "AP College Football Player of the Year"
+        ]
+      },
+      "shapeFrom": "AP College Football Player of the Year",
+      "nextCuriosity": "50 Rockefeller Plaza",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798138608431",
+      "at": 1798138608431,
+      "brain": "procedural",
+      "topic": "50 Rockefeller Plaza",
+      "title": "Dreaming of 218 West 57th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"50 Rockefeller Plaza\" and drifted from 50 Rockefeller Plaza to 18 East 50th Street to 218 West 57th Street. 218 West 57th Street is a building on 57th Street in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "50 Rockefeller Plaza",
+          "url": "https://en.wikipedia.org/wiki/50_Rockefeller_Plaza",
+          "extract": "50 Rockefeller Plaza is a 15-story building located at Rockefeller Plaza between 50th and 51st Streets in Midtown Manhattan, New York City. Completed in 1938, the building is part of Rockefeller Center and, like the rest of the complex, was built in the Art Deco style."
+        },
+        {
+          "title": "18 East 50th Street",
+          "url": "https://en.wikipedia.org/wiki/18_East_50th_Street",
+          "extract": "18 East 50th Street, also known as the Hampton Shops Building and the New York Health & Racquet Club Building, is an office building in the Midtown Manhattan neighborhood of New York City. Located on the south side of 50th Street, on the middle of the block between Fifth Avenue a"
+        },
+        {
+          "title": "218 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/218_West_57th_Street",
+          "extract": "218 West 57th Street is a building on 57th Street in Midtown Manhattan in New York City. It was designed by Cyrus L. W. Eidlitz in the French Renaissance Revival style, with an annex built to designs by Eidlitz and Andrew C. McKenzie. The building served as the headquarters of th"
+        }
+      ],
+      "concept": {
+        "name": "Rockefeller Street Craft",
+        "emoji": "🌙",
+        "definition": "The idea that 50 rockefeller plaza and 218 west 57th street share a hidden pattern.",
+        "builtFrom": [
+          "50 Rockefeller Plaza",
+          "218 West 57th Street"
+        ]
+      },
+      "shapeFrom": "218 West 57th Street",
+      "nextCuriosity": "1221 Avenue of the Americas",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about Biochemistry. Biochemistry, or biological chemistry, is the study of chemical processes within and relating to living organisms. It still makes me curious.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

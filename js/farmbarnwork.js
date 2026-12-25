@@ -175,7 +175,7 @@ function farmFlyFrame() {
 // The last one of the pile, into his arms: { o }, or null. Hay goes from the count of bales to loose hay, straw out of the store: fed or strewn, nothing is lost
 async function farmBaleTake(kind) {
       const n = farmBaleStock()[kind]; if (n < 1) return null;
-      const s = farmBaleSpots(kind, n)[n - 1], up = s[1] > 3; if (up !== farmLoft.on) return null;
+      const s = farmBaleSpots(kind, n).pop(), up = s[1] > 3;   /* (more in store than there is room for: the last one there is) */ if (up !== farmLoft.on) return null;
       if (!(await farmBarnStand(s[0], s[2] + 0.54, 0, -1)) || farmBaleStock()[kind] < 1) return null;
       const o = farmPiece('stock__' + kind); if (!o) return null;
       farmBarnV(s[0], s[1] - 0.156, s[2], o.position); o.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s[3]).premultiply(farmBuildingMeshes.barn.quaternion); scene.add(o);

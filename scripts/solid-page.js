@@ -143,6 +143,8 @@
   function same2(o) { const k = keep.get(o); return k && k.geo === o.geometry && same(k.m.elements, o.matrixWorld.elements) ? k : null; }
   // The shape of an item where it stands: its own tree and the way into its own space, or (stretched) a tree in the world
   function shapeOf(it) {
+    // (a copy that moves, a hen: where it is now. The things near him are looked for every 8 frames only, and she was still seen where she had stood then, up to a quarter of a second before)
+    if (it.i >= 0 && it.ver !== it.o.instanceMatrix.version) { it.ver = it.o.instanceMatrix.version; if (it.i < it.o.count) { it.o.getMatrixAt(it.i, _m); it.m = new THREE.Matrix4().multiplyMatrices(it.o.matrixWorld, _m); } else it.m = new THREE.Matrix4().makeTranslation(0, -1e5, 0); }
     const m = it.i < 0 ? it.o.matrixWorld : it.m, e = m.elements, a = Math.hypot(e[0], e[1], e[2]), b = Math.hypot(e[4], e[5], e[6]), c = Math.hypot(e[8], e[9], e[10]);
     if (it.S && same(it.sm, e)) return it.S;
     it.sm = Array.from(e); it.box = boxOf(it.geo, m);
@@ -290,7 +292,9 @@
       return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
-      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;
+      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig;
+      // (and its cab door as it stands now: measured while he climbed in, the open door went with it all the way and "touched" what the shut one passes by 0.7 u, 2026-12-24)
+      { const d = g.userData && g.userData.door, o = d && d.isObject3D ? Math.round(d.rotation.y / 0.3) : 0; if (L.door !== undefined && L.door !== o) { L.C = null; L.at = -99; } L.door = o; } if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
       if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }

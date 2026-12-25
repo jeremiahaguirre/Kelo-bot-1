@@ -12,3 +12,8 @@ test('his watering can is a watering can or a garden hose, not the dust collecto
   for (const n of ['A watering can', 'A garden hose', 'A hose']) assert.ok(re.test(n), n);
   for (const n of ['A 4 inch dust collection hose', 'An air hose', 'compressor hose']) assert.ok(!re.test(n), n);
 });
+test('a job on the farm\'s land runs with farmBusy set, as in the game, and gives it back (BUG-560)', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../scripts/all-jobs-list.cjs'), 'utf8'), line = src.split('\n').find(l => l.includes("add('farmland:'")), run = eval(line.match(/add\('farmland:' \+ s, (`.*`), \{ prep/)[1].replace(/^/, "(s => ").replace(/$/, ")('clear')"));
+  const L0 = {}, seen = []; const F0 = { land: L0, fields: [1] };
+  return new Function('farmState', 'again', 'farmLandStep', 'seen', 'let farmBusy = null; return ' + run + '.then(r => [r, farmBusy]);')(() => F0, f => f(), async () => { seen.push('x'); return true; }, seen).then(([r, b]) => { assert.equal(r, true); assert.equal(b, null); assert.equal(seen.length, 1); assert.match(run, /farmBusy = 'farmland'; try/); });
+});

@@ -85,12 +85,17 @@ for x in (X0, X1): box(x-.026, x+.026, FL, FL+.07, -CZ+.03, CZ-.03, B, .006); bo
 box(X0-.02, X0+.02, FL+.06, 1.42, -CZ+.03, CZ-.03, B, .004)      # behind him sheet metal up to the hood
 box(X1-.003, X1+.003, FL+.06, RF-.06, -CZ+.03, CZ-.03, 'glass', 0); box(X0-.003, X0+.003, 1.41, RF-.06, -CZ+.03, CZ-.03, 'glass', 0)
 for s in both():
-    # the door: a bent frame all round, a rail across at the handle, glass over and under it
+    # the door: a bent frame all round, a rail across at the handle, glass over and under it. The left one, where he gets in, swings on its hinges
+    # at the back post (node door, js/boarding.js opens it); the right one stays shut
     a, b = X0+.045, X1-.045; z = CZ+.012
-    for x0, x1, y0, y1 in ((a, a+.045, FL+.02, RF-.02), (b-.045, b, FL+.02, RF-.02), (a+.04, b-.04, RF-.065, RF-.02), (a+.04, b-.04, FL+.02, FL+.075), (a+.04, b-.04, 1.43, 1.485)): box(x0, x1, y0, y1, z-.016, z+.016, B, .005)
-    box(a+.04, b-.04, FL+.07, 1.435, z-.003, z+.003, 'glass', 0); box(a+.04, b-.04, 1.48, RF-.06, z-.003, z+.003, 'glass', 0)
+    leaf = empty('door', (a, 0, -z)) if s < 0 else None; doorL = leaf or globals().get('doorL')
+    with on(leaf) if leaf else at():
+        if leaf: a, b, z = 0, b-a, 0
+        for x0, x1, y0, y1 in ((a, a+.045, FL+.02, RF-.02), (b-.045, b, FL+.02, RF-.02), (a+.04, b-.04, RF-.065, RF-.02), (a+.04, b-.04, FL+.02, FL+.075), (a+.04, b-.04, 1.43, 1.485)): box(x0, x1, y0, y1, z-.016, z+.016, B, .005)
+        box(a+.04, b-.04, FL+.07, 1.435, z-.003, z+.003, 'glass', 0); box(a+.04, b-.04, 1.48, RF-.06, z-.003, z+.003, 'glass', 0)
+        k = -1 if leaf else 1; h = (lambda *q: tuple(sorted(q)))   # (its outside)
+        box(b-.365, b-.245, 1.465, 1.515, *h(z+k*.012, z+k*.022), B, .004); rail([(b-.355, 1.50, z+k*.02), (b-.355, 1.50, z+k*.045), (b-.255, 1.50, z+k*.045), (b-.255, 1.50, z+k*.02)], .009, S, .012)
     for y in (1.16, 2.18): cyl((X0+.036, y-.05, CZ+.03), (X0+.036, y+.05, CZ+.03), .013, S)
-    box(.14, .26, 1.465, 1.515, z+.012, z+.022, B, .004); rail([(.15, 1.50, z+.02), (.15, 1.50, z+.045), (.25, 1.50, z+.045), (.25, 1.50, z+.02)], .009, S, .012)
     mirror([(X1+.03, 2.26, CZ+.02), (X1+.11, 2.26, CZ+.09), (X1+.11, 2.10, CZ+.13)], .13, .24)
     # two open steps under the door
     for y in (.27, .57): step(.0, y, .82, .33, .19)
@@ -110,5 +115,5 @@ cyl((X0+.06, RF+.09, -.5), (X0+.0, RF+.16, -.5), .005, B)
 
 PX, PT = station(SX, CUSH, FL, .36, 'top')
 extinguisher(X0+.10, FL, -.52); box(X0+.01, X0+.06, FL+.2, FL+.24, -.55, -.49, B, 0)
-empty('mark_step_1', (0, .27, -.82)); empty('mark_step_2', (0, .57, -.82)); empty('mark_grab_L', (X1+.06, 1.45, -CZ-.05)); empty('mark_door_L', (.2, 1.5, -CZ-.06))
+empty('mark_step_1', (0, .27, -.82)); empty('mark_step_2', (0, .57, -.82)); empty('mark_grab_L', (X1+.06, 1.45, -CZ-.05)); empty('mark_door_L', (.775, 1.5, -.048), parent=doorL)
 finish('roller')

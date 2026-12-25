@@ -228,6 +228,18 @@ function pushPalmsOff(M) {
       return Math.max(keloGroup.localToWorld(keloPalmLocal(keloLeftHand, pushV)).distanceTo(g.l), keloGroup.localToWorld(keloPalmLocal(keloRightHand, pushV)).distanceTo(g.r));
     }
 function pushHoldSpot(M, back) { const P = pushSpotOf(M); return { x: P.x - Math.sin(P.ry) * back, z: P.z - Math.cos(P.ry) * back }; }
+// Standing where he cannot get behind its grips (against a parked snowmobile, a wall), as near as he came: which way can he face with it before him?
+// The nearest to the way it stands; null: too far from it, or no room for it anywhere (BUG-513)
+const PUSH_PULL = 1.4;
+function pushPullWay(M, spot, box = null) {
+      const p = state.botPos, own = box ? worldObstacles.filter(o => o === box || (o.drawn && obstacleProbe(box, o.x, o.z).d < 0.25)) : [];   // (its own box and squares)
+      if (Math.hypot(p.x - spot.x, p.z - spot.z) > PUSH_PULL || typeof pushRouteRoom !== 'function') return null;
+      for (let i = 0; i < 24; i++) {
+        const h = M.ry + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 12;
+        if (pushRouteRoom(M.tool, { x: 1e6, z: 1e6, h: 0 }, { x: 1e6, z: 1e6 }, own)(p.x, p.z, h)) return h;
+      }
+      return null;
+    }
 // Walk up to it where it stands and take it by both grips. True once it is in his hands.
 async function pushToolTake(key) {
       const M = pushTools[key];
@@ -239,9 +251,18 @@ async function pushToolTake(key) {
       let got = false;
       // (something else may walk him off just as he reaches for it: back to it then, never taken from a distance)
       for (let go = 0; go < 3 && !got; go++) {
-        if (!(await choreGo(a.x, a.z, 0.4, 240000))) return false;
+        const near = await choreGo(a.x, a.z, 0.4, 240000);
+        if (!near && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) > PUSH_PULL) return false;
+        const box = M.obstacles[0];
         pushObstacle(M, false);
-        if (!(await choreStand(b.x, b.z, M.ry, 0.2))) { pushObstacle(M, true); return false; }
+        if (!near || !(await choreStand(b.x, b.z, M.ry, 0.2))) {
+          // (no getting behind it: he takes a grip from where he stands and pulls it round to him)
+          const h = pushPullWay(M, b, box), grip = h === null ? null : M.group.position;
+          if (h === null || !(await choreStand(state.botPos.x, state.botPos.z, Math.atan2(grip.x - state.botPos.x, grip.z - state.botPos.z), 0.3))) { pushObstacle(M, true); return false; }
+          choreReach(() => pushGrips(M)); await sleep(600);
+          state.botRotY = h; if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = h;
+          got = true; break;
+        }
         choreReach(() => pushGrips(M));
         await sleep(600);
         // (it is his once both palms are on the grips, not before)
@@ -387,9 +408,10 @@ function pushHomeSoon(delayMs = 4000) {
       if (typeof doWhenFree === 'function') doWhenFree(pushToolsHome, { key: 'push-home', delayMs });
     }
 // Wheel one that is out back beside the Storehouse; the next one after that
+let pushHomeFails = 0;
 async function pushToolsHome() {
       if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding) return false;
-      const S = pushState(), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home');
+      const S = pushState(), rests = k => Boolean(pushTools[k].goods && typeof heavyRests === 'function' && heavyRests(pushTools[k].goods.rec)), key = Object.keys(PUSH_TOOLS).find(k => pushTools[k] && pushToolOwned(k) && S[k] && S[k].at !== 'home' && !rests(k));   // (what would not come home is left for a while, js/heavygoods.js)
       if (!key) return true;
       if (pushTools[key].goods) return heavyHome();   // (with something still on it)
       const M = pushTools[key], H = PUSH_HOME[key], fromPost = S[key].at === 'post', plain = pushToolOwned(key).replace(/^(an?|the|some)\s+/i, '').toLowerCase();
@@ -411,12 +433,15 @@ async function pushToolsHome() {
         // the last few centimetres into its own place, as it settles
         S[key] = { at: 'home', ...pushSpotOf(M) };
         savePersistentBrainState();
+        pushHomeFails = -1;
         return true;
       } finally {
         pushToolLetGo();
         state.isBusy = false;
         renderAllUI();
-        if (Object.keys(S).some(k => S[k] && S[k].at !== 'home' && pushTools[k])) pushHomeSoon(8000);
+        pushHomeFails++;
+        // (three tries that failed: other work first, and later each time)
+        if (Object.keys(S).some(k => S[k] && S[k].at !== 'home' && pushTools[k])) pushHomeSoon(pushHomeFails < 3 ? 8000 : Math.min(40, 5 * Math.pow(2, Math.min(3, pushHomeFails - 3))) * 60000);
       }
     }
 // js/agent.js receiveItem: it waits on the promenade; he wheels it home

@@ -121,6 +121,8 @@ Original work made for Kelo-1 in Blender 4.2 from the scripts in `tools/blender/
 | `farm/dryer.glb` | the grain dryer with wet tank, burner, propane tank and elevator leg (staged) |
 | `farm/barn.glb`, `farm/barn_in.glb` | the big barn: timber frame, lofts, boards, sliding doors and roof (staged); lamps and wiring, ladder, tools, hay and straw inside |
 | `farm/farmhouse.glb`, `farm/farmhouse_in.glb` | the farmhouse: frame, clapboard, windows, porch and roof (staged); its rooms downstairs with everything in them |
+| `farm/coop.glb` | the chicken coop, its outside and its inside: nests, roosts, feeder, drinker, tools |
+| `farm/pumphouse.glb` | the well's pump house: casing, pressure tank, pump, filter, valves, gauges, panels, heat lamp |
 | `farm/stalls.glb` | the barn's free stalls, headlocks, feed curbs, waterers and pens (staged) |
 | `farm/gate.glb` | the farm gate: posts, and the leaf on its hinge |
 
@@ -405,6 +407,7 @@ them into the game's own trees and plants (the game's materials and painted leaf
 |---|---|---|---|---|
 | `nature/broadleaf.glb` | 269 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | valley broadleaf trees, planted trees, LA street trees (3 shapes), the meadows' far trees (1 light shape) |
 | `nature/fir.glb` | 55 KB | original (tools/blender/nature/trees.py) | CC0 1.0 | Douglas firs (2 shapes) |
+| `nature/farmtrees.glb` | 162 KB | original (tools/blender/nature/farmtrees.py) | CC0 1.0 | the young spruces and birches on the farm's uncleared land (2 shapes each, a light one for far off, the log with its root plate) |
 | `nature/rocks.glb` | 38 KB | original (tools/blender/nature/rocks.py) | CC0 1.0 | valley boulders (3 shapes), lakeside pebbles (2 shapes) |
 | `nature/orchard.glb` | 42 KB | original (tools/blender/nature/orchard.py) | CC0 1.0 | the farm's apple and cherry trees (trunk, stake, canopy, fruit, blossom) |
 | `nature/crops.glb` | 200 KB | original (tools/blender/nature/crops.py) | CC0 1.0 | the farm's crop clumps: wheat, canola, corn, potato, carrot, squash, bean, hay at every growth look, and stubble |
@@ -460,6 +463,9 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/car-carrier.glb` | 60 KB | CC0 1.0 (original work) | Pacific Motors SE unloading car-carrier |
 | `la-vehicles/ebike.glb` | 55 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-bike |
 | `la-vehicles/escooter.glb` | 18 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-scooter |
+| `la-vehicles/carousel-horse.glb` | 453 KB | CC0 1.0 (original work) | the pier carousel's ten horses, their poles and mounting blocks (`js/lacoast.js`) |
+| `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
+| `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.

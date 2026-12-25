@@ -214,10 +214,12 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
 });
 // A towed-in machine at the shop may move the last metres (into the bay and out); nothing further
 const MAINT_CRAWL = 30;   // units (about 19 m): the shop's apron
+const MAINT_CRAWL_LANE = 62;   // from behind the garage hall or the lane beside it, where a tow leaves it with LA (maintTowClear): round the hall and to its door
 function maintCrawlOk(v, target) {
       const T = v && v.broken && v.broken.towed ? v.broken.towedTo : null;
       if (!T || !target || !Number.isFinite(target.x) || !Number.isFinite(target.z)) return false;
-      return Math.hypot(target.x - T.x, target.z - T.z) <= MAINT_CRAWL && Math.hypot(v.x - T.x, v.z - T.z) <= MAINT_CRAWL;
+      const far = T.lane ? MAINT_CRAWL_LANE : MAINT_CRAWL;
+      return Math.hypot(target.x - T.x, target.z - T.z) <= far && Math.hypot(v.x - T.x, v.z - T.z) <= far;
     }
 async function maintBaseDriveLimp(base, v, target, label, opts) {
       // (the drive sets ridingSpeed from the vehicle type when he climbs in: halved for as long as he rides)
@@ -452,6 +454,12 @@ function maintTowSpot(v, tow, service) {
         // (the bay the job uses for this service: js/garagehall.js garageLiftFor)
         const lift = typeof garageLiftFor === 'function' ? garageLiftFor(v, service) : 'columns';
         const bays = garageHallBays(), b = bays.find(x => x.key === (lift === 'columns' || lift === 'floor' ? 'g2' : 'g4')) || bays[0];
+        // (with LA the railway bridge's ramp runs 5 u before the hall's doors: on the yard's street then. The spot lay inside the ramp, and the
+        // tow set off 518 u round by the bridge for it and never came, BUG-480)
+        const la = typeof laExpansionOn === 'function' && laExpansionOn();
+        // (at the street's far end, in the mouth of the way down the hall's east side: the tow truck goes on through there and round behind the
+        // hall. Left in the street it stood boxed in at the dead end, and before the bay the machine has to get into)
+        if (la && typeof GARAGE_HALL !== 'undefined') return { x: GARAGE_HALL.x + GARAGE_HALL.w / 2 + 6, z: GARAGE_HALL.z + GARAGE_HALL.d / 2 + 4, h: Math.PI, clear: true, name: 'the garage hall' };
         if (b && b.front) return { x: b.front.x, z: b.front.z + Math.max(2.0, lead - 3.0), name: 'the garage hall' };
       }
       if (typeof WORKSHOP_SITE !== 'undefined' && typeof WS_DOORS !== 'undefined' && WS_DOORS.vehicle) {
@@ -812,12 +820,59 @@ function maintTowRig(T, to) {
       if (typeof rigPlanTo !== 'function' || typeof drvSize !== 'function') return undefined;
       const load = maintTowLoad(T), vb = parkBody(T.v, vehicleMeshes[T.v.id]);
       const on = load.hinge + (T.rear ? vb.len / 2 - vb.cx : vb.len / 2 + vb.cx), goals = [];
-      // (along the yard's street first, then askew)
-      for (const [h, cost] of [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
-        for (const run of [14, 9]) goals.push({ x: to.x + Math.sin(h) * on, z: to.z + Math.cos(h) * on, h, run, cost: cost + (14 - run) });
+      // (along the yard's street first, then askew; a place with one way on, only that way)
+      for (const [h, cost] of Number.isFinite(to.h) ? [[to.h, 0]] : [[Math.PI / 2, 0], [-Math.PI / 2, 0], [Math.PI / 4, 25], [-Math.PI / 4, 25], [Math.PI * 0.75, 25], [-Math.PI * 0.75, 25], [Math.PI, 40]])
+        for (const run of [14, 9]) for (const [dx, dz] of Number.isFinite(to.h) ? [[0, 0], [1.5, 0], [-1.5, 0], [0, -3], [1.5, -3], [-1.5, -3]] : [[0, 0]]) goals.push({ x: to.x + dx + Math.sin(h) * on, z: to.z + dz + Math.cos(h) * on, h, run, cost: cost + (14 - run) + Math.abs(dx) + Math.abs(dz) });
       // (seated: what he walks round at the wheel-lift stands till he is in the cab. Taken away once it was lifted, his way
       // to the door went through between truck and pickup, where the drawn arm held him, and the tow was given up)
-      return { rig: { goals, load, join: true, seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+      return { rig: { goals, load, join: true, after: to.clear ? (from, me) => maintTowClear(T, to, load, from, me) : null, whole: from => maintTowWhole(T, to, goals, load, from), seated: () => { if (T.lift) maintLiftGround(false); }, heading: () => (T.back && T.lift ? Math.atan2(T.held.x - T.back.x, T.held.z - T.back.z) : (T.v.rotY || 0) + Math.PI / 2 + (T.rear ? Math.PI : 0)) } };
+    }
+// Beside the hall with LA: round the corner into the lane the tow needs the room out over the railway (no train comes while he is on the tow: they run only
+// with him), but standing at the end of that curve truck and load reached 1 to 2 u into the train's way. So on along the lane and in toward the hall,
+// till both stand clear of it; `to` is then where the load came to stand
+const MAINT_TRAIN_HALF = 2.32, MAINT_TRAIN_ROOM = 0.6;   // half the train's width (js/latrain.js LA_CAR.w), and the room left beside it
+const MAINT_TRAIN_WIDE = 1.7, MAINT_TRAIN_SWING = 1.05;   // the room wanted (1 m), and how far a car's tail swings out where the line bends, past the hall
+async function maintTowClear(T, to, load, from, me) {
+      const half = Math.max(me.half, load.half), line = SITE.railCorridor.pts[0][0] - MAINT_TRAIN_HALF - MAINT_TRAIN_ROOM - half, wall = GARAGE_HALL.x + GARAGE_HALL.w / 2 + 0.9 + half;
+      if (line < wall) return false;
+      const goals = [];   // (along the hall's wall first: the line bends away at z -160, and there a car's tail swings 1 u toward the hall)
+      for (const k of [0, 0.25, 0.5, 0.75, 1]) for (let d = 14; d <= 32; d += 2) goals.push({ x: wall + (line - wall) * k, z: from.z - d, h: Math.PI, run: 5, cost: d + k * 40 });
+      // Better, on round the hall's back corner: both behind the hall, a metre from any train (in the lane the last car's tail passed 21 cm from the tow truck's nose).
+      // Not with a long machine: that goes in by the back doors
+      const back = GARAGE_HALL.z - GARAGE_HALL.d / 2 - 0.9 - half, tail = SITE.railCorridor.pts[0][0] - MAINT_TRAIN_HALF - MAINT_TRAIN_SWING - MAINT_TRAIN_WIDE - load.hinge - load.len, behind = [];
+      for (const dx of [0, 2, 4, 7, 10]) for (let dz = 3; dz <= 17; dz += 2) behind.push({ x: tail - dx, z: back - dz, h: -Math.PI / 2, run: 3, cost: dx + dz });
+      const plan = g => rigPlanTo(me, from, g, { load, pad: 0.1, solid: rigGround(me, from, g[0], g, RIG_FINE) });
+      const path = (load.len <= HALL_LONG && await plan(behind)) || await plan(goals);
+      maintNote('tow-clear', { from: [from.x, from.z].map(q => +q.toFixed(1)), to: path ? [path[path.length - 1].x, path[path.length - 1].z].map(q => +q.toFixed(1)) : null });
+      if (!path || !(await rigFollow(T.tow, path))) return false;
+      to.x = T.v.x; to.z = T.v.z; to.lane = true;
+      return true;
+    }
+// All of the way to the shop, truck and load together (js/lowloader.js articWayJob), where the roads as they are driven would not take both: with LA
+// the lane out of the yard ends at a wall 12 u from the bridge's, and the wrecker ran its nose into that (BUG-480). null: they do, or there is none
+const MAINT_TOW_LOOKS = 20000;
+async function maintTowWhole(T, to, goals, load, from) {
+      const m = vehicleMeshes[T.tow.id];
+      if (!m || typeof articWayJob !== 'function' || typeof drvCell !== 'function') return null;
+      const me = drvSize(T.tow, m), tb = parkBody(T.tow, m), round = Math.max(me.half, load.half) + 0.15, x0 = tb.cx - tb.len / 2 + round, x1 = tb.cx + tb.len / 2 - round, n = Math.max(1, Math.ceil((x1 - x0) / round)), A = { turnR: me.turnR };
+      const l = Number.isFinite(from.l) ? from.l : from.h, kp = -load.hinge, back = [], start = { x: from.x, z: from.z, h: from.h };
+      for (let a = round; ; a += round) { back.push(Math.min(a, load.len - round)); if (a >= load.len - round) break; }
+      const B = { kp, Lt: load.len, back, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), swing: load.swing,
+        bx: from.x + Math.sin(from.h) * kp - Math.sin(l) * load.len, bz: from.z + Math.cos(from.h) * kp - Math.cos(l) * load.len };
+      const route = rigRouteFrom(to);
+      if (!route) return null;
+      // (truck and load as they are, corners and all: rounds along the middle cut a nose's corners off)
+      const own = Object.assign({}, me, { v: T.tow }), fit = rigFit(own, load, rigGround(own, start, goals[0], [...route, ...goals]), drvOtherVehicles(own).filter(o => o.v.id !== T.v.id), 0.1);
+      B.fits = (x, z, h, s) => fit({ x, z, h, l: Math.atan2(x + Math.sin(h) * kp - s.bx, z + Math.cos(h) * kp - s.bz) }) === 0;
+      const room = articRoom(Object.assign({}, T.tow, { load: T.v.id }), start, route, round);
+      if (await articInSlices(articGoesJob(T.tow, A, start, route, null, room, B))) return null;
+      for (const g of goals.slice().sort((p, q) => p.cost - q.cost)) {
+        if (g.run !== 9 || articOn(B, room, g.x, g.z, g.h, g.x + Math.sin(g.h) * (kp - load.len), g.z + Math.cos(g.h) * (kp - load.len)).room <= 0) continue;
+        const way = await articInSlices(articWayJob(T.tow, A, start, { x: g.x, z: g.z, h: g.h }, route, room, B, MAINT_TOW_LOOKS));
+        maintNote('tow-whole', { at: [start.x, start.z, start.h, l].map(q => +q.toFixed(2)), to: [g.x, g.z].map(q => +q.toFixed(1)), n: way.length });
+        if (way.length) return [{ ...start }, ...way.dense].map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }));
+      }
+      return null;
     }
 // While it tows, the tow machine is driven like an articulated rig (js/driving.js drvArticStep): forward only, never
 // turned round on the spot, its own front and the load's sides and back kept off everything
@@ -945,7 +1000,7 @@ async function maintTowIn(v, service) {
         return 'tow-failed';
       }
       if (atIt) state.speechBubble = `Unhooked. The ${plain(v)} is at ${to.name} for its repair.`;
-      Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } });
+      Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2), ...(to.lane ? { lane: true } : {}) } });
       delete v.broken.towRetryAt;
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z] });
       return 'towed';
@@ -1125,7 +1180,7 @@ async function maintLiftTowRun(v, tow, to, controls, front, hitchOff, rear = fal
         return 'tow-failed';
       }
       state.speechBubble = `Off the wheel-lift. The ${plain(v)} is at ${to.name} for its repair.`;
-      Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } });
+      Object.assign(v.broken, { towed: true, towedTo: { x: +to.x.toFixed(2), z: +to.z.toFixed(2), ...(to.lane ? { lane: true } : {}) } });
       delete v.broken.towRetryAt;
       maintNote('towed-in', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)], to: [to.x, to.z], lift: true });
       return 'towed';

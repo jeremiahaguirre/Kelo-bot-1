@@ -39,7 +39,9 @@ function load() {
       for (let r = 0; r < PATH_ROWS; r++) for (let c = 0; c < PATH_COLS; c++) {
         const x = PATH_MIN_X + (c + 0.5) * PATH_CELL, z = PATH_MIN_Z + (r + 0.5) * PATH_CELL, h = H(x, z);
         const grade = Math.max(Math.abs(H(x + e, z) - H(x - e, z)), Math.abs(H(x, z + e) - H(x, z - e))) / (2 * e);
-        if (grade > DRV_MAX_GRADE || (z > 7 && h < WATER_LEVEL + 0.02)) g[r * PATH_COLS + c] = 1;
+        // (a dirt pile whole, out to its toe, whatever its slope: BUG-494)
+        const pile = state.digSites.some(s => s.dirt > 0 && Math.hypot(x - pileOffset(s).x, z - pileOffset(s).z) < pileShape(s).r);
+        if (grade > DRV_MAX_GRADE || pile || (z > 7 && h < WATER_LEVEL + 0.02)) g[r * PATH_COLS + c] = 1;
       }
       return g;
     }

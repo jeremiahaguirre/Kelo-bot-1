@@ -301,7 +301,7 @@ function* laDressAllSteps(W) {
             const c = m.color, building = (big.get(m) || 0) >= laM(3);
             const key = m.metalness >= 0.5 ? 'steel'
               : m.metalness >= 0.2 ? 'cladding'
-              : (c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'
+              : (building && c.r > 0.55 && c.g < 0.42 && c.b < 0.38) ? 'brick'   // (walls only: the big wheel's red cabins were of brick)
               : stands.has(m) ? 'plaster' : 'stone'; // (all of it lying flat: ground, never a wall's render)
             // (small things keep the drawn finish but not the walls' grime: look.js skips a material already marked)
             if (!building && m.metalness < 0.5) m.userData.lookWeather = 'none (not a wall)';
@@ -593,10 +593,12 @@ function* laBuildGround(W, ext) {
         bumpScale: 0.04,
         roughnessMap: rghMap
       });
+      gMat.depthFunc = THREE.LessDepth;   // (drawn last it must still lose where something lies exactly level with it, as when it was drawn first)
       groundPieces.forEach(({ name, geo }) => {
         const m = new THREE.Mesh(geo, gMat);
         m.receiveShadow = true;
         m.name = name;
+        m.renderOrder = 1e5;   // (after everything that stands on it, only the sky later: the ground under houses, pier and cars is never worked out)
         if (name === 'la-ground' && gMat.userData.laLook) m.userData.fx = 'LA ground blend';
         W.group.add(m);
       });

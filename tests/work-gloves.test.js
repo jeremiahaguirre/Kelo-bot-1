@@ -18,7 +18,7 @@ before(async () => {
   stands = Object.fromEntries(await Promise.all(['', '-hot', '-sharp'].map(async k => [k, await load(`assets/models/workshop/glove-stand${k}.glb`)])));
   const body = src('js/kelo-body.js'), cut = (a, b) => body.slice(body.indexOf(a), body.indexOf(b, body.indexOf(a)));
   ctx = createGameContext([], { THREE, HEAT, CUT, LEATHER, performance });
-  run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloAnim = { dt: 1 / 60 };
+  run(`var KELO_ADULT = false, KELO_PROPS = { hand: 1 }, KELO_REST_GRIP = 0.3, KELO_PALM = 0.055, ITEM_LIFE_SCALE = 1.6, keloPartTags = new WeakMap(), keloBuiltParts = new WeakSet(), keloAnim = { dt: 1 / 60 };
     function keloMesh(geo, mat, o = {}) { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial()); if (o.pos) m.position.set(...o.pos); return m; }`);
   run(cut('function keloCapsuleProfile', '\n    }') + '\n    }'); run(cut('function keloRoundedBox', '\n    }') + '\n    }'); run(cut('let _keloHandParts', '// The middle of a palm'));
   run(src('js/weldgloves.js'));

@@ -1405,6 +1405,7 @@ async function llCarryRun(v, ll, K) {
       // by lowloaderGroundEnd's length. Live: the ramps' foot on the excavator's spot at the quarry, it came off 6.2 u
       // past it, had to drive back onto the ramps' foot and gave up, 'no-room-to-turn')
       const gl = K.atGround ? parkBody(v, cm).len / 2 + 0.8 * HV_U : 0;
+      await llLookOver(foot);   // (again: the loading took minutes)
       // (clear of what is drawn there too; where no heading is, as before)
       const heads = llHeadsAt(foot, K.heads || [0, Math.PI]);
       // (K.heads: of those the first it can also get to and drive on from, back to its own place, js/lowloader.js llWayOut; with a shorter run-in
@@ -1561,7 +1562,9 @@ async function lowloaderTransport(v, to, job) {
       llRecovering = true; llHauling = v.id;
       try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; }
     }
-const LL_LAND = 90;   // units round the place it goes to: looked over before the way there is planned
+// The land round the place it goes to, looked over before the way there is planned: what was built there since is on the map then
+const LL_LAND = 90;
+async function llLookOver(p) { if (typeof vsLandAgain === 'function') await vsLandAgain(p.x - LL_LAND, p.z - LL_LAND, p.x + LL_LAND, p.z + LL_LAND); }
 async function llTransportRun(v, to, job) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
       const ll = lowloaderFor(v);
@@ -1586,7 +1589,7 @@ async function llTransportRun(v, to, job) {
       v.llHaul = Object.assign(v.llHaul || {}, { to: { x: +to.x.toFixed(2), z: +to.z.toFixed(2) }, job: String(job || '').slice(0, 80) });
       maintNote('lowloader-move', { id: v.id, ll: ll.id, from: [+v.x.toFixed(1), +v.z.toFixed(1)], to: v.llHaul.to });
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-      if (typeof vsLandAgain === 'function') await vsLandAgain(to.x - LL_LAND, to.z - LL_LAND, to.x + LL_LAND, to.z + LL_LAND);
+      await llLookOver(to);
       // (not on the rig yet: out on its tracks to where the rig can load it, if it can't where it stands)
       let side = null, heading = null;
       if (ll.load !== v.id && !v.llHaul.onLowloader) {

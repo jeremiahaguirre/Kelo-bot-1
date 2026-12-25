@@ -11,3 +11,7 @@ it('his shade lies where he stands, in the coop over the litter, in the house on
   assert.ok(r.on && !r.off); assert.equal(r.kids, 1); assert.ok(Math.abs(r.coop[0].x - 5) < 0.01 && r.coop[0].y > 1.05 && r.coop[0].y < 1.1); assert.ok(r.house > 1 && r.house < 1.03);
   assert.ok(r.coop[1].w > 0.4 && r.coop[2].w < 0.05, JSON.stringify(r.coop)); assert.ok(r.lead >= 0.1);
 });
+it('the coop\'s lamp burns till the hens are up on the roosts, then goes down slowly; none by day or in the night', () => {
+  const r = JSON.parse(loadBundle().run('JSON.stringify([[12, 0], [20.5, 0.8], [21.2, 1], [21.6, 1], [21.8, 1], [3, 1], [5.2, 0.9]].map(a => farmCoopLight(...a)))'));
+  assert.equal(r[0], 0); assert.equal(r[1], 1); assert.equal(r[2], 1); assert.ok(r[3] > 0.3 && r[3] < 0.9); assert.equal(r[4], 0); assert.equal(r[5], 0); assert.equal(r[6], 1);
+});

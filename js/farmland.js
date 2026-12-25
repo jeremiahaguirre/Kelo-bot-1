@@ -769,6 +769,7 @@ function farmGroundColour(c, x, y, z) {
       // As the north patch draws the yard and its roads (js/scene.js buildNorthPatch3D)
       if (typeof keloRoadColour === 'function' && keloRoadColour(c, x, z)) return c;
       if (typeof inWorkshopSite === 'function' && inWorkshopSite(x, z) && y < 0.6) { c.setHex(0x8a8070); return c; }
+      if (F.graded < 1 && farmTornAt(x, z)) c.lerp(farmGroundColours.cut, 0.8 + 0.12 * Math.sin(x * 1.7 + z * 0.9));   // (behind the dozer, till it is graded)
       const w = farmGradeWeight(S, x, z, F.graded) * farmEdgeWeight(S, x, z);
       if (w > 0.02) {
         if (farmInSite(x, z)) {
@@ -894,7 +895,8 @@ function farmBuildWild() {
       const aspen = new THREE.MeshStandardMaterial({ color: 0x7c9a3c, roughness: 0.8, flatShading: true });
       aspen.userData.seasonal = 'leaf';
       const stone = new THREE.MeshStandardMaterial({ color: 0x8c877d, roughness: 0.95, flatShading: true });
-      const trunkG = new THREE.CylinderGeometry(0.12, 0.2, 2.2, 5); trunkG.translate(0, 1.1, 0);
+      // (with its root plate, in the ground while it stands: seen once it is pushed over)
+      const trunkG = new THREE.LatheGeometry([[0.03, -0.5], [0.3, -0.42], [0.55, -0.22], [0.27, -0.02], [0.2, 0.12], [0.12, 2.2]].map(q => new THREE.Vector2(q[0], q[1])), 7);
       const pineG = new THREE.ConeGeometry(1.3, 4.2, 7); pineG.translate(0, 3.6, 0);
       const aspenG = new THREE.IcosahedronGeometry(1.4, 0); aspenG.scale(1, 1.5, 1); aspenG.translate(0, 3.4, 0);
       const stoneG = new THREE.DodecahedronGeometry(0.6, 0); stoneG.scale(1.2, 0.65, 1);
@@ -962,6 +964,28 @@ function farmBladeDown() {
       for (const q of W.blade) { const p = farmWildPose(q); lie[q.key] = [+p.x.toFixed(2), +p.z.toFixed(2), +p.a.toFixed(3), p.limbs ? 0 : 1]; q.t.ride = null; if (p.h > 0.05) lie[q.key].push(+p.h.toFixed(2)); }
       W.blade = null; farmRefreshWild();
     }
+// Where the dozer has gone over the wild land the ground is torn to bare earth: the squares of 3 u it was on, as it goes. Not saved (a thousand squares): the
+// strips done before the page was loaded show his two ways along each, as uneven
+const farmTorn = { set: new Set(), from: -1, x: 1e9, z: 1e9 };
+function farmTornAt(x, z) {
+      const S = farmSite(), L = state.farm.land; if (!S || L.graded >= 1 || !(L.cleared > 0 || farmTorn.set.size)) return false;
+      if (farmTorn.from < 0) farmTorn.from = L.cleared || 0;
+      if (farmTorn.set.has(Math.round(x / 3) + ',' + Math.round(z / 3))) return true;
+      if (L.cleared < farmTorn.from) farmTorn.from = L.cleared;   // (another farm)
+      const D = (S.maxZ - S.minZ) / FARM_CLEAR_SWEEPS, k = (S.maxZ - z) / D; if (k < 0 || k >= farmTorn.from * FARM_CLEAR_SWEEPS || x < S.minX || x > S.maxX + 8) return false;
+      const u = Math.abs((k % 1) - 0.5) * D; return Math.abs(u - D / 4 - 4 * Math.sin(x * 0.047 + Math.floor(k) * 2.1)) < 4 + 1.6 * Math.sin(x * 0.31 + z * 0.2);
+    }
+function farmTearFrame() {
+      const W = farmFelling, T = farmTorn, me = W.on && state.riding && W.v && state.riding === W.v.id && farmGroundMesh && drvRiding(); if (!me) return;
+      const p = state.botPos; if (Math.hypot(p.x - T.x, p.z - T.z) < 1.4 || !farmInSite(p.x, p.z, 8)) return; T.x = p.x; T.z = p.z;
+      if (T.from < 0) T.from = state.farm.land.cleared || 0;
+      const n = T.set.size, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); for (let a = 0; a <= me.len / 2; a += 1.5) for (const l of [-2.4, 0, 2.4]) { const w = l * (1 + 0.45 * Math.sin((p.x + p.z) * 0.6 + l)); T.set.add(Math.round((p.x + sn * a + cs * w) / 3) + ',' + Math.round((p.z + cs * a - sn * w) / 3)); }
+      if (T.set.size === n) return;
+      const g = farmGroundMesh.geometry, P = g.attributes.position, col = g.attributes.color, c = new THREE.Color();
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); if (Math.abs(x - p.x) > 8 || Math.abs(z - p.z) > 8) continue; farmGroundColour(c, x, P.getY(i), z); col.setXYZ(i, c.r, c.g, c.b); }
+      col.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTearFrame());
 function farmFellFrame() {
       const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
       const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;

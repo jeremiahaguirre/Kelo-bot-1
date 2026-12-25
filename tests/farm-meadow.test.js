@@ -110,3 +110,13 @@ it('clearing (BUG-560): what stands before the blade goes along with it, the cro
   assert.ok(r.on && r.t0 === 0 && r.t1 > 0.05 && r.t1 < 0.95 && r.t2 === 1 && r.limbs === 1, JSON.stringify(r)); assert.ok(r.tip > r.feet + 3, 'the crown points out to the side');
   assert.ok(r.out > 3 && r.whole && r.other === 0, JSON.stringify(r)); assert.deepEqual(r.near, [true, false]); assert.equal(r.fenced, false);
 });
+it('behind the dozer the wild land is bare earth, only where it went, till the ground is graded; a farm with nothing cleared has none', () => {
+  const r = J(`state.farm = farmDefaultState(); const S = state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }, L = state.farm.land, ride0 = drvRiding, mesh0 = farmGroundMesh; farmTorn.set.clear(); farmTorn.from = -1; farmTorn.x = 1e9;
+    const p = { x: S.minX + 60, z: S.maxZ - 120 }, none = farmTornAt(p.x, p.z), at = new Float32Array([p.x, 0, p.z, p.x, 0, p.z + 7.5]), col = new Float32Array(6);
+    const A = (arr) => ({ count: 2, getX: i => arr[i * 3], getY: i => arr[i * 3 + 1], getZ: i => arr[i * 3 + 2], setXYZ: (i, a, b, c) => { arr[i * 3] = a; arr[i * 3 + 1] = b; arr[i * 3 + 2] = c; } });
+    farmGroundMesh = { geometry: { attributes: { position: A(at), color: A(col) } } }; drvRiding = () => ({ len: 8.7, half: 2.65 }); state.riding = 'd'; state.botPos = { ...p }; state.botRotY = Math.PI / 2; farmFelling.on = true; farmFelling.v = { id: 'd' }; farmTearFrame();
+    const under = farmTornAt(p.x, p.z), beside = farmTornAt(p.x, p.z + 7.5); L.graded = 1; const graded = farmTornAt(p.x, p.z); L.graded = 0;
+    farmTorn.set.clear(); farmTorn.from = 0.5; L.cleared = 0.5; let n = 0, m = 0; for (let x = S.minX + 5; x < S.maxX; x += 5) for (let z = S.maxZ - 1; z > S.minZ; z -= 3) { if (!farmTornAt(x, z)) continue; if (z > S.maxZ - (S.maxZ - S.minZ) / 2) n++; else m++; }
+    farmFelling.on = false; farmFelling.v = null; state.riding = null; drvRiding = ride0; farmGroundMesh = mesh0; farmTorn.set.clear(); farmTorn.from = -1; return { none, under, beside, graded, n, m };`);
+  assert.deepEqual([r.none, r.under, r.beside, r.graded, r.m], [false, true, false, false, 0]); assert.ok(r.n > 500, 'after a reload ' + r.n);
+});

@@ -1518,7 +1518,7 @@ function grassLaRoadsNear(cx, cz, R) {
 
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
-      if (bareSoilAt(x, z)) return true;
+      if (bareSoilAt(x, z) || (typeof farmTornAt === 'function' && farmTornAt(x, z))) return true;
       // the farm lane and tracks are gravel (js/farmland.js)
       if (typeof farmGravelAt === 'function' && farmGravelAt(x, z, 0.3)) return true;
       const floors = grassState.floors || [];
@@ -1568,7 +1568,7 @@ function updateGrassTufts() {
       const far = cam.y - getAnalyticalGroundHeight(cam.x, cam.z) > 45;
       grassTufts.visible = !far;
       const col = terrainGroundMesh.geometry.attributes.color;
-      const key = `${R}|${col.version}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}|${typeof laExpansionOn === 'function' && laExpansionOn() ? 'la' : ''}`;
+      const key = `${R}|${col.version}|${typeof farmTorn !== 'undefined' ? farmTorn.set.size >> 3 : 0}|${typeof seasonApplied !== 'undefined' ? seasonApplied : ''}|${typeof obstacleVersion !== 'undefined' ? obstacleVersion : 0}|${(state.worldEdits || []).length}|${(state.concretePours || []).length}|${bareSoilSignature()}|${typeof laExpansionOn === 'function' && laExpansionOn() ? 'la' : ''}`;
       const moved = Math.hypot(tg.x - grassState.x, tg.z - grassState.z) >= R * 0.14;
       // Ground that keeps changing (a fill or a dig being animated) re-lays the grass at most every 1.5 s
       const now = performance.now();

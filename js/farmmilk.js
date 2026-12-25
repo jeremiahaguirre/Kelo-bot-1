@@ -141,6 +141,7 @@ async function farmMilkMove(c, to, ms, lift = 0) { const a = c.p.clone(), l = ne
 // From here along the bench with it before him, his face to it all the way
 async function farmMilkCarry(c, z) {
       const F = FARM_MILK.fill, l = new THREE.Vector3(), r = new THREE.Vector3(), a = { ...state.botPos }, b = farmMilkAt(F.stand, z), y = c.p.y, d = Math.hypot(b.x - a.x, b.z - a.z), ms = Math.max(500, d / FARM_U / 0.55 * 1000), dx = c.p.x - a.x, dz = c.p.z - a.z;
+      if (!segmentClear(a.x, a.z, b.x, b.z)) return false;
       return farmShedWork(ms, t => { const k = farmLifeSmooth(Math.min(1, t / ms)), x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k; state.botPos = { x, z }; state.targetPos = { x, z }; c.p.set(x + dx, y, z + dz); farmMilkDraw(); return farmMilkHands(c, l, r); });
     }
 async function farmMilkBottles(L) {

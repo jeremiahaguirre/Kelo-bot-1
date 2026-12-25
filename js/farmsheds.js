@@ -149,11 +149,7 @@ function farmShedCarry(tool, at, rot, l, r) {
 // (what he still carried from another job is set down first: a compressor hose hung over his arm at the grinder)
 async function farmShedFree() { if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null); await keloHandoffSettled(); } }
 // To a place in there and on it to the centimetre: farm2StandAt ends up to 12 cm off, and his arms are short
-async function farmShedStand(q) {
-      await farmShedFree();
-      if (!(await farm2StandAt(q))) return false; const x0 = state.botPos.x, z0 = state.botPos.z, c = keloClock();
-      for (let k = 0; k < 1;) { await keloNextFrame(); if (state.riding) return false; k = Math.min(1, c() / 260); const e = farmLifeSmooth(k); state.botPos = { x: x0 + (q.x - x0) * e, z: z0 + (q.z - z0) * e }; state.targetPos = { x: q.x, z: q.z }; } return true;
-    }
+async function farmShedStand(q) { await farmShedFree(); return (await farm2StandAt(q)) && farmStepIn(q); }   // (js/farmbarnwork.js)
 async function farmShedSweep() {
       const S = FARM_SHED, C = farmShed, up = new THREE.Vector3(0, 1, 0), head = new THREE.Vector3(), top = new THREE.Vector3(), d = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sweep the workshop', '🧹', 'Filings, oat chaff and one bolt I have been looking for since spring.');
       if (!(await farmShedStand(farmShedSpot(S.broom.at[0], S.broom.at[1], 0, 1)))) return farmRouteWait('reaching the machine shed'); const broom = farmShedPiece('broom'); if (!broom) return false; const carry = () => farmShedCarry(broom, [0.25, 0.1, 0.27], [0, Math.PI / 2, 0], null, [0, 0.86, 0]);

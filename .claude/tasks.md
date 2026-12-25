@@ -677,6 +677,7 @@ State 03:15 UTC 25 December. Update 3 is live, and was played (winter, summer, f
 - Driving #60 fix/solid-vehicles30 (971cab34): roller, 180 and 450 hp tractors and combine have doors by his own hand; now 42 draw calls too many in this branch line (drive +3 to 5 % on High, limit 2), then grader, dozer, belly in the wheel, levers.
 - Surf #10 fix/la-surf10 (from fix/la-surf9 173f8a9a, whole surf at most 2.8 cm off, READY and in the join): a pale straight strip on the sea bed, the leash as a soft cord, evening pictures, frame time, the other 27 skins, a new clip for Jeremiah (the old one was held back).
 - Farm join #1 fix/farm-join (from fix/farm-houses8 71798bf4: farmhouse, coop, hens, pump house done): joins farm-sheds3 and farm-check, a whole farm day, the last touches (porch corner 4.7 cm), frame time of the whole farm, TREE-1 (real young trees in place of plain cones on the uncleared land).
+- Farm join #4 fix/farm-join4 2026-12-25 (join #3 + sheds9 + play-finds2): BUG-579 READY; open: frame time on Low at pump house and hay shed, fix/crops, `.claude/handoffs/fix-farm-join4.md`.
 - Farm join #2 fix/farm-join2 READY 2026-12-25 (join #1 + farm-check + sheds6): frame time and touches, `.claude/handoffs/fix-farm-join2.md`.
 - Farm check #1 fix/farm-check: BUG-560 READY (3221 s), torn earth behind the dozer, winter round 27 of 27; running: the 30 field jobs beside live, a summer and a winter day; BUG-563 and the "Stored" card of BUG-566 cured, not played yet.
 - Coordinator fix/play-finds: BUG-562, 564, 565, 566 READY (tests/play-finds.test.js).

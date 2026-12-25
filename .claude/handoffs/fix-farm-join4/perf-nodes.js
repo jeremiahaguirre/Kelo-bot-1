@@ -1,0 +1,1 @@
+(async()=>{__pictures(true);await __frames(200,1000/60);const o={},v={};const key=q=>{const a=[];for(;q&&q!==scene;q=q.parent)a.unshift((q.name||q.type).slice(0,34));return a.slice(0,2).join('/')};const go=(q,vis)=>{const vi=vis&&q.visible;if(q!==scene){const k=key(q);o[k]=(o[k]||0)+1;if(vi)v[k]=(v[k]||0)+1}for(const c of q.children)go(c,vi)};go(scene,true);return{o,v}})()

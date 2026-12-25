@@ -1,0 +1,8 @@
+const play = async ({ step, arg, wait, free, own, S }) => {
+  readyToOperate = () => true; machineReady = () => true; getStuckInSnow = async () => {}; checkSnowStuck = () => {}; scheduleReturnHome = () => {}; noticeNewPlaces = async () => {}; browseInternet = async () => {}; practiseSkill = async () => false; doWhenFree = () => {};
+  const n = 'A pickup truck'; state.knowHow = state.knowHow || {}; if (!state.vehicles.some(v => v.name === n)) { state.toolInventory.push(n); registerVehicle(n); } const v = state.vehicles.find(o => o.name === n), r = knowHowRule(n); if (r) state.knowHow[r.key] = { at: 1 };
+  buildGarageHall3D(); hallMachinesBuild(); const bay = garageHallBays().find(b => b.key === 'g4'); await free(); Object.assign(v, { x: bay.front.x - 14, z: -106, rotY: 0 }); renderVehicles3D();
+  state.botPos = { x: v.x - 4, z: v.z + 1 }; state.targetPos = { ...state.botPos }; keloGroup.position.x = state.botPos.x; keloGroup.position.z = state.botPos.z; await wait(3000);
+  for (const s of arg.jobs) await step('lift job ' + s, () => own(async () => { maintServiceLines(v, s).forEach(l => { maintLedgerOf(l.key).owned += l.qty; }); const said = []; let last = ''; const iv = setInterval(() => { if (state.moodTitle !== last) { last = state.moodTitle; said.push(String(last).slice(0, 34)); } }, 200); const q = await runMachineJob('garage', { vehicle: v, service: s, supplied: true }); clearInterval(iv); return (q === true || (q && q.ok) ? 'done ' : 'false ') + JSON.stringify(q) + ' ' + said.length + ' steps, last: ' + said.slice(-3).join(' | ') + ' hallStay ' + Boolean(v.hallStay); }), 3000000);
+};
+for (const s of ['tires', 'brakes', 'engine']) exports['lift_' + s] = { game: 3100, arg: { jobs: [s] }, play };

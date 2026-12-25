@@ -1,0 +1,2 @@
+# cab.sh tag site "vehicle" AT SKIN
+cd /tmp/claude-0/s/955042618968/scratchpad/t; ONLY="$3" AT="${4:-63.5,-44,1.776}" SKIN="$5" EXTRA=/home/user/Kelo-bot-1/scripts/solid-cabs.cjs SITE=/tmp/claude-0/s/955042618968/scratchpad/$2 timeout 250 node solid-high.cjs one /tmp/claude-0/s/955042618968/scratchpad/o/tryd-$1.json > /tmp/claude-0/s/955042618968/scratchpad/o/$1.txt 2>&1; echo "$(python3 li.py $1 2>&1 | cut -c1-420) | $(grep -o 'page errors [0-9]*' /tmp/claude-0/s/955042618968/scratchpad/o/$1.txt | head -1)"

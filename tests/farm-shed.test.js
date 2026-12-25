@@ -12,7 +12,7 @@ test('no post stands in a doorway, and nothing in the bays behind them', () => {
   for (const c of S.doors) for (const [x, z, hw, hd] of J.shed.scenes[0].extras.solids.concat(J.shed_in.scenes[0].extras.solids, J.workshop.scenes[0].extras.solids, S.mills.flour, S.mills.roller)) assert.ok(Math.abs(x - c) - hw > S.half - 0.06 || z + hd < -5.2, `${x} ${z} ${hw} ${hd}`);
 });
 test('where he stands and goes is clear of what stands there', () => {
-  const at = { button: S.bay.at, hopper: S.flour.up, flourbin: S.flour.bin.at, sacks: [S.flour.sacks.cols[2], S.flour.sacks.at], crate: [S.flour.sacks.crate[0], S.flour.sacks.at], ...Object.fromEntries(S.ways.map((q, i) => ['way ' + i, q])), flour: S.flour.stand, grinder: S.grind.at, gun: S.gun.at, broom: S.broom.at, ...Object.fromEntries(S.sweep.map((q, i) => ['sweep ' + i, q])), door: [2.1, 7.95] };
+  const at = { button: S.bay.at, roller: S.roller.stand, hopper: S.flour.up, flourbin: S.flour.bin.at, sacks: [S.flour.sacks.cols[2], S.flour.sacks.at], crate: [S.flour.sacks.crate[0], S.flour.sacks.at], ...Object.fromEntries(S.ways.map((q, i) => ['way ' + i, q])), flour: S.flour.stand, grinder: S.grind.at, gun: S.gun.at, broom: S.broom.at, ...Object.fromEntries(S.sweep.map((q, i) => ['sweep ' + i, q])), door: [2.1, 7.95] };
   assert.deepEqual(Object.entries(at).filter(([, q]) => gap(...q) < R - 0.005).map(([k, q]) => k + ' ' + gap(...q).toFixed(3)), []);
 });
 test('everything rests on the floor or hangs from something', () => {
@@ -23,7 +23,7 @@ test('what his hands do lies within his arms: 46 cm from shoulders 1.04 m up', (
   // (his shoulders 21 cm either side of him; `d` the way he looks; `up` what he stands on)
   const F = S.flour, reach = (at, d, up, pts) => pts.map(p => Math.min(...[-1, 1].map(s => Math.hypot(at[0] + d[1] * s * 0.206 - p[0], up + 1.0375 - p[1], at[1] - d[0] * s * 0.206 - p[2])))), all = {
     hopper: reach(F.up, [0, -1], F.steps[1][2], [[F.x - 0.14, F.lip + 0.19, F.z + 0.31], [F.x + 0.14, F.lip + 0.09, F.z + 0.44]]), table: reach([F.sacks.cols[0], F.sacks.at], [0, 1], 0, F.sacks.y.map(y => [F.sacks.cols[0] - 0.14, y, F.sacks.z - 0.2])),
-    flour: reach(F.bin.at, [1, 0], 0, [F.bin.dig, F.bin.bag, F.bin.hold]), grinder: reach(S.grind.at, [0, -1], 0, [-0.335, -0.095].map(x => [S.grind.wheel[0] + x, S.grind.wheel[1], S.grind.wheel[2] + 0.078])), broom: reach(S.broom.at, [0, 1], 0, [[S.broom.rail[0], S.broom.rail[1] + 0.6, S.broom.rail[2] - 0.02]]) };
+    roller: reach(S.roller.stand, [1, 0], 0, [S.roller.wheel, S.roller.rest]), flour: reach(F.bin.at, [1, 0], 0, [F.bin.dig, F.bin.bag, F.bin.hold]), grinder: reach(S.grind.at, [0, -1], 0, [-0.335, -0.095].map(x => [S.grind.wheel[0] + x, S.grind.wheel[1], S.grind.wheel[2] + 0.078])), broom: reach(S.broom.at, [0, 1], 0, [[S.broom.rail[0], S.broom.rail[1] + 0.6, S.broom.rail[2] - 0.02]]) };
   for (const k in all) for (const r of all[k]) assert.ok(r < 0.46, k + ' ' + r.toFixed(3));
   const b = box('mill', /^stock__flour/); assert.ok(Math.abs(b[0][1] - up) < 0.013); for (const [i, q] of F.steps.entries()) assert.ok(q[2] - (i ? F.steps[i - 1][2] : 0) < 0.225, 'a step he can take');
 });

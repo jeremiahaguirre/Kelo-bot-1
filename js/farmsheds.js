@@ -8,7 +8,7 @@ const FARM_SHED = {
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
   lamp: { y: 4.4, lit: 90, day: 60, distance: 26, decay: 1.5 },
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
-    sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2 }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
+    sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2, stand: [12.28, 3.2], wheel: [12.65, 0.95, 3.3], r: 0.07, rest: [12.69, 0.985, 3.0] }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
   grind: { at: [3.98, -6.395], wheel: [4.16, 1.02, -6.848] }, gun: { at: [8.62, -6.5], lie: [8.62, 0.96, -7.08] }, broom: { at: [-1.17, 7.39], rail: [-1.0, 0.5, 7.76] },
   sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12 }
 };
@@ -35,6 +35,11 @@ function farmShedFloorAt(x, z) {
     }
 // The two steps before the stone mill, metres over the slab: up in the 16 cm before each edge, his foot is lifted there
 function farmShedStepAt(x, z) { const F = FARM_SHED.flour; if (z < F.stepZ[0] || z > F.stepZ[1] || x > F.steps[1][1]) return 0; let y = 0; for (const [x0, , h] of F.steps) y += (h - y) * farmLifeSmooth(Math.max(0, Math.min(1, (x - x0 + 0.14) / 0.16))); return y; }
+// The hall as the follow camera's room (js/followcam.js), but not for a machine that drives in or out: it is seen through the open door. The same object as long as the shed stands there
+function farmShedViewBox(p) {
+      const g = p && !state.riding && farmShedMade(); if (!g) return null; const S = FARM_SHED, q = farmInLocal('shed', p, farmShed.c || (farmShed.c = {})), y0 = g.position.y + S.floor; if (Math.abs(q.x) > S.hw - 0.2 || Math.abs(q.z) > S.hd - 0.2 || p.y < y0 - 1 || p.y > y0 + 6 * FARM_U) return null;
+      const r = farmBuildingRect('shed'), w = (S.hw - 0.3) * FARM_U, d = (S.hd - 0.35) * FARM_U, b = farmShed.box; if (b && b.x0 === r.x - w && b.z0 === r.z - d && b.y0 === y0) return b; return farmShed.box = { x0: r.x - w, x1: r.x + w, z0: r.z - d, z1: r.z + d, y0, y1: y0 + 5.2 * FARM_U };
+    }
 // In and out by the man door, round what stands in there by the open places between it. null: neither end is in it
 function farmShedWay(from, to) {
       if (state.riding || !farmShedOpen()) return null; const S = FARM_SHED, a = farmShedIn(from), b = farmShedIn(to); if (!a && !b) return null;
@@ -218,6 +223,12 @@ async function farmShedGrease() {
         carry(); if (!(await farmShedStand(farmShedSpot(S.gun.at[0], S.gun.at[1], 0, -1)))) return farmRouteWait('reaching the workshop corner'); await farmShedWork(700, () => ({ l: null, r: lie })); scene.remove(gun); C.gunOut = false; if (inside) { farmSay(`Backing the ${name} out`, '🚜', 'Out the way it came.'); if (await farmShedDriveOut(v)) { await farmUnboard(v); await farmShedButton(false); } } if (!done) return false;
         farmShedLog().grease = Math.floor(farmDayNow()); farmDiary(`Greased the ${name}`, '🛢️', `I went round the ${name} with the grease gun, ${done} fittings, and looked for leaks and loose bolts while I was down there.`); return true;
       } finally { clearKeloReach(); scene.remove(gun); C.gunOut = false; }
+    }
+// At the roller mill, for the hens' mash (js/farm2year.js): one hand on the housing, the other at the wheel that sets the rolls, a bit at a time while it runs
+function farmShedRollSpot() { return farmShedOpen() && farmShed.mill && farmState().owned.rollermill ? farmShedSpot(...FARM_SHED.roller.stand, 1, 0) : null; }
+async function farmShedMash(run) {
+      const S = FARM_SHED.roller, at = farmShedRollSpot(); if (!at || !(await farmShedStand(at))) return run(); const l = farmShedV(...S.wheel), r = farmShedV(...S.rest), c = keloClock(), y = l.y, z = l.z;
+      const fn = () => { const a = Math.sin(c() / 900) * 0.8 + 0.4; l.y = y + Math.sin(a) * S.r * FARM_U; l.z = z + Math.cos(a) * S.r * FARM_U; return { l, r }; }; setKeloReach(fn, 30 * 60000); try { return await run(); } finally { clearKeloReach(fn); }
     }
 // --- At the stone mill (js/farm.js farmSellAndMill). Six sacks of wheat on its table, one drawing for all of them: full, in his hands, or empty in the crate; they are full again once nobody looks.
 // The scoop stands in the flour

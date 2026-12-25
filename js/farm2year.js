@@ -449,9 +449,9 @@ async function farm2FeedHens() {
       }
       const mill = farmState().owned.rollermill;
       farmSay('Getting feed for the hens', '🐔');
-      if (!(await farmGo(farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
+      if (!(await farmGo((mill && typeof farmShedRollSpot === 'function' && farmShedRollSpot()) || farm2Spot('workshop', 0, -3), 240000))) return farmRouteWait('reaching the mill');
       farmSay('Grinding layer mash', '🐔', mill ? `${Math.round(kg * 0.55)} kg corn and ${Math.round(kg * 0.2)} kg wheat through the hammer mill, the premix and oyster shell mixed in.` : 'No mill yet: cracking the grain by hand and mixing in the premix.');
-      await farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5)));
+      { const go = () => farmPause(jobMinutesMs(1 + kg / (mill ? 20 : 5))); await (mill && typeof farmShedMash === 'function' ? farmShedMash(go) : go()); }
       const c = Math.min(corn, kg * FARM_FEED.layer.corn + Math.max(0, kg * FARM_FEED.layer.wheat - wheat)), wh = Math.min(wheat, kg - c - kg * 0.25);
       farmSay('Taking the mash to the hens', '🐔');
       const sack = farm2InHands('A bag of layer ration');

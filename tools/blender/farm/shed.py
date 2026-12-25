@@ -5,7 +5,7 @@
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *  # noqa: F401,F403
-from inkit import _F
+from inkit import _F, _buf
 reset()
 green = M('own', 'sheet', 0x7f9080, .25, .5); trim = M('own', 'trim', 0x33443a, .3, .5); roofm = M('own', 'roof', 0x6e7378, .5, .45)
 liner = M('plastic', 'liner', 0xdfe0da, 0, .7); tape = M('plastic', 'tape', 0xc6c8c2, 0, .6); red = M('paint', 'primer', 0x7c4436, 0, .7); grey = M('paint', 'greysteel', 0x8e979b, 0, .6)
@@ -165,5 +165,7 @@ for s in (-1, 1): q_ = [(s * (W - .012 - e), Y(yy), z) for e in (0, .006) for yy
 for k, d in enumerate(DOORS): box('door__%s0' % 'we'[k], dark, (2 * DW + .7, .985, .006), (d, Y(.5), D - .2)); [box('door__%s%d' % ('we'[k], i), dark, (2 * DW + .7, 1.03, .006), (d, Y(i + .5), D - .2)) for i in range(1, 5)]
 box(q, dark, (30.3, .006, .3), (0, Y(RY - .03), 0)); [box(q, dark, (30.0, .12, .006), (0, Y(H - .0), s * (D - .012))) for s in (-1, 1)]
 R.setstate(keep_); outside()
+# (the outer sheets' faces that nobody sees from outside lie behind the white lining, 3 cm: from across the hall they came through it as dark dashes)
+for q_ in [k for k in _buf if k[1] in ('own.sheet~i', 'own.roof~i') and k[0].startswith(('walls__', 'roof__'))]: print('dropped', q_, len(_buf.pop(q_)['f']))
 save('shed')
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shed_in.py')).read())

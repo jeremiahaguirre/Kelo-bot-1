@@ -579,13 +579,12 @@ function farmApplyBuildingLook(g, b) {
 // "hinge" node with the "leaf" on it.
 const FARM_GLB_DIR = 'assets/models/farm/';
 const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb', barn: 'barn.glb', barnIn: 'barn_in.glb', stalls: 'stalls.glb', farmhouse: 'farmhouse.glb', farmhouseIn: 'farmhouse_in.glb', coop: 'coop.glb', well: 'pumphouse.glb', shed: 'shed.glb', shedIn: 'shed_in.glb', workshop: 'workshop.glb', mill: 'mill.glb', milkhouse: 'milkhouse.glb', packshed: 'packshed.glb' };
+// A pane of a file's own glass, seen through. Both its faces in one pass: in two, three.js set the material up anew for each in every picture, as dear as ten draws
+function farmPane(m, opacity) { m.transparent = true; m.opacity = opacity; m.forceSinglePass = true; m.depthWrite = false; }
 // A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
 function farmGlbMat(m) {
       const s = /^([a-z]+)\./.exec(m.name || '');
-      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true;
-        if (/^own\.(pane|glass)/.test(m.name) && m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;   // (flat panes: in two passes three.js set the material up anew for each, in every picture, as dear as ten draws)
-        return m;
-      }
+      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
       const S = surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex()); if (m.name === 'straw.feed') S.userData.solidPass = 'loose feed along the headlocks: he wades through it';
       return S;   // (the file's colour is linear, the table's is as on screen)
     }

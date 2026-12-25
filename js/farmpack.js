@@ -2,12 +2,12 @@
 // Loaded after farmmilk.js. The packing shed with its walk-in cooler (assets/models/farm/packshed.glb, tools/blender/farm/packshed.py): the sliding door, the cooler's door, the barrel
 // washer, the crates that stand there by what the store holds, what of it is drawn from where, and his jobs. Metres in the shed's own frame, +z its front.
 const FARM_PACK = {
-  hw: 5, hd: 4, floor: 0.25, see: 30, ceil: 3.3, ridge: 4.95, near: 3, slide: 2.5, cslide: 1.13, cool: [-4.62, -1.82, -3.68, 0.12], cdoor: -0.9,
+  hw: 5, hd: 4, floor: 0.25, see: 30, ceil: 3.3, ridge: 4.95, near: 4.2, slide: 2.5, cslide: 1.13, cool: [-4.62, -1.82, -3.68, 0.12], cdoor: -0.9,
   step: [0, 5.5], out: [0, 4.7], sill: [0, 2.9], ways: [[0, 2.9], [0, 0.4], [-0.9, -0.9], [-2.5, -0.9], [-2.62, -1.6], [-3.9, -1.6], [-0.6, -2.3], [1.4, -2.0], [3.6, -1.9], [3.6, 0.2], [-3.2, 1.0], [-1.0, 1.4]],
   windows: [['f', -3.3, 1.6, 1.25, 2.25], ['b', 1.1, 1.6, 1.9, 2.6], ['b', 3.4, 1.6, 1.9, 2.6], ['w', 2, 1.6, 1.75, 2.55], ['e', 1, 1.6, 1.75, 2.55]],
   lamp: { x: 0.8, y: 2.2, z: -0.4, lit: 24, day: 17, distance: 15, decay: 1.4 }, clamp: [-3.2, 2.1, -1.4], drum: { y: 1.0, z: -3.12, turn: 2.3 },
-  crate: { w: 0.4, d: 0.3, h: 0.222, grip: 0.165, near: 0.12, kg: 15 }, pallets: [[-4.0, -3.05], [-2.62, -3.05]], solid: [[-4.0, -3.05, 0.6, 0.5], [-2.62, -3.05, 0.6, 0.5], [2.2, 1.2, 0.6, 0.5]], deck: 0.142,
-  harvest: { at: [2.2, 0.34], from: [2.2, 0.364, 0.87] }, hopper: { at: [4.45, -2.45], over: [4.45, 1.0, -2.86] }, table: { at: [-0.55, -2.42], x: -0.74, y: 0.742, z: -2.93, pile: [-0.27, 0.582, -2.94], pick: [-0.3, 0.86, -2.79], drop: [-0.56, 0.98, -2.8] },
+  crate: { w: 0.4, d: 0.3, h: 0.222, grip: 0.205, near: 0.145, kg: 15 }, pallets: [[-4.0, -3.05], [-2.62, -3.05]], solid: [[-4.0, -3.05, 0.6, 0.5], [-2.62, -3.05, 0.6, 0.5], [2.2, 1.2, 0.6, 0.5]], deck: 0.142,
+  harvest: { at: [2.2, 0.34], from: [2.2, 0.586, 0.87] }, hopper: { at: [4.45, -2.43], over: [4.45, 1.0, -2.86] }, table: { at: [-0.55, -2.42], x: -0.67, y: 0.742, z: -2.91, pile: [-0.27, 0.582, -2.94], pick: [-0.3, 0.86, -2.79], drop: [-0.56, 0.98, -2.8] },
   scale: { at: [-1.1, -2.42], x: -1.14, y: 0.79 }, stack: { at: [-2.62, -2.19], y: 0.586, z: -2.72 }, old: { at: [-4.0, -2.19], y: 0.586, z: -2.72 },
   egg: { at: [-3.85, 1.66], take: [-4.26, 0.84, 1.86], lamp: [-4.44, 0.975, 1.5], box: [-4.32, 0.762, 1.8] }, days: { rotate: 4 }
 };
@@ -87,7 +87,7 @@ function farmPackDraw(S = farmPackStock(), H = farmPackHarvest()) {
       const C = farmPack, P = FARM_PACK, U = FARM_U, m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), farmInFlip('packshed') < 0 ? Math.PI : 0), s = new THREE.Vector3(U, U, U), v = new THREE.Vector3(), c = new THREE.Color(); let n = 0; const none = new THREE.Matrix4().makeScale(0, 0, 0);
       const put = (x, y, z, k) => { farmPackV(x, y, z, v); m.compose(v, q, s); C.crates[0].setMatrixAt(n, m); C.crates[1].setMatrixAt(n, k ? m : none); C.crates[1].setColorAt(n, c.setHex(FARM_PACK_LOOK[k] || 0xb0895a)); n++; };
       for (const y of [0, 1]) put(P.pallets[1][0], P.deck + y * P.crate.h, -2.72, null); S.forEach((k, i) => { if (k === null) return; const [p, x, z, y] = farmPackSlots[i]; put(P.pallets[p][0] + x, P.deck + y * P.crate.h, z, k); });
-      if (H) { const N = Math.min(12, Math.max(4, Math.ceil(H[1] / P.crate.kg))); for (let i = C.taken; i < N; i++) { const j = N - 1 - i, row = j < 6 ? j : j - 6; put(2.2 + ((row % 3) - 1) * 0.405, P.deck + (j < 6 ? 0 : 1) * P.crate.h, 1.18 - (row < 3 ? 0 : 0.31), H[0]); } }
+      if (H) { const N = Math.min(18, Math.max(3, Math.ceil(H[1] / P.crate.kg))); for (let i = 0; i < N; i++) { if (i === 2 && C.taken) continue; const col = Math.floor(i / 3) % 3; put(2.2 + [0, -1, 1][col] * 0.405, P.deck + (i % 3) * P.crate.h, 0.87 + Math.floor(i / 9) * 0.31, H[0]); } }   // (in threes, the middle of the front first: he takes the uppermost there)
       for (const I of C.crates) { I.count = n; I.instanceMatrix.needsUpdate = true; if (I.instanceColor) I.instanceColor.needsUpdate = true; }
     }
 
@@ -101,6 +101,8 @@ function farmPackHands(c, l, r) {   // (at the ends' near corners: his arms are 
       const h = keloGroup.rotation.y, left = (a.x - b.x) * Math.cos(h) - (a.z - b.z) * Math.sin(h) > 0; l.copy(left ? a : b); r.copy(left ? b : a); return { l, r };
     }
 async function farmPackMove(c, to, ms, lift = 0.06, tip = 0) { const a = c.position.clone(), t0 = c.rotation.x, l = new THREE.Vector3(), r = new THREE.Vector3(); return farmShedWork(ms, t => { const k = Math.min(1, t / ms), e = farmLifeSmooth(k); c.position.lerpVectors(a, to, e); c.position.y += Math.sin(Math.PI * k) * lift * FARM_U; c.rotation.x = t0 + (tip - t0) * e; return farmPackHands(c, l, r); }); }
+// The palm nearer to p, as it is drawn
+function farmPackPalm(p, o) { let d = 1e9; for (const h of [keloLeftHand, keloRightHand]) { if (!h) continue; const q = h.localToWorld(farmPackT.o.set(0, -KELO_PALM * 1.6, 0)), e = q.distanceToSquared(p); if (e < d) { d = e; o.copy(q); } } return o; }
 const farmPackHold = c => farmShedCarry(c, [0, 0.8, 0.37], [0, 0, 0], [0.205, FARM_PACK.crate.grip, -FARM_PACK.crate.near], [-0.205, FARM_PACK.crate.grip, -FARM_PACK.crate.near]);
 // From where it stands into his arms, before him; and down from there to a place
 async function farmPackUp(c) { const p = new THREE.Vector3(0, 0.8 * FARM_U, 0.37 * FARM_U).applyAxisAngle(new THREE.Vector3(0, 1, 0), keloGroup.rotation.y).add(keloGroup.position); if (!(await farmPackMove(c, p, 900, 0.03))) return false; farmPackHold(c); return true; }
@@ -118,8 +120,8 @@ async function farmPackJob(rec, key, ms, crop) {
         }
         if (!(await farmShedStand(farmPackSpot(...T.at, 0, -1)))) return false; clearKeloReach(); if (!(await farmPackMove(c, farmPackV(T.x, T.y, T.z), 800))) return false;
         farmSay('Grading and packing', '📦', 'The good ones into the crate, the split and the green ones out for the cows.'); one = farmPackPiece('potato', crop); const k = { bean: 0.35, cherry: 0.35, squash: 2, apple: 1.1 }[crop] || 1; one.scale.multiplyScalar(k); scene.add(one); pile = farmPackPiece('heap', crop); pile.position.copy(farmPackV(...T.pile)); pile.scale.multiplyScalar(0.92); scene.add(pile); const py = pile.position.y, pick = farmPackV(...T.pick), drop = farmPackV(...T.drop), n0 = wash ? 0 : 0.55, q = new THREE.Vector3(), c0 = keloClock();
-        // (one after the other with his right hand, the left on the crate's rim)
-        const fn = () => { const t = c0(), u = (t / 1400) % 1, b = u < 0.5 ? farmLifeSmooth(u / 0.5) : 1 - farmLifeSmooth((u - 0.5) / 0.5); r.lerpVectors(pick, drop, b); r.y += Math.sin(Math.PI * b) * 0.06 * FARM_U; one.visible = u < 0.5; one.position.copy(r); one.position.y -= 0.045 * FARM_U; const w = Math.min(1, t / Math.max(4000, Math.min(ms * 0.9, 40000))); c.userData.fill(n0 + (1 - n0) * w); pile.position.y = py - Math.max(0, w - 0.4) * 0.13 * FARM_U; farmPackHands(c, l, q); return { l, r }; };
+        // (each lies in the palm that is there, not where the palm is meant to be; one after the other with his right hand, the left on the crate's rim)
+        const fn = () => { const t = c0(), u = (t / 2600) % 1, b = u < 0.15 ? 0 : u < 0.5 ? farmLifeSmooth((u - 0.15) / 0.35) : u < 0.65 ? 1 : 1 - farmLifeSmooth((u - 0.65) / 0.35); r.lerpVectors(pick, drop, b); r.y += Math.sin(Math.PI * b) * 0.06 * FARM_U; one.visible = u > 0.1 && u < 0.6; farmPackPalm(r, one.position); const w = Math.min(1, t / Math.max(4000, Math.min(ms * 0.9, 40000))); c.userData.fill(n0 + (1 - n0) * w); pile.position.y = py - Math.max(0, w - 0.4) * 0.13 * FARM_U; farmPackHands(c, l, q); return { l, r }; };
         setKeloReach(fn, 30 * 60000); try { await farmTimedWork(rec, key, ms); } finally { clearKeloReach(fn); } scene.remove(one); scene.remove(pile); one = pile = null; c.userData.fill(1); C.run = false;
         if (!(await farmPackMove(c, farmPackV(S.scale.x + 0.3, S.scale.y + 0.02, T.z), 500, 0.02)) || !(await farmShedStand(farmPackSpot(...S.scale.at, 0, -1))) || !(await farmPackMove(c, farmPackV(S.scale.x, S.scale.y, T.z), 500, 0.02)) || !(await farmShedWork(1200, () => farmPackHands(c, l, r))) || !(await farmPackUp(c))) return true;
         farmSay('Into the cooler', '❄️', 'Behind the older ones: what came in first goes out first.'); if (await farmPackStow(c)) { C.left = c; c = null; } return true;

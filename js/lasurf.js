@@ -581,9 +581,6 @@ function laSurfDress(shader, rows, cols) {
       // (broken water mirrors the sky, not the things on the shore: the search for those, dot by dot, stops where the surf is)
       // (and where they are at their full height throughout, the bands in the middle, it is not in the shader at all: not every card leaves out what an if says)
       f = put(f, 'if ( lookSSR > 0.001 ) {', '#ifdef KELO_SURF_FULL\n\tif ( false ) {\n\t#else\n\tif ( lookSSR > 0.001 && kSurfIn < 0.85 ) {\n\t#endif');
-      // (and where it does search, not in steps smaller than a dot far off, and in somewhat longer ones: a mast's mirror image stays where it was)
-      f = put(f, 'float kT = 0.5, kHit', 'float kT = max( 0.5, 0.025 * length( vKeloW - cameraPosition ) ), kHit');
-      f = f.replace(/kT \*= 1\.30*;/, 'kT *= 1.4;');
       f = put(f, 'lookSSR * ( 1.0 - keloFoam )', 'lookSSR * ( 1.0 - keloFoam ) * ( 1.0 - smoothstep( 0.0, 0.85, kSurfIn ) )');
       const lit = f.includes('#include <emissivemap_fragment>') ? '#include <emissivemap_fragment>' : 'if ( lookGlitter > 0.001 ) {';
       f = put(f, lit, `{

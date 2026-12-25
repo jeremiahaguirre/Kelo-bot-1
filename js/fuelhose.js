@@ -6,8 +6,8 @@ const FUEL_HOSE = { n: 44, m: 6, r: 0.021 * 1.6 };
 // Where the filler is on each kind (metres on the model: +x its nose, z - its left side); the skin there is found by a ray from the side, so
 // the cap sits on what is drawn. Both sides given: it has a tank on each, and he takes the one nearer the pump.
 const FUEL_FILLERS = {
-  truck: [[0.42, 0.93, -1]], mixer: [[0.42, 0.93, -1]], graintruck: [[0.42, 0.93, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.4, 0.95, -1], [0.4, 0.95, 1]],
-  pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.6, 1.25, -1], [-1.6, 1.25, 1]],
+  truck: [[1.2, 0.93, -1]], mixer: [[1.2, 0.93, -1]], graintruck: [[1.53, 0.92, -1]], wrecker: [[0.35, 0.95, -1], [0.35, 0.95, 1]], lowloader: [[0.95, 0.95, -1], [0.95, 0.95, 1]],
+  pickup: [[-1.15, 1.0, -1]], excavator: [[0.52, 1.35, 1]], dozer: [[-1.9, 1.3, -1], [-1.9, 1.3, 1]],
   // (between the wheels, or clear of them: never on a tyre)
   farmtractor: [[0.2, 1.15, 1], [0.2, 1.15, -1]], farmcompact: [[0.35, 0.95, 1], [0.35, 0.95, -1], [0.5, 1.05, 1], [0.5, 1.05, -1]], farmbigtractor: [[0.6, 1.2, -1], [0.6, 1.2, 1]], combine: [[-1.8, 1.3, -1], [-1.8, 1.3, 1]], grader: [[-4.25, 1.2, -1], [-4.25, 1.2, 1]],
   soilroller: [[-1.9, 1.2, -1], [-1.9, 1.2, 1]], tandemroller: [[-0.4, 1.15, -1], [-0.4, 1.15, 1]], paver: [[-0.5, 1.1, -1], [-0.5, 1.1, 1]], crusher: [[0.2, 1.2, -1], [0.2, 1.2, 1]], screenplant: [[-6, 1.3, -1], [-6, 1.3, 1]],
@@ -108,7 +108,7 @@ function fuelFillers(v, from) {
         for (const [x, y, s] of list) {
           if (caps.some(c => c.s === s)) continue;
           const o = m.localToWorld(new THREE.Vector3(x * U, y * U, s * far)), d = new THREE.Vector3(0, 0, -s).transformDirection(m.matrixWorld);
-          const hit = new THREE.Raycaster(o, d, 0, far + 0.4).intersectObject(m, true).find(h => { let q = h.object; while (q && q.visible) q = q.parent; return !q && h.face && !h.object.isSprite && !(h.object.material && h.object.material.transparent); });
+          const hit = new THREE.Raycaster(o, d, 0, far + 0.4).intersectObject(m, true).find(h => { let q = h.object; while (q && q.visible) q = q.parent; return !q && h.face && !h.object.isSprite && !(h.object.material && h.object.material.transparent && !h.object.material.userData.fcamFade); });   // (see-through only for the camera, js/followcam.js: its steel is there all the same)
           if (!hit) continue;
           const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld); if (n.dot(d) > 0) n.negate(); if (n.dot(d) > -0.5) n.copy(d).negate();
           const g = new THREE.Group(), metal = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, metalness: 0.3 });
@@ -118,6 +118,7 @@ function fuelFillers(v, from) {
           g.position.copy(hit.point); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); scene.add(g); on.attach(g);
           caps.push({ s, g, cap });
         }
+        if (!caps.length) delete m.userData.fuelFiller;   // (none found: looked for again the next time)
       }
       return F.map(c => {
         const at = c.g.getWorldPosition(new THREE.Vector3()), n = new THREE.Vector3(0, 0, 1).transformDirection(c.g.matrixWorld), f = Math.hypot(n.x, n.z) || 1, dx = n.x / f, dz = n.z / f, stand = { x: at.x + dx * 1.0 + dz * 0.16, z: at.z + dz * 1.0 - dx * 0.16 };
@@ -159,9 +160,16 @@ async function fuelStep(p) {
       await keloTween(250 + d * 700, k => { const e = k * k * (3 - 2 * k); state.botPos.x = b.x + (p.x - b.x) * e; state.botPos.z = b.z + (p.z - b.z) * e; state.targetPos = { ...state.botPos }; });
     }
 async function fuelStepOff() { const p = fuelStepFrom; fuelStepFrom = null; if (p && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 1.4) await fuelStep(p); }
+// Straight back from p, as far as his walk keeps off the boxes round machines (0.8 u at the most; null: further). Sent to p itself he was led to the
+// nearest corner of the bulldozer's box, 0.65 u off to the side, and gave up there
+function fuelBefore(p, face) {
+      for (let d = 0; d <= 0.81; d += 0.1) { const q = { x: p.x - Math.sin(face) * d, z: p.z - Math.cos(face) * d }; if (typeof worldObstacles === 'undefined' || !worldObstacles.some(o => o.hw !== undefined && obstacleProbe(o, q.x, q.z).d < KELO_RADIUS + 0.02)) return q; }
+      return null;
+    }
 async function fuelStandAt(p, face) {
       await fuelStepOff();
-      if (!(await choreStand(p.x, p.z, face, 0.22))) return false;
+      const q = fuelBefore(p, face) || p;
+      if (!(await choreStand(q.x, q.z, face, 0.22))) return false;
       const d = Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z), s = typeof solidStandSpot === 'function' ? solidStandSpot(p.x, p.z, face) : p;
       if (d > 0.1 && d < 1.3 && s && Math.hypot(s.x - p.x, s.z - p.z) < 0.25) { fuelStepFrom = { ...state.botPos }; await fuelStep(s); }
       await keloTween(450, () => {});

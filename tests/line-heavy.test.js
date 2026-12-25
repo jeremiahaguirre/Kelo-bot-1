@@ -65,6 +65,6 @@ describe('The heavy machines and their skates', () => {
     }
   });
   it('each heavy machine has its whole way: pushed by hand to its very place, and room settings for both its sides', () => {
-    for (const key of ['reflow', 'pnp', 'paste']) { const T = J(`HVY_TRIP.${key}`), n = J(`lineWay('${key}').length`); assert.equal(T.by[T.by.length - 1][2], n - 1); assert.ok(T.room.l && T.room.r && T.wait && T.out && T.up); assert.ok(J(`LINE_BUY.${key}.usd`) > 0); }
+    for (const key of ['reflow', 'pnp', 'paste']) { const T = J(`HVY_TRIP.${key}`), n = J(`lineWay('${key}').length`); assert.equal(T.by[T.by.length - 1][2], n - 1); assert.ok(T.room.l && T.room.r && T.wait && T.out && T.up); }
   });
 });

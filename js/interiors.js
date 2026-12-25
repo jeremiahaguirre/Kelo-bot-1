@@ -21,7 +21,7 @@
 const INTERIOR_SPECS = {
   cafe: {
     name: 'Bean & Byte Cafe', w: 3.8, d: 2.8, H: 2.4, floor: 0.24, door: { x: 0.9, w: 0.8, h: 1.64 }, camDist: 6.5,
-    walkIn: [{ x: 0.9, z: 2.0, ground: true }, { x: 0.9, z: 1.35 }, { x: 0.9, z: 0.75 }],
+    walkIn: [{ x: 0.9, z: 2.0, ground: true }, { x: 0.9, z: 1.35 }, { x: 0.9, z: 0.28 }],   // (the last one so far in that the way to and from the table goes round the open leaf, js/scene.js cafeDoorHang)
     // Furniture footprints (building-local x, z, half width, half depth)
     blocks: [['counter', 0.8, -1.01, 1.0, 0.29], ['table', -1.05, 0.55, 0.23, 0.23], ['chair', -1.05, 0.1, 0.14, 0.14],
       ['chair2', -0.6, 0.55, 0.14, 0.14], ['plant', -1.55, 1.05, 0.2, 0.2]],
@@ -41,9 +41,9 @@ const INTERIOR_SPECS = {
     name: 'Post Office', w: 4.2, d: 3.2, H: 2.6, floor: 0.25, door: { x: 0, w: 0.9, h: 1.65 }, camDist: 6.5,
     walkIn: [{ x: 0, z: 2.4, ground: true }, { x: 0, z: 1.95, y: 0.125 }, { x: 0, z: 1.45 }, { x: 0, z: 0.85 }],
     blocks: [['poboxes', -1.86, -0.3, 0.14, 1.1], ['counter', 0.775, -1.225, 1.175, 0.275], ['shelf', 1.85, 0.15, 0.15, 0.75]],
-    // (he stands an arm's length back from the box door, about 0.53 m, a little to the latch side so
+    // (he stands an arm's length back from the box door, about 0.7 m: from 0.53 its edge went 20 cm through his face as it swung, a little to the latch side so
     // the door swings open beside him, not into him)
-    box: { via: [{ x: -0.9, z: 0.3 }], x: -1.325, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } }
+    box: { via: [{ x: -0.9, z: 0.3 }], x: -1.19, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } }
   }
 };
 // Doors give 2.1 m clear over each floor (door h - floor = 1.4 model units = 2.1 m, 2026-12-14); the Cafe's

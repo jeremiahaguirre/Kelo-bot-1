@@ -50,6 +50,21 @@ describe('the planners ask the same squares as the last check', () => {
   });
 });
 
+// (BUG-527: the mixer's mirrors, 1.67 u up, over a 1 m railing: a centimetre lower than its plan had it, each step was refused there and the trip was lost)
+describe('a box over a low thing', () => {
+  // a rail whose top is `top` high, along x at z 3, in the lowest band (0.45 to 1.5); a box from y0 up over it; its vehicle stands at `y`
+  const deep = (top, y0, y) => {
+    const w = world(); w.getIslandGroundHeight = () => 0;
+    const s = src('solid.js'), i = s.indexOf('const _solidNear ='); w.run(s.slice(i, s.indexOf('\n    }', i) + 6));
+    w.run(`for (let x = -3; x < 3; x += 0.25) post(x, 3.1, 0.05, 1);
+      vsRecsOver = () => [{ b: [-3, 0, 3, 3, ${top}, 3.2] }]; vsStill = () => true; vsDoorway = () => false;
+      solidTriangles = (r, x0, ya, z0, x1, yb, z1, f) => { if (ya <= ${top}) { f([-3, ${top}, 3, 3, ${top}, 3, 3, ${top}, 3.2]); f([-3, ${top}, 3, 3, ${top}, 3.2, -3, ${top}, 3.2]); } };`);
+    return w.run(`vsInDrawn(vsPlace([{ x: 0, z: 3.1, ux: 1, uz: 0, hl: 0.3, hw: 2.4, y0: ${y0}, y1: 3 }], 0, ${y}, 0, 0)).max`);
+  };
+  it('passes over it, standing as high as the plan has it or 5 cm lower', () => { assert.equal(deep(1, 1.5, 0), 0); assert.equal(deep(1, 1.5, -0.05), 0); });
+  it('is held where it really meets it', () => { assert.ok(deep(1.48, 1.5, -0.05) > 0.1); assert.ok(deep(1, 0.8, 0) > 0.1); });
+});
+
 describe('he slows down in time', () => {
   const cap = (z, v, more = '') => { const w = world(); w.run(`vsMeshOf = () => null; vsPlanBoxes = () => null; vsRidden = () => state.vehicles[0]; currentPath = [{ x: 0, z: 40 }]; keloMotion.speed = ${v}; ${z === null ? '' : `post(0, ${z}); post(-20, -20);`} ${more}`); return w.run(`vsAheadCap(${v})`); };
   it('nothing in the way: as fast as he likes', () => assert.equal(cap(null, 8, 'post(20, 20)'), Infinity));

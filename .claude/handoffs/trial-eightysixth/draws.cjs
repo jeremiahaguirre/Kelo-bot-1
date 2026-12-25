@@ -1,0 +1,12 @@
+const {boot,serve,holdArea}=require('/home/user/Kelo-bot-1/scripts/perf-lib.cjs'),{CLOCK}=require('/home/user/Kelo-bot-1/scripts/solid-check.cjs'),fs=require('fs');const [,,site,out,area='town']=process.argv;
+(async()=>{const srv=await serve(site),base=`http://127.0.0.1:${srv.address().port}`,{chromium}=require('playwright'),b=await chromium.launch(),p=await(await b.newContext({viewport:{width:1280,height:720},serviceWorkers:'block'})).newPage();
+await p.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.fulfill({status:404,body:''}));await p.addInitScript(CLOCK,7);await p.addInitScript(()=>{localStorage.setItem('kelo-graphics','high');localStorage.setItem('kelo1_perf_level','high');});
+await p.goto(base+'/index.html',{timeout:120000,waitUntil:'load'});
+await p.evaluate(async()=>{const C=window.__clock;window.alert=()=>{};decideNextAction=async()=>{};getStuckInSnow=()=>{};runAutonomousLifeTick=()=>{};noticeNewPlaces=async()=>false;state.placesNoticed={workshop:Date.now(),plant:Date.now()};await C.idle();window.__draws=null;
+ let R=null;while(C.now<60000){state.isPracticing=true;await C.go(50);if(typeof renderer!=='undefined'&&renderer&&renderer!==R){R=renderer;window.__was=R.render;R.render=()=>{R.info.render.frame++;};}}});
+await holdArea(p,area);
+const L=await p.evaluate(async()=>{const C=window.__clock;state.isBusy=true;state.botPos={x:17,z:5};state.targetPos={x:17,z:5};renderer.render=window.__was;for(let i=0;i<25;i++){state.isPracticing=true;await C.go(1000/60);}
+ const rows=new Map(),rb=renderer.renderBufferDirect;renderer.renderBufferDirect=function(cam,sc,g,m,o,gr){let n='',q=o;for(let i=0;q&&i<4;i++,q=q.parent)if(q.name||i===0)n+=(q.name||q.type)+'<';const pass=/Depth|Distance/.test(m.type)?'shadow':cam===camera?'main':'other',k=pass+' | '+n+' | '+(m.name||m.type)+' '+(g.index?g.index.count:g.attributes.position.count)/3+(o.isInstancedMesh?' x'+o.count:'');rows.set(k,(rows.get(k)||0)+1);return rb.apply(this,arguments);};
+ let mats=0;const um=THREE.Object3D.prototype.updateMatrixWorld;for(let i=0;i<4;i++){state.isPracticing=true;await C.go(1000/60);}
+ let n=0,v=0,auto=0;scene.traverse(o=>{n++;if(o.matrixAutoUpdate)auto++;});scene.traverseVisible(()=>v++);return{rows:[...rows],n,v,auto};});
+fs.writeFileSync(out,JSON.stringify(L));console.log(site.split('/').slice(-2).join('/'),L.rows.reduce((a,r)=>a+r[1],0)/4,'objects',L.n,'visible',L.v,'auto',L.auto);await b.close();srv.close();})().catch(e=>{console.log(e.stack);process.exit(1)});

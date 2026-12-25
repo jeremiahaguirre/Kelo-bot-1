@@ -607,12 +607,24 @@ async function heavyPlaceAt(H, P, at) {
       finally { pushToolLetGo(); heavyWing(false); savePersistentBrainState(); }
     }
 
+// A way that failed three times running is left for a while: he does other work and comes back to it, later each time (BUG-513: with something on
+// the truck its way home, js/pushtools.js, asked for it again every 8 s, for hours). rec.tries: { n, until }, gone once it is home
+const HEAVY_TRIES = 3, HEAVY_REST_MS = 10 * 60000, HEAVY_REST_MOST = 40 * 60000;
+function heavyRests(r) { return Boolean(r && r.tries && r.tries.until > Date.now()); }
+function heavyTried(r, done) {
+      if (done) { delete r.tries; return 0; }
+      const T = r.tries || (r.tries = { n: 0, until: 0 }), over = ++T.n - HEAVY_TRIES;
+      const rest = over < 0 ? 60000 * T.n : Math.min(HEAVY_REST_MOST, HEAVY_REST_MS * Math.pow(2, Math.min(over, 3)));
+      if (over >= 0) { T.until = Date.now() + rest; state.speechBubble = `I can't get the ${r.name.replace(/^(an?|the|some)\s+/i, '').toLowerCase()} home just now. I'll do something else and try again later.`; }
+      return rest;
+    }
 function heavySoon(delayMs = 6000) { if (typeof doWhenFree === 'function') doWhenFree(heavyHome, { key: 'heavy-home', delayMs }); }
 // Wheel one that waits somewhere to its place in the yard; the next one after that
 async function heavyHome() {
       if (!keloIsFree() || state.isBusy || state.isPracticing || state.isSleeping || state.riding) return false;
-      const on = HEAVY_TRUCKS.map(k => pushTools[k]).find(q => q && q.goods), H = on ? on.goods : heavyThings.find(q => heavyAway(q.rec) && q.group.parent), M = H && pushTools[H.by];
+      const on = HEAVY_TRUCKS.map(k => pushTools[k]).find(q => q && q.goods), waits = q => !heavyRests(q.rec), H = on ? on.goods : heavyThings.find(q => heavyAway(q.rec) && q.group.parent && waits(q)), M = H && pushTools[H.by];
       if (!H) return true;
+      if (!waits(H)) { heavySoon(Math.max(8000, H.rec.tries.until - Date.now())); return false; }
       const plain = H.rec.name.replace(/^(an?|the|some)\s+/i, '').toLowerCase(), fromPost = H.rec.at === 'post', kg = Math.round((heavyWeigh(H.rec.name) || { kg: 50 }).kg), truck = HEAVY_TRUCK_NAMES[H.by], inside = typeof workshopAreaAt === 'function' && Boolean(workshopAreaAt(H.rec.x, H.rec.z));
       let done = false;
       state.isBusy = true;
@@ -645,9 +657,11 @@ async function heavyHome() {
         pushToolLetGo();
         heavyWing(false);
         state.isBusy = false;
+        const rest = heavyTried(H.rec, done), left = heavyThings.filter(q => q !== H && heavyAway(q.rec));
         renderAllUI();
         heavyFails = done ? 0 : heavyFails + 1;
-        if (heavyThings.some(q => heavyAway(q.rec))) heavySoon(done ? 8000 : 60000 * Math.min(5, heavyFails));
+        // (another one that waits is not held up by this one, unless it is still on the truck that would fetch it)
+        if (left.some(waits) && !(M && M.goods)) heavySoon(8000); else if (left.length || heavyAway(H.rec)) heavySoon(Math.max(8000, rest));
       }
     }
 let heavyFails = 0;

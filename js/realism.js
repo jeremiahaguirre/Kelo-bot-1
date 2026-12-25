@@ -261,7 +261,9 @@ function buildRealisticSky() {
         // Overcast (rain, falling snow): the blue drains to a soft grey of about the same brightness
         .replace('gl_FragColor = vec4( texColor, 1.0 );', 'vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );\n\t\tvec3 keloSky = retColor * skyGain;\n\t\tkeloSky = mix( keloSky, vec3( dot( keloSky, vec3( 0.3, 0.59, 0.11 ) ) * 0.92 ), skyGrey );\n\t\tgl_FragColor = vec4( keloSky + skyTint * ( 1.0 - 0.7 * max( direction.y, 0.0 ) ), 1.0 );');
       skyMesh.material.fog = false;
-      skyMesh.renderOrder = -10;
+      // Last of all solid things, at the far plane (its shader puts it there, and it writes no depth): only the dots that stay sky are
+      // worked out, not the ones a house or a hill covers. What is see-through (stars, moon, clouds, glass, water) is drawn after every solid thing anyway
+      skyMesh.renderOrder = 1e6;   // (above every solid thing's)
       skyMesh.frustumCulled = false;
       scene.add(skyMesh);
       // The same sky in its own little scene: the lake reflects it
@@ -346,7 +348,7 @@ function loadEnvironmentPhotos() {
       const load = key => loader.load(ENV_PHOTOS[key], tex => {
         envPhotoTextures[key] = tex;
         // rebuild the lighting as soon as the photos the hour needs are in
-        SKY_STATE.envKey = ''; updateEnvironment();
+        updateEnvironment();
       }, undefined, () => { /* the sky alone still lights the world */ });
       const s = SKY_STATE, first = s.night > 0.5 ? 'night' : s.dusk > 0.3 ? 'dusk' : 'day';
       load(first);
@@ -417,8 +419,7 @@ function envDrawInto(kept, from) {
 // of a shader waits for every one the driver was given before it: when the photo came after the world's, 2 to 3.6 s in one frame
 function envShaderAhead() {
       if (!pmremGenerator || !skyEnvScene || !envTarget) return;
-      SKY_STATE.envKey = SKY_STATE.skyKey = '';
-      updateEnvironment();
+      envDrawInto(envTarget, skyEnvScene);   // (one of the two: both hold the sky alone still)
       if (!envRefresh.cube || !THREE.HDRLoader) return;
       if (!envScene) buildEnvScene();
       renderer.setRenderTarget(envRefresh.cube);
@@ -427,11 +428,21 @@ function envShaderAhead() {
       if (made) made.getUniforms();
     }
 
+// Before the first picture (js/shaderwarm.js) nobody sees the light: it was made anew seven times there, for every photo that came
+// and for the snow, a second of the driver's time each with software drawing, and every shader had to wait behind them. There it is
+// made once, as the picture will have it, when envSettle asks.
+const envHidden = { settling: false };
+const envWaits = () => Boolean(!envHidden.settling && envTarget && skyEnvTarget && typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold);
+function envSettle() {
+      envHidden.settling = true;
+      try { if (skyMesh && typeof applyTimeOfDay === 'function') applyTimeOfDay(); updateEnvironment(); } finally { envHidden.settling = false; }
+    }
+
 // Re-render the lighting environment when the light has changed enough to notice
 function updateEnvironment() {
-      if (!pmremGenerator || !skyEnvScene) return;
-      const s = SKY_STATE;
-      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k]).join('+') + envPhotosReady(s);
+      if (!pmremGenerator || !skyEnvScene || envWaits()) return;
+      const s = SKY_STATE, weight = { day: s.day * (1 - s.dusk), dusk: s.dusk, night: s.night };   // (a photo without any weight at this hour changes nothing)
+      const key = [s.day, s.dusk, s.night, s.sinElev].map(v => Math.round(v * 30)).join(',') + ',' + Math.round((s.overcast || 0) * 4) + '|' + Object.keys(envPhotoTextures).filter(k => envPhotoTextures[k] && weight[k] > 0).join('+') + envPhotosReady(s);
       if (key === s.envKey) return;
       s.envKey = key;
       // The sky alone, for the lake's reflections (only when the light itself has changed)

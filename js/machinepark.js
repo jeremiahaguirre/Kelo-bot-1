@@ -35,7 +35,7 @@ const PARK_VALLEY = new Set(['truck']);
 // only ~5 units of open ground between the park and Park Lane, too little to swing a long machine round
 const PARK_BAY_MAX_LEN = b => (b[0] < 30 ? 10 : 18);
 // Each kind's length (units, its drawn bounding box; the excavator with its boom at rest)
-const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1 };
+const PARK_KIND_LEN = { grader: 16.5, truck: 12.9, excavator: 11.3, dozer: 8.8, paver: 9.4, soilroller: 7, tandemroller: 4.1, graintruck: 14.6 };
 function parkBaysFor(kind) {
       const len = PARK_KIND_LEN[kind] || 9, fit = MACHINE_PARK_BAYS.filter(b => len <= PARK_BAY_MAX_LEN(b));
       const own = MACHINE_PARK_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];

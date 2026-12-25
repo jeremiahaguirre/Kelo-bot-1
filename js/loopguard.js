@@ -34,6 +34,26 @@ function coolDownActivity(key, ms = ACTIVITY_COOLDOWN_MS) {
       Object.keys(state.activityCooldowns).forEach(k => { if (state.activityCooldowns[k] < Date.now()) delete state.activityCooldowns[k]; });
     }
 
+// --- One pastime at a time (BUG-524) --------------------------------------------------------------------
+// The guard above knows kinds of activity ('skill', 'hobby', 'stargaze', a favourite). The same pastime comes up under several
+// of them: by day he set up his telescope as a skill, as a hobby and as a favourite in turn, saw nothing and picked it again,
+// 143 times in 8 hours. So a pastime also rests under its own name, whichever way he came to it and however it ended. Only what
+// he picks by himself asks for it: a visitor's wish, a goal and the AI's decision do not.
+const PURSUIT_REST_MS = 30 * 60 * 1000;      // (an hour of his day)
+function pursuitOf(c) {
+      if (!c) return '';
+      const h = c.hobby || (c.style && c.name ? c : null);
+      if (c.telescope || (h && typeof hobbyPurpose === 'function' && hobbyPurpose(h) === 'stargaze')) return 'stargaze';
+      return h ? 'hobby:' + h.name : c.vehicle ? 'ride:' + c.key : '';
+    }
+function pursuitDone(p) { if (p) coolDownActivity('did:' + p, PURSUIT_REST_MS); }
+function pursuitResting(p) { return Boolean(p) && activityCoolingDown('did:' + p); }
+// Is it something to pick now? (the stars only show at night)
+function pursuitOpen(p) {
+      if (pursuitResting(p)) return false;
+      return p !== 'stargaze' || typeof worldNow !== 'function' || worldNow().isNight;
+    }
+
 // Run an activity and judge how it went: a reason string ('needs-tools', 'getting-ready'...) means it's
 // blocked for a while; false/null means it simply didn't start, so a short pause.
 function tryActivity(key, fn) {

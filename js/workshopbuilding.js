@@ -2713,7 +2713,7 @@ async function runWorkshopVisit(plan) {
       } else {
         const far = Math.hypot(state.botPos.x - outside.x, state.botPos.z - outside.z);
         if (far > 14 && typeof travelTo === 'function') {
-          await travelTo({ x: outside.x, z: outside.z }, 'Heading to the Workshop');
+          await travelTo({ x: outside.x, z: outside.z }, 'Heading to the Workshop', { door: true });
         } else {
           state.targetPos = { x: outside.x, z: outside.z };
           await waitForArrival(Math.min(150000, 15000 + far * 1500));

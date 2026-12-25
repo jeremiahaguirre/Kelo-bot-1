@@ -345,6 +345,7 @@ function minimapDraw() {
         ctx.fillRect(px(Math.min(...xs) - 1), pz(DOCK_DECK.z1 - 0.3), (Math.max(...xs) - Math.min(...xs) + 2) * sx, 0.9 * sz);
       }
       if (typeof DISPOSAL_PIT !== 'undefined') ring(DISPOSAL_PIT.x, DISPOSAL_PIT.z, DISPOSAL_PIT.r, '#3f2a1d', '#a8a29e');
+      if (typeof dirtTipAt !== 'undefined' && dirtTipAt) ring(dirtTipAt.x, dirtTipAt.z, 3, '#8a5a33', '#facc15');
 
       // His changes to the land
       (state.worldEdits || []).forEach(e => {

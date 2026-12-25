@@ -231,9 +231,18 @@ async function laStockTake(st, slot) {
       const mw = new THREE.Matrix4().multiplyMatrices(inner.matrixWorld, slot.m ? new THREE.Matrix4().fromArray(slot.m) : new THREE.Matrix4().compose(new THREE.Vector3(slot.x, slot.y, slot.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, slot.ry || 0, slot.rz || 0, 'YXZ')), new THREE.Vector3(1, 1, 1)));
       obj.matrix.copy(mw); obj.matrix.decompose(obj.position, obj.quaternion, obj.scale); if (obj.scale.x === 1) obj.scale.x = 1.0001; obj.updateMatrixWorld(true);
       const box = new THREE.Box3().setFromObject(obj), from = new THREE.Vector3((box.min.x + box.max.x) / 2, box.min.y, (box.min.z + box.max.z) / 2);
-      const p = obj.position.clone(), q = obj.quaternion.clone();
-      await laTake(obj, from, { back: true, put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      const p = obj.position.clone(), q = obj.quaternion.clone(), p0 = { ...indoorTrip.pos };
+      await laTake(obj, from, { put: () => { laGarmentSlotShow(st, slot, false); obj.userData.popOk = 'the very one off its display'; if (obj.parent === scene) { obj.position.copy(p); obj.quaternion.copy(q); } } });
+      await laStepBack(p0);
       return obj;
+    }
+// Back from a shelf to where he stood before he went up to it, his face to it all the way. (He turned round close to it, and what he
+// had in his hands swept 18 cm through the shelf's goods, BUG-487)
+async function laStepBack(p0) {
+      if (Math.hypot(indoorTrip.pos.x - p0.x, indoorTrip.pos.z - p0.z) <= 0.1) return;
+      const yaw = indoorTrip.rotY, face = () => yaw;
+      indoorTrip.back = true; indoorTrip.faceFn = face;
+      try { await tripWalk([p0], 1.4); } finally { if (indoorTrip.faceFn === face) { indoorTrip.faceFn = null; indoorTrip.back = false; } }
     }
 // Put what he holds back on its slot: set down where the slot is, and the slot takes it as it was left (no jump)
 function laStockReturn(st, slot) {
@@ -244,21 +253,32 @@ function laStockReturn(st, slot) {
         const to = inner.localToWorld(new THREE.Vector3(slot.x, slot.y, slot.z));
         if (slot.kind === 'surfboard' || slot.kind === 'boogie') to.y -= LA_GARMENT_SIZE[slot.kind].d / 2 * LA_U;
         else if (LA_GARMENT_SIZE[slot.kind] && !LA_STOCK_SITS.has(slot.kind)) to.y -= LA_GARMENT_SIZE[slot.kind].h * LA_U;
+        const stands = slot.kind === 'boogie' && !slot.m, held = carriedObject;
         setCarriedObject(null, 0, { to, parent: inner, placed: o => {
           o.updateMatrixWorld(true);
-          slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();
+          if (!stands) slot.m = new THREE.Matrix4().copy(inner.matrixWorld).invert().multiply(o.matrixWorld).toArray();
           laGarmentSlotShow(st, slot, true);
           if (o.parent) o.parent.remove(o);
           o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); if (c.material.dispose) c.material.dispose(); } });
           done();
         } });
+        // (a bodyboard is held flat before him and stands on its tail in the shop: stood up again on its way down. It was left lying in the
+        // plinth, its sold tag at his feet, and he went through the floor hanging it on, BUG-484)
+        const D = stands && typeof keloHand !== 'undefined' ? keloHand.down : null;
+        if (D && D.obj === held) {
+          const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, slot.ry || 0, slot.rz || 0, 'YXZ'));
+          D.qEnd = keloGroup.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(inner.getWorldQuaternion(new THREE.Quaternion())).multiply(turn);
+          inner.localToWorld(D.to.set(slot.x, slot.y, slot.z)); D.to.y += held.userData.hoBottom * held.scale.y;
+          D.contact = KELO_HANDOFF.contactDown; if (D.clip) D.clip = 'putDown';
+        }
         setTimeout(done, 3000);
       });
     }
-// The free slot of an item on a rack nearest a point (interior frame)
+// The free slot of an item on a rack nearest a point (interior frame), and near its height: before one a step to the side low down (off the
+// lowest shelf a ball came up through the one over it, BUG-487)
 function laGarmentSlotFor(stock, id, near) {
       let best = null, bd = Infinity;
-      stock.slots.forEach(s => { if (s.id !== id || s.taken || s.sold) return; const d = Math.hypot(s.x - near.x, s.z - near.z); if (d < bd) { bd = d; best = s; } });
+      stock.slots.forEach(s => { if (s.id !== id || s.taken || s.sold) return; const d = Math.hypot(s.x - near.x, s.z - near.z) + (near.y === undefined ? 0 : Math.abs(s.y - near.y)); if (d < bd) { bd = d; best = s; } });
       return best;
     }
 // Hangers round a round rack (the ring at y, radius r, every garment hanging out from the ring; the one facing
@@ -727,9 +747,10 @@ function* laBuildBrightByte(W, lot) {
         id: 'brightByte', name: 'Bright Byte', g, doorCtrl, stock, door: { x: 0, z: laM(0.5) }, entryIn: { x: 0, z: -laM(2.4) },
         counter: { x: laM(5.5), z: -laM(13.4), faceY: Math.PI, via: [{ x: 0, z: cross }, { x: laM(5.5), z: cross }] },
         browse: [
-          { x: -laM(3.3), z: -laM(4.6), faceY: -Math.PI / 2, via: [{ x: 0, z: -laM(4.6) }], reach: { x: -laM(4.6), y: laM(0.95), z: -laM(4.6) }, items: ['bb-handheld'] },
+          // (each before the long side of its table: from the end of it the console and the watch are 0.5 m in, and he lay with his chest on the edge, BUG-486)
+          { x: -laM(4.2), z: -laM(3.55), faceY: Math.PI, via: [{ x: 0, z: -laM(3.55) }], reach: { x: -laM(4.2), y: laM(0.95) + LA_CURB, z: -laM(4.3) }, items: ['bb-handheld'] },
           { x: -laM(5.0), z: -laM(3.55), faceY: Math.PI, via: [{ x: 0, z: -laM(3.55) }], reach: { x: -laM(5.0), y: laM(0.95) + LA_CURB, z: -laM(4.3) }, items: ['bb-drone'] },
-          { x: laM(3.3), z: -laM(8.0), faceY: Math.PI / 2, via: [{ x: 0, z: -laM(8.0) }], reach: { x: laM(4.6), y: laM(0.95), z: -laM(8.0) }, items: ['bb-watch'] },
+          { x: laM(4.2), z: -laM(6.95), faceY: Math.PI, via: [{ x: 0, z: -laM(6.95) }], reach: { x: laM(4.2), y: laM(0.95) + LA_CURB, z: -laM(7.7) }, items: ['bb-watch'] },
           { x: laM(5.0), z: -laM(6.95), faceY: Math.PI, via: [{ x: 0, z: -laM(6.95) }], reach: { x: laM(5.0), y: laM(0.95) + LA_CURB, z: -laM(7.7) }, items: ['bb-speaker'] },
           { x: laM(10.5), z: -laM(9.4), faceY: 0, via: [{ x: 0, z: cross }, { x: laM(10.5), z: cross }], reach: { x: laM(10.5), y: laM(0.95), z: -laM(8.0) }, items: ['bb-phones'] }
         ],

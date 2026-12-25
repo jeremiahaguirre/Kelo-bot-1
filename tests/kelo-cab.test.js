@@ -26,7 +26,7 @@ function glbNodes(file) {
 // he rows facing the stern (Jeremiah, 2026-12-15: "Face the back like a real rower"), its H-point turned to the stern
 // on fix/std-blender-vehicles aef1eaa; skipped with an older rowboat.glb, whose H-point faces the bow)
 const CABS = ['dumptruck', 'combine', 'graintruck', 'tractor4wd', 'tractor', 'excavator', 'roller', 'tandemroller', 'forklift', 'pickup', 'helicopter', 'snowmobile', 'ultralight',
-  'canoe', 'kayak', 'mixer', 'dozer', 'rowboat', 'grader', 'paver'];
+  'canoe', 'kayak', 'mixer', 'dozer', 'rowboat', 'grader', 'paver', 'lowloader', 'wrecker'];
 // The seat meshes' own triangles (metres, a list of corners), for how his legs lie on the cushion
 function glbSeats(file) {
   const b = fs.readFileSync(file), len = b.readUInt32LE(12), g = JSON.parse(b.slice(20, 20 + len).toString()), bin = 28 + len, out = {};
@@ -204,6 +204,12 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
     const most = runInCtx(setup('?keloadult=1', 'combine'), `(() => { globalThis.FPS = 30; rideAll(0, -5.5); let d = 0;
       for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag === 'in' && a.tag === 'in') d = Math.max(d, Math.hypot(b.root[0] - a.root[0], b.root[1] - a.root[1], b.root[2] - a.root[2]) / 1.6 * 100); } return d; })()`);
     assert.ok(most < 12, most.toFixed(1) + ' cm in a frame');
+  });
+  // BUG-482: the seat is looked for once a second; found with him already on his way, the clip's slide and the climb both moved him and he went 3 u back in one frame
+  it('a seat found half a second into the climb does not throw him back', { skip: cabSkip('combine') }, () => {
+    const most = runInCtx(setup('?keloadult=1', 'combine'), `(() => { globalThis.FPS = 30; const k0 = keloCabOf; let t0 = null; keloCabOf = m => { if (state.riding && t0 === null) t0 = T; return t0 !== null && T - t0 < 0.5 ? null : k0(m); };
+      rideAll(0); let d = 0; for (let i = 1; i < REC.length; i++) { const a = REC[i - 1], b = REC[i]; if (b.tag === 'in' && a.tag === 'in') d = Math.max(d, Math.hypot(b.root[0] - a.root[0], b.root[2] - a.root[2]) / 1.6 * 100); } return d; })()`);
+    assert.ok(most < 30, most.toFixed(1) + ' cm in a frame');
   });
   // BUG-195: a hand of his went 31 to 40 cm in one frame climbing out. At 30 frames a second, in his own frame
   for (const who of [1, 0]) for (const file of CABS) it(file + (who ? ' (adult)' : ' (classic)') + ': climbing out his hands never jump', { skip: cabSkip(file) }, () => {

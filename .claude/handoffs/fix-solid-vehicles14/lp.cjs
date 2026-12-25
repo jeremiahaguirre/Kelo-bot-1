@@ -1,0 +1,9 @@
+const x=require('./extra.cjs'),wt=require('./wt.cjs'); let s=wt.wd.play.toString(); const i=s.indexOf("  for (const [n,X,z] of arg.to)");
+s=s.slice(0,i)+`
+ await step('north yard',()=>own(async()=>{ await driveVehicle(v,{x:72,z:-112},'Trip'); return v.x+','+v.z; }),300000); await free();
+ await step('look',async()=>{ const out=[]; const me=drvSize(v,vehicleMeshes[v.id]); out.push('me '+JSON.stringify({len:me.len,half:me.half,cx:me.cx,R:me.turnR}));
+  scene.updateMatrixWorld(true); const B=new THREE.Box3(),V=new THREE.Vector3(); scene.traverse(o=>{ if(!o.isMesh||!o.geometry||!o.visible||o.isInstancedMesh) return; B.setFromObject(o); B.getSize(V); const c=B.getCenter(new THREE.Vector3()); if(c.x>55&&c.x<95&&c.z>-185&&c.z<-125&&V.y>1&&Math.max(V.x,V.z)<90){ let p=o,n=[]; while(p){n.push(p.name||p.type);p=p.parent;} out.push([c.x,c.z,V.x,V.y,V.z].map(q=>q.toFixed(1)).join(',')+' '+n.slice(0,5).join('<')+(o.isSkinnedMesh?' skin':'')); } });
+  out.push('OBS '+worldObstacles.filter(o=>o.x>50&&o.x<95&&o.z>-190&&o.z<-125).map(o=>[o.x,o.z,o.hw||'r'+o.r,o.hd||'',o.name||o.kind||o.id||''].map(q=>typeof q==='number'?q.toFixed(1):q).join(' ')).join(' | '));
+  for (const s of [{x:68.9,z:-147.5,h:Math.PI},{x:71.5,z:-147.5,h:Math.PI}]) { const goal={x:67.7,z:-129.8,h:0}; const oth=drvOtherVehicles(me); for (const d of [0,8,16,26,36]) { const g={x:goal.x,z:goal.z+d,h:0}, sol=rigGround(me,s,g), fit=rigFit(me,null,sol,oth,RIG_PAD); out.push('from '+s.x+' to +'+d+' '+rigCurves(s,g,me.turnR,null).slice(0,8).map(c=>{const p=c.path();const k=p.findIndex(q=>fit(q)); return c.len.toFixed(0)+(k<0?' OK':' bad@'+k+' '+p[k].x.toFixed(1)+','+p[k].z.toFixed(1)+','+p[k].h.toFixed(2)+' n'+p.filter(q=>fit(q)).length);}).join(' ; ')); } }
+  return out.join('\\n'); },300000); }`;
+s=s.replace('=> {','=> { window.__cut=20000;'); module.exports={lp:{...wt.wd,play:{toString:()=>s}}};

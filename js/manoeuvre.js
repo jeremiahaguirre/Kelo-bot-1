@@ -80,7 +80,8 @@ function manHardGrid(to, from, me) {
       // (what is drawn is looked at as it is drawn, manPoseHits; the list of round and square things, 0.73 u wider than they are for
       // a man on foot, counts only where nothing is drawn near: a lake, a hole, the inside of a building)
       const seen = me && me.v && typeof vsNearGrid === 'function' ? vsNearGrid(vsHigh(me.v)) : null;
-      for (let i = 0; i < N; i++) g[i] = T[i] | (B[i] && !(seen && seen[i] < DRV_LISTED) ? 1 : 0) | (town ? town[i] : 0);
+      const face = seen && typeof vsFaceCells === 'function' ? vsFaceCells() : null;   // (under the rail bridge: not among what is seen drawn)
+      for (let i = 0; i < N; i++) g[i] = T[i] | (B[i] && !(seen && seen[i] < DRV_LISTED && !(face && face[i])) ? 1 : 0) | (town ? town[i] : 0);
       if (seen) { g.near = seen; g.need = me.half; }
       // (a long machine: every cell the town reaches into, not only those with their middle in it; its side lay up to 0.2 u
       // over the edge on a planned turn, BUG-128)
@@ -417,7 +418,8 @@ const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
 const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)
 const MAN_CORNER_ON = 7;         // the curve ends where the way goes on straight for this far
 const MAN_CORNER_MS = 4;
-const manCornerLast = { x: Infinity, z: Infinity, planX: Infinity, planZ: Infinity, tries: 0, job: null, to: null, frame: null, solid: null, at: null };
+const MAN_CORNER_SOON = 6;       // so far before the curve is looked for the ground is made ready
+const manCornerLast = { x: Infinity, z: Infinity, planX: Infinity, planZ: Infinity, tries: 0, job: null, to: null, frame: null, solid: null, ground: null, at: null };
 // The point `ahead` units along the route from p: { x, z, h: the way the route goes there, i: its leg }
 function manAlong(p, route, ahead) {
       let ax = p.x, az = p.z, left = ahead;
@@ -454,12 +456,25 @@ function manCorner(p, heading, speed, me) {
       }
       if (!legs.length) return false;
       const turn = Math.abs(manWrap(legs[0][0].h - heading)), left = dc - R * Math.tan(Math.min(turn, 2.2) / 2);   // (left: until its curve must begin)
-      if (turn < MAN_CORNER_TURN || left > 8) return false;
+      if (turn < MAN_CORNER_TURN || left > 8 + MAN_CORNER_SOON) return false;
+      // (the ground there first, a slice a frame while the corner is still ahead: begun where the curve is looked for, the truck had
+      // rolled on by the time it was there, and no curve fitted from where it was then)
       if (!K.job) {
-        const s = { x: p.x, z: p.z, h: heading }, end = legs[legs.length - 1], others = drvOtherVehicles(me);
-        if (!K.solid || K.ride !== state.riding || Math.hypot(p.x - K.at.x, p.z - K.at.z) > 12 || Math.hypot(end[end.length - 1].x - K.to.x, end[end.length - 1].z - K.to.z) > 12)
-          Object.assign(K, { solid: rigGround(me, s, end[end.length - 1], [], RIG_FINE), at: { x: p.x, z: p.z }, to: end[end.length - 1], ride: state.riding });
-        K.job = manCornerJob(s, legs, me, K.solid, others);
+        const s = { x: p.x, z: p.z, h: heading }, end = legs[legs.length - 1];
+        if (!(K.solid || K.ground) || K.ride !== state.riding || Math.hypot(p.x - K.at.x, p.z - K.at.z) > 12 || Math.hypot(end[end.length - 1].x - K.to.x, end[end.length - 1].z - K.to.z) > 12) {
+          const slice = { until: Infinity };
+          Object.assign(K, { solid: null, ground: { slice, steps: rigGroundSteps(me, s, end[end.length - 1], [], RIG_FINE, slice) }, at: { x: p.x, z: p.z }, to: end[end.length - 1], ride: state.riding });
+        }
+        if (!K.solid) {
+          K.frame = frame; K.ground.slice.until = performance.now() + (left > 8 ? MAN_CORNER_MS : MAN_SLICE_MS);
+          const r = K.ground.steps.next();
+          if (!r.done) return false;
+          Object.assign(K, { solid: r.value, ground: null });
+        }
+      }
+      if (left > 8) return false;
+      if (!K.job) {
+        K.job = manCornerJob({ x: p.x, z: p.z, h: heading }, legs, me, K.solid, drvOtherVehicles(me));
         K.job.next();
       }
       K.frame = frame;
@@ -768,6 +783,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       if (roll) s = roll.to;
       if (roll && manFailedHere(s, goal)) { drvNote('manoeuvre-skip'); return false; }
       const begin = traj => { Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: to, rider: state.riding }); return true; };
+      const close = opts.tolH < 0.1;   // (into a bay)
       const share = {}, search = () => (opts.aims ? rigCornerJob(s, opts.aims, me, opts) : manPlanJob(s, goal, me, opts, share));
       // (still rolling: the loop in the next frame, what the search needs in the one after, then the search. All of it in the frame that
       // had looked for the way as well was one frame of 97 to 111 ms in the middle of the mixer's drive)
@@ -781,17 +797,17 @@ function manStart(s, goal, me, opts, to, next = null) {
           return job.step(ms);
         } };
         if (typeof keloSim !== 'undefined') hold.pending.frame = keloSim.lastT;
-        Object.assign(hold, { from: s, goal, next: null, roll });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
+        Object.assign(hold, { from: s, goal, next: null, roll, close });   // (next plans from where it was when it began to roll: set back there it jumped 2.4 u)
         drvNote('manoeuvre-planning');
         return begin(hold);
       }
       const loop = manLoop(s, goal, me, share);
-      if (loop) return begin(loop);
+      if (loop) return begin(Object.assign(loop, { from: s, goal }));   // (as manPose does with one that was searched for)
       // (the search itself begins with the next frame: this one has had the route search and the loop)
       const job = search();
       const hold = [{ x: s.x, z: s.z, h: s.h, rev: false }];
       if (typeof keloSim !== 'undefined') job.frame = keloSim.lastT;   // (not in the second step of this same frame either: manPose)
-      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next;
+      hold.pending = job; hold.from = s; hold.goal = goal; hold.next = next; hold.close = close;
       drvNote('manoeuvre-planning');
       return begin(hold);
     }
@@ -904,6 +920,19 @@ function manSpinRun(p, to, d) {
       const T = Array.from({ length: n + 1 }, (_, i) => ({ x: p.x + (to.x - p.x) * i / n, z: p.z + (to.z - p.z) * i / n, h, rev }));
       Object.assign(manState, { traj: T, i: 0, s: 0, v: 0, pause: 0, goal: { ...state.targetPos }, rider: state.riding });
     }
+// How long the leg is that ends or goes on at pose i, all of it one way (units)
+const MAN_LEG_LONG = 10;
+function manLegLen(T, i) {
+      if (!T.legLen) {
+        T.legLen = [0];
+        for (let a = 1; a < T.length;) {
+          let b = a, L = 0;
+          for (; b < T.length && T[b].rev === T[a].rev; b++) L += Math.hypot(T[b].x - T[b - 1].x, T[b].z - T[b - 1].z);
+          for (; a < b; a++) T.legLen[a] = L;
+        }
+      }
+      return T.legLen[i] || 0;
+    }
 // Each movement step while a manoeuvre runs: the next pose along it (null when none)
 function manPose(dt) {
       const M = manState, T = M.traj;
@@ -924,6 +953,10 @@ function manPose(dt) {
         const r = T.ready || T.pending.step(slice);
         // (found while it still rolls: driven once it stands)
         if (r.done && r.traj && still.v > 0) { T.ready = r; return still; }
+        if (r.done && r.traj && T.close) r.traj.close = true;
+        // (where it began and what it was for: held on it, js/vehiclesolid.js remembers those, so the same is not planned again. With its last
+        // pose for the goal, up to 1.5 u beside it, the mixer drove the same 16 poses into the same railing five times, BUG-527)
+        if (r.done && r.traj && T.from && T.goal) Object.assign(r.traj, { from: T.from, goal: T.goal });
         if (r.done && r.traj) Object.assign(M, { traj: r.traj, i: 0, s: 0, v: 0, pause: 0 });
         else if (r.done) {
           if (r.failed) manRememberFailed(T.from, T.goal);
@@ -949,7 +982,9 @@ function manPose(dt) {
       let toStop = 0;
       for (let j = M.i + 1; j < T.length; j++) { toStop += Math.hypot(T[j].x - T[j - 1].x, T[j].z - T[j - 1].z); if (T[j].rev !== T[M.i + 1 < T.length ? M.i + 1 : M.i].rev || toStop > 4) break; }
       // (a forward loop at its turning circle is driven at a steady walking pace, about 1.5 m/s; a manoeuvre slower)
-      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? 0.9 : T.rolling ? MAN_CORNER_SPEED : T.loop ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
+      // (a long leg of one as well, in the open: the dump truck crept 17 u back and 40 u on through the north yard, 36 s. Into a bay it stays slow)
+      const long = !T.close && manLegLen(T, Math.min(T.length - 1, M.i + 1)) > MAN_LEG_LONG;
+      const vmax = (T[Math.min(T.length - 1, M.i + 1)].rev ? (long ? 1.4 : 0.9) : T.rolling ? MAN_CORNER_SPEED : T.loop || long ? 2.4 : 1.4) * Math.min(1.6, state.ridingSpeed || 1);
       let want = T.pace ? T.pace[Math.min(T.length - 1, M.i + 1)] : T.rolling ? vmax : Math.min(vmax, Math.sqrt(2 * 1.5 * Math.max(0.05, toStop)));
       if (typeof vsAheadCap === 'function') want = Math.min(want, vsAheadCap(M.v));   // (something came to stand on it: js/vehiclesolid.js)
       M.v += Math.max(-3 * dt, Math.min(1.5 * dt, want - M.v));

@@ -24,3 +24,12 @@ test('every vehicle that drives to a pump, and every one the trailer goes to, ha
   const F = load();
   for (const k of ['truck', 'mixer', 'graintruck', 'wrecker', 'lowloader', 'pickup', 'grader', 'soilroller', 'tandemroller', 'farmtractor', 'farmbigtractor', 'combine', 'excavator', 'dozer', 'paver', 'crusher', 'screenplant', 'bowser']) assert.ok(F.FUEL_FILLERS[k] && F.FUEL_FILLERS[k].length, k);
 });
+test('the filler is found on a truck seen through for the camera too, and one not found is looked for again', () => {
+  const scene = new THREE.Scene(), src = fs.readFileSync(path.join(ROOT, 'js/fuelhose.js'), 'utf8');
+  const { fuelFillers } = new Function('THREE', 'choreFloor', 'keloEveryFrame', 'scene', 'vehicleTypeFor', src + '\nreturn { fuelFillers };')(THREE, () => 0, () => {}, scene, () => ({ kind: 'truck' }));
+  const truck = material => { const mesh = new THREE.Group(), body = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 4), material); body.position.y = 2; mesh.add(body); scene.add(mesh); return { name: 'A dump truck', mesh, body, kind: 'truck' }; };
+  const faded = new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.2 }); faded.userData.fcamFade = true;   // (js/followcam.js fcamFadeCopy)
+  assert.equal(fuelFillers(truck(faded), { x: 0, z: -9 }).length, 1);
+  const v = truck(new THREE.MeshStandardMaterial({ transparent: true })); assert.equal(fuelFillers(v, { x: 0, z: -9 }).length, 0, 'glass is no place for it');
+  v.body.material = new THREE.MeshStandardMaterial(); assert.equal(fuelFillers(v, { x: 0, z: -9 }).length, 1, 'looked for again');
+});

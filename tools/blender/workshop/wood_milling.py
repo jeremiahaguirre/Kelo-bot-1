@@ -148,5 +148,5 @@ box('blade_guard', 0.0, TM + 0.25, 0.04, 0.06, 0.12, 0.26, M['red'], parent=arm,
 # its left end 24 in left of the blade: crosscut there, the 12 in offcut to the right
 empty('mark_feed_a', -0.61 + 0.25 + L / 2, TM, FZM)
 empty('mark_feed_b', -0.61 + L / 2, TM, FZM)
-empty('mark_stand', -0.03, 0.0, 0.36)
+empty('mark_stand', -0.32, 0.0, 0.36)   # (left of the blade: his head clear of the saw's arm, his right hand on its handle)
 export('mitre-saw')

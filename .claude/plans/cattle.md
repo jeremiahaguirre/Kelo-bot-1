@@ -1,0 +1,11 @@
+# CATTLE-1: the farm's cattle redone in Blender (update 4)
+Jeremiah, 2026-12-24, on the pictures of the new big barn ("Should the other farm buildings look like this barn, and should I have the cattle redone too?"): "Yes and redo the cattle too". Beside the new barn they look like balloons, and a lying cow's tail hangs stiff through the stall's concrete kerb.
+Machine: Cattle #1, branch fix/cattle, from the newest end of fix/farm-inside2; push only there.
+Today: js/farm2models.js farm2AnimalGeometries (shapes in code), js/farm2view.js farm2AnimalMat, farm2AnimalsSolid, farm2AnimalsFrame; the herd's data in js/farmlife.js (kinds dairy and beef, calves by age). Hens are not part of this wish.
+1. Look first: dairy, beef, calf alone, near, day and evening, High; standing, walking, eating, lying, beside photos' proportions of the real breeds.
+2. Blender by script (tools/blender/farm/), real size (1.6 u = 1 m) by breed and age: head with muzzle, eyes, ears, horn buds or polled, neck and brisket, shoulders, ribs, hip bones, udder and teats on the dairy cow, legs with joints and cloven hooves, tail with a switch; coat with its markings, each animal told apart as today, ear tags with its number.
+3. Bones and movement: stand and shift weight, walk with planted hooves (no sliding), graze, eat through the headlock, drink, chew the cud, lie down and get up as cattle do (front knees first, hind end up first), lie with folded legs and the tail on the straw, ears and tail against flies, head turns to Kelo. Nothing jumps between two poses.
+4. Everything they do today still ends: into the stalls, headlocks, feed, pens, robot milker, pasture out and in, health look, brushing, loading; colliders from the models' bounds; nobody through a rail, a post, Kelo or each other. Old saves keep every animal with its name, age and coat.
+5. Cost: one shared skeleton, a light form far away, the herd drawn together; yard, field and pasture no slower than live on any level.
+6. A sheet for Jeremiah (each kind near, standing, lying, eating; live beside new) before it joins update 4. Tests: size by breed, nothing floating, hooves on the ground, tail and legs clear of the kerb.
+Rules: GEMINI.md sections 3 to 5; permissively licensed and local only; affected tests while working.

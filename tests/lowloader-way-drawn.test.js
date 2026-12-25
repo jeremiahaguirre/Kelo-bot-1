@@ -25,6 +25,17 @@ describe('the low-loader plans for all of itself, round all that is there', () =
     assert.deepEqual(r, [true, true]);
   });
 });
+describe('with LA (BUG-502)', () => {
+  it('no way of the rig lies on the railway track; without LA it is open ground', () => {
+    const r = play(`llDrawnNear = () => false; railBridgeRawSurfaceAt = () => null; let on = true; laExpansionOn = () => on; const at = () => { const room = articRoom(V, { x: 80, z: -60 }, [{ x: 130, z: -60 }], LL_ROUND, 3); return [room(116, -70), room(112.5, -70), room(108, -70), room(116, -10)]; };
+      const a = at(); on = false; return JSON.stringify([a, at()]);`);
+    assert.deepEqual(r, [[0, 0, 2, 2], [2, 2, 2, 2]]);
+  });
+  it('a plain way that fits it by a hair only does not count as one it goes', () => {
+    const r = play(`const goes = n => { let q; const j = articGoesJob(V, LL_ARTIC, { x: 0, z: 0, h: Math.PI / 2 }, [{ x: 60, z: 0 }], null, () => n); do q = j.next(); while (!q.done); return q.value; }; return JSON.stringify([goes(0), goes(1), goes(2)]);`);
+    assert.deepEqual(r, [false, false, true]);
+  });
+});
 describe('on its planned curve', () => {
   it('it steers by the curve itself: a rig 2 u beside it comes back onto it and stays, turning no tighter than it can', () => {
     const r = play(`const R = 27.6, way = []; for (let a = 0; a < 4; a += 1 / R) way.push({ x: R * Math.sin(a), z: -R * Math.cos(a), h: Math.PI / 2 - a });

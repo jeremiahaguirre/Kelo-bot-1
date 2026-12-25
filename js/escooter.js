@@ -133,14 +133,16 @@ function scooterCableAt(k) {
 async function scooterCableTo(sc, on) {
       const g = scooterDockGroup, u = g && g.userData, D = SCOOTER_DOCK, to = on ? 1 : 0;
       if (!u || !u.plug || u.k === to || u.moving || typeof choreStand !== 'function' || typeof keloTween !== 'function' || !keloGroup) return true;
-      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), P = { x: D.x - 0.56, z: D.z - 0.4 };
+      const hold = () => ({ l: null, r: g.localToWorld(u.plug.position.clone()) }), far = keloSkinBuilt && keloSkinDef(keloSkinBuilt.skin).kneelBack || 0, P = { x: D.x - 0.76, z: D.z - 0.9 };   // (by the post, before the handlebar, on one knee with his back upright: from beside it his face was up to 14 cm in the bar, whatever he wore, BUG-506)
       u.moving = true;
       try {
-        if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, Math.PI / 2, 0.12))) return false;
+        // (from the other side round its tail: straight across he was held up between the scooter and the post)
+        if (typeof choreGo === 'function' && state.botPos.x > D.x - 0.45) { await choreGo(D.x + 0.1, D.z + 1.6, 0.45, 60000); await choreGo(D.x - 1, D.z + 0.7, 0.45, 60000); }
+        if (!(await walkThere(P, 'the charging cable')) || !(await choreStand(P.x, P.z, 0.8, 0.12))) return false;
         // (his walk stops up to 30 cm short of it by the post: a last small step, so that both ends of the cable are within his reach)
-        await scooterStepTo(P);
-        if (typeof keloDoing === 'function') keloDoing('inspect');
-        await new Promise(r => setTimeout(r, 900));
+        await scooterStepTo({ x: P.x - far, z: P.z });   // (the Dragon's long snout: a little farther from the bar)
+        if (typeof keloDoing === 'function') keloDoing('kneelLow');
+        await new Promise(r => setTimeout(r, 1000));
         setKeloReach(hold, 60000);
         await new Promise(r => setTimeout(r, 700));
         await keloTween(1300, k => scooterCableAt(on ? k * k * (3 - 2 * k) : 1 - k * k * (3 - 2 * k)));
@@ -186,15 +188,55 @@ async function scooterRollOn(sc) {
     }
 // Wheeled in at his right hand: first to behind the dock, in line with it, then straight in (from the side its front wheel swung into the post)
 function scooterDockLine(back) { const D = SCOOTER_DOCK; return { x: D.x - Math.cos(D.rotY) * back, z: D.z + Math.sin(D.rotY) * back }; }
+// He takes hold of it: turns so that it is at his right hand and draws it up to his side, and only then walks (it came round to his side as he
+// set out across it, his shin in its deck)
+async function scooterTakeHold(sc) {
+      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, ran: keloClock() };
+      if (typeof keloTween !== 'function') return;
+      const b = { ...state.botPos }, r = state.botRotY || 0, to = Math.atan2(sc.x - b.x, sc.z - b.z) + Math.atan2(0.5, 0.35), turn = Math.atan2(Math.sin(to - r), Math.cos(to - r));
+      await keloTween(900, q => {
+        const k = Math.min(1, q * 1.6), e = k * k * (3 - 2 * k);
+        state.targetPos = { ...state.botPos };
+        state.botRotY = r + turn * e; if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
+      });
+    }
+// Its model while he wheels it, or null: js/solid.js, for it is no thing that stands about then
+function scooterInHand() { const sc = scooterPushing || (scooterBacking && scooterBacking.sc); return sc && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[sc.id] || null : null; }
+// Come to the dock slanting, or to one side: he straightens up with it, at his side as it is, to stand at p in line with the dock. Rolled on
+// from the slant its wheel met the post, it went back first, and its bar 12.5 cm into him where he stood
+async function scooterStraighten(p) {
+      const face = SCOOTER_DOCK.rotY + Math.PI / 2, b = state.botPos, r = state.botRotY || 0, turn = Math.atan2(Math.sin(face - r), Math.cos(face - r));
+      if (typeof keloTween !== 'function' || (Math.abs(turn) < 0.2 && Math.abs((p.x - b.x) * Math.cos(face) - (p.z - b.z) * Math.sin(face)) < 0.12)) return;
+      await Promise.all([scooterStepTo(p), keloTween(450 + 700 * Math.abs(turn), q => {
+        const k = q * q * (3 - 2 * q);
+        state.botRotY = r + turn * k; if (typeof keloMotion !== 'undefined' && keloMotion) keloMotion.heading = state.botRotY;
+      })]);
+    }
 async function scooterWheelIn(sc) {
       const D = SCOOTER_DOCK, beside = back => { const p = scooterDockLine(0.35 + back); return { x: p.x - Math.sin(D.rotY) * 0.5, z: p.z - Math.cos(D.rotY) * 0.5 }; };
-      scooterPushing = sc; scooterTook = { x: sc.x, z: sc.z, r: Number.isFinite(sc.rotY) ? sc.rotY : 0, ran: keloClock() };
       try {
+        await scooterTakeHold(sc);
         if (typeof renderAllUI === 'function') renderAllUI();
         for (const back of [2.6, 0]) { state.targetPos = beside(back); await waitForArrival(240000); }
+        if (Math.hypot(state.botPos.x - D.x, state.botPos.z - D.z) > 2.6) return false;
+        await scooterStraighten(beside(0));
       } finally { scooterPushing = null; }
-      if (Math.hypot(state.botPos.x - D.x, state.botPos.z - D.z) > 2.6) return false;
       return scooterRollOn(sc);
+    }
+// Stuck by a wall or a corner, no room to turn (at the corner of the building by (45, 1) he got on and off it for good, BUG-499): he is off it
+// already, takes it by the bar and wheels it to open ground a few steps away. True once it stands there
+async function scooterWheelFree(sc) {
+      const open = p => (typeof vsDrawnNear !== 'function' || !vsDrawnNear(p.x, p.z, 1.6)) && (typeof obstacleClearAt !== 'function' || obstacleClearAt(p.x, p.z, 1.6)) && !(typeof drvBadGround === 'function' && drvBadGround(p.x, p.z));
+      if (state.riding || scooterPushing || Math.hypot(state.botPos.x - sc.x, state.botPos.z - sc.z) > 3) return false;
+      const spots = [], hx = state.botPos.x, hz = state.botPos.z;
+      for (const r of [3, 5, 7]) for (let a = 0; a < 16; a++) { const p = { x: sc.x + Math.cos(a * Math.PI / 8) * r, z: sc.z + Math.sin(a * Math.PI / 8) * r }; if (open(p)) spots.push({ ...p, d: Math.hypot(p.x - hx, p.z - hz) + r }); }
+      const to = spots.sort((p, q) => p.d - q.d)[0], from = { x: sc.x, z: sc.z };
+      if (!to) return false;
+      state.moodTitle = 'Wheeling the e-scooter out by hand';
+      state.speechBubble = 'No room to turn here. I\'ll wheel it out by hand.';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      try { await scooterTakeHold(sc); state.targetPos = { x: to.x, z: to.z }; await waitForArrival(20000); } finally { scooterPushing = null; }
+      return Math.hypot(sc.x - from.x, sc.z - from.z) > 1.5;
     }
 // Off its dock again: wheeled back beside him, his hand on the bar, till its nose is clear of the post. (Ridden straight off it, the last check
 // held it at the post's side, its wheel 3 cm from it: it never left the dock)
@@ -219,7 +261,7 @@ async function scooterRollOut(sc) {
       // (turned the way he walks before he takes hold: turning with the bar in his hand, it was up to 49 cm off it for half a second, BUG-383)
       if (!(await choreStand(P.x, P.z, Math.atan2(bx, bz), 0.35))) return true;
       // (his walk stops up to 30 cm off it: a last small step, so that the bar is within his reach as he turns, 23 cm off before)
-      if (typeof keloTween === 'function') await scooterStepTo(P);
+      if (typeof keloTween === 'function') await scooterStepTo(P);   // (`far` is how far it rolls here, not the snout's room at the cable: with that he never took the step)
       const from = { x: sc.x, z: sc.z }, k = { ...state.botPos }, grips = [m.userData.gripL, m.userData.gripR].filter(Boolean), v = new THREE.Vector3(), w = new THREE.Vector3();
       state.moodTitle = 'Wheeling the e-scooter off its dock';
       if (typeof renderAllUI === 'function') renderAllUI();

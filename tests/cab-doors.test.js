@@ -53,4 +53,12 @@ describe('cab doors by his hand', () => {
     for (const K of Object.values(X.KELO_DOORS).filter(k => k.rail)) { const keep = { ...P }; Object.keys(P).forEach(k => delete P[k]); Object.assign(P, K);
       const h = X.boardHandles(m).slice(2).map(p => p.clone()), gap = Math.max(...h.slice(1).map((p, i) => p.distanceTo(h[i]) / U)), all = h[0].distanceTo(h[h.length - 1]) / U; assert.ok(gap < 0.08 && Math.abs(all - (K.rail[1] - K.rail[0])) < 1e-6, gap + ' of ' + all); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, keep); }
   });
+  it('a door hinged behind him: he turns to it from the hips and back again, never in a jump; pushed from the seat it swings on for less than 0.3 s', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/cabdoors.js'), 'utf8'), T = src.match(/const KELO_DOOR_TWIST = \{[^}]*\};/)[0], f = src.match(/function keloDoorTwist\([\s\S]*?\n    \}/)[0], V = require('../node_modules/three').Vector3;
+    const c = require('node:vm').createContext({ Math, V }), r = JSON.parse(require('node:vm').runInContext(`var KELO_DOOR_TUCK = [], keloGroup = { position: new V(), rotation: { y: 0 } }, _kdA = new V(), keloDoorAt = () => 0.5, keloDoorPoint = (m, K, p, a, o) => o.set(p[0], 0, p[2]); ${T} ${f}
+      const S = { K: { back: true }, part: 'climb', dir: 'in', s: 'l', on: [-0.4, 0, -0.5] }, out = []; for (let i = 0; i < 90; i++) { if (i === 45) S.on = null; keloGroup.rotation.y = 0; keloDoorTwist(S, 1 / 30); out.push(keloGroup.rotation.y); } JSON.stringify({ out, most: KELO_DOOR_TWIST.in, rate: KELO_DOOR_TWIST.rate });`, c));
+    assert.ok(Math.abs(r.out[44] + r.most) < 1e-6, 'turned to its side: ' + r.out[44]); assert.ok(Math.abs(r.out[89]) < 1e-6, 'and back');
+    for (let i = 1; i < 90; i++) assert.ok(Math.abs(r.out[i] - r.out[i - 1]) <= r.rate / 30 + 1e-6);
+    const K = src.match(/excavator: \{.*open: ([\d.]+)/), v = +src.match(/shove: ([\d.]+)/)[1]; let a = 0.4, w = v, t = 0; while (a < +K[1]) { w = Math.max(1, w - 2 / 60); a += w / 60; t += 1 / 60; } assert.ok(t < 0.3, t + ' s');
+  });
 });

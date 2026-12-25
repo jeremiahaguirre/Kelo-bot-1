@@ -647,6 +647,20 @@ function plantPreflight(kind, use) {
 // At the plant's own panel: he turns to it, one hand rests on it and the other goes from button to button. Returns the
 // release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
 const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
+// To the panel. Not there: round to the open ground in front of it first, and from there. (He stands so close to its cabinet that the way ended at the
+// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, and no road was paved, BUG-579)
+async function plantToPanel(kind, c) {
+      const off = () => Math.hypot(state.botPos.x - c.x, state.botPos.z - c.z), p = plantSpot(kind, 'panel');
+      state.targetPos = { x: c.x, z: c.z };
+      await waitForArrival(60000);
+      if (off() <= 1 || off() > 12 || !Number.isFinite(p.x)) return off() <= 1;
+      const L = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+      state.targetPos = { x: c.x + (c.x - p.x) / L * 1.6, z: c.z + (c.z - p.z) / L * 1.6 };
+      await waitForArrival(30000);
+      state.targetPos = { x: c.x, z: c.z };
+      await waitForArrival(30000);
+      return off() <= 1;
+    }
 async function plantAtPanel(kind) {
       const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');
       if (!Number.isFinite(p.y)) return () => {};
@@ -698,9 +712,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         plantSay('batch', 'Bringing the mixer truck under the chute', `First the truck goes under the loading chute. ${why}`.trim());
         if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
-        state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        if (!(await plantToPanel('batch', ctl))) return 'controls-out-of-reach';
         letGo = await plantAtPanel('batch');
         // Water from the lake if the tank is low
         if (bp.stock.water < n.addWater + 200) {
@@ -788,9 +800,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         state.moodEmoji = '🛢️';
         const ctl = plantSpot('asphalt', 'control');
         plantSay('asphalt', 'Starting up the asphalt plant', `To the panel by the control house. ${why}`.trim());
-        state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        if (!(await plantToPanel('asphalt', ctl))) return 'controls-out-of-reach';
         letGo = await plantAtPanel('asphalt');
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
         let fuelUsed = work.heaterFuel || 0;

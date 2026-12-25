@@ -1,6 +1,6 @@
 // A save made on one build loads on another: node scripts/live-old-save.cjs <oldSiteDir> <newSiteDir>
 // Plays the old build a little with progress in it, saves, copies all of localStorage into the new build's page and
-// compares the saved state after loading. IN_LA=1: the save is made while he is in LA. HTTP cache off (the server sends no-store), GL draws skipped.
+// compares the saved state after loading. IN_LA=1: the save is made while he is in LA. NO_LA=1: one without the LA expansion. HTTP cache off (the server sends no-store), GL draws skipped.
 const path = require('path');
 const { chromium } = require('playwright');
 const { serve } = require('./perf-lib.cjs');
@@ -22,7 +22,7 @@ const { serve } = require('./perf-lib.cjs');
   };
   const facts = p => p.evaluate(() => ({ wallet: state.wallet && (state.wallet.balance ?? state.wallet), la: typeof laUnlocked === 'function' ? laUnlocked() : null, projects: (state.projects || []).length, vehicles: (state.vehicles || []).map(v => v.id || v.type).sort().join(), edits: (state.worldEdits || []).length, memories: (state.memories || state.diary || []).length, keys: Object.keys(state).length }));
   const p1 = await open(a);
-  await p1.evaluate(() => { state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; (state.worldEdits = state.worldEdits || []).push({ id: 'old-save-plant', type: 'plant', x: 20, z: 2 }); savePersistentBrainStateNow(); });
+  await p1.evaluate(noLa => { if (!noLa) state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; (state.worldEdits = state.worldEdits || []).push({ id: 'old-save-plant', type: 'plant', x: 20, z: 2 }); savePersistentBrainStateNow(); }, Boolean(process.env.NO_LA));
   // SHORE=1: boats, a trailer and a land fill saved where the lake was before the shore moved out (js/sitedata.js southShore)
   const lie = p => p.evaluate(() => ({ things: state.vehicles.map(v => { const w = vehicleTypeFor(v.name).mode === 'water', y = getAnalyticalGroundHeight(v.x, v.z); return `${v.name} ${v.x.toFixed(1)},${v.z.toFixed(1)} ${w ? (y < WATER_LEVEL - 0.3 ? 'afloat' : 'AGROUND') : (y > WATER_LEVEL ? 'dry' : 'IN THE LAKE')}`; }), fill: (f => f && [f.x, f.z, f.volume, f.done])(activeLandFill()), fills: state.landFills.length, he: [state.botPos.x, state.botPos.z].map(v => +v.toFixed(1)) }));
   if (process.env.SHORE) {

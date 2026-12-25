@@ -2212,7 +2212,7 @@ async function laWaxBoard() {
 const LA_STRAP = { back: 0.66, side: 0.3 };   // (so far short of the coil's middle he stands; so far from the board's rail)
 async function laStrapLeash(g, on) {
       const L = laSurfLeash; if (L.board !== g.userData.board || on === L.cuff > 0) return;
-      const yaw = indoorTrip.rotY, home = laHere(), title = state.moodTitle, A = laSurfAnkle(), e = L.rings - 1; laSurfLeashBoard();
+      const yaw = indoorTrip.rotY, home = laHere(), A = laSurfAnkle(), e = L.rings - 1; laSurfLeashBoard();
       const t = new THREE.Vector3(0, 0, -1).applyQuaternion(L.Q).setY(0).normalize(), over = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), c = L.P.clone().addScaledVector(t, -LA_LEASH.at - LA_STRAP.back), off = laSurfDeckAt(L.shape, LA_LEASH.at + LA_STRAP.back).w + LA_STRAP.side;
       const x = c.x - over.x * off - LA_ORIGIN.x, z = c.z - over.z * off - LA_ORIGIN.z, v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion();
       // (his hand on the cuff's front, on the outer side as it closes; the other one leads its end round. Winding the cord up he goes round and round over the coil with the cuff in his hand)
@@ -2249,7 +2249,7 @@ async function laStrapLeash(g, on) {
       } finally { L.layK = 0; clearKeloReach(reach); keloDoing(null); }
       await laWait(1250);
       await laWalkLocal([home], 1.4); laFace(yaw); await laWait(500);
-      state.moodTitle = title;
+      state.moodTitle = on ? 'Heading to the surf' : 'Bringing the board back';   // (not the waxing again, or shaking himself dry)
     }
 // Turned round with it on already: the board down on the sand, and the leash off his ankle
 async function laLeashAway() { if (carriedObject) carriedObject.userData.underArm = false; await laWait(KELO_ARM_CARRY.fade * 1000 + 100); await laBoardOnSand(g => laStrapLeash(g, false)); }

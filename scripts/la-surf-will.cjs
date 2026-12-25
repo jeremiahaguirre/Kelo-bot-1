@@ -4,7 +4,7 @@
 // WILL=1: chance is thrown (a seed looked for, SEED=<from>) so that his own first or later pick (PICK=1) of the day is the surf; every place is known to him, as in a save that has been to LA a while
 // SEED=5 MINS=60: he lives his day till he has given the board back, or so many minutes of the game are over; each thing he does and each stage told
 // STOP='<words of the card>|home' (the train home is called for as the card says so), '..|off' (LA switched off), '..|reload' (the page loaded anew): the surf is asked for first (WANT=1 does that alone)
-// '..|flat', '..|rain': the sea goes flat or a storm comes up as the card says so: he comes in by himself and brings the board back. SKY=flat|rain: so all day: he does not go (nothing asked for)
+// '..|night': it is night at once. '..|flat', '..|rain': the sea goes flat or a storm comes up as the card says so: he comes in by himself and brings the board back. SKY=flat|rain: so all day: he does not go (nothing asked for)
 // told at the end: dollars, the longest he stood in the water with nothing to do, what is in his hand, boards left in the world, page errors
 const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = process.env;
 (async () => {
@@ -37,7 +37,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
     for (let i = 0; i < 9000 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     if (carriedObject) setCarriedObject(null, 0, { stow: true });   // (a gift from home still in his arms)
   }, { will: Boolean(E.WILL), seed: +(E.SEED || 5), held: Boolean(E.DAYS), want: Boolean(E.WANT || E.STOP) });
-  await watch(); const sky = how => { if (how === 'flat') laSurfDay = () => 0; else { rainShown = 1; keloEveryFrame(() => { rainShown = 1; }); } window.__sky = how; };
+  await watch(); const sky = how => { if (how === 'flat') laSurfDay = () => 0; else if (how === 'night') { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 21, isNight: true }; }; } else { rainShown = 1; keloEveryFrame(() => { rainShown = 1; }); } window.__sky = how; };
   if (E.SKY) { await page.evaluate(sky, E.SKY); console.log('all day:', E.SKY, '| he says:', await page.evaluate(() => laSurferNo())); }
   if (E.DAYS) {
     console.log(JSON.stringify(await page.evaluate(() => {
@@ -52,7 +52,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
     const s = await page.evaluate(async () => { await __frames(20); return { t: performance.now() / 1000, m: state.moodTitle, did: laLifeNow.did.slice(), phase: laTrip.phase, on: laLifeNow.running, busy: laTrip.busy }; }); window0 = window0 || s.t; await tell();
     if (how && !stopped && new RegExp(word).test(s.m)) {
       stopped = true; await page.evaluate(() => __frames(25)); console.log('=>', how, 'at', s.m, JSON.stringify(await boards()));
-      if (how === 'flat' || how === 'rain') await page.evaluate(sky, how); else if (how === 'home') await page.evaluate(() => { laTripReturn(); }); else if (how === 'off') { await page.evaluate(async () => { laTripAbortHome(); await __frames(200); }); await tell(); break; }
+      if (how === 'flat' || how === 'rain' || how === 'night') await page.evaluate(sky, how); else if (how === 'home') await page.evaluate(() => { laTripReturn(); }); else if (how === 'off') { await page.evaluate(async () => { laTripAbortHome(); await __frames(200); }); await tell(); break; }
       else { await page.evaluate(() => savePersistentBrainState()); await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof laTrip !== 'undefined' && typeof keloGroup !== 'undefined' && keloGroup && window.__frames, null, { timeout: 90000 }); await page.evaluate(async () => { window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); await __frames(30); }); await watch(); window0 = 0; console.log('after it', JSON.stringify(await boards())); if (E.SHORT) break; }
       continue;
     }

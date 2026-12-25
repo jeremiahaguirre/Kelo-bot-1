@@ -287,7 +287,7 @@ function keloLongWade(obj, dt) {
       // (taken up off the water, it goes from where it lay to where it swims beside him)
       if (u.wadeFrom) {
         const F = u.wadeFrom; F.k = Math.max(0, F.k - dt / 0.6); const k = smoothstep(F.k);
-        G.R.sub(W.P).applyQuaternion(_klQ.copy(W.q).invert()); W.P.lerp(F.p, k); W.q.slerp(F.q, k); G.R.applyQuaternion(W.q).add(W.P); G.R.y += 0.26 * k; if (!F.k) u.wadeFrom = null;   // (his palm over the same spot of its deck, and down on to it from above: straight from his side it went through the rail)
+        G.R.sub(W.P).applyQuaternion(_klQ.copy(W.q).invert()); W.P.lerp(F.p, k); W.q.slerp(F.q, k); G.R.applyQuaternion(W.q).add(W.P); G.R.y += 0.4 * k; if (!F.k) u.wadeFrom = null;   // (his palm over the same spot of its deck, and down on to it from above: straight from his side it went through the rail)
       }
     }
 

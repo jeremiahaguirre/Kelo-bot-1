@@ -21,9 +21,11 @@ const MACHINE_PARK = [{ x0: 50.1, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 1
 // low-loader with the jaw crusher on it swings its nose in there to turn west to the quarry. Even the short compactor there left it no way round, and
 // with the grader there the quarry was never set up. The compactor stands in the west row
 const MACHINE_PARK_OWN = { excavator: 52.4, dozer: 59.75, truck: 73.6, grader: 81.4 };
-const PARK_WEST_OWN = { soilroller: -17.5 };   // (the row's far end: in the first place it sent the paver to one beside the recovery truck it did not get into)
+// (the grader a little toward the apron: 16.5 u long, its tail shut the lane behind the row, where the low-loader lets the paver down with LA)
+const PARK_OWN_Z = { grader: -157 };
+const PARK_WEST_OWN = { soilroller: -34.5 };   // (on the overflow ground, clear of the low-loader's own place: at -17.5 or -26 it stood on the straight the low-loader takes along the row to load the paver there, and the haul was lost with LA)
 const MACHINE_PARK_BAYS = [
-  ...Object.values(MACHINE_PARK_OWN).map(x => [x, -161, -Math.PI / 2]),
+  ...Object.entries(MACHINE_PARK_OWN).map(([k, x]) => [x, PARK_OWN_Z[k] || -161, -Math.PI / 2]),
   [8, -161, -Math.PI / 2], [-0.5, -161, -Math.PI / 2], [-9, -161, -Math.PI / 2], [-17.5, -161, -Math.PI / 2]
 ];
 const MACHINE_PARK_OVERFLOW = [-26, -34.5, -43, -51.5].map(x => [x, -161, -Math.PI / 2]);
@@ -44,8 +46,8 @@ function parkBaysFor(kind) {
       const own = MACHINE_PARK_OWN[kind] ?? PARK_WEST_OWN[kind], rest = fit.length ? [...fit, ...MACHINE_PARK_BAYS.filter(b => !fit.includes(b))] : [...MACHINE_PARK_BAYS];
       const west = rest.filter(b => b[0] < 30), east = rest.filter(b => b[0] >= 30);
       // (its own place first; one that has none leaves the others' alone while there is room in the west row)
-      const bays = own !== undefined ? [...rest.filter(b => b[0] === own), ...west.filter(b => b[0] !== own), ...east.filter(b => b[0] !== own)] : [...west, ...east];
-      const all = [...bays, ...MACHINE_PARK_OVERFLOW];
+      const bays = own !== undefined ? [...[...rest, ...MACHINE_PARK_OVERFLOW].filter(b => b[0] === own), ...west.filter(b => b[0] !== own), ...east.filter(b => b[0] !== own)] : [...west, ...east];
+      const all = [...bays, ...MACHINE_PARK_OVERFLOW.filter(b => b[0] !== own)];
       return all;
     }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)

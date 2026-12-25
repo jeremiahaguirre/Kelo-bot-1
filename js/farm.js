@@ -1526,7 +1526,20 @@ function farmFieldOpDone(f, opKey) {
 // the road's middle, by the first field inside the cattle pen's fence)
 function farmUnloadSpots(f) {
       const road = farmWorld(FARM_FIELD_ROAD_XM, farmLocalOf((f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2).dm), e = farmSite() && farmSite().id === 'west' ? -1 : 1;
-      return { spot: { x: road.x + e, z: road.z }, combine: { x: road.x + 12 * e, z: road.z + 3 } };
+      return { spot: { x: road.x + e, z: road.z }, combine: { x: road.x + 14 * e, z: road.z + 5 * e }, face: e > 0 ? Math.PI : 0 };
+    }
+// The combine beside the field road, along it and with its left side to it: there its auger reaches out over the cart, and its header, 9 m wide, is clear of the
+// road. It stood as it came, often with its nose to the road: the header in the tractor's way, and no way out for the cart (every load of a harvest day, 2026-12-25)
+async function farmCombineBeside(v, f) {
+      const { combine: to, face } = farmUnloadSpots(f), square = () => Math.abs(manWrap((state.botRotY || 0) - face)) < 0.2 && Math.hypot(state.botPos.x - to.x, state.botPos.z - to.z) < 1.5;
+      if (state.riding === v.id && square()) return true;
+      if (!(await farmDrive(v, { x: to.x, z: to.z - Math.cos(face) * 16 }))) return false;
+      const me = typeof drvRiding === 'function' && drvRiding();
+      if (me && me.v) {
+        const way = drvLineUpPath(state.botPos, manWrap(state.botRotY || 0), to, face, me.turnR, p => farmPathClear(me, p)) || await farmShuntPath(me, to, face);
+        if (way && (await farmFollow(v, to, way)) && state.riding === v.id) return true;
+      }
+      return farmDrive(v, to);
     }
 // The combine's tank (8 t) goes into the grain cart at the field road (or straight into the truck)
 async function farmUnloadCombine(v, f, last = false) {
@@ -1539,8 +1552,8 @@ async function farmUnloadCombine(v, f, last = false) {
       const capacity = carrier === cart ? 22 : 14;
       if (F.combineT > capacity) return false;
       if (F.cartT + F.combineT > capacity && !(await farmCartToDryer())) return false;
-      const { combine, spot } = farmUnloadSpots(f);
-      if (!(await farmDrive(v, combine))) return false;
+      const { spot } = farmUnloadSpots(f);
+      if (!(await farmCombineBeside(v, f))) return false;
       if (!(await farmFuelUp(carrier))) return false;
       if (carrier === cart && !(await farmHitch(cart, 'cart'))) return false;
       if (!(await farmDrive(carrier, spot))) return false;

@@ -238,7 +238,7 @@ function parkObstaclesFrame() {
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
-      if (tools) for (const t of tools) parkObs.push(obstacleBox(t.x, t.z, t.hl, t.hw, { parkedMachine: 'farmtool:' + t.key }));
+      if (tools) for (const t of tools) parkObs.push(obstacleBox(t.x, t.z, t.hl, t.hw, { rot: t.a || 0, parkedMachine: 'farmtool:' + t.key }));
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }
 // He has just climbed into this machine: its parked box goes now, not at the next frame's rebuild. For the first

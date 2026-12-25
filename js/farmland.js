@@ -1022,6 +1022,32 @@ function farmTearFrame() {
       col.needsUpdate = true;
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTearFrame());
+// The dozer's tracks pressed into that earth: a print of three grousers under the tail of each track, metre by metre as it goes, the oldest given up for the newest.
+// One draw, there only while land is being cleared, gone once the ground is graded (or the page is loaded again)
+const FARM_TRACKS = { most: 2400, step: 0.96, side: 1.67, wide: 0.95, tail: 2.5, mesh: null, n: 0, x: 1e9, z: 1e9 };
+function farmTrackPrint() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.clearRect(0, 0, 64, 64);
+      for (let k = 0; k < 3; k++) { const y = 3 + k * 21.3; g.fillStyle = 'rgba(38,26,17,0.8)'; g.fillRect(2, y, 60, 6); g.fillStyle = 'rgba(58,41,27,0.42)'; g.fillRect(2, y + 6, 60, 9); g.fillStyle = 'rgba(150,118,84,0.3)'; g.fillRect(2, y + 15, 60, 3); }
+      const t = new THREE.CanvasTexture(c); if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    }
+function farmTrackFrame() {
+      const T = FARM_TRACKS, W = farmFelling, L = state.farm && state.farm.land; if (T.mesh && (!L || L.graded >= 1 || T.mesh.parent !== farmGroup)) { if (T.mesh.parent) T.mesh.parent.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh.material.map.dispose(); T.mesh.material.dispose(); T.mesh = null; T.n = 0; }
+      if (!W.on || !W.v || state.riding !== W.v.id || !farmGroundMesh || typeof document === 'undefined') return;
+      const p = state.botPos, d = Math.hypot(p.x - T.x, p.z - T.z); if (d < T.step) return; T.x = p.x; T.z = p.z; if (d > 3) return;
+      if (!T.mesh) {
+        const g = new THREE.PlaneGeometry(T.wide, T.step * 1.02); g.rotateX(-Math.PI / 2);
+        const m = T.mesh = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ map: farmTrackPrint(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), T.most);
+        m.name = 'farmTrackPrints'; m.userData.solidPass = 'prints in the earth'; m.userData.farm = true; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(m); farmGroup.add(m);
+      }
+      const h = state.botRotY || 0, sn = Math.sin(h), cs = Math.cos(h), at = getAnalyticalGroundHeight, M = new THREE.Matrix4(), up = new THREE.Vector3(), f = new THREE.Vector3(), r = new THREE.Vector3();
+      for (const l of [-T.side, T.side]) {
+        const x = p.x - sn * T.tail + cs * l, z = p.z - cs * T.tail - sn * l, y = (u, w) => at(x + sn * u + cs * w, z + cs * u - sn * w), k = T.step / 2, w = T.wide / 2;
+        f.set(sn * 2 * k, y(k, 0) - y(-k, 0), cs * 2 * k).normalize(); r.set(cs * 2 * w, y(0, w) - y(0, -w), -sn * 2 * w).normalize(); up.crossVectors(f, r).normalize(); if (up.y < 0) up.negate(); r.crossVectors(up, f).normalize();
+        M.makeBasis(r, up, f).setPosition(x, y(0, 0) + 0.035, z); T.mesh.setMatrixAt(T.n % T.most, M); T.n++;
+      }
+      T.mesh.count = Math.min(T.n, T.most); T.mesh.instanceMatrix.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => farmTrackFrame());
 function farmFellFrame() {
       const W = farmFelling; if (!farmWildMeshes || (!W.on && !W.going.length)) return;
       const me = state.riding && W.v && state.riding === W.v.id && typeof drvRiding === 'function' && drvRiding(), p = state.botPos, sn = Math.sin(state.botRotY || 0), cs = Math.cos(state.botRotY || 0); let fresh = false;

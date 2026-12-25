@@ -404,7 +404,11 @@ const farmToolsKept = { sig: '', site: null, list: null };
 function farmToolsStanding() {
       const F = typeof state !== 'undefined' && state.farm, K = farmToolsKept, S = F && F.site; if (!S || !F.owned) { K.list = null; K.sig = ''; return null; }
       let sig = (F.hitch && F.hitch.impl || '') + '|' + Boolean(F.headerOn) + '|' + S.id; for (const key in farmImplMeshes) if (F.owned[key]) sig += '|' + key + farmImplMeshes[key].children.length;
-      if (sig !== K.sig || S !== K.site) { K.sig = sig; K.site = S; K.list = farmImplParked().filter(q => !(F.hitch && F.hitch.impl === q.key) && !(q.key === 'header' && F.headerOn)); if (!K.list.length) K.list = null; }
+      // (and the hay wagon on its tractor, while he unloads it behind the barn: he stepped over its tongue and brushed the deck, 10 cm. Turned as it stands)
+      const w = F.hitch && F.hitch.impl === 'balewagon' && farmImplMeshes.balewagon; if (w) sig += '|' + [w.position.x, w.position.z, w.rotation.y].map(q => q.toFixed(1));
+      if (sig !== K.sig || S !== K.site) { K.sig = sig; K.site = S; K.list = farmImplParked().filter(q => !(F.hitch && F.hitch.impl === q.key) && !(q.key === 'header' && F.headerOn)); if (w) { const y = w.rotation.y; let B; try { w.rotation.y = 0; w.updateMatrixWorld(true); B = farmSeenBox(w); } finally { w.rotation.y = y; w.updateMatrixWorld(true); }
+        if (!B.isEmpty()) { const u = (B.min.x + B.max.x) / 2 - w.position.x, v = (B.min.z + B.max.z) / 2 - w.position.z, c = Math.cos(y), n = Math.sin(y); K.list.push({ key: 'balewagon', x: w.position.x + u * c + v * n, z: w.position.z - u * n + v * c, a: y, hl: (B.max.x - B.min.x) / 2, hw: (B.max.z - B.min.z) / 2 }); } }
+        if (!K.list.length) K.list = null; }
       return K.list;
     }
 // Each frame: the hitched implement follows the tractor (the header rides on the combine), and its

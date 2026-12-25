@@ -461,6 +461,7 @@ function* articLeadInJob(v, A, from, route, minErr) {
 // Workshop (7 u wide, its corner at (64, -111)) it has to go out past the lane first and come back, and it stood at that corner for good
 // (BUG-471). route: the route planner's way, no further than ARTIC_BAND from it; goal { x, z, h }: h left out, any heading will do. goal.on: units it drives straight on
 // from there, the trailer still coming round behind it (a run-in): a way that goes there too is taken first. [] if none
+const LL_EASY = 0.5;   // units
 const ARTIC_GATE = 10, ARTIC_BEND = [1], ARTIC_BAND = 110, ARTIC_CELL = 1.5, ARTIC_PIECE = 4, ARTIC_LOOKS = 120000, ARTIC_EAGER = 1.8, ARTIC_BACK = 40, ARTIC_GRIDS = [[1.5, 32, 1], [1.5, 24, 2], [1, 48, 3]], LL_WAY_LOOKS = 40000, LL_ON_LOOKS = 20000, LL_RAIL = 2.6;   // (LL_RAIL: from the track's middle to a train's side)
 function articRoom(v, from, route, round = LL_ROUND, high = 0) {
       if (!high && typeof vsHigh === 'function') high = vsHigh(v);   // (worked out once, not at each look)
@@ -1420,22 +1421,28 @@ async function llCarryRun(v, ll, K) {
       let P = null;
       if (K.heads && typeof articWayJob === 'function' && typeof drvCell === 'function') {
         const here = { x: ll.x, z: ll.z, h: (ll.rotY || 0) + Math.PI / 2 };
-        const pick = async list => {
+        // (easy: with LL_EASY to spare on both sides all the way. A place it only gets to by a hair is the last choice: the paver's haul to a road by the
+        // Workshop was held by the street lamp at (59, -41) at every try, BUG-572)
+        const pick = async (list, easy = false) => {
           for (const q of list) {
             if (!(await llWayOut(ll, q.d, q.h))) continue;
             const to = { x: q.w.x, z: q.w.z, h: q.h + Math.PI / 2 };
-            if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articInSlices(articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to]))).length) continue;
+            if (Math.hypot(to.x - here.x, to.z - here.z) < 260 && !(await articInSlices(easy ? articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to], articRoom(ll, here, [to], LL_ROUND + LL_EASY, llHighWith(ll, v)), undefined, LL_WAY_LOOKS) : articWayJob(ll, LL_ARTIC.sized(ll), here, to, [to]))).length) continue;
             return q;
           }
           return null;
         };
         const known = heads !== K.heads ? poses(heads.slice(0, 1), LL_SHORT_RUN, true) : [];
-        P = await pick([...known, ...first, ...poses(heads, LL_SHORT_RUN, true)]);
-        // (K.drops: none there. The nearest place it can, the machine goes on from there by itself)
-        if (!P && K.drops) for (const c of llDropsNear(ll, v, foot, LL_DROP.STEP)) {
-          if (!(await llTracksOn(v, c, foot))) continue;
-          P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, true, c));
-          if (P) { maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r }); break; }
+        const list = [...known, ...first, ...poses(heads, LL_SHORT_RUN, true)];
+        for (const easy of [true, false]) {
+          P = await pick(list, easy);
+          // (K.drops: none there. The nearest place it can, the machine goes on from there by itself)
+          if (!P && K.drops) for (const c of llDropsNear(ll, v, foot, LL_DROP.STEP)) {
+            if (!(await llTracksOn(v, c, foot))) continue;
+            P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, true, c), easy);
+            if (P) { maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r }); break; }
+          }
+          if (P) break;
         }
         maintNote('lowloader-unload-place', { id: v.id, way: Boolean(P), rotY: P ? +P.h.toFixed(2) : null, run: P ? Math.round(Math.hypot(P.d.x - P.w.x, P.d.z - P.w.z)) : null });
       }

@@ -479,7 +479,8 @@ function buildSnowGear() {
         for (const [kind, G] of Object.entries(SNOW_GEAR)) {
           gearParts[kind] = [...G.parts, ...(G.poles || [])].map(n => {
             const o = t.getObjectByName(n).clone();
-            o.name = 'snowGear-' + n; o.scale.setScalar(GEAR_U); o.userData.gearHalf = G.tail * 0.8; o.visible = false;
+            o.name = 'snowGear-' + n; o.traverse(q => { q.userData.pushedOver = true; });   // (his own gear is nothing that stops what he drives: the low-loader stood held by the snowshoes on his feet, BUG-572)
+            o.scale.setScalar(GEAR_U); o.userData.gearHalf = G.tail * 0.8; o.visible = false;
             o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
             if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(o);
             scene.add(o);

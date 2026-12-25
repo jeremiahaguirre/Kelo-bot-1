@@ -95,6 +95,7 @@ function earthFlush(force) {
 let dozerWork = null;
 // a blade without its own bladeEdge (units, the blade's frame): the old 3.0 m six-way blade
 const EARTH_BLADE_EDGE = { x: 1.9 * 1.6, y: -0.37 * 1.6, half: 1.5 * 1.6 };
+const EARTH_FEATHER = 8, EARTH_BERM = 0.27;   // units: the end of a pass; the height the side berms are left at (a machine still drives over it)
 const _earthV = new THREE.Vector3();
 let earthLastNow = 0;
 function earthDozerFrame(now) {
@@ -110,10 +111,11 @@ function earthDozerFrame(now) {
         const riding = state.riding === v.id, W = dozerWork;
         const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
         const fwd = rs ? rs.speed : 0;
-        let working = false;
+        let working = false, toEnd = Infinity;
         if (riding && W && W.vid === v.id && W.e) {
           const e = W.e, len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
           const s = (m.position.x - e.x) * dx + (m.position.z - e.z) * dz, o = (m.position.x - e.x) * dz - (m.position.z - e.z) * dx;
+          toEnd = len - s;
           working = s > -2 && s < len + 1 && Math.abs(o) < (e.width || 5.6) / 2 + 1.5 && fwd > 0.05;
         }
         // the blade: down to cut while working, up to carry otherwise
@@ -131,17 +133,18 @@ function earthDozerFrame(now) {
             cut += earthAdd(_earthV.x, _earthV.z, 0.9, -0.06 * dt * Math.max(0.5, fwd), -(W.depth || 0.25));
           }
           d.load += cut;
-          // a little spills round the blade ends into side berms
-          if (d.load > 0.3) {
-            const spill = Math.min(d.load * 0.04, 0.05);
+          // what runs off round both blade ends into the side berms: in the last EARTH_FEATHER units he lets all of it run off, as a driver does.
+          // Left as one heap where the pass ended it was 0.84 high just past the road's end, and the grader's nose stopped at it (BUG-572)
+          if (d.load > 0.1) {
+            const out = d.load * (1 - Math.exp(-dt * (toEnd < EARTH_FEATHER ? 4 : 1.2))), n0 = Math.random() < 0.35;
             for (const zz of [-1, 1]) {
               blade.localToWorld(_earthV.set(E.x - 0.15 * HV_U, -0.2 * HV_U, zz * (E.half + 0.15 * HV_U)));
-              earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6);
-              if (typeof _vehEmitPuff === 'function' && Math.random() < 0.35) {
+              d.load -= earthAdd(_earthV.x, _earthV.z, 0.8, Math.max(0.012, out / 2 / 1.17), -Infinity, EARTH_BERM);   // (1.17: what a unit of height is in volume there)
+              if (n0 && typeof _vehEmitPuff === 'function') {
                 _vehEmitPuff(_earthV.x, _earthV.y + 0.15, _earthV.z, 0x7d5a38, 0.65, 0.6, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
               }
             }
-            d.load -= spill;
+            d.load = Math.max(0, d.load);
           }
           W.moved = (W.moved || 0) + cut;
         } else if (d.load > 0.2 && riding && (!W || fwd < 0.02)) {

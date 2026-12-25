@@ -795,6 +795,14 @@ function rwSecRange(t) {
       const s = t.data.sec || 0;
       return [s / RWY_SECTIONS, (s + 1) / RWY_SECTIONS];
     }
+// The machines whose turn it is now: they stay on the line, the others of the step off it too. (The grader that spreads the base stood in the middle
+// of the line, and the dump truck did not get to where the next load was to go; the truck then stood in the grader's way, BUG-572)
+function rwTurnOf(t, key) {
+      const J = t.data;
+      if (key === 'base' && !J.runway) return [(J.baseLoads || 0) < Math.ceil(rwNeeds(J).base / RW_BASE_LOAD_T) ? 'truck' : 'grader'];
+      if (key === 'pave' && !J.runway) return ['paver'];
+      return RW_STEP_GEAR[key] || [];
+    }
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
 // vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
 function rwRoomFor(v, p, h) {
@@ -1133,7 +1141,7 @@ async function rwRunTask(t) {
       state.isPracticing = true;
       let r;
       try {
-        if (!J.runway) await rwClearLine(rwEdit(t), (RW_STEP_GEAR[key] || []).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
+        if (!J.runway) await rwClearLine(rwEdit(t), rwTurnOf(t, key).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
         r = await run(t);
       } finally {
         state.isPracticing = false;

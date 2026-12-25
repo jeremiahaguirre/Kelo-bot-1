@@ -1405,8 +1405,10 @@ if (typeof findPath === 'function') {
 // Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
 function drvBadGround(x, z, land = drvTerrain()) {   // (land: the grid, asked for once by whoever looks at thousands of places)
       const i = drvCell(x, z);
-      return i >= 0 && land[i] === 1;
+      // (past the grid's edge the sea is no ground either: with the excavator on it the low-loader turned round out in it, 10 u deep, BUG-578)
+      return i >= 0 ? land[i] === 1 : drvInSea(x, z);
     }
+function drvInSea(x, z) { return z > 7 && !(typeof laTrip !== 'undefined' && laTrip.inLA) && typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.02; }
 function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
       if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {

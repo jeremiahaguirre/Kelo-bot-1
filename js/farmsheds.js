@@ -117,7 +117,7 @@ function farmShedDirt() {
       return o;
     }
 function farmShedLook(o) {
-      const m = o.material; if (/^own\.lens/.test(m.name)) { if (!farmShed.lens.includes(m)) farmShed.lens.push(m); m.emissive.setHex(0xfff0d8); } if (/^own\.pane/.test(m.name)) { m.transparent = true; m.opacity = 0.25; }
+      const m = o.material; if (/^own\.lens/.test(m.name)) { if (!farmShed.lens.includes(m)) farmShed.lens.push(m); m.emissive.setHex(0xfff0d8); } if (/^own\.pane/.test(m.name)) { farmPane(m, 0.25); }
       farmInTint(o);
     }
 function farmShedMill(key) { return Boolean((key === 'mill' || key === 'rollermill') && farmShedMade() && farmShed.mill); }   // (the drawn stand-in is not needed: js/farm.js farmRenderImplements)

@@ -3,7 +3,8 @@
 // light, eggs one by one out of the nests into a wire basket, feed into the hanging feeder, the droppings board scraped clean. Metres in the coop's own frame, +z its front.
 const FARM_COOP = {
   hw: 3, hd: 2, floor: 0.25, see: 26, day: 7,                              // floor: units over the ground; see: metres its inside is drawn from; days between two cleanings
-  door: { x: -1.97, z: 1.98, swing: 1.6, near: 2.8 }, step: { x: -1.4, z: 3.7 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
+  door: { x: -1.97, z: 1.98, swing: 1.6, near: 2.8 }, beside: [-2.02, 2.46, 0.03, 0.46, 1],   // (beside: the open leaf, he cut round its end on his way out)
+  step: { x: -1.4, z: 3.7 }, sill: { x: -1.5, z: 1.25 }, mid: { x: -1.5, z: 0.1 },
   nest: { x: -2.64, z: -1.1, w: 0.33, y: [0.59, 0.99], stand: -1.975, at: [-0.58, 0.05] },
   feeder: { x: 0.55, z: 0.55, stand: -0.22 }, lamp: { x: 0, y: 1.85, z: 0.3 },
   board: { y: 0.515, from: -1.74, to: -1.28, stand: -0.5, at: [-1.2, 0.2, 1.6], handle: 0.86 }
@@ -13,7 +14,7 @@ const farmCoopV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('co
 function farmCoopMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.coop, b = farmState().buildings.coop; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmCoopSolids() {
       const g = farmBuildingMeshes.coop, sc = farmBarnSolidsHave('coop'), L = sc && sc.userData.solids; if (!g || !g.userData.glb || !L) return null; const f = farmInFlip('coop');
-      return L.map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, coop: true, low: !wall }));
+      return [...L, FARM_COOP.beside].map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, coop: true, low: !wall }));
     }
 function farmCoopOpen() { return Boolean(farmCoopMade()) && farmObstacleList.some(o => o.coop); }
 function farmCoopFloorAt(x, z) {
@@ -33,7 +34,7 @@ function farmCoopWay(from, to) {
 function farmCoopDress(g) {
       const inside = new THREE.Group(), outside = new THREE.Group(); inside.name = 'farmCoop:inside'; outside.name = 'farmCoop:outside'; const join = q => { q.children.forEach(o => { for (const k of ['piece', 'glb', 'shade', 'boards']) delete o.userData[k]; }); farmJoin(q); };
       const sc = farmGlbScene('coop'); sc.children.forEach(n => { if (/^stock__/.test(n.name)) n.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); c.userData.solidPass = 'loose litter'; c.receiveShadow = true; if (n.name === 'stock__droppings') { c.userData.noMerge = true; g.userData.dung = c; c.userData.top = c.position.y; } inside.add(c); }); });
-      g.children.slice().forEach(o => { if (!o.isMesh) return; if (/^own\.pane/.test(o.material.name)) { o.material.transparent = true; o.material.opacity = 0.25; o.castShadow = false; } if (/^own\.lens/.test(o.material.name)) g.userData.bulb = o.material; (/^fit__(?!ramp)/.test(o.userData.piece || '') ? inside : outside).add(o); });
+      g.children.slice().forEach(o => { if (!o.isMesh) return; if (/^own\.pane/.test(o.material.name)) { farmPane(o.material, 0.25); o.castShadow = false; } if (/^own\.lens/.test(o.material.name)) g.userData.bulb = o.material; (/^fit__(?!ramp)/.test(o.userData.piece || '') ? inside : outside).add(o); });
       const dung = g.userData.dung; if (dung) inside.remove(dung); join(inside); join(outside); if (dung) inside.add(dung);
       inside.children.forEach(o => { o.castShadow = false; o.userData.fcamKeep = true; });   // (its room holds the camera; the nests went away from before him as he bent to them)
       for (const d of Object.values(g.userData.doors || {})) { d.userData.solidDoor = d.userData.fadeWhole = true; join(d); } g.add(outside, inside); g.userData.inside = inside;

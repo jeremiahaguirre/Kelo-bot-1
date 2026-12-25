@@ -81,6 +81,20 @@ function farmBuildingRect(key) {
       const c = farmWorld(B.at[0], B.at[1]);
       return { x: c.x, z: c.z, hw: B.w * FARM_U / 2, hd: B.d * FARM_U / 2, w: B.w * FARM_U, d: B.d * FARM_U };
     }
+// Which building a spot is in or by (5 units round it, their ramps and the porch with them), or null: asked many times a frame, so the places are kept
+const FARM_BY = 5, farmPlaces = { S: null, x: 0, z: 0, id: '', list: [] };
+function farmPlacesNow() {
+      const S = farmSite(), P = farmPlaces; if (!S) return null;
+      if (P.S !== S || P.x !== S.minX || P.z !== S.maxZ || P.id !== S.id) { P.S = S; P.x = S.minX; P.z = S.maxZ; P.id = S.id; P.list = Object.keys(FARM_BUILDINGS).map(key => { const r = farmBuildingRect(key); return { key, x: r.x, z: r.z, hw: r.hw + FARM_BY, hd: r.hd + FARM_BY }; }); }
+      return P.list;
+    }
+function farmPlaceAt(x, z) {
+      const L = farmPlacesNow(); if (!L) return null;
+      let best = null, d = Infinity; for (const b of L) { const dx = Math.abs(x - b.x), dz = Math.abs(z - b.z); if (dx > b.hw || dz > b.hd) continue; const q = Math.max(dx / b.hw, dz / b.hd); if (q < d) { d = q; best = b.key; } }
+      return best;
+    }
+// Is it by any of them
+function farmByBuilding(x, z) { const L = farmPlacesNow(); if (L) for (const b of L) if (Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd) return true; return false; }
 function farmFieldRect(L) {
       const a = farmWorld(L.x0, L.d0), b = farmWorld(L.x1, L.d1);
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };
@@ -97,6 +111,23 @@ function farmFieldIndexAt(x, z, pad = 0) {
       return -1;
     }
 // Does a straight drive from a to b go over a crop field (other than the ones a and b are in)? Sampled every unit
+// The farmhouse's porch and its step, half a metre round them: he goes up there to the door, and past it on the grass. On his way by he went along its edge and off its corner, 4.7 cm in it
+const FARM_PORCH_BY = 0.8;
+function farmPorchBox() {
+      const b = state.farm && state.farm.buildings && state.farm.buildings.farmhouse; if (!b || b.stage !== 'done' || typeof FARM_PORCH === 'undefined') return null;
+      const r = farmBuildingRect('farmhouse'), f = typeof farmTurned === 'function' && farmTurned('farmhouse') ? -1 : 1, a = r.z + f * r.hd, e = a + f * ((FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U + FARM_PORCH_BY), w = r.hw * 0.8 + FARM_PORCH_BY;
+      return { x0: r.x - w, x1: r.x + w, z0: Math.min(a, e), z1: Math.max(a, e) };
+    }
+function farmOnPorch(Q, x, z) { return x > Q.x0 && x < Q.x1 && z > Q.z0 && z < Q.z1; }
+// Does the straight line lead over it, from and to a spot that is not on it
+function farmOverPorch(a, b) {
+      const Q = farmPorchBox(); if (!Q || farmOnPorch(Q, a.x, a.z) || farmOnPorch(Q, b.x, b.z)) return false;
+      let t0 = 0, t1 = 1; for (const [p, d, lo, hi] of [[a.x, b.x - a.x, Q.x0, Q.x1], [a.z, b.z - a.z, Q.z0, Q.z1]]) {
+        if (Math.abs(d) < 1e-9) { if (p <= lo || p >= hi) return false; continue; }
+        const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); if (t0 >= t1) return false;
+      }
+      return true;
+    }
 function farmOverFields(a, b) {
       const fa = farmFieldIndexAt(a.x, a.z, 1), fb = farmFieldIndexAt(b.x, b.z, 1), L = Math.hypot(b.x - a.x, b.z - a.z);
       for (let s = 0; s <= L; s += 1) {
@@ -316,6 +347,7 @@ function farmPathBlocked() {
           if (G.blocked[r * G.cols + c] !== 1 && obstacleProbe(o, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell).d < pad) G.blocked[r * G.cols + c] = 1;
         }
       }
+      const Q = farmPorchBox(); if (Q) for (let r = Math.max(0, Math.floor((Q.z0 - G.z0) / G.cell)); r <= Math.min(G.rows - 1, Math.floor((Q.z1 - G.z0) / G.cell)); r++) for (let c = Math.max(0, Math.floor((Q.x0 - G.x0) / G.cell)); c <= Math.min(G.cols - 1, Math.floor((Q.x1 - G.x0) / G.cell)); c++) if (farmOnPorch(Q, G.x0 + (c + 0.5) * G.cell, G.z0 + (r + 0.5) * G.cell)) G.blocked[r * G.cols + c] = 1;
       G.sig = sig;
       return G;
     }
@@ -569,7 +601,7 @@ function farmGridPath(from, to, tight = false) {
       const cells = farmGridSearch(C, R, start, goal, G.cell, i => Math.hypot(cx(i % C) - to.x, cz((i / C) | 0) - to.z), (j, i) => (shut(j, i) ? 0 : blocked[j] ? 6 : 1));
       // (his own square free and all those round it narrow, between the front wheels of a tractor: once more, those squares too)
       if (!cells) return tight ? [{ x: to.x, z: to.z }] : farmGridPath(from, to, true);
-      return farmGridPull(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b));
+      return farmGridPull(from, to, cells.map(i => ({ x: cx(i % C), z: cz((i / C) | 0) })), (a, b) => segmentClear(a.x, a.z, b.x, b.z, to) && !farmOverFields(a, b) && !farmOverPorch(a, b));
     }
 // The shortest way over a grid of C by R squares: cost(to, from) is what a step onto a square counts, 0 for a shut one. null when there is none
 function farmGridSearch(C, R, start, goal, cell, h, cost) {
@@ -677,10 +709,10 @@ function farmPathInside(from, to) {
       if (house) return house;
       const hens = typeof farmCoopWay === 'function' ? farmCoopWay(from, to) : null; if (hens) return hens;
       const pump = typeof farmPumpWay === 'function' ? farmPumpWay(from, to) : null; if (pump) return pump;
-      const shed = typeof farmShedWay === 'function' ? farmShedWay(from, to) : null; if (shed) return shed; const dairy = typeof farmMilkWay === 'function' ? farmMilkWay(from, to) : null; if (dairy) return dairy;
+      const shed = typeof farmShedWay === 'function' ? farmShedWay(from, to) : null; if (shed) return shed; const dairy = typeof farmMilkWay === 'function' ? farmMilkWay(from, to) : null; if (dairy) return dairy; const packing = typeof farmPackWay === 'function' ? farmPackWay(from, to) : null; if (packing) return packing;
       const wide = farmDrivePath(from, to);
       if (wide) return wide;
-      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];
+      if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to) && !farmOverPorch(from, to)) return [{ x: to.x, z: to.z }];
       return farmGridPath(from, to);
     }
 function farmCrossesFence(a, b) {

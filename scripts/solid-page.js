@@ -115,7 +115,7 @@
       if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
         const mt = Array.isArray(o.material) ? o.material[0] : o.material;
-        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
+        const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || (mt.transparent && mt.depthWrite === false && (mt.isMeshBasicMaterial || /^Sphere/.test(o.geometry.type))) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(o.name || '');
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
           // (all its copies far off: one look at the box round them. A moved copy has a new version)
@@ -275,6 +275,9 @@
     if (typeof pushTools !== 'undefined') for (const k in pushTools) { const M = pushTools[k]; if (M.group && M.group.parent) L.push({ id: 'push:' + k, name: k + (M.goods ? ' with ' + M.goods.rec.name : ''), g: M.group, sig: [M.model ? 1 : 0, M.goods && M.goods.group.parent === M.tilt ? M.goods.group.uuid : '', rd(M.tilt.rotation.x, 0.06)].join(), own: M.goods ? o => under2(o, M.goods.group) : null }); }
     for (const [n, r] of [['weld crane', typeof weldCrane !== 'undefined' && weldCrane], ['big jib crane', typeof northJibRig !== 'undefined' && northJibRig]]) if (r && r.arm) { const l = r.load || {}; L.push({ id: n, name: n, g: r.arm, foot: 0.05, sig: [rd(r.trolley.position.x, 0.12), rd(r.hook.position.y, 0.12), r.hook.children.length, l.holder ? l.holder.children.length : 0].join(), own: o => under2(o, r.root) }); }
     for (const [n, c] of [['north freight lift', typeof wnBuilt !== 'undefined' && wnBuilt.north && wnBuilt.north.userData.liftCab], ['Workshop freight lift', typeof wsLift !== 'undefined' && wsLift]]) if (c) L.push({ id: n, name: n, g: c, foot: 0.2, sig: '', own: o => o === wsGroup.userData.ram || (state.vehicles || []).some(v => under2(o, vehicleMeshes[v.id])) });
+    // (the farm's tools: on the hitch, or as they move by themselves. Only the tractor was looked at, what hung behind it went through things unseen)
+    if (typeof farmImplMeshes !== 'undefined' && state.farm) for (const k in farmImplMeshes) { const F = state.farm, on = F.hitch && F.hitch.impl === k ? F.hitch.vid : k === 'header' && F.headerOn ? (state.vehicles.find(q => q.kind === 'combine') || {}).id : null, u = farmImplMeshes[k].userData;
+      L.push({ id: 'tool:' + k, name: 'farm tool ' + k, g: farmImplMeshes[k], foot: 0.5, sig: (u.booms || []).map(b => rd(b.rotation.y, 0.1)).join(), own: o => under2(o, vehicleMeshes[on || state.riding]) }); }
     return L;
   }
   const under2 = (o, r) => { while (o) { if (o === r) return true; o = o.parent; } return false; };
@@ -287,11 +290,13 @@
       return t && t.isObject3D ? [{ ...a, less: t }, { ...a, id: v.id + ':trailer', g: t }] : [a]; }).concat(LL)) {
       const v = l.v || l, g = l.g; if (!g || !g.visible || !g.parent) continue;
       const e = g.matrixWorld.elements; let L = vlast.get(g); if (!L) vlast.set(g, L = { m: Array.from(e), n: 0, items: [], at: -99, C: null });
-      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig; if (far < 0.002) continue;
+      let far = 0; for (const i of [0, 2, 12, 13, 14]) far = Math.max(far, Math.abs(e[i] - L.m[i])); const gone = Math.hypot(e[12] - L.m[12], e[14] - L.m[14]); if (gone > 0.002 && gone < 3) S.rolled[l.id] = (S.rolled[l.id] || 0) + gone; L.m = Array.from(e); if (L.sig !== undefined && L.sig !== l.sig) { far = 1; L.C = null; L.at = -99; } L.sig = l.sig;
+      // (and its cab door as it stands now: measured while he climbed in, the open door went with it all the way and "touched" what the shut one passes by 0.7 u, 2026-12-24)
+      { const d = g.userData && g.userData.door, o = d && d.isObject3D ? Math.round(d.rotation.y / 0.3) : 0; if (L.door !== undefined && L.door !== o) { L.C = null; L.at = -99; } L.door = o; } if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
       if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
-      const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
+      const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (typeof farmImplMeshes !== 'undefined' && state.farm) { const F = state.farm; if (F.hitch && F.hitch.vid === v.id) own.add(farmImplMeshes[F.hitch.impl]); if (F.headerOn && v.kind === 'combine') own.add(farmImplMeshes.header); } if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;

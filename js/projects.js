@@ -241,6 +241,14 @@ function megaWhyNotNow(p, t = megaNow()) {
       if ((Number.isFinite(Number(state.health)) ? Number(state.health) : 100) < 40) return 'I need to recharge first';
       return null;
     }
+// What he broke a big build off for: he sees to it now (js/needs.js needsTick). It took him to drink and eat only below 35, and he builds no more
+// below 45: he said he needed a drink and went about without one for half an hour, the build standing still
+function megaStoppedFor() {
+      const p = activeProject(), plan = p && planFor(p.key);
+      if (!plan || !plan.mega || !megaWork(p).sessions) return '';
+      const why = megaWhyNotNow({ work: { ...p.work, restUntil: 0 } });
+      return why === 'I need a drink first' ? 'water' : why === 'I need to eat first' ? 'food' : '';
+    }
 // A big project's in-progress stage, for the landmark on its site to show how far it has got
 function megaStageWorkFrac(id) {
       const p = (state.projects || []).find(q => q.status === 'gathering' && typeof q.key === 'string' && q.key.startsWith(`mega_${id}_`));
@@ -1969,14 +1977,25 @@ async function megaForkPallet(p, fl, plain, work, words) {
       const back = async d => { const g = flFwd(m.rotation.y); state.ridingSpeed = 0.5; const level = flFollow(fl, pal); try { await tripReverse(fl, { x: state.botPos.x - g.x * d, z: state.botPos.z - g.z * d }, 1.2, [pal]); } finally { level(); } };
       try {
         const line = { x: pick.x - f.x * FL_PAD_LINE_UP, z: pick.z - f.z * FL_PAD_LINE_UP };
+        if (fl.plugged) { fl.plugged = false; if (typeof forkliftChargerShow === 'function') forkliftChargerShow(fl); }   // (it went on charging out there, and nobody brought it home)
         if ((await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true })) === false || p.status !== 'gathering') return false;
         state.moodTitle = 'Forks low, straight in under the pallet';
         renderAllUI();
         await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flEntryTilt(fl, pal) }), 300);
-        const level = flFollow(fl, pal);
-        try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }, 1.1, [pal]); } finally { level(); }
-        const turn = Math.abs(Math.atan2(Math.sin((fl.rotY || 0) - MEGA_PALLET.ry), Math.cos((fl.rotY || 0) - MEGA_PALLET.ry)));
-        if (Math.hypot(fl.x - pick.x, fl.z - pick.z) > 0.3 || turn > 0.1) { console.warn('pallet by the lane: the forklift stands', (fl.x - pick.x).toFixed(2), (fl.z - pick.z).toFixed(2), turn.toFixed(2)); return false; }
+        // (held short of it: back out to where it lined up, and once more. Never left standing with its forks against the pallet: from there it had no room
+        // to turn, not for the next pallet nor for the way home, and the haul stood still, BUG-513)
+        for (let go = 0; ; go++) {
+          const level = flFollow(fl, pal);
+          try { await forkliftCreepTo(fl, { ...pick, ry: MEGA_PALLET.ry }, 1.1, [pal]); } finally { level(); }
+          const turn = Math.abs(Math.atan2(Math.sin((fl.rotY || 0) - MEGA_PALLET.ry), Math.cos((fl.rotY || 0) - MEGA_PALLET.ry)));
+          if (Math.hypot(fl.x - pick.x, fl.z - pick.z) <= 0.3 && turn <= 0.1) break;
+          console.warn('pallet by the lane: the forklift stands', (fl.x - pick.x).toFixed(2), (fl.z - pick.z).toFixed(2), turn.toFixed(2), typeof vsHeld !== 'undefined' && vsHeld.by ? String(vsHeld.by.name || vsHeld.by.id || '') : '');
+          const u = Math.max(0, (fl.x - line.x) * f.x + (fl.z - line.z) * f.z);
+          if (state.riding !== fl.id || p.status !== 'gathering') return false;
+          if (u > 0.3) await back(u);
+          if (go || p.status !== 'gathering' || (await driveVehicle(fl, line, 'Driving the forklift to the pallet by the lane', { rotY: MEGA_PALLET.ry, stayIn: true, seated: true })) === false) return false;
+          await flMastTo(fl, () => ({ h: flEntryH(fl, pal), t: flEntryTilt(fl, pal) }), 300);
+        }
         await flTake(fl, pal, () => megaPalletTaken());
         state.moodTitle = words;
         renderAllUI();
@@ -2010,6 +2029,7 @@ async function megaForkPallet(p, fl, plain, work, words) {
         await forkliftGetOff(fl);
       }
     }
+const MEGA_HAUL_TRIES = 3;
 async function megaHaulLoads(p, g, a, idx, work) {
       const h = a.m.haul, W = megaWork(p), plain = megaAskName(a.m.ask).replace(/^[\d,]+\s+/, ''), pile = typeof heavyPile === 'function' ? heavyPile(a.item) : null, store = pile || TOWN_LOCATIONS.storehouse || { x: 6.4, z: -4.0 };
       W.hauled = W.hauled && typeof W.hauled === 'object' ? W.hauled : {};
@@ -2048,7 +2068,13 @@ async function megaHaulLoads(p, g, a, idx, work) {
         } else if (how === 'truck') {
           const H = await heavyBring(a.item, work.x, work.z, true);
           if (p.status !== 'gathering') return 'interrupted';
-          if (!H) { state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`; return 'interrupted'; }
+          if (!H) {
+            // (three loads running that did not get there: a rest from it, and other work meanwhile, not the same try for hours, BUG-513)
+            W.haulFails = (Number(W.haulFails) || 0) + 1;
+            state.speechBubble = `I couldn't get the ${h.unit} out to the ${g.title} site, so nothing was built today.`;
+            if (W.haulFails >= MEGA_HAUL_TRIES) { W.haulFails = 0; return 'stopped for now'; }
+            return 'interrupted';
+          }
           megaSetDown.push(heavyLeavePallet(H));
         } else {
           if (done > 0) {
@@ -2075,7 +2101,7 @@ async function megaHaulLoads(p, g, a, idx, work) {
           await new Promise(r => setTimeout(r, 800));
         }
         if (how !== 'forklift' && forkOut) forkOut--;
-        W.hauled[idx] = done + load;
+        W.hauled[idx] = done + load; W.haulFails = 0;
         if (pile && how !== 'truck') heavyTaken(a.item, done + load, work);
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
       }

@@ -656,7 +656,22 @@ function fcamFrame(dt) {
 // Some work is all in front of him: straight behind him his back hid the arc for the whole weld (BUG-333). While he welds the view stands this far round to the
 // open side of the table, so arc, torch and hood are seen; behind him again when he is done. (radians from right behind him; 0: right behind)
 const FCAM_WORK_SIDE = 0.95;
-function fcamWorkSide() { return typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld') ? FCAM_WORK_SIDE : 0; }
+function fcamWorkSide() { return typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld') ? FCAM_WORK_SIDE : fcamLineSide(); }
+// The electronics line and its benches (js/electronics.js elAtWork): the board lies on them right before his chest, and at most steps his back hid it (BUG-358).
+// To the side with more room at that machine, and to that one as long as he stands there
+const FCAM_LINE_SIDE = 1.25;   // (further round than at the welding table: the board lies closer to his chest)
+const fcamLine = { key: null, side: 0 };
+function fcamLineSide() {
+  const key = typeof elAtWork === 'function' && !state.isWalking ? elAtWork() : null, L = fcamLine, V = fcamView;
+  if (!key) { L.key = null; return L.side = 0; }
+  if (L.key === key) return L.side;
+  const len = V.base * V.zoom, cp = Math.cos(V.basePitch), h = Math.sin(V.basePitch), room = s => {
+    const y = keloGroup.rotation.y + Math.PI + s * FCAM_LINE_SIDE, x = Math.sin(y) * cp, z = Math.cos(y) * cp;
+    return Math.min(len, fcamCast(V.s, { x, y: h, z }, 0.1, len + 1) - 0.6, V.box ? fcamBoxRoom(V.box, V.s, x, h, z, FCAM_BOX_KEEP) : Infinity);
+  };
+  L.key = key;
+  return L.side = room(-1) > room(1) + 0.3 ? -FCAM_LINE_SIDE : FCAM_LINE_SIDE;
+}
 
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out
 function fcamWalkGoal(dt) {

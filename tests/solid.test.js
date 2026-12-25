@@ -180,7 +180,9 @@ test('his scooter left in the line of a walk: a step aside and past it', async (
 // (sitemigrate.js: both while a save loads, before anything is drawn: the old map's, and with the farm that comes down to the meadow)
 // (kelo-clips.js: out of his bed his feet come down beside it, less than a step from where he stood when he got in, keloBedPose)
 // (plants.js: up to the panel, the last step of at most 25 cm that his walk leaves, eased, with his turn, plantAtPanel)
-const WRITERS = { 'assembly.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
+// (assembly.js: the last step to the airplane's tail, at most 40 cm, eased, planeStepIn: he was put there in one frame before)
+// (fuelhose.js: the last step to a vehicle's filler and the same step back, under 0.8 m, eased, only where solidStandSpot has room for him, fuelStep: his walk ends that far off a machine)
+const WRITERS = { 'assembly.js': 3, 'fuelhose.js': 2, 'basements.js': 3, 'benchtools.js': 1, 'blasting.js': 1, 'escooter.js': 2, 'farm.js': 2, 'farmland.js': 1, 'forklift.js': 3, 'garage.js': 1, 'garagehall.js': 2, 'grading.js': 1, 'interiors.js': 2, 'kelo-clips.js': 2, 'latrip.js': 3, 'liftsolid.js': 2, 'lowloader.js': 2, 'motion.js': 2, 'planehaul.js': 2, 'planetrip.js': 2, 'plants.js': 1, 'projects.js': 1, 'scene.js': 10, 'shopmaker.js': 1, 'sitemigrate.js': 2, 'town.js': 2, 'trips.js': 1, 'vehicles.js': 5, 'welding.js': 3, 'workshopbuilding.js': 5, 'workshopnorth.js': 7 };
 test('no new file moves him by itself', () => {
   const now = {};
   for (const f of fs.readdirSync(path.join(__dirname, '..', 'js')).filter(n => n.endsWith('.js') && n !== 'solid.js')) { const n = (JS(f).match(/state\.botPos(\.[xz])? [-+]?= /g) || []).length; if (n) now[f] = n; }
@@ -215,6 +217,14 @@ test('a pickup he has just parked goes into the list his way is planned by; a ma
     for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
     const n = w.ctx.worldObstacles.filter(o => o.drawn).length; if (boxed) assert.strictEqual(n, 0); else assert.ok(n > 10, `${n} circles`);
   }
+});
+test('the e-scooter he wheels is no thing in his way where it stood: not when the look round began before he took hold of it either', () => {
+  const w = world('this.vehicleMeshes = typeof vehicleMeshes === "undefined" ? {} : vehicleMeshes; var inHand = null; function scooterInHand() { return inHand; } this.hold = m => { inHand = m; };'), m = w.add(1.4, 1.2, 0.4, 3, 0); w.ctx.vehicleMeshes = { s: m }; w.look();
+  w.ctx.keloGroup.position.set(0, 0, 0); w.ctx.state.botPos = { x: 0, z: 0 }; w.ctx.performance.now = () => Date.now(); w.tick(5000); w.ctx.solid.frames += 12;
+  const drawn = n => { for (let i = 0; i < n; i++) w.ctx.solidYardFrame(); return w.ctx.worldObstacles.filter(o => o.drawn).length; };
+  assert.ok(drawn(400) > 2, 'it stands there');
+  w.ctx.hold(m); assert.strictEqual(drawn(400), 0, 'in his hands: gone at once, not 4 s later');
+  w.ctx.hold(null); assert.ok(drawn(400) > 2, 'set down');
 });
 test('what stops him outdoors is known to his planner at once, however lately it came there', () => {
   const w = world(), m = w.add(3, 2, 0.4, 0, 9); w.look(); w.put(0, 0); m.position.z = 1.4; w.look(); w.ctx.solid.frames += 60;
@@ -267,6 +277,9 @@ test('the edge of a floor more than a step high is known to his planner, that of
   const l = edge(0.52), by = (x, z) => l.some(o => Math.hypot(o.x - x, o.z - z) < 0.3);
   for (const p of [[-1, 3], [1, 3], [0, 2], [0, 4]]) assert.ok(by(...p), 'known at ' + p);
   assert.ok(!by(0, 3), 'its middle is free'); assert.strictEqual(edge(0.28).length, 0, 'a low one he steps up on to');
+  // (a crack between two pieces of it is no edge)
+  const w = world('keloFloorAt = (x, z) => (Math.abs(x) <= 6 && z >= -6 && z <= 6 && Math.abs(z - 1.1) > 0.1 ? 3 : 0);'); w.add(12, 3, 7, 0, -2.5); w.add(12, 3, 4.8, 0, 3.6); w.look(); w.put(0, -1); for (let i = 0; i < 400; i++) w.ctx.solidYardFrame();
+  assert.strictEqual(w.ctx.worldObstacles.filter(o => o.drawn && Math.abs(o.x) < 4 && Math.abs(o.z - 1.1) < 1).length, 0, 'the crack');
 });
 test('a staff door\'s leaf is known to his planner where it will stand open, shut as it is; the doorway beside it is free', () => {
   const w = world(`var WS_DOOR = { swing: 1.5 }, host = new THREE.Group(), leaf = new THREE.Group(); scene.add(host); host.add(leaf); leaf.position.set(-0.75, 0, 2); leaf.userData.wsOut = 1;

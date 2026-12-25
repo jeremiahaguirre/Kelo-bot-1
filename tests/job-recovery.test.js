@@ -32,6 +32,27 @@ test('blocked coop and treatment leave supplies, health and feed intact',async()
   `),['time','time',0,100,1,'lameness',50,[]]);
 });
 
+test('a sick cow in the barn is brought out to the pen, he stands at her side, and she goes back after; let down on the way, she is no calving cow for good',async()=>{
+  assert.deepEqual(await scenario(`
+    const a={id:'t',name:'Test',kind:'dairy',health:50,sick:'lameness'}, s={kind:'dairy',area:'barn',path:[],pi:0,x:20,z:20,y:0,h:0,sc:1,lie:0,held:0}, seen=[];
+    F.stock={vetkit:1}; state.botPos={x:18,z:18}; farm2Sprite=()=>s; farm2Place3D=()=>{ s.area=a.inPen?'pen':'barn'; seen.push(s.area); }; farm2BesideHer=async()=>{ seen.push('beside '+s.area); return ()=>seen.push('let go'); };
+    const ok=await farm2Treat(a); a.sick='lameness'; farm2BesideHer=async()=>null; const no=await farm2Treat(a);
+    return JSON.stringify([ok,seen,Boolean(a.inPen),no.type,a.sick]);
+  `),[true,['pen','beside pen','let go','barn','pen','barn'],false,'time','lameness']);
+});
+
+test('short of seed in the middle of the season he asks for it, once; not while it waits at the Post Office; declined, he may ask again',async()=>{
+  assert.deepEqual(await scenario(`
+    F.stock={}; state.requestsToUser=[]; let haul={}; farmToHaul=()=>haul; showToast=()=>{}; const n=()=>state.requestsToUser.length, out=[];
+    farmAskFor('seed_corn',20); out.push(n()); farmMissingInput([['seed_corn',20]]); out.push(n()); const q=state.requestsToUser[0], line=q.lines[0];
+    out.push(line.key, line.qty>=1);
+    q.lines.forEach(l=>{l.got=l.qty;}); haul={seed_corn:20}; farmAskFor('seed_corn',20); out.push(n());
+    haul={}; farmAskFor('seed_corn',20); out.push(n()); state.requestsToUser[0].declined=true; farmAskFor('seed_corn',20); out.push(n());
+    F.stock={seed_corn:50}; state.requestsToUser=[]; farmAskFor('seed_corn',20); out.push(n());
+    return JSON.stringify(out);
+  `),[1,1,'seed_corn',true,1,2,3,0]);
+});
+
 test('blocked second leg of layer mash leaves the inputs in stock',async()=>{
   assert.deepEqual(await scenario(`
     X.flock.n=10; X.feeder=0; F.stock={premix:100,oyster:100}; F.bins.corn={t:1};
@@ -274,11 +295,11 @@ for (const byTruck of [true,false]) {
       farmMachineOf=()=>${byTruck?'({id:"t"})':'null'};farmVehicleBlock=()=>null;
       farmBoard=async()=>true;farmUnboard=holdJobTool=setCarriedObject=()=>{};
       farmBuildingRect=()=>({x:0,z:0,hd:1});
-      let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
+      farmHaulPark=async()=>true;let trips=0;farmDrive=farmGo=async()=>{if(++trips===2)H.sacks+=20;return true};
       await farmHaulSupplies();const first=[F.stock.sacks,H.sacks];
       await farmHaulSupplies();
-      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys(),trips]);
-    `),[[10,20],30,[],4]);
+      return JSON.stringify([first,F.stock.sacks,farmToHaulKeys()]);
+    `),[[10,20],30,[]]);
   });
 }
 

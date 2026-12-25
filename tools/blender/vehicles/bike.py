@@ -3,8 +3,9 @@
 #
 # A Trek FX 2 Disc, size M (Trek's geometry chart; bikeinsights.com): 700x35c wheels 0.692 m across, 1.06 m
 # wheelbase (1.0625 here), chainstays 450 mm, bottom bracket 281 mm up, stack 557 mm, reach 397 mm, head tube
-# 130 mm at 71.5 degrees, seat tube 445 mm, 170 mm cranks; saddle top 0.94 m and bars 0.94 m up, 0.62 m wide, where
-# the drawn model (js/gearmodels.js BIKE_GEO) has Kelo sit and hold them. The wheel pivots (x +-0.531, y 0.346)
+# 130 mm at 71.5 degrees, 170 mm cranks; bars 0.94 m up, 0.62 m wide. Sized to him (his hip joints are 0.65 m up): the seat tube is
+# 375 mm (a small's; the M's is 445) and the saddle 0.745 m up, as low as it goes: at the M's 0.94 m his feet hung 24 cm over the pedals.
+# The drawn model (js/gearmodels.js BIKE_GEO) is the same. The wheel pivots (x +-0.531, y 0.346)
 # and the seat are the drawn model's. Controls: the handlebar turns on the head tube's top (ctl_handlebar, with the
 # brake levers and the grips' anchors on it); the cranks and pedals turn on the bottom bracket (ctl_cranks).
 # What it is made of (looks: look.py; est. from Trek's pictures): welded tubes with the stays run into the seat tube, a fork with its crown, dropouts,
@@ -19,7 +20,7 @@ colour('frame_teal', 0x0d9488, .4, .35); colour('alu', 0xcbd5e1, .85, .3); colou
 SAME.pop('alu'); T, A, S, B = 'frame_teal', 'alu', 'steel', 'black'
 V = Vector; v3 = lambda p, z=0: V((p[0], p[1], z)); R = .346; WX = .85/U
 rear, front = V((-WX, R)), V((WX, R)); bb = V((rear.x + math.sqrt(.45**2 - .065**2), R - .065)); top = V((bb.x + .397, bb.y + .557)); ha = math.radians(71.5); ax = V((-math.cos(ha), math.sin(ha))); low = top - ax*.13
-sad = V((-.33/U, 1.42/U)); su = (sad - bb).normalized(); sTop = bb + su*.445; CR = .17
+SY = .745; su = (V((-.33/U, 1.42/U)) - bb).normalized(); sTop = bb + su*.375; sad = bb + su*((SY - .05 - bb.y)/su.y); CR = .17
 
 # --- The frame: tubes welded together, the stays into the seat tube and round the wheel, their bridges, the dropouts
 tube = lambda a, c, r, m=T, seg=10, r1=None: cyl(tuple(v3(a)), tuple(v3(c)), r, m, r1, seg)
@@ -54,14 +55,13 @@ hose([tuple(v3(top - ax*.075, -.026)), tuple(v3(low, -.024)), (low.x+.05, low.y-
 
 # --- Seatpost, the saddle on its rails and clamp, the red reflector on its bracket
 e = sad - su*.012; tube(sTop, e, .0135, A); cyl((e.x, e.y, -.020), (e.x, e.y, .020), .016, A, seg=10)
-SY = 1.5/U
 for s in both(): rail([(sad.x-.115, SY-.030, .030), (sad.x-.07, SY-.050, .021), (sad.x+.05, SY-.050, .021), (sad.x+.13, SY-.022, .008)], .0036, S, .02, 5)
 box(e.x-.022, e.x+.022, e.y+.004, SY-.044, -.026, .026, A, .004)
 RG = []
 for x, w, h, d in ((-.150, .040, .000, .018), (-.140, .062, .003, .028), (-.10, .075, .002, .034), (-.05, .066, -.003, .034), (.0, .042, -.004, .032), (.06, .025, -.002, .030), (.12, .019, .0, .028), (.150, .015, -.002, .022), (.160, .008, -.008, .012)):
     y = SY + h - .0; RG.append([(sad.x+x, y-(d if abs(u) < .99 else d*.9), w*u) for u in (-1, 0, 1)] + [(sad.x+x, y-.012, w*1.0)] + [(sad.x+x, y-.003, w*.80), (sad.x+x, y, w*.35), (sad.x+x, y-.002, 0), (sad.x+x, y, -w*.35), (sad.x+x, y-.003, -w*.80)] + [(sad.x+x, y-.012, -w*1.0)])
 loft(RG, 'saddle')
-r_ = sTop.lerp(e, .55); tube(r_ - su*.010, r_ + su*.010, .0165, B, 10); box(r_.x-.040, r_.x-.010, r_.y-.006, r_.y+.006, -.007, .007, B, 0); box(r_.x-.048, r_.x-.038, r_.y-.022, r_.y+.022, -.026, .026, B, .003); box(r_.x-.051, r_.x-.047, r_.y-.018, r_.y+.018, -.022, .022, 'lamp_red', 0)
+r_ = V((e.x-.045, e.y-.012)); box(r_.x-.012, e.x, r_.y+.006, r_.y+.014, -.006, .006, B, 0); box(r_.x-.040, r_.x-.010, r_.y-.006, r_.y+.006, -.007, .007, B, 0); box(r_.x-.048, r_.x-.038, r_.y-.022, r_.y+.022, -.026, .026, B, .003); box(r_.x-.051, r_.x-.047, r_.y-.018, r_.y+.018, -.022, .022, 'lamp_red', 0)
 
 # --- The drive: cranks with the chainring, pedals on their axles; the chain, cassette, derailleur
 c1, c2 = V((.6*CR, -.8*CR)), V((-.6*CR, .8*CR)); ck = empty('ctl_cranks', (bb.x, bb.y, 0))
@@ -102,5 +102,5 @@ for nm, x in (('wheel_F', WX), ('wheel_R', -WX)):
         for i in range(6): a = math.pi*i/3; plate([(.018*math.cos(a), .018*math.sin(a), -.041), (.068*math.cos(a+.32), .068*math.sin(a+.32), -.041), (.068*math.cos(a+.46), .068*math.sin(a+.46), -.041), (.020*math.cos(a+.7), .020*math.sin(a+.7), -.041)], .0018, S)
         cyl((0, -(R-.052), 0), (0, -(R-.094), 0), .003, 'bit_black', seg=5); box(.150, .215, -.012, .012, -.013, .013, 'lamp_amber', .003)
 
-SADDLE = SY; empty('seat', (-.35/U, (1.5-.3)/U, 0)); empty('mark_hpoint', (-.35/U, SADDLE+.1, 0)); empty('mark_eye', (-.35/U+.3, SADDLE+.72, 0))
+SADDLE = SY; empty('seat', (sad.x, SY-.3/U, 0)); empty('mark_hpoint', (sad.x, SADDLE+.0625, 0)); empty('mark_eye', (sad.x+.3, SADDLE+.6, 0))
 finish('bike')

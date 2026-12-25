@@ -75,10 +75,15 @@ function iceFloorAt(p) {
     }
 
 // A step out onto the frozen lake that he isn't sure of: he stops at the edge instead (js/scene.js)
-function iceStepBlocked(p) {
+// (`from`: where the step began. One who stands on it already may walk off it)
+function iceStepBlocked(p, from = null) {
       if (typeof laIsAway === 'function' && laIsAway()) return false;
       if (state.riding || !lakeFrozen() || iceTesting || iceKnownSafeNow()) return false;
       if (typeof waterDepthAt !== 'function' || waterDepthAt(p) < 0.12) return false;
+      // (a hole he dug goes down below the lake's level, and is no lake: he stood in his own hole in winter and every step out of it was taken back, for
+      // good, 2026-12-24, BUG-523)
+      if (from && waterDepthAt(from) >= 0.12) return false;
+      if ((state.digSites || []).some(s => Math.hypot(s.x - p.x, s.z - p.z) < 2.6 + (s.depth || 0) * 0.45)) return false;
       // (the farm's drainage ditch lies lower than the lake, but it is a ditch: he steps over it, or his fence is never done in winter)
       if (typeof farmInSite === 'function' && typeof farmSite === 'function' && farmSite() && farmInSite(p.x, p.z)) return false;
       if (Date.now() - lastIceEdgeNote > 120000) {
@@ -399,10 +404,12 @@ function updateWeatherLook(t, dt) {
           mctx.fillRect(0, 0, 128, 128);
           const mTex = new THREE.CanvasTexture(mc);
           const mMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, map: mTex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+          if (typeof boatMistOff === 'function') boatMistOff(mMat);   // (none in the boat he is in, js/boatwater.js)
           weatherLookMist = {
             mat: mMat,
             planes: Array.from({ length: 4 }, (_, i) => {
               const p = new THREE.Mesh(new THREE.PlaneGeometry(36, 14), mMat);
+              p.userData.solidPass = 'morning mist';
               p.rotation.x = -Math.PI / 2;
               p.position.set(-25 + i * 24, 0.35 + (i % 2) * 0.25, Math.max(...[-1, 0, 1].map(k => siteShoreZ(-25 + i * 24 + k * 18))) + 8);
               scene.add(p);

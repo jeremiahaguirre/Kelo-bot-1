@@ -677,6 +677,9 @@ function shaderWarmOnce(seen, o, m) {
 function shaderWarmAsk(again = false) {
       const was = renderer.getRenderTarget();
       try {
+        // (he and the welding corner take the arc's light, js/weldlook.js: put on them now, their shaders are made once. It came 1.2 s after the
+        // first picture, and all of his were made a second time)
+        if (again !== true && typeof weldArcSee === 'function') [typeof keloGroup !== 'undefined' && keloGroup, typeof weldRig !== 'undefined' && weldRig.group, typeof weldStudio !== 'undefined' && weldStudio && weldStudio.group].forEach(g => { if (g) weldArcSee(g).catch(() => {}); });
         if (again !== true) shaderWarmLampsWere();
         steadyLightsFrame(camera);
         renderer.setRenderTarget(typeof postComposer !== 'undefined' && postComposer ? postComposer.readBuffer : null);

@@ -68,8 +68,8 @@ it('a move that fails half way keeps the old farm and loses nothing', () => {
 
 it('every farm machine has a bay clear of the buildings, and one saved in the old bay in the grain bin stands clear after a load', () => {
   const r = J(`${UP} farmMigrateSave(); const B = Object.keys(FARM_BUILDINGS).filter(k => !FARM_BUILDINGS[k].inside && k !== 'shed').map(k => [k, farmBuildingRect(k)]), into = () => state.vehicles.flatMap(v => B.filter(([, b]) => vsInto(parkRoomBox(parkRoomOf(v.kind, v), v.x, v.z, v.rotY), { x: b.x, z: b.z, ux: 1, uz: 0, hl: b.hw, hw: b.hd }, 0) > 0).map(([k]) => v.name + ' in ' + k));
-    const first = into(), c = farmMachineOf('compact'), o = farmOldCompactBay(); Object.assign(c, o); const there = into().length, did = Boolean(farmMigrateSave()); return { first, there, did, after: into(), n: state.vehicles.length, again: farmMigrateSave() };`);
-  assert.deepEqual(r, { first: [], there: 1, did: true, after: [], n: 5, again: null });
+    const first = into(), c = farmMachineOf('compact'), o = farmOldCompactBay(); Object.assign(c, o); const there = into().length, did = Boolean(farmMigrateSave()); return { first, there, did, after: into(), n: state.vehicles.length, again: farmMigrateSave(), hens: (() => { Object.assign(c, farmWorld(48, 96.2)); farmMigrateSave(); const b = farmWorld(...FARM2_COMPACT_BAY); return Math.hypot(c.x - b.x, c.z - b.z); })() };`);
+  assert.deepEqual(r, { first: [], there: 1, did: true, after: [], n: 5, again: null, hens: 0 });
 });
 
 it('a farm in the east and a save without a farm are left alone', () => {

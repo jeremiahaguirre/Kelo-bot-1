@@ -261,7 +261,9 @@ function buildRealisticSky() {
         // Overcast (rain, falling snow): the blue drains to a soft grey of about the same brightness
         .replace('gl_FragColor = vec4( texColor, 1.0 );', 'vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );\n\t\tvec3 keloSky = retColor * skyGain;\n\t\tkeloSky = mix( keloSky, vec3( dot( keloSky, vec3( 0.3, 0.59, 0.11 ) ) * 0.92 ), skyGrey );\n\t\tgl_FragColor = vec4( keloSky + skyTint * ( 1.0 - 0.7 * max( direction.y, 0.0 ) ), 1.0 );');
       skyMesh.material.fog = false;
-      skyMesh.renderOrder = -10;
+      // Last of all solid things, at the far plane (its shader puts it there, and it writes no depth): only the dots that stay sky are
+      // worked out, not the ones a house or a hill covers. What is see-through (stars, moon, clouds, glass, water) is drawn after every solid thing anyway
+      skyMesh.renderOrder = 1e6;   // (above every solid thing's)
       skyMesh.frustumCulled = false;
       scene.add(skyMesh);
       // The same sky in its own little scene: the lake reflects it
@@ -1025,6 +1027,9 @@ const TERRAIN_TEXTURE_MEANS = { grass: [0.275, 0.344, 0.146], dirt: [0.428, 0.33
 const TERRAIN_TEXTURES = { grass: null, dirt: null, rock: null, sand: null, snow: null, crushed: null, litter: null };
 
 const SEASON_SNOW = { value: 0 };   // how much winter snow lies past the town, 0..1 (eased by js/seasons.js seasonSnowStep)
+// (this far inside the town's edge already: the tile beside it shows through there by a few millimetres, and without snow it drew a
+// dashed dark line across the white meadow, BUG-296)
+const TOWN_SNOW_HEM = 0.4;
 function makeRealisticTerrainMaterial() {
       const loader = new THREE.TextureLoader();
       const uniforms = {};
@@ -1037,7 +1042,7 @@ function makeRealisticTerrainMaterial() {
         uniforms[k + 'Mean'] = { value: new THREE.Color(m[0], m[1], m[2]).convertSRGBToLinear() };
       });
       const forests = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
-      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2 - 0.1, ISLAND_HALF_Z - 0.1) };   // (0.1 inside the town's edge: right on it the first points past it stayed without snow, a dashed dark line, BUG-296)
+      uniforms.keloSnow = SEASON_SNOW; uniforms.keloTown = { value: new THREE.Vector4((ISLAND_MIN_X + ISLAND_MAX_X) / 2, 0, (ISLAND_MAX_X - ISLAND_MIN_X) / 2 - TOWN_SNOW_HEM, ISLAND_HALF_Z - TOWN_SNOW_HEM) };
       uniforms.keloForests = { value: [0, 1, 2, 3].map(i => forests[i] ? new THREE.Vector4(forests[i].minX, forests[i].minZ, forests[i].maxX, forests[i].maxZ) : new THREE.Vector4(1e6, 1e6, 1e6, 1e6)) };
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 });
       mat.defines = { KELO_DETAIL: graphics().terrainDetail };
@@ -1652,6 +1657,17 @@ function fireflyPlace(i) {
     // 2. Morning lake mist ribbons
     mistGroup = new THREE.Group();
     const mistMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+    // (thin to nothing at its edges, which showed as straight cuts on the water, and none round the boat he is in: it lay inside the hull, BUG-463)
+    const mistBoat = mistMat.userData.boat = { value: new THREE.Vector4(0, 0, 0, 0) };
+    mistMat.onBeforeCompile = shader => {
+      shader.uniforms.mistBoat = mistBoat;
+      shader.vertexShader = 'varying vec2 vMistUv; varying vec2 vMistAt;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvMistUv = uv; vMistAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xz;');
+      shader.fragmentShader = 'uniform vec4 mistBoat; varying vec2 vMistUv; varying vec2 vMistAt;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+	vec2 mistE = smoothstep( vec2( 0.0 ), vec2( 0.3, 0.5 ), min( vMistUv, 1.0 - vMistUv ) );
+	diffuseColor.a *= mistE.x * mistE.y * mix( 1.0, smoothstep( 4.0, 8.0, distance( vMistAt, mistBoat.xy ) ), mistBoat.z );
+	#include <opaque_fragment>`);
+    };
+    mistMat.customProgramCacheKey = () => 'lakeMist';
     for (let i = 0; i < 4; i++) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(24 + i * 4, 5.5).rotateX(-Math.PI / 2), mistMat);
       m.userData.solidPass = 'morning mist';   // (it lay across the lake as solid as a wall: the rowboat stood behind it for good)
@@ -1771,6 +1787,7 @@ function fireflyPlace(i) {
     if (mistGroup) {
       mistGroup.userData.mat.opacity += (mistWant - mistGroup.userData.mat.opacity) * 0.04;
       mistGroup.visible = mistGroup.userData.mat.opacity > 0.01;
+      { const b = mistGroup.userData.mat.userData.boat.value; b.set(state.botPos.x, state.botPos.z, Math.max(0, Math.min(1, b.z + (state.riding ? 0.04 : -0.04))), 0); }
       if (mistGroup.visible) mistGroup.children.forEach((c, i) => { c.position.x = -18 + i * 12 + Math.sin(t * 0.08 + i) * 4; });
     }
 

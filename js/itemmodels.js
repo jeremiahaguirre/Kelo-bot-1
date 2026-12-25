@@ -971,6 +971,11 @@ function imSledgehammerModel() {
       return K.done(...parts);
     }
 
+// One hardwood board as his wood shop takes it off the rack: rough 4/4 x 6 x 36 in (js/woodshop.js woodBoardDims). It was a small slab, 12 x 9 in (BUG-359)
+function imHardwoodBoardModel(lower) {
+      const K = imKit(), col = /walnut/.test(lower) ? 0x6b4226 : /cherry/.test(lower) ? 0x9a5a3c : /oak|ash|hickory/.test(lower) ? 0xb88a52 : /cedar/.test(lower) ? 0xb4653a : 0xdcb17c, L = 0.9144, T = 0.0254, W = 0.1524;
+      return K.done(K.box(L, T, W, col, 0, T / 2, 0, IM.wood));
+    }
 function imLumberModel(lower) {
       const K = imKit(), parts = [];
       const big = /4x4|post|beam|6x6/.test(lower);
@@ -2426,6 +2431,7 @@ const IM_RULES = [
   [/\b(bolts?|nuts|nylock|washers|cotter pins|rivets|sleeves|thimbles|turnbuckles|set screws|standoffs|heim joints|zip ties|grommets|ring terminals|crimp|clevis pins|shackles)\b/, l => (/zip ties/.test(l) ? imHardwareBagModel('nylon pins') : imHardwareBagModel(l))],
   [/hinges?\b|joist hangers?|hurricane ties|padeyes?|pad eyes?|\bbrackets?\b|angle brackets|corner braces|wing-attach fittings|hinge fittings|strap buttons|neck plate/, l => imBracketModel(l)],
   [/plywood|\bmdf\b|\bosb\b|drywall sheet|gypsum board|sheetrock|cement board|backer board|acrylic sheet|sheet of (clear )?acrylic|plexiglass|polycarbonate|perspex|sheet metal|(steel|aluminium|aluminum|galvani[sz]ed|metal) (sheet|plate)|sheet of .*(steel|plate)|steel plate|floor pan|firewall|spoilboard|fixture plate|stencil|corrugated .*roofing|window glass|glass pane|sheathing \d|okoume/, l => imSheetGoodsModel(l)],
+  [/\b(maple|oak|walnut|cherry|ash|birch|beech|hickory|poplar|cedar|pine|spruce|fir|hardwood)( wood)? board$/, l => imHardwoodBoardModel(l)],
   [/\b(2x4|2x6|2x8|2 ?× ?4|1x\d|4x4|6x6)\b|lumber|joists?\b|\bstuds\b|decking|\bposts\b|\bplanks?\b|\bboards\b(?!.*circuit)|timber|blank \d|body blank|neck blank|stakes\b|\blath\b/, l => imLumberModel(l)],
   [/(cans?|tins?|gallons?|quarts?|pails?|buckets?) of (\w+ )?(paint|primer|stain|varnish|polyurethane|sealer|lacquer)|\b(exterior|interior|house|wall|latex|chalk|enamel|marine) (paint|primer)|\bprimer\b|polyurethane|spar varnish|\bvarnish\b|wood stain|\bstain\b|topcoat|grain filler|fabric cement|\bpaint\b(?!.*(brush|set|marker|spray|tube|pan|box|roller|tray|gun|stick))/, l => imPaintCanModel(l)],
   [/\btape\b(?! measure)/, l => imTapeRollModel(l)],

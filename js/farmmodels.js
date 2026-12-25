@@ -63,7 +63,7 @@ function farmJoin(root) { if (typeof mergeStaticMeshes === 'function') { try { m
 // John Deere 9R 490 (dealer sheet via tractordata.com): 3.912 m wheelbase, 7.945 m long with the front weights (8.427 m
 // with the hitch), 710/70R42 tyres (2.06 m across); the 9R 540 on the same frame: 3.74 m to the cab top, 4.40 m minimum
 // width over the tyres (duals). Shared by the drawn 4WD tractor and tools/blender/vehicles/tractor4wd.py.
-const TRACTOR4WD_DIM = { ax: 1.956, r: 1.03, tw: 0.71, dz: [1.07, 1.845], front: 4.345, rear: -3.6, hitchX: -4.08, hitchY: 0.6, floor: 2.1, cushion: 2.55, roof: 3.63, roofTop: 3.74 };
+const TRACTOR4WD_DIM = { ax: 1.956, r: 1.03, tw: 0.71, dz: [1.07, 1.845], front: 4.345, rear: -3.6, hitchX: -4.08, hitchY: 0.6, floor: 2.1, cushion: 2.55, roof: 3.63, roofTop: 3.74, door: [-0.9, -0.842] };
 function farmTractorModel(big = false) {
       const U = FARM_U, b = new THREE.Group();
       const paint = farmMat(FARM_PAINT.body, { roughness: 0.32, metalness: 0.15 }), dark = farmMat(FARM_PAINT.dark, { roughness: 0.7 });
@@ -92,8 +92,9 @@ function farmTractorModel(big = false) {
         fCyl(0.12 * U, 0.14 * U, 0.16 * U, 10, yellow, -3.51 * U, 0.92 * U, 0, b, 'z');
         fBox(0.18 * U, 0.06 * U, 0.28 * U, yellow, -3.53 * U, 1.03 * U, 0, b);
         const hitch = new THREE.Object3D(); hitch.position.set(D.hitchX * U, D.hitchY * U, 0); b.add(hitch);
+        const door = new THREE.Group(); door.position.set(D.door[0] * U, 0, D.door[1] * U); b.add(door);   // (hinged at its back edge: js/boarding.js)
         const seat = { x: -0.5 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: 0 };
-        return miniature(farmJoin(b), { seat, hitch, farm: 'bigtractor' });
+        return miniature(farmJoin(b), { seat, hitch, door, doorOpen: 1.6, farm: 'bigtractor' });
       }
       // Row-crop tractor: big rear wheels, steerable fronts, long hood, glass cab, 3-point hitch. Real size of a
       // John Deere 6R 155 (MFWD): 2.765 m wheelbase, rear tyres 480/80R42 (1.84 m), about 3.03 m to the cab roof.
@@ -221,8 +222,9 @@ function farmGrainTruckModel() {
       const grain = new THREE.Mesh(new THREE.BoxGeometry(6.0 * U, 1.2 * U, 2.3 * U), farmMat(0xd5b062, { roughness: 1 }));
       grain.position.set(D.boxLen / 2 * U, 0.75 * U, 0); grain.scale.y = 0.01; grain.visible = false; grain.userData.grain = true; bed.add(grain);
       b.add(bed);
+      const door = new THREE.Group(); door.position.set(2.9 * U, 0, -1.12 * U); b.add(door);   // (the driver's, hinged at its front edge: he climbed in and out through a shut one)
       const seat = { x: 2.2 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: -0.5 * U };
-      return miniature(farmJoin(b), { seat, bed, grainMesh: grain, farm: 'truck' });
+      return miniature(farmJoin(b), { seat, bed, grainMesh: grain, door, doorHinge: 'front', farm: 'truck' });
     }
 
 // Vehicle models by name (js/items3d.js ITEM_MODEL_RULES: first match wins)
@@ -377,6 +379,15 @@ function farmImplementModel(key) {
 // Each model is centred on its footprint with its door side to the south (+z), in units. Parts are
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
+const FARM_PORCH = { deep: 2.4, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard
+// The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
+function farmPorchFloorAt(x, z) {
+      const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
+      const r = farmBuildingRect('farmhouse'), dz = z - r.z - r.hd;
+      if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
+      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= FARM_PORCH.deep * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
+    }
 function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();
       const W = B.w * U, D = B.d * U;
@@ -399,6 +410,8 @@ function farmBuildingModel(key) {
         put('walls', fBox(1.0 * U, 2.1 * U, 0.06 * U, farmMat(0x6b3a2a, { roughness: 0.6 }), 0, fy + 1.05 * U, D / 2 + 0.1 * U));
         // porch across the front
         put('fit', fBox(W * 0.8, 0.2 * U, 2.4 * U, farmMat(0x8b7356, { roughness: 0.85 }), 0, fy + 0.1 * U, D / 2 + 1.2 * U));
+        // (a step along its front: its top is 0.57 over the yard, 0.36 is as high as he steps, so he stood before its edge, BUG-447)
+        put('fit', fBox(W * 0.8, FARM_PORCH.step, FARM_PORCH.tread * U, farmMat(0x8b7356, { roughness: 0.85 }), 0, FARM_PORCH.step / 2, D / 2 + (FARM_PORCH.deep + FARM_PORCH.tread / 2) * U));
         [-0.38, -0.13, 0.13, 0.38].forEach(f => put('fit', fBox(0.15 * U, 2.6 * U, 0.15 * U, trim, f * W, fy + 1.4 * U, D / 2 + 2.3 * U)));
         put('fit', fBox(W * 0.82, 0.15 * U, 2.6 * U, farmMat(FARM_PAINT.roof, { roughness: 0.8 }), 0, fy + 2.75 * U, D / 2 + 1.25 * U));
         // the gable roof
@@ -512,7 +525,6 @@ function farmBuildingModel(key) {
         [-1.5, 1.5].forEach(x => put('frame', fBox(0.3 * U, 0.6 * U, 1.8 * U, farmMat(FARM_PAINT.dark, { roughness: 0.6 }), x * U, fy + 0.3 * U, 0)));
         put('walls', fCyl(1.0 * U, 1.0 * U, 4.6 * U, 24, farmMat(0xd9d6cf, { roughness: 0.4, metalness: 0.2 }), 0, fy + 1.55 * U, 0, null, 'z'));
         put('roof', fBox(0.6 * U, 1.2 * U, 0.5 * U, farmMat(0x9e2b25, { roughness: 0.5 }), 2.8 * U, fy + 0.8 * U, 0.6 * U));
-        put('roof', fRod([2.8 * U, fy + 1.0 * U, 0.85 * U], [2.4 * U, fy + 0.2 * U, 1.3 * U], 0.04 * U, dark));
         put('fit', fBox(1.2 * U, 0.3 * U, 0.05 * U, farmMat(0xf3c614, { roughness: 0.5 }), 0, fy + 1.6 * U, 1.02 * U));
       } else if (key === 'stand') {
         const cedar = farmMat(0xa0683e, { roughness: 0.8 });

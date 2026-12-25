@@ -1,0 +1,90 @@
+--- solid-check.cjs	2026-12-24 12:24:13.143692367 +0000
++++ solid-high.cjs	2026-12-24 12:49:08.770457013 +0000
+@@ -5,12 +5,12 @@
+ // COST=1 (JOBS=1, nothing else running): also the longest frames, how much of each js/solid.js took, and at which step.
+ // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
+ const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
+-const { serve, levelOf } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
++const { serve, levelOf } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs'), ...(process.env.EXTRA ? require(process.env.EXTRA) : {}) };
+ const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), STEP = 1000 / 30;
+ const CLOCK = seed => {
+   // (every frame has dice of its own: one number more or less drawn in a frame, a new shape's id for one, changes nothing after it)
+   let s = seed >>> 0, turn = 0, drawn = 0; Math.random = () => { drawn++; s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+-  try { localStorage.setItem('kelo-graphics', 'fast'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
++  try { localStorage.setItem('kelo-graphics', 'high'); localStorage.setItem('kelo1_fps_cap', '0'); } catch (e) {}
+   // (always the same day and hour: the season, the light and what he feels like doing hang on them)
+   const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.UTC(2026, 11, 22, 17, 0); let now = 0, id = 1; const timers = new Map(); let frames = [];
+   const C = window.__clock = { get now() { return now; }, get drawn() { return drawn; }, real, late: [], trace: [], get asked() { return asked; }, wait: ms => new Promise(r => st(r, ms)) };
+@@ -55,12 +55,12 @@
+ async function run(browser, base, name) {
+   const part = PARTS[name], t0 = Date.now(), errors = [];
+   const ctx = await browser.newContext({ viewport: { width: 320, height: 180 }, serviceWorkers: 'block' }), page = await ctx.newPage();
++  page.on('console', m => { if (/Shut in at/.test(m.text())) console.log('SHUTIN ' + name + ' ' + m.text().slice(0, 160)); });
+   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
+   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
+   if (process.env.LEVEL) await page.addInitScript(l => localStorage.setItem('kelo-graphics', l), levelOf(process.env.LEVEL));   // (LEVEL=high: played on that graphics level instead of Low)
+   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
+-  if (process.env.LEVEL) await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); } catch (e) {} }, process.env.LEVEL);   // (LEVEL=high, balanced or fast, which it is without: what is built only on the higher levels stands there too)
+   if (process.env.SAVE) await page.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, JSON.parse(fs.readFileSync(process.env.SAVE, 'utf8')));   // (SAVE=file.json: a stored game, its localStorage as one object, is loaded instead of a new one)
+   await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
+   // The loading, on the same clock: nothing of the game has gone on yet. No picture is made, so no shaders to get ready and no camera to find a place for
+@@ -68,16 +68,16 @@
+     const C = window.__clock; window.alert = () => {}; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; window.renderWorld = renderWorld = () => {};
+     if (arg.freeWill !== true) { decideNextAction = async () => {}; getStuckInSnow = () => {}; }   // (nor does deep snow send him off to learn about snowshoes)
+     if (arg.freeWill !== true) state.placesNoticed = Object.assign(state.placesNoticed || {}, { workshop: Date.now(), plant: Date.now() });   // (he knows them: he left a drive to go and look at what he had just found)
+-    if (arg.freeWill !== true && state.workshop) delete state.workshop.line;   // (floor 2's board line stands, as in a save from before it was brought in: js/electronicsmove.js. A part that plays its delivery calls lineNewGame itself)
+     if (arg.day) ensureCalendar().startDayOfYear = arg.day;   // (the season it is played in)
+     let still = null; await C.idle();   // (what the page asked for before its first frame)
+     // (at work from the first frame on: he had set off to look at the concrete plant during the loading, and that walk went on right through the play)
+     while (C.now < BEGIN) { if (la && typeof state !== 'undefined' && !(state.unlockedFeatures || {}).laExpansion) state.unlockedFeatures = { ...(state.unlockedFeatures || {}), laExpansion: { at: Date.now(), via: 'test' } }; if (arg.freeWill !== true && typeof state !== 'undefined') { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(50); C.trace.push([(C.now - BEGIN) / 1000, state.botPos ? +state.botPos.x.toFixed(4) : 0, state.botPos ? +state.botPos.z.toFixed(4) : 0, C.drawn, 'loading', C.asked + ' asked']); if (typeof renderer !== 'undefined' && renderer && still !== renderer) { still = renderer; renderer.render = () => { renderer.info.render.frame++; }; renderer.compile = () => new Set(); renderer.compileAsync = async () => {}; } }
+     if (!still) throw new Error('no game after the loading');
+   }, { arg: part.arg || {}, BEGIN: 60000, la: Boolean(process.env.LA || (part.arg || {}).la) });
++  if (process.env.LATE) { await page.evaluate(require('./pc-jobs.cjs').LATER, { late: true, built: 0 }); await page.evaluate(async () => { for (let i = 0; i < 90; i++) { if (typeof state !== 'undefined') state.isPracticing = true; await window.__clock.go(1000 / 30); } }); }
+   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page.js'), 'utf8'));
+   await page.evaluate(fs.readFileSync(path.join(__dirname, 'solid-page-out.js'), 'utf8'));
+-  await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
++  await page.evaluate(f => { window.__ft = f; }, process.env.FT || ''); await page.evaluate('window.__play = ' + part.play.toString() + '; 0');
+   const boot = Date.now() - t0;
+   const r = await page.evaluate(async ({ STEP, realMax, gameMax, arg, costs }) => {
+     const S = window.__solid, C = window.__clock; S.real = C.real;
+@@ -91,7 +91,7 @@
+     let held = arg.freeWill !== true, lost = 0; const others = () => { const m = state.isPracticing; state.isPracticing = false; const f = keloIsFree(); state.isPracticing = m; return !f; };
+     const free = async () => { state.isBusy = false; for (let i = 0; i < 600 && others(); i++) await wait(200); };
+     const own = async f => { await free(); held = false; state.isPracticing = false; try { return await f(); } finally { for (let i = 0; i < 300 && state.isPracticing; i++) await wait(33); if (state.isPracticing) lost++; held = state.isPracticing = true; } };
+-    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
++    const step = async (what, f, max) => { S.step = what; const a = C.now, e = { what }; log.push(e); try { e.end = await Promise.race([f(), wait(max).then(() => 'time up')]); } catch (x) { e.end = 'error ' + (x && x.message); } if (e.end && typeof e.end === 'object') e.end = JSON.stringify(e.end); e.end = String(e.end).slice(0, +(window.__cut || 1600)); e.end += ` @he ${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)}${state.speechBubble?' "'+String(state.speechBubble).slice(0,90)+'"':''}`; e.v = state.vehicles.map(v => [v.name.slice(0, 22), +v.x.toFixed(1), +v.z.toFixed(1), +(v.rotY || 0).toFixed(2)].join()).join(' | '); e.s = Math.round((C.now - a) / 1000); if (lost) { e.end += ', MARK ' + lost + ' x WRONG'; lost = 0; } };
+     window.__play({ wait, free, step, own, arg, S }).then(() => { done = true; held = state.isPracticing = false; }, e => { done = true; held = state.isPracticing = false; fail = String(e && e.stack || e).slice(0, 400); });
+     const cost = []; let took = 0, whole = 0;
+     if (costs) {
+@@ -101,9 +101,9 @@
+     }
+     while (!done && C.real() - r0 < realMax && C.now - from < gameMax) {
+       if (held) _busyStuckSince = 0;   // (the game's own watchdog takes a mark off that stands 45 s without a job it knows: not this one, nor from its time)
+-      took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
++      took = whole = 0; await C.go(STEP); if (costs && (whole > 40 || took > 8)) cost.push([+took.toFixed(1), Math.round(whole), Math.round((C.now - from) / 1000), S.step.slice(0, 40)]); if (held && !state.isPracticing) { lost++; state.isPracticing = true; } S.frame(STEP); if (window.__ft && S.step.includes(window.__ft)) { const k = keloGroup.position; (window.__fl = window.__fl || []).length < 90 && window.__fl.push([+((C.now - from) / 1000).toFixed(2), state.riding ? 'ride' : 'foot', typeof vehClimb !== 'undefined' && vehClimb ? 'climb ' + vehClimb.dir : '-', keloSim.walking ? 'walk' : '', 'drawn', k.x.toFixed(2), k.y.toFixed(2), k.z.toFixed(2), 'bot', state.botPos.x.toFixed(2), state.botPos.z.toFixed(2)].join(' ')); } if (++n % 15 === 0) trace.push([Math.round((C.now - from) / 100) / 10, +keloGroup.position.x.toFixed(4), +keloGroup.position.z.toFixed(4), C.drawn, S.step.slice(0, 30), String(state.moodTitle || '').slice(0, 30)]);
+     }
+-    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), level: graphicsLevel, ...S.report() };
++    return { done: done || C.now - from >= gameMax, whole: done, fail, log, trace, cost, late: C.late.slice(0, 5), fl: window.__fl, ml: typeof maintLog !== 'undefined' ? maintLog.slice(-60).map(e => JSON.stringify(e).slice(0, 220)) : 0 /*__ml*/, game: Math.round((C.now - from) / 1000), real: Math.round((C.real() - r0) / 1000), ...S.report() };
+   }, { STEP, realMax: 1000 * (+process.env.MAX || 900), gameMax: 1000 * (+process.env.GAME || part.game || 700), arg: part.arg || {}, costs: Boolean(process.env.COST) });
+   await ctx.close();
+   return { name, boot: Math.round(boot / 1000), errors, ...r };
+@@ -126,7 +126,7 @@
+ if (require.main === module && process.argv[2] === '--compare') compare(process.argv[3], process.argv[4]);
+ else if (require.main === module) (async () => {
+   const ask = process.argv[2] || 'all', names = ask === 'all' ? Object.keys(PARTS).filter(n => !PARTS[n].extra) : ask.split(',').flatMap(a => (PARTS[a] ? [a] : Object.keys(PARTS).filter(n => n.startsWith(a))));
+-  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, level ${process.env.LEVEL || 'fast'}, site ${SITE}`);
++  console.log(`checker ${version()}, parts ${names.join(',')}, seed ${process.env.SEED || 'each its own'}${process.env.LA ? ', LA on' : ''}, site ${SITE}`);
+   const srv = await serve(SITE), base = `http://127.0.0.1:${srv.address().port}`, out = [], todo = names.slice(), t0 = Date.now();
+   await Promise.all(Array.from({ length: Math.min(+process.env.JOBS || 3, todo.length) }, async () => {
+     const browser = await chromium.launch();
+@@ -147,8 +147,7 @@
+   ev.sort((a, b) => b.s * b.cm - a.s * a.cm).slice(0, 12).forEach(e => console.log(`   ${e.who} at ${e.at}: ${e.s} s, ${e.cm} cm, ${e.part}: ${e.step}`));
+   { const w = out.reduce((a, r) => a + (r.arms ? r.arms.walking : 0), 0), l = out.flatMap(r => (r.arms ? r.arms.things.map(t => ({ part: r.name, ...t })) : [])).sort((a, b) => b.s - a.s); console.log(`ARMS while he walks (not in the numbers above): a forearm or hand in a thing ${out.reduce((a, r) => a + (r.arms ? r.arms.s : 0), 0).toFixed(1)} s of ${w.toFixed(0)}`); l.slice(0, 12).forEach(t => console.log(`   ${t.s} s, ${t.cm} cm, ${t.what}, he at ${t.at}, ${t.part}: ${t.step}`)); }
+   const lost = out.flatMap(r => (r.fail ? [`${r.name}: ${r.fail}`] : []).concat(r.log.filter(l => /NOT REACHED|MARK \d+ x WRONG|time up|^error|^false|^waiting|^not-ready|^no visit|^\{/.test(l.end || '')).map(l => `${r.name}: ${l.what}: ${l.end}`)));
+-  console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); { const w = out.filter(r => r.level && r.level !== (process.env.LEVEL || 'fast')); if (w.length) console.log('ENDED ON ANOTHER LEVEL: ' + w.map(r => r.name + ' ' + r.level).join(', ')); }
+-  console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
++  console.log(`${lost.length} steps not done${lost.length ? ':' : ''}`); lost.slice(0, 40).forEach(l => console.log('   ' + l)); console.log('cut short by the clock: ' + (out.filter(r => !r.done).map(r => r.name).join(', ') || 'none'));
+   { const o = {}; all.forEach(h => { if (/^(seated|lying|boarding)/.test(h.how)) (o[h.how] = o[h.how] || [0, 0], o[h.how][0]++, o[h.how][1] += h.s); }); console.log('not counted: ' + Object.entries(o).map(([k, v]) => `${k} ${v[0]} touches ${v[1].toFixed(1)} s`).join('; ')); }
+   list.slice(0, +process.env.TOP || 40).forEach(q => console.log(`${q.cm} cm ${q.s.toFixed(1)} s  ${q.what} ${q.size.join('x')}  he at ${q.at}  it at ${q.thing}  [${[...q.hows].join(', ')}] ${q.step}`));
+   if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(out));

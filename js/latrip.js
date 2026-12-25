@@ -597,6 +597,7 @@ function laTransitionFlash(ms = 420) {
 
 function laWorldIntoScene(W) {
       laOnLayers(W.group);
+      (W.solidPieces || []).forEach(o => o.layers.disableAll());   // (js/lamap.js laSolidPieces: no camera and no ray meets them, only his body)
       // LA chose its own shadows (interiors and, on Low, small props and people cast none): the home caster sweep
       // (updateShadowCasters) leaves them as they are
       const lowShadows = typeof laLowShadows === 'function' && laLowShadows();

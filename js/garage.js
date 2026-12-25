@@ -169,7 +169,8 @@ function garageCanCarry() { return typeof setCarriedObject === 'function' && typ
 function garageTripVehicle() { return (typeof wnTrip !== 'undefined' && wnTrip.vehicle) || workshopTrip.vehicle; }
 // The side of the car on the lift nearest him, at wheel height (where a wheel or rotor comes off and goes back on)
 // (dy over its lowest point; the body itself, not its box: the mirrors stand out 20 cm past the wheels)
-const GARAGE_SIDE_LOOKS = [0, -0.04, 0.04, -0.08, 0.08, -0.15, 0.15, -0.25, 0.25];
+const GARAGE_SIDE_LOOKS = [0, -0.04, 0.04, -0.08, 0.08, -0.15, 0.15, -0.25, 0.25, 0.35, 0.45], GARAGE_SIDE_DEEP = 0.55;   // (the mirrors stand out 0.39)
+let garageSideWas = null;
 function garageCarSide(dy = 0.55) {
       const v = garageTripVehicle(), mesh = v && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id];
       if (!mesh || typeof keloGroup === 'undefined') return null;
@@ -178,14 +179,26 @@ function garageCarSide(dy = 0.55) {
       const p = b.clampPoint(new THREE.Vector3(keloGroup.position.x, b.min.y + dy, keloGroup.position.z), new THREE.Vector3());
       // (through a gap in the body at just that height: a little lower or higher then. The dump truck stood 3 cm higher once, nothing was found, and the
       // oil's nozzle hung at his own chest for the whole refill)
-      let hit = null;
-      for (const up of GARAGE_SIDE_LOOKS) {
-        const o = new THREE.Vector3(keloGroup.position.x, p.y + up, keloGroup.position.z), to = new THREE.Vector3(mesh.position.x, o.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
-        hit = new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
-        if (hit) break;
+      // (nor in under the sill: behind the back wheel the first look met the frame 0.55 u in, and he walked up to that, 12.5 cm into the
+      // pickup's side, BUG-521. The outermost of the looks then, kept while he stands there: it is asked every frame)
+      const k = keloGroup.position, W = garageSideWas, same = W && W.mesh === mesh && W.dy === dy && Math.hypot(W.x - k.x, W.z - k.z) < 0.06;
+      const look = up => {
+        const o = new THREE.Vector3(k.x, p.y + up, k.z), to = new THREE.Vector3(mesh.position.x, o.y, THREE.MathUtils.clamp(o.z, b.min.z + 0.5, b.max.z - 0.5));
+        return new THREE.Raycaster(o, to.sub(o).normalize(), 0, 4).intersectObject(mesh, true).find(h => h.object.visible);
+      };
+      let hit = same ? look(W.up) : null;
+      if (!hit) {
+        let up = 0;
+        for (const u of GARAGE_SIDE_LOOKS) {
+          const h = look(u);
+          if (!h) continue;
+          if (!hit || h.distance < hit.distance - 0.1) { hit = h; up = u; }
+          if (Math.hypot(hit.point.x - p.x, hit.point.z - p.z) < GARAGE_SIDE_DEEP) break;
+        }
+        garageSideWas = hit ? { mesh, dy, x: k.x, z: k.z, up } : null;
       }
       if (hit) p.set(hit.point.x, hit.point.y, hit.point.z);
-      return { x: p.x, y: p.y, z: p.z };
+      return { x: p.x, y: p.y, z: p.z, side: true };
     }
 // Into his hands: a copy of model (a machine's wheel or rotor), from an object shown at a machine (hidden as his
 // hands take it) or a world point. False when he can't
@@ -215,12 +228,15 @@ async function garageStepTo(ctx, at, size = null) {
       const ux = Math.abs(dx / d), uz = Math.abs(dz / d), r = Math.min(ux > 1e-6 ? hx / ux : Infinity, uz > 1e-6 ? hz / uz : Infinity);
       const G = ctx.site.group.position;
       // (near enough: turned to it. He took the drain pan up beside him, his hands 37 cm off)
-      if (d - r <= GARAGE_REACH_STEP) { if (d > 0.2) await garageTurnTo(c); return; }
+      // (a vehicle's side: a little further off, he bends to it and his chest met the fender over it, 10 cm at 0.4, nothing from 0.6 on;
+      // his hands come as near to it from 0.9 as from 0.4, measured)
+      const step = at.side && !size ? GARAGE_SIDE_STEP : GARAGE_REACH_STEP;
+      if (d - r <= step) { if (d > 0.2) await garageTurnTo(c); return; }
       const cur = { x: k.x - G.x, z: k.z - G.z }, w0 = Math.atan2(dx, dz), edge = w => { const a = Math.abs(Math.sin(w)), b = Math.abs(Math.cos(w)); return Math.min(a > 1e-6 ? hx / a : Infinity, b > 1e-6 ? hz / b : Infinity); };
       // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
       // the table came to him over 1.1 m)
       const spots = [];
-      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = GARAGE_REACH_STEP * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = step * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
       spots.sort((a, b) => a.sort - b.sort);
       for (const { turn, gap } of spots) {
         const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
@@ -232,7 +248,7 @@ async function garageStepTo(ctx, at, size = null) {
         return;
       }
     }
-const GARAGE_REACH_STEP = 0.4;
+const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7;
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;
@@ -383,7 +399,8 @@ registerWorkshopMachine({
       if ((service === 'oil' || hyd) && !(await oilBegin(v, hyd))) { ctx.say(hyd ? 'No hydraulic repair now' : 'No oil change now', "I can't get to the drain on this one, or my tools aren't here yet."); return false; }
       useWorkshopSupply('gloves', 1, 'Garage work');
       if (lift === 'floor') { await garageStep(ctx, low, 'Key out, parking brake on', 1200, null, 'It stays on the floor: a column lift takes a machine by its wheels, and this one has none.'); machineSkill(liftKey, 2); await nitrile(ctx); return true; }
-      await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : lift === 'lift4' ? ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.'] : ['Rolling the column lifts to the wheels', 3000, hallColumnsIn() ? null : k => hallColumnsRoll(k), 'Forks under every tyre, all four columns paired to the console.']));
+      if (lift === 'columns') { if (!(await hallColumnsPush(ctx, true))) return false; ctx.say('Column lifts at the wheels', 'Forks under every tyre, all four columns paired to the console.'); await ctx.wait(900); }
+      else await garageStep(ctx, low, ...(lift === 'lift2' ? ['Lift arms under the jacking points', 1800, null, 'Pads under the pinch welds, all four.'] : ['Chocks behind the wheels', 1800, null, 'On the runways, brake on, chocked front and back.']));
       if (service === 'battery') { machineSkill(liftKey, 2); await nitrile(ctx); return true; }   // (its hood is at his height on the floor)
       // (gone on with, the new filter on already: the rest is done on the floor)
       if ((service === 'oil' || hyd) && oilUnderDone(oilJob)) { machineSkill(liftKey, 2); await nitrile(ctx); return true; }
@@ -646,7 +663,8 @@ registerWorkshopMachine({
     // Down it comes (unless it already is)
     at(liftKey, side, async ctx => {
       if (service !== 'oil' && service !== 'engine' && service !== 'hydraulics') await liftTo(ctx, 0, 2200);
-      if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : lift === 'lift4' ? 'Taking the chocks away' : 'Rolling the columns back', lift === 'columns' ? 3000 : 900, lift === 'columns' ? k => hallColumnsRoll(1 - k) : null);
+      if (lift === 'columns') { if (!(await hallColumnsPush(ctx, false))) return false; }
+      else if (lift !== 'floor') await garageStep(ctx, low, lift === 'lift2' ? 'Swinging the arms out' : 'Taking the chocks away', 900);
       await nitrileOff(ctx);
       return true;
     });
@@ -758,7 +776,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') setTimeout
 // out of the skeleton and laid across the slats between the two, and the skeleton goes on the scrap pile on the floor by
 // the table's end (the last one shows there). Sizes in the table's own space, in units (1.6 a metre).
 const PLASMA_SHEET = { w: 0.64, t: 0.0054, d: 0.48 };
-const PLASMA_STACK_X = 0.75, PLASMA_CUT_X = -0.55, PLASMA_PART_X = 0.1, PLASMA_Z = 0.8, PLASMA_SCRAP = { x: -1.9, z: 1.05 };
+const PLASMA_STACK_X = 0.75, PLASMA_CUT_X = -0.55, PLASMA_PART_X = 0.1, PLASMA_Z = 0.8, PLASMA_WATCH_X = 0.55, PLASMA_RAIL = new THREE.Vector3(0.25, 1.385, 1.21), PLASMA_SCRAP = { x: -1.9, z: 1.05 };
 const PLASMA_HOME = { x: -1.04, z: 0 };   // (the torch's home, at the left end behind the sheet)
 // (the slats' tops, 0.86 m: a sheet lies on them)
 const PLASMA_ON_SLATS = 1.377;
@@ -798,9 +816,9 @@ async function plasmaCut(ctx, name) {
       if (u.plasmaPart && u.plasmaPart.parent) u.plasmaPart.parent.remove(u.plasmaPart);
       // the top sheet off the stack, into his hands
       await gloveFor(ctx, 'cut', null, 'Sheared plate has edges like knives: cut gloves on.');
-      await walk(PLASMA_STACK_X);
+      await walk(PLASMA_WATCH_X);   // (left of the stack's middle: before it the console's screen is at his ear)
       ctx.say('Taking a sheet of plate off the stack');
-      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_STACK_X)));
+      await wshTake(await placeStackReady(ctx, u.plateStacked, 'New plate onto the stack', () => walk(PLASMA_WATCH_X)));
       // laid on the slats at the cutting end
       await walk(PLASMA_CUT_X);
       const sheet = plasmaSheet();
@@ -830,9 +848,10 @@ async function plasmaCut(ctx, name) {
         K.seg.position.x = K.a.x + (K.b.x - K.a.x) * p / 2;
         K.seg.position.z = K.a.z + (K.b.z - K.a.z) * p / 2;
       });
-      // while it cuts: at the console end, his right hand by the screen and his left on the e-stop
-      await walk(1.2);
-      const watch = wshHands(() => ({ r: u.screen.getWorldPosition(new THREE.Vector3()), l: u.estop.getWorldPosition(new THREE.Vector3()) }), false);
+      // while it cuts: beside the console, the hand on that side on the e-stop, the other on the front rail, his eyes on the torch
+      // (before the screen it was 0.2 m from his face, his arms went to it crossed and a hand was in his chin, 19 cm in the Lightning Bot's, BUG-491)
+      await walk(PLASMA_WATCH_X);
+      const watch = wshHands(() => ({ l: u.estop.getWorldPosition(new THREE.Vector3()), r: m.localToWorld(PLASMA_RAIL.clone()) }));   // (held: the working clip lifted them off, under his chin)
       // (the torch travels from its home to the first point, and back again after: it never jumps)
       const travel = async (x, z) => { const p = plasmaToolAt(u); await ctx.animate(1200, k => { const e = k * k * (3 - 2 * k); plasmaToolTo(u, p.x + (x - p.x) * e, p.z + (z - p.z) * e); }); };
       // (his eyes on the torch before the arc is lit, while it cuts and till it is home again: he looked at the screen, BUG-333)

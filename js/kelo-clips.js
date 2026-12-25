@@ -154,10 +154,10 @@ const KELO_CLIP_DEFS = {
     [4.6, { bodyLift: -0.01 }, 's'],
     [6.8, { bodyLift: 0.03, bodyX: -0.04, headX: -0.05, lArmZ: -0.16, rArmZ: 0.16, rGrip: 0.6 }, 's'],
     [9.2, {}, 's']], base: 'first' },
-  sleepShift: { k: [   // rolls a little onto one side and back, one knee drawn up
+  sleepShift: { k: [   // rolls a little onto one side and back, one knee drawn up (his arm stays beside him: on his back his forearm stood straight up)
     [0, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3 })],
-    [1.6, { bodyZ: 0.25, headY: 0.6, rLegX: -0.5, rKneeX: 0.9, rArmX: -0.6, rElbowX: -1.2, rArmY: 0.4 }, 's'],
-    [5.0, { bodyZ: 0.26, headY: 0.62, rLegX: -0.52, rKneeX: 0.95, rArmX: -0.62, rElbowX: -1.25, rArmY: 0.4, bodyLift: 0.03 }, 's'],
+    [1.6, { bodyZ: 0.25, headY: 0.6, rLegX: -0.5, rKneeX: 0.9 }, 's'],
+    [5.0, { bodyZ: 0.26, headY: 0.62, rLegX: -0.52, rKneeX: 0.95, bodyLift: 0.03 }, 's'],
     [7.0, {}, 's'], [8.0, {}, 'l']], base: 'first' },
   wake: { k: [
     [0, kpm(KP.lie, { bodyZ: 0.06, headY: 0.35, lKneeX: 0.3, root: 1, tilt: 1 })],
@@ -395,7 +395,8 @@ const KELO_CLIP_DEFS = {
     [0.28, keloClipSquat(0.14, { bodyX: 0.25, lArmX: 0.45, rArmX: 0.45, lElbowX: -0.6, rElbowX: -0.6, lGrip: 1, rGrip: 1, headX: 0.12 }), 's'],
     [0.55, { lift: 0.6, yaw: Math.PI, lArmZ: -2.8, rArmZ: 2.8, lArmX: 0, rArmX: 0, lElbowX: -0.15, rElbowX: -0.15, lGrip: 0, rGrip: 0, lLegX: -0.35, rLegX: 0.1, lKneeX: 0.8, rKneeX: 0.35, lFootX: 0.4, rFootX: 0.4, headX: -0.25, bodyX: -0.08 }, 'O'],
     [0.84, { lift: 0.0, yaw: 2 * Math.PI, lArmZ: -2.6, rArmZ: 2.6, lArmX: 0, rArmX: 0, lElbowX: -0.2, rElbowX: -0.2, lGrip: 0.5, rGrip: 0.5, headX: -0.15 }, 'i'],
-    [0.85, { yaw: 0 }, 'h'],
+    // (round once is the way he faced: only the turn starts over. With nothing else named here his arms fell from over his head to his sides in this frame, 78 cm, and went up again)
+    [0.85, { lift: 0.0, yaw: 0, lArmZ: -2.6, rArmZ: 2.6, lArmX: 0, rArmX: 0, lElbowX: -0.2, rElbowX: -0.2, lGrip: 0.5, rGrip: 0.5, headX: -0.15 }, 'h'],
     [0.98, keloClipSquat(0.13, { bodyX: 0.18, lArmZ: -2.3, rArmZ: 2.3, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.3, rElbowX: -0.3, lGrip: 1, rGrip: 1, headX: 0.05 }), 'o'],
     [1.2, { lArmZ: -2.5, rArmZ: 2.9, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.9, rElbowX: -0.3, lGrip: 1, rGrip: 1, headX: -0.2, bodyZ: 0.05, lift: 0.04 }, 'b'],
     [1.45, { lArmZ: -2.9, rArmZ: 2.5, lArmX: -0.1, rArmX: -0.1, lElbowX: -0.3, rElbowX: -0.9, lGrip: 1, rGrip: 1, headX: -0.2, bodyZ: -0.05, lift: 0.0 }, 's'],
@@ -437,6 +438,17 @@ const KELO_CLIP_DEFS = {
     [0.35, kpm(KP.kneel, { bodyX: 0.55, headX: 0.2, lArmX: -0.4, lArmZ: 0.2, lElbowX: -1.2 }), 's'],   // hand on knee, push
     [0.8, keloClipSquat(0.2, { bodyX: 0.35, headX: 0.05 }), 's'],
     [1.1, { bodyX: -0.04 }, 'o'], [1.3, {}, 's']] },
+  // On one knee, his back upright and only his eyes down: at something low with a thing before his face (the e-scooter's cable under its handlebar)
+  kneelLowDown: { k: [
+    [0, {}],
+    [0.35, keloClipSquat(0.12, { bodyX: 0.16, headX: 0.3 }), 's'],
+    [0.95, kpm(KP.kneel, { bodyX: 0.1, headX: 0.42, rArmX: -0.5, rElbowX: -0.3, lArmX: -0.2, lArmZ: -0.12, lElbowX: -0.7 }), 'b']] },
+  kneelLowUp: { k: [
+    [0, kpm(KP.kneel, { bodyX: 0.1, headX: 0.42, rArmX: -0.5, rElbowX: -0.3, lArmX: -0.2, lArmZ: -0.12, lElbowX: -0.7 })],
+    [0.6, keloClipSquat(0.2, { bodyX: 0.16, headX: 0.1 }), 's'], [1.1, {}, 's']] },
+  kneelLow: { k: [
+    [0, kpm(KP.kneel, { bodyX: 0.1, headX: 0.42, rArmX: -0.5, rElbowX: -0.3, lArmX: -0.2, lArmZ: -0.12, lElbowX: -0.7 })],
+    [1.3, { headX: 0.38, headY: 0.05 }, 's'], [2.6, {}, 's']], base: 'first' },
   plantScoop: { k: [   // the trowel goes in, scoops, twists the soil out to the side and comes back
     [0, kpm(KP.kneel, { bodyX: 0.38, headX: 0.38, rArmX: -0.6, rElbowX: -0.3, lArmX: -0.3, lArmZ: -0.2, lElbowX: -0.6, rGrip: 1, tool: -0.6 })],
     [0.3, { rArmX: -0.75, rElbowX: -0.7, tool: -1.0, bodyX: 0.36 }, 's'],
@@ -706,6 +718,7 @@ const KELO_ACTS = {
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
   strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
+  kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },
@@ -1041,7 +1054,7 @@ function keloBedPose(s) {
       const away = Math.PI / 2, T = KELO_THIGH, S = KELO_SHIN, ankle = KELO_LEG_Y - T - S, footX = B.edge + 0.46, k1 = Math.max(0, Math.min(1, s)), kt = ease((s - 1.4) / 0.6), kl = ease(s - 2);
       let yaw = mix(away, 0, kt), pitch = -Math.PI / 2 * kl;
       // (beside it, on his feet: his hips back over the edge before they go all the way down)
-      const h = _bedH.set(mix(mix(footX, B.edge - 0.16, ease(k1 * 1.15)), B.x, kt), mix(mix(B.floor + KELO_LEG_Y, B.sit, ease(k1)), B.y, kl), B.hipZ);
+      const h = _bedH.set(mix(mix(footX, B.edge - 0.16, ease(k1 * 1.15)), B.x, kt), mix(mix(B.floor + KELO_LEG_Y, B.sit, ease(k1)), B.y, kl), B.hipZ + (typeof skinBedDown === 'function' ? skinBedDown() * kl : 0));
       const legs = [0, 1].map(i => {
         if (s <= 1) {   // both feet on the floor
           const dx = footX - h.x, dy = h.y - B.floor - ankle, D = Math.min(Math.hypot(dx, dy), (T + S) * 0.9999), K = Math.PI - Math.acos(Math.max(-1, Math.min(1, (T * T + S * S - D * D) / (2 * T * S))));

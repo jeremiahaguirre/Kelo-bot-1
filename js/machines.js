@@ -641,6 +641,9 @@ async function wsSetDownLow(ctx, fetched, stop = null) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos;
       if (!o || !trip || typeof garageBendTo !== 'function' || typeof keloHandoffSettled !== 'function') { wsSetDownSupplies(fetched, stop); return; }
       await keloHandoffSettled();
+      // (beside the vehicle on the lift: behind him, not between him and its side, where he steps up to it next and stood in the tote, BUG-521)
+      const car = typeof garageCarSide === 'function' && garageTripVehicle() ? garageCarSide(0.75) : null;
+      if (car && Math.hypot(car.x - trip.x, car.z - trip.z) < 2) await garageTurnTo({ x: 2 * trip.x - car.x, z: 2 * trip.z - car.z });
       const f = indoorTrip.rotY, up = await garageBendTo({ x: trip.x + Math.sin(f) * 0.55, y: trip.y, z: trip.z + Math.cos(f) * 0.55 }, o);
       try { wsSetDownSupplies(fetched, stop); await keloHandoffSettled(); } finally { if (up) await up(); }
     }

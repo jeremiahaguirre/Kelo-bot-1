@@ -331,8 +331,9 @@ function needsTick() {
       }
       const w = worldNow();
       // Once he knows, he takes care of himself; before that, he sometimes tries things by accident
-      if (state.hydration < 35 && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
-      if (state.fullness < 35 && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
+      const stopped = typeof megaStoppedFor === 'function' ? megaStoppedFor() : '';
+      if ((state.hydration < 35 || stopped === 'water') && now >= needsRetryAt.water && (knows('water') || Math.random() < 0.08)) { drinkFromLake(); return; }
+      if ((state.fullness < 35 || stopped === 'food') && now >= needsRetryAt.food && (knows('food') || Math.random() < 0.08)) { eatSomething(); return; }
       if ((state.health < 30 || (w.isNight && state.health < 65)) && now >= needsRetryAt.sleep && (knows('sleep') || Math.random() < 0.06)) { goToSleep(); return; }
     }
 

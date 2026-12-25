@@ -30,12 +30,13 @@ function softRestBegin(P) {
       });
       if (!parts.length) return null;
       const c = SOFT_REST.cell, nx = Math.ceil((box.max.x - box.min.x) / c) + 3, nz = Math.ceil((box.max.z - box.min.z) / c) + 3, N = nx * nz;
-      const L = { parts, x0: box.min.x - c, z0: box.min.z - c, nx, nz, top: new Float32Array(N).fill(-1e9), low: new Float32Array(N), want: new Float32Array(N), d: new Float32Array(N), key: 0, lookAt: 0, still: 0, y1: box.max.y, y0: box.min.y };
+      const pil = P.pillow && parts.find(q => q.o === P.pillow), L = { parts, pil: null, x0: box.min.x - c, z0: box.min.z - c, nx, nz, top: new Float32Array(N).fill(-1e9), low: new Float32Array(N), want: new Float32Array(N), d: new Float32Array(N), key: 0, lookAt: 0, still: 0, y1: box.max.y, y0: box.min.y };
       parts.forEach(q => { // the cloth's own top in every cell
         const I = q.geo.index, n = I ? I.count : q.geo.attributes.position.count, idx = I ? I.array : null;
-        softRestCells(L, q.at, idx, n, (k, y) => { if (y > L.top[k]) L.top[k] = y; });
+        if (q !== pil) softRestCells(L, q.at, idx, n, (k, y) => { if (y > L.top[k]) L.top[k] = y; });   // (the pillow: softPillowWant)
         q.o.geometry = q.geo;
       });
+      if (pil) L.pil = softPillowBegin(pil, N);
       return L;
     }
 
@@ -75,7 +76,7 @@ function softRestBody(P, L) {
 // How far down the cloth goes in every cell: at least to his underside, sloping back up from there
 function softRestWant(P, L) {
       const { nx, nz, top, low, want } = L, N = nx * nz, most = P.thick * SOFT_REST.sink, k = SOFT_REST.slope;
-      for (let i = 0; i < N; i++) { const d = top[i] - low[i] + SOFT_REST.skin; want[i] = top[i] < -1e8 || d <= 0 || d > P.thick * 1.7 ? 0 : Math.min(most, d); } // (deeper than that: it is beside him, a backrest, not under him)
+      for (let i = 0; i < N; i++) { const d = top[i] - low[i] + SOFT_REST.skin + (L.pil ? L.pil.under[i] : 0); want[i] = top[i] < -1e8 || d <= 0 || d > P.thick * 1.7 ? 0 : Math.min(most, d); } // (deeper than that: it is beside him, a backrest, not under him)
       const hard = L.hard || (L.hard = new Float32Array(N)); hard.set(want);
       for (let pass = 0; pass < 7; pass++) for (let j = 1; j < nz - 1; j++) for (let i0 = 1; i0 < nx - 1; i0++) {
         const i = pass & 1 ? (nz - 1 - j) * nx + nx - 1 - i0 : j * nx + i0;
@@ -86,6 +87,7 @@ function softRestWant(P, L) {
 function softRestDraw(P, L) {
       const c = SOFT_REST.cell, { nx, nz, x0, z0, d } = L;
       for (const q of L.parts) {
+        if (L.pil && q === L.pil.q) continue;
         const A = q.at, NN = q.nn, p = q.geo.attributes.position, n = q.geo.attributes.normal, soft = 1 / Math.max(0.02, Math.min(P.thick, q.hi - q.lo));
         for (let i = 0; i < p.count; i++) {
           const x = A[i * 3], y = A[i * 3 + 1], z = A[i * 3 + 2], fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / c)), fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / c)), i0 = fx | 0, j0 = fz | 0, u = fx - i0, v = fz - j0, k = j0 * nx + i0;
@@ -99,6 +101,62 @@ function softRestDraw(P, L) {
         }
         p.needsUpdate = n.needsUpdate = true;
       }
+    }
+
+// A pillow is pushed under him: as he lies down it goes under his neck and spreads there, from the back of his head to his
+// shoulder blades, and it is as high as what is over it: pressed flat under his head, full in the hollow of his neck and
+// under a raised back (js/skins.js skinBedTilt). Up again, it is the pillow it was, at the head of the bed.
+const SOFT_PILLOW = { behind: 0.6, ahead: 0.44, flat: 0.035, most: 0.36, slope: 1.5, over: 0.07 };
+function softPillowBegin(q, N) {
+      const A = q.at, b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let i = 0; i < A.length; i++) { const k = i % 3 * 2; b[k] = Math.min(b[k], A[i]); b[k + 1] = Math.max(b[k + 1], A[i]); }
+      const m = new Map(), same = new Int32Array(A.length / 3); for (let i = 0; i < same.length; i++) { const k = Math.round(A[i * 3] * 2e3) + ',' + Math.round(A[i * 3 + 1] * 2e3) + ',' + Math.round(A[i * 3 + 2] * 2e3); if (!m.has(k)) m.set(k, i); same[i] = m.get(k); }   // (points on the same spot are lit as one)
+      return { q, b, same, s: 0, to: 0, z0: b[4], z1: b[5], h: new Float32Array(N).fill(b[3] - b[2]), want: new Float32Array(N).fill(b[3] - b[2]), under: new Float32Array(N), flat: new Float32Array(N), still: 0 };
+    }
+// Where it goes, and that it keeps something of itself between him and the mattress
+function softPillowPlace(P, L, on) {
+      const Q = L.pil, S = SOFT_PILLOW, c = SOFT_REST.cell, b = Q.b, { nx, nz, x0, z0 } = L, mid = (b[0] + b[1]) / 2; Q.still = 0; Q.to = on && keloGroup.rotation.x < -0.9 ? 1 : 0; Q.under.fill(0);
+      if (!Q.to) return; const n = P.root.worldToLocal(keloHead.getWorldPosition(_srV)).z; Q.z0 = Math.max(b[4], n - S.behind); Q.z1 = n + S.ahead;
+      for (let j = 0; j < nz; j++) { const z = z0 + j * c; if (z > Q.z0 && z < Q.z1) for (let i = 0; i < nx; i++) if (Math.abs(x0 + i * c - mid) < (b[1] - b[0]) / 2) Q.under[j * nx + i] = S.flat; }
+    }
+// How thick it is in every cell (its top is kept under him; a thorn or a fin sinks into it, his back and head rest on it)
+function softPillowWant(L, on) {
+      const Q = L.pil, S = SOFT_PILLOW, { nx, nz, low, x0 } = L, c = SOFT_REST.cell, b = Q.b, full = b[3] - b[2], want = Q.want, flat = Q.flat; if (!on) { want.fill(full); return; }
+      const at = (A, i, j) => i < 0 || j < 0 || i >= nx || j >= nz ? 1e9 : A[j * nx + i];
+      // his underside without what is thinner than a hand: the highest of each cell's neighbours, and of those the lowest
+      const near = (A, out, hi) => { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let v = hi ? -1e9 : 1e9; for (let q = j - 1; q <= j + 1; q++) for (let p = i - 1; p <= i + 1; p++) { const y = at(A, p, q); if (y < 1e8 && y > -1e8) v = hi ? Math.max(v, y) : Math.min(v, y); } out[j * nx + i] = v < -1e8 ? 1e9 : v; } };
+      near(low, flat, true); near(flat, want, false); for (let k = 0; k < want.length; k++) if (low[k] > 1e8) want[k] = 1e9;
+      const rows = Q.rows || (Q.rows = new Float32Array(nz)), ys = b[2], mid = (b[0] + b[1]) / 2;
+      for (let j = 0; j < nz; j++) { let y = 1e9; for (let i = 0; i < nx; i++) if (Math.abs(x0 + i * c - mid) < 0.2) y = Math.min(y, want[j * nx + i]); rows[j] = y; }
+      for (let j = 0; j < nz; j++) {   // (as high beside him as the highest of what is over it near there)
+        let y = -1e9; for (let q = Math.max(0, j - 2); q <= Math.min(nz - 1, j + 2); q++) if (rows[q] < 1e8) y = Math.max(y, rows[q]);
+        const h = y < -1e8 ? full : Math.max(S.flat * 2, Math.min(S.most, y - ys + S.over)); for (let i = 0; i < nx; i++) { const k = j * nx + i; want[k] = Math.max(S.flat, Math.min(h, want[k] - ys - SOFT_REST.skin) + L.want[k]); }   // (and what the mattress gives under it)
+      }
+      const step = S.slope * c;   // (cloth: no steeper than this)
+      for (let pass = 0; pass < 2; pass++) { for (let k = nx + 1; k < want.length; k++) want[k] = Math.min(want[k], want[k - 1] + step, want[k - nx] + step); for (let k = want.length - nx - 2; k >= 0; k--) want[k] = Math.min(want[k], want[k + 1] + step, want[k + nx] + step); }
+    }
+function softPillowNormals(geo, same) {
+      const P = geo.attributes.position.array, n = geo.attributes.normal, N = n.array, I = geo.index && geo.index.array, m = I ? I.length : same.length; N.fill(0);
+      for (let t = 0; t + 2 < m; t += 3) {
+        const i = I ? I[t] : t, j = I ? I[t + 1] : t + 1, k = I ? I[t + 2] : t + 2, a = i * 3, b = j * 3, d = k * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[d] - P[a], vy = P[d + 1] - P[a + 1], vz = P[d + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+        for (const w of [same[i] * 3, same[j] * 3, same[k] * 3]) { N[w] += x; N[w + 1] += y; N[w + 2] += z; }
+      }
+      for (let i = 0; i < same.length; i++) { const w = same[i] * 3, l = same[i] === i ? Math.hypot(N[w], N[w + 1], N[w + 2]) || 1 : 1; N[i * 3] = N[w] / l; N[i * 3 + 1] = N[w + 1] / l; N[i * 3 + 2] = N[w + 2] / l; }
+      n.needsUpdate = true;
+    }
+function softPillowFrame(P, L, dt) {
+      const Q = L.pil; if (!Q || Q.still) return 0; const b = Q.b, c = SOFT_REST.cell, { nx, nz, x0, z0 } = L, full = b[3] - b[2]; let move = 0;
+      const ds = Q.to - Q.s, step = Math.sign(ds) * Math.min(Math.abs(ds), dt / 1.4); Q.s += step; move = Math.abs(ds);
+      const kd = Math.min(1, dt * 16), ku = Math.min(1, dt * 5); for (let i = 0; i < Q.h.length; i++) { const e = Q.want[i] - Q.h[i]; if (e) { Q.h[i] += Math.abs(e) < 4e-4 ? e : e < 0 ? Math.max(e * kd, -dt * 1.4) : Math.min(e * ku, dt * 0.6);   // (pressed down as fast as he comes, filled out slowly)
+        move = Math.max(move, Math.abs(e)); } }
+      const s = Q.s * Q.s * (3 - 2 * Q.s), back = (Q.b0 = Q.b0 === undefined ? b[4] : Q.b0 + (b[4] + (Q.z0 - b[4]) * s - Q.b0) * Math.min(1, dt * 8)), front = (Q.b1 = Q.b1 === undefined ? b[5] : Q.b1 + (b[5] + (Q.z1 - b[5]) * s - Q.b1) * Math.min(1, dt * 8)); move = Math.max(move, Math.abs(b[4] + (Q.z0 - b[4]) * s - back), Math.abs(b[5] + (Q.z1 - b[5]) * s - front));
+      const A = Q.q.at, geo = Q.q.geo, p = geo.attributes.position, k0 = (front - back) / (b[5] - b[4]), D = L.d;
+      const cell = (F, x, z) => { const fx = Math.max(0, Math.min(nx - 1.001, (x - x0) / c)), fz = Math.max(0, Math.min(nz - 1.001, (z - z0) / c)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = j * nx + i; return (F[k] * (1 - u) + F[k + 1] * u) * (1 - v) + (F[k + nx] * (1 - u) + F[k + nx + 1] * u) * v; };
+      for (let i = 0; i < p.count; i++) {
+        const x = A[i * 3], z = back + (A[i * 3 + 2] - b[4]) * k0, v = (A[i * 3 + 1] - b[2]) / full;
+        _srV.set(x, b[2] - cell(D, x, z) + v * cell(Q.h, x, z), z).applyMatrix4(Q.q.inv); p.setXYZ(i, _srV.x, _srV.y, _srV.z);
+      }
+      p.needsUpdate = true; softPillowNormals(geo, Q.same); if (move < 5e-4 && L.still) Q.still = 1;
+      return Math.max(Q.s, Math.abs(front - b[5]));
     }
 
 function softRestEnd(P) {
@@ -133,15 +191,15 @@ function softRestFrame(dt) {
         const L = P.live, t0 = now;
         if (on ? now >= L.lookAt : L.key !== 'off') {
           L.lookAt = now + (keloClip.cur && keloClip.cur.phase === 'loop' && typeof L.key === 'number' ? SOFT_REST.calmMs : SOFT_REST.everyMs);
-          if (on) { const s = softRestBody(P, L); if (Math.abs(s - L.key) > 0.03 || typeof L.key !== 'number') { softRestWant(P, L); L.key = s; L.still = 0; } }
-          else { L.want.fill(0); L.key = 'off'; L.still = 0; }
+          if (on) { const s = softRestBody(P, L); if (Math.abs(s - L.key) > 0.03 || typeof L.key !== 'number') { if (L.pil) softPillowPlace(P, L, true); softRestWant(P, L); if (L.pil) softPillowWant(L, true); L.key = s; L.still = 0; } }
+          else { if (L.pil) { softPillowPlace(P, L, false); softPillowWant(L, false); } L.want.fill(0); L.key = 'off'; L.still = 0; }
         }
-        if (L.still) continue;
+        if (L.still && (!L.pil || L.pil.still)) continue;
         // down at once under his weight, back up slowly
         let move = 0, high = 0; const up = SOFT_REST.rise * dt, down = Math.min(1, dt * 14);
         for (let i = 0; i < L.d.length; i++) { const e = L.want[i] - L.d[i]; if (e) { const s = e > 0 ? (e < 5e-4 ? e : e * down) : Math.max(e, -up - L.d[i] * dt * 2); L.d[i] += s; move = Math.max(move, Math.abs(e - s)); } high = Math.max(high, L.d[i]); }
-        softRestDraw(P, L); if (move < 5e-4) L.still = 1;
+        if (!L.still) softRestDraw(P, L); if (move < 5e-4) L.still = 1; const out = softPillowFrame(P, L, dt);
         softRestMs = performance.now() - t0;
-        if (!on && high < 1e-3) softRestEnd(P);
+        if (!on && high < 1e-3 && !(out > 1e-3) && (!L.pil || L.pil.still)) softRestEnd(P);
       }
     }

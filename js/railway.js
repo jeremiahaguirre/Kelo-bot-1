@@ -16,6 +16,7 @@ function laExpansionOn() {
 // The track's level along the corridor: the valley floor smoothed out (a railway climbs gently), level
 // for the last stretch into the tunnel
 const RAIL_STOP_FILE = 'buffer-stop.glb';
+const RAIL_STAIR_RAIL_FILE = 'station-stair-rail.glb';
 const RAIL_GAUGE = 1.435 * SITE.unitsPerMetre;
 const RAIL_TOP = 0.325;                         // the rail top above the profile's y (rails 0.17 tall, centred 0.24 up)
 const RAIL_PLATFORM_H = 1.1 * SITE.unitsPerMetre; // platform top above the rail top: 1.1 m, level boarding
@@ -119,12 +120,6 @@ function railHomeStairs(platformX, platformY, z0) {
       for (let k = n - 1; k >= 1; k--) points.push({ x: platformX, z: z0 + (k - 0.5) * RAIL_STAIR_TREAD, y: platformY - k * rise });
       return { n, rise, tread: RAIL_STAIR_TREAD, g, run, points };
     }
-// The posts of a handrail down those stairs, top first: { z, foot (the ground it stands on), top (the rail's height there) }
-function railStairPosts(info, z0, PU) {
-      const S = info.stairs, railY = z => info.platformY - S.rise * (z - z0) / S.tread + 0.9 * PU, out = [{ z: z0 - 0.1, foot: info.platformY, top: railY(z0 - 0.1) }];
-      for (let k = S.n - 1; k >= 1; k -= 2) { const z = z0 + (k - 0.5) * S.tread; out.splice(1, 0, { z, foot: info.platformY - k * S.rise, top: railY(z) }); }
-      return out;
-    }
 // Where a line south from (x, z) meets East Road, `inside` units in from its north edge (his walk from the stairs
 // ends 1 unit in; the footway stops at the edge)
 function railHomeRoadEdge(x, z, inside = 1.0) {
@@ -217,8 +212,8 @@ function railBuild3D() {
       const face = new THREE.Group(); face.position.set(P.x, last.y, P.z); face.rotation.y = pry;
       const fadd = (geo, mat, x, y, z, label) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; o.userData.plantLabel = label; face.add(o); return o; };
       fadd(new THREE.BoxGeometry(18, 13, 2.4), M.concrete, 0, 6, 0, 'Tunnel portal');
-      const bore = fadd(new THREE.CylinderGeometry(4.2, 4.2, 2.6, 24, 1, false, 0, Math.PI), M.dark, 0, 5.2, 0, 'Tunnel to LA');
-      bore.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+      const bore = fadd(new THREE.CylinderGeometry(4.2, 4.2, 2.6, 24, 1, false, Math.PI / 2, Math.PI), M.dark, 0, 5.2, 0, 'Tunnel to LA');
+      bore.rotation.x = Math.PI / 2;   // (the round half up: it lay on its side, a quarter circle over the box)
       fadd(new THREE.BoxGeometry(8.4, 5.2, 2.6), M.dark, 0, 2.6, 0, 'Tunnel to LA');
       [-1, 1].forEach(sd => { const w = fadd(new THREE.BoxGeometry(1.6, 9, 14), M.concrete, sd * 9.5, 4.5, -6, 'Wing wall'); w.rotation.y = sd * 0.35; });
       railGroup.add(face);
@@ -272,14 +267,8 @@ function railBuild3D() {
           const top = I.platformY - k * ST.rise, bottom = ST.g - 0.4;
           add(new THREE.BoxGeometry(4 * PU, top - bottom, ST.tread), M.concrete, I.platformX, (top + bottom) / 2, z0 + (k - 0.5) * ST.tread, 0, 'Valley Station: stairs from East Road');
         }
-        // handrails both sides, 0.9 m over the step nosings, along the pitch, on posts that stand on the platform and on every
-        // other step, the bottom one always (they were two bare rods in the air, BUG-353)
-        for (const ox of [-1.85 * PU, 1.85 * PU]) {
-          const R0 = railStairPosts(I, z0, PU), a = R0[0], b = R0[R0.length - 1], x = I.platformX + ox, over = 0.12;
-          R0.forEach(p => add(new THREE.BoxGeometry(0.08, p.top - p.foot + 0.02, 0.08), M.canopy, x, (p.top + p.foot - 0.02) / 2, p.z, 0, 'Stair handrail post'));
-          const pitch = Math.atan2(a.top - b.top, b.z - a.z), len = Math.hypot(a.top - b.top, b.z - a.z) + 2 * over;
-          [0, 0.45 * PU].forEach(d => { add(new THREE.BoxGeometry(d ? 0.05 : 0.09, d ? 0.05 : 0.09, len), M.canopy, x, (a.top + b.top) / 2 - d, (a.z + b.z) / 2, 0, 'Stair handrail').rotation.x = pitch; });
-        }
+        // handrails both sides on their posts (Blender: tools/blender/buildings/station_stair_rail.py)
+        if (typeof buildingPropModel === 'function') buildingPropModel(RAIL_STAIR_RAIL_FILE, railGroup, [-1.85 * PU, 1.85 * PU].map(ox => ({ x: I.platformX + ox, y: I.platformY, z: z0 })));
         // the paving from the stairs' foot to East Road (the stairs come down north of the road, clear of it)
         const F = I.footway, fy = gy(I.platformX, (F.z0 + F.z1) / 2);
         add(new THREE.BoxGeometry(F.w, 0.3, F.z1 - F.z0), M.concrete, I.platformX, fy - 0.1, (F.z0 + F.z1) / 2, 0, 'Valley Station: footway to East Road');
@@ -338,7 +327,7 @@ function railSync(overFrames = false) {
       if (on === railShown || railComing) return;
       if (on && overFrames === true) {
         // (its height, the cutting's ground, the track: a frame each)
-        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }];
+        const steps = [railBuildProfile, () => railRefreshGround(true), railBuild3D, () => { if (typeof railBridgeSync === 'function') railBridgeSync(true, true); }, () => { if (typeof dirtTipSync === 'function') dirtTipSync(true); }];
         railComing = true;
         let part = null;
         const next = () => { try { if (part) { for (const t0 = performance.now(); part && performance.now() - t0 < 4;) if (part.next().done) part = null; } else { const more = steps.shift()(); if (more && typeof more.next === 'function') part = more; } } catch (e) { part = null; console.warn('railway', e); } if (part || steps.length) setTimeout(next, part ? 16 : 30); else railComing = false; };
@@ -348,6 +337,7 @@ function railSync(overFrames = false) {
       if (on) { railBuildProfile(); railRefreshGround(); railBuild3D(); }
       else { railRemove3D(); railRefreshGround(); }
       if (typeof railBridgeSync === 'function') railBridgeSync(on, overFrames === true);
+      if (typeof dirtTipSync === 'function') dirtTipSync(on);   // (js/disposal.js: the field beside the station has a place to tip dirt)
     }
 window.addEventListener('DOMContentLoaded', () => setTimeout(() => {
       try { railSync(); } catch (e) { console.warn('railway', e); }

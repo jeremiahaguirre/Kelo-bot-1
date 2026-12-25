@@ -216,7 +216,7 @@ const MODELS = {
     // on its back hinge
     pivots: {
       wheel_FL: [3.0, 0.52, -1.0], wheel_FR: [3.0, 0.52, 1.0], wheel_R1L: [-1.6, 0.52, -0.78], wheel_R1R: [-1.6, 0.52, 0.78],
-      wheel_R2L: [-2.95, 0.52, -0.78], wheel_R2R: [-2.95, 0.52, 0.78], bed: [-4.8, 1.15, 0], seat: [2.2, 1.75 - 0.3 / U, -0.5]
+      wheel_R2L: [-2.95, 0.52, -0.78], wheel_R2R: [-2.95, 0.52, 0.78], bed: [-4.8, 1.15, 0], seat: [2.2, 1.75 - 0.3 / U, -0.5], door: [2.9, 0, -1.12]
     },
     // Freightliner M2 106 day cab (106 in BBC) on a tandem with a 20 ft box: 9.0 m long, 2.44 m over the box (2.96 m over
     // the mirrors), the stack the highest point
@@ -307,8 +307,8 @@ const MODELS = {
   },
   'bike.glb': {
     builder: 'bicycleModel',
-    pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.35 / U, 1.2 / U, 0] },
-    // a Trek FX 2 Disc M: 700x35c wheels 0.692 m across, 1.06 m wheelbase, saddle 0.94 m up, bars 0.62 m wide
+    pivots: { wheel_F: [0.85 / U, 0.346, 0], wheel_R: [-0.85 / U, 0.346, 0], seat: [-0.168, 0.745 - 0.3 / U, 0] },
+    // a Trek FX 2 Disc: 700x35c wheels 0.692 m across, 1.06 m wheelbase, bars 0.62 m wide; its saddle down to him, 0.745 m up
     size: { len: [1.7, 1.85], height: [0.9, 1.0], width: [0.55, 0.7] },
     wheelbase: 1.0625, frontWheel: 'wheel_F', rearWheel: 'wheel_R'
   },
@@ -718,15 +718,17 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const PR = at('mark_pedal_R'), PL = at('mark_pedal_L');
     assert.ok(Math.abs(Math.hypot(PR[0] - BB[0], PR[1] - 0.011 - BB[1]) - 0.17) < 0.003, '170 mm cranks');
     assert.ok(Math.abs(PR[2] + PL[2]) < 0.01 && PR[2] > 0.1, 'a pedal each side');
-    // the rider: the saddle's top (0.1 m under the H-point) 0.883 x the inseam from the bottom bracket (LeMond's rule),
-    // for the 0.75-0.85 m inseams a size M fits; the grips and brake levers within the arms' reach (0.75 m from the
-    // shoulder: a 0.55 m torso leaning 45 degrees forward, shoulders 0.19 m either side)
-    const H = at('mark_hpoint'), saddle = Math.hypot(H[0] - BB[0], H[1] - 0.1 - BB[1]);
-    assert.ok(saddle > 0.883 * 0.75 - 0.005 && saddle < 0.883 * 0.85, `saddle ${saddle.toFixed(3)} m from the bottom bracket`);
-    ['mark_grip_L', 'mark_grip_R', 'mark_brake_L', 'mark_brake_R'].forEach(n => {
-      const G = at(n);
-      const r = Math.hypot(G[0] - H[0] - 0.39, G[1] - H[1] - 0.39, G[2] - H[2] - Math.sign(G[2]) * 0.19);
-      assert.ok(r < 0.75 && r > 0.4, `${n} ${r.toFixed(2)} m from the shoulder`);
+    // the rider is Kelo: from his hip joints (the H-point, a thigh's half thickness over the saddle) his legs, 0.556 m to the ankle,
+    // reach the pedal that is down, the ball of his foot on it (at a size M's saddle his feet hung 24 cm over it); the grips
+    // within his arms' reach (0.46 m to the palm; his shoulders 0.3875 m over his hips, leaning 0.4 rad over the bars, 0.206 m either side)
+    const H = at('mark_hpoint'), ankle = [PR[0] - 0.03, PR[1] + 0.113];
+    assert.ok(Math.abs(H[1] - 0.0625 - 0.745) < 0.003, `saddle ${(H[1] - 0.0625).toFixed(3)} m up`);
+    const leg = Math.hypot(H[0] - ankle[0], H[1] - ankle[1], PR[2] - 0.075);
+    assert.ok(leg < 0.565, `${leg.toFixed(3)} m from his hip joint to his ankle on the low pedal`);
+    ['mark_grip_L', 'mark_grip_R'].forEach(n => {
+      const G = at(n), lean = 0.4;
+      const r = Math.hypot(G[0] - H[0] - 0.3875 * Math.sin(lean), G[1] - H[1] - 0.3875 * Math.cos(lean), G[2] - H[2] - Math.sign(G[2]) * 0.206);
+      assert.ok(r < 0.465 && r > 0.3, `${n} ${r.toFixed(3)} m from the shoulder`);
     });
     assert.ok(at('mark_grip_L')[2] < 0 && at('mark_grip_R')[2] > 0, 'left grip on the left');
     // the drawn bike (js/gearmodels.js BIKE_GEO) has the same frame

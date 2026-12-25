@@ -111,6 +111,16 @@ function vsBoxes(id, m) {
       }
       return S;
     }
+// The same with the farm tool on its hitch (js/farm.js farmToolOn), which is no vehicle of its own: { out, size } (size: its outline with the tool, or
+// null without one). Only the tractor was looked at: the drill went up to 3 m through the fuel tank, the disc through the farmhouse (2026-12-24)
+function vsWithTool(id, m) {
+      const S = vsBoxes(id, m), t = typeof farmToolOn === 'function' ? farmToolOn(id) : null;
+      if (!t) return { out: S.out, size: null };
+      const W = S.withTool; if (W && W.of === S.out && W.boxes === t.boxes && Math.abs(W.x - t.x) + Math.abs(W.z - t.z) < 0.02) return W;
+      const out = S.out.concat(t.boxes.map(b => ({ ...b, x: b.x + t.x, z: b.z + t.z, part: m }))); let x0 = Infinity, x1 = -Infinity, half = 0;
+      for (const b of out) { const ex = Math.abs(b.ux) * b.hl + Math.abs(b.uz) * b.hw, ez = Math.abs(b.uz) * b.hl + Math.abs(b.ux) * b.hw; x0 = Math.min(x0, b.x - ex); x1 = Math.max(x1, b.x + ex); half = Math.max(half, Math.abs(b.z) + ez); }
+      return (S.withTool = { of: S.out, boxes: t.boxes, x: t.x, z: t.z, out, size: { len: x1 - x0, half, cx: (x0 + x1) / 2 } });
+    }
 // Its widest and its ends as drawn, in its own frame: { x0, x1, half } (the planners' size: js/driving.js drvSize)
 function vsExtent(id, m) {
       let x0 = Infinity, x1 = -Infinity, half = 0;
@@ -124,7 +134,7 @@ function vsExtent(id, m) {
 // --- Boxes in the world, and how deep one is in another --------------------------------------------------
 function vsPlace(boxes, x, y, z, a) {   // (a: rotation.y; its nose is local +x, on (cos a, -sin a))
       const c = Math.cos(a), s = Math.sin(a);
-      return boxes.map(b => ({ x: x + c * b.x + s * b.z, z: z - s * b.x + c * b.z, ux: c * b.ux + s * b.uz, uz: -s * b.ux + c * b.uz, hl: b.hl, hw: b.hw, y0: y + b.y0, y1: y + b.y1, part: b.part }));
+      return boxes.map(b => ({ x: x + c * b.x + s * b.z, z: z - s * b.x + c * b.z, ux: c * b.ux + s * b.uz, uz: -s * b.ux + c * b.uz, hl: b.hl, hw: b.hw, y0: y + b.y0, y1: y + b.y1, own: y, part: b.part }));   // (own: what it stands on, vsInDrawn)
     }
 // Two turned boxes on the ground: how far one is in the other, the shortest way out (0 or less: apart)
 function vsInto(a, b, pad) {
@@ -318,24 +328,70 @@ function vsPeopleNear(x, z, r, out) {
     }
 // For js/solid.js: all that has wheels, wings or a hull, as it stands at this step
 function vsMovingSolids(x, z, r) { const out = []; vsVehiclesNear(x, z, r, new Set(), out); return out; }
+// The faces of the rail bridge's abutments and its piers, for who is on the ground under it (js/railbridge.js railBridgeUnderObstacles). They are not
+// among the squares: the ground there is the road on top, and what stands below that is no thing in the way. The dump truck's side went 27 cm into
+// one on its way down Pass Road. The list, each with the height it reaches to
+const vsFaceList = { of: null, n: -1, list: [], cells: null };
+function vsFaces() {
+      const F = vsFaceList, W = typeof worldObstacles !== 'undefined' ? worldObstacles : null;
+      if (F.of === W && F.n === (W ? W.length : 0)) return F.list;
+      const list = (W || []).filter(o => o.under && o.hw !== undefined);
+      if (list.length !== F.list.length || list.some((o, i) => o !== F.list[i].o)) {
+        F.cells = null;
+        F.list = list.map(o => ({ o, x: o.x, z: o.z, ux: 1, uz: 0, hl: o.hw, hw: o.hd, r: Math.hypot(o.hw, o.hd), top: ((typeof railBridgeRawSurfaceAt === 'function' && railBridgeRawSurfaceAt(o.x, o.z)) || 8) - 2 }));
+      }
+      F.of = W; F.n = W ? W.length : 0;
+      return F.list;
+    }
+// (the cells of the route grid at them: there the list of things counts even where something is drawn near, js/driving.js drvListed)
+function vsFaceCells() {
+      const L = vsFaces(); if (!L.length) return null;
+      if (vsFaceList.cells) return vsFaceList.cells;
+      const R = KELO_RADIUS + PATH_MARGIN, g = new Uint8Array(PATH_COLS * PATH_ROWS);
+      for (const f of L) for (let z = f.z - f.hw - 2; z <= f.z + f.hw + 2; z += PATH_CELL) for (let x = f.x - f.hl - 2; x <= f.x + f.hl + 2; x += PATH_CELL) {
+        const i = drvCell(x, z); if (i < 0) continue;
+        const X = PATH_MIN_X + (i % PATH_COLS + 0.5) * PATH_CELL, Z = PATH_MIN_Z + (Math.floor(i / PATH_COLS) + 0.5) * PATH_CELL;
+        if (Math.hypot(Math.max(0, Math.abs(X - f.x) - f.hl), Math.max(0, Math.abs(Z - f.z) - f.hw)) < R) g[i] = 1;
+      }
+      return (vsFaceList.cells = g);
+    }
+// The bands a body from y0 to y1 over the ground has something in
+function vsBands(y0, y1) { let bits = 0; for (let q = 0; q < VS_Q; q++) if (y1 > VS_HIGH[q] + 0.02 && y0 < VS_HIGH[q + 1] - 0.02) bits |= 1 << q; return bits; }
+// Is anything drawn in this square (its number from the map's middle) between two heights in the world? By the shapes themselves
+function vsReallyThere(u, v, y0, y1) {
+      const x = u * VS_CELL, z = v * VS_CELL, e = VS_CELL * 0.1; let hit = false;
+      for (const r of vsRecsOver(x - e, z - e, x + VS_CELL + e, z + VS_CELL + e, y0 - VS_HIGH[0])) {
+        if (r.b[1] > y1 || r.b[4] < y0 || !vsStill(r) || vsDoorway(r)) continue;
+        solidTriangles(r, x - e, y0, z - e, x + VS_CELL + e, y1, z + VS_CELL + e, t => { if (!hit) { const N = solidNearest(t, x + VS_CELL / 2, z + VS_CELL / 2, y0, y1); hit = Boolean(N && N.d < VS_CELL * 0.6); } });
+        if (hit) return true;
+      }
+      return false;
+    }
 // How deep a body is in what is drawn there: { max, sum, at }. (A square's middle in a box counts, with half a square round it)
 const VS_EDGE = 0.1;
 function vsInDrawn(body, pad = 0) {
       const o = { max: 0, sum: 0, at: null };
       if (!vsReady()) return o;
       const E = VS_EDGE + pad;
+      for (const f of vsFaces()) for (const b of body) {
+        if (b.y0 > f.top || Math.abs(b.x - f.x) + Math.abs(b.z - f.z) > f.hl + f.hw + b.hl + b.hw + 2) continue;
+        const d = vsInto(b, f, E); if (d > 0) { o.sum += d; if (d > o.max) { o.max = d; o.at = [f.x, b.z]; } }
+      }
       let gx = Infinity, gz = Infinity, g = 0, ti = NaN, tj = NaN, T = null;
       for (const b of body) {
         const hl = b.hl + E, hw = b.hw + E, ax = Math.abs(b.ux), az = Math.abs(b.uz), ex = ax * hl + az * hw, ez = az * hl + ax * hw;
         if (Math.abs(b.x - gx) + Math.abs(b.z - gz) > 2) { gx = b.x; gz = b.z; g = getIslandGroundHeight(gx, gz); }
-        let bits = 0; for (let q = 0; q < VS_Q; q++) if (b.y1 - g > VS_HIGH[q] + 0.02 && b.y0 - g < VS_HIGH[q + 1] - 0.02) bits |= 1 << q;
-        if (!bits) continue;
+        const bits = vsBands(b.y0 - g, b.y1 - g); if (!bits) continue;
+        // (the bands the planners count this box in, over what it stands on. It stands some centimetres higher or lower than the ground right
+        // under the box, and that alone put the mixer's mirrors, 1.67 u up, in the band of a 1 m railing: held there for good on a way planned
+        // over it, BUG-527. In a band the plan does not have, what is drawn there is asked for its true height)
+        const sure = b.own === undefined ? bits : bits & vsBands(b.y0 - b.own, b.y1 - b.own);
         for (let u = Math.floor((b.x - ex) / VS_CELL), u1 = Math.floor((b.x + ex) / VS_CELL); u <= u1; u++) for (let v = Math.floor((b.z - ez) / VS_CELL), v1 = Math.floor((b.z + ez) / VS_CELL); v <= v1; v++) {
           const i = Math.floor(u / VS_N), j = Math.floor(v / VS_N);
           if (i !== ti || j !== tj) { ti = i; tj = j; T = vsTile(i, j); }
-          if (!T || !(T[(v - j * VS_N) * VS_N + u - i * VS_N] & bits)) continue;
+          const there = T ? T[(v - j * VS_N) * VS_N + u - i * VS_N] & bits : 0; if (!there) continue;
           const dx = (u + 0.5) * VS_CELL - b.x, dz = (v + 0.5) * VS_CELL - b.z, d = Math.min(hl - Math.abs(dx * b.ux + dz * b.uz), hw - Math.abs(-dx * b.uz + dz * b.ux));
-          if (d > 0) { o.sum += d; if (d > o.max) { o.max = d; o.at = [dx + b.x, dz + b.z]; } }
+          if (d > 0 && ((there & sure) || vsReallyThere(u, v, b.y0, b.y1))) { o.sum += d; if (d > o.max) { o.max = d; o.at = [dx + b.x, dz + b.z]; } }
         }
       }
       return o;
@@ -364,7 +420,7 @@ function vsPieces(v, from) {
       for (const q of list) {
         const m = vsMeshOf(q.id); if (!m) continue;
         const lead = !q.to, a = lead ? from.h - Math.PI / 2 : m.rotation.y, x = lead ? from.x : m.position.x, z = lead ? from.z : m.position.z;
-        const all = vsPlace(vsBoxes(q.id, m).out, x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
+        const all = vsPlace(vsWithTool(q.id, m).out, x, m.position.y, z, a), u = m.userData || {}, P = { id: q.id, to: at[q.to] || null, boxes: all, hitch: null, pivot: null, seen: lead ? { x: m.position.x, z: m.position.z, h: m.rotation.y + Math.PI / 2 } : null };
         // (a low-loader's trailer hangs on its kingpin, and its load stands on that)
         if (u.trailer && u.llAxle && typeof LL_KINGPIN !== 'undefined') {
           const under = o => { while (o && o !== m) { if (o === u.trailer) return true; o = o.parent; } return false; }, k = LL_KINGPIN * HV_U;
@@ -476,8 +532,13 @@ if (typeof keloLocomote === 'function') {
       const v = vsRidden();
       if (!v) { vsHeld.by = null; return vsBase(dist, dt, t); }
       const p = state.botPos, m = keloMotion, x0 = p.x, z0 = p.z, h0 = state.botRotY || 0, M = typeof manState !== 'undefined' ? manState : null;
-      const keep = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
-      const out = vsBase(dist, dt, t), q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
+      const kept = M && M.traj ? { traj: M.traj, i: M.i, s: M.s, v: M.v, pause: M.pause, gone: M.traj.roll ? M.traj.roll.gone : 0, turned: M.traj.turned, h: M.traj[0] && M.traj[0].h } : null;
+      const out = vsBase(dist, dt, t);
+      // (his way was only being looked for, and in this step it was found: this is plain driving. Taken for a step along the stand-in for the
+      // way, a step back from what held him was refused as soon as its turn swung out, the stand-in was put back and the way looked for again,
+      // for good, till he gave up)
+      const keep = kept && kept.traj.pending && M.traj !== kept.traj ? null : kept;
+      const q = state.botPos, from = { x: x0, z: z0, h: h0 }, to = { x: q.x, z: q.z, h: state.botRotY || 0 };
       if (Math.abs(to.x - from.x) < 1e-7 && Math.abs(to.z - from.z) < 1e-7 && Math.abs(to.h - from.h) < 1e-7) return out;
       const pieces = vsPieces(v, from), around = vsAroundDrive(v, pieces, x0, z0), O = { pieces, around, slack: keep ? VS_PLANNED : 0 };
       // (alone, on the ground, and nothing drawn anywhere near by the grid of distances: the squares need no closer look at this step)
@@ -693,11 +754,11 @@ function vsNearGrid(high = 3, upTo = Infinity) {   // (upTo: so many tiles and n
 const VS_PLAN_JOIN = 0.3;
 function vsPlanBoxes(v) {
       const m = v && vsMeshOf(v.id); if (!m) return null;
-      const S = vsBoxes(v.id, m); if (S.plan && S.planOf === S.out) return S.plan;
+      const S = vsBoxes(v.id, m), W = vsWithTool(v.id, m); if (S.plan && S.planOf === W.out) return S.plan;
       const out = [];
       let high = 0;
-      for (const b of S.out) {
-        let bits = 0; for (let q = 0; q < VS_Q; q++) if (b.y1 > VS_HIGH[q] + 0.02 && b.y0 < VS_HIGH[q + 1] - 0.02) bits |= 1 << q;
+      for (const b of W.out) {
+        const bits = vsBands(b.y0, b.y1);
         high = Math.max(high, b.y1);
         if (!bits) continue;
         const L = out[out.length - 1];
@@ -707,13 +768,14 @@ function vsPlanBoxes(v) {
         }
         out.push({ x: b.x, z: b.z, ux: b.ux, uz: b.uz, hl: b.hl, hw: b.hw, bits });
       }
-      S.plan = out; S.planOf = S.out; out.high = high;
+      S.plan = out; S.planOf = W.out; out.high = high; out.size = W.size;
       return out;
     }
 function vsHigh(v) { const B = vsPlanBoxes(v); return B ? B.high : 3; }
 // Is all of it clear at a pose with pad to spare, by the grid of distances alone: a few lookups. (No: not known, look closely)
 function vsPoseClear(v, x, z, h, size, pad = 0) {
       const boxes = vsPlanBoxes(v), D = vsNearGrid(boxes ? boxes.high : 3); if (!D) return false;
+      if (boxes && boxes.size) size = boxes.size;
       const fx = Math.sin(h), fz = Math.cos(h), L = size.len, n = Math.max(1, Math.round(L / (2 * size.half))), need = Math.hypot(L / n / 2, size.half) + VS_EDGE + 0.05 + pad;
       if (need + PATH_CELL * 0.71 >= VS_FAR) return false;
       for (let q = 0; q < n; q++) {
@@ -738,7 +800,13 @@ function vsKnown(v) { const boxes = vsPlanBoxes(v); return { boxes, D: vsNearGri
 function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       const { boxes, D } = known || vsKnown(v);
       if (!D) return 0;
+      if (boxes && boxes.size) size = boxes.size;
       const fx = Math.sin(h), fz = Math.cos(h), cx = size.cx || 0, L = size.len, half = size.half, n = Math.max(1, Math.round(L / (2 * half))), need = Math.hypot(L / n / 2, half) + VS_EDGE + 0.05;
+      const faces = vsFaces();
+      if (faces.length && typeof railBridgeColliderOnTop === 'function') for (const f of faces) {
+        if (Math.hypot(f.x - x, f.z - z) > f.r + L / 2 + Math.abs(cx) + half + 1 || railBridgeColliderOnTop(x, z)) continue;
+        for (const b of boxes && boxes.length ? boxes : [{ x: cx, z: 0, ux: 1, uz: 0, hl: L / 2, hw: half }]) if (vsInto({ x: x + fx * b.x - fz * b.z, z: z + fz * b.x + fx * b.z, ux: fx * b.ux - fz * b.uz, uz: fz * b.ux + fx * b.uz, hl: b.hl, hw: b.hw }, f, VS_EDGE + 0.05 + pad) > 0) return 1;
+      }
       let clear = need + PATH_CELL * 0.71 < VS_FAR;
       for (let q = 0; q < n && clear; q++) {
         const a = cx - L / 2 + L * (q + 0.5) / n, X = x + fx * a, Z = z + fz * a, i = drvCell(X, Z);
@@ -763,8 +831,16 @@ function vsPoseHits(v, x, z, h, size, pad = 0, known = null) {
       }
       return hits;
     }
-// The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
-function vsLookAt(points, r) {
+// All squares between two corners looked over again, a little each frame (vsMapFrame), before anything else: the farm's yard as a tool is put on or set
+// down. Off the valley's land only what is 16 u round him was: the long sprayer's tail stayed on the map where it had stood, and what was never looked at counted as clear
+function vsAskLand(x0, z0, x1, z1) {
       if (!vsReady()) return;
-      for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) vsTile(i, j);
+      for (let i = Math.floor(x0 / VS_TILE); i <= x1 / VS_TILE; i++) for (let j = Math.floor(z0 / VS_TILE); j <= z1 / VS_TILE; j++) vsMap.ask.push([i, j, false]);
+    }
+// The squares round these points that were never made, now (a drive is planned: he has only just climbed in)
+function vsLookAt(points, r) { for (const _ of vsLookAtSteps(points, r)); }
+// (one tile a step)
+function* vsLookAtSteps(points, r) {
+      if (!vsReady()) return;
+      for (const p of points) for (let i = Math.floor((p.x - r) / VS_TILE); i <= (p.x + r) / VS_TILE; i++) for (let j = Math.floor((p.z - r) / VS_TILE); j <= (p.z + r) / VS_TILE; j++) if (!vsMap.tiles.has(vsKey(i, j))) { vsTile(i, j); yield; }
     }

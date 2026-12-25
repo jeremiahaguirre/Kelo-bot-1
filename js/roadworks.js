@@ -297,7 +297,8 @@ function rwRollerModel(tandem = false) {
       b.add(at(mesh(new THREE.BoxGeometry(3.0, 1.1, 1.7), RW_YELLOW), -2.0, 1.65, 0));   // the engine unit, back to 2.25 m behind the drum's pivot (Cat CS34: 4.2 m long)
       rwCab(b, -0.1, 1.5, 0, 1.25, 2.37, 1.5, RW_YELLOW, 0.39);   // ROPS roof 2.5 m up (Cat CS34); the seat 0.42 m over the floor, adult Kelo fits
       rwExhaust(b, -2.6, 2.2, 0.5, 0.8);
-      return miniature(b, { seat: { x: -0.2, y: 2.19 - KELO_SIT_OFFSET, z: 0 }, drums });
+      const door = group(); at(door, -0.575 * RW_UNITS_PER_M, 0, -0.712 * RW_UNITS_PER_M); b.add(door);   // (the cab's left door on its hinges, roller.glb's own; js/boarding.js opens it for him)
+      return miniature(b, { seat: { x: -0.2, y: 2.19 - KELO_SIT_OFFSET, z: 0 }, drums, door, doorOpen: 1.95, doorHold: 2800 });   // (wide open, back over the tyre, till he is in: he stands and climbs where it swings)
     }
 
 // The asphalt paver: a Cat AP555 track paver (dealer spec sheets: 5.9 m long paving, 3.2 m high, 2.59 m wide for
@@ -616,7 +617,7 @@ async function openRoadworkKit(parcel) {
         }
         const g = RW_GEAR[l.key];
         if (!g) return;
-        if (g.kind === 'vehicle') { state.belongings.unshift({ name: g.ask, category: 'vehicle', emoji: '🚜', from: parcel.from }); if (typeof registerVehicle === 'function') registerVehicle(g.ask); }
+        if (g.kind === 'vehicle') { state.belongings.unshift({ name: g.ask, category: 'vehicle', emoji: '🚜', from: parcel.from }); if (typeof registerVehicle === 'function') (typeof vehicleArrives === 'function' ? vehicleArrives : registerVehicle)(g.ask); }
         else { state.toolInventory.unshift(g.ask); state.unstoredItems.push(g.ask); }
         if (typeof noteSupplyArrived === 'function') noteSupplyArrived(g.ask);
         got.push(rwPlain(g.ask));

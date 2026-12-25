@@ -47,6 +47,10 @@ test('a person or an animal is solid to him, and he walks round one who stands t
   let least = 9; assert.strictEqual(w.walk([{ x: 0, z: 6 }], p => { least = Math.min(least, Math.hypot(p.x, p.z - 3)); }), 'there');
   assert.ok(least >= 0.22 + w.ctx.SOLID.R - 0.002, `came to ${least}`);
 });
+test('his pet and his robot friend are no furniture: lying still they are in no list of what stands there, whatever their parts (BUG-512)', () => {
+  const w = world(), pet = new w.ctx.THREE.Group(), body = new w.ctx.THREE.Group(), it = w.add(1, 1, 1, 0, 3), chair = w.add(1, 1, 1, 5, 3); pet.userData.solidLiving = true; w.ctx.scene.add(pet); pet.add(body); body.add(it); w.look();
+  assert.deepStrictEqual([w.ctx.solid.recs.has(chair), w.ctx.solid.recs.has(it)], [true, false]);
+});
 test('what carries him (a gondola, a cab) does not hold him, and is solid again once he is out', () => {
   const w = world(), cab = w.add(1, 2, 1, 0, 0); w.look(); const T = w.ctx.trip; w.walk([{ x: 0, z: 3 }]);
   T.into = cab; T.path = null; T.pos.x = 0; T.pos.z = 2.9; w.ctx.keloGroup.position.set(0, 0, 2.9); w.ctx.solidFrame();

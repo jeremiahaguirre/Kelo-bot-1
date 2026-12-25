@@ -168,10 +168,52 @@ function hallColumnsRoll(k, parts = wnBuilt.hall && wnBuilt.hall.userData.parts)
       const ease = q => { const c = Math.max(0, Math.min(1, q)); return c * c * (3 - 2 * c); }, ez = ease(k * 1.8), ex = ease((k - 0.45) / 0.55), lift = HALL_LIFT_BAY;
       parts.stands.forEach((c, i) => { const [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i]; c.position.x = lift.x + x0 + (x1 - x0) * ex; c.position.z = z0 + (z1 - z0) * ez; });
     }
-function hallColumnsIn() { const u = wnBuilt.hall && wnBuilt.hall.userData.parts; return Boolean(u && u.rolled > 0.5); }
+let hallRolling = null;   // (the thing he is rolling now: not in his own way)
+// One of them as a thing he rolls (js/oilchange.js oilRoll): its bar on the outer side, he behind it, facing the bay. Pushed to the machine's
+// wheels, and drawn back out again. They ran there by themselves while he stood and watched (BUG-406)
+const HALL_COLUMN_BAR = 0.95;
+function hallColumnRoller(i) {
+      const c = wnBuilt.hall.userData.parts.stands[i], s = Math.sign(HALL_COLUMNS[i][0]), grip = c.userData.grip, h = s * Math.PI / 2;
+      return { g: grip, x: c.position.x, z: c.position.z, h, len: HALL_COLUMN_BAR, half: 0.6, gy: 1.1, free: true, column: i, put(p) { this.x = p.x; this.z = p.z; c.position.x = p.x; c.position.z = p.z; c.updateMatrixWorld(true); } };
+    }
+// Where column i goes: along the lane first, then in to the wheel; out the same way back
+function hallColumnPts(i, wheels) {
+      const L = HALL_LIFT_BAY.x, [x1, z1] = HALL_COLUMNS[i], [x0, z0] = HALL_COLUMNS_OUT[i], bend = Math.abs(z1 - z0) > 0.05 ? [{ x: L + x0, z: z1 }] : [];
+      return wheels ? [...bend, { x: L + x1, z: z1 }] : [...bend, { x: L + x0, z: z0 }];
+    }
+// All four, those on his side first, round the machine to the others; pushed in, he goes back to where he stood. False: he was called away
+async function hallColumnsPush(ctx, wheels) {
+      const parts = wnBuilt.hall && wnBuilt.hall.userData.parts;
+      if (!parts || !parts.stands) return false;
+      const start = hallHere(ctx.site), west = start.x < HALL_LIFT_BAY.x, near = [...(west ? [0, 2] : [1, 3])].sort((a, b) => Math.abs(HALL_COLUMNS[a][1] - start.z) - Math.abs(HALL_COLUMNS[b][1] - start.z)), last = near[1];
+      const order = [...near, ...(west ? [1, 3] : [0, 2]).sort((a, b) => Math.abs(HALL_COLUMNS[a][1] - HALL_COLUMNS[last][1]) - Math.abs(HALL_COLUMNS[b][1] - HALL_COLUMNS[last][1]))];
+      let n = 0;
+      for (const i of order) {
+        const R = hallColumnRoller(i), pts = hallColumnPts(i, wheels), end = pts[pts.length - 1];
+        if (Math.hypot(R.x - end.x, R.z - end.z) > 0.05) {
+          const poses = []; let a = { x: R.x, z: R.z };
+          for (const q of pts) { const m = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.z - a.z) / 0.08)); for (let k = poses.length ? 1 : 0; k <= m; k++) poses.push({ x: a.x + (q.x - a.x) * k / m, z: a.z + (q.z - a.z) * k / m, h: R.h }); a = q; }
+          const him = oilHimAt(R);
+          await ctx.walk(him.x + Math.sign(HALL_COLUMNS[i][0]) * 0.3, him.z);
+          if (!(await oilRoll(ctx, R, poses, wheels ? `Rolling column lift ${n + 1} of 4 to the wheels` : `Rolling column lift ${n + 1} of 4 back`, n ? null : wheels ? 'On their own casters, one at a time. A fork under every tyre, then all four paired to the console.' : null))) return false;
+        }
+        n++; parts.rolled = wheels ? n / 4 : 1 - n / 4;
+      }
+      if (wheels) await ctx.walk(start.x, start.z);   // (drawn back, one of them stands where he stood beside the machine: he goes on from here)
+      return indoorTrip.active;
+    }
+// (a job he broke off: he is on his way out, from where each of them stands)
+async function hallColumnsClear() {
+      const parts = wnBuilt.hall.userData.parts, from = parts.stands.map(c => ({ x: c.position.x, z: c.position.z }));
+      await wnAnimate(1500, k => { parts.stands.forEach((c, i) => { const [x0, z0] = HALL_COLUMNS_OUT[i], e = k * k * (3 - 2 * k); c.position.x = from[i].x + (HALL_LIFT_BAY.x + x0 - from[i].x) * e; c.position.z = from[i].z + (z0 - from[i].z) * e; }); });
+      hallColumnsRoll(0);
+    }
+// Are they (or some of them) at the wheels
+function hallColumnsIn() { const u = wnBuilt.hall && wnBuilt.hall.userData.parts; return Boolean(u && u.rolled > 0); }
 function hallFixedCircles() {
       const lift = HALL_LIFT_BAY, backZ = -GARAGE_HALL.d / 2 + 0.9;
-      return [...(hallColumnsIn() ? HALL_COLUMNS : HALL_COLUMNS_OUT).map(([dx, dz]) => ({ x: lift.x + dx + Math.sign(dx) * 0.45, z: dz, r: 0.45 })),
+      const S = wnBuilt.hall && wnBuilt.hall.userData.parts && wnBuilt.hall.userData.parts.stands, on = hallRolling && hallRolling.column;
+      return [...HALL_COLUMNS_OUT.map(([dx, dz], i) => ({ x: (S ? S[i].position.x : lift.x + dx) + Math.sign(dx) * 0.45, z: S ? S[i].position.z : dz, r: 0.45 })).filter((c, i) => i !== on),
         { ...HALL_CONSOLE },
         ...oilCircles(), ...hallBenchCircles(),
         { x: 10, z: backZ - 0.2, r: 0.6 }, { x: 11, z: backZ - 0.2, r: 0.6 }];
@@ -558,7 +600,7 @@ async function runGarageHallVisit(plan) {
           // Back into the cab, out of the bay backwards, and home
           try {
             wnTrip.lift = null;
-            if (hallColumnsIn()) await wnAnimate(1500, k => hallColumnsRoll(1 - k));   // (a job he broke off)
+            if (hallColumnsIn()) await hallColumnsClear();   // (a job he broke off)
             if (state.riding === v.id || (await wnBoard(v)) || ((await keloWalkUpTo(v, 8000)) && (await wnBoard(v)))) {
               if (lift === 'floor') { if (service === 'hydraulics' && results.length && results.every(r => r !== false)) await trackBleed(v); await trackPoseGo(v, 'travel'); }
               const m = vehicleMeshes[v.id], L = m && vehicleSizeOf(v), len = L ? Math.max(L.x, L.z) : 0, G = GARAGE_HALL;

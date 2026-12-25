@@ -101,12 +101,18 @@ const HVY_HE = {
   lever: (key, s, out, a = HV.low0) => { const w = smtSize(key).w / 2 / WSH_U; return { x: (s === 'l' ? -1 : 1) * (w + HV.face + HV.swing - HV.aside), z: HVY[key].jack + out + 0.36 + 0.736 * Math.cos(a) - 0.446 * Math.sin(a) }; },
   rod: (key, s, out) => ({ x: (s === 'l' ? -1 : 1) * (HVY[key].under - 0.12), z: out + 0.575 + HVY[key].reach + HV.rod * Math.cos(HV.tip) + 0.26 })
 };
-// He walks straight from a to b (m, the machine's frame) looking at its back, `fn(u)` moves what he has in his hands with his feet
-async function hvyGo(ctx, rig, a, b, fn) {
-      const A = hvySite(rig.at, a.x, a.z), B = hvySite(rig.at, b.x, b.z), d = Math.hypot(B.x - A.x, B.z - A.z) || 1, S = wsGroup.position, h = rig.at.ry + Math.PI;
+// He walks straight from a to b (m, the machine's frame) looking at its back, `fn(u)` moves what he has in his hands with his feet. go: how far that
+// goes (m) where it is farther than he does: he is as long about it as it takes (the jack with its lever upright came 0.8 u in two frames, his feet had 5 cm to go)
+async function hvyGo(ctx, rig, a, b, fn, go = 0) {
+      const A = hvySite(rig.at, a.x, a.z), B = hvySite(rig.at, b.x, b.z), d = Math.hypot(B.x - A.x, B.z - A.z) || 1, S = wsGroup.position, h = rig.at.ry + Math.PI, slow = Math.min(1, d / (go * WSH_U || d));
+      if (slow < 1 && d < 0.25) {
+        const x = indoorTrip.pos.x, z = indoorTrip.pos.z;
+        await ctx.animate(go * WSH_U / HV.pace * 1000, k => { indoorTrip.pos.x = x + (S.x + B.x - x) * k; indoorTrip.pos.z = z + (S.z + B.z - z) * k; fn(k); });
+        return;
+      }
       indoorTrip.faceFn = () => { fn(Math.max(0, Math.min(1, 1 - Math.hypot(B.x - (indoorTrip.pos.x - S.x), B.z - (indoorTrip.pos.z - S.z)) / d))); return h; };
       indoorTrip.back = b.z > a.z;
-      try { await tripWalk([siteToWorld(ctx.site, B.x, B.z, wsFloorY(workshopTrip.floor))], HV.pace); fn(1); } finally { indoorTrip.faceFn = null; indoorTrip.back = false; }
+      try { await tripWalk([siteToWorld(ctx.site, B.x, B.z, wsFloorY(workshopTrip.floor))], HV.pace * slow); fn(1); } finally { indoorTrip.faceFn = null; indoorTrip.back = false; }
     }
 async function hvyStand(ctx, rig, p) {
       const q = hvySite(rig.at, p.x, p.z); await ctx.walk(q.x, q.z);
@@ -123,7 +129,7 @@ async function hvySide(ctx, rig, s, into) {
       await hvyStand(ctx, rig, lever(far));
       let free = wshHands(hvyLeverHands(rig));
       await tripPause(700);
-      await hvyGo(ctx, rig, lever(far), lever(0), u => jackAt(far * (1 - u)));
+      await hvyGo(ctx, rig, lever(far), lever(0), u => jackAt(far * (1 - u)), far);
       rig.jackAt = s;
       const pump = (to, ms) => { const from = rig.toe; return ctx.animate(ms, k => { const n = HV.strokes, i = Math.min(n - 1, Math.floor(k * n)), u = k * n - i; hvyLever(rig, HV.low0 + 0.22 * Math.sin(u * Math.PI)); rig.toe = from + (to - from) * (i + Math.max(0, u * 2 - 1)) / n; hvySet(rig); }); };
       const down = (to, ms) => { const from = rig.toe; return ctx.animate(ms, k => { rig.toe = from + (to - from) * hvyEase(k); hvySet(rig); }); };
@@ -156,7 +162,7 @@ async function hvySide(ctx, rig, s, into) {
       await tripPause(700);
       await down(HV.low, 2500);
       rig.jackAt = null; hvySet(rig);
-      await hvyGo(ctx, rig, lever(0), lever(far), u => jackAt(far * u));
+      await hvyGo(ctx, rig, lever(0), lever(far), u => jackAt(far * u), far);
       free();
       return true;
     }

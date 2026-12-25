@@ -414,11 +414,11 @@ function cabFrame(now) {
 // A Blender cab with its own controls (js/vehicleglb.js anchors with an H-point; the GLB can load after the
 // code-made cab is built). His hands and feet there are js/kelo-cab.js's.
 function cabGlbInterior(m) {
-      // (the airplane he built: its model lies deeper, inside the miniature; missed, a second stick, lever and panel stood in its cabin and
-      // his hands went to those, 12 to 37 cm off the real ones)
+      // (a finished build, the ultralight, has them deeper: as js/kelo-cab.js found them. Missed here, a second cockpit stood in its
+      // own, and his hands went to that one's levers, 40 cm off the stick the whole flight)
       if (m.userData.fixedWing && typeof keloCabOf === 'function') return Boolean(keloCabOf(m));
-      const w = m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
-      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint);
+      const w = m.userData.keloCab ? m.userData.keloCab.model : m.userData.anchors ? m : (m.children || []).find(c => c.userData && c.userData.anchors);
+      return Boolean(w && w.userData.anchors && w.userData.anchors.hpoint && !w.userData.cabDrawn);   // (cabDrawn: marks on a cab drawn in code, js/heavymodels.js hvCabMarks: its wheel and dash stay)
     }
 
 function cabUpdate(m, v, cab, riding, dt, now) {

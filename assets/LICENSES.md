@@ -75,6 +75,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
+| `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
+| `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
@@ -454,6 +457,9 @@ Original work made for Kelo-1 in Blender 4.0 by the scripts in `tools/blender/la
 | `la-vehicles/car-carrier.glb` | 60 KB | CC0 1.0 (original work) | Pacific Motors SE unloading car-carrier |
 | `la-vehicles/ebike.glb` | 55 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-bike |
 | `la-vehicles/escooter.glb` | 18 KB | CC0 1.0 (original work) | Pacific Motors E-Mobility display e-scooter |
+| `la-vehicles/carousel-horse.glb` | 453 KB | CC0 1.0 (original work) | the pier carousel's ten horses, their poles and mounting blocks (`js/lacoast.js`) |
+| `la-vehicles/carousel-horse-far.glb` | 850 KB | CC0 1.0 (original work) | the same horses from further off: one skin with its carving on pictures baked from the carved one (`js/lacoast.js`) |
+| `la-vehicles/carousel.glb` | 1.9 MB | CC0 1.0 (original work) | the pier carousel's platform, drum with painted panels, ceiling, rounding boards, posts, canopy and dome (`js/lacoast.js`) |
 
 ## LA Studio Lot and film-set equipment (`assets/models/studio/`)
 Original work made for Kelo-1 in Blender 4.0 by `tools/blender/studio/build_all.py` (CC0 1.0: no rights reserved). Wired into `js/lastudio.js`.

@@ -242,10 +242,13 @@ function laOnRoad(x, z) {
       return false;
     }
 function laDrivePerson(d, x, z, p, ax, az, y = 0, vx = 0, vz = 0) {
-      if (Math.abs(x - p.x) > 20 || Math.abs(z - p.z) > 20 || (y > LA_CURB - 0.04 && !(y < LA_CURB + 0.3 && laOnRoad(x, z)))) return;
-      const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az, near = d.len / 2 + 9;
+      // (straight on it looks as far as it needs to stop at its usual braking: at 17 units a second with 9 units of sight it drove into people on the crossings)
+      const near = d.len / 2 + 9, see = Math.max(near, d.len / 2 + 3 + d.v * d.v / (2 * d.spec.brake)), far = Math.max(20, see + 3);
+      if (Math.abs(x - p.x) > far || Math.abs(z - p.z) > far || (y > LA_CURB - 0.04 && !(y < LA_CURB + 0.3 && laOnRoad(x, z)))) return;
+      const dx = x - p.x, dz = z - p.z, along = dx * ax + dz * az;
+      if (Math.abs(dx) > see + 3 || Math.abs(dz) > see + 3) return;
+      if (along > 0 && along < see && laDriveInWay(dx * az - dz * ax, vx * az - vz * ax, 2.0, 2)) { laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person'); return; }
       if (Math.abs(dx) > near + 3 || Math.abs(dz) > near + 3) return;
-      if (along > 0 && along < near && laDriveInWay(dx * az - dz * ax, vx * az - vz * ax, 2.0, 2)) { laDriveLimit(d, d.v, along - d.len / 2 - 1.5, 0, 'person'); return; }
       const Z = d.route.zones; let turning = false;
       for (let i = 0; i < Z.length; i++) if (d.s < Z[i].s1 && d.s + near > Z[i].s0) { turning = true; break; }
       if (!turning) return;

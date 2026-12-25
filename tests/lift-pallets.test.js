@@ -267,7 +267,7 @@ describe('The forklift is brought home from a big project\'s site (BUG-300)', ()
       out.came = await asked[0][1](); out.to = [v.x === C.x, v.z === C.z, v.plugged, drives.length];
       await megaHaul({}, {}, {}, 0, {}); out.again = asked.length; out.home = forkliftAway(v);
       return JSON.stringify(out); })()`));
-    assert.deepEqual(r, { away: true, chance: 0.5, loaded: false, busy: false, keys: ['forklift-home'], came: true, to: [true, true, true, 1], again: 1, home: false });
+    assert.deepEqual(r, { away: true, chance: 0.5, loaded: false, busy: false, keys: ['forklift-home'], came: true, to: [true, true, true, 2], again: 1, home: false });   // (to the hangar's door first, BUG-513; here there is no way in from it, so by the road after all)
   });
 });
 

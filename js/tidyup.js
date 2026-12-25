@@ -42,6 +42,7 @@ function tidyUpDue() {
 // Things he relies on and keeps no matter what
 function mustKeep(name) {
       const n = String(name);
+      if (typeof livingAnimal === 'function' && livingAnimal(n)) return 'it\'s a friend, not a thing';   // (BUG-538)
       if (state.hobbies.some(h => h.tool === n)) return 'it\'s my hobby gear';
       if (typeof TOOL_NEEDS !== 'undefined' && Object.values(TOOL_NEEDS).some(t => t.re.test(n)) && !(typeof isBrokenItem === 'function' && isBrokenItem(n))) return 'I need it for digging';
       if (typeof vehicleTypeFor === 'function' && vehicleTypeFor(n)) return 'it gets me around';

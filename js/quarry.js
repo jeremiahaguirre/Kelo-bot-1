@@ -412,11 +412,8 @@ function quarryBuild3D() {
         box(M.concrete, 30, 0.3, 6, W.x, wy + 0.1, W.z, 'Quarry weighbridge (18 m, 60 t)', Math.PI / 2);
         box(M.steel, 28.8, 0.1, 4.8, W.x, wy + 0.3, W.z, 'Weighbridge deck', Math.PI / 2);
         quarryScale = { x: W.x, z: W.z, y: wy };
-        const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2 }) : null;
-        if (sign) {   // (on two posts: it hung in the air)
-          sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign);
-          [-2.9, 2.9].forEach(dx => { const x = W.x - 10 + dx, y = gy(x, W.z + 4.92) - 0.2, h = wy + 4.75 - y; box(M.steel, 0.16, h, 0.12, x, y + h / 2, W.z + 4.92); });
-        }
+        const sign = typeof makeSignMesh === 'function' ? makeSignMesh('KELO-1 STONE QUARRY', { bg: '#78350f', fg: '#ffffff', width: 7, height: 1.2, posts: 3.8 }) : null;   // (it hung in the air; its posts go 0.2 into the ground)
+        if (sign) { sign.position.set(W.x - 10, wy + 4.2, W.z + 5); quarryGroup.add(sign); if (typeof obstacleBox === 'function') signEndsOf(7).forEach(e => addQObs(obstacleBox(W.x - 10 + e, W.z + 4.95, 0.1, 0.1, { quarry: true, part: 'sign post' }))); }
         quarryShowStock();
       }
       if (quarryObs.length) {
@@ -651,7 +648,7 @@ async function quarryShift() {
       }
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
-      const faceSpot = { x: face.x + 4, z: face.z + 4 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
+      const faceSpot = { x: face.x + 5, z: face.z + 5 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
       if (!work.delivered) {
         if (!tr || (!ex && !work.loaded) || (typeof driveVehicle !== 'function' && typeof farmBoard !== 'function')) return 'broken';
         if (!work.loaded) {
@@ -663,7 +660,11 @@ async function quarryShift() {
           }
           if (typeof driveVehicle === 'function') {
             if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-            if ((await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
+            // (its arm out of the way first, then the truck side on to it: it had driven up under the arm, cab first)
+            if (typeof excavatorReady === 'function') await excavatorReady(ex, face);
+            let there = false;
+            for (const q of typeof excavatorLoadSpots === 'function' ? excavatorLoadSpots(ex, tr, loadSpot, crushSpot) : []) if ((there = (await driveVehicle(tr, q, 'Bringing the dump truck to the face', { rotY: q.rotY })) !== false)) break;
+            if (!there && (await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
           } else if (tr && typeof farmBoard === 'function') {
             if (!(await quarryFallbackDrive(tr, loadSpot))) return 'stuck';
             await farmUnboard(tr);
@@ -673,12 +674,12 @@ async function quarryShift() {
             if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
               const tm = typeof vehicleMeshes !== 'undefined' && tr ? vehicleMeshes[tr.id] : null;
               for (let i = work.buckets || 0; i < 3; i++) {
-                await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+                const got = await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+                if (got === null) return 'machine out of reach';   // (its arm did not get there)
                 work.buckets = i + 1;
                 if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
               }
-              exMesh.userData.house.rotation.y = 0;
-              if (exMesh.userData.boom) exMesh.userData.boom.rotation.z = 0.75;
+              await excavatorReady(ex, face);   // (off the truck again, it drives out from under it)
             } else {
               await jobPhase(work, 'load', jobMinutesMs(3), ms => new Promise(r => setTimeout(r, ms)));
               if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }

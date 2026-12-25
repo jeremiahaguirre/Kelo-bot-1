@@ -1,0 +1,7 @@
+window.__cut = 14000; const ll = await REG(arg.ll); await free(); put(ll, arg.rig); at(ll); await wait(1500);
+const L = [], T = [], P = []; let plan = null, simNow = null; const mn = maintNote; maintNote = function (w, e) { if (/artic/.test(w)) L.push(w + ' ' + JSON.stringify(e).slice(0, 160)); return mn.apply(this, arguments); };
+const dn = drvNote; drvNote = function (w, e) { if (/artic|held|grid-exit/.test(w)) L.push(`@${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)} ` + w + ' ' + JSON.stringify(e).slice(0, 120)); return dn.apply(this, arguments); };
+let lastT = null; const of = () => { const p = state.targetPos; if (state.riding === ll.id && (!lastT || lastT.x !== p.x || lastT.z !== p.z)) { lastT = { ...p }; P.push(`T${T.length}:${p.x.toFixed(0)},${p.z.toFixed(0)}`); } };
+let n = 0; keloFrameHooks.push({ fn: () => { of(); if (state.riding === ll.id && n++ % 30 === 0) T.push(`${state.botPos.x.toFixed(1)},${state.botPos.z.toFixed(1)},${state.botRotY.toFixed(2)}`); } });
+await step('drive', () => Promise.race([driveVehicle(ll, { x: -135, z: -100 }, 'x', { rotY: Math.PI, via: { x: -90, z: -100 } }), wait(arg.secs * 1000)]), 1e6);
+await say('log', L.join('\n') + '\nTARGETS ' + P.slice(0, 40).join(' ') + '\nTRACK ' + T.join(' ') + '\nturnR ' + LL_ARTIC.turnR + ' ext ' + llExt(ll));

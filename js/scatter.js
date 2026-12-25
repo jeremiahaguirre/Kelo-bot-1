@@ -129,12 +129,26 @@ function scatLeafCardTexture() {
       scatCardTex.anisotropy = 4;
       return scatCardTex;
     }
+// How a leaf card is cut out of its picture. Medium and High draw the world with four samples a dot: there its edge covers one to four of them
+// (alpha to coverage, LOOK-1), so it is smooth and far leaves flicker less; Low keeps the hard cut. three.js lets that soft edge begin at the
+// cut, which made far crowns thinner; here its middle lies on the cut, so as much leaf is drawn as before
+const SCAT_EDGE_WAS = 'smoothstep( alphaTest, alphaTest + fwidth( diffuseColor.a ), diffuseColor.a )';
+(function scatEdgeMiddle() {
+      const C = typeof THREE !== 'undefined' && THREE.ShaderChunk;
+      if (C && C.alphatest_fragment) C.alphatest_fragment = C.alphatest_fragment.replace(SCAT_EDGE_WAS, 'clamp( ( diffuseColor.a - alphaTest ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 )');
+    })();
+function scatCardEdge(m, cut) {
+      const soft = typeof graphicsLevel !== 'undefined' && graphicsLevel !== 'fast';
+      m.alphaTest = cut;
+      if (m.alphaToCoverage !== soft) { m.alphaToCoverage = soft; m.needsUpdate = true; }
+    }
+function scatCardEdges() { [scatCardMats, scatFirMats].forEach(l => (l || []).forEach(m => scatCardEdge(m, m.alphaTest))); }
 function scatLeafCards(tree, M) {
       if (!scatCardMats) {
         const tex = scatLeafCardTexture();
         scatCardMats = M.leaves.map(m => {
           const c = m.clone();
-          c.map = tex; c.bumpMap = null; c.alphaTest = 0.45; c.side = THREE.DoubleSide;
+          c.map = tex; c.bumpMap = null; scatCardEdge(c, 0.45); c.side = THREE.DoubleSide;
           c.roughness = 0.7;
           c.userData.scatCard = true; delete c.userData.scatSway; delete c.userData.baseColor;
           return c;
@@ -217,7 +231,7 @@ function scatFirCards(tree, M) {
         const tex = scatFirBranchTexture();
         scatFirMats = M.needles.map(m => {
           const c = m.clone();
-          c.map = tex; c.bumpMap = null; c.alphaTest = 0.4; c.side = THREE.DoubleSide; c.roughness = 0.8;
+          c.map = tex; c.bumpMap = null; scatCardEdge(c, 0.4); c.side = THREE.DoubleSide; c.roughness = 0.8;
           c.color.multiplyScalar(1.25);
           c.userData.scatCard = true; delete c.userData.scatSway; delete c.userData.baseColor;
           return c;

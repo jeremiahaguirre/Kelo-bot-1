@@ -1,5 +1,5 @@
 // A machine of floor 2's line brought in by Kelo himself, live, from the order to its place; pictures at each step. Nothing is staged but the start:
-// a game with the forklift, the money and the machines before it in their places, his own choices switched off, waits for the post cut short.
+// a game with the forklift and the machines before it in their places, his own choices switched off, waits for the post cut short.
 //   node scripts/live-line-in.cjs [picture dir]     env: KEY (pcbmill, aoi, laser), SITE, FROM (a save to go on from), SAVES (dir: the save at every step), UNTIL (a step to stop at), SECS,
 //          START=lift, up or home (staged, as after a reload there: both on the elevator, both half way on floor 2, the truck half way home)
 const path = require('path'), fs = require('fs'), R = path.resolve(__dirname, '..'), { chromium } = require('playwright'), { serve } = require(R + '/scripts/perf-lib.cjs');
@@ -22,7 +22,6 @@ process.on('unhandledRejection', e => { console.log('FATAL', e.message.slice(0, 
     const v = theForklift(); v.charge = 100;
     renderVehicles3D();
     lineNewGame(); LINE_ORDER.forEach(k => { if (k !== key) lineRecord()[k] = { at: 'placed' }; }); wsDropModel(key);
-    walletEarn(LINE_BUY[key].usd + 50, 'workshop', 'live check');
     if (start) { lineRecord()[key] = { at: start === 'home' ? 'placed' : start }; lineRecord().truck = { at: start, key, leg: start === 'lift' ? 0 : 2 }; const o = workshopSite().outside, S = WORKSHOP_SITE; state.botPos = { x: S.x + o.x, z: S.z + o.z }; state.targetPos = { ...state.botPos }; }
     lineShow();
   }, { key, from: Boolean(E.FROM), start: E.START });
@@ -37,7 +36,7 @@ process.on('unhandledRejection', e => { console.log('FATAL', e.message.slice(0, 
       const fn = keloReach.fn, w = fn && keloIK && Math.min(keloIK.reachWL, keloIK.reachWR); if (fn && w > 0.98 && !state.riding) { g0 += dt; if (g0 > 0.4) { const T = fn(); if (T && T.l && T.r) { const hs = [keloLeftHand, keloRightHand], d = (h, q) => { h.updateWorldMatrix(true, false); return h.localToWorld(Q.set(0, -0.1, 0)).distanceTo(q) / 1.6; }; const g = Math.min(Math.max(d(hs[0], T.l), d(hs[1], T.r)), Math.max(d(hs[0], T.r), d(hs[1], T.l))); if (g > __m.hand) { __m.hand = g; __m.at = say; } const k = say.slice(0, 40); (__m.by = __m.by || {})[k] = Math.max(__m.by[k] || 0, +g.toFixed(2)); } } } else g0 = 0;
     });
     // the waits cut short: the post, the way to the box
-    setInterval(() => { const l = lineRecord(), r = l && l[key]; if (r && r.at === 'asked') { r.due = 0; const q = state.mailbox.find(m => m.id === r.mail); if (q && lineFree()) openParcel(q); } }, 1500);
+    setInterval(() => { const l = lineRecord(), q0 = l && lineRequest(key); if (q0) postMail({ kind: 'request', from: '', name: q0.requestedGear }); const r = l && l[key]; if (r && r.at === 'asked') { r.due = 0; const q = state.mailbox.find(m => m.id === r.mail); if (q && lineFree()) openParcel(q); } }, 1500);
     lineTick();
   }, key);
   let n = 0, prev = '', last = ''; const t0 = Date.now(), secs = +(E.SECS || 540), dir = E.SAVES;

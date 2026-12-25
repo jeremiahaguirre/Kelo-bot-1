@@ -1,0 +1,4 @@
+(async () => { const names = [...new Set([...Object.values(FARM_MACHINES).map(m => m.ask), ...Object.values(RW_GEAR).filter(m => m.kind === 'vehicle').map(m => m.ask), ...state.vehicles.map(v => v.name)])]; const l = 'a tandem-axle grain truck with a 20 ft box and roll tarp';
+ ITEM_MODEL_RULES.forEach(([re], i) => { if (re.test(l)) console.log('TRK rule ' + i + ' ' + String(re).slice(0, 200)); });
+ console.log('TRK real ' + JSON.stringify(typeof realModelEntry === 'function' && realModelEntry(l) || null).slice(0, 300)); console.log('TRK design ' + JSON.stringify(state.itemDesigns && Object.keys(state.itemDesigns).slice(0, 5)));
+ for (const n of names) { let m = null; try { m = buildItemModel3D(n, { label: false }); } catch (e) { console.log('TRK ERR ' + n + ' ' + e.message); continue; } if (!m.userData.fullSize) console.log('TRK TOY ' + n + ' ud ' + Object.keys(m.userData).slice(0, 5)); } console.log('TRK names ' + names.length); return 'ok'; })()

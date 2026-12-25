@@ -31,7 +31,7 @@ const { serve } = require('./perf-lib.cjs');
     console.log('shore, old', JSON.stringify(await lie(p1)));
   }
   if (process.env.IN_LA) {
-    const at = await p1.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); await ensureLaLoaded(); for (let i = 0; i < 240 && !laTripTeleport(); i++) await wait(250); await wait(5000); savePersistentBrainStateNow(); return laTrip.phase; });
+    const at = await p1.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); for (let i = 0; i < 960 && !laTripTeleport(); i++) await wait(250); await wait(5000); savePersistentBrainStateNow(); return laTrip.phase; });
     console.log('saved while', at); if (at !== 'la') process.exit(1);
   }
   const f1 = await facts(p1), store = await p1.evaluate(() => ({ ...localStorage }));

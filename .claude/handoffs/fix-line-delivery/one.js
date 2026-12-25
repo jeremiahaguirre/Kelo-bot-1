@@ -1,0 +1,2 @@
+(async key => { const i = LINE_ORDER.indexOf(key); workshopState().line = {}; LINE_ORDER.forEach((k, n) => { if (n < i) lineRecord()[k] = { at: 'placed' }; else wsDropModel(k); }); lineRecord()[key] = { at: 'asked' }; buildWorkshop3D(); lineShow();
+  if (HVY[key]) { if (!hvyDelivered(key)) return 'not set down'; } else if (!lineCratePut(key)) return 'not on the pad'; await wait(2000); const r = await lineBringIn(); return [r, lineStep(key), linePending()]; })

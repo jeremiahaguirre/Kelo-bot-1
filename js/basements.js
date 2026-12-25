@@ -261,7 +261,7 @@ const INDOOR_CORNER = { pivot: 1.2, resume: 0.35, creep: 0.1, longest: 4 };   //
 function indoorCornerPace(angle) { const k = Math.max(0, Math.cos(angle)); return k * k; }
 function indoorPace(trip, dt, t) {
       const full = trip.speed * dt;
-      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pace = trip.speed; return full; }
+      if (trip.faceFn || !(dt > 0) || typeof keloAnim === 'undefined' || !Number.isFinite(keloAnim.yaw) || !(Math.abs(t - keloAnim.lastT) < 0.2) || (typeof laGait !== 'undefined' && laGait.on)) { trip.pivot = false; trip.pivotS = 0; trip.pace = trip.speed; return full; }   // (nor is he turning on the spot: the mark left from the walk before kept a held-up step waiting for ever, BUG-526)
       const G = typeof KELO_GAIT !== 'undefined' ? KELO_GAIT : { accel: 5, decel: 7 }, P = trip.path, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
       let i = 0, x = trip.pos.x, z = trip.pos.z, ang = null, d = 0, want = trip.speed;
       // the way on, and the corners he will reach before he could slow down for them
@@ -305,6 +305,14 @@ function updateIndoorTrip(t) {
       // An elevator ride moves the car and whatever rides it here, in the frame that draws them
       if (trip.ride) tripRideStep(trip.ride, performance.now(), true);
       const pos = trip.pos;
+      // No walk of a trip waits for ever, whatever holds it (BUG-526): past its longest time (tripWalk) it ends, there if he is within
+      // an arm's length of it, and otherwise given up, which every job knows (as for something solid in the way)
+      if (!trip.path) trip.walkS = 0;
+      else if ((trip.walkS = (trip.walkS || 0) + dt) * 1000 > (trip.walkMaxMs || 90000)) {
+        const g = trip.path[trip.path.length - 1] || pos, off = Math.hypot(g.x - pos.x, g.z - pos.z);
+        console.warn(`A walk indoors took ${Math.round(trip.walkS)} s and is ended ${off.toFixed(2)} short: ${state.moodTitle}`);
+        solidTripEnd(trip, off < SOLID_NEAR_ENOUGH && Math.abs(g.y - pos.y) < 0.1);
+      }
       // (getting up off a chair finishes before he walks off, js/kelo-clips.js)
       const hold = (typeof keloClipHolds === 'function' && keloClipHolds())
         // (and at a roll-up door that is still rolling up: js/workshopbuilding.js wsDoorWalkWait)
@@ -366,7 +374,8 @@ function tripWalk(points, speed = INDOOR_WALK_SPEED) {
         indoorTrip.pose = null;
         indoorTrip.crouchTarget = 0;
         indoorTrip.speed = speed;
-        indoorTrip.walkStarted = Date.now();
+        indoorTrip.walkStarted = Date.now(); indoorTrip.walkS = 0;
+        indoorTrip.pivot = false; indoorTrip.pivotS = 0;
         let dist = indoorTrip.pos ? Math.hypot(points[0].x - indoorTrip.pos.x, points[0].z - indoorTrip.pos.z) : 0;
         for (let i = 1; i < points.length; i++) dist += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
         indoorTrip.walkMaxMs = Math.max(90000, (dist / Math.max(0.5, speed || INDOOR_WALK_SPEED)) * 3000 + 60000);
@@ -434,14 +443,26 @@ function tripFace(p) {
 // Reaching for something h above his feet: arms up for a high shelf, a squat for a low one. With
 // `out` (how far in front of him it is, from his middle) he leans in from the hips when it is past
 // what his arms reach upright, and aims his arms at it.
+const REACH_HEAD = 1.05;   // (his hips to the middle of his head, units: js/kelo-body.js, looking a little down)
+function reachLeanMost(room) { return Math.asin(Math.max(-0.12, Math.min(0.6, room / REACH_HEAD))); }
+// How far down he has to go for his hands to come to a point at height h, out before him, leaning no further than lean
+function reachCrouch(h, out, lean, ok) {
+      const torso = KELO_SHOULDER.y - KELO_HIP_Y, fwd = out - torso * Math.sin(lean), aside = KELO_SHOULDER.x, dn = Math.sqrt(Math.max(0, ok * ok - fwd * fwd - aside * aside));   // (his shoulder is beside what lies before him)
+      return Math.max(0, Math.min(0.56 * (KELO_THIGH + KELO_SHIN), KELO_HIP_Y + torso * Math.cos(lean) - h - dn));
+    }
+// How far down he can go before his knees, coming forward, are at what is before them
+function reachKneeCrouch(room) { return (KELO_THIGH + KELO_SHIN) * (1 - Math.sqrt(1 - Math.max(0, Math.min(0.97, (room - 0.14) / KELO_THIGH)) ** 2)); }
 function reachPose(h, out) {
       // (a low shelf: squat down, at most about half his leg length)
       // (something on the floor, 0.8 down to 0.3 above his feet: a deeper squat, and he folds further over it until his
       // arms reach. His hands stopped 29-44 cm over a drain pan, BUG-108)
       const low = KELO_SHOULDER.y * 0.5, deep = Math.max(0, Math.min(1, (0.8 - h) / 0.5));
-      const crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
-      indoorTrip.crouchTarget = crouch;
+      let crouch = h < low ? Math.min((0.45 + 0.11 * deep) * (KELO_THIGH + KELO_SHIN), low - h + 0.2 * deep) : 0;
       const reach = KELO_UPPER_ARM + KELO_FOREARM + KELO_PALM;
+      // (close to a machine's side his head may only come so far forward: he goes down on his knees to it instead of over it, BUG-467)
+      const room = out > 0 && typeof oilHeadRoom === 'function' ? oilHeadRoom() : Infinity, most = room < Infinity ? reachLeanMost(room) : null;
+      if (most !== null) crouch = Math.max(crouch, Math.min(reachCrouch(h, out, most, reach * 0.9), reachKneeCrouch(oilKneeRoom())));
+      indoorTrip.crouchTarget = crouch;
       const down = KELO_SHOULDER.y - crouch - (h + 0.12);
       let arm = -Math.acos(Math.max(-1, Math.min(1, down / reach))), lean = null;
       if (out > 0) {
@@ -450,6 +471,7 @@ function reachPose(h, out) {
         lean = Math.asin(Math.max(0, Math.min(0.45, (out - flat) / torso)));
         const far = a => Math.hypot(out - torso * Math.sin(a), down - torso * (1 - Math.cos(a)));
         while (deep && lean < 0.45 + 0.6 * deep && far(lean) > ok) lean += 0.02;
+        if (most !== null) lean = Math.min(lean, most);
         const fwd = out - torso * Math.sin(lean), dn = down - torso * (1 - Math.cos(lean));
         arm = -(Math.atan2(fwd, dn) + lean);
       }
@@ -457,7 +479,7 @@ function reachPose(h, out) {
       keloRightArm.rotation.set(arm, 0, -0.12);
       keloLeftElbow.rotation.x = keloRightElbow.rotation.x = 0.1;
       keloLeftHand.userData.grip = keloRightHand.userData.grip = 0.15;
-      keloBody.rotation.x = lean !== null ? Math.max(lean, crouch ? 0.35 : 0) : crouch ? 0.35 : h > 1.6 ? -0.08 : 0.06;
+      keloBody.rotation.x = most !== null ? lean : lean !== null ? Math.max(lean, crouch ? 0.35 : 0) : crouch ? 0.35 : h > 1.6 ? -0.08 : 0.06;
       if (crouch) keloSquat(crouch);
       keloHead.rotation.x = Math.max(-0.5, Math.min(0.5, -(h - KELO_SHOULDER.y - 0.45) * 0.35));
     }

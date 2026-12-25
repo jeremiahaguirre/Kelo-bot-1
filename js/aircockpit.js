@@ -152,7 +152,8 @@ async function airPreflight(v) {
         state.targetPos = spot;
         if (typeof renderAllUI === 'function') renderAllUI();
         await waitForArrival(20000);
-        state.botRotY = Math.atan2(v.x - state.botPos.x, v.z - state.botPos.z);
+        // (he turns to it, not in one frame: his hands went 57 to 67 cm)
+        { const r0 = state.botRotY || 0, d = Math.atan2(v.x - state.botPos.x, v.z - state.botPos.z) - r0, turn = Math.atan2(Math.sin(d), Math.cos(d)); if (typeof keloTween === 'function') await keloTween(200 + Math.abs(turn) * 300, k => { state.botRotY = r0 + turn * k * k * (3 - 2 * k); }); else state.botRotY = r0 + turn; }
         state.speechBubble = AIR_PREFLIGHT[kind][i];
         if (typeof renderAllUI === 'function') renderAllUI();
         await new Promise(res => setTimeout(res, 1100));

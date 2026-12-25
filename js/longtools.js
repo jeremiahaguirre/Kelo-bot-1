@@ -124,7 +124,11 @@ function keloLongShape(obj) {
       // the handle: the two slimmest cuts well apart, away from the head
       const slim = (a, b) => cuts.filter(c => fromHead(c) >= a && fromHead(c) < b).sort((x, y) => x.w + x.h - y.w - y.h)[0];
       let c1 = slim(0.35, 0.6), c2 = slim(0.6, 0.98);
-      if (kind === 'skis' || kind === 'bar' || !c1 || !c2) { const m = { up: (lo[up] + hi[up]) / 2, side: (lo[side] + hi[side]) / 2, w: size[side], h: size[up] }; c1 = { ...m, f: 0.25 }; c2 = { ...m, f: 0.75 }; }
+      if (kind === 'skis' || kind === 'bar' || !c1 || !c2) {
+        // (a bar's own body, not a surfboard's fin or its turned-up nose: his palms stood 18 cm off it)
+        const mids = kind === 'bar' ? cuts.filter(c => c.f > 0.3 && c.f < 0.7).sort((x, y) => x.h - y.h) : [], b = mids[mids.length >> 1];
+        const m = { up: b ? b.up : (lo[up] + hi[up]) / 2, side: (lo[side] + hi[side]) / 2, w: size[side], h: b ? b.h : size[up] }; c1 = { ...m, f: 0.25 }; c2 = { ...m, f: 0.75 };
+      }
       // (the middle of the handle at a distance d from the head's end)
       const pt = d => {
         const f = head ? 1 - d / len : d / len, k = (f - c1.f) / (c2.f - c1.f), v = [0, 0, 0];
@@ -143,7 +147,7 @@ function keloLongShape(obj) {
       let edge = 0;
       const eg = cuts.filter(c => fromHead(c) < 0.25).sort((x, y) => y.w - x.w)[0];
       if (eg && kind === 'axe') { const o = eg.side - pt(head ? (1 - eg.f) * len : eg.f * len).getComponent(side); if (Math.abs(o) > eg.w * 0.12) edge = Math.sign(o * toward.clone().cross(top).getComponent(side)); }
-      const S = { key, len, pt, headW, edge, wide: kind === 'bar' ? size[side] : 0, thick: Math.min(c2.w, c2.h), ax, under,
+      const S = { key, len, pt, headW, edge, wide: kind === 'bar' ? size[side] : 0, wideAt: d => (cuts.length ? cuts.reduce((a, c) => (Math.abs(fromHead(c) - d / len) < Math.abs(fromHead(a) - d / len) ? c : a)).w : size[side]), thick: Math.min(c2.w, c2.h), ax, under,
         // turns the model so its head points along +y and its top faces +z
         toFrame: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(toward.clone().cross(top), toward, top)).invert() };
       return (u.longShape = S);
@@ -302,7 +306,7 @@ function keloLongPose(obj, dt) {
         G.d = Math.max(0.35, Math.min(len * 0.7, (G.R.y - (board ? 0.3 : 0.12) - Math.max(0, G.ground)) / -_klA.y));
         if (board) { G.d += (0.3 - G.d) * G.inside; G.R.y -= 0.15 * B * G.inside; G.R.z += 0.06 * B * G.inside; }
         keloLongTurn(_klA, _klN.set(1, 0, 0), S, G.q);   // (a plank on edge: its flat side along his leg)
-        inward = Math.max(0, S.wide * sc / 2 - (board ? 0.17 - 0.13 * G.inside : 0.17) * B);   // (a wide board: nearer the edge toward him, so that edge is clear of his chest)
+        inward = Math.max(0, (board ? S.wideAt((G.d + sep / 2) / sc) : S.wide) * sc / 2 - (board ? 0.17 - 0.13 * G.inside : 0.17) * B);   // (a wide board: nearer the edge toward him, so that edge is clear of his chest)
       } else {
         // slanted across his front, low on his left: narrow enough for a doorway. A shovel's or an axe's head is down; a
         // rake's or another wide one, and a rod, is up, clear of the snow and his shins

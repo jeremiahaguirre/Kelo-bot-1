@@ -1,0 +1,2 @@
+const play=async({step,wait})=>{ const b=TOWN_LOCATIONS.bed; for(let i=0;i<16;i++){ const x=-9.5+((i%4)-1.5)*.35,z=-4.6-i*.11; state.isSleeping=false; state.isBusy=true; state.currentLocKey='custom'; state.botPos={x,z}; state.targetPos={x,z}; await wait(900); state.moodTitle='So heavy... I need to lie down'; await step('in '+i,async()=>{ state.targetPos={x:b.x,z:b.z}; const ok=await waitForArrival(40000); return ok; },45000); await wait(300);} };
+module.exports={bedw:{play,arg:{},game:900}};

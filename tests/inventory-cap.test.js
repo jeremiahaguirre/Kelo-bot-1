@@ -152,4 +152,27 @@ describe('inventory-cap: soft caps, log bounds, and O(1) storehouse cache', () =
     assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'Curious', '', { wish: true })`), false);
     assert.equal(runInCtx(ctx, `addItemRequest('A crate of rare marble', 'material', 'For the patio', 'Building a patio')`), true);
   });
+
+  it('questions nobody answers and wishes for code never keep him from asking for what he needs (BUG-525)', () => {
+    const ctx = setup(), state = getState(ctx);
+    const put = (category, n) => { for (let i = 0; i < n; i++) state.requestsToUser.push({ id: category + i, category, title: category + i, question: category + i, fulfilled: false }); };
+    state.requestsToUser = [];
+    put('Open Question', 7); put('code', 5);
+    assert.equal(runInCtx(ctx, `keloRequestsCapped()`), false);
+    assert.equal(runInCtx(ctx, `keloRequestsCapped(true)`), true);
+    assert.equal(runInCtx(ctx, `addItemRequest('A bag of bolts', 'material', 'For a job.', '')`), true);
+    put('material', 5);
+    assert.equal(runInCtx(ctx, `keloRequestsCapped()`), true);
+    assert.equal(runInCtx(ctx, `addItemRequest('A bag of nuts', 'material', 'For a job.', '')`), false);
+    assert.equal(runInCtx(ctx, `addItemRequest('A circuit board placer', 'tool', 'The next machine.', '', { line: 'placer' })`), true);
+  });
+  it('and the same question is open once, three questions at most', () => {
+    const ctx = setup(), state = getState(ctx);
+    state.requestsToUser = [];
+    const ask = (title, question) => runInCtx(ctx, `applyDecision(${JSON.stringify({ actionTitle: 'Thinking it over', destination: 'stay', askQuestion: { title, question, presets: [] } })}, 'Free Will')`);
+    ask('Why?', 'Today I sat down. Why?'); ask('Why?', 'Today I got up. Why?');
+    assert.equal(state.requestsToUser.length, 1);
+    ['a', 'b', 'c', 'd'].forEach(t => ask(t, t));
+    assert.equal(state.requestsToUser.length, 3);
+  });
 });

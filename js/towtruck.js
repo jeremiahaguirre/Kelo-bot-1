@@ -144,7 +144,10 @@ function wreckerModel() {
       lift.position.set(-4.6, 0.75, 0);
       lift.rotation.z = -WRECKER_LIFT.stowed;   // (+x forward: the arm points back, so tipping it up is negative z)
       mg.add(lift);
-      return miniature(root, { seat: HV_SEAT(1.95, 2.03, -0.5), lift, liftReach: reach, boom, wrecker: true, door: tdoor, doorHinge: 'front' });
+      return miniature(root, { seat: HV_SEAT(1.95, 2.03, -0.5), lift, liftReach: reach, boom, wrecker: true, door: tdoor, doorHinge: 'front', cabDrawn: 'wrecker',
+        // (its steps are straight over each other: he stands on the balls of his feet, his ankles 5 cm outside the treads' edge, 1.35 m out. With his
+        // feet in their middle his shins went through the upper step, 1.3 s getting in and 1.5 s getting out)
+        anchors: hvCabMarks(1.95, 2.03, -0.5, 1.5, [[1.62, 0.615, 1.4], [1.62, 1.015, 1.4]], 1.47) });
     }
 
 // --- One of his vehicles: type, know-how (diesel), skill, model, parking, driving size, cab --------------

@@ -16,6 +16,17 @@
 
 const HV_YELLOW = 'f2a900', HV_YELLOW_C = 'f5b20c';
 const HV_SEAT = (x, yCushion, z) => ({ x: x * HV_U, y: yCushion * HV_U - KELO_SIT_OFFSET, z: z * HV_U });
+// The cab marks of a cab drawn in code (metres; the driver's side is z -), as the Blender ones have them: what js/kelo-cab.js puts his seat,
+// hands and feet on, and climbs him in and out by. Without them the tow truck's and the low-loader's driver slid from the ground into his
+// seat with nothing to hold, 15 to 21 cm a frame (BUG-251). sx, sy, sz: the seat's cushion; steps: [x, y] each, at z -1.24 (or [x, y, how far out his ankles are]); bar: the grab
+// bar's x (it runs from 1.6 to 2.5 m up at z -1.28, KELO_GRAB_BARS)
+const hvCabMarks = (sx, sy, sz, floor, steps, bar) => {
+  const V = (x, y, z) => new THREE.Vector3(x * HV_U, y * HV_U, z * HV_U), hx = sx - 0.05, hy = sy + 0.1;
+  // (the wheel's rim, js/cabs.js: 0.35 m ahead of the seat and 0.45 over where he sits on it)
+  const A = { hpoint: V(hx, hy, sz), grip_L: V(sx + 0.344, sy + 0.264, sz - 0.19), grip_R: V(sx + 0.344, sy + 0.264, sz + 0.19), pedal_brake: V(sx + 0.56, floor + 0.06, sz - 0.05), pedal_throttle: V(sx + 0.56, floor + 0.06, sz + 0.05), floor_heel: V(sx + 0.42, floor, sz - 0.17), grab_L: V(bar, 2.2, -1.28) };
+  steps.forEach(([x, y, out = 1.24], i) => { A['step_' + (i + 1)] = V(x, y, -out); });
+  return A;
+};
 
 // A curved plate (blade, moldboard, bucket shell): an arc of radius r round (cx, cy) from angle a0 to a1,
 // t thick (outward), as a closed profile

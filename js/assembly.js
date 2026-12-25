@@ -1704,6 +1704,13 @@ function holdPlaneTail(v) {
       state.botRotY = Math.atan2(v.x - tail.x, v.z - tail.z);
     }
 
+// The last step to it: he stopped up to 25 cm short of it and was put there, and turned to it, in one frame (BUG-411)
+async function planeStepIn(v) {
+      const to = planeTailSpot(v), a = { ...state.botPos }, r0 = state.botRotY || 0, want = Math.atan2(v.x - to.x, v.z - to.z), turn = Math.atan2(Math.sin(want - r0), Math.cos(want - r0));
+      const d = Math.hypot(to.x - a.x, to.z - a.z); if (typeof keloTween !== 'function' || (d < 0.03 && Math.abs(turn) < 0.05)) return;
+      await keloTween(200 + d * 700 + Math.abs(turn) * 250, k => { const e = k * k * (3 - 2 * k); state.botPos = { x: a.x + (to.x - a.x) * e, z: a.z + (to.z - a.z) * e }; state.targetPos = { ...state.botPos }; state.botRotY = r0 + turn * e; });
+    }
+
 // An ultralight is light enough to push by hand: he walks it in or out, the plane rolling ahead of him
 async function pushPlane(v, to, label, skip = []) {   // (skip: ids of what it may stand over, the trailer whose ramp it is pushed up to)
       const from = { x: v.x, z: v.z }, dist = Math.hypot(to.x - from.x, to.z - from.z);
@@ -1713,7 +1720,7 @@ async function pushPlane(v, to, label, skip = []) {   // (skip: ids of what it m
       state.speechBubble = /out/.test(label) ? 'Big door up. Slowly now: watch the wing tips past the door frame.' : /into/.test(label) ? 'Back into its bay, nice and slow.' : 'Rolling it back to the hangar door.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);   // (his hands onto it)
       const dur = dist * 450, at = t => { const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); return { x: from.x + (to.x - from.x) * e, z: from.z + (to.z - from.z) * e }; };
@@ -1757,7 +1764,7 @@ async function turnPlaneTo(v, rotY, label) {
       state.speechBubble = Math.abs(d) > 2 ? 'Swinging the tail round by hand.' : 'Lining the nose up.';
       renderAllUI();
       if (!(await walkToPlaneTail(v))) return false;
-      holdPlaneTail(v);
+      await planeStepIn(v); holdPlaneTail(v);
       const letGo = planeTakeHold(v);
       await sleepPace(450);
       const from = v.rotY || 0, turned = q => [0.25, 0.5, 0.75, 1].map(k => ({ x: v.x, z: v.z, rotY: from + q * k }));
@@ -2484,6 +2491,16 @@ function answerBuildRequest(ask, visitor) {
 
 // --- 7. The autonomous tick (js/agent.js) ------------------------------------------------------------
 // What he can do on the build right now, if anything; returns true when he started something
+// A step of a big build that came to nothing (no clear way to it, say) rests before he goes for it again, longer each time, up to half a
+// clock hour: asked for again at once he rode to the hangar and back 48 times in two hours and saw to nothing else (BUG-531)
+const ASSEMBLY_REST_MS = 4 * 60000, ASSEMBLY_REST_MAX_MS = 30 * 60000;
+function assemblyRests(p) { const left = p && p.restUntil ? p.restUntil - Date.now() : 0; return left > 0 && left <= ASSEMBLY_REST_MAX_MS; }
+async function assemblyTry(p, work) {
+      const r = await work();
+      if (r === false) { p.missed = (p.missed || 0) + 1; p.restUntil = Date.now() + Math.min(ASSEMBLY_REST_MAX_MS, ASSEMBLY_REST_MS * 2 ** (p.missed - 1)); }
+      else if (r === true) { p.missed = 0; p.restUntil = 0; }
+      return r;
+    }
 function assemblyWork() {
       // (his airplane half way over the pass, or with a wing off: that is finished first, js/planehaul.js)
       if (typeof planeApart === 'function' && planeApart() && builtAirplane() && planeGear()) return () => (planeApart() ? planeMove(state.planeTrip.to || 'north') : false);   // (asked again when he comes to it: the trip may be over by then, and he took it all apart anew)
@@ -2495,12 +2512,13 @@ function assemblyWork() {
         if (flyer && Math.random() < 0.25) return () => flyBuiltAirplane();
         return null;
       }
+      if (assemblyRests(p)) return null;
       if (p.status === 'gathering') {
         const sub = nextSubToBuild(p);
-        if (sub && subReadiness(p, sub).ok) return () => buildNextSubAssembly(p.id);
+        if (sub && subReadiness(p, sub).ok) return () => assemblyTry(p, () => buildNextSubAssembly(p.id));
         return null;
       }
-      if (p.status === 'testing') return () => runBuildTests(p.id);
+      if (p.status === 'testing') return () => assemblyTry(p, () => runBuildTests(p.id));
       if (p.status === 'complete') return p.bom.vehicle === 'plane' && !pilotTrained() ? () => learnToFly() : () => finishBuild(p.id);
       return null;
     }

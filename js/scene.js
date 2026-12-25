@@ -150,6 +150,8 @@ function keloFloorAt(x, z) {
       if (hall !== null && hall > y) y = hall;
       const scale = typeof quarryFloorAt === 'function' ? quarryFloorAt(x, z) : null;   // (the quarry's weighbridge, js/quarry.js)
       if (scale !== null && scale > y) y = scale;
+      const porch = typeof farmPorchFloorAt === 'function' ? farmPorchFloorAt(x, z) : null;   // (the farmhouse's porch and its step, js/farmmodels.js)
+      if (porch !== null && porch > y) y = porch;
       const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
       if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
@@ -1061,7 +1063,12 @@ function siteValleyBuildTick() {
 function siteTileGround(x, z, cell = 3) {
       const y = getAnalyticalGroundHeight(x, z), onIsland = islandContains(x, z);
       if (!onIsland && !inGroundPatch(x, z)) return y;
-      return y - ((onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) ? 8 : 0.4);
+      if (onIsland ? islandContains(x, z, cell) : inGroundPatch(x, z, cell)) return y - 8;
+      // (a corner just inside sinks only as far as leaves the tile level at the edge itself: 0.4 there drew a step in the open,
+      // 2 units wide along x 90 on Medium, BUG-404)
+      const inside = r => Math.min(x - r.minX, r.maxX - x, z - r.minZ, r.maxZ - z);
+      const d = onIsland ? inside({ minX: ISLAND_MIN_X, maxX: ISLAND_MAX_X, minZ: -ISLAND_HALF_Z, maxZ: ISLAND_HALF_Z }) : Math.max(inside(NORTH_PATCH), inside(SHORE_PATCH));
+      return y - 0.4 * Math.min(1, d / cell) ** 3;
     }
 function buildOuterLands3D() {
       const lvl = typeof graphicsLevel !== 'undefined' && graphicsLevel ? graphicsLevel : 'balanced';
@@ -1254,10 +1261,36 @@ function buildNorthPatch3D(material) {
 // The coarse grid's edge runs straight over up to 60 units where the valley's own edge follows the ground every 24: it lay up to 2 units
 // higher, and one looked under it into the dark (BUG-275). A skirt hangs from it along the valley's sides, as from the valley's tiles.
 const FAR_LANDS_SKIRT = 6;
-function farLandsSkirt(geo, xs, zs, V, hidden) {
-      const P = geo.attributes.position, W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
+// (heightAt: with corners of its own on that edge every FAR_LANDS_RIM units, at each line the valley's edge bends at from afar and close enough to
+// the ground's own run near by, so that both go together: a step of up to a unit stood along it in the snow)
+const FAR_LANDS_RIM = 8;
+function farLandsSkirt(geo, xs, zs, V, hidden, heightAt = null) {
+      let P = geo.attributes.position; const W = xs.length, X = v => xs.indexOf(v), Z = v => zs.indexOf(v), runs = [];
       [V.minX, V.maxX].forEach(x => { const q = X(x); if (q >= 0) runs.push(zs.map((z, r) => z >= V.minZ && z <= V.maxZ ? r * W + q : -1).filter(k => k >= 0)); });
       { const r = Z(V.minZ); if (r >= 0) runs.push(xs.map((x, q) => x >= V.minX && x <= V.maxX ? r * W + q : -1).filter(k => k >= 0)); }
+      if (heightAt) {
+        const base = P.count, more = [], cut = new Map();
+        runs.forEach((R, k) => { const out = [R[0]]; for (let i = 1; i < R.length; i++) {
+          const u = R[i - 1], v = R[i], ax = P.getX(u), az = P.getZ(u), bx = P.getX(v), bz = P.getZ(v), east = az === bz, from = east ? V.minX : V.minZ, t0 = east ? ax : az, t1 = east ? bx : bz, mid = [];
+          if (!hidden(ax, az) && !hidden(bx, bz)) for (let t = from + (Math.floor((t0 - from) / FAR_LANDS_RIM) + 1) * FAR_LANDS_RIM; t < t1 - 0.01; t += FAR_LANDS_RIM) { mid.push(base + more.length); more.push({ x: east ? t : ax, z: east ? az : t, u, v, k: (t - t0) / (t1 - t0) }); }
+          if (mid.length) { cut.set(u + ',' + v, mid); cut.set(v + ',' + u, mid.slice().reverse()); }
+          out.push(...mid, v);
+        } runs[k] = out; });
+        // (the triangles on that edge, in a fan round their third corner)
+        const old = geo.index.array, tris = [];
+        for (let i = 0; i < old.length; i += 3) {
+          const T = [old[i], old[i + 1], old[i + 2]], k = [0, 1, 2].find(q => cut.has(T[q] + ',' + T[(q + 1) % 3]));
+          if (k === undefined) { tris.push(...T); continue; }
+          const u = T[k], v = T[(k + 1) % 3], w = T[(k + 2) % 3], L = [u, ...cut.get(u + ',' + v), v]; for (let q = 1; q < L.length; q++) tris.push(L[q - 1], L[q], w);
+        }
+        Object.entries(geo.attributes).forEach(([k, A]) => {
+          const s = A.itemSize, out = new Float32Array((base + more.length) * s); out.set(A.array);
+          more.forEach((m, j) => { for (let q = 0; q < s; q++) out[(base + j) * s + q] = A.array[m.u * s + q] * (1 - m.k) + A.array[m.v * s + q] * m.k; });
+          geo.setAttribute(k, new THREE.BufferAttribute(out, s));
+        });
+        more.forEach((m, j) => { const nx = heightAt(m.x - 2, m.z) - heightAt(m.x + 2, m.z), nz = heightAt(m.x, m.z - 2) - heightAt(m.x, m.z + 2), nl = Math.hypot(nx, 4, nz); geo.attributes.normal.setXYZ(base + j, nx / nl, 4 / nl, nz / nl); geo.attributes.position.setXYZ(base + j, m.x, heightAt(m.x, m.z), m.z); geo.attributes.uv.setXY(base + j, m.x / 20, m.z / 20); });
+        geo.setIndex(new THREE.Uint32BufferAttribute(tris, 1)); P = geo.attributes.position;
+      }
       const verts = [], idx = Array.from(geo.index.array), n = P.count;
       runs.forEach(R => { for (let i = 1; i < R.length; i++) {
         const a = R[i - 1], b = R[i];
@@ -1292,7 +1325,7 @@ function buildFarLands3D(material) {
       // (sunk after its slopes are known: the flat ground at the seam took the hidden drop beside it for a cliff, and rock was
       // smeared over it in long stripes, by the LA tunnel for one, BUG-242)
       farLandsMesh = groundGridMesh(xs, zs, outerTerrainHeight, outerLandColour, material, (x, z) => (under(x, z) ? FAR_LANDS_SINK : 0));
-      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under);
+      farLandsSkirt(farLandsMesh.geometry, xs, zs, SITE.valley, under, outerTerrainHeight);
       farLandsMesh.name = 'farLands';
       siteGroundShadows(farLandsMesh);
       scene.add(farLandsMesh);
@@ -1723,7 +1756,7 @@ function buildNetNode3D() {
       const glass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.85, 0.05), new THREE.MeshStandardMaterial({ color: 0x67e8f9, roughness: 0.05, metalness: 0.25, emissive: 0x0891b2, emissiveIntensity: 0.22, transparent: true, opacity: 0.55 }));
       glass.position.set(0, 1.0, 1.52);
       const screenMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
-      const frontScreens = [-1.15, 0, 1.15].map(x => {
+      const frontScreens = [-1.4, -0.55, 0.3].map(x => {   // (beside the doorway, 0.9 to 1.7: the third hung in it, he walked out through it)
         const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.65, 0.42), screenMat);
         screen.position.set(x, 1.2, 1.56);
         net.add(screen);
@@ -2295,6 +2328,7 @@ function createPOILabelsDOM() {
 function doorEase(at, to, k) { const d = to - at; return Math.abs(d) < 1e-4 ? to : at + d * (1 - Math.exp(-k)); }
 // The cafe's timber door hangs on its left side and swings in for him (it was one with the front, always shut, and he walked
 // through it). The leaf, its handle and the glass in it are taken out of the front's joined shapes and hung on a hinge.
+const CAFE_DOOR_AT = new THREE.Vector3();
 function cafeDoorHang(cafe) {
       let hinge = null, open = 0, last = null;
       const cut = (mesh, box, into) => {   // the triangles of a mesh that lie in the box, as a mesh of its own under the hinge
@@ -2330,10 +2364,13 @@ function cafeDoorHang(cafe) {
       keloEveryFrame(() => {
         if (!hinge) { hang(); return; }
         const p = state.botPos || { x: 999, z: 999 }, at = TOWN_LOCATIONS.cafe, trip = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
+        // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
+        const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
-        hinge.rotation.y = open * 1.5;
+        hinge.rotation.y = open * 1.75;
       });
     }
 
@@ -2686,6 +2723,14 @@ function pathCellsOf(o, R) {
       K.of.set(o, e);
       return e.cells;
     }
+// The cells that can lie within R of an obstacle: first and last column, first and last row. (A long thin one, the rail bridge's
+// walls, was looked at in a square as wide as it is long: 15 ms of every way he looked for)
+function pathCellRange(o, reach, R) {
+      let ex = reach, ez = reach;
+      if (o.hw !== undefined) { const c = o.rot ? Math.abs(Math.cos(o.rot)) : 1, s = o.rot ? Math.abs(Math.sin(o.rot)) : 0, hd = o.hd || 0; ex = Math.min(ex, c * o.hw + s * hd + R + PATH_CELL); ez = Math.min(ez, s * o.hw + c * hd + R + PATH_CELL); }
+      return [Math.max(0, Math.floor((o.x - ex - PATH_MIN_X) / PATH_CELL)), Math.min(PATH_COLS - 1, Math.floor((o.x + ex - PATH_MIN_X) / PATH_CELL)),
+        Math.max(0, Math.floor((o.z - ez - PATH_MIN_Z) / PATH_CELL)), Math.min(PATH_ROWS - 1, Math.floor((o.z + ez - PATH_MIN_Z) / PATH_CELL))];
+    }
 function pathBlockedGrid(to, from = null) {
       const blocked = new Uint8Array(PATH_COLS * PATH_ROWS);
       const R = KELO_RADIUS + PATH_MARGIN;
@@ -2695,8 +2740,7 @@ function pathBlockedGrid(to, from = null) {
         if (obstacleHoldsTarget(o, to) || touching.has(o)) continue;
         const reach = (o.r || 0) + R + PATH_CELL;
         if (!pathByTheBridge(o, reach)) { const L = pathCellsOf(o, R); for (let i = 0; i < L.length; i++) blocked[L[i]] = 1; continue; }
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -2707,8 +2751,7 @@ function pathBlockedGrid(to, from = null) {
       }
       touching.forEach((d0, o) => {
         const reach = (o.r || 0) + R + PATH_CELL;
-        const c0 = Math.max(0, Math.floor((o.x - reach - PATH_MIN_X) / PATH_CELL)), c1 = Math.min(PATH_COLS - 1, Math.floor((o.x + reach - PATH_MIN_X) / PATH_CELL));
-        const r0 = Math.max(0, Math.floor((o.z - reach - PATH_MIN_Z) / PATH_CELL)), r1 = Math.min(PATH_ROWS - 1, Math.floor((o.z + reach - PATH_MIN_Z) / PATH_CELL));
+        const [c0, c1, r0, r1] = pathCellRange(o, reach, R);
         for (let r = r0; r <= r1; r++) {
           const z = PATH_MIN_Z + (r + 0.5) * PATH_CELL;
           for (let c = c0; c <= c1; c++) {
@@ -3113,7 +3156,25 @@ function walkReaches(to, from = null) {
       currentPathPartial = keep;
       return ok;
     }
+// A "no" is remembered: he tries again from the very spot where he stopped (13 times in 3 minutes, BUG-258), and to say no the whole
+// grid is looked through, and the fine one after it. Only the same question, on foot, with everything standing as it stood, gets the same
+// answer, and only for half a minute
+const PATH_NO_MS = 30000, PATH_NO_KEEP = 8;
+let pathNos = [];
+function pathNoKey(from, to) {
+      if (typeof state !== 'undefined' && state.riding) return null;
+      return [from.x, from.z, to.x, to.z, obstacleSignature(), footLakeOff, footWetLimit(from, to), typeof railBridgePlan !== 'undefined' && railBridgePlan,
+        typeof currentSeason === 'function' && currentSeason(), pathSnow.doneAt].join();
+    }
 function findPath(from, to) {
+      const now = performance.now(), key = pathNoKey(from, to);
+      const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
+      if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
+      const path = findPathNow(from, to);
+      if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
+      return path;
+    }
+function findPathNow(from, to) {
       currentPathPartial = false;
       const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
       if (over) return over;
@@ -3286,6 +3347,7 @@ function walkGiveUp(why) {
       currentPathKey = '';
       walkStuck.fails = 0;
       walkStuck.key = '';
+      if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
       if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);
@@ -3403,8 +3465,8 @@ function nextPathDirection(px, pz, target, dt = 0) {
       if (walkSqueezeTo && (moved || Math.hypot(walkSqueezeTo.x - px, walkSqueezeTo.z - pz) < 0.2)) walkSqueezeTo = null;
       while (currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < (walkSqueezeTo ? 0.12 : 0.45)) currentPath.shift();
       // Near a corner of the path and the one after it is in plain view: on to that one (at speed he
-      // swings wide of a corner and would otherwise loop back to touch it)
-      while (!walkSqueezeTo && currentPath.length > 1 && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
+      // swings wide of a corner and would otherwise loop back to touch it; not one round an open door, js/boarding.js boardRoundDoor)
+      while (!walkSqueezeTo && currentPath.length > 1 && !currentPath[0].door && Math.hypot(currentPath[0].x - px, currentPath[0].z - pz) < 2.2 && segmentClear(px, pz, currentPath[1].x, currentPath[1].z, goal)) currentPath.shift();
       // The way is shut: he got as close as he can
       if (currentPathPartial && currentPath.length <= 1) {
         const end = currentPath[0];
@@ -3624,7 +3686,7 @@ function keloWalkStep(h, st) {
         hold();
       }
       // A frozen lake he isn't sure of yet: he stops at the edge of the ice (js/weather.js)
-      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos)) {
+      if (typeof iceStepBlocked === 'function' && iceStepBlocked(state.botPos, { x: fx, z: fz })) {
         state.botPos.x -= sx * step;
         state.botPos.z -= sz * step;
         const on = iceShoreStep(state.botPos, sx, sz, step, state.targetPos);
@@ -3833,7 +3895,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
-          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z);   // sunk into the mattress (js/house.js, js/softrest.js)
+          keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z + (typeof skinBedDown === 'function' ? skinBedDown() : 0));   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)
           keloAction('sleep');

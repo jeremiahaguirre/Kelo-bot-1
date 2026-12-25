@@ -12,11 +12,10 @@
 const QM_CRUSHER_RE = /jaw crusher|rock crusher/i;
 const QM_SCREEN_RE = /screen(ing)? plant|vibrating screen|scalping screen/i;
 const QM_KINDS = { crusher: { len: 15.2, w: 2.8 }, screenplant: { len: 18.7, w: 3.0 } };
-// Parked where delivered: the open yard north of the workshop, heading east, clear of the low-loader's place
-// (40, -86) and of its routes east along z -86 to -103 (live routes, js/lowloader.js articRoute), and 45 u apart:
-// each turns on its tracks in a circle of half its length (12.2 and 15 u). Parked 12 u apart, live, the crusher's
-// turn toward its loading place gave up ('turn-gave-up')
-const QM_PARK = { crusher: [[105, -60, 0]], screenplant: [[60, -62, 0]] };
+// Parked where delivered: the open ground north of Helipad Lane, nose to the lane, by the place where the low-loader takes them on
+// (js/lowloader.js), 32 u apart, the crusher in front as it goes first: each turns on its tracks in a circle of half its length (12.2 and 15 u). Until 2026-12-23 the screen
+// plant lay across Pass Road and the crusher on the LA railway's line, BUG-343
+const QM_PARK = { crusher: [[135, -95, Math.PI / 2]], screenplant: [[160, -115, Math.PI / 2]] }, QM_PARK_OLD = { crusher: [105, -60], screenplant: [60, -62] };
 
 if (typeof VEHICLE_TYPES !== 'undefined' && !VEHICLE_TYPES.some(t => t.kind === 'crusher')) {
   VEHICLE_TYPES.unshift(

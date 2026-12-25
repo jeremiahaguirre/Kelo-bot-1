@@ -78,7 +78,7 @@ for s in both():
 with wall(4.133, .70, 0, 'x'): box(-.155, .155, -.052, .052, -.02, .003, 'decal_white', 0); text('KELO 1', .06, 'decal_black', .0045)
 
 cab(K); inside(K, .23, shift='pad', hoist=('hoist', 2.25, FL+.37, -.17))
-for s in both(): door_side(K)
+door_side(K); door_node(K)
 empty('mark_door_L', (1.80, 1.85, -1.18)); empty('mark_grab_L', (1.50, 1.9, -1.17)); empty('mark_step_1', (1.90, .62, -1.12)); empty('mark_step_2', (1.87, .97, -1.12))
 for nm, z in (('wheel_FL', -FZ), ('wheel_FR', FZ)):
     with on(empty(nm, (FX, WR, z))): steer_wheel(WR, .28, side=1 if z > 0 else -1)
@@ -86,7 +86,8 @@ for nm, x, z in (('wheel_R1L', R1, -RZ), ('wheel_R1R', R1, RZ), ('wheel_R2L', R2
     with on(empty(nm, (x, WR, z))): dual(WR, .27, .32, side=1 if z > 0 else -1)
 
 # --- The grain box, hinged at its back edge: floor on cross members, sides with posts, rails, bows, the tarp rolled up on the right, the grain door
-with on(empty('bed', (BX, BY, 0))):
+bed = empty('bed', (BX, BY, 0))
+with on(bed):
     box(0, BL, .04, .12, -1.18, 1.18, X, 0)
     for i in range(12): x = .25+i*.51; box(x-.03, x+.03, -.02, .045, -1.14, 1.14, D, 0)
     for s in both():
@@ -105,14 +106,16 @@ with on(empty('bed', (BX, BY, 0))):
     box(BL-.035, BL+.005, .10, 1.45, -1.16, 1.16, X, 0); box(BL-.045, BL+.035, 1.43, 1.51, -1.18, 1.18, X, 0)
     for z in (-.8, -.27, .27, .8): box(BL+.0, BL+.035, .10, 1.45, z-.04, z+.04, X, 0)
     with wall(BL+.006, 1.08, .535, 'x'): box(-.13, .13, -.09, .09, -.004, .008, B, 0); quad(-.115, .115, -.075, .075, .0095, 'screen')
-    box(-.045, .0, .12, 1.43, -1.13, 1.13, X, .006)
-    for z in (-1.0, -.42, .42, 1.0): box(-.070, -.04, .14, 1.42, z-.035, z+.035, X, .004)
-    for y in (.16, .82, 1.39): box(-.068, -.04, y-.035, y+.035, -1.12, 1.12, X, 0)
-    # the grain door slides up in two channels, its lever, the spout under it
-    for z in (-.29, .29): box(-.085, -.04, .14, 1.02, z-.022, z+.022, S, 0)
-    box(-.075, -.05, .16, .60, -.275, .275, 'wear_steel', .003); rail([(-.07, .52, -.10), (-.090, .52, -.10), (-.090, .52, .10), (-.07, .52, .10)], .011, B, .02); prism([(-.095, .115), (-.04, .15), (-.04, .168), (-.095, .13)], -.27, .27, S, b=0)
-    cyl((-.065, .56, .05), (-.085, .98, .20), .012, S); 
-    with wall(-.0455, 1.10, .70, '-x'): sign(.15)
+    # the end gate hangs on its two pins at the top and swings out and up (js/farmhaul.js: he loads what came by post there); at rest shut
+    with on(empty('ctl_endgate', (.02, 1.42, 0), bed)), at(-.02, -1.42):
+        box(-.045, .0, .12, 1.43, -1.13, 1.13, X, .006)
+        for z in (-1.0, -.42, .42, 1.0): box(-.070, -.04, .14, 1.42, z-.035, z+.035, X, .004)
+        for y in (.16, .82, 1.39): box(-.068, -.04, y-.035, y+.035, -1.12, 1.12, X, 0)
+        # the grain door slides up in two channels, its lever, the spout under it
+        for z in (-.29, .29): box(-.085, -.04, .14, 1.02, z-.022, z+.022, S, 0)
+        box(-.075, -.05, .16, .60, -.275, .275, 'wear_steel', .003); rail([(-.07, .52, -.10), (-.090, .52, -.10), (-.090, .52, .10), (-.07, .52, .10)], .011, B, .02); prism([(-.095, .115), (-.04, .15), (-.04, .168), (-.095, .13)], -.27, .27, S, b=0)
+        cyl((-.065, .56, .05), (-.085, .98, .20), .012, S); 
+        with wall(-.0455, 1.10, .70, '-x'): sign(.15)
     # bows from rail to rail, the tarp on its roll with the crank at the back
     for i in range(5): x = .55 + i*1.25; look_sweep([Vector((x, y, z)) for y, z in ((1.49, -1.17), (1.58, -.75), (1.635, 0), (1.58, .75), (1.49, 1.17))], .016, S, 6)
     lathe([(0, .02), (.10, .02)] + [(.105 + .006*(i % 2), .05 + i*.545) for i in range(12)] + [(.10, BL-.02), (0, BL-.02)], 'tarp', 'x', 0, 1.62, 1.135, 12, cap=False); rail([(.05, 1.62, 1.135), (-.07, 1.62, 1.135), (-.07, 1.30, 1.16), (-.090, 1.30, 1.16)], .012, S, .03)

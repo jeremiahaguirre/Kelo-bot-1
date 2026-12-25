@@ -222,8 +222,9 @@ function farmGrainTruckModel() {
       const grain = new THREE.Mesh(new THREE.BoxGeometry(6.0 * U, 1.2 * U, 2.3 * U), farmMat(0xd5b062, { roughness: 1 }));
       grain.position.set(D.boxLen / 2 * U, 0.75 * U, 0); grain.scale.y = 0.01; grain.visible = false; grain.userData.grain = true; bed.add(grain);
       b.add(bed);
+      const door = new THREE.Group(); door.position.set(2.9 * U, 0, -1.12 * U); b.add(door);   // (the driver's, hinged at its front edge: he climbed in and out through a shut one)
       const seat = { x: 2.2 * U, y: D.cushion * U - KELO_SIT_OFFSET, z: -0.5 * U };
-      return miniature(farmJoin(b), { seat, bed, grainMesh: grain, farm: 'truck' });
+      return miniature(farmJoin(b), { seat, bed, grainMesh: grain, door, doorHinge: 'front', farm: 'truck' });
     }
 
 // Vehicle models by name (js/items3d.js ITEM_MODEL_RULES: first match wins)

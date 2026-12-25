@@ -123,6 +123,7 @@ if (typeof activeBuild === 'function') {
       if (!['gathering', 'testing', 'complete'].includes(p.status)) { agendaDone(t.id, `The ${String(p.bom.name).toLowerCase()} is finished.`); return true; }
       if (activeBuild() !== p) return 'waiting';
       const work = assemblyWork();
+      if (!work && typeof assemblyRests === 'function' && assemblyRests(p)) { agendaWait(t.id, { type: 'time', label: p.waitingOn || 'a better moment for it', until: p.restUntil }); return 'waiting'; }
       if (!work) { agendaWait(t.id, { type: 'delivery', label: 'the next parts kit from my list' }); return 'waiting'; }
       agendaSyncBuild(t, p);
       const r = await work();
@@ -226,7 +227,7 @@ if (typeof makerAdvance === 'function') {
 
 // --- delivery: something he asked for that no other task covers ----------------------------------------------
 function agendaTrackDelivery(req, quiet = false) {
-      if (!req || req.fulfilled || req.category === 'bomlist' || req.category === 'joblist') return null;
+      if (!req || req.fulfilled || req.line || req.category === 'bomlist' || req.category === 'joblist') return null;
       // A task he is working on already waits for it: it rides along with that one
       const focus = agendaFocus();
       if (focus && focus.kind !== 'delivery') {

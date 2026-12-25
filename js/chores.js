@@ -197,6 +197,9 @@ async function choreBatteryMove(to, ms = 1100) {
 // --- Walking and pushing ---------------------------------------------------------------------------------
 // Walk to (x, z), really there: false if the walk gives up, or something else takes his walk over
 // (where the thing he goes to keeps his body off the very spot, to the nearest one he may stand on: js/solid.js solidStandSpot)
+// A walk given up (js/scene.js walkGiveUp) waits this long before he asks for the same way again: asked at every look, it was searched for 330
+// times in 13 s at a tool he could not get to (BUG-529). In the eight seconds he stands there he tries a few times, for what moves or opens
+const CHORE_AGAIN_MS = 2000;
 async function choreGo(x, z, tol = 0.3, ms = 90000, face = null) {
       const t0 = Date.now(), aim = { x, z };
       let looked = Infinity;
@@ -214,7 +217,8 @@ async function choreGo(x, z, tol = 0.3, ms = 90000, face = null) {
           if (to && (to.x !== x || to.z !== z)) { x = to.x; z = to.z; d = Math.hypot(state.botPos.x - x, state.botPos.z - z); }
         }
         if (d < tol && !(typeof pushRouteOn === 'function' && pushRouteOn())) return true;   // (a pushed tool is still being turned there)
-        if (state.targetPos.x !== x || state.targetPos.z !== z) state.targetPos = { x, z };
+        const no = state.walkBlocked;
+        if ((state.targetPos.x !== x || state.targetPos.z !== z) && !(no && no.at >= t0 && Date.now() - no.at < CHORE_AGAIN_MS)) state.targetPos = { x, z };
         still = last && !(typeof pushRoute !== 'undefined' && pushRoute && pushRoute.plan) && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
         last = { x: state.botPos.x, z: state.botPos.z };
         if (still > 80) return d < tol + 0.3;       // (eight seconds without a step)

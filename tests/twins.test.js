@@ -15,7 +15,7 @@ function world() {
   vm.runInContext(`const keloEveryFrame = () => {}, laTrip = { warming: false }; let dark = false; const steadyLightsInTheDark = () => dark;
     let scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500), renderer = { shadowMap: { enabled: true, render() {} }, extensions: { has: () => true } }, laWorld = null;\n` +
     ['chunks.js', 'shadowbatch.js', 'picturebatch.js', 'twins.js'].map(read).join('\n') +
-    `\nthis.api = { scene, camera, twins, twinFrame, chunkInit, chunkFrame, chunkShadow: on => { chunkShadowPhase = on; }, setWorld: W => { laWorld = W; }, setDark: on => { dark = on; } };`, ctx);
+    `\nthis.api = { scene, camera, twins, twinFrame, twinScan, chunkInit, chunkFrame, chunkShadow: on => { chunkShadowPhase = on; }, setWorld: W => { laWorld = W; }, setDark: on => { dark = on; } };`, ctx);
   const w = ctx.api;
   w.window = ctx.window; w.tick = ms => { clock += ms; }; w.done = () => { THREE.Object3D.prototype.remove = remove; };
   w.camera.layers.set(5); w.camera.position.set(12000, 12, 40); w.camera.lookAt(12000, 0, 0); w.camera.updateMatrixWorld();
@@ -91,6 +91,19 @@ describe('things that are alike', () => {
     W.group.attach(cars[8]); w.camera.position.x += 14; w.camera.rotation.y += 0.5; same(w, 'the camera turned');
   });
   it('their shadows too', () => { const [few, many] = same(w, 'shadows', true); assert.equal(many, 9); assert.ok(few <= 2, few + ' draws'); });
+  // BUG-516, "null center": a thing given another shape between the look round and its turn; that shape had never been measured
+  it('given another shape while the scan is still busy: drawn as it then is, no picture breaks', () => {
+    const late = [0, 1, 2, 3, 4].map(i => { const m = new THREE.Mesh(new THREE.BoxGeometry(1 + i, 3, 1), new THREE.MeshStandardMaterial({ color: 0x336699, roughness: 0.55 })); m.position.set(-8 + i * 4, 2, -3); m.layers.enable(5); W.group.add(m); return m; });
+    // (measured twice: among those of like count, then with their material; each time they are swapped right after it, before their turn)
+    const job = w.twinScan(W); let n = 0;
+    while (!job.next().done) if (n < 2 && late.every(m => m.geometry.boundingSphere)) { n++; late.forEach((m, i) => { m.geometry = new THREE.BoxGeometry(1 + i, 2 + n, 1); }); }
+    assert.equal(n, 2);
+    for (let i = 0; i < 5; i++) w.twinFrame();
+    assert.ok(late.every(m => m.layers.twin && m.layers.twin.batch && m.layers.twin.geo === m.geometry), 'all in a batch in their new shape');
+    same(w, 'another shape during the scan');
+    // (and one whose measure is let go of later: three.js measures it again by itself, so does the batch)
+    walls[3].geometry.boundingSphere = null; same(w, 'measure gone');
+  });
   it('behind the black each still draws itself; when LA is gone nothing of it is kept', () => {
     w.setDark(true); assert.equal(drawn(w).draws, 21); w.setDark(false);
     w.scene.remove(W.group); w.setWorld(null); w.twinFrame();

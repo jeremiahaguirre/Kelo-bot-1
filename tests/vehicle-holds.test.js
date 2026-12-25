@@ -3,7 +3,7 @@
 // DONE are the files that have been gone through; the others may not get worse than they were when this test was written.
 const { it } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { read, shapes, loose, THREE } = require('./machine-attach.js'), DIR = path.join(__dirname, '../assets/models');
-const DONE = ['vehicles/ultralight', 'vehicles/planetrailer', 'vehicles/stepstool', 'vehicles/wingstand', 'la-vehicles/sedan', 'la-vehicles/coupe', 'vehicles/scooter', 'la-vehicles/parked-sedan', 'la-vehicles/pickup', 'la-vehicles/city-bus', 'la-vehicles/food-truck', 'la-vehicles/car-carrier', 'la-vehicles/ebike', 'la-vehicles/escooter', 'buildings/chore-mower', 'buildings/chore-snowblower', 'vehicles/paver', 'vehicles/crusher', 'vehicles/screenplant', 'vehicles/canoe', 'vehicles/kayak', 'vehicles/balloon', 'vehicles/lowloader', 'vehicles/roller', 'vehicles/tandemroller', 'vehicles/helicopter', 'vehicles/pickup', 'vehicles/dumptruck', 'vehicles/graintruck', 'vehicles/mixer', 'vehicles/combine', 'vehicles/snowmobile', 'vehicles/bike', 'vehicles/dozer', 'vehicles/excavator', 'vehicles/grader', 'vehicles/rowboat', 'vehicles/tractor', 'vehicles/tractor4wd', 'vehicles/forklift'];
+const DONE = ['la-vehicles/carousel-horse', 'la-vehicles/carousel-horse-far', 'vehicles/ultralight', 'vehicles/planetrailer', 'vehicles/stepstool', 'vehicles/wingstand', 'la-vehicles/sedan', 'la-vehicles/coupe', 'vehicles/scooter', 'la-vehicles/parked-sedan', 'la-vehicles/pickup', 'la-vehicles/city-bus', 'la-vehicles/food-truck', 'la-vehicles/car-carrier', 'la-vehicles/ebike', 'la-vehicles/escooter', 'buildings/chore-mower', 'buildings/chore-snowblower', 'vehicles/paver', 'vehicles/crusher', 'vehicles/screenplant', 'vehicles/canoe', 'vehicles/kayak', 'vehicles/balloon', 'vehicles/lowloader', 'vehicles/roller', 'vehicles/tandemroller', 'vehicles/helicopter', 'vehicles/pickup', 'vehicles/dumptruck', 'vehicles/graintruck', 'vehicles/mixer', 'vehicles/combine', 'vehicles/snowmobile', 'vehicles/bike', 'vehicles/dozer', 'vehicles/excavator', 'vehicles/grader', 'vehicles/rowboat', 'vehicles/tractor', 'vehicles/tractor4wd', 'vehicles/forklift'];
 const HELD = { 'vehicles/kayak': /^paddle/ };   // (in his hands; js/gearmodels.js lays it on the deck when the boat is tied up)
 // (letters on a round tube follow it, look.py text(r=): a picture like the flat ones, a few millimetres outside, not a body. An open sheet whose faces all look one way)
 const sheet = s => /_bits$/.test(s.name) && (() => { const N = s.T.map(t => new THREE.Triangle(...t.map(p => new THREE.Vector3(...p))).getNormal(new THREE.Vector3())), m = N.reduce((a, n) => a.add(n), new THREE.Vector3()).normalize(); return N.every(n => n.dot(m) > .5); })();
@@ -14,8 +14,9 @@ function gap(group, S) {
   for (const [d, a, b] of group.flatMap(a => S.filter(b => !mine.has(b)).map(b => [off(a, b), a, b])).sort((x, y) => x[0] - y[0])) { if (d >= best) break; go(a, b); go(b, a); }
   return best;
 }
+// (the pier's carousel, with its painted pictures: tests/carousel.test.js)
 const YET = require('./vehicle-holds.json');
-for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(DIR, d)).filter(f => f.endsWith('.glb') && (d !== 'buildings' || /^chore-(mower|snowblower)/.test(f)))) {
+for (const d of ['vehicles', 'la-vehicles', 'buildings']) for (const f of fs.readdirSync(path.join(DIR, d)).filter(f => f.endsWith('.glb') && f !== 'carousel.glb' && (d !== 'buildings' || /^chore-(mower|snowblower)/.test(f)))) {
   const n = d + '/' + f.slice(0, -4);
   it(`${n}: every part holds on to the next`, () => {
     const L = loose(shapes(read(path.join(DIR, d, f))), s => (HELD[n] !== undefined && HELD[n].test(s.name)) || sheet(s)), say = L.map(l => `${l.name} x${l.n} at ${l.at} cm`).join('; ');

@@ -1,0 +1,53 @@
+S=/tmp/claude-0/s/394423734197/scratchpad GAME=4500 MAX=1700 T=1800 P=1 PLAY=/home/user/Kelo-bot-1/.claude/handoffs/fix-farm-work10/north.play.js bash /tmp/claude-0/s/394423734197/scratchpad/farmrun.sh north-new /tmp/claude-0/s/394423734197/scratchpad/b/n2 plough,disc,fertilize,seed > /tmp/claude-0/s/394423734197/scratchpad/o/north-new.txt 2>&1
+HOUR=21.5 timeout 3000 node /home/user/Kelo-bot-1/.claude/handoffs/fix-new-game/long.cjs /tmp/claude-0/s/394423734197/scratchpad/b/n2 @/home/user/Kelo-bot-1/.claude/handoffs/fix-new-game/night.js 12 /tmp/claude-0/s/394423734197/scratchpad/o/night-new > /tmp/claude-0/s/394423734197/scratchpad/o/night-new.txt 2>&1
+S=/tmp/claude-0/s/394423734197/scratchpad GAME=4500 MAX=1700 T=1800 P=1 PLAY=/home/user/Kelo-bot-1/.claude/handoffs/fix-farm-work10/north.play.js bash /tmp/claude-0/s/394423734197/scratchpad/farmrun.sh north-live /tmp/claude-0/s/394423734197/scratchpad/b/live plough,disc,fertilize,seed > /tmp/claude-0/s/394423734197/scratchpad/o/north-live.txt 2>&1
+HOUR=21.5 timeout 3000 node /home/user/Kelo-bot-1/.claude/handoffs/fix-new-game/long.cjs /tmp/claude-0/s/394423734197/scratchpad/b/live @/home/user/Kelo-bot-1/.claude/handoffs/fix-new-game/night.js 12 /tmp/claude-0/s/394423734197/scratchpad/o/night-live > /tmp/claude-0/s/394423734197/scratchpad/o/night-live.txt 2>&1
+timeout 6000 node /home/user/Kelo-bot-1/.claude/handoffs/fix-line-delivery2/play0.cjs /tmp/claude-0/s/394423734197/scratchpad/b/n2 "$(cat /home/user/Kelo-bot-1/.claude/handoffs/fix-line-delivery2/newgame0.js)" 90000 > /tmp/claude-0/s/394423734197/scratchpad/o/newgame.txt 2>&1
+LATE= SEED=101 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late0-new n2 0 late0 solid-parts-late.cjs
+LATE= SEED=101 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late0-live live 0 late0 solid-parts-late.cjs
+LATE= SEED=138 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late1-new n2 0 late1 solid-parts-late.cjs
+LATE= SEED=138 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late1-live live 0 late1 solid-parts-late.cjs
+LATE= SEED=175 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late2-new n2 0 late2 solid-parts-late.cjs
+LATE= SEED=175 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late2-live live 0 late2 solid-parts-late.cjs
+LATE= SEED=212 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late3-new n2 0 late3 solid-parts-late.cjs
+LATE= SEED=212 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late3-live live 0 late3 solid-parts-late.cjs
+LATE= SEED=249 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late4-new n2 0 late4 solid-parts-late.cjs
+LATE= SEED=249 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late4-live live 0 late4 solid-parts-late.cjs
+LATE= SEED=286 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late5-new n2 0 late5 solid-parts-late.cjs
+LATE= SEED=286 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late5-live live 0 late5 solid-parts-late.cjs
+LATE= SEED=323 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late6-new n2 0 late6 solid-parts-late.cjs
+LATE= SEED=323 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late6-live live 0 late6 solid-parts-late.cjs
+LATE= SEED=360 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late7-new n2 0 late7 solid-parts-late.cjs
+LATE= SEED=360 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late7-live live 0 late7 solid-parts-late.cjs
+LATE= SEED=397 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late8-new n2 0 late8 solid-parts-late.cjs
+LATE= SEED=397 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late8-live live 0 late8 solid-parts-late.cjs
+LATE= SEED=434 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late9-new n2 0 late9 solid-parts-late.cjs
+LATE= SEED=434 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late9-live live 0 late9 solid-parts-late.cjs
+LATE= SEED=471 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late10-new n2 0 late10 solid-parts-late.cjs
+LATE= SEED=471 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late10-live live 0 late10 solid-parts-late.cjs
+LATE= SEED=508 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late11-new n2 0 late11 solid-parts-late.cjs
+LATE= SEED=508 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late11-live live 0 late11 solid-parts-late.cjs
+LATE= SEED=545 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late12-new n2 0 late12 solid-parts-late.cjs
+LATE= SEED=545 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late12-live live 0 late12 solid-parts-late.cjs
+LATE= SEED=582 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late13-new n2 0 late13 solid-parts-late.cjs
+LATE= SEED=582 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late13-live live 0 late13 solid-parts-late.cjs
+LATE= SEED=619 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late14-new n2 0 late14 solid-parts-late.cjs
+LATE= SEED=619 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late14-live live 0 late14 solid-parts-late.cjs
+LATE= SEED=656 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late15-new n2 0 late15 solid-parts-late.cjs
+LATE= SEED=656 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late15-live live 0 late15 solid-parts-late.cjs
+LATE= SEED=693 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late16-new n2 0 late16 solid-parts-late.cjs
+LATE= SEED=693 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late16-live live 0 late16 solid-parts-late.cjs
+LATE= SEED=730 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late17-new n2 0 late17 solid-parts-late.cjs
+LATE= SEED=730 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late17-live live 0 late17 solid-parts-late.cjs
+LATE= SEED=767 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late18-new n2 0 late18 solid-parts-late.cjs
+LATE= SEED=767 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late18-live live 0 late18 solid-parts-late.cjs
+LATE= SEED=804 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late19-new n2 0 late19 solid-parts-late.cjs
+LATE= SEED=804 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late19-live live 0 late19 solid-parts-late.cjs
+LATE= SEED=841 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late20-new n2 0 late20 solid-parts-late.cjs
+LATE= SEED=841 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late20-live live 0 late20 solid-parts-late.cjs
+LATE= SEED=878 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late21-new n2 0 late21 solid-parts-late.cjs
+LATE= SEED=878 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late21-live live 0 late21 solid-parts-late.cjs
+LATE= SEED=915 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late22-new n2 0 late22 solid-parts-late.cjs
+LATE= SEED=915 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late22-live live 0 late22 solid-parts-late.cjs
+LATE= SEED=952 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late23-new n2 0 late23 solid-parts-late.cjs
+LATE= SEED=952 MAX=1700 /tmp/claude-0/s/394423734197/scratchpad/run.sh late23-live live 0 late23 solid-parts-late.cjs

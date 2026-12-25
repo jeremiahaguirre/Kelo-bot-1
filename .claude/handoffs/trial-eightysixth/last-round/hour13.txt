@@ -1,0 +1,147 @@
+checker 3b6f9a45f1, parts late13, seed 582, site /tmp/claude-0/s/834254377606/scratchpad/b/n5
+late13: 3 touches, 1.4 s in things, worst 12.5 cm; 1742 game s in 198 s, 1625 m, machines 24 m, 1.61 ms a frame to check; steps 1; page errors 0
+   1740 s free will from 13 h, 6 landmarks: 67 things; stood 30 s with a way to go: 0  | 13.0 Looking round the west meadow / 13.0 Out and about / 13.0 Found a Workshop / 13.0 Found a Concrete & Asphalt Plant / 13.0 Wading through deep snow / 13.0 Found a Concrete & Asphalt Plant / 13.1 Looking up how to travel on snow / 13.1 Learned how to travel on snow / 13.1 Unplugging the e-scooter / 13.1 Wading through snow again / 13.1 Unplugging the e-scooter / 13.1 Walking to the e-scooter / 13.1 Wheeling the e-scooter off its dock / 13.1 Practising riding the e-scooter (run 1 of 2) / 13.1 Bringing the e-scooter home / 13.1 Plugging the e-scooter in / 13.1 Researching the Mcor LOM printer / 13.2 Learned how the Mcor LOM printer works / 13.2 Walking to Disposal Pit / 13.2 Discovered something under the ground / 13.3 Reading how to build a wind chime / 13.3 Wading through snow again / 13.3 Reading how to build a wind chime / 13.3 Planning a wind chime / 13.3 Walking to the wind sock / 13.3 Watching the wind sock / 13.3 Walking to Post Office / 13.3 Wading through snow again / 13.3 Walking to Post Office / 13.3 Unwrapping 3D printer / 13.3 Thinking about the 3D printer / 13.4 Carrying his new 3D printer to the Workshop / 13.4 Wading through snow again / 13.4 Carrying his new 3D p @he -135.9,-303.9 "The whole valley is down there."
+TOTAL he: 3 things, 1.4 s in them; vehicles: 0 things, 0.0 s; 1625 m walked, 1742 game s; page errors 0; 226 s
+EVENTS (one mover, one place, one moment) he: 2 events, 0.7 s; vehicles: 0 events, 0.0 s
+   he at 21,5.6: 0.67 s, 12.5 cm, late13: free will from 13 h, 6 landmarks
+   he at -3.9,2.9: 0.03 s, 3.3 cm, late13: free will from 13 h, 6 landmarks
+ARMS while he walks (not in the numbers above): a forearm or hand in a thing 1.6 s of 644
+   1.4 s, 4.7 cm, A workbench @56.0,-0.5, he at 56.04,-1.52, late13: free will from 13 h, 6 landmarks
+   0.2 s, 4.7 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,4.7, he at 20.66,4.69, late13: free will from 13 h, 6 landmarks
+   0.2 s, 4.7 cm, A 3D printer @56.0,-0.5, he at 56.1,-1.28, late13: free will from 13 h, 6 landmarks
+   0.17 s, 4.7 cm, steerPivot_rubber < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,4.7, he at 20.66,4.69, late13: free will from 13 h, 6 landmarks
+   0.13 s, 4.7 cm, unnamed BufferGeometry @16.0,9.6, he at 16,8.74, late13: free will from 13 h, 6 landmarks
+   0.1 s, 4.7 cm, steerPivot_rubber < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,4.8, he at 20.66,4.73, late13: free will from 13 h, 6 landmarks
+   0.07 s, 3.2 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,5.2, he at 20.67,5.18, late13: free will from 13 h, 6 landmarks
+   0.07 s, 4.7 cm, aggregatePlant @144.0,-15.0, he at 143.53,-14.87, late13: free will from 13 h, 6 landmarks
+   0.03 s, 3.2 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,4.8, he at 20.66,4.75, late13: free will from 13 h, 6 landmarks
+   0.03 s, 3.4 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,6.5, he at 20.66,6.44, late13: free will from 13 h, 6 landmarks
+   0.03 s, 3.2 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,6.6, he at 20.67,6.53, late13: free will from 13 h, 6 landmarks
+   0.03 s, 3.2 cm, steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter @21.4,7.0, he at 20.67,6.95, late13: free will from 13 h, 6 landmarks
+0 steps not done
+cut short by the clock: none
+not counted: seated 2 touches 68.2 s
+12.5 cm 0.7 s  steerPivot_rubber < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter 0.74x0.95x0.32  he at 20.99,0.18,5.63  it at 21.28,1.16,5.39  [standing] free will from 13 h, 6 landmarks
+10.8 cm 0.7 s  steerPivot_steel < vglb:steerPivot < Stand-up electric scooter < Stand-up electric scooter 0.71x1.24x0.38  he at 20.99,0.18,5.63  it at 21.27,1.03,5.38  [standing] free will from 13 h, 6 landmarks
+3.3 cm 0.0 s  unnamed BufferGeometry in the scene 0.7x0.93x0.66  he at -3.91,0.24,2.92  it at -4.65,1.38,2.92  [standing] free will from 13 h, 6 landmarks
+
+--- where he was, 196 to 255 s of the play: [s, x, z, -, step, card], his botPos
+[196, 20.6471, 4.4833, 341857, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[196.5, 20.6471, 4.4833, 341857, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[197, 20.6471, 4.4833, 341859, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[197.5, 20.6471, 4.4833, 341859, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[198, 20.6471, 4.4833, 341859, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[198.5, 20.6471, 4.4833, 341861, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[199, 20.6471, 4.4833, 341861, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[199.5, 20.6471, 4.4833, 341863, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[200, 20.6471, 4.4833, 341865, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[200.5, 20.6471, 4.4833, 341865, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[201, 20.6471, 4.4833, 341868, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[201.5, 20.6471, 4.4833, 341884, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[202, 20.6471, 4.4833, 341889, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[202.5, 20.6471, 4.4833, 341891, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[203, 20.6471, 4.4833, 341891, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[203.5, 20.6471, 4.4833, 341892, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[204, 20.6471, 4.4833, 341892, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[204.5, 20.6471, 4.4833, 341892, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[205, 20.6424, 4.3277, 341897, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[205.5, 20.64, 4.25, 341897, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[206, 20.64, 4.25, 341897, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[206.5, 20.64, 4.25, 341899, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[207, 20.64, 4.25, 341923, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[207.5, 20.64, 4.25, 341983, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[208, 20.64, 4.25, 342043, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[208.5, 20.64, 4.25, 342065, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[209, 20.64, 4.25, 342067, "free will from 13 h, 6 landmar", "Unplugging the e-scooter"]
+[209.5, 20.64, 4.25, 342068, "free will from 13 h, 6 landmar", "Walking to the e-scooter"]
+[210, 20.7542, 4.5763, 342073, "free will from 13 h, 6 landmar", "Walking to the e-scooter"]
+[210.5, 20.749, 4.6441, 342074, "free will from 13 h, 6 landmar", "Wheeling the e-scooter off its"]
+[211, 20.6635, 4.7044, 342074, "free will from 13 h, 6 landmar", "Wheeling the e-scooter off its"]
+[211.5, 20.664, 5.4171, 342074, "free will from 13 h, 6 landmar", "Wheeling the e-scooter off its"]
+[212, 20.6672, 6.8063, 342074, "free will from 13 h, 6 landmar", "Wheeling the e-scooter off its"]
+[212.5, 20.8582, 7.2416, 342078, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[213, 21.0775, 7.5242, 342080, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[213.5, 21.3759, 7.5445, 342080, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[214, 21.4037, 7.5344, 342082, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[214.5, 21.4899, 7.2688, 342085, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[215, 21.6919, 6.6452, 342090, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[215.5, 22.2792, 5.8702, 342096, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[216, 23.5302, 5.2912, 342100, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[216.5, 25.2758, 5.0912, 342107, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[217, 26.9391, 4.9108, 342115, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[217.5, 28.2273, 4.7433, 342118, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[218, 28.8509, 4.6366, 342124, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[218.5, 29.9511, 4.2158, 342347, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[219, 31.057, 3.7929, 342355, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[219.5, 30.9764, 3.525, 342356, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[220, 30.8173, 3.0978, 342358, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[220.5, 30.6203, 2.6097, 342358, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[221, 30.3813, 2.0178, 342360, "free will from 13 h, 6 landmar", "Practising riding the e-scoote"]
+[221.5, 30.595, 2.5471, 342372, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[222, 30.7786, 3.0018, 342374, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[222.5, 30.9699, 3.5009, 342374, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[223, 31.0569, 3.783, 342374, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[223.5, 31.0876, 3.791, 342376, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[224, 31.4162, 3.7741, 342379, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[224.5, 32.1216, 3.7374, 342385, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[225, 33.0729, 4.1127, 354097, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[225.5, 33.8869, 5.2194, 354925, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[226, 33.6946, 6.8966, 354933, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[226.5, 32.2819, 7.9565, 354939, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[227, 30.4541, 7.8104, 354945, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[227.5, 28.6419, 7.5009, 354950, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[228, 26.8775, 7.1994, 354953, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[228.5, 25.3273, 6.9589, 356075, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[229, 24.1138, 6.9822, 356106, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[229.5, 23.7343, 7.098, 356109, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[230, 22.224, 7.7786, 356115, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[230.5, 21.5948, 8.07, 356125, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[231, 21.6894, 8.3527, 356125, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[231.5, 21.9088, 8.8387, 356125, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[232, 22.1178, 9.2804, 356125, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[232.5, 22.3634, 9.7995, 356125, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[233, 22.0273, 9.5733, 356128, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[233.5, 21.293, 8.6582, 356128, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[234, 21.187, 8.5084, 356129, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[234.5, 21.2173, 7.9516, 356129, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[235, 21.5151, 6.7454, 356130, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[235.5, 21.042, 5.6997, 356130, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[236, 20.9943, 5.6282, 356135, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[236.5, 20.9943, 5.6282, 356135, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[237, 20.9943, 5.6282, 356137, "free will from 13 h, 6 landmar", "Bringing the e-scooter home"]
+[237.5, 20.9943, 5.6282, 356138, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[238, 20.9943, 5.6282, 356138, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[238.5, 21.0273, 5.9029, 356138, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[239, 21.358, 6.6253, 356141, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[239.5, 21.3208, 6.6852, 356141, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[240, 20.9496, 6.3749, 356141, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[240.5, 20.5133, 5.8942, 356144, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[241, 20.537, 5.2966, 356326, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[241.5, 20.6306, 4.4952, 356337, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[242, 20.6311, 4.4829, 356342, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[242.5, 20.6311, 4.4829, 356342, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[243, 20.6311, 4.4829, 356343, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[243.5, 20.6311, 4.4829, 356345, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[244, 20.6311, 4.4829, 356345, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[244.5, 20.6311, 4.4829, 356345, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[245, 20.6311, 4.4829, 356347, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[245.5, 20.6311, 4.4829, 356347, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[246, 20.6311, 4.4829, 356347, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[246.5, 20.6311, 4.4829, 356349, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[247, 20.6311, 4.4829, 356349, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[247.5, 20.6311, 4.4829, 356351, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[248, 20.6311, 4.4829, 356351, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[248.5, 20.6311, 4.4829, 356351, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[249, 20.6311, 4.4829, 356357, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[249.5, 20.6311, 4.4829, 356357, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[250, 20.6311, 4.4829, 356358, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[250.5, 20.6311, 4.4829, 356358, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[251, 20.6311, 4.4829, 356368, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[251.5, 20.639, 4.2758, 356368, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[252, 20.64, 4.25, 356368, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[252.5, 20.64, 4.25, 356374, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[253, 20.64, 4.25, 356376, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[253.5, 20.64, 4.25, 356412, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[254, 20.64, 4.25, 356472, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[254.5, 20.64, 4.25, 356532, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]
+[255, 20.64, 4.25, 356540, "free will from 13 h, 6 landmar", "Plugging the e-scooter in"]

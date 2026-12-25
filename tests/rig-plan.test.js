@@ -68,13 +68,13 @@ describe('past the route grid', () => {
     assert.equal(r.p, false); assert.ok(r.exp <= 4100, r.exp + ' places');
   });
   it('something stands on his route\'s point by the farm\'s wire: he looks further on along the route, but not through the wire', () => {
-    const r = get(load([], [{ x: 96, z: -90, hw: 2, hd: 2 }]), `state.farm = { land: {} }; FARM_BLEND = 4; farmLanePoints = () => []; drvOffGridGrade = () => false; farmSite = () => ({ minX: 92, maxX: 300, minZ: -300, maxZ: 300, y: 0 }); farmInSite = (x, z) => x > 92; const seen = [], ground = rigGround; rigGround = (me, from, g, ...a) => { seen.push(g.x); return ground(me, from, g, ...a); };
+    const r = get(load([], [{ x: 96, z: -90, hw: 2, hd: 2 }]), `state.farm = { land: {} }; FARM_BLEND = 4; farmLanePoints = () => []; drvOffGridGrade = () => false; farmSite = () => ({ minX: 92, maxX: 300, minZ: -300, maxZ: 300, y: 0 }); farmInSite = (x, z) => x > 92; const seen = [], ground = rigGroundSteps; rigGroundSteps = (me, from, g, ...a) => { seen.push(g.x); return ground(me, from, g, ...a); };
       manPlan({ x: 130, z: -90, h: -Math.PI / 2 }, { x: 96, z: -90, h: -Math.PI / 2 }, ME, { tol: 1.5, tolH: 0.45, maxExp: 40 }); return seen;`);
     assert.ok(r.length >= 1 && r.every(x => x > 92), JSON.stringify(r));
   });
   it('on the grid a plan js/manoeuvre.js finds is its own; only when it finds none is there a second, closer look here', () => {
     const r = get(load(), `const flat = new Uint8Array(PATH_COLS * PATH_ROWS); drvTerrain = () => flat; drvTerrainWide = () => flat; const p = manPlan({ x: 30, z: -60, h: 0 }, { x: 34, z: -30, h: 0.2 }, ME, { tol: 1.5, tolH: 0.45 }), own = !drvLog.some(e => /^rig-/.test(e.what));
-      let looked = 0; const ground = rigGround; rigGround = (...a) => { if (a[4]) looked++; return ground(...a); };
+      let looked = 0; const ground = rigGroundSteps; rigGroundSteps = (...a) => { if (a[4]) looked++; return ground(...a); };
       manPlan({ x: 30, z: -60, h: 0 }, { x: 34, z: -30, h: 0.2 }, ME, { tol: 1.5, tolH: 0.45 }); const found = looked; manPlan({ x: 30, z: -60, h: 0 }, { x: 40, z: -80, h: 1 }, ME, { maxExp: 40 });
       return { ok: Boolean(p), own, found, looked };`);
     assert.deepEqual(r, { ok: true, own: true, found: 0, looked: 1 });

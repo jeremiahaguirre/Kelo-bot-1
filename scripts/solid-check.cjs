@@ -5,7 +5,7 @@
 // COST=1 (JOBS=1, nothing else running): also the longest frames, how much of each js/solid.js took, and at which step.
 // Every touch deeper than 3 cm: what, where, how deep, how long, how he was moved. Exit 1 when there is one.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs');
-const { serve } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
+const { serve, levelOf } = require('./perf-lib.cjs'), PARTS = { ...require('./solid-parts.cjs'), ...require('./solid-parts-out.cjs') };
 const SITE = path.resolve(process.env.SITE || path.join(__dirname, '..', '_site')), STEP = 1000 / 30;
 const CLOCK = seed => {
   // (every frame has dice of its own: one number more or less drawn in a frame, a new shape's id for one, changes nothing after it)
@@ -58,7 +58,7 @@ async function run(browser, base, name) {
   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
-  if (process.env.LEVEL) await page.addInitScript(l => localStorage.setItem('kelo-graphics', l), require('./perf-lib.cjs').levelOf(process.env.LEVEL));   // (LEVEL=high: played on that graphics level instead of Low)
+  if (process.env.LEVEL) await page.addInitScript(l => localStorage.setItem('kelo-graphics', l), levelOf(process.env.LEVEL));   // (LEVEL=high: played on that graphics level instead of Low)
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
   if (process.env.LEVEL) await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); } catch (e) {} }, process.env.LEVEL);   // (LEVEL=high, balanced or fast, which it is without: what is built only on the higher levels stands there too)
   if (process.env.SAVE) await page.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); }, JSON.parse(fs.readFileSync(process.env.SAVE, 'utf8')));   // (SAVE=file.json: a stored game, its localStorage as one object, is loaded instead of a new one)

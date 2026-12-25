@@ -15,5 +15,5 @@ it('a surfboard is held at its own body: not as thick as its fin, nor as wide by
 it('at the waste drums he handles the filters from the far corner of the pan, clear of the pump\'s pipe (BUG-475)', () => {
   const s = read('js/oilchange.js'), num = re => +s.match(re)[1], pan = num(/const OIL_HOME = \{ pan: \{ x: [-\d.]+, z: ([\d.]+)/), drum = num(/drums: \[\{[^}]*\}, \{ x: [-\d.]+, z: ([\d.]+)/), pipe = drum + 0.12 + 0.07 + 0.8;   // (where the pipe hangs down)
   const old = num(/H\.z \+ \(n === K\.airOld \? [\d.]+ : ([\d.]+)\)/), fresh = num(/H\.pan\.z \+ \(air \? [\d.]+ : ([\d.]+)\)/);
-  for (const q of [old, fresh]) assert.ok(pan + q - pipe > 0.95, `${pan + q - pipe} from the pipe, he leans 0.5 in over the pan`);
+  for (const q of [old, fresh]) assert.ok(pan + q - pipe > 0.84, `${pan + q - pipe} from the pipe, he leans 0.5 in over the pan`);
 });

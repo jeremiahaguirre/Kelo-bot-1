@@ -385,9 +385,9 @@ function buildKeloHouse3D() {
       const quilt2 = quilt(0.24, 0.05, fabricMat(0xd1fae5), floorY + 0.662, bedFoot - quiltLen + 0.12, 2);
       const bedPillow = cushion(1.2, 0.2, 0.45, fabricMat(0xfff7ed), bedX, floorY + 0.72, bedHead + 0.35, { round: [0.2, 0.1, 0.14], rumple: 0.03, edge: 0.05 });
       // It all gives under him (js/softrest.js)
-      if (typeof softRestPlace === 'function') softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6);
+      if (typeof softRestPlace === 'function') (softRestPlace('bed', house, [mattress, quilt1, quilt2, bedPillow], 0.24, () => !state.isWalking && (state.currentLocKey === 'bed' || keloClipHolds()) && Math.hypot(keloGroup.position.x - TOWN_LOCATIONS.bed.x, keloGroup.position.z - TOWN_LOCATIONS.bed.z) < 1.6)).pillow = bedPillow;
       // where his hips are as he lies, sits on its edge and gets up beside it (js/kelo-clips.js keloBedPose)
-      HOUSE.bedLie = { x: HOUSE.x + bedX, edge: HOUSE.x + bedX + bedW / 2 - 0.03, y: floorY + 0.84, sit: floorY + 0.79, floor: floorY, hipZ: TOWN_LOCATIONS.bed.z - KELO_LEG_Y };
+      HOUSE.bedLie = { x: HOUSE.x + bedX, edge: HOUSE.x + bedX + bedW / 2 - 0.03, y: floorY + 0.84, sit: floorY + 0.79, floor: floorY, hipZ: TOWN_LOCATIONS.bed.z - KELO_LEG_Y, head: HOUSE.z + bedHead + 0.06 };   // (head: the front of the headboard's rail)
       HOUSE.bedSide = { x: HOUSE.x + bedX + bedW / 2 + 0.42, z: HOUSE.z + bedFoot - 1.5 };   // where he stands before he gets in: beside it, so far up that his legs swing in clear of the footboard (js/scene.js walkGoalFor)
       // Headboard with a rounded top rail
       box(bedW + 0.2, 1.3, 0.1, darkWood, bedX, floorY + 0.65, bedHead - 0.02);
@@ -842,9 +842,18 @@ function houseMirrorStill(c) {
       H.ball.center.copy(keloGroup.position); H.ball.center.y += 1.5; H.ball.radius = 3;
       return !H.view.setFromProjectionMatrix(H.m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)).intersectsSphere(H.ball);
     }
+// It hangs on the inside of the front wall: from out in front of the house (12 u off: nearer, its edge shows
+// a hair's breadth slantwise through the window), with that wall whole, nobody sees it, and its four parts are not drawn
+function houseMirrorBehindWall() {
+      const H = houseMirror; if (!H.frame && H.mesh.parent) H.frame = H.mesh.parent.children.find(o => o.userData.buildingModel === 'wall-mirror.glb');
+      if (!H.frame || !camera) return;
+      H.mesh.getWorldPosition(H.at);
+      H.frame.visible = !(camera.position.z > H.at.z + 1 && camera.position.distanceToSquared(H.at) > 144 && houseFrontWall && houseFrontWall.mat.opacity > 0.995);
+    }
 function houseMirrorFrame() {
       const H = houseMirror, m = H.mesh;
       if (!m || typeof renderer === 'undefined' || !renderer) return;
+      houseMirrorBehindWall();
       if (!houseMirrorSeen()) { m.visible = false; H.n = 0; return; }   // (from afar: the model's own bright glass)
       const L = HOUSE_MIRROR_LEVELS[typeof graphicsLevel !== 'undefined' && graphicsLevel] || HOUSE_MIRROR_LEVELS.balanced;
       if (!H.rt || H.rt.height !== L.px) {

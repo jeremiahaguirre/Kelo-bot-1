@@ -21,7 +21,10 @@ const play = async ({ step, arg, wait, free, own }) => {
     // (a trip that failed says what the driving wrote down on the way: the last of it)
     const why = r === true ? '' : ' << ' + NOTES.slice(n0).filter(e => /^fuel-|gave|blocked|fail|stuck|held/.test(e.w)).slice(-14).map(e => JSON.stringify(e).replace(/"/g, '')).join(' ') + ' >>';
     return `${typeof r === 'object' ? JSON.stringify(r) : r} {${Math.round(driven - a)} m}${why}`; }, max); };
-  const put = (v, at) => { Object.assign(v, { x: at[0], z: at[1], rotY: at[2] }); renderVehicles3D(); };
+  // (the test sets a vehicle down in one frame. In another vehicle that is the test's own fault, never a drive's: it says so as a step not
+  // done. The touch itself still counts, so nothing is hidden. BUG-514: part v10 put two trucks on one spot, "338.5 cm in a pickup")
+  const standsIn = v => { const m = vehicleMeshes[v.id]; if (!m || typeof vsVehiclesNear !== 'function') return ''; m.updateMatrixWorld(true); const A = []; vsVehiclesNear(m.position.x, m.position.z, 20, new Set([v.id]), A); return [...vsTouches(vsPlace(vsBoxes(v.id, m).out, m.position.x, m.position.y, m.position.z, m.rotation.y), A, 0)].filter(q => q[1] > 0.05).map(q => q[0].name).join(', '); };
+  const put = (v, at) => { Object.assign(v, { x: at[0], z: at[1], rotY: at[2] }); renderVehicles3D(); const w = standsIn(v); if (w) plain('THE TEST set ' + v.name + ' down', async () => 'false: in ' + w, 1000); };
   for (const [n, ...at] of arg.put || []) put(await REG(n), at);
   const at = v => { state.botPos = { ...boardingSpot(v) }; state.targetPos = { ...state.botPos }; };
   const D = (v, x, z, rotY) => { v.fuel = 100; v.wear = 0; return driveVehicle(v, { x, z }, 'a drive', rotY === undefined ? {} : { rotY }); };
@@ -49,7 +52,7 @@ const play = async ({ step, arg, wait, free, own }) => {
       // (one that drives to the pump by itself: the trailer brought to it all the same)
       await step('the fuel trailer to ' + (arg.v || 'the excavator'), () => own(async () => { if (fuelIsTracked(ex)) return fuelDepotRefuel(ex); state.isPracticing = true; try { return await fuelBringToMachine(ex, fuelNeededBy(ex)); } finally { state.isPracticing = false; } }), 1500000);
       await step('where', async () => `machine ${p(ex)} fuel ${ex.fuel} [${had.join('; ')}] ${NOTES.filter(e => /^fuel-/.test(e.w)).map(e => JSON.stringify(e).replace(/"/g, '')).join(' ')}`); },
-    hall: async () => { buildGarageHall3D(); for (const n of arg.vs) { const v = await REG(n), bay = garageHallBays().find(b => b.key === 'g2'); put(v, laExpansionOn() ? [62, -103, 0] : [bay.front.x + 14, bay.front.z + 6, 0]); at(v); await wait(500); await step(n + ' into the garage hall and out', () => busy(() => garageHallVisit(v, 'oil', bay, {})), 900000); await free(); put(v, laExpansionOn() ? [40, -106, 0] : arg.away); } },
+    hall: async () => { buildGarageHall3D(); for (const n of arg.vs) { const v = await REG(n), home = [v.x, v.z, v.rotY || 0], bay = garageHallBays().find(b => b.key === 'g2'); put(v, laExpansionOn() ? [62, -103, 0] : [bay.front.x + 14, bay.front.z + 6, 0]); at(v); await wait(500); await step(n + ' into the garage hall and out', () => busy(() => garageHallVisit(v, 'oil', bay, {})), 900000); await free(); put(v, home); } },   // (each back to its own bay: both at one spot stood in each other)
     // a trip of his own with a machine on a trailer, and every frame: how far the coupler is off the ball, the angle at the hitch, how far trailer and load go in one frame
     trailer: async () => { const c = await REG(arg.cargo), t = await REG(arg.trailer), w = await REG(arg.tow); if (arg.from) put(c, arg.from); if (arg.stow) { stowBoatOnTrailer(c); renderVehicles3D(); }
       ['tow strap', 'A trailer hitch with a ball mount', 'A set of ratchet straps', 'A set of chains and load binders', 'A set of tow chains', 'A set of tire chains'].forEach(n => state.toolInventory.push(n)); tripStateNow().bogged.snowmobile = 1; state.lastSeason = null; at(w); await wait(500);
@@ -95,7 +98,7 @@ const P = {
   v23: { fleet: ['A pickup truck', GRAIN], job: 'bowser', v: GRAIN, from: [40, -138, 0.2] },
   v24: { fleet: ['A pickup truck', PAVER], job: 'bowser', v: PAVER },
   v25: { fleet: ['A pickup truck', SCREEN], job: 'bowser', v: SCREEN },
-  v10: { fleet: all(), job: 'hall', vs: ['A pickup truck', 'A dump truck'], away: [72, -140, 0] },
+  v10: { fleet: all(), job: 'hall', vs: ['A pickup truck', 'A dump truck'] },
   v11: { fleet: ['A pickup truck', 'A snowmobile'], job: 'trailer', cargo: 'A snowmobile', trailer: SNOWT, tow: 'A pickup truck', to: 'mountain', day: 100 },
   v12: { fleet: ['A dump truck', 'A KX308 excavator'], job: 'trailer', cargo: 'A KX308 excavator', trailer: LOWBOY, tow: 'A dump truck', to: null },
   v13: { fleet: ['A pickup truck', 'A rowboat'], job: 'trailer', cargo: 'A rowboat', trailer: 'A boat trailer', tow: 'A pickup truck', to: null, stow: true, day: 200 },

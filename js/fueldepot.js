@@ -305,6 +305,17 @@ function fuelDrawbarSpot(cx, cz, r) {
 // then he rolls the bowser the last bit on its jockey wheel onto the hitch (a walking pace, never a jump). False if
 // the truck could not line up within reach of the jockey wheel (1.2 u, 0.2 rad).
 const FUEL_HITCH_OUT = 32;   // units
+// From ahead of the trailer, facing away from it: one curve in reverse that ends dead on the spot (js/manoeuvre.js drvLineUpPath). For driveVehicle's opts.planned; null:
+// no room for it, the turn is searched for. (From 32 u ahead and 2 u aside the search found nothing in 70,000 looks, and no trailer was hitched)
+function fuelBackLine(tow, goal, r) {
+      if (typeof drvLineUpPath !== 'function' || typeof manPoseHits !== 'function') return null;
+      return async from => {
+        if (Math.cos(from.h - r - Math.PI / 2) < 0.7) return null;
+        const me = drvSize(tow, vehicleMeshes[tow.id]), hard = manHardGrid(goal, from, me), others = drvOtherVehicles(me), fp = manFootprint(me), start = manPoseHits(from.x, from.z, from.h, me, hard, others, fp);
+        const path = drvLineUpPath(from, from.h, goal, r + Math.PI / 2, me.turnR * 1.1, q => q[0].rev && q.every((o, i) => i % 2 || manPoseHits(o.x, o.z, o.h, me, hard, others, fp) <= start));
+        return path ? { goal: { ...goal }, path } : null;
+      };
+    }
 async function fuelHitchUp(tow) {
       const b = fuelDepotBowser, r = b.rotation.y, m = vehicleMeshes[tow.id];
       if (!m) return false;
@@ -319,7 +330,7 @@ async function fuelHitchUp(tow) {
         // (facing the wrong way between the depot and the parked machines there is no room for the dump truck to turn: the second time it goes
         // out to the open ground ahead of the trailer first, stands in line there and comes back in reverse)
         if (tryN) { const out = { x: goal.x + Math.cos(r) * FUEL_HITCH_OUT, z: goal.z - Math.sin(r) * FUEL_HITCH_OUT }; await driveVehicle(tow, out, `Turning the ${fuelPlain(tow)} round for the fuel trailer`, { rotY: r }); }
-        if ((await driveVehicle(tow, goal, `Backing the ${fuelPlain(tow)} up to the fuel trailer`, { rotY: r })) === false) { if (tryN) return false; continue; }
+        if ((await driveVehicle(tow, goal, `Backing the ${fuelPlain(tow)} up to the fuel trailer`, { rotY: r, planned: fuelBackLine(tow, goal, r) })) === false) { if (tryN) return false; continue; }
         const L = lined();
         if (L.d <= 1.2 && L.e <= 0.2) {
           // he walks to the drawbar and rolls it onto the hitch
@@ -391,15 +402,18 @@ function fuelFootWay(v, tow, stop, round, from = null) {
         for (let d = 0; d <= most; d += 0.15) for (let k = 0; k < (d ? 16 : 1); k++) { const q = { x: p.x + Math.cos(k * Math.PI / 8) * d, z: p.z + Math.sin(k * Math.PI / 8) * d }; if (!pointBlocked(q.x, q.z, q)) return q; }
         return null;
       }, way = (p, q) => segmentClear(p.x, p.z, q.x, q.z, q) || !pathLegSearch(p, q, 8, PATH_FINE, true).partial;
-      worldObstacles = round.concat(fuelDrawnBoxes(tow.id, m, stop.x, stop.z, stop.rotY), fuelDrawnBoxes('bowser', fuelDepotBowser, b.x, b.z, b.rotY));
+      const rigs = [...fuelDrawnBoxes(tow.id, m, stop.x, stop.z, stop.rotY), ...fuelDrawnBoxes('bowser', fuelDepotBowser, b.x, b.z, b.rotY)];
+      worldObstacles = round.concat(rigs);
       try {
         // (he steps down beside the door, the last bit up to a machine he goes on his own feet, js/fuelhose.js fuelStandAt)
         const a = room(from, 1.2), p = room(by, 0.6);
         if (!a || !p || !way(a, p)) return null;
         for (const F of fuelFillers(v, by)) {
           const L = fuelHoseWay(reel, F.at, fuelRoundBox(v)); let len = 0; for (let i = 1; i < L.length; i++) len += Math.hypot(L[i].x - L[i - 1].x, L[i].z - L[i - 1].z);
-          const s = len <= FUEL_BOWSER.hoseM * 1.6 ? room(F.stand, 0.9) : null;
-          if (s && way(p, s)) return F;
+          // (before the filler: where his walk takes him, and room there for the last step in to it. Any free spot near by was taken for it, and between
+          // truck and bulldozer, 1.2 u apart, he stood with the nozzle in his hand)
+          const s = fuelBefore(F.stand, F.face);
+          if (len <= FUEL_BOWSER.hoseM * 1.6 && s && !pointBlocked(s.x, s.z, s) && !rigs.some(o => obstacleProbe(o, F.stand.x, F.stand.z).d < 0.5) && way(p, s)) return F;
         }
         return null;
       } finally { worldObstacles = was; }

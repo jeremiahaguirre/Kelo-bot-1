@@ -537,8 +537,12 @@ async function laLeaveForPost(shop, { sl, b }, S) {
       if (!o || carriedObject !== o) return way;
       const p0 = { ...indoorTrip.pos }, at = inner.localToWorld(new THREE.Vector3(sl.x, sl.y, sl.z));
       await laStepNear(at);
+      // (leaning in to it, as he took it: with the squat of putting a thing down his knees went into the umbrellas' tub, BUG-487)
+      const grip = at.clone(), long = sl.kind === 'surfboard' || sl.kind === 'rug'; if (sl.kind !== 'boogie') grip.y += LA_GARMENT_SIZE[sl.kind].h * LA_U * 0.45;
+      const rise = !long && typeof garageBendTo === 'function' ? await garageBendTo(grip) : null;
       await laStockReturn(st, sl);
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+      if (rise) await rise();
       sl.sold = true;
       // (the tag: a red card on the side he stands at, hung on by his right hand)
       const box = laSlotBox(sl), c = box.getCenter(new THREE.Vector3()), me = inner.worldToLocal(new THREE.Vector3(indoorTrip.pos.x, 0, indoorTrip.pos.z)), dx = me.x - c.x, dz = me.z - c.z, d = Math.hypot(dx, dz) || 1, half = box.getSize(new THREE.Vector3()).multiplyScalar(0.5);
@@ -551,7 +555,7 @@ async function laLeaveForPost(shop, { sl, b }, S) {
       await laWait(400);
       if (typeof clearKeloReach === 'function') clearKeloReach(reach);
       if (up) await up();
-      if (Math.hypot(indoorTrip.pos.x - p0.x, indoorTrip.pos.z - p0.z) > 0.1) { indoorTrip.back = true; try { await tripWalk([p0], 1.6); } finally { indoorTrip.back = false; } }
+      await laStepBack(p0);
       return way;
     }
 // The room a thing on its slot takes, in the shop's frame

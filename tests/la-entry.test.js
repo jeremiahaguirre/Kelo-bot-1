@@ -108,6 +108,40 @@ describe('the first drawing of each world happens behind the black, a little a f
       if (!off) { assert.equal(r.asked, 500, 'every material was prepared'); assert.equal(r.wrongLayer, 0); assert.ok(r.used); }
     }
   });
+  it('BUG-164: from the last stone of LA to its first drawing the camera draws nothing and it counts as the dark, called off or not', async () => {
+    for (const off of [false, true]) {
+      const ctx = trip();
+      const r = await runInCtx(ctx, `${RENDERER} (async () => {
+        var solid = globalThis.solid = { pass: 0 }; globalThis.solidScanFrame = () => { solid.pass += 0.25; };
+        const L = 1 << LA_LAYER; let between = 0, light = 0, seen = 0, late = null;
+        onFrame = n => {
+          renderer.info.render.frame++;
+          if (laTrip.inLA && !laTrip.warming) { between++; if (!laTrip.dark) light++; }
+          const ready = asked.filter(a => a.mask === L).length >= 41;   // (the city's 40 and the one that came late)
+          if (laTrip.inLA && !ready && camera.layers.mask === L) seen++;
+          if (laTrip.warming && !late && asked.length > 5) { late = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); late.layers.enable(LA_LAYER); laWorld.group.add(late); if (${off}) laTrip.abort = true; }
+        };
+        const W = await laSceneEnterFrames(), at = [laTrip.dark, camera.layers.mask];
+        try { await laFirstDraw(); } catch (e) {}
+        return { at, between, light, seen, late: Boolean(late) && asked.some(a => a.uuid === late.material.uuid), dark: laTrip.dark, mask: camera.layers.mask, on: late.layers.isEnabled(LA_LAYER) };
+      })()`);
+      assert.deepEqual([...r.at], [true, 32]);
+      assert.ok(r.between > 2, 'the frames the index of solid things takes: ' + r.between);
+      assert.deepEqual([r.light, r.seen, r.dark, r.mask, r.on], [0, 0, false, 32, true]);
+      if (!off) assert.ok(r.late, 'what came in meanwhile is prepared too');
+    }
+  });
+  it('home: what is hidden just now but was drawn before is prepared too', async () => {
+    const ctx = trip();
+    const r = await runInCtx(ctx, `${RENDERER} (async () => {
+      const made = new Set(); renderer.properties.get = m => (made.has(m) ? { currentProgram: {} } : {});
+      const put = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial()); scene.add(m); return m; }, on = put(), hidden = put(), never = put();
+      made.add(on.material).add(hidden.material); hidden.visible = never.visible = false;
+      await laHomeFirstDraw();
+      return [on, hidden, never].map(o => asked.some(a => a.uuid === o.material.uuid));
+    })()`);
+    assert.deepEqual([...r], [true, true, false]);
+  });
   it('home: prepared for home\'s camera while it draws nothing, then seen again, also when it is called off', async () => {
     for (const off of [false, true]) {
       const ctx = trip();

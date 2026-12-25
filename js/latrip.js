@@ -48,7 +48,7 @@ function laState() {
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
   walkRoot: null, inLA: false, cam: null, camCur: null, reason: '', abort: false, ticket: null,
-  saved: null, homeHidden: false, inHall: false, overBridge: false
+  saved: null, homeHidden: false, inHall: false, overBridge: false, dark: false
 };
 
 function laTripPhase() { return laTrip.phase; }
@@ -666,11 +666,18 @@ async function laSceneEnterFrames() {
       }
       laTrip.enterAt = t0;
       laTrip.inLA = true;
+      // (still in the dark until laFirstDraw is done: taken for a picture he sees, all of LA's shaders were made a second time beside the
+      // real ones, for lamps without the train's, up to 14 in one frame: 283 ms. BUG-164)
+      laTrip.dark = true;
       if (laWorld && typeof solid !== 'undefined') laWorld.solidFrom = Math.max(1, solid.pass);   // (js/lacity.js laWalkFree: the index knows LA two rounds from here)
       laShowLayers(true);
       laSetBounds(true);
       // (what is solid here is known before the black lifts, and before its people come: js/solid.js)
-      if (typeof solid !== 'undefined') for (let i = 0; i < 240 && solid.pass < W.solidFrom + 2; i++) { solidScanFrame(LA_SLICE_MS / 2); await keloNextFrame(); }
+      // (nothing is drawn meanwhile: LA whole in one picture, before its shaders are there, stood 133 ms)
+      if (laCanWarm()) camera.layers.set(LA_HOLD_LAYER);
+      try {
+        if (typeof solid !== 'undefined') for (let i = 0; i < 240 && solid.pass < W.solidFrom + 2; i++) { solidScanFrame(LA_SLICE_MS / 2); await keloNextFrame(); }
+      } finally { if (typeof camera !== 'undefined' && camera && camera.layers.mask === 1 << LA_HOLD_LAYER) camera.layers.set(LA_LAYER); }
       return laWorld;
     }
 // laSceneExit over many frames (the trip home): LA is out of the scene at once, and thrown away a little a frame. The
@@ -753,9 +760,14 @@ async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn 
 // LA drawn for the first time, a few things a frame, behind the black (the camera is on LA's layer; a thing not on it
 // yet is not drawn). At the end everything is on the layer, whatever happened.
 async function laFirstDraw() {
-      if (!laCanWarm()) return;
-      const held = [];
-      scene.traverse(o => { if (laDrawn(o) && o.layers.isEnabled(LA_LAYER)) { o.layers.disable(LA_LAYER); held.push(o); } });
+      if (!laCanWarm()) { laTrip.dark = false; return; }
+      const held = [], cam = camera.clone();
+      const hold = () => { const from = held.length; scene.traverse(o => { if (laDrawn(o) && o.layers.isEnabled(LA_LAYER)) { o.layers.disable(LA_LAYER); held.push(o); } }); return held.slice(from); };
+      hold();
+      // (what comes in meanwhile, a person's model, is not drawn before its shader is there either: the camera draws nothing until then)
+      cam.layers.set(LA_LAYER);
+      cam.updateMatrixWorld();
+      camera.layers.set(LA_HOLD_LAYER);
       laTrip.warming = true;
       shaderWarm.away++;
       let done = 0, last = [];
@@ -766,7 +778,17 @@ async function laFirstDraw() {
         for (const until = performance.now() + 6000; typeof surfaceFitWaits === 'function' && surfaceFitWaits() && performance.now() < until;) await frame();
         // (the things that are alike: their copies' shaders are made with the rest, js/twins.js)
         if (typeof twinsAhead === 'function') { await twinsAhead(frame, LA_SLICE_MS); if (twins.root) twins.root.children.forEach(o => { o.layers.disable(LA_LAYER); held.push(o); }); }
-        await laPrepareInFrames(held, camera);
+        // (for the lamps the picture will have, the train's too; more of them meanwhile: once again for those)
+        const lamps = () => (typeof steadyLights !== 'undefined' ? steadyLights.want.point + ',' + steadyLights.want.spot : '');
+        for (let round = 0, was; round < 3; round++) {
+          laHoldLights(cam); was = lamps();
+          await laPrepareInFrames(held, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
+          for (let late = hold(), n = 0; late.length && n < 3; late = hold(), n++) await laPrepareInFrames(late, cam, LA_SLICE_MS, fn => { laHoldLights(cam); return fn(); });
+          laHoldLights(cam);
+          if (lamps() !== was) continue;
+          if (typeof steadyLights !== 'undefined') steadyLights.made = { ...steadyLights.want };   // (all of LA is made for them: not again once he sees it)
+          break;
+        }
         // Then their pictures, every one a material uses, a few milliseconds a frame
         held.forEach(o => laMaterialsOf(o).forEach(shaderWarmTexturesOf));
         while (shaderWarmPictures.queue.length || shaderWarmArrived.length) { shaderWarmSend(LA_SLICE_MS); await frame(); }
@@ -775,6 +797,9 @@ async function laFirstDraw() {
           held.forEach(o => { if (o.isMesh) shaderWarmShapeOf(o); });
           while (!shaderWarmShapeSend(LA_SLICE_MS, LA_SHAPES_A_FRAME, 4 << 20)) await frame();
         }
+        hold();
+        camera.layers.set(LA_LAYER);
+        laCountLamps();
         // (a frame with nothing new in it, to tell what the new things cost)
         const at = performance.now();
         let per = 120;
@@ -803,7 +828,8 @@ async function laFirstDraw() {
         }
         await keloNextFrame();
       } finally {
-        laTrip.warming = false;
+        laTrip.warming = laTrip.dark = false;
+        if (camera.layers.mask === 1 << LA_HOLD_LAYER) camera.layers.set(LA_LAYER);
         shaderWarm.away--;
         shown.forEach(g => { g.visible = false; });   // (js/lashops.js shows the near ones again)
         last.forEach(o => { o.frustumCulled = true; });
@@ -820,6 +846,9 @@ async function laHomeFirstDraw() {
       laTrip.building = true;
       try {
         scene.traverseVisible(o => { if (laDrawn(o) && o.layers.isEnabled(0)) list.push(o); });
+        // (and what is hidden just now but was drawn before: the oil corner's joined things came back with four shaders in one frame, 133 ms)
+        const shown = new Set(list);
+        scene.traverse(o => { if (laDrawn(o) && o.layers.isEnabled(0) && !shown.has(o) && laMaterialsOf(o).some(m => renderer.properties.get(m).currentProgram)) list.push(o); });
         // (a lamp that came on meanwhile: what was made before it is made for the new count too)
         const lamps = () => (typeof steadyLights !== 'undefined' ? steadyLights.want.point + ',' + steadyLights.want.spot : '');
         for (let round = 0, was; round < 3; round++) {
@@ -1054,7 +1083,7 @@ async function laTripStart(reason = 'Off to LA') {
         laTripAbortHome(true);
         return false;
       } finally {
-        laTrip.busy = false;
+        laTrip.busy = laTrip.dark = false;
         if (!ok && laTrip.phase === 'home') state.isBusy = false;
         if (typeof renderAllUI === 'function') try { renderAllUI(); } catch (e) {}
       }

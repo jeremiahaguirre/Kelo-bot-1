@@ -60,6 +60,8 @@ if (typeof parkingSlotsFor === 'function') {
   const farmOrigSlots = parkingSlotsFor;
   parkingSlotsFor = function (type, name = '') {
       const own = type && farmSite() && farmBay(type.kind);
+      // (no farm yet: a bay of the Machine Park long enough for the grain truck, 14.5 u. In the yard's its tail stuck at the crate pad, driven as wide as it is)
+      if (!own && type && type.kind === 'graintruck' && typeof parkBaysFor === 'function') return parkBaysFor(type.kind);
       return own ? [own] : farmOrigSlots(type, name);
     };
 }

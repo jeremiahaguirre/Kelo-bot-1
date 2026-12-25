@@ -184,4 +184,26 @@ describe('LA surf', () => {
           const area = (laSurfColAt(S, c1) - laSurfColAt(S, c0)) * (S.rows[r1] - S.rows[r0]); most = Math.max(most, Math.abs(sum - area) / area); } } return most; })()`);
     assert.ok(worst < 1e-3, `${(worst * 100).toFixed(1)} % laid on twice`);
   });
+
+  it('far off the grid thins out by gliding: a row or column is left out only once it lies on one that stays; whole with him on a board', () => {
+    ctx.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 3000); ctx.renderer = { domElement: { height: 720 } };
+    const r = run(`(() => { const out = { rows: [], off: 0, order: 0, glided: 0 }, P = laSurfPlace(), was = laSurfThinWant, on = laSurfMark.on; let want = 0; laSurfThinWant = () => want; laSurfMark.on = false;
+      for (const level of ['high', 'balanced', 'fast']) {
+        const plan = laSurfRowPlan(), cols = laSurfCols(LA_SURF_LOOK[level].step);
+        const S = { plan, cols, level, thinCols: -1, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), codesNow: new Float32Array(plan.length), U: { surfCols: { value: Array.from({ length: 80 }, () => new THREE.Vector4()) } }, plain: laSurfGeometry(cols, plan.length, level) }, T = S.plain.userData.thin;
+        const at = c => S.U.surfCols.value[c >> 2].getComponent(c & 3);
+        out.rows.push(T.rows.map(v => v.length));
+        for (let n = 0; n < 40; n++) for (const l of [0, 1]) for (const k of [0.3, 0.7, 1 - 1e-6]) {
+          want = l + k; S.thinSeen = null; laSurfStep(1000 + n * 3.1, 1); laSurfRows(plan, S.rows); laSurfThin(S, 0);
+          const R = S.rows, rows = T.rows[l]; for (let i = 1; i < rows.length; i++) out.order = Math.max(out.order, R[rows[i - 1]] - R[rows[i]]);
+          if (k < 0.999) { out.glided++; continue; }
+          for (const r of rows) if (T.rk[r] === l) out.off = Math.max(out.off, Math.abs(R[r] - R[T.rt[l][r]]), T.rk[T.rt[l][r]] > l ? 0 : 9);
+          for (let c = 0; c < cols; c++) if (T.ck[c] === l) out.off = Math.max(out.off, Math.abs(at(c) - at(T.ct[l][c])), T.ck[T.ct[l][c]] > l ? 0 : 9);
+        }
+        laSurfMark.on = true; want = 2; S.thinSeen = null; laSurfThin(S, 0); out.board = Math.max(out.board || 0, S.thin); laSurfMark.on = false;
+      }
+      laSurfThinWant = was; laSurfMark.on = on; return out; })()`);
+    for (const [a, b, c] of r.rows) assert.ok(a === 157 && b < a / 1.8 && c < b / 1.5, JSON.stringify(r.rows));
+    assert.ok(r.off < 1e-3, `left out ${r.off} u from one that stays`); assert.ok(r.order < 1e-3, `rows ${r.order} u out of order`); assert.ok(r.glided > 0); assert.equal(r.board, 0);
+  });
 });

@@ -284,19 +284,27 @@ function laSurfRows(plan, out) {
 // glide on to their neighbours, and only when they lie on them, with nothing between, are they left out: nothing jumps. Never with him on a board.
 // [begins, done]; drops: the same for the spray's drops, in real dots; ease: how fast, a second
 const LA_SURF_THIN = { at: [[14, 12.5], [12, 10.5]], drops: [9, 5.5], near: 12, ease: 1.2 };
-// (which rows stay: 2 always, 1 until three in four go, 0 the first to go; in the plan's order for one wave. Those between the shore and the first
-// two waves stay: the lace of foam lies there, and was gone without them)
+// (which rows stay: 2 always, 1 until three in four go, 0 the first to go; in the plan's order for one wave; laSurfThinPlan has the rest)
 const LA_SURF_KEEP = { lo: [0, 0, 1, 0], front: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0], lip: [2, 0, 1, 0, 0, 2, 0, 1, 0, 0, 2], back: [0, 1, 0, 2, 0, 1, 0, 2], hi: [0, 1, 0, 2] };
 function laSurfThinPlan(plan, C, bands, wide) {
-      const K = LA_SURF_KEEP, one = [...K.lo, ...K.front, ...K.lip, ...K.back, ...K.hi], rk = plan.map((p, r) => !r || (p.w < 2 && (p.lo > 0 || p.hi)) ? 2 : one[(r - 1) % one.length]), side = p => p.side || 0;
-      // (a row goes to the nearest one that stays, of its own wave and its own side of the lip)
-      const near = (r, l) => { for (let d = 1; d < plan.length; d++) for (const i of [r - d, r + d]) if (plan[i] && rk[i] >= l && plan[i].w === plan[r].w && side(plan[i]) === side(plan[r])) return i; return r; };
+      const K = LA_SURF_KEEP, one = [...K.lo, ...K.front, ...K.lip, ...K.back, ...K.hi], side = p => p.side || 0;
+      // (the first wave: with all the rows before and behind it, the lace of foam lies there and was gone without them. The next: its own shape. Those outside do not break
+      // yet: their crests. The whole sea out there is a few lines of the picture)
+      const stays = (p, r) => {
+        const k = one[(r - 1) % one.length]; if (!p.w) return p.lo > 0 || p.hi ? 2 : k;
+        return p.w === 1 ? (p.lo === 0.5 ? 2 : p.x === 13.5 || p.hi ? Math.min(1, k) : k) : p.side === -1 && !p.q ? 2 : Math.min(1, k);
+      };
+      const rk = plan.map((p, r) => !r || r === plan.length - 1 ? 2 : stays(p, r));
+      // (a row goes to the nearest one that stays, so none past another; one of the lip to one of its own side of it)
+      const find = (r, l, f) => { for (let d = 1; d < plan.length; d++) for (const i of [r - d, r + d]) if (plan[i] && rk[i] >= l && f(plan[i])) return i; return -1; };
+      const near = (r, l) => { const p = plan[r], a = side(p) ? find(r, l, o => o.w === p.w && side(o) === side(p)) : -1; return a >= 0 ? a : find(r, l, () => true); };
       // (columns: a band's two ends stay; on a level whose columns are wide apart already one step less goes)
       const ck = new Array(C).fill(0), ct = [new Array(C), new Array(C)];
       for (const B of bands) for (let c = B.c0; c <= B.c1; c++) { const j = c - B.c0; ck[c] = c === B.c1 || j % 4 === 0 ? 2 : j % 2 === 0 ? 1 : 0; if (wide && ck[c] < 2) ck[c]++; }
       for (let c = 0; c < C; c++) for (const l of [1, 2]) { let i = c; while (ck[i] < l) i--; ct[l - 1][c] = i; }
       const pick = (k, l, a, z) => { const o = []; for (let i = a; i <= z; i++) if (k[i] >= l) o.push(i); return o; };
-      return { rk, ck, ct, rt: [1, 2].map(l => plan.map((p, r) => rk[r] >= l ? r : near(r, l))), rows: [0, 1, 2].map(l => pick(rk, l, 0, plan.length - 1)), cols: bands.map(B => [0, 1, 2].map(l => pick(ck, l, B.c0, B.c1))) };
+      const rt = [1, 2].map(l => plan.map((p, r) => rk[r] >= l ? r : near(r, l)));
+      return { rk, ck, ct, same: rt.map(t => t.map((i, r) => plan[i].w === plan[r].w && side(plan[i]) === side(plan[r]))), rt, rows: [0, 1, 2].map(l => pick(rk, l, 0, plan.length - 1)), cols: bands.map(B => [0, 1, 2].map(l => pick(ck, l, B.c0, B.c1))) };
     }
 // How much of it is left out now, 0 to 2
 let laSurfThinDots = 99;   // (dots of the picture to a unit of the nearest wave)
@@ -313,7 +321,7 @@ function laSurfThin(S, now) {
       const was = S.thin || 0; S.thin = gone ? want : was + Math.max(-go, Math.min(go, want - was));   // (a cut of the camera: at once)
       const T = S.plain.userData.thin, l = Math.min(2, Math.floor(S.thin)), k = laSurfSmooth(0, 1, S.thin - l), to = l < 2 ? T.rt[l] : null, R = S.rows, N = S.codesNow;
       for (let r = 0; r < R.length; r++) N[r] = S.codes[r];
-      if (k > 0 && to) for (let r = 0; r < R.length; r++) if (T.rk[r] === l) { const i = to[r]; R[r] += (R[i] - R[r]) * k; N[r] += (S.codes[i] - N[r]) * k; }
+      if (k > 0 && to) for (let r = 0; r < R.length; r++) if (T.rk[r] === l) { const i = to[r]; R[r] += (R[i] - R[r]) * k; if (T.same[l][r]) N[r] += (S.codes[i] - N[r]) * k; }
       S.thinSet = l;
       if (S.spray) { const n = LA_SURF_LOOK[S.level].spray, [a, b] = LA_SURF_THIN.drops; S.spray.geometry.instanceCount = S.mist + Math.round((n - S.mist) * Math.max(0, Math.min(1, (laSurfThinDots - b) / (a - b)))); }
       const key = l + k; if (S.thinCols === key) return; S.thinCols = key;

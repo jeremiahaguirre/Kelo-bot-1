@@ -255,7 +255,8 @@ function cropStripStands(mesh, s, lo, hi, open = [[-Infinity, Infinity], [-Infin
       const key = lo + '|' + hi + '|' + open.join('|') + '|' + back;
       if (S.was[s] === key) return;
       S.was[s] = key;
-      const A = mesh.geometry.attributes, a = A.position.array, u = A.cropUp.array, B = S.base, i0 = s * S.perStrip, gone = hi <= lo, E = CROP_EDGE, on = {};
+      const A = mesh.geometry.attributes, a = A.position.array, u = A.cropUp.array, B = S.base, i0 = s * S.perStrip, gone = hi <= lo, E = CROP_EDGE, on = new Map(), f32 = Math.fround, G = S.gone || (S.gone = {}), was = G[s];
+      G[s] = gone;
       const in0 = gone ? lo : Math.min(lo + back, (lo + hi) / 2), in1 = gone ? lo : Math.max(hi - back, (lo + hi) / 2), z0 = S.z1 - (s + 1) * S.h, z1 = z0 + S.h;
       // how open a side is at x: wholly where nothing stands beside it, and that begins a little before the knife beside it
       // (a strip beside it that begins or ends where this one does opens nothing)
@@ -263,9 +264,14 @@ function cropStripStands(mesh, s, lo, hi, open = [[-Infinity, Infinity], [-Infin
       const ramp = d => E.low + (1 - E.low) * Math.max(0, Math.min(1, d / E.rise));
       for (let i = i0; i < i0 + S.perStrip; i++) {
         const x = B[i * 3], z = B[i * 3 + 2], c = Math.max(in0, Math.min(in1, x)), n0 = openAt(open[0], c), n1 = openAt(open[1], c), zc = gone ? z : Math.max(z0 + back * n0, Math.min(z1 - back * n1, z));
+        const same = a[i * 3] === f32(c) && a[i * 3 + 2] === f32(zc) && !gone && !was;
         a[i * 3] = c; a[i * 3 + 2] = zc;
-        if (c === x && zc === z && !gone) a[i * 3 + 1] = B[i * 3 + 1];
-        else { const k = c + '|' + zc; if (on[k] === undefined) on[k] = getAnalyticalGroundHeight(c, zc); a[i * 3 + 1] = on[k] + (S.up[i * 2] && !gone ? 0.05 : 0); }   // (of a strip that is gone nothing is left standing on end)
+        if (same) { /* (it lies where it lay: so does the ground) */ } else if (c === x && zc === z && !gone) a[i * 3 + 1] = B[i * 3 + 1];
+        else {
+          const held = c === in0 ? zc : c === in1 ? zc + 1e6 : null; let y = held === null ? undefined : on.get(held);
+          if (y === undefined) { y = getAnalyticalGroundHeight(c, zc); if (held !== null) on.set(held, y); }
+          a[i * 3 + 1] = y + (S.up[i * 2] && !gone ? 0.05 : 0);   // (of a strip that is gone nothing is left standing on end)
+        }
         if (S.up[i * 2]) u[i * 2] = gone ? 0 : Math.min(ramp(c - in0), ramp(in1 - c), 1 + (ramp(zc - z0 - back * n0) - 1) * n0, 1 + (ramp(z1 - back * n1 - zc) - 1) * n1);
       }
       A.position.addUpdateRange(i0 * 3, S.perStrip * 3); A.position.needsUpdate = true;

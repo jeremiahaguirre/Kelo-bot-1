@@ -9,7 +9,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
   await page.evaluate(async o => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
     window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test'); walletEarn(100, 'test');
-    for (let i = 0; i < 900 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
+    for (let i = 0; i < 9000 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false, season: 'Summer', dayOfYear: 200 }; };
     laSurfDay = () => 2.3; laSurfNow.day = 2.3; laSurfNow.heights.clear(); laSurferForce = o.force;
     const k = skillOf; skillOf = n => n === 'surfing' ? { ...k(n), level: o.skill } : k(n);

@@ -221,7 +221,8 @@ const keloLongRibsOf = { skin: null, n: 0, x: 0.3, left: 0, at: 0 };   // (left:
 const keloLongFrontOf = { skin: null, n: 0, z: 0.36, r: 0.37 };
 function keloLongFront() {
       const F = keloLongFrontOf, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : '', n = keloBody.children.length + keloHead.children.length; if (F.skin === skin && F.n === n) return F;
-      F.skin = skin; F.n = n; F.z = 0.36; F.r = 0.37;
+      if (F.skin !== skin) { F.z = 0.36; F.r = 0.37; }   // (looked at again as he bends over the board or lies on it: never less than it was, or the snout goes through it all the way home)
+      F.skin = skin; F.n = n;
       const v = new THREE.Vector3(), mb = keloBody.matrixWorld.clone().invert(), mh = keloHead.matrixWorld.clone().invert(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(), arms = new Set([keloLeftArm, keloRightArm]);
       const go = (o, head) => {
         if (!o.visible || arms.has(o) || fx.has(o)) return; head = head || o === keloHead;

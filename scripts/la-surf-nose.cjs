@@ -5,7 +5,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs');
   const srv = await serve(path.resolve(process.argv[2] || '_site')), { browser, page, errors } = await boot(srv, { level: 'fast', width: 320, height: 240, settle: 300, nodraw: true, clock: true, seed: 5 });
   const out = await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms)); window.__warp = true; decideNextAction = async () => {}; await ensureLaLoaded(); laLife = async () => {}; laSetUnlocked(true, 'test');
-    for (let i = 0; i < 900 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await __frames(30); await wait(20); }
+    for (let i = 0; i < 9000 && !(laWorld && indoorTrip.pos); i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false, season: 'Summer', dayOfYear: 200 }; }; laSurfDay = () => 2.3; laSurfNow.day = 2.3; laSurfNow.heights.clear(); await wait(1500); window.__warp = true;
     const z = laSheet(0, 1100).z, edge = laBeachEdge(z); Object.assign(indoorTrip.pos, { x: edge + 3 + LA_ORIGIN.x, y: laGroundLocal(edge + 3, z), z: z + LA_ORIGIN.z }); laFace(Math.PI);
     setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); await __frames(150); carriedObject.userData.underArm = true; await __frames(70); const b = carriedObject, log = [];

@@ -1,0 +1,1 @@
+{ const VS = vehClimbStart; window.__dk = []; vehClimbStart = function (v, dir, ...q) { const m = vehicleMeshes[v.id]; if (/KX308/.test(v.name)) out0.push(dir + ' y over ground ' + (m.position.y - getIslandGroundHeight(m.position.x, m.position.z)).toFixed(2) + ' by hand ' + Boolean(keloDoorOf(m))); return VS.call(this, v, dir, ...q); }; } window.out0 = [];

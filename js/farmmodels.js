@@ -388,11 +388,24 @@ function farmImplementModel(key) {
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
 const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard; lead: he is up on it that far before its edge, his foot is there before him (his thigh went 5 cm into it)
+// The floor inside one farm building (and its ramps) at a spot, or null: null too for a building without one of its own
+function farmFloorOf(key, x, z) {
+      if (key === 'farmhouse') return typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null;
+      if (key === 'coop') return typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null;
+      if (key === 'well') return typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null;
+      if (key === 'shed') return typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null;
+      if (key === 'milkhouse') return typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null;
+      if (key === 'packshed') return typeof farmPackFloorAt === 'function' ? farmPackFloorAt(x, z) : null;
+      return key === 'hayshed' && typeof farmHayFloorAt === 'function' ? farmHayFloorAt(x, z) : null;
+    }
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
-      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || (typeof farmByBuilding === 'function' && !farmByBuilding(x, z))) return null;
-      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump; const shed = typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null; if (shed !== null) return shed; const dairy = typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null; if (dairy !== null) return dairy; const packing = typeof farmPackFloorAt === 'function' ? farmPackFloorAt(x, z) : null; if (packing !== null) return packing; const hay = typeof farmHayFloorAt === 'function' ? farmHayFloorAt(x, z) : null; if (hay !== null) return hay;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
+      // (asked many times a frame: only the floor of the building he is by, js/farmland.js farmPlacesNow)
+      const L = typeof farmPlacesNow === 'function' ? farmPlacesNow() : null; let porch = !L;
+      if (L) for (const b of L) { if (Math.abs(x - b.x) > b.hw || Math.abs(z - b.z) > b.hd) continue; if (b.key === 'farmhouse') porch = true; const y = farmFloorOf(b.key, x, z); if (y !== null) return y; }
+      if (!porch) return null;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
       return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);

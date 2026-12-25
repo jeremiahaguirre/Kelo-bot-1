@@ -3204,7 +3204,7 @@ function findPath(from, to) {
 // With something in his arms that sticks out he keeps so far from a wall that it clears it too, where there is room: his ways hug the corners at his own
 // radius, and he swings wide of a bend at speed: the feed sack went along the big barn 16 to 21 cm deep in its boards. The bends of the way are moved, each as
 // far as the way stays clear (pathLoadRoom), and beside a wall he bears off from it as he goes (pathLoadBear)
-const PATH_LOAD = { most: 0.9, air: 0.12, o: null, at: 0, w: 0 };
+const PATH_LOAD = { most: 0.9, air: 0.12, o: null, at: 0, w: 0, near: { of: null } };
 function pathLoadNeed() {
       const o = !state.riding && typeof carriedObject !== 'undefined' && carriedObject, L = PATH_LOAD; if (!o || !o.parent || typeof THREE === 'undefined' || !THREE.Box3 || typeof keloGroup === 'undefined' || !keloGroup) return 0;
       const t = Date.now(); if (L.o === o && t - L.at < 1000) return L.w; if (L.o !== o) L.w = 0;
@@ -3214,7 +3214,7 @@ function pathLoadNeed() {
     }
 // Off the nearest wall: which way (a unit) and how much is wanting, or null where the other side is as near
 function pathLoadOff(x, z, need) {
-      const near = worldObstacles.filter(o => obstacleProbe(o, x, z).d < need + 0.3), room = (u, w) => near.reduce((d, o) => Math.min(d, obstacleProbe(o, u, w).d), need), d = room(x, z); if (d >= need - 0.01) return null;
+      const near = obstaclesNear(x, z, PATH_LOAD.near).filter(o => obstacleProbe(o, x, z).d < need + 0.3), room = (u, w) => near.reduce((d, o) => Math.min(d, obstacleProbe(o, u, w).d), need), d = room(x, z); if (d >= need - 0.01) return null;
       const gx = room(x + 0.05, z) - room(x - 0.05, z), gz = room(x, z + 0.05) - room(x, z - 0.05), l = Math.hypot(gx, gz); if (l < 1e-6) return null;
       const k = Math.max(0.05, need - d); return room(x + gx / l * k, z + gz / l * k) > d ? { x: gx / l, z: gz / l, k } : null;
     }

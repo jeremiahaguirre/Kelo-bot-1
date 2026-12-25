@@ -273,7 +273,7 @@ function cropFill(f, K, im, reach, want, swath) {
         if (swath && Math.abs(z - (f.z1 - (s + 0.5) * h)) > S.dz * 0.5) continue;
         for (let i = i0; i <= i1; i++) {
           const x = f.x0 + (i + 0.5) * S.dx, d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
-          if (d > reach * reach || (d > 10 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x)) continue;
+          if (d > reach * reach || (d > 10 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x, z)) continue;
           L.push({ d, k, i });
         }
       }
@@ -329,7 +329,7 @@ function farmFillCrop(f, force = false) {
       K.dx = cropSee.x; K.dz = cropSee.z; K.cos = cropSee.cos; K.key = K.cutting; K.x = camera.position.x; K.z = camera.position.z;
       const rows = Array.from({ length: K.n }, (_, i) => (look ? cropStanding(f, i) : null));
       // (in the strip under the knife both stand; the cut itself is drawn: cropPlantMaterial)
-      const stands = (s, x) => s === K.cutting || (rows[s] !== null && x > rows[s][0] && x < rows[s][1]), cut = (s, x) => s === K.cutting || !(rows[s] !== null && x > rows[s][0] && x < rows[s][1]);
+      const stands = (s, x) => s === K.cutting || (rows[s] !== null && x > rows[s][0] && x < rows[s][1]), cut = (s, x, z) => (f.soil === 'stubble' ? farmStripLook(f, x, z) === 'stubble' : s === K.cutting || !(rows[s] !== null && x > rows[s][0] && x < rows[s][1]));   // (and none where the plough has been)
       if (K.plants) cropFill(f, K, K.plants, reach + 3, stands);
       if (K.extra) cropFill(f, K, K.extra, near + 3, stands);
       // (a meadow lies wholly under it: its plants are not drawn at all, or the shading of corners would still see them)

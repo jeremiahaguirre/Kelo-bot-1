@@ -1732,7 +1732,7 @@ function farmRecolourSoil(f, mesh) {
       for (let i = 0; i < pos.count; i++) { farmSoilColourAt(c, f, pos.getX(i), pos.getZ(i)); col.setXYZ(i, c.r, c.g, c.b); }
       col.needsUpdate = true;
     }
-// (the crop itself: js/crops.js farmFillCrop)
+// The crop clumps: js/crops.js (farmFillCrop)
 // Weeds: rosettes and grassy weeds where the field's weed pressure is
 function farmFillWeeds(f) {
       const M = farmFieldMeshes[f.id];

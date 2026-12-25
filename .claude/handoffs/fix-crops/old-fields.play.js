@@ -1,0 +1,2 @@
+// The fields of a loaded save, as they are kept and as they stand (works on the build before js/crops.js too)
+await H.go(1500); const F = farmState(); farmFieldsFrame(); return F.fields.map(f => `${f.id} ${f.soil} ${f.crop} g ${f.g.toFixed(4)} w ${f.w.toFixed(3)} n ${f.n.toFixed(1)} op ${f.op ? f.op.key + ' ' + JSON.stringify(f.op.done) + ' of ' + f.op.n : '-'}${typeof cropHeight === 'function' && f.crop && farmFieldMeshes[f.id] && farmFieldMeshes[f.id].crop ? ` || drawn: ${farmFieldMeshes[f.id].crop.look} ${cropHeight(f.crop, f.g).toFixed(2)} m` : ''}`).join('\n');

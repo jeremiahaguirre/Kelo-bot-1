@@ -7,11 +7,11 @@
 const FARM_WELD = {
   seam: { x: 13.43, z: -4.7, half: 0.058 }, top: 0.89, table: [13.35, 14.15, -5.35, -4.05],                 // metres in the shed; the steel's top
   stand: [13.02, -4.6], gloves: { at: [13.02, -5.08], lie: [13.56, -5.1] },
-  round: [12.9, -5.95], hook: { at: [13.97, -6.05], x: 14.84, y: 1.49, z: -6.05 }, bench: { at: [8.12, -6.45], lie: [8.04, 0.922, -7.02] },
+  round: [12.9, -5.95], hook: { at: [13.97, -6.05], x: 14.84, y: 1.49, z: -6.05 }, bench: { at: [8.12, -6.45], lie: [8.04, 0.922, -7.08] },
   socket: [14.07, 0.29, -6.9], beadMs: 26000, steady: [0.17, 0.585],
   gunRest: { x: -0.4, z: 0.66 }   // (the torch, in the Studio table's units: before his right arm. On his left, as the Studio's lies, his cuff went 10 cm through his chest on the way)
 };
-const farmWeld = { t: 0, on: false, hinge: null, crack: null, bead: null, hood: null, hook: null, gloves: null, held: false, of: null, asked: 0 };
+const farmWeld = { t: 0, on: false, hinge: null, crack: null, bead: null, hood: null, hook: null, gloves: null, held: false, of: null, asked: 0, keep: false };
 // Hood, gloves and machine are the corner's own; its gas and wire are the Welding Studio's, the same bottle and spool (js/itemuse.js): one weld's worth a time, and what is out is asked for at the Post Office as there
 const farmWeldPlan = () => ({ process: 'mig', metal: 'steel', key: 'weld_mig', info: WELD_PROCESSES.mig, consumables: WELD_CONSUMABLES.mig.steel });
 const farmWeldStocked = () => WELD_CONSUMABLES.mig.steel.every(m => hasItem(m.re));
@@ -43,7 +43,8 @@ function farmWeldFrame(now) {
       const g = farmShedMade(), show = Boolean(farmShed.drawn); if (C.of !== g && C.hook) { [C.hook, C.hood, C.hinge, C.gloves, C.gun].forEach(o => { if (o) o.removeFromParent(); }); Object.assign(C, { hook: null, hood: null, hinge: null, gloves: null, gun: null }); } C.of = g;
       if (show && !C.hook) farmWeldMake(); if (!C.hook) return;
       C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on;
-      const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (!C.on) C.hinge.visible = show && due;
+      const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
+      if (!C.on) C.hinge.visible = show && (due || C.keep);
     }
 function farmWeldMake() {
       const C = farmWeld, W = FARM_WELD, was = weldRig.away, own = o => { o.traverse(q => { if (q.isMesh) { q.castShadow = false; q.receiveShadow = true; Object.assign(q.userData, { castLocked: true, solidPass: 'the welding corner\'s own things' }); } }); scene.add(o); return o; };
@@ -123,7 +124,7 @@ async function farmShedWeld() {
         farmWeldEnd(plan); plan = undefined;
         farmSay('Laying the hinge back', '🔩', 'Cool enough to carry. It goes back on the gate with the next round.'); if (!(await farmWeldGo(W.stand)) || !(await farmPackWork(800, () => farmWeldGrips(new THREE.Vector3(), new THREE.Vector3())))) return false;
         carry(); if (!(await farmShedStand(farmShedSpot(...W.bench.at, 0, -1))) || !(await farmWeldMove(bench, benchQ, 1100))) return false;
-        farmShedLog().weld = Math.floor(farmDayNow()); farmDiary('Welded the gate hinge', '🔥', 'The barn gate\'s hinge had cracked along its barrel. I tacked it at both ends and ran one bead over it at the table in the machine shed.'); ok = true; return true;
+        farmShedLog().weld = Math.floor(farmDayNow()); farmDiary('Welded the gate hinge', '🔥', 'The barn gate\'s hinge had cracked along its barrel. I tacked it at both ends and ran one bead over it at the table in the machine shed.'); ok = C.keep = true; return true;
       } finally { if (plan !== undefined) farmWeldEnd(plan); if (struck) useWeldSupplies(farmWeldPlan()); clearKeloReach(); weldRigFree('farm'); C.on = false; if (!ok) { farmWeldLay(); C.crack.visible = true; if (C.bead) { C.bead.removeFromParent(); C.bead = null; } } }
     }
 // The bead goes with the hinge from here on (the rig's own is wiped when it is put away)

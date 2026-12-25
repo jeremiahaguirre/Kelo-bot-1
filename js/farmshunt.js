@@ -69,7 +69,9 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 // tools, up to 3 m deep (2026-12-24). Here the way is looked for with tractor and tool as they are (farmPathClear), led by the distance to the place over
 // the farm's squares, round what stands there (farmGuide), and driven as planned, on open stretches at the pace of any drive
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
-const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
+// (tight: what a square costs where there is no room beside him, taken only when nothing else leads there. At 5 the guide led the small tractor from its bay to the plough through the
+// gap between the dryer and the bins, as wide as itself, and he stood 41 s looking for a way through)
+const FARM_ROUTE = { tight: 20, step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // (and on up the field road beside the pasture: his planned way ended at the pasture's corner post, and with the drill or the disc on he was held there on the
 // way into the north field, 25 s and more, 2026-12-24)
@@ -86,7 +88,7 @@ async function farmGuide(from, to) {
         const c = i % C, r = (i / C) | 0;
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           const a = c + dc, b = r + dr; if ((!dr && !dc) || a < 0 || b < 0 || a >= C || b >= G.rows) continue;
-          const j = b * C + a, k = cost(j) || (D.wide[j] === 2 && G.blocked[j] !== 1 && !W.crop(j) ? 5 : 0); if (!k) continue;
+          const j = b * C + a, k = cost(j) || (D.wide[j] === 2 && G.blocked[j] !== 1 && !W.crop(j) ? FARM_ROUTE.tight : 0); if (!k) continue;
           const g = f + (dr && dc ? 1.414 : 1) * G.cell * k; if (g < far[j]) { far[j] = g; push(g, j); }
         }
         if (!(++n & 255) && performance.now() - t0 > FARM_ROUTE.ms) { await keloNextFrame(); if (state.riding !== id) return null; t0 = performance.now(); }

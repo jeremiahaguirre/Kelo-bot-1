@@ -468,7 +468,11 @@ function buildStove3D() {
       const food = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.03, 14), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.8 }));
       food.position.y = 0.035;
       pan.add(panBody, handle, food);
-      pan.position.set(-0.3, 1.2, 0);
+      pan.position.set(-0.3, 1.2, 0.2);
+      pan.rotation.y = -1.0;   // (its handle towards him)
+      const spoon = new THREE.Group(), wood = new THREE.MeshStandardMaterial({ color: 0xb9884f, roughness: 0.8 });
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.5, 8), wood), bowl = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), wood);
+      stick.position.y = 0.27; bowl.scale.set(1, 0.9, 0.35); bowl.position.y = 0.03; spoon.add(stick, bowl); spoon.visible = false; g.add(spoon);
       pan.visible = false;
       g.add(pan);
       const steam = [];
@@ -483,7 +487,7 @@ function buildStove3D() {
       g.add(light);
       g.position.set(s.x, getAnalyticalGroundHeight(s.x, s.z), s.z);
       g.rotation.y = Math.PI / 2; // the door faces east, where he stands to cook
-      g.userData = { pan, food, steam, light, doorGlow: door.userData.glow, cooking: false };
+      g.userData = { pan, food, spoon, steam, light, doorGlow: door.userData.glow, cooking: false };
       scene.add(g);
       worldObstacles.push({ x: s.x, z: s.z, r: 0.8 });
       pastimeStoveGroup = g;
@@ -504,6 +508,18 @@ function pastimeRecipe() {
       return options.length ? pick(options) : null;
     }
 
+// At the hob: one hand on the pan's handle, the other stirs with the wooden spoon (its tip goes round in the food, its handle in his hand). stoveStirEnd: hands off, the spoon put away
+function stoveStir() {
+      const u = pastimeStoveGroup && pastimeStoveGroup.userData; if (!u || !u.spoon || typeof setKeloReach !== 'function') return;
+      const g = pastimeStoveGroup, up = new THREE.Vector3(0, 1, 0), tip = new THREE.Vector3(), top = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(), c = keloClock();
+      u.spoon.visible = true;
+      setKeloReach(() => {
+        const a = c() / 1000 * 1.7, P = u.pan.position; tip.set(P.x + Math.cos(a) * 0.08, P.y + 0.045, P.z + Math.sin(a) * 0.08); top.set(P.x - 0.06 + Math.cos(a) * 0.05, P.y + 0.42, P.z + 0.26 + Math.sin(a) * 0.04);
+        u.spoon.position.copy(tip); u.spoon.quaternion.setFromUnitVectors(up, r.copy(top).sub(tip).normalize()); g.updateMatrixWorld();
+        return { l: u.pan.localToWorld(l.set(0.45, 0.03, 0)), r: g.localToWorld(r.copy(top)) };
+      }, 30 * 60000, { held: true });
+    }
+function stoveStirEnd() { if (typeof clearKeloReach === 'function') clearKeloReach(); const u = pastimeStoveGroup && pastimeStoveGroup.userData; if (u && u.spoon) u.spoon.visible = false; }
 async function cookAMeal(originLabel = 'Cooking') {
       if (pastimeBusy()) return false;
       if (!pastimeStoveGroup) buildStove3D();
@@ -533,7 +549,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         u.pan.visible = true;
         u.food.material.color.setHex(recipe.color);
         state.microPose = 'procedural_custom';
-        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };
+        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false }; stoveStir();
         state.moodTitle = `Cooking ${recipe.meal}`;
         state.speechBubble = `In goes the ${recipe.from.replace(/ from my garden$/, '').replace(/^the /, '')}. It smells amazing already.`;
         renderAllUI();
@@ -557,6 +573,7 @@ async function cookAMeal(originLabel = 'Cooking') {
         await pastimeWait(2500);
         return true;
       } finally {
+        if (u.cooking) stoveStirEnd();
         u.cooking = false;
         u.pan.visible = false;
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';

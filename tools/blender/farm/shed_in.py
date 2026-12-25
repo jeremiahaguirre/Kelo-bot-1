@@ -132,7 +132,7 @@ box(n, gy, (.1, .16, .06), (0, Y(1.25), -7.36)); pipe(n, zn, [(0, Y(1.33), -7.35
 pipe(n, zn, [(.16, Y(4.9), -7.4), (.16, Y(1.2), -7.4)], .013, 8); box(n, bl, (.05, .12, .05), (.16, Y(1.35), -7.4)); lathe(n, br, [(0, -.06), (.014, -.06), (.014, 0), (0, 0)], (.16, Y(1.2), -7.4), 8)
 pipe('stock__hoses', pr, [(.16, Y(1.15), -7.4), (.17, Y(.4), -7.36), (.2, Y(.014), -7.0), (.1, Y(.014), -5.4), (-1.2, Y(.014), -4.6), (-1.0, Y(.014), -3.4), (-2.6, Y(.014), -3.2), (-3.5, Y(.014), -2.1), (-3.35, Y(.03), -1.28)], .009, 6, .4)
 box(n, st, (.06, .07, .16), (-3.33, Y(.035), -1.17), (0, .15, 0)); box(n, pbk, (.045, .05, .13), (-3.4, Y(.03), -1.24), (0, 1.3, 0)); lathe(n, st, [(0, 0), (.018, 0), (.018, .07), (0, .07)], (-3.32, Y(.04), -1.09), 8, 'z')
-# --- what stands about along the walls: buckets, a shop vac, boots, a scrap drum, a tarp on a pallet, cans, a clock and a calendar; chaff blown together in the corners
+# --- what stands about along the walls: buckets, a shop vac, boots, a scrap drum, a tarp on a pallet, cans, a clock and a calendar (the chaff in the corners is in the floor's picture: shed_floor.py)
 n = 'fit__about'
 for k in range(4): lathe(n, (pw, pye, pw, bl)[k], [(0, 0), (.125, 0), (.15, .3), (.156, .3), (.156, .32), (.146, .32)], (11.75, Y(k * .06), 7.5), 16)
 lathe(n, zn, [(0, .004), (.13, .004), (.17, .28), (.178, .285), (.165, .28), (.127, .012), (0, .012)], (12.2, Y(0), 7.55), 16)
@@ -143,7 +143,6 @@ pallet(n, 13.6, 7.25); box(n, bl, (.95, .22, .75), (13.6, Y(.232), 7.25), (0, .0
 for k, m_ in enumerate((pr, pr, pye)): jug(n, m_, -12.5 - k * .42, 0, 7.55, 1.9)
 lathe(n, wh, [(0, 0), (.15, 0), (.15, .03), (.16, .035), (.16, 0)], (.55, Y(2.25), 7.84), 22, mtx=rotm((-math.pi / 2, 0, 0))); [box(n, bk, (.008, l, .002), (.55 + math.sin(a) * l / 2, Y(2.25) + math.cos(a) * l / 2, 7.805), (0, 0, -a)) for l, a in ((.08, .9), (.12, 3.6))]
 box(n, wh, (.3, .42, .004), (-.35, Y(1.75), 7.86)); box(n, bl, (.3, .2, .005), (-.35, Y(1.86), 7.858)); [box(n, gy, (.26, .003, .005), (-.35, Y(1.56 + i * .035), 7.857)) for i in range(5)]
-for i, (x0, x1, z0, z1) in enumerate(((-14.85, -14.2, .4, 1.5), (-14.8, -13.6, 7.2, 7.85), (-4.1, -2.9, -7.85, -7.3), (1.9, 2.4, -7.85, -7.6), (10.85, 11.5, 7.2, 7.85), (14.2, 14.85, 6.2, 7.8), (12.7, 13.6, -7.85, -7.35), (14.3, 14.85, .3, 1.2), (-10.6, -10.9 + .9, 7.4, 7.85))): litter('stock__chaff', grain, x0, x1, z0, z1, Y(.002), .05, .16, i + 3, 16)
 # --- the broom, by itself: his hands take it (js/farmshed.js); at rest on the rail
 n = 'tool__broom'; pipe(n, ash_, [(0, .1, 0), (0, 1.2, 0)], .013, 8); box(n, ash_, (.45, .045, .07), (0, .1, 0)); [box(n, M('straw', 'bristle', 0xb08d4a, 0, .95), (.026, .08, .056), (-.21 + i * .03, .04, 0), (0, 0, .03 * math.sin(i * 2.1))) for i in range(15)]
 save('shed_in')

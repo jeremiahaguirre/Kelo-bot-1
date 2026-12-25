@@ -6,6 +6,7 @@ const FARM_SHED = {
   man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 6.5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
   ways: [[2.1, 6.5], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.5], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.7, 6.5]],
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
+  sight: { eave: 6, ridge: 7.6, pane: [2.5, 3.5], windows: [['b', -12.76, 1.5], ['b', -7.5, 1.8], ['b', 7.5, 1.8], ['b', 2.14, 1.8], ['e', -3.6, 1.8], ['e', 2.6, 1.8], ['w', 0, 1.8]], strip: [5.2, 2.2, 2.8], man: [2.1, 1, -0.12, 2.15], leaf: [2.2, 0.42, 1.34, 1.86] },   // (metres: the panes in its walls and doors, as tools/blender/farm/shed.py has them; sides as its back, east and west)
   lamp: { y: 4.4, lit: 90, day: 60, distance: 26, decay: 1.5 },
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
     sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2, stand: [12.28, 3.2], wheel: [12.65, 0.95, 3.3], r: 0.07, rest: [12.69, 0.985, 3.0] }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
@@ -40,6 +41,17 @@ function farmShedViewBox(p) {
       const g = p && !state.riding && farmShedMade(); if (!g) return null; const S = FARM_SHED, q = farmInLocal('shed', p, farmShed.c || (farmShed.c = {})), y0 = g.position.y + S.floor; if (Math.abs(q.x) > S.hw - 0.2 || Math.abs(q.z) > S.hd - 0.2 || p.y < y0 - 1 || p.y > y0 + 6 * FARM_U) return null;
       const r = farmBuildingRect('shed'), w = (S.hw - 0.3) * FARM_U, d = (S.hd - 0.35) * FARM_U, b = farmShed.box; if (b && b.x0 === r.x - w && b.z0 === r.z - d && b.y0 === y0) return b; return farmShed.box = { x0: r.x - w, x1: r.x + w, z0: r.z - d, z1: r.z + d, y0, y1: y0 + 5.2 * FARM_U };
     }
+// The hall as a room for js/roomsight.js, as the big barn is one: with the lens in there, what stands outside is drawn only where a window, a door's panes or an open door shows it
+function farmShedSight() {
+      const g = farmShedMade(); if (!g || !g.userData.panes || !g.userData.still) return null; const S = FARM_SHED, W = S.sight, U = FARM_U, f = farmInFlip('shed'), c = farmShedAt(0, 0), y0 = g.position.y - 0.3 * U, y = v => g.position.y + S.floor + v * U, y1 = y(W.ridge), hw = S.hw * U, hd = S.hd * U, box = { x0: c.x - hw, x1: c.x + hw, z0: c.z - hd, z1: c.z + hd, y0, y1 };
+      const wall = (axis, at, a, b) => ({ axis, at, a, b, y0, y1, holes: [] }), w = { b: wall('x', c.z - f * hd, box.x0, box.x1), f: wall('x', c.z + f * hd, box.x0, box.x1), w: wall('z', c.x - f * hw, box.z0, box.z1), e: wall('z', c.x + f * hw, box.z0, box.z1) };
+      const hole = (side, at, wide, lo, hi, shut) => { const m = (side === 'b' || side === 'f' ? c.x : c.z) + f * at * U, h = [m - wide * U / 2, m + wide * U / 2, y(lo), y(hi)]; if (shut) h.shut = shut; w[side].holes.push(h); };
+      for (const [side, at, wide] of W.windows) hole(side, at, wide, ...W.pane);
+      S.doors.forEach((x, i) => { hole('f', x, S.half * 2, -0.12, S.open, () => farmShed.roll[i] === 0); hole('f', x, ...W.strip); });
+      hole('f', ...W.man, () => farmShed.man === 0); hole('f', ...W.leaf);
+      const q = { x: 0, z: 0 };
+      return { box, walls: Object.values(w), ok: () => { if (farmBuildingMeshes.shed !== g || !g.visible) return false; farmInLocal('shed', camera.position, q); const h = (camera.position.y - g.position.y - S.floor) / U; return Math.abs(q.x) < S.hw - 0.15 && Math.abs(q.z) < S.hd - 0.15 && h > 0 && h < W.eave + (W.ridge - W.eave) * (1 - Math.abs(q.z) / S.hd) - 0.4; } };
+    }
 // In and out by the man door, round what stands in there by the open places between it. null: neither end is in it
 function farmShedWay(from, to) {
       if (state.riding || !farmShedOpen()) return null; const S = FARM_SHED, a = farmShedIn(from), b = farmShedIn(to); if (!a && !b) return null;
@@ -56,7 +68,11 @@ function farmShedRound(from, to, keep) {
 function farmShedDress(g) {
       farmInSplit(g); const D = g.userData.doors, still = new THREE.Group(), secs = Object.keys(D).filter(k => /^[we]\d$/.test(k)); still.name = 'farmShed:shut'; still.userData.solidDoor = still.userData.opensForVehicles = true;   // (js/vehiclesolid.js plans through it: farmShedDriveIn has it up first)
      
-      for (const k of secs) D[k].traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry.clone(), o.material); o.updateMatrix(); c.applyMatrix4(o.matrix); c.receiveShadow = true; still.add(c); } }); farmJoin(still); g.add(still); g.userData.still = still;
+      // (its brackets, seals and backs only with the inside, as the rest of the frame: js/farminside.js)
+      const back = new THREE.Group(); back.name = 'farmInside:shut'; back.userData.part = true;
+      for (const k of secs) D[k].traverse(o => { if (o.isMesh) { const c = new THREE.Mesh(o.geometry.clone(), o.material); o.updateMatrix(); c.applyMatrix4(o.matrix); c.receiveShadow = true; (o.parent.name === 'farmInside:frame' ? back : still).add(c); } }); farmJoin(still); farmJoin(back); still.add(back); g.userData.inner.push(back);
+      // (the panes in its doors: dark from the yard as those in the walls are, js/farminside.js farmInPanes; clear from in there)
+      if (g.userData.panes) { const m = g.userData.doorPane = g.userData.panes.m.clone(); m.name = 'farmShed:pane'; m.userData.keepLook = true; for (const at of [still, ...Object.values(D)]) at.traverse(o => { if (o.isMesh && o.material.name === 'own.glass') { o.material = m; o.name = 'farmShed:pane'; o.userData.noShadow = o.userData.castLocked = true; } }); } g.add(still); g.userData.still = still;
       secs.forEach(k => { D[k].visible = false; D[k].userData.opensForVehicles = true; }); if (D.man) D.man.userData.fadeWhole = true;
     }
 // A point of a door's track, `up` metres from the floor along it: straight up, round the bend, back under the roof
@@ -79,13 +95,24 @@ function farmShedPiece(name) {
 // A file's parts as one group in the hall, a draw a material; `re`: only those
 function farmShedPart(key, name, re) {
       const sc = farmGlbLoad(key); if (!sc) return null; const g = new THREE.Group(); g.name = name; g.position.copy(farmBuildingMeshes.shed.position);
-      sc.children.forEach(node => { if (!re.test(node.name)) return; node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); farmShedLook(c); if (/^stock__(chaff|hoses)/.test(node.name)) c.userData.solidPass = 'lies on the floor'; g.add(c); }); });
+      sc.children.forEach(node => { if (!re.test(node.name)) return; node.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); farmShedLook(c); if (/^stock__hoses/.test(node.name)) c.userData.solidPass = 'lies on the floor'; g.add(c); }); });
       if (key === 'shedIn') g.add(farmShedDirt()); farmJoin(g); g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.userData.castLocked = o.userData.fcamKeep = true; } }); farmGroup.add(g); return g;
     }
 // The dirt on its floor: one picture over the whole slab (tools/blender/farm/shed_floor.py)
 function farmShedDirt() {
       const S = FARM_SHED, t = new THREE.TextureLoader().load('assets/textures/farm/shed_floor_2k.webp', () => { m.visible = true; }); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-      const m = new THREE.MeshStandardMaterial({ name: 'farmShed:dirt', map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.92, visible: false }), o = new THREE.Mesh(new THREE.PlaneGeometry(S.hw * 2 * FARM_U, S.hd * 2 * FARM_U).rotateX(-Math.PI / 2), m); o.position.y = S.floor + 0.003; o.userData.solidPass = 'dirt on the floor'; return o;
+      const m = new THREE.MeshStandardMaterial({ name: 'farmShed:dirt', map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 0.92, visible: false }), straw = new THREE.TextureLoader().load('assets/textures/farm/straw_tile.webp'), o = new THREE.Mesh(new THREE.PlaneGeometry(S.hw * 2 * FARM_U, S.hd * 2 * FARM_U).rotateX(-Math.PI / 2), m); o.position.y = S.floor + 0.003; o.userData.solidPass = 'dirt on the floor';
+      // (chaff and straw in the same draw, a fine tile of 2 m: its blades are numbered, a place shows those below its own share: most along the walls and at the mills, next to none in the drive ways)
+      straw.wrapS = straw.wrapT = THREE.RepeatWrapping; straw.anisotropy = 8; m.customProgramCacheKey = () => 'farmShedStraw';
+      m.onBeforeCompile = q => {
+        q.uniforms.shedStraw = { value: straw };
+        q.fragmentShader = 'uniform sampler2D shedStraw;\n' + q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          { vec2 p = (vMapUv - 0.5) * vec2(30.0, -16.0); float wall = min(15.0 - abs(p.x), 8.0 - abs(p.y)), n = 0.5 + 0.25 * sin(p.x * 1.7 + 1.3 * sin(p.y * 1.1)) + 0.25 * sin(p.y * 2.3 + 1.7 * sin(p.x * 0.9)), way = smoothstep(3.3, 2.6, abs(abs(p.x) - 7.5)) * smoothstep(-5.0, -4.0, p.y);
+          vec2 mill = (p - vec2(13.5, 0.7)) / vec2(1.5, 2.6); float share = (0.05 + 1.0 * exp(-wall / 0.7) * (0.5 + 0.5 * n)) * (1.0 - 0.9 * way) + 0.95 * exp(-dot(mill, mill)) * (0.5 + 0.5 * n);
+          vec4 s = texture2D(shedStraw, p / 2.0); float a = max(s.a * (1.0 - smoothstep(share - 0.04, share + 0.04, s.g)), 0.22 * share * share); vec3 c = mix(vec3(0.50, 0.36, 0.12), vec3(0.84, 0.68, 0.30), clamp((s.r - 0.62) * 2.6, 0.0, 1.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, c, a); diffuseColor.a = a + diffuseColor.a * (1.0 - a); }`);
+      };
+      return o;
     }
 function farmShedLook(o) {
       const m = o.material; if (/^own\.lens/.test(m.name)) { if (!farmShed.lens.includes(m)) farmShed.lens.push(m); m.emissive.setHex(0xfff0d8); } if (/^own\.pane/.test(m.name)) { m.transparent = true; m.opacity = 0.25; }
@@ -109,12 +136,15 @@ function farmShedFrame(now) {
       let ajar = false, moved = false; for (let i = 0; i < 2; i++) { const r = C.roll[i], to = Math.max(0, Math.min(1, r + (C.want[i] || (r > 0 && C.held && i === 0) ? dt : -dt) / S.rollS)); if (to !== r) { C.roll[i] = to; farmShedRoll(g, i); moved = true; } if (to > 0.01) ajar = true; if (to !== r && (to === 0 || to === 1)) C.look = 2; }
       if (C.look && !--C.look && typeof solidLookAll === 'function') { g.updateMatrixWorld(true); for (const o of [g.userData.still, ...Object.values(g.userData.doors)]) o.traverse(q => { if (solid.recs.has(q)) solidLookAll(q); }); }   // (where they are now they stand: the tractor waited 10 s for a door that was up)
       const parts = C.roll.some(r => r > 0); if (parts !== C.parts) { C.parts = parts; g.userData.still.visible = !parts; for (const k in g.userData.doors) if (k !== 'man') g.userData.doors[k].visible = parts; if (parts && !moved) farmShedRoll(g, 0); }
+      else if (!parts && g.userData.doors.w0.visible) for (const k in g.userData.doors) if (k !== 'man') g.userData.doors[k].visible = false;   // (js/farmmodels.js farmApplyBuildingLook shows every wall again: both doors were drawn twice, their shadows too)
       const show = C.drawn = inside || (out < S.see && L.z > S.hd - 0.2 && (ajar || C.man > 0)); for (const q of g.userData.inner || []) farmInShow(q, show); for (const q of g.userData.small || []) farmInShow(q, out < S.see); farmInShow(C.hall, show); if (farmShedCorner()) { farmShedCornerDress(farmBuildingMeshes.workshop); farmInShow(farmBuildingMeshes.workshop, show); }
+      // (its outer sheets and roof behind the white lining: nothing of them shows in there, and from across the hall they came through it as dark dashes)
+      if (!g.userData.skin || g.userData.skin.some(o => !o.parent)) { g.userData.skin = []; g.traverse(o => { if (o.isMesh && /^own\.(sheet|roof)/.test(o.material.name)) g.userData.skin.push(o); }); } for (const o of g.userData.skin) farmInShow(o, !inside);
       if (C.mill) { farmInShow(C.mill.flour, show && Boolean(F.owned.mill)); farmInShow(C.mill.roller, show && Boolean(F.owned.rollermill)); farmShedSacks(show && Boolean(F.owned.mill)); }
       const gun = C.gun; if (gun) farmInShow(gun, show && !C.gunOut && farmShedCorner()); if (C.broom) farmInShow(C.broom, show && !C.broomOut);
       if (show && !C.broom && farmGlbScene('shedIn')) { C.broom = farmShedPiece('broom'); if (C.broom) { farmShedV(...S.broom.rail, C.broom.position); C.broom.userData.solidPass = 'hangs on its rail'; scene.add(C.broom); } }
       // its lamps: while somebody is in there; the one real light (the farmhouse's own, he is never in both) hangs over whoever looks
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = he || (show && dark > 0.25) || inside; C.k = Math.max(0, Math.min(1, C.k + (on ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 2.4 * C.k; farmInGlass(g, show, dt, C.k * dark);
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = he || (show && dark > 0.25) || inside; C.k = Math.max(0, Math.min(1, C.k + (on ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 2.4 * C.k; farmInGlass(g, show, dt, C.k * dark); { const P = g.userData.panes, q = g.userData.doorPane; if (P && q) { q.opacity = 1 - 0.72 * P.k; q.emissiveIntensity = P.m.emissiveIntensity; } }
       if (on && show) { if (!farmHouse.lamp) { const P = FARM_HOUSE.lamp; farmHouse.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); scene.add(farmHouse.lamp); } const l = farmHouse.lamp, P = S.lamp, c = he ? H : L; farmShedV(Math.max(-11, Math.min(11, c.x)), P.y, Math.max(-4, Math.min(4, c.z)), l.position); l.color.setHex(0xfff1dc); l.intensity = C.k * (P.lit * dark + P.day * (1 - dark)); l.distance = P.distance * FARM_U; l.decay = P.decay; l.visible = l.intensity > 0.01; C.lampOn = true; }
       else if (C.lampOn && farmHouse.lamp) { const P = FARM_HOUSE.lamp; C.lampOn = false; farmHouse.lamp.distance = P.distance * FARM_U; farmHouse.lamp.decay = P.decay; farmHouse.lamp.intensity = 0; farmHouse.lamp.visible = false; }
     }
@@ -210,7 +240,7 @@ async function farmShedGrease() {
       const S = FARM_SHED, C = farmShed, v = farmMachineOf('tractor'), name = farmPlain(v.name).replace(/ with .*$/, ''), l = new THREE.Vector3(), r = new THREE.Vector3(), lie = farmShedV(S.gun.lie[0], S.gun.lie[1] + 0.02, S.gun.lie[2]); farmSay(`Going to grease the ${name}`, '🛢️', 'Ten minutes with the grease gun, or a week with the parts dealer.'); await farmShedFree(); const inside = farmShedHeld() === v || (await farmShedDriveIn(v)); if (state.riding) return false;
       if (!(await farmShedStand(farmShedSpot(S.gun.at[0], S.gun.at[1], 0, -1)))) return farmRouteWait('reaching the workshop corner'); const gun = farmShedPiece('greasegun'); if (!gun) return false;
       try {
-        if (!(await farmShedWork(900, () => ({ l: null, r: lie })))) return false; C.gunOut = true; const carry = () => farmShedCarry(gun, [-0.05, 0.98, 0.46], [0, 1.25, 0], [0, -0.02, 0.05], [0, 0.03, -0.18]); let done = 0; carry();
+        if (!(await farmShedWork(1100, t => ({ l: null, r: r.copy(lie).setY(lie.y + 0.3 * FARM_U * (1 - farmLifeSmooth(Math.min(1, Math.max(0, t - 250) / 600)))) })))) return false; C.gunOut = true; const carry = () => farmShedCarry(gun, [-0.05, 0.98, 0.46], [0, 1.25, 0], [0, -0.02, 0.05], [0, 0.03, -0.18]); let done = 0; carry();
         for (const along of [1.9 * FARM_U, 0.2 * FARM_U, -1.6 * FARM_U]) {
           const g = farmShedGreasePoint(v, along); if (!g || pointBlocked(g.spot.x, g.spot.z, g.spot)) continue; carry(); if (!(await farm2StandAt(g.spot))) continue; farmSay(`Greasing the ${name}`, '🛢️', done ? 'Next fitting. Wipe it, on with the coupler, three strokes.' : 'Wipe the fitting first, or the dirt goes in with the grease.');
           const y = Math.atan2(-g.n.x, -g.n.z), tip = 0.44 * FARM_U; const hands = t => { const k = farmLifeSmooth(Math.min(1, t / 700)), pump = Math.max(0, Math.sin(t / 260)) * 0.05 * FARM_U; gun.position.copy(g.p).addScaledVector(g.n, tip + (1 - k) * 0.12 * FARM_U); gun.position.y += 0.05 * FARM_U; gun.rotation.set(0, y, 0); gun.updateMatrixWorld(true); l.set(0, 0, -0.03).applyMatrix4(gun.matrixWorld); r.set(0, 0.05, -0.2).applyMatrix4(gun.matrixWorld); r.y += pump; return { l, r }; };

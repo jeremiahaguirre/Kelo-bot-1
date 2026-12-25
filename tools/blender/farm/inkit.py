@@ -234,7 +234,7 @@ def pack(path, solid=()):
 #   "<surface>.<tag>~i"   not seen from out there: frame, inner boards, the backs and edges of the boards; drawn with the inside only
 # A face is seen when a straight line from it gets away over the ground without meeting another one (glass counts as shut: the game
 # puts a dark pane there while the inside is not drawn). js/farminside.js farmInSplit takes them apart.
-def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'stone.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
+def outside(rays=72, small=.07, extra=0, skip=('fit__shade',), near=('castiron',), never=('pine', 'paint.', 'stone.floor'), eaves={'pine.timber': 'paintedwood.purlin', 'paint.under': 'paintedwood.soffit'}):   # near: always a small thing, never: a glimpse of it through a crack is no part of the outside, eaves: what shows under the roof's edge, in the one paint
     from mathutils.bvhtree import BVHTree
     r = random.Random(3); V, F, own = [], [], []
     for (node, m), b in _buf.items():
@@ -249,6 +249,7 @@ def outside(rays=72, small=.07, skip=('fit__shade',), near=('castiron',), never=
         for a in range(1, len(P) - 1): n += (P[a] - P[0]).cross(P[a + 1] - P[0])
         if n.length < 1e-12: continue
         n.normalize(); spots = [c] + [c.lerp(p, .93) for p in P] + [c.lerp((p + q) / 2, .9) for p, q in zip(P, P[1:] + P[:1])] + [c.lerp(p, .988) for p in P]; hit = False
+        for a in range(extra): u, v = r.random(), r.random(); spots.append((P[0].lerp(P[1], u)).lerp(P[-1].lerp(P[2], u) if len(P) > 3 else P[2], v))   # (anywhere on it: the sheet over a door, its middle and corners all behind ribs, was taken for hidden)
         for a in range(rays):
             d = r.choice(dirs); d = d if d.dot(n) > 0 else -d
             if d.dot(n) < .03: continue

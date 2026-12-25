@@ -7,10 +7,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from inkit import *  # noqa: F401,F403
 from inkit import _F, _buf
 reset()
-green = M('own', 'sheet', 0x7f9080, .25, .5); trim = M('own', 'trim', 0x33443a, .3, .5); roofm = M('own', 'roof', 0x6e7378, .5, .45)
+green = M('own', 'sheet', 0xa9bcad, .1, .55); trim = M('own', 'trim', 0x627c6c, .15, .5); roofm = M('own', 'roof', 0x93989c, .3, .5)   # ('own' colours come out of the game darker than they read here: its table takes them as they are on screen)
 liner = M('plastic', 'liner', 0xdfe0da, 0, .7); tape = M('plastic', 'tape', 0xc6c8c2, 0, .6); red = M('paint', 'primer', 0x7c4436, 0, .7); grey = M('paint', 'greysteel', 0x8e979b, 0, .6)
 white = M('paint', 'door', 0xe1e2dc, 0, .5); zinc = M('galvanised', 'zinc', 0xb4babd, .8, .4); steel = M('steel', 'dark', 0x55595c, .8, .45); black = M('rubber', 'seal', 0x202224, 0, .8)
-glass = M('own', 'glass', 0xbcd0d6, 0, .1); conc = M('stone', 'ramp', 0xc9c5bb, 0, .9); lens = M('own', 'lens', 0xfff0cf, 0, .4)
+glass = M('own', 'glass', 0xbfd4dc, 0, .08, alpha=.28); conc = M('stone', 'ramp', 0xc9c5bb, 0, .9); lens = M('own', 'lens', 0xfff0cf, 0, .4)
 W, D, H, RY, DW, DH = 15.0, 8.0, 6.0, 7.6, 3.0, 5.0; Y = lambda y: FY + y
 SL = (RY - H) / D; under = lambda z: H + (D - abs(z)) * SL    # the roof sheet's underside at z
 FR = (-14.8, -10.72, -4.28, 0, 4.28, 10.72, 14.8); DOORS = (-7.5, 7.5); MAN = (1.6, 2.6, 2.15)
@@ -81,6 +81,7 @@ def window(side, c, w):
     for y in (WY0, WY1): box(n, white, S(w + .1, .06, .12), P(c, y, -.02)); 
     for a in (c - w / 2, c, c + w / 2): box(n, white, S(.05, WY1 - WY0, .1), P(a, (WY0 + WY1) / 2, -.02))
     box(n, glass, S(w - .05, WY1 - WY0 - .06, .006), P(c, (WY0 + WY1) / 2, -.01)); box(n, trim, S(w + .24, .035, .09), P(c, WY1 + .06, .04)); box(n, trim, S(w + .2, .03, .07), P(c, WY0 - .05, .035))
+for q in WIN: window(*q)
 hole = lambda side: [(c - w / 2, c + w / 2, WY0, WY1) for q, c, w in WIN if q == side]
 wall('walls__c_back', 'b', -W, W, H, hole('b')); wall('walls__c_west', 'w', -D, D, H, hole('w')); wall('walls__c_east', 'e', -D, D, H, hole('e'))
 wall('walls__c_front', 'f', -W, W, H + .0, [(d - DW, d + DW, -.12, DH) for d in DOORS] + [(MAN[0], MAN[1], -.12, MAN[2])])
@@ -164,8 +165,9 @@ for side in 'bewf':
 for s in (-1, 1): q_ = [(s * (W - .012 - e), Y(yy), z) for e in (0, .006) for yy, z in ((H - .02, -D), (H - .02, D), (RY, 0))]; add(q, dark, q_, [f[::k] for f in ([0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]) for k in (1, -1)], [[(0, 0)] * len(f) for f in ([0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]) for k in (1, -1)])
 for k, d in enumerate(DOORS): box('door__%s0' % 'we'[k], dark, (2 * DW + .7, .985, .006), (d, Y(.5), D - .2)); [box('door__%s%d' % ('we'[k], i), dark, (2 * DW + .7, 1.03, .006), (d, Y(i + .5), D - .2)) for i in range(1, 5)]
 box(q, dark, (30.3, .006, .3), (0, Y(RY - .03), 0)); [box(q, dark, (30.0, .12, .006), (0, Y(H - .0), s * (D - .012))) for s in (-1, 1)]
-R.setstate(keep_); outside()
+# (the doors' own faces are its outside: of the paint only the frame's is not)
+R.setstate(keep_); outside(rays=500, extra=12, never=('pine', 'paint.primer', 'paint.greysteel', 'paint.saw', 'stone.floor'))
 # (the outer sheets' faces that nobody sees from outside lie behind the white lining, 3 cm: from across the hall they came through it as dark dashes)
-for q_ in [k for k in _buf if k[1] in ('own.sheet~i', 'own.roof~i') and k[0].startswith(('walls__', 'roof__'))]: print('dropped', q_, len(_buf.pop(q_)['f']))
+for q_ in [k for k in _buf if k[1] in ('own.sheet~i', 'own.roof~i', 'own.glass~i') and k[0].startswith(('walls__', 'roof__', 'door__'))]: print('dropped', q_, len(_buf.pop(q_)['f']))
 save('shed')
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shed_in.py')).read())

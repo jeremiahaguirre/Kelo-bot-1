@@ -159,6 +159,8 @@ function sightRooms() {
   // The farm's big barn: its windows and its two doors, while they are open; its roof is on
   const barn = typeof farmInSight === 'function' && farmInSight();
   if (barn) { add('barn', barn.box, barn.walls, barn.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
+  const shed = typeof farmShedSight === 'function' && farmShedSight();   // (and its machine shed)
+  if (shed) { add('shed', shed.box, shed.walls, shed.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
   // Los Angeles: the rooms built with laShopShell (js/lashops.js): the same three walls, the glass front all open
   if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.roofs || []) {
     if (!r.shellH) continue;
@@ -186,8 +188,8 @@ function sightFrame(cam, frustum, now) {
     S.tried = now;
     const n = sightWalls.length + (typeof interiorRooms !== 'undefined' ? Object.keys(interiorRooms).length : 0);
     const la = typeof laWorld !== 'undefined' && laWorld && laWorld.roofs ? laWorld : null, m = n + (la ? la.roofs.length : 0) / 1000;   // (LA is built when he gets there, and again on his next trip)
-    const barn = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes || null;   // (built, or built anew)
-    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn) { S.n = m; S.la = la; S.barn = barn; S.rooms = sightRooms(); }
+    const barn = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes || null, shed = typeof farmShedMade === 'function' && typeof farmState === 'function' && farmShedMade() ? farmBuildingMeshes.shed.userData.still || null : null;   // (built, or built anew)
+    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn || shed !== S.shed) { S.n = m; S.la = la; S.barn = barn; S.shed = shed; S.rooms = sightRooms(); }
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;
@@ -296,6 +298,18 @@ function sightChunk(c, now) {
     const s = object.boundingSphere !== undefined && object.boundingSphere !== null ? object.boundingSphere : object.geometry && object.geometry.boundingSphere;
     if (!s || sightLoose(object)) return true;
     ball.copy(s).applyMatrix4(object.matrixWorld);
+    if (sightBall(ball.center.x, ball.center.y, ball.center.z, ball.radius)) return true;
+    sight.skipped++;
+    return false;
+  };
+  // (smoke, snow and the like: a flat picture each, 153 draws from inside the farm's shed)
+  const flat = THREE.Frustum.prototype.intersectsSprite;
+  if (flat) THREE.Frustum.prototype.intersectsSprite = function (s) {
+    if (!flat.call(this, s)) return false;
+    if (!sight.on || this === sight.frustum) return true;
+    const p = this.planes, q = sight.frustum.planes;
+    if (p[0].constant !== q[0].constant || p[2].constant !== q[2].constant || p[0].normal.x !== q[0].normal.x || p[4].constant !== q[4].constant) return true;
+    ball.center.set(0, 0, 0); ball.radius = 0.7071067811865476 + Math.hypot(s.center.x - 0.5, s.center.y - 0.5); ball.applyMatrix4(s.matrixWorld);
     if (sightBall(ball.center.x, ball.center.y, ball.center.z, ball.radius)) return true;
     sight.skipped++;
     return false;

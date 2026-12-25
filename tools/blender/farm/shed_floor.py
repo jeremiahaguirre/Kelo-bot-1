@@ -32,15 +32,16 @@ for k, q in enumerate(((-7.4, -1.6, .30, .6), (-7.1, 1.2, .16, .5), (-8.0, 2.9, 
 for k in range(70): a, b, c = ((-7.4, 0), (7.4, 0), (-2.2, -.4), (7.5, -5.9), (-10.6, -6.2))[k % 5] + (1.0,); spot(a + r.normal() * 1.1, b + r.normal() * (1.6 if k % 5 < 2 else .7), r.uniform(.012, .04), .6, k)
 corner = np.exp(-wall / .34); lay(0x6e5839, corner * (.30 + .45 * n2) * (bay > 3.1)); lay(0x6e5839, corner * (.30 + .45 * n2) * ((bay <= 3.1) & (z < 0)))                    # dust along the walls
 dust = np.exp(-wall / .55) * (.35 + .65 * n2)
-P = np.zeros((H, W)); Q = np.zeros((H, W))                                                               # chaff and straw: single blades, thick by the walls, few in the middle
-for k in range(26000):
-    if k % 4: s = r.integers(4); o = r.exponential(.33); px, pz = (r.uniform(-15, 15), (-8 + o, 8 - o)[s % 2]) if s < 2 else ((-15 + o, 15 - o)[s % 2], r.uniform(-8, 8))
-    elif k % 8: px, pz = r.uniform(-15, 15), r.uniform(-8, 8)
-    else: px, pz = (13.6 + r.normal() * .8, .9 + r.normal() * 1.1)                                       # and round the mills
-    if abs(px) > 14.95 or abs(pz) > 7.95: continue
-    i, j = int((pz + 8) / 16 * H), int((px + 15) / 30 * W)
-    if k % 4 and r.random() > .25 + n2[i, j]: continue
-    a = r.random() * np.pi; l = r.uniform(1, 5.5); t = np.linspace(-l / 2, l / 2, 8); ii = np.clip(i + np.sin(a) * t, 0, H - 1).astype(int); jj = np.clip(j + np.cos(a) * t, 0, W - 1).astype(int); (P if k % 3 else Q)[ii, jj] = r.uniform(.5, .9)
-lay(0xc2a25e, P); lay(0x8f7440, Q); lay(0xa88d5a, dust * .22 * fine)
-img = bpy.data.images.new('floor', W, H, alpha=True); px = np.dstack([C, A])[::-1].astype(np.float32); img.pixels.foreach_set(px.ravel()); 
-img.file_format = 'WEBP'; out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/textures/farm/shed_floor_2k.webp'); os.makedirs(os.path.dirname(out), exist_ok=True); img.filepath_raw = out; img.save(quality=60); print('floor', os.path.getsize(out) // 1024, 'KB', 'mean alpha', round(float(A.mean()), 3))
+lay(0xa88d5a, dust * .22 * fine)
+def save(name, px, q):
+    i = bpy.data.images.new(name, px.shape[1], px.shape[0], alpha=True); i.pixels.foreach_set(px[::-1].astype(np.float32).ravel()); i.file_format = 'WEBP'
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../assets/textures/farm/', name + '.webp'); os.makedirs(os.path.dirname(out), exist_ok=True); i.filepath_raw = out; i.save(quality=q); print(name, os.path.getsize(out) // 1024, 'KB')
+save('shed_floor_2k', np.dstack([C, A]), 60); print('mean alpha', round(float(A.mean()), 3))
+# The chaff and straw: one tile of 2 m, blades 3 to 7 mm wide, laid over the slab again and again by js/farmsheds.js farmShedDirt. Red: how light a blade is; green: its number, 0 to 1, and only
+# those below the place's own share are drawn (thick by the walls and the mills, next to none where the machines drive); alpha: the blade
+N, K = 1024, 9000; T = np.zeros((N, N, 4)); T[..., 0] = .8; T[..., 1] = .5
+for k in range(K):
+    cx, cy, a = r.random() * N, r.random() * N, r.random() * np.pi; l = min(60, 8 + r.exponential(15)); w = r.uniform(1.6, 3.4); m = int(l / 2 + 4); u, v = np.meshgrid(np.arange(-m, m + 1), np.arange(-m, m + 1)); bend = r.normal() * .006
+    t = u * np.cos(a) + v * np.sin(a); e = -u * np.sin(a) + v * np.cos(a) + bend * t * t; c = np.clip(w / 2 + .5 - np.abs(e), 0, 1) * np.clip(l / 2 + .5 - np.abs(t), 0, 1); ii, jj = (v + int(cy)) % N, (u + int(cx)) % N; on = c > .02
+    q = T[ii, jj]; c = c[..., None]; new = np.array([r.uniform(.62, 1), (K - k) / K]); q[..., :2] = np.where(on[..., None], np.where(c > .3, new, q[..., :2] * (1 - c) + new * c), q[..., :2]); q[..., 3] = np.maximum(q[..., 3], c[..., 0]); T[ii, jj] = q   # (laid from the last to the first: the first ones, drawn everywhere, lie on top)
+save('straw_tile', T, 35)

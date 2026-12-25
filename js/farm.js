@@ -1739,6 +1739,8 @@ function farmFillWeeds(f) {
       if (!M.weeds) {
         // a rosette of narrow leaves and a few stalks above it, lit from above as the crop is (js/crops.js)
         const parts = [...farmBlades(9, 0.2 * FARM_U, 0.035 * FARM_U, 0x55803a, 0.9, 0.05 * FARM_U, 0.4), ...farmBlades(7, 0.34 * FARM_U, 0.022 * FARM_U, 0x63893f, 0.35, 0.09 * FARM_U, 1.1)];
+        // (each blade runs to a point)
+        parts.forEach(g => { const P = g.attributes.position, h = Math.max(...Array.from({ length: P.count }, (_, i) => P.getY(i))), top = [...Array(P.count).keys()].filter(i => P.getY(i) > h - 1e-4), mx = (P.getX(0) + P.getX(2)) / 2, mz = (P.getZ(0) + P.getZ(2)) / 2; for (const i of top) { P.setX(i, mx + (P.getX(i) - mx) * 0.12); P.setZ(i, mz + (P.getZ(i) - mz) * 0.12); } });
         const geo = farmJoinGeos(parts), up = geo.attributes.normal;
         for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
         if (typeof markSway === 'function') markSway(geo, 0, 0.6 * FARM_U, 0.5);
@@ -1751,8 +1753,8 @@ function farmFillWeeds(f) {
         farmGroup.add(im);
         M.weeds = im;
       }
-      const im = M.weeds, w = f.soil === 'ploughed' ? 0 : f.w;
-      const key = Math.round(w * 40) + '|' + f.soil + '|' + (f.op ? f.op.done.join('') : '');
+      const im = M.weeds, young = f.soil === 'seeded' && f.crop ? Math.min(1, f.g / 0.2) : 0, w = young ? f.w : 0;   // (they come up with the crop: on ploughed ground, stubble and grass nothing stands)
+      const key = Math.round(w * 40) + '|' + Math.round(young * 20) + '|' + f.soil + '|' + (f.op ? f.op.key + f.op.done.join('') : '');
       if (M.weedKey === key) return;
       M.weedKey = key;
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -1760,10 +1762,10 @@ function farmFillWeeds(f) {
       const box = new THREE.Box3();
       for (const [x, z, j, y] of M.spots) {
         if (n >= 1600) break;
-        if (((j * 97.13) % 1) > w * 0.35) continue;
-        if (farmStripLook(f, x, z) === 'ploughed' || farmHarvestedAt(f, x, z)) continue;
+        if (((j * 97.13) % 1) >= w * 0.35) continue;
+        if (farmStripLook(f, x, z) !== 'seeded' || farmHarvestedAt(f, x, z)) continue;
         q.setFromAxisAngle(up, j * 9);
-        const k = 0.6 + j;
+        const k = (0.6 + j) * young;
         m.compose(p.set(x + 0.5, y, z - 0.4), q, s.set(k, k, k));
         im.setMatrixAt(n++, m);
         box.expandByPoint(p);

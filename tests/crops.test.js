@@ -58,6 +58,11 @@ it('beside a cut strip the cover stands back, beside a standing one it goes on w
   assert.ok(r.jump < 0.1, `it moves ${r.jump} units at once for 5 cm of the knife's way`);
 });
 
+it('of a strip that is all cut nothing is left standing on end at the border', async () => {
+  const r = await J(`${COVER} try { cropStripStands(mesh, 1, 0, 0, [[0, 100], null]); const v = V(1); return { x: v.every(q => q.x === 0), up: Math.max(...v.map(q => q.up)), off: Math.max(...v.map(q => Math.abs(q.y - q.z * 0.01))) }; } finally { getAnalyticalGroundHeight = was; }`);
+  assert.ok(r.x && r.up === 0 && r.off < 0.001, JSON.stringify(r));
+});
+
 it('the knife takes a plant whole: a leaf and an ear stand where their stem does', async () => {
   const r = await J(`const P = [0, 0, 0, 0.02, 0, 0, 0.1, 1, 0,  0.1, 1, 0.01, 0.1, 1.1, 0.02, 0.12, 1.1, 0,  0.5, 0, 0, 0.52, 0, 0, 0.5, 1, 0,  0.5, 0.5, 0, 0.3, 0.6, 0, 0.3, 0.62, 0]; return Array.from(cropRoots(Float32Array.from(P), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])).filter((_, i) => i % 2 === 0).map(q => +q.toFixed(2))`);
   assert.deepEqual(r, [0, 0, 0, 0, 0, 0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]);
@@ -66,4 +71,12 @@ it('the knife takes a plant whole: a leaf and an ear stand where their stem does
 it('every crop that closes has its edge in the model, the plots and young crops none', () => {
   const b = fs.readFileSync(path.join(ROOT, 'assets/models/nature/crops.glb')), names = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString()).nodes.map(n => n.name);
   for (const n of ['crope_wheat_any_', 'crope_canola_any_', 'crope_canola_flower_', 'crope_corn_any_', 'crope_hay_any_', 'crope_any_verge_leaf']) assert.ok(names.some(q => q.startsWith(n)), n);
+});
+
+it('weeds stand only in a crop, and come up with it: none on ploughed ground, stubble, grass or worked earth', async () => {
+  const r = await J(`const was = farmFieldMeshes.t, out = {}; try { for (const [k, soil, crop, g] of [['ploughed', 'ploughed', null, 0], ['stubble', 'stubble', null, 0], ['sod', 'sod', null, 0], ['harrowed', 'harrowed', null, 0], ['sown', 'seeded', 'wheat', 0], ['young', 'seeded', 'wheat', 0.1], ['grown', 'seeded', 'wheat', 0.6]]) {
+      let size = 0; const im = { setMatrixAt(i, m) { size = Math.max(size, 1); }, instanceMatrix: {} }; farmFieldMeshes.t = { weeds: im, spots: Array.from({ length: 200 }, (_, i) => [i / 2, 20, (i * 0.377) % 1, 0]) };
+      farmFillWeeds({ id: 't', x0: 0, x1: 100, z0: 0, z1: 40, soil, crop, g, w: 0.6, op: null }); out[k] = im.count; } return out; } finally { farmFieldMeshes.t = was; }`);
+  for (const k of ['ploughed', 'stubble', 'sod', 'harrowed', 'sown']) assert.equal(r[k], 0, k);
+  assert.ok(r.young > 0 && r.young === r.grown, JSON.stringify(r));
 });

@@ -358,11 +358,14 @@ def edge_wheat():
         bend = out_lean(p, 0.2)
         mid, top = p + bend * 0.35 + UP * h * 0.55, p + bend + UP * h
         s = polar(rnd.uniform(0, 3.14)) * 0.0045
-        quad('plant', p - s, p + s, mid + s * 0.8, mid - s * 0.8); tri('plant', mid - s * 0.8, mid + s * 0.8, top)
+        if p.y < 0.08:
+            quad('plant', p - s, p + s, mid + s * 0.8, mid - s * 0.8); tri('plant', mid - s * 0.8, mid + s * 0.8, top)
+        else:                                      # (behind the others: one thin triangle)
+            tri('plant', p - s, p + s, top)
         a = math.atan2(bend.y, bend.x)
         ax = (polar(a) * rnd.uniform(0.4, 1.3) + UP).normalized()
         c = top + ax * 0.045
-        spike('head', c, ax, 0.105, 0.0095, 1 + i % 2)
+        spike('head', c, ax, 0.105, 0.0095, 1)
         q, tip = polar(a + 1.57), c + ax * 0.05
         tri('head', tip - q * 0.002, tip + q * 0.002, tip + ax * 0.05 + q * 0.017 * (i % 2 * 2 - 1))
         if i % 3 == 0:                             # its leaves, dry and hanging

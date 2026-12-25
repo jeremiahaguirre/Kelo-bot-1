@@ -38,7 +38,7 @@ const CROP_EDGED = { wheat: 1, canola: 1, corn: 1, hay: 1 };
 const CROP_EDGE = { back: 0.95, low: 0, rise: 2.4, ahead: 1.2 };
 const cropOf = (t, look) => (typeof t === 'string' ? t : t[look] || t.any);
 let cropParts = null;          // the models' parts, once loaded
-const cropGeos = {}, cropTiles = {};
+const cropGeos = {}, cropTiles = {}, cropFoot = new THREE.Color(), cropShade = new THREE.Color();
 
 // A crop's height now, in metres: it grows on from one look into the next
 function cropHeight(crop, g) {
@@ -170,18 +170,18 @@ function cropWeedMaterial() {
 function cropStandMaterial(U) {
       const m = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 });
       m.onBeforeCompile = shader => {
-        Object.assign(shader.uniforms, U, FOLIAGE_WIND, { cropWinter: SEASON_SNOW });
-        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; attribute vec2 cropUp; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
+        Object.assign(shader.uniforms, U, FOLIAGE_WIND, { cropWinter: SEASON_SNOW, cropGroundTile: { value: cropTile('ground') } });
+        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; attribute vec2 cropUp; attribute vec3 cropEarth; varying vec3 vCropEarth; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
 ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
 		float cropD = distance( transformed.xz, cameraPosition.xz );
 		float cropRough = sin( transformed.x * 1.31 + transformed.z * 0.37 ) * sin( transformed.z * 0.83 - transformed.x * 0.21 );
 		float cropRise = smoothstep( cropReach.x * 0.3, cropReach.y, cropD );
 		transformed.y += cropUp.x * cropH * ( 1.0 - cropWinter * cropBury ) * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
-		vCrop = vec4( transformed.x, transformed.z, cropUp );
+		vCrop = vec4( transformed.x, transformed.z, cropUp ); vCropEarth = keloToLinear( cropEarth );
 		vCropFar = vec3( smoothstep( 25.0, 110.0, cropD ), cropWave( transformed.xz ) * ( 1.0 + 0.06 * cropRough ), cropRise );
 	}`)}`;
-        shader.fragmentShader = `uniform float cropWinter; uniform sampler2D cropTile; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
+        shader.fragmentShader = `uniform float cropWinter; uniform sampler2D cropTile; uniform sampler2D cropGroundTile; varying vec3 vCropEarth; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
 ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	{
 		// from the side the picture is drawn out downward: stems
@@ -194,8 +194,10 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z );
 		cropOn *= mix( mix( 0.42, 1.0, vCrop.z ), 1.0, vCropFar.z * 0.7 );   // (where it lies low, at an edge, one looks deep into the stand)
 		diffuseColor.rgb = mix( diffuseColor.rgb * cropOn, ${CROP_SNOW} * ( 0.93 + 0.07 * cropT.b ), cropWinter * ( vCrop.w > 0.5 ? 0.55 : 0.96 ) );
-		#ifndef OPAQUE
-		diffuseColor.a = vCrop.w > 0.5 ? 0.0 : cropC;      // (a young crop: the earth shows between)
+		#ifdef CROP_OPEN
+			// (a young crop, the plots: the earth between the rows, as cropGroundMaterial has it, in the same go: under it nothing is painted)
+			float cropG = texture2D( cropGroundTile, vec2( vCrop.x, - vCrop.y ) / ${CROP_TILE.toFixed(4)} ).g * 1.15;
+			diffuseColor.rgb = mix( mix( vCropEarth * cropG * cropG, ${CROP_SNOW} * ( 0.9 + 0.1 * cropG ), cropWinter * 0.97 ), diffuseColor.rgb, vCrop.w > 0.5 ? 0.0 : cropC );
 		#endif
 	}`)}`;
       };
@@ -210,7 +212,7 @@ function cropStandMesh(f, n, mat) {
       const w = f.x1 - f.x0, h = (f.z1 - f.z0) / n, nx = Math.max(2, Math.ceil(w / 3)), nz = Math.max(2, Math.ceil(h / 2.2));
       // each strip: its top, then the walls at its two long sides and at its two ends
       const perStrip = (nx + 1) * (nz + 1) + (nx + 1) * 4 + (nz + 1) * 4, N = perStrip * n;
-      const pos = new Float32Array(N * 3), up = new Float32Array(N * 2), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), idx = [];
+      const pos = new Float32Array(N * 3), up = new Float32Array(N * 2), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), earth = new Float32Array(N * 3), idx = [];
       let o = 0;
       const put = (x, z, top, side, nx1, nz1) => { pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + (top ? 0.05 : 0); pos[o * 3 + 2] = z; up[o * 2] = top; up[o * 2 + 1] = side; nor[o * 3] = nx1 * 60; nor[o * 3 + 1] = 112; nor[o * 3 + 2] = nz1 * 60; return o++; };
       const X = i => f.x0 + w * i / nx;
@@ -233,6 +235,7 @@ function cropStandMesh(f, n, mat) {
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('cropEarth', new THREE.BufferAttribute(earth, 3));
       geo.setAttribute('cropUp', new THREE.BufferAttribute(up, 2));
       geo.setIndex(N > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeBoundingSphere(); geo.boundingSphere.radius += 5;
@@ -261,9 +264,9 @@ function cropStripStands(mesh, s, lo, hi, open = [[-Infinity, Infinity], [-Infin
       for (let i = i0; i < i0 + S.perStrip; i++) {
         const x = B[i * 3], z = B[i * 3 + 2], c = Math.max(in0, Math.min(in1, x)), n0 = openAt(open[0], c), n1 = openAt(open[1], c), zc = gone ? z : Math.max(z0 + back * n0, Math.min(z1 - back * n1, z));
         a[i * 3] = c; a[i * 3 + 2] = zc;
-        if (c === x && zc === z) a[i * 3 + 1] = B[i * 3 + 1];
-        else { const k = c + '|' + zc; if (on[k] === undefined) on[k] = getAnalyticalGroundHeight(c, zc); a[i * 3 + 1] = on[k] + (S.up[i * 2] ? 0.05 : 0); }
-        if (S.up[i * 2]) u[i * 2] = gone ? 1 : Math.min(ramp(c - in0), ramp(in1 - c), 1 + (ramp(zc - z0 - back * n0) - 1) * n0, 1 + (ramp(z1 - back * n1 - zc) - 1) * n1);
+        if (c === x && zc === z && !gone) a[i * 3 + 1] = B[i * 3 + 1];
+        else { const k = c + '|' + zc; if (on[k] === undefined) on[k] = getAnalyticalGroundHeight(c, zc); a[i * 3 + 1] = on[k] + (S.up[i * 2] && !gone ? 0.05 : 0); }   // (of a strip that is gone nothing is left standing on end)
+        if (S.up[i * 2]) u[i * 2] = gone ? 0 : Math.min(ramp(c - in0), ramp(in1 - c), 1 + (ramp(zc - z0 - back * n0) - 1) * n0, 1 + (ramp(z1 - back * n1 - zc) - 1) * n1);
       }
       A.position.addUpdateRange(i0 * 3, S.perStrip * 3); A.position.needsUpdate = true;
       A.cropUp.addUpdateRange(i0 * 2, S.perStrip * 2); A.cropUp.needsUpdate = true;
@@ -350,7 +353,7 @@ function cropShow(im, o, lo, hi, reach) {
 // The crop's edge: patches of whole stalks along every side where it ends. Their places are the field's own (they do not move
 // with the knife: it cuts them, cropPlantMaterial), planted a little before the knife gets there, while the crop still stands round them.
 function cropEdgeFill(f, K, reach, rows) {
-      const S = K.spots, V = camera.position, h = (f.z1 - f.z0) / K.n, L = [], AHEAD = 7, rnd = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
+      const S = K.spots, V = camera.position, h = (f.z1 - f.z0) / K.n, L = [], AHEAD = 5, rnd = (a, b) => Math.abs(Math.sin(a * 12.9898 + b * 78.233) * 43758.5453) % 1;
       const add = (x, z, turn, a, b, border) => {
         const dx = x - V.x, dz = z - V.z, d = dx * dx + dz * dz;
         if (d < reach * reach && (d < 10 || dx * cropSee.x + dz * cropSee.z > cropSee.cos * Math.sqrt(d))) L.push({ d, x, z, turn, j: rnd(a, b), border });
@@ -367,7 +370,7 @@ function cropEdgeFill(f, K, reach, rows) {
         // its ends: the field's border, or before the knife (some rows deep, for it to go through)
         const nz = Math.max(1, Math.round(h / dx)), dz = h / nz, RANK = 0.95;
         for (const [x, side] of [[q[0], -1], [q[1], 1]]) {
-          const border = x <= f.x0 || x >= f.x1, deep = knife && !border ? 8 : 1, first = deep > 1 ? f.x0 + Math.round((x - f.x0) / RANK) * RANK : x;
+          const border = x <= f.x0 || x >= f.x1, deep = knife && !border ? 4 : 1, first = deep > 1 ? f.x0 + Math.round((x - f.x0) / RANK) * RANK : x;
           for (let k = 0; k < nz; k++) for (let e = 0; e < deep; e++) { const at = first - side * (0.5 + e * RANK); if (at > f.x0 && at < f.x1) add(at, z0 + (k + 0.5) * dz, side > 0 ? 1 : 3, Math.round(at * 10), s * 31 + k, border); }
         }
       }
@@ -377,7 +380,7 @@ function cropEdgeFill(f, K, reach, rows) {
       for (const { x, z, turn, j, border } of L) {
         if (o >= max) break;
         // (a sown border is never drawn with a ruler)
-        const cs = [1, 0, -1, 0][turn], sn = [0, 1, 0, -1][turn], off = border ? (j - 0.2) * 0.5 : ((j * 3) % 1 - 0.5) * 0.16, X = x + sn * off, Z = z + cs * off, key = X.toFixed(2) + '|' + Z.toFixed(2), w = o * 16;
+        const cs = [1, 0, -1, 0][turn], sn = [0, 1, 0, -1][turn], off = border ? (j + 0.3) * 0.5 : ((j * 3) % 1 - 0.5) * 0.16, X = x + sn * off, Z = z + cs * off, key = X.toFixed(2) + '|' + Z.toFixed(2), w = o * 16;
         let y = Y.get(key);
         if (y === undefined) { if (Y.size > 4000) Y.clear(); Y.set(key, y = getAnalyticalGroundHeight(X, Z)); }
         const l = dx / CROP_PATCH_X * 1.06 * ((j * 17) % 1 < 0.5 ? -1 : 1), deep = 0.9 + 0.3 * ((j * 7) % 1), b = 0.92 + 0.18 * ((j * 5) % 1), e = cropPests(f, X, Z);
@@ -404,7 +407,7 @@ function cropVergeFill(f, K, reach) {
         if (o >= max) break;
         let y = Y.get(k); if (y === undefined) Y.set(k, y = getAnalyticalGroundHeight(x, z));
         const w = o * 16, m = (j * 17) % 1 < 0.5 ? -1 : 1, b = 0.85 + 0.3 * ((j * 5) % 1);
-        a.fill(0, w, w + 16); if (flat) { a[w] = m; a[w + 10] = 1; } else { a[w + 2] = m; a[w + 8] = 1; } a[w + 5] = 0.75 + 0.5 * ((j * 13) % 1); a[w + 12] = x; a[w + 13] = y; a[w + 14] = z; a[w + 15] = 1;
+        a.fill(0, w, w + 16); if (flat) { a[w] = m; a[w + 10] = 1; } else { a[w + 2] = m; a[w + 8] = 1; } a[w + 5] = 1 + 0.8 * ((j * 13) % 1); a[w + 12] = x; a[w + 13] = y; a[w + 14] = z; a[w + 15] = 1;
         c[o * 3] = b * 1.75; c[o * 3 + 1] = b * 1.5; c[o * 3 + 2] = b * 1.3;
         lo = Math.min(lo, y); hi = Math.max(hi, y); o++;
       }
@@ -474,7 +477,7 @@ function cropLook(f, M, K, look, stub, reach, near) {
       const U = K.U;
       K.B.cropReach.value.set(reach * 0.35, reach * 0.7); K.B.cropGrow.value = stub === 'hay' ? 0.55 : 1;
       K.G.cropReach.value.set(reach * 0.4, reach * 0.8);
-      if (!look) { cropSoilShown(f, M, false); return; }
+      if (!look) { M.soil.renderOrder = 0; cropSoilShown(f, M, false); return; }
       const S = CROP_STANDS[f.crop], H = cropHeight(f.crop, f.g), cover = cropCover(f.crop, f.g, look), tile = cropOf(S.tile, look), closed = cover > 0.97;
       U.cropH.value = H * FARM_U;
       U.cropLift.value.set(closed ? (H > 1.6 ? 0.3 : 0.58) : 0.06, closed ? 0.86 : 0.45); U.cropDeep.value = closed ? (H > 1.6 ? 0.55 : 0.76) : 0.85;   // (deep down between the plants it is darker)
@@ -488,21 +491,24 @@ function cropLook(f, M, K, look, stub, reach, near) {
       // (a young crop lies over its field's earth, a closed one hides it)
       const m = K.mat.stand;
       K.closed = closed;
-      if (m.transparent === closed) { m.transparent = !closed; m.depthWrite = closed; m.needsUpdate = true; }
-      K.stand.renderOrder = closed ? 1 : -1;   // (a closed one after all that stands in it and before it: nothing is painted twice)
+      if (Boolean(m.defines && m.defines.CROP_OPEN) === closed) { m.defines = closed ? {} : { CROP_OPEN: '' }; m.needsUpdate = true; }
+      K.stand.renderOrder = 1; M.soil.renderOrder = 2;   // (after all that stands in it, and the ground after it: nothing is painted twice)
       // (from which height in the picture on it is plant, how much of it is on average, and how light)
       U.cropCovers.value.set(closed ? -0.2 : 0.03 + (CROP_CROWN[tile] - 0.03) * Math.min(1, (1 - cover / (S.rows ? 0.84 : 1)) / 0.7), cover, CROP_LIGHT[tile]);
       // the field's own unevenness, and what the pests have browned
-      const c = K.stand.geometry.attributes.color, base = K.stand.userData.strips.base;
+      const c = K.stand.geometry.attributes.color, earth = K.stand.geometry.attributes.cropEarth, base = K.stand.userData.strips.base;
       for (let i = 0; i < c.count; i++) {
         const x = base[i * 3], z = base[i * 3 + 2], e = cropPests(f, x, z), k = 0.95 + 0.08 * Math.sin(x * 0.061 + 1.3 * Math.sin(z * 0.047)) + 0.05 * Math.sin(z * 0.13 + x * 0.027);
         c.setXYZ(i, k * (1 - e * 0.25), k * (1 - e * 0.45), k * (1 - e * 0.6));
+        if (!closed) { cropSown(f, x, z); earth.setXYZ(i, cropFoot.r, cropFoot.g, cropFoot.b); }
       }
-      c.needsUpdate = true;
-      cropSoilShown(f, M, closed && !f.op);
+      c.needsUpdate = true; earth.needsUpdate = true;
+      cropSoilShown(f, M, !f.op);
       cropStandCut(f, K);
     }
-// Under a closed stand nobody sees the earth: only its outermost ring is drawn, where the plants stand before the cover
+// The sown ground's colour at a place, into cropFoot (whatever pass is at work: this is where the crop still stands)
+function cropSown(f, x, z) { const op = f.op; f.op = null; try { farmSoilColourAt(cropFoot, f, x, z); } finally { f.op = op; } }
+// Under a stand nobody sees the earth: only its outermost ring is drawn, where the plants stand before the cover
 function cropSoilShown(f, M, ringOnly) {
       const g = M.soil.geometry, all = M.soilAll || (M.soilAll = g.index);
       if (ringOnly && !M.soilRing) {
@@ -592,6 +598,10 @@ function cropGroundFill(f, mesh) {
       soilColour(c, f, x, z);
       if (f.op && f.op.key === 'harvest') c.setHex(FARM_SOIL_COLOURS.stubble);
       else if (f.crop === 'hay' && f.soil === 'seeded' && ((f.op && f.op.key === 'mow') || (f.g > 0.05 && f.g < 0.4))) c.setHex(0x76874a);
+      else if (f.crop && CROP_STANDS[f.crop] && f.soil === 'seeded') {   // a closed crop's foot: what shows of the ground at its border is fallen leaves and shade, not a brown band
+        const st = farmCropStage(f), look = st && st.look !== 'bare' ? st.look : null;
+        if (look && !CROP_STANDS[f.crop].rows) c.lerp(cropShade.setHex(natureCropRoleHex(f.crop, look, 'plant')).multiplyScalar(0.8), 0.85 * Math.max(0, Math.min(1, (cropCover(f.crop, f.g, look) - 0.6) / 0.4)));
+      }
       return c;
     };
 }

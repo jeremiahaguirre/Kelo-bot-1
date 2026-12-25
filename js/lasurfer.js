@@ -32,13 +32,13 @@ const LA_SURF_POSES = (() => {
   return {
     lie: { ...lie, lArmX: -2.2, rArmX: -2.2, lArmZ: -0.35, rArmZ: 0.35, lElbowX: -0.9, rElbowX: -0.9 },
     // his hands flat on the deck beside his chest, then his chest pushed up off it
-    push: { ...lie, y: 0.2, bodyX: -0.5, headX: -0.45, hands: 1, handZ: 0.42, handX: 0.3 },
+    push: { ...lie, y: 0.235, bodyX: -0.5, headX: -0.45, hands: 1, handZ: 0.42, handX: 0.3 },
     // his feet drawn up under him, his hands still down
     tuck: { y: -0.72, z: -0.3, yaw: -0.75, pitch: 0.35, bodyX: 0.75, headX: -0.6, headY: 0.4, hands: 0.85, handZ: 0.62, handX: 0.26, feet: 1 },
     low: { ...side, y: -0.62, z: -0.1, bodyX: 0.45, headX: -0.15, lArmX: -0.4, lArmZ: -0.95, rArmX: -0.55, rArmZ: 0.95, lElbowX: -0.45, rElbowX: -0.35 },
     stand: { ...side, y: -0.3, z: -0.08, bodyX: 0.24, lArmX: -0.25, lArmZ: -0.9, rArmX: -0.4, rArmZ: 1.05, lElbowX: -0.45, rElbowX: -0.3 },
     // sitting astride it, his legs in the water, his palms on the deck before him
-    sit: { y: -0.9, z: -0.75, bodyX: 0.36, headX: -0.3, hands: 1, handX: 0.2, handZ: -0.16, lLegX: -1.3, rLegX: -1.3, lLegZ: -1.0, rLegZ: 1.0, lKneeX: 1.25, rKneeX: 1.25, lFootX: 0.35, rFootX: 0.35, lArmX: -0.62, rArmX: -0.62, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.5, rElbowX: -0.5, lGrip: 0.2, rGrip: 0.2 },
+    sit: { y: -0.9, z: -0.75, bodyX: 0.36, headX: -0.3, hands: 1, handX: 0.2, handZ: -0.16, lLegX: -1.3, rLegX: -1.3, lLegZ: -1.12, rLegZ: 1.12, lKneeX: 1.25, rKneeX: 1.25, lFootX: 0.35, rFootX: 0.35, lArmX: -0.62, rArmX: -0.62, lArmZ: -0.12, rArmZ: 0.12, lElbowX: -0.5, rElbowX: -0.5, lGrip: 0.2, rGrip: 0.2 },
     // in the water beside it, one hand on it
     tread: { x: 1.0, y: -2.2, z: 0.1, yaw: -1.3, lLegX: -0.5, rLegX: 0.1, lKneeX: 0.7, rKneeX: 0.5, lFootX: 0.5, rFootX: 0.5, lArmX: -1.1, rArmX: -1.1, lArmZ: -0.6, rArmZ: 0.6, lElbowX: -0.7, rElbowX: -0.7, headX: -0.1 },
     haul: { x: 1.3, y: -0.72, z: -0.6, yaw: -0.8, pitch: 0.75, bodyX: 0.5, headX: -0.6, lLegX: 0.1, rLegX: 0.2, lKneeX: 0.3, rKneeX: 0.5, hands: 1, handZ: 0.35, handX: 0.25 },
@@ -165,26 +165,32 @@ function laSurferHull() {
 const _lsrC1 = new THREE.Vector3(), _lsrC2 = new THREE.Vector3(), _lsrC3 = new THREE.Vector3(), _lsrCq = new THREE.Quaternion(), _lsrMl = new THREE.Matrix4(), _lsrMi = new THREE.Matrix4(), _lsrMa = new THREE.Matrix4();
 function laSurferLimb(names, l1, l2, M, end, side) {
       laSurfJoint = laSurfJoint || Object.fromEntries(KELO_JOINTS); const H = laSurfer.hull, [root, joint, tip] = names.map(n => laSurfJoint[n]());
-      side = side || Math.abs(_lsrC2.copy(root.position).applyMatrix4(M).x) > 0.4;   // (it hangs beside it: out, not up through it)
+      // (it hangs beside it: out, not up through it; and a leg that hung there stays out until it is as high as the deck: his foot went from under the rail to over it, 57 cm, in one frame)
+      const was = laSurferTurned(names[0]), x = Math.abs(_lsrC2.copy(root.position).applyMatrix4(M).x), leg = names[0][1] === 'L'; _lsrCp.copy(root.quaternion).invert();
+      const at = (q, g) => { const p = _lsrC1.copy(q); if (g > 1) p.applyQuaternion(tip.quaternion).y -= l2; if (g > 0) p.applyQuaternion(joint.quaternion).y -= l1; return p.applyQuaternion(root.quaternion); };
+      if (x > 0.4) was.out = true;
+      else if (was.out) { let low = false; if (leg && !side) for (let g = 0; g < 3 && !low; g++) for (const q of H[names[g]]) { const o = laSurferOut(_lsrC2.copy(at(q, g)).add(root.position).applyMatrix4(M), 0.004, false, 1.2); if (o && o.y > 0.015) { low = true; break; } } was.out = low; }
+      side = side || (was.out && leg ? 2 : was.out);
       for (let n = 0; n < 8; n++) {
         let most = 0.003, any = false;
         for (let g = 0; g < (end ? 3 : 2); g++) for (const q of H[names[g]]) {
-          const p = _lsrC1.copy(q);
-          if (g > 1) p.applyQuaternion(tip.quaternion).y -= l2;
-          if (g > 0) p.applyQuaternion(joint.quaternion).y -= l1;
-          p.applyQuaternion(root.quaternion); const o = laSurferOut(_lsrC2.copy(p).add(root.position).applyMatrix4(M), 0.004, side, side === false ? 0.45 : 0);
+          const p = at(q, g), o = laSurferOut(_lsrC2.copy(p).add(root.position).applyMatrix4(M), 0.004, side, side === false ? 0.45 : 0);
           if (o && o.length() > most && p.lengthSq() > 0.02) { most = o.length(); any = true; _lsrPa.copy(p); _lsrPo.copy(o); }
         }
-        if (!any) return;
+        if (!any) break;
         if (side === true) side = _lsrPo.x ? 2 : false;   // (the one way out for all of it: it went to and fro between the two)
         _lsrC3.copy(_lsrPo).transformDirection(_lsrMi.copy(M).invert()).multiplyScalar(most).add(_lsrPa).normalize();
         root.quaternion.premultiply(_lsrCq.setFromUnitVectors(_lsrPa.normalize(), _lsrC3));
       }
+      // (turned out of it no faster than this)
+      _lsrCq.copy(root.quaternion).multiply(_lsrCp); was.q.rotateTowards(_lsrCq, (leg ? LA_SURF_TURN : 2 * LA_SURF_TURN) * laSurfer.dt); root.quaternion.copy(_lsrCp.invert()).premultiply(was.q);
     }
+const LA_SURF_TURN = 8, _lsrCp = new THREE.Quaternion(), laSurfTurned = {};   // (rad a second, an arm twice that; each limb: how far it is turned out of the board just now, and whether it hangs beside it)
+const laSurferTurned = n => laSurfTurned[n] || (laSurfTurned[n] = { q: new THREE.Quaternion(), out: false });
 const _lsrPa = new THREE.Vector3(), _lsrPo = new THREE.Vector3();
 let laSurfJoint = null;
 function laSurferBody(dt) {
-      const S = laSurfer, p = laSurferEase(dt), G = keloGroup, W = S.w, soft = laSurfSmooth(0, 1, W);
+      const S = laSurfer, p = laSurferEase(dt), G = keloGroup; S.dt = dt; const W = S.w, soft = laSurfSmooth(0, 1, W);
       const put = (o, x, y, z) => { _lsrQ3.setFromEuler(_lsrE.set(x, y, z, o.rotation.order)); if (W < 1) o.quaternion.slerp(_lsrQ3, soft); else o.quaternion.copy(_lsrQ3); };
       // his root
       const base = S.off || S;   // (thrown off it he has a place of his own)
@@ -289,7 +295,7 @@ function laSurferOn(board, s, d, yaw) {
       S.swim = !board;   // (as he went in: at the end he gives the board out of his hands and is no swimmer for that)
       S.flip = board ? laSurferFlip(board) : 0;
       S.top = board ? board.userData.top - board.userData.y : 0.05;
-      S.shape = board ? laSurferShape() : null; S.hull = board ? laSurferHull() : null; if (S.away) S.away.set(0, 0, 0);
+      S.shape = board ? laSurferShape() : null; S.hull = board ? laSurferHull() : null; if (S.away) S.away.set(0, 0, 0); for (const k in laSurfTurned) { laSurfTurned[k].q.identity(); laSurfTurned[k].out = false; }
       laSurfNow.keen = Boolean(board);   // (js/lasurf.js laSurfHeight)
       laSurfMarkOn();
       laSurfStep(S.last, laSurfNow.k); laSurferBoard(0, true); if (board) laSurfLeashOn(board.userData.board, true);   // (round his ankle since the sand, js/lacoast.js laStrapLeash)
@@ -561,7 +567,7 @@ async function laSurfSession(ride, most = 3) {
       const at = laSurfSD(ride.position.x - LA_ORIGIN.x, ride.position.z - LA_ORIGIN.z, {});
       laSurferOn(ride, at.s, at.d, Number.isFinite(ride.userData.yaw) ? ride.userData.yaw : -Math.PI / 2);
       S.view = 'paddle';
-      laSurferKeys([0.6, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.35, y: -0.6 })], [0.75, 'lie']);
+      laSurferKeys([0.85, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.7, y: -0.6 })], [0.5, laSurfMirror({ ...LA_SURF_POSES.push, x: 0.5, y: 0.12, z: -1.1, yaw: -0.4 })], [0.5, 'push'], [0.4, 'lie']);   // (his hands on the deck, his legs up beside it, and only then over its rail)
       await laSurferDo(() => !S.keys);
       state.moodTitle = 'Paddling out'; state.speechBubble = '';
       const outside = () => laSurferDOf(L.sWait, laSurferOutside());
@@ -592,7 +598,7 @@ async function laSurfSession(ride, most = 3) {
       // (its nose to the sand: he stands beside it then as he did when he got on, and wades in with it)
       await laSurferDo(dt => { const left = laSurferWrap(Math.PI / 2 - S.yaw); S.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, left)); S.v *= Math.exp(-2 * dt); Object.assign(S.pose, laSurfLiePose); laSurferStroke(dt, Math.abs(left) > 0.3 ? 0.3 : 0); return Math.abs(left) < 0.02; });
       // off it on the side and on his feet
-      const beside = laSurferKeys([0.55, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.62, y: -0.15, pitch: 0.9, hands: 0, lArmX: -1.8, rArmX: -1.8, lElbowX: -0.5, rElbowX: -0.5 })], [0.7, { ...LA_SURF_POSES.beside, x: -keloLongWadeX(ride.userData.board), z: -KELO_WADE.ahead, y: laSurferBedY() - S.P.y }]);   // (over its rail, then down: his feet on the ground under him, wherever that is by then. They stood on the water)
+      const beside = laSurferKeys([0.4, 'push'], [0.75, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.62, y: -0.6 })], [0.8, { ...LA_SURF_POSES.beside, x: -keloLongWadeX(ride.userData.board), z: -KELO_WADE.ahead, y: laSurferBedY() - S.P.y }]);   // (up on his hands, his legs over its rail while they hold him, as he got on, then down: he hung in the air over it for half a second; his feet on the ground under him, wherever that is by then. They stood on the water)
       await laSurferDo(() => { beside.y = laSurferBedY() - S.P.y; return !S.keys; });
       S.board = null; S.letGo = true;
       while (S.on) { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); }

@@ -2419,6 +2419,7 @@ async function laRentSurfboard(W) {
         await laShakeDry();
         }
         // (called home with it on his ankle already: off it here)
+        state.moodTitle = 'Bringing the board back';   // (it said he was shaking himself dry all the way to the shop)
         if (at > 1 && laSurfLeashWorn()) await laLeashAway();
         // (from wherever he turned round)
         if (at > 1) await tuck(true);

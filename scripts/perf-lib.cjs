@@ -92,4 +92,11 @@ async function holdArea(page, name) {
     return p;
   }, name);
 }
-module.exports = { serve, boot, holdArea, glCounts, levelOf, LEVELS };
+// The id of a skin asked for by its id or its name (Dragon is 'ember'): the game quietly puts Classic on for a name it does not know, and a check of Classic then passes for the other
+const skinId = async (page, word) => {
+  if (!word) return '';
+  const id = await page.evaluate(w => { const s = KELO_SKINS.find(s => s.id === w || s.name.toLowerCase() === w.toLowerCase()); return s ? s.id : ''; }, word);
+  if (!id) throw new Error('no such skin: ' + word);
+  return id;
+};
+module.exports = { skinId, serve, boot, holdArea, glCounts, levelOf, LEVELS };

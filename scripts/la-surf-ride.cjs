@@ -9,7 +9,7 @@
 // LATE=1: he goes on whatever the hour (in the game he takes no wave after half past six)
 // EACH=<js>: after every picture, its answer printed
 // PIC=<seconds between pictures> or PIC=<mood words>: only while the card says that; FROM=<seconds, or words of the card> FOR=<seconds after that>, CLIP=<from>,<to>: every frame between those seconds; SIZE=640x360
-const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs');
+const path = require('path'), fs = require('fs'), { serve, boot, skinId } = require('./perf-lib.cjs');
 const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.env, [w, h] = (E.SIZE || '640x360').split('x').map(Number);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -49,7 +49,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
       const ride = await laBoardOnWater(); window.__board = ride; 
       window.__tally = await laSurfSession(ride, o.waves);
     })().then(() => { window.__done = true; }, e => { window.__done = String(e.stack || e); });
-  }, { start: E.START, force: E.FORCE, late: Boolean(E.LATE), waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: E.SKIN, skill: +(E.SKILL || 0), outing: E.OUTING });
+  }, { start: E.START, force: E.FORCE, late: Boolean(E.LATE), waves: +(E.WAVES || 1), hour: +(E.HOUR || 15), day: +(E.DAY || 2.3), skin: await skinId(page, E.SKIN), skill: +(E.SKILL || 0), outing: E.OUTING });
   await page.evaluate(() => __frames(1));
   if (E.CLOCK) await page.evaluate(async c => { await __toClock(c); window.__t0 = performance.now(); }, +E.CLOCK);
   // (the sky's light is a picture too, and nothing had been drawn of it: the sea was black-green and the foam grey, in this script alone)
@@ -64,7 +64,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   // SKINS=1 (or their ids, a comma between): each skin lying on the board and standing on it, two pictures a skin, and nothing else
   if (E.SKINS) {
     await page.evaluate(async () => { while (!state.moodTitle.includes('Waiting for a wave')) await __frames(3); laSurferDuck = () => false; const S = laSurfer; S.keys = null; S.step = () => false; });
-    for (const id of E.SKINS === '1' ? await page.evaluate(() => KELO_SKINS.map(s => s.id)) : E.SKINS.split(',')) for (const how of ['lie', 'stand']) {
+    for (const id of E.SKINS === '1' ? await page.evaluate(() => KELO_SKINS.map(s => s.id)) : await Promise.all(E.SKINS.split(',').map(w => skinId(page, w)))) for (const how of ['lie', 'stand']) {
       const j = await page.evaluate(async ({ id, how }) => {
         const S = laSurfer; if (window.__skin !== id) { window.__skin = id; equipKeloSkinLook(id); for (const t0 = __realNow(); __realNow() - t0 < 2500;) { await __frames(1); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } }
         S.step = () => { S.v = 0; S.mode = how === 'lie' ? 'lie' : 'ride'; S.lean = S.tilt = 0; S.pose = laSurfPoseOf(LA_SURF_POSES[how]); return false; };

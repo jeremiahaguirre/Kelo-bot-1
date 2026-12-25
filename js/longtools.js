@@ -285,7 +285,10 @@ function keloLongWade(obj, dt) {
       W.P.sub(keloLongPoint(obj, S.len * sc / 2, _klPl).applyQuaternion(W.q));   // (its own point, not its middle)
       G.arm *= 1 - 0.55 * smoothstep((w - 0.4) / 0.5);
       // (taken up off the water, it goes from where it lay to where it swims beside him)
-      if (u.wadeFrom) { const F = u.wadeFrom; F.k = Math.max(0, F.k - dt / 0.6); const k = smoothstep(F.k); W.P.lerp(F.p, k); W.q.slerp(F.q, k); if (!F.k) u.wadeFrom = null; }
+      if (u.wadeFrom) {
+        const F = u.wadeFrom; F.k = Math.max(0, F.k - dt / 0.6); const k = smoothstep(F.k);
+        G.R.sub(W.P).applyQuaternion(_klQ.copy(W.q).invert()); W.P.lerp(F.p, k); W.q.slerp(F.q, k); G.R.applyQuaternion(W.q).add(W.P); G.R.y += 0.26 * k; if (!F.k) u.wadeFrom = null;   // (his palm over the same spot of its deck, and down on to it from above: straight from his side it went through the rail)
+      }
     }
 
 // How much thicker than the plain robot's his forearm is by the wrist (a cuff of ice): so much further off a board's face his palm is held, and his arm goes past it, not through it

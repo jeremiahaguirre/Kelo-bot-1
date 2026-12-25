@@ -1,6 +1,6 @@
 // The leash on and off on the sand (js/lacoast.js laStrapLeash), measured frame by frame, one skin after the other in one page: how long, how near his hands are, whether anything jumps.
 //   npm run build:site && SKINS=classic,dragon node scripts/la-surf-leash.cjs <siteDir> [outDir: close pictures of each]
-const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs'), E = process.env, OUT = process.argv[3];
+const path = require('path'), fs = require('fs'), { serve, boot, skinId } = require('./perf-lib.cjs'), E = process.env, OUT = process.argv[3];
 (async () => { const t0 = Date.now();
   const { browser, page, errors } = await boot(await serve(path.resolve(process.argv[2] || '_site')), { level: 'fast', width: 420, height: 420, settle: 300, nodraw: true, clock: true, seed: 5 });
   page.on('console', m => { if (/^mark/.test(m.text())) console.log(m.text(), Math.round((Date.now() - t0) / 1000) + ' s'); if (/failed|Error/i.test(m.text())) console.log('page:', m.text().slice(0, 300)); });
@@ -45,7 +45,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
     };
   });
   const tell = o => Object.entries(o).map(([k, x]) => `${k} ${Array.isArray(x) ? `${x[0]} (${x[1]} s, ${x[2]})` : x}`).join(' | ');
-  for (const skin of (E.SKINS || 'classic').split(',')) {
+  for (const skin of await Promise.all((E.SKINS || 'classic').split(',').map(w => skinId(page, w)))) {
     await page.evaluate(s => { window.__done = null; __go(s).then(o => { __done = o; }, e => { __done = { failed: String(e.stack || e).slice(0, 400) }; }); }, skin);
     for (let n = 0; ;) {
       const s = await page.evaluate(() => ({ d: window.__done, busy: laSurfLeash.cuff > 0 && laSurfLeash.cuff < 3 && __m.on }));

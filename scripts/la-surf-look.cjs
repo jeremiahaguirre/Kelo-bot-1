@@ -1,9 +1,10 @@
 // A whole surf in LA looked at (js/lacoast.js laRentSurfboard): at each moment the player's own view and close ones from fixed sides of him, side by side, a folder a stage.
 //   npm run build:site && node scripts/la-surf-look.cjs <siteDir> <outDir>     then: ffmpeg -pattern_type glob -i '<outDir>/<stage>/*.jpg' -vf tile=2x6 sheet.jpg
-// PART=all|shop|sand|water|dry|leash  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|..'   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
+// PART=all|shop|sand|water|dry|leash  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|<words>@<from>-<to>|..' (their seconds)   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
+// HOME='<words of the card>': he is called home then (with PART=water: on to the board in the shallows and off again, in a minute)
 // SIZE=480x360  LEVEL=fast  HOUR=11  SKIN=<id>  SKILL=5  SEED=5  MAX=<real seconds>
 // CLIP='<words>@<from>-<to>|..' or CLIP=1: only the player's view, every frame (30 a second) of those stages between those of their seconds, numbered in <outDir>/clip, the stage and second of each in clip.json; SKIP='<words>' leaves stages out
-const path = require('path'), fs = require('fs'), { serve, boot } = require('./perf-lib.cjs'), E = process.env;
+const path = require('path'), fs = require('fs'), { serve, boot, skinId } = require('./perf-lib.cjs'), E = process.env;
 const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x360').split('x').map(Number);
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
@@ -51,7 +52,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
       if (o.part === 'sand') { state.moodTitle = 'Down the sand'; await tuck(true); await laWalkLocal([...laSandWay(edge + 24, edge + 12, z), { x: edge + 12, z, y: laGroundLocal(edge + 12, z) }]); await tuck(false); await laWaxBoard(); state.moodTitle = 'Into the water'; await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }, { x: edge - 3.3, z, y: laGroundLocal(edge - 3.3, z) }]); }
       else await laShakeDry();
     })());
-  }, { lineup: E.START === 'lineup', part: E.PART || 'all', hour: +(E.HOUR || 11), skill: +(E.SKILL || 5), skin: E.SKIN || '', waves: E.WAVES || 'ride,fall:side' });
+  }, { lineup: E.START === 'lineup', part: E.PART || 'all', hour: +(E.HOUR || 11), skill: +(E.SKILL || 5), skin: await skinId(page, E.SKIN), waves: E.WAVES || 'ride,fall:side' });
   await page.evaluate(c => { window.__cams = c; }, E.CLIP ? [] : (E.CAMS || '1.4:5:1.2').split(',').map(c => c.split(':').map(Number)));
   // POSE='[{"base":"lie","y":0.1},..]': a pose of js/lasurfer.js held on the board, changed so: how far each part of him is over the deck (cm, lowest point), one close picture each
   if (E.POSE) {
@@ -76,12 +77,13 @@ for(const k in P){let lo=9,at=null;const go=o=>{if(o!==P[k]&&J.has(o)||!o.visibl
     console.log('page errors', errors.length); await browser.close(); process.exit(0);
   }
   const parts = (E.CLIP || '').split('|').map(c => { const [m, t] = c.split('@'), [a, b] = (t || '0-9999').split('-').map(Number); return { m, a, b }; }), last = E.CLIP && E.CLIP !== '1' ? parts[parts.length - 1] : null;
-  const every = Math.max(1, Math.round(+(E.EVERY || 0.5) * 30)), fits = (words, m) => words.split('|').some(x => m.includes(x)), stages = {}, list = []; let n = 0;
+  const every = Math.max(1, Math.round(+(E.EVERY || 0.5) * 30)), fits = (words, m, at = 0) => words.split('|').some(x => { const [w, t] = x.split('@'), [a, b] = (t || '0-9999').split('-').map(Number); return m.includes(w) && at >= a && at < b; }), stages = {}, list = []; let n = 0;
   for (;;) {
     const s = await page.evaluate(() => ({ m: state.moodTitle, d: window.__done, t: performance.now() / 1000 }));
+    if (E.HOME && !stages.home && s.m.includes(E.HOME)) { stages.home = { from: +s.t.toFixed(1), n: 0 }; await page.evaluate(() => { laLifeNow.errand = { id: 'station', resolve() {} }; }); }
     if (s.d) { if (s.d !== 1) console.log(s.d); break; } if (Date.now() - t0 > (E.MAX || 1500) * 1000) { console.log('stopped: time is up'); break; }
     if (!stages[s.m]) { stages[s.m] = { from: +s.t.toFixed(1), n: 0 }; }
-    const st = stages[s.m], want = (!E.ONLY || fits(E.ONLY, s.m)) && !(E.SKIP && fits(E.SKIP, s.m)) && !(last && !parts.some(p => s.m.includes(p.m) && s.t - st.from >= p.a && s.t - st.from < p.b));
+    const st = stages[s.m], want = (!E.ONLY || fits(E.ONLY, s.m, s.t - st.from)) && !(E.SKIP && fits(E.SKIP, s.m)) && !(last && !parts.some(p => s.m.includes(p.m) && s.t - st.from >= p.a && s.t - st.from < p.b));
     if (last && s.m.includes(last.m) && s.t - st.from >= last.b) break;
     if (!want) { await page.evaluate(() => __frames(3)); continue; }
     const pics = await page.evaluate(async () => { window.__nodraw = false; const p = new Promise(r => { window.__want = r; }); await __frames(1); const q = await p; window.__nodraw = true; return q; });

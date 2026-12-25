@@ -338,7 +338,14 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
         try {
           // drive there once, then stay in the cab and move along the ditch line between bucketfuls
           // (he could not get to the excavator: no riding it from afar, the plain drainage step instead)
-          if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
+          // (one side out along the road, the other side back; it comes to the first place facing down the line it digs. It came facing any way,
+          // and had to turn round at the first place, between its own heaps: 'no-room-to-turn', and no road got past this step, BUG-572)
+          const step = Math.max(0.08, 2.6 / len), out = Math.atan2(-(e.toZ - e.z), e.toX - e.x), spots = [];
+          for (let s = d0; s <= d1 + 1e-6; s += step) spots.push({ side: 1, s });
+          for (let i = spots.length - 1; i >= 0; i--) spots.push({ side: -1, s: spots[i].s });
+          const K = J.ditchAt, first = K ? Math.max(0, spots.findIndex(q => q.side === K.side && Math.abs(q.s - K.s) < step / 2)) : 0;
+          const placeOf = q => rwAlong(e, Math.min(d1, q.s), q.side * off), faceOf = q => (q.side > 0 ? out : out + Math.PI);
+          if ((await driveVehicle(ex, placeOf(spots[first]), 'Bringing the excavator to dig the ditches', { rotY: faceOf(spots[first]) })) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
           const T = vehicleTypeFor(ex.name);
           state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
           // (back in the cab from beside the door, along the climb: the excavator stays where it stands meanwhile;
@@ -347,21 +354,23 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           await vehClimbIn(ex);
           // (the excavator could not get to the next place along the ditch: no digging there from afar. He climbs out,
           // and the next try carries on from that place: J.ditchAt)
-          let cut = false;
-          const from = J.ditchAt || { side: 1, s: d0 };
-          for (const side of [1, -1]) {
-            if (cut || side > from.side) continue;
-            for (let s = side === from.side ? from.s : d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
-              state.moodTitle = 'Digging the side ditch';
-              const at = rwAlong(e, Math.min(d1, s), side * off);
-              J.ditchAt = { side, s };
-              state.targetPos = { ...at };
-              if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { cut = true; break; }
-              ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
-              const dig = rwAlong(e, Math.min(d1, s), side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, s), side * (half + 5.4));
-              await excavatorCycle(ex, dig, dump, 0.55);
-            }
+          // (a place it can't get to, a tree or a rock beside the road: the ditch goes round it, and it digs on at the next one it can.
+          // Three in a row out of reach is no way through)
+          let cut = false, missed = 0;
+          for (let i = first; i < spots.length && !cut; i++) {
+            const q = spots[i], at = placeOf(q);
+            state.moodTitle = 'Digging the side ditch';
+            if (!missed) J.ditchAt = { side: q.side, s: q.s };
+            if (i > first && q.side !== spots[i - 1].side) await driveVehicle(ex, at, 'Round to the other side of the road', { rotY: faceOf(q), seated: true, stayIn: true });
+            if (state.riding !== ex.id) { cut = true; break; }   // (that way round gave up, and he has got out)
+            state.targetPos = { ...at };
+            if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { if (++missed > 2) cut = true; continue; }
+            missed = 0;
+            ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
+            const dig = rwAlong(e, Math.min(d1, q.s), q.side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, q.s), q.side * (half + 5.4));
+            await excavatorCycle(ex, dig, dump, 0.55);
           }
+          if (state.riding !== ex.id) return 'unreachable';
           ex.x = Math.round(state.botPos.x * 10) / 10; ex.z = Math.round(state.botPos.z * 10) / 10; ex.rotY = state.botRotY - Math.PI / 2;
           state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
           renderVehicles3D();

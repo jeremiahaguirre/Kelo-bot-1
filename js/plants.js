@@ -440,7 +440,7 @@ async function tipDugAggregateAtPlant(truck, amount, site) {
       const toBatch = jobKnown('batchPlant') && (room(bp, 'stone') > 4 || room(bp, 'sand') > 4);
       const toAsphalt = jobKnown('asphaltPlant') && (room(ap, 'coarse') > 4 || room(ap, 'fine') > 4);
       if (!toBatch && !toAsphalt) return false;
-      const spot = plantSpot(toBatch ? 'batch' : 'asphalt', 'stockpile');
+      const pile = toBatch ? 'batch' : 'asphalt', spot = typeof plantPileStop === 'function' ? plantPileStop(pile) : plantSpot(pile, 'stockpile');
       // (he could not get to the truck: the load stays in it, and nothing reaches the plant)
       if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant')) === false) return false;
       const m = vehicleMeshes[truck.id];

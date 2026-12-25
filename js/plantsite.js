@@ -429,6 +429,9 @@ function plantBarrierFrame() {
       B.arm.rotation.x = PLANT_BARRIER_UP * (B.up * B.up * (3 - 2 * B.up));
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(plantBarrierFrame);
+// Where a truck stands to load at or tip on a plant's stockpile: on the load lane beside it. (The pile's own mark is behind the cold-feed bins:
+// every truck sent there stopped against the plant 22 u short, BUG-572)
+function plantPileStop(kind) { return { x: plantSpot(kind, 'stockpile').x, z: SITE.plants.laneZ }; }
 function plantLoopWaypoints(v, type, from, to) {
       if (!type || type.mode === 'air' || type.mode === 'water' || !from || !to) return [];
       if (v && !['truck', 'mixer', 'pickup'].includes(v.kind)) return [];

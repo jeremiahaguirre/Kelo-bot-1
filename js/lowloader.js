@@ -314,6 +314,10 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       // (only what stands where any of its curves can go: no leg is longer than the longest way allowed)
       const far = D / 2 + 1.5 * D + (2 * Math.PI + 4) * R + A.planWidth, mx = (from.x + goal.x) / 2, mz = (from.z + goal.z) / 2;
       const near = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => !own(o) && Math.hypot(o.x - mx, o.z - mz) - (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) < far);
+      // (and what is parked and too light to be in that list: a way was laid through the balloon, and the loaded rig stood against its basket
+      // at every try, BUG-572)
+      const me = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && vehicleMeshes[v.id].rotation && typeof drvOtherVehicles === 'function' && typeof drvSize === 'function' && typeof obstacleBox === 'function' ? drvSize(v, vehicleMeshes[v.id]) : null;
+      if (me) for (const b of drvOtherVehicles(me)) if (!(b.v && (b.v.id === v.load || b.v.id === opts.skip)) && Math.hypot(b.x - mx, b.z - mz) - Math.hypot(b.hl, b.hw) < far) near.push(obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }));
       const open = (x, z, rad = A.planWidth / 2) => {
         const k = (Math.round(x) * 100003 + Math.round(z)) * 8 + Math.round(rad);
         let r = cache.get(k);

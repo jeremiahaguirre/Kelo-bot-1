@@ -473,6 +473,35 @@ function rwPickRoute(near = null) {
       return null;
     }
 
+// Can his road machines get to both ends of this line? With LA the railway bridge's long ramp shuts the meadow west of the Workshop off from the
+// yard the machines stand in: a road laid out there was staked and then waited for ever (BUG-572). (Not known, no machine or no planner: yes)
+async function rwMachinesReach(J) {
+      const v = ['dozer', 'grader', 'truck', 'excavator'].map(k => rwGearOwned(k)).find(q => q && q.id && !(q.llHaul && q.llHaul.onLowloader));
+      if (!v || typeof drvPlanFor !== 'function') return true;
+      for (const p of [{ x: J.x, z: J.z }, { x: J.toX, z: J.toZ }]) if (Math.hypot(v.x - p.x, v.z - p.z) > 6 && (await drvPlanFor(v, p)) === null) return false;
+      return true;
+    }
+// The road's line, looked at before the first stake and again when a machine did not get there while there are only stakes: another line where they
+// do get to. true: this line stays or a new one is found
+async function rwReachableLine(t) {
+      const J = t.data;
+      if (J.runway || (await rwMachinesReach(J))) return true;
+      for (let i = 0; i < 12; i++) {
+        const r = rwPickRoute(null);
+        if (!r) return false;
+        const at = { x: r.from.x, z: r.from.z, toX: r.to.x, toZ: r.to.z };
+        if (!(await rwMachinesReach(at))) continue;
+        const c = typeof blastRouteCheck === 'function' ? blastRouteCheck(at.x, at.z, at.toX, at.toZ, J.width || RW_LANE_UNITS) : null;
+        const e = rwEdit(t);
+        if (e) { removeEditMesh(e.id); state.worldEdits = state.worldEdits.filter(q => q !== e); }
+        Object.assign(J, at, { editId: null, replaces: null, blasts: c ? c.blasts.map(p => ({ x: p.x, z: p.z })) : [], blastsChecked: Boolean(c), blastsRules: c && typeof BLAST_RULES_V !== 'undefined' ? BLAST_RULES_V : 0 });
+        t.title = `Build a ${Math.round(rwJobSize(J).lenM)} m paved road`;
+        rwSay(t, t.title, 'My machines can\'t get to the line I had in mind, so the road goes where they can.');
+        return true;
+      }
+      return false;
+    }
+
 function rwEdit(t) { return (state.worldEdits || []).find(e => e.id === t.data.editId) || null; }
 function rwRender(e) { if (!e) return; removeEditMesh(e.id); renderEdit(e); }
 // Move the road on to a new stage; `prog` is how far along the new stage has reached (0..1)
@@ -748,6 +777,26 @@ function rwSecRange(t) {
       const s = t.data.sec || 0;
       return [s / RWY_SECTIONS, (s + 1) / RWY_SECTIONS];
     }
+// A machine of his still standing on the line (the dozer at the end of its clearing, the truck where it tipped) is driven off it first, to beside
+// the road: the grader stopped behind it, 13 to 25 u short of the end, at every try (BUG-572). keep: the machines this work is done with
+async function rwClearLine(e, keep = []) {
+      if (!e || typeof segDist !== 'function') return;
+      const half = (e.width || RW_LANE_UNITS) / 2, ry = Math.atan2(-(e.toZ - e.z), e.toX - e.x), len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1;
+      for (const v of [...(state.vehicles || [])]) {
+        const m = vehicleMeshes[v.id], type = vehicleTypeFor(v.name);
+        if (keep.includes(v.id) || !m || !type || type.mode !== 'land' || v.broken || state.riding === v.id || (v.llHaul && v.llHaul.onLowloader)) continue;
+        const size = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7 };
+        if (segDist(v.x, v.z, e) > half + size.len / 2) continue;
+        const f = Math.max(0, Math.min(1, ((v.x - e.x) * (e.toX - e.x) + (v.z - e.z) * (e.toZ - e.z)) / (len * len))), off = half + size.len / 2 + 3;
+        let done = false;
+        for (const g of [f, 1 - f, 0.5]) for (const s of [1, -1]) {
+          const p = rwAlong(e, g, s * off);
+          if (done || offLimits(p.x, p.z, 0.5) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(p.x, p.z, size.half + 0.5))) continue;
+          state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
+          done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > half + size.len / 2;
+        }
+      }
+    }
 async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rwSecRange(t)[1], back = false } = {}) {
       const e = rwEdit(t), v = rwGearOwned(gearKey);
       if (!e || !v) return false;
@@ -817,6 +866,7 @@ async function rwTipTruck(v) {
       if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await new Promise(r => setTimeout(r, 1500)); m.userData.bed.rotation.z = 0; }
     }
 function rwStockpileSpot() {
+      if (typeof plantPileStop === 'function') return plantPileStop('asphalt');   // (on the lane beside it, js/plantsite.js)
       if (typeof plantSpot === 'function') { const p = plantSpot('asphalt', 'stockpile'); return { x: p.x, z: p.z }; }
       return { x: state.botPos.x, z: state.botPos.z };
     }
@@ -1020,6 +1070,11 @@ async function rwRunTask(t) {
       }
       const block = rwStepBlocker(t, true);
       if (block) { agendaWait(t.id, block); return 'waiting'; }
+      if (key === 'survey' && !J.reached) {
+        // (survey: before the first stake; a line that was staked and is shut to the machines: below, back to the survey)
+        if (!(await rwReachableLine(t))) { agendaWait(t.id, { type: 'machine', label: 'a place for the road my machines can get to', until: Date.now() + 5 * 60000 }); return 'waiting'; }
+        J.reached = true;
+      }
       if (!rwEdit(t)) {
         // The road's line on the ground, from the first stake on
         const e = { id: newEditId('road'), type: 'road', pro: true, surface: 'works', stage: null, prog: 0, x: J.x, z: J.z, toX: J.toX, toZ: J.toZ, width: J.width, at: Date.now(), why: String(t.why || '').slice(0, 160), task: t.id, runway: Boolean(J.runway) };
@@ -1032,8 +1087,10 @@ async function rwRunTask(t) {
       if (J.runway && typeof runwayJobActive !== 'undefined') runwayJobActive = true;
       state.isPracticing = true;
       let r;
-      try { r = await run(t); }
-      finally {
+      try {
+        if (!J.runway) await rwClearLine(rwEdit(t), (RW_STEP_GEAR[key] || []).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id));
+        r = await run(t);
+      } finally {
         state.isPracticing = false;
         rwJobRunning = null;
         if (J.runway && typeof runwayJobActive !== 'undefined') runwayJobActive = false;
@@ -1055,6 +1112,14 @@ async function rwRunTask(t) {
         return true;
       }
       if (r === 'unreachable' && t.status === 'active') {
+        // (only stakes so far and no way there for the machines at all: surveyed anew somewhere they can get to)
+        const e = rwEdit(t);
+        if (key === 'clear' && !J.runway && e && (!e.stage || e.stage === 'staked') && !(await rwMachinesReach(J)) && (await rwReachableLine(t))) {
+          J.reached = true;
+          agendaStep(t.id, RW_STEPS.findIndex(s => s[0] === 'survey'), 'My machines can\'t get to that line. I\'ll stake the road out somewhere they can.');
+          savePersistentBrainState();
+          return true;
+        }
         // (he could not get a machine there: no materials were used; it waits, then he tries again)
         agendaWait(t.id, { type: 'machine', label: 'a clear way through for the machines', until: Date.now() + 5 * 60000 });
         savePersistentBrainState();

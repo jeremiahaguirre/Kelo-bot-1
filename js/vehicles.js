@@ -2874,9 +2874,10 @@ async function wadeIntoLake(originLabel = 'Curious About the Water') {
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the edge of the lake';
         state.moodEmoji = '🌊';
-        state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
+        state.moodTitle = state.knowsLakeDanger ? 'Off to look at the deep water' : 'Off to the lake';   // (the card says what he does: he wades once he is there, BUG-566)
         renderAllUI();
         if (!(await walkThere({ x, z: siteLakeZ(x, 9.4) }, 'the edge of the lake'))) return false;
+        state.moodTitle = state.knowsLakeDanger ? 'Looking at the deep water' : 'Wading into the lake';
         if (state.knowsLakeDanger) {
           state.speechBubble = 'I know better than to go in deeper. I need a boat.';
         } else {

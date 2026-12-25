@@ -28,4 +28,11 @@ describe('found by playing the game', () => {
     assert.match(src, /gl_Position = p\.xyww/);
     assert.match(src, /auroraNight\(\)/);
   });
+  it('the card says he is off to weld until he is at the table', () => {
+    assert.deepEqual(JSON.parse(run(`JSON.stringify([weldOnTheWay('Welding "Slow Water"'), weldOnTheWay('Planning a kite'), weldOnTheWay('Welding a gate')])`)), ['Off to weld "Slow Water"', 'Planning a kite', 'Off to weld a gate']);
+  });
+  it('roads and the fuel depot\'s slab get winter\'s thin snow, floors indoors do not', () => {
+    const r = JSON.parse(run(`(() => { const a = floorMaterial('asphalt', { color: 0xffffff, snow: true }), b = floorMaterial('asphalt', { color: 0xffffff }); return JSON.stringify([a, b].map(m => ['KELO_FLOOR_SNOW' in m.defines, floorInner.get(m).uniforms.keloSnow === SEASON_SNOW])); })()`));
+    assert.deepEqual(r, [[true, true], [false, false]]);
+  });
 });

@@ -50,6 +50,9 @@ const FLOOR_VERT = `#include <project_vertex>
 		vFloor *= floorPlace.z;
 	}`;
 const FLOOR_FRAG_HEAD = `varying vec2 vFloor;
+#ifdef KELO_FLOOR_SNOW
+uniform float keloSnow; float floorDrift = 0.0;
+#endif
 uniform sampler2D floorMap; uniform sampler2D floorNor; uniform vec3 floorMean; uniform vec4 floorPiece; uniform vec4 floorJoint; uniform vec4 floorLook; uniform vec4 floorWear; uniform vec4 floorMore; uniform vec4 floorCheck;
 float floorR; vec2 floorT;
 float floorHash( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1130 ) + 0.07 ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.x * 7.31 ); }
@@ -101,6 +104,12 @@ const FLOOR_FRAG_MAP = `{
 	#endif
 	floorR = clamp( roughness + ( fWide - 0.5 ) * floorLook.w + ( 1.0 - min( fLum, 2.0 ) ) * floorLook.w * 0.6 - fStain * 0.12, 0.05, 1.0 );
 	floorR = mix( mix( floorR, 0.92, fJoint ), 0.5, fSeal );
+	#ifdef KELO_FLOOR_SNOW
+	if ( keloSnow > 0.0 ) { // out of doors in winter: a dusting, and thin drifts some metres wide (BUG-562: roads and the depot's slab lay bare in the white)
+		floorDrift = keloSnow * min( 0.8, 0.16 + 0.66 * smoothstep( 0.5, 0.66, fSpot.b * 0.42 + fSpot.r * 0.28 + texture2D( floorSpots, fp * vec2( 0.075, 0.11 ) ).b * 0.3 + ( min( fLum, 2.0 ) - 1.0 ) * 0.14 ) );
+		floorR = mix( floorR, 0.9, floorDrift );
+	}
+	#endif
 	#ifdef KELO_FLOOR_RICH
 	if ( floorMore.w > 0.0 ) { vec2 fn = textureGrad( floorNor, fuv, fgx, fgy ).xy * 2.0 - 1.0; floorT += fn * floorMore.w; }
 	#endif
@@ -117,7 +126,9 @@ const FLOOR_FRAG_NORMAL = `#include <normal_fragment_maps>
 function floorShader(sh) {
       Object.assign(sh.uniforms, (floorInner.get(this) || {}).uniforms);
       sh.vertexShader = FLOOR_VERT_HEAD + sh.vertexShader.replace('#include <project_vertex>', FLOOR_VERT);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', FLOOR_FRAG_MAP)
+        .replace('#include <color_fragment>', '#include <color_fragment>\n\t#ifdef KELO_FLOOR_SNOW\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.85, 0.91 ), floorDrift );\n\t#endif') // (over the road's own colours)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = floorR;')
         .replace('#include <normal_fragment_maps>', FLOOR_FRAG_NORMAL).replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n\tradiance *= floorWear.z;\n\tiblIrradiance = mix( vec3( dot( iblIrradiance, vec3( 0.3, 0.59, 0.11 ) ) ), iblIrradiance, floorWear.z );')
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n\treflectedLight.directSpecular *= floorWear.z < 1.0 ? 0.3 * floorWear.z * floorWear.z : 1.0;') // (a room's one lamp stands for a whole ceiling of panels: no burnt spot under it)
         .replace('#include <common>', '#include <common>\n' + FLOOR_FRAG_HEAD);
@@ -161,6 +172,7 @@ function floorMaterial(key, opts = {}) {
       };
       mat.defines = { ...mat.defines };
       const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); /* (sent to the graphics card already: js/shaderwarm.js) */ };
+      if (F.snow && typeof SEASON_SNOW !== 'undefined') { mat.defines.KELO_FLOOR_SNOW = ''; U.keloSnow = SEASON_SNOW; }   // (snow: true for a floor out of doors at home)
       if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });

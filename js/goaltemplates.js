@@ -162,7 +162,8 @@ const GOAL_SPOTS = [
   // (the slopes, the woods: on the old map these two were a lawn by the Museum and one by the Town bypass, BUG-360)
   { x: SITE.overlook.x, z: SITE.overlook.z, place: 'the mountain slope', note: ['From up here the yards look like toys.', 'The whole valley is down there.', 'It is steeper than it looks from the road.'] },
   { x: -48, z: -6, place: 'the west meadow', note: ['Grass, a few trees and a lot of sky.', 'It is shady under the trees here.', 'I listened to the leaves for a while.'] },
-  { x: 40, z: -6, place: 'the east fields', note: ['The road east is quieter than I thought.', 'I mapped where the ground dips and holds water.', 'A hawk circled over me twice.'] },
+  // (past the plants, where the land opens: on the old map this was the corner between the Storehouse and the Workshop, BUG-565)
+  { x: 300, z: -36, face: { x: 460, z: -150 }, place: 'the east fields', note: ['The road east is quieter than I thought.', 'I mapped where the ground dips and holds water.', 'A hawk circled over me twice.'] },
   { x: 62, z: -48, place: 'Pass Road behind the Workshop', note: ['The road runs straight up the valley from here.', 'You can see the north yard at the end of the road.', 'It is quiet back here behind the Workshop.'] },
   { x: -211, z: -70, place: 'the edge of the west woods', note: ['The firs are so tall the light comes down in pieces.', 'It is dark in there, even by day.', 'I stood still and listened to the woods.'] }
 ];

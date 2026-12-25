@@ -1201,7 +1201,7 @@ Return JSON:
         state.microPose = 'normal';
         state.autonomyTag = originLabel;
         state.moodEmoji = synth.emoji || '✨';
-        state.moodTitle = synth.actionTitle;
+        state.moodTitle = weldOnTheWay(synth.actionTitle);
         state.currentObsession = synth.wondering;
         state.speechBubble = synth.speech;
         state.changedLatelySummary = `Decided on his own: ${synth.actionTitle}`;
@@ -2513,6 +2513,9 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
       return decision;
     }
 
+// The card while he is only on his way: runWeldJob (js/workshop.js) says "Welding" once he is at the table (BUG-566)
+function weldOnTheWay(title) { return String(title || '').replace(/^Welding\b/, 'Off to weld').slice(0, 80); }
+
 // Apply any decision object, validating everything that comes from the LLM or generator
 function applyDecision(decision, originLabel) {
       // Using one of his things for something it can't do becomes him saying so (js/itemuse.js)
@@ -2569,7 +2572,7 @@ function applyDecision(decision, originLabel) {
 
       state.autonomyTag = originLabel;
       state.moodEmoji = emoji;
-      state.moodTitle = deed ? (deed.place ? `Off to ${deed.place}` : 'Lost in thought').slice(0, 80) : title;
+      state.moodTitle = deed ? (deed.place ? `Off to ${deed.place}` : 'Lost in thought').slice(0, 80) : weldOnTheWay(title);
       state.currentObsession = str(decision.thought, 300, `"${title}"`);
       state.speechBubble = str(decision.speech, 400, `I decided to ${title.toLowerCase()}.`);
       state.changedLatelySummary = `Decided on his own: ${title}${deed ? '' : ` at ${currentPlaceLabel()}`}`;

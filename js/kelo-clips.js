@@ -59,6 +59,7 @@ const KP = (() => {
     // on the ground, knees up (hips 0.2 above it)
     ground: { lLegX: -2.0, rLegX: -2.0, lLegZ: -0.1, rLegZ: 0.1, lKneeX: gK, rKneeX: gK, lift: 0.2 - KELO_LEG_Y },
     // down on his left knee, right foot planted in front (hips 0.5 above the ground)
+    kneelOver: { lLegX: 0.12, lKneeX: 1.45, lFootX: 1.2, rLegX: -1.551, rLegY: -0.148, rLegZ: 1.701, rKneeX: 1.62, lift: 0.5 - KELO_LEG_Y, bodyX: 1.0, headX: 0.05, lArmX: -1.2, rArmX: -1.2, lArmZ: -0.1, rArmZ: 0.1, lElbowX: -0.5, rElbowX: -0.5 },
     kneel: { lLegX: 0.12, lKneeX: 1.62, lFootX: 1.2, rLegX: -1.72, rKneeX: 1.62, rLegZ: 0.08, lift: 0.5 - KELO_LEG_Y },
     // a working stance: left foot forward, knees soft
     stance: { lLegX: -0.2, lKneeX: 0.22, rLegX: 0.18, rKneeX: 0.12 },
@@ -449,6 +450,20 @@ const KELO_CLIP_DEFS = {
   kneelLow: { k: [
     [0, kpm(KP.kneel, { bodyX: 0.1, headX: 0.42, rArmX: -0.5, rElbowX: -0.3, lArmX: -0.2, lArmZ: -0.12, lElbowX: -0.7 })],
     [1.3, { headX: 0.38, headY: 0.05 }, 's'], [2.6, {}, 's']], base: 'first' },
+  // At something long and low that lies across before him (his surfboard on the sand, js/lacoast.js laWaxBoard): the one knee down, the other leg out beside it, his chest over it; his hands reach for it (setKeloReach)
+  kneelOverDown: { k: [
+    [0, {}],
+    [0.45, { lift: -0.2, bodyX: 0.3, headX: 0.25, lLegX: 0.35, lKneeX: 0.75, lFootX: 0.4, rLegX: -1.028, rLegY: 0.577, rLegZ: 0.735, rKneeX: 1.25, rFootX: -0.35 }, 's'],
+    [1.1, KP.kneelOver, 'b']] },
+  kneelOverUp: { k: [
+    [0, KP.kneelOver],
+    [0.6, { lift: -0.2, bodyX: 0.35, headX: 0.1, lLegX: 0.35, lKneeX: 0.75, lFootX: 0.4, rLegX: -1.028, rLegY: 0.577, rLegZ: 0.735, rKneeX: 1.25, rFootX: -0.35 }, 's'], [1.15, {}, 's']] },
+  kneelOver: { k: [[0, KP.kneelOver], [1.1, { bodyX: 1.02, headX: 0.02, headY: 0.12 }, 's'], [2.2, {}, 's']], base: 'first' },
+  // Out of the water: he shakes it off, his chest one way and his head after it, his arms out loose; then he looks himself over
+  shakeDry: { k: [
+    [0, { lift: -0.05, bodyX: 0.32, headX: 0.12, lLegX: -0.2, rLegX: -0.2, lLegZ: -0.12, rLegZ: 0.12, lKneeX: 0.4, rKneeX: 0.4, lFootX: -0.2, rFootX: -0.2, lArmZ: -0.7, rArmZ: 0.7, lElbowX: -0.6, rElbowX: -0.6 }],
+    ...Array.from({ length: 14 }, (_, i) => { const s = i % 2 ? 1 : -1, k = i < 11 ? 1 : (14 - i) / 4; return [0.15 + i * 0.14, { bodyY: 0.5 * s * k, headY: -0.65 * s * k, headZ: 0.2 * s * k, lArmZ: -0.8 - 0.35 * s * k, rArmZ: 0.8 - 0.35 * s * k }, 's']; }),
+    [2.5, { lift: 0, lLegX: 0, rLegX: 0, lLegZ: 0, rLegZ: 0, lKneeX: 0, rKneeX: 0, lFootX: 0, rFootX: 0, bodyY: 0, headY: 0, headZ: 0, bodyX: 0.1, headX: 0.35, lArmZ: -0.3, lArmX: -0.5, rArmZ: 0.2 }, 's'], [3.3, { headX: 0.3, headY: 0.4 }, 's'], [3.8, {}, 's']], base: 'first' },
   plantScoop: { k: [   // the trowel goes in, scoops, twists the soil out to the side and comes back
     [0, kpm(KP.kneel, { bodyX: 0.38, headX: 0.38, rArmX: -0.6, rElbowX: -0.3, lArmX: -0.3, lArmZ: -0.2, lElbowX: -0.6, rGrip: 1, tool: -0.6 })],
     [0.3, { rArmX: -0.75, rElbowX: -0.7, tool: -1.0, bodyX: 0.36 }, 's'],
@@ -718,6 +733,8 @@ const KELO_ACTS = {
   think: { loop: ['think'] },
   celebrate: { loop: ['celebrate'] },
   strap: { in: 'strapDown', loop: ['strapDo'], out: 'strapUp', hold: 1 },   // (down at his bindings, his hands on them: js/snowgear.js)
+  kneelOver: { in: 'kneelOverDown', loop: ['kneelOver'], out: 'kneelOverUp', hold: 1 },
+  shakeDry: { loop: ['shakeDry'], bi: 0.35 },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
   water: { loop: ['waterPour'], bi: 0.5 },

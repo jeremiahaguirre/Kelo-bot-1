@@ -39,6 +39,26 @@ function laShorePx(py) { return LA_PLAN.shore - Math.max(0, py - LA_COAST.pivotP
 // best"): the ground skirt, the surf and the sea's depth map all reach this far, as the sea itself does (300 past it);
 // the hills' skirt past the north edge goes as far
 const LA_SOUTH_REACH = 300;
+// The sea goes on this much further out and along, past where everything has faded into the sky (js/look.js edgeFade: 2350):
+// it ended 900 out, and from the sand, the pier and above its corner showed as a bend in the horizon
+const LA_SEA_FAR = 2400;
+// The sea's sheet, seen from above ([x, z], LA-local): under the beach's edge along the land, and round behind the land's north
+// and south ends, whose far corners it leaves along the line of sight from the beach (nothing of it lies under the town and
+// the rail cutting)
+function laSeaOutline(ext) {
+      const F = LA_SEA_FAR, east = laSheet(LA_PLAN.shore, 0).x + 10, west = east - 900 - F, landX = ext.maxX + 60, zN = ext.minZ - LA_SOUTH_REACH, zS = ext.maxZ + LA_SOUTH_REACH;
+      const eye = { x: laSheet(LA_PLAN.shore, 0).x, z: (ext.minZ + ext.maxZ) / 2 }, on = z => { const dx = landX - eye.x, dz = z - eye.z, k = F / Math.hypot(dx, dz); return [landX + dx * k, z + dz * k]; };
+      const a = on(zN), b = on(zS);
+      return [[west, zN - F], [west, zS + F], [b[0], zS + F], b, [landX, zS], [east, zS], [east, zN], [landX, zN], a, [a[0], zN - F]];
+    }
+// (hole: a part of it left out, [x, z] too)
+function laSeaGeometry(outline, hole) {
+      const v = ([x, z]) => new THREE.Vector2(x, -z), shape = new THREE.Shape(outline.map(v));
+      if (hole) shape.holes.push(new THREE.Path(hole.map(v)));
+      const g = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 900, uv.getY(i) / 1200);
+      return g;
+    }
 // The promenade (a boardwalk along the top of the sand, sheet x 318 to the sand's top at 345, y 380 to 1450): LA-local
 function laPromenadePlan() { return { x0: laSheet(318, 0).x, x1: laSheet(LA_PLAN.sandEnd, 0).x, z0: laSheet(0, 380).z, z1: laSheet(0, 1450).z }; }
 // The waterline's LA-local x at LA-local z (the sea is west of it)
@@ -64,6 +84,8 @@ function laGroundLocal(x, z) {
         const shore = laShorePx(py), k = (LA_PLAN.sandEnd - px) / (LA_PLAN.sandEnd - shore);
         // (the sand falls 0.7 to the waterline however wide it is; under the sea, 12 cm a metre)
         y = k <= 1 ? -1.1 * k * k * 0.6 - 0.04 * k : -0.7 - (px < shore ? (shore - px) * LA_K * 0.12 : 0);
+        // (and south of the pier the sandbank the surf breaks on: js/lasurf.js)
+        if (y < -3.7 && typeof laSurfBank === 'function') y = -0.7 - laSurfBank((px - 1000) * LA_K, z, -0.7 - y);
       }
       // the hills (north)
       if (py < LA_PLAN.hillsFoot) {
@@ -405,6 +427,20 @@ function* laGroundGeometrySteps(x0, x1, z0, z1, step, nz, zSpan = [z0, z1]) {
 // where they meet the map's mesh the vertices are the same; and west of them all the sea floor out to the sea's own
 // west edge, 40-unit cells under deep water (seen faintly through it: without it the floor ended in a line across
 // the sea)
+// The sea floor under water nothing shows through (js/lalook.js laLookSeaMaterial: from 2.7 down) is not drawn: only what
+// has a corner above LA_SUNK_Y is left, a cell further out than can be seen. Its points stay, so whoever reads the ground
+// finds it all. Where the plain sea is drawn instead (no water shader) the floor stays whole
+const LA_SUNK_Y = -3.55;
+function laGroundSunk(geo) {
+      if (typeof makeRealisticWaterMaterial !== 'function') return geo;
+      const ix = geo.index.array, p = geo.attributes.position; let n = 0;
+      for (let i = 0; i < ix.length; i += 3) {
+        if (Math.max(p.getY(ix[i]), p.getY(ix[i + 1]), p.getY(ix[i + 2])) < LA_SUNK_Y && laShorePx(p.getZ(ix[i]) / LA_K + 746) > p.getX(ix[i]) / LA_K + 1000) continue;
+        ix[n++] = ix[i]; ix[n++] = ix[i + 1]; ix[n++] = ix[i + 2];
+      }
+      geo.setIndex(new THREE.BufferAttribute(ix.slice(0, n), 1));
+      return geo;
+    }
 function laGroundPieces(ext) { return laRunAll(laGroundPieceSteps(ext)); }
 // The hill street (js/lacity.js laBuildStreets: straight pieces of asphalt up the slope): the land stays under it, as the home
 // ground does under its roads (js/roads.js roadsCutGround, BUG-236; it stood up to 1.9 m over the asphalt)
@@ -427,11 +463,14 @@ function* laGroundPieceSteps(ext) {
       const seaW = laSheet(LA_PLAN.shore, 0).x - 890, sz = ext.maxZ - ext.minZ;
       const town = yield* laGroundGeometrySteps(gx0, gx1, gz0, gz1, step, 160, span);
       yield* laGroundUnderStreets(town);
+      // (the skirts and the seabed are cut the same way)
+      const cut = function* (geo) { laGroundSunk(geo); yield; return geo; };
+      yield* cut(town);
       return [
         { name: 'la-ground', geo: town },
-        { name: 'la-ground-skirt', geo: yield* laGroundGeometrySteps(gx0, gx1, gz1, gz1 + skL, step, skN, span) },
-        { name: 'la-ground-skirt-n', geo: yield* laGroundGeometrySteps(gx0, gx1, gz0 - skL, gz0, step, skN, span) },
-        { name: 'la-ground-seabed', geo: yield* laGroundGeometrySteps(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40)) }
+        { name: 'la-ground-skirt', geo: yield* cut(yield* laGroundGeometrySteps(gx0, gx1, gz1, gz1 + skL, step, skN, span)) },
+        { name: 'la-ground-skirt-n', geo: yield* cut(yield* laGroundGeometrySteps(gx0, gx1, gz0 - skL, gz0, step, skN, span)) },
+        { name: 'la-ground-seabed', geo: yield* cut(yield* laGroundGeometrySteps(seaW, gx0, span[0], span[1], 40, Math.ceil((sz + 2 * LA_SOUTH_REACH) / 40))) }
       ];
     }
 // How far the surf runs along the coast (z): 60 past the map's north end, LA_SOUTH_REACH past its south end
@@ -473,6 +512,9 @@ function* laBuildWorldSteps() {
       yield* laDressAllSteps(W);
       if (typeof laFrRooms === 'function') try { yield* laFrRooms(W); } catch (e) { console.warn('LA rooms', e); }   // (the shops lit from inside, js/lafronts.js)
       try { yield* laSolidPieces(W); } catch (e) { console.warn('LA solid pieces', e); }
+      // the waves he rides, south of the pier (js/lasurf.js); last, so that nobody settles, joins or measures them: their shape is made on the graphics card
+      if (typeof laBuildSurf === 'function') try { laBuildSurf(W, W.parts.sea); } catch (e) { console.warn('LA surf', e); }
+      yield;
       // lamps, string lights and windows glow after dark: from the sky, as the home windows do (look.js
       // lookUpdateWindows: night, and the dusk of the evening more than the morning's), so a dark winter
       // afternoon or a storm lights them too; his clock only where the sky state is missing
@@ -606,11 +648,11 @@ function* laBuildGround(W, ext) {
       // the Pacific with animated wave ripples & shoreline surf
       // (the home water shader with LA's own depth map: reflections, sun glitter, shore foam, rain rings; js/lalook.js)
       const seaMat = (typeof laLookSeaMaterial === 'function' && laLookSeaMaterial(W)) || M.sea;
-      const sea = new THREE.Mesh(new THREE.PlaneGeometry(900, sz + 600).rotateX(-Math.PI / 2), seaMat);
+      const sea = new THREE.Mesh(laSeaGeometry(laSeaOutline(ext)), seaMat);
       if (seaMat !== M.sea) sea.userData.fx = 'LA sea (reflections, glitter)';
-      const shoreX = laSheet(LA_PLAN.shore, 0).x;
       yield;
-      sea.position.set(shoreX - 440, LA_SEA_Y, cz);
+      sea.userData.outline = laSeaOutline(ext);
+      sea.position.y = LA_SEA_Y;
       sea.receiveShadow = true;
       sea.name = 'la-sea';
       W.group.add(sea);

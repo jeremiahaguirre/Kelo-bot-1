@@ -660,6 +660,7 @@ function keloIkFollow(side, pos, target, rate, dt) {
 // The elbow turns about the line to his palm from the pose's side to the target's; which way round it goes is kept from
 // frame to frame (keloIK.elbowTurn), or it went over the other side where the two lie opposite (30 cm).
 const _ikPwElbow = new THREE.Vector3(), _ikPwPalm = new THREE.Vector3(), _ikPwAlong = new THREE.Vector3(), _ikPwD = new THREE.Vector3(), _ikPwC = new THREE.Vector3(), _ikPwQ = new THREE.Quaternion();
+const _ikPoleOut = new THREE.Vector3(1, 0.1, -0.2);
 function keloIkPartWay(sh, el, T, W, pole, s) {
       const f = KELO_FOREARM + KELO_PALM, a = el.rotation.x, turn = keloIK.elbowTurn;
       const E = _ikPwElbow.set(0, -KELO_UPPER_ARM, 0).applyQuaternion(sh.quaternion);
@@ -841,6 +842,7 @@ function keloApplyReach(t, dt, ctx) {
         }
         // elbow out to the side and back
         _ikPole.set(s * 0.55, -0.35, -1);
+        if (s > 0 && mode === 'handoff' && typeof keloLong !== 'undefined' && keloLong.arm > 0) _ikPole.lerp(_ikPoleOut, keloLong.arm);   // (round the board under it, js/longtools.js)
         if (!ctx.riding && W < 0.999) {
           keloIkPartWay(sh, el, T, W, _ikPole, s);
           const elX = keloIkSolve(sh.position, T, KELO_UPPER_ARM, KELO_FOREARM + KELO_PALM, _ikPole, -1, sh.quaternion);
@@ -912,5 +914,6 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
         K.headLookX = dampTo(K.headLookX || 0, wantX, 5, dt);
         keloHead.rotation.y += K.headLookY;
         keloHead.rotation.x += K.headLookX;
+        if (typeof keloLongLookPast === 'function') keloHead.rotation.y += keloLongLookPast(dt);
       }
     }

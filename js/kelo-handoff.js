@@ -15,6 +15,7 @@
 //   from: a world point (or Object3D: it is hidden and the carried model takes its place) to pick up from
 //   lies: true to take obj itself up from where and how it lies in the world (a tool he laid down, js/jobtools.js)
 //   to: a world point (the bottom of the thing goes there) to put down at
+//   floor: how high a long thing is laid down, when that is not his own floor (a surfboard on the water he wades in)
 //   placed(obj): called at the contact frame with the thing set down; the caller owns it from then on
 //   real: true when the place shows its own model at once: the set-down thing is removed at contact
 //   stow: true to put it away without setting it down (eaten, pocketed): it shrinks away in his hands
@@ -203,8 +204,8 @@ function keloHandoffDown(obj, opts) {
       // (a long tool goes down in his two fists, which stay on its handle all the way: js/longtools.js)
       let lie = null;
       if (!opts.to && long && typeof keloLongLie === 'function' && obj.parent === keloGroup && !keloHandoffTripPose()) {
-        const p = keloGroup.localToWorld(new THREE.Vector3(0, 0, 0.6));
-        lie = keloLongLie(obj, 0.6, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : keloHandoffFloorY()) - keloGroup.position.y);
+        const ahead = keloLongFlat(obj) ? 0.95 : 0.6, p = keloGroup.localToWorld(new THREE.Vector3(0, 0, ahead));   // (a surfboard: its rail clear of his toes)
+        lie = keloLongLie(obj, ahead, (typeof keloFloorAt === 'function' && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) ? keloFloorAt(p.x, p.z) : Number.isFinite(opts.floor) ? opts.floor : keloHandoffFloorY()) - keloGroup.position.y);
       }
       if (lie) keloLong.lie = lie;
       const deep = Boolean(lie) || lay || !high && keloHandoffDeep(to.y, u, obj);

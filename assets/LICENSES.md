@@ -302,7 +302,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/cello.glb` | 206 KB | `cello.py` | CC0 1.0 (original work) | cello |
 | `items/crowbar.glb` | 44 KB | `crowbar.py` | CC0 1.0 (original work) | crowbar, pry bar |
 | `items/rolled-rug.glb` | 105 KB | `rolled-rug.py` | CC0 1.0 (original work) | a rug rolled up |
-| `items/surfboard.glb` | 9 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
+| `items/surfboard.glb` | 18 KB | `surfboard.py` | CC0 1.0 (original work) | surfboard, longboard (LA) |
 | `items/boogie-board.glb` | 6 KB | `boogie-board.py` | CC0 1.0 (original work) | boogie board (LA) |
 | `items/skateboard.glb` | 16 KB | `skateboard.py` | CC0 1.0 (original work) | skateboard (LA, Surfside Bike & Skate) |
 | `items/bike-helmet.glb` | 22 KB | `bike-helmet.py` | CC0 1.0 (original work) | youth bike helmet (LA, Surfside Bike & Skate) |

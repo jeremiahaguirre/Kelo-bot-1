@@ -44,7 +44,7 @@ async function boot(srv, opts = {}) {
   }, opts);
   await page.addInitScript(glCounts, opts);
   if (opts.init) await page.addInitScript(opts.init);
-  await page.goto(base + '/index.html', { timeout: 120000, waitUntil: 'load' });
+  await page.goto(base + '/index.html' + (opts.hash || ''), { timeout: 120000, waitUntil: 'load' });
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5 && typeof realModelQueue !== 'undefined' && realModelQueue.length === 0 && realModelLoading === 0, null, { timeout: 120000, polling: 250 });
   await page.waitForTimeout(opts.settle || 5000);
   return { browser, page, errors };

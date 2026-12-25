@@ -1,6 +1,8 @@
 // Which of two built sites takes longer for a frame, to about 1 %: both on the checker's clock (scripts/solid-check.cjs CLOCK), he does the same walk, the camera
 // stands still, frame k of one against frame k of the other, several browsers of each, 2 frames in turn, one working at a time (nothing else may run). Give it a build against itself first.
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
+// by_<building>: he goes on a rail (his own walking step runs, then he is put where frame k has him), so frame k is the same place in both builds; NORAIL=1: he walks freely
+// REPL=<folder>: after the first area both stay open; <name>.js put there is run on each page ({A, B} of what it says in <name>.out), time.js: {"a": js, "b": js, "on": "A"|"B", "n": 60, "off": js}: the same page with a and with b in turn; end.js ends it
 //   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,farm,quarry,house,barnyard,barnside,barnin,by_<building>,in_<building>,meadow,wild,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,farmfield,street,beach,drive,seat1..seat4] [frames=300] [copies=3]      (REST=3600: frames without a picture before he sets off, the land's map is still being made in the first 45 s; LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
@@ -74,7 +76,7 @@ async function begin(page, area) {
   }, area);
   // (the same farm: by_<building>: he walks to and fro before its door; in_<building>: he and the camera in it, or before it in a build that has no inside; meadow: the herd out on it;
   // wild: the land as it was bought, its trees standing. Coordinates in metres from the building's middle, its door side to +z)
-  if (/^(by|in)_|^(meadow|wild)$/.test(area)) return page.evaluate(async area => {
+  if (/^(by|in)_|^(meadow|wild)$/.test(area)) return page.evaluate(async ([area, norail]) => {
     const F = farmState(), X = farm2State(), U = FARM_U, wild = area === 'wild';
     if (!window.__farmBuilt) { window.__farmBuilt = true; X.herd = [];
       if (wild) { Object.assign(F.land, { cleared: 0, graded: 0, drained: 0, fenced: 0, lane: 0, stones: 0, lie: undefined, deck: undefined, leafy: undefined, deckFrom: 0 }); F.fields = []; for (const k in F.buildings) F.buildings[k].stage = 'none'; if (typeof farmTorn !== 'undefined') { farmTorn.set.clear(); farmTorn.from = 0; } farmInit3D(); farmRefreshGround(); }
@@ -86,8 +88,17 @@ async function begin(page, area) {
     const E = (area === 'meadow' ? [W(46, 109, 0), W(60, 109, 0)] : wild ? [W(48, 26, 0), W(56, 26, 0)] : inside ? [at(0, h * 0.5, 0), at(0, h * 0.35, 0)] : [at(-5, h + (key === 'coop' || key === 'well' ? 9 : 5), 0), at(5, h + (key === 'coop' || key === 'well' ? 9 : 5), 0)]).map(q => ({ x: q[0], z: q[2] }));
     controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
-    let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area + (inside ? ' inside' : '');
-  }, area);
+    clearInterval(window.__iv); state.isBusy = true;
+    // (the rail: up and down between E[0] and E[1] at 6 u/s, 0.1 u a step; __rail(0) puts him at its start, turned along it)
+    if (how === 'by' && !norail) {
+      const L = Math.hypot(E[1].x - E[0].x, E[1].z - E[0].z), n = Math.round(L / 0.1), ux = (E[1].x - E[0].x) / L, uz = (E[1].z - E[0].z) / L; let k = 0;
+      const put = () => { const j = k % (2 * n), back = j >= n, m = back ? 2 * n - j : j; state.botPos.x = E[0].x + ux * L * m / n; state.botPos.z = E[0].z + uz * L * m / n; state.botRotY = back ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz); const to = E[back ? 0 : 1], far = back ? -3 : 3; if (state.targetPos.x !== to.x + ux * far) state.targetPos = { x: to.x + ux * far, z: to.z + uz * far }; };
+      if (!window.__walk0) window.__walk0 = keloWalkStep; window.__rail = q => { k = q; state.botPos = { x: 0, z: 0 }; put(); }; __rail(0);
+      keloWalkStep = function (h, st) { state.isBusy = true; __walk0(h, st); k++; put(); }; return area;
+    }
+    if (window.__walk0) keloWalkStep = window.__walk0; window.__rail = null;
+    let i = 0; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { state.isBusy = true; if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area + (inside ? ' inside' : '');
+  }, [area, Boolean(process.env.NORAIL)]);
   // (the same farm, the big tractor at work in the first field with the disc harrow, IMPL='spray' and so on; the camera over the field's edge)
   if (area === 'farmfield') return page.evaluate(async op => {
     const F = farmState(), X = farm2State(), f = F.fields[0], U = FARM_U; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; ensureCalendar().startDayOfYear = 140;
@@ -167,6 +178,23 @@ function profile(L, frames) {
   const side = i => { const m = new Map(), l = T.filter((_, j) => j % 2 === i); l.forEach(t => t.forEach((v, k) => { const o = m.get(k) || m.set(k, [0, 0]).get(k); o[0] += v[0] / l.length / frames; o[1] += v[1] / l.length / frames; })); return m; }, a = side(0), b = side(1), Z = [0, 0];
   for (const j of [0, 1]) { const d = [...new Set([...a.keys(), ...b.keys()])].map(k => [k, (a.get(k) || Z)[j], (b.get(k) || Z)[j]]).sort((p, q) => (q[2] - q[1]) - (p[2] - p[1])), row = q => `${q[0]} ${q[1].toFixed(2)}>${q[2].toFixed(2)}`; console.log(j ? '  by themselves, more:' : '  with what they call, more:', d.slice(0, 45).map(row).join(', ')); console.log('    less:', d.slice(-15).reverse().map(row).join(', ')); console.log('    most in B:', d.sort((p, q) => q[2] - p[2]).slice(0, 40).map(row).join(', ')); }
 }
+async function repl(S, D) {
+  const fs = require('fs'); fs.mkdirSync(D, { recursive: true }); console.log('open');
+  for (;;) {
+    const f = fs.readdirSync(D).find(q => q.endsWith('.js')); if (!f) { await new Promise(r => setTimeout(r, 200)); continue; }
+    const js = fs.readFileSync(D + '/' + f, 'utf8'); fs.unlinkSync(D + '/' + f); if (f === 'end.js') return; let o;
+    try {
+      if (f.startsWith('time')) {   // (one page, a and b in turn, 2 frames each, the two first after a change thrown away)
+        const q = JSON.parse(js), pg = S[q.on === 'A' ? 0 : 1].page; o = {};
+        for (const c of q.cases || [q]) o[c.name || 'b'] = await pg.evaluate(async ([a, b, n]) => {
+          const F = new Function(a), G = new Function(b), r = [[], []], d = [[], []]; for (let k = 0; k < n; k++) for (const j of k % 2 ? [1, 0] : [0, 1]) { (j ? G : F)(); await __frames(1, 1000 / 60); const v = await __frames(3, 1000 / 60); r[j].push(Math.min(v[0][0], v[1][0], v[2][0])); d[j] = [v[0][2], Math.round(v[0][3] / 1000)]; } F();
+          const L = r[0].map((v, k) => Math.log(r[1][k] / v)).sort((x, y) => x - y), m = v => { v = v.slice().sort((x, y) => x - y); return v[v.length >> 1]; }, q1 = L.slice(n >> 2, n - (n >> 2)), mu = q1.reduce((x, y) => x + y, 0) / q1.length;
+          return `${(100 * (Math.exp(mu) - 1)).toFixed(1)} % (+/- ${(100 * (L[Math.floor(n * .84)] - L[Math.floor(n * .16)]) / 2 / Math.sqrt(n)).toFixed(1)}) ${m(r[0]).toFixed(2)} > ${m(r[1]).toFixed(2)} ms, draws ${d[0][0]} > ${d[1][0]}, ${d[0][1]}k > ${d[1][1]}k`; }, [c.a, c.b, c.n || q.n || 60]);
+      } else { o = {}; for (const [k, i] of [['A', 0], ['B', 1]]) try { o[k] = await S[i].page.evaluate(js); } catch (e) { o[k] = String(e).slice(0, 500); } }
+    } catch (e) { o = String(e).slice(0, 800); }
+    fs.writeFileSync(D + '/tmp', JSON.stringify(o, null, 1)); fs.renameSync(D + '/tmp', D + '/' + f.replace(/js$/, 'out'));
+  }
+}
 (async () => {
   const t0 = Date.now(), at = () => Math.round((Date.now() - t0) / 1000), N = +COPIES;
   // (several browsers of each build: one and the same build takes 1 to 2 % more or less in one browser than in the next)
@@ -178,6 +206,8 @@ function profile(L, frames) {
     if (process.env.SEE) { pin(); const r = []; for (const s of S) r.push(await s.page.evaluate(process.env.SEE)); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
+    if (process.env.REPL) { await repl(S, process.env.REPL); break; }
+    for (const s of S) await s.page.evaluate(() => { if (window.__rail) window.__rail(0); });
     const got = S.map(() => []);
     for (let k = 0, turn = 0; k < +FRAMES; k += TURN, turn++) for (let j = 0; j < S.length; j++) { const i = (turn % 2 ? S.length - 1 - j : j) + (turn >> 1); got[i % S.length].push(...await S[i % S.length].page.evaluate(([n, st]) => window.__frames(n, st), [TURN, STEP])); }
     if (P.length) profile(await Promise.all(P.map(async c => { const r = (await c.send('Profiler.stop')).profile; await c.detach(); return r; })), +FRAMES);

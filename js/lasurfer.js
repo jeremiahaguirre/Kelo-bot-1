@@ -720,6 +720,6 @@ function laSurferView() {
 function laSurferLensFloor(x, z) {
       if (!laSurfer.on) return -Infinity;
       const o = laSurfSD(x - LA_ORIGIN.x, z - LA_ORIGIN.z, {});
-      let h = 0; if (o.s > LA_SURF.s0 && o.s < LA_SURF.s1 && o.d > LA_SURF.q0 && o.d < LA_SURF.q1) for (const e of [0, 2.5, 5]) h = Math.max(h, laSurferH(o.s, o.d + e));
-      return LA_SEA_Y + h + 0.8;
+      let h = 0; if (o.s > LA_SURF.s0 && o.s < LA_SURF.s1 && o.d > LA_SURF.q0 && o.d < LA_SURF.q1) for (const e of [-1.5, 0, 2.5, 5, 7.5]) h = Math.max(h, laSurferH(o.s, o.d + e));
+      return LA_SEA_Y + h + 0.8 + 0.5 * laSurfSmooth(0.4, 1.6, h) * h;   // (a wave that comes over it from behind throws its lip and its spray higher than it stands: the lens was in the white of it)
     }

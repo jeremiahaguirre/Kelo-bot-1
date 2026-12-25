@@ -54,7 +54,7 @@ const [SITE = '_site', OUT = '/tmp/surf'] = process.argv.slice(2), E = process.e
   // (the sky's light is a picture too, and nothing had been drawn of it: the sea was black-green and the foam grey, in this script alone)
   const sky = () => page.evaluate(async () => {
     window.__nodraw = false;
-    for (let i = 0; i < 20; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); }
+    for (let i = 0; i < 60; i++) { SKY_STATE.envKey = SKY_STATE.skyKey = ''; updateEnvironment(); if (SKY_STATE.envKey) break; await __frames(2); for (const t0 = __realNow(); __realNow() - t0 < 400;) await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); }   // (its shaders are made meanwhile: with other browsers beside it that takes seconds)
     await __frames(2); window.__nodraw = true; return Boolean(SKY_STATE.envKey);
   });
   if (!E.NOSKY && !(await sky())) console.log('the sky was not drawn');

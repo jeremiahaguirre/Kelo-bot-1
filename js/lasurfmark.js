@@ -328,9 +328,9 @@ function laSurfLeashStep(S, a, b, bx, bz, dt) {
       for (let q = 1; q <= steps; q++) {
         const k = q / steps;
         for (let i = 1; i < e; i++) {
-          const j = i * 3, u = i / e * 3, c = Math.min(2, Math.floor(u)), sea = L.h[c] + (L.h[c + 1] - L.h[c]) * (u - c), wet = p[j + 1] < sea + 0.02, x = p[j], y = p[j + 1], z = p[j + 2], keep = wet ? 1 - 0.14 / (1 + 20 * (Math.abs(x - o[j]) + Math.abs(z - o[j + 2]))) : 0.995;   // (the faster it goes the more it skips over the water)
+          const j = i * 3, u = i / e * 3, c = Math.min(2, Math.floor(u)), sea = L.h[c] + (L.h[c + 1] - L.h[c]) * (u - c), wet = p[j + 1] < sea + 0.02, x = p[j], y = p[j + 1], z = p[j + 2], keep = wet ? 1 - 0.14 / (1 + 20 * (Math.abs(x - o[j]) + Math.abs(z - o[j + 2]))) : 0.97, keepY = wet ? 0.5 : 0.97;   // (the faster it goes the more it skips over the water)
           p[j] += (x - o[j]) * keep; p[j + 2] += (z - o[j + 2]) * keep;
-          p[j + 1] += (y - o[j + 1]) * keep + (wet ? (sea - y) * 0.12 : -G * L.step * L.step);
+          p[j + 1] += (y - o[j + 1]) * keepY + (wet ? Math.min(0.1, (sea - y) * 0.25) : -G * L.step * L.step);
           o[j] = x; o[j + 1] = y; o[j + 2] = z;
         }
         p[0] = ax + (a.x - ax) * k; p[1] = ay + (a.y - ay) * k; p[2] = az + (a.z - az) * k; p[e * 3] = cx + (b.x - cx) * k; p[e * 3 + 1] = cy + (b.y - cy) * k; p[e * 3 + 2] = cz + (b.z - cz) * k;

@@ -572,7 +572,8 @@ function laSurfSpray(U, count) {
         shader.vertexShader = LA_SURF_SPRAY + 'varying vec2 vPuff;\n' + shader.vertexShader
           .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
           .replace('#include <begin_vertex>', 'vec3 transformed = kSprayPlace(); vPuff = position.xy;')
-          .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n\tmvPosition.xy += position.xy * vSpray.x;\n\tgl_Position = projectionMatrix * mvPosition;');
+          // (drops right before the lens were white discs as big as his head)
+          .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4( transformed, 1.0 );\n\tmvPosition.xy += position.xy * vSpray.x; vSpray.y *= smoothstep( 1.5, 4.5, - mvPosition.z );\n\tgl_Position = projectionMatrix * mvPosition;');
         shader.fragmentShader = 'varying vec3 vSpray; varying vec2 vPuff; uniform sampler2D surfFoam;\n' + shader.fragmentShader
           .replace('#include <color_fragment>', `float kR = length( vPuff ), kP = texture2D( surfFoam, vPuff * 0.09 + vSpray.z * 7.0 ).g;
 	diffuseColor.a = vSpray.y * ( 1.0 - smoothstep( 0.2, 1.0, kR ) ) * ( vSpray.x < 0.13 ? 1.0 : smoothstep( 0.18, 0.75, kP + 0.35 * ( 1.0 - kR ) ) );

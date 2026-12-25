@@ -676,7 +676,7 @@ function farmPathInside(from, to) {
       const house = typeof farmHouseWay === 'function' ? farmHouseWay(from, to) : null;
       if (house) return house;
       const hens = typeof farmCoopWay === 'function' ? farmCoopWay(from, to) : null; if (hens) return hens;
-      const shed = typeof farmShedWay === 'function' ? farmShedWay(from, to) : null; if (shed) return shed; const dairy = typeof farmMilkWay === 'function' ? farmMilkWay(from, to) : null; if (dairy) return dairy;
+      const shed = typeof farmShedWay === 'function' ? farmShedWay(from, to) : null; if (shed) return shed; const dairy = typeof farmMilkWay === 'function' ? farmMilkWay(from, to) : null; if (dairy) return dairy; const packing = typeof farmPackWay === 'function' ? farmPackWay(from, to) : null; if (packing) return packing;
       const wide = farmDrivePath(from, to);
       if (wide) return wide;
       if (segmentClear(from.x, from.z, to.x, to.z, to) && !farmCrossesFence(from, to) && !farmOverFields(from, to)) return [{ x: to.x, z: to.z }];

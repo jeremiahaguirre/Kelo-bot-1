@@ -1,7 +1,8 @@
 // {"key":"shed","shots":[["name",hour,[x,y,z],[tx,ty,tz],fov]],"him":[x,z],PREJS in the environment: js before the first}: still pictures, metres in the building's own frame (OUT, W, HH, LEVEL)
 H.hold(); const hourTo = h => { const cal = ensureCalendar(); cal.startDayOfYear = arg.doy || 172; cal.epoch = Date.now() - ((h - cal.startHour + 24) % 24) / 24 * WORLD_DAY_MS; applyTimeOfDay(); }; hourTo(arg.shots[0][1]);
 { const F = farmState(); F.owned.mill = F.owned.rollermill = true; } H.farm(); state.isPracticing = state.isBusy = false; const at = (x, z) => farmInAt(arg.key, x, z), him = arg.him || [0, 12]; { const q = at(...him); state.botPos = { ...q }; state.targetPos = { ...q }; if (arg.face !== undefined) state.botRotY = arg.face; }
-await H.go(4000); await H.until(() => !farmGateRt.busy, 90000); /*PRE*/
+await H.go(4000); await H.until(() => !farmGateRt.busy, 90000); if (arg.store) { for (const k in arg.store) farm2StoreAdd(k, arg.store[k]); }
+/*PRE*/
 let s = null; const E = new THREE.Vector3(), T = new THREE.Vector3(), V = (p, o) => { const q = at(p[0], p[2]); return o.set(q.x, farmBuildingMeshes[arg.key].position.y + 0.25 + p[1] * FARM_U, q.z); };
 exploreCameraUpdate = () => { if (!s) return false; V(s[2], E); V(s[3], T); camera.position.copy(E); camera.fov = s[4] || 60; camera.near = 0.25; camera.updateProjectionMatrix(); controls.target.copy(T); camera.lookAt(T); camera.updateMatrixWorld(true); return true; };
 H.free = false; const out = []; let hour = null;

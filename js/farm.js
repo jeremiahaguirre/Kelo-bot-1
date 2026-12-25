@@ -762,7 +762,7 @@ function farmRenderBuildings() {
           farmBuildingMeshes[key] = g;
         }
         farmApplyBuildingLook(g, b);
-        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); if (key === 'farmhouse') farmHouseDress(g); if (key === 'coop' && g.userData.glb) farmCoopDress(g); if (key === 'shed' && g.userData.glb) farmShedDress(g); if (key === 'milkhouse' && g.userData.glb) farmMilkDress(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn' || ((key === 'shed' || key === 'milkhouse') && g.userData.glb)) farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
+        if (b.stage === 'done' && !g.userData.joined) { g.userData.joined = true; if (key === 'barn') farmInSplit(g); if (key === 'farmhouse') farmHouseDress(g); if (key === 'coop' && g.userData.glb) farmCoopDress(g); if (key === 'shed' && g.userData.glb) farmShedDress(g); if (key === 'milkhouse' && g.userData.glb) farmMilkDress(g); if (key === 'packshed' && g.userData.glb) farmPackDress(g); const keepFlame = g.userData.flame; const st = g.userData.stages; delete g.userData.stages; g.traverse(o => { if (o.isMesh && o !== keepFlame) { delete o.userData.piece; delete o.userData.glb; } }); farmJoin(g); if (key === 'barn' || ((key === 'shed' || key === 'milkhouse' || key === 'packshed') && g.userData.glb)) farmInShadows(g); g.userData.stages = st; if (keepFlame) g.userData.flame = keepFlame; if (key === 'fueltank') farmTankRig(); }
       });
       farmBuildingObstacles();
     }
@@ -805,7 +805,7 @@ function farmBuildingObstacles() {
         const cs = farmBuildingColliders(key);
         if (cs) { cs.forEach(c => list.push(c)); return; }
         // (the finished barn he goes into: whole for the machines, for him its walls, posts and stalls)
-        const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : key === 'coop' && typeof farmCoopSolids === 'function' ? farmCoopSolids() : key === 'milkhouse' && typeof farmMilkSolids === 'function' ? farmMilkSolids() : null;
+        const inner = b.stage !== 'done' ? null : key === 'barn' ? farmBarnSolids() : key === 'farmhouse' && typeof farmHouseSolids === 'function' ? farmHouseSolids() : key === 'coop' && typeof farmCoopSolids === 'function' ? farmCoopSolids() : key === 'milkhouse' && typeof farmMilkSolids === 'function' ? farmMilkSolids() : key === 'packshed' && typeof farmPackSolids === 'function' ? farmPackSolids() : null;
         if (inner) list.push(...inner);
         // (the barn as wide as it is drawn: its battens stand 0.22 off the long walls, and in the gap by the pen his legs went into them)
         list.push({ x: r.x, z: r.z, hw: r.hw + (key === 'barn' ? 0.225 : 0), hd: r.hd, farm: true, building: key === 'farmhouse' ? 'his farmhouse' : undefined, machines: Boolean(inner) || (key === 'farmhouse' && typeof farmLifeIn === 'function' && farmLifeIn()) });   // (a page loaded with him in the house: until its files are in it is no box round him, he was put out through the wall)

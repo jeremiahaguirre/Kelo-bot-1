@@ -1356,14 +1356,15 @@ function farmWeatherWait(opKey) {
 // The next field that is due for the same work and can be done now, or null: he drives straight on to it. He put the tractor away in the shed, and a minute
 // later he fetched it again and hitched the same plough (BUG-563). uses: what the field he is just finishing still takes from the store
 function farmNextSame(opKey, f, uses = []) {
+      const did = farmImplState.did;   // (each field once in one go: one that still wants the work after it is not begun over and over, the game stood still)
       if (farmFastK() > 1 || !farmFieldWorkable(opKey).ok || (typeof worldNow === 'function' && worldNow().isNight)) return null;
-      return state.farm.fields.find(q => q !== f && farmOpWanted(q, opKey) && (opKey !== 'seed' || farmInWindow(q.planned)) &&
+      return state.farm.fields.find(q => q !== f && !(did && did.has(q)) && farmOpWanted(q, opKey) && (opKey !== 'seed' || farmInWindow(q.planned)) &&
         farmOpUses(opKey === 'seed' ? { ...q, crop: q.planned } : q, opKey).every(([k, a]) => farmStock(k) >= a + uses.reduce((n, u) => n + (u[0] === k ? u[1] : 0), 0))) || null;
     }
 // One job over the fields one after another; pass(f): the work on one and what comes after it. Then, or when the weather turned meanwhile, all is put away
 async function farmFieldsInTurn(opKey, f, pass) {
-      let r; farmImplState.goOn = true;
-      try { do { r = await pass(f); } while (r === true && (f = farmNextSame(opKey, f))); } finally { farmImplState.goOn = false; }
+      let r; farmImplState.goOn = true; const did = farmImplState.did = new Set();
+      try { do { did.add(f); r = await pass(f); } while (r === true && (f = farmNextSame(opKey, f))); } finally { farmImplState.goOn = false; farmImplState.did = null; }
       const F = farmState(), v = F.hitch ? state.vehicles.find(q => q.id === F.hitch.vid) : F.headerOn ? farmMachineOf('combine') : null;
       if (r === true && v && state.riding === v.id) {
         if (F.headerOn && !F.hitch) { if (await farmAtCoupling(v, 'header')) { F.headerOn = false; farmRenderImplements(); await farmClearOf(v, 'header'); } farmImplState.coupling = null; } else await farmUnhitch();

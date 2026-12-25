@@ -73,20 +73,29 @@ function farmHayHung(k, p, q) { const S = FARM_HAY[k].hook, f = farmInFlip('hays
 function farmHayHang(k) { const o = farmHay.tools[k]; farmHayHung(k, o.position, o.quaternion); o.updateMatrixWorld(true); }
 const FARM_HAY_GRIP = { fork: [[0, 0.03, 0.75], [0, 0.03, 1.2]], probe: [[-0.09, 0, 0.62], [0.09, 0, 0.62]] };
 // The tool from where it is to p, q; his hands on it all the way
+// (his hands slide along the fork's handle as it goes out and comes back: one before his breast, one at his hip. Held at two fixed places the rear one was 28 cm behind his back)
+const farmHaySlide = { a: new THREE.Vector3(), b: new THREE.Vector3() };
 function farmHayGrips(o, k, l, r) {
-      const G = FARM_HAY_GRIP[k]; o.updateMatrixWorld(true); l.set(...G[0]).applyMatrix4(o.matrixWorld); r.set(...G[1]).applyMatrix4(o.matrixWorld); return { l, r };
+      const G = FARM_HAY_GRIP[k]; o.updateMatrixWorld(true); l.set(...G[0]).applyMatrix4(o.matrixWorld); r.set(...G[1]).applyMatrix4(o.matrixWorld);
+      if (k === 'fork') {
+        const { a, b } = farmHaySlide; keloGroup.updateWorldMatrix(true, false); keloGroup.worldToLocal(o.localToWorld(a.set(0, 0.03, 0))); keloGroup.worldToLocal(o.localToWorld(b.set(0, 0.03, 1))).sub(a).divideScalar(FARM_U); a.divideScalar(FARM_U);
+        const w = farmLifeSmooth(Math.max(0, Math.min(1, (Math.abs(b.z) - 0.45) / 0.35))); if (w > 0) { const s1 = Math.max(0.5, Math.min(1.2, (0.36 - a.z) / b.z)), s2 = Math.max(s1 + 0.24, Math.min(1.5, (0.04 - a.z) / b.z)); o.localToWorld(l.set(0, 0.03, G[0][2] + (s1 - G[0][2]) * w)); o.localToWorld(r.set(0, 0.03, G[1][2] + (s2 - G[1][2]) * w)); }
+      }
+      return { l, r };
     }
 async function farmHayMove(k, p, q, ms) { const o = farmHay.tools[k], a = o.position.clone(), b = o.quaternion.clone(), l = new THREE.Vector3(), r = new THREE.Vector3(); return farmPackWork(ms, t => { const e = farmLifeSmooth(Math.min(1, t / ms)); o.position.lerpVectors(a, p, e); o.quaternion.slerpQuaternions(b, q, e); return farmHayGrips(o, k, l, r); }); }
 // A place and a turn before him, as he stands: at (metres, his own frame), its long side turned by the angles given
 function farmHayBefore(at, rot, p, q) { q.setFromAxisAngle(farmPackQ.up, keloGroup.rotation.y); p.set(...at).multiplyScalar(FARM_U).applyQuaternion(q).add(keloGroup.position); q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot))); }
 const FARM_HAY_CARRY = { fork: [[0.02, 0.62, 1.15], [0.12, Math.PI, 0]], probe: [[0, 0.78, 0.85], [0.35, Math.PI, 0]] };
 function farmHayCarry(k) { const [at, rot] = FARM_HAY_CARRY[k], G = FARM_HAY_GRIP[k]; return farmShedCarry(farmHay.tools[k], at, rot, G[0], G[1]); }
+// Just off its hook, before him: the fork tines up as it hung
+function farmHayUp(k, p, q) { const at = FARM_HAY_CARRY[k][0]; if (k === 'fork') farmHayBefore([0.02, 1.75, 0.5], [-1.25, Math.PI, 0], p, q); else farmHayBefore([at[0], at[1] + 0.25, 0.65], [-1.0, Math.PI, 0], p, q); }
 async function farmHayTake(k) {
       const S = FARM_HAY[k], C = farmHay, p = new THREE.Vector3(), q = new THREE.Quaternion(), l = new THREE.Vector3(), r = new THREE.Vector3(); if (!(await farmShedStand(farmHaySpot(...S.at, 1, 0)))) return false; await farmUntil(() => C.tools, 6000); if (!C.tools) return false;
-      if (!(await farmPackWork(600, () => farmHayGrips(C.tools[k], k, l, r)))) return false; C.out = k; const [at, rot] = FARM_HAY_CARRY[k]; farmHayBefore([at[0], at[1] + 0.25, 0.3 + (k === 'fork' ? 0.2 : 0.35)], k === 'fork' ? [1.2, Math.PI, 0] : [-1.0, Math.PI, 0], p, q); if (!(await farmHayMove(k, p, q, 900))) return false; farmHayCarry(k); return true;
+      if (!(await farmPackWork(600, () => farmHayGrips(C.tools[k], k, l, r)))) return false; C.out = k; farmHayUp(k, p, q); if (!(await farmHayMove(k, p, q, 900))) return false; farmHayCarry(k); return true;
     }
 async function farmHayBack(k) {
-      const C = farmHay, p = new THREE.Vector3(), q = new THREE.Quaternion(); if (!(await farmShedStand(farmHaySpot(...FARM_HAY[k].at, 1, 0)))) return false; clearKeloReach(); farmHayHung(k, p, q); if (!(await farmHayMove(k, p, q, 1100))) return false; C.out = null; return true;
+      const C = farmHay, p = new THREE.Vector3(), q = new THREE.Quaternion(); if (!(await farmShedStand(farmHaySpot(...FARM_HAY[k].at, 1, 0)))) return false; clearKeloReach(); if (k === 'fork') { farmHayUp(k, p, q); if (!(await farmHayMove(k, p, q, 800))) return false; } farmHayHung(k, p, q); if (!(await farmHayMove(k, p, q, k === 'fork' ? 700 : 1100))) return false; C.out = null; return true;
     }
 // The lowest bales of the last row whose ends he can reach, three of them well apart
 function farmHayProbes() { const R = farmHayRows(), r = R.length - 1, k = R[r]; if (!k) return []; const c = [...new Set([k - 1, Math.floor((k - 1) / 2), 0])], S = FARM_HAY; return c.map(i => [S.x0 + i * 1.5, S.z0 + r * S.step + S.bale.w / 2]); }
@@ -126,7 +135,7 @@ function farmHayPileSet(I, k) {
 function farmHayPileOff(I) { if (I) { scene.remove(I); I.dispose(); } }
 // Where he feeds it by hand: over the pen's fence beside its east gate, or in the big barn's feed alley before the headlocks. { at: where he stands (face), to: the heap's middle, up: how high he throws }
 function farmHayFeedPlaces(where, n) {
-      if (where === 'barn') return FARM_LINE.slice(0, n).map(([s, z]) => ({ at: { ...farmInAt('barn', s * 0.84, z), face: farmBarnYaw(s, 0) }, to: farmBarnV(s * 2.0, 0, z), up: 0.35 }));
+      if (where === 'barn') return FARM_LINE.slice(0, n).map(([s, z]) => ({ at: { ...farmInAt('barn', s * 0.84, z), face: farmBarnYaw(s, 0) }, to: farmBarnV(s * 2.12, 0, z), up: 0.35 }));
       const R = FARM2_LAYOUT.pen, a = farmWorld(R.x1 + 1.0, 47.6), b = farmWorld(R.x1 - 1.0, 47.6), p = { at: { ...a, face: Math.atan2(b.x - a.x, b.z - a.z) }, to: new THREE.Vector3(b.x, getAnalyticalGroundHeight(b.x, b.z), b.z), up: 0.55 }; return Array(n).fill(p);
     }
 // The hay lying before the herd, drawn by what is left of it: they eat a day's share a day (js/farmlife.js takes it off the bunk)
@@ -165,7 +174,8 @@ async function farmHayFork(ms) {
         const n = Math.max(3, Math.min(8, Math.round(ms / 4200)));
         for (let i = 0; i < n; i++) {
           if (!(await pose([0.02, 0.8, 0.92], [0, Math.PI, 0], 900)) || !(await pose([0.02, 0.8, 1.16], [0, Math.PI, 0], 450))) return false; T.visible = true; if (!(await pose([0.02, 0.86, 1.05], [-0.1, Math.PI, 0], 800))) return false;
-          if (i === n - 1) break; if (!(await pose([0.62, 0.55, 0.9], [-0.1, Math.PI + 0.55, 0], 900))) return false; T.visible = false; farmHayPileSet(heap, (i + 1) / (n - 1));
+          if (i === n - 1) break; if (!(await pose([0.55, 0.66, 0.92], [0.12, Math.PI + 0.45, 0], 900))) return false;   // (off the tines, down onto the heap)
+          scene.attach(T); const F = farmThrow(T, heap.position.clone().setY(heap.position.y + 0.1 * FARM_U), 320, 0.02 * FARM_U); await farmUntil(() => F.done, 2000); farmHayTuft(false); farmHayPileSet(heap, (i + 1) / (n - 1));
         }
         farmHayCarry('fork'); return ok = true;
       } finally { C.work = false; if (!ok) farmHayForkEnd(); }

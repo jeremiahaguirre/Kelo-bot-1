@@ -69,7 +69,9 @@ const KELO_CAB_IN = {
   screenplant: [{ hip: [2.05, 2.48, -1.25], foot: [2.05, 1.62, -1.23], turn: 0.3 }, { hip: [2.55, 2.48, -1.20], foot: [2.55, 1.62, -1.20], turn: 1 }],
   compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.62, 1.56, -0.30], foot: [-0.02, 0.725, -0.30], turn: 0.95 }],
   tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.66, 2.18, -0.30], foot: [-0.32, 1.51, -0.34], turn: 0.95 }],
-  excavator: [{ hip: [0.36, 1.44, -0.92], foot: [0.36, 0.94, -0.90], turn: 0.25 }, { hip: [0.30, 1.42, -0.63], foot: [0.36, 0.94, -0.63], turn: 0.95 }],
+  tractor4wd: [{ hip: [-0.58, 2.69, -0.47], foot: [-0.52, 2.11, -0.52], turn: 0.2, back: 0.9 }, { hip: [-0.40, 2.76, -0.32], foot: [-0.20, 2.11, -0.38], turn: 0.95 }],
+  combine: [{ hip: [2.55, 2.89, -0.50], foot: [2.6, 2.31, -0.50], turn: 0.2, back: 0.9 }, { hip: [2.35, 2.95, -0.36], foot: [2.55, 2.31, -0.36], turn: 0.95 }],
+  excavator: [{ hip: [0.40, 1.44, -0.92], foot: [0.36, 0.94, -0.90], turn: 0.25 }, { hip: [0.34, 1.42, -0.63], foot: [0.36, 0.94, -0.63], turn: 0.95 }],
   dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.55, 2.08, -0.10], foot: [-0.42, 1.56, -0.16], turn: 0.9 }],
   roller: [{ hip: [-0.12, 1.50, -0.44], foot: [0.36, 0.955, -0.40], turn: 0.1, back: 1, quick: 0.4, inner: 'in' }],
   paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.13, 2.20, -0.80], foot: [-1.00, 1.55, -0.80], turn: 0.95 }]
@@ -400,7 +402,7 @@ function keloCabWorld(C, local, out) { return C.wrap.localToWorld(out.copy(local
 // under them all the way down, 2.3 s at the wrecker, BUG-521)
 const KELO_STEP_OUT = 0.3, KELO_STEP_TURN = 0.8;   // (further out his legs no longer reach the first tread; TURN: how much of the way up and the way in overlap)
 const KELO_STEP_NEAR = new Set(['helicopter', 'combine', 'tractor4wd']);   // (their grab bar is out of his reach from there, the big tractor's two rails too; the combine's as well)
-const KELO_STEP_ASIDE = { lowloader: -0.11 };   // (on its steps he stands this far to the bar's side of their middle: its bar is 1.2 u behind them, and his hand stayed 8 to 10 cm short of it; further aside his foot misses the tread)
+const KELO_STEP_ASIDE = { lowloader: -0.11, tractor4wd: 0.12, combine: 0.08 };   // (the big tractor and the combine: his arm was in the open door's glass; on its steps he stands this far to the bar's side of their middle: its bar is 1.2 u behind them, and his hand stayed 8 to 10 cm short of it; further aside his foot misses the tread)
 function keloCabStepRoot(C, name, out) {
       const s = C.A[name];
       return out.set(s.x + (C.aside || 0), s.y, s.z + C.side * (C.near ? 0.1 : KELO_STEP_OUT));

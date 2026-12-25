@@ -77,6 +77,15 @@ const KELO_CAB_IN = {
   roller: [{ hip: [-0.12, 1.50, -0.44], foot: [0.36, 0.955, -0.40], turn: 0.1, back: 1, quick: 0.4, inner: 'in' }],
   paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.13, 2.20, -0.80], foot: [-1.00, 1.55, -0.80], turn: 0.95 }]
 };
+// His head past the roof's edge, the posts and the open door: how he bows on the way in and out, by where he is on it (u 0 to 1): [u, ahead, aside (to his left over 0), nod, how much lower his hips are on bent knees], radians and units.
+// Worked out from the models for the folded heads of all 30 skins together (scripts/cab-bow.cjs, then scripts/cab-bow-fit.cjs), kept as numbers: nothing is looked for as he climbs (BUG-573)
+const KELO_BOW = {
+};
+const _kcbBow = [0, 0, 0, 0];
+function keloCabKnees(C, way, u) { _kcbBow[3] = 0; return keloCabBowAt(C, way, u, _kcbBow)[3]; }
+function keloCabBowAt(C, way, u, out) {
+      const B = C && KELO_BOW[C.drawn], K = B && B[way]; if (!K) return out; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = smoothstep(Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); for (let j = 0; j < 4; j++) out[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * k; return out;
+    }
 // What folds out of his way on the real machine: the paver's steering column tilts over its console, the excavator's left arm rest lifts up with its
 // joystick. It stands folded while nobody sits there; seated he pulls it to him with his hands on its grips, and before he gets up he puts it away
 // again. (at: where it turns, metres in the control's own frame; turn: how far, rad about across the machine; share: the part of the climb it takes)
@@ -258,6 +267,7 @@ function keloCabOf(m) {
       const g = A.grab_L ? 'grab_L' : A.grab_R ? 'grab_R' : A.grab_1 ? 'grab_1' : null;
       C.grab = g ? hang(g) : null;
       const drawn = String(model.userData.cabDrawn || model.userData.glbModel || m.userData.glbModel || '').replace(/^.*\/|\.glb$/g, '');
+      C.drawn = drawn;
       const barOn = (bar, nm) => bar.map((e, i) => hang(nm + i, C.grab.parent, new THREE.Vector3(e[0], e[1], e[2]).multiplyScalar(1.6).add(A[g])));
       if (g && KELO_GRAB_BARS[drawn]) C.bar = barOn(KELO_GRAB_BARS[drawn], 'bar_');
       if (C.bar && KELO_GRAB_BARS2[drawn]) C.bar2 = barOn(KELO_GRAB_BARS2[drawn], 'bar2_');
@@ -588,6 +598,7 @@ if (typeof updateVehicles === 'function') {
         const inKeys = keloCabInKeys(C.steps.length, keloCabOverKind(C), C.ins.length);
         cur.sp = keloCabPace(C.inPts, inKeys, u, cur.sp, cur.clip.d * (C.fold ? 1 - C.fold.share : 1), 0,   /* (the way itself takes the clip less the folding's share) */ KELO_CLIMB_PACE, !C.near || C.ins.length > 0);
         keloCabPath(C.inPts, inKeys, u, local, !C.near || C.ins.length > 0);
+        local.y -= keloCabKnees(C, 'in', u);
         // (astride, he faces forward before the leg goes over: still facing the side, his knees pointed across the
         // saddle and the leg on the near board folded into its pad)
         const turn = C.straddle ? smoothstep((u - 0.25) / 0.25) : C.basket ? smoothstep((u - 0.8) / 0.18) : C.ins.length ? keloCabInsideTurn([0, ...C.steps.map(() => 0), ...C.ins.map(p => p.turn), 1], inKeys, u, C.ins[C.ins.length - 1].quick) : smoothstep((u - 0.55) / 0.4);
@@ -806,6 +817,7 @@ if (typeof keloClipRoot === 'function') {
       const c = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.dir === 'out' ? vehClimb : null;
       out.sp = keloCabPace(keloCab.out.pts, outKeys, u, out.sp, out.clip.d * (C && C.fold ? 1 - C.fold.share : 1), c ? Math.hypot(c.to.x - c.from.x, c.to.z - c.from.z) * 6 * u * (1 - u) : 0, KELO_CLIMB_PACE / 1.25, !L.near || L.ins.length > 0);   // (js/kelo-clips.js runs an out 1.25 times as fast)
       keloCabPath(keloCab.out.pts, outKeys, u, P, !L.near || L.ins.length > 0);
+      P.y -= keloCabKnees(C || keloCabOf(typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[L.id] : null), 'out', u);
       // turn to face the cab side going down, then to the way the driving code faces him
       // (astride, facing forward until the leg is back over the saddle, as getting on)
       // (out of a basket he turns to face along its wall as his hips come up, before a leg goes over)

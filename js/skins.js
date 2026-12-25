@@ -412,20 +412,36 @@ function skinLetGoFrame() { if (skinOld.length && !shaderWarmFirst.hold) { const
 // At the end of the frame, his pose finished (js/animations.js finishKeloPose): how near his head came to anything
 function skinLook(dt = 1 / 60) { skinLetGoFrame(); if (keloSkinRig && keloSkinBuilt && skinLies(keloSkinRig)) skinBedLook(keloSkinDef(keloSkinBuilt.skin), keloSkinRig, dt); if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < (skinAway.near ? 70 : 120)) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
 function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C ? C.model.userData.glbModel : skinSeatLA(); return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
+// He bows through a cab's door as a person does (js/kelo-cab.js KELO_BOW): ahead and aside from the hips, his head nodding with it; his hands and feet stay where they hold and stand
+const skinBowed = { ahead: 0, aside: 0, nod: 0, to: [0, 0, 0, 0] };
+function skinBow(C, off, dt) {
+      const B = skinBowed, T = B.to; T[0] = T[1] = T[2] = 0; if (typeof keloCabBowAt === 'function') { if (C) keloCabBowAt(C, 'in', C.climbU === undefined ? 1 : C.climbU, T); else if (off) keloCabBowAt(keloCabOf(off), 'out', keloCab.out.u, T); }
+      const k = 1 - Math.exp(-(C || off ? 18 : 6) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) < 1e-4) { B.ahead = B.aside = B.nod = 0; return; }
+      keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.z += B.aside;
+    }
 // Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
 function skinSit(dt) {
-      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null; const la = !state.riding && skinSeatLA(); let to = la ? skinSeatFor(null) : SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (keloSkinRig && keloSkinBuilt && !state.riding && !la) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
-      const S = skinSits, k = 1 - Math.exp(-(C ? 4 : la ? 9 : 14) * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1); go('lift', to[4] || 0); if (S.lift) keloHead.rotation.x -= S.lift;
+      const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null, off = !C && typeof keloCab !== 'undefined' && keloCab.out && skinCabMesh(); const la = !state.riding && skinSeatLA(); let to = la ? skinSeatFor(null) : SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (off && keloCab.out.u < 0.2) to = skinSeatFor(keloCabOf(off));   // (out of the seat as he sat in it)
+      else if (C || off) to = SKIN_SITS_UP; else if (keloSkinRig && keloSkinBuilt && !state.riding && !la) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
+      const S = skinSits, k = 1 - Math.exp(-(C || off ? 4 : la ? 9 : 14) * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1); go('lift', to[4] || 0); if (S.lift) keloHead.rotation.x -= S.lift;
       if (!C && !la) keloBody.rotation.x += skinBedTilt();   // (in his bed: skinBedLook)
       if (S.turn < 1) keloHead.rotation.y *= S.turn;
       if (S.ahead) { keloBody.rotation.x += S.ahead; keloHead.rotation.x -= S.ahead; } if (S.aside) { keloBody.rotation.z -= S.aside; keloHead.rotation.z += S.aside; }
+      skinBow(C, off, dt);
       const U = keloHead.userData; if (S.size < 1 || U.size) { const s = keloHead.scale, k = S.size / (U.size || 1); s.x *= k; s.y *= k; s.z *= k; if (U.tall) U.tall *= k; U.size = S.size < 1 ? S.size : 0; }   // (kept with his head, which stays as he changes his skin)
+    }
+// The machine whose cab he is in, from the moment he gets on until he is down beside it again (BUG-573: `riding` ends as he gets up from the seat, and his hat, horns
+// and aerial stood up again under the roof)
+const skinCabLeft = { id: null, at: -1e9 };
+function skinCabMesh() {
+      if (typeof vehicleMeshes === 'undefined') return null; const now = performance.now(); if (state.riding) { skinCabLeft.id = state.riding; skinCabLeft.at = now; return vehicleMeshes[state.riding] || null; }
+      if (!skinCabLeft.id) return null; if (typeof keloCab !== 'undefined' && keloCab.out) skinCabLeft.at = now; else if (now - skinCabLeft.at > 500) { skinCabLeft.id = null; return null; } return vehicleMeshes[skinCabLeft.id] || null;
     }
 // Under the roof of a cab: how far it is over his head's joint (the vehicle's own model, looked at once), 9 with none
 function skinInHired() { const m = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into; return m && m.userData && m.userData.kuber && typeof LA_KUBER !== 'undefined' ? m : null; }   // (the hired car in Los Angeles, js/lalife.js: from the step in to the step out)
 function skinSeatLA() { return skinInHired() ? 'kuber' : typeof laTrip !== 'undefined' && laTrip && laTrip.seat && typeof indoorTrip !== 'undefined' && indoorTrip.into ? 'train' : null; }
 function skinRoofOver() {
-      const hired = skinInHired(), m = hired || state.riding && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[state.riding], C = m && !hired && typeof keloCabOf === 'function' && keloCabOf(m); if (!hired && (!C || C.basket || !C.hp)) return 9;
+      const hired = skinInHired(), m = hired || skinCabMesh(), C = m && !hired && typeof keloCabOf === 'function' && keloCabOf(m); if (!hired && (!C || C.basket || !C.hp)) return 9;
       const now = performance.now(); if (m.userData.skinRoof === undefined || m.userData.skinRoof === 9 && now > m.userData.skinRoofAt) {   // (none: looked for again in a while, its model can still be on its way)
         m.userData.skinRoofAt = now + 2000;
         m.updateMatrixWorld(true); const K = hired && LA_KUBER.seat, neck = KELO_NECK_Y + 0.1, at = K ? m.localToWorld(new THREE.Vector3(K.x - neck * Math.sin(LA_KUBER.recline), K.top + KELO_THIGH_R + neck * Math.cos(LA_KUBER.recline), K.z)) : C.wrap.localToWorld(keloCabSeatRoot(C, new THREE.Vector3())); if (!K) at.y += KELO_HIP_Y + neck;   // (in the hired car he lies back)

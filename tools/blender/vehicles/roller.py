@@ -95,6 +95,9 @@ for s in both():
         box(a+.04, b-.04, FL+.07, 1.435, z-.003, z+.003, 'glass', 0); box(a+.04, b-.04, 1.48, RF-.06, z-.003, z+.003, 'glass', 0)
         k = -1 if leaf else 1; h = (lambda *q: tuple(sorted(q)))   # (its outside)
         box(b-.365, b-.245, 1.465, 1.515, *h(z+k*.012, z+k*.022), B, .004); rail([(b-.355, 1.50, z+k*.02), (b-.355, 1.50, z+k*.045), (b-.255, 1.50, z+k*.045), (b-.255, 1.50, z+k*.02)], .009, S, .012)
+        if leaf:      # the low pull at its free edge, worked from the ground, and the rail inside his hand slides along as he draws it shut (js/cabdoors.js)
+            rail([(b-.075, 1.05, .0), (b-.075, 1.05, -.05), (b-.075, 1.34, -.05), (b-.075, 1.34, .0)], .010, S, .02); rail([(.12, 1.76, .0), (.12, 1.76, .087), (b-.14, 1.76, .087), (b-.14, 1.76, .0)], .012, S, .03)
+            for x in (.12, b-.14): box(x-.022, x+.022, 1.73, 1.79, -.006, .010, B, .004)      # its feet, through the glass
     for y in (1.16, 2.18): cyl((X0+.036, y-.05, CZ+.03), (X0+.036, y+.05, CZ+.03), .013, S)
     mirror([(X1+.03, 2.26, CZ+.02), (X1+.11, 2.26, CZ+.09), (X1+.11, 2.10, CZ+.13)], .13, .24)
     # two open steps under the door

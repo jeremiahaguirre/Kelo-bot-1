@@ -50,9 +50,9 @@ for s in both():
     with wall(.24 if s < 0 else .12, 1.02, .66 if s < 0 else .674): info(.12, .07)
     for x in (.05, .42): box(x-.02, x+.02, .60, 1.235, .23, .672, S, 0)
     # two open steps a side, hung from the cab's floor
-    for y, z in ((.775, .84), (1.155, .76)): step(-.2, y, z, .29, .26)      # (the upper one further in)
-    for x in (-.355, -.045): prism([(.80, .74), (.86, .74), (.74, FLOOR-.04), (.68, FLOOR-.04)], x-.006, x+.006, D, 'x', b=0)
-    box(-.36, -.04, FLOOR-.10, FLOOR-.04, .56, .70, D, 0)
+    for y, z in ((.775, .84), (1.155, .76)): step(-.04, y, z, .29, .26)      # (the upper one further in)
+    for x in (-.195, .115): prism([(.80, .74), (.86, .74), (.74, FLOOR-.04), (.68, FLOOR-.04)], x-.006, x+.006, D, 'x', b=0)
+    box(-.20, .12, FLOOR-.10, FLOOR-.04, .56, .70, D, 0)
 
 # --- The hood: falling to the nose, joints, side screens, the band with its number; the nose with its grille and lamps; stack; weights
 sec = lambda x, h, w, lo, r=.10: [(x, lo, -w), (x, h-r, -w), (x, h-r*.3, -w+r*.3), (x, h, -w+r*1.1), (x, h, w-r*1.1), (x, h-r*.3, w-r*.3), (x, h-r, w), (x, lo, w)]
@@ -123,7 +123,7 @@ def door_leaf():
     box(.03, DW-.03, y0+.045, y1-.035, .012, .018, 'glass', 0)
     for y in (1.72, 2.62): cyl((0, y-.05, .028), (0, y+.05, .028), .013, S, seg=6)
     box(DW-.12, DW-.02, 1.68, 1.80, .028, .038, B, 0); rail([(DW-.10, 1.74, .036), (DW-.10, 1.74, .062), (DW-.035, 1.74, .062), (DW-.035, 1.74, .036)], .009, S, .01)
-    rail([(.06, 2.02, .014), (.06, 2.02, -.04), (DW-.07, 2.02, -.04), (DW-.07, 2.02, .014)], .010, B, .02)
+    rail([(.06, 2.42, .014), (.06, 2.42, -.04), (DW-.07, 2.42, -.04), (DW-.07, 2.42, .014)], .010, B, .02)      # at his shoulder's height, he draws it shut by it standing inside (js/cabdoors.js)
 with on(empty('door', (DH, 0, -.722))):
     with at(mirror=True): door_leaf()
 with at(DH, 0, .722): door_leaf()
@@ -168,7 +168,7 @@ for nm, x, z, zc in (('clutch', HX+.88, -.2, -.075), ('brake_L', HX+.85, .125, .
 tp = empty('ctl_throttle', (HX+1.02, FLOOR+.02, .24), rz=-.4)
 with on(tp): box(-.2, 0, .0, .020, -.03, .03, 'rubber', 0); [box(-.18+k*.05, -.165+k*.05, .019, .024, -.026, .026, 'rubber', 0) for k in range(4)]; box(-.03, .02, -.035, .006, -.025, .025, D, 0)
 empty('mark_pedal_throttle', (-.1, .03, 0), parent=tp)
-empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.55, FLOOR, 0)); empty('mark_step_1', (-.2, .775, -.84)); empty('mark_step_2', (-.2, 1.155, -.76)); empty('mark_grab_L', (-.33+K, FLOOR+.65, -.757)); empty('mark_door', (DH+DW-.07, 1.74, -.784))
+empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.55, FLOOR, 0)); empty('mark_step_1', (-.04, .775, -.84)); empty('mark_step_2', (-.04, 1.155, -.76)); empty('mark_grab_L', (-.33+K, FLOOR+.65, -.757)); empty('mark_door', (DH+DW-.07, 1.74, -.784))
 empty('hitch', (-2.30, .6, 0)); empty('seat', (-1.3+K, CY + .38 - .3/1.6, 0))
 apart('wheel and console', 'wheel', 'console'); apart('wheel and dash', 'wheel', 'dash'); apart('wheel and seat', 'wheel', 'seat'); apart('seat and console', 'seat', 'console')
 finish('tractor')

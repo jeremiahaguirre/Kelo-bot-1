@@ -16,4 +16,11 @@ describe('parked out of the way', () => {
       out[k] = { road, rail, moved: v.x === x && v.z === z }; } return out;`);
     for (const k of ['crusher', 'screenplant']) { assert.equal(r[k].road, 0, k + ' on a road'); assert.ok(r[k].rail > 8, k + ' by the rails: ' + r[k].rail); assert.equal(r[k].moved, true, k + ' of an older save'); }
   });
+  it('with LA the jaw crusher stands clear of the road over the railway, and one at the old place goes there as the save loads or LA comes', () => {
+    const r = ask(`const wasV = state.vehicles, wasU = state.unlockedFeatures, v = { id: 'c', name: 'A jaw crusher', kind: 'crusher', x: 135, z: -95, rotY: Math.PI / 2 }, held = { ...v, id: 'd', llHaul: {} };
+      state.vehicles = [v, held]; state.unlockedFeatures = { ...(wasU || {}), laExpansion: { at: 1 } }; qmLeaveOldPark(); const la = [v.x, v.z], stays = held.x, L = QM_KINDS.crusher.len * 1.6 / 2;
+      let near = 99; for (const [x, z] of SITE.roads.filter(q => /^rail_bridge/.test(q.id || q.name)).flatMap(q => q.pts)) if (Math.abs(x - v.x) < 60) near = Math.min(near, Math.abs(z - v.z) - L);
+      state.unlockedFeatures = { ...state.unlockedFeatures, laExpansion: undefined }; qmLeaveOldPark(); const home = [v.x, v.z]; state.vehicles = wasV; state.unlockedFeatures = wasU; return { la, home, stays, near };`);
+    assert.deepEqual(r.la, [150, -75]); assert.deepEqual(r.home, [135, -95]); assert.equal(r.stays, 135); assert.ok(r.near > 5.2, 'by the road: ' + r.near);
+  });
 });

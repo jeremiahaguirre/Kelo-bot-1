@@ -62,11 +62,12 @@ const KELO_STEP_BALL = { grader: 0.15, graintruck: 0.15, lowloader: 0.15, roller
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1). Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
 const KELO_CAB_IN = {
+  // (the two older tractors: round behind the wheel, BUG-559; while it was hidden he went through where it is)
   // (the two tracked plants: off the ladder onto the service platform, round, and along it to the control stand he works from on his feet)
   crusher: [{ hip: [-1.62, 2.26, -1.20], foot: [-1.62, 1.40, -1.18], turn: 0.3 }, { hip: [-1.26, 2.26, -1.17], foot: [-1.26, 1.40, -1.17], turn: 1 }],
   screenplant: [{ hip: [2.05, 2.48, -1.25], foot: [2.05, 1.62, -1.23], turn: 0.3 }, { hip: [2.55, 2.48, -1.20], foot: [2.55, 1.62, -1.20], turn: 1 }],
-  compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.24, 1.52, -0.32], foot: [-0.02, 0.725, -0.30], turn: 0.9 }],
-  tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.52, 2.10, -0.34], foot: [-0.32, 1.51, -0.34], turn: 0.85 }],
+  compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.62, 1.56, -0.30], foot: [-0.02, 0.725, -0.30], turn: 0.95 }],
+  tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.66, 2.18, -0.30], foot: [-0.32, 1.51, -0.34], turn: 0.95 }],
   excavator: [{ hip: [0.36, 1.44, -0.92], foot: [0.36, 0.94, -0.90], turn: 0.25 }, { hip: [0.30, 1.42, -0.63], foot: [0.36, 0.94, -0.63], turn: 0.95 }],
   dozer: [{ hip: [-0.48, 2.06, -0.62], foot: [-0.48, 1.56, -0.60], turn: 0.25 }, { hip: [-0.55, 2.08, -0.10], foot: [-0.42, 1.56, -0.16], turn: 0.9 }],
   paver: [{ hip: [-1.12, 2.45, -1.08], foot: [-1.12, 1.55, -1.10], turn: 0.3 }, { hip: [-1.13, 2.20, -0.80], foot: [-1.00, 1.55, -0.80], turn: 0.95 }]

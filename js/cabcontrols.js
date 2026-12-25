@@ -9,9 +9,11 @@
 // Turned before his pose each frame (js/vehicles.js boatOarsBeforePose): after it, his hands trail them by a frame.
 const CAB_WHEEL = { ratio: 3.2,
   rate: 2.4, acc: 12, // rad/s, rad/s2: as fast as two hands can pass it on; the front wheels may be a moment ahead
-  over: 0.45,     // rad from its own place at which a hand that goes up over the top lets go (his arms would cross)
-  under: 0.75,    // ... and one that goes down
-  ahead: 0.5,     // so far against the turn it takes hold again
+  down: 0.3,      // rad his hands' own places are below the file's marks (10 and 2 o'clock -> 9 and 3): up there his forearms lay in the rim
+  // (never near the rim's top: that is beyond his arms, and he leaned 12 degrees forward into the wheel for it)
+  over: 0.3,      // rad from its own place at which a hand that goes up toward the top lets go
+  under: 0.55,    // ... and one that goes down
+  back: { over: 0.55, under: 0.2 },   // so far against the turn each takes hold again
   most: 1.5,      // further round no arm goes: the rim slides through
   pass: [0.16, 0.14], // s for the passing, and s more for each rad of the way
   lift: 0.035 * 1.6, // off the rim, toward him
@@ -36,7 +38,7 @@ function cabHandsStep(S, d, dt, W = CAB_WHEEL) {
       if (S.l.go || S.r.go) return S;
       const past = s => { const a = S[s].a * way, top = (s === 'l') === (way > 0); return way ? a - (top ? W.over : W.under) : S.still > W.still ? Math.abs(S[s].a) - 0.1 : -1; };
       const pl = past('l'), pr = past('r'), s = pl >= pr ? 'l' : 'r';
-      if (Math.max(pl, pr) > 0) { const from = S[s].a, to = -way * W.ahead; S[s].go = { from, to, t: 0, s: W.pass[0] + W.pass[1] * Math.abs(to - from) }; }
+      if (Math.max(pl, pr) > 0) { const from = S[s].a, to = -way * ((s === 'l') === (way > 0) ? W.back.over : W.back.under); S[s].go = { from, to, t: 0, s: W.pass[0] + W.pass[1] * Math.abs(to - from) }; }
       return S;
     }
 // The wheel's own axis (in its own frame), made to point at him, from how it stands in the model: the files' wheels turn round their x,
@@ -65,6 +67,7 @@ function cabSteerOf(m, rs) {
       if (on && C && C.hand.l && C.hand.r && C.hand.l.parent === on.o && C.hand.r.parent === on.o) {
         T.on = on; T.hands = cabHandsNew();
         T.grips = ['l', 'r'].map(s => ({ s, o: C.hand[s], at: C.hand[s].userData.cabAt || (C.hand[s].userData.cabAt = C.hand[s].position.clone()) }));
+        for (const g of T.grips) g.at = g.at.clone().applyAxisAngle(on.ax, g.s === 'l' ? -CAB_WHEEL.down : CAB_WHEEL.down);
         const k = on.o.getWorldScale(_cwV).x / (m.getWorldScale(_cwA).x || 1); T.lift = CAB_WHEEL.lift / (k || 1);
       }
       return (rs.ctl = T);

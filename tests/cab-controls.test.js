@@ -49,6 +49,10 @@ describe('the steering wheel and his hands (js/cabcontrols.js)', () => {
     run(40, () => { rs.speed = 2; }); assert.ok(tip(C.travel_L).x > 0.15 && tip(C.travel_R).x > 0.15, 'both travel levers forward as it goes forward');
     delete ctx.keloCabOf;
   });
+  it('his hands\' own places are at 9 and 3, and none goes up to the rim\'s top (he leaned into the wheel for it)', () => {
+    const W = X.CAB_WHEEL, top = 60 * Math.PI / 180 + W.down;   // (the files' marks are 60 degrees from the top)
+    for (const s of ['l', 'r']) drive(1 / 60, S => { const up = s === 'l' ? S.l.a : -S.r.a; assert.ok(top - up > 0.85, `${s} ${(top - up).toFixed(2)} rad from the top`); });
+  });
   it('a wheel hidden for the made one comes back with the file, and his hands are hung anew', () => {
     const s = src('js/cabs.js'), f = s.slice(s.indexOf('function cabWheelBack('), s.indexOf('const _cabW = '));
     const c = vm.createContext({ vehicleRideStates: new Map() }), o = { visible: false, userData: { steeringWheel: false } }, m = { userData: { keloCab: {} } }, rs = { steering: [] }; c.vehicleRideStates.set(m, rs); c.m = m; c.cab = { hidWheel: o };

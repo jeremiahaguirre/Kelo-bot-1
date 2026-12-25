@@ -155,7 +155,8 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 		// from the side the picture is drawn out downward: stems
 		float cropDown = 1.0 - vCrop.z;
 		vec2 cropUv = vCrop.w > 1.5 ? vec2( vCrop.x, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vCrop.w > 0.5 ? vec2( vCrop.y, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vec2( vCrop.x, - vCrop.y );
-		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)}, vCropFar.z * 1.6 ).rgb;   // (smoother where the plants end)
+		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)} ).rgb;
+		cropT.r = mix( cropT.r, 0.62, vCropFar.z * 0.6 );   // (smoother where the plants end; a lookup in a smaller picture cost twice the whole cover)
 		float cropC = mix( smoothstep( cropCovers.x, cropCovers.x + 0.14, cropT.b ), cropCovers.y, vCropFar.x );
 		vec3 cropOn = mix( cropPlant, cropSecond, cropT.g ) * cropT.r * cropCovers.z * vCropFar.y * mix( cropDeep, 1.0, vCropFar.z );
 		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z ) * mix( 1.0, 0.45, cropDown );

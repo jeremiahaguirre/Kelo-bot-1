@@ -37,10 +37,10 @@ it('what stands of a strip: all, none, up to the knife from either side, as a sa
 });
 
 const COVER = `const was = getAnalyticalGroundHeight; getAnalyticalGroundHeight = (x, z) => x * 0.02 + z * 0.01;
-    const n = 2, nx = 11, nz = 5, per = nx * nz, h = 10, base = [], up = []; for (let s = 0; s < n; s++) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = i * 10, z = 20 - (s + 1) * h + k * h / (nz - 1); base.push(x, x * 0.02 + z * 0.01 + 0.05, z); up.push(1, 0); }
+    const n = 2, nx = 11, nz = 5, per = nx * nz, h = 10, base = [], up = []; for (let s = 0; s < n; s++) for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = i * 10, z = 20 - (s + 1) * h + k * h / (nz - 1); base.push(x, x * 0.02 + z * 0.01 + 0.05, z); up.push(1); }
     const A = (a, r) => ({ array: Float32Array.from(a), addUpdateRange(q, b) { r.push([q, b]); } }), ranges = [], attributes = { position: A(base, ranges), cropUp: A(up, []) };
-    const mesh = { userData: { strips: { n, perStrip: per, z1: 20, h, base: Float32Array.from(base), up: Float32Array.from(up), was: ['', ''] } }, geometry: { attributes } }, P = attributes.position.array, U = attributes.cropUp.array;
-    const V = s => Array.from({ length: per }, (_, i) => ({ x: P[(s * per + i) * 3], y: P[(s * per + i) * 3 + 1], z: P[(s * per + i) * 3 + 2], up: U[(s * per + i) * 2] }));`;
+    const mesh = { userData: { strips: { n, perStrip: per, z1: 20, h, base: Float32Array.from(base), was: ['', ''] } }, geometry: { attributes } }, P = attributes.position.array, U = attributes.cropUp.array;
+    const V = s => Array.from({ length: per }, (_, i) => ({ x: P[(s * per + i) * 3], y: P[(s * per + i) * 3 + 1], z: P[(s * per + i) * 3 + 2], up: U[s * per + i] }));`;
 
 it('the cover stands back from the knife by the edge\'s depth, low there, on the ground, and no other strip is touched', async () => {
   const r = await J(`${COVER} try { const all = [0, 100]; cropStripStands(mesh, 1, 33.33, 100, [all, all]); const v = V(1), o = V(0);

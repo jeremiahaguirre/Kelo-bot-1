@@ -171,33 +171,30 @@ function cropStandMaterial(U) {
       const m = new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 });
       m.onBeforeCompile = shader => {
         Object.assign(shader.uniforms, U, FOLIAGE_WIND, { cropWinter: SEASON_SNOW, cropGroundTile: { value: cropTile('ground') } });
-        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; attribute vec2 cropUp; attribute vec3 cropEarth; varying vec3 vCropEarth; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec4 vCrop; varying vec3 vCropFar;
+        shader.vertexShader = `uniform float cropWinter; uniform float cropBury; attribute float cropUp; attribute vec3 cropEarth; varying vec3 vCropEarth; uniform float cropH; uniform vec2 cropLift; uniform vec2 cropReach; uniform float keloWindTime; uniform vec2 keloWindDir; uniform float cropBlow; varying vec3 vCrop; varying vec3 vCropFar;
 ${shader.vertexShader.replace('void main() {', CROP_WAVE + '\nvoid main() {').replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
 		float cropD = distance( transformed.xz, cameraPosition.xz );
 		float cropRough = sin( transformed.x * 1.31 + transformed.z * 0.37 ) * sin( transformed.z * 0.83 - transformed.x * 0.21 );
 		float cropRise = smoothstep( cropReach.x * 0.3, cropReach.y, cropD );
-		transformed.y += cropUp.x * cropH * ( 1.0 - cropWinter * cropBury ) * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
-		vCrop = vec4( transformed.x, transformed.z, cropUp ); vCropEarth = keloToLinear( cropEarth );
+		transformed.y += cropUp * cropH * ( 1.0 - cropWinter * cropBury ) * mix( cropLift.x, cropLift.y, cropRise ) * ( 1.0 + 0.05 * cropRough );
+		vCrop = vec3( transformed.x, transformed.z, cropUp ); vCropEarth = keloToLinear( cropEarth );
 		vCropFar = vec3( smoothstep( 25.0, 110.0, cropD ), cropWave( transformed.xz ) * ( 1.0 + 0.06 * cropRough ), cropRise );
 	}`)}`;
-        shader.fragmentShader = `uniform float cropWinter; uniform sampler2D cropTile; uniform sampler2D cropGroundTile; varying vec3 vCropEarth; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; uniform vec3 cropSide; varying vec4 vCrop; varying vec3 vCropFar;
+        shader.fragmentShader = `uniform float cropWinter; uniform sampler2D cropTile; uniform sampler2D cropGroundTile; varying vec3 vCropEarth; uniform vec3 cropPlant; uniform vec3 cropSecond; uniform vec3 cropCovers; uniform float cropDeep; varying vec3 vCrop; varying vec3 vCropFar;
 ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	{
-		// from the side the picture is drawn out downward: stems
-		float cropDown = 1.0 - vCrop.z;
-		vec2 cropUv = vCrop.w > 1.5 ? vec2( vCrop.x, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vCrop.w > 0.5 ? vec2( vCrop.y, cropDown ) * cropSide.xy + vec2( 0.0, 0.12 ) : vec2( vCrop.x, - vCrop.y );
+		vec2 cropUv = vec2( vCrop.x, - vCrop.y );
 		vec3 cropT = texture2D( cropTile, cropUv / ${CROP_TILE.toFixed(4)} ).rgb;
 		cropT.r = mix( cropT.r, 0.62, vCropFar.z * 0.6 );   // (smoother where the plants end; a lookup in a smaller picture cost twice the whole cover)
 		float cropC = mix( smoothstep( cropCovers.x, cropCovers.x + 0.14, cropT.b ), cropCovers.y, vCropFar.x );
 		vec3 cropOn = mix( cropPlant, cropSecond, cropT.g ) * cropT.r * cropCovers.z * vCropFar.y * mix( cropDeep, 1.0, vCropFar.z );
-		if ( vCrop.w > 0.5 ) cropOn = mix( cropPlant * 0.7, cropOn, cropSide.z );
 		cropOn *= mix( mix( 0.42, 1.0, vCrop.z ), 1.0, vCropFar.z * 0.7 );   // (where it lies low, at an edge, one looks deep into the stand)
-		diffuseColor.rgb = mix( diffuseColor.rgb * cropOn, ${CROP_SNOW} * ( 0.93 + 0.07 * cropT.b ), cropWinter * ( vCrop.w > 0.5 ? 0.55 : 0.96 ) );
+		diffuseColor.rgb = mix( diffuseColor.rgb * cropOn, ${CROP_SNOW} * ( 0.93 + 0.07 * cropT.b ), cropWinter * 0.96 );
 		#ifdef CROP_OPEN
 			// (a young crop, the plots: the earth between the rows, as cropGroundMaterial has it, in the same go: under it nothing is painted)
 			float cropG = texture2D( cropGroundTile, vec2( vCrop.x, - vCrop.y ) / ${CROP_TILE.toFixed(4)} ).g * 1.15;
-			diffuseColor.rgb = mix( mix( vCropEarth * cropG * cropG, ${CROP_SNOW} * ( 0.9 + 0.1 * cropG ), cropWinter * 0.97 ), diffuseColor.rgb, vCrop.w > 0.5 ? 0.0 : cropC );
+			diffuseColor.rgb = mix( mix( vCropEarth * cropG * cropG, ${CROP_SNOW} * ( 0.9 + 0.1 * cropG ), cropWinter * 0.97 ), diffuseColor.rgb, cropC );
 		#endif
 	}`)}`;
       };
@@ -210,39 +207,29 @@ ${shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fr
 function cropPassOf(f) { return f.op && CROP_CUTS[f.op.key] ? f.op.key : f.crop === 'hay' ? 'mow' : CROP_STANDS[f.crop] && CROP_STANDS[f.crop].rows ? 'dig' : 'harvest'; }
 function cropStandMesh(f, n, mat) {
       const w = f.x1 - f.x0, h = (f.z1 - f.z0) / n, nx = Math.max(2, Math.ceil(w / 3)), nz = Math.max(2, Math.ceil(h / 2.2));
-      // each strip: its top, then the walls at its two long sides and at its two ends
-      const perStrip = (nx + 1) * (nz + 1) + (nx + 1) * 4 + (nz + 1) * 4, N = perStrip * n;
-      const pos = new Float32Array(N * 3), up = new Float32Array(N * 2), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), earth = new Float32Array(N * 3), idx = [];
+      // (its top only: at every edge it comes down to the ground, so it needs no sides)
+      const perStrip = (nx + 1) * (nz + 1), N = perStrip * n;
+      const pos = new Float32Array(N * 3), up = new Float32Array(N), nor = new Int8Array(N * 3), col = new Float32Array(N * 3).fill(1), earth = new Float32Array(N * 3), idx = [];
       let o = 0;
-      const put = (x, z, top, side, nx1, nz1) => { pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + (top ? 0.05 : 0); pos[o * 3 + 2] = z; up[o * 2] = top; up[o * 2 + 1] = side; nor[o * 3] = nx1 * 60; nor[o * 3 + 1] = 112; nor[o * 3 + 2] = nz1 * 60; return o++; };
+      const put = (x, z) => { pos[o * 3] = x; pos[o * 3 + 1] = getAnalyticalGroundHeight(x, z) + 0.05; pos[o * 3 + 2] = z; up[o] = 1; nor[o * 3 + 1] = 127; o++; };
       const X = i => f.x0 + w * i / nx;
       for (let s = 0; s < n; s++) {
         const z1 = f.z1 - s * h, z0 = z1 - h, Z = k => z0 + (z1 - z0) * k / nz, t0 = o;
-        for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) put(X(i), Z(k), 1, 0, 0, 0);
+        for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) put(X(i), Z(k));
         for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const a = t0 + i * (nz + 1) + k, b = a + nz + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-        for (const [z, d] of [[z0, -1], [z1, 1]]) {
-          const q = o;
-          for (let i = 0; i <= nx; i++) { put(X(i), z, 1, 2, 0, d); put(X(i), z, 0, 2, 0, d); }
-          for (let i = 0; i < nx; i++) { const a = q + i * 2, b = a + 2; if (d > 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
-        }
-        for (const [x, d] of [[f.x0, -1], [f.x1, 1]]) {
-          const q = o;
-          for (let k = 0; k <= nz; k++) { put(x, Z(k), 1, 1, d, 0); put(x, Z(k), 0, 1, d, 0); }
-          for (let k = 0; k < nz; k++) { const a = q + k * 2, b = a + 2; if (d < 0) idx.push(a, a + 1, b, b, a + 1, b + 1); else idx.push(a, b, a + 1, b, b + 1, a + 1); }
-        }
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
       geo.setAttribute('cropEarth', new THREE.BufferAttribute(earth, 3));
-      geo.setAttribute('cropUp', new THREE.BufferAttribute(up, 2));
+      geo.setAttribute('cropUp', new THREE.BufferAttribute(up, 1));
       geo.setIndex(N > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
       geo.computeBoundingSphere(); geo.boundingSphere.radius += 5;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.name = 'farmCropStand:' + f.id; mesh.receiveShadow = true; mesh.raycast = () => {};
       mesh.userData.solidPass = 'soft plants bend aside';
-      mesh.userData.strips = { n, perStrip, z1: f.z1, h, base: pos.slice(), up: up.slice(), was: Array.from({ length: n }, () => '') };
+      mesh.userData.strips = { n, perStrip, z1: f.z1, h, base: pos.slice(), was: Array.from({ length: n }, () => '') };
       if (typeof chunkDynamic !== 'undefined') chunkDynamic.add(mesh);
       return mesh;
     }
@@ -270,12 +257,12 @@ function cropStripStands(mesh, s, lo, hi, open = [[-Infinity, Infinity], [-Infin
         else {
           const held = c === in0 ? zc : c === in1 ? zc + 1e6 : null; let y = held === null ? undefined : on.get(held);
           if (y === undefined) { y = getAnalyticalGroundHeight(c, zc); if (held !== null) on.set(held, y); }
-          a[i * 3 + 1] = y + (S.up[i * 2] && !gone ? 0.05 : 0);   // (of a strip that is gone nothing is left standing on end)
+          a[i * 3 + 1] = y + (gone ? 0 : 0.05);   // (of a strip that is gone nothing is left standing on end)
         }
-        if (S.up[i * 2]) u[i * 2] = gone ? 0 : Math.min(ramp(c - in0), ramp(in1 - c), 1 + (ramp(zc - z0 - back * n0) - 1) * n0, 1 + (ramp(z1 - back * n1 - zc) - 1) * n1);
+        u[i] = gone ? 0 : Math.min(ramp(c - in0), ramp(in1 - c), 1 + (ramp(zc - z0 - back * n0) - 1) * n0, 1 + (ramp(z1 - back * n1 - zc) - 1) * n1);
       }
       A.position.addUpdateRange(i0 * 3, S.perStrip * 3); A.position.needsUpdate = true;
-      A.cropUp.addUpdateRange(i0 * 2, S.perStrip * 2); A.cropUp.needsUpdate = true;
+      A.cropUp.addUpdateRange(i0, S.perStrip); A.cropUp.needsUpdate = true;
     }
 // What still stands of strip i: [from x, to x], or null when nothing does
 function cropStanding(f, i) {
@@ -429,7 +416,7 @@ function cropDrop(K) {
 function cropKit(f, M) {
       if (M.crop) return M.crop;
       const v = value => ({ value }), cut = v(new THREE.Vector4(1, -1, 0, 0)), blow = v(1);
-      const U = { cropH: v(1), cropLift: v(new THREE.Vector2()), cropReach: v(new THREE.Vector2(20, 30)), cropTile: v(null), cropPlant: v(new THREE.Color()), cropSecond: v(new THREE.Color()), cropCovers: v(new THREE.Vector3()), cropDeep: v(0.6), cropBury: v(0), cropSide: v(new THREE.Vector3()), cropBlow: blow };
+      const U = { cropH: v(1), cropLift: v(new THREE.Vector2()), cropReach: v(new THREE.Vector2(20, 30)), cropTile: v(null), cropPlant: v(new THREE.Color()), cropSecond: v(new THREE.Color()), cropCovers: v(new THREE.Vector3()), cropDeep: v(0.6), cropBury: v(0), cropBlow: blow };
       const P = { cropGrow: v(1), cropReach: U.cropReach, cropSink: v(0.5), cropBury: U.cropBury, cropCut: cut, cropBlow: blow }, E = { ...P, cropReach: v(new THREE.Vector2()) };
       const B = { cropGrow: v(1), cropReach: v(new THREE.Vector2()), cropSink: v(0.1), cropBury: v(0.6), cropCut: cut, cropBlow: v(0) };
       const G = { cropGrow: v(1), cropReach: v(new THREE.Vector2()), cropSink: v(0), cropBury: v(1), cropCut: v(new THREE.Vector4(1, -1, 0, 0)), cropBlow: v(1) };
@@ -491,7 +478,6 @@ function cropLook(f, M, K, look, stub, reach, near) {
       U.cropReach.value.set(reach * 0.55, reach); K.E.cropReach.value.set(near * 0.5, near);
       K.P.cropGrow.value = H / S.tall[look]; K.P.cropSink.value = closed ? 0.5 : 0.05;   // (the near set shares both)
       U.cropBlow.value = Math.min(1, H / 0.5) * (S.rows ? 0.3 : 1);
-      if (H > 1.6) U.cropSide.value.set(1.0, 1.0, 0.95); else U.cropSide.value.set(1.7, 0.07, 0.6);   // (corn shows its leaves from the side, the others their stems)
       U.cropBury.value = f.crop === 'hay' ? 0.97 : Math.max(0.12, 0.4 - 0.4 * H);
       U.cropTile.value = cropTile(tile);
       cropDeepen(U.cropPlant.value.setHex(natureCropRoleHex(f.crop, look, 'plant'))); cropDeepen(U.cropSecond.value.setHex(natureCropRoleHex(f.crop, look, cropOf(S.second, look) || 'plant')));

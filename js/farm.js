@@ -48,8 +48,7 @@ function farmMachineSpec(v) { return Object.values(FARM_MACHINES).find(M => M.re
 // combine by the field road in front of its header, nose to it. (It stood nose to tail between the big tractor and the truck and could
 // not swing out, and its header lay in the gap between the packing shed and the hay shed, where no combine gets to, 2026-12-23.) Road
 // machines working on the farm keep their own slots by the plant
-// (the 180 hp tractor 1.4 m farther off the shed than the others: beside it, at the shed's corner, the small one had 10 cm to spare, and mostly found no way round)
-const FARM_BAYS = { farmtractor: [8, 50, 0], farmbigtractor: [17.8, 51.4, 0], graintruck: [34, 51.4, 0], combine: [67.125, 106.2, Math.PI] };
+const FARM_BAYS = { farmtractor: [8, 51.4, 0], farmbigtractor: [17.8, 51.4, 0], graintruck: [34, 51.4, 0], combine: [67.125, 106.2, Math.PI] };
 function farmBay(kind) { const b = FARM_BAYS[kind], p = b && farmWorld(b[0], b[1]); return p ? [p.x, p.z, b[2] && farmSite().id === 'west' ? 0 : b[2]] : null; }
 function farmParkingSlots() { return farmSite() ? Object.keys(FARM_BAYS).map(farmBay) : null; }
 // (the four bays of before, whichever came first in the first: a machine saved in one stands in its own now, js/sitemigrate.js)
@@ -522,6 +521,9 @@ async function farmAtCoupling(v, key) {
       // (with the tool on: to where he has it straight ahead of its place, and back from there)
       const h0 = farmImplFacing(key), leads = !nose && (farmToolOn(v.id) || (typeof FARM_BARE !== 'undefined' && FARM_BARE.test(v.kind) && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) > 14)) && drvRiding() ? farmAhead(drvRiding(), p, h0) : []; let lead = short;
       for (const q of farmToolOn(v.id) ? leads : leads.slice(0, 1)) { if (state.riding !== v.id) return false; if ((await farmToolDrive(v, q, 2)) === 'there') { lead = q; break; } }
+      // (no way planned to there: he drives there as he drives anywhere, and not to the tool's own place, where he came to stand crosswise before it with no room to
+      // turn but through it: the small tractor went 1.4 m deep through the hay wagon, 2026-12-25)
+      if (lead === short && leads.length && !farmToolOn(v.id)) { await farmDrive(v, leads[0]); if (state.riding !== v.id) return false; if (Math.hypot(state.botPos.x - leads[0].x, state.botPos.z - leads[0].z) < 2.2) lead = leads[0]; }
       if (lead === short && !(await farmDrive(v, lead)) && !here() && !(state.riding === v.id && Math.hypot(state.botPos.x - lead.x, state.botPos.z - lead.z) < 2.2)) { farmImplState.coupling = null; return false; }
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where

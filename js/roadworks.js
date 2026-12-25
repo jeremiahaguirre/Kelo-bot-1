@@ -447,12 +447,12 @@ function rwNeeds(J) {
 
 // Is a corridor this wide clear (buildings, town, water, steep ground, other roads and pours)?
 // (and room past both its ends for half a machine: the grader, 14 u long, could not stand at the start of one laid out 2 u from a wall, BUG-572)
-const RW_END_ROOM = 8;
-function rwRouteOk(x, z, toX, toZ, w = RW_LANE_UNITS) {
+const RW_END_ROOM = 5;
+function rwRouteOk(x, z, toX, toZ, w = RW_LANE_UNITS, ends = RW_END_ROOM) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return false;
       const dx = (toX - x) / len, dz = (toZ - z) / len;
-      for (let d = -RW_END_ROOM; d <= len + RW_END_ROOM; d += 1.2) {
+      for (let d = -ends; d <= len + ends; d += 1.2) {
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (pz > 8.4 || offLimits(px, pz, 0.5)) return false;
@@ -470,7 +470,8 @@ function rwPickRoute(near = null) {
         const a = openGroundSpot(4, near && i < 40 ? near : null);
         const ang = Math.random() * Math.PI * 2, len = 22 + Math.random() * (RW_MAX_UNITS - 22);
         const b = { x: Math.round((a.x + Math.cos(ang) * len) * 10) / 10, z: Math.round((a.z + Math.sin(ang) * len) * 10) / 10 };
-        if (rwRouteOk(a.x, a.z, b.x, b.z)) return { from: a, to: b };
+        // (none found with room past its ends: the last looks take one without)
+        if (rwRouteOk(a.x, a.z, b.x, b.z, RW_LANE_UNITS, i < 60 ? RW_END_ROOM : 0)) return { from: a, to: b };
       }
       return null;
     }

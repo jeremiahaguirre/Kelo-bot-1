@@ -416,9 +416,9 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null, ends = 0) {
     }
 if (typeof rwRouteOk === 'function') {
   const blastBaseRouteOk = rwRouteOk;
-  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS) {
-      if (blastBaseRouteOk(x, z, toX, toZ, w)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
-      const c = blastRouteCheck(x, z, toX, toZ, w, null, typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0);
+  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS, ends = typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0) {
+      if (blastBaseRouteOk(x, z, toX, toZ, w, ends)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
+      const c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
       blastLastCheck = c;
       return !!c;
     };

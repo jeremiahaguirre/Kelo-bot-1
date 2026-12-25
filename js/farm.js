@@ -1266,8 +1266,10 @@ async function farmOrchardIn(v, a, dir, riding) {
       return false;
     }
 async function farmApproachStrip(v, a, dir) {
-      // (there, but not along the strip, is not there: held on his curve he came to its start the wrong way round and set off across the field)
-      for (let i = 0; i < 3; i++) { if (!(await farmApproachOnce(v, a, dir))) return false; if (state.riding !== v.id || farmImplState.trail || !(typeof drvRiding === 'function' && drvRiding()) || Math.abs(manWrap(state.botRotY - dir * Math.PI / 2)) < 0.35) return true; }
+      // (there, but not along the strip, is not there: held on his curve he came to its start the wrong way round and set off across the field. With the sprayer
+      // behind, held by a post of the row, he stopped 1.3 u short and crooked, and the orchard was given up: BUG-582)
+      const there = () => Math.abs(manWrap(state.botRotY - dir * Math.PI / 2)) < 0.35 && (!farmImplState.trail || Math.hypot(state.botPos.x - a.x, state.botPos.z - a.z) <= 1);
+      for (let i = 0; i < 3; i++) { if (!(await farmApproachOnce(v, a, dir))) return false; if (state.riding !== v.id || !(typeof drvRiding === 'function' && drvRiding()) || there()) return true; }
       return false;
     }
 async function farmApproachOnce(v, a, dir) {

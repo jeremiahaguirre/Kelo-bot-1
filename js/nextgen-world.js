@@ -173,13 +173,14 @@ function butterflyPicture() {
     if (typeof cutawayRoofMeshes !== 'undefined') cutawayRoofMeshes.push(solarArray);
   }
 
-  // The hives stand just east of the farm's orchard, between it and the pasture, once it is planted
+  // The hives stand just north of the farm's orchard, between its last alley and the first vegetable plot, once it is planted.
+  // (east of it they stood in the 5 m the tractor turns in with the sprayer behind: he came to no alley past them and the orchard was never sprayed, BUG-582)
   function placeHives() {
     const F = typeof state !== 'undefined' && state && state.farm;
     const O = F && F.mixed && F.mixed.orchard;
     const planted = O && O.planted ? (O.planted.apple || 0) + (O.planted.cherry || 0) : 0;
     if (!planted || typeof FARM2_LAYOUT === 'undefined' || typeof farmWorld !== 'function') return false;
-    const L = FARM2_LAYOUT.orchard, p = farmWorld(L.x1 + 2, L.d0 + 6);
+    const L = FARM2_LAYOUT.orchard, p = farmWorld((L.x0 + L.x1) / 2, L.d1 + 1.2);
     hives.position.set(p.x, getIslandGroundHeight(p.x, p.z), p.z);
     if (typeof addObstacle === 'function') addObstacle({ x: p.x, z: p.z, r: 1.4 });
     return true;

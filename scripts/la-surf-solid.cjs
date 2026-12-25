@@ -13,6 +13,7 @@ const path = require('path'), fs = require('fs'), { serve, boot } = require('./p
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false, season: 'Summer', dayOfYear: 200 }; };
     laSurfDay = () => 2.3; laSurfNow.day = 2.3; laSurfNow.heights.clear(); laSurferForce = o.force;
     const k = skillOf; skillOf = n => n === 'surfing' ? { ...k(n), level: o.skill } : k(n);
+    if (carriedObject) setCarriedObject(null, 0, { stow: true });   // (a gift from home still in his arms: on a real trip he has his ticket in them)
     await wait(1500);
     if (o.skin) { equipKeloSkinLook(o.skin); for (const t = __realNow(); __realNow() - t < 3000;) { await __frames(1); await new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } window.__warp = true; }
   }, { force: E.FORCE || 'fall', skill: +(E.SKILL || 5), skin: E.SKIN || '' });

@@ -35,6 +35,7 @@ const path = require('path'), { serve, boot } = require('./perf-lib.cjs'), E = p
       };
     }
     for (let i = 0; i < 9000 && !laWorld; i++) { if (!laTrip.inLA) laTripTeleport(); await wait(100); }
+    if (carriedObject) setCarriedObject(null, 0, { stow: true });   // (a gift from home still in his arms)
   }, { will: Boolean(E.WILL), seed: +(E.SEED || 5), held: Boolean(E.DAYS), want: Boolean(E.WANT || E.STOP) });
   await watch(); const sky = how => { if (how === 'flat') laSurfDay = () => 0; else { rainShown = 1; keloEveryFrame(() => { rainShown = 1; }); } window.__sky = how; };
   if (E.SKY) { await page.evaluate(sky, E.SKY); console.log('all day:', E.SKY, '| he says:', await page.evaluate(() => laSurferNo())); }

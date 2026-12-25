@@ -11,10 +11,19 @@
 On the merge with trial/update4c (728ff3ee): 361 affected files beside trial/update4c pass (3550 tests), smoke 168 models, 0 page errors, both builds good, syntax good, no name twice. Beside the branch before that merge 567 files are affected: those not in the 361 were not run. Full npm test not run.
 Touches from 2 cm up, 0: housemeal, fieldplough, fielddisc, cooptend, milkwash, shedgrease, packwash, hayprobe, farmwork4 (before sheds8), shedweld, shedgrease, housemeal (after it). None run after trial/update4c.
 ## Frame time beside main (High, Balanced, Low; 12 h and 22 h)
-Still running as this is written.
+% of a frame, in brackets the +/- between copies; 100 frames, 2 copies; built from 728ff3ee (trial/update4c with js/vehicleparked.js in it), page errors 0.
+| spot | High 12 h | Balanced 12 h | Low 12 h | High 22 h | Balanced 22 h | Low 22 h |
+| yard | -3.9 (1.2) | -9.0 (1.9) | -7.1 (2.8) | -3.7 (1.1) | -6.9 (4.1) | -9.7 (1.8) |
+| coop | +2.1 (2.0) | +1.6 (1.6) | +6.0 (5.1) | +5.7 (2.6) | +2.4 (2.4) | +1.6 (3.6) |
+| hay shed | +1.5 (1.8) | +2.8 (1.4) | -0.5 (2.5) | +3.8 (0.4) | +6.8 (1.2) | +1.7 (2.1) |
+| packing shed | -11.9 (3.5) | -11.0 (1.4) | -6.6 (3.5) | -6.5 (1.2) | -6.5 (1.4) | -9.1 (1.1) |
+| pump house | +5.9 (1.9) | +2.8 (0.8) | +9.5 (0.7) | +8.4 (1.5) | +6.2 (1.8) | +6.0 (1.4) |
+| machine shed | +3.9 (1.9) | -0.9 (2.4) | +5.1 (3.8) | +3.4 (1.4) | +5.7 (1.5) | -0.5 (0.7) |
+Over 2 % still: the pump house on every level, day and night (clear of the noise); machine shed, hay shed and coop at some levels (+3 to 7), several of those within or near the noise. Yard and packing shed faster than main.
+Read with care: at the machine shed and the pump house he stood up to 4.8 and 3.6 u apart in the two builds. No cure tried after this grid.
 ## Open
 1. The big tractor stayed by the seed drill after putting it back in 1 of 5 runs (N/hitchspy.play.js): 10 u before it stands the cattle pen, only straight back is free there. The same place and way on older builds; what blocked that one run was not found.
-2. Not done: fix/farm-sheds9 and fix/crops (merge, affected tests, smoke, frame time of yard and a ripe field), one summer farm day by his own will; farm2's small tools (tiller, mower, rake, balers, mixer) not replayed with the new way.
+2. For Farm join #4 (fix/farm-join4, from 728ff3ee): fix/farm-sheds9 and fix/crops (merge, affected tests, smoke, frame time of yard and a ripe field), one summer farm day by his own will; farm2's small tools (tiller, mower, rake, balers, mixer) not replayed with the new way.
 3. The coop's extra time has no single cause left; look at draws of joined tools and hen house panes if it must go lower.
 ## Commands (S=<scratch>, exported: gunzip -c .claude/handoffs/fix-farm-work5/built.json.gz > $S/farm.json; Q=.claude/handoffs/fix-farm-houses3/play.cjs)
 - N/grid.sh: the whole grid ($S/live/_site main, $S/now6 the branch), nothing beside it. N/ptest.sh <list>: test files four at a time, list from affected-tests.mjs --list.

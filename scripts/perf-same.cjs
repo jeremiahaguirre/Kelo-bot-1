@@ -136,10 +136,17 @@ function pin() {
   const { execSync } = require('child_process');
   for (const p of execSync("pgrep -f 'type=renderer' || true").toString().split('\n').filter(Boolean)) try { execSync(`taskset -cp ${process.env.CORE || 2} ${p}`, { stdio: 'ignore' }); } catch (e) { /* gone */ }
 }
+// (a function without a name, or with the packer's: where it stands in the sources)
+const packed = {};
+function said(f, site) {
+  if (f.functionName.length > 3 && !/[<.]/.test(f.functionName) || !f.url) return f.functionName || '(program)';
+  const file = path.join(site, 'js', f.url.split('/').pop().split('?')[0] + '.map'), fs = require('fs'); if (!(file in packed)) packed[file] = fs.existsSync(file) ? new (require('source-map-js').SourceMapConsumer)(JSON.parse(fs.readFileSync(file, 'utf8'))) : null;
+  const o = packed[file] && packed[file].originalPositionFor({ line: f.lineNumber + 1, column: f.columnNumber }); return (f.functionName ? f.functionName + ' ' : '') + (o && o.source ? o.source.split('/').pop() + ':' + (o.name || '') : f.lineNumber + ':' + f.columnNumber);
+}
 function profile(L, frames) {
-  const T = L.map(p => {   // name -> [with what it calls, by itself], in ms a frame, only what a frame does
+  const T = L.map((p, j) => {   // name -> [with what it calls, by itself], in ms a frame, only what a frame does
     const N = new Map(p.nodes.map(n => [n.id, { ...n, ms: 0 }])), out = new Map(); p.samples.forEach((id, i) => { N.get(id).ms += (p.timeDeltas[i] || 0) / 1000; });
-    const go = (n, on, in_) => { const f = n.callFrame.functionName || '(' + n.callFrame.lineNumber + ':' + n.callFrame.columnNumber + ')'; on = on || /^animateDiorama/.test(f); const first = on && !in_.has(f); if (first) in_.add(f); let sum = on ? n.ms : 0; for (const c of n.children || []) sum += go(N.get(c), on, in_); if (first) in_.delete(f); if (on) { const o = out.get(f) || out.set(f, [0, 0]).get(f); if (first) o[0] += sum; o[1] += n.ms; } return sum; };
+    const go = (n, on, in_) => { const f = said(n.callFrame, j % 2 ? B : A); on = on || /^animateDiorama/.test(f); const first = on && !in_.has(f); if (first) in_.add(f); let sum = on ? n.ms : 0; for (const c of n.children || []) sum += go(N.get(c), on, in_); if (first) in_.delete(f); if (on) { const o = out.get(f) || out.set(f, [0, 0]).get(f); if (first) o[0] += sum; o[1] += n.ms; } return sum; };
     go(N.get(p.nodes[0].id), false, new Set()); return out; });
   const side = i => { const m = new Map(), l = T.filter((_, j) => j % 2 === i); l.forEach(t => t.forEach((v, k) => { const o = m.get(k) || m.set(k, [0, 0]).get(k); o[0] += v[0] / l.length / frames; o[1] += v[1] / l.length / frames; })); return m; }, a = side(0), b = side(1), Z = [0, 0];
   for (const j of [0, 1]) { const d = [...new Set([...a.keys(), ...b.keys()])].map(k => [k, (a.get(k) || Z)[j], (b.get(k) || Z)[j]]).sort((p, q) => (q[2] - q[1]) - (p[2] - p[1])), row = q => `${q[0]} ${q[1].toFixed(2)}>${q[2].toFixed(2)}`; console.log(j ? '  by themselves, more:' : '  with what they call, more:', d.slice(0, 45).map(row).join(', ')); console.log('    less:', d.slice(-15).reverse().map(row).join(', ')); console.log('    most in B:', d.sort((p, q) => q[2] - p[2]).slice(0, 40).map(row).join(', ')); }
@@ -152,7 +159,7 @@ function profile(L, frames) {
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
     await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : area === 'farmfield' ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
-    if (process.env.SEE) { const r = await Promise.all(S.map(s => s.page.evaluate(process.env.SEE))); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
+    if (process.env.SEE) { pin(); const r = []; for (const s of S) r.push(await s.page.evaluate(process.env.SEE)); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];
     const got = S.map(() => []);

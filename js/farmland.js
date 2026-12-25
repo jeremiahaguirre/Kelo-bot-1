@@ -81,6 +81,20 @@ function farmBuildingRect(key) {
       const c = farmWorld(B.at[0], B.at[1]);
       return { x: c.x, z: c.z, hw: B.w * FARM_U / 2, hd: B.d * FARM_U / 2, w: B.w * FARM_U, d: B.d * FARM_U };
     }
+// Which building a spot is in or by (5 units round it, their ramps and the porch with them), or null: asked many times a frame, so the places are kept
+const FARM_BY = 5, farmPlaces = { S: null, x: 0, z: 0, id: '', list: [] };
+function farmPlacesNow() {
+      const S = farmSite(), P = farmPlaces; if (!S) return null;
+      if (P.S !== S || P.x !== S.minX || P.z !== S.maxZ || P.id !== S.id) { P.S = S; P.x = S.minX; P.z = S.maxZ; P.id = S.id; P.list = Object.keys(FARM_BUILDINGS).map(key => { const r = farmBuildingRect(key); return { key, x: r.x, z: r.z, hw: r.hw + FARM_BY, hd: r.hd + FARM_BY }; }); }
+      return P.list;
+    }
+function farmPlaceAt(x, z) {
+      const L = farmPlacesNow(); if (!L) return null;
+      let best = null, d = Infinity; for (const b of L) { const dx = Math.abs(x - b.x), dz = Math.abs(z - b.z); if (dx > b.hw || dz > b.hd) continue; const q = Math.max(dx / b.hw, dz / b.hd); if (q < d) { d = q; best = b.key; } }
+      return best;
+    }
+// Is it by any of them
+function farmByBuilding(x, z) { const L = farmPlacesNow(); if (L) for (const b of L) if (Math.abs(x - b.x) <= b.hw && Math.abs(z - b.z) <= b.hd) return true; return false; }
 function farmFieldRect(L) {
       const a = farmWorld(L.x0, L.d0), b = farmWorld(L.x1, L.d1);
       return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) };

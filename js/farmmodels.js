@@ -391,7 +391,7 @@ const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
-      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || (typeof farmByBuilding === 'function' && !farmByBuilding(x, z))) return null;
       const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump; const shed = typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null; if (shed !== null) return shed; const dairy = typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null; if (dairy !== null) return dairy;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
@@ -582,7 +582,10 @@ const FARM_GLB_FILES = { bins: 'bins.glb', dryer: 'dryer.glb', gate: 'gate.glb',
 // A building's material from its file: "<surface>.<tag>" is the shared table's surface in the file's colour (js/surfaces.js); "own.<tag>", and the older files' names, stay
 function farmGlbMat(m) {
       const s = /^([a-z]+)\./.exec(m.name || '');
-      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true; return m; }
+      if (!s || !SURFACES[s[1]] || typeof surfaceMaterial !== 'function') { if (s) m.userData.keepLook = true;
+        if (/^own\.(pane|glass)/.test(m.name) && m.transparent && m.side === THREE.DoubleSide) m.forceSinglePass = true;   // (flat panes: in two passes three.js set the material up anew for each, in every picture, as dear as ten draws)
+        return m;
+      }
       const S = surfaceMaterial(s[1], m.color.clone().convertLinearToSRGB().getHex()); if (m.name === 'straw.feed') S.userData.solidPass = 'loose feed along the headlocks: he wades through it';
       return S;   // (the file's colour is linear, the table's is as on screen)
     }

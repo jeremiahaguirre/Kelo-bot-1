@@ -386,7 +386,7 @@ function farmImplementModel(key) {
 // Each model is centred on its footprint with its door side to the south (+z), in units. Parts are
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
-const FARM_PORCH = { deep: 2.4, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard
+const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard; lead: he is up on it that far before its edge, his foot is there before him (his thigh went 5 cm into it)
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
@@ -394,7 +394,7 @@ function farmPorchFloorAt(x, z) {
       const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
-      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= FARM_PORCH.deep * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
+      return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
     }
 function farmBuildingModel(key) {
       const U = FARM_U, B = FARM_BUILDINGS[key], g = new THREE.Group();

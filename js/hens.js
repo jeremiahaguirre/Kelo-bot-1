@@ -176,7 +176,7 @@ const henHead = a => (farmInFlip('coop') < 0 ? a + Math.PI : a);   // (a heading
 const hensLive = () => hens.ready && Boolean(farmCoopMade());
 // One step of her life; the distance she came, in units
 function henStep(s, dt, night, him) {
-      const NX = hens.nx, NZ = hens.nz;
+      const NX = hens.nx, NZ = hens.nz, bent = typeof keloReach !== 'undefined' && Boolean(keloReach.fn);
       if (s.boarded) return 0; if (!s.set || s.gone > 60) { if (!s.dead) henSettle(s, night); s.set = true; } s.gone = 0; if (s.dead) { s.lift = 0; return 0; }
       const L = henLocal(s), f = farmInFlip('coop'), x0 = L.x, z0 = L.z; let x = x0, z = z0, h = s.h - (f < 0 ? Math.PI : 0), y = s.lift || 0; s.t -= dt; const turnTo = (a, k = 1) => { const d = henWrap(a - h), m = HENS.turn * k * dt; h += Math.max(-m, Math.min(m, d)); return Math.abs(d); };
       const kd = him.to ? henOff({ x, z }, him.x, him.z, him.to.x, him.to.z) : Math.hypot(him.x - x, him.z - z), low = y < 0.1, home = night || farm2HensIndoors();
@@ -206,7 +206,7 @@ function henStep(s, dt, night, him) {
         // apart from the others, and out from under his feet whatever she was at
         let px = 0, pz = 0; const still = s.mode === 'eat' || s.mode === 'drink'; for (let i = 0; i < NX.length; i++) { const ox = x - NX[i], oz = z - NZ[i], d2 = ox * ox + oz * oz; if (d2 > 0.0484 || d2 < 1e-8 || i === s.nr) continue; const d = Math.sqrt(d2), w = (0.22 - d) * (still ? 0.2 : 1); px += ox / d * w; pz += oz / d * w; }
         if ((px || pz) && !(x > 2.3 && x < 4.2 && Math.abs(z) < 0.12)) { const m = Math.hypot(px, pz), k = Math.min(m, 0.5 * dt); const nx = x + px / m * k, nz = z + pz / m * k; if (henFree(nx, nz)) { x = nx; z = nz; } else if (henFree(x, nz)) z = nz; else if (henFree(nx, z)) x = nx; }
-        const c = Math.cos(h), n = -Math.sin(h), u = Math.max(-0.16, Math.min(0.18, (him.x - x) * c + (him.z - z) * n)), ex = x + c * u - him.x, ez = z + n * u - him.z, e = Math.hypot(ex, ez), need = HENS.him - 0.12 - e;
+        const c = Math.cos(h), n = -Math.sin(h), u = Math.max(-0.16, Math.min(0.18, (him.x - x) * c + (him.z - z) * n)), ex = x + c * u - him.x, ez = z + n * u - him.z, e = Math.hypot(ex, ez), need = HENS.him - 0.05 + (bent ? 0.08 : 0) - e;   // (bent to his work he reaches further out behind)
         if (need > 0 && e > 1e-4) { const k = Math.min(need, Math.max(0, 3.4 * dt - Math.hypot(x - x0, z - z0))), a0 = Math.atan2(ez, ex); for (const t of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) { const nx = x + Math.cos(a0 + t) * k, nz = z + Math.sin(a0 + t) * k; if (henFree(nx, nz, 0.2)) { x = nx; z = nz; break; } } }
       }
       const w = farmInAt('coop', x, z); s.x = w.x; s.z = w.z; s.h = henWrap(h + (f < 0 ? Math.PI : 0)); if (s.hop && s.hop.k === 0) y = s.hop.y0; s.lift = y; s.lx = x; s.lz = z; s.lh = h; if (s.nr < NX.length) { const up = y > 0.1 || s.hop; NX[s.nr] = up ? 1e6 : x; NZ[s.nr] = z; } s.y = (y > 0.001 ? farmBuildingMeshes.coop.position.y + FARM_COOP.floor : henFloor(x, z)) + y * FARM_U; s.g = 0; s.lie = 0; return Math.hypot(x - x0, z - z0) * FARM_U;

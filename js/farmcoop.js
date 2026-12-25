@@ -35,7 +35,8 @@ function farmCoopDress(g) {
       const sc = farmGlbScene('coop'); sc.children.forEach(n => { if (/^stock__/.test(n.name)) n.traverse(o => { if (!o.isMesh) return; const c = new THREE.Mesh(o.geometry.clone(), farmGlbMat(o.material)); c.applyMatrix4(o.matrixWorld); c.position.multiplyScalar(FARM_U); c.scale.multiplyScalar(FARM_U); c.userData.solidPass = 'loose litter'; c.receiveShadow = true; if (n.name === 'stock__droppings') { c.userData.noMerge = true; g.userData.dung = c; c.userData.top = c.position.y; } inside.add(c); }); });
       g.children.slice().forEach(o => { if (!o.isMesh) return; if (/^own\.pane/.test(o.material.name)) { o.material.transparent = true; o.material.opacity = 0.25; o.castShadow = false; } if (/^own\.lens/.test(o.material.name)) g.userData.bulb = o.material; (/^fit__(?!ramp)/.test(o.userData.piece || '') ? inside : outside).add(o); });
       const dung = g.userData.dung; if (dung) inside.remove(dung); join(inside); join(outside); if (dung) inside.add(dung);
-      inside.children.forEach(o => { o.castShadow = false; }); for (const d of Object.values(g.userData.doors || {})) { d.userData.solidDoor = d.userData.fadeWhole = true; join(d); } g.add(outside, inside); g.userData.inside = inside;
+      inside.children.forEach(o => { o.castShadow = false; o.userData.fcamKeep = true; });   // (its room holds the camera; the nests went away from before him as he bent to them)
+      for (const d of Object.values(g.userData.doors || {})) { d.userData.solidDoor = d.userData.fadeWhole = true; join(d); } g.add(outside, inside); g.userData.inside = inside;
     }
 // Eggs as they lie in the straw: up to thirty, three a nest
 function farmCoopEggAt(i, o) { const N = FARM_COOP.nest, k = i % 10, m = Math.floor(i / 10); return farmCoopV(N.x + [0, 0.07, 0.03][m], N.y[k % 2] + 0.012, N.z + (Math.floor(k / 2) + 0.5) * N.w + [-0.05, 0, 0.06][m], o); }
@@ -165,3 +166,19 @@ function farmCoopViewBox(p) {
       const g = p && typeof farmSite === 'function' && farmSite() && farmCoopMade(); if (!g) return null; const S = FARM_COOP, q = farmInLocal('coop', p, {}), y0 = g.position.y + S.floor; if (Math.abs(q.x) > S.hw - 0.05 || Math.abs(q.z) > S.hd - 0.05 || p.y < y0 - 1 || p.y > y0 + 2 * FARM_U) return null;
       const a = farmInAt('coop', -S.hw + 0.16, -S.hd + 0.16), b = farmInAt('coop', S.hw - 0.16, S.hd - 0.16); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z), y0, y1: y0 + 1.85 * FARM_U };
     }
+// Under a roof the sun throws him no shadow and he seemed to hang over the floor: a soft dark patch under him and one under each boot, smaller as the boot is lifted. One draw.
+const farmFeet = { mesh: null, v: null, m: null, over: 0 };
+function farmFeetFloor(p) { let y = farmCoopFloorAt(p.x, p.z); farmFeet.over = y === null ? 0.02 : 0.066; if (y === null) y = farmHouseFloorAt(p.x, p.z); return y; }   // (over: the coop's litter lies 6 cm deep over its boards)
+function farmFeetFrame() {
+      const F = farmFeet, p = state.botPos, y = p && !state.riding && typeof farmGroup !== 'undefined' && farmGroup && farmGroup.userData.near !== false && farmSite() && keloGroup.visible && keloLeftFoot ? farmFeetFloor(p) : null, on = y !== null && Math.abs(keloGroup.position.y - y) < 1; if (F.mesh) F.mesh.visible = on; if (!on) return;
+      if (!F.mesh) {
+        const n = 32, px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const d = Math.min(1, Math.hypot((i % n) + 0.5 - n / 2, Math.floor(i / n) + 0.5 - n / 2) / (n / 2)), a = 1 - d; px[i * 4 + 3] = 255 * a * a * (3 - 2 * a); }
+        const map = new THREE.DataTexture(px, n, n); map.magFilter = map.minFilter = THREE.LinearFilter; map.needsUpdate = true; F.v = new THREE.Vector3(); F.m = new THREE.Matrix4();
+        F.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: 0x0d0a08, transparent: true, opacity: 0.62, depthWrite: false }), 3); F.mesh.name = 'farm:hisShade'; F.mesh.frustumCulled = false; Object.assign(F.mesh.userData, { solidPass: 'a shadow', noShadow: true, castLocked: true, fcamKeep: true }); F.mesh.castShadow = false; scene.add(F.mesh);
+      }
+      const put = (i, x, z, w, l) => { const a = keloGroup.rotation.y, c = Math.cos(a), s = Math.sin(a); F.mesh.setMatrixAt(i, F.m.set(c * w, 0, s * l, x, 0, 1, 0, y + F.over + i * 0.002, -s * w, 0, c * l, z, 0, 0, 0, 1)); };
+      let sx = 0, sz = 0, i = 1; const fx = Math.sin(keloGroup.rotation.y) * 0.1, fz = Math.cos(keloGroup.rotation.y) * 0.1;
+      for (const f of [keloLeftFoot, keloRightFoot]) { f.getWorldPosition(F.v); const up = Math.max(0, 1 - Math.max(0, F.v.y - y - 0.16) / 0.5); put(i++, F.v.x + fx, F.v.z + fz, 0.46 * up, 0.78 * up); sx += F.v.x / 2; sz += F.v.z / 2; }
+      put(0, sx, sz, 1.5, 1.3); F.mesh.instanceMatrix.needsUpdate = true;
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(farmFeetFrame);

@@ -33,7 +33,7 @@ const SURFACES = {
   paper:      { tile: 0.12, relief: 0.2, rough: 0.94, drawn: 'fibre', soft: 0.12 },
   kraft:      { tile: 0.12, relief: 0.35, rough: 0.94, drawn: 'fibre', soft: 0.14 },               // paper sacks
   cardboard:  { tile: 0.1, relief: 0.35, rough: 0.93, drawn: 'flute', grain: true },
-  plywood:    { set: 'plywood', tile: 0.5, relief: 1, rough: 0.78, drawn: 'wood', grain: true },
+  plywood:    { set: 'plywood', tile: 0.5, relief: 1, rough: 0.78, drawn: 'veneer', grain: true },
   pine:       { set: 'white_maple_veneer', px: 512, tile: 1, relief: 1.4, rough: 0.74, drawn: 'wood', grain: true, gain: 0.9 },
   oak:        { set: 'oak_veneer_02', tile: 1, relief: 1.8, rough: 0.66, drawn: 'wood', grain: true },
   darkwood:   { set: 'plywood', tile: 0.5, relief: 0.7, rough: 0.5, drawn: 'wood', grain: true },  // walnut, mahogany, stained
@@ -165,6 +165,8 @@ function surfaceDrawn(kind) {
       else if (kind === 'spangle') { // zinc crystals: flat patches, each its own shade
         const P = []; for (let k = 0; k < 90; k++) P.push([r() * N, r() * N, (r() - 0.5) * 0.17]);
         each((x, y) => { let b = 1e9, v = 0; for (const p of P) { let dx = Math.abs(x - p[0]), dy = Math.abs(y - p[1]); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < b) { b = d; v = p[2]; } } return v; });
+      } else if (kind === 'veneer') { // a peeled sheet: fine close grain (2 mm a point at half a metre), no bands a hand wide
+        each((x, y) => 0.016 * Math.sin((y + 3 * Math.sin(x * T)) * T * 41) + 0.012 * Math.sin((y + 2 * Math.sin(x * T * 2)) * T * 73)); streaks(3000, 0.11, 46); noise(0.03);
       } else if (kind === 'wood') { // straight grain along x, a few darker late-wood lines and pores
         const w = []; for (let y = 0; y < N; y++) w.push(0.05 * Math.sin(y * T * 9 + 2 * Math.sin(y * T * 3)) + 0.03 * Math.sin(y * T * 31));
         each((x, y) => w[((y + 5 * Math.sin(x * T) + N) | 0) % N]); streaks(900, 0.14, 60);

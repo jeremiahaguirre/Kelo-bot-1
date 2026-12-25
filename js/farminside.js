@@ -286,7 +286,7 @@ function farmInShadows(g) {
 // A building he and the camera are both far from, with nothing in it on the move, is looked after in every sixth picture only (its own step of time takes up to a tenth of a second
 // at once, so nothing gets slower). Eight buildings, each asked in every picture: a third of what the yard cost beside the one of before
 const farmInWhere = { x: NaN, z: NaN, of: null, at: null };
-const FARM_FAR = { every: 6, eye: 16, he: 14 };   // (units from its place's edge, js/farmland.js farmPlacesNow)
+const FARM_FAR = { every: 6, eye: 4, he: 4 };   // (units from its place's edge, js/farmland.js farmPlacesNow)
 function farmFar(key, C, moving) {
       C.farTurn = (C.farTurn || 0) + 1; if (moving || !C.t || C.farTurn % FARM_FAR.every === 0 || !state.botPos || state.riding) return false;
       const L = farmPlacesNow(), b = L && L.find(q => q.key === key); if (!b) return false;

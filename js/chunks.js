@@ -343,7 +343,7 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
         if (!sets.has(key)) sets.set(key, []);
         sets.get(key).push(o);
       }));
-      group.matrixAutoUpdate = false;
+      group.matrixAutoUpdate = false; group.userData.still = true;
       const nm = new THREE.Matrix3(), v = new THREE.Vector3();
       const sources = [];
       let joined = 0;
@@ -391,7 +391,7 @@ function* chunkProxySteps(c, now, group = new THREE.Group()) {
         mesh.castShadow = first.castShadow; // the same shadow the parts cast
         mesh.receiveShadow = first.receiveShadow;
         mesh.raycast = () => {};          // never picked: clicks and hovers find the real meshes
-        mesh.userData.noShadow = true;
+        mesh.userData.noShadow = mesh.userData.still = true;   // (still: made where it stands, js/matrixfast.js)
         if (typeof KeloProxyLayers !== 'undefined') mesh.layers = new KeloProxyLayers(c);
         group.add(mesh);
         sources.push(...list);

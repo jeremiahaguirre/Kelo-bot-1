@@ -85,14 +85,15 @@ async function begin(page, area) {
     const [how, key] = area.split('_'), inside = how === 'in' && typeof farmInFlip === 'function', b = key ? farmBuildingRect(key) : null, f = key && typeof farmTurned === 'function' && farmTurned(key) ? -1 : 1, B = key && FARM_BUILDINGS[key], h = B && B.d / 2;
     const at = (x, z, y) => { const q = { x: b.x + f * x * U, z: b.z + f * z * U }; return [q.x, getAnalyticalGroundHeight(b.x, b.z) + y * U, q.z]; }, W = (xm, dm, y) => { const q = farmWorld(xm, dm); return [q.x, getAnalyticalGroundHeight(q.x, q.z) + y * U, q.z]; };
     const V = area === 'meadow' ? [W(56, 108, 3), W(56, 150, 0)] : wild ? [W(50, 20, 3), W(60, 80, 3)] : inside ? [at(B.w * 0.3, h * 0.7, 1.9), at(-B.w * 0.25, -h * 0.6, 1)] : [at(4, h + 13, 3), at(0, 0, 1.6)];
-    const E = (area === 'meadow' ? [W(46, 109, 0), W(60, 109, 0)] : wild ? [W(48, 26, 0), W(56, 26, 0)] : inside ? [at(0, h * 0.5, 0), at(0, h * 0.35, 0)] : [at(-5, h + (key === 'coop' || key === 'well' ? 9 : 5), 0), at(5, h + (key === 'coop' || key === 'well' ? 9 : 5), 0)]).map(q => ({ x: q[0], z: q[2] }));
+    const E = (area === 'meadow' ? [W(46, 109, 0), W(60, 109, 0)] : wild ? [W(48, 26, 0), W(56, 26, 0)] : inside ? [at(0, h * 0.5, 0), at(0, h * 0.35, 0)] : key === 'coop' ? [at(-2, h + 9, 0), at(5, h + 9, 0)] : key === 'well' ? [at(1.5, h + 9, 0), at(9, h + 9, 0)] : [at(-5, h + 5, 0), at(5, h + 5, 0)]).map(q => ({ x: q[0], z: q[2] }));
     controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
     clearInterval(window.__iv); state.isBusy = true;
+    // (before the hen house and the pump house to the side of the hay shed: main has it as one closed box, and he looked for a way out of it in every frame)
     // (the rail: up and down between E[0] and E[1] at 6 u/s, 0.1 u a step; __rail(0) puts him at its start, turned along it)
     if (how === 'by' && !norail) {
       const L = Math.hypot(E[1].x - E[0].x, E[1].z - E[0].z), n = Math.round(L / 0.1), ux = (E[1].x - E[0].x) / L, uz = (E[1].z - E[0].z) / L; let k = 0;
-      const put = () => { const j = k % (2 * n), back = j >= n, m = back ? 2 * n - j : j; state.botPos.x = E[0].x + ux * L * m / n; state.botPos.z = E[0].z + uz * L * m / n; state.botRotY = back ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz); const to = E[back ? 0 : 1], far = back ? -3 : 3; if (state.targetPos.x !== to.x + ux * far) state.targetPos = { x: to.x + ux * far, z: to.z + uz * far }; };
+      const put = () => { const j = k % (2 * n), back = j >= n, m = back ? 2 * n - j : j; state.botPos.x = E[0].x + ux * L * m / n; state.botPos.z = E[0].z + uz * L * m / n; state.botRotY = back ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz); const to = E[back ? 0 : 1], far = back ? -1.5 : 1.5; if (state.targetPos.x !== to.x + ux * far) state.targetPos = { x: to.x + ux * far, z: to.z + uz * far }; };
       if (!window.__walk0) window.__walk0 = keloWalkStep; window.__rail = q => { k = q; state.botPos = { x: 0, z: 0 }; put(); }; __rail(0);
       keloWalkStep = function (h, st) { state.isBusy = true; __walk0(h, st); k++; put(); }; return area;
     }
@@ -186,10 +187,14 @@ async function repl(S, D) {
     try {
       if (f.startsWith('time')) {   // (one page, a and b in turn, 2 frames each, the two first after a change thrown away)
         const q = JSON.parse(js), pg = S[q.on === 'A' ? 0 : 1].page; o = {};
-        for (const c of q.cases || [q]) o[c.name || 'b'] = await pg.evaluate(async ([a, b, n]) => {
-          const F = new Function(a), G = new Function(b), r = [[], []], d = [[], []]; for (let k = 0; k < n; k++) for (const j of k % 2 ? [1, 0] : [0, 1]) { (j ? G : F)(); await __frames(1, 1000 / 60); const v = await __frames(3, 1000 / 60); r[j].push(Math.min(v[0][0], v[1][0], v[2][0])); d[j] = [v[0][2], Math.round(v[0][3] / 1000)]; } F();
+        for (const c of q.cases || [q]) o[c.name || 'b'] = await pg.evaluate(`(${async (F, G, n) => {   // (written into the page as they are: its rules let no string become a function)
+          const r = [[], []], d = [[], []]; for (let k = 0; k < n; k++) for (const j of k % 2 ? [1, 0] : [0, 1]) { (j ? G : F)(); await __frames(1, 1000 / 60); const v = await __frames(3, 1000 / 60); r[j].push(Math.min(v[0][0], v[1][0], v[2][0])); d[j] = [v[0][2], Math.round(v[0][3] / 1000)]; } F();
           const L = r[0].map((v, k) => Math.log(r[1][k] / v)).sort((x, y) => x - y), m = v => { v = v.slice().sort((x, y) => x - y); return v[v.length >> 1]; }, q1 = L.slice(n >> 2, n - (n >> 2)), mu = q1.reduce((x, y) => x + y, 0) / q1.length;
-          return `${(100 * (Math.exp(mu) - 1)).toFixed(1)} % (+/- ${(100 * (L[Math.floor(n * .84)] - L[Math.floor(n * .16)]) / 2 / Math.sqrt(n)).toFixed(1)}) ${m(r[0]).toFixed(2)} > ${m(r[1]).toFixed(2)} ms, draws ${d[0][0]} > ${d[1][0]}, ${d[0][1]}k > ${d[1][1]}k`; }, [c.a, c.b, c.n || q.n || 60]);
+          return `${(100 * (Math.exp(mu) - 1)).toFixed(1)} % (+/- ${(100 * (L[Math.floor(n * .84)] - L[Math.floor(n * .16)]) / 2 / Math.sqrt(n)).toFixed(1)}) ${m(r[0]).toFixed(2)} > ${m(r[1]).toFixed(2)} ms, draws ${d[0][0]} > ${d[1][0]}, ${d[0][1]}k > ${d[1][1]}k`; }})(() => { ${c.a || ''} }, () => { ${c.b || ''} }, ${c.n || q.n || 60})`);
+      } else if (f.startsWith('prof')) {   // (prof.js: a number of frames; the profile of both comes on the screen, 4 frames in turn)
+        pin(); const n = +js || 200, cs = []; for (const s of S.slice(0, 2)) { await s.page.evaluate(() => { if (window.__rail) window.__rail(0); }); const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); cs.push(c); }
+        for (let k = 0; k < n; k += 4) for (const s of S.slice(0, 2)) await s.page.evaluate(() => __frames(4, 1000 / 60));
+        const L = []; for (const c of cs) { L.push((await c.send('Profiler.stop')).profile); await c.detach(); } console.log('PROFILE'); profile(L, n); o = 'on the screen';
       } else { o = {}; for (const [k, i] of [['A', 0], ['B', 1]]) try { o[k] = await S[i].page.evaluate(js); } catch (e) { o[k] = String(e).slice(0, 500); } }
     } catch (e) { o = String(e).slice(0, 800); }
     fs.writeFileSync(D + '/tmp', JSON.stringify(o, null, 1)); fs.renameSync(D + '/tmp', D + '/' + f.replace(/js$/, 'out'));

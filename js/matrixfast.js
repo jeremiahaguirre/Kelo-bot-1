@@ -46,6 +46,9 @@
     K.seen = up === null ? -1 : up.moved; K.moved++;
     return true;
   };
+  // (what somebody else looks after for as long as it stands: js/vehicleparked.js asks a parked vehicle's parts every frame whether they moved. Said and taken back while it hangs there;
+  // taken back, it is looked at in the same frame with all that hangs on it)
+  window.keloStandsStill = (o, on) => { const K = know(o); K.still = !K.asks && (on || o.userData.still === true); };
   const hang = (K, up) => { if (K.up !== up) { K.up = up; K.seen = -1; if (up === null) K.moved = 0; } };
   // (in what is hidden and stands still nobody looks for parts that moved: they are brought up to date when it is shown again, whenever
   // one is asked where it is, and every tenth time for whoever only reads its numbers. The hidden thing itself, moved or carried, is

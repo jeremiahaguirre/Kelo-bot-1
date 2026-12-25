@@ -1007,7 +1007,7 @@ function siteValleyBuildLevel(t, k, geo = null) {
       const B = siteValleyBuild;
       const m = new THREE.Mesh(geo || siteValleyTileGeometry(t.x0, t.x1, t.z0, t.z1, t.steps[k], B.heightAt, k > 0), siteValleyMaterial);
       m.matrixAutoUpdate = false; m.visible = false; siteGroundShadows(m);
-      m.name = 'outerLands'; m.userData.siteTile = true; m.userData.lod = k;
+      m.name = 'outerLands'; m.userData.siteTile = m.userData.still = true; m.userData.lod = k;
       B.group.add(m);
       t.levels[k] = m;
       // Apply farm/quarry terrain edits if this newly-built tile overlaps them

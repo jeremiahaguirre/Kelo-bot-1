@@ -226,7 +226,7 @@ function* shadowBatchSteps(c, now) {
         mesh.updateMatrix();
         mesh.matrixAutoUpdate = false;
         mesh.castShadow = true;
-        mesh.userData.castLocked = true;
+        mesh.userData.castLocked = mesh.userData.still = true;
         mesh.raycast = () => {};
         mesh.layers = new KeloShadowBatchLayers(b);
         b.mesh = mesh;

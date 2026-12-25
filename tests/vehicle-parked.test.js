@@ -8,7 +8,7 @@ before(async () => {
   THREE = await import('three'); const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const b = fs.readFileSync(path.join(__dirname, '../assets/models/vehicles/tractor.glb')), g = await new Promise((ok, no) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', ok, no));
   g.scene.updateMatrixWorld(true);
-  ctx = createGameContext(['js/vehiclebudget.js', 'js/vehicleparked.js'], { THREE: { ...THREE } }); ctx.__g = g;
+  ctx = createGameContext(['js/matrixfast.js', 'js/vehiclebudget.js', 'js/vehicleparked.js'], { THREE: { ...THREE } }); ctx.__g = g;
   await runInCtx(ctx, `(async () => {
     globalThis.__t = 0; performance.now = () => __t; globalThis.camera = new THREE.PerspectiveCamera(50, 1.8, .1, 1000); globalThis.chunkShadowPhase = false; globalThis.vehClimb = null;
     globalThis.keloGroup = new THREE.Group(); keloGroup.position.set(100, 0, 0); globalThis.state = { riding: null }; globalThis.vehicleMeshes = {};
@@ -41,4 +41,13 @@ it('he comes near or rides it: by themselves; its paint changes: the same', () =
   runInCtx(ctx, 'keloGroup.position.set(100, 0, 0); __run(9000)'); assert.ok(get('__seen(camera.layers, false)').one >= 4);
   runInCtx(ctx, "state.riding = 'a'; __run(50)"); assert.equal(get('__seen(camera.layers, false)').one, 0); runInCtx(ctx, 'state.riding = null; __run(9000)'); assert.ok(get('__seen(camera.layers, false)').one >= 4);
   runInCtx(ctx, '__door.children[0].material.emissiveIntensity = 3; __run(800)'); assert.equal(get('__seen(camera.layers, false)').one, 0);
+});
+it('parked, its parts are passed by in the walk through the places; one that turns is where it belongs in the same frame, and so are all when the vehicle is moved', () => {
+  runInCtx(ctx, `__door.children[0].material.emissiveIntensity = 0; keloGroup.position.set(100, 0, 0); state.riding = null; __run(70000); globalThis.__all = __m.parent; globalThis.__x = () => { const e = __door.children[0].matrixWorld.elements; return [e[0], e[2], e[12], e[14]]; };
+    globalThis.__fresh = () => { const was = __x(); __door.children[0].updateWorldMatrix(true, false); const now = __x(); return Math.max(...now.map((v, i) => Math.abs(v - was[i]))); };
+    globalThis.__walk = () => { __run(50); __all.updateMatrixWorld(); }; for (let i = 0; i < 25; i++) __walk();`);
+  assert.ok(get('__seen(camera.layers, false)').one >= 4); assert.ok(get('keloParked.get("a").still.length') >= 1);
+  runInCtx(ctx, '__walk(); __door.rotation.y += 0.4; __walk()'); assert.ok(get('__fresh()') < 1e-9, 'the door in the frame it turned'); assert.equal(get('keloParked.get("a").still'), null);
+  runInCtx(ctx, '__run(70000); for (let i = 0; i < 25; i++) __walk()'); assert.ok(get('keloParked.get("a").still.length') >= 1);
+  for (let i = 0; i < 12; i++) { runInCtx(ctx, '__m.position.x += 1; __walk()'); assert.ok(get('__fresh()') < 1e-9, 'moved as a whole, step ' + i); }
 });

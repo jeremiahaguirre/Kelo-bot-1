@@ -1067,8 +1067,9 @@ async function farmClearStrip(v, i, sawMs) {
           if (!(await over(left(), 1)) || !(await heap())) return fail();
         } else {
           // (the few left: to the one farthest from the heap, from 20 u off, and the others on the way back)
-          const c = farmWildMid(rest.find(q => farmWildMid(q).x === first)); if (!(await way(Math.max(S.minX + 4, c.x - 20), c.z + (deck.z - c.z) * 0.3, 1)) && state.riding !== v.id) return false;
-          load(); if (!(await farmDrive(v, c, 0.8, 45000, near)) && state.riding !== v.id) return fail(); if (!(await over(left(), 1)) || !(await heap())) return fail();
+          // (the blade ready on the way there too: he drove over a tree that lay there)
+          const q = rest.find(q => farmWildMid(q).x === first), c = farmWildMid(q); load(); if (!(await way(Math.max(S.minX + 4, c.x - 20), c.z + (deck.z - c.z) * 0.3, 1)) && state.riding !== v.id) return fail();
+          if (!q.t.ride && !(await farmDrive(v, c, 0.8, 45000, near)) && state.riding !== v.id) return fail(); if (!(await over(left(), 1)) || !(await heap())) return fail();
         }
       }
       // (one he cannot get to in eight times over goes to the heap all the same: it would hold every machine that comes after)

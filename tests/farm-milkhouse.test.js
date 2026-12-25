@@ -12,6 +12,7 @@ test('from his door to every place he works at', () => {
   const P = Object.entries(spots).filter(([k]) => k !== 'step'), free = (a, b) => { const n = Math.ceil(Math.hypot(a[0] - b[0], a[1] - b[1]) / 0.05); for (let i = 0; i <= n; i++) if (gap(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) < R - 0.005) return false; return true; }, seen = new Set(['out']), todo = ['out'];
   while (todo.length) { const a = spots[todo.pop()]; for (const [k, q] of P) if (!seen.has(k) && free(a, q)) { seen.add(k); todo.push(k); } } assert.deepEqual(P.map(p => p[0]).filter(k => !seen.has(k)), []);
 });
+test('the step before his door lies between the house and the pen fence, not on it', () => { const d = 58 - S.step.z; assert.ok(d - 52 > R + 0.1 && 54 - d > R, String(d)); });
 test('a cow goes straight through: 45 cm to either side of her middle, all the way', () => { for (let z = -5.5; z <= 5.5; z += 0.05) assert.ok(gap(S.cow.x, z) > 0.45, z.toFixed(2) + ' ' + gap(S.cow.x, z).toFixed(3)); });
 test('what his hands do lies within his arms: 46 cm from shoulders 1.04 m up', () => {
   const reach = (at, d, pts) => pts.map(p => Math.min(...[-1, 1].map(s => Math.hypot(at[0] + d[1] * s * 0.206 - p[0], 1.0375 - p[1], at[1] - d[0] * s * 0.206 - p[2])))), y = F1.deck + F1.grip, ends = (x, z, h = 0) => [-0.2, 0.2].map(k => [x + F1.front, y + h, z + k]), b = [F1.stand, F1.z];
@@ -19,3 +20,11 @@ test('what his hands do lies within his arms: 46 cm from shoulders 1.04 m up', (
   assert.deepEqual(Object.entries(all).filter(([, r]) => r.some(v => v > 0.46)).map(([k, r]) => k + ' ' + r.map(v => v.toFixed(3))), []);
 });
 test('what he holds is whole: one mesh a material', () => { for (const k of ['crate', 'bottle', 'milk', 'cap']) { const n = J.nodes.find(o => o.name === 'tool__' + k); assert.equal(n.children.length, 1, k); } const b = box(/^tool__crate$/); assert.ok(b[1][1] - b[0][1] > 0.25, JSON.stringify(b)); assert.ok(b[1][1] < F1.up + 0.001); });
+test('nothing stands in the three doorways', () => {
+  const B = F.subarray(28 + F.readUInt32LE(12)), at = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView]; return { n: a.count, w: a.componentType === 5123 ? 2 : 4, o: (v.byteOffset || 0) + (a.byteOffset || 0), s: v.byteStride }; }, bad = new Set();
+  const doors = { man: [-1.72, -0.68, 3.5, 4.3], cowin: [2.34, 3.66, 3.8, 4.3], cowout: [2.34, 3.66, -4.3, -3.8] };
+  for (const o of J.nodes) { if (!o.children || /^(door|tool|fit__shade)/.test(o.name)) continue; for (const k of o.children) { const c = J.nodes[k]; if (c.mesh === undefined) continue; const s = (c.scale || [1])[0], t = c.translation || [0, 0, 0];
+    for (const p of J.meshes[c.mesh].primitives) { const P = at(p.attributes.POSITION), I = at(p.indices); for (let i = 0; i < I.n; i += 3) { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (let j = 0; j < 3; j++) { const q = I.w === 2 ? B.readUInt16LE(I.o + (i + j) * 2) : B.readUInt32LE(I.o + (i + j) * 4); for (let d = 0; d < 3; d++) { const w = t[d] + s * B.readInt16LE(P.o + q * P.s + d * 2) / 32767; lo[d] = Math.min(lo[d], w); hi[d] = Math.max(hi[d], w); } }
+      for (const n in doors) { const D = doors[n]; if (hi[0] > D[0] && lo[0] < D[1] && hi[2] > D[2] && lo[2] < D[3] && hi[1] > UP + 0.1 && lo[1] < UP + 2.05) bad.add(n + ' ' + o.name); } } } } }
+  assert.deepEqual([...bad], []);
+});

@@ -16,12 +16,12 @@ bris = M('straw', 'bristle', 0xe7e4d6, 0, .9); feed = M('straw', 'pellets', 0x9a
 glass = M('own', 'glass', 0xbcd0d6, 0, .08); pane = M('own', 'pane', 0xbcd0d6, 0, .1); lens = M('own', 'lens', 0xfff4e0, 0, .4); screen = M('own', 'screen', 0x16384a, 0, .25); milk = M('own', 'milk', 0xf6f3e8, 0, .3); shade = M('own', 'shade', 0x000000, 0, 1)
 W, D, H, C, T = 4.0, 4.0, 3.4, 3.02, .15; F = lambda y: FY + y; SL = .35                 # half width, half depth, eaves, ceiling, walls' thickness, the roof's slope (rise a run)
 top = lambda z: F(H) + (D - abs(z)) * SL
-COW = (2.3, 3.7, 0, 2.2); MAN = (-1.7, -.7, 0, 2.1)
+COW = (2.3, 3.7, 0, 2.2); MAN = (-1.76, -.64, 0, 2.1)
 FRONT = [MAN, COW, (-3.35, -2.35, 1.2, 2.15)]; BACK = [COW, (-2.7, -1.5, 1.75, 2.35)]; WEST = [(-.35, .55, 1.3, 2.2), (1.4, 2.6, 1.3, 2.2)]; EAST = [(-2.4, -1.2, 1.6, 2.3), (1.2, 2.4, 1.6, 2.3)]
 # (what is in his way, given by hand where parts lie so near each other that their bounds would close a doorway: the walls beside their openings, the wall inside, the reel, the screen)
 def _wall(along, pos, holes): L = [(x0, x1) for x0, x1, a, b in rects(-4, 4, 0, .3, [h for h in holes if h[2] < .05])]; return [(x0, x1, pos - .09, pos + .09) if along == 'x' else (pos - .09, pos + .09, x0, x1) for x0, x1 in L]
 def rects(a0, a1, b0, b1, holes):
-    A = sorted({a0, a1, *[h[0] for h in holes], *[h[1] for h in holes]})
+    A = sorted({a0, a1, *[q for h in holes for q in h[:2] if a0 < q < a1]})
     for x0, x1 in zip(A, A[1:]):
         y = b0
         for h in sorted([h for h in holes if h[0] <= x0 and h[1] >= x1], key=lambda h: h[2]):
@@ -36,7 +36,7 @@ FIXED.update({'fit__copper': [], 'walls__trim': [], 'walls__track': [], 'walls__
 # --- the slab, a ramp at each cow door, the grooved mat down their lane, the drain with its grating
 box('frame__slab', slab, (8, FY, 8), (0, FY / 2, 0))
 for z, s in ((D, 1), (-D, -1)):
-    for x, w in ((3, 1.6), *(((-1.2, 1.2),) if s > 0 else ())): add('frame__slab', slab, [(x - w / 2, FY, z), (x + w / 2, FY, z), (x + w / 2, .004, z + s * .9), (x - w / 2, .004, z + s * .9), (x - w / 2, 0, z), (x + w / 2, 0, z)], [[0, 3, 2, 1] if s > 0 else [0, 1, 2, 3], [0, 4, 3] if s > 0 else [0, 3, 4], [1, 2, 5] if s > 0 else [1, 5, 2]], [[(0, 0), (0, .9), (w, .9), (w, 0)]] + [[(0, 0), (0, .15), (.9, 0)]] * 2)
+    for x, w in ((3, 1.6), *(((-1.2, 1.3),) if s > 0 else ())): add('frame__slab', slab, [(x - w / 2, FY, z), (x + w / 2, FY, z), (x + w / 2, .004, z + s * .9), (x - w / 2, .004, z + s * .9), (x - w / 2, 0, z), (x + w / 2, 0, z)], [[0, 3, 2, 1] if s > 0 else [0, 1, 2, 3], [0, 4, 3] if s > 0 else [0, 3, 4], [1, 2, 5] if s > 0 else [1, 5, 2]], [[(0, 0), (0, .9), (w, .9), (w, 0)]] + [[(0, 0), (0, .15), (.9, 0)]] * 2)
 box('fit__mat', mat_, (1.3, .012, 7.66), (3.08, F(.006), 0))
 for i in range(38): box('fit__mat', mat_, (1.28, .006, .1), (3.08, F(.014), -3.72 + i * .2))
 box('fit__drain', dark, (2.5, .004, .2), (-1.55, F(.002), .1)); 
@@ -116,14 +116,14 @@ for h, a, p in ((FRONT, 'x', D), (BACK, 'x', -D), (WEST, 'z', -W), (EAST, 'z', W
     P, S = axes(a, p, 1 if p > 0 else -1)
     for x0, x1, y0, y1 in rects(-3.9, 3.9, 0, H, h): box('fit__shade', shade, S(x1 - x0, y1 - y0, .05), P((x0 + x1) / 2, F((y0 + y1) / 2), -.07))
 for s in (-1, 1): beam('fit__shade', shade, (0, top(4.3) + .05, s * 4.3), (0, top(0) + .05, 0), 8.4, .04)
-# --- doors: his, steel with a pane, hinged at x = -1.7; the cows', white insulated leaves on a track outside
-box('door__man', pvc, (.96, 2.06, .045), (-1.2, F(1.045), D - .04)); 
-for a, b, w, h in ((-1.2, 2.0, .96, .1), (-1.2, .15, .96, .26), (-1.64, 1.1, .09, 1.95), (-.76, 1.1, .09, 1.95)): box('door__man', trim, (w, h, .05), (a, F(b), D - .04))
+# --- doors: his, steel with a pane, hinged at x = -0.66; the cows', white insulated leaves on a track outside
+box('door__man', pvc, (1.08, 2.06, .045), (-1.2, F(1.045), D - .04)); 
+for a, b, w, h in ((-1.2, 2.0, 1.08, .1), (-1.2, .15, 1.08, .26), (-1.695, 1.1, .09, 1.95), (-.705, 1.1, .09, 1.95)): box('door__man', trim, (w, h, .05), (a, F(b), D - .04))
 box('door__man', glass, (.5, .6, .052), (-1.2, F(1.55), D - .04)); 
 for y in (1.235, 1.865): box('door__man', trim, (.56, .03, .058), (-1.2, F(y), D - .04))
 for x in (-1.465, -.935): box('door__man', trim, (.03, .6, .058), (x, F(1.55), D - .04))
-for s in (-1, 1): pipe('door__man', inoxb, [(-.79, F(1.0), D - .04 + s * .02), (-.79, F(1.0), D - .04 + s * .07), (-.91, F(1.0), D - .04 + s * .07)], .01, 8, .02); box('door__man', inoxb, (.05, .16, .01), (-.79, F(1.0), D - .04 + s * .029))
-for y in (.3, 1.05, 1.8): pipe('walls__trim', dark, [(-1.71, F(y - .05), D + .0), (-1.71, F(y + .05), D + .0)], .01, 8)
+for s in (-1, 1): pipe('door__man', inoxb, [(-1.67, F(1.0), D - .04 + s * .02), (-1.67, F(1.0), D - .04 + s * .07), (-1.55, F(1.0), D - .04 + s * .07)], .01, 8, .02); box('door__man', inoxb, (.05, .16, .01), (-1.67, F(1.0), D - .04 + s * .029))
+for y in (.3, 1.05, 1.8): pipe('walls__trim', dark, [(-.65, F(y - .05), D + .01), (-.65, F(y + .05), D + .0)], .01, 8)
 for nm, s in (('cowin', 1), ('cowout', -1)):
     z = s * (D + .085); box('door__' + nm, pvc, (1.5, 2.24, .05), (3, F(1.15), z)); 
     for y in (.05, .8, 1.55, 2.24): box('door__' + nm, zinc, (1.5, .06, .062), (3, F(y), z))

@@ -4,10 +4,10 @@
 // straight through, in at the front and out at the back, along x = 3; the wall and the rails keep him and them apart.
 const FARM_MILK = {
   hw: 4, hd: 4, floor: 0.25, see: 30, ceil: 3.02, ridge: 4.75,
-  man: { x: -1.2, hinge: -1.68, z: 3.96, swing: -1.7, near: 3 }, step: { x: -1.2, z: 6 }, out: { x: -1.2, z: 4.75 }, sill: { x: -1.2, z: 2.9 },
+  man: { x: -1.2, hinge: -0.66, z: 3.99, swing: 2.55, near: 3.4 }, step: { x: -1.2, z: 5.4 }, out: { x: -1.2, z: 4.75 }, sill: { x: -1.2, z: 2.9 },
   ways: [[-1.2, 2.9], [-1.5, 1.4], [-1.5, -0.4], [-1.0, -1.4], [-0.5, 0.6]],
   cow: { x: 3, stand: 1.35, slide: 1.62, hw: 0.7, gate: 3.52, inZ: 2.67, outZ: -0.37, ms: 210 },   // (ms: seconds in the box: washed, cupped, milked, sprayed)
-  arm: { x: 0.68, y: 0.1 }, lamp: { x: -1.5, y: 2.6, z: 0, lit: 42, day: 26, distance: 13, decay: 1.5 },
+  arm: { x: 0.68, y: 0.1 }, lamp: { x: -1.5, y: 2.1, z: 0, lit: 19, day: 14, distance: 13, decay: 1.4 },
   windows: [['f', -2.85, 1, 1.2, 2.15], ['b', -2.1, 1.2, 1.75, 2.35], ['w', 0.1, 0.9, 1.3, 2.2], ['w', 2, 1.2, 1.3, 2.2], ['e', -1.8, 1.2, 1.6, 2.3], ['e', 1.8, 1.2, 1.6, 2.3]],
   vat: { at: [-2.635, -1.0], l: [-3.05, 0.945, -0.85], r: [-3.05, 0.945, -1.15] },
   fill: { stand: -2.86, z: 0.95, deck: 0.72, near: -3.305, far: -3.395, pitch: 0.1, row: 0.045, grip: 0.215, front: 0.1, lever: [-3.22, 1.11, 1.31], pull: 0.13, from: [0.32, 0.32], to: [1.78, 2.24], up: 0.256 },
@@ -26,12 +26,14 @@ function farmMilkOpen() { return Boolean(farmMilkMade()) && farmObstacleList.som
 function farmMilkIn(p, m = 0) { const q = farmInLocal('milkhouse', p, farmMilk.p); return Math.abs(q.x) < FARM_MILK.hw + m && Math.abs(q.z) < FARM_MILK.hd + m; }
 function farmMilkFloorAt(x, z) {
       const g = farmMilkMade(); if (!g) return null; const S = FARM_MILK, p = farmInLocal('milkhouse', { x, z }, farmMilk.p), a = Math.abs(p.z); if (Math.abs(p.x) >= S.hw || a > S.hd + 0.9) return null; if (a <= S.hd) return g.position.y + S.floor;
-      const on = Math.abs(p.x - S.cow.x) < 0.8 || (p.z > 0 && Math.abs(p.x - S.man.x) < 0.6); return on ? g.position.y + S.floor * (1 - (a - S.hd) / 0.9) : null;
+      const on = Math.abs(p.x - S.cow.x) < 0.8 || (p.z > 0 && Math.abs(p.x - S.man.x) < 0.65); return on ? g.position.y + S.floor * (1 - (a - S.hd) / 0.9) : null;
     }
 // In and out by his door, round what stands in there. null: neither end is in it
 function farmMilkWay(from, to) {
       if (state.riding || !farmMilkOpen()) return null; const S = FARM_MILK, a = farmMilkIn(from), b = farmMilkIn(to); if (!a && !b) return null;
       currentPathPartial = false; const step = farmMilkAt(S.step.x, S.step.z), sill = farmMilkAt(S.sill.x, S.sill.z), out = farmMilkAt(S.out.x, S.out.z), W = S.ways.map(q => farmMilkAt(...q));
+      // (asked again while he is in the doorway: straight on through it first, not slantwise past the jamb or back to the step)
+      { const q = farmInLocal('milkhouse', from, farmMilk.p); if (b && Math.abs(q.x - S.man.x) < 0.5 && q.z > 3.2 && q.z < 5.2) return farmShedRound(sill, to, true, W); if (!b && Math.abs(q.x - S.man.x) < 0.5 && q.z > 3.2 && q.z < 5.2) return [out, step, ...farmPathInside(step, to)]; }
       if (!a) return [...farmPathInside(from, step), out, ...farmShedRound(sill, to, true, W)]; if (!b) return [...farmShedRound(from, sill, true, W), out, step, ...farmPathInside(step, to)];
       return farmShedRound(from, to, false, W);
     }
@@ -46,7 +48,7 @@ function farmMilkSight() {
       const g = farmMilkMade(); if (!g || !g.userData.panes) return null; const S = FARM_MILK, U = FARM_U, f = farmInFlip('milkhouse'), c = farmMilkAt(0, 0), y0 = g.position.y - 0.3 * U, y = v => g.position.y + S.floor + v * U, y1 = y(S.ridge), hw = S.hw * U, hd = S.hd * U, box = { x0: c.x - hw, x1: c.x + hw, z0: c.z - hd, z1: c.z + hd, y0, y1 };
       const wall = (axis, at, a, b) => ({ axis, at, a, b, y0, y1, holes: [] }), w = { b: wall('x', c.z - f * hd, box.x0, box.x1), f: wall('x', c.z + f * hd, box.x0, box.x1), w: wall('z', c.x - f * hw, box.z0, box.z1), e: wall('z', c.x + f * hw, box.z0, box.z1) };
       const hole = (side, at, wide, lo, hi, shut) => { const m = (side === 'b' || side === 'f' ? c.x : c.z) + f * at * U, h = [m - wide * U / 2, m + wide * U / 2, y(lo), y(hi)]; if (shut) h.shut = shut; w[side].holes.push(h); };
-      for (const q of S.windows) hole(...q); hole('f', S.man.x, 1, -0.12, 2.12, () => farmMilk.man === 0); hole('f', S.man.x, 0.5, 1.25, 1.85); hole('f', S.cow.x, 1.4, -0.12, 2.22, () => farmMilk.door[0] === 0); hole('b', S.cow.x, 1.4, -0.12, 2.22, () => farmMilk.door[1] === 0);
+      for (const q of S.windows) hole(...q); hole('f', S.man.x, 1.12, -0.12, 2.12, () => farmMilk.man === 0); hole('f', S.man.x, 0.5, 1.25, 1.85); hole('f', S.cow.x, 1.4, -0.12, 2.22, () => farmMilk.door[0] === 0); hole('b', S.cow.x, 1.4, -0.12, 2.22, () => farmMilk.door[1] === 0);
       const q = { x: 0, z: 0 };
       return { box, walls: Object.values(w), ok: () => { if (farmBuildingMeshes.milkhouse !== g || !g.visible) return false; farmInLocal('milkhouse', camera.position, q); const h = (camera.position.y - g.position.y - S.floor) / U; return Math.abs(q.x) < S.hw - 0.15 && Math.abs(q.z) < S.hd - 0.15 && h > 0 && h < S.ceil; } };
     }
@@ -102,10 +104,10 @@ function farmMilkFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmMilkMade(), C = farmMilk, S = FARM_MILK; if (!g || !g.userData.moved) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('milkhouse', camera.position, C.l), H = farmInLocal('milkhouse', state.botPos, C.h), hx = H.x, hz = H.z, D = g.userData.doors; C.t = now;
       if (C.of !== g) { C.of = g; farmBuildingObstacles(); } const e = farmLifeSmooth, out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), inside = out === 0 && camera.position.y < g.position.y + (S.ceil + 0.2) * FARM_U, he = Math.abs(hx) < S.hw && Math.abs(hz) < S.hd;
-      const lx = L.x, lz = L.z, M = S.man, near = Math.abs(hx - M.x) < 1.5 && Math.abs(hz - S.hd) < M.near && !state.riding; C.man = Math.max(0, Math.min(1, C.man + (near ? dt : -dt) * 2.2)); farmMilkCow(dt * farmFastK()); const K = S.cow;
+      const lx = L.x, lz = L.z, M = S.man, near = Math.abs(hx - M.x) < 3.6 && hz > 1.6 && hz - S.hd < M.near && !state.riding; C.man = Math.max(0, Math.min(1, C.man + (near ? dt : -dt) * 2.2)); farmMilkCow(dt * farmFastK()); const K = S.cow;
       farmMilkSet(D.man, e(C.man) * M.swing, M.hinge, M.z); farmMilkSet(D.cowin, 0, 0, 0, -e(C.door[0]) * K.slide); farmMilkSet(D.cowout, 0, 0, 0, -e(C.door[1]) * K.slide); farmMilkSet(D.gatein, e(C.gate[0]) * 1.5, K.gate, K.inZ); farmMilkSet(D.gateout, -e(C.gate[1]) * 1.52, K.gate, K.outZ); farmMilkSet(D.arm, 0, 0, 0, e(Math.min(1, C.arm * 1.5)) * S.arm.x, e(Math.max(0, C.arm * 3 - 2)) * S.arm.y); farmMilkSet(D.lever, 0, 0, 0, 0, -C.lever * S.fill.pull);
       const show = C.drawn = inside || (out < S.see && ((lz > S.hd && (C.man > 0 || C.door[0] > 0)) || (lz < -S.hd && C.door[1] > 0))); for (const q of g.userData.inner) farmInShow(q, show); for (const q of g.userData.small || []) farmInShow(q, out < S.see); farmMilkCrates(show, he); if (show && !C.squeegee && farmGlbScene('milkhouse')) { C.squeegee = farmMilkPiece('squeegee'); farmMilkRail(C.squeegee); } if (C.squeegee && !C.out) farmInShow(C.squeegee, show);
-      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = he || inside || (show && dark > 0.25); C.k = Math.max(0, Math.min(1, C.k + (on ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 2.2 * C.k; farmInGlass(g, show, dt, C.k * dark); { const P = g.userData.panes, q = g.userData.doorPane; if (P && q) { q.opacity = 1 - 0.72 * P.k; q.emissiveIntensity = P.m.emissiveIntensity; } }
+      const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = he || inside || (show && dark > 0.25); C.k = Math.max(0, Math.min(1, C.k + (on ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 1.1 * C.k; farmInGlass(g, show, dt, C.k * dark); { const P = g.userData.panes, q = g.userData.doorPane; if (P && q) { q.opacity = 1 - 0.72 * P.k; q.emissiveIntensity = P.m.emissiveIntensity; } }
       if (on && show) { if (!farmHouse.lamp) { const P = FARM_HOUSE.lamp; farmHouse.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); scene.add(farmHouse.lamp); } const l = farmHouse.lamp, P = S.lamp, c = (he ? hx : lx) > 0.65 ? 2.0 : P.x; farmMilkV(c, P.y, Math.max(-2.4, Math.min(2.4, he ? hz : lz)), l.position); l.color.setHex(0xfff4e4); l.intensity = C.k * (P.lit * dark + P.day * (1 - dark)); l.distance = P.distance * FARM_U; l.decay = P.decay; l.visible = true; C.lampOn = true; }   // (one real light for all the farm's rooms, he is never in two)
       else if (C.lampOn && farmHouse.lamp) { const P = FARM_HOUSE.lamp; C.lampOn = false; farmHouse.lamp.distance = P.distance * FARM_U; farmHouse.lamp.decay = P.decay; farmHouse.lamp.intensity = 0; farmHouse.lamp.visible = false; }
     }

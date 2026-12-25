@@ -227,8 +227,9 @@ def potato(look, x):
         if look == 'flower':
             for k in range(4):
                 c = p + polar(k * 1.7) * 0.11 + UP * (H + 0.035)
-                for m in range(5):
-                    tri('flower', c, c + polar(m * 1.257, 0.25) * 0.022, c + polar(m * 1.257 + 1.257, 0.25) * 0.022)
+                rim = [c + polar(m * 1.257, 0.25) * 0.022 for m in range(5)]
+                for m in (1, 2, 3):
+                    tri('flower', rim[0], rim[m], rim[m + 1])
 
 
 def carrot(look, x):

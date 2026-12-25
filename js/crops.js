@@ -329,8 +329,8 @@ function cropFill(f, K, im, reach, want, swath) {
           const x = f.x0 + (i + 0.5) * S.dx, d = (x - cx) * (x - cx) + (z - cz) * (z - cz);
           if (d > reach * reach || (d > 10 && (x - cx) * cropSee.x + (z - cz) * cropSee.z < cropSee.cos * Math.sqrt(d)) || !want(s, x, z)) continue;
           L.push({ d, k, i, e: 0 });
-          // (the field's edge is seen from the side, down to the ground: four times as many there)
-          if (im === K.plants && !K.edge && (k === 0 || i === 0 || k === S.nz - 1 || i === S.nx - 1)) for (let e = 1; e < 4; e++) L.push({ d, k, i, e });
+          // (the field's edge is seen from the side, down to the ground: more of them there: four times as many of a young grain crop; the plots stand in rows to their very border)
+          if (im === K.plants && !K.edge && (k === 0 || i === 0 || k === S.nz - 1 || i === S.nx - 1)) for (let e = 1; e < K.again; e++) L.push({ d, k, i, e });
         }
       }
       // the nearest first: what stands behind them is then not painted for nothing
@@ -444,7 +444,8 @@ function farmFillCrop(f, force = false) {
       if (!cropParts && !K.asked) { K.asked = true; natureWhenLoaded('crops', parts => { cropParts = parts; }); }
       const st = CROP_STANDS[f.crop] ? farmCropStage(f) : null, look = st && st.look !== 'bare' ? st.look : null, cutting = Boolean(f.op && CROP_CUTS[f.op.key]);
       const corn = (f.crop || f.lastCrop) === 'corn', stub = f.soil === 'stubble' || (cutting && f.op.key === 'harvest') ? (corn ? 'corn' : 'any') : cutting && f.op.key === 'mow' ? 'hay' : '';
-      const level = typeof graphicsLevel === 'string' && CROP_REACH[graphicsLevel] ? graphicsLevel : 'balanced', reach = CROP_REACH[level][0], near = CROP_REACH[level][1];
+      const level = typeof graphicsLevel === 'string' && CROP_REACH[graphicsLevel] ? graphicsLevel : 'balanced', plot = CROP_STANDS[f.crop] && CROP_STANDS[f.crop].rows, near = CROP_REACH[level][1] * (plot ? 0.85 : 1), reach = CROP_REACH[level][0] * (plot ? 0.88 : 1);   // (the plots' low plants are lost in their cover sooner)
+      K.again = plot ? 1 : 4;
       const kind = (look ? f.crop + ':' + look : '') + '|' + stub + '|' + (cutting ? f.op.key : '') + '|' + (cropParts ? 1 : 0);
       if (K.kind !== kind) { cropRemake(f, M, K, kind, look, stub); force = true; }
       if (force || K.level !== level) { K.level = level; cropLook(f, M, K, look, stub, reach, near); force = true; }

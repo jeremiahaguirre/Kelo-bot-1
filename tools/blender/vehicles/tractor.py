@@ -139,7 +139,7 @@ box(SX-.15, SX+.0, AT-.004, AT+.03, .27, .40, 'seat_passenger', .012)
 for i in range(3): box(SX+.20, SX+.225, AT-.002, AT+.012, .27+i*.028, .29+i*.028, ('knob_red', 'bit_steel', 'bit_green')[i], 0)
 box(SX+.33, SX+.36, AT-.05, AT+.02, .38, .41, D, 0); rail([(SX+.345, AT, .395), (SX+.37, AT+.10, .43), (SX+.38, AT+.16, .46)], .012, B, .04)
 with at(SX+.39, AT+.22, .47, ry=38): box(-.014, .014, -.085, .085, -.115, .115, B, .006); box(-.0165, -.0145, -.07, .07, -.10, .10, 'screen', 0)
-SWX, SWY, R = HX + .45, HY + .40, .19
+SWX, SWY, R = HX + .49, HY + .40, .19      # (.49 before his hip joint, the column drawn out: 4 cm nearer his belly was in the rim, 5 cm deep, all the way of a drive)
 sw = empty('steeringWheel', (SWX, SWY, 0), rx=-math.pi/2, ry=-.6)      # (the drawn model's pivot: it turns about its own z, the column's axis)
 with on(sw), at(ry=90): steering(R, .016, column=.20)
 with on(sw): cyl((0, 0, -.18), (0, 0, -.36), .026, B, seg=10)

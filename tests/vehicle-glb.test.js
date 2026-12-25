@@ -134,7 +134,7 @@ const MODELS = {
     pivots: {
       wheel_RL: [-1.3, 0.93, -0.95], wheel_RR: [-1.3, 0.93, 0.95],
       wheel_FL: [1.465, 0.66, -0.82], wheel_FR: [1.465, 0.66, 0.82],
-      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.45, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
+      seat: [-0.8, 1.55 + 0.38 - 0.3 / U, 0], hitch: [-2.3, 0.6, 0], steeringWheel: [-0.41, 1.55 + 0.88, 0], door: [-0.42, 0, -0.722]
     },
     // the GLB wheel's rest rotation is the drawn one's (three.js Euler XYZ (-pi/2, -0.6, 0)), so it turns about its column
     rotations: { steeringWheel: [-0.5 * Math.cos(0.3) * Math.SQRT2, -0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.sin(0.3) * Math.SQRT2, 0.5 * Math.cos(0.3) * Math.SQRT2] },
@@ -832,7 +832,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const reach = (g, side) => Math.hypot(g[0] - sh[0], g[1] - sh[1], g[2] - sh[2] - side * 0.19);
     const B = at('mark_blast_grip'), V = at('mark_vent_grip');
     assert.ok(reach(B, Math.sign(B[2])) < 0.75, `blast valve grip ${reach(B, Math.sign(B[2])).toFixed(2)} m from the shoulder`);
-    assert.ok(B[1] - S[1] > 1.8, 'the blast valve is overhead');
+    assert.ok(B[1] - S[1] > 0.95 && B[1] - S[1] < 1.3, `the blast valve's long pull ends where his hand is (his shoulders are 1.0 m over the floor): ${B[1] - S[1]}`);
     assert.ok(reach(V, Math.sign(V[2])) < 0.75 && V[1] - S[1] > 1.0 && V[1] - S[1] < 1.6, 'vent line grip at chest height, in reach');
     [B, V].forEach(g => assert.ok(Math.abs(g[0]) < 0.685 && Math.abs(g[2]) < 0.485, 'inside the basket'));
     // climbing in: from the toe hole, the rope handle on the rim within the arm's reach (shoulder 1.45 m over the step,

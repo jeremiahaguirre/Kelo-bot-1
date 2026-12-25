@@ -1,0 +1,1 @@
+(async () => { const v = await REG('A 180 hp row-crop tractor with 3-point hitch and PTO'); if (!(await driveVehicle(v, { x: 118, z: -62 }, 'Out with it'))) return 'no drive out'; await free(); return [v.name, await returnVehicleHome(v), v.x.toFixed(1), v.z.toFixed(1), JSON.stringify(window.__fr)]; })()

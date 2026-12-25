@@ -67,3 +67,13 @@ describe('cab doors by his hand', () => {
     assert.equal(at('excavator', 1.03), true); assert.equal(at('excavator', 2.69), false); assert.equal(at('pickup', 2.69), true);
   });
 });
+describe('little room beside the pickup', () => {
+  it('the narrow way is nearer to it at every point and still clear of the door; in the open the full one, once a place', () => {
+    const { ctx, X, m } = world(), K = X.KELO_DOORS.pickup, T = K.tight, far = q => Math.max(...q.way.map(w => -w[2]), -q.via[1]);
+    assert.ok(far(T) < 1.9 && far(K) > 2.1, far(T) + ' / ' + far(K));
+    for (let a = 0; a <= T.open; a += 0.05) { const [x, z] = X.keloDoorWayAt(T, a), ex = T.hinge[0] - T.len * Math.cos(a), ez = T.hinge[1] - T.len * Math.sin(a), t = Math.max(0, Math.min(1, ((x - T.hinge[0]) * (ex - T.hinge[0]) + (z - T.hinge[1]) * (ez - T.hinge[1])) / T.len ** 2)), d = Math.hypot(x - T.hinge[0] - t * (ex - T.hinge[0]), z - T.hinge[1] - t * (ez - T.hinge[1])); assert.ok(d > 0.22, a.toFixed(2) + ' rad: ' + d.toFixed(2) + ' m'); }
+    const run = s => vm.runInContext(s, ctx); ctx.vehicleMeshes = { p: m }; ctx.obstacleProbe = (o, x, z) => { ctx.asked++; return { d: Math.hypot(o.x - x, o.z - z) - o.r }; }; ctx.asked = 0; ctx.__m = m;
+    ctx.worldObstacles = [{ x: 50, z: 50, r: 1 }]; assert.strictEqual(run('keloDoorOf(__m)'), K); const n = ctx.asked; run('keloDoorOf(__m)'); assert.strictEqual(ctx.asked, n, 'asked once a place');
+    m.position.x = 5; m.updateMatrixWorld(true); ctx.worldObstacles = [{ x: 5 + 0.45 * U, z: -2.6 * U, r: 0.3 }]; assert.strictEqual(run('keloDoorOf(__m)'), T, 'a pump behind him');
+  });
+});

@@ -113,7 +113,7 @@ function cabLevers(T, v, m, rs, dt, riding) {
         cabTip(T, 'cyclic', dt, -0.05 * d * Math.abs(rs.speed) * on, 0, (-0.012 * rs.speed - 0.04 * rs.acc) * on);
         cabTip(T, 'collective', dt, 0, 0, 0.16 * P('alt', u.alt || 0, 3));
       }
-      if (c.blast_valve) cabTip(T, 'blast_valve', dt, 0, 0, 0.2 * (u.burn || 0) * on);
+      if (c.blast_valve) cabTip(T, 'blast_valve', dt, 0, 0, 0.1 * (u.burn || 0) * on);   // (its long pull: 13 cm at the grip)
     }
 function cabControlsFrame(v, m, rs, dt, riding) {
       const T = cabSteerOf(m, rs), W = rs.wheelAt || (rs.wheelAt = { at: 0, vel: 0 }), was = W.at, at = cabWheelSlew(W, (rs.steer || 0) * CAB_WHEEL.ratio, dt), d = at - was;

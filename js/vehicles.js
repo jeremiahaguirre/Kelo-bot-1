@@ -683,6 +683,8 @@ function updateVehicles(t) {
       // Sit him in the seat (or stand him on the deck for stand-up e-scooters)
       const seat = stand ? (m.userData.deck || m.userData.seat) : m.userData.seat;
       const drop = stand ? 0 : keloSitPose(typeof KELO_SIT_OFFSET === 'number' ? KELO_SIT_OFFSET : 0.3, 1.3);
+      // (the house he sits on turns its step of this frame first: placed on where it was going, he sat up to 0.16 rad ahead of it, 23 cm off its joysticks)
+      const swing = m.userData.house && rsSync && rsSync.hyd ? rsSync.hyd.find(h => h.part === m.userData.house) : null; if (swing && !swing.done) { vehicleHydStep(swing, Math.min(0.1, keloAnim.dt || 1 / 60)); swing.done = true; }
       const houseYaw = m.userData.house ? m.userData.house.rotation.y : 0;
       const flies = m.userData.flight, pitch = flies ? flies.shownPitch || 0 : rsSync && rsSync.pitchSet ? rsSync.pitch : 0;
       if (seat) {
@@ -729,6 +731,17 @@ function updateVehicles(t) {
 //    pace toward wherever the code puts them, instead of jumping;
 //  - rotors and propellers spool up when he flies and wind down after he lands.
 const vehicleRideStates = new WeakMap();
+// One hydraulic part a step toward where the code last put it, at the cylinder's pace
+function vehicleHydStep(h, dt) {
+      const now = h.part[h.prop][h.axis];
+      if (now !== h.shown) h.goal = now;
+      if (h.goal === undefined) return;
+      const diff = h.goal - h.shown;
+      const step = Math.sign(diff) * Math.min(Math.abs(diff), h.rate * dt * Math.min(1, 0.25 + Math.abs(diff) * 4));
+      h.shown += step;
+      if (Math.abs(h.goal - h.shown) < 1e-4) { h.shown = h.goal; h.goal = undefined; }
+      h.part[h.prop][h.axis] = h.shown;
+    }
 const HYDRAULIC_PARTS = [['bed', 'rotation', 'z', 0.9], ['boom', 'rotation', 'z', 0.8], ['stick', 'rotation', 'z', 1.0], ['bucket', 'rotation', 'z', 1.6], ['house', 'rotation', 'y', 1.2], ['mast', 'rotation', 'z', 0.5], ['carriage', 'position', 'y', 0.9]];
 let vehicleRideLastNow = 0;
 // Where a boat's spray and its wake begin, ahead of its middle and behind it: at its own stem and clear of its transom, as it is drawn (at 1.3 u
@@ -1216,16 +1229,7 @@ function vehicleRideFrame(now) {
           }
         }
         // Hydraulics: follow wherever the code last put each part, at the cylinder's pace
-        rs.hyd.forEach(h => {
-          const now = h.part[h.prop][h.axis];
-          if (now !== h.shown) h.goal = now;
-          if (h.goal === undefined) return;
-          const diff = h.goal - h.shown;
-          const step = Math.sign(diff) * Math.min(Math.abs(diff), h.rate * dt * Math.min(1, 0.25 + Math.abs(diff) * 4));
-          h.shown += step;
-          if (Math.abs(h.goal - h.shown) < 1e-4) { h.shown = h.goal; h.goal = undefined; }
-          h.part[h.prop][h.axis] = h.shown;
-        });
+        rs.hyd.forEach(h => { if (h.done) h.done = false; else vehicleHydStep(h, dt); });
         // Rotors and propellers: spool up in the air, wind down on the ground
         const u = m.userData;
         if (u.rotor || u.tailRotor || u.prop) {

@@ -659,7 +659,7 @@ describe('Kelo in every real cab (js/kelo-cab.js on the GLB anchors)', () => {
       const f = REC[REC.length - 1], sides = { hands: M(f.j.lHand).sub(M(f.j.rHand)).dot(C.right), feet: M(f.j.lFoot).sub(M(f.j.rFoot)).dot(C.right) };
       // the blast valve pulled down and the vent line drawn: each hand goes with its grip
       const ctl = wrap.userData.controls, q = [ctl.blast_valve, ctl.vent_line].map(h => h.quaternion.clone());
-      ctl.blast_valve.rotateZ(0.35); ctl.vent_line.rotateX(0.2);
+      ctl.blast_valve.rotateZ(0.1);   /* (as far as js/cabcontrols.js turns it) */ ctl.vent_line.rotateX(0.2);
       let pulled = 0;
       for (let i = 0; i < 60; i++) { frame('fly'); const g = REC[REC.length - 1];
         if (i > 20) for (const [k, o] of [['lHand', C.hand.l], ['rHand', C.hand.r]]) pulled = Math.max(pulled, new THREE.Vector3().fromArray(g.j[k]).distanceTo(W(o)) / PU * 100); }

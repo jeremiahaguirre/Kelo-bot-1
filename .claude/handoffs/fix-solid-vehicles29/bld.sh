@@ -1,0 +1,1 @@
+cd /home/user/Kelo-bot-1; for f in kelo-cab cabdoors cabs boarding; do node --check js/$f.js || exit 1; done; npm run build:site > /tmp/claude-0/s/754610191338/scratchpad/o/bld.txt 2>&1 || { tail -5 /tmp/claude-0/s/754610191338/scratchpad/o/bld.txt; exit 1; }; rm -rf /tmp/claude-0/s/754610191338/scratchpad/w; cp -r _site /tmp/claude-0/s/754610191338/scratchpad/w

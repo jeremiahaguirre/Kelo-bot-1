@@ -141,7 +141,9 @@ with on(empty('door', (2.22, 0, -.862))):      # (js/boarding.js swings it open 
     for x0, x1, y0, y1 in ((0, .04, lo, hi), (W-.045, W, lo, hi), (.03, W-.04, hi-.045, hi), (.03, W-.04, lo, lo+.05)): box(x0, x1, y0, y1, -.014, .014, B, 0)
     box(.03, W-.03, lo+.04, hi-.03, -.003, .003, 'glass', 0)
     for y in (2.55, 3.60): box(-.012, .010, y-.05, y+.05, -.034, -.012, S, 0)
-    with wall(W-.13, FLOOR+.90, -.015, '-z'): box(-.10, .10, -.035, .035, -.004, .006, B, 0); rail([(-.07, 0, .004), (-.07, 0, .040), (.07, 0, .040), (.07, 0, .004)], .010, S, .012)
+    # (handle and rail as on the big tractor's door, tractor4wd.py)
+    rail([(W-.152, 2.40, -.002), (W-.152, 2.40, -.093), (W-.152, 3.22, -.093), (W-.152, 3.22, -.002)], .011, S, .012, seg=4, arc=1)
+    rail([(.10, 3.20, .002), (.10, 3.20, .072), (W-.08, 3.20, .072), (W-.08, 3.20, .002)], .010, B, 0, seg=4)
 box(1.50, 1.53, FLOOR, 2.95, -.81, .81, 'console_grey', 0); box(1.512, 1.518, 2.94, 3.86, -.81, .81, 'glass', 0); box(1.50, 1.53, 2.93, 2.98, -.81, .81, B, 0)
 RO = [(1.42, -.80), (1.50, -.94), (2.95, -.96), (3.20, -.82), (3.29, -.40), (3.30, 0), (3.29, .40), (3.20, .82), (2.95, .96), (1.50, .94), (1.42, .80)]; mid = lambda k: [(2.36+(x-2.36)*k, z*k) for x, z in RO]
 loft([[(x, y, z) for x, z in mid(k)] for y, k in ((3.845, .97), (3.86, 1.0), (3.95, 1.0), (3.985, .95), (4.0, .75))], P); box(1.58, 3.0, 3.825, 3.848, -.80, .80, 'console_grey', 0)
@@ -193,9 +195,9 @@ empty('mark_hydro_grip', (.01, .1, 0), parent=hv)
 with on(empty('ctl_throttle', (2.32, CUSH+.16, .44))): box(-.022, .022, -.045, .018, -.013, .013, 'bit_steel', .003)
 with at(2.90, 3.18, .60, ry=33): box(-.016, .016, -.11, .11, -.145, .145, B, .008); box(-.0185, -.0165, -.095, .095, -.13, .13, 'screen', 0)
 rail([(2.91, 3.16, .62), (2.98, 3.12, .72), (3.04, 3.12, .83)], .016, B, .04); box(2.98, 3.05, 2.86, 3.04, .74, .84, 'console_grey', .008); box(2.975, 2.982, 2.90, 3.01, .76, .82, 'screen', 0)
-box(2.28, 2.64, CUSH-.10, CUSH-.01, -.80, -.50, 'seat_passenger', .025); box(2.30, 2.62, CUSH-.06, CUSH+.40, -.835, -.785, 'seat_passenger', .02); box(2.36, 2.56, FLOOR, CUSH-.09, -.78, -.60, D, 0)
+box(1.60, 1.96, CUSH-.10, CUSH-.01, -.80, -.50, 'seat_passenger', .025); box(1.62, 1.94, CUSH-.06, CUSH+.40, -.835, -.785, 'seat_passenger', .02); box(1.68, 1.88, FLOOR, CUSH-.09, -.78, -.60, D, 0)      # (the second seat: behind the door, beside him. In the doorway he went 10 cm through it, in and out)
 box(1.55, 1.75, 3.60, 3.83, -.45, .45, 'console_grey', .012)
-empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.62, FLOOR, 0)); empty('mark_grab_L', (SX+.30, 2.5, RZ(2.5))); empty('mark_door_L', (2.9, FLOOR+.9, -.9))
+empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.62, FLOOR, 0)); empty('mark_grab_L', (SX+.30, 2.5, RZ(2.5))); empty('mark_door_L', (2.87, 2.45, -.955))
 empty('seat', (2.1, CUSH-.3/1.6, 0))
 
 # --- The unloading auger (js/farm.js swings it out about y): turret, elbow, tube with its joints, the rubber spout, a lamp; its cradle on the tank

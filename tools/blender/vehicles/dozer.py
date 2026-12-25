@@ -116,6 +116,8 @@ with on(dr):
     for x0, x1, y0, y1 in ((0, .05, Y0+.02, Y1-.02), (dl-.05, dl, Y0+.02, Y1-.02), (.04, dl-.04, Y1-.07, Y1-.02), (.04, dl-.04, Y0+.02, Y0+.08), (.04, dl-.04, 1.98, 2.025)): box(x0, x1, y0, y1, -.016, .016, B, .005)
     for y0, y1 in ((Y0+.07, 1.99), (2.015, Y1-.06)): box(.04, dl-.04, y0, y1, -.003, .003, 'glass', 0)
     rail([(.12, HA, -.012), (.12, HA, -.055), (dl-.10, HA, -.055), (dl-.10, HA, -.012)], .011, S, .02); box(.04, dl-.04, HA-.018, HA+.018, -.012, .012, B, 0)
+    # (upright at the free edge, 9 cm out: he has it standing on the track; the rail inside at his shoulder's height, he draws it shut by it: js/cabdoors.js)
+    rail([(1.076, 2.34, -.002), (1.076, 2.34, -.093), (1.076, 2.76, -.093), (1.076, 2.76, -.002)], .011, S, .012, seg=4, arc=1); rail([(.42, 2.60, .002), (.42, 2.60, .072), (1.02, 2.60, .072), (1.02, 2.60, .002)], .010, B, 0, seg=4)
     box(dl-.13, dl-.03, 2.06, 2.12, -.028, -.014, B, 0); box(dl-.12, dl-.06, 2.08, 2.10, -.044, -.026, S, 0); box(dl-.13, dl-.03, 2.06, 2.10, .012, .04, B, 0)
     for y in (1.78, 2.75): cyl((.0, y-.06, .012), (.0, y+.06, .012), .016, S, seg=8)
 empty('mark_door_L', (.2, HA, -.06), parent=dr)
@@ -166,6 +168,6 @@ with on(bl):
         with wall(1.35, -.01, 1.455): text('KELO 1', .13)
 
 empty('seat', (SX, CUSH-.3/1.6, 0)); empty('mark_hpoint', (HX, HY, 0)); empty('mark_eye', (HX+.07, HY+.72, 0)); empty('mark_floor_heel', (HX+.5, Y0, 0))
-empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.50*K, 1.51*K+.01, -TZ)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
+empty('mark_step_1', (1.0, .985, -TZ)); empty('mark_step_2', (-.12, 1.51*K+.01, -1.20)); empty('mark_step_3', (-.50, 1.51*K+.01, -1.02)); empty('mark_grab_L', (X1-.02, 2.75, -(Z1+.06)))
 apart('seat and console', 'seat', 'console')
 finish('dozer')

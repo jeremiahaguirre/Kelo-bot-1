@@ -152,6 +152,8 @@ function keloFloorAt(x, z) {
       if (scale !== null && scale > y) y = scale;
       const porch = typeof farmPorchFloorAt === 'function' ? farmPorchFloorAt(x, z) : null;   // (the farmhouse's porch and its step, js/farmmodels.js)
       if (porch !== null && porch > y) y = porch;
+      const barn = typeof farmBarnFloorAt === 'function' ? farmBarnFloorAt(x, z) : null;   // (the big barn's slab and stall beds, js/farminside.js)
+      if (barn !== null && barn > y) y = barn;
       const line = typeof railFloorAt === 'function' ? railFloorAt(x, z) : null;   // (the railway's bank, js/railway.js)
       if (line !== null && line > y) y = line;
       // (the drawn ground stays under a road, js/roads.js; a hair of the bare ground between the road's own corners is not
@@ -2420,10 +2422,31 @@ function addObstacle(...list) {
     }
 
 // Changes whenever an obstacle is added, removed or moved, whoever did it
-function obstacleSignatureSum() {
-      let sum = 0;
-      for (const o of worldObstacles) sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37;
+// (asked several times in a frame, over more than a thousand things: added up once a frame, a quarter of them anew each time, so what somebody moves by hand
+// is noticed within four frames. Another list, a longer one or a new version: all of them at once)
+const obstacleSum = { frame: 0, at: -1, of: null, n: 0, ver: 0, sum: 0, part: [0, 0, 0, 0] };
+function obstaclePartSum(k) {
+      const L = worldObstacles, end = Math.floor(L.length * (k + 1) / 4); let sum = 0;
+      for (let i = Math.floor(L.length * k / 4); i < end; i++) { const o = L[i]; sum += o.x * 3.1 + o.z * 7.3 + (o.r || 0) * 1.7 + (o.hw || 0) * 0.37; }
       return sum;
+    }
+function obstacleSignatureSum() {
+      const S = obstacleSum, P = S.part, same = S.frame && S.of === worldObstacles && S.n === worldObstacles.length && S.ver === obstacleVersion;
+      if (same && S.at === S.frame) return S.sum;
+      if (same) P[S.frame % 4] = obstaclePartSum(S.frame % 4); else for (let k = 0; k < 4; k++) P[k] = obstaclePartSum(k);
+      S.at = S.frame; S.of = worldObstacles; S.n = worldObstacles.length; S.ver = obstacleVersion; S.sum = P[0] + P[1] + P[2] + P[3];
+      return S.sum;
+    }
+// The things that reach within OBSTACLE_NEAR of a spot, in the list's own order: his own few steps look at these and not at the whole valley's
+// (K: whose spot, each keeps its own list till it is a few units off, or till something was added, gone or moved)
+const OBSTACLE_NEAR = 12, OBSTACLE_SLACK = 4, obstacleNearHim = { of: null }, obstacleNearGoal = { of: null };
+function obstaclesNear(x, z, K = obstacleNearHim) {
+      const sum = obstacleSignatureSum(), dx = x - K.x, dz = z - K.z;
+      if (K.of === worldObstacles && K.n === worldObstacles.length && K.ver === obstacleVersion && K.sum === sum && dx * dx + dz * dz < OBSTACLE_SLACK * OBSTACLE_SLACK) return K.list;
+      const far = OBSTACLE_NEAR + OBSTACLE_SLACK;
+      K.of = worldObstacles; K.n = worldObstacles.length; K.ver = obstacleVersion; K.sum = sum; K.x = x; K.z = z;
+      K.list = worldObstacles.filter(o => { const r = far + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0), a = o.x - x, b = o.z - z; return !(a * a + b * b > r * r); });
+      return K.list;
     }
 function obstacleSignature() {
       return `${obstacleVersion}|${worldObstacles.length}|${obstacleSignatureSum().toFixed(3)}`;
@@ -2438,6 +2461,8 @@ function obstacleProbe(o, x, z) {
       if ((o.overhead || o.under) && typeof railBridgeColliderOnTop === 'function' && railBridgeColliderOnTop(x, z) === Boolean(o.under)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       // (up on an open span's road, what stands on the ground under it is not in the way)
       if (!o.railBridge && typeof railBridgeAboveGround === 'function' && railBridgeAboveGround(x, z)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
+      // (a building he goes into on foot, whole: in the way of machines only, its walls and posts are his, js/farm.js farmBuildingObstacles)
+      if (o.machines && !(typeof state !== 'undefined' && state.riding)) { P.d = Infinity; P.nx = 1; P.nz = 0; return P; }
       if (o.hw === undefined) {
         const dx = x - o.x, dz = z - o.z, d = Math.sqrt(dx * dx + dz * dz);
         P.d = d - o.r;
@@ -2572,7 +2597,7 @@ function arrivalRadius(target) {
         const p = state.botPos;
         return Math.hypot(p.x - goal.x, p.z - goal.z) < 0.3 ? Math.hypot(p.x - target.x, p.z - target.z) + 0.05 : 0.16;
       }
-      for (const o of worldObstacles) {
+      for (const o of obstaclesNear(target.x, target.z, obstacleNearGoal)) {
         if (obstacleHoldsTarget(o, target)) {
           r = Math.max(r, o.r + KELO_RADIUS + 0.1 - Math.hypot(target.x - o.x, target.z - o.z));
         }
@@ -2700,6 +2725,7 @@ const PATH_MARGIN = 0.18;
 // The cells an obstacle keeps him out of, worked out once and kept with it for as long as it stands where it is (every
 // search on foot or in a vehicle asked the distance to each of them again: half of a route search). None are kept for what
 // the rail bridge has a say in: that depends on where he is (js/railbridge.js).
+const PATH_NO_CELLS = new Int32Array(0);
 const pathCellsKept = { of: new WeakMap(), probe: null };
 function pathByTheBridge(o, reach) {
       if (o.overhead || o.under || o.railBridge) return true;
@@ -2710,6 +2736,7 @@ function pathByTheBridge(o, reach) {
 function pathCellsOf(o, R) {
       const K = pathCellsKept;
       if (K.probe !== obstacleProbe) { K.probe = obstacleProbe; K.of = new WeakMap(); }
+      if (o.machines && !(typeof state !== 'undefined' && state.riding)) return PATH_NO_CELLS;
       let e = K.of.get(o);
       if (e && e.x === o.x && e.z === o.z && e.r === o.r && e.hw === o.hw && e.hd === o.hd && e.rot === o.rot) return e.cells;
       const reach = (o.r || 0) + R + PATH_CELL, cells = [];
@@ -3170,9 +3197,41 @@ function findPath(from, to) {
       const now = performance.now(), key = pathNoKey(from, to);
       const no = key && pathNos.find(k => k.key === key && now - k.at < PATH_NO_MS);
       if (no) { currentPathPartial = true; return no.path.map(p => ({ ...p })); }
-      const path = findPathNow(from, to);
+      const path = pathLoadRoom(findPathNow(from, to), from, to);
       if (key && currentPathPartial) pathNos = [{ key, at: now, path: path.map(p => ({ ...p })) }, ...pathNos.filter(k => k.key !== key && now - k.at < PATH_NO_MS)].slice(0, PATH_NO_KEEP);
       return path;
+    }
+// With something in his arms that sticks out he keeps so far from a wall that it clears it too, where there is room: his ways hug the corners at his own
+// radius, and he swings wide of a bend at speed: the feed sack went along the big barn 16 to 21 cm deep in its boards. The bends of the way are moved, each as
+// far as the way stays clear (pathLoadRoom), and beside a wall he bears off from it as he goes (pathLoadBear)
+const PATH_LOAD = { most: 0.9, air: 0.12, o: null, at: 0, w: 0 };
+function pathLoadNeed() {
+      const o = !state.riding && typeof carriedObject !== 'undefined' && carriedObject, L = PATH_LOAD; if (!o || !o.parent || typeof THREE === 'undefined' || !THREE.Box3 || typeof keloGroup === 'undefined' || !keloGroup) return 0;
+      const t = Date.now(); if (L.o === o && t - L.at < 1000) return L.w; if (L.o !== o) L.w = 0;
+      o.updateWorldMatrix(true, true); const back = new THREE.Matrix4().copy(keloGroup.matrixWorld).invert(), b = new THREE.Box3(), m = new THREE.Matrix4(); let w = 0;
+      o.traverse(q => { if (!q.isMesh || !q.visible || !q.geometry) return; if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); b.copy(q.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(back, q.matrixWorld)); w = Math.max(w, Math.abs(b.min.x), Math.abs(b.max.x), b.max.z); });   // (to the sides, and ahead: he turns)
+      w = Number.isFinite(w) ? Math.min(L.most, w * keloGroup.scale.x) + L.air : 0; Object.assign(L, { o, at: t, w: w > KELO_RADIUS + PATH_MARGIN ? w : 0 }); return L.w;
+    }
+// Off the nearest wall: which way (a unit) and how much is wanting, or null where the other side is as near
+function pathLoadOff(x, z, need) {
+      const near = worldObstacles.filter(o => obstacleProbe(o, x, z).d < need + 0.3), room = (u, w) => near.reduce((d, o) => Math.min(d, obstacleProbe(o, u, w).d), need), d = room(x, z); if (d >= need - 0.01) return null;
+      const gx = room(x + 0.05, z) - room(x - 0.05, z), gz = room(x, z + 0.05) - room(x, z - 0.05), l = Math.hypot(gx, gz); if (l < 1e-6) return null;
+      const k = Math.max(0.05, need - d); return room(x + gx / l * k, z + gz / l * k) > d ? { x: gx / l, z: gz / l, k } : null;
+    }
+function pathLoadBear(x, z, wp, dir) {
+      const need = pathLoadNeed(); if (!need || wp.door || Math.hypot(wp.x - x, wp.z - z) < 1.5) return dir;
+      const o = pathLoadOff(x, z, need); if (!o) return dir;
+      const k = Math.min(1, o.k / 0.3), into = Math.min(0, dir[0] * o.x + dir[1] * o.z), u = dir[0] - into * o.x * k + o.x * k * 0.5, w = dir[1] - into * o.z * k + o.z * k * 0.5, l = Math.hypot(u, w) || 1; return [u / l, w / l];
+    }
+function pathLoadRoom(path, from, to) {
+      const need = path && path.length > 1 ? pathLoadNeed() : 0; if (!need) return path;
+      const out = path.map(p => ({ ...p }));
+      for (let i = 0; i < out.length - 1; i++) for (let n = 0, a = i ? out[i - 1] : from, b = out[i + 1]; n < 6 && !out[i].door; n++) {
+        const q = out[i], o = pathLoadOff(q.x, q.z, need); if (!o) break;
+        const r = { ...q, x: q.x + o.x * o.k, z: q.z + o.z * o.k }; if (!segmentClear(a.x, a.z, r.x, r.z, to) || !segmentClear(r.x, r.z, b.x, b.z, to)) break;
+        out[i] = r;
+      }
+      return out;
     }
 function findPathNow(from, to) {
       currentPathPartial = false;
@@ -3483,11 +3542,11 @@ function nextPathDirection(px, pz, target, dt = 0) {
       const wp = currentPath[0] || goal;
       const dx = wp.x - px, dz = wp.z - pz;
       const len = Math.hypot(dx, dz) || 1;
-      return [dx / len, dz / len];
+      return pathLoadBear(px, pz, wp, [dx / len, dz / len]);
     }
 
 // Hard guarantee: never end a step inside something solid
-function pushOutOfObstacles(pos, target, among = worldObstacles) {
+function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
       const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
@@ -3762,6 +3821,7 @@ function keloMakeClock() {
 
 function animateDiorama() {
       requestAnimationFrame(animateDiorama);
+      obstacleSum.frame++;
       const t = clock.getElapsedTime();
       // Joints start each frame at rest; the code below writes the pose it wants, and
       // finishKeloPose() (js/animations.js) blends him smoothly toward it
@@ -3891,6 +3951,15 @@ function animateDiorama() {
           keloGroup.position.set(at.x, at.y, at.z);
           keloGroup.rotation.set(0, at.rotY, 0);
           keloAnim.mode = 'ladder';
+          weldingSparks.visible = false;
+          if (miningDebrisParticles) miningDebrisParticles.visible = false;
+          forgeArcLight.intensity = 0;
+        } else if (typeof farmHousePose === 'function' && farmHousePose()) {
+          // At the farmhouse's table, or in its bed (js/farmhouselife.js)
+          const at = farmHousePose();
+          keloGroup.position.set(at.x, at.y, at.z);
+          keloGroup.rotation.set(at.rx, at.ry, 0);
+          if (at.act) keloAction(at.act);
           weldingSparks.visible = false;
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;

@@ -1,0 +1,4 @@
+decideNextAction = async () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; tryActivity = async () => false; getStuckInSnow = () => {}; state.isPracticing = state.isBusy = false;
+const P = () => { const q = farmInLocal('farmhouse', state.botPos, {}); return q.x.toFixed(1) + ',' + q.z.toFixed(1); }; H.say('loaded, he at ' + P() + ' full ' + state.fullness.toFixed(0) + ' eggs ' + farm2StoreHas('eggs') + ' ' + JSON.stringify(farmHouseLog()) + ' carrying ' + Boolean(carriedObject)); let last = '';
+const T = C.now, ok = await H.until(() => { if (state.moodTitle !== last) { last = state.moodTitle; H.say(Math.round((C.now - T) / 1000) + ' ' + last + ' @' + P()); } return farmHouseLog().mealDay >= 0 && !farmBusy; }, 700000);
+return { ok, full: state.fullness, eggs: farm2StoreHas('eggs'), log: farmHouseLog(), at: P(), left: farmLife.props.size };

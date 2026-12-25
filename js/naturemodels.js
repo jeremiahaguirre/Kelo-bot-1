@@ -20,6 +20,8 @@ const NATURE_LOADS_AT_ONCE = 2;
 const NATURE_MODELS = {
   broadleaf: { file: 'broadleaf.glb', shapes: ['a', 'b', 'c'], metres: 8 },
   fir: { file: 'fir.glb', shapes: ['a', 'b'], metres: 14 },
+  // the young spruces and birches on the farm's uncleared land (js/farmtrees.js)
+  farmtrees: { file: 'farmtrees.glb', shapes: [''], metres: 3.56, custom: true },
   // boulders 1.0 m long, pebbles 0.5 m (each rock is scaled to the length its own code gives it)
   boulder: { file: 'rocks.glb', shapes: ['a', 'b', 'c'], metres: 1.0, lengthwise: true },
   pebble: { file: 'rocks.glb', shapes: ['a', 'b'], metres: 0.5, lengthwise: true },

@@ -143,6 +143,8 @@
   function same2(o) { const k = keep.get(o); return k && k.geo === o.geometry && same(k.m.elements, o.matrixWorld.elements) ? k : null; }
   // The shape of an item where it stands: its own tree and the way into its own space, or (stretched) a tree in the world
   function shapeOf(it) {
+    // (a copy that moves, a hen: where it is now. The things near him are looked for every 8 frames only, and she was still seen where she had stood then, up to a quarter of a second before)
+    if (it.i >= 0 && it.ver !== it.o.instanceMatrix.version) { it.ver = it.o.instanceMatrix.version; if (it.i < it.o.count) { it.o.getMatrixAt(it.i, _m); it.m = new THREE.Matrix4().multiplyMatrices(it.o.matrixWorld, _m); } else it.m = new THREE.Matrix4().makeTranslation(0, -1e5, 0); }
     const m = it.i < 0 ? it.o.matrixWorld : it.m, e = m.elements, a = Math.hypot(e[0], e[1], e[2]), b = Math.hypot(e[4], e[5], e[6]), c = Math.hypot(e[8], e[9], e[10]);
     if (it.S && same(it.sm, e)) return it.S;
     it.sm = Array.from(e); it.box = boxOf(it.geo, m);

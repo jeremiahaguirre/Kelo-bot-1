@@ -49,7 +49,8 @@
   const hang = (K, up) => { if (K.up !== up) { K.up = up; K.seen = -1; if (up === null) K.moved = 0; } };
   // (in what is hidden and stands still nobody looks for parts that moved: they are brought up to date when it is shown again, whenever
   // one is asked where it is, and every tenth time for whoever only reads its numbers. The hidden thing itself, moved or carried, is
-  // up to date with all its parts in every frame. What is hidden for a far camera only is as if it were seen: js/solid.js reads that)
+  // up to date with all its parts in every frame. What is hidden for a far camera only is as if it were seen, js/solid.js reads that; but
+  // not a room he is nowhere near, userData.rest, js/farminside.js)
   let whole = true, turn = 0;
   const below = (K, f) => {
     const c = K.children, k = K.kids, n = c.length;
@@ -60,7 +61,7 @@
       if (C.up !== K) hang(C, K);
       // (userData.still, said by whoever made it before it is hung up: it never moves on what it hangs on, so only that is looked at, and it itself every tenth time)
       if (C.still && !whole && !f && C.moved && C.seen === K.moved) continue;
-      if (!whole && !f && C.moved && !C.asks && C.seen === K.moved && !C.o.visible && C.o.userData.solidKept !== true) { if (place(C, false)) below(C, true); continue; }
+      if (!whole && !f && C.moved && !C.asks && C.seen === K.moved && !C.o.visible && (C.o.userData.solidKept !== true || C.o.userData.rest === true)) { if (place(C, false)) below(C, true); continue; }
       if (C.asks) C.o.updateMatrixWorld(f); else { const g = place(C, f) || f; if (C.children.length) below(C, g); else if (C.kids.length) C.kids.length = 0; }
     }
   };

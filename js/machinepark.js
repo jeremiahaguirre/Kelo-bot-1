@@ -218,7 +218,7 @@ function parkBody(v, m) {
       if (clear !== null && clear < 2.4) body.union(boom);
       return (parkBodies[v.id] = { cx: (body.min.x + body.max.x) / 2 - m.position.x, len: body.max.x - body.min.x, half: d.foot || d.half, bucket: clear !== null && clear >= 2.4 ? bucket : null, clear });
     }
-let parkObs = [], parkObsKey = '';
+let parkObs = [], parkObsKey = '', parkTools = null;
 function parkObstaclesFrame() {
       if (!state.vehicles || typeof worldObstacles === 'undefined' || typeof vehicleMeshes === 'undefined') return;
       if (state.riding !== parkLastRiding) {
@@ -232,9 +232,9 @@ function parkObstaclesFrame() {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
         return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}`;
-      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || '');
-      if (key === parkObsKey) return;
-      parkObsKey = key;
+      }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || ''), tools = !state.riding && typeof farmToolsStanding === 'function' ? farmToolsStanding() : null;   // (and the farm's tools in their row: he brushed 7.5 cm into the mower's wheel on his way to the tractor)
+      if (key === parkObsKey && tools === parkTools) return;
+      parkObsKey = key; parkTools = tools;
       if (parkObs.length) { worldObstacles = worldObstacles.filter(o => !o.parkedMachine); parkObs = []; }
       list.forEach(v => {
         if (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work === v.id) return;   // (he hooks it up to the tow truck: js/maintenance.js maintLiftGround has its shape then)
@@ -244,6 +244,7 @@ function parkObstaclesFrame() {
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });
       });
+      if (tools) for (const t of tools) parkObs.push(obstacleBox(t.x, t.z, t.hl, t.hw, { rot: t.a || 0, parkedMachine: 'farmtool:' + t.key }));
       if (parkObs.length) addObstacle(parkObs); else obstacleVersion++;
     }
 // He has just climbed into this machine: its parked box goes now, not at the next frame's rebuild. For the first

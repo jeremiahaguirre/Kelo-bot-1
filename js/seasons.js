@@ -358,6 +358,7 @@ function applySeasonLook(season = currentSeason()) {
       seasonApplied = season;
     }
 
+const snowDry = { at: { value: new THREE.Vector3() }, size: { value: new THREE.Vector3() } };   // a roof's middle at the ground, half its width, its ridge's height, half its length (js/farminside.js sets it, js/matterstate.js matterFallStops lets nothing fall in there; 0: none)
 function buildSnowfall() {
       const count = 1400;
       const pts = new Float32Array(count * 3);
@@ -370,7 +371,8 @@ function buildSnowfall() {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
       const matOpts = { color: 0xffffff, size: 0.14, transparent: true, opacity: 0.85, depthWrite: false };
       if (typeof roundPointTexture === 'function') matOpts.map = roundPointTexture();
-      snowfall = new THREE.Points(geo, new THREE.PointsMaterial(matOpts));
+      const mat = new THREE.PointsMaterial(matOpts);
+      snowfall = new THREE.Points(geo, mat);
       snowfall.frustumCulled = false;
       snowfall.visible = false;
       scene.add(snowfall);

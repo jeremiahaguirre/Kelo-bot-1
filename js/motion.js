@@ -231,7 +231,7 @@ function keloLocomote(dist, dt, t) {
         const ahead = Math.min(2.2, m.speed * 0.32);
         const fx = p.x + Math.sin(m.heading) * ahead, fz = p.z + Math.cos(m.heading) * ahead;
         const goal = walkGoalFor(state.targetPos);
-        for (const o of worldObstacles) {
+        for (const o of typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           // Not the thing he is walking up to (a building whose door is his goal)
           if (obstacleProbe(o, goal.x, goal.z).d < KELO_RADIUS + 0.4) continue;
@@ -337,7 +337,7 @@ function keloLocomote(dist, dt, t) {
       const x0 = p.x, z0 = p.z, pieces = Math.max(1, Math.ceil(step / KELO_SUBSTEP)), piece = step / pieces;
       // (the small circles of drawn things are for his planner: the things themselves stop him, js/solid.js)
       // (only what this step can come to: every piece of it asked all 505 of them, three times over)
-      const reach = step + 1.6, obstacles = (typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { if (o.drawn) return false; const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
+      const reach = step + 1.6, obstacles = (typeof obstaclesNear === 'function' ? obstaclesNear(x0, z0) : typeof worldObstacles !== 'undefined' ? worldObstacles : []).filter(o => { if (o.drawn) return false; const r = reach + (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : Math.max(0, o.r || 0)); return Math.abs(o.x - x0) < r && Math.abs(o.z - z0) < r; });
       // (flying: buildings, trees and walls are below him, js/flight.js keeps the height over them)
       const aloft = typeof flyAloft === 'function' && flyAloft();
       for (let k = 0; k < pieces; k++) {

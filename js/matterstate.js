@@ -125,8 +125,10 @@ function matterFallStops(o) {
       if (!o || o.userData.keloFall) return; o.userData.keloFall = true;
       o.material.onBeforeCompile = sh => {
         sh.uniforms.keloFarm = { value: matterFarm };
+        // (up under the big barn's own roof too, over its lofts: MATTER_FARM_ROOFS ends at the eaves, or the roof itself would never be wet)
+        const barn = typeof snowDry !== 'undefined'; if (barn) { sh.uniforms.dryAt = snowDry.at; sh.uniforms.drySize = snowDry.size; }
         sh.vertexShader = 'varying vec3 vKeloFall;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvKeloFall = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
-        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5 ) discard;\n\t#include <clipping_planes_fragment>');
+        sh.fragmentShader = 'varying vec3 vKeloFall;\n' + matterDryGLSL() + (barn ? '\nuniform vec3 dryAt; uniform vec3 drySize;\nbool barnDry( vec3 p ) { if ( drySize.x <= 0.0 ) return false; vec3 q = abs( p - dryAt ) / drySize; return q.x < 1.0 && q.z < 1.0 && p.y - dryAt.y < drySize.y * min( 1.0 - 0.2434 * q.x, 1.2253 - 0.6897 * q.x ); }' : '') + '\n' + sh.fragmentShader.replace('#include <clipping_planes_fragment>', 'if ( keloDry( vKeloFall ) > 0.5' + (barn ? ' || barnDry( vKeloFall )' : '') + ' ) discard;\n\t#include <clipping_planes_fragment>');
       };
       o.material.customProgramCacheKey = () => 'keloFall'; o.material.needsUpdate = true;
     }

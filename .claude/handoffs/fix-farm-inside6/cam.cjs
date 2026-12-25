@@ -1,0 +1,19 @@
+// S=<scratch with farm.json> [CAM=follow|explore] node cam.cjs <_site> x   Hay by hand played with the game's own camera: is the lens in the barn while he is, over the deck while he is up in the loft, how near and far, its largest step in a frame (metres)
+const path = require('path'), fs = require('fs'), R = path.join(__dirname, '../../../scripts/'), { chromium } = require('playwright'), { serve } = require(R + 'perf-lib.cjs'), { CLOCK } = require(R + 'solid-check.cjs');
+(async () => {
+  const [,, SITE, OUT, LIST] = process.argv, W = +process.env.W || 1280, H = Math.round(W * (+process.env.RATIO || 0.625)), srv = await serve(path.resolve(SITE)), b = await chromium.launch(); fs.mkdirSync(OUT, { recursive: true });
+  const src = fs.readFileSync(path.join(__dirname, '../fix-farm-inside5/barn-jobs.cjs'), 'utf8'), play = src.slice(src.indexOf('const play = async') + 13, src.indexOf('\n};\n(async () => {') + 2);
+  const SHOTS = { up: ['feed'] }, save = JSON.parse(fs.readFileSync(process.env.S + '/farm.json')), by = {}; ['up'].forEach(n => (by[SHOTS[n][0]] = by[SHOTS[n][0]] || []).push(n));
+  await Promise.all(Object.keys(by).map(async job => {
+    const p = await (await b.newContext({ viewport: { width: W, height: H }, serviceWorkers: 'block' })).newPage(); p.on('pageerror', e => console.log(job, 'ERROR', e.message)); await p.addInitScript(CLOCK, 7);
+    await p.addInitScript(s => { for (const k in s) localStorage.setItem(k, s[k]); localStorage.setItem('kelo-graphics', 'high'); }, save); await p.goto(`http://127.0.0.1:${srv.address().port}/`, { timeout: 120000, waitUntil: 'load' });
+    await p.evaluate(async process_mode => { const C = window.__clock; window.alert = () => {}; window.__rw = renderWorld; renderWorld = () => {}; shaderWarmFrame = () => {}; decideNextAction = async () => {}; await C.idle(); while (C.now < 20000) { if (typeof state !== 'undefined') state.isPracticing = true; await C.go(50); } exploreSetMode(process_mode); }, process.env.CAM || 'follow');
+    await p.evaluate('window.__play = ' + play + '; 0');
+    await p.evaluate(({ job, hour, sq }) => { { const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour, isNight: hour > 20 || hour < 6 }; }; } const S = { frame: () => {} }; window.__S = S; window.__over = false; const wait = ms => new Promise(r => setTimeout(r, ms));
+      __play({ wait, S, arg: { job, day: 20, square: sq, max: 900000 }, step: async (n, f) => { window.__step = n; const r = await f(); console.log(n, r); } }).then(() => { window.__over = true; }, e => { window.__over = String(e.stack); }); }, { job, hour: +process.env.HOUR || 11, sq: +process.env.SQ || 40 });
+    console.log(await p.evaluate(async () => { const C = window.__clock, K = { mode: state.cameraMode, n: 0, out: 0, near: 99, far: 0, jump: 0, loft: 0, underDeck: 0, hidden: 0 }; let w = null; const pics = [], L = p => { const l = farmInLocal('barn', p, { x: 0, z: 0 }); return [+l.x.toFixed(1), +((p.y - farmBarnFloorY()) / 1.6).toFixed(1), +l.z.toFixed(1)]; };
+      while (window.__over === false && K.n < 9000) { await C.go(1000 / 30); const k = L(keloGroup.position), c = L(camera.position), d = camera.position.distanceTo(keloGroup.position) / 1.6; if (Math.abs(k[0]) > 8.5 || Math.abs(k[2]) > 14) { w = null; continue; } K.n++; K.near = Math.min(K.near, d); K.far = Math.max(K.far, d); if (Math.abs(c[0]) > 8.9 || Math.abs(c[2]) > 14.9 || c[1] < 0.1 || c[1] > 9.4) { K.out++; K.outAt = [k, c]; } if (farmLoft.on) { K.loft++; if (c[1] < 3.35) { K.underDeck++; K.underAt = [k, c]; } } if (w) { const j = camera.position.distanceTo(w) / 1.6; if (j > K.jump) { K.jump = j; K.jumpAt = [k, c]; } } w = camera.position.clone(); }
+      return JSON.stringify(K); }));
+  }));
+  await b.close(); srv.close(); process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -187,6 +187,14 @@ function chunkRelease(e) {
       if (i >= 0) chunkEntries.splice(i, 1);
     }
 
+// And one that stands again (a farm tool set down in its place): still for now, with the others of the chunk it stands in
+function chunkSettle(o) {
+      if (!chunkDynamic.has(o) || !o.parent || !chunkSeen.has(o.parent)) return false;
+      chunkDynamic.delete(o); chunkSeen.delete(o);
+      chunkConsider(o);
+      return true;
+    }
+
 // One mesh's signature: where it is, how it is turned and scaled, its material and geometry
 function chunkMeshSig(o) {
       const e = o.matrixWorld.elements, m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;

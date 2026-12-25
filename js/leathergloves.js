@@ -109,6 +109,7 @@ async function gloveAtPlace(key, on) {
 const gloveHomeNeeded = () => Boolean(gloveHome(workGloveWorn())) && !gloveHandsFull();
 async function gloveHomeFirst() {
       const p = gloveHome(workGloveWorn());
+      if (p && p.key === 'farmhouse') return farmLifeGlovesHome();   // (js/farmhouselife.js)
       if (!p || gloveHandsFull() || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;
       if (p.inside) await goIndoors('storehouse', [{ mode: 'gloves' }]); else await gloveAtPlace(p.key, false);
     }

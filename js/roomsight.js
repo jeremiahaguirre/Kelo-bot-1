@@ -41,7 +41,7 @@ function sightRoom(box, walls) {
     if (!whole) { open.push({ axis, at, r: [lo, hi, box.y0, box.y1] }); return; }
     // (a wall can be built of courses, one over the other, and a plinth in front: a hole counts whichever has it)
     // (a wall may go on past this room, the next one's holes in it are not this one's)
-    mine.forEach(w => w.holes.forEach(r => { if (r[1] > lo && r[0] < hi && r[3] > box.y0 && r[2] < box.y1) open.push({ axis, at: w.at, r }); }));
+    mine.forEach(w => w.holes.forEach(r => { if (r[1] > lo && r[0] < hi && r[3] > box.y0 && r[2] < box.y1) open.push({ axis, at: w.at, r, shut: r.shut }); }));   // (shut(): its door is to, js/farminside.js)
     // (the wall itself, looked at only while its material lets light through: the shop's front while he works in there, and with it the
     // plinth all round, one material with the front's)
     mine.forEach(w => { const r = [Math.max(lo, w.a), Math.min(hi, w.b), Math.max(box.y0, w.y0), Math.min(box.y1, w.y1)]; if (w.mat && r[1] > r[0] && r[3] > r[2]) open.push({ axis, at: w.at, r, mat: w.mat }); });
@@ -156,6 +156,15 @@ function sightRooms() {
     const o = s.group.position, k = siteScale(s), b = { x0: o.x - s.w / 2 * k, x1: o.x + s.w / 2 * k, z0: o.z - s.d / 2 * k, z1: o.z + s.d / 2 * k, y0: inner.y0 - 0.1, y1: inner.y1, down: true };
     add(key, b, three(b), () => s.group.visible && !(typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.cutLevel > 0));
   }
+  // The farm's big barn: its windows and its two doors, while they are open; its roof is on
+  const barn = typeof farmInSight === 'function' && farmInSight();
+  if (barn) { add('barn', barn.box, barn.walls, barn.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
+  const shed = typeof farmShedSight === 'function' && farmShedSight();   // (and its machine shed)
+  if (shed) { add('shed', shed.box, shed.walls, shed.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
+  const dairy = typeof farmMilkSight === 'function' && farmMilkSight();   // (and the milk house)
+  if (dairy) { add('milkhouse', dairy.box, dairy.walls, dairy.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
+  const packing = typeof farmPackSight === 'function' && farmPackSight();   // (and the packing shed)
+  if (packing) { add('packshed', packing.box, packing.walls, packing.ok); const R = out[out.length - 1]; R.lid = () => true; R.under = R.open.filter(o => !o.top); }
   // Los Angeles: the rooms built with laShopShell (js/lashops.js): the same three walls, the glass front all open
   if (typeof laWorld !== 'undefined' && laWorld) for (const r of laWorld.roofs || []) {
     if (!r.shellH) continue;
@@ -183,7 +192,10 @@ function sightFrame(cam, frustum, now) {
     S.tried = now;
     const n = sightWalls.length + (typeof interiorRooms !== 'undefined' ? Object.keys(interiorRooms).length : 0);
     const la = typeof laWorld !== 'undefined' && laWorld && laWorld.roofs ? laWorld : null, m = n + (la ? la.roofs.length : 0) / 1000;   // (LA is built when he gets there, and again on his next trip)
-    if (!S.rooms || m !== S.n || la !== S.la) { S.n = m; S.la = la; S.rooms = sightRooms(); }
+    const barn = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.barn && farmBuildingMeshes.barn.userData.panes || null, shed = typeof farmShedMade === 'function' && typeof farmState === 'function' && farmShedMade() ? farmBuildingMeshes.shed.userData.still || null : null;   // (built, or built anew)
+    const dairy = typeof farmMilkMade === 'function' && typeof farmState === 'function' && farmMilkMade() ? farmBuildingMeshes.milkhouse.userData.panes || null : null;
+    const packing = typeof farmPackMade === 'function' && typeof farmState === 'function' && farmPackMade() ? farmBuildingMeshes.packshed.userData.panes || null : null;
+    if (!S.rooms || m !== S.n || la !== S.la || barn !== S.barn || shed !== S.shed || dairy !== S.dairy || packing !== S.packing) { S.dairy = dairy; S.packing = packing; S.n = m; S.la = la; S.barn = barn; S.shed = shed; S.rooms = sightRooms(); }
   }
   const R = S.rooms.find(r => inside(r.box));
   if (!R || !R.ok()) return;
@@ -209,7 +221,7 @@ function sightFrame(cam, frustum, now) {
 }
 // The pyramid from the lens through an opening
 function sightAim(o, P, frustum) {
-  o.live = (!o.mat || o.mat.opacity <= 0.995 || o.mat.visible === false) && frustum.intersectsBox(o.box) && !sightIsShut(o);
+  o.live = (!o.mat || o.mat.opacity <= 0.995 || o.mat.visible === false) && frustum.intersectsBox(o.box) && !(o.shut && o.shut()) && !sightIsShut(o);
   if (!o.live) return;
   const L = o.planes, m = [o.mid[0] - P.x, o.mid[1] - P.y, o.mid[2] - P.z];
   for (let i = 0; i < 4; i++) {   // through the lens and one edge, the inside positive
@@ -292,6 +304,18 @@ function sightChunk(c, now) {
     const s = object.boundingSphere !== undefined && object.boundingSphere !== null ? object.boundingSphere : object.geometry && object.geometry.boundingSphere;
     if (!s || sightLoose(object)) return true;
     ball.copy(s).applyMatrix4(object.matrixWorld);
+    if (sightBall(ball.center.x, ball.center.y, ball.center.z, ball.radius)) return true;
+    sight.skipped++;
+    return false;
+  };
+  // (smoke, snow and the like: a flat picture each, 153 draws from inside the farm's shed)
+  const flat = THREE.Frustum.prototype.intersectsSprite;
+  if (flat) THREE.Frustum.prototype.intersectsSprite = function (s) {
+    if (!flat.call(this, s)) return false;
+    if (!sight.on || this === sight.frustum) return true;
+    const p = this.planes, q = sight.frustum.planes;
+    if (p[0].constant !== q[0].constant || p[2].constant !== q[2].constant || p[0].normal.x !== q[0].normal.x || p[4].constant !== q[4].constant) return true;
+    ball.center.set(0, 0, 0); ball.radius = 0.7071067811865476 + Math.hypot(s.center.x - 0.5, s.center.y - 0.5); ball.applyMatrix4(s.matrixWorld);
     if (sightBall(ball.center.x, ball.center.y, ball.center.z, ball.radius)) return true;
     sight.skipped++;
     return false;

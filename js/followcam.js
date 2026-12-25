@@ -567,6 +567,9 @@ function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slac
 function fcamRoomAt(p) {
   const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
   if (la && fcamInBox(la, p, 0)) return la;
+  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);   // (the farmhouse's rooms: js/farmhouse.js)
+  if (farm) return farm;
+  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }
@@ -893,6 +896,7 @@ function fcamFadeThing(o) {
   let top = null;
   if (typeof vehicleMeshes !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && Object.values(vehicleMeshes).includes(p)) top = p;
   if (top) return fcamFadeAll([top]);
+  if (o.parent && o.parent.userData.fadeWhole) return fcamFadeAll([o.parent]);   // (a door with its knobs: the farmhouse's leaf faded and they hung in the air)
   const bay = typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
   return bay || fcamFadeMachine(o);
 }

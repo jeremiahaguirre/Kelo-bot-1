@@ -1,0 +1,1 @@
+H.hold(); H.farm(); const X = farm2State(); farm2StoreAdd('potato', 400); farm2StoreAdd('apple', 90); farm2StoreAdd('eggs', 5); X.hay.round = 14; await H.go(3000); savePersistentBrainStateNow(); const o = {}; for (let i = 0; i < localStorage.length; i++) o[localStorage.key(i)] = localStorage.getItem(localStorage.key(i)); return 'SAVE' + JSON.stringify(o);

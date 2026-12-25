@@ -23,6 +23,7 @@ const path = require('path'), fs = require('fs'), { serve, boot, skinId } = requ
       if (L.cuff > 0.02 && L.cuff < 2.98) { top.from = top.from || t; put('hand off the cuff', cm(Math.min(...cuff.map(near)))); }
       if (L.cuff >= 2 && state.moodTitle.startsWith(M.on)) { if (L.cuff < 2.999 || top.from && (!top.closed || t - top.closed < 0.5)) put('hand off the ankle', cm(near(ankle))); if (L.cuff >= 2.999 && !top.closed) top.closed = t; }
       if (L.cuff > 0) for (let i = 1; i < now.length; i++) put('cord longer', 100 * (now[i].distanceTo(now[i - 1]) / (L.long / (now.length - 1)) - 1));
+      if (L.cuff > 0) { let whole = 0; for (let i = 1; i < now.length; i++) whole += now[i].distanceTo(now[i - 1]); put('whole cord longer', 100 * (whole / L.long - 1)); }   // (one colour, one thickness: a single long row of it is not to be seen, this would be)
       if (L.p && L.c.every(c => !c)) for (let i = 4; i < L.rings - 3; i++) put('cord over the sand', cm(L.p[i * 3 + 1] - laGroundLocal(L.p[i * 3] - LA_ORIGIN.x, L.p[i * 3 + 2] - LA_ORIGIN.z)));
       top.secs = +((L.cuff > 0 && L.cuff < 3 ? t : top.end || t) - (top.from || t)).toFixed(2); if (L.cuff > 0 && L.cuff < 3) top.end = t;
     };
@@ -41,7 +42,7 @@ const path = require('path'), fs = require('fs'), { serve, boot, skinId } = requ
       setCarriedObject(await laGarmentModel('surfboard', 0xf8fafc), 0); laSurfLeashOn(carriedObject); await laWait(2000); console.log('mark board'); const out = {}; M.was = null;
       const run = (name, k) => { M.on = name; M.t0 = performance.now() / 1000; M.r = {}; return laStrapLeash(k[0], k[1]).then(() => { for (const x of ['from', 'closed', 'end']) delete M.r[x]; out[name] = M.r; }); };
       await laBoardOnSand(async g => { await run('Strapping', [g, true]); await run('Taking', [g, false]); }); M.on = '';
-      out.ankle = +cm(laSurfAnkle().r).toFixed(1); const b = carriedObject; setCarriedObject(null, 0, { stow: true }); await laWait(900); if (b && b.parent) b.parent.remove(b); await laWait(150); out.left = Boolean(laSurfLeash.mesh); return out;
+      out.ankle = +cm(laSurfAnkle().r).toFixed(1); { const A = laSurfAnkle(), inv = keloLeftKnee.matrixWorld.clone().invert(), fx = skinEffectParts(); let most = 0; keloLeftKnee.traverse(o => { if (!o.isMesh || !o.visible || fx.has(o)) return; const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).applyMatrix4(inv); if (Math.abs(v.y - A.y) < LA_LEASH.band / 2) most = Math.max(most, Math.hypot(v.x - A.x, v.z - A.z)); } }); out.leg = +cm(most - A.r - LA_LEASH.thick).toFixed(1); } const b = carriedObject; setCarriedObject(null, 0, { stow: true }); await laWait(900); if (b && b.parent) b.parent.remove(b); await laWait(150); out.left = Boolean(laSurfLeash.mesh); return out;
     };
   });
   const tell = o => Object.entries(o).map(([k, x]) => `${k} ${Array.isArray(x) ? `${x[0]} (${x[1]} s, ${x[2]})` : x}`).join(' | ');
@@ -49,7 +50,7 @@ const path = require('path'), fs = require('fs'), { serve, boot, skinId } = requ
     await page.evaluate(s => { window.__done = null; __go(s).then(o => { __done = o; }, e => { __done = { failed: String(e.stack || e).slice(0, 400) }; }); }, skin);
     for (let n = 0; ;) {
       const s = await page.evaluate(() => ({ d: window.__done, busy: laSurfLeash.cuff > 0 && laSurfLeash.cuff < 3 && __m.on }));
-      if (s.d) { console.log(`${skin}: ankle ${s.d.ankle} cm, left behind ${s.d.left}${s.d.failed || ''}\n  on:  ${tell(s.d.Strapping || {})}\n  off: ${tell(s.d.Taking || {})}`); break; }
+      if (s.d) { console.log(`${skin}: ankle ${s.d.ankle} cm, leg out through the cuff ${s.d.leg} cm, left behind ${s.d.left}${s.d.failed || ''}\n  on:  ${tell(s.d.Strapping || {})}\n  off: ${tell(s.d.Taking || {})}`); break; }
       if (OUT && s.busy) { const pics = await page.evaluate(async () => { const p = new Promise(r => { window.__want = r; }); await __frames(1); return p; }); fs.mkdirSync(OUT, { recursive: true }); pics.forEach((j, i) => fs.writeFileSync(path.join(OUT, `${skin}-${i}-${String(n).padStart(3, '0')}.jpg`), Buffer.from(j, 'base64'))); n++; await page.evaluate(() => __frames(9)); }
       else await page.evaluate(() => __frames(3));
     }

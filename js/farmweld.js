@@ -44,7 +44,7 @@ function farmWeldFrame(now) {
       if (show && !C.hook) farmWeldMake(); if (!C.hook) return;
       C.hook.visible = show; C.hood.visible = show && !C.on; if (C.gun) C.gun.visible = show && !C.on; if (C.gloves) C.gloves.visible = show && !C.on;
       const due = Math.floor(farmDayNow()) - (farmShedLog().weld ?? 1e9) >= FARM_SHED.days.weld; if (C.keep && !C.on) { const L = farmInLocal('shed', state.botPos, {}); if (!show || Math.hypot(L.x - FARM_WELD.bench.at[0], L.z - FARM_WELD.bench.at[1]) > 12) C.keep = false; }   // (mended it lies there till he has gone: it went from under his hands)
-      if (!C.on) C.hinge.visible = show && (due || C.keep);
+      if (!C.on) C.hinge.visible = show && (due || C.keep) && camera.position.distanceTo(C.hinge.position) < 12 * FARM_U;   // (a hand's length on the bench: across the hall it is a few dots, and 4 draws)
     }
 // What only hangs or lies there, drawn in as few goes as it has materials: hook, hood, torch and gloves were 18 draws for a corner he works in every 18 days. (Its parts without a picture of their own are one material, their colours in the points)
 function farmWeldStill(name, from) {
@@ -65,7 +65,7 @@ function farmWeldMake() {
         const A = weldRig.away; C.hook = own(new THREE.Group()); C.hook.name = 'farmWeld:hook'; C.hook.add(hook); C.hook.position.copy(farmShedV(W.hook.x, W.hook.y, W.hook.z)); C.hook.rotation.y = A.face + Math.PI; own(C.hook);
         C.hood = own(hood); C.hood.name = 'farmWeld:hood'; const T = weldHoodKey(hood, 0, _whOut); hood.position.copy(T.p); hood.quaternion.copy(T.q); weldHoodTip(hood, 0);
         const gun = weldToolMake(WELD_TOOL.mig); if (gun) { C.gun = own(gun); C.gun.name = 'farmWeld:gun'; const R = A.gunRest; weldLocal(R.x, WELD_GUN_REST.y + WELD_GUN_LIES.mig_gun, R.z, gun.position); gun.quaternion.setFromEuler(new THREE.Euler(0, Math.PI, Math.PI / 2, 'YXZ')).premultiply(new THREE.Quaternion().setFromAxisAngle(farmPackQ.up, A.rot)); }
-        const live = [C.hook, C.hood, C.gun].filter(Boolean); C.hook = farmWeldStill('farmWeld:hook', [C.hook]); C.hood = farmWeldStill('farmWeld:hood', [C.hood]); if (C.gun) C.gun = farmWeldStill('farmWeld:gun', [C.gun]); live.forEach(o => o.removeFromParent());
+        const live = [C.hook, C.hood, C.gun].filter(Boolean); C.hook = farmWeldStill('farmWeld:hook', [C.hook]); C.hood = farmWeldStill('farmWeld:hood and torch', [C.hood, C.gun].filter(Boolean)); C.gun = null; live.forEach(o => o.removeFromParent());
       } finally { weldRig.away = was; }
       C.hinge = farmShedPiece('hinge'); C.crack = farmShedPiece('hingecrack'); C.crack.scale.setScalar(1); C.hinge.add(C.crack); C.hinge.name = 'farmWeld:hinge'; scene.add(C.hinge); farmWeldLay();
     }

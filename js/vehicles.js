@@ -2123,7 +2123,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (solo && !drvState.articHeld && drvState.articSolo === v.id && state.riding === v.id && b && b.why === 'stuck' && b.at >= driveStartedAt && b !== wasBlocked) { state.walkBlocked = wasBlocked; drvArticHeld('stuck'); }
         return solo && Boolean(drvState.articHeld);
       };
-      if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; }
+      if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; drvState.articMet = []; }
       const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
@@ -2279,6 +2279,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           if (state.riding !== v.id) break;
           drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
           let on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn);
+          // (none that keeps further off what held it: then as close as the planner thinks right)
+          if (!on && (drvState.articMet || []).length) { drvState.articMet = []; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn); }
           if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) continue; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn) || []; }
           drvNote('artic-again', { out, way: on ? on.length : 0 });
           if (!on) { drvState.articHeld = 'no way'; continue; }

@@ -1611,9 +1611,13 @@ function drvArticTrail(p, h, me) {
       if (T.length > DRV_TRAIL.LONG / DRV_TRAIL.STEP) T.shift();
     }
 // It can't go on ahead. True when the drive under way (js/vehicles.js driveVehicleRun: articSolo) gets it out of there: every wait of it ends now
-function drvArticHeld(why) {
+const DRV_ARTIC_MET = 0.9;   // units
+// (at: what it met there. The next way keeps further off that than the last one did, js/lowloader.js articRoom: a street lamp the planner passed by a
+// hair and the rig, steering, did not, held the paver's haul at every try, BUG-572)
+function drvArticHeld(why, at = null) {
       const S = drvState;
       if (!S.articSolo || S.articSolo !== state.riding) return false;
+      if (at && !S.articHeld) (S.articMet = S.articMet || []).push({ x: at[0], z: at[1], r: DRV_ARTIC_MET });
       if (!S.articHeld) { S.articHeld = why; drvNote('artic-held', { by: why }); }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z }; currentPathKey = '';
       return true;

@@ -197,6 +197,7 @@ function farmRoadWay(from, to, home = false) {
       return [{ x: PATH_MAX_X - 8, z: L[1], near: 7 }, stop, ...through];
     }
 async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   // (straight: a place on such a way itself, and how near will do)
+      if (typeof farmShedHeld === 'function' && !manState.traj && !farmShed.moving && farmShedHeld() === v && !(await farmShedDriveOut(v))) return false;   // (out of the shed's bay first)
       if (!(await farmBoard(v))) return false;
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;

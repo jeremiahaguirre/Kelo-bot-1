@@ -104,7 +104,7 @@ for k, d in enumerate(DOORS):
         box(n, trim, (.14, DH + .1, .16), (d + s * (DW + .04), Y(DH / 2 - .05), D - .02)); box(n, trim, (.2, DH + .14, .012), (d + s * (DW + .1), Y(DH / 2 - .04), D + .064)); box(n, black, (.05, DH, .012), (d + s * (DW - .035), Y(DH / 2), D + .05))
         x = d + s * (DW + .02); R_ = .3; arc = [(x, Y(DH + math.sin(a) * R_), 7.76 - R_ + math.cos(a) * R_) for a in [i / 6 * math.pi / 2 for i in range(7)]]
         T = [(x, Y(.05), 7.76)] + arc + [(x, Y(DH + R_), 2.05)]
-        for o in (-.028, .028): pipe('frame__e_track%d' % k, zinc, [(p[0], p[1] - (o if i > 6 else 0), p[2] + (o if i < 2 else 0)) if i < 2 or i > 6 else (p[0], p[1] + o * math.sin((i - 1) / 6 * math.pi / 2), p[2] + o * math.cos((i - 1) / 6 * math.pi / 2)) for i, p in enumerate(T)], .006, 4)
+        for o in (-.028, .028): Q_ = [(p[0], p[1] - (o if i > 6 else 0), p[2] + (o if i < 2 else 0)) if i < 2 or i > 6 else (p[0], p[1] + o * math.sin((i - 1) / 6 * math.pi / 2), p[2] + o * math.cos((i - 1) / 6 * math.pi / 2)) for i, p in enumerate(T)]; [pipe('frame__e_track%d' % k, zinc, q_, .006, 4) for q_ in (Q_[:2], Q_[1:])]   # (up and over in two: as one its bounds stood across the hall)
         for z in (2.1, 4.9): pipe('frame__e_track%d' % k, zinc, [(x + s * .03, Y(DH + R_ + .03), z), (x + s * .03, Y(under(z) - .19), z)], .012, 6)
         for y in (.6, 1.9, 3.2, 4.5): box('frame__e_track%d' % k, zinc, (.07, .05, .1), (x + s * .045, Y(y), 7.82))
         lathe('frame__e_track%d' % k, zinc, [(.05, -.05), (.09, -.045), (.09, .045), (.05, .05)], (d + s * (DW - .1), Y(5.52), 7.62), 12, 'x'); box('frame__e_track%d' % k, steel, (.02, .2, .2), (d + s * (DW + .06), Y(5.52), 7.7))

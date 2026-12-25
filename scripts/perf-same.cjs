@@ -30,10 +30,12 @@ async function open(site, first) {
     window.__pictures = on => { R.render = on ? was : () => { R.info.render.frame++; }; };
     // (the clock stands between frames; within one it goes on as it really does: work that may take a part of a frame takes that part)
     let f0 = C.real(); performance.now = () => C.now + C.real() - f0;
+    // (__lens: the near edge of the camera's picture; it is 45 degrees wide out of doors. The follow camera makes it 56 in a room and lets it back slowly: taken over in the middle of that, one build
+    // was measured at 45 and the other at 56, a fifth more of the world in the picture, 2026-12-25)
     let draws = 0, tris = 0, solid = 0; window.__draw = n => { draws++; tris += n || 0; };
     for (const n of ['solidFrame', 'solidPlanFrame', 'solidYardFrame']) if (typeof window[n] === 'function') { const f = window[n], w = window[n] = function (...q) { const t = C.real(); try { return f.apply(this, q); } finally { solid += C.real() - t; } }; keloFrameHooks.forEach(h => { if (h.fn === f) h.fn = w; }); }
     let row = null; const an = animateDiorama; animateDiorama = function (...a) { draws = tris = solid = 0; const t = C.real(); f0 = t; try { return an.apply(this, a); } finally { row = [C.real() - t, solid, draws, tris, keloGroup.position.x, keloGroup.position.z]; } };
-    window.__frames = async (n, step) => { const out = []; for (let i = 0; i < n; i++) { window.__hold1(); f0 = C.real(); row = null; await C.go(step); if (row) out.push(row); else out.push([0, 0, 0, 0, 0, 0]); } return out; };
+    window.__frames = async (n, step) => { const out = []; for (let i = 0; i < n; i++) { window.__hold1(); if (window.__lens && (camera.fov !== 45 || camera.near !== __lens)) { camera.fov = 45; camera.near = __lens; camera.updateProjectionMatrix(); } f0 = C.real(); row = null; await C.go(step); if (row) out.push(row); else out.push([0, 0, 0, 0, 0, 0]); } return out; };
   });
   return { srv, browser, page, errors };
 }
@@ -70,7 +72,7 @@ async function begin(page, area) {
     const F = farmState(), X = farm2State(), b = farmBuildingRect('barn'), U = FARM_U, at = (x, z, h) => { const q = { x: b.x + x * U, z: b.z + z * U }; return [q.x, getAnalyticalGroundHeight(q.x, q.z) + h * U, q.z]; };
     if (!window.__farmBuilt) { window.__farmBuilt = true; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; X.hay.round = 12; X.hay.square = 60; X.herd = []; for (let i = 0; i < 12; i++) X.herd.push(farm2NewAnimal(i % 2 ? 'beef' : 'dairy')); X.herdOut = false; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; }
     const V = { barnyard: [at(12, 34, 4), at(0, 12, 2)], barnside: [at(24, 12, 2.5), at(4, 0, 2)], barnin: [at(0, 13, 1.7), at(0, -10, 1.5)] }[area], E = { barnyard: [at(-14, 22, 0), at(10, 22, 0)], barnside: [at(12, 22, 0), at(12, 19, 0)], barnin: [at(0, 9, 0), at(0, -9, 0)] }[area].map(q => ({ x: q[0], z: q[2] }));
-    controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    window.__lens = 0.25; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
     let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area;
   }, area);
@@ -86,7 +88,7 @@ async function begin(page, area) {
     const at = (x, z, y) => { const q = { x: b.x + f * x * U, z: b.z + f * z * U }; return [q.x, getAnalyticalGroundHeight(b.x, b.z) + y * U, q.z]; }, W = (xm, dm, y) => { const q = farmWorld(xm, dm); return [q.x, getAnalyticalGroundHeight(q.x, q.z) + y * U, q.z]; };
     const V = area === 'meadow' ? [W(56, 108, 3), W(56, 150, 0)] : wild ? [W(50, 20, 3), W(60, 80, 3)] : inside ? [at(B.w * 0.3, h * 0.7, 1.9), at(-B.w * 0.25, -h * 0.6, 1)] : [at(4, h + 13, 3), at(0, 0, 1.6)];
     const E = (area === 'meadow' ? [W(46, 109, 0), W(60, 109, 0)] : wild ? [W(48, 26, 0), W(56, 26, 0)] : inside ? [at(0, h * 0.5, 0), at(0, h * 0.35, 0)] : key === 'coop' ? [at(-2, h + 9, 0), at(5, h + 9, 0)] : key === 'well' ? [at(1.5, h + 9, 0), at(9, h + 9, 0)] : [at(-5, h + 5, 0), at(5, h + 5, 0)]).map(q => ({ x: q[0], z: q[2] }));
-    controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    window.__lens = 0.25; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
     clearInterval(window.__iv); state.isBusy = true;
     // (before the hen house and the pump house to the side of the hay shed: main has it as one closed box, and he looked for a way out of it in every frame)
@@ -106,7 +108,7 @@ async function begin(page, area) {
     for (const k in F.owned) F.owned[k] = true; Object.assign(f, { disc: { soil: 'ploughed' }, plough: { soil: 'stubble' }, seed: { soil: 'harrowed', crop: 'wheat' }, spray: { soil: 'seeded', crop: 'wheat', g: 0.4, w: 0.6 } }[op]); farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true);
     const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; farmFieldWorkable = () => ({ ok: true });
     const n = farmStrips(f, op); f.op = { key: op, at: Date.now(), n, done: Array.from({ length: Math.max(0, n - 8) }, (_, i) => i) };
-    const c = { x: (f.x0 + f.x1) / 2, z: f.z1 }, y = getAnalyticalGroundHeight(c.x, c.z), V = [[c.x, y + 9, c.z + 14], [c.x, y, c.z - 12]]; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    const c = { x: (f.x0 + f.x1) / 2, z: f.z1 }, y = getAnalyticalGroundHeight(c.x, c.z), V = [[c.x, y + 9, c.z + 14], [c.x, y, c.z - 12]]; window.__lens = 0.25; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     __pictures(false); let end = null; state.isPracticing = true; farmWorkField(f, op).then(r => { end = r; }, e => { end = String(e); });
     let i = 0; for (; i < 1500 && end === null && !(farmImplState.working && farmImplState.strip); i++) await __frames(20, 1000 / 30); __pictures(true);
     return `${op}: at work after ${i} rounds, ${JSON.stringify(end)}`;
@@ -145,7 +147,7 @@ async function begin(page, area) {
     if (!window.__farmBuilt) { window.__farmBuilt = true; for (const k in FARM_BUILDINGS) F.buildings[k] = { ...(F.buildings[k] || {}), stage: 'done', prog: 1 }; X.laidOut = true; X.pasture.fenced = 1; farmInit3D(); farmRenderBuildings(); farm2Refresh3D(true); const wn = worldNow; worldNow = function () { return { ...wn.apply(this, arguments), hour: 11, isNight: false }; }; }
     const V = { houseyard: [at(7, 19, 2.4), at(0, 0, 1.8)], housefield: [at(30, 40, 3), at(0, 0, 2)], kitchen: [at(-2.1, -0.2, 1.95), at(-5.2, 3, 1.15)], mudroom: [at(0.9, 2.7, 1.95), at(-0.9, 4.8, 1.3)], living: [at(2.1, 4.6, 1.95), at(4.7, 0.2, 1.1)], bathroom: [at(-3.8, -0.95, 2), at(-5.6, -4.2, 1)], desk: [at(-1.6, -1, 1.95), at(-0.4, -4.6, 1.25)], bedroom: [at(1.5, -1.2, 2), at(4.3, -4.2, 0.9)] }[area];
     const E = (/^house/.test(area) ? [at(-7, 15, 0), at(7, 15, 0)] : [at(0, 1, 0), at(0, 1.5, 0)]).map(q => ({ x: q[0], z: q[2] }));
-    controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
+    window.__lens = 0.25; controls.update = () => {}; exploreCameraUpdate = () => { camera.position.set(...V[0]); controls.target.set(...V[1]); camera.lookAt(...V[1]); return true; };
     const step = async () => { farmRenderBuildings(); await __frames(10, 50); }; for (let i = 0; i < 12; i++) await step();
     let i = 0; state.isBusy = true; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; clearInterval(window.__iv); window.__iv = setInterval(() => { state.isBusy = true; if (/^house/.test(area) && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); return area;
   }, area);

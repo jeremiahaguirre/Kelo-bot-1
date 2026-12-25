@@ -58,6 +58,7 @@ async function run(browser, base, name) {
   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
+  if (process.env.TOL) await page.addInitScript(t => { window.__solidTol = t; }, +process.env.TOL);   // (how deep a touch must be to count, in cm)
   if (process.env.LEVEL) await page.addInitScript(l => localStorage.setItem('kelo-graphics', l), levelOf(process.env.LEVEL));   // (LEVEL=high: played on that graphics level instead of Low)
   await page.addInitScript(() => { const pr = WebGL2RenderingContext.prototype; for (const m of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'texSubImage2D', 'texImage2D', 'generateMipmap']) pr[m] = function () {}; });
   if (process.env.LEVEL) await page.addInitScript(l => { try { localStorage.setItem('kelo-graphics', l); } catch (e) {} }, process.env.LEVEL);   // (LEVEL=high, balanced or fast, which it is without: what is built only on the higher levels stands there too)

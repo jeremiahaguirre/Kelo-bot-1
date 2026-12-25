@@ -157,7 +157,7 @@ function farmHayFedClear() { farmHayFed.piles.forEach(farmHayPileOff); farmHayFe
 // A cow in the pen with hay lying there: a free place round it, her muzzle over its edge, or null (js/farm2view.js)
 function farmHayCowSpot(s) {
       const C = farmHayFed, H = C.live || farm2State().hayHeap; if (s.area !== 'pen' || !C.piles.length || !H || H.at !== 'pen' || (C.live ? !C.live.done : farmHayLeft() < 0.04)) return null;
-      const P = farmHayFeedPlaces('pen', 1)[0], a0 = Math.atan2(P.to.z - P.at.z, P.to.x - P.at.x), r = (FARM2_GAIT[s.kind].nose * s.sc + 0.12) * FARM_U, R = farm2Areas().pen;
+      const P = farmHayFeedPlaces('pen', 1)[0], a0 = Math.atan2(P.to.z - P.at.z, P.to.x - P.at.x), r = (FARM2_GAIT[s.kind].nose * s.sc - 0.1) * FARM_U, R = farm2Areas().pen;
       for (const a of [0, 0.95, -0.95].sort(() => Math.random() - 0.5)) {
         const c = Math.cos(a0 + a), n = Math.sin(a0 + a), z0 = a / 0.95 * 0.45 * FARM_U, x = P.to.x + c * r - Math.sin(a0) * z0, z = P.to.z + n * r + Math.cos(a0) * z0, h = Math.atan2(n, -c);
         if (x < R.x0 + 1 || x > R.x1 - 1 || z < R.z0 + 1 || z > R.z1 - 1 || cowRoom(s, x, z, h) < 0.3 || (farm2V.big || []).some(o => o !== s && o.hayAt && Math.hypot(o.hayAt.x - x, o.hayAt.z - z) < 0.6 * FARM_U)) continue;

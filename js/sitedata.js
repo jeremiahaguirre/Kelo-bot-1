@@ -201,7 +201,8 @@ const SITE = {
   // road and Farm Road 5 m (8)
   roads: [
     { id: 'west_road', name: 'West Road', kind: 'paved', w: 7.2, through: true, pts: [[-34, -7.4], [-60, -9], [-84, -14]] },
-    { id: 'quarry_road', name: 'Quarry Haul Road', kind: 'gravel', w: 8.0, through: true, pts: [[-84, -14], [-130, -40], [-150, -100], [-160, -150], [-170, -165]] },
+    // (it ends at the foot of the weighbridge: under the deck and on, its cut-off end lay beside the far edge as a dark corner)
+    { id: 'quarry_road', name: 'Quarry Haul Road', kind: 'gravel', w: 8.0, through: true, pts: [[-84, -14], [-130, -40], [-150, -100], [-160, -150], [-164.5, -156.8]] },
     { id: 'balloon_lane', name: 'Balloon Field Lane', kind: 'gravel', w: 5.6, pts: [[-84, -14], [-90, -32]] },
     { id: 'east_road', name: 'East Road', kind: 'paved', w: 10.4, through: true, pts: [[65, 5.2], [92, 2], [112, -12], [132, -22]] },
     { id: 'farm_road', name: 'Farm Road', kind: 'gravel', w: 8.0, through: true, pts: [[298, -22], [312, -24]] },

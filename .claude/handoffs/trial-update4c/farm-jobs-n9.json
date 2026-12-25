@@ -629,5 +629,12 @@
    "free": true,
    "alone": true
   }
+ },
+ "farmland:clear": {
+  "build": {
+   "r": "PAGE page.evaluate: Target page, context or browser has been closed",
+   "s": 0,
+   "alone": true
+  }
  }
 }

@@ -25,6 +25,7 @@ js/vehicleparked.js, fix/solid-vehicles30 with it on against off, barnyard: Low 
 - Beside main, 100 frames, 2 copies: barnyard Low +0.6 % (+/- 0.2), High +2.0 (2.2); before the hay shed Low +1.8 (1.1), High +2.5 (2.1); BEFORE THE COOP LOW +6.6 (+/- 0.8, 0.5 ms), it was +2.9: not looked into, js/vehicleparked.js is to take off more there; measure it on update 4's join. Balanced not measured again.
 - THE CHECKER WAS WRONG about hens: scripts/solid-page.js kept a moving copy where it had stood up to 8 frames before. Cured. Earlier touches with hens, here and in older handoffs, may have been that. With the hens' keeping away switched off it finds 8 to 14 touches a job.
 - cooptend, coopfeed, coopeggs, coopclean, packeggs with three seeds: 0 touches from 2 cm up. hayprobe, haylist, hayfork, packwash, packfruit, packrotate: 0. farmday2 2.2 cm at the gate, farmday5 the printer (Open 2). In 16 more jobs in the coop no hen came nearer than 48 cm.
+- Gates on the last code: 419 affected test files pass, smoke 168 models, 0 page errors, 0 local 4xx, both builds good; the full npm test was not run.
 - EVAL='js' on scripts/solid-check.cjs runs a line in the page before the part; what it logs as 'SAY ...' is printed.
 ## Open
 1. The pump house's corner, 3.7 cm, one frame, with SEED=5 before the last merge; with seeds 5 and 11 after it: not there.

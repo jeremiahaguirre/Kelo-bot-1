@@ -10,6 +10,38 @@
   let built = false;
   let lighthouse = null, lhBeam = null, observatory = null, ferryPier = null;
   let footbridge = null, boathouse = null, hallPedestal = null, annivBanner = null, porchRadio = null;
+  // The northern lights: three folded curtains low in the north, behind every hill (at the far plane, like the sky), brightest along
+  // their lower edge, in fine rays, green below and violet above. They stand still over the land as he walks, like stars.
+  const AURORA_BANDS = [[0, 1.5, 0.13, 0.30, 1], [-0.5, 1.0, 0.24, 0.26, 0.6], [0.55, 0.9, 0.2, 0.24, 0.5]];   // middle and half width (rad, 0 is north), foot, height, strength
+  function buildAuroraCurtains() {
+    const N = 72, at = [], idx = [];
+    AURORA_BANDS.forEach((b, k) => { for (let i = 0; i <= N; i++) for (let j = 0; j < 2; j++) at.push(i / N, j, k); for (let i = 0; i < N; i++) { const q = k * (N + 1) * 2 + i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx);
+    const m = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, glow: { value: 0 }, bands: { value: AURORA_BANDS.map(b => new THREE.Vector4(b[0], b[1], b[2], b[3])) }, power: { value: AURORA_BANDS.map(b => b[4]) } },
+      vertexShader: `uniform float time; uniform vec4 bands[3]; uniform float power[3]; varying vec3 vAt; varying float vPower;
+        void main() { int k = int(position.z + 0.5); vec4 b = bands[k]; float s = position.x * 2.0 - 1.0, w = position.z * 2.1;
+          float a = b.x + s * b.y + 0.07 * sin(s * 9.0 + time * 0.05 + w) + 0.03 * sin(s * 23.0 - time * 0.08 + w);
+          float e = b.z + 0.05 * sin(s * 4.0 + time * 0.04 + w) + 0.02 * sin(s * 13.0 - time * 0.06) + position.y * b.w * (0.75 + 0.25 * sin(s * 6.0 + time * 0.07 + w));
+          vAt = vec3(position.x, position.y, position.z); vPower = power[k];
+          vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * vec3(sin(a) * cos(e), sin(e), -cos(a) * cos(e)), 1.0); gl_Position = p.xyww; }`,
+      fragmentShader: `uniform float time, glow; varying vec3 vAt; varying float vPower;
+        float n1(float x) { float i = floor(x), f = x - i; f = f * f * (3.0 - 2.0 * f); return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.0) * 127.1) * 43758.5), f); }
+        void main() { float x = vAt.x * 40.0 + vAt.z * 17.0, y = vAt.y;
+          float rays = 0.45 + 0.35 * n1(x * 3.0 + time * 0.25) + 0.35 * n1(x * 9.0 - time * 0.4), folds = smoothstep(0.15, 0.85, n1(x * 0.35 + time * 0.03));
+          float up = smoothstep(0.0, 0.14, y) * pow(1.0 - y, 2.2), ends = smoothstep(0.0, 0.18, vAt.x) * smoothstep(1.0, 0.82, vAt.x);
+          vec3 c = mix(vec3(0.16, 0.85, 0.48), vec3(0.42, 0.26, 0.72), smoothstep(0.25, 0.85, y));
+          gl_FragColor = vec4(c * rays * (0.25 + 0.75 * folds) * up * ends * vPower * glow * 0.55, 1.0); }`,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, toneMapped: false
+    });
+    const o = new THREE.Mesh(g, m); o.name = 'northernLights'; o.frustumCulled = false; o.renderOrder = -7; o.raycast = () => {}; return o;
+  }
+  // One winter night in three, the same for the whole night (the night belongs to the day it begins on)
+  function auroraNight() {
+    if (typeof worldNow !== 'function') return true;
+    const w = worldNow(), n = Math.floor(w.day - (w.hour < 12 ? 1 : 0));
+    return ((n * 7 + 1) % 3 + 3) % 3 === 0;
+  }
   let porchWreath = null, heirloomTree = null, wildflowerGroup = null, aurora = null, meteor = null;
   let laStar = null, laPoster = null, laPropsFor = null;
   let meteorNextAt = 0, meteorStartAt = 0;
@@ -534,13 +566,7 @@
     scene.add(wildflowerGroup);
 
     // 9. Winter Aurora Borealis Ribbon (#42) & Night Meteor Streak (#43)
-    const auGeo = new THREE.PlaneGeometry(140, 22, 18, 2);
-    const auMat = new THREE.MeshBasicMaterial({
-      color: 0x34d399, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
-    });
-    aurora = new THREE.Mesh(auGeo, auMat);
-    aurora.position.set(0, 44, -95);
-    aurora.rotation.x = 0.22;
+    aurora = buildAuroraCurtains();
     aurora.visible = false;
     scene.add(aurora);
 
@@ -723,11 +749,13 @@
     const reduced = Boolean(window.keloReducedMotion);
 
     if (aurora) {
-      const showAurora = !inLA && !reduced && season === 'Winter' && dark > 0.55;
-      aurora.material.opacity += ((showAurora ? (0.14 + 0.08 * Math.sin(t * 0.7)) : 0) - aurora.material.opacity) * 0.03;
-      aurora.visible = aurora.material.opacity > 0.01;
+      // (a clear night in three; cloud and falling snow hide them)
+      const grey = typeof skyMesh !== 'undefined' && skyMesh && skyMesh.material.uniforms.skyGrey ? skyMesh.material.uniforms.skyGrey.value : 0;
+      const showAurora = !inLA && !reduced && season === 'Winter' && dark > 0.55 && auroraNight(), u = aurora.material.uniforms;
+      u.glow.value += ((showAurora ? Math.max(0, 1 - 1.4 * grey) * (0.8 + 0.2 * Math.sin(t * 0.21)) : 0) - u.glow.value) * 0.01;
+      aurora.visible = u.glow.value > 0.02;
       if (aurora.visible) {
-        aurora.position.x = Math.sin(t * 0.15) * 14;
+        u.time.value = t % 3600;
         if (api && lt && !lt.fieldGuide.aurora) {
           api.recordFieldSighting(lt, 'aurora');
           api.saveLongTerm(lt, window.localStorage);

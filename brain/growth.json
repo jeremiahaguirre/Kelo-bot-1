@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-26T13:27:18.112Z",
-  "runs": 100,
+  "updatedAt": "2026-12-26T22:03:40.306Z",
+  "runs": 101,
   "curiosities": [
-    "138 East 50th Street"
+    "1501 Broadway"
   ],
   "entries": [
     {
@@ -3511,6 +3511,38 @@
         "text": "I remember a quiet night dreaming about 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep coming back to it.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1798322620305",
+      "at": 1798322620305,
+      "brain": "procedural",
+      "topic": "138 East 50th Street",
+      "title": "Dreaming of 240 Central Park South",
+      "text": "Dear Diary, while nobody was around I looked up \"138 East 50th Street\" and drifted from 138 East 50th Street to 240 Central Park South. 240 Central Park South is a residential building in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "138 East 50th Street",
+          "url": "https://en.wikipedia.org/wiki/138_East_50th_Street",
+          "extract": "138 East 50th Street, officially named The Centrale, is a residential building in Midtown Manhattan, New York City. The building consists of 124 condominium residences and 7,500 square feet (700 m2) of ground-floor retail between Third Avenue and Lexington Avenue in Midtown East."
+        },
+        {
+          "title": "240 Central Park South",
+          "url": "https://en.wikipedia.org/wiki/240_Central_Park_South",
+          "extract": "240 Central Park South is a residential building in Midtown Manhattan in New York City. Designed by Albert Mayer and Julian Whittlesey, it was built between 1939 and 1940 by the J.H. Taylor Construction Company, an enterprise of the Mayer family. 240 Central Park South is designe"
+        }
+      ],
+      "concept": {
+        "name": "Street Central Loop",
+        "emoji": "💡",
+        "definition": "The idea that 138 east 50th street and 240 central park south share a hidden pattern.",
+        "builtFrom": [
+          "138 East 50th Street",
+          "240 Central Park South"
+        ]
+      },
+      "shapeFrom": "240 Central Park South",
+      "nextCuriosity": "1501 Broadway",
+      "coreMemory": null
     }
   ]
 }

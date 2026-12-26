@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-25T18:50:46.799Z",
-  "runs": 98,
+  "updatedAt": "2026-12-26T06:14:24.030Z",
+  "runs": 99,
   "curiosities": [
-    "130 West 57th Street"
+    "10 West 56th Street"
   ],
   "entries": [
     {
@@ -3443,6 +3443,38 @@
       },
       "shapeFrom": "140 West 57th Street",
       "nextCuriosity": "130 West 57th Street",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798265664030",
+      "at": 1798265664030,
+      "brain": "procedural",
+      "topic": "130 West 57th Street",
+      "title": "Dreaming of 12 West 56th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"130 West 57th Street\" and drifted from 130 West 57th Street to 12 West 56th Street. 12 West 56th Street is a consular building in the Midtown Manhattan neighborhood of New York City, housing the Consulate General of Argentina in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "130 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/130_West_57th_Street",
+          "extract": "130 West 57th Street is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. It was built from 1907 to 1908 and designed by Pollard and Steinam, who also simultaneously designed the neighboring, nearly identical building"
+        },
+        {
+          "title": "12 West 56th Street",
+          "url": "https://en.wikipedia.org/wiki/12_West_56th_Street",
+          "extract": "12 West 56th Street is a consular building in the Midtown Manhattan neighborhood of New York City, housing the Consulate General of Argentina in New York City. It is along 56th Street's southern sidewalk between Fifth Avenue and Sixth Avenue. The four-and-a-half story building wa"
+        }
+      ],
+      "concept": {
+        "name": "Street Street Loop",
+        "emoji": "🔮",
+        "definition": "The idea that 130 west 57th street and 12 west 56th street share a hidden pattern.",
+        "builtFrom": [
+          "130 West 57th Street",
+          "12 West 56th Street"
+        ]
+      },
+      "shapeFrom": "12 West 56th Street",
+      "nextCuriosity": "10 West 56th Street",
       "coreMemory": null
     }
   ]

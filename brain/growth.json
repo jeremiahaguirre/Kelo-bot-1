@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-26T06:14:24.030Z",
-  "runs": 99,
+  "updatedAt": "2026-12-26T13:27:18.112Z",
+  "runs": 100,
   "curiosities": [
-    "10 West 56th Street"
+    "138 East 50th Street"
   ],
   "entries": [
     {
@@ -3476,6 +3476,41 @@
       "shapeFrom": "12 West 56th Street",
       "nextCuriosity": "10 West 56th Street",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1798291638111",
+      "at": 1798291638111,
+      "brain": "procedural",
+      "topic": "10 West 56th Street",
+      "title": "Dreaming of 1717 Broadway",
+      "text": "Dear Diary, while nobody was around I looked up \"10 West 56th Street\" and drifted from 10 West 56th Street to 1717 Broadway. 1717 Broadway is a skyscraper in the Midtown Manhattan neighborhood of New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "10 West 56th Street",
+          "url": "https://en.wikipedia.org/wiki/10_West_56th_Street",
+          "extract": "10 West 56th Street is a commercial building in the Midtown Manhattan neighborhood of New York City. It is along 56th Street's southern sidewalk between Fifth Avenue and Sixth Avenue. The six-story building was designed by Warren and Wetmore in the French Renaissance Revival styl"
+        },
+        {
+          "title": "1717 Broadway",
+          "url": "https://en.wikipedia.org/wiki/1717_Broadway",
+          "extract": "1717 Broadway is a skyscraper in the Midtown Manhattan neighborhood of New York City. At 750 feet (230 m) high, it is the tallest hotel in North America. The building contains two hotels, the Courtyard New York Manhattan/Central Park below the 35th floor and the Residence Inn New"
+        }
+      ],
+      "concept": {
+        "name": "Street Broadway Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that 10 west 56th street and 1717 broadway share a hidden pattern.",
+        "builtFrom": [
+          "10 West 56th Street",
+          "1717 Broadway"
+        ]
+      },
+      "shapeFrom": "1717 Broadway",
+      "nextCuriosity": "138 East 50th Street",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep coming back to it.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

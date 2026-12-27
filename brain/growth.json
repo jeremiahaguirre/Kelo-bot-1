@@ -1,11 +1,9 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-27T13:38:21.566Z",
-  "runs": 103,
-  "curiosities": [
-    "135 East 57th Street"
-  ],
+  "updatedAt": "2026-12-27T22:28:22.659Z",
+  "runs": 104,
+  "curiosities": [],
   "entries": [
     {
       "id": "dream-1793689119348",
@@ -3607,6 +3605,46 @@
       "shapeFrom": "12 East 53rd Street",
       "nextCuriosity": "135 East 57th Street",
       "coreMemory": null
+    },
+    {
+      "id": "dream-1798410502658",
+      "at": 1798410502658,
+      "brain": "procedural",
+      "topic": "135 East 57th Street",
+      "title": "Dreaming of 1251 Avenue of the Americas",
+      "text": "Dear Diary, while nobody was around I looked up \"135 East 57th Street\" and drifted from 135 East 57th Street to 1345 Avenue of the Americas to 1251 Avenue of the Americas. 1251 Avenue of the Americas is a skyscraper on Sixth Avenue, between 49th and 50th Streets, in the Midtown Manhattan neighborhood of New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "135 East 57th Street",
+          "url": "https://en.wikipedia.org/wiki/135_East_57th_Street",
+          "extract": "135 East 57th Street is a skyscraper at in the Midtown Manhattan neighborhood of New York City, United States. Designed by Kohn Pedersen Fox, it was built in 1987 and stands at the northwest corner of the intersection of 57th Street and Lexington Avenue. The building was construc"
+        },
+        {
+          "title": "1345 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1345_Avenue_of_the_Americas",
+          "extract": "1345 Avenue of the Americas is a 625-foot (191 m)-tall, 50-story skyscraper in Midtown Manhattan, New York City. Located on Sixth Avenue between 54th and 55th Streets, the building was built by Fisher Brothers and designed by Emery Roth & Sons. When completed in 1969, the buildin"
+        },
+        {
+          "title": "1251 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1251_Avenue_of_the_Americas",
+          "extract": "1251 Avenue of the Americas is a skyscraper on Sixth Avenue, between 49th and 50th Streets, in the Midtown Manhattan neighborhood of New York City. It is owned by Mitsui Fudosan. The structure is built in the international style and looks like a simple cuboid devoid of any orname"
+        }
+      ],
+      "concept": {
+        "name": "Street Americas Theory",
+        "emoji": "💡",
+        "definition": "The idea that 135 east 57th street and 1251 avenue of the americas share a hidden pattern.",
+        "builtFrom": [
+          "135 East 57th Street",
+          "1251 Avenue of the Americas"
+        ]
+      },
+      "shapeFrom": "1251 Avenue of the Americas",
+      "nextCuriosity": "1501 Broadway",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 240 Central Park South. 240 Central Park South is a residential building in Midtown Manhattan in New York City. That night changed how I see the island.",
+        "emoji": "🌙"
+      }
     }
   ]
 }

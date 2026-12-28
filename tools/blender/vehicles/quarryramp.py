@@ -15,11 +15,12 @@ colour('concrete_a', 0xa9a69e, 0, .92); colour('concrete_b', 0x9c988f, 0, .93); 
 CON = ['concrete_a', 'concrete_b', 'concrete_c']
 def fill(x): return TOP if x > -LEVEL else max(0, TOP - (-LEVEL - x) * .15)
 def block(x0, x1, y, z0, z1, k, top):
-    m = CON[k % 3]; box(x0+.004, x1-.004, y+.003, y+B-.003, z0+.004, z1-.004, m, .03)
+    # (its chamfered edges run through from side to side: the joint shows on both faces, and the blocks sit right on one another)
+    c = .03; prism([(x0+c, y), (x1-c, y), (x1, y+c), (x1, y+B-c), (x1-c, y+B), (x0+c, y+B), (x0, y+B-c), (x0, y+c)], z0, z1, CON[k % 3], b=0)
     if top:      # the knobs the next course would sit on
         n = max(1, round((x1-x0)/.8))
         for i in range(n):
-            x = x0 + (i+.5)*(x1-x0)/n; loft([[(x+r*a, y+h, (z0+z1)/2+r*b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r, h in ((.20, B-.01), (.15, B+.09))], m, b=.01)
+            x = x0 + (i+.5)*(x1-x0)/n; loft([[(x+r*a, y+h, (z0+z1)/2+r*b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for r, h in ((.20, B-.005), (.15, B+.09))], m=CON[k % 3], b=0)
 end = -LEVEL - RUN
 for s in (-1, 1):
     z0, z1 = (HALF, HALF+B) if s > 0 else (-HALF-B, -HALF)
@@ -34,7 +35,7 @@ for s in (-1, 1):
 # the head wall under the truck's tail, with a steel edge, and the timber the wheels come up against
 for c in range(3):
     for i, (a, b) in enumerate(((-2.0, -.4), (-.4, 1.2), (1.2, 2.0)) if c % 2 else ((-2.0, -1.2), (-1.2, .4), (.4, 2.0))): block(-B, 0, c*B, a, b, i + c, False)
-box(-B, 0, 2.403, TOP-.002, -2.0, 2.0, 'concrete_b', .02); box(-.10, .012, TOP-.16, TOP+.012, -1.99, 1.99, 'plate', .006)
-box(-.21, -.015, TOP, TOP+.20, -1.55, 1.55, 'timber', .02)
+box(-B, 0, 2.4, TOP, -2.0, 2.0, 'concrete_b', .02); box(-.10, .012, TOP-.16, TOP+.012, -1.99, 1.99, 'plate', .006)
+box(-.21, -.015, TOP-.004, TOP+.20, -1.55, 1.55, 'timber', .02)
 for z in (-1.3, 0, 1.3): box(-.225, .0, TOP+.05, TOP+.13, z-.04, z+.04, 'plate', .004)
 finish('quarryramp')

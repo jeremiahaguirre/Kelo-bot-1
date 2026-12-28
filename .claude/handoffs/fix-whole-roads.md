@@ -1,5 +1,5 @@
 # Driving #70 (2026-12-28), branch fix/whole-roads (Driving #69's handoff: git show a62395f:.claude/handoffs/fix-whole-roads.md). No PR.
-The last check round on the final code is running as this is written; its result is in the message to the coordinator (4271 of 4271 affected tests with --base 74984ff89 passed two small commits earlier; smoke 168 real models, 0 page errors; both builds good).
+Code tip 94dfb5d76. On it: 4279 of 4279 affected tests (462 files, --base 74984ff89), smoke 168 real models and 0 page errors, build:site and build:web good. The hauls were played on f8fa6b92e and the two commits before it (after that only js/mining.js changed). In no haul or trip does a vehicle touch anything. He himself does by the bulldozer: 5.2 s in 1290 s, 6.9 cm at the worst (its haul, no LA; not compared with live, whose haul never sets off).
 ## BUG-630, cured. Paver to (100,-22) and home, low-loader home: true with seeds 7 and 11, with and without LA (before: false in all four)
 1. With LA: llWayOut took the way home for granted from 260 u on, so the paver was let down 31 u off where the rig can't turn. Now looked at from everywhere (it finds ways from 420 u, under 0.7 s).
 2. Without LA: the rig stood with its trailer turned 0.11 rad, but its shape on the map was one straight box; his way to the cab led through the trailer. Now two boxes (llTwoBoxes; js/machinepark.js, js/driving.js drvOtherVehicles).
@@ -10,7 +10,7 @@ The last check round on the final code is running as this is written; its result
 Live fails: excavator to (72,-60) and to (-150,-100), dozer to (100,-22).
 ## The two slow ones: right as they are
 Pickup in the garage hall: the same drives to the metre; four times in and out of the cab, 2 to 3.5 s longer each (doors by hand). Dump truck home without LA: the trip before it ends 11 s sooner facing the other way, so the turn falls in the way home; the two together 72 s on both.
-## BUG-618: the spoil goes to a side clear of every road (js/mining.js digOnRoad), old piles on a road are moved. Unit tests only, not played.
+## BUG-618: the spoil goes to a side clear of every road (js/mining.js digOnRoad), where there is one (else any side, or a treasure close by a road could never be dug up), old piles on a road are moved. Unit tests only, not played.
 ## Next
 Home 11 and farm 8 as whole roads (not begun), roads.jpg, BUG-600 (js/roadworks.js base: 1 + t/3 minutes at the stockpile, then the load is just shown: it needs something that loads it), 605, 606.
 New, no numbers: the dump truck comes to stand 40 degrees crooked in its bay beside the excavator (73.0,-160.6; "near-enough", js/vehiclesolid.js vsStopped).

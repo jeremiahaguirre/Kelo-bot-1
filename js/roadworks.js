@@ -1339,10 +1339,33 @@ const RW_STAGE_LOOK = {
   asphalt: { color: 0x3a3a3c, rough: 0.92, lift: 0.07, wide: 0, floor: 'asphalt' }
 };
 const rwMatCache = {};
+// The earth and gravel beside his roads: the floors' own pictures (js/surfaces.js) and the snow of the season, one look at the picture a pixel (its edge is
+// ragged by the same look, not see-through). Laid as floors (js/floors.js) and as a layer over the ground they cost 7 to 12 % of a frame beside the road.
+// How wet it is every lit material knows (js/matterstate.js)
+function rwEarthMat(surface, drifted = false, color = 0xffffff) {
+      const S = SURFACES[surface], D = surfaceDrawn(S.drawn), m = new THREE.MeshStandardMaterial({ color, vertexColors: true, roughness: 1 });
+      const U = { rwPic: { value: D.map }, rwMean: { value: D.mean }, rwTile: { value: 1 / (S.tile * 1.6) }, keloSnow: typeof SEASON_SNOW !== 'undefined' ? SEASON_SNOW : { value: 0 } };
+      const photo = P => { U.rwPic.value = P.map; U.rwMean.value = S.mean ? (S.mean[0] + S.mean[1] + S.mean[2]) / 3 : 0.5; };
+      if (typeof surfacePhoto === 'function') { const P = surfacePhoto(surface, photo); if (P) photo(P); }
+      m.onBeforeCompile = s => {
+        Object.assign(s.uniforms, U);
+        s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vRwXZ;').replace('#include <project_vertex>', '#include <project_vertex>\nvRwXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vRwXZ; uniform sampler2D rwPic; uniform float rwMean; uniform float rwTile; uniform float keloSnow;')
+          .replace('#include <color_fragment>', `float rwLum = dot(texture2D(rwPic, vRwXZ * rwTile).rgb, vec3(0.3333)) / rwMean;
+  #ifdef USE_COLOR_ALPHA
+  if (vColor.a < 0.98 && vColor.a < rwLum * 0.62) discard;
+  #endif
+  diffuseColor.rgb *= vColor.rgb * clamp(rwLum, 0.35, 1.9);
+  if (keloSnow > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.85, 0.91), keloSnow * ${drifted ? 'min(1.0, 0.78 + 0.25 * rwLum)' : 'smoothstep(0.7, 1.5, rwLum) * 0.8'});`);
+      };
+      m.customProgramCacheKey = () => 'rw-earth' + (drifted ? '-drifted' : '');
+      Object.assign(m.userData, { floor: surface, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true });
+      return m;
+    }
 function rwMat(key, look) {
       if (rwMatCache[key]) return rwMatCache[key];
       // (new asphalt has no cracks, stains or patches yet)
-      const m = look.floor && typeof floorMaterial === 'function' ? floorMaterial(look.floor, { color: look.color, snow: true, ...(look.rough ? { rough: look.rough } : {}), ...(look.floor === 'asphalt' ? { wear: 0.15, stains: 0, cracks: 0 } : {}), ...(look.plain ? { size: null } : {}), ...(look.drifted ? { drifted: true } : {}), ...(look.extra ? { extra: look.extra } : {}) })
+      const m = look.earth ? rwEarthMat(look.earth, look.drifted, look.color) : look.floor && typeof floorMaterial === 'function' ? floorMaterial(look.floor, { color: look.color, snow: true, ...(look.rough ? { rough: look.rough } : {}), ...(look.floor === 'asphalt' ? { wear: 0.15, stains: 0, cracks: 0 } : {}), ...(look.plain ? { size: null } : {}), ...(look.drifted ? { drifted: true } : {}), ...(look.extra ? { extra: look.extra } : {}) })
         : new THREE.MeshStandardMaterial({ color: look.color, roughness: look.rough || 1, ...look.extra });
       rwMatCache[key] = m;
       return m;
@@ -1459,20 +1482,20 @@ function proRoadMesh(e) {
       strip(cur, 0, prog);
       if (prev) strip(prev, prog, 1);
       // The gravel shoulders beside the asphalt, down to the ground (before it the base lies as wide, RW_STAGE_LOOK)
-      const paved = ['primed', 'hot', 'asphalt'].includes(cur) || ['primed', 'hot', 'asphalt'].includes(prev), side = (geo, key, look, name) => { if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat(key, look)), { name, receiveShadow: true })); };
-      if (paved && !e.runway) side(rwVergeGeo(e, W, [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.4, 0.034, 0x9a8f7c, 1], [RW_SHOULDER + 0.06, 0.004, 0x877c69, 1]], 0.6, (s, d) => ({ out: rwWaver(d * 2.1, s) * 0.07, up: 1, on: 1 })), 'shoulder', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true } }, 'road shoulder');
-      if (cur === 'asphalt' && !e.runway) side(rwEndGeo(e, W), 'end', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true, transparent: true, depthWrite: false } }, 'road shoulder');
+      const paved = ['primed', 'hot', 'asphalt'].includes(cur) || ['primed', 'hot', 'asphalt'].includes(prev), side = (geo, key, look, name) => { if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat(key, look)), { name, receiveShadow: true, renderOrder: -2, userData: { castLocked: true, noShadow: true } })); };   // (drawn before the ground (js/roads.js: -1) and solid, its edge a grain, not a haze: the ground under it is not worked out as well. As a layer over it, it cost 7 to 12 % of a frame)
+      if (paved && !e.runway) side(rwVergeGeo(e, W, [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.4, 0.034, 0x9a8f7c, 1], [RW_SHOULDER + 0.06, 0.004, 0x877c69, 1]], 1.1, (s, d) => ({ out: rwWaver(d * 2.1, s) * 0.07, up: 1, on: 1 })), 'shoulder', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true } }, 'road shoulder');
+      if (cur === 'asphalt' && !e.runway) side(rwEndGeo(e, W), 'end', { earth: 'gravel' }, 'road shoulder');
       // Drainage: the side ditches and the culvert with its headwalls
       if (e.ditches) {
-        const geo = rwVergeGeo(e, W, RW_DITCH, len > 200 ? step : 0.5, rwDitchAt, 1.7);
+        const geo = rwVergeGeo(e, W, RW_DITCH, len > 200 ? step : 0.9, rwDitchAt, 1.7);
         // (the drawn ground lies under it, at every level: js/roads.js)
         if (geo && typeof groundStaysUnder === 'function') groundStaysUnder(`ditch:${e.id}:${e.x},${e.z},${e.toX},${e.toZ}`, geo);
-        side(geo, 'ditch', { floor: 'soil', color: 0xffffff, drifted: true, extra: { vertexColors: true, transparent: true, depthWrite: false } }, 'road ditch');
+        side(geo, 'ditch', { earth: 'soil', drifted: true }, 'road ditch');
       }
       // (the pipe and the walls themselves are under the ground, where nobody sees them: a real headwall's top is level with the shoulder. Drawn as
       // solid blocks 5 and 10 cm under it his machines, that turn off the road over them, went through them: BUG-572)
       if (typeof rwDrainOpen === 'function' && rwDrainOpen(e)) g.add(rwDrainMesh(e));
-      if (e.culvert && e.headwalls && !e.runway) side(rwCulvertGeo(e, W), 'culvert', { floor: 'concrete', color: 0xb4b2ab, plain: true, extra: { vertexColors: true } }, 'road culvert top');
+      if (e.culvert && e.headwalls && !e.runway) side(rwCulvertGeo(e, W), 'culvert', { earth: 'floorconcrete', color: 0xb4b2ab }, 'road culvert top');
       // Survey stakes with orange flagging along both edges (gone once the base is down)
       const staked = ['staked', 'cleared', 'graded', 'subgrade'].includes(cur) || ['staked', 'cleared', 'graded', 'subgrade'].includes(prev);
       if (staked && typeof perfInstances === 'function') {

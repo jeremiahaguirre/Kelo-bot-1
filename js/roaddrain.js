@@ -29,7 +29,7 @@ function rwInGround(m, U) {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRwAt; varying vec2 vRwP; uniform vec3 rwO; uniform vec2 rwDir; uniform vec4 rwBox;\nfloat rwHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat rwNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rwHash(i), rwHash(i + vec3(1, 0, 0)), f.x), mix(rwHash(i + vec3(0, 1, 0)), rwHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rwHash(i + vec3(0, 0, 1)), rwHash(i + vec3(1, 0, 1)), f.x), mix(rwHash(i + vec3(0, 1, 1)), rwHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }')
           .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef RW_SOIL
-  diffuseColor.rgb *= 0.62 + 0.42 * rwNoise(vRwAt * 5.0) + 0.38 * rwNoise(vRwAt * 17.0);
+  diffuseColor.rgb *= 0.6 + 0.8 * rwNoise(vRwAt * 9.0);
 #endif
   // (less of the sky reaches down into it)
   diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.0, 1.0, rwO.y - vRwAt.y);`)
@@ -62,7 +62,8 @@ function rwDrainMesh(e) {
       g.position.set(T.x, T.y, T.z); g.rotation.y = T.rot; g.name = 'road drain';
       const U = { rwO: { value: new THREE.Vector3(T.x, T.y, T.z) }, rwDir: { value: new THREE.Vector2(Math.cos(T.rot), Math.sin(T.rot)) }, rwBox: { value: new THREE.Vector4(-w, w, -T.half, -T.half) } };
       const mat = o => rwInGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...o }), U), soil = mat({ defines: { STANDARD: '', RW_SOIL: '' } }), steel = mat({ roughness: 0.42, metalness: 0.65 }), pale = mat({ roughness: 0.85 });
-      const add = (geo, m, name, to = g) => { const q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; to.add(q); return q; };
+      const add = (geo, m, name, to = g) => { const q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; q.renderOrder = -2; to.add(q);   // (first: the ground behind the opening is not worked out as well)
+        return q; };
       const dirt = (c, x, y, z) => { const k = rwDrainRough(x * 2 + y * 3, z * 2); c.setHex(y > -0.3 ? 0x7a6047 : 0xc79a6a).multiplyScalar(1 + k * 0.12); };   // (the dark topsoil above, clay under it)
       // the four sides, facing in
       const side = (len, x, z, ry) => { const q = new THREE.PlaneGeometry(len, D.deep, Math.ceil(len * 4), 5); q.translate(0, -D.deep / 2, 0); q.rotateY(ry); q.translate(x, 0, z); rwDrainPaint(q, dirt); return add(q, soil, 'road drain trench'); };
@@ -242,7 +243,7 @@ async function rwLayDrain(t, e, mixer, pour) {
         return kept();
       }
       // 3. the headwalls: the mixer backed up short of the trench, forms, concrete
-      if ((c.wall || 0) < 2) {
+      if ((c.wall || 0) < 2 || (c.forms || 0) > 0) {
         const r = await pour(); if (r !== true) return r;
         const to = rwAlong(e, c.d + k * RW_MIXER_OFF / len);
         await rwClearLine(e, [mixer.id]);
@@ -251,9 +252,12 @@ async function rwLayDrain(t, e, mixer, pour) {
         say('pouring the headwalls', 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
         const x = k * (D.wide / 2 + D.edge);
         try {
-          for (let i = Math.floor(c.forms || 0); i < 2; i++) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'kneel'; await earthWait(1500); c.forms = i + 1; const R = rwDrains.get(e.id); if (R) rwDrainPose(R); await earthWait(1500); state.microPose = 'normal'; }
+          if ((c.wall || 0) < 0.5) for (let i = Math.floor(c.forms || 0); i < 2; i++) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'kneel'; await earthWait(1500); c.forms = i + 1; const R = rwDrains.get(e.id); if (R) rwDrainPose(R); await earthWait(1500); state.microPose = 'normal'; }
           mixer.pouring = true;
           for (let i = Math.floor(c.wall || 0); i < 2; i++) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); rwDrainSpade(); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'digging'; if (!(await rwDrainMove(e, 'wall', i + 1, 7000))) return false; state.microPose = 'normal'; }
+          // (the forms out again, by hand, the one he is at first)
+          rwDrainHandsFree();
+          for (let i = 1; i >= 0; i--) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'kneel'; await earthWait(1500); c.forms = i; const R = rwDrains.get(e.id); if (R) rwDrainPose(R); state.microPose = 'normal'; }
         } finally { c.wall = Math.floor((c.wall || 0) + 1e-6); mixer.pouring = false; rwDrainHandsFree(); }
         if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
         return kept();

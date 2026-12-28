@@ -129,6 +129,8 @@ const KELO_ROADS = [
   { id: 'shore_promenade', name: 'Shore Promenade', kind: 'path', w: 2.4, pts: [[-24, 6.5], [19, 6.5]] },
   { id: 'garden_lane', name: 'Garden Lane', kind: 'path', w: 1.6, pts: [[-13.4, -5.2], [-13.4, 5.3]] },
   { id: 'netnode_lane', name: 'NetNode Lane', kind: 'path', w: 2.0, pts: [[4.65, -5.2], [4.65, 5.4]] },
+  // (its mouth on Main Street, flared as a real path's corner is: a bike came round a square one, 2 u wide, and could not turn into it, BUG-511)
+  { id: 'netnode_lane_mouth', name: 'NetNode Lane', kind: 'path', w: 4.6, pts: [[4.65, -6.2], [4.65, -5.1]] },
   { id: 'workshop_road', name: 'Workshop Road', kind: 'gravel', w: 5.6, pts: [[31.2, 3.4], [33, 5.2], [56.5, 5.2], [65, 5.2]] },
   // The way over the range (pathPassRoute, js/scene.js). `through`: nothing parks on it (reparkOldVehicles).
   // (2026-12-15: on to (66, -32), where Pass Road's two lanes start clear of the Workshop's south-east corner)

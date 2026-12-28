@@ -243,3 +243,15 @@ describe('follow camera: no pumping while he stands', () => {
     assert.ok(Math.min(...r) >= 0.25, 'nearest to the post: ' + r.join(' '));
   });
 });
+
+// (the lathe on Low took 3 to 7 % longer: the lens at rest changed by its last digit, and every lamp went to the graphics card again)
+test('a lens at rest stays the same number for number, and one that moves is never left behind', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/followcam.js'), 'utf8');
+  const a = src.indexOf('const FCAM_REST'), b = src.indexOf('\n}\n', a) + 3, ctx = require('node:vm').createContext({ Math });
+  require('node:vm').runInContext(src.slice(a, b) + '\nthis.put = fcamPut; this.lens = fcamPutLens; this.REST = FCAM_REST;', ctx);
+  const v = { set(x, y, z) { this.x = x; this.y = y; this.z = z; } }, seen = new Set();
+  for (let i = 0; i < 200; i++) { ctx.put(v, ctx.lens, 44.127 + (i % 3) * 7.1e-15, 15.823, -53.363 - (i % 2) * 7.1e-15); seen.add([v.x, v.y, v.z].join()); }
+  assert.equal(seen.size, 1, 'it still changes by its last digit');
+  for (let i = 1; i <= 1000; i++) { const x = 44.127 + i * 3e-7; ctx.put(v, ctx.lens, x, 15.823, -53.363); assert.ok(Math.abs(v.x - x) <= ctx.REST, 'left behind by ' + (v.x - x)); }
+  for (const f of ['camera.position.set(V.p', 'controls.target.set(V.look']) assert.ok(!src.includes(f), f + ' goes round it');
+});

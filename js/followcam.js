@@ -587,6 +587,14 @@ function fcamBoxRoom(b, S, x, y, z, m) {
   return r;
 }
 
+// The lens at rest is at rest: it is put anew only once it is a millionth of a unit off. Standing at the lathe it changed by its last digit (7e-15 u) in every
+// third frame, or not, by where he happened to stand; each time the renderer took it for another view and sent every lamp to the graphics card again
+const FCAM_REST = 1e-6, fcamPutLens = { x: NaN, y: 0, z: 0 }, fcamPutLook = { x: NaN, y: 0, z: 0 };
+function fcamPut(v, was, x, y, z) {
+  if (!(Math.abs(x - was.x) < FCAM_REST && Math.abs(y - was.y) < FCAM_REST && Math.abs(z - was.z) < FCAM_REST)) { was.x = x; was.y = y; was.z = z; }
+  v.set(was.x, was.y, was.z);
+}
+
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
   const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(state.riding);
@@ -651,11 +659,11 @@ function fcamFrame(dt) {
     if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + Math.max(FCAM_OUT_SPEED, near ? (FCAM_NEED - V.wall) * 5 : 0) * dt);
   }
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
-  camera.position.set(V.p.x, V.p.y, V.p.z);
+  fcamPut(camera.position, fcamPutLens, V.p.x, V.p.y, V.p.z);
   // (taken on from another view: what it looks at moves over too, not at once)
   V.lookK = Math.min(1, V.lookK + dt / 0.6);
   const lk = V.lookK * V.lookK * (3 - 2 * V.lookK);
-  controls.target.set(V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
+  fcamPut(controls.target, fcamPutLook, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
   fcamFadeStep(T, dt);

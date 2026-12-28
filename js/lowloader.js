@@ -1639,8 +1639,10 @@ function llTransportWanted(v, target, opts) {
       return Math.hypot(target.x - v.x, target.z - v.z) > LL_TRANSPORT_MIN;
     }
 async function lowloaderTransport(v, to, job) {
+      // (the haul holds isPracticing, llCarryRun: left on after a drive that was no job's of his, he was never free again and the paver was not fetched home, BUG-630)
+      const held = state.isPracticing;
       llRecovering = true; llHauling = v.id;
-      try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; }
+      try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; state.isPracticing = held; }
     }
 // The land round the place it goes to, looked over before the way there is planned: what was built there since is on the map then
 const LL_LAND = 90;

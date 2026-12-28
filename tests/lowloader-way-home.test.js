@@ -33,3 +33,12 @@ describe('the low-loader standing with its trailer turned', () => {
     assert.ok(Math.abs(r.x - r.hl * Math.cos(r.a) - (126.96 - 19.44 * Math.cos(0.111))) < 1e-6, 'to its tail');
   });
 });
+
+describe('after a haul of his own', () => {
+  it('he is as free as he was before it, whichever way it ends', async () => {
+    const ctx = game();
+    for (const [was, end] of [[false, 'true'], [true, 'true'], [false, '(() => { throw new Error("x"); })()']]) {
+      assert.equal(await runInCtx(ctx, `(async () => { state.isPracticing = ${was}; llTransportRun = async () => { state.isPracticing = true; return ${end}; }; try { await lowloaderTransport({ id: 'p' }, { x: 0, z: 0 }, ''); } catch (e) {} return state.isPracticing; })()`), was);
+    }
+  });
+});

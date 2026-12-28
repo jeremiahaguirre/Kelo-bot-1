@@ -7,7 +7,7 @@
 // It is a part of the climb (js/kelo-cab.js): the climb's clip stands still while he is at the door on his feet.
 // Metres in the model's frame. out, in: where his palm goes on the shut door; open: how far it opens (rad); perch: worked from a step, step: how high that is (keloDoorPerch); len: from its hinge to its edge;
 // way: where he stands with the door that far open [rad, x, z]; via: round its edge; s: which hand (r: the driver's left); rail: from where to where his hand slides along
-// the pull inside; first: how far he opens it before he moves out; push: hinged in front, but pushed out the last of its way all the same (the helicopter's, onto its strut); back: hinged at the back (he turns to it from the hips, keloDoorTwist, shuts the last of it from the seat, and getting out pushes it the last of its way, KELO_DOOR.shove); rate: rad/s from the ground; at: in the doorway, where the climb itself starts and ends.
+// the pull inside; first: how far he opens it before he moves out; push: hinged in front, but pushed out the last of its way all the same (the helicopter's, onto its strut); back: hinged at the back (he turns to it from the hips, keloDoorTwist, shuts the last of it from the seat, and getting out pushes it the last of its way, KELO_DOOR.shove); rate: rad/s from the ground; brisk: up to where in the climb, and how much faster; at: in the doorway, where the climb itself starts and ends.
 const KELO_DOORS = {
   pickup: { hinge: [0.98, -0.8], len: 1.21, out: [-0.09, 0.915, -0.87], in: [0.32, 0.80, -0.72], open: 1.1, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.63], [0.75, 0.12, -1.98], [1.1, 0.45, -2.15]], via: [0.06, -1.98], at: [0.16, -1.42] },
   // the road trucks: the handle low on the door, worked from the ground; he goes up their steps with the open door on his one side and the grab bar in his other hand
@@ -30,7 +30,7 @@ const KELO_DOORS = {
   // the high cabs: their doors come down over the top step, the handle on that part
   lowloader: { hinge: [1.95, -1.22], len: 1.34, s: 'r', out: [0.75, 1.33, -1.255], in: [1.18, 2.34, -1.07], rail: [0.98, 1.38], open: 0.96, way: [[0, 0.49, -1.55], [0.35, 0.67, -2.00], [0.75, 1.02, -2.43], [0.96, 1.21, -2.56]], via: [0.74, -2.33], at: [1.04, -1.80] },
   // the helicopter: his door is on its right (+z), hinged in front; from the ground, then over the skid
-  helicopter: { hinge: [0.556, 0.585], len: 0.90, s: 'l', out: [-0.22, 0.94, 0.61], in: [0.30, 1.05, 0.505], rail: [0.2, 0.42], tuck: [0.6, 0.05, 0.75, 0.2], open: 1.35, push: true, shove: 2.8, way: [[0, -0.45, 1.10], [0.4, -0.35, 1.42], [0.8, -0.10, 1.72], [1.35, 0.34, 1.88]], via: [-0.14, 1.9], at: [-0.03, 1.45] },
+  helicopter: { hinge: [0.556, 0.585], len: 0.90, s: 'l', out: [-0.22, 0.94, 0.61], in: [0.30, 1.05, 0.505], rail: [0.2, 0.42], tuck: [0.6, 0.05, 0.75, 0.2], open: 1.35, push: true, shove: 2.8, brisk: [0.38, 2.2], way: [[0, -0.45, 1.10], [0.4, -0.35, 1.42], [0.8, -0.10, 1.72], [1.35, 0.34, 1.88]], via: [-0.14, 1.9], at: [-0.03, 1.45] },
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
 };
 KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
@@ -230,6 +230,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
         if (inn && !shut && cur.t > cur.clip.d - 0.12) { cur.t = Math.min(cur.t, cur.clip.d - (S.up ? 0.02 : 0.06)); if (!S.up || cur.t > cur.clip.d - 0.03) { cur.sp = 0; S.sat = (S.sat || 0) + dt; } }   // (seated, till it is shut)
         // (he goes no further in than his arm has the door, till it is as near as it can come behind him)
         if (S.up && inn && !shut && S.u > (K.back ? K.take + 0.06 : 0.72) && !(K.slow && S.u < K.stop[0] && S.far > KELO_DOOR.arm) && (!keloDoorHeld(S) || (K.stop && S.u >= K.stop[0]) || keloDoorAt(S) > S.least + (S.far > KELO_DOOR.arm * 0.85 ? 0.03 : 0.15)) && (!K.back || keloDoorAt(S) > (K.last || 0.45)) && (S.wait = (S.wait || 0) + dt) < 2) cur.sp = 0;   // (hinged behind him: the last of it from the seat)
+        if (K.brisk && inn && S.u < K.brisk[0]) cur.sp *= 1 + (K.brisk[1] - 1) * Math.min(1, (K.brisk[0] - S.u) / 0.08);   // (both feet still on the ground, only his hand on its way to the bar: he stood 1.6 s before the open door)
         if (K.slow && inn && !shut && S.u > K.take && keloDoorHeld(S) && keloDoorAt(S) > K.last) { const at = keloDoorAt(S); cur.sp *= Math.max(K.slow, Math.min(1, (KELO_DOOR.arm * 1.02 - S.far) / 0.13, 1 - (at - S.least - 0.05) / 0.3)); }   // (a wide cab: no faster in than the door comes after him)
         if (shut) { S.part = 'done'; S.let = 0; }
       } else {

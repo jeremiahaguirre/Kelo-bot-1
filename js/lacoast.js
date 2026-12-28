@@ -2209,7 +2209,7 @@ async function laWaxBoard() {
     }
 // The leash off the board's tail and round the ankle of his back foot, or off that and coiled on the tail again (js/lasurfmark.js), while the board lies on the sand
 // (g: its handle). He goes along it to its tail, kneels beside it, and one hand brings the cuff while the cord runs out of its coil; both close it round his leg
-const LA_STRAP = { back: 0.66, side: 0.3 };   // (so far short of the coil's middle he stands; so far from the board's rail)
+const LA_STRAP = { back: 0.66, side: 0.37 };   // (so far short of the coil's middle he stands; so far from the board's rail)
 async function laStrapLeash(g, on) {
       const L = laSurfLeash; if (L.board !== g.userData.board || on === L.cuff > 0) return;
       const yaw = indoorTrip.rotY, home = laHere(), A = laSurfAnkle(), e = L.rings - 1; laSurfLeashBoard();

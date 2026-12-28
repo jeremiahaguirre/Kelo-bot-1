@@ -1789,9 +1789,10 @@ function fireflyPlace(i) {
     }
     const sGeo = new THREE.BufferGeometry();
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-    const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, transparent: true, opacity: 0.72, depthWrite: false });
+    const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, map: roundPointTexture(), transparent: true, opacity: 0.72, depthWrite: false });   // (soft and round: bare points are squares)
     seasonPts = perfDriftBall(new THREE.Points(sGeo, sMat), 6.3);
     seasonPts.visible = false;
+    if (typeof matterFallStops === 'function') matterFallStops(seasonPts);   // (none under a roof: white squares hung in the room at NetNode)
     scene.add(seasonPts);
 
     // Collect road/concrete materials for rain sheen

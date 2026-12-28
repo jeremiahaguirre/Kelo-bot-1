@@ -57,13 +57,13 @@ function lakeFrozen() {
     }
 
 // What the ice looks like, in his words: as applyIceLook draws it, or he called an all but clear skin "hard and white" (BUG-648)
-const ICE_CLEAR_CM = 5, ICE_WHITE_CM = 15;
-function iceLookWords(cm = iceThicknessCm()) { return cm < ICE_CLEAR_CM ? 'skin' : cm < ICE_WHITE_CM ? 'dark' : 'white'; }
+const ICE_CLEAR_CM = 5, ICE_THICK_CM = 15;
+function iceLookWords(cm = iceThicknessCm()) { return cm < ICE_CLEAR_CM ? 'skin' : cm < ICE_THICK_CM ? 'dark' : 'thick'; }
 const ICE_SAY = {
-  edge: { skin: "There's a thin skin of ice on the lake. I'm not stepping on that.", dark: "The lake has gone hard and dark. I'm not stepping on it until I know it holds.", white: "The lake has gone hard and white. I'm not stepping on it until I know it holds." },
-  first: { skin: 'A thin skin of ice lies over the lake! I can still see the water under it. Could it ever hold me?', dark: 'The whole lake has frozen over. The ice is dark, like glass. It looks like I could walk on it... but could I?', white: 'The whole lake has turned hard and white. It looks like I could walk on it... but could I?' },
-  diary: { skin: 'the cold put a thin skin of ice on the lake, so clear that I could see the water under it. That would never hold me, and deep water is right below it.', dark: 'the cold turned the top of the lake into dark, smooth ice. It looks solid enough to walk on, but deep water is still under it.', white: 'the cold turned the top of the lake into ice. It looks solid enough to walk on, but deep water is still under it.' },
-  mind: { skin: 'a thin, clear skin of ice has formed on the lake; it could not hold you', dark: 'the lake has frozen over, dark and smooth, and you do not know yet whether it would hold you', white: 'the lake has turned hard and white and you do not know yet whether it would hold you' }
+  edge: { skin: "There's a thin skin of ice on the lake. I'm not stepping on that.", dark: "The lake has gone hard and dark. I'm not stepping on it until I know it holds.", thick: "The lake has frozen hard, and snow drifts over it. I'm not stepping on it until I know it holds." },
+  first: { skin: 'A thin skin of ice lies over the lake! I can still see the water under it. Could it ever hold me?', dark: 'The whole lake has frozen over. The ice is dark, like glass. It looks like I could walk on it... but could I?', thick: 'The whole lake has frozen hard, and snow drifts over it. It looks like I could walk on it... but could I?' },
+  diary: { skin: 'the cold put a thin skin of ice on the lake, so clear that I could see the water under it. That would never hold me, and deep water is right below it.', dark: 'the cold turned the top of the lake into dark, smooth ice. It looks solid enough to walk on, but deep water is still under it.', thick: 'the cold turned the top of the lake into ice. It looks solid enough to walk on, but deep water is still under it.' },
+  mind: { skin: 'a thin, clear skin of ice has formed on the lake; it could not hold you', dark: 'the lake has frozen over, dark and smooth, and you do not know yet whether it would hold you', thick: 'the lake has frozen hard, with drifts of snow on it, and you do not know yet whether it would hold you' }
 };
 
 // Which winter it is, so he tests the ice again each year

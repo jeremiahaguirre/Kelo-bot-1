@@ -17,12 +17,12 @@ for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) { const k = 
     if (day) ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + +day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     while (C.now < 40000) await C.go(50); const cal = ensureCalendar(); cal.epoch -= ((+hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;
     let done = false, r = ''; const wait = ms => new Promise(q => setTimeout(q, ms)), put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
-    (async () => { try { if (la) { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laTripTeleport(); await wait(6000); } r = await window.__setup(wait, put); } catch (e) { r = 'ERR ' + e.stack; } done = true; })();
+    (async () => { try { if (la) { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200); const g = laTripTeleport(); for (let i = 0; i < 300 && !(laWorld && laTrip.phase === 'la'); i++) await wait(200); window.__say.push('LA ' + g + ' ' + laTrip.phase); await wait(6000); } r = await window.__setup(wait, put); } catch (e) { r = 'ERR ' + e.stack; } done = true; })();
     while (!done) await C.go(50); const t = C.now + run * 1000; while (C.now < t) await C.go(50); return JSON.stringify([r, worldNow().hour.toFixed(2), worldNow().dayOfYear, currentSeason(), window.__say]);
   }, { ...A, run: +A.run }));
   await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.g{visibility:visible!important}' }); await page.evaluate(() => renderer.domElement.classList.add('g'));
   for (const { n, v, la } of views) {
-    await page.evaluate(async ({ v, la }) => { const C = window.__clock, o = la ? LA_ORIGIN.x : 0; window.__cam = [v[0] + o, v[1], v[2], v[3] + o, v[4], v[5]]; if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; for (let i = 0; i < 4; i++) await C.go(33); }, { v, la });
+    await page.evaluate(async ({ v, la }) => { const C = window.__clock, o = la ? LA_ORIGIN.x : 0; window.__cam = [v[0] + o, v[1], v[2], v[3] + o, v[4], v[5]]; if (la) { Object.assign(indoorTrip.pos, { x: v[0] + o, z: v[2] + 3 }); await C.go(1500); } /* (in LA he goes along behind the lens: signs far from him are not drawn) */ if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; for (let i = 0; i < 4; i++) await C.go(33); }, { v, la });
     await page.screenshot({ path: path.join(out, n + '.jpg'), type: 'jpeg', quality: 88 });
     await page.evaluate(() => { window.__cam = null; });
   }

@@ -1508,7 +1508,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
         const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
-        let best = Infinity, least = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        let best = Infinity, least = Infinity, dWas = Infinity, lookAt = 0, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
           if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
@@ -1521,12 +1521,17 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
+          // (looked at every half second; and ten times a second whether it stands there already or goes away from it again: the dump truck, 2.1 u from its
+          // place, was off on a loop round to it, 14 s and 46 u, before the next look)
+          const away = d >= dWas - 0.01, look = now >= lookAt; dWas = d;
+          if (detour && (look || away) && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
             return resolve(true);
           }
+          if (!look) { setTimeout(check, 100); return; }
+          lookAt = now + 490;
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
           // (or further along the way it follows, though that leads away from the place first: with LA the paver's way round to the road is 280 u long,
@@ -1536,7 +1541,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           last = { x: p.x, z: p.z };
           if (onCheck) { try { onCheck(d); } catch (e) {} }
           if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);
-          setTimeout(check, 500);
+          setTimeout(check, 100);
         };
         check();
       });

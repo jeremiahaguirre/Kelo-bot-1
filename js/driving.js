@@ -500,6 +500,7 @@ function drvFromLevel(from, ask) {
       try { return ask(); } finally { railBridgeBot = high; }
     }
 const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
+const DRV_SPOT_FAR = 15;   // units
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -696,8 +697,10 @@ function* drvFindPathSteps(from, to) {
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
           manLoop({ x: from.x, z: from.z, h: state.botRotY || 0 }, manRouteTarget(from, out, me), me);
         if (Math.abs(dd) > 1.4 && !loops && !drvRoom(from.x, from.z, me)) {
-          const T = drvTurnSpot(from, state.botRotY || 0, me);
-          if (T) {
+          const T = drvTurnSpot(from, state.botRotY || 0, me), P = T && me.len >= MAN_CORNER_LEN && Math.hypot(T.x - from.x, T.z - from.z) > DRV_SPOT_FAR ? manRouteOpen(manRouteTarget(from, out, me), from, me) : null;
+          // (a long truck whose turning spot is that far off looks for a turn onto its way from here first, js/rigplan.js; the spot if there is none. The recovery
+          // truck went 24 u the other way to turn and came back past where it had stood: 235 u home for 153)
+          if (T && !(P && !manFailedHere({ x: from.x, z: from.z, h: state.botRotY || 0 }, P))) {
             const spot = { x: T.x, z: T.z }, way = T.cells && T.cells.length ? smooth(T.cells.map(point)) : [spot];
             drvState.turnSpot = spot;
             drvNote('turn-spot', { at: [spot.x, spot.z].map(n => +n.toFixed(1)) });

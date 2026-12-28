@@ -506,7 +506,7 @@ function fuelTowTurn(tow) { const m = vehicleMeshes[tow.id], me = m && typeof dr
 // The way there for the truck with the trailer behind it, both looked at, forward only (js/lowloader.js articWayJob): to the first of these
 // lines ({ goal, rotY }) it can get to. For driveVehicle's opts.planned; null: none, then it goes as before
 const FUEL_TOW_BENDS = [1, 1.5, 2.2], FUEL_TOW_LOOKS = 15000, FUEL_TOW_TRIES = 12;
-function fuelTowWay(tow, lines) {
+function fuelTowWay(tow, lines, v = null) {
       const m = vehicleMeshes[tow.id];
       if (!m || !fuelDepotBowser || typeof articWayJob !== 'function' || typeof drvSize !== 'function' || typeof drvCell !== 'function') return null;
       return async from => {
@@ -515,12 +515,21 @@ function fuelTowWay(tow, lines) {
         const B = { kp: pb.cx - pb.len / 2, Lt: L, front: Array.from({ length: n + 1 }, (_, i) => x0 + (x1 - x0) * i / n), back: [L - T / 2, L, L + T - round], bx: b.x, bz: b.z, bends: FUEL_TOW_BENDS };
         // (only where both have room as they stop there)
         const stands = q => { if (q.rotY === undefined) return true; const h = q.rotY + Math.PI / 2, s = Math.sin(h), c = Math.cos(h); return articOn(B, articRoom(tow, from, [q.goal], round), q.goal.x, q.goal.z, h, q.goal.x + s * (B.kp - L), q.goal.z + c * (B.kp - L)).room > 0; };
+        let askew = null;
         for (const q of lines.filter(stands).slice(0, FUEL_TOW_TRIES)) {
           const room = articRoom(tow, from, [q.goal], round);
           const way = await articInSlices(articWayJob(tow, { turnR: me.turnR }, from, { x: q.goal.x, z: q.goal.z, h: q.rotY === undefined ? undefined : q.rotY + Math.PI / 2 }, [q.goal], room, B, FUEL_TOW_LOOKS));
-          if (way.length) return { goal: { ...q.goal }, path: [{ ...from, rev: false }, ...way.dense.map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }))] };
+          if (!way.length) continue;
+          const found = { goal: { ...q.goal }, path: [{ ...from, rev: false }, ...way.dense.map(p => ({ x: p.x, z: p.z, h: p.h, rev: false }))] };
+          if (!v || q.rotY === undefined) return found;
+          // (with the trailer as this way leaves it, 1 rad askew behind a short run in, not in line as the stop was chosen: can he get to the filler with the
+          // hose? By the excavator he could not, and it was all pulled round to another place, 28 s and 53 u. Such a one only where there is no other)
+          let bx = b.x, bz = b.z; for (const p of way.dense) ({ bx, bz } = articOn(B, null, p.x, p.z, p.h, bx, bz, false));
+          const e = way.dense[way.dense.length - 1], hx = e.x + Math.sin(e.h) * B.kp, hz = e.z + Math.cos(e.h) * B.kp;
+          if (fuelFootWay(v, tow, { x: e.x, z: e.z, rotY: e.h - Math.PI / 2, bowser: { x: bx, z: bz, rotY: Math.atan2(-(hz - bz), hx - bx) } }, fuelRound(v, tow))) return found;
+          askew = askew || found;
         }
-        return null;
+        return askew;
       };
     }
 
@@ -733,7 +742,7 @@ async function fuelBringToMachine(v, fuel, trips) {
             // (the best of them that has room for truck and trailer all the way, BUG-472; none: toward the best by whatever way it finds, and looked at anew from there)
             let there = false;
             if (line) {
-              let goal = line.goal; const plan = fuelTowWay(tow, lines), planned = plan && (async from => { const w = await plan(from); if (w) goal = w.goal; note('fuel-way', { found: Boolean(w), goal: [r1(goal.x), r1(goal.z)] }); return w; });
+              let goal = line.goal; const plan = fuelTowWay(tow, lines, v), planned = plan && (async from => { const w = await plan(from); if (w) goal = w.goal; note('fuel-way', { found: Boolean(w), goal: [r1(goal.x), r1(goal.z)] }); return w; });
               await driveVehicle(tow, line.goal, lbl, { rotY: line.rotY, via: line.via, towArtic: fuelTowTurn(tow), planned });
               there = Math.hypot(tow.x - goal.x, tow.z - goal.z) <= 4;
             }

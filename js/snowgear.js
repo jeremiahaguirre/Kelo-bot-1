@@ -346,8 +346,9 @@ function gearClearOfVehicles(x, z, mine) {
       });
     }
 const GEAR_TURNS = new Set(['crusher', 'screenplant']);
-// On a road he is building, or right beside it where his machines pass: never left there (the grader drove over them)
-const GEAR_ROAD_ROOM = 4.5;
+// On a road he is building, or beside it where his machines pass and turn: never left there (the grader drove over them, and the soil roller, that swings
+// wide for its second pass, over a pair 7.7 units from the road's line)
+const GEAR_ROAD_ROOM = 8.2;
 function gearOnRoadWorks(x, z) { return (state.worldEdits || []).some(e => e.type === 'road' && e.pro && e.stage && segDist(x, z, e) < (e.width || 0) / 2 + GEAR_ROAD_ROOM); }
 function gearWallSpot(p, mine = null) {
       if (Math.abs(p.x - HOUSE.x) < 3.5 && Math.abs(p.z - (HOUSE.z + HOUSE.d / 2)) < 3.5 || snowGearInHouse(p)) return { ...gearHomeSpot(), home: true };
@@ -367,7 +368,7 @@ function gearWallSpot(p, mine = null) {
       }
       // (no wall near: upright in the snow or the ground beside his way, not in it)
       const y = keloFloorAt(p.x, p.z);
-      for (let k = 0; !best && k < (mine ? 72 : 16); k++) {
+      for (let k = 0; !best && k < (mine ? 104 : 16); k++) {
         const a = k * Math.PI / 4, r = k < 8 ? 1.8 : k < 16 ? 2.6 : 2 + Math.floor(k / 8) * 1.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
         if (gearClearOfVehicles(x, z, mine) && !gearOnRoadWorks(x, z) && [[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
       }
@@ -409,6 +410,8 @@ async function snowGearAboard(v) {
       const has = gearWorn() || gearCarried();
       if (!has || state.riding || gearIndoors()) return false;
       if (gearVehAstride(v)) return gearWorn() ? gearOff(has, 'back') : false;
+      // (off for good until he sits in it: set aside 11 units off, clear of his road works, he put them on again for the way back to it, over and over)
+      gearRun.aboard = v.id;
       return gearVehBed(has, v) ? gearOff(has, 'veh', null, v) : gearOff(has, 'stand', gearWallSpot(state.botPos, v));
     }
 // Before anything he does not do on them (a way indoors that starts where he stands, his skates, the train): off, by the
@@ -461,7 +464,15 @@ function gearDoorAhead() {
       for (const [dx, dz] of [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) if (gearRoof({ x: goal.x + dx, z: goal.z + dz })) return goal;
       return null;
     }
+// On his way to the vehicle he has just taken them off for
+function gearBoarding() {
+      const v = gearRun.aboard && (state.vehicles || []).find(q => q.id === gearRun.aboard);
+      if (v && !state.riding && Math.hypot(v.x - state.targetPos.x, v.z - state.targetPos.z) < 12 && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < 30) return true;
+      gearRun.aboard = null;
+      return false;
+    }
 function gearWatch() {
+      if (gearRun.aboard && !gearRun.on && gearBoarding()) return;
       if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || gearIndoors() || !Object.keys(gearParts).length) return;
       if (currentPathKey !== gearRun.way) { gearRun.way = currentPathKey; gearRun.wayAt = performance.now(); }
       if ((typeof interiorVisitNow !== 'undefined' && interiorVisitNow) || snowGearInHouse(state.botPos)) return;   // (he comes out first)

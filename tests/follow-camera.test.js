@@ -149,6 +149,18 @@ describe('follow camera: third person over his shoulder', () => {
     assert.ok(r.most < 1, `largest move ${r.most.toFixed(2)}`);
   });
 
+  it('driving, shut off from behind him: along his steps it stops 6 u short of what he drives; on foot it comes nearer', { skip: !has }, () => {
+    // (backing into a bay it came along his trail to 1.5 u from him, through the mixer's drum, and swung round there)
+    const near = rideT => JSON.parse(run(`(() => { ${SETUP}
+      const wall = __box(-20, 20, 10.3, 13), up = FCAM_UP, cast = (o, d, a, far) => { const h = __hit(wall, o, d, a, far); return h <= far ? h : Infinity; };
+      const S = { x: 0, y: 2, z: 10 }, V = { p: { x: 0, y: 2, z: 0 }, s: { ...S }, trail: [1, 2.5, 4, 5.5, 7, 8.5].map(z => ({ x: 0, y: 2 - up, z })), rideT: ${rideT}, still: 0, blockT: 0, clearT: 0, stuckT: 0, short: false, reach: 99, cuts: 0, quick: 1 };
+      let least = 99; for (let i = 0; i < 300; i++) { fcamLensStep(V, S, 0, 0, 14, 1 / 30, cast, null); least = Math.min(least, Math.hypot(V.p.x - S.x, V.p.y - S.y, V.p.z - S.z)); }
+      return JSON.stringify({ least, cuts: V.cuts }); })()`));
+    const ride = near(5), foot = near(0);
+    assert.equal(ride.cuts, 0); assert.ok(ride.least > 5.9, `driving, nearest ${ride.least.toFixed(2)}`);
+    assert.ok(foot.least < 3, `on foot, nearest ${foot.least.toFixed(2)}`);
+  });
+
   it('neither his steps nor he in sight: what stands between opens, and the lens comes through, no cut', { skip: !has }, () => {
     const r = JSON.parse(run(`(() => { ${SETUP}
       let solid = [__box(-30, 30, 3, 3.4)], opened = 0;

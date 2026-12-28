@@ -11,7 +11,7 @@ No measured place on the farm is more than 2 % slower than live, at any level, d
 | packing shed | -6.2 (2.2) | -4.7 (0.6) | -7.4 (1.2) | -6.2 (0.5) | -5.3 (0.9) | -8.6 (1.0) |
 | yard | -11.3 (2.4) | -11.6 (1.5) | -13.6 (0.6) | -13.3 (0.8) | -11.6 (2.5) | -12.6 (2.8) |
 | winter (DOY=20), pump house | -5.9 (3.3) | -12.6 (2.8) | -8.0 (1.6) | -6.2 (2.9) | -1.8 (1.3) | -12.6 (2.5) |
-This is script time (perf-same draws nothing). The graphics card's own time was not measured: the farm has 7 to 34 % more triangles than live, draws from 27 % fewer to 2 % more.
+This is script time (perf-same draws nothing). The graphics card's own time was not measured: the farm has 7 to 34 % more triangles than live, draws from 23 % fewer to 2 % more.
 ## The measure was wrong (scripts/perf-same.cjs, cured). Older farm grids, Farm join #3's too, are not to be compared with this one
 1. Pump house and hen house were measured with the lens INSIDE a grain bin (picture black), the packing shed from in the machine shed's wall. New places; it now stops when another farm building stands close before the lens.
 2. He walked freely, stuck at the pump house in both builds 3.6 u apart. Now a rail, at most 0.10 u apart (NORAIL=1: as before).

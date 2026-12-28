@@ -1216,7 +1216,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const repo = state.githubRepos[Math.floor(Math.random() * state.githubRepos.length)];
     repo.commitMsg = COMMIT_MESSAGES[Math.floor(Math.random() * COMMIT_MESSAGES.length)];
     repo.updated = 'Just now';
-    state.githubCommits++;
+    githubCountCommit();
     renderGitHubTab();
     directKeloToActivity('cyber', `Pushed "${repo.commitMsg}" to ${repo.name}.`, 'Coding Session');
   });
@@ -1242,7 +1242,7 @@ window.addEventListener('DOMContentLoaded', () => {
       commitMsg: 'chore: initial commit',
       code: `// ${slug}\n// ${idea}\n// TODO: Kelo-1 will start coding this at the NetNode Cyber Cafe.`
     });
-    state.githubCommits++;
+    githubCountCommit();
     renderGitHubTab();
     directKeloToActivity('cyber', `Started a new repository: ${slug}.`, 'Visitor Repo Idea');
   });

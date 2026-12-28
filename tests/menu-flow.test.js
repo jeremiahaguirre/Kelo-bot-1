@@ -59,3 +59,21 @@ test('previews stand above the button that empties the world, and the sound butt
   assert.ok(html.indexOf('id="tryItPanel"') < html.indexOf('data-disclosure="world-reset"'));
   assert.match(html, /id="btnSoundToggle" type="button" aria-pressed="true"/);
 });
+
+test('starting the world over takes the lists for the old farm and builds with it', () => {
+  const {run} = loadBundle();
+  run(`state.requestsToUser = [
+      { id: 'f', category: 'joblist', farm: true, farmList: 'build', listRev: 1, lines: [{ id: 'p', fk: 'part', name: 'Steel kit', qty: 1, sent: 1, got: 1 }] },
+      { id: 'b', category: 'bomlist', listProject: 'gone' }, { id: 'q', category: 'Open Question' }];
+    state.mailbox = [{ id: 1, jobKit: { reqId: 'f', lines: [] } }, { id: 2, parts: { project: 'gone' } }, { id: 3, kind: 'gift' }]`);
+  assert.equal(run("farmListDone('build')"), true);
+  run('freshWorldReset()');
+  assert.equal(run("farmListDone('build')"), false, 'the new farm asks for its own parts');
+  assert.equal(run("state.requestsToUser.map(r => r.id).join() + '|' + state.mailbox.map(m => m.id).join()"), 'q|3');
+});
+
+test('every commit is counted by its day, and a picture kept in the save is not fetched', () => {
+  const src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
+  assert.doesNotMatch(src('main.js') + src('upgrades.js'), /githubCommits\s*(\+\+|\+=|= )/);
+  assert.match(src('shaderwarm.js'), /\/\^data:\/\.test\(url\)\) return otherwise\(\)/);
+});

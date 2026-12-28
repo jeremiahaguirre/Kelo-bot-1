@@ -133,7 +133,7 @@ function shaderWarmHandOver({ texture, image, then }, send) {
 const shaderWarmDecoded = new WeakMap(), shaderWarmCopies = [];
 // (read once: the file's picture and its unpacked copy are both made from it)
 function shaderWarmUnpack(url, onImage, otherwise) {
-      if (typeof createImageBitmap !== 'function' || typeof URL.createObjectURL !== 'function' || !shaderWarmMayUnpack()) return otherwise();
+      if (typeof createImageBitmap !== 'function' || typeof URL.createObjectURL !== 'function' || !shaderWarmMayUnpack() || /^data:/.test(url)) return otherwise();   // (a picture kept in his save: the page's rules let nothing fetch those)
       fetch(url).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(blob => {
         const image = document.createElement('img'), at = URL.createObjectURL(blob);
         shaderWarmDecoded.set(image, 'soon');

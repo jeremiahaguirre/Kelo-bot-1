@@ -281,6 +281,7 @@ const state = {
   "webHistory": [],
   "requestsToUser": [],
   "githubCommits": 0,
+  "githubDays": {},   // his commits by the day of his life (the green squares, js/main.js)
   "githubRepos": [],
   "chatLog": [
     {
@@ -1588,6 +1589,11 @@ function freshWorldReset() {
       fresh('digSites', []);
       fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)
       if (typeof farmDefaultState === 'function') state.farm = farmDefaultState();
+      // The parts lists for all that, and the kits on their way for them: a list that had come in full went on saying
+      // that the farm's parts are here, so the new farm would never have asked for its own (BUG-642)
+      const list = r => Boolean(r) && (r.category === 'joblist' || r.category === 'bomlist');
+      fresh('requestsToUser', (state.requestsToUser || []).filter(r => !list(r)));
+      fresh('mailbox', (state.mailbox || []).filter(m => !(m && (m.jobKit || m.parts))));
       // Plans that pointed at those builds would now point at nothing, so they go too
       if (state.agenda && Array.isArray(state.agenda.tasks)) {
         state.agenda.tasks = state.agenda.tasks.filter(t => !(t && (/^farm/.test(String(t.ref || '')) || /^farm/.test(String(t.kind || '')) || t.kind === 'build' || t.kind === 'project' || t.kind === 'roadwork')));

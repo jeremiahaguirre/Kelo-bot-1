@@ -55,7 +55,7 @@ const CLOCK = seed => {
 async function run(browser, base, name) {
   const part = PARTS[name], t0 = Date.now(), errors = [];
   const ctx = await browser.newContext({ viewport: { width: 320, height: 180 }, serviceWorkers: 'block' }), page = await ctx.newPage();
-  page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
+  page.on('pageerror', e => { errors.push(String(e.message || e).slice(0, 200)); console.log(`PAGE ERROR in ${name}: ${e.stack || e}`); });
   await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' })));
   await page.addInitScript(CLOCK, +process.env.SEED || part.seed || 7);
   if (process.env.TOL) await page.addInitScript(t => { window.__solidTol = t; }, +process.env.TOL);   // (how deep a touch must be to count, in cm)

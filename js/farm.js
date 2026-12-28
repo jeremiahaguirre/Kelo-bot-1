@@ -546,11 +546,18 @@ async function farmAtCoupling(v, key) {
       const h = farmImplFacing(key), way = () => { const me = typeof drvRiding === 'function' && drvRiding(); return me && farmRoundPath(me, p, h, nose ? 'nose' : 'back'); };
       // (the tool he comes for is a thing like any other but on the last straight bit up to it: his curve went 70 cm through the orchard sprayer. Only where
       // there is no other way, as before)
-      const look = async () => { for (const round of [true, false]) { farmImplState.round = round; try { const q = way(); if (q !== false) return q; const t = drvRiding() && (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')); if (t || state.riding !== v.id) return t; } finally { farmImplState.round = false; } } return false; };
-      const paced = T => (typeof farmPaced === 'function' ? farmPaced(T) : T); let path = await look();
+      const look = async (rounds = [true, false]) => { for (const round of rounds) { farmImplState.round = round; try { const q = way(); if (q !== false) return q; const t = drvRiding() && (await farmShuntPath(drvRiding(), p, h, nose ? 'nose' : 'back')); if (t || state.riding !== v.id) return t; } finally { farmImplState.round = false; } } return false; };
+      const paced = T => (typeof farmPaced === 'function' ? farmPaced(T) : T); let path = await look([true]);
       // (no way to line up from there: from a spot ahead and to one side, whence it backs round in one curve)
       // (a three-point turn where one curve does not fit, js/farmshunt.js)
       const R = path === false && drvRiding().turnR, land = [...new Array(R ? 2 : 0)].map((_, i) => { const k = i ? 1 : -1, d = nose ? -R * 1.4 : R * 1.2; return { x: p.x + Math.sin(h) * d + Math.cos(h) * R * 1.2 * k, z: p.z + Math.cos(h) * d - Math.sin(h) * R * 1.2 * k }; });
+      // (none round the tool from where he stands: from up to three other spots before it, the tool a thing like any other there too, and only then through where
+      // it stands. The small tractor went 2.1 m deep through the tedder and 1.1 m through the square baler, live too)
+      const roomAt = q => { const was = farmImplState.round; farmImplState.round = true; try { return farmPathClear(drvRiding(), [{ ...q }, { ...q }]); } finally { farmImplState.round = was; } };
+      if (path === false && !nose && drvRiding() && !farmToolOn(v.id)) { let n = 0; for (const q of leads.filter(q => q !== lead).concat(land.map(q => ({ ...q, h: h + Math.PI / 2 })))) {
+        if (path || n === 3 || state.riding !== v.id) break; if (Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 1.5 || !roomAt(q)) continue; n++; if (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR)) path = await look([true]);
+      } }
+      if (path === false && state.riding === v.id) path = await look([false]);
       for (const q of land) { if (path || state.riding !== v.id) break; if (farmPathClear(drvRiding(), [{ ...q, h: h + Math.PI / 2 }, { ...q, h: h + Math.PI / 2 }]) && (await farmDrive(v, q, 1, 60000, FARM_LAND_NEAR))) path = way(); }
       // (come to its place with the tool on, but crosswise, and no way to turn there: out to a spot before it and in again from there. The hay wagon stayed on
       // the tractor and went into its bay with it, live too, 2026-12-25)
@@ -567,7 +574,7 @@ async function farmAtCoupling(v, key) {
         // it, 6 u. From where it stands now the way is looked for again)
         const square = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - h)) < 0.12;
         for (let i = 0; i < 4 && !square() && state.riding === v.id; i++) {
-          const again = (await look()) || (i < 3 && (await farmDrive(v, land.length ? land[i % land.length] : short)) && way());
+          const again = i < 3 ? (await look([true])) || ((await farmDrive(v, land.length ? land[i % land.length] : short)) && (await look([true]))) : await look();
           if (again) await farmFollow(v, p, paced(again));
         }
       } else if (R && !here() && !(await farmDrive(v, short)) && !here()) return false;
@@ -1202,7 +1209,7 @@ function farmClearAround(me) {
       return (farmClearCtx = { key, me, list: worldObstacles, at: t, tool, footprint, extent: footprint.reduce((r, [a, b]) => Math.max(r, Math.hypot(a, b)), T ? T.far : 0),
         others: drvOtherVehicles(me).concat(typeof THREE !== 'undefined' && THREE.Box3 ? farmImplParked().filter(o => !tied || o.key !== tied.key) : []), known, tiedAt: tied && farmImplParkSpot(tied.key),
         x: state.botPos.x, z: state.botPos.z, near: worldObstacles.filter(o => obstacleProbe(o, state.botPos.x, state.botPos.z).d < FARM_CLEAR_FAR),
-        tiedBox: tied && farmImplState.round && !(F.hitch && F.hitch.impl === tied.key) && !(tied.key === 'header' && F.headerOn) ? farmImplParked().find(o => o.key === tied.key) || null : null, tiedH: tied && farmImplFacing(tied.key),
+        tiedBox: tied && farmImplState.round && !(F.hitch && F.hitch.impl === tied.key) && !(tied.key === 'header' && F.headerOn) ? farmImplParked().find(o => o.key === tied.key) || null : null, tiedH: tied && farmImplFacing(tied.key), pin: tied && farmCouplingPoint(tied.key, me.v),
         now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, FARM_AIR, known) : 0 });
     }
 function farmPathClear(me, path) {
@@ -1219,9 +1226,10 @@ function farmPathClear(me, path) {
       const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
       const nearby = (Math.hypot(p.x - C.x, p.z - C.z) + reach < FARM_CLEAR_FAR ? C.near : worldObstacles).filter(o => !(o.seen && known) && obstacleProbe(o, p.x, p.z).d < reach).map(o => (known && o.flush) || o);   // (o.seen: a thin thing by a wall, looked at below as it is drawn. With a wall's margin the foot of the shed's spout
       // shut the lane between it and the hens' run, and the small tractor came to the hay wagon through the wagon, 1.4 m deep, 2026-12-25)
+      // (tied: in line with it, and no further back than where he hitches it, pin: a way that lined up behind that went 1.1 m into the square baler and out again)
       const shut = i => {
         const pose = path[i], next = path[i + 1];
-        if (next && C.tiedBox && !(Math.abs(manWrap(pose.h - C.tiedH)) < 0.1 && Math.abs((pose.x - at.x) * Math.cos(C.tiedH) - (pose.z - at.z) * Math.sin(C.tiedH)) < 0.3) && farmTurnBlocked(pose, next, me, [], [C.tiedBox])) return true;
+        if (next && C.tiedBox && !(Math.abs(manWrap(pose.h - C.tiedH)) < 0.1 && Math.abs((pose.x - at.x) * Math.cos(C.tiedH) - (pose.z - at.z) * Math.sin(C.tiedH)) < 0.3 && (C.tiedBox.key === 'header' || (pose.x - C.pin.x) * Math.sin(C.tiedH) + (pose.z - C.pin.z) * Math.cos(C.tiedH) > -0.15)) && farmTurnBlocked(pose, next, me, [], [C.tiedBox])) return true;
         if (next && (farmTurnBlocked(pose, next, me, nearby, others) ||
             (T ? farmTurnBlocked(tail[i], tail[i + 1], T.body, nearby, others) : tool && farmTurnBlocked(pose, next, tool, nearby, others)))) return true;
         if (T) {

@@ -672,9 +672,13 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
         await new Promise(r => setTimeout(r, 1500));
         const back = await driveVehicle(v, home, `Flying the ${plain} home to the balloon field`);
         if (!state.vehicles.includes(v)) return true;
-        if (back === false) return false;
+        if (back === false && state.riding === v.id) return false;
         // (it stands where it came down: on its field, or where the wind would take it no further and he fetches it later, js/flight.js)
         const landedHome = Math.hypot(v.x - home.x, v.z - home.z) < 2.5;
+        if (!landedHome) {   // (the card said "Flying ... home" while it stood in the meadow and he walked off, and his diary knew nothing of it)
+          const at = vehicleLocationLabel(v); state.moodTitle = `Left the ${plain} ${/^(near|out|up|on) /.test(at) ? at : 'at ' + at}`.slice(0, 80);
+          state.speechBubble = 'It won\u2019t go home today. I\u2019ll fetch it when the wind is right.';
+        }
         renderVehicles3D();
         state.happiness = Math.min(100, state.happiness + 10);
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);

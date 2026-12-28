@@ -2477,6 +2477,7 @@ async function laRentSurfboard(W) {
           await laWalkLocal([P(8 - 0.6, s.counter.z), P(s.counter.x, s.counter.z)]);
         } else if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
         laState().surfPaid = 0;   // (the board is back: the next one is a new rental)
+        state.moodTitle = 'Leaving the surf shop';   // ("Bringing the board back" stood on the card all the way out, his hands empty)
         await laWait(900);
         await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
         laShowRoomOf(s, false);

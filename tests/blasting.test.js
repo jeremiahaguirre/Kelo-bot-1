@@ -241,3 +241,18 @@ describe('blasting: the flash, dust and rocks are made once (BUG-146)', () => {
     run(13); assert.equal(w.now(), null);
   });
 });
+
+describe("the crusher's haze", () => {
+  it('stands over the hopper, goes with the wind, and costs nothing out of sight', () => {
+    const fs = require('node:fs'), path = require('node:path'), THREE = require('three'), read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), q = read('quarry.js');
+    const w = new Function('THREE', `const windShown = { s: 0.5, angle: 0 }, BLAST_GREY = [0.66, 0.65, 0.63], camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 900), quarryDust = new THREE.Group();
+      ${read('softdust.js')}
+      ${q.slice(q.indexOf('const quarryDustOwn'), q.indexOf('function quarryFrame(now)'))}
+      quarryDust.position.set(10, 5, 0); const D = quarryDust.userData.cloud = softDustCloud(26); quarryDust.add(D.mesh); quarryDust.updateMatrixWorld(true);
+      const look = (x, z, tx) => { camera.position.set(x, 8, z); camera.lookAt(tx, 6, 0); camera.updateMatrixWorld(true); };
+      return { D, look, frame: quarryDustFrame };`)(THREE), at = w.D.mesh.geometry.attributes.dustAt, a = w.D.mesh.geometry.attributes.dustColour;
+    w.look(10, 40, 10); w.frame(100); let far = 0, low = 0; for (let i = 0; i < 26; i++) { const x = at.getX(i), y = at.getY(i); assert.ok(Math.abs(x) < 16 && y > -1 && y < 6); assert.ok(a.getW(i) >= 0 && a.getW(i) <= 0.5); if (x > 3) far++; if (x < -3) low++; } assert.ok(far > low, 'down the wind');
+    const v = at.version; w.frame(100.1); assert.ok(at.version > v); const u = at.version; w.look(10, 40, 10); w.look(10, 60, 10); w.frame(101); assert.ok(at.version > u);
+    const s = at.version; w.look(200, 0, 400); w.frame(102); assert.equal(at.version, s, 'behind the lens: nothing worked out'); w.look(10, 400, 10); w.frame(103); assert.equal(w.D.mesh.visible, false);
+  });
+});

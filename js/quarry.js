@@ -463,15 +463,20 @@ function quarryShowStock() {
     }
 if (typeof window !== 'undefined') window.quarryShowStock = quarryShowStock;
 // A thin steady haze off the jaw while it runs: out of the hopper's mouth, up a little and away with the wind
+const quarryDustOwn = [];   // (each puff's own numbers, new when it starts over at the hopper)
+function quarryDustRandom(i) { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); }
 function quarryDustFrame(t) {
       const D = quarryDust.userData.cloud; if (!D) return;
-      if (camera.position.distanceTo(quarryDust.position) > 260) { D.mesh.visible = false; return; }   // (too far off to be seen)
-      const [wx, wz] = softDustWind(2.2), r = i => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); }; D.begin();
+      if (camera.position.distanceToSquared(quarryDust.position) > 67600) { D.mesh.visible = false; return; }   // (260 units: too far off to be seen)
+      if (!D.held(0, 2, 0, 26)) return;
+      const w = typeof windShown !== 'undefined' && windShown ? windShown : null, s = w ? (w.s || 0) * 2.2 : 0, wx = w ? Math.cos(w.angle || 0) * s : 0, wz = w ? Math.sin(w.angle || 0) * s : 0;
       for (let i = 0; i < D.n; i++) {
-        const life = 5 + r(i) * 3, a = (t + r(i + 40) * life) % life, k = a / life, n = Math.floor((t + r(i + 40) * life) / life), ox = r(i + n * 7 + 1) - 0.5, oz = r(i + n * 13 + 2) - 0.5, tone = 0.96 + ox * 0.1;
-        D.puff(ox * 3 + (ox * 0.5 + wx) * a, -0.5 + 0.75 * a - 0.03 * a * a, oz * 2 + (oz * 0.5 + wz) * a, 1.5 + a * 1.1, r(i + n) * 6.28 + ox * a * 0.4, 0.1 + 0.35 * k, BLAST_GREY.map(c => c * tone), 0.5 * Math.min(1, k * 5) * (1 - k));
+        let P = quarryDustOwn[i]; if (!P) P = quarryDustOwn[i] = { life: 5 + quarryDustRandom(i) * 3, from: quarryDustRandom(i + 40), n: -1, ox: 0, oz: 0, turn: 0 };
+        const q = t / P.life + P.from, n = Math.floor(q), k = q - n, a = k * P.life; if (P.n !== n) { P.n = n; P.ox = quarryDustRandom(i + n * 7 + 1) - 0.5; P.oz = quarryDustRandom(i + n * 13 + 2) - 0.5; P.turn = quarryDustRandom(i + n) * 6.28; }
+        const ox = P.ox, oz = P.oz;
+        D.put(i, ox * 3 + (ox * 0.5 + wx) * a, -0.5 + 0.75 * a - 0.03 * a * a, oz * 2 + (oz * 0.5 + wz) * a, 1.5 + a * 1.1, P.turn + ox * a * 0.4, 0.1 + 0.35 * k, 0.96 + ox * 0.1, 0.5 * Math.min(1, k * 5) * (1 - k));
       }
-      D.end();
+      D.sent();
     }
 function quarryFrame(now) {
       quarryCrushing = quarryCrushRunning();

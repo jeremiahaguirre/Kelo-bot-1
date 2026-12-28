@@ -48,9 +48,21 @@ function softDustCloud(n, label = 'Dust in the air') {
       Object.assign(mesh.userData, { fx: 'dust', noShadow: true, castLocked: true, solidPass: 'dust in the air', plantLabel: label });
       if (typeof chunkSeen !== 'undefined') chunkSeen.add(mesh);
       const list = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, size: 0, turn: 0, thin: 0, r: 0, g: 0, b: 0, a: 0, far: 0 })), order = []; let used = 0;
-      const eye = new THREE.Vector3();
+      const eye = new THREE.Vector3(), ball = new THREE.Sphere(), sees = new THREE.Frustum(), M = new THREE.Matrix4(), at = A.dustAt.array, look = A.dustLook.array, tint = A.dustColour.array, away = A.dustOut.array;
       return {
         mesh, n,
+        // A thin haze that stands in one place needs none of the sorting: each of its puffs has its own number, and is put straight where it goes
+        // (none of it when the lens does not see the ball it stays in: held() false)
+        held(x, y, z, r) {
+          g.boundingSphere.center.set(x, y, z); g.boundingSphere.radius = r; mesh.visible = true; g.instanceCount = n;
+          if (typeof camera === 'undefined' || !camera) return true;
+          ball.copy(g.boundingSphere).applyMatrix4(mesh.matrixWorld); return sees.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsSphere(ball);
+        },
+        put(i, x, y, z, size, turn, thin, tone, a) {
+          const j = i * 3, k = i * 4; at[j] = x; at[j + 1] = y; at[j + 2] = z; away[j] = 0; away[j + 1] = 1; away[j + 2] = 0;
+          look[k] = size; look[k + 1] = turn; look[k + 2] = thin; tint[k] = BLAST_GREY[0] * tone; tint[k + 1] = BLAST_GREY[1] * tone; tint[k + 2] = BLAST_GREY[2] * tone; tint[k + 3] = a;
+        },
+        sent() { A.dustAt.needsUpdate = A.dustOut.needsUpdate = A.dustLook.needsUpdate = A.dustColour.needsUpdate = true; },
         begin() { used = 0; },
         // size: how wide; turn: radians; thin: 0 whole to 0.4 torn to shreds; colour: [r, g, b] as the screen's; a: how much it hides
         puff(x, y, z, size, turn, thin, colour, a) { if (used >= n || a <= 0.004) return; Object.assign(list[used++], { x, y, z, size, turn, thin, r: colour[0], g: colour[1], b: colour[2], a }); },

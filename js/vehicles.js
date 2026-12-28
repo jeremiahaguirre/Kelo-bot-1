@@ -1962,6 +1962,7 @@ async function vehWaitClimbedOut(maxMs = 12000) {
     }
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
+      if (typeof farmTooWide === 'function' && farmTooWide(v, target)) return false;
       vehDriveRunning = v && v.id || true;
       const at = v && { x: v.x, z: v.z };
       try {
@@ -2282,6 +2283,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       } finally {
         if (posed) manSetPoseGoal(null);
       } };
+      if (rigged === null && !posed && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target);
       if (rigged === null && !heldUp()) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
       if (solo) {

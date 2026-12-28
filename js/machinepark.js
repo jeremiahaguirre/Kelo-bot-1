@@ -21,10 +21,15 @@ const MACHINE_PARK = [{ x0: 49.3, x1: 86, z0: -171, z1: -151 }, { x0: -58, x1: 1
 // loader lets the paver down with LA, and its nose the truck's way if it stood nearer the street). Nothing between the dozer and the truck, x 62.4 to 71: there Pass Road comes down, and the
 // low-loader with the jaw crusher on it swings its nose in there to turn west to the quarry. Even the short compactor there left it no way round, and
 // with the grader there the quarry was never set up. The compactor stands in the west row
-const MACHINE_PARK_OWN = { grader: 51.9, dozer: 59.75, truck: 73.6, excavator: 81.4 };
+// The excavator not east of x 80.6: its boom reaches over the line the mixer and the wrecker, too long for the hall's front, back into the garage hall's bay 2
+// from (x 86): at 81.4 there was no way to stand on it, and no work was done on either of them, BUG-609
+const MACHINE_PARK_OWN = { grader: 51.9, dozer: 59.75, truck: 73.6, excavator: 80.65 };
+// (and 3 u further back than the others, its tail in line with the dump truck's: its boom stood beside the door of the truck that backs in there, so he got out on the
+// other side, 5 s with 12 cm of him in it)
+const PARK_EXCAVATOR_Z = -164;
 const PARK_WEST_OWN = { soilroller: -34.5 };   // (on the overflow ground, clear of the low-loader's own place: at -17.5 or -26 it stood on the straight the low-loader takes along the row to load the paver there, and the haul was lost with LA)
 const MACHINE_PARK_BAYS = [
-  ...Object.values(MACHINE_PARK_OWN).map(x => [x, -161, -Math.PI / 2]),
+  ...Object.keys(MACHINE_PARK_OWN).map(k => [MACHINE_PARK_OWN[k], k === 'excavator' ? PARK_EXCAVATOR_Z : -161, -Math.PI / 2]),
   [8, -161, -Math.PI / 2], [-0.5, -161, -Math.PI / 2], [-9, -161, -Math.PI / 2], [-17.5, -161, -Math.PI / 2]
 ];
 const MACHINE_PARK_OVERFLOW = [-26, -34.5, -43, -51.5].map(x => [x, -161, -Math.PI / 2]);

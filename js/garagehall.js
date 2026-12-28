@@ -537,7 +537,9 @@ async function runGarageHallVisit(plan) {
           if (lift === 'floor') await trackPoseGo(v, 'travel');   // (boom down under the door, bucket off the ground)
           state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
           // (something stands in its way that does not go: backed out again and taken home, no work is done on it out there)
-          if ((await wnDriveAlong(v, [{ x: bay.x, z: way.at.z }, way.door, at], 7000, way.back)) === false) {
+          // (not first to the very spot it was to stop on: a hand's breadth beside that it turned round on its place, 1.9 rad, to drive there, and into the excavator)
+          const on = [{ x: bay.x, z: way.at.z }, way.door, at].filter((q, i) => i || Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 1.5);
+          if ((await wnDriveAlong(v, on, 7000, way.back)) === false) {
             const said = state.speechBubble;
             await wnDriveAlong(v, [{ x: bay.x, z: way.at.z }], 5000, !way.back);
             await wnPark(v);

@@ -25,7 +25,7 @@ describe('the Machine Park', () => {
     const ctx = park();
     for (const n of NAMES) assert.ok(runInCtx(ctx, `registerVehicle(${JSON.stringify(n)})`), n);
     const own = J(ctx, 'MACHINE_PARK_OWN');
-    for (const v of J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))')) if (own[v.kind]) assert.deepEqual([v.x, v.z], [own[v.kind], -161], v.kind);
+    for (const v of J(ctx, 'state.vehicles.map(v => ({ kind: v.kind, x: v.x, z: v.z }))')) if (own[v.kind]) assert.deepEqual([v.x, v.z], [own[v.kind], v.kind === 'excavator' ? -164 : -161], v.kind);
     for (const g of gaps(ctx)) assert.ok(g.gap >= 2.3, `${g.who}: ${g.gap}`);
   });
   it('gives every vehicle an id of its own, however fast they come', () => {

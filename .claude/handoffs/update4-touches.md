@@ -114,6 +114,80 @@ Not proven either way: every row marked "group only". Causes not looked into.
 | trip:low-loader to mountain | won | 187.5 / 44.4 | 2.1 / 1.27 | 0 / 0 |  / turned-back |
 | trip:pickup to anywhere | he less (group only) | 99 / 90.5 | 0.03 / 1.23 | 0 / 0 |  |
 
+## What fails on BOTH builds (from part 1), with the reason the game gives
+
+Everything here was played on f871ad72e and on live 5045ba95. (A) = played alone on both, (g) = only in a group.
+"The game gives none" = he says nothing about it; causes behind the reasons have not been looked into.
+
+### 1. The check asks something impossible, or asks it wrongly (nothing to cure in the game)
+
+He refuses by rule, at once ("cannot", 0 s):
+- trip to the lake by farm big tractor, combine, tractor, compact, grain truck (A): "can't get there: it's for fields and the lane / farm roads / orchard ..."
+- trip to the lake by dump truck, pickup, scooter, bike (A): "can't get there: it's for roads and gentle ground"
+- trip to the lake by mixer, paver, grader, bulldozer, tow truck, low-loader (A): "can't get there: it's for other ground"
+- trip:paver and trip:bulldozer to the mountain and to anywhere (A): "can't get there: it's for other ground"
+- trip:forklift to the lake and to anywhere (A): "it's for indoor floors and paved yards only"
+- trip:helicopter to lake (A): "There's nowhere flat and open to land the helicopter near there."
+
+Needs more than one call, and is doing it right as far as it goes:
+- garage:engine dump truck, garage:engine KX308 excavator (A): "The Spray-cabinet parts washer is running: about 20 min to go. I'll come back for engine pull and rebuild". Whether he finishes when he comes back: not played.
+- trip:snowmobile to lake (g): waiting for gear, "Haul it on a snowmobile trailer behind a pickup with a hitch ..."
+- own:paintOnMyOwn (g): "I've never painted in acrylic. I'll read up on how it's done at NetNode first."
+
+The entry itself is wrong or asks at the wrong place (mine to put right):
+- fuel:Stand-up electric scooter (A): it runs on a charge, not on fuel.
+- farm2: cultivate, open the drip, close the drip, till, plant, harvest potato, carrot, squash, bean (g): "no such plot": the prepared farm has no vegetable plots dug. So NONE of these nine chores has been checked.
+- farm2:haul grain to sell (g): refused at 0 s because the entry holds the farm's own lock. Not checked.
+- farm2:receive cattle (g): none on order. Not checked.
+- farm2:scout, farm2:unload, dry and mill (g): they ran (165 s, 73 s) but give no answer to read.
+- deed:think (g): the entry asks for a deed under a name that is made another way.
+- own:disposeUnwanted (g): false at 0 s; most likely nothing unwanted to throw away, not checked.
+- do:raiseHill, do:raiseHill hollow, do:undoEdit (g): "A hill there would spill onto West Road. I'll leave it."
+- do:paveRoad (g): "Asphalt goes on a packed gravel base, so I need a gravel road first."
+- la trip:there and home (g): he gets to LA; the entry never sends him home. The way home is not checked.
+
+### 2. Kelo really cannot do it (work for after update 4)
+
+Trips and drives in the valley:
+- trip:excavator to lake, to anywhere (A): "There's no room near there for the low-loader to turn. The kx308 excavator stays where it is."
+- round:KX308 excavator (A): ours gets there, home stops 121 u short: "There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tracks." Live does not get there: "The way is blocked. I will wait here rather than drive off the road."
+- round:low-loader (A): ours gets there, home stops 151 u short; live stops 88 u short on the way out. The game gives none.
+- trip:dump truck to mountain (A): "I got stuck on the way to the mountain with the dump truck, so I turned back."
+- trip:scooter to mountain (A): "I got stuck on the way to the mountain with the stand-up electric scooter, so I turned back." (at -138,-125)
+- trip:bike to anywhere (A): "I couldn't get the mountain bike all the way home. I'll fetch it later." (at -35,-6)
+- trip:tow truck, trip:grader, trip:low-loader to anywhere (the meadow) (A): "I can't get over to the ... from here, so the trip waits."
+- fuel:pickup truck (A): drives to the gasoline pump, then false after 56 s (live 46 s). The game gives none.
+- do:pourConcrete path, own:plantActivity (g): "I couldn't get the mixer truck to the spot, so the pour waits for now."
+- do:pourConcrete pad (g): "I couldn't find open ground for a new concrete path right now." Played on the same page after the failed path; may be a result of that.
+- garage:tires and garage:brakes heavy wrecker tow truck (A): ours "I couldn't get into the Workshop just now. I'll try the Garage lift bay later." (75.5 s); live gets in and breaks down there: "has broken down (low oil pressure). It has to be repaired, or towed to the shop first." Ours fails earlier than live.
+
+Farm, out to the valley (100,-22) and home. The game gives no reason for any; u = distance left, out / home. No job of the game that asks for this drive was looked up, so some may be harmless:
+- round:farm compact with digger (A): ours 248.1 / 1.7 u; live 247.8 / 2.2 u
+- round:farm compact with airblast (A): ours 248.0 / 69.5 u; live 248.0 / 69.4 u
+- round:farm tractor with mower (A): ours 215.6 / 67.4 u; live 18.1 / 0.4 u
+- round:farm tractor with disc (A): ours 288.1 / 101.2 u; live 304.1 / 82.6 u
+- round:farm tractor with drill (A): ours 289.2 / 72.1 u; live 289.2 / 71.7 u
+- round:farm compact with tiller (A): ours 247.9 / 69.6 u; live 246.4 / 1.9 u
+- round:farm tractor with sprayer (A): ours 261.5 / 40.2 u; live 261.5 / 40.3 u
+- round:farm tractor with tedder (A): ours 228.7 / 64.8 u; live 261.3 / 1.6 u
+- round:farm compact with planter (A): ours 247.9 / 69.6 u; live 266.9 / 1.3 u
+- round:farm bigtractor (A): ours 231.3 / 53.1 u; live 237.9 / 0.6 u
+- round:farm compact with cultivator (A): ours 247.9 / 69.6 u; live 248.6 / 70.2 u
+- round:farm compact (A): ours 248.0 / 69.5 u; live 264.7 / 0.6 u
+- round:farm tractor with rake (A): ours 224.0 / 60.8 u; live 224.0 / 65.5 u
+- round:farm tractor with squarebaler (A): ours 274.9 / 54.1 u; live 257.4 / 0.2 u
+- round:farm compact with balewagon (A): ours could not hitch it; live 260.3 / 90.2 u
+
+Others:
+- farm2:haul square bales (g): still at it after 900 s on both (ours putting the wagon back, live stacking). Out of time in the check; not shown that he can't.
+- farm2:bed the stalls (g): ours has to come back later ("bedding the stalls"); live has no such chore.
+- la place:plaza by Kuber (g): false after 163 s, no reason given (he does say "Free Kuber ride to the downtown plaza!").
+- la place:park by Kuber (g): "Something is in the way and I can't get through to it. I'll come back when the way is clear." (at 11944,204)
+
+### Correction: two more losses on f871ad72e
+
+garage:engine of the concrete mixer truck and of the heavy wrecker look like "fail on both", but live drives in and gets the work going (parts washer running, 1635 s and 1528 s), ours never gets in: "I couldn't get into the Workshop just now. I'll try the Garage lift bay later." The same words as their other garage losses.
+
 ## Part 2: touches of the 148 older jobs, ours = 20b0c7842 (trial/update4c 4e42caf55 plus this job list)
 
 Playing since 13:28 UTC 2026-12-28, not finished.

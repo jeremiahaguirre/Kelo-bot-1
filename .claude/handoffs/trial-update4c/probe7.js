@@ -1,0 +1,9 @@
+module.exports = { 'probe7 guide': { prep: 'farm', run: `(async () => { const LG=window.__LG, v = state.vehicles.find(q=>q.kind==='farmcompact'), to={x:v.x,z:v.z}; v.x=330; v.z=-22; v.rotY=0; renderVehicles3D(); state.riding=v.id; state.ridingMode='land'; state.botPos={x:330,z:-22}; state.botRotY=Math.PI/2; state.targetPos={...state.botPos}; await wait(300);
+ vsLookAt([{x:330,z:-22},{x:335,z:-60},{x:339,z:-92},{x:332,z:-125},{x:339,z:-162}],30);
+ const W = await farmGuide({x:330,z:-22}, to), C=W.G.cols; let i=W.at({x:330,z:-22}); const path=[]; for (let n=0;n<900&&W.far[i]>0;n++){ let b=i; for(const k of [1,-1,C,-C,C+1,C-1,1-C,-1-C]) if(W.far[i+k]<W.far[b]) b=i+k; if(b===i)break; i=b; if(n%4===0){const m=W.mid(i); path.push(m.x.toFixed(0)+','+m.z.toFixed(0)+'/'+W.far[i].toFixed(0));} } LG.push('0 . GUIDE '+path.join(' '));
+ const me=drvRiding(); LG.push('0 . me '+[me.len,me.half,me.cx,me.turnR].map(n=>n.toFixed(2)));
+ // where the body fits, looking along each of 8 headings, on the guide's way
+ const bad=[]; i=W.at({x:330,z:-22}); for (let n=0;n<900&&W.far[i]>0;n++){ let b=i; for(const k of [1,-1,C,-C,C+1,C-1,1-C,-1-C]) if(W.far[i+k]<W.far[b]) b=i+k; if(b===i)break; i=b; const m=W.mid(i); let ok=0; for(let h=0;h<8;h++) if(farmPathClear(me,[{x:m.x,z:m.z,h:h*Math.PI/4},{x:m.x,z:m.z,h:h*Math.PI/4}])) ok|=1<<h; if (ok!==255) bad.push(m.x.toFixed(0)+','+m.z.toFixed(0)+':'+ok.toString(2).padStart(8,'0').split('').reverse().join('')); } LG.push('0 . FITS '+bad.join(' '));
+ // open ground map, 2 u a character: how many headings of 8 fit; the guide's distance blocked = x
+ for (let z=-172;z<-14;z+=3) { let r=''; for (let x=320;x<446;x+=2) { const j=W.at({x,z}); let k=0; for(let h=0;h<8;h++) if(farmPathClear(me,[{x,z,h:h*Math.PI/4},{x,z,h:h*Math.PI/4}])) k++; r+= W.far[j]===Infinity?(k?'o':'x'):k; } LG.push('0 . '+String(z).padStart(4)+' '+r); }
+ state.riding=null; return 'ok'; })()` } };

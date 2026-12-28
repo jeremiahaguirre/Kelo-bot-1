@@ -11,9 +11,10 @@ Live = main js of 07e3465c. LA on, seed 7, each job alone, one play each, unless
 8. fix/la-surf13 99fb9fa3 merged (f871ad72e; js/followcam.js by hand: both sides). Affected tests 140 files pass, smoke 0, both builds. One whole surf by la-surf-will.cjs WANT=1: board back, $18, nothing left behind, 0 page errors. la-surf-solid.cjs PART=all as Classic and as ember: 0 page errors, ember at most 2.0 cm. LA outings that are no surf: penthouse 933.6 s and sky lounge 928.3 s on both builds, the stroll done (it throws dice for where he goes: with seed 7 the station, where he stands already, 2.6 s; no loss).
 9. The touches of the jobs not compared yet belong to Update 4 checker #1 now (stopped here, nothing usable).
 10. BUG-602 cured (ad65da570), see .claude/tasks.md: every farm vehicle and tool beside live. New jobs round:* in the list. Affected tests 57 files pass, smoke 0, both builds. A trap: after a hit at a gate or door ask the map (vsPoseHits along the line), it may remember the leaf shut. After the farm merge play round:pickup (lost here, good on fix/farm-join5).
+11. fix/farm-join5 03c6aefff merged (89310de74). Affected tests 427 files pass, smoke 0, both builds. Live's old saves with LA (new game, saved in LA, FARM=whole, FARM=half in scripts/live-old-save.cjs): the same after loading, 0 page errors. All round:* as before the merge, the pickup good now. One whole surf good. Farm jobs beside live: all played end true but BUG-603, round baling (LOST, for Farm join #5).
 Left as it is: runWeldJob 0.13 / 0.06, haasvs1 0.07 / 0 (two frames, not played again), asphalt plant 0.60 / 0.50 (his shin at the edge of the aggregate plant's control slab at (183.1,-86.3), 0.43 s). Pickup's oil change 2.27 s, live not measured.
 ## Open
-fix/farm-join5, fix/la-surf13, fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only.
+The cure of BUG-603 and fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only.
 ## Tools added
 film3.cjs (pictures from the moment his title says so, with hand distances; JOB=, see its head), getjob.cjs.
 

@@ -13,5 +13,5 @@ test('a step 120 units off: "Going to" on the way, its own words from there on; 
 test('no empty quotes on the card, and no helmet he does not wear', () => {
   const line = read('main.js').split('\n').find(l => /const said = /.test(l)), words = s => vm.runInNewContext(line + '\n;words', { state: { speechBubble: s }, stripCoords: t => String(t) });
   assert.equal(words(''), ''); assert.equal(words(undefined), ''); assert.equal(words('Hi.'), '"Hi."');
-  assert.ok(!/Helmet down/.test(read('additive.js'))); assert.ok(!/speechBubble = ''/.test(read('lasurfer.js')));
+  { const L = read('additive.js').split('\n').filter(l => /Helmet down/.test(l)); assert.ok(L.every(l => /^\s*if \(hood\) \{/.test(l)), 'said only once faceGearOn has put it on him'); assert.match(read('additive.js'), /const hood = typeof faceGearOn === 'function' && await faceGearOn\(ctx, 'hood'/); } assert.ok(!/speechBubble = ''/.test(read('lasurfer.js')));
 });

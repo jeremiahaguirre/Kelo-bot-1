@@ -337,7 +337,7 @@ const SKIN_SEAT = {
   'roller.glb': { spark: [-0.1, 0, 1], sunset_studio: [0, 0, 1, 0.96] },
   'tractor.glb': { arctic_rescue: [0, 0, 0.6], ember: [-0.1, 0, 1], nebula_violet: [-0.05, 0, 1], spark: [-0.05, 0, 0.6, 0.96], sunset_studio: [-0.05, 0, 1], clockwork: [0, 0, 1, 0.96] },
   'tractor4wd.glb': { spark: [0, 0, 0.6] },
-  'ultralight.glb': { spark: [0.05, 0, 1, 0.96] },
+  'ultralight.glb': { spark: [0.05, 0, 1, 0.96], aurora_borealis: [0, 0, 1, 0.96] },
   // (in Los Angeles: the hired car, a seat of the train; measured there, scripts/skin-bench.cjs kuber, train)
   kuber: { spark: [0, 0, 1, 0.88] },
   train: { arctic_rescue: [0.05, 0, 1], autumn_maple: [0.05, 0, 1], ember: [0.1, 0, 1, 0.94], explorer: [0.05, 0, 1], kitbot: [0.05, 0, 1], lake_emerald: [0.15, 0, 1], obsidian_star: [0.15, 0, 1], spark: [0.18, 0, 0.4, 0.84], sunflower_field: [0.1, 0, 1], twirl: [0.05, 0, 1] }

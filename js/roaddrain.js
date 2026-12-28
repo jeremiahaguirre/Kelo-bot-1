@@ -70,7 +70,7 @@ const rwDrainRough = (a, b) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 
 const RW_PIPE_TURN = 0.45;
 function rwPipeAt(W, k, p) {
       const D = RW_DRAIN, a = Math.min(1, p / RW_PIPE_TURN), b = Math.max(0, (p - RW_PIPE_TURN) / (1 - RW_PIPE_TURN)), half = W / 2 + 0.65, yaw = (1 - a) * Math.PI / 2, x = a < 1 ? D.beside + (1 - a) * (half - 1) : D.beside * (1 - b);
-      const by = D.r + 0.85, hx = x + Math.sin(yaw) * (half - 0.4) + Math.cos(yaw) * by, hz = Math.cos(yaw) * (half - 0.4) - Math.sin(yaw) * by;
+      const by = D.r + 0.75, hx = x + Math.sin(yaw) * (half - 0.4) + Math.cos(yaw) * by, hz = Math.cos(yaw) * (half - 0.4) - Math.sin(yaw) * by;
       // (rolling it he is at its middle: he walks there along it once it is swung round, rwPipeIn)
       if (b > 0) return { x: k * x, yaw: 0, he: { x: k * Math.max(x + by, D.wide / 2 + D.edge), z: 0 }, to: { x: k * x, z: 0 } };
       return { x: k * x, yaw: k * yaw, he: { x: k * hx, z: hz }, to: { x: k * x + k * Math.sin(yaw) * (half - 0.4), z: Math.cos(yaw) * (half - 0.4) } };

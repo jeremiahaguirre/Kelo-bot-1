@@ -43,3 +43,9 @@ it('a headwall is a straight block at one height, wherever the ground beside the
   for (const [d, over, n] of r.slice(0, 2)) { assert.ok(n >= 4); assert.ok(d < 1e-6, 'bent by ' + d); assert.ok(over >= 0 && over < 0.1, 'over ' + over); }
   assert.ok(r[2][0] < 1.6);
 });
+
+it('the drawn ground stays under the bed as it is drawn, and again once the ground there was dug (it stood through it as patches of grass)', () => {
+  const r = json(`(() => { const e = { ...${ROAD}, id: 'r10', surface: 'works', stage: 'graded' }, n = () => [...roadUnderIds].filter(k => k.startsWith('bed:r10:')).length, out = []; proRoadMesh(e); out.push(n()); proRoadMesh(e); out.push(n());
+    const G = getIslandGroundHeight; getIslandGroundHeight = (x, z) => G(x, z) - 0.2 * Math.max(0, Math.sin(x * 3)); try { proRoadMesh(e); out.push(n()); } finally { getIslandGroundHeight = G; } return out; })()`);
+  assert.deepEqual(r, [1, 1, 2]);
+});

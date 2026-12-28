@@ -1471,6 +1471,16 @@ function rwStakesFrame() {
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(rwStakesFrame);
+// The drawn ground stays under the bed as it is really drawn, straight from one of its points to the next (js/roads.js). Kept under another strip, with its
+// points elsewhere, a ridge between two ditches stood through the graded bed as a patch of grass. Again when the ground was dug since, or it lies lower
+const rwBeds = new Map();
+function rwBedKeepsGround(e, look, geo) {
+      if (typeof groundStaysUnder !== 'function') return;
+      const p = geo.attributes.position; let sum = 0; for (let i = 0; i < p.count; i++) sum += (p.getY(i) - look.lift) * (1 + (i * 7919 % 97) / 97);
+      const id = `bed:${e.id}:${look.wide}:${p.count}:${sum.toFixed(1)}`, low = rwBeds.get(id);
+      if (low !== undefined && low <= look.lift + 0.005) return;
+      rwBeds.set(id, look.lift); groundStaysUnder(`${id}:${look.lift}`, geo);
+    }
 function proRoadMesh(e) {
       const g = new THREE.Group();
       const W = e.width || RW_LANE_UNITS, len = Math.hypot(e.toX - e.x, e.toZ - e.z);
@@ -1483,6 +1493,7 @@ function proRoadMesh(e) {
         if (!look || to <= from) return;
         const geo = roadRibbon(e, W + look.wide, d => look.lift + (look.bumpy ? 0.03 + Math.sin(d * 5) * 0.025 : 0), step, d => d >= from * len - 1e-6 && d <= to * len + 1e-6);
         if (!geo) return;
+        if (from <= 0 && to >= 1) rwBedKeepsGround(e, look, geo);
         const m = new THREE.Mesh(geo, rwMat(stage, look));
         m.receiveShadow = true;
         m.name = 'road bed';   // (ground to drive and walk on: js/solid.js)

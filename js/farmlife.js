@@ -228,14 +228,14 @@ function farm2CattleDemand(d = farmDayNow()) {
       farm2Cattle().forEach(a => { const r = farm2Ration(a, d); hay += r.hay; grain += r.grain; });
       return { hay, grain, tmr: hay + grain };
     }
+// The hay a neighbour delivered goes on the stack: every new day, and as soon as he looks for feed (cows just come home stood a day before the bales they could not have)
+function farm2StackBought() { const n = Math.floor(farmStock('hay_bought')); if (n >= 1) { farm2State().hay.round += n; farmUse('hay_bought', n); } }
 function farm2Day(d) {
       const X = farm2State(), w = farmDayInfo(d), day = Math.floor(d);
       farm2OrchardDay(d);
       X.plots.forEach(f => farm2PlotDay(f, d));
       farm2PastureDay(d);
-      // the hay a neighbour delivered goes on the stack
-      const bought = farmStock('hay_bought');
-      if (bought >= 1) { X.hay.round += Math.floor(bought); farmUse('hay_bought', Math.floor(bought)); }
+      farm2StackBought();
       const cattle = farm2Cattle();
       if (cattle.length) {
         // what they need (as fed), what the pasture gives in season, and the rest from the bunk

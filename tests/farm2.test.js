@@ -176,4 +176,21 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     assert.match(row({ ...t, status: 'active' }), /Now: Plant the orchard</);
     assert.equal(row({ ...t, status: 'done' }), '');
   });
+
+  it('a new farm: the first feed is on the list with the animals, and delivered hay can be fed the same day', async () => {
+    const ctx = setup();
+    const keys = () => [...runInCtx(ctx, `farm2AnimalListLines().filter(l => l.fk === 'supply').map(l => l.key)`)];
+    assert.ok(keys().includes('hay_bought') && keys().includes('layerfeed'));
+    runInCtx(ctx, `farm2State().hay.round = 30; farmState().bins = { corn: { t: 5, m: 13 } };`);
+    assert.ok(!keys().includes('hay_bought') && !keys().includes('layerfeed'));
+    runInCtx(ctx, `farm2State().hay.round = 0; farmState().stock.hay_bought = 10; farm2StackBought();`);
+    assert.equal(runInCtx(ctx, `farm2State().hay.round`), 10);
+    assert.equal(runInCtx(ctx, `farmStock('hay_bought')`), 0);
+  });
+
+  it('a chore that cannot even begin lets the others go first', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => { const X = farm2State(); farm2Locked = f => f(); const r = await farm2DoChore({ id: 'x', data: {} }, { key: 'shed:weld', label: 'Weld', run: async () => false }); return [r, X.retryAfter['shed:weld'] > Date.now()]; })()`);
+    assert.deepEqual([...r], [false, true]);
+  });
 });

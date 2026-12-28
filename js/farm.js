@@ -922,7 +922,7 @@ async function farmPourFoundation(key) {
           const step = index * 4 + k;
           if (step <= (b.pourStep || 0)) continue;
           const R = rects[(k - 1) % rects.length];
-          if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * (k / 4), z: R.z + R.d / 2 + 1.3 }, 60000))) return farmRouteWait('reaching the foundation');
+          if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * (k / 4), z: R.z + R.d / 2 + 1.3 }, 240000))) return farmRouteWait('reaching the foundation');
           const minutes = [10 + 2 * B.concrete, 5 + 1.5 * B.concrete, 5 + B.concrete][index];
           await farmTimedWork(b, 'foundation-' + step, jobMinutesMs(minutes / 4));
           b.pourStep = step;
@@ -1003,7 +1003,7 @@ async function farmBuildStep(key) {
           const [a, c] = corners[i % 4];
           if (within) { if (!(await farmShedStand(within[i % within.length]))) return farmRouteWait('reaching the building'); }
           else {
-            if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 90000))) return farmRouteWait('reaching the building');
+            if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 240000))) return farmRouteWait('reaching the building');
             state.botRotY = Math.atan2(r.x - state.botPos.x, r.z - state.botPos.z);
           }
           const ms = Math.min(stepMs, Math.max(60, (1 - (b.prog || 0)) * stageMs));

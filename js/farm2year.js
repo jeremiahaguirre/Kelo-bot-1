@@ -230,7 +230,8 @@ async function farm2DoChore(t, chore) {
       const X = farm2State();
       const r = await farm2Locked(async () => { if (typeof farmHouseChoreStart === 'function') await farmHouseChoreStart(chore.key); return chore.run(); });
       if (r === true && typeof farmHouseChoreDone === 'function') farmHouseChoreDone(chore.key);
-      if (r === false) return false;
+      // (it could not even begin: the others have their turn first. The hinge he had yet to read up on kept every lesser job waiting behind it)
+      if (r === false) { farm2RetryTimes(X)[chore.key] = Date.now() + 8 * 60000 / farmFastK(); return false; }
       X.lastChore = { key: chore.key, label: chore.label, day: Math.floor(farmDayNow()), ok: r === true };
       if (r === true) { t.data.chores = (t.data.chores || 0) + 1; return true; }
       // it could not be done now (a delivery, the weather, know-how): note it, and wait on it if nothing else is pressing
@@ -279,6 +280,7 @@ function farm2HerdSpot(k) { const p = farmWorld(...FARM2_HERD_SIDE[k]); return {
 // Is the herd in the big barn now, so that his work with it is in there (js/farmbarnwork.js)
 function farm2InBarn() { return typeof farmBarnReady === 'function' && farmBarnHerdIn().length > 0; }
 async function farm2FeedCattle() {
+      farm2StackBought();
       const X = farm2State(), dem = farm2CattleDemand(), days = 3;
       const want = Math.round(dem.tmr * days), hayKg = want * FARM_FEED.tmr.hay, cornKg = want * FARM_FEED.tmr.corn, wheatKg = want * FARM_FEED.tmr.wheat;
       const haveHay = farm2HayKg(), corn = ((farmState().bins.corn || {}).t || 0) * 1000, wheat = Math.max(0, (farmState().bins.wheat?.t || 0) - farmMillBatchT(farmState())) * 1000;

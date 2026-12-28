@@ -145,6 +145,10 @@ function farm2AnimalListLines() {
       ['dairy', 'beef', 'hen'].forEach(k => lines.push({ id: 'a-' + k, fk: 'animal', key: k, name: FARM_ANIMALS[k].ask, qty: S[k], unit: '×', kind: 'vehicle', why: { dairy: 'milk, bottled in the milk house', beef: 'calves raised for grass-fed beef', hen: 'eggs for the stand' }[k] }));
       [['mineral', 2, 'free-choice and in the ration'], ['premix', 4, 'the protein in the layer mash'], ['oyster', 1, 'shells for the eggs'], ['vetkit', 1, 'for whoever gets sick'],
        ['bedding', 1, 'stalls and nest boxes'], ['cartons', 1, 'eggs'], ['bottles', 1, 'milk'], ['netwrap', 1, 'round bales'], ['twine', 1, 'small squares']].forEach(([k, q, why]) => lines.push(farm2Line(k, q, why)));
+      // a new farm has no hay of its own and little grain: the first month's feed comes with the animals (they stood before empty bunks till he had ordered it)
+      const bins = farmState().bins, grain = ((bins.corn?.t || 0) + (bins.wheat?.t || 0)) * 1000, hay = (S.dairy * FARM_ANIMALS.dairy.hayKg + S.beef * FARM_ANIMALS.beef.hayKg) * 30, mash = S.hen * FARM_ANIMALS.hen.feedKg * 30;
+      if (farm2HayKg() + farmStock('hay_bought') * 450 < hay) lines.push(farm2Line('hay_bought', hay / 4500, 'hay till my own first cut'));
+      if (grain + farmStock('layerfeed') < mash) lines.push(farm2Line('layerfeed', mash / 500, 'feed for the hens till my own grain is in'));
       return lines;
     }
 // Opening a mixed-farm kit: the parcel holds the bill of sale and the haul booking; the animals themselves come
@@ -364,6 +368,7 @@ async function farm2PlantOrchard() {
           if (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
               !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000))) return farmRouteWait('reaching the orchard row');
         }
+        farmSay(`Planting the orchard: row ${r + 1} of ${T.rows}`, '🌳');   // (the way's own card, "Off to work on the farm", stood through all five hours of it)
         const have = Math.floor(farmStock('trees_' + crop) + 1e-6);
         const remaining = rowStart + per - O.planted[crop], n = Math.min(remaining, have);
         await farmTimedWork(O, 'plant' + r, jobMinutesMs((O.trellisRows > r ? 0 : 10) + 2 * n));

@@ -6,6 +6,11 @@ Live = main js of 07e3465c. LA on, seed 7 unless said.
 3. scripts/all-jobs.cjs: --touch 1 (what he and vehicles stand in, by job), --seed; "turned-back" and "machine out of reach" count as failed now (they counted as good: a loss was missed that way). In a group metres added up before this commit: compare metres of plays alone only.
 4. Every job has a play on both builds (every-job-n7.json, mixed builds). Slower LA ones settled: the surf is real new time in the water.
 5. c3f8f626 friends step out of a moving machine's way (js/companions.js): tests pass, NOT proven in a play. The forklift touched "Robot friend" only in its group; alone neither build touches.
+## First of all (coordinator, 2026-12-28 08:09 and 08:13 UTC), NOT begun
+a. Merge fix/whole-roads 8d6dcf7f, then fix/quarry-shift 997fd72a (both READY; its handoff is fix-quarry-shift.md). Affected tests with --base.
+b. scripts/all-jobs-list.cjs starts quarryShift bare, without quarryBusy and quarryJobActive: the watchdog can let him go mid-drilling. Cure that in the check.
+c. On the merge once each: a quarry shift with LA (BUG-586), asphalt plant (the bitumen heats 5 game min by itself now), the forklift's group, pickup after the bike (settled below: no loss), and trip:bike alone (BUG-587).
+d. Then the long touch run on that build, from its beginning.
 ## Open, in this order
 1. trip:pickup is NO loss (settled): it gave up only after garage:body pickup, which leaves the truck broken (oil 100). Played as body, bike, pickup, live and ours both turn back at once. After the bike trip alone both finish (190 / 178 s). Same way: groups must be made up alike on both builds, or --group 1.
    Small, on both: a broken-down truck makes him say "I can't get over to the pickup truck from here", which is not the reason.

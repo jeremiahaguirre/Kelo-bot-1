@@ -100,6 +100,61 @@ function allJobs(ACTS) {
   for (const f of ['tendShop', 'printOnMyOwn', 'workshopOnMyOwn', 'keloExploreToDiscover', 'getStuckInSnow']) if (typeof window[f] === 'function') add('own:' + f, f + '()', f === 'getStuckInSnow' ? { day: 20 } : {});
   add('skins: all put on, one after the other', '(async () => { const bad = []; for (const k of KELO_SKINS) { state.skins = state.skins || { owned: [] }; state.skins.owned = KELO_SKINS.map(q => q.id); equipKeloSkin(k.id, { quiet: true }); await wait(4000); let n = 0; keloGroup.traverseVisible(o => { if (o.isMesh) n++; }); if (keloEquippedSkinId() !== k.id || n < 12) bad.push(k.id + " " + n); } return bad.length ? "not worn: " + bad : "worn"; })()');
   for (const k in TOWN_LOCATIONS) { const p = TOWN_LOCATIONS[k]; if (Number.isFinite(p.x) && Number.isFinite(p.z)) add('walk:' + k, `(async () => { state.isBusy = true; try { return await walkThere({ x: ${p.x}, z: ${p.z} }, 'there'); } finally { state.isBusy = false; } })()`); }
+  moreJobs(add);
   return J;
 }
-module.exports = { ACTS, PARTS, prepare, allJobs };
+// (in the page) what stood in no list before 2026-12-28 (the grain truck that could not leave the farm was lost unseen): every vehicle out and home again,
+// every implement out through the farm's road gate, every place with every vehicle, every farm chore, service, tank and place in LA
+function moreJobs(add) {
+  const Q = JSON.stringify;
+  // out to a place on the valley's roads and home: driveVehicle and returnVehicleHome, as he does it (window.__round, scripts/all-jobs.cjs)
+  const skip = /boat|canoe|kayak|airplane|balloon|helicopter|crusher|screening|snowmobile/i, farmKind = v => /^(farm|combine|graintruck)/.test(v.kind || '') || typeof FARM_VEHICLE_KINDS !== 'undefined' && FARM_VEHICLE_KINDS.has((vehicleTypeFor(v.name) || {}).kind);
+  const short = n => n.replace(/^An? /, '').slice(0, 24);
+  state.vehicles.filter(v => !skip.test(v.name) && !farmKind(v)).forEach(v => add('round:' + short(v.name), `__round(${Q(v.name)})`));
+  for (const k in FARM_MACHINES) if (k !== 'tractor' && k !== 'truck') add('round:farm ' + k, `__round(${Q(FARM_MACHINES[k].ask)})`, { prep: 'farm' });
+  for (const k in FARM_IMPLEMENTS) { const I = FARM_IMPLEMENTS[k]; if (I.inside || !(I.widthM > 0 || /cart|wagon/.test(k))) continue;
+    const m = I.onto || (Object.values(FARM_OPS).find(o => o.impl === k) || {}).machine || (I.needHp > 55 ? 'tractor' : 'compact'); if (FARM_MACHINES[m]) add('round:farm ' + m + ' with ' + k, `__round(${Q(FARM_MACHINES[m].ask)}, ${Q(k)})`, { prep: 'farm' }); }
+  // his own wish "take the X to Y": every vehicle to every place
+  const had = ['bike mountain', 'snowmobile mountain', 'pickup mountain', 'excavator mountain', 'rowboat lake', 'canoe lake', 'kayak lake', 'dump truck null', 'scooter null', 'helicopter null', 'airplane null'];
+  for (const v of ['bike', 'snowmobile', 'pickup', 'excavator', 'dump truck', 'scooter', 'helicopter', 'mixer', 'grader', 'paver', 'tow truck', 'bulldozer', 'low-loader', 'rowboat', 'balloon', 'forklift']) for (const to of ['mountain', 'lake', null])
+    if (!had.includes(v + ' ' + to) && !(v === 'balloon' && to) && !(v === 'rowboat' && !to)) add('trip:' + v + ' to ' + (to || 'anywhere'), `takeTrip(${Q(v)}, ${Q(to)})`, v === 'snowmobile' ? { day: 20 } : v === 'balloon' ? { hour: 7 } : {});
+  for (const k in FARM_MACHINES) for (const to of ['lake', null]) add('trip:farm ' + k + ' to ' + (to || 'anywhere'), `takeTrip(state.vehicles.find(v => v.name === ${Q(FARM_MACHINES[k].ask)}), ${Q(to)})`, { prep: 'farm' });
+  // every service on every vehicle that has it, every tank at the depot
+  const old = /^(tires (pickup|truck|mixer|excavator)|oil (pickup|truck|excavator)|brakes (pickup|truck)|hydraulics excavator)$/;
+  state.vehicles.filter(v => !farmKind(v) && !skip.test(v.name)).forEach(v => { const kind = v.kind || (vehicleTypeFor(v.name) || {}).kind, t = `state.vehicles.find(q => q.name === ${Q(v.name)})`;
+    for (const s in GARAGE_SERVICES) { let n = 0; try { vehicleService(v); n = garageTakes(v) ? maintServiceLines(v, s).length : 0; } catch (e) {} if (!n || old.test(s + ' ' + kind) || !/^(tires|oil|brakes|hydraulics)$/.test(s) && kind === 'pickup') continue;
+      add('garage:' + s + ' ' + short(v.name), `(v => (vehicleService(v), Object.keys(v.service).forEach(k => { v.service[k] = 95; }), maintServiceLines(v, ${Q(s)}).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(L.owned, l.qty); }), runMachineJob('garage', { vehicle: v, service: ${Q(s)} })))(${t})`); }
+    if (kind !== 'truck' && typeof v.fuel === 'number' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelNeededBy(v) !== 'electricity') add('fuel:' + short(v.name), `(v => { v.fuel = 20; return fuelDepotRefuel(v); })(${t})`); });
+  // what he does by himself and by wish, beside what ACTS starts
+  const own = { choreOnMyOwn: 'choreOnMyOwn()', iceOuting: 'iceOuting()', tryTheRain: 'tryTheRain()', shopMakerOnMyOwn: 'shopMakerOnMyOwn()', paintOnMyOwn: 'paintOnMyOwn()', useGadgetOnMyOwn: 'useGadgetOnMyOwn()', wishForCode: 'wishForCode()', startTidyUp: 'startTidyUp()', shapeTheValleyOnMyOwn: 'shapeTheValleyOnMyOwn()', plantActivity: 'plantActivity()', disposeUnwanted: 'disposeUnwanted()' };
+  for (const n in own) if (typeof window[n] === 'function') add('own:' + n, `(async () => { const r = await ${own[n]}; await free(900); return r; })()`, n === 'iceOuting' ? { day: 20 } : {});
+  add('do:pourConcrete path', "pourConcrete('path')"); add('do:pourConcrete pad', "pourConcrete('pad')"); add('do:raiseHill', "raiseHill(-52, -14)"); add('do:raiseHill hollow', "raiseHill(-52, -14, '', 'Shaping the Valley', true)");
+  add('do:paveRoad', "(async () => { await buildRoad(-48, -2, -62, -10); await free(); return paveRoad('any'); })()"); add('do:undoEdit', "(async () => { await raiseHill(-52, -14); await free(); return undoEdit('last'); })()");
+  for (const k of ['flowers', 'pit', 'stars', 'overlook', 'vein', 'cafe', 'think']) add('deed:' + k, `(d => (d ? doReadyDeed(d) : 'no such deed'))(readyDeed('${k}'))`, k === 'stars' ? { hour: 23 } : {});
+  // the farm's own chores (js/farm2year.js farm2Chores): the hay from the mower to the barn, the plots, the orchard's end, the barn's and the houses' small work
+  const F = (key, run, o = {}) => add('farm2:' + key, `farm2Locked(async () => { const X = farm2State(), F = farmState(); Object.keys(FARM_SUPPLIES).forEach(k => { F.stock[k] = Math.max(F.stock[k] || 0, 5000); }); ${run} })`, { prep: 'farm', day: 185, ...o });
+  const hay = `if (!farm2HayField()) { X.hayPlanned = X.hayPlanned || (F.fields.find(f => f.id === FARM2_LAYOUT.hayField) || F.fields[2]).id; const g = F.fields.find(f => f.id === X.hayPlanned); if (g) { g.op = null; g.soil = 'harrowed'; } farm2ClaimHayField(); } const H = farm2HayField(); if (!H) return 'no hay field'; const near = (k, w = H) => { const n = farmStrips(w, k); w.op = { key: k, at: Date.now(), n, done: Array.from({ length: Math.max(0, n - 2) }, (_, i) => i) }; }; `;
+  const sw = (stage, m) => `Object.assign(H, { use: 'hay', crop: 'hay', planned: 'hay', soil: 'seeded', g: 1, w: 0, cutsThisYear: 1, swath: { stage: '${stage}', days: 2, m: ${m}, kg: 6000, q: 0.9 } }); `;
+  F('sow hay', hay + "H.soil = 'harrowed'; near('seed'); return farm2SowHay(H);", { day: 130 });
+  F('mow', hay + sw('swath', 60) + "H.swath = null; near('mow'); return farm2Pass(H, 'mow');"); F('ted', hay + sw('swath', 50) + "near('ted'); return farm2Pass(H, 'ted');"); F('rake', hay + sw('tedded', 35) + "near('rake'); return farm2Pass(H, 'rake');");
+  F('bale round', hay + sw('windrow', 15) + "near('bale'); return farm2Bale(H);"); F('bale square', hay + sw('windrow', 15) + "X.hay.square = 0; H.cutsThisYear = 2; near('balesq'); return farm2Bale(H);");
+  F('haul round bales', hay + "X.fieldBales = { round: 8, square: 0, q: 0.9, field: H.id }; return farm2HaulBales();"); F('haul square bales', hay + "X.fieldBales = { round: 0, square: 40, q: 0.9, field: H.id }; return farm2HaulBales();");
+  FARM2_LAYOUT.plots.forEach((L, i) => { const p = `const p = farm2Veg().find(q => q.id === '${L.id}'); if (!p) return 'no such plot'; p.op = null; delete p.toPack; p.plan = p.planned = '${L.crop}'; `;
+    if (!i) { F('till', p + "p.crop = null; p.soil = 'stubble'; return farm2Pass(p, 'till');", { day: 135 }); F('plant', p + "p.crop = null; p.soil = 'harrowed'; return farm2Plant(p);", { day: 135 }); F('cultivate', p + `Object.assign(p, { crop: '${L.crop}', soil: 'seeded', g: 0.4, w: 0.4 }); return farm2Pass(p, 'cultivate');`);
+      F('open the drip', p + `Object.assign(p, { crop: '${L.crop}', soil: 'seeded', g: 0.4, m: 0.2 }); return farm2Irrigate(p, true);`); F('close the drip', p + "X.irrigating[p.id] = true; return farm2Irrigate(p, false);"); }
+    F('harvest ' + L.crop, p + `Object.assign(p, { crop: '${L.crop}', soil: 'seeded', g: 1, w: 0, yp: 1 }); return farm2HarvestPlot(p);`, { day: 255 }); });
+  F('pack fruit', "X.orchard.blocks.apple.toPack = { crop: 'apple', kg: 120 }; return farm2PackFruit('apple');", { day: 265 });
+  F('bed the stalls', 'return farm2BedStalls();'); F('dead hens', 'X.flock.dead = 2; return farm2PickUpDeadHens();'); F('treat', "const a = X.herd[0]; a.sick = 'mastitis'; return farm2Treat(a);"); F('year order', 'return farm2YearOrder();', { day: 80 });
+  F('move herd in', '{ const r = await farm2MoveHerd(true); if (r !== true) return r; } return farm2MoveHerd(false);'); F('calving pen', "const a = X.herd.find(q => !q.calf); a.due = farmDayNow() + 1; return farm2CalvingPen(a);");
+  F('sell at the stand', "X.lastSell = 0; farm2StoreAdd('eggs', 20); farm2StoreAdd('apple', 60); return farm2Sell();"); F('sell a calf', "const a = farm2NewAnimal('dairy'); Object.assign(a, { calf: true, sex: 'm', born: farmDayNow() - 10, kg: 50 }); X.herd.push(a); return farm2SellCalf(a);"); F('ship cattle', "X.herd[5].kind = 'beef'; { const r = await farm2SellSurplus(); if (r !== true) return r; } return farm2ShipDepartures();");
+  F('receive cattle', "X.incoming = X.incoming || []; if (!farm2Incoming().length) return 'none on order'; return farm2ReceiveAnimals();");
+  F('scout', 'return farmScout();'); F('unload, dry and mill', 'return farmSellAndMill();', { day: 262 }); F('haul grain to sell', "return farmHaulSale('wheat', 5);", { day: 262 });
+  // (the houses' chores of update 4: on a build without them they are "not here", no loss)
+  for (const [k, f] of Object.entries({ 'house:meal': 'farmHouseMeal', 'house:stove': 'farmHouseStove', 'house:shower': 'farmHouseShower', 'house:desk': 'farmHouseDesk', 'house:rest': 'farmHouseRest', 'coop:muck': 'farmCoopClean', 'coop:tend': 'farmCoopTend', 'milk:wash': 'farmMilkWash', 'milk:check': 'farmMilkCheck', 'pack:rotate': 'farmPackRotate', 'hay:probe': 'farmHayProbe', 'shed:sweep': 'farmShedSweep', 'shed:sharpen': 'farmShedSharpen', 'shed:grease': 'farmShedGrease' }))
+    F(k, `if (typeof ${f} !== 'function') return 'not here'; farm2StoreAdd('eggs', 5); farm2StoreAdd('potato', 10); farm2StoreAdd('apple', 60); return ${f}();`, k === 'house:stove' ? { day: 20 } : {});
+  // to LA and home again on the train, as he goes himself, and the penthouse
+  add('la trip:there and home', "(async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => { await wait(20000); }; await wait(2000); const r = await laTripStart(); return r === false ? false : laTrip.phase === 'home' ? r === undefined || r : 'stopped at ' + laTrip.phase; })()");
+}
+// (in the page, in LA) every place there, on foot and with the Kuber car (js/lalife.js laErrand)
+function laPlaces() { return Object.keys(laWorld.places || {}); }
+module.exports = { ACTS, PARTS, prepare, allJobs, moreJobs, laPlaces };

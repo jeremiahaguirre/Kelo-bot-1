@@ -20,7 +20,7 @@ origin/main 7c24541 merged (camera cure BUG-645). Nothing from b335b064. No PR.
 THE LATHE ON LOW IS OVER 2 %, CAUSE NOT FOUND. Known: old -> main's merge -0.6 (1.7); merge -> this build with faceGearOn switched off -0.1 (1.2): it is the wearing. Put on and settled off again before measuring: still +2.2 (0.7). In one page, hiding the worn shield 0.4 (0.6), the post 0.2 (0.7), weldHoodFrame off 0.7 (0.8): nothing. Not it: the lens (4 cm apart in both), the time of day, the visor drawn twice (true, cured with forceSinglePass, no gain in the number). Not tried: whether hot functions get slower for good after faceGearCarry (new shapes on Object3D / userData, cloned meshes), leaving out gloveAt, or weldHoodMove without a clone.
 
 ## Tests
-Affected against c6b98d4: 255 files, only line-floor1 failed, cured. After the last change to the code 150 files reached by weldhood, facegear, farmland, skills, basements: all passed; line-floor1, garage-hall, north-rows, face-gear 37 of 37. Smoke 168 models, 0 page errors, build:site: before the visor's cure. NOT run: build:web, the full npm test, an old save.
+Affected against c6b98d4: 255 files, only line-floor1 failed, cured. After the last change to the code 150 files reached by weldhood, facegear, farmland, skills, basements: all passed; line-floor1, garage-hall, north-rows, face-gear 37 of 37. On bce8a060: build:site, build:web, smoke 168 models, 0 page errors. NOT run: the full npm test, an old save.
 
 ## NOT done, in this order
 1. The lathe on Low (above).

@@ -1,3 +1,28 @@
+Follow GEMINI.md sections 3 to 5. fix/fresh-eyes2 (Fresh eyes #3, 2026-12-28), trial/update4c f7d83bc00 is in. No PR. Pictures and tools: fresh-eyes2/. The finds of Fresh eyes #2 are below.
+
+# Fresh eyes #3: what was cured
+| find | cause | cure | replayed |
+|---|---|---|---|
+| BUG-650 surf shop door | the test tool: scripts/play-check.cjs left out the matrix update with the drawing, so doors he opened stood shut for js/solid.js until the next picture. Not the game | the tool updates the matrices. And in the game: held up in LA the card changes, what stands round him is looked at anew, held up there again he is let through (js/solid.js solidTripShut, js/lalife.js laHeldUp), on the way to the station too | wall put up in the doorway: held 2 times, through, goes on (surf-door-before-after.jpg). Regular outing 5 of 5 to its end, seeds 7 11 23 31 61, never held |
+| BUG-649 balloon by the lake | not new: js/flight.js and js/wind.js are the same on main, and main played the same way lands by the lake. The wind is nearly always west, his field is in the west | above cruise height the wind turns with the height (flyWindAt), he picks the height that brings him nearest (flyBalloonMiss), lands on the field itself; elsewhere the card and diary say where, and he fetches it when the wind allows (flyBalloonFetchFrame) | from the lake: on the field in every play (4 builds, seeds 11 and 23); his own outing out and home, seeds 11 and 61 (balloon-home-before-after.jpg, balloon-outing.jpg). Simulated over the real wind: 0 of 135 home before, 135 of 135 now |
+| BUG-651 green sheet | main's northern lights: one flat plane 140 x 22 at (12,44,-95) (js/longterm-world.js). Update 4 has curtains on the far sky already | the curtains had hard bright wedges where they folded back over themselves: gone | main at 7:36, this branch at 7:36 and 8:20, Medium, winter, several places (green-sheet-live-and-now.jpg). His exact spot is guessed from the video's description |
+| BUG-648 "hard and white" | the words did not know the thickness; under thin ice the water went on rippling | three kinds of words by thickness (ICE_SAY); no waves or foam under ice (waterStill, js/realism.js), thin ice a little denser | first look at the ice played; pictures at 1, 8 and 23 cm (thin-ice-before-after.jpg) |
+| snow in NetNode | 36 bare points of js/realism.js seasonPts, squares, not kept out of roofs | soft dots, none under a roof | same play before and after (netnode-snow-before-after.jpg) |
+| LA and the museum | see js/lastudio.js, lamap.js, ladowntown.js, lashops.js laSignDay, signlamps.js | posts before the film posters gone; the station board has how the train runs and a map; cloth parasols; light words on dark boards shine a little by day; a weaker lamp on the museum's cream board | signs-before-after.jpg |
+| found on the way: hop | a flying basket jumped 0.5 to 0.8 u in a frame over the edge of a floor (his house) | airFloor, js/vehicles.js | same flight again, no jump |
+
+Standing up on the board (standing-up.jpg): looked at every 0.65 s, once to a fall and climbing back; two whole rides at skill 1 and 6. Nothing to cure seen: hands, knees, stand, spray at the tail, the wave breaks behind him.
+
+NOT done, not proven:
+- flyBalloonFetchFrame (fetching it later) has not been played, nor a landing "elsewhere" with the final code: only its card, in a test.
+- Observation deck, Cafe Solana: easier to read, still not bright. LA's signs at night not looked at after the change.
+- For Camera and cards (js/followcam.js, not touched): NetNode's roof when he rows; the Workshop's wall at the balloon's landing by the lake (he lands there no more); on main he was out of the picture as he got out of the balloon; the balloon fades as he climbs out (-100,-62).
+- Older finds of "something solid" or standing at a door made with play-check before this branch may be the tool.
+- Low and High not looked at for the sky and the ice, only Medium.
+
+Tools: look.cjs (still pictures from fixed places, home or --la; a black patch in LA's sky there is the tool, the sky stands round the game's own camera), balloon.js and surf-regular.js for --do of play-check (FROM: true from the lake, false an outing; BLOCK: true puts the wall up).
+
+# Fresh eyes #2: the finds
 Follow GEMINI.md sections 3 to 5. fix/fresh-eyes2 (Fresh eyes #2, 2026-12-28), on trial/update4c b5b86e1ae. No game code changed, no PR. Pictures and tools: fresh-eyes2/.
 
 Played with scripts/play-check.cjs, follow camera, 480x300, Balanced. In the day pieces the calendar ran 3 times as fast (his steps did not). "Farm save" = made once with prepare('farm') of scripts/all-jobs-list.cjs. Live = main 7834a9b11. "Camera branch" = fix/fresh-eyes 717f77f0.

@@ -85,7 +85,7 @@ describe('orders: payout goes to the wallet, not the real shop book', () => {
     runInCtx(ctx, 'vorderEnsureState(); vorderEnsureState(); walletWatch();');
     assert.equal(state.shop.earnings, 200);
     assert.deepEqual(state.shop.sold.map(x => x.name), ['Cedar bench']);
-    assert.equal(state.vorders.v, 4);   // (v1 -> v2 shop book, v3 fair price, v4 lost workshop payouts)
+    assert.equal(state.vorders.v, 5);   // (v1 -> v2 shop book, v3 fair price, v4 lost workshop payouts)
     assert.equal(runInCtx(ctx, 'walletBalance()'), bal);
   });
 });
@@ -177,7 +177,7 @@ describe('orders: the fair price, booked once under the business it came from', 
     state.vorders = { v: 2, open: [quarryOrder(10, { fairPrice: 220, premiumPct: 18, payout: 260, channel: 'Lakeshore Aggregate & Civil' })],
       completed: [{ id: 'old', title: 'x', channel: 'Co-op', payout: 50 }], earned: 50, lastGenHour: -1, seq: 0 };
     runInCtx(ctx, 'vorderEnsureState()');
-    assert.equal(state.vorders.v, 4);
+    assert.equal(state.vorders.v, 5);
     assert.equal(state.vorders.open[0].payout, 220);
     assert.equal(state.vorders.open[0].channel, undefined);
     assert.equal(state.vorders.completed[0].payout, 50);   // what was really paid stays
@@ -233,7 +233,7 @@ describe('orders: workshop payouts lost while the wallet was LA-only (v3 saves)'
     runInCtx(ctx, 'vorderEnsureState(); vorderEnsureState();');
     assert.equal(runInCtx(ctx, 'walletBalance()'), 40);
     assert.equal(state.wallet.ledger.filter(e => e.source === 'shop').length, 1);
-    assert.equal(state.vorders.v, 4);
+    assert.equal(state.vorders.v, 5);
     // the quarry order went through its own book: not credited again here
     assert.equal(state.wallet.ledger.filter(e => /aggregate/.test(e.note)).length, 0);
   });
@@ -275,5 +275,27 @@ describe('orders: workshop payouts lost while the wallet was LA-only (v3 saves)'
     runInCtx(ctx, 'vorderCanFulfil = () => true; vorderConsumeReq = () => {}; vorderFulfilOrder("vo-n"); walletWatch();');
     assert.equal(runInCtx(ctx, 'walletBalance()'), 30);
     assert.equal(state.vorders.completed[0].booked, true);
+  });
+});
+
+describe('orders he can carry', () => {
+  const setup = `var FARM_RETAIL = { hay: { label: 'A bale', price: 12 }, beef: { label: 'A quarter', kg: 55, price: 820 }, potato: { label: 'Potatoes', kg: 4.5, price: 9 }, eggs: { label: 'Eggs', price: 7 }, flour: { label: 'Flour', kg: 10, price: 24 } };
+    var FARM2_CASE = { potato: 4, eggs: 6, beef: 1, hay: 20 }; var farmState = () => ({ flour: 50 }); var farm2StoreUnits = k => STORE[k] || 0; var STORE = { hay: 60, beef: 3, potato: 30, eggs: 40 };`;
+  it('no farm order on the board weighs over 25 kg, and none is for hay or beef', () => {
+    const ctx = makeOrdersContext(setup);
+    const out = JSON.parse(runInCtx(ctx, `JSON.stringify(Array.from({ length: 60 }, () => vorderBuildCandidates().filter(c => c.kind === 'farmgoods').map(c => ({ kg: vorderKg(c), keys: c.reqs.map(r => r.key), need: c.reqs.map(r => r.need) }))).flat())`));
+    assert.ok(out.length > 60);
+    out.forEach(o => { assert.ok(o.kg <= 25, JSON.stringify(o)); assert.ok(!o.keys.includes('hay') && !o.keys.includes('beef')); assert.ok(o.need.every(n => n >= 1)); });
+    assert.equal(runInCtx(ctx, `STORE = { hay: 60, beef: 3 }; vorderBuildCandidates().filter(c => /^vorder-farm(box)?-(?!flour)/.test(c.ref)).length`), 0);
+  });
+  it('an old save: hay goes off the board, the rest is made what he can carry at the same price each', () => {
+    const ctx = makeOrdersContext(setup), state = getState(ctx);
+    state.vorders = { v: 4, completed: [], earned: 0, lastGenHour: 0, seq: 3, open: [
+      { id: 'a', kind: 'farmgoods', title: 'Farm order: 20\u00d7 hay', payout: 240, fairPrice: 240, reqs: [{ type: 'farm_produce', key: 'hay', need: 20 }] },
+      { id: 'b', kind: 'farmgoods', title: '3\u00d7 10 kg stone-ground flour', payout: 72, fairPrice: 72, reqs: [{ type: 'farm_flour', need: 3 }] },
+      { id: 'c', kind: 'farmgoods', title: 'Farm order: 2\u00d7 eggs', payout: 14, fairPrice: 14, reqs: [{ type: 'farm_produce', key: 'eggs', need: 2 }] }] };
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.equal(state.vorders.v, 5);
+    assert.deepEqual(state.vorders.open.map(o => [o.id, o.reqs[0].need, o.payout]), [['b', 2, 48], ['c', 2, 14]]);
   });
 });

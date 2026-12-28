@@ -43,7 +43,8 @@ const INTERIOR_SPECS = {
     blocks: [['poboxes', -1.86, -0.3, 0.14, 1.1], ['counter', 0.775, -1.225, 1.175, 0.275], ['shelf', 1.85, 0.15, 0.15, 0.75]],
     // (he stands an arm's length back from the box door, about 0.7 m: from 0.53 its edge went 20 cm through his face as it swung, a little to the latch side so
     // the door swings open beside him, not into him)
-    box: { via: [{ x: -0.9, z: 0.3 }], x: -1.19, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } }
+    box: { via: [{ x: -0.9, z: 0.3 }], x: -1.19, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } },
+    drop: { x: 0.55, z: -0.05, at: [1.1, -0.55] }   // (where he stands, and where a parcel he brings goes down: on the floor before the counter)
   }
 };
 // Doors give 2.1 m clear over each floor (door h - floor = 1.4 model units = 2.1 m, 2026-12-14); the Cafe's
@@ -786,6 +787,7 @@ async function interiorRunVisit(v) {
         await interiorWalk(key, S.walkIn);
         if (key === 'cyber') back = await interiorAtComputer(v, S, room);
         else if (key === 'cafe') back = await interiorAtCafe(v, S, room);
+        else if (typeof vorderHanding !== 'undefined' && vorderHanding && carriedObject && carriedObject === vorderInHand) back = await interiorAtParcels(v, S);
         else back = await interiorAtMailbox(v, S, room);
         v.readyAt = Date.now();
         v.setReady(true);
@@ -957,6 +959,19 @@ async function interiorAtCafe(v, S, room) {
         await interiorLeaveSeat('cafe', seat);
       };
       return seat.via.slice().reverse();
+    }
+
+// The Post Office: an order he brings (js/orders.js) is set down before the counter, on its left the parcel shelf. It stays there till he is out
+async function interiorAtParcels(v, S) {
+      const D = S.drop, spot = interiorPoint('post_office', { x: D.at[0], z: D.at[1] });
+      await interiorWalk('post_office', [{ x: D.x, z: D.z }]);
+      tripFace(interiorPoint('post_office', { x: D.at[0], z: D.at[1] }));
+      await tripPause(500);
+      let there = false;
+      setCarriedObject(null, 0, { to: new THREE.Vector3(spot.x, spot.y, spot.z), placed: o => { there = vorderLaid = true; if (o) v.temps.push(o); } });
+      for (let i = 0; i < 40 && !there; i++) await tripPause(100);
+      await tripPause(700);
+      return [];
     }
 
 // The Post Office: open his own box and take out what is in it

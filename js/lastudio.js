@@ -915,7 +915,7 @@ function* laBuildStudioSouth(W) {
         if (st.n === '2') { W.studio.stage = yield* laBuildStageTwo(W, st, H); continue; }
         laBox(g, w, H, d, shell, cx, H / 2, cz);
         laBox(g, w + 0.6, 0.45, d + 0.6, M.concreteDark, cx, H + 0.22, cz);
-        for (let k = -2; k <= 2; k++) [-1, 1].forEach(sd => { if (sd === -1 && k === 0) return; laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz + sd * (d / 2 + 0.15)); });
+        for (let k = -2; k <= 2; k++) if (k) laBox(g, 0.5, H, 0.45, M.concreteDark, cx + k * (w * 0.2), H / 2, cz - d / 2 - 0.15);   // (the front's; the street side has its buttresses from laStageDress: these stood before its film posters)
         // Exterior HVAC/electrical conduit runs on front facade
         [-w * 0.36, w * 0.36].forEach(dx => {
           laCyl(g, 0.16, 0.16, H - 1.5, M.steel, cx + dx, H / 2, st.z0 - 0.22, 8);

@@ -2660,7 +2660,7 @@ function applyDecision(decision, originLabel) {
             desc: str(cp.desc, 200, title), commitMsg: 'chore: initial commit',
             code: `// ${name}\n// ${str(cp.desc, 200, title)}`
           });
-          state.githubCommits++;
+          githubCountCommit();
         }
       }
 
@@ -2783,6 +2783,15 @@ function applyDecision(decision, originLabel) {
 // for this visit to the page; anything he really wants survives a reload in his saved state anyway.
 const freeQueue = [];
 let freeQueueTimer = null, freeQueueDropped = 0;
+// One more commit in his in-game GitHub: the count, and the day of his life it was pushed on (the green squares, js/main.js)
+function githubCountCommit() {
+      state.githubCommits = (Number(state.githubCommits) || 0) + 1;
+      const day = typeof daysAlive === 'function' ? daysAlive() : 1;
+      const days = state.githubDays && typeof state.githubDays === 'object' ? state.githubDays : (state.githubDays = {});
+      days[day] = (Number(days[day]) || 0) + 1;
+      Object.keys(days).forEach(d => { if (Number(d) <= day - 48) delete days[d]; });
+    }
+
 function keloIsFree() {
       // (a low-loader recovery, js/lowloader.js, holds him from start to finish: nothing free-time, such as taking
       // the rig home to its bay, pulls him off it between the drive and the levers)

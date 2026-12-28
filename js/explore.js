@@ -1794,6 +1794,7 @@ function exploreBindButtons() {
         e.stopPropagation();
         e.preventDefault();
         const cam = b.getAttribute('data-cam');
+        if (cam !== 'visit' && typeof menuShowWorld === 'function') menuShowWorld();   // (the visit asks first where to)
         if (cam === 'follow') {
           return exploreFlyToKelo();
         }

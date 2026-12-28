@@ -12,6 +12,7 @@
 // The gifts are real: he picks them up and keeps them like any other gift.
 
 let previewSeason = null;   // 'Winter' | 'Spring' | 'Summer' | 'Autumn' | null for his real season
+let previewHeldLight = null;   // the fixed light (js/main.js) that was on before an hour was previewed: it comes back after
 let previewHour = null;     // an hour of his day (0-24), or null for his real clock
 
 // The override hook: every part of the game asks worldNow() (js/worldclock.js) for the season and
@@ -77,13 +78,24 @@ function trySetSeason(season) {
       if (season) showToast(`${TRY_SEASONS.find(s => s.key === season).emoji} Preview: it is ${season.toLowerCase()} now`);
     }
 
+function tryGiveLightBack() {
+      if (previewHeldLight === null) return;
+      state.lightingMode = 'manual';
+      state.lightingIdx = previewHeldLight;
+      previewHeldLight = null;
+      if (typeof applyLightingPreset === 'function') applyLightingPreset(state.lightingIdx);
+    }
+
 function trySetHour(hour) {
       previewHour = hour;
       // Fixed lighting would hide the change, so go back to the automatic day-and-night light
       if (hour !== null && state.lightingMode === 'manual') {
+        previewHeldLight = state.lightingIdx;
         state.lightingMode = 'auto';
         if (typeof renderAllUI === 'function') renderAllUI();
       }
+      if (hour === null) tryGiveLightBack();
+      if (typeof renderLightingLabel === 'function') renderLightingLabel();
       tryRefreshWorld();
       if (hour !== null) showToast(hour >= 21 || hour < 5.5 ? '🌙 Preview: night' : '☀️ Preview: midday');
     }
@@ -107,6 +119,8 @@ function trySetRain(on) {
 function tryResetAll() {
       previewSeason = null;
       previewHour = null;
+      tryGiveLightBack();
+      if (typeof renderLightingLabel === 'function') renderLightingLabel();
       if (typeof windOverride !== 'undefined') windOverride = null;
       if (typeof rainOverride !== 'undefined') rainOverride = null;
       tryRefreshWorld();

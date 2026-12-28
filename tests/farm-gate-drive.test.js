@@ -35,3 +35,12 @@ it('a drive to somewhere goes on after the gate: while he is out of the cab open
       farmGateRt.busy = false; state.riding = 'd'; state.targetPos = { x: 86, z: -120 }; tick(); seen.push(T.length); state.botPos = { x: 86, z: -120 }; tick(); return JSON.stringify({ first, seen, left: T.length }); } finally { setTimeout = st; farmGateRt.busy = false; state.riding = ride; } })()`));
   assert.deepEqual(r, { first: 1, seen: [1, 1], left: 0 });
 });
+it('the way through is planned on a map that has looked at the gate again: the leaf stood on it as it hung shut, and the grain truck never left the farm (BUG-602)', async () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(await run(`(async () => { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; Object.assign(state.farm.land, { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 1, stones: 1 });
+    const did = []; vsLandAgain = async (x0, z0, x1, z1) => { await 0; did.push([x0, z0, x1, z1]); }; farmGateWay = () => { did.push('way'); return null; }; farmGateShunt = async () => { did.push('shunt'); return null; };
+    await farmGateThrough({ id: 'd' }, 'out'); return JSON.stringify({ did, G: farmGatePoint(), half: FARM_GATE_HALF_W }); })()`));
+  assert.deepEqual(r.did.slice(1), ['way', 'shunt']);
+  const [x0, z0, x1, z1] = r.did[0], w = 2 * r.half;   // (the leaf: shut across the gate, open into the farm)
+  assert.ok(x0 <= r.G.x - 1 && x1 >= r.G.x + w && z0 <= r.G.z - r.half && z1 >= r.G.z + r.half, JSON.stringify(r));
+});

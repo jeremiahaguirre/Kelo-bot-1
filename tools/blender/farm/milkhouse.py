@@ -116,6 +116,7 @@ for h, a, p in ((FRONT, 'x', D), (BACK, 'x', -D), (WEST, 'z', -W), (EAST, 'z', W
     P, S = axes(a, p, 1 if p > 0 else -1)
     for x0, x1, y0, y1 in rects(-3.9, 3.9, 0, H, h): box('fit__shade', shade, S(x1 - x0, y1 - y0, .05), P((x0 + x1) / 2, F((y0 + y1) / 2), -.07))
 for s in (-1, 1): beam('fit__shade', shade, (0, top(4.3) + .05, s * 4.3), (0, top(0) + .05, 0), 8.4, .04)
+for x in (-(W - .07), (W - .07)): q = [(x, F(H) - .02, -D), (x, F(H) - .02, D), (x, top(0) + .03, 0)]; add('fit__shade', shade, q, [[0, 1, 2], [2, 1, 0]], [[(q[i][1], q[i][2]) for i in f] for f in ([0, 1, 2], [2, 1, 0])])   # (the gables over the walls: the sun came in there, over the ceiling)
 # --- doors: his, steel with a pane, hinged at x = -0.66; the cows', white insulated leaves on a track outside
 box('door__man', pvc, (1.08, 2.06, .045), (-1.2, F(1.045), D - .04)); 
 for a, b, w, h in ((-1.2, 2.0, 1.08, .1), (-1.2, .15, 1.08, .26), (-1.695, 1.1, .09, 1.95), (-.705, 1.1, .09, 1.95)): box('door__man', trim, (w, h, .05), (a, F(b), D - .04))

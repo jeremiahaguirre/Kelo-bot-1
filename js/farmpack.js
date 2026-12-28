@@ -58,6 +58,7 @@ function farmPackDress(g) {
     }
 function farmPackFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmPackMade(), C = farmPack, S = FARM_PACK, U = FARM_U; if (!g || !g.userData.moved) return;
+      if (farmFar('packshed', C, C.of !== g || C.work || C.door > 0 || C.cool > 0)) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('packshed', camera.position, C.l), H = farmInLocal('packshed', state.botPos, C.h), hx = H.x, hz = H.z, D = g.userData.doors, e = farmLifeSmooth, M = farmMilkSet; C.t = now; if (C.of !== g) { C.of = g; farmBuildingObstacles(); }
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), inside = out === 0 && camera.position.y < g.position.y + (S.ceil + 0.2) * U, he = Math.abs(hx) < S.hw && Math.abs(hz) < S.hd, lz = L.z, lx = L.x;
       // (the big door for one who goes in or out, the cooler's for one who goes in there)
@@ -170,7 +171,7 @@ function farmPackCarton() {   // (an open one: the tray, its twelve eggs, the li
 // true: packed (and the cartons in the cooler); false: called away; null: it cannot be done in here now
 async function farmPackEggs(eggs, dozen, ms) {
       const S = FARM_PACK, E = S.egg, C = farmPack, U = FARM_U, e = farmLifeSmooth, basket = carriedObject; if (!farmPackOpen() || !basket || !/basket/.test(basket.name)) return null; const at = farmPackSpot(...E.at, -1, 0); if (!(await farmGo(at, 240000)) || !(await farm2StandAt(at)) || !(await farmStepIn(at))) return false;
-      state.botRotY = at.face; await farmUntil(() => C.boxes && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - at.face), Math.cos(keloGroup.rotation.y - at.face))) < 0.08, 8000); if (!C.boxes) return null;
+      await farmFaceTo(at.face); await farmUntil(() => C.boxes, 8000); if (!C.boxes) return null;
       const N = Math.min(3, dozen), heap = basket.children.find(o => o.isInstancedMesh), h0 = heap ? heap.count : 0, l = new THREE.Vector3(), r = new THREE.Vector3(), q = new THREE.Vector3(), V = a => farmPackV(...a), take = V(E.take), lamp = V(E.lamp); let one = null, open = null, stack = null, done = false; const box = C.box = C.box || []; C.work = true;
       try {
         let down = false; setCarriedObject(null, 0, { to: V(E.basket), placed: () => { down = true; } }); await farmUntil(() => down, 4000); await keloHandoffSettled(); if (basket.parent !== scene) scene.attach(basket); box.push(basket);

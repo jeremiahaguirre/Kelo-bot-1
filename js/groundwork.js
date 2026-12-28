@@ -61,8 +61,7 @@ function jobKnown(key) {
       return Boolean(state.jobKnowledge && state.jobKnowledge[key]);
     }
 
-function missingForJob(key) {
-      const job = GROUND_JOBS[key];
+function missingForJob(key, job = GROUND_JOBS[key]) {
       if (!job) return [];
       return [
         ...job.tools.filter(t => !hasItem(t.re)).map(t => ({ ...t, kind: 'tool' })),
@@ -71,8 +70,8 @@ function missingForJob(key) {
     }
 
 // Can he do this job right now? If not, he goes and learns how, or asks for what's missing.
-function groundworkReady(key, context = 'Shaping the valley', { quiet = false } = {}) {
-      const job = GROUND_JOBS[key];
+// (job: the same trade with a list of its own, the farm's welding corner has its hood and gloves there)
+function groundworkReady(key, context = 'Shaping the valley', { quiet = false, job = GROUND_JOBS[key] } = {}) {
       if (!job) return true;
       if (!jobKnown(key)) {
         if (!quiet) {
@@ -82,7 +81,7 @@ function groundworkReady(key, context = 'Shaping the valley', { quiet = false } 
         }
         return false;
       }
-      const missing = missingForJob(key);
+      const missing = missingForJob(key, job);
       if (missing.length) {
         if (!quiet) {
           // Already coming (asked and not answered yet, or sent and waiting at the Post Office, or not put

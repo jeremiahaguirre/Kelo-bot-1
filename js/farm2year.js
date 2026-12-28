@@ -292,7 +292,7 @@ async function farm2FeedCattle() {
       let hayUse = Math.min(haveHay, hayKg + Math.max(0, cornKg + wheatKg - corn - wheat) * 0.8);
       let cornUse = Math.min(corn, cornKg + Math.max(0, hayKg - haveHay) * 0.5), wheatUse = Math.min(wheat, wheatKg);
       let mineralUse = Math.min(farmStock('mineral'), want * FARM_FEED.tmr.mineral);
-      let mixer = useMixer;
+      let mixer = useMixer, cut = false;
       // no diesel (or he can't drive it yet): the cattle are fed by hand rather than not at all
       if (mixer && !(await farmFuelUp(tractor))) { mixer = false; farmLog('No diesel for the tractor: feeding the cattle by hand'); }
       if (mixer) {
@@ -319,9 +319,16 @@ async function farm2FeedCattle() {
         if (fed) { hayUse = fed; cornUse = wheatUse = mineralUse = 0; } else {
         if (!(await farmGo(farm2Spot('hayshed'), 240000))) return farmRouteWait('reaching the hay shed');
         farmSay('Feeding hay by hand', '🌾', 'No mixer yet: I fork hay into the bunk and scoop rolled grain over it.');
-        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible); if (!fork) await farmPause(jobMinutesMs(2 + hayUse / 40)); else if (!(await farmHayFork(jobMinutesMs(2 + hayUse / 40)))) return farmRouteWait('reaching the hay');
-        const there = farmSay('Taking hay to the cows', '🌾');
-        try { if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2)); } finally { if (fork) farmHayForkEnd(); }
+        fork = typeof farmHayOpen === 'function' && farmHayOpen() && Boolean(farmHay.open && farmHay.open.visible);
+        if (fork) {
+          if (!(await farmHayFeed(hayUse, jobMinutesMs(2 + hayUse / 40), farm2InBarn() ? 'barn' : 'pen', () => farmSay('Taking hay to the cows', '🌾', 'A good forkful, over to the herd.')))) {
+            // (broken off: the forkfuls they have before them already are eaten and come off the stack, the rest he owes them)
+            const part = farmHayFed.part || 0; if (!part) return farmRouteWait('reaching the cows with the hay'); cut = true; hayUse *= part; cornUse = wheatUse = mineralUse = 0;
+          }
+        } else {
+          await farmPause(jobMinutesMs(2 + hayUse / 40)); const there = farmSay('Taking hay to the cows', '🌾');
+          if (!(await farmGo(farm2PenSpot(), 240000))) return farmRouteWait('reaching the pen'); there(); await farmPause(jobMinutesMs(2));
+        }
         }
       }
       // take it from the stack and the bins
@@ -333,6 +340,8 @@ async function farm2FeedCattle() {
       H.loose = Math.max(0, Math.round((H.loose - need) * 10) / 10);
       farmTakeGrain('corn', cornUse / 1000); farmTakeGrain('wheat', wheatUse / 1000); farmUse('mineral', mineralUse);
       X.bunk = Math.round((X.bunk + hayUse + cornUse + wheatUse + mineralUse) * 10) / 10;
+      if (typeof farmHayFedBook === 'function') farmHayFedBook();   // (the heap before them: js/farmhay.js)
+      if (cut) return farmRouteWait('reaching the cows with the hay');
       X.lastFeed = Math.floor(farmDayNow());
       farmLog(`Fed the cattle ${Math.round(hayUse + cornUse + wheatUse)} kg`);
       // low on hay: the decision is made now, not when it runs out
@@ -385,8 +394,7 @@ async function farm2StandAt(q) {
       // (farmGo ends short of it, he is still walking: he walks on. Set there in one step from 90 cm off, js/solid.js held him back every other time and his work began out of his reach)
       const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z);
       if (off() > 0.2) { state.targetPos = { x: q.x, z: q.z }; if (!(await farmUntil(() => off() <= 0.2, 3000)) && !(await keloGoTo(q))) return false; }
-      state.botRotY = q.face;
-      for (let i = 0; i < 20 && Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) > 0.08; i++) await new Promise(r => setTimeout(r, 150));
+      await farmFaceTo(q.face);   // (js/farmbarnwork.js)
       return true;
     }
 // The sack goes up in both hands, over the hopper's lip, and is tipped further and further as it empties; then down again
@@ -601,6 +609,17 @@ async function farm2BedStalls() {
       const n = await farmBarnBedStalls(); if (!n) return farmRouteWait('bedding the stalls');
       X.lastBedding = Math.floor(farmDayNow()); farmLog(`Fresh straw in ${n} stalls`); return true;
     }
+// Behind the herd at its own pace: to where the last one of them was some seconds ago, never nearer to any than a few steps. He ran past them on the field
+// road and brushed a cow for 2 s, 16 cm deep. Up to where the last one turns in at the end: from there he goes to his own spot beside the gate
+const FARM2_BEHIND = { back: 7, near: 4.5, step: 3, end: 2 };
+async function farm2HerdBehind(out, on) {
+      if (typeof farm2V === 'undefined') return; const B = FARM2_BEHIND, trail = [], cows = () => [...farm2V.sprites.values()].filter(s => s.kind !== 'hen' && !s.dead), left = s => s.path.length - s.pi, off = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      while (on()) {
+        const L = cows().filter(s => left(s) > 0), last = L.sort((a, b) => left(b) - left(a))[0]; if (!last || (out && left(last) <= B.end)) return;
+        trail.push({ x: last.x, z: last.z }); if (trail.length > B.back) { const q = trail.shift(); if (off(state.botPos, q) > B.step && !cows().some(s => off(s, q) < B.near)) await farmGo(q, 12000, 1.2); }
+        await farmPause(1000);
+      }
+    }
 async function farm2MoveHerd(out) {
       const X = farm2State();
       const pen = farm2HerdSpot('pen'), gate = farm2HerdSpot('pasture');
@@ -616,6 +635,7 @@ async function farm2MoveHerd(out) {
       let t0 = Date.now();
       const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length - s.pi > (out ? 1 : 0));   // (out: the last one is through the pasture's gate; to her own spot in it she goes without him)
       if (inBarn) { const L = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen'); await farmUntil(() => !L.some(farmBarnInside), 150000); t0 = Date.now(); }
+      await farm2HerdBehind(out, () => walking() && Date.now() - t0 < 240000 / farmFastK());
       if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('following the herd');

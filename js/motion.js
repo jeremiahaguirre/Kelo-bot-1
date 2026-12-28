@@ -233,12 +233,15 @@ function keloLocomote(dist, dt, t) {
         const ahead = Math.min(2.2, m.speed * 0.32);
         const fx = p.x + Math.sin(m.heading) * ahead, fz = p.z + Math.cos(m.heading) * ahead;
         const goal = walkGoalFor(state.targetPos);
-        for (const o of typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles) {
+        // (what he carries sticks out further than he does: round a corner at a run a bag of feed went 9 cm into the barn's wall)
+        const wide = Math.max(KELO_RADIUS + 0.25, typeof pathLoadNeed === 'function' ? pathLoadNeed() : 0);
+        const things = typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles, cows = !state.riding && typeof farm2CowsAt === 'function' ? farm2CowsAt(fx, fz, 4) : null;   // (a cow that stands in his way: round her, no way is planned by where they stand)
+        for (const o of cows ? things.concat(cows) : things) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           // Not the thing he is walking up to (a building whose door is his goal)
           if (obstacleProbe(o, goal.x, goal.z).d < KELO_RADIUS + 0.4) continue;
           // Distance from its edge (boxes and circles alike, js/scene.js obstacleProbe)
-          const P = obstacleProbe(o, fx, fz), gap = P.d - KELO_RADIUS - 0.25;
+          const P = obstacleProbe(o, fx, fz), gap = P.d - wide;
           if (gap < 0.5) {
             const push = Math.min(0.85, (0.5 - gap) / 0.8) * 0.75;
             wantX += P.nx * push; wantZ += P.nz * push;

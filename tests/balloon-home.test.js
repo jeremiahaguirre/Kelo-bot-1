@@ -15,15 +15,21 @@ describe('the balloon comes home', () => {
     const v = { id: 'b', name: 'A hot air balloon', x: 0, z: 0 }, u = {}; state.vehicles = [v]; flyRadii.b = 13; vehicleMeshes.b = { userData: u, position: { x: 0, z: 0 } };
     const fly = (a, b) => { state.riding = 'b'; state.ridingMode = 'air'; state.ridingSpeed = 2.8; state.botPos = { ...a }; state.targetPos = { ...b }; state.moodTitle = 'Parking'; Object.assign(u, { alt: 0, landing: false, balloon: null, balloonWant: 0 });
       for (let i = 0; i < 4000; i++) { T += 1 / 20; u.alt += Math.max(-1.28 / 20, Math.min(3.2 / 20, Math.max(u.balloonWant || 16, 10) - u.alt));
-        flyBalloonFrame(); if (u.alt < 2) continue; const P = state.botPos, q = state.targetPos, d = Math.hypot(q.x - P.x, q.z - P.z), s = Math.min(d, 8.4 * state.ridingSpeed / 20); if (d > 1e-6) { P.x += (q.x - P.x) / d * s; P.z += (q.z - P.z) / d * s; }
+        flyBalloonFrame(); if (u.alt < 2) continue; const P = state.botPos, q = state.targetPos, d = Math.hypot(q.x - P.x, q.z - P.z), s = Math.min(d, 4.8 * state.ridingSpeed / 20); if (d > 1e-6) { P.x += (q.x - P.x) / d * s; P.z += (q.z - P.z) / d * s; }
         if (u.balloon && u.balloon.landingAt && d < 0.1) break; }
       return { at: { ...state.botPos }, off: Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z), title: state.moodTitle }; };
-    const F = SITE.balloonField, R = { n: 0, home: 0, second: 0, titles: [] };
+    const F = SITE.balloonField, R = { n: 0, home: 0, second: 0, out: 0, where: [], titles: [] };
     for (H = 0; H < 240; H += 3) { if (windNow().strength > 0.62) continue; R.n++;
-      const a = fly({ x: 54, z: 17 }, F); if (a.off < 1.5) R.home++; else { R.titles.push(a.title); const b = fly(a.at, F); if (b.off < 1.5) R.second++; } }
+      const a = fly({ x: 54, z: 17 }, F); if (a.off < 1.5) R.home++; const o = fly(F, { x: 28, z: 18 }); if (o.off < 1.5) R.out++; else R.where.push([H, o.off.toFixed(0), windNow().strength.toFixed(2), o.at.x.toFixed(0), o.at.z.toFixed(0)].join(" "));
+      if (a.off >= 1.5) { R.titles.push(a.title); const b = fly(a.at, F); if (b.off < 1.5) R.second++; } }
     return JSON.stringify(R); })()`));
   it('from the lake to its field, nine times in ten at the first flight', () => assert.ok(R.n > 40 && R.home >= R.n * 0.9, `${R.home} of ${R.n}`));
+  it('from his field over the town as well, where he wanted to go', () => assert.ok(R.out >= R.n * 0.9, `${R.out} of ${R.n}: ${R.where}`));
   it('and the card says where it lands when it is not there', () => R.titles.forEach(t => assert.equal(t, 'Landing the hot air balloon near the lake')));
+  it('over the edge of a floor it does not hop', () => {
+    const r = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const u = {}, y = []; for (let i = 0; i < 20; i++) y.push(airFloor(u, i < 5 ? 0 : 0.8, 12, i / 30)); return { most: Math.max(...y.map((v, i) => (i ? v - y[i - 1] : 0))), end: y[19], down: airFloor(u, 0.2, 0, 0.7) }; })())`));
+    assert.ok(r.most < 0.2, String(r.most)); assert.ok(Math.abs(r.end - 0.8) < 1e-9); assert.equal(r.down, 0.2);
+  });
   it('low down it still flies with the wind the wind sock shows', () => {
     const d = runInCtx(ctx, `Math.max(...[10, 12, 14, 16].map(h => Math.abs(flyWindAt(h).a - windNow().angle)))`);
     assert.ok(d < 0.3, String(d));

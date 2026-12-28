@@ -524,7 +524,7 @@ if (typeof waitForAltitude === 'function') {
 // where he wants to go (never lower than the flight level over what is below, never higher than
 // FLY_BALLOON_TOP above it). He comes down at the nearest spot that passes the landing check when he is
 // close, when the wind keeps carrying him away, or when the flight has gone on long enough.
-const FLY_BALLOON_TOP = 24, FLY_BALLOON_MAX_S = 70, FLY_BALLOON_LOW = 10;
+const FLY_BALLOON_TOP = 30, FLY_BALLOON_MAX_S = 120, FLY_BALLOON_LOW = 10;
 // Up to the balloon's cruise height it is the wind of the wind sock; above that it turns steadily with the height, all the way round within
 // FLY_TURN_H, as over real valleys where the air aloft flows back over the wind below. A balloonist picks his height by it, out low and home high.
 // Without it a west wind could only ever carry him east: his balloon came down by the lake every time and never got home (BUG-649)
@@ -540,6 +540,14 @@ function flyBalloonElsewhere(v, spot) {
       state.moodTitle = `Landing the hot air balloon ${/^(near|out|up|on) /.test(at) ? at : 'at ' + at}`;
       state.speechBubble = 'The wind won\u2019t take me there now. I\u2019ll set it down here and fly it home when the wind is right.';
       if (typeof renderAllUI === 'function') renderAllUI();
+    }
+// How near a change to height h brings him to the goal: units off it as he comes past, and a little for the time it takes
+const FLY_BALLOON_PACE = 4.8;   // (units a second at riding speed 1, as measured in the game)
+function flyBalloonMiss(P, alt, h, goal) {
+      let x = P.x, z = P.z, a = alt, t = 0;
+      for (; Math.abs(h - a) > 0.05 && t < 30; t += 0.5) { const w = flyWindAt(a), l = 0.5 * FLY_BALLOON_PACE * (0.35 + 1.6 * w.s); x += w.dx * l; z += w.dz * l; a = h > a ? Math.min(h, a + 1.6) : Math.max(h, a - 0.64); if (Math.hypot(goal.x - x, goal.z - z) < 4) return t * 0.4; }
+      const w = flyWindAt(h), gx = goal.x - x, gz = goal.z - z, on = gx * w.dx + gz * w.dz;
+      return on > 0 ? Math.abs(gx * w.dz - gz * w.dx) + 0.4 * (t + on / (FLY_BALLOON_PACE * (0.35 + 1.6 * w.s))) : Math.hypot(gx, gz) + 20 + 0.4 * t;
     }
 function flyBalloonFrame() {
       if (!state.riding || state.ridingMode !== 'air') return;
@@ -572,10 +580,10 @@ function flyBalloonFrame() {
       const Bd = FLY_BOUNDS();
       const out = (w, l) => { const x = P.x + w.dx * l, z = P.z + w.dz * l; return flyWet(x, z) || x < Bd.x0 || x > Bd.x1 || z < Bd.z0 || z > Bd.z1; };
       const base = Math.max(FLY_BALLOON_LOW, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead), heights = [];
-      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 1) { const w = flyWindAt(h); heights.push({ h, w, score: (w.dx * gx + w.dz * gz) / (d || 1), out: out(w, 20) && out(w, 60) }); }   // (over the water's edge already: one that brings him back over land is good too)
+      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 1) { const w = flyWindAt(h); heights.push({ h, w, score: (w.dx * gx + w.dz * gz) / (d || 1), out: out(w, Math.min(20, d)) && out(w, Math.min(60, d)) }); }   // (over the water's edge already: one that brings him back over land is good too, and what lies behind the goal is nothing to him)
       // (the wind he is in would carry him out, and so would every other that brings him nearer)
       const shore = B.up && out(flyWindAt(u.alt || 0), 20) && !heights.some(q => q.score > 0.2 && !q.out);
-      if (d < 6 || shore || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
+      if (d < 6 || shore || now - B.bestAt > 20 || now - B.t0 > FLY_BALLOON_MAX_S) {
         // (at the place itself when he is over it: beside it he set down up to 6 u off his field, and it never counted as home)
         const pad = BALLOON_SLOTS.some(([x, z]) => Math.hypot(B.goal.x - x, B.goal.z - z) < 1.5);
         const spot = d < 6 && flyLandingOk(B.goal.x, B.goal.z, 'balloon', pad) ? { x: B.goal.x, z: B.goal.z } : flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
@@ -585,9 +593,10 @@ function flyBalloonFrame() {
         flyNote('balloon-down', { why: d < 6 ? 'there' : shore ? 'water or edge ahead' : now - B.t0 > FLY_BALLOON_MAX_S ? 'long enough' : 'blown away', at: [+P.x.toFixed(1), +P.z.toFixed(1)], to: spot, goalOff: +d.toFixed(1) });
         return;
       }
-      // the height whose wind points most toward the goal (one that would carry him out only when there is no other)
-      let bestH = base, bestS = -9;
-      for (const q of heights) { const sc = q.score - (q.out ? 1 : 0); if (sc > bestS + 0.02) { bestS = sc; bestH = q.h; } }
+      // the height that brings him nearest to the goal, counting where the turning wind takes him on the way up or down to it (a wind as good far
+      // below was taken for the one he was in, and he went round in a circle; one that would carry him out only when there is no other)
+      let bestH = base, bestS = Infinity;
+      for (const q of heights) { const sc = flyBalloonMiss(P, u.alt || 0, q.h, B.goal) + (q.out ? 60 : 0); if (sc < bestS - 0.5) { bestS = sc; bestH = q.h; } }
       u.balloonWant = bestH;
       // drift: with the wind at the height it is at now, at the wind's speed
       const w = flyWindAt(u.alt || 0);

@@ -12,7 +12,7 @@ for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) { const k = 
   await page.evaluate('window.__setup = async (wait, put) => {' + (A.do ? fs.readFileSync(A.do, 'utf8') : '') + '\n}; 0');
   console.log(await page.evaluate(async ({ hour, day, la, run }) => {
     const C = window.__clock; window.alert = () => {}; window.__say = []; const RW = renderWorld; window.__cam = null;
-    renderWorld = () => { if (!window.__cam) { renderer.info.render.frame++; scene.updateMatrixWorld(); return; } const v = window.__cam; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); camera.updateMatrixWorld(true); RW(); };
+    renderWorld = () => { if (!window.__cam) { renderer.info.render.frame++; scene.updateMatrixWorld(); return; } const v = window.__cam; camera.position.set(v[0], v[1], v[2]); camera.lookAt(v[3], v[4], v[5]); camera.updateMatrixWorld(true); if (typeof chunkFrame === "function") chunkFrame(performance.now()); RW(); };
     shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true; await C.idle(); decideNextAction = async () => {}; runAutonomousLifeTick = () => {};
     if (day) ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + +day - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR;
     while (C.now < 40000) await C.go(50); const cal = ensureCalendar(); cal.epoch -= ((+hour - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS;

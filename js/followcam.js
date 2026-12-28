@@ -996,7 +996,7 @@ function fcamFadeMachine(o) {
 function fcamNotHis(o) { return typeof weldRig !== 'undefined' && weldRig.active && Boolean(fcamMachineOf(o)); }
 // The machine he stands at, at work: it goes only where it hides his head, not for his hands, his legs or what comes in a moment
 function fcamHisMachine(o) {
-  if (!fcamAtWork() || fcamNotHis(o)) return false;
+  if (!fcamAtWork() || (typeof weldRig !== 'undefined' && weldRig.active)) return false;   // (while he welds none is, fcamNotHis)
   const m = fcamMachineOf(o); if (!m) return false;
   const b = fcamMachineBox.setFromObject(m), k = keloGroup.position;
   return fcamGap([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], k.x, null, k.z) < FCAM_AT_MACHINE;
@@ -1052,12 +1052,12 @@ const FCAM_HAND_ON = 0.35, FCAM_HIS_REACH = 1.5, FCAM_WORK_SIZE = 6, FCAM_LOW = 
 const fcamGap = (b, x, y, z) => Math.hypot(Math.max(b[0] - x, x - b[3], 0), y === null ? 0 : Math.max(b[1] - y, y - b[4], 0), Math.max(b[2] - z, z - b[5], 0));
 function fcamWorksWith(c) {
   const b = c.box, k = keloGroup.position; if (!b || !k || Math.max(b[3] - b[0], b[5] - b[2]) > FCAM_WORK_SIZE) return false;
-  if (state.riding || (!state.isPracticing && !state.isBusy && !(typeof weldRig !== 'undefined' && weldRig.active)) || fcamNotHis(c.o)) return false;   // (a step to the side between two moves of a job is still the job)
-  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) return true;
+  if (state.riding || (!state.isPracticing && !state.isBusy && !(typeof weldRig !== 'undefined' && weldRig.active))) return false;   // (a step to the side between two moves of a job is still the job)
+  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) return !fcamNotHis(c.o);
   if (fcamGap(b, k.x, null, k.z) > FCAM_HIS_REACH) return false;
   // (the point of it nearest to him: before him, not beside or behind)
   const a = keloGroup.rotation ? keloGroup.rotation.y : 0, x = Math.max(b[0], Math.min(b[3], k.x)) - k.x, z = Math.max(b[2], Math.min(b[5], k.z)) - k.z, l = Math.hypot(x, z);
-  return l > 1e-3 && (x * Math.sin(a) + z * Math.cos(a)) / l > 0.5;
+  return l > 1e-3 && (x * Math.sin(a) + z * Math.cos(a)) / l > 0.5 && !fcamNotHis(c.o);
 }
 // What stands right before the lens fades too, between it and him or not: on the way round behind him it passed the welding bay's crane post a hand's
 // breadth off, and for three pictures there was nothing but its dark side (BUG-332). A look over the whole picture, from where the lens is and from

@@ -1722,7 +1722,7 @@ registerWorkshopMachine({
   plan(job) {
     const key = this.key;
     return {
-      title: `Turning ${job.product ? wsWhat(job.product) : 'a cherry bowl'} on the lathe`, product: job.product || 'A turned cherry bowl', speech: 'Face shield on before anything spins. Slow speed to start.',
+      title: `Turning ${job.product ? wsWhat(job.product) : 'a cherry bowl'} on the lathe`, product: job.product || 'A turned cherry bowl', speech: 'Slow speed to start.',
       stops: [{
         // (resumable: after a reload he comes back to this same stop, js/machines.js wsCollectCycle)
         floor: 3, key: 'woodlathe', resumable: true, act: async ctx => woodTurnBowl(ctx, job.product || 'A turned cherry bowl')

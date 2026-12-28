@@ -41,11 +41,12 @@ async function open(site, first) {
   return { srv, browser, page, errors };
 }
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
-// play_weld, play_lathe, play_farm, play_la: the real thing with the game's own follow camera (each build its own view): the floor weld at its arc, the lathe at the bowl,
+// play_weld, play_lathe, play_cell (the robot cell), play_farm, play_la: the real thing with the game's own follow camera (each build its own view): the floor weld at its arc, the lathe at the bowl,
 // to and fro in the farm's yard, along an LA street. The place is played up to without pictures; each wants a run of its own (one area a call)
 const PLAYS = {
   weld: { prep: '', run: () => makerWeldRun({ make: 'stool', product: 'A welded steel stool', metal: 'steel' }), there: () => weldRig.arc && indoorTrip.active },
   lathe: { prep: '', run: () => runMachineJob('woodturning', {}), there: () => /Turning the bowl/.test(state.moodTitle || '') && !state.isWalking },
+  cell: { prep: '', run: () => runMachineJob('ded', {}), there: () => /Depositing/.test(state.moodTitle || '') && !state.isWalking },   // (he watches the first bead 12 s: 300 frames at the most)
   farm: { prep: 'farm', walk: () => [farmWorld(40, 50), farmWorld(40, 72)] },
   la: { prep: 'la', walk: () => [{ x: state.botPos.x, z: state.botPos.z }, { x: state.botPos.x + 24, z: state.botPos.z }] }
 };

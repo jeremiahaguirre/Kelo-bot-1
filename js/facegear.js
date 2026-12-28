@@ -30,7 +30,7 @@ function gearPostHang(g) {
       h.visible = Boolean(supplyOwned(FACE_GEAR[g.userData.gearKind].supply)) && !(faceGear.kind && faceGear.st && workshopModel(faceGear.st.key) === g);   // (there when he owns one, as the gloves on their stands)
     }
 [
-  { key: 'gearDed', floor: 1, at: { x: -0.86, z: -4.6, ry: Math.PI / 2 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'ded' },
+  { key: 'gearDed', floor: 1, at: { x: 0.1, z: -1.2, ry: Math.PI / 2 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'ded' },
   { key: 'gearHall', floor: 1, building: 'hall', at: { x: 10.2, z: -12.0, ry: 0 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'garage' },   // (at the back wall by the MIG welder)
   { key: 'gearLathe', floor: 3, building: 'north', side: 'east', at: { x: 12.0, z: -1.5, ry: -Math.PI / 2 }, gear: 'shield', name: 'Face shield on its hook', short: 'face shield', learnAs: 'woodlathe', noPD: true }
 ].forEach(d => {

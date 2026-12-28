@@ -47,6 +47,12 @@ describe('a road of his own gets built', () => {
     })()`);
     assert.deepEqual({ ...r }, { ok: true, x: 20, toX: 44, kept: 5 });
   });
+  it('a machine set aside leaves him room to walk up to the one beside it: 0.7 u from the excavator he never got into the compactor again', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(() => { drvOtherVehicles = me => state.vehicles.filter(q => q !== me.v).map(q => ({ x: q.x, z: q.z, a: 0, hl: 4, hw: 1.5 })); drvInBox = (b, x, z, pad) => Math.abs(x - b.x) < b.hl + pad && Math.abs(z - b.z) < b.hw + pad;
+      park('truck', 28, -40); park('mixer', 40, 0); const v = state.vehicles[0], gap = (g, aside) => rwRoomFor(v, { x: 40, z: 2 * drvSize(v, vehicleMeshes[v.id]).half + g }, 0, aside); return JSON.stringify([gap(0.9, false), gap(0.9, true), gap(2.6, true)]); })()`);
+    assert.deepEqual(JSON.parse(r), [true, false, true]);
+  });
   it('it is never sent to where another vehicle stands, nor half onto something', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => {

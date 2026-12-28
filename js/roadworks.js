@@ -782,7 +782,8 @@ const RW_ARRIVE = 4;
 async function rwDrive(v, to, label, opts = undefined, near = RW_ARRIVE) {
       if (!v) return false;
       const x0 = v.x || 0, z0 = v.z || 0, r = await (opts ? driveVehicle(v, to, label, opts) : driveVehicle(v, to, label)), off = Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z);
-      if (r === false && !(off <= RW_ARRIVE && !v.broken && Math.hypot((v.x || 0) - x0, (v.z || 0) - z0) > 1)) return false;
+      // (near more than RW_ARRIVE: the roller need only be up behind the paver. 4.3 u off and held there it counted as not got to, and the hot mix was not laid, BUG-572)
+      if (r === false && !(off <= near && !v.broken && (near > RW_ARRIVE || Math.hypot((v.x || 0) - x0, (v.z || 0) - z0) > 1))) return false;
       return off <= near;
     }
 // Account for the actual time spent on the working pass. The drive to the
@@ -810,7 +811,8 @@ function rwTurnOf(t, key) {
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
 // vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
 // (aside: a place it is to drive away from by itself again: well inside the route planner's grid. At its west edge the farm's dump truck found no way out)
-const RW_GRID_EDGE = 6;
+// (and with room beside it for him to walk up to its door: the compactor stood 0.7 u from the excavator, he did not get into it again, and the road was left)
+const RW_GRID_EDGE = 6, RW_DOOR_ROOM = 2.4;
 function rwRoomFor(v, p, h, aside = false) {
       if (aside && typeof pathOffGrid === 'function' && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(q => pathOffGrid({ x: p.x + q[0] * RW_GRID_EDGE, z: p.z + q[1] * RW_GRID_EDGE }))) return false;
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m && typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
@@ -818,9 +820,9 @@ function rwRoomFor(v, p, h, aside = false) {
       const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
       for (let i = 0; i <= n; i++) {
         const t = (d.cx || 0) + d.len * (i / n - 0.5), x = p.x + hx * t, z = p.z + hz * t, c = G ? drvCell(x, z) : -1;
-        if ((typeof offLimits === 'function' && offLimits(x, z, 0.5)) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + 0.5)) || (c >= 0 && G[c] < d.half + 0.3)) return false;
+        if ((typeof offLimits === 'function' && offLimits(x, z, 0.5)) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + (aside ? RW_DOOR_ROOM : 0.5))) || (c >= 0 && G[c] < d.half + 0.3)) return false;
         if (typeof drvBadGround === 'function' && drvBadGround(x, z)) return false;
-        if (others.some(b => drvInBox(b, x, z, d.half + 0.8))) return false;
+        if (others.some(b => drvInBox(b, x, z, d.half + (aside ? RW_DOOR_ROOM : 0.8)))) return false;
       }
       return true;
     }
@@ -854,6 +856,26 @@ async function rwClearLine(e, keep = [], ditches = false) {
           await driveVehicle(v, { x: bay.x, z: bay.z }, `Taking the ${rwPlain(v.name).replace(/ with .*$/, '')} back to its place`, { rotY: bay.rotY, ownPower: true });
         }
       }
+    }
+// Shut in by a machine he has parked himself, no way on for him but with it gone: that machine. (He got out of the mixer between it and the
+// bridge's ramp and stood there for good: no hot mix was made, BUG-572)
+const RW_OUT = 14;
+function rwShutInBy() {
+      if (state.riding || typeof findPath !== 'function' || typeof worldObstacles === 'undefined') return null;
+      const p = { x: state.botPos.x, z: state.botPos.z }, keep = worldObstacles, part = currentPathPartial;
+      const near = (state.vehicles || []).filter(v => !v.broken && keep.some(o => o.parkedMachine === v.id && obstacleProbe(o, p.x, p.z).d < 3));
+      if (!near.length) return null;
+      const outs = Array.from({ length: 8 }, (_, i) => ({ x: p.x + Math.cos(i * 3 * Math.PI / 4) * RW_OUT, z: p.z + Math.sin(i * 3 * Math.PI / 4) * RW_OUT })).filter(q => !pointBlocked(q.x, q.z, { x: 999, z: 999 }));
+      const out = L => { worldObstacles = L; return outs.some(q => { findPath(p, q); return !currentPathPartial; }); };
+      try { return !outs.length || out(keep) ? null : near.find(v => out(keep.filter(o => o.parkedMachine !== v.id))) || null; }
+      finally { worldObstacles = keep; currentPathPartial = part; currentPathKey = ''; }
+    }
+async function rwLetHimOut() {
+      const v = rwShutInBy(), bay = v && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+      if (!bay) return;
+      const name = rwPlain(v.name).replace(/ with .*$/, '');
+      state.speechBubble = `The ${name} shuts me in here. Back in, and home with it.`;
+      await driveVehicle(v, { x: bay.x, z: bay.z }, `Taking the ${name} back to its place`, { rotY: bay.rotY, ownPower: true });
     }
 async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rwSecRange(t)[1], back = false } = {}) {
       const e = rwEdit(t), v = rwGearOwned(gearKey);
@@ -1164,6 +1186,7 @@ async function rwRunTask(t) {
       state.isPracticing = true;
       let r;
       try {
+        await rwLetHimOut();
         if (!J.runway) await rwClearLine(rwEdit(t), rwTurnOf(t, key).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
         r = await run(t);
       } finally {
@@ -1370,7 +1393,10 @@ function proRoadMesh(e) {
           const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
           const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
           wall.rotation.y = ang + Math.PI / 2;
-          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) - 0.61, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
+          // (by the lowest ground round its foot: on the farm's slope one end of it stood out, and the grader went 59 cm into it)
+          const dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1); let foot = Infinity;
+          for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) for (const w of [-0.15, 0.15]) foot = Math.min(foot, getIslandGroundHeight(p.x + dx * u + dz * w, p.z + dz * u - dx * w));
+          wall.position.set(p.x, foot - 0.65, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
           wall.castShadow = true;
           wall.name = 'culvert headwall';
           g.add(wall);

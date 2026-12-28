@@ -331,7 +331,8 @@ function farmImplParkSpot(key) {
       // from the row before the shed the only way out led through the fuel tank and the farmhouse, up to 3 m deep (2026-12-24, ways looked for with routes.play.js).
       // (the cart, 10 m with its tongue, 4 m farther in than the spreader: beside it, by the west fence, there was no curve in from the lane at all, he
       // hauled the empty cart about till the next job, live too, 2026-12-25)
-      const spots = { drill: [54.8,22], plough: [68.8,farmSite() && farmSite().id === 'west' ? 94.8 : 97], disc: [65.6,20.5],
+      // (the disc by the south fence, over the lane from where it stood, 13 m farther in: there the livestock hauler backs up to the pen, 3 m deep through it, BUG-621)
+      const spots = { drill: [58,22], plough: [68.8,farmSite() && farmSite().id === 'west' ? 94.8 : 97], disc: [65.6,7.5],
         cart: [7.2,30], spreader: [12.2,26], sprayer: FARM_SPRAYER.at, header: [61.5,106.2] };
       return farmWorld(...(spots[key] || spots.plough));
     }

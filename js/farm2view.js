@@ -415,8 +415,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
           else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { if (!s.feeding && !s.thirst) s.errand = false; s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
           else { s.mode = big ? (night && Math.random() < 0.6 && cowRoom(s, s.x, s.z, s.h) > 0.25 ? 'lie' : 'graze') : 'peck'; if (s.hayAt) s.mode = 'graze'; s.t = big ? s.hayAt ? 25 + Math.random() * 25 : (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
-          // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds)
-          if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
+          // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds. Pressed against another
+          // already, after ten seconds: five calves in a heap in the alley took their minute and a half one after the other, and the herd was called back)
+          if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90 || (s.wait > 10 && cowRoom(s, s.x, s.z, s.h) < -0.05)) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
           if (typeof farmMilkHold === 'function' && farmMilkHold(s)) { s.mode = 'stand'; s.wait = 0; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           if (!(s.pass > 0) && typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           // (on the way with the herd, one after another through a gate: the nearest to it goes, the next stands till she has room. All at once each gave way to

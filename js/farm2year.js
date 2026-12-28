@@ -634,7 +634,8 @@ async function farm2MoveHerd(out) {
       // he opens the gate the herd leaves by, walks behind them, and shuts the other one after them
       // (they stand in the barn: he sends them out from its feed alley)
       farmSay(out ? 'Going to let the herd out' : 'Going to fetch the herd in', '🐄');
-      const inBarn = out && farm2InBarn() && (await farmBarnReady()) && (await farmBarnStand(0, 7.5, 0, 1));
+      // (to one side of it: in its middle he stood before the calves, whose way out of the calving pen goes down there, for as long as he waited for them)
+      const inBarn = out && farm2InBarn() && (await farmBarnReady()) && (await farmBarnStand(1.9, 7.5, 0, 1));
       if (!inBarn && !(await farmGo(out ? pen : gate, 240000))) return farmRouteWait('reaching the pen');
       farmSay(out ? 'Turning the herd out' : 'Bringing the herd in', '🐄', out ? (inBarn ? 'Up and out, girls: they back out of their stalls one after another, out by the south doors and up the field road past the bins to the pasture gate.' : 'East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.') : `The pasture is grazed down${farm2GrazingSeason() ? '' : ' and the season is over'}: back down the lane to the pen, the bunk, and the barn stalls at night.`);
       const wasOut = X.herdOut;

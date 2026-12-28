@@ -97,5 +97,5 @@ it('milk bottles are ordered for two months at a time, and what else runs low go
     const keep = [farm2RunsLow, savePersistentBrainState, state.requestsToUser, showToast]; farm2RunsLow = () => ['bottles', 'mineral']; farm2State().supOrders = {}; farmState().toHaul = {}; savePersistentBrainState = () => {}; showToast = () => {}; state.requestsToUser = [];
     const q = farm2SupplyOrder(['bottles'], 'test').lines.map(l => l.qty * FARM_SUPPLIES[l.key].per), twice = farm2SupplyOrder(['bottles'], 'test');
     [farm2RunsLow, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify([q, twice]); })()`));
-  assert.deepEqual(r, [[1440, 200], null]);
+  assert.deepEqual(r, [[2400, 200], null]);
 });

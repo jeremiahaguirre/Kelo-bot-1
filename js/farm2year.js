@@ -495,10 +495,10 @@ function farm2OrderHay(bales, why) {
     }
 function farm2AskedLines(key) { return (state.requestsToUser || []).filter(r => r.category === 'joblist' && r.farm && !r.declined).flatMap(r => (r.lines || []).filter(l => l.fk === 'supply' && l.key === key && farmLineGot(l) < l.qty)); }
 // How much of a supply he asks for at a time, in the sizes the store sells (three cows fill a case of bottles in six days)
-const FARM2_CASES = { bottles: 12, cartons: 2, mineral: 8 };
+const FARM2_CASES = { bottles: 20, cartons: 2, mineral: 8 };
 function farm2RunsLow() {
       const X = farm2State(), out = [], low = (k, n) => { if (farmStock(k) < n) out.push(k); };
-      if (farm2Adults('dairy').length) low('bottles', 700);
+      if (farm2Adults('dairy').length) low('bottles', 1000);
       if (farm2Cattle().length) { low('mineral', 40); low('vetkit', 0.5); }
       if (X.flock.n) { low('cartons', 120); if (farm2FeedDays().hens < 60) out.push('layerfeed'); }
       return out;

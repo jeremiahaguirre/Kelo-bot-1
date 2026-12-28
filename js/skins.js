@@ -474,14 +474,27 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
       }
       return low;
     }
-// What is too high for the cab grows small where it sits before he is through the door, and grows again once he is down beside it: half a second each way, never gone from one picture
-// to the next. (after the skin's own moves; a size nobody else has set since is put back first)
-function skinRoofBack(R) { if (R.small) for (const q of R.small) if (q.set && q.o.scale.distanceToSquared(q.set) < 1e-12) q.o.scale.copy(q.was); }
-function skinRoofGo(R, dt) {
-      if (R.roofed) for (const o of R.roofed) if (!(R.small || (R.small = [])).some(q => q.o === o)) R.small.push({ o, k: 1, was: o.scale.clone(), set: null });
-      if (!R.small) return; for (const q of R.small) { const down = Boolean(R.roofed && R.roofed.includes(q.o)); q.k = Math.max(0, Math.min(1, q.k + (down ? -dt : dt) / 0.5)); const k = smoothstep(q.k);
-        if (!R.hooded) q.o.visible = k > 0.004; q.was.copy(q.o.scale); q.o.scale.multiplyScalar(Math.max(0.004, k)); (q.set || (q.set = new THREE.Vector3())).copy(q.o.scale); }
-      if (R.small.every(q => q.k >= 1)) { R.small.forEach(q => q.o.scale.copy(q.was)); R.small = null; }
+// What is too high for the cab goes before he is through the door, and comes back once he is down beside it: half a second each way, never from one picture to the next (BUG-573).
+// What is solid keeps its size: horns, ears, antlers and plumes lie back against his head, aerials and signs slide down into it, hats are pushed down on it. Only flame, light and cloud
+// grow small. [how far it lies back (radians), how far it slides down (units), how high it is still when pushed down]
+const SKIN_FOLDS = {
+  antenna: [0, 0.25, 1], explorer: { aerialL: [0, 0.33, 1], aerialR: [0, 0.33, 1] }, twirl: { hornL: [1.4, 0, 1], hornR: [1.4, 0, 1] }, kitbot: { earL: [1.1, 0, 1], earR: [1.1, 0, 1] },
+  spark: { coilL: [0, 0.42, 1], coilR: [0, 0.42, 1], sign: [0, 0.3, 1] }, ember: { horns: [1.5, 0, 1] }, aegis: { plume: [1.4, 0, 1] }, nebula: { pole: [0, 0.12, 1] },
+  clockwork: { hat: [0, 0, 0.3] }, okanagan_pine: { hat: [0, 0, 0.42] }, hollywood_noir: { hat: [0, 0, 0.45] }, nebula_violet: { hat: [0, 0, 0.32] }, autumn_maple: { crest: [1.5, 0, 0.7] },
+  glacial_frost: { crown: [0, 0.26, 1] }, sunset_studio: { reels: [0, 0.4, 1], reel0: null, reel1: null }, kuber_vip: { sign: [0, 0.22, 1] }, aurora_borealis: { antlers: [1.5, 0, 1], crown: [0, 0.3, 1] }
+};
+const _skF = { x: null, q: null }, skinSame = (o, q) => q.set && o.scale.distanceToSquared(q.set.s) < 1e-12 && o.position.distanceToSquared(q.set.p) < 1e-12 && Math.abs(o.quaternion.dot(q.set.q)) > 1 - 1e-12;
+// (after the skin's own moves; a place nobody else has set since is put back first)
+function skinRoofBack(R) { if (R.small) for (const q of R.small) if (skinSame(q.o, q)) { q.o.scale.copy(q.was.s); q.o.position.copy(q.was.p); q.o.quaternion.copy(q.was.q); } }
+function skinRoofGo(R, dt, id = keloSkinBuilt && keloSkinBuilt.skin) {
+      if (R.roofed) for (const o of R.roofed) if (!(R.small || (R.small = [])).some(q => q.o === o)) { const n = Object.keys(R.parts || {}).find(k => R.parts[k] === o), F = SKIN_FOLDS[id], place = () => ({ s: o.scale.clone(), p: o.position.clone(), q: o.quaternion.clone() }); R.small.push({ o, k: 1, how: o === R.antenna ? SKIN_FOLDS.antenna : F && F[n], still: Boolean(F && F[n] === null), was: place(), set: null, place }); }
+      if (!R.small) return; const X = _skF.x || (_skF.x = new THREE.Vector3(1, 0, 0)), T = _skF.q || (_skF.q = new THREE.Quaternion());
+      for (const q of R.small) { const o = q.o, down = Boolean(R.roofed && R.roofed.includes(o)); q.k = Math.max(0, Math.min(1, q.k + (down ? -dt : dt) / 0.5)); if (q.still) continue;   // (still: it goes with what it sits on)
+        const k = smoothstep(q.k), H = q.how; q.was.s.copy(o.scale); q.was.p.copy(o.position); q.was.q.copy(o.quaternion);
+        if (H) { if (H[0]) o.quaternion.premultiply(T.setFromAxisAngle(X, -H[0] * (1 - k))); o.position.y -= H[1] * (1 - k); o.scale.y *= 1 - (1 - H[2]) * (1 - k); }
+        else { if (!R.hooded) o.visible = k > 0.004; o.scale.multiplyScalar(Math.max(0.004, k)); }
+        if (!q.set) q.set = q.place(); else { q.set.s.copy(o.scale); q.set.p.copy(o.position); q.set.q.copy(o.quaternion); } }
+      if (R.small.every(q => q.k >= 1)) R.small = null;
     }
 // On his back in a bed: what stands up from his head lies down as in a low cab, and he lies as far down the bed as the rest of his head needs to the headboard (js/kelo-clips.js keloBedPose)
 function skinLies(R) { return R.group === keloGroup && !state.riding && Math.abs(keloGroup.rotation.x) > 0.5; }

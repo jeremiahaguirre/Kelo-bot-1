@@ -988,10 +988,15 @@ function siteValleyWant(t) {
       return { want: d < (siteTileSheer(t) ? 300 : 120) ? 0 : d < 420 ? 1 : 2, d };
     }
 // The quarry's tiles stay fine further off: its sheer faces cross their edges, and beside a coarse neighbour the skirt stood there as a striped wall
-// up to 12 units high while he fired the shot from 150 metres (BUG-598)
+// up to 12 units high while he fired the shot from 150 metres (BUG-598). Only those a face stands in or runs up to: looked up again as the pit grows
 function siteTileSheer(t) {
-      const Q = SITE.quarry; if (!Q || !state || !state.quarry || !(state.quarry.stage >= 5)) return false;
-      return t.x1 > Q.minX && t.x0 < Q.maxX && t.z1 > Q.minZ && t.z0 < Q.maxZ;
+      const S = SITE.quarry, Q = typeof state !== 'undefined' && state && state.quarry; if (!S || !Q || !(Q.stage >= 5)) return false;
+      if (!(t.x1 > S.minX && t.x0 < S.maxX && t.z1 > S.minZ && t.z0 < S.maxZ)) return false;
+      if (t.sheerAt !== Q.face) {
+        t.sheerAt = Q.face; t.sheer = false;
+        for (let i = 0; i <= 24 && !t.sheer; i++) for (let j = 0; j <= 24 && !t.sheer; j++) { const x = t.x0 + (t.x1 - t.x0) * i / 24, z = t.z0 + (t.z1 - t.z0) * j / 24; t.sheer = quarryDugAt(Q, x, z, quarryNaturalNoCut(x, z)) > 1.5; }
+      }
+      return t.sheer;
     }
 function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;

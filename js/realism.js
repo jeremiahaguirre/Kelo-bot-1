@@ -1766,16 +1766,14 @@ function fireflyPlace(i) {
     puddleGroup.userData.mat = pudMat;
     scene.add(puddleGroup);
 
-    // 6. Quarry & Aggregate Plant active dust haze
+    // 6. Aggregate plant's dust haze (the quarry's crusher has its own: js/quarry.js quarryDustFrame)
     hazeGroup = new THREE.Group();
     const hzMat = new THREE.MeshBasicMaterial({ color: 0xd6d3d1, transparent: true, opacity: 0, depthWrite: false });
     const hzGeo = new THREE.SphereGeometry(2.8, 8, 6);
-    const hzQ = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzQ.position.set(-190, 5, -205);
     const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
     hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
-    hazeGroup.add(hzQ, hzP);
-    hazeGroup.userData = { q: hzQ, p: hzP, solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
+    hazeGroup.add(hzP);
+    hazeGroup.userData = { p: hzP, solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
     scene.add(hazeGroup);
 
     // 7. Seasonal particles (autumn falling leaves & winter snow flurries)
@@ -1855,21 +1853,17 @@ function fireflyPlace(i) {
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });
 
-    // Quarry & plant dust haze
+    // Plant dust haze
     if (hazeGroup) {
-      const qBusy = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
       const pKind = typeof plantBusyWith === 'function' ? plantBusyWith() : null;
       const pBusy = Boolean(pKind);
-      const qm = hazeGroup.userData.q, pm = hazeGroup.userData.p;
+      const pm = hazeGroup.userData.p;
       // over the plant that is running (batch or asphalt, js/plants.js), moved only when that changes
       if (pBusy && pm.userData.kind !== pKind && typeof plantOrigin === 'function') {
         const o = plantOrigin(pKind);
         pm.position.set(o.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(o.x, o.z) : 0) + 4, o.z);
         pm.userData.kind = pKind;
       }
-      qm.material.opacity += ((qBusy ? 0.22 : 0) - qm.material.opacity) * 0.05;
-      qm.visible = qm.material.opacity > 0.01;
-      if (qm.visible) qm.scale.setScalar(1.2 + Math.sin(t * 0.9) * 0.25);
       pm.material.opacity += ((pBusy ? 0.18 : 0) - pm.material.opacity) * 0.05;
       pm.visible = pm.material.opacity > 0.01;
       if (pm.visible) pm.scale.setScalar(1.0 + Math.cos(t * 0.8) * 0.2);

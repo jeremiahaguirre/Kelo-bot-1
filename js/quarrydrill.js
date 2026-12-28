@@ -267,9 +267,9 @@ if (typeof keloEveryStep === 'function') keloEveryStep(dt => {
       if (!walks) state.botRotY = a;
     });
 // What moves in no part, joined into few shapes: the meshes seen under `root`, in the frame of `to`. One shape a material, each with its plainer lists for
-// further off (js/vehiclebudget.js) in userData.index; or, one: for far off, fewer shapes: paint,
-// concrete and steel (the exhaust too) in their own surfaces, the near-black parts, the letters and the timber in one with their colours at its corners
-const quarryFarKind = n => /^(paint_|concrete)/.test(n) ? n : /^(steel|chrome)$/.test(n) ? 'steel' : 'dark';
+// further off (js/vehiclebudget.js) in userData.index; or, one: for far off, fewer shapes: concrete and steel (the exhaust too) in their own surfaces,
+// the paint, the near-black parts, the letters and the timber in one with their colours at its corners
+const quarryFarKind = n => /^concrete/.test(n) ? 'concrete' : /^(steel|chrome)$/.test(n) ? 'steel' : 'dark';
 function quarryJoin(root, to, one = false) {
       const sets = new Map(), inv = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), tint = new THREE.Color(), names = ['position', 'normal', 'uv', 'color'], out = new THREE.Group();
       to.updateMatrixWorld(true); inv.copy(to.matrixWorld).invert();
@@ -280,7 +280,7 @@ function quarryJoin(root, to, one = false) {
       });
       for (const [kind, { A, m, list }] of sets) {
         const lists = (one ? [1] : [0, 1, 2, 3]).map(f => list.map(o => { const L = typeof vehicleLists !== 'undefined' && vehicleLists.get(o.geometry); return L ? (f ? L.far[f - 1] : L.near) : o.geometry.index; }));
-        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const dark = one && kind === 'dark', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark ? list[0].geometry.attributes.color.itemSize : 3;
+        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const dark = one && kind === 'dark', tone = one && kind === 'concrete', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark || tone ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark && !tone ? list[0].geometry.attributes.color.itemSize : 3;
         const arr = Object.fromEntries(all.map(a => [a, new Float32Array(n * size(a))])); n = 0;
         for (const o of list) {
           const q = o.geometry.attributes, c = q.position.count; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);
@@ -289,14 +289,37 @@ function quarryJoin(root, to, one = false) {
             if (dark) { const C = /^timber/.test(o.material.name) ? quarryJoin.wood : o.material.color; (q.color && o.material.vertexColors ? tint.setRGB(q.color.getX(i), q.color.getY(i), q.color.getZ(i)) : tint.setRGB(C.r, C.g, C.b).convertLinearToSRGB()).toArray(arr.color, (n + i) * 3); }   // (colours at corners are read as the screen's)
             else for (const a of A) if (a !== 'position' && a !== 'normal' && q[a]) { const s = size(a); for (let j = 0; j < s; j++) arr[a][(n + i) * s + j] = q[a].getComponent(i, j); }
           }
+          if (tone) for (let i = 0; i < c; i++) ['r', 'g', 'b'].forEach((k, j) => { arr.color[(n + i) * 3 + j] = o.material.color[k] / m.color[k]; });   // (its blocks are cast in more than one tone: how much of the first one's)
           base.push(n); n += c;
         }
         const index = lists.map(ls => { const count = (ix, j) => ix ? ix.count : list[j].geometry.attributes.position.count, I = new Kind(ls.reduce((a, ix, j) => a + count(ix, j), 0)); let k = 0; ls.forEach((ix, j) => { for (let i = 0, L = count(ix, j); i < L; i++) I[k++] = (ix ? ix.getX(i) : i) + base[j]; }); return new THREE.BufferAttribute(I, 1); });
         all.forEach(a => g.setAttribute(a, new THREE.BufferAttribute(arr[a], size(a)))); g.setIndex(index[0]);
-        const mat = dark ? quarryJoin.dark || (quarryJoin.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, name: 'far_dark' })) : m;
+        const mat = dark ? quarryJoin.dark || (quarryJoin.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, name: 'far_dark' })) : tone ? quarryJoinTone(m) : m;
         const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = one ? kind !== 'steel' : /paint_yellow|frame_dark/.test(m.name + list[0].name); mesh.name = list[0].name; Object.assign(mesh.userData, list[0].userData, { index }); out.add(mesh);
       }
       return out;
+    }
+// `m` with its tones at the corners. Its photo comes later (js/surfaces.js), to `m`: taken over from there as it changes
+function quarryJoinTone(m) {
+      const t = m.clone(); t.defines = { ...m.defines }; t.vertexColors = true; t.userData = { ...m.userData, toneOf: m }; return t;
+    }
+function quarryToneFresh(t) {
+      const m = t.userData.toneOf; if (!m || (t.map === m.map && t.normalMap === m.normalMap && t.color.equals(m.color))) return;
+      for (const k of ['map', 'normalMap', 'roughnessMap', 'bumpMap', 'roughness']) t[k] = m[k]; t.color.copy(m.color); t.normalScale.copy(m.normalScale); t.needsUpdate = true;
+    }
+// Parts of plain painted metal, alike but for their colour, as one shape: the colours at its corners, the surface of the first (js/surfaces.js paint).
+// They stay where they are in `to`
+function quarryOnePaint(meshes, to, mat) {
+      const pos = [], nor = [], uv = [], col = [], ix = [], inv = new THREE.Matrix4(), M = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), tint = new THREE.Color();
+      to.updateMatrixWorld(true); inv.copy(to.matrixWorld).invert();
+      for (const o of meshes) {
+        const q = o.geometry.attributes, n = q.position.count, base = pos.length / 3; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M); tint.copy(o.material.color);   // (both are read as the screen's colours: js/lighting.js)
+        for (let i = 0; i < n; i++) { v.fromBufferAttribute(q.position, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(q.uv.getX(i), q.uv.getY(i)); col.push(tint.r, tint.g, tint.b); }
+        const I = o.geometry.index; for (let i = 0, L = I ? I.count : n; i < L; i++) ix.push(base + (I ? I.getX(i) : i));
+        o.geometry.dispose(); if (o.parent) o.parent.remove(o);
+      }
+      const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(ix);
+      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
     }
 quarryJoin.wood = { r: 0.147, g: 0.082, b: 0.04 };   // (the timber: its own colour is made up for the darkness of its picture)
 const QUARRY_LISTS = [52, 116, 265];   // units off: from here the plainer list, as js/vehiclebudget.js at 36, 16 and 7 dots a metre; from the first on one shape is enough
@@ -307,7 +330,7 @@ function quarryDrillStill(on) {
       if (D.still || !D.g || !D.m || !D.m.userData.glbModel) return;
       D.still = quarryJoin(D.m, D.g); D.far = quarryJoin(D.m, D.g, true); D.still.name = D.far.name = 'rock drill, parked'; D.g.remove(D.m); D.list = null; quarryDrillLists();   // (what does not show is out of the scene: hidden in it, the places of its 40 parts were worked out in every frame)
     }
-function quarryFarOff(x, z, was) { const d = Math.hypot(camera.position.x - x, camera.position.z - z); return d > QUARRY_LISTS[0] + (was ? -3 : 3); }   // (a little play, so it does not flicker at the line)
+function quarryFarOff(x, z, was, at = QUARRY_LISTS[0]) { const d = Math.hypot(camera.position.x - x, camera.position.z - z); return d > at + (was ? -3 : 3); }   // (a little play, so it does not flicker at the line)
 function quarryDrillLists() { const D = quarryDrill, far = quarryFarOff(D.x, D.z, D.list); if (D.list !== far) { D.list = far; D.g.remove(far ? D.still : D.far); D.g.add(far ? D.far : D.still); } }
 let quarryDrillLast = 0;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
@@ -396,6 +419,8 @@ function quarryRowPlan(Q) {
       }
       return out;
     }
+// How far the holes there are behind the crest
+function quarryRowEdge(Q) { const H = (Q.holes || []).filter(Boolean), r0 = quarryBenchRoad(Q).r0; return H.length ? Math.max(0, H.reduce((s, h) => s + Math.hypot(h.x - QUARRY_MOUTH.x, h.z - QUARRY_MOUTH.z), 0) / H.length - r0) : 0; }
 // The drill's way between two places by the bench road: on to it at its foot, or straight on along it from where it stands
 function quarryDrillWay(Q, to) {
       const R = quarryBenchRoad(Q), D = quarryDrill, ang = p => Math.atan2(QUARRY_MOUTH.x - p.x, QUARRY_MOUTH.z - p.z), on = p => { const d = Math.hypot(QUARRY_MOUTH.x - p.x, QUARRY_MOUTH.z - p.z), a = ang(p); return d > R.r0 - 1 && d < R.r1 + 2 && a > R.a0 && a < R.a1 + 0.1; };

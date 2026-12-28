@@ -86,7 +86,8 @@ function shotRockFeedShow() {
       if (!shotRockFeed) {
         // (a bed of lumps 1 unit wide and long, two deep, a little higher in the middle: laid out to the hopper's walls at its level)
         const at = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (let l = 0; l < 2; l++) { const a = Math.sin(i * 12.9 + j * 78.2 + l * 37.7) * 43758.5, r = 0.2 + 0.16 * (a - Math.floor(a)); at.push([(i + 0.5 + (l ? 0.4 : 0)) / 9.4 * 6 - 3, -l * 0.3 + 0.22 * (1 - Math.abs(j - 2.5) / 2.5) - r * 0.4, (j + 0.5 + (l ? 0.3 : 0)) / 6.3 * 4 - 2, r]); }
-        shotRockFeed = new THREE.Group(); shotRockFeed.name = "shot rock in the crusher's hopper"; shotRockFeed.add(shotRockMesh(at, 'shot rock')); scene.add(shotRockFeed);
+        shotRockFeed = new THREE.Group(); shotRockFeed.name = "shot rock in the crusher's hopper"; const m = shotRockMesh(at, 'shot rock'); m.castShadow = false; m.userData.castLocked = true;   // (down in the hopper, whose own walls shade it)
+        shotRockFeed.add(m); scene.add(shotRockFeed);
       }
       const P = shotRockFeedPose(k); shotRockFeed.position.set(R.cx + P.x * U, R.y + P.y * U, R.z); shotRockFeed.scale.set((P.long - 0.2) * U / 6, 1, (P.half * 2 - 0.2) * U / 4);
     }

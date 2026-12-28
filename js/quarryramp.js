@@ -30,10 +30,8 @@ function quarryRampAt(x, z) {
 
 // --- As it is drawn --------------------------------------------------------------------------------------
 function quarryRampModel() {
-      const b = group(), W = QUARRY_RAMP, U = QP_U, len = W.level + W.top / W.grade, C = 0xa9a69e;
-      const box = (w, h, d, x, y, z) => b.add(at(mesh(new THREE.BoxGeometry(w * U, h * U, d * U), C, { roughness: 0.92 }), x * U, y * U, z * U));
-      for (const s of [-1, 1]) for (let c = 0; c < 4; c++) { const far = c ? W.level + (W.top - Math.max(0, c * 0.8 - 0.42)) / W.grade : len; box(far, 0.8, W.wall, -far / 2, c * 0.8 + 0.4, s * (W.half + W.wall / 2)); }
-      box(0.8, W.top, W.half * 2, -0.4, W.top / 2, 0); box(0.19, 0.2, 3.1, -0.11, W.top + 0.1, 0);
+      const b = group(), U = QP_U;
+      for (const [w, h, d, x, y, z] of quarryRampBoxes()) b.add(at(mesh(new THREE.BoxGeometry(w * U, h * U, d * U), 0xa9a69e, { roughness: 0.92 }), x * U, y * U, z * U));
       return miniature(b, {});
     }
 if (typeof vglbWrapBuilder === 'function') quarryRampModel = vglbWrapBuilder(quarryRampModel, () => 'quarryramp.glb');
@@ -54,12 +52,53 @@ function quarryRampBuild(to, addObs) {
       quarryRampFar.now = { m, g, far: null, was: null, x: R.x - len / 2, z: R.z };
       quarryRampClear();
     }
-// From further off its blocks, timber and steel are one shape (js/quarrydrill.js quarryJoin): one draw and not five
+// From further off (QUARRY_RAMP_FAR units) it is two shapes and not four (js/quarrydrill.js quarryJoin): its blocks, without the faces nobody sees, one against
+// the other, under the fill and on the ground; its timber and steel. Its shadow is that of its plain outline
+const QUARRY_RAMP_FAR = 30;
 const quarryRampFar = { now: null };
+// The outline: [w, h, d, x, y, z], metres, the ramp's own frame (as quarryRampModel draws it)
+function quarryRampBoxes() {
+      const W = QUARRY_RAMP, len = W.level + W.top / W.grade, out = [];
+      for (const s of [-1, 1]) for (let c = 0; c < 4; c++) { const far = c ? W.level + (W.top - Math.max(0, c * 0.8 - 0.42)) / W.grade : len; out.push([far, 0.8, W.wall, -far / 2, c * 0.8 + 0.4, s * (W.half + W.wall / 2)]); }
+      out.push([0.8, W.top, W.half * 2, -0.4, W.top / 2, 0], [0.19, 0.2, 3.1, -0.11, W.top + 0.1, 0]); return out;
+    }
+// Its blocks as they are laid (tools/blender/vehicles/quarryramp.py), each { min, max } in units
+function quarryRampBlocks() {
+      const W = QUARRY_RAMP, B = 0.8, U = QP_U, end = c => c ? -W.level - (W.top - Math.max(0, c * B - 0.42)) / W.grade : -W.level - W.top / W.grade, out = [], put = (x0, x1, y0, y1, z0, z1) => out.push(new THREE.Box3(new THREE.Vector3(x0, y0, z0).multiplyScalar(U), new THREE.Vector3(x1, y1, z1).multiplyScalar(U)));
+      for (const [z0, z1] of [[W.half, W.half + W.wall], [-W.half - W.wall, -W.half]]) for (let c = 0; c < 4; c++) for (let x = 0, i = 0; x > end(c) + 0.5; i++) { const nx = x - (i === 0 && c % 2 ? 0.8 : 1.6); put(nx, x, c * B, (c + 1) * B, z0, z1); x = nx; }
+      for (let c = 0; c < 3; c++) for (const [a, b] of c % 2 ? [[-2, -0.4], [-0.4, 1.2], [1.2, 2]] : [[-2, -1.2], [-1.2, 0.4], [0.4, 2]]) put(-B, 0, c * B, (c + 1) * B, a, b);
+      put(-B, 0, 3 * B, W.top, -W.half, W.half); return out;
+    }
+// The corners of `g` (its index) without the faces that lie against another block, the fill or the ground. Units, the ramp's own frame
+function quarryRampSeen(g) {
+      const W = QUARRY_RAMP, U = QP_U, P = g.attributes.position, I = g.index, blocks = quarryRampBlocks(), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), N = new THREE.Vector3(), m = new THREE.Vector3(), out = [];
+      const fill = p => p.x < -W.wall * U && Math.abs(p.z) < W.half * U && p.y < W.top * U - Math.max(0, -p.x - W.level * U) * W.grade - 0.02;
+      for (let i = 0; i < I.count; i += 3) {
+        a.fromBufferAttribute(P, I.getX(i)); b.fromBufferAttribute(P, I.getX(i + 1)); c.fromBufferAttribute(P, I.getX(i + 2));
+        N.subVectors(b, a).cross(m.subVectors(c, a)).normalize().multiplyScalar(0.03); m.copy(a).add(b).add(c).divideScalar(3); v.copy(m).sub(N); const own = blocks.find(q => q.containsPoint(v));
+        if (![m, a, b, c].every(p => { v.copy(p).lerp(m, 0.06).add(N); return v.y < 0 || fill(v) || blocks.some(q => q !== own && q.containsPoint(v)); })) out.push(I.getX(i), I.getX(i + 1), I.getX(i + 2));
+      }
+      return out;
+    }
+function quarryRampFarModel(K) {
+      const far = quarryJoin(K.m, K.g, true), U = QP_U, pos = [], ix = [];
+      for (const m of far.children) {
+        if (/^concrete/.test(m.material.name)) { m.geometry.setIndex(quarryRampSeen(m.geometry)); far.tone = m.material; }
+        m.castShadow = false; m.userData.castLocked = true;
+      }
+      if (typeof KeloVehicleShadowLayers !== 'function') { far.children.forEach(m => { m.castShadow = true; }); return far; }
+      for (const [w, h, d, x, y, z] of quarryRampBoxes()) { const q = new THREE.BoxGeometry(w * U, h * U, d * U).translate(x * U, y * U, z * U), base = pos.length / 3; pos.push(...q.attributes.position.array); for (const i of q.index.array) ix.push(base + i); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeBoundingSphere();
+      const s = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));   // (only the shadow's pass sees it, as the vehicles': js/vehiclebudget.js)
+      s.name = 'shadow'; s.castShadow = true; s.receiveShadow = false; s.raycast = () => {}; s.layers = new KeloVehicleShadowLayers(s);
+      Object.assign(s.userData, { vehicleShadow: true, castLocked: true, realModel: true, solidPass: true }); far.add(s);
+      return far;
+    }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
       const K = quarryRampFar.now; if (!K || !K.g.parent) return;
-      if (!K.far) { if (!K.m.userData.glbModel) return; K.far = quarryJoin(K.m, K.g, true); }
-      const far = quarryFarOff(K.x, K.z, K.was); if (K.was !== far) { K.was = far; K.g.remove(far ? K.m : K.far); K.g.add(far ? K.far : K.m); }   // (what does not show is out of the scene)
+      if (!K.far) { if (!K.m.userData.glbModel) return; K.far = quarryRampFarModel(K); }
+      if (K.far.tone) quarryToneFresh(K.far.tone);
+      const far = quarryFarOff(K.x, K.z, K.was, QUARRY_RAMP_FAR); if (K.was !== far) { K.was = far; K.g.remove(far ? K.m : K.far); K.g.add(far ? K.far : K.m); }   // (what does not show is out of the scene)
     });
 // What stood where the ramp is: old saves have the dump truck there, where it tipped before the hopper. Down on the yard, at the ramp's foot
 function quarryRampClear() {

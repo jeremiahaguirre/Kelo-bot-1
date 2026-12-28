@@ -665,14 +665,13 @@ const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [
 async function plantToPanel(kind, c) {
       const off = () => Math.hypot(state.botPos.x - c.x, state.botPos.z - c.z), p = plantSpot(kind, 'panel');
       state.targetPos = { x: c.x, z: c.z };
-      await waitForArrival(60000);
-      if (off() <= 1 || off() > 12 || !Number.isFinite(p.x)) return off() <= 1;
+      const there = (await waitForArrival(60000)) !== false && off() <= 1;
+      if (there || off() > 12 || !Number.isFinite(p.x)) return there;
       const L = Math.hypot(c.x - p.x, c.z - p.z) || 1;
       state.targetPos = { x: c.x + (c.x - p.x) / L * 1.6, z: c.z + (c.z - p.z) / L * 1.6 };
-      await waitForArrival(30000);
+      if ((await waitForArrival(30000)) === false && off() > 3) return off() <= 1;
       state.targetPos = { x: c.x, z: c.z };
-      await waitForArrival(30000);
-      return off() <= 1;
+      return (await waitForArrival(30000)) !== false && off() <= 1;
     }
 async function plantAtPanel(kind) {
       const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');

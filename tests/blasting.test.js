@@ -209,22 +209,50 @@ describe('blasting: the charge is always accounted for', () => {
 });
 
 describe('blasting: the flash, dust and rocks are made once (BUG-146)', () => {
-  it('a second blast uses the same light, meshes and materials, and starts them afresh', () => {
-    const fs = require('node:fs'), path = require('node:path'), src = fs.readFileSync(path.join(__dirname, '..', 'js/blasting.js'), 'utf8');
+  const load = () => {
+    const fs = require('node:fs'), path = require('node:path'), read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), src = read('blasting.js');
     const THREE = require('three'), from = src.indexOf('const BLAST_DUST_S'), to = src.indexOf('// --- The procedure');
-    const w = new Function('THREE', `let low = false; const scene = new THREE.Scene(), hvLow = () => low, getAnalyticalGroundHeight = () => 0; let blastFx = null; const keloEveryFrame = undefined;
+    return new Function('THREE', `let low = false, wind = { s: 0, angle: 0 }; const windShown = wind, scene = new THREE.Scene(), hvLow = () => low, getAnalyticalGroundHeight = (x, z) => x > 20 ? 0 : 7; let blastFx = null; const keloEveryFrame = undefined;
+      ${read('softdust.js')}
       ${src.slice(from, to)}
-      return { scene, blastEffect, blastFrame, now: () => blastFx, low: v => { low = v; } };`)(THREE);
-    const all = r => { const o = []; r.traverse(q => o.push(q, q.material, q.geometry)); return o; };
+      return { scene, blastEffect, blastFrame, wind, now: () => blastFx, low: v => { low = v; } };`)(THREE);
+  };
+  it('a second blast uses the same light, meshes and materials, and starts them afresh', () => {
+    const w = load(), all = r => { const o = []; r.traverse(q => o.push(q, q.material, q.geometry)); return o; };
     w.blastEffect({ x: 1, z: 2 });
     const a = w.now(), first = all(a.root);
     let t = 1000; for (let i = 0; i < 260; i++) w.blastFrame(t += 100);
     assert.equal(w.now(), null); assert.equal(w.scene.children.length, 0, 'over: nothing of it is left in the scene');
     w.blastEffect({ x: 5, z: 6 });
     const b = w.now(); assert.notEqual(a, b); assert.deepEqual(all(b.root).map((q, i) => q === first[i]).filter(q => !q), []);
-    assert.equal(b.light.intensity, 60); assert.ok(b.fire.visible && b.puffs.every(m => m.material.opacity === 0.75 && m.scale.x === 1) && b.rocks.every(m => m.userData.landed === undefined && m.position.y === 0.8));
+    assert.equal(b.light.intensity, 60); assert.equal(b.t, 0); assert.ok(b.flying.every(m => !m.down));
     assert.equal(w.scene.children.length, 1);
     w.blastEffect({ x: 7, z: 6 }); assert.equal(w.scene.children.length, 1, 'one goes off while the last still settles');
-    w.low(true); w.blastEffect({ x: 7, z: 6 }); assert.equal(w.now().puffs.length, 8); assert.equal(w.scene.children.length, 1);
+    w.low(true); w.blastEffect({ x: 7, z: 6 }); assert.equal(w.now().puffs.length, 44); assert.equal(w.scene.children.length, 1);
+  });
+  it('a blast is three things to draw: its light aside, one of dust and one of rock', () => {
+    const w = load(); w.blastEffect({ x: 0, z: 0 }); let n = 0; w.now().root.traverse(o => { if (o.isMesh) n++; }); assert.equal(n, 2);
+  });
+  it("a row's dust and rock go out of the face, down to its foot, with the wind, and are gone within 20 s", () => {
+    const w = load(); w.wind.s = 0.5; w.blastEffect({ x: 15, z: 0 }, { row: [-6, -2, 2, 6].map(z => ({ x: 15, z })), out: { x: 3, z: 0 }, foot: 0, edge: 5 });
+    let t = 1000; const F = w.now(), at = F.dust.mesh.geometry.attributes, mid = () => { const n = F.dust.mesh.geometry.instanceCount; let x = 0, a = 0; for (let i = 0; i < n; i++) { x += at.dustAt.getX(i) / n; a += at.dustColour.getW(i); } return { n, x, a }; }, run = s => { for (let i = 0; i < s * 20; i++) w.blastFrame(t += 50); return mid(); };
+    const one = run(1), eight = run(7); assert.ok(one.n > 50 && one.x > 2, JSON.stringify(one)); assert.ok(eight.x > one.x + 2, 'on with the wind'); assert.ok(eight.a < one.a * 0.6, 'thinner: ' + one.a + ' ' + eight.a);
+    run(2); assert.ok(F.flying.every(m => m.down), 'all of it lies'); assert.ok(F.flying.every(m => m.p.y + 7 - m.r < 1.21), 'none hangs up in the face'); assert.ok(F.flying.filter(m => m.p.x + 15 > 20).length > 40, 'the rock is over the edge'); for (const m of F.flying) assert.ok(m.p.y + 7 < (m.p.x + 15 > 20 ? 0.4 : 7.4), 'on the ground');
+    run(13); assert.equal(w.now(), null);
+  });
+});
+
+describe("the crusher's haze", () => {
+  it('stands over the hopper, goes with the wind, and costs nothing out of sight', () => {
+    const fs = require('node:fs'), path = require('node:path'), THREE = require('three'), read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), q = read('quarry.js');
+    const w = new Function('THREE', `const windShown = { s: 0.5, angle: 0 }, BLAST_GREY = [0.66, 0.65, 0.63], camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 900), quarryDust = new THREE.Group();
+      ${read('softdust.js')}
+      ${q.slice(q.indexOf('const quarryDustOwn'), q.indexOf('function quarryFrame(now)'))}
+      quarryDust.position.set(10, 5, 0); const D = quarryDust.userData.cloud = softDustCloud(26); quarryDust.add(D.mesh); quarryDust.updateMatrixWorld(true);
+      const look = (x, z, tx) => { camera.position.set(x, 8, z); camera.lookAt(tx, 6, 0); camera.updateMatrixWorld(true); };
+      return { D, look, frame: quarryDustFrame };`)(THREE), at = w.D.mesh.geometry.attributes.dustAt, a = w.D.mesh.geometry.attributes.dustColour;
+    w.look(10, 40, 10); w.frame(100); let far = 0, low = 0; for (let i = 0; i < 26; i++) { const x = at.getX(i), y = at.getY(i); assert.ok(Math.abs(x) < 16 && y > -1 && y < 6); assert.ok(a.getW(i) >= 0 && a.getW(i) <= 0.5); if (x > 3) far++; if (x < -3) low++; } assert.ok(far > low, 'down the wind');
+    const v = at.version; w.frame(100.1); assert.ok(at.version > v); const u = at.version; w.look(10, 40, 10); w.look(10, 60, 10); w.frame(101); assert.ok(at.version > u);
+    const s = at.version; w.look(200, 0, 400); w.frame(102); assert.equal(at.version, s, 'behind the lens: nothing worked out'); w.look(10, 400, 10); w.frame(103); assert.equal(w.D.mesh.visible, false);
   });
 });

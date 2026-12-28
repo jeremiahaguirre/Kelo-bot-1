@@ -90,6 +90,10 @@ function butterflyPicture() {
     const archRock = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.6, 7, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95, flatShading: true }));
     const archDark = new THREE.Mesh(new THREE.CircleGeometry(3.4, 14, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0c0a09 }));
     archDark.position.z = -0.35;
+    const archTube = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 6.4, 14, 1, true, Math.PI / 2, Math.PI), archRock.material);   // (its lining, back into the rock)
+    archTube.rotation.x = Math.PI / 2; archTube.position.z = -3.2; archTube.castShadow = archTube.receiveShadow = true;
+    // (one shape with the ring: they are the same rock)
+    archTube.updateMatrix(); { const a = archRock.geometry.toNonIndexed(), b = archTube.geometry.toNonIndexed().applyMatrix4(archTube.matrix), g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const s = a.attributes[n].itemSize, q = new Float32Array(a.attributes[n].array.length + b.attributes[n].array.length); q.set(a.attributes[n].array); q.set(b.attributes[n].array, a.attributes[n].array.length); g.setAttribute(n, new THREE.BufferAttribute(q, s)); } archRock.geometry = g; }
     cavernArch.add(archRock, archDark);
     cavernArch.visible = false;
     scene.add(cavernArch);
@@ -186,14 +190,25 @@ function butterflyPicture() {
     return true;
   }
 
-  // The adit sits at the foot of the pit's back face (toward the first face he opened), facing the mouth
+  // The adit sits in the foot of the lowest rock face, off to the west of where he drills and fires: against the rock where it stands sheer. (It
+  // was put at the pit's far edge, where the ground is a terrace: a black arch standing free on it, BUG-599.) No such face: no adit
+  const ADIT_ANGLES = [78, 74, 82, 70, 86], ADIT_HIGH = 4.6;   // degrees round from the pit's north; the arch is 4.2 units high
+  let aditFits = false;
   function placeCavern(Q) {
+    aditFits = false;
     if (typeof QUARRY_MOUTH === 'undefined' || typeof quarryReach !== 'function') return;
-    const fx = SITE.quarry.face.x - QUARRY_MOUTH.x, fz = SITE.quarry.face.z - QUARRY_MOUTH.z, fl = Math.hypot(fx, fz);
-    const d = Math.max(0, quarryReach(Q) - 1.6);
-    const x = QUARRY_MOUTH.x + fx / fl * d, z = QUARRY_MOUTH.z + fz / fl * d;
-    cavernArch.position.set(x, getIslandGroundHeight(x, z), z);
-    cavernArch.rotation.y = Math.atan2(-fx, -fz);
+    const G = getAnalyticalGroundHeight, M = QUARRY_MOUTH, far = quarryReach(Q);
+    for (const deg of ADIT_ANGLES) {
+      const a = deg * Math.PI / 180, ux = -Math.sin(a), uz = -Math.cos(a), at = d => G(M.x + ux * d, M.z + uz * d);
+      for (let d = 14; d < far; d += 0.25) {
+        const y = at(d); if (at(d + 1.75) - y < ADIT_HIGH) continue;
+        // (which way the rock faces, from where its foot is on both sides; the portal stands out of it square on)
+        const x = M.x + ux * d, z = M.z + uz * d, side = s => { const px = x - uz * s, pz = z + ux * s; let q = -5; while (q < 8 && G(px + ux * q, pz + uz * q) < y + 0.7) q += 0.25; return q; };
+        const l = side(-3.2), r = side(3.2); if (Math.abs(l - r) > 5) break;
+        const nx = -ux * 6.4 + uz * (l - r), nz = -uz * 6.4 - ux * (l - r), n = Math.hypot(nx, nz), m = (l + r) / 2, px = x + ux * m + nx / n * 2.8, pz = z + uz * m + nz / n * 2.8;
+        cavernArch.position.set(px, G(px, pz) - 0.05, pz); cavernArch.rotation.y = Math.atan2(nx, nz); aditFits = true; return;
+      }
+    }
   }
 
   // LA props live in the LA world's own group (LA-local coordinates; disposed with it when he leaves)
@@ -279,7 +294,7 @@ function butterflyPicture() {
       const Q = typeof state !== 'undefined' && state ? state.quarry : null;
       const producing = Boolean(Q && Q.stage >= 5);
       if (producing && Q.face !== cavernAt) { placeCavern(Q); cavernAt = Q.face; }
-      cavernArch.visible = producing && !inLA;
+      cavernArch.visible = producing && aditFits && !inLA;
     }
     if (isletBuoy && !inLA) isletBuoy.position.y = 0.1 + Math.sin(t * 1.8) * 0.08;
 

@@ -11,7 +11,7 @@ const FARM_COOP = {
 };
 const farmCoop = { door: 0, pop: 1, eggs: null, shown: -1, dust: null, taken: 0, scraping: 0, t: 0 };
 const farmCoopV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('coop', x, z), g = farmBuildingMeshes.coop; return o.set(q.x, g.position.y + FARM_COOP.floor + y * FARM_U, q.z); };
-function farmCoopMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.coop, b = farmState().buildings.coop; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
+function farmCoopMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.coop, b = farmBuiltAt('coop'); return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmCoopSolids() {
       const g = farmBuildingMeshes.coop, sc = farmBarnSolidsHave('coop'), L = sc && sc.userData.solids; if (!g || !g.userData.glb || !L) return null; const f = farmInFlip('coop');
       return [...L, FARM_COOP.beside].map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, coop: true, low: !wall }));
@@ -37,7 +37,7 @@ function farmCoopDress(g) {
       g.children.slice().forEach(o => { if (!o.isMesh) return; if (/^own\.pane/.test(o.material.name)) { farmPane(o.material, 0.25); o.castShadow = false; } if (/^own\.lens/.test(o.material.name)) g.userData.bulb = o.material; (/^fit__(?!ramp)/.test(o.userData.piece || '') ? inside : outside).add(o); });
       const dung = g.userData.dung; if (dung) inside.remove(dung); join(inside); join(outside); if (dung) inside.add(dung);
       inside.children.forEach(o => { o.castShadow = false; o.userData.fcamKeep = true; });   // (its room holds the camera; the nests went away from before him as he bent to them)
-      for (const d of Object.values(g.userData.doors || {})) { d.userData.solidDoor = d.userData.fadeWhole = true; join(d); } g.add(outside, inside); g.userData.inside = inside;
+      for (const d of Object.values(g.userData.doors || {})) { d.userData.solidDoor = d.userData.fadeWhole = true; join(d); } g.userData.odd = inside.children.filter(o => o.isMesh && /^own\.(water|lens)/.test(o.material.name)); g.add(outside, inside); g.userData.inside = inside;
     }
 // Eggs as they lie in the straw: up to thirty, three a nest
 function farmCoopEggAt(i, o) { const N = FARM_COOP.nest, k = i % 10, m = Math.floor(i / 10); return farmCoopV(N.x + [0, 0.07, 0.03][m], N.y[k % 2] + 0.012, N.z + (Math.floor(k / 2) + 0.5) * N.w + [-0.05, 0, 0.06][m], o); }
@@ -61,7 +61,7 @@ function farmCoopFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmCoopMade(), C = farmCoop, S = FARM_COOP; if (!g || !g.userData.inside) { if (C.eggs) C.eggs.visible = false; return; }
       if (farmFar('coop', C, C.door > 0 || (C.pop > 0 && C.pop < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('coop', camera.position, {}), out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), show = out < S.see; C.t = now;
-      farmInShow(g.userData.inside, show); if (C.solid !== farmBarnSolidsHave('coop')) { C.solid = farmBarnSolidsHave('coop'); farmBuildingObstacles(); }
+      farmInShow(g.userData.inside, show); farmInOdd(g.userData.odd, out); if (C.solid !== farmBarnSolidsHave('coop')) { C.solid = farmBarnSolidsHave('coop'); farmBuildingObstacles(); }
       const him = farmInLocal('coop', state.botPos, {}), D = S.door, near = Math.abs(him.x + 1.5) < 1.6 && Math.abs(him.z - 2) < D.near, swing = C.door = Math.max(0, Math.min(1, C.door + (near ? dt : -dt) * 2.4)), leaf = (g.userData.doors || {}).main, pop = g.userData.doors.pop;
       if (leaf) { const a = -farmLifeSmooth(swing) * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U, turned = leaf.rotation.y !== a; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (turned && typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }
       C.pop = Math.max(0, Math.min(1, C.pop + (worldNow().isNight && (typeof hensHome !== 'function' || hensHome()) ? -dt : dt) / 4)); if (pop) pop.position.y = C.pop * 0.5 * FARM_U;   // (shut when it is dark, up with the light)

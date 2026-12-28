@@ -426,7 +426,7 @@ function quarryBuild3D() {
         quarryGroup.add(og);
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(O.x, O.z, 3.0 * PU + 0.2, 1.3 * PU + 0.2, { quarry: true, part: 'office', door: { x: O.x - 1.6 * PU, z: O.z + 1.3 * PU + 1.2 } }));
         // locked explosives magazine box
-        const mx = O.x + 8, mz = O.z - 8, my = gy(mx, mz);
+        const mx = QUARRY_MAGAZINE.x, mz = QUARRY_MAGAZINE.z, my = gy(mx, mz);
         box(M.dark, 2.2, 1.4, 1.6, mx, my + 0.7, mz, 'Locked explosives magazine');
         box(M.stake, 2.24, 0.18, 1.64, mx, my + 1.25, mz, 'Explosives magazine hazard stripe');
         box(M.yellow, 0.22, 0.28, 0.14, mx, my + 0.85, mz + 0.82, 'Explosives magazine padlock');
@@ -635,6 +635,8 @@ async function quarryFallbackDrive(v, spot) {
       await farmUnboard(v);
       return false;
     }
+// The explosives magazine: on the way from where the rock drill is parked to the holes, 50 m and more from the shot (it stood by the office, a detour)
+var QUARRY_MAGAZINE = { x: -160, z: -266 };
 const QUARRY_DRILL_MIN = 5;   // game minutes for the row of holes (it was 15; Jeremiah: realistic but short)
 // Where the shot rock lies and is loaded: thrown forward off the face, down on the yard's floor at the foot of the lowest bench. Loaded up at the face
 // itself, once that lay on a bench, the excavator and the dump truck went up and down its sheer 7 m front, where there is no ramp
@@ -690,7 +692,6 @@ async function quarryShift() {
         if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
         // (his leather gloves by the crusher, on the way to the face; back there as he starts it, js/leathergloves.js)
         if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', true);
-        if (!work.drill && typeof quarryFaceWhole === 'function') quarryFaceWhole(face);
         // 1. drill a row of holes behind the face
         // (with the crawler drill, fetched and put back: js/quarrydrill.js)
         if (!(typeof quarryDrillRow === 'function' ? await quarryDrillRow(Q, work) : await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(QUARRY_DRILL_MIN), 'digging', 'Drilling the blast holes', work))) return 'stuck';
@@ -698,9 +699,9 @@ async function quarryShift() {
         // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
         // of reach, not far enough back) there is no blast at all: the shift waits and says why.
         if (typeof blastRock === 'function') {
-          if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
+          if (!(await quarryWorkAt({ x: QUARRY_MAGAZINE.x - 1, z: QUARRY_MAGAZINE.z + 2.4 }, jobMinutesMs(0.3), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
           // (the holes and the charge are spent as it goes off, and the rock comes down with it: broken off after that, the shift goes on with the loading)
-          const fired = () => { quarryHolesGone(); quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState(); };
+          const fired = () => { quarryHolesGone(); Q.notch = 1; quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState(); };
           const holes = Array.isArray(Q.holes) && Q.holes.length && typeof quarryCharge === 'function';
           const res = await blastRock(face, { r: 4.5, forQuarry: true, level: S.floorY, waitAt: v => quarryWaitSpot(v, face), ...(holes ? { charge: quarryCharge, setAt: { x: Q.holes[Q.holes.length - 1].x, z: Q.holes[Q.holes.length - 1].z }, onFire: fired, back: { x: quarryMuckAt(face).x + 6, z: quarryMuckAt(face).z + 6 } } : {}) });
           if (!(res && res.ok)) {

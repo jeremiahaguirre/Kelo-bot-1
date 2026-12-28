@@ -15,8 +15,8 @@ const QUARRY_ROW_GAP = 4;                                // 2.5 m apart
 const QD = { u: 1.6, feed: [1.65, 1.45, 0.18], low: -1.25, high: 4.22, steel: 0.4, rod: 3.66, top: 2.51, rack: 0.235, stand: [-2.08, -0.93], lever: [-1.56, 0.81, 0.2], grip: [-0.066, 0.235], arm: 0.42,
   tracks: [-1.22, 0.98, 1.085], box: [0.2, 2.1, 1.24] };
 // Where it is parked: the open ground east of the pit, nose to the road, 50 m and more from every shot
-const QD_PARK = { x: -152, z: -252, b: Math.PI };
-const QD_PACE = 2.4, QD_TURN = 0.45;                     // units a second (1.5 m/s), radians a second
+const QD_PARK = { x: -178, z: -252, b: Math.PI };
+const QD_PACE = 2.4, QD_TURN = 0.7;                     // units a second (1.5 m/s), radians a second
 
 // --- The bench road ---------------------------------------------------------------------------------
 // On the ring just outside the pit, by its angle a from north round to the west (the face is at 45 degrees). Its height is the ground's, cut down
@@ -317,7 +317,17 @@ async function quarryCharge(charge) {
       return out;
     }
 
-// The face as it is before a shot: the notch the last one left in it dug away with the rest of the bench since (before he comes, a shift's start)
+// The face whole again after a shot, the notch dug away with the rest of the bench: only between shifts and where nobody can see it, neither he nor the
+// camera near it nor the camera looking that way (js/quarry.js: Q.notch is set as the shot goes off)
+function quarryFaceSeen(face, far = 300) {
+      if (typeof camera === 'undefined' || !camera || Math.min(Math.hypot(state.botPos.x - face.x, state.botPos.z - face.z), Math.hypot(camera.position.x - face.x, camera.position.z - face.z)) < far) return true;
+      camera.updateMatrixWorld(); const p = new THREE.Vector3(face.x, 8, face.z).project(camera); return p.z < 1 && Math.abs(p.x) < 1.3 && Math.abs(p.y) < 1.3;
+    }
+let quarryFaceLooked = 0;
+if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
+      const Q = typeof state !== 'undefined' && state && state.quarry; if (!Q || Q.stage < 5 || Q.notch === 0 || Q.shiftWork || Q.crush || now - quarryFaceLooked < 4000) return;
+      quarryFaceLooked = now; const face = quarryShotFace(Q); if (!quarryFaceSeen(face)) { quarryFaceWhole(face); Q.notch = 0; }
+    });
 function quarryFaceWhole(face, r = 10) {
       const n = Math.ceil(r / EARTH_CELL), cx = Math.floor(face.x / EARTH_CELL), cz = Math.floor(face.z / EARTH_CELL); let any = false;
       for (let gz = cz - n; gz <= cz + n; gz++) for (let gx = cx - n; gx <= cx + n; gx++) if (earthCell(gx, gz) && Math.hypot(gx - cx, gz - cz) <= n) { earthSet(gx, gz, 0); any = true; }

@@ -812,6 +812,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       return begin(hold);
     }
 // Called from the route planner (driving.js findPath wrapper) with the route it found
+const MAN_AHEAD = 1;
 function manConsider(from, route, to, force = false, noBay = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return false;
@@ -833,7 +834,9 @@ function manConsider(from, route, to, force = false, noBay = false) {
         if (manStart(bs, bg, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 }, to, () => manConsider(from, route, to, force, true))) return true;
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
-      const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
+      // (by the first point of it a little way off: along the roads past the grid's edge the way begins right where it stands, the direction to that
+      // point was any direction, and the bike planned a turn every 8 u all along the open road, a minute longer home from the mountain, BUG-595)
+      const w = route.find(q => Math.hypot(q.x - from.x, q.z - from.z) >= MAN_AHEAD) || route[route.length - 1], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
       const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
       if (off < 0.6 && !inBay && !force) return false;
       // (nearly there: the plain driving finishes it; re-planning a manoeuvre each time the route is asked for

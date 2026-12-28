@@ -1,4 +1,5 @@
 // A save made on one build loads on another: node scripts/live-old-save.cjs <oldSiteDir> <newSiteDir>
+// FARM=whole|half: the save has a farm, all built, or its land done, some buildings standing, one half up, one planned, and a sown field: what it holds is compared too.
 // Plays the old build a little with progress in it, saves, copies all of localStorage into the new build's page and
 // compares the saved state after loading. IN_LA=1: the save is made while he is in LA. NO_LA=1: one without the LA expansion. HTTP cache off (the server sends no-store), GL draws skipped.
 const path = require('path');
@@ -34,12 +35,26 @@ const { serve } = require('./perf-lib.cjs');
     const at = await p1.evaluate(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await ensureLaLoaded(); for (let i = 0; i < 960 && !laTripTeleport(); i++) await wait(250); await wait(5000); savePersistentBrainStateNow(); return laTrip.phase; });
     console.log('saved while', at); if (at !== 'la') process.exit(1);
   }
+  // (what a farm's save holds: its land, buildings, fields, tools, stock and machines)
+  const farm = p => p.evaluate(() => { const F = state.farm; if (!F) return null; return JSON.stringify({ site: F.site && F.site.id, land: F.land, buildings: Object.fromEntries(Object.entries(F.buildings || {}).map(([k, b]) => [k, b.stage + ' ' + (+b.prog || 0).toFixed(2)])), fields: (F.fields || []).map(f => [f.id, f.soil, f.crop && (f.crop.type || f.crop.key || f.crop)]), owned: F.owned, stock: Object.fromEntries(Object.entries(F.stock || {}).map(([k, n]) => [k, Math.round(n)])), machines: state.vehicles.filter(v => /^(farm|combine|graintruck)/.test(v.kind)).map(v => [v.kind, Math.round(v.x), Math.round(v.z)]) }); });
+  if (process.env.FARM) {
+    const L = require('./all-jobs-list.cjs');
+    await p1.evaluate('window.__prepare = ' + L.prepare.toString() + '; 0');
+    await p1.evaluate(async half => { const wait = ms => new Promise(r => setTimeout(r, ms)); decideNextAction = async () => {}; await __prepare('farm', wait, (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; }, {});
+      if (half) { const F = farmState(), K = Object.keys(F.buildings); K.forEach((k, i) => { F.buildings[k] = i < K.length / 2 ? { stage: 'done', prog: 1 } : i === Math.ceil(K.length / 2) ? { stage: 'frame', prog: 0.4 } : { stage: 'planned', prog: 0 }; }); farmInit3D(); }
+      await wait(2000); savePersistentBrainStateNow(); }, process.env.FARM === 'half');
+  }
+  const farm1 = process.env.FARM ? await farm(p1) : null;
   const f1 = await facts(p1), store = await p1.evaluate(() => ({ ...localStorage }));
   console.log('old', JSON.stringify(f1), 'keys saved', Object.keys(store).length, 'fresh-start stamp', Boolean(store.kelo1_fresh_start_2026_12_14));
   const p2 = await open(b, store), f2 = await facts(p2);
   const kept = await p2.evaluate(() => (state.worldEdits || []).some(e => e.id === 'old-save-plant'));
   console.log('new', JSON.stringify(f2), 'trip', await p2.evaluate(() => (typeof laTrip === 'undefined' ? 'LA not loaded' : laTrip.phase)), 'body', await p2.evaluate(() => [state.botPos.x, state.botPos.z].map(Math.round).join('/')), 'planted edit kept', kept); console.log('page errors', errs.length, errs.slice(0, 3).join(' | '));
+  // (LATER=90: what he does for so many seconds after)
+  for (let t = 0; t < (+process.env.LATER || 0); t += 10) { await p2.waitForTimeout(10000); console.log('later', t + 10, await p2.evaluate(() => [typeof laTrip === 'undefined' ? '' : laTrip.phase, state.botPos.x.toFixed(0), state.botPos.z.toFixed(0), state.moodTitle, (state.speechBubble || '').slice(0, 90)].join(' | '))); }
+  let farmSame = true;
+  if (process.env.FARM) { const farm2 = await farm(p2), A = JSON.parse(farm1), B = JSON.parse(farm2 || '{}'), off = Object.keys(A).filter(k => JSON.stringify(A[k]) !== JSON.stringify(B[k])); farmSame = !off.length; console.log('farm', Object.keys(A.buildings).length, 'buildings', Object.values(A.buildings).join(', ').slice(0, 200), '| differs:', off.map(k => k + ' ' + JSON.stringify(A[k]).slice(0, 300) + ' -> ' + JSON.stringify(B[k]).slice(0, 300)).join(' ; ') || 'nothing', '| drawn', await p2.evaluate(() => { let n = 0; scene.traverse(o => { if (/^farmBuilding:/.test(o.name)) n++; }); return n; })); }
   if (process.env.SHORE) console.log('shore, new', JSON.stringify(await lie(p2)));
   await browser.close(); a.close(); b.close();
-  process.exit(errs.length || !kept || f1.la !== f2.la || f1.vehicles !== f2.vehicles ? 1 : 0);
+  process.exit(errs.length || !farmSame || !kept || f1.la !== f2.la || f1.vehicles !== f2.vehicles ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

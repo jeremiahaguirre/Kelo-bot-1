@@ -48,6 +48,10 @@ function cloudPuffsMake() {
       P.puffs.forEach(o => { const L = new KeloPuffLayers(); L.mask = o.layers.mask; o.layers = L; });
       P.order = P.puffs.map((o, i) => ({ o, i, depth: 0 }));
     }
+function cloudPuffsParted(moon, seen, eye) {
+      const top = o => { const e = o.matrixWorld.elements; return [e[13], 0.7071067811865476 * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]))]; }, [y, r] = top(moon); if (y + r >= eye) return false;
+      return seen.every(({ o }) => { const [v, w] = top(o); return v - w > eye; });
+    }
 // A picture begins (scene.onBeforeRender: everything's place is known)
 function cloudPuffsLook(cam) {
       const P = cloudPuffs;
@@ -69,7 +73,8 @@ function cloudPuffsLook(cam) {
       if (seen.length < 4) return;
       seen.sort((a, b) => b.depth - a.depth || a.o.id - b.o.id);
       const moon = typeof moonSprite !== 'undefined' && moonSprite && moonSprite.visible && moonSprite.material.opacity > 0 ? moonSprite : null;
-      if (moon && seen[0].depth > depthOf(moon.matrixWorld.elements) && P.frustum.intersectsSprite(moon)) return;
+      // (a moon under the lens' own height and every puff in view over it: the one never covers the other. By day it hangs under the ground, and all the clouds were drawn one by one for it)
+      if (moon && seen[0].depth > depthOf(moon.matrixWorld.elements) && P.frustum.intersectsSprite(moon) && !cloudPuffsParted(moon, seen, c[13])) return;
       const A = P.mesh.geometry.attributes, at = A.puffAt.array, size = A.puffSize.array, col = A.puffColour.array;
       seen.forEach(({ o }, i) => {
         const e = o.matrixWorld.elements, m = o.material;

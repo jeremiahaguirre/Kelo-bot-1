@@ -248,7 +248,7 @@ function* pictureBatchSteps(c, now) {
         mesh.updateMatrix();
         mesh.matrixAutoUpdate = false;
         mesh.receiveShadow = first.receiveShadow;
-        mesh.userData.castLocked = mesh.userData.noShadow = true; // its shadow comes from js/shadowbatch.js or the parts
+        mesh.userData.castLocked = mesh.userData.noShadow = mesh.userData.still = true; // its shadow comes from js/shadowbatch.js or the parts
         mesh.raycast = () => {};
         mesh.layers = new KeloPictureBatchLayers(b);
         b.mesh = mesh;

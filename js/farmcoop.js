@@ -59,6 +59,7 @@ function farmCoopDirt() { const X = farm2State(); return Math.max(0, Math.min(1,
 function farmCoopLight(h, dark) { return dark > 0.2 && h > 5 ? Math.max(0, Math.min(1, (21.75 - h) / 0.25)) : 0; }
 function farmCoopFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmCoopMade(), C = farmCoop, S = FARM_COOP; if (!g || !g.userData.inside) { if (C.eggs) C.eggs.visible = false; return; }
+      if (farmFar('coop', C, C.door > 0 || (C.pop > 0 && C.pop < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('coop', camera.position, {}), out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), show = out < S.see; C.t = now;
       farmInShow(g.userData.inside, show); if (C.solid !== farmBarnSolidsHave('coop')) { C.solid = farmBarnSolidsHave('coop'); farmBuildingObstacles(); }
       const him = farmInLocal('coop', state.botPos, {}), D = S.door, near = Math.abs(him.x + 1.5) < 1.6 && Math.abs(him.z - 2) < D.near, swing = C.door = Math.max(0, Math.min(1, C.door + (near ? dt : -dt) * 2.4)), leaf = (g.userData.doors || {}).main, pop = g.userData.doors.pop;

@@ -1953,6 +1953,12 @@ function llBesideTaken(v, target, opts) {
       if (typeof scheduleReturnHome === 'function') scheduleReturnHome(v);
       return true;
     }
+// Has v, just let down, so far to go still and so much to turn for it that the rig is in its way? (On the spot itself it only shifts a little)
+const LL_TURNS = { off: 8, by: 0.6 };   // units, radians
+function llTurnsBeside(v, target) {
+      const dx = target.x - v.x, dz = target.z - v.z, a = Math.atan2(-dz, dx) - (v.rotY || 0);
+      return Math.hypot(dx, dz) > LL_TURNS.off && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > LL_TURNS.by;
+    }
 // Every drive of a tracked machine farther than that goes this way; the last metres on its own tracks
 if (typeof driveVehicle === 'function') {
   const llBaseDrive = driveVehicle;
@@ -1964,13 +1970,17 @@ if (typeof driveVehicle === 'function') {
         // (let down beside a place that is taken, a wall 2 u from it: that is as near as it gets. Driven on, the paver turned in the corner of the
         // garage hall until it stood wedged there, the haul was "not there" and it did not get out again for the way home)
         const beside = llBesideTaken(v, target, opts), last = () => driveVehicle(v, target, label, Object.assign({}, opts || {}, { ownPower: true })), off = () => Math.hypot(v.x - target.x, v.z - target.z);
+        // (let down away from its place and facing another way: it would turn round beside the rig's tail, and the paver got free there or not by a hand's
+        // breadth, BUG-630. The rig goes home first)
+        const first = !beside && !(opts && opts.keepRig) && llTurnsBeside(v, target) && state.vehicles.find(x => x.id === llLastRig);
+        if (first) await llRigHome(first);
         let r = beside || await last();
         // (opts.keepRig: the caller has more to do at the machine first, and sends the rig home itself, llRigHome)
         if (!(opts && opts.keepRig)) {
           const rig = state.vehicles.find(x => x.id === llLastRig);
-          await llRigHome(rig);
+          if (!first) await llRigHome(rig);
           // (the rig itself stood in the way of the last metres: once more, now that it is gone. The excavator stayed 1.7 u short, and no ditch was dug, BUG-572)
-          if (!beside && rig && r === false && !v.broken && off() < LL_TRANSPORT_MIN && Math.hypot(rig.x - v.x, rig.z - v.z) > 20) r = await last();
+          if (!beside && !first && rig && r === false && !v.broken && off() < LL_TRANSPORT_MIN && Math.hypot(rig.x - v.x, rig.z - v.z) > 20) r = await last();
         }
         return r;
       }

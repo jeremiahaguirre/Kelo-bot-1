@@ -42,3 +42,10 @@ describe('after a haul of his own', () => {
     }
   });
 });
+
+describe('a machine let down away from its place', () => {
+  it('the rig drives clear first where it has to turn round beside it, not where it only shifts or goes straight on', () => {
+    const asks = [[130, 0, true], [130, Math.PI, false], [102, 0, false]];
+    for (const [x, rotY, turns] of asks) assert.equal(runInCtx(game(), `llTurnsBeside({ x: ${x}, z: 0, rotY: ${rotY} }, { x: 100, z: 0 })`), turns, `${x} facing ${rotY}`);
+  });
+});

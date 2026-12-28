@@ -5,7 +5,9 @@
 const { spawnSync } = require('child_process'), fs = require('fs'), path = require('path'), A = { play: 'outside', game: '600', size: '480x300', every: '5' };
 for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
-const WATCH = `const T0 = Date.now(), N = [], W = { held: 0, step: 0 }; let last = '', at = { ...state.botPos };
+const WATCH = `state.placesNoticed = new Proxy(state.placesNoticed || {}, { get: (o, k) => o[k] || (typeof k === 'string' && k !== 'toJSON' ? 1 : undefined) }); travelTo = async p => { state.targetPos = { x: p.x, z: p.z }; return waitForArrival(150000); };   // (on foot, and nothing new to go and look at)
+  while (state.isBusy || state.isPracticing) await wait(200);
+  const T0 = Date.now(), N = [], W = { held: 0, step: 0 }; let last = '', at = { ...state.botPos };
   const wall = (x, z, w, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 2.6, d), new THREE.MeshStandardMaterial({ color: 0xb5482f })); m.position.set(x, getIslandGroundHeight(x, z) + 1.3, z); m.name = 'test wall'; scene.add(m); return m; };
   const eye = setInterval(() => { const p = state.botPos; W.step = Math.max(W.step, Math.hypot(p.x - at.x, p.z - at.z)); at = { ...p }; if (wayOut.on || indoorTrip.anew) W.held += 0.1; if (state.moodTitle !== last) { last = state.moodTitle; N.push(Math.round((Date.now() - T0) / 1000) + ' ' + last); } }, 100);
   const end = r => { clearInterval(eye); localStorage.setItem('find-a-way', JSON.stringify({ done: r, secs: Math.round((Date.now() - T0) / 1000), held: +W.held.toFixed(1), step: +W.step.toFixed(2), notes: N })); };
@@ -21,5 +23,5 @@ const PLAYS = {
 const P = PLAYS[A.play]; if (!P) { console.error('no play ' + A.play); process.exit(2); }
 fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out, 'do.js'), keep = path.join(A.out, 'save.json');
 fs.writeFileSync(file, WATCH.replace('SPOT', P[1]).replaceAll('FLOOR', P[0]) + '\n' + P[2]);
-const r = spawnSync(process.execPath, [path.join(__dirname, 'play-check.cjs'), '--out', A.out, '--do', file, '--game', A.game, '--every', A.every, '--size', A.size, '--keep', keep, '--ui'], { stdio: ['ignore', 'ignore', 'inherit'] });
+const r = spawnSync(process.execPath, [path.join(__dirname, 'play-check.cjs'), '--out', A.out, '--do', file, '--game', A.game, '--every', A.every, '--size', A.size, '--keep', keep, '--day', '200', '--hour', '11'], { stdio: ['ignore', 'ignore', 'inherit'] });
 const got = fs.existsSync(keep) && JSON.parse(fs.readFileSync(keep))['find-a-way']; console.log(A.play, got || 'NOT AT ITS END', 'exit ' + r.status);

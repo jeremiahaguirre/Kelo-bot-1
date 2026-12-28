@@ -3057,6 +3057,8 @@ function lifeStillOnTheWay(now = Date.now()) {
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
       if (!keloIsFree() || freeJobSoon()) return;
+      // What he had to leave because every way to it was shut comes first of all (js/findaway.js)
+      if (typeof wayKeptGo === 'function' && wayKeptGo()) return;
       // Tidy first: new things he is still holding go to the Storehouse
       // (and what he took down to use goes back on its own shelf)
       // (one that he could not get to now has its time in the queue, js/storehouse.js: until then he does something else)

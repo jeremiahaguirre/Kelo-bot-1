@@ -81,7 +81,24 @@ function laAtWalkPoint(point) {
     }
 
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
+// The way there shut: back to the streets and by another way to the same place, again and again, until he is there (js/findaway.js)
 async function laGoTo(id, W = laWorld, opts = null) {
+      for (const t0 = performance.now(); ;) {
+        wayOther++;
+        try { return await laGoToOnce(id, W, opts); }
+        catch (e) {
+          if (!e || !e.solid || performance.now() - t0 > WAY.LONG_MS) throw e;
+          console.warn('LA: another way to', id);
+          state.moodTitle = `Taking another way to ${W.places[id] ? W.places[id].name : id}`;
+          state.speechBubble = 'It is shut here. I\'ll go round another way.';
+          if (typeof renderAllUI === 'function') renderAllUI();
+        } finally { wayOther--; }
+        await laBackToStreet();
+        if (id === 'station') laLifeNow.bridge = !laLifeNow.bridgeTried;
+        await laWait(1500);
+      }
+    }
+async function laGoToOnce(id, W = laWorld, opts = null) {
       if (!W || !W.places || !W.places[id]) return false;
       const here = laHere();
       laTrip.inHall = false;
@@ -144,19 +161,26 @@ async function laGoTo(id, W = laWorld, opts = null) {
 // minute he stood at its machine, and all through his coffee and the park)
 function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${W.places[id].name}`; }
 
-// Something solid ended what he was at (js/solid.js solidTripEnd). He turns back over free ground to the nearest point of the streets, gives it up on
-// his card, and that place is left alone for a while (BUG-650). Never through the thing: only shut in on every side, twice looked at, is he let out
-const LA_SHUT_MS = 10 * 60000;
+// Something solid stopped him (js/solid.js solidTripEnd). He turns back over free ground to the nearest point of the streets and takes another way to the
+// same place (laGoTo, BUG-656). Only shut for minutes, js/findaway.js, is it left alone for a little and he does something else; what he was at is kept
+// (laLifeNow.kept) and comes first again. Never through the thing: only shut in on every side, twice looked at, is he let out (BUG-650)
+const LA_SHUT_MS = 2 * 60000;
 function laShutNow(id) { const t = id && laLifeNow.shut && laLifeNow.shut[id]; return Boolean(t && Date.now() - t < LA_SHUT_MS); }
 function laActShut(a) { return laShutNow(a.key) || laShutNow(a.place) || laShutNow(String(a.key).split(':')[1]); }
 async function laTurnBack(e, ...ids) {
       if (!e || !e.solid) return false;
-      const W = laWorld, S = laLifeNow.shut = laLifeNow.shut || {}, p = indoorTrip.pos;
+      const S = laLifeNow.shut = laLifeNow.shut || {};
       ids.filter(Boolean).forEach(id => { S[id] = Date.now(); });
-      (laLifeNow.shutAt = (laLifeNow.shutAt || []).filter(q => Date.now() - q.t < LA_SHUT_MS)).push({ x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, t: Date.now() });
       state.moodTitle = 'Turning back: the way is shut';
-      state.speechBubble = 'I can\'t get through there. I\'ll leave it and do something else.';
+      state.speechBubble = 'It is still shut. I\'ll come back to this first, as soon as there is a way.';
       if (typeof renderAllUI === 'function') renderAllUI();
+      const ok = await laBackToStreet();
+      state.moodTitle = 'Thinking of something else to do in LA';
+      return ok;
+    }
+async function laBackToStreet() {
+      const W = laWorld, p = indoorTrip.pos;
+      (laLifeNow.shutAt = (laLifeNow.shutAt || []).filter(q => Date.now() - q.t < LA_SHUT_MS)).push({ x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, t: Date.now() });
       if (typeof solidWayOutSteps !== 'function' || !W || !W.nav) return false;
       const search = async () => {
         solidLookAnew(p.x, p.z); await laWait(900);   // (the look round everything goes a little every frame)
@@ -170,7 +194,6 @@ async function laTurnBack(e, ...ids) {
         if (O && O.through) { await walk(O.inside); solidLetThrough(O.through); await walk([O.through]); }
         if (O) await walk(O.way);
       } catch (x) { if (!x || !x.solid) throw x; }
-      state.moodTitle = 'Thinking of something else to do in LA';
       return Boolean(O);
     }
 
@@ -197,7 +220,10 @@ async function laLife(resume = false) {
             setTimeout(() => { if (typeof laTripReturn === 'function') laTripReturn(); }, 0);
             return;
           }
-          const act = laPickActivity(laWorld);
+          // (what he had to leave because the way was shut comes first, as soon as its rest is over)
+          const K = laLifeNow.kept, back = K && !laActShut(K);
+          if (back) laLifeNow.kept = null;
+          const act = back ? K : laPickActivity(laWorld);
           if (!act) { await laWait(3000); continue; }
           if (typeof laState === 'function') {
             laState().resume = { at: Date.now(), wantActivity: act.key, place: laLifeNow.at };
@@ -215,7 +241,7 @@ async function laLife(resume = false) {
             }
           } catch (e) {
             if (e && e.laRedirect) laLifeNow.redirect = false;
-            else { console.warn('LA activity', act.key, e); await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
+            else { console.warn('LA activity', act.key, e); if (e && e.solid) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
           } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
           if (!laLifeNow.errand) await laWait(1500);

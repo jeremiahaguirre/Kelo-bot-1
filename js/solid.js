@@ -525,6 +525,7 @@ function solidTripWatch(trip, hit) {
         return;
       }
       if (now - W.since < 9000) return;   // (a door, somebody at work: he waits)
+      if (typeof wayTripAnew === 'function' && wayTripAnew(trip, W, now)) return;   // (he stays with it: js/findaway.js)
       state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
       if (typeof renderAllUI === 'function') renderAllUI();
       const g = trip.path[trip.path.length - 1]; solid.gave = { x: +g.x.toFixed(1), z: +g.z.toFixed(1), by: solid.hit && solid.hit.o.name };   // (for whoever looks into it)

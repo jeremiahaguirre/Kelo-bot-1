@@ -47,6 +47,7 @@ function makeStudioCtx(opts = {}) {
     globalThis._walks = [];
     globalThis._gotos = [];
     async function laGoTo(id, W, opts) { globalThis._walks.push('goto:' + id); globalThis._gotos.push({ id, opts: opts || null }); return true; }
+    function laHere() { return { x: indoorTrip.pos.x - LA_ORIGIN.x, z: indoorTrip.pos.z - LA_ORIGIN.z, y: indoorTrip.pos.y }; }
     async function laWalkLocal(pts) {
       if (laTrip.abort) throw new Error('aborted');
       globalThis._walks.push(pts);

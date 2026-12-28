@@ -13,7 +13,7 @@ runInCtx(c, `globalThis.__at = Date.UTC(2026, 6, 1); Date.now = () => __at;
   setTimeout = f => { Promise.resolve().then(f); return 0; }; setInterval = () => 0;
   walkThere = async () => true; keloStay = async () => true; renderAllUI = () => {}; savePersistentBrainState = () => {}; buildItemModel3D = () => new THREE.Group(); lifeSize = o => o; startPracticeProps = () => {}; stopPracticeProps = () => {};
   addItemRequest = () => false; fetchFromStorehouse = async () => true;
-  globalThis.scene = { add() {}, remove() {} }; getIslandGroundHeight = () => 0; siteLakeZ = (x, z) => z; showToast = () => {}; queueCuriosity = () => {};
+  globalThis.scene = { add() {}, remove() {} }; getIslandGroundHeight = getAnalyticalGroundHeight = () => 0; globalThis.WATER_LEVEL = -0.18; siteLakeZ = (x, z) => z; showToast = () => {}; queueCuriosity = () => {};
   globalThis.__did = [];
   { const s = stargaze; stargaze = async o => { const r = await s(o); if (r) __did.push([__at, 'stargaze']); return r; }; const h = practiceHobby; practiceHobby = async (q, o) => { if (hobbyPurpose(q) !== 'stargaze') __did.push([__at, q.name]); return h(q, o); }; }
   globalThis.__reset = (night, hobbies) => { __at += 7 * 86400000; __night = night; __did = []; recentActivities.length = 0; state.activityCooldowns = {}; state.skills = {}; state.vehicles = []; state.toys = []; state.toolInventory = ['A brass telescope']; state.belongings = []; state.knowHow = { telescope: true }; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false;

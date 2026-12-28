@@ -106,6 +106,14 @@ function buildKeloHouse3D() {
       const lightWood = new THREE.MeshStandardMaterial({ color: 0xc28550, roughness: 0.6 });
       const stoneMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
       const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.36, emissive: 0xffb45c, emissiveIntensity: 0 });
+      // (lit from within it glows for one who stands outside; from his bed the panes were bright cream sheets at night, and no night behind them)
+      const glassMid = new THREE.Vector2(wx(0), wz(0));
+      glassMat.onBeforeCompile = sh => {
+        sh.uniforms.glassMid = { value: glassMid };
+        sh.vertexShader = 'varying vec3 vGlassAt; varying vec3 vGlassN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvGlassAt = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz; vGlassN = mat3( modelMatrix ) * objectNormal;');
+        sh.fragmentShader = 'uniform vec2 glassMid; varying vec3 vGlassAt; varying vec3 vGlassN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\t{ vec3 n = normalize( vGlassN ); totalEmissiveRadiance *= abs( n.y ) > 0.7 ? 1.0 : smoothstep( - 0.02, 0.02, dot( n.xz, normalize( vGlassAt.xz - glassMid ) ) ); }');
+      };
+      glassMat.customProgramCacheKey = () => 'house glass';
       // Bedding, covers, rugs (js/surfaces.js), and the soft shapes they are on (js/softness.js)
       const fabricMat = (color, cloth = 'cotton') => surfaceMaterial(cloth, color); // (one material per cloth and colour)
       const cushion = (bw, bh, bd, mat, x, y, z, opts) => mesh(softBoxGeometry(bw, bh, bd, opts), mat, x, y, z);

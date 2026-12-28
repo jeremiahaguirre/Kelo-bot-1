@@ -1913,16 +1913,37 @@ function laRecordWrappedShoot(W, role, takes, still, venueName) {
 
 // Shoot dispatcher: routes backlot roles to the Backlot Street Sets and indoor roles to Sound Stage 2
 // Estimated on-set work in game minutes, separate from travel, make-up and dialogue.
-async function laPrepareTake(take) {
-      const title = state.moodTitle;
+// R (what of the set he works on): at(i) mark i, yaw to the camera, beats, floor. He runs his lines on the marks, from one to the next, to the empty
+// cameras, and the picture is from between the two: he stood where he had come in, his back to it, for two and a half minutes, and between takes
+// behind the film camera's stand
+async function laPrepareTake(take, R = null) {
+      const title = state.moodTitle, lines = R && R.beats.length;
       state.moodTitle = take === 1 ? 'Rehearsing the scene' : 'Resetting for the next take';
+      const go = () => typeof laLifeNow === 'undefined' || !laLifeNow.stop;
       try {
-        for (let left = jobMinutesMs(take === 1 ? 5 : 2); left > 0; left -= 2000) {
-          if (typeof laLifeNow !== 'undefined' && laLifeNow.stop) return false;
-          await laWait(Math.min(2000, left));
+        if (lines) laRehearseView(R);
+        for (let left = jobMinutesMs(take === 1 ? 5 : 2), k = 0; left > 0; k++) {
+          if (!go()) return false;
+          const ms = Math.min(lines ? 9000 : 2000, left); left -= ms;
+          if (lines) await laRunLine(R, k, ms); else await laWait(ms);
         }
-        return typeof laLifeNow === 'undefined' || !laLifeNow.stop;
-      } finally { state.moodTitle = title; }
+        return go();
+      } finally { state.moodTitle = title; indoorTrip.pose = null; }
+    }
+// One of his lines on its mark, said and acted, ms in all (the walk to it counted)
+async function laRunLine(R, k, ms) {
+      const b = R.beats[k % R.beats.length], t0 = performance.now(), m = R.at(b.mark || 0), h = laHere();
+      if (Math.hypot(m.x - h.x, m.z - h.z) > 0.3) await laWalkLocal([m], 1.4);
+      laFace(R.yaw + [0, 0.3, -0.3][k % 3]);
+      state.speechBubble = `(running the line) ${String(b.line || b).slice(0, 80)}`;
+      if (b.act) indoorTrip.pose = () => keloAction(b.act);
+      await laWait(Math.max(300, ms * 0.7 - (performance.now() - t0)));
+      indoorTrip.pose = null;
+      await laWait(Math.max(200, ms - (performance.now() - t0)));
+    }
+function laRehearseView(R) {
+      const P = R.beats.map(b => R.at(b.mark || 0)), n = P.length, x = P.reduce((t, p) => t + p.x, 0) / n + LA_ORIGIN.x, z = P.reduce((t, p) => t + p.z, 0) / n + LA_ORIGIN.z, f = { x: Math.sin(R.yaw), z: Math.cos(R.yaw) };
+      laTrip.shot = { pos: new THREE.Vector3(x + f.x * 8.2 + f.z * 1.2, R.floor + 3, z + f.z * 8.2 - f.x * 1.2), look: new THREE.Vector3(x, R.floor + 1.5, z) };
     }
 async function laShoot(W, role) {
       if (role && role.location === 'backlot' && W && W.studio && W.studio.backlot && W.places && W.places.backlot) {
@@ -1979,13 +2000,15 @@ async function laShootStage(W, role) {
         state.moodTitle = `Shooting "${role.title}"`;
         let tTake = 0;
         for (let take = 1; take <= 3; take++) {
-          if (!await laPrepareTake(take)) return null;
+          const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05 };
+          if (!await laPrepareTake(take, lines)) return null;
           takes = take;
           // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
           // lines with the script supervisor, so each take with its reset is a take's real time
           if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
-            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
-            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+            const says = laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+            if (role.beats.length) await laRunLine(lines, k, 7000); else state.speechBubble = 'Running my lines…';
+            await says;
           });
           tTake = Date.now();
           await laCaption('Director: "Places, everyone!"', 2000);
@@ -2247,13 +2270,15 @@ async function laShootBacklot(W, role) {
         await laWalkLocal([{ x: fx, z: midZ, y: fy }, { x: fx, z: fz + 10.5 * dir, y: fy }]);
         let tTake = 0;
         for (let take = 1; take <= 3; take++) {
-          if (!await laPrepareTake(take)) return null;
+          const lines = { at: i => marks[i], yaw: baseYaw, beats: role.beats, floor: fy };
+          if (!await laPrepareTake(take, lines)) return null;
           takes = take;
           // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
           // lines with the script supervisor, so each take with its reset is a take's real time
           if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
-            state.speechBubble = role.beats.length ? `(running the line) ${String(role.beats[k % role.beats.length].line || role.beats[k % role.beats.length]).slice(0, 80)}` : 'Running my lines…';
-            await laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+            const says = laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
+            if (role.beats.length) await laRunLine(lines, k, 7000); else state.speechBubble = 'Running my lines…';
+            await says;
           });
           tTake = Date.now();
           await laCaption('Director: "Quiet on the backlot — places!"', 2000);

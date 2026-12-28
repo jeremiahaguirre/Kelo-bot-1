@@ -59,3 +59,11 @@ test('d) shut for minutes: the job is kept, not failed or cooled down, and is th
   assert.equal(run('wayKeptGo(Date.now() + 60000)'), false, 'still shut'); run('worldObstacles = []; obstacleVersion++;');
   assert.equal(run('wayKeptGo(Date.now() + 120000)'), true); assert.equal(run('n'), 2); assert.equal(run('state.wayKept'), null);
 });
+test('at the wheel nothing of this comes in: a drive given up ends as before, whatever the reason (Driving, BUG-657)', () => {
+  for (const why of ['no-path', 'stuck', 'stuck-at-edge', 'no-room-to-turn', 'no-room-for-the-rig', 'out-of-fuel']) {
+    const run = outside(); run(`state.riding = 'v1'; state.ridingMode = 'land'; state.speechBubble = 'driving'; state.activityCooldowns = {}; currentActivityKey = 'haul'; var back = walkGiveUp('${why}');`);
+    const r = JSON.parse(run(`JSON.stringify([back === undefined, state.walkBlocked.why, state.walkBlocked.x, state.walkBlocked.z, state.targetPos, currentPath.length, activityCoolingDown('haul'), state.speechBubble, state.moodTitle, wayOut.on, wayStands(T), keloSeeingTo(), Boolean(state.wayKept)])`));
+    assert.deepEqual(r, [true, why, -30, 20, { x: -30, z: 32 }, 0, true, 'driving', 'Watering the beans', false, false, false, false]);
+  }
+  const run = outside(); run('stepOn(40)'); assert.equal(run('keloSeeingTo()'), true); run("state.riding = 'v1'"); assert.equal(run('keloSeeingTo()'), false, 'a wait on foot does not hold up a drive');
+});

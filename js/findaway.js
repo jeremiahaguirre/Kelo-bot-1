@@ -23,7 +23,7 @@ function wayCardOff(H) { if (H.card && state.moodTitle === H.card) { state.moodT
 
 // --- Outside -----------------------------------------------------------------------------------------
 function wayAtWork() { return Boolean(state.isBusy || state.isPracticing || state.isBuilding || state.isCollectingMail || wayJob); }
-function wayWaiting() { return wayOut.on; }   // (whoever waits for him to arrive waits for this too: js/holds.js keloSeeingTo)
+function wayWaiting() { return wayOut.on && !state.riding; }   // (whoever waits for him to arrive waits for this too: js/holds.js keloSeeingTo)
 // A walk outside that ends with no way: true, he stays with it. false: as near as that is there, or nothing he is on an errand for
 function wayHold(why, now = performance.now()) {
       const H = wayOut, t = state.targetPos, p = state.botPos;

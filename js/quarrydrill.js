@@ -182,7 +182,7 @@ function quarryDrillDust(on, now, dt) {
       if (!D.dust) {
         if (!on || typeof makePlantPlume !== 'function') return;
         D.dust = new THREE.Group(); D.dust.name = 'drill dust'; scene.add(D.dust);
-        D.plume = makePlantPlume(D.dust, 0xb9b6af, { count: 12, rise: 0.55, spread: 0.7, size: 0.75, life: 2.6, opacity: 0.6, label: 'Drilling dust' });
+        D.plume = makePlantPlume(D.dust, 0xb4b1ab, { count: 18, rise: 0.6, spread: 0.9, size: 1.25, life: 2.6, opacity: 0.95, label: 'Drilling dust' });
       }
       if (on) D.dust.position.set(D.bit.x, D.bit.y + 0.15, D.bit.z);
       D.plume.on = on; updatePlantPlume(D.plume, now / 1000, dt, typeof windShown !== 'undefined' && windShown ? windShown.s || 0 : 0.35);

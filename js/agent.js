@@ -352,6 +352,7 @@ const state = {
   "paintingImages": {},
   "photoFavourites": [],
   "paintingsSold": [],
+  "wayKept": null,
   "activityCooldowns": {},
   "tripState": {},
   "planeTrip": {},

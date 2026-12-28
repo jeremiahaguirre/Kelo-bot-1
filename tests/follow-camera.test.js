@@ -255,3 +255,23 @@ it('a lens at rest stays the same number for number, and one that moves is never
   for (let i = 1; i <= 1000; i++) { const x = 44.127 + i * 3e-7; ctx.put(v, ctx.lens, x, 15.823, -53.363); assert.ok(Math.abs(v.x - x) <= ctx.REST, 'left behind by ' + (v.x - x)); }
   for (const f of ['camera.position.set(V.p', 'controls.target.set(V.look']) assert.ok(!src.includes(f), f + ' goes round it');
 });
+
+// (BUG-647: off the seat the excavator was a thing in the way at once, all of it faded and he hung in the air on its step)
+it('the machine he climbs out of stays his, solid and at the ride\'s distance, until he is down', () => {
+  const r = run(`(() => {
+    const keep = [state.riding, state.vehicles, keloClip.cur, keloCab.last, keloGroup, vehicleMeshes.exc1, exploreCam.goal, exploreArmMeshes, state.cameraMode, fcamIsYielded], out = {};
+    try {
+      const mesh = { parent: null }; vehicleMeshes.exc1 = mesh; state.vehicles = [{ id: 'exc1', kind: 'excavator', x: 0, z: 0 }]; keloGroup = { position: { x: 0, y: 1, z: 2 }, rotation: { y: 0 } };
+      exploreArmMeshes = () => []; fcamIsYielded = () => false; exploreCam.goal = { yaw: Math.PI, pitch: 0.35, dist: 17.5, target: { x: 0, y: 2, z: 0 } }; state.cameraMode = 'follow';
+      const look = () => { fcamGather({ x: 0, y: 2, z: 0 }, 8); return [fcamRide() || null, fcamOwn === mesh]; };
+      state.riding = 'exc1'; keloClip.cur = null; keloCab.last = { id: 'exc1' }; out.drives = look();
+      state.riding = null; keloClip.cur = { A: { name: 'drive' }, phase: 'out' }; out.climbs = look();
+      fcamState.heading = Math.PI / 2; for (let i = 0; i < 240; i++) fcamChaseUpdate(1 / 30); out.dist = exploreCam.goal.dist; out.turn = fcamWrapAngle(exploreCam.goal.yaw - Math.atan2(fcamFwdVec.x, fcamFwdVec.z) - Math.PI);
+      keloClip.cur = null; out.down = look();
+    } finally { [state.riding, state.vehicles, keloClip.cur, keloCab.last, keloGroup, vehicleMeshes.exc1, exploreCam.goal, exploreArmMeshes, state.cameraMode, fcamIsYielded] = keep; }
+    return JSON.stringify(out);
+  })()`), o = JSON.parse(r);
+  assert.deepEqual([o.drives, o.climbs, o.down], [['exc1', true], ['exc1', true], [null, false]]);
+  assert.ok(o.dist > 9 && o.dist < 13, 'stands ' + o.dist + ' off');
+  assert.ok(Math.abs(Math.abs(o.turn) - 0.65) < 0.03, 'turned ' + o.turn + ' to his side');
+});

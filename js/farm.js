@@ -105,11 +105,13 @@ async function farmTimedWork(owner, key, ms) {
 function farmCard() {
       const was = {};
       for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) was[k] = state[k];
-      return () => {
-        Object.assign(state, was);
+      const since = keloAsideMark(), back = () => {
+        Object.assign(state, keloAsideUnder(was, since));
         if (typeof keloVoice !== 'undefined' && keloVoice) keloVoice.lastBubbleRaw = String(state.speechBubble ?? '');
         if (typeof renderAllUI === 'function') renderAllUI();
       };
+      back.was = was;
+      return back;
     }
 // Says what he does now. The function it returns gives the card back what it said before, for a short act in the middle of
 // something longer (a gate, fuel, a hitch); once something else is on the card it leaves that alone.
@@ -122,7 +124,7 @@ function farmSay(title, emoji, speech) {
       if (speech) state.speechBubble = clipSaid(String(speech), 400);
       if (typeof renderAllUI === 'function') renderAllUI();
       const mine = farmSay.mine = state.moodTitle;
-      return () => { if (state.moodTitle === mine) before(); };
+      return () => { if (state.moodTitle === mine) before(); else keloAsideOver(mine, before.was); };
     }
 // On his way in a farm job with the card of what he did before it still up: the way's own card. "Stored framing kit" stayed while he fetched the tractor
 // and drove out with it (BUG-566)

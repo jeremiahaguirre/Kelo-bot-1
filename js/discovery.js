@@ -189,7 +189,7 @@ function keloExploreToDiscover() {
   const target = pickPool[Math.floor(Math.random() * pickPool.length)];
   if (!target) return false;
   if (typeof directKeloToActivity === 'function') {
-    directKeloToActivity(target.id, `I wonder what's over by ${target.building || 'that part of the valley'}… Let's go see!`, 'Exploring the Valley');
+    directKeloToActivity(target.id, `I wonder what's over by ${target.building || 'that part of the valley'}… Let's go see!`, 'Exploring the Valley', true);
     return true;
   }
   return false;

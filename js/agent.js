@@ -1251,7 +1251,7 @@ Return JSON:
       }
     }
 
-async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim') {
+async function directKeloToActivity(locKey, customReason = '', originLabel = 'Suggested Whim', onWay = false) {
     if (typeof haulDirtRunning !== 'undefined' && haulDirtRunning) return;
     if (state.isBusy || state.isBuilding || state.isPracticing) return;
     // (a dirt haul holds him from the first drive to the pit dump, js/vehicles.js, even if a flag was let go)
@@ -1311,26 +1311,19 @@ async function directKeloToActivity(locKey, customReason = '', originLabel = 'Su
       vitals: `⚡ ${state.health}% • 🥕 ${state.fullness}% • ✨ ${state.wonderLevel}% • 🌊 ${state.calmLevel}%`,
       text: `Dear Diary, ${state.speechBubble}`
     });
-    walkingCard(loc);
+    walkingCard(loc, onWay);
 
     savePersistentBrainState();
     renderAllUI();
     showToast(`🚶 Kelo-1 headed over to ${loc.name}!`);
   }
 
-// Until he is there the card says where he walks to; then what he does there, unless he has gone on to something else
-function walkingCard(loc) {
-    if (Math.hypot(loc.x - state.botPos.x, loc.z - state.botPos.z) < 3) return;
-    const title = state.moodTitle, on = `Walking to ${loc.name}`.slice(0, 80), goal = state.targetPos;
-    state.moodTitle = on;
-    const t = setInterval(() => {
-      if (state.moodTitle !== on) { clearInterval(t); return; }
-      const near = Math.hypot(loc.x - state.botPos.x, loc.z - state.botPos.z) < 2.5;
-      if (!near && state.targetPos === goal) return;
-      clearInterval(t);
-      state.moodTitle = near ? title : 'Out and about';
-      renderAllUI();
-    }, 500);
+// Until he is there the card says where he goes; then what he does there and its words, unless he has gone on to something else.
+// onWay: the words are already about the way ("Let's go see!")
+function walkingCard(loc, onWay = false) {
+    const said = state.speechBubble; onWay = onWay || /^Off to /.test(said);
+    keloStepAt(state.moodTitle, loc.name === TOWN_LOCATIONS.cyber.name ? 'NetNode' : loc.name, loc, onWay ? '' : said, 2.5, onWay ? '' : `I'm off to ${loc.building}.`);
+    keloStep.free = { x: loc.x, z: loc.z };
   }
 
 function handleUserLocationSuggestion(locKey, source) {
@@ -1836,7 +1829,8 @@ async function walkToJobSpot(spot, ms) {
 // Walk to where he will eat, drink, sleep, fish...: time enough for the distance, a blocked walk tried once
 // more (unless still() says he is off to somewhere else by now). True once he is there; false leaves him where his walk stopped, and what he went for does not happen.
 async function walkThere(spot, what, still = () => true) {
-      const goal = { x: spot.x, z: spot.z };
+      const goal = { x: spot.x, z: spot.z }, net = typeof TOWN_LOCATIONS !== 'undefined' && TOWN_LOCATIONS.cyber;
+      if (net && net.x === goal.x && net.z === goal.z && typeof keloToNetNode === 'function') keloToNetNode();
       for (let i = 0; i < 2; i++) {
         const far = Math.hypot(goal.x - state.botPos.x, goal.z - state.botPos.z);
         state.targetPos = { ...goal };

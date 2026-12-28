@@ -3609,21 +3609,42 @@ function keloEveryFrame(fn) {
 
 // What he does at a place is said when he is there: till then the card says the way ("Unplugging the e-scooter" stood on it while he ran 120 units to it).
 // keloStepAt('Unplugging the e-scooter', 'the e-scooter', { x, z }): "Going to the e-scooter" until he is within near of it, the step's own words from then
-// on. Another text set meanwhile stands, and ends it. speech (may be left out) comes with the step
-const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0 };
-function keloStepAt(title, place, at, speech = '', near = 5) {
+// on. Another text set meanwhile stands; if the way's words come back after it (a gate opened, a stop in the snow), it goes on. speech (may be left
+// out) comes with the step, said is what he says on the way. A minute or two after another text took over it is over
+const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0, off: 0, free: null }, KELO_STEP_OFF_MS = 180000;
+function keloStepAt(title, place, at, speech = '', near = 5, said = '') {
       const S = keloStep, b = state.botPos;
       if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near) { S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
-      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near });
-      state.moodTitle = S.way; renderAllUI();
+      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near, off: 0, free: null });
+      state.moodTitle = S.way; if (said) state.speechBubble = said; renderAllUI();
     }
 function keloStepFrame() {
       const S = keloStep; if (!S.way) return;
-      if (state.moodTitle !== S.way) { S.way = ''; return; }
-      const b = state.botPos; if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) return;
+      if (state.moodTitle !== S.way) { const t = Date.now(); if (!S.off) S.off = t; else if (t - S.off > KELO_STEP_OFF_MS) S.way = ''; return; }
+      S.off = 0;
+      const b = state.botPos;
+      if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) {
+        // (a walk with nothing waiting for it, and he has gone on to something else: S.free)
+        const g = S.free, to = state.targetPos;
+        if (g && to && Math.hypot(to.x - g.x, to.z - g.z) > 3 && keloIsFree()) { S.way = ''; state.moodTitle = 'Out and about'; renderAllUI(); }
+        return;
+      }
       S.way = ''; state.moodTitle = S.title; if (S.speech) state.speechBubble = S.speech; renderAllUI();
     }
 keloEveryFrame(keloStepFrame);
+// What he looks up at NetNode is said there: called on his way with the look-up's own title already on the card
+function keloToNetNode() { const S = keloStep; if (!(S.way && state.moodTitle === S.way)) keloStepAt(state.moodTitle, 'NetNode', TOWN_LOCATIONS.cyber, '', 2.5); }
+
+// Two short things over one card, and the first ends first (the gate opened while he waded in snow): the second gave the card back to the first,
+// and "Opening the gate" stayed. Whoever ends with another text over his own leaves here what was under him (keloAsideOver); whoever gives the
+// card back asks what is really under it now (keloAsideUnder, since: keloAsideMark() as he began)
+const keloAsides = []; let keloAsideN = 0;
+function keloAsideMark() { return keloAsideN; }
+function keloAsideOver(title, was) { keloAsides.push({ title, was, n: ++keloAsideN }); if (keloAsides.length > 6) keloAsides.shift(); }
+function keloAsideUnder(was, since) {
+      for (let i = 0; i < 6; i++) { const a = keloAsides.find(q => q.n > since && q.title === was.moodTitle); if (!a) break; since = a.n; was = a.was; }
+      return was;
+    }
 
 // Scripted motion (a plane pushed by hand, a truck bed tipping, an item dropped in the pit) waits for
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is

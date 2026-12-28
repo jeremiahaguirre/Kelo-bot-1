@@ -920,6 +920,7 @@ async function researchMachine(key, originLabel = 'Reading Up on a Machine') {
         state.moodTitle = `Researching the ${def.name}`.slice(0, 80);
         state.speechBubble = `Before I run the ${def.name} I want to know how it's really done, and what it needs.`;
         renderAllUI();
+        if (typeof keloToNetNode === 'function') keloToNetNode();
         if ((await waitForArrival(60000)) === false || !(await workAtPoint(cafe, 5, atResearchDesk))) return false;
         const hops = [];
         for (const title of def.wiki || []) {

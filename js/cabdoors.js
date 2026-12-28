@@ -30,7 +30,7 @@ const KELO_DOORS = {
   // the high cabs: their doors come down over the top step, the handle on that part
   lowloader: { hinge: [1.95, -1.22], len: 1.34, s: 'r', out: [0.75, 1.33, -1.255], in: [1.18, 2.34, -1.07], rail: [0.98, 1.38], open: 0.96, way: [[0, 0.49, -1.55], [0.35, 0.67, -2.00], [0.75, 1.02, -2.43], [0.96, 1.21, -2.56]], via: [0.74, -2.33], at: [1.04, -1.80] },
   // the helicopter: his door is on its right (+z), hinged in front; from the ground, then over the skid
-  helicopter: { hinge: [0.556, 0.585], len: 0.90, s: 'l', out: [-0.22, 0.94, 0.61], in: [0.28, 1.05, 0.505], rail: [0.14, 0.42], open: 1.35, push: true, shove: 2.8, way: [[0, -0.45, 1.10], [0.4, -0.35, 1.42], [0.8, -0.10, 1.72], [1.35, 0.34, 1.88]], via: [-0.14, 1.9], at: [-0.03, 1.45] },
+  helicopter: { hinge: [0.556, 0.585], len: 0.90, s: 'l', out: [-0.22, 0.94, 0.61], in: [0.30, 1.05, 0.505], rail: [0.2, 0.42], tuck: [0.6, 0.05, 0.75, 0.2], open: 1.35, push: true, shove: 2.8, way: [[0, -0.45, 1.10], [0.4, -0.35, 1.42], [0.8, -0.10, 1.72], [1.35, 0.34, 1.88]], via: [-0.14, 1.9], at: [-0.03, 1.45] },
   wrecker: { hinge: [2.9, -1.22], len: 1.43, s: 'r', out: [1.56, 1.34, -1.275], in: [1.95, 2.34, -1.07], rail: [1.68, 2.15], open: 0.7, first: 0, way: [[0, 1.20, -1.55], [0.35, 1.46, -2.08], [0.7, 1.80, -2.50]], via: [1.42, -2.24], at: [1.55, -1.80] }
 };
 KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)

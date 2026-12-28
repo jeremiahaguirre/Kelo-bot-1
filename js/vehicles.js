@@ -1493,6 +1493,14 @@ const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated 
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
 function driveAtGate() { return typeof keloSeeingTo === 'function' && keloSeeingTo(); }   // (js/holds.js)
+// How far it still is along the way planned for him, or Infinity with none planned to there
+function driveWayLeft(p, to) {
+      const W = typeof currentPath !== 'undefined' && Array.isArray(currentPath) ? currentPath : [], end = W[W.length - 1];
+      if (!end || Math.hypot(end.x - to.x, end.z - to.z) > 4) return Infinity;
+      let L = 0, a = p;
+      for (const q of W) { L += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
+      return L;
+    }
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1500,7 +1508,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
         const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
-        let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        let best = Infinity, least = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
           if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
@@ -1521,6 +1529,10 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           }
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
+          // (or further along the way it follows, though that leads away from the place first: with LA the paver's way round to the road is 280 u long,
+          // and after 40 s of it the drive was given up, BUG-572)
+          const left = driveWayLeft(p, tp);
+          if (left < least - 0.4) { least = left; lastAt = now; }
           last = { x: p.x, z: p.z };
           if (onCheck) { try { onCheck(d); } catch (e) {} }
           if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);

@@ -25,4 +25,12 @@ describe('the machines of a road', () => {
       return JSON.stringify([road({ rw: 4.3 }, -36.5), road({ rw: 4.3 }, -35), road({}, -36.5)]);`);
     assert.deepEqual(r, [true, false, false]);
   });
+  it('a drive that gets on along a long way round is not given up, one that stands still is', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { let now = 0; driveGameMs = () => now; setTimeout = f => { now += 500; Promise.resolve().then(f); return 1; }; driveAtGate = () => false; state.riding = null;
+      const go = async speed => { now = 0; state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 0, z: -40 }; currentPath = [{ x: 0, z: 100 }, { x: 60, z: 100 }, { x: 60, z: -40 }, { x: 0, z: -40 }];
+        return waitForDriveArrival(600000, 40000, () => { let L = speed; while (L > 0 && currentPath.length) { const q = currentPath[0], d = Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z), k = Math.min(1, L / (d || 1)); state.botPos = { x: state.botPos.x + (q.x - state.botPos.x) * k, z: state.botPos.z + (q.z - state.botPos.z) * k }; L -= d; if (k >= 1) currentPath.shift(); } }); };
+      return JSON.stringify([await go(0.65), await go(0)]); })()`));
+    assert.deepEqual(r, [true, false]);
+  });
 });

@@ -776,10 +776,12 @@ function rwWatch(e, stage, from = 0, to = 1) {
 // drive that gave up on the way (driveVehicle returns true once he is in the cab, and false where he never got
 // to it) counts as not done: nothing is used, laid or drawn for it
 const RW_ARRIVE = 4;
-async function rwDrive(v, to, label) {
+// (given up, but he sits by it and it stands within that of the spot: there. The paver stopped 1.2 u short of the joint and the road was left, BUG-572)
+async function rwDrive(v, to, label, opts = undefined, near = RW_ARRIVE) {
       if (!v) return false;
-      if ((await driveVehicle(v, to, label)) === false) return false;
-      return Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z) <= RW_ARRIVE;
+      const x0 = v.x || 0, z0 = v.z || 0, r = await (opts ? driveVehicle(v, to, label, opts) : driveVehicle(v, to, label)), off = Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z);
+      if (r === false && !(off <= RW_ARRIVE && !v.broken && Math.hypot((v.x || 0) - x0, (v.z || 0) - z0) > 1)) return false;
+      return off <= near;
     }
 // Account for the actual time spent on the working pass. The drive to the
 // start and tool collection are separate. Long or slow drives need no top-up.
@@ -800,7 +802,7 @@ function rwSecRange(t) {
 function rwTurnOf(t, key) {
       const J = t.data;
       if (key === 'base' && !J.runway) return [(J.baseLoads || 0) < Math.ceil(rwNeeds(J).base / RW_BASE_LOAD_T) ? 'truck' : 'grader'];
-      if (key === 'pave' && !J.runway) return ['paver'];
+      if (key === 'pave' && !J.runway) return J.hmaDone ? ['paver', 'tandemroller'] : ['paver'];   // (between two loads both stand at the joint)
       return RW_STEP_GEAR[key] || [];
     }
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
@@ -1048,12 +1050,12 @@ const RW_STEP_RUN = {
     // to the paver, BUG-572)
     const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, rot = Math.atan2(-(e.toZ - e.z), e.toX - e.x), long = v => (typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).len : 9);
     const ahead = rwAlong(e, f0 + ((long(paver) + long(truck)) / 2 + 1.5) / len);
-    if ((await driveVehicle(truck, ahead, 'Backing the hot mix up to the paver', { rotY: rot })) === false || Math.hypot(truck.x - ahead.x, truck.z - ahead.z) > RW_ARRIVE) return 'unreachable';
+    if (!(await rwDrive(truck, ahead, 'Backing the hot mix up to the paver', { rotY: rot }))) return 'unreachable';
     // (the roller is brought up behind the paver before the mat goes down: a hot mat is never laid that it can't
     // get to, so whatever is laid is rolled, used and counted together)
     const roller = rwGearOwned('tandemroller');
     const behind = roller && rwAlong(e, f0 - ((long(paver) + long(roller)) / 2 + 1.5) / len);
-    if (roller && ((await driveVehicle(roller, behind, 'Bringing the roller up behind the paver')) === false || Math.hypot(roller.x - behind.x, roller.z - behind.z) > RW_ARRIVE * 2)) return 'unreachable';
+    if (roller && !(await rwDrive(roller, behind, 'Bringing the roller up behind the paver', undefined, RW_ARRIVE * 2))) return 'unreachable';
     await rwTipTruck(truck);
     rwHopperLoaded(paver, true);
     await rwClearLine(e, [paver.id, ...(roller ? [roller.id] : [])]);   // (the empty truck out of the paver's way)
@@ -1068,8 +1070,11 @@ const RW_STEP_RUN = {
     // Breakdown rolling right behind the paver, while it's hot (the mat is laid and counted; if the roller
     // stops short he says so: the rest gets rolled on the next pass)
     J.hmaDone += HMA_TONNES;
-    if (roller) await rwClearLine(e, [roller.id]);
-    if (roller && !(await rwDrive(roller, rwAlong(e, f1), 'Breakdown rolling while it is hot'))) state.speechBubble = 'The roller didn\'t get all the way along the new mat. I\'ll roll the rest on the next pass.';
+    // (more to come: the paver stays at the joint for the next load and he rolls up to behind it. Sent off the line, and home where there was no room
+    // beside it, it had to be hauled in again for every load, BUG-572)
+    const more = J.hmaDone + 1e-6 < need.hma, up = more ? Math.max(0, f1 - ((long(paver) + long(roller || paver)) / 2 + 1.5) / len) : f1;
+    if (roller && !more) await rwClearLine(e, [roller.id]);
+    if (roller && !(await rwDrive(roller, rwAlong(e, up), 'Breakdown rolling while it is hot'))) state.speechBubble = 'The roller didn\'t get all the way along the new mat. I\'ll roll the rest on the next pass.';
     if (RW_GEAR.paver.skill) gainSkill(RW_GEAR.paver.skill[0], RW_GEAR.paver.skill[1], 5);
     savePersistentBrainState();
     if (J.hmaDone + 1e-6 < need.hma) return false;

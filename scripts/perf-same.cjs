@@ -42,6 +42,7 @@ async function open(site, first) {
 }
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
 // play_weld, play_lathe, play_cell (the robot cell), play_farm, play_la: the real thing with the game's own follow camera (each build its own view): the floor weld at its arc, the lathe at the bowl,
+// AT=240: both go on to that second of the game's clock first. (a build in which he gets there later is else measured later)
 // to and fro in the farm's yard, along an LA street. The place is played up to without pictures; each wants a run of its own (one area a call)
 const PLAYS = {
   weld: { prep: '', run: () => makerWeldRun({ make: 'stool', product: 'A welded steel stool', metal: 'steel' }), there: () => weldRig.arc && indoorTrip.active },
@@ -52,7 +53,7 @@ const PLAYS = {
 };
 async function beginPlay(page, name) {
   const P = PLAYS[name], s = f => (f ? '(' + f.toString() + ')' : 'null');
-  await page.evaluate('window.__prepare = ' + require('./all-jobs-list.cjs').prepare.toString() + `; window.__P = { prep: '${P.prep}', run: ${s(P.run)}, there: ${s(P.there)}, walk: ${s(P.walk)} }; 0`);
+  await page.evaluate('window.__prepare = ' + require('./all-jobs-list.cjs').prepare.toString() + `; window.__P = { prep: '${P.prep}', run: ${s(P.run)}, there: ${s(P.there)}, walk: ${s(P.walk)}, at: ${+process.env.AT || 0} }; 0`);
   return page.evaluate(async () => {
     const P = window.__P, wait = ms => new Promise(r => setTimeout(r, ms)), put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
     __pictures(false); window.__hold = null; clearInterval(window.__iv); window.__hold1 = () => { if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; };
@@ -62,6 +63,7 @@ async function beginPlay(page, name) {
     state.cameraMode = 'follow'; state.followCam = true; if (typeof updateCameraButtonsUI === 'function') updateCameraButtonsUI();
     if (P.walk) { const E = P.walk(); let k = 1; state.targetPos = { ...E[1] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { k = 1 - k; state.targetPos = { ...E[k] }; } }, 200); await __frames(100, 50); }
     else if (!end) { P.run().then(r => { end = 'over: ' + r; }, e => { end = 'error ' + e; }); for (i = 0; i < 3000 && !end && !P.there(); i++) await __frames(5, 50); }
+    while (P.at && __clock.now < P.at * 1000 && !end) await __frames(2, 50);
     __pictures(true); return `${end || 'there'} after ${i} rounds, ${state.moodTitle}, ${state.cameraMode}, ${keloGroup.position.x.toFixed(1)},${keloGroup.position.z.toFixed(1)}`;
   });
 }

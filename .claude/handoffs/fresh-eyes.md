@@ -1,3 +1,36 @@
+# Camera and cards #3 (2026-12-28), on fix/fresh-eyes. READ FIRST
+
+origin/main 7c24541 merged (camera cure BUG-645). Nothing from b335b064. No PR.
+
+## Done, and how it was seen
+1. SAFETY GEAR (js/facegear.js, now in index.html). Clear face shield (face_shield.py, needs python3-numpy for Blender; LICENSES.md) on its post by the lathe (north 3), his welding helmet on a post by the robot cell and on one at the garage hall's back wall. He takes it with his hands, wears it, lowers it, hangs it back; the gear hangs there only when he owns one.
+   - Played: lathe job on -> down -> off -> hook; robot cell the same (twice, the second at the post's new place); garage weld on the four-post lift and on the column lifts: helmet on and down, the play ended before he took it off there. 0 jumps, 0 page errors.
+   - All 30 skins, both things, put on and hung up once each: `node scripts/face-gear.cjs <out> shield|hood all`. Palms at most 18.2 cm (shield) and 15.7 cm (helmet) off the thing itself (Dragon, then Lightning Bot), others under 13.5; back on its hook to 0.0 cm. Measured to the exact grip mark Lightning Bot is 24 to 30 cm off, as at the Studio's own hook. Pictures: gear-shield-30-skins.jpg, gear-helmet-30-skins.jpg, gear-before-after.jpg.
+   - On the way Classic 0.0 cm into his head. Sunflower and Black Hole 14 to 16 cm by the number: seen on the pictures it is the headband through the leaves / spikes BEHIND the head. The Wizard's beard comes out under the visor and the helmet. Not cured.
+   - Snap cured for the Studio's hood too: his glances (up to 50 degrees aside) came on top of the pose and the hood sprang 22 cm in a frame (6.6 -> 1.2 m/s). js/weldhood.js weldHoodMove.still.
+   - The robot cell's post first stood in the delivery truck's lane and in the gas bottles (tests/line-floor1.test.js found it); moved to (0.1, -1.2).
+2. WORDS. Respirator, safety glasses, ear defenders, didymium glasses are off the cards (nothing real is worn there). "Helmet down" in the garage is true now. tests/face-gear.test.js reads every script for such words; on the old code it names 14 lines and more. Not looked at by it: LA files, js/welding.js and js/farmweld.js (his hood really goes on there).
+3. From the list: a step's words end with the step, 8 s at least (tripMood; seen live: the card is empty after it); "Going to the spool" until he is there (NOT seen live); driving practice goes 30 to 90 units to a pad or road the planner says it can reach. Played: pickup 153 u driven, dump truck 233, bulldozer 96, grader 252, all home within 3.3 u (before 5 to 20 u). Farm lane: the roads' gravel (farm-lane-after.jpg); a darker strip with a straight edge is still there where it climbs from Farm Road.
+
+## Whole frames against c6b98d4 (scripts/perf-same.cjs, play_cell is new, AT=<second> holds both to one moment)
+| | High | Low |
+|---|---|---|
+| robot cell | -1.9 % (0.9) | -0.8 (1.9) |
+| lathe | +1.9 (0.7), before the visor's cure | **+3.4 (2.1), +4.4 (0.8), +6.1 (0.6), +4.9 (1.5), +7.3 (1.2); the builds swapped round: 6.0 (1.7)** |
+THE LATHE ON LOW IS OVER 2 %, CAUSE NOT FOUND. Known: old -> main's merge -0.6 (1.7); merge -> this build with faceGearOn switched off -0.1 (1.2): it is the wearing. Put on and settled off again before measuring: still +2.2 (0.7). In one page, hiding the worn shield 0.4 (0.6), the post 0.2 (0.7), weldHoodFrame off 0.7 (0.8): nothing. Not it: the lens (4 cm apart in both), the time of day, the visor drawn twice (true, cured with forceSinglePass, no gain in the number). Not tried: whether hot functions get slower for good after faceGearCarry (new shapes on Object3D / userData, cloned meshes), leaving out gloveAt, or weldHoodMove without a clone.
+
+## Tests
+Affected against c6b98d4: 255 files, only line-floor1 failed, cured. After the last change to the code 150 files reached by weldhood, facegear, farmland, skills, basements: all passed; line-floor1, garage-hall, north-rows, face-gear 37 of 37. Smoke 168 models, 0 page errors, build:site: before the visor's cure. NOT run: build:web, the full npm test, an old save.
+
+## NOT done, in this order
+1. The lathe on Low (above).
+2. Farm vehicles' practice (grain truck, tractor, combine): the field road is in practicePlace, never played.
+3. Portal's stone and the dust at 0.42: not looked at, frame time not measured. The two lens jumps in the mixer drive (`play-check --part farmday1 --from 441 --to 497 --game 720 --sight`). The camera at the surf in the water (setup: scripts/la-surf-ride.cjs).
+4. The spool's card live; taking the helmet off in the garage live; the strip on the farm lane.
+
+New finds, no number: after "Rolling column lift 2 of 4" the card is empty for a while (the words are over after 8 s, the step goes on under a new title).
+
+---
 # Camera and cards #2 (2026-12-28), on fix/fresh-eyes. READ FIRST
 
 FIRST PART, code at ac71153575: item 1 done, with one number over the limit (lathe on Low, below).

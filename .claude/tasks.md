@@ -672,6 +672,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 ## Menu merge (2026-12-18)
 
 ### UPDATE 4, wished by Jeremiah on 2026-12-24 (after update 3; going live is his own yes)
+- [ ] Camera and cards #3 (fix/fresh-eyes, 2026-12-28): worn safety gear, true cards, driving practice, farm lane READY but for one number: the lathe on Low 3 to 7 % over c6b98d4 (`.claude/handoffs/fresh-eyes.md`). Left: farm practice, portal and dust, mixer's lens jumps, surf camera.
 - [ ] BUG-572 (Driving #64, 2026-12-28, fix/whole-roads): his own roads now get by themselves to the first load of asphalt at home (seeds 7 and 11), no whole road seen finished yet; causes and what is open: `.claude/handoffs/fix-whole-roads.md`.
 - [ ] BUG-584 (fix/whole-roads) the low-loader turned round in the sea past the planner's grid: cured, tests/road-machines.test.js.
 - [ ] BUG-585 (fix/whole-roads) from the west he never reached the asphalt plant's control panel, 1.4 u off: cured, played from two places.

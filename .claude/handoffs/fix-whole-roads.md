@@ -23,3 +23,13 @@ Vehicles: 'windrow', 'survey stake', 'survey flag' are no touch, by those exact 
 ## Tools (fix-whole-roads/)
 Run fix-solid-vehicles30/setup.sh <scratchpad>, copy fix-solid-vehicles32/* and fix-driving-end/* and then these into <scratchpad>/t, put your scratchpad path into them (sed). bld.sh <new name>; node mkroad.js; node mkstep.js; fr.sh tag "home:7 home:11 farm:8 la:9" <name> (four side by side, about 45 min); wx.sh <s> <files> waits for news. The runs print PROG lines and o/snap-*.json after each step. Never rebuild into a folder a run reads from.
 Check settings: as fix-driving-end.md, and oil and wear reset at each step.
+## WHOLE ROADS, plan to paint: NONE FINISHED YET. All four get through order, survey, clear, grade, drain, subgrade, base, compact and prime by themselves
+- home 7 (build 1a901c83, w16): first load laid and rolled (at 6025 game s); second load: the dump truck held at (90.1,-57.6) by the SPRAYER CART he had left at the road's end (seen by name). Cured after it (js/pushtools.js pushAside with `off`, js/roadworks.js rwWalkWith). 0 vehicle touches in 6866 game s.
+- home 11 (same build): first load laid, second: the truck held at (-68.9,-47.6), 3 u past the end. Most likely the same cart, NOT looked at by name.
+- farm 8 (build 5dd3599f, w17): heating the bitumen when I stopped it, nothing had held it.
+- LA 9 (w17): first load failed once: the dump truck 'stuck-at-edge' at (81.9,-24.2), then not got home from (94,-9) ('taking the dump truck back', 153 u off). NOT looked into; build before the cart's cure. On w14 its first load was laid (6514 game s).
+- Runs on the last code (build be36769b, w18): only begun, no result.
+FIRST for the next one: build the tip, all four again (fr.sh, CAP is 14500 game s; two paving loads need about 8000 to 9000), then stripe and the pictures. LA's truck is the next thing to look at.
+Paving alone (S10, home 7, build 03656ebb): true, 1644 game s, 0 vehicle touches. Roll alone (S11): true.
+## Tests on the last code
+road-*, job-recovery and push tests: 145 pass. lowloader* 37 pass and review2 15 pass, both before the last commits (paver at the joint and the cart came around then). test:affected as a whole, npm test, smoke, build:web: NOT run.

@@ -540,13 +540,33 @@ async function farmGateThrough(v, far) {
         }
       } finally { if (manState.traj === traj) manState.traj = null; }
     }
-// An ordinary drive (js/vehicles.js driveVehicle) of a farm tractor, alone or with its tool on: as far as it goes inside the farm by the farm's own way
-// through the yard (js/farmshunt.js). The valley's driver took the small tractor through the gap between the two that are parked by the machine shed, and it
-// never got out from between them, BUG-611. Where that finds none, the valley's driver goes on from where it is
+// An ordinary drive (js/vehicles.js driveVehicle) of a farm tractor, alone or with its tool on: what of it lies inside the farm goes as on the farm's own jobs
+// (js/farm.js farmDrive): by the yard's road and lanes, out to before the gate, and home from where he has shut it behind him. The valley's driver took the
+// small tractor through the gap between the two that are parked by the machine shed, and it never got out from between them, BUG-611. Where the farm's own
+// finds no way, the valley's goes on from where it is
 async function farmYardLeg(v, target) {
-      if (typeof farmToolDrive !== 'function' || !state.farm || !farmSite() || state.riding !== v.id || !farmInSite(state.botPos.x, state.botPos.z)) return;
-      const inside = farmInSite(target.x, target.z);
-      await farmToolDrive(v, inside ? target : farmGateStop('in', true, false), inside ? 1 : 3);
+      if (typeof farmDrive !== 'function' || typeof FARM_BARE === 'undefined' || !(FARM_BARE.test(v.kind) || farmToolOn(v.id)) || !state.farm || !farmSite() || state.riding !== v.id) return;
+      const here = () => farmInSite(state.botPos.x, state.botPos.z), inside = farmInSite(target.x, target.z), began = Date.now();
+      if (!here() && !inside) return;
+      if (!here()) {
+        // (to the farm, and through its gate: farmGateTick sees to that on the way)
+        const G = farmGatePoint();
+        state.targetPos = { x: target.x, z: target.z };
+        for (let last = { ...state.botPos }, still = Date.now(); !here() || driveAtGate() || Math.hypot(state.botPos.x - G.x, state.botPos.z - G.z) < FARM_GATE_CLEAR - 1;) {
+          if (driveAtGate() || Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z) > 0.5) { last = { ...state.botPos }; still = Date.now(); }
+          if (Date.now() - still > 40000 || !driveAtGate() && (state.riding !== v.id || state.walkBlocked && state.walkBlocked.at >= began)) return;
+          await new Promise(r => setTimeout(r, 100));
+        }
+      }
+      if (state.riding !== v.id) return;
+      const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
+      if (inside) await farmDrive(v, to);
+      else {
+        for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;
+        if (state.riding === v.id) await farmDrive(v, to, 1, 300000, 3);
+      }
+      v.fuel = fuel;   // (the drive counts what the whole of it takes, js/vehicles.js burnFuel)
+      if (state.riding === v.id) [state.moodEmoji, state.moodTitle, state.speechBubble] = card;
     }
 async function farmGateCross(dir) {
       const R = farmGateRt;
@@ -580,7 +600,6 @@ async function farmGateCross(dir) {
           if (v) await farmGateBoard(v, speed);
           back();   // (on his way again: the card says what it said before)
         }
-        if (ok && v && dir === 'in' && typeof vehDriveRunning !== 'undefined' && vehDriveRunning === v.id) await farmYardLeg(v, goal);
       } finally {
         R.holders.delete('kelo'); R.busy = false;
         state.targetPos = goal;

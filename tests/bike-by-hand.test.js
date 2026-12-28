@@ -25,4 +25,7 @@ describe('the bike turned round by hand', () => {
     assert.ok(other && other.near > 0.12 && other.off <= 0.61, JSON.stringify(other));
     assert.equal(run(`const H = 3; ${WAYS('return true;')} return { none: !W };`).none, true);
   });
+  it('he does not rock it to and fro three times and more: such a plan counts as none', () => {
+    assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js', 'manoeuvre.js'), 'utf8'), /me\.kind === 'bike' && legs >= MAN_BIKE_LEGS\) \{ drvNote\('manoeuvre-failed'/);
+  });
 });

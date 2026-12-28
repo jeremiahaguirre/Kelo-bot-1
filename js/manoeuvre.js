@@ -235,6 +235,7 @@ function manDistCells(S, n) {
 // that took 10-12k expansions is still found (a 250 ms abort cut those and broke the haul).
 // What it needs first (the ground widened, the distances to the goal) is made inside the slices too: it was 30 to 60 ms
 // on top of the route search in the frame that asked. `share` is what manLoop has just worked out for the same turn.
+const MAN_BIKE_LEGS = 3;
 function manPlanJob(s, goal, me, opts = {}, share = null) {
       const t0 = performance.now();
       let spent = 0;
@@ -292,6 +293,8 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
         out.reverse();
         if (out.length > 1) out[0].rev = out[1].rev;
         const legs = out.reduce((a, p, i) => a + (i && p.rev !== out[i - 1].rev ? 1 : 0), 0);
+        // (a bike is not rocked to and fro to turn it: from three times on he gets off and lifts it round, js/bikehand.js. Eleven times, 35 s, between two houses)
+        if (me.kind === 'bike' && legs >= MAN_BIKE_LEGS) { drvNote('manoeuvre-failed', { legs, exp }); return null; }
         drvNote('manoeuvre', { poses: out.length, legs, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
         return out;
       };

@@ -545,6 +545,16 @@ function farm2AnimalsSolid(x, z, reach, put) {
       });
     }
 if (typeof solid !== 'undefined') solid.living.push(farm2AnimalsSolid);
+// The cows within reach of a spot as rounds in his way (js/motion.js), or null: he ran into one standing in the pen, 16 cm deep, as nothing told him of her till he touched her
+function farm2CowsAt(x, z, reach) {
+      if (typeof farm2V === 'undefined' || !farm2V.sprites || !farm2V.sprites.size || !farmGroup || farmGroup.userData.near === false) return null;
+      const U = FARM_U; let out = null;
+      for (const s of farm2V.sprites.values()) {
+        if (s.kind === 'hen' || s.boarded || Math.abs(s.x - x) > reach || Math.abs(s.z - z) > reach) continue;
+        const r = cattleHalf(s) * U, c = Math.cos(s.h) * U * s.sc, n = -Math.sin(s.h) * U * s.sc; for (const k of [-0.62, -0.2, 0.25, 0.7]) (out = out || []).push({ x: s.x + c * k, z: s.z + n * k, r });
+      }
+      return out;
+    }
 // Hens run out from under his feet
 function farm2HensAside(dt) {
       const k = state.botPos; if (!k) return;

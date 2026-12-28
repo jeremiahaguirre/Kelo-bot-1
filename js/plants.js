@@ -441,6 +441,11 @@ function plantLog(kind, text) {
     }
 
 // Rock and dirt from his own digs: screened at the plant into sand and stone (js/vehicles.js haulDirt)
+// The box up, a moment, and down again, by him in the cab
+async function tipBoxFromSeat(truck, up, ms) {
+      const box = a => { const m = vehicleMeshes[truck.id]; if (m && m.userData.bed) m.userData.bed.rotation.z = a; };
+      return workFromSeat(truck, async () => { await keloTween(900, k => box(up * k)); await keloTween(ms, () => {}); await keloTween(700, k => box(up * (1 - k))); return true; }, 'Tipping the load');
+    }
 async function tipDugAggregateAtPlant(truck, amount, site) {
       if (!truck || !(amount > 0)) return false;
       if (!jobKnown('batchPlant') && !jobKnown('asphaltPlant')) return false;
@@ -455,9 +460,8 @@ async function tipDugAggregateAtPlant(truck, amount, site) {
       if (!toBatch && !toAsphalt) return false;
       const pile = toBatch ? 'batch' : 'asphalt', spot = typeof plantPileStop === 'function' ? plantPileStop(pile) : plantSpot(pile, 'stockpile');
       // (he could not get to the truck: the load stays in it, and nothing reaches the plant)
-      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant')) === false) return false;
-      const m = vehicleMeshes[truck.id];
-      if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.7; await new Promise(r => setTimeout(r, 1800)); m.userData.bed.rotation.z = 0; }
+      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant', { stayIn: true })) === false) return false;
+      if ((await tipBoxFromSeat(truck, 0.7, 1800)) === false) return false;
       truck.load = 0;
       const add = (st, key, t) => { const f = plantFeed(key); const put = Math.max(0, Math.min(f.cap - (st[key] || 0), t)); st[key] = Math.round(((st[key] || 0) + put) * 100) / 100; return put; };
       let s1 = 0, s2 = 0;
@@ -929,9 +933,8 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
         state.isPracticing = true;
         try {
           const pose = paveTruckPose(truck, road), spot = pose || plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
-          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road', pose ? { rotY: pose.h - Math.PI / 2 } : {})) === false) return false;
-          const m = vehicleMeshes[truck.id];
-          if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await plantWait(1500); m.userData.bed.rotation.z = 0; }
+          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road', pose ? { rotY: pose.h - Math.PI / 2, stayIn: true } : { stayIn: true })) === false) return false;
+          if ((await tipBoxFromSeat(truck, 0.55, 1500)) === false) return false;
         } finally { state.isPracticing = false; }
       }
       const out = await paveRoad(road.id, why || 'With asphalt from my own plant.', originLabel);

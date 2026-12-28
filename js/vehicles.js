@@ -440,7 +440,8 @@ function renderVehicles3D() {
           m.rotation.y = v.rotY || 0;
           m.rotation.x = 0;   // no lean once parked
         }
-        if (m.userData.loadMesh) m.userData.loadMesh.visible = (v.load || 0) > 0;
+        if (m.userData.loadMesh) { const rock = v.kind === 'truck' && typeof shotRockInTray === 'function' && shotRockInTray(v, m); m.userData.loadMesh.visible = (v.load || 0) > 0 && !rock; }   // (broken rock from the quarry: js/shotrock.js)
+        if (!v.load && v.rock) delete v.rock;
       });
       if (!dockGroup && state.vehicles.some(v => v.kind === 'boat')) buildDock3D();
     }
@@ -2627,6 +2628,8 @@ function digTruckSpots(ex, truck, site, pile, out) {
 // this, so the dig's lock is never cleared as stale while he loads or rides the truck and nothing free-time, such
 // as a NetNode visit, takes his target in the middle of it)
 let haulDirtRunning = false;
+// A machine works with him in its seat: in (walking to it, unless he sits there already), the work, out again (js/quarry.js quarryInSeat). false: he could not get to it
+async function workFromSeat(v, work, title) { return typeof quarryInSeat === 'function' ? quarryInSeat(v, work, title) : work(); }
 async function haulDirt(site) {
       if (haulDirtRunning) return 0;
       haulDirtRunning = true;
@@ -2647,11 +2650,12 @@ async function haulDirtRun(site) {
         // (of the spots round the pile, an open one clear of it, the hole and the Disposal Pit, the nearest to it)
         const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, DIG_REACH, DIG_REACH_MAX, null, excavator, digClearOfPile(excavator, site, pile)) : null;
         const exAt = exPose || digExcavatorSpot(excavator, site, pile);
-        if (!(await digBringExcavator(excavator, exAt, exPose ? { rotY: exPose.h - Math.PI / 2 } : {}))) return 0;
+        if (!(await digBringExcavator(excavator, exAt, exPose ? { rotY: exPose.h - Math.PI / 2, stayIn: true } : { stayIn: true }))) return 0;
       }
       // 2. Its arm round to the pile, out of the way, then the truck side on to it, its tray under the bucket's swing
       let there = false;
-      if (vehicleMeshes[excavator.id] && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+      if (vehicleMeshes[excavator.id] && typeof excavatorReady === 'function') { if ((await workFromSeat(excavator, async () => { await excavatorReady(excavator, pile); return true; }, 'Swinging the excavator round to the dirt pile')) === false) return 0; }
+      else if (state.riding === excavator.id && typeof farmUnboard === 'function') await farmUnboard(excavator);
       for (const q of digTruckSpots(excavator, truck, site, pile, (typeof dirtTipFor === 'function' && dirtTipFor(pile)) || (typeof DISPOSAL_PIT !== 'undefined' ? DISPOSAL_PIT : pile)).slice(0, 2)) if ((there = (await driveVehicle(truck, q, 'Driving the dump truck to the dirt pile', { rotY: q.rotY })) !== false)) break;
       // (no room there: where the whole truck stands clear, within reach, js/manoeuvre.js manOpenPoseNear)
       if (!there) {
@@ -2668,28 +2672,34 @@ async function haulDirtRun(site) {
       const amount = Math.min(site.dirt - 1, 4);
       if (amount <= 0) return 0;
       truck.dirtFrom = { x: site.x, z: site.z, depth: site.depth };
-      for (let i = 0; i < 4; i++) {
-        if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
-          // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
-          const tm = vehicleMeshes[truck.id];
-          await excavatorCycle(excavator, { x: pile.x, z: pile.z }, { x: tm ? tm.position.x : truck.x, z: tm ? tm.position.z : truck.z, truck }, 0.5, true);
-        } else if (exMesh && exMesh.userData.house) {
-          // Turn the house toward the pile, dip the boom, then swing over the truck bed
-          exMesh.userData.house.rotation.y = i % 2 ? 1.2 : -0.3;
-          exMesh.userData.boom.rotation.z = i % 2 ? 0.95 : 0.35;
-          await new Promise(r => setTimeout(r, 1100));
-        } else if (exMesh) { exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6); await new Promise(r => setTimeout(r, 1100)); }
-        site.dirt = Math.max(1, Math.round((site.dirt - amount / 4) * 100) / 100);
-        truck.load = (truck.load || 0) + amount / 4;
-        if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);
-        renderVehicles3D();
-      }
-      if (exMesh && exMesh.userData.house && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
-      else if (exMesh && exMesh.userData.house) {
-        exMesh.userData.house.rotation.y = 0;
-        exMesh.userData.boom.rotation.z = 0.75;
-      } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
-      return deliverDugLoad(truck, amount, site);
+      // (from its seat: it had dug and swung by itself with him beside it)
+      let loaded = 0;
+      await workFromSeat(excavator, async () => {
+        for (let i = 0; i < 4; i++) {
+          if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
+            // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
+            const tm = vehicleMeshes[truck.id];
+            if ((await excavatorCycle(excavator, { x: pile.x, z: pile.z }, { x: tm ? tm.position.x : truck.x, z: tm ? tm.position.z : truck.z, truck }, 0.5, true)) === null) return false;   // (its arm did not get there)
+          } else if (exMesh && exMesh.userData.house) {
+            // Turn the house toward the pile, dip the boom, then swing over the truck bed
+            exMesh.userData.house.rotation.y = i % 2 ? 1.2 : -0.3;
+            exMesh.userData.boom.rotation.z = i % 2 ? 0.95 : 0.35;
+            await new Promise(r => setTimeout(r, 1100));
+          } else if (exMesh) { exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6); await new Promise(r => setTimeout(r, 1100)); }
+          site.dirt = Math.max(1, Math.round((site.dirt - amount / 4) * 100) / 100);
+          truck.load = (truck.load || 0) + amount / 4; loaded += amount / 4;
+          if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);
+          renderVehicles3D();
+        }
+        if (exMesh && exMesh.userData.house && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+        else if (exMesh && exMesh.userData.house) {
+          exMesh.userData.house.rotation.y = 0;
+          exMesh.userData.boom.rotation.z = 0.75;
+        } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
+        return true;
+      }, 'Loading dirt into the dump truck');
+      if (!loaded) { delete truck.dirtFrom; return 0; }
+      return deliverDugLoad(truck, loaded, site);
     }
 async function deliverDugLoad(truck, amount, site) {
       try { return await tipDugLoad(truck, amount, site); }
@@ -2717,8 +2727,8 @@ async function tipDugLoad(truck, amount, site) {
       const rimAt = rimPose || { x: pit.x - pit.r - 4.4, z: pit.z + 1.0 };
       // (the tailgate to the pit either way: tipDirtIntoPit no longer turns it there)
       const rimRotY = rimPose ? rimPose.h - Math.PI / 2 : Math.atan2(pit.z - rimAt.z, -(pit.x - rimAt.x));
-      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the ' + name, { rotY: rimRotY })) === false) return 0;
-      await tipDirtIntoPit(truck, tip);
+      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the ' + name, { rotY: rimRotY, stayIn: true })) === false) return 0;
+      if ((await workFromSeat(truck, () => tipDirtIntoPit(truck, tip), 'Tipping the dirt')) === false) return 0;
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt ${tip ? 'onto' : 'into'} the ${name}.`;
       renderAllUI();

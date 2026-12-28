@@ -657,10 +657,10 @@ async function quarryBringExcavator(ex, spot) {
       return driveVehicle(ex, spot, say, { rotY: QUARRY_NOSE, ownPower: true, seated: state.riding === ex.id });
     }
 // Work done from a machine's seat where it stands: he walks to it, climbs in, works, and climbs out again. false when he can't get to it
-async function quarryInSeat(v, work) {
+async function quarryInSeat(v, work, title = 'Loading the dump truck with shot rock') {
       if (typeof vehClimbIn !== 'function' || typeof boardingSpot !== 'function') return work();
       if (state.riding !== v.id) {
-        state.moodTitle = 'Walking back to the excavator'; renderAllUI();
+        state.moodTitle = `Walking back to the ${typeof plainItem === 'function' ? plainItem(v.name) : 'machine'}`; renderAllUI();
         if (!(await farmGo(boardingSpot(v), 60000)) || (typeof keloAtVehicle === 'function' && !keloAtVehicle(v))) return false;
         const type = vehicleTypeFor(v.name);
         state.riding = v.id; state.ridingMode = 'land'; state.ridingSpeed = type ? type.speed : 1;
@@ -668,8 +668,9 @@ async function quarryInSeat(v, work) {
         await vehClimbIn(v);
         state.targetPos = { ...state.botPos };
       }
-      state.moodTitle = 'Loading the dump truck with shot rock'; renderAllUI();
-      try { return await work(); } finally { if (state.riding === v.id) await farmUnboard(v); }
+      state.moodTitle = title; renderAllUI();
+      // (its arm or box comes to rest before he gets out)
+      try { const r = await work(); if (typeof blastWait === 'function') await blastWait(1300); return r; } finally { if (state.riding === v.id) await farmUnboard(v); }
     }
 async function quarryShift() {
       const Q = quarryState(), S = SITE.quarry;
@@ -741,10 +742,10 @@ async function quarryShift() {
               // (from its seat: he had stood beside the truck while it dug and swung by itself)
               const dug = await quarryInSeat(ex, async () => {
                 for (let i = work.buckets || 0; i < 3; i++) {
-                  const got = await excavatorCycle(ex, muck, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+                  const got = await excavatorCycle(ex, muck, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr, rock: true } : { ...faceSpot, rock: true }, 0.5, true);
                   if (got === null) return false;   // (its arm did not get there)
                   work.buckets = i + 1;
-                  if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+                  if (tr) { tr.load = (tr.load || 0) + 1; tr.rock = true; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
                 }
                 await excavatorReady(ex, muck);   // (off the truck again, it drives out from under it)
                 return true;
@@ -752,7 +753,7 @@ async function quarryShift() {
               if (!dug) return 'machine out of reach';
             } else {
               await jobPhase(work, 'load', jobMinutesMs(3), ms => new Promise(r => setTimeout(r, ms)));
-              if (tr) { tr.load = (tr.load || 0) + 3; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
+              if (tr) { tr.load = (tr.load || 0) + 3; tr.rock = true; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
             }
             if (typeof driveVehicle !== 'function' && typeof farmUnboard === 'function') await farmUnboard(ex);
           }
@@ -766,9 +767,12 @@ async function quarryShift() {
           // (straight ahead first, out from beside the excavator: turning where it had been loaded, the truck met it and gave up)
           const say = 'Hauling the shot rock to the crusher', QUARRY_PULL_OUT = 10, a = tr.rotY || 0, m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tr.id], beside = ex && Math.hypot(ex.x - tr.x, ex.z - tr.z) < QUARRY_PULL_OUT;
           const out = beside && m ? await driveVehicle(tr, { x: tr.x + Math.cos(a) * QUARRY_PULL_OUT, z: tr.z - Math.sin(a) * QUARRY_PULL_OUT }, say, { rotY: a, stayIn: true, lineUp: QUARRY_PULL_OUT }) : false;
-          if ((await driveVehicle(tr, crushSpot, say, out === false ? {} : { seated: true })) === false) return 'machine out of reach';
-          if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
+          // (backed up to the hopper: it had come nose first and tipped its load away from it into the yard. No room to: as it can)
+          const on = out === false ? {} : { seated: true };
+          if ((await driveVehicle(tr, { x: S.crusher.x - 13.6, z: S.crusher.z }, say, { ...on, stayIn: true, rotY: Math.PI })) === false && (await driveVehicle(tr, crushSpot, say, { stayIn: true })) === false) return 'machine out of reach';
+          if (typeof truckTip === 'function') { if ((await quarryInSeat(tr, () => truckTip(tr, 2.4, { noPile: true, rock: true }), say)) === false) return 'machine out of reach'; }   // (from its seat: the box went up with him beside it)
           else await new Promise(r => setTimeout(r, 3000));
+          const gate = typeof truckGateAt === 'function' && truckGateAt(tr); if (gate) work.tippedAt = gate;
           tr.load = 0;
           if (typeof renderVehicles3D === 'function') renderVehicles3D();
         } else if (tr && typeof farmBoard === 'function') {
@@ -784,7 +788,7 @@ async function quarryShift() {
       }
       // 5. crush and screen it: the load is on the crusher's feed now (kept in the save, so a reload or a stuck
       // walk does not lose it); he starts the plant, leaves it running and comes back when it is through
-      Q.crush = { tipped: Date.now(), until: 0 };
+      Q.crush = { tipped: Date.now(), until: 0, ...(work.tippedAt ? { at: work.tippedAt } : {}) };   // (at: where the rock lies, js/shotrock.js)
       return quarryCrushStart(Q);
     }
 // The crusher and screens are a plant that runs on its own: a shift's load takes QUARRY_CRUSH_GAME_H of game

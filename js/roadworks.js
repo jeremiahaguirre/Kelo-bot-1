@@ -1016,7 +1016,7 @@ const RW_STEP_RUN = {
       const f0 = J.baseLoads / loads, f1 = (J.baseLoads + 1) / loads;
       if (!(await rwDrive(truck, rwAlong(e, f0, -RW_LANE_UNITS * 0.1), 'Hauling crushed base to the road'))) return 'unreachable';
       rwSay(t, `${t.title}: tipping the base`, 'Bed up: the gravel goes down in a windrow for the grader.');
-      await rwTipTruck(truck);
+      if ((await rwTipTruck(truck)) === false) return 'unreachable';
       if (m && m.userData.loadMesh) m.userData.loadMesh.visible = false;
       if (truck.load !== undefined) truck.load = 0;
       rwUse('base', tonnes); rwUsedFor(J, 'base', tonnes);
@@ -1065,7 +1065,7 @@ const RW_STEP_RUN = {
     const roller = rwGearOwned('tandemroller');
     const behind = roller && rwAlong(e, fill - ((long(paver) + long(roller)) / 2 + 1.5) / len);
     if (roller && !(await rwDrive(roller, behind, 'Bringing the roller up behind the paver', undefined, RW_ARRIVE * 2))) return 'unreachable';
-    await rwTipTruck(truck);
+    if ((await rwTipTruck(truck)) === false) return 'unreachable';
     rwHopperLoaded(paver, true);
     await rwClearLine(e, [paver.id, ...(roller ? [roller.id] : [])]);   // (the empty truck out of the paver's way)
     const stop = rwWatch(e, 'hot', f0, f1);
@@ -1538,7 +1538,7 @@ async function rwyBaseSection(t) {
         if (!(await rwDrive(truck, rwStockpileSpot(), 'Loading crushed base at the stockpile'))) return 'unreachable';
         await rwWorkMinutes(1 + Math.min(share, RW_BASE_LOAD_T) / 3);
         if (!(await rwDrive(truck, rwAlong(e, f0, -J.width * 0.3), 'Hauling crushed base to the runway'))) return 'unreachable';
-        await rwTipTruck(truck);
+        if ((await rwTipTruck(truck)) === false) return 'unreachable';
         rwUse('base', share); rwUsedFor(J, 'base', share);
         rwSetStage(e, 'loose', f1);
         J.baseTipped[sec] = true;
@@ -1563,7 +1563,7 @@ async function rwyPaveSection(t) {
       if (!(await rwDrive(truck, rwAlong(e, Math.max(0, f0 - 0.01), -0.3), 'Hauling hot mix from my plant to the paver'))) return 'unreachable';
       // (the roller up behind the paver first: nothing laid that it can't get to)
       if (roller && !(await rwDrive(roller, rwAlong(e, f0), 'Bringing the roller up behind the paver'))) return 'unreachable';
-      await rwTipTruck(truck);
+      if ((await rwTipTruck(truck)) === false) return 'unreachable';
       rwHopperLoaded(paver, true);
       const stop = rwWatch(e, 'hot', f0, f1);
       let laid;

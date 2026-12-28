@@ -278,11 +278,7 @@ async function quarryCharge(charge) {
       // (beside a place on the side of it away from the edge, a step off, turned to it)
       const beside = p => { const n = inward(p); return { x: p.x - n.x * BLAST_SET_AHEAD, z: p.z - n.z * BLAST_SET_AHEAD }; };
       const go = async p => {
-        const s = beside(p); state.targetPos = s; await waitForDriveArrival(300000, 30000);
-        if (Math.hypot(state.botPos.x - s.x, state.botPos.z - s.z) > 1.5) return false;
-        state.targetPos = { ...state.botPos }; const b = { ...state.botPos }, a = Math.atan2(p.x - s.x, p.z - s.z);
-        await keloTween(350, k => { state.botPos.x = b.x + (s.x - b.x) * k; state.botPos.z = b.z + (s.z - b.z) * k; state.targetPos = { x: state.botPos.x, z: state.botPos.z }; });
-        state.botRotY = a; await blastWait(350); return true;
+        const s = beside(p); return choreStand(s.x, s.z, Math.atan2(p.x - s.x, p.z - s.z), 0.15);
       };
       const fail = () => { scene.remove(out); clearKeloReach(); keloDoing(null); if (!charge.parent) give(blastChargeModel()); return null; };
       // out of his hands and down where it belongs, the way he puts anything down (js/kelo-handoff.js)

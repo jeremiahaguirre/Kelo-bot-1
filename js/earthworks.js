@@ -311,14 +311,16 @@ async function excavatorCycle(v, dig, dump, depth = 0.7, noCut = false) {
       if (!noCut) earthFlush(true);
       if (typeof _vehEmitPuff === 'function') {
         const dy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(dig.x, dig.z) + 0.2 : 0.2;
-        _vehEmitPuff(dig.x, dy, dig.z, 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
+        _vehEmitPuff(dig.x, dy, dig.z, dump.rock ? 0xa9a7a2 : 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
       }
       if (!(await excavatorArm(v, pose(dig, 0.3, -2.1, 0.9), 1100, dig))) return null;         // crowd the stick in, curl the bucket
-      if (!(await excavatorArm(v, up ? pose(dig, over.boom, over.stick, 1.0) : pose(dig, 0.85, -1.9, 1.0), 1100, dig))) return null;        // lift
-      if (!(await excavatorArm(v, pose(to, over.boom, over.stick, 1.0), 1500, dig))) return null;       // swing to the dump
-      if (!(await excavatorArm(v, up ? pose(to, over.boom, over.stick, -0.5) : pose(to, 0.75, -1.3, -0.5), 900, dig))) return null;       // open the bucket
+      if (dump.rock && typeof shotRockBucket === 'function') shotRockBucket(u, true);   // (js/shotrock.js: it is seen in the bucket)
+      if (!(await excavatorArm(v, up ? pose(dig, over.boom, over.stick, 1.0) : pose(dig, 0.85, -1.9, 1.0), 1100, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }        // lift
+      if (!(await excavatorArm(v, pose(to, over.boom, over.stick, 1.0), 1500, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }       // swing to the dump
+      if (!(await excavatorArm(v, up ? pose(to, over.boom, over.stick, -0.5) : pose(to, 0.75, -1.3, -0.5), 900, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }       // open the bucket
+      if (dump.rock) shotRockBucket(u, false, { x: to.x, y: tray ? tray.top - 1.2 : 0, z: to.z });
       if (dump.truck) {
-        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(to.x, 1.6, to.z, 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
+        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(to.x, tray ? tray.top : 1.6, to.z, dump.rock ? 0xa9a7a2 : 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
       } else {
         earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
         earthFlush(true);
@@ -392,7 +394,7 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
 async function truckTip(v, vol = 2.2, opts = {}) {
       const m = vehicleMeshes[v && v.id], u = m && m.userData;
       if (!u || !u.bed) return false;
-      const load = u.loadMesh, start = load ? load.position.clone() : null;
+      const load = (opts.rock && u.rockLoad) || u.loadMesh, start = load ? load.position.clone() : null, size = load ? load.scale.clone() : null;
       if (load) load.visible = true;
       u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
       await earthWait(1800);
@@ -404,7 +406,7 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         load.scale.multiplyScalar(0.93);
         if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
           const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
-          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.rock ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
         }
         await earthWait(120);
       }
@@ -413,7 +415,7 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         earthPile(back.x, back.z, vol, 2.2);
         earthFlush(true);
       }
-      if (load) { load.visible = false; load.position.copy(start); load.scale.set(1.85 * HV_U, 0.62 * HV_U, 1.12 * HV_U); }
+      if (load) { load.visible = false; load.position.copy(start); load.scale.copy(size); }
       await earthWait(700);
       u.bed.rotation.z = 0;
       return back;
@@ -421,6 +423,7 @@ async function truckTip(v, vol = 2.2, opts = {}) {
 if (typeof rwTipTruck === 'function') {
   rwTipTruck = async function (v) {
     const paving = /pave|hot mix|asphalt/i.test(state.moodTitle || '');
-    return truckTip(v, 1.6, { noPile: paving });
+    // (he climbs in to tip it: the box went up with him beside the truck, or at the roller. false: he could not get to it)
+    return workFromSeat(v, async () => { await truckTip(v, 1.6, { noPile: paving }); return true; }, paving ? 'Tipping the hot mix into the paver' : 'Tipping the base');
   };
 }

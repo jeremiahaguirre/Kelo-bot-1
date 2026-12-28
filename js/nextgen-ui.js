@@ -676,23 +676,34 @@
   // A gamepad's left stick moves the view exactly like the on-screen joystick (js/explore.js
   // exploreCam.stick): same speed, same limits, and in Follow it takes over the same way. A finger on
   // the joystick wins, and nothing moves behind an open menu or while typing.
-  let padMoving = false;
+  // Windows also reports wheels, pedals, virtual and worn-out sticks as gamepads, and those rest anywhere: such a one
+  // pushed the view to the edge of the map and threw it out of Follow all the time. So only a pad the browser knows
+  // the layout of counts, only after its stick was seen at rest in the middle, and only from a real push on.
+  let padMoving = false, padLetGo = 0;
+  const padRested = new Set();   // pads (by index) whose stick was at rest since the view was last asked for
+  const PAD_REST = 0.2, PAD_PUSH = 0.5;
   function pollGamepad() {
     if (typeof exploreCam === 'undefined' || !exploreCam.stick || !navigator.getGamepads) return;
+    if (padLetGo !== exploreCam.letGo) { padLetGo = exploreCam.letGo; padRested.clear(); padMoving = false; }
     const pads = navigator.getGamepads();
-    let gp = null;
-    for (let i = 0; pads && i < pads.length && !gp; i++) if (pads[i] && pads[i].connected !== false) gp = pads[i];
+    let gp = null, most = 0;
+    for (let i = 0; pads && i < pads.length; i++) {
+      const p = pads[i];
+      if (!p || p.connected === false || p.mapping !== 'standard') { padRested.delete(i); continue; }
+      const push = Math.hypot(p.axes[0] || 0, p.axes[1] || 0);
+      if (push <= PAD_REST) padRested.add(i);
+      if (padRested.has(i) && push > most) { gp = p; most = push; }
+    }
     if (!gp && !padMoving) return;
     const stick = exploreCam.stick;
     if (stick.id != null) { padMoving = false; return; }
     const blocked = document.body.classList.contains('menu-open') || (typeof exploreTyping === 'function' && exploreTyping({ target: document.activeElement }));
-    let x = gp && !blocked ? gp.axes[0] || 0 : 0, y = gp && !blocked ? gp.axes[1] || 0 : 0;
-    const push = Math.hypot(x, y);
     // (past the stick's slack, from standing still up to full speed)
-    const share = push > 0.2 ? Math.min(1, (push - 0.2) / 0.75) / push : 0;
-    x *= share; y *= share;
-    if (x || y) { stick.x = x; stick.y = y; padMoving = true; }
-    else if (padMoving) { stick.x = stick.y = 0; padMoving = false; }
+    const share = gp && !blocked && most > (padMoving ? PAD_REST : PAD_PUSH) ? Math.min(1, (most - PAD_REST) / 0.75) / most : 0;
+    if (share) {
+      if (!padMoving && state.cameraMode === 'follow' && typeof showToast === 'function') showToast('Your controller moves the view now. Follow brings you back to Kelo-1.');
+      stick.x = (gp.axes[0] || 0) * share; stick.y = (gp.axes[1] || 0) * share; padMoving = true;
+    } else if (padMoving) { stick.x = stick.y = 0; padMoving = false; }
   }
 
   if (typeof keloEveryFrame === 'function') {

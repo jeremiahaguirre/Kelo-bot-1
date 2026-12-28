@@ -29,6 +29,7 @@ const exploreCam = {
   keys: {},                       // keyboard keys held down
   held: {},                       // on-screen buttons held down
   stick: { x: 0, y: 0 },          // the touch joystick, -1..1 each way
+  letGo: 0,                       // counts up when held input is let go: a gamepad stick has to come to rest first (js/nextgen-ui.js)
   lastMs: 0,
   lastInput: Date.now(),
   pointers: new Map(),            // fingers or mouse buttons down on the 3D view
@@ -202,6 +203,7 @@ function exploreSetMode(mode) {
 // dest: { x, z, dist, pitch, yaw, follow }. Follow flights end following Kelo-1.
 function exploreFlyTo(dest) {
       if (!exploreCam.ready) return;
+      exploreLetGo();
       if (!exploreCam.driving || !exploreCam.cur) exploreSyncFromCamera();
       exploreCam.lastInput = Date.now();
       // Flying to a place the viewer picked (a Place, Bird's-eye, the map) is the viewer taking the
@@ -1351,13 +1353,21 @@ function exploreTyping(e) {
 
 // The menu, arcade and camera share arrows and WASD. A held key must
 // be released when control moves to a different surface.
-function exploreReleaseInput() {
+// A view that was asked for (Follow, Eyes, a Place) wins over whatever still pushes the camera: a key whose release was
+// never heard or a stick that does not rest in the middle threw Follow out again in the next frame, and the free view
+// slid to the edge of the map. What is really held has to be pressed afresh.
+function exploreLetGo() {
       exploreCam.keys = {};
       exploreCam.held = {};
-      exploreCam.pointers.clear();
-      exploreCam.drag = null;
       exploreCam.stick.id = null;
       exploreCam.stick.x = exploreCam.stick.y = 0;
+      exploreCam.letGo++;
+    }
+
+function exploreReleaseInput() {
+      exploreLetGo();
+      exploreCam.pointers.clear();
+      exploreCam.drag = null;
       const knob = document.getElementById('exploreJoystickKnob');
       if (knob) knob.style.transform = '';
     }
@@ -1392,8 +1402,9 @@ function exploreBindKeys() {
         if (e.code === 'KeyV' && typeof eyeCamToggle === 'function') { eyeCamToggle(); e.stopPropagation(); return; }
         if (!EXPLORE_KEYS.has(e.code)) return;
         e.stopPropagation();
-        exploreCam.keys[e.code] = true;
         if (e.code.startsWith('Arrow')) e.preventDefault();
+        if (e.repeat && !exploreCam.keys[e.code]) return;   // (let go of by exploreLetGo while it was down)
+        exploreCam.keys[e.code] = true;
       }, true);
       window.addEventListener('keyup', (e) => {
         if (!exploreCam.keys[e.code]) return;
@@ -1743,7 +1754,7 @@ function exploreBindButtons() {
         const m = b.getAttribute('data-explore-mode');
         if (m === 'follow') exploreFlyToKelo();
         else if (m === 'eyes') eyeCamStart();
-        else { exploreTakeOver('pan'); exploreSetMode('explore'); }
+        else { exploreLetGo(); exploreTakeOver('pan'); exploreSetMode('explore'); }
       }));
       document.getElementById('btnPlaces')?.addEventListener('click', () => exploreTogglePlaces());
       document.getElementById('btnClosePlaces')?.addEventListener('click', () => exploreTogglePlaces(false));

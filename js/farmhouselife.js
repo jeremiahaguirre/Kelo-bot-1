@@ -5,7 +5,7 @@
 const FARM_LIFE = {
   tray: { x: 1.3, z: 2.75, by: [0.72, 2.98, 1, -0.3] },                    // the boots' tray, and where he kneels to them: x, z, facing
   basin: { by: [0.75, 3.8, 1, 0], at: [1.36, 0.86, 3.8], tap: [1.42, 0.92, 3.8] }, towel: { by: [0.95, 3.08, 1, 0.35], at: [1.53, 1.12, 3.3] },
-  counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.05, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.76, 0.905, 0.32] },
+  counter: { by: [-5.22, 3.3, -1, 0], at: [-5.98, 0.9, 3.3] }, range: { by: [-5.12, 0.02, -1, 0], pan: [-5.78, 0.905, -0.1], set: [-5.76, 0.905, 0.32] },
   table: { by: [-2.92, 3.68, -1, -0.3], seat: [-3.19, 0.458, 2.87], plate: [-3.48, 0.748, 2.87], lay: [-2.92, 3.68, -1, -0.95], put: [-3.46, 0.748, 3.2] },
   logs: { by: [5.45, 0.5, 0, -1], at: [5.5, 0.3, -0.1] }, stove: { by: [4.25, 1.0, 0, -1], at: [4.25, 0.45, 0.5] },
   bed: { by: [4.88, -3.68, -1, 0], at: [4.06, 0.72, -3.38] },
@@ -209,6 +209,9 @@ function farmHouseMenu() {
         use: () => { farm2StoreTake('eggs', 0.25); if (veg) farm2StoreTake(veg, 0.4); if (loaf) F.flour = Math.max(0, Math.round((F.flour - 0.3) * 100) / 100); } };
     }
 function farmHouseMealHere() { return farmLifeHere() && !state.riding && !farmBusy && Math.floor(farmDayNow()) !== farmHouseLog().mealDay && Boolean(farmHouseLog().table || farmHouseMenu()); }
+// (bare steel: black iron on the black hob was not to be seen, his hand held nothing)
+let farmLifeSteelMat = null;
+function farmLifeSteel(pan) { if (pan) pan.traverse(o => { if (o.isMesh) o.material = farmLifeSteelMat || (farmLifeSteelMat = Object.assign(o.material.clone(), { name: 'steelpan', color: new THREE.Color(0x9ba0a5), metalness: 0.55, roughness: 0.38 })); }); return pan; }
 async function farmHouseMeal() {
       const S = FARM_LIFE, T = farmHouseLog(), ready = T.table, menu = ready || farmHouseMenu(), L = farmLife; if (!menu || !farmHouseOpen()) return false;   // (ready: cooked already, the page was loaded again as he ate)
       const hour = worldNow().hour, name = hour < 10 ? 'breakfast' : hour < 16 ? 'the midday meal' : 'supper';
@@ -218,11 +221,13 @@ async function farmHouseMeal() {
         if (!(await farmHouseWash()) || !(await farmLifeStand(S.counter.by))) return false;
         farmSay(`Fetching the eggs for ${name}`, '🥚', 'Laid this week, a hundred steps from this bowl.');
         await farmLifeTake('bowl', S.counter.at); if (!(await farmLifeStand(S.range.by))) return false;
-        await farmLifeDown(S.range.set, () => farmLifePut('bowl', S.range.set)); farmLifePut('pan', S.range.pan, -0.9); L.cooking = true;
+        // (one hand on the pan's handle all the while, the other stirs. Held: a waiting clip took his arms down after a few seconds, and the spatula stood in the eggs by itself)
+        const grip = new THREE.Vector3(), hold = () => ({ l: farmLifeV([S.range.pan[0] + 0.16, S.range.pan[1] + 0.055, S.range.pan[2] + 0.2], grip) });
+        await farmLifeDown(S.range.set, () => farmLifePut('bowl', S.range.set)); farmLifeSteel(farmLifePut('pan', S.range.pan, -0.9)); L.cooking = true; setKeloReach(hold, 10 * 60000, { held: true });
         farmSay(`Cooking ${menu.meal}`, '🍳', 'Butter in, wait for it to stop foaming, then the eggs.'); if (!(await keloStay(2500))) return false;
         farmLifePut('eggs', S.range.pan); const spat = farmLifePut('spatula', S.range.pan), c = keloClock(), hand = new THREE.Vector3(), tip = new THREE.Vector3();
-        const stir = () => { const t = c() / 1000, a = t * 1.7, x = S.range.pan[0] + Math.cos(a) * 0.05, z = S.range.pan[2] + Math.sin(a) * 0.06; farmLifeV([x, S.range.pan[1] + 0.012, z], tip); farmLifeV([x + 0.09, S.range.pan[1] + 0.22, z - 0.02], hand); if (spat) { spat.position.copy(tip); spat.quaternion.setFromUnitVectors(farmLifeUpY, hand.clone().sub(tip).normalize()); } return { r: hand }; };
-        setKeloReach(stir, 10 * 60000); try { if (!(await keloStay(Math.max(9000, jobMs('home.cook.meal'))))) return false; } finally { clearKeloReach(stir); farmLifeGone('spatula'); }
+        const stir = () => { const t = c() / 1000, a = t * 1.7, x = S.range.pan[0] + Math.cos(a) * 0.05, z = S.range.pan[2] + Math.sin(a) * 0.06; farmLifeV([x, S.range.pan[1] + 0.012, z], tip); farmLifeV([x + 0.13, S.range.pan[1] + 0.22, z - 0.02], hand); if (spat) { spat.position.copy(tip); spat.quaternion.setFromUnitVectors(farmLifeUpY, hand.clone().sub(tip).normalize()); } return { l: hold().l, r: hand }; };
+        setKeloReach(stir, 10 * 60000, { held: true }); try { if (!(await keloStay(Math.max(9000, jobMs('home.cook.meal'))))) return false; } finally { clearKeloReach(stir); farmLifeGone('spatula'); }
         L.cooking = false; farmLifeGone('eggs'); farmLifeGone('pan'); farmLifeGone('bowl'); menu.use(); T.table = { meal: menu.meal, from: menu.from };
         const plate = farmLifePiece('plate'); for (const k of ['eggs', 'slice']) { const q = farmLifePiece(k); if (q) { q.scale.setScalar(k === 'eggs' ? 0.75 : 1); q.position.set(k === 'eggs' ? -0.02 : 0.055, 0.004, k === 'eggs' ? 0 : 0.04); plate.add(q); } }
         await farmLifeTake('plate', S.range.set, plate); if (!(await farmLifeStand(S.table.lay))) return false;
@@ -243,7 +248,7 @@ async function farmHouseMeal() {
         await farmLifeUp(); farmLifeGone('plate');
         farmDiary(`Cooked ${menu.meal} at the farm`, '🍳', `I took my boots off, washed my hands and cooked ${menu.meal} on the range in the farmhouse: ${menu.from}. I ate at the table by the window and went back out.`);
         await farmHouseOut(); return true;
-      } finally { L.cooking = false; if (L.pose) await farmLifeUp(); for (const k of [...L.props.keys()]) farmLifeGone(k); if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true }); }
+      } finally { if (L.cooking) clearKeloReach(); L.cooking = false; if (L.pose) await farmLifeUp(); for (const k of [...L.props.keys()]) farmLifeGone(k); if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true }); }
     }
 const farmLifeUpY = new THREE.Vector3(0, 1, 0);
 

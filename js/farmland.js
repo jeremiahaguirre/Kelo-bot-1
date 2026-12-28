@@ -362,6 +362,7 @@ function farmNearGate(x, z) { const g = farmGatePoint(); return Math.hypot(x - g
 // the last one through shuts it. Not saved: it is shut when the game loads.
 // (past square, clear of the opening: 9 degrees short of it the leaf left 4.1 m, off the middle, and the 4.05 m combine could not get in)
 const FARM_GATE_SWING = Math.PI / 2 + 0.1;
+const FARM_GATE_CLEAR = 13 * FARM_U;   // (so far from it a machine is through, farmGateCross)
 // The fence and gate sizes (units, FARM_U to the metre); the fence, the gate and the gate's hinge and latch
 // spots are all built from these. A real field fence: woven wire to 1.2 m on posts standing 1.31 m; a 1.2 m
 // tube gate on two big posts 5 m apart, its top bar level with the top wire
@@ -486,16 +487,20 @@ function farmGateWay(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
       if (!me || !me.v || me.artic || me.kind === 'boat' || typeof drvLineUpPath !== 'function' || typeof vsPoseHits !== 'function') return null;
       const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1);
-      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = me.len / 2 + Math.abs(me.cx || 0) + 3;
+      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = me.len / 2 + Math.abs(me.cx || 0) + 3, far1 = Math.max(end, FARM_GATE_CLEAR + 0.6);
       if (s0 > 0) return null;
-      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * end, z: G.z + uz * end }], me.len);
+      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * far1, z: G.z + uz * far1 }], me.len);
       const known = typeof vsKnown === 'function' ? vsKnown(v) : null, now = vsPoseHits(v, p.x, p.z, h0, me, 0, known), clear = path => path.every((q, i) => i % 2 || vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now);
-      const on = from => { const L = end - from.s, n = Math.ceil(L / 0.35); return Array.from({ length: n }, (_, i) => ({ x: G.x + ux * (from.s + L * (i + 1) / n), z: G.z + uz * (from.s + L * (i + 1) / n), h: h1, rev: false })); };
-      // (on the line as far before the gate as it gets)
-      for (let s = s0 + 3; s <= 0; s += 1) {
-        const path = drvLineUpPath(p, h0, { x: G.x + ux * s, z: G.z + uz * s }, h1, me.turnR, q => !q[0].rev && q.length * 0.35 < 60 && clear(q));
-        if (!path) continue;
-        const rest = on({ s }); if (!clear(rest)) return null;
+      const on = (from, to = end) => { const L = to - from.s, n = Math.ceil(L / 0.35); return Array.from({ length: n }, (_, i) => ({ x: G.x + ux * (from.s + L * (i + 1) / n), z: G.z + uz * (from.s + L * (i + 1) / n), h: h1, rev: false })); };
+      // (on the line before the gate by the shortest curve there is: the first that fitted was a whole circle before it for the tractor, come in at a slant, 18 s, BUG-604)
+      const ways = [];
+      for (let s = s0 + 3; s <= 0; s += 1) drvLineUpPath(p, h0, { x: G.x + ux * s, z: G.z + uz * s }, h1, me.turnR, q => { if (!q[0].rev && q.length * 0.35 < 60) ways.push({ s, path: q, L: q.length * 0.35 - s }); return false; });
+      ways.sort((a, b) => a.L - b.L);
+      // (on as far as he is clear of it, farmGateCross, where that is open: it ended a little short, and he turned to and fro to get to the spot, and round again to
+      // go on from there, 25 s of the pickup's way home, BUG-604)
+      for (const { s, path } of ways) {
+        if (!clear(path)) continue;
+        let rest = on({ s }, far1); if (far1 > end && !clear(rest)) rest = on({ s }); if (!clear(rest)) return null;
         return Object.assign(path.concat(rest), { loop: true });
       }
       return null;
@@ -512,6 +517,8 @@ async function farmGateShunt(v, far) {
       return clear(me, rest) ? Object.assign(path.concat(rest), { loop: true }) : null;
     }
 async function farmGateThrough(v, far) {
+      // (the leaf hung shut on the map of what is drawn while it stood open: no way through was found, and the planner's own took the grain truck into the stand's roof, BUG-602)
+      const G = farmGatePoint(), r = 2 * FARM_GATE_HALF_W + 1; if (typeof vsLandAgain === 'function') await vsLandAgain(G.x - r, G.z - r, G.x + r, G.z + r);
       const traj = farmGateWay(v, far) || (await farmGateShunt(v, far)); if (!traj || state.riding !== v.id) return;
       const end = traj[traj.length - 1]; state.targetPos = { x: end.x, z: end.z };
       Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: v.id });
@@ -543,7 +550,7 @@ async function farmGateCross(dir) {
         }
         // through, and on until it is clear of the gate
         // (clear of it by 13 m on the far side is enough: a pickup drove rounds for three minutes to stand on the very spot)
-        const G = farmGatePoint(), clear = v && (() => { const q = state.botPos; return farmInSite(q.x, q.z, 0) === (far === 'in') && Math.hypot(q.x - G.x, q.z - G.z) > 13 * FARM_U; });
+        const G = farmGatePoint(), clear = v && (() => { const q = state.botPos; return farmInSite(q.x, q.z, 0) === (far === 'in') && Math.hypot(q.x - G.x, q.z - G.z) > FARM_GATE_CLEAR; });
         if (ok && v) await farmGateThrough(v, far);
         if (ok) ok = await farmGateWalk(farmGateStop(far, Boolean(v), true), 180000, clear);
         R.holders.delete('kelo');

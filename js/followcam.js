@@ -162,7 +162,7 @@ const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right 
 const FCAM_FOV_IN = 56, FCAM_UP_IN = 0.02, FCAM_NEED = 2.8;
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
-const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4;
+const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
@@ -627,7 +627,10 @@ function fcamFrame(dt) {
   // right inside, and it was left standing there, close behind him)
   V.box = V.inside && !riding ? fcamRoomAt(fcamPivot) : null;
   if (V.box && !fcamInBox(V.box, V.p, V.boxed === V.box ? 0.5 : 0.3)) V.boxed = null; else V.boxed = V.box;
-  if (V.boxed) {
+  // (it slid past the door and along the outside of the wall: its place out there was free, and it stood in the yard for the whole job. With his room's
+  // wall between them for a while its place is in there again, by his steps or the cut in fcamLensStep)
+  V.lostT = V.box && !V.boxed && !fcamClear(cast, V.p, fcamPivot) ? (V.lostT || 0) + dt : 0;
+  if (V.boxed || V.lostT > FCAM_LOST_S) {
     const cp = Math.cos(cur.pitch), room = fcamBoxRoom(V.box, fcamPivot, Math.sin(cur.yaw) * cp, Math.sin(cur.pitch), Math.cos(cur.yaw) * cp, FCAM_BOX_KEEP), to = Math.min(cur.dist, Math.max(FCAM_MIN, room));
     V.wall = Number.isFinite(V.wall) ? Math.min(cur.dist, V.wall) : cur.dist;
     V.wall = to < V.wall ? Math.max(to, V.wall - FCAM_IN_SPEED * dt) : Math.min(to, V.wall + Math.max(FCAM_OUT_SPEED, (to - V.wall) * 4) * dt);
@@ -900,6 +903,7 @@ function fcamFadeThing(o) {
   if (typeof vehicleMeshes !== 'undefined') for (let p = o; p; p = p.parent) if (p.userData && Object.values(vehicleMeshes).includes(p)) top = p;
   if (top) return fcamFadeAll([top]);
   if (o.parent && o.parent.userData.fadeWhole) return fcamFadeAll([o.parent]);   // (a door with its knobs: the farmhouse's leaf faded and they hung in the air)
+  if (typeof farmWeldOwns === 'function' && farmWeldOwns(o)) return [];   // (the farm's welding table never fades: what lies on it or hangs by it stays too, js/farmweld.js)
   const bay = typeof weldFadeThing === 'function' ? weldFadeThing(o) : null;
   return bay || fcamFadeMachine(o);
 }

@@ -335,10 +335,11 @@ async function pushWalk(x, z, ms = 240000) {
       return walkToJobSpot({ x, z }, 30000);
     }
 // The barrow emptied at the end of a road: left standing 2.6 units beside it, out of the way of the raking and packing
-async function pushAside(e) {
+// (off: how far from its middle. The sprayer left where the priming ended held the dump truck with the hot mix, BUG-572)
+async function pushAside(e, off = 2.6) {
       if (!pushHeld) return;
-      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, at = side => [e.toX - dz / len * 2.6 * side, e.toZ + dx / len * 2.6 * side];
-      const [x, z] = [at(1), at(-1)].find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || at(1);
+      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, at = (side, k = 1) => [e.toX - dz / len * off * k * side, e.toZ + dx / len * off * k * side];
+      const [x, z] = [at(1), at(-1), ...(off > 5 ? [at(1, 1.5), at(-1, 1.5), at(1, 0.7), at(-1, 0.7)] : [])].find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || at(1);
       await pushWalk(x, z);
       pushToolLetGo();
     }

@@ -24,7 +24,8 @@ describe('the spoil of a hole beside his road', () => {
       assert.ok(s, `a side at ${z}`);
       assert.ok(Math.abs(z + s.dz + 60) >= 2.8 + 2.6, `hole at ${z}: the pile's foot is off the road`);
     }
-    assert.equal(clear(ctx, -25, -60), null, 'in the middle of the road there is none');
+    assert.deepEqual([runInCtx(ctx, 'pileOffRoad(-25, -60)'), runInCtx(ctx, 'pileOffRoad(-25, -54)')], [false, true], 'he picks no place in the middle of the road himself');
+    assert.ok(clear(ctx, -25, -60), 'but what is buried there can be dug up');
   });
   it('far from any road the first side is taken, as before', () => assert.deepEqual(clear(game(), -25, -20), { dx: 4.2, dz: 0.8 }));
   it('an old pile that lies on the road is moved off it', () => {

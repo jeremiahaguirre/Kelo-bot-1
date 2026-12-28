@@ -1,4 +1,26 @@
-# Update 4 join #5 (2026-12-28), branch trial/update4c. No PR, no AI lines
+# Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.
+## Done
+1. TESTED SHA f4d56e94e (game code of 08d560154): affected tests 245 files (2286 of 2287, the one was an edit of the job list, replaced by the checker's), smoke 0, both builds. The checker's list cac12e5f7 is in it.
+2. The checker's suspects, ours / live seconds. What was wrong and the cure: .claude/tasks.md BUG-609 to 612, 616, 617.
+   Garage, mixer and wrecker: battery 689 / 685 and 586 / 590, oil 958 / 935 and 930 / 1040, mixer's brakes 1316, he touches less than live, trucks nothing. Body, engine, hydraulics were good with the excavator at z -161; at its last place (80.65,-164) see b below.
+   Mixer at the pump 278 / 218. Big tractor's trip 479 / 1686. Round bales 819 / 891. Compact's trip 439 (live 221 to another, nearer place). Cafe 20.6.
+   Out AND home true: compact (alone, tiller, planter), big tractor, tractor with plough, square baler, round baler, cart. Mower: home true, stops 11 u short on the way out. Tedder, disc, drill, rake, sprayer stay on the farm, he says why; the disc and the rake are then not driven home from the field by returnVehicleHome (64 and 52 u off), live not played.
+   Field and hay jobs (sow, spray, bale, plough, mow, ted, rake, both balings, both hauls): true, nothing touched.
+3. farmland:grade / drain: the check's fault (trees of uncleared land). Clearing the last quarter, then grading, for real: true, 3917 s.
+4. fix/quarry-shift2 7e0f4274e merged, no conflict. TESTED on the join: affected tests against f4d56e94e 4021 of 4021, then for BUG-619 18 files 173 of 173, smoke 0, both builds. quarry:shift with LA true 2042 s, vehicles 0, he 1.29 s. quarry:from the start goes to step 6 and waits for explosives (before, both builds: step 3), so the crusher's haul past the Machine Park goes with the excavator moved.
+   Live's saves on the join: heavy machines at home, excavator at its old place (live-old-save-park.cjs): all 11 stand clear, none moves after the first picture; whole farm: 14 buildings, nothing differs; new game; 0 page errors each (BUG-619 was found by this).
+A trap: a vehicle that stops a hand's breadth beside its spot; wnDriveAlong turned it on its place to get there.
+A trap: excavator in the Machine Park: x between 80.62 (2.3 u from the truck) and about 81; z -164 keeps its boom off the door of the truck that backs in. Sweep: probe2.js (XJ=).
+## Next, in this order
+a. On the joined quarry build, NOT done: the paver's haul on the low-loader to (72,-140) and home (tab.txt v7; no entry of the job list does it), live's save with an opened quarry, one look at the quarry in snow.
+b. NOT done: heavy wrecker's body and engine on the excavator's last place (hydraulics 972 s and brakes 1213 s true there; the mixer's body, brakes, engine too). farmland fence and lane: the checker's plays, no loss. The checker's two finds without a number (.claude/tasks.md).
+c. Merge when the coordinator names them: fix/whole-roads (Driving #69; it has the mountain bike home and trips over 30 % longer), fix/cab-skins, fix/farm-year. After each: affected tests, smoke, both builds, a short replay.
+d. FINAL CHECK (step 3 of the job): halves agreed with the checker (session_014qc4kJ72ppY73M47kFBQvX); every failure alone; 80 trips' touches; old saves; frame times. NOT begun.
+## Tools added (trial-update4c/)
+setup.sh and copies as before, builds to b/<name>. SITE=<build> ga.sh <out> <pages> '<regex>' [--cap2 s]: plays alone with a trace; show.py <out>: results; lg.py <out> [from to width]: the trace (gate, driver's notes, farm planner, what the planner was asked). XJ=<file.js>: own plays beside the list (probe8.js: tractors home through the gate, 2 min). At most four pages in all.
+
+# Before: Update 4 join #5 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = main js of 07e3465c. LA on, seed 7, each job alone, one play each, unless said.
 ## Done
 1. fix/whole-roads 8d6dcf7f and fix/quarry-shift 997fd72a merged (0be02718a). Affected tests 452 of 626 files pass (--base fdc2c922), smoke 0 page errors, both builds.

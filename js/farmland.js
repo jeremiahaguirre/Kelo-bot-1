@@ -554,13 +554,15 @@ async function farmGateThrough(v, far) {
     }
 // Out of the farm with a tool on that is wider than its gate (the tedder: 8.3 u, the opening 8): it cannot be done. He stuck it between the posts and tried
 // for 23 minutes, BUG-612
+// (the sprayer with its tractor, 33 u, follows on a drawbar and is planned as one stiff piece: it scraped along the gate for 5 s)
+const FARM_GATE_LONG = 30;   // units
 function farmTooWide(v, target) {
       if (!v || !state.farm || !farmSite() || !(state.farm.land.fenced >= 1) || typeof farmToolOn !== 'function' || !farmToolOn(v.id) || !farmInSite(v.x, v.z) || farmInSite(target.x, target.z) || typeof vsPlanBoxes !== 'function') return false;
       const B = vsPlanBoxes(v); if (!B || !B.size) return false;
       const D = farmGateBody(v, { len: 0 });
-      if (D.wide <= 2 * FARM_GATE_HALF_W - 0.1) return false;
+      const long = B.size.len > FARM_GATE_LONG; if (!long && D.wide <= 2 * FARM_GATE_HALF_W - 0.1) return false;
       const F = state.farm, tool = FARM_IMPLEMENTS[F.hitch && F.hitch.vid === v.id ? F.hitch.impl : 'header'];   // (or the combine's header)
-      state.speechBubble = `The ${tool ? tool.label.toLowerCase() : 'tool'} is wider than the farm's gate. It stays on the farm.`;
+      state.speechBubble = `The ${tool ? tool.label.toLowerCase() : 'tool'} is ${long ? 'too long to turn out of' : 'wider than'} the farm's gate. It stays on the farm.`;
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }
@@ -568,10 +570,10 @@ function farmTooWide(v, target) {
 // (js/farm.js farmDrive): by the yard's road and lanes, out to before the gate, and home from where he has shut it behind him. The valley's driver took the
 // small tractor through the gap between the two that are parked by the machine shed, and it never got out from between them, BUG-611. Where the farm's own
 // finds no way, the valley's goes on from where it is
-async function farmYardLeg(v, target) {
+async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to stand there, into its bay as after the farm's jobs)
       if (typeof farmDrive !== 'function' || typeof FARM_BARE === 'undefined' || !(FARM_BARE.test(v.kind) || farmToolOn(v.id)) || !state.farm || !farmSite() || state.riding !== v.id) return;
       const here = () => farmInSite(state.botPos.x, state.botPos.z), inside = farmInSite(target.x, target.z), began = Date.now();
-      if (!here() && !inside) return;
+      if (!here() && !inside || rotY !== null && !inside) return;
       if (!here()) {
         // (to the farm, and through its gate: farmGateTick sees to that on the way)
         const G = farmGatePoint();
@@ -587,7 +589,7 @@ async function farmYardLeg(v, target) {
       if (manState.traj && manState.rider === v.id) manState.traj = null;
       state.targetPos = { ...state.botPos }; currentPathKey = '';
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
-      if (inside) await farmDrive(v, to);
+      if (inside) { if (rotY === null || farmToolOn(v.id) || !(await farmBayIn(v, [to.x, to.z, rotY])) && state.riding === v.id) await farmDrive(v, to); }
       else {
         for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;
         if (state.riding === v.id) await farmDrive(v, to, 1, 300000, 3);

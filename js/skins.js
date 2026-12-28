@@ -416,7 +416,7 @@ function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? k
 const skinBowed = { ahead: 0, aside: 0, nod: 0, to: [0, 0, 0, 0] };
 function skinBow(C, off, dt) {
       const B = skinBowed, T = B.to; T[0] = T[1] = T[2] = 0; if (typeof keloCabBowAt === 'function') { if (C) keloCabBowAt(C, 'in', C.climbU === undefined ? 1 : C.climbU, T); else if (off) keloCabBowAt(keloCabOf(off), 'out', keloCab.out.u, T); }
-      const k = 1 - Math.exp(-(C || off ? 18 : 6) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) < 1e-4) { B.ahead = B.aside = B.nod = 0; return; }
+      const u = C ? C.climbU : off ? keloCab.out.u : 0, k = 1 - Math.exp(-(u > 0.005 && u < 0.97 ? 18 : 5) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) < 1e-4) { B.ahead = B.aside = B.nod = 0; return; }
       keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.z += B.aside;
     }
 // (a big head on its way through a door, u 0 on the ground to 1 on the seat: as big as it is in that seat, the three biggest a little less till he sits)
@@ -460,12 +460,12 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
       if (low && !R.roofed && R.hat > 0.95) {
         R.roofed = []; const inv = R.head.updateWorldMatrix(true, true) || new THREE.Matrix4().copy(R.head.matrixWorld).invert(), M = new THREE.Matrix4(), b = new THREE.Box3(); if (R.antenna && R.S.antenna !== false) R.roofed.push(R.antenna);
         for (const n of L) { const P = R.parts && R.parts[n]; if (!P || !P.visible || skin.closes && skin.closes.includes(n)) continue; let top = 0; P.traverse(o => { if (!o.isMesh) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); }); if (top * tall > h - 0.09) R.roofed.push(P); }   // (not at the very edge: the Dragon's horns in the helicopter, 0.98 under 1.01, were in one time and out the next)
-        R.roofed.forEach(o => { o.visible = false; });
+        const drawn = R.roofed.filter(o => o.visible); R.roofed.forEach(o => { o.visible = false; });   // (measured without them; they go in half a second, skinRoofGo)
         // what is left of a tall head: how far it is still too high (effects and what he put on left out)
         let top = 0; const fx = new Set((skin.effects || []).concat(skin.closes || []).map(n => R.parts && R.parts[n])), own = o => { for (let p = o; p && p !== R.head; p = p.parent) if (!p.visible || fx.has(p) || p.name === 'weldHood' || typeof laDressed !== 'undefined' && p === laDressed.group) return false; return true; };
         R.head.traverse(o => { if (!o.isMesh || !own(o)) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); top = Math.max(top, b.copy(o.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, o.matrixWorld)).max.y); });
-        R.over = Math.max(0, top * tall - (h - 0.03)); R.topY = top || 1;
-      } else if (!low && R.roofed) { if (!R.hooded) R.roofed.forEach(o => { o.visible = true; }); R.roofed = null; }
+        R.over = Math.max(0, top * tall - (h - 0.03)); R.topY = top || 1; drawn.forEach(o => { o.visible = true; });
+      } else if (!low && R.roofed) R.roofed = null;
       const to = R.roofed ? R.over : R.low > 0.4 ? skin.tall || 0 : 0;   // (on foot under a low beam: only a head that is itself higher than Classic's)
       const H = R.head, U = H.userData; if (to || U.duck) { // his neck sinks into his collar, at most 6 cm, and the rest is off the height of his head, 15 % at most (only the Lightning Bot, in the lowest cab) (kept with his head, which stays as he changes his skin)
         if (U.neckY === undefined) { U.neckY = H.position.y; U.tall = H.scale.y; U.duck = 0; }
@@ -473,6 +473,15 @@ function skinUnderRoof(skin, R, dt = 1 / 60) {
         const sink = Math.min(0.1, U.duck); H.position.y = U.neckY - sink; H.scale.y = U.tall * (1 - Math.min(0.15, (U.duck - sink) / (R.topY || 1)));
       }
       return low;
+    }
+// What is too high for the cab grows small where it sits before he is through the door, and grows again once he is down beside it: half a second each way, never gone from one picture
+// to the next. (after the skin's own moves; a size nobody else has set since is put back first)
+function skinRoofBack(R) { if (R.small) for (const q of R.small) if (q.set && q.o.scale.distanceToSquared(q.set) < 1e-12) q.o.scale.copy(q.was); }
+function skinRoofGo(R, dt) {
+      if (R.roofed) for (const o of R.roofed) if (!(R.small || (R.small = [])).some(q => q.o === o)) R.small.push({ o, k: 1, was: o.scale.clone(), set: null });
+      if (!R.small) return; for (const q of R.small) { const down = Boolean(R.roofed && R.roofed.includes(q.o)); q.k = Math.max(0, Math.min(1, q.k + (down ? -dt : dt) / 0.5)); const k = smoothstep(q.k);
+        if (!R.hooded) q.o.visible = k > 0.004; q.was.copy(q.o.scale); q.o.scale.multiplyScalar(Math.max(0.004, k)); (q.set || (q.set = new THREE.Vector3())).copy(q.o.scale); }
+      if (R.small.every(q => q.k >= 1)) { R.small.forEach(q => q.o.scale.copy(q.was)); R.small = null; }
     }
 // On his back in a bed: what stands up from his head lies down as in a low cab, and he lies as far down the bed as the rest of his head needs to the headboard (js/kelo-clips.js keloBedPose)
 function skinLies(R) { return R.group === keloGroup && !state.riding && Math.abs(keloGroup.rotation.x) > 0.5; }
@@ -531,8 +540,9 @@ function skinFrame(skin, R, dt = 1 / 60) {
         near('cab', Math.max(cab, lies, live && skinSeatLA() ? 1 : 0)); near('hat', live ? Math.max(skinHeadwear(skin, R), cab, low, lies) : 0); near('low', Math.max(low, lies)); near('lies', lies); if (live) skinGloves(R);
       if (R.leans) for (const [g, arm, k] of R.leans) { g.quaternion.copy(R[arm].quaternion).invert(); if (k < 1) { const q = g.quaternion; q.set(q.x * k, q.y * k, q.z * k, q.w * k + (1 - k) * (q.w < 0 ? -1 : 1)).normalize(); } }
       if (R.cloths) for (const m of R.cloths) skinClothFrame(R, m, dt);
+      if (live) skinRoofBack(R);
       if (skin.update) skin.update(R, dt);
-      if (live) { skinBackFit(skin, R, dt); skinSharpness(); if (typeof keloSkinFar === 'function') keloSkinFar(R); }
+      if (live) { skinRoofGo(R, dt); skinBackFit(skin, R, dt); skinSharpness(); if (typeof keloSkinFar === 'function') keloSkinFar(R); }
     }
 
 // --- Cloth that hangs on him --------------------------------------------------------------------------

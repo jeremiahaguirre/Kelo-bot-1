@@ -493,14 +493,26 @@ function farmGateBody(v, me) {
       for (const b of B) { const w = Math.abs(b.ux) * b.hw + Math.abs(b.uz) * b.hl; l = Math.min(l, b.z - w); r = Math.max(r, b.z + w); }
       return { nose: S.len / 2 + S.cx, tail: S.len / 2 - S.cx, side: (l + r) / 2, len: S.len, wide: r - l };
     }
+// Where across the gate it goes: with its middle in the gate's middle, or as little beside it as leaves it clear all the way through (the big tractor, 7 u wide
+// in the 8 of the gate, brushed the open leaf from the middle, and stood there to and fro for eight minutes, BUG-616)
+const FARM_GATE_BESIDE = [0, 0.2, -0.2, 0.4, -0.4, 0.6, -0.6];
+function farmGateLine(v, me, D, G0, ux, uz, known) {
+      const at = off => ({ x: G0.x + uz * (D.side + off), z: G0.z - ux * (D.side + off) });
+      for (const off of FARM_GATE_BESIDE) {
+        const G = at(off); let hit = false;
+        for (let s = -D.nose - 1; s <= D.tail + 3 && !hit; s += 0.7) hit = vsPoseHits(v, G.x + ux * s, G.z + uz * s, Math.atan2(ux, uz), me, 0, known) > 0;
+        if (!hit) return G;
+      }
+      return at(0);
+    }
 function farmGateWay(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
       if (!me || !me.v || me.artic || me.kind === 'boat' || typeof drvLineUpPath !== 'function' || typeof vsPoseHits !== 'function') return null;
-      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1), D = farmGateBody(v, me), G = { x: G0.x + uz * D.side, z: G0.z - ux * D.side };
-      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = D.tail + 3, far1 = Math.max(end, FARM_GATE_CLEAR + 0.6);
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1), D = farmGateBody(v, me);
+      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G0.x) * ux + (p.z - G0.z) * uz, end = D.tail + 3, far1 = Math.max(end, FARM_GATE_CLEAR + 0.6);
       if (s0 > 0) return null;
-      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * far1, z: G.z + uz * far1 }], D.len);
-      const known = typeof vsKnown === 'function' ? vsKnown(v) : null, now = vsPoseHits(v, p.x, p.z, h0, me, 0, known), clear = path => path.every((q, i) => i % 2 || vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now);
+      if (typeof vsLookAt === 'function') vsLookAt([p, G0, { x: G0.x + ux * far1, z: G0.z + uz * far1 }], D.len);
+      const known = typeof vsKnown === 'function' ? vsKnown(v) : null, G = farmGateLine(v, me, D, G0, ux, uz, known), now = vsPoseHits(v, p.x, p.z, h0, me, 0, known), clear = path => path.every((q, i) => i % 2 || vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now);
       const on = (from, to = end) => { const L = to - from.s, n = Math.ceil(L / 0.35); return Array.from({ length: n }, (_, i) => ({ x: G.x + ux * (from.s + L * (i + 1) / n), z: G.z + uz * (from.s + L * (i + 1) / n), h: h1, rev: false })); };
       // (on the line before the gate by the shortest curve there is: the first that fitted was a whole circle before it for the tractor, come in at a slant, 18 s, BUG-604)
       const ways = [];
@@ -519,7 +531,7 @@ function farmGateWay(v, far) {
 async function farmGateShunt(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
       if (!me || !me.v || me.artic || me.kind === 'boat' || typeof farmShuntPath !== 'function' || typeof vsPoseHits !== 'function') return null;
-      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), D = farmGateBody(v, me), G = { x: G0.x + Math.cos(h1) * D.side, z: G0.z - Math.sin(h1) * D.side }, before = Math.max(me.len / 2, D.nose) + 2.5, end = D.tail + 2;
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), D = farmGateBody(v, me), G = farmGateLine(v, me, D, G0, Math.sin(h1), Math.cos(h1), vsKnown(v)), before = Math.max(me.len / 2, D.nose) + 2.5, end = D.tail + 2;
       const known = vsKnown(v), now = vsPoseHits(v, state.botPos.x, state.botPos.z, state.botRotY, me, 0, known);
       const clear = (m, path) => path.every(q => vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now && !(typeof drvOffGridGrade === 'function' && drvOffGridGrade(q.x, q.z)));
       const path = await farmShuntPath(me, { x: G.x - Math.sin(h1) * before, z: G.z - Math.cos(h1) * before }, h1, 'nose', clear); if (!path) return null;
@@ -571,6 +583,9 @@ async function farmYardLeg(v, target) {
         }
       }
       if (state.riding !== v.id) return;
+      // (what the valley's driver has begun since the gate is let go: with that the farm's own does not begin)
+      if (manState.traj && manState.rider === v.id) manState.traj = null;
+      state.targetPos = { ...state.botPos }; currentPathKey = '';
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
       if (inside) await farmDrive(v, to);
       else {

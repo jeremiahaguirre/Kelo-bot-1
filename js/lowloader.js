@@ -1585,7 +1585,7 @@ async function lowloaderTransport(v, to, job) {
 // The land round the place it goes to, looked over before the way there is planned: what was built there since is on the map then
 const LL_LAND = 90;
 async function llLookOver(p) { if (typeof vsLandAgain === 'function') await vsLandAgain(p.x - LL_LAND, p.z - LL_LAND, p.x + LL_LAND, p.z + LL_LAND); }
-const LL_TRACKS_SHARE = 0.6;   // of the way to the site
+const LL_TRACKS_SHARE = 2 / 3;   // of the way to the site (that haul: 0.73 at the least; the excavator with LA: 0.61)
 async function llTransportRun(v, to, job) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
       const ll = lowloaderFor(v);
@@ -1617,7 +1617,7 @@ async function llTransportRun(v, to, job) {
         const place = await llLoadPlace(v, ll, to);
         // (none, or only so far off that it is most of the way to the site on its tracks already: all the way on its tracks then, as the
         // excavator to the dig. It stayed where it was and the road was never built, or went 160 u to be hauled 60, BUG-572. At half the way
-        // the excavator with LA, 144 of 255 u from its loading place, crawled all of it: the rig hauls it the rest)
+        // the excavator with LA, 156 of 255 u from its loading place, crawled all of it: the rig hauls it the rest)
         if (!place || Math.hypot(place.x - v.x, place.z - v.z) > Math.hypot(to.x - v.x, to.z - v.z) * LL_TRACKS_SHARE) {
           state.speechBubble = `There's no open ground near the ${plain(v)} for the low-loader to load it, so it goes there on its own tracks. Slowly.`;
           maintNote('lowloader-no-load-place', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });

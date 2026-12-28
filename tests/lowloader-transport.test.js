@@ -103,11 +103,11 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok(Math.hypot(out.x - 50, out.z + 160) >= 30 && Math.hypot(out.x - 50, out.z + 160) <= 72, JSON.stringify(out));
     assert.ok([...r.notes].includes('lowloader-load-place'));
   });
-  // (the excavator with LA: its loading place was 144 of 255 u away, it crawled the whole way instead of being hauled the rest)
+  // (the excavator with LA: its loading place was 156 of 255 u away, it crawled the whole way instead of being hauled the rest)
   it('a loading place a little past half the way is still used; most of the way there on its tracks, it goes on by itself', async () => {
     const go = async f => { const ctx = setup(); return [...await runInCtx(ctx, `(() => { const v = state.vehicles[1], D = 250 - v.x; llLoadPlace = async () => ({ x: v.x + D * ${f}, z: v.z, rotY: 0, move: true });
       return driveVehicle(v, { x: 250, z: v.z }, 'x').then(() => order.slice()); })()`)]; };
-    assert.ok((await go(0.565)).includes('rig to machine')); assert.deepEqual(await go(0.75), ['own tracks']);
+    assert.ok((await go(0.612)).includes('rig to machine')); assert.deepEqual(await go(0.75), ['own tracks']);
   });
   // (it stayed where it was until 2026-12-25: a road of his was then staked and never built, BUG-572)
   it('no open place near it at all: not loaded, it goes on its own tracks', async () => {

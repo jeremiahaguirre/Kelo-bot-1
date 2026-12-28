@@ -38,4 +38,4 @@ for c in range(3):
 box(-B, 0, 2.4, TOP, -2.0, 2.0, 'concrete_b', .02); box(-.10, .012, TOP-.16, TOP+.012, -1.99, 1.99, 'plate', .006)
 box(-.21, -.015, TOP-.004, TOP+.20, -1.55, 1.55, 'timber', .02)
 for z in (-1.3, 0, 1.3): box(-.225, .0, TOP+.05, TOP+.13, z-.04, z+.04, 'plate', .004)
-finish('quarryramp')
+finish('quarryramp', angle=30)

@@ -807,7 +807,10 @@ function rwTurnOf(t, key) {
     }
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
 // vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
-function rwRoomFor(v, p, h) {
+// (aside: a place it is to drive away from by itself again: well inside the route planner's grid. At its west edge the farm's dump truck found no way out)
+const RW_GRID_EDGE = 6;
+function rwRoomFor(v, p, h, aside = false) {
+      if (aside && typeof pathOffGrid === 'function' && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(q => pathOffGrid({ x: p.x + q[0] * RW_GRID_EDGE, z: p.z + q[1] * RW_GRID_EDGE }))) return false;
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m && typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
       const others = typeof drvOtherVehicles === 'function' ? drvOtherVehicles({ v }) : [], G = typeof vsNearGrid === 'function' && typeof drvCell === 'function' ? vsNearGrid(vsHigh(v)) : null;
       const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
@@ -837,7 +840,7 @@ async function rwClearLine(e, keep = [], ditches = false) {
           if (done) break;
           const off = half + 11 + size.half + more;
           const p = rwAlong(e, g, s * off);
-          if (!rwRoomFor(v, p, ry)) continue;
+          if (!rwRoomFor(v, p, ry, true)) continue;
           state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
           done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > near;
         }

@@ -1,9 +1,11 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-27T22:28:22.659Z",
-  "runs": 104,
-  "curiosities": [],
+  "updatedAt": "2026-12-28T06:57:21.511Z",
+  "runs": 105,
+  "curiosities": [
+    "Aegotheliformes"
+  ],
   "entries": [
     {
       "id": "dream-1793689119348",
@@ -3645,6 +3647,43 @@
         "text": "I remember a quiet night dreaming about 240 Central Park South. 240 Central Park South is a residential building in Midtown Manhattan in New York City. That night changed how I see the island.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1798441041511",
+      "at": 1798441041511,
+      "brain": "procedural",
+      "topic": "Bird migration",
+      "title": "Dreaming of Allee effect",
+      "text": "Dear Diary, while nobody was around I looked up \"Bird migration\" and drifted from Bird migration to Animal navigation to Allee effect. The Allee effect is a phenomenon in biology characterized by a correlation between population size or density and the mean individual fitness of a population or species. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Bird migration",
+          "url": "https://en.wikipedia.org/wiki/Bird_migration",
+          "extract": "Bird migration is a seasonal movement of some birds between breeding and wintering grounds that occurs twice a year. It is typically between northern and southern regions. Migration carries inherent risks, including predation and other hazards en route."
+        },
+        {
+          "title": "Animal navigation",
+          "url": "https://en.wikipedia.org/wiki/Animal_navigation",
+          "extract": "Animal navigation is the ability of many animals to find their way accurately without maps or instruments. Birds such as the Arctic tern, insects such as the monarch butterfly and fish such as the salmon regularly migrate thousands of miles to and from their breeding grounds, and"
+        },
+        {
+          "title": "Allee effect",
+          "url": "https://en.wikipedia.org/wiki/Allee_effect",
+          "extract": "The Allee effect is a phenomenon in biology characterized by a correlation between population size or density and the mean individual fitness of a population or species."
+        }
+      ],
+      "concept": {
+        "name": "Migration Effect Loop",
+        "emoji": "🧩",
+        "definition": "The idea that bird migration and allee effect share a hidden pattern.",
+        "builtFrom": [
+          "Bird migration",
+          "Allee effect"
+        ]
+      },
+      "shapeFrom": "Allee effect",
+      "nextCuriosity": "Aegotheliformes",
+      "coreMemory": null
     }
   ]
 }

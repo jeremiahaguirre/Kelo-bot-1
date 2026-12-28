@@ -740,6 +740,8 @@ function rwStepBlocker(t, act = false) {
         if (!jobKnown('asphaltPlant')) { if (act) groundworkReady('asphaltPlant', 'Getting my asphalt plant ready for the road'); return { type: 'skill', label: 'learning to run my asphalt plant' }; }
         const short = typeof plantShortfall === 'function' ? plantShortfall('asphalt') : [];
         if (short.length && !hasItem(/hot.?mix asphalt/i)) { if (act) requestPlantMaterials('asphalt', short, t.title); return { type: 'plant', label: `materials for my asphalt plant (${short.map(m => m.label).slice(0, 3).join(', ')})` }; }
+        const heat = typeof bitumenHeatLeftMs === 'function' && !hasItem(/hot.?mix asphalt/i) ? bitumenHeatLeftMs() : 0;
+        if (heat > 0) return { type: 'time', label: 'the bitumen to heat up (it does that by itself)', until: Date.now() + heat };
         if (!J.runway && !rwGearOwned('tandemroller')) return { type: 'delivery', label: 'the tandem roller (breakdown rolling right behind the paver)', items: [RW_GEAR.tandemroller.re.source] };
       }
       if (key === 'drain' && !J.runway && !J.headwalls) {

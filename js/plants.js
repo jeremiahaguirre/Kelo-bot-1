@@ -355,18 +355,31 @@ function fmtT(t) { return `${(Math.round(t * 10) / 10).toFixed(1)} t`; }
 function fmtL(l) { return `${Math.round(l)} L`; }
 function fmtStock(key, v) { const f = plantFeed(key); return f && f.unit === 'L' ? fmtL(v) : fmtT(v); }
 
-// The bitumen in the heated tank cools slowly toward the air when nothing keeps it hot
+// The bitumen in the heated tank cools slowly toward the air when nothing keeps it hot (30 t behind insulation: in 100 h by about two thirds)
+const BITUMEN_AIR = 15, BITUMEN_HOT = 160, BITUMEN_PUMPS = 150, BITUMEN_COOL_H = 100, BITUMEN_HOLD_H = 2;
 function bitumenTankTemp() {
-      const ap = plantStateOf('asphalt');
-      const hrs = (Date.now() - ap.tankTempAt) / (WORLD_DAY_MS / 24);
-      const air = 15;
-      return Math.round(air + (ap.tankTemp - air) * Math.exp(-hrs / 10));
+      const ap = plantStateOf('asphalt'), now = Date.now(), H = ap.heating;
+      if (H && now < H.readyAt && H.readyAt > H.at) return Math.round(H.from + (BITUMEN_HOT - H.from) * Math.max(0, now - H.at) / (H.readyAt - H.at));
+      const hrs = Math.max(0, now - ap.tankTempAt) / (WORLD_DAY_MS / 24);
+      return Math.round(BITUMEN_AIR + (ap.tankTemp - BITUMEN_AIR) * Math.exp(-hrs / BITUMEN_COOL_H));
     }
+// The hot-oil heater does its work by itself (js/jobtimes.js 'asphalt.bitumen.heat'): he sets it going, does something else and comes back.
+// Hot, its thermostat holds the tank for a while (BITUMEN_HOLD_H) and shuts it off.
+function bitumenHeatLeftMs() { const H = plantStateOf('asphalt').heating; return H ? Math.max(0, H.readyAt - Date.now()) : 0; }
+function bitumenHeatStart() {
+      const ap = plantStateOf('asphalt'), from = bitumenTankTemp(), ms = jobMs('asphalt.bitumen.heat') * Math.max(0.2, (BITUMEN_HOT - from) / (BITUMEN_HOT - BITUMEN_AIR)), at = Date.now();
+      ap.heating = { at, from, readyAt: at + ms };
+      ap.tankTemp = BITUMEN_HOT;
+      ap.tankTempAt = at + ms + BITUMEN_HOLD_H * WORLD_DAY_MS / 24;
+      return ms;
+    }
+function bitumenHeaterOn() { const ap = state.asphaltPlant; return Boolean(ap && ap.heating && Date.now() < ap.tankTempAt); }
 
 function setBitumenTankTemp(t) {
       const ap = plantStateOf('asphalt');
       ap.tankTemp = t;
       ap.tankTempAt = Date.now();
+      delete ap.heating;
     }
 
 function plantHasGas() {
@@ -499,7 +512,7 @@ function plantShortfall(kind, use) {
           // Heating already done for a stalled load is billed when the truck is filled.
           const work = plantStateOf('asphalt').work;
           const owed = work && work.recipe === 'fuel' ? work.heaterFuel || 0 : 0;
-          check('fuel', n.fuelL + owed + (bitumenTankTemp() < 150 ? 15 : 0));
+          check('fuel', n.fuelL + owed + (bitumenTankTemp() < BITUMEN_PUMPS && !bitumenHeatLeftMs() ? 15 : 0));
         }
       }
       return out;
@@ -782,6 +795,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
       if (!plantFree() || plantBusy) return false;
       ensureAggregatePlantState();
       if (hasItem(/hot.?mix asphalt/i)) { state.speechBubble = 'There\'s already hot asphalt in the truck. I lay that first.'; renderAllUI(); return 'has-load'; }
+      if (bitumenHeatLeftMs() > 0) { state.speechBubble = `The bitumen is at ${bitumenTankTemp()} °C and heating by itself. I come back when it's at ${BITUMEN_HOT}.`; renderAllUI(); return 'bitumen-heating'; }
       if (!(await plantReadyForService('asphalt'))) return 'needs-service';
       const pre = plantPreflight('asphalt');
       if (pre !== true) return pre;
@@ -805,15 +819,16 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
         let fuelUsed = work.heaterFuel || 0;
         const temp0 = bitumenTankTemp();
-        if (temp0 < 150) {
-          V.heater = true;
-          plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about 160 °C to pump and spray. The hot-oil heater is on.`);
-          await jobPhase(work, 'heat', jobMinutesMs(Math.max(2, (160 - temp0) / 5)), plantWait);
+        if (temp0 < BITUMEN_PUMPS) {
+          plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about ${BITUMEN_HOT} °C to pump and spray. I set the hot-oil heater going; it does that by itself.`);
+          await jobPhase(work, 'heat', jobSetupMs('asphalt.bitumen.heat'), plantWait);
           // A later cold tank needs a new heating cycle, even on the same batch.
           delete work.heat;
-          setBitumenTankTemp(160);
-          if (!n.gas) { fuelUsed += 15; work.heaterFuel = fuelUsed; }
+          bitumenHeatStart();
+          if (!n.gas) work.heaterFuel = fuelUsed + 15;
+          plantRefresh3D();
           savePersistentBrainState();
+          return 'bitumen-heating';
         }
         V.fan = true; V.drum = true;
         plantSay('asphalt', 'Lighting the burner', `Exhaust fan on, drum turning, and the burner lights on ${n.gas ? 'natural gas' : 'diesel'}.`);

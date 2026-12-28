@@ -66,7 +66,7 @@ function maintClearStale(v) {
 
 // --- What wears -----------------------------------------------------------------------------------------
 // per world unit driven (on top of garage.js's GARAGE_PARTS); `work` multiplies for loaded or working use
-const MAINT_WEAR = { oilFilter: 0.08, airFilter: 0.05, hydraulics: 0.025, battery: 0.012, tracks: 0.03 };
+const MAINT_WEAR = { oilFilter: 0.014, airFilter: 0.009, hydraulics: 0.0045, battery: 0.0021, tracks: 0.0053 };
 const MAINT_TRACKED = new Set(['excavator', 'dozer']);
 const MAINT_HYD = new Set(['truck', 'excavator', 'dozer', 'grader', 'wrecker', 'air']);
 // Limits (worn %): lamp, limp, broken; and what the fault is called
@@ -137,7 +137,7 @@ if (typeof wearVehicle === 'function') {
       for (const [k, per] of Object.entries(MAINT_WEAR)) {
         if (k === 'tracks' && !MAINT_TRACKED.has(v.kind)) continue;
         if (k === 'hydraulics' && !MAINT_HYD.has(v.kind)) continue;
-        s[k] = Math.min(110, Math.round((s[k] + dist * per * work) * 10) / 10);
+        s[k] = Math.min(110, Math.round((s[k] + dist * per * work) * 1000) / 1000);
       }
       // engine hours: about one hour per 250 units driven (a working machine idles and works between moves)
       s.hours = Math.round((s.hours + dist / 250 * work) * 100) / 100;

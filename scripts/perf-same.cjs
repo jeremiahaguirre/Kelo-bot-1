@@ -3,7 +3,7 @@
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
 // by_<building>: he goes on a rail (his own walking step runs, then he is put where frame k has him), so frame k is the same place in both builds; NORAIL=1: he walks freely
 // REPL=<folder>: after the first area both stay open; <name>.js put there is run on each page ({A, B} of what it says in <name>.out), time.js: {"a": js, "b": js, "on": "A"|"B", "n": 60, "off": js}: the same page with a and with b in turn; end.js ends it
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,farm,quarry,house,barnyard,barnside,barnin,by_<building>,in_<building>,meadow,wild,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,farmfield,street,beach,drive,seat1..seat4] [frames=300] [copies=3]      (REST=3600: frames without a picture before he sets off, the land's map is still being made in the first 45 s; LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,farm,quarry,house,barnyard,barnside,barnin,by_<building>,in_<building>,meadow,wild,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,farmfield,street,beach,studio,backlot,drive,seat1..seat4] [frames=300] [copies=3]      (REST=3600: frames without a picture before he sets off, the land's map is still being made in the first 45 s; LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
@@ -140,6 +140,15 @@ async function begin(page, area) {
     let i = 0; for (; i < 1500 && end === null && !(farmImplState.working && farmImplState.strip); i++) await __frames(20, 1000 / 30); __pictures(true);
     return `${op}: at work after ${i} rounds, ${JSON.stringify(end)}`;
   }, process.env.OP || 'disc');
+  // (LA's studio: he rehearses his scene on Sound Stage 2, or with area backlot in the street set, the camera where the game puts it; both builds shoot the same role)
+  if (area === 'studio' || area === 'backlot') return page.evaluate(async area => {
+    let bad = null; const wait = ms => new Promise(r => setTimeout(r, ms)), out = area === 'backlot';
+    window.__hold = null; clearInterval(window.__iv); window.__hold1 = () => { if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; }; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; state.isPracticing = state.isBusy = false;
+    (async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; for (let i = 0; i < 400 && !laTripTeleport(); i++) await wait(500); for (let i = 0; i < 300 && !(laWorld && laTrip.phase === 'la'); i++) await wait(200); await wait(1500);
+      const role = JSON.parse(JSON.stringify(LA_ROLES.find(r => (r.location === 'backlot') === out))), d = laWorld.places[out ? 'backlot' : 'stage2'].door; Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, z: d.z, y: d.y ?? indoorTrip.pos.y }); await wait(500); await laShoot(laWorld, role); bad = 'the shoot was over'; })().catch(e => { bad = String(e && e.stack || e); });
+    __pictures(false); for (let i = 0; i < 3000 && state.moodTitle !== 'Rehearsing the scene'; i++) { if (bad) throw new Error(bad); await __frames(10, 1000 / 30); }
+    if (state.moodTitle !== 'Rehearsing the scene') throw new Error('no rehearsal: ' + state.moodTitle); return area + ' ' + state.moodTitle;
+  }, area);
   // (LA by its beach or its boulevard, the eyes of scripts/sky-same.cjs; he stays at home. The clock has to go on while it loads)
   if (LA_EYES[area]) return page.evaluate(async ([area, a, b]) => {
     let done = 0, bad = null; const run = (async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laSceneEnter(); laShowLayers(true); })().then(() => { done = 1; }, e => { done = 1; bad = e; });

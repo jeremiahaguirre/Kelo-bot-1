@@ -551,7 +551,7 @@ function farm2CowsAt(x, z, reach) {
       const U = FARM_U; let out = null;
       for (const s of farm2V.sprites.values()) {
         if (s.kind === 'hen' || s.boarded || Math.abs(s.x - x) > reach || Math.abs(s.z - z) > reach) continue;
-        const r = cattleHalf(s) * U, c = Math.cos(s.h) * U * s.sc, n = -Math.sin(s.h) * U * s.sc; for (const k of [-0.62, -0.2, 0.25, 0.7]) (out = out || []).push({ x: s.x + c * k, z: s.z + n * k, r });
+        const r = cattleHalf(s) * U, c = Math.cos(s.h) * U * s.sc, n = -Math.sin(s.h) * U * s.sc; for (const k of [-0.62, -0.2, 0.25, 0.7]) (out = out || []).push({ x: s.x + c * k, z: s.z + n * k, r, cow: s });
       }
       return out;
     }

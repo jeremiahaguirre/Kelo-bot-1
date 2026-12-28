@@ -47,7 +47,7 @@ describe('the drain under his road', () => {
   });
   it('he comes no further with it: the pipe waits for him, and in the end it is out of reach', async () => {
     const r = await play(`${ROAD} e.culvert = { d: 0.5, open: true, k: 1, dug: 6, pipe: 0 }; let now = 1e6; Date.now = () => now; keloNextFrame = async () => { now += 50; }; earthWait = async () => {}; rwDrains.clear();
-      const T = rwDrainAt(e); state.botPos = T.at(0, 30); const a = await rwPipePush(e, T, 1, 1000), stood = e.culvert.pipe; return [a, stood, keloReach.fn === null, keloReach.walk, keloClip.hint];`);
-    assert.deepEqual(r, ['unreachable', 0, true, false, null]);
+      const T = rwDrainAt(e); state.botPos = T.at(0, 30); const a = await rwPipePush(e, T, 1, 1000), stood = e.culvert.pipe; rwDrainLook = -1e9; rwDrainFrame(); const kept = worldObstacles.filter(o => o.roadDrain).length; let free = 0; keloNextFrame = async () => { now += 50; free = Math.max(free, worldObstacles.filter(o => o.roadDrain).length); }; await rwPipePush(e, T, 1, 1000); return [kept, free, a, stood, keloReach.fn === null, keloReach.walk, keloClip.hint];`);
+    assert.deepEqual(r, [3, 2, 'unreachable', 0, true, false, null]);
   });
 });

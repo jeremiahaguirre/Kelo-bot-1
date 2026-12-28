@@ -88,7 +88,7 @@ function rwPipePalms(T, k, p) {
 async function rwPipePush(e, T, to, ms) {
       const c = e.culvert, k = c.k, hands = () => rwPipePalms(T, k, c.pipe || 0); let last = Date.now(), held = 0;
       const turn = () => { const P = rwPipeAt(T.W, k, c.pipe || 0), q = T.at(P.to.x, P.to.z); return Math.atan2(q.x - state.botPos.x, q.z - state.botPos.z); };
-      keloDoing('rollPipe'); setKeloReach(hands, 60000); keloReach.walk = true;
+      rwPipeHeld = e.id; rwDrainLook = -1e9; rwDrainFrame(); keloDoing('rollPipe'); setKeloReach(hands, 60000); keloReach.walk = true;
       try {
         state.botRotY = turn(); await earthWait(900); last = Date.now();
         while ((c.pipe || 0) < to) {
@@ -100,7 +100,7 @@ async function rwPipePush(e, T, to, ms) {
           held = 0; c.pipe = Math.min(to, (c.pipe || 0) + dt / ms); const R = rwDrains.get(e.id); if (R) rwDrainPose(R);
         }
         return true;
-      } finally { clearKeloReach(hands); keloReach.walk = false; keloDoing(null); }
+      } finally { rwPipeHeld = null; clearKeloReach(hands); keloReach.walk = false; keloDoing(null); }
     }
 const RW_PIPE_LAG = 0.3;   // units: so far may he be behind it
 // Swung round by one end, then from its middle rolled over the edge
@@ -187,11 +187,12 @@ function rwDrainPose(R) {
 
 // --- Machines keep off while it is open, and he walks round it ----------------------------------------------
 // What lies there now: the open trench, the spoil beside it, the pipe until it is in
+let rwPipeHeld = null;   // (the road whose pipe he has his hands on: it goes where he goes, not in his way. Still in it, he could not come after it: LA 9 stood still there)
 function rwDrainBoxes(e) {
       const c = e.culvert, D = RW_DRAIN, T = rwDrainAt(e), k = c.k || 1, box = (x, hw, z0, z1) => ({ ...T.at(x, (z0 + z1) / 2), hw, hd: (z1 - z0) / 2, rot: T.rot, roadDrain: e.id }), out = [], seg = T.half * 2 / D.spots;
       const dug = Math.ceil((c.dug || 0) - 1e-6), left = 2 * Math.floor((c.fill || 0) + 1e-6);
       if (dug > left) out.push(box(0, D.wide / 2, -T.half + left * seg, -T.half + dug * seg), box(-k * D.heap, 1.45, (-T.half + (left + 0.5) * seg) * D.bank - 1.25, (-T.half + (dug - 0.5) * seg) * D.bank + 1.25));
-      if ((c.pipe || 0) < 0.02) out.push(box(rwPipeAt(T.W, k, 0).x, T.W / 2 + 0.65, -D.r, D.r));
+      if ((c.pipe || 0) < 0.02 && rwPipeHeld !== e.id) out.push(box(rwPipeAt(T.W, k, 0).x, T.W / 2 + 0.65, -D.r, D.r));
       return out;
     }
 // (put back whenever the list was made anew: a load, LA's coming or going)

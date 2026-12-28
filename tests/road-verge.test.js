@@ -49,3 +49,9 @@ it('the drawn ground stays under the bed as it is drawn, and again once the grou
     const G = getIslandGroundHeight; getIslandGroundHeight = (x, z) => G(x, z) - 0.2 * Math.max(0, Math.sin(x * 3)); try { proRoadMesh(e); out.push(n()); } finally { getIslandGroundHeight = G; } return out; })()`);
   assert.deepEqual(r, [1, 1, 2]);
 });
+
+it('a road he builds is laid anew on the ground once it was dug there and is still, one far off is not', () => {
+  const r = json(`(() => { const a = { ...${ROAD}, id: 'g1' }, b = { ...${ROAD}, id: 'g2', x: 280, toX: 290 }, drawn = [], R = rwRender, P = performance.now; let now = 5e6; state.worldEdits = [a, b]; editMeshes.g1 = editMeshes.g2 = { }; rwRender = e => drawn.push(e.id); performance.now = () => now; const out = [];
+    try { rwMovedFrame(); rwGroundMoved(88, -41, 3); now += 500; rwMovedFrame(); out.push(drawn.length); rwGroundMoved(88, -41, 3); now += 700; rwMovedFrame(); out.push(drawn.length); now += 400; rwMovedFrame(); rwMovedFrame(); out.push(drawn.join()); } finally { rwRender = R; performance.now = P; delete editMeshes.g1; delete editMeshes.g2; state.worldEdits = []; } return out; })()`);
+  assert.deepEqual(r, [0, 0, 'g1']);
+});

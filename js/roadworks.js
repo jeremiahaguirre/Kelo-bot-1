@@ -1481,6 +1481,22 @@ function rwBedKeepsGround(e, look, geo) {
       if (low !== undefined && low <= look.lift + 0.005) return;
       rwBeds.set(id, look.lift); groundStaysUnder(`${id}:${look.lift}`, geo);
     }
+// The ground was moved there (js/earthworks.js earthFlush): the roads he is building on it are laid on it as it is now, once it has been still for a
+// second. Until something else drew them anew, the grass stood through the bed along the ditches he had just dug, a minute long
+const rwMoved = { ids: new Set(), at: 0 };
+function rwGroundMoved(x, z, r) {
+      for (const e of state.worldEdits || []) {
+        if (e.type !== 'road' || !e.pro || !editMeshes[e.id]) continue;
+        const dx = e.toX - e.x, dz = e.toZ - e.z, k = Math.max(0, Math.min(1, ((x - e.x) * dx + (z - e.z) * dz) / (dx * dx + dz * dz || 1)));
+        if (Math.hypot(e.x + dx * k - x, e.z + dz * k - z) < r + (e.width || RW_LANE_UNITS) / 2 + 2) { rwMoved.ids.add(e.id); rwMoved.at = performance.now(); }
+      }
+    }
+function rwMovedFrame() {
+      if (!rwMoved.ids.size || performance.now() - rwMoved.at < 1000) return;
+      const ids = [...rwMoved.ids]; rwMoved.ids.clear();
+      for (const id of ids) { const e = (state.worldEdits || []).find(q => q.id === id); if (e && editMeshes[id]) rwRender(e); }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(rwMovedFrame);
 function proRoadMesh(e) {
       const g = new THREE.Group();
       const W = e.width || RW_LANE_UNITS, len = Math.hypot(e.toX - e.x, e.toZ - e.z);

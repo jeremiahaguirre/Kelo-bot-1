@@ -122,7 +122,7 @@ function keloCabKnees(C, way, u, dt) {
       const most = KELO_KNEE_PACE * Math.max(0, Math.min(0.05, dt)), end = way === 'in' ? u : 1 - u, to = keloCabBowAt(C, way, u, _kcbBow)[3] * smoothstep(Math.min(1, end / 0.08)); S.y += Math.max(-most, Math.min(most, to - S.y)); return S.y;
     }
 // (three heads are so much bigger than the others that they bow further, by numbers of their own, and are as much smaller on the way as they are in the tightest seats, js/skins.js SKIN_SEAT)
-const KELO_BOW_BIG = { ember: 1, spark: 1, sunset_studio: 1 }, KELO_BOW_SIZE = 0.86;
+const KELO_BOW_BIG = { aurora_borealis: 1, ember: 1, spark: 1, sunset_studio: 1 }, KELO_BOW_SIZE = 0.86;
 const keloCabBig = () => typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_BOW_BIG[keloSkinBuilt.skin] === 1;
 function keloCabBowAt(C, way, u, out) {
       const B = C && KELO_BOW[C.drawn], K = B && (keloCabBig() && B.big || B)[way]; if (!K) return out; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = smoothstep(Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); for (let j = 0; j < 4; j++) out[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * k; return out;

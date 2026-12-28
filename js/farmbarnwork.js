@@ -181,7 +181,7 @@ function farmFlyFrame() {
 // The last one of the pile, into his arms: { o }, or null. Hay goes from the count of bales to loose hay, straw out of the store: fed or strewn, nothing is lost
 async function farmBaleTake(kind) {
       const n = farmBaleStock()[kind]; if (n < 1) return null;
-      const s = farmBaleSpots(kind, n).pop(), up = s[1] > 3;   /* (more in store than there is room for: the last one there is) */ if (up !== farmLoft.on) return null;
+      const L = farmBaleSpots(kind, n), s = (kind === 'straw' && !farmLoft.on ? L.filter(q => q[1] < 3) : L).pop(), up = s[1] > 3;   /* (more in store than there is room for: the last one there is) */ if (up !== farmLoft.on) return null;
       // (the bale against the west wall, its row beside the post there: a little to the right of it. Between pile and post there was no way to stand, and no stall got its straw while that bale was next)
       const aside = !up && kind === 'straw' && s.in && s.in[1] === 0 && s.in[3] >= 3 ? 0.35 : 0;
       if (!(await farmBarnStand(s[0] + aside, s[2] + (kind === 'straw' && !up ? 0.66 : 0.54), 0, -1)) || farmBaleStock()[kind] < 1) return null;

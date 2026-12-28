@@ -44,7 +44,7 @@ if (typeof parkingSlotsFor === 'function') {
 // turn up, and no way back into the lane was found, BUG-490. It, the orchard sprayer and the round baler stood behind the barn for a day: there the hay
 // wagon had to shunt round them, 50 s each way, and the row had a gap of 20 m, 2026-12-24)
 // (the tedder and the rake, 5.2 and 6.6 m wide, in the front yard by the field road: from behind the machine shed the ways out are 4.5 m wide)
-const FARM2_IMPL_ROW = { tiller: 21, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 11, tedder: 39.2, rake: 45.3, baler: 29.8, airblast: 24.6, balewagon: 27, mixer: 37 };
+const FARM2_IMPL_ROW = { tiller: 21, planter: 10.9, cultivator: 14.2, digger: 17.4, squarebaler: 20, mower: 11, tedder: 39.2, rake: 45.9, baler: 29.8, airblast: 24.6, balewagon: 27, mixer: 37 };
 // (the compact tractor's tools and the mower nearer the machine shed: 6 m before the packing shed's wall there was no lining up square
 // to them, he set the tiller down crosswise and it jumped round 4 u (BUG-380); nearer still and the sprayer stands in the shed's wall)
 // (and the hay tools as near to it as each is deep: before the hay shed there was no way back with the tedder on, it jumped 5.8 u into its place, BUG-420)

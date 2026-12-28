@@ -1,6 +1,6 @@
 // A whole surf in LA looked at (js/lacoast.js laRentSurfboard): at each moment the player's own view and close ones from fixed sides of him, side by side, a folder a stage.
 //   npm run build:site && node scripts/la-surf-look.cjs <siteDir> <outDir>     then: ffmpeg -pattern_type glob -i '<outDir>/<stage>/*.jpg' -vf tile=2x6 sheet.jpg
-// PART=all|shop|sand|water|dry|leash  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|<words>@<from>-<to>|..' (their seconds)   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
+// PART=all|walk|shop|sand|water|dry|leash  START=lineup (with PART=water: he is out there at once)   ONLY='<words of the card>|<words>@<from>-<to>|..' (their seconds)   EVERY=<seconds>   CAMS='1.4:5:1.4,-1.4:5:1.4' (round him from the way he faces, how far, how high; rad, u)   WAVES='ride,fall:side'
 // HOME='<words of the card>': he is called home then (with PART=water: on to the board in the shallows and off again, in a minute)
 // SIZE=480x360  LEVEL=fast  HOUR=11  SKIN=<id>  SKILL=5  SEED=5  MAX=<real seconds>
 // CLIP='<words>@<from>-<to>|..' or CLIP=1: only the player's view, every frame (30 a second) of those stages between those of their seconds, numbered in <outDir>/clip, the stage and second of each in clip.json; SKIP='<words>' leaves stages out
@@ -44,6 +44,8 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
     // (the hut: from its door to the board out on the promenade, then back to the counter with it)
     if (o.part === 'shop') { const s = laWorld.shops.pacificSurf, d = laShopToLocal(s, s.door.x, s.door.z + 2.6); Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, y: LA_CURB, z: d.z + LA_ORIGIN.z }); laGoTo = async () => true; keloEveryFrame(() => { if (walletBalance() < 100 && !laLifeNow.errand) laLifeNow.errand = { id: 'station', resolve() {} }; }); return void fin(laRentSurfboard(laWorld)); }
     if (o.part === 'all') return void fin(laRentSurfboard(laWorld));
+    // walk: down the sand from 45 to 10 u from the water (with CLIP=1; FREEZE=1: the sea stands still, so that only his way changes the picture)
+    if (o.part === 'walk') { if (o.freeze) { const f = laSurfFrame; laSurfFrame = W => f(W, 1000); } put(edge + 45, laGroundLocal(edge + 45, z)); await hold(); await tuck(true); state.moodTitle = 'Standing on the sand'; await laWait(4000); state.moodTitle = 'Walking down'; return void fin(laWalkLocal([...laSandWay(edge + 45, edge + 10, z), { x: edge + 10, z, y: laGroundLocal(edge + 10, z) }])); }
     if (o.part === 'water') { if (o.lineup) { LA_SURFER.out.length = 0; EXPLORE_BOUNDS.minX -= 170; const q = laSurfXZ(LA_SURFER.sWait + 3, laSurferDOf(LA_SURFER.sWait, laSurferOutside()), {}); Object.assign(indoorTrip.pos, { x: q.x + LA_ORIGIN.x, y: LA_SEA_Y, z: q.z + LA_ORIGIN.z }); laFace(Math.PI); } else put(edge + 3, laGroundLocal(edge + 3, z)); await hold(); return void fin((async () => { if (!o.lineup) { carriedObject.userData.underArm = true; await laWait(2000); } if (!o.lineup) { state.moodTitle = 'Wading in with the board'; await laWadeOut(edge, z); } const g = o.lineup ? await laBoardOnWater(LA_SEA_Y - 0.06) : laBoardAfloat(); state.moodTitle = 'Getting on'; await laSurfSession(g, waves.length); state.moodTitle = 'Wading out with the board'; laBoardBeside(g.userData.board); await laWalkLocal([laWadeAt(edge - 3.3, z), { x: edge, z, y: LA_SEA_Y }]); carriedObject.userData.wade = null; await laWalkLocal([laWadeAt(edge + 4, z)]); })()); }
     put(edge + 24, laGroundLocal(edge + 24, z)); await hold();
     fin((async () => {
@@ -52,7 +54,7 @@ const [SITE = '_site', OUT] = process.argv.slice(2), [w, h] = (E.SIZE || '480x36
       if (o.part === 'sand') { state.moodTitle = 'Down the sand'; await tuck(true); await laWalkLocal([...laSandWay(edge + 24, edge + 12, z), { x: edge + 12, z, y: laGroundLocal(edge + 12, z) }]); await tuck(false); await laWaxBoard(); state.moodTitle = 'Into the water'; await laWalkLocal([{ x: edge, z, y: LA_SEA_Y }, { x: edge - 3.3, z, y: laGroundLocal(edge - 3.3, z) }]); }
       else await laShakeDry();
     })());
-  }, { lineup: E.START === 'lineup', part: E.PART || 'all', hour: +(E.HOUR || 11), skill: +(E.SKILL || 5), skin: await skinId(page, E.SKIN), waves: E.WAVES || 'ride,fall:side' });
+  }, { freeze: Boolean(E.FREEZE), lineup: E.START === 'lineup', part: E.PART || 'all', hour: +(E.HOUR || 11), skill: +(E.SKILL || 5), skin: await skinId(page, E.SKIN), waves: E.WAVES || 'ride,fall:side' });
   await page.evaluate(c => { window.__cams = c; }, E.CLIP ? [] : (E.CAMS || '1.4:5:1.2').split(',').map(c => c.split(':').map(Number)));
   // POSE='[{"base":"lie","y":0.1},..]': a pose of js/lasurfer.js held on the board, changed so: how far each part of him is over the deck (cm, lowest point), one close picture each
   if (E.POSE) {

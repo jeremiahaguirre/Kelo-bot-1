@@ -811,7 +811,8 @@ function rwTurnOf(t, key) {
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
 // vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
 // (aside: a place it is to drive away from by itself again: well inside the route planner's grid. At its west edge the farm's dump truck found no way out)
-const RW_GRID_EDGE = 6;
+// (and with room beside it for him to walk up to its door: the compactor stood 0.7 u from the excavator, he did not get into it again, and the road was left)
+const RW_GRID_EDGE = 6, RW_DOOR_ROOM = 2.4;
 function rwRoomFor(v, p, h, aside = false) {
       if (aside && typeof pathOffGrid === 'function' && [[1, 1], [1, -1], [-1, 1], [-1, -1]].some(q => pathOffGrid({ x: p.x + q[0] * RW_GRID_EDGE, z: p.z + q[1] * RW_GRID_EDGE }))) return false;
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m && typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
@@ -819,9 +820,9 @@ function rwRoomFor(v, p, h, aside = false) {
       const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
       for (let i = 0; i <= n; i++) {
         const t = (d.cx || 0) + d.len * (i / n - 0.5), x = p.x + hx * t, z = p.z + hz * t, c = G ? drvCell(x, z) : -1;
-        if ((typeof offLimits === 'function' && offLimits(x, z, 0.5)) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + 0.5)) || (c >= 0 && G[c] < d.half + 0.3)) return false;
+        if ((typeof offLimits === 'function' && offLimits(x, z, 0.5)) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + (aside ? RW_DOOR_ROOM : 0.5))) || (c >= 0 && G[c] < d.half + 0.3)) return false;
         if (typeof drvBadGround === 'function' && drvBadGround(x, z)) return false;
-        if (others.some(b => drvInBox(b, x, z, d.half + 0.8))) return false;
+        if (others.some(b => drvInBox(b, x, z, d.half + (aside ? RW_DOOR_ROOM : 0.8)))) return false;
       }
       return true;
     }
@@ -855,6 +856,26 @@ async function rwClearLine(e, keep = [], ditches = false) {
           await driveVehicle(v, { x: bay.x, z: bay.z }, `Taking the ${rwPlain(v.name).replace(/ with .*$/, '')} back to its place`, { rotY: bay.rotY, ownPower: true });
         }
       }
+    }
+// Shut in by a machine he has parked himself, no way on for him but with it gone: that machine. (He got out of the mixer between it and the
+// bridge's ramp and stood there for good: no hot mix was made, BUG-572)
+const RW_OUT = 14;
+function rwShutInBy() {
+      if (state.riding || typeof findPath !== 'function' || typeof worldObstacles === 'undefined') return null;
+      const p = { x: state.botPos.x, z: state.botPos.z }, keep = worldObstacles, part = currentPathPartial;
+      const near = (state.vehicles || []).filter(v => !v.broken && keep.some(o => o.parkedMachine === v.id && obstacleProbe(o, p.x, p.z).d < 3));
+      if (!near.length) return null;
+      const outs = Array.from({ length: 8 }, (_, i) => ({ x: p.x + Math.cos(i * 3 * Math.PI / 4) * RW_OUT, z: p.z + Math.sin(i * 3 * Math.PI / 4) * RW_OUT })).filter(q => !pointBlocked(q.x, q.z, { x: 999, z: 999 }));
+      const out = L => { worldObstacles = L; return outs.some(q => { findPath(p, q); return !currentPathPartial; }); };
+      try { return !outs.length || out(keep) ? null : near.find(v => out(keep.filter(o => o.parkedMachine !== v.id))) || null; }
+      finally { worldObstacles = keep; currentPathPartial = part; currentPathKey = ''; }
+    }
+async function rwLetHimOut() {
+      const v = rwShutInBy(), bay = v && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+      if (!bay) return;
+      const name = rwPlain(v.name).replace(/ with .*$/, '');
+      state.speechBubble = `The ${name} shuts me in here. Back in, and home with it.`;
+      await driveVehicle(v, { x: bay.x, z: bay.z }, `Taking the ${name} back to its place`, { rotY: bay.rotY, ownPower: true });
     }
 async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rwSecRange(t)[1], back = false } = {}) {
       const e = rwEdit(t), v = rwGearOwned(gearKey);
@@ -1165,6 +1186,7 @@ async function rwRunTask(t) {
       state.isPracticing = true;
       let r;
       try {
+        await rwLetHimOut();
         if (!J.runway) await rwClearLine(rwEdit(t), rwTurnOf(t, key).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
         r = await run(t);
       } finally {

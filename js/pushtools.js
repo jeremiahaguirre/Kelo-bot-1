@@ -341,7 +341,19 @@ async function pushAside(e, off = 2.6) {
       const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, at = (side, k = 1) => [e.toX - dz / len * off * k * side, e.toZ + dx / len * off * k * side];
       const [x, z] = [at(1), at(-1), ...(off > 5 ? [at(1, 1.5), at(-1, 1.5), at(1, 0.7), at(-1, 0.7)] : [])].find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || at(1);
       await pushWalk(x, z);
+      const M = pushHeld;
       pushToolLetGo();
+      if (M) await pushStepBack(M);
+    }
+// Out from between its handles before it counts as in the way: he stood within its own box, no way was found from there, and beside the farm's
+// road he stood for good (BUG-572)
+async function pushStepBack(M, far = 1.3) {
+      const p = { x: state.botPos.x, z: state.botPos.z }, dx = p.x - M.ax, dz = p.z - M.az, L = Math.hypot(dx, dz) || 1;
+      pushObstacle(M, false);
+      try {
+        const to = [0, 0.5, -0.5, 1, -1].map(a => ({ x: p.x + (dx * Math.cos(a) - dz * Math.sin(a)) / L * far, z: p.z + (dx * Math.sin(a) + dz * Math.cos(a)) / L * far })).find(q => !pointBlocked(q.x, q.z, { x: 999, z: 999 }));
+        if (to && (await walkToJobSpot(to, 8000)) === false) console.warn('pushtools: no step back from it');
+      } finally { if (pushHeld !== M) pushObstacle(M, true); }
     }
 // js/motion.js: how fast he turns with it (rad/s), or 0 with his hands free
 function pushTurnCap() { return pushHeld ? pushHeld.tool.turn : typeof trolleyTurnCap === 'function' ? trolleyTurnCap() : 0; }

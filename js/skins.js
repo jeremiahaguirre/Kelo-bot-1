@@ -495,7 +495,8 @@ function skinRoofGo(R, dt, id = keloSkinBuilt && keloSkinBuilt.skin) {
       if (!R.small) return; const X = _skF.x || (_skF.x = new THREE.Vector3(1, 0, 0)), T = _skF.q || (_skF.q = new THREE.Quaternion());
       for (const q of R.small) { const o = q.o, down = Boolean(R.roofed && (R.roofed.includes(o) || R.stays && R.stays.includes(o))); q.k = Math.max(0, Math.min(1, q.k + (down ? -dt : dt) / 0.5)); if (q.still) continue;   // (still: it goes with what it sits on)
         const k = smoothstep(q.k), H = q.how; q.was.s.copy(o.scale); q.was.p.copy(o.position); q.was.q.copy(o.quaternion);
-        if (H) { if (!q.ant) { const own = smoothstep((q.k - 0.8) / 0.2); skinStand(o); o.scale.lerp(q.was.s, own); o.position.lerp(q.was.p, own); o.quaternion.slerp(q.was.q, own); }
+        if (H) { if (q.ant) { const h = o.userData.stands || (o.userData.stands = q.was.p.clone()); o.position.copy(h); q.was.p.copy(h); }   // (it sways as he moves: counted on from where it was, it sank a little further every frame)
+          else { const own = smoothstep((q.k - 0.8) / 0.2); skinStand(o); o.scale.lerp(q.was.s, own); o.position.lerp(q.was.p, own); o.quaternion.slerp(q.was.q, own); }
           if (H[0]) o.quaternion.premultiply(T.setFromAxisAngle(X, -H[0] * (1 - k))); o.position.y -= H[1] * (1 - k); if (H[3]) o.position.z += H[3] * (1 - k); if (H[4]) o.position.x -= Math.sign(o.position.x) * H[4] * (1 - k); o.scale.y *= 1 - (1 - H[2]) * (1 - k); }
         else { if (!R.hooded) o.visible = k > 0.004; o.scale.multiplyScalar(Math.max(0.004, k)); }
         if (!q.set) q.set = skinPlaceOf(o); else { q.set.s.copy(o.scale); q.set.p.copy(o.position); q.set.q.copy(o.quaternion); } }

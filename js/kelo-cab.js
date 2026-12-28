@@ -166,7 +166,7 @@ function keloCabKnees(C, way, u, dt) {
 const KELO_BOW_BIG = { aurora_borealis: 1, ember: 1, spark: 1, sunset_studio: 1 }, KELO_BOW_SIZE = 0.86;
 const keloCabBig = () => typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_BOW_BIG[keloSkinBuilt.skin] === 1;
 function keloCabBowAt(C, way, u, out) {
-      const B = C && KELO_BOW[C.drawn], O = B && B.own && typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && B.own[keloSkinBuilt.skin], K = B && (O || keloCabBig() && B.big || B)[way]; if (!K) return out; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = smoothstep(Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); for (let j = 0; j < 4; j++) out[j] = a[j + 1] + (b[j + 1] - a[j + 1]) * k; return out;
+      const B = C && KELO_BOW[C.drawn], O = B && B.own && typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && B.own[keloSkinBuilt.skin], K = B && (O || keloCabBig() && B.big || B)[way]; if (!K) return out; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = smoothstep(Math.max(0, Math.min(1, (u - a[0]) / (b[0] - a[0])))); for (let j = 0; j < 5; j++) out[j] = (a[j + 1] || 0) + ((b[j + 1] || 0) - (a[j + 1] || 0)) * k; return out;   // (the sixth, only where it is there: how far he turns his head aside, + to his left)
     }
 // What folds out of his way on the real machine: the paver's steering column tilts over its console, the excavator's left arm rest lifts up with its
 // joystick. It stands folded while nobody sits there; seated he pulls it to him with his hands on its grips, and before he gets up he puts it away

@@ -413,11 +413,11 @@ function skinLetGoFrame() { if (skinOld.length && !shaderWarmFirst.hold) { const
 function skinLook(dt = 1 / 60) { skinLetGoFrame(); if (keloSkinRig && keloSkinBuilt && skinLies(keloSkinRig)) skinBedLook(keloSkinDef(keloSkinBuilt.skin), keloSkinRig, dt); if (state.riding || !keloSkinRig || !keloSkinBuilt || performance.now() - skinAway.at < (skinAway.near ? 70 : 120)) return; keloHead.updateWorldMatrix(true, false); skinStandAway(keloSkinDef(keloSkinBuilt.skin), keloSkinRig); }
 function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null) { const f = C ? C.model.userData.glbModel : skinSeatLA(); return f && keloSkinBuilt && SKIN_SEAT[f] && SKIN_SEAT[f][keloSkinBuilt.skin] || SKIN_SITS_UP; }
 // He bows through a cab's door as a person does (js/kelo-cab.js KELO_BOW): ahead and aside from the hips, his head nodding with it; his hands and feet stay where they hold and stand
-const skinBowed = { ahead: 0, aside: 0, nod: 0, to: [0, 0, 0, 0] };
+const skinBowed = { ahead: 0, aside: 0, nod: 0, look: 0, to: [0, 0, 0, 0, 0] };
 function skinBow(C, off, dt) {
-      const B = skinBowed, T = B.to; T[0] = T[1] = T[2] = 0; if (typeof keloCabBowAt === 'function') { if (C) keloCabBowAt(C, 'in', C.climbU === undefined ? 1 : C.climbU, T); else if (off) keloCabBowAt(keloCabOf(off), 'out', keloCab.out.u, T); }
-      const u = C ? C.climbU : off ? keloCab.out.u : 0, k = 1 - Math.exp(-(u > 0.005 && u < 0.97 ? 18 : 5) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) < 1e-4) { B.ahead = B.aside = B.nod = 0; return; }
-      keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.z += B.aside;
+      const B = skinBowed, T = B.to; T[0] = T[1] = T[2] = T[4] = 0; if (typeof keloCabBowAt === 'function') { if (C) keloCabBowAt(C, 'in', C.climbU === undefined ? 1 : C.climbU, T); else if (off) keloCabBowAt(keloCabOf(off), 'out', keloCab.out.u, T); }
+      const u = C ? C.climbU : off ? keloCab.out.u : 0, k = 1 - Math.exp(-(u > 0.005 && u < 0.97 ? 18 : 5) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; B.look += (T[4] - B.look) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) + Math.abs(B.look) < 1e-4) { B.ahead = B.aside = B.nod = B.look = 0; return; }
+      keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.y += B.look; keloHead.rotation.z += B.aside;
     }
 // (a big head on its way through a door, u 0 on the ground to 1 on the seat: as big as it is in that seat, the three biggest a little less till he sits)
 const skinClimb = { size: 1 };

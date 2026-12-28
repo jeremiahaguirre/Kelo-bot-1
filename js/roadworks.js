@@ -587,19 +587,20 @@ function roadworkListCardHtml(req) {
           <span class="text-[10px] font-mono shrink-0 ${got ? 'text-emerald-300' : sent ? 'text-sky-300' : 'text-slate-500'}">${got ? '✓ here' : sent ? '📮 sent' : 'needed'}</span>
         </label>`;
       }).join('');
+      const done = req.fulfilled || (!req.declined && (req.lines || []).every(l => (l.sent || 0) >= l.qty || rwLineGot(l) >= l.qty));   // (nothing left to send: no buttons that send nothing)
       const left = (req.lines || []).filter(l => (l.sent || 0) < l.qty && rwLineGot(l) < l.qty).length;
-      return `<div class="p-4 rounded-2xl border ${req.fulfilled ? 'bg-slate-950/60 border-emerald-500/30' : 'bg-slate-950 border-amber-500/50 shadow-lg'} space-y-2.5" data-rw-card="${id}">
+      return `<div class="p-4 rounded-2xl border ${done ? 'bg-slate-950/60 border-emerald-500/30' : 'bg-slate-950 border-amber-500/50 shadow-lg'} space-y-2.5" data-rw-card="${id}">
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-bold text-white flex items-center gap-1.5"><span class="text-lg">${escapeHtml(req.icon)}</span><span>${escapeHtml(req.title)}</span></span>
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0 ${req.fulfilled ? 'bg-emerald-500/20 text-emerald-300' : req.declined ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/25 text-amber-300 border border-amber-400/40'}">${req.declined ? '✗ Not now' : req.fulfilled ? '📮 All sent' : `${(req.lines || []).length - left}/${(req.lines || []).length} sent`}</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full shrink-0 ${done && !req.declined ? 'bg-emerald-500/20 text-emerald-300' : req.declined ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/25 text-amber-300 border border-amber-400/40'}">${req.declined ? '✗ Not now' : req.fulfilled ? '📮 All sent' : done ? '✓ All here' : `${(req.lines || []).length - left}/${(req.lines || []).length} sent`}</span>
         </div>
         <p class="text-xs text-slate-200 leading-relaxed font-serif italic">"${escapeHtml(req.question)}"</p>
         <div class="max-h-72 overflow-y-auto space-y-0.5 rounded-xl bg-slate-900/70 border border-slate-800 p-1">${rows}</div>
         <div class="flex flex-wrap gap-1.5">
-          ${!req.fulfilled && !req.declined ? `<button data-req-id="${id}" class="rw-send-sel flex-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-xs">📦 Send checked</button>
+          ${!done && !req.declined ? `<button data-req-id="${id}" class="rw-send-sel flex-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-xs">📦 Send checked</button>
           <button data-req-id="${id}" class="rw-send-all flex-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">📦 Send all (${left})</button>` : ''}
           <button data-req-id="${id}" class="rw-copy-text px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs">📋 Copy as text</button>
-          ${!req.fulfilled && !req.declined ? `<button data-req-id="${id}" class="rw-decline px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-400 text-xs">✗ Not now</button>` : ''}
+          ${!done && !req.declined ? `<button data-req-id="${id}" class="rw-decline px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-400 text-xs">✗ Not now</button>` : ''}
         </div>
       </div>`;
     }

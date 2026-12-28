@@ -14,8 +14,9 @@ const SIGN_LAMPS = [
   { re: /^HANGAR & ASSEMBLY$/, kind: 'bar', wall: 0x3a4a68 },
   { re: /^HANGAR 2  •  ASSEMBLY/, kind: 'bar', wall: 0x3a4a68 },
   { re: /^GARAGE HALL$/, kind: 'bar', wall: 0x3a4a68 },
-  { re: /^(BEAN & BYTE CAFE|NETNODE \/\/ CYBER|POST OFFICE · HUB|STOREHOUSE · AS\/RS|KELO-1 MUSEUM OF ART & IDEAS|TRADE COUNTER|QUARRY OFFICE|PACKING SHED|MILK HOUSE)$/, kind: 'bar' },
-  { re: /^(KELO-1 CONCRETE & ASPHALT|ONE WAY - TRUCKS|WEIGHBRIDGE - STOP|WASHOUT|KELO-1 READY-MIX|KELO-1 HOT MIX|KELO-1 STONE QUARRY)$/, kind: 'flood' }
+  { re: /^(BEAN & BYTE CAFE|NETNODE \/\/ CYBER|POST OFFICE · HUB|STOREHOUSE · AS\/RS|TRADE COUNTER|QUARRY OFFICE|PACKING SHED|MILK HOUSE)$/, kind: 'bar' },
+  { re: /^(KELO-1 CONCRETE & ASPHALT|ONE WAY - TRUCKS|WEIGHBRIDGE - STOP|WASHOUT|KELO-1 READY-MIX|KELO-1 HOT MIX|KELO-1 STONE QUARRY)$/, kind: 'flood' },
+  { re: /^KELO-1 MUSEUM OF ART & IDEAS$/, kind: 'bar', power: 0.16 }   // (a cream board: under the lamp of the dark ones it glowed white and its words were gone)
 ];
 const SIGN_LAMP = { u: 1.6, near: 260, neck: 'sign-gooseneck.glb', bar: 'sign-bar.glb', flood: 'sign-flood.glb', warm: [1.0, 0.8, 0.52],
   every: 2.5,                                   // about so far apart along a board (1.6 m)
@@ -36,7 +37,7 @@ function signLampPlan(s, k, spec, groundY = null, floodOut = SIGN_LAMP.floodOut)
       const w = s.w * k, h = s.h * k, L = SIGN_LAMP, mk = s.make || {}, arm = Array.isArray(mk.arms) && mk.arms.length ? Math.max(...mk.arms.map(a => a[1])) : 0, back = ((mk.thick || 0) + arm) * k, row = signLampRow(spec.kind, w), xs = [];
       for (let i = 0; i < row.n; i++) xs.push((i - (row.n - 1) / 2) * row.gap);
       if (spec.kind === 'neck') return { ...row, w, h, back, xs, foot: { y: h / 2 + L.neckUp, z: -back }, lamp: { y: h / 2 + L.neckMouth, z: L.neckOut - back }, aim: -h * 0.4, power: 1.15 };
-      if (spec.kind === 'bar') return { ...row, w, h, back, xs, foot: { y: h / 2 + L.barUp, z: 0 }, lamp: { y: h / 2 + L.barUp - 0.04, z: L.barOut }, aim: -h * 0.35, power: 0.55 };
+      if (spec.kind === 'bar') return { ...row, w, h, back, xs, foot: { y: h / 2 + L.barUp, z: 0 }, lamp: { y: h / 2 + L.barUp - 0.04, z: L.barOut }, aim: -h * 0.35, power: spec.power || 0.55 };
       return { ...row, w, h, back, xs, foot: { y: groundY, z: floodOut }, lamp: { y: groundY + L.floodUp, z: floodOut }, aim: 0, power: 13 };
     }
 // Is a flood lamp at (x, z) clear of every road and of the plants' truck loop (a lamp's half width and 0.7 to spare)?

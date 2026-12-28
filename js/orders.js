@@ -46,7 +46,7 @@ function vorderMoney(n) {
 }
 
 function vorderDefaultState() {
-  return { v: 4, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
+  return { v: 5, open: [], completed: [], earned: 0, lastGenHour: -1, seq: 0 };
 }
 
 function vorderEnsureState() {
@@ -67,6 +67,7 @@ function vorderEnsureState() {
   if (V.v < 2) vorderMigrateShopBook(V);
   if (V.v < 3) vorderMigrateFairPrice(V);
   if (V.v < 4) vorderMigrateLostPayouts(V);
+  if (V.v === 4) vorderMigrateLight(V);
   return V;
 }
 
@@ -120,6 +121,37 @@ function vorderMigrateLostPayouts(V) {
     c.booked = amount > 0 && walletEarn(amount, 'shop', `${note} (paid late)`) ? 'late' : true;
   });
   V.v = 4;
+}
+
+// He takes a physical order out in his arms, so none weighs more than he can hold ("Delivering: Farm order: 20x hay" was half a tonne of hay, and
+// nothing in his hands). Hay and beef are no goods for the post: the stand and the website sell them
+const VORDER_CARRY_KG = 25, VORDER_NOT_BY_POST = ['hay', 'beef'];
+function vorderUnitKg(r) {
+  if (!r) return 0;
+  if (r.type === 'farm_produce') return { eggs: 0.75, milk: 1.5 }[r.key] || (typeof FARM_RETAIL !== 'undefined' && FARM_RETAIL[r.key] && FARM_RETAIL[r.key].kg) || 1;   // (a dozen in its carton; a litre in its glass bottle)
+  if (r.type === 'farm_flour') return 10;
+  const w = r.type === 'belonging' && typeof heavyWeigh === 'function' ? heavyWeigh(r.name) : null;
+  return w ? w.kg : 0;
+}
+function vorderKg(order) { return order.reqs.reduce((kg, r) => kg + vorderUnitKg(r) * (Number(r && r.need) || 1), 0); }
+function vorderTooHeavy(name) { return vorderUnitKg({ type: 'belonging', name }) > VORDER_CARRY_KG; }
+// v4 farm orders: hay and beef off them, and of the rest no more than he can carry, at the same price each
+function vorderMigrateLight(V) {
+  V.v = 5;
+  const price = r => (typeof FARM_RETAIL !== 'undefined' && (FARM_RETAIL[r.type === 'farm_flour' ? 'flour' : r.key] || {}).price) || 0;
+  V.open = V.open.filter(o => {
+    if (o.kind !== 'farmgoods') return true;
+    const was = o.reqs.reduce((t, r) => t + price(r) * (Number(r.need) || 1), 0), n0 = JSON.stringify(o.reqs);
+    o.reqs = o.reqs.filter(r => r && !(r.type === 'farm_produce' && VORDER_NOT_BY_POST.includes(r.key)));
+    if (!o.reqs.length) return false;
+    if (vorderKg(o) > VORDER_CARRY_KG) o.reqs.forEach(r => { r.need = Math.max(1, Math.min(Number(r.need) || 1, Math.floor(VORDER_CARRY_KG / o.reqs.length / vorderUnitKg(r) + 1e-6))); });
+    if (JSON.stringify(o.reqs) === n0) return true;
+    const now = o.reqs.reduce((t, r) => t + price(r) * r.need, 0);
+    if (was > 0) o.payout = o.fairPrice = vorderFair((Number(o.payout) || was) * now / was);
+    const what = o.reqs.map(r => (r.type === 'farm_flour' ? `${r.need}× 10 kg stone-ground flour` : `${r.need}× ${r.key}`)).join(' and ');
+    o.title = o.reqs[0].type === 'farm_flour' ? what : `Farm order: ${what}`; o.note = `Online farm order, packed fresh from the farm: ${what}.`;
+    return true;
+  });
 }
 
 // Stone he can let go: everything above the reserve the quarry keeps on each pile
@@ -243,13 +275,15 @@ function vorderBuildCandidates() {
   if (typeof farmState === 'function' && typeof FARM_RETAIL !== 'undefined') {
     const F = farmState();
     if (typeof FARM2_CASE !== 'undefined' && typeof farm2StoreUnits === 'function') {
-      const stocked = Object.keys(FARM2_CASE).filter(k => FARM_RETAIL[k] && farm2StoreUnits(k) >= 1);
+      // (he carries it to the Post Office himself, VORDER_CARRY_KG in all)
+      const most = (k, kg) => Math.max(1, Math.min(FARM2_CASE[k] || 4, Math.floor(farm2StoreUnits(k)), Math.floor(kg / vorderUnitKg({ type: 'farm_produce', key: k }) + 1e-6)));
+      const stocked = Object.keys(FARM2_CASE).filter(k => FARM_RETAIL[k] && !VORDER_NOT_BY_POST.includes(k) && farm2StoreUnits(k) >= 1);
       if (stocked.length >= 2) {
         const a = stocked[Math.floor(Math.random() * stocked.length)];
         const others = stocked.filter(k => k !== a);
         const b = others[Math.floor(Math.random() * others.length)];
-        const qtyA = Math.max(1, Math.min(FARM2_CASE[a] || 4, Math.floor(farm2StoreUnits(a))));
-        const qtyB = Math.max(1, Math.min(FARM2_CASE[b] || 4, Math.floor(farm2StoreUnits(b))));
+        const qtyA = most(a, VORDER_CARRY_KG / 2);
+        const qtyB = most(b, VORDER_CARRY_KG / 2);
         const fair = (FARM_RETAIL[a].price * qtyA) + (FARM_RETAIL[b].price * qtyB);
         out.push({
           kind: 'farmgoods',
@@ -267,7 +301,7 @@ function vorderBuildCandidates() {
         });
       } else if (stocked.length === 1) {
         const k = stocked[0];
-        const qty = Math.max(1, Math.min(FARM2_CASE[k] || 4, Math.floor(farm2StoreUnits(k))));
+        const qty = most(k, VORDER_CARRY_KG);
         const fair = FARM_RETAIL[k].price * qty;
         out.push({
           kind: 'farmgoods',
@@ -283,7 +317,7 @@ function vorderBuildCandidates() {
       }
     }
     if ((F.flour || 0) >= 10 && FARM_RETAIL.flour) {
-      const bags = Math.min(3, Math.floor(F.flour / 10));
+      const bags = Math.min(Math.floor(VORDER_CARRY_KG / 10), Math.floor(F.flour / 10));
       const fair = FARM_RETAIL.flour.price * bags;
       out.push({
         kind: 'farmgoods',
@@ -328,7 +362,7 @@ function vorderBuildCandidates() {
 
   // 4. Workshop-made items & physical 3D prints (SHOP_KINDS.made + queueable workshop items)
   if (typeof SHOP_KINDS !== 'undefined' && SHOP_KINDS.made) {
-    SHOP_KINDS.made.candidates().forEach(c => {
+    SHOP_KINDS.made.candidates().filter(c => !vorderTooHeavy(c.name)).forEach(c => {
       const fair = SHOP_KINDS.made.price(c);
       const isPrint = c.belonging && c.belonging.category === 'printed';
       out.push({
@@ -372,7 +406,7 @@ function vorderBuildCandidates() {
     const queueable = Object.values(WORKSHOP_MACHINES).filter(m => m && Array.isArray(m.products) && (m.kind === 'wood' || VORDER_PRINTERS.has(m.key)))
       .flatMap(m => m.products.map(p => ({ m, ...vorderMakeFor(m, p) })))
       .filter(x => typeof isSellableMadeBelonging !== 'function' || isSellableMadeBelonging({ name: x.name, category: 'made' })
-        && !(typeof itemKindOf === 'function' && (itemKindOf(x.name) || {}).art));
+        && !(typeof itemKindOf === 'function' && (itemKindOf(x.name) || {}).art) && !vorderTooHeavy(x.name));
     if (queueable.length) {
       const { m, make, name: prod } = queueable[Math.floor(Math.random() * queueable.length)];
       const isPrint = VORDER_PRINTERS.has(m.key);
@@ -641,30 +675,94 @@ async function vorderDeliverAndFulfil(id) {
   // He takes it there himself; the order is fulfilled only once he has arrived
   vorderTripRunning = true;
   state.isBusy = true;
+  let ok = false;
   try {
     state.moodEmoji = '📦';
-    state.moodTitle = `Delivering: ${order.title}`.slice(0, 80);
-    state.speechBubble = clipSaid(`Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`, 200);
-    if (typeof renderAllUI === 'function') renderAllUI();
-    if (typeof travelTo === 'function') await travelTo(spot, `Delivering ${order.title}`);
-    else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
-    // A ride ends where the vehicle parks (a scooter's stand, open ground for an aircraft), not at the
-    // counter: he walks the last of the way himself
-    if (!vorderAtSpot(spot) && typeof waitForArrival === 'function') {
-      state.targetPos = { x: spot.x, z: spot.z };
-      await waitForArrival(45000);
-    }
-    if (!vorderAtSpot(spot)) {
-      vorderTripFailedAt.set(id, Date.now());
-      state.speechBubble = clipSaid(`I didn't get to ${spot.label} with "${order.title}". I'll try again later.`, 200);
-      return false;
+    const stone = order.kind === 'quarry', short = String(order.title).replace(/^(Farm order|Workshop order|3D print order|Custom [^:]*build): /i, '');
+    // (what weighs too much for his arms, an old order: on its hand truck or pallet truck, js/heavygoods.js)
+    const heavy = !stone && order.reqs.find(r => r.type === 'belonging' && vorderTooHeavy(r.name));
+    if (heavy) {
+      if (typeof heavyBring !== 'function' || !(await heavyBring(heavy.name, spot.x, spot.z))) return vorderShort(id, order, spot);
+    } else {
+      if (!stone && !(await vorderTakeUp(order, short))) return vorderShort(id, order, spot);
+      // (stone goes over the scale into the buyer's own truck: he books it out there, and does not say he brings it)
+      if (stone && typeof keloStepAt === 'function') keloStepAt(`Booking out: ${order.title}`.slice(0, 80), spot.label, spot, `${order.title}, off the pile and over the scale. The buyer hauls it.`, VORDER_HANDOVER_M);
+      else { state.moodTitle = `${stone ? 'Booking out' : 'Delivering'}: ${order.title}`.slice(0, 80); state.speechBubble = clipSaid(`Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`, 200); }
+      if (typeof renderAllUI === 'function') renderAllUI();
+      vorderHanding = stone ? null : order.id; vorderLaid = false;
+      if (stone && typeof travelTo === 'function') await travelTo(spot, 'Going to the quarry weighbridge');
+      else { state.targetPos = { x: spot.x, z: spot.z }; if (typeof waitForArrival === 'function') await waitForArrival(90000); }
+      // A ride ends where the vehicle parks (a scooter's stand, open ground for an aircraft), not at the
+      // counter: he walks the last of the way himself
+      // (set down in the Post Office, js/interiors.js interiorAtParcels: it is there)
+      if (!vorderLaid && !vorderAtSpot(spot) && typeof waitForArrival === 'function') {
+        state.targetPos = { x: spot.x, z: spot.z };
+        await waitForArrival(45000);
+      }
+      if (!vorderLaid && !vorderAtSpot(spot)) return vorderShort(id, order, spot);
     }
     vorderTripFailedAt.delete(id);
+    // (fulfilled while he is still at it: his card says so there, not on the way out)
+    ok = await vorderFulfilOrder(id);
+    return ok;
   } finally {
+    vorderHanding = null; vorderLaid = false;
+    if (!ok && vorderInHand && typeof carriedObject !== 'undefined' && carriedObject === vorderInHand) setCarriedObject(null, 0, { stow: true });
+    vorderInHand = null;
     state.isBusy = false;
     vorderTripRunning = false;
   }
-  return vorderFulfilOrder(id);
+}
+function vorderShort(id, order, spot) {
+  vorderTripFailedAt.set(id, Date.now());
+  state.speechBubble = clipSaid(`I didn't get to ${spot.label} with "${order.title}". I'll try again later.`, 200);
+  return false;
+}
+
+// --- What he brings, in his arms ------------------------------------------------------------------------
+let vorderHanding = null, vorderInHand = null, vorderLaid = false;   // (the order he is bringing to the Post Office, what of it he holds, and that it is set down there)
+const vorderDraws = () => typeof THREE !== 'undefined' && typeof buildItemModel3D === 'function' && typeof setCarriedObject === 'function';
+// Farm goods: a harvest crate with it in it; flour: its sacks
+function vorderGoods(order) {
+  const g = new THREE.Group(), U = typeof FARM_U === 'number' ? FARM_U : 1.6, at = (o, x, y, z) => { o.position.set(x * U, y * U, z * U); g.add(o); return o; };
+  const item = n => lifeSize(buildItemModel3D(n, { label: false }), Infinity), flour = order.reqs.find(r => r.type === 'farm_flour');
+  if (flour) { for (let i = 0; i < Math.min(2, flour.need); i++) { const o = at(item('A 10 kg bag of flour'), 0, i * 0.13, 0); o.rotation.set(-Math.PI / 2, 0, Math.PI / 2); } }
+  else {
+    const made = typeof farmPackMade === 'function' && farmPackMade(), crop = order.reqs.map(r => r.key).find(k => typeof FARM_PACK_LOOK !== 'undefined' && FARM_PACK_LOOK[k]);
+    let c; if (made) { c = farmPackCrate(crop || 'potato', crop ? 0.85 : 0); c.quaternion.identity(); } else c = item('A wooden crate');
+    at(c, 0, 0, 0);
+    const milk = order.reqs.find(r => r.key === 'milk'), eggs = order.reqs.find(r => r.key === 'eggs'), y = made ? (crop ? 0.17 : 0.02) : 0.05;
+    if (milk) for (let i = 0; i < Math.min(6, milk.need); i++) at(item('A glass bottle of milk'), -0.13 + (i % 3) * 0.1, y, i < 3 ? -0.07 : 0.07);
+    if (eggs && made) for (let i = 0; i < Math.min(2, eggs.need); i++) { const b = farmPackPiece('box'); b.scale.setScalar(U); at(b, 0, y + (milk ? 0.24 : 0) + i * 0.08, 0); }
+  }
+  Object.assign(g.userData, { itemName: `The ${vorderLabel(order)}`, ownSize: true, jobTool: true, onFoot: true });
+  return g;
+}
+// Up into his arms where it lies: farm goods at the packing shed (the stand or the machine shed while there is none), what he made from the Storehouse
+async function vorderTakeUp(order, short) {
+  const say = t => { state.moodTitle = t.slice(0, 80); if (typeof renderAllUI === 'function') renderAllUI(); };
+  if (order.kind === 'farmgoods') {
+    if (typeof farmGo !== 'function' || typeof farmSite !== 'function' || !farmSite()) return true;
+    const open = typeof farmPackOpen === 'function' && farmPackOpen(), key = ['packshed', 'stand', 'shed'].find(k => (farmState().buildings[k] || {}).stage === 'done'), r = key && farmBuildingRect(key);
+    const q = open ? farmPackSpot(...FARM_PACK.table.at, 0, -1) : r ? { x: r.x, z: r.z + r.hd + 1.2 * FARM_U, face: Math.PI } : null;
+    if (!q) return true;
+    const title = `Packing: ${short}`;
+    if (typeof keloStepAt === 'function') keloStepAt(title, 'the farm', q); else say(title);
+    if (!(await farm2StandAt(q))) return false;
+    await farmPause(Math.min(8000, jobMinutesMs(1)));   // (into the crate, and the crate up)
+    if (!vorderDraws()) return true;
+    const from = open ? farmPackV(FARM_PACK.table.x, FARM_PACK.table.y, FARM_PACK.table.z) : null;
+    setCarriedObject(vorderInHand = vorderGoods(order), 0, from ? { from } : null);
+  } else {
+    const r = order.reqs.find(q => q.type === 'belonging'); if (!r) return true;
+    say(`Fetching ${short}`);
+    const got = typeof fetchFromStorehouse === 'function' ? await fetchFromStorehouse(r.name) : null;
+    if (!vorderDraws()) return true;
+    if (!got || !carriedObject) setCarriedObject(buildItemModel3D(r.name, { label: false }));   // (one he had not put away yet)
+    vorderInHand = carriedObject;
+  }
+  if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
+  return true;
 }
 
 // The Fulfil button: he still makes the trip (when he is free), nothing is handed over from afar

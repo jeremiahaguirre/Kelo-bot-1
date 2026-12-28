@@ -656,6 +656,15 @@ function vehRideGroundY(m, centreY, t) {
       u.rideY += d > 0 ? Math.min(d, VEH_CLIMB_RATE * dt) : Math.max(d, -VEH_DROP_RATE * dt);
       return u.rideY;
     }
+// The ground an aircraft's height is counted from: over the edge of a floor (his house, a kerb) it is another in one step, and up there the whole
+// basket hopped with it, 0.8 u in a frame. In the air it follows at a pace of its own, faster than any slope; down on the ground it is the ground
+const AIR_FLOOR_PACE = 5;
+function airFloor(u, floor, air, t) {
+      const was = u.airFloorAt, dt = was ? t - was.t : 1;
+      const y = !was || u.fixedWing || air < 0.3 || dt < 0 || dt > 0.5 ? floor : was.y + Math.max(-AIR_FLOOR_PACE * dt, Math.min(AIR_FLOOR_PACE * dt, floor - was.y));
+      u.airFloorAt = { y, t };
+      return y;
+    }
 // Every frame: a vehicle he is riding moves with him, and he sits on it
 function updateVehicles(t) {
       vehFrameSeen = Date.now();
@@ -673,7 +682,7 @@ function updateVehicles(t) {
       let y = wheelFloorAt(at.x, at.z);
       if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
-      if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
+      if (type.mode === 'air') y = airFloor(m.userData, Math.max(y, WATER_LEVEL), air, t) + air;
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
@@ -2064,8 +2073,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
       if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
-        state.moodTitle = 'Unplugging the e-scooter';
-        renderAllUI();
+        keloStepAt('Unplugging the e-scooter', 'the e-scooter', SCOOTER_DOCK);
         if (!(await scooterCableTo(v, false))) return keloCantReach(v);
         if (state.riding) return false;
       }

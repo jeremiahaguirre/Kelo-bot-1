@@ -8,7 +8,7 @@ const FARM_PUMP = {
 };
 const farmPump = { door: 0, turn: [], p: 0.55, t: 0, n: 0 };
 const farmPumpV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('well', x, z); return o.set(q.x, farmBuildingMeshes.well.position.y + FARM_PUMP.floor + y * FARM_U, q.z); };
-function farmPumpMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.well, b = farmState().buildings.well; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
+function farmPumpMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.well, b = farmBuiltAt('well'); return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmPumpSolids() {
       const g = farmBuildingMeshes.well, sc = farmBarnSolidsHave('well'), L = sc && sc.userData.solids; if (!g || !g.userData.glb || !L) return null; const f = farmInFlip('well');
       return L.map(([x, z, hw, hd, wall]) => ({ x: g.position.x + f * x * FARM_U, z: g.position.z + f * z * FARM_U, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, pump: true, low: !wall }));
@@ -32,7 +32,7 @@ function farmPumpDress(g) {
       g.children.slice().forEach(o => { if (!o.isMesh) return; const n = (o.material.name || ''); if (/^own\./.test(n)) farmOwnColour(o.material); if (/^own\.pane/.test(n)) { farmPane(o.material, 0.25); o.castShadow = false; } if (/^own\.lens/.test(n)) g.userData.bulb = o.material; (/^fit__/.test(o.userData.piece || '') || /^walls__trimin/.test(o.userData.piece || '') ? inside : outside).add(o); });
       join(inside); join(outside); const D = g.userData.doors || {}; g.userData.levers = [];
       for (const [k, d] of Object.entries(D)) { join(d); if (k === 'main') { d.userData.solidDoor = d.userData.fadeWhole = true; continue; } d.userData.solidDoor = false; d.userData.solidPass = 'a lever under his hand'; d.children.forEach(o => { o.userData.solidPass = 'a lever under his hand'; }); inside.add(d); const i = /^lever(\d)$/.exec(k); if (i) g.userData.levers[+i[1]] = d; }
-      inside.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = o.userData.fcamKeep = true; } }); g.add(outside, inside); g.userData.inside = inside;
+      inside.traverse(o => { if (o.isMesh) { o.castShadow = false; o.userData.castLocked = o.userData.fcamKeep = true; } }); g.userData.odd = inside.children.filter(o => o.isMesh && (/^own\./.test(o.material.name) || ['copper', 'rubber'].includes(o.material.userData.surfaceKey))); g.add(outside, inside); g.userData.inside = inside;
     }
 const farmPumpTurn = (o, a, x, y) => { const c = Math.cos(a), s = Math.sin(a), X = x * FARM_U, Y = (y + FARM_PUMP.floor / FARM_U) * FARM_U; o.rotation.z = a; o.position.set(X - (c * X - s * Y), Y - (s * X + c * Y), 0); };
 const farmPumpValve = p => Math.max(0, farm2Veg().findIndex(q => q.id === p.id)) % 4;
@@ -40,7 +40,7 @@ const farmPumpFrost = () => Boolean(farmDayInfo(farmDayNow()).frozen);
 function farmPumpFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmPumpMade(), C = farmPump, S = FARM_PUMP; if (!g || !g.userData.inside) return;
       if (farmFar('well', C, C.hand || C.door > 0)) return;
-      const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('well', camera.position, {}), out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), show = out < S.see; C.t = now; farmInShow(g.userData.inside, show);
+      const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('well', camera.position, {}), out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), show = out < S.see; C.t = now; farmInShow(g.userData.inside, show); farmInOdd(g.userData.odd, out);
       if (C.solid !== farmBarnSolidsHave('well')) { C.solid = farmBarnSolidsHave('well'); farmBuildingObstacles(); }
       const him = farmInLocal('well', state.botPos, {}), D = S.door, near = !state.riding && Math.abs(him.x) < 1.2 && Math.abs(him.z - 1.5) < D.near, was = C.door, swing = C.door = Math.max(0, Math.min(1, C.door + (near ? dt : -dt) * 2.2)), leaf = (g.userData.doors || {}).main;
       if (leaf && (was !== swing || !C.set)) { C.set = true; const a = -farmLifeSmooth(swing) * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }

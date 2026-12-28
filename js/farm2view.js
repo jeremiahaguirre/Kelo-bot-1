@@ -415,8 +415,9 @@ function farm2StepSprite(s, dt, now, lv, night) {
           else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { if (!s.feeding && !s.thirst) s.errand = false; s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
           else { s.mode = big ? (night && Math.random() < 0.6 && cowRoom(s, s.x, s.z, s.h) > 0.25 ? 'lie' : 'graze') : 'peck'; if (s.hayAt) s.mode = 'graze'; s.t = big ? s.hayAt ? 25 + Math.random() * 25 : (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
-          // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds)
-          if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
+          // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds. Pressed against another
+          // already, after ten seconds: five calves in a heap in the alley took their minute and a half one after the other, and the herd was called back)
+          if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90 || (s.wait > 10 && cowRoom(s, s.x, s.z, s.h) < -0.05)) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
           if (typeof farmMilkHold === 'function' && farmMilkHold(s)) { s.mode = 'stand'; s.wait = 0; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           if (!(s.pass > 0) && typeof farmBarnHold === 'function' && farmBarnHold(s)) { s.mode = 'stand'; s.g += (0 - s.g) * Math.min(1, dt * 3); return 0; }
           // (on the way with the herd, one after another through a gate: the nearest to it goes, the next stands till she has room. All at once each gave way to
@@ -551,7 +552,7 @@ function farm2CowsAt(x, z, reach) {
       const U = FARM_U; let out = null;
       for (const s of farm2V.sprites.values()) {
         if (s.kind === 'hen' || s.boarded || Math.abs(s.x - x) > reach || Math.abs(s.z - z) > reach) continue;
-        const r = cattleHalf(s) * U, c = Math.cos(s.h) * U * s.sc, n = -Math.sin(s.h) * U * s.sc; for (const k of [-0.62, -0.2, 0.25, 0.7]) (out = out || []).push({ x: s.x + c * k, z: s.z + n * k, r });
+        const r = cattleHalf(s) * U, c = Math.cos(s.h) * U * s.sc, n = -Math.sin(s.h) * U * s.sc; for (const k of [-0.62, -0.2, 0.25, 0.7]) (out = out || []).push({ x: s.x + c * k, z: s.z + n * k, r, cow: s });
       }
       return out;
     }
@@ -669,8 +670,9 @@ function farm2FieldsFrame(now) {
       farm2AnimalsFrame(now);
       // the hay wagon's load, the airblast fan
       const wag = farmImplMeshes.balewagon;
-      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (farm2State().wagonBales || 0) && !farm2State().wagonSquare; });
-      if (wag && typeof farmWagonShow === 'function' && farm2State().wagonSquare && !(wag.userData.squares && wag.userData.squares.userData.n === farm2State().wagonBales)) farmWagonShow(farm2State().wagonBales || 0, wag.userData.squareSide || 1);
+      const X = farm2State();
+      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (X.wagonBales || 0) && !X.wagonSquare; });
+      if (wag && typeof farmWagonShow === 'function' && X.wagonSquare && !(wag.userData.squares && wag.userData.squares.userData.n === X.wagonBales)) farmWagonShow(X.wagonBales || 0, wag.userData.squareSide || 1);
       const ab = farmImplMeshes.airblast;
       if (ab && ab.userData.blower && farmImplState.working === 'airblast') ab.userData.blower.rotation.x += 0.6;
     }
@@ -701,14 +703,15 @@ function renderFarm2Panel() {
       const chore = farm2NextChore(), last = X.lastChore;
       const rows = [
         `<div class="text-xs text-slate-200 mt-2">🐄 Mixed farm ${t && t.status !== 'done' ? `· set-up ${pct}%` : '· running'}</div>`,
-        `<div class="text-2xs text-slate-300">Orchard: ${O.planted.apple} apple, ${O.planted.cherry} cherry · ${escapeHtml(farm2OrchardStage('apple'))}${O.blocks.apple.fruitKg ? ` · ~${Math.round(O.blocks.apple.fruitKg)} kg apples on the trees` : ''}${O.blocks.cherry.fruitKg ? ` · ~${Math.round(O.blocks.cherry.fruitKg)} kg cherries` : ''}</div>`,
+        `<div class="text-2xs text-slate-300">Orchard: ${X.orchardLater ? `not planted yet, ${escapeHtml((w => (w ? 'waiting for ' + w.label : 'his next big job'))(farm2OrchardWait()))} · ` : ''}${O.planted.apple} apple, ${O.planted.cherry} cherry · ${escapeHtml(farm2OrchardStage('apple'))}${O.blocks.apple.fruitKg ? ` · ~${Math.round(O.blocks.apple.fruitKg)} kg apples on the trees` : ''}${O.blocks.cherry.fruitKg ? ` · ~${Math.round(O.blocks.cherry.fruitKg)} kg cherries` : ''}</div>`,
         ...farm2Veg().map(p => { const st = farmCropStage(p); return `<div class="text-2xs text-slate-300">${escapeHtml(p.name)}: ${escapeHtml(p.crop ? `${FARM_CROPS[p.crop].label}, ${st ? st.name : ''} (${Math.round(p.g * 100)}%)` : p.soil)} · water ${Math.round(p.m * 100)}%${X.irrigating[p.id] ? ' 💧' : ''} · weeds ${Math.round(p.w * 100)}%</div>`; }),
         `<div class="text-2xs text-slate-300">Hay: ${farm2HayField() ? `${escapeHtml(farm2HayField().name)} ${Math.round(Math.min(1, farm2HayField().g) * 100)}% grown, cut ${farm2HayField().cutsThisYear || 0}× this year${farm2HayField().swath ? ` · ${escapeHtml(farm2HayField().swath.stage)} at ${Math.round(farm2HayField().swath.m)}%` : ''}` : 'north field not sown yet'} · shed ${X.hay.round} round, ${X.hay.square} square (${Math.round(b.hayHaveKg / 100) / 10} t)</div>`,
         `<div class="text-2xs text-slate-300">Animals: ${farm2Adults('dairy').length} Jersey, ${farm2Adults('beef').length} Angus, ${X.herd.filter(a => a.calf).length} calves, ${X.flock.n} hens · bunk ${b.bunkDays} d, feeder ${b.feederDays} d · tank ${Math.round(X.tankL)} L${X.herd.some(a => a.sick) ? ` · sick: ${escapeHtml(X.herd.filter(a => a.sick).map(a => a.name).join(', '))}` : ''}</div>`,
         `<div class="text-2xs text-slate-400">Winter feed: need ${Math.round(b.hayNeedKg / 100) / 10} t hay, have ${Math.round(b.hayHaveKg / 100) / 10} t${b.hayComingKg ? ` + ~${Math.round(b.hayComingKg / 100) / 10} t to cut` : ''}${b.hayShortKg ? ` · <span class="text-amber-300">${Math.round(b.hayShortKg / 100) / 10} t short</span>` : ''} · grain ${Math.round(b.grainHaveKg / 100) / 10} of ${Math.round(b.grainNeedKg / 100) / 10} t</div>`,
         `<div class="text-2xs text-slate-400">Store: ${escapeHtml(Object.keys(X.store).filter(k => X.store[k].n > 0).map(k => `${Math.round(X.store[k].n)} ${k === 'eggs' ? 'doz eggs' : k === 'milk' ? 'L milk' : k === 'beef' ? 'qtr beef' : 'kg ' + k}`).join(', ') || 'empty')} · earned ${escapeHtml(farm2Money(X.earned || 0))}</div>`,
+        ...farm2FeedNotes().map(n => `<div class="text-2xs text-amber-300">${escapeHtml(n)}</div>`),
         ...(() => { const dd = farm2DeathsSince(Math.floor(farmDayNow()) - 30); return dd.length ? [`<div class="text-2xs text-rose-300">Died in the last 30 days: ${escapeHtml(dd.slice(0, 4).map(x => x.what).join('; '))}</div>`] : []; })(),
-        `<div class="text-2xs text-slate-400">Next: ${escapeHtml(chore ? chore.label : 'nothing pressing')}${last ? ` · last: ${escapeHtml(last.label)}` : ''}</div>`
+        t && !agendaClosed(t) ? farmNowRow(t) : `<div class="text-2xs text-slate-400">Next: ${escapeHtml(chore ? chore.label : 'nothing pressing')}${last ? ` · last: ${escapeHtml(last.label)}` : ''}</div>`
       ];
       const html = rows.join('');
       if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }

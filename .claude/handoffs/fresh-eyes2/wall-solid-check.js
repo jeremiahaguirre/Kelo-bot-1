@@ -1,0 +1,5 @@
+(async () => { const w = ms => new Promise(r => setTimeout(r, ms)); while (typeof laWorld === 'undefined' || !laWorld || !LA_ACTIVITIES.some(a => a.key === 'coast:pacificSurf')) await w(200);
+ laSurfDay = () => 2.3; const cw = console.warn; console.warn = (...x) => { console.log('SAY ' + x.map(String).join(' ').slice(0, 200)); cw(...x); };
+ const a = LA_ACTIVITIES.find(q => q.key === 'coast:pacificSurf'), run = a.run; a.run = async W => { try { return await run(W); } catch (e) { console.log('SAY held: ' + e.message); await laTurnBack(e, a.key); console.log('SAY turned back at ' + indoorTrip.pos.x.toFixed(1) + ',' + indoorTrip.pos.z.toFixed(1)); return 'turned back'; } };
+ const s = () => laWorld.shops.pacificSurf; for (;;) { await w(100); if (laWorld.inside !== 'pacificSurf') continue; const l = s().g.worldToLocal(new THREE.Vector3(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z)); if (l.z < -6) break; }
+ const b = new THREE.Mesh(new THREE.BoxGeometry(8, 3, 0.6), new THREE.MeshStandardMaterial({ color: 0xff0000 })); b.name = 'test-wall'; b.position.set(0, 1.5, -0.95); s().g.add(b); laOnLayers(b); b.updateMatrixWorld(true); console.log('SAY wall up'); })()

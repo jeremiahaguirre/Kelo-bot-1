@@ -88,7 +88,10 @@ async function laGoTo(id, W = laWorld, opts = null) {
       // to the station from the downtown side of Station Street: mostly over the footbridge, into the hall
       // (js/labridge.js), not across the street
       const SB = W.stationBridge;
-      if (id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && Math.random() < 0.7 && W.places.stationBridge) {
+      // (held up on one of the two ways, he takes the other: laLifeStop)
+      const bridge = id === 'station' && SB && here.x < SB.plan.sx - LA_ROAD_HALF && W.places.stationBridge && (laLifeNow.bridge !== undefined ? laLifeNow.bridge : Math.random() < 0.7);
+      if (id === 'station') laLifeNow.bridgeTried = Boolean(bridge);
+      if (bridge) {
         if (!await laGoTo('stationBridge', W, { walkOnly: true })) return false;
         state.moodTitle = 'Taking the footbridge to the station';
         await laWalkLocal(SB.up, 1.4);
@@ -141,6 +144,36 @@ async function laGoTo(id, W = laWorld, opts = null) {
 // minute he stood at its machine, and all through his coffee and the park)
 function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${W.places[id].name}`; }
 
+// Something solid ended what he was at (js/solid.js solidTripEnd). He turns back over free ground to the nearest point of the streets, gives it up on
+// his card, and that place is left alone for a while (BUG-650). Never through the thing: only shut in on every side, twice looked at, is he let out
+const LA_SHUT_MS = 10 * 60000;
+function laShutNow(id) { const t = id && laLifeNow.shut && laLifeNow.shut[id]; return Boolean(t && Date.now() - t < LA_SHUT_MS); }
+function laActShut(a) { return laShutNow(a.key) || laShutNow(a.place) || laShutNow(String(a.key).split(':')[1]); }
+async function laTurnBack(e, ...ids) {
+      if (!e || !e.solid) return false;
+      const W = laWorld, S = laLifeNow.shut = laLifeNow.shut || {}, p = indoorTrip.pos;
+      ids.filter(Boolean).forEach(id => { S[id] = Date.now(); });
+      (laLifeNow.shutAt = (laLifeNow.shutAt || []).filter(q => Date.now() - q.t < LA_SHUT_MS)).push({ x: p.x - LA_ORIGIN.x, z: p.z - LA_ORIGIN.z, t: Date.now() });
+      state.moodTitle = 'Turning back: the way is shut';
+      state.speechBubble = 'I can\'t get through there. I\'ll leave it and do something else.';
+      if (typeof renderAllUI === 'function') renderAllUI();
+      if (typeof solidWayOutSteps !== 'function' || !W || !W.nav) return false;
+      const search = async () => {
+        solidLookAnew(p.x, p.z); await laWait(900);   // (the look round everything goes a little every frame)
+        const nodes = W.nav.nodes.filter(n => Math.abs((n.y !== undefined ? n.y : LA_CURB) - p.y) < 0.4 && Math.hypot(n.x + LA_ORIGIN.x - p.x, n.z + LA_ORIGIN.z - p.z) < SOLID_OUT.FAR).map(n => ({ x: n.x + LA_ORIGIN.x, z: n.z + LA_ORIGIN.z }));
+        for (const steps = solidWayOutSteps({ x: p.x, z: p.z }, p.y, nodes); ;) { let r; const t0 = performance.now(); do r = steps.next(); while (!r.done && performance.now() - t0 < 4); if (r.done) return r.value; await laWait(16); if (laTrip.abort) return null; }
+      };
+      let O = await search();
+      if (O && O.through) { await laWait(5000); O = await search(); }   // (somebody or something that goes away again)
+      const walk = async pts => { if (pts.length) await laWalk(pts.map(q => ({ x: q.x, z: q.z, y: p.y }))); };
+      try {
+        if (O && O.through) { await walk(O.inside); solidLetThrough(O.through); await walk([O.through]); }
+        if (O) await walk(O.way);
+      } catch (x) { if (!x || !x.solid) throw x; }
+      state.moodTitle = 'Thinking of something else to do in LA';
+      return Boolean(O);
+    }
+
 // --- The day in LA ----------------------------------------------------------------------------------
 async function laLife(resume = false) {
       // A cancelled departure may still have a visit finishing. Keep that loop.
@@ -182,7 +215,7 @@ async function laLife(resume = false) {
             }
           } catch (e) {
             if (e && e.laRedirect) laLifeNow.redirect = false;
-            else console.warn('LA activity', act.key, e);
+            else { console.warn('LA activity', act.key, e); await laTurnBack(e, act.key, act.place || (laLifeNow.at !== 'station' && laLifeNow.at)); }
           } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
           if (!laLifeNow.errand) await laWait(1500);
@@ -217,11 +250,13 @@ async function laLifeStop() {
         laTrip.inHall = false;
         return laAtWalkPoint(laWorld?.places?.station?.door);
       };
-      for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
+      for (let attempt = 0, held = 0; attempt < 2 + held && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
-        try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
+        // (something solid in the way: once more, and then once more let through it)
+        try { await laGoTo('station'); } catch (e) { if (e && e.solid && held < 2) { held++; await laTurnBack(e); laLifeNow.bridge = !laLifeNow.bridgeTried; } else if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
         while (!atStation() && laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
       }
+      laLifeNow.bridge = undefined;
       const ready = laTrip.phase === 'leaving-la' && atStation();
       // The station walk itself can fulfill a request, including a zero-length walk.
       if (ready && laLifeNow.errand?.id === 'station') {
@@ -241,7 +276,7 @@ function laPickActivity(W) {
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
-        .filter(x => x.w > 0 && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));
+        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));
       const total = list.reduce((t, x) => t + x.w, 0);
       if (!total) return null;
       let r = Math.random() * total;
@@ -264,7 +299,7 @@ LA_ACTIVITIES.push({
     return unseen > 0 ? 2.2 : 1;
   },
   async run(W) {
-    const ids = Object.keys(W.places || {}).filter(id => id !== laLifeNow.at);
+    const ids = Object.keys(W.places || {}).filter(id => id !== laLifeNow.at && !laShutNow(id));
     if (!ids.length) return;
     const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
     const pool = unseen.length ? unseen : ids;
@@ -805,7 +840,7 @@ async function laErrandRunOne() {
         if (err && err.laRedirect) { laLifeNow.redirect = false; e.resolve(false); return; }
         e.resolve(false);
         if (laTrip.abort) throw err;
-        console.warn('LA errand', e.id, err);
+        console.warn('LA errand', e.id, err); await laTurnBack(err, e.id);
         return;
       }
       if (ok) laDiscoverHere(e.id, W);

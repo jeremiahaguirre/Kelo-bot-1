@@ -37,7 +37,7 @@ function farmBarnSolids() {
         for (const [x, z, hw, hd, wall] of L) { const p = farmInAt('barn', x, z); out.push({ x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, barn: true, low: !wall }); }
       }
       // (his straw in the north bay, as far as it reaches)
-      const S = FARM_BALES.straw[0], n = farmBaleStock().straw, rows = Math.min(S.nz, Math.ceil(n / (S.nx * S.ny)));
+      const S = FARM_BALES.straw[0], rows = farmStrawRows();
       if (rows) { const d = rows * 0.47, p = farmInAt('barn', S.x + S.nx * 0.455, S.z + d / 2); out.push({ x: p.x, z: p.z, hw: S.nx * 0.455 * FARM_U, hd: d / 2 * FARM_U, farm: true, barn: true, low: true }); }
       return out;
     }
@@ -209,6 +209,8 @@ const FARM_BALES = {
 };
 // (hay.lift: taken off the wagon and not up yet)
 function farmBaleStock() { const X = farm2State(); return { hay: Math.max(0, Math.floor((X.hay.square || 0) - (X.hay.lift || 0))), straw: Math.max(0, Math.floor(farmStock('bedding') / FARM_BALES.strawM3 + 1e-6)) }; }
+// Rows of his straw in the north bay, from the wall on. (What is in his way there was made anew every 24 bales, a row has 16: with a row gone the old pile still held him off the next)
+function farmStrawRows() { const S = FARM_BALES.straw[0]; return Math.min(S.nz, Math.ceil(farmBaleStock().straw / (S.nx * S.ny))); }
 // Where the n bales lie: [x, y (their underside), z, turn], the barn's own metres
 function farmBaleSpots(kind, n) {
       const out = [];
@@ -294,6 +296,10 @@ function farmFar(key, C, moving) {
     }
 // Shown or not; hidden it is still in his way (js/solid.js)
 // (rest: hidden, and he is not by its building: nothing in there moves and nobody asks after it, js/matrixfast.js need not go through it in every picture)
+// Small parts of a hut that are the only ones of their surface in the picture (a dial, a nipple's water, a copper elbow): each new surface costs a picture as much as
+// a whole wall, and through a half metre window nothing is made out of them from FARM_ODD metres off. `list`: the parts, `out`: how far the lens is from its walls
+const FARM_ODD = 5;
+function farmInOdd(list, out) { if (!list) return; const on = out < FARM_ODD; for (const o of list) { const lit = o.material.emissiveIntensity > 0 && o.material.emissive.getHex() !== 0, v = on || (lit && /^own\.lens/.test(o.material.name)); if (o.visible !== v) { o.visible = v; o.userData.solidKept = !v; } } }
 function farmInShow(o, on) {
       if (!o) return; if (o.visible !== on || o.userData.solidKept === on) { o.visible = on; o.userData.solidKept = !on; }
       if (on) { o.userData.rest = false; return; } if (o.userData.restAt === undefined && o.parent) { const e = o.matrixWorld.elements; if (e[12] || e[14]) o.userData.restAt = farmPlaceAt(e[12], e[14]); }
@@ -323,7 +329,7 @@ function farmInsideFrame(now) {
       // (the insides are there now, or his straw is more or less: his way round them too)
       // (asked every eighth frame: counting his straw in each was a third of what this costs while nobody is near)
       if (!I.solidSig || (I.round = (I.round || 0) + 1) % 8 === 0) {
-        const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, Math.ceil(farmBaleStock().straw / 24)].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
+        const known = [Boolean(farmBarnSolidsHave('barnIn')), Boolean(farmBarnSolidsHave('stalls')), (farmState().buildings.stalls || {}).stage, farmStrawRows()].join(); if (I.solidSig !== known) { I.solidSig = known; farmBuildingObstacles(); }
       }
       // the doors: for whoever comes to one, him, an animal, or somebody looking round
       near.n = near.s = near.pen0 = near.pen1 = near.hurry = false;

@@ -135,13 +135,14 @@ const AIR_PREFLIGHT = {
   helicopter: ['Fuel full, sample clean.', 'Oil and hydraulics in the green.', 'Rotor blades: no nicks, tie-down off.', 'Skids and tail rotor clear. Ready.'],
   balloon: ['Envelope: no tears, the vent line runs free.', 'Burner test: good flame on both valves.', 'Fuel tanks full, hoses tight.', 'Basket ropes and karabiners checked.']
 };
+const AIR_SAME_OUTING_MS = 60000, airLanded = { id: null, at: 0 };   // (the last one he set down, and when)
 async function airPreflight(v) {
       const kind = typeof flyKindOf === 'function' ? flyKindOf(v) : null;
       if (!kind || !AIR_PREFLIGHT[kind]) return;
       const m = vehicleMeshes[v.id];
-      const r = (typeof flyRadiusOf === 'function' ? flyRadiusOf(v) : 4) + 1.4, a0 = v.rotY || 0;
+      const r = kind === 'balloon' ? 2.8 : (typeof flyRadiusOf === 'function' ? flyRadiusOf(v) : 4) + 1.4, a0 = v.rotY || 0;   // (round the basket, under the envelope: at the envelope's width he read its gauges from 11 u off)
       state.moodEmoji = kind === 'balloon' ? '🎈' : kind === 'plane' ? '✈️' : '🚁';
-      state.moodTitle = 'Preflight walk-around';
+      keloStepAt('Preflight walk-around', kind === 'balloon' ? 'the hot air balloon' : kind === 'plane' ? 'the airplane' : 'the helicopter', v, '', r + 4);
       // (from the corner nearest to him: to the far one first he went out under the wing, along its struts)
       const corner = i => { const a = a0 + Math.PI / 4 + i * Math.PI / 2; return Math.hypot(v.x + Math.cos(a) * r - state.botPos.x, v.z - Math.sin(a) * r - state.botPos.z); };
       const i0 = [0, 1, 2, 3].reduce((b, i) => (corner(i) < corner(b) - 0.05 ? i : b), 0);
@@ -166,8 +167,13 @@ if (typeof driveVehicle === 'function') {
   const airBaseDrive = driveVehicle;
   driveVehicle = async function (v, target, label, opts) {
       const kind = typeof flyKindOf === 'function' ? flyKindOf(v) : null;
-      if (kind && kind !== 'plane' && state.riding !== v.id) await airPreflight(v);
-      return airBaseDrive(v, target, label, opts);
+      if (!kind || kind === 'plane') return airBaseDrive(v, target, label, opts);
+      // (the way home, a moment after he set down on the way out: he looked it over before he left, and gets back in. It was walked round again there, a
+      // "Preflight walk-around" of 25 s after a landing)
+      if (state.riding !== v.id && !(airLanded.id === v.id && performance.now() - airLanded.at < AIR_SAME_OUTING_MS)) await airPreflight(v);
+      const there = await airBaseDrive(v, target, label, opts);
+      if (there !== false) { airLanded.id = v.id; airLanded.at = performance.now(); }
+      return there;
     };
 }
 if (typeof flyPlaneCircuit === 'function') {

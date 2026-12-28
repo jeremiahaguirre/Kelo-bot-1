@@ -17,7 +17,7 @@ const FARM_MILK = {
 };
 const farmMilk = { t: 0, man: 0, k: 0, door: [0, 0], gate: [1, 0], arm: 0, lever: 0, cow: null, lens: [], tools: {}, p: {}, l: {}, h: {} };
 const farmMilkAt = (x, z) => farmInAt('milkhouse', x, z), farmMilkV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('milkhouse', x, z); return o.set(q.x, farmBuildingMeshes.milkhouse.position.y + FARM_MILK.floor + y * FARM_U, q.z); };
-function farmMilkMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.milkhouse, b = farmState().buildings.milkhouse; return Boolean(g && g.userData.glb && g.userData.doors && b && b.stage === 'done') && g; }
+function farmMilkMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.milkhouse, b = farmBuiltAt('milkhouse'); return Boolean(g && g.userData.glb && g.userData.doors && b && b.stage === 'done') && g; }
 function farmMilkSolids() {
       const sc = farmMilkMade() && farmBarnSolidsHave('milkhouse'), L = sc && sc.userData.solids; if (!L) return null; const C = FARM_MILK.cow, put = ([x, z, hw, hd, wall]) => { const p = farmMilkAt(x, z); return { x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, milk: true, low: !(wall || Math.abs(x) > 3.8 || Math.abs(z) > 3.8) }; };
       return [...L, [C.x, 3.93, C.hw, 0.07, 1], [C.x, -3.93, C.hw, 0.07, 1]].map(put);   // (the cows' doorways are not his)

@@ -934,7 +934,7 @@ function commitUpgradeToRepo(rec) {
       repo.updated = 'Just now';
       repo.commitMsg = `${rec.version > 1 ? 'feat: update' : 'feat: add'} ${rec.name} (v${rec.version})`;
       repo.code = JSON.stringify(rec.code, null, 2).slice(0, 4000);
-      state.githubCommits = (state.githubCommits || 0) + 1;
+      githubCountCommit();
     }
 
 // He codes an upgrade: walk to NetNode, write it (AI or template), check it, then walk over and

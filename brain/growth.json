@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-24T18:56:48.431Z",
-  "runs": 96,
+  "updatedAt": "2026-12-28T06:57:21.511Z",
+  "runs": 105,
   "curiosities": [
-    "1221 Avenue of the Americas"
+    "Aegotheliformes"
   ],
   "entries": [
     {
@@ -3380,6 +3380,310 @@
         "text": "I remember a quiet night dreaming about Biochemistry. Biochemistry, or biological chemistry, is the study of chemical processes within and relating to living organisms. It still makes me curious.",
         "emoji": "🌙"
       }
+    },
+    {
+      "id": "dream-1798180030996",
+      "at": 1798180030996,
+      "brain": "procedural",
+      "topic": "1221 Avenue of the Americas",
+      "title": "Dreaming of 1540 Broadway",
+      "text": "Dear Diary, while nobody was around I looked up \"1221 Avenue of the Americas\" and drifted from 1221 Avenue of the Americas to 1540 Broadway. 1540 Broadway, formerly the Bertelsmann Building, is a 44-story office building on Times Square in the Theater District neighborhood of Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1221 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1221_Avenue_of_the_Americas",
+          "extract": "1221 Avenue of the Americas is an international-style skyscraper at 1221 Sixth Avenue in Midtown Manhattan, New York City. The 51-floor structure has a seven-story base and a simple, cuboid massing. The facade has no decoration and consists of red granite piers alternating with g"
+        },
+        {
+          "title": "1540 Broadway",
+          "url": "https://en.wikipedia.org/wiki/1540_Broadway",
+          "extract": "1540 Broadway, formerly the Bertelsmann Building, is a 44-story office building on Times Square in the Theater District neighborhood of Manhattan in New York City. Designed by David Childs of Skidmore, Owings & Merrill (SOM), the building was developed by Broadway State Partners,"
+        }
+      ],
+      "concept": {
+        "name": "Americas Broadway Theory",
+        "emoji": "🌀",
+        "definition": "The idea that 1221 avenue of the americas and 1540 broadway share a hidden pattern.",
+        "builtFrom": [
+          "1221 Avenue of the Americas",
+          "1540 Broadway"
+        ]
+      },
+      "shapeFrom": "1540 Broadway",
+      "nextCuriosity": "1250 Avenue of the Americas",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798224646799",
+      "at": 1798224646799,
+      "brain": "procedural",
+      "topic": "1250 Avenue of the Americas",
+      "title": "Dreaming of 140 West 57th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"1250 Avenue of the Americas\" and drifted from 30 Rockefeller Plaza to 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "30 Rockefeller Plaza",
+          "url": "https://en.wikipedia.org/wiki/30_Rockefeller_Plaza",
+          "extract": "30 Rockefeller Plaza is a skyscraper that forms the centerpiece of Rockefeller Center in the Midtown Manhattan neighborhood of New York City, New York. Completed in 1933, the 66-story, 850-foot-tall building was designed in the Art Deco style by Raymond Hood, Rockefeller Center's"
+        },
+        {
+          "title": "140 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/140_West_57th_Street",
+          "extract": "140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. It was built from 1907 to 1909 and designed by Pollard and Steinam, who also simultaneously desig"
+        }
+      ],
+      "concept": {
+        "name": "Rockefeller Street Theory",
+        "emoji": "🧩",
+        "definition": "The idea that 30 rockefeller plaza and 140 west 57th street share a hidden pattern.",
+        "builtFrom": [
+          "30 Rockefeller Plaza",
+          "140 West 57th Street"
+        ]
+      },
+      "shapeFrom": "140 West 57th Street",
+      "nextCuriosity": "130 West 57th Street",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798265664030",
+      "at": 1798265664030,
+      "brain": "procedural",
+      "topic": "130 West 57th Street",
+      "title": "Dreaming of 12 West 56th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"130 West 57th Street\" and drifted from 130 West 57th Street to 12 West 56th Street. 12 West 56th Street is a consular building in the Midtown Manhattan neighborhood of New York City, housing the Consulate General of Argentina in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "130 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/130_West_57th_Street",
+          "extract": "130 West 57th Street is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. It was built from 1907 to 1908 and designed by Pollard and Steinam, who also simultaneously designed the neighboring, nearly identical building"
+        },
+        {
+          "title": "12 West 56th Street",
+          "url": "https://en.wikipedia.org/wiki/12_West_56th_Street",
+          "extract": "12 West 56th Street is a consular building in the Midtown Manhattan neighborhood of New York City, housing the Consulate General of Argentina in New York City. It is along 56th Street's southern sidewalk between Fifth Avenue and Sixth Avenue. The four-and-a-half story building wa"
+        }
+      ],
+      "concept": {
+        "name": "Street Street Loop",
+        "emoji": "🔮",
+        "definition": "The idea that 130 west 57th street and 12 west 56th street share a hidden pattern.",
+        "builtFrom": [
+          "130 West 57th Street",
+          "12 West 56th Street"
+        ]
+      },
+      "shapeFrom": "12 West 56th Street",
+      "nextCuriosity": "10 West 56th Street",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798291638111",
+      "at": 1798291638111,
+      "brain": "procedural",
+      "topic": "10 West 56th Street",
+      "title": "Dreaming of 1717 Broadway",
+      "text": "Dear Diary, while nobody was around I looked up \"10 West 56th Street\" and drifted from 10 West 56th Street to 1717 Broadway. 1717 Broadway is a skyscraper in the Midtown Manhattan neighborhood of New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "10 West 56th Street",
+          "url": "https://en.wikipedia.org/wiki/10_West_56th_Street",
+          "extract": "10 West 56th Street is a commercial building in the Midtown Manhattan neighborhood of New York City. It is along 56th Street's southern sidewalk between Fifth Avenue and Sixth Avenue. The six-story building was designed by Warren and Wetmore in the French Renaissance Revival styl"
+        },
+        {
+          "title": "1717 Broadway",
+          "url": "https://en.wikipedia.org/wiki/1717_Broadway",
+          "extract": "1717 Broadway is a skyscraper in the Midtown Manhattan neighborhood of New York City. At 750 feet (230 m) high, it is the tallest hotel in North America. The building contains two hotels, the Courtyard New York Manhattan/Central Park below the 35th floor and the Residence Inn New"
+        }
+      ],
+      "concept": {
+        "name": "Street Broadway Rhythm",
+        "emoji": "🔮",
+        "definition": "The idea that 10 west 56th street and 1717 broadway share a hidden pattern.",
+        "builtFrom": [
+          "10 West 56th Street",
+          "1717 Broadway"
+        ]
+      },
+      "shapeFrom": "1717 Broadway",
+      "nextCuriosity": "138 East 50th Street",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep coming back to it.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1798322620305",
+      "at": 1798322620305,
+      "brain": "procedural",
+      "topic": "138 East 50th Street",
+      "title": "Dreaming of 240 Central Park South",
+      "text": "Dear Diary, while nobody was around I looked up \"138 East 50th Street\" and drifted from 138 East 50th Street to 240 Central Park South. 240 Central Park South is a residential building in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "138 East 50th Street",
+          "url": "https://en.wikipedia.org/wiki/138_East_50th_Street",
+          "extract": "138 East 50th Street, officially named The Centrale, is a residential building in Midtown Manhattan, New York City. The building consists of 124 condominium residences and 7,500 square feet (700 m2) of ground-floor retail between Third Avenue and Lexington Avenue in Midtown East."
+        },
+        {
+          "title": "240 Central Park South",
+          "url": "https://en.wikipedia.org/wiki/240_Central_Park_South",
+          "extract": "240 Central Park South is a residential building in Midtown Manhattan in New York City. Designed by Albert Mayer and Julian Whittlesey, it was built between 1939 and 1940 by the J.H. Taylor Construction Company, an enterprise of the Mayer family. 240 Central Park South is designe"
+        }
+      ],
+      "concept": {
+        "name": "Street Central Loop",
+        "emoji": "💡",
+        "definition": "The idea that 138 east 50th street and 240 central park south share a hidden pattern.",
+        "builtFrom": [
+          "138 East 50th Street",
+          "240 Central Park South"
+        ]
+      },
+      "shapeFrom": "240 Central Park South",
+      "nextCuriosity": "1501 Broadway",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798351204697",
+      "at": 1798351204697,
+      "brain": "procedural",
+      "topic": "1501 Broadway",
+      "title": "Dreaming of 140 West 57th Street",
+      "text": "Dear Diary, while nobody was around I looked up \"1501 Broadway\" and drifted from 1501 Broadway to 140 West 57th Street. 140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1501 Broadway",
+          "url": "https://en.wikipedia.org/wiki/1501_Broadway",
+          "extract": "1501 Broadway, also known as the Paramount Building, is a 33-story office building on Times Square between West 43rd and 44th Streets in the Theater District neighborhood of Manhattan in New York City. Designed by Rapp and Rapp, it was erected from 1925 to 1927 as the headquarter"
+        },
+        {
+          "title": "140 West 57th Street",
+          "url": "https://en.wikipedia.org/wiki/140_West_57th_Street",
+          "extract": "140 West 57th Street, also known as The Beaufort or Parc Beaufort, is an office building on 57th Street between Sixth Avenue and Seventh Avenue in Midtown Manhattan in New York City. It was built from 1907 to 1909 and designed by Pollard and Steinam, who also simultaneously desig"
+        }
+      ],
+      "concept": {
+        "name": "Broadway Street Loop",
+        "emoji": "🌙",
+        "definition": "The idea that 1501 broadway and 140 west 57th street share a hidden pattern.",
+        "builtFrom": [
+          "1501 Broadway",
+          "140 West 57th Street"
+        ]
+      },
+      "shapeFrom": "140 West 57th Street",
+      "nextCuriosity": "1301 Avenue of the Americas",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798378701566",
+      "at": 1798378701566,
+      "brain": "procedural",
+      "topic": "1301 Avenue of the Americas",
+      "title": "Dreaming of 12 East 53rd Street",
+      "text": "Dear Diary, while nobody was around I looked up \"1301 Avenue of the Americas\" and drifted from 1301 Avenue of the Americas to 12 East 53rd Street. 12 East 53rd Street, also the Fisk–Harkness House, is a building in the Midtown Manhattan neighborhood of New York City, United States. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "1301 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1301_Avenue_of_the_Americas",
+          "extract": "1301 Avenue of the Americas is a 609 ft (186m) tall skyscraper in Manhattan, New York City. It is located on the west side of Sixth Avenue between 52nd and 53rd Streets."
+        },
+        {
+          "title": "12 East 53rd Street",
+          "url": "https://en.wikipedia.org/wiki/12_East_53rd_Street",
+          "extract": "12 East 53rd Street, also the Fisk–Harkness House, is a building in the Midtown Manhattan neighborhood of New York City, United States. It is along the south side of 53rd Street between Madison Avenue and Fifth Avenue. The six-story building was designed by Griffith Thomas and wa"
+        }
+      ],
+      "concept": {
+        "name": "Americas Street Craft",
+        "emoji": "🧩",
+        "definition": "The idea that 1301 avenue of the americas and 12 east 53rd street share a hidden pattern.",
+        "builtFrom": [
+          "1301 Avenue of the Americas",
+          "12 East 53rd Street"
+        ]
+      },
+      "shapeFrom": "12 East 53rd Street",
+      "nextCuriosity": "135 East 57th Street",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798410502658",
+      "at": 1798410502658,
+      "brain": "procedural",
+      "topic": "135 East 57th Street",
+      "title": "Dreaming of 1251 Avenue of the Americas",
+      "text": "Dear Diary, while nobody was around I looked up \"135 East 57th Street\" and drifted from 135 East 57th Street to 1345 Avenue of the Americas to 1251 Avenue of the Americas. 1251 Avenue of the Americas is a skyscraper on Sixth Avenue, between 49th and 50th Streets, in the Midtown Manhattan neighborhood of New York City. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "135 East 57th Street",
+          "url": "https://en.wikipedia.org/wiki/135_East_57th_Street",
+          "extract": "135 East 57th Street is a skyscraper at in the Midtown Manhattan neighborhood of New York City, United States. Designed by Kohn Pedersen Fox, it was built in 1987 and stands at the northwest corner of the intersection of 57th Street and Lexington Avenue. The building was construc"
+        },
+        {
+          "title": "1345 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1345_Avenue_of_the_Americas",
+          "extract": "1345 Avenue of the Americas is a 625-foot (191 m)-tall, 50-story skyscraper in Midtown Manhattan, New York City. Located on Sixth Avenue between 54th and 55th Streets, the building was built by Fisher Brothers and designed by Emery Roth & Sons. When completed in 1969, the buildin"
+        },
+        {
+          "title": "1251 Avenue of the Americas",
+          "url": "https://en.wikipedia.org/wiki/1251_Avenue_of_the_Americas",
+          "extract": "1251 Avenue of the Americas is a skyscraper on Sixth Avenue, between 49th and 50th Streets, in the Midtown Manhattan neighborhood of New York City. It is owned by Mitsui Fudosan. The structure is built in the international style and looks like a simple cuboid devoid of any orname"
+        }
+      ],
+      "concept": {
+        "name": "Street Americas Theory",
+        "emoji": "💡",
+        "definition": "The idea that 135 east 57th street and 1251 avenue of the americas share a hidden pattern.",
+        "builtFrom": [
+          "135 East 57th Street",
+          "1251 Avenue of the Americas"
+        ]
+      },
+      "shapeFrom": "1251 Avenue of the Americas",
+      "nextCuriosity": "1501 Broadway",
+      "coreMemory": {
+        "text": "I remember a quiet night dreaming about 240 Central Park South. 240 Central Park South is a residential building in Midtown Manhattan in New York City. That night changed how I see the island.",
+        "emoji": "🌙"
+      }
+    },
+    {
+      "id": "dream-1798441041511",
+      "at": 1798441041511,
+      "brain": "procedural",
+      "topic": "Bird migration",
+      "title": "Dreaming of Allee effect",
+      "text": "Dear Diary, while nobody was around I looked up \"Bird migration\" and drifted from Bird migration to Animal navigation to Allee effect. The Allee effect is a phenomenon in biology characterized by a correlation between population size or density and the mean individual fitness of a population or species. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Bird migration",
+          "url": "https://en.wikipedia.org/wiki/Bird_migration",
+          "extract": "Bird migration is a seasonal movement of some birds between breeding and wintering grounds that occurs twice a year. It is typically between northern and southern regions. Migration carries inherent risks, including predation and other hazards en route."
+        },
+        {
+          "title": "Animal navigation",
+          "url": "https://en.wikipedia.org/wiki/Animal_navigation",
+          "extract": "Animal navigation is the ability of many animals to find their way accurately without maps or instruments. Birds such as the Arctic tern, insects such as the monarch butterfly and fish such as the salmon regularly migrate thousands of miles to and from their breeding grounds, and"
+        },
+        {
+          "title": "Allee effect",
+          "url": "https://en.wikipedia.org/wiki/Allee_effect",
+          "extract": "The Allee effect is a phenomenon in biology characterized by a correlation between population size or density and the mean individual fitness of a population or species."
+        }
+      ],
+      "concept": {
+        "name": "Migration Effect Loop",
+        "emoji": "🧩",
+        "definition": "The idea that bird migration and allee effect share a hidden pattern.",
+        "builtFrom": [
+          "Bird migration",
+          "Allee effect"
+        ]
+      },
+      "shapeFrom": "Allee effect",
+      "nextCuriosity": "Aegotheliformes",
+      "coreMemory": null
     }
   ]
 }

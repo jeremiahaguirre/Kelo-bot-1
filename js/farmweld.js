@@ -15,7 +15,7 @@ const farmWeld = { t: 0, on: false, hinge: null, crack: null, bead: null, hood: 
 // Hood, gloves and machine are the corner's own; its gas and wire are the Welding Studio's, the same bottle and spool (js/itemuse.js): one weld's worth a time, and what is out is asked for at the Post Office as there
 const farmWeldPlan = () => ({ process: 'mig', metal: 'steel', key: 'weld_mig', info: WELD_PROCESSES.mig, consumables: WELD_CONSUMABLES.mig.steel });
 const farmWeldStocked = () => WELD_CONSUMABLES.mig.steel.every(m => hasItem(m.re));
-const farmWeldOffer = () => farmWeldStocked() || !jobKnown('weld_mig') || !(Date.now() - farmWeld.asked < 4 * 60000);   // (out of it he asks once, and again after four minutes)
+const farmWeldOffer = () => farmWeldStocked() || !(Date.now() - farmWeld.asked < 30 * 60000);   // (not read up on it yet, or out of steel and wire: he sees to that once, and again after half an hour. Every few minutes his farm's task said "waiting for a better moment")
 function farmWeldPlace() { return Boolean(farmShedOpen() && farmShedCorner() && farmGlbScene('shedIn') && typeof weldRig !== 'undefined' && weldRig.built); }
 function farmWeldAway() {
       const W = FARM_WELD, f = farmInFlip('shed'), U = FARM_U, face = Math.atan2(f, 0), rot = face - Math.PI, seam = farmShedV(W.seam.x, W.top, W.seam.z);
@@ -117,7 +117,7 @@ const FARM_WELD_GRIP = { l: [0.1, 0.01, -0.06], r: [0.1, 0.01, 0.06] };
 function farmWeldGrips(l, r) { const o = farmWeld.hinge; o.updateMatrixWorld(true); l.set(...FARM_WELD_GRIP.l).applyMatrix4(o.matrixWorld); r.set(...FARM_WELD_GRIP.r).applyMatrix4(o.matrixWorld); const a = keloGroup.rotation.y, side = v => (v.x - keloGroup.position.x) * Math.cos(a) - (v.z - keloGroup.position.z) * Math.sin(a); return side(l) >= side(r) ? { l, r } : { l: r, r: l }; }
 async function farmShedWeld() {
       const W = FARM_WELD, C = farmWeld, S = weldSetupState(); if (!farmWeldPlace()) return farmRouteWait('reaching the machine shed');
-      const job = GROUND_JOBS.weld_mig; if (!groundworkReady('weld_mig', 'The cracked hinge of the barn gate', { job: { ...job, tools: [], materials: WELD_CONSUMABLES.mig.steel } })) { C.asked = Date.now(); return false; }   // (he looks it up at NetNode first)
+      const job = GROUND_JOBS.weld_mig; if (!groundworkReady('weld_mig', 'The cracked hinge of the barn gate', { job: { ...job, tools: [], materials: WELD_CONSUMABLES.mig.steel } })) { C.asked = Date.now(); return jobKnown('weld_mig') ? { type: 'supply', label: 'steel and wire for the farm\'s welder' } : { type: 'skill', label: 'reading up on welding at NetNode' }; }   // (he looks it up at NetNode first)
       farmSay('Going to weld the gate hinge', '🔥', 'The barn gate\'s hinge has cracked along its barrel. A short bead and it swings again.');
       if (!(await farmShedStand(farmShedSpot(...W.bench.at, 0, -1)))) return farmRouteWait('reaching the machine shed'); await farmUntil(() => Boolean(C.hook), 6000); if (!C.hook || !weldRigTake('farm')) return false;
       const Q = new THREE.Quaternion().setFromAxisAngle(farmPackQ.up, farmInFlip('shed') < 0 ? Math.PI : 0), p = new THREE.Vector3(), lie = farmShedV(W.seam.x - 0.0185, W.top, W.seam.z).clone(); let ok = false, plan = weldLastPlan || null, struck = false;

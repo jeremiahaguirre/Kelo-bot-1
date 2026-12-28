@@ -944,6 +944,33 @@ function* laBuildStation(W) {
       { const O = LA_ORIGIN, b = { x0: O.x + hx0, x1: O.x + hx1, z0: O.z + hz0, z1: O.z + hz1, y0: PY, y1: PY + HH }; (W.glassRooms = W.glassRooms || []).push({ key: 'hall', box: b, walls: [b.z0, b.z1].map(at => ({ axis: 'x', at, a: b.x0, b: b.x1, y0: b.y0, y1: b.y1, holes: [] })), lid: () => true }); }
     }
 
+// The pillar's poster: how the train runs, and a map of the city with its places by number (drawn again once all of them stand)
+const LA_TIMES_PLACES = ['station', 'cafe', 'bank', 'park', 'officeTower', 'skyLounge', 'motors', 'sunsetThreads', 'brightByte', 'starLane', 'studioGate', 'stage2', 'pacificSurf', 'beach', 'arcade', 'wheel'];
+function laTimesMap(W) {
+      const c = document.createElement('canvas'), w = c.width = 1024, h = c.height = 1530, g = c.getContext('2d'), t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+      const text = (s, x, y, px, o = {}) => { g.fillStyle = o.c || '#0f172a'; g.font = `${o.b === false ? '' : 'bold '}${px}px Inter, Arial, sans-serif`; g.textAlign = o.a || 'left'; g.textBaseline = 'middle'; g.fillText(s, x, y, o.w); };
+      const draw = () => {
+        g.fillStyle = '#f8fafc'; g.fillRect(0, 0, w, h); g.fillStyle = '#0f3d5c'; g.fillRect(0, 0, w, 130); text('TIMES · MAP', 48, 68, 72, { c: '#ffffff' }); text('LA STATION', w - 48, 70, 44, { c: '#fbbf24', a: 'right' });
+        text('Trains to the Valley', 48, 190, 50); text('Platform 1', w - 48, 190, 50, { a: 'right' });
+        text('The train waits in the station and leaves when you are on board.', 48, 252, 32, { b: false, w: w - 96 }); g.fillStyle = '#0f3d5c'; g.fillRect(48, 292, w - 96, 5);
+        // the streets, north up, as they lie (js/lacity.js laStreetsPlan)
+        const S = laStreetsPlan(), xs = S.hs.flatMap(s => [s.a, s.b]), zs = S.vs.flatMap(s => [s.a, s.b]), x0 = Math.min(...xs) - 60, x1 = Math.max(...xs) + 40, z0 = Math.min(...zs), z1 = Math.max(...zs), B = { x: 48, y: 330, w: w - 96, h: 690 };
+        const k = Math.min(B.w / (x1 - x0), B.h / (z1 - z0)), X = x => B.x + (B.w - k * (x1 - x0)) / 2 + (x - x0) * k, Y = z => B.y + (B.h - k * (z1 - z0)) / 2 + (z - z0) * k;
+        g.save(); g.beginPath(); g.rect(B.x, B.y, B.w, B.h); g.clip(); g.fillStyle = '#e8ecdf'; g.fillRect(B.x, B.y, B.w, B.h);
+        if (W.promenade) { g.fillStyle = '#f0dfae'; g.fillRect(B.x, B.y, X(W.promenade.x0) - B.x, B.h); }
+        g.strokeStyle = '#9aa7b4'; g.lineWidth = 24; for (const pass of [0, 1]) { if (pass) { g.strokeStyle = '#ffffff'; g.lineWidth = 18; } g.beginPath(); S.hs.forEach(s => { g.moveTo(X(s.a), Y(s.z)); g.lineTo(X(s.b), Y(s.z)); }); S.vs.forEach(s => { g.moveTo(X(s.x), Y(s.a)); g.lineTo(X(s.x), Y(s.b)); }); g.stroke(); }
+        S.hs.forEach(s => text(s.name, X(s.a) + 60, Y(s.z), 17, { c: '#475569' })); S.vs.forEach(s => { g.save(); g.translate(X(s.x), Y(s.b) - 24); g.rotate(-Math.PI / 2); text(s.name, 0, 0, 17, { c: '#475569' }); g.restore(); });
+        g.restore(); g.strokeStyle = '#0f3d5c'; g.lineWidth = 4; g.strokeRect(B.x, B.y, B.w, B.h);
+        const P = LA_TIMES_PLACES.map(id => W.places && W.places[id]).filter(Boolean), at = [];
+        P.forEach((p, i) => { let x = X(p.door.x), y = Y(p.door.z); for (let n = 0; n < 12 && at.some(q => Math.hypot(q[0] - x, q[1] - y) < 38); n++) { x += Math.cos(n * 2.4) * 20; y += Math.sin(n * 2.4) * 20; } x = Math.max(B.x + 22, Math.min(B.x + B.w - 22, x)); at.push([x, y]);
+          g.beginPath(); g.arc(x, y, 18, 0, Math.PI * 2); g.fillStyle = p.id === 'station' ? '#dc2626' : '#0f3d5c'; g.fill(); text(String(i + 1), x, y + 1, 21, { c: '#ffffff', a: 'center' });
+          const cx = 48 + (i % 2) * 476, cy = 1078 + Math.floor(i / 2) * 53; text(String(i + 1), cx + 34, cy, 30, { c: p.id === 'station' ? '#dc2626' : '#0f3d5c', a: 'right' }); const n = p.name.replace(/^the /, ''); text((n[0].toUpperCase() + n.slice(1)) + (p.id === 'station' ? ' · you are here' : ''), cx + 52, cy, 30, { b: false, w: 410 }); });
+        t.needsUpdate = true;
+      };
+      draw(); laOnReady(async () => { for (let i = 0; i < 600 && !(W.places && LA_TIMES_PLACES.every(id => W.places[id])); i++) await new Promise(r => setTimeout(r, 500)); draw(); });
+      return t;
+    }
+
 // The transit hall inside: a polished terrazzo floor in 1.2 m slabs with metal strips between them, a skirting, lit panels in
 // the ceiling, and in its south half, off the ways he walks (the middle, door to door, and the footbridge's stair to the
 // north), a waiting area: rows of real waiting chairs back to back, bins, the timetable pillar, plants.
@@ -978,7 +1005,7 @@ function* laHallInside(W, g, R, PY, lampMat) {
       // the timetable pillar: both faces of it
       const p = plan.pillar, U = LA_U;
       laBox(g, 1.1 * U, 2.1 * U, 0.16 * U, M.steel, p.x, PY + 1.05 * U, p.z, { shadow: false });
-      const face = new THREE.MeshBasicMaterial({ map: laSignTexture('TIMES · MAP', { bg: '#f8fafc', fg: '#0f172a', w: 256, h: 384, font: 'bold 34px Inter, Arial, sans-serif' }) });
+      const face = new THREE.MeshBasicMaterial({ map: laTimesMap(W) });
       [1, -1].forEach(s => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.95 * U, 1.42 * U), face); q.position.set(p.x, PY + 1.25 * U, p.z + s * 0.085 * U); if (s < 0) q.rotation.y = Math.PI; g.add(q); });
       plan.plants.forEach((q, i) => ltrPlant(ltrIn(g, q.x, q.z, i * 1.3, PY), K, 1.8));
       laGarmentStock(g, plan.seats.map(s => ({ kind: 'seat', color: 0x1f2937, x: s.x, y: PY, z: s.z, ry: s.ry })).concat(plan.bins.map(b => ({ kind: 'bin', color: 0xb8bec6, x: b.x, y: PY, z: b.z, ry: 0 }))));

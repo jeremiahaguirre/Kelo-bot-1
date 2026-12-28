@@ -1,4 +1,34 @@
-# Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
+# Update 4 join #7 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since then only check scripts. LA on, seed 7, each alone, one play each.
+## Step 1, left by #6: done
+1. New entries haul:paver (72,-140) and haul:paver far (100,-22) in scripts/all-jobs-list.cjs, out and home, ours / live.
+   Near: true / true, 114 / 1207 s, he touches 0 / 33.08 s. Live hauls it; ours goes on its own tracks (loading place 48 u off, trip 67 u: over LL_TRACKS_SHARE 2/3, js/lowloader.js, from fix/whole-roads BUG-572). For the coordinator to decide; not changed. He then says "There's no open ground near", though there is a place, only too far off.
+   Far: out, ours hauls and sets it down 0.3 u from the spot (589 s, 172 on the deck); live gives up after 132 s. Home, ours FAILS: false after 60 s, paver left 167 u from its bay, and the low-loader, sent home after, stands behind the paver at (125,-20), "in the way", 208 u off. No loss (live never gets there), but a find without a number; cause not looked for.
+2. Live's save with an opened quarry (QUARRY=1 scripts/live-old-save.cjs live ours): 0 page errors, record the same (one new field, notch), excavator and dump truck stand clear. Set up by script, not in the middle of a shift.
+3. Quarry in snow (day 20), four pictures looked at: snow lies on ground, bench and road, faces bare. A drill's shadow without the drill in one of them: only from a camera away from his; near him it is drawn.
+4. Heavy wrecker, excavator at its last place: body 693 / 697 s true. Engine: "running" at the parts washer at 1522 / 1528 s on both, he 0 / 0.47 s; what comes after the washer NOT played.
+5. Tractor with disc and rake: not brought home on live either (disc 64 / 83 u off, rake 52 / 64). No loss.
+A play straight to the west from (104.7,-110.2) failed on both and was taken out again: it proved nothing.
+## Step 2: merges, TESTED SHA 7fb634fa1
+In it: fix/whole-roads 3f1d2a52a, fix/menu dd528a920, fix/update4-touches 8a7ffe70c, main 07d72f324, fix/fresh-eyes c6b98d406 (its tip ecb76595a, safety gear, NOT in). Affected tests 460, 479, 1 and 508 files, all pass; smoke 0, both builds.
+Live's saves on it (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors. Follow with a stuck stick and key (fol.cjs, Low, on foot, outdoors): holds; the live build before BUG-645 loses him.
+Frame times are of f7d83bc00 (ft.sh): by day both orders, 4 copies, mean at most +1.1 % (LA beach High, -1.7 / +3.9 by order), else ours is faster or level; night one order only, at most +1.8 %. The last part of the Low run had a syntax check beside it for some seconds.
+An engine job left alone at the washer: with LA he takes the train, so the entry "garage to the end" holds the LA trip back.
+## Played on 7fb634fa1 beside live (drive-7fb634fa1.json; LA, seed 7, each alone, one play), ours / live
+Engine job past the washer to its end ("garage to the end:engine ..."): pickup, dump truck, mixer, KX308, wrecker true on ours and on live, same times, he touches 0.03 to 0.7 / 2.0 to 5.8 s (wrecker live: see the file). Paver near true / true, 113 / 1207 s; far and home (BUG-630) true 824 s, live never gets there. Asphalt plant 413 / 410 s true. Quarry from the start: step 6, waits for explosives / stops at step 3.
+quarry:shift FALSE on ours at 1275 s ("machine out of reach", dump truck to the face, (-91,-162)), live false at 731 s: KNOWN, cured on fix/whole-roads (Driving #71: drvSize capped the 26 u screening plant at 18). Play it again after that join. Join #6 had it true before.
+do:paveRoad FALSE on both, BUG-659, the coordinator has it. Ours 4610.1 s, live 3543.6 s, title "Paving his road with asphalt", says "Now roll it flat and hard.", he at (-48,-44) / (-18,-32), free after, he touches 0.3 / 0.3 (snow shovel at (10.5,-12.6)), roller 0 / 0.14 s.
+## Step 2 again: TESTED SHA 0a9988a60, but the driving and farm entries are NOT played on it
+fix/farm-year 425c77be5 + fix/fresh-eyes3 fdae9502b (holds fresh-eyes2 0f59fdf59) on 7fb634fa1. Affected tests 412 of 412 files, smoke 0, both builds; live's saves (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors, all stand clear. Main is newer by docs only (5f981da55), not merged.
+## Next, in this order
+1. dr.sh: 193 entries (round, trip, drive, garage, fuel, farm, farmland, hauls) of 0a9988a60 beside live: NOT begun on any build. Build both (b/n19 = 0a9988a60, b/live = main 07d72f324 or 8bdb504c5), copy scripts/*.cjs and *.js to <scratch>/t4, put your scratchpad in dr.sh. In groups of five; every failure alone on both. Then the farm entries it leaves out: ^(farm2|farmbuild):. Known, not to be hunted: BUG-653, 654.
+2. Merge when the coordinator names them: fix/whole-roads (quarry shift, BUG-657), fix/cab-skins (conflicts in js/kelo-cab.js, scripts/all-jobs.cjs, GEMINI.md: keep both meanings), the safety gear (fix/fresh-eyes ecb76595a), main's docs. both.py keeps both sides of a notes conflict (python3 both.py ours|theirs GEMINI.md .claude/tasks.md). After each: affected tests with the base, smoke, both builds, old saves, a short play of what they share; then quarry:shift.
+3. The final check (step 3 of the job), with ft.sh: 6 copies, day and night. Frame times of 0a9988a60 and 7fb634fa1 were NOT measured.
+Not played by anyone here: a save from the middle of a quarry shift, Follow indoors or in a vehicle with a stuck stick.
+A trap: two commands waiting for one another by name (pgrep) see themselves; use ps -eo args | grep '^node ...'. A background command is stopped after two hours: start long plays with nohup.
+A trap: the stop hook asks for another author; GEMINI.md forbids it.
+
+# Before: Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.
 ## Done
 1. TESTED SHA f4d56e94e (game code of 08d560154): affected tests 245 files (2286 of 2287, the one was an edit of the job list, replaced by the checker's), smoke 0, both builds. The checker's list cac12e5f7 is in it.

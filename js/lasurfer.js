@@ -572,7 +572,7 @@ async function laSurfSession(ride, most = 3) {
       S.view = 'paddle';
       laSurferKeys([0.85, laSurfMirror({ ...LA_SURF_POSES.haul, x: 0.7, y: -0.6 })], [0.5, laSurfMirror({ ...LA_SURF_POSES.push, x: 0.5, y: 0.12, z: -1.1, yaw: -0.4 })], [0.5, 'push'], [0.4, 'lie']);   // (his hands on the deck, his legs up beside it, and only then over its rail)
       await laSurferDo(() => !S.keys);
-      state.moodTitle = 'Paddling out'; state.speechBubble = '';
+      state.moodTitle = 'Paddling out'; state.speechBubble = 'Out past where they break. Long, even strokes.';
       const outside = () => laSurferDOf(L.sWait, laSurferOutside());
       for (const [s, d] of inside ? LA_SURF_INSIDE.out : L.out) { if (laSurferHomeward()) break; await laSurferDo(dt => laSurferPaddle(s, d, dt) || laSurferHomeward()); }
       for (let n = 0, tries = 0; more(n) && tries < 8 && !laSurferHomeward(); tries++) {
@@ -668,10 +668,10 @@ async function laBodySurfSession(t0) {
       const S = laSurfer, C = LA_BODY_SURF, at = laSurfSD(keloGroup.position.x - LA_ORIGIN.x, keloGroup.position.z - LA_ORIGIN.z, {}), tally = { rode: 0 };
       laSurferOn(null, at.s, at.d, laSurferYaw(0, 1)); S.view = 'paddle';
       for (let n = 0; n < C.rides && (n < 1 || laJobLeft('la.surf.session', t0) > 0) && !laSurferHomeward(); n++) {
-        state.moodTitle = 'Swimming out through the surf'; state.speechBubble = '';
+        state.moodTitle = 'Swimming out through the surf'; state.speechBubble = 'Out to where the waves come in broken.';
         S.mode = 'lie'; laSurferKeys([0.5, { ...LA_SURF_POSES.push, y: -0.1, z: -0.8, pitch: 0.9, hands: 0 }], [0.6, 'lie']);
         await laSurferDo(dt => laSurferPaddle(C.s, C.out, dt, 2.6));
-        state.moodTitle = 'Waiting for white water';
+        state.moodTitle = 'Waiting for white water'; state.speechBubble = 'Treading water till a good one comes.';
         const tread = { ...LA_SURF_POSES.tread, x: 0, y: -1.5, z: 0, yaw: 0 }; laSurferKeys([0.9, tread]); S.mode = 'swim';
         let w = null;
         await laSurferDo(dt => {

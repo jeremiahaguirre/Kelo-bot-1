@@ -3,6 +3,22 @@
 Live = 5045ba95. "He touches" and "vehicles touch" are seconds spent going through things, ours / live.
 "group only" = played once in a group of five, which can be spoiled by a vehicle left standing: it confirms nothing by itself.
 
+## Where it stands (2026-12-28, 18:50 UTC)
+
+Checked against live 5045ba95. Game code of ours: part 1 f871ad72e, part 2 4e42caf55, part 3 08d560154 and 74984ff89. The newer the state, the more it counts.
+
+- TOUCHES, the 148 older jobs: in none does Kelo or a vehicle go through things more than 1 s longer than live; he much less on the farm (lane 2.0 / 27.6 s, harvest 0 / 16.6 s).
+- LOST: none open that I know of. The losses of part 1 (mixer and heavy wrecker in the garage, plough, grain truck, big tractor, round bales) were taken by Update 4 join #6, who reports them cured or the check's own fault; of these I replayed only round bales (true). farmland:grade and drain, "lost" in part 2, were the check's own fault: true on both when asked rightly.
+- WORSE than live, open: farm2:haul grain to sell. Fails on both, but ours never ends. Cause below.
+- NEW in update 4 and not working: farm2:bed the stalls. Cause below.
+- NEW in update 4, touches: farm2:house:meal, he 4.8 s, about 7 cm into farmInside:farmhouse at 350.1,-44.6 (which piece: not looked up).
+- NOT DONE: 74984ff89 brought new driving, trips and quarry code; of that only the entries of part 3's last table were played. The final build needs the whole run (all entries, both builds). Parts 1 and 2 took 118 min in groups plus about 80 min alone for 80 of 126 pairs, and 187 min, on 4 cores each: plan for 7 hours or more, or split it with --only over machines.
+
+### The two causes (no game code changed here)
+
+1. The grain haul hangs (farmHaulSale, js/farm.js). The delivery place, lane[0]+2 = 314,-21, lies close outside the gate he has just shut. After the delivery he backs only to 308.1,-22.3 and gets out to open the gate; from 310.4,-24.5 he does not get past his own truck to the chain at 318,-18, climbs in and out again, without end. farmGo stops its clock while the gate is busy, so no limit runs, and farmBusy stays 'haul' (by the code no other farm job starts then; not played). Live never reaches the delivery place and gives up after 356 s. Possible cures, not tried: deliver further out, or limit the tries at the gate.
+2. Bedding the stalls (farmBarnBedStalls, js/farmbarnwork.js). First bale laid; for the second he goes back to the stack and stops at -6.91,-11.48 (the barn's metres), 0.5 m short of his place at -7.355,-11.695, for good, so farmBaleTake returns null and the chore says "try again later". The same on every try, with 67 bales in store (one 10 m3 load, as the game buys it). What holds him there: not found. With other numbers of bales: not played. By reading only: with more than about 128 bales the last lies in the loft and he takes none at all.
+
 ## The command (the same for the final build)
 
     npm ci && npm run build:site                        # in this checkout; copy _site to <ours>
@@ -184,10 +200,93 @@ Others:
 - la place:plaza by Kuber (g): false after 163 s, no reason given (he does say "Free Kuber ride to the downtown plaza!").
 - la place:park by Kuber (g): "Something is in the way and I can't get through to it. I'll come back when the way is clear." (at 11944,204)
 
-### Correction: two more losses on f871ad72e
+### Correction: two more losses on f871ad72e (taken by join #6)
 
 garage:engine of the concrete mixer truck and of the heavy wrecker look like "fail on both", but live drives in and gets the work going (parts washer running, 1635 s and 1528 s), ours never gets in: "I couldn't get into the Workshop just now. I'll try the Garage lift bay later." The same words as their other garage losses.
 
-## Part 2: touches of the 148 older jobs, ours = 20b0c7842 (trial/update4c 4e42caf55 plus this job list)
+## Part 2: touches of the 148 older jobs, ours = 4e42caf55's game code
 
-Playing since 13:28 UTC 2026-12-28, not finished.
+Ran to its own end (187 min); what failed or differed was played again alone. farmland:grade and farmland:drain below are WRONG, see part 3.
+la:coast:pacificSurf is meant to be longer (new waves, the coordinator's word).
+
+148 jobs, 117 alike, 33 fail on both.
+
+| job | what | seconds ours / live | he touches s | vehicles touch s | answer when not true, ours / live |
+|---|---|---|---|---|---|
+| drive:low-loader: a heavy-haul | won he less | 102.6 / 81.6 | 0 / 1.13 | 0 / 0 |  / false |
+| farm2:BottleMilk | faster | 109.9 / 1212.5 | 0 / 0 | 0 / 0 |  |
+| farm2:FeedCattle | he less (group only) | 480.1 / 502.7 | 0 / 4.57 | 0 / 0 |  |
+| farm2:SprayOrchard apple | he less (group only) | 509.8 / 524.6 | 0 / 1.36 | 0 / 0 |  |
+| farm2:SprayOrchard cherry | he less (group only) | 506.5 / 534.5 | 0 / 1.36 | 0 / 0 |  |
+| farm:field bale | he less (group only) | 485.7 / 484.2 | 0 / 4.6 | 0 / 0 |  |
+| farm:field balesq | he less (group only) | 488.9 / 481 | 0 / 4.6 | 0 / 0.47 |  |
+| farm:field cultivate | he less (group only) | 548.2 / 532.6 | 0 / 1.36 | 0 / 0 |  |
+| farm:field dig | he less (group only) | 624.9 / 614.2 | 0 / 1.36 | 0 / 0 |  |
+| farm:field fertilize | he less (group only) | 378.1 / 409.1 | 0 / 4.43 | 0 / 0 |  |
+| farm:field harvest | he less | 1005.3 / 1036.4 | 0 / 16.64 | 0 / 0 |  |
+| farm:field mow | he less (group only) | 451.8 / 429.3 | 0 / 4.6 | 0 / 0 |  |
+| farm:field orchardspray | he less (group only) | 524.2 / 516.6 | 0 / 1.36 | 0 / 0 |  |
+| farm:field plant | he less (group only) | 577.9 / 565.1 | 0 / 1.36 | 0 / 0 |  |
+| farm:field rake | he less (group only) | 452.6 / 442.8 | 0 / 4.6 | 0 / 0 |  |
+| farm:field seed | he less (group only) | 432.6 / 428.5 | 0 / 4.6 | 0 / 0 |  |
+| farm:field spray | he less (group only) | 427.7 / 422.8 | 0 / 4.6 | 0 / 0 |  |
+| farm:field ted | he less veh less (group only) | 417.2 / 426.8 | 0 / 4.6 | 0 / 2.17 |  |
+| farm:field till | he less (group only) | 638.1 / 626.1 | 0 / 1.36 | 0 / 0 |  |
+| farm:from the start | he less | 3600 / 3600 | 4.24 / 5.7 | 0 / 0 | still at it / still at it |
+| farmland:clear | won | 3427.3 / 3600 | 4.93 / 5.35 | 0 / 0 |  / still at it |
+| farmland:drain | veh less | 159.6 / 3600 | 0 / 0.7 | 0.6 / 6.6 | "reaching the drainage line" / still at it |
+| farmland:grade | LOST | 181.5 / 2869 | 0.57 / 1.16 | 1.83 / 2.17 | "crossing the site" /  |
+| farmland:lane | he less | 1784.2 / 1759.9 | 2.03 / 27.6 | 0 / 0 |  |
+| la:city:bank | faster (group only) | 55 / 92.7 | 0 / 0 | 0 / 0 |  |
+| la:coast:beach | faster | 418.2 / 1132.3 | 0 / 0 | 0 / 0 |  |
+| la:coast:pacificSurf | SLOWER | 728.1 / 452.8 | 0 / 0 | 0 / 0 |  |
+| la:shop:starLane | faster (group only) | 116.4 / 188.3 | 0 / 0 | 0 / 0 |  |
+| la:stroll | faster (group only) | 2.6 / 122.2 | 0 / 0 | 0 / 0 |  |
+| quarry:from the start | SLOWER he less | 2910.1 / 395.8 | 1.17 / 8.24 | 0 / 0 |  |
+| quarry:shift | won he less | 1809.9 / 730.7 | 1.45 / 2.92 | 0 / 0 |  / machine out of reach |
+
+## Part 3: corrected entries, open pairs, and the rows asked for, all rows (not only those that differ)
+
+Seconds and touches ours / live. Game code of ours in the first column.
+
+| state | job | answer ours / live | seconds | he touches s | vehicles touch s |
+|---|---|---|---|---|---|
+| 08d560154 | farmland:grade | true / true | 2871.8 / 2868.4 | 0.53 / 1.19 | 2.53 / 2.37 |
+| 08d560154 | farmland:drain | true / true | 5531.8 / 5548.5 | 0 / 1.83 | 8.6 / 11.63 |
+| 08d560154 | round:farm tractor with mower | false there false 10.9 u off 242 s, home true 0.0 u off 172  / false there false 18.1 u off 540 s, home true 0.4 u off 169  | 413.7 / 709.3 | 0.17 / 41.8 | 0.8 / 3.56 |
+| 08d560154 | farm2:house:meal | true / not here | 388.7 / 0 | 4.83 / 0 | 0 / 0 |
+| 08d560154 | farm2:receive cattle | true / true | 626.7 / 571.8 | 0 / 4.7 | 35.37 / 35.33 |
+| 08d560154 | own:shapeTheValleyOnMyOwn | false / false | 0 / 0 | 0 / 0 | 0 / 0 |
+| 08d560154 | deed:think | true / true | 60 / 60 | 0 / 0 | 0 / 0 |
+| 08d560154 | own:plantActivity | false / false | 287.6 / 283.4 | 0.1 / 0.6 | 0 / 0 |
+| 08d560154 | own:disposeUnwanted | false / false | 0 / 0 | 0 / 0 | 0 / 0 |
+| 08d560154 | do:pourConcrete path | false / false | 287.6 / 283.4 | 0.1 / 0.6 | 0 / 0 |
+| 08d560154 | do:pourConcrete pad | false / false | 287.6 / 283.4 | 0.1 / 0.6 | 0 / 0 |
+| 08d560154 | la trip:there and home | true / true | 548.1 / 548 | 0.03 / 0.03 | 0 / 0 |
+| 08d560154 | farm2:receive cattle | true / true | 624.6 / 572 | 0 / 4.7 | 35.37 / 35.37 |
+| 08d560154 | farm2:scout | walked, no answer / walked, no answer | 170.5 / 171.2 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:haul round bales | true / true | 810.6 / 890.8 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:till | true / true | 599.3 / 591 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:haul square bales | true / true | 1087 / 1051.3 | 0 / 1.36 | 0 / 0.43 |
+| 08d560154 | farm2:plant | true / true | 538.5 / 529.6 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:cultivate | true / true | 517.5 / 488.5 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:open the drip | true / true | 38.3 / 38.3 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:close the drip | true / true | 30.8 / 30 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:unload, dry and mill | ran, no answer / ran, no answer | 73.1 / 73.1 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:harvest potato | true / true | 1013.5 / 1009.4 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:haul grain to sell | still at it / false | 3600 / 353.5 | 358.03 / 2.69 | 0 / 0 |
+| 08d560154 | la place:cafe | true / true | 20.6 / 20.6 | 0 / 0 | 0 / 0 |
+| 08d560154 | la place:plaza by Kuber | false / false | 163.5 / 163.5 | 0 / 0 | 0 / 0 |
+| 08d560154 | la place:park by Kuber | false / false | 217.5 / 217.5 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:harvest carrot | true / true | 1229.6 / 1215.3 | 0 / 1.36 | 0 / 0 |
+| 08d560154 | farm2:harvest squash | true / true | 899.4 / 879.6 | 0 / 0 | 0 / 0 |
+| 08d560154 | farm2:harvest bean | true / true | 796.7 / 773.7 | 0 / 0 | 0 / 0 |
+| 74984ff89 | do:raiseHill | true / true | 946.3 / 946.3 | 6.26 / 6.26 | 0 / 0 |
+| 74984ff89 | do:raiseHill hollow | true / true | 946.3 / 946.3 | 6.26 / 6.26 | 0 / 0 |
+| 74984ff89 | farm2:haul grain to sell | still at it / false | 1500 / 353.5 | 117.62 / 2.69 | 0 / 0 |
+| 74984ff89 | do:undoEdit | true / true | 1546.4 / 1546.4 | 6.26 / 6.26 | 0 / 0 |
+| 74984ff89 | farm2:bed the stalls | "bedding the stalls", later / not here | 1425.2 / 0 | 0 / 0 | 0 / 0 |
+| 74984ff89 | do:paveRoad | false / false | 2807.7 / 3543.1 | 0.3 / 0.27 | 0 / 0 |
+
+farm2:receive cattle: the livestock hauler drives through the disc harrow (farmImpl:disc) at 425.6,-34 to -30 on both builds, about 20 s; whether the game parks it there or only the check's prepared farm: not looked into.
+do:paveRoad fails on both ("I can't find a way through there"), do:pourConcrete path and pad too (the mixer does not get to the spot), and the Kuber rides to the plaza and to Oceanfront Park.

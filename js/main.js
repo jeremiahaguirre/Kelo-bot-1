@@ -41,7 +41,7 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
       const speech = document.getElementById('bubbleSpeech');
-      const words = `"${stripCoords(state.speechBubble)}"`;
+      const said = stripCoords(state.speechBubble || '').trim(), words = said ? `"${said}"` : '';   // (nothing said: no empty quotes)
       if (speech && speech.textContent !== words) {
         speech.textContent = words;
         speech.scrollTop = 0;
@@ -248,8 +248,22 @@ function renderDiaryTab() {
       perfSetHtml(more, left > 0 ? `<button type="button" class="menu-btn w-full justify-center" data-journal-more>Load older entries <span class="text-slate-400 tabular-nums">(${left.toLocaleString()} more)</span></button>` : (shown.length > 6 && !filtering ? '<p class="journal-end">The first page of his diary</p>' : ''));
     }
 
+// A parts list with nothing left to send (all of it sent, here, or made by himself) waits for no answer, however it got here.
+// If something on it is used up, it is an open list again. (Looked at once in two seconds: every line asks his whole inventory.)
+const requestListSeen = new Map();
+function requestListComplete(req) {
+      if (req.fulfilled || req.declined || (req.category !== 'joblist' && req.category !== 'bomlist')) return false;
+      const now = Date.now(), was = requestListSeen.get(req.id);
+      if (was && was.rev === req.listRev && now - was.at < 2000 && now >= was.at) return was.done;
+      let done = false;
+      if (req.category === 'joblist') done = Boolean((req.lines || []).length) && req.lines.every(l => (l.sent || 0) >= l.qty || rwLineGot(l) >= l.qty);
+      else { const p = buildProjectById(req.listProject); done = Boolean(p) && listFullySent(p, req.listSub); }
+      requestListSeen.set(req.id, { at: now, rev: req.listRev, done });
+      return done;
+    }
+
 function renderRequestsTab() {
-      const pendingCount = state.requestsToUser.filter(r => !r.fulfilled).length;
+      const pendingCount = state.requestsToUser.filter(r => !r.fulfilled && !requestListComplete(r)).length;
       const countBadge = document.getElementById('requestsCountBadge');
       if (countBadge) {
         countBadge.textContent = pendingCount;
@@ -273,7 +287,7 @@ function renderRequestsTab() {
 
       const list = document.getElementById('requestsInboxList');
       // Only rebuild the letters when they actually change, so a note you are typing isn't wiped
-      const requestsKey = JSON.stringify([state.mailbox.length, state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev, r.listSent])]);
+      const requestsKey = JSON.stringify([state.mailbox.length, state.requestsToUser.map(r => [r.id, r.fulfilled, r.declined, r.userAnswer, r.willCode, r.notBuilt, r.featureKey, r.listRev, r.listSent, requestListComplete(r)])]);
       if (list.dataset.renderKey === requestsKey) return;
       // Mail arrivals and other replies can redraw this list mid-answer.
       const drafts = new Map();
@@ -284,7 +298,7 @@ function renderRequestsTab() {
       // Code letters are grouped with "Show more" (js/coderequests.js), after the other letters
       const grouped = typeof codeRequestsGroupHtml === 'function';
       const letters = state.requestsToUser.filter(req => !(grouped && req.category === 'code'));
-      letters.sort((a, b) => Number(!!a.fulfilled) - Number(!!b.fulfilled));
+      letters.sort((a, b) => Number(!!a.fulfilled || requestListComplete(a)) - Number(!!b.fulfilled || requestListComplete(b)));
       list.innerHTML = letters.map(req => req.category === 'code' && typeof codeRequestCardHtml === 'function' ? codeRequestCardHtml(req)
         : req.category === 'bomlist' && typeof bomListCardHtml === 'function' ? bomListCardHtml(req)
         : req.category === 'joblist' && typeof roadworkListCardHtml === 'function' ? roadworkListCardHtml(req) : `
@@ -422,9 +436,8 @@ function renderRequestsTab() {
         btn.addEventListener('click', () => {
           const rId = btn.getAttribute('data-req-id');
           const input = document.getElementById(`custom-ans-${rId}`);
-          if (input && input.value.trim()) {
-            submitPerspective(rId, input.value.trim());
-          }
+          if (input && input.value.trim()) submitPerspective(rId, input.value.trim());
+          else if (input) { showToast('Write your answer first, or pick one above it.'); input.focus(); }
         });
       });
     }
@@ -439,14 +452,16 @@ function renderGitHubTab() {
 
       // Contribution Squares
       const grid = document.getElementById('githubContribGrid');
-      if (grid && grid.children.length === 0) {
+      if (grid) {
         let squares = '';
         const shades = ['bg-slate-800', 'bg-emerald-900', 'bg-emerald-700', 'bg-emerald-500', 'bg-emerald-400'];
-        for (let i = 0; i < 48; i++) {
-          const sh = shades[Math.floor(Math.random() * shades.length)];
-          squares += `<div class="h-3 rounded-sm ${sh}"></div>`;
+        // One square for each of the last 48 days of his life, today last: greener for more commits that day
+        const today = typeof daysAlive === 'function' ? daysAlive() : 1, days = state.githubDays || {};
+        for (let d = today - 47; d <= today; d++) {
+          const n = Number(days[d]) || 0;
+          squares += `<div class="h-3 rounded-sm ${shades[Math.min(n, 4)]}"${d > 0 ? ` title="Day ${d}: ${n} ${n === 1 ? 'commit' : 'commits'}"` : ''}></div>`;
         }
-        grid.innerHTML = squares;
+        perfSetHtml(grid, squares);
       }
 
       const reposList = document.getElementById('githubReposList');
@@ -641,6 +656,12 @@ function renderWebTastesTab() {
           <div class="text-slate-300 text-2xs italic">${escapeHtml(w.verdict)}</div>
         </div>
       `).join(''));
+    }
+
+// The light button names the light that is on
+function renderLightingLabel() {
+      const preset = state.lightingMode === 'manual' ? AMBIANCE_PRESETS[state.lightingIdx] || AMBIANCE_PRESETS[0] : null;
+      hudSetText(document.getElementById('lightingLabel'), preset ? preset.label : 'Auto: Day & Night');
     }
 
 function updateCameraButtonsUI() {
@@ -949,13 +970,21 @@ window.addEventListener('DOMContentLoaded', () => {
     window.keloDesktop.onToggleMenu(() => document.getElementById('btnToggleMenu')?.click());
   }
 
-  document.getElementById('btnNextDecision')?.addEventListener('click', () => runAutonomousLifeTick());
+  document.getElementById('btnNextDecision')?.addEventListener('click', () => {
+    const why = state.isSleeping ? 'He is asleep.' : !keloIsFree() ? 'He is in the middle of something. He decides again when it is done.'
+      : freeJobSoon() ? 'He already knows what he does next.' : '';
+    if (why) { showToast(why); return; }
+    runAutonomousLifeTick();
+    showToast('You nudged him: he is choosing what to do now.');
+  });
 
   // Lighting: cycle through the ambiance presets
-  const lightingLabel = document.getElementById('lightingLabel');
-  if (lightingLabel) lightingLabel.textContent = state.lightingMode === 'manual' ? applyLightingPreset(state.lightingIdx).label : 'Auto: Day & Night';
+  if (state.lightingMode === 'manual') applyLightingPreset(state.lightingIdx);
+  renderLightingLabel();
   // Auto follows his 12-hour day; clicking cycles through fixed looks and back to Auto
   document.getElementById('btnToggleLighting')?.addEventListener('click', () => {
+    // (an hour being previewed ends here: the light chosen now is the one that shows)
+    if (typeof previewHour !== 'undefined' && previewHour !== null) { previewHeldLight = null; trySetHour(null); }
     if (state.lightingMode !== 'manual') {
       state.lightingMode = 'manual';
       state.lightingIdx = 0;
@@ -966,7 +995,7 @@ window.addEventListener('DOMContentLoaded', () => {
     }
     const label = state.lightingMode === 'manual' ? applyLightingPreset(state.lightingIdx).label : 'Auto: Day & Night';
     if (state.lightingMode === 'auto' && typeof applyTimeOfDay === 'function') applyTimeOfDay();
-    if (lightingLabel) lightingLabel.textContent = label;
+    renderLightingLabel();
     showToast(`🌄 Lighting: ${label}`);
   });
 
@@ -1175,12 +1204,19 @@ window.addEventListener('DOMContentLoaded', () => {
     'docs: describe the Okanagan field notes format',
     'perf(sensors): batch thermocouple reads'
   ];
+  // He pushes at the NetNode: while he can't set out for it, nothing is counted
+  const githubBusy = (what) => {
+    if (keloIsFree() && !state.isCollectingMail) return false;
+    showToast(`Kelo-1 can't ${what} right now: he is ${state.isSleeping ? 'asleep' : 'in the middle of something'}.`);
+    return true;
+  };
   document.getElementById('btnForceCoding')?.addEventListener('click', () => {
     if (state.githubRepos.length === 0) return;
+    if (githubBusy('push a commit')) return;
     const repo = state.githubRepos[Math.floor(Math.random() * state.githubRepos.length)];
     repo.commitMsg = COMMIT_MESSAGES[Math.floor(Math.random() * COMMIT_MESSAGES.length)];
     repo.updated = 'Just now';
-    state.githubCommits++;
+    githubCountCommit();
     renderGitHubTab();
     directKeloToActivity('cyber', `Pushed "${repo.commitMsg}" to ${repo.name}.`, 'Coding Session');
   });
@@ -1195,6 +1231,7 @@ window.addEventListener('DOMContentLoaded', () => {
       showToast(`Kelo-1 already has a repo called ${slug}.`);
       return;
     }
+    if (githubBusy('start a repo')) return;   // (your idea stays in the box)
     input.value = '';
     state.githubRepos.unshift({
       name: slug,
@@ -1205,7 +1242,7 @@ window.addEventListener('DOMContentLoaded', () => {
       commitMsg: 'chore: initial commit',
       code: `// ${slug}\n// ${idea}\n// TODO: Kelo-1 will start coding this at the NetNode Cyber Cafe.`
     });
-    state.githubCommits++;
+    githubCountCommit();
     renderGitHubTab();
     directKeloToActivity('cyber', `Started a new repository: ${slug}.`, 'Visitor Repo Idea');
   });

@@ -163,4 +163,58 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     const frozenRes = await runInCtx(ctx, `farm2PlantOrchard()`);
     assert.equal(frozenRes.type, 'season');
   });
+
+  it('a step that waits for its season says until when, and the farm\'s panels show it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `Object.assign(farmState().stock, { trees_apple: 20, trees_cherry: 20, trellis: 10 }); _testDay = 180;`);
+    assert.match((await runInCtx(ctx, `farm2PlantOrchard()`)).label, /bare-root trees, from October 7$/);
+    runInCtx(ctx, `_testDay = 330; _testFrozen = true;`);
+    assert.match((await runInCtx(ctx, `farm2PlantOrchard()`)).label, /bare-root trees, from March 26$/);
+    assert.match(runInCtx(ctx, `farmFieldWorkable('plough').why`), /frozen until March 26$/);
+    const row = q => runInCtx(ctx, `farmNowRow(${JSON.stringify(q)})`), t = { id: 'x', title: 'x', steps: ['Plant the orchard'], step: 0 };
+    assert.match(row({ ...t, status: 'waiting', waitingFor: { type: 'season', label: 'planting time, from March 26' } }), /Now: Plant the orchard, waiting for planting time, from March 26</);
+    assert.match(row({ ...t, status: 'active' }), /Now: Plant the orchard</);
+    assert.equal(row({ ...t, status: 'done' }), '');
+  });
+
+  it('a new farm: the first feed is on the list with the animals, and delivered hay can be fed the same day', async () => {
+    const ctx = setup();
+    const keys = () => [...runInCtx(ctx, `farm2AnimalListLines().filter(l => l.fk === 'supply').map(l => l.key)`)];
+    assert.ok(keys().includes('hay_bought') && keys().includes('layerfeed'));
+    runInCtx(ctx, `farm2State().hay.round = 30; farmState().bins = { corn: { t: 5, m: 13 } };`);
+    assert.ok(!keys().includes('hay_bought') && !keys().includes('layerfeed'));
+    runInCtx(ctx, `farm2State().hay.round = 0; farmState().stock.hay_bought = 10; farm2StackBought();`);
+    assert.equal(runInCtx(ctx, `farm2State().hay.round`), 10);
+    assert.equal(runInCtx(ctx, `farmStock('hay_bought')`), 0);
+  });
+
+  it('among the bales, a few steps short of the field\'s middle, he loads: a bale before the wheels held him there for good', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const X = farm2State(), v = { id: 'v', name: 'A tractor' }, f = { id: 'h', x0: 0, x1: 100, z0: 0, z1: 100 }; X.fieldBales = { field: 'h', round: 0, square: 12, q: 1 }; farm2HayField = () => f;
+      farmMachineOf = () => v; farmFuelUp = async () => true; farmWorld = (x, z) => ({ x, z }); farmPause = async () => {}; state.riding = 'v'; let at = 0;
+      farmDrive = async (q, to) => { if (at++) return false; state.botPos.x = to.x + near; state.botPos.z = to.z; return false; };
+      let near = 3; const a = await farm2HaulBales(); near = 40; at = 0; X.fieldBales = { field: 'h', round: 0, square: 12, q: 1 }; const b = await farm2HaulBales(); return [a.label, b.label]; })()`);
+    assert.deepEqual([...r], ['reaching the hay shed', 'reaching the bales']);
+  });
+
+  it('a farm finished in winter: the animals come at once, the orchard is planted as a chore in its season; an old save in that wait goes on', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const X = farm2State(); _testDay = 20; _testSeason = 'Winter'; _testFrozen = true; Object.assign(farmState().stock, { trees_apple: 500, trees_cherry: 90, trellis: 14, guards: 20 });
+      const keys = FARM2_PLAN.map(q => q[0]), t = agendaAdd({ ref: 'farm:mixed', kind: 'farm2', title: 'x', steps: FARM2_PLAN.map(q => q[1]), data: {} }); t.step = keys.indexOf('orchard');
+      agendaWait(t.id, { type: 'season', label: 'planting time for bare-root trees (early spring or late autumn)' }); const held = farm2PlanBlocker(t); t.status = 'active';
+      const seen = []; farmListDone = () => true; farm2WelcomeAnimals = async () => {}; farmSendList = k => { seen.push(k); return null; };
+      for (let i = 0; i < 8 && t.status !== 'done'; i++) { seen.push(keys[t.step]); state.isPracticing = state.isBusy = false; t.status = 'active'; await farm2RunPlan(t); }
+      const has = () => farm2Chores().some(c => c.key === 'plantorchard'), winter = has(); _testDay = 95; _testSeason = 'Spring'; _testFrozen = false; const spring = has();
+      farmWorld = (x, z) => ({ x, z }); farmGo = async () => true; farmTimedWork = async () => {}; farmPause = async () => {}; const r = await farm2Chores().find(c => c.key === 'plantorchard').run();
+      return JSON.stringify({ held, seen: seen.filter(k => keys.includes(k)), end: t.status, winter, spring, r, trees: X.orchard.planted.apple === farm2OrchardTrees().apple, after: has() }); })()`);
+    assert.deepEqual(JSON.parse(r), { held: null, seen: ['orchard', 'plotlist', 'animallist', 'animals', 'year'], end: 'done', winter: false, spring: true, r: true, trees: true, after: false });
+  });
+
+  it('a chore that cannot even begin lets the others go first', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => { const X = farm2State(); farm2Locked = f => f(); const r = await farm2DoChore({ id: 'x', data: {} }, { key: 'shed:weld', label: 'Weld', run: async () => false }); return [r, X.retryAfter['shed:weld'] > Date.now()]; })()`);
+    assert.deepEqual([...r], [false, true]);
+  });
 });

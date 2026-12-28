@@ -836,6 +836,7 @@ function makeRealisticWaterMaterial(opts = null) {
         waterTime: { value: 0 },
         waterRain: { value: 0 },
         waterRipples: { value: 0 },
+        waterStill: { value: 0 },   // (1 under new ice: no wind reaches it, js/weather.js)
         waterWakes: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }
       };
       mat.userData.uniforms = uniforms;
@@ -845,7 +846,7 @@ function makeRealisticWaterMaterial(opts = null) {
           '#include <project_vertex>\n\tvKeloW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
-uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples; uniform float waterStill;
 uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
@@ -909,7 +910,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	#else
 	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );
 	#endif
-	keloFoam = max( keloFoam, keloWake.z );
+	keloFoam = max( keloFoam, keloWake.z ) * ( 1.0 - waterStill );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
@@ -927,6 +928,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 		float keloRk = waterRipples * ( 1.0 - smoothstep( 16.0, 40.0, length( vKeloW - cameraPosition ) ) );
 		if ( keloRk > 0.001 ) keloWave += ( keloRainRings( keloW2 * 1.7, waterTime, 0.0 ) + keloRainRings( keloW2 * 2.3 + vec2( 0.37, 0.71 ), waterTime * 1.13, 19.0 ) ) * keloRk * 3.0;
 	}
+	keloWave *= 1.0 - waterStill;
 	float keloFar = smoothstep( 30.0, 170.0, length( vKeloW - cameraPosition ) );
 	vec3 keloWorldN = normalize( vec3( keloWave.x * 0.16, 1.0, keloWave.y * 0.16 ) );
 	keloWorldN = normalize( mix( keloWorldN, vec3( 0.0, 1.0, 0.0 ), keloFar * 0.6 + keloShallow * 0.3 ) );
@@ -967,6 +969,7 @@ function updateRealisticWater(t) {
       if (!seaMaterial) return;
       const u = seaMaterial.userData.uniforms;
       u.waterTime.value = t;
+      u.waterStill.value = typeof iceSheet !== 'undefined' && iceSheet && iceSheet.visible ? 1 : 0;
       // Rain roughens the surface: choppier small ripples and a duller reflection
       u.waterRain.value = typeof rainShown !== 'undefined' ? rainShown : 0;
       // Rings where the drops land: with the rain, never on ice, off on the Fast preset
@@ -1652,6 +1655,31 @@ function updateGrassTufts() {
       if (grassTufts.instanceColor) grassTufts.instanceColor.needsUpdate = true;
     }
 
+// --- The dust of the concrete and asphalt plant -----------------------------------------------------
+const PLANT_DUST_PUFFS = 18;
+// Where it comes from: the middle of the plant's feed bins, a little over them (before its model is there: over the plant's middle)
+function plantDustPlace(kind, out) {
+  const M = typeof plantModels !== 'undefined' && plantModels[kind], bins = M && M.parts && M.parts.binFill || [];
+  if (bins.length) { const p = new THREE.Vector3(); out.set(0, 0, 0); bins.forEach(b => out.add(b.mesh.getWorldPosition(p))); return out.divideScalar(bins.length); }
+  const o = plantOrigin(kind); return out.set(o.x, getAnalyticalGroundHeight(o.x, o.z) + 4, o.z);
+}
+// Comes up when a plant starts and thins out when it stops; nothing is drawn or worked on in between
+function plantDustFrame(group, t, kind) {
+  const U = group.userData;
+  if (kind && U.kind !== kind) { U.kind = kind; U.k = 0; plantDustPlace(kind, group.position); group.updateMatrixWorld(true); }
+  U.k += ((kind ? 1 : 0) - U.k) * 0.05;
+  if (!kind && U.k < 0.01) U.kind = null;
+  group.visible = Boolean(U.kind) && U.k >= 0.01 && camera.position.distanceToSquared(group.position) < 67600;   // (260 units: too far off to be seen)
+  if (!group.visible || !U.cloud.held(0, 2, 0, 16)) return;
+  const [wx, wz] = softDustWind(1.2), rnd = i => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); };
+  for (let i = 0; i < PLANT_DUST_PUFFS; i++) {
+    const P = U.own[i] || (U.own[i] = { life: 5 + rnd(i) * 3, from: rnd(i + 40), n: -1, x: 0, z: 0, turn: 0 }), q = t / P.life + P.from, n = Math.floor(q), k = q - n, a = k * P.life;
+    if (P.n !== n) { P.n = n; P.x = rnd(i + n * 7 + 1) - 0.5; P.z = rnd(i + n * 13 + 2) - 0.5; P.turn = rnd(i + n) * 6.28; }
+    U.cloud.put(i, P.x * 5 + (P.x * 0.4 + wx) * a, 0.5 * a, P.z * 2.5 + (P.z * 0.4 + wz) * a, 1.1 + a * 0.7, P.turn + P.x * a * 0.4, 0.1 + 0.35 * k, 0.96 + P.x * 0.1, 0.42 * U.k * Math.min(1, k * 5) * (1 - k));
+  }
+  U.cloud.sent();
+}
+
 // --- 15. Homeworld Shoreline Foam, Mist, Reeds, Fireflies, Rain Puddles & Dust Haze -----------------
 // Where the fireflies are at dusk: in the garden between the cafe and the NetNode, over the grass before his house, and along the
 // lake; each stays within 0.8 of its place. (Half of them flew in the NetNode and the shops, through the walls)
@@ -1766,15 +1794,15 @@ function fireflyPlace(i) {
     puddleGroup.userData.mat = pudMat;
     scene.add(puddleGroup);
 
-    // 6. Aggregate plant's dust haze (the quarry's crusher has its own: js/quarry.js quarryDustFrame)
-    hazeGroup = new THREE.Group();
-    const hzMat = new THREE.MeshBasicMaterial({ color: 0xd6d3d1, transparent: true, opacity: 0, depthWrite: false });
-    const hzGeo = new THREE.SphereGeometry(2.8, 8, 6);
-    const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
-    hazeGroup.add(hzP);
-    hazeGroup.userData = { p: hzP, solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
-    scene.add(hazeGroup);
+    // 6. Dust over the feed bins of the plant that runs: soft puffs, as over the quarry's crusher (js/softdust.js; the crusher has its
+    // own: js/quarry.js quarryDustFrame). It was one plain glowing ball in the air over the plant
+    if (typeof softDustCloud === 'function') {
+      hazeGroup = new THREE.Group();
+      hazeGroup.userData = { cloud: softDustCloud(PLANT_DUST_PUFFS, 'Dust of the plant'), kind: null, k: 0, own: [], solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
+      hazeGroup.add(hazeGroup.userData.cloud.mesh);
+      hazeGroup.visible = false;
+      scene.add(hazeGroup);
+    }
 
     // 7. Seasonal particles (autumn falling leaves & winter snow flurries)
     const sCount = 36;
@@ -1786,9 +1814,10 @@ function fireflyPlace(i) {
     }
     const sGeo = new THREE.BufferGeometry();
     sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
-    const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, transparent: true, opacity: 0.72, depthWrite: false });
+    const sMat = new THREE.PointsMaterial({ color: 0xf59e0b, size: 0.2, map: roundPointTexture(), transparent: true, opacity: 0.72, depthWrite: false });   // (soft and round: bare points are squares)
     seasonPts = perfDriftBall(new THREE.Points(sGeo, sMat), 6.3);
     seasonPts.visible = false;
+    if (typeof matterFallStops === 'function') matterFallStops(seasonPts);   // (none under a roof: white squares hung in the room at NetNode)
     scene.add(seasonPts);
 
     // Collect road/concrete materials for rain sheen
@@ -1853,21 +1882,8 @@ function fireflyPlace(i) {
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });
 
-    // Plant dust haze
-    if (hazeGroup) {
-      const pKind = typeof plantBusyWith === 'function' ? plantBusyWith() : null;
-      const pBusy = Boolean(pKind);
-      const pm = hazeGroup.userData.p;
-      // over the plant that is running (batch or asphalt, js/plants.js), moved only when that changes
-      if (pBusy && pm.userData.kind !== pKind && typeof plantOrigin === 'function') {
-        const o = plantOrigin(pKind);
-        pm.position.set(o.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(o.x, o.z) : 0) + 4, o.z);
-        pm.userData.kind = pKind;
-      }
-      pm.material.opacity += ((pBusy ? 0.18 : 0) - pm.material.opacity) * 0.05;
-      pm.visible = pm.material.opacity > 0.01;
-      if (pm.visible) pm.scale.setScalar(1.0 + Math.cos(t * 0.8) * 0.2);
-    }
+    // The running plant's dust
+    if (hazeGroup) plantDustFrame(hazeGroup, t, typeof plantBusyWith === 'function' ? plantBusyWith() : null);
 
     // Seasonal falling leaves (autumn) & snow flurries (winter)
     if (seasonPts) {

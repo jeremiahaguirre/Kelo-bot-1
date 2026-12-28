@@ -78,8 +78,12 @@ test('BUG-22: a gamepad stick moves the view like the on-screen joystick, and le
   run('state.isSleeping = true');
   let axes = [1, 0], menu = false;
   ctx.document.body.classList.contains = n => n === 'menu-open' && menu;
-  ctx.navigator.getGamepads = () => [null, { connected: true, axes }];
+  ctx.navigator.getGamepads = () => [null, { connected: true, mapping: 'standard', axes }];
   const stick = () => { hook(1); const s = run('exploreCam.stick'); return [s.x, s.y]; };
+  assert.deepEqual(stick(), [0, 0], 'pushed since before it was ever seen at rest: a stuck or foreign device');
+  axes = [0.05, 0]; stick(); axes = [0.4, 0];
+  assert.deepEqual(stick(), [0, 0], 'a worn stick that rests a little off the middle');
+  axes = [1, 0];
   assert.deepEqual(stick(), [1, 0]);
   axes = [0, -0.5];
   const half = stick();
@@ -87,13 +91,17 @@ test('BUG-22: a gamepad stick moves the view like the on-screen joystick, and le
   assert.ok(half[1] < -0.3 && half[1] > -0.5, `half push: ${half[1]}`);
   axes = [0.1, 0.1];
   assert.deepEqual(stick(), [0, 0], 'a resting stick is still');
-  axes = [1, 0]; stick(); menu = true;
+  axes = [1, 0]; stick(); run('exploreLetGo()');
+  assert.deepEqual(stick(), [0, 0], 'Follow was asked for: the stick has to come to rest first');
+  axes = [0, 0]; stick(); axes = [1, 0];
+  assert.deepEqual(stick(), [1, 0]);
+  menu = true;
   assert.deepEqual(stick(), [0, 0], 'not behind an open menu');
   menu = false; stick();
   ctx.navigator.getGamepads = () => [];
   assert.deepEqual(stick(), [0, 0], 'unplugged: it stops');
   run('exploreCam.stick.id = 7; exploreCam.stick.x = 0.4');
-  ctx.navigator.getGamepads = () => [{ connected: true, axes: [1, 0] }];
+  ctx.navigator.getGamepads = () => [{ connected: true, mapping: 'standard', axes: [1, 0] }];
   assert.deepEqual(stick(), [0.4, 0], 'a finger on the joystick wins');
 });
 

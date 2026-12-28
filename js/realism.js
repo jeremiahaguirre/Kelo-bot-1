@@ -1259,11 +1259,15 @@ function naturalTreeMaterials() {
 // geometry carries `keloSway` (0 at the foot, 1 at the tip, squared); js/wind.js sets the uniforms
 // from the wind it shows. Geometry without the attribute reads 0 and stays still.
 const FOLIAGE_WIND = { keloWindTime: { value: 0 }, keloWindDir: { value: new THREE.Vector2(1, 0) }, keloWindLean: { value: 0 }, keloWindRock: { value: 0.03 }, keloWindSpeed: { value: 1.2 } };
-const FOLIAGE_DEEP_LIGHT = 1.8;    // more of it on the floor deep in a wood, 8 to 25 m in, where no sun comes through the crowns on High (BUG-592)
+const FOLIAGE_DEEP_LIGHT = 6;    // more of it on the floor deep in a wood, 8 to 25 m in, where no sun comes through the crowns on High (BUG-592)
 const FOLIAGE_BOUGH_LIGHT = 2.8;   // times the sky's light, in a dark fir's shade
 function foliageSwayShader(shader) {
       Object.assign(shader.uniforms, FOLIAGE_WIND);
+      const woods = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
       shader.vertexShader = `attribute float keloSway;
+#ifdef KELO_BOUGHS
+varying float vKeloDeep;
+#endif
 uniform float keloWindTime; uniform vec2 keloWindDir; uniform float keloWindLean; uniform float keloWindRock; uniform float keloWindSpeed;
 ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
@@ -1278,14 +1282,18 @@ uniform float keloWindTime; uniform vec2 keloWindDir; uniform float keloWindLean
 		// world push into the mesh's own frame (rotation and uniform scale only)
 		vec3 kL = vec3( dot( kM[0].xyz, kW ), dot( kM[1].xyz, kW ), dot( kM[2].xyz, kW ) ) / max( dot( kM[0].xyz, kM[0].xyz ), 1e-4 );
 		transformed += kL;
+		#ifdef KELO_BOUGHS // (how deep in a wood, and low under its crowns: 0 to 1, BUG-592)
+		float kIn = -1e3; ${woods.map(f => `kIn = max( kIn, min( min( kRoot.x - ${f.minX.toFixed(1)}, ${f.maxX.toFixed(1)} - kRoot.x ), min( kRoot.z - ${f.minZ.toFixed(1)}, ${f.maxZ.toFixed(1)} - kRoot.z ) ) );`).join(' ')}
+		vKeloDeep = smoothstep( 12.0, 40.0, kIn ) * ( 1.0 - smoothstep( 4.0, 11.0, ( kM * vec4( transformed, 1.0 ) ).y - kRoot.y ) );
+		#endif
 	}`);
       // A fir's crown is loose: light goes in between the boughs and from one to the next. Drawn as a closed cone its shade side got the sky's light
       // once, on needles that give 2 % of it back, and was black (0, 0, 0) by the gold vein in the morning, on every level (BUG-578). Dark needles only:
       // white with snow they give enough back. The sun's own light on them stays as it was
       if (shader.fragmentShader) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 	#ifdef KELO_BOUGHS
-		reflectedLight.indirectDiffuse *= mix( float( KELO_BOUGH_LIGHT ), 1.0, smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
-	#endif`).replace(/KELO_BOUGH_LIGHT/g, FOLIAGE_BOUGH_LIGHT.toFixed(2));
+		reflectedLight.indirectDiffuse *= mix( float( KELO_BOUGH_LIGHT ) + KELO_DEEP_LIGHT * vKeloDeep, 1.0, smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
+	#endif`).replace(/KELO_BOUGH_LIGHT/g, FOLIAGE_BOUGH_LIGHT.toFixed(2)).replace(/KELO_DEEP_LIGHT/g, FOLIAGE_DEEP_LIGHT.toFixed(2)).replace(/^/, '#ifdef KELO_BOUGHS\nvarying float vKeloDeep;\n#endif\n');
     }
 
 // Mark how far up a tree each vertex is (for foliageSwayShader): `base` is the geometry's own height

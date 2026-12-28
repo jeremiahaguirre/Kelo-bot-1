@@ -5,12 +5,13 @@ const test = require('node:test'), assert = require('node:assert'), fs = require
 const read = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');
 const cut = (s, from) => { const i = s.indexOf(from); assert.ok(i >= 0, from); return s.slice(i, s.indexOf('\n    }\n', i) + 7); };
 const src = read('realism.js'), C = { FOLIAGE_WIND: {} }; vm.createContext(C);
-vm.runInContext(src.match(/const FOLIAGE_BOUGH_LIGHT = .*;/)[0].replace('const', 'var') + '\n' + cut(src, 'function foliageSwayShader('), C);
+vm.runInContext(src.match(/const FOLIAGE_(BOUGH|DEEP)_LIGHT = .*;/g).join('\n').replace(/const/g, 'var') + '\n' + cut(src, 'function foliageSwayShader('), C);
 test('only a material with boughs gets more of the sky, and none of the sun', () => {
   const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: 'a\n#include <lights_fragment_end>\nb' };
   C.foliageSwayShader(s);
   const f = s.fragmentShader;
-  assert.ok(f.indexOf('#include <lights_fragment_end>') < f.indexOf('#ifdef KELO_BOUGHS') && f.indexOf('reflectedLight.indirectDiffuse *=') < f.indexOf('#endif'));
+  const own = f.slice(f.indexOf('#include <lights_fragment_end>')); assert.ok(own.indexOf('#ifdef KELO_BOUGHS') > 0 && own.indexOf('reflectedLight.indirectDiffuse *=') < own.indexOf('#endif'));
+  assert.ok(f.startsWith('#ifdef KELO_BOUGHS\nvarying float vKeloDeep;') && /varying float vKeloDeep/.test(s.vertexShader), 'how deep in a wood goes from the one to the other (BUG-592)');
   assert.ok(!/KELO_BOUGH_LIGHT|directDiffuse \*=(?<!indirectDiffuse \*=)/.test(f), 'the number is in, the sun is left alone');
   assert.ok(C.FOLIAGE_BOUGH_LIGHT > 1 && C.FOLIAGE_BOUGH_LIGHT < 4);
   assert.doesNotThrow(() => C.foliageSwayShader({ uniforms: {}, vertexShader: '' }), 'a shader without a fragment part, as the shadows have');

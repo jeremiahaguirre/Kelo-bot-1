@@ -11,8 +11,8 @@ from look import *
 
 TOP, LEVEL, RUN, HALF, B = 2.75, 7.0, 2.75 / .15, 2.0, .8
 begin()
-colour('concrete_a', 0xa9a69e, 0, .92); colour('concrete_b', 0x9c988f, 0, .93); colour('concrete_c', 0xb3b0a8, 0, .92); colour('timber', 0x6b5138, 0, .9); colour('plate', 0x5b6067, .6, .55)
-CON = ['concrete_a', 'concrete_b', 'concrete_c']
+colour('concrete_a', 0xa9a69e, 0, .92); colour('concrete_b', 0x9c988f, 0, .93); colour('timber', 0x6b5138, 0, .9); colour('plate', 0x5b6067, .6, .55)
+CON = ['concrete_a', 'concrete_a', 'concrete_b']
 def fill(x): return TOP if x > -LEVEL else max(0, TOP - (-LEVEL - x) * .15)
 def block(x0, x1, y, z0, z1, k, top):
     # (its chamfered edges run through from side to side: the joint shows on both faces, and the blocks sit right on one another)

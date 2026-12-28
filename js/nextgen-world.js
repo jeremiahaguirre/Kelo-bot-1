@@ -92,7 +92,9 @@ function butterflyPicture() {
     archDark.position.z = -0.35;
     const archTube = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 3.9, 6.4, 14, 1, true, Math.PI / 2, Math.PI), archRock.material);   // (its lining, back into the rock)
     archTube.rotation.x = Math.PI / 2; archTube.position.z = -3.2; archTube.castShadow = archTube.receiveShadow = true;
-    cavernArch.add(archRock, archDark, archTube);
+    // (one shape with the ring: they are the same rock)
+    archTube.updateMatrix(); { const a = archRock.geometry.toNonIndexed(), b = archTube.geometry.toNonIndexed().applyMatrix4(archTube.matrix), g = new THREE.BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const s = a.attributes[n].itemSize, q = new Float32Array(a.attributes[n].array.length + b.attributes[n].array.length); q.set(a.attributes[n].array); q.set(b.attributes[n].array, a.attributes[n].array.length); g.setAttribute(n, new THREE.BufferAttribute(q, s)); } archRock.geometry = g; }
+    cavernArch.add(archRock, archDark);
     cavernArch.visible = false;
     scene.add(cavernArch);
 

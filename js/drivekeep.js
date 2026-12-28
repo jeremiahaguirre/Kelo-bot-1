@@ -62,9 +62,9 @@ function driveMayMove(o) {
       return Boolean(type && type.mode === 'land' && !o.broken && !(o.llHaul && o.llHaul.onLowloader) && (typeof readyToOperate !== 'function' || readyToOperate(o.name, o, { quiet: true })));
     }
 // Off the road, near enough to look on from; null: he stays where he is
-function driveAsidePlace(v) {
+function driveAsidePlace(v, p = state.botPos) {
       if (typeof drvOpenSpotNear !== 'function' || typeof drvRoads !== 'function') return null;
-      const p = state.botPos, roads = drvRoads(), here = drvCell(p.x, p.z), type = vehicleTypeFor(v.name);
+      const roads = drvRoads(), here = drvCell(p.x, p.z), type = vehicleTypeFor(v.name);
       if (here < 0 || !roads[here] || !type || type.articulated) return null;
       for (const r of [7, 10, 14]) for (let a = 0; a < 12; a++) {
         const q = { x: p.x + Math.cos(a / 6 * Math.PI) * r, z: p.z + Math.sin(a / 6 * Math.PI) * r }, i = drvCell(q.x, q.z);
@@ -79,8 +79,12 @@ function drvIsRoadNear(roads, q, r) {
       return false;
     }
 // Where he was held is shut for the next ways (drvStuckSpots, js/driving.js), not the ground he stands on nor the place itself
-function driveMarkShut(to, n) {
-      const p = state.botPos, L = drvLastRoute && drvLastRoute.pts, r = KEEP_SHUT_R[Math.min(n, KEEP_SHUT_R.length) - 1], me = drvRiding();
+function driveMarkShut(to, n, way) {
+      // (where it was stopped before on this drive stays shut as long, for every way: js/driving.js drvShutRounds)
+      const me = drvRiding(), r = KEEP_SHUT_R[Math.min(Math.max(n - 1, 1), KEEP_SHUT_R.length) - 1];
+      drvStuckSpots().forEach(q => { if (!q.r) { q.r = Math.min(2 + n, 4); q.ms = KEEP_SHUT_MS; q.gaveUp = true; } });
+      if (typeof drvWideOn !== 'undefined') drvWideOn = null;
+      const p = state.botPos, L = n > 1 && way;   // (the first time only that)
       const q = L && L.length && typeof manAlong === 'function' ? manAlong(p, L, r + (me ? me.len / 2 : 2)) : null;
       if (!q || Math.hypot(q.x - to.x, q.z - to.z) < r + 6) return;
       if (!drvState.stuck || drvState.stuckRide !== state.riding) { drvState.stuck = []; drvState.stuckRide = state.riding; }
@@ -114,7 +118,7 @@ async function driveKeepOn(v, to, K) {
           if (shutAt !== null) { drvNote('keep-open', { after: Math.round((driveGameMs() - shutAt) / 1000) }); shutAt = null; rounds = 0; best = Infinity; aside = false; state.speechBubble = 'The way is clear again. On we go.'; }
           if (len < best - 5) { best = len; rounds = 0; }
           if (++rounds > KEEP_ROUNDS) { drvNote('keep-end', { left: Math.round(len) }); return; }
-          if (b && b.at >= K.began && rounds > 1) driveMarkShut(to, rounds - 1);
+          if (b && b.at >= K.began || rounds > 1) driveMarkShut(to, rounds, look && look.way);
           drvNote('keep-on', { n: rounds, why: b && b.at >= K.began ? b.why : 'no nearer', left: Math.round(len) });
           had = had || Boolean(look);
           state.walkBlocked = was && was.at < K.began ? was : null;   // (what comes now counts, not what held him before)
@@ -156,11 +160,14 @@ async function driveKeepOn(v, to, K) {
     }
 // His own machine out of the way: home to its place, or beside the road. Called with nobody at a wheel
 async function driveOutOfWay(o) {
-      const bay = typeof homeBayFor === 'function' ? homeBayFor(o) : null, from = { x: o.x, z: o.z }, name = driveKeepName(o);
+      const bay = typeof homeBayFor === 'function' ? homeBayFor(o) : null, name0 = `Taking the ${driveKeepName(o)} out of the way`, from = { x: o.x, z: o.z }, name = driveKeepName(o);
       state.speechBubble = `The ${name} shuts the only way there. I'll drive it out of the way.`;
       if (typeof renderAllUI === 'function') renderAllUI();
       const gone = () => Math.hypot(o.x - from.x, o.z - from.z) > 6;
-      if (bay && Math.hypot(bay.x - o.x, bay.z - o.z) > 6) await driveVehicleRun(o, { x: bay.x, z: bay.z }, `Taking the ${name} out of the way`, { rotY: bay.rotY, ownPower: true, oneOf: true });
+      if (bay && Math.hypot(bay.x - o.x, bay.z - o.z) > 6) await driveVehicleRun(o, { x: bay.x, z: bay.z }, name0, { rotY: bay.rotY, ownPower: true, oneOf: true });
+      // (no way home for it: beside the road then)
+      const by = !gone() && !state.riding ? driveAsidePlace(o, o) : null;
+      if (by) { await vehWaitClimbedOut(); await driveVehicleRun(o, by, name0, { ownPower: true, oneOf: true }); }
       return gone();
     }
 // The way he follows has just become very much longer (something stands across it and the new way goes far round): he waits a little

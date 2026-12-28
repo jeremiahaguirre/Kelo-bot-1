@@ -1042,34 +1042,36 @@ function drvEdgeGates(g) {
 // stretch is laid round it over the ground beside it. pts: from end to end. The way, or null: no way round (BUG-657)
 const DRV_ROUND_ROOM = 14;   // units before it and behind it where it leaves the road and is back on it
 function drvRoadClear(pts, me) {
-      const body = me.half * 0.8, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]];
+      const body = me.half * 0.8, close = me.half + 0.5, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]];
       const near = (a, b, q, r) => q.x > Math.min(a.x, b.x) - r && q.x < Math.max(a.x, b.x) + r && q.z > Math.min(a.z, b.z) - r && q.z < Math.max(a.z, b.z) + r;
       let len = 0; const at = pts.map((q, i) => (len += i ? Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) : 0));
       const point = d => { let i = 1; while (i < pts.length - 1 && at[i] < d) i++; const a = pts[i - 1], b = pts[i], f = Math.max(0, Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1] || 1))); return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }; };
       const hits = [];   // [from, to] along the way
       for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i], L = at[i] - at[i - 1], n = Math.max(1, Math.ceil(L)), B = boxes.filter(q => near(a, b, q, Math.hypot(q.hl, q.hw) + body)), M = marks.filter(q => near(a, b, q, q.r || DRV_STUCK_R));
+        const a = pts[i - 1], b = pts[i], L = at[i] - at[i - 1], n = Math.max(1, Math.ceil(L)), B = boxes.filter(q => near(a, b, q, Math.hypot(q.hl, q.hw) + close)), M = marks.filter(q => near(a, b, q, q.r || DRV_STUCK_R));
         const O = worldObstacles.filter(o => !o.parkedMachine && !o.drawn && near(a, b, o, (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + body));
         if (!B.length && !M.length && !O.length) continue;
         for (let s = 0; s <= n; s++) {
           const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n, d = at[i - 1] + L * s / n;
           if (d < me.len / 2 || d > len - me.len / 2 || pathOffGrid({ x, z }) === false) continue;
-          if (!(B.some(q => drvInBox(q, x, z, body)) || M.some(q => Math.hypot(q.x - x, q.z - z) < (q.r || DRV_STUCK_R)) || O.some(o => obstacleProbe(o, x, z).d < body))) continue;
-          const h = hits[hits.length - 1];
-          if (h && d - h[1] < 2 * DRV_ROUND_ROOM) h[1] = d; else hits.push([d, d]);
+          const by = B.some(q => drvInBox(q, x, z, close));   // (its wing or its nose a little over the way: round that too, and on as before with no room for it)
+          if (!(by || M.some(q => Math.hypot(q.x - x, q.z - z) < (q.r || DRV_STUCK_R)) || O.some(o => obstacleProbe(o, x, z).d < body))) continue;
+          const h = hits[hits.length - 1], only = by && !B.some(q => drvInBox(q, x, z, body));
+          if (h && d - h[1] < 2 * DRV_ROUND_ROOM) { h[1] = d; h[2] = h[2] && only; } else hits.push([d, d, only]);
         }
       }
       if (!hits.length) return pts;
       let from = 0;
-      for (const [d0, d1] of hits) {
+      for (const [d0, d1, only] of hits) {
         const a = Math.max(from, d0 - DRV_ROUND_ROOM), b = Math.min(len, d1 + DRV_ROUND_ROOM), A = point(a), B = point(b);
-        pts.forEach((q, i) => { if (at[i] > from && at[i] < a) out.push(q); });
-        if (a > from) out.push(A);
         currentPathPartial = false;
         const way = drvOffGridPath(pathOffGridLeg, A, B, me), shut = currentPathPartial;
         currentPathPartial = false;
+        if ((shut || !way || !way.length) && only) continue;
         if (shut || !way || !way.length) { drvNote('road-shut', { at: [+point(d0).x.toFixed(1), +point(d0).z.toFixed(1)] }); return null; }
         drvNote('road-round', { at: [+point(d0).x.toFixed(1), +point(d0).z.toFixed(1)], pts: way.length });
+        pts.forEach((q, i) => { if (at[i] > from && at[i] < a) out.push(q); });
+        if (a > from) out.push(A);
         out.push(...way); from = b;
       }
       pts.forEach((q, i) => { if (i && at[i] > from) out.push(q); });
@@ -1286,8 +1288,10 @@ function* drvWideSame(from, to, me, way) {
       drvNote('wide-same', { pts: rest.length, len: Math.round(drvWayLen(from, rest)), other: Math.round(drvWayLen(from, way)) });
       return rest.map(q => ({ ...q }));
     }
+// (marked shut where he was held, js/drivekeep.js: solid for the ways past the grid too, but for one either end lies in)
+function drvShutRounds(from, to) { return drvStuckSpots().filter(q => q.r && [from, to].every(p => Math.hypot(p.x - q.x, p.z - q.z) > q.r + 0.5)).map(q => ({ x: q.x, z: q.z, r: q.r })); }
 function* drvWideLegSteps(from, to, me) {
-      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }));
+      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a })).concat(drvShutRounds(from, to));
       let list = worldObstacles.filter(o => !o.parkedMachine).concat(others), way = null;
       const looks = typeof vsReady === 'function' && vsReady(), bits = looks ? vsBitsFor(vsHigh(me.v)) : 0, had = new Set();
       // (straight there, where its real body fits all along: a bend round what it clears anyway set the mixer askew beside the north yard's
@@ -1354,7 +1358,7 @@ function drvOffGridPath(base, from, to, me) {
       if (base === pathOffGridLeg || (pathOffGrid(from) && pathOffGrid(to) && !pathPassRoute(from, to))) { const wide = drvLegWide(from, to, me); if (wide) return wide; }
       const keep = worldObstacles, pad = me.half - KELO_RADIUS;
       const boxes = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl + pad, b.hw + pad, { rot: b.a }))
-        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0);
+        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0).concat(drvShutRounds(from, to));
       if (boxes.length) {
         worldObstacles = keep.filter(o => !o.parkedMachine).concat(boxes);
         try { const r = base(from, to); if (!currentPathPartial) return r; } finally { worldObstacles = keep; }

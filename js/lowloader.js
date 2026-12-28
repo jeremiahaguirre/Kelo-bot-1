@@ -1270,8 +1270,15 @@ async function llTieDown(ll, v, plain) {
 // headings tried) and unloaded the same way, backwards (he rides it down when K.ride). K.rec is the machine's
 // record on the rig (llRec), K.to the destination ({ x, z, name }), K.fail() what a stop part way returns (the
 // recovery tries again later; the caller is told). Returns 'carried' with the machine on the ground at K.to.
+// Does one of his spoil piles or holes reach into that run? (The driving stops at them, js/driving.js drvTerrainCells, and the run was planned past them all
+// the same: with the excavator on it the rig came at the pile it was to load, stood 2 u beside it, backed out and came again)
+function llRunOnDig(p, h, n) {
+      const near = (x, z, r) => { const dx = x - p.x, dz = z - p.z, k = Math.max(0, Math.min(n, dx * Math.cos(h) - dz * Math.sin(h))); return Math.hypot(dx - Math.cos(h) * k, dz + Math.sin(h) * k) < r + LL_DRAWN; };
+      return (state.digSites || []).some(q => (q.depth > 0 && near(q.x, q.z, 1.1 + q.depth * 0.35)) || (q.dirt > 0 && typeof pileShape === 'function' && (o => near(o.x, o.z, pileShape(q).r))(pileOffset(q))));
+    }
 // A straight run of n units from p along the heading h, clear of what is drawn beside it
 function llRunClear(ll, p, h, n, high = 0) {
+      if (llRunOnDig(p, h, n)) return false;
       for (let k = 0; k <= n; k += 2.5) if (llDrawnNear(ll, p.x + Math.cos(h) * k, p.z - Math.sin(h) * k, LL_DRAWN + 0.2, true, high)) return false;
       return true;
     }

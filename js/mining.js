@@ -97,10 +97,17 @@ function earthworkBlocked(x, z, r = DIG_HOLE_R, goods = true) {
       return null;
     }
 
+// On a road, the island's or one he built or is building, or its shoulder? A pile of radius r there lies on it (while his new asphalt cured he dug beside it and
+// left the spoil on it, BUG-618)
+const DIG_ROAD_EDGE = 0.8;   // units
+function digOnRoad(x, z, r) {
+      if (typeof keloRoadAt === 'function' && keloRoadAt(x, z, r)) return true;
+      return typeof segDist === 'function' && (state.worldEdits || []).some(e => e.type === 'road' && Number.isFinite(e.toX) && segDist(x, z, e) < (e.width || 5.6) / 2 + DIG_ROAD_EDGE + r);
+    }
 // Which side of the hole the spoil goes: the first side with room for the pile
 const PILE_SIDES = [[4.2, 0.8], [-4.2, 0.8], [0.8, 4.2], [0.8, -4.2], [3.2, 3.2], [-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2]];
 function pileSideFor(x, z) {
-      for (const [dx, dz] of PILE_SIDES) if (!earthworkBlocked(x + dx, z + dz, DIG_PILE_R) && !(typeof pointBlocked === 'function' && pointBlocked(x + dx, z + dz, { x: 999, z: 999 }))) return { dx, dz };
+      for (const [dx, dz] of PILE_SIDES) if (!earthworkBlocked(x + dx, z + dz, DIG_PILE_R) && !digOnRoad(x + dx, z + dz, DIG_PILE_R) && !(typeof pointBlocked === 'function' && pointBlocked(x + dx, z + dz, { x: 999, z: 999 }))) return { dx, dz };
       return null;
     }
 
@@ -125,7 +132,7 @@ function tidyEarthworksInBuildings() {
       });
       state.digSites.forEach(site => {
         const p = pileOffset(site);
-        if (!(site.dirt > 0) || !earthworkBlocked(p.x, p.z, 1.2)) return;
+        if (!(site.dirt > 0) || !(earthworkBlocked(p.x, p.z, 1.2) || digOnRoad(p.x, p.z, 0))) return;
         const side = pileSideFor(site.x, site.z);
         if (side) site.pile = side;
         else {
@@ -133,7 +140,7 @@ function tidyEarthworksInBuildings() {
           // (no room for it anywhere round that hole: from the place of his heavy goods it goes back into the hole, BUG-535. The gas
           // cylinder never got home for it, ten tries)
           if ((!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) && digGoodsNear(p.x, p.z, 1.2)) { back.push(site); return; }
-          if (!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) return;
+          if (!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R) || digOnRoad(spot.x, spot.z, DIG_PILE_R)) return;
           site.pile = { dx: spot.x - site.x, dz: spot.z - site.z };
         }
         refreshTerrainAround(p.x, p.z, 6);

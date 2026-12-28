@@ -90,14 +90,19 @@ function keloParkedOn(E) {
     }
 // Near him on his feet, or his to work on: its parts are drawn by themselves (driving by he touches nothing of it)
 function keloParkedLeave(E, id) { const p = E.m.position, k = keloGroup.position; return state.riding === id || !E.m.parent || (!state.riding && Math.hypot(p.x - k.x, p.z - k.z) < KELO_PARKED.near + (E.m.userData.boardLen || 0) / 2) || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === id); }
-let keloParkedAt = 0, keloParkedLooked = 0;
+let keloParkedAt = 0, keloParkedLooked = 0, keloParkedTurn = false;
+// Whether anything of a parked one moved. Asked when all of the frame's movers are done, just before the places are worked out and the picture drawn (js/matrixfast.js calls it):
+// asked among the other every-frame functions, a door turned by one after it was drawn where it had been for one picture
+function keloParkedWatch() {
+      if (!keloParked.size) return; const now = performance.now(), turn = keloParkedTurn; keloParkedTurn = false; let nth = 0;
+      // (something on it that never rests, a lamp that blinks: each time twice as long till the next try)
+      for (const [id, E] of keloParked) if (E.on && (vehicleMeshes[id] !== E.m || keloParkedLeave(E, id) || !keloParkedSame(E.nodes, E.pose) || (turn && nth++ % 6 === keloParkedLooked % 6 && (!keloParkedSame(E.rest, E.restPose) || !keloParkedLooks(E.looks, E.lookPose))))) { E.wait = keloParkedLeave(E, id) ? 0 : Math.min(60000, 2 * (E.wait || KELO_PARKED.still)); keloParkedOff(E); E.nodes = null; E.since = now; }
+    }
 function keloParkedFrame() {
-      const now = performance.now(), off = window.KELO_PARKED_OFF; let made = false, nth = 0;
+      const now = performance.now(), off = window.KELO_PARKED_OFF; let made = false;
       for (const [id, E] of keloParked) if (vehicleMeshes[id] !== E.m || off) { keloParkedOff(E); keloParked.delete(id); }
       if (off) return;
-      const turn = now - keloParkedAt > KELO_PARKED.everyMs; if (turn) { keloParkedAt = now; keloParkedLooked++; }
-      // (something on it that never rests, a lamp that blinks: each time twice as long till the next try)
-      for (const [id, E] of keloParked) if (E.on && (keloParkedLeave(E, id) || !keloParkedSame(E.nodes, E.pose) || (turn && nth++ % 6 === keloParkedLooked % 6 && (!keloParkedSame(E.rest, E.restPose) || !keloParkedLooks(E.looks, E.lookPose))))) { E.wait = keloParkedLeave(E, id) ? 0 : Math.min(60000, 2 * (E.wait || KELO_PARKED.still)); keloParkedOff(E); E.nodes = null; E.since = now; }
+      const turn = now - keloParkedAt > KELO_PARKED.everyMs; if (turn) { keloParkedAt = now; keloParkedLooked++; keloParkedTurn = true; }
       if (!turn) return;
       for (const id in vehicleMeshes) {
         const m = vehicleMeshes[id]; if (!m) continue; let E = keloParked.get(id); if (!E) keloParked.set(id, E = { m, on: false, nodes: null, pose: null, since: now, parts: [], looks: [], group: null, none: false });

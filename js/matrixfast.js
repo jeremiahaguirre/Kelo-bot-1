@@ -73,6 +73,7 @@
   P.updateMatrix = function () { local.call(this); const K = kept.get(this); if (K !== undefined && !K.own) K.at[K.n] = NaN; };
   P.updateMatrixWorld = function (force) {
     if (plain()) return wholeWorld.call(this, force);
+    if (this.isScene === true && this.parent === null && force !== true && typeof keloParkedWatch === 'function') keloParkedWatch();   // (js/vehicleparked.js: what of a parked vehicle has moved in this frame)
     const K = know(this), was = whole; hang(K, this.parent === null ? null : know(this.parent));
     K.children = this.children;   // (in Los Angeles the scene is given a shorter list while it is drawn, js/homeaway.js: with the first one kept, all of home was gone through for nothing)
     whole = force === true || this.parent !== null || this.isScene !== true || ++turn % 10 === 0;

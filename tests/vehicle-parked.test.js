@@ -17,7 +17,7 @@ before(async () => {
     for (const n of nodes) { const h = new THREE.Group(); h.name = 'vglb:' + n.name; h.scale.setScalar(1.6); n.matrixWorld.decompose(h.position, h.quaternion, new THREE.Vector3()); h.position.multiplyScalar(1.6);
       n.children.filter(c => c.isMesh).forEach(c => { const q = c.clone(); q.userData.vglb = true; q.material = c.material.clone(); h.add(q); }); vehicleBudgetDress(n, h); m.add(h); if (n.name === 'door') globalThis.__door = h; }
     m.updateMatrixWorld(true); vehicleMeshes.a = m; globalThis.__m = m;
-    globalThis.__run = ms => { for (let i = 0; i < ms / 50; i++) { __t += 50; keloParkedFrame(); } };
+    globalThis.__run = ms => { for (let i = 0; i < ms / 50; i++) { __t += 50; keloParkedFrame(); all.updateMatrixWorld(); } };
     // what the game's camera is given: how many, and every corner of the near lists in the world, summed up
     globalThis.__seen = (layers, shadow) => { chunkShadowPhase = shadow; const v = new THREE.Vector3(), r = { n: 0, tris: 0, x: 0, y: 0, z: 0, xx: 0, one: 0 }; __m.updateMatrixWorld(true);
       __m.traverse(o => { if (!o.isMesh || !!o.keloShadow !== shadow || !o.layers.test(layers)) return; r.n++; if (o.userData.parkedOne) r.one++; const ix = o.keloShadow ? o.keloShadow.lists[0] : vehicleLists.get(o.geometry).near, P = o.geometry.attributes.position; r.tris += ix.count / 3;
@@ -50,4 +50,14 @@ it('parked, its parts are passed by in the walk through the places; one that tur
   runInCtx(ctx, '__walk(); __door.rotation.y += 0.4; __walk()'); assert.ok(get('__fresh()') < 1e-9, 'the door in the frame it turned'); assert.equal(get('keloParked.get("a").still'), null);
   runInCtx(ctx, '__run(70000); for (let i = 0; i < 25; i++) __walk()'); assert.ok(get('keloParked.get("a").still.length') >= 1);
   for (let i = 0; i < 12; i++) { runInCtx(ctx, '__m.position.x += 1; __walk()'); assert.ok(get('__fresh()') < 1e-9, 'moved as a whole, step ' + i); }
+});
+it('a script moves a part after the every-frame functions are done: found before the picture all the same', () => {
+  for (const move of ['__door.rotation.y += 0.3', '__door.position.y += 0.2', '__door.visible = false']) {
+    runInCtx(ctx, "__door.visible = true; __run(70000)"); assert.ok(get('__seen(camera.layers, false)').one >= 4, move);
+    runInCtx(ctx, `__t += 50; keloParkedFrame(); ${move}; __all.updateMatrixWorld();`); assert.equal(get('__seen(camera.layers, false)').one, 0, move); assert.ok(get('__fresh()') < 1e-9, move);
+  }
+});
+it('hung on something else (towed, loaded, lifted) and carried along, it is where that takes it in every frame', () => {
+  runInCtx(ctx, `__door.visible = true; __run(70000); globalThis.__deck = new THREE.Group(); __all.add(__deck); __deck.position.set(5, 1, 2); __deck.add(__m);`);
+  for (let i = 0; i < 14; i++) { runInCtx(ctx, '__t += 50; keloParkedFrame(); __deck.position.y += 0.1; __deck.rotation.y += 0.02; __all.updateMatrixWorld();'); assert.ok(get('__fresh()') < 1e-9, 'step ' + i); }
 });

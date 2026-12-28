@@ -1,3 +1,12 @@
+# Camera and cards #5 (2026-12-28/29), on fix/fresh-eyes. READ FIRST
+
+fix/fresh-eyes3 merged at 2a14583d1 (one conflict, in GEMINI.md, both kept). No PR, nothing from b335b064. Pictures: fresh-eyes5/.
+
+1. LENS (js/followcam.js). Test for #4's line (his trail not nearer than 6 u while he drives; the old line fails it at 1.5 u). The hall's helmet walk was worse than noted: at 107 and 112 s of the frame repair he passes his own lens at 0.3 u, the view swings up to 0.74 rad in a frame. Now on foot the lens goes round him at 1 u (FCAM_PAST), and the picture turns at most 4.5 rad a second (FCAM_SWING; the player's hand and a cut are free). Played again: 0 jumps, he is never nearer than 1.1 u in the trace. The later walk at 569.9 s was not played (another run, other times).
+2. CARDS. a) Every look-up at NetNode says "Going to NetNode" first (walkThere, keloToNetNode in js/scene.js; a test finds one that forgets), "Logged on..." comes there: seen live for browseInternet, the others by the same code. b) keloStepAt goes on when its words come back after a gate or the snow. "Opening the gate" stayed when the snow began over it and it ended first (keloAsideOver / keloAsideUnder): by test, the gate itself seen live, both at once not. c) snow he knows: 20 minutes. d) At the gold vein the drill in his fist hung beside his leg and touched nothing: he crouches and looks now, true words. e) the stray thought only while he is free.
+3. FARM ORDERS. On the counter, through a gap in the grille (two bars out), what is too big for it on the floor as before: seen (crate-on-the-counter.jpg). Several go in one walk up to 25 kg, flour only with flour: two played, $73. Dropped hay and beef: no money, goods, mood or word (test). The green wall at the packing shed was seen on a branch without Camera #1's cure; here the lens came in with him. In the cooler it stood 4 s before the shut door, now 1.6 s, then one cut (FCAM_SHUT_S).
+
+---
 # Camera and cards #4 (2026-12-28), on fix/fresh-eyes. READ FIRST
 
 Items 1 to 4 done, code at 882f1bcfe. No PR, nothing from b335b064.

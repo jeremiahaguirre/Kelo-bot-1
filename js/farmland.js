@@ -580,7 +580,7 @@ async function farmGateCross(dir) {
           if (v) await farmGateBoard(v, speed);
           back();   // (on his way again: the card says what it said before)
         }
-        if (ok && v && dir === 'in' && vehDriveRunning === v.id) await farmYardLeg(v, goal);
+        if (ok && v && dir === 'in' && typeof vehDriveRunning !== 'undefined' && vehDriveRunning === v.id) await farmYardLeg(v, goal);
       } finally {
         R.holders.delete('kelo'); R.busy = false;
         state.targetPos = goal;

@@ -1351,7 +1351,8 @@ function proRoadMesh(e) {
         const side = { ...e, x: e.x, z: e.z };
         const off = (W / 2 + 0.9) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
         Object.assign(side, { x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off });
-        const geo = roadRibbon(side, 0.9, () => 0.012, step);
+        // (points close together, or the ground's own ridges showed through it as patches of grass; grade: five across)
+        const geo = roadRibbon({ ...side, grade: side.grade || true }, 0.9, () => 0.03, len > 200 ? step : 0.3);
         if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('ditch', { color: 0x3f2e1f, rough: 1 })), { name: 'road ditch' }));
       });
       if (e.culvert && !e.runway) {
@@ -1398,14 +1399,14 @@ function proRoadMesh(e) {
       }
       // Lines: a dashed yellow centre line and white edge lines (a road), or runway markings
       if (e.marked && !e.runway) {
-        const lift = RW_STAGE_LOOK.asphalt.lift + 0.012;
+        const lift = RW_STAGE_LOOK.asphalt.lift + 0.012, top = roadRibbonTop(e, W + RW_STAGE_LOOK.asphalt.wide, step);
         const dash = 3 * RW_UNITS_PER_M, gap = 6 * RW_UNITS_PER_M;
-        const c = roadRibbon(e, 0.16, () => lift, 0.3, d => d % (dash + gap) < dash);
+        const c = roadRibbon(e, 0.16, () => lift, 0.3, d => d % (dash + gap) < dash, top);
         if (c) g.add(Object.assign(new THREE.Mesh(c, rwMat('yellow', { color: 0xfacc15, rough: 0.7 })), { name: 'road lines' }));
         [-1, 1].forEach(s => {
           const off = (W / 2 - 0.25) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
           const side = { ...e, x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off };
-          const geo = roadRibbon(side, 0.16, () => lift, 0.3);
+          const geo = roadRibbon(side, 0.16, () => lift, 0.3, null, top);
           if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('white', { color: 0xf8fafc, rough: 0.7 })), { name: 'road lines' }));
         });
       }

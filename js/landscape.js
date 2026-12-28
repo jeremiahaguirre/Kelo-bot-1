@@ -274,14 +274,32 @@ function roadMesh(e) {
 // A strip `width` wide along a road, its vertices on the ground (plus lift(d)) every `step`, shared
 // between neighbouring pieces so the surface is continuous. keep(d) can leave gaps (dashes); the strip
 // also breaks where the road stops short of a building. Returns a BufferGeometry, or null.
-function roadRibbon(e, width, lift, step = 0.3, keep = null) {
+// How far apart across a road the points of its strip lie, -1 to 1 (at its two edges)
+// A graded road has a crown (js/grading.js): more points across so the surface follows it
+// (and a wide one bends with the ground: none of its strips over 1.4 units)
+function roadRibbonCols(e, width) {
+      const across = Math.ceil(width / 1.4);
+      return e.grade && across < 5 ? [-1, -0.5, 0, 0.5, 1] : Array.from({ length: Math.min(across, 16) + 1 }, (_, j) => j / Math.min(across, 16) * 2 - 1);
+    }
+// The height of such a strip as it is drawn, between its points too: paint lies on the asphalt, not on the ground under it (laid on the ground
+// the lines were gone wherever the asphalt went straight over a hollow)
+function roadRibbonTop(e, width, step) {
+      const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, cols = roadRibbonCols(e, width), n = Math.floor((len + 1e-6) / step), seen = new Map();
+      const at = (i, j) => { const k = i * 64 + j; let y = seen.get(k); if (y === undefined) { const d = Math.min(i * step, len), o = cols[j] * width / 2; seen.set(k, y = getIslandGroundHeight(e.x + dx * d + dz * o, e.z + dz * d - dx * o)); } return y; };
+      return (x, z) => {
+        const d = Math.max(0, Math.min(n * step, (x - e.x) * dx + (z - e.z) * dz)), sd = Math.max(-1, Math.min(1, ((x - e.x) * dz - (z - e.z) * dx) / (width / 2)));
+        const i = Math.max(0, Math.min(n - 1, Math.floor(d / step))); let j = 0; while (j < cols.length - 2 && sd > cols[j + 1]) j++;
+        const u = d / step - i, w = (sd - cols[j]) / (cols[j + 1] - cols[j]);
+        // (its two triangles, cut from the near right to the far left)
+        return u + w <= 1 ? at(i, j) + (at(i + 1, j) - at(i, j)) * u + (at(i, j + 1) - at(i, j)) * w : at(i + 1, j + 1) + (at(i + 1, j) - at(i + 1, j + 1)) * (1 - w) + (at(i, j + 1) - at(i + 1, j + 1)) * (1 - u);
+      };
+    }
+function roadRibbon(e, width, lift, step = 0.3, keep = null, ground = null) {
       const len = Math.hypot(e.toX - e.x, e.toZ - e.z);
       if (len < 0.05) return null;
       const dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
       const px = dz, pz = -dx; // across the road
-      // A graded road has a crown (js/grading.js): more points across so the surface follows it
-      // (and a wide one bends with the ground: none of its strips over 1.4 units)
-      const across = Math.ceil(width / 1.4), cols = e.grade && across < 5 ? [-1, -0.5, 0, 0.5, 1] : Array.from({ length: Math.min(across, 16) + 1 }, (_, j) => j / Math.min(across, 16) * 2 - 1);
+      const cols = roadRibbonCols(e, width);
       const pos = [], uv = [], idx = [];
       let prev = -1;
       for (let d = 0; d <= len + 1e-6; d += step) {
@@ -292,7 +310,7 @@ function roadRibbon(e, width, lift, step = 0.3, keep = null) {
         const base = pos.length / 3;
         cols.forEach(sd => {
           const x = cx + px * sd * width / 2, z = cz + pz * sd * width / 2;
-          pos.push(x, getIslandGroundHeight(x, z) + lift(dd), z);
+          pos.push(x, (ground ? ground(x, z) : getIslandGroundHeight(x, z)) + lift(dd), z);
           uv.push((sd + 1) / 2, dd / 1.5);
         });
         if (prev >= 0) for (let j = 0; j < cols.length - 1; j++) idx.push(prev + j, prev + j + 1, base + j, prev + j + 1, base + j + 1, base + j);

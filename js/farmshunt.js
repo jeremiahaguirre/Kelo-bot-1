@@ -21,6 +21,25 @@ function farmShuntMove(p, way, lock, R, L) {
       }
       return out;
     }
+// Out of one alley of the orchard and into another with the sprayer behind: straight on out of the mouth, round in one curve, and straight in. (Turned at once
+// both swung into the first trees, and he shunted to and fro 20 to 30 s at nine of fourteen ends, BUG-582.) The shortest that is clear, for farmFollow, or false
+const FARM_ROLL = { out: [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.4, 3.4], in: [0, 0.2, 0.4, 0.6, 0.8, 1.2, 1.6, 2.1, 2.6, 3.8, 5], most: 110 };
+async function farmRollTurn(me, goal, h1, clear = farmPathClear) {
+      if (!(await farmStandStill())) return false;
+      const p = { x: state.botPos.x, z: state.botPos.z, h: manWrap(state.botRotY) }, id = state.riding, tries = [];
+      const on = (q, h, L, n = Math.ceil(L / 0.35)) => Array.from({ length: n }, (_, i) => ({ x: q.x + Math.sin(h) * L * (i + 1) / n, z: q.z + Math.cos(h) * L * (i + 1) / n, h, rev: false }));
+      for (const a of FARM_ROLL.out) for (const b of FARM_ROLL.in) {
+        const q = { x: p.x + Math.sin(p.h) * a, z: p.z + Math.cos(p.h) * a }, g = { x: goal.x - Math.sin(h1) * b, z: goal.z - Math.cos(h1) * b };
+        drvLineUpPath(q, p.h, g, h1, me.turnR, c => { if (!c[0].rev && c.length + (a + b) / 0.35 < FARM_ROLL.most) tries.push([{ ...p, rev: false }, ...on(p, p.h, a), ...c.slice(1), ...on(g, h1, b)]); return false; });
+      }
+      tries.sort((a, b) => a.length - b.length); let t0 = performance.now();
+      // (with a hand's breadth beside him first, then with as much as anywhere on the farm: a shunt costs him 20 s, and he and the sprayer keep to their line)
+      for (const air of [undefined, FARM_AIR]) for (const way of tries) {
+        if (clear(me, way, air)) return Object.assign(way, { loop: true });
+        if (performance.now() - t0 > FARM_SHUNT.ms) { await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); if (state.riding !== id) return false; t0 = performance.now(); }
+      }
+      return false;
+    }
 // From where he stands to `goal` with heading h1: `how` 'back' (and backs the last bit), or 'nose' (the last bit ahead). The poses for farmFollow, or false
 async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) {
       if (!(await farmStandStill())) return false;

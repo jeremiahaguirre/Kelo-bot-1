@@ -28,3 +28,17 @@ test('south of the rows on the east side he stands clear of the pump house, and 
   assert.ok(O.byPump + 1.2 / 1.6 + 0.5 < 38.2, 'the tractor and half a metre beside the wall at 38.2 m');
   const f = cut('farmPathClear'); assert.match(f, /leaving\(pose\) \? tnow : 0/); assert.match(f, /leaving\(pose\) \? pnow : 0/);
 });
+
+test('from alley to alley he rolls straight out of the mouth, turns in one curve ahead and rolls straight in', async () => {
+  const js = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), fn = (s, name) => { const i = s.search(new RegExp('(async )?function ' + name + '\\(')); return s.slice(i, s.indexOf('\n    }', i) + 6); };
+  const shunt = js('farmshunt.js'), ctx = { Math, Object, Array, Promise, setTimeout, performance, FARM_AIR: 0.08, FARM_SHUNT: { ms: 8 }, manWrap: a => Math.atan2(Math.sin(a), Math.cos(a)), farmStandStill: async () => true, state: { riding: 'v1', botPos: { x: 0, z: 0 }, botRotY: Math.PI / 2 }, farmPathClear: null };
+  vm.createContext(ctx); vm.runInContext(fn(js('manoeuvre.js'), 'drvLineUpPath') + shunt.match(/const FARM_ROLL = [^\n]*/)[0] + fn(shunt, 'farmRollTurn'), ctx);
+  const goal = { x: 0, z: 11.2 }, airs = [], mouth = 1;   // (the rows end at x 1: no turning before it)
+  const clear = (me, way, air) => { airs.push(air); return air === 0.08 && way.every(q => q.x > mouth || Math.abs(Math.cos(q.h)) < 1e-6); };
+  const way = await ctx.farmRollTurn({ turnR: 4.13 }, goal, -Math.PI / 2, clear), end = way[way.length - 1];
+  assert.ok(way.loop && way.every(q => !q.rev), 'ahead all the way');
+  assert.ok(Math.hypot(end.x - goal.x, end.z - goal.z) < 0.06 && Math.abs(Math.sin(end.h) + 1) < 1e-6, 'to the alley, facing along it');
+  for (let i = 1; i < way.length; i++) assert.ok(Math.hypot(way[i].x - way[i - 1].x, way[i].z - way[i - 1].z) < 0.36, 'no jump at ' + i);
+  assert.equal(airs[0], undefined, 'with a hand of air first'); assert.ok(airs.includes(0.08), 'then with less');
+  assert.equal(await ctx.farmRollTurn({ turnR: 4.13 }, goal, -Math.PI / 2, () => false), false);
+});

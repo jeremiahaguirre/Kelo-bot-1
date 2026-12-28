@@ -1200,7 +1200,7 @@ function farmClearAround(me) {
         tiedBox: tied && farmImplState.round && !(F.hitch && F.hitch.impl === tied.key) && !(tied.key === 'header' && F.headerOn) ? farmImplParked().find(o => o.key === tied.key) || null : null, tiedH: tied && farmImplFacing(tied.key),
         now: drawn ? vsPoseHits(me.v, state.botPos.x, state.botPos.z, state.botRotY || 0, me, FARM_AIR, known) : 0 });
     }
-function farmPathClear(me, path) {
+function farmPathClear(me, path, air = FARM_TRAIL.pad) {   // (air: units beside the tractor with the sprayer behind)
       const C = farmClearAround(me), { tool, footprint, extent, known, now, tiedAt: at } = C, others = C.others.concat(farmPens(path[0]));
       if (tool === false) return false;
       // (what follows on its drawbar: its own heading at each pose, worked out along the way, .l; folded against the tractor is no way either)
@@ -1209,7 +1209,7 @@ function farmPathClear(me, path) {
         if (path[0].l === undefined) path[0].l = Math.hypot(path[0].x - state.botPos.x, path[0].z - state.botPos.z) < 0.3 ? T.now : path[0].h;
         for (let i = 1; i < path.length; i++) { path[i].l = rigLoadTurn(path[i - 1], path[i], T); if (Math.abs(manWrap(path[i].l - path[i].h)) > T.swing - 0.02) return false; }
         tail = path.map(q => ({ x: q.x - Math.sin(q.h) * T.hinge, z: q.z - Math.cos(q.h) * T.hinge, h: q.l }));
-        if (known) { const v = state.botPos, h = state.botRotY || 0; tknown = vsKnown(null); pnow = vsPoseHits(me.v, v.x, v.z, h, me, FARM_TRAIL.pad, known); tnow = vsPoseHits(null, v.x - Math.sin(h) * T.hinge, v.z - Math.cos(h) * T.hinge, T.now, T.body, 0, tknown); }
+        if (known) { const v = state.botPos, h = state.botRotY || 0; tknown = vsKnown(null); pnow = vsPoseHits(me.v, v.x, v.z, h, me, air, known); tnow = vsPoseHits(null, v.x - Math.sin(h) * T.hinge, v.z - Math.cos(h) * T.hinge, T.now, T.body, 0, tknown); }
       }
       const leaving = q => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) < 4;   // (as near something as where he stands only as he leaves it: by the pump house he planned on into the first post of a row)
       const p = path[0], reach = path.reduce((r, q) => Math.max(r, Math.hypot(q.x - p.x, q.z - p.z)), 0) + extent + 0.25;
@@ -1232,7 +1232,7 @@ function farmPathClear(me, path) {
         }
         // (and clear of what is drawn, as the last check before a move sees it, but by the implement he is coupling: the farmhouse's porch
         // stands out of its box. No worse than where he stands now)
-        if (T && known) return vsPoseHits(me.v, pose.x, pose.z, pose.h, me, FARM_TRAIL.pad, known) > (leaving(pose) ? pnow : 0);   // (among the trees a hand's breadth clear of them: planned to a hair he was held by the first post of a row)
+        if (T && known) return vsPoseHits(me.v, pose.x, pose.z, pose.h, me, air, known) > (leaving(pose) ? pnow : 0);   // (among the trees a hand's breadth clear of them: planned to a hair he was held by the first post of a row)
         return Boolean(known) && i % 2 === 0 && !(at && Math.hypot(pose.x - at.x, pose.z - at.z) < me.len / 2 + 4) && vsPoseHits(me.v, pose.x, pose.z, pose.h, me, FARM_AIR, known) > now;
       };
       for (const [from, by] of FARM_CLEAR_STEPS) for (let i = from; i < path.length; i += by) if (shut(i)) return false;
@@ -1267,7 +1267,7 @@ async function farmFollow(v, a, traj) {
 // headland on that side, from its south end or, that way shut, its north end
 const FARM_ORCHARD = { west: 8.9, east: 35.2, head: [6.2, 37.6], from: [100, 97, 157], byPump: 36 };   // (byPump: m, on the east side south of the rows, clear of the pump house's wall at 38.2)
 async function farmOrchardIn(v, a, dir, riding) {
-      const turn = async () => { const me = riding(); if (!me) return false; if (typeof vsLookAt === 'function') vsLookAt([state.botPos, a], 16); const way = farmLineUpPath(me, a, dir) || await farmShuntPath(me, a, dir * Math.PI / 2); return Boolean(way) && farmFollow(v, a, way); };
+      const turn = async () => { const me = riding(); if (!me) return false; if (typeof vsLookAt === 'function') vsLookAt([state.botPos, a], 16); const way = farmLineUpPath(me, a, dir) || await farmRollTurn(me, a, dir * Math.PI / 2) || await farmShuntPath(me, a, dir * Math.PI / 2); return Boolean(way) && farmFollow(v, a, way); };
       const O = FARM2_LAYOUT.orchard, here = farmLocalOf(state.botPos.x, state.botPos.z), end = Math.abs(farmLocalOf(a.x, a.z).xm - FARM_ORCHARD.west) < 1 ? 0 : 1;
       if (Math.abs(here.xm - (end ? O.x1 : O.x0)) < 6 && here.dm > O.d0 - 8 && here.dm < O.d1 + 8 && (await turn())) return true;
       for (const dm of FARM_ORCHARD.from) {

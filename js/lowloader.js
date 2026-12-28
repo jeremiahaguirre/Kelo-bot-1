@@ -1850,12 +1850,14 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       cands.sort((p, q) => p.lb - q.lb);
       if (far) for (let i = 0; i < cands.length; i++) for (let k = cands.length - 1; k > i; k--) if (cands[k].rotY === cands[i].rotY && Math.hypot(cands[k].x - cands[i].x, cands[k].z - cands[i].z) < 15) cands.splice(k, 1);
       if (far) maintNote('lowloader-far-places', { n: cands.length, first: cands.slice(0, 3).map(c => [c.x, c.z, c.rotY].map(q => +q.toFixed(1))) });
-      // (a way that sets off sideways from a machine with no room to turn round where it stands is none: in its bay in the Machine Park the excavator was
+      // (a way that sets off sideways from a machine in its bay with no room to turn round there is none: in the Machine Park the excavator was
       // sent to a place straight east of it, turned against its neighbour until it gave up, and was not hauled)
       let tight = null;
       const getsOut = way => {
         if (!way || !way.length) return way !== null;
-        if (tight === null) tight = typeof articRoom === 'function' && !articRoom(v, { x: v.x, z: v.z }, [{ x: v.x, z: v.z }], vb.len / 2 + 0.5)(v.x + Math.cos(a) * (vb.cx || 0), v.z - Math.sin(a) * (vb.cx || 0));
+        // (only in its bay, its neighbours beside it: beside the garage hall it does get round, and was hauled from there)
+        const bay = tight === null && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        if (tight === null) tight = Boolean(bay) && Math.hypot(v.x - bay.x, v.z - bay.z) < 3 && typeof articRoom === 'function' && !articRoom(v, { x: v.x, z: v.z }, [{ x: v.x, z: v.z }], vb.len / 2 + 0.5)(v.x + Math.cos(a) * (vb.cx || 0), v.z - Math.sin(a) * (vb.cx || 0));
         return !tight || !llSetsOffAside(v, way, vb.len);
       };
       let best = null, tries = 0;

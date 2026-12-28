@@ -1,0 +1,306 @@
+{
+ "do:runAsphaltPlant": {
+  "build": {
+   "r": "true",
+   "s": 413.4,
+   "title": "Made 5 t of hot-mix asphalt",
+   "says": "Five tonnes of hot mix, 155 °C. Now it has to go down before it cools!",
+   "at": "249,-74",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 409.8,
+   "title": "Made 5 t of hot-mix asphalt",
+   "says": "Five tonnes of hot mix, 155 °C. Now it has to go down before it cools!",
+   "at": "249,-74",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:altmill": {
+  "build": {
+   "r": "running",
+   "s": 833.3,
+   "title": "Left the AltMill running",
+   "says": "The Sienci AltMill 4x8 is running: about 30 min to go. I'll come back for AltMill-routed MDF speaker baffle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 829.6,
+   "title": "Left the AltMill running",
+   "says": "The Sienci AltMill 4x8 is running: about 30 min to go. I'll come back for AltMill-routed MDF speaker baffle.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  }
+ },
+ "garage:oil pickup": {
+  "build": {
+   "r": "true",
+   "s": 781.6,
+   "title": "Finished an oil change with new oil and air filters on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-104",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 777.8,
+   "title": "Finished an oil change with new oil and air filters on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-105",
+   "free": true,
+   "alone": true
+  }
+ },
+ "do:disposeItem": {
+  "build": {
+   "r": "true",
+   "s": 59.4,
+   "title": "Threw away the broken umbrella",
+   "says": "The broken umbrella cracked and snapped apart. No more broken umbrella. There's room for something new.",
+   "at": "-3,-34",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 52.9,
+   "title": "Threw away the broken umbrella",
+   "says": "The broken umbrella cracked and snapped apart. Down it goes. Goodbye, broken umbrella.",
+   "at": "-3,-35",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:fdm": {
+  "build": {
+   "r": "running",
+   "s": 55.7,
+   "title": "Left the FDM printer running",
+   "says": "The Prusa FDM printer is running: about 3 h to go. I'll come back for FDM-printed go-kart dash mount.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 55.6,
+   "title": "Left the FDM printer running",
+   "says": "The Prusa FDM printer is running: about 3 h to go. I'll come back for FDM-printed go-kart dash mount.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:msla": {
+  "build": {
+   "r": "running",
+   "s": 74.5,
+   "title": "Left the MSLA printer running",
+   "says": "The Elegoo Saturn (MSLA/LCD) is running: about 2 h to go. I'll come back for MSLA-printed resin enclosure.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 74.7,
+   "title": "Left the MSLA printer running",
+   "says": "The Elegoo Saturn (MSLA/LCD) is running: about 2 h to go. I'll come back for MSLA-printed resin enclosure.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  }
+ },
+ "do:runWeldJob": {
+  "build": {
+   "r": "true",
+   "s": 437.2,
+   "title": "Placed a steel star",
+   "says": "There. \"a steel star\" is standing at his Museum now.",
+   "at": "-23,-8",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 425.7,
+   "title": "Placed a steel star",
+   "says": "There. \"a steel star\" is standing at his Museum now.",
+   "at": "-23,-8",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:ded": {
+  "build": {
+   "r": "running",
+   "s": 52.6,
+   "title": "Left the DED cell running",
+   "says": "The DED robot cell is running: about 3 h to go. I'll come back for DED-built stainless flange.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 52.4,
+   "title": "Left the DED cell running",
+   "says": "The DED robot cell is running: about 3 h to go. I'll come back for DED-built stainless flange.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:edm": {
+  "build": {
+   "r": "running",
+   "s": 195,
+   "title": "Left the wire EDM running",
+   "says": "The Sodick wire EDM is running: about 1 h 30 min to go. I'll come back for wire-EDM-cut steel gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 195,
+   "title": "Left the wire EDM running",
+   "says": "The Sodick wire EDM is running: about 1 h 30 min to go. I'll come back for wire-EDM-cut steel gear.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:lom": {
+  "build": {
+   "r": "running",
+   "s": 53.5,
+   "title": "Left the LOM printer running",
+   "says": "The Mcor LOM printer is running: about 5 h to go. I'll come back for LOM-built laminated mold pattern.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 53.5,
+   "title": "Left the LOM printer running",
+   "says": "The Mcor LOM printer is running: about 5 h to go. I'll come back for LOM-built laminated mold pattern.",
+   "at": "54,2",
+   "free": true,
+   "alone": true
+  }
+ },
+ "trip:dump truck": {
+  "build": {
+   "r": "turned-back",
+   "s": 42.1,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "76,-160",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 37.8,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "79,-159",
+   "free": true,
+   "alone": true
+  }
+ },
+ "machine:ebm": {
+  "build": {
+   "r": "running",
+   "s": 195.5,
+   "title": "Left the EBM printer running",
+   "says": "The Arcam Q10 (EBM) is running: about 15 h to go. I'll come back for EBM-printed titanium implant cup.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "running",
+   "s": 195.3,
+   "title": "Left the EBM printer running",
+   "says": "The Arcam Q10 (EBM) is running: about 15 h to go. I'll come back for EBM-printed titanium implant cup.",
+   "at": "42,-32",
+   "free": true,
+   "alone": true
+  }
+ },
+ "drive:pickup truck": {
+  "build": {
+   "r": "there",
+   "s": 41.2,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "99,-24",
+   "free": true,
+   "alone": true
+  },
+  "main": {
+   "r": "there",
+   "s": 36.4,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "101,-25",
+   "free": true,
+   "alone": true
+  }
+ },
+ "drive:bulldozer": {
+  "build": {
+   "r": "there",
+   "s": 575.5,
+   "title": "Taking the low-loader back to its place",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "90,42",
+   "after": "never free again",
+   "free": false,
+   "alone": true
+  },
+  "main": {
+   "r": "false",
+   "s": 172,
+   "title": "Bringing the low-loader to the bulldozer",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "-25,-152",
+   "free": true,
+   "alone": true
+  }
+ },
+ "drive:KX308 excavator": {
+  "build": {
+   "r": "false",
+   "s": 396.8,
+   "title": "Hauling the kx308 excavator to the new site on the low-loader",
+   "says": "The low-loader stopped short of the new site. The kx308 excavator stays chained on it; I'll finish the haul later.",
+   "at": "27,-108",
+   "free": true,
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": true
+  },
+  "main": {
+   "r": "false",
+   "s": 64.9,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "alone": true
+  }
+ }
+}

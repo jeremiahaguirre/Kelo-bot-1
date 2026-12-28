@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/0/scratchpad; cd /home/user/Kelo-bot-1; node $S/t/all-jobs.cjs --site $S/b/n9 --main $S/b/live --la 1 --touch 1 --jobs ${1:-3} --out $S/e3 >> $S/e3.log 2>&1; echo EXIT $? >> $S/e3.log

@@ -209,6 +209,7 @@ function buildMeadowTrees3D() {
       crowns.userData.castLocked = trunks.userData.castLocked = true;
       crowns.name = 'meadowTrees';
       scene.add(crowns, trunks);
+      (window.KELO_ROWS = window.KELO_ROWS || []).push([crowns, trunks]);   // (js/followcam.js)
       siteMeadowTrees = { crowns, trunks, n: spots.length, keep: keep.length, la: null };
       siteMeadowTreesLaSync(typeof laExpansionOn === 'function' && laExpansionOn());
       return crowns;

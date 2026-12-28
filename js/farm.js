@@ -521,6 +521,8 @@ async function farmAtCoupling(v, key) {
       const nose = key === 'header', p = farmCouplingPoint(key, v), short = farmCouplingPoint(key), here = () => state.riding === v.id && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < (nose ? 4.5 : 2.2);
       if (!(await farmBoard(v))) return false;
       farmImplState.coupling = { key, vid: v.id };
+      // (it is on him and he stands where it goes: set down as it is. The combine drove a round to its own spot and put the header down facing the other way)
+      if (farmState().hitch && farmState().hitch.vid === v.id && farmState().hitch.impl === key && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) < 0.8 && Math.abs(manWrap(state.botRotY - farmImplFacing(key))) < 0.12) return true;
       // (the grain cart and the spreader are drawn into their place from the lane, nose north, and he drives on out by the shed: with one
       // behind him there is no turning between the farmhouse and the ditch)
       if ((key === 'cart' || key === 'spreader') && farmState().hitch) {
@@ -977,6 +979,9 @@ async function farmBuildStep(key) {
         try {
         if (typeof holdJobTool === 'function') await holdJobTool(S.tool, 'normal');
         const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+        // (the workshop's corner is inside the machine shed, whose walls and doors are real: from the floor before the bench. Round the outside of its square he
+        // was sent into the shed's walls, and a new farm was never finished)
+        const within = B.inside === 'shed' && typeof farmShedOpen === 'function' && farmShedOpen() ? FARM_SHED.sweep.map(([x, z]) => farmShedSpot(x, z, 0, -1)) : null;
         // Each stage (frame, walls, roof) is a stage's game time (js/jobtimes.js farm.*.stage: a barn stage two days,
         // a farmhouse stage three, a shed six hours, a small building four). He works his way round the building in
         // sessions of up to two game hours; b.prog (saved) grows only with the time he spends working, so a reload
@@ -987,8 +992,11 @@ async function farmBuildStep(key) {
         const sessionMs = Math.min(stageMs, typeof worldHoursMs === 'function' ? worldHoursMs(2) : stageMs);
         for (let i = 0, worked = 0; worked < sessionMs && (b.prog || 0) < 0.999 && i < 5000; i++) {
           const [a, c] = corners[i % 4];
-          if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 90000))) return farmRouteWait('reaching the building');
-          state.botRotY = Math.atan2(r.x - state.botPos.x, r.z - state.botPos.z);
+          if (within) { if (!(await farmShedStand(within[i % within.length]))) return farmRouteWait('reaching the building'); }
+          else {
+            if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 90000))) return farmRouteWait('reaching the building');
+            state.botRotY = Math.atan2(r.x - state.botPos.x, r.z - state.botPos.z);
+          }
           const ms = Math.min(stepMs, Math.max(60, (1 - (b.prog || 0)) * stageMs));
           await farmPause(ms);
           worked += ms;
@@ -2428,18 +2436,25 @@ async function farmLandStep(key) {
           // days of work; L.fenced (saved) is how far round he got, and a reload carries on from there
           let acc = 0;
           const done0 = Math.max(0, Math.min(1, Number(L.fenced) || 0));
+          // (a step inside the line, his face to the post: on the line itself the posts and the wire stood in him as long as he worked)
+          const mid = { x: (S.minX + S.maxX) / 2, z: (S.minZ + S.maxZ) / 2 }, beside = ([ax, az, bx, bz], f) => {
+            const x = ax + (bx - ax) * f, z = az + (bz - az) * f, l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l, k = (mid.x - x) * nx + (mid.z - z) * nz < 0 ? -1 : 1;
+            const e = Math.min(1, l / 2), t = Math.max(e, Math.min(l - e, l * f)) / l;   // (off a corner by as much along it too: the next run's wire stands there)
+            return { x: ax + (bx - ax) * t + nx * k, z: az + (bz - az) * t + nz * k, face: Math.atan2(-nx * k, -nz * k) };
+          };
           for (let i = 0; i < run.length; i++) {
             const [ax, az, bx, bz] = run[i];
             const len = Math.hypot(bx - ax, bz - az);
             if (total > 0 && (acc + len) / total <= done0 + 1e-6) { acc += len; continue; }
             // (carrying on after a break: straight to where the next post goes, not back to this run's first corner)
-            if (acc / total >= done0 - 1e-6 && !(await farmGo({ x: ax, z: az }, 300000))) return farmRouteWait('reaching the fence line');
+            if (acc / total >= done0 - 1e-6 && !(await farmGo(beside(run[i], 0), 300000))) return farmRouteWait('reaching the fence line');
             const lenM = len / FARM_U, posts = Math.max(1, Math.round(lenM / 5));
             const postMs = typeof jobMs === 'function' ? jobMs('farm.fence.per', 1, lenM / posts) : 0;
             for (let j = 1; j <= posts; j++) {
               const f = j / posts;
               if ((acc + len * f) / total <= done0 + 1e-6) continue;
-              if ((k <= 1 || j === posts) && !(await farmGo({ x: ax + (bx - ax) * f, z: az + (bz - az) * f }, 300000))) return farmRouteWait('reaching the fence line');
+              const at = beside(run[i], f);
+              if (k <= 1 || j === posts) { if (!(await farmGo(at, 300000))) return farmRouteWait('reaching the fence line'); if (typeof farmFaceTo === 'function') await farmFaceTo(at.face); }
               if (postMs) await farmTimedWork(L, 'fence' + i + ':' + j, postMs);
               L.fenced = Math.min(1, (acc + len * f) / total);
               farmBuildFence();

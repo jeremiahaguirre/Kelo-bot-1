@@ -30,3 +30,15 @@ describe('up to a tool', () => {
     const [last, all] = await play(99); assert.equal(last, true); assert.ok(all.indexOf('through') > all.lastIndexOf('round'), all.join());
   });
 });
+describe('a new farm', () => {
+  it('the workshop in the machine shed is built from the shed\'s floor, the fence from beside its line', async () => {
+    const ctx = make(), r = JSON.parse(await runInCtx(ctx, `(async () => {
+      const F = state.farm = farmDefaultState(); F.site = { ...FARM_SITE_CANDIDATES[0], y: 0, survey: [] }; for (const k in FARM_BUILDINGS) F.buildings[k] = { stage: 'done', prog: 1 }; F.buildings.workshop = { stage: 'frame', prog: 0 };
+      farmPartsHere = () => true; farmPause = async () => {}; farmRenderBuildings = farmBuildFence = () => {}; farmTimedWork = async () => {}; farmBuildingDone = () => {}; farmStrayVehicle = () => null; hasItem = () => 'x'; for (const k in FARM_SUPPLIES) F.stock[k] = 1e5;
+      const stood = [], went = []; globalThis.FARM_SHED = { sweep: [[1, 1], [2, 2]] }; globalThis.farmShedOpen = () => true; globalThis.farmShedSpot = (x, z) => ({ x, z, face: 0 }); globalThis.farmShedStand = async q => { stood.push(q.x); return true; }; farmGo = async q => { went.push([q.x, q.z]); return true; }; globalThis.farmFaceTo = async () => {};
+      await farmBuildStep('workshop'); const round = went.length; F.land.fenced = 0; await farmLandStep('fence');
+      const off = went.map(([x, z]) => Math.min(...farmFenceRun().map(([ax, az, bx, bz]) => { const l = Math.hypot(bx - ax, bz - az), t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l / l)); return Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z); })));
+      return JSON.stringify([stood.length, round, went.length, Math.min(...off), Math.max(...off)]); })()`));
+    assert.ok(r[0] > 0 && r[1] === 0, 'inside, not round the outside: ' + r); assert.ok(r[2] > 20 && r[3] > 0.9 && r[4] < 1.5, 'beside the wire: ' + r);
+  });
+});

@@ -502,13 +502,13 @@ function farm2SupplyOrder(keys, why) {
       keys = keys.filter(k => !(farmToHaul()[k] > 0) && !farm2AskedLines(k).some(l => soon || !((l.sent || 0) >= l.qty)) && !(soon && refused(k)));
       if (!keys.length) return null;
       X.supOrders = X.supOrders || {}; X.supOrders[key] = d;
-      const lines = keys.map(k => farm2Line(k, 1, FARM_SUPPLIES[k].label));
+      const lines = keys.map(k => farm2Line(k, k === 'bottles' ? 5 : 1, FARM_SUPPLIES[k].label));   // (three cows fill a case of bottles in six days: a month's worth, not a list every six days)
       // One open supplies list at a time: anything new goes onto the list you already have
       const open = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && /^mixed-sup-/.test(String(r.farmList || '')) && !r.declined && !r.fulfilled && (r.lines || []).some(l => farmLineGot(l) < l.qty));
       if (open && Array.isArray(open.lines)) {
         // (sent in part: what came and is used up is asked for again on the same line. It counted as asked for, and the hens starved for one vet kit not sent)
         const again = open.lines.filter(o => lines.some(l => l.id === o.id) && farmLineGot(o) >= o.qty);
-        again.forEach(o => { o.sent = 0; o.got = 0; });
+        again.forEach(o => { o.sent = 0; o.got = 0; o.qty = lines.find(l => l.id === o.id).qty; });
         const added = lines.filter(l => !open.lines.some(o => o.id === l.id) && farmLineGot({ ...l, got: 0 }) < l.qty).map(l => ({ ...l, sent: 0, got: 0 }));
         if (added.length || again.length) { open.lines.push(...added); open.listRev = Date.now(); savePersistentBrainState(); }
         return open;

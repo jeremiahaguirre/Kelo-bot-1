@@ -91,3 +91,11 @@ it('hen feed runs short: ordered a month ahead, said on the card and again while
     X.flock.n = n; [farmDayNow, savePersistentBrainState, state.requestsToUser, showToast, farm2CattleDemand, state.chatLog, farmMillBatchT] = keep; return JSON.stringify(o); })()`));
   assert.deepEqual(r, { early: 0, asked: 1, note: 'The hens have feed for 25 more days. Please send the layer ration on my farm list.', soon: 0, again: 1, lists: 1, sent: 0, old: 1 });
 });
+
+it('milk bottles are ordered for a month at a time', () => {
+  const r = JSON.parse(run(`(() => {
+    const keep = [farm2State, savePersistentBrainState, state.requestsToUser, showToast], X = {}; farm2State = () => X; savePersistentBrainState = () => {}; showToast = () => {}; state.requestsToUser = [];
+    const q = farm2SupplyOrder(['bottles'], 'test').lines[0].qty * FARM_SUPPLIES.bottles.per, twice = farm2SupplyOrder(['bottles'], 'test');
+    [farm2State, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify([q, twice]); })()`));
+  assert.deepEqual(r, [600, null]);
+});

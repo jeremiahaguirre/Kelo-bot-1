@@ -54,7 +54,7 @@ function shotRockBucket(u, on, to = null) {
 // --- At the foot of the face ------------------------------------------------------------------------------
 // It comes down with the shot, under its dust, and gets less with every bucket; what he leaves lies there until the next shot comes down on it
 let shotRockHeap = null;
-const SHOT_ROCK_LEFT = 0.3, SHOT_ROCK_FALL = 1400;   // (share of the heap; ms from the shot until it lies)
+const SHOT_ROCK_LEFT = 0.3, SHOT_ROCK_FALL = 2600, SHOT_ROCK_FIRST = 0.32;   // (share of the heap; ms from the shot until it lies, and the share of that before the first of it is down)
 function shotRockHeapWant(Q) {
       const W = Q && Q.shiftWork;
       if (!Q || Q.stage < 5 || typeof quarryShotFace !== 'function') return 0;
@@ -66,7 +66,7 @@ function shotRockHeapShow(Q = state.quarry, fall = false) {
       const p = quarryMuckAt(quarryShotFace(Q));
       if (!shotRockHeap) { shotRockHeap = new THREE.Group(); shotRockHeap.name = 'shot rock at the face'; shotRockHeap.add(shotRockPile(9, 7, 2.1, 150, 0.16, 0.56, 'shot rock')); shotRockHeap.rotation.y = Math.PI / 4; shotRockHeap.scale.setScalar(0.01); scene.add(shotRockHeap); }
       const h = shotRockHeap, was = h.scale.y, set = q => h.scale.set(0.55 + 0.45 * q, q, 0.55 + 0.45 * q); h.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
-      if (fall && typeof keloTween === 'function') keloTween(SHOT_ROCK_FALL, q => { if (shotRockHeap === h) set(Math.max(0.01, was) + (k - Math.max(0.01, was)) * q * q); }); else set(k);
+      if (fall && typeof keloTween === 'function') keloTween(SHOT_ROCK_FALL, q => { if (shotRockHeap === h) set(Math.max(0.01, was) + (k - Math.max(0.01, was)) * Math.max(0, (q - SHOT_ROCK_FIRST) / (1 - SHOT_ROCK_FIRST))); }); else set(k);
     }
 // --- In the crusher's hopper --------------------------------------------------------------------------------
 // The load he tips lies in the hopper till it has gone through: its level goes down as the crusher runs. shotRockTip.share: how much is in while he tips

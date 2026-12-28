@@ -237,7 +237,7 @@ describe('blasting: the flash, dust and rocks are made once (BUG-146)', () => {
     const w = load(); w.wind.s = 0.5; w.blastEffect({ x: 15, z: 0 }, { row: [-6, -2, 2, 6].map(z => ({ x: 15, z })), out: { x: 3, z: 0 }, foot: 0, edge: 5 });
     let t = 1000; const F = w.now(), at = F.dust.mesh.geometry.attributes, mid = () => { const n = F.dust.mesh.geometry.instanceCount; let x = 0, a = 0; for (let i = 0; i < n; i++) { x += at.dustAt.getX(i) / n; a += at.dustColour.getW(i); } return { n, x, a }; }, run = s => { for (let i = 0; i < s * 20; i++) w.blastFrame(t += 50); return mid(); };
     const one = run(1), eight = run(7); assert.ok(one.n > 50 && one.x > 2, JSON.stringify(one)); assert.ok(eight.x > one.x + 2, 'on with the wind'); assert.ok(eight.a < one.a * 0.6, 'thinner: ' + one.a + ' ' + eight.a);
-    assert.ok(F.flying.every(m => m.down), 'all of it lies'); assert.ok(F.flying.filter(m => m.p.x + 15 > 20).length > 40, 'the rock is over the edge'); for (const m of F.flying) assert.ok(m.p.y + 7 < (m.p.x + 15 > 20 ? 0.4 : 7.4), 'on the ground');
+    run(2); assert.ok(F.flying.every(m => m.down), 'all of it lies'); assert.ok(F.flying.every(m => m.p.y + 7 - m.r < 1.21), 'none hangs up in the face'); assert.ok(F.flying.filter(m => m.p.x + 15 > 20).length > 40, 'the rock is over the edge'); for (const m of F.flying) assert.ok(m.p.y + 7 < (m.p.x + 15 > 20 ? 0.4 : 7.4), 'on the ground');
     run(13); assert.equal(w.now(), null);
   });
 });

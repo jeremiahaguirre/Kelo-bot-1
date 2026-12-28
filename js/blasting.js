@@ -175,10 +175,11 @@ function blastEffect(p, { row = null, out = null, foot = null, edge = 0 } = {}) 
       // where along the row, a little to one side or the other; the holes go off one after the other, 45 ms apart
       const spot = i => { const k = i % holes.length, h = holes[k], n = holes[Math.min(holes.length - 1, k + 1)], m = holes.length > 1 ? holes[Math.max(0, k - 1)] : h, f = (R() - 0.5) * 0.9; return { k, x: h.x + (f > 0 ? n.x - h.x : h.x - m.x) * f, y: h.y, z: h.z + (f > 0 ? n.z - h.z : h.z - m.z) * f }; };
       puffs.forEach((m, i) => {
-        const s = spot(i), d = dir(), kind = i % 10 < 3 ? 0 : i % 10 < 7 ? 1 : 2, side = (R() - 0.5) * 3, tone = 0.8 + R() * 0.28; m.wind = 0.55 + R() * 0.75;
+        const s = spot(i), d = dir(), kind = i % 10 < 3 ? 0 : i % 10 < 7 ? 1 : 2, off = out ? (R() + R() + R() - 1.5) * (kind === 0 ? 2 : kind === 1 ? 3 : 5) : 0, side = (R() - 0.5) * 3 + off * 0.35;   // (off: to the side of its hole, most of it down at the foot: no edge of it is straight)
+        s.x -= d.z * off; s.z += d.x * off; const tone = 0.8 + R() * 0.28; m.wind = 0.55 + R() * 0.75;
         m.kind = kind; m.turn = R() * 6.28; m.spin = (R() - 0.5) * 0.35; m.colour = BLAST_GREY.map(c => Math.min(1, c * tone));
         if (kind === 0) Object.assign(m, { x: s.x, y: s.y + 0.3, z: s.z, vx: d.x * R() * 3 - d.z * side * 0.4, vy: 4 + R() * 7, vz: d.z * R() * 3 + d.x * side * 0.4, at: s.k * 0.045 + R() * 0.12, life: 9 + R() * 5, size: 1.6 + R(), grow: 6 + R() * 3, a: 0.75 });   // up out of the holes
-        else if (kind === 1) { const go = 4 + R() * 7, drop = Number.isFinite(low) ? Math.max(0, s.y - low) * R() * 0.9 : 0, f = out ? edge - 0.5 + R() * 2.5 : 0.5; Object.assign(m, { x: s.x + d.x * f, y: s.y - drop + 0.4, z: s.z + d.z * f, vx: d.x * go - d.z * side, vy: 0.6 + R() * 3, vz: d.z * go + d.x * side, at: 0.05 + s.k * 0.045 + R() * 0.45, life: 13 + R() * 6, size: 2.2 + R() * 1.2, grow: 7 + R() * 4, a: 0.72 }); }   // out of the face as it opens
+        else if (kind === 1) { const deep = R(), go = 4 + R() * 7, drop = Number.isFinite(low) ? Math.max(0, s.y - low) * deep * 0.9 : 0, f = out ? edge - 0.5 + R() * 2.5 : 0.5; Object.assign(m, { x: s.x + d.x * f, y: s.y - drop + 0.4, z: s.z + d.z * f, vx: d.x * go - d.z * side * (1 + deep), vy: 0.6 + R() * 3, vz: d.z * go + d.x * side * (1 + deep), at: 0.05 + s.k * 0.045 + R() * 0.45, life: 13 + R() * 6, size: 2.2 + R() * 1.2, grow: 7 + R() * 4, a: 0.72 }); }   // out of the face as it opens
         else { const go = 4 + R() * 6; Object.assign(m, { x: s.x + d.x * (out ? edge + 1 + R() * 3 : 1), y: Number.isFinite(low) ? low + 0.4 : 0.4, z: s.z + d.z * (out ? edge + 1 + R() * 3 : 1), vx: d.x * go - d.z * side * 1.6, vy: 0.2 + R() * 0.5, vz: d.z * go + d.x * side * 1.6, at: 0.5 + R() * 1.6, life: 12 + R() * 6, size: 2.4 + R() * 1.4, grow: 7 + R() * 4, a: 0.65 }); }   // rolling out from where the rock comes down
       });
       const mid = holes.reduce((c, h) => ({ x: c.x + h.x / holes.length, z: c.z + h.z / holes.length }), { x: 0, z: 0 });
@@ -188,7 +189,7 @@ function blastEffect(p, { row = null, out = null, foot = null, edge = 0 } = {}) 
         m.r = big ? 0.32 + R() * 0.4 : 0.09 + R() * 0.17; m.at = s.k * 0.045 + (big ? R() * 0.25 : R() * 0.08); m.spin.set(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(big ? 5 : 14); m.q.identity(); m.down = false;
       });
       scene.add(root);
-      blastFx = { ...K, flash: light.intensity, t: 0 };
+      blastFx = { ...K, flash: light.intensity, t: 0, low, out: out ? dir() : null };
       blastFrameDust(blastFx); blastFrameRocks(blastFx, 0);
       blastShakeStart(p);
     }
@@ -205,15 +206,17 @@ function blastFrameDust(F) {
     }
 const _blastM = new THREE.Matrix4(), _blastS = new THREE.Vector3(), _blastQ = new THREE.Quaternion(), _blastP = new THREE.Vector3();
 function blastFrameRocks(F, dt) {
-      const X = F.root.position, sink = Math.max(0, F.t - (BLAST_DUST_S - 5)) / 5, settled = F.t > 4 && !sink && F.flying.every(m => m.down); if (settled) return;   // (all of it lies: nothing to work out)
+      const X = F.root.position, sink = Math.max(0, F.t - (BLAST_DUST_S - 5)) / 5, settled = F.t > 6 && !sink && F.flying.every(m => m.down); if (settled) return;   // (all of it lies: nothing to work out)
       F.flying.forEach((m, i) => {
         const on = F.t >= m.at;
-        if (on && (!m.down || F.t < 4)) {
+        if (on && (!m.down || F.t < 6)) {
           const ground = getAnalyticalGroundHeight(X.x + m.p.x, X.z + m.p.z) - X.y + m.r * 0.45;
-          if (m.down && m.p.y > ground + 0.05) m.down = false;   // (the face goes from under it)
+          if (m.down && m.p.y > ground + 0.05 || (F.out && m.p.y - m.r > F.low + 1.2)) m.down = false;   // (the face goes from under it)
           if (!m.down) {
             m.v.y -= 15.7 * dt; m.p.addScaledVector(m.v, dt); const w = m.spin.length(); if (w && dt) m.q.premultiply(_blastQ.setFromAxisAngle(_blastS.copy(m.spin).divideScalar(w), w * dt));
-            if (m.p.y <= ground) { m.p.y = ground; if (m.v.y < -5) { m.v.set(m.v.x * 0.45, -m.v.y * 0.18, m.v.z * 0.45); m.spin.multiplyScalar(0.6); } else m.down = true; }
+            if (m.p.y <= ground) { m.p.y = ground; if (m.v.y < -5) { m.v.set(m.v.x * 0.45, -m.v.y * 0.18, m.v.z * 0.45); m.spin.multiplyScalar(0.6); }
+              else if (F.out && m.p.y - m.r > F.low + 1.2 && F.t < 9) { m.v.set(F.out.x * 3.5, 0, F.out.z * 3.5); m.spin.set(F.out.z, 0, -F.out.x).multiplyScalar(4); }   // (nothing stays hanging up in the cut or on its crest: it rolls on down to the heap)
+              else m.down = true; }
           }
         }
         _blastP.copy(m.p); _blastP.y -= sink * (m.r * 2 + 0.1); F.rocks.setMatrixAt(i, _blastM.compose(_blastP, m.q, _blastS.setScalar(on ? m.r : 0)));

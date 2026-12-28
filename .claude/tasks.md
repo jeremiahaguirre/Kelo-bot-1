@@ -657,7 +657,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 ## Menu merge (2026-12-18)
 
 ### UPDATE 4, wished by Jeremiah on 2026-12-24 (after update 3; going live is his own yes)
-State 17:50 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
+State 18:45 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
 - THE JOIN: trial/update4c, TESTED SHA 74984ff89: roads (4cebda3f), quarry shift (7e0f4274e), surf, farm (50b0834b6); no loss known on it but the mountain bike and long trips (cured on fix/whole-roads). farmland:grade and drain are NO loss (the check left uncleared trees standing). Update 4 join #7: paver's haul, live's save with an opened quarry, quarry in snow; then merges fix/whole-roads, fix/cab-skins, fix/farm-year, fix/fresh-eyes when READY. Update 4 checker #1 (fix/update4-touches): 532 entries, table in .claude/handoffs/update4-touches.md; none of the 148 older jobs touches more than 1 s longer than live. ON THE FINAL BUILD: every-job check from its beginning (with LA and touches), 80 trips' touches, old saves, frame times, full gates, play-through, Jeremiah's own yes, Windows build. Looks of ALL of update 4 approved 2026-12-25, rock drill, quarry shift and blast dust 2026-12-28 (the look, not going live).
 - Driving #69 fix/whole-roads: the long trips had one cause (arrival looked at every 0.5 s only, a turning place first), cured; the mountain bike is turned by hand where there is no room (js/bikehand.js). Roller and grader stay slower: their new places are meant (low-loader's lane). Now all 80 trips, tests, then it joins; after that home 11 and farm 8 whole (LA 9 is whole: 10529 s, 0 touches).
 - Cab skins #4 fix/cab-skins (5642c9b8 NOT ready): BUG-573. READY = Classic at most 5 cm at every cab with arms and legs, no skin worse than live, solid parts at most 10 cm, at most 1 s slower than fix/farm-join5, ten jobs played. Legs now about 5 cm; heads left: tractor 6.7 / 7.2, combine 7.4, helicopter 17.9 / 19.5, Lightning Bot out of the tractor 24.9. DECIDED: the helicopter gets a real hinged door (its model had only a painted one); getting in and out must be shorter (grader 11 / 7.7 s, live 4.1 / 3.1, aim 7 / 5).
@@ -752,7 +752,20 @@ State 17:50 UTC 28 December (the usage limit stopped all machines from about 12:
 - [ ] BUG-627 the feed mixer vanishes for about 12 s behind the tractor on the way to the mill.
 - [ ] BUG-628 "Practising driving" ends after 5 to 20 units (live too).
 - [ ] BUG-629 cards: empty quotes while he swims in LA; texts of a step shown long before he is there.
-- [ ] FAIL-BOTH (after update 4) entries that fail in live and in update 4 alike, list with reasons in .claude/handoffs/update4-touches.md on fix/update4-touches. NEXT FREE NUMBER: BUG-630.
+- [ ] BUG-630 the paver is hauled to (100,-22) on the low-loader but not brought home. Driving #69; its build a0e0fdcff was worse here (set down 30.6 u from the spot), so it must not join before this is settled.
+- [ ] BUG-631 (new in update 4) hauling grain to sell never ends: he shuts himself out of the gate beside his own truck (farmHaulSale, js/farm.js; the clock stands still while the gate is busy). Farm year #1.
+- [ ] BUG-632 (read, not played) farmBaleTake takes the last bale only, none if it lies in the loft. Farm year #1.
+MENU CHECK (Jeremiah 28 December: "Can you check the logic and user flow and any bugs in the menu while the other machines work"), done by the coordinator on 74984ff89: every tab on 1280x720, 390x844 and 844x390, new game and farm save. All cured on fix/menu (tests/menu-flow.test.js), joins trial/update4c with join #7, not live:
+- [ ] BUG-633 parts lists with everything here stayed open letters: "Send all (0)", "Not now", and the red number on the menu counted them (6 instead of 2).
+- [ ] BUG-634 the green commit squares on GitHub were made up at random (39 green squares with 0 commits). Now one square a day of his life.
+- [ ] BUG-635 "Push a commit" and "Start repo" were counted while he was busy and did not go.
+- [ ] BUG-636 Talk opened short of the newest message (desktop, phone on its side).
+- [ ] BUG-637 the T key turned the roofs over while the menu was open.
+- [ ] BUG-638 a previewed night threw the chosen fixed light away and the light button went on naming it.
+- [ ] BUG-639 on a phone the camera buttons of World and a tap on the map moved the camera behind the menu; "Visit the Workshop" opened its list behind the menu, so nothing seemed to happen.
+- [ ] BUG-640 buttons that gave no answer: Nudge him, Random look with one look only, an empty message or answer.
+- [ ] BUG-641 the sound button was lit when the sound was off; the season previews stood loose under the red "Start the world over"; settings and menu button jumped to the left on a phone during a Workshop visit.
+- [ ] FAIL-BOTH (after update 4) entries that fail in live and in update 4 alike, list with reasons in .claude/handoffs/update4-touches.md on fix/update4-touches. NEXT FREE NUMBER: BUG-642.
 - [ ] BUG-558 (READY: cured fix/driving-trips4, in trial/update4) the low-loader's wheels go through the quarry's weighbridge deck (-169,-160), 1 to 1.8 s. Driving trips #4.
 - All looks of update 4 are approved (2026-12-25).
 At most six machines: each starts in the first slot that gets free. The whole job for each machine is in `.claude/plans/`.

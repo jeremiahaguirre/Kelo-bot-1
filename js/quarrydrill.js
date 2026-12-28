@@ -267,9 +267,9 @@ if (typeof keloEveryStep === 'function') keloEveryStep(dt => {
       if (!walks) state.botRotY = a;
     });
 // What moves in no part, joined into few shapes: the meshes seen under `root`, in the frame of `to`. One shape a material, each with its plainer lists for
-// further off (js/vehiclebudget.js) in userData.index; or, one: for far off, fewer shapes: concrete and steel (the exhaust too) in their own surfaces,
-// the paint, the near-black parts, the letters and the timber in one with their colours at its corners
-const quarryFarKind = n => /^concrete/.test(n) ? 'concrete' : /^(steel|chrome)$/.test(n) ? 'steel' : 'dark';
+// further off (js/vehiclebudget.js) in userData.index; or, one: for far off, fewer shapes: concrete in its own surface,
+// the paint, the steel, the near-black parts, the letters and the timber in one (quarryPlainMat)
+const quarryFarKind = n => /^concrete/.test(n) ? 'concrete' : 'dark';
 function quarryJoin(root, to, one = false) {
       const sets = new Map(), inv = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), tint = new THREE.Color(), names = ['position', 'normal', 'uv', 'color'], out = new THREE.Group();
       to.updateMatrixWorld(true); inv.copy(to.matrixWorld).invert();
@@ -280,13 +280,17 @@ function quarryJoin(root, to, one = false) {
       });
       for (const [kind, { A, m, list }] of sets) {
         const lists = (one ? [1] : [0, 1, 2, 3]).map(f => list.map(o => { const L = typeof vehicleLists !== 'undefined' && vehicleLists.get(o.geometry); return L ? (f ? L.far[f - 1] : L.near) : o.geometry.index; }));
-        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const dark = one && kind === 'dark', tone = one && kind === 'concrete', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark || tone ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark && !tone ? list[0].geometry.attributes.color.itemSize : 3;
+        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const dark = one && kind === 'dark', tone = one && kind === 'concrete', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark ? [...A, 'color', 'shine'] : tone ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark && !tone ? list[0].geometry.attributes.color.itemSize : 3;
         const arr = Object.fromEntries(all.map(a => [a, new Float32Array(n * size(a))])); n = 0;
         for (const o of list) {
           const q = o.geometry.attributes, c = q.position.count; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);
           for (let i = 0; i < c; i++) {
             v.fromBufferAttribute(q.position, i).applyMatrix4(M).toArray(arr.position, (n + i) * 3); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize().toArray(arr.normal, (n + i) * 3);
-            if (dark) { const C = /^timber/.test(o.material.name) ? quarryJoin.wood : o.material.color; (q.color && o.material.vertexColors ? tint.setRGB(q.color.getX(i), q.color.getY(i), q.color.getZ(i)) : tint.setRGB(C.r, C.g, C.b).convertLinearToSRGB()).toArray(arr.color, (n + i) * 3); }   // (colours at corners are read as the screen's)
+            if (dark) {
+              const m = o.material, C = /^timber/.test(m.name) ? quarryJoin.wood : m.map && m.userData.surfaceOwn ? { r: m.userData.surfaceOwn[0], g: m.userData.surfaceOwn[1], b: m.userData.surfaceOwn[2] } : m.color;   // (surfaceOwn: its colour as it is, not made up for the darkness of its picture)
+              (q.color && m.vertexColors ? tint.setRGB(q.color.getX(i), q.color.getY(i), q.color.getZ(i)) : tint.setRGB(C.r, C.g, C.b).convertLinearToSRGB()).toArray(arr.color, (n + i) * 3);   // (colours at corners are read as the screen's)
+              (/^(steel|chrome|paint_)/.test(m.name) ? [m.roughness, m.metalness, 0] : [0.75, 0.05, 0]).forEach((x, j) => { arr.shine[(n + i) * 3 + j] = x; });
+            }
             else for (const a of A) if (a !== 'position' && a !== 'normal' && q[a]) { const s = size(a); for (let j = 0; j < s; j++) arr[a][(n + i) * s + j] = q[a].getComponent(i, j); }
           }
           if (tone) for (let i = 0; i < c; i++) ['r', 'g', 'b'].forEach((k, j) => { arr.color[(n + i) * 3 + j] = o.material.color[k] / m.color[k]; });   // (its blocks are cast in more than one tone: how much of the first one's)
@@ -294,8 +298,8 @@ function quarryJoin(root, to, one = false) {
         }
         const index = lists.map(ls => { const count = (ix, j) => ix ? ix.count : list[j].geometry.attributes.position.count, I = new Kind(ls.reduce((a, ix, j) => a + count(ix, j), 0)); let k = 0; ls.forEach((ix, j) => { for (let i = 0, L = count(ix, j); i < L; i++) I[k++] = (ix ? ix.getX(i) : i) + base[j]; }); return new THREE.BufferAttribute(I, 1); });
         all.forEach(a => g.setAttribute(a, new THREE.BufferAttribute(arr[a], size(a)))); g.setIndex(index[0]);
-        const mat = dark ? quarryJoin.dark || (quarryJoin.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, name: 'far_dark' })) : tone ? quarryJoinTone(m) : m;
-        const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = one ? kind !== 'steel' : /paint_yellow|frame_dark/.test(m.name + list[0].name); mesh.name = list[0].name; Object.assign(mesh.userData, list[0].userData, { index }); out.add(mesh);
+        const mat = dark ? quarryPlainMat() : tone ? quarryJoinTone(m) : m;
+        const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = one || /paint_yellow|frame_dark/.test(m.name + list[0].name); mesh.name = list[0].name; Object.assign(mesh.userData, list[0].userData, { index }, dark ? { joinedParts: list.length } : null); out.add(mesh);
       }
       return out;
     }
@@ -307,19 +311,37 @@ function quarryToneFresh(t) {
       const m = t.userData.toneOf; if (!m || (t.map === m.map && t.normalMap === m.normalMap && t.color.equals(m.color))) return;
       for (const k of ['map', 'normalMap', 'roughnessMap', 'bumpMap', 'roughness']) t[k] = m[k]; t.color.copy(m.color); t.normalScale.copy(m.normalScale); t.needsUpdate = true;
     }
-// Parts of plain painted metal, alike but for their colour, as one shape: the colours at its corners, the surface of the first (js/surfaces.js paint).
-// They stay where they are in `to`
-function quarryOnePaint(meshes, to, mat) {
-      const pos = [], nor = [], uv = [], col = [], ix = [], inv = new THREE.Matrix4(), M = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), tint = new THREE.Color();
+// One surface for everything plain in the quarry: the painted steel, the belts, the shot rock, the far drill. What tells them apart is at their corners:
+// the colour, and `shine`: how rough, how much of a metal, how strong the relief. (Another surface in the picture costs 20 to 35 millionths of a second in
+// every frame, one more shape of the same surface 3)
+function quarryPlainMat() {
+      const K = quarryPlainMat; if (K.m) return K.m;
+      const m = K.m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, name: 'quarry plain' });
+      if (typeof surfaceDress === 'function' && (typeof graphics !== 'function' || graphics().normalDetail)) { surfaceDress(m, 'paint'); Object.assign(m, { roughness: 1, metalness: 1, envMap: null }); }   // (the relief: js/surfaces.js)
+      m.userData.lookWear = true;
+      m.onBeforeCompile = shader => {
+        shader.vertexShader = 'attribute vec3 shine;\nvarying vec3 vShine;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvShine = shine;');
+        shader.fragmentShader = 'varying vec3 vShine;\n' + shader.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vShine.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vShine.y;')
+          .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * vShine.z;'));
+      };
+      m.customProgramCacheKey = () => 'quarryPlain';
+      return m;
+    }
+// The same shine at every corner of g
+function quarryShine(g, rough, metal, relief = 0) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = rough; a[i * 3 + 1] = metal; a[i * 3 + 2] = relief; } g.setAttribute('shine', new THREE.BufferAttribute(a, 3)); return g; }
+// Parts of plain materials as one shape in that surface. They stay where they are in `to`
+function quarryOnePaint(meshes, to) {
+      const pos = [], nor = [], uv = [], col = [], shine = [], ix = [], inv = new THREE.Matrix4(), M = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), rich = typeof graphics !== 'function' || graphics().normalDetail;
       to.updateMatrixWorld(true); inv.copy(to.matrixWorld).invert();
       for (const o of meshes) {
-        const q = o.geometry.attributes, n = q.position.count, base = pos.length / 3; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M); tint.copy(o.material.color);   // (both are read as the screen's colours: js/lighting.js)
-        for (let i = 0; i < n; i++) { v.fromBufferAttribute(q.position, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(q.uv.getX(i), q.uv.getY(i)); col.push(tint.r, tint.g, tint.b); }
+        const q = o.geometry.attributes, n = q.position.count, base = pos.length / 3, c = o.material.color; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);
+        const r = rich ? Math.round(o.material.roughness * 10) / 10 : o.material.roughness, e = rich ? Math.round(o.material.metalness * 5) / 5 : o.material.metalness;   // (as js/surfaces.js surfaceFlatMesh has them)
+        for (let i = 0; i < n; i++) { v.fromBufferAttribute(q.position, i).applyMatrix4(M); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z); uv.push(q.uv.getX(i), q.uv.getY(i)); col.push(c.r, c.g, c.b); shine.push(r, e, 1); }   // (colours of both kinds are read as the screen's: js/lighting.js)
         const I = o.geometry.index; for (let i = 0, L = I ? I.count : n; i < L; i++) ix.push(base + (I ? I.getX(i) : i));
         o.geometry.dispose(); if (o.parent) o.parent.remove(o);
       }
-      const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(ix);
-      const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m;
+      const g = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', col, 3], ['shine', shine, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); g.setIndex(ix);
+      const m = new THREE.Mesh(g, quarryPlainMat()); m.castShadow = m.receiveShadow = true; return m;
     }
 quarryJoin.wood = { r: 0.147, g: 0.082, b: 0.04 };   // (the timber: its own colour is made up for the darkness of its picture)
 const QUARRY_LISTS = [52, 116, 265];   // units off: from here the plainer list, as js/vehiclebudget.js at 36, 16 and 7 dots a metre; from the first on one shape is enough

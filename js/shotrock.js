@@ -2,7 +2,7 @@
 // Loaded after quarrydrill.js. What he hauls from the quarry is broken rock (BUG-593): grey lumps of 15 to 70 cm in the heap at the foot of the
 // face, in the excavator's bucket, in the dump truck's tray and falling out of it. It was a brown heap of earth. truck.rock says what is in the tray.
 const SHOT_ROCK = { colour: 0x8d8c88, dust: 0xa9a7a2, buckets: 3 };
-function shotRockMat() { return shotRockMat.m || (shotRockMat.m = new THREE.MeshStandardMaterial({ color: SHOT_ROCK.colour, roughness: 0.95, metalness: 0, flatShading: true, vertexColors: true })); }
+const SHOT_ROCK_RGB = [16, 8, 0].map(k => (SHOT_ROCK.colour >> k & 255) / 255);
 // Lumps, each its own broken shape, in one mesh: at: [[x, y, z, half its size]], units
 function shotRockMesh(at, name) {
       const base = new THREE.IcosahedronGeometry(1, 0).toNonIndexed().attributes.position, n = base.count, pos = new Float32Array(at.length * n * 3), col = new Float32Array(at.length * n * 3), v = new THREE.Vector3(), e = new THREE.Euler(), s = new THREE.Vector3();
@@ -12,11 +12,11 @@ function shotRockMesh(at, name) {
         const cut = new Map(), tone = 0.78 + rnd() * 0.3;
         for (let k = 0; k < n; k++) {
           v.fromBufferAttribute(base, k); const key = v.x.toFixed(2) + v.y.toFixed(2) + v.z.toFixed(2); if (!cut.has(key)) cut.set(key, 0.78 + rnd() * 0.34);   // (a corner knocked off is off for every face that meets there)
-          v.multiplyScalar(cut.get(key) * r).multiply(s).applyEuler(e); const o = (i * n + k) * 3; pos[o] = v.x + x; pos[o + 1] = v.y + y; pos[o + 2] = v.z + z; col[o] = col[o + 1] = tone; col[o + 2] = tone * 0.985;
+          v.multiplyScalar(cut.get(key) * r).multiply(s).applyEuler(e); const o = (i * n + k) * 3; pos[o] = v.x + x; pos[o + 1] = v.y + y; pos[o + 2] = v.z + z; col[o] = tone * SHOT_ROCK_RGB[0]; col[o + 1] = tone * SHOT_ROCK_RGB[1]; col[o + 2] = tone * 0.985 * SHOT_ROCK_RGB[2];
         }
       });
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, shotRockMat()); m.castShadow = m.receiveShadow = true; m.name = name; m.userData.solidPass = 'loose shot rock'; m.userData.plantLabel = 'Shot rock'; return m;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(at.length * n * 2), 2)); g.computeVertexNormals(); quarryShine(g, 0.95, 0);   // (no corner is shared: each face is flat)
+      const m = new THREE.Mesh(g, quarryPlainMat()); m.userData.joinedParts = at.length; m.castShadow = m.receiveShadow = true; m.name = name; m.userData.solidPass = 'loose shot rock'; m.userData.plantLabel = 'Shot rock'; return m;
     }
 // Lumps lying over a heap w by d wide and h high (a rounded top), the big ones low: for the ground, a tray
 function shotRockPile(w, d, h, n, r0, r1, name) {

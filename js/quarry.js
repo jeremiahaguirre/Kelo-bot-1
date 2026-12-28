@@ -172,15 +172,13 @@ let quarryGroup = null, quarryPiles = {}, quarryCrusherJaw = null, quarryCrusher
 function quarryMats() {
       if (quarryMats.m) return quarryMats.m;
       const std = (color, rough = 0.7, metal = 0.2) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
-      quarryMats.m = { yellow: std(0xe0a526, 0.55, 0.35), steel: std(0x6b7280, 0.5, 0.6), dark: std(0x2a2d31, 0.6, 0.4), paints: std(0xffffff, 0.6, 0.4), belt: std(0x1f2124, 0.9, 0.1),
+      quarryMats.m = { yellow: std(0xe0a526, 0.55, 0.35), steel: std(0x6b7280, 0.5, 0.6), dark: std(0x2a2d31, 0.6, 0.4), belt: std(0x1f2124, 0.9, 0.1),
         stake: std(0xf97316, 0.6, 0), cabin: std(0xc9ccd0, 0.7, 0.1), concrete: std(0x9ca3af, 0.9, 0), glass: std(0x9ec5e8, 0.15, 0.3),
         screen: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.1, emissive: 0x38bdf8, emissiveIntensity: 0.65 }),
         board: std(0xf1f5f9, 0.6, 0.05),
         topsoil: std(0x6b4f35, 0.95, 0),
         aggregate: std(0x8d877c, 0.95, 0), gravel: std(0xa39a8c, 0.95, 0), fines: std(0xb8ab94, 0.95, 0) };
-      // (yellow, dark and grey steel of one shape: quarryOnePaint, js/quarrydrill.js; with the relief every plain painted thing gets, js/surfaces.js)
-      const P = quarryMats.m.paints; P.vertexColors = true;
-      if (typeof surfaceDress === 'function' && (typeof graphics !== 'function' || graphics().normalDetail)) { surfaceDress(P, 'paint'); Object.assign(P, { roughness: 0.6, metalness: 0.4, envMap: null }); }
+      if (typeof quarryPlainMat === 'function') quarryMats.m.plain = quarryPlainMat();   // (shared, js/quarrydrill.js: it stays when the quarry is built anew)
       return quarryMats.m;
     }
 // Take the last build out: its geometries, the materials made for it alone (the dust puffs, the signs and
@@ -311,12 +309,10 @@ function quarryBuild3D() {
           pile.userData.plantLabel = `Stockpile: ${p.id === 'aggregate' ? '20 mm aggregate' : p.id}`;
           quarryGroup.add(pile); quarryPiles[p.id] = pile;
         });
-        // (the four conveyors as two shapes, the belts and the painted steel: they were 16 draws)
+        // (the four conveyors as one shape: they were 16 draws)
         if (typeof quarryOnePaint === 'function') {
-          belts.updateMatrixWorld(true); const all = []; belts.traverse(o => { if (o.isMesh) all.push(o); });
-          for (const [list, mat] of [[all.filter(o => o.material === M.belt), M.belt], [all.filter(o => o.material !== M.belt), M.paints]]) {
-            const m = quarryOnePaint(list, belts, mat); if (mat === M.belt) m.geometry.deleteAttribute('color'); m.userData.plantLabel = 'Conveyors to the screen and the stockpiles'; quarryGroup.add(m);
-          }
+          const all = []; belts.traverse(o => { if (o.isMesh) all.push(o); });
+          const m = quarryOnePaint(all, belts); m.userData.plantLabel = 'Conveyors to the screen and the stockpiles'; quarryGroup.add(m);
         } else quarryGroup.add(belts);
         if (scSet) screenPlant.traverse(o => { if (o.geometry) o.geometry.dispose(); });   // (only its outlets were wanted)
         // the site office (portacabin with bldKit windows, steps, desk/chairs, plan board, lit at dusk)
@@ -432,9 +428,9 @@ function quarryBuild3D() {
         // locked explosives magazine box
         const mx = QUARRY_MAGAZINE.x, mz = QUARRY_MAGAZINE.z, my = gy(mx, mz);
         const chest = box(M.dark, 2.2, 1.4, 1.6, mx, my + 0.7, mz, 'Locked explosives magazine');
-        box(M.stake, 2.24, 0.18, 1.64, mx, my + 1.25, mz, 'Explosives magazine hazard stripe');
+        const stripe = box(M.stake, 2.24, 0.18, 1.64, mx, my + 1.25, mz, 'Explosives magazine hazard stripe');
         const lock = box(M.yellow, 0.22, 0.28, 0.14, mx, my + 0.85, mz + 0.82, 'Explosives magazine padlock');
-        if (typeof quarryOnePaint === 'function') { const m = quarryOnePaint([chest, lock], quarryGroup, M.paints); m.userData.plantLabel = 'Locked explosives magazine'; quarryGroup.add(m); }
+        if (typeof quarryOnePaint === 'function') { const m = quarryOnePaint([chest, stripe, lock], quarryGroup); m.userData.plantLabel = 'Locked explosives magazine'; quarryGroup.add(m); }
         if (typeof obstacleBox === 'function') addQObs(obstacleBox(mx, mz, 1.2, 0.9, { quarry: true, part: 'explosives magazine' }));
         // the weighbridge (aligned north-south with quarry_road)
         const W = S.weighbridge, wy = gy(W.x, W.z);
@@ -469,6 +465,7 @@ if (typeof window !== 'undefined') window.quarryShowStock = quarryShowStock;
 // A thin steady haze off the jaw while it runs: out of the hopper's mouth, up a little and away with the wind
 function quarryDustFrame(t) {
       const D = quarryDust.userData.cloud; if (!D) return;
+      if (camera.position.distanceTo(quarryDust.position) > 260) { D.mesh.visible = false; return; }   // (too far off to be seen)
       const [wx, wz] = softDustWind(2.2), r = i => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); }; D.begin();
       for (let i = 0; i < D.n; i++) {
         const life = 5 + r(i) * 3, a = (t + r(i + 40) * life) % life, k = a / life, n = Math.floor((t + r(i + 40) * life) / life), ox = r(i + n * 7 + 1) - 0.5, oz = r(i + n * 13 + 2) - 0.5, tone = 0.96 + ox * 0.1;

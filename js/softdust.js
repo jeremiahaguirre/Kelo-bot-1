@@ -42,9 +42,9 @@ function softDustCloud(n, label = 'Dust in the air') {
       const q = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), A = {};
       g.setIndex(q.index); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, q.attributes[k]);
       for (const [k, size] of [['dustAt', 3], ['dustOut', 3], ['dustLook', 4], ['dustColour', 4]]) { A[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, A[k]); }
-      g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);   // (only for the order it is drawn in)
+      g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1);
       const mesh = new THREE.Mesh(g, softDustMaterial());
-      Object.assign(mesh, { name: 'soft dust', frustumCulled: false, castShadow: false, receiveShadow: false, visible: false, raycast: () => {} });
+      Object.assign(mesh, { name: 'soft dust', castShadow: false, receiveShadow: false, visible: false, raycast: () => {} });
       Object.assign(mesh.userData, { fx: 'dust', noShadow: true, castLocked: true, solidPass: 'dust in the air', plantLabel: label });
       if (typeof chunkSeen !== 'undefined') chunkSeen.add(mesh);
       const list = Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, size: 0, turn: 0, thin: 0, r: 0, g: 0, b: 0, a: 0, far: 0 })), order = []; let used = 0;
@@ -60,7 +60,7 @@ function softDustCloud(n, label = 'Dust in the air') {
           if (typeof camera !== 'undefined' && camera) mesh.worldToLocal(eye.copy(camera.position)); else eye.set(0, 0, 0);
           for (let i = 0; i < used; i++) { const p = list[i]; cx += p.x / used; cy += p.y / used; cz += p.z / used; p.far = (p.x - eye.x) ** 2 + (p.y - eye.y) ** 2 + (p.z - eye.z) ** 2; order.push(p); }
           order.sort((a, b) => b.far - a.far); g.boundingSphere.center.set(cx, cy, cz);
-          for (const p of order) far = Math.max(far, Math.hypot(p.x - cx, p.z - cz) + p.size / 2);
+          let r = 1; for (const p of order) { far = Math.max(far, Math.hypot(p.x - cx, p.z - cz) + p.size / 2); r = Math.max(r, Math.hypot(p.x - cx, p.y - cy, p.z - cz) + p.size * 0.71); } g.boundingSphere.radius = r;
           order.forEach((p, i) => {
             A.dustAt.setXYZ(i, p.x, p.y, p.z); A.dustLook.setXYZW(i, p.size, p.turn, p.thin, 0); A.dustColour.setXYZW(i, p.r, p.g, p.b, p.a);
             A.dustOut.setXYZ(i, 0.6 * (p.x - cx) / far, 0.9 + 0.3 * (p.y - cy) / far, 0.6 * (p.z - cz) / far);   // (lit as a part of the whole cloud, not each as a ball)

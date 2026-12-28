@@ -8,6 +8,8 @@
 // --save / --keep: all of localStorage from / to a file (so a save from main plays on here). --big: every picture as a file of its own too.
 // --cam x,y,z: to look closer, from there off him; --cam x,y,z,tx,ty,tz: from a fixed place (the game's own camera goes on underneath).
 // --ui: with the cards and buttons over the picture (else only the world is shown: on a small picture they hide him).
+// --sight: ten times a second it is looked at whether his head and his working hands can be seen from where the lens is (rays against everything drawn
+// and not see-through); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
 // 0.3 u in a frame and twice the frame before), standing still over 40 s, page errors. LOOK AT EVERY SHEET: the log finds only what it was told to look for.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright');
@@ -17,6 +19,36 @@ for (let i = 2; i < process.argv.length; i++) { const k = process.argv[i].slice(
 require('./perf-lib.cjs').levelOf(A.level);   // (an unknown name is refused, not played as balanced)
 if (A.do && A.do !== true && fs.existsSync(A.do)) A.do = fs.readFileSync(A.do, 'utf8');   // (--do may also name a file)
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
+// (in the page) what stands between the lens and him, asked of the whole scene and not of the camera's own list
+const SIGHT = `(from) => {
+  const S = window.__sight = { from, n: 0, t: 0, head: 0, hands: 0, work: 0, back: 0, off: 0, jumps: 0, pumps: 0, by: {}, spells: [] }, near = []; let list = [], at = -1, frame = 0, was = null, turn = null, open = {};
+  const v = () => new THREE.Vector3(), H = v(), A = v(), B = v(), P = v(), D = v(), Q = v(), box = new THREE.Box3();
+  const mine = o => { const c = typeof carriedObject !== 'undefined' ? carriedObject : null, r = state.riding && vehicleMeshes[state.riding]; for (let p = o; p; p = p.parent) if (p === keloGroup || (c && p === c) || (r && p === r)) return true; return false; };
+  const shows = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; return m && m.visible !== false && m.colorWrite !== false && !(m.transparent && m.opacity < 0.5) && !(m.alphaTest > 0) && !(m.transmission > 0.3); };
+  const gather = () => { list = []; const c = camera.position, R = 26; const go = o => { if (!o.visible || o === keloGroup || (typeof EXPLORE_ARM_JOINED !== 'undefined' && EXPLORE_ARM_JOINED.has(o.name))) return;
+    if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && o !== terrainGroundMesh && !mine(o)) { const b = o.isInstancedMesh ? null : perfBallOf(o); if (b) { Q.copy(b.center).applyMatrix4(o.matrixWorld); const r = b.radius * o.matrixWorld.getMaxScaleOnAxis(); if (Q.distanceTo(c) < r + R && r < 90) list.push(o); } else if (o.isInstancedMesh && o.count) list.push(o); }
+    for (const k of o.children) go(k); }; scene.children.forEach(go); };
+  const name = o => { const a = []; for (let p = o; p && p !== scene; p = p.parent) { const n = p.userData && (p.userData.machineKey || p.userData.piece) || p.name; if (n) a.unshift(n); } return a.slice(-3).join('/') || o.type; };
+  const seen = w => { P.copy(camera.position); D.copy(w).sub(P); const L = D.length(); D.divideScalar(L); for (const c of near) { if (!shows(c.o)) continue; let q = true; for (let p = c.o; p && p !== scene; p = p.parent) if (!p.visible) { q = false; break; } if (q && fcamMeshHit(c, P, D, camera.near, L - 0.3) < Infinity) return c.o; } return null; };
+  const own = w => { P.copy(camera.position); D.copy(w).sub(P); const L = D.length(); D.divideScalar(L); keloHead.getWorldPosition(Q); const x = Q.x - P.x, z = Q.z - P.z, a = Math.hypot(D.x, D.z), t = (x * D.x + z * D.z) / (a * a); if (t > L - 0.15) return false; const d = Math.abs(x * D.z - z * D.x) / a, y = P.y + D.y * t; return d < 0.3 && y < Q.y + 0.3 && y > Q.y - 1.6; };
+  let hidBy = null, handBy = null; const why = o => { if (!o) return null; const c = fcamNear.find(q => q.o === o), f = fcamFades.get(o), n = p => [p.x, p.y, p.z].map(v => +v.toFixed(2)), V = fcamView; return { at: +S.t.toFixed(1), near: Boolean(c), works: Boolean(c && fcamWorksWith(c)), his: fcamHisMachine(o), faded: f ? +f.k.toFixed(2) : null, ready: f && f.ready, kin: (k => k && k.length)(fcamFadeKin(o)), keep: Boolean(o.userData.fcamKeep), box: c && c.box.map(v => +v.toFixed(2)), lens: n(camera.position), he: n(keloGroup.position), turn: +keloGroup.rotation.y.toFixed(2), boxed: Boolean(V.boxed), inside: V.inside, bias: V.bias, lift: V.lift, busy: [state.isBusy, state.isPracticing, state.isBuilding, state.isWalking].map(Number).join('') }; };
+  const mark = (k, on, by, t) => { if (on) { if (!open[k]) open[k] = { k, from: t, by: {} }; open[k].to = t; if (by && k !== 'off' && !open[k].why && t - open[k].from > 1.5) open[k].why = why(k === 'head' ? hidBy : handBy); if (by) open[k].by[by] = (open[k].by[by] || 0) + 1; } else if (open[k]) { if (open[k].to - open[k].from > 0.7) S.spells.push({ ...open[k], card: state.moodTitle }); delete open[k]; } };
+  S.step = t => {
+    if (state.cameraMode !== 'follow') return; const c = camera.position, k = keloGroup.position; camera.updateMatrixWorld();
+    camera.getWorldDirection(Q); const now = { x: c.x - k.x, y: c.y - k.y, z: c.z - k.z, dx: Q.x, dy: Q.y, dz: Q.z };
+    if (was) { const m = Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z), a = Math.acos(Math.min(1, now.dx * was.dx + now.dy * was.dy + now.dz * was.dz)); if (m > 0.75 || a > 0.2) { S.jumps++; S.spells.push({ k: 'jump', from: t, m: +m.toFixed(2), a: +a.toFixed(2), card: state.moodTitle }); } } was = now;
+    const d = Math.hypot(now.x, now.y, now.z); if (!turn) turn = { hi: d, lo: d, dir: 0, t }; turn.hi = Math.max(turn.hi, d); turn.lo = Math.min(turn.lo, d);
+    if (turn.dir >= 0 && d < turn.hi - 0.8) { if (turn.dir > 0 && t - turn.t < 4) S.pumps++; turn = { hi: d, lo: d, dir: -1, t }; } else if (turn.dir <= 0 && d > turn.lo + 0.8) { if (turn.dir < 0 && t - turn.t < 4) S.pumps++; turn = { hi: d, lo: d, dir: 1, t }; }
+    if (frame++ % 3) return; if (t - at > 0.45) { at = t; gather(); } near.length = 0; const keep = list.map(o => fcamMeshes.get(o)).filter(Boolean).map(c => [c, c.solid]); fcamLook(list, near); keep.forEach(([c, s]) => { c.solid = s; });
+    S.n++; keloHead.getWorldPosition(H); const side = 0.13, rx = -now.dz, rz = now.dx, l = Math.hypot(rx, rz) || 1; let hid = 0, by = null; for (const s of [-side, 0, side]) { A.set(H.x + rx / l * s, H.y + 0.1, H.z + rz / l * s); const o = seen(A); if (o) { hid++; by = o; } }
+    B.copy(H).project(camera); const off = Math.abs(B.x) > 1 || Math.abs(B.y) > 1 || B.z > 1; if (off) S.off += 0.1; mark('off', off, null, t);
+    const head = hid >= 2; hidBy = by; if (head) { S.head += 0.1; const n = name(by); S.by[n] = +((S.by[n] || 0) + 0.1).toFixed(1); } mark('head', head, head && name(by), t);
+    const work = !state.isWalking && !state.riding && (state.isPracticing || state.isBusy || (typeof weldRig !== 'undefined' && weldRig.active)); let hands = false, back = false, hb = null;
+    if (work) { S.work += 0.1; const h = [keloRightHand, keloLeftHand].map(x => { const w = x.getWorldPosition(v()); return { o: seen(w), b: own(w) }; }); hands = h.every(x => x.o); hb = handBy = h[0].o; back = !hands && h.every(x => x.o || x.b); if (hands) S.hands += 0.1; if (back) S.back += 0.1; if (hands && !head) { const n = 'hands: ' + name(hb); S.by[n] = +((S.by[n] || 0) + 0.1).toFixed(1); } }
+    mark('hands', hands, hb && name(hb), t); mark('back', back, null, t); S.t = t;
+  };
+  S.sum = () => { for (const k in open) mark(k, false); const f = x => +x.toFixed(1), top = Object.entries(S.by).sort((a, b) => b[1] - a[1]).slice(0, 8); return { seconds: f(S.n / 10), head: f(S.head), hands: f(S.hands), atWork: f(S.work), behindHisBack: f(S.back), offPicture: f(S.off), jumps: S.jumps, pumps: S.pumps, by: Object.fromEntries(top), spells: S.spells }; };
+}`;
 (async () => {
   const [W, H] = A.size.split('x').map(Number), srv = await serve(path.resolve(A.site)), base = `http://127.0.0.1:${srv.address().port}`, t0 = Date.now();
   fs.mkdirSync(A.out, { recursive: true });
@@ -68,6 +100,7 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
   }, { hour: A.hour, day: A.day, mode: A.mode, act: A.do, arg: part && part.arg || {}, cam: A.cam ? A.cam.split(',').map(Number) : null });
   if (!A.ui) await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.the-game{visibility:visible!important}' });
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
+  if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
   const booted = Date.now(), end = Math.min(+A.game, A.to ? +A.to : 1e9), pics = []; let next = +A.from, sheet = 0;
   const flush = () => {
     if (!pics.length) return; const cols = W > H ? 4 : 7, w = Math.floor(1600 / cols) - 4, f = path.join(A.out, `sheet-${String(++sheet).padStart(2, '0')}.jpg`);
@@ -76,9 +109,9 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
   };
   for (let n = 0; ;) {
     const r = await page.evaluate(async ({ to }) => {
-      const C = window.__clock, notes = [], sec = () => ((C.now - window.__from) / 1000), r0 = C.real();
+      const C = window.__clock, notes = [], sec = () => ((C.now - window.__from) / 1000), r0 = C.real(), look = window.__sight && sec() >= window.__sight.from;
       while (sec() < to && C.real() - r0 < 20000) {
-        await C.go(1000 / 30); const q = keloGroup.position, l = window.__last;
+        await C.go(1000 / 30); const q = keloGroup.position, l = window.__last; if (look) window.__sight.step(sec());
         if (l) { const d = Math.hypot(q.x - l.x, q.z - l.z), dy = Math.abs(q.y - l.y); if ((d > 0.3 && d > 2 * (l.d || 0) + 0.15) || dy > 0.4) notes.push(`${sec().toFixed(1)} JUMP ${d.toFixed(2)} flat ${dy.toFixed(2)} high, from ${l.x.toFixed(1)},${l.z.toFixed(1)} to ${q.x.toFixed(1)},${q.z.toFixed(1)} riding ${state.riding ? state.riding.name || 1 : '-'} | ${state.moodTitle}`);
           if (d > 0.003) { if (window.__still > 40) notes.push(`${sec().toFixed(1)} STOOD ${window.__still.toFixed(0)} s at ${q.x.toFixed(1)},${q.z.toFixed(1)} | ${state.moodTitle}`); window.__still = 0; } else window.__still += 1 / 30; }
         window.__last = { x: q.x, y: q.y, z: q.z, d: l ? Math.hypot(q.x - l.x, q.z - l.z) : 0 };
@@ -95,7 +128,8 @@ if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
     if (pics.length >= (W > H ? 16 : 14)) flush();
     next = Math.max(next + +A.every, r.t); if (next > end || r.over) break;
   }
-  flush(); if (A.keep) fs.writeFileSync(A.keep, JSON.stringify(await page.evaluate(() => { savePersistentBrainStateNow(); return { ...localStorage }; })));
+  flush(); if (A.sight) { const r = await page.evaluate(() => window.__sight.sum()); fs.writeFileSync(path.join(A.out, 'sight.json'), JSON.stringify(r)); const { spells, ...short } = r; say('SIGHT ' + JSON.stringify(short)); console.log('SIGHT ' + JSON.stringify(short)); }
+  if (A.keep) fs.writeFileSync(A.keep, JSON.stringify(await page.evaluate(() => { savePersistentBrainStateNow(); return { ...localStorage }; })));
   console.log(`${end - +A.from} s of the game's clock watched; loading ${Math.round((booted - t0) / 1000)} s, playing ${Math.round((Date.now() - booted) / 1000)} s; ${log.filter(l => /JUMP/.test(l)).length} jumps, ${log.filter(l => /STOOD/.test(l)).length} long stands, ${log.filter(l => /PAGE ERROR/.test(l)).length} page errors`);
   console.log('real ms: game', ...(await page.evaluate(() => window.__ms.map(Math.round))).map((v, i) => ['', 'pictures ', 'n '][i] + v));
   await b.close(); srv.close();

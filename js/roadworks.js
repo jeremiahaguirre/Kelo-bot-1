@@ -1386,7 +1386,7 @@ function proRoadMesh(e) {
         // of his got over it, BUG-572)
         // (under the lowest ground along it: on a slope its one end stood out of the ditch)
         let low = Infinity; for (let o = -1; o <= 1; o += 0.25) { const q = rwAlong(e, e.culvert.d, o * (W / 2 + 1.2)); low = Math.min(low, getIslandGroundHeight(q.x, q.z)); }
-        pipe.position.set(c.x, low - 0.4, c.z);
+        pipe.position.set(c.x, low - 0.5, c.z);
         pipe.name = 'culvert pipe';
         g.add(pipe);
         if (e.headwalls) [-1, 1].forEach(s => {
@@ -1396,7 +1396,11 @@ function proRoadMesh(e) {
           // (by the lowest ground round its foot: on the farm's slope one end of it stood out, and the grader went 59 cm into it)
           const dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1); let foot = Infinity;
           for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) for (const w of [-0.15, 0.15]) foot = Math.min(foot, getIslandGroundHeight(p.x + dx * u + dz * w, p.z + dz * u - dx * w));
-          wall.position.set(p.x, foot - 0.65, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
+          wall.position.set(p.x, foot - 0.75, p.z);
+          // (5 cm under, and its top drawn as a strip that lies on the ground as the road does: level with it the paver's belly went 43 cm into it where
+          // the ground changes its slope)
+          const cap = roadRibbon({ x: p.x - dx * 0.8, z: p.z - dz * 0.8, toX: p.x + dx * 0.8, toZ: p.z + dz * 0.8, grade: true }, 0.34, () => 0.045, 0.2);
+          if (cap) g.add(Object.assign(new THREE.Mesh(cap, wall.material), { name: 'road culvert top', receiveShadow: true }));   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
           wall.castShadow = true;
           wall.name = 'culvert headwall';
           g.add(wall);

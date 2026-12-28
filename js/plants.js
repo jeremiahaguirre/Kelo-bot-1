@@ -648,7 +648,7 @@ function plantPreflight(kind, use) {
 // release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
 const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
 // To the panel. Not there: round to the open ground in front of it first, and from there. (He stands so close to its cabinet that the way ended at the
-// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, and no road was paved, BUG-579)
+// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, and no road was paved, BUG-585)
 async function plantToPanel(kind, c) {
       const off = () => Math.hypot(state.botPos.x - c.x, state.botPos.z - c.z), p = plantSpot(kind, 'panel');
       state.targetPos = { x: c.x, z: c.z };

@@ -1,5 +1,5 @@
 'use strict';
-// BUG-572, 578, 579: what stopped the machines of a road he lays out himself, on the game's own code. The whole roads are played in the browser (.claude/handoffs/fix-whole-roads/)
+// BUG-572, 584, 585: what stopped the machines of a road he lays out himself, on the game's own code. The whole roads are played in the browser (.claude/handoffs/fix-whole-roads/)
 const { describe, it } = require('node:test'), assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 const play = body => { const { run } = loadBundle(); return JSON.parse(run(`(() => { ${body} })()`)); };

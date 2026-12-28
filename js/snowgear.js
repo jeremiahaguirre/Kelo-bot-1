@@ -410,6 +410,8 @@ async function snowGearAboard(v) {
       const has = gearWorn() || gearCarried();
       if (!has || state.riding || gearIndoors()) return false;
       if (gearVehAstride(v)) return gearWorn() ? gearOff(has, 'back') : false;
+      // (off for good until he sits in it: set aside 11 units off, clear of his road works, he put them on again for the way back to it, over and over)
+      gearRun.aboard = v.id;
       return gearVehBed(has, v) ? gearOff(has, 'veh', null, v) : gearOff(has, 'stand', gearWallSpot(state.botPos, v));
     }
 // Before anything he does not do on them (a way indoors that starts where he stands, his skates, the train): off, by the
@@ -462,7 +464,15 @@ function gearDoorAhead() {
       for (const [dx, dz] of [[0, 0], [1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]]) if (gearRoof({ x: goal.x + dx, z: goal.z + dz })) return goal;
       return null;
     }
+// On his way to the vehicle he has just taken them off for
+function gearBoarding() {
+      const v = gearRun.aboard && (state.vehicles || []).find(q => q.id === gearRun.aboard);
+      if (v && !state.riding && Math.hypot(v.x - state.targetPos.x, v.z - state.targetPos.z) < 12 && Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) < 30) return true;
+      gearRun.aboard = null;
+      return false;
+    }
 function gearWatch() {
+      if (gearRun.aboard && !gearRun.on && gearBoarding()) return;
       if (gearRun.on || !state.snowGear || state.riding || !state.isWalking || state.isSkating || gearIndoors() || !Object.keys(gearParts).length) return;
       if (currentPathKey !== gearRun.way) { gearRun.way = currentPathKey; gearRun.wayAt = performance.now(); }
       if ((typeof interiorVisitNow !== 'undefined' && interiorVisitNow) || snowGearInHouse(state.botPos)) return;   // (he comes out first)

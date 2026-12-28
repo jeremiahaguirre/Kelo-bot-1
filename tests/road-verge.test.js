@@ -27,3 +27,8 @@ it('the base is laid as wide as the shoulders, and the ground lies under the dit
 it('his snowshoes are left out of reach of the machines on his road', () => {
   assert.ok(run(`(() => { state.worldEdits.push({ ...${ROAD}, id: 'r3', surface: 'works', stage: 'graded' }); const L = Math.hypot(9.6, 26.5), at = o => gearOnRoadWorks(85.3 + 26.5 / L * o, -41.45 + 9.6 / L * o); return at(7.7) && at(10.8) && !at(11.6); })()`));
 });
+
+it('set aside to board a machine, his snowshoes stay off on the way back to it, and only then', () => {
+  assert.deepEqual(json(`(() => { const v = { id: 'gv', name: 'A dump truck', kind: 'truck', x: 200, z: 0 }; state.vehicles.push(v); state.riding = null; const out = [], at = (x, tx) => { gearRun.aboard = 'gv'; state.botPos = { x, z: 0 }; state.targetPos = { x: tx, z: 0 }; out.push(gearBoarding(), gearRun.aboard); };
+    at(212, 203); at(212, 260); at(260, 203); state.riding = 'gv'; at(203, 203); state.riding = null; state.vehicles.pop(); at(212, 203); return out; })()`), [true, 'gv', false, null, false, null, false, null, false, null]);
+});

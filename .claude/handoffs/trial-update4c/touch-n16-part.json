@@ -1,0 +1,1952 @@
+{
+"do:dropPetTreat": {
+"build": {
+"r": "false",
+"s": 0,
+"title": "First Day Awake",
+"says": "I have no treats for Biscuit. I asked for a bag.",
+"at": "4,-9",
+"free": true,
+"raw": [],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"do:forkliftNorthSetUp": {
+"build": {
+"r": "false",
+"s": 0,
+"title": "First Day Awake",
+"says": "I have no treats for Biscuit. I asked for a bag.",
+"at": "4,-9",
+"free": true,
+"raw": [],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"do:visitLookSpot": {
+"build": {
+"r": "true",
+"s": 11.3,
+"title": "Checking out where you pointed",
+"says": "Here I am. This is the spot you pointed at.",
+"at": "40,15",
+"free": true,
+"raw": [],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 27,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"project:feeder": {
+"build": {
+"r": "true",
+"s": 17.4,
+"title": "Planning a bird feeder",
+"says": "To build it I need a bag of birdseed, a hand saw, a cordless drill. I've written letters asking for them.",
+"at": "-5,3",
+"free": true,
+"raw": [
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0.7,
+0.93,
+0.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupseatOut+isOut<Group<GroupinteriorPart<Group #334155 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-4.63,
+0.08,
+2.92
+],
+"thing": [
+-4.65,
+1.38,
+2.92
+],
+"deep": 0.11,
+"ms": 1066.666666666667,
+"doing": "Reading how to build a bird feeder",
+"step": "project:feeder",
+"floor": "interior-cyber",
+"cm": 6.9,
+"s": 1.07
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 17,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"project:windchime": {
+"build": {
+"r": "true",
+"s": 2.5,
+"title": "Planning a wind chime",
+"says": "To build it I need copper pipes, a spool of fishing line, a hand saw. I've written letters asking for them.",
+"at": "-5,3",
+"free": true,
+"raw": [
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0.7,
+0.93,
+0.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupseatOut+isOut<Group<GroupinteriorPart<Group #334155 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-4.63,
+0.08,
+2.92
+],
+"thing": [
+-4.61,
+1.38,
+2.92
+],
+"deep": 0.11,
+"ms": 233.33333333333337,
+"doing": "Reading how to build a wind chime",
+"step": "project:windchime",
+"floor": "interior-cyber",
+"cm": 6.9,
+"s": 0.23
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"project:doghouse": {
+"build": {
+"r": "true",
+"s": 2.5,
+"title": "Planning a doghouse",
+"says": "To build it I need a hand saw. I've written letters asking for them. I couldn't ask for a bundle of asphalt roof shingles, a box of nails, a",
+"at": "-5,3",
+"free": true,
+"raw": [
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0.7,
+0.93,
+0.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupseatOut+isOut<Group<GroupinteriorPart<Group #334155 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-4.63,
+0.08,
+2.92
+],
+"thing": [
+-4.61,
+1.38,
+2.92
+],
+"deep": 0.11,
+"ms": 233.33333333333337,
+"doing": "Reading how to build a doghouse",
+"step": "project:doghouse",
+"floor": "interior-cyber",
+"cm": 6.9,
+"s": 0.23
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"project:kayakrack": {
+"build": {
+"r": "true",
+"s": 2.5,
+"title": "Planning a kayak rack",
+"says": "To build it I need a hand saw, a cordless drill. I've written letters asking for them. I couldn't ask for a bag of carriage bolts, a length ",
+"at": "-5,3",
+"free": true,
+"raw": [
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0.7,
+0.93,
+0.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupseatOut+isOut<Group<GroupinteriorPart<Group #334155 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-4.63,
+0.08,
+2.92
+],
+"thing": [
+-4.61,
+1.38,
+2.92
+],
+"deep": 0.11,
+"ms": 466.6666666666666,
+"doing": "Reading how to build a kayak rack",
+"step": "project:kayakrack",
+"floor": "interior-cyber",
+"cm": 6.9,
+"s": 0.47
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"project:treehouse": {
+"build": {
+"r": "true",
+"s": 2.5,
+"title": "Planning a treehouse platform",
+"says": "To build it I need a hand saw, a cordless drill. I've written letters asking for them. I couldn't ask for cedar decking boards, a box of str",
+"at": "-5,3",
+"free": true,
+"raw": [
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0.7,
+0.93,
+0.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupseatOut+isOut<Group<GroupinteriorPart<Group #334155 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-4.63,
+0.08,
+2.92
+],
+"thing": [
+-4.61,
+1.38,
+2.92
+],
+"deep": 0.11,
+"ms": 233.33333333333337,
+"doing": "Reading how to build a treehouse platform",
+"step": "project:treehouse",
+"floor": "interior-cyber",
+"cm": 6.9,
+"s": 0.23
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 0,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"do:synthesizeUnboundedExperience": {
+"build": {
+"r": "undefined",
+"s": 0,
+"title": "Off to weld a piece for \"a walk to look at the lake\"",
+"says": "Heading to the welding table to make \"Piece for \"a walk to look at the lake\"\".",
+"at": "4,-9",
+"after": "never free again",
+"free": false,
+"raw": [
+{
+"what": "chips_bed < Scene",
+"kind": "BufferGeometry",
+"mat": "chips",
+"size": [
+0.56,
+0.03,
+0.56
+],
+"copy": -1,
+"chain": "chips_bed<ScenewholeParts<GroupfloorKit<GroupisWorkshop+doors+exhaustPuffs+crane+deckShade+liftLandings #a9adb0 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+56.15,
+0.12,
+-11.09
+],
+"thing": [
+56.1,
+0.59,
+-11.7
+],
+"deep": 0.08,
+"ms": 133.33333333333334,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 5,
+"s": 0.13
+},
+{
+"what": "unnamed BufferGeometry in the scene near glasstools",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+16.11,
+17.52,
+23.99
+],
+"copy": -1,
+"chain": "Mesh<GroupisWorkshop+doors+exhaustPuffs+crane+deckShade+liftLandings #b4bec9 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+56.15,
+0.12,
+-11.09
+],
+"thing": [
+53.49,
+8.81,
+-10.46
+],
+"deep": 0.08,
+"ms": 133.33333333333334,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 5,
+"s": 0.13
+},
+{
+"what": "unnamed BufferGeometry in the scene near fdm",
+"kind": "BufferGeometry",
+"mat": "chips",
+"size": [
+0.43,
+0.07,
+0.47
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupfloorKit<GroupisWorkshop+doors+exhaustPuffs+crane+deckShade+liftLandings #a9adb0 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+56.15,
+0.12,
+-11.1
+],
+"thing": [
+56.09,
+0.62,
+-11.7
+],
+"deep": 0.05048185876860542,
+"ms": 33.333333333333336,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 3.2,
+"s": 0.03
+},
+{
+"what": "unnamed BufferGeometry in the scene near fdm",
+"kind": "BufferGeometry",
+"mat": "bin_paint",
+"size": [
+0.58,
+0.62,
+0.58
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupfloorKit<GroupisWorkshop+doors+exhaustPuffs+crane+deckShade+liftLandings #3f4a52 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+56.12,
+0.12,
+-11.1
+],
+"thing": [
+56.1,
+0.48,
+-11.7
+],
+"deep": 0.08,
+"ms": 33.333333333333336,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 5,
+"s": 0.03
+},
+{
+"what": "unnamed BufferGeometry in the scene near fdm",
+"kind": "BufferGeometry",
+"mat": "bin_paint",
+"size": [
+0.59,
+0.03,
+0.6
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupfloorKit<GroupisWorkshop+doors+exhaustPuffs+crane+deckShade+liftLandings #3f4a52 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+56.12,
+0.12,
+-11.1
+],
+"thing": [
+56.1,
+0.78,
+-11.7
+],
+"deep": 0.08,
+"ms": 33.333333333333336,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 5,
+"s": 0.03
+},
+{
+"what": "unnamed BufferGeometry in the scene",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+4.72,
+3.9,
+1.66
+],
+"copy": -1,
+"chain": "MeshnoShadow+joinedParts<GroupisWorkshop #1d4ed8 op1 MeshStandardMaterial",
+"how": "indoor walk",
+"part": "shin",
+"at": [
+46.57,
+0.15,
+-22.97
+],
+"thing": [
+48.95,
+2.12,
+-21.8
+],
+"deep": 0.05486821688240273,
+"ms": 33.333333333333336,
+"doing": "Heading to the Workshop",
+"step": "do:synthesizeUnboundedExperience",
+"floor": "workshop",
+"cm": 3.4,
+"s": 0.03
+}
+],
+"touch": {
+"he": 0.16,
+"veh": 0,
+"other": 0,
+"walked": 63,
+"ev": [
+"he 56.1,-11.1 0.13 5",
+"he 46.6,-23 0.03 3.4"
+],
+"on": [
+"he | chips_bed < Scene | 56.15,0.12,-11.09 | 5 | 0.13",
+"he | unnamed BufferGeometry in the scene near glasstools | 56.15,0.12,-11.09 | 5 | 0.13",
+"he | unnamed BufferGeometry in the scene near fdm | 56.15,0.12,-11.1 | 3.2 | 0.03",
+"he | unnamed BufferGeometry in the scene near fdm | 56.12,0.12,-11.1 | 5 | 0.03"
+]
+},
+"alone": false
+}
+},
+"do:mowTheLawn": {
+"build": {
+"r": "{\"ok\":true,\"reason\":\"\"}",
+"s": 208.5,
+"title": "Mowed the lawn",
+"says": "All mown, and the battery is back on its charger. Look at those stripes!",
+"at": "2,-16",
+"free": true,
+"raw": [
+{
+"what": "body_ct_black < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_black",
+"size": [
+0.96,
+1.52,
+2.78
+],
+"copy": -1,
+"chain": "body_ct_blackname<bodyname<Scene<chore:mower #030304 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+1.78,
+-0.39,
+-12.73
+],
+"thing": [
+2.55,
+0.86,
+-12.17
+],
+"deep": 0.06783964614855698,
+"ms": 2566.666666666667,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 4.2,
+"s": 2.57
+},
+{
+"what": "body_ct_black < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_black",
+"size": [
+0.96,
+1.52,
+2.78
+],
+"copy": -1,
+"chain": "body_ct_blackname<bodyname<Scene<chore:mower #030304 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.19,
+-0.06,
+-11.46
+],
+"thing": [
+2.55,
+0.86,
+-12.17
+],
+"deep": 0.16429248369802305,
+"ms": 300,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 10.3,
+"s": 0.3
+},
+{
+"what": "body_ct_alu < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_alu",
+"size": [
+0.82,
+0.66,
+0.81
+],
+"copy": -1,
+"chain": "body_ct_aluname<bodyname<Scene<chore:mower #7c838d op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.16,
+-0.08,
+-11.56
+],
+"thing": [
+2.54,
+0.76,
+-11.9
+],
+"deep": 0.1449454155730344,
+"ms": 266.6666666666667,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 9.1,
+"s": 0.27
+},
+{
+"what": "body_ct_black < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_black",
+"size": [
+0.96,
+1.52,
+2.78
+],
+"copy": -1,
+"chain": "body_ct_blackname<bodyname<Scene<chore:mower #030304 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.39,
+-0.03,
+-10.82
+],
+"thing": [
+2.55,
+0.86,
+-12.17
+],
+"deep": 0.19999999999999998,
+"ms": 166.66666666666669,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 12.5,
+"s": 0.17
+},
+{
+"what": "body_ct_grey < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_grey",
+"size": [
+0.79,
+1.39,
+2.74
+],
+"copy": -1,
+"chain": "body_ct_greyname<bodyname<Scene<chore:mower #1b1e23 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.4,
+-0.01,
+-10.76
+],
+"thing": [
+2.51,
+0.92,
+-12.15
+],
+"deep": 0.13947746728737995,
+"ms": 133.33333333333334,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 8.7,
+"s": 0.13
+},
+{
+"what": "body_ct_rubber < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_rubber",
+"size": [
+0.75,
+1.56,
+1.46
+],
+"copy": -1,
+"chain": "body_ct_rubbername<bodyname<Scene<chore:mower #020203 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.4,
+-0.01,
+-10.76
+],
+"thing": [
+2.53,
+0.85,
+-11.5
+],
+"deep": 0.15883991971238562,
+"ms": 133.33333333333334,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 9.9,
+"s": 0.13
+},
+{
+"what": "body_bits < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "bits",
+"size": [
+0.69,
+1.18,
+2.55
+],
+"copy": -1,
+"chain": "body_bitsname<bodyname<Scene<chore:mower #ffffff op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.4,
+-0.01,
+-10.76
+],
+"thing": [
+2.54,
+1.03,
+-12.1
+],
+"deep": 0.07944416658886261,
+"ms": 100,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 5,
+"s": 0.1
+},
+{
+"what": "bail_ct_steel < bail < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_steel",
+"size": [
+0.73,
+0.05,
+0.09
+],
+"copy": -1,
+"chain": "bail_ct_steelname<bailname<Scene<chore:mower #424850 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.39,
+-0.03,
+-10.82
+],
+"thing": [
+2.51,
+1.62,
+-10.88
+],
+"deep": 0.08268761822265092,
+"ms": 100,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 5.2,
+"s": 0.1
+},
+{
+"what": "body_ct_green < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_green",
+"size": [
+0.87,
+0.68,
+1.89
+],
+"copy": -1,
+"chain": "body_ct_greenname<bodyname<Scene<chore:mower #327603 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "trunk",
+"at": [
+2.16,
+-0.08,
+-11.56
+],
+"thing": [
+2.55,
+0.78,
+-12.42
+],
+"deep": 0.1706689433856827,
+"ms": 100,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 10.7,
+"s": 0.1
+},
+{
+"what": "battery_ct_black < battery",
+"kind": "BufferGeometry",
+"mat": "ct_black",
+"size": [
+0.23,
+0.21,
+0.38
+],
+"copy": -1,
+"chain": "battery_ct_blackname<batteryname<Group #030304 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "thigh",
+"at": [
+1.05,
+-0.32,
+-16.03
+],
+"thing": [
+1.03,
+0.8,
+-16.49
+],
+"deep": 0.11,
+"ms": 100,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 6.9,
+"s": 0.1
+},
+{
+"what": "battery_ct_grey < battery",
+"kind": "BufferGeometry",
+"mat": "ct_grey",
+"size": [
+0.23,
+0.24,
+0.28
+],
+"copy": -1,
+"chain": "battery_ct_greyname<batteryname<Group #1b1e23 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "thigh",
+"at": [
+1.05,
+-0.32,
+-16.03
+],
+"thing": [
+1.03,
+0.84,
+-16.49
+],
+"deep": 0.08244438495550944,
+"ms": 66.66666666666667,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 5.2,
+"s": 0.07
+},
+{
+"what": "wheels_rear_ct_rubber < wheels_rear < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_rubber",
+"size": [
+0.97,
+0.45,
+0.48
+],
+"copy": -1,
+"chain": "wheels_rear_ct_rubbername<wheels_rearname<Group<Scene<chore:mower #020203 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "shin",
+"at": [
+1.86,
+-0.04,
+-12.49
+],
+"thing": [
+2.55,
+0.2,
+-12.29
+],
+"deep": 0.05955065655411017,
+"ms": 33.333333333333336,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 3.7,
+"s": 0.03
+},
+{
+"what": "body_ct_steel < body < Scene < chore:mower",
+"kind": "BufferGeometry",
+"mat": "ct_steel",
+"size": [
+0.87,
+0.37,
+1.2
+],
+"copy": -1,
+"chain": "body_ct_steelname<bodyname<Scene<chore:mower #424850 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "shin",
+"at": [
+1.78,
+-0.32,
+-12.73
+],
+"thing": [
+2.56,
+0.31,
+-12.82
+],
+"deep": 0.048179616431161254,
+"ms": 33.333333333333336,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 3,
+"s": 0.03
+},
+{
+"what": "battery_ct_green < battery",
+"kind": "BufferGeometry",
+"mat": "ct_green",
+"size": [
+0.23,
+0.04,
+0.38
+],
+"copy": -1,
+"chain": "battery_ct_greenname<batteryname<Group #327603 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "thigh",
+"at": [
+1.05,
+-0.32,
+-16.03
+],
+"thing": [
+1.03,
+0.78,
+-16.49
+],
+"deep": 0.05157803995870661,
+"ms": 33.333333333333336,
+"doing": "Putting the mower away",
+"step": "do:mowTheLawn",
+"floor": "",
+"cm": 3.2,
+"s": 0.03
+}
+],
+"touch": {
+"he": 0.73,
+"veh": 0,
+"other": 0,
+"walked": 278,
+"ev": [
+"he 1.9,-12.5 0.63 12.5",
+"he 1,-16.3 0.1 6.9"
+],
+"on": [
+"he | body_ct_black < body < Scene < chore:mower | 2.19,-0.06,-11.46 | 10.3 | 0.3",
+"he | body_ct_alu < body < Scene < chore:mower | 2.16,-0.08,-11.56 | 9.1 | 0.27",
+"he | body_ct_black < body < Scene < chore:mower | 2.39,-0.03,-10.82 | 12.5 | 0.17",
+"he | body_ct_grey < body < Scene < chore:mower | 2.4,-0.01,-10.76 | 8.7 | 0.13"
+]
+},
+"alone": false
+}
+},
+"shape:chop a tree": {
+"build": {
+"r": "true",
+"s": 343.2,
+"title": "Chopped down a tree",
+"says": "Down it came: 1 load of firewood, and the stump can stay as a seat.",
+"at": "8,-10",
+"free": true,
+"raw": [
+{
+"what": "hide < leatherGlove left",
+"kind": "BufferGeometry",
+"mat": "",
+"size": [
+0,
+0,
+0
+],
+"copy": -1,
+"chain": "hiderealModel<leatherGlove leftvsVehicle #eaad60 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-27.21,
+-0.64,
+-2.13
+],
+"thing": [
+-27.49,
+0.49,
+-1.81
+],
+"deep": 0.07141449708874899,
+"ms": 366.66666666666663,
+"doing": "Carrying firewood (1 load left)",
+"step": "shape:chop a tree",
+"floor": "",
+"cm": 4.5,
+"s": 0.37
+},
+{
+"what": "handle < axe < Scene < An axe",
+"kind": "BufferGeometry",
+"mat": "hickory",
+"size": [
+1.18,
+0.04,
+0.34
+],
+"copy": -1,
+"chain": "handlerealModel+sharedGeometry<axename<Scene<Group<GrouprealModel<GrouprealSize+realModelFile+drawnModel+realModelPending+itemName+longKind #e58430 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "shin",
+"at": [
+-27.21,
+-0.73,
+-2.13
+],
+"thing": [
+-27.22,
+0.35,
+-1.77
+],
+"deep": 0.08,
+"ms": 66.66666666666667,
+"doing": "Carrying firewood (1 load left)",
+"step": "shape:chop a tree",
+"floor": "",
+"cm": 5,
+"s": 0.07
+}
+],
+"touch": {
+"he": 0,
+"veh": 0,
+"other": 0,
+"walked": 59,
+"ev": [],
+"on": []
+},
+"alone": false
+}
+},
+"do:cleanTheSolarPanels": {
+"build": {
+"r": "{\"ok\":true,\"reason\":\"\"}",
+"s": 120.9,
+"title": "Washed the solar panel",
+"says": "The solar panel shines again, and the ladder is back on its wall.",
+"at": "-4,-16",
+"free": true,
+"raw": [
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "script keloSimRestore<animateDiorama",
+"part": "thigh",
+"at": [
+-3.05,
+1.16,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.11,
+"ms": 6533.3333333333185,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 6.9,
+"s": 6.53
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-3.13,
+1.4,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.11,
+"ms": 2933.3333333333353,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 6.9,
+"s": 2.93
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "script keloSimRestore<animateDiorama",
+"part": "thigh",
+"at": [
+-3.21,
+1.65,
+-16.64
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.08577006596764986,
+"ms": 1399.9999999999995,
+"doing": "Climbing down",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 5.4,
+"s": 1.4
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "shin",
+"at": [
+-3.07,
+1.21,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.08,
+"ms": 1333.333333333333,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 5,
+"s": 1.33
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "script keloSimRestore<animateDiorama",
+"part": "thigh",
+"at": [
+-2.9,
+0.69,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.11,
+"ms": 766.6666666666669,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 6.9,
+"s": 0.77
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "script keloSimRestore<animateDiorama",
+"part": "thigh",
+"at": [
+-2.76,
+0.18,
+-16.66
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.11,
+"ms": 466.6666666666666,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 6.9,
+"s": 0.47
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-2.98,
+0.94,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.11,
+"ms": 266.6666666666667,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 6.9,
+"s": 0.27
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-3.13,
+1.4,
+-16.64
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.04993950949948272,
+"ms": 200.00000000000003,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 3.1,
+"s": 0.2
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-3.81,
+3.53,
+-16.64
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.054142639686419636,
+"ms": 200.00000000000003,
+"doing": "Climbing down",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 3.4,
+"s": 0.2
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.53,
+4.58,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "shin",
+"at": [
+-2.92,
+0.75,
+-16.64
+],
+"thing": [
+-3.99,
+3.79,
+-16.64
+],
+"deep": 0.08,
+"ms": 166.66666666666669,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 5,
+"s": 0.17
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "seated",
+"part": "thigh",
+"at": [
+-2.83,
+0.47,
+-16.64
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.0499395062305539,
+"ms": 66.66666666666667,
+"doing": "Climbing the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 3.1,
+"s": 0.07
+},
+{
+"what": "base__ld_alu < base < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+1.55,
+4.59,
+0.73
+],
+"copy": -1,
+"chain": "base__ld_aluname<basename<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-2.92,
+0.74,
+-16.64
+],
+"thing": [
+-3.6,
+2.38,
+-16.64
+],
+"deep": 0.0541425257058472,
+"ms": 66.66666666666667,
+"doing": "Climbing down",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 3.4,
+"s": 0.07
+},
+{
+"what": "fly__ld_alu < fly < Scene < roofKit:ladder",
+"kind": "BufferGeometry",
+"mat": "ld_alu",
+"size": [
+0.09,
+4.78,
+0.63
+],
+"copy": -1,
+"chain": "fly__ld_aluname<flyname<Scenekelo<roofKit:ladder #959ca1 op1 MeshStandardMaterial",
+"how": "outdoor walk",
+"part": "thigh",
+"at": [
+-2.68,
+-0.15,
+-15.81
+],
+"thing": [
+-2.32,
+2.44,
+-15.8
+],
+"deep": 0.05589742441948711,
+"ms": 33.333333333333336,
+"doing": "Getting the ladder",
+"step": "do:cleanTheSolarPanels",
+"floor": "",
+"cm": 3.5,
+"s": 0.03
+}
+],
+"touch": {
+"he": 9.1,
+"veh": 0,
+"other": 0,
+"walked": 23,
+"ev": [
+"he -2.8,-16.7 4.77 6.9",
+"he -4.2,-16.6 4.3 6.9",
+"he -2.7,-15.8 0.03 3.5"
+],
+"on": [
+"he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.05,1.16,-16.64 | 6.9 | 6.53",
+"he | base__ld_alu < base < Scene < roofKit:ladder | -3.21,1.65,-16.64 | 5.4 | 1.4",
+"he | fly__ld_alu < fly < Scene < roofKit:ladder | -3.07,1.21,-16.64 | 5 | 1.33",
+"he | fly__ld_alu < fly < Scene < roofKit:ladder | -2.9,0.69,-16.64 | 6.9 | 0.77"
+]
+},
+"alone": false
+}
+},
+"do:playFetch": {
+"build": {
+"r": "true",
+"s": 34.7,
+"title": "Played with Biscuit",
+"says": "Again? Okay, again!",
+"at": "-13,-9",
+"free": true,
+"raw": [
+{
+"what": "Body_mesh < Body < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_coat",
+"size": [
+1.08,
+0.48,
+0.65
+],
+"copy": -1,
+"chain": "Body_meshsharedGeometry+realModel<Bodyname<Group<Pet dogsolidLiving+shadowLevel+blenderModel #95410f op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-12.8,
+0.49,
+-9.24
+],
+"deep": 0.11,
+"ms": 266.6666666666667,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 6.9,
+"s": 0.27
+},
+{
+"what": "Body_mesh_1 < Body < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_coat_dk",
+"size": [
+0.7,
+0.18,
+0.52
+],
+"copy": -1,
+"chain": "Body_mesh_1sharedGeometry+realModel<Bodyname<Group<Pet dogsolidLiving+shadowLevel+blenderModel #541f06 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-12.89,
+0.62,
+-9.21
+],
+"deep": 0.11,
+"ms": 200.00000000000003,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 6.9,
+"s": 0.2
+},
+{
+"what": "Body_mesh_2 < Body < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_cream",
+"size": [
+0.56,
+0.36,
+0.44
+],
+"copy": -1,
+"chain": "Body_mesh_2sharedGeometry+realModel<Bodyname<Group<Pet dogsolidLiving+shadowLevel+blenderModel #e5c493 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.05,
+0.43,
+-9.19
+],
+"deep": 0.11,
+"ms": 133.33333333333334,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 6.9,
+"s": 0.13
+},
+{
+"what": "Head_mesh < Head < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_coat",
+"size": [
+0.57,
+0.33,
+0.54
+],
+"copy": -1,
+"chain": "Head_meshsharedGeometry+realModel<Headname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #95410f op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.16,
+0.71,
+-9.2
+],
+"deep": 0.11,
+"ms": 100,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 6.9,
+"s": 0.1
+},
+{
+"what": "Head_mesh_5 < Head < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_dark",
+"size": [
+0.45,
+0.18,
+0.37
+],
+"copy": -1,
+"chain": "Head_mesh_5sharedGeometry+realModel<Headname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #0b0603 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.2,
+0.79,
+-9.16
+],
+"deep": 0.08741524059450073,
+"ms": 66.66666666666667,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 5.5,
+"s": 0.07
+},
+{
+"what": "Body_mesh_3 < Body < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_collar",
+"size": [
+0.29,
+0.27,
+0.34
+],
+"copy": -1,
+"chain": "Body_mesh_3sharedGeometry+realModel<Bodyname<Group<Pet dogsolidLiving+shadowLevel+blenderModel #7a0806 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.19,
+0.6,
+-9.16
+],
+"deep": 0.0811035468888876,
+"ms": 66.66666666666667,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 5.1,
+"s": 0.07
+},
+{
+"what": "Tail_mesh < Tail < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_coat",
+"size": [
+0.21,
+0.44,
+0.38
+],
+"copy": -1,
+"chain": "Tail_meshsharedGeometry+realModel<Tailname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #95410f op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.08,
+0.64,
+-9.19
+],
+"deep": 0.11,
+"ms": 66.66666666666667,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 6.9,
+"s": 0.07
+},
+{
+"what": "Head_mesh_1 < Head < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_cream",
+"size": [
+0.33,
+0.25,
+0.31
+],
+"copy": -1,
+"chain": "Head_mesh_1sharedGeometry+realModel<Headname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #e5c493 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.24,
+0.68,
+-9.12
+],
+"deep": 0.06492116750620747,
+"ms": 33.333333333333336,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 4.1,
+"s": 0.03
+},
+{
+"what": "Head_mesh_3 < Head < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_iris",
+"size": [
+0.18,
+0.07,
+0.18
+],
+"copy": -1,
+"chain": "Head_mesh_3sharedGeometry+realModel<Headname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #1b0902 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.19,
+0.73,
+-9.16
+],
+"deep": 0.07453911338496637,
+"ms": 33.333333333333336,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 4.7,
+"s": 0.03
+},
+{
+"what": "Head_mesh_4 < Head < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_eye",
+"size": [
+0.16,
+0.05,
+0.16
+],
+"copy": -1,
+"chain": "Head_mesh_4sharedGeometry+realModel<Headname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #010101 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.2,
+0.73,
+-9.15
+],
+"deep": 0.07962766773851108,
+"ms": 33.333333333333336,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 5,
+"s": 0.03
+},
+{
+"what": "LegBR_mesh < LegBR < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_coat",
+"size": [
+0.34,
+0.52,
+0.43
+],
+"copy": -1,
+"chain": "LegBR_meshsharedGeometry+realModel<LegBRname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #95410f op1 MeshStandardMaterial",
+"how": "standing",
+"part": "shin",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.24,
+0.16,
+-9.1
+],
+"deep": 0.08,
+"ms": 33.333333333333336,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 5,
+"s": 0.03
+},
+{
+"what": "Tail_mesh_1 < Tail < Pet dog",
+"kind": "BufferGeometry",
+"mat": "dog_cream",
+"size": [
+0.08,
+0.12,
+0.12
+],
+"copy": -1,
+"chain": "Tail_mesh_1sharedGeometry+realModel<Tailname<Group<Group<Pet dogsolidLiving+shadowLevel+blenderModel #e5c493 op1 MeshStandardMaterial",
+"how": "standing",
+"part": "thigh",
+"at": [
+-13.04,
+-0.17,
+-9.09
+],
+"thing": [
+-13.14,
+0.86,
+-9.13
+],
+"deep": 0.0804197820846315,
+"ms": 33.333333333333336,
+"doing": "Playing fetch with Biscuit",
+"step": "do:playFetch",
+"floor": "",
+"cm": 5,
+"s": 0.03
+}
+],
+"touch": {
+"he": 0.3,
+"veh": 0,
+"other": 0,
+"walked": 11,
+"ev": [
+"he -13,-9.1 0.3 6.9"
+],
+"on": [
+"he | Body_mesh < Body < Pet dog | -13.04,-0.17,-9.09 | 6.9 | 0.27",
+"he | Body_mesh_1 < Body < Pet dog | -13.04,-0.17,-9.09 | 6.9 | 0.2",
+"he | Body_mesh_2 < Body < Pet dog | -13.04,-0.17,-9.09 | 6.9 | 0.13",
+"he | Head_mesh < Head < Pet dog | -13.04,-0.17,-9.09 | 6.9 | 0.1"
+]
+},
+"alone": false
+}
+},
+"own:workshopOnMyOwn": {
+"build": {
+"r": "PAGE page.goto: Target page, context or browser has been closed\nCall log:\n\u001b[2m  - navigating to \"http://127.0.0.1:38565/index.html\", waiting until \"load\"\u001b[22m\n",
+"s": 0,
+"alone": false
+}
+},
+"do:lineBringIn": {
+"build": {
+"r": "PAGE page.evaluate: Target page, context or browser has been closed",
+"s": 0,
+"alone": false
+}
+},
+"shape:plant seeds": {
+"build": {
+"r": "PAGE page.evaluate: Target page, context or browser has been closed",
+"s": 0,
+"alone": false
+}
+},
+"farm:from the start": {
+"build": {
+"r": "PAGE page.evaluate: Target page, context or browser has been closed",
+"s": 0,
+"alone": false
+}
+},
+"own:keloExploreToDiscover": {
+"build": {
+"r": "PAGE browser.newContext: Protocol error (Target.createBrowserContext): Failed to create browser context.",
+"s": 0,
+"alone": false
+}
+}
+}

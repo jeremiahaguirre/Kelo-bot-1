@@ -14,7 +14,9 @@ const OIL_U = 1.6;
 const OIL_FLOOR_KINDS = new Set(['excavator', 'dozer', 'paver', 'soilroller', 'tandemroller']);
 const OIL_HOME = { pan: { x: -14.95, z: 10.6, h: 0 }, dolly: { x: -15.05, z: 6.75, h: Math.PI / 2 }, hyd: { x: -8.3, z: -11.95, h: 0 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
 // (len: middle to grip; gy: the grip over the floor; him: he stands this far past the grip; half: for the way it needs)
-const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85 }, dolly: { len: 0.62, gy: 1.12, half: 0.45 } }, OIL_HIM = 0.36;
+const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85 }, dolly: { len: 0.62, gy: 1.12, half: 0.45, him: 0.48 } }, OIL_HIM = 0.36;
+// (him: this one is held further off: its bar lies close to its drum, he goes round tightly with it, and at 0.36 the bar went 8 cm into his trunk)
+const oilHimOff = R => R.len + (R.him || OIL_HIM);
 // On the grate (metres, the pan's own frame, its handle toward -x, he works from its +z side)
 const OIL_GRATE = 0.142;
 const OIL_SLOT = { wrench: [-0.10, 0.20], filterWrench: [-0.41, 0.09], filterNew: [0.26, 0.15], filterOld: [0.34, -0.06], airNew: [-0.22, -0.10], airOld: [0.06, -0.12], rings: [0.06, 0.12] };
@@ -303,11 +305,11 @@ function oilCircles() {
     }
 
 // --- Rolling a thing on its casters: he faces it, both hands on its handle -----------------------------------------
-function oilHimAt(R, p = R) { const d = R.len + OIL_HIM; return { x: p.x + Math.sin(p.h) * d, z: p.z + Math.cos(p.h) * d }; }
+function oilHimAt(R, p = R) { const d = oilHimOff(R); return { x: p.x + Math.sin(p.h) * d, z: p.z + Math.cos(p.h) * d }; }
 const oilTurn = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 // Its places along a line it is pushed down, he trailing behind its handle as a trailer trails its hitch
 function oilPushPoses(R, from, pts) {
-      const out = [{ ...from }], D = R.len + OIL_HIM; let c = { x: from.x, z: from.z }, him = oilHimAt(R, from);
+      const out = [{ ...from }], D = oilHimOff(R); let c = { x: from.x, z: from.z }, him = oilHimAt(R, from);
       for (const q of pts) {
         const L = Math.hypot(q.x - c.x, q.z - c.z), n = Math.max(1, Math.ceil(L / 0.08)), a = { ...c };
         for (let i = 1; i <= n; i++) {
@@ -378,7 +380,7 @@ function oilWay(ctx, R, to) {
       const own = ctx.site.obstacles(), s = Math.sin(from.h), c = Math.cos(from.h), itself = q => { const x = q.x - from.x, z = q.z - from.z, k = Math.max(-R.half, Math.min(R.len, x * s + z * c)); return Math.hypot(x - s * k, z - c * k) < 0.75; };
       const all = typeof solidExtras === 'function' ? own.concat(solidExtras(ctx.site, own).filter(q => !itself(q))) : own, site = { ...ctx.site, obstacles: () => all };
       oilJob.rolling = was;
-      const room = (q, r) => all.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = R.len + OIL_HIM, him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
+      const room = (q, r) => all.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = oilHimOff(R), him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
       const route = p => { for (const w of [0.95, 0.7, 0.55, 0.4]) { const r = routeInsideWith(site, p, to, Math.max(w, R.half * 0.6), false, true); if (r) return r; } return null; };
       const round = (p, side) => { let a = 0; while (a < Math.PI * 2 && room(him(p, from.h + side * (a + 0.1)), 0.42)) a += 0.1; return a; };   // (how far round he comes)
       let pts = null, p = from, turn = 0;

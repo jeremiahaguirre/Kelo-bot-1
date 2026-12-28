@@ -346,6 +346,9 @@ function gearClearOfVehicles(x, z, mine) {
       });
     }
 const GEAR_TURNS = new Set(['crusher', 'screenplant']);
+// On a road he is building, or right beside it where his machines pass: never left there (the grader drove over them)
+const GEAR_ROAD_ROOM = 4.5;
+function gearOnRoadWorks(x, z) { return (state.worldEdits || []).some(e => e.type === 'road' && e.pro && e.stage && segDist(x, z, e) < (e.width || 0) / 2 + GEAR_ROAD_ROOM); }
 function gearWallSpot(p, mine = null) {
       if (Math.abs(p.x - HOUSE.x) < 3.5 && Math.abs(p.z - (HOUSE.z + HOUSE.d / 2)) < 3.5 || snowGearInHouse(p)) return { ...gearHomeSpot(), home: true };
       let best = null;
@@ -356,7 +359,7 @@ function gearWallSpot(p, mine = null) {
           for (let k = -wide + 0.4; k <= wide - 0.4; k += 0.4) {
             const lx = nx * (half + 0.09) + (nx ? 0 : k), lz = nz * (half + 0.09) + (nz ? 0 : k), x = o.x + lx * c + lz * s, z = o.z - lx * s + lz * c;
             const d = Math.hypot(x - p.x, z - p.z);
-            if (d < 1.35 || d > 4.5 || (best && d >= best.d) || !gearClearOfVehicles(x, z, mine)) continue;
+            if (d < 1.35 || d > 4.5 || (best && d >= best.d) || !gearClearOfVehicles(x, z, mine) || gearOnRoadWorks(x, z)) continue;
             const ry = Math.atan2(nx * c + nz * s, -nx * s + nz * c), f = gearFrontSpot({ x, z, ry });
             if (obstacleClearAt(f.x, f.z, KELO_RADIUS) && !snowUnderRoof(f)) best = { x, z, ry, d };
           }
@@ -366,7 +369,7 @@ function gearWallSpot(p, mine = null) {
       const y = keloFloorAt(p.x, p.z);
       for (let k = 0; !best && k < (mine ? 72 : 16); k++) {
         const a = k * Math.PI / 4, r = k < 8 ? 1.8 : k < 16 ? 2.6 : 2 + Math.floor(k / 8) * 1.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
-        if (gearClearOfVehicles(x, z, mine) && [[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
+        if (gearClearOfVehicles(x, z, mine) && !gearOnRoadWorks(x, z) && [[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
       }
       return best;
     }
@@ -499,7 +502,8 @@ function buildSnowGear() {
         for (const [kind, G] of Object.entries(SNOW_GEAR)) {
           gearParts[kind] = [...G.parts, ...(G.poles || [])].map(n => {
             const o = t.getObjectByName(n).clone();
-            o.name = 'snowGear-' + n; o.scale.setScalar(GEAR_U); o.userData.gearHalf = G.tail * 0.8; o.visible = false;
+            o.name = 'snowGear-' + n; o.traverse(q => { q.userData.pushedOver = true; });   // (his own gear is nothing that stops what he drives: the low-loader stood held by the snowshoes on his feet, BUG-572)
+            o.scale.setScalar(GEAR_U); o.userData.gearHalf = G.tail * 0.8; o.visible = false;
             o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
             if (typeof chunkDynamic !== 'undefined' && chunkDynamic.add) chunkDynamic.add(o);
             scene.add(o);

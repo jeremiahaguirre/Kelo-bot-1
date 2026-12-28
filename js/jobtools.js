@@ -212,12 +212,13 @@ async function jobToolBring(re, x, z, also = null) {
       await jobToolDown();
     }
 // Along a road: what he holds (unless it is what the next step wants) is laid down beside it, not in the way of the next step (the barrow stands on the other side)
-async function jobToolAside(e, next = null) {
+// (clear: machines come next, so it lies that far off the road's middle, out of their way: the dozer drove over the survey kit, BUG-572)
+async function jobToolAside(e, next = null, clear = 0) {
       if (!jobToolInHand() || (next && next.test(jobToolInHand())) || (typeof pushHeld !== 'undefined' && pushHeld)) return;
-      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, off = 2.1 + jobLaid.length * 0.4;
-      const [x, z] = [[-1, 1], [1, 1], [-1, 1.6]].map(([side, k]) => [e.toX - dz / len * off * k * side, e.toZ + dx / len * off * k * side]).find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || [e.toX, e.toZ];
+      const dx = e.toX - e.x, dz = e.toZ - e.z, len = Math.hypot(dx, dz) || 1, off = (clear || 2.1) + jobLaid.length * 0.4;
+      const [x, z] = [[-1, 1], [1, 1], [-1, 1.6], ...(clear ? [[1, 1.6], [-1, 0.6], [1, 0.6]] : [])].map(([side, k]) => [e.toX - dz / len * off * k * side, e.toZ + dx / len * off * k * side]).find(p => !pointBlocked(p[0], p[1], { x: 999, z: 999 })) || [e.toX, e.toZ];
       state.microPose = 'normal';
-      await choreGo(x, z, 0.35, 30000);
+      await choreGo(x, z, 0.35, 30000 + clear * 1000);
       await jobToolDown();
     }
 if (typeof perfEvery === 'function') perfEvery(5000, () => {

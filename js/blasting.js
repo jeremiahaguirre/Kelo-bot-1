@@ -94,12 +94,14 @@ function blastRetreatSpot(at, from) {
     }
 // Every machine near the charge is driven out past BLAST_MACHINE_DIST, straight away from it. False if one
 // could not be moved far enough.
-async function blastClearMachines(at) {
+async function blastClearMachines(at, waitAt = null) {
       for (const v of (state.vehicles || []).slice()) {
         if (Math.hypot(v.x - at.x, v.z - at.z) >= BLAST_MACHINE_DIST) continue;
         if (!blastCanMove(v)) return v;
         const a = Math.atan2(v.z - at.z, v.x - at.x) || 0;
-        let to = null;
+        // (waitAt: where the job's own machines wait, js/quarry.js; there on its own tracks)
+        let to = waitAt ? waitAt(v) : null;
+        const own = to ? { ownPower: true } : {};
         for (let k = 0; k < 12 && !to; k++) {
           const b = a + Math.ceil(k / 2) * (Math.PI / 6) * (k % 2 ? 1 : -1), x = at.x + Math.cos(b) * (BLAST_MACHINE_DIST + 8), z = at.z + Math.sin(b) * (BLAST_MACHINE_DIST + 8);
           if (blastStandOk(x, z)) to = { x, z };
@@ -107,7 +109,7 @@ async function blastClearMachines(at) {
         if (!to) return v;
         state.speechBubble = `Moving the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} back out of the blast area first.`;
         if (typeof renderAllUI === 'function') renderAllUI();
-        await driveVehicle(v, to, 'Moving a machine clear of the blast');
+        await driveVehicle(v, to, 'Moving a machine clear of the blast', own);
         if (Math.hypot(v.x - at.x, v.z - at.z) < BLAST_MACHINE_DIST) return v;
       }
       return null;
@@ -251,6 +253,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 // --- The procedure -----------------------------------------------------------------------------------
 // at: { x, z } the rock face; level: the height to cut down to (default: the ground round it); r: how wide
 function blastWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+const BLAST_SET_AHEAD = 0.8;   // units before him: where he sets the charge down
 async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
@@ -261,7 +264,7 @@ async function blastRock(at, opts = {}) {
       // 0. where he will fire from, and every machine moved out of the way before any charge comes out
       const retreat = blastRetreatSpot(at, { x: state.botPos.x, z: state.botPos.z });
       if (!retreat) { state.speechBubble = `I won't blast there: I can't get ${Math.round(BLAST_MIN_SAFE / 1.6)} m back from it.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'no safe place to fire from' }; }
-      const stuckMachine = await blastClearMachines(at);
+      const stuckMachine = await blastClearMachines(at, opts.waitAt);
       if (stuckMachine) { const n = typeof plainItem === 'function' ? plainItem(stuckMachine.name).toLowerCase() : stuckMachine.name; state.speechBubble = `I won't blast yet: I couldn't move the ${n} far enough back.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'a machine is too close' }; }
       // 1. the charge from the Storehouse, carried in both hands
       state.moodEmoji = '🧨'; state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
@@ -294,11 +297,18 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
       state.microPose = 'kneel';
       if (typeof renderAllUI === 'function') renderAllUI();
-      await blastWait(2200);
+      // (out of his hands and down on the ground before him as he kneels: held on to, his chest went into it, and it was set where he stood)
+      const set = blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
+      const hand = charge.parent && charge.getWorldPosition ? charge.getWorldPosition(new THREE.Vector3()) : null;
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      const set = blastChargeModel();
-      set.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z);
       scene.add(set);
+      for (let k = hand ? 0 : 1; ; k = Math.min(1, k + 0.05)) {
+        const e = k * k * (3 - 2 * k);
+        if (hand) set.position.set(hand.x + (px - hand.x) * Math.min(1, e * 1.6), hand.y + (py - hand.y) * e, hand.z + (pz - hand.z) * Math.min(1, e * 1.6)); else set.position.set(px, py, pz);
+        if (k >= 1) break;
+        await blastWait(45);
+      }
+      await blastWait(1300);
       state.microPose = 'normal';
       // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
@@ -373,7 +383,8 @@ async function blastRock(at, opts = {}) {
 // felled by the dozer; short rocky stretches (up to BLAST_MAX_ROCK units in all) are blasted first.
 const BLAST_MAX_ROCK = 9;
 // (ignoreEditId: the road job's own line, already staked out as an edit, is not 'another road')
-function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
+// (ends: a road not begun yet, that far past both its ends too, where nothing may stand, no tree and no rock: js/roadworks.js RW_END_ROOM)
+function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null, ends = 0) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return null;
       const dx = (toX - x) / len, dz = (toZ - z) / len, trees = new Set();
@@ -381,20 +392,24 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
       if (typeof valleyTrees !== 'undefined') valleyTrees.forEach(t => { if (!t.removed && t.obstacle) treeObs.set(t.obstacle, t); });
       let rock = 0;
       const blasts = [];
-      for (let d = 0; d <= len; d += 1.2) {
+      for (let d = -ends; d <= len + ends; d += 1.2) {
+        const past = d < 0 || d > len;
         let rocky = false;
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (offLimits(px, pz, 0.5)) return null;
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
+            // (only what stands there for good: the small circles round things drawn near him (js/solid.js) were his own survey stakes, and
+            // the job then waited for ever at its clearing step; a parked machine of his drives off, BUG-572)
+            if (ob.drawn || ob.parkedMachine) continue;
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);
-            if (t && !t.hosting) { trees.add(t); continue; }                // (never the tree with his treehouse)
+            if (t && !t.hosting && !past) { trees.add(t); continue; }                // (never the tree with his treehouse)
             return null;                                                   // something that is not a tree
           }
           const H = getAnalyticalGroundHeight, g = (Math.abs(H(px + 1, pz) - H(px - 1, pz)) + Math.abs(H(px, pz + 1) - H(px, pz - 1))) / 2;
           if (g > BLAST_ROCK_GRADE * 2) return null;                        // a real cliff: no
-          if (g > BLAST_ROCK_GRADE) rocky = true;
+          if (g > BLAST_ROCK_GRADE) { if (past) return null; rocky = true; }
         }
         if (rocky) {
           rock += 1.2;
@@ -411,9 +426,10 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
     }
 if (typeof rwRouteOk === 'function') {
   const blastBaseRouteOk = rwRouteOk;
-  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS) {
-      if (blastBaseRouteOk(x, z, toX, toZ, w)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
-      const c = blastRouteCheck(x, z, toX, toZ, w);
+  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS, ends = typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0) {
+      if (blastBaseRouteOk(x, z, toX, toZ, w, ends)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
+      let c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
+      if (c && typeof rwLineSteep === 'function' && rwLineSteep(x, z, toX, toZ, w, c.blasts)) c = null;   // (steeper than his machines drive, and no rock that is blasted)
       blastLastCheck = c;
       return !!c;
     };

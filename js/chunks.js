@@ -294,6 +294,7 @@ function chunkSwayMaterial(src) {
       let m = chunkSwayClones.get(src);
       if (!m) {
         m = src.clone();
+        if (src.defines) m.defines = { ...src.defines };   // (a copy of a standard material keeps none of its own: a fir's boughs, js/realism.js)
         // The merged geometry is in world space: each vertex carries its own tree's root for the sway
         m.onBeforeCompile = function chunkSwayShader(shader) {
           foliageSwayShader(shader);

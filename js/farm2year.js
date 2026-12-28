@@ -637,12 +637,12 @@ async function farm2MoveHerd(out) {
       let t0 = Date.now();
       const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length - s.pi > (out ? 1 : 0));   // (out: the last one is through the pasture's gate; to her own spot in it she goes without him)
       if (inBarn) { const L = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen'); await farmUntil(() => !L.some(farmBarnInside), 150000); t0 = Date.now(); }
-      await farm2HerdBehind(out, () => walking() && Date.now() - t0 < 240000 / farmFastK());
+      await farm2HerdBehind(out, () => walking() && Date.now() - t0 < 420000 / farmFastK());
       if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('following the herd');
       }
-      while (walking() && Date.now() - t0 < 300000 / farmFastK()) await farmPause(1000);
+      while (walking() && Date.now() - t0 < 480000 / farmFastK()) await farmPause(1000);   // (ten head with calves take up to four minutes from the far end, five were too few now and then: he sent them all back and began again an hour later)
       if (walking()) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('moving the whole herd');

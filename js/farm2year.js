@@ -499,10 +499,13 @@ function farm2SupplyOrder(keys, why) {
       X.supOrders = X.supOrders || {}; X.supOrders[key] = d;
       const lines = keys.map(k => farm2Line(k, 1, FARM_SUPPLIES[k].label));
       // One open supplies list at a time: anything new goes onto the list you already have
-      const open = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && /^mixed-sup-/.test(String(r.farmList || '')) && !r.declined && !r.fulfilled);
+      const open = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && /^mixed-sup-/.test(String(r.farmList || '')) && !r.declined && !r.fulfilled && (r.lines || []).some(l => farmLineGot(l) < l.qty));
       if (open && Array.isArray(open.lines)) {
+        // (sent in part: what came and is used up is asked for again on the same line. It counted as asked for, and the hens starved for one vet kit not sent)
+        const again = open.lines.filter(o => lines.some(l => l.id === o.id) && farmLineGot(o) >= o.qty);
+        again.forEach(o => { o.sent = 0; o.got = 0; });
         const added = lines.filter(l => !open.lines.some(o => o.id === l.id) && farmLineGot({ ...l, got: 0 }) < l.qty).map(l => ({ ...l, sent: 0, got: 0 }));
-        if (added.length) { open.lines.push(...added); open.listRev = Date.now(); savePersistentBrainState(); }
+        if (added.length || again.length) { open.lines.push(...added); open.listRev = Date.now(); savePersistentBrainState(); }
         return open;
       }
       return farm2SendList(key + '-' + d, 'Farm list: supplies for the animals', '🧰', why, lines);

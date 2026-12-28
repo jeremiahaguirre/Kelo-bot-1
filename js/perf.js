@@ -539,6 +539,7 @@ function mergeStaticMeshes(root, skip = []) {
         // Its shadow choice is made: js/realism.js mustn't turn a joined non-caster into a big caster
         mesh.userData.noShadow = !mesh.castShadow;
         mesh.userData.joinedParts = list.length;
+        mesh.userData.still = true;   // (in the root's own frame for good: js/matrixfast.js)
         root.add(mesh);
         mesh.updateMatrix();
         const gone = new Set(list.map(o => o.geometry));

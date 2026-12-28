@@ -2,7 +2,7 @@
 // Loaded after farmmilk.js. The packing shed with its walk-in cooler (assets/models/farm/packshed.glb, tools/blender/farm/packshed.py): the sliding door, the cooler's door, the barrel
 // washer, the crates that stand there by what the store holds, what of it is drawn from where, and his jobs. Metres in the shed's own frame, +z its front.
 const FARM_PACK = {
-  hw: 5, hd: 4, floor: 0.25, see: 30, ceil: 3.3, ridge: 4.95, near: 4.2, slide: 2.5, cslide: 1.13, cool: [-4.62, -1.82, -3.68, 0.12], cdoor: -0.9,
+  hw: 5, hd: 4, floor: 0.25, see: 30, ceil: 3.3, ridge: 4.95, near: 4.2, slide: 2.65, cslide: 1.13, cool: [-4.62, -1.82, -3.68, 0.12], cdoor: -0.9,
   step: [0, 5.5], out: [0, 4.7], sill: [0, 2.9], ways: [[0, 2.9], [0, 0.4], [-0.9, -0.9], [-2.5, -0.9], [-2.62, -1.6], [-3.9, -1.6], [-0.6, -2.3], [1.4, -2.0], [3.6, -1.9], [3.6, 0.2], [-3.2, 1.0], [-1.0, 1.4]],
   windows: [['f', -3.3, 1.6, 1.25, 2.25], ['b', 1.1, 1.6, 1.9, 2.6], ['b', 3.4, 1.6, 1.9, 2.6], ['w', 2, 1.6, 1.75, 2.55], ['e', 1, 1.6, 1.75, 2.55]],
   lamp: { x: 0.8, y: 2.2, z: -0.4, lit: 24, day: 17, distance: 15, decay: 1.4 }, clamp: [-3.2, 2.1, -1.4], drum: { y: 1.0, z: -3.12, turn: 2.3 },

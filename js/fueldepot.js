@@ -552,6 +552,17 @@ async function fuelDriveTo(v, p, label) {
       }
       return Math.hypot(v.x - p.x, v.z - p.z) <= 4;
     }
+// It did not get to the pump the plain way, though it is close by: with its nose to the pump and a step beside the line, as one planned manoeuvre. (The fuel trailer
+// stands half a unit into the mixer's way, and whether a turn past it was found hung on where it stopped to look, to a hand's breadth, BUG-617)
+const FUEL_BESIDE = [1, 2, -1];
+async function fuelLineUp(v, p, label) {
+      for (const dx of FUEL_BESIDE) {
+        if (v.broken || state.riding || Math.hypot(v.x - p.x, v.z - p.z) > 40) return false;
+        const at = { x: p.x + dx, z: p.z };
+        if ((await driveVehicle(v, at, label, { rotY: -Math.PI / 2 })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
+      }
+      return false;
+    }
 function fuelPlain(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }   // ("180 hp row-crop tractor", not all it comes with)
 function fuelTankL(v) { const S = typeof vehicleFuelSpec === 'function' ? vehicleFuelSpec(v) : null; return S ? S.tankL : 100; }   // (js/vehicles.js VEHICLE_FUEL)
 function fuelNeedL(v) { return Math.max(0, (100 - fuelLeft(v)) / 100 * fuelTankL(v)); }
@@ -655,7 +666,7 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
           canOut = true; ride = fuelCanRide(v);
         }
         fuelSay(`Driving the ${fuelPlain(v)} to the ${fuel} pump`);
-        if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`))) return false;
+        if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`)) && !(await fuelLineUp(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`))) return false;
         if (canOut) await fuelCanTake(src, fuel);
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
         if (canOut) { await fuelCanBack(src); canOut = false; }

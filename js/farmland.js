@@ -1338,11 +1338,14 @@ function farmRoadEnd(x, z, nx, nz) {
       const P = r.pts, first = Math.hypot(P[0][0] - x, P[0][1] - z) < 1, a = first ? P[0] : P[P.length - 1], b = first ? P[1] : P[P.length - 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       let ex = -(b[1] - a[1]) / L, ez = (b[0] - a[0]) / L; if (ex * nx + ez * nz < 0) { ex = -ex; ez = -ez; }
       const h = r.w / 2 + (typeof ROAD_SURFACE !== 'undefined' ? ROAD_SURFACE.shoulder : 0);
-      return { x: ex * h, z: ez * h };
+      return { x: ex * h, z: ez * h, h, w: r.w / 2 };
     }
 // The same gravel as the roads it meets (js/roads.js ROAD_STRIP_LOOK gravel, in the colour of their worn middle): it was one plain colour, a smooth sheet with a hard edge at
 // the end of Farm Road. Snow lies on it as on them
-const farmLaneMat = () => (typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: 0x958a78, snow: true, extra: { polygonOffset: true, polygonOffsetFactor: -2 } }) : new THREE.MeshStandardMaterial({ color: 0xa39a88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+const farmLaneMat = () => (typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: 0xffffff, snow: true, extra: { vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2 } }) : new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+// Where it takes over from the road it has the colours of the road's own end, wheel strips and shoulders, and goes over into its own within FARM_LANE_MEET: they stopped
+// dead there in one straight line across
+const FARM_LANE_MEET = 7;
 function farmBuildLane() {
       const S = farmSite();
       if (farmGroundMesh) farmGroundMesh.updateMatrixWorld(true);
@@ -1351,7 +1354,7 @@ function farmBuildLane() {
       const F = state.farm.land;
       if (F.lane <= 0) return;
       const segs = farmGravelSegs(), ramp = farmRampRoom(S) !== null, laneSegs = farmLanePoints().length - 1;
-      const pos = [], idx = [];
+      const pos = [], idx = [], col = [], look = typeof ROAD_STRIP_LOOK !== 'undefined' ? ROAD_STRIP_LOOK : null, hue = n => new THREE.Color(look ? look[n][1] : 0x958a78), worn = hue('worn'), side = hue('gravel'), verge = hue('verge');
       segs.forEach(([ax, az, bx, bz, w], at) => {
         // (up the ramp in small strips side by side, so that the ground does not come through where it bends; inside the fence the
         // graded ground is level: no need to look for it)
@@ -1364,8 +1367,8 @@ function farmBuildLane() {
         for (let k = 0; k <= n; k++) {
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
           // (as good as on the ground, drawn over it by the material's offset: 0.04 up the wheels went into it)
-          const [mx, mz] = edge(len * k / n);
-          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + mx * u, pz = z + mz * u; pos.push(px, Y(px, pz) + 0.015, pz); }
+          const t = len * k / n, [mx, mz] = edge(t), q0 = road ? Math.min(1, t / FARM_LANE_MEET) : 1, own = q0 * q0 * (3 - 2 * q0);
+          for (let q = 0; q <= ACROSS; q++) { const u = 1 - 2 * q / ACROSS, px = x + mx * u, pz = z + mz * u; pos.push(px, Y(px, pz) + 0.015, pz); const d = road ? Math.abs(u) * road.h : 0, c = !road || d < road.w * 0.45 ? worn : d < road.w ? side : verge; col.push(c.r + (worn.r - c.r) * own, c.g + (worn.g - c.g) * own, c.b + (worn.b - c.b) * own); }
           // (wound to face up: the other way round the faces were culled from above and the lane never showed)
           if (k) for (let q = 0; q < ACROSS; q++) { const a0 = base + (k - 1) * (ACROSS + 1) + q, b0 = a0 + ACROSS + 1; idx.push(a0, b0, a0 + 1, a0 + 1, b0, b0 + 1); }
         }
@@ -1373,6 +1376,7 @@ function farmBuildLane() {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
       g.computeVertexNormals();
       farmLaneMesh = new THREE.Mesh(g, farmLaneMat());
       farmLaneMesh.name = 'farmLane';

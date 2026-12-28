@@ -9,7 +9,8 @@ test('a step\'s words stay while it lasts and 8 s at least, then go; other words
   c.say('Turning the bowl', 'Bevel rubbing.'); run(60000); assert.equal(state.speechBubble, 'Bevel rubbing.'); c.say('Turning the bowl'); run(61000); assert.equal(state.speechBubble, 'Bevel rubbing.');
   c.say('Taking the lift'); run(61001); assert.equal(state.speechBubble, '', 'its step is over');
   c.say('A', 'Short.'); c.say('B'); run(65000); assert.equal(state.speechBubble, 'Short.', 'time to read it'); run(69100); assert.equal(state.speechBubble, '');
-  c.say('A', 'One.'); c.say('B'); c.say('C', 'Two.'); run(99000); assert.equal(state.speechBubble, 'Two.'); c.say('D'); state.speechBubble = 'From someone else.'; run(120000); assert.equal(state.speechBubble, 'From someone else.');
+  c.say('Column lift 1 of 4', 'One at a time.'); c.say('Column lift 2 of 4'); run(90000); assert.equal(state.speechBubble, 'One at a time.', 'a numbered step goes on'); c.say('Raising it'); run(90001); assert.equal(state.speechBubble, '');
+  c.say('A', 'One.'); c.say('B'); c.say('C', 'Two.'); run(199000); assert.equal(state.speechBubble, 'Two.'); c.say('D'); state.speechBubble = 'From someone else.'; run(220000); assert.equal(state.speechBubble, 'From someone else.');
 });
 test('a practice round: a pad or a road 30 to 90 units off that the planner can reach; a slow machine 45 at most; else the old spot', async () => {
   const src = read('skills.js'), roads = read('roads.js'), i = roads.indexOf('const KELO_ROADS = ['), asked = []; let ways = () => [{ x: 0, z: 0 }];

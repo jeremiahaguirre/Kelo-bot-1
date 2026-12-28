@@ -93,7 +93,7 @@ async function faceGearOff(ctx, key = null) {
       if (!faceGear.kind) return;
       const F = faceGear, st = F.st, was = String(state.moodTitle || ''); weldRig.hoodDown = false; F.dark = false;
       if (!ctx.walk || wshHolding()) { faceGearSettle(); return; }
-      ctx.say(FACE_GEAR[F.kind].off); await faceGearCarry(ctx, st, F.kind, -1); if (F.kind) faceGearSettle();
+      ctx.say(FACE_GEAR[F.kind].off, 'Back on its hook, where I will find it next time.'); await faceGearCarry(ctx, st, F.kind, -1); if (F.kind) faceGearSettle();
       if (/^Left /.test(was)) ctx.say(was);
       if (key) await wshToStand(ctx, key);
     }

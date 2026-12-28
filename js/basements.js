@@ -1435,9 +1435,11 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
 const TRIP_SAID_MS = 8000;
 let tripSaid = null;   // { text, at, title }
 function tripSaidOver(S) { if (tripSaid !== S) return; tripSaid = null; if (state.speechBubble === S.text) { state.speechBubble = ''; if (typeof renderAllUI === 'function') renderAllUI(); } }
+// (1 of 4, 2 of 4: one and the same step, its words stay till the last of them)
+const tripSameStep = (a, b) => a.replace(/\d+/g, '#') === b.replace(/\d+/g, '#');
 function tripMood(title, speech) {
       state.moodTitle = String(title).slice(0, 80);
-      if (speech) { state.speechBubble = speech; tripSaid = { text: speech, at: Date.now(), title: state.moodTitle }; } else if (tripSaid && !tripSaid.ends && tripSaid.title !== state.moodTitle) {
+      if (speech) { state.speechBubble = speech; tripSaid = { text: speech, at: Date.now(), title: state.moodTitle }; } else if (tripSaid && !tripSaid.ends && !tripSameStep(tripSaid.title, state.moodTitle)) {
         const S = tripSaid, t = setTimeout(() => tripSaidOver(S), Math.max(0, S.at + TRIP_SAID_MS - Date.now())); S.ends = true; if (t && t.unref) t.unref();
       }
       if (typeof renderAllUI === 'function') renderAllUI();

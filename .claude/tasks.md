@@ -657,14 +657,15 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 ## Menu merge (2026-12-18)
 
 ### UPDATE 4, wished by Jeremiah on 2026-12-24 (after update 3; going live is his own yes)
-State 07:10 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
-- THE JOIN: trial/update4c f1d19c58 (Update 4 join #4): full gates by the coordinator good (5300 pass, 0 fail, smoke 168 models 0 errors, both builds, old save). Every-job check with LA: 279 jobs on both builds, NONE LOST (mixed builds). Orchard spraying cured (516 s, live 525). Running: touches of every job beside live. Then the last branches: fix/farm-join5, fix/la-surf13, fix/whole-roads, fix/cab-skins, fix/quarry-shift. ON THE FINAL BUILD: every-job check from its beginning, old saves, frame times, full gates, play-through, Jeremiah's own yes, Windows build.
-- Driving #65 fix/whole-roads: BUG-572. All four test roads get by themselves to the primer, two laid and rolled their first asphalt; NO whole road finished yet. Vehicle touches 0 on home 7 (6866 s, culvert too). 80 trips beside live running, none lost so far. Tar heats unattended in 5 game min, oil lasts 25 engine hours. If the roads are not ready when all else is, its shared rules still go in, once the trips are proven.
-- Cab skins #2 fix/cab-skins (585afcde NOT ready, 19 tests fail, 5 of them real): BUG-573. He bows through the door: Classic at most 5 cm but combine and helicopter 11; Galaxy, Dragon, Lightning Bot 5 to 15, helicopter about 30. Left: too fast at three machines, hats tilt instead of shrinking, helicopter, all 30 skins, legs at dozer, grader, dump truck, ten played jobs, pictures.
+State 09:15 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
+- THE JOIN: trial/update4c 815cde69 (game code c3f8f626; f1d19c58 passed the coordinator's full gates: 5300 pass, 0 fail). Every-job check with LA: 279 jobs, no job known to be lost (mixed builds). Touches, first 131 of 279 jobs, seconds ours / live: he 38.7 / 105.5, vehicles 5.19 / 3.46 (forklift into the companion robot, cure c3f8f626 not played). Update 4 join #5 (session_014qc4kJoWuZuFHJ7qx6gbNs) now: merge fix/whole-roads (8d6dcf7f, then 4cebda3f) and fix/quarry-shift 997fd72a; makerWeldRun (trunk 7.3 cm in the welding table's edge, 7 s), runWeldJob, asphalt plant, VS-1, truck oil change (he 5.37 s). Then, when READY: fix/farm-join5, fix/la-surf13, fix/cab-skins, followers. ON THE FINAL BUILD: every-job check from its beginning, 80 trips' touches, old saves, frame times, full gates, play-through, Jeremiah's own yes, Windows build. Looks of ALL of update 4 approved 2026-12-25 (not yet going live).
+- Driving #65 fix/whole-roads 4cebda3f READY: BUG-572. First two whole roads from plan to paint in ONE run each (home 7: 0 vehicle touches; LA 9: touches being read); farm 8 and home 11 at paving. 80 trips beside live: none lost (on 5412f02a, some replayed later). BUG-595 cured. Now: BUG-588, the last two roads, then the look: real ditches instead of flat brown ribbons, gravel shoulder, no flag left behind. Without LA trips took about 10 % more game time (partly explained).
+- Cab skins #4 fix/cab-skins (5642c9b8 NOT ready): BUG-573. READY = Classic at most 5 cm at every cab with arms and legs, no skin worse than live, solid parts at most 10 cm, at most 1 s slower than fix/farm-join5, ten jobs played. Legs now about 5 cm; heads left: tractor 6.7 / 7.2, combine 7.4, helicopter 17.9 / 19.5, Lightning Bot out of the tractor 24.9. DECIDED: the helicopter gets a real hinged door (its model had only a painted one); getting in and out must be shorter (grader 11 / 7.7 s, live 4.1 / 3.1, aim 7 / 5).
 - Surf #13 fix/la-surf13: whole surf watched on the final code (Classic, Dragon), 10 stops and reloads good, hops of feet and head cured. Left: old save, riding cost, all 30 skins at the leash (Surf #12's Dragon, Knight and Diver numbers may be Classic: an unknown skin name silently was Classic; Dragon is 'ember'), clip.
 - Farm join #5 fix/farm-join5: fields, farm speed and trial/update4c f1d19c58 merged. Every farm job played ended with 0 touches from 2 cm up (before the last merge). Cured: a NEW farm was never finished (the workshop in the machine shed was never reached); the small tractor went 2.1 m through the tedder and 1.1 m through the baler (live too). Now: a new farm from its start to its last building, a summer and a winter day, reloads.
 - Farm speed FINISHED (fix/farm-speed 2d942c4b, in fix/farm-join5): at most 1.5 % slower than live at six places, mostly faster; no real graphics card measured, 7 to 34 % more triangles.
-- Quarry shift #1 fix/quarry-shift: BUG-586 (the whole shift ends with LA once articOver keeps the curve, cure is on fix/whole-roads; drilling 15 to 5 game min), BUG-511, BUG-578.
+- Quarry shift #1 FINISHED (fix/quarry-shift 997fd72a, needs fix/whole-roads): BUG-586, 511, 578; two shifts in a row end with and without LA.
+- Quarry shift #3 fix/quarry-shift2 (eff5d007 NOT ready, follower, must not hold update 4): real rock drill (Blender, crawler type), four holes, charging, bench road, he sits in excavator and truck, grey rock: BUG-589, 590, 591, 593 played part by part. Left: a whole shift, BUG-592, 596 to 601, old saves, frame time, shift.jpg.
 - Farm check #2 FINISHED 889630e2, in fix/farm-join3: grain stuck at the cart cured (live too), 15 farm jobs 0 touches, old save with 12 cattle and 47 hens as on live, pushed trees stay down after a reload, clearing.jpg sent.
 - Crops FINISHED (fix/crops2 3e65234): closed fields of single stalks, cut edges, white in winter, weeds only in a standing crop, at most +1.8 %. Sheet sent to Jeremiah for information.
 - Coordinator fix/play-finds: BUG-562, 564, 565, 566 READY (tests/play-finds.test.js).
@@ -708,7 +709,20 @@ State 07:10 UTC 28 December (the usage limit stopped all machines from about 12:
 - [ ] BUG-585 (cured on fix/whole-roads) he never reached the asphalt plant's panel from the west.
 - [ ] BUG-586 (cured on fix/whole-roads) the quarry shift never ended with LA, live too.
 - [ ] BUG-587 (cured on fix/whole-roads, not played) a new dump truck's oil was worn out within one road.
-- [ ] BUG-588 with LA the low-loader does not get home from (105,2); after a quarry shift (seed 11) it was left at (-319,-165). NEXT FREE NUMBER: BUG-589.
+- [ ] BUG-588 with LA the low-loader does not get home from (105,2); after a quarry shift (seed 11) it was left at (-319,-165). Cause found, cure in play (Driving #65).
+- [ ] BUG-589 (cured on fix/quarry-shift2) nothing to see while he drilled at the quarry: no drill, holes or dust.
+- [ ] BUG-590 (cured on fix/quarry-shift2) he walked up the sheer 7 m bench.
+- [ ] BUG-591 (cured on fix/quarry-shift2; only quarry and pit played) excavator loaded and dump truck tipped with nobody in them.
+- [ ] BUG-592 the deep west wood near (-280,-60) is dim on High.
+- [ ] BUG-593 (cured on fix/quarry-shift2) the truck carried brown soil instead of grey rock.
+- [ ] BUG-594 drvSize takes the bike for 3.75 u long, its drawn boxes are 2.8 u.
+- [ ] BUG-595 (cured on fix/whole-roads 4cebda3f; live has it too) on roads past the grid's edge he planned a turn every 8 u; bike trip 208 s, now 139.
+- [ ] BUG-596 the 'kneel' pose in road blasting plays nothing.
+- [ ] BUG-597 the rock is tipped at the hopper's foot, nothing lifts it into the crusher.
+- [ ] BUG-598 striped walls at the quarry face after the blast.
+- [ ] BUG-599 a dark arch on the pit's middle terrace, about (-243,-255).
+- [ ] BUG-600 road base appears in the truck with nothing loading it.
+- [ ] BUG-601 the shot is fired at the top face, the rock lies at the lowest bench. NEXT FREE NUMBER: BUG-602.
 - [ ] BUG-558 (READY: cured fix/driving-trips4, in trial/update4) the low-loader's wheels go through the quarry's weighbridge deck (-169,-160), 1 to 1.8 s. Driving trips #4.
 - All looks of update 4 are approved (2026-12-25).
 At most six machines: each starts in the first slot that gets free. The whole job for each machine is in `.claude/plans/`.

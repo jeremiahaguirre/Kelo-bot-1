@@ -307,6 +307,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-28 09:15 UTC UPDATE 4: first two whole roads finished in one run each; fix/whole-roads 4cebda3f and fix/quarry-shift 997fd72a READY and being merged on trial/update4c by join #5; farm-join5, la-surf13, cab-skins still out; quarry-shift2 follows. Lessons: a job that gives up ('turned-back') had counted as good: compare seconds and metres too; group plays must run in the same order on both builds, uncut; an unknown skin name silently means Classic (Dragon's id is ember, Lightning Bot's is spark).
 - 2026-12-28 07:10 UTC UPDATE 4: trial/update4c f1d19c58 passes the full gates (5300 tests). Five branches still out: farm-join5, la-surf13, whole-roads, cab-skins, quarry-shift; see .claude/tasks.md. Lesson: play things from their START in a new game too: a new farm could never be finished, no check with a finished save saw it.
 - 2026-12-28 05:10 UTC UPDATE 4: the usage limit stopped all machines from 25 December about 12:10 UTC until 28 December 05:00 UTC; no pushed work lost, all six go on. Farm speed holds its 2 %. Six machines at most, as before.
 - 2026-12-25 11:55 UTC UPDATE 4: Jeremiah approved the last looks ("Do the surfing and the new farm looks all look right to you?": "Yes"; the look, not going live). The farm with its fields is joined on fix/farm-join5; branches still out: farm-join5, farm-speed, la-surf13, cab-skins, whole-roads; all go into trial/update4c.

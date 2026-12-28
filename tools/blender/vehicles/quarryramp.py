@@ -16,7 +16,7 @@ CON = ['concrete_a', 'concrete_b', 'concrete_c']
 def fill(x): return TOP if x > -LEVEL else max(0, TOP - (-LEVEL - x) * .15)
 def block(x0, x1, y, z0, z1, k, top):
     # (its chamfered edges run through from side to side: the joint shows on both faces, and the blocks sit right on one another)
-    c = .03; prism([(x0+c, y), (x1-c, y), (x1, y+c), (x1, y+B-c), (x1-c, y+B), (x0+c, y+B), (x0, y+B-c), (x0, y+c)], z0, z1, CON[k % 3], b=0)
+    c = .055; prism([(x0+c, y), (x1-c, y), (x1, y+c), (x1, y+B-c), (x1-c, y+B), (x0+c, y+B), (x0, y+B-c), (x0, y+c)], z0, z1, CON[k % 3], b=0)
     if top:      # the knobs the next course would sit on
         n = max(1, round((x1-x0)/.8))
         for i in range(n):

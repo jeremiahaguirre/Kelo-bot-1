@@ -294,7 +294,7 @@
       if (deep <= S.tol || (ok && deep <= CAB_OK[ok] * U + S.tol) || (best && deep <= best.deep)) return;
       best = { deep, at, ok, thru: d < 0 };
     });
-    // (its middle line is through it: the measure above ends there. S.deeper: how far he would have to move that limb aside, the shortest way, until it is through nothing of it, up to 24 cm)
+    // (its middle line is through it: the measure above ends there. S.deeper: the distance he would have to move that limb aside, the shortest way, until it is through nothing of it, up to 24 cm)
     if (best && best.thru && S.deeper) best.deep = r + aside(T, s, a, b);
     return best;
   };

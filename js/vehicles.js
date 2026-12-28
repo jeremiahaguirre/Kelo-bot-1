@@ -1101,6 +1101,7 @@ function vehicleRideFrame(now) {
             m.rotation.order = 'YXZ';
             m.rotation.z = rs.pitch;
           }
+          if (typeof bikeInHand === 'function' && bikeInHand() === m) bikeHandPose();   // (its rear wheel off the ground as he turns it round: js/bikehand.js)
           // On its springs: smooth hum on paved roads, livelier jounce over rough off-road terrain
           const onRoadNow = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
           if (riding && moving && !m.userData.rigid) {
@@ -1969,7 +1970,7 @@ async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
       if (typeof farmTooWide === 'function' && farmTooWide(v, target)) return false;
       vehDriveRunning = v && v.id || true;
-      const at = v && { x: v.x, z: v.z };
+      const at = v && { x: v.x, z: v.z }; let began = Date.now();
       try {
         // (through the gap behind the Workshop with a wide truck: lined up before it, js/vehicles.js gapStops)
         let inSeat = false;
@@ -1980,6 +1981,12 @@ async function driveVehicle(v, target, label, opts = {}) {
           await vehWaitClimbedOut();
           if (!(await scooterWheelFree(v))) break;
           at.x = v.x; at.z = v.z;
+          r = await driveVehicleRun(v, target, label, opts);
+        }
+        // (the bike: lifted round on its front wheel, js/bikehand.js, and on)
+        for (let i = 0; i < 2 && r === false && v && v.kind === 'bike' && !v.broken && !state.riding && typeof bikeTurnByHand === 'function' && state.walkBlocked && state.walkBlocked.why === 'no-room-to-turn' && state.walkBlocked.at >= began; i++) {
+          await vehWaitClimbedOut(); began = Date.now();
+          if (!(await bikeTurnByHand(v, drvState.gaveTo))) break;
           r = await driveVehicleRun(v, target, label, opts);
         }
         return r;

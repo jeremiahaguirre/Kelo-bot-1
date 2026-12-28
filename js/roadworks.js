@@ -808,7 +808,7 @@ function rwTurnOf(t, key) {
 // Is there room for all of this machine at p, facing h: nothing built, planted or drawn there, no ground it can't stand on, and none of the other
 // vehicles? Only the middle was asked for and only of what is built: the dump truck was sent to where the mixer stood (BUG-572)
 function rwRoomFor(v, p, h) {
-      const m = vehicleMeshes[v.id], d = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null, d = m && typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5, len: 7, cx: 0 };
       const others = typeof drvOtherVehicles === 'function' ? drvOtherVehicles({ v }) : [], G = typeof vsNearGrid === 'function' && typeof drvCell === 'function' ? vsNearGrid(vsHigh(v)) : null;
       const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
       for (let i = 0; i <= n; i++) {
@@ -1044,17 +1044,19 @@ const RW_STEP_RUN = {
     const truck = rwGearOwned('truck'), paver = rwGearOwned('paver');
     const f0 = Math.min(1, J.hmaDone / need.hma), f1 = Math.min(1, (J.hmaDone + HMA_TONNES) / need.hma);
     rwSay(t, `${t.title}: paving`, 'The truck backs up to the paver and tips the hot mix into the hopper.');
-    // (he could not get to the paver or the truck: no mat laid, no hot mix counted as used)
-    if (!(await rwDrive(paver, rwAlong(e, f0), 'Setting the paver at the joint'))) return 'unreachable';
     // (the truck ahead of the paver, its tail to the hopper, the roller behind it: all three were sent to the one spot, and the truck never got
     // to the paver, BUG-572)
     const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, rot = Math.atan2(-(e.toZ - e.z), e.toX - e.x), long = v => (typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).len : 9);
-    const ahead = rwAlong(e, f0 + ((long(paver) + long(truck)) / 2 + 1.5) / len);
-    if (!(await rwDrive(truck, ahead, 'Backing the hot mix up to the paver', { rotY: rot }))) return 'unreachable';
+    const aheadOf = f => rwAlong(e, f + ((long(paver) + long(truck)) / 2 + 1.5) / len);
+    // (no room for the truck past the road's end: the hopper is filled further back on the road, and the paver goes up to the joint with it full)
+    const fills = [0, 3, 6, 9, 12, 15].map(d => f0 - d / len), fill = fills.find(f => f >= 0 && rwRoomFor(truck, aheadOf(f), rot)) ?? f0;
+    // (he could not get to the paver or the truck: no mat laid, no hot mix counted as used)
+    if (!(await rwDrive(paver, rwAlong(e, fill), 'Setting the paver at the joint'))) return 'unreachable';
+    if (!(await rwDrive(truck, aheadOf(fill), 'Backing the hot mix up to the paver', { rotY: rot }))) return 'unreachable';
     // (the roller is brought up behind the paver before the mat goes down: a hot mat is never laid that it can't
     // get to, so whatever is laid is rolled, used and counted together)
     const roller = rwGearOwned('tandemroller');
-    const behind = roller && rwAlong(e, f0 - ((long(paver) + long(roller)) / 2 + 1.5) / len);
+    const behind = roller && rwAlong(e, fill - ((long(paver) + long(roller)) / 2 + 1.5) / len);
     if (roller && !(await rwDrive(roller, behind, 'Bringing the roller up behind the paver', undefined, RW_ARRIVE * 2))) return 'unreachable';
     await rwTipTruck(truck);
     rwHopperLoaded(paver, true);

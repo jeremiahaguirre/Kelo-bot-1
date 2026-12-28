@@ -52,30 +52,57 @@ function shotRockBucket(u, on, to = null) {
       keloTween(Math.sqrt(2 * drop / 16) * 1000, k => { f.position.set(a.x + (to.x - a.x) * k * 0.5, a.y - drop * k * k, a.z + (to.z - a.z) * k * 0.5); f.rotation.z += 0.03; }).then(() => scene.remove(f));
     }
 // --- At the foot of the face ------------------------------------------------------------------------------
-// It lies there from the blast until the shift's load is through: less of it with every bucket
+// It comes down with the shot, under its dust, and gets less with every bucket; what he leaves lies there until the next shot comes down on it
 let shotRockHeap = null;
-function shotRockHeapShow() {
-      const Q = typeof state !== 'undefined' && state.quarry, W = Q && Q.shiftWork, on = Boolean(Q && Q.stage >= 5 && W && W.blasted && typeof quarryMuckAt === 'function');
-      if (!on) { if (shotRockHeap) { scene.remove(shotRockHeap); shotRockHeap.traverse(o => { if (o.geometry) o.geometry.dispose(); }); shotRockHeap = null; } return; }
-      if (!shotRockHeap) {
-        const r = quarryReach(Q) * 0.7, p = quarryMuckAt({ x: QUARRY_MOUTH.x - r, z: QUARRY_MOUTH.z - r });
-        shotRockHeap = new THREE.Group(); shotRockHeap.name = 'shot rock at the face'; shotRockHeap.add(shotRockPile(9, 7, 2.1, 150, 0.16, 0.56, 'shot rock')); shotRockHeap.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z); shotRockHeap.rotation.y = Math.PI / 4; scene.add(shotRockHeap);
-      }
-      const k = W.loaded ? 0.3 : 1 - 0.7 * Math.min(1, (W.buckets || 0) / SHOT_ROCK.buckets); shotRockHeap.scale.set(0.55 + 0.45 * k, k, 0.55 + 0.45 * k);
+const SHOT_ROCK_LEFT = 0.3, SHOT_ROCK_FALL = 1400;   // (share of the heap; ms from the shot until it lies)
+function shotRockHeapWant(Q) {
+      const W = Q && Q.shiftWork;
+      if (!Q || Q.stage < 5 || typeof quarryShotFace !== 'function') return 0;
+      return W && W.blasted ? (W.loaded ? SHOT_ROCK_LEFT : 1 - (1 - SHOT_ROCK_LEFT) * Math.min(1, (W.buckets || 0) / SHOT_ROCK.buckets)) : Q.shifts > 0 ? SHOT_ROCK_LEFT : 0;
     }
-// Where a load comes out over the tailgate: { x, z }
-function truckGateAt(v) { const m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[v.id]; if (!m || !m.position) return null; const a = m.rotation.y, d = 4.3 * HV_U; return { x: Math.round((m.position.x - Math.cos(a) * d) * 100) / 100, z: Math.round((m.position.z + Math.sin(a) * d) * 100) / 100 }; }
-// The load he tipped at the crusher lies there till it has gone through: less and less of it as the crusher runs
+function shotRockHeapShow(Q = state.quarry, fall = false) {
+      const k = shotRockHeapWant(Q);
+      if (!k) { if (shotRockHeap) { scene.remove(shotRockHeap); shotRockHeap.traverse(o => { if (o.geometry) o.geometry.dispose(); }); shotRockHeap = null; } return; }
+      const p = quarryMuckAt(quarryShotFace(Q));
+      if (!shotRockHeap) { shotRockHeap = new THREE.Group(); shotRockHeap.name = 'shot rock at the face'; shotRockHeap.add(shotRockPile(9, 7, 2.1, 150, 0.16, 0.56, 'shot rock')); shotRockHeap.rotation.y = Math.PI / 4; shotRockHeap.scale.setScalar(0.01); scene.add(shotRockHeap); }
+      const h = shotRockHeap, was = h.scale.y, set = q => h.scale.set(0.55 + 0.45 * q, q, 0.55 + 0.45 * q); h.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
+      if (fall && typeof keloTween === 'function') keloTween(SHOT_ROCK_FALL, q => { if (shotRockHeap === h) set(Math.max(0.01, was) + (k - Math.max(0.01, was)) * q * q); }); else set(k);
+    }
+// --- In the crusher's hopper --------------------------------------------------------------------------------
+// The load he tips lies in the hopper till it has gone through: its level goes down as the crusher runs. shotRockTip.share: how much is in while he tips
 let shotRockFeed = null;
+const shotRockTip = { share: 0 };
+function shotRockLevel(Q = typeof state !== 'undefined' && state && state.quarry) {
+      const C = Q && Q.crush;
+      return !C ? shotRockTip.share : C.until ? Math.max(0, Math.min(1, (C.until - Date.now()) / worldHoursMs(QUARRY_CRUSH_GAME_H))) : 1;
+    }
+function shotRockFeedPose(k) {
+      const H = QUARRY_HOPPER, y = H.low + (H.top - 0.3 - H.low) * k, s = (y - H.low) / (H.top - H.low);   // (its walls slope: narrower as it goes down)
+      return { y, half: H.half[1] + (H.half[0] - H.half[1]) * s, long: 3.42 + 0.62 * s, x: (H.x[0] + H.x[1]) / 2 + 0.24 * (1 - s) };
+    }
 function shotRockFeedShow() {
-      const Q = typeof state !== 'undefined' && state.quarry, C = Q && Q.crush, on = Boolean(C && C.at && Number.isFinite(C.at.x) && Number.isFinite(C.at.z));
-      if (!on) { if (shotRockFeed) { scene.remove(shotRockFeed); shotRockFeed.children[0].geometry.dispose(); shotRockFeed = null; } return; }
-      if (!shotRockFeed) { shotRockFeed = new THREE.Group(); shotRockFeed.name = 'shot rock at the crusher'; shotRockFeed.add(shotRockPile(4.6, 4.2, 1.5, 70, 0.12, 0.42, 'shot rock')); shotRockFeed.position.set(C.at.x, getAnalyticalGroundHeight(C.at.x, C.at.z), C.at.z); scene.add(shotRockFeed); }
-      const k = C.until ? Math.max(0, Math.min(1, (C.until - Date.now()) / worldHoursMs(QUARRY_CRUSH_GAME_H))) : 1; shotRockFeed.visible = k > 0.03; shotRockFeed.scale.set(0.4 + 0.6 * k, k, 0.4 + 0.6 * k);
+      const k = shotRockLevel(), R = k > 0.02 && typeof quarryRamp === 'function' ? quarryRamp() : null, U = QP_U;
+      if (!R) { if (shotRockFeed) { scene.remove(shotRockFeed); shotRockFeed.children[0].geometry.dispose(); shotRockFeed = null; } return; }
+      if (!shotRockFeed) {
+        // (a bed of lumps 1 unit wide and long, two deep, a little higher in the middle: laid out to the hopper's walls at its level)
+        const at = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 6; j++) for (let l = 0; l < 2; l++) { const a = Math.sin(i * 12.9 + j * 78.2 + l * 37.7) * 43758.5, r = 0.2 + 0.16 * (a - Math.floor(a)); at.push([(i + 0.5 + (l ? 0.4 : 0)) / 9.4 * 6 - 3, -l * 0.3 + 0.22 * (1 - Math.abs(j - 2.5) / 2.5) - r * 0.4, (j + 0.5 + (l ? 0.3 : 0)) / 6.3 * 4 - 2, r]); }
+        shotRockFeed = new THREE.Group(); shotRockFeed.name = "shot rock in the crusher's hopper"; shotRockFeed.add(shotRockMesh(at, 'shot rock')); scene.add(shotRockFeed);
+      }
+      const P = shotRockFeedPose(k); shotRockFeed.position.set(R.cx + P.x * U, R.y + P.y * U, R.z); shotRockFeed.scale.set((P.long - 0.2) * U / 6, 1, (P.half * 2 - 0.2) * U / 4);
+    }
+// A lump off the tray's edge and down into the hopper
+function shotRockTumble(from, R, k) {
+      if (typeof scene === 'undefined' || typeof keloTween !== 'function' || !from) return;
+      const P = shotRockFeedPose(k), U = QP_U;
+      for (let i = 0; i < 2; i++) {
+        const r = 0.2 + Math.random() * 0.25, m = shotRockMesh([[0, 0, 0, r]], 'shot rock falling'), a = { x: from.x + Math.random() * 0.3, y: from.y + 0.2, z: from.z + (Math.random() - 0.5) * 2.6 }, to = { x: R.cx + (P.x + (Math.random() - 0.7) * 1.6) * U, y: R.y + P.y * U }, drop = Math.max(0.2, a.y - to.y);
+        m.position.set(a.x, a.y, a.z); scene.add(m);
+        keloTween(Math.sqrt(2 * drop / 16) * 1000 + 120, q => { m.position.set(a.x + (to.x - a.x) * q, a.y - drop * q * q, a.z * (1 - q * 0.3) + R.z * q * 0.3); m.rotation.set(q * 3, 0, q * 4); }).then(() => { scene.remove(m); m.geometry.dispose(); });
+      }
     }
 let shotRockAsked = -1;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
-      const Q = typeof state !== 'undefined' && state.quarry, W = Q && Q.shiftWork, key = !W || !W.blasted ? 0 : W.loaded ? 9 : 1 + (W.buckets || 0);
-      if (key !== shotRockAsked && typeof scene !== 'undefined' && scene) { shotRockAsked = key; shotRockHeapShow(); }
-      if ((Q && Q.crush) || shotRockFeed) shotRockFeedShow();
+      const Q = typeof state !== 'undefined' && state && state.quarry, W = Q && Q.shiftWork, key = !Q || Q.stage < 5 ? 0 : !W || !W.blasted ? (Q.shifts > 0 ? 9 : 0) : W.loaded ? 9 : 1 + (W.buckets || 0);
+      if (key !== shotRockAsked && typeof scene !== 'undefined' && scene) { const fall = key === 1 && shotRockAsked !== -1; shotRockAsked = key; shotRockHeapShow(Q, fall); }
+      if ((Q && Q.crush) || shotRockTip.share > 0 || shotRockFeed) shotRockFeedShow();
     });

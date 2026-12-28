@@ -205,6 +205,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
 | `vehicles/screenplant.glb` | the quarry's tracked screen plant |
 | `vehicles/rockdrill.glb` | the quarry's crawler rock drill |
+| `vehicles/quarryramp.glb` | the concrete block ramp up to the quarry crusher's hopper |
 | `vehicles/lowloader.glb` | the low-loader's trailer with its telescopic well (two 5.0 m stages) |
 | `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
 

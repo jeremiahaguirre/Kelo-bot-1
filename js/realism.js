@@ -1126,7 +1126,14 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 		// in the forests the soil lies under needles and twigs
 		kLit = max( 0.0, kWood + 2.0 );
 		if ( kLit > 0.0 ) kLit = smoothstep( 0.0, 7.0, kLit - 2.0 + 2.0 * sin( kUv.x * 0.31 ) * sin( kUv.y * 0.37 ) );
-		if ( kLit < 1.0 ) kDetail += keloTex2( dirtMap, kUv * 0.368, 0.63 ) / dirtMean * wDirt * ( 1.0 - kLit );
+		if ( kLit < 1.0 ) {
+			vec3 kSoil = keloTex2( dirtMap, kUv * 0.368, 0.63 );
+			if ( kSlope > 0.2 ) { // (a wall of it, a cut or a pit's side: from three sides, as the rock. Laid from above only, it ran down the wall in stripes, BUG-598)
+				vec3 kSw = pow( abs( kNn ), vec3( 4.0 ) ), kSp = vKeloW * 0.368; kSw /= ( kSw.x + kSw.y + kSw.z );
+				kSoil = mix( kSoil, keloTex( dirtMap, kSp.zy ) * kSw.x + kSoil * kSw.y + keloTex( dirtMap, kSp.xy ) * kSw.z, smoothstep( 0.2, 0.32, kSlope ) );
+			}
+			kDetail += kSoil / dirtMean * wDirt * ( 1.0 - kLit );
+		}
 		if ( kLit > 0.0 ) kDetail += ( kSnowy ? keloTex( litterMap, kUv * 0.417 ) : keloTex2( litterMap, kUv * 0.417, 0.71 ) ) / litterMean * wDirt * kLit; // (between the snow patches one look is enough)
 	}
 	if ( wSand > 0.0 ) kDetail += keloTex( sandMap, kUv * 0.5 ) / sandMean * wSand;

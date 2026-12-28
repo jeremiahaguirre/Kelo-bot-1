@@ -57,6 +57,11 @@ const QUARRY_STAGES = ['undeveloped', 'surveyed', 'stripped', 'haul road cut', '
 // How far the pit reaches from its mouth at the quarry yard's north-west corner (grows with each shift)
 function quarryReach(Q) { return Q.stage < 2 ? 0 : 26 + Q.face * 7; }
 const QUARRY_MOUTH = { x: -212, z: -212 };
+// He drills and fires the lowest bench: its rock comes down on the yard's floor, where the excavator and the truck get to it. (The shot was at the
+// pit's far end, two and three benches up, and the rock lay at the foot of the lowest one, BUG-601)
+const QUARRY_SHOT_REACH = 40;
+function quarryShotReach(Q) { return Math.min(quarryReach(Q), QUARRY_SHOT_REACH); }
+function quarryShotFace(Q) { const r = quarryShotReach(Q) * 0.7; return { x: QUARRY_MOUTH.x - r, z: QUARRY_MOUTH.z - r }; }
 // How much lower the ground is here than nature made it (0 where untouched)
 let quarryCutOff = false;
 function quarryNaturalNoCut(x, z) { quarryCutOff = true; try { return siteNaturalHeight(x, z); } finally { quarryCutOff = false; } }
@@ -80,8 +85,8 @@ function quarryDugAt(Q, x, z, natural) {
       if (!Q || Q.stage < 2 || !siteInBox(SITE.quarry, x, z, 6)) return 0;
       const F = SITE.quarry.floorY;
       // stripped topsoil over the working area
-      const d = Math.hypot(x - QUARRY_MOUTH.x, z - QUARRY_MOUTH.z), reach = quarryReach(Q), road = typeof quarryRoadCut === 'function' ? quarryRoadCut(Q, x, z, natural) : 0;   // (the road up to the drill holes, js/quarrydrill.js)
-      if (d > reach + 6) return road;
+      const d = Math.hypot(x - QUARRY_MOUTH.x, z - QUARRY_MOUTH.z), reach = quarryReach(Q), road = c => typeof quarryRoadCut === 'function' ? quarryRoadCut(Q, x, z, natural, c) : c;   // (the road up to the drill holes, js/quarrydrill.js)
+      if (d > reach + 6) return road(0);
       const edge = Math.max(0, Math.min(1, (reach + 6 - d) / 6));
       let cut = 0.5 * edge;
       if (Q.stage >= 5 && natural > F) {
@@ -91,7 +96,7 @@ function quarryDugAt(Q, x, z, natural) {
         cut = Math.max(cut, (natural - level) * inPit);
       }
       // (at its site's east edge the pit runs out into the open ground: it stopped there in a step nearly a metre high)
-      return Math.max(Math.min(cut, Math.max(0, SITE.quarry.maxX + 6 - x) * 0.4), road);
+      return road(Math.min(cut, Math.max(0, SITE.quarry.maxX + 6 - x) * 0.4));
     }
 // The valley mesh round the quarry is redrawn when its ground changes
 function siteRefreshValley(box) { const steps = siteRefreshValleySteps(box); while (!steps.next().done); }
@@ -157,6 +162,7 @@ function* siteRefreshMeshSteps(mesh, box) {
 var QUARRY_SCALE_TOP = { rim: 0.02, deck: 0.05 };   // over the yard round it
 var quarryScale;   // { x, z, y }: where it is built, on ground so high (var: the floor is asked for while the scripts are still loading)
 function quarryFloorAt(x, z) {
+      const up = typeof quarryRampAt === 'function' ? quarryRampAt(x, z) : null; if (up !== null) return up;   // (the ramp to the crusher's hopper, js/quarryramp.js)
       const S = quarryScale; if (!S) return null;
       const dx = Math.abs(x - S.x), dz = Math.abs(z - S.z);
       return dx < 2.4 && dz < 14.4 ? S.y + QUARRY_SCALE_TOP.deck : dx < 3 && dz < 15 ? S.y + QUARRY_SCALE_TOP.rim : null;
@@ -270,6 +276,7 @@ function quarryBuild3D() {
           quarryCrusherFly = crusherPlant.userData.flywheels;
           if (typeof obstacleBox === 'function') addQObs(obstacleBox(crX, C.z, CR.len / 2 * QP_U, CR.w / 2 * QP_U + 0.2, { quarry: true, part: 'crusher' }));
         }
+        if (typeof quarryRampBuild === 'function') quarryRampBuild(quarryGroup, addQObs);
         // crushing dust puffs above the jaw crusher
         quarryDust = new THREE.Group();
         quarryDust.position.set(crX + CR.jawPivot[0] * QP_U, cry + (CR.h + 0.6) * QP_U, crZ);
@@ -634,9 +641,10 @@ const QUARRY_DRILL_MIN = 5;   // game minutes for the row of holes (it was 15; J
 const QUARRY_NOSE = Math.PI * 3 / 4, QUARRY_TRACKS = 130;   // (facing the hill from the yard; units it still goes on its own tracks, 80 m)
 function quarryMuckAt(face) {
       if (typeof getAnalyticalGroundHeight !== 'function') return face;
-      const top = SITE.quarry.floorY + 1, k = Math.SQRT1_2, far = Math.hypot(face.x - QUARRY_MOUTH.x, face.z - QUARRY_MOUTH.z);
+      // (the face as the bench was cut: in the notch the shot has left it lay further in than when it came down)
+      const high = (x, z) => getAnalyticalGroundHeight(x, z) - (typeof earthDeltaAt === 'function' ? earthDeltaAt(x, z) : 0), top = SITE.quarry.floorY + 1, k = Math.SQRT1_2, far = Math.hypot(face.x - QUARRY_MOUTH.x, face.z - QUARRY_MOUTH.z);
       let d = 12;
-      while (d < far && getAnalyticalGroundHeight(QUARRY_MOUTH.x - (d + 1.5) * k, QUARRY_MOUTH.z - (d + 1.5) * k) < top) d += 0.5;
+      while (d < far && high(QUARRY_MOUTH.x - (d + 1.5) * k, QUARRY_MOUTH.z - (d + 1.5) * k) < top) d += 0.5;
       return { x: QUARRY_MOUTH.x - d * k, z: QUARRY_MOUTH.z - d * k };
     }
 // Where the excavator and the dump truck wait for the shot, on the open floor east of the plant: the nearest that is far enough from this face.
@@ -677,11 +685,12 @@ async function quarryShift() {
       // (a load on the crusher's feed: he starts the plant or shuts it down, whatever else the shift had)
       if (Q.crush && typeof Q.crush === 'object') return quarryCrushResume(Q);
       const work = Q.shiftWork || (Q.shiftWork = {});
-      const face = { x: QUARRY_MOUTH.x - quarryReach(Q) * 0.7, z: QUARRY_MOUTH.z - quarryReach(Q) * 0.7 };
+      const face = quarryShotFace(Q);
       if (!work.blasted) {
         if (!hasItem(GROUND_JOBS.quarrying.materials[0].re)) { addItemRequest('A box of blasting explosives (dynamite)', 'material', 'To fire the next face at the quarry. It stays locked in the explosives box until the shot.', 'The quarry'); return 'no explosives'; }
         // (his leather gloves by the crusher, on the way to the face; back there as he starts it, js/leathergloves.js)
         if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', true);
+        if (!work.drill && typeof quarryFaceWhole === 'function') quarryFaceWhole(face);
         // 1. drill a row of holes behind the face
         // (with the crawler drill, fetched and put back: js/quarrydrill.js)
         if (!(typeof quarryDrillRow === 'function' ? await quarryDrillRow(Q, work) : await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(QUARRY_DRILL_MIN), 'digging', 'Drilling the blast holes', work))) return 'stuck';
@@ -690,8 +699,10 @@ async function quarryShift() {
         // of reach, not far enough back) there is no blast at all: the shift waits and says why.
         if (typeof blastRock === 'function') {
           if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
+          // (the holes and the charge are spent as it goes off, and the rock comes down with it: broken off after that, the shift goes on with the loading)
+          const fired = () => { quarryHolesGone(); quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState(); };
           const holes = Array.isArray(Q.holes) && Q.holes.length && typeof quarryCharge === 'function';
-          const res = await blastRock(face, { r: 4.5, forQuarry: true, waitAt: v => quarryWaitSpot(v, face), ...(holes ? { charge: quarryCharge, setAt: { x: Q.holes[Q.holes.length - 1].x, z: Q.holes[Q.holes.length - 1].z }, onFire: quarryHolesGone, back: { x: quarryMuckAt(face).x + 6, z: quarryMuckAt(face).z + 6 } } : {}) });
+          const res = await blastRock(face, { r: 4.5, forQuarry: true, level: S.floorY, waitAt: v => quarryWaitSpot(v, face), ...(holes ? { charge: quarryCharge, setAt: { x: Q.holes[Q.holes.length - 1].x, z: Q.holes[Q.holes.length - 1].z }, onFire: fired, back: { x: quarryMuckAt(face).x + 6, z: quarryMuckAt(face).z + 6 } } : {}) });
           if (!(res && res.ok)) {
             const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
             // (a diary line only: the quarry's log is the record of shifts done)
@@ -700,7 +711,7 @@ async function quarryShift() {
             if (Array.isArray(state.diaryEntries) && quarryNoBlastDiaryKey !== dayKey && (quarryNoBlastDiaryKey = dayKey)) state.diaryEntries.unshift({ time: 'No blast today', location: 'The Stone Quarry', mood: '🧨 No blast today', vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '', text: `Dear Diary, I didn't fire the quarry face: ${why}. The explosives stay locked in the box until it is safe.` });
             return 'blast refused: ' + why;
           }
-          quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState();
+          if (!work.blasted) { quarryConsumeExplosive(); work.blasted = true; savePersistentBrainState(); }
         } else {
           if (!(await quarryWorkAt({ x: face.x - 2, z: face.z - 2 }, jobMinutesMs(5), 'crouching', 'Charging the holes', work))) return 'stuck';
           if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(2), 'normal', 'Clearing the quarry for the blast', work))) return 'stuck';
@@ -713,7 +724,7 @@ async function quarryShift() {
       }
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
-      const muck = quarryMuckAt(face), faceSpot = { x: muck.x + 6, z: muck.z + 6 }, loadSpot = { x: muck.x + 10, z: muck.z + 7 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
+      const muck = quarryMuckAt(face), faceSpot = { x: muck.x + 6, z: muck.z + 6 }, loadSpot = { x: muck.x + 10, z: muck.z + 7 }, rampFoot = typeof quarryRamp === 'function' ? quarryRamp(Q) : null, crushSpot = rampFoot ? { x: rampFoot.yard, z: rampFoot.z } : { x: S.crusher.x - 8, z: S.crusher.z };
       if (!work.delivered) {
         if (!tr || (!ex && !work.loaded) || (typeof driveVehicle !== 'function' && typeof farmBoard !== 'function')) return 'broken';
         if (!work.loaded) {
@@ -767,14 +778,8 @@ async function quarryShift() {
           // (straight ahead first, out from beside the excavator: turning where it had been loaded, the truck met it and gave up)
           const say = 'Hauling the shot rock to the crusher', QUARRY_PULL_OUT = 10, a = tr.rotY || 0, m = typeof vehicleMeshes !== 'undefined' && vehicleMeshes[tr.id], beside = ex && Math.hypot(ex.x - tr.x, ex.z - tr.z) < QUARRY_PULL_OUT;
           const out = beside && m ? await driveVehicle(tr, { x: tr.x + Math.cos(a) * QUARRY_PULL_OUT, z: tr.z - Math.sin(a) * QUARRY_PULL_OUT }, say, { rotY: a, stayIn: true, lineUp: QUARRY_PULL_OUT }) : false;
-          // (backed up to the hopper: it had come nose first and tipped its load away from it into the yard. No room to: as it can)
-          const on = out === false ? {} : { seated: true };
-          if ((await driveVehicle(tr, { x: S.crusher.x - 13.6, z: S.crusher.z }, say, { ...on, stayIn: true, rotY: Math.PI })) === false && (await driveVehicle(tr, crushSpot, say, { stayIn: true })) === false) return 'machine out of reach';
-          if (typeof truckTip === 'function') { if ((await quarryInSeat(tr, () => truckTip(tr, 2.4, { noPile: true, rock: true }), say)) === false) return 'machine out of reach'; }   // (from its seat: the box went up with him beside it)
-          else await new Promise(r => setTimeout(r, 3000));
-          const gate = typeof truckGateAt === 'function' && truckGateAt(tr); if (gate) work.tippedAt = gate;
-          tr.load = 0;
-          if (typeof renderVehicles3D === 'function') renderVehicles3D();
+          // (up the ramp and straight into the hopper, js/quarryramp.js. Never nose first: that tipped it away from the crusher, into the yard)
+          if (!(await quarryTipIntoHopper(tr, out === false ? {} : { seated: true }, say, work))) return 'machine out of reach';
         } else if (tr && typeof farmBoard === 'function') {
           if (!(await quarryFallbackDrive(tr, crushSpot))) return 'stuck';
           if (typeof truckTip === 'function') await truckTip(tr, 2.4, { noPile: true });
@@ -788,7 +793,7 @@ async function quarryShift() {
       }
       // 5. crush and screen it: the load is on the crusher's feed now (kept in the save, so a reload or a stuck
       // walk does not lose it); he starts the plant, leaves it running and comes back when it is through
-      Q.crush = { tipped: Date.now(), until: 0, ...(work.tippedAt ? { at: work.tippedAt } : {}) };   // (at: where the rock lies, js/shotrock.js)
+      if (!Q.crush) Q.crush = { tipped: Date.now(), until: 0 };
       return quarryCrushStart(Q);
     }
 // The crusher and screens are a plant that runs on its own: a shift's load takes QUARRY_CRUSH_GAME_H of game

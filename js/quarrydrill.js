@@ -24,7 +24,7 @@ const QD_PACE = 2.4, QD_TURN = 0.45;                     // units a second (1.5 
 let quarryRoadKept = null;
 function quarryBenchRoad(Q = state && state.quarry) {
       if (!Q || Q.stage < 5) return null;
-      const reach = quarryReach(Q); if (quarryRoadKept && quarryRoadKept.reach === reach) return quarryRoadKept;
+      const reach = quarryShotReach(Q); if (quarryRoadKept && quarryRoadKept.reach === reach) return quarryRoadKept;
       const W = QUARRY_ROAD, r0 = reach, r1 = reach + W.wide, r = (r0 + r1) / 2, a0 = W.from, a1 = W.face + W.past / r, n = Math.ceil((a1 - a0) * r / W.step), da = (a1 - a0) / n, h = [];
       for (let i = 0; i <= n; i++) { const a = a0 + da * i; h.push(Math.min(...[r0, r, r1].map(q => quarryNaturalNoCut(QUARRY_MOUTH.x - Math.sin(a) * q, QUARRY_MOUTH.z - Math.cos(a) * q)))); }
       const up = W.grade * da * r; h[0] = Math.min(h[0], SITE.quarry.floorY + 0.2);   // (it begins on the pit's own floor)
@@ -32,14 +32,19 @@ function quarryBenchRoad(Q = state && state.quarry) {
       for (let i = n - 1; i >= 0; i--) h[i] = Math.min(h[i], h[i + 1] + up);
       return (quarryRoadKept = { reach, r0, r1, r, a0, a1, da, h });
     }
-// How much lower than nature the ground is here for the road: level across it, a bank up from its outer edge and its far end
-function quarryRoadCut(Q, x, z, natural) {
-      const R = quarryBenchRoad(Q); if (!R) return 0;
+// How much lower than nature the ground is here with the road, `cut` without it: level across it, a bank up from its outer edge and its far end. The pit
+// grows on past it: the road is left standing in it then, banked down on that side (dug away with the rest, it had no way up to the lowest bench)
+function quarryRoadCut(Q, x, z, natural, cut = 0) {
+      const R = quarryBenchRoad(Q); if (!R) return cut;
       const dx = QUARRY_MOUTH.x - x, dz = QUARRY_MOUTH.z - z, d = Math.hypot(dx, dz);
-      if (d < R.r0 - 1.2 || d > R.r1 + 14) return 0;
+      if (d < R.r0 - 1.2 || d > R.r1 + 14) return cut;
       const a = Math.atan2(dx, dz), i = Math.max(0, Math.min(R.h.length - 1.0001, (a - R.a0) / R.da)), k = Math.floor(i), y = R.h[k] + (R.h[k + 1] - R.h[k]) * (i - k);
       // (and runs out as gently toward the open ground before it)
-      return Math.max(0, natural - y - Math.hypot(Math.max(0, d - R.r1), Math.max(0, a - R.a1) * d) * QUARRY_ROAD.bank - Math.max(0, R.a0 - a) * d * QUARRY_ROAD.grade);
+      const off = Math.hypot(Math.max(0, d - R.r1), Math.max(0, a - R.a1) * d) * QUARRY_ROAD.bank + Math.max(0, R.a0 - a) * d * QUARRY_ROAD.grade, at = natural - y;
+      const least = Math.max(0, at - off), most = Math.max(0, at + off);
+      if (quarryReach(Q) <= R.reach) return Math.max(cut, least);
+      const w = d < R.r0 ? (d - R.r0 + 1.2) / 1.2 : 1, want = Math.max(least, Math.min(most, cut));
+      return cut + (want - cut) * w;
     }
 function quarryRoadPoint(R, a, r = R.r) { return { x: QUARRY_MOUTH.x - Math.sin(a) * r, z: QUARRY_MOUTH.z - Math.cos(a) * r }; }
 
@@ -312,6 +317,15 @@ async function quarryCharge(charge) {
       return out;
     }
 
+// The face as it is before a shot: the notch the last one left in it dug away with the rest of the bench since (before he comes, a shift's start)
+function quarryFaceWhole(face, r = 10) {
+      const n = Math.ceil(r / EARTH_CELL), cx = Math.floor(face.x / EARTH_CELL), cz = Math.floor(face.z / EARTH_CELL); let any = false;
+      for (let gz = cz - n; gz <= cz + n; gz++) for (let gx = cx - n; gx <= cx + n; gx++) if (earthCell(gx, gz) && Math.hypot(gx - cx, gz - cz) <= n) { earthSet(gx, gz, 0); any = true; }
+      if (!any) return;
+      state.worldEdits = state.worldEdits.filter(e => e.type !== 'earth' || !Array.isArray(e.d) || e.d.some(Boolean));
+      earthVersion++; earthDirty(face.x, face.z, r + 1); earthFlush(true); blastValleyRedraw(face, r);
+    }
+
 // --- The row ---------------------------------------------------------------------------------------
 // The holes stand behind the crest in the middle of the road, 3 m from the edge; for each, where the drill stands so that its steel is over it
 function quarryRowPlan(Q) {
@@ -338,7 +352,7 @@ async function quarryDrillJob(job, ms = 400000) {
 // He goes to it, takes it up to the row, drills, and puts it back. false: not done yet, the shift tries again later and goes on from there
 async function quarryDrillRow(Q, work) {
       const D = quarryDrillShow(), ms = jobMinutesMs(QUARRY_DRILL_MIN), card = t => { state.moodTitle = t; renderAllUI(); };
-      if (!D || !quarryBenchRoad(Q)) { const r = quarryReach(Q) * 0.7 + 3; return quarryWorkAt({ x: QUARRY_MOUTH.x - r, z: QUARRY_MOUTH.z - r }, ms, 'digging', 'Drilling the blast holes', work); }
+      if (!D || !quarryBenchRoad(Q)) { const r = quarryShotReach(Q) * 0.7 + 3; return quarryWorkAt({ x: QUARRY_MOUTH.x - r, z: QUARRY_MOUTH.z - r }, ms, 'digging', 'Drilling the blast holes', work); }
       if ((work.drill || 0) >= ms && work.drillHome) return true;
       card('Walking to the rock drill');
       if (!(await farmGo(quarryDrillAt(QD.stand[0] - 0.65, QD.stand[1]), 300000))) return false;   // (a step behind its levers)

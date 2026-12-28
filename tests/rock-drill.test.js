@@ -48,11 +48,22 @@ describe('the bench road', () => {
     }
     assert.equal(run('quarryWayKept = null, quarryFootWay({ x: -180, z: -200 }, { x: -200, z: -190 })'), null, 'on the floor he goes straight');
   });
-  it('the holes stand 3 m behind the crest and 2.5 m apart, under the drill\'s steel', () => {
-    run('state.quarry.face = 4'); const P = J('quarryRowPlan(state.quarry)'), reach = run('quarryReach(state.quarry)');
+  it('the holes stand 3 m in from the road\'s edge and 2.5 m apart, under the drill\'s steel, on the lowest bench however far the pit has grown (BUG-601)', () => {
+    run('state.quarry.face = 4'); const P = J('quarryRowPlan(state.quarry)'), reach = run('quarryShotReach(state.quarry)'); assert.equal(reach, 40);
     P.forEach((p, i) => { near(Math.hypot(p.hole.x + 212, p.hole.z + 212) - reach, 4.9, 0.01, 'crest'); if (i) near(Math.hypot(p.hole.x - P[i - 1].hole.x, p.hole.z - P[i - 1].hole.z), 4, 0.05, 'gap');
       const at = J(`quarryDrillAt(${QD.feed[0] + QD.steel}, ${QD.feed[2]}, ${JSON.stringify(p)})`); near(Math.hypot(at.x - p.hole.x, at.z - p.hole.z), 0, 0.01, 'steel over hole'); });
   });
-  it('it is parked 50 m and more from every shot', () => { for (let f = 0; f < 14; f++) { const d = (26 + f * 7) * 0.7, P = J('QD_PARK'); assert.ok(Math.hypot(P.x + 212 + d, P.z + 212 + d) > 80, 'face ' + f); } });
+  it('it is parked 50 m and more from every shot', () => { for (let f = 0; f < 14; f++) { run(`state.quarry.face = ${f}`); const d = J('quarryShotFace(state.quarry)'), P = J('QD_PARK'); assert.ok(Math.hypot(P.x - d.x, P.z - d.z) > 80, 'face ' + f); } });
+  it('the rock comes down at the foot of the face that was shot, on the yard\'s floor, and stays there with the notch cut (BUG-601)', () => {
+    for (const f of [2, 4, 8, 16, 30]) {
+      run(`state.quarry.face = ${f}; state.worldEdits = []; earthVersion++`); const face = J('quarryShotFace(state.quarry)'), at = J(`quarryMuckAt(${JSON.stringify(face)})`), y = q => run(`getAnalyticalGroundHeight(${q.x}, ${q.z})`), crest = J('quarryRowPlan(state.quarry)').map(p => p.hole);
+      assert.ok(y(at) < run('SITE.quarry.floorY') + 0.5, `face ${f}: on the floor`); assert.ok(Math.hypot(face.x - at.x, face.z - at.z) < 6, `face ${f}: ${Math.hypot(face.x - at.x, face.z - at.z)} u from the shot`);
+      for (const h of crest) { assert.ok(y(h) > 11, `face ${f}: the holes stand on the bench over it`); assert.ok(Math.hypot(h.x - at.x, h.z - at.z) < 12); }
+      run(`(() => { for (let x = -9; x <= 9; x++) for (let z = -9; z <= 9; z++) if (Math.hypot(x, z) < 9) earthSet(Math.floor(${face.x} / EARTH_CELL) + x, Math.floor(${face.z} / EARTH_CELL) + z, -11); earthVersion++; })()`);
+      assert.ok(y(face) < 3, 'the shot has cut its notch'); assert.deepEqual(J(`quarryMuckAt(${JSON.stringify(face)})`), at);
+      run(`quarryFaceWhole(${JSON.stringify(face)})`); assert.ok(y(face) > 11, 'whole again for the next one'); assert.equal(run("state.worldEdits.filter(e => e.type === 'earth').length"), 0);
+    }
+    run('state.quarry.face = 4');
+  });
   it('no road before the benches are cut', () => { run('state.quarry.stage = 4'); assert.equal(run('quarryBenchRoad()'), null); run('state.quarry.stage = 5'); });
 });

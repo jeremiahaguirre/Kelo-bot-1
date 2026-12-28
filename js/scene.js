@@ -985,7 +985,13 @@ function siteGroundShadows(m) {
 function siteValleyWant(t) {
       const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
       const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
-      return { want: d < 120 ? 0 : d < 420 ? 1 : 2, d };
+      return { want: d < (siteTileSheer(t) ? 300 : 120) ? 0 : d < 420 ? 1 : 2, d };
+    }
+// The quarry's tiles stay fine further off: its sheer faces cross their edges, and beside a coarse neighbour the skirt stood there as a striped wall
+// up to 12 units high while he fired the shot from 150 metres (BUG-598)
+function siteTileSheer(t) {
+      const Q = SITE.quarry; if (!Q || !state || !state.quarry || !(state.quarry.stage >= 5)) return false;
+      return t.x1 > Q.minX && t.x0 < Q.maxX && t.z1 > Q.minZ && t.z0 < Q.maxZ;
     }
 function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;

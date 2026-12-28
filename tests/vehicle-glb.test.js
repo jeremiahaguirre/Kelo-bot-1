@@ -409,6 +409,11 @@ const MODELS = {
     // side conveyors out to the stackers (16.2 m long, 10.4 m across them)
     size: { len: [15.5, 18.7], height: [3.3, 4.4], width: [9.5, 10.6] }
   },
+  'quarryramp.glb': {
+    builder: 'quarryRampModel', pivots: {},
+    // 4.0 m between walls of 0.8 m blocks, four courses high and their knobs, 7.0 m level and 2.75 m down at 15 %
+    size: { len: [25.2, 25.8], height: [3.2, 3.35], width: [5.55, 5.65] }
+  },
   'rockdrill.glb': {
     builder: 'quarryDrillModel',
     // js/quarrydrill.js QD: the feed upright on its pivot, under it the hammer with a steel in it, the second steel in the rack, the foot
@@ -494,7 +499,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const at = f => html.indexOf(`src="./js/${f}"`);
     assert.ok(at('vehicleglb.js') > 0, 'vehicleglb.js is in index.html');
     ['trips.js', 'forklift.js', 'heavymodels.js', 'farmmodels.js', 'roadworks.js'].forEach(f => assert.ok(at(f) > 0 && at(f) < at('vehicleglb.js'), `${f} loads before vehicleglb.js`));
-    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/towtruck.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/quarrydrill.js'), 'utf8');   // (the recovery truck's and the rock drill's builders are loaded after it, and wrapped there)
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/towtruck.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/quarrydrill.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/quarryramp.js'), 'utf8');   // (the recovery truck's and the rock drill's builders are loaded after it, and wrapped there)
     Object.entries(MODELS).forEach(([file, spec]) => {
       assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
     });

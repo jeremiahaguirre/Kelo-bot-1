@@ -50,7 +50,7 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
       globalThis.QUARRY_MOUTH = { x: 50, z: 50 };
       globalThis.hasItem = () => true;
       globalThis.quarryState = () => ({ log: [] });
-      globalThis.quarryReach = () => 10;
+      globalThis.quarryShotFace = () => ({ x: 43, z: 43 });
       globalThis.quarryWorkAt = async () => true;
       globalThis.jobMinutesMs = m => m * 30000;
       globalThis.savePersistentBrainState = () => {};

@@ -404,7 +404,8 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         load.position.x = start.x - i * 0.32;
         load.position.y = start.y - i * 0.02;
         load.scale.multiplyScalar(0.93);
-        if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
+        if (opts.each) { const lip = u.bed.getWorldPosition(new THREE.Vector3()); opts.each(i / 12, lip); }   // (into the crusher's hopper, js/quarryramp.js: lip is the box's hinge)
+        else if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
           const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
           _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.rock ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
         }

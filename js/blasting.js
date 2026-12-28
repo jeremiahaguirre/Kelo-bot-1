@@ -254,6 +254,8 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 // at: { x, z } the rock face; level: the height to cut down to (default: the ground round it); r: how wide
 function blastWait(ms) { return new Promise(r => setTimeout(r, ms)); }
 const BLAST_SET_AHEAD = 0.8;   // units before him: where he sets the charge down
+// The valley's own ground there too (js/scene.js siteValleyMeshes): only the home ground was redrawn, and what he blew out of the quarry's face stood there still
+function blastValleyRedraw(at, r) { if (typeof siteRefreshValley === 'function') siteRefreshValley({ minX: at.x - r - 4, maxX: at.x + r + 4, minZ: at.z - r - 4, maxZ: at.z + r + 4 }); }
 async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
@@ -299,7 +301,7 @@ async function blastRock(at, opts = {}) {
         if (Math.hypot(c.at.x - setAt.x, c.at.z - setAt.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
       }
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
-      if (!row) state.microPose = 'kneel';
+      if (!row && typeof keloDoing === 'function') keloDoing('kneelOver');   // (a clip there is, js/kelo-clips.js: 'kneel' as a pose played nothing, BUG-596)
       if (typeof renderAllUI === 'function') renderAllUI();
       // (out of his hands and down on the ground before him as he kneels: held on to, his chest went into it, and it was set where he stood)
       const set = row || blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
@@ -315,6 +317,7 @@ async function blastRock(at, opts = {}) {
         }
       }
       await blastWait(1300);
+      if (!row && typeof keloDoing === 'function') keloDoing(null);
       state.microPose = 'normal';
       // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
@@ -361,11 +364,12 @@ async function blastRock(at, opts = {}) {
           if (h > want + 0.02) { const cut = (h - want) / (6 - i); earthSet(gx, gz, earthCell(gx, gz) - cut); vol += cut * EARTH_CELL * EARTH_CELL; }
         }
         earthVersion++; earthDirty(at.x, at.z, r + 1); earthFlush(true);
+        if (i % 3 === 2) blastValleyRedraw(at, r);
         await blastWait(250);
       }
       // the broken rock lies beside the cut, away from where the road goes
       const side = opts.side || { x: -dz / L, z: dx / L };
-      earthPile(at.x + side.x * (r + 2.5), at.z + side.z * (r + 2.5), vol * 0.6, 2.6);
+      if (!forQuarry) earthPile(at.x + side.x * (r + 2.5), at.z + side.z * (r + 2.5), vol * 0.6, 2.6);
       earthFlush(true);
       const e = { id: typeof newEditId === 'function' ? newEditId('blast') : 'blast-' + Date.now(), type: 'blast', blast: true, x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10, r, level: Math.round(level * 100) / 100, m3: Math.round(vol / Math.pow(1.6, 3)), at: Date.now() };
       state.worldEdits.push(e);

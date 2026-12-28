@@ -1,35 +1,22 @@
-# Driving #64 (2026-12-25 and 28), branch fix/whole-roads (from fix/driving-end cf1ec84a, trial/update4c 4dc1b2ed merged in). NOT live, no PR
-Steps of the task: 1 done, 2 nearly (see WHOLE ROADS), 3 looked at in each run, 4 NOT begun, 5 (BUG-577, tractors 2.5 to 3.1 % slower) NOT begun.
-## Cured (each found in a run)
-- roadworks.js rwClearLine/rwRoomFor: room for the whole machine, other vehicles, drawn things, ground, well inside the planner's grid; none beside the road: home to its bay (the mixer stood mid-road). rwTurnOf: only the machine whose turn it is stays on the line.
-- roadworks.js rwLineSteep (+ js/blasting.js): no line over ground steeper than DRV_MAX_GRADE. The farm's stop itself was the dozer's 84 cm heap past the road's end: js/earthworks.js feathers the load into the side windrows (EARTH_FEATHER, EARTH_BERM).
-- Paving: paver stays at the joint between two loads, roller behind it; hopper filled further back where the truck has no room past the end; within RW_ARRIVE and moved counts as there (rwDrive).
-- Culvert: headwalls level with the shoulder, pipe wholly under the ground: machines drive over it. (Standing 34 cm out they went through it, 338 cm; at 45 cm the paver stuck on it.)
-- BUG-584 js/driving.js drvInSea: past the grid's edge the sea was ground, the low-loader turned round in it. BUG-585 js/plants.js plantToPanel: from the west he never reached the asphalt plant's panel.
-- js/lowloader.js: let-down places reached with room to spare first (LL_EASY), what held the rig once is kept further off (drvState.articMet), a machine 1 to 2 u short goes on once the rig is home, way home looked at up to 260 u.
-- js/vehicles.js waitForDriveArrival: getting on along the planned way counts as progress (a slow machine on a long way round was given up after 40 s).
-- js/jobtools.js: the survey kit is laid clear of the machines. js/scatter.js, js/realism.js: grass keeps off his roads and concrete by their real width (rw; `hw` without `hd` blocked nothing).
-## The checker (scripts/solid-page.js)
-Vehicles: 'windrow', 'survey stake', 'survey flag' are no touch, by those exact names only. The road's bed, ditches and lines are named 'road ...' = ground, for the game (js/solid.js) and the checker.
-## WHOLE ROADS: see the end
-## NOT done / open
-- 80 trips beside live: tools ready by trial-update4/setup.sh; live = main 5045ba95 (worktree build). test:affected --base NOT run as a whole. smoke, build:web NOT run.
-- Pictures: roadpic.cjs (about 1.5 min a picture; paths from t/: ../w16). Only the subgrade of home 11 was looked at, before the grass cure. Grass-free road, concrete, finished road: NOT seen.
-- With LA the rig was held at (69,-100) with the paver on; it let it down and it went on by itself. LA rig did not get home from (105,2) (before the 260 u rule; not played again).
-- A new dump truck is worn out (oil) within one road, about 6000 game s: the check now services all vehicles at each step, the game does not. New, not numbered.
-- Heating the bitumen from 15 C takes about 15 min of game time: is that within "short job times"? Not changed.
-- The farm: soil roller "no path" from (-46,-39) to (-66,-60) once (that was the grid edge, cured after).
-- He, not vehicles: gloves in his hand 10 cm, 6 s on a walk with the farm run; parts of cabs 7 to 12 cm as he climbs (BUG-573, another machine's).
-## Tools (fix-whole-roads/)
-Run fix-solid-vehicles30/setup.sh <scratchpad>, copy fix-solid-vehicles32/* and fix-driving-end/* and then these into <scratchpad>/t, put your scratchpad path into them (sed). bld.sh <new name>; node mkroad.js; node mkstep.js; fr.sh tag "home:7 home:11 farm:8 la:9" <name> (four side by side, about 45 min); wx.sh <s> <files> waits for news. The runs print PROG lines and o/snap-*.json after each step. Never rebuild into a folder a run reads from.
-Check settings: as fix-driving-end.md, and oil and wear reset at each step.
-## WHOLE ROADS, plan to paint: NONE FINISHED YET. All four get through order, survey, clear, grade, drain, subgrade, base, compact and prime by themselves
-- home 7 (build 1a901c83, w16): first load laid and rolled (at 6025 game s); second load: the dump truck held at (90.1,-57.6) by the SPRAYER CART he had left at the road's end (seen by name). Cured after it (js/pushtools.js pushAside with `off`, js/roadworks.js rwWalkWith). 0 vehicle touches in 6866 game s.
-- home 11 (same build): first load laid, second: the truck held at (-68.9,-47.6), 3 u past the end. Most likely the same cart, NOT looked at by name.
-- farm 8 (build 5dd3599f, w17): heating the bitumen when I stopped it, nothing had held it.
-- LA 9 (w17): first load failed once: the dump truck 'stuck-at-edge' at (81.9,-24.2), then not got home from (94,-9) ('taking the dump truck back', 153 u off). NOT looked into; build before the cart's cure. On w14 its first load was laid (6514 game s).
-- Runs on the last code (build be36769b, w18): only begun, no result.
-FIRST for the next one: build the tip, all four again (fr.sh, CAP is 14500 game s; two paving loads need about 8000 to 9000), then stripe and the pictures. LA's truck is the next thing to look at.
-Paving alone (S10, home 7, build 03656ebb): true, 1644 game s, 0 vehicle touches. Roll alone (S11): true.
-## Tests on the last code
-road-*, job-recovery and push tests: 145 pass. lowloader* 37 pass and review2 15 pass, both before the last commits (paver at the joint and the cart came around then). test:affected as a whole, npm test, smoke, build:web: NOT run.
+# Driving #65 (2026-12-28), branch fix/whole-roads (Driving #64's handoff: git show 2c36ff14:.claude/handoffs/fix-whole-roads.md). No PR
+## Where it stands
+- STEP 1 (trips beside live) held at 8d6dcf7f, taken into trial/update4c by the coordinator. BUG-595 at 4cebda3f, reported. Everything after 8d6dcf7f is a follower.
+- WHOLE ROADS from plan to paint in ONE run: home 7 (build of 5412f02a, 11892 game s, 0 vehicle touches), LA 9 (build w8 = the commit "room to walk up to a machine set aside", 7260 game s, the paver 43 cm in the culvert's headwall and pipe 0.4 s; both 5 cm deeper since a5eace6b, NOT played). Farm 8, home 11: see RESULTS at the end.
+- Pictures: fix-whole-roads/home7-finished.jpg (older run, drawn by the build of 4cebda3f: lines whole, no grass in the road, ditches whole). The small white quad in it = the headwall's top corner, not a flag.
+## Cured (tests beside each)
+- js/plants.js, jobtimes.js: the bitumen heats by itself (asphalt.bitumen.heat, 5 game min cold), he starts it and comes back; the tank cools in 100 h, not 10.
+- BUG-587 js/garage.js, maintenance.js: oil due after 25 engine hours (250 x MEGA_TIME_SCALE), all parts of all vehicles in the same ratio (5.6 x slower). After a whole road the dump truck's oil: 28 %.
+- BUG-586 js/lowloader.js articOver keeps `.dense`. LL_TRACKS_SHARE 2/3 (was half: the excavator's haul with LA was lost and tab2.py did not show it: compare seconds and metres too).
+- BUG-595 js/manoeuvre.js MAN_AHEAD: a way that begins under the machine is no reason to turn. BUG-594 (bike 3.75 u long, drawn 2.8) not touched.
+- BUG-588 js/lowloader.js articWholeWay: on the way home also the search llWayOut used to choose the place (artic-wide). See RESULTS.
+- js/roadworks.js: rwDrive counts within its own `near`; RW_DOOR_ROOM (machines set aside keep room to walk up); rwShutInBy/rwLetHimOut (a parked machine shuts him in: home with it first); headwalls by the lowest ground at their foot, top as a strip 'road culvert top'. js/pushtools.js pushStepBack. js/snowgear.js gearOnRoadWorks. js/landscape.js roadRibbonTop: paint lies on the asphalt as drawn.
+## NEXT, in the coordinator's order
+1. BUG-588 to its end, farm 8 and home 11 to the paint, LA 9 once more on the tip (headwall touch must be gone).
+2. The look (coordinator, after the picture): real shallow ditches in the ground or at least a sunken soil strip with the game's dirt (js/surfaces.js), soft uneven edges, grass down its slopes, wet after rain; a narrow gravel shoulder as the game's other roads have; no more than 1 % frame time; then the same picture beside one of the game's own roads. Drawn in proRoadMesh (js/roadworks.js), roadRibbon (js/landscape.js).
+3. The untraced rest of the 10 % more time without LA. Same metres, a fixed time per ride (pickup +5 s, grader +10 to 24 s): points at the cab doors and climbing, NOT traced. Compactor: its bay moved, twice the way. Fuel trailer to the excavator: 287 to 360 m, not looked into.
+4. LA: the loaded rig is held at (69.1,-99.9), the corner of the railway bridge's abutment, and lets the paver down there; it goes on by itself, 170 s lost. He touches the dump truck in the garage hall 0.17 s, 14 cm (on 4dc1b2ed too).
+5. BUG-577 not begun.
+## Not run
+The 80 trips after be36769b as a whole (hauls again on 8d6dcf7f; bike, pickup, dump truck, scooter on 4cebda3f). test:affected --base in full: on d5299e5e (598 files, one failure, cured), since then the files each change reaches. smoke and build:web last on 8d6dcf7f.
+## Tools (fix-whole-roads/): two folders, one for trips (trial-update4/setup.sh), one for roads
+Roads: fix-solid-vehicles30/setup.sh <S>/R, then copy fix-solid-vehicles32/*, its j/*, fix-driving-end/* and these ONE AFTER THE OTHER (cp of all at once keeps the first of two equal names: runs were cut at 2400 s), put your path in with sed, node mkroad.js. fr.sh runs from the plan (about 35 to 60 real min), mksnap.js goes on from any o/snap-*.json, wend.sh waits, pause.sh lets one run stand still for a short probe (after a kill: kill -CONT), slot4.sh holds a slot of the trips. The page says GAVE UP (which obstacle), round him, wear, waits. In the check he does not go to LA by himself, and is called only when he is free.

@@ -143,14 +143,16 @@ async function begin(page, area) {
     let i = 0; for (; i < 1500 && end === null && !(farmImplState.working && farmImplState.strip); i++) await __frames(20, 1000 / 30); __pictures(true);
     return `${op}: at work after ${i} rounds, ${JSON.stringify(end)}`;
   }, process.env.OP || 'disc');
-  // (LA's studio: he rehearses his scene on Sound Stage 2, or with area backlot in the street set, the camera where the game puts it; both builds shoot the same role)
-  if (area === 'studio' || area === 'backlot') return page.evaluate(async area => {
-    let bad = null; const wait = ms => new Promise(r => setTimeout(r, ms)), out = area === 'backlot';
+  // (LA's studio: he rehearses his scene on Sound Stage 2, or with area backlot in the street set, the camera where the game puts it; both builds shoot the same role; studiotake, backlottake: the take itself; studio:take, backlot:take: A at the take, B rehearsing)
+  if (/^(studio|backlot)(take)?$/.test(area)) return page.evaluate(async area => {
+    let bad = null; const wait = ms => new Promise(r => setTimeout(r, ms)), out = /^backlot/.test(area);
     window.__hold = null; clearInterval(window.__iv); window.__hold1 = () => { if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; }; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; state.isPracticing = state.isBusy = false;
     (async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; for (let i = 0; i < 400 && !laTripTeleport(); i++) await wait(500); for (let i = 0; i < 300 && !(laWorld && laTrip.phase === 'la'); i++) await wait(200); await wait(1500);
       const role = JSON.parse(JSON.stringify(LA_ROLES.find(r => (r.location === 'backlot') === out))), d = laWorld.places[out ? 'backlot' : 'stage2'].door; Object.assign(indoorTrip.pos, { x: d.x + LA_ORIGIN.x, z: d.z, y: d.y ?? indoorTrip.pos.y }); await wait(500); await laShoot(laWorld, role); bad = 'the shoot was over'; })().catch(e => { bad = String(e && e.stack || e); });
     __pictures(false); for (let i = 0; i < 3000 && state.moodTitle !== 'Rehearsing the scene'; i++) { if (bad) throw new Error(bad); await __frames(10, 1000 / 30); }
-    if (state.moodTitle !== 'Rehearsing the scene') throw new Error('no rehearsal: ' + state.moodTitle); return area + ' ' + state.moodTitle;
+    if (state.moodTitle !== 'Rehearsing the scene') throw new Error('no rehearsal: ' + state.moodTitle);
+    if (/take$/.test(area)) { for (let i = 0; i < 6000 && !laTrip.stillShot; i++) { if (bad) throw new Error(bad); await __frames(5, 1000 / 30); } if (!laTrip.stillShot) throw new Error('no take'); }
+    return area + ' ' + state.moodTitle;
   }, area);
   // (LA by its beach or its boulevard, the eyes of scripts/sky-same.cjs; he stays at home. The clock has to go on while it loads)
   if (LA_EYES[area]) return page.evaluate(async ([area, a, b]) => {
@@ -248,8 +250,8 @@ async function repl(S, D) {
   const S = await Promise.all(Array.from({ length: N * 2 }, (_, i) => open(i % 2 ? B : A, i % 2 ? process.env.PREB : process.env.PREA).then(async s => { if (DOY) await s.page.evaluate(DOY + '; 0'); if (HOUR) await s.page.evaluate(HOUR + '; 0'); const js = i % 2 ? process.env.INB : process.env.INA; if (js) await s.page.evaluate(js + '; 0'); return s; })));
   if (process.env.REST) await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); })(), [+process.env.REST, STEP])));
   for (const area of AREAS.split(',')) {
-    const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : area === 'farmfield' || area.startsWith('play_') ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : /^(by|in)_/.test(area) ? 1500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    const said = await Promise.all(S.map((s, i) => begin(s.page, area.endsWith(':take') ? area.slice(0, -5) + (i % 2 ? '' : 'take') : area)));
+    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' || /^(studio|backlot)/.test(area) ? 100 : area === 'farmfield' || area.startsWith('play_') ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : /^(by|in)_/.test(area) ? 1500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
     if (process.env.SEE) { pin(); const r = []; for (const s of S) r.push(await s.page.evaluate(process.env.SEE)); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];

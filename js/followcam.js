@@ -183,6 +183,8 @@ const FCAM_CORNER_S = 0.35;                 // so long before a house of LA come
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
 const FCAM_LENS_SPEED = 5;                  // the lens catches up with where it belongs at this much a second...
 const FCAM_LENS_TOP = 11;                   // ...faster from further off, up to this
+const FCAM_PAST = 1;                        // on foot it goes round him this far off, not through him
+const FCAM_SWING = 4.5;                     // radians a second at most that the picture turns, whatever comes near the lens (the player's own hand and a cut are free)
 const FCAM_TURN = 1.7;                      // radians a second at most, going behind him
 const FCAM_TURN_RIDE = 1.4;                 // ...and behind a vehicle he drives, further off
 const FCAM_ROOF = 14;                       // something solid this close over his head: he is indoors
@@ -508,6 +510,15 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
       gx = S.x + Math.sin(a) * h; gz = S.z + Math.cos(a) * h;
     }
   }
+  // (nor anywhere on foot straight past him: where he turned back on his way the lens met him at 0.3 u and the view swung round 0.7 rad in a frame)
+  else if (!(V.rideT > 0)) {
+    const h1 = Math.hypot(gx - S.x, gz - S.z);
+    if (h1 < FCAM_PAST) {
+      const h = Math.hypot(Q.x - S.x, Q.z - S.z), a0 = h > 0.05 ? Math.atan2(Q.x - S.x, Q.z - S.z) : yaw, r = Math.max(h1, Math.min(FCAM_PAST, h + FCAM_LENS_SPEED * dt));
+      const step = Math.max(Math.hypot(ex, ez) * k, FCAM_LENS_SPEED * dt * 0.5) / Math.max(r, 0.3), a = a0 + Math.max(-step, Math.min(step, fcamWrapAngle(Math.atan2(G.x - S.x, G.z - S.z) - a0)));
+      gx = S.x + Math.sin(a) * r; gz = S.z + Math.cos(a) * r;
+    }
+  }
   exploreArmSlide(cast, P, gx - x0, Q.y + ey * k - y0, gz - z0);
   // Something came up to it (a door swinging, a machine's arm): off it, sideways
   // (once at a limited speed; again at once if that still leaves it nearer than the hard clearance)
@@ -610,6 +621,23 @@ function fcamPut(v, was, x, y, z) {
   v.set(was.x, was.y, was.z);
 }
 
+// Where it looks from V.p, asked to look at (x, y, z): turned towards it no faster than FCAM_SWING
+const fcamSwingAt = { x: 0, y: 0, z: 0 };
+function fcamSwing(V, x, y, z, dt) {
+  const o = fcamSwingAt, P = V.p, dx = x - P.x, dy = y - P.y, dz = z - P.z, L = Math.hypot(dx, dy, dz) || 1e-6, D = V.dir;
+  o.x = x; o.y = y; o.z = z;
+  const mine = Date.now() - fcamState.lastUserOrbitAt < 500 || Boolean(exploreCam.drag && exploreCam.drag.moved);
+  if (!D || D.cuts !== V.cuts || mine) { V.dir = { x: dx / L, y: dy / L, z: dz / L, cuts: V.cuts }; return o; }
+  const h0 = Math.hypot(D.x, D.z), h1 = Math.hypot(dx, dz), y0 = Math.atan2(D.x, D.z), p0 = Math.atan2(D.y, h0), most = FCAM_SWING * dt;
+  const a = fcamWrapAngle(Math.atan2(dx, dz) - y0), b = Math.atan2(dy, h1) - p0, all = Math.hypot(a * Math.cos(p0), b);
+  if (all > most) {
+    const k = most / all, ny = y0 + a * k, np = p0 + b * k, c = Math.cos(np), far = Math.max(L, FCAM_PAST);
+    D.x = Math.sin(ny) * c; D.y = Math.sin(np); D.z = Math.cos(ny) * c;
+    o.x = P.x + D.x * far; o.y = P.y + D.y * far; o.z = P.z + D.z * far;
+  } else { D.x = dx / L; D.y = dy / L; D.z = dz / L; }
+  return o;
+}
+
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
   const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(fcamRide());
@@ -638,6 +666,7 @@ function fcamFrame(dt) {
     V.on = true; V.p = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; V.s = { x: fcamPivot.x, y: fcamPivot.y, z: fcamPivot.z };
     V.stepYaw = undefined; V.short = false; V.blockT = V.clearT = V.stuckT = 0; V.lookK = 0;
     V.look = { x: controls.target.x, y: controls.target.y, z: controls.target.z };
+    V.dir = null;
   }
   // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
   V.rideT = state.riding ? (V.rideT || 0) + dt : 0;
@@ -680,7 +709,8 @@ function fcamFrame(dt) {
   // (taken on from another view: what it looks at moves over too, not at once)
   V.lookK = Math.min(1, V.lookK + dt / 0.6);
   const lk = V.lookK * V.lookK * (3 - 2 * V.lookK);
-  fcamPut(controls.target, fcamPutLook, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
+  const look = fcamSwing(V, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk, dt);
+  fcamPut(controls.target, fcamPutLook, look.x, look.y, look.z);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
   fcamFadeStep(T, dt);

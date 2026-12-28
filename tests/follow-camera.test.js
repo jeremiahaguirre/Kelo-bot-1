@@ -174,6 +174,29 @@ describe('follow camera: third person over his shoulder', () => {
     assert.ok(r.most < 0.6, `largest move ${r.most.toFixed(2)}`); assert.ok(r.off < 0.3, 'behind him again');
   });
 
+  it('he turns back past his own lens in a narrow place: it goes round him, and the picture turns at a limited pace', { skip: !has }, () => {
+    // (the garage hall, on his way with the helmet: the lens met him at 0.3 u and the view swung 0.74 rad in one frame)
+    const r = sim(`
+      const boxes = [__box(-9, -1.6, -20, 20, 8), __box(1.6, 9, -20, 20, 8), __box(-9, 9, 9, 9.4, 8), __box(-9, 9, -20, 20, 8.4, 8)];
+      const V = fcamView; let most = 0, free = 0, least = 99, was = null, dir = null;
+      const each = () => { const P = V.p, S = V.s; if (!was) V.dir = null; was = 1; const x = S.x - P.x, y = S.y - P.y, z = S.z - P.z, L = Math.hypot(x, y, z), n = { x: x / L, y: y / L, z: z / L };
+        least = Math.min(least, Math.hypot(x, z)); if (dir) free = Math.max(free, Math.acos(Math.min(1, dir.x * n.x + dir.y * n.y + dir.z * n.z))); dir = n;
+        const d0 = V.dir && { ...V.dir }; fcamSwing(V, S.x, S.y, S.z, 1 / 30); const d = V.dir; if (d0) most = Math.max(most, Math.acos(Math.min(1, d0.x * d.x + d0.y * d.y + d0.z * d.z))); };
+      const o = __walk([[0, -12], [0, 7.5], [0.2, 2], [0, 7.8], [0, -10]], boxes, { speed: 2, each });
+      return JSON.stringify({ most, free, least, inside: o.inside, cuts: o.cuts });`);
+    assert.equal(r.inside, 0); assert.equal(r.cuts, 0);
+    assert.ok(r.least > 0.6, `nearest to him ${r.least.toFixed(2)}`);
+    assert.ok(r.most < 0.16, `the picture turned ${r.most.toFixed(2)} rad in a frame`);
+  });
+
+  it('on foot, its place on the other side of him: round him, not through him', { skip: !has }, () => {
+    const r = JSON.parse(run(`(() => { ${SETUP}
+      const S = { x: 0, y: 2, z: 0 }, V = { p: { x: 0.02, y: 2, z: 3 }, s: { ...S }, trail: [], still: 0, blockT: 0, clearT: 0, stuckT: 0, short: false, reach: 99, cuts: 0, quick: 1 };
+      let least = 99; for (let i = 0; i < 200; i++) { fcamLensStep(V, S, Math.PI, 0, 3.7, 1 / 30, () => Infinity, null); least = Math.min(least, Math.hypot(V.p.x, V.p.z)); }
+      return JSON.stringify({ least, off: Math.hypot(V.p.x, V.p.z + 3.7) }); })()`));
+    assert.ok(r.least > 0.95, `nearest to him ${r.least.toFixed(2)}`); assert.ok(r.off < 0.3, `it got there (${r.off.toFixed(2)} off)`);
+  });
+
   it('something thin between them does not draw the view in', { skip: !has }, () => {
     const r = sim(`${brief}
       const posts = []; for (let z = 0; z < 40; z += 4) posts.push(__box(-0.15, 0.15, z, z + 0.3, 5));

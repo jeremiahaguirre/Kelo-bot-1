@@ -24,5 +24,5 @@ test('the needles have boughs, and so has every copy of them', () => {
   assert.match(read('followcam.js'), /function fcamFadeCopy\(m\) \{[\s\S]*?if \(m\.defines\) c\.defines = \{ \.\.\.m\.defines \};/);
 });
 test('the forest floor under them too, by how much of it is needles', () => {
-  assert.match(src, /reflectedLight\.indirectDiffuse \*= 1\.0 \+ \$\{\(FOLIAGE_BOUGH_LIGHT - 1\)\.toFixed\(2\)\} \* kLit \*/);
+  assert.match(src, /reflectedLight\.indirectDiffuse \*= 1\.0 \+ \( \$\{\(FOLIAGE_BOUGH_LIGHT - 1\)\.toFixed\(2\)\} \+ \$\{FOLIAGE_DEEP_LIGHT\.toFixed\(2\)\} \* smoothstep\( 12\.0, 40\.0, kWood \) \) \* kLit \*/);   // (deep in a wood more of it, BUG-592)
 });

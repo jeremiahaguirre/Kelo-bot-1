@@ -1164,7 +1164,7 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
           // (on High the woods' own shadow covers their floor, and dark needles in it gave next to nothing back: black at 13 h, BUG-578. The light
           // that goes round between the crowns and the floor, as the crowns have it, foliageSwayShader; not under snow)
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-	reflectedLight.indirectDiffuse *= 1.0 + ${(FOLIAGE_BOUGH_LIGHT - 1).toFixed(2)} * kLit * ( 1.0 - smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );`);
+	reflectedLight.indirectDiffuse *= 1.0 + ( ${(FOLIAGE_BOUGH_LIGHT - 1).toFixed(2)} + ${FOLIAGE_DEEP_LIGHT.toFixed(2)} * smoothstep( 12.0, 40.0, kWood ) ) * kLit * ( 1.0 - smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );`);
       };
       return mat;
     }
@@ -1259,6 +1259,7 @@ function naturalTreeMaterials() {
 // geometry carries `keloSway` (0 at the foot, 1 at the tip, squared); js/wind.js sets the uniforms
 // from the wind it shows. Geometry without the attribute reads 0 and stays still.
 const FOLIAGE_WIND = { keloWindTime: { value: 0 }, keloWindDir: { value: new THREE.Vector2(1, 0) }, keloWindLean: { value: 0 }, keloWindRock: { value: 0.03 }, keloWindSpeed: { value: 1.2 } };
+const FOLIAGE_DEEP_LIGHT = 1.8;    // more of it on the floor deep in a wood, 8 to 25 m in, where no sun comes through the crowns on High (BUG-592)
 const FOLIAGE_BOUGH_LIGHT = 2.8;   // times the sky's light, in a dark fir's shade
 function foliageSwayShader(shader) {
       Object.assign(shader.uniforms, FOLIAGE_WIND);

@@ -1519,7 +1519,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
         const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
-        let best = Infinity, least = Infinity, dWas = Infinity, lookAt = 0, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        let best = Infinity, least = Infinity, leftWas = Infinity, dWas = Infinity, lookAt = 0, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
           if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
@@ -1548,6 +1548,20 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // (or further along the way it follows, though that leads away from the place first: with LA the paver's way round to the road is 280 u long,
           // and after 40 s of it the drive was given up, BUG-572)
           const left = driveWayLeft(p, tp);
+          // (suddenly very much longer: what stands there may drive off again, js/drivekeep.js)
+          if (Number.isFinite(left)) {
+            if (state.riding && typeof drvState !== 'undefined') drvState.keepHad = { ride: state.riding, x: tp.x, z: tp.z, at: Date.now() };
+            const at = leftWas; leftWas = left;
+            if (Number.isFinite(at) && left > at + 100 && !manoeuvring && state.riding && state.ridingMode === 'land' && typeof driveLongWay === 'function') {
+              const v = (state.vehicles || []).find(o => o.id === state.riding);
+              driveLongWay(v, { x: tp.x, z: tp.z }, left, at).catch(e => console.warn('drive: a long way round', e)).then(() => {
+                if (state.riding) state.targetPos = { x: tp.x, z: tp.z };
+                if (typeof currentPathKey !== 'undefined') currentPathKey = '';
+                best = Infinity; least = Infinity; leftWas = Infinity; dWas = Infinity; lastAt = driveGameMs(); setTimeout(check, 100);
+              });
+              return;
+            }
+          }
           if (left < least - 0.4) { least = left; lastAt = now; }
           last = { x: p.x, z: p.z };
           if (onCheck) { try { onCheck(d); } catch (e) {} }
@@ -1986,6 +2000,16 @@ async function driveVehicle(v, target, label, opts = {}) {
         let inSeat = false;
         for (const p of v && v.kind !== 'scooter' && !(opts && (opts.seated || opts.via || opts.rig || opts.planned)) ? await gapStops(v, target) : []) if (!(inSeat = (await driveVehicleRun(v, p, label, { rotY: p.h - Math.PI / 2, stayIn: true, seated: inSeat, lineUp: inSeat ? Math.abs(v.x - p.x) : 0 })) !== false)) break;   // (lineUp: on one straight line, not from cell to cell)
         let r = await driveVehicleRun(v, target, label, inSeat ? { ...opts, seated: true } : opts);
+        // (a machine of his own shut the only way: driven away, and on to the same place, js/drivekeep.js)
+        for (let i = 0; i < 4 && r === false && typeof driveKeepMove !== 'undefined' && driveKeepMove; i++) {
+          const o = driveKeepMove.v; driveKeepMove = null;
+          await vehWaitClimbedOut();
+          if (state.riding || !(await driveOutOfWay(o))) break;
+          await vehWaitClimbedOut();
+          if (state.riding) break;
+          r = await driveVehicleRun(v, target, label, { ...opts, seated: false });
+        }
+        if (typeof driveKeepMove !== 'undefined') driveKeepMove = null;
         // (his e-scooter, where he could not ride it off the spot: wheeled out by hand, and on, BUG-499)
         for (let i = 0; i < 2 && r === false && v && v.kind === 'scooter' && !v.broken && typeof scooterWheelFree === 'function' && Math.hypot(v.x - at.x, v.z - at.z) < 2 && Math.hypot(v.x - target.x, v.z - target.z) > 4; i++) {
           await vehWaitClimbedOut();
@@ -2143,7 +2167,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       const loopWay = typeof plantLoopWaypoints === 'function' && !(opts && opts.rig && opts.rig.load) && !onBridge(target) && !onBridge(state.botPos) ? plantLoopWaypoints(v, type, state.botPos, lead || target) : [];
       for (let i = 0; i < loopWay.length && state.riding === v.id; i++) await drivePassing(v, loopWay[i], i === loopWay.length - 1);
       // (opts.rig, js/rigplan.js: a planned stop on one of its poses, a tow truck to what it lifts or to the shop with it on)
-      const rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
+      let rigged = opts && opts.rig && type.mode === 'land' && typeof rigDrive === 'function' ? await rigDrive(v, target, opts.rig) : null;
       // An articulated rig with a pose to reach drives a forward-only path at its turning circle (js/lowloader.js
       // articRoute), point by point, taking the next point once it is within 8 units (no stopping at each)
       // (point by point along a planned forward route, taking the next point once within 8 units (the last within
@@ -2307,41 +2331,64 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       if (rigged === null && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target, posed ? opts.rotY : null);
       if (rigged === null && !heldUp()) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
-      if (solo) {
+      const onAgain = async out => {   // (false: no way on from here)
+        drvState.articHeld = null; drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
+        const g = (opts && opts.via) || target;
+        let on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn);
+        // (none that keeps further off what held it: then as close as the planner thinks right)
+        if (!on && (drvState.articMet || []).length) { drvState.articMet = []; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn); }
+        if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) return true; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn) || []; }
+        drvNote('artic-again', { out, way: on ? on.length : 0 });
+        if (!on) { drvState.articHeld = 'no way'; return false; }
+        runIn = false;
+        if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
+        else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
+        return true;
+      };
+      const backAndOn = async () => {
         for (let n = 0; n < ARTIC_OUTS.length && heldUp() && state.riding === v.id; n++) {
           drvState.articHeld = null; drvState.articSolo = null;
-          const g = (opts && opts.via) || target, out = await articBackOut(v, ARTIC_OUTS[n]);
+          const out = await articBackOut(v, ARTIC_OUTS[n]);
           if (state.riding !== v.id) break;
-          drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
-          let on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn);
-          // (none that keeps further off what held it: then as close as the planner thinks right)
-          if (!on && (drvState.articMet || []).length) { drvState.articMet = []; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn); }
-          if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) continue; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn) || []; }
-          drvNote('artic-again', { out, way: on ? on.length : 0 });
-          if (!on) { drvState.articHeld = 'no way'; continue; }
-          runIn = false;
-          if (intoPoseToo) { await intoPose(on.length ? on : null); posed = !runIn; if (!runIn && !heldUp()) { manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY }); await lastWay(); } }
-          else { await articFollowPts(on); if (!heldUp()) await lastWay(); }
+          await onAgain(out);
         }
-        drvState.articSolo = null; drvState.articHeld = null;
-      }
+      };
+      if (solo) await backAndOn();
       // (got there, give or take a parking space; stopped short: false, after parking where it stopped)
-      const arriveAt = own ? target : vehicleDestination(v, type, target, posed);
-      // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
-      // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
-      // (a bike whose place lies on a bank: there where the way was led to instead, js/driving.js, and on from there on foot, BUG-507)
-      const mv = typeof drvState !== 'undefined' && drvState.movedTo, led = mv && mv.id === v.id && Math.hypot(mv.for.x - arriveAt.x, mv.for.z - arriveAt.z) < 1;
-      const short = Math.min(Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z), led ? Math.hypot(state.botPos.x - mv.x, state.botPos.z - mv.z) : Infinity);
-      const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
-      // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
-      // (the place itself is taken, a wall's corner 2 u from it: the way there was led beside it, js/driving.js, and as near as any drive ends is there. The
-      // paver 2.4 u from its place gave up its last turn, and the whole haul was "not there". One that got nowhere from where it stood is not)
-      const tk = typeof drvState !== 'undefined' && drvState.taken, besideTaken = !posed && gaveUp && tk && tk.id === v.id && tk.at >= driveStartedAt && Math.hypot(tk.x - arriveAt.x, tk.z - arriveAt.z) < 1 && Math.hypot(droveFrom.x - arriveAt.x, droveFrom.z - arriveAt.z) > DRIVE_ARRIVE_TOLERANCE * 2;
-      const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
-      // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
-      const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= Math.max(DRIVE_BESIDE, size.len / 2 + DRIVE_ARRIVE_TOLERANCE);
-      if (!beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
-      const reached = rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp && !besideTaken ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
+      const isThere = note => {
+        const arriveAt = own ? target : vehicleDestination(v, type, target, posed);
+        // (a drive that gave up on the way, js/scene.js walkGiveUp: there only if it stopped right on the spot. The
+        // tolerance alone counted a 4WD that gave up turning ('no-room-to-turn', 9 frames of riding) as there.)
+        // (a bike whose place lies on a bank: there where the way was led to instead, js/driving.js, and on from there on foot, BUG-507)
+        const mv = typeof drvState !== 'undefined' && drvState.movedTo, led = mv && mv.id === v.id && Math.hypot(mv.for.x - arriveAt.x, mv.for.z - arriveAt.z) < 1;
+        const short = Math.min(Math.hypot(state.botPos.x - arriveAt.x, state.botPos.z - arriveAt.z), led ? Math.hypot(state.botPos.x - mv.x, state.botPos.z - mv.z) : Infinity);
+        const gaveUp = state.walkBlocked && state.walkBlocked.at >= driveStartedAt;
+        // (its nose at the place, and something stands on that: js/vehiclesolid.js vsStopped)
+        // (the place itself is taken, a wall's corner 2 u from it: the way there was led beside it, js/driving.js, and as near as any drive ends is there. The
+        // paver 2.4 u from its place gave up its last turn, and the whole haul was "not there". One that got nowhere from where it stood is not)
+        const tk = typeof drvState !== 'undefined' && drvState.taken, besideTaken = !posed && gaveUp && tk && tk.id === v.id && tk.at >= driveStartedAt && Math.hypot(tk.x - arriveAt.x, tk.z - arriveAt.z) < 1 && Math.hypot(droveFrom.x - arriveAt.x, droveFrom.z - arriveAt.z) > DRIVE_ARRIVE_TOLERANCE * 2;
+        const nose = !posed && !gaveUp && typeof drvState !== 'undefined' && drvState.nearEnough && drvState.nearEnough.id === v.id && drvState.nearEnough.at >= driveStartedAt;
+        // (where there is no room for it at the place it stops at the nearest that has, and beside it is there. Not 19 u off: BUG-472)
+        const size = type.mode === 'land' && mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, beside = !size || Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z) <= Math.max(DRIVE_BESIDE, size.len / 2 + DRIVE_ARRIVE_TOLERANCE);
+        if (note && !beside && typeof drvNote === 'function') drvNote('not-there', { off: +Math.hypot(state.botPos.x - target.x, state.botPos.z - target.z).toFixed(1) });
+        return rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp && !besideTaken ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
+      };
+      // (held up on the way: round it, another way, or he waits and goes on, to the same place, js/drivekeep.js)
+      const mayKeep = type.mode === 'land' && !own && !(opts && opts.oneOf) && !towArtic && (rigged === null || (opts.rig && opts.rig.load)) && typeof driveKeepOn === 'function' && state.riding === v.id;
+      if (mayKeep) {
+        const H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
+        await driveKeepOn(v, to, {
+          there: isThere, began: driveStartedAt, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2),
+          go: async () => {
+            if (rigged !== null) { rigged = await rigDrive(v, target, opts.rig); return; }
+            if (solo) { if (!(await onAgain(0)) || heldUp()) await backAndOn(); return; }
+            if (posed) manSetPoseGoal({ x: target.x, z: target.z, rotY: opts.rotY });
+            await lastWay();
+          },
+        });
+      }
+      if (solo) { drvState.articSolo = null; drvState.articHeld = null; }
+      const reached = isThere(true);
       if (air && mesh) {
         // A gentle descent onto the spot
         mesh.userData.landing = true;

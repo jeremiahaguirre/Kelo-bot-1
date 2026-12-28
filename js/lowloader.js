@@ -1939,14 +1939,14 @@ async function llAside(ll, tries = 1) {
         // (as it comes to stand at the end of that way, its trailer near enough in line)
         if (!e) { if (blind.length < LL_ASIDE.tries - 1 && !blind.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 30) && [0, 1, 2, 3].every(k => llStandsClear(ll, p.x, p.z, k * Math.PI / 2))) blind.push(p); continue; }
         if (!llStandsClear(ll, e.x, e.z, e.h)) continue;
-        await driveVehicle(ll, { x: e.x, z: e.z }, 'Taking the low-loader out of the way of the work');
+        await driveVehicle(ll, { x: e.x, z: e.z }, 'Taking the low-loader out of the way of the work', { oneOf: true });
         const clear = llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2);
         maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear });
         if (clear || tries >= LL_ASIDE.tries) return clear;
         return llAside(ll, tries + 1);
       }
       // (none ahead of it: to one it may get to once it has backed out)
-      if (tries < LL_ASIDE.tries) for (const p of blind) { await driveVehicle(ll, p, 'Taking the low-loader out of the way of the work'); if (llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2)) { maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear: true }); return true; } }
+      if (tries < LL_ASIDE.tries) for (const p of blind) { await driveVehicle(ll, p, 'Taking the low-loader out of the way of the work', { oneOf: true }); if (llStandsClear(ll, ll.x, ll.z, (ll.rotY || 0) + Math.PI / 2)) { maintNote('lowloader-aside', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)], moved: true, clear: true }); return true; } }
       maintNote('lowloader-aside-none', { ll: ll.id, at: [+ll.x.toFixed(1), +ll.z.toFixed(1)] });
       return false;
     }

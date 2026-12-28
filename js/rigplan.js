@@ -573,7 +573,10 @@ if (typeof drvOtherVehicles === 'function') {
 async function rigTow(v, goals, label, road = 0) {   // (road: the pace on open road, units a second; without it a yard's)
       if (!(await tripBoard(v, label))) return false;
       const T = rigTrailerOn(v), from = { ...state.botPos };
-      const ok = await rigDrive(v, goals[0], { goals, road, load: T ? rigTrailerLoad(v) : null, join: Boolean(T), heading: () => (T ? (T.t.rotY || 0) + Math.PI / 2 : undefined) });
+      const began = Date.now(), pull = () => rigDrive(v, goals[0], { goals, road, load: T ? rigTrailerLoad(v) : null, join: Boolean(T), heading: () => (T ? (T.t.rotY || 0) + Math.PI / 2 : undefined) });
+      let ok = await pull();
+      // (held up on the way: js/drivekeep.js)
+      if (!ok && state.riding === v.id && typeof driveKeepOn === 'function') await driveKeepOn(v, goals[0], { there: () => ok, began, move: false, go: async () => { ok = await pull(); } });
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       if (typeof burnFuel === 'function') burnFuel(v, Math.hypot(v.x - from.x, v.z - from.z) * 1.4);
       return ok;

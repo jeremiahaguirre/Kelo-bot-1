@@ -568,7 +568,7 @@ async function fuelLineUp(v, p, label) {
       for (const dx of FUEL_BESIDE) {
         if (v.broken || state.riding || Math.hypot(v.x - p.x, v.z - p.z) > 40) return false;
         const at = { x: p.x + dx, z: p.z };
-        if ((await driveVehicle(v, at, label, { rotY: -Math.PI / 2 })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
+        if ((await driveVehicle(v, at, label, { rotY: -Math.PI / 2, oneOf: dx !== FUEL_BESIDE[FUEL_BESIDE.length - 1] })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
       }
       return false;
     }

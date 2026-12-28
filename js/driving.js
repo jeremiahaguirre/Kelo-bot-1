@@ -48,6 +48,9 @@ function drvSize(v, m) {
       // (measured again when its real model has taken its stand-in's place: the compactor was planned 1 u too narrow for good)
       const shape = typeof vsBoxes === 'function' && m.isObject3D ? vsBoxes(v.id, m).n : 0;
       if (d && shape && d.shape !== shape) d = null;
+      // (measured while it was hidden there was no body to measure, and the maker's bare width was kept for good: the pickup, 0.33 u too narrow to either
+      // side, found no way round the snowmobile before it and stood there, BUG-603. Again as soon as there is one)
+      if (d && d.rough && vsBoxes(v.id, m).parts.length) d = null;
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
@@ -67,6 +70,7 @@ function drvSize(v, m) {
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, foot: real ? real * 0.8 : wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
+        d.rough = Boolean(shape && !E && v.kind !== 'boat');
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }

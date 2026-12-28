@@ -12,9 +12,11 @@ Live = main js of 07e3465c. LA on, seed 7, each job alone, one play each, unless
 9. The touches of the jobs not compared yet belong to Update 4 checker #1 now (stopped here, nothing usable).
 10. BUG-602 cured (ad65da570), see .claude/tasks.md: every farm vehicle and tool beside live. New jobs round:* in the list. Affected tests 57 files pass, smoke 0, both builds. A trap: after a hit at a gate or door ask the map (vsPoseHits along the line), it may remember the leaf shut. After the farm merge play round:pickup (lost here, good on fix/farm-join5).
 11. fix/farm-join5 03c6aefff merged (89310de74). Affected tests 427 files pass, smoke 0, both builds. Live's old saves with LA (new game, saved in LA, FARM=whole, FARM=half in scripts/live-old-save.cjs): the same after loading, 0 page errors. All round:* as before the merge, the pickup good now. One whole surf good. Farm jobs beside live: all played end true but BUG-608, round baling (LOST, for Farm join #5).
+12. fix/farm-join5 50b0834b6 merged (c5e4ec6a6). BUG-608, 603, 604 cured (9757036cb), what and how in .claude/tasks.md. Affected tests 123 files pass, smoke 0, both builds.
+A trap: a probe that calls vsBoxes or performance.now shifts what is measured when; wrap a function that is called anyway (vsMeasure, manPlanJob) and only write down.
 Left as it is: runWeldJob 0.13 / 0.06, haasvs1 0.07 / 0 (two frames, not played again), asphalt plant 0.60 / 0.50 (his shin at the edge of the aggregate plant's control slab at (183.1,-86.3), 0.43 s). Pickup's oil change 2.27 s, live not measured.
 ## Open
-The cure of BUG-608 and fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only.
+fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only.
 ## Tools added
 film3.cjs (pictures from the moment his title says so, with hand distances; JOB=, see its head), getjob.cjs.
 

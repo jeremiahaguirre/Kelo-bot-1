@@ -90,7 +90,9 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
 // (tight: what a square costs where there is no room beside him, taken only when nothing else leads there. At 5 the guide led the small tractor from its bay to the plough through the
 // gap between the dryer and the bins, as wide as itself, and he stood 41 s looking for a way through)
-const FARM_ROUTE = { tight: 20, step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
+// (most: so many places are looked at before he gives up. At 16000 he gave up with the round baler on by the milk house's corner, where the way about is found at 18889, and the
+// valley's driver, asked then, cut that corner and stood there for good, BUG-608)
+const FARM_ROUTE = { tight: 20, step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 32000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // (and on up the field road beside the pasture: his planned way ended at the pasture's corner post, and with the drill or the disc on he was held there on the
 // way into the north field, 25 s and more, 2026-12-24)

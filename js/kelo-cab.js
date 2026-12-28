@@ -63,6 +63,8 @@ const KELO_STEP_BALL = { grader: 0.15, graintruck: 0.15, lowloader: 0.15, roller
 // inner: 'in' or 'out', that way the other foot goes first between there and the seat; quick: the turn into the seat's way is done in that share of the last stretch. Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
 const KELO_CAB_IN = {
+  // (the helicopter: hips onto the seat's edge outside its low door frame, his head ducked in under it, then in and round; straight in he went through the frame, BUG-573)
+  helicopter: [{ hip: [0.08, 0.94, 0.62], foot: [0.50, 0.74, 0.45], turn: 0.35, back: 0.35 }],
   // (the two older tractors: round behind the wheel, BUG-559; while it was hidden he went through where it is)
   // (the two tracked plants: off the ladder onto the service platform, round, and along it to the control stand he works from on his feet)
   crusher: [{ hip: [-1.62, 2.26, -1.20], foot: [-1.62, 1.40, -1.18], turn: 0.3 }, { hip: [-1.26, 2.26, -1.17], foot: [-1.26, 1.40, -1.17], turn: 1 }],

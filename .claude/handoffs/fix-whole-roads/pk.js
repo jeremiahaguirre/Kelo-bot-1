@@ -1,0 +1,3 @@
+(async()=>{ const nh=a=>Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*57.3, free=async()=>{for(let i=0;i<300&&!keloIsFree();i++)await wait(300);};
+for(const k of ['grader','mixer','paver','pickup','wrecker']){ const v=state.vehicles.find(q=>q.kind===k); if(!v){console.log('PROG none '+k);continue;} const b=homeBayFor(v),a=__clock.now; state.isPracticing=true; const r=await driveVehicle(v,{x:62,z:-100},'out'); state.isPracticing=false; await free(); const t1=__clock.now,r2=await returnVehicleHome(v); console.log('PROG '+k+' out '+r+' '+((t1-a)/1000).toFixed(0)+'s home '+r2+' '+((__clock.now-t1)/1000).toFixed(0)+'s off '+Math.hypot(v.x-b.x,v.z-b.z).toFixed(2)+' turned '+nh((v.rotY||0)-b.rotY).toFixed(1)+' bay '+b.x+','+b.z); await free(); }
+return 'ok'; })()

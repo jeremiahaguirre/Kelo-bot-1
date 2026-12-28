@@ -554,13 +554,15 @@ async function farmGateThrough(v, far) {
     }
 // Out of the farm with a tool on that is wider than its gate (the tedder: 8.3 u, the opening 8): it cannot be done. He stuck it between the posts and tried
 // for 23 minutes, BUG-612
+// (the sprayer with its tractor, 33 u, follows on a drawbar and is planned as one stiff piece: it scraped along the gate for 5 s)
+const FARM_GATE_LONG = 30;   // units
 function farmTooWide(v, target) {
       if (!v || !state.farm || !farmSite() || !(state.farm.land.fenced >= 1) || typeof farmToolOn !== 'function' || !farmToolOn(v.id) || !farmInSite(v.x, v.z) || farmInSite(target.x, target.z) || typeof vsPlanBoxes !== 'function') return false;
       const B = vsPlanBoxes(v); if (!B || !B.size) return false;
       const D = farmGateBody(v, { len: 0 });
-      if (D.wide <= 2 * FARM_GATE_HALF_W - 0.1) return false;
+      const long = B.size.len > FARM_GATE_LONG; if (!long && D.wide <= 2 * FARM_GATE_HALF_W - 0.1) return false;
       const F = state.farm, tool = FARM_IMPLEMENTS[F.hitch && F.hitch.vid === v.id ? F.hitch.impl : 'header'];   // (or the combine's header)
-      state.speechBubble = `The ${tool ? tool.label.toLowerCase() : 'tool'} is wider than the farm's gate. It stays on the farm.`;
+      state.speechBubble = `The ${tool ? tool.label.toLowerCase() : 'tool'} is ${long ? 'too long to turn out of' : 'wider than'} the farm's gate. It stays on the farm.`;
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }

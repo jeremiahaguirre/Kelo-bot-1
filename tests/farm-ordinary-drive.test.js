@@ -18,11 +18,11 @@ it('with the plough on, the middle of its whole width goes down the middle of th
   assert.ok(r.e.x - r.body.tail > 2.9, 'its tail is through: ' + JSON.stringify(r));
 });
 it('a tool wider than the gate does not leave the farm, and he says why; the plough does, and with nothing on he goes', () => {
-  const r = JSON.parse(loadBundle().run(`(() => { ${FARM} let W = 4.16; vsPlanBoxes = () => Object.assign([{ x: 0, z: 0, ux: 1, uz: 0, hl: 2, hw: W, bits: 1 }], { size: { len: 10, half: W, cx: -1 } }); renderAllUI = () => {}; farmToolOn = id => (state.farm.hitch && state.farm.hitch.vid === id) || state.farm.headerOn ? {} : null;
+  const r = JSON.parse(loadBundle().run(`(() => { ${FARM} let W = 4.16, L = 10; vsPlanBoxes = () => Object.assign([{ x: 0, z: 0, ux: 1, uz: 0, hl: 2, hw: W, bits: 1 }], { size: { len: L, half: W, cx: -1 } }); renderAllUI = () => {}; farmToolOn = id => (state.farm.hitch && state.farm.hitch.vid === id) || state.farm.headerOn ? {} : null;
     const v = { id: 't', x: 360, z: -60 }, out = { x: 100, z: -22 }, r = {}; state.speechBubble = ''; state.farm.hitch = { vid: 't', impl: 'tedder' };
-    r.tedder = farmTooWide(v, out); r.said = state.speechBubble; r.inside = farmTooWide(v, { x: 380, z: -70 }); r.back = farmTooWide({ ...v, x: 100, z: -22 }, { x: 360, z: -60 }); W = 3.1; r.plough = farmTooWide(v, out); W = 4.16; state.farm.hitch = null; r.bare = farmTooWide(v, out); state.farm.headerOn = true; r.header = farmTooWide(v, out); r.saidToo = state.speechBubble; return JSON.stringify(r); })()`));
+    r.tedder = farmTooWide(v, out); r.said = state.speechBubble; r.inside = farmTooWide(v, { x: 380, z: -70 }); r.back = farmTooWide({ ...v, x: 100, z: -22 }, { x: 360, z: -60 }); W = 3.1; r.plough = farmTooWide(v, out); L = 33; r.sprayer = farmTooWide(v, out); r.long = state.speechBubble; L = 10; W = 4.16; state.farm.hitch = null; r.bare = farmTooWide(v, out); state.farm.headerOn = true; r.header = farmTooWide(v, out); r.saidToo = state.speechBubble; return JSON.stringify(r); })()`));
   assert.deepEqual([r.tedder, r.inside, r.back, r.plough, r.bare], [true, false, false, false, false]);
-  assert.match(r.said, /wider than the farm's gate/); assert.ok(r.header && /header is wider/.test(r.saidToo), r.saidToo);
+  assert.match(r.said, /wider than the farm's gate/); assert.ok(r.sprayer && /too long to turn out of the farm's gate/.test(r.long), r.long); assert.ok(r.header && /header is wider/.test(r.saidToo), r.saidToo);
 });
 it('where a search gets no further the place is shut and another way looked for; what helped is kept, and with none the whole search runs as before', async () => {
   const r = JSON.parse(await loadBundle().run(`(async () => { ${FARM} state.vehicles = [{ id: 't', kind: 'farmcompact', x: 330, z: -22 }]; state.riding = 't'; const asks = []; let opens = 1;

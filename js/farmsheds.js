@@ -2,7 +2,7 @@
 // Loaded after farmcoop.js. The machine shed with its workshop corner and the two mills (assets/models/farm/shed.glb, shed_in.glb, workshop.glb, mill.glb; tools/blender/farm/shed.py,
 // shed_in.py): the man door, the overhead doors on their tracks, its lamps, what of it is drawn from where, his way in, and his jobs there. Metres in the shed's own frame, +z its front.
 const FARM_SHED = {
-  hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
+  hw: 15, hd: 8, floor: 0.25, see: 45, load: 60, high: 8, doors: [-7.5, 7.5], half: 3, open: 5, arc: 0.3, track: 7.76, sections: 5, roll: 5.2, rollS: 7, wall: 0.7,   // floor: units over the ground; roll: metres a door goes up, in rollS seconds
   man: { hinge: 1.62, z: 7.97, swing: -1.75, near: 4 }, step: { x: 2.1, z: 10.5 }, out: { x: 2.1, z: 8.9 }, sill: { x: 2.1, z: 5 }, beside: [[1.5, 8.5, 0.05, 0.4]],
   ways: [[2.1, 6.5], [2.1, 1.5], [2.1, -5.9], [6.5, -6.0], [9.3, -5.9], [9.3, 0.6], [11.9, 1.0], [11.9, 3.4], [-1.0, 6.5], [-7.5, 0], [-12.6, 0], [-9.6, -5.9], [-4.7, -4.6], [-4.7, 4.5], [-11.6, 4.5], [-3.7, 6.5]],
   bay: { in: [-7.5, 0.6], at: [-3.756, 7.39], up: [-3.55, 1.145, 7.8], down: [-3.55, 1.055, 7.8] },   // (the west door: where the tractor stands in there, and the door's buttons)
@@ -11,7 +11,7 @@ const FARM_SHED = {
   flour: { x: 14.05, z: -0.1, stand: [13.05, 0.55], lip: 1.5, up: [14.05, 0.565], steps: [[13.42, 13.74, 0.21], [13.74, 14.42, 0.42]], stepZ: [0.26, 0.82],   // (his shoulders are 1.04 m up and his arms 46 cm long: two steps to the hopper)
     sacks: { cols: [12.95, 13.26, 13.57], y: [0.79, 0.93], z: 1.455, at: 0.945, crate: [12.55, 0.745, 1.55] }, bin: { at: [13.16, -0.3], dig: [13.5, 0.74, -0.12], bag: [13.42, 0.98, -0.42], hold: [13.5, 0.86, -0.58] } }, roller: { x: 13.05, z: 3.2, stand: [12.28, 3.2], wheel: [12.65, 0.95, 3.3], r: 0.07, rest: [12.69, 0.985, 3.0] }, mills: { flour: [[14.05, -0.1, 0.31, 0.31], [13.69, -0.1, 0.19, 0.19], [13.05, 1.55, 0.7, 0.25], [13.64, -0.62, 0.17, 0.17]], roller: [[13.05, 3.25, 0.42, 0.45], [13.9, 5.3, 0.62, 0.62], [14.2, 1.95, 0.56, 0.6]] },
   grind: { at: [3.98, -6.395], wheel: [4.16, 1.02, -6.848] }, gun: { at: [8.62, -6.45], lie: [8.62, 0.96, -7.08] }, broom: { at: [-1.17, 7.39], rail: [-1.0, 0.5, 7.76] },
-  sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12 }
+  sweep: [[0.6, 4.6], [0.6, 2.2], [3.4, -2.2], [6.6, -4.9]], days: { sweep: 6, sharp: 16, grease: 12, weld: 18 }
 };
 const farmShed = { t: 0, man: 0, roll: [0, 0], hall: null, mill: null, k: 0, sig: '', lens: [], tools: {}, gunOut: false, want: [0, 0], shut: true };
 const farmShedAt = (x, z) => farmInAt('shed', x, z), farmShedV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('shed', x, z); return o.set(q.x, farmBuildingMeshes.shed.position.y + FARM_SHED.floor + y * FARM_U, q.z); };
@@ -123,8 +123,9 @@ function farmShedLook(o) {
 function farmShedMill(key) { return Boolean((key === 'mill' || key === 'rollermill') && farmShedMade() && farmShed.mill); }   // (the drawn stand-in is not needed: js/farm.js farmRenderImplements)
 function farmShedFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return; const g = farmShedMade(), C = farmShed, S = FARM_SHED; if (!g || !g.userData.still) return;
+      if (farmFar('shed', C, C.man > 0 || C.look || C.of !== g || (C.roll[0] > 0 && C.roll[0] < 1) || (C.roll[1] > 0 && C.roll[1] < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (C.t || now)) / 1000)), L = farmInLocal('shed', camera.position, farmShedTmp.l), H = farmInLocal('shed', state.botPos, farmShedTmp.h), F = farmState(); C.t = now;
-      const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), low = camera.position.y - g.position.y < S.high * FARM_U, inside = out === 0 && low, he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd;
+      const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), low = camera.position.y - g.position.y < S.high * FARM_U, he = Math.abs(H.x) < S.hw && Math.abs(H.z) < S.hd, inside = out <= (he ? S.wall : 0) && low;   // (he is in and the lens comes after him through the wall: the hall was gone for half a second, and what he welds with hung in the air)
       if (C.of !== g) { for (const k of ['hall', 'mill']) if (C[k]) { farmGroup.remove(C[k]); C[k] = null; } C.of = g; }
       if (out < S.load || he) {
         if (!C.hall) C.hall = farmShedPart('shedIn', 'farmShed:hall', /^(fit|stock)__/);
@@ -166,6 +167,7 @@ function farmShedChores(add) {
       if (!farmShedOpen() || !farmShedCorner() || !farmGlbScene('shedIn')) return; const T = farmShedLog(), D = FARM_SHED.days, day = Math.floor(farmDayNow()), due = (k, n) => { if (T[k] === undefined) T[k] = day - n + 2 + n % 3; return day - T[k] >= n; };
       if (due('sweep', D.sweep)) add(34, 'shed:sweep', 'Sweep the workshop in the machine shed', farmShedSweep); if (due('sharp', D.sharp) && !worldNow().frozen) add(35, 'shed:sharpen', 'Sharpen the mower blades', farmShedSharpen);
       if (due('grease', D.grease) && farmMachineOf('tractor') && !state.riding) add(36, 'shed:grease', 'Grease and check the tractor', farmShedGrease);
+      if (typeof farmShedWeld === 'function' && farmSite().id !== 'west' && farmWeldPlace() && due('weld', D.weld) && farmWeldOffer()) add(37, 'shed:weld', 'Weld the cracked gate hinge', farmShedWeld);
     }
 // One stretch of work with both hands where hands(t) says, every frame; false when he was called away
 async function farmShedWork(ms, hands, each) {
@@ -173,9 +175,11 @@ async function farmShedWork(ms, hands, each) {
     }
 // A tool in his hands as he walks: at `at` before him (metres, his own frame), turned by `rot`, his hands on it at l and r (the tool's own metres). Drawn where his hands hold it, not set down
 // and taken up again between two places as js/items3d.js setCarriedObject does it (that put the broom away as he began to sweep)
-function farmShedCarry(tool, at, rot, l, r) {
-      const L = new THREE.Vector3(), Q = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), up = new THREE.Quaternion();
-      const fn = () => { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up); tool.position.set(at[0], at[1], at[2]).multiplyScalar(FARM_U).applyQuaternion(up).add(keloGroup.position); tool.quaternion.copy(up).multiply(q); tool.updateMatrixWorld(true); return { l: l ? L.set(...l).applyMatrix4(tool.matrixWorld) : null, r: Q.set(...r).applyMatrix4(tool.matrixWorld) }; };
+// (ms: how long it takes to come there from where it was, seen from him: the hay fork fell from over his head to his hip in one picture)
+function farmShedCarry(tool, at, rot, l, r, ms = 0) {
+      const L = new THREE.Vector3(), Q = new THREE.Vector3(), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), up = new THREE.Quaternion(), P1 = new THREE.Vector3(...at).multiplyScalar(FARM_U), c = keloClock(); let P0 = null, Q0 = null;
+      if (ms && tool.parent === scene) { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up).invert(); P0 = tool.position.clone().sub(keloGroup.position).applyQuaternion(up); Q0 = up.clone().multiply(tool.quaternion); if (P0.distanceTo(P1) > 2.5 * FARM_U) P0 = null; }
+      const fn = () => { keloGroup.updateWorldMatrix(true, false); keloGroup.getWorldQuaternion(up); const k = P0 ? farmLifeSmooth(Math.min(1, c() / ms)) : 1; if (k < 1) { tool.position.lerpVectors(P0, P1, k); tool.quaternion.slerpQuaternions(Q0, q, k).premultiply(up); } else { P0 = null; tool.position.copy(P1); tool.quaternion.copy(up).multiply(q); } tool.position.applyQuaternion(up).add(keloGroup.position); tool.updateMatrixWorld(true); return { l: l ? L.set(...l).applyMatrix4(tool.matrixWorld) : null, r: Q.set(...r).applyMatrix4(tool.matrixWorld) }; };
       tool.visible = true; if (tool.parent !== scene) scene.add(tool); setKeloReach(fn, 10 * 60000, { held: true }); return () => clearKeloReach(fn);
     }
 // (what he still carried from another job is set down first: a compressor hose hung over his arm at the grinder)
@@ -183,7 +187,7 @@ async function farmShedFree() { if (typeof carriedObject !== 'undefined' && carr
 // To a place in there and on it to the centimetre: farm2StandAt ends up to 12 cm off, and his arms are short
 async function farmShedStand(q) {   // (js/farmbarnwork.js. One step off he takes that step: planned as a walk of its own it was given up now and then, 46 cm short of the flour bin, and he stood there with his hands still)
       await farmShedFree(); const off = () => Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z); if (off() > 1.2 && !(await farm2StandAt(q)) && off() > 1.2) return false;
-      state.botRotY = q.face; if (!(await farmStepIn(q))) return false; state.botRotY = q.face; await farmUntil(() => Math.abs(Math.atan2(Math.sin(keloGroup.rotation.y - q.face), Math.cos(keloGroup.rotation.y - q.face))) < 0.08, 3000); return true;
+      if (!(await farmStepIn(q))) return false; await farmFaceTo(q.face); return true;
     }
 async function farmShedSweep() {
       const S = FARM_SHED, C = farmShed, up = new THREE.Vector3(0, 1, 0), head = new THREE.Vector3(), top = new THREE.Vector3(), d = new THREE.Vector3(), l = new THREE.Vector3(), r = new THREE.Vector3(); farmSay('Going to sweep the workshop', '🧹', 'Filings, oat chaff and one bolt I have been looking for since spring.');

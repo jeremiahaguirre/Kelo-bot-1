@@ -326,12 +326,12 @@ async function farm2FencePasture() {
       if (!hasItem(/stock tank/i)) return { type: 'delivery', label: 'the stock tank for the pasture' };
       farmSay('Fencing the pasture', '🪵', 'A post every 3 m with the driver, three strands of high-tensile wire, the gate by the yard and a stock tank with a float.');
       if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
-      const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]];
+      const P = FARM2_LAYOUT.pasture, o = 0.7, corners = [[P.x0 - o, P.d0 - o], [P.x0 - o, P.d1 + o], [P.x1 + o, P.d1 + o], [P.x1 + o, P.d0 - o], [P.x0 - o, P.d0 - o]];   // (o: metres outside the wire: on its line the corner post stood in him)
       const k = farmFastK();
       for (let i = Math.floor(X.pasture.fenced * 4); i < 4; i++) {
         const a = farm2W(...corners[i]), b = farm2W(...corners[i + 1]);
         if (k <= 1 || i % 2 === 0) { if (!(await farmGo(a, 240000)) || !(await farmGo(b, 240000))) return farmRouteWait('reaching the pasture fence'); }
-        await farmTimedWork(X.pasture, 'side' + i, jobMinutesMs(Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / FARM_U / 3)));
+        await farmTimedWork(X.pasture, 'side' + i, jobMinutesMs(Math.ceil((Math.hypot(b.x - a.x, b.z - a.z) / FARM_U - 2 * o) / 3)));
         X.pasture.fenced = Math.min(1, (i + 1) / 4);
         farm2Refresh3D(true);
       }

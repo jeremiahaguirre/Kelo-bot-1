@@ -178,7 +178,7 @@ for e in (-1, 1):
     if e < 0: F = [f[::-1] for f in F]
     add('fit__ramp', conc, A, F, [[((A[i][0] if k == 0 else A[i][1]) if k < 2 else A[i][2], A[i][2] if k == 0 else (A[i][0] if k == 1 else A[i][1])) for i in f] for k, f in enumerate(F)])
 # --- the slab he and the cows stand on, 6 cm over the pour (js/plantmodels.js draws that), sawn every 3 m, 7 mm wide
-fl = M('stone', 'floor', 0xd9d5cc, 0, .9); saw = M('paint', 'saw', 0x8d8982, 0, .95)
+fl = M('stone', 'floor', 0xa5a197, 0, .9); saw = M('paint', 'saw', 0x6d6a64, 0, .95)
 for i in range(10): box('fit__floor', fl, (17.8, .08, 2.99), (0, Y(-.04), -13.455 + i * 2.99))
 for i in range(9): box('fit__floor', saw, (17.8, .004, .007), (0, Y(-.0012), -11.96 + i * 2.99))
 box('fit__floor', saw, (.007, .004, 29.8), (0, Y(-.0012), 0))

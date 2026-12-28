@@ -47,6 +47,7 @@ function keloParkedSame(nodes, P) {
       let i = 0; for (const o of nodes) { const p = o.position, q = o.quaternion, s = o.scale; if (P[i] !== p.x || P[i + 1] !== p.y || P[i + 2] !== p.z || P[i + 3] !== q.x || P[i + 4] !== q.y || P[i + 5] !== q.z || P[i + 6] !== q.w || P[i + 7] !== s.x || P[i + 8] !== s.y || P[i + 9] !== s.z || (P[i + 10] === 1) !== o.visible) return false; i += 11; }
       return true;
     }
+const keloParkedShown = L => { if (L) for (let i = 0; i < L.length; i++) if (L[i].visible) return true; return false; };
 // Shapes of one material become one, in the frame of the body (inv): every list of triangles with its likes
 function keloParkedJoin(list, inv) {
       const total = list.reduce((n, o) => n + o.geometry.attributes.position.count, 0), out = new THREE.BufferGeometry(), A = list[0].geometry.attributes, T = total < 65535 ? Uint16Array : Uint32Array, starts = [];
@@ -69,13 +70,21 @@ function keloParkedShadow(list, inv) {
       const lists = [0, 1, 2].map(q => { const P = list.map(o => o.keloShadow.lists[q].array), ix = new T(P.reduce((n, p) => n + p.length, 0)); let k = 0; P.forEach((p, i) => { for (let j = 0; j < p.length; j++) ix[k++] = p[j] + starts[i]; }); return new THREE.BufferAttribute(ix, 1); });
       g.setIndex(lists[0]); g.computeBoundingBox(); g.computeBoundingSphere(); return { geometry: g, lists };
     }
+// Its parts stand as long as it is drawn as one (keloParkedFrame asks them every frame): js/matrixfast.js need not go through each of them too, 90 a vehicle, visible all along.
+// Only what the one shape is drawn for, the shadows' stand-ins and the parts asked every frame: what is still drawn by itself (glass, tyres, the body's own meshes) is looked at as ever.
+// What is hidden is passed by as long as it is hidden: that alone is asked every frame (keloParkedShown).
+// (all of the model was passed by at first: as he climbed in, his seat's cushion slid 0.135 u after him three pictures late, js/kelo-cab.js)
+function keloParkedStill(E) {
+      if (typeof keloStandsStill !== 'function') return; const asked = new Set(E.nodes), one = new Set(E.parts), hid = E.hid = [], hides = o => !o.visible && o.userData.solidKept !== true, own = o => hides(o) || (o.isMesh ? one.has(o) || Boolean(o.keloShadow) : asked.has(o) || o === E.group) && (o === E.group || o.children.every(own)), out = E.still = [];
+      const go = o => { for (const c of o.children) if (own(c)) out.push(c); else go(c); }; go(E.m); const find = o => { for (const c of o.children) if (hides(c)) hid.push(c); else find(c); }; for (const o of out) if (hides(o)) hid.push(o); else find(o); for (const o of out) keloStandsStill(o, true);
+    }
 function keloParkedOff(E) {
-      if (!E.on) return; E.on = false; for (const o of E.parts) if (o.layers instanceof KeloParkedLayers) o.layers = o.layers.was;
+      if (!E.on) return; E.on = false; if (E.still) for (const o of E.still) keloStandsStill(o, false); E.still = E.hid = null; for (const o of E.parts) if (o.layers instanceof KeloParkedLayers) o.layers = o.layers.was;
       if (E.group) { if (E.group.parent) E.group.parent.remove(E.group); E.group.children.forEach(o => { o.geometry.dispose(); if (o.keloShadow) o.material.dispose(); }); E.group = null; } E.parts = [];
     }
 function keloParkedOn(E) {
       const L = keloParkedParts(E.m); if (!L) return false; E.m.updateMatrixWorld(true); _kpI.copy(L.body.matrixWorld).invert(); const inv = _kpI.clone(), G = new THREE.Group(); G.name = KELO_PARKED.name; G.userData.vglb = true; E.parts = []; E.looks = [];
-      const put = (o, shadow) => { o.raycast = () => {}; o.layers = new KeloParkedOneLayers(o, shadow); Object.assign(o.userData, { vglb: true, castLocked: true, realModel: true, solidPass: true, parkedOne: true }); G.add(o); };
+      const put = (o, shadow) => { o.raycast = () => {}; o.layers = new KeloParkedOneLayers(o, shadow); Object.assign(o.userData, { vglb: true, still: true, castLocked: true, realModel: true, solidPass: true, parkedOne: true }); G.add(o); };
       for (const list of L.by.values()) { if (list.length < 2) continue; const g = keloParkedJoin(list, inv); if (!g) continue; const o = new THREE.Mesh(g, list[0].material); o.name = 'parked_' + list[0].material.name; o.castShadow = false; o.receiveShadow = list[0].receiveShadow; o.onBeforeRender = vehicleDrawBefore; o.onAfterRender = vehicleDrawAfter; put(o, false); E.parts.push(...list); }
       if (L.shadows.length > 1) { const S = keloParkedShadow(L.shadows, inv), o = new THREE.Mesh(S.geometry, L.shadows[0].material.clone()); o.name = 'shadow'; o.keloShadow = S; o.castShadow = true; o.receiveShadow = false; o.onBeforeShadow = vehicleShadowBefore; o.onAfterShadow = vehicleShadowAfter; o.userData.vehicleShadow = true; put(o, true); E.parts.push(...L.shadows); }
       if (!G.children.length) return false;
@@ -84,14 +93,19 @@ function keloParkedOn(E) {
     }
 // Near him on his feet, or his to work on: its parts are drawn by themselves (driving by he touches nothing of it)
 function keloParkedLeave(E, id) { const p = E.m.position, k = keloGroup.position; return state.riding === id || !E.m.parent || (!state.riding && Math.hypot(p.x - k.x, p.z - k.z) < KELO_PARKED.near + (E.m.userData.boardLen || 0) / 2) || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === id); }
-let keloParkedAt = 0, keloParkedLooked = 0;
+let keloParkedAt = 0, keloParkedLooked = 0, keloParkedTurn = false;
+// Whether anything of a parked one moved. Asked when all of the frame's movers are done, just before the places are worked out and the picture drawn (js/matrixfast.js calls it):
+// asked among the other every-frame functions, a door turned by one after it was drawn where it had been for one picture
+function keloParkedWatch() {
+      if (!keloParked.size) return; const now = performance.now(), turn = keloParkedTurn; keloParkedTurn = false; let nth = 0;
+      // (something on it that never rests, a lamp that blinks: each time twice as long till the next try)
+      for (const [id, E] of keloParked) if (E.on && (vehicleMeshes[id] !== E.m || keloParkedLeave(E, id) || !keloParkedSame(E.nodes, E.pose) || keloParkedShown(E.hid) || (turn && nth++ % 6 === keloParkedLooked % 6 && (!keloParkedSame(E.rest, E.restPose) || !keloParkedLooks(E.looks, E.lookPose))))) { E.wait = keloParkedLeave(E, id) ? 0 : Math.min(60000, 2 * (E.wait || KELO_PARKED.still)); keloParkedOff(E); E.nodes = null; E.since = now; }
+    }
 function keloParkedFrame() {
-      const now = performance.now(), off = window.KELO_PARKED_OFF; let made = false, nth = 0;
+      const now = performance.now(), off = window.KELO_PARKED_OFF; let made = false;
       for (const [id, E] of keloParked) if (vehicleMeshes[id] !== E.m || off) { keloParkedOff(E); keloParked.delete(id); }
       if (off) return;
-      const turn = now - keloParkedAt > KELO_PARKED.everyMs; if (turn) { keloParkedAt = now; keloParkedLooked++; }
-      // (something on it that never rests, a lamp that blinks: each time twice as long till the next try)
-      for (const [id, E] of keloParked) if (E.on && (keloParkedLeave(E, id) || !keloParkedSame(E.nodes, E.pose) || (turn && nth++ % 6 === keloParkedLooked % 6 && (!keloParkedSame(E.rest, E.restPose) || !keloParkedLooks(E.looks, E.lookPose))))) { E.wait = keloParkedLeave(E, id) ? 0 : Math.min(60000, 2 * (E.wait || KELO_PARKED.still)); keloParkedOff(E); E.nodes = null; E.since = now; }
+      const turn = now - keloParkedAt > KELO_PARKED.everyMs; if (turn) { keloParkedAt = now; keloParkedLooked++; keloParkedTurn = true; }
       if (!turn) return;
       for (const id in vehicleMeshes) {
         const m = vehicleMeshes[id]; if (!m) continue; let E = keloParked.get(id); if (!E) keloParked.set(id, E = { m, on: false, nodes: null, pose: null, since: now, parts: [], looks: [], group: null, none: false });
@@ -100,7 +114,7 @@ function keloParkedFrame() {
         if (!keloParkedSame(E.nodes, E.pose) || !keloParkedSame(E.rest, E.restPose)) { E.nodes = null; continue; }
         if (made || now - E.since < (E.wait || KELO_PARKED.still)) continue; made = true;   // (one vehicle at a time)
         const L = keloParkedParts(m); if (!L || L.nodes.length !== E.nodes.length || L.rest.length !== E.rest.length) { E.nodes = null; continue; }
-        if (!keloParkedOn(E)) E.none = m.userData.glbModel + '/' + m.children.length;
+        if (keloParkedOn(E)) keloParkedStill(E); else E.none = m.userData.glbModel + '/' + m.children.length;
       }
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(keloParkedFrame);

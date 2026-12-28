@@ -224,6 +224,7 @@ function farmHouseFrame(now) {
       if (typeof farmGroup === 'undefined' || !farmGroup || !camera || farmGroup.userData.near === false || !farmSite()) return;
       const H = farmHouse, S = FARM_HOUSE, shell = farmBuildingMeshes.farmhouse, b = farmState().buildings.farmhouse;
       if (!shell || !shell.userData.glb || !b || b.stage !== 'done' || !shell.userData.joined) { if (H.group) { if (H.group.parent) H.group.parent.remove(H.group); H.group = null; } if (H.lamp) H.lamp.visible = false; return; }
+      if (farmFar('farmhouse', H, H.door > 0 || (H.k > 0 && H.k < 1))) return;
       const dt = Math.min(0.1, Math.max(0, (now - (H.t || now)) / 1000)), L = farmInLocal('farmhouse', camera.position, farmHouseAt.a); H.t = now;
       const out = Math.hypot(Math.max(0, Math.abs(L.x) - S.hw), Math.max(0, Math.abs(L.z) - S.hd)), y = (camera.position.y - shell.position.y) / FARM_U, inside = out === 0 && y < 2.9;
       if (out < S.load) farmHouseBuild(shell, Math.max(2, dt * 100));   // (a tenth of a slow picture)

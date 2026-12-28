@@ -46,6 +46,9 @@
     K.seen = up === null ? -1 : up.moved; K.moved++;
     return true;
   };
+  // (what somebody else looks after for as long as it stands: js/vehicleparked.js asks a parked vehicle's parts every frame whether they moved. Said and taken back while it hangs there;
+  // taken back, it is looked at in the same frame with all that hangs on it)
+  window.keloStandsStill = (o, on) => { const K = know(o); K.still = !K.asks && (on || o.userData.still === true); };
   const hang = (K, up) => { if (K.up !== up) { K.up = up; K.seen = -1; if (up === null) K.moved = 0; } };
   // (in what is hidden and stands still nobody looks for parts that moved: they are brought up to date when it is shown again, whenever
   // one is asked where it is, and every tenth time for whoever only reads its numbers. The hidden thing itself, moved or carried, is
@@ -70,6 +73,7 @@
   P.updateMatrix = function () { local.call(this); const K = kept.get(this); if (K !== undefined && !K.own) K.at[K.n] = NaN; };
   P.updateMatrixWorld = function (force) {
     if (plain()) return wholeWorld.call(this, force);
+    if (this.isScene === true && this.parent === null && force !== true && typeof keloParkedWatch === 'function') keloParkedWatch();   // (js/vehicleparked.js: what of a parked vehicle has moved in this frame)
     const K = know(this), was = whole; hang(K, this.parent === null ? null : know(this.parent));
     K.children = this.children;   // (in Los Angeles the scene is given a shorter list while it is drawn, js/homeaway.js: with the first one kept, all of home was gone through for nothing)
     whole = force === true || this.parent !== null || this.isScene !== true || ++turn % 10 === 0;

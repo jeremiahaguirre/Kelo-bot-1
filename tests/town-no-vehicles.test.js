@@ -69,7 +69,7 @@ test('bikes and the e-scooter may ride the town footpaths (Jeremiah: "bikes can 
   const { roads, inZone, zone } = load();
   assert.strictEqual(zone.smallVehicles, false);
   const paths = roads.filter(r => r.walkOnly || r.kind === 'path');
-  assert.strictEqual(paths.map(r => r.id).sort().join(), ['garden_lane', 'main_street', 'netnode_lane', 'shore_promenade'].join());
+  assert.strictEqual(paths.map(r => r.id).sort().join(), ['garden_lane', 'main_street', 'netnode_lane', 'netnode_lane_mouth', 'shore_promenade'].join());
   let inTown = 0;
   paths.forEach(r => samples(r).forEach(([x, z]) => {
     if (!inZone(x, z)) return;

@@ -94,12 +94,14 @@ function blastRetreatSpot(at, from) {
     }
 // Every machine near the charge is driven out past BLAST_MACHINE_DIST, straight away from it. False if one
 // could not be moved far enough.
-async function blastClearMachines(at) {
+async function blastClearMachines(at, waitAt = null) {
       for (const v of (state.vehicles || []).slice()) {
         if (Math.hypot(v.x - at.x, v.z - at.z) >= BLAST_MACHINE_DIST) continue;
         if (!blastCanMove(v)) return v;
         const a = Math.atan2(v.z - at.z, v.x - at.x) || 0;
-        let to = null;
+        // (waitAt: where the job's own machines wait, js/quarry.js; there on its own tracks)
+        let to = waitAt ? waitAt(v) : null;
+        const own = to ? { ownPower: true } : {};
         for (let k = 0; k < 12 && !to; k++) {
           const b = a + Math.ceil(k / 2) * (Math.PI / 6) * (k % 2 ? 1 : -1), x = at.x + Math.cos(b) * (BLAST_MACHINE_DIST + 8), z = at.z + Math.sin(b) * (BLAST_MACHINE_DIST + 8);
           if (blastStandOk(x, z)) to = { x, z };
@@ -107,7 +109,7 @@ async function blastClearMachines(at) {
         if (!to) return v;
         state.speechBubble = `Moving the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} back out of the blast area first.`;
         if (typeof renderAllUI === 'function') renderAllUI();
-        await driveVehicle(v, to, 'Moving a machine clear of the blast');
+        await driveVehicle(v, to, 'Moving a machine clear of the blast', own);
         if (Math.hypot(v.x - at.x, v.z - at.z) < BLAST_MACHINE_DIST) return v;
       }
       return null;
@@ -251,6 +253,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 // --- The procedure -----------------------------------------------------------------------------------
 // at: { x, z } the rock face; level: the height to cut down to (default: the ground round it); r: how wide
 function blastWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+const BLAST_SET_AHEAD = 0.8;   // units before him: where he sets the charge down
 async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
@@ -261,7 +264,7 @@ async function blastRock(at, opts = {}) {
       // 0. where he will fire from, and every machine moved out of the way before any charge comes out
       const retreat = blastRetreatSpot(at, { x: state.botPos.x, z: state.botPos.z });
       if (!retreat) { state.speechBubble = `I won't blast there: I can't get ${Math.round(BLAST_MIN_SAFE / 1.6)} m back from it.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'no safe place to fire from' }; }
-      const stuckMachine = await blastClearMachines(at);
+      const stuckMachine = await blastClearMachines(at, opts.waitAt);
       if (stuckMachine) { const n = typeof plainItem === 'function' ? plainItem(stuckMachine.name).toLowerCase() : stuckMachine.name; state.speechBubble = `I won't blast yet: I couldn't move the ${n} far enough back.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'a machine is too close' }; }
       // 1. the charge from the Storehouse, carried in both hands
       state.moodEmoji = '🧨'; state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
@@ -294,11 +297,18 @@ async function blastRock(at, opts = {}) {
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
       state.microPose = 'kneel';
       if (typeof renderAllUI === 'function') renderAllUI();
-      await blastWait(2200);
+      // (out of his hands and down on the ground before him as he kneels: held on to, his chest went into it, and it was set where he stood)
+      const set = blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
+      const hand = charge.parent && charge.getWorldPosition ? charge.getWorldPosition(new THREE.Vector3()) : null;
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      const set = blastChargeModel();
-      set.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z);
       scene.add(set);
+      for (let k = hand ? 0 : 1; ; k = Math.min(1, k + 0.05)) {
+        const e = k * k * (3 - 2 * k);
+        if (hand) set.position.set(hand.x + (px - hand.x) * Math.min(1, e * 1.6), hand.y + (py - hand.y) * e, hand.z + (pz - hand.z) * Math.min(1, e * 1.6)); else set.position.set(px, py, pz);
+        if (k >= 1) break;
+        await blastWait(45);
+      }
+      await blastWait(1300);
       state.microPose = 'normal';
       // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;

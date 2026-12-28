@@ -179,7 +179,7 @@ test('a blocked quarry truck retains its load through a retry without firing ano
     hasItem=readyToOperate=()=>true;
     quarryMachine=re=>re===QUARRY_EXCAVATOR_RE?ex:tr;
     blastRock=async()=>({ok:true});quarryConsumeExplosive=()=>consumed++;
-    farmGo=async()=>true;driveVehicle=async()=>++drives!==3;
+    farmGo=async()=>true;driveVehicle=async()=>++drives!==4;   // (the haul: the excavator came in two legs, then the truck)
     truckTip=async()=>tips++;
     renderVehicles3D=quarryRefresh=quarryNote=()=>{};
     quarrySupplyPlants=quarrySell=()=>0;

@@ -437,8 +437,10 @@ function farm2Simulate(now = Date.now()) {
       let d = Number.isFinite(X.lastDay) && X.lastDay > 0 ? X.lastDay : today;
       if (today - d > 730) d = today - 730;
       const away = today - d >= 2;   // (more than one night missed: he was not here to feed them, the game was closed)
+      const newDay = d < today;
       while (d < today) { d++; if (away) farm2CatchUpFeed(d); farm2Day(d); }
       X.lastDay = today;
       const dead = X.herd.filter(a => a.dead).map(a => a.id);
       if (dead.length) farm2Remove(dead, 'dead');
+      if (newDay && typeof farm2FeedWatch === 'function') farm2FeedWatch(today);
     }

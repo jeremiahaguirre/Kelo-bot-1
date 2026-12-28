@@ -74,3 +74,20 @@ it('feed that came on a supplies list sent only in part is asked for again when 
     [farm2State, farmDayNow, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify(o); })()`));
   assert.deepEqual(r, { same: true, feed: [0, 0], kit: [0, 0], n: 2, coming: [1, 0], fresh: [0, 0] });
 });
+
+it('hen feed runs short: ordered a month ahead, said on the card and again while the list lies there; an old save asks at once', () => {
+  const r = JSON.parse(run(`(() => {
+    const keep = [farmDayNow, savePersistentBrainState, state.requestsToUser, showToast, farm2CattleDemand, state.chatLog, farmMillBatchT], o = {}; let d = 100; const said = [];
+    farmDayNow = () => d; savePersistentBrainState = () => {}; showToast = t => said.push(t); state.requestsToUser = []; state.chatLog = []; farm2CattleDemand = () => ({ hay: 0, grain: 0, tmr: 0 }); farmMillBatchT = () => 0;
+    const X = farm2State(), F = farmState(), n = X.flock.n; X.flock.n = 30; X.feeder = 0; X.supOrders = {}; delete X.feedAsked; F.bins = {}; F.toHaul = {}; const day = 30 * FARM_ANIMALS.hen.feedKg;
+    F.stock.layerfeed = day * 40; farm2FeedWatch(d); o.early = state.requestsToUser.length;
+    F.stock.layerfeed = day * 25.5; farm2FeedWatch(d); o.asked = farm2AskedLines('layerfeed').length; o.note = farm2FeedNotes(d)[0]; const s0 = state.chatLog.length;
+    d = 103; farm2FeedWatch(d); o.soon = state.chatLog.length - s0; d = 106; farm2FeedWatch(d); o.again = state.chatLog.length - s0; d = 160; farm2FeedWatch(d); o.lists = farm2AskedLines('layerfeed').length;
+    // on its way: no more asking
+    farm2AskedLines('layerfeed')[0].sent = 1; o.sent = farm2FeedNotes(d).length;
+    // an old save: the ration came long ago on a list still open, the order that added nothing was yesterday
+    const l = farm2AskedLines('layerfeed')[0]; l.got = l.sent = 1; state.requestsToUser[0].lines.push({ ...farm2Line('vetkit', 1, ''), sent: 0, got: 0 }); X.supOrders = { 'mixed-sup-layerfeed': d - 1 };
+    farm2FeedWatch(d); o.old = farm2AskedLines('layerfeed').length;
+    X.flock.n = n; [farmDayNow, savePersistentBrainState, state.requestsToUser, showToast, farm2CattleDemand, state.chatLog, farmMillBatchT] = keep; return JSON.stringify(o); })()`));
+  assert.deepEqual(r, { early: 0, asked: 1, note: 'The hens have feed for 25 more days. Please send the layer ration on my farm list.', soon: 0, again: 1, lists: 1, sent: 0, old: 1 });
+});

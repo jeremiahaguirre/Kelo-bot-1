@@ -493,9 +493,14 @@ function farm2OrderHay(bales, why) {
       farm2Log(`Ordered ${bales} round bales of hay: ${why}`);
       return req;
     }
+function farm2AskedLines(key) { return (state.requestsToUser || []).filter(r => r.category === 'joblist' && r.farm && !r.declined).flatMap(r => (r.lines || []).filter(l => l.fk === 'supply' && l.key === key && farmLineGot(l) < l.qty)); }
 function farm2SupplyOrder(keys, why) {
-      const X = farm2State(), d = Math.floor(farmDayNow()), key = 'mixed-sup-' + keys.join('-');
-      if ((X.supOrders || {})[key] && d - X.supOrders[key] < 20) return null;
+      const X = farm2State(), d = Math.floor(farmDayNow()), key = 'mixed-sup-' + keys.join('-'), soon = (X.supOrders || {})[key] && d - X.supOrders[key] < 20;
+      // Not asked for twice: what stands on a list not sent yet, is on its way, or lies at the Post Office. The 20 days count only for what is on its way or was
+      // refused (an old save had them running for a line that was never put on the list)
+      const refused = k => (state.requestsToUser || []).some(r => r.category === 'joblist' && r.farm && r.declined && (r.lines || []).some(l => l.key === k));
+      keys = keys.filter(k => !(farmToHaul()[k] > 0) && !farm2AskedLines(k).some(l => soon || !((l.sent || 0) >= l.qty)) && !(soon && refused(k)));
+      if (!keys.length) return null;
       X.supOrders = X.supOrders || {}; X.supOrders[key] = d;
       const lines = keys.map(k => farm2Line(k, 1, FARM_SUPPLIES[k].label));
       // One open supplies list at a time: anything new goes onto the list you already have
@@ -509,6 +514,31 @@ function farm2SupplyOrder(keys, why) {
         return open;
       }
       return farm2SendList(key + '-' + d, 'Farm list: supplies for the animals', '🧰', why, lines);
+    }
+
+// Days of feed left. The hens: the feeder, the bought ration and their share of the grain; the cattle: the bunk and the stack (99 while they graze)
+function farm2FeedDays(d = farmDayNow()) {
+      const X = farm2State(), F = farmState(), dem = farm2CattleDemand(d), hen = X.flock.n * FARM_ANIMALS.hen.feedKg;
+      const grain = (((F.bins.corn || {}).t || 0) + Math.max(0, ((F.bins.wheat || {}).t || 0) - farmMillBatchT(F))) * 1000;
+      const hens = hen ? Math.floor((X.feeder + farmStock('layerfeed')) / hen + grain / (hen * 0.75 + dem.grain)) : 99;
+      return { hens, cattle: dem.tmr && !(X.herdOut && farm2GrazingSeason(d)) ? Math.floor(X.bunk / dem.tmr + (farm2HayKg() + farmStock('hay_bought') * 450) / Math.max(1, dem.hay)) : 99 };
+    }
+// Feed that is getting short and stands on a list nobody has sent: said on the farm's card from 30 days before it is gone
+function farm2FeedNotes(d = farmDayNow()) {
+      const D = farm2FeedDays(d), out = [];
+      [['hens', 'layerfeed', 'The hens', 'the layer ration'], ['cattle', 'hay_bought', 'The cattle', 'the hay']].forEach(([who, key, name, what]) => {
+        if (D[who] < 30 && farm2AskedLines(key).some(l => (l.sent || 0) < l.qty)) out.push(`${name} have feed for ${D[who]} more day${D[who] === 1 ? '' : 's'}. Please send ${what} on my farm list.`);
+      });
+      return out;
+    }
+// Every new day: the hens' ration is ordered a month ahead, and a list left lying is asked for again every five days
+function farm2FeedWatch(day) {
+      const X = farm2State();
+      if (X.flock.n && farm2FeedDays(day).hens < 30) farm2SupplyOrder(['layerfeed'], 'The hens\' feed runs out within a month');
+      const notes = farm2FeedNotes(day);
+      if (!notes.length || day - (X.feedAsked ?? -99) < 5) return;
+      X.feedAsked = day;
+      notes.forEach(t => { showToast('🌾 ' + t); state.chatLog.push({ sender: 'Kelo-1', text: t, time: 'Just now', isBot: true }); });
     }
 
 // --- Health, calving and the daily look ------------------------------------------------------------------------

@@ -1295,27 +1295,86 @@ agendaRegisterKind('roadwork', {
 });
 
 // --- Drawing his road at each stage ------------------------------------------------------------------------
+// floor: which ground it is (js/floors.js: real size, wet in the rain, snow on it in winter)
+const RW_SHOULDER = 0.6;                     // the gravel past the asphalt on each side, 37 cm: the base is laid that much wider
 const RW_STAGE_LOOK = {
   staked: null,
-  cleared: { color: 0x6b4a2b, rough: 1, lift: 0.01, wide: 1.2, finish: 'soil' },
-  graded: { color: 0x8a6a45, rough: 1, lift: 0.015, wide: 0.6, finish: 'soil' },
-  subgrade: { color: 0x7a5c3c, rough: 0.95, lift: 0.02, wide: 0.6, finish: 'soil' },
-  loose: { color: 0xa8a29e, rough: 1, lift: 0.05, wide: 0, finish: 'gravel', bumpy: true },
-  raked: { color: 0xa8a29e, rough: 1, lift: 0.04, wide: 0, finish: 'gravel' },
-  basecompact: { color: 0x9a948e, rough: 0.95, lift: 0.04, wide: 0, finish: 'gravel' },
-  primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0 },
-  hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0 },
-  asphalt: { color: 0x2a2a2d, rough: 0.92, lift: 0.07, wide: 0, finish: 'asphalt' }
+  cleared: { color: 0x6b4a2b, lift: 0.01, wide: 1.2, floor: 'soil' },
+  graded: { color: 0x8a6a45, lift: 0.015, wide: 1.2, floor: 'soil' },
+  subgrade: { color: 0x7a5c3c, rough: 0.92, lift: 0.02, wide: 1.2, floor: 'soil' },
+  loose: { color: 0xa8a29e, lift: 0.05, wide: 1.2, floor: 'gravel', bumpy: true },
+  raked: { color: 0xa8a29e, lift: 0.04, wide: 1.2, floor: 'gravel' },
+  basecompact: { color: 0x9a948e, rough: 0.92, lift: 0.04, wide: 1.2, floor: 'gravel' },
+  primed: { color: 0x3a2a1c, rough: 0.35, lift: 0.045, wide: 0, floor: 'asphalt' },
+  hot: { color: 0x161618, rough: 0.55, lift: 0.07, wide: 0, floor: 'asphalt' },
+  asphalt: { color: 0x3a3a3c, rough: 0.92, lift: 0.07, wide: 0, floor: 'asphalt' }
 };
 const rwMatCache = {};
 function rwMat(key, look) {
       if (rwMatCache[key]) return rwMatCache[key];
-      const real = typeof finishMaterial === 'function';
-      // (the gravel texture is in colour, so its material is white; the soil texture is grey, tinted by the stage's colour)
-      let m = new THREE.MeshStandardMaterial({ color: look.finish === 'gravel' && real ? 0xffffff : look.color, roughness: look.rough });
-      if (look.finish && real) m = finishMaterial(m, look.finish);
+      // (new asphalt has no cracks, stains or patches yet)
+      const m = look.floor && typeof floorMaterial === 'function' ? floorMaterial(look.floor, { color: look.color, snow: true, ...(look.rough ? { rough: look.rough } : {}), ...(look.floor === 'asphalt' ? { wear: 0.15, stains: 0, cracks: 0 } : {}), ...(look.plain ? { size: null } : {}), ...(look.drifted ? { drifted: true } : {}), ...(look.extra ? { extra: look.extra } : {}) })
+        : new THREE.MeshStandardMaterial({ color: look.color, roughness: look.rough || 1, ...look.extra });
       rwMatCache[key] = m;
       return m;
+    }
+// Along both sides of his road: strips at `cols` [out from the asphalt's edge, height over the ground, colour, how much of it is there 0..1], as one
+// mesh. at(side, d) may bend a row: { out, up, on } (pushed out, times its height, times how much is there). steep: its sides are lit that much steeper
+function rwVergeGeo(e, W, cols, step, at = null, steep = 1) {
+      const len = Math.hypot(e.toX - e.x, e.toZ - e.z), dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1), n = Math.max(1, Math.round(len / step)), pos = [], up = [], col = [], idx = [], c = new THREE.Color(), J = cols.length;
+      for (const s of [-1, 1]) {
+        let prev = -1;
+        for (let i = 0; i <= n; i++) {
+          const d = len * i / n, mid = (W / 2 + cols[J >> 1][0]) * s;
+          if (offLimits(e.x + dx * d + dz * mid, e.z + dz * d - dx * mid, -0.6)) { prev = -1; continue; }
+          const base = pos.length / 3, q = at ? at(s, d, len) : null;
+          cols.forEach(([o, y, hex, on], j) => {
+            const w = (W / 2 + o + (q ? q.out * j / (J - 1) : 0)) * s, x = e.x + dx * d + dz * w, z = e.z + dz * d - dx * w, lift = y * (q && y < 0 ? q.up : 1);
+            pos.push(x, getIslandGroundHeight(x, z) + lift * steep, z); up.push(lift * (1 - steep)); c.setHex(hex); col.push(c.r, c.g, c.b, on * (q ? q.on : 1));
+          });
+          if (prev >= 0) for (let j = 0; j < J - 1; j++) { const a = prev + j, b = base + j; if (s > 0) idx.push(a, b, a + 1, a + 1, b, b + 1); else idx.push(a, a + 1, b, a + 1, b + 1, b); }
+          prev = base;
+        }
+      }
+      if (!idx.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+      const p = g.attributes.position; for (let i = 0; i < up.length; i++) p.setY(i, p.getY(i) + up[i]);
+      return g;
+    }
+// Where his road ends in the grass its gravel goes on a little past the asphalt, its edge uneven (not where it meets one of the valley's roads)
+function rwEndGeo(e, W) {
+      const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, pos = [], col = [], idx = [], c = new THREE.Color(), rows = [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.45, 0.03, 0x9a8f7c, 1], [0.9, 0.004, 0x877c69, 0]], n = 12;
+      for (const s of [-1, 1]) {
+        const X = s < 0 ? e.x : e.toX, Z = s < 0 ? e.z : e.toZ; if (offLimits(X + dx * s, Z + dz * s, -0.6) || (typeof roadSurfaceTopAt === 'function' && roadSurfaceTopAt(X + dx * s * 0.6, Z + dz * s * 0.6) !== null)) continue;
+        const base = pos.length / 3;
+        for (let i = 0; i <= n; i++) rows.forEach(([o, y, hex, on], j) => {
+          const w = (i / n * 2 - 1) * (W / 2 + RW_SHOULDER * (1 - 0.35 * Math.max(0, j - 1))), d = (o + (j > 1 ? rwWaver(w * 1.7, s) * 0.13 : 0)) * s, x = X + dx * d + dz * w, z = Z + dz * d - dx * w;
+          pos.push(x, getIslandGroundHeight(x, z) + y, z); c.setHex(hex); col.push(c.r, c.g, c.b, on);
+        });
+        for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const a = base + i * 4 + j, b = a + 4; if (s > 0) idx.push(a, a + 1, b, a + 1, b + 1, b); else idx.push(a, b, a + 1, a + 1, b, b + 1); }
+      }
+      if (!idx.length) return null;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals(); return g;
+    }
+// A ditch: from the gravel's edge down to its floor, 9 cm under the ground, and up into the grass, the earth's edge uneven and thinning out; its two
+// ends run out. (Only drawn so deep: what his machines and he stand on is the ground beside it)
+const RW_DITCH = [[0.5, 0.004, 0x5f5446, 1], [0.78, -0.03, 0x665a4a, 0.75], [1.05, -0.13, 0x463b2f, 1], [1.3, -0.145, 0x3a3027, 1], [1.55, -0.12, 0x4a3f33, 1], [1.85, -0.03, 0x665a4a, 0.66], [2.15, 0.006, 0x665a4a, 0]];
+const rwWaver = (d, s) => Math.sin(d * 1.1 + s * 2) * 0.5 + Math.sin(d * 2.7 + s * 5 + 1.3) * 0.3 + Math.sin(d * 6.1 + s) * 0.2;
+function rwDitchAt(s, d, len) { const r = Math.max(0, Math.min(1, Math.min(d, len - d) / 1.4)), k = r * r * (3 - 2 * r); return { out: rwWaver(d, s) * 0.16, up: k, on: k * (0.9 + 0.1 * rwWaver(d * 1.7, s + 3)) }; }
+// The culvert's end in the ditch's side: the headwall's concrete top, level with the ground, its face down the slope, and the pipe's mouth in it
+function rwCulvertGeo(e, W) {
+      const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, pos = [], col = [], idx = [], c = new THREE.Color();
+      const nor = [], put = (s, o, u, y, hex, face = 0) => { const w = (W / 2 + o) * s, d = e.culvert.d * len + u, x = e.x + dx * d + dz * w, z = e.z + dz * d - dx * w; pos.push(x, getIslandGroundHeight(x, z) + y, z); c.setHex(hex); col.push(c.r, c.g, c.b); nor.push(dz * s * face, Math.sqrt(1 - face * face), -dx * s * face); return pos.length / 3 - 1; };
+      const tri = (s, a, b, d) => (s > 0 ? idx.push(a, b, d) : idx.push(a, d, b));
+      for (const s of [-1, 1]) {
+        const rows = [-0.8, -0.4, 0, 0.4, 0.8].map(u => [[0.62, 0.062, 0xffffff], [0.8, 0.052, 0xf2efe8], [0.81, 0.05, 0xa39d92, 0.85], [1.16, -0.125, 0x837d72, 0.85]].map(q => put(s, q[0], u, q[1], q[2], q[3])));
+        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < 3; j++) { const [a, b, p, q] = [rows[i][j], rows[i + 1][j], rows[i][j + 1], rows[i + 1][j + 1]]; tri(s, a, b, p); tri(s, p, b, q); }
+        // (the mouth: 45 cm across, upright in the face)
+        const m = put(s, 0.99, 0, -0.024, 0x070707, 0.95), R = Array.from({ length: 15 }, (_, k) => { const a = k / 14 * Math.PI * 2, v = Math.cos(a); return put(s, 0.99 + 0.12 * v, Math.sin(a) * 0.3, -0.024 - 0.06 * v, 0x070707, 0.95); });
+        for (let k = 0; k < 14; k++) tri(s, m, R[k + 1], R[k]);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
     }
 // A survey stake stands in the ground at `at`; pushed over by a machine it leans the way it was pushed, bent: [that way, how far] (radians), and
 // stays so (e.bent in the road's edit, saved with it). BUG-568: the compactor drove straight through them as it turned onto its road and off it
@@ -1354,7 +1413,8 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(rwStakesFrame);
 function proRoadMesh(e) {
       const g = new THREE.Group();
       const W = e.width || RW_LANE_UNITS, len = Math.hypot(e.toX - e.x, e.toZ - e.z);
-      const step = len > 200 ? 4 : 0.6;
+      // (a whole number of steps: the asphalt stopped up to 0.6 short of its own end, bare grass between it and the gravel)
+      const about = len > 200 ? 4 : 0.6, step = len / Math.max(1, Math.round(len / about)) || about;
       const done = e.surface === 'asphalt';
       const cur = done ? 'asphalt' : e.stage, prev = done ? null : e.prev, prog = done ? 1 : (e.prog ?? 1);
       const strip = (stage, from, to) => {
@@ -1369,43 +1429,20 @@ function proRoadMesh(e) {
       };
       strip(cur, 0, prog);
       if (prev) strip(prev, prog, 1);
+      // The gravel shoulders beside the asphalt, down to the ground (before it the base lies as wide, RW_STAGE_LOOK)
+      const paved = ['primed', 'hot', 'asphalt'].includes(cur) || ['primed', 'hot', 'asphalt'].includes(prev), side = (geo, key, look, name) => { if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat(key, look)), { name, receiveShadow: true })); };
+      if (paved && !e.runway) side(rwVergeGeo(e, W, [[-0.12, 0.036, 0xa59a86, 1], [0.05, 0.05, 0xa59a86, 1], [0.4, 0.034, 0x9a8f7c, 1], [RW_SHOULDER + 0.06, 0.004, 0x877c69, 1]], 0.6, (s, d) => ({ out: rwWaver(d * 2.1, s) * 0.07, up: 1, on: 1 })), 'shoulder', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true } }, 'road shoulder');
+      if (cur === 'asphalt' && !e.runway) side(rwEndGeo(e, W), 'end', { floor: 'gravel', color: 0xffffff, extra: { vertexColors: true, transparent: true, depthWrite: false } }, 'road shoulder');
       // Drainage: the side ditches and the culvert with its headwalls
-      if (e.ditches) [-1, 1].forEach(s => {
-        const side = { ...e, x: e.x, z: e.z };
-        const off = (W / 2 + 0.9) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
-        Object.assign(side, { x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off });
-        // (points close together, or the ground's own ridges showed through it as patches of grass; grade: five across)
-        const geo = roadRibbon({ ...side, grade: side.grade || true }, 0.9, () => 0.03, len > 200 ? step : 0.3);
-        if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('ditch', { color: 0x3f2e1f, rough: 1 })), { name: 'road ditch' }));
-      });
-      if (e.culvert && !e.runway) {
-        const c = rwAlong(e, e.culvert.d), ang = Math.atan2(e.toX - e.x, e.toZ - e.z);
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, W + 2.4, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.6, side: THREE.DoubleSide }));
-        pipe.rotation.set(0, ang, Math.PI / 2, 'YXZ');
-        // (under the road, its top just below the ground, its two ends in the ditches. Its top stood 0.46 u, 29 cm, out of the road, and no machine
-        // of his got over it, BUG-572)
-        // (under the lowest ground along it: on a slope its one end stood out of the ditch)
-        let low = Infinity; for (let o = -1; o <= 1; o += 0.25) { const q = rwAlong(e, e.culvert.d, o * (W / 2 + 1.2)); low = Math.min(low, getIslandGroundHeight(q.x, q.z)); }
-        pipe.position.set(c.x, low - 0.5, c.z);
-        pipe.name = 'culvert pipe';
-        g.add(pipe);
-        if (e.headwalls) [-1, 1].forEach(s => {
-          const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
-          const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
-          wall.rotation.y = ang + Math.PI / 2;
-          // (by the lowest ground round its foot: on the farm's slope one end of it stood out, and the grader went 59 cm into it)
-          const dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1); let foot = Infinity;
-          for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) for (const w of [-0.15, 0.15]) foot = Math.min(foot, getIslandGroundHeight(p.x + dx * u + dz * w, p.z + dz * u - dx * w));
-          wall.position.set(p.x, foot - 0.75, p.z);
-          // (5 cm under, and its top drawn as a strip that lies on the ground as the road does: level with it the paver's belly went 43 cm into it where
-          // the ground changes its slope)
-          const cap = roadRibbon({ x: p.x - dx * 0.8, z: p.z - dz * 0.8, toX: p.x + dx * 0.8, toZ: p.z + dz * 0.8, grade: true }, 0.34, () => 0.045, 0.2);
-          if (cap) g.add(Object.assign(new THREE.Mesh(cap, wall.material), { name: 'road culvert top', receiveShadow: true }));   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
-          wall.castShadow = true;
-          wall.name = 'culvert headwall';
-          g.add(wall);
-        });
+      if (e.ditches) {
+        const geo = rwVergeGeo(e, W, RW_DITCH, len > 200 ? step : 0.5, rwDitchAt, 1.7);
+        // (the drawn ground lies under it, at every level: js/roads.js)
+        if (geo && typeof groundStaysUnder === 'function') groundStaysUnder(`ditch:${e.id}:${e.x},${e.z},${e.toX},${e.toZ}`, geo);
+        side(geo, 'ditch', { floor: 'soil', color: 0xffffff, drifted: true, extra: { vertexColors: true, transparent: true, depthWrite: false } }, 'road ditch');
       }
+      // (the pipe and the walls themselves are under the ground, where nobody sees them: a real headwall's top is level with the shoulder. Drawn as
+      // solid blocks 5 and 10 cm under it his machines, that turn off the road over them, went through them: BUG-572)
+      if (e.culvert && e.headwalls && !e.runway) side(rwCulvertGeo(e, W), 'culvert', { floor: 'concrete', color: 0xb4b2ab, plain: true, extra: { vertexColors: true } }, 'road culvert top');
       // Survey stakes with orange flagging along both edges (gone once the base is down)
       const staked = ['staked', 'cleared', 'graded', 'subgrade'].includes(cur) || ['staked', 'cleared', 'graded', 'subgrade'].includes(prev);
       if (staked && typeof perfInstances === 'function') {
@@ -1431,13 +1468,13 @@ function proRoadMesh(e) {
       if (e.marked && !e.runway) {
         const lift = RW_STAGE_LOOK.asphalt.lift + 0.012, top = roadRibbonTop(e, W + RW_STAGE_LOOK.asphalt.wide, step);
         const dash = 3 * RW_UNITS_PER_M, gap = 6 * RW_UNITS_PER_M;
-        const c = roadRibbon(e, 0.16, () => lift, 0.3, d => d % (dash + gap) < dash, top);
-        if (c) g.add(Object.assign(new THREE.Mesh(c, rwMat('yellow', { color: 0xfacc15, rough: 0.7 })), { name: 'road lines' }));
+        const c = roadRibbon(e, 0.16, () => lift, step / 2, d => d % (dash + gap) < dash, top);
+        if (c) g.add(Object.assign(new THREE.Mesh(c, rwMat('yellow', { color: 0xf2bf1d, rough: 0.7, floor: 'asphalt' })), { name: 'road lines' }));
         [-1, 1].forEach(s => {
           const off = (W / 2 - 0.25) * s, dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1);
           const side = { ...e, x: e.x + dz * off, z: e.z - dx * off, toX: e.toX + dz * off, toZ: e.toZ - dx * off };
-          const geo = roadRibbon(side, 0.16, () => lift, 0.3, null, top);
-          if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('white', { color: 0xf8fafc, rough: 0.7 })), { name: 'road lines' }));
+          const geo = roadRibbon(side, 0.16, () => lift, step / 2, null, top);
+          if (geo) g.add(Object.assign(new THREE.Mesh(geo, rwMat('white', { color: 0xf1efe8, rough: 0.7, floor: 'asphalt' })), { name: 'road lines' }));
         });
       }
       if (e.runway && typeof runwayDressing === 'function') runwayDressing(e, g);
@@ -1633,7 +1670,7 @@ RW_STEP_RUN.lights = async function (t) {
 // Runway markings and lights on his runway edit (called from proRoadMesh)
 function runwayDressing(e, g) {
       const W = e.width, len = Math.hypot(e.toX - e.x, e.toZ - e.z), upm = RW_UNITS_PER_M;
-      const lift = RW_STAGE_LOOK.asphalt.lift + 0.015, white = rwMat('white', { color: 0xf8fafc, rough: 0.7 });
+      const lift = RW_STAGE_LOOK.asphalt.lift + 0.015, white = rwMat('white', { color: 0xf1efe8, rough: 0.7, floor: 'asphalt' });
       const ang = Math.atan2(e.toX - e.x, e.toZ - e.z);
       const quad = (along, across, l, w, mat = white) => {
         // A flat marking `l` long (along the runway) and `w` wide, centred at (along, across) in world units

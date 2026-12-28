@@ -1,0 +1,29 @@
+const { it } = require('node:test');
+const assert = require('node:assert');
+const { loadReal } = require('./north-real');
+const { run } = loadReal();
+const json = c => JSON.parse(run(`JSON.stringify(${c})`));
+const ROAD = `{ id: 'r', type: 'road', pro: true, surface: 'asphalt', stage: null, prog: 1, x: 80.5, z: -28.2, toX: 90.1, toZ: -54.7, width: 5.6, ditches: true, culvert: { d: 0.5 }, headwalls: true, marked: true }`;
+
+it('a finished road has gravel shoulders, sunken ditches and its culvert end, all flat on the ground', () => {
+  const r = json(`(() => { const e = ${ROAD}, L = Math.hypot(e.toX - e.x, e.toZ - e.z), ux = (e.toX - e.x) / L, uz = (e.toZ - e.z) / L; return proRoadMesh(e).children.map(o => { const p = o.geometry.attributes.position, q = [Infinity, -Infinity, Infinity, -Infinity, 0]; let far = -Infinity, bad = 0;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i) - getIslandGroundHeight(x, z), w = Math.abs((x - e.x) * uz - (z - e.z) * ux); if (!Number.isFinite(y)) bad++; q[0] = Math.min(q[0], y); q[1] = Math.max(q[1], y); q[2] = Math.min(q[2], w); q[3] = Math.max(q[3], w); far = Math.max(far, (x - e.x) * ux + (z - e.z) * uz - L); }
+    const n = o.geometry.attributes.normal; let down = 0; for (let i = 0; i < n.count; i++) if (n.getY(i) <= 0) down++;
+    return { name: o.name, lo: q[0], hi: q[1], near: q[2], out: q[3], far, bad, down }; }); })()`);
+  const of = n => r.filter(o => o.name === n);
+  assert.ok(r.every(o => /^road /.test(o.name)), r.map(o => o.name).join());   // (nothing standing in the ground for a machine to go through)
+  for (const o of r) assert.ok(!o.bad && !o.down && o.lo > -0.16 && o.hi < 0.1, JSON.stringify(o));
+  assert.equal(of('road ditch').length, 1); assert.ok(of('road ditch')[0].lo < -0.13 && of('road ditch')[0].near > 2.8 + 0.3);
+  assert.ok(of('road shoulder').length >= 1 && of('road shoulder')[0].out > 2.8 + 0.5 && of('road culvert top').length === 1);
+  // (the asphalt and its lines end where the road ends)
+  for (const o of [...of('road bed'), ...of('road lines').slice(1)]) assert.ok(Math.abs(o.far) < 1e-3, `${o.name} ${o.far}`);
+});
+
+it('the base is laid as wide as the shoulders, and the ground lies under the ditch', () => {
+  assert.ok(run(`['loose', 'raked', 'basecompact'].every(k => RW_STAGE_LOOK[k].wide === RW_SHOULDER * 2)`));
+  assert.ok(run(`(() => { const e = { ...${ROAD}, id: 'r2' }; proRoadMesh(e); return [...roadUnderIds].some(k => k.startsWith('ditch:r2:')); })()`));
+});
+
+it('his snowshoes are left out of reach of the machines on his road', () => {
+  assert.ok(run(`(() => { state.worldEdits.push({ ...${ROAD}, id: 'r3', surface: 'works', stage: 'graded' }); const L = Math.hypot(9.6, 26.5), at = o => gearOnRoadWorks(85.3 + 26.5 / L * o, -41.45 + 9.6 / L * o); return at(7.7) && at(10.8) && !at(11.6); })()`));
+});

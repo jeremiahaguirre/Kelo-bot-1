@@ -346,8 +346,9 @@ function gearClearOfVehicles(x, z, mine) {
       });
     }
 const GEAR_TURNS = new Set(['crusher', 'screenplant']);
-// On a road he is building, or right beside it where his machines pass: never left there (the grader drove over them)
-const GEAR_ROAD_ROOM = 4.5;
+// On a road he is building, or beside it where his machines pass and turn: never left there (the grader drove over them, and the soil roller, that swings
+// wide for its second pass, over a pair 7.7 units from the road's line)
+const GEAR_ROAD_ROOM = 8.2;
 function gearOnRoadWorks(x, z) { return (state.worldEdits || []).some(e => e.type === 'road' && e.pro && e.stage && segDist(x, z, e) < (e.width || 0) / 2 + GEAR_ROAD_ROOM); }
 function gearWallSpot(p, mine = null) {
       if (Math.abs(p.x - HOUSE.x) < 3.5 && Math.abs(p.z - (HOUSE.z + HOUSE.d / 2)) < 3.5 || snowGearInHouse(p)) return { ...gearHomeSpot(), home: true };
@@ -367,7 +368,7 @@ function gearWallSpot(p, mine = null) {
       }
       // (no wall near: upright in the snow or the ground beside his way, not in it)
       const y = keloFloorAt(p.x, p.z);
-      for (let k = 0; !best && k < (mine ? 72 : 16); k++) {
+      for (let k = 0; !best && k < (mine ? 104 : 16); k++) {
         const a = k * Math.PI / 4, r = k < 8 ? 1.8 : k < 16 ? 2.6 : 2 + Math.floor(k / 8) * 1.2, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, f = gearFrontSpot({ x, z, ry: a + Math.PI });
         if (gearClearOfVehicles(x, z, mine) && !gearOnRoadWorks(x, z) && [[x, z], [f.x, f.z]].every(q => obstacleClearAt(q[0], q[1], KELO_RADIUS) && Math.abs(keloFloorAt(q[0], q[1]) - y) < 0.2)) best = { x, z, ry: a + Math.PI };
       }

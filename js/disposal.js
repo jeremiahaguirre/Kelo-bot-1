@@ -306,7 +306,7 @@ async function tipDirtIntoPit(truck, tip3 = null) {
         clump.scale.set(1.4, 0.7, 1.0);
         // the tailgate, behind the truck's middle (half its measured length; 3.6 for a truck not yet measured)
         const back = typeof drvSize === 'function' ? drvSize(truck, tMesh).len / 2 : 3.6;
-        const from = { x: tMesh.position.x - Math.cos(truck.rotY) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(truck.rotY) * back };
+        const from = { x: tMesh.position.x - Math.cos(tMesh.rotation.y) * back, y: tMesh.position.y + 1.4, z: tMesh.position.z + Math.sin(tMesh.rotation.y) * back };
         if (tip3) {
           // (down on the near flank of the heap, and lies there as part of it)
           const d = Math.hypot(tip3.x - from.x, tip3.z - from.z) || 1, k = Math.max(0, d - tip3.r * 0.55) / d, tx = from.x + (tip3.x - from.x) * k, tz = from.z + (tip3.z - from.z) * k, ty = getAnalyticalGroundHeight(tx, tz) + 0.2;

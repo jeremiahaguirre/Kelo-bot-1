@@ -14,7 +14,7 @@ function load() {
   runInCtx(ctx, 'var WORLD_DAY_MS = 12 * 60 * 60 * 1000; function worldHoursMs(h) { return h * WORLD_DAY_MS / 24; } function jobMinutesMs(m) { return m * WORLD_DAY_MS / 1440; } async function jobPhase() {}');
   runInCtx(ctx, src.match(/^const QUARRY_CRUSH_GAME_H.*$/m)[0].replace(/^const/, 'var'));
   runInCtx(ctx, 'var quarryBusy = null, quarryJobActive = false, quarryNoBlastDiaryKey = null;');
-  runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$/gm).join('\n').replace(/^const/gm, 'var'));
+  runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$|^var QUARRY_MAGAZINE.*$/gm).join('\n').replace(/^const/gm, 'var'));
   ['quarryShift', 'quarryMuckAt', 'quarryInSeat', 'quarryBringExcavator', 'quarryCrushRunning', 'quarryCrushStart', 'quarryCrushResume', 'quarryRunShift'].forEach(n => runInCtx(ctx, fn(n)));
   runInCtx(ctx, `
     globalThis.Q = { log: [], stock: { aggregate: 0, gravel: 0, fines: 0 }, shifts: 0, face: 0, benches: 0 };
@@ -27,7 +27,8 @@ function load() {
     globalThis.QUARRY_EXCAVATOR_RE = /excavator/; globalThis.QUARRY_TRUCK_RE = /dump truck/;
     globalThis.hasItem = () => true;
     globalThis.quarryState = () => Q;
-    globalThis.quarryReach = () => 10;
+    globalThis.quarryShotFace = () => ({ x: 43, z: 43 });
+    globalThis.quarryTipIntoHopper = async (tr, on, say, work) => { drives.push({ id: tr.id, into: 'hopper', ...on }); tr.load = 0; work.delivered = true; Q.crush = { tipped: Date.now(), until: 0 }; return true; };
     // (his excavator and dump truck: a shift needs both)
     const digger = { id: 'digger', name: 'An excavator', x: 0, z: 0 }, truck = { id: 'truck', name: 'A dump truck', load: 0, x: 7, z: 0, rotY: -Math.PI / 2 };
     globalThis.vehicleMeshes = { truck: {} }; globalThis.drives = [];
@@ -70,7 +71,7 @@ describe('quarry: the crusher is a plant that runs unattended', () => {
       return out;
     })()`);
     assert.equal(r.first, 'crushing');
-    // (loaded beside the excavator it rolls straight ahead first, and stays in the seat on to the crusher)
+    // (loaded beside the excavator it rolls straight ahead first, and he stays in the seat on to the crusher's hopper)
     const d = JSON.parse(runInCtx(ctx, 'JSON.stringify(drives.slice(-2))'));
     assert.deepEqual([d[0].id, d[0].x, d[0].z, d[0].stayIn, d[1].id, d[1].seated], ['truck', 7, 10, true, 'truck', true]);
     // 20 game minutes: 1/72 of a 12 h real world day = 600 s real

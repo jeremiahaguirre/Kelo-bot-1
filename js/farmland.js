@@ -491,7 +491,7 @@ function farmGateBody(v, me) {
       if (!S) return { nose: me.len / 2 + cx, tail: me.len / 2 + cx, side: 0, len: me.len };
       let l = Infinity, r = -Infinity;
       for (const b of B) { const w = Math.abs(b.ux) * b.hw + Math.abs(b.uz) * b.hl; l = Math.min(l, b.z - w); r = Math.max(r, b.z + w); }
-      return { nose: S.len / 2 + S.cx, tail: S.len / 2 - S.cx, side: (l + r) / 2, len: S.len };
+      return { nose: S.len / 2 + S.cx, tail: S.len / 2 - S.cx, side: (l + r) / 2, len: S.len, wide: r - l };
     }
 function farmGateWay(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
@@ -539,6 +539,18 @@ async function farmGateThrough(v, far) {
           await new Promise(r => setTimeout(r, 100));
         }
       } finally { if (manState.traj === traj) manState.traj = null; }
+    }
+// Out of the farm with a tool on that is wider than its gate (the tedder: 8.3 u, the opening 8): it cannot be done. He stuck it between the posts and tried
+// for 23 minutes, BUG-612
+function farmTooWide(v, target) {
+      if (!v || !state.farm || !farmSite() || !(state.farm.land.fenced >= 1) || typeof farmToolOn !== 'function' || !farmToolOn(v.id) || !farmInSite(v.x, v.z) || farmInSite(target.x, target.z) || typeof vsPlanBoxes !== 'function') return false;
+      const B = vsPlanBoxes(v); if (!B || !B.size) return false;
+      const D = farmGateBody(v, { len: 0 });
+      if (D.wide <= 2 * FARM_GATE_HALF_W - 0.1) return false;
+      const F = state.farm, tool = FARM_IMPLEMENTS[F.hitch && F.hitch.vid === v.id ? F.hitch.impl : 'header'];   // (or the combine's header)
+      state.speechBubble = `The ${tool ? tool.label.toLowerCase() : 'tool'} is wider than the farm's gate. It stays on the farm.`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return true;
     }
 // An ordinary drive (js/vehicles.js driveVehicle) of a farm tractor, alone or with its tool on: what of it lies inside the farm goes as on the farm's own jobs
 // (js/farm.js farmDrive): by the yard's road and lanes, out to before the gate, and home from where he has shut it behind him. The valley's driver took the

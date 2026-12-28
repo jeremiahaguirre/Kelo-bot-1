@@ -1962,6 +1962,7 @@ async function vehWaitClimbedOut(maxMs = 12000) {
     }
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
+      if (typeof farmTooWide === 'function' && farmTooWide(v, target)) return false;
       vehDriveRunning = v && v.id || true;
       const at = v && { x: v.x, z: v.z };
       try {

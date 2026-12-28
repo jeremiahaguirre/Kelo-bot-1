@@ -17,6 +17,14 @@ function rwDrainAt(e) {
       for (const x of [-1, 0, 1]) for (let i = -4; i <= 4; i++) { const p = at(x * RW_DRAIN.wide / 2, i / 4 * half); y = Math.max(y, getIslandGroundHeight(p.x, p.z)); }
       return { ...c, rot, half, W, y: y + 0.075, at };
     }
+// How far under T.y the ground's top is along the trench (local z from end to end; the road lies lower than the banks at its sides, up to 0.3: at one
+// height the pipe, the spoil and the edge hung over the road)
+const RW_TOPS = 13;
+function rwDrainTops(T) {
+      return Array.from({ length: RW_TOPS }, (_, i) => { const z = (i / (RW_TOPS - 1) * 2 - 1) * T.half; const near = [-1, 0, 1].flatMap(x => [-0.5, 0, 0.5].map(k => { const p = T.at(x * RW_DRAIN.wide / 2, Math.max(-T.half, Math.min(T.half, z + k * T.half * 2 / (RW_TOPS - 1)))); return getIslandGroundHeight(p.x, p.z); }));   // (the highest thereabouts: the drawn ground must not stand in the opening)
+        return Math.min(0, Math.max(...near) + 0.075 - T.y); });
+    }
+function rwTopAt(tops, half, z) { const q = Math.max(0, Math.min(0.99999, (z / half + 1) / 2)) * (RW_TOPS - 1), i = Math.floor(q); return tops[i] + (tops[i + 1] - tops[i]) * (q - i); }
 
 // --- How it is drawn -------------------------------------------------------------------------------------
 // The ground's own mesh stays whole (its cells are far too wide for a trench): what lies under the ground is seen through the opening only, at the depth where
@@ -26,7 +34,7 @@ function rwInGround(m, U) {
         Object.assign(s.uniforms, U);
         s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRwAt; varying vec2 vRwP;')
           .replace('#include <project_vertex>', '#include <project_vertex>\nvRwAt = (modelMatrix * vec4(transformed, 1.0)).xyz; vRwP = vec2(projectionMatrix[2][2], projectionMatrix[3][2]);');
-        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRwAt; varying vec2 vRwP; uniform vec3 rwO; uniform vec2 rwDir; uniform vec4 rwBox;\nfloat rwHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat rwNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rwHash(i), rwHash(i + vec3(1, 0, 0)), f.x), mix(rwHash(i + vec3(0, 1, 0)), rwHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rwHash(i + vec3(0, 0, 1)), rwHash(i + vec3(1, 0, 1)), f.x), mix(rwHash(i + vec3(0, 1, 1)), rwHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }')
+        s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRwAt; varying vec2 vRwP; uniform vec3 rwO; uniform vec2 rwDir; uniform vec4 rwBox; uniform float rwTops[' + RW_TOPS + ']; uniform float rwHalf;\nvec2 rwLocal(vec2 l) { return vec2(l.x * rwDir.x - l.y * rwDir.y, l.x * rwDir.y + l.y * rwDir.x); }\nfloat rwTop(float z) { float q = clamp((z / rwHalf + 1.0) * 0.5, 0.0, 1.0) * ' + (RW_TOPS - 1) + '.0, t = 0.0; for (int i = 0; i < ' + RW_TOPS + '; i++) t += rwTops[i] * max(0.0, 1.0 - abs(q - float(i))); return rwO.y + t; }\nfloat rwHash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\nfloat rwNoise(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(rwHash(i), rwHash(i + vec3(1, 0, 0)), f.x), mix(rwHash(i + vec3(0, 1, 0)), rwHash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(rwHash(i + vec3(0, 0, 1)), rwHash(i + vec3(1, 0, 1)), f.x), mix(rwHash(i + vec3(0, 1, 1)), rwHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }')
           .replace('#include <color_fragment>', `#include <color_fragment>
 #ifdef RW_SOIL
   diffuseColor.rgb *= 0.6 + 0.8 * rwNoise(vRwAt * 9.0);
@@ -35,13 +43,13 @@ function rwInGround(m, U) {
   diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.0, 1.0, rwO.y - vRwAt.y);`)
           .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   float rwDepth = gl_FragCoord.z;
-  if (vRwAt.y < rwO.y) {
+  if (rwHalf > 0.0 && vRwAt.y < rwTop(rwLocal(vRwAt.xz - rwO.xz).y)) {
     if (cameraPosition.y <= rwO.y) discard;
     vec3 rwLook = vRwAt - cameraPosition;
-    float rwT = (rwO.y - cameraPosition.y) / rwLook.y;
-    vec3 rwQ = cameraPosition + rwLook * rwT;
-    vec2 rwL = rwQ.xz - rwO.xz;
-    vec2 rwXZ = vec2(rwL.x * rwDir.x - rwL.y * rwDir.y, rwL.x * rwDir.y + rwL.y * rwDir.x);
+    // (the ground's top there is not one height: from its highest down to it in a few goes)
+    float rwT = (rwO.y - cameraPosition.y) / rwLook.y; vec3 rwQ; vec2 rwXZ;
+    for (int i = 0; i < 4; i++) { rwQ = cameraPosition + rwLook * min(rwT, 1.0); rwXZ = rwLocal(rwQ.xz - rwO.xz); rwT = (rwTop(rwXZ.y) - cameraPosition.y) / rwLook.y; }
+    rwT = min(rwT, 1.0); rwQ = cameraPosition + rwLook * rwT; rwXZ = rwLocal(rwQ.xz - rwO.xz);
     if (rwXZ.x < rwBox.x || rwXZ.x > rwBox.y || rwXZ.y < rwBox.z || rwXZ.y > rwBox.w) discard;
     float rwZ = (viewMatrix * vec4(rwQ - normalize(rwLook) * (0.004 + 0.03 * rwT), 1.0)).z;
     rwDepth = clamp((vRwP.x * rwZ + vRwP.y) / (-rwZ) * 0.5 + 0.5, 0.0, 1.0);
@@ -62,23 +70,70 @@ const rwDrainRough = (a, b) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 
 const RW_PIPE_TURN = 0.45;
 function rwPipeAt(W, k, p) {
       const D = RW_DRAIN, a = Math.min(1, p / RW_PIPE_TURN), b = Math.max(0, (p - RW_PIPE_TURN) / (1 - RW_PIPE_TURN)), half = W / 2 + 0.65, yaw = (1 - a) * Math.PI / 2, x = a < 1 ? D.beside + (1 - a) * (half - 1) : D.beside * (1 - b);
-      const by = D.r + 0.95, hx = x + Math.sin(yaw) * (half - 0.4) + Math.cos(yaw) * by, hz = Math.cos(yaw) * (half - 0.4) - Math.sin(yaw) * by;
-      return { x: k * x, yaw: k * yaw, he: { x: k * Math.max(hx, D.wide / 2 + D.edge), z: hz * (1 - 0.75 * b) }, to: { x: k * x, z: Math.cos(yaw) * (half - 0.4) * (1 - 0.75 * b) } };
+      const by = D.r + 0.85, hx = x + Math.sin(yaw) * (half - 0.4) + Math.cos(yaw) * by, hz = Math.cos(yaw) * (half - 0.4) - Math.sin(yaw) * by;
+      // (rolling it he is at its middle: he walks there along it once it is swung round, rwPipeIn)
+      if (b > 0) return { x: k * x, yaw: 0, he: { x: k * Math.max(x + by, D.wide / 2 + D.edge), z: 0 }, to: { x: k * x, z: 0 } };
+      return { x: k * x, yaw: k * yaw, he: { x: k * hx, z: hz }, to: { x: k * x + k * Math.sin(yaw) * (half - 0.4), z: Math.cos(yaw) * (half - 0.4) } };
+    }
+// Where his palms are on it: on the back of it, high up, either side of what he looks at (null: it is over the edge, out of his hands)
+const RW_PALM = { up: 0.9, apart: 0.3 };
+function rwPipePalms(T, k, p) {
+      const P = rwPipeAt(T.W, k, p), D = RW_DRAIN, a = RW_PALM.up;
+      if (p > RW_PIPE_TURN && Math.abs(P.x) < D.wide / 2 - 0.1) return null;
+      const ax = Math.sin(P.yaw), az = Math.cos(P.yaw), y = T.y + rwPipeLies(T, P) + D.r, dx = P.he.x - P.to.x, dz = P.he.z - P.to.z, along = dx * ax + dz * az, bx = dx - along * ax, bz = dz - along * az, n = Math.hypot(bx, bz) || 1, r = D.r * 1.03;
+      const at = s => { const q = T.at(P.to.x + bx / n * r * Math.cos(a) + ax * s * RW_PALM.apart, P.to.z + bz / n * r * Math.cos(a) + az * s * RW_PALM.apart); return new THREE.Vector3(q.x, y + r * Math.sin(a), q.z); };
+      return { l: at(1), r: at(-1) };
+    }
+// He moves it so far with his hands on it; it goes on only as he comes along with it. False: broken off, 'unreachable': he could not come along
+async function rwPipePush(e, T, to, ms) {
+      const c = e.culvert, k = c.k, hands = () => rwPipePalms(T, k, c.pipe || 0); let last = Date.now(), held = 0;
+      const turn = () => { const P = rwPipeAt(T.W, k, c.pipe || 0), q = T.at(P.to.x, P.to.z); return Math.atan2(q.x - state.botPos.x, q.z - state.botPos.z); };
+      keloDoing('rollPipe'); setKeloReach(hands, 60000); keloReach.walk = true;
+      try {
+        state.botRotY = turn(); await earthWait(900); last = Date.now();
+        while ((c.pipe || 0) < to) {
+          await keloNextFrame(); const now = Date.now(), dt = Math.min(100, now - last); last = now;
+          if (e.culvert !== c || !(state.worldEdits || []).includes(e)) return false;
+          const P = rwPipeAt(T.W, k, c.pipe || 0), h = T.at(P.he.x, P.he.z), off = Math.hypot(h.x - state.botPos.x, h.z - state.botPos.z);
+          state.targetPos = h; if (off < 0.15) state.botRotY = turn();
+          if (off > RW_PIPE_LAG) { held += dt; if (held > 15000) return 'unreachable'; continue; }
+          held = 0; c.pipe = Math.min(to, (c.pipe || 0) + dt / ms); const R = rwDrains.get(e.id); if (R) rwDrainPose(R);
+        }
+        return true;
+      } finally { clearKeloReach(hands); keloReach.walk = false; keloDoing(null); }
+    }
+const RW_PIPE_LAG = 0.3;   // units: so far may he be behind it
+// Swung round by one end, then from its middle rolled over the edge
+async function rwPipeIn(e, T) {
+      const c = e.culvert;
+      for (const [from, to] of [[0, RW_PIPE_TURN], [RW_PIPE_TURN, 1]]) {
+        if ((c.pipe || 0) >= to) continue;
+        c.pipe = Math.max(c.pipe || 0, from ? from + 1e-6 : 0); const P = rwPipeAt(T.W, c.k, c.pipe);
+        if (!(await rwDrainStand(T, P.he.x, P.he.z, P.to.x, P.to.z))) return 'unreachable';
+        const r = await rwPipePush(e, T, to, 14000); if (r !== true) return r;
+      }
+      return true;
+    }
+// How high over T.y the ground is under it, lying there (its highest along it: it is stiff)
+function rwPipeLies(T, at) {
+      const half = T.W / 2 + 0.65; let y = -Infinity;
+      for (const z of [-0.95, -0.5, 0, 0.5, 0.95]) { const p = T.at(at.x + Math.sin(at.yaw) * z * half, Math.cos(at.yaw) * z * half); y = Math.max(y, getIslandGroundHeight(p.x, p.z)); }
+      return y - T.y + 0.02;
     }
 function rwDrainMesh(e) {
-      const T = rwDrainAt(e), D = RW_DRAIN, g = new THREE.Group(), n = D.spots, L = T.half * 2, seg = L / n, w = D.wide / 2;
+      const T = rwDrainAt(e), D = RW_DRAIN, tops = rwDrainTops(T), top = z => rwTopAt(tops, T.half, z), g = new THREE.Group(), n = D.spots, L = T.half * 2, seg = L / n, w = D.wide / 2;
       g.position.set(T.x, T.y, T.z); g.rotation.y = T.rot; g.name = 'road drain';
-      const U = { rwO: { value: new THREE.Vector3(T.x, T.y, T.z) }, rwDir: { value: new THREE.Vector2(Math.cos(T.rot), Math.sin(T.rot)) }, rwBox: { value: new THREE.Vector4(-w, w, -T.half, -T.half) } };
-      const mat = o => rwInGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...o }), U), soil = mat({ defines: { STANDARD: '', RW_SOIL: '' } }), steel = mat({ roughness: 0.42, metalness: 0.65 }), pale = mat({ roughness: 0.85 });
+      const U = { rwO: { value: new THREE.Vector3(T.x, T.y, T.z) }, rwDir: { value: new THREE.Vector2(Math.cos(T.rot), Math.sin(T.rot)) }, rwBox: { value: new THREE.Vector4(-w, w, -T.half, -T.half) }, rwTops: { value: tops }, rwHalf: { value: T.half } }, U2 = { ...U, rwHalf: { value: 0 } };   // (U2: the pipe's own, beside the trench it is a thing on the ground as any: 0)
+      const mat = (o, u = U) => rwInGround(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, ...o }), u), soil = mat({ defines: { STANDARD: '', RW_SOIL: '' } }), steel = mat({ roughness: 0.42, metalness: 0.65 }, U2), pale = mat({ roughness: 0.85 });
       const add = (geo, m, name, to = g) => { const q = new THREE.Mesh(geo, m); q.name = name; q.receiveShadow = true; q.renderOrder = -2; to.add(q);   // (first: the ground behind the opening is not worked out as well)
         return q; };
       const dirt = (c, x, y, z) => { const k = rwDrainRough(x * 2 + y * 3, z * 2); c.setHex(y > -0.3 ? 0x7a6047 : 0xc79a6a).multiplyScalar(1 + k * 0.12); };   // (the dark topsoil above, clay under it)
       // the four sides, facing in
-      const side = (len, x, z, ry) => { const q = new THREE.PlaneGeometry(len, D.deep, Math.ceil(len * 4), 5); q.translate(0, -D.deep / 2, 0); q.rotateY(ry); q.translate(x, 0, z); rwDrainPaint(q, dirt); return add(q, soil, 'road drain trench'); };
+      const side = (len, x, z, ry) => { const q = new THREE.PlaneGeometry(len, D.deep, Math.ceil(len * 4), 5); q.translate(0, -D.deep / 2, 0); q.rotateY(ry); q.translate(x, 0, z); { const P = q.attributes.position; for (let k = 0; k < P.count; k++) P.setY(k, P.getY(k) + top(P.getZ(k)) * (1 + P.getY(k) / D.deep)); } rwDrainPaint(q, dirt); return add(q, soil, 'road drain trench'); };
       side(L, -w, 0, Math.PI / 2); side(L, w, 0, -Math.PI / 2); side(D.wide, 0, -T.half, 0); side(D.wide, 0, T.half, Math.PI);
       const floors = [], heaps = [], lips = [];
       // (the crumbled edge along it)
-      const lip = (s, z0) => { const rows = 9, P = [], I = []; for (let i = 0; i <= rows; i++) { const z = z0 + i / rows * seg, k = rwDrainRough(z * 3, s * 5); [[-0.05 + k * 0.05, -0.05], [0.08 + k * 0.06, 0.045 + k * 0.03], [0.34 + k * 0.14, -0.08]].forEach(q => P.push(s * (w + q[0]), q[1], z)); }
+      const lip = (s, z0) => { const rows = 9, P = [], I = []; for (let i = 0; i <= rows; i++) { const z = z0 + i / rows * seg, k = rwDrainRough(z * 3, s * 5); [[-0.05 + k * 0.05, -0.05], [0.08 + k * 0.06, 0.045 + k * 0.03], [0.34 + k * 0.14, -0.08]].forEach(q => P.push(s * (w + q[0]), q[1] + top(z), z)); }
         for (let i = 0; i < rows; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 3; if (s > 0) I.push(a, b, a + 1, a + 1, b, b + 1); else I.push(a, a + 1, b, a + 1, b + 1, b); }
         const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(I); q.computeVertexNormals(); rwDrainPaint(q, c => c.setHex(0x6b5338)); return add(q, soil, 'road drain trench'); };
       for (let i = 0; i < n; i++) {
@@ -89,7 +144,7 @@ function rwDrainMesh(e) {
         const h = new THREE.SphereGeometry(1, 16, 7, 0, Math.PI * 2, 0, Math.PI / 2), P = h.attributes.position;
         for (let k = 0; k < P.count; k++) { const y = P.getY(k), r = 1 + rwDrainRough(P.getX(k) * 3 + i, P.getZ(k) * 3) * 0.12; P.setXYZ(k, P.getX(k) * r, y * y * (1 + rwDrainRough(P.getX(k) * 4, P.getZ(k) * 4 + i) * 0.12), P.getZ(k) * r); }
         rwDrainPaint(h, (c, x, y, zz) => c.setHex(0x745b41).multiplyScalar(0.88 + rwDrainRough(x * 6 + i, zz * 6 + y * 5) * 0.22)); h.computeVertexNormals();
-        const q = add(h, soil, 'road drain spoil'); q.castShadow = true; q.position.set(-(e.culvert.k || 1) * D.heap, -0.12, z * D.bank); heaps.push(q);
+        const q = add(h, soil, 'road drain spoil'); q.castShadow = true; q.position.set(-(e.culvert.k || 1) * D.heap, -0.12 + top(z * D.bank), z * D.bank); heaps.push(q);
       }
       // the pipe: corrugated steel, open at both ends
       const pl = T.W + 2 * 0.65, bore = new THREE.CylinderGeometry(D.r, D.r, pl, 28, Math.round(pl * 12), true), B = bore.attributes.position;
@@ -108,7 +163,7 @@ function rwDrainMesh(e) {
         const c = new THREE.BoxGeometry(D.wide - 0.08, D.deep, 0.33, 6, 1, 2); c.translate(0, D.deep / 2, 0); rwDrainPaint(c, (q, x, y, zz) => q.setHex(0x9d9b94).multiplyScalar(1 + rwDrainRough(x * 5, zz * 5 + y) * 0.06));
         const m = add(c, pale, 'culvert headwall'); m.position.set(0, -D.deep, z); walls.push(m);
       }
-      const R = { e, g, T, U, floors, heaps, lips, pipe, bore: bore2, forms, walls, seg };
+      const R = { e, g, T, U, U2, top, floors, heaps, lips, pipe, bore: bore2, forms, walls, seg };
       rwDrains.set(e.id, R); rwDrainPose(R);
       return g;
     }
@@ -116,11 +171,13 @@ function rwDrainMesh(e) {
 function rwDrainPose(R) {
       const c = R.e.culvert, D = RW_DRAIN, k = c.k || 1, on = (v, i) => Math.max(0, Math.min(1, v - i)), dug = c.dug || 0, fill = c.fill || 0, pipe = c.pipe || 0;
       R.lips.forEach((q, i) => q.forEach(m => { m.visible = on(dug, i) > 0.5 && on(fill, Math.floor(i / 2)) < 0.9; }));
-      R.floors.forEach((m, i) => { const f = on(dug, i), b = on(fill, Math.floor(i / 2)); m.visible = f > 0; m.position.y = -D.deep * f * (1 - b); const h = R.heaps[i], a = f * (1 - b); h.visible = a > 0.02; h.scale.set(1.08 + 0.08 * Math.sin(i * 2.3), 0.12 + (0.66 + 0.1 * Math.sin(i * 1.7)) * a, 1.15); });
+      R.floors.forEach((m, i) => { const f = on(dug, i), b = on(fill, Math.floor(i / 2)); m.visible = f > 0; m.position.y = -D.deep * f * (1 - b) + R.top(-R.T.half + (i + 0.5) * R.seg) * (1 - f * (1 - b)); const h = R.heaps[i], a = f * (1 - b); h.visible = a > 0.02; h.scale.set(1.08 + 0.08 * Math.sin(i * 2.3), 0.12 + (0.66 + 0.1 * Math.sin(i * 1.7)) * a, 1.15); });
       R.U.rwBox.value.w = -R.T.half + R.seg * Math.min(D.spots, Math.max(0, dug));
       // (rolled over the edge it goes down into it: on the ground, over the lip, down on the floor)
       const at = rwPipeAt(R.T.W, k, pipe), x = at.x, lip = D.wide / 2 - 0.1, down = Math.max(0, Math.min(1, (lip - Math.abs(x)) / (lip * 0.75))), low = -D.deep + D.r + 0.04;
-      R.pipe.position.set(x, D.r - 0.06 + (low - D.r + 0.06) * down * down, 0); R.pipe.rotation.set(0, at.yaw, pipe > RW_PIPE_TURN || !pipe ? -x / D.r : 0, 'YXZ');
+      const on0 = down < 1 ? rwPipeLies(R.T, at) + D.r : 0, y = on0 + (low - on0) * down * down;
+      R.U2.rwHalf.value = down > 0 ? R.T.half : 0;
+      R.pipe.position.set(x, y, 0); R.pipe.rotation.set(0, at.yaw, pipe > RW_PIPE_TURN || !pipe ? -x / D.r : 0, 'YXZ');
       R.bore.visible = pipe < 0.6 || pipe >= 1;   // (half in, its dark inside showed as a line where it goes under)
       R.forms.forEach((m, i) => { m.visible = (c.forms || 0) > i && fill < 0.02; });
       R.walls.forEach((m, i) => { const w = on(c.wall || 0, i); m.visible = w > 0; m.scale.y = Math.max(0.01, w * 1.03); });
@@ -247,10 +304,8 @@ async function rwLayDrain(t, e, mixer, pour) {
       }
       // 2. the pipe rolled in from beside it
       if ((c.pipe || 0) < 1) {
-        const P0 = rwPipeAt(T.W, k, c.pipe || 0);
         say('the pipe goes in', 'Corrugated steel, 45 centimetres across. Swing it round, over the edge and down.');
-        if (!(await rwDrainStand(T, P0.he.x, P0.he.z, P0.to.x, P0.to.z))) return 'unreachable';
-        if (!(await rwDrainMove(e, 'pipe', 1, 11000, () => { const P = rwPipeAt(T.W, k, c.pipe), h = T.at(P.he.x, P.he.z), q = T.at(P.to.x, P.to.z); state.targetPos = h; if (Math.hypot(h.x - state.botPos.x, h.z - state.botPos.z) < 0.15) state.botRotY = Math.atan2(q.x - state.botPos.x, q.z - state.botPos.z); }))) return false;
+        { const r = await rwPipeIn(e, T); if (r !== true) return r; }
         const need = rwNeeds(t.data); { const a = rwShare(t.data, need, 'culvert'); rwUse('culvert', a); rwUsedFor(t.data, 'culvert', a); }
         return kept();
       }

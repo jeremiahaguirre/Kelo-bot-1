@@ -1414,17 +1414,26 @@ function rwEndGeo(e, W) {
 const RW_DITCH = [[0.5, 0.004, 0x5f5446, 1], [0.78, -0.03, 0x665a4a, 0.75], [1.05, -0.13, 0x463b2f, 1], [1.3, -0.145, 0x3a3027, 1], [1.55, -0.12, 0x4a3f33, 1], [1.85, -0.03, 0x665a4a, 0.66], [2.15, 0.006, 0x665a4a, 0]];
 const rwWaver = (d, s) => Math.sin(d * 1.1 + s * 2) * 0.5 + Math.sin(d * 2.7 + s * 5 + 1.3) * 0.3 + Math.sin(d * 6.1 + s) * 0.2;
 function rwDitchAt(s, d, len) { const r = Math.max(0, Math.min(1, Math.min(d, len - d) / 1.4)), k = r * r * (3 - 2 * r); return { out: rwWaver(d, s) * 0.16, up: k, on: k * (0.9 + 0.1 * rwWaver(d * 1.7, s + 3)) }; }
-// The culvert's end in the ditch's side: the headwall's concrete top, level with the ground, its face down the slope, and the pipe's mouth in it
+// The culvert's end in the ditch's side: a straight block of concrete at one height (every point of it laid on the dug ground, it bent like cloth), its top
+// level with the highest ground along it, its face down the slope with the pipe's mouth in it, its ends and foot down in the soil, that lies against it
+const RW_HEADWALL = { half: 0.8, back: 0.62, front: 0.81, foot: 1.16, top: 0.062, face: -0.125, deep: 0.7 };
 function rwCulvertGeo(e, W) {
-      const len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, pos = [], col = [], idx = [], c = new THREE.Color();
-      const nor = [], put = (s, o, u, y, hex, face = 0) => { const w = (W / 2 + o) * s, d = e.culvert.d * len + u, x = e.x + dx * d + dz * w, z = e.z + dz * d - dx * w; pos.push(x, getIslandGroundHeight(x, z) + y, z); c.setHex(hex); col.push(c.r, c.g, c.b); nor.push(dz * s * face, Math.sqrt(1 - face * face), -dx * s * face); return pos.length / 3 - 1; };
-      const tri = (s, a, b, d) => (s > 0 ? idx.push(a, b, d) : idx.push(a, d, b));
+      const H = RW_HEADWALL, len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len, pos = [], col = [], nor = [], idx = [], c = new THREE.Color();
       for (const s of [-1, 1]) {
-        const rows = [-0.8, -0.4, 0, 0.4, 0.8].map(u => [[0.62, 0.062, 0xffffff], [0.8, 0.052, 0xf2efe8], [0.81, 0.05, 0xa39d92, 0.85], [1.16, -0.125, 0x837d72, 0.85]].map(q => put(s, q[0], u, q[1], q[2], q[3])));
-        for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < 3; j++) { const [a, b, p, q] = [rows[i][j], rows[i + 1][j], rows[i][j + 1], rows[i + 1][j + 1]]; tri(s, a, b, p); tri(s, p, b, q); }
-        // (the mouth: 45 cm across, upright in the face)
-        const m = put(s, 0.99, 0, -0.024, 0x070707, 0.95), R = Array.from({ length: 15 }, (_, k) => { const a = k / 14 * Math.PI * 2, v = Math.cos(a); return put(s, 0.99 + 0.12 * v, Math.sin(a) * 0.3, -0.024 - 0.06 * v, 0x070707, 0.95); });
-        for (let k = 0; k < 14; k++) tri(s, m, R[k + 1], R[k]);
+        const at = (o, u) => { const w = (W / 2 + o) * s, d = e.culvert.d * len + u; return [e.x + dx * d + dz * w, e.z + dz * d - dx * w]; };
+        const high = o => Math.max(...[-1, -0.5, 0, 0.5, 1].map(u => getIslandGroundHeight(...at(o, u * H.half)))), top = Math.max(high(H.back), high(H.front)) + H.top, foot = high(H.foot) + H.face;
+        // (a flat face: its corners [out, along, height] in turn round it, the way it looks; its ends and foot take some of the sky's light: straight sideways they were black)
+        const face = (Q, out, up, along, hex) => { const n0 = pos.length / 3, n = [dz * s * out + dx * along, up, -dx * s * out + dz * along]; for (const [o, u, y] of Q) { const [x, z] = at(o, u); pos.push(x, y, z); c.setHex(hex); col.push(c.r, c.g, c.b); nor.push(...n); }
+          const [A, B, C] = [0, 1, 2].map(i => new THREE.Vector3(...pos.slice((n0 + i) * 3, (n0 + i) * 3 + 3))), flip = B.sub(A).cross(C.sub(A)).dot(new THREE.Vector3(...n)) < 0; for (let i = 1; i < Q.length - 1; i++) flip ? idx.push(n0, n0 + i + 1, n0 + i) : idx.push(n0, n0 + i, n0 + i + 1); };
+        const h = H.half, low = Math.min(top, foot) - H.deep, run = H.foot - H.front, slope = Math.hypot(run, top - foot) || 1, fo = (top - foot) / slope, fu = run / slope;
+        face([[H.back, -h, top], [H.back, h, top], [H.front, h, top], [H.front, -h, top]], 0, 1, 0, 0xffffff);
+        face([[H.front, -h, top], [H.front, h, top], [H.foot, h, foot], [H.foot, -h, foot]], fo, fu, 0, 0x9a948a);
+        face([[H.foot, -h, foot], [H.foot, h, foot], [H.foot, h, low], [H.foot, -h, low]], 0.8, 0.6, 0, 0x837d72);
+        face([[H.back, -h, top], [H.back, h, top], [H.back, h, low], [H.back, -h, low]], -1, 0, 0, 0xa39d92);
+        for (const k of [-1, 1]) face([[H.back, k * h, top], [H.front, k * h, top], [H.foot, k * h, foot], [H.foot, k * h, low], [H.back, k * h, low]], 0, 0.6, k * 0.8, 0xa39d92);
+        // (the mouth: 45 cm across, in the face, a hair before it)
+        const mid = 0.985, r = Math.min(0.12, run / 2 - 0.04), y = o => top + (foot - top) * (o - H.front) / run + 0.006;
+        face(Array.from({ length: 16 }, (_, k) => { const a = k / 16 * Math.PI * 2, o = mid + r * Math.cos(a); return [o, Math.sin(a) * 0.3, y(o)]; }), fo, fu, 0, 0x070707);
       }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
     }

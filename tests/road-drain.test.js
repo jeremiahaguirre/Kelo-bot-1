@@ -9,13 +9,13 @@ const WORK = `${ROAD} const did = [], ex = { id: 'ex', name: 'A KX308 excavator'
   const t = { id: 't', title: 'Road', step: 3, status: 'active', data: { editId: 'r1', width: 5.6, ditched: true, lengthM: 18, areaM2: 60 } }; state.agenda = [t]; rwEdit = () => e; rwGearOwned = k => (k === 'excavator' ? EX : null); findVehicle = () => mixer;
   rwSay = () => {}; rwRender = () => {}; savePersistentBrainState = () => {}; rwNeeds = () => ({ culvert: 1 }); rwUse = (k, a) => used.push(k + a); hasItem = () => true; useReadyMixFor = () => used.push('mix'); gainSkill = () => {}; setCarriedObject = () => {}; earthWait = async () => {}; rwClearLine = async () => {};
   driveVehicle = async (v, to, label, o) => { did.push(v.id); if (v.id === 'ex' && NOROOM) return false; Object.assign(v, { x: to.x, z: to.z, rotY: (o && o.rotY) || 0 }); return true; }; keloAtVehicle = () => true; vehClimbIn = async () => {}; vehClimbOut = async () => {}; excavatorRest = async () => true; tripReverse = async () => true;
-  walkToJobSpot = async p => { did.push('walk'); state.botPos = { ...p }; return true; }; rwDrainSpade = () => {}; rwDrainMove = async (q, key, to) => { did.push(key + to); q.culvert[key] = to; return true; }; rwDrainBucket = async (x, q, T, i) => { did.push('bucket'); q.culvert.dug = i + 1; return true; };`;
+  walkToJobSpot = async p => { did.push('walk'); state.botPos = { ...p }; return true; }; rwDrainSpade = () => {}; rwPipePush = async (q, T, to) => { did.push('pipe' + to); q.culvert.pipe = to; return true; }; rwDrainMove = async (q, key, to) => { did.push(key + to); q.culvert[key] = to; return true; }; rwDrainBucket = async (x, q, T, i) => { did.push('bucket'); q.culvert.dug = i + 1; return true; };`;
 const RUN = `const out = []; for (let i = 0; i < 9; i++) { const r = await RW_STEP_RUN.drain(t); out.push(r); if (r !== false) break; } return [out, did.filter(q => q !== 'walk'), used, e.culvert, e.headwalls, t.data.headwalls];`;
 describe('the drain under his road', () => {
   it('dug by the excavator, the pipe in, forms, both walls, shut: in that order, the pipe and the concrete used once', async () => {
     const [out, did, used, c, h, jh] = await play(`const EX = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, NOROOM = false; ${WORK.replace("ex = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, ", '')} ${RUN}`);
     assert.deepEqual(out, [false, false, false, true]);
-    assert.deepEqual(did, ['ex', ...Array(6).fill('bucket'), 'pipe1', 'mx', 'wall1', 'wall2', 'fill1', 'fill2', 'fill3']);
+    assert.deepEqual(did, ['ex', ...Array(6).fill('bucket'), 'pipe0.45', 'pipe1', 'mx', 'wall1', 'wall2', 'fill1', 'fill2', 'fill3']);
     assert.deepEqual(used, ['culvert1', 'mix']); assert.deepEqual(c, { d: 0.5 }); assert.ok(h && jh);
   });
   it('no room for the excavator: he digs it with the shovel, and it is not left', async () => {
@@ -34,5 +34,20 @@ describe('the drain under his road', () => {
   it('a culvert from an older save lies under the ground already: no trench, nothing in the way', async () => {
     const r = await play(`${ROAD} e.culvert = { d: 0.5 }; rwDrainLook = -1e9; rwDrainFrame(); return [rwDrainOpen(e), rwDrainOpen({}), worldObstacles.length];`);
     assert.deepEqual(r, [false, false, 0]);
+  });
+  it('his palms lie on the pipe, either side of him, while he swings it and rolls it, and let go when it is over the edge', async () => {
+    const r = await play(`const T = { W: 5.6, half: 3.55, y: 2, at: (x, z) => ({ x, z }) }; const out = []; getIslandGroundHeight = () => 1.925;
+      for (const k of [1, -1]) for (let p = 0; p <= 1; p += 0.05) { const h = rwPipePalms(T, k, p), P = rwPipeAt(5.6, k, p); if (!h) { out.push([p, null]); continue; } const y = 1.925 + 0.02 + RW_DRAIN.r;
+        const off = q => { const dx = q.x - P.x, dz = q.z, a = dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw); return Math.abs(Math.hypot(a, q.y - y) - RW_DRAIN.r); }; const him = P.he;
+        out.push([p, Math.max(off(h.l), off(h.r)), Math.hypot(h.l.x - h.r.x, h.l.z - h.r.z), Math.max(...[h.l, h.r].map(q => Math.hypot(q.x - him.x, q.z - him.z)))]); }
+      return out;`);
+    const on = r.filter(q => q[1] !== null); assert.ok(on.length > 28);
+    for (const [p, off, apart, far] of on) { assert.ok(off < 0.02, p + ' off ' + off); assert.ok(Math.abs(apart - 0.6) < 1e-6); assert.ok(far < 1.3, p + ' far ' + far); }
+    assert.equal(r.find(q => q[0] > 0.9)[1], null); assert.ok(r.filter(q => q[0] < 0.8).every(q => q[1] !== null));
+  });
+  it('he comes no further with it: the pipe waits for him, and in the end it is out of reach', async () => {
+    const r = await play(`${ROAD} e.culvert = { d: 0.5, open: true, k: 1, dug: 6, pipe: 0 }; let now = 1e6; Date.now = () => now; keloNextFrame = async () => { now += 50; }; earthWait = async () => {}; rwDrains.clear();
+      const T = rwDrainAt(e); state.botPos = T.at(0, 30); const a = await rwPipePush(e, T, 1, 1000), stood = e.culvert.pipe; return [a, stood, keloReach.fn === null, keloReach.walk, keloClip.hint];`);
+    assert.deepEqual(r, ['unreachable', 0, true, false, null]);
   });
 });

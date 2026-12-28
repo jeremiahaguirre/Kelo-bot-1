@@ -12,7 +12,8 @@ it('a finished road has gravel shoulders, sunken ditches and its culvert end, al
     return { name: o.name, lo: q[0], hi: q[1], near: q[2], out: q[3], far, bad, down }; }); })()`);
   const of = n => r.filter(o => o.name === n);
   assert.ok(r.every(o => /^road /.test(o.name)), r.map(o => o.name).join());   // (nothing standing in the ground for a machine to go through)
-  for (const o of r) assert.ok(!o.bad && !o.down && o.lo > -0.16 && o.hi < 0.1, JSON.stringify(o));
+  // (the headwalls are straight blocks standing in the soil: only their top is near the ground)
+  for (const o of r) assert.ok(!o.bad && (o.name === 'road culvert top' ? o.hi < 0.2 : !o.down && o.lo > -0.16 && o.hi < 0.1), JSON.stringify(o));
   assert.equal(of('road ditch').length, 1); assert.ok(of('road ditch')[0].lo < -0.13 && of('road ditch')[0].near > 2.8 + 0.3);
   assert.ok(of('road shoulder').length >= 1 && of('road shoulder')[0].out > 2.8 + 0.5 && of('road culvert top').length === 1);
   // (the asphalt and its lines end where the road ends)
@@ -31,4 +32,14 @@ it('his snowshoes are left out of reach of the machines on his road', () => {
 it('set aside to board a machine, his snowshoes stay off on the way back to it, and only then', () => {
   assert.deepEqual(json(`(() => { const v = { id: 'gv', name: 'A dump truck', kind: 'truck', x: 200, z: 0 }; state.vehicles.push(v); state.riding = null; const out = [], at = (x, tx) => { gearRun.aboard = 'gv'; state.botPos = { x, z: 0 }; state.targetPos = { x: tx, z: 0 }; out.push(gearBoarding(), gearRun.aboard); };
     at(212, 203); at(212, 260); at(260, 203); state.riding = 'gv'; at(203, 203); state.riding = null; state.vehicles.pop(); at(212, 203); return out; })()`), [true, 'gv', false, null, false, null, false, null, false, null]);
+});
+
+it('a headwall is a straight block at one height, wherever the ground beside the road was dug', () => {
+  const r = json(`(() => { const e = { ...${ROAD}, id: 'r9', x: 0, z: 0, toX: 30, toZ: 0 }, G = getIslandGroundHeight; getIslandGroundHeight = (x, z) => 2 + 0.3 * Math.sin(x * 2.3) + 0.05 * z;
+    try { const p = rwCulvertGeo(e, 5.6).attributes.position, out = { '-1': { t: [], back: [] }, 1: { t: [], back: [] } }; let lowest = Infinity;
+      for (let i = 0; i < p.count; i++) { const s = p.getZ(i) < 0 ? -1 : 1, o = Math.abs(p.getZ(i)) - 2.8, y = p.getY(i); lowest = Math.min(lowest, y); if (i % (p.count / 2) < 4) out[s].t.push(y); }
+      const g = s => Math.max(...[-0.8, -0.4, 0, 0.4, 0.8].map(u => getIslandGroundHeight(15 + u, s * (2.8 + RW_HEADWALL.back))));
+      return [-1, 1].map(s => [Math.max(...out[s].t) - Math.min(...out[s].t), Math.max(...out[s].t) - g(s), out[s].t.length]).concat([[lowest]]); } finally { getIslandGroundHeight = G; } })()`);
+  for (const [d, over, n] of r.slice(0, 2)) { assert.ok(n >= 4); assert.ok(d < 1e-6, 'bent by ' + d); assert.ok(over >= 0 && over < 0.1, 'over ' + over); }
+  assert.ok(r[2][0] < 1.6);
 });

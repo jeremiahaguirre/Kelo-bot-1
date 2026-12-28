@@ -7,9 +7,12 @@ Live = main js of 07e3465c. LA on, seed 7 unless said.
 4. Every job has a play on both builds (every-job-n7.json, mixed builds). Slower LA ones settled: the surf is real new time in the water.
 5. c3f8f626 friends step out of a moving machine's way (js/companions.js): tests pass, NOT proven in a play. The forklift touched "Robot friend" only in its group; alone neither build touches.
 ## Open, in this order
-1. trip:pickup right after trip:bike: "turned-back" at 0 s on ours (3 runs), live 172.5 s; alone 187 s true. trip:bike 208 / 146 s at equal metres. Trace: j-bp.js (o/bp-n10, o/bp-live in the scratchpad, lost with it).
-2. makerWeldRun: he 8.30 / 2.98 s, a foot in an unnamed BufferGeometry at (51.42,0.16,-23.7), 6.6 s; hit.py names it (j-weld.js).
-3. runWeldJob 0.16 / 0.06, runAsphaltPlant 0.60 / 0.50, haasvs1 0.07 / 0. For others: returnVehicleHome, drive:bulldozer, garage:oil truck (he 5.37 s on ours, live not read).
+1. trip:pickup is NO loss (settled): it gave up only after garage:body pickup, which leaves the truck broken (oil 100). Played as body, bike, pickup, live and ours both turn back at once. After the bike trip alone both finish (190 / 178 s). Same way: groups must be made up alike on both builds, or --group 1.
+   Small, on both: a broken-down truck makes him say "I can't get over to the pickup truck from here", which is not the reason.
+2. BUG-587 trip:bike alone 207.9 / 146.4 s, seeds 7, 11, 23 alike. All of it on the way home from (-160,-143): along the open road he plans one short manoeuvre after another (notes loop-none, manoeuvre-planning, rig-loop len 8, manoeuvre-done, route, again), about 2 u/s; live does two and rides on. all-jobs-lp.cjs shows it (--only '^trip:bike$', field lg). Not cured, cause in js/driving.js or js/manoeuvre.js not looked for. After other jobs it is 159.5 / 157.2.
+2b. makerWeldRun: the unnamed thing is the welding table's top (2.4 x 0.05 x 1.4 at (50.7,1.58,-24.7)). He stands at (51.42,-23.7) at "Fitting part 2 of 5" with his trunk 7.3 cm in its edge, 7 s; live's probe (one play) does not have it among its longest. One seed. Not cured; look at where weldWalkTo('fit') stops.
+3. garage:oil truck: he 5.37 s on ours, live not read (yours). touch-n10-alone.json: the batch as far as it got (17 of 36 or more), go on with it. Forklift: replay in its group (do:... as in touch-n9-groups.json) before it is called cured.
+   runWeldJob 0.16 / 0.06, runAsphaltPlant 0.60 / 0.50, haasvs1 0.07 / 0. For others: returnVehicleHome, drive:bulldozer, garage:oil truck (he 5.37 s on ours, live not read).
 4. The touches of the rest: touch-n9-groups.json holds the first part (131 pairs). Go on: put it as <out>/results.json, e3.sh. Never stop it in the middle: cut groups give false losses (seen: four). Then all that is worse alone, --group 1.
 5. BUG-586 quarry:shift (live too), BUG-583, BUG-511.
 6. The 80 trips' own touches (0.09 s, 0.26 with LA, must be 0): not begun. tab.txt with q.sh and tab2.py (put the build's name in).

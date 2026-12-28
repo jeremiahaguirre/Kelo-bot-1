@@ -280,7 +280,7 @@ function quarryJoin(root, to, one = false) {
       });
       for (const [kind, { A, m, list }] of sets) {
         const lists = (one ? [1] : [0, 1, 2, 3]).map(f => list.map(o => { const L = typeof vehicleLists !== 'undefined' && vehicleLists.get(o.geometry); return L ? (f ? L.far[f - 1] : L.near) : o.geometry.index; }));
-        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); dark = one && kind === 'dark', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark ? list[0].geometry.attributes.color.itemSize : 3;
+        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const dark = one && kind === 'dark', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark ? list[0].geometry.attributes.color.itemSize : 3;
         const arr = Object.fromEntries(all.map(a => [a, new Float32Array(n * size(a))])); n = 0;
         for (const o of list) {
           const q = o.geometry.attributes, c = q.position.count; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);

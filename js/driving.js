@@ -54,9 +54,7 @@ function drvSize(v, m) {
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
-        // (a bike without the soft shadow under it: that is 0.9 u longer than the bike, and it was planned and turned at that length, BUG-594)
-        const soft = v.kind === 'bike' ? m.userData.contactShadow : null;
-        m.traverse(o => { if (o.isMesh && o.visible && o !== soft && o.name !== 'cab' && !(o.parent && o.parent.name === 'cab')) box.expandByObject(o); });
+        m.traverse(o => { if (o.isMesh && o.visible && o.name !== 'cab' && !(o.parent && o.parent.name === 'cab')) box.expandByObject(o); });
         m.rotation.y = r; m.updateMatrixWorld(true);
         const s = box.getSize(new THREE.Vector3());
         // (the body's own width: the bounding box also holds mirrors, a blade's ends and the like)

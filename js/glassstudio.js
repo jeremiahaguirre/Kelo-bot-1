@@ -922,7 +922,7 @@ registerWorkshopMachine({
       // the pipe warmer, before the jacks or after them)
       goFrom: i => (i <= 4 ? 0 : i <= 6 ? 6 : i <= 12 ? 7 : i),
       title: `Blowing ${job.product ? wsWhat(job.product).replace(/hand-blown /i, "") : `a glass ${kind}`} in the glass studio`, product: piece.name,
-      speech: 'Didymium glasses and Kevlar gloves on. The furnace is at 2100 degrees.',
+      speech: 'Kevlar gloves for this one. The furnace is at 2100 degrees.',
       stops: [
         // a blowpipe out of the pipe warmer, warm so the glass sticks
         step('pipewarmer', async ctx => {

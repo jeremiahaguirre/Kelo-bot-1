@@ -121,6 +121,22 @@ function practiceWaypoint(v, kind, level, i) {
       return { x: v.x + 8, z: v.z };
     }
 
+// A real place for a round on wheels or tracks: a turning pad, a road or the farm's field road, 30 to 90 units off, that the planner which drives him says it
+// can get to (js/driving.js drvPlanFor). The old spot, 10 units off in any direction, was 5 for the grain truck: he got in, rolled on and said he had done it
+const PRACTICE_ROUND = { near: 30, far: 90, slow: 45, asks: 4 };
+async function practicePlace(v, kind, level) {
+      if (/^(air|balloon|boat|snowmobile)$/.test(kind) || typeof drvPlanFor !== 'function' || typeof KELO_ROADS === 'undefined') return null;
+      const R = PRACTICE_ROUND, small = /^(bike|scooter)$/.test(kind), far = /^(excavator|bulldozer|dozer|roller|paver)$/.test(kind) || /excavator|bulldozer|roller|paver/i.test(v.name) ? R.slow : R.far, out = [];
+      const add = (x, z, pad) => { const d = Math.hypot(x - v.x, z - v.z); if (d >= R.near && d <= far) out.push({ x, z, w: (pad && !small ? 0 : 40) + Math.abs(d - Math.min(far, 45 + level * 5)) + Math.random() * 20 }); };
+      for (const r of KELO_ROADS) { if (r.area || r.walkOnly || (r.kind === 'path' && !small) || !r.pts) continue; const pad = /_pad/.test(r.id);
+        if (pad) { const a = r.pts[0], b = r.pts[r.pts.length - 1]; add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, true); continue; }
+        for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 12)); for (let k = 1; k <= n; k++) add(ax + (bx - ax) * k / n, az + (bz - az) * k / n, false); } }
+      if (typeof farmSite === 'function' && farmSite() && typeof FARM_FIELD_ROAD_XM === 'number') for (let dm = 15; dm <= 150; dm += 15) { const p = farmWorld(FARM_FIELD_ROAD_XM, dm); add(p.x, p.z, true); }
+      out.sort((a, b) => a.w - b.w);
+      for (const p of out.slice(0, R.asks)) { let way = null; try { way = await drvPlanFor(v, p); } catch (e) { way = null; } if (Array.isArray(way) && way.length) return { x: p.x, z: p.z }; }
+      return null;
+    }
+
 // One real practice session
 async function practiseSkill(c, visitor = null) {
       if (!c || skillSessionRunning) return false;
@@ -157,10 +173,10 @@ async function practiseSkill(c, visitor = null) {
           : level < 5 ? `More practice ${c.label}.${who} I want to go a little further this time.` : `Let's see how smoothly I can do this now.${who}`;
         renderAllUI();
         for (let i = 0; i < laps; i++) {
-          const wp = practiceWaypoint(v, c.kind, level, i);
+          const wp = await practicePlace(v, c.kind, level) || practiceWaypoint(v, c.kind, level, i);
           // (he could not get to it: no practice happened, so none is counted and nothing is said of it; a practice lap
           // is driven on its own wheels or tracks, never taken on the low-loader, js/lowloader.js)
-          if ((await driveVehicle(v, wp, `Practising ${c.label} (run ${i + 1} of ${laps + 1})`, { ownPower: true })) === false) { renderAllUI(); return false; }
+          if ((await driveVehicle(v, wp, `Practising ${c.label}${laps > 1 ? ` (run ${i + 1} of ${laps})` : ''}`, { ownPower: true })) === false) { renderAllUI(); return false; }
           if (typeof fuelLeft === 'function' && typeof fuelNeededBy === 'function' && fuelNeededBy(v) && fuelLeft(v) <= 0) break;
         }
         // And back to where it lives (the e-scooter wheeled in at its dock: ridden there it was left standing across it, and he got stuck between it and the post)

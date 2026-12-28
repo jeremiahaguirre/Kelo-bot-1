@@ -1,16 +1,18 @@
-# Driving #69 (2026-12-28), branch fix/whole-roads (Driving #68's handoff: git show 847898c9c:.claude/handoffs/fix-whole-roads.md). No PR.
-Code tip a0e0fdcff: trial/update4c 74984ff89 merged (87571b3c6), then the bike's rule and tests. Code of a0e0fdcff is tested; later commits are notes, tools and tables only.
-Checks on a0e0fdcff: test files picked with --base 7edc06497 (live): 628 files, 5388 of 5388; smoke 168 real models, 0 page errors; build:site and build:web good. Trips beside live (7edc06497), 80 parts, 220 trips: 0 lost, 4 won (bike to -10,6), touches from 2 cm up nowhere more than live; 21460 m for live's 21216, 13888 s for 12678. Every trip: fix-whole-roads/trips-table.txt.
-Longer by over 30 % and NOT traced: pickup into the garage hall and out (70 to 92 s, same 64 m), dump truck home without LA (24 to 35 s). The dump truck to 72,-60 (15 to 30 s) starts from another stop: with the trip before it 55 s for live's 52.
-## Done
-- LONG TRIPS, common cause: (1) waitForDriveArrival looked every 0.5 s whether a manoeuvring vehicle is near enough; now also 10 times a second whether it goes away again (dump truck's loop at its place). (2) A long truck (MAN_CORNER_LEN) whose turning spot is over DRV_SPOT_FAR 15 u off looks for a turn from where it stands first (js/driving.js). (3) manRouteAim (js/manoeuvre.js): the turn ends where it has room to stand. (4) fuelTowWay takes a stop only if the hose can be walked from with the trailer as that way leaves it.
-- What stays longer has a reason: compactor (parks at -34.5, meant), grader to 62,-106 and home (bay 51.9 beside Pass Road's lane: a turn out of the row), excavator 28 u further east (fuel trailer), short trips: getting in and out takes about 5 to 10 s longer (doors by hand), the metres are the same.
-- BIKE: js/bikehand.js; live's bike fails home from 0.8,7.8 as well (played). A plan of 3 or more times to and fro counts as none for a bike.
-- Tests changed: drive-back-off (far turning place only after no turn was found), solid.test WRITERS (bikehand.js 2), new bike-by-hand.test.js.
-- scripts/solid-parts.cjs drives: waits 0.6 s after setting him down. Without it his drawn body glided 190 u to the truck and the climb-in waited 80 s for it: a fault of the play, not of the game.
-## Open: BUG-630, haul:paver far (list of trial f4ddc918d; mkrun.js + hj.sh <build> <out>, traced, 4 min)
-Both builds alike up to the loading place, where the paver stands 0.2 u apart (the arrival rule). Set down at the far site, the low-loader at (154.5,-22) heading east finds NO way home on either build (artic-way-none after a few ms, three back-outs in vain) and stays with its tail at the paver. The paver at (131.7,-21.8), heading 3.0, has to turn west beside it, by short legs: on 74984ff89 it gets free at the third try (0.5 u off its place), on a0e0fdcff it gives up 31.9 u off. Luck by centimetres. Then nothing gets home on either (paver 167 / 181 u off, low-loader 232 u off both). To look at first: why no way home (the search's band round from and goal? is there a loop by the plants, the mixer's own way goes round 146..292, -22..-57), and pulling the low-loader on ahead when it finds none, so that the paver has room. Live gives up on the way out.
+# Driving #70 (2026-12-28), branch fix/whole-roads (Driving #69's handoff: git show a62395f:.claude/handoffs/fix-whole-roads.md). No PR.
+The last check round on the final code is running as this is written; its result is in the message to the coordinator (4271 of 4271 affected tests with --base 74984ff89 passed two small commits earlier; smoke 168 real models, 0 page errors; both builds good).
+## BUG-630, cured. Paver to (100,-22) and home, low-loader home: true with seeds 7 and 11, with and without LA (before: false in all four)
+1. With LA: llWayOut took the way home for granted from 260 u on, so the paver was let down 31 u off where the rig can't turn. Now looked at from everywhere (it finds ways from 420 u, under 0.7 s).
+2. Without LA: the rig stood with its trailer turned 0.11 rad, but its shape on the map was one straight box; his way to the cab led through the trailer. Now two boxes (llTwoBoxes; js/machinepark.js, js/driving.js drvOtherVehicles).
+3. A haul left state.isPracticing on, so returnVehicleHome refused. lowloaderTransport puts it back.
+4. Let down more than 8 u off its place and facing another way, the machine waits until the rig has gone home (llTurnsBeside). Unit test only: no play since has let one down away from its place.
+5. Excavator to (72,-60) never left its bay (sent sideways out of it): llLoadPlace getsOut, only for a machine in its own bay.
+6. Dozer to (100,-22): he could not get round the rig standing along the walking grid's edge (x 88): js/scene.js pathGridEdge looks 36 u along it, was 9.
+Live fails: excavator to (72,-60) and to (-150,-100), dozer to (100,-22).
+## The two slow ones: right as they are
+Pickup in the garage hall: the same drives to the metre; four times in and out of the cab, 2 to 3.5 s longer each (doors by hand). Dump truck home without LA: the trip before it ends 11 s sooner facing the other way, so the turn falls in the way home; the two together 72 s on both.
+## BUG-618: the spoil goes to a side clear of every road (js/mining.js digOnRoad), old piles on a road are moved. Unit tests only, not played.
 ## Next
-BUG-630, then home 11 and farm 8 whole (none begun), roads.jpg, BUG-618, 600, 605, 606. New, without number: the flat 16-cornered ground shadow under every land vehicle (contactShadow, js/vehicles.js), on live too; it also counts in the bike's measured size (BUG-594).
-## Tools
-Trips: trial-update4/setup.sh <S>/T, live's results from trips-live.tar.xz into T/o, table.l (part order, build name in column 2), q.sh table.l 3, cmp.py T/o. tr.sh <build> <la> <parts> traces, cmp2.py compares, t/trc.py prints. bikefilm.py makes the bike's film part (paths by sed). Trips play on the game's own clock: tests may run beside them.
+Home 11 and farm 8 as whole roads (not begun), roads.jpg, BUG-600 (js/roadworks.js base: 1 + t/3 minutes at the stockpile, then the load is just shown: it needs something that loads it), 605, 606.
+New, no numbers: the dump truck comes to stand 40 degrees crooked in its bay beside the excavator (73.0,-160.6; "near-enough", js/vehiclesolid.js vsStopped).
+## Tools (paths by sed; set-up: trial-update4/setup.sh, the job list and jt.cjs from trial/update4c, tr.cjs from here)
+h.sh <build> <la> <seed> <kind> <x> <z> a whole haul out and home, 3 to 12 min; no.sh its notes; pr.sh a short play with vehicles put down (out.js, far.js: ways home from places; lp.js: the loading place); ct.py trips beside the table. The play tool holds isPracticing: a way home goes through own(...).

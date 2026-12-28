@@ -197,6 +197,15 @@ describe('follow camera: third person over his shoulder', () => {
     assert.ok(r.least > 0.95, `nearest to him ${r.least.toFixed(2)}`); assert.ok(r.off < 0.3, `it got there (${r.off.toFixed(2)} off)`);
   });
 
+  it('he in his room, its door shut before the lens: one cut in to him after a second and a half, not four seconds of door', { skip: !has }, () => {
+    const cutAt = outside => JSON.parse(run(`(() => { ${SETUP}
+      const room = [__box(-3, 3, 4, 4.2), __box(-3, 3, -3, -2.8), __box(-3.2, -3, -3, 4.2), __box(3, 3.2, -3, 4.2)], cast = (o, d, a, far) => { let h = Infinity; for (const b of room) h = Math.min(h, __hit(b, o, d, a, far)); return h <= far ? h : Infinity; };
+      const S = { x: 0, y: 2, z: 2 }, V = { p: { x: 1, y: 2, z: 5 }, s: { ...S }, trail: [{ x: 1.5, y: 2 - FCAM_UP, z: 5.2 }], still: 3, blockT: 0, clearT: 0, stuckT: 0, lostT: 0, short: false, reach: 99, cuts: 0, quick: 1 };
+      let t = 0; for (; t < 8 && !V.cuts; t += 1 / 30) { V.lostT = ${outside} ? V.lostT + 1 / 30 : 0; fcamLensStep(V, S, Math.PI, 0, 3, 1 / 30, cast, null); }
+      return JSON.stringify({ t, cuts: V.cuts, z: V.p.z }); })()`));
+    const r = cutAt(true); assert.equal(r.cuts, 1); assert.ok(r.t > 1.5 && r.t < 2.4, `after ${r.t.toFixed(1)} s`); assert.ok(r.z < 4, 'in the room with him');
+  });
+
   it('something thin between them does not draw the view in', { skip: !has }, () => {
     const r = sim(`${brief}
       const posts = []; for (let z = 0; z < 40; z += 4) posts.push(__box(-0.15, 0.15, z, z + 0.3, 5));

@@ -177,7 +177,7 @@ const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right 
 const FCAM_FOV_IN = 56, FCAM_UP_IN = 0.02, FCAM_NEED = 2.8;
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
-const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4;
+const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4, FCAM_SHUT_S = 1.6;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
@@ -486,8 +486,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   V.round = round;
   // (no way at all, for longer than a moment: a clean cut to right behind him, in front of what is there)
   // (nor one along his steps that gets it nowhere: he in his room, the lens still outside it, FCAM_OUTSIDE_S long)
-  if (V.stuckT > 2.5 && (!round || V.lostT > FCAM_OUTSIDE_S)) {
-    V.lostT = 0;
+  // (he in his room, the door shut behind him, and the lens stands before it: nothing to wait for. The packing shed's cooler: four seconds of door)
+  if ((V.stuckT > 2.5 && (!round || V.lostT > FCAM_OUTSIDE_S)) || (V.lostT > FCAM_SHUT_S && V.halt > 0.7 && V.stuckT > 0)) {
+    V.lostT = V.halt = 0;
     const wall = cast(S, dir, 0.1, dist + 1), g = at(Math.max(0.6, Math.min(dist, wall - EXPLORE_ARM_KEEP)));
     P.x = g.x; P.y = g.y; P.z = g.z; V.stuckT = 0; V.cuts++;
     return P;
@@ -542,6 +543,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     P.x += d.x * go; P.y += d.y * go; P.z += d.z * go;
   }
   if (floorAt) { const f = floorAt(P.x, P.z) - 0.5; if (P.y < f) P.y = f; }
+  V.halt = Math.hypot(P.x - x0, P.y - y0, P.z - z0) < 0.3 * dt ? (V.halt || 0) + dt : 0;
   return P;
 }
 

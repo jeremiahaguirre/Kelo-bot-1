@@ -1,4 +1,4 @@
-// (Farm year #1: DUMPS)
+// (Farm year #1: DUMPS; undrawn frames move the things' matrices on as a drawn one does: without it, with the camera off the farm, the tractor stood in the tool it had just set down)
 // (Farm join #5: page errors print their whole stack; DUMP, OFFMS)
 // S=<scratch with farm.json> [SITEID=west] [SEED=7] [STEP=33] [LEVEL=fast] [NODRAW=1 [PROF=1]] [SAVE=file] [PRE='js before the game'] [THEN=second.js: the page loaded again in the middle, his save as it is] node play.cjs <_site> <play.js> [json arg]   The built game on its own clock with the saved farm, nothing drawn: runs play.js, the body of an async function (C, arg, H), and prints what it returns.
 // H.go(ms) lets time pass, H.until(fn, ms), H.at(x, z) a place in the farmhouse, H.start(fn) one of his activities begun as his own, H.farm() all buildings done
@@ -21,7 +21,7 @@ const path = require('path'), fs = require('fs'), { chromium } = require('playwr
     const C = window.__clock; window.alert = () => {}; let f0 = C.real(); const go = C.go; C.go = ms => { f0 = C.real(); return go(ms); }; performance.now = () => C.now + Math.min(8, C.real() - f0);   // (a slow picture must not run ahead and back: the follow camera flew out into the yard)
    
     window.H = { say: s => console.log('PLAY ' + s), free: true, go: async ms => { const e = C.now + ms; while (C.now < e) { if (!H.free) { state.isPracticing = true; if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; } await C.go(STEP); } }, until: async (fn, ms) => { const e = C.now + ms; while (C.now < e) { if (fn()) return true; await H.go(STEP); } return false; },
-      at: (x, z) => farmInAt('farmhouse', x, z), draw: on => { renderWorld = on ? H.rw : () => { renderer.info.render.frame++; }; },
+      at: (x, z) => farmInAt('farmhouse', x, z), draw: on => { renderWorld = on ? H.rw : () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; },
       boot: async () => { await C.idle(); while (C.now < 20000) { if (typeof state !== 'undefined') state.isPracticing = true; await C.go(50); } H.rw = renderWorld; H.draw(false); },
       dump: async n => { if (!window.__dump) return; savePersistentBrainStateNow(); await __dump(n, JSON.stringify({ ...localStorage })); await __dump(n + '.off', String(Math.round((window.__off || 0) + C.now + 2000))); },
       hold: () => { decideNextAction = async () => {}; getStuckInSnow = () => {}; agendaTick = goalsTick = runAutonomousLifeTick = runFamiliarRoutineTick = agendaLifeTick = () => false; tryActivity = async () => false; needsTick = () => {}; },

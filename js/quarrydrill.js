@@ -66,6 +66,7 @@ function quarrySheer(a, b) {
 let quarryWayKept = null;
 function quarryFootWay(from, to) {
       if (typeof state === 'undefined' || state.riding || !state.quarry || state.quarry.stage < 5) return null;
+      if (quarryDrill.held) return null;   // (at the drill's levers he goes where it goes: the way ahead of him across the last shot's notch counted as shut, and it left him behind)
       const B = quarryGroundBox();
       if (Math.max(from.x, to.x) < B.minX || Math.min(from.x, to.x) > B.maxX || Math.max(from.z, to.z) < B.minZ || Math.min(from.z, to.z) > B.maxZ) return null;
       const K = quarryWayKept, now = performance.now(), face = state.quarry.face;
@@ -341,8 +342,10 @@ function quarryFaceWhole(face, r = 10) {
 
 // --- The row ---------------------------------------------------------------------------------------
 // The holes stand behind the crest in the middle of the road, 3 m from the edge; for each, where the drill stands so that its steel is over it
+// (the notch of the last shot not closed yet, somebody was looking: it reaches 4.1 u over the road's edge, and the drill keeps its tracks clear of it)
+function quarryNotchBy(Q) { const f = quarryShotFace(Q); return typeof earthDeltaAt === 'function' && earthDeltaAt(f.x, f.z) < -1 ? 2 : 0; }
 function quarryRowPlan(Q) {
-      const R = quarryBenchRoad(Q), r = R.r0 + 4.9, out = [], U = QD.u, ox = (QD.feed[0] + QD.steel) * U, oz = QD.feed[2] * U;
+      const R = quarryBenchRoad(Q), r = R.r0 + 4.9 + quarryNotchBy(Q), out = [], U = QD.u, ox = (QD.feed[0] + QD.steel) * U, oz = QD.feed[2] * U;
       for (let i = 0; i < QUARRY_ROW; i++) {
         const a = QUARRY_ROAD.face + (i - (QUARRY_ROW - 1) / 2) * QUARRY_ROW_GAP / r, h = quarryRoadPoint(R, a, r), b = Math.atan2(-Math.sin(a), -Math.cos(a));   // (nose along the road, on toward the west)
         const c = Math.cos(b), s = Math.sin(b); out.push({ x: h.x - ox * c - oz * s, z: h.z + ox * s - oz * c, b, hole: h });
@@ -352,7 +355,7 @@ function quarryRowPlan(Q) {
 // The drill's way between two places by the bench road: on to it at its foot, or straight on along it from where it stands
 function quarryDrillWay(Q, to) {
       const R = quarryBenchRoad(Q), D = quarryDrill, ang = p => Math.atan2(QUARRY_MOUTH.x - p.x, QUARRY_MOUTH.z - p.z), on = p => { const d = Math.hypot(QUARRY_MOUTH.x - p.x, QUARRY_MOUTH.z - p.z), a = ang(p); return d > R.r0 - 1 && d < R.r1 + 2 && a > R.a0 && a < R.a1 + 0.1; };
-      const r = R.r0 + 4.6, a = on(D) ? ang(D) : R.a0, b = on(to) ? ang(to) : R.a0, s = Math.sign(b - a) || 1, da = 3 / r, out = [];
+      const r = R.r0 + 4.6 + quarryNotchBy(Q), a = on(D) ? ang(D) : R.a0, b = on(to) ? ang(to) : R.a0, s = Math.sign(b - a) || 1, da = 3 / r, out = [];
       for (let q = a + (on(D) ? s * da : 0); (b - q) * s > (on(to) ? da : -1e-9); q += s * da) out.push(quarryRoadPoint(R, q, r));
       out.push({ x: to.x, z: to.z }); return out;
     }

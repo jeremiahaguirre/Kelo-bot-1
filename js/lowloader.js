@@ -32,6 +32,16 @@ function llAxleX(ll) { return LL_AXLE - llExt(ll); }
 // the stages' slides for an extension e (the first stage goes out first)
 // Extended, its rear axles are steered (forced steering, as such lowbeds have): it tracks as a trailer half the
 // extension shorter (est.), the point lowloaderFrame pulls toward the kingpin
+// The rig as two straight boxes, tractor and trailer, where its trailer stands turned to it: [{ x, z, a, hl }] (null: in line). x0, x1: its two ends
+// along itself, units from the tractor's origin. As one straight box its tail was 1.7 u beside where it is drawn: his way to the cab led through the
+// trailer, he stood there and the rig never got home (BUG-630)
+const LL_IN_LINE = 0.02;   // radians
+function llTwoBoxes(ll, x, z, a, x0, x1) {
+      const yaw = Number(ll.trailerYaw) || 0;
+      if (Math.abs(yaw) < LL_IN_LINE) return null;
+      const kp = LL_KINGPIN * HV_U, kx = x + Math.cos(a) * kp, kz = z - Math.sin(a) * kp, t = a + yaw, f = LL_DECK_FRONT * HV_U, c = (f + x1) / 2, b = (x0 - kp) / 2;
+      return [{ x: x + Math.cos(a) * c, z: z - Math.sin(a) * c, a, hl: (x1 - f) / 2 }, { x: kx + Math.cos(t) * b, z: kz - Math.sin(t) * b, a: t, hl: -b }];
+    }
 function llTrackX(ll) { return LL_AXLE - llExt(ll) / 2; }
 function llExtSlides(e) { const a = Math.min(e, LL_EXT_STAGE); return [a, Math.max(0, e - a)]; }
 const LL_RAMP = { up: -1.35, down: Math.asin(LL_DECK_Y / LL_RAMP_LEN) };   // ramp angles (radians about the width)
@@ -672,8 +682,9 @@ async function llWayOut(ll, d, rotY) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!bay || typeof drvCell !== 'function') return true;
       const a = bay.rotY || 0, from = { x: d.x, z: d.z, h: rotY + Math.PI / 2, straight: true }, goal = { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN, h: a + Math.PI / 2 };
-      const far = Math.hypot(goal.x - from.x, goal.z - from.z) > 260;   // (far out it has the road, and all the room there is. Not at 234: with LA it let the paver down by the east shore and never got home)
-      return far || (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
+      // (however far off: from 420 u the look takes under a second. It was taken for granted from 200, then from 260 u on, for the road there. 269 u off, with
+      // LA, the paver was let down before the gravel plant, where the rig can't turn, while its own place had two ways home, BUG-630)
+      return (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none
 // How far back along these poses [{ x, z, h, ax, az, d }] its trailer has room: what it has driven over was free then, and may not be now. (It backed
@@ -1628,8 +1639,10 @@ function llTransportWanted(v, target, opts) {
       return Math.hypot(target.x - v.x, target.z - v.z) > LL_TRANSPORT_MIN;
     }
 async function lowloaderTransport(v, to, job) {
+      // (the haul holds isPracticing, llCarryRun: left on after a drive that was no job's of his, he was never free again and the paver was not fetched home, BUG-630)
+      const held = state.isPracticing;
       llRecovering = true; llHauling = v.id;
-      try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; }
+      try { return await llTransportRun(v, to, job); } finally { llRecovering = false; llHauling = null; state.isPracticing = held; }
     }
 // The land round the place it goes to, looked over before the way there is planned: what was built there since is on the map then
 const LL_LAND = 90;
@@ -1733,6 +1746,12 @@ function llUnderHall(x, z, pad = 1) {
       return [typeof NORTH_HANGAR !== 'undefined' && NORTH_HANGAR, typeof GARAGE_HALL !== 'undefined' && GARAGE_HALL, typeof WORKSHOP_HANGAR !== 'undefined' && WORKSHOP_HANGAR]
         .some(H => H && Math.abs(x - H.x) < H.w / 2 + pad && Math.abs(z - H.z) < H.d / 2 + pad);
     }
+// Is this way more to the side of machine v than ahead of it or behind, once it is its own length off?
+function llSetsOffAside(v, way, len) {
+      let x = v.x, z = v.z, left = len;
+      for (const p of way) { const L = Math.hypot(p.x - x, p.z - z); if (L >= left) { x += (p.x - x) * left / L; z += (p.z - z) * left / L; break; } left -= L; x = p.x; z = p.z; }
+      return Math.abs(Math.sin(Math.atan2(-(z - v.z), x - v.x) - (v.rotY || 0))) > 0.8;
+    }
 async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
@@ -1831,6 +1850,16 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       cands.sort((p, q) => p.lb - q.lb);
       if (far) for (let i = 0; i < cands.length; i++) for (let k = cands.length - 1; k > i; k--) if (cands[k].rotY === cands[i].rotY && Math.hypot(cands[k].x - cands[i].x, cands[k].z - cands[i].z) < 15) cands.splice(k, 1);
       if (far) maintNote('lowloader-far-places', { n: cands.length, first: cands.slice(0, 3).map(c => [c.x, c.z, c.rotY].map(q => +q.toFixed(1))) });
+      // (a way that sets off sideways from a machine in its bay with no room to turn round there is none: in the Machine Park the excavator was
+      // sent to a place straight east of it, turned against its neighbour until it gave up, and was not hauled)
+      let tight = null;
+      const getsOut = way => {
+        if (!way || !way.length) return way !== null;
+        // (only in its bay, its neighbours beside it: beside the garage hall it does get round, and was hauled from there)
+        const bay = tight === null && typeof homeBayFor === 'function' ? homeBayFor(v) : null;
+        if (tight === null) tight = Boolean(bay) && Math.hypot(v.x - bay.x, v.z - bay.z) < 3 && typeof articRoom === 'function' && !articRoom(v, { x: v.x, z: v.z }, [{ x: v.x, z: v.z }], vb.len / 2 + 0.5)(v.x + Math.cos(a) * (vb.cx || 0), v.z - Math.sin(a) * (vb.cx || 0));
+        return !tight || !llSetsOffAside(v, way, vb.len);
+      };
       let best = null, tries = 0;
       for (const c of cands) {
         if ((best && c.lb >= best.cost) || (far && (best || tries++ >= LL_FAR_TRIES)) || (!far && spare && !best && tries++ >= LL_FAR_TRIES)) break;
@@ -1842,7 +1871,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         // (and the machine gets there on its own tracks: with LA he was sent to a place beside the parked paver, "the way is blocked", BUG-547;
         // and on from there with the machine on it: it loaded the excavator in the garage yard and did not get out of it again, BUG-337)
-        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost) && (!c.move || typeof drvPlanFor !== 'function' || (await drvPlanFor(v, c)) !== null)) {
+        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost) && (!c.move || typeof drvPlanFor !== 'function' || getsOut(await drvPlanFor(v, c)))) {
           // (plain: a place it does not get on from is kept too, but looked past: the paver was loaded beside the rig's own place and stood there on its deck)
           const on = !look || await llWayOn(ll, c.q, dest, v);
           if (!on && !plain) continue;
@@ -1940,6 +1969,12 @@ function llBesideTaken(v, target, opts) {
       if (typeof scheduleReturnHome === 'function') scheduleReturnHome(v);
       return true;
     }
+// Has v, just let down, so far to go still and so much to turn for it that the rig is in its way? (On the spot itself it only shifts a little)
+const LL_TURNS = { off: 8, by: 0.6 };   // units, radians
+function llTurnsBeside(v, target) {
+      const dx = target.x - v.x, dz = target.z - v.z, a = Math.atan2(-dz, dx) - (v.rotY || 0);
+      return Math.hypot(dx, dz) > LL_TURNS.off && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > LL_TURNS.by;
+    }
 // Every drive of a tracked machine farther than that goes this way; the last metres on its own tracks
 if (typeof driveVehicle === 'function') {
   const llBaseDrive = driveVehicle;
@@ -1951,13 +1986,17 @@ if (typeof driveVehicle === 'function') {
         // (let down beside a place that is taken, a wall 2 u from it: that is as near as it gets. Driven on, the paver turned in the corner of the
         // garage hall until it stood wedged there, the haul was "not there" and it did not get out again for the way home)
         const beside = llBesideTaken(v, target, opts), last = () => driveVehicle(v, target, label, Object.assign({}, opts || {}, { ownPower: true })), off = () => Math.hypot(v.x - target.x, v.z - target.z);
+        // (let down away from its place and facing another way: it would turn round beside the rig's tail, and the paver got free there or not by a hand's
+        // breadth, BUG-630. The rig goes home first)
+        const first = !beside && !(opts && opts.keepRig) && llTurnsBeside(v, target) && state.vehicles.find(x => x.id === llLastRig);
+        if (first) await llRigHome(first);
         let r = beside || await last();
         // (opts.keepRig: the caller has more to do at the machine first, and sends the rig home itself, llRigHome)
         if (!(opts && opts.keepRig)) {
           const rig = state.vehicles.find(x => x.id === llLastRig);
-          await llRigHome(rig);
+          if (!first) await llRigHome(rig);
           // (the rig itself stood in the way of the last metres: once more, now that it is gone. The excavator stayed 1.7 u short, and no ditch was dug, BUG-572)
-          if (!beside && rig && r === false && !v.broken && off() < LL_TRANSPORT_MIN && Math.hypot(rig.x - v.x, rig.z - v.z) > 20) r = await last();
+          if (!beside && !first && rig && r === false && !v.broken && off() < LL_TRANSPORT_MIN && Math.hypot(rig.x - v.x, rig.z - v.z) > 20) r = await last();
         }
         return r;
       }

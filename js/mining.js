@@ -97,12 +97,26 @@ function earthworkBlocked(x, z, r = DIG_HOLE_R, goods = true) {
       return null;
     }
 
+// On a road, the island's or one he built or is building, or its shoulder? A pile of radius r there lies on it (while his new asphalt cured he dug beside it and
+// left the spoil on it, BUG-618)
+const DIG_ROAD_EDGE = 0.8;   // units
+function digOnRoad(x, z, r) {
+      if (typeof keloRoadAt === 'function' && keloRoadAt(x, z, r)) return true;
+      return typeof segDist === 'function' && (state.worldEdits || []).some(e => e.type === 'road' && Number.isFinite(e.toX) && segDist(x, z, e) < (e.width || 5.6) / 2 + DIG_ROAD_EDGE + r);
+    }
 // Which side of the hole the spoil goes: the first side with room for the pile
 const PILE_SIDES = [[4.2, 0.8], [-4.2, 0.8], [0.8, 4.2], [0.8, -4.2], [3.2, 3.2], [-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2]];
 function pileSideFor(x, z) {
-      for (const [dx, dz] of PILE_SIDES) if (!earthworkBlocked(x + dx, z + dz, DIG_PILE_R) && !(typeof pointBlocked === 'function' && pointBlocked(x + dx, z + dz, { x: 999, z: 999 }))) return { dx, dz };
-      return null;
+      let onRoad = null;   // (beside something buried close by a road there may be no other: that side then, or it could never be dug up)
+      for (const [dx, dz] of PILE_SIDES) {
+        if (earthworkBlocked(x + dx, z + dz, DIG_PILE_R) || (typeof pointBlocked === 'function' && pointBlocked(x + dx, z + dz, { x: 999, z: 999 }))) continue;
+        if (!digOnRoad(x + dx, z + dz, DIG_PILE_R)) return { dx, dz };
+        onRoad = onRoad || { dx, dz };
+      }
+      return onRoad;
     }
+// A side for the pile that is off every road (a place he picks for himself has one)
+function pileOffRoad(x, z) { const s = pileSideFor(x, z); return Boolean(s) && !digOnRoad(x + s.dx, z + s.dz, DIG_PILE_R); }
 
 // Old saves: a hole or a pile inside a building's footprint (from before these checks) is put right:
 // a hole there is filled back in with its own dirt; a pile there moves to a free side of its hole.
@@ -125,15 +139,16 @@ function tidyEarthworksInBuildings() {
       });
       state.digSites.forEach(site => {
         const p = pileOffset(site);
-        if (!(site.dirt > 0) || !earthworkBlocked(p.x, p.z, 1.2)) return;
+        if (!(site.dirt > 0) || !(earthworkBlocked(p.x, p.z, 1.2) || digOnRoad(p.x, p.z, 0))) return;
         const side = pileSideFor(site.x, site.z);
-        if (side) site.pile = side;
+        // (a side on a road again is none for it: put there at every load)
+        if (side && !digOnRoad(site.x + side.dx, site.z + side.dz, 0)) site.pile = side;
         else {
           const spot = typeof openGroundNear === 'function' ? openGroundNear(p, DIG_PILE_R, {}) : null;
           // (no room for it anywhere round that hole: from the place of his heavy goods it goes back into the hole, BUG-535. The gas
           // cylinder never got home for it, ten tries)
           if ((!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) && digGoodsNear(p.x, p.z, 1.2)) { back.push(site); return; }
-          if (!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R)) return;
+          if (!spot || earthworkBlocked(spot.x, spot.z, DIG_PILE_R) || digOnRoad(spot.x, spot.z, DIG_PILE_R)) return;
           site.pile = { dx: spot.x - site.x, dz: spot.z - site.z };
         }
         refreshTerrainAround(p.x, p.z, 6);
@@ -524,7 +539,7 @@ function chooseDigSpot() {
       for (let i = 0; i < 40; i++) {
         x = Math.round((field ? randRange(76, WORLD_MAX_X - 3) : randRange(WORLD_MIN_X + 6, WORLD_MAX_X - 6)) * 10) / 10;
         z = Math.round((field ? randRange(WORLD_VALLEY_MIN_Z + 1, TOWN.minZ - 0.5) : randRange(-36, TOWN.minZ - 0.5)) * 10) / 10;
-        if (!shut(x, z) && !earthworkBlocked(x, z) && pileSideFor(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
+        if (!shut(x, z) && !earthworkBlocked(x, z) && !digOnRoad(x, z, DIG_HOLE_R) && pileOffRoad(x, z) && !(typeof pointBlocked === 'function' && pointBlocked(x, z, { x: 999, z: 999 }))) break;
       }
       return { x, z };
     }

@@ -390,11 +390,24 @@ function farmImplementModel(key) {
 // tagged by stage (frame, walls, roof, fit); farmApplyBuildingLook shows a stage's parts in order as
 // its progress goes 0 -> 1. The foundation is his concrete pour (state.concretePours).
 const FARM_PORCH = { deep: 2.4, lead: 0.15, tread: 0.36, top: 0.25 + 0.2 * FARM_U, step: (0.25 + 0.2 * FARM_U) / 2 };   // the farmhouse's: metres deep, its step's tread; tops in units over the yard; lead: he is up on it that far before its edge, his foot is there before him (his thigh went 5 cm into it)
+// The floor inside one farm building (and its ramps) at a spot, or null: null too for a building without one of its own
+function farmFloorOf(key, x, z) {
+      if (key === 'farmhouse') return typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null;
+      if (key === 'coop') return typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null;
+      if (key === 'well') return typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null;
+      if (key === 'shed') return typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null;
+      if (key === 'milkhouse') return typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null;
+      if (key === 'packshed') return typeof farmPackFloorAt === 'function' ? farmPackFloorAt(x, z) : null;
+      return key === 'hayshed' && typeof farmHayFloorAt === 'function' ? farmHayFloorAt(x, z) : null;
+    }
 // The porch and its step as a floor he walks on (js/scene.js keloFloorAt), or null
 function farmPorchFloorAt(x, z) {
       const F = typeof state !== 'undefined' && state.farm, S = F && F.site, H = F && F.buildings && F.buildings.farmhouse;
-      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ || (typeof farmByBuilding === 'function' && !farmByBuilding(x, z))) return null;
-      const inside = typeof farmHouseFloorAt === 'function' ? farmHouseFloorAt(x, z) : null; if (inside !== null) return inside; const hens = typeof farmCoopFloorAt === 'function' ? farmCoopFloorAt(x, z) : null; if (hens !== null) return hens; const pump = typeof farmPumpFloorAt === 'function' ? farmPumpFloorAt(x, z) : null; if (pump !== null) return pump; const shed = typeof farmShedFloorAt === 'function' ? farmShedFloorAt(x, z) : null; if (shed !== null) return shed; const dairy = typeof farmMilkFloorAt === 'function' ? farmMilkFloorAt(x, z) : null; if (dairy !== null) return dairy; const packing = typeof farmPackFloorAt === 'function' ? farmPackFloorAt(x, z) : null; if (packing !== null) return packing; const hay = typeof farmHayFloorAt === 'function' ? farmHayFloorAt(x, z) : null; if (hay !== null) return hay;
+      if (!S || !H || H.stage !== 'done' || x < S.minX || x > S.maxX || z < S.minZ || z > S.maxZ) return null;
+      // (asked many times a frame: only the floor of the building he is by, js/farmland.js farmPlacesNow)
+      const L = typeof farmPlacesNow === 'function' ? farmPlacesNow() : null; let porch = !L;
+      if (L) for (const b of L) { if (Math.abs(x - b.x) > b.hw || Math.abs(z - b.z) > b.hd) continue; if (b.key === 'farmhouse') porch = true; const y = farmFloorOf(b.key, x, z); if (y !== null) return y; }
+      if (!porch) return null;
       const r = farmBuildingRect('farmhouse'), f = farmTurned('farmhouse') ? -1 : 1, dz = f * (z - r.z) - r.hd;
       if (Math.abs(x - r.x) > r.hw * 0.8 || dz < 0 || dz > (FARM_PORCH.deep + FARM_PORCH.tread) * FARM_U) return null;
       return getAnalyticalGroundHeight(r.x, r.z) + (dz <= (FARM_PORCH.deep + FARM_PORCH.lead) * FARM_U ? FARM_PORCH.top : FARM_PORCH.step);
@@ -675,9 +688,7 @@ function farmBuildingModelFor(key, onGlb) {
     }
 
 // --- Crops ---------------------------------------------------------------------------------------------
-// One clump every 1.6 x 1.6 units (a square metre) per field: ~8 700 per field, one draw call each.
-// The clump geometry depends on the crop and its look (sprout, leafy, head, flower, turning, ripe,
-// stubble); heights are real (wheat to 0.9 m, canola 1.3 m, corn 2.6 m).
+// (the crop itself: js/crops.js; here the weeds' leaves, material and spots: one spot every square metre)
 const FARM_CLUMP = 1.6;
 function farmColGeo(geo, hex) {
       const g = geo.index ? geo.toNonIndexed() : geo, n = g.attributes.position.count, c = new THREE.Color(hex), col = new Float32Array(n * 3);
@@ -711,62 +722,6 @@ function farmBlades(count, h, w, hex, lean = 0.25, spread = 0.5, seed = 1) {
         out.push(farmColGeo(p, hex));
       }
       return out;
-    }
-const farmClumpCache = {};
-function farmClumpGeometry(crop, look) {
-      const key = crop + ':' + look;
-      if (farmClumpCache[key]) return farmClumpCache[key];
-      const U = FARM_U, C = FARM_CROPS[crop] || FARM_CROPS.wheat, green = C.colour.green, ripe = C.colour.ripe;
-      let parts = [];
-      const head = (n, h, hex, r = 0.05, len = 0.14, spread = 0.45) => {
-        for (let i = 0; i < n; i++) {
-          const a = i * 2.39996, rr = spread * Math.sqrt((i + 0.5) / n) * U;
-          const g = new THREE.CylinderGeometry(r * U * 0.6, r * U, len * U, 4, 1, true); g.translate(Math.cos(a) * rr, h * U + Math.sin(i * 1.7) * 0.05 * U, Math.sin(a) * rr);
-          parts.push(farmColGeo(g, hex));
-        }
-      };
-      if (look === 'stubble') parts = farmBlades(10, 0.18 * U, 0.05 * U, 0xb89b5e, 0.05, 0.6 * U, 0.3);
-      else if (crop === 'corn') {
-        const H = { sprout: 0.2, leafy: 0.9, head: 2.4, turning: 2.5, ripe: 2.5 }[look] || 0.2;
-        const col = look === 'ripe' ? 0xc4a46a : look === 'turning' ? 0xa7a253 : green;
-        // two plants per clump (rows 76 cm, ~8 plants/m²)
-        [[-0.35, 0], [0.35, 0.2]].forEach(([dx, dz], j) => {
-          const stalk = new THREE.CylinderGeometry(0.012 * U, 0.02 * U, H * U, 4, 1, true); stalk.translate(dx * U, H * U / 2, dz * U); parts.push(farmColGeo(stalk, col));
-          farmBlades(look === 'sprout' ? 3 : 5, H * 0.55 * U, 0.09 * U, col, 0.6, 0.05 * U, j * 1.3).forEach(g => { g.translate(dx * U, H * 0.15 * U, dz * U); parts.push(g); });
-          if (look === 'head' || look === 'turning' || look === 'ripe') {
-            const tas = new THREE.ConeGeometry(0.06 * U, 0.35 * U, 4, 1, true); tas.translate(dx * U, (H + 0.15) * U, dz * U); parts.push(farmColGeo(tas, look === 'head' ? 0xc8b86a : 0x9c8456));
-            const ear = new THREE.CylinderGeometry(0.035 * U, 0.03 * U, 0.25 * U, 4, 1, true); ear.rotateZ(0.4); ear.translate((dx + 0.06) * U, H * 0.5 * U, dz * U); parts.push(farmColGeo(ear, look === 'ripe' ? 0xb39060 : 0x8fae4a));
-          }
-        });
-      } else if (crop === 'canola') {
-        const H = { sprout: 0.08, leafy: 0.3, flower: 1.2, turning: 1.3, ripe: 1.25 }[look] || 0.1;
-        const col = look === 'ripe' ? ripe : look === 'turning' ? 0x8f8a45 : green;
-        if (look === 'sprout' || look === 'leafy') {
-          for (let i = 0; i < (look === 'sprout' ? 4 : 7); i++) { const a = i * 2.4, r = (0.1 + (i % 3) * 0.15) * U; const leaf = new THREE.CircleGeometry((look === 'sprout' ? 0.05 : 0.13) * U, 6); leaf.rotateX(-Math.PI / 2 + 0.5); leaf.rotateY(a); leaf.translate(Math.cos(a) * r, H * U, Math.sin(a) * r); leaf.computeVertexNormals(); parts.push(farmColGeo(leaf, col)); }
-        } else {
-          farmBlades(6, H * U, 0.03 * U, col, 0.15, 0.4 * U, 0.7).forEach(g => parts.push(g));
-          // the yellow flower cloud, then the pods
-          for (let i = 0; i < 6; i++) { const a = i * 2.4, r = (0.08 + (i % 4) * 0.12) * U; const top = new THREE.OctahedronGeometry((look === 'flower' ? 0.17 : 0.12) * U, 0); top.scale(1, 0.6, 1); top.translate(Math.cos(a) * r, (H - 0.05) * U, Math.sin(a) * r); parts.push(farmColGeo(top, look === 'flower' ? 0xf2d21b : col)); }
-        }
-      } else {
-        // wheat (~300 heads/m²: drawn as a tuft of tillers and a few heads)
-        const H = { sprout: 0.1, leafy: 0.35, head: 0.85, turning: 0.88, ripe: 0.85 }[look] || 0.1;
-        const col = look === 'ripe' ? ripe : look === 'turning' ? 0xb7b45a : green;
-        farmBlades(look === 'sprout' ? 5 : 8, H * U, 0.04 * U, col, look === 'ripe' ? 0.3 : 0.2, 0.5 * U, 0.2).forEach(g => parts.push(g));
-        if (look === 'head' || look === 'turning' || look === 'ripe') head(7, H - 0.08, look === 'head' ? 0x8fa54a : look === 'turning' ? 0xc9b86a : 0xd8b55a);
-      }
-      const geo = farmJoinGeos(parts);
-      if (typeof markSway === 'function') markSway(geo, 0, 1.2 * U, 0.6);
-      geo.computeBoundingSphere();
-      farmClumpCache[key] = geo;
-      return geo;
-    }
-let farmCropMaterial = null;
-function farmCropMat() {
-      if (farmCropMaterial) return farmCropMaterial;
-      farmCropMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide });
-      if (typeof foliageSwayShader === 'function') { farmCropMaterial.onBeforeCompile = foliageSwayShader; farmCropMaterial.customProgramCacheKey = () => 'farmCropSway'; }
-      return farmCropMaterial;
     }
 // The clump spots of a field (deterministic jitter)
 function farmClumpSpots(f) {

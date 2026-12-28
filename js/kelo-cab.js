@@ -57,7 +57,7 @@ const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part 
 // Steps that are straight over each other he climbs on the balls of his feet: how far out (metres) from the step marks his ankles are, 5 cm outside
 // the treads' edge, 12 of his foot's 29 cm on them (the soil roller 2 cm outside: further out his hand no longer holds its bar; the dump truck and the mixer are not here for that). On the marks, his feet in the treads' middle, his shins went through the step over them, and
 // his arms and trunk were that much nearer to the cab (the grader's 1.1 s in its open door's glass). (The tow truck's marks are made so: js/towtruck.js)
-const KELO_STEP_BALL = { grader: 0.15, graintruck: 0.15, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.11 };
+const KELO_STEP_BALL = { grader: 0.15, tractor: 0.06, graintruck: 0.15, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.11 };
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1); back, the same on his way out, where it is another;
 // inner: 'in' or 'out', that way the other foot goes first between there and the seat; quick: the turn into the seat's way is done in that share of the last stretch. Straight from the step to the seat he went through what
@@ -68,7 +68,8 @@ const KELO_CAB_IN = {
   crusher: [{ hip: [-1.62, 2.26, -1.20], foot: [-1.62, 1.40, -1.18], turn: 0.3 }, { hip: [-1.26, 2.26, -1.17], foot: [-1.26, 1.40, -1.17], turn: 1 }],
   screenplant: [{ hip: [2.05, 2.48, -1.25], foot: [2.05, 1.62, -1.23], turn: 0.3 }, { hip: [2.55, 2.48, -1.20], foot: [2.55, 1.62, -1.20], turn: 1 }],
   compact: [{ hip: [0.08, 1.56, -0.42], foot: [0.08, 0.725, -0.40], turn: 0.3 }, { hip: [-0.62, 1.56, -0.30], foot: [-0.02, 0.725, -0.30], turn: 0.95 }],
-  tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.66, 2.18, -0.30], foot: [-0.32, 1.51, -0.34], turn: 0.95 }],
+  // (tractor: his feet a good step behind the wheel's stand before the far one goes across to its pedal: from beside it his shin went through the stand)
+  tractor: [{ hip: [-0.17, 2.10, -0.54], foot: [-0.17, 1.51, -0.46], turn: 0.2 }, { hip: [-0.74, 2.18, -0.26], foot: [-0.46, 1.51, -0.14], turn: 0.95 }],
   tractor4wd: [{ hip: [-0.58, 2.69, -0.47], foot: [-0.52, 2.11, -0.52], turn: 0.2, back: 0.9 }, { hip: [-0.40, 2.76, -0.36], foot: [-0.20, 2.11, -0.38], turn: 0.95 }],
   combine: [{ hip: [2.55, 2.89, -0.50], foot: [2.6, 2.31, -0.50], turn: 0.2, back: 0.9 }, { hip: [2.35, 2.95, -0.36], foot: [2.55, 2.31, -0.36], turn: 0.95 }],
   excavator: [{ hip: [0.39, 1.44, -0.92], foot: [0.36, 0.94, -0.90], turn: 0.25 }, { hip: [0.33, 1.42, -0.63], foot: [0.36, 0.94, -0.63], turn: 0.95 }],

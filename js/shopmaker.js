@@ -2105,7 +2105,7 @@ async function cookFoodOrder(id) {
         if (typeof pastimeFace === 'function') pastimeFace(st.x, st.z);
         if (u) { u.cooking = !o.drink || /hot|tea|coffee|cocoa/.test(o.dish); u.pan.visible = true; if (u.food) u.food.material.color.setHex(o.drink ? 0xfef3c7 : 0xd97706); }
         state.microPose = 'procedural_custom';
-        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false };
+        state.proceduralMotion = { headPitch: 0.3, headYawSpeed: 0.8, headTiltAmp: 0.1, armWaveAmp: 0.25, armRaiseOffset: -0.9, bodyBounceAmp: 0.02, spinSpeed: 0, crouchOffset: 0, sparkBurst: false }; if (u && typeof stoveStir === 'function') stoveStir();
         const used = [];
         for (const i of o.ingredients) {
           const n = foodIngredientOwned(i);
@@ -2138,7 +2138,7 @@ async function cookFoodOrder(id) {
         savePersistentBrainState();
         return true;
       } finally {
-        if (u) { u.cooking = false; u.pan.visible = false; }
+        if (u) { if (u.pan.visible && typeof stoveStirEnd === 'function') stoveStirEnd(); u.cooking = false; u.pan.visible = false; }
         if (o.status === 'cooking') o.status = 'ready';
         if (state.microPose === 'procedural_custom') state.microPose = 'normal';
         state.isPracticing = false;

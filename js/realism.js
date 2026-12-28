@@ -1390,6 +1390,7 @@ function buildDistantForest(spots) {
       foliage.receiveShadow = true;
       foliage.userData.castLocked = trunks.userData.castLocked = true;
       scene.add(foliage, trunks);
+      (window.KELO_ROWS = window.KELO_ROWS || []).push([foliage, trunks]);   // (one of them can fade before the lens, js/followcam.js)
       return foliage;
     }
 

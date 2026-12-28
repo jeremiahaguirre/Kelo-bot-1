@@ -3,7 +3,7 @@
 // the hay shed, the orchard's corner about as much, and he gave the job up there (BUG-405). A small search as js/manoeuvre.js has it for the valley (its grid
 // ends before the farm): short arcs ahead and back at full lock left, straight or full lock right, each looked at with farmPathClear (js/farm.js, the raised
 // tool too; `clear`: another look, outside the farm), and from every few places the one curve (drvLineUpPath) that may finish it. A slice a frame; the machine stands still meanwhile.
-const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
+const FARM_SHUNT = { step: 1.4, cell: 0.7, bins: 24, turn: 4, back: 1.15, most: 14000, mostTrail: 50000, reach: 30, ms: 8, tryEvery: 5, ends: [2.6, 1.4, 0], off: 6 };
 // He stands before a way is looked for: found from where he was as the search began, the first step set him back there, 1.1 u, as he had rolled on
 async function farmStandStill() {
       const id = state.riding, on = () => typeof keloMotion !== 'undefined' && keloMotion && keloMotion.speed > 0.05;
@@ -20,6 +20,25 @@ function farmShuntMove(p, way, lock, R, L) {
           : { x: p.x + Math.sin(a0) * l, z: p.z + Math.cos(a0) * l, h: p.h, rev: way < 0 });
       }
       return out;
+    }
+// Out of one alley of the orchard and into another with the sprayer behind: straight on out of the mouth, round in one curve, and straight in. (Turned at once
+// both swung into the first trees, and he shunted to and fro 20 to 30 s at nine of fourteen ends, BUG-582.) The shortest that is clear, for farmFollow, or false
+const FARM_ROLL = { out: [0, 0.2, 0.4, 0.6, 0.8, 1, 1.3, 1.6, 2, 2.4, 3.4], in: [0, 0.2, 0.4, 0.6, 0.8, 1.2, 1.6, 2.1, 2.6, 3.8, 5], most: 110 };
+async function farmRollTurn(me, goal, h1, clear = farmPathClear) {
+      if (!(await farmStandStill())) return false;
+      const p = { x: state.botPos.x, z: state.botPos.z, h: manWrap(state.botRotY) }, id = state.riding, tries = [];
+      const on = (q, h, L, n = Math.ceil(L / 0.35)) => Array.from({ length: n }, (_, i) => ({ x: q.x + Math.sin(h) * L * (i + 1) / n, z: q.z + Math.cos(h) * L * (i + 1) / n, h, rev: false }));
+      for (const a of FARM_ROLL.out) for (const b of FARM_ROLL.in) {
+        const q = { x: p.x + Math.sin(p.h) * a, z: p.z + Math.cos(p.h) * a }, g = { x: goal.x - Math.sin(h1) * b, z: goal.z - Math.cos(h1) * b };
+        drvLineUpPath(q, p.h, g, h1, me.turnR, c => { if (!c[0].rev && c.length + (a + b) / 0.35 < FARM_ROLL.most) tries.push([{ ...p, rev: false }, ...on(p, p.h, a), ...c.slice(1), ...on(g, h1, b)]); return false; });
+      }
+      tries.sort((a, b) => a.length - b.length); let t0 = performance.now();
+      // (with a hand's breadth beside him first, then with as much as anywhere on the farm: a shunt costs him 20 s, and he and the sprayer keep to their line)
+      for (const air of [undefined, FARM_AIR]) for (const way of tries) {
+        if (clear(me, way, air)) return Object.assign(way, { loop: true });
+        if (performance.now() - t0 > FARM_SHUNT.ms) { await (typeof keloNextFrame === 'function' ? keloNextFrame() : new Promise(r => setTimeout(r, 16))); if (state.riding !== id) return false; t0 = performance.now(); }
+      }
+      return false;
     }
 // From where he stands to `goal` with heading h1: `how` 'back' (and backs the last bit), or 'nose' (the last bit ahead). The poses for farmFollow, or false
 async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) {
@@ -40,8 +59,8 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
       const heap = [], best = new Map(), push = n => { let i = heap.push(n) - 1; while (i) { const u = (i - 1) >> 1; if (heap[u].f <= n.f) break; heap[i] = heap[u]; i = u; } heap[i] = n; };
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
       const start = { ...p, g: 0, f: left(p), way: 0, from: null, poses: [] }; push(start); best.set(key(start), 0);
-      let t0 = performance.now(), seen = 0;
-      while (heap.length && seen < K.most) {
+      let t0 = performance.now(), seen = 0; const most = trail ? K.mostTrail : K.most;   // (what is behind on its drawbar has a heading of its own, so many more places to look at: at the orchard's ends he gave up looking with a way there, BUG-582)
+      while (heap.length && seen < most) {
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         if (seen++ % K.tryEvery === 0 || left(n) < 6) {
           const end = Math.hypot(n.x - q.x, n.z - q.z) < 0.05 && Math.abs(manWrap(n.h - h1)) < 0.03 ? [] : drvLineUpPath(n, n.h, q, h1, R, c => c.length < (trail ? 260 : 100) && ((c[0].l = n.l), clear(me, c) || off(c)));
@@ -69,7 +88,9 @@ async function farmShuntPath(me, goal, h1, how = 'back', clear = farmPathClear) 
 // tools, up to 3 m deep (2026-12-24). Here the way is looked for with tractor and tool as they are (farmPathClear), led by the distance to the place over
 // the farm's squares, round what stands there (farmGuide), and driven as planned, on open stretches at the pace of any drive
 const FARM_YARD = { x0: -1, x1: 78, d0: -1, d1: 112 };   // (m: the yard, the rows and the animals' ground; the fields beyond are open)
-const FARM_ROUTE = { step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
+// (tight: what a square costs where there is no room beside him, taken only when nothing else leads there. At 5 the guide led the small tractor from its bay to the plough through the
+// gap between the dryer and the bins, as wide as itself, and he stood 41 s looking for a way through)
+const FARM_ROUTE = { tight: 20, step: 1.4, cell: 0.9, bins: 24, turn: 5, back: 1.8, lock: 0.25, lead: 1.3, most: 16000, ms: 8, tryEvery: 4, reach: 22, reachTo: 70, straight: 5.5, pull: 2.2, curve: 2.2, rev: 1.6, brake: 1.2 };
 function farmInYard(p) { const q = farmLocalOf(p.x, p.z), Y = FARM_YARD; return q.xm > Y.x0 && q.xm < Y.x1 && q.dm > Y.d0 && q.dm < Y.d1; }
 // (and on up the field road beside the pasture: his planned way ended at the pasture's corner post, and with the drill or the disc on he was held there on the
 // way into the north field, 25 s and more, 2026-12-24)
@@ -86,7 +107,7 @@ async function farmGuide(from, to) {
         const c = i % C, r = (i / C) | 0;
         for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
           const a = c + dc, b = r + dr; if ((!dr && !dc) || a < 0 || b < 0 || a >= C || b >= G.rows) continue;
-          const j = b * C + a, k = cost(j) || (D.wide[j] === 2 && G.blocked[j] !== 1 && !W.crop(j) ? 5 : 0); if (!k) continue;
+          const j = b * C + a, k = cost(j) || (D.wide[j] === 2 && G.blocked[j] !== 1 && !W.crop(j) ? FARM_ROUTE.tight : 0); if (!k) continue;
           const g = f + (dr && dc ? 1.414 : 1) * G.cell * k; if (g < far[j]) { far[j] = g; push(g, j); }
         }
         if (!(++n & 255) && performance.now() - t0 > FARM_ROUTE.ms) { await keloNextFrame(); if (state.riding !== id) return null; t0 = performance.now(); }

@@ -28,8 +28,13 @@ describe('found by playing the game', () => {
     assert.match(src, /gl_Position = p\.xyww/);
     assert.match(src, /auroraNight\(\)/);
   });
-  it('the card says he is off to weld until he is at the table', () => {
-    assert.deepEqual(JSON.parse(run(`JSON.stringify([weldOnTheWay('Welding "Slow Water"'), weldOnTheWay('Planning a kite'), weldOnTheWay('Welding a gate')])`)), ['Off to weld "Slow Water"', 'Planning a kite', 'Off to weld a gate']);
+  it('the card says he is off to weld until he is at the table, and only plans it while supplies are to come', () => {
+    const say = `[weldOnTheWay('Welding "Slow Water"'), weldOnTheWay('Planning a kite'), weldOnTheWay('Welding a gate')]`;
+    const [none, all, same] = JSON.parse(run(`(() => { const keep = [jobKnown, missingForJob], before = JSON.stringify(GROUND_JOBS); try { missingForJob = () => [{}]; jobKnown = () => true; const none = ${say};
+      missingForJob = () => []; return JSON.stringify([none, ${say}, before === JSON.stringify(GROUND_JOBS)]); } finally { [jobKnown, missingForJob] = keep; } })()`));
+    assert.deepEqual(none, ['Planning to weld "Slow Water"', 'Planning a kite', 'Planning to weld a gate']);
+    assert.deepEqual(all, ['Off to weld "Slow Water"', 'Planning a kite', 'Off to weld a gate']);
+    assert.equal(same, true, 'asking changes no job');
   });
   it('roads and the fuel depot\'s slab get winter\'s thin snow, floors indoors do not', () => {
     const r = JSON.parse(run(`(() => { const a = floorMaterial('asphalt', { color: 0xffffff, snow: true }), b = floorMaterial('asphalt', { color: 0xffffff }); return JSON.stringify([a, b].map(m => ['KELO_FLOOR_SNOW' in m.defines, floorInner.get(m).uniforms.keloSnow === SEASON_SNOW])); })()`));

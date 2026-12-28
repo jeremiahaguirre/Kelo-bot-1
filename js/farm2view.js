@@ -413,7 +413,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
         if (dist < (wp ? (s.area === 'barn' && !wp.back && s.pi === s.path.length - 1 ? 0.04 : s.area === 'barn' && farmBarnInside(s) ? 0.1 : 0.25) * U : 0.3)) {   // (into her stall, to the feed and the water all the way: 0.2 m short she ate off the curb)
           if (wp) { s.pi++; if (s.pi >= s.path.length) { s.path.length = 0; s.pi = 0; s.tx = tx; s.tz = tz; } }
           else if (big && s.area === 'barn' && s.stall && !s.stall.pen) { if (!s.feeding && !s.thirst) s.errand = false; s.mode = s.feeding ? 'graze' : 'stand'; s.t = s.thirst ? 0 : s.feeding ? 25 + Math.random() * 25 : 6 + Math.random() * 12; }   // (at the feed she eats, in her stall she stands a while: they lay down with the head through the headlock)
-          else { s.mode = big ? (night && Math.random() < 0.6 && cowRoom(s, s.x, s.z, s.h) > 0.25 ? 'lie' : 'graze') : 'peck'; s.t = big ? (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
+          else { s.mode = big ? (night && Math.random() < 0.6 && cowRoom(s, s.x, s.z, s.h) > 0.25 ? 'lie' : 'graze') : 'peck'; if (s.hayAt) s.mode = 'graze'; s.t = big ? s.hayAt ? 25 + Math.random() * 25 : (s.mode === 'lie' ? 40 + Math.random() * 60 : 8 + Math.random() * 14) : 1 + Math.random() * 3; }
         } else {
           // (a minute and a half on one spot on her way: a knot that will not undo itself. She goes on through it for three seconds)
           if (big && wp) { if (s.pass > 0) s.pass -= dt; else if (s.wx === s.x && s.wz === s.z) { s.wait = (s.wait || 0) + dt; if (s.wait > 90) { s.pass = 3; s.wait = 0; s.passed = (s.passed || 0) + 1; } } else s.wait = 0; s.wx = s.x; s.wz = s.z; }
@@ -443,6 +443,7 @@ function farm2StepSprite(s, dt, now, lv, night) {
           const A = farm2Areas(), r = A[s.area] || A.pen, pad = Math.min(farm2AreaPad(s.kind), (r.x1 - r.x0) / 2 - 0.1, (r.z1 - r.z0) / 2 - 0.1), near = big ? 6 : 2;
           if (s.area === 'barn' && (cattleDrink(s, night) || farmBarnNext(s, night))) return 0;
           if (s.area === 'milk') { s.mode = 'stand'; s.t = 30; return 0; }
+          s.hayAt = null; const hay = big && typeof farmHayCowSpot === 'function' && !(s.lie > 0.05) && Math.random() < 0.7 && farmHayCowSpot(s); if (hay) { s.hayAt = hay; s.path = [hay.out, hay]; s.pi = 0; s.mode = 'walk'; return moved; }   // (hay lies before them: to it)
           let p = farm2RandIn(r, pad); const dam = s.ref && s.ref.calf && s.ref.dam && farm2V.sprites.get(s.ref.dam);
           // (a calf keeps by her mother: beside her, on the side she is on)
           if (dam && !dam.dead && dam.area === s.area) { const nx = Math.sin(dam.h), nz = Math.cos(dam.h), k = ((s.x - dam.x) * nx + (s.z - dam.z) * nz < 0 ? -1 : 1) * (1.5 + Math.random() * 0.6) * FARM_U, f = (Math.random() - 0.5) * 1.2 * FARM_U; p.x = dam.x + nx * k + nz * f; p.z = dam.z + nz * k - nx * f; }

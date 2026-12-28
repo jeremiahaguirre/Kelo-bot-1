@@ -51,3 +51,11 @@ it('straw is taken from the pile on the ground, however much lies in the loft (B
   assert.equal(run(`(() => { const L = farmBaleSpots('straw', 200); return L.pop()[1] > 3 && L.filter(q => q[1] < 3).pop()[1] < 3; })()`), true);
   assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/farmbarnwork.js'), 'utf8'), /kind === 'straw' && !farmLoft\.on \? L\.filter\(q => q\[1\] < 3\)/);
 });
+
+it('a grain truck left in the yard by a trip that came to nothing is brought home, one in its place or at work is left alone', () => {
+  const r = JSON.parse(run(`(() => {
+    const keep = [farmMachineOf, farmVehicleBlock], c = FARM_SITE_CANDIDATES.find(q => q.id === 'east'); farmState().site = { ...c, y: 1 }; const t = { id: 't', name: 'A tandem-axle grain truck' }, s = parkingSlotsFor(vehicleTypeFor(t.name), t.name)[0], by = farmWorld(31.8, 15.5), F = farmState();
+    farmMachineOf = () => t; farmVehicleBlock = () => null; const at = (x, z) => { t.x = x; t.z = z; return Boolean(farmTruckAstray()); }, o = { home: at(s[0], s[1]), stuck: at(by.x, by.z), town: at(40, 15) }; F.truckT = 3; o.loaded = at(by.x, by.z); F.truckT = 0; F.cartCarrier = 't'; o.cart = at(by.x, by.z); F.cartCarrier = null;
+    [farmMachineOf, farmVehicleBlock] = keep; return JSON.stringify(o); })()`));
+  assert.deepEqual(r, { home: false, stuck: true, town: false, loaded: false, cart: false });
+});

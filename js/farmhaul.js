@@ -672,9 +672,24 @@ function farmTruckTail(truck, i = 0) {
       return { stand: { x: truck.x + fx * out, z: truck.z + fz * out, face: h }, at: { x: truck.x + fx * ahead + fz * side, y: ground + (GRAIN_DIM.bedY + 0.13 + Math.floor(i / 3) * 0.2) * FARM_U, z: truck.z + fz * ahead - fx * side } };
     }
 // Into its own bay, and square in it: it stood crosswise there, as it came
+// From the gate to its place it goes between the porch and the sprayer's tongue, 6 m from one to the other: through the middle of that. Its own way cut
+// close by the sprayer, and now and then it was held against it, a centimetre off, and stood there for the rest of the year
+const FARM_TRUCK_BY = [29.4, 17.8];
+// Left somewhere in the yard by a trip that came to nothing: he brings it home as one of the year's chores. (Not while it carries the cart or a sale is under way)
+function farmTruckAstray() {
+      const F = farmState(), t = farmMachineOf('truck'); if (!t || state.riding === t.id || !farmInSite(t.x, t.z, 2) || F.cartCarrier === t.id || F.cartReturn || F.truckT > 0 || (F.hitch && F.hitch.vid === t.id) || farmVehicleBlock(t)) return null;
+      const s = parkingSlotsFor(vehicleTypeFor(t.name), t.name)[0]; return s && Math.hypot(t.x - s[0], t.z - s[1]) > 5 ? t : null;
+    }
 async function farmHaulPark(truck) {
       const [x, z, r = 0] = parkingSlotsFor(vehicleTypeFor(truck.name), truck.name)[0], h = r + Math.PI / 2;
       farmSay('Putting the grain truck away', '🚜');
+      const L = farmLocalOf(truck.id === state.riding ? state.botPos.x : truck.x, truck.id === state.riding ? state.botPos.z : truck.z);
+      if (farmSite().id !== 'west' && L.xm < 24 && L.dm < 20) await farmDrive(truck, farmWorld(...FARM_TRUCK_BY), 1, 120000, 1.5);
+      // (left with its tail over the sprayer's drawbar, its nose to the yard: straight on out of it first. Driven off as usual it turned, and swung deeper in)
+      if (farmSite().id !== 'west' && L.xm >= 24 && L.xm < 48 && L.dm > 11 && L.dm < 21 && (await farmBoard(truck)) && Math.cos(state.botRotY) < -0.8) {
+        const p = { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, n = 36, on = Array.from({ length: n + 1 }, (_, i) => ({ x: p.x + Math.sin(p.h) * i * 0.35, z: p.z + Math.cos(p.h) * i * 0.35, h: p.h, rev: false }));
+        await farmFollow(truck, on[n], on);
+      }
       let ok = await farmDrive(truck, { x, z });
       const me = state.riding === truck.id && typeof drvRiding === 'function' && drvRiding(), off = () => Math.abs(manWrap(state.botRotY - h));
       if (me && Math.hypot(state.botPos.x - x, state.botPos.z - z) < 25 && (!ok || off() > 0.12) && typeof farmShuntPath === 'function') {

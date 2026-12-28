@@ -105,6 +105,7 @@ function farm2Chores() {
       if (typeof farm2Incoming === 'function' && farm2Incoming().length && farm2PlanStepNow() >= FARM2_PLAN.length) add(98, 'receive', 'Meet the livestock hauler', farm2ReceiveAnimals);
       if (typeof farm2ShipDepartures === 'function' && X.departures.some(q => q.why !== 'dead')) add(86, 'ship', 'Load the sold cattle on the hauler', farm2ShipDepartures);
       if (typeof farmHaulWaits === 'function' && farmHaulWaits()) add(88, 'supplies', 'Haul the farm supplies out from the Post Office', farmHaulSupplies);
+      if (typeof farmTruckAstray === 'function' && farmTruckAstray()) add(39, 'truckhome', 'Put the grain truck in its place', async () => { const t = farmTruckAstray(); return !t || (await farmHaulPark(t)) || farmRouteWait('getting the grain truck home'); });
       if (X.flock.dead > 0) add(70, 'deadhens', 'Pick up the dead hens', farm2PickUpDeadHens);
       // the animals: feed and water first
       if (cattle.length && B.bunkDays < 1.2) add(B.bunkDays < 0.5 ? 100 : 66 - B.bunkDays * 5, 'feedcattle', 'Mix and feed the cattle ration', farm2FeedCattle);

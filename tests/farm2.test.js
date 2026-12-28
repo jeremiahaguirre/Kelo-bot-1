@@ -188,6 +188,16 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     assert.equal(runInCtx(ctx, `farmStock('hay_bought')`), 0);
   });
 
+  it('among the bales, a few steps short of the field\'s middle, he loads: a bale before the wheels held him there for good', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const X = farm2State(), v = { id: 'v', name: 'A tractor' }, f = { id: 'h', x0: 0, x1: 100, z0: 0, z1: 100 }; X.fieldBales = { field: 'h', round: 0, square: 12, q: 1 }; farm2HayField = () => f;
+      farmMachineOf = () => v; farmFuelUp = async () => true; farmWorld = (x, z) => ({ x, z }); farmPause = async () => {}; state.riding = 'v'; let at = 0;
+      farmDrive = async (q, to) => { if (at++) return false; state.botPos.x = to.x + near; state.botPos.z = to.z; return false; };
+      let near = 3; const a = await farm2HaulBales(); near = 40; at = 0; X.fieldBales = { field: 'h', round: 0, square: 12, q: 1 }; const b = await farm2HaulBales(); return [a.label, b.label]; })()`);
+    assert.deepEqual([...r], ['reaching the hay shed', 'reaching the bales']);
+  });
+
   it('a chore that cannot even begin lets the others go first', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => { const X = farm2State(); farm2Locked = f => f(); const r = await farm2DoChore({ id: 'x', data: {} }, { key: 'shed:weld', label: 'Weld', run: async () => false }); return [r, X.retryAfter['shed:weld'] > Date.now()]; })()`);

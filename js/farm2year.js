@@ -771,7 +771,9 @@ async function farm2HaulBales() {
         if (!f) return farmRouteWait('locating the bales');
         if (k <= 1 || i % k === 0 || i === trips - 1) {
           farmSay('Driving out to the bales', '🚜');
-          if (!(await farmDrive(v, { x: (f.x0 + f.x1) / 2, z: f.z0 + (f.z1 - f.z0) * ((i + 0.5) / trips) }))) return farmRouteWait('reaching the bales');
+          // (a bale before the wheels a few steps short of the middle: he is among them, that will do. He came no nearer however often he tried, and the hay stayed out)
+          const mid = { x: (f.x0 + f.x1) / 2, z: f.z0 + (f.z1 - f.z0) * ((i + 0.5) / trips) };
+          if (!(await farmDrive(v, mid)) && !(state.riding === v.id && Math.hypot(state.botPos.x - mid.x, state.botPos.z - mid.z) < 5 * FARM_U)) return farmRouteWait('reaching the bales');
           farmSay('Loading bales', '🌾', B.round ? 'Bale spear into each bale, onto the wagon, eight to a load.' : 'Small squares onto the wagon, stacked tight.');
           const minutes = 1 + (load ? load / 2 : B.square / 6);
           await farmPause(jobMinutesMs(minutes));

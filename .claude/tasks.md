@@ -672,6 +672,9 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 ## Menu merge (2026-12-18)
 
 ### UPDATE 4, wished by Jeremiah on 2026-12-24 (after update 3; going live is his own yes)
+- [ ] BUG-572 (Driving #64, 2026-12-28, fix/whole-roads): his own roads now get by themselves to the first load of asphalt at home (seeds 7 and 11), no whole road seen finished yet; causes and what is open: `.claude/handoffs/fix-whole-roads.md`.
+- [ ] BUG-584 (fix/whole-roads) the low-loader turned round in the sea past the planner's grid: cured, tests/road-machines.test.js.
+- [ ] BUG-585 (fix/whole-roads) from the west he never reached the asphalt plant's control panel, 1.4 u off: cured, played from two places.
 State 03:15 UTC 25 December. Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
 - THE JOIN: trial/update4b cb7117e (Update 4 join #2) = main 7646c03f + fix/driving-trips4 + fix/solid-vehicles29 8c5407f + fix/play-finds 54ec6f6d + fix/la-surf9 173f8a9a + new Machine Park bays. The paver's haul with LA, lost for a while, is true again both ways with and without LA (bd7367a). Running: the 20-part trip table beside live. Then: garage jobs with LA, old save (new bays), frame times, quarry step 5 with LA, tows from (20,-30) and (40,-28) (live fails too), BUG-511, dark sliver at the weighbridge, smoke, build:web. Still to come in: fix/farm-join, fix/la-surf10, fix/solid-vehicles30.
 - Driving #60 fix/solid-vehicles30 (971cab34): roller, 180 and 450 hp tractors and combine have doors by his own hand; now 42 draw calls too many in this branch line (drive +3 to 5 % on High, limit 2), then grader, dozer, belly in the wheel, levers.

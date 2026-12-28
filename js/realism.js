@@ -1672,7 +1672,7 @@ function plantDustFrame(group, t, kind) {
   for (let i = 0; i < PLANT_DUST_PUFFS; i++) {
     const P = U.own[i] || (U.own[i] = { life: 5 + rnd(i) * 3, from: rnd(i + 40), n: -1, x: 0, z: 0, turn: 0 }), q = t / P.life + P.from, n = Math.floor(q), k = q - n, a = k * P.life;
     if (P.n !== n) { P.n = n; P.x = rnd(i + n * 7 + 1) - 0.5; P.z = rnd(i + n * 13 + 2) - 0.5; P.turn = rnd(i + n) * 6.28; }
-    U.cloud.put(i, P.x * 5 + (P.x * 0.4 + wx) * a, 0.5 * a, P.z * 2.5 + (P.z * 0.4 + wz) * a, 1.1 + a * 0.7, P.turn + P.x * a * 0.4, 0.1 + 0.35 * k, 0.96 + P.x * 0.1, 0.3 * U.k * Math.min(1, k * 5) * (1 - k));
+    U.cloud.put(i, P.x * 5 + (P.x * 0.4 + wx) * a, 0.5 * a, P.z * 2.5 + (P.z * 0.4 + wz) * a, 1.1 + a * 0.7, P.turn + P.x * a * 0.4, 0.1 + 0.35 * k, 0.96 + P.x * 0.1, 0.42 * U.k * Math.min(1, k * 5) * (1 - k));
   }
   U.cloud.sent();
 }

@@ -41,7 +41,7 @@ test('the dust over a running plant is soft puffs, and none of it is worked on w
   vm.runInContext(cut(src, 'const PLANT_DUST_PUFFS', '\n') + '\n' + cut(src, 'function plantDustFrame', '\n// --- 15.') + '\nfunction plantDustPlace(k, p) { plantDustPlaceAt.push(k); }\nthis.run = plantDustFrame; this.N = PLANT_DUST_PUFFS;', ctx);
   const group = { position: pos, visible: false, updateMatrixWorld() {}, userData: { kind: null, k: 0, own: [], cloud: { held: () => seen, put: (i, x, y, z, size, turn, thin, tone, a) => { puts++; most = Math.max(most, a); assert.ok(Math.hypot(x, z) < 12 && y >= 0 && y < 6, 'a puff far off'); }, sent() {} } } };
   ctx.run(group, 0, null); assert.equal(puts, 0); assert.equal(group.visible, false);
-  for (let i = 0; i < 120; i++) ctx.run(group, i / 30, 'batch'); assert.ok(group.visible); assert.ok(puts >= ctx.N * 100); assert.ok(most > 0.1 && most < 0.35, 'how much a puff hides: ' + most);
+  for (let i = 0; i < 120; i++) ctx.run(group, i / 30, 'batch'); assert.ok(group.visible); assert.ok(puts >= ctx.N * 100); assert.ok(most > 0.15 && most < 0.5, 'how much a puff hides: ' + most);
   ctx.run(group, 5, 'asphalt'); assert.deepEqual([...ctx.plantDustPlaceAt], ['batch', 'asphalt']);
   for (let i = 0; i < 200; i++) ctx.run(group, 6 + i / 30, null); assert.equal(group.visible, false); const was = puts; ctx.run(group, 20, null); assert.equal(puts, was);
   seen = false; ctx.run(group, 21, 'batch'); ctx.run(group, 21.1, 'batch'); assert.equal(puts, was, 'worked on while the lens does not see it');

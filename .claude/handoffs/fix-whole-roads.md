@@ -1,22 +1,22 @@
-# Driving #67 (2026-12-28), branch fix/whole-roads (Driving #66's handoff: git show 4ea2153e:.claude/handoffs/fix-whole-roads.md). No PR. NOT READY
-trial/update4c c5e4ec6a is merged in. Code tip = the commit "The drain on a real road" (99678ef9); after it only notes.
+# Driving #68 (2026-12-28), branch fix/whole-roads (Driving #67's handoff: git show 2a1780f03:.claude/handoffs/fix-whole-roads.md). No PR. NOT READY
+trial/update4c ebe45a662 is merged in; it has 7 newer commits (tip 0987489fd, dry merge without conflict; the sha to merge was asked of Update 4 join #6). Code tip 23244b268.
 ## Done and pushed
-- BUG-588 (js/lowloader.js). Cause: off the route grid a square of the map was looked at once, before the gravel plant was built, and stayed clear: the way home led through its light mast (190,-47.5). Cure: articWayLooked looks a planned way over again; articWaysBack: back along its tracks (170 u remembered, was 34) or straight, to where it can turn; a partial route no longer ends the search; last choice llAside. Played with LA: the whole haul to LA 9's road, home, 0 vehicle touches (build a4). llAside has only been played in its "stands clear already" case.
-- rwDrive (js/roadworks.js): a machine held by another of his gets that one moved, once (rwHeldBy). Tested, not seen in a play.
-- THE DRAIN (js/roaddrain.js, tests/road-drain.test.js). State in e.culvert { open, k, dug, pipe, forms, wall, fill }; without `open` = covered. Drawn through the opening with gl_FragDepth. On its own (dp.cjs) to the end on home 11, farm 8, LA 9; the last form (pipe along the road, excavator off at once) only on LA 9. Pictures drain.jpg.
-- FRAME TIME: light shader rwEarthMat, drawn before the ground. Against the old road: High +0.5 % wide, -2.5 % near; Balanced +0.6 / -3.6; Low +3.0 / -1.9: accepted by the coordinator. Merging the pieces gains next to nothing.
-- Checker (scripts/solid-page.js): a rig's shape is taken from its own parts, not from the merged `parked` mesh.
-## FIRST, asked by the coordinator before READY
-1. His hands on the pipe (within 20 cm) while it swings (he takes one end) and rolls (bent, palms on it). Place: rwLayDrain part 2, the callback of rwDrainMove(e,'pipe'); rwPipeAt gives where he and the pipe are; js/kelo-ik.js keloReachSides / keloReachTargets not looked into yet; measure with scripts/hands-check.cjs.
-2. The wall caps bend with the ditch: rwCulvertGeo lays EVERY point on getIslandGroundHeight, and the ground there is really dug 0.55 deep. One height for the whole wall (the road's edge), straight blocks, the soil up to them.
-3. Grass patches through the graded bed. Cause not known. First see whether they are there in a real run too: dp.cjs sets the stage by hand.
-Then: 4. LA 9, home 11, farm 8 whole on the final tip (end, 0 vehicle touches of 2 cm or more, 0 page errors); roads.jpg. 5. The 80 trips beside live, test:affected --base in full, smoke, both builds: NONE run on this tip. 6. After READY: BUG-605, 606, 600, 577; the 10 % more time. BUG-609 (he brings the pipe) is on the list, not now.
-## Whole runs so far (none on the final tip)
-- home 11, build g1 (before the pipe lay along the road): plan to paint in one run, 9101 s, 0 page errors; vehicle touches 2 events, both the excavator in the waiting pipe beside the ditch, up to 164 cm: cured since, not played on home. He himself worst 12.5 cm.
-- LA 9, build g4 (the drain as now but for look): drain done, 2429 s, no touch reported; stopped by me there. Build g1 had stopped in the drain (excavator left on the line, bucket 43 cm in the pipe).
-- farm 8, build g1: waiting for the bitumen at 6060 s, stopped by me. Its drain was the old form.
-## Found, not cured
-In winter a strip of bare green grass beside a finished road (also on the build before the light shader). Walking close along the drain's boxes he turns to and fro and gives up: rwDrainStand leads him round wide; the walk planner itself is not cured.
+- The drain (js/roaddrain.js, js/kelo-clips.js act rollPipe): he bends, takes one end, swings the pipe, walks to its middle, rolls it in; it waits for him. Hands to pipe on LA 9: swing max 17.4 cm. Pipe, spoil and edge lie on the road's own ground (they hung 15 to 20 cm over it). Look accepted by the coordinator: no more polishing.
+- Headwalls: straight blocks at one height (rwCulvertGeo). Grass through the bed: the drawn ground stays under the bed as drawn (rwBedKeepsGround) and the bed is laid anew once ground beside it was dug (rwGroundMoved). LA 9's pictures of the real run show none after it.
+- The pipe he pushes is no longer in his own way (rwPipeHeld): a whole run stood still there, the drain played alone did not show it.
+- A ray without a camera passes sprites (js/scene.js raysPassSprites): TypeError in the paving in winter (snowshoes laid on the steaming truck). The same line is on main; not played on live.
+- BUG-594 TAKEN OUT: with it the mountain bike rode up to 75 cm into two buildings (trip part drive2).
+## Order from the coordinator (16:41 UTC), before the whole roads
+1. "mountain bike home" (v4d). On live he gives up on the way to -10,6 at 5.5,-6.8 and goes home from there; ours arrives at 0.8,7.8 by the post office and cannot turn round there (manoeuvre-failed, exp 45000, then turn-gave-up legs 6 stuck). NOT tried: live's bike sent home from 0.8,7.8. Plain update4c ebe45a662 fails the same.
+2. Trips over 30 % longer than live: table trips.txt. The parts drive2, v3b, v3c, v4d, v2b, v1b, v9, v10 were played on plain update4c too. For the five worst: does live go THROUGH something (then ours is right), or do we go a needless way round (then cure it)? Not begun. Merge the newest trial/update4c first.
+3. Then home 11 and farm 8 whole, roads.jpg. 4. BUG-618: while the asphalt cures he digs beside the road and leaves the spoil on the new asphalt. 5. The rig driving aside as its last choice, BUG-600, 605, 606.
+## Whole roads
+- LA 9 (build of 3d7bf9c8e): plan to paint in one run, 10529 s, 0 vehicle touches, 0 page errors.
+- Home 11 and farm 8 on that build broke off in the paving (the TypeError, cured since). Running again on 23244b268, no result yet.
+## Tests
+e79a0c18d: affected 5340 of 5340, smoke 0 page errors, both builds good. 23244b268: site build good, affected (623 files) still running, no result yet. Trips: 56 of 80 played, ours not yet in the folder.
 ## Tools (fix-whole-roads/)
-dp.cjs the drain alone (4 min; STILL=1 one picture, 40 s; TR=1 traces his walk). mkp588.js the rig home from set places (1 min). mk588.js the whole haul (6 min). rc.cjs, rcab.sh frame cost, alone. rp2.cjs a finished road. only-trips.sh STOP|CONT lets the trips stand still. fr.sh whole roads, wend.sh waits (ends early, at every "unreachable"). The snapshots for dp/rp2 lie in snaps/. Set-up: fix-solid-vehicles30/setup.sh <S>/R, then copy fix-solid-vehicles32/*, its j/*, fix-driving-end/*, fix-whole-roads/* one after the other, put your path in with sed, node mkroad.js; then scripts/*.cjs and scripts/solid-page*.js once more over them.
-Trips: trial-update4/setup.sh <S>/T, list fix-driving-trips4/table-live.l. trips-live-main.tar.xz: the first results of live (2f150d30), unpack into <S>/T/o; the rest of the 80 still to play. Four browsers at once at most; three LA runs beside each other are very slow.
+Set-up: fix-solid-vehicles30/setup.sh <S>/R, then the copies as in #67's handoff, path by sed, node mkroad.js. solid-high.cjs here writes pictures out of a run (o/pic-<tag>-*.jpg, PIC in mkroad.js, its own light, for it is night); a far picture has no road in it when he is far off (the game hides it).
+pp.cjs: the pipe and the headwalls alone, 1 to 2 min (ppgo.sh three places). dp.cjs the whole drain, 5 min. lab.py sheet with labels.
+Trips: trial-update4/setup.sh <S>/T, q.sh <list> <n>; cmp.py <folder> compares B*-live with B*-new trip by trip; bk.py the bike. All 80 of live (main 7edc06497) are in trips-live.tar.xz, ours in trips-ours.tar.xz.
+Do not wait with `pgrep -f "q.sh ..."` inside a bash -c: it finds itself.

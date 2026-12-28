@@ -76,6 +76,7 @@ function pcWeatherAt(ms) {
       return wx;
     }
 
+const PC_FROST = { hour: 5, left: 5 };   // (percent an hour, and what is left: the roots)
 // One step of soil and plant life. Returns how fast it grew (0 = not at all, 1 = ideal, more when fed)
 function pcStep(c, wx, established) {
       const H = PC_STEP_HOURS;
@@ -110,7 +111,8 @@ function pcSimulate(c, kind, now = Date.now()) {
         if (live !== null && c.t + PC_STEP_MS > now - 2 * PC_STEP_MS) wx = { ...wx, rain: live };
         if (kind === 'bed') {
           const rate = pcStep(c, wx, false);
-          c.g = Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (pcVegBedDays() * 24));
+          // (the frost takes what stands in the beds within a day: green plants with ripe fruit stood in the snow all winter)
+          c.g = wx.frozen ? Math.max(Math.min(c.g, PC_FROST.left), c.g - PC_FROST.hour * PC_STEP_HOURS) : Math.min(100, c.g + rate * PC_STEP_HOURS * 100 / (pcVegBedDays() * 24));
         } else {
           const rate = pcStep(c, wx, kind === 'tree' && c.g >= 1);
           const days = kind === 'tree' ? GROW_DAYS : GROW_DAYS * 0.6;
@@ -477,7 +479,11 @@ function pcApplyBedLook(i, k) {
       cur.w += (wantW - cur.w) * k;
       cur.wet += (wantWet - cur.wet) * k;
       cur.g += (G - cur.g) * k;
-      look.inner.scale.set(1, 1 - 0.32 * cur.w, 1);
+      // (in winter down to nothing over the bare earth)
+      const bare = pcWeatherAt(Date.now()).frozen ? pcClamp((cur.g - PC_FROST.left - 1) / 20, 0.001, 1) : 1;
+      if (cur.bare === undefined) cur.bare = bare; cur.bare += (bare - cur.bare) * k;
+      look.inner.visible = cur.bare > 0.01;
+      look.inner.scale.set(cur.bare, cur.bare * (1 - 0.32 * cur.w), cur.bare);
       look.inner.rotation.z = 0.14 * cur.w;
       look.inner.rotation.x = 0.1 * cur.w;
       pcTint(look.foliage, cur.w * 0.85);

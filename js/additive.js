@@ -1972,6 +1972,9 @@ registerWorkshopMachine({
             const old = amFindPart(ctx.model); if (old && old.parent) old.parent.remove(old);
             const part = blank(ctx.model);
             dedGrow(part, 0);
+            const hood = typeof faceGearOn === 'function' && await faceGearOn(ctx, 'hood', key, 'My helmet first. That arc is as bright as the sun.');
+            if (hood) { faceGear.dark = true; await faceGearDown(true, ctx, 'Watching the first bead', 'Helmet down. That arc is bright.'); }
+            ctx.watchMs = 12000;   // (he sees the first bead go down well before he leaves it)
             mmSetTower(u.tower, 'run');
             await machineStep(ctx, `Depositing ${wsWhat(name)} bead by bead`, 9000, (k, t) => {
               const a = t * 2.4;
@@ -1985,6 +1988,8 @@ registerWorkshopMachine({
               u.tip.visible = Math.random() > 0.1;
               wsGlowSet(u.tip, 0.7 + Math.random() * 0.3);
             });
+            ctx.watchMs = 0;
+            if (hood) await faceGearOff(ctx, wshLeaving() ? null : key);
             if (wshLeaving()) return true;   // (it goes on by itself: he comes back for the part, collect below)
             wsGlowSet(u.tip, 0);
             mmSetTower(u.tower, 'idle');

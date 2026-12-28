@@ -685,7 +685,7 @@ function weldFrameShown(o) {
 
 // Put every part where the saved setup says it is
 function syncWeldRig() {
-      if (!weldRig.built) return;
+      if (!weldRig.built || (typeof faceGear !== 'undefined' && faceGear.moving)) return;
       if (weldRig.away) { farmWeldSync(); return; }
       const s = weldSetupState();
       const P = weldRig.parts, C = weldRig.cables;
@@ -786,7 +786,7 @@ function syncWeldRig() {
         P.gloves.rotation.set(0, 0.4, 0);
       }
       ensureWeldHood();
-      if (weldRig.hood) weldRig.hood.visible = s.hoodAt === 'head';
+      if (weldRig.hood && !(typeof faceGear !== 'undefined' && faceGear.kind)) weldRig.hood.visible = s.hoodAt === 'head';
       if (s.glovesAt === 'cart' || s.glovesAt === 'hands') weldGlovesLoad();
       if (!weldGloves.busy && weldGloves.left && (weldGloves.left.at === 'on') !== (s.glovesAt === 'hands')) weldGlovesSettle(s.glovesAt);
       Object.values(C).forEach(c => { c.key = ''; });

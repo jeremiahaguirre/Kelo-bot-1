@@ -1317,9 +1317,9 @@ async function wsCycleStep(ctx, cyc, title, anim) {
         // Started: a few seconds to see it go, then he leaves it to run
         ctx.say(wsBadgeTitle(title), `The ${name} runs by itself now: about ${wsGameTime(rec.durMs)}. I'll come back for it.`);
         const t0 = performance.now(), ran = keloClock();
-        while (performance.now() - t0 < 2500) {
+        while (performance.now() - t0 < (ctx.watchMs || 2500)) {   // (watchMs: a start he stays longer for)
           // (byClock: as far as it really is, so it goes on from there when he leaves, BUG-320)
-          try { anim(anim.byClock ? Math.min(1, (Date.now() - rec.startAt) / rec.durMs) : 0.02 * (performance.now() - t0) / 2500, ran() / 1000); } catch (e) {}
+          try { anim(anim.byClock ? Math.min(1, (Date.now() - rec.startAt) / rec.durMs) : 0.02 * (performance.now() - t0) / (ctx.watchMs || 2500), ran() / 1000); } catch (e) {}
           await new Promise(r => setTimeout(r, document.hidden ? 500 : 33));
         }
         run.leave = true;

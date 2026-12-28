@@ -84,7 +84,7 @@ function wgFromBox(g, y, palm, out) {
     }
 
 // At the station: his arms by the welding rig's hands (js/welding.js), as for the leather gloves
-async function gloveAt(ctx, st, spot, fn) {
+async function gloveAt(ctx, st, spot, fn, most = 1.2) {
       const model = ctx.place === st ? st.model : workshopModel(st.key), node = model && model.userData.gloveNode;
       if (!node || weldRig.active) return false;
       model.updateWorldMatrix(true, true);
@@ -93,7 +93,7 @@ async function gloveAt(ctx, st, spot, fn) {
       await ctx.walk(s.x + ox, s.z + oz); ctx.face(st.at.x + ox, st.at.z + oz); await ctx.wait(100);
       // (he never got there, no clear way: no gloves out of a box metres away)
       const there = model.localToWorld(new THREE.Vector3(lx, 0, 0)), off = Math.hypot(there.x - keloGroup.position.x, there.z - keloGroup.position.z);
-      if (off > 1.2) { console.warn('gloves: no way to', st.key, off.toFixed(1)); return false; }
+      if (off > most) { console.warn('gloves: no way to', st.key, off.toFixed(1)); return false; }
       for (let i = 0; i < 90 && Math.cos(keloGroup.rotation.y - ry - Math.PI) < 0.9998; i++) await keloNextFrame();   // (turned all the way to it)
       if (typeof indoorTrip !== 'undefined') { indoorTrip.pose = null; indoorTrip.crouchTarget = 0; }
       const at = n => { const o = node(n); o.updateWorldMatrix(true, false); return o.getWorldPosition(new THREE.Vector3()); };

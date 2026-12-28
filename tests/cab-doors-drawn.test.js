@@ -40,7 +40,7 @@ it('the low-loader: once its file is on, the file\'s own wheel, seat and marks c
 });
 
 // The doors hinged behind him: what his palm takes is there in the file, on the door, outside and inside, all along the rail
-const BACK = ['excavator', 'roller', 'tractor'];
+const BACK = ['excavator', 'roller', 'tractor', 'helicopter'];
 for (const name of BACK) it(`the ${name}'s own file: the door has the pull outside and the rail inside where his palm goes`, async () => {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), b = fs.readFileSync(path.join(__dirname, `../assets/models/vehicles/${name}.glb`));
   const g = await new Promise((ok, no) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', ok, no)), K = new Function(doors + ' return KELO_DOORS;')()[name], T3 = require('../node_modules/three');

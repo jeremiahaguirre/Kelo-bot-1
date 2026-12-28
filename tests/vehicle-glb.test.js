@@ -382,7 +382,7 @@ const MODELS = {
   'helicopter.glb': {
     builder: 'helicopterModel',
     // js/gearmodels.js HELI_DIM: the rotor hub over the mast, the tail rotor 4.39 m behind it, the right seat (R22 solo)
-    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, 0.28] },
+    pivots: { rotor: [0, 2.62, 0], tailRotor: [-4.39, 1.55, 0.22], seat: [0.15, 0.85 - 0.3 / U, 0.28], door: [0.556, 0, 0.585] },
     // Robinson R22 Beta II: 8.76 m long with the rotors (AOPA), rotor 7.67 m across, 2.72 m high
     size: { len: [8.7, 8.8], height: [2.6, 2.75], width: [1.9, 2.0] } // (the blades rest fore and aft; 1.92 m over the skids)
   },
@@ -812,6 +812,13 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     assert.ok(Math.abs(D.rotorR - D.tailX + D.tailR - 8.76) < 0.02, '8.76 m long with the rotors (AOPA)');
     assert.ok(-D.tailX > D.rotorR + D.tailR, 'the tail rotor clears the main rotor disc');
     assert.ok(D.cushion + 1.03 < 2.15 - 0.05, 'adult Kelo fits under the 2.15 m bubble');
+  });
+
+  // His head went 18 to 20 cm through the cabin's side: its door was only drawn on (BUG-573)
+  it('helicopter.glb: his door is a leaf of its own with an open doorway behind it, and turns clear of the machine', () => {
+    const { json } = readGlb(path.join(DIR, 'helicopter.glb')), sc = sceneOf(json), D = sc.byName.door, box = subtreeBox(json, D.index, D.m);
+    assert.ok(Math.abs(box.size[0] - 0.89) < 0.03 && box.lo[1] < 0.72 && box.hi[1] > 2.0, `the leaf ${box.size.map(v => v.toFixed(2)).join(' x ')} m, from ${box.lo[1].toFixed(2)} to ${box.hi[1].toFixed(2)} m up`);
+    assert.ok(box.lo[2] > 0.2, 'on his side, the right');
   });
 
   it('balloon.glb: the basket is an Aristocrat 77/84; the blast valve, the vent line and the way in are within reach', () => {

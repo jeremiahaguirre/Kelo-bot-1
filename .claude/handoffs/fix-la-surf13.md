@@ -19,7 +19,8 @@ Branch fix/la-surf13, from fix/la-surf12. No pull request. Not merged, not live.
 ## Not cured
 - Over 2 cm: Kuber's foot 2.1 cm for 6 pictures at the leash; Autumn Maple's trunk 2.9 cm for 11; the Dragon's thigh 2.7 cm for about 6 climbing on, his trunk 2.2 to 2.3 sitting.
 - The far view still costs more than main: about +2 % at 24 u, +5 to +6 % at 45 u. Made normals instead of FLAT_SHADED: no gain, left out.
-- PART=water was not run again after the last changes to the fall.
+- PART=water on the last code: the Diver's thigh 2.9 cm for 7 pictures and the Dragon's 2.7 cm for 5 wading in; Classic's hand 2.1 cm for 3 (PART=off). All else at or under 2 cm.
+- Once in 29 runs (Dragon, PART=water, "Wading out with the board", just off the board) both hands moved 80 cm in one picture. Not caught again with every frame written down, nor by taking hold of the board one or two frames late. Cause not known.
 
 ## Traps
 - A skin is named by its id: the Dragon is `ember`, the Knight `aegis`, the Diver `lake_emerald`. The game takes an unknown name for Classic without a word; the surf scripts now stop on one (skinId in scripts/perf-lib.cjs). Surf #12's numbers for Knight, Diver and Dragon may be Classic's.
@@ -28,3 +29,6 @@ Branch fix/la-surf13, from fix/la-surf12. No pull request. Not merged, not live.
 - Five browsers at once ran the machine out of memory; three or four hold.
 - START=lineup with PART=water makes him get off in deep water: not a scene of the game.
 
+## Checks on 99fb9fa3 (game code; after it only words and pictures)
+test:affected exit 0; smoke 168 models, 0 page errors, 0 local 4xx; build:site and build:web built. The full npm test was not run. Old saves, the ten stops and the frame time were run on earlier shas of this branch.
+Clip: fix-la-surf13/surf.mp4, 32.9 s, 1280x720, sha256 a33653f4505c77a8a7459ec89a24b34201e381b7db2a6d1678dbcf0a0822d29e (filmed before the last change, far waves after a slow frame). Bodysurfing to its end: fix-la-surf13/bodysurf-to-the-end.jpg.

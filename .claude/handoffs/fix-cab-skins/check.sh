@@ -1,0 +1,6 @@
+#!/bin/bash
+# check.sh cabs: what the keys now in js/kelo-cab.js leave, on the captures
+S=/tmp/claude-0/s/602603442070/scratchpad; cd /home/user/Kelo-bot-1; BIG=ember,spark,sunset_studio,aurora_borealis
+for c in $@; do echo $c rest; echo $c big; done | SZIDS=$BIG xargs -P4 -L1 sh -c 'K=$(node -e "const s=require(\"fs\").readFileSync(\"js/kelo-cab.js\",\"utf8\"),a=s.indexOf(\"const KELO_BOW = {\"),B=new Function(\"return \"+s.slice(a+17,s.indexOf(\"\\n};\",a)+2))()[\"$0\"]||{},Q=\"$1\"===\"big\"?B.big||{}:B,z=[[0,0,0,0,0],[1,0,0,0,0]];console.log(JSON.stringify({in:Q.in||z,out:Q.out||z}))"); [ $1 = big ] && Z=0.86 || Z=1; SZ=$Z TOP=30 CHECK="$K" node --no-deprecation scripts/cab-bow-fit.cjs '$S'/o/bow/$0.json > '$S'/o/bow/$0.$1.chk.txt 2>&1'
+node -e "
+const fs=require('fs'),B=['ember','spark','sunset_studio'];for(const c of process.argv.slice(1)){let o=c.padEnd(13);for(const g of ['rest','big']){const L=fs.readFileSync('$S/o/bow/'+c+'.'+g+'.chk.txt','utf8').split('\n');['in','out'].forEach((w,i)=>{const l=L.filter(x=>/@/.test(x))[i]||'';const q=l.trim().split('  ').map(x=>x.match(/^(\S+) ([\d.]+)>([\d.]+)@([\d.]+)/)).filter(Boolean).filter(m=>(g==='big')===B.includes(m[1]));o+=' | '+g+' '+w+' '+q.filter(m=>+m[3]>3).length+': '+q.slice(0,2).map(m=>m[1].slice(0,8)+' '+m[2]+'>'+m[3]+'@'+m[4]).join(' ')})}console.log(o)}" $@

@@ -1,22 +1,24 @@
-# Cab skins #1 (BUG-573), branch fix/cab-skins from trial/update4c 4dc1b2ed. NOT READY: 19 tests fail, all from this branch
-Not live, no PR. Coordinator's three points: (1) what folds goes down and comes back smoothly, before the door / clear of the roof, shown in a strip; (2) he bends like a person (hips, knees, feet on tread, hands on rail): strips of the whole way in and out, Classic, Dragon (ember), Lightning Bot (spark) at dozer, paver, helicopter; (3) proved by played jobs, no trip more than 1 to 2 s slower.
-## Found
-- Seated he is nearly clean: Driving #63's skincab.cjs counted parts already hidden under the roof. Drawn parts only: 593 of 600 at most 1 cm (the report said 594). The fault is the climb: 384 of 600 over 3 cm (before.md, before.jpg).
-- Getting out, `riding` is null at once, so everything folded stood up under the roof.
-## Built
-- js/skins.js: skinCabMesh (roof counts till he is down beside it), skinBow, skinClimbSize (three biggest heads x0.86 on the way, never under 0.8, an existing limit), skinRoofGo/skinRoofBack (too-high parts shrink and grow in 0.5 s instead of vanishing). The 0.5 s change was only seen to run without page errors: NO strip looked at yet.
-- js/kelo-cab.js: KELO_BOW, per machine [u, ahead, aside, nod, hips lower], `big` for ember, spark, sunset_studio; keloCabKnees lowers his root, the feet stay on their treads by the old foot targets.
-## Now (now.md, live, classic/nebula/ember/spark only; the other 26 NOT measured with these numbers)
-- Classic: 5 cm or less everywhere but combine 11 and helicopter 11 (before: dozer 31, paver 34, tractor 27). Nebula, ember, spark still 5 to 15 at many cabs, helicopter 27 to 36.
-- Times as before but: big tractor OUT +2.5 s (5.8 to 8.3), Dragon at the grader in +2.2 s, at dump truck and low-loader +2.4 s once each (not looked into).
-- Dozer and tractor stalled 2 s and more when he bowed while his hand works the door; cured by DOOR_HAND in cab-bow-fit.cjs (he stays upright there). The big tractor's way out probably needs the same (`out`).
-## NEXT, in this order
-1. Tests (start commit 556 of 556, now 537; files: kelo-cab, cab-*, skin-*, vehicle-cab-takes, kelo-smooth-poses, guard-names). 13 in skin-cab and 1 in skin-hood: their rig calls skinUnderRoof alone and expects parts gone at once; they are now hidden by skinRoofGo (probably only the rig must call it too: not tried). 5 in kelo-cab are REAL limits: climbing pace dumptruck, excavator, graintruck (in at 9.5 and 7.1, out at 4.4 in the test output); graintruck "9.7 cm across" at step 3; dozer not read. So the bow moves him too fast or off the step: fit slower / without sinking on the ladder, do not loosen the tests.
-2. Helicopter: bowing cannot cure it (u 0.81, roof glass): his hips' way from step to seat is too high; try a lower inside step in KELO_CAB_IN. Combine u 0.39.
-3. Compact tractor, Wizard 19 cm seated: his beard in the steering wheel (all of it). Not cured; try SKIN_SEAT 'compact.glb' or the beard lying on his chest.
-4. Seated leftovers: tractor ember 2.9, helicopter explorer 3.2, kitbot 1.8, ember 1.9, screening plant nebula 3.4.
-5. All 30 at 20 cabs, strips, hands on rail during the climb (scripts/hands-check.cjs climb..., before and now), played jobs, a test (default + five worst), frame time within 2 %, test:affected, smoke, build:web, cabs.jpg. NONE of these done.
-## Tools (paths in the .sh files name the old scratchpad: replace)
-- scripts/cab-skins.cjs site out cab skins: live measure (HANDS, BODY, TRACE, PIC, AUTO); one cab a process, at most 4. No drawing unless pictures are asked for.
-- scripts/cab-bow.cjs site out cab: captures a climb (30 MB each, NOT in git, make again: the build must have KELO_BOW EMPTY). scripts/cab-bow-fit.cjs: fits offline, about 3 min each. Read its numbers, not only that a file came out: one round here crashed and was counted as done.
-- fix-cab-skins/: all.sh (all cabs), fit.sh, puttab.cjs (fits into KELO_BOW), stall.cjs (where he waits longer), tab.cjs, pics.sh, sheet.py.
+# Cab skins #2 (BUG-573), branch fix/cab-skins. NOT READY, not live, no PR. Next: Cab skins #3
+Tests run on the last code: kelo-cab 178/178, skin-cab 21/21, skin-hood + guard-names + cab-doors + smooth-poses 44/44. No limit loosened. test:affected, smoke, build:web NOT run; build:site runs.
+## Done
+1. Climbing (step 1 of the brief): the jumps came from KELO_BOW lowering his hips in one frame. js/kelo-cab.js keloCabKnees now moves them at KELO_KNEE_PACE 0.6 u/s, never lower on the ground. The dozer's third step cured by later, smaller sinks. The other 14 tests: their rig now also calls skinRoofGo/skinRoofBack and is stricter (parts keep their size, no jump over 0.08 a frame).
+2. Hats and horns: js/skins.js SKIN_FOLDS [lies back, slides down, pushed flat, forward, inward], half a second each way, full size; what fits stands up whole (R.stays). Only parts without a line there (flame, light, arcs) shrink. SKIN_SEAT got new lines for helicopter, tractor, ultralight (his head there up to 12 % smaller for Aurora).
+   Own fault found and cured: Classic's aerial sank a little every frame (50 units under him); test in skin-hood.
+3. Bow fitted anew for 17 machines with the full-size hats; Aurora now counts as a big head (KELO_BOW_BIG).
+4. Wizard's beard gathered on his chest when seated (P.beard scale): NOT looked at, NOT measured at the compact tractor.
+## Live, strips a (strip-dozer.jpg, strip-paver.jpg, strip-graintruck.jpg; all three looked at), cm in / out, seconds in / out
+- dozer: Classic 6.7 / 0, 7.8 / 6.7 s; Dragon 4.5 / 6, 7.8 / 9.2 s; Lightning Bot 11.5 / 6.5, 7.8 / 9.2 s
+- paver: Classic 0.6 / 0, 5.6 / 4.1 s; Dragon 8.3 / 5.1 (jaw in the steering wheel); Lightning Bot 11 / 8 (same wheel)
+- grain truck: Classic 0 / 2.3, 5.2 / 4.6 s; Dragon 1.6 / 16.1; Lightning Bot 5.6 / 9.7 (both in the white door on the way out)
+- Seated 0 in all nine. In the pictures feet are on the steps and hats lie down; the small pictures do not show his hands on the rail well: not proven.
+- The first picture of every strip is black (0.3 s: the probe's first drawing): take a later one.
+## NEXT
+1. Dragon and Lightning Bot stand about 2.5 s longer on the dozer's step on the way out (13.1 to 14.7 s in the strip): probably waiting for the door, as DOOR_HAND cured on the way in. Same at the big tractor's way out.
+2. Grain truck, way out: the big heads in the open door (16 cm). The offline fit said 2, so its captures (Classic's door) differ from theirs: look with TRACE=1.
+3. Helicopter NOT cured: offline 13 to 17 cm for many skins, in and out. A step onto the seat's edge (KELO_CAB_IN) was tried and was no better, taken out. Earlier "out" numbers were worthless: the probe let it take off; now held down.
+4. Offline still over 5: combine (spark 8.7 to 9.7, okanagan 8.7), tractor4wd (ember 10.2, spark 8.3, okanagan 8.2), tractor (okanagan 6.3), mixer out (nebula_violet 8.8), grader in (okanagan 6.3), dozer out (okanagan 8.5).
+5. LEGS AND ARMS (coordinator, from Farm join #5): his legs go 3 to 7 cm into dozer, grader and dump truck climbing in and out; Driving #65 counts 0.26 s of touches with the dump truck in the garage hall. Measure legs and arms too (cab-skins.cjs BODY=1 leaves both out), cure these three, probably KELO_STEP_BALL (dozer and dump truck have no line). That moves his way: capture and fit these machines again after it. The 180 hp tractor is cured on fix/farm-join5 59e27469: do not cure it twice, but fit its bow again once joined.
+6. Then steps 4 to 7 of the brief: all 30 at all cabs, times (at most 1 s longer than live), ten played jobs beside live, the new test, frame time, test:affected with --base, smoke, both builds, cabs.jpg.
+## Tools (fix-cab-skins/; the paths in them name the old scratchpad: replace)
+- cap.sh cabs: captures with Classic only (1 to 2 min for four), from a build with KELO_BOW EMPTY. hulls.cjs dir: every skin's head offline into them. fit.sh tag cabs (about 3 min a job, two jobs a cab). put.py tag cabs: into KELO_BOW (puttab.cjs drops crusher and screenplant: do not use). check.sh cabs: what the numbers in the code leave (Aurora's figure under "rest" does not count, it is a big head).
+- strip.sh site tag "cabs" "skins": 12 pictures of the whole way. kc.sh: kelo-cab with paces. all.sh, tab.cjs, stall.cjs as before.

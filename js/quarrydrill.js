@@ -321,7 +321,8 @@ async function quarryCharge(charge) {
 // camera near it nor the camera looking that way (js/quarry.js: Q.notch is set as the shot goes off)
 function quarryFaceSeen(face, far = 300) {
       if (typeof camera === 'undefined' || !camera || Math.min(Math.hypot(state.botPos.x - face.x, state.botPos.z - face.z), Math.hypot(camera.position.x - face.x, camera.position.z - face.z)) < far) return true;
-      camera.updateMatrixWorld(); const p = new THREE.Vector3(face.x, 8, face.z).project(camera); return p.z < 1 && Math.abs(p.x) < 1.3 && Math.abs(p.y) < 1.3;
+      camera.updateMatrixWorld(); const m = camera.matrixWorld.elements, x = face.x - camera.position.x, y = 8 - camera.position.y, z = face.z - camera.position.z;
+      return -(x * m[8] + y * m[9] + z * m[10]) / (Math.hypot(x, y, z) * Math.hypot(m[8], m[9], m[10])) > 0.4;   // (within 66 degrees of where it looks: wider than any picture)
     }
 let quarryFaceLooked = 0;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {

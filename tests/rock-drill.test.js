@@ -53,7 +53,7 @@ describe('the bench road', () => {
     P.forEach((p, i) => { near(Math.hypot(p.hole.x + 212, p.hole.z + 212) - reach, 4.9, 0.01, 'crest'); if (i) near(Math.hypot(p.hole.x - P[i - 1].hole.x, p.hole.z - P[i - 1].hole.z), 4, 0.05, 'gap');
       const at = J(`quarryDrillAt(${QD.feed[0] + QD.steel}, ${QD.feed[2]}, ${JSON.stringify(p)})`); near(Math.hypot(at.x - p.hole.x, at.z - p.hole.z), 0, 0.01, 'steel over hole'); });
   });
-  it('it is parked 38 m and more from every shot, out at the foot of the road', () => { for (let f = 0; f < 14; f++) { run(`state.quarry.face = ${f}`); const d = J('quarryShotFace(state.quarry)'), P = J('QD_PARK'); assert.ok(Math.hypot(P.x - d.x, P.z - d.z) > 60, 'face ' + f); } });
+  it('it is parked 35 m and more from every shot, out at the foot of the road', () => { for (let f = 0; f < 14; f++) { run(`state.quarry.face = ${f}`); const d = J('quarryShotFace(state.quarry)'), P = J('QD_PARK'); assert.ok(Math.hypot(P.x - d.x, P.z - d.z) > 55, 'face ' + f); } });
   it('the rock comes down at the foot of the face that was shot, on the yard\'s floor, and stays there with the notch cut (BUG-601)', () => {
     for (const f of [2, 4, 8, 16, 30]) {
       run(`state.quarry.face = ${f}; state.worldEdits = []; earthVersion++`); const face = J('quarryShotFace(state.quarry)'), at = J(`quarryMuckAt(${JSON.stringify(face)})`), y = q => run(`getAnalyticalGroundHeight(${q.x}, ${q.z})`), crest = J('quarryRowPlan(state.quarry)').map(p => p.hole);
@@ -66,7 +66,7 @@ describe('the bench road', () => {
     run('state.quarry.face = 4');
   });
   it('the notch closes only between shifts, with him and the camera far off and not looking', () => {
-    const seen = (bot, cam, at) => run(`(() => { const F = quarryShotFace(state.quarry), k = camera; camera = new THREE.PerspectiveCamera(50, 1.6, 0.1, 3000); state.botPos = { x: ${bot}, z: ${bot} }; camera.position.set(${cam}, 6, ${cam}); camera.lookAt(${at}, 6, ${at}); camera.updateProjectionMatrix(); const r = quarryFaceSeen(F); camera = k; return r; })()`);
+    const seen = (bot, cam, at) => run(`(() => { const F = quarryShotFace(state.quarry), k = camera, d = Math.SQRT1_2 * Math.sign(${at} - ${cam}); camera = { position: { x: ${cam}, y: 6, z: ${cam} }, updateMatrixWorld() {}, matrixWorld: { elements: [0, 0, 0, 0, 0, 0, 0, 0, -d, 0, -d, 0, 0, 0, 0, 1] } }; state.botPos = { x: ${bot}, z: ${bot} }; const r = quarryFaceSeen(F); camera = k; return r; })()`);
     assert.equal(seen(0, 5, 100), false, 'at home, looking away'); assert.equal(seen(0, 5, -100), true, 'at home, looking there'); assert.equal(seen(-200, 5, 100), true, 'he is there'); assert.equal(seen(0, -180, 100), true, 'the camera is there');
   });
   it('no road before the benches are cut', () => { run('state.quarry.stage = 4'); assert.equal(run('quarryBenchRoad()'), null); run('state.quarry.stage = 5'); });

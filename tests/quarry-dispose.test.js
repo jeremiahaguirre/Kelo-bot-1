@@ -41,7 +41,7 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
     const ctx = createGameContext([]);
     const src = fs.readFileSync(path.join(ROOT, 'js/quarry.js'), 'utf8');
     runInCtx(ctx, src.match(/^let quarryNoBlastDiaryKey.*$/m)[0].replace(/^let/, 'var'));
-    runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$/gm).join('\n').replace(/^const/gm, 'var') + '\n' + src.match(/function quarryMuckAt[\s\S]*?\n    }\n/)[0]);
+    runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$|^var QUARRY_MAGAZINE.*$/gm).join('\n').replace(/^const/gm, 'var') + '\n' + src.match(/function quarryMuckAt[\s\S]*?\n    }\n/)[0]);
     runInCtx(ctx, src.match(/async function quarryShift[\s\S]*?\n    }\n/)[0]);
     const r = await runInCtx(ctx, `(async () => {
       globalThis.state = { diaryEntries: [], speechBubble: '' };

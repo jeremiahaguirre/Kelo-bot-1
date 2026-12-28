@@ -14,7 +14,7 @@ function load() {
   runInCtx(ctx, 'var WORLD_DAY_MS = 12 * 60 * 60 * 1000; function worldHoursMs(h) { return h * WORLD_DAY_MS / 24; } function jobMinutesMs(m) { return m * WORLD_DAY_MS / 1440; } async function jobPhase() {}');
   runInCtx(ctx, src.match(/^const QUARRY_CRUSH_GAME_H.*$/m)[0].replace(/^const/, 'var'));
   runInCtx(ctx, 'var quarryBusy = null, quarryJobActive = false, quarryNoBlastDiaryKey = null;');
-  runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$/gm).join('\n').replace(/^const/gm, 'var'));
+  runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$|^var QUARRY_MAGAZINE.*$/gm).join('\n').replace(/^const/gm, 'var'));
   ['quarryShift', 'quarryMuckAt', 'quarryInSeat', 'quarryBringExcavator', 'quarryCrushRunning', 'quarryCrushStart', 'quarryCrushResume', 'quarryRunShift'].forEach(n => runInCtx(ctx, fn(n)));
   runInCtx(ctx, `
     globalThis.Q = { log: [], stock: { aggregate: 0, gravel: 0, fines: 0 }, shifts: 0, face: 0, benches: 0 };

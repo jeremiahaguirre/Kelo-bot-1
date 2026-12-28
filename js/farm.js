@@ -146,11 +146,13 @@ async function farmGo(target, ms = 240000, within = 0) {   // (within: only a pl
       state.targetPos = { ...goal };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), resent = 0;
-      let paused = 0;
+      let paused = 0, gates = 0, atGate = false;
       const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
         // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through. And while he straps on or takes off his snowshoes: given
         // up at once then, setting up the quarry's crusher ended "stuck" in the snow, three times in 10 s)
+        // (four times at the gate on one trip: it will not go that way. The clock stands while he is there, so without a count he was at it for ever, and no other farm job began)
+        const g = typeof farmGateRt !== 'undefined' && farmGateRt.busy; if (g && !atGate && ++gates > 3) return false; atGate = g;
         if (typeof keloSeeingTo === 'function' ? keloSeeingTo() : typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const strip = farmImplState.strip;
         if (strip && (state.riding !== strip.vehicle || Math.abs(state.botPos.z - strip.end.z) > 1)) return false;
@@ -2196,7 +2198,10 @@ async function farmHaulSale(crop, t, load = {}) {
           F.truckT = t;
           const lane = farmLanePoints()[0];
           farmSay('Hauling grain to the buyer', '🚚', `${t} t of ${crop} down the lane to ${farmRoadName()}.`);
-          if (!(await farmDrive(truck, { x: lane[0] + 2, z: lane[1] + 3 }))) return false;
+          // (on Farm Road, well out from the gate: by the end of the lane he stood across it with the truck, 6 u from the gate he had just shut, could not get past
+          // it to the chain and climbed in and out for good, BUG-631)
+          const buyer = farmSite().id === 'west' ? { x: lane[0] + 2, z: lane[1] + 3 } : { x: FARM_HAUL_HOME[1][0], z: FARM_HAUL_HOME[1][1] };
+          if (!(await farmDrive(truck, buyer))) return false;
           farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at ${farmRoadName()}.`);
           await farmTimedWork(load, 'deliver', jobMinutesMs(3 + t / 3));
           F.truckT = 0;

@@ -50,8 +50,16 @@ function quarryRampBuild(to, addObs) {
       const fill = new THREE.Mesh(f, typeof floorMaterial === 'function' ? floorMaterial('gravel', { snow: true }) : new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.96 }));
       fill.receiveShadow = true; fill.name = 'ramp fill'; fill.userData.plantLabel = 'Ramp to the crusher (crushed rock, 15 %)'; fill.userData.solidPass = 'a ramp he drives up'; g.add(fill); to.add(g);
       if (typeof obstacleBox === 'function') for (const s of [-1, 1]) addObs(obstacleBox(R.x - len / 2, R.z + s * (W.half + W.wall / 2) * U, len / 2, W.wall / 2 * U, { quarry: true, part: 'ramp wall' }));
+      quarryRampFar.now = { m, g, far: null, was: null, x: R.x - len / 2, z: R.z };
       quarryRampClear();
     }
+// From further off its blocks, timber and steel are one shape (js/quarrydrill.js quarryJoin): one draw and not five
+const quarryRampFar = { now: null };
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
+      const K = quarryRampFar.now; if (!K || !K.g.parent) return;
+      if (!K.far) { if (!K.m.userData.glbModel) return; K.far = quarryJoin(K.m, K.g, true); K.far.visible = false; K.g.add(K.far); }
+      const far = quarryFarOff(K.x, K.z, K.was); if (K.was !== far) { K.was = far; K.far.visible = far; K.m.visible = !far; }
+    });
 // What stood where the ramp is: old saves have the dump truck there, where it tipped before the hopper. Down on the yard, at the ramp's foot
 function quarryRampClear() {
       const R = quarryRamp(), W = QUARRY_RAMP; if (!R) return;

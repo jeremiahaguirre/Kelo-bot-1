@@ -266,39 +266,49 @@ if (typeof keloEveryStep === 'function') keloEveryStep(dt => {
       state.targetPos = walks ? { x: state.botPos.x + Math.sin(a) * 4, z: state.botPos.z + Math.cos(a) * 4 } : { x: state.botPos.x, z: state.botPos.z };
       if (!walks) state.botRotY = a;
     });
-// Parked it moves in no part: drawn as one shape a material then, 8 draws and not 30 (the same corners and surfaces in the same place). At its levers it is
-// itself again. The joined shape belongs to its group, at its scale
-function quarryDrillStill(on) {
-      const D = quarryDrill;
-      if (!on) { if (!D.still) return; D.g.remove(D.still); D.still.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); D.still = null; D.m.visible = true; return; }
-      if (D.still || !D.g || !D.m || !(D.m.userData.glbModel || (D.m.userData.mini && D.m.userData.mini.userData.glbModel))) return;
-      const sets = new Map(), inv = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), names = ['position', 'normal', 'uv', 'color'];
-      D.g.updateMatrixWorld(true); inv.copy(D.g.matrixWorld).invert();
-      D.m.traverseVisible(o => { if (!o.isMesh || o.layers.shadowOnly || (o.layers.mask & 1) === 0 || !o.material.visible) return; const m = o.material, A = names.filter(n => o.geometry.attributes[n]).join(), k = [m.name || m.uuid, m.color ? m.color.getHex() : '', m.roughness, m.metalness, m.map ? m.map.uuid : '', m.transparent, m.vertexColors, A].join('|');   // (each part has its own copy of a surface)
-        if (!sets.has(k)) sets.set(k, { A: A.split(','), m: o.material, list: [] }); sets.get(k).list.push(o); });
-      if (!sets.size) return;
-      const out = new THREE.Group(); out.name = 'rock drill, parked';
-      for (const { A, m, list } of sets.values()) {
-        // (its plainer lists for further off, js/vehiclebudget.js, joined as well)
-        const lists = [0, 1, 2, 3].map(f => list.map(o => { const L = typeof vehicleLists !== 'undefined' && vehicleLists.get(o.geometry); return L ? (f ? L.far[f - 1] : L.near) : o.geometry.index; }));
-        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); const base = [];
-        const arr = Object.fromEntries(A.map(a => [a, new Float32Array(n * list[0].geometry.attributes[a].itemSize)])), Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(); n = 0;
+// What moves in no part, joined into few shapes: the meshes seen under `root`, in the frame of `to`. One shape a material, each with its plainer lists for
+// further off (js/vehiclebudget.js) in userData.index; or, one: for far off, fewer shapes: paint,
+// concrete and steel (the exhaust too) in their own surfaces, the near-black parts, the letters and the timber in one with their colours at its corners
+const quarryFarKind = n => /^(paint_|concrete)/.test(n) ? n : /^(steel|chrome)$/.test(n) ? 'steel' : 'dark';
+function quarryJoin(root, to, one = false) {
+      const sets = new Map(), inv = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3(), M = new THREE.Matrix4(), tint = new THREE.Color(), names = ['position', 'normal', 'uv', 'color'], out = new THREE.Group();
+      to.updateMatrixWorld(true); inv.copy(to.matrixWorld).invert();
+      root.traverseVisible(o => {
+        if (!o.isMesh || o.layers.shadowOnly || (o.layers.mask & 1) === 0 || !o.material.visible) return;
+        const m = o.material, far = one && quarryFarKind(m.name), A = one ? names.slice(0, far === 'dark' ? 2 : 3) : names.filter(n => o.geometry.attributes[n]), k = one ? far : [m.name || m.uuid, m.color ? m.color.getHex() : '', m.roughness, m.metalness, m.map ? m.map.uuid : '', m.transparent, m.vertexColors, A.join()].join('|');   // (each part has its own copy of a surface)
+        if (!sets.has(k)) sets.set(k, { A, m, list: [] }); const S = sets.get(k); S.list.push(o); if (m.name === k) S.m = m;
+      });
+      for (const [kind, { A, m, list }] of sets) {
+        const lists = (one ? [1] : [0, 1, 2, 3]).map(f => list.map(o => { const L = typeof vehicleLists !== 'undefined' && vehicleLists.get(o.geometry); return L ? (f ? L.far[f - 1] : L.near) : o.geometry.index; }));
+        let n = 0; list.forEach(o => { n += o.geometry.attributes.position.count; }); dark = one && kind === 'dark', base = [], Kind = n > 65535 ? Uint32Array : Uint16Array, g = new THREE.BufferGeometry(), all = dark ? [...A, 'color'] : A, size = a => a === 'uv' ? 2 : a === 'color' && !dark ? list[0].geometry.attributes.color.itemSize : 3;
+        const arr = Object.fromEntries(all.map(a => [a, new Float32Array(n * size(a))])); n = 0;
         for (const o of list) {
           const q = o.geometry.attributes, c = q.position.count; M.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(M);
-          for (const a of A) { const s = q[a].itemSize; for (let i = 0; i < c; i++) { if (a === 'position') v.fromBufferAttribute(q[a], i).applyMatrix4(M).toArray(arr[a], (n + i) * 3); else if (a === 'normal') v.fromBufferAttribute(q[a], i).applyMatrix3(nm).normalize().toArray(arr[a], (n + i) * 3); else for (let j = 0; j < s; j++) arr[a][(n + i) * s + j] = q[a].getComponent(i, j); } }
+          for (let i = 0; i < c; i++) {
+            v.fromBufferAttribute(q.position, i).applyMatrix4(M).toArray(arr.position, (n + i) * 3); v.fromBufferAttribute(q.normal, i).applyMatrix3(nm).normalize().toArray(arr.normal, (n + i) * 3);
+            if (dark) { const C = /^timber/.test(o.material.name) ? quarryJoin.wood : o.material.color; (q.color && o.material.vertexColors ? tint.setRGB(q.color.getX(i), q.color.getY(i), q.color.getZ(i)) : tint.setRGB(C.r, C.g, C.b).convertLinearToSRGB()).toArray(arr.color, (n + i) * 3); }   // (colours at corners are read as the screen's)
+            else for (const a of A) if (a !== 'position' && a !== 'normal' && q[a]) { const s = size(a); for (let j = 0; j < s; j++) arr[a][(n + i) * s + j] = q[a].getComponent(i, j); }
+          }
           base.push(n); n += c;
         }
         const index = lists.map(ls => { const count = (ix, j) => ix ? ix.count : list[j].geometry.attributes.position.count, I = new Kind(ls.reduce((a, ix, j) => a + count(ix, j), 0)); let k = 0; ls.forEach((ix, j) => { for (let i = 0, L = count(ix, j); i < L; i++) I[k++] = (ix ? ix.getX(i) : i) + base[j]; }); return new THREE.BufferAttribute(I, 1); });
-        A.forEach(a => g.setAttribute(a, new THREE.BufferAttribute(arr[a], list[0].geometry.attributes[a].itemSize))); g.setIndex(index[0]);
-        const one = new THREE.Mesh(g, m); one.receiveShadow = true; one.castShadow = /paint_yellow|frame_dark/.test(m.name + list[0].name); one.name = list[0].name; Object.assign(one.userData, { ...list[0].userData, index }); out.add(one);
+        all.forEach(a => g.setAttribute(a, new THREE.BufferAttribute(arr[a], size(a)))); g.setIndex(index[0]);
+        const mat = dark ? quarryJoin.dark || (quarryJoin.dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, name: 'far_dark' })) : m;
+        const mesh = new THREE.Mesh(g, mat); mesh.receiveShadow = true; mesh.castShadow = one ? kind !== 'steel' : /paint_yellow|frame_dark/.test(m.name + list[0].name); mesh.name = list[0].name; Object.assign(mesh.userData, list[0].userData, { index }); out.add(mesh);
       }
-      D.g.add(out); D.still = out; D.m.visible = false;
+      return out;
     }
-const QD_LISTS = [52, 116, 265];   // units off: from here the plainer list, as js/vehiclebudget.js at 36, 16 and 7 dots a metre
-function quarryDrillLists() {
-      const D = quarryDrill, d = Math.hypot(camera.position.x - D.x, camera.position.z - D.z), k = QD_LISTS.filter(q => d > q).length; if (D.still.userData.list === k) return;
-      D.still.userData.list = k; D.still.children.forEach(o => { o.geometry.setIndex(o.userData.index[k]); });
+quarryJoin.wood = { r: 0.147, g: 0.082, b: 0.04 };   // (the timber: its own colour is made up for the darkness of its picture)
+const QUARRY_LISTS = [52, 116, 265];   // units off: from here the plainer list, as js/vehiclebudget.js at 36, 16 and 7 dots a metre; from the first on one shape is enough
+// Parked, the drill is drawn joined, 8 draws and not 30, and further off as one; at its levers it is itself again
+function quarryDrillStill(on) {
+      const D = quarryDrill, drop = o => { D.g.remove(o); o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); };
+      if (!on) { if (!D.still) return; drop(D.still); drop(D.far); D.still = D.far = null; D.m.visible = true; return; }
+      if (D.still || !D.g || !D.m || !D.m.userData.glbModel) return;
+      D.still = quarryJoin(D.m, D.g); D.far = quarryJoin(D.m, D.g, true); D.still.name = D.far.name = 'rock drill, parked'; D.g.add(D.still, D.far); D.m.visible = false; D.list = null;
     }
+function quarryFarOff(x, z, was) { const d = Math.hypot(camera.position.x - x, camera.position.z - z); return d > QUARRY_LISTS[0] + (was ? -3 : 3); }   // (a little play, so it does not flicker at the line)
+function quarryDrillLists() { const D = quarryDrill, far = quarryFarOff(D.x, D.z, D.list); if (D.list !== far) { D.list = far; D.still.visible = !far; D.far.visible = far; } }
 let quarryDrillLast = 0;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
       const D = quarryDrill, dt = Math.max(0, Math.min(0.1, (now - quarryDrillLast) / 1000)); quarryDrillLast = now;

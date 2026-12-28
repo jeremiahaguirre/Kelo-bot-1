@@ -174,7 +174,7 @@ function eyeCamSavePrefs() {
 
 // Switch to his eyes (the frame loop does the rest)
 function eyeCamStart() {
-      if (typeof exploreCam !== 'undefined') { exploreCam.fly = null; exploreHideSpotMenu?.(); exploreTogglePlaces?.(false); }
+      if (typeof exploreCam !== 'undefined') { exploreCam.fly = null; exploreLetGo?.(); exploreHideSpotMenu?.(); exploreTogglePlaces?.(false); }
       state.cameraMode = 'eyes';
       if (typeof exploreUpdateUI === 'function') exploreUpdateUI();
     }

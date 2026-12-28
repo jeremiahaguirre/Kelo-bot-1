@@ -3,7 +3,7 @@
 const { it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadReal } = require('./north-real');
-const { run, ctx } = loadReal(); ctx.queueMicrotask = () => {};
+const { run, ctx } = loadReal(); ctx.queueMicrotask = () => {}; ctx.realSoon = f => setImmediate(f);
 
 it('sitting at table, his legs stay on the chair from one bite to the next', () => {
   const r = JSON.parse(run(`(() => {
@@ -26,4 +26,28 @@ for (const site of ['east', 'west']) it(`the livestock hauler's way touches no t
 it('the straw pile in his way is as many rows long as it is', () => {
   const r = JSON.parse(run(`(() => { const o = []; for (const n of [0, 1, 16, 17, 64, 65, 500]) { farmState().stock.bedding = n * FARM_BALES.strawM3 + 0.01; o.push(farmStrawRows()); } return JSON.stringify(o); })()`));
   assert.deepEqual(r, [0, 1, 1, 2, 4, 5, 8]);
+});
+
+it('the grain buyer waits on Farm Road, the whole truck clear of where he stops outside the gate (BUG-631)', async () => {
+  const r = JSON.parse(await run(`(async () => {
+    const c = FARM_SITE_CANDIDATES.find(q => q.id === 'east'); farmState().site = { ...c, y: 1 }; farmBusy = null; const to = [], keep = [farmDrive, farmFuelUp, farmPark, farmMachineOf, farmTimedWork];
+    farmMachineOf = () => ({ id: 't', name: 'truck' }); farmFuelUp = async () => true; farmPark = async () => true; farmTimedWork = async () => {}; farmDrive = async (v, q) => { to.push(q); return true; };
+    farmDiary = () => {}; savePersistentBrainState = () => {}; farmSay = () => () => {};
+    const ok = await farmHaulSale('wheat', 5, { loaded: true }), g = farmGateStop('out', true, true); [farmDrive, farmFuelUp, farmPark, farmMachineOf, farmTimedWork] = keep;
+    return JSON.stringify({ ok, n: to.length, past: g.x - to[0].x, busy: farmBusy }); })()`));
+  assert.equal(r.ok, true); assert.equal(r.busy, null); assert.equal(r.n, 1);
+  assert.ok(r.past > 14.4, `only ${r.past} u beyond his stop outside the gate, the truck is 14.4 long`);
+});
+
+it('a trip that comes to the gate again and again is given up at the fourth time (BUG-631)', async () => {
+  const r = JSON.parse(await run(`(async () => {
+    const st = realSoon, busy0 = farmGateRt.busy; let n = 0, times = 0; const old = setTimeout, see = typeof keloSeeingTo === 'function' ? keloSeeingTo : null; keloSeeingTo = () => farmGateRt.busy;
+    setTimeout = f => { n++; const was = farmGateRt.busy; farmGateRt.busy = n % 4 < 2; if (!was && farmGateRt.busy) times++; if (n > 400) throw new Error('without end'); return st(f); };
+    farmGateRt.busy = false; state.botPos = { ...state.botPos, x: 0, z: 0 }; let ok; try { ok = await farmGo({ x: 90, z: 0 }); } finally { setTimeout = old; farmGateRt.busy = busy0; if (see) keloSeeingTo = see; } return JSON.stringify({ ok, times }); })()`));
+  assert.deepEqual(r, { ok: false, times: 4 });
+});
+
+it('straw is taken from the pile on the ground, however much lies in the loft (BUG-632)', () => {
+  assert.equal(run(`(() => { const L = farmBaleSpots('straw', 200); return L.pop()[1] > 3 && L.filter(q => q[1] < 3).pop()[1] < 3; })()`), true);
+  assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'js/farmbarnwork.js'), 'utf8'), /kind === 'straw' && !farmLoft\.on \? L\.filter\(q => q\[1\] < 3\)/);
 });

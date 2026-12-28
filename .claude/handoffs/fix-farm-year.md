@@ -12,14 +12,16 @@ How it was played: in pieces from one save to the next (the first game to day 90
 6. Cows and hens do not wait for the orchard (X.orchardLater, chore 'plantorchard'); an old save in that wait goes on.
 7. Waits say their date ("from March 26"), the farm's panels show the step and what it waits for (farmNowRow); planting shows its own card.
 8. BUG-621: the disc by the south fence, the drill 3 m east, the hauler's turn between rake and drill: vehicles 35.4 s in things before, 0 now.
-9. BUG-620: what an act adds to a clip (his legs on the chair) belongs to the clip that ends too (js/kelo-clips.js C.prev.add).
+9. BUG-620: what an act adds to a clip (his legs on the chair) belongs to the clip that ends too (js/kelo-clips.js C.prev.add). Looked at with N/legs.play.js: cafe meal 99 jerks in 1518 frames before, 0 now; typing at NetNode 5 in 58 before, 0 now.
 10. He stood in the calves' way in the barn's alley; cows pressed together push on after 10 s; the herd has 8 minutes.
 11. Straw: the pile in his way is made anew by the row (it was every 24 bales, a row has 16), a stand he can reach, the pile on the ground when the store is over full.
+14. BUG-631, the grain haul without end: the buyer waits on Farm Road (274,-25.5; it was 6 u outside the shut gate, he could not get past his own truck to the chain); farmGo gives a trip up at its fourth time at the gate, its clock stands while he is there. Played alone: true in 648, 622 and 642 s (three seeds), 671 to 677 m, 0 s in things, gate shut, farmBusy free; live gives up (false) after 354 s, 425 m, 2.7 s in things.
+15. BUG-643 and BUG-632 are item 11 (94bdf49af): 67 bales, played alone: both bales fetched, true; the check with an over full store true in 171 s, 0 s in things. Live has no such chore.
 12. A cow before him: round her side (11 to 2.3 cm). Packing shed's door 15 cm farther (5 to 2.3 cm).
 13. Hen house: fewer kinds of surface (farmInOdd, farm2OneSheet), farmBuiltAt instead of farmState() in every picture.
 ## Checked
 Reload once in each season and with one cow off the trailer: goes on, 6 cattle, 30 hens, 0 page errors. Touches TOL=2: summer day 2.3 cm, winter day 4.7 cm at the farmhouse's outside (as before) and 5 cm in his town house, harvest 0. Frame time, winter night, against live (N/../perf-same): hen house High +1.5 (0.8), Balanced +0.9 (1.0), Low -1.0 %; yard -10 to -13, pasture -13 to -16 % Balanced. The hen house was measured before cures 8 to 11.
-Affected tests with base 50b0834b6: 1912 of 1912 (156 files). Smoke 168 models, 0 page errors, 0 local 4xx; both builds.
+Affected tests with base 50b0834b6: 1915 of 1915 (156 files). Smoke 168 models, 0 page errors, 0 local 4xx; both builds.
 ## Open
 - "round: farm tractor with disc" of the every-job check does not get there, before these changes neither. The canola ripens dark red (as it was). His first move down onto a chair: thigh 7 cm in its seat for half a second.
 - Measuring trap: with nothing drawn the things' matrices stand still unless scene.updateMatrixWorld() runs (N/play.cjs does it now): tractors then "stand in" the tool they have just set down.

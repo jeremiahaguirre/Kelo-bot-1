@@ -657,7 +657,7 @@ Fix branches from main, unless an owner is named: `fix/audit-saves` (Bug fixes s
 ## Menu merge (2026-12-18)
 
 ### UPDATE 4, wished by Jeremiah on 2026-12-24 (after update 3; going live is his own yes)
-State 17:35 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
+State 17:50 UTC 28 December (the usage limit stopped all machines from about 12:10 UTC 25 December to 05:00 UTC 28 December; all six go on since). Update 3 is live, and was played (winter, summer, finished farm, 2400 s each): no page errors, no jumps on foot; finds BUG-562 to 566. Six machines at once at most:
 - THE JOIN: trial/update4c, TESTED SHA 74984ff89: roads (4cebda3f), quarry shift (7e0f4274e), surf, farm (50b0834b6); no loss known on it but the mountain bike and long trips (cured on fix/whole-roads). farmland:grade and drain are NO loss (the check left uncleared trees standing). Update 4 join #7: paver's haul, live's save with an opened quarry, quarry in snow; then merges fix/whole-roads, fix/cab-skins, fix/farm-year, fix/fresh-eyes when READY. Update 4 checker #1 (fix/update4-touches): 532 entries, table in .claude/handoffs/update4-touches.md; none of the 148 older jobs touches more than 1 s longer than live. ON THE FINAL BUILD: every-job check from its beginning (with LA and touches), 80 trips' touches, old saves, frame times, full gates, play-through, Jeremiah's own yes, Windows build. Looks of ALL of update 4 approved 2026-12-25, rock drill, quarry shift and blast dust 2026-12-28 (the look, not going live).
 - Driving #69 fix/whole-roads: the long trips had one cause (arrival looked at every 0.5 s only, a turning place first), cured; the mountain bike is turned by hand where there is no room (js/bikehand.js). Roller and grader stay slower: their new places are meant (low-loader's lane). Now all 80 trips, tests, then it joins; after that home 11 and farm 8 whole (LA 9 is whole: 10529 s, 0 touches).
 - Cab skins #4 fix/cab-skins (5642c9b8 NOT ready): BUG-573. READY = Classic at most 5 cm at every cab with arms and legs, no skin worse than live, solid parts at most 10 cm, at most 1 s slower than fix/farm-join5, ten jobs played. Legs now about 5 cm; heads left: tractor 6.7 / 7.2, combine 7.4, helicopter 17.9 / 19.5, Lightning Bot out of the tractor 24.9. DECIDED: the helicopter gets a real hinged door (its model had only a painted one); getting in and out must be shorter (grader 11 / 7.7 s, live 4.1 / 3.1, aim 7 / 5).
@@ -666,7 +666,7 @@ State 17:35 UTC 28 December (the usage limit stopped all machines from about 12:
 - Farm speed FINISHED (fix/farm-speed 2d942c4b, in fix/farm-join5): at most 1.5 % slower than live at six places, mostly faster; no real graphics card measured, 7 to 34 % more triangles.
 - Quarry shift #1 FINISHED (fix/quarry-shift 997fd72a, needs fix/whole-roads): BUG-586, 511, 578; two shifts in a row end with and without LA.
 - Quarry shift FINISHED and joined (7e0f4274e).
-- Fresh eyes #1 fix/fresh-eyes: looks at update 4 with the follow camera as Jeremiah does (his old complaints first), lists what the number checks cannot see.
+- Fresh eyes #1 looked at update 4 with the follow camera as Jeremiah does; list with pictures and commands in .claude/handoffs/fresh-eyes.md on fix/fresh-eyes. Mine portal and plant dust cured there. Camera and cards #1 (same branch) cures its grade 1 finds for update 4: BUG-624 to 629. Then a Fresh eyes #2 (after a slot is free): a whole day, surfing on the board, LA's streets, signs from near, and the grade 2 list there (yo-yo 165 s standing in the lake, first light too late in December, smeared patch by the Vehicle Yard sign, grain rolling with nothing moving, runs past the Workshop to the e-scooter).
 - Farm check #2 FINISHED 889630e2, in fix/farm-join3: grain stuck at the cart cured (live too), 15 farm jobs 0 touches, old save with 12 cattle and 47 hens as on live, pushed trees stay down after a reload, clearing.jpg sent.
 - Crops FINISHED (fix/crops2 3e65234): closed fields of single stalks, cut edges, white in winter, weeds only in a standing crop, at most +1.8 %. Sheet sent to Jeremiah for information.
 - Coordinator fix/play-finds: BUG-562, 564, 565, 566 READY (tests/play-finds.test.js).
@@ -745,7 +745,14 @@ State 17:35 UTC 28 December (the usage limit stopped all machines from about 12:
 - [ ] BUG-620 farmhouse meal: he stands 7 cm in a piece of the farmhouse for 4 s at (350.1,-44.6) (Farm year #1).
 - [ ] BUG-621 the livestock hauler drives through the disc harrow parked at (425.6,-32), live too (Farm year #1: does the game really park it there?).
 - [ ] BUG-622 plain glowing balls as "haze" over the batch plant and the asphalt plant (js/realism.js hazeGroup; Fresh eyes #1).
-- [ ] FAIL-BOTH (after update 4) entries that fail in live and in update 4 alike, list with reasons in .claude/handoffs/update4-touches.md on fix/update4-touches. NEXT FREE NUMBER: BUG-623.
+- [ ] BUG-623 the ground shadow under every land vehicle is one flat 16-cornered disc of the same size (js/vehicles.js, contactShadow; live too): soft edge, own outline. It counts in the measured size, so BUG-594 and the bike's trips go with it. After update 4.
+- [ ] BUG-624 follow camera: a door leaf or machine fills the view (milk house over 60 s, floor pallet weld a whole seam).
+- [ ] BUG-625 the card says "Helmet down" or "Face shield down" and he wears none (DED cell, lathe; live too).
+- [ ] BUG-626 the farm lane from (306,-25) into the yard is a smooth sheet without gravel (live too).
+- [ ] BUG-627 the feed mixer vanishes for about 12 s behind the tractor on the way to the mill.
+- [ ] BUG-628 "Practising driving" ends after 5 to 20 units (live too).
+- [ ] BUG-629 cards: empty quotes while he swims in LA; texts of a step shown long before he is there.
+- [ ] FAIL-BOTH (after update 4) entries that fail in live and in update 4 alike, list with reasons in .claude/handoffs/update4-touches.md on fix/update4-touches. NEXT FREE NUMBER: BUG-630.
 - [ ] BUG-558 (READY: cured fix/driving-trips4, in trial/update4) the low-loader's wheels go through the quarry's weighbridge deck (-169,-160), 1 to 1.8 s. Driving trips #4.
 - All looks of update 4 are approved (2026-12-25).
 At most six machines: each starts in the first slot that gets free. The whole job for each machine is in `.claude/plans/`.

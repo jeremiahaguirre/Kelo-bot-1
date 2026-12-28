@@ -66,3 +66,9 @@ it('what is drawn by itself while the rest is one shape (his seat, glass, a tyre
   assert.ok(get('keloParked.get("a").on')); assert.ok(get('__lone.length') >= 3);
   assert.equal(get(`(() => { let bad = 0; for (const o of __lone) { o.position.x += 0.135; __t += 5; keloParkedFrame(); __all.updateMatrixWorld(); const was = [...o.matrixWorld.elements]; o.updateWorldMatrix(true, false); if (was.some((v, i) => Math.abs(v - o.matrixWorld.elements[i]) > 1e-9)) bad++; } return bad; })()`), 0);
 });
+it('what is hidden is passed by while it is hidden; moved meanwhile and shown, it is there in the same frame', () => {
+  runInCtx(ctx, `globalThis.__h = new THREE.Mesh(__door.children[0].geometry, __door.children[0].material); __h.visible = false; __door.add(__h); __door.position.x += 0.01; __run(70000); for (let i = 0; i < 25; i++) __walk();`);
+  assert.ok(get('keloParked.get("a").on')); assert.ok(get('keloParked.get("a").hid.includes(__h)'));
+  runInCtx(ctx, `__h.position.set(1, 2, 3); __walk(); __h.visible = true; __t += 5; keloParkedFrame(); __all.updateMatrixWorld(); globalThis.__was = [...__h.matrixWorld.elements]; __h.updateWorldMatrix(true, false);`);
+  assert.ok(get('Math.max(...__was.map((v, i) => Math.abs(v - __h.matrixWorld.elements[i])))') < 1e-9);
+});

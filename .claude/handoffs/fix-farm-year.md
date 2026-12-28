@@ -20,9 +20,16 @@ How it was played: in pieces from one save to the next (the first game to day 90
 12. A cow before him: round her side (11 to 2.3 cm). Packing shed's door 15 cm farther (5 to 2.3 cm).
 13. Hen house: fewer kinds of surface (farmInOdd, farm2OneSheet), farmBuiltAt instead of farmState() in every picture.
 ## Checked
-Reload once in each season and with one cow off the trailer: goes on, 6 cattle, 30 hens, 0 page errors. Touches TOL=2: summer day 2.3 cm, winter day 4.7 cm at the farmhouse's outside (as before) and 5 cm in his town house, harvest 0. Frame time, winter night, against live (N/../perf-same): hen house High +1.5 (0.8), Balanced +0.9 (1.0), Low -1.0 %; yard -10 to -13, pasture -13 to -16 % Balanced. The hen house was measured before cures 8 to 11.
+Reload once in each season and with one cow off the trailer: goes on, 6 cattle, 30 hens, 0 page errors. Touches TOL=2: summer day 2.3 cm, winter day 4.7 cm at the farmhouse's outside (as before) and 5 cm in his town house, harvest 0. Frame time, winter night, against live (N/../perf-same): hen house High see Open, Balanced +0.9 (1.0), Low -1.0 %; yard -10 to -13, pasture -13 to -16 % Balanced. The hen house was measured before cures 8 to 11.
 Affected tests with base 50b0834b6: 1915 of 1915 (156 files). Smoke 168 models, 0 page errors, 0 local 4xx; both builds.
+## Chores that failed in the year, and why (the log names the first four of each in a run, the weld left out: it wants steel and wire of Jeremiah)
+- ploughing d90: cure 1. feedhens d85: the ration still at the Post Office, fed within the hour. haulhay d210: cure 4. moveherd d120 to d232: calves held up by him in the alley, seen in the replay of d232, cure 10 (earlier ones taken for the same, not each replayed); none since d266.
+- bedstalls "reaching the barn" (d219, 225, 246, 274, 288, 302): the check's own. It plays pictures of a second while he stands, the door moves by at most a tenth of a second a picture: measured 3.9 s to open at 50 ms, 7.8 at 200, not in 20 at 1000. He gives it 20 s now, 8 before (fde2b6ba9).
+- bedstalls "bedding the stalls" d253: cure 11. d281 (after that cure): done when replayed, cause not found.
+- supplies d219, d336, milk d110, bale d179, coop:tend d208, d212: done at a later try, causes not looked for.
 ## Open
+- WEST SITE: the grain haul fails there as it does live (false after 225 s, live 248 s; truck 1.8 s in the fence, live 2.3): from the bins he takes a way that ends in the fence's corner and never sees the gate. Leading him by the field road and the headland was tried and taken out, he goes the same wrong way to a place by the bins. For the driving.
+- Hen house on High is AT the limit of 2 %: +2.1 (1.2) in 12 copies on the last code, +1.5 (0.8) in 12 before cures 8 to 15; single readings from -1.0 to +4.9.
 - "round: farm tractor with disc" of the every-job check does not get there, before these changes neither. The canola ripens dark red (as it was). His first move down onto a chair: thigh 7 cm in its seat for half a second.
 - Measuring trap: with nothing drawn the things' matrices stand still unless scene.updateMatrixWorld() runs (N/play.cjs does it now): tractors then "stand in" the tool they have just set down.
 ## Commands (S=<scratch>)

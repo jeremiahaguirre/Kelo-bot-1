@@ -36,3 +36,8 @@ it('the excavator in the Machine Park leaves the long trucks their line into the
   const r = JSON.parse(loadBundle().run(`JSON.stringify({ x: MACHINE_PARK_OWN.excavator, bay: garageHallBays().find(b => b.key === 'g2').x, ex: PARK_ROOM.excavator[1] / 2, long: Math.max(PARK_ROOM.mixer[1], 5.16) / 2 })`));
   assert.ok(r.bay - r.long - (r.x + r.ex) > 0.3, JSON.stringify(r));   // (at 81.4 it was -0.2, and there was no way in)
 });
+it('a vehicle part whose shape nobody has measured yet is measured when its shadow is asked for, no error (BUG-619)', () => {
+  const r = JSON.parse(loadBundle().run(`(() => { let n = 0; const g = { boundingSphere: null, computeBoundingSphere() { n++; this.boundingSphere = { radius: 2 }; } }, o = { matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] }, geometry: g };
+    return JSON.stringify([vehicleShadowNear(o), vehicleShadowNear(o), n <= 1]); })()`));
+  assert.deepEqual(r, [true, true, true]);
+});

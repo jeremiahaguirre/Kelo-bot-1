@@ -122,6 +122,7 @@ function vehicleShadowAfter(r, o, cam, sun, g) { g.index = this.keloShadow.lists
 // (a pedal's or a lever's shadow only near where the camera looks, as every small thing's: js/realism.js SMALL_CASTER_SIZE)
 function vehicleShadowNear(o) {
       const e = o.matrixWorld.elements, k = Math.hypot(e[0], e[1], e[2]), t = typeof controls !== 'undefined' && controls && controls.target;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();   // (asked before anything else had looked at the shape: three page errors as a save of the live game was loaded, BUG-619)
       return !t || o.geometry.boundingSphere.radius * k >= 0.3 || (e[12] - t.x) ** 2 + (e[14] - t.z) ** 2 < 196;
     }
 // The shadow's shape: only the shadow pass sees it (chunkShadowPhase, js/chunks.js); a ray never does

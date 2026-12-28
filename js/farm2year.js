@@ -609,6 +609,17 @@ async function farm2BedStalls() {
       const n = await farmBarnBedStalls(); if (!n) return farmRouteWait('bedding the stalls');
       X.lastBedding = Math.floor(farmDayNow()); farmLog(`Fresh straw in ${n} stalls`); return true;
     }
+// Behind the herd at its own pace: to where the last one of them was some seconds ago, never nearer to any than a few steps. He ran past them on the field
+// road and brushed a cow for 2 s, 16 cm deep. Up to where the last one turns in at the end: from there he goes to his own spot beside the gate
+const FARM2_BEHIND = { back: 7, near: 4.5, step: 3, end: 2 };
+async function farm2HerdBehind(out, on) {
+      if (typeof farm2V === 'undefined') return; const B = FARM2_BEHIND, trail = [], cows = () => [...farm2V.sprites.values()].filter(s => s.kind !== 'hen' && !s.dead), left = s => s.path.length - s.pi, off = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      while (on()) {
+        const L = cows().filter(s => left(s) > 0), last = L.sort((a, b) => left(b) - left(a))[0]; if (!last || (out && left(last) <= B.end)) return;
+        trail.push({ x: last.x, z: last.z }); if (trail.length > B.back) { const q = trail.shift(); if (off(state.botPos, q) > B.step && !cows().some(s => off(s, q) < B.near)) await farmGo(q, 12000, 1.2); }
+        await farmPause(1000);
+      }
+    }
 async function farm2MoveHerd(out) {
       const X = farm2State();
       const pen = farm2HerdSpot('pen'), gate = farm2HerdSpot('pasture');
@@ -624,6 +635,7 @@ async function farm2MoveHerd(out) {
       let t0 = Date.now();
       const walking = () => typeof farm2V !== 'undefined' && [...farm2V.sprites.values()].some(s => s.kind !== 'hen' && !s.dead && s.path.length - s.pi > (out ? 1 : 0));   // (out: the last one is through the pasture's gate; to her own spot in it she goes without him)
       if (inBarn) { const L = [...farm2V.sprites.values()].filter(s => s.kind !== 'hen'); await farmUntil(() => !L.some(farmBarnInside), 150000); t0 = Date.now(); }
+      await farm2HerdBehind(out, () => walking() && Date.now() - t0 < 240000 / farmFastK());
       if (!(await farmGo(out ? gate : pen, 240000))) {
         X.herdOut = wasOut; farm2Place3D();
         return farmRouteWait('following the herd');

@@ -3237,6 +3237,14 @@ function findPathNow(from, to) {
       currentPathPartial = false;
       const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
       if (over) return over;
+      // (up to the quarry's bench and down again by its road, never over the sheer front: js/quarrydrill.js)
+      const bench = typeof quarryFootWay === 'function' ? quarryFootWay(from, to) : null;
+      if (bench) {
+        const first = findPath(from, bench[0]);
+        if (currentPathPartial) return first;
+        const last = findPath(bench[bench.length - 1], to);
+        return [...first, ...bench.slice(1), ...last];
+      }
       const pass = pathPassRoute(from, to);
       if (pass) {
         const first = findPath(from, pass[0]);

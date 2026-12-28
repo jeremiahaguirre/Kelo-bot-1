@@ -275,10 +275,14 @@ async function blastRock(at, opts = {}) {
       if (typeof setCarriedObject === 'function') setCarriedObject(charge, 0, { twoHands: true });
       // 2. to the rock face; kneel and set it
       const from = { x: state.botPos.x, z: state.botPos.z };
-      state.targetPos = { x: at.x, z: at.z };
-      if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      // (opts.charge: a row of drilled holes, charged one by one, js/quarrydrill.js; opts.setAt: where the last of them is)
+      const setAt = opts.setAt || at, row = opts.charge ? await opts.charge(charge) : null;
+      if (!opts.charge) {
+        state.targetPos = { x: at.x, z: at.z };
+        if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      }
       // (the charge goes in only where he really is: a face he could not reach gets none)
-      if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+      if (opts.charge ? !row : Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
         // (he carries it back the way he came and only then puts it down: it never just vanishes)
         state.speechBubble = "I couldn't get to the rock face, so I'm carrying the charge back to the magazine.";
         if (typeof renderAllUI === 'function') renderAllUI();
@@ -292,21 +296,23 @@ async function blastRock(at, opts = {}) {
       // (a charge he once had to leave in this hole comes out first: he uses the new one)
       for (let i = blastLeftCharges.length - 1; i >= 0; i--) {
         const c = blastLeftCharges[i];
-        if (Math.hypot(c.at.x - at.x, c.at.z - at.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
+        if (Math.hypot(c.at.x - setAt.x, c.at.z - setAt.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
       }
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
-      state.microPose = 'kneel';
+      if (!row) state.microPose = 'kneel';
       if (typeof renderAllUI === 'function') renderAllUI();
       // (out of his hands and down on the ground before him as he kneels: held on to, his chest went into it, and it was set where he stood)
-      const set = blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
-      const hand = charge.parent && charge.getWorldPosition ? charge.getWorldPosition(new THREE.Vector3()) : null;
-      if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      scene.add(set);
-      for (let k = hand ? 0 : 1; ; k = Math.min(1, k + 0.05)) {
-        const e = k * k * (3 - 2 * k);
-        if (hand) set.position.set(hand.x + (px - hand.x) * Math.min(1, e * 1.6), hand.y + (py - hand.y) * e, hand.z + (pz - hand.z) * Math.min(1, e * 1.6)); else set.position.set(px, py, pz);
-        if (k >= 1) break;
-        await blastWait(45);
+      const set = row || blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
+      if (!row) {
+        const hand = charge.parent && charge.getWorldPosition ? charge.getWorldPosition(new THREE.Vector3()) : null;
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        scene.add(set);
+        for (let k = hand ? 0 : 1; ; k = Math.min(1, k + 0.05)) {
+          const e = k * k * (3 - 2 * k);
+          if (hand) set.position.set(hand.x + (px - hand.x) * Math.min(1, e * 1.6), hand.y + (py - hand.y) * e, hand.z + (pz - hand.z) * Math.min(1, e * 1.6)); else set.position.set(px, py, pz);
+          if (k >= 1) break;
+          await blastWait(45);
+        }
       }
       await blastWait(1300);
       state.microPose = 'normal';
@@ -319,10 +325,10 @@ async function blastRock(at, opts = {}) {
       if (away < Math.max(BLAST_MIN_SAFE, retreat.d * 0.85) || blastPeopleWithin(at, away)) {
         // (he walks back to the charge and takes it out again)
         state.speechBubble = 'I could not get far enough back, so I am taking the charge out again.';
-        state.targetPos = { x: at.x, z: at.z }; await waitForArrival(240000);
-        if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+        state.targetPos = { x: setAt.x, z: setAt.z }; await waitForArrival(240000);
+        if (Math.hypot(state.botPos.x - setAt.x, state.botPos.z - setAt.z) > 2) {
           // he never got back to it: it stays in the hole (still there, flagged) until he can
-          blastLeftCharges.push({ at: { x: at.x, z: at.z }, mesh: set });
+          blastLeftCharges.push({ at: { x: setAt.x, z: setAt.z }, mesh: set });
           state.speechBubble = "I can't get back to the charge, so it stays in the hole, flagged, until I can take it out.";
           if (typeof renderAllUI === 'function') renderAllUI();
           return { ok: false, why: 'charge left in the hole' };
@@ -339,6 +345,7 @@ async function blastRock(at, opts = {}) {
       if (typeof keloVoice !== 'undefined') await blastWait(500);
       // 4. the blast: the rock goes
       scene.remove(set);
+      if (typeof opts.onFire === 'function') opts.onFire();   // (the holes are gone with the rock)
       blastEffect(at);
       const ground = getAnalyticalGroundHeight(at.x, at.z);
       const level = Number.isFinite(opts.level) ? opts.level : Math.min(ground, ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => getAnalyticalGroundHeight(at.x + Math.cos(k * Math.PI / 4) * r * 1.6, at.z + Math.sin(k * Math.PI / 4) * r * 1.6)));
@@ -366,7 +373,7 @@ async function blastRock(at, opts = {}) {
       await blastWait(3500);
       // 5. back to look at the cut
       state.speechBubble = forQuarry ? `All clear. About ${e.m3} m³ of shot rock is down off the face.` : `All clear. About ${e.m3} m³ of rock is gone and the way is open.`;
-      state.targetPos = { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };
+      state.targetPos = opts.back ? { x: opts.back.x, z: opts.back.z } : { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };   // (opts.back: at a quarry from its floor, where the shot rock lies)
       await waitForArrival(60000);
       if (typeof addDiaryEntry === 'function') try {
         addDiaryEntry(forQuarry

@@ -408,6 +408,14 @@ const MODELS = {
     // Powerscreen Chieftain 2100X (three decks): 18.7 m x 3.0 m x 3.47 m in transport; here with its short tail and
     // side conveyors out to the stackers (16.2 m long, 10.4 m across them)
     size: { len: [15.5, 18.7], height: [3.3, 4.4], width: [9.5, 10.6] }
+  },
+  'rockdrill.glb': {
+    builder: 'quarryDrillModel',
+    // js/quarrydrill.js QD: the feed upright on its pivot, under it the hammer with a steel in it, the second steel in the rack, the foot
+    pivots: { feed: [1.65, 1.45, 0.18], hammer: [1.65, 3.96, 0.18], rod1: [1.65, 3.96, 0.18], rod2: [1.65, 3.96, 0.415], foot: [1.65, 0.2, 0.18], lever_L: [-1.56, 0.81, -1.13], lever_R: [-1.56, 0.81, -0.73] },
+    parents: { hammer: 'feed', rod1: 'feed', rod2: 'feed', foot: 'feed' },
+    // drilling, its feed up (est. 5.47 m); on the move: tests/rock-drill.test.js
+    size: { len: [3.8, 3.95], height: [5.7, 5.85], width: [2.45, 2.55] }
   }
 };
 
@@ -486,7 +494,7 @@ describe('Blender vehicle models (assets/models/vehicles)', () => {
     const at = f => html.indexOf(`src="./js/${f}"`);
     assert.ok(at('vehicleglb.js') > 0, 'vehicleglb.js is in index.html');
     ['trips.js', 'forklift.js', 'heavymodels.js', 'farmmodels.js', 'roadworks.js'].forEach(f => assert.ok(at(f) > 0 && at(f) < at('vehicleglb.js'), `${f} loads before vehicleglb.js`));
-    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/towtruck.js'), 'utf8');   // (the recovery truck's builder is loaded after it, and wrapped there)
+    const src = fs.readFileSync(path.join(ROOT, 'js/vehicleglb.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/towtruck.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'js/quarrydrill.js'), 'utf8');   // (the recovery truck's and the rock drill's builders are loaded after it, and wrapped there)
     Object.entries(MODELS).forEach(([file, spec]) => {
       assert.match(src, new RegExp(`${spec.builder} = vglbWrapBuilder\\(${spec.builder},[^\\n]*'${file.replace('.', '\\.')}'`), `${spec.builder} gets ${file}`);
     });

@@ -80,8 +80,8 @@ function quarryDugAt(Q, x, z, natural) {
       if (!Q || Q.stage < 2 || !siteInBox(SITE.quarry, x, z, 6)) return 0;
       const F = SITE.quarry.floorY;
       // stripped topsoil over the working area
-      const d = Math.hypot(x - QUARRY_MOUTH.x, z - QUARRY_MOUTH.z), reach = quarryReach(Q);
-      if (d > reach + 6) return 0;
+      const d = Math.hypot(x - QUARRY_MOUTH.x, z - QUARRY_MOUTH.z), reach = quarryReach(Q), road = typeof quarryRoadCut === 'function' ? quarryRoadCut(Q, x, z, natural) : 0;   // (the road up to the drill holes, js/quarrydrill.js)
+      if (d > reach + 6) return road;
       const edge = Math.max(0, Math.min(1, (reach + 6 - d) / 6));
       let cut = 0.5 * edge;
       if (Q.stage >= 5 && natural > F) {
@@ -90,7 +90,8 @@ function quarryDugAt(Q, x, z, natural) {
         const inPit = Math.max(0, Math.min(1, (reach - d) / 1.2));
         cut = Math.max(cut, (natural - level) * inPit);
       }
-      return cut;
+      // (at its site's east edge the pit runs out into the open ground: it stopped there in a step nearly a metre high)
+      return Math.max(Math.min(cut, Math.max(0, SITE.quarry.maxX + 6 - x) * 0.4), road);
     }
 // The valley mesh round the quarry is redrawn when its ground changes
 function siteRefreshValley(box) { const steps = siteRefreshValleySteps(box); while (!steps.next().done); }
@@ -681,13 +682,15 @@ async function quarryShift() {
         // (his leather gloves by the crusher, on the way to the face; back there as he starts it, js/leathergloves.js)
         if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', true);
         // 1. drill a row of holes behind the face
-        if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(QUARRY_DRILL_MIN), 'digging', 'Drilling the blast holes', work))) return 'stuck';
+        // (with the crawler drill, fetched and put back: js/quarrydrill.js)
+        if (!(typeof quarryDrillRow === 'function' ? await quarryDrillRow(Q, work) : await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(QUARRY_DRILL_MIN), 'digging', 'Drilling the blast holes', work))) return 'stuck';
         // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
         // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
         // of reach, not far enough back) there is no blast at all: the shift waits and says why.
         if (typeof blastRock === 'function') {
           if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
-          const res = await blastRock(face, { r: 4.5, forQuarry: true, waitAt: v => quarryWaitSpot(v, face) });
+          const holes = Array.isArray(Q.holes) && Q.holes.length && typeof quarryCharge === 'function';
+          const res = await blastRock(face, { r: 4.5, forQuarry: true, waitAt: v => quarryWaitSpot(v, face), ...(holes ? { charge: quarryCharge, setAt: { x: Q.holes[Q.holes.length - 1].x, z: Q.holes[Q.holes.length - 1].z }, onFire: quarryHolesGone, back: { x: quarryMuckAt(face).x + 6, z: quarryMuckAt(face).z + 6 } } : {}) });
           if (!(res && res.ok)) {
             const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
             // (a diary line only: the quarry's log is the record of shifts done)

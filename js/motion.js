@@ -205,6 +205,8 @@ function keloLocomote(dist, dt, t) {
       }
       // Pushing a barrow, compactor or roller: a way with room for the tool, backing out where he can't turn (js/pushroute.js)
       m.back = false;
+      const drilled = typeof quarryDrillStep === 'function' ? quarryDrillStep(m, p, dt) : null;   // (at the rock drill's levers: js/quarrydrill.js)
+      if (drilled) return drilled;
       const pushed = typeof pushRouteStep === 'function' ? pushRouteStep(m, p, dt) : null;
       if (pushed) return pushed;
       // Which way the path wants him to go: a point a little way along it, so corners are rounded

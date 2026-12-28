@@ -816,7 +816,7 @@ function rwRoomFor(v, p, h, aside = false) {
       const hx = Math.cos(h), hz = -Math.sin(h), n = Math.ceil(d.len / 1.5);
       for (let i = 0; i <= n; i++) {
         const t = (d.cx || 0) + d.len * (i / n - 0.5), x = p.x + hx * t, z = p.z + hz * t, c = G ? drvCell(x, z) : -1;
-        if (offLimits(x, z, 0.5) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + 0.5)) || (c >= 0 && G[c] < d.half + 0.3)) return false;
+        if ((typeof offLimits === 'function' && offLimits(x, z, 0.5)) || (typeof obstacleClearAt === 'function' && !obstacleClearAt(x, z, d.half + 0.5)) || (c >= 0 && G[c] < d.half + 0.3)) return false;
         if (typeof drvBadGround === 'function' && drvBadGround(x, z)) return false;
         if (others.some(b => drvInBox(b, x, z, d.half + 0.8))) return false;
       }

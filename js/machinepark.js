@@ -200,7 +200,7 @@ function parkMoving(v) {
     }
 function parkBody(v, m) {
       if (parkBodies[v.id]) return parkBodies[v.id];
-      const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
+      const r = m.rotation.y, tr = v.kind === 'lowloader' && m.userData && m.userData.trailer, ty = tr ? tr.rotation.y : 0; m.rotation.y = 0; if (tr) tr.rotation.y = 0; m.updateMatrixWorld(true);
       const arm = m.userData && m.userData.boom, inArm = o => { for (let q = o; q && q !== m; q = q.parent) if (q === arm) return true; return false; };
       const body = new THREE.Box3(), boom = new THREE.Box3(), tmp = new THREE.Box3();
       m.traverse(o => {
@@ -217,7 +217,7 @@ function parkBody(v, m) {
           const gap = new THREE.Box3(); m.traverse(o => { if (o.isMesh && inArm(o) && !(bk && (o === bk || o.parent === bk))) { tmp.setFromObject(o); if (tmp.min.x > body.max.x - 0.1) gap.union(tmp); } });
           clear = gap.isEmpty() ? null : gap.min.y - m.position.y; }
       }
-      m.rotation.y = r; m.updateMatrixWorld(true);
+      m.rotation.y = r; if (tr) tr.rotation.y = ty; m.updateMatrixWorld(true);
       const d = typeof drvSize === 'function' ? drvSize(v, m) : { half: 1.5 };
       // (Kelo stands about 2.2 units tall: a boom whose underside is lower than that is body)
       if (clear !== null && clear < 2.4) body.union(boom);
@@ -236,7 +236,7 @@ function parkObstaclesFrame() {
       const key = list.map(v => {
         const pose = parkPoseKey(vehicleMeshes[v.id]);
         if (parkPoseKeys[v.id] !== pose) { delete parkBodies[v.id]; parkPoseKeys[v.id] = pose; }
-        return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}`;
+        return `${v.id}:${v.x},${v.z},${v.rotY || 0}:${pose}${v.kind === 'lowloader' ? ':' + (Number(v.trailerYaw) || 0).toFixed(2) : ''}`;
       }).join('|') + '|' + state.riding + '|' + (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work || ''), tools = !state.riding && typeof farmToolsStanding === 'function' ? farmToolsStanding() : null;   // (and the farm's tools in their row: he brushed 7.5 cm into the mower's wheel on his way to the tractor)
       if (key === parkObsKey && tools === parkTools) return;
       parkObsKey = key; parkTools = tools;
@@ -244,7 +244,9 @@ function parkObstaclesFrame() {
       list.forEach(v => {
         if (typeof maintLiftHold !== 'undefined' && maintLiftHold && maintLiftHold.work === v.id) return;   // (he hooks it up to the tow truck: js/maintenance.js maintLiftGround has its shape then)
         const b = parkBody(v, vehicleMeshes[v.id]), a = v.rotY || 0, fx = Math.cos(a), fz = -Math.sin(a);
-        parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
+        const two = v.kind === 'lowloader' && typeof llTwoBoxes === 'function' ? llTwoBoxes(v, v.x, v.z, a, b.cx - b.len / 2, b.cx + b.len / 2) : null;
+        if (two) for (const q of two) parkObs.push(obstacleBox(q.x, q.z, q.hl, b.half, { rot: q.a, parkedMachine: v.id }));
+        else parkObs.push(obstacleBox(v.x + fx * b.cx, v.z + fz * b.cx, b.len / 2, b.half, { rot: a, parkedMachine: v.id }));
         // (where its house has it: an excavator beside a truck it has loaded holds its arm over the dig, not ahead)
         const bm = b.bucket && vehicleMeshes[v.id], sw = a + (bm && bm.userData.house ? bm.userData.house.rotation.y : 0);
         if (b.bucket) parkObs.push({ x: v.x + Math.cos(sw) * b.bucket.lx, z: v.z - Math.sin(sw) * b.bucket.lx, r: b.bucket.r, parkedMachine: v.id });

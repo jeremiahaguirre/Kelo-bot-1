@@ -32,6 +32,16 @@ function llAxleX(ll) { return LL_AXLE - llExt(ll); }
 // the stages' slides for an extension e (the first stage goes out first)
 // Extended, its rear axles are steered (forced steering, as such lowbeds have): it tracks as a trailer half the
 // extension shorter (est.), the point lowloaderFrame pulls toward the kingpin
+// The rig as two straight boxes, tractor and trailer, where its trailer stands turned to it: [{ x, z, a, hl }] (null: in line). x0, x1: its two ends
+// along itself, units from the tractor's origin. As one straight box its tail was 1.7 u beside where it is drawn: his way to the cab led through the
+// trailer, he stood there and the rig never got home (BUG-630)
+const LL_IN_LINE = 0.02;   // radians
+function llTwoBoxes(ll, x, z, a, x0, x1) {
+      const yaw = Number(ll.trailerYaw) || 0;
+      if (Math.abs(yaw) < LL_IN_LINE) return null;
+      const kp = LL_KINGPIN * HV_U, kx = x + Math.cos(a) * kp, kz = z - Math.sin(a) * kp, t = a + yaw, f = LL_DECK_FRONT * HV_U, c = (f + x1) / 2, b = (x0 - kp) / 2;
+      return [{ x: x + Math.cos(a) * c, z: z - Math.sin(a) * c, a, hl: (x1 - f) / 2 }, { x: kx + Math.cos(t) * b, z: kz - Math.sin(t) * b, a: t, hl: -b }];
+    }
 function llTrackX(ll) { return LL_AXLE - llExt(ll) / 2; }
 function llExtSlides(e) { const a = Math.min(e, LL_EXT_STAGE); return [a, Math.max(0, e - a)]; }
 const LL_RAMP = { up: -1.35, down: Math.asin(LL_DECK_Y / LL_RAMP_LEN) };   // ramp angles (radians about the width)
@@ -672,8 +682,9 @@ async function llWayOut(ll, d, rotY) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(ll) : null;
       if (!bay || typeof drvCell !== 'function') return true;
       const a = bay.rotY || 0, from = { x: d.x, z: d.z, h: rotY + Math.PI / 2, straight: true }, goal = { x: bay.x - Math.cos(a) * LL_RUN_IN, z: bay.z + Math.sin(a) * LL_RUN_IN, h: a + Math.PI / 2 };
-      const far = Math.hypot(goal.x - from.x, goal.z - from.z) > 260;   // (far out it has the road, and all the room there is. Not at 234: with LA it let the paver down by the east shore and never got home)
-      return far || (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
+      // (however far off: from 420 u the look takes under a second. It was taken for granted from 200, then from 260 u on, for the road there. 269 u off, with
+      // LA, the paver was let down before the gravel plant, where the rig can't turn, while its own place had two ways home, BUG-630)
+      return (await articWayLooked(() => articWayJob(ll, LL_ARTIC, from, goal, [goal], articRoom(ll, from, [goal], LL_ROUND, llHighEmpty(ll)), undefined, LL_WAY_LOOKS))).length > 0;
     }
 // Before a drive of the rig (js/vehicles.js): the whole way planned here where the ways it had do not take all of it there; null: they do, or there is none
 // How far back along these poses [{ x, z, h, ax, az, d }] its trailer has room: what it has driven over was free then, and may not be now. (It backed

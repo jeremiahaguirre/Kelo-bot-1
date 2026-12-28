@@ -13,6 +13,8 @@ Follow GEMINI.md sections 3 to 5. fix/fresh-eyes2 (Fresh eyes #3, 2026-12-28), t
 
 Standing up on the board (standing-up.jpg): looked at every 0.65 s, once to a fall and climbing back; two whole rides at skill 1 and 6. Nothing to cure seen: hands, knees, stand, spray at the tail, the wave breaks behind him.
 
+Tests: affected tests against f7d83bc00 on 165b1edb: one failed (tests/sign-lamps.test.js, it reads the lamp table by place), all others passed; cured by the order of the table, that file and every test naming signlamps passes; the whole affected set was not run again after that. Smoke 0 page errors, build good.
+
 NOT done, not proven:
 - A landing "elsewhere" with the final code: only its card, in a test. He did not have to in any play. The fetching was played with its 4 minute wait shortened.
 - The other way to the station after being held up: only in a test.

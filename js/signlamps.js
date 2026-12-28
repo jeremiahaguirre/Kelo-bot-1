@@ -15,8 +15,8 @@ const SIGN_LAMPS = [
   { re: /^HANGAR 2  •  ASSEMBLY/, kind: 'bar', wall: 0x3a4a68 },
   { re: /^GARAGE HALL$/, kind: 'bar', wall: 0x3a4a68 },
   { re: /^(BEAN & BYTE CAFE|NETNODE \/\/ CYBER|POST OFFICE · HUB|STOREHOUSE · AS\/RS|TRADE COUNTER|QUARRY OFFICE|PACKING SHED|MILK HOUSE)$/, kind: 'bar' },
-  { re: /^KELO-1 MUSEUM OF ART & IDEAS$/, kind: 'bar', power: 0.16 },   // (a cream board: under the lamp of the dark ones it glowed white and its words were gone)
-  { re: /^(KELO-1 CONCRETE & ASPHALT|ONE WAY - TRUCKS|WEIGHBRIDGE - STOP|WASHOUT|KELO-1 READY-MIX|KELO-1 HOT MIX|KELO-1 STONE QUARRY)$/, kind: 'flood' }
+  { re: /^(KELO-1 CONCRETE & ASPHALT|ONE WAY - TRUCKS|WEIGHBRIDGE - STOP|WASHOUT|KELO-1 READY-MIX|KELO-1 HOT MIX|KELO-1 STONE QUARRY)$/, kind: 'flood' },
+  { re: /^KELO-1 MUSEUM OF ART & IDEAS$/, kind: 'bar', power: 0.16 }   // (a cream board: under the lamp of the dark ones it glowed white and its words were gone)
 ];
 const SIGN_LAMP = { u: 1.6, near: 260, neck: 'sign-gooseneck.glb', bar: 'sign-bar.glb', flood: 'sign-flood.glb', warm: [1.0, 0.8, 0.52],
   every: 2.5,                                   // about so far apart along a board (1.6 m)

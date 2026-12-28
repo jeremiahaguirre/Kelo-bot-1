@@ -1917,14 +1917,15 @@ function laRecordWrappedShoot(W, role, takes, still, venueName) {
 // cameras, and the picture is from between the two: he stood where he had come in, his back to it, for two and a half minutes, and between takes
 // behind the film camera's stand
 async function laPrepareTake(take, R = null) {
-      const title = state.moodTitle, t0 = performance.now(), all = jobMinutesMs(take === 1 ? 5 : 2), left = () => all - (performance.now() - t0);
+      const title = state.moodTitle, lines = R && R.beats.length;
       state.moodTitle = take === 1 ? 'Rehearsing the scene' : 'Resetting for the next take';
       const go = () => typeof laLifeNow === 'undefined' || !laLifeNow.stop;
       try {
-        if (R && R.beats.length) laRehearseView(R);
-        for (let k = 0; left() > 0; k++) {
+        if (lines) laRehearseView(R);
+        for (let left = jobMinutesMs(take === 1 ? 5 : 2), k = 0; left > 0; k++) {
           if (!go()) return false;
-          if (R && R.beats.length) await laRunLine(R, k, Math.min(9000, left())); else await laWait(Math.min(2000, left()));
+          const ms = Math.min(lines ? 9000 : 2000, left); left -= ms;
+          if (lines) await laRunLine(R, k, ms); else await laWait(ms);
         }
         return go();
       } finally { state.moodTitle = title; indoorTrip.pose = null; }

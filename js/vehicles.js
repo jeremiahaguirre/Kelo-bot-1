@@ -2283,7 +2283,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       } finally {
         if (posed) manSetPoseGoal(null);
       } };
-      if (rigged === null && !posed && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target);
+      if (rigged === null && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target, posed ? opts.rotY : null);
       if (rigged === null && !heldUp()) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
       if (solo) {

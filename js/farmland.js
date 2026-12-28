@@ -568,10 +568,10 @@ function farmTooWide(v, target) {
 // (js/farm.js farmDrive): by the yard's road and lanes, out to before the gate, and home from where he has shut it behind him. The valley's driver took the
 // small tractor through the gap between the two that are parked by the machine shed, and it never got out from between them, BUG-611. Where the farm's own
 // finds no way, the valley's goes on from where it is
-async function farmYardLeg(v, target) {
+async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to stand there, into its bay as after the farm's jobs)
       if (typeof farmDrive !== 'function' || typeof FARM_BARE === 'undefined' || !(FARM_BARE.test(v.kind) || farmToolOn(v.id)) || !state.farm || !farmSite() || state.riding !== v.id) return;
       const here = () => farmInSite(state.botPos.x, state.botPos.z), inside = farmInSite(target.x, target.z), began = Date.now();
-      if (!here() && !inside) return;
+      if (!here() && !inside || rotY !== null && !inside) return;
       if (!here()) {
         // (to the farm, and through its gate: farmGateTick sees to that on the way)
         const G = farmGatePoint();
@@ -587,7 +587,7 @@ async function farmYardLeg(v, target) {
       if (manState.traj && manState.rider === v.id) manState.traj = null;
       state.targetPos = { ...state.botPos }; currentPathKey = '';
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
-      if (inside) await farmDrive(v, to);
+      if (inside) { if (rotY === null || farmToolOn(v.id) || !(await farmBayIn(v, [to.x, to.z, rotY])) && state.riding === v.id) await farmDrive(v, to); }
       else {
         for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;
         if (state.riding === v.id) await farmDrive(v, to, 1, 300000, 3);

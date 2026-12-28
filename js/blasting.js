@@ -383,7 +383,8 @@ async function blastRock(at, opts = {}) {
 // felled by the dozer; short rocky stretches (up to BLAST_MAX_ROCK units in all) are blasted first.
 const BLAST_MAX_ROCK = 9;
 // (ignoreEditId: the road job's own line, already staked out as an edit, is not 'another road')
-function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
+// (ends: a road not begun yet, that far past both its ends too, where nothing may stand, no tree and no rock: js/roadworks.js RW_END_ROOM)
+function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null, ends = 0) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return null;
       const dx = (toX - x) / len, dz = (toZ - z) / len, trees = new Set();
@@ -391,20 +392,24 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
       if (typeof valleyTrees !== 'undefined') valleyTrees.forEach(t => { if (!t.removed && t.obstacle) treeObs.set(t.obstacle, t); });
       let rock = 0;
       const blasts = [];
-      for (let d = 0; d <= len; d += 1.2) {
+      for (let d = -ends; d <= len + ends; d += 1.2) {
+        const past = d < 0 || d > len;
         let rocky = false;
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (offLimits(px, pz, 0.5)) return null;
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
+            // (only what stands there for good: the small circles round things drawn near him (js/solid.js) were his own survey stakes, and
+            // the job then waited for ever at its clearing step; a parked machine of his drives off, BUG-572)
+            if (ob.drawn || ob.parkedMachine) continue;
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);
-            if (t && !t.hosting) { trees.add(t); continue; }                // (never the tree with his treehouse)
+            if (t && !t.hosting && !past) { trees.add(t); continue; }                // (never the tree with his treehouse)
             return null;                                                   // something that is not a tree
           }
           const H = getAnalyticalGroundHeight, g = (Math.abs(H(px + 1, pz) - H(px - 1, pz)) + Math.abs(H(px, pz + 1) - H(px, pz - 1))) / 2;
           if (g > BLAST_ROCK_GRADE * 2) return null;                        // a real cliff: no
-          if (g > BLAST_ROCK_GRADE) rocky = true;
+          if (g > BLAST_ROCK_GRADE) { if (past) return null; rocky = true; }
         }
         if (rocky) {
           rock += 1.2;
@@ -421,9 +426,10 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
     }
 if (typeof rwRouteOk === 'function') {
   const blastBaseRouteOk = rwRouteOk;
-  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS) {
-      if (blastBaseRouteOk(x, z, toX, toZ, w)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
-      const c = blastRouteCheck(x, z, toX, toZ, w);
+  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS, ends = typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0) {
+      if (blastBaseRouteOk(x, z, toX, toZ, w, ends)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
+      let c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
+      if (c && typeof rwLineSteep === 'function' && rwLineSteep(x, z, toX, toZ, w, c.blasts)) c = null;   // (steeper than his machines drive, and no rock that is blasted)
       blastLastCheck = c;
       return !!c;
     };

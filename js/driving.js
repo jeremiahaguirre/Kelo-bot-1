@@ -1405,8 +1405,10 @@ if (typeof findPath === 'function') {
 // Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
 function drvBadGround(x, z, land = drvTerrain()) {   // (land: the grid, asked for once by whoever looks at thousands of places)
       const i = drvCell(x, z);
-      return i >= 0 && land[i] === 1;
+      // (past the grid's edge the sea is no ground either: with the excavator on it the low-loader turned round out in it, 10 u deep, BUG-584)
+      return i >= 0 ? land[i] === 1 : drvInSea(x, z);
     }
+function drvInSea(x, z) { return z > 7 && !(typeof laTrip !== 'undefined' && laTrip.inLA) && typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.02; }
 function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
       if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {
@@ -1609,9 +1611,13 @@ function drvArticTrail(p, h, me) {
       if (T.length > DRV_TRAIL.LONG / DRV_TRAIL.STEP) T.shift();
     }
 // It can't go on ahead. True when the drive under way (js/vehicles.js driveVehicleRun: articSolo) gets it out of there: every wait of it ends now
-function drvArticHeld(why) {
+const DRV_ARTIC_MET = 0.9;   // units
+// (at: what it met there. The next way keeps further off that than the last one did, js/lowloader.js articRoom: a street lamp the planner passed by a
+// hair and the rig, steering, did not, held the paver's haul at every try, BUG-572)
+function drvArticHeld(why, at = null) {
       const S = drvState;
       if (!S.articSolo || S.articSolo !== state.riding) return false;
+      if (at && !S.articHeld) (S.articMet = S.articMet || []).push({ x: at[0], z: at[1], r: DRV_ARTIC_MET });
       if (!S.articHeld) { S.articHeld = why; drvNote('artic-held', { by: why }); }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z }; currentPathKey = '';
       return true;

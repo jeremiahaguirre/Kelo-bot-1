@@ -1142,7 +1142,7 @@ function updatePlantViz(kind) {
         if (v.gate) P.stream.scale.x = P.stream.scale.z = 0.9 + Math.sin(t * 13) * 0.12;
         P.plumes.stack.on = v.fan;
         P.plumes.truck.on = v.steam;
-        P.plumes.flue.on = v.heater;
+        P.plumes.flue.on = v.heater || (typeof bitumenHeaterOn === 'function' && bitumenHeaterOn());
         P.plumes.silo.on = v.slat || v.gate;
         Object.values(P.plumes).forEach(p => updatePlantPlume(p, t, dt));
       }

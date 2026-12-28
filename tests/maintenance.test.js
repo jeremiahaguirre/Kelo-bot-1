@@ -81,6 +81,15 @@ describe('maintenance: which machines can break down', () => {
 });
 
 describe('maintenance: battery and hydraulics have a repair, with parts from the Post Office', () => {
+  it('a new dump truck has its oil changed after about 25 engine hours, not within one road (BUG-587), and short drives count', () => {
+    const ctx = setup();
+    const r = JSON.parse(runInCtx(ctx, `(() => { const v = { id: 'dt', name: 'A dump truck', kind: 'truck', x: 0, z: 0, load: 1 }; state.vehicles.push(v);
+      const go = u => { for (let d = 0; d < u; d += 5) wearVehicle(v, 5); return [Math.round(vehicleService(v).oil), Math.round(maintService(v).oilFilter), maintStatus(v).level, Math.round(maintService(v).hours)]; };
+      return JSON.stringify([go(1500), go(3500)]); })()`));
+    assert.ok(r[0][0] > 25 && r[0][0] < 45, 'oil after one road ' + r[0]); assert.equal(r[0][2], 'ok'); assert.ok(r[0][1] > 0);
+    assert.notEqual(r[1][2], 'ok'); assert.ok(r[1][3] >= 24 && r[1][3] <= 32, 'hours ' + r[1]);
+  });
+
   it('a lamp on the hydraulics sends the parts list it promises', () => {
     const ctx = setup();
     add(ctx, { id: 'x', name: 'An excavator', kind: 'excavator', x: 0, z: 0, maint: { hydraulics: 86 } });

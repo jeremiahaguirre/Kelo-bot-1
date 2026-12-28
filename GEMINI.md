@@ -307,6 +307,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 
 ## 5. Current status
 
+- 2026-12-28 07:10 UTC UPDATE 4: trial/update4c f1d19c58 passes the full gates (5300 tests). Five branches still out: farm-join5, la-surf13, whole-roads, cab-skins, quarry-shift; see .claude/tasks.md. Lesson: play things from their START in a new game too: a new farm could never be finished, no check with a finished save saw it.
 - 2026-12-28 05:10 UTC UPDATE 4: the usage limit stopped all machines from 25 December about 12:10 UTC until 28 December 05:00 UTC; no pushed work lost, all six go on. Farm speed holds its 2 %. Six machines at most, as before.
 - 2026-12-25 11:55 UTC UPDATE 4: Jeremiah approved the last looks ("Do the surfing and the new farm looks all look right to you?": "Yes"; the look, not going live). The farm with its fields is joined on fix/farm-join5; branches still out: farm-join5, farm-speed, la-surf13, cab-skins, whole-roads; all go into trial/update4c.
 - 2026-12-25 11:10 UTC UPDATE 4: fields and farm sheds finished; still open: whole roads (BUG-572), hats in cabs (BUG-573), surf's last checks, farm speed at night, orchard spraying (BUG-582), touches per job. The last every-job check, old saves and frame times run on the FINAL build only. Trap: in a shallow clone test:affected without --base picks 0 tests and looks green (git fetch --unshallow first, check the number of files).

@@ -464,7 +464,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     if (V.stuckT > FCAM_BLOCK_S || hid) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
         const q = V.trail[i], w = { x: q.x, y: q.y + FCAM_UP, z: q.z };
-        if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < FCAM_MIN + 0.2) continue;   // (not on to him himself)
+        if (Math.hypot(w.x - S.x, w.y - S.y, w.z - S.z) < (V.rideT > 0 ? Math.min(6, dist * 0.5) : FCAM_MIN + 0.2)) continue;   // (not on to him himself; nor into what he drives: backing into a bay it came to 1.5 u, through the mixer's drum, and swung round there)
         if (!fcamClear(cast, P, w)) continue;
         G = w; round = true;
         // (nothing further on in sight: is it a door that shut behind him?)

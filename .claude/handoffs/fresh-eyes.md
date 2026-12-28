@@ -21,7 +21,14 @@ Tests: affected sets, 35 + 45 + 138 files, all passed (the full npm test NOT run
 
 New finds, no number: (1) the hall's helmet walk, two quick turns of the view of 0.21 rad a frame at 569.9 s of the pickup's frame repair (g: prepare, garage body job, --hour 10 --day 200). (2) When he is busy a stray thought ("I wonder what the valley looks like...") takes the card's empty spoken line.
 
-NOT done: 5 (the camera at the surf in the water, the portal's stone, the dust at 0.42 and their frame time) and 6 (practice with grain truck, tractor, combine).
+## Second part, after 5cb313d2d, for a later join
+- Lens while he backs into a bay (js/followcam.js, one line in fcamLensStep): shut off by a wall it followed his own trail to 1.5 u from him, through the mixer's drum, and swung 0.6 rad a frame there. Driving, no step of his trail nearer than 6 u (or half the view's distance) counts now. Played again: 0 lens jumps, mixer-into-its-bay-after.jpg (at 228 s it is still close, about a second). Setup: mixer-practice.js with --save of a farm game, --hour 11 --day 200, from 218 s. No test of its own.
+- Practice: the grain truck drove a real round (355 u, furthest 83, home within 2.9 u); the mixer too (817 u, home within 3.2). TRACTOR AND COMBINE CANNOT BE PLAYED: neither is in skillCandidates (js/skills.js SKILL_WORDS has no word for their kinds), so he never practises them. The grain truck shares its skill with the dump truck.
+- Surf in the water: 70 s from the beach through the white water to the wave (LEVEL=fast, scripts/la-surf-ride.cjs), surf-in-the-water.jpg: he is in the picture in all 18, the lens at least 2.25 u over the water, at most 0.38 u a frame. Standing up and riding: NOT played.
+
+New find for Driving: the mixer's way home from (210,-21) to (183,-59) took 190 s in loops past x 298 and x 132 (mixer-practice.js).
+
+NOT done: the ride on the board standing, the portal's stone, the dust at 0.42, the frame time of both.
 
 ---
 # Camera and cards #3 (2026-12-28), on fix/fresh-eyes. READ FIRST

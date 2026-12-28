@@ -1431,9 +1431,15 @@ async function asrsPlaceJob(site, job, cur, checkedIn) {
       return cur;
     }
 
+// What he said at a step ends with it: "Bevel rubbing" stood on the card through the sanding and all the way down in the lift. It is left there long enough to be read
+const TRIP_SAID_MS = 8000;
+let tripSaid = null;   // { text, at, title }
+function tripSaidOver(S) { if (tripSaid !== S) return; tripSaid = null; if (state.speechBubble === S.text) { state.speechBubble = ''; if (typeof renderAllUI === 'function') renderAllUI(); } }
 function tripMood(title, speech) {
       state.moodTitle = String(title).slice(0, 80);
-      if (speech) state.speechBubble = speech;
+      if (speech) { state.speechBubble = speech; tripSaid = { text: speech, at: Date.now(), title: state.moodTitle }; } else if (tripSaid && !tripSaid.ends && tripSaid.title !== state.moodTitle) {
+        const S = tripSaid, t = setTimeout(() => tripSaidOver(S), Math.max(0, S.at + TRIP_SAID_MS - Date.now())); S.ends = true; if (t && t.unref) t.unref();
+      }
       if (typeof renderAllUI === 'function') renderAllUI();
     }
 

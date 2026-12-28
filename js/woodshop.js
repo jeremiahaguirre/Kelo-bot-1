@@ -1630,7 +1630,7 @@ registerWorkshopMachine({
     return {
       // (after a reload, js/machines.js wsStopsFrom: the glued-up piece he had in his hands is put together again)
       goOn: () => { shared.again = true; return false; }, goFrom: i => (i > 8 ? 8 : i),
-      title: `Making ${wsWhat(pr.name)} in the woodshop`, product: pr.name, speech: 'Ear defenders, safety glasses, dust collector on.',
+      title: `Making ${wsWhat(pr.name)} in the woodshop`, product: pr.name, speech: 'Good boards and sharp blades. Measure twice, cut once.',
       stops: [
         { floor: 3, key: 'lumberrack', act: async ctx => {
           shared.t0 = Date.now();

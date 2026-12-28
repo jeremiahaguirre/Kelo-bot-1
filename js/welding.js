@@ -1166,8 +1166,10 @@ async function weldFetch(name, spotKey) {
       }
       if (!got) {
         // He picks it up where it waits by the welder (where he set it down, or it was left for him)
-        weldSay(`Picking up the ${plain}`, `The ${plain}, from where it waits by the welder.`);
         const f = WELD_GEAR_FLOOR[weldGearRole(name)];
+        // (said once he is there: "Picking up the spool" stood on the card for the 10 s of his way to it)
+        const said = [`Picking up the ${plain}`, `The ${plain}, from where it waits by the welder.`];
+        if (f && f.stand && WELD_SPOTS[f.stand] && typeof keloStepAt === 'function') keloStepAt(said[0], `the ${plain}`, weldLocal(WELD_SPOTS[f.stand].x, 0, WELD_SPOTS[f.stand].z), said[1], 1.2); else weldSay(...said);
         const w = weldWaitingShow(name);
         if (f) await weldWalkTo(f.stand);
         const m = w && weldGearModel(name);

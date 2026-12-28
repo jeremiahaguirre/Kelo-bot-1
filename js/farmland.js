@@ -1340,6 +1340,9 @@ function farmRoadEnd(x, z, nx, nz) {
       const h = r.w / 2 + (typeof ROAD_SURFACE !== 'undefined' ? ROAD_SURFACE.shoulder : 0);
       return { x: ex * h, z: ez * h };
     }
+// The same gravel as the roads it meets (js/roads.js ROAD_STRIP_LOOK gravel, in the colour of their worn middle): it was one plain colour, a smooth sheet with a hard edge at
+// the end of Farm Road. Snow lies on it as on them
+const farmLaneMat = () => (typeof floorMaterial === 'function' ? floorMaterial('gravel', { color: 0x958a78, snow: true, extra: { polygonOffset: true, polygonOffsetFactor: -2 } }) : new THREE.MeshStandardMaterial({ color: 0xa39a88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
 function farmBuildLane() {
       const S = farmSite();
       if (farmGroundMesh) farmGroundMesh.updateMatrixWorld(true);
@@ -1371,7 +1374,7 @@ function farmBuildLane() {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
       g.computeVertexNormals();
-      farmLaneMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xa39a88, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }));
+      farmLaneMesh = new THREE.Mesh(g, farmLaneMat());
       farmLaneMesh.name = 'farmLane';
       farmLaneMesh.receiveShadow = true;
       farmGroup.add(farmLaneMesh);

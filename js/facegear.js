@@ -1,11 +1,11 @@
 // Kelo-bot-1 — js/facegear.js
 // Loaded after js/workgloves.js. What he wears before his face at a machine is really on him: it hangs by its crown strap on a post beside the
 // machine, his hands take it, turn it and put it on, and hang it up again. The movement, the fit to each skin and the shell on its knobs are the
-// welding hood's own (js/weldhood.js: the same node names in each file). hood: his welding hood for the robot cell; shield: a clear face shield
+// welding hood's own (js/weldhood.js: the same node names in each file). hood: his welding hood for the robot cell and the garage hall's welder; shield: a clear face shield
 // for the lathe (assets/models/workshop/face-shield.glb, tools/blender/workshop/face_shield.py). Nothing of it is saved: after a reload it hangs there.
 const FACE_GEAR = {
-  hood: { file: 'weld-hood', node: 'weld_hood', on: 'Putting my welding helmet on', off: 'Hanging the welding helmet up' },
-  shield: { file: 'face-shield', node: 'face_shield', on: 'Putting my face shield on', off: 'Hanging the face shield up' }
+  hood: { supply: 'weldHelmet', file: 'weld-hood', node: 'weld_hood', on: 'Putting my welding helmet on', off: 'Hanging the welding helmet up' },
+  shield: { supply: 'faceShield', file: 'face-shield', node: 'face_shield', on: 'Putting my face shield on', off: 'Hanging the face shield up' }
 };
 // (the post: its hook as high as the Studio's, its foot plate; units. hook: where the hook's own plate is, from the post's middle; stand: he before it)
 const GEAR_POST = { w: 0.62, d: 0.80, h: 2.72, hook: { y: 2.38, z: -0.28 }, stand: 1.11 };
@@ -18,7 +18,7 @@ function gearPostModel(kind) {
       mmBox(g, GEAR_POST.w * 0.9, 0.03, 0.56, 'dark', 0, 0, z);
       mmBox(g, 0.10, GEAR_POST.h, 0.10, 'steel', 0, 0.03, z - 0.05);
       const hook = new THREE.Group(); hook.position.set(0, GEAR_POST.hook.y, z); g.add(hook); weldHoodWhen('hood_hook', c => hook.add(c));
-      const hang = buildWeldHoodModel(kind); g.add(hang); g.userData.hang = hang; g.userData.gearHook = hook; g.userData.gearKind = kind;
+      const hang = buildWeldHoodModel(kind); g.add(hang); g.userData.hang = hang; g.userData.gearHook = hook; g.userData.gearKind = kind; g.userData.gloveNode = () => hook;   // (js/nitrilegloves.js gloveAt walks up to it)
       gearPostHang(g);
       return g;
     }
@@ -27,11 +27,12 @@ function gearPostHang(g) {
       const h = g.userData.hang; if (!h) return; weldHoodFit(h, faceGearFit()); weldHoodTip(h, 0);
       h.quaternion.setFromEuler(_fgE.set(WELD_HOOD.tilt, 0, 0));
       h.position.set(0, GEAR_POST.hook.y, GEAR_POST.hook.z + 0.335 * WELD_U).sub(weldHoodMark(h, 'strap', 0, _fgM).applyQuaternion(h.quaternion));
-      h.visible = !(faceGear.kind && faceGear.st && workshopModel(faceGear.st.key) === g);
+      h.visible = Boolean(supplyOwned(FACE_GEAR[g.userData.gearKind].supply)) && !(faceGear.kind && faceGear.st && workshopModel(faceGear.st.key) === g);   // (there when he owns one, as the gloves on their stands)
     }
 [
-  { key: 'gearDed', floor: 1, at: { x: 0, z: 0, ry: 0 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'ded' },
-  { key: 'gearLathe', floor: 3, building: 'north', at: { x: 0, z: 0, ry: 0 }, gear: 'shield', name: 'Face shield on its hook', short: 'face shield', learnAs: 'woodlathe', noPD: true }
+  { key: 'gearDed', floor: 1, at: { x: -0.86, z: -4.6, ry: Math.PI / 2 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'ded' },
+  { key: 'gearHall', floor: 1, building: 'hall', at: { x: 10.2, z: -12.0, ry: 0 }, gear: 'hood', name: 'Welding helmet on its hook', short: 'welding helmet', learnAs: 'garage' },   // (at the back wall by the MIG welder)
+  { key: 'gearLathe', floor: 3, building: 'north', side: 'east', at: { x: 12.0, z: -1.5, ry: -Math.PI / 2 }, gear: 'shield', name: 'Face shield on its hook', short: 'face shield', learnAs: 'woodlathe', noPD: true }
 ].forEach(d => {
       const def = registerWorkshopMachine({ kind: 'post', size: { w: GEAR_POST.w, h: GEAR_POST.h, d: GEAR_POST.d }, color: 0x6b7280, model: () => gearPostModel(d.gear), ...d }) || WORKSHOP_MACHINES[d.key];
       // (further back with a snout or a big head, as at the Studio's hook)
@@ -49,8 +50,8 @@ function faceGearSettle() {
       if (weldRig.built) syncWeldRig();
     }
 if (typeof perfEvery === 'function' && typeof document !== 'undefined') perfEvery(2000, () => {
-      if (faceGear.kind && !faceGear.moving && typeof indoorTrip !== 'undefined' && !indoorTrip.active) faceGearSettle();
-      if (!faceGear.moving && typeof indoorTrip !== 'undefined' && indoorTrip.active) ['gearDed', 'gearLathe'].forEach(k => { const g = workshopModel(k); if (g && g.userData.hang) gearPostHang(g); });
+      if (faceGear.kind && !faceGear.moving && !faceGearVisit()) faceGearSettle();
+      if (!faceGear.moving && faceGearVisit()) Object.values(WORKSHOP_MACHINES).forEach(d => { const g = d.gear && workshopModel(d.key); if (g && g.userData.hang) gearPostHang(g); });
     });
 async function faceGearCarry(ctx, st, kind, dir) {
       const F = faceGear, P = weldRig.parts;
@@ -75,11 +76,13 @@ async function faceGearCarry(ctx, st, kind, dir) {
       }, 1.6);
       return dir > 0 ? F.kind === kind : !F.kind;
     }
-const faceGearStation = kind => Object.values(WORKSHOP_MACHINES).find(d => d.gear === kind) || null;
+// The post with it in the building he is in
+const faceGearStation = (kind, ctx) => { const here = ctx && ctx.def && ctx.def.building || ''; return Object.values(WORKSHOP_MACHINES).find(d => d.gear === kind && (d.building || '') === here) || null; };
+const faceGearVisit = () => typeof indoorTrip === 'undefined' || indoorTrip.active || (typeof wnTrip !== 'undefined' && wnTrip.active);
 // On him, shell up, and back to the machine; true when he has it on
 async function faceGearOn(ctx, kind, key, why = '') {
       if (faceGear.kind === kind) return true;
-      const st = faceGearStation(kind); if (!st || !ctx.walk || !weldRig.built || !workshopModel(st.key) || wshHolding()) return false;
+      const st = faceGearStation(kind, ctx); if (!st || !ctx.walk || !weldRig.built || !workshopModel(st.key) || wshHolding()) return false;
       ctx.say(FACE_GEAR[kind].on, why); const ok = await faceGearCarry(ctx, st, kind, 1);
       if (key) await wshToStand(ctx, key);
       return ok;

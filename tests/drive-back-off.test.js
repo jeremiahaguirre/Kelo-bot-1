@@ -18,7 +18,10 @@ describe('driving off again', () => {
     const r = JSON.parse(run(`(() => { worldObstacles.length = 0; drvRiding = () => ({ kind: 'truck', len: 11.6, half: 2.5, cx: 0, turnR: 7.2, v: { id: 't' } }); drvOtherVehicles = () => []; drvRoom = () => false; manLoop = () => null; drvTurnSpot = () => ({ x: 5, z: 5 });
       groundTooSteep = () => false; islandContains = () => true; getAnalyticalGroundHeight = () => 0.05; const A = { x: 72, z: -100 }, B = { x: 72, z: -60 };
       const go = at => { drvState.turnSpot = null; currentPathPartial = false; state.riding = 't'; state.botPos = at; state.botRotY = Math.PI; drvFindPath(A, B); return [Boolean(drvState.turnSpot), currentPathPartial]; };
-      return JSON.stringify([go({ x: 102, z: -98 }), go({ x: 72, z: -100 })]); })()`));
-    assert.deepEqual(r, [[false, false], [true, false]]);
+      manFailedHere = () => true; const later = go({ x: 102, z: -98 }), here = go({ x: 72, z: -100 });
+      // (a spot far off only once no turn was found from where it stands; one close by at once)
+      manFailedHere = () => false; const first = go({ x: 72, z: -100 }); drvTurnSpot = () => ({ x: 72, z: -92 });
+      return JSON.stringify([later, here, first, go({ x: 72, z: -100 })]); })()`));
+    assert.deepEqual(r, [[false, false], [true, false], [false, false], [true, false]]);
   });
 });

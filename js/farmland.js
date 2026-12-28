@@ -483,13 +483,23 @@ async function farmGateBoard(v, speed) {
     }
 // The way through the gate for what he drives: one curve on to the gate's middle line and straight on, till it is clear of the posts. The planner's way
 // swung out to the farm stand first, and the grain truck, 14.4 u long, shunted there for good. Null: none is clear, the planner's way then
+// How far what he drives reaches ahead of its middle and behind it, and how far the middle of its width lies to the right of it: with a tool on, the tool too.
+// The plough reaches 4.2 u out to the tractor's right and 2 to its left: down the gate's middle its last share met the post, so the way ended with the
+// plough still between the posts, and from there he found none, BUG-610
+function farmGateBody(v, me) {
+      const B = typeof vsPlanBoxes === 'function' ? vsPlanBoxes(v) : null, S = B && B.size, cx = Math.abs(me.cx || 0);
+      if (!S) return { nose: me.len / 2 + cx, tail: me.len / 2 + cx, side: 0, len: me.len };
+      let l = Infinity, r = -Infinity;
+      for (const b of B) { const w = Math.abs(b.ux) * b.hw + Math.abs(b.uz) * b.hl; l = Math.min(l, b.z - w); r = Math.max(r, b.z + w); }
+      return { nose: S.len / 2 + S.cx, tail: S.len / 2 - S.cx, side: (l + r) / 2, len: S.len };
+    }
 function farmGateWay(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
       if (!me || !me.v || me.artic || me.kind === 'boat' || typeof drvLineUpPath !== 'function' || typeof vsPoseHits !== 'function') return null;
-      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1);
-      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = me.len / 2 + Math.abs(me.cx || 0) + 3, far1 = Math.max(end, FARM_GATE_CLEAR + 0.6);
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), ux = Math.sin(h1), uz = Math.cos(h1), D = farmGateBody(v, me), G = { x: G0.x + uz * D.side, z: G0.z - ux * D.side };
+      const p = state.botPos, h0 = state.botRotY, s0 = (p.x - G.x) * ux + (p.z - G.z) * uz, end = D.tail + 3, far1 = Math.max(end, FARM_GATE_CLEAR + 0.6);
       if (s0 > 0) return null;
-      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * far1, z: G.z + uz * far1 }], me.len);
+      if (typeof vsLookAt === 'function') vsLookAt([p, G, { x: G.x + ux * far1, z: G.z + uz * far1 }], D.len);
       const known = typeof vsKnown === 'function' ? vsKnown(v) : null, now = vsPoseHits(v, p.x, p.z, h0, me, 0, known), clear = path => path.every((q, i) => i % 2 || vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now);
       const on = (from, to = end) => { const L = to - from.s, n = Math.ceil(L / 0.35); return Array.from({ length: n }, (_, i) => ({ x: G.x + ux * (from.s + L * (i + 1) / n), z: G.z + uz * (from.s + L * (i + 1) / n), h: h1, rev: false })); };
       // (on the line before the gate by the shortest curve there is: the first that fitted was a whole circle before it for the tractor, come in at a slant, 18 s, BUG-604)
@@ -509,7 +519,7 @@ function farmGateWay(v, far) {
 async function farmGateShunt(v, far) {
       const me = typeof drvRiding === 'function' && drvRiding();
       if (!me || !me.v || me.artic || me.kind === 'boat' || typeof farmShuntPath !== 'function' || typeof vsPoseHits !== 'function') return null;
-      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G = farmGatePoint(), before = me.len / 2 + 2.5, end = before - 0.5 + Math.abs(me.cx || 0);
+      const k = far === 'in' ? 1 : -1, S = farmGateSpot(-k), E = farmGateSpot(k), h1 = Math.atan2(E.x - S.x, E.z - S.z), G0 = farmGatePoint(), D = farmGateBody(v, me), G = { x: G0.x + Math.cos(h1) * D.side, z: G0.z - Math.sin(h1) * D.side }, before = Math.max(me.len / 2, D.nose) + 2.5, end = D.tail + 2;
       const known = vsKnown(v), now = vsPoseHits(v, state.botPos.x, state.botPos.z, state.botRotY, me, 0, known);
       const clear = (m, path) => path.every(q => vsPoseHits(v, q.x, q.z, q.h, me, 0, known) <= now && !(typeof drvOffGridGrade === 'function' && drvOffGridGrade(q.x, q.z)));
       const path = await farmShuntPath(me, { x: G.x - Math.sin(h1) * before, z: G.z - Math.cos(h1) * before }, h1, 'nose', clear); if (!path) return null;
@@ -529,6 +539,14 @@ async function farmGateThrough(v, far) {
           await new Promise(r => setTimeout(r, 100));
         }
       } finally { if (manState.traj === traj) manState.traj = null; }
+    }
+// An ordinary drive (js/vehicles.js driveVehicle) of a farm tractor, alone or with its tool on: as far as it goes inside the farm by the farm's own way
+// through the yard (js/farmshunt.js). The valley's driver took the small tractor through the gap between the two that are parked by the machine shed, and it
+// never got out from between them, BUG-611. Where that finds none, the valley's driver goes on from where it is
+async function farmYardLeg(v, target) {
+      if (typeof farmToolDrive !== 'function' || !state.farm || !farmSite() || state.riding !== v.id || !farmInSite(state.botPos.x, state.botPos.z)) return;
+      const inside = farmInSite(target.x, target.z);
+      await farmToolDrive(v, inside ? target : farmGateStop('in', true, false), inside ? 1 : 3);
     }
 async function farmGateCross(dir) {
       const R = farmGateRt;
@@ -562,6 +580,7 @@ async function farmGateCross(dir) {
           if (v) await farmGateBoard(v, speed);
           back();   // (on his way again: the card says what it said before)
         }
+        if (ok && v && dir === 'in' && vehDriveRunning === v.id) await farmYardLeg(v, goal);
       } finally {
         R.holders.delete('kelo'); R.busy = false;
         state.targetPos = goal;

@@ -43,7 +43,7 @@ function rwInGround(m, U) {
     vec2 rwL = rwQ.xz - rwO.xz;
     vec2 rwXZ = vec2(rwL.x * rwDir.x - rwL.y * rwDir.y, rwL.x * rwDir.y + rwL.y * rwDir.x);
     if (rwXZ.x < rwBox.x || rwXZ.x > rwBox.y || rwXZ.y < rwBox.z || rwXZ.y > rwBox.w) discard;
-    float rwZ = (viewMatrix * vec4(rwQ - normalize(rwLook) * (0.02 + 0.1 * rwT), 1.0)).z;
+    float rwZ = (viewMatrix * vec4(rwQ - normalize(rwLook) * (0.004 + 0.03 * rwT), 1.0)).z;
     rwDepth = clamp((vRwP.x * rwZ + vRwP.y) / (-rwZ) * 0.5 + 0.5, 0.0, 1.0);
   }
   gl_FragDepth = rwDepth;`);
@@ -57,6 +57,14 @@ function rwDrainPaint(geo, f) {
       geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo;
     }
 const rwDrainRough = (a, b) => Math.sin(a * 3.1 + b * 1.7) * 0.5 + Math.sin(a * 7.3 - b * 5.1) * 0.3 + Math.sin(a * 17 + b * 13) * 0.2;
+// Where the pipe is, so far in (0..1): it lies along the road, clear of the ditches he digs first (beside the trench its end lay where the bucket goes: 43 cm);
+// he swings it round, and rolls it over the edge. Local: its middle, how far it is still turned, how it has rolled, where he stands to it
+const RW_PIPE_TURN = 0.45;
+function rwPipeAt(W, k, p) {
+      const D = RW_DRAIN, a = Math.min(1, p / RW_PIPE_TURN), b = Math.max(0, (p - RW_PIPE_TURN) / (1 - RW_PIPE_TURN)), half = W / 2 + 0.65, yaw = (1 - a) * Math.PI / 2, x = a < 1 ? D.beside + (1 - a) * (half - 1) : D.beside * (1 - b);
+      const by = D.r + 0.95, hx = x + Math.sin(yaw) * (half - 0.4) + Math.cos(yaw) * by, hz = Math.cos(yaw) * (half - 0.4) - Math.sin(yaw) * by;
+      return { x: k * x, yaw: k * yaw, he: { x: k * Math.max(hx, D.wide / 2 + D.edge), z: hz * (1 - 0.75 * b) }, to: { x: k * x, z: Math.cos(yaw) * (half - 0.4) * (1 - 0.75 * b) } };
+    }
 function rwDrainMesh(e) {
       const T = rwDrainAt(e), D = RW_DRAIN, g = new THREE.Group(), n = D.spots, L = T.half * 2, seg = L / n, w = D.wide / 2;
       g.position.set(T.x, T.y, T.z); g.rotation.y = T.rot; g.name = 'road drain';
@@ -89,7 +97,7 @@ function rwDrainMesh(e) {
       bore.computeVertexNormals(); rwDrainPaint(bore, (c, x, y, z) => c.setHex(0xaeb4b8).multiplyScalar(1 + Math.sin(y * Math.PI * 12) * 0.14 + rwDrainRough(Math.atan2(x, z) * 3, y * 2) * 0.05)); bore.rotateX(Math.PI / 2);
       const pipe = new THREE.Group(); pipe.name = 'culvert pipe'; add(bore, steel, 'culvert pipe', pipe).castShadow = true;
       const inside = bore.clone(); inside.setIndex(new THREE.BufferAttribute(Uint16Array.from(bore.index.array).reverse(), 1)); for (let k = 0; k < inside.attributes.normal.count; k++) inside.attributes.normal.setXYZ(k, -bore.attributes.normal.getX(k), -bore.attributes.normal.getY(k), -bore.attributes.normal.getZ(k));
-      rwDrainPaint(inside, c => c.setHex(0x3b3e40)); add(inside, steel, 'culvert pipe', pipe); g.add(pipe);
+      rwDrainPaint(inside, c => c.setHex(0x3b3e40)); const bore2 = add(inside, steel, 'culvert pipe', pipe); g.add(pipe);
       // the forms at both ends, and the concrete that rises in them
       const forms = [], walls = [], wood = (c, x, y, z) => c.setHex(0xb98f5c).multiplyScalar(1 + rwDrainRough(z * 9 + x * 0.7, y * 9) * 0.12);
       for (const s of [-1, 1]) {
@@ -100,7 +108,7 @@ function rwDrainMesh(e) {
         const c = new THREE.BoxGeometry(D.wide - 0.08, D.deep, 0.33, 6, 1, 2); c.translate(0, D.deep / 2, 0); rwDrainPaint(c, (q, x, y, zz) => q.setHex(0x9d9b94).multiplyScalar(1 + rwDrainRough(x * 5, zz * 5 + y) * 0.06));
         const m = add(c, pale, 'culvert headwall'); m.position.set(0, -D.deep, z); walls.push(m);
       }
-      const R = { e, g, T, U, floors, heaps, lips, pipe, forms, walls, seg };
+      const R = { e, g, T, U, floors, heaps, lips, pipe, bore: bore2, forms, walls, seg };
       rwDrains.set(e.id, R); rwDrainPose(R);
       return g;
     }
@@ -111,8 +119,9 @@ function rwDrainPose(R) {
       R.floors.forEach((m, i) => { const f = on(dug, i), b = on(fill, Math.floor(i / 2)); m.visible = f > 0; m.position.y = -D.deep * f * (1 - b); const h = R.heaps[i], a = f * (1 - b); h.visible = a > 0.02; h.scale.set(1.08 + 0.08 * Math.sin(i * 2.3), 0.12 + (0.66 + 0.1 * Math.sin(i * 1.7)) * a, 1.15); });
       R.U.rwBox.value.w = -R.T.half + R.seg * Math.min(D.spots, Math.max(0, dug));
       // (rolled over the edge it goes down into it: on the ground, over the lip, down on the floor)
-      const x = k * D.beside * (1 - pipe), lip = D.wide / 2 - 0.1, down = Math.max(0, Math.min(1, (lip - Math.abs(x)) / (lip * 0.75))), low = -D.deep + D.r + 0.04;
-      R.pipe.position.set(x, D.r - 0.06 + (low - D.r + 0.06) * down * down, 0); R.pipe.rotation.z = -x / D.r;
+      const at = rwPipeAt(R.T.W, k, pipe), x = at.x, lip = D.wide / 2 - 0.1, down = Math.max(0, Math.min(1, (lip - Math.abs(x)) / (lip * 0.75))), low = -D.deep + D.r + 0.04;
+      R.pipe.position.set(x, D.r - 0.06 + (low - D.r + 0.06) * down * down, 0); R.pipe.rotation.set(0, at.yaw, pipe > RW_PIPE_TURN || !pipe ? -x / D.r : 0, 'YXZ');
+      R.bore.visible = pipe < 0.6 || pipe >= 1;   // (half in, its dark inside showed as a line where it goes under)
       R.forms.forEach((m, i) => { m.visible = (c.forms || 0) > i && fill < 0.02; });
       R.walls.forEach((m, i) => { const w = on(c.wall || 0, i); m.visible = w > 0; m.scale.y = Math.max(0.01, w * 1.03); });
       // (what stands still is not worked out anew each frame, so it is told)
@@ -125,7 +134,7 @@ function rwDrainBoxes(e) {
       const c = e.culvert, D = RW_DRAIN, T = rwDrainAt(e), k = c.k || 1, box = (x, hw, z0, z1) => ({ ...T.at(x, (z0 + z1) / 2), hw, hd: (z1 - z0) / 2, rot: T.rot, roadDrain: e.id }), out = [], seg = T.half * 2 / D.spots;
       const dug = Math.ceil((c.dug || 0) - 1e-6), left = 2 * Math.floor((c.fill || 0) + 1e-6);
       if (dug > left) out.push(box(0, D.wide / 2, -T.half + left * seg, -T.half + dug * seg), box(-k * D.heap, 1.45, (-T.half + (left + 0.5) * seg) * D.bank - 1.25, (-T.half + (dug - 0.5) * seg) * D.bank + 1.25));
-      if ((c.pipe || 0) < 0.02) out.push(box(k * D.beside, D.r, -T.W / 2 - 0.65, T.W / 2 + 0.65));
+      if ((c.pipe || 0) < 0.02) out.push(box(rwPipeAt(T.W, k, 0).x, T.W / 2 + 0.65, -D.r, D.r));
       return out;
     }
 // (put back whenever the list was made anew: a load, LA's coming or going)
@@ -189,14 +198,16 @@ function rwDrainReach(m, far, low, bucket) {
 async function rwDrainStand(T, x, z, lx, lz) {
       const p = T.at(x, z), q = T.at(lx, lz), dx = state.botPos.x - T.x, dz = state.botPos.z - T.z, hx = Math.cos(T.rot) * dx - Math.sin(T.rot) * dz, hz = Math.sin(T.rot) * dx + Math.cos(T.rot) * dz;
       // (over to the other side: well clear round the nearer end of it. Close along what lies there he turned to and fro and gave up)
-      if (x * hx < 0 && Math.hypot(hx, hz) < 14) {
+      const near = Math.hypot(hx, hz) < 14;
+      if (x * hx < 0 || !near) {
         const end = (hz + z < 0 ? -1 : 1) * (T.half + 2.2), off = q => (q < 0 ? -1 : 1) * Math.max(Math.abs(q), q * (T.k || 1) < 0 ? 4.6 : 1.9);   // (the spoil lies on the side away from k)
-        for (const at of [T.at(off(hx), end), T.at(off(x), end)]) await walkToJobSpot(at, 30000);
+        for (const at of [near && T.at(off(hx), end), T.at(off(x), end)].filter(Boolean)) await walkToJobSpot(at, 30000);
       }
       if (!(await walkToJobSpot(p, 60000))) return false;
       state.botRotY = Math.atan2(q.x - state.botPos.x, q.z - state.botPos.z); return true;
     }
-function rwDrainSpade() { if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') setCarriedObject(buildItemModel3D('A digging shovel', { label: false }), 0, { inHand: true }); }
+function rwDrainSpade() { if (typeof carriedObject !== 'undefined' && carriedObject && carriedObject.userData.rwSpade) return;   // (the one he has: he laid it down and took another at every end)
+      if (typeof setCarriedObject === 'function' && typeof buildItemModel3D === 'function') { const o = buildItemModel3D('A digging shovel', { label: false }); if (o && o.userData) o.userData.rwSpade = true; setCarriedObject(o, 0, { inHand: true }); } }
 function rwDrainHandsFree() { state.microPose = 'normal'; if (typeof setCarriedObject === 'function') setCarriedObject(null); }
 // By which side of it the pipe lies and the mixer comes: where there is room for the truck, its back to the trench
 function rwDrainSide(e, mixer) {
@@ -225,7 +236,8 @@ async function rwLayDrain(t, e, mixer, pour) {
             if (ok && typeof tripReverse === 'function') { state.botRotY = (ex.rotY || 0) + Math.PI / 2; await tripReverse(ex, { x: state.botPos.x - Math.cos(face) * D.back, z: state.botPos.z + Math.sin(face) * D.back }, 1.6); } }
           finally { c.dug = Math.floor(c.dug + 1e-6); state.riding = null; state.ridingMode = null; state.ridingSpeed = 1; await vehClimbOut(ex); state.targetPos = { ...state.botPos }; }
           if (!ok) c.byHand = true;
-          else if (typeof gainSkill === 'function') gainSkill('excavator', 'driving the excavator', 2);
+          // (and off the road at once, he stands by its door: left there its boom reached to where he shovels the trench shut, and he had to come round for it)
+          else { if (typeof gainSkill === 'function') gainSkill('excavator', 'driving the excavator', 2); await rwClearLine(e, []); }
         } else c.byHand = true;   // (no room for the machine there: with the shovel, then)
         if (c.byHand && c.dug < D.spots) {
           say('the trench for the drain, by hand', 'No room for the excavator here. Then I dig it with the shovel, backwards along the line.');
@@ -235,10 +247,10 @@ async function rwLayDrain(t, e, mixer, pour) {
       }
       // 2. the pipe rolled in from beside it
       if ((c.pipe || 0) < 1) {
-        const from = D.beside + D.r + 1.05, on = q => T.at(k * (Math.max(from * (1 - q), D.wide / 2 + D.edge)), 0);
-        say('the pipe goes in', 'Corrugated steel, 45 centimetres across. Over the edge and down.');
-        if (!(await rwDrainStand(T, k * (from - (c.pipe || 0) * D.beside), 0, 0, 0))) return 'unreachable';
-        if (!(await rwDrainMove(e, 'pipe', 1, 6000, q => { state.targetPos = on(q); }))) return false;
+        const P0 = rwPipeAt(T.W, k, c.pipe || 0);
+        say('the pipe goes in', 'Corrugated steel, 45 centimetres across. Swing it round, over the edge and down.');
+        if (!(await rwDrainStand(T, P0.he.x, P0.he.z, P0.to.x, P0.to.z))) return 'unreachable';
+        if (!(await rwDrainMove(e, 'pipe', 1, 11000, () => { const P = rwPipeAt(T.W, k, c.pipe), h = T.at(P.he.x, P.he.z), q = T.at(P.to.x, P.to.z); state.targetPos = h; if (Math.hypot(h.x - state.botPos.x, h.z - state.botPos.z) < 0.15) state.botRotY = Math.atan2(q.x - state.botPos.x, q.z - state.botPos.z); }))) return false;
         const need = rwNeeds(t.data); { const a = rwShare(t.data, need, 'culvert'); rwUse('culvert', a); rwUsedFor(t.data, 'culvert', a); }
         return kept();
       }
@@ -256,9 +268,9 @@ async function rwLayDrain(t, e, mixer, pour) {
           mixer.pouring = true;
           for (let i = Math.floor(c.wall || 0); i < 2; i++) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); rwDrainSpade(); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'digging'; if (!(await rwDrainMove(e, 'wall', i + 1, 7000))) return false; state.microPose = 'normal'; }
           // (the forms out again, by hand, the one he is at first)
-          rwDrainHandsFree();
+          state.microPose = 'normal';
           for (let i = 1; i >= 0; i--) { const z = (i ? 1 : -1) * (T.W / 2 + D.wall); if (!(await rwDrainStand(T, x, z, 0, z))) return 'unreachable'; state.microPose = 'kneel'; await earthWait(1500); c.forms = i; const R = rwDrains.get(e.id); if (R) rwDrainPose(R); state.microPose = 'normal'; }
-        } finally { c.wall = Math.floor((c.wall || 0) + 1e-6); mixer.pouring = false; rwDrainHandsFree(); }
+        } finally { c.wall = Math.floor((c.wall || 0) + 1e-6); mixer.pouring = false; state.microPose = 'normal'; }
         if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
         return kept();
       }

@@ -1,4 +1,3 @@
-// mkp588.js: only the low-loader home from set places: node mkp588.js x,z,rotY ...; then LAX=1 ./whole.sh p588-0 <site> 9 (about 1 min). DIAG=<file> puts a probe in; TRK=1: with the tracks of the haul to LA 9
 // mkp588.js : j/p588-<n>.js, only the low-loader's way home from a set place (x z rotY), the bulldozer beside the road of LA 9
 const fs=require("fs"),s=fs.readFileSync("j/h588.js","utf8"),i=s.indexOf(" const dz=");
 const P=process.argv.slice(2).map(q=>q.split(",").map(Number));

@@ -27,6 +27,10 @@ describe('the drain under his road', () => {
       const mid = worldObstacles.some(o => obstacleProbe(o, 15, 0).d <= 0), past = worldObstacles.some(o => obstacleProbe(o, 22, 0).d < 3); e.culvert = { d: 0.5 }; out.push(n()); return [out, mid, past];`);
     assert.deepEqual(r, [[1, 3, 3, 2, 0], true, false]);
   });
+  it('the pipe lies along the road, clear of the ditches, is swung round beside the trench and ends in it', async () => {
+    const r = await play(`const at = p => { const q = rwPipeAt(5.6, 1, p); return [+q.x.toFixed(2), +q.yaw.toFixed(2)]; }, m = rwPipeAt(5.6, -1, 0); return [at(0), at(RW_PIPE_TURN), at(1), m.x < 0, rwPipeAt(5.6, 1, 0).x - 3.45 > RW_DRAIN.wide / 2];`);
+    assert.deepEqual(r, [[4.55, 1.57], [2.1, 0], [0, 0], true, true]);
+  });
   it('a culvert from an older save lies under the ground already: no trench, nothing in the way', async () => {
     const r = await play(`${ROAD} e.culvert = { d: 0.5 }; rwDrainLook = -1e9; rwDrainFrame(); return [rwDrainOpen(e), rwDrainOpen({}), worldObstacles.length];`);
     assert.deepEqual(r, [false, false, 0]);

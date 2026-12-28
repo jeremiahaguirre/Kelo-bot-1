@@ -245,7 +245,7 @@ describe('follow camera: no pumping while he stands', () => {
 });
 
 // (the lathe on Low took 3 to 7 % longer: the lens at rest changed by its last digit, and every lamp went to the graphics card again)
-test('a lens at rest stays the same number for number, and one that moves is never left behind', () => {
+it('a lens at rest stays the same number for number, and one that moves is never left behind', () => {
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/followcam.js'), 'utf8');
   const a = src.indexOf('const FCAM_REST'), b = src.indexOf('\n}\n', a) + 3, ctx = require('node:vm').createContext({ Math });
   require('node:vm').runInContext(src.slice(a, b) + '\nthis.put = fcamPut; this.lens = fcamPutLens; this.REST = FCAM_REST;', ctx);

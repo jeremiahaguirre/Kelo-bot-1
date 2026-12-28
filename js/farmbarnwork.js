@@ -59,7 +59,7 @@ async function farmBarnReady() {
       if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null); await keloHandoffSettled(); }   // (his hands free for it)
       if (!farmBarnOpen() || farmFastK() > 1 || (farmState().buildings.stalls || {}).stage !== 'done') return false;
       if (!(await farmGo(farmInAt('barn', 0, 17.5), 240000, 2.5))) return false;
-      return farmUntil(() => farmIn.group && farmTool('fork') && farmTool('scraper') && farmIn.doors.s > 0.97, 8000);   // (the door slid back first)
+      return farmUntil(() => farmIn.group && farmTool('fork') && farmTool('scraper') && farmIn.doors.s > 0.97, 20000);   // (the door slid back first. At five pictures a second that takes it eight seconds)
     }
 function farmBarnHerdIn() { return (farm2V.big || []).filter(s => !s.dead && s.area === 'barn' && farmBarnInside(s)); }
 // They stay where they are while he works among them (js/farminside.js farmBarnNext); a function that lets them go on

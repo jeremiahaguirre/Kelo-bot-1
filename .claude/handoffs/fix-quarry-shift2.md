@@ -20,3 +20,5 @@ Drill row 277 s; charging to "All clear" 192 s; loading, haul, tipping, crusher 
 ## Tools (fix-quarry-shift2/), copy into <scratch>/t after trial-update4/setup.sh
 boot.cjs <site> <out> <script.js>: boots, prepares PREP (default quarry), runs the script (out, C, wait, shoot(name, eye, at, fov)). d2 drill, d3 charging and blast, k kneeling, load loading to crusher, tip the haul alone, haul dirt haul, audit.js, sheet.py. Blender needs apt python3-numpy.
 Pictures: drill.jpg, rock-dig.jpg, tip.jpg.
+## Tests
+Affected tests against origin/fix/quarry-shift: one failure (tests/job-recovery.test.js, it blocked only the first of the two tries to the crusher), cured and run again by itself with the quarry, drill and blasting tests, all pass. Not run again as a whole. Smoke clean, build:site and build:web good.

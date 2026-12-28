@@ -57,7 +57,7 @@ const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part 
 // Steps that are straight over each other he climbs on the balls of his feet: how far out (metres) from the step marks his ankles are, 5 cm outside
 // the treads' edge, 12 of his foot's 29 cm on them (the soil roller 2 cm outside: further out his hand no longer holds its bar; the dump truck and the mixer are not here for that). On the marks, his feet in the treads' middle, his shins went through the step over them, and
 // his arms and trunk were that much nearer to the cab (the grader's 1.1 s in its open door's glass). (The tow truck's marks are made so: js/towtruck.js)
-const KELO_STEP_BALL = { grader: 0.15, tractor: 0.06, graintruck: 0.15, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.11 };
+const KELO_STEP_BALL = { grader: 0.15, tractor: 0.15, graintruck: 0.15, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.11 };
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1); back, the same on his way out, where it is another;
 // inner: 'in' or 'out', that way the other foot goes first between there and the seat; quick: the turn into the seat's way is done in that share of the last stretch. Straight from the step to the seat he went through what

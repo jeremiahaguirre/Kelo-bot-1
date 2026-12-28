@@ -389,23 +389,26 @@ function laSurfAnkleR(A, th) { let r = 9; const n = A.h.length; for (let i = 0; 
 function laSurfAnkle() {
       const H = laSurfAnkles, skin = typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt ? keloSkinBuilt.skin : null, n = keloLeftKnee.children.length + keloLeftFoot.children.length;
       if (H.A && H.skin === skin && H.n === n) return H.A;
-      const N = 24, b = LA_LEASH.band / 2, ys = [], cuts = new Map(), fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(), m = new THREE.Matrix4(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const N = 24, b = LA_LEASH.band / 2, ys = [], cuts = new Map(), shoe = [], fx = typeof skinEffectParts === 'function' ? skinEffectParts() : new Set(), m = new THREE.Matrix4(), v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
       for (let i = 0; i < 7; i++) ys.push(-KELO_SHIN + 0.06 + i * 0.035);
       const planes = []; for (const y of ys) for (const o of [-b, 0, b]) { const q = Math.round((y + o) * 1e4) / 1e4; if (!cuts.has(q)) { cuts.set(q, []); planes.push(q); } }
-      const go = (o, M) => {
+      const go = (o, M, F) => {
         if (!o.visible || fx.has(o)) return;
         const G = o.isMesh && !(o.material && o.material.transparent && o.material.opacity < 0.5) && o.geometry.attributes.position;
-        if (G) { const X = o.geometry.index, c = X ? X.count : G.count; for (let i = 0; i + 2 < c; i += 3) { for (let e = 0; e < 3; e++) v[e].fromBufferAttribute(G, X ? X.getX(i + e) : i + e).applyMatrix4(M); const lo = Math.min(v[0].y, v[1].y, v[2].y), hi = Math.max(v[0].y, v[1].y, v[2].y); for (const y of planes) if (lo <= y && hi >= y) for (let e = 0; e < 3; e++) { const a = v[e], d = v[(e + 1) % 3], k = (y - a.y) / (d.y - a.y); if (k >= 0 && k <= 1) cuts.get(y).push(a.x + (d.x - a.x) * k, a.z + (d.z - a.z) * k); } } }
-        for (const c of o.children) { if (c !== keloLeftFoot) c.updateMatrix(); go(c, c === keloLeftFoot ? m.makeTranslation(c.position.x, c.position.y, c.position.z).clone() : M.clone().multiply(c.matrix)); }
+        if (G) { const X = o.geometry.index, c = X ? X.count : G.count; for (let i = 0; i + 2 < c; i += 3) { for (let e = 0; e < 3; e++) v[e].fromBufferAttribute(G, X ? X.getX(i + e) : i + e).applyMatrix4(M); const lo = Math.min(v[0].y, v[1].y, v[2].y), hi = Math.max(v[0].y, v[1].y, v[2].y); for (const y of planes) if (lo <= y && hi >= y) for (let e = 0; e < 3; e++) { const a = v[e], d = v[(e + 1) % 3], k = (y - a.y) / (d.y - a.y); if (k >= 0 && k <= 1) cuts.get(y).push(a.x + (d.x - a.x) * k, a.z + (d.z - a.z) * k); } }
+          if (F) for (let i = 0; i < G.count; i++) { v[0].fromBufferAttribute(G, i).applyMatrix4(M); shoe.push(v[0].x, v[0].y - F.y, v[0].z - F.z); } }
+        for (const c of o.children) { if (c !== keloLeftFoot) c.updateMatrix(); go(c, c === keloLeftFoot ? m.makeTranslation(c.position.x, c.position.y, c.position.z).clone() : M.clone().multiply(c.matrix), c === keloLeftFoot ? c.position : F); }
       };
       go(keloLeftKnee, new THREE.Matrix4());
-      let best = null;
+      // how high his shoe stands outside a cuff there, his foot flat or bent as he walks and kneels
+      const over = A => { let top = A.y - b; for (const p of [-0.3, 0, 0.3]) { const s = Math.sin(p), c = Math.cos(p), F = keloLeftFoot.position; for (let i = 0; i < shoe.length; i += 3) { const y = F.y + shoe[i + 1] * c - shoe[i + 2] * s; if (y <= top || y > A.y + b) continue; const x = shoe[i] - A.x, z = F.z + shoe[i + 1] * s + shoe[i + 2] * c - A.z; if (Math.hypot(x, z) > laSurfAnkleR(A, Math.atan2(x, z)) + LA_LEASH.thick) top = y; } } return top - A.y + b; };
+      let best = null, least = 9;
       for (const y of ys) {
         const pts = [-b, 0, b].flatMap(o => cuts.get(Math.round((y + o) * 1e4) / 1e4)); if (pts.length < 6) continue;
         let x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < pts.length; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
         const A = { y, x: (x0 + x1) / 2, z: (z0 + z1) / 2, r: 0, h: [] };
         for (let k = 0; k < N; k++) { const s = Math.sin(k * 2 * Math.PI / N), c = Math.cos(k * 2 * Math.PI / N); let h = 0; for (let i = 0; i < pts.length; i += 2) h = Math.max(h, (pts[i] - A.x) * s + (pts[i + 1] - A.z) * c); A.h.push(h); A.r = Math.max(A.r, h); }
-        if (!best || A.r < best.r - 0.004) best = A;
+        const cost = A.r + 1.5 * Math.max(0, over(A) - 0.012); if (cost < least - 0.004) { best = A; least = cost; }
       }
       Object.assign(H, { skin, n, A: best || { y: -KELO_SHIN + 0.12, x: 0, z: 0, r: 0.12, h: Array(N).fill(0.12) } });
       return H.A;

@@ -1602,7 +1602,7 @@ function drvArticStep(m, err, p, dist, dt, me) {
 // The low-loader's own tracks, a pose every DRV_TRAIL.STEP: tractor, and where the trailer's axles stood. Held by something that stands there it
 // backs out along them (js/lowloader.js articBackOut): where it has just been there is room, for the trailer too. Before, it only ever went
 // forward: a centimetre in at the garage hall's corner it stood there, planned the same way every second and gave up, for good (BUG-545)
-const DRV_TRAIL = { STEP: 0.3, LONG: 34 }, DRV_ARTIC_HELD_MS = 1500;
+const DRV_TRAIL = { STEP: 0.3, LONG: 170 }   /* (as far back as js/lowloader.js ARTIC_TURN looks for a place to turn) */, DRV_ARTIC_HELD_MS = 1500;
 function drvArticTrail(p, h, me) {
       const S = drvState, m = me.v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[me.v.id] : null, ax = m && m.userData && m.userData.llAxle;
       if (!ax) return;

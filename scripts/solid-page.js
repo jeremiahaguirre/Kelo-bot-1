@@ -394,6 +394,9 @@
       // (and its cab door as it stands now: measured while he climbed in, the open door went with it all the way and "touched" what the shut one passes by 0.7 u, 2026-12-24)
       { const d = g.userData && g.userData.door, o = d && d.isObject3D ? Math.round(d.rotation.y / 0.3) : 0; if (L.door !== undefined && L.door !== o) { L.C = null; L.at = -99; } L.door = o; } if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
+      // (standing, tractor and trailer are drawn as one, `parked`: taken for the tractor's shape in the frame it set off, the trailer stayed straight behind it
+      // in every bend and "stood" 3.3 m in the railway's buffer stop, 6 u from it, 2026-12-28. Its own parts are drawn a frame later: then)
+      if (!L.C && l.less) { let one = false; g.traverse(o => { if (o.name === 'parked' && o.visible) one = true; }); if (one) continue; }
       if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
       const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (typeof farmImplMeshes !== 'undefined' && state.farm) { const F = state.farm; if (F.hitch && F.hitch.vid === v.id) own.add(farmImplMeshes[F.hitch.impl]); if (F.headerOn && v.kind === 'combine') own.add(farmImplMeshes.header); } if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });

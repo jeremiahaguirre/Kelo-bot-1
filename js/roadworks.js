@@ -778,8 +778,30 @@ function rwWatch(e, stage, from = 0, to = 1) {
 // drive that gave up on the way (driveVehicle returns true once he is in the cab, and false where he never got
 // to it) counts as not done: nothing is used, laid or drawn for it
 const RW_ARRIVE = 4;
-// (given up, but he sits by it and it stands within that of the spot: there. The paver stopped 1.2 u short of the joint and the road was left, BUG-572)
+// Not got there, and another of his machines that has no part in this step stands by where it stopped: that one goes to its own place (the low-loader, which has
+// no way home, out of the way), and once more. (The mixer stood behind the low-loader for good, BUG-588)
+let rwKeepAt = [];   // (ids: the machines of the step he is at)
+const RW_HELD_BY = 5;
+function rwHeldBy(v) {
+      const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
+      if (!m || typeof drvOtherVehicles !== 'function' || typeof drvSize !== 'function' || typeof drvInBox !== 'function') return null;
+      const d = drvSize(v, m), a = v.rotY || 0, at = [0.5, 0, -0.5].map(k => ({ x: v.x + Math.cos(a) * ((d.cx || 0) + d.len * k), z: v.z - Math.sin(a) * ((d.cx || 0) + d.len * k) }));
+      const b = drvOtherVehicles({ v }).find(q => q.v && q.v.id !== v.id && !q.v.broken && !q.v.load && !rwKeepAt.includes(q.v.id) && !(q.v.llHaul && q.v.llHaul.onLowloader) && (vehicleTypeFor(q.v.name) || {}).mode === 'land' && at.some(p => drvInBox(q, p.x, p.z, d.half + RW_HELD_BY)));
+      return b ? b.v : null;
+    }
 async function rwDrive(v, to, label, opts = undefined, near = RW_ARRIVE) {
+      if (await rwDriveOnce(v, to, label, opts, near)) return true;
+      const by = v && !v.broken ? rwHeldBy(v) : null, bay = by && typeof homeBayFor === 'function' ? homeBayFor(by) : null;
+      if (!bay || Math.hypot(by.x - bay.x, by.z - bay.z) < 2.5) return false;
+      const name = rwPlain(by.name).replace(/ with .*$/, '').replace(/:.*$/, ''), x0 = by.x, z0 = by.z;
+      if (typeof maintNote === 'function') maintNote('road-held-by', { id: v.id, by: by.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });
+      state.speechBubble = `The ${name} stands in the way here. That one first.`;
+      if (by.kind === 'lowloader' && typeof llRigHome === 'function') await llRigHome(by);
+      else await driveVehicle(by, { x: bay.x, z: bay.z }, `Taking the ${name} back to its place`, { rotY: bay.rotY, ownPower: true });
+      return Math.hypot(by.x - x0, by.z - z0) > 2 && rwDriveOnce(v, to, label, opts, near);
+    }
+// (given up, but he sits by it and it stands within that of the spot: there. The paver stopped 1.2 u short of the joint and the road was left, BUG-572)
+async function rwDriveOnce(v, to, label, opts = undefined, near = RW_ARRIVE) {
       if (!v) return false;
       const x0 = v.x || 0, z0 = v.z || 0, r = await (opts ? driveVehicle(v, to, label, opts) : driveVehicle(v, to, label)), off = Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z);
       // (near more than RW_ARRIVE: the roller need only be up behind the paver. 4.3 u off and held there it counted as not got to, and the hot mix was not laid, BUG-572)
@@ -1187,6 +1209,7 @@ async function rwRunTask(t) {
       let r;
       try {
         await rwLetHimOut();
+        rwKeepAt = [...new Set([...(RW_STEP_GEAR[key] || []), ...rwTurnOf(t, key)])].map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id);
         if (!J.runway) await rwClearLine(rwEdit(t), rwTurnOf(t, key).map(k => rwGearOwned(k)).filter(v => v && v.id).map(v => v.id), key === 'drain');
         r = await run(t);
       } finally {

@@ -494,6 +494,15 @@ function farm2OrderHay(bales, why) {
       return req;
     }
 function farm2AskedLines(key) { return (state.requestsToUser || []).filter(r => r.category === 'joblist' && r.farm && !r.declined).flatMap(r => (r.lines || []).filter(l => l.fk === 'supply' && l.key === key && farmLineGot(l) < l.qty)); }
+// How much of a supply he asks for at a time, in the sizes the store sells (three cows fill a case of bottles in six days)
+const FARM2_CASES = { bottles: 12, cartons: 2, mineral: 8 };
+function farm2RunsLow() {
+      const X = farm2State(), out = [], low = (k, n) => { if (farmStock(k) < n) out.push(k); };
+      if (farm2Adults('dairy').length) low('bottles', 700);
+      if (farm2Cattle().length) { low('mineral', 40); low('vetkit', 0.5); }
+      if (X.flock.n) { low('cartons', 120); if (farm2FeedDays().hens < 60) out.push('layerfeed'); }
+      return out;
+    }
 function farm2SupplyOrder(keys, why) {
       const X = farm2State(), d = Math.floor(farmDayNow()), key = 'mixed-sup-' + keys.join('-'), soon = (X.supOrders || {})[key] && d - X.supOrders[key] < 20;
       // Not asked for twice: what stands on a list not sent yet, is on its way, or lies at the Post Office. The 20 days count only for what is on its way or was
@@ -502,7 +511,9 @@ function farm2SupplyOrder(keys, why) {
       keys = keys.filter(k => !(farmToHaul()[k] > 0) && !farm2AskedLines(k).some(l => soon || !((l.sent || 0) >= l.qty)) && !(soon && refused(k)));
       if (!keys.length) return null;
       X.supOrders = X.supOrders || {}; X.supOrders[key] = d;
-      const lines = keys.map(k => farm2Line(k, k === 'bottles' ? 5 : 1, FARM_SUPPLIES[k].label));   // (three cows fill a case of bottles in six days: a month's worth, not a list every six days)
+      // What else runs low in the next two months goes on the same list, and of each enough for months
+      farm2RunsLow().forEach(k => { if (!keys.includes(k) && !(farmToHaul()[k] > 0) && !farm2AskedLines(k).length) keys.push(k); });
+      const lines = keys.map(k => farm2Line(k, FARM2_CASES[k] || 1, FARM_SUPPLIES[k].label));
       // One open supplies list at a time: anything new goes onto the list you already have
       const open = (state.requestsToUser || []).find(r => r.category === 'joblist' && r.farm && /^mixed-sup-/.test(String(r.farmList || '')) && !r.declined && !r.fulfilled && (r.lines || []).some(l => farmLineGot(l) < l.qty));
       if (open && Array.isArray(open.lines)) {
@@ -715,7 +726,7 @@ async function farm2BottleMilk() {
       farmSay('Bottling milk', '🥛', `${Math.round(X.tankL)} L in the bulk tank at 3 °C. ${L ? `${Math.round(L)} L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.` : 'No bottles left: it goes to the calves.'}`);
       if (L > 0 && indoors) { if (!(await farmMilkBottles(L))) return farmRouteWait('bottling the milk'); } else await farmPause(jobMinutesMs(L ? 30 + L / 30 : 1));
       if (L > 0) { farmUse('bottles', Math.floor(L)); farm2StoreAdd('milk', Math.floor(L)); }
-      if (bottles < 60) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
+      if (farmStock('bottles') < 160) farm2SupplyOrder(['bottles'], 'Running out of milk bottles');
       const rest = batch - L;
       X.calfMilkL = (X.calfMilkL || 0) + rest;
       X.tankL = Math.max(0, X.tankL - batch); if (!X.tankL) X.tankDays = 0;

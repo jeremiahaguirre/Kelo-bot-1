@@ -69,5 +69,9 @@ describe('the bench road', () => {
     const seen = (bot, cam, at) => run(`(() => { const F = quarryShotFace(state.quarry), k = camera, d = Math.SQRT1_2 * Math.sign(${at} - ${cam}); camera = { position: { x: ${cam}, y: 6, z: ${cam} }, updateMatrixWorld() {}, matrixWorld: { elements: [0, 0, 0, 0, 0, 0, 0, 0, -d, 0, -d, 0, 0, 0, 0, 1] } }; state.botPos = { x: ${bot}, z: ${bot} }; const r = quarryFaceSeen(F); camera = k; return r; })()`);
     assert.equal(seen(0, 5, 100), false, 'at home, looking away'); assert.equal(seen(0, 5, -100), true, 'at home, looking there'); assert.equal(seen(-200, 5, 100), true, 'he is there'); assert.equal(seen(0, -180, 100), true, 'the camera is there');
   });
+  it('its place in the save follows it along the row, not only as he lets go of it', () => {
+    const r = J(`(() => { const D = quarryDrill, was = { ...D }, P = quarryRowPlan(state.quarry); Object.assign(D, { x: P[0].x, z: P[0].z, b: P[0].b, lay: 1, keepIn: 0, turn: 0, v: 0, job: { way: [{ x: P[0].x, z: P[0].z }, { x: P[2].x, z: P[2].z }], i: 0 } }); let far = 0; for (let i = 0; i < 300; i++) { quarryDrillGo(1 / 30); far = Math.max(far, Math.hypot(state.quarry.drill.x - D.x, state.quarry.drill.z - D.z)); } const o = { far, gone: Math.hypot(D.x - P[0].x, D.z - P[0].z) }; Object.assign(D, was); return o; })()`);
+    assert.ok(r.gone > 5, 'it went ' + r.gone); assert.ok(r.far < 1.4, 'off by ' + r.far);
+  });
   it('no road before the benches are cut', () => { run('state.quarry.stage = 4'); assert.equal(run('quarryBenchRoad()'), null); run('state.quarry.stage = 5'); });
 });

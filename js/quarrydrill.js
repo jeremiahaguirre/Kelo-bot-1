@@ -213,6 +213,8 @@ function quarryDrillLeave() {
 // Its job a step on: along a way, or at the holes. true while it goes (he walks behind it)
 function quarryDrillGo(dt) {
       const D = quarryDrill, J = D.job, x0 = D.x, z0 = D.z, b0 = D.b; if (!J || J.done) return false;
+      // (where it is goes into the save as it goes: kept only as he let go of it, a reload in the middle of the row put it back a hole, on top of him)
+      if ((D.keepIn = (D.keepIn || 0) - dt) <= 0) { D.keepIn = 0.5; quarryDrillKeep(); }
       if (J.way) {
         // each track by itself: it turns toward the next point, going slower the more it has to turn, and stops on the last, turned as asked
         const last = J.i >= J.way.length - 1, p = J.way[J.i], dx = p.x - D.x, dz = p.z - D.z, L = Math.hypot(dx, dz), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));

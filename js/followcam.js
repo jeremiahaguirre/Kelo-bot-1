@@ -680,7 +680,7 @@ function fcamWorkSide() {
 // until he walks on or it is hidden there too. What only stands between has faded by then: this is for what never fades (what he works with, a
 // building's frame) and for his own back.
 const FCAM_SIGHT_S = 2, FCAM_SIGHT_TURN = 0.7, FCAM_SIGHTS = [0.5, -0.5, 0.95, -0.95, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1];   // (seconds hidden before it swings; radians a second)
-const fcamSight = { t: 0, at: 0, yaw: null, x: 0, z: 0, rest: 0 };
+const fcamSight = { t: 0, ago: 0, yaw: null, x: 0, z: 0, rest: 0 };
 const fcamSightP = { x: 0, y: 0, z: 0 }, fcamSightD = { x: 0, y: 0, z: 0 }, fcamSightW = new THREE.Vector3();
 // Where the lens would stand that way round (yaw) from him, as far off as there is room; .room: how far
 function fcamSightSpot(yaw) {
@@ -712,11 +712,11 @@ function fcamSightCost(P) {
   return c;
 }
 const fcamSightHidden = c => c >= 1.6;   // (his head, or both hands)
-function fcamSightYaw(V) {
-  const S = fcamSight, now = performance.now(), k = keloGroup.position;
+function fcamSightYaw(V, dt) {
+  const S = fcamSight, k = keloGroup.position;
   if (!V.on || !fcamAtWork() || Math.hypot(k.x - S.x, k.z - S.z) > 0.9 || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !keloLeftHand) { S.t = 0; S.rest = 0; S.yaw = null; S.x = k.x; S.z = k.z; return null; }
-  if (now - S.at < 200) return S.yaw;
-  const gone = Math.min(0.4, (now - S.at) / 1000); S.at = now; S.rest = Math.max(0, S.rest - gone);
+  S.ago += dt; if (S.ago < 0.2) return S.yaw;
+  const gone = Math.min(0.4, S.ago); S.ago = 0; S.rest = Math.max(0, S.rest - gone);
   S.t = fcamSightHidden(fcamSightCost(V.p)) ? S.t + gone : Math.max(0, S.t - gone * 0.5);
   if (S.t < FCAM_SIGHT_S || S.rest) return S.yaw;
   const back = fcamWrapAngle(keloGroup.rotation.y + Math.PI), from = exploreCam.cur.yaw, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = fcamSightCost(V.p);
@@ -765,7 +765,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), sight = surf || touched ? null : fcamSightYaw(V), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;

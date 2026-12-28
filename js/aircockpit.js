@@ -141,7 +141,7 @@ async function airPreflight(v) {
       const m = vehicleMeshes[v.id];
       const r = (typeof flyRadiusOf === 'function' ? flyRadiusOf(v) : 4) + 1.4, a0 = v.rotY || 0;
       state.moodEmoji = kind === 'balloon' ? '🎈' : kind === 'plane' ? '✈️' : '🚁';
-      state.moodTitle = 'Preflight walk-around';
+      keloStepAt('Preflight walk-around', kind === 'balloon' ? 'the hot air balloon' : kind === 'plane' ? 'the airplane' : 'the helicopter', v, '', r + 4);
       // (from the corner nearest to him: to the far one first he went out under the wing, along its struts)
       const corner = i => { const a = a0 + Math.PI / 4 + i * Math.PI / 2; return Math.hypot(v.x + Math.cos(a) * r - state.botPos.x, v.z - Math.sin(a) * r - state.botPos.z); };
       const i0 = [0, 1, 2, 3].reduce((b, i) => (corner(i) < corner(b) - 0.05 ? i : b), 0);

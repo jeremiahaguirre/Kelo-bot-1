@@ -1962,7 +1962,7 @@ registerWorkshopMachine({
       await dedSawOff(ctx, name);
     };
     return {
-      title: `Building ${wsWhat(name)} with the DED robot`, product: name, speech: 'Helmet down. That arc is bright.',
+      title: `Building ${wsWhat(name)} with the DED robot`, product: name, speech: 'I set it going and watch the first bead. The arm does the rest.',
       stops: [
         {
           key, act: async ctx => {

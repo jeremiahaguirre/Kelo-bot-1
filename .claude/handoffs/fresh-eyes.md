@@ -1,3 +1,35 @@
+# Camera and cards #1 (2026-12-28), on fix/fresh-eyes over trial/update4c 74984ff89. READ FIRST
+
+DONE
+1. Follow camera (js/followcam.js). Measured with `scripts/play-check.cjs ... --sight` (ten looks a second, rays against the whole scene; sight.json says when, by what and why). Seconds, before -> after:
+   | scene | head hidden | hands behind his back or a thing | jumps |
+   |---|---|---|---|
+   | milk house (44 to 120 s) | 59 of 60 -> 2.6 of 70 | 53 hidden -> 0 hidden, 4 behind his back | 0 -> 0 |
+   | floor weld (from 200, after from 190) | 0 -> 0 | 73 -> 0 | 0 -> 0 |
+   | bench weld | 0 -> 0 | 0.3 -> 0.3 | 0 -> 0 |
+   | lathe (woodturning) | 1.9 -> 1.9 | 109 -> 3.4 | 0 -> 0 |
+   | woodshop | 1.8 -> 1.9 | 4.9 -> 5.4 | 0 -> 0 |
+   | glass studio | 1.4 -> 1.2 | 12.4 -> 10.7 | 9 -> 9 |
+   | mixer (441 to 497 s) | 0 -> 0 | | 0 -> 2 (0.8 u in a frame, not looked into; he drove another line) |
+   | drive1 | 12.5 -> 12.4 | | 93 -> 93 (the part puts him elsewhere) |
+   What changed: a door's leaf always fades; what he tows never does (fcamTowed); welding is work (fcamAtWork); the weld is seen from the open side; both hands or head hidden 2 s: the view swings at 0.7 rad/s (fcamSightYaw).
+   The camera code's own time, two runs each, ms a frame: lathe 0.61 and 0.89 -> 0.54 and 0.57; floor weld 0.88 and 0.83 -> 1.06 and 1.06. WHOLE frames and the graphics levels were NOT compared.
+   Surfing: that run (lado-coast-pacificSurf) ended in the board shop; the view in the water was NOT played.
+2. Cards, part of it: keloStepAt (js/scene.js) says "Going to ..." until he is there; used for the e-scooter's cable (seen live) and the preflight (not played). After a seam "Part 2 of 5 is on" (seen live). No empty quotes (js/main.js, js/lasurfer.js; by test only). The first part "onto the floor pallet". The welding helmet hangs on its hook from the start and he takes it from there (seen live: weld-card-and-hook.jpg); the way with a helmet from the Storehouse (weldHoodToHook) was not played.
+   Pictures: camera-before-over-after.jpg, weld-card-and-hook.jpg.
+
+TESTS: test:affected --base 74984ff89 picked 481 files: two failed (the plain clock in fcamSightYaw, the cut-out code in la-boards), both cured; after that only the files that read followcam, welding, scene or main were run again (721 of 721), NOT all 481. Smoke: 168 real models, 0 page errors. build:site and build:web run. Lathe, floor weld and milk house played again on the last code.
+
+OPEN, in this order
+- DED cell: he wears NO helmet yet, only the untrue words are gone. Way: weldRig.away (js/farmweld.js farmWeldAway, farmWeldAt, weldHoodCarry(1 / -1)) lets the hood hang and be put on anywhere: a hook at the cell. He does about 3 s there and leaves: let him watch the start first.
+- Lathe: "Face shield down" still said, none worn. Way: a clear shield with the hood's node names (hood_gear, hood_shell, hood_lens, the marks; tools/blender/workshop/weld_hood.py) goes on by the same movement and by each skin's `hood` size. Then all 30 skins: scripts/skin-hood.cjs.
+- Said and never worn (found by a text search, not a full list): "Respirator on" js/additive.js 1630, 1636, 1637, 1680, 1687, 1688, 1852, 2066, 2067; "Safety glasses on" js/cnc.js 1381; "Didymium glasses" js/glassstudio.js 925. Gloves are really put on (nitrile, heat, cut, leather). Ear defenders and aprons: only searched for by "on/down" words.
+- "Picking up the spool" is said while he still walks to it, about 10 s. "Bevel rubbing" in the lift.
+- Item 3 (practising driving a real short round, js/skills.js practiseSkill line 125), item 4 (farm lane from (306,-25)), item 5 (portal's stone, dust, frame time of both): NOT begun.
+- Then test:affected --base, smoke, both builds.
+Do-files for play-check: prepare() of scripts/all-jobs-list.cjs in front of the call, e.g. makerWeldRun or runMachineJob("woodturning", {}); "lathe" is no key.
+
+---
 Follow GEMINI.md sections 3 to 5. fix/fresh-eyes (Fresh eyes #1, 2026-12-28), on trial/update4c 0987489fd + fix/quarry-shift2 7e0f4274e (merged in for js/softdust.js). No PR.
 
 All played with the follow camera. PC = `node scripts/play-check.cjs --out o`. "Prepared" = first `prepare('')` or `prepare('farm')` of scripts/all-jobs-list.cjs, then the call named. Live = 7646c03fc. Pictures: fresh-eyes/.

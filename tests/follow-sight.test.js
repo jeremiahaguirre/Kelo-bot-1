@@ -14,7 +14,7 @@ function sight(state, hide) {
   let now = 1000; const at = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.updateMatrixWorld(true); return o; }, V = { on: true, s: { x: 0, y: 1.7, z: 0 }, p: { x: 0, y: 2.3, z: -3.6 }, base: 3.7, zoom: 1, basePitch: 0.15, box: null };
   const ctx = vm.createContext({ THREE, Math, Infinity, state, performance: { now: () => now }, fcamView: V, fcamNear: [], fcamFades: new Map(), exploreCam: { cur: { yaw: Math.PI } }, keloGroup: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } },
     keloHead: at(0, 2, 0), keloRightHand: at(-0.15, 1.4, 0.6), keloLeftHand: at(0.15, 1.4, 0.6), fcamCast: hide, fcamMeshHit: () => Infinity, FCAM_BOX_KEEP: 0.6, FCAM_NEED: 2.8, fcamWrapAngle: a => Math.atan2(Math.sin(a), Math.cos(a)) });
-  vm.runInContext(src.slice(src.indexOf('function fcamAtWork('), src.indexOf('\n', src.indexOf('function fcamAtWork('))) + '\n' + src.slice(src.indexOf('const FCAM_SIGHT_S'), src.indexOf('// The electronics line and its benches')) + '; globalThis.go = () => fcamSightYaw(fcamView);', ctx);
+  vm.runInContext(src.slice(src.indexOf('function fcamAtWork('), src.indexOf('\n', src.indexOf('function fcamAtWork('))) + '\n' + src.slice(src.indexOf('const FCAM_SIGHT_S'), src.indexOf('// The electronics line and its benches')) + '; globalThis.go = () => fcamSightYaw(fcamView, 0.21);', ctx);
   const out = []; for (let i = 0; i < 40; i++) { now += 210; out.push(ctx.go()); } return { out, V, ctx };
 }
 test('his back hides both hands at the lathe: after two seconds the view belongs to one side of him, and stays there; walking, idle and driving it does not', () => {

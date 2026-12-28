@@ -734,7 +734,7 @@ async function articWholeWay(v, A, to, rotY, whole = false, on = 0) {
       // (nor beside that route: straight across, with all the looks there were when this place was chosen to come home from, llWayOut. By the east shore
       // with LA it had let the bulldozer down for there was a way home, looked for it along the planner's route only, and stood there for good, BUG-588)
       if (posed && D < 260) {
-        const wide = await articInSlices(articWayJob(v, A, from, goal, [goal], articRoom(v, from, [goal]), undefined, LL_WAY_LOOKS));
+        const wide = await articInSlices(articWayJob(v, A, from, goal, [goal], articRoom(v, from, [goal], LL_ROUND, v.load ? llHighWith(v, state.vehicles.find(q => q.id === v.load)) : llHighEmpty(v)), undefined, LL_WAY_LOOKS));
         if (wide.length) { if (typeof maintNote === 'function') maintNote('artic-wide', { len: wide.dense ? wide.dense.length : wide.length }); return wide; }
       }
       // (a place past the planner's grid that nothing here reaches: then the whole way to where the route leaves the grid, `gate`, and on from there as

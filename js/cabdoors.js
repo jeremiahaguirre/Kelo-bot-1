@@ -36,7 +36,7 @@ const KELO_DOORS = {
 KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
 // (little room beside it, the Workshop's roller curtain, a fuel pump: a door 0.85 rad open, and he nearer to it all the way, keloDoorRoom)
 KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.60], [0.85, 0.02, -1.87]], via: [-0.02, -1.86], at: [0.12, -1.32] };
-const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06 };
+const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06, nearer: 0.08 * 1.6 };
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 const _kdA = new THREE.Vector3(), _kdB = new THREE.Vector3(), _kdC = new THREE.Vector3(), _kdS = new THREE.Vector3(), _kdH = new THREE.Vector3();
@@ -94,7 +94,7 @@ const keloDoorPalm = (s, out) => { const h = s === 'l' ? keloLeftHand : keloRigh
 // The door goes toward a (rad), at most at KELO_DOOR.rate, and only with his palm on p. After KELO_DOOR.late without his hand there he would stand at it for good: then it goes, and the log says so
 function keloDoorTurn(S, p, a, dt) {
       const D = S.D, was = Math.abs(D.rotation.y); if (Math.abs(a - was) < 1e-4) return;
-      if (keloDoorPalm(S.s, _kdB).distanceTo(keloDoorPoint(S.m, S.K, p, was, _kdA)) > KELO_DOOR.near * (p === S.K.out || S.K.tuck ? 1.45 : 1)) { S.off = (S.off || 0) + dt * 1000; if (S.off < KELO_DOOR.late) return; if (!S.free) { S.free = true; boardNote('door by itself', S.v); } } else S.off = 0;
+      if (keloDoorPalm(S.s, _kdB).distanceTo(keloDoorPoint(S.m, S.K, p, was, _kdA)) > KELO_DOOR.near * (p === S.K.out || S.K.tuck ? 1.45 : 1)) { S.off = (S.off || 0) + dt * 1000; if (S.part === 'walk' && p === S.K.out) S.nearer = Math.min(KELO_DOOR.nearer, (S.nearer || 0) + 0.5 * dt); if (S.off < KELO_DOOR.late) return; if (!S.free) { S.free = true; boardNote('door by itself', S.v); } } else S.off = 0;
       const now = was + Math.sign(a - was) * Math.min(Math.abs(a - was), (p === S.K.out ? S.K.rate || (S.up ? 1.35 : KELO_DOOR.round) : KELO_DOOR.rate) * dt); D.rotation.y = now * keloDoorWay(S.m); D.updateMatrixWorld(true);
       if (was <= 0.05 && now > 0.05) boardNote('door open', S.v); if (was > 0.05 && now <= 0.05) boardNote('door shut', S.v);
     }
@@ -108,7 +108,9 @@ function keloDoorHandAt(S, out) {
 const keloDoorHeld = S => S.on && S.handT >= KELO_DOOR.reachS;
 // On his feet beside it: toward a point, his front so that the hand's shoulder is toward the handle
 function keloDoorGo(S, x, z, yaw, dt, y) {
-      keloDoorStand(S.m, x, z, _kdS); const dx = _kdS.x - S.x, dz = _kdS.z - S.z, d = Math.hypot(dx, dz), k = Math.min(1, (S.up ? 1.75 * 1.6 : KELO_DOOR.walk) * dt / Math.max(1e-6, d));
+      keloDoorStand(S.m, x, z, _kdS);
+      if (S.nearer && S.on === S.K.out) { const h = keloDoorPoint(S.m, S.K, S.K.out, keloDoorAt(S), _kdA), hx = h.x - _kdS.x, hz = h.z - _kdS.z, q = S.nearer / Math.max(0.1, Math.hypot(hx, hz)); _kdS.x += hx * q; _kdS.z += hz * q; }   // (his palm 5 cm short of the handle, a big skin's arm: he comes that much nearer. He stood at the door 2.5 s, till it went by itself)
+      const dx = _kdS.x - S.x, dz = _kdS.z - S.z, d = Math.hypot(dx, dz), k = Math.min(1, (S.up ? 1.75 * 1.6 : KELO_DOOR.walk) * dt / Math.max(1e-6, d));
       S.vx = d > 1e-4 ? dx * k / dt : 0; S.vz = d > 1e-4 ? dz * k / dt : 0; S.x += dx * k; S.z += dz * k; S.y = y;
       const t = Math.atan2(Math.sin(yaw - S.yaw), Math.cos(yaw - S.yaw)); S.yaw += Math.sign(t) * Math.min(Math.abs(t), 4.5 * dt);
       return d * (1 - k);
@@ -143,7 +145,7 @@ function keloDoorFollow(S, goal, dt) {
       const arm = KELO_DOOR.arm * (S.up && !goal ? 0.92 : 1), far = a => keloDoorPoint(S.m, S.K, S.in, a, _kdA).distanceTo(shoulder), now = keloDoorAt(S), least = S.sat > 0.3 ? 0 : Math.min(S.K.open, keloDoorClear(S.m, S.K));
       S.least = least; S.far = far(now);
       if (S.K.back) { const s = goal ? (S.u > S.K.turn[1] ? 'l' : 'r') : S.u > S.K.turn[0] ? 'r' : 'l'; if (s !== S.s) { S.s = s; S.on = null; S.off = 0; } }   // (he changes hands)
-      if (goal && S.shove === undefined && (S.K.push || (S.K.back && S.s === 'r')) && keloDoorHeld(S) && now > (S.K.slow ? S.K.open - 0.6 : 0.25) && keloDoorStuck(S, now, dt)) { S.shove = S.K.shove || KELO_DOOR.shove; S.on = null; }   // (as far as his arm goes, then a push: it swings on by itself, onto its strut, a fifth of a second)
+      if (goal && S.shove === undefined && (S.K.push || (S.K.back && S.s === 'r')) && keloDoorHeld(S) && now > 0.25 && keloDoorStuck(S, now, dt) && (!S.K.slow || now > S.K.open - 0.6 || S.stuck > 0.3)) { S.shove = S.K.shove || KELO_DOOR.shove; S.on = null; }   // (as far as his arm goes, then a push: it swings on by itself, onto its strut, a fifth of a second. A slow door too when it has stood still: his palm 3 cm off it half open, he stood 2 s and then went out through it, his head 26 cm in it)
       if (S.shove !== undefined) { if (now < S.K.open - 1e-4) { S.shove = Math.max(1, S.shove - 2 * dt); S.D.rotation.y = Math.min(S.K.open, now + S.shove * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); } S.off = 0; return; }
       if (S.up && (goal ? S.u > (S.K.leave || 0.5) : S.u < (S.K.take || 0.6))) { S.on = null; return; }   // (on the steps the door stands open beside him, his other hand on the grab bar)
       if (!S.on && far(now) < KELO_DOOR.arm * 1.08) keloDoorHand(S, S.in, 0); if (S.on) keloDoorHand(S, S.in, dt); if (!keloDoorHeld(S)) { if (!S.on) { S.off = (S.off || 0) + dt * 1000; if (S.off > KELO_DOOR.late * (S.up ? 2 : 1)) S.on = S.in; } return; }

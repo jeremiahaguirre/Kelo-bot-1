@@ -59,6 +59,7 @@ const SURFACES = {
   carpet:     { set: 'carpet_loop', px: 512, tile: 0.5, relief: 1, rough: 1, drawn: 'pebble', mean: [0.554, 0.554, 0.554], colour: 0x5b6470, soft: 0.05 },
   sand:       { set: 'ground_sand', px: 512, nor: false, tile: 1.25, relief: 0, rough: 0.95, drawn: 'fine', mean: [0.804, 0.73, 0.601], colour: 0xd9c8a0 },
   treadplate: { tile: 0.16, relief: 1, rough: 0.5, drawn: 'tread', colour: 0x7b8086 },                                 // steel checker plate, lozenges 40 mm apart
+  soil:       { set: 'dirt', pic: 'assets/textures/terrain/dirt.jpg', nor: false, tile: 2.4, relief: 1, rough: 0.97, drawn: 'cast', mean: [0.428, 0.336, 0.248], colour: 0x6b5037 },   // dug earth: the ground's own picture (js/realism.js)
   gravel:     { set: 'gravel_floor', nor: '512', tile: 2.2, relief: 1, rough: 0.96, drawn: 'cast', mean: [0.651, 0.544, 0.418], colour: 0x8d867b },
   paintedwood: { tile: 0.4, relief: 0.3, rough: 0.6, drawn: 'wood', grain: true, plain: true },
   mdf:        { tile: 0.12, relief: 0.15, rough: 0.92, drawn: 'fibre' },
@@ -199,7 +200,7 @@ function surfacePhoto(key, then) {
         let left = files.length;
         const one = ok => { if (!ok) P.failed = true; if (--left) return; if (P.failed) { P.waits = []; return; } P.ready = true; const w = P.waits; P.waits = []; w.forEach(f => f(P)); };
         try { files.forEach(([slot, name]) => {
-          const t = P[slot] = L.load(`assets/textures/cc0/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
+          const t = P[slot] = L.load(S.pic || `assets/textures/cc0/${S.set}_${name}_${(name === 'nor_gl' && S.nor) || S.px || '1k'}.webp`, () => one(true), undefined, () => one(false));
           t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
           if (slot === 'map') keloPictureTexture(t); else t.colorSpace = THREE.NoColorSpace;
         }); } catch (e) { P.failed = true; P.waits = []; } // (no pictures here: the drawn ones stay)

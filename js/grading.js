@@ -295,7 +295,8 @@ if (typeof proRoadMesh === 'function') {
   const gradeBaseProRoadMesh = proRoadMesh;
   proRoadMesh = function (e) {
       const g = gradeBaseProRoadMesh(e);
-      if (g && e && e.grade) { const w = gradeWindrowMesh(e); if (w) g.add(w); }
+      if (g && e && e.grade && !e.ditches) { const w = gradeWindrowMesh(e);   // (the ditch is dug where it lay)
+        if (w) g.add(w); }
       return g;
     };
 }

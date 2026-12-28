@@ -766,7 +766,7 @@ function renderSoundToggle() {
       const btn = document.getElementById('btnSoundToggle');
       if (!btn) return;
       btn.textContent = state.soundMuted ? 'Sound off' : 'Sound on';
-      btn.setAttribute('aria-pressed', state.soundMuted ? 'true' : 'false');
+      btn.setAttribute('aria-pressed', state.soundMuted ? 'false' : 'true');   // (lit while the sound is on, as the voice button is)
     }
 
 // Music with nothing to practise on: he hums a tune himself

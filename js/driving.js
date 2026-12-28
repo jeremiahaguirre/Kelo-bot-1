@@ -500,6 +500,7 @@ function drvFromLevel(from, ask) {
       try { return ask(); } finally { railBridgeBot = high; }
     }
 const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
+const DRV_SPOT_FAR = 15;   // units
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -696,8 +697,10 @@ function* drvFindPathSteps(from, to) {
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
           manLoop({ x: from.x, z: from.z, h: state.botRotY || 0 }, manRouteTarget(from, out, me), me);
         if (Math.abs(dd) > 1.4 && !loops && !drvRoom(from.x, from.z, me)) {
-          const T = drvTurnSpot(from, state.botRotY || 0, me);
-          if (T) {
+          const T = drvTurnSpot(from, state.botRotY || 0, me), P = T && me.len >= MAN_CORNER_LEN && Math.hypot(T.x - from.x, T.z - from.z) > DRV_SPOT_FAR ? manRouteAim(from, out, me) : null;
+          // (a long truck whose turning spot is that far off looks for a turn onto its way from here first, js/rigplan.js; the spot if there is none. The recovery
+          // truck went 24 u the other way to turn and came back past where it had stood: 235 u home for 153)
+          if (T && !(P && !manFailedHere({ x: from.x, z: from.z, h: state.botRotY || 0 }, P))) {
             const spot = { x: T.x, z: T.z }, way = T.cells && T.cells.length ? smooth(T.cells.map(point)) : [spot];
             drvState.turnSpot = spot;
             drvNote('turn-spot', { at: [spot.x, spot.z].map(n => +n.toFixed(1)) });
@@ -1544,7 +1547,7 @@ function drvStep(m, err, p, dist, dt) {
             // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
             if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
             if (S.stuckFlips >= 2 && drvPullOn(p, m.heading, me, getOthers())) return { rev: false, rateCap: 0.02, creep: 1.2, hold };
-            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; S.gaveTo = m.heading + err; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
@@ -1604,7 +1607,7 @@ function drvArticStep(m, err, p, dist, dt, me) {
 // The low-loader's own tracks, a pose every DRV_TRAIL.STEP: tractor, and where the trailer's axles stood. Held by something that stands there it
 // backs out along them (js/lowloader.js articBackOut): where it has just been there is room, for the trailer too. Before, it only ever went
 // forward: a centimetre in at the garage hall's corner it stood there, planned the same way every second and gave up, for good (BUG-545)
-const DRV_TRAIL = { STEP: 0.3, LONG: 34 }, DRV_ARTIC_HELD_MS = 1500;
+const DRV_TRAIL = { STEP: 0.3, LONG: 170 }   /* (as far back as js/lowloader.js ARTIC_TURN looks for a place to turn) */, DRV_ARTIC_HELD_MS = 1500;
 function drvArticTrail(p, h, me) {
       const S = drvState, m = me.v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[me.v.id] : null, ax = m && m.userData && m.userData.llAxle;
       if (!ax) return;

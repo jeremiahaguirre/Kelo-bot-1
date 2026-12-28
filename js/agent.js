@@ -281,6 +281,7 @@ const state = {
   "webHistory": [],
   "requestsToUser": [],
   "githubCommits": 0,
+  "githubDays": {},   // his commits by the day of his life (the green squares, js/main.js)
   "githubRepos": [],
   "chatLog": [
     {
@@ -1588,6 +1589,11 @@ function freshWorldReset() {
       fresh('digSites', []);
       fresh('quarry', null);   // (map 2026: the quarry is a build on the map too)
       if (typeof farmDefaultState === 'function') state.farm = farmDefaultState();
+      // The parts lists for all that, and the kits on their way for them: a list that had come in full went on saying
+      // that the farm's parts are here, so the new farm would never have asked for its own (BUG-642)
+      const list = r => Boolean(r) && (r.category === 'joblist' || r.category === 'bomlist');
+      fresh('requestsToUser', (state.requestsToUser || []).filter(r => !list(r)));
+      fresh('mailbox', (state.mailbox || []).filter(m => !(m && (m.jobKit || m.parts))));
       // Plans that pointed at those builds would now point at nothing, so they go too
       if (state.agenda && Array.isArray(state.agenda.tasks)) {
         state.agenda.tasks = state.agenda.tasks.filter(t => !(t && (/^farm/.test(String(t.ref || '')) || /^farm/.test(String(t.kind || '')) || t.kind === 'build' || t.kind === 'project' || t.kind === 'roadwork')));
@@ -2660,7 +2666,7 @@ function applyDecision(decision, originLabel) {
             desc: str(cp.desc, 200, title), commitMsg: 'chore: initial commit',
             code: `// ${name}\n// ${str(cp.desc, 200, title)}`
           });
-          state.githubCommits++;
+          githubCountCommit();
         }
       }
 
@@ -2783,6 +2789,15 @@ function applyDecision(decision, originLabel) {
 // for this visit to the page; anything he really wants survives a reload in his saved state anyway.
 const freeQueue = [];
 let freeQueueTimer = null, freeQueueDropped = 0;
+// One more commit in his in-game GitHub: the count, and the day of his life it was pushed on (the green squares, js/main.js)
+function githubCountCommit() {
+      state.githubCommits = (Number(state.githubCommits) || 0) + 1;
+      const day = typeof daysAlive === 'function' ? daysAlive() : 1;
+      const days = state.githubDays && typeof state.githubDays === 'object' ? state.githubDays : (state.githubDays = {});
+      days[day] = (Number(days[day]) || 0) + 1;
+      Object.keys(days).forEach(d => { if (Number(d) <= day - 48) delete days[d]; });
+    }
+
 function keloIsFree() {
       // (a low-loader recovery, js/lowloader.js, holds him from start to finish: nothing free-time, such as taking
       // the rig home to its bay, pulls him off it between the drive and the levers)

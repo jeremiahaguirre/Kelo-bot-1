@@ -237,7 +237,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('portalMessageForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = msgInput.value.trim();
-    if (!text) return;
+    if (!text) { showToast('Write your message first.'); msgInput.focus(); return; }
     if (!postMail({ kind: 'message', from: portalVisitorName(), note: text })) return;
     msgInput.value = '';
     msgCount.textContent = '0 / 500';

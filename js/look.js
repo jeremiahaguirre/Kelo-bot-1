@@ -1141,7 +1141,9 @@ function lookRoofApply() {
       if (typeof ambSmoke !== 'undefined' && ambSmoke && graphics().smoke) ambSmoke.visible = !(mode === 'off');
     }
 window.addEventListener('keydown', e => {
-  if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code !== 'KeyT' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented) return;
+  // (a key pressed in the open menu or a dialog is not meant for the world: no other world key works there either)
+  if (document.body.classList.contains('menu-open') || document.querySelector('.ui-dialog:not(.hidden)')) return;
   const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
   lookRoofCycle();
 });

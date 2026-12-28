@@ -252,12 +252,15 @@ function farmDayInfo(d) {
       const hash = typeof windHash === 'function' ? windHash(9100003 + Math.floor(d)) : 0.5;
       if (season === 'Summer' && hash < 0.2) rainH += 3;
       if (season === 'Autumn' && hash < 0.22) rainH += 4;
-      return { doy: doy0 + 1, season, heat, rainH, frozen: season === 'Winter' || doy0 + 1 > 300 || doy0 + 1 < 85 };
+      return { doy: doy0 + 1, season, heat, rainH, frozen: season === 'Winter' || doy0 + 1 > 300 || doy0 + 1 < FARM_THAW_DOY };
     }
+// A day of the year as a date ("March 26"), and what a task says it waits for with it
+function farmDateText(doy) { return new Date(2025, 0, doy).toLocaleDateString('en-CA', { month: 'long', day: 'numeric' }); }
+const FARM_THAW_DOY = 85;   // (farmDayInfo: the ground is frozen before it)
 // Can field work happen today? (no ploughing frozen ground, no combining in the rain)
 function farmFieldWorkable(op, d = farmDayNow()) {
       const w = farmDayInfo(d);
-      if (w.frozen && op !== 'harvest' && op !== 'dig') return { ok: false, why: 'the ground is frozen' };
+      if (w.frozen && op !== 'harvest' && op !== 'dig') return { ok: false, why: `the ground is frozen until ${farmDateText(FARM_THAW_DOY)}` };
       if (op === 'harvest' && w.season === 'Winter') return { ok: false, why: 'it is winter' };
       const now = typeof isRaining === 'function' && isRaining();
       if (now && ['harvest', 'spray', 'seed', 'mow', 'ted', 'rake', 'bale', 'balesq', 'plant', 'orchardspray'].includes(op)) return { ok: false, why: 'it is raining' };

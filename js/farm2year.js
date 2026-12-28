@@ -81,7 +81,7 @@ if (typeof farmHarvestedAt === 'function') {
 async function farm2Pass(f, opKey) {
       const O = FARM_OPS[opKey];
       if (['mow', 'ted', 'rake', 'bale', 'balesq', 'plant', 'orchardspray'].includes(opKey) && typeof isRaining === 'function' && isRaining()) return { type: 'weather', label: `dry weather to ${O.verb}`, until: Date.now() + 15 * 60000 / farmFastK() };
-      if (farmDayInfo(farmDayNow()).frozen && opKey !== 'dig') return { type: 'season', label: 'the ground to thaw' };
+      if (farmDayInfo(farmDayNow()).frozen && opKey !== 'dig') return { type: 'season', label: `the ground to thaw (${farmDateText(FARM_THAW_DOY)})` };
       return farmWorkField(f, opKey);
     }
 // The orchard as a "field" of alleys for the airblast sprayer (rows run east-west, 3.5 m apart)

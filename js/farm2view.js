@@ -708,7 +708,7 @@ function renderFarm2Panel() {
         `<div class="text-2xs text-slate-400">Winter feed: need ${Math.round(b.hayNeedKg / 100) / 10} t hay, have ${Math.round(b.hayHaveKg / 100) / 10} t${b.hayComingKg ? ` + ~${Math.round(b.hayComingKg / 100) / 10} t to cut` : ''}${b.hayShortKg ? ` · <span class="text-amber-300">${Math.round(b.hayShortKg / 100) / 10} t short</span>` : ''} · grain ${Math.round(b.grainHaveKg / 100) / 10} of ${Math.round(b.grainNeedKg / 100) / 10} t</div>`,
         `<div class="text-2xs text-slate-400">Store: ${escapeHtml(Object.keys(X.store).filter(k => X.store[k].n > 0).map(k => `${Math.round(X.store[k].n)} ${k === 'eggs' ? 'doz eggs' : k === 'milk' ? 'L milk' : k === 'beef' ? 'qtr beef' : 'kg ' + k}`).join(', ') || 'empty')} · earned ${escapeHtml(farm2Money(X.earned || 0))}</div>`,
         ...(() => { const dd = farm2DeathsSince(Math.floor(farmDayNow()) - 30); return dd.length ? [`<div class="text-2xs text-rose-300">Died in the last 30 days: ${escapeHtml(dd.slice(0, 4).map(x => x.what).join('; '))}</div>`] : []; })(),
-        `<div class="text-2xs text-slate-400">Next: ${escapeHtml(chore ? chore.label : 'nothing pressing')}${last ? ` · last: ${escapeHtml(last.label)}` : ''}</div>`
+        t && !agendaClosed(t) ? farmNowRow(t) : `<div class="text-2xs text-slate-400">Next: ${escapeHtml(chore ? chore.label : 'nothing pressing')}${last ? ` · last: ${escapeHtml(last.label)}` : ''}</div>`
       ];
       const html = rows.join('');
       if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; }

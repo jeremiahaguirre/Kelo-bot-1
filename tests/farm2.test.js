@@ -163,4 +163,17 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     const frozenRes = await runInCtx(ctx, `farm2PlantOrchard()`);
     assert.equal(frozenRes.type, 'season');
   });
+
+  it('a step that waits for its season says until when, and the farm\'s panels show it', async () => {
+    const ctx = setup();
+    runInCtx(ctx, `Object.assign(farmState().stock, { trees_apple: 20, trees_cherry: 20, trellis: 10 }); _testDay = 180;`);
+    assert.match((await runInCtx(ctx, `farm2PlantOrchard()`)).label, /bare-root trees, from October 7$/);
+    runInCtx(ctx, `_testDay = 330; _testFrozen = true;`);
+    assert.match((await runInCtx(ctx, `farm2PlantOrchard()`)).label, /bare-root trees, from March 26$/);
+    assert.match(runInCtx(ctx, `farmFieldWorkable('plough').why`), /frozen until March 26$/);
+    const row = q => runInCtx(ctx, `farmNowRow(${JSON.stringify(q)})`), t = { id: 'x', title: 'x', steps: ['Plant the orchard'], step: 0 };
+    assert.match(row({ ...t, status: 'waiting', waitingFor: { type: 'season', label: 'planting time, from March 26' } }), /Now: Plant the orchard, waiting for planting time, from March 26</);
+    assert.match(row({ ...t, status: 'active' }), /Now: Plant the orchard</);
+    assert.equal(row({ ...t, status: 'done' }), '');
+  });
 });

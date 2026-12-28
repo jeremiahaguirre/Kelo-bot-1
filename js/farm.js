@@ -1923,7 +1923,7 @@ async function farmRunSeason(t) {
           if (!work.ok) { agendaWait(t.id, { type: 'weather', label: `field work (${work.why})`, until: Date.now() + 20 * 60000 }); return 'waiting'; }
           // spring work starts two weeks before the planting window; seed only inside it
           const doy = farmDayInfo(farmDayNow()).doy, first = Math.min(...due.map(f => FARM_CROPS[f.planned || f.crop].window[0]));
-          if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (the planting window opens day ${first})`, test: 'farmSpringCheck' }); return 'waiting'; }
+          if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (field work starts ${farmDateText(first - 15)}, seeding ${farmDateText(first)})`, test: 'farmSpringCheck' }); return 'waiting'; }
           let f = due[0];
           if (key === 'seed') {
             f = due.find(x => farmInWindow(x.planned)) || null;
@@ -1933,7 +1933,7 @@ async function farmRunSeason(t) {
                 agendaStep(t.id, t.step + 1, '');
                 return true;
               }
-              agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' });
+              agendaWait(t.id, { type: 'season', label: `the planting window (from ${farmDateText(Math.min(...due.map(x => FARM_CROPS[x.planned].window[0])))})`, test: 'farmWindowCheck' });
               return 'waiting';
             }
             if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) { farmAskFor('seed_' + f.planned, FARM_CROPS[f.planned].seed * farmFieldHa(f)); agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
@@ -2648,6 +2648,12 @@ if (typeof agendaSummaryForAI === 'function') {
   const farmOrigAgendaSummary = agendaSummaryForAI;
   agendaSummaryForAI = function () { const s = farmOrigAgendaSummary(); return `${s}${s ? '\n' : ''}YOUR FARM: ${farmSummaryForAI()}`; };
 }
+// What he is at, or what it waits for: a step that waits for its season stood in his task list only, the panels said nothing
+function farmNowRow(t) {
+      if (!t || agendaClosed(t)) return '';
+      const w = t.status === 'waiting' && t.waitingFor && !t.waitingFor.quiet ? `, waiting for ${agendaWaitText(t.waitingFor)}` : '';
+      return `<div class="text-2xs text-slate-200">Now: ${escapeHtml(agendaStepLabel(t) + w)}</div>`;
+    }
 function renderFarmPanel() {
       const el = document.getElementById('farmPanel');
       if (!el) return;
@@ -2667,11 +2673,11 @@ function renderFarmPanel() {
       const html = `<div class="space-y-1.5">
         <div class="text-xs text-slate-200">${escapeHtml(farmSiteText())}</div>
         <div class="text-2xs text-slate-400">Land: cleared ${Math.round(F.land.cleared * 100)}% · graded ${Math.round(F.land.graded * 100)}% · drained ${Math.round(F.land.drained * 100)}% · fenced ${Math.round(F.land.fenced * 100)}% · lane ${Math.round(F.land.lane * 100)}%</div>
-        <div>${bRows}</div>${fRows}
+        <div>${bRows}</div>${farmNowRow(seasonT || t)}${fRows}
         <div class="text-2xs text-slate-300">Bins: ${escapeHtml(farmBinSummary() || 'empty')}${Object.keys(F.wet).length ? ` · wet: ${escapeHtml(Object.entries(F.wet).map(([c, w]) => `${Math.round(w.t * 10) / 10} t ${c}`).join(', '))}` : ''} · flour ${Math.round(F.flour || 0)} kg · earned ${escapeHtml(typeof formatCAD === 'function' ? formatCAD(F.earnings) : '$' + F.earnings)}</div>
         <div class="text-2xs text-slate-400">Stock: ${escapeHtml(Object.keys(F.stock).filter(k => F.stock[k] > 0).map(k => `${farmFmt(k, F.stock[k])} ${FARM_SUPPLIES[k] ? FARM_SUPPLIES[k].label : k}`).join(', ') || 'none')}</div>
         <div class="text-2xs text-slate-400">Home: his town house · <button id="farmViewBtn" class="underline">look at the farm</button></div></div>`;
-      if (el.dataset.k !== html.length + '|' + pct) { el.innerHTML = html; el.dataset.k = html.length + '|' + pct; const v = document.getElementById('farmViewBtn'); if (v) v.onclick = () => farmLookAt(); }
+      if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; const v = document.getElementById('farmViewBtn'); if (v) v.onclick = () => farmLookAt(); }
     }
 // The camera to the farm (the Brain tab button and tests)
 function farmLookAt(dist = 1) {

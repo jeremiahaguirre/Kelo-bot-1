@@ -350,7 +350,7 @@ async function farm2PlantOrchard() {
       if (farmStock('trellis') < 1 && O.trellisRows < T.rows) return { type: 'delivery', label: 'the orchard trellis' };
       const doy = farmDayInfo(farmDayNow()).doy;
       // bare-root trees go in while they are dormant: early spring or late autumn, with the ground open
-      if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return { type: 'season', label: 'planting time for bare-root trees (early spring or late autumn)', until: Date.now() + 20 * 60000 / farmFastK() };
+      if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return { type: 'season', label: `planting time for bare-root trees, from ${farmDateText(doy > 135 && doy < 280 ? 280 : FARM_THAW_DOY)}`, until: Date.now() + 20 * 60000 / farmFastK() };
       const k = farmFastK();
       farmSay('Planting the orchard', '🌳', 'Trellis posts every 10 m, three wires, then the trees: graft union a hand above the soil, watered in, guard on, tied to the wire.');
       for (let r = 0; r < T.rows; r++) {

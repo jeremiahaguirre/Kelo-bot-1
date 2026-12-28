@@ -1922,7 +1922,7 @@ async function farmRunSeason(t) {
           const work = farmFieldWorkable(key);
           if (!work.ok) { agendaWait(t.id, { type: 'weather', label: `field work (${work.why})`, until: Date.now() + 20 * 60000 }); return 'waiting'; }
           // spring work starts two weeks before the planting window; seed only inside it
-          const doy = farmDayInfo(farmDayNow()).doy, first = Math.min(...due.map(f => FARM_CROPS[f.planned || f.crop].window[0]));
+          const doy = farmDayInfo(farmDayNow()).doy, first = farmSpringFirst(key);
           if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (field work starts ${farmDateText(first - 15)}, seeding ${farmDateText(first)})`, test: 'farmSpringCheck' }); return 'waiting'; }
           let f = due[0];
           if (key === 'seed') {
@@ -2001,7 +2001,10 @@ async function farmRunSeason(t) {
         return false;
       } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
-function farmSpringCheck() { const F = state.farm; const doy = farmDayInfo(farmDayNow()).doy; const first = Math.min(...F.fields.map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); return doy >= first - 15 && doy <= 300; }
+// Spring work starts two weeks before the planting window of the first field that still wants it. (Asked over all the fields, the one already ploughed said "now", the task
+// said "not yet", and he took the plough up again every few seconds for five days, with everything else left lying)
+function farmSpringFirst(key) { const F = state.farm, due = key ? F.fields.filter(f => farmOpWanted(f, key)) : F.fields; return Math.min(...(due.length ? due : F.fields).map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); }
+function farmSpringCheck(key) { const doy = farmDayInfo(farmDayNow()).doy; return doy >= farmSpringFirst(key) - 15 && doy <= 300; }
 function farmWindowCheck() {
       const F = state.farm, doy = farmDayInfo(farmDayNow()).doy;
       const due = F.fields.filter(f => farmOpWanted(f, 'seed'));
@@ -2558,7 +2561,7 @@ function farmSeasonBlocker(t) {
       const w = t.waitingFor;
       if (['plough', 'disc', 'fertilize', 'seed', 'spray', 'harvest'].includes(key)) {
         if (w?.type === 'weather' && F.fields.some(f => farmOpWanted(f, key)) && !farmFieldWorkable(key).ok) return w;
-        if (w && w.type === 'season' && !(key === 'seed' ? farmWindowCheck() : farmSpringCheck())) return w;
+        if (w && w.type === 'season' && !(key === 'seed' ? farmWindowCheck() : farmSpringCheck(key))) return w;
         if (w && w.type === 'plant' && !farmGrowCheck()) return w;
         const O = FARM_OPS[key];
         const big = farmMachineOf('bigtractor');

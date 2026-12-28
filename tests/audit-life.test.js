@@ -215,6 +215,19 @@ test('BUG-57: with nothing in the ground after the planting window he waits for 
   assert.deepEqual(r, { autumn: ['waiting', 'season', 'seed', false], spring: true, year: 2, season: 2, title: "Grow this year's grain (year 2)" });
 });
 
+test('one field ploughed, the next not due yet: the wait for spring holds, he does not take the plough up again and again', async () => {
+  const r = await scene(`${FARM}
+    const [a, b] = F.fields; a.planned = 'wheat'; b.planned = 'corn'; for (const f of F.fields) if (f !== a && f !== b) f.soil = 'seeded'; a.soil = b.soil = 'sod';
+    const first = c => FARM_CROPS[c].window[0]; doy = first('wheat') - 15; farmDayInfo = () => ({ doy, season: 'Spring', heat: 0.5, rainH: 0, frozen: false });
+    const t = farmStartSeason(); t.step = FARM_SEASON_STEPS.findIndex(s => s[0] === 'plough'); t.status = 'active'; let runs = 0;
+    farmWorkField = async f => { runs++; f.soil = 'ploughed'; return true; }; farmNextSame = () => null; farmUnhitch = farmPark = async () => true;
+    await farmRunSeason(t); t.status = 'active'; await farmRunSeason(t);
+    const wait = [t.status, t.waitingFor && t.waitingFor.type, (farmSeasonBlocker(t) || {}).type]; doy = first('corn') - 15;
+    return JSON.stringify({ later: first('corn') > first('wheat'), runs, wait, open: farmSeasonBlocker(t) === null || farmSeasonBlocker(t).type !== 'season' });
+  `);
+  assert.deepEqual(r, { later: true, runs: 1, wait: ['waiting', 'season', 'season'], open: true });
+});
+
 test('BUG-58: a blocked farm chore is in the diary once, and nothing "came through" when he only tries again', async () => {
   const r = await scene(`
     farm2Simulate = farm2Log = () => {}; farm2SeasonIndex = () => 0;

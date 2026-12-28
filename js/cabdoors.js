@@ -117,7 +117,7 @@ function keloDoorGo(S, x, z, yaw, dt, y) {
     }
 // (the ground under him: the climb's own way has him at the height it begins from, 45 cm under a farm lane)
 const keloDoorFloor = S => getIslandGroundHeight(S.x, S.z) + S.dy;
-const keloDoorFace = (S, p) => { keloDoorPoint(S.m, S.K, p, keloDoorAt(S), _kdA); return Math.atan2(_kdA.x - S.x, _kdA.z - S.z) + (S.s === 'r' ? -0.55 : 0.55); };
+const keloDoorFace = (S, p) => { keloDoorPoint(S.m, S.K, p, keloDoorAt(S), _kdA); return Math.atan2(_kdA.x - S.x, _kdA.z - S.z) + (S.s === 'r' ? -0.95 : 0.95); };   // (his shoulder to it: at 0.55 a Dragon's snout was 17 cm in the door he shut)
 // His feet meanwhile: one at a time, to where his hips will be
 function keloDoorFeet(S, dt) {
       const F = S.feet, hx = Math.abs(keloLeftLeg.position.x), at = (sd, t) => { const k = sd === 'L' ? -hx : hx; return _kdA.set(S.x + S.vx * t + k * Math.cos(S.yaw), S.y + KELO_IK.ankle, S.z + S.vz * t - k * Math.sin(S.yaw)); };
@@ -145,7 +145,7 @@ function keloDoorFollow(S, goal, dt) {
       const arm = KELO_DOOR.arm * (S.up && !goal ? 0.92 : 1), far = a => keloDoorPoint(S.m, S.K, S.in, a, _kdA).distanceTo(shoulder), now = keloDoorAt(S), least = S.sat > 0.3 ? 0 : Math.min(S.K.open, keloDoorClear(S.m, S.K));
       S.least = least; S.far = far(now);
       if (S.K.back) { const s = goal ? (S.u > S.K.turn[1] ? 'l' : 'r') : S.u > S.K.turn[0] ? 'r' : 'l'; if (s !== S.s) { S.s = s; S.on = null; S.off = 0; } }   // (he changes hands)
-      if (goal && S.shove === undefined && (S.K.push || (S.K.back && S.s === 'r')) && keloDoorHeld(S) && now > 0.25 && keloDoorStuck(S, now, dt) && (!S.K.slow || now > S.K.open - 0.6 || S.stuck > 0.3)) { S.shove = S.K.shove || KELO_DOOR.shove; S.on = null; }   // (as far as his arm goes, then a push: it swings on by itself, onto its strut, a fifth of a second. A slow door too when it has stood still: his palm 3 cm off it half open, he stood 2 s and then went out through it, his head 26 cm in it)
+      if (goal && S.shove === undefined && (S.K.push || (S.K.back && S.s === 'r')) && keloDoorHeld(S) && now > (S.K.slow ? Math.min(0.25, S.K.open - 0.6) : 0.25) && keloDoorStuck(S, now, dt) && (!S.K.slow || now > S.K.open - 0.6 || S.stuck > 0.3)) { S.shove = S.K.shove || KELO_DOOR.shove; S.on = null; }   // (as far as his arm goes, then a push: it swings on by itself, onto its strut, a fifth of a second. A slow door too when it has stood still: his palm 3 cm off it half open, he stood 2 s and then went out through it, his head 26 cm in it)
       if (S.shove !== undefined) { if (now < S.K.open - 1e-4) { S.shove = Math.max(1, S.shove - 2 * dt); S.D.rotation.y = Math.min(S.K.open, now + S.shove * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); } S.off = 0; return; }
       if (S.up && (goal ? S.u > (S.K.leave || 0.5) : S.u < (S.K.take || 0.6))) { S.on = null; return; }   // (on the steps the door stands open beside him, his other hand on the grab bar)
       if (!S.on && far(now) < KELO_DOOR.arm * 1.08) keloDoorHand(S, S.in, 0); if (S.on) keloDoorHand(S, S.in, dt); if (!keloDoorHeld(S)) { if (!S.on) { S.off = (S.off || 0) + dt * 1000; if (S.off > KELO_DOOR.late * (S.up ? 2 : 1)) S.on = S.in; } return; }

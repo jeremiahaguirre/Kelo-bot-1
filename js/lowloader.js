@@ -1746,6 +1746,12 @@ function llUnderHall(x, z, pad = 1) {
       return [typeof NORTH_HANGAR !== 'undefined' && NORTH_HANGAR, typeof GARAGE_HALL !== 'undefined' && GARAGE_HALL, typeof WORKSHOP_HANGAR !== 'undefined' && WORKSHOP_HANGAR]
         .some(H => H && Math.abs(x - H.x) < H.w / 2 + pad && Math.abs(z - H.z) < H.d / 2 + pad);
     }
+// Is this way more to the side of machine v than ahead of it or behind, once it is its own length off?
+function llSetsOffAside(v, way, len) {
+      let x = v.x, z = v.z, left = len;
+      for (const p of way) { const L = Math.hypot(p.x - x, p.z - z); if (L >= left) { x += (p.x - x) * left / L; z += (p.z - z) * left / L; break; } left -= L; x = p.x; z = p.z; }
+      return Math.abs(Math.sin(Math.atan2(-(z - v.z), x - v.x) - (v.rotY || 0))) > 0.8;
+    }
 async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false) {
       const cm = vehicleMeshes[v.id], vb = typeof parkBody === 'function' ? parkBody(v, cm) : { len: 7, cx: 0 };
       const rampFoot = (LL_DECK_REAR - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U;
@@ -1844,6 +1850,14 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       cands.sort((p, q) => p.lb - q.lb);
       if (far) for (let i = 0; i < cands.length; i++) for (let k = cands.length - 1; k > i; k--) if (cands[k].rotY === cands[i].rotY && Math.hypot(cands[k].x - cands[i].x, cands[k].z - cands[i].z) < 15) cands.splice(k, 1);
       if (far) maintNote('lowloader-far-places', { n: cands.length, first: cands.slice(0, 3).map(c => [c.x, c.z, c.rotY].map(q => +q.toFixed(1))) });
+      // (a way that sets off sideways from a machine with no room to turn round where it stands is none: in its bay in the Machine Park the excavator was
+      // sent to a place straight east of it, turned against its neighbour until it gave up, and was not hauled)
+      let tight = null;
+      const getsOut = way => {
+        if (!way || !way.length) return way !== null;
+        if (tight === null) tight = typeof articRoom === 'function' && !articRoom(v, { x: v.x, z: v.z }, [{ x: v.x, z: v.z }], vb.len / 2 + 0.5)(v.x + Math.cos(a) * (vb.cx || 0), v.z - Math.sin(a) * (vb.cx || 0));
+        return !tight || !llSetsOffAside(v, way, vb.len);
+      };
       let best = null, tries = 0;
       for (const c of cands) {
         if ((best && c.lb >= best.cost) || (far && (best || tries++ >= LL_FAR_TRIES)) || (!far && spare && !best && tries++ >= LL_FAR_TRIES)) break;
@@ -1855,7 +1869,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
         if (typeof keloNextFrame === 'function' && cands.length > 1) await keloNextFrame();
         // (and the machine gets there on its own tracks: with LA he was sent to a place beside the parked paver, "the way is blocked", BUG-547;
         // and on from there with the machine on it: it loaded the excavator in the garage yard and did not get out of it again, BUG-337)
-        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost) && (!c.move || typeof drvPlanFor !== 'function' || (await drvPlanFor(v, c)) !== null)) {
+        if (L !== false && (!best || L + 2 * c.r + c.t < best.cost) && (!c.move || typeof drvPlanFor !== 'function' || getsOut(await drvPlanFor(v, c)))) {
           // (plain: a place it does not get on from is kept too, but looked past: the paver was loaded beside the rig's own place and stood there on its deck)
           const on = !look || await llWayOn(ll, c.q, dest, v);
           if (!on && !plain) continue;

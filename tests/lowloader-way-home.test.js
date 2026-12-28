@@ -49,3 +49,20 @@ describe('a machine let down away from its place', () => {
     for (const [x, rotY, turns] of asks) assert.equal(runInCtx(game(), `llTurnsBeside({ x: ${x}, z: 0, rotY: ${rotY} }, { x: 100, z: 0 })`), turns, `${x} facing ${rotY}`);
   });
 });
+
+describe('out of its bay to where it is loaded', () => {
+  it('a way that sets off sideways is told from one ahead or back', () => {
+    const ctx = game(), at = '{ x: 80.65, z: -164, rotY: -Math.PI / 2 }';   // (the excavator in the Machine Park, facing the street)
+    const asks = [['[{ x: 87.4, z: -164 }, { x: 116.7, z: -164 }]', true], ['[{ x: 80.7, z: -150 }, { x: 116.7, z: -150 }]', false], ['[{ x: 80.7, z: -180 }]', false], ['[{ x: 80.7, z: -160 }, { x: 60, z: -160 }]', true]];
+    for (const [way, aside] of asks) assert.equal(runInCtx(ctx, `llSetsOffAside(${at}, ${way}, 11.3)`), aside, way);
+  });
+});
+
+describe('the rig standing along the edge of the planned ground', () => {
+  it('he finds the spot at its end where he can cross the edge', () => {
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/vehicles.js', 'js/scene.js']);
+    // (as it stood when the dozer was to be chained on: its middle at (87.4, -43.3), 14.4 u to either end)
+    const q = JSON.parse(runInCtx(ctx, `pointBlocked = (x, z) => Math.abs(x - 87.4) < 2.7 && Math.abs(z + 43.3) < 15; JSON.stringify(pathGridEdge({ x: 91.6, z: -46.3 }))`));
+    assert.ok(Math.abs(q.z + 43.3) >= 15 && Math.abs(q.z + 43.3) < 16 && q.x > 87, JSON.stringify(q));
+  });
+});

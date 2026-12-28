@@ -782,7 +782,8 @@ const RW_ARRIVE = 4;
 async function rwDrive(v, to, label, opts = undefined, near = RW_ARRIVE) {
       if (!v) return false;
       const x0 = v.x || 0, z0 = v.z || 0, r = await (opts ? driveVehicle(v, to, label, opts) : driveVehicle(v, to, label)), off = Math.hypot((v.x || 0) - to.x, (v.z || 0) - to.z);
-      if (r === false && !(off <= RW_ARRIVE && !v.broken && Math.hypot((v.x || 0) - x0, (v.z || 0) - z0) > 1)) return false;
+      // (near more than RW_ARRIVE: the roller need only be up behind the paver. 4.3 u off and held there it counted as not got to, and the hot mix was not laid, BUG-572)
+      if (r === false && !(off <= near && !v.broken && (near > RW_ARRIVE || Math.hypot((v.x || 0) - x0, (v.z || 0) - z0) > 1))) return false;
       return off <= near;
     }
 // Account for the actual time spent on the working pass. The drive to the
@@ -1370,7 +1371,10 @@ function proRoadMesh(e) {
           const p = rwAlong(e, e.culvert.d, s * (W / 2 + 1.25));
           const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.3), typeof finishMaterial === 'function' ? finishMaterial(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 'concrete') : new THREE.MeshStandardMaterial({ color: 0xc8c4bc }));
           wall.rotation.y = ang + Math.PI / 2;
-          wall.position.set(p.x, getIslandGroundHeight(p.x, p.z) - 0.61, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
+          // (by the lowest ground round its foot: on the farm's slope one end of it stood out, and the grader went 59 cm into it)
+          const dx = (e.toX - e.x) / (len || 1), dz = (e.toZ - e.z) / (len || 1); let foot = Infinity;
+          for (const u of [-0.8, -0.4, 0, 0.4, 0.8]) for (const w of [-0.15, 0.15]) foot = Math.min(foot, getIslandGroundHeight(p.x + dx * u + dz * w, p.z + dz * u - dx * w));
+          wall.position.set(p.x, foot - 0.65, p.z);   // (its top level with the shoulder, as a real one: standing out of the ground, his machines went through it, and higher the paver stuck on it, BUG-572)
           wall.castShadow = true;
           wall.name = 'culvert headwall';
           g.add(wall);

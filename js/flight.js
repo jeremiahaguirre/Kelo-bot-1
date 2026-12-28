@@ -580,7 +580,7 @@ function flyBalloonFrame() {
       const Bd = FLY_BOUNDS();
       const out = (w, l) => { const x = P.x + w.dx * l, z = P.z + w.dz * l; return flyWet(x, z) || x < Bd.x0 || x > Bd.x1 || z < Bd.z0 || z > Bd.z1; };
       const base = Math.max(FLY_BALLOON_LOW, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead), heights = [];
-      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 1) { const w = flyWindAt(h); heights.push({ h, w, score: (w.dx * gx + w.dz * gz) / (d || 1), out: out(w, Math.min(20, d)) && out(w, Math.min(60, d)) }); }   // (over the water's edge already: one that brings him back over land is good too, and what lies behind the goal is nothing to him)
+      for (let h = Math.ceil(base); h <= base + FLY_BALLOON_TOP; h += 1) { const w = flyWindAt(h); heights.push({ h, w, score: (w.dx * gx + w.dz * gz) / (d || 1), out: out(w, Math.min(20, d)) && out(w, Math.min(60, d)) }); }   // (over the water's edge already: one that brings him back over land is good too, and what lies behind the goal is nothing to him)
       // (the wind he is in would carry him out, and so would every other that brings him nearer)
       const shore = B.up && out(flyWindAt(u.alt || 0), 20) && !heights.some(q => q.score > 0.2 && !q.out);
       if (d < 6 || shore || now - B.bestAt > 20 || now - B.t0 > FLY_BALLOON_MAX_S) {
@@ -596,7 +596,7 @@ function flyBalloonFrame() {
       // the height that brings him nearest to the goal, counting where the turning wind takes him on the way up or down to it (a wind as good far
       // below was taken for the one he was in, and he went round in a circle; one that would carry him out only when there is no other)
       let bestH = base, bestS = Infinity;
-      for (const q of heights) { const sc = flyBalloonMiss(P, u.alt || 0, q.h, B.goal) + (q.out ? 60 : 0); if (sc < bestS - 0.5) { bestS = sc; bestH = q.h; } }
+      for (const q of heights) { const sc = flyBalloonMiss(P, u.alt || 0, q.h, B.goal) + Math.abs(q.h - (u.alt || 0)) * 0.8 + (q.out ? 60 : 0); if (sc < bestS - 0.5) { bestS = sc; bestH = q.h; } }
       u.balloonWant = bestH;
       // drift: with the wind at the height it is at now, at the wind's speed
       const w = flyWindAt(u.alt || 0);

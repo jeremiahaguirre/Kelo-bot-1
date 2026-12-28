@@ -316,7 +316,7 @@ function laSurfThinWant(cam) {
     }
 function laSurfThin(S, now) {
       const cam = camera, L = S.thinSeen, gone = !L || Math.abs(cam.position.x - L.x) + Math.abs(cam.position.y - L.y) + Math.abs(cam.position.z - L.z) > 12;
-      const wants = laSurfThinWant(cam), want = laSurfMark.on ? 0 : wants, go = Math.max(0, now - (S.thinAt || 0)) / 1000 * LA_SURF_THIN.ease;
+      const wants = laSurfThinWant(cam), want = laSurfMark.on ? 0 : wants, dt = Math.max(0, now - (S.thinAt || 0)), go = dt / 1000 * LA_SURF_THIN.ease;
       S.thinAt = now; (S.thinSeen = L || new THREE.Vector3()).copy(cam.position);
       const was = S.thin || 0; S.thin = gone ? want : was + Math.max(-go, Math.min(go, want - was));   // (a cut of the camera: at once)
       const T = S.plain.userData.thin, l = Math.min(2, Math.floor(S.thin)), k = laSurfSmooth(0, 1, S.thin - l), to = l < 2 ? T.rt[l] : null, R = S.rows, N = S.codesNow;
@@ -324,8 +324,8 @@ function laSurfThin(S, now) {
       const own = S.own && S.own.length === R.length ? S.own : (S.own = new Float32Array(R.length)), P = (R.length - 1) / LA_SURF.crests; for (let r = 0; r < R.length; r++) own[r] = R[r];
       if (k > 0 && to) for (let r = 0; r < R.length; r++) if (T.rk[r] === l) { const i = to[r]; R[r] += (R[i] - R[r]) * k; if (T.same[l][r]) N[r] += (S.codes[i] - N[r]) * k; }
       // (as a wave dies on the sand the next takes its place, and more of its rows stay than out there: they part slowly from those they lay on, or its whole face changed in one picture)
-      const W0 = laSurfNow.waves[laSurfNow.first].n; if (S.thinWave !== W0) { S.passAt = gone || S.thinWave !== W0 - 1 ? -1e9 : now; S.thinWave = W0; }
-      const pass = gone ? 1 : laSurfSmooth(0, 1, (now - S.passAt) / LA_SURF_THIN.pass);
+      const W0 = laSurfNow.waves[laSurfNow.first].n; if (S.thinWave !== W0) { S.passed = gone || S.thinWave !== W0 - 1 ? 1 : 0; S.thinWave = W0; }
+      S.passed = gone ? 1 : Math.min(1, S.passed + Math.min(100, dt) / LA_SURF_THIN.pass); const pass = laSurfSmooth(0, 1, S.passed);   // (a slow frame counts for a tenth of a second at most)
       if (pass < 1 && S.thin > 0) for (let r = 1; r <= 2 * P; r++) {
         const o = r + P, on = i => own[Math.max(0, i - P)], a = T.rk[o] < l ? on(T.rt[l - 1][o]) : k > 0 && T.rk[o] === l ? own[r] + (on(to[o]) - own[r]) * k : own[r];
         R[r] = a + (R[r] - a) * pass;

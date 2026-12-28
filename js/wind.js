@@ -660,7 +660,7 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
       state.isPracticing = true;
       const plain = v.name.replace(/^(an?|the)\s+/i, '');
       try {
-        const home = { x: v.x, z: v.z };
+        const bay = homeBayFor(v), home = bay ? { x: bay.x, z: bay.z } : { x: v.x, z: v.z };   // (its field, not where the wind last left it)
         const over = pick([{ x: 6, z: -2, label: 'over the town' }, { x: -8, z: 4, label: 'over the beach' }, { x: 14, z: -8, label: 'over the valley' }]);
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the balloon field';
@@ -672,16 +672,20 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
         await new Promise(r => setTimeout(r, 1500));
         const back = await driveVehicle(v, home, `Flying the ${plain} home to the balloon field`);
         if (!state.vehicles.includes(v)) return true;
-        if (back === false) return false;
-        // Back on its pad (it set down there, or right beside it if something was in the way)
-        if (Math.hypot(v.x - home.x, v.z - home.z) < 1.5) Object.assign(v, { x: home.x, z: home.z, rotY: 0 });
+        if (back === false && state.riding === v.id) return false;
+        // (it stands where it came down: on its field, or where the wind would take it no further and he fetches it later, js/flight.js)
+        const landedHome = Math.hypot(v.x - home.x, v.z - home.z) < 2.5;
+        if (!landedHome) {   // (the card said "Flying ... home" while it stood in the meadow and he walked off, and his diary knew nothing of it)
+          const at = vehicleLocationLabel(v); state.moodTitle = `Left the ${plain} ${/^(near|out|up|on) /.test(at) ? at : 'at ' + at}`.slice(0, 80);
+          state.speechBubble = 'It won\u2019t go home today. I\u2019ll fetch it when the wind is right.';
+        }
         renderVehicles3D();
         state.happiness = Math.min(100, state.happiness + 10);
         state.wonderLevel = Math.min(100, state.wonderLevel + 6);
         state.diaryEntries.unshift({
           time: originLabel, location: 'the sky above the valley', mood: `🎈 Flew the ${plain}`,
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: `Dear Diary, I lit the burner and the ${plain} lifted me high above the trees. I drifted ${over.label} on a ${windNow().label.toLowerCase()} day and came gently back down on the balloon field.`
+          text: `Dear Diary, I lit the burner and the ${plain} lifted me high above the trees. I drifted ${over.label} on a ${windNow().label.toLowerCase()} day and came gently back down ${landedHome ? 'on the balloon field' : 'where the wind let me, ' + vehicleLocationLabel(v) + '. I will fetch the balloon home when it turns'}.`
         });
         savePersistentBrainState();
         renderAllUI();

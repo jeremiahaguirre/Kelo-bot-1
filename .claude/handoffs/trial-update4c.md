@@ -1,4 +1,18 @@
-# Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
+# Update 4 join #7 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since then only check scripts. LA on, seed 7, each alone, one play each.
+## Step 1, left by #6: done
+1. New entries haul:paver (72,-140) and haul:paver far (100,-22) in scripts/all-jobs-list.cjs, out and home, ours / live.
+   Near: true / true, 114 / 1207 s, he touches 0 / 33.08 s. Live hauls it; ours goes on its own tracks (loading place 48 u off, trip 67 u: over LL_TRACKS_SHARE 2/3, js/lowloader.js, from fix/whole-roads BUG-572). For the coordinator to decide; not changed. He then says "There's no open ground near", though there is a place, only too far off.
+   Far: out, ours hauls and sets it down 0.3 u from the spot (589 s, 172 on the deck); live gives up after 132 s. Home, ours FAILS: false after 60 s, paver left 167 u from its bay, and the low-loader, sent home after, stands behind the paver at (125,-20), "in the way", 208 u off. No loss (live never gets there), but a find without a number; cause not looked for.
+2. Live's save with an opened quarry (QUARRY=1 scripts/live-old-save.cjs live ours): 0 page errors, record the same (one new field, notch), excavator and dump truck stand clear. Set up by script, not in the middle of a shift.
+3. Quarry in snow (day 20), four pictures looked at: snow lies on ground, bench and road, faces bare. A drill's shadow without the drill in one of them: only from a camera away from his; near him it is drawn.
+4. Heavy wrecker, excavator at its last place: body 693 / 697 s true. Engine: "running" at the parts washer at 1522 / 1528 s on both, he 0 / 0.47 s; what comes after the washer NOT played.
+5. Tractor with disc and rake: not brought home on live either (disc 64 / 83 u off, rake 52 / 64). No loss.
+A play straight to the west from (104.7,-110.2) failed on both and was taken out again: it proved nothing.
+## Next
+Step 2 of the job: merge what the coordinator names (whole-roads, cab-skins, farm-year, fresh-eyes with Camera and cards #1, main docs), then step 3, the final check. Free numbers from BUG-630 (coordinator, 17:43 UTC).
+
+# Before: Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.
 ## Done
 1. TESTED SHA f4d56e94e (game code of 08d560154): affected tests 245 files (2286 of 2287, the one was an edit of the job list, replaced by the checker's), smoke 0, both builds. The checker's list cac12e5f7 is in it.

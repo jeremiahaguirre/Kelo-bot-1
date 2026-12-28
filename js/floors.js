@@ -28,6 +28,7 @@ const FLOORS = {
   carpettile: { surface: 'carpet', size: [0.5, 0.5], joint: 0.001, jointColour: 0x101010, own: true, tint: 0.06, contrast: 1, rough: 1, shine: 0, relief: 1, wear: 0.2, stains: 0.05, air: 0.3 },
   asphalt:    { color: 0x5a5a58, surface: 'asphalt', contrast: 1, rough: 0.92, shine: 0.1, relief: 0.8, wear: 0.5, stains: 0.45, cracks: 0.7, air: 1 },
   gravel:     { surface: 'gravel', contrast: 0.9, rough: 0.96, shine: 0, relief: 1.2, wear: 0.4, stains: 0.2, air: 1 },
+  soil:       { surface: 'soil', contrast: 1, rough: 0.97, shine: 0, relief: 0.45, wear: 0.5, stains: 0.35, air: 1 },   // dug earth: a road's bed, its ditches
   treadplate: { surface: 'treadplate', contrast: 0.8, rough: 0.5, shine: 0.25, relief: 0.9, wear: 0.5, stains: 0.35, air: 0.6 }, // lifts, ramps
   sand:       { surface: 'sand', contrast: 1, rough: 0.95, shine: 0, relief: 0, wear: 0.15, stains: 0, air: 1 },
   ballast:    { surface: 'gravel', scale: 3.6, contrast: 1, rough: 0.96, shine: 0, relief: 1.6, wear: 0.4, stains: 0.35, air: 1 }, // crushed stone of 30 to 60 mm
@@ -107,6 +108,9 @@ const FLOOR_FRAG_MAP = `{
 	#ifdef KELO_FLOOR_SNOW
 	if ( keloSnow > 0.0 ) { // out of doors in winter: a dusting, and thin drifts some metres wide (BUG-562: roads and the depot's slab lay bare in the white)
 		floorDrift = keloSnow * min( 0.8, 0.16 + 0.66 * smoothstep( 0.5, 0.66, fSpot.b * 0.42 + fSpot.r * 0.28 + texture2D( floorSpots, fp * vec2( 0.075, 0.11 ) ).b * 0.3 + ( min( fLum, 2.0 ) - 1.0 ) * 0.14 ) );
+		#ifdef KELO_FLOOR_DRIFTED
+		floorDrift = keloSnow * min( 1.0, 0.7 + floorDrift * 0.45 ); // (a ditch: the snow of the meadow lies down into it)
+		#endif
 		floorR = mix( floorR, 0.9, floorDrift );
 	}
 	#endif
@@ -172,7 +176,7 @@ function floorMaterial(key, opts = {}) {
       };
       mat.defines = { ...mat.defines };
       const photo = P => { if (!('KELO_FLOOR_RICH' in mat.defines)) return; U.floorMap.value = P.map; if (P.normal) U.floorNor.value = P.normal; const m = S.mean ? S.mean.map(surfaceLin) : null, k = SURFACE_MEAN * (S.gain || 1); U.floorMean.value.set(...(m || [k, k, k])); /* (sent to the graphics card already: js/shaderwarm.js) */ };
-      if (F.snow && typeof SEASON_SNOW !== 'undefined') { mat.defines.KELO_FLOOR_SNOW = ''; U.keloSnow = SEASON_SNOW; }   // (snow: true for a floor out of doors at home)
+      if (F.snow && typeof SEASON_SNOW !== 'undefined') { mat.defines.KELO_FLOOR_SNOW = ''; U.keloSnow = SEASON_SNOW; if (F.drifted) mat.defines.KELO_FLOOR_DRIFTED = ''; }   // (snow: true for a floor out of doors at home; drifted: it lies there as in the meadow)
       if (F.size) mat.defines.KELO_FLOOR_PIECES = ''; if (F.own && F.size) mat.defines.KELO_FLOOR_OWN = '';  if (F.still === false) mat.defines.KELO_FLOOR_LOCAL = '';
       // (no other look on top: wall finishes, grime and scuffs keep off what is marked here)
       Object.assign(mat.userData, { floor: key, finish: 'floor', lookWear: true, lookWeather: 'none (a floor)', keepLook: true, laTile: 3 });

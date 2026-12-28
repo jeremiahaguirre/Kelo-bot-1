@@ -1,35 +1,16 @@
-# Driving #64 (2026-12-25 and 28), branch fix/whole-roads (from fix/driving-end cf1ec84a, trial/update4c 4dc1b2ed merged in). NOT live, no PR
-Steps of the task: 1 done, 2 nearly (see WHOLE ROADS), 3 looked at in each run, 4 NOT begun, 5 (BUG-577, tractors 2.5 to 3.1 % slower) NOT begun.
-## Cured (each found in a run)
-- roadworks.js rwClearLine/rwRoomFor: room for the whole machine, other vehicles, drawn things, ground, well inside the planner's grid; none beside the road: home to its bay (the mixer stood mid-road). rwTurnOf: only the machine whose turn it is stays on the line.
-- roadworks.js rwLineSteep (+ js/blasting.js): no line over ground steeper than DRV_MAX_GRADE. The farm's stop itself was the dozer's 84 cm heap past the road's end: js/earthworks.js feathers the load into the side windrows (EARTH_FEATHER, EARTH_BERM).
-- Paving: paver stays at the joint between two loads, roller behind it; hopper filled further back where the truck has no room past the end; within RW_ARRIVE and moved counts as there (rwDrive).
-- Culvert: headwalls level with the shoulder, pipe wholly under the ground: machines drive over it. (Standing 34 cm out they went through it, 338 cm; at 45 cm the paver stuck on it.)
-- BUG-584 js/driving.js drvInSea: past the grid's edge the sea was ground, the low-loader turned round in it. BUG-585 js/plants.js plantToPanel: from the west he never reached the asphalt plant's panel.
-- js/lowloader.js: let-down places reached with room to spare first (LL_EASY), what held the rig once is kept further off (drvState.articMet), a machine 1 to 2 u short goes on once the rig is home, way home looked at up to 260 u.
-- js/vehicles.js waitForDriveArrival: getting on along the planned way counts as progress (a slow machine on a long way round was given up after 40 s).
-- js/jobtools.js: the survey kit is laid clear of the machines. js/scatter.js, js/realism.js: grass keeps off his roads and concrete by their real width (rw; `hw` without `hd` blocked nothing).
-## The checker (scripts/solid-page.js)
-Vehicles: 'windrow', 'survey stake', 'survey flag' are no touch, by those exact names only. The road's bed, ditches and lines are named 'road ...' = ground, for the game (js/solid.js) and the checker.
-## WHOLE ROADS: see the end
-## NOT done / open
-- 80 trips beside live: tools ready by trial-update4/setup.sh; live = main 5045ba95 (worktree build). test:affected --base NOT run as a whole. smoke, build:web NOT run.
-- Pictures: roadpic.cjs (about 1.5 min a picture; paths from t/: ../w16). Only the subgrade of home 11 was looked at, before the grass cure. Grass-free road, concrete, finished road: NOT seen.
-- With LA the rig was held at (69,-100) with the paver on; it let it down and it went on by itself. LA rig did not get home from (105,2) (before the 260 u rule; not played again).
-- A new dump truck is worn out (oil) within one road, about 6000 game s: the check now services all vehicles at each step, the game does not. New, not numbered.
-- Heating the bitumen from 15 C takes about 15 min of game time: is that within "short job times"? Not changed.
-- The farm: soil roller "no path" from (-46,-39) to (-66,-60) once (that was the grid edge, cured after).
-- He, not vehicles: gloves in his hand 10 cm, 6 s on a walk with the farm run; parts of cabs 7 to 12 cm as he climbs (BUG-573, another machine's).
-## Tools (fix-whole-roads/)
-Run fix-solid-vehicles30/setup.sh <scratchpad>, copy fix-solid-vehicles32/* and fix-driving-end/* and then these into <scratchpad>/t, put your scratchpad path into them (sed). bld.sh <new name>; node mkroad.js; node mkstep.js; fr.sh tag "home:7 home:11 farm:8 la:9" <name> (four side by side, about 45 min); wx.sh <s> <files> waits for news. The runs print PROG lines and o/snap-*.json after each step. Never rebuild into a folder a run reads from.
-Check settings: as fix-driving-end.md, and oil and wear reset at each step.
-## WHOLE ROADS, plan to paint: NONE FINISHED YET. All four get through order, survey, clear, grade, drain, subgrade, base, compact and prime by themselves
-- home 7 (build 1a901c83, w16): first load laid and rolled (at 6025 game s); second load: the dump truck held at (90.1,-57.6) by the SPRAYER CART he had left at the road's end (seen by name). Cured after it (js/pushtools.js pushAside with `off`, js/roadworks.js rwWalkWith). 0 vehicle touches in 6866 game s.
-- home 11 (same build): first load laid, second: the truck held at (-68.9,-47.6), 3 u past the end. Most likely the same cart, NOT looked at by name.
-- farm 8 (build 5dd3599f, w17): heating the bitumen when I stopped it, nothing had held it.
-- LA 9 (w17): first load failed once: the dump truck 'stuck-at-edge' at (81.9,-24.2), then not got home from (94,-9) ('taking the dump truck back', 153 u off). NOT looked into; build before the cart's cure. On w14 its first load was laid (6514 game s).
-- Runs on the last code (build be36769b, w18): only begun, no result.
-FIRST for the next one: build the tip, all four again (fr.sh, CAP is 14500 game s; two paving loads need about 8000 to 9000), then stripe and the pictures. LA's truck is the next thing to look at.
-Paving alone (S10, home 7, build 03656ebb): true, 1644 game s, 0 vehicle touches. Roll alone (S11): true.
-## Tests on the last code
-road-*, job-recovery and push tests: 145 pass. lowloader* 37 pass and review2 15 pass, both before the last commits (paver at the joint and the cart came around then). test:affected as a whole, npm test, smoke, build:web: NOT run.
+# Driving #69 (2026-12-28), branch fix/whole-roads (Driving #68's handoff: git show 847898c9c:.claude/handoffs/fix-whole-roads.md). No PR.
+Code tip a0e0fdcff: trial/update4c 74984ff89 merged (87571b3c6), then the bike's rule and tests. Code of a0e0fdcff is tested; later commits are notes, tools and tables only.
+Checks on a0e0fdcff: test files picked with --base 7edc06497 (live): 628 files, 5388 of 5388; smoke 168 real models, 0 page errors; build:site and build:web good. Trips beside live (7edc06497), 80 parts, 220 trips: 0 lost, 4 won (bike to -10,6), touches from 2 cm up nowhere more than live; 21460 m for live's 21216, 13888 s for 12678. Every trip: fix-whole-roads/trips-table.txt.
+Longer by over 30 % and NOT traced: pickup into the garage hall and out (70 to 92 s, same 64 m), dump truck home without LA (24 to 35 s). The dump truck to 72,-60 (15 to 30 s) starts from another stop: with the trip before it 55 s for live's 52.
+## Done
+- LONG TRIPS, common cause: (1) waitForDriveArrival looked every 0.5 s whether a manoeuvring vehicle is near enough; now also 10 times a second whether it goes away again (dump truck's loop at its place). (2) A long truck (MAN_CORNER_LEN) whose turning spot is over DRV_SPOT_FAR 15 u off looks for a turn from where it stands first (js/driving.js). (3) manRouteAim (js/manoeuvre.js): the turn ends where it has room to stand. (4) fuelTowWay takes a stop only if the hose can be walked from with the trailer as that way leaves it.
+- What stays longer has a reason: compactor (parks at -34.5, meant), grader to 62,-106 and home (bay 51.9 beside Pass Road's lane: a turn out of the row), excavator 28 u further east (fuel trailer), short trips: getting in and out takes about 5 to 10 s longer (doors by hand), the metres are the same.
+- BIKE: js/bikehand.js; live's bike fails home from 0.8,7.8 as well (played). A plan of 3 or more times to and fro counts as none for a bike.
+- Tests changed: drive-back-off (far turning place only after no turn was found), solid.test WRITERS (bikehand.js 2), new bike-by-hand.test.js.
+- scripts/solid-parts.cjs drives: waits 0.6 s after setting him down. Without it his drawn body glided 190 u to the truck and the climb-in waited 80 s for it: a fault of the play, not of the game.
+## Open: BUG-630, haul:paver far (list of trial f4ddc918d; mkrun.js + hj.sh <build> <out>, traced, 4 min)
+Both builds alike up to the loading place, where the paver stands 0.2 u apart (the arrival rule). Set down at the far site, the low-loader at (154.5,-22) heading east finds NO way home on either build (artic-way-none after a few ms, three back-outs in vain) and stays with its tail at the paver. The paver at (131.7,-21.8), heading 3.0, has to turn west beside it, by short legs: on 74984ff89 it gets free at the third try (0.5 u off its place), on a0e0fdcff it gives up 31.9 u off. Luck by centimetres. Then nothing gets home on either (paver 167 / 181 u off, low-loader 232 u off both). To look at first: why no way home (the search's band round from and goal? is there a loop by the plants, the mixer's own way goes round 146..292, -22..-57), and pulling the low-loader on ahead when it finds none, so that the paver has room. Live gives up on the way out.
+## Next
+BUG-630, then home 11 and farm 8 whole (none begun), roads.jpg, BUG-618, 600, 605, 606. New, without number: the flat 16-cornered ground shadow under every land vehicle (contactShadow, js/vehicles.js), on live too; it also counts in the bike's measured size (BUG-594).
+## Tools
+Trips: trial-update4/setup.sh <S>/T, live's results from trips-live.tar.xz into T/o, table.l (part order, build name in column 2), q.sh table.l 3, cmp.py T/o. tr.sh <build> <la> <parts> traces, cmp2.py compares, t/trc.py prints. bikefilm.py makes the bike's film part (paths by sed). Trips play on the game's own clock: tests may run beside them.

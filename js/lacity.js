@@ -819,6 +819,12 @@ function laNavPlace(W, id, door, via = [], at = door) {
     }
 
 // The shortest walk between two nodes (Dijkstra; the graph is small)
+// Where something solid held him up a while ago (js/lalife.js laTurnBack) he goes another way, when there is one
+function laNavShut(a, b) {
+      const L = typeof laLifeNow !== 'undefined' && laLifeNow.shutAt; if (!L || !L.length) return 0;
+      const dx = b.x - a.x, dz = b.z - a.z, l = dx * dx + dz * dz || 1;
+      return L.some(q => { const k = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / l)); return Date.now() - q.t < LA_SHUT_MS && Math.hypot(a.x + dx * k - q.x, a.z + dz * k - q.z) < 2.5; }) ? 400 : 0;
+    }
 function laNavPath(W, from, to) {
       const N = W.nav, dist = new Map(), prev = new Map(), open = new Set(N.nodes);
       N.nodes.forEach(n => dist.set(n, Infinity));
@@ -828,7 +834,7 @@ function laNavPath(W, from, to) {
         open.forEach(n => { const d = dist.get(n); if (d < ud) { ud = d; u = n; } });
         if (!u || u === to) break;
         open.delete(u);
-        N.adj.get(u).forEach(e => { if (!open.has(e.n)) return; const nd = ud + e.d; if (nd < dist.get(e.n)) { dist.set(e.n, nd); prev.set(e.n, u); } });
+        N.adj.get(u).forEach(e => { if (!open.has(e.n)) return; const nd = ud + e.d + laNavShut(u, e.n); if (nd < dist.get(e.n)) { dist.set(e.n, nd); prev.set(e.n, u); } });
       }
       if (from !== to && !prev.has(to)) return null;
       const out = [to];

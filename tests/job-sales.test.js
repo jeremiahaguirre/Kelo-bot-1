@@ -37,8 +37,8 @@ for(const first of ['order','shop','blocked']){
     assert.deepEqual(await sale(`
       F.flour=10;order();list({farm:{flour:true,kg:10}});
       state.botPos={x:100,z:100};arrivalRadius=()=>0;
-      travelTo=async spot=>{if('${first}'==='shop')markListingSold('one');if('${first}'!=='blocked')state.botPos={...spot}};
-      waitForArrival=async()=>{};
+      // (on foot, the goods in his arms: js/orders.js)
+      waitForArrival=async()=>{if('${first}'==='shop')markListingSold('one');if('${first}'!=='blocked')state.botPos={...state.targetPos}};
       const delivered=await vorderDeliverAndFulfil('order');
       if('${first}'!=='blocked'){markListingSold('one');markListingSold('one')}
       return JSON.stringify([delivered,F.flour,F.earnings,shop.sold.length,V.completed.length,V.open.length]);

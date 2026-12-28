@@ -56,6 +56,16 @@ function lakeFrozen() {
       return iceThicknessCm() > 0;
     }
 
+// What the ice looks like, in his words: as applyIceLook draws it, or he called an all but clear skin "hard and white" (BUG-648)
+const ICE_CLEAR_CM = 5, ICE_THICK_CM = 15;
+function iceLookWords(cm = iceThicknessCm()) { return cm < ICE_CLEAR_CM ? 'skin' : cm < ICE_THICK_CM ? 'dark' : 'thick'; }
+const ICE_SAY = {
+  edge: { skin: "There's a thin skin of ice on the lake. I'm not stepping on that.", dark: "The lake has gone hard and dark. I'm not stepping on it until I know it holds.", thick: "The lake has frozen hard, and snow drifts over it. I'm not stepping on it until I know it holds." },
+  first: { skin: 'A thin skin of ice lies over the lake! I can still see the water under it. Could it ever hold me?', dark: 'The whole lake has frozen over. The ice is dark, like glass. It looks like I could walk on it... but could I?', thick: 'The whole lake has frozen hard, and snow drifts over it. It looks like I could walk on it... but could I?' },
+  diary: { skin: 'the cold put a thin skin of ice on the lake, so clear that I could see the water under it. That would never hold me, and deep water is right below it.', dark: 'the cold turned the top of the lake into dark, smooth ice. It looks solid enough to walk on, but deep water is still under it.', thick: 'the cold turned the top of the lake into ice. It looks solid enough to walk on, but deep water is still under it.' },
+  mind: { skin: 'a thin, clear skin of ice has formed on the lake; it could not hold you', dark: 'the lake has frozen over, dark and smooth, and you do not know yet whether it would hold you', thick: 'the lake has frozen hard, with drifts of snow on it, and you do not know yet whether it would hold you' }
+};
+
 // Which winter it is, so he tests the ice again each year
 function winterId(w = worldNow()) {
       return w.dayOfYear >= 356 ? w.year : w.year - 1;
@@ -90,7 +100,7 @@ function iceStepBlocked(p, from = null) {
         lastIceEdgeNote = Date.now();
         state.speechBubble = state.knowsIceRule
           ? "I won't step on the ice until I've checked how thick it is."
-          : "The lake has gone hard and white. I'm not stepping on it until I know it holds.";
+          : ICE_SAY.edge[iceLookWords()];
         if (!state.isPracticing && !state.isBusy) doWhenFree(() => iceOuting('At the Edge of the Ice'), { key: 'ice-outing' });
       }
       return true;
@@ -273,7 +283,7 @@ function applyIceLook() {
         iceSheet.visible = cm > 0;
         // Thin new ice is dark and see-through; thick ice is white and solid
         const k = Math.min(1, cm / 25);
-        iceSheet.material.opacity = Math.min(1, 0.55 + 0.75 * k);   // (nothing of the water shows through 15 cm: it need not be drawn)
+        iceSheet.material.opacity = Math.min(1, 0.7 + 0.5 * k);   // (nothing of the water shows through 15 cm: it need not be drawn)
         if (typeof lakeWaterMesh !== 'undefined' && lakeWaterMesh) lakeWaterMesh.visible = iceSheet.material.opacity < 1;
         iceSheet.material.color.setHex(0x8fb3cf).lerp(_weatherIceWhite, k);
       }
@@ -582,11 +592,12 @@ async function firstLookAtIce(originLabel) {
         state.customPlaceName = 'the edge of the frozen lake';
         state.targetPos = spot;
         state.moodEmoji = '🧊';
-        state.moodTitle = 'Looking at the frozen lake';
+        const look = iceLookWords();
+        state.moodTitle = look === 'skin' ? 'Looking at the first ice on the lake' : 'Looking at the frozen lake';
         renderAllUI();
         if (!(await walkThere(spot, 'the lake'))) return false;
         state.botRotY = 0;
-        state.speechBubble = "The whole lake has turned hard and white. It looks like I could walk on it... but could I?";
+        state.speechBubble = ICE_SAY.first[look];
         if (typeof playEmote === 'function') playEmote('think', 3500);
         renderAllUI();
         await new Promise(r => setTimeout(r, 4000));
@@ -594,9 +605,9 @@ async function firstLookAtIce(originLabel) {
           ? "Last time the water closed right over my head. I'm not stepping out there until I know it holds."
           : "If it cracks, the water under it is deep. I'd better find out first.";
         state.diaryEntries.unshift({
-          time: originLabel, location: 'the frozen lake', mood: '🧊 The lake turned solid',
+          time: originLabel, location: 'the frozen lake', mood: look === 'skin' ? '🧊 The first ice' : '🧊 The lake turned solid',
           vitals: typeof needsVitalsText === 'function' ? needsVitalsText() : '',
-          text: "Dear Diary, the cold turned the top of the lake into ice. It looks solid enough to walk on, but deep water is still under it. I didn't step on it. I'll find out how people know when ice is safe."
+          text: "Dear Diary, " + ICE_SAY.diary[look] + " I didn't step on it. I'll find out how people know when ice is safe."
         });
         savePersistentBrainState();
         renderAllUI();
@@ -884,7 +895,7 @@ function weatherSummaryForAI() {
       if (cm > 0) {
         if (iceKnownSafeNow()) parts.push(`the lake is frozen ${cm} cm thick and you tested it this winter: you can walk on it (choose a destination with z above 9.5)`);
         else if (state.knowsIceRule) parts.push(`the lake is frozen; you know ice must be ${ICE_SAFE_CM} cm thick to hold you, but you have not tested it this winter, so you stay off it until you drill a test hole`);
-        else parts.push('the lake has turned hard and white and you do not know yet whether it would hold you');
+        else parts.push(ICE_SAY.mind[iceLookWords(cm)]);
       }
       return parts.length ? parts.join('; ') : 'clear';
     }

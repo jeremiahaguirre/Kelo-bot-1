@@ -13,6 +13,7 @@
   // The northern lights: three folded curtains low in the north, behind every hill (at the far plane, like the sky), brightest along
   // their lower edge, in fine rays, green below and violet above. They stand still over the land as he walks, like stars.
   const AURORA_BANDS = [[0, 1.5, 0.13, 0.30, 1], [-0.5, 1.0, 0.24, 0.26, 0.6], [0.55, 0.9, 0.2, 0.24, 0.5]];   // middle and half width (rad, 0 is north), foot, height, strength
+  // (its folds never turn back over themselves, 0.07 * 9 + 0.01 * 23 is less than the least half width: there hard bright wedges stood in them)
   function buildAuroraCurtains() {
     const N = 72, at = [], idx = [];
     AURORA_BANDS.forEach((b, k) => { for (let i = 0; i <= N; i++) for (let j = 0; j < 2; j++) at.push(i / N, j, k); for (let i = 0; i < N; i++) { const q = k * (N + 1) * 2 + i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } });
@@ -21,7 +22,7 @@
       uniforms: { time: { value: 0 }, glow: { value: 0 }, bands: { value: AURORA_BANDS.map(b => new THREE.Vector4(b[0], b[1], b[2], b[3])) }, power: { value: AURORA_BANDS.map(b => b[4]) } },
       vertexShader: `uniform float time; uniform vec4 bands[3]; uniform float power[3]; varying vec3 vAt; varying float vPower;
         void main() { int k = int(position.z + 0.5); vec4 b = bands[k]; float s = position.x * 2.0 - 1.0, w = position.z * 2.1;
-          float a = b.x + s * b.y + 0.07 * sin(s * 9.0 + time * 0.05 + w) + 0.03 * sin(s * 23.0 - time * 0.08 + w);
+          float a = b.x + s * b.y + 0.07 * sin(s * 9.0 + time * 0.05 + w) + 0.01 * sin(s * 23.0 - time * 0.08 + w);
           float e = b.z + 0.05 * sin(s * 4.0 + time * 0.04 + w) + 0.02 * sin(s * 13.0 - time * 0.06) + position.y * b.w * (0.75 + 0.25 * sin(s * 6.0 + time * 0.07 + w));
           vAt = vec3(position.x, position.y, position.z); vPower = power[k];
           vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * vec3(sin(a) * cos(e), sin(e), -cos(a) * cos(e)), 1.0); gl_Position = p.xyww; }`,

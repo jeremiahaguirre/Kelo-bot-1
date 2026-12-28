@@ -19,6 +19,7 @@ const talkUi = {
   booted: false,
   key: '',
   stick: true,          // keep the thread pinned to the newest message
+  scrollTop: 0,         // where it was scrolled to last
   unseen: 0,            // new messages that arrived while you were scrolled up
   lastCount: 0,
   lastAnnounced: null,
@@ -682,12 +683,16 @@ function talkInit() {
       // Scrolling: pinned to the newest message unless you scroll up
       box.addEventListener('scroll', () => {
         const near = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
-        if (near !== talkUi.stick) {
+        // (only a scroll up leaves the newest message: the box also gets shorter when the suggestions below it wrap)
+        const up = box.scrollTop < talkUi.scrollTop - 0.5;
+        talkUi.scrollTop = box.scrollTop;
+        if (near ? !talkUi.stick : talkUi.stick && up) {
           talkUi.stick = near;
           if (near) talkUi.unseen = 0;
           talkRenderJump();
         }
       }, { passive: true });
+      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (talkUi.stick) box.scrollTop = box.scrollHeight; }).observe(box);
       talkEl('talkJumpLatest')?.addEventListener('click', () => { talkScrollToLatest(false); input.focus({ preventScroll: true }); });
 
       // Buttons inside the thread (it is rebuilt, so one listener on the box)

@@ -223,7 +223,8 @@ async function importBrain(file) {
       try {
         // (the website's storage holds about 5 MB; the files on Windows and the phone can hold far more)
         if (!file || file.size > (keloSaveStore.isDisk() ? 400 : 15) * 1024 * 1024) throw new Error('File is missing or too large');
-        let parsed = JSON.parse(await file.text());
+        let parsed;
+        try { parsed = JSON.parse(await file.text()); } catch (e) { throw new Error('this file is not a backup of Kelo-1'); }
         // (the Life tab's Export save holds the same keys: js/longterm-data.js exportAllSaveData)
         if (parsed && parsed.app === 'kelo-1-world') parsed = { format: 'kelo1-brain', exportedAt: parsed.exportedAt, data: parsed.keys };
         if (!parsed || parsed.format !== 'kelo1-brain' || typeof parsed.data !== 'object') throw new Error('Not a Kelo-1 brain backup');

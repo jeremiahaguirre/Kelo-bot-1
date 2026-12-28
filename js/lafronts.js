@@ -62,7 +62,7 @@ function laFrSign(W, text, w, h, opts = {}) {
       } else mat.emissive.setHex(0xffdcae);
       mat.roughness = 0.6; mat.userData.finish = 'sign';
       W.nightMats = W.nightMats || [];
-      W.nightMats.push({ mat, on: opts.on !== undefined ? opts.on : letters ? 1.1 : 0.3, day: 0, prop: 'emissiveIntensity' });
+      W.nightMats.push({ mat, on: opts.on !== undefined ? opts.on : letters ? 1.1 : 0.3, day: letters ? LA_SIGN_DAY : 0, prop: 'emissiveIntensity' });
       return m;
     }
 // Words printed on a curved awning (laHwAwning's own curve), a centimetre off the cloth, from t0 to t1 down it

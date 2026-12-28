@@ -189,7 +189,7 @@ async function eatSomething(originLabel = 'Hungry') {
       state.isPracticing = true;
       try {
         const before = state.fullness;
-        const ripe = state.gardenPlots.filter(p => p.growth >= 40);
+        const ripe = typeof worldNow === 'function' && worldNow().season === 'Winter' ? [] : state.gardenPlots.filter(p => p.growth >= 40);   // (nothing to pick in the snow: he ate peaches off the tree at 22:30 in December)
         const atGarden = ripe.length > 0;
         const food = atGarden ? pick(ripe).name : pick(['a hazelnut croissant', 'a bowl of soup', 'a toasted bagel', 'a slice of peach pie']);
         const bed = atGarden ? gardenBedOf(food) : null, loc = bed ? { building: TOWN_LOCATIONS.garden.building, ...bed.stand } : TOWN_LOCATIONS[atGarden ? 'garden' : 'cafe'];

@@ -1,0 +1,6 @@
+// mksnap.js where snap.json name : j/froad-<name>.js = the road going on from that snapshot (o/snap-<tag>-NN-<step>.json), everything standing where it stood
+const fs = require('fs'), [, , W, F, NAME] = process.argv, S = fs.readFileSync(F, 'utf8'), key = F.match(/-([a-z]+)\.json$/)[1];
+fs.writeFileSync(`j/froad-${NAME}.js`, fs.readFileSync(`j/froad-${W}d.js`, 'utf8').replace('t.step = 3;', () => `{ const Q = ${S}, J = t.data, e = Q.edits.find(q => q.id === Q.J.id); t.step = RW_STEPS.findIndex(q => q[0] === '${key}') + 1;
+  for (const q of Q.veh) { let v = state.vehicles.find(o => o.name === q.name); if (!v) { state.toolInventory.push(q.name); v = registerVehicle(q.name); } if (v) Object.assign(v, { x: q.x, z: q.z, rotY: q.rotY, fuel: 100 }); }
+  for (const o of state.worldEdits) removeEditMesh(o.id); state.worldEdits = Q.edits; state.digSites = Q.digs; earthVersion += 100; if (typeof refreshTerrainAround === 'function') refreshTerrainAround((e.x + e.toX) / 2, (e.z + e.toZ) / 2, 40); for (const o of Q.edits) renderEdit(o); renderVehicles3D();
+  Object.assign(J, { x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, width: e.width, editId: e.id, reached: true, headwalls: true, pavedAt: 1 }); e.task = t.id; await wait(4000); }`));

@@ -88,6 +88,7 @@ function earthFlush(force) {
       P.x0 = P.z0 = Infinity; P.x1 = P.z1 = -Infinity;
       if (typeof refreshTerrainAround === 'function') refreshTerrainAround(cx, cz, r);
       if (typeof drvTerrainGrid !== 'undefined') drvKeyAt = 0;
+      if (typeof rwGroundMoved === 'function') rwGroundMoved(cx, cz, r);   // (his road's bed there is laid on it anew: js/roadworks.js)
     }
 
 // --- The dozer ----------------------------------------------------------------------------------------

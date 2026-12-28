@@ -1,0 +1,1 @@
+const s=require('fs').readFileSync('/tmp/claude-0/s/062756894468/scratchpad/J/all-jobs-list.cjs','utf8'); const i=s.indexOf("add('haul:' + n, `")+"add('haul:' + n, ".length, j=s.indexOf('})()`);',i)+5; const to=[100,-22]; process.stdout.write(eval(s.slice(i,j)));

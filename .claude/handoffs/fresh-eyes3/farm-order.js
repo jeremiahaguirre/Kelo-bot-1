@@ -1,0 +1,7 @@
+// (for --do of play-check on a farm save: one farm order, brought by himself. ORDER: potato | flour | eggs)
+const what = 'WHAT'; const V = vorderEnsureState(), before = JSON.stringify({ p: farm2State().store.potato, e: farm2State().store.eggs, f: farmState().flour });
+const r = what === 'flour' ? { type: 'farm_flour', label: 'flour', need: 2, unit: 'bags' } : { type: 'farm_produce', key: what, label: FARM_RETAIL[what].label, need: 5, unit: 'x' };
+V.open = [{ id: 'vo-t', kind: 'farmgoods', ref: 't', title: what === 'flour' ? '2× 10 kg stone-ground flour' : `Farm order: ${r.need}× ${what}`, status: 'accepted', payout: 45, fairPrice: 45, expiresAtHour: 1e9, reqs: [r] }];
+const N = (...a) => window.__notes.push(a.join(' ')); let last = ''; setInterval(() => { const s = state.moodTitle + ' | holds ' + (carriedObject ? carriedObject.userData.itemName || 'a thing' : 'nothing'); if (s !== last) { last = s; N('CARD', s, '| at', state.botPos.x.toFixed(0), state.botPos.z.toFixed(0)); } }, 200);
+freeQueue.length = 0; for (let i = 0; i < 900 && !(keloIsFree() && !state.isBusy && !state.riding); i++) { await wait(500); freeQueue.length = 0; } put(335, -62); state.isPracticing = false; await wait(1500); N("START");
+const ok = await vorderDeliverAndFulfil('vo-t'); await wait(9000); N('ENDED', ok, before, JSON.stringify({ p: farm2State().store.potato, e: farm2State().store.eggs, f: farmState().flour }), state.moodTitle, '|', state.speechBubble); window.__over = true; return ok;

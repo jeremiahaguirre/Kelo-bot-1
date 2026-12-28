@@ -1074,11 +1074,11 @@ function* laBuildCafe(W) {
       laCounter(g, L.cx + 4.5, L.cz, 4, 1.0, Math.PI / 2, wood, cream, 1.33);   // worktop 0.9 m over the floor at kerb height
       yield;
       // the patio on its west side
-      const tables = [];
+      const tables = [], shade = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.9, side: THREE.DoubleSide }); shade.userData.finish = 'canvas';   // (cloth: without a finish of its own it was given stone, spotted like a cow)
       for (let i = 0; i < 4; i++) {
         const x = L.x0 + 1.8 + (i % 2) * 0.0, z = L.z0 + 3 + i * ((L.d - 6) / 3);
         laCyl(g, 0.7, 0.7, 0.06, M.white, x, 1.05, z, 14); laCyl(g, 0.06, 0.06, 1.0, M.steel, x, 0.53, z, 6); laCyl(g, 0.04, 0.04, 2.6, M.steel, x, 2.1, z, 6);
-        const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.6, side: THREE.DoubleSide })); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
+        const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), shade); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
         intChairLA(g, x, z - 1.3, 0);
         tables.push({ x, z });
       }

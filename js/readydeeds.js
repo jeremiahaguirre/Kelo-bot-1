@@ -15,7 +15,7 @@ const READY_DEEDS = [
     when: () => !lakeFrozen(), about: 'lake ripples', wonder: 'Where does a ripple go when it reaches the shore?', say: 'The water never does the same thing twice.',
     diary: 'I stood at the edge of the lake and watched the ripples come in until I lost count.' },
   { key: 'shore-ice', title: 'Looking at the ice on the lake', emoji: '🧊', place: 'the edge of the lake', spot: () => ({ x: 1, z: siteShoreZ(1) - 1.1 }), face: s => ({ x: s.x, z: s.z + 10 }), act: 'inspect',
-    when: () => lakeFrozen(), about: 'the frozen lake', wonder: 'How does water decide where to start freezing?', say: 'Look at that. The whole lake has gone hard.',
+    when: () => lakeFrozen(), about: 'the frozen lake', wonder: 'How does water decide where to start freezing?', say: 'Look at that. There is ice on the lake.',
     diary: 'I crouched at the edge of the lake and had a close look at the ice.' },
   { key: 'flowers', title: 'Looking closely at the wildflowers', emoji: '🌼', place: 'the wildflowers west of the cafe', spot: () => ({ x: -28.9, z: 3.3 }), face: () => ({ x: -27.9, z: 3.3 }), act: 'inspect',
     when: now => now.season === 'Spring' || now.season === 'Summer', about: 'wildflowers', wonder: 'How does a flower know which way is up?', say: 'Hold on, look at these. So much care in something so small.',

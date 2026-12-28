@@ -266,6 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
     normalizeKeloSkins();
     const owned = state.skins.owned.filter(id => id !== keloEquippedSkinId());
     if (owned.length) equipKeloSkin(owned[Math.floor(Math.random() * owned.length)]);
+    else showToast('This is the only look he owns. Unlock another one first.');
   });
 });
 

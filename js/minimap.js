@@ -625,8 +625,12 @@ function renderChangesMapPanel() {
 function changesMapFlyTo(c) {
       if (!c || typeof exploreFlyTo !== 'function') return;
       exploreFlyTo({ x: c.x, z: c.z, dist: 18 });
-      // On a phone the menu covers the world: close it so you can see the spot
-      if (window.matchMedia('(max-width: 639px)').matches) document.getElementById('btnCloseMenu')?.click();
+      menuShowWorld();
+    }
+
+// On a phone the menu covers the world: close it, so what was asked for can be seen
+function menuShowWorld() {
+      if (document.body.classList.contains('menu-open') && window.matchMedia('(max-width: 639px)').matches) document.getElementById('btnCloseMenu')?.click();
     }
 
 function initChangesMap() {
@@ -642,6 +646,7 @@ function initChangesMap() {
         // Anywhere else: fly to that spot of the sheet
         const S = MINIMAP_SHEETS[changesMap.sheet];
         if (typeof exploreFlyTo === 'function') exploreFlyTo({ x: S.x0 + X / cv.width * S.w, z: S.z0 + Z / cv.height * S.h, dist: changesMap.sheet === 'north' ? 60 : 24 });
+        menuShowWorld();
       });
       // A button for each sheet, above the map (the valley first: the town and everything he changes)
       const bar = document.createElement('div');

@@ -84,7 +84,7 @@ describe('Workshop hangar: routes go through door 5', () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
       ${SETUP}
-      setTimeout = f => { Promise.resolve().then(f); return 1; };   // (it pauses between searches, one a frame)
+      WAY.LONG_MS = 10000; let T = performance.now(); performance.now = () => T; setTimeout = (f, ms = 0) => { T += ms; Promise.resolve().then(f); return 1; };   // (it pauses between searches, one a frame; he looks again for WAY.LONG_MS, js/findaway.js, on this clock)
       const walks = [];
       tripWalk = pts => { walks.push(pts.map(p => ({ x: +(p.x - S.x).toFixed(2), z: +(p.z - S.z).toFixed(2) }))); return Promise.resolve(); };
       renderAllUI = () => {};

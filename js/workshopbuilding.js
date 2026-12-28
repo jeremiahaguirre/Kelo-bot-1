@@ -2502,14 +2502,14 @@ async function wsWalkOut(site, cur) {
       const len = (a, r) => r.reduce((n, p, i) => n + Math.hypot(p.x - (i ? r[i - 1] : a).x, p.z - (i ? r[i - 1] : a).z), 0);
       // (a door that is shut before him: out by another, and all shut: he looks again, js/findaway.js)
       const shut = new Set(), at = () => (indoorTrip.pos ? { x: indoorTrip.pos.x - S.x, z: indoorTrip.pos.z - S.z } : here);
-      let best = null;
+      let best = null; const H = { title: '', card: '' };
       for (const t0 = performance.now(); ;) {
         const doors = wsExits(site).filter(e => !shut.has(e.name));
         best = doors.length ? await wsShortestWayOut(site, at(), doors, len) : null;
         const late = performance.now() - t0 > WAY.LONG_MS;
-        if (!best && late) break;
-        if (!best) { shut.clear(); await tripPause(WAY.AGAIN_MS); continue; }
-        const e = best.e, y = wsFloorY(1); workshopTrip.exitBy = e.name; wayOther++;
+        if (!best && late) { wayCardOff(H); break; }
+        if (!best) { wayCard(H, 'looking for a way out'); shut.clear(); await tripPause(WAY.AGAIN_MS); continue; }
+        const e = best.e, y = wsFloorY(1); wayCardOff(H); workshopTrip.exitBy = e.name; wayOther++;
         try { await tripWalk([...best.route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]); const end = e.out[e.out.length - 1]; return { x: end.x, z: end.z }; }
         catch (x) { if (!x || !x.solid) throw x; shut.add(e.name); if (late) { best = null; break; } }
         finally { wayOther--; }

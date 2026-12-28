@@ -162,7 +162,7 @@ const FCAM_SIDE = 0.75, FCAM_UP = 0.3;      // what it looks at: this far right 
 const FCAM_FOV_IN = 56, FCAM_UP_IN = 0.02, FCAM_NEED = 2.8;
 const FCAM_ORBIT_MS = 3000;
 const FCAM_ZOOM = [0.6, 2.4];               // the player's zoom, as a share of the usual distance
-const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5;
+const FCAM_BLOCK_S = 0.3, FCAM_CLEAR_S = 1.4, FCAM_LOST_S = 1.5, FCAM_OUTSIDE_S = 4;
 const FCAM_IN_SPEED = 5, FCAM_OUT_SPEED = 1.8;   // units a second, drawing in and letting out (faster out of a very close view)
 const FCAM_CORNER_S = 0.35;                 // so long before a house of LA comes between them it follows him round
 const FCAM_MIN = 1.2;                       // never drawn in closer than this
@@ -468,7 +468,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   } else V.stuckT = 0;
   V.round = round;
   // (no way at all, for longer than a moment: a clean cut to right behind him, in front of what is there)
-  if (V.stuckT > 2.5 && !round) {
+  // (nor one along his steps that gets it nowhere: he in his room, the lens still outside it, FCAM_OUTSIDE_S long)
+  if (V.stuckT > 2.5 && (!round || V.lostT > FCAM_OUTSIDE_S)) {
+    V.lostT = 0;
     const wall = cast(S, dir, 0.1, dist + 1), g = at(Math.max(0.6, Math.min(dist, wall - EXPLORE_ARM_KEEP)));
     P.x = g.x; P.y = g.y; P.z = g.z; V.stuckT = 0; V.cuts++;
     return P;
@@ -659,10 +661,75 @@ function fcamFrame(dt) {
   fcamFadeStep(T, dt);
 }
 
+// Is he at work on the spot? Welding is building (state.isBuilding, js/shopmaker.js), not practising: his hands counted for nothing there, and the plasma
+// table's beam stood before them for a whole seam
+function fcamAtWork() { return typeof state !== 'undefined' && !state.isWalking && !state.riding && Boolean(state.isPracticing || state.isBusy || (typeof weldRig !== 'undefined' && weldRig.active)); }
+
 // Some work is all in front of him: straight behind him his back hid the arc for the whole weld (BUG-333). While he welds the view stands this far round to the
 // open side of the table, so arc, torch and hood are seen; behind him again when he is done. (radians from right behind him; 0: right behind)
 const FCAM_WORK_SIDE = 0.95;
-function fcamWorkSide() { return typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld') ? FCAM_WORK_SIDE : fcamLineSide(); }
+// (to the side where head and hands are seen best, fcamSightCost, and that one as long as he stays at that seam: on the floor pallet one side is the plasma table)
+const fcamWeld = { side: 0, x: 0, z: 0 };
+function fcamWorkSide() {
+  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide(); }
+  const W = fcamWeld, k = keloGroup.position;
+  if (!W.side || Math.hypot(k.x - W.x, k.z - W.z) > 0.8) { const y = keloGroup.rotation.y + Math.PI, c = s => fcamSightCost(fcamSightSpot(y + s)); W.x = k.x; W.z = k.z; W.side = c(-FCAM_WORK_SIDE) < c(FCAM_WORK_SIDE) - 0.4 ? -FCAM_WORK_SIDE : FCAM_WORK_SIDE; }
+  return W.side;
+}
+// Where he stands at his work and head or hands have not been seen for a while, the view swings slowly to the nearest side that shows them, and stays there
+// until he walks on or it is hidden there too. What only stands between has faded by then: this is for what never fades (what he works with, a
+// building's frame) and for his own back.
+const FCAM_SIGHT_S = 2, FCAM_SIGHT_TURN = 0.7, FCAM_SIGHTS = [0.5, -0.5, 0.95, -0.95, 1.3, -1.3, 1.7, -1.7, 2.1, -2.1];   // (seconds hidden before it swings; radians a second)
+const fcamSight = { t: 0, ago: 0, yaw: null, x: 0, z: 0, rest: 0 };
+const fcamSightP = { x: 0, y: 0, z: 0 }, fcamSightD = { x: 0, y: 0, z: 0 }, fcamSightW = new THREE.Vector3();
+// Where the lens would stand that way round (yaw) from him, as far off as there is room; .room: how far
+function fcamSightSpot(yaw) {
+  const V = fcamView, S = V.s, len = V.base * V.zoom, cp = Math.cos(V.basePitch), h = Math.sin(V.basePitch), x = Math.sin(yaw) * cp, z = Math.cos(yaw) * cp;
+  const r = Math.max(0.5, Math.min(len, fcamCast(S, { x, y: h, z }, 0.1, len + 1) - 0.6, V.box ? fcamBoxRoom(V.box, S, x, h, z, FCAM_BOX_KEEP) : Infinity)), P = fcamSightP;
+  P.x = S.x + x * r; P.y = S.y + h * r; P.z = S.z + z * r; P.room = r;
+  return P;
+}
+// What is hidden from there: 3 for his head, 1 for each hand; a tenth of it where the thing between fades
+function fcamSightLine(P, w, stop) {
+  const D = fcamSightD, x = w.x - P.x, y = w.y - P.y, z = w.z - P.z, L = Math.hypot(x, y, z); let c = 0;
+  if (L < stop + 0.1) return 0;
+  D.x = x / L; D.y = y / L; D.z = z / L;
+  for (const q of fcamNear) {
+    if (!q.solid || !(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
+    if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
+    return 1;
+  }
+  return c;
+}
+// (his own body: a line that passes his spine nearer than his chest is wide, before it gets to the hand)
+function fcamSightBack(P, w) {
+  const k = keloGroup.position, dx = w.x - P.x, dz = w.z - P.z, a = Math.hypot(dx, dz) || 1, x = k.x - P.x, z = k.z - P.z, t = (x * dx + z * dz) / a;
+  return t < a - 0.1 && Math.abs(x * dz - z * dx) / a < 0.27;
+}
+function fcamSightCost(P) {
+  const head = keloHead.getWorldPosition(fcamSightW); let c = 3 * fcamSightLine(P, head, 0.5);
+  for (const h of [keloRightHand, keloLeftHand]) { const w = h.getWorldPosition(fcamSightW); c += fcamSightBack(P, w) ? 0.8 : fcamSightLine(P, w, 0.35); }
+  return c;
+}
+const fcamSightHidden = c => c >= 1.6;   // (his head, or both hands)
+function fcamSightYaw(V, dt) {
+  const S = fcamSight, k = keloGroup.position;
+  if (!V.on || !fcamAtWork() || Math.hypot(k.x - S.x, k.z - S.z) > 0.9 || typeof keloHead === 'undefined' || !keloHead || !keloRightHand || !keloLeftHand) { S.t = 0; S.rest = 0; S.yaw = null; S.x = k.x; S.z = k.z; return null; }
+  S.ago += dt; if (S.ago < 0.2) return S.yaw;
+  const gone = Math.min(0.4, S.ago); S.ago = 0; S.rest = Math.max(0, S.rest - gone);
+  S.t = fcamSightHidden(fcamSightCost(V.p)) ? S.t + gone : Math.max(0, S.t - gone * 0.5);
+  if (S.t < FCAM_SIGHT_S || S.rest) return S.yaw;
+  const back = fcamWrapAngle(keloGroup.rotation.y + Math.PI), from = exploreCam.cur.yaw, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = fcamSightCost(V.p);
+  let best = null, most = was - 0.7;
+  for (const b of FCAM_SIGHTS) {
+    const P = fcamSightSpot(back + b); if (P.room < need) continue;
+    const c = fcamSightCost(P) + 0.12 * Math.abs(b) + 0.1 * Math.abs(fcamWrapAngle(back + b - from));
+    if (c < most) { most = c; best = back + b; }
+  }
+  S.t = 0; S.rest = best === null ? 6 : 4;   // (nowhere better: not asked again at once)
+  if (best !== null) S.yaw = best;
+  return S.yaw;
+}
 // The electronics line and its benches (js/electronics.js elAtWork): the board lies on them right before his chest, and at most steps his back hid it (BUG-358).
 // To the side with more room at that machine, and to that one as long as he stands there
 const FCAM_LINE_SIDE = 1.25;   // (further round than at the welding table: the board lies closer to his chest)
@@ -698,7 +765,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), back = surf ? surf.yaw : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   if (touched) { V.yawV = 0; V.turnTo = null; V.bias = 0; V.lift = 0; } else {
     if (back !== null) V.back = back;
@@ -710,7 +777,8 @@ function fcamWalkGoal(dt) {
       // (a spring with no overshoot, and never faster than FCAM_TURN)
       const d = fcamWrapAngle(V.turnTo - g.yaw), w = 2.6;
       V.yawV += (d * w * w - 2 * w * V.yawV) * Math.min(dt, 0.05);
-      V.yawV = Math.max(-FCAM_TURN, Math.min(FCAM_TURN, V.yawV));
+      const top = sight !== null ? FCAM_SIGHT_TURN : FCAM_TURN;
+      V.yawV = Math.max(-top, Math.min(top, V.yawV));
       const step = V.yawV * dt;
       g.yaw += Math.abs(step) > Math.abs(d) && step * d > 0 ? d : step;
       if (Math.abs(d) < 0.02 && Math.abs(V.yawV) < 0.05) { V.turnTo = null; V.yawV = 0; }
@@ -852,9 +920,18 @@ const fcamFades = new Map();   // mesh -> { own, copy, k: how far faded, hold: s
 let fcamFadeLook = 0;
 const fcamFadeFirst = new WeakMap();   // material -> its first see-through copy
 // (a mesh drawn many times over, a row of trees or lamps, is one thing to the renderer: only a small one fades)
+// What hangs behind what he drives is his too: the feed mixer was gone behind the tractor, a grey plate of it left standing in the yard
+function fcamTowed(o) {
+  if (typeof state === 'undefined' || !state.riding) return false;
+  const h = state.tripState && state.tripState.hitch, t = h && h.tow === state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[h.trailer] : null;
+  for (let p = o; p; p = p.parent) if ((t && p === t) || (p.userData && p.userData.vsVehicle)) return true;
+  return false;
+}
 function fcamFadeable(o) {
   if (typeof laSurfer !== 'undefined' && laSurfer.on && (o === laSurfLeash.mesh || o === laSurfLeash.strap || laSurferOwns(o))) return false;   // (his surfboard and its leash: they are his, js/lasurfer.js)
   if (o.userData.fcamRow) return true;
+  if (fcamTowed(o)) return false;
+  if (o.parent && (o.parent.userData.fadeWhole || o.parent.userData.solidDoor)) return true;   // (a door's leaf, whatever its building says: the milk house's shut between them, never faded, and was all there was to see for a minute)
   if (o.userData.fcamKeep) return false;   // (the Kuber he rides in: he is seen through its glass, and a car in one piece would go like a ghost)
   if (!o.isInstancedMesh) return true;
   if (!o.boundingSphere) o.computeBoundingSphere();
@@ -915,9 +992,11 @@ function fcamFadeMachine(o) {
   const m = fcamMachineOf(o), all = m ? fcamFadeAll([m]) : null;
   return all && all.length <= FCAM_MACHINE_MESHES ? all : null;
 }
+// While he welds, the Workshop's machines round the bay are none of his work, however near they stand (the plasma table beside the floor pallet)
+function fcamNotHis(o) { return typeof weldRig !== 'undefined' && weldRig.active && Boolean(fcamMachineOf(o)); }
 // The machine he stands at, at work: it goes only where it hides his head, not for his hands, his legs or what comes in a moment
 function fcamHisMachine(o) {
-  if (state.isWalking || (!state.isPracticing && !state.isBusy)) return false;
+  if (!fcamAtWork() || (typeof weldRig !== 'undefined' && weldRig.active)) return false;   // (while he welds none is, fcamNotHis)
   const m = fcamMachineOf(o); if (!m) return false;
   const b = fcamMachineBox.setFromObject(m), k = keloGroup.position;
   return fcamGap([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], k.x, null, k.z) < FCAM_AT_MACHINE;
@@ -958,7 +1037,7 @@ function fcamFadeEnd(o, f) {
 // before torch and part, a hand's breadth beside the line to his middle)
 const _fcamHand = [new THREE.Vector3(), new THREE.Vector3()];
 function fcamHands() {
-  if (typeof state === 'undefined' || state.isWalking || state.riding || !state.isPracticing && !state.isBusy || typeof keloLeftHand === 'undefined' || !keloLeftHand || !keloRightHand) return [];
+  if (!fcamAtWork() || typeof keloLeftHand === 'undefined' || !keloLeftHand || !keloRightHand) return [];
   // (and 20 cm outside each, seen from the lens: a post right beside them covers his forearm and cuts the picture in two)
   const P = fcamView.p, out = [];
   [keloRightHand, keloLeftHand].forEach((h, i) => {
@@ -973,12 +1052,12 @@ const FCAM_HAND_ON = 0.35, FCAM_HIS_REACH = 1.5, FCAM_WORK_SIZE = 6, FCAM_LOW = 
 const fcamGap = (b, x, y, z) => Math.hypot(Math.max(b[0] - x, x - b[3], 0), y === null ? 0 : Math.max(b[1] - y, y - b[4], 0), Math.max(b[2] - z, z - b[5], 0));
 function fcamWorksWith(c) {
   const b = c.box, k = keloGroup.position; if (!b || !k || Math.max(b[3] - b[0], b[5] - b[2]) > FCAM_WORK_SIZE) return false;
-  if (state.riding || (!state.isPracticing && !state.isBusy)) return false;   // (a step to the side between two moves of a job is still the job)
-  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) return true;
+  if (state.riding || (!state.isPracticing && !state.isBusy && !(typeof weldRig !== 'undefined' && weldRig.active))) return false;   // (a step to the side between two moves of a job is still the job)
+  for (const w of _fcamHand) if (fcamGap(b, w.x, w.y, w.z) < FCAM_HAND_ON) return !fcamNotHis(c.o);
   if (fcamGap(b, k.x, null, k.z) > FCAM_HIS_REACH) return false;
   // (the point of it nearest to him: before him, not beside or behind)
   const a = keloGroup.rotation ? keloGroup.rotation.y : 0, x = Math.max(b[0], Math.min(b[3], k.x)) - k.x, z = Math.max(b[2], Math.min(b[5], k.z)) - k.z, l = Math.hypot(x, z);
-  return l > 1e-3 && (x * Math.sin(a) + z * Math.cos(a)) / l > 0.5;
+  return l > 1e-3 && (x * Math.sin(a) + z * Math.cos(a)) / l > 0.5 && !fcamNotHis(c.o);
 }
 // What stands right before the lens fades too, between it and him or not: on the way round behind him it passed the welding bay's crane post a hand's
 // breadth off, and for three pictures there was nothing but its dark side (BUG-332). A look over the whole picture, from where the lens is and from

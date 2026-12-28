@@ -41,7 +41,7 @@ function renderAllUI() {
       hudSetText(document.getElementById('bubbleMoodTitle'), stripCoords(state.moodTitle));
       hudSetText(document.getElementById('bubbleAutonomyTag'), activePlaceLabel.slice(0, 40));
       const speech = document.getElementById('bubbleSpeech');
-      const words = `"${stripCoords(state.speechBubble)}"`;
+      const said = stripCoords(state.speechBubble || '').trim(), words = said ? `"${said}"` : '';   // (nothing said: no empty quotes)
       if (speech && speech.textContent !== words) {
         speech.textContent = words;
         speech.scrollTop = 0;

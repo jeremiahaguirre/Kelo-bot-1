@@ -3607,6 +3607,24 @@ function keloEveryFrame(fn) {
       if (typeof fn === 'function') keloFrameHooks.push({ fn, failed: false });
     }
 
+// What he does at a place is said when he is there: till then the card says the way ("Unplugging the e-scooter" stood on it while he ran 120 units to it).
+// keloStepAt('Unplugging the e-scooter', 'the e-scooter', { x, z }): "Going to the e-scooter" until he is within near of it, the step's own words from then
+// on. Another text set meanwhile stands, and ends it. speech (may be left out) comes with the step
+const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0 };
+function keloStepAt(title, place, at, speech = '', near = 5) {
+      const S = keloStep, b = state.botPos;
+      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near) { S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
+      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near });
+      state.moodTitle = S.way; renderAllUI();
+    }
+function keloStepFrame() {
+      const S = keloStep; if (!S.way) return;
+      if (state.moodTitle !== S.way) { S.way = ''; return; }
+      const b = state.botPos; if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) return;
+      S.way = ''; state.moodTitle = S.title; if (S.speech) state.speechBubble = S.speech; renderAllUI();
+    }
+keloEveryFrame(keloStepFrame);
+
 // Scripted motion (a plane pushed by hand, a truck bed tipping, an item dropped in the pit) waits for
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is
 // smooth and runs at the same pace at any frame rate. In a hidden tab (no frames) a slow timer

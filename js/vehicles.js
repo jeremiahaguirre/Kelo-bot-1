@@ -2064,8 +2064,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
       if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
-        state.moodTitle = 'Unplugging the e-scooter';
-        renderAllUI();
+        keloStepAt('Unplugging the e-scooter', 'the e-scooter', SCOOTER_DOCK);
         if (!(await scooterCableTo(v, false))) return keloCantReach(v);
         if (state.riding) return false;
       }

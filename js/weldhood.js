@@ -43,16 +43,17 @@ function weldHoodWhen(name, then, file = 'weld-hood') {
       const rec = typeof wshGlb === 'function' ? wshGlb(file) : null; if (rec && rec.promise) rec.promise.then(() => { const q = weldHoodPart(name, file); if (q) then(q); });
     }
 // The hood, shell down. Before its file is there: nothing to see, but its size is known (the shelves measure what they are given)
-function buildWeldHoodModel() {
+function buildWeldHoodModel(kind = 'hood') {   // (or a face shield, js/facegear.js FACE_GEAR)
+      const K = kind === 'hood' ? { file: 'weld-hood', node: 'weld_hood' } : FACE_GEAR[kind];
       const g = new THREE.Group(), [w, h, d] = WELD_HOOD.box; g.name = 'weldHood';
       const size = new THREE.Mesh(new THREE.BoxGeometry(w * WELD_U, h * WELD_U, d * WELD_U)); size.position.set(0, -0.01, 0.06); size.visible = false; g.add(size);
       Object.assign(g.userData, { gear: null, shell: null, lens: null, marks: null, tip: 0, fit: [1, 1, 1] });
-      weldHoodWhen('weld_hood', c => {
+      weldHoodWhen(K.node, c => {
         const u = g.userData, find = n => c.getObjectByName(n); g.remove(size); g.add(c);
         u.gear = find('hood_gear'); u.shell = find('hood_shell'); u.lens = find('hood_lens'); u.lens.material = u.lens.material.clone();
         u.marks = { l: find('hood_grip_l'), r: find('hood_grip_r'), strap: find('hood_strap_mark'), pad: find('hood_pad_mark') };
         weldHoodFit(g, u.fit); weldHoodTip(g, u.tip); if (weldRig.built && weldRig.parts.hoodOnHook === g) syncWeldRig();
-      });
+      }, K.file);
       return g;
     }
 // The shell swung on its knobs: 0 down before his face, WELD_HOOD.up out of the way
@@ -174,7 +175,7 @@ function weldHoodFrame(dt) {
       if (W) {
         const want = weldRig.hoodDown ? 0 : WELD_HOOD.up; weldRig.hoodAngle += (want - weldRig.hoodAngle) * (1 - Math.exp(-(weldRig.hoodDown ? 18 : 8) * dt)); weldHoodTip(W, weldRig.hoodAngle);
       }
-      [W, g].forEach(h => { const l = h && h.userData.lens; if (!l) return; const dark = weldRig.arc && h === W; l.material.color.setHex(dark ? 0x060a07 : 0x3a7a50); });
+      [W, g].forEach(h => { const l = h && h.userData.lens; if (!l || /clear/.test(l.material.name)) return; const dark = (weldRig.arc || (typeof faceGear !== 'undefined' && faceGear.dark && weldRig.hoodAngle > -0.5)) && h === W; l.material.color.setHex(dark ? 0x060a07 : 0x3a7a50); });
       // His aerial is a spring: the shell's back edge lays it down behind it, and it stands up again
       if (typeof keloAntenna !== 'undefined' && keloAntenna) {
         let edge = -9; if (W && W.visible) edge = WELD_HOOD.crown - W.userData.tip; else if (M.on && M.s > 4) edge = WELD_HOOD.crown - g.userData.tip - 1.25 * (1 - (M.s - 4));
@@ -183,7 +184,8 @@ function weldHoodFrame(dt) {
     }
 // Put on (dir 1) or hung up (dir -1). True when it is there
 async function weldHoodCarry(dir) {
-      const P = weldRig.parts, s = weldSetupState(), g = P.hoodOnHook, M = weldHoodMove; if (!g || !keloHead) return false;
+      const P = weldRig.parts, s = typeof faceGear !== 'undefined' && faceGear.moving ? {} : weldSetupState(), g = P.hoodOnHook, M = weldHoodMove;   // (js/facegear.js: another one, the Studio's hangs where it hung)
+      if (!g || !keloHead) return false;
       Object.assign(M, { on: true, dir, s: dir > 0 ? 0 : 5, waits: 0 });
       if (dir < 0) { weldRig.hoodDown = false; for (let i = 0; i < 40 && Math.abs(weldRig.hoodAngle - WELD_HOOD.up) > 0.02; i++) await weldWait(50); }
       const pose = weldRig.pose = { kind: 'hood', go: false, there: false }; let t = 0;

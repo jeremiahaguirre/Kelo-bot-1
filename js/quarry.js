@@ -627,6 +627,34 @@ async function quarryFallbackDrive(v, spot) {
       await farmUnboard(v);
       return false;
     }
+const QUARRY_DRILL_MIN = 5;   // game minutes for the row of holes (it was 15; Jeremiah: realistic but short)
+// Where the shot rock lies and is loaded: thrown forward off the face, down on the yard's floor at the foot of the lowest bench. Loaded up at the face
+// itself, once that lay on a bench, the excavator and the dump truck went up and down its sheer 7 m front, where there is no ramp
+const QUARRY_NOSE = Math.PI * 3 / 4, QUARRY_TRACKS = 130;   // (facing the hill from the yard; units it still goes on its own tracks, 80 m)
+function quarryMuckAt(face) {
+      if (typeof getAnalyticalGroundHeight !== 'function') return face;
+      const top = SITE.quarry.floorY + 1, k = Math.SQRT1_2, far = Math.hypot(face.x - QUARRY_MOUTH.x, face.z - QUARRY_MOUTH.z);
+      let d = 12;
+      while (d < far && getAnalyticalGroundHeight(QUARRY_MOUTH.x - (d + 1.5) * k, QUARRY_MOUTH.z - (d + 1.5) * k) < top) d += 0.5;
+      return { x: QUARRY_MOUTH.x - d * k, z: QUARRY_MOUTH.z - d * k };
+    }
+// Where the excavator and the dump truck wait for the shot, on the open floor east of the plant: the nearest that is far enough from this face.
+// (Straight away from the charge was the middle of the crusher's yard: the truck never got there, and there was no second shift)
+const QUARRY_WAIT = { excavator: [[-166, -236], [-146, -212]], truck: [[-160, -222], [-146, -227]] };
+function quarryWaitSpot(v, face) {
+      const p = (QUARRY_WAIT[v.kind] || []).find(q => Math.hypot(q[0] - face.x, q[1] - face.z) > BLAST_MACHINE_DIST + 3);
+      return p ? { x: p[0], z: p[1] } : null;
+    }
+// The excavator to the rock, nose to it: its cab stands straight over its tracks as he climbs in and out then. It turns 8 u out, where its boom has room to
+// come round, and goes in straight. A short way it goes on its own tracks, back from where it waited for the shot; a long one on the low-loader
+async function quarryBringExcavator(ex, spot) {
+      const say = 'Driving the excavator to load the shot rock', out = { x: spot.x + 8 * Math.SQRT1_2, z: spot.z + 8 * Math.SQRT1_2 }, off = () => Math.abs(Math.atan2(Math.sin((ex.rotY || 0) - QUARRY_NOSE), Math.cos((ex.rotY || 0) - QUARRY_NOSE)));
+      if (Math.hypot(ex.x - spot.x, ex.z - spot.z) < 1.5 && off() < 0.2) return true;
+      const own = Math.hypot(ex.x - spot.x, ex.z - spot.z) < QUARRY_TRACKS;
+      const there = await driveVehicle(ex, out, say, own ? { rotY: QUARRY_NOSE, ownPower: true, stayIn: true } : { rotY: QUARRY_NOSE });
+      if (there === false && !own) return false;
+      return driveVehicle(ex, spot, say, { rotY: QUARRY_NOSE, ownPower: true, seated: state.riding === ex.id });
+    }
 // Work done from a machine's seat where it stands: he walks to it, climbs in, works, and climbs out again. false when he can't get to it
 async function quarryInSeat(v, work) {
       if (typeof vehClimbIn !== 'function' || typeof boardingSpot !== 'function') return work();
@@ -653,13 +681,13 @@ async function quarryShift() {
         // (his leather gloves by the crusher, on the way to the face; back there as he starts it, js/leathergloves.js)
         if (typeof gloveAtPlace === 'function') await gloveAtPlace('quarry', true);
         // 1. drill a row of holes behind the face
-        if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(15), 'digging', 'Drilling the blast holes', work))) return 'stuck';
+        if (!(await quarryWorkAt({ x: face.x - 3, z: face.z - 3 }, jobMinutesMs(QUARRY_DRILL_MIN), 'digging', 'Drilling the blast holes', work))) return 'stuck';
         // 2. charge them and fire from well back (blastRock, js/blasting.js: consuming 1 explosives unit). When
         // blastRock will not fire (no safe firing point, a machine it could not move, someone near, the face out
         // of reach, not far enough back) there is no blast at all: the shift waits and says why.
         if (typeof blastRock === 'function') {
           if (!(await quarryWorkAt({ x: S.office.x, z: S.office.z + 6 }, jobMinutesMs(1), 'normal', 'Fetching explosives from the magazine', work))) return 'stuck';
-          const res = await blastRock(face, { r: 4.5, forQuarry: true });
+          const res = await blastRock(face, { r: 4.5, forQuarry: true, waitAt: v => quarryWaitSpot(v, face) });
           if (!(res && res.ok)) {
             const why = String((res && res.why) || 'it was not safe to fire').slice(0, 80);
             // (a diary line only: the quarry's log is the record of shifts done)
@@ -681,20 +709,21 @@ async function quarryShift() {
       }
       // 3. load the shot rock with the excavator, 4. haul it to the crusher in the dump truck
       const ex = quarryMachine(QUARRY_EXCAVATOR_RE), tr = quarryMachine(QUARRY_TRUCK_RE);
-      const faceSpot = { x: face.x + 5, z: face.z + 5 }, loadSpot = { x: face.x + 9, z: face.z + 6 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
+      const muck = quarryMuckAt(face), faceSpot = { x: muck.x + 6, z: muck.z + 6 }, loadSpot = { x: muck.x + 10, z: muck.z + 7 }, crushSpot = { x: S.crusher.x - 8, z: S.crusher.z };
       if (!work.delivered) {
         if (!tr || (!ex && !work.loaded) || (typeof driveVehicle !== 'function' && typeof farmBoard !== 'function')) return 'broken';
         if (!work.loaded) {
           if (typeof driveVehicle === 'function') {
             if (typeof readyToOperate === 'function' && !readyToOperate(ex.name, ex)) return 'broken';
-            if ((await driveVehicle(ex, faceSpot, 'Driving the excavator to load the shot rock')) === false) return 'machine out of reach';
+            if ((await quarryBringExcavator(ex, faceSpot)) === false) return 'machine out of reach';
           } else if (ex && typeof farmBoard === 'function') {
             if (!(await quarryFallbackDrive(ex, faceSpot))) return 'stuck';
           }
           if (typeof driveVehicle === 'function') {
             if (typeof readyToOperate === 'function' && !readyToOperate(tr.name, tr)) return 'broken';
-            // (its arm out of the way first, then the truck side on to it: it had driven up under the arm, cab first)
-            if (typeof excavatorReady === 'function') await excavatorReady(ex, face);
+            // (its arm out of the way first, from its seat, then the truck side on to it: it had driven up under the arm, cab first. Nose to the
+            // rock it is out of the way already)
+            if (typeof excavatorReady === 'function' && Math.abs(Math.atan2(Math.sin((ex.rotY || 0) - QUARRY_NOSE), Math.cos((ex.rotY || 0) - QUARRY_NOSE))) > 0.35) await quarryInSeat(ex, () => excavatorReady(ex, muck));
             let there = false;
             for (const q of typeof excavatorLoadSpots === 'function' ? excavatorLoadSpots(ex, tr, loadSpot, crushSpot) : []) if ((there = (await driveVehicle(tr, q, 'Bringing the dump truck to the face', { rotY: q.rotY })) !== false)) break;
             if (!there && (await driveVehicle(tr, loadSpot, 'Bringing the dump truck to the face')) === false) return 'machine out of reach';
@@ -709,12 +738,12 @@ async function quarryShift() {
               // (from its seat: he had stood beside the truck while it dug and swung by itself)
               const dug = await quarryInSeat(ex, async () => {
                 for (let i = work.buckets || 0; i < 3; i++) {
-                  const got = await excavatorCycle(ex, face, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
+                  const got = await excavatorCycle(ex, muck, tr ? { x: tm ? tm.position.x : tr.x, z: tm ? tm.position.z : tr.z, truck: tr } : faceSpot, 0.5, true);
                   if (got === null) return false;   // (its arm did not get there)
                   work.buckets = i + 1;
                   if (tr) { tr.load = (tr.load || 0) + 1; if (typeof renderVehicles3D === 'function') renderVehicles3D(); }
                 }
-                await excavatorReady(ex, face);   // (off the truck again, it drives out from under it)
+                await excavatorReady(ex, muck);   // (off the truck again, it drives out from under it)
                 return true;
               });
               if (!dug) return 'machine out of reach';

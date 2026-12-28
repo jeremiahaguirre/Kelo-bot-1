@@ -1,0 +1,34 @@
+'use strict';
+// js/roaddrain.js: the drain under a road he builds: dug, the pipe rolled in, headwalls poured, shovelled shut; nothing drives over it meanwhile
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+const play = body => { const { run } = loadBundle(); return run(`(async () => { ${body} })()`).then(r => JSON.parse(JSON.stringify(r))); };
+const ROAD = `const e = { id: 'r1', type: 'road', pro: true, stage: 'graded', x: 0, z: 0, toX: 30, toZ: 0, width: 5.6, ditches: true, culvert: { d: 0.5, open: true, k: 1 } }; state.worldEdits = [e]; worldObstacles.length = 0;`;
+const WORK = `${ROAD} const did = [], ex = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, mixer = { id: 'mx', name: 'A concrete mixer truck', x: 0, z: 0 }, used = [];
+  const t = { id: 't', title: 'Road', step: 3, status: 'active', data: { editId: 'r1', width: 5.6, ditched: true, lengthM: 18, areaM2: 60 } }; state.agenda = [t]; rwEdit = () => e; rwGearOwned = k => (k === 'excavator' ? EX : null); findVehicle = () => mixer;
+  rwSay = () => {}; rwRender = () => {}; savePersistentBrainState = () => {}; rwNeeds = () => ({ culvert: 1 }); rwUse = (k, a) => used.push(k + a); hasItem = () => true; useReadyMixFor = () => used.push('mix'); gainSkill = () => {}; setCarriedObject = () => {}; earthWait = async () => {}; rwClearLine = async () => {};
+  driveVehicle = async (v, to, label, o) => { did.push(v.id); if (v.id === 'ex' && NOROOM) return false; Object.assign(v, { x: to.x, z: to.z, rotY: (o && o.rotY) || 0 }); return true; }; keloAtVehicle = () => true; vehClimbIn = async () => {}; vehClimbOut = async () => {}; excavatorRest = async () => true; tripReverse = async () => true;
+  walkToJobSpot = async p => { did.push('walk'); state.botPos = { ...p }; return true; }; rwDrainSpade = () => {}; rwDrainMove = async (q, key, to) => { did.push(key + to); q.culvert[key] = to; return true; }; rwDrainBucket = async (x, q, T, i) => { did.push('bucket'); q.culvert.dug = i + 1; return true; };`;
+const RUN = `const out = []; for (let i = 0; i < 9; i++) { const r = await RW_STEP_RUN.drain(t); out.push(r); if (r !== false) break; } return [out, did.filter(q => q !== 'walk'), used, e.culvert, e.headwalls, t.data.headwalls];`;
+describe('the drain under his road', () => {
+  it('dug by the excavator, the pipe in, forms, both walls, shut: in that order, the pipe and the concrete used once', async () => {
+    const [out, did, used, c, h, jh] = await play(`const EX = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, NOROOM = false; ${WORK.replace("ex = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, ", '')} ${RUN}`);
+    assert.deepEqual(out, [false, false, false, true]);
+    assert.deepEqual(did, ['ex', ...Array(6).fill('bucket'), 'pipe1', 'mx', 'wall1', 'wall2', 'fill1', 'fill2', 'fill3']);
+    assert.deepEqual(used, ['culvert1', 'mix']); assert.deepEqual(c, { d: 0.5 }); assert.ok(h && jh);
+  });
+  it('no room for the excavator: he digs it with the shovel, and it is not left', async () => {
+    const [out, did] = await play(`const EX = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, NOROOM = true; ${WORK.replace("ex = { id: 'ex', name: 'A KX308 excavator', x: 0, z: 0, rotY: 0 }, ", '')} ${RUN}`);
+    assert.equal(out[out.length - 1], true); assert.ok(!did.includes('bucket')); assert.deepEqual(did.slice(1, 7), ['dug1', 'dug2', 'dug3', 'dug4', 'dug5', 'dug6']);
+  });
+  it('while it is open the trench, the spoil and the pipe are in the way, and put back when the list is made anew; shut, nothing is', async () => {
+    const r = await play(`${ROAD} const n = () => { rwDrainLook = -1e9; rwDrainFrame(); return worldObstacles.filter(o => o.roadDrain).length; }, out = [n()]; e.culvert.dug = 6; out.push(n()); worldObstacles = []; out.push(n()); e.culvert.pipe = 1; out.push(n());
+      const mid = worldObstacles.some(o => obstacleProbe(o, 15, 0).d <= 0), past = worldObstacles.some(o => obstacleProbe(o, 22, 0).d < 3); e.culvert = { d: 0.5 }; out.push(n()); return [out, mid, past];`);
+    assert.deepEqual(r, [[1, 3, 3, 2, 0], true, false]);
+  });
+  it('a culvert from an older save lies under the ground already: no trench, nothing in the way', async () => {
+    const r = await play(`${ROAD} e.culvert = { d: 0.5 }; rwDrainLook = -1e9; rwDrainFrame(); return [rwDrainOpen(e), rwDrainOpen({}), worldObstacles.length];`);
+    assert.deepEqual(r, [false, false, 0]);
+  });
+});

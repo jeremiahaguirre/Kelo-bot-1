@@ -1009,9 +1009,10 @@ const RW_STEP_RUN = {
       if (!dug) return 'unreachable';
       await rwWorkMinutes(rwSectionMinutes(e, d0, d1, 4), started);
       e.ditches = true;
-      e.culvert = { d: 0.5 };
+      // (a road's own drain is dug, laid and shut next, js/roaddrain.js: its pipe lies there beside where the trench goes, brought with the excavator)
+      e.culvert = e.culvert && e.culvert.open ? e.culvert : J.runway || typeof rwLayDrain !== 'function' ? { d: 0.5 } : { d: 0.5, open: true, k: rwDrainSide(e, findVehicle('mixer')) };
       rwRender(e);
-      { const a = rwShare(J, need, 'culvert'); rwUse('culvert', a); rwUsedFor(J, 'culvert', a); }
+      if (!e.culvert.open) { const a = rwShare(J, need, 'culvert'); rwUse('culvert', a); rwUsedFor(J, 'culvert', a); }
       if (J.runway) return true;   // a runway section: ditches and its culverts; no headwalls
       J.ditched = true;
       if (typeof gainSkill === 'function') gainSkill('excavator', 'driving the excavator', 4);
@@ -1020,10 +1021,15 @@ const RW_STEP_RUN = {
     }
     if (!J.headwalls) {
       // Concrete headwalls at both ends of the culvert, from his own batch plant
-      if (!hasItem(/ready.?mix/i)) {
-        const r = await rwFreeFor(() => runBatchPlant('pad', 'For the culvert headwalls on my road.', 'Concrete for the Road'));
-        if (r !== true) return r;
+      const pour = async () => (hasItem(/ready.?mix/i) ? true : rwFreeFor(() => runBatchPlant('pad', 'For the culvert headwalls on my road.', 'Concrete for the Road')));
+      if (e.culvert && e.culvert.open) {
+        const truck = findVehicle('mixer');
+        if (!truck && (e.culvert.pipe || 0) >= 1) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
+        return rwLayDrain(t, e, truck, pour);
       }
+      // (a culvert an older save has under the ground already)
+      const r = await pour();
+      if (r !== true) return r;
       const mixer = findVehicle('mixer');
       // (no mixer truck, or he could not get to it: no headwalls poured, nothing used)
       if (!mixer) { rwSay(t, `${t.title}: the culvert headwalls wait`, 'The ready-mix needs the mixer truck to get to the culvert, and I don\'t have one here.'); return false; }
@@ -1465,6 +1471,7 @@ function proRoadMesh(e) {
       }
       // (the pipe and the walls themselves are under the ground, where nobody sees them: a real headwall's top is level with the shoulder. Drawn as
       // solid blocks 5 and 10 cm under it his machines, that turn off the road over them, went through them: BUG-572)
+      if (typeof rwDrainOpen === 'function' && rwDrainOpen(e)) g.add(rwDrainMesh(e));
       if (e.culvert && e.headwalls && !e.runway) side(rwCulvertGeo(e, W), 'culvert', { floor: 'concrete', color: 0xb4b2ab, plain: true, extra: { vertexColors: true } }, 'road culvert top');
       // Survey stakes with orange flagging along both edges (gone once the base is down)
       const staked = ['staked', 'cleared', 'graded', 'subgrade'].includes(cur) || ['staked', 'cleared', 'graded', 'subgrade'].includes(prev);

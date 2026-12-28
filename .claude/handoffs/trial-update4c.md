@@ -9,8 +9,15 @@ Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since
 4. Heavy wrecker, excavator at its last place: body 693 / 697 s true. Engine: "running" at the parts washer at 1522 / 1528 s on both, he 0 / 0.47 s; what comes after the washer NOT played.
 5. Tractor with disc and rake: not brought home on live either (disc 64 / 83 u off, rake 52 / 64). No loss.
 A play straight to the west from (104.7,-110.2) failed on both and was taken out again: it proved nothing.
+## Step 2: merges, TESTED SHA 7fb634fa1
+In it: fix/whole-roads 3f1d2a52a, fix/menu dd528a920, fix/update4-touches 8a7ffe70c, main 07d72f324, fix/fresh-eyes c6b98d406 (its tip ecb76595a, safety gear, NOT in). Affected tests 460, 479, 1 and 508 files, all pass; smoke 0, both builds.
+Live's saves on it (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors. Follow with a stuck stick and key (fol.cjs, Low, on foot, outdoors): holds; the live build before BUG-645 loses him.
+Frame times are of f7d83bc00 (ft.sh): by day both orders, 4 copies, mean at most +1.1 % (LA beach High, -1.7 / +3.9 by order), else ours is faster or level; night one order only, at most +1.8 %. The last part of the Low run had a syntax check beside it for some seconds.
+An engine job left alone at the washer: with LA he takes the train, so the entry "garage to the end" holds the LA trip back.
+## Running on 7fb634fa1 beside live
+dr.sh: dA (quarry, hauls, engines past the washer, asphalt; each alone), then dB (round, trip, drive, garage, fuel, farm, farmland, hauls; groups of five). It goes on where it stopped as long as the scratchpad lives; the build is lost with the machine: build 7fb634fa1 and live again.
 ## Next
-Step 2 of the job: merge what the coordinator names (whole-roads, cab-skins, farm-year, fresh-eyes with Camera and cards #1, main docs), then step 3, the final check. Free numbers from BUG-630 (coordinator, 17:43 UTC).
+Read dA and dB, every failure alone on both. Merge fix/farm-year, fix/cab-skins (conflicts in js/kelo-cab.js, scripts/all-jobs.cjs, GEMINI.md: keep both meanings) and the safety gear only when the coordinator names them. Then step 3, the final check, with 6 copies of frame times by day and night.
 
 # Before: Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.

@@ -37,3 +37,13 @@ test('he waits for it to be out of his way, three seconds at most: it never hold
   assert.deepEqual(J(run, `state.riding = null; state.isWalking = true; state.botPos = { x: 0, z: 0 }; companionBot = null; companionGameClock = 100; const at = (z, mode) => { companionPet = { pos: { x: 0, z }, mode, species: PET_SPECIES.dog }; return companionWaitPace(state.botPos, 0); };
     const r = [at(1.5, 'rest'), at(-1, 'rest'), at(2, 'rest'), at(1, 'follow'), at(1, 'rest')]; companionGameClock = 102.9; r.push(companionWaitPace(state.botPos, 0)); companionGameClock = 103.1; r.push(companionWaitPace(state.botPos, 0)); state.isWalking = false; r.push(at(1, 'rest')); companionPet = null; return r;`), [0.35, 1, 1, 1, 0.04, 0.04, 0.6, 1]);
 });
+
+test('in LA (BUG-650): held up on a walk what stands round him is looked at anew, held up there again he is let through it until he is out', () => {
+  const { run } = loadBundle();
+  const r = J(run, `keloGroup = new THREE.Group(); let clock = 1e6; performance.now = () => clock; solidShut.trip = null; solid.loose = null; const out = [];
+    indoorTrip.active = true; indoorTrip.pos = { x: 100, y: 0, z: 0 }; state.botPos = { x: 100, z: 0 };
+    const o = new THREE.Object3D(), far = new THREE.Object3D(); solid.recs.clear(); solid.recs.set(o, { list: [{ b: [99, 0, -1, 101, 2, 1], cells: [] }] }); solid.recs.set(far, { list: [{ b: [199, 0, -1, 201, 2, 1], cells: [] }] }); solidOut = () => {};
+    out.push(solidTripShut(), solid.recs.has(o), solid.recs.has(far), Boolean(solid.loose)); clock += 9000; out.push(solidTripShut(), Boolean(solid.loose), solidFree());
+    state.botPos = { x: 107, z: 0 }; solidLooseFrame(); out.push(Boolean(solid.loose)); indoorTrip.pos = { x: 200, y: 0, z: 0 }; out.push(solidTripShut(), Boolean(solid.loose)); indoorTrip.active = false; out.push(solidTripShut()); return out;`);
+  assert.deepEqual(r, [true, false, true, false, true, true, true, false, true, false, false]);
+});

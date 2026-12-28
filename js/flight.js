@@ -380,7 +380,7 @@ if (typeof airAltitude === 'function') {
       const balloon = /balloon/i.test(v.name), cruise = balloon ? CRUISE_ALTITUDE.balloon : CRUISE_ALTITUDE.helicopter;
       const want = u.landing ? 0 : Math.max(balloon && u.balloonWant ? 0 : cruise, state.riding === v.id ? flyNeed(v).ahead : 0, balloon && u.balloonWant ? u.balloonWant : 0);
       u.flyWant = want;
-      const rate = balloon ? 1.6 : 3.2;
+      const rate = balloon && want < (u.alt || 0) ? 1.6 : 3.2;   // (a balloon rises 2 m a second and comes down gently)
       const shown = airAltSteps(u, h => { const alt = u.alt || 0; u.alt = alt < want ? Math.min(want, alt + rate * h) : Math.max(want, alt - rate * 0.8 * h); });
       if (u.flame) balloonFlameTick(u, want, t);
       const bob = shown > 1 ? Math.sin(t * (balloon ? 0.8 : 1.3)) * (balloon ? 0.45 : 0.3) * Math.min(1, shown / 4) : 0;
@@ -525,11 +525,21 @@ if (typeof waitForAltitude === 'function') {
 // FLY_BALLOON_TOP above it). He comes down at the nearest spot that passes the landing check when he is
 // close, when the wind keeps carrying him away, or when the flight has gone on long enough.
 const FLY_BALLOON_TOP = 24, FLY_BALLOON_MAX_S = 70, FLY_BALLOON_LOW = 10;
+// Up to the balloon's cruise height it is the wind of the wind sock; above that it turns steadily with the height, all the way round within
+// FLY_TURN_H, as over real valleys where the air aloft flows back over the wind below. A balloonist picks his height by it, out low and home high.
+// Without it a west wind could only ever carry him east: his balloon came down by the lake every time and never got home (BUG-649)
+const FLY_TURN_H = 20;
 function flyWindAt(h) {
       const w = typeof windNow === 'function' ? windNow() : { angle: 0, strength: 0.3 };
-      // (the reported wind is the wind at the balloon's cruise height; it backs below it and veers above it)
-      const a = w.angle + (h - CRUISE_ALTITUDE.balloon) * 0.035, s = Math.min(1, (w.strength || 0) * (0.6 + h / 40));
+      const up = h - CRUISE_ALTITUDE.balloon, a = w.angle + (up > 0 ? up / FLY_TURN_H * Math.PI * 2 : up * 0.035), s = Math.min(1, (w.strength || 0) * (0.6 + h / 40));
       return { dx: Math.cos(a), dz: Math.sin(a), s, a };
+    }
+// It comes down somewhere else than he wanted: the card says where, not where he meant to go
+function flyBalloonElsewhere(v, spot) {
+      const at = typeof vehicleLocationLabel === 'function' ? vehicleLocationLabel({ ...v, x: spot.x, z: spot.z }) : 'here';
+      state.moodTitle = `Landing the hot air balloon ${/^(near|out|up|on) /.test(at) ? at : 'at ' + at}`;
+      state.speechBubble = 'The wind won\u2019t take me there now. I\u2019ll set it down here and fly it home when the wind is right.';
+      if (typeof renderAllUI === 'function') renderAllUI();
     }
 function flyBalloonFrame() {
       if (!state.riding || state.ridingMode !== 'air') return;
@@ -558,20 +568,26 @@ function flyBalloonFrame() {
       if (!B.up) { if ((u.alt || 0) >= (u.balloonWant || CRUISE_ALTITUDE.balloon) - 1) { B.up = true; B.bestAt = now; B.best = d; } else B.bestAt = now; }
       if (d < B.best - 0.5) { B.best = d; B.bestAt = now; }
       // time to come down: close, or blown away for a while, or long enough up, or the wind would take it out
-      // over the water or off the map (a balloon cannot come back against the wind: it lands while over land)
-      const wn = flyWindAt(u.alt || 0), ax = P.x + wn.dx * 20, az = P.z + wn.dz * 20, Bd = FLY_BOUNDS();
-      const shore = B.up && (flyWet(ax, az) || ax < Bd.x0 || ax > Bd.x1 || az < Bd.z0 || az > Bd.z1);
+      // over the water or off the map (with no wind at any height to bring it back: it lands while over land)
+      const Bd = FLY_BOUNDS();
+      const out = (w, l) => { const x = P.x + w.dx * l, z = P.z + w.dz * l; return flyWet(x, z) || x < Bd.x0 || x > Bd.x1 || z < Bd.z0 || z > Bd.z1; };
+      const base = Math.max(FLY_BALLOON_LOW, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead), heights = [];
+      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 1) { const w = flyWindAt(h); heights.push({ h, w, score: (w.dx * gx + w.dz * gz) / (d || 1), out: out(w, 20) && out(w, 60) }); }   // (over the water's edge already: one that brings him back over land is good too)
+      // (the wind he is in would carry him out, and so would every other that brings him nearer)
+      const shore = B.up && out(flyWindAt(u.alt || 0), 20) && !heights.some(q => q.score > 0.2 && !q.out);
       if (d < 6 || shore || now - B.bestAt > 12 || now - B.t0 > FLY_BALLOON_MAX_S) {
-        const spot = flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
+        // (at the place itself when he is over it: beside it he set down up to 6 u off his field, and it never counted as home)
+        const pad = BALLOON_SLOTS.some(([x, z]) => Math.hypot(B.goal.x - x, B.goal.z - z) < 1.5);
+        const spot = d < 6 && flyLandingOk(B.goal.x, B.goal.z, 'balloon', pad) ? { x: B.goal.x, z: B.goal.z } : flyLandingNear(P, 'balloon') || { x: P.x, z: P.z };
+        if (d >= 6) flyBalloonElsewhere(v, spot);
         B.landingAt = spot; state.targetPos = { ...spot }; state.ridingSpeed = B.speed0;
         u.balloonWant = 0;
         flyNote('balloon-down', { why: d < 6 ? 'there' : shore ? 'water or edge ahead' : now - B.t0 > FLY_BALLOON_MAX_S ? 'long enough' : 'blown away', at: [+P.x.toFixed(1), +P.z.toFixed(1)], to: spot, goalOff: +d.toFixed(1) });
         return;
       }
-      // the height whose wind points most toward the goal
-      const base = Math.max(FLY_BALLOON_LOW, flyNeed(v).ready === false ? 0 : flyNeed(v).ahead);
-      let bestH = base, bestS = -2;
-      for (let h = base; h <= base + FLY_BALLOON_TOP; h += 3) { const w = flyWindAt(h), sc = (w.dx * gx + w.dz * gz) / (d || 1); if (sc > bestS + 0.02) { bestS = sc; bestH = h; } }
+      // the height whose wind points most toward the goal (one that would carry him out only when there is no other)
+      let bestH = base, bestS = -9;
+      for (const q of heights) { const sc = q.score - (q.out ? 1 : 0); if (sc > bestS + 0.02) { bestS = sc; bestH = q.h; } }
       u.balloonWant = bestH;
       // drift: with the wind at the height it is at now, at the wind's speed
       const w = flyWindAt(u.alt || 0);
@@ -580,6 +596,19 @@ function flyBalloonFrame() {
       state.targetPos = { ...B.carrot };
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(flyBalloonFrame);
+// Left somewhere else (the wind too strong to fly it back at the time, or an old save's balloon by the lake): he fetches it home when he is
+// free and the wind allows. Looked at every few minutes; js/vehicles.js returnVehicleHome says no by itself while it can't be done
+const FLY_FETCH_MS = 240000;
+let flyFetchAt = 0;
+function flyBalloonFetchFrame() {
+      const now = performance.now();
+      if (now - flyFetchAt < FLY_FETCH_MS) return;
+      const first = !flyFetchAt; flyFetchAt = now;
+      if (first || state.riding || typeof scheduleReturnHome !== 'function' || (typeof laIsAway === 'function' && laIsAway())) return;
+      const v = (state.vehicles || []).find(o => flyKindOf(o) === 'balloon');
+      if (v && !(typeof windAtLeast === 'function' && windAtLeast('windy'))) scheduleReturnHome(v);
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(flyBalloonFetchFrame);
 
 // Before going up: is there any height whose wind takes it over land (not straight out over the water or off
 // the map)? If not he does not take off, and says why (a pilot's call, as he does for strong wind)

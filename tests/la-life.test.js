@@ -780,3 +780,25 @@ it('out of a Kuber he goes on at once: the empty car drives off by itself and is
   })()`);
   assert.deepEqual(Array.from(out), [true, 0, 1, 'At the bank', 1, 0]);
 });
+
+describe('something solid in his way in LA (BUG-650)', () => {
+  it('ends the outing, not his day: the card changes and he goes on to something else', async () => {
+    const ctx = setup();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      var shut = 0; globalThis.solidTripShut = () => { shut++; return true; }; console.warn = () => {};
+      LA_ACTIVITIES.length = 0; const titles = []; let n = 0;
+      LA_ACTIVITIES.push({ key: 'shop', weight: () => 1, async run() { titles.push(state.moodTitle); if (++n >= 3) { laLifeNow.stop = true; return; } state.moodTitle = 'Renting a surfboard'; throw Object.assign(new Error('something solid in the way'), { solid: true }); } });
+      await laLife(true); return JSON.stringify({ n, shut, titles: titles.slice(1) });
+    })()`));
+    assert.deepEqual(r, { n: 3, shut: 2, titles: ['Thinking of something else to do in LA', 'Thinking of something else to do in LA'] });
+  });
+  it('and on his way to the station it does not end the trip home', async () => {
+    const ctx = setup('leaving-la');
+    const r = JSON.parse(await runInCtx(ctx, `(async () => {
+      globalThis.solidTripShut = () => true; let n = 0; const go = laWalkLocal; indoorTrip.pos.x = 12060;
+      laWalkLocal = async pts => { if (++n < 3) throw Object.assign(new Error('something solid in the way'), { solid: true }); const q = pts[pts.length - 1]; indoorTrip.pos.x = 12000 + q.x; indoorTrip.pos.z = q.z; };
+      return JSON.stringify([await laLifeStop(), n, laLifeNow.at]);
+    })()`));
+    assert.deepEqual(r, [true, 3, 'station']);
+  });
+});

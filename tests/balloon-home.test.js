@@ -1,0 +1,31 @@
+'use strict';
+// The balloon comes home (BUG-649). The wind of the valley is nearly always a west wind; his field lies in the west. From the lake, hour after
+// hour of the real wind, the real flight code (js/flight.js flyBalloonFrame) flies it over open ground: it must come down on its field.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { createGameContext, runInCtx } = require('./harness');
+
+describe('the balloon comes home', () => {
+  const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/items3d.js', 'js/wind.js', 'js/vehicles.js', 'js/flight.js']);
+  const R = JSON.parse(runInCtx(ctx, `(() => {
+    renderAllUI = () => {}; getAnalyticalGroundHeight = (x, z) => (z > 22 ? -3 : 0); obstacleClearAt = () => true; groundTooSteep = () => false; runwayKeepOff = p => p;
+    flyWet = (x, z) => z > 22; flyTopAt = () => 0; flyTopDisc = () => 5; flyTopFootprint = () => 0; flyPeople = () => []; vehicleLocationLabel = () => 'near the lake';
+    let T = 1000, H = 0; performance = { now: () => T * 1000 };
+    windNow = () => { const w = windForHour(H, 'Summer'); return { ...w, dx: Math.cos(w.angle), dz: Math.sin(w.angle) }; };
+    const v = { id: 'b', name: 'A hot air balloon', x: 0, z: 0 }, u = {}; state.vehicles = [v]; flyRadii.b = 13; vehicleMeshes.b = { userData: u, position: { x: 0, z: 0 } };
+    const fly = (a, b) => { state.riding = 'b'; state.ridingMode = 'air'; state.ridingSpeed = 2.8; state.botPos = { ...a }; state.targetPos = { ...b }; state.moodTitle = 'Parking'; Object.assign(u, { alt: 0, landing: false, balloon: null, balloonWant: 0 });
+      for (let i = 0; i < 4000; i++) { T += 1 / 20; u.alt += Math.max(-1.28 / 20, Math.min(3.2 / 20, Math.max(u.balloonWant || 16, 10) - u.alt));
+        flyBalloonFrame(); if (u.alt < 2) continue; const P = state.botPos, q = state.targetPos, d = Math.hypot(q.x - P.x, q.z - P.z), s = Math.min(d, 8.4 * state.ridingSpeed / 20); if (d > 1e-6) { P.x += (q.x - P.x) / d * s; P.z += (q.z - P.z) / d * s; }
+        if (u.balloon && u.balloon.landingAt && d < 0.1) break; }
+      return { at: { ...state.botPos }, off: Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z), title: state.moodTitle }; };
+    const F = SITE.balloonField, R = { n: 0, home: 0, second: 0, titles: [] };
+    for (H = 0; H < 240; H += 3) { if (windNow().strength > 0.62) continue; R.n++;
+      const a = fly({ x: 54, z: 17 }, F); if (a.off < 1.5) R.home++; else { R.titles.push(a.title); const b = fly(a.at, F); if (b.off < 1.5) R.second++; } }
+    return JSON.stringify(R); })()`));
+  it('from the lake to its field, nine times in ten at the first flight', () => assert.ok(R.n > 40 && R.home >= R.n * 0.9, `${R.home} of ${R.n}`));
+  it('and the card says where it lands when it is not there', () => R.titles.forEach(t => assert.equal(t, 'Landing the hot air balloon near the lake')));
+  it('low down it still flies with the wind the wind sock shows', () => {
+    const d = runInCtx(ctx, `Math.max(...[10, 12, 14, 16].map(h => Math.abs(flyWindAt(h).a - windNow().angle)))`);
+    assert.ok(d < 0.3, String(d));
+  });
+});

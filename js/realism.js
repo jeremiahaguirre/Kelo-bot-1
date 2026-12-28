@@ -836,6 +836,7 @@ function makeRealisticWaterMaterial(opts = null) {
         waterTime: { value: 0 },
         waterRain: { value: 0 },
         waterRipples: { value: 0 },
+        waterStill: { value: 0 },   // (1 under new ice: no wind reaches it, js/weather.js)
         waterWakes: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 0)) }
       };
       mat.userData.uniforms = uniforms;
@@ -845,7 +846,7 @@ function makeRealisticWaterMaterial(opts = null) {
           '#include <project_vertex>\n\tvKeloW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
         shader.fragmentShader = `varying vec3 vKeloW;
 uniform sampler2D waterNormals; uniform sampler2D depthMap; uniform vec4 depthBox;
-uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples;
+uniform vec3 shallowColor; uniform vec3 deepColor; uniform float waterDeepA; uniform vec2 waterDeepAt; uniform float waterTime; uniform float waterRain; uniform float waterRipples; uniform float waterStill;
 uniform vec4 waterWakes[4];
 // Raindrop rings: one drop per cell at a time, somewhere new each time, a ring that spreads and fades.
 // Returns the slope of the water there (added to the ripple normals).
@@ -909,7 +910,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 	#else
 	vec3 keloWake = keloWakeSample( vKeloW.xz, waterTime );
 	#endif
-	keloFoam = max( keloFoam, keloWake.z );
+	keloFoam = max( keloFoam, keloWake.z ) * ( 1.0 - waterStill );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.8, 0.84, 0.84 ), keloFoam * 0.6 );
 	// Fresnel: clear looking down into the shallows, a solid mirror toward the horizon
 	float keloGraze = pow( 1.0 - clamp( normalize( cameraPosition - vKeloW ).y, 0.0, 1.0 ), 4.0 );
@@ -927,6 +928,7 @@ vec3 keloWakeSample( vec2 p, float t ) {
 		float keloRk = waterRipples * ( 1.0 - smoothstep( 16.0, 40.0, length( vKeloW - cameraPosition ) ) );
 		if ( keloRk > 0.001 ) keloWave += ( keloRainRings( keloW2 * 1.7, waterTime, 0.0 ) + keloRainRings( keloW2 * 2.3 + vec2( 0.37, 0.71 ), waterTime * 1.13, 19.0 ) ) * keloRk * 3.0;
 	}
+	keloWave *= 1.0 - waterStill;
 	float keloFar = smoothstep( 30.0, 170.0, length( vKeloW - cameraPosition ) );
 	vec3 keloWorldN = normalize( vec3( keloWave.x * 0.16, 1.0, keloWave.y * 0.16 ) );
 	keloWorldN = normalize( mix( keloWorldN, vec3( 0.0, 1.0, 0.0 ), keloFar * 0.6 + keloShallow * 0.3 ) );
@@ -967,6 +969,7 @@ function updateRealisticWater(t) {
       if (!seaMaterial) return;
       const u = seaMaterial.userData.uniforms;
       u.waterTime.value = t;
+      u.waterStill.value = typeof iceSheet !== 'undefined' && iceSheet && iceSheet.visible ? 1 : 0;
       // Rain roughens the surface: choppier small ripples and a duller reflection
       u.waterRain.value = typeof rainShown !== 'undefined' ? rainShown : 0;
       // Rings where the drops land: with the rain, never on ice, off on the Fast preset

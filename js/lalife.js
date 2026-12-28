@@ -141,6 +141,13 @@ async function laGoTo(id, W = laWorld, opts = null) {
 // minute he stood at its machine, and all through his coffee and the park)
 function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${W.places[id].name}`; }
 
+// Something solid ended what he was at (js/solid.js solidTripEnd): the card no longer says he is at it, and he never stays held there (BUG-650)
+function laHeldUp(e) {
+      if (!e || !e.solid) return false;
+      state.moodTitle = 'Thinking of something else to do in LA';
+      return typeof solidTripShut === 'function' && solidTripShut();
+    }
+
 // --- The day in LA ----------------------------------------------------------------------------------
 async function laLife(resume = false) {
       // A cancelled departure may still have a visit finishing. Keep that loop.
@@ -182,7 +189,7 @@ async function laLife(resume = false) {
             }
           } catch (e) {
             if (e && e.laRedirect) laLifeNow.redirect = false;
-            else console.warn('LA activity', act.key, e);
+            else { console.warn('LA activity', act.key, e); laHeldUp(e); }
           } finally { laLifeNow.inAct = false; }
           if (laLifeNow.stop) break;
           if (!laLifeNow.errand) await laWait(1500);
@@ -217,9 +224,10 @@ async function laLifeStop() {
         laTrip.inHall = false;
         return laAtWalkPoint(laWorld?.places?.station?.door);
       };
-      for (let attempt = 0; attempt < 2 && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
+      for (let attempt = 0, held = 0; attempt < 2 + held && laTrip.phase === 'leaving-la' && !atStation(); attempt++) {
         laLifeNow.arrivedInAct = false;
-        try { await laGoTo('station'); } catch (e) { if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
+        // (something solid in the way: once more, and then once more let through it)
+        try { await laGoTo('station'); } catch (e) { if (e && e.solid && held < 2) { held++; laHeldUp(e); } else if (!e || !e.laRedirect) throw e; laLifeNow.redirect = false; }
         while (!atStation() && laLifeNow.errand && laTrip.phase === 'leaving-la') await laErrandRunOne();
       }
       const ready = laTrip.phase === 'leaving-la' && atStation();
@@ -805,7 +813,7 @@ async function laErrandRunOne() {
         if (err && err.laRedirect) { laLifeNow.redirect = false; e.resolve(false); return; }
         e.resolve(false);
         if (laTrip.abort) throw err;
-        console.warn('LA errand', e.id, err);
+        console.warn('LA errand', e.id, err); laHeldUp(err);
         return;
       }
       if (ok) laDiscoverHere(e.id, W);

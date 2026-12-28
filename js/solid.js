@@ -834,6 +834,20 @@ function solidShutIn(p = state.botPos) {
       solidYardClear(); solidYard.from = null; solidYard.job = null;
       return true;
     }
+// The same on a walk of a trip (a street, a shop and the pier of LA), called when it ended before something solid (BUG-650): what stands round
+// him is looked at anew, and held up again at the same place he is let through it, or his day would be one try after another there.
+function solidTripShut() {
+      const T = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos, now = performance.now(), H = solidShut;
+      if (!T || solid.loose) return false;
+      const again = H.trip && now - H.trip.at < SOLID_SHUT.SAME_MS && Math.hypot(H.trip.x - T.x, H.trip.z - T.z) < SOLID_SHUT.NEAR;
+      H.count++;
+      H.log = [...H.log, { at: Date.now(), x: +T.x.toFixed(2), z: +T.z.toFixed(2), did: again ? 'let through' : 'looked at anew', stood: [solid.gave && solid.gave.by || ''] }].slice(-20);
+      if (again) { H.trip = null; solid.loose = { x: T.x, z: T.z, at: now }; return true; }
+      H.trip = { x: T.x, z: T.z, at: now };
+      for (const [o, K] of solid.recs) if (K.list.some(r => r.b[0] < T.x + SOLID_SHUT.NEAR && r.b[3] > T.x - SOLID_SHUT.NEAR && r.b[2] < T.z + SOLID_SHUT.NEAR && r.b[5] > T.z - SOLID_SHUT.NEAR)) { K.list.forEach(solidOut); solid.recs.delete(o); }
+      solid.restTill = 0;
+      return true;
+    }
 function solidLooseFrame() {
       const L = solid.loose, p = state.botPos;
       if (Math.hypot(p.x - L.x, p.z - L.z) < SOLID_SHUT.NEAR && performance.now() - L.at < SOLID_SHUT.LOOSE_MS) return;

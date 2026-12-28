@@ -198,6 +198,20 @@ describe('farm2: season index, seed windows, and farm2Chores transitions', () =>
     assert.deepEqual([...r], ['reaching the hay shed', 'reaching the bales']);
   });
 
+  it('a farm finished in winter: the animals come at once, the orchard is planted as a chore in its season; an old save in that wait goes on', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const X = farm2State(); _testDay = 20; _testSeason = 'Winter'; _testFrozen = true; Object.assign(farmState().stock, { trees_apple: 500, trees_cherry: 90, trellis: 14, guards: 20 });
+      const keys = FARM2_PLAN.map(q => q[0]), t = agendaAdd({ ref: 'farm:mixed', kind: 'farm2', title: 'x', steps: FARM2_PLAN.map(q => q[1]), data: {} }); t.step = keys.indexOf('orchard');
+      agendaWait(t.id, { type: 'season', label: 'planting time for bare-root trees (early spring or late autumn)' }); const held = farm2PlanBlocker(t); t.status = 'active';
+      const seen = []; farmListDone = () => true; farm2WelcomeAnimals = async () => {}; farmSendList = k => { seen.push(k); return null; };
+      for (let i = 0; i < 8 && t.status !== 'done'; i++) { seen.push(keys[t.step]); state.isPracticing = state.isBusy = false; t.status = 'active'; await farm2RunPlan(t); }
+      const has = () => farm2Chores().some(c => c.key === 'plantorchard'), winter = has(); _testDay = 95; _testSeason = 'Spring'; _testFrozen = false; const spring = has();
+      farmWorld = (x, z) => ({ x, z }); farmGo = async () => true; farmTimedWork = async () => {}; farmPause = async () => {}; const r = await farm2Chores().find(c => c.key === 'plantorchard').run();
+      return JSON.stringify({ held, seen: seen.filter(k => keys.includes(k)), end: t.status, winter, spring, r, trees: X.orchard.planted.apple === farm2OrchardTrees().apple, after: has() }); })()`);
+    assert.deepEqual(JSON.parse(r), { held: null, seen: ['orchard', 'plotlist', 'animallist', 'animals', 'year'], end: 'done', winter: false, spring: true, r: true, trees: true, after: false });
+  });
+
   it('a chore that cannot even begin lets the others go first', async () => {
     const ctx = setup();
     const r = await runInCtx(ctx, `(async () => { const X = farm2State(); farm2Locked = f => f(); const r = await farm2DoChore({ id: 'x', data: {} }, { key: 'shed:weld', label: 'Weld', run: async () => false }); return [r, X.retryAfter['shed:weld'] > Date.now()]; })()`);

@@ -294,6 +294,10 @@ function farmFar(key, C, moving) {
     }
 // Shown or not; hidden it is still in his way (js/solid.js)
 // (rest: hidden, and he is not by its building: nothing in there moves and nobody asks after it, js/matrixfast.js need not go through it in every picture)
+// Small parts of a hut that are the only ones of their surface in the picture (a dial, a nipple's water, a copper elbow): each new surface costs a picture as much as
+// a whole wall, and through a half metre window nothing is made out of them from FARM_ODD metres off. `list`: the parts, `out`: how far the lens is from its walls
+const FARM_ODD = 5;
+function farmInOdd(list, out) { if (!list) return; const on = out < FARM_ODD; for (const o of list) { const lit = o.material.emissiveIntensity > 0 && o.material.emissive.getHex() !== 0, v = on || (lit && /^own\.lens/.test(o.material.name)); if (o.visible !== v) { o.visible = v; o.userData.solidKept = !v; } } }
 function farmInShow(o, on) {
       if (!o) return; if (o.visible !== on || o.userData.solidKept === on) { o.visible = on; o.userData.solidKept = !on; }
       if (on) { o.userData.rest = false; return; } if (o.userData.restAt === undefined && o.parent) { const e = o.matrixWorld.elements; if (e[12] || e[14]) o.userData.restAt = farmPlaceAt(e[12], e[14]); }

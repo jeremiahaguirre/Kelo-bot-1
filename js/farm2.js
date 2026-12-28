@@ -269,6 +269,8 @@ async function farm2RunPlan(t) {
         if (key === 'orchard') {
           const r = await farm2PlantOrchard();
           if (r === true) { agendaStep(t.id, t.step + 1, 'The orchard is planted.'); return true; }
+          // (the cows and hens do not wait for it: a farm finished in winter had its stalls and coop empty for eighty days. The trees go in from the year's chores, js/farm2year.js)
+          if (r && !r.retry) { X.orchardLater = true; agendaStep(t.id, t.step + 1, `The orchard has to wait for ${r.label}. The animals come first.`); return true; }
           agendaWait(t.id, { ...r, test: 'farmPlanCheck' }); return 'waiting';
         }
         if (key === 'plotlist') {
@@ -291,8 +293,8 @@ async function farm2RunPlan(t) {
         }
         if (key === 'year') {
           farm2StartYear('The mixed farm is set up: now its first year');
-          agendaDone(t.id, `The mixed farm is set up: an orchard of ${X.orchard.planted.apple + X.orchard.planted.cherry} trees, four plots, ${farm2Cattle().length} cattle and ${X.flock.n} hens, the north field going to hay.`);
-          farmDiary('The mixed farm is set up', '🐄', `Orchard planted, plots laid out, the pasture fenced, ${farm2Cattle().length} cows in the barn and ${X.flock.n} hens in the coop. From now on I decide each day what needs doing most: the animals first, then whatever the season and the weather call for.`);
+          agendaDone(t.id, `The mixed farm is set up: ${X.orchardLater ? 'the orchard to be planted in its season' : `an orchard of ${X.orchard.planted.apple + X.orchard.planted.cherry} trees`}, four plots, ${farm2Cattle().length} cattle and ${X.flock.n} hens, the north field going to hay.`);
+          farmDiary('The mixed farm is set up', '🐄', `${X.orchardLater ? 'The orchard goes in when its time comes' : 'Orchard planted'}, plots laid out, the pasture fenced, ${farm2Cattle().length} cows in the barn and ${X.flock.n} hens in the coop. From now on I decide each day what needs doing most: the animals first, then whatever the season and the weather call for.`);
           return true;
         }
         return false;
@@ -346,15 +348,20 @@ async function farm2FencePasture() {
       farmDiary('Fenced the pasture', '🪵', `${Math.round(per)} m of three-strand fence round the pasture, a gate by the yard and an 1100 L stock tank on a float valve from the well. The cows can go out on grass in the summer.`);
       return true;
     }
-// Planting the orchard: trellis posts and wire, then a tree every 1.2 m (cherries 2.5 m), guards and drip
-async function farm2PlantOrchard() {
-      const X = farm2State(), O = X.orchard, L = FARM2_LAYOUT.orchard, T = farm2OrchardTrees();
+// The orchard put off (X.orchardLater): what it waits for, or null when he can plant it now
+function farm2OrchardWait() {
+      const O = farm2State().orchard, T = farm2OrchardTrees(), w = farmDayInfo(farmDayNow());
       if (farmStock('trees_apple') < 1 && O.planted.apple < T.apple) return { type: 'delivery', label: 'the apple trees' };
       if (farmStock('trees_cherry') < 1 && O.planted.cherry < T.cherry) return { type: 'delivery', label: 'the cherry trees' };
       if (farmStock('trellis') < 1 && O.trellisRows < T.rows) return { type: 'delivery', label: 'the orchard trellis' };
-      const doy = farmDayInfo(farmDayNow()).doy;
       // bare-root trees go in while they are dormant: early spring or late autumn, with the ground open
-      if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return { type: 'season', label: `planting time for bare-root trees, from ${farmDateText(doy > 135 && doy < 280 ? 280 : FARM_THAW_DOY)}`, until: Date.now() + 20 * 60000 / farmFastK() };
+      if (w.frozen || (w.doy > 135 && w.doy < 280)) return { type: 'season', label: `planting time for bare-root trees, from ${farmDateText(w.doy > 135 && w.doy < 280 ? 280 : FARM_THAW_DOY)}`, until: Date.now() + 20 * 60000 / farmFastK() };
+      return null;
+    }
+// Planting the orchard: trellis posts and wire, then a tree every 1.2 m (cherries 2.5 m), guards and drip
+async function farm2PlantOrchard() {
+      const X = farm2State(), O = X.orchard, L = FARM2_LAYOUT.orchard, T = farm2OrchardTrees();
+      const held = farm2OrchardWait(); if (held) return held;
       const k = farmFastK();
       farmSay('Planting the orchard', '🌳', 'Trellis posts every 10 m, three wires, then the trees: graft union a hand above the soil, watered in, guard on, tied to the wire.');
       for (let r = 0; r < T.rows; r++) {
@@ -414,14 +421,7 @@ function farm2PlanBlocker(t) {
         return null;
       }
       if (key === 'machinelist' && farmListRequest('mixed-machines') && (!farmListDone('mixed-machines') || heavyArrivalsDue())) return { type: 'delivery', label: 'the compact tractor and the implements' };
-      if (key === 'orchard') {
-        const T = farm2OrchardTrees(), O = X.orchard;
-        if (farmStock('trees_apple') < 1 && O.planted.apple < T.apple) return { type: 'delivery', label: 'the apple trees' };
-        if (farmStock('trees_cherry') < 1 && O.planted.cherry < T.cherry) return { type: 'delivery', label: 'the cherry trees' };
-        const w = t.waitingFor;
-        if (w && w.type === 'season') { const doy = farmDayInfo(farmDayNow()).doy; if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return w; }
-        return null;
-      }
+      // (key orchard: nothing holds it here. Not the time for it, or no trees yet: he goes on with the animals, a save made in that wait too)
       if (key === 'animals' && farmListRequest('mixed-animals') && !farmListDone('mixed-animals', l => l.fk === 'animal')) return { type: 'delivery', label: 'the cows and the hens' };
       return null;
     }

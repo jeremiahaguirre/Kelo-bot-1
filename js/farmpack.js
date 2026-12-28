@@ -15,7 +15,7 @@ const FARM_PACK_LOOK = { potato: 0xb0895a, carrot: 0xd6702a, squash: 0xd9ab66, b
 const farmPack = { t: 0, door: 0, cool: 0, k: 0, spin: 0, turn: 0, taken: 0, lens: [], p: {}, l: {}, h: {}, bags: null };
 const farmPackAt = (x, z) => farmInAt('packshed', x, z), farmPackV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('packshed', x, z); return o.set(q.x, farmBuildingMeshes.packshed.position.y + FARM_PACK.floor + y * FARM_U, q.z); };
 const farmPackSpot = (x, z, dx, dz) => ({ ...farmPackAt(x, z), face: Math.atan2(farmInFlip('packshed') * dx, farmInFlip('packshed') * dz) });
-function farmPackMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.packshed, b = farmState().buildings.packshed; return Boolean(g && g.userData.glb && g.userData.doors && b && b.stage === 'done') && g; }
+function farmPackMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.packshed, b = farmBuiltAt('packshed'); return Boolean(g && g.userData.glb && g.userData.doors && b && b.stage === 'done') && g; }
 function farmPackSolids() {
       const sc = farmPackMade() && farmBarnSolidsHave('packshed'), L = sc && sc.userData.solids; if (!L) return null;
       return [...L, ...FARM_PACK.solid].map(([x, z, hw, hd, wall]) => { const p = farmPackAt(x, z); return { x: p.x, z: p.z, hw: hw * FARM_U, hd: hd * FARM_U, farm: true, pack: true, low: !wall }; });

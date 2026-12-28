@@ -210,6 +210,8 @@ function farmState() {
       return f;
     }
 
+// One building's record for whoever asks in every picture: the save is there and whole by then, farmState() looks all of it over at each call
+function farmBuiltAt(key) { const B = state.farm && state.farm.buildings; return (B || farmState().buildings)[key]; }
 function farmStock(key) { return Math.max(0, Number(farmState().stock[key]) || 0); }
 function farmUse(key, amt) {
       const f = farmState();

@@ -165,6 +165,7 @@ function farm2Chores() {
       });
       // the orchard
       const O = X.orchard;
+      if (X.orchardLater && !farm2OrchardWait()) add(65, 'plantorchard', 'Plant the orchard', async () => { const r = await farm2PlantOrchard(); if (r === true) delete X.orchardLater; return r; });
       ['apple', 'cherry'].forEach(c => {
         const Bk = O.blocks[c];
         if (Bk.toPack) { add(82, 'pack:' + c, 'Pack the picked fruit', () => farm2PackFruit(c)); return; }
@@ -360,6 +361,11 @@ function farm2HopperSpot() { if (typeof farmCoopOpen === 'function' && farmCoopO
 function farm2EggSpot() { const r = farmBuildingRect('coop'); return { x: r.x - r.hw - (FARM2_EGG_TRAY.out + FARM2_EGG_TRAY.stand) * FARM_U, z: r.z, face: Math.PI / 2 }; }
 const farm2CoopGear = { tray: null };
 // Both, at the finished coop (js/farm2view.js, with its run)
+// Hopper and tray are of the same galvanised sheet, each file with its own copy of it: one material for both, the same picture for one surface less
+function farm2OneSheet(g) {
+      const same = (a, b) => a !== b && a.name === b.name && a.color.equals(b.color) && a.roughness === b.roughness && a.metalness === b.metalness && a.map === b.map && a.normalMap === b.normalMap && a.side === b.side; let first = null;
+      g.traverse(o => { const m = o.isMesh && o.material; if (!m || m.name !== 'galv') return; if (!first) first = m; else if (same(first, m)) o.material = first; });
+    }
 function farm2CoopGearModel() {
       const g = new THREE.Group(), r = farmBuildingRect('coop'), y = getAnalyticalGroundHeight(r.x, r.z), one = n => lifeSize(buildItemModel3D(n, { label: false }), Infinity);
       const hop = one('hen feed hopper'), tray = one('nest egg tray');
@@ -367,11 +373,11 @@ function farm2CoopGearModel() {
       const put = (m, x, h, z, turn, back) => {
         const set = () => { m.rotation.y = turn; m.position.set(0, 0, 0); m.updateMatrixWorld(true); const p = m.parent; if (p) p.remove(m); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m); if (p) p.add(m);
           m.position.set(back === 'x' ? x - b.max.x : x, y + h * FARM_U - b.min.y, back === 'z' ? z - b.min.z : z); };
-        set(); const w = realModelsPending(m); if (w) w.then(set);
+        set(); const w = realModelsPending(m), one = () => { set(); farm2OneSheet(g); }; if (w) w.then(one); else one();
       };
-      put(hop, r.x, FARM2_HOPPER.h, r.z + r.hd + 0.04 * FARM_U, 0, 'z');
+      g.add(hop, tray); put(hop, r.x, FARM2_HOPPER.h, r.z + r.hd + 0.04 * FARM_U, 0, 'z');
       put(tray, r.x - r.hw - FARM2_EGG_TRAY.out * FARM_U, FARM2_EGG_TRAY.h, r.z, -Math.PI / 2, 'x');
-      g.add(hop, tray); g.name = 'coopGear'; farm2CoopGear.tray = tray; farm2CoopGear.shown = -1;
+      g.name = 'coopGear'; farm2CoopGear.tray = tray; farm2CoopGear.shown = -1;
       return g;
     }
 // The eggs of a tray or a flat: so many of them to be seen (once its model is in)

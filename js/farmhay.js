@@ -10,7 +10,7 @@ const FARM_HAY = {
 const farmHay = { t: 0, k: 0, lens: [], l: {}, h: {}, sig: '', n: 0, solidsAt: '' };
 const farmHayAt = (x, z) => farmInAt('hayshed', x, z), farmHayV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('hayshed', x, z); return o.set(q.x, farmBuildingMeshes.hayshed.position.y + FARM_HAY.floor + y * FARM_U, q.z); };
 const farmHaySpot = (x, z, dx, dz) => ({ ...farmHayAt(x, z), face: Math.atan2(farmInFlip('hayshed') * dx, farmInFlip('hayshed') * dz) });
-function farmHayMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.hayshed, b = farmState().buildings.hayshed; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
+function farmHayMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.hayshed, b = farmBuiltAt('hayshed'); return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmHayOpen() { return Boolean(farmHayMade()) && farmObstacleList.some(o => o.hay); }
 // Where the bales lie: row after row from the back, in each a pyramid three high, every upper one on two that are there already: [x, y of its middle, z, row, column, level]
 const farmHaySlots = (() => { const S = FARM_HAY, L = []; for (let r = 0; r < S.rows; r++) for (let c = 0; c < S.cols; c++) for (let l = 0; l < 3 && c - l >= 0; l++) L.push([S.x0 + (c - l) * 1.5 + l * 0.75, S.bale.r + l * S.up, S.z0 + r * S.step, r, c - l, l]); return L; })();

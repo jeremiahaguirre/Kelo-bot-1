@@ -669,8 +669,9 @@ function farm2FieldsFrame(now) {
       farm2AnimalsFrame(now);
       // the hay wagon's load, the airblast fan
       const wag = farmImplMeshes.balewagon;
-      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (farm2State().wagonBales || 0) && !farm2State().wagonSquare; });
-      if (wag && typeof farmWagonShow === 'function' && farm2State().wagonSquare && !(wag.userData.squares && wag.userData.squares.userData.n === farm2State().wagonBales)) farmWagonShow(farm2State().wagonBales || 0, wag.userData.squareSide || 1);
+      const X = farm2State();
+      if (wag && wag.userData.load) wag.userData.load.forEach((b, i) => { b.visible = i < (X.wagonBales || 0) && !X.wagonSquare; });
+      if (wag && typeof farmWagonShow === 'function' && X.wagonSquare && !(wag.userData.squares && wag.userData.squares.userData.n === X.wagonBales)) farmWagonShow(X.wagonBales || 0, wag.userData.squareSide || 1);
       const ab = farmImplMeshes.airblast;
       if (ab && ab.userData.blower && farmImplState.working === 'airblast') ab.userData.blower.rotation.x += 0.6;
     }
@@ -701,7 +702,7 @@ function renderFarm2Panel() {
       const chore = farm2NextChore(), last = X.lastChore;
       const rows = [
         `<div class="text-xs text-slate-200 mt-2">🐄 Mixed farm ${t && t.status !== 'done' ? `· set-up ${pct}%` : '· running'}</div>`,
-        `<div class="text-2xs text-slate-300">Orchard: ${O.planted.apple} apple, ${O.planted.cherry} cherry · ${escapeHtml(farm2OrchardStage('apple'))}${O.blocks.apple.fruitKg ? ` · ~${Math.round(O.blocks.apple.fruitKg)} kg apples on the trees` : ''}${O.blocks.cherry.fruitKg ? ` · ~${Math.round(O.blocks.cherry.fruitKg)} kg cherries` : ''}</div>`,
+        `<div class="text-2xs text-slate-300">Orchard: ${X.orchardLater ? `not planted yet, ${escapeHtml((w => (w ? 'waiting for ' + w.label : 'his next big job'))(farm2OrchardWait()))} · ` : ''}${O.planted.apple} apple, ${O.planted.cherry} cherry · ${escapeHtml(farm2OrchardStage('apple'))}${O.blocks.apple.fruitKg ? ` · ~${Math.round(O.blocks.apple.fruitKg)} kg apples on the trees` : ''}${O.blocks.cherry.fruitKg ? ` · ~${Math.round(O.blocks.cherry.fruitKg)} kg cherries` : ''}</div>`,
         ...farm2Veg().map(p => { const st = farmCropStage(p); return `<div class="text-2xs text-slate-300">${escapeHtml(p.name)}: ${escapeHtml(p.crop ? `${FARM_CROPS[p.crop].label}, ${st ? st.name : ''} (${Math.round(p.g * 100)}%)` : p.soil)} · water ${Math.round(p.m * 100)}%${X.irrigating[p.id] ? ' 💧' : ''} · weeds ${Math.round(p.w * 100)}%</div>`; }),
         `<div class="text-2xs text-slate-300">Hay: ${farm2HayField() ? `${escapeHtml(farm2HayField().name)} ${Math.round(Math.min(1, farm2HayField().g) * 100)}% grown, cut ${farm2HayField().cutsThisYear || 0}× this year${farm2HayField().swath ? ` · ${escapeHtml(farm2HayField().swath.stage)} at ${Math.round(farm2HayField().swath.m)}%` : ''}` : 'north field not sown yet'} · shed ${X.hay.round} round, ${X.hay.square} square (${Math.round(b.hayHaveKg / 100) / 10} t)</div>`,
         `<div class="text-2xs text-slate-300">Animals: ${farm2Adults('dairy').length} Jersey, ${farm2Adults('beef').length} Angus, ${X.herd.filter(a => a.calf).length} calves, ${X.flock.n} hens · bunk ${b.bunkDays} d, feeder ${b.feederDays} d · tank ${Math.round(X.tankL)} L${X.herd.some(a => a.sick) ? ` · sick: ${escapeHtml(X.herd.filter(a => a.sick).map(a => a.name).join(', '))}` : ''}</div>`,

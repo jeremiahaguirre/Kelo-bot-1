@@ -206,4 +206,18 @@ describe('LA surf', () => {
     for (const [a, b, c] of r.rows) assert.ok(a === 157 && b < a / 1.8 && c < b / 1.5, JSON.stringify(r.rows));
     assert.ok(r.off < 1e-3, `left out ${r.off} u from one that stays`); assert.ok(r.order < 1e-3, `rows ${r.order} u out of order`); assert.ok(r.glided > 0); assert.equal(r.board, 0);
   });
+
+  it('thinned far off, a wave keeps its shape as it moves up a place: the water in the picture never jumps', () => {
+    ctx.camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 3000); ctx.renderer = { domElement: { height: 720 } };
+    const r = run(`(() => { const was = laSurfThinWant, on = laSurfMark.on, out = []; let want = 0; laSurfThinWant = () => want; laSurfMark.on = false; const o = {};
+      for (const thin of [0, 1, 1.5, 2]) { want = thin; let most = 0, passed = 0, first = null, last = null;
+        const plan = laSurfRowPlan(), cols = laSurfCols(LA_SURF_LOOK.balanced.step), S = { plan, cols, level: 'balanced', thinCols: -1, rows: new Float32Array(plan.length), codes: plan.map(laSurfRowCode), codesNow: new Float32Array(plan.length), U: { surfCols: { value: Array.from({ length: 80 }, () => new THREE.Vector4()) } }, plain: laSurfGeometry(cols, plan.length, 'balanced') }, T = S.plain.userData.thin;
+        for (let f = 0; f < 30 * 40; f++) { const t = 1000 + f / 30; laSurfStep(t, 1); laSurfRows(plan, S.rows); laSurfThin(S, f * 1000 / 30); const w = laSurfNow.waves[laSurfNow.first].n; if (first !== null && w !== first) passed++; first = w;
+          // the grid's own line of the water at s = 40, read off every unit from 20 u out
+          const q = T.rows[S.thinSet].map(r => S.rows[r]), h = q.map(x => { laSurfWater(40, x, o); return o.h; }), line = []; let i = 0; for (let x = 20; x < 210; x++) { while (i < q.length - 2 && q[i + 1] < x) i++; const g = q[i + 1] - q[i]; line.push(h[i] + (h[i + 1] - h[i]) * (g > 1e-6 ? Math.min(1, Math.max(0, (x - q[i]) / g)) : 1)); }
+          if (last && f > 60) for (let x = 0; x < line.length; x++) most = Math.max(most, Math.abs(line[x] - last[x])); last = line; }
+        out.push([thin, most, passed]); }
+      laSurfThinWant = was; laSurfMark.on = on; return out; })()`);
+    for (const [thin, most, passed] of r) { assert.ok(passed >= 3, `only ${passed} waves moved up`); assert.ok(most < r[0][1] * 1.1, `thinned ${thin}: ${most.toFixed(2)} u in one picture, whole ${r[0][1].toFixed(2)}`); }
+  });
 });

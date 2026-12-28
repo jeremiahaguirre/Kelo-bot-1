@@ -282,8 +282,8 @@ function laSurfRows(plan, out) {
 // Far off, most of the grid's triangles were a dot or two of the picture, and each was paid for as if it were several (24 u up the sand: a tenth to a sixth of the frame).
 // So by how large the nearest wave looks (at: how many of 360 lines one unit of it takes, however fine the screen is), first every other row and column, then three in four,
 // glide on to their neighbours, and only when they lie on them, with nothing between, are they left out: nothing jumps. Never with him on a board.
-// [begins, done]; drops: the same for the spray's drops, in real dots; ease: how fast, a second
-const LA_SURF_THIN = { at: [[14, 12.5], [12, 10.5]], drops: [9, 5.5], near: 12, ease: 1.2 };
+// [begins, done]; drops: the same for the spray's drops, in real dots; ease: how fast, a second; pass: ms for a wave to get the rows of the place it moved up to
+const LA_SURF_THIN = { at: [[14, 12.5], [12, 10.5]], drops: [9, 5.5], near: 12, ease: 1.2, pass: 1400 };
 // (which rows stay: 2 always, 1 until three in four go, 0 the first to go; in the plan's order for one wave; laSurfThinPlan has the rest)
 const LA_SURF_KEEP = { lo: [0, 0, 1, 0], front: [2, 0, 1, 0, 2, 0, 1, 0, 2, 0, 1, 0], lip: [2, 0, 1, 0, 0, 2, 0, 1, 0, 0, 2], back: [0, 1, 0, 2, 0, 1, 0, 2], hi: [0, 1, 0, 2] };
 function laSurfThinPlan(plan, C, bands, wide) {
@@ -321,7 +321,15 @@ function laSurfThin(S, now) {
       const was = S.thin || 0; S.thin = gone ? want : was + Math.max(-go, Math.min(go, want - was));   // (a cut of the camera: at once)
       const T = S.plain.userData.thin, l = Math.min(2, Math.floor(S.thin)), k = laSurfSmooth(0, 1, S.thin - l), to = l < 2 ? T.rt[l] : null, R = S.rows, N = S.codesNow;
       for (let r = 0; r < R.length; r++) N[r] = S.codes[r];
+      const own = S.own && S.own.length === R.length ? S.own : (S.own = new Float32Array(R.length)), P = (R.length - 1) / LA_SURF.crests; for (let r = 0; r < R.length; r++) own[r] = R[r];
       if (k > 0 && to) for (let r = 0; r < R.length; r++) if (T.rk[r] === l) { const i = to[r]; R[r] += (R[i] - R[r]) * k; if (T.same[l][r]) N[r] += (S.codes[i] - N[r]) * k; }
+      // (as a wave dies on the sand the next takes its place, and more of its rows stay than out there: they part slowly from those they lay on, or its whole face changed in one picture)
+      const W0 = laSurfNow.waves[laSurfNow.first].n; if (S.thinWave !== W0) { S.passAt = gone || S.thinWave !== W0 - 1 ? -1e9 : now; S.thinWave = W0; }
+      const pass = gone ? 1 : laSurfSmooth(0, 1, (now - S.passAt) / LA_SURF_THIN.pass);
+      if (pass < 1 && S.thin > 0) for (let r = 1; r <= 2 * P; r++) {
+        const o = r + P, on = i => own[Math.max(0, i - P)], a = T.rk[o] < l ? on(T.rt[l - 1][o]) : k > 0 && T.rk[o] === l ? own[r] + (on(to[o]) - own[r]) * k : own[r];
+        R[r] = a + (R[r] - a) * pass;
+      }
       S.thinSet = l;
       if (S.spray) { const n = LA_SURF_LOOK[S.level].spray, [a, b] = LA_SURF_THIN.drops; S.spray.geometry.instanceCount = S.mist + Math.round((n - S.mist) * Math.max(0, Math.min(1, (laSurfThinDots - b) / (a - b)))); }
       const key = l + k; if (S.thinCols === key) return; S.thinCols = key;

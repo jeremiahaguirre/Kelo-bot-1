@@ -419,10 +419,14 @@ function skinBow(C, off, dt) {
       const k = 1 - Math.exp(-(C || off ? 18 : 6) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) < 1e-4) { B.ahead = B.aside = B.nod = 0; return; }
       keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.z += B.aside;
     }
+// (a big head on its way through a door, u 0 on the ground to 1 on the seat: as big as it is in that seat, the three biggest a little less till he sits)
+const skinClimb = { size: 1 };
+function skinClimbSize(C, u) { const seat = skinSeatFor(C)[3] || 1; skinClimb.size = seat; if (typeof keloCabBig === 'function' && keloCabBig() && C && KELO_BOW[C.drawn] && u < 0.93) skinClimb.size = Math.max(0.8, seat * KELO_BOW_SIZE); }
 // Every frame before his hands are put on the wheel (js/kelo-ik.js keloApplyReach): his hips, hands and feet stay where they are, his eyes on the road
 function skinSit(dt) {
       const C = state.riding && typeof keloCabRiding === 'function' ? keloCabRiding() : null, off = !C && typeof keloCab !== 'undefined' && keloCab.out && skinCabMesh(); const la = !state.riding && skinSeatLA(); let to = la ? skinSeatFor(null) : SKIN_SITS_UP; if (C && (C.climbU === undefined || C.climbU > 0.75)) to = skinSeatFor(C); else if (off && keloCab.out.u < 0.2) to = skinSeatFor(keloCabOf(off));   // (out of the seat as he sat in it)
-      else if (C || off) to = SKIN_SITS_UP; else if (keloSkinRig && keloSkinBuilt && !state.riding && !la) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
+      else if (C || off) to = SKIN_SITS_UP; if (C || off) skinClimbSize(C || keloCabOf(off), C ? C.climbU : 1 - keloCab.out.u);
+      if ((C || off) && skinClimb.size < 1) to = [to[0], to[1], to[2], skinClimb.size, to[4]]; else if (keloSkinRig && keloSkinBuilt && !state.riding && !la) { const A = skinAway; skinStepBack(dt); if (A.ahead || A.aside || A.lift || A.size < 1) to = [A.ahead, A.aside, 1, A.size, A.lift]; }
       const S = skinSits, k = 1 - Math.exp(-(C || off ? 4 : la ? 9 : 14) * dt), go = (n, v) => { S[n] += (v - S[n]) * k; if (Math.abs(S[n] - v) < 1e-4) S[n] = v; }; go('ahead', to[0]); go('aside', to[1]); go('turn', to[2]); go('size', to[3] || 1); go('lift', to[4] || 0); if (S.lift) keloHead.rotation.x -= S.lift;
       if (!C && !la) keloBody.rotation.x += skinBedTilt();   // (in his bed: skinBedLook)
       if (S.turn < 1) keloHead.rotation.y *= S.turn;

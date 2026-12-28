@@ -512,6 +512,8 @@ async function farmGateShunt(v, far) {
       return clear(me, rest) ? Object.assign(path.concat(rest), { loop: true }) : null;
     }
 async function farmGateThrough(v, far) {
+      // (the leaf hung shut on the map of what is drawn while it stood open: no way through was found, and the planner's own took the grain truck into the stand's roof, BUG-602)
+      const G = farmGatePoint(), r = 2 * FARM_GATE_HALF_W + 1; if (typeof vsLandAgain === 'function') await vsLandAgain(G.x - r, G.z - r, G.x + r, G.z + r);
       const traj = farmGateWay(v, far) || (await farmGateShunt(v, far)); if (!traj || state.riding !== v.id) return;
       const end = traj[traj.length - 1]; state.targetPos = { x: end.x, z: end.z };
       Object.assign(manState, { traj, i: 0, s: 0, v: 0, pause: 0, goal: { x: end.x, z: end.z }, rider: v.id });

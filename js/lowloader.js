@@ -708,6 +708,8 @@ async function articOver(v, A, from, goal) {
         const one = await articRouteSlow(v, A, from, m); if (!one.length) continue;
         const two = await articRouteSlow(v, A, m, goal); if (!two.length) continue;
         const way = one.concat(two);
+        // (joined, the curve it steers along goes with it: without it it aimed from point to point and stuck at (-64,-122), the quarry shift with LA never ended, BUG-586)
+        if (one.dense && two.dense) { way.dense = one.dense.concat(two.dense); way.dense.n = one.length + two.dense.n; }
         if (!one.tight && !two.tight) { maintNote('artic-over', { by: [Math.round(m.x), Math.round(m.z)] }); return way; }
         just = just || way;
       }

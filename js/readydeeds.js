@@ -5,7 +5,7 @@
 // map ("Sketch lake ripples" at the Disposal Pit, "Western Cliff Overlook" at the cafe's planters). What nothing in the game
 // can show is not on it. tests/ready-deeds.test.js holds every line of it to this.
 //
-// act: a clip of js/kelo-clips.js by name; 'look': he stands and looks round; 'drill': the drill in his own fist
+// act: a clip of js/kelo-clips.js by name; 'look': he stands and looks round
 // face: what he turns to. when(now): only then (season, night, ice). about: what it is about, in words for his ideas
 const READY_DEEDS = [
   { key: 'shore-sit', title: 'Sitting by the lake', emoji: '🌊', place: 'the lakeshore', spot: () => TOWN_LOCATIONS.shoreline, face: s => ({ x: s.x, z: s.z + 10 }), act: 'sitGround',
@@ -35,9 +35,9 @@ const READY_DEEDS = [
   { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: () => ({ x: 0, z: -60 }), act: 'look',
     about: 'the view from the slopes', wonder: 'Why does everything look tidier from far away?', say: 'You can see right down to the yards from up here.',
     diary: 'I walked up the slopes north of the valley and looked back down at everything I know.' },
-  { key: 'vein', title: 'Drilling a test hole at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'drill',
-    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'One small test hole, just to see what the rock is like.',
-    diary: 'I went all the way up to the gold vein and drilled a test hole. Mostly dust, but good dust.' },
+  { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
+    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'If there is gold in here, it hides well.',
+    diary: 'I went all the way up to the gold vein, crouched down and had a close look at the ground. No gold to be seen, but a good walk.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
@@ -94,7 +94,7 @@ async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
         }
         if (deed.act !== 'look') {
           state.microPose = 'procedural_custom';
-          state.proceduralMotion = deed.act === 'drill' ? { tool: 'drill' } : { clip: deed.act };
+          state.proceduralMotion = { clip: deed.act };
         }
         state.moodTitle = deed.title.slice(0, 80);
         state.speechBubble = deed.say;

@@ -656,6 +656,21 @@ function vorderDispatchSpot(order) {
   return P ? { x: P.x, z: P.z, label: 'the Post Office' } : null;
 }
 
+// The farm orders he takes in one walk: this one and what else is ready to go, as far as he can carry it all (flour goes in its sacks, all else in the
+// crate: never both). One order made of them all, .all: them one by one; the only one is itself
+function vorderWithOthers(order) {
+  if (order.kind !== 'farmgoods') return order;
+  const flour = o => o.reqs.some(r => r.type === 'farm_flour'), all = [order];
+  const sum = L => { const reqs = []; for (const o of L) for (const r of o.reqs) { const q = reqs.find(x => x.type === r.type && x.key === r.key); if (q) q.need += Number(r.need) || 1; else reqs.push({ ...r, need: Number(r.need) || 1 }); } return { ...order, reqs }; };
+  for (const o of vorderEnsureState().open) {
+    if (o === order || o.kind !== 'farmgoods' || flour(o) !== flour(order) || vorderIsExpired(o) || Date.now() - (vorderTripFailedAt.get(o.id) || 0) < VORDER_RETRY_MS) continue;
+    const m = sum([...all, o]); if (vorderKg(m) <= VORDER_CARRY_KG + 1e-6 && vorderCanFulfil(m)) all.push(o);
+  }
+  if (all.length < 2) return order;
+  all.forEach(o => { o.status = 'accepted'; });
+  return { ...sum(all), id: order.id, title: `${all.length} farm orders`, all };
+}
+
 function vorderAtSpot(spot) {
   const r = (typeof arrivalRadius === 'function' ? arrivalRadius(spot) : 0) + VORDER_HANDOVER_M;
   return Math.hypot(spot.x - state.botPos.x, spot.z - state.botPos.z) <= r;
@@ -667,12 +682,13 @@ const vorderTripFailedAt = new Map();
 const VORDER_RETRY_MS = 10 * 60000;
 async function vorderDeliverAndFulfil(id) {
   const V = vorderEnsureState();
-  const order = V.open.find(o => o.id === id);
-  if (!order || !vorderCanFulfil(order)) return false;
-  if (order.kind === 'printfile') return vorderFulfilOrder(id);   // a file: sent from where he is
-  const spot = vorderDispatchSpot(order);
+  const first = V.open.find(o => o.id === id);
+  if (!first || !vorderCanFulfil(first)) return false;
+  if (first.kind === 'printfile') return vorderFulfilOrder(id);   // a file: sent from where he is
+  const spot = vorderDispatchSpot(first);
   if (!spot || vorderTripRunning || state.isBusy || state.isBuilding || state.isSleeping) return false;
   // He takes it there himself; the order is fulfilled only once he has arrived
+  const order = vorderWithOthers(first);
   vorderTripRunning = true;
   state.isBusy = true;
   let ok = false;
@@ -687,7 +703,7 @@ async function vorderDeliverAndFulfil(id) {
       if (!stone && !(await vorderTakeUp(order, short))) return vorderShort(id, order, spot);
       // (stone goes over the scale into the buyer's own truck: he books it out there, and does not say he brings it)
       if (stone && typeof keloStepAt === 'function') keloStepAt(`Booking out: ${order.title}`.slice(0, 80), spot.label, spot, `${order.title}, off the pile and over the scale. The buyer hauls it.`, VORDER_HANDOVER_M);
-      else { state.moodTitle = `${stone ? 'Booking out' : 'Delivering'}: ${order.title}`.slice(0, 80); state.speechBubble = clipSaid(`Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`, 200); }
+      else { state.moodTitle = `${stone ? 'Booking out' : 'Delivering'}: ${order.title}`.slice(0, 80); state.speechBubble = clipSaid(order.all ? `Taking ${order.title} to ${spot.label} in one go.` : `Taking the ${vorderLabel(order)} "${order.title}" to ${spot.label}.`, 200); }
       if (typeof renderAllUI === 'function') renderAllUI();
       vorderHanding = stone ? null : order.id; vorderLaid = false;
       if (stone && typeof travelTo === 'function') await travelTo(spot, 'Going to the quarry weighbridge');
@@ -703,7 +719,12 @@ async function vorderDeliverAndFulfil(id) {
     }
     vorderTripFailedAt.delete(id);
     // (fulfilled while he is still at it: his card says so there, not on the way out)
-    ok = await vorderFulfilOrder(id);
+    if (!order.all) return ok = await vorderFulfilOrder(id);
+    const done = order.all.filter(o => vorderFulfilOrder(o.id)); ok = done.length > 0;
+    if (done.length > 1) {
+      state.moodTitle = `Fulfilled: ${done.length} farm orders`; state.speechBubble = `Fulfilled ${done.length} farm orders in one walk and earned ${vorderMoney(done.reduce((t, o) => t + o.payout, 0))}.`;
+      if (typeof renderAllUI === 'function') renderAllUI();
+    }
     return ok;
   } finally {
     vorderHanding = null; vorderLaid = false;
@@ -714,7 +735,7 @@ async function vorderDeliverAndFulfil(id) {
   }
 }
 function vorderShort(id, order, spot) {
-  vorderTripFailedAt.set(id, Date.now());
+  (order.all || [{ id }]).forEach(o => vorderTripFailedAt.set(o.id, Date.now()));
   state.speechBubble = clipSaid(`I didn't get to ${spot.label} with "${order.title}". I'll try again later.`, 200);
   return false;
 }

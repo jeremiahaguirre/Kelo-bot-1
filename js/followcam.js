@@ -1224,6 +1224,7 @@ function fcamSnapToTarget(x, y, z, optDist, optPitch) {
     if (typeof exploreSyncFromCamera === 'function') exploreSyncFromCamera();
   }
   if (!exploreCam.cur || !exploreCam.goal) return;
+  if (typeof exploreLetGo === 'function') exploreLetGo();
   exploreCam.fly = null;
   exploreCam.fv = null;
   exploreCam.lastInput = Date.now();

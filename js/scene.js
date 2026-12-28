@@ -18,6 +18,14 @@ let terrainGroundMesh = null;
 // Cursor position over the 3D view, used to reveal names on hover
 const hoverPointer = { x: 0, y: 0, active: false, touchUntil: 0 };
 const downRaycaster = new THREE.Raycaster();
+// A ray that comes from no camera goes past the pictures that turn to one (a puff of steam or smoke): three.js threw there, and he left the paving in
+// winter as he looked for a place for his snowshoes on the steaming truck
+function raysPassSprites(T) {
+      const P = T.Sprite && T.Sprite.prototype, hit = P && P.raycast; if (typeof hit !== 'function' || hit.keloSafe) return;
+      P.raycast = function (ray, hits) { if (ray.camera) hit.call(this, ray, hits); };
+      P.raycast.keloSafe = true;
+    }
+raysPassSprites(THREE);
 
 // The ground's height at (x, z): the natural valley, foothills, mountains and lake bed of the 2026 map
 // (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it

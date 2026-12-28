@@ -1,6 +1,6 @@
 #!/bin/bash
 # strip.sh site tag "cabs" "skins": 12 pictures of the whole way in (6) and out (6), one strip each
-S=/tmp/claude-0/s/602603442070/scratchpad; cd /home/user/Kelo-bot-1; mkdir -p $S/strip/$2
+S=/tmp/claude-0/s/631783120724/scratchpad; cd /home/user/Kelo-bot-1; mkdir -p $S/strip/$2
 P=$(node -e 'const a=[];for(let t=300;t<22000;t+=400)a.push(t);console.log(a.join())')
 for c in $3; do for s in $4; do echo $c $s; done; done | PIC=$P W=480 H=360 CAM=${CAM:-0.6:0.7:4.6} xargs -P4 -L1 sh -c "TAG=-\$1 timeout 580 node scripts/cab-skins.cjs $1 $S/strip/$2 \$0 \$1 > $S/strip/$2/\$0-\$1.txt 2>&1"
 python3 - $S/strip/$2 "$3" "$4" <<'Q'

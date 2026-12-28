@@ -1,6 +1,6 @@
 # put.py tag cabs...: the fitted keys of these machines alone into js/kelo-cab.js KELO_BOW; hips never lower on the ground
 import json,sys,re
-S='/tmp/claude-0/s/602603442070/scratchpad/o/bow/';p='/home/user/Kelo-bot-1/js/kelo-cab.js';s=open(p).read();tag=sys.argv[1]
+S='/tmp/claude-0/s/631783120724/scratchpad/o/bow/';p='/home/user/Kelo-bot-1/js/kelo-cab.js';s=open(p).read();tag=sys.argv[1]
 def side(f):
   K=json.load(open(f));o=[]
   for w in('in','out'):

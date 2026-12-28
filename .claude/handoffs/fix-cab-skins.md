@@ -1,24 +1,21 @@
-# Cab skins #2 (BUG-573), branch fix/cab-skins. NOT READY, not live, no PR. Next: Cab skins #3
-Tests run on the last code: kelo-cab 178/178, skin-cab 21/21, skin-hood + guard-names + cab-doors + smooth-poses 44/44. No limit loosened. test:affected, smoke, build:web NOT run; build:site runs.
+# Cab skins #3 (BUG-573), branch fix/cab-skins. NOT READY, not live, no PR. Next: Cab skins #4
+Run on the last code: cab tests + skin-hood + smooth-poses + guard-names 262/262, smoke 0 page errors, build:site and build:web run. NOT run: test:affected --base, frame time, solid-check v10, the count of all 30 skins, pictures, played jobs. No limit loosened.
 ## Done
-1. Climbing (step 1 of the brief): the jumps came from KELO_BOW lowering his hips in one frame. js/kelo-cab.js keloCabKnees now moves them at KELO_KNEE_PACE 0.6 u/s, never lower on the ground. The dozer's third step cured by later, smaller sinks. The other 14 tests: their rig now also calls skinRoofGo/skinRoofBack and is stricter (parts keep their size, no jump over 0.08 a frame).
-2. Hats and horns: js/skins.js SKIN_FOLDS [lies back, slides down, pushed flat, forward, inward], half a second each way, full size; what fits stands up whole (R.stays). Only parts without a line there (flame, light, arcs) shrink. SKIN_SEAT got new lines for helicopter, tractor, ultralight (his head there up to 12 % smaller for Aurora).
-   Own fault found and cured: Classic's aerial sank a little every frame (50 units under him); test in skin-hood.
-3. Bow fitted anew for 17 machines with the full-size hats; Aurora now counts as a big head (KELO_BOW_BIG).
-4. Wizard's beard gathered on his chest when seated (P.beard scale): NOT looked at, NOT measured at the compact tractor.
-## Live, strips a (strip-dozer.jpg, strip-paver.jpg, strip-graintruck.jpg; all three looked at), cm in / out, seconds in / out
-- dozer: Classic 6.7 / 0, 7.8 / 6.7 s; Dragon 4.5 / 6, 7.8 / 9.2 s; Lightning Bot 11.5 / 6.5, 7.8 / 9.2 s
-- paver: Classic 0.6 / 0, 5.6 / 4.1 s; Dragon 8.3 / 5.1 (jaw in the steering wheel); Lightning Bot 11 / 8 (same wheel)
-- grain truck: Classic 0 / 2.3, 5.2 / 4.6 s; Dragon 1.6 / 16.1; Lightning Bot 5.6 / 9.7 (both in the white door on the way out)
-- Seated 0 in all nine. In the pictures feet are on the steps and hats lie down; the small pictures do not show his hands on the rail well: not proven.
-- The first picture of every strip is black (0.3 s: the probe's first drawing): take a later one.
+1. fix/farm-join5 merged (clean).
+2. LEGS measured by the project's own measure (scripts/solid-page.js cabTouch) in the fast probe: `LIMBS=1 node scripts/cab-skins.cjs <site> <out> <cab> <skins>` (13 s a cab). It cannot tell deeper than 5.0 cm at a shin, 4.7 arm, 4.3 forearm, 6.9 thigh (then the limb's middle line is through it): read the seconds too.
+   Classic, cm in / out, before (this branch joined with the farm) -> now: dozer 6.9/4.1 -> 4.7/6.9 (thigh on the frame going out, about 0.1 s; with straight knees 5.0 but his head 20 cm in the door), grader 6.9/6.9 (1.9 s) -> 5.0/5.1, tractor 5.5/7.8 -> 4.7/4.7, big tractor 4.7/6.9 -> 5.0/4.7, forklift 5.0/5.5 -> 5.0/5.0, tandem roller 6.9/6.9 -> 6.9 (one frame)/5.0. Dump truck was 3.4/4.7: nothing changed there.
+   Bow fitted anew for the six (cab-bow-fit.cjs: no bent knees where they met ladder or console, he keeps still where his hand is on the door: it cured 3 to 8 s of waiting).
+3. Classic's head now: dozer 4.2/0, tractor 6.7/7.2 (STILL OVER 5), grader 0/0, big tractor 3.5/0.6, rest of the six 0. Combine 7.4/0, helicopter 17.9/19.5 (both untouched by me).
+## Two findings for the coordinator
+- HELICOPTER: its model has NO door opening. Cabin side is one closed skin (tools/blender/vehicles/helicopter.py skin/kind; door only drawn on it), so head, trunk (12.5) and legs go through a shut door whatever he does. Cure: cells -.34 < x < .552, -48.6 < a < 66 on the +z side (with window rubber, handle, hinges, vent, step lamp) as a part of its own, `empty('door', hinge)`, hinged at x .556 (see pickup.py door_leaf), an inner skin and edges; then KELO_DOORS.helicopter in js/cabdoors.js (worked from the ground, like the pickup; every door there is on the -z side: check signs in keloDoorPoint / keloDoorWay), then its bow. The script gives today's .glb byte for byte. The model's owner must know.
+- TIME: "at most 1 s slower than live" cannot hold: update 4's real doors cost 2 to 6.7 s in, 2 to 4.6 s out (farm-join5 without this branch has the same times, within 0.4 s at every cab but the forklift and tandem roller, +0.5 s for their new step inside). E.g. grader live 4.1/3.1, farm-join5 10.8/7.4, now 11/7.7. Fair measure: against farm-join5.
 ## NEXT
-1. Dragon and Lightning Bot stand about 2.5 s longer on the dozer's step on the way out (13.1 to 14.7 s in the strip): probably waiting for the door, as DOOR_HAND cured on the way in. Same at the big tractor's way out.
-2. Grain truck, way out: the big heads in the open door (16 cm). The offline fit said 2, so its captures (Classic's door) differ from theirs: look with TRACE=1.
-3. Helicopter NOT cured: offline 13 to 17 cm for many skins, in and out. A step onto the seat's edge (KELO_CAB_IN) was tried and was no better, taken out. Earlier "out" numbers were worthless: the probe let it take off; now held down.
-4. Offline still over 5: combine (spark 8.7 to 9.7, okanagan 8.7), tractor4wd (ember 10.2, spark 8.3, okanagan 8.2), tractor (okanagan 6.3), mixer out (nebula_violet 8.8), grader in (okanagan 6.3), dozer out (okanagan 8.5).
-5. LEGS AND ARMS (coordinator, from Farm join #5): his legs go 3 to 7 cm into dozer, grader and dump truck climbing in and out; Driving #65 counts 0.26 s of touches with the dump truck in the garage hall. Measure legs and arms too (cab-skins.cjs BODY=1 leaves both out), cure these three, probably KELO_STEP_BALL (dozer and dump truck have no line). That moves his way: capture and fit these machines again after it. The 180 hp tractor is cured on fix/farm-join5 59e27469: do not cure it twice, but fit its bow again once joined.
-6. Then steps 4 to 7 of the brief: all 30 at all cabs, times (at most 1 s longer than live), ten played jobs beside live, the new test, frame time, test:affected with --base, smoke, both builds, cabs.jpg.
-## Tools (fix-cab-skins/; the paths in them name the old scratchpad: replace)
-- cap.sh cabs: captures with Classic only (1 to 2 min for four), from a build with KELO_BOW EMPTY. hulls.cjs dir: every skin's head offline into them. fit.sh tag cabs (about 3 min a job, two jobs a cab). put.py tag cabs: into KELO_BOW (puttab.cjs drops crusher and screenplant: do not use). check.sh cabs: what the numbers in the code leave (Aurora's figure under "rest" does not count, it is a big head).
-- strip.sh site tag "cabs" "skins": 12 pictures of the whole way. kc.sh: kelo-cab with paces. all.sh, tab.cjs, stall.cjs as before.
+1. Tractor head: Classic 6.7/7.2; Lightning Bot out 24.9 head and 12.5 trunk (its `big` out keys: try cutting them at u 0.30 as done for the others). Dozer Lightning Bot 12.9/11.8. The offline fit does not see the door where it is live on the way out: compare with VARS on the page.
+2. Combine Classic 7.4 in. Helicopter as above if the coordinator says so.
+3. Then steps 4 to 7 of the brief. Live baseline of all 30 for dozer, grader, combine, dump truck took 2 min for the four: all.sh.
+## Tools (.claude/handoffs/fix-cab-skins/; the paths in them name my scratchpad: replace)
+- Sites: live = git worktree at 5045ba95, j5 = origin/fix/farm-join5, both `npm run build:site`.
+- limb.sh site tag skins "cabs"; cmp.cjs tag,tag skin [cabs] (W=3: what in what): side by side. stalls.cjs: where on the way he waits (TRACE=1 runs).
+- VARS=<json tag -> code> tries many numbers on one page; vars.sh cab file: 4 pages, best first; evolve.cjs cab 5 spec.json: searches his steps inside by itself (6 min a cab), specs.cjs makes the specs, putin.cjs writes the best into js/kelo-cab.js.
+- Bow: cap by `SET='for (const k in KELO_BOW) delete KELO_BOW[k]' node scripts/cab-bow.cjs _site <dir> <cab> classic` (no empty build needed), hulls.cjs dir, fit.sh tag cabs, put.py tag cabs.
+- slice.cjs file z|y|x a0 a1 h0 h1 v0 v1: a model cut open as letters; marks.cjs file: its marks.

@@ -235,6 +235,7 @@ function quarryBuild3D() {
       if (Q.stage >= 4) {
         const C = S.crusher, cyc = gy(C.x, C.z);
         // a stacker or feed conveyor: a dark belt in a yellow truss, an A-frame under it at two-thirds, a head pulley
+        const belts = new THREE.Group();   // (all four, joined below: they never move)
         const conv = (a, b, label, w = 1.2) => {
           const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), len = A.distanceTo(B);
           const g = new THREE.Group(); g.position.copy(A);
@@ -243,7 +244,7 @@ function quarryBuild3D() {
           part(new THREE.BoxGeometry(len, 0.12, w), M.belt, len / 2, 0.1, 0, label);
           [-1, 1].forEach(sd => { part(new THREE.BoxGeometry(len, 0.5, 0.12), M.yellow, len / 2, -0.1, sd * (w / 2 + 0.1), label + ' (truss)'); });
           part(new THREE.CylinderGeometry(0.35, 0.35, w + 0.3, 12), M.dark, len, 0.05, 0, 'Head pulley').rotation.x = Math.PI / 2;
-          quarryGroup.add(g);
+          belts.add(g);
           const dx = B.x - A.x, dz = B.z - A.z, hLen = Math.hypot(dx, dz) || 1;
           const px = -dz / hLen, pz = dx / hLen;
           const P = A.clone().lerp(B, 0.66);
@@ -253,7 +254,7 @@ function quarryBuild3D() {
             const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, legH), M.steel);
             leg.position.set(lx, ground + legH / 2, lz);
             leg.castShadow = true;
-            quarryGroup.add(leg);
+            belts.add(leg);
           });
           return g;
         };
@@ -314,6 +315,8 @@ function quarryBuild3D() {
           pile.userData.plantLabel = `Stockpile: ${p.id === 'aggregate' ? '20 mm aggregate' : p.id}`;
           quarryGroup.add(pile); quarryPiles[p.id] = pile;
         });
+        // (one shape a material for the four conveyors: they were 16 draws)
+        if (typeof quarryJoin === 'function' && belts.children.length) quarryJoin(belts, belts).children.slice().forEach(m => { m.castShadow = true; m.userData = { plantLabel: 'Conveyors to the screen and the stockpiles' }; quarryGroup.add(m); }); else quarryGroup.add(belts);
         if (scSet) screenPlant.traverse(o => { if (o.geometry) o.geometry.dispose(); });   // (only its outlets were wanted)
         // the site office (portacabin with bldKit windows, steps, desk/chairs, plan board, lit at dusk)
         const O = S.office, oy = gy(O.x, O.z);

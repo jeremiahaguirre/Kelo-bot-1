@@ -61,3 +61,8 @@ it('hung on something else (towed, loaded, lifted) and carried along, it is wher
   runInCtx(ctx, `__door.visible = true; __run(70000); globalThis.__deck = new THREE.Group(); __all.add(__deck); __deck.position.set(5, 1, 2); __deck.add(__m);`);
   for (let i = 0; i < 14; i++) { runInCtx(ctx, '__t += 50; keloParkedFrame(); __deck.position.y += 0.1; __deck.rotation.y += 0.02; __all.updateMatrixWorld();'); assert.ok(get('__fresh()') < 1e-9, 'step ' + i); }
 });
+it('what is drawn by itself while the rest is one shape (his seat, glass, a tyre) is looked at in every frame: moved by a script, it is there in the same one', () => {
+  runInCtx(ctx, `__run(70000); for (let i = 0; i < 25; i++) __walk(); globalThis.__lone = []; const parts = new Set(keloParked.get('a').parts); __m.traverse(o => { if (o.isMesh && !o.keloShadow && !parts.has(o) && o.userData.vglb && !o.userData.parkedOne) __lone.push(o); });`);
+  assert.ok(get('keloParked.get("a").on')); assert.ok(get('__lone.length') >= 3);
+  assert.equal(get(`(() => { let bad = 0; for (const o of __lone) { o.position.x += 0.135; __t += 5; keloParkedFrame(); __all.updateMatrixWorld(); const was = [...o.matrixWorld.elements]; o.updateWorldMatrix(true, false); if (was.some((v, i) => Math.abs(v - o.matrixWorld.elements[i]) > 1e-9)) bad++; } return bad; })()`), 0);
+});

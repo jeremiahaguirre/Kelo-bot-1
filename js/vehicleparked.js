@@ -70,9 +70,10 @@ function keloParkedShadow(list, inv) {
       g.setIndex(lists[0]); g.computeBoundingBox(); g.computeBoundingSphere(); return { geometry: g, lists };
     }
 // Its parts stand as long as it is drawn as one (keloParkedFrame asks them every frame): js/matrixfast.js need not go through each of them too, 90 a vehicle, visible all along.
-// The whole of a door or a wheel where all on it is the model's own, its meshes alone where something else hangs there
+// Only what the one shape is drawn for, the shadows' stand-ins and the parts asked every frame: what is still drawn by itself (glass, tyres, the body's own meshes) is looked at as ever.
+// (all of the model was passed by at first: as he climbed in, his seat's cushion slid 0.135 u after him three pictures late, js/kelo-cab.js)
 function keloParkedStill(E) {
-      if (typeof keloStandsStill !== 'function') return; const asked = new Set([...E.nodes, ...E.rest]), own = o => (o.isMesh ? o.userData.vglb === true : asked.has(o) || o === E.group) && o.children.every(own), out = E.still = [];
+      if (typeof keloStandsStill !== 'function') return; const asked = new Set(E.nodes), one = new Set(E.parts), own = o => (o.isMesh ? one.has(o) || Boolean(o.keloShadow) : asked.has(o) || o === E.group) && (o === E.group || o.children.every(own)), out = E.still = [];
       const go = o => { for (const c of o.children) if (own(c)) out.push(c); else go(c); }; go(E.m); for (const o of out) keloStandsStill(o, true);
     }
 function keloParkedOff(E) {

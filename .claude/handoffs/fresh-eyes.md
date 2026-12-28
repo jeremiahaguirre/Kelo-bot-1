@@ -1,3 +1,27 @@
+# Camera and cards #2 (2026-12-28), on fix/fresh-eyes. READ FIRST
+
+FIRST PART, code at ac71153575: item 1 done, with one number over the limit (lathe on Low, below).
+Whole frames against 74984ff89, the real job with the game's own follow camera (`LOG=1 node scripts/perf-same.cjs <A> <B> fast|high play_weld|play_lathe|play_farm|play_la 600 2`, one area a call, nothing else running):
+| | High | Low |
+|---|---|---|
+| floor weld | +1.7 % (+/- 0.8), before the cure, not measured again | +4.7 (2.4) -> +1.8 (1.0) after it, three browsers of each |
+| lathe | +1.9 (1.7) | **+4.0 (0.6)**; held to the old view -0.4 (1.7) |
+| farm yard | +0.1 (0.5) | +1.0 (1.9) |
+| LA street | +0.7 (1.4) | +0.1 (0.4) |
+Cure: fcamWorksWith asks last which machine a mesh belongs to. The lathe on Low is over 2 %: the camera's own code costs the same (1.17 and 1.16 ms, profiled), the view that shows his hands looks at another side of the woodshop, which takes longer to draw. The coordinator decides. Same view: INB='{ const f = fcamSightYaw; fcamSightYaw = (V, dt) => { f(V, dt); return null; }; }' (and fcamWorkSide for the weld).
+Tests: the whole affected set once on 717f77f: two failed (a wall clock in the robot cell's longer look; the test that forbade the words "Helmet down"), both cured; then the 84 files js/machines.js reaches (811 of 812), the last one cured (its exception named the replaced words) and run with the card test, 4 of 4. NOT the whole set again. Smoke 168 models, 0 page errors, on ac71153; build:site on ac71153, build:web on 717f77f.
+Robot cell played: he watches about 12 s (was 2.5) and leaves, no jump, no page error. He wears no helmet there yet, no card says so.
+
+SAFETY GEAR, begun, NOT loaded by index.html, never run: js/facegear.js. The welding hood's own movement (weldHoodCarry) with another hood swapped in: a post with a hook, faceGearOn / faceGearDown / faceGearOff(ctx, ...), fit by SKIN_WELD_HOOD. Calls are already in js/additive.js (ded) and js/woodshop.js (woodTurnBowl), behind `typeof faceGearOn === 'function'`. To do:
+1. Build the shield: `blender -b -P tools/blender/workshop/face_shield.py` (written, never run; it runs parts of weld_hood.py); look at it; LICENSES.md.
+2. Places for the posts gearDed (Workshop 1, near the cell's stand 0.16,-3.3) and gearLathe (north 3): `at` is 0,0 for now. Then the layout tests (north-rows, shopvisit-areas).
+3. `<script src="./js/facegear.js">` after workgloves.js in index.html; affected tests; a test of its own.
+4. Look: gloveAt's new fifth argument (how far off he may stand) is 1.6 for the post; the shell mesh `hood_lens` must stay clear (material name /clear/); hats and horns go by weldRig.hood (skinHeadwear); cut short: faceGearSettle.
+5. Pictures front and side, Classic, largest and smallest head; scripts/skin-hood.cjs for all 30.
+Glasses: js/metalbench.js has real ones he puts on at the wood bench (metalGlassesGo); METAL_FACE is one place for every skin, whether they fit the other 29 was not looked at. Use these for js/cnc.js 829 and 1381, js/woodshop.js "Ear defenders, safety glasses" (1630, ear defenders are not worn either) and, tinted, js/glassstudio.js 925. Respirators (js/additive.js): nitrileFor / nitrileDone already stand round each powder step, that is where it goes on and off; else take the words off.
+Items 3 to 5 (spool, bevel in the lift, driving practice, farm lane, portal and dust, lens jumps in the mixer drive, surf in the water): NOT begun.
+
+---
 # Camera and cards #1 (2026-12-28), on fix/fresh-eyes over trial/update4c 74984ff89. READ FIRST
 
 DONE

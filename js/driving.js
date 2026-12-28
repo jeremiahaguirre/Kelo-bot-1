@@ -73,7 +73,7 @@ function drvSize(v, m) {
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
         // (`long`: its whole length as the others see it. The screening plant is 26 u long and stood on their map with 18: with LA the dump truck's way to the
         // quarry led past its nose where that still reached 4 u further, and there it was held, the shift lost)
-        else if (s.x > len && v.kind !== 'boat') d.long = s.x;
+        else if (s.x > len && at && at.mode === 'land') d.long = s.x;
       }
       d.v = v; d.shape = shape;
       return d;

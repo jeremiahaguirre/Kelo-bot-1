@@ -95,6 +95,7 @@ function earthFlush(force) {
 let dozerWork = null;
 // a blade without its own bladeEdge (units, the blade's frame): the old 3.0 m six-way blade
 const EARTH_BLADE_EDGE = { x: 1.9 * 1.6, y: -0.37 * 1.6, half: 1.5 * 1.6 };
+const EARTH_FEATHER = 8, EARTH_BERM = 0.27;   // units: the end of a pass; the height the side berms are left at (a machine still drives over it)
 const _earthV = new THREE.Vector3();
 let earthLastNow = 0;
 function earthDozerFrame(now) {
@@ -110,10 +111,11 @@ function earthDozerFrame(now) {
         const riding = state.riding === v.id, W = dozerWork;
         const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
         const fwd = rs ? rs.speed : 0;
-        let working = false;
+        let working = false, toEnd = Infinity;
         if (riding && W && W.vid === v.id && W.e) {
           const e = W.e, len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
           const s = (m.position.x - e.x) * dx + (m.position.z - e.z) * dz, o = (m.position.x - e.x) * dz - (m.position.z - e.z) * dx;
+          toEnd = len - s;
           working = s > -2 && s < len + 1 && Math.abs(o) < (e.width || 5.6) / 2 + 1.5 && fwd > 0.05;
         }
         // the blade: down to cut while working, up to carry otherwise
@@ -131,17 +133,18 @@ function earthDozerFrame(now) {
             cut += earthAdd(_earthV.x, _earthV.z, 0.9, -0.06 * dt * Math.max(0.5, fwd), -(W.depth || 0.25));
           }
           d.load += cut;
-          // a little spills round the blade ends into side berms
-          if (d.load > 0.3) {
-            const spill = Math.min(d.load * 0.04, 0.05);
+          // what runs off round both blade ends into the side berms: in the last EARTH_FEATHER units he lets all of it run off, as a driver does.
+          // Left as one heap where the pass ended it was 0.84 high just past the road's end, and the grader's nose stopped at it (BUG-572)
+          if (d.load > 0.1) {
+            const out = d.load * (1 - Math.exp(-dt * (toEnd < EARTH_FEATHER ? 4 : 1.2))), n0 = Math.random() < 0.35;
             for (const zz of [-1, 1]) {
               blade.localToWorld(_earthV.set(E.x - 0.15 * HV_U, -0.2 * HV_U, zz * (E.half + 0.15 * HV_U)));
-              earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6);
-              if (typeof _vehEmitPuff === 'function' && Math.random() < 0.35) {
+              d.load -= earthAdd(_earthV.x, _earthV.z, 0.8, Math.max(0.012, out / 2 / 1.17), -Infinity, EARTH_BERM);   // (1.17: what a unit of height is in volume there)
+              if (n0 && typeof _vehEmitPuff === 'function') {
                 _vehEmitPuff(_earthV.x, _earthV.y + 0.15, _earthV.z, 0x7d5a38, 0.65, 0.6, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
               }
             }
-            d.load -= spill;
+            d.load = Math.max(0, d.load);
           }
           W.moved = (W.moved || 0) + cut;
         } else if (d.load > 0.2 && riding && (!W || fwd < 0.02)) {
@@ -338,7 +341,14 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
         try {
           // drive there once, then stay in the cab and move along the ditch line between bucketfuls
           // (he could not get to the excavator: no riding it from afar, the plain drainage step instead)
-          if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
+          // (one side out along the road, the other side back; it comes to the first place facing down the line it digs. It came facing any way,
+          // and had to turn round at the first place, between its own heaps: 'no-room-to-turn', and no road got past this step, BUG-572)
+          const step = Math.max(0.08, 2.6 / len), out = Math.atan2(-(e.toZ - e.z), e.toX - e.x), spots = [];
+          for (let s = d0; s <= d1 + 1e-6; s += step) spots.push({ side: 1, s });
+          for (let i = spots.length - 1; i >= 0; i--) spots.push({ side: -1, s: spots[i].s });
+          const K = J.ditchAt, first = K ? Math.max(0, spots.findIndex(q => q.side === K.side && Math.abs(q.s - K.s) < step / 2)) : 0;
+          const placeOf = q => rwAlong(e, Math.min(d1, q.s), q.side * off), faceOf = q => (q.side > 0 ? out : out + Math.PI);
+          if ((await driveVehicle(ex, placeOf(spots[first]), 'Bringing the excavator to dig the ditches', { rotY: faceOf(spots[first]) })) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
           const T = vehicleTypeFor(ex.name);
           state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
           // (back in the cab from beside the door, along the climb: the excavator stays where it stands meanwhile;
@@ -347,21 +357,23 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           await vehClimbIn(ex);
           // (the excavator could not get to the next place along the ditch: no digging there from afar. He climbs out,
           // and the next try carries on from that place: J.ditchAt)
-          let cut = false;
-          const from = J.ditchAt || { side: 1, s: d0 };
-          for (const side of [1, -1]) {
-            if (cut || side > from.side) continue;
-            for (let s = side === from.side ? from.s : d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
-              state.moodTitle = 'Digging the side ditch';
-              const at = rwAlong(e, Math.min(d1, s), side * off);
-              J.ditchAt = { side, s };
-              state.targetPos = { ...at };
-              if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { cut = true; break; }
-              ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
-              const dig = rwAlong(e, Math.min(d1, s), side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, s), side * (half + 5.4));
-              await excavatorCycle(ex, dig, dump, 0.55);
-            }
+          // (a place it can't get to, a tree or a rock beside the road: the ditch goes round it, and it digs on at the next one it can.
+          // Three in a row out of reach is no way through)
+          let cut = false, missed = 0;
+          for (let i = first; i < spots.length && !cut; i++) {
+            const q = spots[i], at = placeOf(q);
+            state.moodTitle = 'Digging the side ditch';
+            if (!missed) J.ditchAt = { side: q.side, s: q.s };
+            if (i > first && q.side !== spots[i - 1].side) await driveVehicle(ex, at, 'Round to the other side of the road', { rotY: faceOf(q), seated: true, stayIn: true });
+            if (state.riding !== ex.id) { cut = true; break; }   // (that way round gave up, and he has got out)
+            state.targetPos = { ...at };
+            if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { if (++missed > 2) cut = true; continue; }
+            missed = 0;
+            ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
+            const dig = rwAlong(e, Math.min(d1, q.s), q.side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, q.s), q.side * (half + 5.4));
+            await excavatorCycle(ex, dig, dump, 0.55);
           }
+          if (state.riding !== ex.id) return 'unreachable';
           ex.x = Math.round(state.botPos.x * 10) / 10; ex.z = Math.round(state.botPos.z * 10) / 10; ex.rotY = state.botRotY - Math.PI / 2;
           state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
           renderVehicles3D();

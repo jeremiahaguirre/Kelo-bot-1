@@ -65,6 +65,7 @@ const JOB_TIMES = Object.freeze({
   'assembly.inspect': 5,
   'concrete.batch': 10,               // batch one ready-mix load at the plant
   'asphalt.batch': 10,
+  'asphalt.bitumen.heat': 5,          // the asphalt plant's tank from cold to 160 °C (the hot-oil heater, on its own)
   'concrete.pour.small': JOB_MIN_H,   // forms, pour, screed of a path or pad
   'concrete.cure': 7 * JOB_MIN_D,     // a slab to working strength (on its own)
   'asphalt.cure': 2 * JOB_MIN_H,      // (on its own)
@@ -206,7 +207,7 @@ const JOB_UNATTENDED = Object.freeze({
   'glass.anneal': [1, 2], 'glass.kiln.fire': [2, 2],
   'home.oven.bake': [2, 2], 'home.laundry': [3, 5], 'home.charge.full': [1, 1],
   'crop.grow': [0, 0], 'crop.grow.fast': [0, 0], 'tree.grow.fruit': [0, 0], 'veg.bed.grow': [0, 0],
-  'hay.dry': [0, 0], 'concrete.cure': [0, 0], 'asphalt.cure': [0, 0],
+  'hay.dry': [0, 0], 'concrete.cure': [0, 0], 'asphalt.cure': [0, 0], 'asphalt.bitumen.heat': [1, 0],
   'farm.dryer.run': [5, 5], 'farm.mill.run': [5, 5]
 });
 // Attended jobs at a machine: the machine runs the whole time he works at it (Kelo's minutes = machine minutes)

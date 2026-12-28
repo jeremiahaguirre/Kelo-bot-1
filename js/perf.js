@@ -213,6 +213,23 @@ function perfShadowCasters(obj) {
       return obj.userData.perfCasters;
     }
 
+// How far the camera is from it over the ground: from its middle for something small, from its nearest side for something long or whose own point
+// is not where it is drawn (a road, a fence, a row: points in world places in a group at 0,0). Measured from that point his road was gone on Low
+// with the camera right beside it, 80 u from the middle of the map (BUG-574)
+const PERF_SMALL = 8, perfOutdoorBoxes = new WeakMap(), perfTmpBox = new THREE.Box3();
+function perfOutdoorDist(obj, cam) {
+      const p = obj.position; let b = perfOutdoorBoxes.get(obj);
+      if (!b || b.n !== obj.children.length) {
+        perfTmpBox.setFromObject(obj);
+        const q = perfTmpBox, none = q.isEmpty() || !Number.isFinite(q.min.x + q.max.x + q.min.z + q.max.z);
+        b = none ? { small: true } : { x0: q.min.x - p.x, x1: q.max.x - p.x, z0: q.min.z - p.z, z1: q.max.z - p.z };
+        b.small = none || Math.max(-b.x0, b.x1, -b.z0, b.z1) <= PERF_SMALL; b.n = obj.children.length;
+        perfOutdoorBoxes.set(obj, b);
+      }
+      const x = cam.x - p.x, z = cam.z - p.z;
+      return b.small ? Math.hypot(x, z) : Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.z0 - z, 0, z - b.z1));
+    }
+
 function perfCheckOutdoors() {
       const s = PERF_LEVELS[perfActiveLevel()];
       const cam = camera.position;
@@ -221,8 +238,7 @@ function perfCheckOutdoors() {
       for (let i = 0; i < objs.length; i++) {
         const obj = objs[i];
         if (!obj || !obj.parent) continue;
-        const dx = obj.position.x - cam.x, dz = obj.position.z - cam.z;
-        const d = Math.hypot(dx, dz);
+        const d = perfOutdoorDist(obj, cam);
         const prev = perfOutdoorState.get(obj) || { visible: true, shadow: true };
         // A little slack on the way back so things don't flicker at the edge
         const visible = d < s.viewDist * (prev.visible ? 1.08 : 1);

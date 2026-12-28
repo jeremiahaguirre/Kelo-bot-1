@@ -387,6 +387,8 @@ async function woodTurnBowl(ctx, product) {
         show();
       }
       st.mounted = true;
+      const shield = typeof faceGearOn === 'function' && await faceGearOn(ctx, 'shield', 'woodlathe', 'Blanks can come apart. Nothing spins before this is on.');
+      if (shield) await faceGearDown(true, ctx, 'Face shield down', 'Slow speed to start.');
       const gouge = woodLatheGouge(model);
       const grips = gouge ? woodGripReach(gouge) : null;
       let tt = 0, ttAt = 0, onRest = false;
@@ -410,7 +412,7 @@ async function woodTurnBowl(ctx, product) {
         // the gouge back on the bed (also when he leaves a hands-on cycle half done: he never walks off with it)
         if (gouge) { await woodGougeReturn(ctx, u, gouge, grips, stepTo); onRest = false; }
         // (an unattended cycle never comes here; a hands-on one returns once it is all done)
-        if (wsCycleRun && wsCycleRun.leave) return true;
+        if (wsCycleRun && wsCycleRun.leave) { if (shield) await faceGearOff(ctx); return true; }
         // sanding and oiling: both hands on the spinning bowl's outside
         await stepTo(WOOD_CHUCK_SPOT);
         useWorkshopSupply('sandpaper', 1, 'Turning');
@@ -424,7 +426,8 @@ async function woodTurnBowl(ctx, product) {
         const s = Object.assign({}, ctx, { work: () => { indoorTrip.pose = sanding; } });
         await machineStep(s, 'Sanding and oiling it while it spins', 2400, (k, t) => { spin(t, 20); st.stage = Math.max(st.stage, 3 + Math.max(0, Math.min(1, k))); show(); });
         clearKeloReach(onBowl);
-        // the spindle stopped, he lifts the bowl out of the jaws and takes it with him
+        // the spindle stopped: the shield back on its hook, then he lifts the bowl out of the jaws and takes it with him
+        if (shield) { indoorTrip.pose = null; await faceGearOff(ctx); await stepTo(WOOD_CHUCK_SPOT); }
         ctx.say('Taking the bowl off the chuck');
         indoorTrip.pose = null;
         if (u.bowl && u.bowl.morphTargetInfluences && typeof setCarriedObject === 'function') {
@@ -1719,7 +1722,7 @@ registerWorkshopMachine({
   plan(job) {
     const key = this.key;
     return {
-      title: `Turning ${job.product ? wsWhat(job.product) : 'a cherry bowl'} on the lathe`, product: job.product || 'A turned cherry bowl', speech: 'Face shield down. Slow speed to start.',
+      title: `Turning ${job.product ? wsWhat(job.product) : 'a cherry bowl'} on the lathe`, product: job.product || 'A turned cherry bowl', speech: 'Slow speed to start.',
       stops: [{
         // (resumable: after a reload he comes back to this same stop, js/machines.js wsCollectCycle)
         floor: 3, key: 'woodlathe', resumable: true, act: async ctx => woodTurnBowl(ctx, job.product || 'A turned cherry bowl')

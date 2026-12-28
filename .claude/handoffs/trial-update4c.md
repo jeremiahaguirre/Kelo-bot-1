@@ -1,4 +1,97 @@
-# Update 4 join #3 (2026-12-25), branch trial/update4c (from trial/update4b 54d8792a). No PR, no AI lines
+# Update 4 join #7 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since then only check scripts. LA on, seed 7, each alone, one play each.
+## Step 1, left by #6: done
+1. New entries haul:paver (72,-140) and haul:paver far (100,-22) in scripts/all-jobs-list.cjs, out and home, ours / live.
+   Near: true / true, 114 / 1207 s, he touches 0 / 33.08 s. Live hauls it; ours goes on its own tracks (loading place 48 u off, trip 67 u: over LL_TRACKS_SHARE 2/3, js/lowloader.js, from fix/whole-roads BUG-572). For the coordinator to decide; not changed. He then says "There's no open ground near", though there is a place, only too far off.
+   Far: out, ours hauls and sets it down 0.3 u from the spot (589 s, 172 on the deck); live gives up after 132 s. Home, ours FAILS: false after 60 s, paver left 167 u from its bay, and the low-loader, sent home after, stands behind the paver at (125,-20), "in the way", 208 u off. No loss (live never gets there), but a find without a number; cause not looked for.
+2. Live's save with an opened quarry (QUARRY=1 scripts/live-old-save.cjs live ours): 0 page errors, record the same (one new field, notch), excavator and dump truck stand clear. Set up by script, not in the middle of a shift.
+3. Quarry in snow (day 20), four pictures looked at: snow lies on ground, bench and road, faces bare. A drill's shadow without the drill in one of them: only from a camera away from his; near him it is drawn.
+4. Heavy wrecker, excavator at its last place: body 693 / 697 s true. Engine: "running" at the parts washer at 1522 / 1528 s on both, he 0 / 0.47 s; what comes after the washer NOT played.
+5. Tractor with disc and rake: not brought home on live either (disc 64 / 83 u off, rake 52 / 64). No loss.
+A play straight to the west from (104.7,-110.2) failed on both and was taken out again: it proved nothing.
+## Step 2: merges, TESTED SHA 7fb634fa1
+In it: fix/whole-roads 3f1d2a52a, fix/menu dd528a920, fix/update4-touches 8a7ffe70c, main 07d72f324, fix/fresh-eyes c6b98d406 (its tip ecb76595a, safety gear, NOT in). Affected tests 460, 479, 1 and 508 files, all pass; smoke 0, both builds.
+Live's saves on it (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors. Follow with a stuck stick and key (fol.cjs, Low, on foot, outdoors): holds; the live build before BUG-645 loses him.
+Frame times are of f7d83bc00 (ft.sh): by day both orders, 4 copies, mean at most +1.1 % (LA beach High, -1.7 / +3.9 by order), else ours is faster or level; night one order only, at most +1.8 %. The last part of the Low run had a syntax check beside it for some seconds.
+An engine job left alone at the washer: with LA he takes the train, so the entry "garage to the end" holds the LA trip back.
+## Running on 7fb634fa1 beside live
+dr.sh: dA (quarry, hauls, engines past the washer, asphalt; each alone), then dB (round, trip, drive, garage, fuel, farm, farmland, hauls; groups of five). It goes on where it stopped as long as the scratchpad lives; the build is lost with the machine: build 7fb634fa1 and live again.
+## Next
+Read dA and dB, every failure alone on both. Merge fix/farm-year, fix/cab-skins (conflicts in js/kelo-cab.js, scripts/all-jobs.cjs, GEMINI.md: keep both meanings) and the safety gear only when the coordinator names them. Then step 3, the final check, with 6 copies of frame times by day and night.
+
+# Before: Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.
+## Done
+1. TESTED SHA f4d56e94e (game code of 08d560154): affected tests 245 files (2286 of 2287, the one was an edit of the job list, replaced by the checker's), smoke 0, both builds. The checker's list cac12e5f7 is in it.
+2. The checker's suspects, ours / live seconds. What was wrong and the cure: .claude/tasks.md BUG-609 to 612, 616, 617.
+   Garage, mixer and wrecker: battery 689 / 685 and 586 / 590, oil 958 / 935 and 930 / 1040, mixer's brakes 1316, he touches less than live, trucks nothing. Body, engine, hydraulics were good with the excavator at z -161; at its last place (80.65,-164) see b below.
+   Mixer at the pump 278 / 218. Big tractor's trip 479 / 1686. Round bales 819 / 891. Compact's trip 439 (live 221 to another, nearer place). Cafe 20.6.
+   Out AND home true: compact (alone, tiller, planter), big tractor, tractor with plough, square baler, round baler, cart. Mower: home true, stops 11 u short on the way out. Tedder, disc, drill, rake, sprayer stay on the farm, he says why; the disc and the rake are then not driven home from the field by returnVehicleHome (64 and 52 u off), live not played.
+   Field and hay jobs (sow, spray, bale, plough, mow, ted, rake, both balings, both hauls): true, nothing touched.
+3. farmland:grade / drain: the check's fault (trees of uncleared land). Clearing the last quarter, then grading, for real: true, 3917 s.
+4. fix/quarry-shift2 7e0f4274e merged, no conflict. TESTED on the join: affected tests against f4d56e94e 4021 of 4021, then for BUG-619 18 files 173 of 173, smoke 0, both builds. quarry:shift with LA true 2042 s, vehicles 0, he 1.29 s. quarry:from the start goes to step 6 and waits for explosives (before, both builds: step 3), so the crusher's haul past the Machine Park goes with the excavator moved.
+   Live's saves on the join: heavy machines at home, excavator at its old place (live-old-save-park.cjs): all 11 stand clear, none moves after the first picture; whole farm: 14 buildings, nothing differs; new game; 0 page errors each (BUG-619 was found by this).
+A trap: a vehicle that stops a hand's breadth beside its spot; wnDriveAlong turned it on its place to get there.
+A trap: excavator in the Machine Park: x between 80.62 (2.3 u from the truck) and about 81; z -164 keeps its boom off the door of the truck that backs in. Sweep: probe2.js (XJ=).
+## Next, in this order
+a. On the joined quarry build, NOT done: the paver's haul on the low-loader to (72,-140) and home (tab.txt v7; no entry of the job list does it), live's save with an opened quarry, one look at the quarry in snow.
+b. NOT done: heavy wrecker's body and engine on the excavator's last place (hydraulics 972 s and brakes 1213 s true there; the mixer's body, brakes, engine too). farmland fence and lane: the checker's plays, no loss. The checker's two finds without a number (.claude/tasks.md).
+c. Merge when the coordinator names them: fix/whole-roads (Driving #69; it has the mountain bike home and trips over 30 % longer), fix/cab-skins, fix/farm-year. After each: affected tests, smoke, both builds, a short replay.
+d. FINAL CHECK (step 3 of the job): halves agreed with the checker (session_014qc4kJ72ppY73M47kFBQvX); every failure alone; 80 trips' touches; old saves; frame times. NOT begun.
+## Tools added (trial-update4c/)
+setup.sh and copies as before, builds to b/<name>. SITE=<build> ga.sh <out> <pages> '<regex>' [--cap2 s]: plays alone with a trace; show.py <out>: results; lg.py <out> [from to width]: the trace (gate, driver's notes, farm planner, what the planner was asked). XJ=<file.js>: own plays beside the list (probe8.js: tractors home through the gate, 2 min). At most four pages in all.
+
+# Before: Update 4 join #5 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main js of 07e3465c. LA on, seed 7, each job alone, one play each, unless said.
+## Done
+1. fix/whole-roads 8d6dcf7f and fix/quarry-shift 997fd72a merged (0be02718a). Affected tests 452 of 626 files pass (--base fdc2c922), smoke 0 page errors, both builds.
+2. scripts/all-jobs-list.cjs: quarry:shift starts as the game starts it (quarryBusy, quarryJobActive) and goes on after the crusher to its end. Played: true, 1798 s, vehicles touch nothing, he 1.66 s.
+3. Asphalt plant: tank at 20 degrees: he sets the heater going and leaves at 81 s, 160 degrees at 226 s by itself, then true at 642 s. With a hot tank 413 s (live 410).
+4. Forklift with its group: the companion robot steps aside (c3f8f626): vehicles 0 s, live 5.26 s.
+5. makerWeldRun 7.49 s, now 2.16 s (live 2.98), 693 s long (live 705). He reached for the origin of the stool's leg, 0.3 beyond his hand, so he leaned in the table's edge till the time ran out and the leg hung beside his hand. js/welding.js weldStockGrip, WELD_SPOTS.pile.z 1.12, a part turns about his hand. Pictures looked at from the side and in the follow camera.
+6. Truck's oil change 5.97 s, now 2.03 s (live 8.19): the dolly's bar was in his trunk (js/oilchange.js him: 0.48). Hands within 2 cm of the bar.
+7. fix/whole-roads 4cebda3f merged (df7ac7118; fd306e163 is in it, the later commits of that branch are not). Affected tests 85 files pass, smoke 0, both builds. Eight trips, ours / live, seconds: bike 142 / 146 (BUG-595 cured), pickup 179 / 173, dump truck turned-back on both (its drive to (100,-22) 77 / 77), low-loader haul v7 506 / 472 hauled on both, tractor out and home 285 / 258, helicopter 183 / 182, e-scooter 56 / 55, grain truck lost then (BUG-602, cured in 10). Vehicles touch nothing in any.
+8. fix/la-surf13 99fb9fa3 merged (f871ad72e; js/followcam.js by hand: both sides). Affected tests 140 files pass, smoke 0, both builds. One whole surf by la-surf-will.cjs WANT=1: board back, $18, nothing left behind, 0 page errors. la-surf-solid.cjs PART=all as Classic and as ember: 0 page errors, ember at most 2.0 cm. LA outings that are no surf: penthouse 933.6 s and sky lounge 928.3 s on both builds, the stroll done (it throws dice for where he goes: with seed 7 the station, where he stands already, 2.6 s; no loss).
+9. The touches of the jobs not compared yet belong to Update 4 checker #1 now (stopped here, nothing usable).
+10. BUG-602 cured (ad65da570), see .claude/tasks.md: every farm vehicle and tool beside live. New jobs round:* in the list. Affected tests 57 files pass, smoke 0, both builds. A trap: after a hit at a gate or door ask the map (vsPoseHits along the line), it may remember the leaf shut. After the farm merge play round:pickup (lost here, good on fix/farm-join5).
+11. fix/farm-join5 03c6aefff merged (89310de74). Affected tests 427 files pass, smoke 0, both builds. Live's old saves with LA (new game, saved in LA, FARM=whole, FARM=half in scripts/live-old-save.cjs): the same after loading, 0 page errors. All round:* as before the merge, the pickup good now. One whole surf good. Farm jobs beside live: all played end true but BUG-608, round baling (LOST, for Farm join #5).
+12. fix/farm-join5 50b0834b6 merged (c5e4ec6a6). BUG-608, 603, 604 cured (9757036cb), what and how in .claude/tasks.md. Affected tests 123 files pass, smoke 0, both builds.
+A trap: a probe that calls vsBoxes or performance.now shifts what is measured when; wrap a function that is called anyway (vsMeasure, manPlanJob) and only write down.
+Left as it is: runWeldJob 0.13 / 0.06, haasvs1 0.07 / 0 (two frames, not played again), asphalt plant 0.60 / 0.50 (his shin at the edge of the aggregate plant's control slab at (183.1,-86.3), 0.43 s). Pickup's oil change 2.27 s, live not measured.
+## Open
+fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only.
+## Tools added
+film3.cjs (pictures from the moment his title says so, with hand distances; JOB=, see its head), getjob.cjs.
+
+# Before: Update 4 join #4 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main js of 07e3465c. LA on, seed 7 unless said.
+## Done
+1. BUG-582 orchard spraying: 516 to 517 s (live 525 when it finishes), nothing touched, apple and cherry seeds 7, 11, 23. See .claude/tasks.md.
+2. fix/play-finds2 merged (831bbc14). Affected tests after the merge and after the spraying: pass. The coordinator said it runs smoke, builds, old save, full npm test on f1d19c58.
+3. scripts/all-jobs.cjs: --touch 1 (what he and vehicles stand in, by job), --seed; "turned-back" and "machine out of reach" count as failed now (they counted as good: a loss was missed that way). In a group metres added up before this commit: compare metres of plays alone only.
+4. Every job has a play on both builds (every-job-n7.json, mixed builds). Slower LA ones settled: the surf is real new time in the water.
+5. c3f8f626 friends step out of a moving machine's way (js/companions.js): tests pass, NOT proven in a play. The forklift touched "Robot friend" only in its group; alone neither build touches.
+## First of all (coordinator, 2026-12-28 08:09 and 08:13 UTC), NOT begun
+a. Merge fix/whole-roads 8d6dcf7f, then fix/quarry-shift 997fd72a (both READY; its handoff is fix-quarry-shift.md). Affected tests with --base.
+b. scripts/all-jobs-list.cjs starts quarryShift bare, without quarryBusy and quarryJobActive: the watchdog can let him go mid-drilling. Cure that in the check.
+c. On the merge once each: a quarry shift with LA (BUG-586), asphalt plant (the bitumen heats 5 game min by itself now), the forklift's group, pickup after the bike (settled below: no loss), and trip:bike alone (BUG-595).
+d. Then the long touch run on that build, from its beginning.
+## Open, in this order
+1. trip:pickup is NO loss (settled): it gave up only after garage:body pickup, which leaves the truck broken (oil 100). Played as body, bike, pickup, live and ours both turn back at once. After the bike trip alone both finish (190 / 178 s). Same way: groups must be made up alike on both builds, or --group 1.
+   Small, on both: a broken-down truck makes him say "I can't get over to the pickup truck from here", which is not the reason.
+2. BUG-595 trip:bike alone 207.9 / 146.4 s, seeds 7, 11, 23 alike. All of it on the way home from (-160,-143): along the open road he plans one short manoeuvre after another (notes loop-none, manoeuvre-planning, rig-loop len 8, manoeuvre-done, route, again), about 2 u/s; live does two and rides on. all-jobs-lp.cjs shows it (--only '^trip:bike$', field lg). Not cured, cause in js/driving.js or js/manoeuvre.js not looked for. After other jobs it is 159.5 / 157.2.
+2b. makerWeldRun: the unnamed thing is the welding table's top (2.4 x 0.05 x 1.4 at (50.7,1.58,-24.7)). He stands at (51.42,-23.7) at "Fitting part 2 of 5" with his trunk 7.3 cm in its edge, 7 s; live's probe (one play) does not have it among its longest. One seed. Not cured; look at where weldWalkTo('fit') stops.
+3. garage:oil truck: he 5.37 s on ours, live not read (yours). touch-n10-alone.json: the batch as far as it got (17 of 36 or more), go on with it. Forklift: replay in its group (do:... as in touch-n9-groups.json) before it is called cured.
+   runWeldJob 0.16 / 0.06, runAsphaltPlant 0.60 / 0.50, haasvs1 0.07 / 0. For others: returnVehicleHome, drive:bulldozer, garage:oil truck (he 5.37 s on ours, live not read).
+4. The touches of the rest: touch-n9-groups.json holds the first part (131 pairs). Go on: put it as <out>/results.json, e3.sh. Never stop it in the middle: cut groups give false losses (seen: four). Then all that is worse alone, --group 1.
+5. BUG-586 quarry:shift (live too), BUG-583, BUG-511.
+6. The 80 trips' own touches (0.09 s, 0.26 with LA, must be 0): not begun. tab.txt with q.sh and tab2.py (put the build's name in).
+7. Branches still to come: fix/farm-join4, fix/la-surf13, fix/whole-roads, fix/cab-skins. Then step 6 of the job on the final build only.
+Flag jobs over 30 % off in seconds or metres either way (rd.py does), and look why.
+## Tools
+setup.sh, then copy trial-update4c/ over t/. spr.sh out js build seed la. rd.py <results.json> [regex]: lost, won, slow, differs. pairs.py: touches worse than live.
+
+# Before: Update 4 join #3 (2026-12-25), branch trial/update4c (from trial/update4b 54d8792a). No PR, no AI lines
 In it: fix/solid-vehicles32 69557338, fix/farm-join3 ddffe0b2 (merge 27e44a48). The coordinator's full gates on 27e44a48: 5292 pass, 2 fail (a test, cured by the coordinator in e3a8a022), smoke 0, both builds and an old save good. After it only task list and handoff.
 ## Done
 1. BUG-570 quarry step 5: with LA true, 1895 game s (seeds 7 and 11, they play alike); without LA true, 2489 s, first try. Nothing touched by a vehicle. js/quarrymachines.js QM_PARK_LA (both machines (-80,-180), (-95,-180)); js/vehiclesolid.js vsLandAgain and js/lowloader.js llLookOver: outside the valley's grid the map of drawn things never learned of what was built later (the topsoil bank). The play must take the glove post away when it goes back to stage 3 (done in trial-update4/q5.l). Played before 69557338 and the farm.

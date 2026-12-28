@@ -53,7 +53,7 @@ const indoors = async ({ step, wait }) => {
 const drives = async ({ step, arg, wait, own }) => {
   for (const [name, stops] of arg.trips) { const v = state.vehicles.find(q => q.name === name) || (state.belongings.push({ name, category: 'vehicle' }), registerVehicle(name)); if (!v) continue; renderVehicles3D();
     for (let i = 0; i < 80 && !vehicleMeshes[v.id]; i++) await wait(100);
-    state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos };
+    state.botPos = boardingSpot(v); state.targetPos = { ...state.botPos }; await wait(600);
     for (const [x, z] of stops) await step(name + ' to ' + x + ',' + z, () => own(() => { v.fuel = 100; return driveVehicle(v, { x, z }, 'a drive'); }), 200000); }
 };
 // Vehicles parked a moment ago, away from their bays: from the far side of each round to its door, and back (he got out, saw to the

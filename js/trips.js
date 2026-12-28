@@ -1300,7 +1300,7 @@ async function tripReverse(v, to, speed = 1.3, own = [], way = null) {   // (own
       const len = way ? 0 : Math.hypot(to.x - from.x, to.z - from.z), ms = way ? way.ms : Math.max(300, len / Math.abs(speed) * 1000), pose = way ? way.at : p => ({ x: from.x + (to.x - from.x) * p, z: from.z + (to.z - from.z) * p, h: rot });
       const at = t => { const q = pose(Math.min(1, t / ms)); return { x: q.x, z: q.z, rotY: q.h - Math.PI / 2 }; };
       // (it waits while something is in its way, js/vehiclesolid.js; false when that does not go away)
-      const ran = typeof vsClock === 'function' ? vsClock(v, at, typeof lsClockOpts === 'function' ? await lsClockOpts(v, own) : undefined) : keloClock();
+      const ran = typeof vsClock === 'function' ? vsClock(v, at, way && way.look ? way.look : typeof lsClockOpts === 'function' ? await lsClockOpts(v, own) : undefined) : keloClock();
       let ok = true;
       for (;;) {
         if (ran.over && ran.over()) { ok = false; break; }

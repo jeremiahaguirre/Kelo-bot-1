@@ -88,6 +88,7 @@ function earthFlush(force) {
       P.x0 = P.z0 = Infinity; P.x1 = P.z1 = -Infinity;
       if (typeof refreshTerrainAround === 'function') refreshTerrainAround(cx, cz, r);
       if (typeof drvTerrainGrid !== 'undefined') drvKeyAt = 0;
+      if (typeof rwGroundMoved === 'function') rwGroundMoved(cx, cz, r);   // (his road's bed there is laid on it anew: js/roadworks.js)
     }
 
 // --- The dozer ----------------------------------------------------------------------------------------
@@ -95,6 +96,7 @@ function earthFlush(force) {
 let dozerWork = null;
 // a blade without its own bladeEdge (units, the blade's frame): the old 3.0 m six-way blade
 const EARTH_BLADE_EDGE = { x: 1.9 * 1.6, y: -0.37 * 1.6, half: 1.5 * 1.6 };
+const EARTH_FEATHER = 8, EARTH_BERM = 0.27;   // units: the end of a pass; the height the side berms are left at (a machine still drives over it)
 const _earthV = new THREE.Vector3();
 let earthLastNow = 0;
 function earthDozerFrame(now) {
@@ -110,10 +112,11 @@ function earthDozerFrame(now) {
         const riding = state.riding === v.id, W = dozerWork;
         const rs = typeof vehicleRideStates !== 'undefined' ? vehicleRideStates.get(m) : null;
         const fwd = rs ? rs.speed : 0;
-        let working = false;
+        let working = false, toEnd = Infinity;
         if (riding && W && W.vid === v.id && W.e) {
           const e = W.e, len = Math.hypot(e.toX - e.x, e.toZ - e.z) || 1, dx = (e.toX - e.x) / len, dz = (e.toZ - e.z) / len;
           const s = (m.position.x - e.x) * dx + (m.position.z - e.z) * dz, o = (m.position.x - e.x) * dz - (m.position.z - e.z) * dx;
+          toEnd = len - s;
           working = s > -2 && s < len + 1 && Math.abs(o) < (e.width || 5.6) / 2 + 1.5 && fwd > 0.05;
         }
         // the blade: down to cut while working, up to carry otherwise
@@ -131,17 +134,18 @@ function earthDozerFrame(now) {
             cut += earthAdd(_earthV.x, _earthV.z, 0.9, -0.06 * dt * Math.max(0.5, fwd), -(W.depth || 0.25));
           }
           d.load += cut;
-          // a little spills round the blade ends into side berms
-          if (d.load > 0.3) {
-            const spill = Math.min(d.load * 0.04, 0.05);
+          // what runs off round both blade ends into the side berms: in the last EARTH_FEATHER units he lets all of it run off, as a driver does.
+          // Left as one heap where the pass ended it was 0.84 high just past the road's end, and the grader's nose stopped at it (BUG-572)
+          if (d.load > 0.1) {
+            const out = d.load * (1 - Math.exp(-dt * (toEnd < EARTH_FEATHER ? 4 : 1.2))), n0 = Math.random() < 0.35;
             for (const zz of [-1, 1]) {
               blade.localToWorld(_earthV.set(E.x - 0.15 * HV_U, -0.2 * HV_U, zz * (E.half + 0.15 * HV_U)));
-              earthAdd(_earthV.x, _earthV.z, 0.8, spill * 0.6);
-              if (typeof _vehEmitPuff === 'function' && Math.random() < 0.35) {
+              d.load -= earthAdd(_earthV.x, _earthV.z, 0.8, Math.max(0.012, out / 2 / 1.17), -Infinity, EARTH_BERM);   // (1.17: what a unit of height is in volume there)
+              if (n0 && typeof _vehEmitPuff === 'function') {
                 _vehEmitPuff(_earthV.x, _earthV.y + 0.15, _earthV.z, 0x7d5a38, 0.65, 0.6, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
               }
             }
-            d.load -= spill;
+            d.load = Math.max(0, d.load);
           }
           W.moved = (W.moved || 0) + cut;
         } else if (d.load > 0.2 && riding && (!W || fwd < 0.02)) {
@@ -308,14 +312,16 @@ async function excavatorCycle(v, dig, dump, depth = 0.7, noCut = false) {
       if (!noCut) earthFlush(true);
       if (typeof _vehEmitPuff === 'function') {
         const dy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(dig.x, dig.z) + 0.2 : 0.2;
-        _vehEmitPuff(dig.x, dy, dig.z, 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
+        _vehEmitPuff(dig.x, dy, dig.z, dump.rock ? 0xa9a7a2 : 0x7d5a38, 1.0, 0.7, (Math.random() - 0.5) * 0.6, 0.75, (Math.random() - 0.5) * 0.6);
       }
       if (!(await excavatorArm(v, pose(dig, 0.3, -2.1, 0.9), 1100, dig))) return null;         // crowd the stick in, curl the bucket
-      if (!(await excavatorArm(v, up ? pose(dig, over.boom, over.stick, 1.0) : pose(dig, 0.85, -1.9, 1.0), 1100, dig))) return null;        // lift
-      if (!(await excavatorArm(v, pose(to, over.boom, over.stick, 1.0), 1500, dig))) return null;       // swing to the dump
-      if (!(await excavatorArm(v, up ? pose(to, over.boom, over.stick, -0.5) : pose(to, 0.75, -1.3, -0.5), 900, dig))) return null;       // open the bucket
+      if (dump.rock && typeof shotRockBucket === 'function') shotRockBucket(u, true);   // (js/shotrock.js: it is seen in the bucket)
+      if (!(await excavatorArm(v, up ? pose(dig, over.boom, over.stick, 1.0) : pose(dig, 0.85, -1.9, 1.0), 1100, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }        // lift
+      if (!(await excavatorArm(v, pose(to, over.boom, over.stick, 1.0), 1500, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }       // swing to the dump
+      if (!(await excavatorArm(v, up ? pose(to, over.boom, over.stick, -0.5) : pose(to, 0.75, -1.3, -0.5), 900, dig))) { if (dump.rock) shotRockBucket(u, false); return null; }       // open the bucket
+      if (dump.rock) shotRockBucket(u, false, { x: to.x, y: tray ? tray.top - 1.2 : 0, z: to.z });
       if (dump.truck) {
-        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(to.x, 1.6, to.z, 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
+        if (typeof _vehEmitPuff === 'function') _vehEmitPuff(to.x, tray ? tray.top : 1.6, to.z, dump.rock ? 0xa9a7a2 : 0x7d5a38, 0.9, 0.65, 0, -0.4, 0);
       } else {
         earthPile(dump.x, dump.z, Math.max(vol, 0.15) * 1.25, 1.4); // loose spoil bulks up a little
         earthFlush(true);
@@ -338,7 +344,14 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
         try {
           // drive there once, then stay in the cab and move along the ditch line between bucketfuls
           // (he could not get to the excavator: no riding it from afar, the plain drainage step instead)
-          if ((await driveVehicle(ex, rwAlong(e, d0, off), 'Bringing the excavator to dig the ditches')) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
+          // (one side out along the road, the other side back; it comes to the first place facing down the line it digs. It came facing any way,
+          // and had to turn round at the first place, between its own heaps: 'no-room-to-turn', and no road got past this step, BUG-572)
+          const step = Math.max(0.08, 2.6 / len), out = Math.atan2(-(e.toZ - e.z), e.toX - e.x), spots = [];
+          for (let s = d0; s <= d1 + 1e-6; s += step) spots.push({ side: 1, s });
+          for (let i = spots.length - 1; i >= 0; i--) spots.push({ side: -1, s: spots[i].s });
+          const K = J.ditchAt, first = K ? Math.max(0, spots.findIndex(q => q.side === K.side && Math.abs(q.s - K.s) < step / 2)) : 0;
+          const placeOf = q => rwAlong(e, Math.min(d1, q.s), q.side * off), faceOf = q => (q.side > 0 ? out : out + Math.PI);
+          if ((await driveVehicle(ex, placeOf(spots[first]), 'Bringing the excavator to dig the ditches', { rotY: faceOf(spots[first]) })) === false || !keloAtVehicle(ex)) return earthBaseDrain(t);
           const T = vehicleTypeFor(ex.name);
           state.riding = ex.id; state.ridingMode = 'land'; state.ridingSpeed = T ? T.speed : 1;
           // (back in the cab from beside the door, along the climb: the excavator stays where it stands meanwhile;
@@ -347,21 +360,23 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
           await vehClimbIn(ex);
           // (the excavator could not get to the next place along the ditch: no digging there from afar. He climbs out,
           // and the next try carries on from that place: J.ditchAt)
-          let cut = false;
-          const from = J.ditchAt || { side: 1, s: d0 };
-          for (const side of [1, -1]) {
-            if (cut || side > from.side) continue;
-            for (let s = side === from.side ? from.s : d0; s <= d1 + 1e-6; s += Math.max(0.08, 2.6 / len)) {
-              state.moodTitle = 'Digging the side ditch';
-              const at = rwAlong(e, Math.min(d1, s), side * off);
-              J.ditchAt = { side, s };
-              state.targetPos = { ...at };
-              if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { cut = true; break; }
-              ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
-              const dig = rwAlong(e, Math.min(d1, s), side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, s), side * (half + 5.4));
-              await excavatorCycle(ex, dig, dump, 0.55);
-            }
+          // (a place it can't get to, a tree or a rock beside the road: the ditch goes round it, and it digs on at the next one it can.
+          // Three in a row out of reach is no way through)
+          let cut = false, missed = 0;
+          for (let i = first; i < spots.length && !cut; i++) {
+            const q = spots[i], at = placeOf(q);
+            state.moodTitle = 'Digging the side ditch';
+            if (!missed) J.ditchAt = { side: q.side, s: q.s };
+            if (i > first && q.side !== spots[i - 1].side) await driveVehicle(ex, at, 'Round to the other side of the road', { rotY: faceOf(q), seated: true, stayIn: true });
+            if (state.riding !== ex.id) { cut = true; break; }   // (that way round gave up, and he has got out)
+            state.targetPos = { ...at };
+            if ((await waitForArrival(60000)) === false && Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 1.5) { if (++missed > 2) cut = true; continue; }
+            missed = 0;
+            ex.x = state.botPos.x; ex.z = state.botPos.z; ex.rotY = state.botRotY - Math.PI / 2;
+            const dig = rwAlong(e, Math.min(d1, q.s), q.side * (half + 1.0)), dump = rwAlong(e, Math.min(d1, q.s), q.side * (half + 5.4));
+            await excavatorCycle(ex, dig, dump, 0.55);
           }
+          if (state.riding !== ex.id) return 'unreachable';
           ex.x = Math.round(state.botPos.x * 10) / 10; ex.z = Math.round(state.botPos.z * 10) / 10; ex.rotY = state.botRotY - Math.PI / 2;
           state.riding = null; state.ridingMode = null; state.ridingSpeed = 1;
           renderVehicles3D();
@@ -380,7 +395,7 @@ if (typeof RW_STEP_RUN !== 'undefined' && RW_STEP_RUN.drain) {
 async function truckTip(v, vol = 2.2, opts = {}) {
       const m = vehicleMeshes[v && v.id], u = m && m.userData;
       if (!u || !u.bed) return false;
-      const load = u.loadMesh, start = load ? load.position.clone() : null;
+      const load = (opts.rock && u.rockLoad) || u.loadMesh, start = load ? load.position.clone() : null, size = load ? load.scale.clone() : null;
       if (load) load.visible = true;
       u.bed.rotation.z = 0.85;                                            // the hoist lifts the box
       await earthWait(1800);
@@ -390,9 +405,10 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         load.position.x = start.x - i * 0.32;
         load.position.y = start.y - i * 0.02;
         load.scale.multiplyScalar(0.93);
-        if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
+        if (opts.each) { const lip = u.bed.getWorldPosition(new THREE.Vector3()); opts.each(i / 12, lip); }   // (into the crusher's hopper, js/quarryramp.js: lip is the box's hinge)
+        else if (typeof _vehEmitPuff === 'function' && i % 2 === 0) {
           const gy = typeof getIslandGroundHeight === 'function' ? getIslandGroundHeight(back.x, back.z) + 0.35 : 0.35;
-          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
+          _vehEmitPuff(back.x + (Math.random() - 0.5) * 0.8, gy, back.z + (Math.random() - 0.5) * 0.8, opts.rock ? 0xa9a7a2 : opts.noPile ? 0x334155 : 0x7d5a38, 1.0, 0.8, (Math.random() - 0.5) * 0.6, 0.55, (Math.random() - 0.5) * 0.6);
         }
         await earthWait(120);
       }
@@ -401,7 +417,7 @@ async function truckTip(v, vol = 2.2, opts = {}) {
         earthPile(back.x, back.z, vol, 2.2);
         earthFlush(true);
       }
-      if (load) { load.visible = false; load.position.copy(start); load.scale.set(1.85 * HV_U, 0.62 * HV_U, 1.12 * HV_U); }
+      if (load) { load.visible = false; load.position.copy(start); load.scale.copy(size); }
       await earthWait(700);
       u.bed.rotation.z = 0;
       return back;
@@ -409,6 +425,7 @@ async function truckTip(v, vol = 2.2, opts = {}) {
 if (typeof rwTipTruck === 'function') {
   rwTipTruck = async function (v) {
     const paving = /pave|hot mix|asphalt/i.test(state.moodTitle || '');
-    return truckTip(v, 1.6, { noPile: paving });
+    // (he climbs in to tip it: the box went up with him beside the truck, or at the roller. false: he could not get to it)
+    return workFromSeat(v, async () => { await truckTip(v, 1.6, { noPile: paving }); return true; }, paving ? 'Tipping the hot mix into the paver' : 'Tipping the base');
   };
 }

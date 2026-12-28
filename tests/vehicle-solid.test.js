@@ -42,6 +42,12 @@ describe('the last check before a vehicle moves', () => {
     const u = world(), t = u.car('a', 0, 0, 0); u.car('b', 0, 4, 0);
     assert.equal(u.go(t, { x: 0, z: 0, h: E }, { x: 0, z: 0, h: E + 1.2 }).id, 'b');
   });
+  it('what is higher than anything that drives is measured by itself: under a balloon\'s wide envelope there is room, against its basket not (BUG-572)', () => {
+    // (a mast from the basket up into the envelope: one drawn thing with it, as the burner frame is)
+    const w = world(), v = w.car('a', 0, 0, 0); w.car('balloon', 12, 0, 0, 2, 2, [{ key: 'mast', len: 0.2, wid: 0.2, high: 10, x: 0, y: 6 }, { key: 'envelope', len: 26, wid: 26, high: 20, x: 0, y: 20 }]);
+    assert.equal(w.go(v, { x: 0, z: 6, h: E }, { x: 24, z: 6, h: E }), null, 'past the basket, under the envelope');
+    assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: 12, z: 0, h: E }).id, 'balloon', 'into the basket');
+  });
   it('two that stand in each other come apart, and never go deeper', () => {
     const w = world(), v = w.car('a', 0, 0, 0); w.car('b', 5, 0, 0);
     assert.equal(w.go(v, { x: 0, z: 0, h: E }, { x: 0.2, z: 0, h: E }).id, 'b');

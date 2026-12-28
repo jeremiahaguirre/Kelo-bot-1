@@ -75,6 +75,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/chore-hosereel.glb` | Hose hanger with its hose, and the outdoor tap | CC0 1.0 (original work) |
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
+| `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
 | `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
 | `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
 | `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
@@ -204,6 +205,8 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 | `vehicles/balloon.glb` | hot-air balloon |
 | `vehicles/crusher.glb` | the quarry's tracked jaw crusher |
 | `vehicles/screenplant.glb` | the quarry's tracked screen plant |
+| `vehicles/rockdrill.glb` | the quarry's crawler rock drill |
+| `vehicles/quarryramp.glb` | the concrete block ramp up to the quarry crusher's hopper |
 | `vehicles/lowloader.glb` | the low-loader's trailer with its telescopic well (two 5.0 m stages) |
 | `vehicles/ultralight.glb` | the ultralight airplane Kelo-1 builds (every build stage) |
 

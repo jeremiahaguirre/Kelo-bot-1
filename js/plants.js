@@ -355,18 +355,31 @@ function fmtT(t) { return `${(Math.round(t * 10) / 10).toFixed(1)} t`; }
 function fmtL(l) { return `${Math.round(l)} L`; }
 function fmtStock(key, v) { const f = plantFeed(key); return f && f.unit === 'L' ? fmtL(v) : fmtT(v); }
 
-// The bitumen in the heated tank cools slowly toward the air when nothing keeps it hot
+// The bitumen in the heated tank cools slowly toward the air when nothing keeps it hot (30 t behind insulation: in 100 h by about two thirds)
+const BITUMEN_AIR = 15, BITUMEN_HOT = 160, BITUMEN_PUMPS = 150, BITUMEN_COOL_H = 100, BITUMEN_HOLD_H = 2;
 function bitumenTankTemp() {
-      const ap = plantStateOf('asphalt');
-      const hrs = (Date.now() - ap.tankTempAt) / (WORLD_DAY_MS / 24);
-      const air = 15;
-      return Math.round(air + (ap.tankTemp - air) * Math.exp(-hrs / 10));
+      const ap = plantStateOf('asphalt'), now = Date.now(), H = ap.heating;
+      if (H && now < H.readyAt && H.readyAt > H.at) return Math.round(H.from + (BITUMEN_HOT - H.from) * Math.max(0, now - H.at) / (H.readyAt - H.at));
+      const hrs = Math.max(0, now - ap.tankTempAt) / (WORLD_DAY_MS / 24);
+      return Math.round(BITUMEN_AIR + (ap.tankTemp - BITUMEN_AIR) * Math.exp(-hrs / BITUMEN_COOL_H));
     }
+// The hot-oil heater does its work by itself (js/jobtimes.js 'asphalt.bitumen.heat'): he sets it going, does something else and comes back.
+// Hot, its thermostat holds the tank for a while (BITUMEN_HOLD_H) and shuts it off.
+function bitumenHeatLeftMs() { const H = plantStateOf('asphalt').heating; return H ? Math.max(0, H.readyAt - Date.now()) : 0; }
+function bitumenHeatStart() {
+      const ap = plantStateOf('asphalt'), from = bitumenTankTemp(), ms = jobMs('asphalt.bitumen.heat') * Math.max(0.2, (BITUMEN_HOT - from) / (BITUMEN_HOT - BITUMEN_AIR)), at = Date.now();
+      ap.heating = { at, from, readyAt: at + ms };
+      ap.tankTemp = BITUMEN_HOT;
+      ap.tankTempAt = at + ms + BITUMEN_HOLD_H * WORLD_DAY_MS / 24;
+      return ms;
+    }
+function bitumenHeaterOn() { const ap = state.asphaltPlant; return Boolean(ap && ap.heating && Date.now() < ap.tankTempAt); }
 
 function setBitumenTankTemp(t) {
       const ap = plantStateOf('asphalt');
       ap.tankTemp = t;
       ap.tankTempAt = Date.now();
+      delete ap.heating;
     }
 
 function plantHasGas() {
@@ -428,6 +441,11 @@ function plantLog(kind, text) {
     }
 
 // Rock and dirt from his own digs: screened at the plant into sand and stone (js/vehicles.js haulDirt)
+// The box up, a moment, and down again, by him in the cab
+async function tipBoxFromSeat(truck, up, ms) {
+      const box = a => { const m = vehicleMeshes[truck.id]; if (m && m.userData.bed) m.userData.bed.rotation.z = a; };
+      return workFromSeat(truck, async () => { await keloTween(900, k => box(up * k)); await keloTween(ms, () => {}); await keloTween(700, k => box(up * (1 - k))); return true; }, 'Tipping the load');
+    }
 async function tipDugAggregateAtPlant(truck, amount, site) {
       if (!truck || !(amount > 0)) return false;
       if (!jobKnown('batchPlant') && !jobKnown('asphaltPlant')) return false;
@@ -440,11 +458,10 @@ async function tipDugAggregateAtPlant(truck, amount, site) {
       const toBatch = jobKnown('batchPlant') && (room(bp, 'stone') > 4 || room(bp, 'sand') > 4);
       const toAsphalt = jobKnown('asphaltPlant') && (room(ap, 'coarse') > 4 || room(ap, 'fine') > 4);
       if (!toBatch && !toAsphalt) return false;
-      const spot = plantSpot(toBatch ? 'batch' : 'asphalt', 'stockpile');
+      const pile = toBatch ? 'batch' : 'asphalt', spot = typeof plantPileStop === 'function' ? plantPileStop(pile) : plantSpot(pile, 'stockpile');
       // (he could not get to the truck: the load stays in it, and nothing reaches the plant)
-      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant')) === false) return false;
-      const m = vehicleMeshes[truck.id];
-      if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.7; await new Promise(r => setTimeout(r, 1800)); m.userData.bed.rotation.z = 0; }
+      if ((await driveVehicle(truck, { x: spot.x, z: spot.z }, 'Hauling dug rock and dirt to the plant', { stayIn: true })) === false) return false;
+      if ((await tipBoxFromSeat(truck, 0.7, 1800)) === false) return false;
       truck.load = 0;
       const add = (st, key, t) => { const f = plantFeed(key); const put = Math.max(0, Math.min(f.cap - (st[key] || 0), t)); st[key] = Math.round(((st[key] || 0) + put) * 100) / 100; return put; };
       let s1 = 0, s2 = 0;
@@ -499,7 +516,7 @@ function plantShortfall(kind, use) {
           // Heating already done for a stalled load is billed when the truck is filled.
           const work = plantStateOf('asphalt').work;
           const owed = work && work.recipe === 'fuel' ? work.heaterFuel || 0 : 0;
-          check('fuel', n.fuelL + owed + (bitumenTankTemp() < 150 ? 15 : 0));
+          check('fuel', n.fuelL + owed + (bitumenTankTemp() < BITUMEN_PUMPS && !bitumenHeatLeftMs() ? 15 : 0));
         }
       }
       return out;
@@ -647,6 +664,19 @@ function plantPreflight(kind, use) {
 // At the plant's own panel: he turns to it, one hand rests on it and the other goes from button to button. Returns the
 // release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
 const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
+// To the panel. Not there: round to the open ground in front of it first, and from there. (He stands so close to its cabinet that the way ended at the
+// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, and no road was paved, BUG-585)
+async function plantToPanel(kind, c) {
+      const off = () => Math.hypot(state.botPos.x - c.x, state.botPos.z - c.z), p = plantSpot(kind, 'panel');
+      state.targetPos = { x: c.x, z: c.z };
+      const there = (await waitForArrival(60000)) !== false && off() <= 1;
+      if (there || off() > 12 || !Number.isFinite(p.x)) return there;
+      const L = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+      state.targetPos = { x: c.x + (c.x - p.x) / L * 1.6, z: c.z + (c.z - p.z) / L * 1.6 };
+      if ((await waitForArrival(30000)) === false && off() > 3) return off() <= 1;
+      state.targetPos = { x: c.x, z: c.z };
+      return (await waitForArrival(30000)) !== false && off() <= 1;
+    }
 async function plantAtPanel(kind) {
       const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');
       if (!Number.isFinite(p.y)) return () => {};
@@ -698,9 +728,7 @@ async function runBatchPlant(use = 'path', why = '', originLabel = 'Running the 
         plantSay('batch', 'Bringing the mixer truck under the chute', `First the truck goes under the loading chute. ${why}`.trim());
         if ((await plantBringTruck(truck, plantSpot('batch', 'bay'), 'Backing the mixer truck under the chute')) === false) return 'truck-out-of-reach';
         const ctl = plantSpot('batch', 'control');
-        state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        if (!(await plantToPanel('batch', ctl))) return 'controls-out-of-reach';
         letGo = await plantAtPanel('batch');
         // Water from the lake if the tank is low
         if (bp.stock.water < n.addWater + 200) {
@@ -770,6 +798,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
       if (!plantFree() || plantBusy) return false;
       ensureAggregatePlantState();
       if (hasItem(/hot.?mix asphalt/i)) { state.speechBubble = 'There\'s already hot asphalt in the truck. I lay that first.'; renderAllUI(); return 'has-load'; }
+      if (bitumenHeatLeftMs() > 0) { state.speechBubble = `The bitumen is at ${bitumenTankTemp()} °C and heating by itself. I come back when it's at ${BITUMEN_HOT}.`; renderAllUI(); return 'bitumen-heating'; }
       if (!(await plantReadyForService('asphalt'))) return 'needs-service';
       const pre = plantPreflight('asphalt');
       if (pre !== true) return pre;
@@ -788,22 +817,21 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         state.moodEmoji = '🛢️';
         const ctl = plantSpot('asphalt', 'control');
         plantSay('asphalt', 'Starting up the asphalt plant', `To the panel by the control house. ${why}`.trim());
-        state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        if (!(await plantToPanel('asphalt', ctl))) return 'controls-out-of-reach';
         letGo = await plantAtPanel('asphalt');
         // The binder has to be runny: heat the tank with the hot-oil heater if it has cooled
         let fuelUsed = work.heaterFuel || 0;
         const temp0 = bitumenTankTemp();
-        if (temp0 < 150) {
-          V.heater = true;
-          plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about 160 °C to pump and spray. The hot-oil heater is on.`);
-          await jobPhase(work, 'heat', jobMinutesMs(Math.max(2, (160 - temp0) / 5)), plantWait);
+        if (temp0 < BITUMEN_PUMPS) {
+          plantSay('asphalt', 'Heating the bitumen', `The bitumen tank is only ${temp0} °C and binder has to be about ${BITUMEN_HOT} °C to pump and spray. I set the hot-oil heater going; it does that by itself.`);
+          await jobPhase(work, 'heat', jobSetupMs('asphalt.bitumen.heat'), plantWait);
           // A later cold tank needs a new heating cycle, even on the same batch.
           delete work.heat;
-          setBitumenTankTemp(160);
-          if (!n.gas) { fuelUsed += 15; work.heaterFuel = fuelUsed; }
+          bitumenHeatStart();
+          if (!n.gas) work.heaterFuel = fuelUsed + 15;
+          plantRefresh3D();
           savePersistentBrainState();
+          return 'bitumen-heating';
         }
         V.fan = true; V.drum = true;
         plantSay('asphalt', 'Lighting the burner', `Exhaust fan on, drum turning, and the burner lights on ${n.gas ? 'natural gas' : 'diesel'}.`);
@@ -905,9 +933,8 @@ async function paveWithOwnAsphalt(why = '', originLabel = 'Paving With His Own A
         state.isPracticing = true;
         try {
           const pose = paveTruckPose(truck, road), spot = pose || plantDrySpot({ x: road.x - Math.sign(road.toX - road.x || 1) * 2.5, z: road.z + 2.2 });
-          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road', pose ? { rotY: pose.h - Math.PI / 2 } : {})) === false) return false;
-          const m = vehicleMeshes[truck.id];
-          if (m && m.userData.bed) { m.userData.bed.rotation.z = 0.55; await plantWait(1500); m.userData.bed.rotation.z = 0; }
+          if ((await driveVehicle(truck, spot, 'Trucking the hot asphalt to the road', pose ? { rotY: pose.h - Math.PI / 2, stayIn: true } : { stayIn: true })) === false) return false;
+          if ((await tipBoxFromSeat(truck, 0.55, 1500)) === false) return false;
         } finally { state.isPracticing = false; }
       }
       const out = await paveRoad(road.id, why || 'With asphalt from my own plant.', originLabel);

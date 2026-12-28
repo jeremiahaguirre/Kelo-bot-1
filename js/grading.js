@@ -288,13 +288,15 @@ function gradeWindrowMesh(e) {
       mesh.receiveShadow = true;
       mesh.castShadow = true;
       mesh.name = 'windrow';
+      mesh.userData.pushedOver = true;   // (loose earth, driven through and bladed away: it shut the end of the road to the grader that heaped it, BUG-572)
       return mesh;
     }
 if (typeof proRoadMesh === 'function') {
   const gradeBaseProRoadMesh = proRoadMesh;
   proRoadMesh = function (e) {
       const g = gradeBaseProRoadMesh(e);
-      if (g && e && e.grade) { const w = gradeWindrowMesh(e); if (w) g.add(w); }
+      if (g && e && e.grade && !e.ditches) { const w = gradeWindrowMesh(e);   // (the ditch is dug where it lay)
+        if (w) g.add(w); }
       return g;
     };
 }
@@ -490,6 +492,7 @@ if (typeof rwPass === 'function') {
   rwPass = async function (t, gearKey, stage, say, opts = {}) {
       if (gearKey !== 'grader') return gradeBaseRwPass(t, gearKey, stage, say, opts);
       const e = rwEdit(t), v = rwGearOwned('grader');
+      if (e && v && !t.data.runway) await rwClearLine(e, [v.id]);
       if (e && v && stage === 'graded' && !e.runway && !t.data.runway) return gradeRoadPasses(t, stage, say, opts);
       const [r0, r1] = rwSecRange(t);
       gradeWork = e && v ? { vid: v.id, e, mode: 'spread', p0: opts.from ?? r0, p1: opts.to ?? r1 } : null;

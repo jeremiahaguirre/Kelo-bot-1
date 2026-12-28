@@ -13,7 +13,7 @@ it('the tree between the lens and him fades, crown and trunk together, the rest 
   const ctx = vm.createContext({ THREE, scene, window: { KELO_ROWS: [[crown, trunk]] }, console, Map, WeakMap, performance: { now: () => ctx.t }, t: 1000, fcamOpened: new Map(), fcamMeshes: new Map(), fcamNear: [], EXPLORE_ARM_AXES: [], fcamLook() {},
     fcamView: { p: { x: 0, y: 2, z: 0 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 2, z: 6 }, state: {}, keloGroup: { position: { x: 0, y: 0, z: 6 }, rotation: { y: 0 } } });
   const K = [...src.matchAll(/^const (FCAM_FADE\w+)[^\n]*/gm)].map(q => q[0]).join('\n');
-  vm.runInContext(K + '\nfunction fcamMeshHit(c, o, d, a, b) { const x = c.box; for (let t = a; t < b; t += 0.05) { const X = o.x + d.x * t, Y = o.y + d.y * t, Z = o.z + d.z * t; if (X > x[0] && X < x[3] && Y > x[1] && Y < x[4] && Z > x[2] && Z < x[5]) return t; } return Infinity; }\n' + src.slice(from, to) + '\nthis.F = { fcamFades, fcamFadeStep, fcamRowOut };', ctx);
+  vm.runInContext('var fcamAtWork = () => false;' + K + '\nfunction fcamMeshHit(c, o, d, a, b) { const x = c.box; for (let t = a; t < b; t += 0.05) { const X = o.x + d.x * t, Y = o.y + d.y * t, Z = o.z + d.z * t; if (X > x[0] && X < x[3] && Y > x[1] && Y < x[4] && Z > x[2] && Z < x[5]) return t; } return Infinity; }\n' + src.slice(from, to) + '\nthis.F = { fcamFades, fcamFadeStep, fcamRowOut };', ctx);
   const look = (k, T) => { for (let i = 0; i < k; i++) { ctx.t += 100; ctx.F.fcamFadeStep(T, 0.05); } }, at = (q, i) => { q.getMatrixAt(i, m); return m.elements[5]; };
   look(30, { x: 0, y: 2, z: 6 });
   const own = scene.children.filter(o => o.userData.fcamRow);

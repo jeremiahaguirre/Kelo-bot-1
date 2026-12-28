@@ -41,6 +41,7 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
     const ctx = createGameContext([]);
     const src = fs.readFileSync(path.join(ROOT, 'js/quarry.js'), 'utf8');
     runInCtx(ctx, src.match(/^let quarryNoBlastDiaryKey.*$/m)[0].replace(/^let/, 'var'));
+    runInCtx(ctx, src.match(/^const QUARRY_DRILL_MIN.*$|^const QUARRY_NOSE.*$|^var QUARRY_MAGAZINE.*$/gm).join('\n').replace(/^const/gm, 'var') + '\n' + src.match(/function quarryMuckAt[\s\S]*?\n    }\n/)[0]);
     runInCtx(ctx, src.match(/async function quarryShift[\s\S]*?\n    }\n/)[0]);
     const r = await runInCtx(ctx, `(async () => {
       globalThis.state = { diaryEntries: [], speechBubble: '' };
@@ -49,7 +50,7 @@ describe('quarry: a shot blastRock refuses is no shot at all', () => {
       globalThis.QUARRY_MOUTH = { x: 50, z: 50 };
       globalThis.hasItem = () => true;
       globalThis.quarryState = () => ({ log: [] });
-      globalThis.quarryReach = () => 10;
+      globalThis.quarryShotFace = () => ({ x: 43, z: 43 });
       globalThis.quarryWorkAt = async () => true;
       globalThis.jobMinutesMs = m => m * 30000;
       globalThis.savePersistentBrainState = () => {};

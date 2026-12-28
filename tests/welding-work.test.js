@@ -89,6 +89,38 @@ describe('welding at the 0.9 m table: the work is on the table and in his hands'
     assert.equal(r.held, 0);
   });
 
+  it('he takes a tall part of the stock where he can reach it, not at its origin, and stands clear of the table for it', () => {
+    const ctx = setup();
+    const r = runInCtx(ctx, `
+      // a stool's leg: 1.18 tall, its origin at its upper end; and a flat plate, its origin in its middle
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.18), new THREE.MeshStandardMaterial()); leg.geometry.translate(0, -0.59, 0);
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.3), new THREE.MeshStandardMaterial());
+      const gy = weldStudio ? weldStudio.gy : 0, top = gy + WELD_TOP;
+      leg.position.set(10.5, top + 0.05 + 1.18, 5.3); plate.position.set(10.78, top + 0.06, 5.3); scene.add(leg); scene.add(plate);
+      const a = weldStockGrip(leg), b = weldStockGrip(plate);
+      ({ leg: [a.x, a.y - top, a.z], plate: [b.x, b.y - top, b.z], stand: WELD_SPOTS.pile.z })`);
+    assert.ok(Math.abs(r.leg[0] - 10.5) < 1e-6 && r.leg[1] > 0.1 && r.leg[1] <= 0.5 + 1e-6 && Math.abs(r.leg[2] - 5.33) < 0.002, `the leg's grip: ${r.leg}`);
+    assert.ok(Math.abs(r.plate[1] - 0.1) < 1e-6 && Math.abs(r.plate[2] - 5.3) < 1e-6, `the plate's grip: ${r.plate}`);
+    assert.ok(r.stand >= 1.1, `he leans over the table's edge (z 0.7), his trunk 0.29 thick to the front: ${r.stand}`);
+  });
+
+  it('a part turned as it is set down turns about his hand', async () => {
+    const ctx = setup();
+    const r = await runInCtx(ctx, `(async () => {
+      const part = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.1), new THREE.MeshStandardMaterial()); part.position.set(10.4, 2.4, 5.3); scene.add(part);
+      keloRightHand.position.set(10.4, 1.8, 5.4); scene.updateMatrixWorld(true);
+      const h = weldGrab(part, 'right'), palm = weldPalmWorld(new THREE.Vector3(), keloRightHand), own = part.worldToLocal(palm.clone());
+      const home = new THREE.Vector3(10, 1.6, 5.5), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 2); let want = null;
+      weldReach = async f => { for (let i = 0; i < 400 && Math.abs(part.quaternion.dot(q)) < 1 - 1e-9; i++) { h.turn(part); await new Promise(r => setTimeout(r, 10)); } h.turn(part); want = f(new THREE.Vector3()); };
+      keloNextFrame = async () => {};
+      await weldSetDown(h, home, 1, q);
+      scene.updateMatrixWorld(true);
+      return { gap: part.localToWorld(own).distanceTo(want), home: part.position.distanceTo(home) };
+    })()`);
+    assert.ok(r.gap < 1e-4, `his hand is ${r.gap} from where he held it`);
+    assert.ok(r.home < 1e-6);
+  });
+
   it('the bead is laid on the piece and goes with it; grinding knocks it flush', () => {
     const ctx = setup();
     const r = runInCtx(ctx, `

@@ -820,20 +820,21 @@ function bomListCardHtml(req) {
         </label>`;
       }).join('');
       const left = lines.filter(l => !l.make && (l.sent || 0) < l.qty && l.got < l.qty).length;
-      return `<div class="ui-card ${req.fulfilled ? 'ui-card-done' : ''}" data-bom-card="${id}">
+      const done = req.fulfilled || (!req.declined && !left);   // (nothing left to send)
+      return `<div class="ui-card ${done ? 'ui-card-done' : ''}" data-bom-card="${id}">
         <div class="ui-section-head">
           <h4 class="ui-section-title min-w-0"><span class="text-base leading-none" aria-hidden="true">${escapeHtml(req.icon)}</span><span>${escapeHtml(req.title)}</span></h4>
-          <span class="ui-section-meta ${req.fulfilled ? 'text-emerald-300' : req.declined ? 'text-rose-300' : ''}">${req.declined ? 'Not now' : req.fulfilled ? 'All sent' : `${lines.filter(l => !l.make).length - left}/${lines.filter(l => !l.make).length} sent`}</span>
+          <span class="ui-section-meta ${done && !req.declined ? 'text-emerald-300' : req.declined ? 'text-rose-300' : ''}">${req.declined ? 'Not now' : req.fulfilled ? 'All sent' : done ? 'Nothing left to send' : `${lines.filter(l => !l.make).length - left}/${lines.filter(l => !l.make).length} sent`}</span>
         </div>
         <p class="text-sm text-slate-200 leading-relaxed font-serif italic">"${escapeHtml(req.question)}"</p>
         ${sub ? `<div class="ui-section-meta">${lines.length} lines · ${escapeHtml(bomFmtQty(bomFastenerCount(sub)))} fasteners · ${bomSubReceived(sub)}/${lines.length} received</div>` : ''}
         <div class="max-h-72 overflow-y-auto space-y-0.5 rounded-xl bg-slate-950/60 p-1">${rows}</div>
         <div class="flex flex-wrap gap-1.5">
-          ${!req.fulfilled && !req.declined ? `<button data-req-id="${id}" class="bom-send-sel ui-btn ui-btn-primary flex-1">Send checked</button>
+          ${!done && !req.declined ? `<button data-req-id="${id}" class="bom-send-sel ui-btn ui-btn-primary flex-1">Send checked</button>
           <button data-req-id="${id}" class="bom-send-all ui-btn flex-1">Send all <span class="tabular-nums">(${left})</span></button>` : ''}
           <button data-req-id="${id}" class="bom-copy-text ui-btn ui-btn-sm">Copy as text</button>
           <button data-req-id="${id}" class="bom-copy-md ui-btn ui-btn-sm">Copy as Markdown</button>
-          ${!req.fulfilled && !req.declined ? `<button data-req-id="${id}" class="bom-decline ui-btn ui-btn-sm ui-btn-quiet">Not now</button>` : ''}
+          ${!done && !req.declined ? `<button data-req-id="${id}" class="bom-decline ui-btn ui-btn-sm ui-btn-quiet">Not now</button>` : ''}
         </div>
       </div>`;
     }

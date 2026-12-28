@@ -9,12 +9,14 @@
 // drives them (wearVehicle, called from js/vehicles.js; fuel stays js/knowhow.js's business), and a
 // service puts that part back to new.
 
+// (percent per unit driven. A truck's oil is good for 250 engine hours, 25 at the game's scale of long times (js/projects.js MEGA_TIME_SCALE);
+// an engine hour is 250 units (js/maintenance.js), so 6250 units: it was 1100, and a new dump truck was worn out within one road, BUG-587)
 const GARAGE_PARTS = {
-  tires: { label: 'tires', perUnit: 0.05 },
-  brakes: { label: 'brakes', perUnit: 0.04 },
-  oil: { label: 'engine oil', perUnit: 0.09 },
-  engine: { label: 'engine', perUnit: 0.015 },
-  body: { label: 'body and frame', perUnit: 0.01 }
+  tires: { label: 'tires', perUnit: 0.009 },
+  brakes: { label: 'brakes', perUnit: 0.007 },
+  oil: { label: 'engine oil', perUnit: 0.016 },
+  engine: { label: 'engine', perUnit: 0.0027 },
+  body: { label: 'body and frame', perUnit: 0.0018 }
 };
 
 // The garage's machines stand in the north yard's garage hall (hall-local spots in units; js/garagehall.js). Each is a
@@ -123,7 +125,7 @@ function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
       const s = vehicleService(v);
       const rough = v.load ? 1.4 : 1;
-      Object.entries(GARAGE_PARTS).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 10) / 10); });
+      Object.entries(GARAGE_PARTS).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 1000) / 1000); });
       v.wear = Math.round(100 - vehicleCondition(v));
       // Worn parts make themselves known
       const worst = Object.entries(s).sort((a, b) => b[1] - a[1])[0];

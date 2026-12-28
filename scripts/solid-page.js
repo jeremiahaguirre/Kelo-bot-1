@@ -344,6 +344,9 @@
   // both ends (its own shape as it was when first seen; a boom or a bed that has moved since is not followed). A chord that
   // meets a face of anything else is a touch deeper than 3 cm. Only vehicles that move this frame; the one it tows, and
   // what rides on or hangs from it, are its own.
+  // Loose earth a machine works and drives through, and the laths of a survey it bends over (js/roadworks.js rwStakesFrame): no touch for a vehicle.
+  // Only these, by their own name
+  const GIVES = new Set(['windrow', 'survey stake', 'survey flag']);
   const vlast = new Map(), rc = { p: null };
   function chordsOf(g, foot = 0.4) {
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tris = [];
@@ -399,12 +402,15 @@
       // (and its cab door as it stands now: measured while he climbed in, the open door went with it all the way and "touched" what the shut one passes by 0.7 u, 2026-12-24)
       { const d = g.userData && g.userData.door, o = d && d.isObject3D ? Math.round(d.rotation.y / 0.3) : 0; if (L.door !== undefined && L.door !== o) { L.C = null; L.at = -99; } L.door = o; } if (far < 0.002) continue;
       if (typeof flyAloft === 'function' && state.riding === v.id && flyAloft()) continue;
+      // (standing, tractor and trailer are drawn as one, `parked`: taken for the tractor's shape in the frame it set off, the trailer stayed straight behind it
+      // in every bend and "stood" 3.3 m in the railway's buffer stop, 6 u from it, 2026-12-28. Its own parts are drawn a frame later: then)
+      if (!L.C && l.less) { let one = false; g.traverse(o => { if (o.name === 'parked' && o.visible) one = true; }); if (one) continue; }
       if (!L.C) { const on = l.less && l.less.visible; if (l.less) l.less.visible = false; try { L.C = chordsOf(g, l.foot); } finally { if (l.less) l.less.visible = on; } if (!L.C) continue; }
       if (S.frames - L.at >= 10) { L.items = gather(e[12], e[14], L.C.r + 1.2); L.at = S.frames; }
       const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (typeof farmImplMeshes !== 'undefined' && state.farm) { const F = state.farm; if (F.hitch && F.hitch.vid === v.id) own.add(farmImplMeshes[F.hitch.impl]); if (F.headerOn && v.kind === 'combine') own.add(farmImplMeshes.header); } if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
-        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || (l.own && l.own(it.o))) continue;
+        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
         if (B.max.y - B.min.y < 0.061) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {

@@ -167,7 +167,7 @@
         </div>
       </div>
     </div>
-    <div class="pointer-events-auto flex items-center gap-2">
+    <div class="pointer-events-auto ml-auto flex items-center gap-2">
       <button id="btnOpenSettings" class="hud-round-btn" aria-label="Settings and API keys" title="Settings and API keys">
         <i class="ph-bold ph-gear-six text-xl"></i>
       </button>
@@ -855,7 +855,7 @@
             </div>
             <div class="ui-subhead">Sound &amp; Voice</div>
             <div class="flex flex-wrap gap-1.5" role="group" aria-label="Audio">
-              <button id="btnSoundToggle" type="button" aria-pressed="false" class="ui-chip" title="Switch Kelo-1's sound (music and voice) on or off">Sound on</button>
+              <button id="btnSoundToggle" type="button" aria-pressed="true" class="ui-chip" title="Switch Kelo-1's sound (music and voice) on or off">Sound on</button>
               <button id="btnVoiceToggle" type="button" aria-pressed="true" class="ui-chip" title="Switch Kelo-1's spoken voice on or off">Voice on</button>
             </div>
             <p class="ui-note">Drag the ground to slide the map, right-drag or twist two fingers to turn, scroll or pinch to zoom, and WASD or the arrow keys to move. Double-click to fly somewhere; click the ground to send Kelo-1 there or ask what it is. <button type="button" data-explore-help class="underline text-amber-300 hover:text-amber-200">How to explore</button></p>
@@ -918,6 +918,7 @@
           </div>
         </details>
 
+        <div id="tryItPanel" class="ui-card space-y-3"></div>
         <details class="ui-card ui-card-danger ui-disclosure" data-disclosure="world-reset" aria-labelledby="freshWorldTitle">
           <summary class="ui-disclosure-summary">
             <span class="ui-disclosure-head">
@@ -932,7 +933,6 @@
             </div>
           </div>
         </details>
-        <div id="tryItPanel" class="space-y-3"></div>
       </div>
 
       <!-- TAB: MAP OF EVERYTHING HE HAS CHANGED (js/minimap.js) -->
@@ -1384,6 +1384,7 @@
   <script src="./js/emptypallets.js"></script>
   <script src="./js/northpallets.js"></script>
   <script src="./js/escooter.js"></script>
+  <script src="./js/bikehand.js"></script>
   <script src="./js/cratepad.js"></script>
   <script src="./js/electronicscrate.js"></script>
   <script src="./js/electronicsheavy.js"></script>
@@ -1414,6 +1415,7 @@
   <script src="./js/plantmodeldata.js"></script>
   <script src="./js/plantmodels.js"></script>
   <script src="./js/plantsite.js"></script>
+  <script src="./js/softdust.js"></script>
   <script src="./js/quarryplant.js"></script>
   <script src="./js/quarry.js"></script>
   <script src="./js/railway.js"></script>
@@ -1466,6 +1468,7 @@
   <script src="./js/cabdetail.js"></script>
   <script src="./js/driving.js"></script>
   <script src="./js/earthworks.js"></script>
+  <script src="./js/roaddrain.js"></script>
   <script src="./js/blasting.js"></script>
   <script src="./js/boarding.js"></script>
   <script src="./js/cabdoors.js"></script>
@@ -1487,6 +1490,9 @@
   <script src="./js/planefield.js"></script>
   <script src="./js/liftsolid.js"></script>
   <script src="./js/quarrymachines.js"></script>
+  <script src="./js/quarrydrill.js"></script>
+  <script src="./js/shotrock.js"></script>
+  <script src="./js/quarryramp.js"></script>
   <script src="./js/agendalinks.js"></script>
   <script src="./js/outcomes.js"></script>
   <script src="./js/goals.js"></script>

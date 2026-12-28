@@ -3,13 +3,14 @@
 // between the lens and him does (js/followcam.js fcamFadeStep), while he stands at his work; walking past, only what hides his body counts.
 const test = require('node:test'), assert = require('node:assert/strict'), vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '../js/followcam.js'), 'utf8'), a = src.indexOf('const _fcamHand'), b = src.indexOf('\n}', src.indexOf('function fcamFadeStep')) + 2;
+const atWork = src.slice(src.indexOf('function fcamAtWork('), src.indexOf('\n', src.indexOf('function fcamAtWork('))) + '\n';
 function faded(state, post = 0.24) {
   const THREE = require('../node_modules/three'), hand = (x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.updateMatrixWorld(true); return o; };
   const ctx = vm.createContext({ THREE, performance: { now: () => 1000 }, state, keloRightHand: hand(-0.3, 1.5, -0.7), keloLeftHand: hand(0.45, 1.5, -0.7), FCAM_FADE_HOLD_S: 0.4, FCAM_FADE_TO: 0.16, FCAM_FADE_OUT_S: 0.16, FCAM_FADE_BACK_S: 0.45,
     fcamFadeLook: 0, fcamOpened: new Map(), fcamFades: new Map(), begun: [], fcamView: { p: { x: 0, y: 2.4, z: 4 } }, camera: { fov: 56, aspect: 16 / 9 }, fcamPivot: { x: 0, y: 1.9, z: 0 }, fcamFadeable: () => true, fcamFadeEnd() {} });
   // (a post 0.12 thick, upright, at x 0.24 and z 2: the ray's way across that depth says whether it is met)
   ctx.keloGroup = { position: { x: 0, y: 0, z: 0 } }; ctx.fcamHisMachine = () => false;
-  vm.runInContext(`var fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
+  vm.runInContext(atWork + `var fcamNotHis = () => false, fcamFadeKin = () => null, fcamNear = [{ o: 'post', solid: true, box: [${post} - 0.06, 0, 1.94, ${post} + 0.06, 4, 2.06] }], fcamMeshHit = (c, P, d, lo, hi) => { const t = (2 - P.z) / d.z, x = P.x + d.x * t; return t > lo && t < hi && Math.abs(x - ${post}) < 0.06 ? t : Infinity; }, fcamFadeStart = o => { begun.push(o); };\n` + src.slice(src.indexOf('function fcamFadeKeep('), src.indexOf('function fcamFadeEnd(')) + src.slice(a, b), ctx);
   vm.runInContext('fcamFadeStep({ x: 0, y: 1.9, z: 0 }, 0.016)', ctx); return Array.from(ctx.begun);
 }
 test('a post before his hands fades while he works, and not while he only walks by', () => {
@@ -35,9 +36,10 @@ test('BUG-332: a post right before the lens fades though it is beside the line t
 });
 
 test('BUG-333: while he welds the view stands at his side, not behind his back; walking or done it is behind him', () => {
-  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n', src.indexOf('function fcamWorkSide'))) + '; fcamWorkSide()', { weldRig: rig, state: { isWalking }, fcamLineSide: () => 0 });
+  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n}', src.indexOf('function fcamWorkSide')) + 2) + '; fcamWorkSide()', { Math, weldRig: rig, state: { isWalking }, fcamLineSide: () => 0, keloGroup: { position: { x: 0, z: 0 }, rotation: { y: 0 } }, fcamSightSpot: y => y, fcamSightCost: y => (beam && y > Math.PI ? 2 : 0) }), beamed = () => { beam = true; return side({ active: true, arc: true }); };
+  let beam = false;
   assert.ok(side({ active: true, arc: true }) > 0.7); assert.ok(side({ active: true, pose: { kind: 'weld' } }) > 0.7); assert.ok(side({ active: true, grinding: true }) > 0.7);
-  assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
+  assert.ok(beamed() < -0.7, 'the other side where a machine stands before him on that one'); assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
 });
 
 test('a thing fades as a whole or not at all: every mesh of a parked scooter with its stem, and what never fades is left alone', () => {
@@ -57,7 +59,7 @@ test('a light thing fades further than a dark one, so both are seen as little', 
 
 test('BUG-424: what he works with never fades for his hands (pan, hob, lathe before him); a post behind him, a house in one mesh and things while he is idle do', () => {
   const THREE = require('../node_modules/three'), i = src.indexOf('const FCAM_HAND_ON'), state = { isPracticing: true }, keloGroup = { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } };
-  const ctx = vm.createContext({ Math, state, keloGroup, _fcamHand: [new THREE.Vector3(-0.3, 1.5, 0.7), new THREE.Vector3(0.3, 1.5, 0.7)] }); vm.runInContext(src.slice(i, src.indexOf('// What stands right before the lens')) + '; globalThis.go = b => fcamWorksWith({ box: b });', ctx);
+  const ctx = vm.createContext({ Math, state, keloGroup, _fcamHand: [new THREE.Vector3(-0.3, 1.5, 0.7), new THREE.Vector3(0.3, 1.5, 0.7)] }); vm.runInContext('var fcamNotHis = () => false;' + src.slice(i, src.indexOf('// What stands right before the lens')) + '; globalThis.go = b => fcamWorksWith({ box: b });', ctx);
   assert.ok(ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'the pan under his hand'); assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'the stove he stands at'); state.isWalking = true; assert.ok(ctx.go([-0.6, 0, 1.2, 0.6, 1.1, 2]), 'a step to the side is still the job');
   assert.ok(!ctx.go([0.7, 0, -1, 0.82, 4, -0.88]), "a rack's post beside and behind him"); assert.ok(!ctx.go([-6, 0, -1, 6, 5, 9]), 'a whole house'); assert.ok(!ctx.go([-0.6, 0, 3, 0.6, 1.1, 4]), 'out of his reach');
   state.isPracticing = false; assert.ok(!ctx.go([0.2, 1.3, 0.8, 0.6, 1.4, 1.2]), 'he does nothing');
@@ -68,7 +70,7 @@ test('BUG-352: a machine of the Workshop fades as one thing, shell, table and ca
   const m = new THREE.Group(), inner = new THREE.Group(), shell = box(2, 2.2, 1.6), table = box(1, 0.1, 1), cam = box(0.2, 0.2, 0.2), hidden = box(1, 1, 1), wall = box(9, 4, 0.2); hidden.visible = false;
   m.userData.machineKey = 'aoi'; inner.add(table, cam); m.add(shell, inner, hidden); m.updateMatrixWorld(true); const keloGroup = { position: { x: 0, y: 0, z: 2.4 } }, state = { isPracticing: true };
   const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b)), ctx = vm.createContext({ THREE, Math, keloGroup, state, fcamFadeable: () => true });
-  vm.runInContext(cut('function fcamFadeThing', 'const FCAM_KIN_A_LOOK') + cut('const fcamGap', 'function fcamWorksWith') + '; globalThis.go = fcamFadeThing; globalThis.his = fcamHisMachine;', ctx);
+  vm.runInContext(atWork + cut('function fcamFadeThing', 'const FCAM_KIN_A_LOOK') + cut('const fcamGap', 'function fcamWorksWith') + '; globalThis.go = fcamFadeThing; globalThis.his = fcamHisMachine;', ctx);
   const got = ctx.go(shell); assert.equal(got.length, 3); [shell, table, cam].forEach(q => assert.ok(got.includes(q))); assert.equal(ctx.go(cam).length, 3); assert.equal(ctx.go(wall), null, 'a wall goes by itself');
   assert.ok(!ctx.his(shell), '1.6 u off'); keloGroup.position.z = 1.3; assert.ok(ctx.his(shell)); assert.ok(ctx.his(cam)); state.isWalking = true; assert.ok(!ctx.his(shell), 'walking past');
 });

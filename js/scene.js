@@ -18,6 +18,14 @@ let terrainGroundMesh = null;
 // Cursor position over the 3D view, used to reveal names on hover
 const hoverPointer = { x: 0, y: 0, active: false, touchUntil: 0 };
 const downRaycaster = new THREE.Raycaster();
+// A ray that comes from no camera goes past the pictures that turn to one (a puff of steam or smoke): three.js threw there, and he left the paving in
+// winter as he looked for a place for his snowshoes on the steaming truck
+function raysPassSprites(T) {
+      const P = T.Sprite && T.Sprite.prototype, hit = P && P.raycast; if (typeof hit !== 'function' || hit.keloSafe) return;
+      P.raycast = function (ray, hits) { if (ray.camera) hit.call(this, ray, hits); };
+      P.raycast.keloSafe = true;
+    }
+raysPassSprites(THREE);
 
 // The ground's height at (x, z): the natural valley, foothills, mountains and lake bed of the 2026 map
 // (siteNaturalHeight, js/siteterrain.js, laid out by SITE in js/sitedata.js) with everything made of it
@@ -985,7 +993,18 @@ function siteGroundShadows(m) {
 function siteValleyWant(t) {
       const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
       const d = Math.hypot(Math.max(0, t.x0 - cx, cx - t.x1), Math.max(0, t.z0 - cz, cz - t.z1), Math.max(0, cy - 40) * 0.5);
-      return { want: d < 120 ? 0 : d < 420 ? 1 : 2, d };
+      return { want: d < (siteTileSheer(t) ? 300 : 120) ? 0 : d < 420 ? 1 : 2, d };
+    }
+// The quarry's tiles stay fine further off: its sheer faces cross their edges, and beside a coarse neighbour the skirt stood there as a striped wall
+// up to 12 units high while he fired the shot from 150 metres (BUG-598). Only those a face stands in or runs up to: looked up again as the pit grows
+function siteTileSheer(t) {
+      const S = SITE.quarry, Q = typeof state !== 'undefined' && state && state.quarry; if (!S || !Q || !(Q.stage >= 5)) return false;
+      if (!(t.x1 > S.minX && t.x0 < S.maxX && t.z1 > S.minZ && t.z0 < S.maxZ)) return false;
+      if (t.sheerAt !== Q.face) {
+        t.sheerAt = Q.face; t.sheer = false;
+        for (let i = 0; i <= 24 && !t.sheer; i++) for (let j = 0; j <= 24 && !t.sheer; j++) { const x = t.x0 + (t.x1 - t.x0) * i / 24, z = t.z0 + (t.z1 - t.z0) * j / 24; t.sheer = quarryDugAt(Q, x, z, quarryNaturalNoCut(x, z)) > 1.5; }
+      }
+      return t.sheer;
     }
 function siteValleyLodTick() {
       if (!camera || !siteValleyTiles.length) return;
@@ -1699,7 +1718,7 @@ function buildCafe3D() {
       };
       if (typeof keloEveryFrame === 'function') keloEveryFrame(lampDusk);   // (not only while the first lamp is drawn: with that one out of view all kept the brightness of another hour)
       const lampSpots = [];
-      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [6, -5.0], [-26.6, 5.2], [-10, 5.2], [19.8, 4.6]].forEach(([lx, lz], li) => {
+      [[-24, -5.0], [-15.2, -5.0], [-4, -5.0], [7.7, -5.0], [-26.6, 5.2], [-10, 5.2], [19.8, 4.6]].forEach(([lx, lz], li) => {
         const ly = getAnalyticalGroundHeight(lx, lz);
         const foot = typeof buildingPropObstacles === 'function' ? buildingPropObstacles('town-lamppost.glb', lx, lz) : [];
         if (foot.length) foot.forEach(o => worldObstacles.push(o)); else worldObstacles.push({ x: lx, z: lz, r: 0.25 });
@@ -2805,9 +2824,10 @@ function pathOffGrid(p) {
 function pathGridEdge(p) {
       const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
       // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
+      // (36 u of it: the low-loader is 28 u long, and stood along the edge there was no way round it for him: the chains on its far side were not put on)
       // (and from the ground not to a spot up on the rail bridge's ramp)
       const high = q => typeof railBridgePlan !== 'undefined' && !railBridgePlan && !railBridgeUp(p) && railBridgeUp(q);
-      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 36; d += PATH_CELL) for (const s of [-1, 1]) {
         const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
         if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p) && !high(q)) return q;
       }
@@ -3237,6 +3257,14 @@ function findPathNow(from, to) {
       currentPathPartial = false;
       const over = typeof railBridgeWay === 'function' ? railBridgeWay(from, to) : null;   // (up on the rail bridge, js/railbridge.js)
       if (over) return over;
+      // (up to the quarry's bench and down again by its road, never over the sheer front: js/quarrydrill.js)
+      const bench = typeof quarryFootWay === 'function' ? quarryFootWay(from, to) : null;
+      if (bench) {
+        const first = findPath(from, bench[0]);
+        if (currentPathPartial) return first;
+        const last = findPath(bench[bench.length - 1], to);
+        return [...first, ...bench.slice(1), ...last];
+      }
       const pass = pathPassRoute(from, to);
       if (pass) {
         const first = findPath(from, pass[0]);
@@ -3579,6 +3607,24 @@ function keloEveryFrame(fn) {
       if (!keloFrameHooks) keloFrameHooks = [];
       if (typeof fn === 'function') keloFrameHooks.push({ fn, failed: false });
     }
+
+// What he does at a place is said when he is there: till then the card says the way ("Unplugging the e-scooter" stood on it while he ran 120 units to it).
+// keloStepAt('Unplugging the e-scooter', 'the e-scooter', { x, z }): "Going to the e-scooter" until he is within near of it, the step's own words from then
+// on. Another text set meanwhile stands, and ends it. speech (may be left out) comes with the step
+const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0 };
+function keloStepAt(title, place, at, speech = '', near = 5) {
+      const S = keloStep, b = state.botPos;
+      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near) { S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
+      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near });
+      state.moodTitle = S.way; renderAllUI();
+    }
+function keloStepFrame() {
+      const S = keloStep; if (!S.way) return;
+      if (state.moodTitle !== S.way) { S.way = ''; return; }
+      const b = state.botPos; if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) return;
+      S.way = ''; state.moodTitle = S.title; if (S.speech) state.speechBubble = S.speech; renderAllUI();
+    }
+keloEveryFrame(keloStepFrame);
 
 // Scripted motion (a plane pushed by hand, a truck bed tipping, an item dropped in the pit) waits for
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is

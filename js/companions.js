@@ -339,6 +339,28 @@ function companionWaypoint(c, gx, gz, t, out) {
       return out;
     }
 
+// Out of the way of a machine that is moving: his robot friend stood behind the electric forklift as it backed out with a pallet, 1.1 m deep in it
+// (2026-12-28). Near one that went anywhere in the last seconds they step aside, across its way, and further off before and behind it than beside it
+const COMPANION_VEHICLE = { near: 16, still: 4, side: 1.3, ends: 4.5, push: 2.5 };
+const companionVehicles = new Map();   // (vehicle id: where it was, and when it last moved)
+function companionFromVehicles(c, out) {
+      if (typeof vehicleMeshes === 'undefined' || !state.vehicles || typeof drvSize !== 'function') return out;
+      const K = COMPANION_VEHICLE, t = companionGameClock;
+      for (const v of state.vehicles) {
+        const m = vehicleMeshes[v.id]; if (!m || !m.position) continue;
+        const p = m.position, dx = c.pos.x - p.x, dz = c.pos.z - p.z; let w = companionVehicles.get(v.id);
+        if (!w) companionVehicles.set(v.id, w = { x: p.x, z: p.z, at: -1e9 });
+        if (Math.hypot(p.x - w.x, p.z - w.z) > 0.05) { w.x = p.x; w.z = p.z; w.at = t; }
+        if (Math.hypot(dx, dz) > K.near || (t - w.at > K.still && state.riding !== v.id)) continue;
+        const me = drvSize(v, m), h = m.rotation.y + Math.PI / 2, fx = Math.sin(h), fz = Math.cos(h);   // (vehicles look along +x of their mesh)
+        const along = dx * fx + dz * fz - (me.cx || 0), across = dx * fz - dz * fx, L = me.len / 2 + K.ends, W = me.half + K.side;
+        if (Math.abs(along) >= L || Math.abs(across) >= W) continue;
+        const side = across >= 0 ? 1 : -1, k = K.push * (0.4 + 0.6 * (1 - Math.abs(across) / W));
+        out.x += fz * side * k; out.z += -fx * side * k;
+      }
+      return out;
+    }
+
 // Keep apart: from the other companion, and out of Kelo-1's body (and out of his way when he walks)
 function companionSeparation(c, keep, out) {
       out.x = 0; out.z = 0;
@@ -363,7 +385,7 @@ function companionSeparation(c, keep, out) {
           else { out.x += c === companionBot ? 1 : -1; }
         }
       }
-      return out;
+      return companionFromVehicles(c, out);
     }
 
 // Move toward a goal: speed changes no faster than `accel`, the heading turns at a real rate, it

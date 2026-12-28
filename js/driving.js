@@ -48,6 +48,9 @@ function drvSize(v, m) {
       // (measured again when its real model has taken its stand-in's place: the compactor was planned 1 u too narrow for good)
       const shape = typeof vsBoxes === 'function' && m.isObject3D ? vsBoxes(v.id, m).n : 0;
       if (d && shape && d.shape !== shape) d = null;
+      // (measured while it was hidden there was no body to measure, and the maker's bare width was kept for good: the pickup, 0.33 u too narrow to either
+      // side, found no way round the snowmobile before it and stood there, BUG-603. Again as soon as there is one)
+      if (d && d.rough && vsBoxes(v.id, m).parts.length) d = null;
       if (!d) {
         const r = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true);
         const box = new THREE.Box3();
@@ -65,6 +68,7 @@ function drvSize(v, m) {
         d = drvDims[v.id] = { v, kind: v.kind, len, wid, half: wid / 2, foot: real ? real * 0.8 : wid / 2, tracked: DRV_TRACKED.has(v.kind), turnR: Math.max(2.2, len * 0.62), cx: (box.min.x + box.max.x) / 2 - m.position.x };
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
+        d.rough = Boolean(shape && !E && v.kind !== 'boat');
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
       }
@@ -341,7 +345,9 @@ function drvOtherVehicles(me) {
         // did not get away; where the arm is the last check knows, js/vehiclesolid.js)
         if (m && m.userData && m.userData.house && m.userData.house.rotation && Math.abs(Math.sin(m.userData.house.rotation.y / 2)) > 0.15 && typeof parkBody === 'function') { const pb = parkBody(v, m); d = { len: pb.len, cx: pb.cx, half: d.half }; }
         const a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
-        out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
+        const two = v.kind === 'lowloader' && typeof llTwoBoxes === 'function' ? llTwoBoxes(v, x, z, a, d.cx - d.len / 2, d.cx + d.len / 2) : null;
+        if (two) for (const q of two) out.push({ ...q, hw: d.half, v });
+        else out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
       });
       // (the fuel trailer, js/fueldepot.js: no vehicle of its own)
       if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser && !(own && own.has('bowser'))) { const b = fuelDepotBowser; out.push({ x: b.position.x, z: b.position.z, a: b.rotation.y, hl: FUEL_BOWSER.lenM * 0.8, hw: FUEL_BOWSER.wM * 0.8, v: DRV_BOWSER }); }
@@ -496,6 +502,7 @@ function drvFromLevel(from, ask) {
       try { return ask(); } finally { railBridgeBot = high; }
     }
 const DRV_NEAR_END = 9, DRV_SMALL = 4, DRV_SMALL_AIR = [0.3, 0.15], DRV_SMALL_MORE = 3;   // (MORE: points it may have more than the shortest line; at a tight place all shortcuts were refused, and it went from cell to cell)
+const DRV_SPOT_FAR = 15;   // units
 function* drvFindPathSteps(from, to) {
       const me = drvRiding();
       if (!me) return null;
@@ -692,8 +699,10 @@ function* drvFindPathSteps(from, to) {
         const loops = typeof manLoop === 'function' && typeof manRouteTarget === 'function' && Math.abs(dd) > 1.4 &&
           manLoop({ x: from.x, z: from.z, h: state.botRotY || 0 }, manRouteTarget(from, out, me), me);
         if (Math.abs(dd) > 1.4 && !loops && !drvRoom(from.x, from.z, me)) {
-          const T = drvTurnSpot(from, state.botRotY || 0, me);
-          if (T) {
+          const T = drvTurnSpot(from, state.botRotY || 0, me), P = T && me.len >= MAN_CORNER_LEN && Math.hypot(T.x - from.x, T.z - from.z) > DRV_SPOT_FAR ? manRouteAim(from, out, me) : null;
+          // (a long truck whose turning spot is that far off looks for a turn onto its way from here first, js/rigplan.js; the spot if there is none. The recovery
+          // truck went 24 u the other way to turn and came back past where it had stood: 235 u home for 153)
+          if (T && !(P && !manFailedHere({ x: from.x, z: from.z, h: state.botRotY || 0 }, P))) {
             const spot = { x: T.x, z: T.z }, way = T.cells && T.cells.length ? smooth(T.cells.map(point)) : [spot];
             drvState.turnSpot = spot;
             drvNote('turn-spot', { at: [spot.x, spot.z].map(n => +n.toFixed(1)) });
@@ -1405,8 +1414,10 @@ if (typeof findPath === 'function') {
 // Is this point (a machine's front or back) on ground it must not drive onto, or inside something?
 function drvBadGround(x, z, land = drvTerrain()) {   // (land: the grid, asked for once by whoever looks at thousands of places)
       const i = drvCell(x, z);
-      return i >= 0 && land[i] === 1;
+      // (past the grid's edge the sea is no ground either: with the excavator on it the low-loader turned round out in it, 10 u deep, BUG-584)
+      return i >= 0 ? land[i] === 1 : drvInSea(x, z);
     }
+function drvInSea(x, z) { return z > 7 && !(typeof laTrip !== 'undefined' && laTrip.inLA) && typeof getAnalyticalGroundHeight === 'function' && typeof WATER_LEVEL === 'number' && getAnalyticalGroundHeight(x, z) < WATER_LEVEL + 0.02; }
 function drvSpotBlocked(x, z, me, pad) {
       if (drvBadGround(x, z)) return true;
       if (typeof worldObstacles !== 'undefined') for (const o of worldObstacles) {
@@ -1538,7 +1549,7 @@ function drvStep(m, err, p, dist, dt) {
             // (no move either way with the margin, in a tight bay: the bare body, still touching nothing, before giving up)
             if (S.stuckFlips >= 2 && S.legPad > 0) { S.legPad = 0; S.legHard = null; S.stuckFlips = 0; drvNote('leg-margin-off'); }
             if (S.stuckFlips >= 2 && drvPullOn(p, m.heading, me, getOthers())) return { rev: false, rateCap: 0.02, creep: 1.2, hold };
-            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
+            if (S.legs > 30 || S.stuckFlips >= 2) { S.turning = false; S.rev = false; S.legHard = null; S.gaveTo = m.heading + err; drvNote('turn-gave-up', { legs: S.legs, stuck: S.stuckFlips >= 2 }); if (!drvWayRound(p) && typeof walkGiveUp === 'function') walkGiveUp('no-room-to-turn'); }
           }
         }
       }
@@ -1598,7 +1609,7 @@ function drvArticStep(m, err, p, dist, dt, me) {
 // The low-loader's own tracks, a pose every DRV_TRAIL.STEP: tractor, and where the trailer's axles stood. Held by something that stands there it
 // backs out along them (js/lowloader.js articBackOut): where it has just been there is room, for the trailer too. Before, it only ever went
 // forward: a centimetre in at the garage hall's corner it stood there, planned the same way every second and gave up, for good (BUG-545)
-const DRV_TRAIL = { STEP: 0.3, LONG: 34 }, DRV_ARTIC_HELD_MS = 1500;
+const DRV_TRAIL = { STEP: 0.3, LONG: 170 }   /* (as far back as js/lowloader.js ARTIC_TURN looks for a place to turn) */, DRV_ARTIC_HELD_MS = 1500;
 function drvArticTrail(p, h, me) {
       const S = drvState, m = me.v && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[me.v.id] : null, ax = m && m.userData && m.userData.llAxle;
       if (!ax) return;
@@ -1609,9 +1620,13 @@ function drvArticTrail(p, h, me) {
       if (T.length > DRV_TRAIL.LONG / DRV_TRAIL.STEP) T.shift();
     }
 // It can't go on ahead. True when the drive under way (js/vehicles.js driveVehicleRun: articSolo) gets it out of there: every wait of it ends now
-function drvArticHeld(why) {
+const DRV_ARTIC_MET = 0.9;   // units
+// (at: what it met there. The next way keeps further off that than the last one did, js/lowloader.js articRoom: a street lamp the planner passed by a
+// hair and the rig, steering, did not, held the paver's haul at every try, BUG-572)
+function drvArticHeld(why, at = null) {
       const S = drvState;
       if (!S.articSolo || S.articSolo !== state.riding) return false;
+      if (at && !S.articHeld) (S.articMet = S.articMet || []).push({ x: at[0], z: at[1], r: DRV_ARTIC_MET });
       if (!S.articHeld) { S.articHeld = why; drvNote('artic-held', { by: why }); }
       state.targetPos = { x: state.botPos.x, z: state.botPos.z }; currentPathKey = '';
       return true;

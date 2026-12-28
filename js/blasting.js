@@ -94,12 +94,14 @@ function blastRetreatSpot(at, from) {
     }
 // Every machine near the charge is driven out past BLAST_MACHINE_DIST, straight away from it. False if one
 // could not be moved far enough.
-async function blastClearMachines(at) {
+async function blastClearMachines(at, waitAt = null) {
       for (const v of (state.vehicles || []).slice()) {
         if (Math.hypot(v.x - at.x, v.z - at.z) >= BLAST_MACHINE_DIST) continue;
         if (!blastCanMove(v)) return v;
         const a = Math.atan2(v.z - at.z, v.x - at.x) || 0;
-        let to = null;
+        // (waitAt: where the job's own machines wait, js/quarry.js; there on its own tracks)
+        let to = waitAt ? waitAt(v) : null;
+        const own = to ? { ownPower: true } : {};
         for (let k = 0; k < 12 && !to; k++) {
           const b = a + Math.ceil(k / 2) * (Math.PI / 6) * (k % 2 ? 1 : -1), x = at.x + Math.cos(b) * (BLAST_MACHINE_DIST + 8), z = at.z + Math.sin(b) * (BLAST_MACHINE_DIST + 8);
           if (blastStandOk(x, z)) to = { x, z };
@@ -107,7 +109,7 @@ async function blastClearMachines(at) {
         if (!to) return v;
         state.speechBubble = `Moving the ${typeof plainItem === 'function' ? plainItem(v.name).toLowerCase() : v.name} back out of the blast area first.`;
         if (typeof renderAllUI === 'function') renderAllUI();
-        await driveVehicle(v, to, 'Moving a machine clear of the blast');
+        await driveVehicle(v, to, 'Moving a machine clear of the blast', own);
         if (Math.hypot(v.x - at.x, v.z - at.z) < BLAST_MACHINE_DIST) return v;
       }
       return null;
@@ -127,10 +129,11 @@ function blastChargeModel() {
 // crusher and the firing point of the blasting standard); an older plan is planned again
 const BLAST_RULES_V = 2;
 let blastFx = null;
-// A blast's dust hangs for BLAST_DUST_S seconds, drifting with the wind and settling slowly; the flying rock
-// lands and then sinks into the rubble over the last seconds
-const BLAST_DUST_S = 24, BLAST_WIND = 6;   // (units a second of drift at full wind)
-// (the flash's light, the fire, the dust and the rocks are made once and used again for every blast: thrown away each
+// A blast's dust (js/softdust.js) stands, rolls out over the ground and thins away in the wind within BLAST_DUST_S seconds; the flying rock
+// lands and then sinks into the rubble over the last of them
+const BLAST_DUST_S = 20, BLAST_WIND = 4.5;   // (units a second of drift at full wind)
+const BLAST_GREY = [0.663, 0.655, 0.635];    // (rock dust: js/shotrock.js SHOT_ROCK.dust)
+// (the flash's light, the dust and the rocks are made once and used again for every blast: thrown away each
 // time, their shaders were made again at the next one, BUG-146. The count of lights is held by js/shaderwarm.js)
 let blastKit = null;
 function blastFxEnd() {
@@ -146,45 +149,79 @@ function blastFxKit() {
       blastFxEnd();
       if (blastKit) blastKit.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       const root = new THREE.Group(); root.userData.fx = 'blast'; root.userData.solidPass = 'dust and splinters in the air';
-      // the flash
-      const light = new THREE.PointLight(0xffb347, 60, 40, 2); light.position.y = 1.5; root.add(light);
-      const fire = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffd18a, transparent: true, opacity: 0.9, depthWrite: false }));
-      fire.position.y = 1; root.add(fire);
-      // dust: a handful of soft spheres that grow and fade
-      const dustMat = new THREE.MeshStandardMaterial({ color: 0x9c8b74, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
-      const dustGeo = new THREE.SphereGeometry(1, 10, 8), puffs = [];
-      for (let i = 0; i < (low ? 8 : 18); i++) { const m = new THREE.Mesh(dustGeo, i === 0 ? dustMat : dustMat.clone()); m.userData.v = new THREE.Vector3(); root.add(m); puffs.push(m); }
-      // flying rock
-      const rockMat = new THREE.MeshStandardMaterial({ color: 0x6b6259, roughness: 0.95, flatShading: true }), rocks = [];
-      for (let i = 0; i < (low ? 10 : 26); i++) { const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12 + Math.random() * 0.22, 0), rockMat); m.userData.v = new THREE.Vector3(); root.add(m); rocks.push(m); }
-      return blastKit = { low, root, light, fire, puffs, rocks };
+      const light = new THREE.PointLight(0xffb347, 60, 40, 2); light.position.y = 1.5; root.add(light);   // the flash
+      const dust = softDustCloud(low ? 44 : 100, 'Dust of the blast'); root.add(dust.mesh);
+      const puffs = Array.from({ length: dust.n }, () => ({}));
+      // flying rock, one drawing for all of it
+      const g = new THREE.DodecahedronGeometry(1, 0), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 0.8 + 0.4 * Math.abs(Math.sin(P.getX(i) * 9 + P.getY(i) * 17 + P.getZ(i) * 31)); P.setXYZ(i, P.getX(i) * k, P.getY(i) * k * 0.8, P.getZ(i) * k); } g.computeVertexNormals();
+      const rocks = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ color: 0x8d8c88, roughness: 0.95, flatShading: true }), low ? 40 : 110);
+      rocks.frustumCulled = false; rocks.castShadow = !low; rocks.userData.castLocked = true; rocks.name = 'flying rock'; root.add(rocks);
+      if (typeof chunkSeen !== 'undefined') chunkSeen.add(rocks);
+      const flying = Array.from({ length: rocks.count }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), spin: new THREE.Vector3(), r: 0, at: 0, down: false }));
+      return blastKit = { low, root, light, dust, puffs, rocks, flying };
     }
 // Its shaders ready before it goes off (called as he sets out with the charge)
 function blastFxReady() {
       const K = blastFxKit();
       if (!blastFx && typeof shaderWarmModel === 'function') shaderWarmModel(K.root).catch(() => {});
     }
-function blastEffect(p) {
+// row: [{ x, z }] the holes of a row (a quarry's shot, js/quarry.js), out: { x, z } which way its rock goes, foot: how high the floor under the
+// face is, edge: how far the holes are behind its crest. Without them one charge on its own, all round
+function blastEffect(p, { row = null, out = null, foot = null, edge = 0 } = {}) {
       blastFxEnd();   // (a blast still settling when the next goes off)
-      const { root, light, fire, puffs, rocks } = blastFxKit();
-      root.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
-      light.intensity = 60;
-      fire.scale.setScalar(1); fire.material.opacity = 0.9; fire.visible = true;
-      for (const m of puffs) {
-        const a = Math.random() * Math.PI * 2, r = Math.random() * 2;
-        m.position.set(Math.cos(a) * r, 0.6 + Math.random(), Math.sin(a) * r);
-        m.userData.v.set(Math.cos(a) * (1 + Math.random() * 2), 2 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 2));
-        m.scale.setScalar(1); m.material.opacity = 0.75;
-      }
-      for (const m of rocks) {
-        m.position.set((Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2);
-        const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 7;
-        m.userData.v.set(Math.cos(a) * s, 6 + Math.random() * 8, Math.sin(a) * s);
-        m.userData.landed = undefined;
-      }
+      const K = blastFxKit(), { root, light, puffs, flying } = K, R = Math.random, y0 = getAnalyticalGroundHeight(p.x, p.z), rel = q => ({ x: q.x - p.x, y: getAnalyticalGroundHeight(q.x, q.z) - y0, z: q.z - p.z });
+      root.position.set(p.x, y0, p.z); light.intensity = row ? 14 : 60;   // (deep in its holes and stopped with grit it hardly flashes)
+      const holes = row && row.length ? row.map(rel) : [{ x: 0, y: 0, z: 0 }], low = foot === null ? -Infinity : foot - y0, L = out ? Math.hypot(out.x, out.z) || 1 : 1, dir = () => { if (out) return { x: out.x / L, z: out.z / L }; const a = R() * Math.PI * 2; return { x: Math.cos(a), z: Math.sin(a) }; };
+      // where along the row, a little to one side or the other; the holes go off one after the other, 45 ms apart
+      const spot = i => { const k = i % holes.length, h = holes[k], n = holes[Math.min(holes.length - 1, k + 1)], m = holes.length > 1 ? holes[Math.max(0, k - 1)] : h, f = (R() - 0.5) * 0.9; return { k, x: h.x + (f > 0 ? n.x - h.x : h.x - m.x) * f, y: h.y, z: h.z + (f > 0 ? n.z - h.z : h.z - m.z) * f }; };
+      puffs.forEach((m, i) => {
+        const s = spot(i), d = dir(), kind = i % 10 < 3 ? 0 : i % 10 < 7 ? 1 : 2, off = out ? (R() + R() + R() - 1.5) * (kind === 0 ? 2 : kind === 1 ? 3 : 5) : 0, side = (R() - 0.5) * 3 + off * 0.35;   // (off: to the side of its hole, most of it down at the foot: no edge of it is straight)
+        s.x -= d.z * off; s.z += d.x * off; const tone = 0.8 + R() * 0.28; m.wind = 0.55 + R() * 0.75;
+        m.kind = kind; m.turn = R() * 6.28; m.spin = (R() - 0.5) * 0.35; m.colour = BLAST_GREY.map(c => Math.min(1, c * tone));
+        if (kind === 0) Object.assign(m, { x: s.x, y: s.y + 0.3, z: s.z, vx: d.x * R() * 3 - d.z * side * 0.4, vy: 4 + R() * 7, vz: d.z * R() * 3 + d.x * side * 0.4, at: s.k * 0.045 + R() * 0.12, life: 9 + R() * 5, size: 1.6 + R(), grow: 6 + R() * 3, a: 0.75 });   // up out of the holes
+        else if (kind === 1) { const deep = R(), go = 4 + R() * 7, drop = Number.isFinite(low) ? Math.max(0, s.y - low) * deep * 0.9 : 0, f = out ? edge - 0.5 + R() * 2.5 : 0.5; Object.assign(m, { x: s.x + d.x * f, y: s.y - drop + 0.4, z: s.z + d.z * f, vx: d.x * go - d.z * side * (1 + deep), vy: 0.6 + R() * 3, vz: d.z * go + d.x * side * (1 + deep), at: 0.05 + s.k * 0.045 + R() * 0.45, life: 13 + R() * 6, size: 2.2 + R() * 1.2, grow: 7 + R() * 4, a: 0.72 }); }   // out of the face as it opens
+        else { const go = 4 + R() * 6; Object.assign(m, { x: s.x + d.x * (out ? edge + 1 + R() * 3 : 1), y: Number.isFinite(low) ? low + 0.4 : 0.4, z: s.z + d.z * (out ? edge + 1 + R() * 3 : 1), vx: d.x * go - d.z * side * 1.6, vy: 0.2 + R() * 0.5, vz: d.z * go + d.x * side * 1.6, at: 0.5 + R() * 1.6, life: 12 + R() * 6, size: 2.4 + R() * 1.4, grow: 7 + R() * 4, a: 0.65 }); }   // rolling out from where the rock comes down
+      });
+      const mid = holes.reduce((c, h) => ({ x: c.x + h.x / holes.length, z: c.z + h.z / holes.length }), { x: 0, z: 0 });
+      flying.forEach((m, i) => {
+        const s = spot(i), d = dir(), big = i % 5 < 2, go = big ? 1.5 + R() * 3 : 3 + R() * 7, side = (R() - 0.5) * 3, drop = Number.isFinite(low) ? Math.max(0, s.y - low) * R() * 0.7 : 0, f = out ? edge + 0.8 + R() * 1.4 : R(), in_ = out ? 0.55 : 1;   // (off the face, all the way down it; out of where it comes away, narrower than the row)
+        m.p.set(mid.x + (s.x - mid.x) * in_ + d.x * f, s.y - drop + 0.2, mid.z + (s.z - mid.z) * in_ + d.z * f); m.v.set(d.x * go - d.z * side, big ? 1 + R() * 3 : 4 + R() * 8, d.z * go + d.x * side);
+        m.r = big ? 0.32 + R() * 0.4 : 0.09 + R() * 0.17; m.at = s.k * 0.045 + (big ? R() * 0.25 : R() * 0.08); m.spin.set(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(big ? 5 : 14); m.q.identity(); m.down = false;
+      });
       scene.add(root);
-      blastFx = { root, light, fire, puffs, rocks, t: 0 };
+      blastFx = { ...K, flash: light.intensity, t: 0, low, out: out ? dir() : null };
+      blastFrameDust(blastFx); blastFrameRocks(blastFx, 0);
       blastShakeStart(p);
+    }
+function blastFrameDust(F) {
+      const D = F.dust, [wx, wz] = softDustWind(BLAST_WIND), X = F.root.position; D.begin();
+      for (const m of F.puffs) {
+        const a = F.t - m.at; if (a <= 0 || a >= m.life) continue;
+        // (the burst is slowed by the air within a second or two; then the wind has it. Where it is follows from its age alone: the same at any frame rate)
+        const go = (1 - Math.exp(-1.15 * a)) / 1.15, blow = a - (1 - Math.exp(-0.5 * a)) / 0.5, x = m.x + m.vx * go + wx * blow * m.wind, z = m.z + m.vz * go + wz * blow * m.wind, size = m.size + m.grow * (1 - Math.exp(-a / 2.2)) + 0.22 * a;
+        const ground = getAnalyticalGroundHeight(X.x + x, X.z + z) - X.y, y = Math.max(m.y + m.vy * go - 0.09 * a, ground + size * 0.24), k = a / m.life;
+        D.puff(x, y, z, size, m.turn + m.spin * go * 3 + m.spin * a * 0.3, 0.05 + 0.4 * k, m.colour, m.a * Math.min(1, a / 0.12) * (1 - k) ** 1.35);
+      }
+      D.end();
+    }
+const _blastM = new THREE.Matrix4(), _blastS = new THREE.Vector3(), _blastQ = new THREE.Quaternion(), _blastP = new THREE.Vector3();
+function blastFrameRocks(F, dt) {
+      const X = F.root.position, sink = Math.max(0, F.t - (BLAST_DUST_S - 5)) / 5, settled = F.t > 6 && !sink && F.flying.every(m => m.down); if (settled) return;   // (all of it lies: nothing to work out)
+      F.flying.forEach((m, i) => {
+        const on = F.t >= m.at;
+        if (on && (!m.down || F.t < 6)) {
+          const ground = getAnalyticalGroundHeight(X.x + m.p.x, X.z + m.p.z) - X.y + m.r * 0.45;
+          if (m.down && m.p.y > ground + 0.05 || (F.out && m.p.y - m.r > F.low + 1.2)) m.down = false;   // (the face goes from under it)
+          if (!m.down) {
+            m.v.y -= 15.7 * dt; m.p.addScaledVector(m.v, dt); const w = m.spin.length(); if (w && dt) m.q.premultiply(_blastQ.setFromAxisAngle(_blastS.copy(m.spin).divideScalar(w), w * dt));
+            if (m.p.y <= ground) { m.p.y = ground; if (m.v.y < -5) { m.v.set(m.v.x * 0.45, -m.v.y * 0.18, m.v.z * 0.45); m.spin.multiplyScalar(0.6); }
+              else if (F.out && m.p.y - m.r > F.low + 1.2 && F.t < 9) { m.v.set(F.out.x * 3.5, 0, F.out.z * 3.5); m.spin.set(F.out.z, 0, -F.out.x).multiplyScalar(4); }   // (nothing stays hanging up in the cut or on its crest: it rolls on down to the heap)
+              else m.down = true; }
+          }
+        }
+        _blastP.copy(m.p); _blastP.y -= sink * (m.r * 2 + 0.1); F.rocks.setMatrixAt(i, _blastM.compose(_blastP, m.q, _blastS.setScalar(on ? m.r : 0)));
+      });
+      F.rocks.instanceMatrix.needsUpdate = true;
     }
 // The ground thump: the picture trembles for under a second, less the further away the camera is and not at all
 // past BLAST_SHAKE_FAR. Only the picture is shifted (the lens's view offset, right before it is drawn): the camera
@@ -220,30 +257,8 @@ function blastFrame(now) {
       const F = blastFx;
       if (!F) return;
       F.t += dt;
-      F.light.intensity = Math.max(0, 60 * (1 - F.t / 0.5));
-      F.fire.scale.setScalar(1 + F.t * 9); F.fire.material.opacity = Math.max(0, 0.9 - F.t * 2.2); F.fire.visible = F.fire.material.opacity > 0.01;
-      // dust: the burst slows by drag (the same per second at any frame rate), then drifts with the wind,
-      // spreads, and settles back slowly as it thins out
-      const drag = Math.exp(-2.4 * dt), w = typeof windShown !== 'undefined' && windShown ? windShown : null, ws = w ? (w.s || 0) * BLAST_WIND : 0;
-      const wx = w ? Math.cos(w.angle || 0) * ws : 0, wz = w ? Math.sin(w.angle || 0) * ws : 0, blow = Math.min(1, F.t / 4);
-      const fade = Math.min(1, F.t / 3) * Math.max(0, 1 - F.t / BLAST_DUST_S);
-      for (let i = 0; i < F.puffs.length; i++) {
-        const m = F.puffs[i], v = m.userData.v;
-        v.multiplyScalar(drag);
-        v.y -= 0.05 * dt;   // (settling)
-        m.position.x += (v.x + wx * blow) * dt;
-        m.position.y = Math.max(0.5, m.position.y + v.y * dt);
-        m.position.z += (v.z + wz * blow) * dt;
-        m.scale.setScalar(1 + Math.min(F.t, 10) * 0.8);
-        m.material.opacity = 0.75 * (1 - 0.7 * fade) * Math.max(0, 1 - F.t / BLAST_DUST_S);
-      }
-      const sink = Math.max(0, F.t - (BLAST_DUST_S - 6)) / 6;
-      F.rocks.forEach(m => {
-        if (m.userData.landed !== undefined) { if (sink) m.position.y = m.userData.landed - sink * 0.6; return; }
-        m.userData.v.y -= 22 * dt; m.position.addScaledVector(m.userData.v, dt); m.rotation.x += dt * 6; m.rotation.z += dt * 5;
-        const gy = getAnalyticalGroundHeight(F.root.position.x + m.position.x, F.root.position.z + m.position.z) - F.root.position.y;
-        if (m.position.y < gy + 0.1) { m.position.y = gy + 0.1; m.userData.landed = m.position.y; }
-      });
+      F.light.intensity = Math.max(0, F.flash * (1 - F.t / (F.flash < 60 ? 0.2 : 0.4)));
+      blastFrameDust(F); blastFrameRocks(F, dt);
       if (F.t > BLAST_DUST_S) blastFxEnd();
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
@@ -251,6 +266,9 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(blastFrame);
 // --- The procedure -----------------------------------------------------------------------------------
 // at: { x, z } the rock face; level: the height to cut down to (default: the ground round it); r: how wide
 function blastWait(ms) { return new Promise(r => setTimeout(r, ms)); }
+const BLAST_SET_AHEAD = 0.8;   // units before him: where he sets the charge down
+// The valley's own ground there too (js/scene.js siteValleyMeshes): only the home ground was redrawn, and what he blew out of the quarry's face stood there still
+function blastValleyRedraw(at, r) { if (typeof siteRefreshValley === 'function') siteRefreshValley({ minX: at.x - r - 4, maxX: at.x + r + 4, minZ: at.z - r - 4, maxZ: at.z + r + 4 }); }
 async function blastRock(at, opts = {}) {
       const why = blastSafeAt(at);
       if (why) { state.speechBubble = `I won't blast there: ${why}.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why }; }
@@ -261,7 +279,7 @@ async function blastRock(at, opts = {}) {
       // 0. where he will fire from, and every machine moved out of the way before any charge comes out
       const retreat = blastRetreatSpot(at, { x: state.botPos.x, z: state.botPos.z });
       if (!retreat) { state.speechBubble = `I won't blast there: I can't get ${Math.round(BLAST_MIN_SAFE / 1.6)} m back from it.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'no safe place to fire from' }; }
-      const stuckMachine = await blastClearMachines(at);
+      const stuckMachine = await blastClearMachines(at, opts.waitAt);
       if (stuckMachine) { const n = typeof plainItem === 'function' ? plainItem(stuckMachine.name).toLowerCase() : stuckMachine.name; state.speechBubble = `I won't blast yet: I couldn't move the ${n} far enough back.`; if (typeof renderAllUI === 'function') renderAllUI(); return { ok: false, why: 'a machine is too close' }; }
       // 1. the charge from the Storehouse, carried in both hands
       state.moodEmoji = '🧨'; state.moodTitle = forQuarry ? 'Firing the quarry face' : 'Blasting rock for the road';
@@ -272,10 +290,14 @@ async function blastRock(at, opts = {}) {
       if (typeof setCarriedObject === 'function') setCarriedObject(charge, 0, { twoHands: true });
       // 2. to the rock face; kneel and set it
       const from = { x: state.botPos.x, z: state.botPos.z };
-      state.targetPos = { x: at.x, z: at.z };
-      if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      // (opts.charge: a row of drilled holes, charged one by one, js/quarrydrill.js; opts.setAt: where the last of them is)
+      const setAt = opts.setAt || at, row = opts.charge ? await opts.charge(charge) : null;
+      if (!opts.charge) {
+        state.targetPos = { x: at.x, z: at.z };
+        if (typeof waitForDriveArrival === 'function') await waitForDriveArrival(600000, 40000); else await waitForArrival(240000);
+      }
       // (the charge goes in only where he really is: a face he could not reach gets none)
-      if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+      if (opts.charge ? !row : Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
         // (he carries it back the way he came and only then puts it down: it never just vanishes)
         state.speechBubble = "I couldn't get to the rock face, so I'm carrying the charge back to the magazine.";
         if (typeof renderAllUI === 'function') renderAllUI();
@@ -289,16 +311,26 @@ async function blastRock(at, opts = {}) {
       // (a charge he once had to leave in this hole comes out first: he uses the new one)
       for (let i = blastLeftCharges.length - 1; i >= 0; i--) {
         const c = blastLeftCharges[i];
-        if (Math.hypot(c.at.x - at.x, c.at.z - at.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
+        if (Math.hypot(c.at.x - setAt.x, c.at.z - setAt.z) <= 3) { scene.remove(c.mesh); blastLeftCharges.splice(i, 1); }
       }
       state.speechBubble = 'Charge in the drill hole, cap in, wire run out.';
-      state.microPose = 'kneel';
+      if (!row && typeof keloDoing === 'function') keloDoing('kneelOver');   // (a clip there is, js/kelo-clips.js: 'kneel' as a pose played nothing, BUG-596)
       if (typeof renderAllUI === 'function') renderAllUI();
-      await blastWait(2200);
-      if (typeof setCarriedObject === 'function') setCarriedObject(null);
-      const set = blastChargeModel();
-      set.position.set(at.x, getAnalyticalGroundHeight(at.x, at.z), at.z);
-      scene.add(set);
+      // (out of his hands and down on the ground before him as he kneels: held on to, his chest went into it, and it was set where he stood)
+      const set = row || blastChargeModel(), h = state.botRotY || 0, px = state.botPos.x + Math.sin(h) * BLAST_SET_AHEAD, pz = state.botPos.z + Math.cos(h) * BLAST_SET_AHEAD, py = getAnalyticalGroundHeight(px, pz);
+      if (!row) {
+        const hand = charge.parent && charge.getWorldPosition ? charge.getWorldPosition(new THREE.Vector3()) : null;
+        if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        scene.add(set);
+        for (let k = hand ? 0 : 1; ; k = Math.min(1, k + 0.05)) {
+          const e = k * k * (3 - 2 * k);
+          if (hand) set.position.set(hand.x + (px - hand.x) * Math.min(1, e * 1.6), hand.y + (py - hand.y) * e, hand.z + (pz - hand.z) * Math.min(1, e * 1.6)); else set.position.set(px, py, pz);
+          if (k >= 1) break;
+          await blastWait(45);
+        }
+      }
+      await blastWait(1300);
+      if (!row && typeof keloDoing === 'function') keloDoing(null);
       state.microPose = 'normal';
       // 3. back to where he fires from (the way he came when the ground allows), and the warning
       const dx = from.x - at.x, dz = from.z - at.z, L = Math.hypot(dx, dz) || 1;
@@ -309,10 +341,10 @@ async function blastRock(at, opts = {}) {
       if (away < Math.max(BLAST_MIN_SAFE, retreat.d * 0.85) || blastPeopleWithin(at, away)) {
         // (he walks back to the charge and takes it out again)
         state.speechBubble = 'I could not get far enough back, so I am taking the charge out again.';
-        state.targetPos = { x: at.x, z: at.z }; await waitForArrival(240000);
-        if (Math.hypot(state.botPos.x - at.x, state.botPos.z - at.z) > 2) {
+        state.targetPos = { x: setAt.x, z: setAt.z }; await waitForArrival(240000);
+        if (Math.hypot(state.botPos.x - setAt.x, state.botPos.z - setAt.z) > 2) {
           // he never got back to it: it stays in the hole (still there, flagged) until he can
-          blastLeftCharges.push({ at: { x: at.x, z: at.z }, mesh: set });
+          blastLeftCharges.push({ at: { x: setAt.x, z: setAt.z }, mesh: set });
           state.speechBubble = "I can't get back to the charge, so it stays in the hole, flagged, until I can take it out.";
           if (typeof renderAllUI === 'function') renderAllUI();
           return { ok: false, why: 'charge left in the hole' };
@@ -329,7 +361,8 @@ async function blastRock(at, opts = {}) {
       if (typeof keloVoice !== 'undefined') await blastWait(500);
       // 4. the blast: the rock goes
       scene.remove(set);
-      blastEffect(at);
+      if (typeof opts.onFire === 'function') opts.onFire();   // (the holes are gone with the rock)
+      blastEffect(at, opts.shot);   // (opts.shot: a row in a face, not one charge)
       const ground = getAnalyticalGroundHeight(at.x, at.z);
       const level = Number.isFinite(opts.level) ? opts.level : Math.min(ground, ...[0, 1, 2, 3, 4, 5, 6, 7].map(k => getAnalyticalGroundHeight(at.x + Math.cos(k * Math.PI / 4) * r * 1.6, at.z + Math.sin(k * Math.PI / 4) * r * 1.6)));
       let vol = 0;
@@ -344,11 +377,12 @@ async function blastRock(at, opts = {}) {
           if (h > want + 0.02) { const cut = (h - want) / (6 - i); earthSet(gx, gz, earthCell(gx, gz) - cut); vol += cut * EARTH_CELL * EARTH_CELL; }
         }
         earthVersion++; earthDirty(at.x, at.z, r + 1); earthFlush(true);
+        if (i % 3 === 2) blastValleyRedraw(at, r);
         await blastWait(250);
       }
       // the broken rock lies beside the cut, away from where the road goes
       const side = opts.side || { x: -dz / L, z: dx / L };
-      earthPile(at.x + side.x * (r + 2.5), at.z + side.z * (r + 2.5), vol * 0.6, 2.6);
+      if (!forQuarry) earthPile(at.x + side.x * (r + 2.5), at.z + side.z * (r + 2.5), vol * 0.6, 2.6);
       earthFlush(true);
       const e = { id: typeof newEditId === 'function' ? newEditId('blast') : 'blast-' + Date.now(), type: 'blast', blast: true, x: Math.round(at.x * 10) / 10, z: Math.round(at.z * 10) / 10, r, level: Math.round(level * 100) / 100, m3: Math.round(vol / Math.pow(1.6, 3)), at: Date.now() };
       state.worldEdits.push(e);
@@ -356,7 +390,7 @@ async function blastRock(at, opts = {}) {
       await blastWait(3500);
       // 5. back to look at the cut
       state.speechBubble = forQuarry ? `All clear. About ${e.m3} m³ of shot rock is down off the face.` : `All clear. About ${e.m3} m³ of rock is gone and the way is open.`;
-      state.targetPos = { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };
+      state.targetPos = opts.back ? { x: opts.back.x, z: opts.back.z } : { x: at.x + dx / L * (r + 2), z: at.z + dz / L * (r + 2) };   // (opts.back: at a quarry from its floor, where the shot rock lies)
       await waitForArrival(60000);
       if (typeof addDiaryEntry === 'function') try {
         addDiaryEntry(forQuarry
@@ -373,7 +407,8 @@ async function blastRock(at, opts = {}) {
 // felled by the dozer; short rocky stretches (up to BLAST_MAX_ROCK units in all) are blasted first.
 const BLAST_MAX_ROCK = 9;
 // (ignoreEditId: the road job's own line, already staked out as an edit, is not 'another road')
-function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
+// (ends: a road not begun yet, that far past both its ends too, where nothing may stand, no tree and no rock: js/roadworks.js RW_END_ROOM)
+function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null, ends = 0) {
       const len = Math.hypot(toX - x, toZ - z);
       if (len < 8) return null;
       const dx = (toX - x) / len, dz = (toZ - z) / len, trees = new Set();
@@ -381,20 +416,24 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
       if (typeof valleyTrees !== 'undefined') valleyTrees.forEach(t => { if (!t.removed && t.obstacle) treeObs.set(t.obstacle, t); });
       let rock = 0;
       const blasts = [];
-      for (let d = 0; d <= len; d += 1.2) {
+      for (let d = -ends; d <= len + ends; d += 1.2) {
+        const past = d < 0 || d > len;
         let rocky = false;
         for (const o of [-w / 2 - 0.8, 0, w / 2 + 0.8]) {
           const px = x + dx * d + dz * o, pz = z + dz * d - dx * o;
           if (offLimits(px, pz, 0.5)) return null;
           if (typeof worldObstacles !== 'undefined') for (const ob of worldObstacles) {
+            // (only what stands there for good: the small circles round things drawn near him (js/solid.js) were his own survey stakes, and
+            // the job then waited for ever at its clearing step; a parked machine of his drives off, BUG-572)
+            if (ob.drawn || ob.parkedMachine) continue;
             if (obstacleProbe(ob, px, pz).d >= KELO_RADIUS + 0.18) continue;
             const t = treeObs.get(ob);
-            if (t && !t.hosting) { trees.add(t); continue; }                // (never the tree with his treehouse)
+            if (t && !t.hosting && !past) { trees.add(t); continue; }                // (never the tree with his treehouse)
             return null;                                                   // something that is not a tree
           }
           const H = getAnalyticalGroundHeight, g = (Math.abs(H(px + 1, pz) - H(px - 1, pz)) + Math.abs(H(px, pz + 1) - H(px, pz - 1))) / 2;
           if (g > BLAST_ROCK_GRADE * 2) return null;                        // a real cliff: no
-          if (g > BLAST_ROCK_GRADE) rocky = true;
+          if (g > BLAST_ROCK_GRADE) { if (past) return null; rocky = true; }
         }
         if (rocky) {
           rock += 1.2;
@@ -411,9 +450,10 @@ function blastRouteCheck(x, z, toX, toZ, w, ignoreEditId = null) {
     }
 if (typeof rwRouteOk === 'function') {
   const blastBaseRouteOk = rwRouteOk;
-  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS) {
-      if (blastBaseRouteOk(x, z, toX, toZ, w)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
-      const c = blastRouteCheck(x, z, toX, toZ, w);
+  rwRouteOk = function (x, z, toX, toZ, w = RW_LANE_UNITS, ends = typeof RW_END_ROOM === 'number' ? RW_END_ROOM : 0) {
+      if (blastBaseRouteOk(x, z, toX, toZ, w, ends)) { blastLastCheck = { trees: [], blasts: [] }; return true; }
+      let c = blastRouteCheck(x, z, toX, toZ, w, null, ends);
+      if (c && typeof rwLineSteep === 'function' && rwLineSteep(x, z, toX, toZ, w, c.blasts)) c = null;   // (steeper than his machines drive, and no rock that is blasted)
       blastLastCheck = c;
       return !!c;
     };

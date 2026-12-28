@@ -5,7 +5,7 @@
 //   vsTry(v, from, to)    null when it may move so, or what is in the way. It never goes deeper into anything than it is; one that
 //                         stands in something (an old save, a thing set down there) may always move out of it
 //   vsClock(v, ms, pose)  a script's clock that stands still while the way to its next pose is not free
-const VS_SLICE = 0.6, VS_LOW = 0.25, VS_BANDS = [1.5, 3], VS_PAD = 0.05;
+const VS_SLICE = 0.6, VS_LOW = 0.25, VS_BANDS = [1.5, 3, 8], VS_PAD = 0.05;
 // (parts that move against the body: each measured in its own frame)
 const VS_PARTS = ['bed', 'boom', 'stick', 'bucket', 'house', 'mast', 'carriage', 'lift', 'liftReach', 'trailer', 'deck_ext1', 'deck_ext2', 'ramps', 'ramp', 'header', 'hitch', 'blade', 'front', 'screed', 'chute', 'rotor', 'tailRotor', 'oarL', 'oarR'];
 const VS_NOT = new Set(['door', 'contactShadow', 'headBeam', 'cable']);
@@ -19,6 +19,9 @@ function vsRel(node, root, out) {
       return out;
     }
 // The drawn triangles of one mesh into slices along x and bands of height: slot -> [x0, x1, y0, y1, z0, z1]
+// (over 8 u by itself: nothing that drives is that high. The balloon's burner frame and its envelope were one box, 27 u wide from 2 m over the
+// ground up, and the loaded low-loader stood 18 u from the basket against nothing, BUG-572)
+const VS_BAND_N = VS_BANDS.length + 1, vsBandOf = y => { let i = 0; while (i < VS_BANDS.length && y >= VS_BANDS[i]) i++; return i; };
 function vsAddMesh(o, rel, slots, up) {
       const g = o.geometry, P = g.attributes.position, I = g.index, n = I ? I.count : P.count, e = rel.elements, q = [0, 0, 0, 0, 0, 0, 0, 0, 0];
       for (let i = 0; i + 2 < n; i += 3) {
@@ -29,7 +32,7 @@ function vsAddMesh(o, rel, slots, up) {
         const y0 = Math.min(q[1], q[4], q[7]), y1 = Math.max(q[1], q[4], q[7]);
         if (y1 + up < VS_LOW) continue;
         const a = Math.floor(Math.min(q[0], q[3], q[6]) / VS_SLICE), b = Math.floor(Math.max(q[0], q[3], q[6]) / VS_SLICE);
-        const b0 = y0 + up < VS_BANDS[0] ? 0 : y0 + up < VS_BANDS[1] ? 1 : 2, b1 = y1 + up < VS_BANDS[0] ? 0 : y1 + up < VS_BANDS[1] ? 1 : 2;
+        const b0 = vsBandOf(y0 + up), b1 = vsBandOf(y1 + up);
         for (let s = a; s <= b; s++) {
           // (the triangle cut to this slice: its corners inside it and where its edges cross the slice's two faces)
           const lo = s * VS_SLICE, hi = lo + VS_SLICE;
@@ -42,8 +45,8 @@ function vsAddMesh(o, rel, slots, up) {
           }
           if (x0 > x1) continue;
           for (let y = b0; y <= b1; y++) {
-            const key = s * 3 + y, S = slots.get(key);
-            const lo2 = y === 0 ? y0 : Math.max(y0, VS_BANDS[y - 1] - up), hi2 = y === 2 ? y1 : Math.min(y1, VS_BANDS[y] - up);
+            const key = s * VS_BAND_N + y, S = slots.get(key);
+            const lo2 = y === 0 ? y0 : Math.max(y0, VS_BANDS[y - 1] - up), hi2 = y === VS_BAND_N - 1 ? y1 : Math.min(y1, VS_BANDS[y] - up);
             if (!S) slots.set(key, [x0, x1, lo2, hi2, z0, z1]);
             else { if (x0 < S[0]) S[0] = x0; if (x1 > S[1]) S[1] = x1; if (lo2 < S[2]) S[2] = lo2; if (hi2 > S[3]) S[3] = hi2; if (z0 < S[4]) S[4] = z0; if (z1 > S[5]) S[5] = z1; }
           }
@@ -53,11 +56,11 @@ function vsAddMesh(o, rel, slots, up) {
 // Slices next to each other that are as wide are one box
 function vsJoin(slots) {
       const out = [];
-      for (let y = 0; y < 3; y++) {
+      for (let y = 0; y < VS_BAND_N; y++) {
         let cur = null;
-        for (const k of [...slots.keys()].filter(q => ((q % 3) + 3) % 3 === y).sort((a, b) => a - b)) {
+        for (const k of [...slots.keys()].filter(q => ((q % VS_BAND_N) + VS_BAND_N) % VS_BAND_N === y).sort((a, b) => a - b)) {
           const b = slots.get(k);
-          if (cur && k - cur.k === 3 && Math.abs(cur.b[4] - b[4]) < 0.08 && Math.abs(cur.b[5] - b[5]) < 0.08) { cur.k = k; cur.b = [Math.min(cur.b[0], b[0]), Math.max(cur.b[1], b[1]), Math.min(cur.b[2], b[2]), Math.max(cur.b[3], b[3]), Math.min(cur.b[4], b[4]), Math.max(cur.b[5], b[5])]; out[out.length - 1] = cur.b; }
+          if (cur && k - cur.k === VS_BAND_N && Math.abs(cur.b[4] - b[4]) < 0.08 && Math.abs(cur.b[5] - b[5]) < 0.08) { cur.k = k; cur.b = [Math.min(cur.b[0], b[0]), Math.max(cur.b[1], b[1]), Math.min(cur.b[2], b[2]), Math.max(cur.b[3], b[3]), Math.min(cur.b[4], b[4]), Math.max(cur.b[5], b[5])]; out[out.length - 1] = cur.b; }
           else { cur = { k, b: b.slice() }; out.push(cur.b); }
         }
       }
@@ -200,11 +203,13 @@ const vsMap = { tiles: new Map(), job: null, jobKey: 0, ask: [], at: 0, ver: 0, 
 const vsKey = (i, j) => i * 100003 + j;
 function vsIsSlab(r) { const b = r.b; return b[4] - b[1] < 0.3 && Math.min(b[3] - b[0], b[5] - b[2]) > 2.5; }
 function vsVehicleMesh(o) { while (o) { if (o.userData && o.userData.vsVehicle) return true; o = o.parent; } return false; }
+// (pushedOver: a thing any machine pushes over as it drives, the survey stakes of a road, js/roadworks.js: nothing to stop at or drive round. The
+// dozer sent to clear the road stood still at the first lath, BUG-572)
 function vsRecsOver(x0, z0, x1, z1, g) {
       const out = new Set(), C = SOLID.CELL;
       for (let a = Math.floor(x0 / C); a <= Math.floor((x1 - 1e-6) / C); a++) for (let b = Math.floor(z0 / C); b <= Math.floor((z1 - 1e-6) / C); b++) {
         const L = solid.grid.get(a * 100003 + b);
-        if (L) for (const r of L) if (!out.has(r) && r.b[0] < x1 && r.b[3] > x0 && r.b[2] < z1 && r.b[5] > z0 && r.b[1] < g + VS_TOP && r.b[4] > g + VS_HIGH[0] && !vsIsSlab(r) && solidShown(r.o) && !vsVehicleMesh(r.o)) out.add(r);
+        if (L) for (const r of L) if (!out.has(r) && r.b[0] < x1 && r.b[3] > x0 && r.b[2] < z1 && r.b[5] > z0 && r.b[1] < g + VS_TOP && r.b[4] > g + VS_HIGH[0] && !r.o.userData.pushedOver && !vsIsSlab(r) && solidShown(r.o) && !vsVehicleMesh(r.o)) out.add(r);
       }
       return out;
     }
@@ -646,7 +651,7 @@ function vsStopped(v, hit, traj) {
       const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (state.ridingMode === 'water' && typeof boatHeld === 'function') { if (boatHeld(long)) H.since = now; return; }   // (js/vehicles.js: he backs water)
       if (hit.moving && long < VS_WAIT_MS) return;
-      if (me0 && me0.artic && typeof drvArticHeld === 'function' && drvArticHeld(hit.name || 'something')) { H.since = now; return; }
+      if (me0 && me0.artic && typeof drvArticHeld === 'function' && drvArticHeld(hit.name || 'something', hit.at)) { H.since = now; return; }
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)
       if (!traj && !manPoseGoal && !S.articFollow && !S.turnSpot && currentPath.length <= 1 && Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < there) {
         drvNote('near-enough', { d: +Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z).toFixed(2), by: hit.name });

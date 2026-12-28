@@ -440,7 +440,8 @@ function renderVehicles3D() {
           m.rotation.y = v.rotY || 0;
           m.rotation.x = 0;   // no lean once parked
         }
-        if (m.userData.loadMesh) m.userData.loadMesh.visible = (v.load || 0) > 0;
+        if (m.userData.loadMesh) { const rock = v.kind === 'truck' && typeof shotRockInTray === 'function' && shotRockInTray(v, m); m.userData.loadMesh.visible = (v.load || 0) > 0 && !rock; }   // (broken rock from the quarry: js/shotrock.js)
+        if (!v.load && v.rock) delete v.rock;
       });
       if (!dockGroup && state.vehicles.some(v => v.kind === 'boat')) buildDock3D();
     }
@@ -1101,6 +1102,7 @@ function vehicleRideFrame(now) {
             m.rotation.order = 'YXZ';
             m.rotation.z = rs.pitch;
           }
+          if (typeof bikeInHand === 'function' && bikeInHand() === m) bikeHandPose();   // (its rear wheel off the ground as he turns it round: js/bikehand.js)
           // On its springs: smooth hum on paved roads, livelier jounce over rough off-road terrain
           const onRoadNow = typeof tripOnRoad === 'function' && tripOnRoad(m.position.x, m.position.z);
           if (riding && moving && !m.userData.rigid) {
@@ -1493,6 +1495,14 @@ const ARTIC_NEAR = 150;   // units: within this of a posed stop, an articulated 
 // (at the farm's gate he gets out, opens it and drives through, js/farmland.js farmGateCross: his target is his own spot meanwhile, and the drive took
 // that for the end of it. He was back in the seat before the gate was open, and no combine ever got from the farm to the garage hall)
 function driveAtGate() { return typeof keloSeeingTo === 'function' && keloSeeingTo(); }   // (js/holds.js)
+// How far it still is along the way planned for him, or Infinity with none planned to there
+function driveWayLeft(p, to) {
+      const W = typeof currentPath !== 'undefined' && Array.isArray(currentPath) ? currentPath : [], end = W[W.length - 1];
+      if (!end || Math.hypot(end.x - to.x, end.z - to.z) > 4) return Infinity;
+      let L = 0, a = p;
+      for (const q of W) { L += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
+      return L;
+    }
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1500,7 +1510,7 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
         // corner, where the mixer then could not get round: 0 of 3, and 60 of 60 with it at its dock. The stop beside it is 1.2 u off, vehicleDestination)
         const small = (state.vehicles || []).find(o => o.id === state.riding && o.kind === 'scooter'), dock = small && typeof homeBayFor === 'function' ? homeBayFor(small) : null;
         const docking = Boolean(dock && Math.hypot(state.targetPos.x - dock.x, state.targetPos.z - dock.z) < 2);
-        let best = Infinity, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
+        let best = Infinity, least = Infinity, dWas = Infinity, lookAt = 0, lastAt = t0, last = { x: state.botPos.x, z: state.botPos.z };
         const check = () => {
           const tp = state.targetPos, p = state.botPos, now = driveGameMs();
           if (driveAtGate()) { best = Infinity; lastAt = now; last = { x: p.x, z: p.z }; setTimeout(check, 500); return; }
@@ -1513,18 +1523,27 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // facing away, drove off to turn round 10 u away, came back, and again, then gave up: 94 s)
           const posedNow = typeof manPoseGoal !== 'undefined' && manPoseGoal;
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
-          if (detour && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
+          // (looked at every half second; and ten times a second whether it stands there already or goes away from it again: the dump truck, 2.1 u from its
+          // place, was off on a loop round to it, 14 s and 46 u, before the next look)
+          const away = d >= dWas - 0.01, look = now >= lookAt; dWas = d;
+          if (detour && (look || away) && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });
             return resolve(true);
           }
+          if (!look) { setTimeout(check, 100); return; }
+          lookAt = now + 490;
           // progress: closer than ever, or (in a manoeuvre) moving at all
           if (d < best - 0.4 || (manoeuvring && Math.hypot(p.x - last.x, p.z - last.z) > 0.3)) { best = Math.min(best, d); lastAt = now; }
+          // (or further along the way it follows, though that leads away from the place first: with LA the paver's way round to the road is 280 u long,
+          // and after 40 s of it the drive was given up, BUG-572)
+          const left = driveWayLeft(p, tp);
+          if (left < least - 0.4) { least = left; lastAt = now; }
           last = { x: p.x, z: p.z };
           if (onCheck) { try { onCheck(d); } catch (e) {} }
           if (now - lastAt > stallMs || now - t0 > maxMs) return resolve(false);
-          setTimeout(check, 500);
+          setTimeout(check, 100);
         };
         check();
       });
@@ -1950,8 +1969,9 @@ async function vehWaitClimbedOut(maxMs = 12000) {
     }
 async function driveVehicle(v, target, label, opts = {}) {
       if (vehDriveRunning) return false;
+      if (typeof farmTooWide === 'function' && farmTooWide(v, target)) return false;
       vehDriveRunning = v && v.id || true;
-      const at = v && { x: v.x, z: v.z };
+      const at = v && { x: v.x, z: v.z }; let began = Date.now();
       try {
         // (through the gap behind the Workshop with a wide truck: lined up before it, js/vehicles.js gapStops)
         let inSeat = false;
@@ -1962,6 +1982,12 @@ async function driveVehicle(v, target, label, opts = {}) {
           await vehWaitClimbedOut();
           if (!(await scooterWheelFree(v))) break;
           at.x = v.x; at.z = v.z;
+          r = await driveVehicleRun(v, target, label, opts);
+        }
+        // (the bike: lifted round on its front wheel, js/bikehand.js, and on)
+        for (let i = 0; i < 2 && r === false && v && v.kind === 'bike' && !v.broken && !state.riding && typeof bikeTurnByHand === 'function' && state.walkBlocked && state.walkBlocked.why === 'no-room-to-turn' && state.walkBlocked.at >= began; i++) {
+          await vehWaitClimbedOut(); began = Date.now();
+          if (!(await bikeTurnByHand(v, drvState.gaveTo))) break;
           r = await driveVehicleRun(v, target, label, opts);
         }
         return r;
@@ -2038,8 +2064,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (seated: he is in the seat already, left there by a drive with stayIn: no walking up to it, no climbing in)
       const seated = Boolean(opts && opts.seated && state.riding === v.id);
       if (type.kind === 'scooter' && !seated && !state.riding && v.plugged && typeof scooterCableTo === 'function') {
-        state.moodTitle = 'Unplugging the e-scooter';
-        renderAllUI();
+        keloStepAt('Unplugging the e-scooter', 'the e-scooter', SCOOTER_DOCK);
         if (!(await scooterCableTo(v, false))) return keloCantReach(v);
         if (state.riding) return false;
       }
@@ -2123,7 +2148,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         if (solo && !drvState.articHeld && drvState.articSolo === v.id && state.riding === v.id && b && b.why === 'stuck' && b.at >= driveStartedAt && b !== wasBlocked) { state.walkBlocked = wasBlocked; drvArticHeld('stuck'); }
         return solo && Boolean(drvState.articHeld);
       };
-      if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; }
+      if (solo) { drvState.articSolo = v.id; drvState.articHeld = null; drvState.articMet = []; }
       const articFollowPts = async pts => {
         if (pts.length && typeof drvState !== 'undefined') { drvState.articFollow = true; drvState.articWay = v.kind === 'lowloader' && typeof articDense === 'function' ? articDense(pts) : null; }
         try { for (const wp of pts) {
@@ -2270,6 +2295,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       } finally {
         if (posed) manSetPoseGoal(null);
       } };
+      if (rigged === null && !own && type.mode === 'land' && typeof farmYardLeg === 'function') await farmYardLeg(v, target, posed ? opts.rotY : null);
       if (rigged === null && !heldUp()) await lastWay();
       // Held on the way: back out, further each time, and the whole of the way planned from there, tractor and trailer
       if (solo) {
@@ -2279,6 +2305,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
           if (state.riding !== v.id) break;
           drvState.articSolo = v.id; state.targetPos = { ...state.botPos }; currentPathKey = '';
           let on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn);
+          // (none that keeps further off what held it: then as close as the planner thinks right)
+          if (!on && (drvState.articMet || []).length) { drvState.articMet = []; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn); }
           if (on && on.gate) { drvNote('artic-gate', { to: on.length }); await articFollowPts(on); state.targetPos = { ...state.botPos }; currentPathKey = ''; if (heldUp()) continue; on = await articWholeWay(v, artA, g, opts && opts.rotY, true, artOn) || []; }
           drvNote('artic-again', { out, way: on ? on.length : 0 });
           if (!on) { drvState.articHeld = 'no way'; continue; }
@@ -2613,6 +2641,8 @@ function digTruckSpots(ex, truck, site, pile, out) {
 // this, so the dig's lock is never cleared as stale while he loads or rides the truck and nothing free-time, such
 // as a NetNode visit, takes his target in the middle of it)
 let haulDirtRunning = false;
+// A machine works with him in its seat: in (walking to it, unless he sits there already), the work, out again (js/quarry.js quarryInSeat). false: he could not get to it
+async function workFromSeat(v, work, title) { return typeof quarryInSeat === 'function' ? quarryInSeat(v, work, title) : work(); }
 async function haulDirt(site) {
       if (haulDirtRunning) return 0;
       haulDirtRunning = true;
@@ -2633,11 +2663,12 @@ async function haulDirtRun(site) {
         // (of the spots round the pile, an open one clear of it, the hole and the Disposal Pit, the nearest to it)
         const exPose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(excavator, pile, DIG_REACH, DIG_REACH_MAX, null, excavator, digClearOfPile(excavator, site, pile)) : null;
         const exAt = exPose || digExcavatorSpot(excavator, site, pile);
-        if (!(await digBringExcavator(excavator, exAt, exPose ? { rotY: exPose.h - Math.PI / 2 } : {}))) return 0;
+        if (!(await digBringExcavator(excavator, exAt, exPose ? { rotY: exPose.h - Math.PI / 2, stayIn: true } : { stayIn: true }))) return 0;
       }
       // 2. Its arm round to the pile, out of the way, then the truck side on to it, its tray under the bucket's swing
       let there = false;
-      if (vehicleMeshes[excavator.id] && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+      if (vehicleMeshes[excavator.id] && typeof excavatorReady === 'function') { if ((await workFromSeat(excavator, async () => { await excavatorReady(excavator, pile); return true; }, 'Swinging the excavator round to the dirt pile')) === false) return 0; }
+      else if (state.riding === excavator.id && typeof farmUnboard === 'function') await farmUnboard(excavator);
       for (const q of digTruckSpots(excavator, truck, site, pile, (typeof dirtTipFor === 'function' && dirtTipFor(pile)) || (typeof DISPOSAL_PIT !== 'undefined' ? DISPOSAL_PIT : pile)).slice(0, 2)) if ((there = (await driveVehicle(truck, q, 'Driving the dump truck to the dirt pile', { rotY: q.rotY })) !== false)) break;
       // (no room there: where the whole truck stands clear, within reach, js/manoeuvre.js manOpenPoseNear)
       if (!there) {
@@ -2654,28 +2685,34 @@ async function haulDirtRun(site) {
       const amount = Math.min(site.dirt - 1, 4);
       if (amount <= 0) return 0;
       truck.dirtFrom = { x: site.x, z: site.z, depth: site.depth };
-      for (let i = 0; i < 4; i++) {
-        if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
-          // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
-          const tm = vehicleMeshes[truck.id];
-          await excavatorCycle(excavator, { x: pile.x, z: pile.z }, { x: tm ? tm.position.x : truck.x, z: tm ? tm.position.z : truck.z, truck }, 0.5, true);
-        } else if (exMesh && exMesh.userData.house) {
-          // Turn the house toward the pile, dip the boom, then swing over the truck bed
-          exMesh.userData.house.rotation.y = i % 2 ? 1.2 : -0.3;
-          exMesh.userData.boom.rotation.z = i % 2 ? 0.95 : 0.35;
-          await new Promise(r => setTimeout(r, 1100));
-        } else if (exMesh) { exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6); await new Promise(r => setTimeout(r, 1100)); }
-        site.dirt = Math.max(1, Math.round((site.dirt - amount / 4) * 100) / 100);
-        truck.load = (truck.load || 0) + amount / 4;
-        if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);
-        renderVehicles3D();
-      }
-      if (exMesh && exMesh.userData.house && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
-      else if (exMesh && exMesh.userData.house) {
-        exMesh.userData.house.rotation.y = 0;
-        exMesh.userData.boom.rotation.z = 0.75;
-      } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
-      return deliverDugLoad(truck, amount, site);
+      // (from its seat: it had dug and swung by itself with him beside it)
+      let loaded = 0;
+      await workFromSeat(excavator, async () => {
+        for (let i = 0; i < 4; i++) {
+          if (exMesh && exMesh.userData.house && typeof excavatorCycle === 'function') {
+            // A whole bucketful: reach into the pile, curl, lift, swing over the truck's box, dump (js/earthworks.js)
+            const tm = vehicleMeshes[truck.id];
+            if ((await excavatorCycle(excavator, { x: pile.x, z: pile.z }, { x: tm ? tm.position.x : truck.x, z: tm ? tm.position.z : truck.z, truck }, 0.5, true)) === null) return false;   // (its arm did not get there)
+          } else if (exMesh && exMesh.userData.house) {
+            // Turn the house toward the pile, dip the boom, then swing over the truck bed
+            exMesh.userData.house.rotation.y = i % 2 ? 1.2 : -0.3;
+            exMesh.userData.boom.rotation.z = i % 2 ? 0.95 : 0.35;
+            await new Promise(r => setTimeout(r, 1100));
+          } else if (exMesh) { exMesh.rotation.y = (excavator.rotY || 0) + (i % 2 ? 0.9 : -0.6); await new Promise(r => setTimeout(r, 1100)); }
+          site.dirt = Math.max(1, Math.round((site.dirt - amount / 4) * 100) / 100);
+          truck.load = (truck.load || 0) + amount / 4; loaded += amount / 4;
+          if (typeof updateDirtPile3D === 'function') updateDirtPile3D(site);
+          renderVehicles3D();
+        }
+        if (exMesh && exMesh.userData.house && typeof excavatorReady === 'function') await excavatorReady(excavator, pile);
+        else if (exMesh && exMesh.userData.house) {
+          exMesh.userData.house.rotation.y = 0;
+          exMesh.userData.boom.rotation.z = 0.75;
+        } else if (exMesh) exMesh.rotation.y = excavator.rotY || 0;
+        return true;
+      }, 'Loading dirt into the dump truck');
+      if (!loaded) { delete truck.dirtFrom; return 0; }
+      return deliverDugLoad(truck, loaded, site);
     }
 async function deliverDugLoad(truck, amount, site) {
       try { return await tipDugLoad(truck, amount, site); }
@@ -2703,8 +2740,8 @@ async function tipDugLoad(truck, amount, site) {
       const rimAt = rimPose || { x: pit.x - pit.r - 4.4, z: pit.z + 1.0 };
       // (the tailgate to the pit either way: tipDirtIntoPit no longer turns it there)
       const rimRotY = rimPose ? rimPose.h - Math.PI / 2 : Math.atan2(pit.z - rimAt.z, -(pit.x - rimAt.x));
-      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the ' + name, { rotY: rimRotY })) === false) return 0;
-      await tipDirtIntoPit(truck, tip);
+      if ((await driveVehicle(truck, rimAt, 'Driving the loaded dump truck to the ' + name, { rotY: rimRotY, stayIn: true })) === false) return 0;
+      if ((await workFromSeat(truck, () => tipDirtIntoPit(truck, tip), 'Tipping the dirt')) === false) return 0;
       renderVehicles3D();
       state.speechBubble = `Tipped ${amount.toFixed(1)} loads of dirt ${tip ? 'onto' : 'into'} the ${name}.`;
       renderAllUI();

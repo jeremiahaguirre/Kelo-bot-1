@@ -30,7 +30,7 @@ function butterflyPicture() {
 
   let built = false;
   let cloudShadow = null, owl = null;
-  let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1;
+  let solarArray = null, hives = null, hivesPlaced = false, cavernArch = null, cavernAt = -1, cavernNext = 0, cavernFloor = 0;
   let isletBuoy = null, butterflies = null, butterflyData = [], birds = null;
   let sandcastle = null, rainRipple = null, laConvertible = null, laRedCarpet = null, laPropsFor = null;
 
@@ -84,13 +84,11 @@ function butterflyPicture() {
     hives.visible = false;
     scene.add(hives);
 
-    // 7. Quarry Cavern (#32): an old adit in the back face of the pit, about 2.3 m high, which only
-    // shows once he has cut the benches (quarry producing); placed by placeCavern
+    // 7. Quarry Cavern (#32): the old mine portal in the back face of the pit, timbered, its mouth shut with planks
+    // (tools/blender/buildings/mine_portal.py). Only there once he has cut the benches (quarry producing); set into the
+    // rock by placeCavern
     cavernArch = new THREE.Group();
-    const archRock = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.6, 7, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95, flatShading: true }));
-    const archDark = new THREE.Mesh(new THREE.CircleGeometry(3.4, 14, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0x0c0a09 }));
-    archDark.position.z = -0.35;
-    cavernArch.add(archRock, archDark);
+    cavernArch.name = 'old mine portal';
     cavernArch.visible = false;
     scene.add(cavernArch);
 
@@ -186,14 +184,44 @@ function butterflyPicture() {
     return true;
   }
 
-  // The adit sits at the foot of the pit's back face (toward the first face he opened), facing the mouth
+  // The adit sits in the foot of the lowest rock face, off to the west of where he drills and fires: against the rock where it stands sheer. (It
+  // was put at the pit's far edge, where the ground is a terrace: a black arch standing free on it, BUG-599.) No such face: no adit
+  const ADIT_ANGLES = [80, 78, 82, 76, 84, 86, 10, 5, 15], ADIT_LEVEL = 0.8, ADIT_BACK = 6.6, ADIT_ROOF = 4.6, ADIT_FILE = 'mine-portal.glb';   // degrees round from the pit's north; how level its foot is, how far it goes in, how high the rock is there (units)
+  let aditFits = false;
+  // Where it can stand, on the ground as it is DRAWN (that mesh is coarser than the ground's formula: the arch of before stood
+  // on the formula, one leg in the air and half of it before the wall): level right across before the mouth, a wall of rock
+  // behind, and rock over the roof where it goes in. floorAt: the drawn ground. Returns { x, y, z, ry } or null
+  function cavernSpot(Q, floorAt = keloFloorAt) {
+    if (typeof QUARRY_MOUTH === 'undefined' || typeof quarryReach !== 'function') return null;
+    const M = QUARRY_MOUTH, far = quarryReach(Q) + 8;
+    for (const deg of ADIT_ANGLES) {
+      const a = deg * Math.PI / 180, ux = -Math.sin(a), uz = -Math.cos(a), at = d => floorAt(M.x + ux * d, M.z + uz * d);
+      let d = 14; while (d < far && at(d + 4) - at(d) < 4) d += 0.5;
+      if (d >= far) continue;
+      // (it looks straight out of the wall, down the slope behind its foot)
+      const cx = M.x + ux * (d + 2), cz = M.z + uz * (d + 2), gx = floorAt(cx + 3, cz) - floorAt(cx - 3, cz), gz = floorAt(cx, cz + 3) - floorAt(cx, cz - 3), n = Math.hypot(gx, gz) || 1, nx = -gx / n, nz = -gz / n;
+      for (let out = -2; out < 5; out += 0.25) {
+        const px = M.x + ux * d + nx * out, pz = M.z + uz * d + nz * out, h = (s, back) => floorAt(px + nz * s - nx * back, pz - nx * s - nz * back), foot = [-3, -1.5, 0, 1.5, 3].map(s => h(s, 0)), low = Math.min(...foot);
+        if (Math.max(...foot) - low > ADIT_LEVEL) continue;
+        if (Math.min(...[-1.8, 0, 1.8].map(s => h(s, ADIT_BACK))) - low < ADIT_ROOF) break;   // (its back end would stand out in the open)
+        return { x: px, y: low - 0.04, z: pz, ry: Math.atan2(nx, nz) };
+      }
+    }
+    return null;
+  }
+
+  // Looked at again when the pit has grown or the drawn ground under it has changed (that follows the digging some time later)
   function placeCavern(Q) {
-    if (typeof QUARRY_MOUTH === 'undefined' || typeof quarryReach !== 'function') return;
-    const fx = SITE.quarry.face.x - QUARRY_MOUTH.x, fz = SITE.quarry.face.z - QUARRY_MOUTH.z, fl = Math.hypot(fx, fz);
-    const d = Math.max(0, quarryReach(Q) - 1.6);
-    const x = QUARRY_MOUTH.x + fx / fl * d, z = QUARRY_MOUTH.z + fz / fl * d;
-    cavernArch.position.set(x, getIslandGroundHeight(x, z), z);
-    cavernArch.rotation.y = Math.atan2(-fx, -fz);
+    const spot = cavernSpot(Q), had = aditFits;
+    aditFits = Boolean(spot);
+    if ((had || spot) && typeof worldObstacles !== 'undefined' && Array.isArray(worldObstacles)) {
+      worldObstacles = worldObstacles.filter(o => !o.adit);
+      if (spot && typeof buildingPropObstacles === 'function') worldObstacles.push(...buildingPropObstacles(ADIT_FILE, spot.x, spot.z, spot.ry, { adit: true }));
+      if (typeof obstacleVersion !== 'undefined') obstacleVersion++;
+    }
+    if (!spot) return;
+    cavernArch.position.set(spot.x, spot.y, spot.z); cavernArch.rotation.y = spot.ry; cavernArch.updateMatrixWorld(true);
+    if (!cavernArch.userData.asked && typeof buildingPropModel === 'function') { cavernArch.userData.asked = true; buildingPropModel(ADIT_FILE, cavernArch, [{ x: 0, y: 0, z: 0 }]); }
   }
 
   // LA props live in the LA world's own group (LA-local coordinates; disposed with it when he leaves)
@@ -278,8 +306,12 @@ function butterflyPicture() {
     if (cavernArch) {
       const Q = typeof state !== 'undefined' && state ? state.quarry : null;
       const producing = Boolean(Q && Q.stage >= 5);
-      if (producing && Q.face !== cavernAt) { placeCavern(Q); cavernAt = Q.face; }
-      cavernArch.visible = producing && !inLA;
+      if (producing && !inLA && now > cavernNext) {
+        const p = cavernArch.position;
+        if (Q.face !== cavernAt || !aditFits || Math.abs(keloFloorAt(p.x, p.z) - cavernFloor) > 0.3) { placeCavern(Q); cavernAt = Q.face; cavernFloor = aditFits ? keloFloorAt(p.x, p.z) : 0; }
+        cavernNext = now + (aditFits ? 2000 : 8000);
+      }
+      cavernArch.visible = producing && aditFits && !inLA;
     }
     if (isletBuoy && !inLA) isletBuoy.position.y = 0.1 + Math.sin(t * 1.8) * 0.08;
 

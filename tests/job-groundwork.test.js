@@ -63,13 +63,16 @@ test('an interrupted asphalt delivery cannot spend more fuel than is available',
     findVehicle=()=>truck;plantSay=plantLog=plantShowWear=plantRefresh3D=gainSkill=requestPlantMaterials=()=>{};
     const a=plantStateOf('asphalt');Object.assign(a.stock,{coarse:20,fine:20,bitumen:5,fuel:50});
     setBitumenTankTemp(100);plantBringTruck=async()=>false;
+    // (a cold tank heats by itself: he sets it going and comes back, and it is billed once, BUG-572)
+    const heat=[await runAsphaltPlant(),Math.round(elapsed/30000),await runAsphaltPlant(),a.work.heaterFuel,Math.round(bitumenHeatLeftMs()/1000)<=150];
+    a.heating.readyAt=Date.now()-1;
     const first=await runAsphaltPlant();
-    a.tankTempAt-=WORLD_DAY_MS/12;plantBringTruck=async()=>true;
+    delete a.heating;setBitumenTankTemp(100);plantBringTruck=async()=>true;
     const retry=await runAsphaltPlant(),before=[retry,a.batches,a.stock.fuel];
-    a.stock.fuel+=15;elapsed=0;
+    a.stock.fuel+=15;const cold=await runAsphaltPlant();a.heating.readyAt=Date.now()-1;elapsed=0;
     const done=await runAsphaltPlant();
-    return JSON.stringify([first,before,done,a.batches,a.stock.fuel,elapsed/30000,a.lastTicket.fuel]);
-  `),['truck-out-of-reach',['needs-materials',0,50],true,1,0,6.2,'65 L diesel']);
+    return JSON.stringify([heat,first,before,cold,done,a.batches,a.stock.fuel,elapsed/30000,a.lastTicket.fuel]);
+  `),[['bitumen-heating',1,'bitumen-heating',15,true],'truck-out-of-reach',['needs-materials',0,50],'bitumen-heating',true,1,0,1,'65 L diesel']);
 });
 for(const fail of [0,1])test('runway lights use actual arrival, blocked '+fail,async()=>{
   assert.deepEqual(await runJob(`

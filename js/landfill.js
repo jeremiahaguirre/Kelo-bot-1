@@ -140,31 +140,35 @@ async function dumpIntoLake(truck, amount) {
       const rimR = f.r + tkLen / 2 + 0.4;
       const pose = typeof manOpenPoseNear === 'function' ? manOpenPoseNear(truck, f, rimR, rimR + 5, (x, z) => Math.atan2(x - f.x, z - f.z), truck) : null;
       const at = pose ? { x: pose.x, z: pose.z } : landFillTipSpot(f);
-      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: pose ? pose.h - Math.PI / 2 : landFillTipRotY(f, at) })) === false) return false;
-      const tMesh = vehicleMeshes[truck.id];
-      const bed = tMesh && tMesh.userData.bed;
-      const tip = (a) => { if (bed) bed.rotation.z = a; };
-      await keloTween(1080, k => tip(k * 0.84));
-      const load = truck.load || amount;
-      truck.load = 0;
-      renderVehicles3D();
-      // A splash of dirt into the water, then the bed settles
-      if (tMesh) {
-        const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));
-        if (typeof finishMaterial === 'function') finishMaterial(clump.material, 'soil');
-        clump.scale.set(1.4, 0.7, 1.0);
-        clump.position.set(tMesh.position.x - Math.cos(truck.rotY) * 3.6, tMesh.position.y + 1.4, tMesh.position.z + Math.sin(truck.rotY) * 3.6);
-        scene.add(clump);
-        // Eases into the water (0.18 of the way every 50 ms, as a curve of time)
-        const c0 = clump.position.clone(), c1 = new THREE.Vector3(f.x, WATER_LEVEL - 0.8, f.z);
-        await keloTween(750, k => { clump.position.copy(c1).addScaledVector(c0.clone().sub(c1), Math.pow(0.82, k * 15)); });
-        scene.remove(clump);
-        clump.geometry.dispose();
-      }
-      f.volume = Math.round((f.volume + load * PILE_FLUFF) * 100) / 100;
-      refreshTerrainAround(f.x, f.z, f.r + 7);
-      if (typeof refreshTerrainColors === 'function') refreshTerrainColors(f);
-      await keloTween(720, k => tip((1 - k) * 0.84));
+      if ((await driveVehicle(truck, at, 'Driving the dirt down to the lake to make new land', { rotY: pose ? pose.h - Math.PI / 2 : landFillTipRotY(f, at), stayIn: true })) === false) return false;
+      const tipped = await workFromSeat(truck, async () => {
+        const tMesh = vehicleMeshes[truck.id];
+        const bed = tMesh && tMesh.userData.bed;
+        const tip = (a) => { if (bed) bed.rotation.z = a; };
+        await keloTween(1080, k => tip(k * 0.84));
+        const load = truck.load || amount;
+        truck.load = 0;
+        renderVehicles3D();
+        // A splash of dirt into the water, then the bed settles
+        if (tMesh) {
+          const clump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshStandardMaterial({ color: 0x7a4b2a, roughness: 1, flatShading: true }));
+          if (typeof finishMaterial === 'function') finishMaterial(clump.material, 'soil');
+          clump.scale.set(1.4, 0.7, 1.0);
+          clump.position.set(tMesh.position.x - Math.cos(tMesh.rotation.y) * 3.6, tMesh.position.y + 1.4, tMesh.position.z + Math.sin(tMesh.rotation.y) * 3.6);
+          scene.add(clump);
+          // Eases into the water (0.18 of the way every 50 ms, as a curve of time)
+          const c0 = clump.position.clone(), c1 = new THREE.Vector3(f.x, WATER_LEVEL - 0.8, f.z);
+          await keloTween(750, k => { clump.position.copy(c1).addScaledVector(c0.clone().sub(c1), Math.pow(0.82, k * 15)); });
+          scene.remove(clump);
+          clump.geometry.dispose();
+        }
+        f.volume = Math.round((f.volume + load * PILE_FLUFF) * 100) / 100;
+        refreshTerrainAround(f.x, f.z, f.r + 7);
+        if (typeof refreshTerrainColors === 'function') refreshTerrainColors(f);
+        await keloTween(720, k => tip((1 - k) * 0.84));
+        return true;
+      }, 'Tipping the dirt into the lake');
+      if (tipped === false) return false;
       const needed = totalVolumeNeeded(f);
       const pct = Math.min(100, Math.round(f.volume / needed * 100));
       if (f.volume >= needed) {

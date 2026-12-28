@@ -216,7 +216,7 @@ const WELD_PILE = { x: 0.66, z: 0.34 };
 const WELD_PIECE_AT = { x: -0.25, z: 0.46 };
 const WELD_GRINDER_REST = { x: -0.92, z: 0.36 };
 const WELD_CAN_REST = { x: -1.09, z: 0.50 };
-WELD_SPOTS.pile = { x: 0.66, z: 0.94, face: Math.PI };   // in front of the stock
+WELD_SPOTS.pile = { x: 0.66, z: 1.12, face: Math.PI };   // in front of the stock, far enough back that he leans over the table's edge and not into it (at 0.94 his trunk stood 7 cm in it)
 WELD_SPOTS.fit = { x: -0.03, z: 1.06, face: Math.PI };    // in front of the piece, the seams before his right shoulder (0.33 to his right)
 // A piece over WELD_HAND_KG (js/workshop.js) is built on a wooden pallet on the floor in front of the table's right
 // end, where the Haas VS-1 stood (weldPalletRoom, js/weldcrane.js: no pallet while it is still there). The forklift
@@ -685,7 +685,7 @@ function weldFrameShown(o) {
 
 // Put every part where the saved setup says it is
 function syncWeldRig() {
-      if (!weldRig.built) return;
+      if (!weldRig.built || (typeof faceGear !== 'undefined' && faceGear.moving)) return;
       if (weldRig.away) { farmWeldSync(); return; }
       const s = weldSetupState();
       const P = weldRig.parts, C = weldRig.cables;
@@ -786,7 +786,7 @@ function syncWeldRig() {
         P.gloves.rotation.set(0, 0.4, 0);
       }
       ensureWeldHood();
-      if (weldRig.hood) weldRig.hood.visible = s.hoodAt === 'head';
+      if (weldRig.hood && !(typeof faceGear !== 'undefined' && faceGear.kind)) weldRig.hood.visible = s.hoodAt === 'head';
       if (s.glovesAt === 'cart' || s.glovesAt === 'hands') weldGlovesLoad();
       if (!weldGloves.busy && weldGloves.left && (weldGloves.left.at === 'on') !== (s.glovesAt === 'hands')) weldGlovesSettle(s.glovesAt);
       Object.values(C).forEach(c => { c.key = ''; });
@@ -841,6 +841,13 @@ async function weldGoToTable(act) {
       try { return (await act()) === true; } catch (e) { console.warn('weld', e); return false; }
     }
 
+// The hood he has in his hands on to its hook, where it lives from then on
+async function weldHoodToHook() {
+      const s = weldSetupState(), P = weldRig.parts;
+      await weldWalkTo('hood');
+      await weldPutCarried(weldHookRest(new THREE.Vector3()).add(_weldV2.set(0, -0.72, 0.12)), obj => { const from = obj && obj.matrixWorld.clone(); s.hoodAt = 'cart'; syncWeldRig(); if (from) { from.compose(_weldV.setFromMatrixPosition(from).setY(_weldV.y + 0.44), P.hoodOnHook.quaternion, P.hoodOnHook.scale); weldEase(P.hoodOnHook, 600, from); } weldTakeOver(obj); });
+    }
+
 // Gear still on a Storehouse shelf is brought to the welding table first, one piece a trip, before the
 // weld itself starts. (A Storehouse trip started from inside the Workshop visit would queue behind that
 // same visit and wait for ever: js/basements.js goIndoors.) What he brings stays at the studio (kept).
@@ -858,6 +865,8 @@ async function weldBringGearAhead(creation) {
         const key = name.toLowerCase();
         if (!storedItems().some(i => i.name.toLowerCase() === key)) {
           // (his, but not on a shelf: it waits by the welder, put there while he is away from the studio)
+          // (his hood on its hook, not on the bare floor by the wall)
+          if (weldGearRole(name) === 'hood' && weldRig.built) { s.hoodAt = 'cart'; syncWeldRig(); savePersistentBrainState(); continue; }
           if (!s.kept.includes(key)) { s.kept.push(key); weldWaitingShow(name); }
           continue;
         }
@@ -868,6 +877,7 @@ async function weldBringGearAhead(creation) {
         // He sets it down on the floor by the welder, where it waits to go on (weldFetch picks it up there)
         const there = await weldGoToTable(async () => {
           if (!weldRig.built) { weldDropCarried(); return true; }   // (no 3D studio: nothing to set it on)
+          if (weldGearRole(name) === 'hood') { await weldHoodToHook(); return true; }
           const f = WELD_GEAR_FLOOR[weldGearRole(name)] || WELD_GEAR_FLOOR.hood;
           await weldWalkTo(f.stand);
           await weldPutCarried(weldGearFloorAt(name), obj => { if (obj) { weldWaiting[key] = obj; } });
@@ -1326,7 +1336,7 @@ async function prepareWeldingStation(plan) {
       // 9. Hood and gloves: fetched the first time, then they live on the cart
       if (s.hoodAt !== 'cart' && s.hoodAt !== 'head' && gear.hood.name) {
         await weldFetch(gear.hood.name, 'hood');
-        await weldPutCarried(weldHookRest(new THREE.Vector3()).add(_weldV2.set(0, -0.72, 0.12)), obj => { const from = obj && obj.matrixWorld.clone(); s.hoodAt = 'cart'; syncWeldRig(); if (from) { from.compose(_weldV.setFromMatrixPosition(from).setY(_weldV.y + 0.44), P.hoodOnHook.quaternion, P.hoodOnHook.scale); weldEase(P.hoodOnHook, 600, from); } weldTakeOver(obj); });
+        await weldHoodToHook();
       }
       if (s.glovesAt !== 'cart' && s.glovesAt !== 'hands' && gear.gloves.name) {
         await weldFetch(gear.gloves.name, 'front');
@@ -1356,7 +1366,9 @@ async function weldSetDown(h, worldAt, ms = 900, turnTo = null) {
       const from = obj.quaternion.clone();
       const ran = keloClock(), dist = Math.max(0.05, weldPalmWorld(new THREE.Vector3(), h.side === 'left' ? keloLeftHand : keloRightHand).add(h.off).distanceTo(worldAt));
       const travel = dist / WELD_HAND_SPEED * 1000 + 150;
-      if (turnTo) h.turn = o => o.quaternion.slerpQuaternions(from, turnTo, Math.min(1, ran() / travel));
+      // (it turns about his hand: where he holds it is turned with it, or a long part slid through his fingers)
+      const off = h.off.clone(), frame = obj.parent ? obj.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion(), back = frame.clone().invert(), was = from.clone().invert(), rel = new THREE.Quaternion();
+      if (turnTo) h.turn = o => { o.quaternion.slerpQuaternions(from, turnTo, Math.min(1, ran() / travel)); h.off.copy(off).applyQuaternion(rel.copy(frame).multiply(o.quaternion).multiply(was).multiply(back)); };
       await weldReach(v => v.copy(worldAt).sub(h.off), ms, { side: h.side, keep: true });
       weldLetGo(obj);
       if (turnTo) obj.quaternion.copy(turnTo);
@@ -1590,6 +1602,19 @@ async function runWeldPasses(plan, onProgress = () => {}, work = null) {
       return true;
     }
 
+// Where he takes hold of a cut part on the stock (world): on top of it, or, one that stands higher than he reaches (a stool's leg), at
+// its front, half a unit over the table. By the part's own shape, not by its origin: a leg's is at its upper end, 0.3 beyond his hand,
+// and it hung beside his hand on the way.
+const WELD_GRIP_UP = 0.5;
+function weldStockGrip(m, out = new THREE.Vector3()) {
+      m.updateWorldMatrix(true, true);
+      if (m.geometry) { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _weldBox.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); } else _weldBox.setFromObject(m);
+      const top = (weldStudio ? weldStudio.gy : 0) + WELD_TOP + WELD_GRIP_UP, tall = _weldBox.max.y + 0.03 > top;
+      _weldBox.getCenter(out);
+      if (tall) { out.y = top; out.z = _weldBox.max.z; } else out.y = _weldBox.max.y + 0.03;
+      return out;
+    }
+
 // Where the test plates lie on the stock pile (world)
 function weldPlatesOnPile(out) {
       return weldLocal(WELD_PILE.x, WELD_JOINT.y - 0.008 + (weldRig.pileTop || 0.03), WELD_PILE.z, out);
@@ -1608,7 +1633,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
       for (let i = 0; i < n; i++) {
         const m = parts[i];
         const title = work.title || 'the piece';
-        weldSay(`Fitting part ${i + 1} of ${n}`, i === 0 ? `The first part of "${title}" off the stock and onto the table.` : `Part ${i + 1}: off the stock, into its place, held while I tack it.`);
+        weldSay(`Fitting part ${i + 1} of ${n}`, i === 0 ? `The first part of "${title}" off the stock and onto the ${work.pallet ? 'floor pallet' : 'table'}.` : `Part ${i + 1}: off the stock, into its place, held while I tack it.`);
         const home = work.piece.localToWorld(m.userData.home.p.clone());
         const kg = (work.piece.userData.kgEach || [])[i] || 0;
         // (the middle of the part where it will be, for where he stands at the pallet)
@@ -1623,7 +1648,8 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         const at = m.getWorldPosition(new THREE.Vector3());
         const local = weldStudio ? at.clone().sub(weldStudio.group.position) : at;
         await weldWalkTo({ x: Math.max(-0.9, Math.min(1.1, local.x + 0.22)), z: WELD_SPOTS.pile.z, face: Math.PI, key: 'stock' });   // (the part before his right shoulder)
-        await weldReach(v => m.getWorldPosition(v).add(_weldV2.set(0, 0.03, 0)), 700);
+        const grip = weldStockGrip(m);
+        await weldReach(v => v.copy(grip), 700);
         const h = weldGrab(m, 'right');
         // Into its place on the piece (on the floor pallet: in front of it)
         await weldWalkTo(work.pallet ? atPallet : 'fit');
@@ -1656,6 +1682,7 @@ async function weldPieceParts(plan, work, beadMs, onProgress, say) {
         await weldRunBead(beadMs / Math.max(1, n - 1), u => onProgress(n > 1 ? (i - 1 + u) / (n - 1) : u), `${info.name} welding part ${i + 1} of ${n}`);
         // (done with this seam before he walks: still in the welding pose he reached for the pallet's seam from the table, 24 cm off, live)
         weldRig.pose = null;
+        weldSay(i + 1 < n ? `Part ${i + 1} of ${n} is on` : 'All the parts are on', i + 1 < n ? `That one holds. The gun goes back on its rest, then part ${i + 2}.` : 'The gun goes back on its rest.');   // (the card said he was welding while he fetched the next one)
         for (let k = 0; k < 40 && weldRig.duck > 0.01; k++) await weldWait(50);   // (up out of his crouch first)
         if (from) await weldWalkTo('fit');
         await weldRodDown();

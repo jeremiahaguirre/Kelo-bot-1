@@ -1126,7 +1126,14 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 		// in the forests the soil lies under needles and twigs
 		kLit = max( 0.0, kWood + 2.0 );
 		if ( kLit > 0.0 ) kLit = smoothstep( 0.0, 7.0, kLit - 2.0 + 2.0 * sin( kUv.x * 0.31 ) * sin( kUv.y * 0.37 ) );
-		if ( kLit < 1.0 ) kDetail += keloTex2( dirtMap, kUv * 0.368, 0.63 ) / dirtMean * wDirt * ( 1.0 - kLit );
+		if ( kLit < 1.0 ) {
+			vec3 kSoil = keloTex2( dirtMap, kUv * 0.368, 0.63 );
+			if ( kSlope > 0.2 ) { // (a wall of it, a cut or a pit's side: from three sides, as the rock. Laid from above only, it ran down the wall in stripes, BUG-598)
+				vec3 kSw = pow( abs( kNn ), vec3( 4.0 ) ), kSp = vKeloW * 0.368; kSw /= ( kSw.x + kSw.y + kSw.z );
+				kSoil = mix( kSoil, keloTex( dirtMap, kSp.zy ) * kSw.x + kSoil * kSw.y + keloTex( dirtMap, kSp.xy ) * kSw.z, smoothstep( 0.2, 0.32, kSlope ) );
+			}
+			kDetail += kSoil / dirtMean * wDirt * ( 1.0 - kLit );
+		}
 		if ( kLit > 0.0 ) kDetail += ( kSnowy ? keloTex( litterMap, kUv * 0.417 ) : keloTex2( litterMap, kUv * 0.417, 0.71 ) ) / litterMean * wDirt * kLit; // (between the snow patches one look is enough)
 	}
 	if ( wSand > 0.0 ) kDetail += keloTex( sandMap, kUv * 0.5 ) / sandMean * wSand;
@@ -1153,7 +1160,11 @@ vec3 keloTex2( sampler2D m, vec2 uv, float k ) {
 	diffuseColor.rgb *= mix( 1.0, clamp( kMacro, 0.75, 1.25 ), 0.6 - 0.48 * ( wSand + wSnow ) / max( kSum, 0.001 ) );
 	diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 1.0, 0.5 ), 0.8 * kLit * wDirt / max( kSum, 0.001 ) * smoothstep( 1.0, 1.35, kMacro ) );
 	float kRough = ( wGrass * 0.92 + wDirt * 0.96 + wSand * 0.88 + wSnow * 0.55 + wRock * 0.8 ) / max( kSum, 0.001 );`)
-          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = kRough;');
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = kRough;')
+          // (on High the woods' own shadow covers their floor, and dark needles in it gave next to nothing back: black at 13 h, BUG-578. The light
+          // that goes round between the crowns and the floor, as the crowns have it, foliageSwayShader; not under snow)
+          .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	reflectedLight.indirectDiffuse *= 1.0 + ( ${(FOLIAGE_BOUGH_LIGHT - 1).toFixed(2)} + ${FOLIAGE_DEEP_LIGHT.toFixed(2)} * smoothstep( 12.0, 40.0, kWood ) ) * kLit * ( 1.0 - smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );`);
       };
       return mat;
     }
@@ -1237,6 +1248,7 @@ function naturalTreeMaterials() {
         if (leafTex) { m.map = leafTex; m.bumpMap = leafTex; m.bumpScale = 0.05; }
         m.userData.seasonal = 'needle'; // frosted in winter
         m.onBeforeCompile = foliageSwayShader; // the boughs sway in the wind, on the GPU
+        m.defines = { ...m.defines, KELO_BOUGHS: '' };   // (and pass light on into the shade, foliageSwayShader)
         return m;
       });
       treeMats = { bark, firBark, leaves, needles };
@@ -1247,9 +1259,15 @@ function naturalTreeMaterials() {
 // geometry carries `keloSway` (0 at the foot, 1 at the tip, squared); js/wind.js sets the uniforms
 // from the wind it shows. Geometry without the attribute reads 0 and stays still.
 const FOLIAGE_WIND = { keloWindTime: { value: 0 }, keloWindDir: { value: new THREE.Vector2(1, 0) }, keloWindLean: { value: 0 }, keloWindRock: { value: 0.03 }, keloWindSpeed: { value: 1.2 } };
+const FOLIAGE_DEEP_LIGHT = 6;    // more of it on the floor deep in a wood, 8 to 25 m in, where no sun comes through the crowns on High (BUG-592)
+const FOLIAGE_BOUGH_LIGHT = 2.8;   // times the sky's light, in a dark fir's shade
 function foliageSwayShader(shader) {
       Object.assign(shader.uniforms, FOLIAGE_WIND);
+      const woods = typeof SITE !== 'undefined' && SITE.forests ? SITE.forests : [];
       shader.vertexShader = `attribute float keloSway;
+#ifdef KELO_BOUGHS
+varying float vKeloDeep;
+#endif
 uniform float keloWindTime; uniform vec2 keloWindDir; uniform float keloWindLean; uniform float keloWindRock; uniform float keloWindSpeed;
 ` + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 	{
@@ -1264,7 +1282,18 @@ uniform float keloWindTime; uniform vec2 keloWindDir; uniform float keloWindLean
 		// world push into the mesh's own frame (rotation and uniform scale only)
 		vec3 kL = vec3( dot( kM[0].xyz, kW ), dot( kM[1].xyz, kW ), dot( kM[2].xyz, kW ) ) / max( dot( kM[0].xyz, kM[0].xyz ), 1e-4 );
 		transformed += kL;
+		#ifdef KELO_BOUGHS // (how deep in a wood, and low under its crowns: 0 to 1, BUG-592)
+		float kIn = -1e3; ${woods.map(f => `kIn = max( kIn, min( min( kRoot.x - ${f.minX.toFixed(1)}, ${f.maxX.toFixed(1)} - kRoot.x ), min( kRoot.z - ${f.minZ.toFixed(1)}, ${f.maxZ.toFixed(1)} - kRoot.z ) ) );`).join(' ')}
+		vKeloDeep = smoothstep( 12.0, 40.0, kIn ) * ( 1.0 - smoothstep( 4.0, 11.0, ( kM * vec4( transformed, 1.0 ) ).y - kRoot.y ) );
+		#endif
 	}`);
+      // A fir's crown is loose: light goes in between the boughs and from one to the next. Drawn as a closed cone its shade side got the sky's light
+      // once, on needles that give 2 % of it back, and was black (0, 0, 0) by the gold vein in the morning, on every level (BUG-578). Dark needles only:
+      // white with snow they give enough back. The sun's own light on them stays as it was
+      if (shader.fragmentShader) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	#ifdef KELO_BOUGHS
+		reflectedLight.indirectDiffuse *= mix( float( KELO_BOUGH_LIGHT ) + KELO_DEEP_LIGHT * vKeloDeep, 1.0, smoothstep( 0.04, 0.3, dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) ) );
+	#endif`).replace(/KELO_BOUGH_LIGHT/g, FOLIAGE_BOUGH_LIGHT.toFixed(2)).replace(/KELO_DEEP_LIGHT/g, FOLIAGE_DEEP_LIGHT.toFixed(2)).replace(/^/, '#ifdef KELO_BOUGHS\nvarying float vKeloDeep;\n#endif\n');
     }
 
 // Mark how far up a tree each vertex is (for foliageSwayShader): `base` is the geometry's own height
@@ -1585,11 +1614,11 @@ function updateGrassTufts() {
       grassState.near = [];
       grassState.floors = grassFloorRects().filter(r => r.maxX > tg.x - R - 1 && r.minX < tg.x + R + 1 && r.maxZ > tg.z - R - 1 && r.minZ < tg.z + R + 1);
       (typeof worldObstacles !== 'undefined' ? worldObstacles : []).forEach(o => { if (Math.hypot(o.x - tg.x, o.z - tg.z) < R + (o.r || 1) + 1) grassState.near.push(o); });
-      (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ }); });
+      (state.worldEdits || []).forEach(e => { if (e.type === 'road' && Number.isFinite(e.toX)) grassState.near.push({ road: true, x: e.x, z: e.z, toX: e.toX, toZ: e.toZ, ...(e.pro ? { rw: (e.width || 5.6) / 2 + (e.ditches ? 1.5 : 0.3) } : {}) }); });   // (a road of his own as wide as it is, its ditches too: grass stood in it, BUG-572)
       // The LA-only roads, the bridge's ramps and their verges while LA is on (js/roads.js laOnlyGroundAt)
       grassState.near.push(...grassLaRoadsNear(tg.x, tg.z, R));
       // His concrete paths and pads (js/plants.js)
-      (state.concretePours || []).forEach(p => { if (Number.isFinite(p.toX)) grassState.near.push({ road: true, x: p.x, z: p.z, toX: p.toX, toZ: p.toZ, hw: (p.w || 1.2) / 2 + 0.3 }); });
+      (state.concretePours || []).forEach(p => { if (Number.isFinite(p.toX)) grassState.near.push({ road: true, x: p.x, z: p.z, toX: p.toX, toZ: p.toZ, rw: (p.w || 1.2) / 2 + 0.3 }); });
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
       let k = 0;
       for (let j = -n; j <= n; j++) {
@@ -1622,6 +1651,31 @@ function updateGrassTufts() {
       grassTufts.instanceMatrix.needsUpdate = true;
       if (grassTufts.instanceColor) grassTufts.instanceColor.needsUpdate = true;
     }
+
+// --- The dust of the concrete and asphalt plant -----------------------------------------------------
+const PLANT_DUST_PUFFS = 18;
+// Where it comes from: the middle of the plant's feed bins, a little over them (before its model is there: over the plant's middle)
+function plantDustPlace(kind, out) {
+  const M = typeof plantModels !== 'undefined' && plantModels[kind], bins = M && M.parts && M.parts.binFill || [];
+  if (bins.length) { const p = new THREE.Vector3(); out.set(0, 0, 0); bins.forEach(b => out.add(b.mesh.getWorldPosition(p))); return out.divideScalar(bins.length); }
+  const o = plantOrigin(kind); return out.set(o.x, getAnalyticalGroundHeight(o.x, o.z) + 4, o.z);
+}
+// Comes up when a plant starts and thins out when it stops; nothing is drawn or worked on in between
+function plantDustFrame(group, t, kind) {
+  const U = group.userData;
+  if (kind && U.kind !== kind) { U.kind = kind; U.k = 0; plantDustPlace(kind, group.position); group.updateMatrixWorld(true); }
+  U.k += ((kind ? 1 : 0) - U.k) * 0.05;
+  if (!kind && U.k < 0.01) U.kind = null;
+  group.visible = Boolean(U.kind) && U.k >= 0.01 && camera.position.distanceToSquared(group.position) < 67600;   // (260 units: too far off to be seen)
+  if (!group.visible || !U.cloud.held(0, 2, 0, 16)) return;
+  const [wx, wz] = softDustWind(1.2), rnd = i => { const s = Math.sin(i * 91.7) * 43758.5; return s - Math.floor(s); };
+  for (let i = 0; i < PLANT_DUST_PUFFS; i++) {
+    const P = U.own[i] || (U.own[i] = { life: 5 + rnd(i) * 3, from: rnd(i + 40), n: -1, x: 0, z: 0, turn: 0 }), q = t / P.life + P.from, n = Math.floor(q), k = q - n, a = k * P.life;
+    if (P.n !== n) { P.n = n; P.x = rnd(i + n * 7 + 1) - 0.5; P.z = rnd(i + n * 13 + 2) - 0.5; P.turn = rnd(i + n) * 6.28; }
+    U.cloud.put(i, P.x * 5 + (P.x * 0.4 + wx) * a, 0.5 * a, P.z * 2.5 + (P.z * 0.4 + wz) * a, 1.1 + a * 0.7, P.turn + P.x * a * 0.4, 0.1 + 0.35 * k, 0.96 + P.x * 0.1, 0.42 * U.k * Math.min(1, k * 5) * (1 - k));
+  }
+  U.cloud.sent();
+}
 
 // --- 15. Homeworld Shoreline Foam, Mist, Reeds, Fireflies, Rain Puddles & Dust Haze -----------------
 // Where the fireflies are at dusk: in the garden between the cafe and the NetNode, over the grass before his house, and along the
@@ -1737,17 +1791,15 @@ function fireflyPlace(i) {
     puddleGroup.userData.mat = pudMat;
     scene.add(puddleGroup);
 
-    // 6. Quarry & Aggregate Plant active dust haze
-    hazeGroup = new THREE.Group();
-    const hzMat = new THREE.MeshBasicMaterial({ color: 0xd6d3d1, transparent: true, opacity: 0, depthWrite: false });
-    const hzGeo = new THREE.SphereGeometry(2.8, 8, 6);
-    const hzQ = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzQ.position.set(-190, 5, -205);
-    const hzP = new THREE.Mesh(hzGeo, hzMat.clone());
-    hzP.position.set(SITE.plants.batch.x, 4, SITE.plants.batch.z); // (moved over whichever plant runs, below)
-    hazeGroup.add(hzQ, hzP);
-    hazeGroup.userData = { q: hzQ, p: hzP, solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
-    scene.add(hazeGroup);
+    // 6. Dust over the feed bins of the plant that runs: soft puffs, as over the quarry's crusher (js/softdust.js; the crusher has its
+    // own: js/quarry.js quarryDustFrame). It was one plain glowing ball in the air over the plant
+    if (typeof softDustCloud === 'function') {
+      hazeGroup = new THREE.Group();
+      hazeGroup.userData = { cloud: softDustCloud(PLANT_DUST_PUFFS, 'Dust of the plant'), kind: null, k: 0, own: [], solidPass: 'dust in the air' };   // (it hangs down to his height over a running plant)
+      hazeGroup.add(hazeGroup.userData.cloud.mesh);
+      hazeGroup.visible = false;
+      scene.add(hazeGroup);
+    }
 
     // 7. Seasonal particles (autumn falling leaves & winter snow flurries)
     const sCount = 36;
@@ -1826,25 +1878,8 @@ function fireflyPlace(i) {
       r.m.envMapIntensity += (targetEnv - (r.m.envMapIntensity || 1)) * 0.05;
     });
 
-    // Quarry & plant dust haze
-    if (hazeGroup) {
-      const qBusy = typeof quarryCrushing !== 'undefined' && Boolean(quarryCrushing);
-      const pKind = typeof plantBusyWith === 'function' ? plantBusyWith() : null;
-      const pBusy = Boolean(pKind);
-      const qm = hazeGroup.userData.q, pm = hazeGroup.userData.p;
-      // over the plant that is running (batch or asphalt, js/plants.js), moved only when that changes
-      if (pBusy && pm.userData.kind !== pKind && typeof plantOrigin === 'function') {
-        const o = plantOrigin(pKind);
-        pm.position.set(o.x, (typeof getAnalyticalGroundHeight === 'function' ? getAnalyticalGroundHeight(o.x, o.z) : 0) + 4, o.z);
-        pm.userData.kind = pKind;
-      }
-      qm.material.opacity += ((qBusy ? 0.22 : 0) - qm.material.opacity) * 0.05;
-      qm.visible = qm.material.opacity > 0.01;
-      if (qm.visible) qm.scale.setScalar(1.2 + Math.sin(t * 0.9) * 0.25);
-      pm.material.opacity += ((pBusy ? 0.18 : 0) - pm.material.opacity) * 0.05;
-      pm.visible = pm.material.opacity > 0.01;
-      if (pm.visible) pm.scale.setScalar(1.0 + Math.cos(t * 0.8) * 0.2);
-    }
+    // The running plant's dust
+    if (hazeGroup) plantDustFrame(hazeGroup, t, typeof plantBusyWith === 'function' ? plantBusyWith() : null);
 
     // Seasonal falling leaves (autumn) & snow flurries (winter)
     if (seasonPts) {

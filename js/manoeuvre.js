@@ -235,6 +235,7 @@ function manDistCells(S, n) {
 // that took 10-12k expansions is still found (a 250 ms abort cut those and broke the haul).
 // What it needs first (the ground widened, the distances to the goal) is made inside the slices too: it was 30 to 60 ms
 // on top of the route search in the frame that asked. `share` is what manLoop has just worked out for the same turn.
+const MAN_BIKE_LEGS = 3;
 function manPlanJob(s, goal, me, opts = {}, share = null) {
       const t0 = performance.now();
       let spent = 0;
@@ -292,6 +293,8 @@ function manPlanJob(s, goal, me, opts = {}, share = null) {
         out.reverse();
         if (out.length > 1) out[0].rev = out[1].rev;
         const legs = out.reduce((a, p, i) => a + (i && p.rev !== out[i - 1].rev ? 1 : 0), 0);
+        // (a bike is not rocked to and fro to turn it: from three times on he gets off and lifts it round, js/bikehand.js. Eleven times, 35 s, between two houses)
+        if (me.kind === 'bike' && legs >= MAN_BIKE_LEGS) { drvNote('manoeuvre-failed', { legs, exp }); return null; }
         drvNote('manoeuvre', { poses: out.length, legs, exp, ms: Math.round(spent), wall: Math.round(performance.now() - t0) });
         return out;
       };
@@ -672,8 +675,8 @@ function manTownGuard(p, heading, speed, me) {
       return still;
     }
 // Where a manoeuvre onto a route ends: a point on the route about one and a half lengths on, lined up with it
-function manRouteTarget(from, route, me) {
-      const ahead = Math.max(8, me.len * 1.5);
+function manRouteTarget(from, route, me, more = 0) {
+      const ahead = Math.max(8, me.len * 1.5) + more;
       let ax = from.x, az = from.z, left = ahead;
       for (const q of route) { const L = Math.hypot(q.x - ax, q.z - az); if (L >= left) { const f = left / L; return { x: ax + (q.x - ax) * f, z: az + (q.z - az) * f, h: Math.atan2(q.x - ax, q.z - az) }; } left -= L; ax = q.x; az = q.z; }
       const q = route[route.length - 1];
@@ -691,6 +694,19 @@ function manRouteOpen(P, from, me) {
         if (manPoseHits(q.x, q.z, q.h, me, hard, others, fp) === 0) return q;
       }
       return P;
+    }
+
+// The point a turn onto the route ends at: the first a length and a half on that has room for a long machine, else a little further along the route. (One
+// on the slant across a corner, where the recovery truck has no room to stand, was moved straight on along the slant, to a place it could not
+// reach: 8 s of looking, then eleven legs forward and back)
+const MAN_AIM_MORE = [0, 5, 10, 15, 20];
+function manRouteAim(from, route, me) {
+      let first = null;
+      for (const more of me.len >= MAN_CORNER_LEN && !me.tracked ? MAN_AIM_MORE : [0]) {
+        const P = manRouteOpen(manRouteTarget(from, route, me, more), from, me); first = first || P;
+        if (more === 0 && me.len < MAN_CORNER_LEN || typeof pathOffGrid === 'function' && pathOffGrid(P) || manPoseHits(P.x, P.z, P.h, me, manHardGrid(P, from, me), drvOtherVehicles(me), manFootprint(me)) === 0) return P;
+      }
+      return first;
     }
 
 // --- When to manoeuvre, and following one -------------------------------------------------------------
@@ -812,6 +828,7 @@ function manStart(s, goal, me, opts, to, next = null) {
       return begin(hold);
     }
 // Called from the route planner (driving.js findPath wrapper) with the route it found
+const MAN_AHEAD = 1;
 function manConsider(from, route, to, force = false, noBay = false) {
       const me = drvRiding();
       if (!me || !route || !route.length || manState.traj) return false;
@@ -833,7 +850,9 @@ function manConsider(from, route, to, force = false, noBay = false) {
         if (manStart(bs, bg, me, { tol: 0.5, tolH: 0.08, maxExp: 70000 }, to, () => manConsider(from, route, to, force, true))) return true;
       }
       // the route starts well off its heading, or it stands in a bay: a manoeuvre onto the route
-      const w = route[0], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
+      // (by the first point of it a little way off: along the roads past the grid's edge the way begins right where it stands, the direction to that
+      // point was any direction, and the bike planned a turn every 8 u all along the open road, a minute longer home from the mountain, BUG-595)
+      const w = route.find(q => Math.hypot(q.x - from.x, q.z - from.z) >= MAN_AHEAD) || route[route.length - 1], off = Math.abs(manWrap(Math.atan2(w.x - from.x, w.z - from.z) - h));
       const inBay = typeof inParkingArea === 'function' && inParkingArea(from.x, from.z, 0);
       if (off < 0.6 && !inBay && !force) return false;
       // (nearly there: the plain driving finishes it; re-planning a manoeuvre each time the route is asked for
@@ -842,7 +861,7 @@ function manConsider(from, route, to, force = false, noBay = false) {
       for (const q of route) { rest += Math.hypot(q.x - rx, q.z - rz); rx = q.x; rz = q.z; }
       if (rest < Math.max(4, me.len * 0.6) && !force) return false;
       // a point on the route about one and a half lengths on, and the route's direction there
-      const P = manRouteOpen(manRouteTarget(from, route, me), from, me), dirH = P.h;
+      const P = manRouteAim(from, route, me), dirH = P.h;
       if (off < 0.6 && inBay && !force) return false;
       const key = `${Math.round(from.x)},${Math.round(from.z)}>${Math.round(P.x)},${Math.round(P.z)}`;
       if (manState.tried === key && !force) return false;

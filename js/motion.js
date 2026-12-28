@@ -205,6 +205,8 @@ function keloLocomote(dist, dt, t) {
       }
       // Pushing a barrow, compactor or roller: a way with room for the tool, backing out where he can't turn (js/pushroute.js)
       m.back = false;
+      const drilled = typeof quarryDrillStep === 'function' ? quarryDrillStep(m, p, dt) : null;   // (at the rock drill's levers: js/quarrydrill.js)
+      if (drilled) return drilled;
       const pushed = typeof pushRouteStep === 'function' ? pushRouteStep(m, p, dt) : null;
       if (pushed) return pushed;
       // Which way the path wants him to go: a point a little way along it, so corners are rounded
@@ -233,7 +235,8 @@ function keloLocomote(dist, dt, t) {
         const goal = walkGoalFor(state.targetPos);
         // (what he carries sticks out further than he does: round a corner at a run a bag of feed went 9 cm into the barn's wall)
         const wide = Math.max(KELO_RADIUS + 0.25, typeof pathLoadNeed === 'function' ? pathLoadNeed() : 0);
-        for (const o of typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles) {
+        const things = typeof obstaclesNear === 'function' ? obstaclesNear(fx, fz) : worldObstacles, cows = !state.riding && typeof farm2CowsAt === 'function' ? farm2CowsAt(fx, fz, 4) : null;   // (a cow that stands in his way: round her, no way is planned by where they stand)
+        for (const o of cows ? things.concat(cows) : things) {
           if (typeof obstacleHoldsTarget === 'function' && obstacleHoldsTarget(o, state.targetPos)) continue;
           // Not the thing he is walking up to (a building whose door is his goal)
           if (obstacleProbe(o, goal.x, goal.z).d < KELO_RADIUS + 0.4) continue;

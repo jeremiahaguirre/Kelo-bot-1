@@ -10,7 +10,7 @@ const DIR = path.join(__dirname, '..', 'js');
 
 const ALLOWED = [
   ['longterm-world.js', 'meteorStartAt', 'a shooting star: this share is its glow, it moves by the frame'],
-  ['machines.js', '0.02 * (performance.now() - t0) / 2500', 'the first 2% of a long run by itself, over 2.5 s'],
+  ['machines.js', 'anim.byClock ? Math.min(1, (Date.now() - rec.startAt) / rec.durMs)', 'a long run by itself as far as it really is, world time (BUG-320)'],
   ['printer.js', '(performance.now() - start) / ms', 'how far the print has got: a job length'],
   ['printer.js', 'r.startAt', 'how far the print has got: a job length'],
   ['shopmaker.js', '(Date.now() - t0) / stepMs', 'concrete filling a form over world hours: a job length'],

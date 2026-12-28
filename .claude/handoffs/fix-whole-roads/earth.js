@@ -1,0 +1,3 @@
+// earth.js snap.json... : the moved earth (cm) along and across the road of a snapshot
+for (const f of process.argv.slice(2)) { const S=JSON.parse(require('fs').readFileSync(f)); const E=S.edits.filter(e=>e.type==='earth'); const M=new Map(E.map(e=>[e.ix+','+e.iz,e])); const N=Math.sqrt(E[0].d.length), C=12/N; const at=(x,z)=>{const gx=Math.round(x/C),gz=Math.round(z/C),ix=Math.floor(gx/N),iz=Math.floor(gz/N),e=M.get(ix+','+iz);return e?e.d[(gz-iz*N)*N+(gx-ix*N)]:0};
+const J=S.J,L=Math.hypot(J.toX-J.x,J.toZ-J.z),dx=(J.toX-J.x)/L,dz=(J.toZ-J.z)/L; console.log(f,N,'len',L.toFixed(1)); for(let d=-10;d<=L+13;d+=1.5) console.log(String(d.toFixed(1)).padStart(6),[-8,-6.5,-5,-3.5,-2,-1,0,1,2,3.5,5,6.5,8].map(o=>String(at(J.x+dx*d+dz*o,J.z+dz*d-dx*o)).padStart(5)).join('')); }

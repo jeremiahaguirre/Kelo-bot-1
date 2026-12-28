@@ -41,7 +41,31 @@ async function open(site, first) {
   return { srv, browser, page, errors };
 }
 // He walks: in the town to and fro between two spots, in a building from machine to machine; the camera is a visitor's there
+// play_weld, play_lathe, play_farm, play_la: the real thing with the game's own follow camera (each build its own view): the floor weld at its arc, the lathe at the bowl,
+// to and fro in the farm's yard, along an LA street. The place is played up to without pictures; each wants a run of its own (one area a call)
+const PLAYS = {
+  weld: { prep: '', run: () => makerWeldRun({ make: 'stool', product: 'A welded steel stool', metal: 'steel' }), there: () => weldRig.arc && indoorTrip.active },
+  lathe: { prep: '', run: () => runMachineJob('woodturning', {}), there: () => /Turning the bowl/.test(state.moodTitle || '') && !state.isWalking },
+  farm: { prep: 'farm', walk: () => [farmWorld(40, 50), farmWorld(40, 72)] },
+  la: { prep: 'la', walk: () => [{ x: state.botPos.x, z: state.botPos.z }, { x: state.botPos.x + 24, z: state.botPos.z }] }
+};
+async function beginPlay(page, name) {
+  const P = PLAYS[name], s = f => (f ? '(' + f.toString() + ')' : 'null');
+  await page.evaluate('window.__prepare = ' + require('./all-jobs-list.cjs').prepare.toString() + `; window.__P = { prep: '${P.prep}', run: ${s(P.run)}, there: ${s(P.there)}, walk: ${s(P.walk)} }; 0`);
+  return page.evaluate(async () => {
+    const P = window.__P, wait = ms => new Promise(r => setTimeout(r, ms)), put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
+    __pictures(false); window.__hold = null; clearInterval(window.__iv); window.__hold1 = () => { if (typeof _busyStuckSince !== 'undefined') _busyStuckSince = 0; };
+    state.isPracticing = state.isBusy = false; let ready = 0, end = null;
+    (async () => { await __prepare(P.prep, wait, put, {}); if (P.prep === 'la') { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; await laTripTeleport(); } ready = 1; })().catch(e => { end = 'prepare: ' + (e && e.stack); });
+    let i = 0; for (; i < 3000 && !ready && !end; i++) await __frames(5, 50);
+    state.cameraMode = 'follow'; state.followCam = true; if (typeof updateCameraButtonsUI === 'function') updateCameraButtonsUI();
+    if (P.walk) { const E = P.walk(); let k = 1; state.targetPos = { ...E[1] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { k = 1 - k; state.targetPos = { ...E[k] }; } }, 200); await __frames(100, 50); }
+    else if (!end) { P.run().then(r => { end = 'over: ' + r; }, e => { end = 'error ' + e; }); for (i = 0; i < 3000 && !end && !P.there(); i++) await __frames(5, 50); }
+    __pictures(true); return `${end || 'there'} after ${i} rounds, ${state.moodTitle}, ${state.cameraMode}, ${keloGroup.position.x.toFixed(1)},${keloGroup.position.z.toFixed(1)}`;
+  });
+}
 async function begin(page, area) {
+  if (area.startsWith('play_')) return beginPlay(page, area.slice(5));
   // (Workshop floor 2 from its four seats, seat1 to seat4: the camera stands still, he stays where he is)
   if (/^seat[1-4]$/.test(area)) return page.evaluate(([X, Z, yaw]) => {
     window.__hold = null; clearInterval(window.__iv); const W = WORKSHOP_SITE, on = shopVisit.on && shopVisit.floor === 2, put = () => Object.assign(shopVisit, { x: W.x + X, z: W.z + Z, yaw, pitch: 0.12, trans: null });
@@ -213,7 +237,7 @@ async function repl(S, D) {
   if (process.env.REST) await Promise.all(S.map(s => s.page.evaluate(([n, st]) => (async () => { __pictures(false); await __frames(n, st); })(), [+process.env.REST, STEP])));
   for (const area of AREAS.split(',')) {
     const said = await Promise.all(S.map(s => begin(s.page, area)));
-    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : area === 'farmfield' ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : /^(by|in)_/.test(area) ? 1500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
+    await Promise.all(S.map(s => s.page.evaluate(([n, st, m]) => (async () => { __pictures(false); await __frames(n, st); __pictures(true); await __frames(m, st); })(), [area === 'town' ? 100 : area === 'farmfield' || area.startsWith('play_') ? 1 : 500, STEP, +(process.env.SETTLE || (/^seat/.test(area) ? 2500 : /^(by|in)_/.test(area) ? 1500 : 100))])));   // (he sets off; then the first pictures of a place, its shaders and shadows)
     if (process.env.SEE) { pin(); const r = []; for (const s of S) r.push(await s.page.evaluate(process.env.SEE)); console.log(JSON.stringify(r)); continue; }   // (SEE='js': only what this says on each, once settled)
     pin(); if (process.env.LOG) console.log(area, String(said[0]), 'ready', at(), 's');
     const P = process.env.PROF ? await Promise.all(S.map(async s => { const c = await s.page.context().newCDPSession(s.page); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 200 }); await c.send('Profiler.start'); return c; })) : [];

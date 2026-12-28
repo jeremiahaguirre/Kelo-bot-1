@@ -1,4 +1,20 @@
-# Update 4 join #4 (2026-12-28), branch trial/update4c. No PR, no AI lines
+# Update 4 join #5 (2026-12-28), branch trial/update4c. No PR, no AI lines
+Live = main js of 07e3465c. LA on, seed 7, each job alone, one play each, unless said.
+## Done
+1. fix/whole-roads 8d6dcf7f and fix/quarry-shift 997fd72a merged (0be02718a). Affected tests 452 of 626 files pass (--base fdc2c922), smoke 0 page errors, both builds. fix/whole-roads has one commit more now, fd306e163 (BUG-572: culvert, roller): NOT merged, not named yet.
+2. scripts/all-jobs-list.cjs: quarry:shift starts as the game starts it (quarryBusy, quarryJobActive) and goes on after the crusher to its end. Played: true, 1798 s, vehicles touch nothing, he 1.66 s.
+3. Asphalt plant: tank at 20 degrees: he sets the heater going and leaves at 81 s, 160 degrees at 226 s by itself, then true at 642 s. With a hot tank 413 s (live 410).
+4. Forklift with its group: the companion robot steps aside (c3f8f626): vehicles 0 s, live 5.26 s.
+5. makerWeldRun 7.49 s, now 2.16 s (live 2.98), 693 s long (live 705). He reached for the origin of the stool's leg, 0.3 beyond his hand, so he leaned in the table's edge till the time ran out and the leg hung beside his hand. js/welding.js weldStockGrip, WELD_SPOTS.pile.z 1.12, a part turns about his hand. Pictures looked at from the side and in the follow camera.
+6. Truck's oil change 5.97 s, now 2.03 s (live 8.19): the dolly's bar was in his trunk (js/oilchange.js him: 0.48). Hands within 2 cm of the bar.
+7. BUG-595 (the slow bike trip) is Driving #65's.
+Left as it is: runWeldJob 0.13 / 0.06, haasvs1 0.07 / 0 (two frames, not played again), asphalt plant 0.60 / 0.50 (his shin at the edge of the aggregate plant's control slab at (183.1,-86.3), 0.43 s). Pickup's oil change 2.27 s, live not measured.
+## Open
+fix/farm-join5, fix/la-surf13, fix/cab-skins when the coordinator names them, then step 4 of the job (every job with --touch 1 from its beginning, the 80 trips' touches, old saves, frame times) on the final build only. trip:bike was not played again after the merges.
+## Tools added
+film3.cjs (pictures from the moment his title says so, with hand distances; JOB=, see its head), getjob.cjs.
+
+# Before: Update 4 join #4 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = main js of 07e3465c. LA on, seed 7 unless said.
 ## Done
 1. BUG-582 orchard spraying: 516 to 517 s (live 525 when it finishes), nothing touched, apple and cherry seeds 7, 11, 23. See .claude/tasks.md.

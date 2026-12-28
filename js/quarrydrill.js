@@ -203,7 +203,7 @@ function quarryDrillHands() {
 // Where he stands to work it: an arm's length behind the levers, wherever the slope has them
 function quarryDrillStand() { const h = quarryDrillHands(), a = quarryDrillHeading(), k = QD.arm * QD.u; return { x: (h.l.x + h.r.x) / 2 - Math.sin(a) * k, z: (h.l.z + h.r.z) / 2 - Math.cos(a) * k }; }
 function quarryDrillTake() {
-      const D = quarryDrill; D.held = true; D.on = false; D.turn = 0; D.v = 0; quarryDrillSolid(false);
+      const D = quarryDrill; quarryDrillStill(false); D.held = true; D.on = false; D.turn = 0; D.v = 0; quarryDrillSolid(false);
       setKeloReach(quarryDrillHands, 60 * 60000); keloReach.walk = true;
     }
 function quarryDrillLeave() {
@@ -303,12 +303,12 @@ const QUARRY_LISTS = [52, 116, 265];   // units off: from here the plainer list,
 // Parked, the drill is drawn joined, 8 draws and not 30, and further off as one; at its levers it is itself again
 function quarryDrillStill(on) {
       const D = quarryDrill, drop = o => { D.g.remove(o); o.traverse(q => { if (q.isMesh) q.geometry.dispose(); }); };
-      if (!on) { if (!D.still) return; drop(D.still); drop(D.far); D.still = D.far = null; D.m.visible = true; return; }
+      if (!on) { if (!D.still) return; drop(D.still); drop(D.far); D.still = D.far = null; D.g.add(D.m); D.g.updateMatrixWorld(true); return; }
       if (D.still || !D.g || !D.m || !D.m.userData.glbModel) return;
-      D.still = quarryJoin(D.m, D.g); D.far = quarryJoin(D.m, D.g, true); D.still.name = D.far.name = 'rock drill, parked'; D.g.add(D.still, D.far); D.m.visible = false; D.list = null;
+      D.still = quarryJoin(D.m, D.g); D.far = quarryJoin(D.m, D.g, true); D.still.name = D.far.name = 'rock drill, parked'; D.g.remove(D.m); D.list = null; quarryDrillLists();   // (what does not show is out of the scene: hidden in it, the places of its 40 parts were worked out in every frame)
     }
 function quarryFarOff(x, z, was) { const d = Math.hypot(camera.position.x - x, camera.position.z - z); return d > QUARRY_LISTS[0] + (was ? -3 : 3); }   // (a little play, so it does not flicker at the line)
-function quarryDrillLists() { const D = quarryDrill, far = quarryFarOff(D.x, D.z, D.list); if (D.list !== far) { D.list = far; D.still.visible = !far; D.far.visible = far; } }
+function quarryDrillLists() { const D = quarryDrill, far = quarryFarOff(D.x, D.z, D.list); if (D.list !== far) { D.list = far; D.g.remove(far ? D.still : D.far); D.g.add(far ? D.far : D.still); } }
 let quarryDrillLast = 0;
 if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
       const D = quarryDrill, dt = Math.max(0, Math.min(0.1, (now - quarryDrillLast) / 1000)); quarryDrillLast = now;

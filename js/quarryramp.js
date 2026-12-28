@@ -50,6 +50,7 @@ function quarryRampBuild(to, addObs) {
       const fill = new THREE.Mesh(f, typeof floorMaterial === 'function' ? floorMaterial('gravel', { snow: true }) : new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.96 }));
       fill.receiveShadow = true; fill.name = 'ramp fill'; fill.userData.plantLabel = 'Ramp to the crusher (crushed rock, 15 %)'; fill.userData.solidPass = 'a ramp he drives up'; g.add(fill); to.add(g);
       if (typeof obstacleBox === 'function') for (const s of [-1, 1]) addObs(obstacleBox(R.x - len / 2, R.z + s * (W.half + W.wall / 2) * U, len / 2, W.wall / 2 * U, { quarry: true, part: 'ramp wall' }));
+      if (quarryRampFar.now && quarryRampFar.now.far) quarryRampFar.now.far.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
       quarryRampFar.now = { m, g, far: null, was: null, x: R.x - len / 2, z: R.z };
       quarryRampClear();
     }
@@ -57,8 +58,8 @@ function quarryRampBuild(to, addObs) {
 const quarryRampFar = { now: null };
 if (typeof keloEveryFrame === 'function') keloEveryFrame(() => {
       const K = quarryRampFar.now; if (!K || !K.g.parent) return;
-      if (!K.far) { if (!K.m.userData.glbModel) return; K.far = quarryJoin(K.m, K.g, true); K.far.visible = false; K.g.add(K.far); }
-      const far = quarryFarOff(K.x, K.z, K.was); if (K.was !== far) { K.was = far; K.far.visible = far; K.m.visible = !far; }
+      if (!K.far) { if (!K.m.userData.glbModel) return; K.far = quarryJoin(K.m, K.g, true); }
+      const far = quarryFarOff(K.x, K.z, K.was); if (K.was !== far) { K.was = far; K.g.remove(far ? K.m : K.far); K.g.add(far ? K.far : K.m); }   // (what does not show is out of the scene)
     });
 // What stood where the ramp is: old saves have the dump truck there, where it tipped before the hopper. Down on the yard, at the ramp's foot
 function quarryRampClear() {

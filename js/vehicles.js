@@ -2007,9 +2007,9 @@ async function driveVehicle(v, target, label, opts = {}) {
         let r = await driveVehicleRun(v, target, label, inSeat ? { ...opts, seated: true } : opts);
         // (a machine of his own shut the only way: driven away, and on to the same place, js/drivekeep.js)
         for (let i = 0; i < 4 && r === false && typeof driveKeepMove !== 'undefined' && driveKeepMove; i++) {
-          const o = driveKeepMove.v; driveKeepMove = null;
+          const { v: o, way, room } = driveKeepMove; driveKeepMove = null;
           await vehWaitClimbedOut();
-          if (state.riding || !(await driveOutOfWay(o))) break;
+          if (state.riding || !(await driveOutOfWay(o, way, room))) break;
           await vehWaitClimbedOut();
           if (state.riding) break;
           r = await driveVehicleRun(v, target, label, { ...opts, seated: false });

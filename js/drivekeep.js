@@ -228,7 +228,7 @@ async function driveKeepOn(v, to, K) {
         if (K.move && waited > KEEP_OWN_MS) {
           bare = await driveWayNow(v, to, true);
           const o = bare && await driveShutBy(v, bare.way, to);
-          if (o) { drvNote('keep-move', { v: o.name }); driveKeepMove = { v: o }; return; }
+          if (o) { drvNote('keep-move', { v: o.name }); driveKeepMove = { v: o, way: [{ x: state.botPos.x, z: state.botPos.z }, ...bare.way], room: (vehicleMeshes[v.id] && typeof drvSize === 'function' ? drvSize(v, vehicleMeshes[v.id]).half : 1.6) + 1 }; return; }
         }
         // (looked at again when something has moved, or every 10 s)
         for (;;) {
@@ -250,14 +250,28 @@ async function driveWaitOpen(v, to) {
       return open && state.riding === v.id;
     }
 // His own machine out of the way: home to its place, or beside the road. Called with nobody at a wheel
-async function driveOutOfWay(o) {
+// way: [{ x, z }], what he takes it out of the way of, with so much room to either side
+function driveClearPlace(o, way, room) {
+      if (typeof drvOpenSpotNear !== 'function' || typeof drvRoads !== 'function') return null;
+      const roads = drvRoads(), m = vehicleMeshes[o.id], me = m && drvSize(o, m), off = room + (me ? me.len / 2 : 2);
+      const near = q => way.some((b, i) => { if (!i) return false; const a = way[i - 1], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * dx + (q.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(q.x - a.x - dx * t, q.z - a.z - dz * t) < off; });
+      for (const r of [9, 12, 16, 22]) for (let a = 0; a < 16; a++) {
+        const q = { x: o.x + Math.cos(a / 8 * Math.PI) * r, z: o.z + Math.sin(a / 8 * Math.PI) * r };
+        if (drvCell(q.x, q.z) < 0 || near(q) || drvIsRoadNear(roads, q, 3)) continue;
+        const s = drvOpenSpotNear(o, q, 0.1);
+        if (s) return s;
+      }
+      return null;
+    }
+async function driveOutOfWay(o, way = null, room = 2.6) {
       const bay = typeof homeBayFor === 'function' ? homeBayFor(o) : null, name0 = `Taking the ${driveKeepName(o)} out of the way`, from = { x: o.x, z: o.z }, name = driveKeepName(o);
       state.speechBubble = `The ${name} shuts the only way there. I'll drive it out of the way.`;
       if (typeof renderAllUI === 'function') renderAllUI();
       const gone = () => Math.hypot(o.x - from.x, o.z - from.z) > 6;
       if (bay && Math.hypot(bay.x - o.x, bay.z - o.z) > 6) await driveVehicleRun(o, { x: bay.x, z: bay.z }, name0, { rotY: bay.rotY, ownPower: true, oneOf: true });
-      // (no way home for it: beside the road then)
-      const by = !gone() && !state.riding ? driveAsidePlace(o, o) : null;
+      // (no way home for it, or it stands there: clear of the way then. His bike in its own place shut the lane to the meadow for the dump truck, and the
+      // trip was given up)
+      const by = !gone() && !state.riding ? (way && driveClearPlace(o, way, room)) || driveAsidePlace(o, o) : null;
       if (by) { await vehWaitClimbedOut(); await driveVehicleRun(o, by, name0, { ownPower: true, oneOf: true }); }
       return gone();
     }

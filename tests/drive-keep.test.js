@@ -95,6 +95,15 @@ describe('a wait that takes long', () => {
   });
 });
 
+describe('his own machine in its own place shuts the way', () => {
+  it('it is taken clear of that way, off the road', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => { const roads = new Uint8Array(PATH_COLS * PATH_ROWS); drvRoads = () => roads; drvOpenSpotNear = (v, q) => ({ ...q }); vehicleMeshes.bk = {}; drvSize = () => ({ half: 0.5, len: 3 });
+      const o = { id: 'bk', name: 'A mountain bike', x: 25, z: -30 }, way = [{ x: 0, z: -28 }, { x: 60, z: -28 }], q = driveClearPlace(o, way, 3); return JSON.stringify([q, Math.abs(q.z + 28), driveClearPlace(o, [{ x: 25, z: -100 }, { x: 25, z: 100 }], 60)]); })()`));
+    assert.ok(r[0]); assert.ok(r[1] >= 4.5, String(r[1])); assert.equal(r[2], null);
+  });
+});
+
 describe('a very long way round', () => {
   const long = async (bare, now) => {
     const { run } = loadBundle();

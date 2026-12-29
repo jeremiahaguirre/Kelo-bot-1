@@ -555,6 +555,16 @@ async function servicePlant(kind, key, originLabel = 'Servicing the Plant') {
       try { return await servicePlantNow(kind, key, spare, part, originLabel); } finally { plantBusy = null; state.isPracticing = wasPractising; }
     }
 
+// The new part out of his hands into the machine: his hands go with it, and it is gone only once it is inside
+async function plantPartIn(re, at) {
+      if (typeof keloTween !== 'function' || typeof carriedObject === 'undefined' || !carriedObject || !re.test(carriedObject.userData.itemName || '')) return;
+      const o = carriedObject, p0 = o.getWorldPosition(new THREE.Vector3()), p1 = new THREE.Vector3(at.x, p0.y, at.z);
+      const d = p0.distanceTo(p1); p1.lerp(p0, d > 1.3 ? 1 - 1.3 / d : 0);   // (no further than his arms go)
+      carriedObject = null; scene.attach(o);
+      choreReach(() => { const c = o.getWorldPosition(new THREE.Vector3()); return { l: c, r: c }; });
+      await keloTween(1600, k => { o.position.lerpVectors(p0, p1, smoothstep(k)); });
+      choreLetGo(); keloHandoffDispose(o);
+    }
 async function servicePlantNow(kind, key, spare, part, originLabel) {
       const spot = kind === 'batch' ? (key === 'filter' ? plantSpot('batch', 'silo') : plantSpot('batch', 'mixer')) : (key === 'bags' ? plantSpot('asphalt', 'baghouse') : plantSpot('asphalt', 'burner'));
       state.currentLocKey = 'aggregate_plant';
@@ -567,11 +577,25 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
       const plant = plantStateOf(kind);
       if (!plant.serviceWork) plant.serviceWork = {};
       try {
-        if (typeof holdJobTool === 'function') await holdJobTool(/wrench|toolbox|spanner|screwdriver/i, 'normal');
+        // The new parts and his wrench come along and lie ready beside him. The old ones off with the wrench first (the silo's cartridges sit in clips: by hand),
+        // then the new ones in his hands and in (he stood there with nothing in his hands the whole job)
+        const WRENCH = /wrench|toolbox|spanner/i, ms = jobMinutesMs(spare.minutes), what = plainItem(part).toLowerCase();
+        if (typeof jobToolBring === 'function') await jobToolBring(spare.re, station.x + 0.9, station.z, key === 'filter' ? null : WRENCH);
+        if (typeof holdJobTool === 'function' && key !== 'filter') await holdJobTool(WRENCH, 'normal');
         if (!(await walkToJobSpot(station, 60000))) return false;
+        state.moodTitle = `Taking the old parts out of ${spare.part}`.slice(0, 80);
         state.microPose = 'digging';
-        await jobPhase(plant.serviceWork, key, jobMinutesMs(spare.minutes), plantWait, station);
+        renderAllUI();
+        await jobPhase(plant.serviceWork, key, ms * 0.4, plantWait, station);
         if (!atJobSpot(station)) return false;
+        if (typeof holdJobTool === 'function') await holdJobTool(spare.re, 'normal');
+        if (!(await walkToJobSpot(station, 60000))) return false;
+        state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z);
+        state.moodTitle = `Fitting ${what} in ${spare.part}`.slice(0, 80);
+        renderAllUI();
+        await jobPhase(plant.serviceWork, key, ms, plantWait, station);
+        if (!atJobSpot(station)) return false;
+        await plantPartIn(spare.re, spot);
         const result = useUpItem(part, 1, { quiet: true, why: 'servicing ' + spare.part });
         if (!result || result.used !== 1) return false;
         delete plant.serviceWork[key];

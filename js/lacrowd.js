@@ -197,7 +197,8 @@ function laBuildCrowd(W) {
         // somebody at every hatch: the pier's stands, the food stalls, the park's trucks ({ x, y, z, yaw, k: who })
         (W.servers || []).forEach(s => {
           const p = laMakePerson(s.k, 0.95); if (!p) return;
-          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = true; if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
+          p.root.position.set(s.x, s.y, s.z); p.root.rotation.y = s.yaw; p.idleOnly = p.fixed = p.server = true; p.root.traverse(o => { if (o.isMesh) o.castShadow = false; });   // (under a roof, and small behind a hatch from far off)
+          if (p.walk) p.walk.weight = 0; if (p.idle) p.idle.weight = 1; p.w = 0;
           W.group.add(p.root); W.crowd.people.push(p);
         });
         W.crowd.ready = true;
@@ -352,7 +353,7 @@ function laCrowdTick(W, dt) {
           p.root.rotation.y = p.yaw;
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
-        p.root.visible = far < 240;
+        p.root.visible = far < (p.server ? 90 : 240);
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
         // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
         if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));

@@ -43,7 +43,14 @@ People stand in the surf shop's and Sunset Threads' doorways as he goes in (seen
 Read, not played, not ours: wakeBed (js/kelo-clips.js keloBedPose) puts him by HOUSE.bedLie, his bed in town; the farmhouse bed uses the same act 'sleep' (js/farmhouselife.js farmLifeLie), so getting up there may show him in town for 5.6 s.
 TRAP: run.sh from the repository's root only (--site is relative).
 
-### NEXT: part 7 (food trucks, serving hatches, part G lists), see the coordinator's list
+### Part 7, done after READY 9339b5d64
+| what | state |
+|---|---|
+| food trucks | DONE: place 'parkTrucks', laParkFood (js/ladowntown.js): tacos 9, salad 10, crepe 8 dollars, a cook in each hatch, eaten on a picnic bench (food.js, park-trucks.jpg). The tables hung in the air, they have legs now |
+| hatches | DONE: three pier stands, three food stalls (tools/blender/buildings/food_stall.py, assets/models/la-stands/, laStands in js/lacoast.js), somebody serving at each (hatches.js, hatches.jpg). After dark the people and counters inside are dim before the lit wall |
+| food | corn dog, funnel cake, salad, crepe in Blender (tools/blender/items/models/) |
+| checks | affected against 42d5e534 3094 of 3094, both builds, smoke 0 page errors. Frames beside 9339b5d64, both orders (plus = this is slower): High street -1.1 and +1.8 %, beach +0.2 and -1.0 %; Low street -0.9 and +4.2 %, beach -0.8 and +1.7 %. The live save was not loaded again |
+| part G | la-check/part-g.md, drawings-game.jpg, rooms-worst-best.jpg |
 
 ## LA check #1: State at the handoff (LA check #1 stops here at about 200k context)
 NOT READY: name no sha for the join yet. Tests at the tip: tests/la-check.test.js 6 of 6. All LA and chat tests 436 of 436 ran before the last two small edits (laPlaceSaid in the "already on its way" answer; the root beer float drunk, not eaten); neither edit has been played.

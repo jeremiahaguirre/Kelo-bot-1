@@ -11,8 +11,9 @@ OUT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '
 
 def stall(name, W, D, H, kind):
     kb.reset(1.0); random.seed(4)
-    B = lambda w, h, d, x, y, z, m, **k: kb.box('stall', w, h, d, x, y, z, m, **k)
-    C = lambda r, h, x, y, z, m, **k: kb.cyl('stall', r, h, x, y, z, m, **k)
+    part = ['stall']   # ('fit': what is small and inside, drawn from near only)
+    B = lambda w, h, d, x, y, z, m, **k: kb.box(part[0], w, h, d, x, y, z, m, **k)
+    C = lambda r, h, x, y, z, m, **k: kb.cyl(part[0], r, h, x, y, z, m, **k)
     white = kb.mat('StallWhite', 0xf4f1ea, 0.75); line = kb.mat('StallJoint', 0xc9c4b8, 0.85); col = kb.mat('StallColour', 0xef4444, 0.6); ins = kb.mat('StallInside', 0xf3e6cd, 0.8)
     steel = kb.mat('StallSteel', 0xb8bec6, 0.35, 0.8); glow = kb.mat('StallGlow', 0xfff3d6, 0.4); wood = kb.mat('StallWood', 0x9a6b42, 0.7); dark = kb.mat('StallDark', 0x2b2f36, 0.6)
     red = kb.mat('StallRed', 0xc62f2f, 0.5); yel = kb.mat('StallYellow', 0xeab52e, 0.5); grn = kb.mat('StallGreen', 0x3f8a4d, 0.5); paper = kb.mat('StallPaper', 0xfbf8f0, 0.9); blue = kb.mat('StallBlue', 0x2f6fae, 0.5)
@@ -47,8 +48,10 @@ def stall(name, W, D, H, kind):
     B(ow + 0.05, 0.89, 0.05, 0, 0.445, zf + 0.10, col); n = int(ow / 0.62)
     for i in range(n + 1): B(0.05, 0.86, 0.025, -ow / 2 + i * ow / n, 0.45, zf + 0.135, white)
     B(ow, 0.10, 0.03, 0, 0.06, zf + 0.135, dark)
-    B(W - 2 * t - 0.06, 0.04, 0.6, 0, 0.90, zb + t + 0.31, steel); B(W - 2 * t - 0.06, 0.8, 0.52, 0, 0.48, zb + t + 0.27, white); n = int(W / 0.7)
+    B(W - 2 * t - 0.06, 0.04, 0.6, 0, 0.90, zb + t + 0.31, steel); B(W - 2 * t - 0.06, 0.8, 0.52, 0, 0.48, zb + t + 0.27, white);
+    part[0] = 'fit'; n = int(W / 0.7)
     for i in range(n): x = -W / 2 + t + 0.03 + (i + 0.5) * (W - 2 * t - 0.06) / n; B(0.008, 0.74, 0.006, x + 0.33, 0.48, zb + t + 0.535, line); B(0.14, 0.014, 0.02, x, 0.78, zb + t + 0.54, steel)
+    part[0] = 'stall'
     # roof with its painted edge, the lamps under it, the awning's bars and stripes
     B(W + 0.36, 0.12, D + 0.36, 0, H + 0.06, 0, col); B(W + 0.30, 0.05, D + 0.30, 0, H + 0.145, 0, line)
     B(ow - 0.4, 0.04, 0.10, 0, H - 0.15, zf - 0.55, glow); B(ow, 0.045, 0.06, 0, head + 0.12, zf + 0.05, glow)
@@ -57,6 +60,7 @@ def stall(name, W, D, H, kind):
         x = -aw / 2 + (i + 0.5) * aw / k; m = col if i % 2 == 0 else white
         B(aw / k, 0.018, L, x, ya - drop / 2, zf + out / 2, m, rx=an); B(aw / k - 0.004, 0.15, 0.012, x, ya - drop - 0.07, zf + out, m)
     for s in (-1, 1): kb.box('stall', 0.025, 0.025, 1.02, s * (aw / 2 - 0.05), ya - drop - 0.17, zf + 0.52, steel, rx=-0.32)
+    part[0] = 'fit'
     # what stands inside: shelves on the back wall, and what each is for
     shelf = lambda x0, x1, y: (B(x1 - x0, 0.03, 0.26, (x0 + x1) / 2, y, zb + t + 0.14, wood), [B(0.025, 0.14, 0.2, x, y - 0.08, zb + t + 0.11, steel) for x in (x0 + 0.15, x1 - 0.15)])
     zs = zb + t + 0.14; zw = zb + t + 0.32; hw = W / 2 - t

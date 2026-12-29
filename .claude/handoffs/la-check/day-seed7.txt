@@ -1,0 +1,18 @@
+=== day
+5000 s of the game's clock watched; loading 34 s, playing 443 s; 4 jumps, 3 long stands, 0 page errors
+real ms: game 252041 pictures 101746 n 200
+0.1 NOTE start food 70 water 80 energy NaN wallet 300.00
+135.2 JUMP 12312.39 flat 15.64 high, from 190.8,-1497.2 to 12368.0,322.4 riding - | On the train to LA
+141.4 JUMP 0.82 flat 0.00 high, from 12368.0,322.4 to 12368.0,321.5 riding - | On the train to LA
+287.8 NOTE in LA food 69 water 78 energy NaN wallet 300.00
+485.2 STOOD 152 s at 12173.0,222.2 | At Pacific Motors
+671.6 STOOD 150 s at 12173.0,222.2 | At Pacific Motors
+1228.3 NOTE leaves leaving-la did coast:beach stroll shop:motors motors:lounge motors:lounge stroll
+1408.4 JUMP 12315.64 flat 15.64 high, from 12365.9,344.4 to 188.8,-1498.0 riding - | Going home
+1409.6 JUMP 1.72 flat 0.00 high, from 188.8,-1498.0 to 188.2,-1496.4 riding - | Going home
+1488.7 NOTE home food 65 water 71 energy NaN wallet 300.00 bag was empty unstored 1
+1488.7 NOTE ledger 
+1488.7 DONE home
+1595.5 KELO SAYS I want to think about the 3D printer for a bit.
+1658.1 STOOD 66 s at 16.0,8.7 | Carrying his new 3D printer to the Workshop
+1788.7 NOTE after 5 minutes at home: unstored nothing belongings Stack of Valley–LA train ticket stubs, Stand-up electric scooter

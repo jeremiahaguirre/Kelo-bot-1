@@ -16,18 +16,24 @@ Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. 
 Tests: tests/la-check.test.js.
 Not cured, seen: his lowest drawn point is 4.7 cm (0.047 u) under the pavement's height standing and walking (which part, and whether it is drawn over: not looked at); a passer-by stands in the shop's doorway when he comes out; on a long way he already runs, so "run" changes the pace only on short ones.
 
-## Part 2, a whole day (running)
-Scenes day.js (seed 7, from 9:30) and day-surf.js (seed 23, a day of big waves, from 10:00): `PLAY="--sight" run.sh <out> day 5000 9 400x260 balanced 9.5 7`.
-- Found by reading: he never ate or drank in LA. At the food stalls, the pretzel and lemonade stands, the ice cream shop and the cafe the thing went into his bag and he said "Mmm". Cure: laEatIt (js/latrip.js), bite after bite at his mouth, the card says it. NOT PLAYED YET: scene eat.js. The two days above run on the build before it.
+## State at the handoff (LA check #1 stops here at about 200k context)
+NOT READY: name no sha for the join yet. Tests at the tip: tests/la-check.test.js 6 of 6. All LA and chat tests 436 of 436 ran before the last two small edits (laPlaceSaid in the "already on its way" answer; the root beer float drunk, not eaten); neither edit has been played.
 
-## The coordinator's six points on part 1 (29 December, 01:34 UTC)
-1. Places views still wrong: lemonade stand (cured since? look), office tower and Sky Lounge (the tower itself is not to be seen), park and bank (a palm across), Motors (sign cut). Make sheets of all 33, look at each. EXPLORE_LA_VIEWS in js/explore.js, scene places.js, 4 s each.
-2. The card says the word he was asked for ("the pier"): written (laSay, laPlaceSaid), test written, NOT RUN.
-3. In a car to where he was going, he still does there what he went for; else something of the place's own: written (laDoHere, laLifeNow.meant), test written, NOT RUN, not played.
-4. Passer-by between lens and him at Sunset Threads' door (scene try-on-ember, seed 7, 130.5 and 139.5 s, (11911.6,-198.1)): do people fade? Look in js/followcam.js (not ours), tell the coordinator.
-5. 4.7 cm under his feet: measure at home too, Classic. The same there and not to be seen: note and leave.
-6. Ten walks again on the final code.
-## Finds of the first day so far (old build)
-- Pacific Motors: 152 s standing at (12173.0,222.2) on "At Pacific Motors", then motors:lounge once more (seed 7, 316 to 503 s).
-- Coordinator 01:38: nothing is joined before a tested sha is named. Passers-by before the lens are Camera and cards #5's now. After the eating cure: scene eat.js, all five places that sell food (stalls, pretzel, lemonade, ice cream, cafe; no theatre snacks): in his hand, to his mouth, gone, not in the bag, paid once, hunger up. Then both days again on the final code.
-- For part 3: the park's food trucks (js/ladowntown.js:1211) are scenery, he cannot buy there.
+### Part 2: both days played once, on the build BEFORE the cures below (day-seed7.txt, day-seed23.txt)
+0 page errors both; train in, LA, train home, $300 -> $300 (seed 7) and $278.50 (seed 23, five entries, right); bag empty, nothing unstored after 5 minutes at home. Of the 27 sheets only two were LOOKED AT (day-motors.jpg, day-surf-pier.jpg). Finds, worst first:
+1. He never ate or drank: the food went into his bag. CURED (laEatIt, js/latrip.js), scene eat.js: all five places paid once, bag 0 more, hands empty after, food or water up where it was not already full, 0.10 to 0.16 u from his mouth. Bites seen in pictures: tacos and ice cream (eating.jpg). Pretzel, lemonade, coffee: numbers only.
+2. An asked Kuber left him at the door and he did nothing there. CURED (laDoHere): at the bank he goes on to its machine, on the pier on to the deck. Played.
+3. Pacific Motors' lounge 152 s and at once again 150 s, card "At Pacific Motors", "Nice dash" from a chair. Cure written (card, words, never the same twice running), NOT PLAYED.
+4. Seed 23 was a big-wave day and he never surfed: places he has not found yet are left out of his choice (laPickActivity, hasLa), and he had not found the surf shop. Not cured. The surf weather day still has to be shown.
+5. Carousel at 792 to 810 s (seed 23): his horse is faded and its harness and bits hang in the air; Ferris wheel 846 to 855 s: the gondola faded, bench left. Follow camera fading, js/followcam.js, not ours: told to the coordinator.
+6. Small: 78 s on "At the Pier Lemonade Stand" (old build); the lemonade comes in a dark blue mug; the coffee card stays on while he walks off.
+--sight: his head hidden 128 s (seed 7) and 226 s (seed 23), 80 and 178 s of it inside the Kuber; "energy NaN" is my script's fault.
+
+### The coordinator's six points
+2 and 3: cured and played (uber-walk, uber-shop). 4: people are never faded (isSkinnedMesh left out, js/followcam.js:1031, 1098); with Camera and cards #5. My try-on pictures after the purchase are NOT the follow camera's.
+OPEN: 1 (Places: office tower and Sky Lounge must show the tower, park and bank a palm across, Motors' sign cut, lemonade stand cut at the top; then sheets of all 33, scene places.js, --every 4, looked at one by one), 5 (4.7 cm under his feet: home beside LA, Classic), 6 (scene walks.js on the final code).
+
+### Next, in this order
+Points 1, 5, 6; surf (4 above); both days again on the final code (scenes day, day-surf; run.sh with PLAY="--sight"; about 8 minutes together), EVERY sheet looked at; then affected tests, bundle-load, guard-names, smoke, both builds, live's save made in LA, frame times street and beach High and Low beside the trial; the sha to the coordinator.
+Part 3: not begun but for the master sheet; known already: the park's food trucks are scenery, he cannot buy there. Parts 4 and 5: not begun.
+Traps: never tests while a browser plays; build with KELO_SITE_DIR=<dir> while a run uses _site; W.traffic cars stand in LA's own coordinates (add LA_ORIGIN); run.sh prints the asked length, not the played one.

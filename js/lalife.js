@@ -971,7 +971,7 @@ function laKuberAsk(text) {
       if (!place && where !== 'arrival') return { reply: "I'd call a Kuber, but I don't know that place in LA. Where should it take me?", run: () => false };
       if (place && dest === laLifeNow.at && !laLifeNow.streetWalk && !laLifeNow.kuberRiding) return { reply: `I'm already at ${name}!`, run: () => 'here' };
       if (where === 'riding') {
-        const to = laLifeNow.kuberTo, there = to && W.places[to] ? W.places[to].name : 'where I\'m going', on = laTrip.kuber ? `I'm in a Kuber to ${there} right now` : `My Kuber to ${there} is already on its way`;
+        const to = laLifeNow.kuberTo, there = to && W.places[to] ? laPlaceSaid(W, to) : 'where I\'m going', on = laTrip.kuber ? `I'm in a Kuber to ${there} right now` : `My Kuber to ${there} is already on its way`;
         // (no place named, or the one it goes to: that ride is what he was asked for)
         if (!named || named === to) return { reply: `${on}!`, run: () => 'here' };
         return { reply: `${on}. I'll call another one to ${name} when I get out.`, run: () => laErrand(dest, true, false, word) };

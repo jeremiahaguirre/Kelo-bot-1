@@ -1,3 +1,3 @@
 // 1a: "Uber to the pier" typed while he is in a shop; asked again while the car is coming
 await enter(false); const id = Object.keys(laWorld.shops).find(k => /Sunset Threads/.test(laWorld.places[k].name)); await near(id); N('SHOPS', LA_ACTIVITIES.map(a => a.key).join(' ')); state.wallet.balance = 300; window._laWantActivity = 'shop:' + id; laLife();
-await until(() => laLifeNow.inAct && laLifeNow.arrivedInAct, 100); await wait(6000); await say('Uber to the pier'); await until(() => laLifeNow.kuberRiding, 260); await wait(3000); await say('call an Uber'); await rode('pierObs', 300); await wait(1500); window.__over = true; return laLifeNow.at;
+await until(() => laLifeNow.inAct && laLifeNow.arrivedInAct, 100); await wait(6000); await say('Uber to the pier'); await until(() => laLifeNow.kuberRiding, 260); await wait(3000); await say('call an Uber'); await rode('pierObs', 300); await wait(12000); window.__over = true; return laLifeNow.at;

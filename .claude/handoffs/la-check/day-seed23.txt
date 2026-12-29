@@ -1,0 +1,18 @@
+=== day-surf
+5000 s of the game's clock watched; loading 34 s, playing 473 s; 5 jumps, 2 long stands, 0 page errors
+real ms: game 285199 pictures 99893 n 214
+0.1 NOTE surf day 2.38 days on 7
+0.1 NOTE start food 70 water 80 energy NaN wallet 300.00
+135.2 JUMP 12312.39 flat 15.64 high, from 190.8,-1497.2 to 12368.0,322.4 riding - | On the train to LA
+141.4 JUMP 0.82 flat 0.00 high, from 12368.0,322.4 to 12368.0,321.5 riding - | On the train to LA
+200.2 NOTE in LA food 69 water 79 energy NaN wallet 300.00
+736.7 STOOD 78 s at 11686.9,-18.7 | Walking to the observation deck
+1252.7 NOTE leaves leaving-la did pier:obs coast:wheel coast:carousel stroll coast:pierLemonade coast:wheel coast:carousel stroll
+1533.7 JUMP 12315.64 flat 15.64 high, from 12365.9,344.4 to 188.8,-1498.0 riding - | Going home
+1534.9 JUMP 0.69 flat 0.00 high, from 188.8,-1498.0 to 188.6,-1497.4 riding - | Going home
+1535.0 JUMP 1.73 flat 0.00 high, from 188.6,-1497.4 to 187.9,-1495.7 riding - | Going home
+1614.1 NOTE home food 64 water 95 energy NaN wallet 278.50 bag was empty unstored 1
+1614.1 NOTE ledger -5 la-fun; -4 la-fun; -3.5 la-food; -5 la-fun; -4 la-fun
+1614.1 DONE home
+1819.7 STOOD 155 s at -4.6,2.9 | Surveying the farm site
+1914.1 NOTE after 5 minutes at home: unstored nothing belongings Stack of Valley–LA train ticket stubs, Stand-up electric scooter

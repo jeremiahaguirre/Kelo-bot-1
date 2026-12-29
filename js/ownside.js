@@ -24,8 +24,10 @@ function ownSidePlaces(v, own) {
       for (let i = -4; i <= 4; i++) for (const o of [0, -0.25, 0.3]) if (i || o) near.push({ x: x + i * OWN_SIDE.near / 4, z: z + own * o, d: Math.hypot(i * OWN_SIDE.near / 4, o) });
       return { out, near: near.sort((p, q) => p.d - q.d), foot: { x, z: own * Math.min(own * z, d.half + 0.35) } };
     }
+// (what is drawn there and in no list of buildings, js/solid.js, holds his walk as well: rolled clear beside the fuel depot he could not get back in)
+const ownSideDrawn = p => worldObstacles.some(o => o.drawn && obstacleProbe(o, p.x, p.z).d < KELO_RADIUS);
 function ownSideFree(v, P, q) {
-      const a = ownSideAt(v, q.x, q.z); if (q.hand) return !boardingSpotInside(a);   // (from there the door's own way leads him)
+      const a = ownSideAt(v, q.x, q.z); if (ownSideDrawn(a)) return false; if (q.hand) return !boardingSpotInside(a);   // (from there the door's own way leads him)
       const b = ownSideAt(v, P.foot.x, P.foot.z);
       for (const k of [0, 0.35]) if (boardingSpotInside({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k })) return false;
       return true;
@@ -60,7 +62,10 @@ async function ownSideRoll(v) {
       // those, what is in the lists by its own outline)
       const grid = manHardGrid(here, here, me), hard = Uint8Array.from(drvTerrain()), others = drvOtherVehicles(me), fp = manFootprint(me); hard.near = grid.near; hard.need = grid.need;
       const listed = worldObstacles.filter(o => (o.hw !== undefined || o.r > 0) && !o.parkedMachine && Math.hypot(o.x - here.x, o.z - here.z) < me.len + OWN_SIDE.roll + Math.hypot(o.hw || o.r, o.hd || 0));
-      const hits = d => { const q = at(d); let n = manPoseHits(q.x, q.z, h, me, hard, others, fp); for (const [a, b] of fp) { const x = q.x + fx * a + fz * b, z = q.z + fz * a - fx * b; if (inTownNoVehicles(x, z, 0) || listed.some(o => obstacleProbe(o, x, z).d < 0)) n++; } return n; }, h0 = hits(0);
+      // (one it stands against already: no nearer)
+      const was = new Map(); let first = true; const hits = d => { const q = at(d); let n = manPoseHits(q.x, q.z, h, me, hard, others, fp); for (const [a, b] of fp) if (inTownNoVehicles(q.x + fx * a + fz * b, q.z + fz * a - fx * b, 0)) n++;
+        // (its whole side against each of them: between two points of it a bollard was not seen)
+        const body = { x: q.x + fx * (me.cx || 0), z: q.z + fz * (me.cx || 0), ux: fx, uz: fz, hl: me.len / 2, hw: me.half }; for (const o of listed) { const r = o.rot || 0, d = vsInto(body, { x: o.x, z: o.z, ux: Math.cos(r), uz: -Math.sin(r), hl: o.hw || o.r, hw: o.hd || o.r }, 0.05); if (d > (was.get(o) || 0) + 0.02) n += 1000; if (first) was.set(o, d); } return n; }, h0 = hits(0) % 1000; first = false;
       // (with something behind it only on: straight back it would fold)
       const towed = me.artic || (typeof vsTogether === 'function' && vsTogether(v.id).length > 1) || (typeof farmToolOn === 'function' && farmToolOn(v.id)), ways = [], open = { 1: true, '-1': !towed };
       for (let r = OWN_SIDE.step; r <= OWN_SIDE.roll + 1e-6; r += OWN_SIDE.step) for (const s of [1, -1]) {

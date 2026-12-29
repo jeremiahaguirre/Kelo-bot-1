@@ -528,7 +528,7 @@ function laRideCamWant(him, want, look) {
       if (laTrip.cam === 'board') {
         // (behind him before the door, at the door as he stands in the aisle, and through it before he is far to one side: else
         // the door post is all there is to see. A step back from him meanwhile, then to its place behind the seat)
-        const gone = Math.max(0, LA_DOOR_FOOT - z) + (z < 0.6 ? Math.abs(him.x - A.door) : 0), K = LA_BOARD_WAY;
+        const gone = A.gone = Math.max(A.gone || 0, Math.max(0, LA_DOOR_FOOT - z) + (z < 0.6 ? Math.abs(him.x - A.door) : 0)), K = LA_BOARD_WAY;   // (only ever further in: the step to a seat on the platform's side is no way out)
         let i = 1; while (i < K.length - 1 && gone > K[i][0]) i++;
         const a = K[i - 1], b = K[i], k = Math.max(0, Math.min(1, (gone - a[0]) / (b[0] - a[0]))), v = n => a[n] + (b[n] - a[n]) * k;
         want.set(A.door + v(2) * A.seat.dir, F + v(3), A.side * v(1));

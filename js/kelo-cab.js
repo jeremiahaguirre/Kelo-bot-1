@@ -57,7 +57,7 @@ const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part 
 // Steps that are straight over each other he climbs on the balls of his feet: how far out (metres) from the step marks his ankles are, 5 cm outside
 // the treads' edge, 12 of his foot's 29 cm on them (the soil roller 2 cm outside: further out his hand no longer holds its bar; the dump truck and the mixer are not here for that). On the marks, his feet in the treads' middle, his shins went through the step over them, and
 // his arms and trunk were that much nearer to the cab (the grader's 1.1 s in its open door's glass). (The tow truck's marks are made so: js/towtruck.js)
-const KELO_STEP_BALL = { combine: 0.061, forklift: 0.18, excavator: 0.031, grader: 0.18, tractor: 0.028, graintruck: 0.145, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.17, dozer: 0.01};
+const KELO_STEP_BALL = { combine: 0.107, forklift: 0.166, excavator: 0.031, grader: 0.18, tractor: 0.147, graintruck: 0.145, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.12 };
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
 // stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1); back, the same on his way out, where it is another;
 // inner: 'in' or 'out', that way the other foot goes first between there and the seat; quick: the turn into the seat's way is done in that share of the last stretch. Straight from the step to the seat he went through what
@@ -73,7 +73,7 @@ const KELO_CAB_IN = {
   tractor: [{ hip: [-0.159, 2.111, -0.544], foot: [-0.314, 1.51, -0.366], turn: 0.259, back: 0.111 }, { hip: [-0.67, 2.112, -0.25], foot: [-0.435, 1.51, -0.146], turn: 1, back: 1, inner: 'in' }],
   tractor4wd: [{ hip: [-0.59, 2.74, -0.371], foot: [-0.516, 2.11, -0.559], turn: 0.15, back: 0.94 }, { hip: [-0.357, 2.822, -0.319], foot: [-0.19, 2.11, -0.339], turn: 0.944, back: 0.906, inner: 'out' }],
   combine: [{ hip: [2.608, 2.86, -0.486], foot: [2.669, 2.31, -0.5], turn: 0.2, back: 0.905 }, { hip: [2.359, 2.93, -0.409], foot: [2.54, 2.31, -0.345], turn: 0.95, back: 0.995 }],
-  excavator: [{ hip: [0.421, 1.439, -0.949], foot: [0.415, 0.94, -0.995], turn: 0.276, back: 0.225 }, { hip: [0.32, 1.497, -0.635], foot: [0.331, 0.94, -0.665], turn: 0.954, back: 0.95 }],
+  excavator: [{ hip: [0.38, 1.439, -0.949], foot: [0.415, 0.94, -0.995], turn: 0.276, back: 0.225 }, { hip: [0.32, 1.497, -0.635], foot: [0.331, 0.94, -0.665], turn: 0.954, back: 0.95 }],
   grader: [{ hip: [-0.549, 2.157, -0.73], foot: [-0.541, 1.51, -0.876], turn: 0.447, back: 0.643 }, { hip: [-0.621, 2.264, -0.53], foot: [-0.255, 1.51, -0.385], turn: 0.817, back: 0.875, inner: 'in' }],
   dozer: [{ hip: [-0.52, 2.11, -0.5], foot: [-0.39, 1.56, -0.61], turn: 0.22, back: 1 }, { hip: [-0.55, 2.11, -0.1], foot: [-0.43, 1.56, -0.1], turn: 0.9, back: 0.89, inner: 'out' }],
   roller: [{ hip: [-0.12, 1.50, -0.44], foot: [0.36, 0.955, -0.40], turn: 0.1, back: 1, quick: 0.4, inner: 'in' }],

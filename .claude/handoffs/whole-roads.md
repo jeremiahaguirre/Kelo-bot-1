@@ -49,6 +49,14 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
   part is judged by its own material, not the camera's faded copy. The checker (scripts/solid-page.js, solid-page-out.js) was blind the same way: `ownMat` there. Test `tests/faded-still-solid.test.js` (vehicle, trailer, tool, checker). Played: past the sprayer without being held.
 - Still open, whole roads farm: with the wagon on it is then held by the big tractor before the machine shed at (339,-90.5) and does not get home.
 
+### 8. Closing checks (game code 4fdb1080)
+
+- Three saves of live (`oldsave3.cjs`: a new day, at the wheel, low-loader loaded and bulldozer dry): no page errors, nothing lost. On the first load the dump truck,
+  excavator and grader stand in update4c's bays (the same there, not on live); opened a second time nothing stands elsewhere.
+- Smoke: 168 real models, 0 page errors, 0 local 4xx. build:site and build:web good. Affected tests against trial/update4c: 493 of 493 files.
+- Planning (q:plan): longest frame with planning in it 51 ms, about 39 of it planning; update4c 141 ms.
+- 33 rounds, drives, hauls and 8 refuellings: all true, no vehicle touch, before the fade cure; played once more on 4fdb1080: RUNNING.
+
 ### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)
 
 With both yard bays taken the mountain bike gets (24.8,-29.8) as its home bay: in the lane behind the town, the big trucks' only way west. With it there the

@@ -1,0 +1,126 @@
+{
+"B tires": {
+"list": [
+"garage:tires mountain bike"
+],
+"seed": 7
+},
+"B brakes": {
+"list": [
+"garage:brakes mountain bike"
+],
+"seed": 7
+},
+"B body": {
+"list": [
+"garage:body mountain bike"
+],
+"seed": 7
+},
+"A pour": {
+"list": [
+"do:pourConcrete pad"
+],
+"seed": 7
+},
+"A path": {
+"list": [
+"do:pourConcrete path"
+],
+"seed": 7
+},
+"P01": {
+"list": [
+"garage:tires truck",
+"garage:tires mountain bike"
+],
+"seed": 7
+},
+"P02": {
+"list": [
+"garage:body pickup",
+"garage:oil excavator"
+],
+"seed": 7
+},
+"P03": {
+"list": [
+"garage:hydraulics heavy wrecker tow truck",
+"garage:brakes concrete mixer truck"
+],
+"seed": 7
+},
+"P04": {
+"list": [
+"garage:engine pickup",
+"garage:tires truck"
+],
+"seed": 7
+},
+"P05": {
+"list": [
+"garage:battery pickup",
+"drive:pickup truck"
+],
+"seed": 7
+},
+"P09": {
+"list": [
+"machine:shopsaber",
+"machine:altmill"
+],
+"seed": 7
+},
+"P12": {
+"list": [
+"drive:dump truck",
+"do:runAsphaltPlant"
+],
+"seed": 7
+},
+"A solar": {
+"list": [
+"do:cleanTheSolarPanels"
+],
+"seed": 7
+},
+"A asphalt": {
+"list": [
+"do:runAsphaltPlant"
+],
+"seed": 7
+},
+"A crate": {
+"list": [
+"do:forkliftFetchPoCrate"
+],
+"seed": 7
+},
+"A mow": {
+"list": [
+"do:mowTheLawn"
+],
+"seed": 7
+},
+"A mixer": {
+"list": [
+"garage:brakes concrete mixer truck"
+],
+"seed": 7
+},
+"A build": {
+"list": [
+"do:buildProject"
+],
+"seed": 7
+},
+"P20": {
+"list": [
+"farmland:lane",
+"do:fuelDepotRefuel"
+],
+"seed": 7,
+"prep": "farmbare",
+"day": 200
+}
+}

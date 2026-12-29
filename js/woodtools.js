@@ -10,9 +10,10 @@
 // Sides: his own +x is keloRightArm's side (his left, as he faces +z); a point at his own -x goes to l.
 const WOOD_TOOL_FILE = 'wood-hand-tools.glb';
 // Where each lies on the bench (metres, the bench's own frame), axes: where the tool's own x and y point
+// (the rule lies this side of the board: behind it, he leaned over for it with his trunk 7 cm in the bench's edge)
 const WOOD_TOOL_HOME = {
   plane: { at: [-0.37, 0.90, 0.17], x: [-1, 0, 0], y: [0, 1, 0] },
-  rule: { at: [0.10, 0.90, -0.11], x: [-1, 0, 0], y: [0, 1, 0] },
+  rule: { at: [0.14, 0.90, 0.185], x: [-1, 0, 0], y: [0, 1, 0] },
   saw: { at: [0.62, 0.913, -0.050], x: [0, 0, -1], y: [-1, 0, 0] },
   chisel: { at: [0.70, 0.913, -0.02], x: [0, 0, -1], y: [0, 1, 0] },
   block: { at: [0.785, 0.90, 0.16], x: [0, 0, -1], y: [0, 1, 0] }
@@ -237,7 +238,7 @@ function woodClampSet(t, S, f) {
 async function woodClampUp(ctx, piece, on) {
       const u = ctx.model.userData, def = ctx.def, T = u.tools;
       if (!T || !piece || !T.clamp1 || !T.clamp2 || !woodClampSeat(piece, 0) || typeof indoorTrip === 'undefined' || !indoorTrip.pos) return false;
-      const f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0)), stand = woodAt(def, 0, 0.45), look = woodAt(def, 0, 0);
+      const f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0)), stand = woodAt(def, 0, WOOD_FLOOR[def.key].st[1]), look = woodAt(def, 0, 0);
       for (const [i, t] of (on ? [T.clamp1, T.clamp2] : [T.clamp2, T.clamp1]).entries()) {
         const n = on ? i : 1 - i, hands = woodToolHands(t), seat = woodClampSeat(piece, n);
         if (!seat) return false;

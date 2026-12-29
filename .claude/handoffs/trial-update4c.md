@@ -11,11 +11,19 @@ So far, ours: harvest true 1064 s (live 1250.6), grade true 2871.6, clear 3434.7
 ## Joined: fix/every-job 083479cc5 = a31dafeb8. TESTED SHA
 121 affected files (base 51bbc9f) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No save with a worn bicycle was loaded in the browser: tests/maintenance has it, and maintClearStale and maintCovered leave bicycles out.
 Small find, as on live: "Pacific Motors electric bike" counts as with engine and oil (garageNoEngine looks for "motor" in the name).
+Both garage replays on it, beside live: brakes truck true 1119 s (1259), he 0.63 s (2.87); mixer's oil true 933 (943), he 1.06 (2.62).
+## Joined: fix/fresh-eyes2 a6b6cfd79 = 59fca3b1d, a merge of its own (Jeremiah has not answered yet whether he likes the lens inside the LA train). TESTED SHA
+466 affected files (base 3ccce42) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No play of its own here.
+## Joined: fix/every-job2 27822c896 = 2d0896dc7, a merge of its own (Jeremiah has not seen the bicycle stand). TESTED SHA b40dc052e (with the cures below)
+137 affected files (base 59fca3b1d; north-woodshop failed by my table cure, cured in model and script), the 79 the last cure reaches again, both builds, smoke 0. Live's six saves on 7eb41cf89, one small cure earlier: nothing lost, 0 page errors, all machines clear (the one made in LA only at the second try: at the first he never got to LA on LIVE).
+A bicycle from an old save: made on live with tires 96, engine 75, oil 92 (bikesave.js, sv:make), loaded here: engine and oil gone, the rest kept; tire change on the stand true, 538 s, tires 0, bike home, no touch at the stand (2.2 s are the ladder he brought home first). Asked while he wheels the lawn mower home it is false: he is busy. To load a store: all-jobs.cjs open(), addInitScript with STORE, not for prep 'la' (only in my scratchpad's copy). Small find: on the ride home after the change he says the tires are getting bald (they count as new only when the job is booked).
+## Touches cured, played on b40dc052e
+haasvs1 0.10 to 0 s (js/cnc.js). Woodshop 7.61 to 0.70 s (live 7.11): the rule this side of the board (js/woodtools.js), 0.52 m at the low table (js/woodshop.js, model, script), the board no longer swung half a turn on every machine (tests/woodshop-milling measures it). LEFT: the board's quarter turn at the table saw 0.2 s, a shin at the low table's back 0.1 s and his bent thighs there 1.5 s (counted as seated), the spray booth's turntable 0.3 to 0.4 s. NOT cured.
 ## In work (coordinator, 08:29 UTC)
-1. Touches: woodshop at (34.6,-38.2) and (26.6,-36.5), he stands about 7 cm too close; then haasvs1. Trace first (scripts/all-jobs.cjs --trace 1).
+1. Touches: see above.
 2. machine:pcbmill was "not-ready" on both: a new game's circuit board line is not in its place. scripts/all-jobs-list.cjs now has prep 'line' for pcbline, pcbmill, laser (all of the line placed before the Workshop is built). NOT played yet.
 3. farmland:fence once to its end on both, with a high cap.
-4. final.sh tried with ten entries: FIRST=10 STEP=jobs. NOT run yet.
+4. final.sh: jobs step tried with ten entries, runs to its end. trips, saves (TRIPS=v1a, SAVES=X=1) and frames (WAYS=ab1 AREAS=town) NOT tried yet. says-nothing.txt: 29 entries that prove nothing, with Every job #2.
 What is next: "Next, for join #9" below.
 
 # Before: Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines

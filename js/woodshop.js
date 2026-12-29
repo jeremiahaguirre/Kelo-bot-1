@@ -956,6 +956,8 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       setCarriedObject(null, 0, { to: { x: ctr.x, y: ctr.y, z: ctr.z }, placed: o => { m.attach(o); } });
       await keloHandoffSettled();
       if (B.board.parent !== m) m.attach(B.board);
+      // (a board is the same end for end: it goes on the way he holds it. It was swung half a turn as it was squared up, one end 12 cm through his trunk)
+      if (B.board.quaternion.angleTo(new THREE.Quaternion().setFromAxisAngle(_wmY, pose.yaw)) > Math.PI * 0.75) B.board.quaternion.multiply(woodHalfTurn());
       const rip = { push: null };
       const grips = M.along ? woodRipHands(B, m, from, rip) : key === 'mitresaw' ? woodMitreHands(B, u, from) : woodBoardHands(B, from);
       // (at the sander the board goes to and fro past his reach at its ends, 23.5 cm short: his hands slide along it, BUG-166)
@@ -1313,7 +1315,7 @@ const WOOD_FLOOR = {
   woodlathe: { at: [10.2, -3.6, 0], size: [2.824, 1.822, 0.992], st: [-0.48, 0.70] },
   sanders: { at: [11.9, 2.6, -Math.PI / 2], size: [2.065, 1.788, 1.123], st: [0, 0.45] },
   woodbench: { at: [-2.8, 14.6, 0], size: [3.049, 1.441, 1.138], st: [0.10, 0.45] },
-  assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.45] },
+  assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.52] },   // (st: he bends his knees at a table this low: at 0.45 his thighs were 7 cm in its edge)
   clamprack: { at: [-2.8, 19.4, Math.PI], size: [2.56, 2.08, 0.352], st: [0, 0.45] },
   spraybooth: { at: [-10.6, 18.4, Math.PI], size: [3.84, 3.84, 2.4], st: [0, 0.90] },
   dryingrack: { at: [-6.6, 19.0, Math.PI], size: [1.44, 2.56, 0.88], st: [0, 0.45] },

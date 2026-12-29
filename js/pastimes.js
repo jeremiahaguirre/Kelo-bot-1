@@ -1120,7 +1120,7 @@ function updatePastimes(t) {
           f.position.y = 0.15 + (f.userData.h * fl) / 2;
           f.rotation.y = t * (0.6 + f.userData.i * 0.3);
         });
-        pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
+        if (!pastimeFire.away) pastimeFire.light.intensity = lit ? 2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25 : 0;
         pastimeFire.ember.material.emissiveIntensity = lit ? 1.1 : 0.05;
       }
       // Constellation fades after a while

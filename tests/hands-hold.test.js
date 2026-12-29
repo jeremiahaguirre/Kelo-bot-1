@@ -36,3 +36,8 @@ test('the hen house: the scraper blade lies on the board, its handle clears the 
   assert.ok(W.y - 0.509 >= 0 && W.y - 0.509 < 0.005, 'blade ' + W.y); for (const z of [-1.72, -1.4, -1.08]) if (z > B.from) assert.ok(W.y + W.slope * (z - B.from) + 0.012 < 0.6075, 'under the bar at ' + z);
   const pitch = +py.match(/\/ (\.\d+)\)\); p = \(top/)[1], half = pitch / 2 + 0.003; assert.ok(2 * half - 2 * 0.003 >= pitch - 1e-9, 'links reach each other');
 });
+test('fetch: the ball is in the palm that throws it and leaves from there; the beach fire is laid and lit by hand and burns down where it is', () => {
+  const c = js('companions.js'), i = js('itemuse.js'); assert.match(c, /await companionThrowArm\(\);[\s\S]{0,120}companionBallHand\(F\.ball\);\n\s+companionThrowVelocity/); assert.ok(!/F\.ball\.y \+= 0\.5/.test(c)); assert.match(c, /keloRightHand\.localToWorld\(_companionPalm/);
+  assert.match(i, /fire = await beachFireLay\(spot\)/); assert.match(i, /if \(fire\) fire\.userData\.out\(\)/); assert.ok(!/scene\.remove\(fire\)/.test(i));
+  assert.match(js('plantcare.js'), /siteShoreZ\(lakeX\)/);
+});

@@ -1,5 +1,6 @@
 # Update 4 join #11 (2026-12-29), branch trial/update4c. No PR, no AI lines. AT WORK
-Gates on 361439a (base 042530dc4): 594 of 594 affected files, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. NOT measured yet: frame times beside 042530dc4 (fix/hands-mind3's own were against b5ab460).
+TESTED SHA 0c258bc: 518 of 518 affected files (base 361439a; 361439a itself 594 of 594, base 042530dc4), both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. After it only notes.
+Frame times beside 042530dc4, High, noon, four readings, one copy: town +4.8, +0.2, -3.2, -2.2; LA street -2.9, +2.3, +0.1, -2.2: no loss seen, the scatter would hide one of 1 to 2 %.
 build:site FAILED from ebb7ca1 to 8fffbc9 (farmToolBack was a name twice). Never `npm run build:site | tail -1`: it hides the failure and leaves a half-built _site that plays; bs.sh here says so.
 ## BUG-684
 - (a), (b) as handed over were the check's fault: ov.js sat him in the seat without the machine's heading, the drawn machine stood turned from its bay. One build, 5dc3e338b: ov4.js 4 of 4 stuck, with the heading (ov4h.js) 0 of 4. ovh.js: 50 of 50 walk off, none waits, least room 0.39 u. EVERY play that puts him in a seat by script sets state.botRotY = v.rotY + PI/2 first.
@@ -7,6 +8,9 @@ build:site FAILED from ebb7ca1 to 8fffbc9 (farmToolBack was a name twice). Never
 - (c) cured: his body fits, the planner wants more room, he waited for good. js/findaway.js wayBody, wayBodyTry, wayBodyGo, wayPocket. hem2.js: forklift, north bay door, (10.27,5.36) 45 s stuck before, 5 to 7 s now. Cow: 5 of 5 (last.js). A script that moves a vehicle must look its meshes up anew (solidLookAll per MESH) or he walks through where it was not known yet.
 - The farm road's "pacing" at (325,-22) is a script that overwrites state.targetPos, same on live (pace.js).
 - (d) seed 23 took another course, no helicopter, stopped at 9:48. Found there: BUG-700, the mixer stuck in the concrete plant (190.8,-82.9), with Driving #75.
+- (d) again with the helicopter put at (184.1,-203.5) (helifly.x.js, hour 9): off at once, on with the same task, to 10:36; he had 0.60 u there, not the fault's 0.13. Under the lift: garage tires and oil pickup true, he 0 / 2.11 s (live 4.75 / 5.65).
+- OPEN, the coordinator decides: the last resort (solidShutIn, on live too) lets him through the house corner and the pickup parked against it: 0.7 s, live 0.5 (last.js q:house).
+## Joined: fix/hands-mind4 b1a4d21dc = 0c258bc, no conflict
 ## Joined: fix/hands-mind3 bf8d37b7b = 8fffbc9
 Conflicts only GEMINI.md and scripts/all-jobs.cjs (its pictures and hands, the trial's rules).
 ## Written, NOT played: point 4, towed tools lean with the ground (js/farm.js farmToolPitch, farmPitchBack)

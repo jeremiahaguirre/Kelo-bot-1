@@ -1,3 +1,38 @@
+# Hands and mind #3 (2026-12-29), on fix/hands-mind3 (from fix/hands-mind2 84de198fa). READ FIRST; #2's and #1's handoffs follow below
+
+@@STATUS@@
+
+## Seen in pictures and cured
+| what | cause | cure | seen after? |
+|---|---|---|---|
+| Farm stand: 140 s with his hands off the goods | machine movement as filler | stand-crate.glb now holds four flour bags and two punnets as nodes; the crate stands at his right hand, each piece out of it and onto the counter with both hands; the whole job 34 s | yes, film |
+| Grading and packing: the apple in his shin | farmPackPalm asked where the palm is while the arms were still being worked out | laid there in a frame hook after the arms (eggs too) | yes |
+| Collecting eggs: the basket hung in the air | held "between his palms", the one in the nest, the other at his knee | hangAt + hangLeft: by its handle in his left; reach option own: no swapping of sides | yes (then moved 8 cm further out, not looked at again) |
+| Bottling milk: 36 s, empty hands on the vat | nothing | milk-paddle.glb stands in the vat, he stirs | yes |
+| Cafe Solana: a white peg for a cup | never made | cafe-cup.glb, coffee sinks with every sip | yes |
+| Penthouse: "Making a coffee", no cup, no coffee | never made | the cup under the spout, the coffee runs in, he takes it and drinks | yes |
+| Lemonade: hand and cup inside the counter as he lowered it | he drank at the stall | to the rail with it | @@LEMON@@ |
+| Bench work (js/projects.js): "Sawing", "Measuring", "Sanding" with nothing in his hands | never given | saw, rule, block of js/woodtools.js out of the pack on his back and back into it | @@TOOLS@@ |
+| Orchard: "Off to work on the farm" while he pruned and picked | the way's card replaced the job's, nobody put it back | farm2OrchardRows says it again at every row; pruning cuts (farm2Lop), 30 s a row (was 120) | @@PRUNE@@ |
+| At the e-scooter (and anywhere) he stood typing, turned south | currentLocKey stayed "cyber" after he had left NetNode | js/scene.js: only within 6 units of it | @@PLUG@@ |
+| The ladder's end through the pickup | he turned before the bay | SOLAR_HOME_WAY turns at (19.6, -7.9) | @@LADDER@@ |
+
+## Seen, nothing to cure
+Farm: papers (pen), tank, robot's list, drinker, straw, grain, droppings board, sweeping, sharpening, greasing, sinks, squeegee, packing eggs. LA: arcade (stick and buttons), wiping off the make-up, casting office. Home: digging, reading on the couch, trying the lake water, feeding and watering plants, forms and concrete, screeding, shovelling the path, the hollow, the two viewpoints (beside the road).
+
+## OPEN
+- Picking apples: he holds the folded ladder and stands still at each row; no fruit goes into the bag. jobMinutesMs(2 + kg) a row.
+- Cards not seen yet: scripts/hands-cards.json ("not seen yet").
+- Rest of casting concrete, the balloon's card, the dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving: not begun by #3.
+- do:cookFoodOrder says "no order", do:testTheIce false, la:studio:star "not there" in the list: those cards could not be played.
+
+## The tool
+all-jobs.cjs: --known <file> keeps the list of jobs (saves two pages each start), --at '3,9' seconds of the pictures, --shots works outside chains. --group 5 is much quicker than 1.
+
+@@GATES@@
+
+---
+
 # Hands and mind #2 (2026-12-29), on fix/hands-mind2 (trial/update4c merged in; #1 inside). READ FIRST; #1's own handoff follows below
 
 STOPPED at the context limit. Points 1 to 3 are only PARTLY done, 4 and most of 5 NOT begun. Not ready to be joined.

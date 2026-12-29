@@ -11,8 +11,8 @@
 const KELO_DOORS = {
   pickup: { hinge: [0.98, -0.8], len: 1.21, out: [-0.09, 0.915, -0.87], in: [0.32, 0.80, -0.72], open: 1.1, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.63], [0.75, 0.12, -1.98], [1.1, 0.45, -2.15]], via: [0.06, -1.98], at: [0.16, -1.42] },
   // the road trucks: the handle low on the door, worked from the ground; he goes up their steps with the open door on his one side and the grab bar in his other hand
-  graintruck: { hinge: [2.9, -1.12], len: 1.34, s: 'r', out: [1.7, 1.23, -1.14], in: [2.13, 2.05, -0.97], rail: [1.93, 2.33], open: 0.85, way: [[0, 1.549, -1.43], [0.35, 1.65, -1.872], [0.6, 1.847, -2.133], [0.85, 2.08, -2.371]], via: [1.62, -2.2], at: [1.78, -1.7] },
-  dumptruck: { hinge: [2.03, -1.15], len: 1.30, s: 'r', out: [0.87, 1.30, -1.17], in: [1.26, 2.08, -1.00], rail: [1.06, 1.46], open: 0.92, way: [[0, 0.61, -1.46], [0.35, 0.78, -1.92], [0.75, 1.11, -2.34], [0.92, 1.29, -2.46]], via: [0.84, -2.25], at: [1.12, -1.72] },
+  graintruck: { look: [-0.48, -0.4], hinge: [2.9, -1.12], len: 1.34, s: 'r', out: [1.7, 1.23, -1.14], in: [2.13, 2.05, -0.97], rail: [1.93, 2.33], open: 0.85, way: [[0, 1.549, -1.43], [0.35, 1.65, -1.872], [0.6, 1.847, -2.133], [0.85, 2.08, -2.371]], via: [1.62, -2.2], at: [1.78, -1.7] },
+  dumptruck: { look: [-0.35, -0.25], hinge: [2.03, -1.15], len: 1.30, s: 'r', out: [0.87, 1.30, -1.17], in: [1.26, 2.08, -1.00], rail: [1.06, 1.46], open: 0.92, way: [[0, 0.61, -1.46], [0.35, 0.78, -1.92], [0.75, 1.11, -2.34], [0.92, 1.29, -2.46]], via: [0.84, -2.25], at: [1.12, -1.72] },
   excavator: { hinge: [-0.43, -1.13], y0: 0.73, len: 1.2, back: true, out: [0.695, 1.22, -1.18], in: [0.2, 1.58, -1.075], rail: [-0.18, 0.58], open: 0.8, first: 0.8, take: 0.3, leave: 0.9, turn: [0.72, 0.4], way: [[0, 0.971, -1.526], [0.5, 0.951, -1.88], [0.8, 0.656, -1.96]], via: [0.7, -1.88], at: [0.683, -1.83] },
   // the roller's cab is wide: from the seat he does not reach the door. He takes the rail (at his shoulder's height as he stands on the step) near its hinge,
   // stands by the seat till it is shut and sits down then; getting out he opens it from there. slow: the least of the climb's pace while the door comes after him; stop: where in the
@@ -39,6 +39,12 @@ KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -
 const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06, nearer: 0.08 * 1.6 };
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
+// Where he looks as he walks round the open door and shuts it from the ground: [aside, + away from the hand on it; up is under 0], rad: js/kelo-ik.js. A door may have its own (`look`)
+const KELO_DOOR_LOOK = [0, -0.25], _kdLook = { x: 0, y: 0 };
+function keloDoorLook() {
+  const S = keloDoor; if (!S || S.dir !== 'out' || S.part !== 'walk') return null;
+  const L = S.K.look || KELO_DOOR_LOOK; _kdLook.y = (S.s === 'l' ? -1 : 1) * L[0]; _kdLook.x = L[1]; return _kdLook;
+}
 const _kdA = new THREE.Vector3(), _kdB = new THREE.Vector3(), _kdC = new THREE.Vector3(), _kdS = new THREE.Vector3(), _kdH = new THREE.Vector3();
 // Whether there is room to open it all the way and go round it, where the vehicle stands: asked once a place
 function keloDoorRoom(m, K) {

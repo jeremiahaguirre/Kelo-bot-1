@@ -804,6 +804,8 @@ function fcamSightLine(P, w, stop) {
   for (const q of fcamNear) {
     if (!q.solid || !(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
     if (typeof fcamIsHis === 'function' && (fcamIsHis(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
+    // (the back of the chair he sits on or stands at never fades for his hands, fcamLowBeside: taken for one that does, it hid them in the Sky Lounge as long as he sat)
+    if (stop < 0.5 && !fcamFades.has(q.o) && typeof fcamLowBeside === 'function' && q.box && fcamLowBeside(q)) { fcamSight.wall = true; return 1; }
     if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
     return 1;
   }

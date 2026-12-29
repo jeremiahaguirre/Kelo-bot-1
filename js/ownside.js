@@ -27,7 +27,7 @@ function ownSidePlaces(v, own) {
 function ownSideFree(v, P, q) {
       const a = ownSideAt(v, q.x, q.z); if (q.hand) return !boardingSpotInside(a);   // (from there the door's own way leads him)
       const b = ownSideAt(v, P.foot.x, P.foot.z);
-      for (const k of [0, 0.35, 0.7]) if (boardingSpotInside({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k })) return false;
+      for (const k of [0, 0.35]) if (boardingSpotInside({ x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k })) return false;
       return true;
     }
 // Can he get out there as he should? With a door he works by hand only from where he stands to work it (further along it opened and shut by

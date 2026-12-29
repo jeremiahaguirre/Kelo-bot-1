@@ -145,10 +145,11 @@ describe('shaders are ready before the first picture', () => {
       shaderWarmFirst.hold = true;`);
     assert.equal(g.run('seen()'), 'near,everywhere', 'before the lens has its place');
     assert.equal(g.run('shaderWarmFirst.lens = 5; seen()'), 'near,ahead,everywhere');
-    g.run(`shaderWarmFirst.hold = false; shaderWarmFirst.rest = true; shaderWarm.asking = true; shaderWarm.calm = false; var built = 0; shaderWarmBuild = () => { built++; }; shaderWarmWalk = () => {}; shaderWarmLink = () => driver; steadyLightsFrame = () => {}; var driver = false;`);
+    g.run(`shaderWarmFirst.hold = false; shaderWarmFirst.rest = true; shaderWarm.asking = true; shaderWarm.calm = false; var built = 0, L = renderer.info.programs, had = L.length; shaderWarm.queue = ['new', 'shared', 'shared', 'new', 'new', 'new']; shaderWarmBuild = () => { built++; if (shaderWarm.queue.shift() === 'new') L.push({}); }; shaderWarmWalk = () => {}; shaderWarmLink = () => driver; steadyLightsFrame = () => {}; var driver = false;`);
     g.run('shaderWarmFrame(t)'); assert.equal(g.run('built'), 0, 'the driver is still at some');
-    g.run('driver = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('built'), 1); assert.equal(g.run('shaderWarm.perFrame'), g.run('SHADER_WARM.PER_FRAME'));
-    g.run('driver = false; shaderWarm.calm = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('shaderWarmFirst.rest'), false, 'all of it is there: as ever'); assert.equal(g.run('built'), 3);
+    g.run('driver = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('L.length - had'), 2, 'one new shader each time the driver is free, not three (BUG-646)'); assert.equal(g.run('built'), 4, 'what shares a shader already there waits for nothing');
+    g.run('shaderWarm.asking = true; driver = false; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('L.length - had'), 2, 'nor another while it is at one'); assert.equal(g.run('shaderWarm.perFrame'), g.run('SHADER_WARM.PER_FRAME'));
+    g.run('driver = false; shaderWarm.calm = true; shaderWarmFrame(t); shaderWarmFrame(t);'); assert.equal(g.run('shaderWarmFirst.rest'), false, 'all of it is there: as ever'); assert.equal(g.run('built'), 6);
   });
   it('the reflections are made once before the first picture, for the light it has; a photo without weight at that hour changes nothing', () => {
     const real = fs.readFileSync(path.join(__dirname, '..', 'js', 'realism.js'), 'utf8'), cut = (a, b) => real.slice(real.indexOf(a), real.indexOf(b));

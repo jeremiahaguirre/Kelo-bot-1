@@ -865,7 +865,10 @@ function steadyLightsFrame(cam, inPlay = false) {
       const real = { point: 0, spot: 0 };
       for (const kind in count) {
         // The steady count grows (once) when more real lights are on than it allows
-        if (!wait && count[kind] > S.want[kind]) { S.want[kind] = count[kind] + STEADY_LIGHTS_ROOM; S.grown++; }
+        // (behind the black it grows at once, but a world that has its count already grows only for lamps that shine, as in play: the train to LA
+        // brings two, and by day several of home's stand at zero. 133 of home's shaders were made for 17 lamps and every picture drew with 15. BUG-646)
+        const spare = S.made && S.want[kind] > 0 && !shaderWarmFirst.hold;
+        if (!wait && (spare ? lit : count)[kind] > S.want[kind]) { S.want[kind] = count[kind] + STEADY_LIGHTS_ROOM; S.grown++; }
         if (count[kind] <= S.want[kind]) {
           if (S.held.size) S.held.forEach(l => { if (steadyLightsKind(l) === kind) steadyLightsHold(l, false); });
           real[kind] = count[kind];
@@ -951,9 +954,14 @@ function shaderWarmFrame(now) {
       shaderWarmWalk(typeof now === 'number' ? now : performance.now());
       // (what the first picture did without: a few at a time, the next when the driver has those. What he turns to waits for no others)
       if (shaderWarmFirst.rest && shaderWarm.calm) shaderWarmFirst.rest = false;
-      if (shaderWarmFirst.rest) shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
+      // (one new shader at a time: three asked for together kept every core at it, BUG-646. Materials that share one already there cost next to nothing)
       const t0 = performance.now(), spent = () => performance.now() - t0 > SHADER_WARM.ONE_MS;
-      if (!(shaderWarmFirst.rest && shaderWarm.asking)) shaderWarmBuild();
+      if (!shaderWarmFirst.rest) shaderWarmBuild();
+      else if (!shaderWarm.asking) {
+        const L = renderer.info.programs, had = L.length;
+        for (let n = 0; n < SHADER_WARM.PER_FRAME_MAX && shaderWarm.queue.length && L.length === had && !spent(); n++) { shaderWarm.perFrame = 1; shaderWarmBuild(); }
+        shaderWarm.perFrame = SHADER_WARM.PER_FRAME;
+      }
       // (one of the three a frame: a shader asked for, one taken up and a picture sent, 10 to 30 ms each, made one frame in the first half minute too long)
       if (spent()) shaderWarm.asking = true; else shaderWarm.asking = !shaderWarmLink(SHADER_WARM.LINK_MS);
       shaderWarmLetGo(performance.now());

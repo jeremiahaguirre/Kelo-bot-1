@@ -732,11 +732,11 @@ function laPrepareShaders(objects, cam) {
       finally { if (renderer.getRenderTarget() !== was) renderer.setRenderTarget(was); }
     }
 // All of these things' shaders, one new one at a time and the next when the driver has it (one that compiles in the background
-// gets several): asked for together, a picture waited for all of them. around(fn): what must be so while asking.
+// gets two): asked for together, a picture waited for all of them. around(fn): what must be so while asking.
 async function laPrepareInFrames(objects, cam, slice = LA_SLICE_MS, around = fn => fn()) {
       const kinds = laShaderKinds(objects), L = renderer.info.programs, seen = slice === LA_SLICE_SEEN_MS;
       const calmUntil = performance.now() + 20000;   // (a slow machine: not for so long that the train is late)
-      const parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile')), most = parallel ? (seen ? 2 : 8) : 1;
+      const parallel = Boolean(renderer.extensions && renderer.extensions.has('KHR_parallel_shader_compile')), most = parallel ? 2 : 1;   // (eight at once behind the black may take every core of a laptop: BUG-646)
       const frame = async () => { await keloNextFrame(); if (laTrip.abort) throw new Error('aborted'); };
       if (!seen) shaderWarm.away++;   // (behind the black nothing else is asked for meanwhile)
       try {

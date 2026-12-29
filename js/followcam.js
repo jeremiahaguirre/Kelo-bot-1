@@ -1169,6 +1169,8 @@ function fcamFovStep(dt) {
 // A long turn, more than a quarter of the way round him: by the side on which no vehicle stands between. He had got out of the grader and walked towards the lens, and
 // it swung round behind him through the grader's cab. With one on both sides it waits where it is, he in the picture, till he has come past (FCAM_WAY_S at most).
 // Looked at a few times a second until it turns; then that way till it is nearly done
+// (nor through the house he has just come out of: turning on NetNode's step the lens came round between him and the front, past his face)
+const fcamHouseBehind = (V, y) => { const c = Math.cos(FCAM_OUT.pitch); return fcamHouseAt(V.s, Math.sin(y) * c, Math.sin(FCAM_OUT.pitch), Math.cos(y) * c) < FCAM_OUT.dist * 0.8; };
 const FCAM_WAY_S = 4;
 function fcamWayRound(V, d, dt) {
   if (Math.abs(d) < 0.9) { V.wayTo = 0; V.wayT = 0; return d; }
@@ -1177,7 +1179,7 @@ function fcamWayRound(V, d, dt) {
   if (!V.wayTo) {
     V.wayT = (V.wayT || 0) + dt; if (now - (V.wayAt || 0) < 150) return 0;
     V.wayAt = now;
-    const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
+    const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity || fcamHouseBehind(V, exploreCam.goal.yaw + way * t)) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
     if (a && b && V.wayT < FCAM_WAY_S && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
     V.wayTo = Math.sign(b < a ? other : d);
   }

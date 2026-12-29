@@ -16,7 +16,7 @@ function world(things, lens, { leaf = null } = {}) {
     EXPLORE_ARM_AXES: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([x, y, z]) => ({ x, y, z })) });
   const explore = fs.readFileSync(path.join(__dirname, '../js/explore.js'), 'utf8'), i = explore.indexOf('function exploreArmLensClear('), lensClear = explore.slice(i, explore.indexOf('\n    }', i) + 6);
   vm.runInContext(cut('function fcamWrapAngle(', 'function fcamNoteUserOrbit') + cut('const fcamGeos', '// A whole city was thrown away') + cut('function fcamClear(', '// Which way is behind him') + lensClear + '\n' + cut('const FCAM_CAB =', '// Where the view belongs on foot')
-    + cut('const FCAM_WAY_S', '// Right behind him is no room') + 'const FCAM_OUT = { dist: 6.2, pitch: 0.24 }, FCAM_IN = { dist: 3.7, pitch: 0.15 };\n'
+    + 'const fcamHouseBehind = () => false;\n' + cut('const FCAM_WAY_S', '// Right behind him is no room') + 'const FCAM_OUT = { dist: 6.2, pitch: 0.24 }, FCAM_IN = { dist: 3.7, pitch: 0.15 };\n'
     + 'globalThis.look = (truckToo = true) => { const l = []; scene.traverse(o => { if (o.isMesh && (truckToo || !(fcamVehicleOf(o) === vehicleMeshes.v1))) l.push(o); }); fcamLook(l); }; globalThis.R = { C: fcamCab, step: fcamCabStep, lens: fcamCabLens, way: fcamWayRound, behind: fcamBehindIt, sees: fcamCabSees };', ctx);
   return { ctx, view, scene, truck };
 }

@@ -2861,6 +2861,7 @@ function runFreeQueue() {
       // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
       // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
+      if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }   // (what is in his arms first, BUG-699)
       const i = freeQueue.findIndex(j => j.notBefore <= now);
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];
@@ -2982,7 +2983,8 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       const leftover = typeof supplyNote === 'function' ? supplyNote(item) : '';
       const whatFor = typeof intendedUseOf === 'function' ? ` It is ${intendedUseOf(item)}${leftover ? ` (${leftover})` : ''}: only use it for that.` : '';
       const howFood = cat === 'food' ? ` You just ate some of it, so you feel fuller${leftover ? ` and put the rest away (${leftover})` : ''}.${taste ? ` It tasted ${taste.flavour.note} (you ${taste.liked === 'neutral' ? 'felt neutral about' : taste.liked === 'likes' ? 'liked' : 'disliked'} it); describe that real taste.` : ''}` : '';
-      await decideNextAction(
+      // (a new printer is on its way to its bench already: nothing to decide, and nothing that leads him elsewhere with it in his arms)
+      if (!(typeof jobKept === 'function' && jobKept())) await decideNextAction(
         `${giver} just gave you ${item} (${cat}).${entry.note ? ` Their note: "${entry.note}".` : ''}${howFood}${whatFor} Decide for yourself what to do with it: use it for what it's for, share it, save it for later, or ignore it for now.`,
         `Gift from ${giver}`,
         { focus: item }
@@ -3064,7 +3066,9 @@ function lifeStillOnTheWay(now = Date.now()) {
     }
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
-      if (!keloIsFree() || freeJobSoon()) return;
+      if (!keloIsFree()) return;
+      if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }
+      if (freeJobSoon()) return;
       // What he had to leave because every way to it was shut comes first of all (js/findaway.js)
       if (typeof wayKeptGo === 'function' && wayKeptGo()) return;
       // Tidy first: new things he is still holding go to the Storehouse

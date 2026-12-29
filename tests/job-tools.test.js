@@ -82,3 +82,21 @@ test('the game loaded in the middle of a job: what he had out is in his hands at
   run(`state.riding = null; storeCopiesToPutBack = () => []`);
   assert.equal(run('jobHeldAtLoad()'), false);
 });
+
+test('BUG-699: what he carries for a step of its own is in his arms only while that step runs, else it is set down by hand', async () => {
+  run(`carriedObject = null; jobLaid.length = 0; log = []; storeCopiesOut = () => []; state.riding = null; state.isBusy = state.isBuilding = state.isPracticing = state.isCollectingMail = state.isSleeping = false; keloHandoffDispose = () => {};
+    var began = 0, answer = false, press = () => { const o = model('A 3D printer'); Object.assign(o.userData, { jobTool: true, onFoot: true, go: async () => { began++; return answer; } }); carriedObject = o; return o; };`);
+  // the step gives up: down with it, and it lies there
+  run(`press()`); assert.equal(await run(`jobKeptGo()`), false); assert.deepEqual(json(`[began, carriedObject, jobLaid.map(l => l.name), state.isPracticing]`), [1, null, ['A 3D printer'], false]);
+  // while the step runs nobody takes it from him; busy with something else it is not begun either
+  run(`jobLaid.length = 0; press().userData.underWay = true`); assert.equal(await run(`jobKeptGo()`), false); assert.equal(run(`began`), 1); assert.equal(run(`jobKept()`), null);
+  run(`carriedObject.userData.underWay = false; state.isCollectingMail = true`); await run(`jobKeptGo()`); assert.equal(run(`began`), 1); run(`state.isCollectingMail = false`);
+  // an ordinary tool is none of this
+  run(`carriedObject = model('A sturdy shovel'); carriedObject.userData.jobTool = true`); assert.equal(run(`jobKept()`), null); run(`carriedObject = null`);
+});
+test('BUG-699: the free queue and his free time wait until what is in his arms has had its step; the mail begins it in the same moment', () => {
+  const r = f => fs.readFileSync(path.join(JS, f), 'utf8'), a = r('agent.js'), q = a.slice(a.indexOf('function runFreeQueue'), a.indexOf('function runFreeQueue') + 1600);
+  assert.ok(q.indexOf('jobKeptGo(); return;') > 0 && q.indexOf('jobKeptGo(); return;') < q.indexOf('freeQueue.findIndex'));
+  assert.match(r('postoffice.js'), /state\.isCollectingMail = false;\n\s+if \(typeof jobKeptGo === 'function'\) jobKeptGo\(\);/);
+  assert.match(r('storehouse.js'), /printerNotShelved\(i\.name\)/); assert.match(r('printer.js'), /delete p\.laid;\n\s+if \(typeof invalidateStoreCache/);
+});

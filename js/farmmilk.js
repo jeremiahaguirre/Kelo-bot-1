@@ -9,7 +9,7 @@ const FARM_MILK = {
   cow: { x: 3, stand: 1.35, slide: 1.62, hw: 0.7, gate: 3.52, inZ: 2.67, outZ: -0.37, ms: 210 },   // (ms: seconds in the box: washed, cupped, milked, sprayed)
   arm: { x: 0.68, y: 0.1 }, lamp: { x: -1.5, y: 2.1, z: 0, lit: 19, day: 14, distance: 13, decay: 1.4 },
   windows: [['f', -2.85, 1, 1.2, 2.15], ['b', -2.1, 1.2, 1.75, 2.35], ['w', 0.1, 0.9, 1.3, 2.2], ['w', 2, 1.2, 1.3, 2.2], ['e', -1.8, 1.2, 1.6, 2.3], ['e', 1.8, 1.2, 1.6, 2.3]],
-  vat: { at: [-2.635, -1.0], l: [-3.05, 0.945, -0.85], r: [-3.05, 0.945, -1.15] },
+  vat: { at: [-2.635, -1.0], l: [-3.05, 0.945, -0.85], r: [-3.05, 0.945, -1.15], paddle: { file: 'items/milk-paddle.glb', metres: 0.78, foot: [-3.22, 0.5, -1.07], hand: [-2.985, 1.115, -1.07] } },
   fill: { stand: -2.86, z: 0.95, deck: 0.72, near: -3.305, far: -3.395, pitch: 0.1, row: 0.045, grip: 0.215, front: 0.1, lever: [-3.22, 1.11, 1.31], pull: 0.13, from: [0.32, 0.32], to: [1.78, 2.24], up: 0.256 },
   gauge: { at: [-2.25, -1.68], button: [-2.25, 1.06, -2.05], rest: [-2.4, 0.93, -2.07] }, screen: { at: [0.13, 0.65], touch: [0.553, 1.17, 0.8], rest: [0.553, 1.06, 0.5] },
   sink: { at: [-0.31, -2.05], bowl: [0.13, 0.76, -1.95], rim: [0.06, 0.815, -2.28] }, rail: { at: [-0.45, 3.36], y: 1.0, x: -0.45, z: 3.755 }, sweep: [[-2.1, 1.0], [-1.3, 1.0], [-0.5, 1.0]],
@@ -110,7 +110,7 @@ function farmMilkFrame(now) {
       const lx = L.x, lz = L.z, M = S.man, near = (typeof fcamInFarmDoor === 'function' && fcamInFarmDoor('milkhouse', M.x, S.hd)) || Math.abs(hx - M.x) < 3.6 && hz > 1.6 && hz - S.hd < M.near && !state.riding && (hz < S.hd + 0.1 || (Math.abs(hx - M.x) < 0.9 && hz - S.hd < 1.3) || farmMilkIn(farmBoundFor()));   // (not for one who only walks by: the whole inside was drawn for him)
       C.man = Math.max(0, Math.min(1, C.man + (near ? dt : -dt) * 2.2)); farmMilkCow(dt * farmFastK()); const K = S.cow;
       farmMilkSet(D.man, e(C.man) * M.swing, M.hinge, M.z); farmMilkSet(D.cowin, 0, 0, 0, -e(C.door[0]) * K.slide); farmMilkSet(D.cowout, 0, 0, 0, -e(C.door[1]) * K.slide); farmMilkSet(D.gatein, e(C.gate[0]) * 1.5, K.gate, K.inZ); farmMilkSet(D.gateout, -e(C.gate[1]) * 1.52, K.gate, K.outZ); farmMilkSet(D.arm, 0, 0, 0, e(Math.min(1, C.arm * 1.5)) * S.arm.x, e(Math.max(0, C.arm * 3 - 2)) * S.arm.y); farmMilkSet(D.lever, 0, 0, 0, 0, -C.lever * S.fill.pull);
-      const show = C.drawn = inside || (out < S.see && ((lz > S.hd && (C.man > 0 || C.door[0] > 0)) || (lz < -S.hd && C.door[1] > 0))); for (const q of g.userData.inner) farmInShow(q, show); for (const q of g.userData.small || []) farmInShow(q, out < S.see); farmMilkCrates(show, he); if (show && !C.squeegee && farmGlbScene('milkhouse')) { C.squeegee = farmMilkPiece('squeegee'); farmMilkRail(C.squeegee); } if (C.squeegee && !C.out) farmInShow(C.squeegee, show);
+      const show = C.drawn = inside || (out < S.see && ((lz > S.hd && (C.man > 0 || C.door[0] > 0)) || (lz < -S.hd && C.door[1] > 0))); for (const q of g.userData.inner) farmInShow(q, show); for (const q of g.userData.small || []) farmInShow(q, out < S.see); farmMilkCrates(show, he); if (show && !C.squeegee && farmGlbScene('milkhouse')) { C.squeegee = farmMilkPiece('squeegee'); farmMilkRail(C.squeegee); } if (C.squeegee && !C.out) farmInShow(C.squeegee, show); if (show && !C.paddle) farmMilkPaddleLoad(); if (C.paddle) farmInShow(C.paddle, show);
       const dark = typeof skyDarkness === 'function' ? skyDarkness() : 0, on = he || inside || (show && dark > 0.25); C.k = Math.max(0, Math.min(1, C.k + (on ? dt : -dt) / 0.5)); for (const m of C.lens) m.emissiveIntensity = 1.1 * C.k; farmInGlass(g, show, dt, C.k * dark); { const P = g.userData.panes, q = g.userData.doorPane; if (P && q) { q.opacity = 1 - 0.72 * P.k; q.emissiveIntensity = P.m.emissiveIntensity; } }
       if (on && show) { if (!farmHouse.lamp) { const P = FARM_HOUSE.lamp; farmHouse.lamp = new THREE.PointLight(P.colour, 0, P.distance * FARM_U, P.decay); scene.add(farmHouse.lamp); } const l = farmHouse.lamp, P = S.lamp, c = (he ? hx : lx) > 0.65 ? 2.0 : P.x; farmMilkV(c, P.y, Math.max(-2.4, Math.min(2.4, he ? hz : lz)), l.position); l.color.setHex(0xfff4e4); l.intensity = C.k * (P.lit * dark + P.day * (1 - dark)); l.distance = P.distance * FARM_U; l.decay = P.decay; l.visible = true; C.lampOn = true; }   // (one real light for all the farm's rooms, he is never in two)
       else if (C.lampOn && farmHouse.lamp) { const P = FARM_HOUSE.lamp; C.lampOn = false; farmHouse.lamp.distance = P.distance * FARM_U; farmHouse.lamp.decay = P.decay; farmHouse.lamp.intensity = 0; farmHouse.lamp.visible = false; }
@@ -153,7 +153,9 @@ async function farmMilkCarry(c, z) {
 async function farmMilkBottles(L) {
       const S = FARM_MILK, F = S.fill, C = farmMilk, l = new THREE.Vector3(), r = new THREE.Vector3(), a = farmMilkV(...S.vat.l), b = farmMilkV(...S.vat.r); if (!(await farmShedStand(farmMilkSpot(...S.vat.at, -1, 0)))) return false; C.work = true;
       try {
-        if (!(await farmShedWork(jobMinutesMs(1.2), t => { l.copy(a); r.copy(b).setY(b.y + Math.max(0, Math.sin(t / 2600)) * 0.05 * FARM_U); return { l, r }; }))) return false;
+        // (his left hand on the vat's rim, with his right he stirs: he stood there 36 s with nothing in his hands)
+        await farmUntil(() => C.paddle, 6000); const T = jobMinutesMs(1.2);
+        const ok = await farmShedWork(T, t => { l.copy(a); if (!C.paddle) { r.copy(b); return { l, r }; } const k = farmLifeSmooth((t - 900) / 1200) * farmLifeSmooth((T - 900 - t) / 1200); farmMilkPaddle(t / 1000 * 2.1, k); r.copy(C.paddle.userData.hand); return { l, r }; }); if (C.paddle) farmMilkPaddle(0, 0); if (!ok) return false;
         await farmUntil(() => C.crates, 8000); if (!C.crates) return true; if (C.crates.used) farmMilkFresh(); farmSay('Filling the bottles', '🍼', 'Four at a time under the spouts, then the caps on, then the next row.');
         for (let i = 0; i < 2; i++) {
           const c = C.crates.at[i], P = (x, z, y = 0) => farmMilkV(x, F.deck + y, z); if (!(await farmShedStand(farmMilkSpot(F.stand, F.from[i], -1, 0)))) return false; C.crates.used = 1;
@@ -172,6 +174,16 @@ async function farmMilkBottles(L) {
       } finally { C.work = false; C.lever = 0; clearKeloReach(); }
     }
 function farmMilkPiece(name) { const g = new THREE.Group(); farmMilkGeo(name).forEach(q => { const m = new THREE.Mesh(q.geo, q.mat); m.castShadow = true; g.add(m); }); g.name = 'farmMilk:' + name; g.userData.solidPass = 'in his hands'; g.userData.ownSize = true; g.scale.setScalar(FARM_U); return g; }
+// The stirrer stands in the pasteurizer's vat, leaning on its rim; a: how far round, k: how far from its rest. Its rod always passes through his hand
+function farmMilkPaddle(a, k) {
+      const C = farmMilk, o = C.paddle, P = FARM_MILK.vat.paddle, z = Math.sin(a) * 0.075 * k, y = (1 - Math.cos(a * 2)) * 0.028 * k; if (!o) return; const f = o.userData.foot || (o.userData.foot = new THREE.Vector3()), h = o.userData.hand || (o.userData.hand = new THREE.Vector3());
+      farmMilkV(P.foot[0], P.foot[1] + y, P.foot[2] + z * 0.8, f); farmMilkV(P.hand[0], P.hand[1] + y, P.hand[2] + z, h); const long = Math.hypot(P.hand[0] - P.foot[0], P.hand[1] - P.foot[1]) * FARM_U; o.quaternion.setFromUnitVectors(FARM_MILK_UP, f.sub(h).negate().normalize()); o.position.copy(h).addScaledVector(f, -long);
+    }
+const FARM_MILK_UP = new THREE.Vector3(0, 1, 0);
+function farmMilkPaddleLoad() {
+      const C = farmMilk; if (C.paddle || C.paddleAsked || typeof THREE.GLTFLoader !== 'function') return; C.paddleAsked = true;
+      loadRealModelFile(FARM_MILK.vat.paddle).then(m => { if (!m || C.paddle) return; C.paddleAsked = false; if (!farmMilkMade()) return; const g = new THREE.Group(); g.add(copyRealModel(m)); g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(FARM_U); g.name = 'farmMilk:paddle'; g.userData.itemName = 'A milk stirrer'; g.userData.ownSize = true; g.userData.solidPass = 'in his hands'; g.visible = false; scene.add(g); C.paddle = g; farmMilkPaddle(0, 0); });
+    }
 // The squeegee hangs on its rail; out of there while he has it
 function farmMilkRail(tool) { farmMilkV(FARM_MILK.rail.x, 0.14, FARM_MILK.rail.z, tool.position); tool.rotation.set(0, 0, 0); tool.visible = true; if (tool.parent !== scene) scene.add(tool); }
 async function farmMilkWash() {

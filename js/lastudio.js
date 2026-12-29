@@ -1698,15 +1698,6 @@ function laMakeupHeadPoint(local) {
       keloHead.updateMatrixWorld(true);
       return keloHead.localToWorld(new THREE.Vector3(local.x, local.y, local.z));
     }
-// where a held thing lying across him (along his right, like the brush and the wipe in his hands) is set so that its
-// right-hand end (the brush's bristles) comes to the point, lifted off it toward his front by fwd (game units)
-function laMakeupTip(point, kind, fwd) {
-      const s = LA_MAKEUP_SIZE[kind], U = LA_U, q = keloGroup.getWorldQuaternion(new THREE.Quaternion());
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), front = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-      return point.clone().addScaledVector(right, -s[0] * U / 2).addScaledVector(front, fwd).add(new THREE.Vector3(0, -s[1] * U / 2, 0));
-    }
-// the middle of each cheek (head frame), from the blush he wears there
-const LA_CHEEKS = [{ x: -0.15, y: 0.2, z: 0.3 }, { x: 0.15, y: 0.2, z: 0.3 }];
 // he steps up to the counter, to its left or right part, facing the mirror
 async function laMakeupStep(cs, x) {
       const C = LA_MAKEUP_COUNTER, at = laShopToLocal(cs, x, C.standZ), here = typeof laHere === 'function' ? laHere() : null;
@@ -1721,24 +1712,24 @@ async function laMakeupStep(cs, x) {
 async function laHandsReady() {
       for (let i = 0; i < 40 && typeof keloHandoffCan === 'function' && !keloHandoffCan(); i++) await laWait(100);
     }
-// what he holds goes to a point (his hands take it there), touches it and comes back into his hands
-async function laMakeupTouch(to, onTouch) {
-      let left = null;
+// The brush and the wipe stay in his fist from the counter to his face and back, and it is his arm that dips, dabs and wipes (BUG-689: at every touch
+// they were laid on his cheek and picked up off it again, and between two touches his hand was empty). end: the length axis from his fist to its tip
+function laMakeupFist(kind) {
+      const U = LA_U, to = new THREE.Vector3(-0.66, 0.42, -0.62).normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), to);
+      return kind === 'brush' ? { at: [-0.03 * U, 0.008 * U, 0], thick: 0.006 * U, q } : { at: [-0.032 * U, 0, 0], thick: 0.004 * U, q };
+    }
+async function laMakeupPose(act, ms, at = 0, onAt = null) {
       await laHandsReady();
-      await laCostumeWait(fin => setCarriedObject(null, 0, { to, placed: o => { left = o; if (onTouch) onTouch(); fin(); } }), 3000);
-      if (!left) return false;
-      // (the same one, up again from where it is: a copy of it was seen beside it)
-      if (left.parent !== scene) scene.attach(left);
-      if (left.scale.x === 1) left.scale.x = 1.0001;
-      const p = left.getWorldPosition(new THREE.Vector3());
-      setCarriedObject(left, 0, { from: { x: p.x, y: p.y, z: p.z }, lies: true });
-      await laWait(1100);
-      return true;
+      const pose = () => keloAction(act);
+      indoorTrip.pose = pose;
+      try { await laWait(at); if (onAt) onAt(); await laWait(ms - at); } finally { if (indoorTrip.pose === pose) indoorTrip.pose = null; }
+      await laWait(450);
     }
 // he takes a thing off the counter (a copy goes into his hands from where it lies)
-async function laMakeupTake(holder, fromPoint) {
+async function laMakeupTake(holder, fromPoint, fist = null) {
       await laHandsReady();
       const copy = holder.clone(true); copy.visible = true;
+      if (fist) copy.userData.fist = fist;
       if (copy.scale.x === 1) copy.scale.x = 1.0001;
       setCarriedObject(copy, 0, fromPoint ? { from: fromPoint } : { from: holder });
       await laWait(1300);
@@ -1758,11 +1749,10 @@ async function laMakeupOn(W, wear, worn) {
           if (!B || !P || !B.holder.visible) continue;
           await laMakeupStep(cs, C.right);
           state.moodTitle = 'Brushing on blush';
-          await laMakeupTake(B.holder);
+          await laMakeupTake(B.holder, null, laMakeupFist('brush'));
           // dipped in the palette, then on each cheek
-          await laMakeupTouch(laMakeupTip(laMakeupWorld(cs, P.x, P.y + LA_MAKEUP_SIZE.palette[1] * LA_U, P.z), 'brush', 0).add(new THREE.Vector3(0, LA_MAKEUP_SIZE.brush[1] * LA_U / 2, 0)));
-          let k = 0;
-          for (const ch of LA_CHEEKS) await laMakeupTouch(laMakeupTip(laMakeupHeadPoint(ch), 'brush', LA_MAKEUP_SIZE.brush[1] * LA_U / 2), () => { if (k++ === 0) { wearIt(w); kit.blush = w; } });
+          await laMakeupPose('brushDip', 1500);
+          await laMakeupPose('brushCheeks', 5600, 1000, () => { wearIt(w); kit.blush = w; });
           // the brush back where it was
           await laMakeupPut(laMakeupWorld(cs, B.x, B.y, B.z), o => { if (o.parent) o.parent.remove(o); B.holder.visible = true; });
         } else {
@@ -1790,10 +1780,9 @@ async function laMakeupOff(W) {
         // a wipe out of the pack (from its top), over each cheek, then left by the pack
         const wipe = laMakeupThing('wipe');
         wipe.userData.popOk = 'drawn out of its pack';
-        await laMakeupTake(wipe, laMakeupWorld(cs, Wp.x, Wp.y + LA_MAKEUP_SIZE.wipes[1] * LA_U, Wp.z));
+        await laMakeupTake(wipe, laMakeupWorld(cs, Wp.x, Wp.y + LA_MAKEUP_SIZE.wipes[1] * LA_U, Wp.z), laMakeupFist('wipe'));
         wipe.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-        let k = 0;
-        for (const ch of LA_CHEEKS) await laMakeupTouch(laMakeupTip(laMakeupHeadPoint(ch), 'wipe', LA_MAKEUP_SIZE.wipe[0] * LA_U / 2), () => { if (k++ === 0) drop(laCostumeKey(blush)); });
+        await laMakeupPose('brushCheeks', 5600, 1400, () => drop(laCostumeKey(blush)));
         await laMakeupPut(laMakeupWorld(cs, Wp.x + 0.3, Wp.y, Wp.z + 0.05), () => {});
         kit.blush = null;
       }

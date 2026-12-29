@@ -237,9 +237,9 @@ function ltrKitchen(p, K, len = 4.8) {
       const n = Math.max(1, Math.round(run / 0.6));
       for (let i = 0; i < n; i++) ltrB(r, run / n - 0.006, 0.7, 0.02, K.walnut, -run / 2 + (run / n) * (i + 0.5), 1.88, 0.045);
       ltrB(r, run, 0.03, 0.3, K.downlight, 0, 1.5, -0.14, { shadow: false });   // under-cabinet light
-      // an espresso machine on the worktop in the middle of the run, a cup under its spout
-      ltrB(r, 0.34, 0.38, 0.36, K.steel, 0, 1.09, -0.1); ltrB(r, 0.3, 0.12, 0.02, K.black, 0, 1.2, 0.085);
-      ltrC(r, 0.02, 0.02, 0.06, K.chrome, 0, 1.0, 0.05, 8); ltrC(r, 0.04, 0.035, 0.07, K.ceramic, 0, 0.935, 0.05, 12);
+      // an espresso machine on the worktop in the middle of the run, near its front edge; the cup under its spout is LA_CAFE_CUP's (js/ladowntown.js laKitchenCup)
+      ltrB(r, 0.34, 0.38, 0.36, K.steel, 0, 1.09, 0.02); ltrB(r, 0.3, 0.12, 0.02, K.black, 0, 1.2, 0.205);
+      ltrC(r, 0.02, 0.02, 0.06, K.chrome, 0, 1.03, 0.245, 8); ltrB(r, 0.04, 0.03, 0.08, K.chrome, 0, 1.07, 0.23);
       // tall units: the fridge (brushed steel, two doors) and a pantry
       const tx = len / 2 - tall / 2;
       ltrB(p, tall, 2.25, 0.62, K.walnut, tx, 1.125, 0);

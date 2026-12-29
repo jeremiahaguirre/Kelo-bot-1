@@ -28,9 +28,8 @@
 
     // 2. House kitchenette espresso steam
     espressoSteam = new THREE.Group();
-    const stGeo = new THREE.SphereGeometry(0.08, 6, 5);
     for (let i = 0; i < 3; i++) {
-      const m = new THREE.Mesh(stGeo, new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.22, depthWrite: false }));
+      const m = steamPuff(0.07);
       m.userData.phase = i / 3;
       espressoSteam.add(m);
     }
@@ -122,8 +121,7 @@
         espressoSteam.children.forEach(c => {
           const u = (t * 0.45 + c.userData.phase) % 1;
           c.position.set(Math.sin(u * 4) * 0.08, u * 0.7, Math.cos(u * 3) * 0.06);
-          c.scale.setScalar(0.6 + u * 1.1);
-          c.material.opacity = (1 - u) * 0.24;
+          steamPuffAt(c, 0.6 + u * 1.3, 0.36 * steamFade(u));
         });
       }
     }

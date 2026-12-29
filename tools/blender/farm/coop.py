@@ -131,8 +131,12 @@ litter('stock__droppings', dirt, rx0 + .05, rx1 - .05, -1.86, -.98, F(.509), .02
 # --- shavings and straw over the floor (bare by the door), a feeder and a drinker on chains
 litter('stock__bedding', shav, -2.85, 2.85, -1.88, 1.35, F(.002), .035, .16, 11, 120, straw)
 def chain(x, z, y):
-    n = max(2, round((top(z) - y) / .05))
-    for i in range(n): torus('fit__chains', zinc, (x, y + (top(z) - y) * (i + .5) / n, z), .016, .003, 'x' if i % 2 else 'z', 8, 4)
+    # (oval links of 3 mm wire, 44 x 20 mm, each through the next: one every 38 mm. Round ones 38 mm high every 50 mm hung in the air with gaps between them)
+    n = max(2, round((top(z) - y) / .038)); p = (top(z) - y) / n; hy = p / 2 + .003
+    for i in range(n):
+        c = Vector((x, y + p * (i + .5), z)); w = []
+        for k in range(11): a = k * math.tau / 10; s = math.sin(a) * .0085; w.append(c + Vector((0 if i % 2 else s, math.copysign(abs(math.cos(a)) ** .7, math.cos(a)) * hy, s if i % 2 else 0)))
+        pipe('fit__chains', zinc, w, .003, 4, caps=False)
 fx, fz = .55, .55
 lathe('fit__feeder', zinc, [(0, 0), (.2, 0), (.215, .015), (.215, .07), (.205, .075), (.205, .02), (.09, .02)], (fx, F(.13), fz), 28); lathe('fit__feeder', zinc, [(.125, 0), (.125, .42), (.13, .425), (.118, .425), (.118, .02)], (fx, F(.18), fz), 28)
 lathe('stock__mash', shav, [(.2, 0), (.13, .035), (.06, .05), (0, .05)], (fx, F(.16), fz), 20); lathe('stock__mashtop', shav, [(.117, 0), (.06, .03), (0, .035)], (fx, F(.5), fz), 16)

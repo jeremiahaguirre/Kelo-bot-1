@@ -1736,7 +1736,14 @@ function updatePetAnimal(t) {
 // about 55% of its speed off the ground and rolls to a stop at about 1.5 m/s²), in the pet's mouth,
 // or lying still.
 const COMPANION_BALL_BOUNCE = 0.55, COMPANION_BALL_ROLL_DECEL = 1.5 * COMPANION_U;
+// In the palm that throws it (it hung in the air beside him, and he stood there with open hands)
 function companionBallHand(ball) {
+      if (typeof keloRightHand !== 'undefined' && keloRightHand && keloRightHand.localToWorld && typeof KELO_PALM === 'number') {
+        keloRightHand.updateWorldMatrix(true, false);
+        const v = keloRightHand.localToWorld(_companionPalm.set(0, -KELO_PALM - COMPANION_BALL_R * 0.8, 0.02));
+        ball.x = v.x; ball.y = v.y; ball.z = v.z;
+        return;
+      }
       const kp = keloGroup.position, ry = keloGroup.rotation.y;
       ball.x = kp.x + Math.sin(ry) * 0.25 + Math.cos(ry) * -0.32;
       ball.z = kp.z + Math.cos(ry) * 0.25 - Math.sin(ry) * -0.32;
@@ -1947,6 +1954,28 @@ function companionThrowVelocity(from, land, out) {
     }
 
 // He walks to the ball and picks it up himself (when the pet didn't bring it)
+const _companionPalm = new THREE.Vector3();
+if (typeof keloEveryFrame === 'function') keloEveryFrame(() => { const F = companionFetch, p = companionPet; if (F && p && p.ball && F.ball.state === 'kelo') { companionBallHand(F.ball); p.ball.position.set(F.ball.x, F.ball.y, F.ball.z); } });
+// Over his shoulder and forward; done when his hand lets go (in his own frame: +x his throwing arm, +z ahead)
+async function companionThrowArm() {
+      if (typeof setKeloReach !== 'function' || typeof KELO_SHOULDER === 'undefined' || typeof keloNextFrame !== 'function') { if (typeof playEmote === 'function') playEmote('wave', 900); await companionSleep(450); return; }
+      const c = keloClock(), y = KELO_SHOULDER.y, K = [[0, 0.40, -0.45, 0.25], [420, 0.46, 0.42, -0.18], [560, 0.40, 0.55, 0.10], [700, 0.24, 0.34, 0.50], [980, 0.05, -0.35, 0.42]], r = new THREE.Vector3();
+      const arm = () => { const t = Math.min(980, c()); let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = (t - a[0]) / (b[0] - a[0]); keloGroup.localToWorld(r.set(a[1] + (b[1] - a[1]) * k, y + a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k)); return { l: null, r, own: true }; };
+      setKeloReach(arm, 1100, { held: true });
+      while (c() < 680) await keloNextFrame();
+      setTimeout(() => clearKeloReach(arm), 500);
+    }
+// Down to it, his hand on it, and up with it
+async function companionPickBall(ball) {
+      if (typeof keloDoing === 'function') keloDoing('inspect');
+      await companionSleep(600);
+      const v = new THREE.Vector3(), to = () => ({ l: null, r: v.set(ball.x, ball.y, ball.z), own: true }), reach = typeof setKeloReach === 'function';
+      if (reach) setKeloReach(to, 2000, { held: true });
+      await companionSleep(600);
+      ball.state = 'kelo';
+      if (reach) clearKeloReach(to);
+      if (typeof keloDoing === 'function') keloDoing(null);
+    }
 async function companionKeloFetchesBall(F) {
       const ball = F.ball;
       for (let i = 0; i < 40 && ball.state === 'flight'; i++) await companionSleep(100);
@@ -1955,10 +1984,7 @@ async function companionKeloFetchesBall(F) {
       renderAllUI();
       await waitForArrival(45000);
       const near = Math.hypot(ball.x - state.botPos.x, ball.z - state.botPos.z) < 1.3;
-      if (typeof keloDoing === 'function') keloDoing('inspect');
-      await companionSleep(1200);
-      if (typeof keloDoing === 'function') keloDoing(null);
-      if (near) ball.state = 'kelo';
+      if (near) { state.botRotY = Math.atan2(ball.x - state.botPos.x, ball.z - state.botPos.z); await companionPickBall(ball); }
       return near;
     }
 
@@ -2020,11 +2046,9 @@ async function playFetch(originLabel = 'Playing Fetch') {
           state.botRotY = Math.atan2(land.x - state.botPos.x, land.z - state.botPos.z);
           if (typeof keloGroup !== 'undefined' && keloGroup) keloGroup.rotation.y = state.botRotY;
           F.phase = 'hold';
-          if (typeof playEmote === 'function') playEmote('wave', 900);   // the arm comes over (the nearest clip to a throw)
-          await companionSleep(450);
-          // Let go: it flies from his hand, raised over his shoulder
+          await companionThrowArm();
+          // Let go: it flies from his hand, before his shoulder
           companionBallHand(F.ball);
-          F.ball.y += 0.5;
           companionThrowVelocity(F.ball, land, F.ball);
           F.ball.state = 'flight';
           thrown++;
@@ -2045,10 +2069,8 @@ async function playFetch(originLabel = 'Playing Fetch') {
             state.happiness = Math.min(100, state.happiness + 4);
             renderAllUI();
             // He bends down and picks it up from where it was dropped at his feet
-            if (typeof keloDoing === 'function') keloDoing('inspect');
-            await companionSleep(1100);
-            if (typeof keloDoing === 'function') keloDoing(null);
-            F.ball.state = 'kelo';
+            state.botRotY = Math.atan2(F.ball.x - state.botPos.x, F.ball.z - state.botPos.z);
+            await companionPickBall(F.ball);
           } else {
             F.phase = 'hold';
             state.speechBubble = !chases ? `${n} just watched it roll away. Cats. I'll get it.` : F.cat && F.ball.state !== 'mouth' ? `${n} batted it about and sat down next to it. I'll get it.` : `${n} lost track of it. I'll go and get it.`;

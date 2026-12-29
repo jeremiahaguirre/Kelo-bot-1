@@ -111,7 +111,7 @@ const PAINT_SUBJECTS = {
   mountains: {
     label: 'the mountains', words: /mountains?|peaks?\b|alps|summits?/i, time: 'day',
     spot: { x: -38, z: -17, face: Math.PI },
-    spots: [{ x: -38, z: -17, face: Math.PI }, { x: -28, z: -26, face: Math.PI * 0.9 }],
+    spots: [{ x: -38, z: -17, face: Math.PI }, { x: -30, z: -32, face: Math.PI * 0.9 }],
     place: 'the foot of the mountains'
   },
   house: { label: 'my house', words: /house|home\b|cabin|cottage/i, time: 'golden', spot: { x: MAP_LAYOUT.house.x + 1, z: MAP_LAYOUT.house.z + 7.1, face: Math.PI }, place: 'the yard in front of my house' },

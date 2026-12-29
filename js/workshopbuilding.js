@@ -2508,7 +2508,7 @@ async function wsWalkOut(site, cur) {
         best = doors.length ? await wsShortestWayOut(site, at(), doors, len) : null;
         const late = performance.now() - t0 > WAY.LONG_MS;
         if (!best && late) { wayCardOff(H); break; }
-        if (!best) { wayCard(H, 'looking for a way out'); shut.clear(); await tripPause(WAY.AGAIN_MS); continue; }
+        if (!best) { wayCard(H, 'wait', null, site); shut.clear(); await tripPause(WAY.AGAIN_MS); continue; }
         const e = best.e, y = wsFloorY(1); wayCardOff(H); workshopTrip.exitBy = e.name; wayOther++;
         try { await tripWalk([...best.route.map(p => siteToWorld(site, p.x, p.z, y)), ...e.out]); const end = e.out[e.out.length - 1]; return { x: end.x, z: end.z }; }
         catch (x) { if (!x || !x.solid) throw x; shut.add(e.name); if (late) { best = null; break; } }

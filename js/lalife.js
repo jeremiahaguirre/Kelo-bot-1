@@ -83,15 +83,16 @@ function laAtWalkPoint(point) {
 // Walk (or take a free Kuber) to a place's door the shortest way along the sidewalks and crossings
 // The way there shut: back to the streets and by another way to the same place, again and again, until he is there (js/findaway.js)
 async function laGoTo(id, W = laWorld, opts = null) {
+      const H = { title: '', card: '' }; let was = null;
       for (const t0 = performance.now(); ;) {
         wayOther++;
         try { return await laGoToOnce(id, W, opts); }
         catch (e) {
           if (!e || !e.solid || performance.now() - t0 > WAY.LONG_MS) throw e;
           console.warn('LA: another way to', id);
-          state.moodTitle = `Taking another way to ${W.places[id] ? W.places[id].name : id}`;
-          state.speechBubble = 'It is shut here. I\'ll go round another way.';
-          if (typeof renderAllUI === 'function') renderAllUI();
+          const p = indoorTrip.pos, n = W.places[id].name, stays = was && Math.hypot(was.x - p.x, was.z - p.z) < 3;   // (shut at the same place again: there is no other way, he waits)
+          was = { x: p.x, z: p.z }; state.moodTitle = `Walking to ${n}`; H.card = ''; wayCard(H, stays ? 'wait' : 'other');
+          if (stays) await laWait(WAY.AGAIN_MS);
         } finally { wayOther--; }
         await laBackToStreet();
         if (id === 'station') laLifeNow.bridge = !laLifeNow.bridgeTried;

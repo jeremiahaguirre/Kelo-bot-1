@@ -1903,7 +1903,7 @@ function keloHeld() {
     }
 function keloHeldRun(name, fn) {
       return function (...a) {
-        const h = { name };
+        const h = { name, fn, args: a, at: Date.now() };   // (what it is and what it was given: kept when every way to it is shut, js/findaway.js)
         keloHolds.add(h);
         keloHoldSignAt = Date.now();
         const end = () => { keloHolds.delete(h); };

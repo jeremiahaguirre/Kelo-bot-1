@@ -7,19 +7,47 @@
 //   - where there is a second way of another kind (other stairs, the lift, another door) wayTry goes on to that one (window of the caller: WAY.other);
 //   - only shut for WAY.LONG_MS he may do something else: the job is kept (state.wayKept) and comes first again as soon as there is a way.
 // The wheel has rules of its own (js/driving.js).
-const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000 };
+const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000, GLANCE_MS: 2000 };
 const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9, near: 0 };   // outside
 let wayOther = 0;          // (> 0: the caller of this walk has another way and is told at once)
 let wayJob = null;         // what he is at: { key, fn } (js/loopguard.js tryActivity)
 let wayLookAt = 0;
-function wayCard(H, what) {   // the card keeps the job's name and says what he does about the way
-      const t = String(state.moodTitle || '');
-      if (H.card && t === H.card) return;   // (said already)
-      H.title = t; H.card = `${t.slice(0, 46)}${t ? ': ' : ''}${what}`.slice(0, 80);
-      state.moodTitle = H.card; state.speechBubble = 'Something is in the way. I\'ll find another way round.';
+// Where he is on his way to, for the card: the building he is in, what the job itself says ("Walking to ..."), or the place at the goal
+function wayPlaceName(to, site) {
+      const the = n => (/^(The |the |[A-Z]\S* & )/.test(n) ? n : `the ${n}`);
+      if (site && site.name) return the(site.name.replace(/^(North|Garage) /, m => m.toLowerCase()));
+      const m = /^(?:Walking|Going|On (?:his|my) way) to (?:the )?([^:.]{2,40})/.exec(String(state.moodTitle || '')); if (m) return the(m[1]);
+      if (!to) return '';
+      let name = '', d = 9;
+      const look = (n, x, z, w = 0, l = 0) => { const q = Math.hypot(Math.max(0, Math.abs(to.x - x) - w / 2), Math.max(0, Math.abs(to.z - z) - l / 2)); if (q < d) { d = q; name = n; } };
+      if (typeof WORKSHOP_SITE !== 'undefined') look('Workshop', WORKSHOP_SITE.x, WORKSHOP_SITE.z, WORKSHOP_SITE.w, WORKSHOP_SITE.d);
+      if (typeof HOUSE !== 'undefined') look('house', HOUSE.x, HOUSE.z, HOUSE.w, HOUSE.d);
+      if (typeof TOWN_LOCATIONS !== 'undefined') for (const k in TOWN_LOCATIONS) { const L = TOWN_LOCATIONS[k]; if (!/^(bed|couch)$/.test(k)) look(L.name, L.x, L.z); }
+      return name && the(name);
+    }
+// The card: 'wait', he stands and waits, and for what; 'other', he is walking another way. The job's own words come back after it
+function wayCard(H, what, to = null, site = null) {
+      if (!H.card || state.moodTitle !== H.card) H.title = String(state.moodTitle || '');
+      const n = what === 'wait' ? wayPlaceName(to, site) : '', t = H.title;
+      const c = (what === 'wait' ? `Waiting: the way ${!n ? '' : site ? `inside ${n} ` : `to ${n} `}is shut` : `${t.slice(0, 46)}${t ? ': ' : ''}taking another way`).slice(0, 80);
+      if (what === 'wait') { const p = wayHere(); H.px = p.x; H.pz = p.z; }
+      H.kind = what; wayCardNow = H;
+      if (c === H.card && state.moodTitle === c) return;   // (said already)
+      H.card = c; state.moodTitle = c; state.speechBubble = what === 'wait' ? 'It is shut here. I\'ll wait and go on as soon as there is a way.' : 'Something is in the way. I\'ll go round another way.';
       if (typeof renderAllUI === 'function') renderAllUI();
     }
+function wayIn() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site || null; }
+function wayHere() { return typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos; }
+// (he has set off again after a wait: then, and not before, the card says so)
+function wayCardFrame(H) { if (H.card && H.kind === 'wait') { const p = wayHere(); if (Math.hypot(p.x - H.px, p.z - H.pz) > 0.6) wayCard(H, 'other'); } }
 function wayCardOff(H) { if (H.card && state.moodTitle === H.card) { state.moodTitle = H.title; if (typeof renderAllUI === 'function') renderAllUI(); } H.card = ''; }
+// May what stops him go away by itself? A door, somebody, what moved a moment ago, a vehicle with its engine on. Not: a wall, a crate, a parked
+// machine. That he looks at for a moment (WAY.GLANCE_MS) and goes another way; js/solid.js solidTripWatch waited nine seconds before anything
+function wayMayGo(r) {
+      if (!r || !r.o || solidDoor(r.o) || r.o.isSkinnedMesh || solid.frames - r.moved < 1200) return true;
+      for (let o = r.o; o; o = o.parent) if (o.userData && (o.userData.solidMover || o.userData.haulRig)) return true;
+      return false;
+    }
 
 // --- Outside -----------------------------------------------------------------------------------------
 function wayAtWork() { return Boolean(state.isBusy || state.isPracticing || state.isBuilding || state.isCollectingMail || wayJob); }
@@ -35,7 +63,7 @@ function wayHold(why, now = performance.now()) {
       if (now - H.last > 60000) H.since = now;   // (he got on since: this is another place that is shut)
       H.last = now;
       if (now - H.since > WAY.LONG_MS) { wayKeep(t); wayLetGo(); return false; }
-      H.on = true; H.n++; H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
+      H.on = true; H.n++; if (H.bare) wayCard(H, 'wait', t); H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;
     }
 function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; }
@@ -49,7 +77,7 @@ function wayStands(now = performance.now()) {
       if (H.bare === null) {
         H.bare = wayBare(t);
         if (!H.bare) { H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); walkGiveUp('no-path'); return true; }
-        wayCard(H, 'taking another way');
+        wayCard(H, 'wait', t);
       }
       // (shut in on every side? All the ground he can reach is gone over, a little a step; only then js/solid.js solidShutIn, which lets him out. Asked
       // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
@@ -78,8 +106,8 @@ function wayTripAnew(trip, W, now = performance.now()) {
       if (now - A.since > WAY.LONG_MS || A.shut) { if (!A.shut) wayKeep(null); wayTripDone(trip); return false; }
       A.n++; A.until = now + (A.n < 5 ? WAY.AGAIN_MS : WAY.SLOW_MS); trip.walkS = 0;
       Object.assign(W, { tries: 0, aside: null, look: null, best: Infinity, since: now, wayAt: 0 });
-      if (!trip.site && A.n > 1 && typeof solidWayOutSteps === 'function') A.look = solidWayOutSteps({ x: trip.pos.x, z: trip.pos.z }, trip.pos.y, []);
-      wayCard(A, 'taking another way');
+      if (!trip.site && A.n > 1 && now - A.since > 12000 && typeof solidWayOutSteps === 'function') A.look = solidWayOutSteps({ x: trip.pos.x, z: trip.pos.z }, trip.pos.y, []);
+      wayCard(A, 'wait', g, trip.site);
       return true;
     }
 function wayTripDone(trip) { if (trip.anew) wayCardOff(trip.anew); trip.anew = null; }
@@ -103,6 +131,7 @@ function wayFrame() {
       // (standing still the look round everything goes at a thirtieth of its pace, js/solid.js solidFrame: a wall long gone was one to him for 40 s and more)
       if ((H.on || typeof indoorTrip !== 'undefined' && indoorTrip.anew) && typeof solidScanFrame === 'function') solidScanFrame(0.4);
       if (H.since && !H.on && t && p && (Math.hypot(H.x - t.x, H.z - t.z) > 0.3 || Math.hypot(t.x - p.x, t.z - p.z) <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t))) wayLetGo();
+      wayCardFrame(H); if (typeof indoorTrip !== 'undefined' && indoorTrip.anew) wayCardFrame(indoorTrip.anew);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.anew && !indoorTrip.path) wayTripDone(indoorTrip);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(wayFrame);
@@ -114,7 +143,7 @@ async function wayPlan(plan, what) {
         const r = await plan();
         if (r) { wayCardOff(H); return r; }
         if (wayOther || performance.now() - t0 > WAY.LONG_MS) { if (!wayOther) wayKeep(null); wayCardOff(H); throw waySolidError(what); }
-        wayCard(H, 'taking another way');
+        wayCard(H, 'wait', null, wayIn());
         await tripPause(WAY.AGAIN_MS);
       }
     }
@@ -125,34 +154,78 @@ async function wayTry(ways, fn) {
         for (const w of ways) {
           wayOther++;
           try { const r = await fn(w); wayCardOff(H); return r; }
-          catch (e) { if (!e || !e.solid) throw e; wayCard(H, 'taking another way'); if (performance.now() - t0 > WAY.LONG_MS) { wayKeep(null); wayCardOff(H); throw e; } }
+          catch (e) { if (!e || !e.solid) throw e; wayCard(H, 'other'); if (performance.now() - t0 > WAY.LONG_MS) { wayKeep(null); wayCardOff(H); throw e; } }
           finally { wayOther--; }
         }
+        wayCard(H, 'wait', null, wayIn());
         await tripPause(WAY.AGAIN_MS);
       }
     }
 
 // --- Shut for minutes: something else meanwhile, and then this first of all -------------------------------
+// Which job it is: begun through js/loopguard.js tryActivity (wayJob), a task of his agenda (the farm, the quarry, the roads: it keeps its step itself),
+// or any other activity on the list of js/holds.js, by its name and what it was given. state.wayKept is saved, so it comes first after the game was closed, too
 function wayKeep(to) {
-      const k = wayJob && wayJob.key; if (!k) return;
-      state.wayKept = { key: k, title: String(wayOut.title || state.moodTitle || '').slice(0, 80), to: to ? { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } : null, at: Date.now() };
-      wayKept.fn = wayJob.fn; wayLookAt = Date.now() + WAY.LOOK_MS * 2;
+      const held = typeof keloHolds !== 'undefined' ? [...keloHolds] : [], h = held.find(q => q.fn && (!wayJob || q.at >= wayJob.at)) || null;
+      const task = typeof agendaWorking !== 'undefined' && agendaWorking || null, goal = typeof goalRunning !== 'undefined' && goalRunning || null;
+      if (!wayJob && !h && !task) return false;
+      const key = wayJob ? wayJob.key : h ? 'job:' + h.name : 'task';
+      state.wayKept = { key, title: String(wayTitle() || '').slice(0, 80), to: to ? { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } : null, at: Date.now(), task, goal, run: h && wayArgs(h) };
+      wayKept.fn = wayJob ? wayJob.fn : h ? () => h.fn(...h.args) : null; wayLookAt = Date.now() + WAY.LOOK_MS * 2;
       state.speechBubble = 'It is still shut. I\'ll do something else and come back to this first.';
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      return true;
+    }
+let wayCardNow = null;
+function wayTitle() { return wayCardNow && wayCardNow.card && state.moodTitle === wayCardNow.card ? wayCardNow.title : state.moodTitle; }   // (the job's own words, not the ones about the way)
+// What an activity was given, so that it can go in the save: words and numbers, and a thing of his own by where it is in his state (no copy of it). Null: not to be saved
+function wayArgs(h) {
+      const list = [];
+      for (const a of h.args) {
+        if (a === undefined || a === null || /^(string|number|boolean)$/.test(typeof a)) { list.push({ v: a === undefined ? null : a }); continue; }
+        if (typeof a !== 'object') return null;
+        let own = null;
+        for (const k in state) { const L = state[k]; if (Array.isArray(L) && L.includes(a)) { const by = a.id !== undefined ? 'id' : a.name !== undefined ? 'name' : ''; if (by) own = { in: k, by, is: a[by] }; break; } }
+        if (own) { list.push(own); continue; }
+        if (Object.getPrototypeOf(a) === Object.prototype && Object.values(a).every(v => v === null || /^(string|number|boolean)$/.test(typeof v))) { list.push({ v: { ...a } }); continue; }
+        return null;
+      }
+      while (list.length && list[list.length - 1].v === null) list.pop();
+      return JSON.stringify(list).length > 2000 ? null : { name: h.name, args: list };
     }
 const wayKept = { fn: null };
 function wayIsKept(key) { return Boolean(state.wayKept && state.wayKept.key === key); }
+// How the kept job is begun again; null: nobody knows how any more (it is on no list, or the thing it was for is gone)
+function wayKeptRun(K) {
+      const task = K.task && typeof agendaOpenTasks === 'function' && agendaOpenTasks().find(t => t.id === K.task);
+      if (task) return () => { if (task.status !== 'active') task.waitingFor = null; return agendaWorkOn(task); };
+      if (wayKept.fn) return () => tryActivity(K.key, wayKept.fn);
+      const goal = K.goal && typeof goalStep === 'function' && state.goals && Array.isArray(state.goals.list) && state.goals.list.find(g => g.id === K.goal);
+      if (goal) return () => { goal.blocker = null; return goalStep(goal); };
+      const R = K.run, fn = R && Array.isArray(R.args) && typeof KELO_ACTIVITIES !== 'undefined' && Object.values(KELO_ACTIVITIES).join(' ').split(' ').includes(R.name) && globalThis[R.name];
+      if (typeof fn === 'function') {
+        const args = R.args.map(a => (a.in ? (state[a.in] || []).find(q => q && q[a.by] === a.is) : a.v === null ? undefined : a.v));
+        if (R.args.every((a, i) => !a.in || args[i])) return () => tryActivity(K.key, () => fn(...args));
+      }
+      const own = WAY_BEGIN[K.key];
+      return own ? () => tryActivity(K.key, own) : null;
+    }
+// (what js/agent.js runAutonomousLifeTick begins by its key alone, and is on no list)
+const WAY_BEGIN = {
+  mail: () => pickUpMail('Checking the Mail'), dispose: () => disposeUnwanted(), plant: () => plantActivity(), shop: () => tendShop(), print: () => printOnMyOwn(), workshop: () => workshopOnMyOwn(), shopmaker: () => shopMakerOnMyOwn(), gadget: () => useGadgetOnMyOwn(), paint: () => paintOnMyOwn(),
+  codewish: () => wishForCode(), chore: () => choreOnMyOwn(), landscape: () => shapeTheValleyOnMyOwn(), ice: () => iceOuting(), snowman: () => buildSnowmanActivity(), campfirestory: () => summerCampfireStory(), repair: () => repairBalloon(), garden: () => { const job = plantCareJobNow(); return job ? job() : false; }
+};
 // js/agent.js runAutonomousLifeTick, before anything else he would pick
 function wayKeptGo(now = Date.now()) {
       const K = state.wayKept; if (!K || typeof K !== 'object') return false;
-      // (after the game was closed the job itself is in the save, and only its turn is kept: nothing holds it back)
-      if (!wayKept.fn) { if (state.activityCooldowns) delete state.activityCooldowns[K.key]; state.wayKept = null; return false; }
       if (now < wayLookAt) return false;
       wayLookAt = now + WAY.LOOK_MS;
+      const go = wayKeptRun(K);
+      if (state.activityCooldowns) delete state.activityCooldowns[K.key];   // (nothing holds it back)
+      if (!go) { state.wayKept = null; return false; }
       if (K.to && !walkReaches(K.to, { x: state.botPos.x, z: state.botPos.z })) return false;
-      const fn = wayKept.fn; state.wayKept = null; wayKept.fn = null;
-      if (state.activityCooldowns) delete state.activityCooldowns[K.key];
+      state.wayKept = null;
       state.speechBubble = 'The way is clear again. Back to what I was doing.';
-      tryActivity(K.key, fn);
+      try { go(); } finally { wayKept.fn = null; }
       return true;
     }

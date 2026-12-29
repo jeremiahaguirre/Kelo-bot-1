@@ -513,7 +513,9 @@ function solidTripWatch(trip, hit) {
         } };
         return;
       }
-      if (now - W.since < 600 + W.tries * 1500) return;
+      // (what can't go away by itself is not waited for: js/findaway.js wayMayGo)
+      const goes = typeof wayMayGo !== 'function' || wayMayGo(hit);
+      if (now - W.since < 600 + (goes ? W.tries * 1500 : 0)) return;
       const site = trip.site, end = W.goal;
       if (site && site.nodes && site.obstacles && site.group && W.tries < 3 && Math.abs(end.y - trip.pos.y) < 0.05) {
         W.tries++;
@@ -522,12 +524,12 @@ function solidTripWatch(trip, hit) {
           solid.plans.set(solidPlanKey(site, y), P);
           const o = site.group.position, k = siteScale(site) || 1, inside = p => ({ x: (p.x - o.x) / k, z: (p.z - o.z) / k }), t = performance.now();
           const way = routeInsideOrNull(site, inside(trip.pos), inside(end));
-          if (!way) { W.since = t; return true; }
+          if (!way) { W.since = t; if (!goes) W.tries = 3; return true; }
           trip.path = way.map(q => ({ ...siteToWorld(site, q.x, q.z, 0), y: end.y })); trip.path[trip.path.length - 1] = end; trip.held = { path: trip.path, best: Infinity, since: t, tries: W.tries, goal: end }; return true;
         } };
         return;
       }
-      if (now - W.since < 9000) return;   // (a door, somebody at work: he waits)
+      if (now - W.since < (goes ? 9000 : WAY.GLANCE_MS) || !goes && solid.way) return;   // (a door, somebody at work: he waits)
       if (typeof wayTripAnew === 'function' && wayTripAnew(trip, W, now)) return;   // (he stays with it: js/findaway.js)
       state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
       if (typeof renderAllUI === 'function') renderAllUI();

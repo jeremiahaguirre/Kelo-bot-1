@@ -18,15 +18,16 @@ function world() {
 test('a) something in his way with room beside it: round it and there', async () => {
   const w = world(); w.add(2, 2, 0.4, 0, 0); w.look(); w.go(3); await w.run(40); assert.equal(w.R.end, 'there'); assert.ok(w.ctx.indoorTrip.pos.z > 2.9);
 });
-test('c) shut from side to side for 20 s: he waits beside it, his card says another way, and goes on the moment it is gone', async () => {
+test('c) shut from side to side for 20 s: he waits beside it, his card says that he waits, and goes on the moment it is gone', async () => {
   const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(20);
-  assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, 'on his side of it'); assert.equal(w.ctx.state.moodTitle, 'Fetching the plank: taking another way');
-  w.ctx.scene.remove(wall); await w.run(12);   // (he sees by himself that it is gone) assert.equal(w.R.end, 'there');
+  assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, 'on his side of it'); assert.equal(w.ctx.state.moodTitle, 'Waiting: the way is shut');
+  w.ctx.scene.remove(wall); await w.run(12);   // (he sees by himself that it is gone)
+  assert.equal(w.R.end, 'there'); w.ctx.wayFrame(); assert.equal(w.ctx.state.moodTitle, 'Fetching the plank');
 });
 test('d) shut for two minutes the walk is still his; only past WAY.LONG_MS is its caller told, and it never went through', async () => {
   const w = world(); w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(120); assert.equal(w.R.end, null); await w.run(w.ctx.WAY.LONG_MS / 1000); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -0.4);
 });
-function ways() { let now = 0; const ctx = vm.createContext({ console, Math, performance: { now: () => now }, state: { moodTitle: 'Taking the vase up' }, tripPause: async ms => { now += ms; } }); ctx.window = ctx; vm.runInContext(JS('findaway.js') + '\nthis.other = () => wayOther;', ctx); return ctx; }
+function ways() { let now = 0; const ctx = vm.createContext({ console, Math, performance: { now: () => now }, state: { moodTitle: 'Taking the vase up', botPos: { x: 0, z: 0 } }, tripPause: async ms => { now += ms; } }); ctx.window = ctx; vm.runInContext(JS('findaway.js') + '\nthis.other = () => wayOther;', ctx); return ctx; }
 test('b) the stairs shut: the lift, at once; both shut: from the first again until one is free; another error is not taken for a shut way', async () => {
   const c = ways(), did = []; let n = 0;
   const r = await c.wayTry(['stairs', 'lift'], async w => { did.push(w); assert.equal(c.other(), 1); if (n++ < 3) throw c.waySolidError('shut'); return w; });
@@ -44,7 +45,7 @@ function outside() {
 test('c, d) outside: every way shut he keeps his target and his job, who waits for him waits too, and he goes on by himself when it opens', () => {
   const run = outside(); run('stepOn(120)');
   const s = JSON.parse(run('JSON.stringify([state.walkBlocked, state.targetPos, keloSeeingTo(), state.moodTitle, Math.hypot(state.botPos.x + 30, state.botPos.z - 20) > 4])'));
-  assert.deepEqual(s, [null, { x: -30, z: 20 }, true, 'Watering the beans: taking another way', true]);
+  assert.deepEqual(s, [null, { x: -30, z: 20 }, true, 'Waiting: the way is shut', true]);
   run('worldObstacles = worldObstacles.filter((o, i) => i > 6 && i < 54); obstacleVersion++; stepOn(30)');
   assert.ok(run('Math.hypot(state.botPos.x + 30, state.botPos.z - 20)') <= 0.35);
 });
@@ -75,4 +76,32 @@ test('a wall he stands waiting at, whose shape is only written anew, stays a wal
   const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(15);
   wall.geometry = wall.geometry.clone(); w.look(); await w.run(30); assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, `at ${w.ctx.indoorTrip.pos.z}`);
   const f = w.ctx.solid.frames; wall.geometry = new w.ctx.THREE.BoxGeometry(60, 2, 0.3); w.ctx.scene.updateMatrixWorld(true); while (!w.ctx.solidScanFrame(1e9)); assert.ok(w.ctx.solid.recs.get(wall).moved >= f);
+});
+test('his look at a wall is a short one when there is another way, a thing that moved a moment ago or a door is waited for', async () => {
+  const told = async arm => { const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); if (arm) arm(w, wall); vm.runInContext('wayOther = 1', w.ctx); w.go(3); let at = 0, held = 0; for (; !w.R.end && at < 60; at += 0.25) { await w.run(0.25); if (w.ctx.indoorTrip.pos && w.ctx.indoorTrip.pos.z > -0.6) held += 0.25; } assert.equal(w.R.end, 'given up'); return held; };
+  const still = await told(), door = await told((w, wall) => { wall.userData.solidDoor = true; }), stirred = await told((w, wall) => { w.ctx.solid.recs.get(wall).list.forEach(r => { r.moved = 990; }); }), car = await told((w, wall) => { wall.userData.solidMover = true; });
+  assert.ok(still >= 2 && still <= 4.5, `a wall ${still} s`); for (const s of [door, stirred, car]) assert.ok(s >= 8.5, `may go: ${s} s`);
+});
+test('the card: waiting for what, another way only once he walks it, and the job\'s own words after it', () => {
+  const run = outside(); run(`wayOut.card = ''; state.moodTitle = 'Walking to the pier'; wayCard(wayOut, 'wait', { x: 0, z: 0 })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the pier is shut');
+  run('wayCardFrame(wayOut)'); assert.match(run('state.moodTitle'), /^Waiting/); run('state.botPos.x += 1; wayCardFrame(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier: taking another way');
+  run('wayCardOff(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier');
+  run(`state.moodTitle = 'Oiling the lathe'; wayCard(wayOut, 'wait', { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the Workshop is shut'); run('wayCardOff(wayOut)');
+  run(`wayCard(wayOut, 'wait', null, { name: 'North building' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way inside the north building is shut');
+});
+test('d) a job begun without tryActivity is kept too, and comes first after the game was closed: with what it was given, his own thing by its place in his state', async () => {
+  const run = outside(); run(`var got = []; delete state.wayKept; state.belongings = [{ id: 'b7', name: 'kite' }]; wayJob = null; keloHolds.clear();
+    var body = async (...a) => { got.push(a); return true; }; var hung = keloHeldRun('digAt', () => new Promise(() => {})); hung(3, 4, 'Digging', state.belongings[0]); wayKeep({ x: -30, z: 20 });`);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(state.wayKept.run)')), { name: 'digAt', args: [{ v: 3 }, { v: 4 }, { v: 'Digging' }, { in: 'belongings', by: 'id', is: 'b7' }] });
+  run(`Object.assign(state, JSON.parse(JSON.stringify({ wayKept: state.wayKept, belongings: state.belongings }))); wayKept.fn = null; keloHolds.clear(); digAt = body; state.activityCooldowns = { 'job:digAt': Date.now() + 1e5 }; worldObstacles = []; obstacleVersion++;`);
+  assert.equal(run('wayKeptGo(Date.now() + 60000)'), true); assert.equal(run('got.length'), 1); assert.equal(run('got[0][3] === state.belongings[0] && got[0][0] === 3'), true); assert.equal(run('state.wayKept'), null);
+});
+test('d) a task of his agenda (farm, quarry, roads) goes on as that task, also after the game was closed; one that is gone is let go', () => {
+  const run = outside(); run(`var ran = 0; agendaKindTest = 1; AGENDA_KINDS.waytest = { resume: t => { ran++; return true; } }; var t = agendaAdd ? agendaAdd({ kind: 'waytest', title: 'Hay' }) : null;`);
+  run(`agendaWorking = t.id; wayJob = null; keloHolds.clear(); wayKeep(null); agendaWorking = null; wayKept.fn = null; t.status = 'waiting';`); assert.equal(run('state.wayKept.task === t.id'), true);
+  assert.equal(run('wayKeptGo(Date.now() + 60000)'), true); assert.equal(run('ran'), 1);
+  run(`state.wayKept = { key: 'task', to: null, task: 'gone', run: { name: 'eval', args: [] } }`); assert.equal(run('wayKeptGo(Date.now() + 120000)'), false); assert.equal(run('state.wayKept'), null);
+});
+test('a chore\'s time stands still while the way is shut', async () => {
+  const run = outside(); run(`var D = 1e12; Date.now = () => D; var on = 40; keloSeeingTo = () => on > 0; setTimeout = f => { D += 10000; on--; if (on < 0) state.botPos = { x: -30, z: 20 }; Promise.resolve().then(f); return 0; }; var r = choreGo(-30, 20);`); assert.equal(await run('r'), true);
 });

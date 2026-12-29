@@ -119,7 +119,7 @@ function* laBuildBeachParking(W) {
       for (let z = P.zTop + 10; z < P.loop.z0; z += 26) lamps.push({ x: midX, z, r: 0 }, { x: midX, z: z + 13, r: Math.PI });
       const ps = { x: P.entryX + 7.0, z: P.zTop - 1.0 };
       laBox(g, 0.6, 1.6, 0.4, M.steel, ps.x, y + 0.8, ps.z); laBox(g, 0.45, 0.35, 0.05, M.glass, ps.x, y + 1.35, ps.z + 0.23, { shadow: false });
-      if (typeof laSignPlane === 'function') { const sg = laSignPlane('BEACH PARKING · PAY HERE', 4.0, 0.8, { bg: '#1e3a5f' }); sg.position.set(ps.x, y + 4.2, ps.z); g.add(sg); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x - 2.1, y + 2.1, ps.z); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x + 2.1, y + 2.1, ps.z); }
+      if (typeof laSignPlane === 'function') { const sg = laSignPlane('BEACH PARKING · PAY HERE', 4.0, 0.8, { bg: '#1e3a5f' }); laSignBack(sg, true); sg.position.set(ps.x, y + 4.2, ps.z); g.add(sg); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x - 2.1, y + 2.1, ps.z); laBox(g, 0.12, 4.2, 0.12, M.steel, ps.x + 2.1, y + 2.1, ps.z); }
       yield;
       // the driveway in from Ocean Avenue, across the sidewalk
       const oa = W.streets && W.streets.hs.find(s => s.name === 'Ocean Avenue');

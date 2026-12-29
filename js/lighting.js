@@ -59,6 +59,7 @@ function keloModelColors(root) {
     }
 
 const KELO_LAMP_GLINT = '0.4';   // (a roughness: a lamp 0.35 m across seen in a mirror from 1 to 2 m)
+const KELO_SUN_GLINT = '1.0', KELO_SUN_HIGH = ['0.6', '0.85'];   // (linear light; the sine of the sun's height, 37 and 58 degrees)
 const KELO_LAMP_SUM = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
 (function keloColourChunks() {
       const C = THREE.ShaderChunk;
@@ -72,6 +73,10 @@ vec3 keloToLinear( vec3 c ) {
 	#else
 	return keloTexToLinear( c );
 	#endif
+}
+vec3 keloGlint( vec3 c, float cap ) {
+	float l = max( c.r, max( c.g, c.b ) ), h = cap * 0.5;
+	return l > h ? c * ( ( h + h * ( 1.0 - exp( ( h - l ) / h ) ) ) / l ) : c;
 }`;
       const swaps = [
         ['vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( keloToLinear( diffuse ), opacity );'],
@@ -86,7 +91,20 @@ vec3 keloToLinear( vec3 c ) {
         // with a glow round it on High and no lamp to be seen there. A real lamp's picture is as large as the lamp: its glint (lamps
         // only, not the sun, the sky's reflections or a clear coat) is never narrower than KELO_LAMP_GLINT's
         ['#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )', `#ifdef STANDARD\n\tfloat keloRough = material.roughness;\n\tmaterial.roughness = max( keloRough, ${KELO_LAMP_GLINT} );\n#endif\n#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )`],
-        ['#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )', '#ifdef STANDARD\n\tmaterial.roughness = keloRough;\n#endif\n#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )']
+        ['#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )', '#ifdef STANDARD\n\tmaterial.roughness = keloRough;\n#endif\n#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )'],
+        // The sun is a point without a size too: low, its mirror image on a crosswalk's paint, the sea, a car's roof or a wall was many times as bright as
+        // white, and the glow spread it over a third of the picture (BUG-688). With a low sun it goes no higher than KELO_SUN_GLINT, by a soft shoulder;
+        // from KELO_SUN_HIGH's second on it is as it was. (its height: from its direction, which the shader has already)
+        ['#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n', '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct ) && defined( STANDARD )\n\tvec3 keloSpecLamps = reflectedLight.directSpecular;\n#endif\n#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\n'],
+        ['#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\n', `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct ) && defined( STANDARD )
+	float keloCap = mix( ${KELO_SUN_GLINT}, 60.0, smoothstep( ${KELO_SUN_HIGH[0]}, ${KELO_SUN_HIGH[1]}, dot( directionalLights[ 0 ].direction, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) );
+	reflectedLight.directSpecular = keloSpecLamps + keloGlint( reflectedLight.directSpecular - keloSpecLamps, keloCap );
+	#ifdef USE_CLEARCOAT
+	clearcoatSpecularDirect = keloGlint( clearcoatSpecularDirect, keloCap );
+	#endif
+#endif
+#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )
+`]
       ];
       if (!KELO_GPU_DECODES_PICTURES) swaps.push(
         ['diffuseColor *= sampledDiffuseColor;', 'diffuseColor *= vec4( keloTexToLinear( sampledDiffuseColor.rgb ), sampledDiffuseColor.a );'],

@@ -237,7 +237,7 @@ function buildKeloHouse3D() {
       let doorOpen = 0, doorLastMs = null;
       const doorFrame1 = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
+        const near = (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: wx(0), z: wz(d / 2) })) || Math.hypot(p.x - wx(0), p.z - wz(d / 2)) < 2.8 && (state.currentLocKey !== 'bed' || (typeof keloSim !== 'undefined' && keloSim.walking));   // (on his way to bed it stands open still: it shut on him in the doorway)
         const now = performance.now(), dt = doorLastMs === null ? 1 / 60 : Math.min(0.1, (now - doorLastMs) / 1000);
         doorLastMs = now;
         doorOpen = doorEase(doorOpen, near ? 1 : 0, 5 * dt);

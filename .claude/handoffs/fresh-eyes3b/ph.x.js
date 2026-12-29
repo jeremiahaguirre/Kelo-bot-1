@@ -1,0 +1,16 @@
+// (put before a scene for --do of play-check: cat lib.js scene.js > x.js) Into LA; say(text) types in the Talk tab as Jeremiah does; every card, answer and hand is noted
+const N = (...a) => window.__notes.push(a.join(' ')), rnd = () => { const p = laHere(); return p.x.toFixed(1) + ',' + p.y.toFixed(2) + ',' + p.z.toFixed(1); };
+const until = async (f, s) => { for (let i = 0; i < s * 5; i++) { if (f()) return true; await wait(200); } return false; };
+let lastCard = '', lastBot = (state.chatLog || []).length; window.addEventListener('unhandledrejection', e => N('ERR', String(e.reason && e.reason.stack || e.reason).slice(0, 200)));
+setInterval(() => {
+  const s = state.moodTitle + ' | ' + (typeof carriedObject !== 'undefined' && carriedObject ? 'holds ' + (carriedObject.userData.itemName || 'a thing') : 'empty') + ' | "' + String(state.speechBubble || '').slice(0, 80) + '"';
+  const k = s.replace(/about \d+s/, ''); if (k !== lastCard) { lastCard = k; if (laWorld) N('CARD', rnd(), s); }
+  const L = state.chatLog || []; if (L.length < lastBot) lastBot = L.length; while (lastBot < L.length) { const m = L[lastBot++]; if (m) N(m.isBot ? 'KELO SAYS' : 'JEREMIAH', String(m.text).slice(0, 220)); }
+}, 250);
+const say = async text => { document.querySelector('[data-tab="talk"]').click(); await wait(300); const i = document.getElementById('chatInput'); i.focus(); i.value = text; i.dispatchEvent(new Event('input', { bubbles: true })); await wait(200); N('TYPED', text, '| at', rnd(), '|', state.moodTitle); document.getElementById('chatForm').requestSubmit(); await wait(2500); };
+const enter = async (life = true) => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); const L = laLife; if (!life) laLife = async () => {}; let g = false; for (let i = 0; i < 400 && !(g = laTripTeleport()); i++) await wait(500); await until(() => laWorld && laTrip.phase === 'la', 60); if (!life) laLife = L; return g; };
+const near = async id => { const n = laWorld.places[id].node || laWorld.places[id].door; Object.assign(indoorTrip.pos, { x: n.x + LA_ORIGIN.x, z: n.z + LA_ORIGIN.z, y: n.y ?? LA_CURB }); await wait(400); };
+const rode = async (id, s = 260) => { const ok = await until(() => laLifeNow.at === id && !laLifeNow.kuberRiding, s); N(ok ? 'THERE' : 'NOT THERE', id, rnd(), state.moodTitle, 'kubers', laState().kubers || 0); return ok; };
+const LAgo = async (at, pos) => { await enter(false); laJobLeft = () => 0; laKuberRide = async () => false; walletState().balance = 5000; const p = laWorld.places[at]; Object.assign(indoorTrip.pos, pos ? { x: LA_ORIGIN.x + pos[0], y: pos[1], z: LA_ORIGIN.z + pos[2] } : { x: LA_ORIGIN.x + p.door.x, z: LA_ORIGIN.z + p.door.z, y: p.door.y !== undefined ? p.door.y : LA_CURB }); indoorTrip.pose = null; laLifeNow.at = at; laLifeNow.arrivedInAct = false; await wait(1500); };
+async function go() { await LAgo('skyLounge'); const P = laWorld.penthouse, d = P.lift.door; penthouseLongTerm().lt.laLoftUnlocked = true; Object.assign(indoorTrip.pos, { x: LA_ORIGIN.x + d.x, z: LA_ORIGIN.z + d.z, y: LA_CURB }); laLifeNow.inAct = true; await wait(1500); N('NOTE go'); const P0 = laLiftRoom; laLiftRoom = (L, w) => { N('NOTE lift', w); P0(L, w); }; await laPenthouseUp(P); await wait(2000); N('NOTE down'); await laPenthouseDown(P); N('NOTE end'); await wait(3000); window.__over = true; return 1; }
+return go();

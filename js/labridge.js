@@ -140,7 +140,7 @@ function laBuildStationBridge(W) {
       [L2.z0, L2.z1].forEach(z => laBox(g, L2.x1 - L2.x0, Yd + 3.0 - PY, 0.08, glass, (L2.x0 + L2.x1) / 2, (Yd + 3.0 + PY) / 2, z, { shadow: false }));
       [L2.x0, L2.x1].forEach(x => laBox(g, 0.08, Yd + 3.0 - PY, L2.z1 - L2.z0, glass, x, (Yd + 3.0 + PY) / 2, (L2.z0 + L2.z1) / 2, { shadow: false }));
       laBox(g, L2.x1 - L2.x0 - 0.3, 3.7, L2.z1 - L2.z0 - 0.3, tile, (L2.x0 + L2.x1) / 2, PY + 1.85, (L2.z0 + L2.z1) / 2);
-      const sgn = laSignPlane('STATION ↔ DOWNTOWN', 3.6, 0.5, { bg: '#1e3a5f' }); sgn.position.set(T.x1 + 0.1, 3.2, B.zb); sgn.rotation.y = Math.PI / 2; g.add(sgn);
+      const sgn = laSignPlane('STATION ↔ DOWNTOWN', 3.6, 0.5, { bg: '#1e3a5f' }); laSignBack(sgn, true); sgn.position.set(T.x1 + 0.1, 3.2, B.zb); sgn.rotation.y = Math.PI / 2; g.add(sgn);
       laMergeStatic(g);
       W.group.add(g);
       W.stationBridge = { plan: B, up: B.up, down: B.up.slice().reverse() };

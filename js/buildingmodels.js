@@ -234,6 +234,14 @@ function buildingModelNext() {
 // What is walked on in the files, by its material's name (js/floors.js)
 const BUILDING_MODEL_FLOORS = { depot_concrete: ['concrete', { color: 0xaaa69d }], depot_apron: ['asphalt', {}], pad_concrete: ['concrete', { size: null, color: 0xaaa69d }], bay_concrete: ['shopfloor', { size: null }], skid_deck: ['deckboards', {}], bridge_asphalt: ['asphalt', {}] };
 const buildingModelFinished = new Map(); // 'fin:<key>|colour' -> material, shared by every model
+// A file's colours are linear light and the game's are the screen's (js/lighting.js). Taken as they are the light ones only come out a little deeper, the
+// look they were shown and kept with; the dark paints were darkened a second time, NetNode's 0x1e293b to 0x03060b: a tenth of what the blackest paint
+// gives back, and a wall of it in the shade was a hole in the picture (BUG-688). Those get the colour they were drawn with
+const BUILDING_MODEL_DARK = 0.03;
+function buildingModelDark(m) {
+      const c = m.color; if (!c || m.map || m.userData.keloSrgb || 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > BUILDING_MODEL_DARK) return;
+      m.userData.keloSrgb = true; c.convertLinearToSRGB();
+    }
 // own: false for the north building's machines, which look after their own materials
 function buildingModelMaterials(tmpl, own = true) {
       const K = typeof bldKit === 'function' ? bldKit() : null;
@@ -241,6 +249,7 @@ function buildingModelMaterials(tmpl, own = true) {
         if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
         const src = o.material, name = src.name || '';
         let m = src, tile = 1.25;
+        if (own) buildingModelDark(src);
         if (name.startsWith('bld:') && K && K[name.slice(4)]) m = K[name.slice(4)];
         else if (name.startsWith('fin:')) {
           const key = name.slice(4), id = name + '|' + src.color.getHexString();

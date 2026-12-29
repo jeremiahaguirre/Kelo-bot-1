@@ -841,7 +841,7 @@ function* laBuildMotors(W) {
       // Service staging lane (drive-through, east) with parts racks
       laBox(g, 12, 0.08, 50, laFloor('shopfloor', { color: 0x8a939c, size: null }), 119, 0.12, 26, { shadow: false });
       laBox(g, 1.2, 3.4, 14, M.steel, 124.5, 1.7, 16); laProducts(g, 123.7, 10, 123.7, 22, 0.4, 3, [0x6b7280, 0x1f2937, 0xb45309], [0.5, 0.5, 0.5], 0.8);
-      const lane = laSignPlane('SERVICE INTAKE / DROP-OFF', 9, 1.0, { bg: '#1e4f8a' }); lane.position.set(119, 5.2, 1.5); lane.rotation.y = Math.PI; g.add(lane);
+      const lane = laSignPlane('SERVICE INTAKE / DROP-OFF', 9, 1.0, { bg: '#1e4f8a' }); laSignBack(lane); lane.position.set(119, 5.2, 1.5); lane.rotation.y = Math.PI; g.add(lane);
       laBox(g, 0.5, 5.6, 0.5, M.steel, 113.5, 2.8, 1.8); laBox(g, 0.5, 5.6, 0.5, M.steel, 124.5, 2.8, 1.8); laBox(g, 11.6, 0.6, 0.6, M.steel, 119, 5.7, 1.8);
       yield;
       // Front display lot (north-west, pink paving): new vehicles on show, palms
@@ -898,7 +898,7 @@ function* laBuildMotors(W) {
         carrier.add(mesh);
         carrier.userData.blenderModel = 'car-carrier.glb';
       });
-      const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
+      const dl = laSignPlane('DELIVERY · CAR CARRIER UNLOADING', 10, 1.0, { bg: '#334155' }); laSignBack(dl); dl.position.set(114, 3.0, 58); dl.rotation.y = Math.PI; g.add(dl);
       laBox(g, 14, 5.0, 12, new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.6 }), 116, 2.5, d - 8);
       const wb = laSignPlane('WASH BAY / DETAIL', 6, 0.9, { bg: '#1e4f8a' }); wb.position.set(116, 4.2, d - 14.05); wb.rotation.y = Math.PI; g.add(wb);
       yield;

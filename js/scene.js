@@ -3047,6 +3047,7 @@ function pathNearestReached(blocked, cols, rows, start, goal, outOf, h, shut = n
     }
 // (yes: only whether there is a way is wanted, the way to the nearest point is not)
 function pathLegSearch(from, to, pad, fine = PATH_CELL, yes = false) {
+      if (typeof pathLater !== 'function') { const g = pathLegSteps(from, to, pad, fine, yes); let s = g.next(); while (!s.done) s = g.next(); return s.value; }   // (a check that has only this piece)
       return pathLater(() => `leg ${from.x},${from.z},${to.x},${to.z},${pad},${fine},${yes}`, () => pathLegSteps(from, to, pad, fine, yes));
     }
 function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {

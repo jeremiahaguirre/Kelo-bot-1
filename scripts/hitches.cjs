@@ -5,8 +5,8 @@
 // Before the first frame counted 15 s have gone by. A frame's time is all that ran in it: timers, promises, the frame itself. What came from outside (files) stands apart: 'between frames'.
 // The browser's profiler (1 ms) says what a long frame did. gl: the time in calls to the graphics card, on this machine's software driver: not the script's own.
 // Writes <out>/<scene>-<site>.json { frames, plays, slow: [{ t, ms, gl, play, title, what, top }] } and prints the classes. Nothing else may run beside it.
-const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs'), { PAGE } = require('./all-jobs.cjs');
-const A = { min: '20', out: 'hitches', level: 'high', over: '30', seed: '7', only: '' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
+const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve, levelOf } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs'), { PAGE } = require('./all-jobs.cjs');
+const A = { min: '20', out: 'hitches', level: 'high', over: '30', seed: '7', only: '' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1]; levelOf(A.level);
 const SCENES = {
   town: { list: ['walk:weld', 'walk:cafe', 'do:pickUpMail', 'walk:museum', 'do:waterPlants', 'walk:post_office', 'do:eatSomething', 'walk:cyber', 'do:playFetch', 'walk:shoreline', 'do:goFishing', 'walk:garden', 'do:printSomething', 'do:browseInternet', 'walk:workshop', 'machine:plasma', 'do:disposeItem', 'walk:bed', 'do:readABook', 'walk:meadow', 'do:cookAMeal', 'do:mowTheLawn'] },
   farm: { prep: 'farm', list: ['farm2:FeedHens', 'farm2:CollectEggs', 'farm2:FeedCattle', 'farm:field mow', 'farm2:HealthCheck', 'farm2:Pick cherry', 'farm2:BottleMilk'] },

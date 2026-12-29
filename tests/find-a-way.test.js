@@ -106,8 +106,13 @@ test('d) a task of his agenda (farm, quarry, roads) goes on as that task, also a
 test('a chore\'s time stands still while the way is shut', async () => {
   const run = outside(); run(`var D = 1e12; Date.now = () => D; var on = 40; keloSeeingTo = () => on > 0; setTimeout = f => { D += 10000; on--; if (on < 0) state.botPos = { x: -30, z: 20 }; Promise.resolve().then(f); return 0; }; var r = choreGo(-30, 20);`); assert.equal(await run('r'), true);
 });
-test('the small assembly bay\'s sawhorses and cart are known to his way inside: none leads nearer to them than his body', () => {
+test('the small assembly bay\'s sawhorses and cart are known to his way inside: and the straight way from the door to the stairs is clear of them', () => {
   const run = outside(); const C = JSON.parse(run(`JSON.stringify(wsObstacles(1).filter(c => c.station === 'smallAssembly'))`));
-  for (const [x, z] of [[-5.9, 3.7], [-6.4, 5.5], [-5.4, 5.5], [-4.65, 2.8]]) assert.ok(C.some(c => Math.hypot(c.x - x, c.z - z) <= c.r + 0.01), `${x},${z}`);
-  assert.ok(!C.some(c => Math.hypot(c.x + 5.9, c.z - 4.6) < c.r + 0.3), 'he can still stand between the two');
+  for (const [x, z] of [[-5.9, 2.7], [-6.4, 3.7], [-5.4, 3.7], [-4.65, 2.8]]) assert.ok(C.some(c => Math.hypot(c.x - x, c.z - z) <= c.r + 0.01), `${x},${z}`);
+  const a = [-4.05, 3.54], b = JSON.parse(run('JSON.stringify([wsStairEntry(1).x, wsStairEntry(1).z])')); for (let t = 0; t <= 1; t += 0.02) for (const c of C) assert.ok(Math.hypot(a[0] + (b[0] - a[0]) * t - c.x, a[1] + (b[1] - a[1]) * t - c.z) > c.r + 0.3, `${t}`);
+});
+test('no way inside the Workshop leads in under the lowest flight of its stairs, and their foot stays open', () => {
+  const run = outside(); const C = JSON.parse(run('JSON.stringify(wsObstacles(1).filter(c => c.stair))')), foot = JSON.parse(run('JSON.stringify(wsStairEntry(1))'));
+  for (const z of [4.4, 5, 6]) assert.ok(C.some(c => Math.hypot(c.x + 7.35, c.z - z) < c.r), `under it at ${z}`);
+  assert.ok(C.every(c => Math.hypot(c.x - foot.x, c.z - foot.z) > c.r + 0.3), 'the foot of the stairs');
 });

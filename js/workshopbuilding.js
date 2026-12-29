@@ -215,7 +215,7 @@ const WORKSHOP_STATIONS = {
   assembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 17, d: 12.7 }, label: 'Hangar build bay 1', world: { x: 33.1 - 2.7, z: -16.5 - 1.85 } },
   assembly2: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 7.0, d: 3.6 }, label: 'Hangar build bay 2', world: { x: 33.1 - 7.6, z: -16.5 + 6.5 } },
   smallAssembly: { local: { x: -5.9, z: 4.6 }, floor: 1, rotY: 0, size: { w: 3.4, d: 4.6 }, label: 'Small-parts assembly bay',
-    foot: [[-0.5, 0.5, -1.05, -0.75], [-0.5, 0.5, 0.75, 1.05], [0.95, 1.55, -2.0, -1.6]] },   // (its two sawhorses and the parts cart: no way knew of them, and he walked up to one on his way to the stairs until he touched it)
+    foot: [[-0.5, 0.5, -2.05, -1.75], [-0.5, 0.5, -1.05, -0.75], [0.95, 1.55, -2.0, -1.6]] },   // (its two sawhorses and the parts cart: no way knew of them, and he walked up to one on his way to the stairs until he touched it)
   electronics: { local: { x: 2.86, z: -1.0 }, floor: 2, rotY: -Math.PI / 2, size: { w: 2.4, d: 1.2 }, label: 'Electronics bench' },
 };
 
@@ -1469,8 +1469,8 @@ function buildWorkshopStations() {
       WORKSHOP_STATIONS.bench.group = bg;
       const ab = WORKSHOP_STATIONS.assembly;
       const ag = mmGroup(wsGroup, ab.local.x, WS_F1, ab.local.z);
-      // Two sawhorses and a parts cart wait in the bay
-      [-0.9, 0.9].forEach(z => {
+      // Two sawhorses and a parts cart wait in the bay, at its back: the way from the door to the stairs goes over its front half
+      [-1.9, -0.9].forEach(z => {
         mmBox(ag, 1.0, 0.06, 0.12, 'wood', 0, 0.7, z);
         [-0.4, 0.4].forEach(x => mmBox(ag, 0.05, 0.7, 0.3, 'wood', x, 0, z));
       });
@@ -2538,6 +2538,8 @@ function wsObstacles(floor) {
         // The deck columns, the high bay's edge, the stations
         for (let z = -WS_IN.z + 1.45; z < WS_IN.z - 0.4; z += 3.5) out.push({ x: -3.8, z, r: 0.35 });
         ['weld', 'bench', 'smallAssembly'].forEach(k => out.push(...wsStationCircles(k)));
+        // The stairs' lowest flight, as far as its underside is lower than he is tall: his way led him in under it, and there he stood
+        for (let z = WS_STAIR_Z0 - 0.6; z > WS_STAIR_Z1 && (WS_STAIR_Z0 - z) / (WS_STAIR_Z0 - WS_STAIR_Z1) * (WS_F2 - WS_F1) / 2 < 1.9; z -= 0.35) out.push({ x: WS_STAIR_X1, z, r: 0.4, stair: true });
         // The back wall between the shop and the wing, open at door 4
         const sd = WS_WING.doors.shop;
         for (let x = -WS_IN.x; x <= WS_IN.x; x += 0.5) if (Math.abs(x - sd.x) > sd.w / 2 - 0.2) out.push({ x, z: -WORKSHOP_SITE.d / 2, r: 0.32, wall4: true });

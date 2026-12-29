@@ -1987,6 +1987,7 @@ async function forkliftNorthBuildingPlan(site, v, pdKey, what = 'parts') {
 // picking it up with (forks pointing that way; default all four); opts.out: the apron point ({ x, z, ry }, local)
 // instead of 2.5 u outside the door of build bay 1; opts.pallet: the pallet object standing there (lifted as it is).
 // { fail } when no clear way.
+const FL_OUT_STOPS = [[0, 0], [1.5, 0], [3, 0], [0, Math.PI], [-1.5, Math.PI], [1.5, Math.PI]];   // [further east before the door, turned by]
 async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
       const mesh = vehicleMeshes[v.id], S = WORKSHOP_SITE;
       const here = { x: mesh.position.x - S.x, z: mesh.position.z - S.z, ry: mesh.rotation.y };
@@ -2008,9 +2009,16 @@ async function forkliftPalletPickPlan(site, v, spot, opts = {}) {
         if (toPick.fail) { why = `to the pallet: ${toPick.fail}`; continue; }
         const out1 = forkliftBackOut(pick, 2.0, base, true);
         if (out1.fail) { why = `backing out with the pallet: ${out1.fail}`; continue; }
-        const stop = flSnap({ x: out.x, z: out.z }, Number.isFinite(out.ry) ? out.ry : -Math.PI / 2);
-        const toOut = await forkliftLeg(site, out1.poses[out1.poses.length - 1], stop, [], true, flSiteHit(base, world, true));
-        if (toOut.fail) { why = `out of the door: ${toOut.fail}`; continue; }
+        // (before the door, forks west; with something standing there, a snowmobile in its own bay in the yard, further along before the door or forks
+        // east: a welded piece of 26 kg waited on its pallet for good, and he rode to it and home again all day)
+        let stop, toOut, first = null; const oy = Number.isFinite(out.ry) ? out.ry : -Math.PI / 2;
+        for (const [dx, ry2] of FL_OUT_STOPS) {
+          stop = flSnap({ x: out.x + dx, z: out.z }, oy + ry2);
+          toOut = await forkliftLeg(site, out1.poses[out1.poses.length - 1], stop, [], true, flSiteHit(base, world, true));
+          if (!toOut.fail) break;
+          first = first || toOut.fail;
+        }
+        if (toOut.fail) { why = `out of the door: ${first}`; continue; }
         return { start, here, stage: flLoadAt(pick), from: 'the Workshop floor', drop: flLoadAt(stop), keepLoaded: true, place: 'his Workshop', pallet: opts.pallet || null, legs: [
           { kind: 'drive', poses: [here, ...toPick.poses], loaded: false, say: 'To the pallet' },
           { kind: 'lift' },

@@ -947,9 +947,11 @@ const CONCRETE_PATH_SEEDS = [
   [-29.5, -4.4, -25.4, 4.6],     // Main Street's west end to the Shore Promenade's (the cafe)
   [-31.4, -0.8, -29.1, -0.4],    // the trolley's park to that path: goods for the cafe
   [-36.0, 2.7, -36.0, 6.4],      // the loading bay past the wind sock to the lake
-  [-37.6, 6.4, -48.6, 6.4]       // on along the shore, west
+  [-37.6, 6.4, -48.6, 6.4],      // on along the shore, west
+  // (east of the pass road, on its own side of the town: the mixer gets there when the lane behind the town is parked shut)
+  [72.5, -9.5, 83.5, -9.5]       // from the pass road to the pond's bank
 ];
-const CONCRETE_PAD_SEEDS = [[-35.4, -13.8, -39.0, -13.8], [-36.0, -16.0, -36.0, -19.6]];
+const CONCRETE_PAD_SEEDS = [[-35.4, -13.8, -39.0, -13.8], [-36.0, -16.0, -36.0, -19.6], [80.0, -8.5, 83.6, -8.5]];   // (the last: by the pond)
 // Is (x, z) on a loading bay's slab (7 x 3.5 m, js/loadingbays.js)?
 function onLoadingBaySlab(x, z, pad = 0) {
       return SITE.loadingBays.some(b => {
@@ -1003,7 +1005,16 @@ function plantTruckReaches(truck, at) {
       try {
         Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: truck.x, z: truck.z } });
         const way = findPath({ x: truck.x, z: truck.z }, { x: at.x, z: at.z }), end = way && way[way.length - 1];
-        return !currentPathPartial && Boolean(end) && Math.hypot(end.x - at.x, end.z - at.z) < 1.5;
+        if (currentPathPartial || !end || Math.hypot(end.x - at.x, end.z - at.z) >= 1.5) return false;
+        // (from the plant, past the grid's edge, the way comes back whole even when its part in the valley was not found: a bicycle stood in the lane
+        // behind the town, he batched two cubic metres, drove off and stood on the haul road, BUG-678. So the part in the valley is asked for by itself,
+        // from the first place on it that is on the grid)
+        if (!pathOffGrid(truck)) return true;
+        const in1 = way.find(q => !pathOffGrid(q) && Math.hypot(q.x - at.x, q.z - at.z) > 1.5);
+        if (!in1) return pathOffGrid(at);
+        state.botPos = { x: in1.x, z: in1.z }; drvState.blockedFor = null;
+        const rest = findPath({ x: in1.x, z: in1.z }, { x: at.x, z: at.z }), last = rest && rest[rest.length - 1];
+        return !currentPathPartial && Boolean(last) && Math.hypot(last.x - at.x, last.z - at.z) < 1.5;
       } catch (e) { console.warn('mixer truck route:', e); return false; }
       finally {
         Object.assign(state, S);

@@ -949,7 +949,7 @@ const CONCRETE_PATH_SEEDS = [
   [-36.0, 2.7, -36.0, 6.4],      // the loading bay past the wind sock to the lake
   [-37.6, 6.4, -48.6, 6.4],      // on along the shore, west
   // (east of the pass road, on its own side of the town: the mixer gets there when the lane behind the town is parked shut)
-  [72.5, -9.5, 83.5, -9.5]       // from the pass road to the pond's bank
+  [83.8, -4.5, 83.8, -14.5]      // along the pond's bank (across the truck's way, it drove home over the fresh concrete)
 ];
 const CONCRETE_PAD_SEEDS = [[-35.4, -13.8, -39.0, -13.8], [-36.0, -16.0, -36.0, -19.6], [80.0, -8.5, 83.6, -8.5]];   // (the last: by the pond)
 // Is (x, z) on a loading bay's slab (7 x 3.5 m, js/loadingbays.js)?

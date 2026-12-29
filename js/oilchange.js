@@ -525,8 +525,11 @@ function oilSpec(v) {
       // out of his hand there)
       const back = /grader|combine/.test(v.kind);
       if (mode === 'columns' && (oilJob.hyd || back)) {
-        const z = spot.z + (back ? 0.5 : -0.5), h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + 1.35, G.z + z), new THREE.Vector3(1, 0, 0), 5);
-        if (h) S.fill = { x: h.point.x - G.x - 0.62, z };
+        // (not in a hollow of its side: behind the dump truck's cab he was sent in between cab and tyre, was stopped by them against the oil
+        // dolly and stood 35 s in it. The nearest stretch as wide as he is that comes out no more than a hand's breadth beside where he reaches in)
+        const z0 = spot.z + (back ? 0.5 : -0.5), side = (z, y) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + y, G.z + z), new THREE.Vector3(1, 0, 0), 5); return h ? h.point.x - G.x : Infinity; };
+        const at = [0, -0.5, 0.5, -1, 1, -1.5, 1.5].map(dz => { const z = z0 + dz, x = side(z, 1.35); let least = x; for (const a of [-0.45, 0, 0.45]) for (const y of [1, 1.35, 1.7]) least = Math.min(least, side(z + a, y)); return { x, z, least }; }).filter(q => q.x < Infinity), q = at.find(k => k.x - k.least < 0.15) || at[0];
+        if (q) S.fill = { x: q.least - 0.62, z: q.z };
       }
       S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
       return S;

@@ -1,5 +1,5 @@
 # Update 4 join #10 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #11
-TESTED SHA e2a656a. The BUG-684 cure 6062d49 after it is in its gates now (affected tests, both builds, smoke, six saves): result to come here.
+TESTED SHA 042530d (game code of 6062d49: e2a656a with the BUG-684 cure). 23 affected files (base 9d80630d2) pass, both builds, smoke 0, live's six saves nothing lost (one made in LA), 0 page errors, all machines clear. After it only notes.
 Joined by #10, each a merge of its own: fix/whole-roads adce38632 + 885261b6 (a0df161), fix/fresh-eyes4b 9a0e6a772 (7ecc1fe), fix/every-job3 7b089d6c9 (e2a656a). All conflict-free but notes in GEMINI.md.
 ## Next, for join #11, in this order
 Set up as "Next, for join #9" below (b/live, this branch's build, tools to t4). gate.sh <base file> <name> = affected tests, both builds, smoke; saves.sh <name> = live's six saves; put your scratchpad into both. An old save with the bike at its old bay: bike685.js. Results over 400 letters need --trace 1.

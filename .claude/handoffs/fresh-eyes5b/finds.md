@@ -136,3 +136,14 @@ Proof: the serpent's head changes ends between neighbouring pictures (28278/2828
 | 10606, 10730, 11712 | (56,-90), storehouse, (65,-4) | black wall, his head, an orange post: one picture each | camera | helper |
 | 10742 to 10772 | storehouse | stands 30 s after the bread, "Needs jackhammer to keep digging", fetches none | mind, card | helper |
 | 11670 | shore by the cafe (-11.7,7) | a flat wedge of water colour on the dry paving | ground | helper |
+
+# By class, for the machine that takes BUG-702 to 707: where it shows best, and live
+Live: main 5d6b655, a new game, seed 7, day 200, only its log to second 13200 (14:20). It is another day than here: the same seed does not give the same steps.
+| BUG | best second | live |
+|---|---|---|
+| 702 railway bank | seed 23, 6220 (128,-181); again 9778, 10874, 13038 | not looked at |
+| 703 swimming, wading | seed 23, 6476 (body above the water), 15718 (through the rowboat); seed 7, 10298 and 19868 (over his head), 13958 and 23288 (on top of the water) | not looked at |
+| 704 the same round, idle | seed 7, 8970 to 10450 (NetNode eight times), 10084 (stands 152 s); to NetNode 71 times from 11:55 to 23:40 | the idle standing is the same: to 14:20 live stood 88 times over a minute or so, 8004 s in all; here 80 times, 7496 s |
+| 705 cards | seed 7, 11496 (soup outside), 21780 (campfire story, no fire); seed 23, 8254 (gloves already off) | not looked at |
+| 706 welding never done, no farm work | seed 7, plans to weld 18 times from 11:55 to 14:20, welds never; seed 23, 5202 to 21758 no farm work at all | not known: one line at 4200 s says "Welding a mushroom dome", but he stood at NetNode's door (1.3,4.7) then, so it is no proof he welded |
+| 707 jumping ground, things in the air | seed 23, 8098 to 8100 (hole and mound), 21126 (ripples in a dry hole); seed 7, 21898 (green ball half through the cafe's wall), 13570 (yellow-green bar) | not looked at |

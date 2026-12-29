@@ -1,5 +1,5 @@
 // BUG-656 played in the browser: something is put across his way on foot, and the same job must go on to its end (js/findaway.js).
-//   npm run build:site && node scripts/find-a-way.cjs --out <dir> [--play outside|doorway|stairs|goes|shut|vehicle|load|lastreet|lashop] [--game 600] [--size 480x300] [--real 1]
+//   npm run build:site && node scripts/find-a-way.cjs --out <dir> [--play outside|doorway|stairs|goes|shut|vehicle|load|lastreet|lashop] [--game 600] [--size 480x300] [--real 1] [--from s: pictures from there on] [--to s] [--cam x,y,z]
 // Runs scripts/play-check.cjs (its pictures: LOOK AT THEM) with one of the plays below and prints what came of it:
 // done: the job came to its end; blocked: seconds he stood held; notes: each other card text, with its second; step: how far he moved most in one look (0.1 s), the put at the start included; near: how close his middle came to a wall (under 0.28: into it); load: what was in his hands, with its second.
 const { spawnSync } = require('child_process'), fs = require('fs'), path = require('path'), A = { play: 'outside', game: '600', size: '480x300', every: '5' };
@@ -41,6 +41,6 @@ const PLAYS = {
 const P = PLAYS[A.play]; if (!P) { console.error('no play ' + A.play); process.exit(2); }
 fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out, 'do.js'), keep = path.join(A.out, 'save.json');
 fs.writeFileSync(file, WATCH.replace('SPOT', P[1]).replaceAll('FLOOR', P[0]).replace('if (REAL)', 'if (' + Boolean(A.real) + ')') + '\n' + P[2]);
-const r = spawnSync(process.execPath, [path.join(__dirname, 'play-check.cjs'), '--out', A.out, '--do', file, '--game', A.game, '--every', A.every, '--size', A.size, '--keep', keep, '--day', '200', '--hour', '11'], { stdio: ['ignore', 'ignore', 'inherit'] });
+const r = spawnSync(process.execPath, [path.join(__dirname, 'play-check.cjs'), '--out', A.out, '--do', file, '--game', A.game, '--every', A.every, '--size', A.size, '--keep', keep, '--day', '200', '--hour', '11', ...['from', 'to', 'cam'].flatMap(k => (A[k] ? ['--' + k, A[k]] : []))], { stdio: ['ignore', 'ignore', 'inherit'] });
 fs.existsSync(keep) && fs.writeFileSync(path.join(A.out, 'result.json'), String(JSON.parse(fs.readFileSync(keep))['find-a-way']));
 const got = fs.existsSync(keep) && JSON.parse(fs.readFileSync(keep))['find-a-way']; console.log(A.play, got || 'NOT AT ITS END', 'exit ' + r.status);

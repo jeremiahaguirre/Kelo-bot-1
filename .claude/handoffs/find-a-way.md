@@ -32,7 +32,7 @@ Code: js/findaway.js (explained at its head) and the hooks #1 listed in git. New
 | shop23, seed 11 | 0 touches from 3 cm on, both | dbd1629 |
 | plays shut, doorway, load | done; waits 127 s with the right card; the can stays in his hands | 0d4c914 (shut again at 8ecd9d2) |
 | plays outside, vehicle, lastreet, lashop | done; round the wall; waits 39 s; round it; waits at the stuck door | 01a06f7 |
-| play stairs | lift instead, on to the job's end, 128 s | f9f6408 |
+| play stairs | done, but NOT proof for the last code: at f9f6408 he was held under the flight, not by the wall; to be played again | f9f6408 |
 | longest single step on real time while he waits | findPath 16.9 ms, wayStands 13.7, wayFrame 3.3, wayBare 0.3 | 8ecd9d2 |
 Tests: tests/find-a-way.test.js 17 of 17 at 8ecd9d2.
 A play's milliseconds count only with --real 1: the play's own clock stretches what may take "1 ms of a frame".

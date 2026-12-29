@@ -777,8 +777,8 @@ function fcamAtWork() { return typeof state !== 'undefined' && !state.isWalking 
 const FCAM_WORK_SIDE = 0.95;
 // (to the side where head and hands are seen best, fcamSightCost, and that one as long as he stays at that seam: on the floor pallet one side is the plasma table)
 const fcamWeld = { side: 0, x: 0, z: 0 };
-function fcamWorkSide() {
-  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide() || fcamToolSide(); }
+function fcamWorkSide(dt = 0) {
+  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide() || fcamToolSide(dt); }
   const W = fcamWeld, k = keloGroup.position;
   if (!W.side || Math.hypot(k.x - W.x, k.z - W.z) > 0.8) { const y = keloGroup.rotation.y + Math.PI, c = s => fcamSightCost(fcamSightSpot(y + s)); W.x = k.x; W.z = k.z; W.side = c(-FCAM_WORK_SIDE) < c(FCAM_WORK_SIDE) - 0.4 ? -FCAM_WORK_SIDE : FCAM_WORK_SIDE; }
   return W.side;
@@ -862,13 +862,25 @@ function fcamLineSide() {
 
 // Chopping, splitting, digging, raking, sweeping, drilling (KELO_ACTS of mode 'dig'): the tool swings right before him, and straight behind him his back hid
 // it. His hands come out over his shoulder at every stroke, so fcamSightYaw, which waits till they have been hidden for a while, never asked for a side.
-// The side with room where head and hands are seen best; the same one from stroke to stroke and at the next spot beside it, till he walks off
-const fcamTool = { side: 0, last: 1, x: 0, z: 0 };
-function fcamToolSide() {
-  const T = fcamTool, c = typeof keloClip !== 'undefined' && keloClip.cur, k = keloGroup.position, on = Boolean(c) && c.A.mode === 'dig' && c.phase !== 'out';
-  if (state.isWalking || state.riding || (!on && !fcamAtWork())) return T.side = 0;
+// The same where a job puts both his hands on something before him (setKeloReach: packing fruit, probing hay, scrubbing, scraping, the farm's broom): his
+// hands showed at his sides and what they did did not. The side with room where head and hands are seen best; the same one from stroke to stroke and at
+// the next spot beside it, till he walks off
+const FCAM_TOOL_S = 0.6, FCAM_TOOL_AHEAD = 0.25;   // (so long at it, his hands this far before him: no swing for a door's handle or a switch)
+const fcamTool = { side: 0, last: 1, x: 0, z: 0, t: 0 };
+function fcamToolNow(k) {
+  const c = typeof keloClip !== 'undefined' && keloClip.cur;
+  if (c && c.A.mode === 'dig' && c.phase !== 'out') return FCAM_TOOL_S;
+  if (typeof keloReach === 'undefined' || !keloReach.fn || !keloRightHand || !keloLeftHand || !fcamAtWork() || fcamSits() || fcamCarrier()) return 0;
+  const a = keloGroup.rotation.y, x = Math.sin(a), z = Math.cos(a);
+  return [keloRightHand, keloLeftHand].every(h => { const w = h.getWorldPosition(fcamSightW); return (w.x - k.x) * x + (w.z - k.z) * z > FCAM_TOOL_AHEAD; }) ? 1 : 0;
+}
+function fcamToolSide(dt = 0) {
+  const T = fcamTool, k = keloGroup.position;
+  if (state.isWalking || state.riding || !fcamView.s) { T.t = 0; return T.side = 0; }
+  const on = fcamToolNow(k); T.t = on === 1 ? T.t + dt : on ? FCAM_TOOL_S : 0;
+  if (!on && !fcamAtWork()) return T.side = 0;
   if (T.side && Math.hypot(k.x - T.x, k.z - T.z) < 0.8) return T.side;
-  if (!on) return T.side = 0;
+  if (T.t < FCAM_TOOL_S) return T.side = 0;
   const V = fcamView, y = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = T.last;
   const cost = s => { const P = fcamSightSpot(y + s * FCAM_WORK_SIDE), room = P.room; return fcamSightCost(P) + (room < need ? 1.5 : 0); };
   T.x = k.x; T.z = k.z; T.last = cost(-was) < cost(was) - 0.4 ? -was : was;
@@ -894,7 +906,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(dt), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   // (the lens on its way through a door after him: the view has the side it comes from, and turns behind him once it is through)
   const door = !touched && Boolean(V.leave && V.leave.home);

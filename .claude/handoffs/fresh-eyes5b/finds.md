@@ -25,3 +25,27 @@
 | 9780 to 9836 | lake shore | the serpent's head at the other end from one picture to the next | water | not in two neighbouring pictures |
 | 9364 | (-237,-342) | runs along the lump, shoulder at it; through or not is unsure | walking | yes |
 Not a fault by my look: 8956 the block by the cafe door is a thing on the floor by the wall; 9650 the slab is a fir's lowest boughs, coarse.
+## seed 23, 5202 to 6666 s (9:53 to 10:42). BUG-684 did NOT come: he flew the helicopter at 6158 and walked off
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 6220 | (128,-181) | walks through the railway's bank: body inside the gravel, head above, feet below; the bank's edge hangs over the grass | ground, walking | yes |
+| 5784, 5786 | (15,-104) | out of the tow truck: only a dark wall in the picture, 4 s | camera | yes |
+| 5358 to 5538 | (131..307,-20..-70) | the mixer home: loops over grass, round a junction, 3 minutes | driving | log |
+| 5798 to 5882 | (-7..9,-107), (-3,-159) | tow truck: turns to and fro, he gets out, in, out | driving | no |
+| 5640, 5654 | Disposal Pit | "Threw away the Bent steel bar": it lies on the grass beside the pit | hands | yes |
+| 6326 to 6472 | (-7,10) | swimming lesson, 147 s on one spot; the reeds' brown heads hang in the air, their stems faded: CURED in code, not played | camera | yes |
+| 6476 to 6498 | (-3,9..14) | swims with his whole body above the water; then 18 s on the shore, card "Swimming in the lake" | poses, card | yes |
+| 6160, 6246 | helicopter, low-loader | "practising" is one hop of 8 m, or 7 m forward and back | mind, driving | log |
+| 6550 | (204,-182) | the airplane in the air 2 s after it stood | driving | log |
+| 6596, 6090, 6282 | airplane, basket, tractor | hidden behind the vehicle he has just left, one picture; low-loader's wing over the right half 6 s | camera | yes |
+| 6070 and after every ride | | stands 8 to 18 s beside it, card still "Flying" or "Bringing home" | card | log |
+## seed 7, 10460 to 12906 s (12:49 to 14:10): the same round again and again; no welding, though eight plans
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 10612, 10634, 11546 | NetNode | its floor is lawn while the lens is still inside after him: CURED in code (js/interiors.js interiorCloseFrame), not played | camera | yes |
+| 11492 to 11518 | cafe | "Eating a bowl of soup" walking out and standing outside; "Tidy-up time: going through his things" with nothing | card | 11496 yes |
+| 11984, 12774 | NetNode | "Looking up bison photos": text, no photo; the card stays on outside | card | no |
+| 11206 | cafe | sits at the empty table, card "Needs sturdy shovel to keep digging" | card, mind | no |
+| 12126 to 12152, 12070 | scooter dock | post, counter and board before him; the view changes side four times in 18 s | camera | yes |
+| 12478 to 12628 | (-136,-304) | the overlook: a meadow and the workshops' backs; stands 150 s | mind | no |
+| 10762 | (62,-48) | "Looking round Pass Road": in the middle of the carriageway | mind | no |

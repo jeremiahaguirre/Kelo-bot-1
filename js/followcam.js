@@ -1253,6 +1253,9 @@ function fcamFadeOnIt(o) {
 }
 const FCAM_KIN_A_LOOK = 12;
 function fcamFadeKin(o) {
+  // (a clump of reeds: its brown heads hung in the air over the swimmer for two minutes, their stems gone)
+  const reed = o.userData && o.userData.natureModel === 'reeds' ? o : o.parent && o.parent.userData && o.parent.userData.natureModel === 'reeds' ? o.parent : null;
+  if (reed) return [reed, ...reed.children.filter(q => q.isMesh)].filter(q => fcamFadeable(q));
   const rest = fcamFadeThing(o);
   if (rest) return rest;
   if (!o.userData || !o.userData.mlLook || !o.parent) return fcamFadeOnIt(o);

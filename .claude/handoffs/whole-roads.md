@@ -12,8 +12,14 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Low-loader with the excavator, all shut 20 min: waits where it was held, arrives 32 s after it opens, true, load on.
 - Snowmobile, shut 2 min: said "no way there" and ended: the place he had had a way to (drvState.keepHad) was overwritten by the spot he is told to stand on. Any vehicle could have it. Cured (js/vehicles.js waitForDriveArrival goal0): waits, aside, on 2 s after it opens, true.
 
+## 4. Planning time and frames (code 94eeaec, beside trial/update4c 08a795a6)
+- Longest frame from planning, five drives, three past the grid's edge (entry q:plan, PROF=1 names what a slow frame did): 48 ms, before it 139, update4c 107. Not the new check of roads past the edge (it is in no slow frame) but an old search done in one frame when a vehicle under way looks again (drvWideLeg). Made cheaper, same answers: steep ground kept per tile (drvSteepRounds), a box touched by its real reach (js/scene.js segmentTouches); tests/plan-same-answers.test.js.
+- Trap: the test clock (CLOCK) counts looks, not time: a search that stops itself by performance.now() seems to take 200 to 360 ms in one frame. q:plan lets it see the real time.
+- Whole frames, scripts/perf-drive.cjs, each order once: driving High +0.3 / -1.6 %, Low +0.3 / -2.4 %; standing High +0.4 / +0.6 %, Low +0.3 / -3.9 %; the start +3.6 / -1.4 and +6.3 / -2.0 % (whichever is played second is quicker). Longest start frames alike (57 to 75 against 45 to 65 ms).
+- Town, scripts/perf-two.cjs (free running): High +0.7 / -4.1 %; Low against what this branch stands on (69118e0ee) +4.1 / +1.1 %, that against itself +1.4 %. Nothing of ours runs in a frame in which he does not drive.
+
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
-trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
+trial/update4c (69118e0ee) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
 On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx
 ## 1. The long wait, played (LA on, seed 7, barrier by script)
 Airplane's trailer: 20 min shut, on 4 s after it opens, true. Low-loader with the excavator: 2, 4 and 6.5 min, true; the 20 min one seen to minute 11 only. Hunger (trailer), thirst (low-loader): out, back in the seat after 150 s, on, true. No way at all: 20 asks, one drive, card "No way there with the ...".

@@ -33,6 +33,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | garage.oilchange | 15 min | - | A |
 | garage.tyre.swap | 10 min | - | A |
 | garage.brakes.axle | 30 min | - | A |
+| bicycle in its stand: a tire 4 min, a brake 4 min (js/bikestand.js) | 8 min both | - | A |
 | garage.service | 45 min | - | A |
 | garage.plasma.cut | 4 min | 4 min | A |
 | welding.tack | 1 min | 1 min | A |

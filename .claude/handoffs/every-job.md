@@ -1,4 +1,24 @@
-# Every job #1 (2026-12-29), branch fix/every-job (from trial/update4c 0b54cabf5, a00f0be merged in). For update 4, NOT live. No PR, no AI lines
+# Every job #2 (2026-12-29), branch fix/every-job2 (from fix/every-job 083479cc5, trial/update4c c881235da merged in). For update 4, NOT live. No PR, no AI lines
+Job: jobs STRAIGHT AFTER one another in one game. Done: twenty pairs, the bicycle's stand (BUG-674), closing. NOT done: the five chains of five jobs on other seeds, and the 29 entries of trial-update4c/says-nothing.txt.
+## Pairs: every-job/pairs-table.md (list: pairs.json). No fault found that job A left behind
+18 of 20 play well to their end. P19 B ends at its good wait (the mill grinds by itself); P16 A is false, alone and on live too (below). No B stood in the way of something A left.
+The first round's false (P03: the mixer never got to the hall behind the wrecker) came from the CHECK: every part of the vehicle was set to 95 % worn, so after the one repair it was broken down, no drive home was made and it stayed before the bay. scripts/all-jobs-list.cjs now wears out only the part the job is for: they drive home, P01 to P05 true.
+The pairs were played BEFORE the merge of c881235da and before the last cures (P20 after them); replayed on the merge: tires, brakes, frame of the bicycle, the asphalt plant.
+Swapped, as job A or B said a proper no: pickup and dump truck to the lake, avid4896 after shopsaber (one sheet), the shed's delivery.
+## Cured
+1. BUG-674: a repair stand in bay 3 (js/bikestand.js; garage.py bikestand; tests/bikestand.test.js). Seat post up (now a part of its own, bike.py ctl_seatpost), lifted across by bar and saddle, clamped by the post, 0.42 m off the floor; tire changed in his hands, no car wheel. Tires 476 s, brakes 454, frame 641: he and vehicles 0 s in things. Pictures: every-job/bikestand.jpg. A bicycle an old save has on a car's lift begins its job again at the stand (test, not played).
+2. The asphalt plant: he stood 213 s behind the panel's cabinet ("the way is shut"), 7.07 s in its post. js/plants.js plantToPanel goes to the open ground before it first: 636 to 415 s, 0.6 s (live 409 s, 0.5).
+## Open, all with the job ALONE too (seed 7, LA on), without a number
+- do:pourConcrete pad and path: false after 286 s, live too (283 s): the mixer finds no way to (-42.9,-8.9), "route found false" from the start, and stands at (70.7,-25.5). Driving's or the choice of the spot (js/plants.js pickReachablePathSpot).
+- do:cleanTheSolarPanels: he 8.8 s in the ladder (6.9 cm), 4.5 s in one go; an earlier list has 9.1 on live. do:buildProject 4.5 s, 3.2 in one go at (34.6,-38.2) upstairs in the Workshop; live 4.46 in that list. machine:shopsaber 1.37 s in its frame (live 1.6 there). do:mowTheLawn 0.63 s in the mower.
+- After its job a bicycle is ridden BACKWARDS out of the hall, as every vehicle is.
+## Closing, on the merge
+Affected tests 134 of 134 files (base origin/trial/update4c); both builds; smoke 172 models, 0 page errors, 0 local 4xx; live's saves (new game, IN_LA, FARM=whole, FARM=half, QUARRY) 0 page errors each, parked machines clear. Full npm test not run.
+## Tools
+node scripts/all-jobs.cjs --chains <file.json> [--only name] --la 1 --touch 1 --trace 1 --jobs 2 --cap2 2400 --out <dir>: jobs after one another, each with what it left; --trace 1 has the driving's notes too (drv); --shots 'title regex@every ms@how many@ox,oy,oz': pictures. python3 every-job/chain.py <dir> [regex] vt reads it. every-job/mirror.sh <dir>: a build beside a running check. Chains go in the same way: a list of five and its seed.
+A pair takes about 5 minutes with two games side by side.
+
+# Before that: Every job #1 (2026-12-29), branch fix/every-job (from trial/update4c 0b54cabf5, a00f0be merged in). For update 4, NOT live. No PR, no AI lines
 Job: the 22 garage: entries of scripts/all-jobs.cjs that were not true on 42d5e53 (first round: .claude/handoffs/trial-update4c/drive-42d5e53.json). The rest of the entries is Join #8's.
 Live here = origin/main, last js commit 4246a16 (the clone is shallow, 07e3465c is not in it). LA on, seed 7, one play each.
 ## Result: all 22 play to their end alone

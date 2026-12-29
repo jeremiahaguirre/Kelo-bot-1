@@ -2,6 +2,11 @@
 ## 1. Pulling a rig in beside the road: taken out
 Coordinator's decision: driveRigPlaces never found a place in six plays, so it does not go into update 4. A trailer rig or low-loader waits on the road where it stands. Idea for later: it looked only 6 to 24 u ahead of the rig, where the block is; look at places BEHIND it too (reversing in, or where the road has room it has just passed). Code: git show 983a5c9:js/drivekeep.js. Cars and trucks without a trailer still pull in beside the road (driveAsidePlace).
 
+## 2. The two places beside the loading, both cured
+- round grader 191 s against live's 151: its bay is another one in update 4 (51.9,-161; live 67.7,-161 right at the street), one planned turn more each way and a longer walk; trial/update4c gives the same 191 s, 3.6 u off. The 3.3 u off: "near enough" (a quarter of its length) ended the drive while it still rolled in; home to a bay it now rolls on while that brings it nearer (js/vehicles.js waitForDriveArrival). Played: grader 0.8 u off, 191 s; wrecker 0.1 u off (3.3 before), 179 s.
+- fuel:pickup false on live too: in a full yard the wrecker's OWN bay (-0.5,-161, 16.4 u long) has its nose on the gasoline pump's place. It now draws up alongside the pump (js/fueldepot.js fuelLinePlaces). Played: true, 102 s.
+Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> <site..> with trace.js: one entry with every drive note.
+
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
 trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
 On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx

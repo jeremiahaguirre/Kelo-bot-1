@@ -563,12 +563,21 @@ async function fuelDriveTo(v, p, label) {
     }
 // It did not get to the pump the plain way, though it is close by: with its nose to the pump and a step beside the line, as one planned manoeuvre. (The fuel trailer
 // stands half a unit into the mixer's way, and whether a turn past it was found hung on where it stopped to look, to a hand's breadth, BUG-617)
+// In a full yard the wrecker's own bay has its nose on the gasoline pump's place: the pickup tried it nose on for five minutes and never got
+// its fuel. A place another vehicle stands on is not tried, and it draws up alongside the pump instead, the way it comes from first
 const FUEL_BESIDE = [1, 2, -1];
-async function fuelLineUp(v, p, label) {
-      for (const dx of FUEL_BESIDE) {
+function fuelLinePlaces(v, p, pump) {
+      const m = vehicleMeshes[v.id], me = m && typeof drvSize === 'function' ? drvSize(v, m) : null, all = FUEL_BESIDE.map(dx => ({ x: p.x + dx, z: p.z, rotY: -Math.PI / 2 }));
+      if (pump && me) { const z = pump.z - me.half - 2.6, west = v.x > pump.x; if (Math.abs(z - p.z) < 3.8) all.splice(2, 0, ...(west ? [Math.PI, 0] : [0, Math.PI]).map(rotY => ({ x: pump.x, z, rotY }))); }
+      const mine = parkRoomOf(v.kind, v), taken = q => state.vehicles.some(o => o.id !== v.id && vsInto(parkRoomBox(mine, q.x, q.z, q.rotY), parkRoomBox(parkRoomOf(o.kind, o), o.x, o.z, o.rotY), 0.1) > 0);
+      const free = all.filter(q => !taken(q));
+      return free.length ? free : all;
+    }
+async function fuelLineUp(v, p, label, pump = null) {
+      const at = fuelLinePlaces(v, p, pump);
+      for (const q of at) {
         if (v.broken || state.riding || Math.hypot(v.x - p.x, v.z - p.z) > 40) return false;
-        const at = { x: p.x + dx, z: p.z };
-        if ((await driveVehicle(v, at, label, { rotY: -Math.PI / 2, oneOf: dx !== FUEL_BESIDE[FUEL_BESIDE.length - 1] })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
+        if ((await driveVehicle(v, { x: q.x, z: q.z }, label, { rotY: q.rotY, oneOf: q !== at[at.length - 1] })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
       }
       return false;
     }
@@ -675,7 +684,7 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
           canOut = true; ride = fuelCanRide(v);
         }
         fuelSay(`Driving the ${fuelPlain(v)} to the ${fuel} pump`);
-        if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`)) && !(await fuelLineUp(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`))) return false;
+        if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`)) && !(await fuelLineUp(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`, P))) return false;
         if (canOut) await fuelCanTake(src, fuel);
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
         if (canOut) { await fuelCanBack(src); canOut = false; }

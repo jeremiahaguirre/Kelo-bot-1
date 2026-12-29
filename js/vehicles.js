@@ -1536,8 +1536,9 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           const detour = manoeuvring || (state.riding && typeof drvState !== 'undefined' && drvState.turnSpot);
           // (looked at every half second; and ten times a second whether it stands there already or goes away from it again: the dump truck, 2.1 u from its
           // place, was off on a loop round to it, 14 s and 46 u, before the next look)
-          const away = d >= dWas - 0.01, look = now >= lookAt; dWas = d;
-          if (detour && (look || away) && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
+          // (home to its bay it goes on for as long as that still brings it nearer: the grader and the wrecker were left 3.3 u short of theirs, crooked)
+          const away = d >= dWas - 0.01, look = now >= lookAt, homing = typeof returningVehicleHome !== 'undefined' && returningVehicleHome; dWas = d;
+          if (detour && (away || look && !homing) && !posedNow && !docking && !(manoeuvring && manState.traj.exact) && state.ridingMode === 'land' && d < driveNearUnposed()) {
             state.targetPos = { x: p.x, z: p.z };
             if (typeof drvState !== 'undefined') drvState.turnSpot = null;
             if (typeof drvNote === 'function') drvNote('near-enough', { d: +d.toFixed(2) });

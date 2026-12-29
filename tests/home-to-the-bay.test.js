@@ -1,0 +1,22 @@
+'use strict';
+// The grader and the wrecker stopped 3.3 u short of their bays, crooked: "near enough" ended the drive while it was still rolling in. And in a full yard the
+// wrecker's bay has its nose on the gasoline pump's place: the pickup never got its fuel (js/vehicles.js waitForDriveArrival, js/fueldepot.js fuelLinePlaces)
+const { it } = require('node:test'), assert = require('node:assert/strict'), { loadBundle } = require('./bundle-sandbox');
+const roll = home => loadBundle().run(`(async () => { let t = 0; driveGameMs = () => t; const go = []; setTimeout = f => { go.push(f); return 1; };
+  state.vehicles = [{ id: 'g', name: 'A motor grader', kind: 'grader', x: 0, z: 10 }]; state.riding = 'g'; state.ridingMode = 'land'; state.botPos = { x: 0.7, z: 10 }; state.targetPos = { x: 0, z: 0 };
+  drvRiding = () => ({ len: 16, half: 2.6 }); manState.traj = { exact: false }; returningVehicleHome = ${home}; let done = null; waitForDriveArrival().then(r => { done = r; });
+  for (let i = 0; i < 400 && done === null; i++) { t += 100; state.botPos.z -= 0.2; const f = go.splice(0); f.forEach(q => q()); await null; await null; }
+  return JSON.stringify([done, +Math.hypot(state.botPos.x, state.botPos.z).toFixed(1)]); })()`).then(JSON.parse);
+it('home to its bay: it rolls on while that brings it nearer; elsewhere near enough is there', async () => {
+  const home = await roll(true), out = await roll(false);
+  assert.equal(home[0], true); assert.ok(home[1] < 1.2, 'stopped ' + home[1] + ' u off');
+  assert.equal(out[0], true); assert.ok(out[1] > 2.5 && out[1] <= 4, 'stopped ' + out[1] + ' u off');
+});
+const pump = wrecker => JSON.parse(loadBundle().run(`(() => { const v = { id: 'p', name: 'A pickup truck', kind: 'pickup', x: 8, z: -151, rotY: 3 }, w = { id: 'w', name: 'A heavy wrecker tow truck', kind: 'wrecker', x: -0.5, z: ${wrecker}, rotY: -Math.PI / 2 };
+  state.vehicles = [v, w]; vehicleMeshes.p = {}; drvSize = () => ({ half: 1.7, len: 7.5 }); vsExtent = undefined; const P = FUEL_DEPOT.pumps.gasoline; return JSON.stringify(fuelLinePlaces(v, { x: P.x, z: P.z - 7.6 }, P)); })()`));
+it('the wrecker in its bay by the gasoline pump: the pickup draws up alongside the pump, within the hose and clear of it', () => {
+  const nose = q => Math.abs(q.rotY + Math.PI / 2) < 0.01, shut = pump(-161), open = pump(-190);
+  assert.ok(shut.length && !nose(shut[0]), JSON.stringify(shut)); assert.equal(shut[0].rotY, Math.PI);   // (it comes from the east, and goes on west)
+  assert.ok(Math.abs(shut[0].z + 149.9) < 0.01 && shut[0].z + 1.7 < -145.6 - 1.3 - 0.7);
+  assert.equal(open.length, 5); assert.ok(nose(open[0]) && nose(open[1]) && !nose(open[2]) && nose(open[4]));   // (the nose-on places first, as before)
+});

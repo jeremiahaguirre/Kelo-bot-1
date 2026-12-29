@@ -464,6 +464,15 @@ const KELO_CLIP_DEFS = {
     [0.8, { rArmX: -0.42, rElbowX: -0.02, rGrip: 0.36, rHandX: 0.36, rHandZ: 0.06, bodyX: 0.56, headX: 0.52 }, 'o'],
     [1.0, { rArmX: -0.55, rElbowX: -0.2, rGrip: 0.14, rHandX: 0.15, bodyX: 0.48, headX: 0.45, bodyLift: 0.02 }, 'O'],   // a little startle
     [1.7, { headZ: 0.2 }, 's'], [2.3, {}, 's']], base: 'first' },
+  // Drinking at the lake: on his haunches, the hollow of his hand down into the water, up to his mouth, his head back a little, and again
+  scoopDrink: { k: [
+    [0, keloClipSquat(0.37, { bodyX: 0.4, headX: 0.35, rArmX: -0.75, rElbowX: -0.3, rGrip: 0.1, lArmX: -0.5, lArmZ: 0.1, lElbowX: -0.9 })],
+    [0.55, { rArmX: -0.45, rElbowX: -0.05, rHandY: 1.3, rGrip: 0.35, bodyX: 0.56, headX: 0.45 }, 's'],
+    [0.85, { rArmX: -0.62, rElbowX: -0.15, rHandY: 1.45, rGrip: 0.4, bodyX: 0.54, headX: 0.42 }, 's'],
+    [1.5, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.4, rHandX: 0.3, rHandY: 1.45, rGrip: 0.4, bodyX: 0.3, headX: 0.1 }, 's'],
+    [1.85, { rArmX: -0.88, rArmZ: -0.55, rElbowX: -1.5, rHandX: 0.5, rHandY: 1.4, rGrip: 0.4, bodyX: 0.24, headX: -0.12 }, 's'],
+    [2.3, { rArmX: -0.8, rArmZ: -0.35, rElbowX: -1.2, rHandY: 0.8, rGrip: 0.2, bodyX: 0.32, headX: 0.12 }, 's'],
+    [3.0, {}, 's']], base: 'first' },
   // Planting on one knee: kneel, scoop the hole with the trowel, set the seed in, pat it down
   kneelDown: { k: [
     [0, {}],
@@ -795,6 +804,7 @@ const KELO_ACTS = {
   workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
+  drinkScoop: { in: 'crouchDown', loop: ['scoopDrink'], out: 'crouchUp', hold: 1 },   // (js/needs.js drinkFromLake)
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },
   fish: { in: 'fishCast', loop: ['fishWait', 'fishWaitSway'] },

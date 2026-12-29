@@ -3,7 +3,7 @@
 #
 # A low outcrop of dark slate, a quartz vein through it with threads and grains of native gold, as lode gold stands in British Columbia's
 # hills (est., after pictures of orogenic veins in outcrop: the vein a hand to a foot wide, white and rust-stained at its edges, gold in thin
-# threads and grains of 1 to 8 mm). The outcrop 2.3 m wide, 1.0 m deep, 0.85 m high; the vein 0.22 to 0.30 m wide, leaning.
+# threads and grains of 3 to 10 mm, rich ones, so that they can be seen). The outcrop 2.3 m wide, 1.0 m deep, 0.85 m high; the vein 0.22 to 0.30 m wide, leaning.
 # In metres. Origin: the foot of its face, on the ground; it looks to +z. It goes 0.7 m below the ground, so nothing hangs over a slope.
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -12,8 +12,8 @@ from mathutils import Vector, noise
 import kb
 
 kb.reset(1.0)
-slate = kb.mat('vein_slate', 0x5b5f63, 0.9); slate2 = kb.mat('vein_slate_dark', 0x43474b, 0.92); rust = kb.mat('vein_rust', 0x8a5a34, 0.95)
-quartz = kb.mat('vein_quartz', 0xe9e4da, 0.45); gold = kb.mat('vein_gold', 0xe0a526, 0.3, 0.75)
+slate = kb.mat('vein_slate', 0xa3a5a4, 0.9); slate2 = kb.mat('vein_slate_dark', 0x858887, 0.92); rust = kb.mat('vein_rust', 0xb07a48, 0.95)
+quartz = kb.mat('vein_quartz', 0xe9e4da, 0.45); gold = kb.mat('vein_gold', 0xffc23a, 0.35, 0.25)
 R = random.Random(8)
 
 def mesh(bm, name, m):
@@ -61,9 +61,9 @@ def grain(p, r, flat=0.5):
 for t in range(6):
     u, s = R.uniform(0.12, 0.7), R.uniform(-0.45, 0.45); du, ds = R.uniform(0.012, 0.022), R.uniform(-0.05, 0.05)
     for k in range(R.randint(9, 16)):
-        grain(face(u, s) - Vector((0, 0.001, 0)), R.uniform(0.003, 0.0075)); u += du; s += ds + R.uniform(-0.06, 0.06)
+        grain(face(u, s) - Vector((0, 0.001, 0)), R.uniform(0.0045, 0.0105)); u += du; s += ds + R.uniform(-0.06, 0.06)
         if u > 0.93 or abs(s) > 0.75: break
-for k in range(26): grain(face(R.uniform(0.1, 0.92), R.uniform(-0.6, 0.6)), R.uniform(0.002, 0.005))
+for k in range(26): grain(face(R.uniform(0.1, 0.92), R.uniform(-0.6, 0.6)), R.uniform(0.003, 0.007))
 # broken stone at its foot, two of them quartz
 for k in range(13):
     x, z, r = R.uniform(-1.15, 1.2), R.uniform(0.02, 0.30), R.uniform(0.04, 0.10); bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)

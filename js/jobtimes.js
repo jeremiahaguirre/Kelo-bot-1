@@ -130,7 +130,7 @@ const JOB_TIMES = Object.freeze({
   'home.charge.full': 8 * JOB_MIN_H,  // a battery on the charger (on its own)
   'home.sleep': 5,                    // a robot's sleep: a few minutes (Jeremiah 2026-12-21), not a night
   'home.doze': 2,                     // collapsed where he stood until he can go on
-  'home.drink': 2,
+  'home.drink': 0.8,                  // (seven or eight handfuls of water: the crouch of a minute, BUG-689)
   'home.eat.snack': 3,
   'home.warm.fire': 5,
   'hobby.practice': 6,

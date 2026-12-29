@@ -109,17 +109,21 @@ async function drinkFromLake(originLabel = 'Thirsty') {
       if (state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
       try {
-        const shore = TOWN_LOCATIONS.shoreline;
         const before = state.hydration;
         state.currentLocKey = 'custom';
         state.customPlaceName = 'the lake shore';
-        state.targetPos = { x: shore.x, z: shore.z + 0.3 };   // (dry, right at the water's edge)
+        state.targetPos = { x: 1, z: siteShoreZ(1) + 0.2 };   // (on the sand right at the water's edge, clear of the stones he sits on)
         state.microPose = 'normal';
         state.moodEmoji = '💧';
         state.moodTitle = knows('water') ? 'Getting a drink at the lake' : 'Something about the water is calling me';
         renderAllUI();
         if (!(await walkThere(state.targetPos, 'the lake'))) { needsRetryAt.water = Date.now() + NEEDS_RETRY_MS; return false; }
-        state.microPose = 'crouch_inspect';
+        // (he crouched there for a minute and nothing came to his mouth, the card still "Getting a drink": BUG-689)
+        state.moodTitle = knows('water') ? 'Drinking from the lake' : 'Trying the lake water';
+        state.botRotY = 0;   // (his face to the lake)
+        state.microPose = 'procedural_custom';
+        state.proceduralMotion = { clip: 'drinkScoop' };
+        renderAllUI();
         if (!(await keloStay(Math.max(4000, typeof jobMs === 'function' ? jobMs('home.drink') : 0)))) return false;   // js/jobtimes.js home.drink
         state.hydration = Math.min(100, state.hydration + 65);
         state.microPose = 'normal';
@@ -130,6 +134,7 @@ async function drinkFromLake(originLabel = 'Thirsty') {
         return true;
       } finally {
         state.isPracticing = false;
+        if (state.proceduralMotion && state.proceduralMotion.clip === 'drinkScoop') { state.proceduralMotion = null; state.microPose = 'normal'; }
       }
     }
 

@@ -144,6 +144,7 @@ const REAL_MODELS = [
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   { re: /^(?!.*(sauce|seasoning|shells?|\bkit\b)).*\btacos?\b/, file: 'items/fish-tacos.glb', metres: 0.2 },
   // LA's food trucks and stalls (js/ladowntown.js, js/lacoast.js)
+  { re: /^a print scraper$/, file: 'items/print-scraper.glb', metres: 0.205 },   // (on the 3D printer's bench, js/printer.js)
   { re: /\bcorn ?dogs?\b/, file: 'items/corn-dog.glb', metres: 0.216 },
   { re: /\bfunnel cakes?\b/, file: 'items/funnel-cake.glb', metres: 0.229 },
   { re: /^(?!.*(\bbowls?\b|spinner|dressing|tongs|servers?|\bforks?\b|seeds?|\bkit\b)).*\bsalads?\b/, file: 'items/salad-bowl.glb', metres: 0.185 },

@@ -221,7 +221,8 @@ async function choreGo(x, z, tol = 0.3, ms = 90000, face = null) {
         if ((state.targetPos.x !== x || state.targetPos.z !== z) && !(no && no.at >= t0 && Date.now() - no.at < CHORE_AGAIN_MS)) state.targetPos = { x, z };
         still = last && !(typeof pushRoute !== 'undefined' && pushRoute && pushRoute.plan) && Math.hypot(last.x - state.botPos.x, last.z - state.botPos.z) < 0.005 ? still + 1 : 0;
         last = { x: state.botPos.x, z: state.botPos.z };
-        if (still > 80) return d < tol + 0.3;       // (eight seconds without a step)
+        if (still > 20 && d < tol + 0.3) return true;   // (as near as his walk takes him: he stood eight seconds before it counted, at the scooter's cable and wherever something stands close by, BUG-691)
+        if (still > 80) return false;               // (eight seconds without a step)
         await sleep(100);
       }
       return false;

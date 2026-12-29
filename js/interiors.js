@@ -712,6 +712,7 @@ function interiorStepAside(key) {
         const q = { x: pin.x + Math.sin(away + t) * r, z: pin.z + Math.cos(away + t) * r };
         if (standsInTheWay(q.x, q.z) || pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.35 || (typeof keloWayClear === 'function' && !keloWayClear(pin, q))) continue;
         state.targetPos = q;
+        if (keloIsFree() && state.moodTitle === pin.name) state.moodTitle = `Outside ${key === 'cyber' ? 'NetNode' : pin.name}`.slice(0, 80);
         return q;
       }
       return null;
@@ -1121,7 +1122,12 @@ const interiorBaseDirect = typeof directKeloToActivity === 'function' ? directKe
 if (interiorBaseDirect) {
   directKeloToActivity = function (locKey, ...rest) {
     if (INTERIOR_SPECS[locKey]) interiorLastExit = null;
-    return interiorBaseDirect(locKey, ...rest);
+    const v = interiorVisitNow, r = interiorBaseDirect(locKey, ...rest);
+    // (he sits there already: he is not "Going to" it)
+    if (v && v.key === locKey && !v.leaving && v.readyAt && interiorKeyForTarget(state.targetPos) === locKey && /^Going to /.test(state.moodTitle || '')) {
+      state.moodTitle = TOWN_LOCATIONS[locKey].name; if (typeof renderAllUI === 'function') renderAllUI();
+    }
+    return r;
   };
 }
 

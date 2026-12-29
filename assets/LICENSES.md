@@ -357,6 +357,7 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
+| `items/print-scraper.glb` | 9 KB | `print-scraper.py` | CC0 1.0 (original work) | the scraper on the 3D printer's bench |
 | `items/corn-dog.glb` | 30 KB | `corn-dog.py` | CC0 1.0 (original work) | corn dog on a stick |
 | `items/peach-bites.glb` | 182 KB | `peach-bites.py` | CC0 1.0 (original work) | a peach, whole and after each bite |
 | `items/tomato-bites.glb` | 212 KB | `tomato-bites.py` | CC0 1.0 (original work) | a heritage tomato, whole and after each bite |

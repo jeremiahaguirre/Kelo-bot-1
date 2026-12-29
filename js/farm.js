@@ -1705,6 +1705,12 @@ async function farmRunDryer() {
         const until = Math.min(...running.map(c => F.wet[c].run.readyAt));
         return { type: 'time', label: `the grain dryer to finish (${Math.ceil(jobMachineLeftMs({ readyAt: until }) / 30000)} min; it runs on its own)`, until };
       }
+      // (looked up before he sets off, not at the dryer's foot with the walk for nothing: BUG-690)
+      for (const c of crops) {
+        const w = F.wet[c], b = w.batch || { t: w.t, m: w.m };
+        if (!w.run && farmStock('propane') < farmDryerLitres(c, b)) { farmAskFor('propane', farmDryerLitres(c, b)); return { type: 'supply', label: 'propane for the dryer' }; }
+        if (!w.run) break;   // (the one he does first)
+      }
       const dr = farmBuildingRect('dryer');
       if (!(await farmGo({ x: dr.x + dr.hw + 3, z: dr.z + dr.hd + 2 }, 240000))) return farmRouteWait('reaching the dryer');
       for (const c of crops) {

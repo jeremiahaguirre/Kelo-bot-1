@@ -243,11 +243,12 @@ function printerStationModel() {
       const printer = printerModel();
       printer.position.set(-0.12, 0.77, -0.02);
       // A scraper and a pot of glue stick lie beside it
-      const scraper = group(at(mesh(new THREE.BoxGeometry(0.1, 0.006, 0.04), 0xcbd5e1, { metalness: 0.8 }), 0.05, 0, 0), at(mesh(new THREE.BoxGeometry(0.08, 0.015, 0.025), 0x111827), -0.04, 0.004, 0));
+      const scraper = buildItemModel3D('A print scraper', { label: false }); scraper.userData.popOk = 'on its bench';
       const glue = mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.09, 12), 0x7c3aed);
-      const station = group(at(top, 0, 0.75, 0), ...legs, at(shelf, 0, 0.18, 0), printer, at(scraper, 0.33, 0.775, 0.12), at(glue, 0.38, 0.815, -0.12));
+      const station = group(at(top, 0, 0.75, 0), ...legs, at(shelf, 0, 0.18, 0), printer, at(scraper, 0.33, 0.77, 0.14), at(glue, 0.38, 0.815, -0.12));
       // Finished prints wait on the right-hand end of the bench until he puts them away
       station.userData.printer = printer;
+      station.userData.scraper = scraper;
       return station;
     }
 
@@ -708,6 +709,35 @@ async function printKeloTime(phase, title) {
       await new Promise(r => setTimeout(r, ms));
     }
 
+// Taking a print off, step by step, the scraper from the bench in his hand while he needs it (he stood there with empty hands for a minute, BUG-689)
+async function printUnload() {
+      const ms = typeof jobUnloadMs === 'function' ? jobUnloadMs('additive.print.small') : 0;
+      if (!(ms > 0)) return;
+      const say = t => { state.moodTitle = t; if (typeof renderAllUI === 'function') renderAllUI(); }, sleepFor = t => new Promise(r => setTimeout(r, t));
+      const lies = printerGroup && printerGroup.userData.scraper, can = lies && typeof setCarriedObject === 'function' && !(typeof carriedObject !== 'undefined' && carriedObject);
+      say('Letting the print bed cool');
+      if (typeof keloDoing === 'function') keloDoing('machine');
+      await sleepFor(ms * 0.4);
+      if (typeof keloDoing === 'function') keloDoing(null);
+      if (!can) { say('Popping the print off the plate'); await sleepFor(ms * 0.6); return; }
+      const held = buildItemModel3D('A print scraper', { label: false }), at = lies.getWorldPosition(new THREE.Vector3());
+      held.userData.fist = { at: [-0.055, 0.012, 0], thick: 0.012, tilt: [0, 0] };
+      say('Popping the print off the plate');
+      setCarriedObject(held, 0, { from: lies });
+      await sleepFor(1800);
+      if (typeof keloDoing === 'function') keloDoing('sand');
+      await sleepFor(ms * 0.3);
+      say('Scraping the plate clean');
+      await sleepFor(ms * 0.2);
+      if (typeof keloDoing === 'function') keloDoing(null);
+      say('Putting the scraper back');
+      await sleepFor(500);
+      let back = false;
+      setCarriedObject(null, 0, { to: at, placed: o => { back = true; if (o && o.parent) o.parent.remove(o); lies.visible = true; } });
+      for (let i = 0; i < 30 && !back; i++) await sleepFor(100);
+      lies.visible = true;
+    }
+
 // How far the running print is (0..stopAt), from the clock
 function runningPrintProgress(r) {
       return Math.max(0, Math.min(r.stopAt, (Date.now() - r.startAt) / Math.max(1, r.durMs)));
@@ -799,7 +829,7 @@ async function collectPrint(originLabel = 'Collecting a Print') {
         if (!(await walkThere(PRINTER_STAND, 'my 3D printer'))) { r.retryAt = Date.now() + 2 * 60000; return false; }
         state.botRotY = Math.PI;
         // and the unload: about 2 game minutes to let the bed cool, pop the part off and clean the plate
-        await printKeloTime('unload', 'Letting the bed cool, popping the print off, cleaning the plate');
+        await printUnload();
         const spool = p.spools.find(s => s.id === r.spoolId) || { id: r.spoolId, grams: 0, color: r.color, material: 'PLA' };
         const reached = r.stopAt;
         const used = Math.min(spool.grams, Math.round(grams * reached * 10) / 10);

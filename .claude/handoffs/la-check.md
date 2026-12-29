@@ -1,6 +1,16 @@
 # fix/la-check (LA check #1)
 Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. Scenes and pictures: la-check/ (run.sh <out> <scene> <game s> <every s> [size] [level] [hour] [seed]; lib.js is put before each scene).
 
+## LA check #4 (branch fix/la-check2, from fix/la-check 47f4a258d)
+| point | state |
+|---|---|
+| 1 tables | DONE. tools/blender/buildings/la_tables.py: picnic table (top 0.762 m, bench 0.457 m) and round cafe table (0.75 m); the old ones were 0.53 m high. js/lacoast.js laTables (one drawing a place, LA_TABLE has the sizes), js/latrip.js laTableSeat: down on the bench's open end or beside the chair, round on it, legs in under the top, hands over it (LA_BITE); laChairAt; laEatIt takes `table`. The table never fades while he sits at it (fcamKeep). Scenes tables.js (WHICH), own-view.js (the game's lens), seat-size.js (where his knees and hands are) |
+| 2 hatches | DONE. laHatchLight (js/lacoast.js): the lamps over a hatch worked out in the material (up to three tubes, warm, how near, how it faces), no lamp of the renderer's; on the stands, the trucks, who serves. LA_HATCH.on, .truck. The trucks have a lamp drawn over the hatch, their awnings are cloth (TruckCloth) |
+| 3 plaza | DONE. laFloor('paving', 0.9 m); the park's paths poured concrete |
+| 4 ten places | DONE, 10 of 10 right, one entry each (ten.js, HALF 1 or 2) |
+| 5 BUG-671 | DONE. js/lawallet.js tradeCounterSpare, tradeCounterChance, tradeCounterOnMyOwn, tradeCounterPay (one entry for all lots, the button too), key 'trade' in js/agent.js and js/findaway.js; he stands at a ledge under the window (js/railway.js). counter-own.js; tests/trade-counter.test.js. The building itself is a bare box, nobody at its window. The quarry sells what is over 200 t itself, so mostly farm goods will go there |
+Traps: blender's export needs `apt-get install -y python3-numpy`; carkit's __pycache__ is in git, put it back after a build; run.sh wants <every> below <game s>.
+
 ## Part 1, his list of 15 December: played through the Talk tab and the Places button
 | point | was | now |
 |---|---|---|

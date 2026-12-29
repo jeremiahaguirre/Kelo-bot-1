@@ -7,7 +7,7 @@ Seconds hidden or over half the picture filled, all 25 vehicles, in / out:
 | | live | trial before | this |
 |---|---|---|---|
 | he sat a while | 17.5 / 6.4 | 20.4 / 20.0 | 0.9 / 1.2, none over 0.5 s |
-| really driven, out at once | 16.1 / 7.0 (the vehicle a ghost nearly always) | 19.5 / 19.8 | 2.7 / 6.8 (2.9 of it the forklift hall's nameless floor: looked at, he is in plain view) |
+| really driven, out at once | 16.1 / 7.0 (the vehicle a ghost nearly always) | 19.5 / 19.8 | 2.7 / 7.0 (2.9 of it the forklift hall's nameless floor: looked at, he is in plain view) |
 | cause | cure (js/followcam.js) |
 |---|---|
 | steep down on his head | fcamCabWay goes round him before it goes over him; a steep place costs (fcamCabCost); no "down" (steeper than 57 degrees) left in any of the 50 rows |
@@ -18,7 +18,7 @@ Seconds hidden or over half the picture filled, all 25 vehicles, in / out:
 | the big tractor's shed: the turn got stuck, came through over his head | fcamTurnShut in fcamWayRound |
 | he outside, the lens shut in the machine shed, only its inner wall in the picture | fcamApart: after 0.7 s one cut to his open side. A real wall of item 4, seen in pictures and cured there |
 
-Still over 0.5 s, really driven: 180 hp tractor in 1.3, combine out 0.9, bulldozer in 0.5 and out 0.6, tow truck and dump truck out 0.5; mostly the lens still on its way down from the drive.
+Still over 0.5 s, really driven: 180 hp tractor in 1.3, combine out 1.0, bulldozer in 0.5 and out 0.6, tow truck and dump truck out 0.5; mostly the lens still on its way down from the drive.
 One and the same call plays the same again, but another list in --only gives other numbers (dump truck in 0.0 or 1.0): judge by the sum, not by one vehicle.
 
 ## Frame times (perf-same: ONLY play_... runs the follow camera; all other areas hold the lens still, so #12's numbers said nothing about its rays)

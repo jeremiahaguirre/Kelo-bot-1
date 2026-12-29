@@ -943,7 +943,7 @@ async function farmPourFoundation(key) {
       // (the screed and the shovel come along in one go, laid ready beside the forms before the concrete goes in, BUG-134)
       if (typeof jobToolBring === 'function' && (b.pourStep || 0) < 12) await jobToolBring(/screed|float|level/i, rects[0].x - rects[0].w / 2 - 2, rects[0].z + rects[0].d / 2 + 2, (b.pourStep || 0) < 8 ? /shovel|spade|rake/i : null);
       for (const [index, [stage, title, say]] of stages.entries()) {
-        farmSay(`${B.label}: ${title.toLowerCase()}`, '🧱', say);
+        const card = () => farmSay(`${B.label}: ${title.toLowerCase()}`, '🧱', say); card();
         if (typeof holdJobTool === 'function') await holdJobTool(stage === 'screeded' ? /screed|float|level/i : /shovel|spade|rake/i, 'digging');
         for (let k = 1; k <= 4; k++) {
           const step = index * 4 + k;
@@ -952,8 +952,9 @@ async function farmPourFoundation(key) {
           const minutes = [10 + 2 * B.concrete, 5 + 1.5 * B.concrete, 5 + B.concrete][index], pieces = farmFastK() > 1 ? 1 : Math.max(1, Math.ceil(minutes / 4 / 2.5));
           // (up and down along its edge, at most two and a half game minutes on one spot: the barn's he poured from four spots, a quarter of an hour of play on each, BUG-696)
           for (let n = b.pourPiece || 0; n < pieces; n++) {
-            const at = pieces > 1 ? Math.abs(((n + 0.5) * 2 / Math.min(pieces, 8)) % 2 - 1) : k / 4;
+            const half = Math.max(1, Math.round(Math.min(pieces, 8) / 2)), at = pieces > 1 ? Math.abs((n / half) % 2 - 1) : k / 4;   // (never two on the same spot, at the ends neither)
             if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * at, z: R.z + R.d / 2 + 1.3 }, 240000))) return farmRouteWait('reaching the foundation');
+            card();   // (after each walk: another card stood there while he worked)
             await farmTimedWork(b, 'foundation-' + step + ':' + n, jobMinutesMs(minutes / 4 / pieces));
             b.pourPiece = n + 1;
           }

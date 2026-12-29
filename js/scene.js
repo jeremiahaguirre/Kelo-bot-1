@@ -2660,6 +2660,14 @@ function segmentTouches(o, ax, az, bx, bz, steps, i0) {
         if (reach2 < 0) return false;
         const half = Math.sqrt(reach2 / len2);
         a = Math.max(i0, Math.floor((at - half) * steps)); b = Math.min(steps, Math.ceil((at + half) * steps));
+        // (a long wall beside a long line: its real reach across the line and along it, not a circle round its ends. Each was asked every 0.3 u of the way,
+        // and joining up the corners of a way past the grid took 50 to 70 ms)
+        if (o.hw !== undefined) {
+          const L = Math.sqrt(len2), c = o.rot ? Math.cos(o.rot) : 1, s = o.rot ? Math.sin(o.rot) : 0, lx = Math.abs(dx * c - dz * s) / L, lz = Math.abs(dx * s + dz * c) / L, R = KELO_RADIUS + 1e-3;
+          if (Math.abs(off) / L > o.hw * lz + o.hd * lx + R) return false;
+          const along = (o.hw * lx + o.hd * lz + R) / L;
+          a = Math.max(a, Math.floor((at - along) * steps)); b = Math.min(b, Math.ceil((at + along) * steps));
+        }
       }
       for (let i = a; i <= b; i++) {
         const t = i / steps;

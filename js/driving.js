@@ -1233,14 +1233,24 @@ function drvDrawnRounds(i, j, bits) {
       return [...at.values()];
     }
 // The ground there too steep to drive on (a ditch's banks, the lake's shore), the same way
-function drvSteepRounds(i, j) {
+// (told once and kept while the ground there stays as it is: five heights a unit, asked again on every plan of a drive, were half of a search that held the
+// picture up for 60 to 120 ms. parts: what can change the ground now, drvGroundParts)
+const drvSteepKept = new Map();
+function drvSteepRounds(i, j, parts = null) {
+      const x0 = i * VS_TILE, x1 = x0 + VS_TILE, z0 = j * VS_TILE, z1 = z0 + VS_TILE, k = parts && `${i},${j},${drvMaxGrade()}`;
+      let sig = '';
+      if (parts) {
+        parts.forEach((p, key) => { if (p.minX < x1 + 1 && p.maxX > x0 - 1 && p.minZ < z1 + 1 && p.maxZ > z0 - 1) sig += key + '=' + p.sig + ';'; });
+        const K = drvSteepKept.get(k); if (K && K.sig === sig) return K.out;
+      }
       const out = [];
-      for (let x = i * VS_TILE + 0.5; x < (i + 1) * VS_TILE; x++) for (let z = j * VS_TILE + 0.5; z < (j + 1) * VS_TILE; z++) if (pathOffGrid({ x, z }) && drvOffGridGrade(x, z)) out.push({ x, z, r: 0.7, steep: true });
+      for (let x = x0 + 0.5; x < x1; x++) for (let z = z0 + 0.5; z < z1; z++) if (pathOffGrid({ x, z }) && drvOffGridGrade(x, z)) out.push({ x, z, r: 0.7, steep: true });
+      if (parts) { if (drvSteepKept.size > 4000) drvSteepKept.clear(); drvSteepKept.set(k, { sig, out }); }
       return out;
     }
 // Those within `keep` of the way, with all that is drawn in their tiles, and the steep ground; `had`: the tiles told before
 function* drvDrawnBeside(from, way, keep, bits, had) {
-      const out = [];
+      const out = [], parts = drvGroundParts();
       let a = from;
       for (const q of way) {
         const L = Math.hypot(q.x - a.x, q.z - a.z), dx = (q.x - a.x) / (L || 1), dz = (q.z - a.z) / (L || 1);
@@ -1250,7 +1260,7 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
             const J = vsMap.tiles.has(vsKey(i, j)) ? null : vsTileJob(i, j);
             if (J) { let r = J.steps.next(); while (!r.done) { yield; r = J.steps.next(); } vsTilePut(J, r.value); }
             if (had.has(vsKey(i, j))) continue;
-            const rounds = drvDrawnRounds(i, j, bits).concat(drvSteepRounds(i, j));
+            const rounds = drvDrawnRounds(i, j, bits).concat(drvSteepRounds(i, j, parts));
             yield;
             if (!rounds.some(o => { const t = Math.max(0, Math.min(L, (o.x - a.x) * dx + (o.z - a.z) * dz)); return Math.hypot(o.x - a.x - dx * t, o.z - a.z - dz * t) < keep + o.r; })) continue;
             had.add(vsKey(i, j)); out.push(...rounds);

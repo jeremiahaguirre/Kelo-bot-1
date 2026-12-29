@@ -46,7 +46,15 @@ async function open(base, b, o) {
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join('/home/user/Kelo-bot-1/scripts', f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   return page;
 }
-const one = async (page, key, job, cap) => { if (A.inj) await page.evaluate(fs.readFileSync(A.inj,'utf8')); return page.evaluate(async ({ key, run, cap, prep }) => {
+const one = async (page, key, job, cap) => { if (A.inj) await page.evaluate(fs.readFileSync(A.inj,'utf8')); if (!A.prof) return one0(page, key, job, cap);
+  const c = await page.context().newCDPSession(page); await c.send('Profiler.enable'); await c.send('Performance.enable'); await c.send('Profiler.setSamplingInterval', { interval: 1000 }); await c.send('Profiler.start');
+  let off = -1e18; for (let i = 0; i < 20; i++) { const a = await page.evaluate(() => window.__clock.real()), m = (await c.send('Performance.getMetrics')).metrics.find(q => q.name === 'Timestamp').value * 1000; off = i ? Math.min(off, m - a) : m - a; }
+  const r = await one0(page, key, job, cap), { profile: P } = await c.send('Profiler.stop'), W = await page.evaluate(() => window.__slow || []), N = new Map(P.nodes.map(n => [n.id, n])), up = new Map(); P.nodes.forEach(n => (n.children || []).forEach(k => up.set(k, n.id)));
+  let at = P.startTime; const T = P.timeDeltas.map(d => (at += d) / 1000 - off);
+  for (const w of W) { const tot = {}, own = {}; let n = 0; T.forEach((x, i) => { if (x < w.a || x > w.b) return; n++; const seen = new Set(); let id = P.samples[i], f = N.get(id).callFrame.functionName; own[f] = (own[f] || 0) + 1; for (; id; id = up.get(id)) { const g = N.get(id).callFrame.functionName; if (g && !seen.has(g)) { seen.add(g); tot[g] = (tot[g] || 0) + 1; } } });
+    const top = (o, k) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, k).map(q => q.join(' ')).join(', '); console.log('SLOW', w.l, (w.b - w.a).toFixed(0), 'ms samples', n, '\n   IN', top(tot, 34), '\n   OWN', top(own, 8)); }
+  return r; };
+const one0 = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep }) => {
   const C = window.__clock, r0 = C.real(); let out;
   const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
   window.__res = null; if (prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
@@ -56,7 +64,7 @@ const one = async (page, key, job, cap) => { if (A.inj) await page.evaluate(fs.r
   let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok;
   if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
-}, { key, run: job.run, cap, prep: job.prep }); };
+}, { key, run: job.run, cap, prep: job.prep });
 const good = q => q && !/^(false|still at it|turned-back|machine out of reach|failed|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));
 const same = (a, b) => good(a) === good(b);
 (async () => {

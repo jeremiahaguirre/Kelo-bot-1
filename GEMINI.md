@@ -308,6 +308,7 @@ Audit (get_session usage, 2026-12-15): almost all cost is cache reads, the whole
 ## 5. Current status
 
 - 2026-12-28 UPDATE 4: Jeremiah approved the look of the rock drill and the quarry shift and of the new blast dust ("Yes" to both; not going live).
+- 2026-12-29 03:42 UTC LA check #3: points 1 to 4 done (fix/la-check f5538de, NOT ready): times short and measured (office 5 to 7, swim 5.9, studio day 16.5, surf outing 12.6, now to two waves in about 12), he buys the penthouse by himself and sleeps there, signs readable day and night. Next: BUG-665 (farmhouse bed), both whole days, closing checks. NEXT FREE NUMBER BUG-666.
 - 2026-12-29 03:35 UTC BUG-664 fix/la-train-button 8e9babfbc: full gates passed (4924, 0 failed, 6 skipped; smoke, old save), waits for Jeremiah's yes. BUG-662 READY for the join: fix/fresh-eyes c692de1c7 (replaces e74119dc6): what he works at, sits on or rides in never fades (garage weld 195.6 -> 0.4 s see-through); Camera #6 goes on with BUG-646. Smoke uses port 8931 itself: give nothing else that port.
 - 2026-12-29 03:15 UTC BUG-664 (Jeremiah: the button "Take the train to LA" does nothing): cause found, cured and played on fix/la-train-button 8e9babfbc; full checks running, waits for his yes. NEXT FREE NUMBER BUG-665.
 - 2026-12-29 03:00 UTC LA check #2 stopped (9d334fe92, none of the decisions begun), LA check #3 started. Decided: LA times short as at home (office 5 to 7 game min; sitting or standing at one spot at most 4; moving things at most 8, surf 10; studio day at most 20 with its takes; pay unchanged).

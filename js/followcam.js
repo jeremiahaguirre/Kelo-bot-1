@@ -938,6 +938,8 @@ function fcamCabSees(P, w, stop, own) {
 // What a place for the lens is worth: 0 is as good as it gets; Infinity: it cannot stand there. (most: dearer than that need not be known exactly)
 function fcamCabCost(P, most) {
   const C = fcamCab, S = C.seen, L = fcamView.p; let c = Math.min(0.8, 0.025 * Math.hypot(P.x - L.x, P.y - L.y, P.z - L.z));
+  // (the way there straight over him: the view looked down on his head and the horizon tipped over)
+  { const w = S[0][0], x = P.x - L.x, z = P.z - L.z, q = x * x + z * z, t = q > 1e-6 ? Math.max(0, Math.min(1, ((w.x - L.x) * x + (w.z - L.z) * z) / q)) : 0; if (t > 0 && t < 1 && Math.hypot(L.x + x * t - w.x, L.z + z * t - w.z) < 3) c += 1.6; }
   if (P.y < exploreSolidGroundAt(P.x, P.z) + 0.85 || (C.box && !fcamInBox(C.box, P, -0.45))) return Infinity;
   if (!C.box && fcamTownRoom(P)) return Infinity;
   for (const [w, k, stop, own] of S) { if (!fcamCabSees(P, w, stop, own)) c += k; if (c >= most) return Infinity; }

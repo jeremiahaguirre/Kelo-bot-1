@@ -12,6 +12,12 @@ test('wood and brake turning each take five game minutes, independently of unatt
   assert.equal(run('wsCycleLeft({durMs:2700000,doneMs:120000})'), 2580000);
 });
 
+test('the garage\'s long steps take what the table of job times says: a tire change ten game minutes, not forty-five', () => {
+  const { run } = loadBundle();
+  assert.equal(Math.round(run(`wsCycleFor("garage", null, "Demounting the old tire, new one on").hours * 60`)), run(`JOB_TIMES['garage.tyre.swap']`));
+  for (const [t, min] of [['Calipers cleaned, new pads in', 15], ['MIG welding the cracked frame', 15], ['Terminals cleaned, new battery in', 10]]) assert.equal(Math.round(run(`wsCycleFor("garage", null, "${t}").hours * 60`)), min, t);
+});
+
 test('all field operations use actual strip counts, lengths and implement speeds', () => {
   const { run } = loadBundle();
   const a = run(`(() => {

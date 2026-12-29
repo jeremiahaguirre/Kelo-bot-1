@@ -979,22 +979,31 @@ async function farm2PackPlot(p) {
 
 // --- The orchard -------------------------------------------------------------------------------------------------------------
 async function farm2OrchardRows(crop, fn) {
-      const L = FARM2_LAYOUT.orchard, rows = crop === 'apple' ? [...Array(L.rows.apple).keys()] : [...Array(L.rows.cherry).keys()].map(i => i + L.rows.apple), k = farmFastK();
+      const L = FARM2_LAYOUT.orchard, rows = crop === 'apple' ? [...Array(L.rows.apple).keys()] : [...Array(L.rows.cherry).keys()].map(i => i + L.rows.apple), k = farmFastK(), card = [state.moodTitle, state.moodEmoji, state.speechBubble];
       for (let j = 0; j < rows.length; j++) {
         if (k > 1 && j % k !== 0 && j !== rows.length - 1) continue;
         const dm = L.d0 + 1.75 + rows[j] * L.rowM + 1.75, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
         if (!(await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000))) return false;
         if (!(await farmGo(j % 2 ? { x: a.x, z: a.z } : { x: b.x, z: b.z }, 120000))) return false;
+        farmSay(...card);   // (the way's card was up since the first row: "Off to work on the farm" while he pruned and picked)
         if (fn) await fn(j, rows.length);
       }
       return true;
+    }
+// Cutting: the loppers up to a limb, open, shut, a little lower or farther along, the next one. Between his two hands, so they go where his hands go
+async function farm2Lop(ms) {
+      const c = keloClock(), l = new THREE.Vector3(), r = new THREE.Vector3(), fn = () => {
+        const t = c() / 1000, n = Math.floor(t / 3.2), k = (t % 3.2) / 3.2, e = farmLifeSmooth, at = i => [((i * 0.618) % 1 - 0.5) * 0.36, ((i * 0.382) % 1) * 0.45], a = at(n), b = at(n + 1), m = e((k - 0.7) / 0.3), x = a[0] + (b[0] - a[0]) * m, y = KELO_SHOULDER.y - 0.32 + a[1] + (b[1] - a[1]) * m;
+        const shut = e((k - 0.25) / 0.12) * (1 - e((k - 0.5) / 0.15)), w = 0.27 - 0.13 * shut; keloGroup.localToWorld(l.set(x - w, y, 0.55)); keloGroup.localToWorld(r.set(x + w, y, 0.55)); return { l, r, own: true };
+      };
+      setKeloReach(fn, ms + 4000, { held: true }); try { return await farmPause(ms); } finally { clearKeloReach(fn); }
     }
 async function farm2Prune(crop) {
       const X = farm2State(), B = X.orchard.blocks[crop];
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers', needs: [{ item: 'pruning shears|loppers' }] };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
-      if (!(await farm2OrchardRows(crop, () => farmPause(jobMinutesMs(4))))) return farmRouteWait('reaching the pruning row');
+      if (!(await farm2OrchardRows(crop, () => farm2Lop(jobMinutesMs(1))))) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
       farmLog(`Pruned the ${crop} trees`);

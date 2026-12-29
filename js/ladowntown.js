@@ -1360,6 +1360,7 @@ async function laKitchenCoffee(ph) {
         await laTween(4200, k => { cup.userData.sip(1 - k); });
       } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
       await laWait(500); ph.cup = null; await laTake(cup, at);
+      await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
       await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
     }
 // A coffee at the cafe: order at the counter, sit at a patio table

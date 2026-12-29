@@ -2161,7 +2161,13 @@ function farmStandRefill() {
       for (const k in C.goods) C.goods[k].visible = true;
     }
 // Where a piece stands on the counter
-function farmStandPlace(r, k) { const [x, z] = FARM_STAND_CRATE.out[k], at = farmStandSpot(r); return new THREE.Vector3(at.x + x * FARM_U, getAnalyticalGroundHeight(r.x, r.z) + 0.932 * FARM_U, r.z + r.hd * 0.9 - z * FARM_U); }
+// How high the counter really is: looked down on from over it
+function farmStandTop(r) {
+      const m = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.stand, y = getAnalyticalGroundHeight(r.x, r.z), at = farmStandSpot(r); let best = 0;
+      if (m) { m.updateMatrixWorld(true); const h = new THREE.Raycaster(new THREE.Vector3(at.x, y + 1.6 * FARM_U, r.z + r.hd * 0.7), new THREE.Vector3(0, -1, 0)).intersectObject(m, true).find(q => q.point.y > y + 0.7 * FARM_U); if (h) best = h.point.y; }
+      return best || y + 0.932 * FARM_U;
+    }
+function farmStandPlace(r, k) { const [x, z] = FARM_STAND_CRATE.out[k], at = farmStandSpot(r); return new THREE.Vector3(at.x + x * FARM_U, farmStandTop(r) + 0.004, r.z + r.hd * 0.9 - z * FARM_U); }
 async function farmStandStock(r) {
       if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
       if (!farmStandCrate) await Promise.race([farmStandCrateShow(), new Promise(q => setTimeout(q, 8000))]);

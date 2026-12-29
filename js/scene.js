@@ -4096,7 +4096,7 @@ function animateDiorama() {
           forgeArcLight.intensity = 0;
           // (the same small arc, light and sparks as at the welding table: js/weldlook.js)
           if (arcLit && typeof weldRig !== 'undefined' && weldRig.built) weldRig.loose = { at: tip, kind: 'mig', floor: groundY + 0.02 };
-        } else if (state.currentLocKey === 'cyber') {
+        } else if (state.currentLocKey === 'cyber' && Math.hypot(state.botPos.x - TOWN_LOCATIONS.cyber.x, state.botPos.z - TOWN_LOCATIONS.cyber.z) < 6) {   // (only there: gone from it he stood typing at his scooter's dock, where he should have knelt to the plug)
           keloGroup.position.set(state.botPos.x, Math.max(groundY, 0.2), state.botPos.z);
           keloGroup.rotation.set(0, Math.PI, 0);
           // bursts of typing, a pause with his chin on his hand (js/kelo-clips.js)

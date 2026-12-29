@@ -1167,6 +1167,37 @@ function drvEdgeRouteBy(from, to, me, not) {
       if (Math.hypot(end.x - gate.x, end.z - gate.z) > 2) return grid;
       return road ? grid.slice(0, -1).concat(drvChainSimplify([{ x: gate.x, z: gate.z }, ...lead.slice().reverse(), { x: to.x, z: to.z }])) : grid.concat(lead);
     }
+// No way on the grid: out over its edge by one road and in again by another, over the ground out there. Between the Workshop and its north building there are
+// 6.0 u, too few for the grader, the wrecker, the bulldozer and the low-loader (5.2 to 6.1 u and a hand), and that is the only way on the grid from Pass Road
+// to West Road: there was no way for them at all, though by Bridge Lane and round from the west there is one. from or to may lie out there already
+const DRV_AROUND_TRIES = 6, DRV_AROUND_STEP = 5;
+function drvAroundOutside(from, to, me) {
+      if (!me.v || me.kind === 'boat' || DRV_TOWN_SMALL.has(me.kind)) return null;
+      const offA = pathOffGrid(from), offB = pathOffGrid(to); if (offA && offB) return null;
+      const d = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), S = drvState, was = { blockedFor: S.blockedFor, saidBlocked: S.saidBlocked, edgeStart: S.edgeStart, said: state.speechBubble, partial: currentPathPartial };
+      const gates = drvEdgeGates(drvChainGraphOf(drvEdgeRoads(), drvEdgeChain)).map(q => { const e = pathGridEdge({ x: q.x, z: q.z }), side = q.x < PATH_MIN_X + 2 ? 'w' : q.x > PATH_MAX_X - 2 ? 'e' : q.z < PATH_MIN_Z + 2 ? 'n' : 's', k = DRV_AROUND_STEP;
+        return { x: e.x, z: e.z, side, out: { x: e.x + (side === 'w' ? -k : side === 'e' ? k : 0), z: e.z + (side === 'n' ? -k : side === 's' ? k : 0) } }; });
+      // (a leg on the grid, all of it or null; the first may end where it turns round, and is planned again from there)
+      const leg = (a, b, start) => { S.blockedFor = null; S.edgeStart = start; currentPathPartial = false; const w = drvGridRoute(a, b); return !w || !w.length || currentPathPartial ? null : w; };
+      // (a leg out there: never over the grid, by the walk's rules)
+      const over = (a, b) => { currentPathPartial = false; const w = drvOffGridPath(pathOffGridLeg, a, b, me); if (!w || !w.length || currentPathPartial) return null; let p = a; for (const q of w) { const n = Math.ceil(d(p, q) / 4); for (let i = 0; i < n; i++) if (!pathOffGrid({ x: p.x + (q.x - p.x) * i / n, z: p.z + (q.z - p.z) * i / n })) return null; p = q; } return w; };
+      const sideOf = p => (p.x < PATH_MIN_X ? 'w' : p.x > PATH_MAX_X ? 'e' : p.z < PATH_MIN_Z ? 'n' : 's'), outs = offA ? [{ side: sideOf(from), out: from }] : gates, ins = offB ? [{ side: sideOf(to), out: to }] : gates;
+      const pairs = outs.flatMap(g => ins.filter(q => q !== g && q.side === g.side).map(q => ({ g, q, len: (offA ? 0 : 1.5 * d(from, g)) + d(g.out, q.out) + (offB ? 0 : 1.5 * d(q, to)) }))).sort((a, b) => a.len - b.len);
+      const legs = new Map(), kept = (k, f) => { if (!legs.has(k)) legs.set(k, f()); return legs.get(k); };
+      let way = null, n = 0;
+      try {
+        for (const { g, q } of pairs) {
+          if (legs.get('b' + q.x + ',' + q.z) === null || legs.get('a' + g.x + ',' + g.z) === null) continue;   // (that end of it is shut)
+          if (++n > DRV_AROUND_TRIES) break;
+          const last = offB ? [] : kept('b' + q.x + ',' + q.z, () => leg({ x: q.x, z: q.z }, to, true)); if (!last) continue;
+          const first = offA ? [] : kept('a' + g.x + ',' + g.z, () => leg(from, { x: g.x, z: g.z }, false)); if (!first) continue;
+          const e = first[first.length - 1]; if (e && d(e, g) > 2) { way = first; break; }
+          const w = over(g.out, q.out); if (w) { way = [...first, ...(offA ? [] : [{ ...g.out }]), ...w, ...(offB ? [] : [{ x: q.x, z: q.z }]), ...last]; break; }
+        }
+      } finally { S.edgeStart = was.edgeStart; S.blockedFor = was.blockedFor; if (!way) S.saidBlocked = was.saidBlocked; else S.blockedFor = null; state.speechBubble = was.said; currentPathPartial = way ? false : was.partial; }
+      if (way) drvNote('around-outside', { pts: way.length });
+      return way;
+    }
 // Both ends past the same edge of the grid (the ground round the plants): the way stays out there, along its roads where
 // both ends are near one. By js/driving.js drvGridExitRoute it went onto the grid and out again: live, the mixer facing
 // away from the plant wandered 100 u west, looking for a place to turn round in on the grid (BUG-183)
@@ -1540,6 +1571,7 @@ if (typeof findPath === 'function') {
         let edge = null;
         try { edge = me.v && me.kind !== 'boat' && !me.artic && pathOffGrid(from) !== pathOffGrid(to) ? drvEdgeRoute(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js edge route:', e); currentPathPartial = false; }
         if (edge) drvRingLeft(from, to);
+        if (!edge) { let round = null; try { round = pathOffGrid(from) !== pathOffGrid(to) ? drvAroundOutside(from, to, me) : null; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js round outside:', e); currentPathPartial = false; } if (round) return round; }
         return edge || drvOffGridPath(drvBaseFindPath, from, to, me);
       }
       // (on the bridge now, or going to a place on it: by its road there too, though both are on the grid)
@@ -1547,7 +1579,11 @@ if (typeof findPath === 'function') {
         try { const chain = drvChainRoute(from, to, me); if (chain) return chain; } catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js road chain:', e); }
         currentPathPartial = false;
       }
-      try { return drvGridRoute(from, to) || drvBaseFindPath(from, to); }
+      try {
+        const way = drvGridRoute(from, to); if (way && !currentPathPartial) return way;
+        const round = drvAroundOutside(from, to, me);
+        return round || way || drvBaseFindPath(from, to);
+      }
       catch (e) { if (e === DRV_LATER) throw e; console.warn('driving.js route:', e); return drvBaseFindPath(from, to); }
     };
   drvWayAsk = drvWay;

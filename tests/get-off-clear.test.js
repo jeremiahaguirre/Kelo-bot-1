@@ -111,3 +111,25 @@ describe('clear of his own machine', () => {
     assert.deepEqual(go(false, true, false).q, { x: 0.4, z: -2.6 }); const a = go(true, false, true); assert.ok(a.own >= 0.3 && a.post >= 0.3, JSON.stringify(a));
   });
 });
+
+describe('a parked vehicle never shuts him in', () => {
+  const run = loadReal();
+  // (a yard of walls as rounds: shut on three sides, the vehicle, 6 by 3, stands across the fourth or beside it)
+  const SET = `solid.pass = 2; keloFloorAt = () => 0; state.riding = null; const m = new THREE.Group(), o = new THREE.Mesh(new THREE.BoxGeometry(6, 2, 3), new THREE.MeshStandardMaterial()); o.position.y = 1; m.add(o); vehicleMeshes.t = m; const v = { id: 't', kind: 'pickup', name: 'A pickup truck', x: 0, z: 0, rotY: 0 };
+    const L = []; const post = (x, z) => L.push({ o: new THREE.Group(), i: -1, round: 0.15, x, z, b: [x - 0.15, 0, z - 0.15, x + 0.15, 2, z + 0.15] }); for (let i = -10; i <= 10; i++) post(i * 0.25, -4); for (let z = -4; z <= -1.4; z += 0.25) { post(-2.5, z); post(2.5, z); }
+    solidAround = (x, z, y, r) => L.filter(q => Math.abs(q.x - x) < r + 0.2 && Math.abs(q.z - z) < r + 0.2); solidWithin = () => false; solidDoor = () => false;`;
+  it('where he would stand there is a way on, or there is none: a wall behind him and the vehicle before him', () => {
+    assert.deepEqual(JSON.parse(run(`(() => { ${SET} const p = { x: 0, z: -2.7 }; return JSON.stringify([wayOpenFrom(p, v, v), wayOpenFrom(p, v, { x: 0, z: 9, rotY: 0 }), wayOpenFrom({ x: 0, z: 3 }, v, v)]); })()`)), [false, true, true]);
+  });
+  it('about to get out there he rolls on first, to a place with a way on from it; with one he stays', async () => {
+    const r = JSON.parse(await run(`(async () => { ${SET} const asked = []; const go = async open => { asked.length = 0; wayOpenFrom = (p, w, q) => { asked.push(q.x); return open || Math.abs(q.x) > 2; }; boardingSpot = w => ({ x: w.x, z: w.z - 2.7 }); boardingSpotInside = () => false; vehFramesRunning = () => true; ownSideOf = () => 0; manHardGrid = () => ({ near: null, need: 0 }); drvTerrain = () => []; drvOtherVehicles = () => []; manFootprint = () => []; manPoseHits = () => 0; worldObstacles = []; drvSize = () => ({ len: 6, half: 1.5, cx: 0 }); vsTogether = () => [];
+        tripReverse = async (w, to, s, own, way) => { const q = way.at(1); state.botPos = { x: q.x, z: q.z }; return true; }; state.riding = 't'; state.botPos = { x: 0, z: 0 }; state.botRotY = Math.PI / 2; const did = await ownSideRoll(v); return [did, +state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)]; };
+      return JSON.stringify([await go(false), await go(true)]); })()`));
+    assert.equal(r[0][0], true); assert.ok(Math.abs(r[0][1]) > 2 && Math.abs(r[0][1]) < 3, JSON.stringify(r)); assert.equal(r[0][2], 0); assert.deepEqual(r[1], [false, 0, 0]);
+  });
+  it('shut in he takes the one he can move, once from where it stands; not with his hands full, not a trailer, not a broken one', () => {
+    const r = JSON.parse(run(`(() => { ${SET} const took = []; wayMoveGo = v => { took.push(v.id); return Promise.resolve(); }; state.botPos = { x: 0, z: -2.7 }; vehDriveRunning = null; const go = (w, hands) => { wayMover = null; state.vehicles = [{ ...v, ...w }]; carriedObject = hands || null; return wayMoveOut({ x: 9, z: 9 }); };
+      return JSON.stringify({ r: [go({}, {}), go({ kind: 'trailer' }), go({ broken: { at: 1 } }), go({ x: 0, z: 14 }), go({}), go({}), go({ x: 0.5 })], took }); })()`));
+    assert.deepEqual(r, { r: [false, false, false, false, true, false, true], took: ['t', 't'] });
+  });
+});

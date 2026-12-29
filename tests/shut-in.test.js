@@ -9,13 +9,13 @@ const START = `state.riding = null; state.botPos = { x: 0, z: -9 }; pathRoadCell
   const ring = drawn => Array.from({ length: 48 }, (_, i) => ({ x: Math.cos(i * Math.PI / 24) * 2, z: -9 + Math.sin(i * Math.PI / 24) * 2, r: drawn ? -0.25 : 0.3, ...(drawn ? { drawn: true } : {}) }));
   const put = l => { worldObstacles = l; obstacleVersion++; solidYard.put = l.filter(o => o.drawn).length; pathNos = []; };`;
 
-test('shut in by drawn squares: the map is made anew once, and shut in still he is let through until he is out of it', () => {
+test('shut in by drawn squares: the map is made anew once, and only shut in still after five minutes he is let through until he is out of it, and that is counted', () => {
   const { run } = loadBundle();
   const r = J(run, `${START} const out = []; put(ring(true));
-    out.push(solidShutIn(), worldObstacles.length, Boolean(solid.loose)); put(ring(true)); out.push(solidShutIn()); clock += 20000; out.push(solidShutIn(), worldObstacles.length, Boolean(solid.loose), solidFree());
+    out.push(solidShutIn(), worldObstacles.length, Boolean(solid.loose)); put(ring(true)); out.push(solidShutIn()); clock += 20000; out.push(solidShutIn(), Boolean(solid.loose)); clock += 260000; out.push(solidShutIn(), Boolean(solid.loose), solidShut.through); clock += 20001; out.push(solidShutIn(), worldObstacles.length, Boolean(solid.loose), solidFree(), solidShut.through);
     state.botPos = { x: 3, z: -9 }; solidLooseFrame(); out.push(Boolean(solid.loose)); state.botPos = { x: 7, z: -9 }; solidLooseFrame(); out.push(Boolean(solid.loose));
     return [out, solidShut.log.map(l => l.did)];`);
-  assert.deepEqual(r, [[true, 0, false, false, true, 0, true, true, true, false], ['made anew', 'let through']]);
+  assert.deepEqual(r, [[true, 0, false, false, false, false, false, false, 0, true, 0, true, true, 1, true, false], ['made anew', 'let through']]);
 });
 test('a place he cannot get to, or walls the game itself knows, do not take the map away', () => {
   const { run } = loadBundle();

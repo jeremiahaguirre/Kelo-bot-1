@@ -890,6 +890,7 @@ function drvChainShortest(adj, S, T) {
       for (let v = prev[T]; v >= 0 && v !== S; v = prev[v]) chain.unshift(v);
       return { len: dist[T], chain };
     }
+const DRV_BRIDGE_BACK = 5000;   // units a way that begins with turning round on the bridge is taken to be longer
 function drvChainRoute(from, to, me) {
       const g = drvChainGraph();
       if (!g.nodes.length) return null;
@@ -905,14 +906,26 @@ function drvChainRoute(from, to, me) {
       const hook = (v, q) => { [[q.sg.a, q.t], [q.sg.b, 1 - q.t]].forEach(([n, f]) => { const d = Math.hypot(g.nodes[n].x - q.x, g.nodes[n].z - q.z); adj[v].push([n, d]); adj[n].push([v, d]); }); };
       const gates = p => g.nodes.map((n, i) => [i, Math.hypot(n.x - p.x, n.z - p.z)]).filter(([i]) => !off(g.nodes[i]) && !g.nodes[i].r.elevated).sort((a, b) => a[1] - b[1]).slice(0, 4);
       if (exit) hook(T, exit); else gates(to).forEach(([i, d]) => adj[i].push([T, d * 1.5]));
+      // (down from the bridge to a place out there: by its foot on that side too, over the open ground. Only by the grid, the mixer went home to the plant 70 u
+      // away through the whole valley, 775 u)
+      const down = inward && off(to) && me && me.v && !me.artic && !DRV_TOWN_SMALL.has(me.kind) && drvChainOnBridge(from);
+      if (down) g.nodes.forEach((n, i) => { if (off(n) && !n.r.elevated && !drvChainOnBridge(n)) adj[i].push([T, Math.hypot(n.x - to.x, n.z - to.z)]); });
       // onto the roads: where it stands, if that is on one; else, starting on the grid, the nearest road points
       // the grid can take it to (the grid planner drives that part)
       const entry = drvChainNearest(from, g, onGrid ? (me ? me.half + 1 : 2) : DRV_CHAIN_OFF);
+      const foot = !entry && !onGrid && exit && me && me.v && !me.artic && !DRV_TOWN_SMALL.has(me.kind) && drvChainOnBridge(to);
       if (entry) hook(S, entry);
       else if (onGrid) gates(from).forEach(([i, d]) => adj[S].push([i, d * 1.5]));
+      // (out there, no road by it, and the place is up on the bridge: over the open ground to a road at one of its feet and up by that. It got the way of a man
+      // on foot, that knows nothing of its width nor of what is only drawn: the mixer practising went in between the plant's bins and stood there, BUG-700)
+      else if (foot) g.nodes.forEach((n, i) => { if (!n.r.elevated && !drvChainOnBridge(n)) adj[S].push([i, Math.hypot(n.x - from.x, n.z - from.z)]); });
       else return null;
+      // (up on the bridge there is no room to turn a truck round, 10.4 u between its walls: on the way it faces, and round by the other foot, if there is a way that way)
+      // (the bridge runs from west to east: every piece of it the other way than he faces)
+      const tight = entry && me && me.v && !me.artic && me.len > DRV_LONG && drvChainOnBridge(from) ? Math.sign(Math.sin(state.botRotY || 0)) : 0, back = (a, b) => tight && (b.x - a.x) * tight < -1;
+      if (tight) { adj[S].forEach(q => { if (back(entry, g.nodes[q[0]])) q[1] += DRV_BRIDGE_BACK; }); g.nodes.forEach((n, i) => { if (n.r.elevated) adj[i] = adj[i].map(([k, d]) => (k < N && back(n, g.nodes[k]) ? [k, d + DRV_BRIDGE_BACK] : [k, d])); }); }
       // (the same road both ways: from S to T straight along it)
-      if (entry && exit && entry.sg === exit.sg) adj[S].push([T, Math.hypot(entry.x - exit.x, entry.z - exit.z)]);
+      if (entry && exit && entry.sg === exit.sg) adj[S].push([T, Math.hypot(entry.x - exit.x, entry.z - exit.z) + (back(entry, exit) ? DRV_BRIDGE_BACK : 0)]);
       const way = drvChainShortest(adj, S, T);
       if (!way) return null;
       const chain = way.chain;
@@ -922,14 +935,16 @@ function drvChainRoute(from, to, me) {
       else {
         // (to the first road point by the grid's planner, with all its rules)
         currentPathPartial = false;
-        head = drvFindPath(from, pts[0]) || null;
-        if (!head || currentPathPartial) return head;
+        head = !foot ? drvFindPath(from, pts[0]) : off(pts[0]) ? drvLegWide(from, pts[0], me) : drvEdgeRoute(from, pts[0], me);
+        // (none for its width: said so, never the walker's)
+        if (foot && (!head || !head.length || currentPathPartial)) { currentPathPartial = true; drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() }; drvNote('foot-shut'); return [{ x: from.x, z: from.z }]; }
+        if (!head || currentPathPartial) return head || null;
         pts.shift();
       }
       let out = [...head, ...pts];
       if (inward) {
         currentPathPartial = false;
-        const gate = out[out.length - 1], tail = off(to) ? drvEdgeRoute(gate, to, me) : drvGridRoute(gate, to);
+        const gate = out[out.length - 1], tail = off(to) ? (down && off(gate) ? drvLegWide(gate, to, me) : drvEdgeRoute(gate, to, me)) : drvGridRoute(gate, to);
         if (!tail || currentPathPartial) { currentPathPartial = false; return null; }
         out.push(...tail);
       } else {

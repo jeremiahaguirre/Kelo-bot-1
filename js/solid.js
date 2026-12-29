@@ -68,16 +68,19 @@ function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of
       if (solid.onPut) solid.onPut(r);
       return r;
     }
+function solidSameBox(a, b) { if (!a.boundingBox) a.computeBoundingBox(); if (!b.boundingBox) b.computeBoundingBox(); const p = a.boundingBox, q = b.boundingBox; return p.min.distanceTo(q.min) < 1e-3 && p.max.distanceTo(q.max) < 1e-3; }
 function* solidLook(o) {
       let K = solid.recs.get(o);
       const e = o.matrixWorld.elements, many = o.isInstancedMesh, v = many ? o.instanceMatrix.version + ':' + o.count : 0;
       if (K && K.geo === o.geometry && K.v === v && solidSame(K.m, e)) { K.pass = solid.pass; return; }
       const fresh = !K;
+      // (its shape only written anew, the same outline at the same place, is not moved: a wall he stood waiting at was taken for a thing in his hands, and he went through it, BUG-656)
+      const still = K && !many && K.v === v && K.list.length === 1 && solidSame(K.m, e) && solidSameBox(K.geo, o.geometry) ? K : null;
       if (K) K.list.forEach(solidOut);
       // (moved right by him: in his hands, for as long as he keeps it there without moving, too)
-      const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
-      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: fresh ? -1e9 : solid.frames, hand: hand };
-      if (!fresh) solidStirs.add(o);
+      const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !still && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
+      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: still ? still.moved : fresh ? -1e9 : solid.frames, hand: hand };
+      if (!fresh && !still) solidStirs.add(o);
       solid.recs.set(o, K);
       if (!many) { const r = solidPut(o, -1, o.matrixWorld, K.moved, K.hand); if (r) K.list.push(r); return; }
       if (o.count > SOLID.COPIES) return;

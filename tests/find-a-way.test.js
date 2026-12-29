@@ -71,3 +71,8 @@ test('outside, held before a wall in the open: the way out for one shut in on ev
   const run = outside(); run('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { way: [] }; }; stepOn(120)'); assert.equal(run('asked'), 0); assert.equal(run('keloSeeingTo()'), true);
   const shut = outside(); shut('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { inside: [], through: { x: 0, z: 0 }, way: [] }; }; stepOn(60)'); assert.ok(shut('asked') >= 1);
 });
+test('a wall he stands waiting at, whose shape is only written anew, stays a wall; one that is really another shape is looked at as moved', async () => {
+  const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(15);
+  wall.geometry = wall.geometry.clone(); w.look(); await w.run(30); assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, `at ${w.ctx.indoorTrip.pos.z}`);
+  const f = w.ctx.solid.frames; wall.geometry = new w.ctx.THREE.BoxGeometry(60, 2, 0.3); w.ctx.scene.updateMatrixWorld(true); while (!w.ctx.solidScanFrame(1e9)); assert.ok(w.ctx.solid.recs.get(wall).moved >= f);
+});

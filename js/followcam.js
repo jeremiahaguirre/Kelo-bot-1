@@ -1565,7 +1565,7 @@ function fcamRowIn(c, P) {
 }
 function fcamRowKeep(c, now) {
   const has = [...fcamRowOut].find(r => r.parts === c.parts && r.i === c.i);
-  if (has) { fcamFadeKeep(has.kin[0], now); return 0; }
+  if (has) { fcamRowLoose(has); fcamFadeKeep(has.kin[0], now); return 0; }
   const kin = c.parts.filter(q => c.i < q.count).map(q => {
     const g = new THREE.InstancedMesh(q.geometry, q.material, 1);
     q.getMatrixAt(c.i, fcamRowM); g.setMatrixAt(0, fcamRowM);
@@ -1575,16 +1575,25 @@ function fcamRowKeep(c, now) {
     q.parent.add(g); g.updateMatrixWorld(true);
     return g;
   });
-  kin.forEach(g => { g.userData.fcamRow = kin; });
-  const r = { ...c, kin, keep: c.parts.map(q => { if (c.i >= q.count) return null; const m = new THREE.Matrix4(); q.getMatrixAt(c.i, m); q.setMatrixAt(c.i, fcamRowNone); q.instanceMatrix.needsUpdate = true; return m; }) };
-  fcamRowOut.add(r); fcamFadeKeep(kin[0], now);
+  const all = [...kin]; kin.forEach(g => { g.userData.fcamRow = all; });
+  const r = { ...c, kin, all, keep: c.parts.map(q => { if (c.i >= q.count) return null; const m = new THREE.Matrix4(); q.getMatrixAt(c.i, m); q.setMatrixAt(c.i, fcamRowNone); q.instanceMatrix.needsUpdate = true; return m; }) };
+  fcamRowOut.add(r); fcamRowLoose(r); fcamFadeKeep(kin[0], now);
   return 1;
+}
+// The fruit of the tree he picks from are pieces of their own by then (js/farmpick.js farmPickTree): they hung in the air where the tree had faded. They go with it, as
+// long as they hang there; one he has picked is his
+function fcamRowLoose(r) {
+  const sets = typeof farmPick !== 'undefined' && farmPick.loose || []; if (!sets.length && r.all.length === r.kin.length) return;
+  r.kin[0].getMatrixAt(0, fcamRowM); const w = r.kin[0].matrixWorld.elements, x = fcamRowM.elements[12] + w[12], z = fcamRowM.elements[14] + w[14], mine = sets.filter(g => g.userData.pickOf && Math.hypot(g.userData.pickOf.x - x, g.userData.pickOf.z - z) < 0.3);
+  for (let i = r.all.length - 1; i >= r.kin.length; i--) if (!mine.includes(r.all[i].parent)) { delete r.all[i].userData.fcamRow; r.all.splice(i, 1); }
+  for (const g of mine) for (const q of g.children) if (q.isMesh && !r.all.includes(q)) { q.userData.fcamRow = r.all; r.all.push(q); }
 }
 function fcamRowBack() {
   for (const r of fcamRowOut) {
     if (r.kin.some(g => fcamFades.has(g))) continue;
     // (written anew by its wood meanwhile: that stays)
     r.parts.forEach((q, k) => { if (!r.keep[k] || r.i >= q.instanceMatrix.count) return; q.getMatrixAt(r.i, fcamRowM); if (fcamRowM.elements[5] === 0) { q.setMatrixAt(r.i, r.keep[k]); q.instanceMatrix.needsUpdate = true; } });
+    r.all.forEach(g => { if (!r.kin.includes(g)) delete g.userData.fcamRow; });
     r.kin.forEach(g => { g.removeFromParent(); g.dispose(); });
     fcamRowOut.delete(r);
   }

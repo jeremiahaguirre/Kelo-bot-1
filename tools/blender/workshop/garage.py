@@ -15,6 +15,9 @@
 #   compressor  Ingersoll Rand 2475D5, 80 gal horizontal: 1.702 x 0.597 x 1.194
 #   airtools    Shop Fox M1115 blast pot 0.381 x 0.699 x 0.902, GearWrench 3 t jack 0.739 x 0.343 (handle 1.092),
 #               IR 2235TiMAX wrench 0.193 x 0.183, on a small shelf (est.)
+#   bikestand   Park Tool PRS-3.3-2 class shop stand on its steel floor base: clamp 1.28 to 1.58 m up as published, its smaller sister's lower: set at
+#               1.15 m here, to his shoulders (est.); jaws 0.070 wide for tubes 23 to 76 mm (published); base 68 lb published, taken as a 0.61 m
+#               square plate of 10.6 mm steel (that weight); post and arm to the clamp est. Its clamp holds a bicycle by the seat post, 0.50 m off the post
 #   hallmig     Lincoln Power MIG 260: 0.457 x 1.026 x 0.947; its gas bottle stands behind it on the cart (est.)
 import bpy, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -272,7 +275,37 @@ def hallmig():
     g = e('tip', .20, .66, .08); t((.20,.62,.10), (.20,.70,.04), .012, 'brass', g, seg=10)
     e('mark_stand', 0, 0, D/2+.42)
 
-ALL = dict(lift2=lift2, lift4=lift4, tirechanger=tirechanger, balancer=balancer, brakelathe=brakelathe, hoist=hoist, press=press, partswasher=partswasher,
+BIKE_CLAMP = (.50, 1.15)   # its middle: out from the post, up
+def bikestand():
+    X, Y = BIKE_CLAMP
+    b(-.16, .45, .002, .0126, -.305, .305, 'shop_dark', None, .004)
+    for x in (-.12, .41):
+        for z in (-.265, .265): t((x, .0, z), (x, .003, z), .018, 'rubber', seg=12)
+    t((0, .0126, 0), (0, .026, 0), .075, 'steel', seg=28)
+    for a in range(4): u, v = .055*math.cos(math.pi*(a/2+.25)), .055*math.sin(math.pi*(a/2+.25)); t((u, .024, v), (u, .034, v), .0095, 'chrome', seg=6)
+    t((0, .02, 0), (0, .78, 0), .0318, 'shop_blue', seg=28); t((0, .76, 0), (0, Y+.06, 0), .0254, 'chrome', seg=28); t((0, .75, 0), (0, .80, 0), .038, 'shop_dark', seg=28)
+    t((0, .775, 0), (0, .775, .075), .007, 'steel', seg=10); t((0, .775, .070), (0, .775, .085), .022, 'black_plastic', seg=16)      # (the height's knob)
+    t((0, Y-.045, 0), (0, Y+.045, 0), .036, 'shop_dark', seg=28); t((0, Y+.045, 0), (0, Y+.062, 0), .030, 'black_plastic', seg=24)
+    t((0, Y, 0), (X-.115, Y, 0), .0222, 'chrome', seg=24)
+    # the tray for the small parts, on the post's far side
+    t((0, .955, 0), (0, .985, 0), .038, 'shop_dark', seg=24); b(-.07, -.03, .962, .978, -.012, .012, 'steel')
+    b(-.33, -.06, .960, .964, -.13, .13, 'shop_grey')
+    for z in (-.13, .13): b(-.33, -.06, .960, .985, *sorted((z, z*.97)), 'shop_grey')
+    for x in (-.33, -.064): b(x, x+.004, .960, .985, -.13, .13, 'shop_grey')
+    # the clamp's head turns on the arm to the seat post's own slope; one jaw fixed, the other on its screw, closed by the crank
+    h = e('head', X, Y, 0)
+    t((X-.125, Y, 0), (X-.085, Y, 0), .034, 'shop_dark', h, seg=24); b(X-.090, X-.045, Y-.032, Y+.032, -.052, .052, 'shop_blue', h, .006)
+    b(X-.050, X+.028, Y-.030, Y+.030, -.052, -.034, 'shop_blue', h, .005); b(X-.028, X+.028, Y-.035, Y+.035, -.036, -.0137, 'rubber', h, .004)
+    O = .045   # (the jaw stands open; js/bikestand.js closes it)
+    j = e('jaw', X, Y, O, h)
+    b(X-.044, X+.028, Y-.030, Y+.030, O+.034, O+.050, 'shop_blue', j, .005); b(X-.028, X+.028, Y-.035, Y+.035, O+.0137, O+.036, 'rubber', j, .004)
+    t((X, Y, O+.048), (X, Y, O+.115), .0085, 'steel', j, seg=12)
+    c = e('crank', X, Y, O+.115, j)
+    t((X, Y, O+.100), (X, Y, O+.128), .016, 'shop_dark', c, seg=16); t((X, Y, O+.118), (X+.085, Y, O+.118), .0085, 'steel', c, seg=10); t((X+.080, Y, O+.112), (X+.080, Y, O+.175), .0135, 'black_plastic', c, seg=14)
+    bpy.context.view_layer.update(); h.rotation_euler = (math.atan2(.1948, .9809), 0, 0)   # (the slope of the bicycle's seat post, its rear toward +z)
+    e('mark_stand', X+1.10, 0, 0)
+
+ALL = dict(bikestand=bikestand, lift2=lift2, lift4=lift4, tirechanger=tirechanger, balancer=balancer, brakelathe=brakelathe, hoist=hoist, press=press, partswasher=partswasher,
            compressor=compressor, airtools=airtools, hallmig=hallmig)
 
 def join_static():

@@ -37,7 +37,7 @@ function garageGlbSize(scene) {
       return { w: +(s.x * WOOD_U).toFixed(3), h: +(s.y * WOOD_U).toFixed(3), d: +(s.z * WOOD_U).toFixed(3) };
     }
 // The loaded model with its moving parts by name in userData (the drawn stand-in only if the file did not load)
-const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'tip'];
+const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'tip', 'head', 'jaw', 'crank'];
 function garageModel(key, drawn) {
       const rec = typeof garageGlb === 'function' ? garageGlb(`garage-${key}.glb`) : { scene: null };
       if (!rec.scene) return drawn();
@@ -79,6 +79,8 @@ gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washe
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
+// The bicycle's stand, in bay 3 before the cabinets (js/bikestand.js): posts: its foot plate, and the arm at his chest
+gh({ key: 'bikestand', name: 'Bicycle repair stand', short: 'repair stand', at: { x: 1.5, z: -5.6, ry: 0 }, size: { w: 1.5, h: 1.95, d: 0.98 }, posts: [{ x: 0.23, z: 0, r: 0.55 }, { x: 0.8, z: 0, r: 0.2 }], skill: 'Working on bicycles', model: () => bikeStandDrawn(), stand: { x: 4.1, z: -5.6 } });
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")
 const GARAGE_SERVICES = {
   tires: { title: 'a tire change', words: /tire|tyre|wheel/i, needs: ['tires', 'wheelWeights', 'airToolOil', 'safetyGlasses', 'gloves'] },
@@ -369,10 +371,10 @@ function garageServiceFor(job) {
 // --- The garage job ----------------------------------------------------------------------------------
 registerWorkshopMachine({
   key: 'garage', name: 'Garage lift bay', short: 'garage', kind: 'garage', floor: 1, building: 'hall', learnAs: 'garage', emoji: '🔧', skill: 'Servicing vehicles',
-  teaches: ['lift2', 'lift4', 'tirechanger', 'balancer', 'brakelathe', 'hoist', 'press', 'partswasher', 'hallmig', 'compressor', 'airtools'],
+  teaches: ['lift2', 'lift4', 'bikestand', 'tirechanger', 'balancer', 'brakelathe', 'hoist', 'press', 'partswasher', 'hallmig', 'compressor', 'airtools'],
   wiki: ['Automobile repair shop', 'Vehicle lift', 'Tire changer'],
   learned: 'In a garage the vehicle goes up on a lift at its jacking points. Wheels come off with an impact wrench from the air compressor; tires are swapped on a tire changer and balanced with weights; brake pads are replaced and rotors turned on a brake lathe; oil drains from the sump and a new filter goes on; an engine comes out with a hoist after everything is disconnected.',
-  needsFor: job => { const s = garageServiceFor(job), n = GARAGE_SERVICES[s].needs; return s === 'tires' && isTracked(job.vehicle) ? n.filter(k => k !== 'tires' && k !== 'wheelWeights') : n; },
+  needsFor: job => { const s = garageServiceFor(job), n = GARAGE_SERVICES[s].needs; if (bikeStandTakes(job.vehicle)) return n.filter(k => k !== 'wheelWeights' && k !== 'airToolOil'); return s === 'tires' && isTracked(job.vehicle) ? n.filter(k => k !== 'tires' && k !== 'wheelWeights') : n; },
   words: [/garage|lift|oil change|tire|tyre|brake|engine pull|service (the|my)|truck|mechanic/i],
   products: [], noSolo: false,
   plan(job) {
@@ -685,6 +687,7 @@ registerWorkshopMachine({
       await nitrileOff(ctx);
       return true;
     });
+    if (lift === 'stand') { stops.length = 0; bikeStandStops(v, service, at, nitrile); }   // (a bicycle: none of the machines for cars, js/bikestand.js)
     return {
       title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname}`, product: `${svc.title} on the ${vname}`,
       speech: `Taking the ${vname} to the garage hall for ${svc.title}.`,
@@ -693,6 +696,7 @@ registerWorkshopMachine({
       // machine to the next is back on the hub: from there)
       goFrom: i => {
         if (i >= stops.length - 1 || i === 0) return i;
+        if (lift === 'stand') return [0, ...stops.map((_, k) => k).filter(k => k >= i)];
         const from = !tracked && ((service === 'tires' && (i === 3 || i === 4)) || (service === 'brakes' && i === 3)) ? 2 : i;
         return [0, ...stops.map((_, k) => k).filter(k => k >= from)];
       },

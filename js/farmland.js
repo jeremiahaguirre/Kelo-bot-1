@@ -1196,13 +1196,13 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(farmFellFrame);
 // The middle of a thing on the ground: a lying trunk's, else where it stands
 function farmWildMid(q) { const l = farmLying()[q.key], k = l && !q.stone ? 1.1 * q.t.s : 0; return l ? { x: l[0] + Math.sin(l[2]) * k, z: l[1] + Math.cos(l[2]) * k } : { x: q.t.x, z: q.t.z }; }
 function farmRefreshWild() { if (farmWildMeshes) farmDrawWild(null); }
-const FARM_OLD_PILES = 3.4;   // (m past the north line)
+function farmOldPile(k) { const S = farmSite(); return farmWorld(10 + (k % 6) * 34, (S.maxZ - S.minZ) / FARM_U + 3.4); }   // (3.4 m past the north line)
 function farmDrawWild(only) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), tip = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), ax = new THREE.Vector3();
       farmWildList();
       // Stones he picked before there were decks are on piles along the north fence, outside it: inside they lay on the very line of the ditch, and the excavator
       // that dug it, and the baler on its way behind the pasture, went through them (BUG-693, 672)
-      const S0 = farmSite(), pileAt = k => farmWorld(10 + (k % 6) * 34, (S0.maxZ - S0.minZ) / FARM_U + FARM_OLD_PILES);
+      const pileAt = farmOldPile;
       let picked = 0;
       const rocks = farmWildMeshes.find(o => o.name === 'farmStones'), place = (t, i, stone) => {
           const w = t.wild; if (only && !only(w)) return false;

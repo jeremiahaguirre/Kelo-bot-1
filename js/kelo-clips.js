@@ -733,7 +733,6 @@ const KELO_ACTS = {
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },
-  sleepOut: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },   // (in a bed away from home: wakeBed goes by the place of his own)
   doze: { in: 'collapse', loop: ['sleepBreathe', 'sleepShift'], out: 'wake', hold: 1, bi: 0.1 },
   dig: { loop: ['dig', 'dig', 'dig', 'digRest'], mode: 'dig', sep: 0.32 },
   pick: { loop: ['pick'], mode: 'dig', grip: 0.15, sep: 0.13 },
@@ -1086,18 +1085,25 @@ function keloClipOneShots(out, t, dt, ctx) {
     }
 
 // Whether he is getting up out of his bed (his feet are not on the floor then: js/animations.js)
-function keloBedOn() { const c = keloClip.cur; return Boolean(c && c.clip && c.clip.name === 'wakeBed' && HOUSE.bedLie); }
+function keloBedOn() { const c = keloClip.cur; return Boolean(c && c.clip && c.clip.name === 'wakeBed' && (keloBedAway || HOUSE.bedLie)); }
+// The bed he lies in when it is not his own in town (the farmhouse, the penthouse): told by who lays him down, forgotten when he lies down at home. at: where his
+// soles' middle is as he lies (his place then), yaw: his heading with his head behind him, floor, edge: from his middle to the mattress's edge on the
+// side he gets out at, side: 1 his own +x, -1 the other. (He got up out of the farmhouse's bed in town, 375 units off, for 4.5 seconds, BUG-665)
+let keloBedAway = null;
+function keloBedAt(at, yaw, floor, edge, side = 1) { const s = Math.sin(yaw), c = Math.cos(yaw); keloBedAway = { x: at.x - s * KELO_LEG_Y, z: at.z - c * KELO_LEG_Y, y: at.y, sit: at.y - 0.05, floor, edge, side, yaw, s, c }; return keloBedAway; }
+// Where he stands beside it when he is up
+function keloBedFoot(A = keloBedAway) { const f = (A.edge + 0.46) * A.side; return { x: A.x + f * A.c, z: A.z - f * A.s, yaw: A.yaw + A.side * Math.PI / 2 }; }
 
 // Out of his bed as a person does it, by the clip's bed channel (BUG-281: his body turned over as it glided, his shins went 40 cm through
 // the mattress). He sits up, turns on his seat with his legs over the edge raised, his hips come out to its edge, his feet go down on
 // the floor beside it, and he stands up there.
-const _bedH = new THREE.Vector3(), _bedR = new THREE.Vector3();
+const _bedUp = new THREE.Vector3(0, 1, 0), _bedQ = new THREE.Quaternion(), _bedT = new THREE.Quaternion(), _bedE = new THREE.Euler(), _bedH = new THREE.Vector3(), _bedR = new THREE.Vector3();
 function keloBedPose(s) {
-      const C = keloClip, B = HOUSE.bedLie, P = keloGroup.position, rot = keloGroup.rotation, mix = (a, b, k) => a + (b - a) * k, ease = k => smoothstep(Math.max(0, Math.min(1, k)));
+      const W = keloBedAway, C = keloClip, B = W ? { x: 0, hipZ: 0, edge: W.edge, y: W.y, sit: W.sit, floor: W.floor } : HOUSE.bedLie, P = keloGroup.position, rot = keloGroup.rotation, mix = (a, b, k) => a + (b - a) * k, ease = k => smoothstep(Math.max(0, Math.min(1, k)));
       const away = Math.PI / 2, T = KELO_THIGH, S = KELO_SHIN, ankle = KELO_LEG_Y - T - S, footX = B.edge + 0.46, k1 = Math.max(0, Math.min(1, s)), kt = ease((s - 1.4) / 0.6), kl = ease(s - 2);
       let yaw = mix(away, 0, kt), pitch = -Math.PI / 2 * kl;
       // (beside it, on his feet: his hips back over the edge before they go all the way down)
-      const h = _bedH.set(mix(mix(footX, B.edge - 0.16, ease(k1 * 1.15)), B.x, kt), mix(mix(B.floor + KELO_LEG_Y, B.sit, ease(k1)), B.y, kl), B.hipZ + (typeof skinBedDown === 'function' ? skinBedDown() * kl : 0));
+      const h = _bedH.set(mix(mix(footX, B.edge - 0.16, ease(k1 * 1.15)), B.x, kt), mix(mix(B.floor + KELO_LEG_Y, B.sit, ease(k1)), B.y, kl), B.hipZ + (!W && typeof skinBedDown === 'function' ? skinBedDown() * kl : 0));
       const legs = [0, 1].map(i => {
         if (s <= 1) {   // both feet on the floor
           const dx = footX - h.x, dy = h.y - B.floor - ankle, D = Math.min(Math.hypot(dx, dy), (T + S) * 0.9999), K = Math.PI - Math.acos(Math.max(-1, Math.min(1, (T * T + S * S - D * D) / (2 * T * S))));
@@ -1111,13 +1117,16 @@ function keloBedPose(s) {
         const up = ease((s - 1) / 0.4), on = ease((s - 1.7) / 0.3);
         for (let i = 0; i < 2; i++) legs[i] = [mix(mix(mix(A0, -1.8, up), -1.95, on), -Math.PI / 2, kl) - pitch, mix(mix(mix(K0, 0.2, up), 0.78, on), i ? 0.08 : 0.3, kl), 0];
       }
-      rot.set(pitch, yaw, 0);
+      // (worked out in the bed's own frame, its head to -z and the way out to +x; another bed's side and heading are put on after)
+      if (W) { const x = h.x * W.side; h.set(W.x + x * W.c + h.z * W.s, h.y, W.z - x * W.s + h.z * W.c); yaw *= W.side; rot.setFromQuaternion(_bedQ.setFromAxisAngle(_bedUp, W.yaw).multiply(_bedT.setFromEuler(_bedE.set(pitch, yaw, 0)))); yaw += W.yaw; }
+      else rot.set(pitch, yaw, 0);
       _bedR.set(0, KELO_LEG_Y, 0).applyEuler(rot);
       P.copy(h).sub(_bedR);
       [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].forEach(([leg, knee, foot], i) => { const [a, k, flat] = legs[i]; leg.rotation.set(a, 0, 0); knee.rotation.set(k, 0, 0); foot.rotation.set(flat ? -(a + k) : 0, 0, 0); });
       keloAnim.groupX = pitch; keloAnim.groupZ = 0; keloAnim.yaw = yaw; keloAnim.yawVel = 0;
       // (out of it he stands as he got up: his back to the bed)
-      state.botRotY = away; if (Math.hypot(state.botPos.x - footX, state.botPos.z - B.hipZ) < 1.2) { state.botPos.x = footX; state.botPos.z = B.hipZ; }
+      if (W) { const f = keloBedFoot(W); state.botRotY = f.yaw; const T = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null; if (T) { T.pos.x = f.x; T.pos.z = f.z; T.rotY = f.yaw; } else { state.botPos.x = f.x; state.botPos.z = f.z; } }
+      else state.botRotY = away; if (!W && Math.hypot(state.botPos.x - footX, state.botPos.z - B.hipZ) < 1.2) { state.botPos.x = footX; state.botPos.z = B.hipZ; }
       const M = typeof keloMotion !== 'undefined' && keloMotion.root;
       if (M) { if (M.corr) M.corr.set(0, 0, 0); if (M.vel) M.vel.set(0, 0, 0); if (M.prev) M.prev.copy(P); }
     }

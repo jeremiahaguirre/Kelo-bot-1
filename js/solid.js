@@ -380,7 +380,7 @@ function solidRayHits(t, p, a, u, v, s) {   // (does the line from p along axis 
       return ((B * t[a] + C * t[a + 3] + A * t[a + 6]) / D - p[a]) * s > 0;
     }
 // Sitting, lying, climbing, riding, flying: his body is where that puts it, and is not kept out of what holds him
-const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'sleepOut', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
+const SOLID_SEATS = new Set(['sit', 'read', 'type', 'eat', 'sitGround', 'sleep', 'doze']);   // (js/kelo-clips.js: what he does down on a thing)
 function solidFree() {
       if (solid.loose) return true;   // (let through once: solidShutIn)
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into && !indoorTrip.path) return true;

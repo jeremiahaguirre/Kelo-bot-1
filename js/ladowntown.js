@@ -871,7 +871,8 @@ async function laPenthouseSleep(W, ph) {
       laFace(yaw);
       await laWait(500);
       state.moodEmoji = '😴'; state.moodTitle = 'Asleep in his penthouse'; state.speechBubble = 'Zzz...';
-      const pose = () => keloAction('sleepOut');
+      const pose = () => keloAction('sleep');
+      keloBedAt(at, yaw, ph.g.position.y, laM(0.545), -1);   // (0.965 to the bed's edge, he lies 0.42 to that side)
       Object.assign(indoorTrip.pos, at); indoorTrip.lean = -Math.PI / 2; indoorTrip.pose = pose; indoorTrip.inBed = true; state.isSleeping = true;
       const eye = A(S.bedView), v = (p, y) => new THREE.Vector3(p.x + LA_ORIGIN.x, ph.g.position.y + laM(y), p.z + LA_ORIGIN.z);   // (the lens stood over his feet, he out of the picture)
       setTimeout(() => { if (indoorTrip.pose === pose && !laTrip.abort) laTrip.shot = { pos: v(eye, 2.1), look: v(head, 0.9).lerp(new THREE.Vector3(at.x, at.y, at.z), 0.4) }; }, 2600 * LA_TIME_SCALE);
@@ -886,7 +887,7 @@ async function laPenthouseSleep(W, ph) {
         L.sit = null; L.sleptAt = Date.now();
       } finally { if (indoorTrip.pose === pose) indoorTrip.pose = null; indoorTrip.inBed = false; indoorTrip.lean = 0; laTrip.shot = null; state.isSleeping = false; Object.assign(indoorTrip.pos, stood); }
       state.moodEmoji = '🌅'; state.moodTitle = 'Up again in his penthouse'; state.speechBubble = 'I slept above the whole city. I feel brand new.';
-      await laWait(3400);   // (the clip brings him to his feet beside it)
+      await laWait(5900);   // (the clip brings him to his feet beside it)
       await laWalkLocal(S.toBed.slice().reverse().map(A), 1.2);
     }
 

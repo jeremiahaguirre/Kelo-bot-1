@@ -2547,7 +2547,7 @@ function digExcavatorSpot(ex, site, pile) {
 // such, it is not loaded at all
 async function digDropSpot(ll, ex, at) {
       if (typeof llUnloadSpot !== 'function' || typeof llDropsNear !== 'function') return at;
-      for (const p of llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
+      for (const p of typeof llDropsSteps === 'function' ? await articInSlices(llDropsSteps(ll, ex, at)) : llDropsNear(ll, ex, at)) if ((await llTracksOn(ex, p, at)) && (await llUnloadSpot(ll, ex, [p]))) return p.r ? { x: p.x, z: p.z } : at;
       return null;
     }
 // (where no rig got near: he picks no dig there again, js/mining.js chooseDigSpot)

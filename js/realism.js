@@ -1554,6 +1554,24 @@ function grassLaRoadsNear(cx, cz, R) {
       return out;
     }
 
+// What stands or lies near the patch of grass (grassState.near), by squares of 4 u: every tuft asked all of it, a hundred things and more by the
+// farm, half of the time a patch took (up to 0.25 s in one frame)
+const GRASS_NEAR_CELL = 4, grassNearGrid = { of: null, n: -1, cells: new Map() };
+function grassNearAt() {
+      const G = grassNearGrid, near = grassState.near || []; if (G.of === near && G.n === near.length) return G;
+      G.of = near; G.n = near.length; G.cells = new Map();
+      for (const o of near) {
+        let q, x0, x1, z0, z1;
+        if (o.hw !== undefined) { const cs = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0), hw = o.hw + 0.3, hd = o.hd + 0.3, ex = Math.abs(cs) * hw + Math.abs(sn) * hd, ez = Math.abs(sn) * hw + Math.abs(cs) * hd; q = { box: true, x: o.x, z: o.z, cs, sn, hw, hd }; x0 = o.x - ex; x1 = o.x + ex; z0 = o.z - ez; z1 = o.z + ez; }
+        else if (o.road) { const bx = o.toX - o.x, bz = o.toZ - o.z, rw = o.rw || 1.3; q = { road: true, x: o.x, z: o.z, bx, bz, L: bx * bx + bz * bz || 1, rw }; x0 = Math.min(o.x, o.toX) - rw; x1 = Math.max(o.x, o.toX) + rw; z0 = Math.min(o.z, o.toZ) - rw; z1 = Math.max(o.z, o.toZ) + rw; }
+        else { const r = Math.abs(o.r) * Math.SQRT1_2; q = { x: o.x, z: o.z, r2: o.r * o.r * 0.5 }; x0 = o.x - r; x1 = o.x + r; z0 = o.z - r; z1 = o.z + r; }
+        if (!(x1 >= x0 && z1 >= z0) || !Number.isFinite(x1 - x0 + z1 - z0)) continue;   // (no size: it never held a tuft back)
+        // (a road of his own runs far past the patch: only what is within reach of any patch here)
+        const f = v => Math.floor(v / GRASS_NEAR_CELL), lim = (v, m) => Math.max(m - 300, Math.min(m + 300, v)), mx = Number.isFinite(grassState.x) && Math.abs(grassState.x) < 1e6 ? grassState.x : o.x, mz = Number.isFinite(grassState.z) && Math.abs(grassState.z) < 1e6 ? grassState.z : o.z;
+        for (let i = f(lim(x0, mx)); i <= f(lim(x1, mx)); i++) for (let j = f(lim(z0, mz)); j <= f(lim(z1, mz)); j++) { const k = i * 65536 + j, l = G.cells.get(k); if (l) l.push(q); else G.cells.set(k, [q]); }
+      }
+      return G;
+    }
 function grassBlockedAt(x, z) {
       if (typeof inParkingArea === 'function' && inParkingArea(x, z, 0.3)) return true;
       if (bareSoilAt(x, z) || (typeof farmTornAt === 'function' && farmTornAt(x, z))) return true;
@@ -1565,17 +1583,16 @@ function grassBlockedAt(x, z) {
         const r = floors[i];
         if (x > r.minX - 0.3 && x < r.maxX + 0.3 && z > r.minZ - 0.3 && z < r.maxZ + 0.3) return true;
       }
-      const near = grassState.near;
-      for (let i = 0; i < near.length; i++) {
-        const o = near[i];
-        if (o.hw !== undefined) {
-          const cs = Math.cos(o.rot || 0), sn = Math.sin(o.rot || 0), lx = x - o.x, lz = z - o.z;
-          if (Math.abs(lx * cs - lz * sn) < o.hw + 0.3 && Math.abs(lx * sn + lz * cs) < o.hd + 0.3) return true;
+      const G = grassNearAt(), cell = G.cells.get(Math.floor(x / GRASS_NEAR_CELL) * 65536 + Math.floor(z / GRASS_NEAR_CELL));
+      if (cell) for (let i = 0; i < cell.length; i++) {
+        const o = cell[i];
+        if (o.box) {
+          const lx = x - o.x, lz = z - o.z;
+          if (Math.abs(lx * o.cs - lz * o.sn) < o.hw && Math.abs(lx * o.sn + lz * o.cs) < o.hd) return true;
         } else if (o.road) {
-          const ax = o.x, az = o.z, bx = o.toX - ax, bz = o.toZ - az, L = bx * bx + bz * bz || 1;
-          const u = Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / L));
-          if (Math.hypot(x - ax - bx * u, z - az - bz * u) < (o.rw || o.hw || 1.3)) return true;
-        } else if ((x - o.x) * (x - o.x) + (z - o.z) * (z - o.z) < o.r * o.r * 0.5) return true;
+          const u = Math.max(0, Math.min(1, ((x - o.x) * o.bx + (z - o.z) * o.bz) / o.L));
+          if (Math.hypot(x - o.x - o.bx * u, z - o.z - o.bz * u) < o.rw) return true;
+        } else if ((x - o.x) * (x - o.x) + (z - o.z) * (z - o.z) < o.r2) return true;
       }
       return false;
     }

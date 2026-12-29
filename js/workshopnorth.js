@@ -1869,7 +1869,7 @@ function wnForkliftLampTick() {
 
 async function wnWalkInside(site, from, to) {
       const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
-      const route = await wayPlan(() => routeInsideOrNull(site, from, to), 'no clear route inside the north building');
+      const route = await wayPlan(() => (typeof wsRouteInside === 'function' ? wsRouteInside : routeInsideOrNull)(site, from, to), 'no clear route inside the north building');
       return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }
 
@@ -2075,7 +2075,7 @@ async function wnWalkOut(site, cur) {
       if (wnJobTrip.floor !== 1) cur = await wnChangeFloor(site, cur, 1);
       const g = site.group, here = indoorTrip.pos ? { x: indoorTrip.pos.x - g.position.x, z: indoorTrip.pos.z - g.position.z } : cur;
       const hub = site.walkIn[site.walkIn.length - 1];
-      const route = routeInsideOrNull(site, here, { x: hub.x, z: hub.z });
+      const route = await (typeof wsRouteInside === 'function' ? wsRouteInside : routeInsideOrNull)(site, here, { x: hub.x, z: hub.z });
       if (!route) {
         state.speechBubble = "I can't find a clear way out of the north building right now. I'll stay put until it's moved.";
         tripMood('Waiting inside the north building: no clear way out', null);

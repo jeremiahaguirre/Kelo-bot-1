@@ -333,7 +333,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
         let r = cache.get(k);
         if (r === undefined) {
           r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) &&
-            !near.some(o => obstacleProbe(o, x, z).d < rad) &&
+            !by(x, z).some(o => obstacleProbe(o, x, z).d < rad) &&
             !extra.some(o => obstacleProbe(o, x, z).d < rad) &&
             // (where it stands is its own room)
             (Math.hypot(x - from.x, z - from.z) < 5 || !llDrawnNear(v, x, z, rad + drawn));
@@ -347,6 +347,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       // the plan must have left room for).
       const Lt = (LL_KINGPIN - (typeof llTrackX === 'function' ? llTrackX(v) : LL_AXLE)) * LL_U;
       const cut = R > Lt ? R - Math.sqrt(R * R - Lt * Lt) : Lt;
+      const by = typeof obstacleSquares === 'function' ? obstacleSquares(near, Math.max(LL_ROUND, half + cut / 2)) : () => near;
       const clear = (a, word) => {
         let k = 0, after = Infinity;
         return dubinsSample(a, word, R, 1).every(p => {
@@ -362,7 +363,7 @@ function* articRouteJob(v, A, from, goal, opts = {}) {
       const fits = (x, z) => {
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
         let r = rounds.get(k);
-        if (r === undefined) { r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) && !near.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !extra.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !llDrawnNear(v, x, z, LL_ROUND); rounds.set(k, r); }
+        if (r === undefined) { r = !(typeof drvBadGround === 'function' && drvBadGround(x, z)) && !by(x, z).some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !extra.some(o => obstacleProbe(o, x, z).d < LL_ROUND) && !llDrawnNear(v, x, z, LL_ROUND); rounds.set(k, r); }
         return r;
       };
       const take = function* (pts, dense, note) {
@@ -547,7 +548,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
       const heap = () => { const a = []; return { get n() { return a.length; }, put(f, q) { let i = a.length; a.push([f, q]); for (; i;) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }, take() { const top = a[0], e = a.pop(); if (a.length) { a[0] = e; for (let i = 0; ;) { let k = 2 * i + 1; if (k >= a.length) break; if (k + 1 < a.length && a[k + 1][0] < a[k][0]) k++; if (a[i][0] <= a[k][0]) break; [a[k], a[i]] = [a[i], a[k]]; i = k; } } return top[1]; } }; };
       { const Q = heap(), g = at(goal.x, goal.z); D[g] = 0; Q.put(0, g);
         for (let n = 0; Q.n; n++) {
-          if (n % 200 === 199) yield;
+          if (n % 20 === 19) yield;
           const i = Q.take(), c = i % W, r = (i - c) / W, d = D[i];
           for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
             if (!a && !b || c + a < 0 || c + a >= W || r + b < 0 || r + b >= H) continue;
@@ -584,7 +585,7 @@ function* articWayJob(v, A, from, goal, route, room = articRoom(v, from, route),
         const seen = new Map(), Q = heap(), key = q => `${Math.round(q.x / cell / wide)},${Math.round(q.z / cell / wide)},${Math.round(DUBINS_MOD(q.h) / (2 * Math.PI) * heads) % heads},${Math.round(q.fold * folds)}`;
         Q.put(0, start);
         for (let n = 0; Q.n && n < looks; n++) {
-          if (n % 8 === 7) yield;
+          yield;   // (one look is a millisecond and more: by eights a slice of 6 ms was one of 40)
           const q = Q.take();
           if (q.old) continue;
           const left = Math.hypot(goal.x - q.x, goal.z - q.z);
@@ -1284,16 +1285,22 @@ function llRunClear(ll, p, h, n, high = 0) {
     }
 // Where the rig can stand to let a machine down at foot, for each of these headings [{ d: its stop, w: the start of its straight run in, h }]: room
 // for the run, and past the stop to the tractor's nose (LL_NOSE). gl: how far past the ramps the machine stands
+// (what is within 2.2 u of a spot, by squares, as long as everything stands where it stood: a place is asked for hundreds of times in a row)
+const llSquares = { of: null, sig: '', near: null };
+function llSquaresNow() {
+      const S = llSquares, sig = obstacleSignature(); if (S.of !== worldObstacles || S.sig !== sig) { S.of = worldObstacles; S.sig = sig; S.near = obstacleSquares(worldObstacles, 2.2); }
+      return S.near;
+    }
 function llUnloadPoses(ll, foot, gl, heads, run, look, v) {
       const high = look ? llHighWith(ll, v) : 0;   // (as high as it comes there, with the machine on it)
       const rampFoot = (llDeckRear(ll) - Math.cos(LL_RAMP.down) * LL_RAMP_LEN) * HV_U, out = [];
       // (not the rig itself and its load, where they stand now, nor the squares drawn round him, which are the two of them: from beside the place
       // it was going to, it found it taken by itself)
       const seen = look && typeof vsReady === 'function' && vsReady(), me = o => (o.drawn && seen) || (o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === ll.load));
-      const list = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? worldObstacles.filter(o => !me(o)) : null;
+      const list = typeof worldObstacles !== 'undefined' && typeof obstacleProbe === 'function' ? typeof obstacleSquares === 'function' ? llSquaresNow() : () => worldObstacles : null;
       // (nor in the town or within half its width of it: the drive moves such a goal off, and it stood across its run-in, BUG-496)
       const inTown = (x, z) => typeof inTownNoVehicles === 'function' && inTownNoVehicles(x, z, LL_DRAWN);
-      const openAt = (x, z) => llOffRunway(x, z) && !inTown(x, z) && (list ? !list.some(o => obstacleProbe(o, x, z).d < 2.2) : typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
+      const openAt = (x, z) => llOffRunway(x, z) && !inTown(x, z) && (list ? !list(x, z).some(o => obstacleProbe(o, x, z).d < 2.2 && !me(o)) : typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2));
       for (const h of heads) {
         const fx2 = Math.cos(h), fz2 = -Math.sin(h), ft = { x: foot.x + fx2 * gl, z: foot.z + fz2 * gl };
         const d = { x: ft.x - fx2 * rampFoot, z: ft.z - fz2 * rampFoot }, w = { x: d.x - fx2 * run, z: d.z - fz2 * run };
@@ -1321,12 +1328,15 @@ function llHeadsAt(at, heads) {
       const k = LL_DROP.KNOWN.find(([x, z]) => Math.hypot(x - at.x, z - at.z) < 0.5);
       return k ? [k[2], ...heads.filter(h => Math.abs(h - k[2]) > 0.01)] : heads;
     }
-function llDropsNear(ll, v, at, from = 0) {
+function llDropsNear(ll, v, at, from = 0) { return articAtOnce(llDropsSteps(ll, v, at, from)); }
+// (a place at a time: for who can wait, a few ms a frame, js/lowloader.js articInSlices; all of them were 100 ms and more)
+function* llDropsSteps(ll, v, at, from = 0) {
       const shut = p => (typeof drvBadGround === 'function' && drvBadGround(p.x, p.z)) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(p.x, p.z)), out = from ? [] : [{ x: at.x, z: at.z, r: 0 }].filter(p => !shut(p) && llUnloadRoom(ll, v, p));
-      out.push(...llDropsKnown(at).filter(p => llUnloadRoom(ll, v, p))); const most = out.length + LL_DROP.TRIES;
+      for (const p of llDropsKnown(at)) { yield; if (llUnloadRoom(ll, v, p)) out.push(p); } const most = out.length + LL_DROP.TRIES;
       for (let r = LL_DROP.STEP; r <= LL_DROP.NEAR && out.length < most; r += LL_DROP.STEP) for (let a = 0; a < 16 && out.length < most; a++) {
         const p = { x: at.x + Math.cos(a * Math.PI / 8) * r, z: at.z + Math.sin(a * Math.PI / 8) * r, r };
-        if (!out.some(q => Math.hypot(q.x - p.x, q.z - p.z) < LL_DROP.APART) && !shut(p) && llUnloadRoom(ll, v, p)) out.push(p);
+        if (out.some(q => Math.hypot(q.x - p.x, q.z - p.z) < LL_DROP.APART) || shut(p)) continue;
+        yield; if (llUnloadRoom(ll, v, p)) out.push(p);
       }
       return out;
     }
@@ -1506,7 +1516,7 @@ async function llCarryRun(v, ll, K) {
         for (const easy of [true, false]) {
           P = await pick(list, easy);
           // (K.drops: none there. The nearest place it can, the machine goes on from there by itself)
-          if (!P && K.drops) for (const c of llDropsNear(ll, v, foot, LL_DROP.STEP)) {
+          if (!P && K.drops) for (const c of await articInSlices(llDropsSteps(ll, v, foot, LL_DROP.STEP))) {
             if (!(await llTracksOn(v, c, foot))) continue;
             P = await pick(poses(llHeadsAt(c, heads), LL_SHORT_RUN, true, c), easy);
             if (P) { maintNote('lowloader-drop', { id: v.id, at: [+c.x.toFixed(1), +c.z.toFixed(1)], off: c.r }); break; }
@@ -1769,7 +1779,7 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       const half = me ? me.half + 0.3 : 2.2;
       // (the same tests as drvSpotBlocked, with the other machines listed once and each spot (to 0.5 u) worked out once)
       const others = me && typeof drvOtherVehicles === 'function' ? drvOtherVehicles(me) : [], memo = new Map();
-      const blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
+      const by = me && typeof worldObstacles !== 'undefined' ? typeof obstacleSquares === 'function' ? obstacleSquares(worldObstacles, 0.4) : () => worldObstacles : null, blocked = (x, z) => !llOffRunway(x, z) || drvBadGround(x, z) || (by !== null && by(x, z).some(o => !(o.parkedMachine && (o.parkedMachine === ll.id || o.parkedMachine === v.id)) && obstacleProbe(o, x, z).d < 0.4)) || others.some(b => drvInBox(b, x, z, 0.4));
       const open1 = (x, z) => {
         if (!me) return llOffRunway(x, z) && (typeof openGroundAt === 'function' ? openGroundAt(x, z, 2.2) : (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, 2.2)));
         const k = Math.round(x * 2) * 100003 + Math.round(z * 2);
@@ -1841,16 +1851,20 @@ async function llLoadPlace(v, ll, dest, look = true, plain = false, far = false)
       };
       // (far off nobody knows the place: with room for the machine to turn round on it. Beside the fuel depot's roof it stuck)
       const roomy = far ? articRoom(v, { x: v.x, z: v.z }, [{ x: ll.x, z: ll.z }], vb.len / 2 + 0.5) : null;
+      // (a few ms of a frame, then the next: all of the places in one go held the picture for 0.8 s, and once for 7.7)
+      let t1 = performance.now();
+      const rest = async () => { if (performance.now() - t1 < ARTIC_SLICE_MS || typeof keloNextFrame !== 'function') return; await keloNextFrame(); t1 = performance.now(); };
       for (const back of [false, true]) add(v, a, back, 0);
       for (let r = 12; r <= (far ? LL_LOAD_FAR : LL_LOAD_REACH); r += 12) {
         for (let i = 0, n = far ? 40 : 8; i < n; i++) {
+          await rest();
           const c = { x: v.x + Math.cos(i * 2 * Math.PI / n) * r, z: v.z + Math.sin(i * 2 * Math.PI / n) * r };
           if (!open1(c.x, c.z) || (roomy && !roomy(c.x, c.z))) continue;
           // (toward a destination, the one heading at each place that sets off most nearly its way: every heading
           // as its own candidate made the search 8 times longer, 11.8 s live)
-          if (!dest) { for (const h of LL_TRANSPORT_HEADS) if (add(c, h, false, r)) break; continue; }
+          if (!dest) { for (const h of LL_TRANSPORT_HEADS) { if (add(c, h, false, r)) break; await rest(); } continue; }
           const order = LL_TRANSPORT_HEADS.slice().sort((p, q) => llTurnCost(p, c, dest) - llTurnCost(q, c, dest));
-          for (const h of order) if (add(c, h, false, r) && !far) break;
+          for (const h of order) { if (add(c, h, false, r) && !far) break; await rest(); }
         }
       }
       // (far: where the rig has the room to line up counts most, near its own place; of places close together one is tried)

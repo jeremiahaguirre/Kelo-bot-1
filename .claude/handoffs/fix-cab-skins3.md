@@ -17,3 +17,13 @@
 - The oil dolly: turned where it stood, he was squeezed between it and the waste drum. js/oilchange.js oilWay looks at his whole way behind it, draws it out on a slant if need be; the pan's grip 0.48 from him as the dolly's.
 ## Container
 - Copy _site before a run (a build under a running game spoils it). `XJ=<file>` of all-jobs.cjs plays a job of your own, also with a function of the game replaced to log.
+## Checks (joined with trial/update4c d49a6ce51)
+- Affected tests --base origin/trial/update4c: all pass but 5 tests in job-groundwork, job-recovery, metre-jobs, the same 5 fail on that trial without this branch (BUG-696, its own work in progress). bundle-load, guard-names 6 of 6. build:site, build:web good. Smoke 0 page errors. Live's saves, plain and with the whole farm: nothing lost, 0 page errors.
+- Frame time against the trial: Low drive -1.6 %, yard -1.0 (a first run +2.7, he had walked another way there), town -0.5, seat1 -2.3; High drive -0.2, yard -1.5; error 1.6 to 3.3.
+- 44 jobs round what became solid beside live (checked before the last join): none works on live and not here. He touches less in all but three (walk to the cyber cafe 0.17 s, once, not on replay; the snow shovel at the paving 0.47 against 0.23; both small).
+- Full home map with farm and all vehicles, and LA: scripts/unlisted.cjs finds only ground, reeds, light, far pictures, loose feed.
+## Left, not proven
+- A vehicle's way ROUND a pasture's fence (it stops at the rails; no job found that crosses one).
+- One measurement of a skin at a cab wavers up to 7 cm: combine Pine in, kept 5.2, is 8 to 13, before this branch too.
+- Crusher getting in 0.26 s, live 0.20 (6.9 cm, live 12.5). Dump truck and mixer out 6.9 cm for one frame.
+- He stood 3 s in the bulldozer's climb out once (636.6,-115.4), touching nothing; not looked into.

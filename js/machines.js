@@ -1935,19 +1935,22 @@ function renderWorkshopBrain() {
         }).join('') : '');
 
       const groups = [['🖨️ 3D printers', 'printer'], ['🧽 Post-processing', 'post'], ['🛠️ CNC', 'cnc'], ['🔌 Electronics (floor 2)', 'electronics'], ['🚗 Garage (north yard hall)', 'garage'], ['🔥 Glass studio (floor 3)', 'glass'], ['🪵 Woodshop (floor 3)', 'wood']];
+      // (what he has of each supply is looked up once, not again for every machine that needs it: half of this panel's 20 ms, every 5 s)
+      const has = new Map(), owned = k => { if (!has.has(k)) has.set(k, supplyOwned(k)); return has.get(k); }, notes = new Map();
       const html = groups.map(([title, kind]) => {
         const defs = Object.values(WORKSHOP_MACHINES).filter(d => d.kind === kind && d.key !== 'printbench');
         if (!defs.length) return '';
         return `<div class="text-2xs uppercase tracking-wide text-slate-500 mt-1">${title}</div>` + defs.map(d => {
           const known = machineKnown(d.key);
-          const missing = known ? missingSupplies(d) : [];
+          const missing = known ? jobNeeds(d).filter(k => !owned(k)) : [];   // (missingSupplies)
           const lvl = machineLevel(d.key);
           const running = workshopJobRunning && workshopJobRunning.key === d.key;
           const qCount = queuedByMachine.get(d.key) || 0;
           const supplies = jobNeeds(d).map(k => {
             const s = WORKSHOP_SUPPLIES[k];
-            const have = supplyOwned(k);
-            const note = have && have !== 'filament' && typeof supplyNote === 'function' ? supplyNote(have) : have === 'filament' && typeof totalFilament === 'function' ? `${Math.round(totalFilament())} g` : '';
+            const have = owned(k);
+            if (have && have !== 'filament' && !notes.has(have)) notes.set(have, typeof supplyNote === 'function' ? supplyNote(have) : '');
+            const note = have && have !== 'filament' ? notes.get(have) : have === 'filament' && typeof totalFilament === 'function' ? `${Math.round(totalFilament())} g` : '';
             return `<span class="${have ? 'text-emerald-300' : supplyAwaited(k) ? 'text-amber-300' : 'text-slate-500'}">${escapeHtml(plainItem(s ? s.ask : k).replace(/^(a|an)\s+/i, ''))}${note ? ` (${escapeHtml(note)})` : ''}</span>`;
           }).join(' · ');
           const status = running ? '<span class="text-sky-300 font-bold">running</span>' : !known ? '<span class="text-slate-400">not learned yet</span>' : !d.plan ? '<span class="text-sky-300">learned</span>' : missing.length ? `<span class="text-amber-300">needs ${missing.length} thing${missing.length > 1 ? 's' : ''}</span>` : '<span class="text-emerald-300 font-bold">ready</span>';

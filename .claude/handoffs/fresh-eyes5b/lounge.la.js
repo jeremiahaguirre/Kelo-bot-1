@@ -1,0 +1,4 @@
+// the Sky Lounge: up, the glasses, his seat, down. SIT lines: what his sight costs while he sits, side by side with what each way round would cost
+await enter(); await at('skyLounge'); laGoTo = async () => true; laJobLeft = () => 0; watch();
+setInterval(() => { if (!fcamSits()) return; const V = fcamView, y = keloGroup.rotation.y + Math.PI, P = { x: V.p.x, y: V.p.y, z: V.p.z }; const now = fcamSightCost(P).toFixed(1); N('SIT now', now, 'yaw', fcamWrapAngle(exploreCam.cur.yaw - y).toFixed(2), 'S', fcamSight.t.toFixed(1), fcamSight.none, fcamSight.wall, 'work', fcamAtWork(), FCAM_SIGHTS.map(b => { const q = fcamSightSpot(y + b), r = q.room; return b + ':' + fcamSightCost(q).toFixed(1) + '/' + r.toFixed(1); }).join(' ')); }, 1000);
+N('NOTE go'); await laVisitSkyLounge(laWorld); N('NOTE end'); window.__over = true; return 1;

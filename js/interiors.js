@@ -712,8 +712,10 @@ function interiorShouldLeave(v) {
       if (v.flags.length) {
         if (interiorAnyBusy(v.flags)) { v.freeSince = 0; return false; }
         if (!v.freeSince) v.freeSince = Date.now();
+        if (typeof freeJobElsewhere === 'function' && freeJobElsewhere()) return true;   // (something he has settled on is due, and it is not here)
         return Date.now() - v.freeSince > (INTERIOR_SITS[v.key] || 1500);
       }
+      if (v.readyAt && typeof freeJobElsewhere === 'function' && freeJobElsewhere() && typeof keloIsFree === 'function' && keloIsFree()) return true;
       return Date.now() - v.readyAt > (INTERIOR_SITS[v.key] || 30000);
     }
 // He sits on where there is a seat, until he has somewhere to go (his target moves) or it gets long: a thought of a second while he sat there counted

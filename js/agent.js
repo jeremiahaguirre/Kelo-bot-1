@@ -2854,15 +2854,24 @@ function doWhenFree(fn, opts = {}) {
       return true;
     }
 
+// In his chair at NetNode or the cafe: what he can do right there (at the computer another thing to look up, in either a thought) he does without getting up.
+// For anything else that is due he gets up (js/interiors.js interiorShouldLeave): it waited for him to be out, and he sat on for the whole two and a half
+// minutes waiting for somewhere to go, under "Off to the lakeshore", each time he had been at NetNode
+function freeJobInChair(j) {
+      const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null;
+      return Boolean(v && v.readyAt && !v.leaving && (/^deed:think:/.test(j.key) || (v.key === 'cyber' && /^(learn:|research-|photo-browse)/.test(j.key))));
+    }
+function freeJobElsewhere(now = Date.now()) { return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
+
 function runFreeQueue() {
       const now = Date.now();
       if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
       // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
       // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
-      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
-      if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }   // (what is in his arms first, BUG-699)
-      const i = freeQueue.findIndex(j => j.notBefore <= now);
+      const indoors = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      if (!indoors && typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }   // (what is in his arms first, BUG-699)
+      const i = freeQueue.findIndex(j => j.notBefore <= now && (!indoors || freeJobInChair(j)));
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];
       if (!freeQueue.length && freeQueueTimer) { clearInterval(freeQueueTimer); freeQueueTimer = null; }

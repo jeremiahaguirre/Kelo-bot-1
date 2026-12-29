@@ -331,34 +331,14 @@ async function farm2FencePasture() {
       if (farmStock('posts') < 1 || farmStock('wire') < 1) return { type: 'delivery', label: 'fence posts and wire for the pasture' };
       if (!hasItem(/stock tank/i)) return { type: 'delivery', label: 'the stock tank for the pasture' };
       farmSay('Fencing the pasture', '🪵', 'A post every 3 m with the driver, three strands of high-tensile wire, the gate by the yard and a stock tank with a float.');
-      if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'normal');
+      if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
       const P = FARM2_LAYOUT.pasture, o = 0.7, corners = [[P.x0 - o, P.d0 - o], [P.x0 - o, P.d1 + o], [P.x1 + o, P.d1 + o], [P.x1 + o, P.d0 - o], [P.x0 - o, P.d0 - o]];   // (o: metres outside the wire: on its line the corner post stood in him)
       const k = farmFastK();
-      // (post by post as the farm's own fence, js/farmfence.js, a game minute and a half each. He walked along a side and then stood at its end for as long as the whole
-      // side takes, seventeen minutes of play, BUG-696. X.pasture.fenced, saved: the sides done and how far along this one, as farm2BuildFences draws it)
-      const line = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]], gate = farm2W(P.gateX, P.d0), session = typeof worldHoursMs === 'function' ? worldHoursMs(2) : Infinity;
-      let worked = 0;
-      for (let i = Math.floor(X.pasture.fenced * 4 + 1e-6); i < 4; i++) {
-        const a = farm2W(...line[i]), b = farm2W(...line[i + 1]), a1 = farm2W(...corners[i]), b1 = farm2W(...corners[i + 1]);
-        if (k > 1) { if (i % 2 === 0 && (!(await farmGo(a1, 240000)) || !(await farmGo(b1, 240000)))) return farmRouteWait('reaching the pasture fence'); X.pasture.fenced = (i + 1) / 4; farm2Refresh3D(true); continue; }
-        const len = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.round(len / (3 * FARM_U))), l1 = Math.hypot(b1.x - a1.x, b1.z - a1.z) || 1, dx = (b.x - a.x) / len, dz = (b.z - a.z) / len;
-        const out = Math.sign((a1.x - a.x) * -dz + (a1.z - a.z) * dx) || 1, nx = -dz * out, nz = dx * out, open = f => Math.hypot(a.x + (b.x - a.x) * f - gate.x, a.z + (b.z - a.z) * f - gate.z) < 3.5;
-        const had = Math.round((X.pasture.fenced * 4 - i) * n);
-        for (let j = had || i ? had + 1 : 0; j <= n; j++) {
-          if (worked >= session) return { type: 'time', label: 'a rest from the fence', until: Date.now() + 6 * 60000 };
-          const f = j / n, x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f, ms = jobMinutesMs(1.5);
-          if (!open(f)) {   // (none where the gate goes)
-            if (!(await farmGo({ x: x + nx * o * FARM_U, z: z + nz * o * FARM_U }, 240000))) return farmRouteWait('reaching the pasture fence');
-            await farmFaceTo(Math.atan2(-nx, -nz));
-            const f0 = (j - 1) / n, back = j && !open((f + f0) / 2) && !open(f0) ? [a.x + (b.x - a.x) * f0, a.z + (b.z - a.z) * f0] : null;
-            if (!(await farmPostWork({ x, z, nx, nz, from: back, h: 1.2 * FARM_U + 0.05, r: 0.07 * FARM_U, wires: [0.45, 0.85, 1.2].map(h => h * FARM_U), post: 0x7a5a3a, wire: 0x9aa0a6 }, ms))) await farmTimedWork(X.pasture, 'side' + i + ':' + j, ms);
-            worked += ms;
-          }
-          X.pasture.fenced = Math.min(1, Math.max(1e-6, (i + f) / 4));
-          farm2BuildFences(); farmPostDrop();
-          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-          if (typeof carriedObject !== 'undefined' && !carriedObject && typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
-        }
+      for (let i = Math.floor(X.pasture.fenced * 4); i < 4; i++) {
+        const a = farm2W(...corners[i]), b = farm2W(...corners[i + 1]);
+        if (k <= 1 || i % 2 === 0) { if (!(await farmGo(a, 240000)) || !(await farmGo(b, 240000))) return farmRouteWait('reaching the pasture fence'); }
+        await farmTimedWork(X.pasture, 'side' + i, jobMinutesMs(Math.ceil((Math.hypot(b.x - a.x, b.z - a.z) / FARM_U - 2 * o) / 3)));
+        X.pasture.fenced = Math.min(1, (i + 1) / 4);
         farm2Refresh3D(true);
       }
       const per = 2 * ((P.x1 - P.x0) + (P.d1 - P.d0));
@@ -390,45 +370,20 @@ async function farm2PlantOrchard() {
         const rowStart = crop === 'apple' ? r * per : (r - L.rows.apple) * per;
         if (O.planted[crop] >= rowStart + per) continue;
         if (k <= 1 || r % k === 0 || r === T.rows - 1) {
+          if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
           const a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
-          if (k > 1 && (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
-              !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000)))) return farmRouteWait('reaching the orchard row');
-          // the row's trellis first, post by post with the driver
-          if (k <= 1 && O.trellisRows <= r) {
-            if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'normal');
-            farmSay(`Planting the orchard: row ${r + 1} of ${T.rows}`, '🌳', 'The trellis first: the posts down, the wires tight.');
-            const e0 = farm2W(L.x0 + 0.5, dm), e1 = farm2W(L.x1 - 0.5, dm), n = Math.max(1, Math.round(Math.hypot(e1.x - e0.x, e1.z - e0.z) / (10 * FARM_U)));
-            for (let j = 0; j <= n; j++) {
-              const x = e0.x + (e1.x - e0.x) * j / n;
-              if (!(await farmGo({ x, z: e0.z + 1 }, 240000))) return farmRouteWait('reaching the orchard row');
-              await farmFaceTo(Math.PI); state.microPose = 'digging';
-              await farmTimedWork(O, 'trellis' + r + ':' + j, jobMinutesMs(2.5)); state.microPose = 'normal';
-            }
-            O.trellisRows = r + 1; farm2Refresh3D(true);
-            if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-          }
-          if (k <= 1 && typeof holdJobTool === 'function') await holdJobTool(/shovel|spade/i, 'normal');
+          if (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
+              !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000))) return farmRouteWait('reaching the orchard row');
         }
         farmSay(`Planting the orchard: row ${r + 1} of ${T.rows}`, '🌳');   // (the way's own card, "Off to work on the farm", stood through all five hours of it)
         const have = Math.floor(farmStock('trees_' + crop) + 1e-6);
         const remaining = rowStart + per - O.planted[crop], n = Math.min(remaining, have);
-        // (tree by tree, a game minute each, he goes on along the row and it stands there when he has done it. He stood at the row's end for all of them together, up to
-        // twenty-five minutes of play, BUG-696)
-        for (let j = 0; j < (k > 1 ? 1 : n); j++) {
-          const m = k > 1 ? n : 1;
-          if (k <= 1) {
-            const p = farm2W(L.x0 + 1 + (O.planted[crop] - rowStart + 0.5) * L.treeM[crop], dm);
-            if (!(await farmGo({ x: p.x, z: p.z + 0.9 }, 240000))) return farmRouteWait('reaching the orchard row');
-            await farmFaceTo(Math.PI); state.microPose = 'digging';
-          }
-          await farmTimedWork(O, 'plant' + r + ':' + O.planted[crop], jobMinutesMs(m)); state.microPose = 'normal';
-          O.trellisRows = Math.max(O.trellisRows, r + 1);
-          farmUse('trees_' + crop, m); farmUse('guards', m / 50);
-          O.planted[crop] = Math.min(T[crop], O.planted[crop] + m);
-          if (O.plantedDay[crop] == null) O.plantedDay[crop] = Math.floor(farmDayNow());
-          farm2Refresh3D(true);
-          if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-        }
+        await farmTimedWork(O, 'plant' + r, jobMinutesMs((O.trellisRows > r ? 0 : 10) + 2 * n));
+        O.trellisRows = Math.max(O.trellisRows, r + 1);
+        farmUse('trees_' + crop, n); farmUse('guards', n / 50);
+        O.planted[crop] = Math.min(T[crop], O.planted[crop] + n);
+        if (O.plantedDay[crop] == null) O.plantedDay[crop] = Math.floor(farmDayNow());
+        farm2Refresh3D(true);
         if (n < remaining) return { type: 'delivery', label: `more ${crop} trees` };
       }
       farmUse('trellis', T.rows); farmUse('compost', 1); farmUse('driptape', 400);

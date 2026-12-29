@@ -77,14 +77,14 @@ const JOB_TIMES = Object.freeze({
   'build.stage.small': 4 * JOB_MIN_H, // one visible stage of a small build
   'build.stage.large': JOB_MIN_D,     // one visible stage of a large build
   'farm.build': 5 * JOB_MIN_D,        // fences, gates, field layout, barn fit-out
-  'farm.fence.per': 0.4,              // per metre of post-and-wire fence: 2 min a post every 5 m, a minute of play (a farm's fence is days of his, BUG-696)
+  'farm.fence.per': 3,                // per metre of post-and-wire fence (a farm's fence is days)
   'farm.plough.ha': 30,               // per field at work speed (fix/std-job-timing: 25 passes in about 30 min)
   'farm.sow.ha': 20,
   'farm.mow.ha': 20,
   'farm.bale.ha': 25,
   'farm.harvest.ha': 30,
   'farm.spray.ha': 10,
-  'farm.tree.plant.per': 1,           // one bare-root tree (js/farm2.js farm2PlantOrchard)
+  'farm.tree.plant.per': 2,           // one bare-root tree (orchard: 2 min a tree)
   'crop.grow': 90 * JOB_MIN_D,        // a field crop, sowing to ripe (~3 months, on its own)
   'crop.grow.fast': 45 * JOB_MIN_D,   // salad / radish class
   'tree.grow.fruit': 3 * 365 * JOB_MIN_D,  // first fruit
@@ -109,7 +109,7 @@ const JOB_TIMES = Object.freeze({
   'farm.feed.hens': 5,
   'farm.milk.bottle': 30,             // bottling a day's milk
   'farm.eggs': 5,
-  'farm.orchard.row': 30,             // plant and stake one orchard row (its trellis and a minute a tree)
+  'farm.orchard.row': 60,             // plant and stake one orchard row (2 min a tree)
   'farm.prune.row': 4,
   'farm.pick.row': 5,
   'farm.handharvest.strip': 3,

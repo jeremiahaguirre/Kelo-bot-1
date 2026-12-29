@@ -927,15 +927,9 @@ async function farmPourFoundation(key) {
           const step = index * 4 + k;
           if (step <= (b.pourStep || 0)) continue;
           const R = rects[(k - 1) % rects.length];
-          const minutes = [10 + 2 * B.concrete, 5 + 1.5 * B.concrete, 5 + B.concrete][index], pieces = farmFastK() > 1 ? 1 : Math.max(1, Math.ceil(minutes / 4 / 2.5));
-          // (up and down along its edge, at most two and a half game minutes on one spot: the barn's he poured from four spots, a quarter of an hour of play on each, BUG-696)
-          for (let n = b.pourPiece || 0; n < pieces; n++) {
-            const at = pieces > 1 ? Math.abs(((n + 0.5) * 2 / Math.min(pieces, 8)) % 2 - 1) : k / 4;
-            if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * at, z: R.z + R.d / 2 + 1.3 }, 240000))) return farmRouteWait('reaching the foundation');
-            await farmTimedWork(b, 'foundation-' + step + ':' + n, jobMinutesMs(minutes / 4 / pieces));
-            b.pourPiece = n + 1;
-          }
-          b.pourPiece = 0;
+          if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * (k / 4), z: R.z + R.d / 2 + 1.3 }, 240000))) return farmRouteWait('reaching the foundation');
+          const minutes = [10 + 2 * B.concrete, 5 + 1.5 * B.concrete, 5 + B.concrete][index];
+          await farmTimedWork(b, 'foundation-' + step, jobMinutesMs(minutes / 4));
           b.pourStep = step;
           pours.forEach(p => { p.stage = stage; if (typeof renderConcretePour === 'function') renderConcretePour(stage === 'forms' ? { ...p } : p, stage === 'pouring' ? k / 4 : 1); });
         }
@@ -944,7 +938,7 @@ async function farmPourFoundation(key) {
       if (typeof setCarriedObject === 'function') setCarriedObject(null);
       state.microPose = 'normal';
       pours.forEach(p => { p.stage = 'curing'; p.pouredAt = Date.now(); if (typeof renderConcretePour === 'function') renderConcretePour(p, 1); });
-      delete b.formIds; delete b.pourStep; delete b.pourPiece;
+      delete b.formIds; delete b.pourStep;
       b.pourId = pours[0].id; b.pourIds = pours.map(p => p.id); b.stage = 'curing'; b.prog = 0; b.pouredAt = Date.now();
       if (typeof gainSkill === 'function') gainSkill('pouring concrete', 'pouring concrete', 4);
       farmDiary(`Poured the ${B.label.toLowerCase()} foundation`, '🧱', `I poured the ${B.foundation.toLowerCase()} for the ${B.label.toLowerCase()}: ${B.concrete} m³ of 30 MPa ready-mix, forms, rebar, screed. Nothing goes on top until it reaches about 70% strength, a week of curing.`);
@@ -2413,8 +2407,7 @@ async function farmLandStep(key) {
       for (const [, v] of gear) if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
       farmJobActive = true;
       try {
-        // (grading: twice as many passes half as far apart, and the work is the driving. After each of eight he stood four minutes at its end, BUG-696)
-        const sweeps = key === 'grade' ? 16 : 8, k = farmFastK();
+        const sweeps = 8, k = farmFastK();
         const W = S.maxX - S.minX, D = S.maxZ - S.minZ;
         if (key === 'clear' || key === 'grade') {
           const v = gear[key === 'grade' && L.graded > 0.5 && gear[1] ? 1 : 0][1];
@@ -2429,8 +2422,9 @@ async function farmLandStep(key) {
             // (the fast mode of the tests skips strips)
             if (key === 'clear') { if ((k <= 1 || i % k === 0 || i === sweeps - 1) && !(await farmClearStrip(v, i, jobMinutesMs(5)))) return farmRouteWait('crossing the site'); }
             else if (k <= 1 || i % k === 0 || i === sweeps - 1) { if (!(await farmDrive(v, a)) || !(await farmDrive(v, b, 0.7))) return farmRouteWait('crossing the site'); }
+            if (key !== 'clear') await farmTimedWork(L, key + i, jobMinutesMs(8));
             L[prop] = Math.min(1, (i + 1) / sweeps);
-            farmBurnLitres(v, 30 * 0.6 * 8 / sweeps);
+            farmBurnLitres(v, 30 * 0.6);
             if (key === 'clear') { L.stones = L[prop]; farmRefreshWild(); }
             else { farmRefreshGround(); farmRefreshWild(); }
           }
@@ -2444,20 +2438,13 @@ async function farmLandStep(key) {
           const v = gear[0][1];
           farmSay('Digging the drainage ditches', '💧', 'A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.');
           const run = farmFenceRun();
-          // (stretch by stretch, 20 m at a time, he drives on after each: a whole side of the farm he dug from its one end, up to twenty minutes on one spot, BUG-696.
-          // L.drained, saved: the sides done and how far along this one)
-          for (let i = Math.floor(L.drained * run.length + 1e-6); i < run.length; i++) {
+          for (let i = Math.round(L.drained * run.length); i < run.length; i++) {
             const [ax, az, bx, bz] = run[i], inset = 3 * FARM_U, cx = (S.minX + S.maxX) / 2, cz = (S.minZ + S.maxZ) / 2;
             const ia = { x: ax + Math.sign(cx - ax) * inset, z: az + Math.sign(cz - az) * inset }, ib = { x: bx + Math.sign(cx - bx) * inset, z: bz + Math.sign(cz - bz) * inset };
-            const lenM = Math.hypot(bx - ax, bz - az) / FARM_U, pieces = Math.max(1, Math.ceil(lenM / 20)), from = Math.min(pieces, Math.round((L.drained * run.length - i) * pieces));
-            if (k <= 1 && !(await farmDrive(v, { x: ia.x + (ib.x - ia.x) * from / pieces, z: ia.z + (ib.z - ia.z) * from / pieces }))) return farmRouteWait('reaching the drainage line');
-            for (let j = from; j < pieces; j++) {
-              const at = { x: ia.x + (ib.x - ia.x) * (j + 1) / pieces, z: ia.z + (ib.z - ia.z) * (j + 1) / pieces };
-              if (k <= 1 || (i % k === 0 && j === pieces - 1)) { if (!(await farmDrive(v, at, 0.5))) return farmRouteWait('reaching the drainage line'); }
-              await farmTimedWork(L, 'drain' + i + ':' + j, jobMinutesMs(Math.min(2, lenM / pieces / 10)));
-              L.drained = Math.min(1, (i + (j + 1) / pieces) / run.length);
-              farmBurnLitres(v, 25 * 0.5 / pieces);
-            }
+            if (k <= 1 || i % k === 0) { if (!(await farmDrive(v, ia)) || !(await farmDrive(v, ib, 0.5))) return farmRouteWait('reaching the drainage line'); }
+            await farmTimedWork(L, 'drain' + i, jobMinutesMs(Math.hypot(bx - ax, bz - az) / FARM_U / 5));
+            L.drained = Math.min(1, (i + 1) / run.length);
+            farmBurnLitres(v, 25 * 0.5);
             farmRefreshGround();
           }
           farmUse('tile', 8); farmUse('culvert', 1);
@@ -2469,11 +2456,9 @@ async function farmLandStep(key) {
           farmSay('Fencing the farm', '🪵', 'A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.');
           if (typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
           const run = farmFenceRun(), total = run.reduce((s, r) => s + Math.hypot(r[2] - r[0], r[3] - r[1]), 0);
-          // post by post, every 5 m, farm.fence.per of game time a metre (js/jobtimes.js): a minute of play a post, done by hand from its hole to the wire
-          // (js/farmfence.js), in sessions of up to two game hours as on the buildings, so the whole fence is days of his; L.fenced (saved) is how far
-          // round he got, and a reload carries on from there. (3 game minutes a metre, he stood seven and a half minutes at each post: BUG-696)
-          let acc = 0, worked = 0;
-          const session = typeof worldHoursMs === 'function' ? worldHoursMs(2) : Infinity;
+          // post by post, every 5 m: farm.fence.per of game time a metre (js/jobtimes.js), so a farm's fence is
+          // days of work; L.fenced (saved) is how far round he got, and a reload carries on from there
+          let acc = 0;
           const done0 = Math.max(0, Math.min(1, Number(L.fenced) || 0));
           // (a step inside the line, his face to the post: on the line itself the posts and the wire stood in him as long as he worked)
           const mid = { x: (S.minX + S.maxX) / 2, z: (S.minZ + S.maxZ) / 2 }, beside = ([ax, az, bx, bz], f) => {
@@ -2487,25 +2472,16 @@ async function farmLandStep(key) {
             if (total > 0 && (acc + len) / total <= done0 + 1e-6) { acc += len; continue; }
             // (carrying on after a break: straight to where the next post goes, not back to this run's first corner)
             if (acc / total >= done0 - 1e-6 && !(await farmGo(beside(run[i], 0), 300000))) return farmRouteWait('reaching the fence line');
-            const lenM = len / FARM_U, posts = Math.max(1, Math.ceil(lenM / 5 - 1e-6));   // (as many as farmBuildFence draws, on the same spots)
+            const lenM = len / FARM_U, posts = Math.max(1, Math.round(lenM / 5));
             const postMs = typeof jobMs === 'function' ? jobMs('farm.fence.per', 1, lenM / posts) : 0;
-            for (let j = acc > 0 || done0 > 0 ? 1 : 0; j <= posts; j++) {   // (the very first one, by the gate, too)
+            for (let j = 1; j <= posts; j++) {
               const f = j / posts;
-              if (j && (acc + len * f) / total <= done0 + 1e-6) continue;
-              if (k <= 1 && worked >= session) return 'resting';
+              if ((acc + len * f) / total <= done0 + 1e-6) continue;
               const at = beside(run[i], f);
               if (k <= 1 || j === posts) { if (!(await farmGo(at, 300000))) return farmRouteWait('reaching the fence line'); if (typeof farmFaceTo === 'function') await farmFaceTo(at.face); }
-              const x = ax + (bx - ax) * f, z = az + (bz - az) * f, d = Math.hypot(at.x - x, at.z - z) || 1, back = j ? [ax + (bx - ax) * (j - 1) / posts, az + (bz - az) * (j - 1) / posts] : null;
-              if (postMs) {
-                const by = !(typeof farmPostWork === 'function' && await farmPostWork({ x, z, nx: (at.x - x) / d, nz: (at.z - z) / d, from: back, h: FARM_FENCE_POST_MID + FARM_FENCE_POST_LEN / 2 - 0.1, r: 0.1, wires: FARM_FENCE_WIRE_H, post: 0x6d5a43, wire: 0xb8bcc0 }, postMs));
-                if (by) await farmTimedWork(L, 'fence' + i + ':' + j, postMs);
-                worked += postMs;
-              }
-              L.fenced = Math.min(1, Math.max(1e-6, (acc + len * f) / total));
+              if (postMs) await farmTimedWork(L, 'fence' + i + ':' + j, postMs);
+              L.fenced = Math.min(1, (acc + len * f) / total);
               farmBuildFence();
-              if (typeof farmPostDrop === 'function') farmPostDrop();
-              if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
-              if (typeof carriedObject !== 'undefined' && !carriedObject && typeof holdJobTool === 'function') await holdJobTool(/post driver/i, 'digging');
             }
             acc += len;
             L.fenced = Math.min(1, acc / total);
@@ -2534,7 +2510,7 @@ async function farmLandStep(key) {
               const there = async (v, q, speed) => (state.riding !== v.id && Math.hypot(v.x - q.x, v.z - q.z) < 3) || (await farmDrive(v, q, speed)) || (state.riding === v.id && Math.hypot(state.botPos.x - q.x, state.botPos.z - q.z) < 3);
               if (!(await there(truck, by)) || !(await there(g, at, 0.6))) return farmRouteWait('reaching the lane');
             }
-            await farmTimedWork(L, 'lane' + s, jobMinutesMs(Math.min(2.5, 1 + farmLaneLength() / FARM_U / 80)));   // (by the truck and the grader in turn; with five minutes more he sat four minutes at each stretch, BUG-696)
+            await farmTimedWork(L, 'lane' + s, jobMinutesMs(5 + farmLaneLength() / FARM_U / 80));
             L.lane = f;
             farmRefreshGround(); farmBuildLane();
           }

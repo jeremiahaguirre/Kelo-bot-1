@@ -656,9 +656,6 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
       }
     }
 
-// A hand-made road's work on one of its spots: road.lay.per a metre (js/jobtimes.js) for all four stages together (their minutes add up to 30). It was four times that, and
-// he dug up to four and a half minutes on one spot (BUG-696)
-function roadStepMinutes(share, units, steps) { return share / 30 * jobMinutes('road.lay.per') * units / 1.6 / steps; }
 async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shaping the Valley') {
       if (typeof groundworkReady === 'function' && !groundworkReady('road', 'Building a road')) return 'getting-ready';
       const shovel = hasItem(/shovel|spade/i);
@@ -722,7 +719,7 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
           renderAllUI();
           if (!(await pushWalk(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
-          const minutes = roadStepMinutes(st.minutes, Math.hypot(e.toX - e.x, e.toZ - e.z), steps);
+          const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };

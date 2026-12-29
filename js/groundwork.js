@@ -200,7 +200,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
           { minutes: 5, stage: 'hot', tool: /asphalt rake|lute|\brake\b/i, pose: 'digging', say: 'Rake it smooth before it cools.' },
           { minutes: 4, stage: null, tool: /road roller|plate compactor|compactor/i, pose: 'normal', say: 'Now roll it flat and hard.' }
         ];
-        const steps = Math.max(4, Math.ceil(Math.hypot(e.toX - e.x, e.toZ - e.z) / 6));   // (a long one in more pieces: BUG-696)
+        const steps = 4;
         for (const st of stages) {
           await jobToolAside(e, st.tool);
           await holdJobTool(st.tool, st.pose);
@@ -210,7 +210,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
           renderAllUI();
           if (!(await pushWalk(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
-          const minutes = roadStepMinutes(st.minutes, Math.hypot(e.toX - e.x, e.toZ - e.z), steps);
+          const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-pave', surface: 'asphalt', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const point = { x: part.toX, z: part.toZ };

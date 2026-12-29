@@ -811,10 +811,8 @@ async function rwDriveOnce(v, to, label, opts = undefined, near = RW_ARRIVE) {
     }
 // Account for the actual time spent on the working pass. The drive to the
 // start and tool collection are separate. Long or slow drives need no top-up.
-// What is left of it he spends on one spot, so never more than RW_STAND_MIN: at the end of a long ditch he sat for minutes, BUG-696
-const RW_STAND_MIN = 2.5;
 async function rwWorkMinutes(minutes, started = null) {
-      const remaining = Math.min(jobMinutesMs(RW_STAND_MIN) * rwTimeScale, jobMinutesMs(minutes) * rwTimeScale - (started === null ? 0 : Date.now() - started));
+      const remaining = jobMinutesMs(minutes) * rwTimeScale - (started === null ? 0 : Date.now() - started);
       if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
     }
 function rwSectionMinutes(e, from, to, unitsPerMinute) {

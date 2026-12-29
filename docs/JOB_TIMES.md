@@ -84,14 +84,14 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | build.stage.small | 4 h | - | A |
 | build.stage.large | 1 d | - | A |
 | farm.build | 5 d | - | A |
-| farm.fence.per | 0.4 min | - | A |
+| farm.fence.per | 3 min | - | A |
 | farm.plough.ha | 30 min | 30 min | A |
 | farm.sow.ha | 20 min | 20 min | A |
 | farm.mow.ha | 20 min | 20 min | A |
 | farm.bale.ha | 25 min | 25 min | A |
 | farm.harvest.ha | 30 min | 30 min | A |
 | farm.spray.ha | 10 min | 10 min | A |
-| farm.tree.plant.per | 1 min | - | A |
+| farm.tree.plant.per | 2 min | - | A |
 | crop.grow | 0 min (set-up 0, unload 0) | 90 d | U |
 | crop.grow.fast | 0 min (set-up 0, unload 0) | 45 d | U |
 | tree.grow.fruit | 0 min (set-up 0, unload 0) | 1095 d | U |
@@ -116,7 +116,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | farm.feed.hens | 5 min | - | A |
 | farm.milk.bottle | 30 min | - | A |
 | farm.eggs | 5 min | - | A |
-| farm.orchard.row | 30 min | - | A |
+| farm.orchard.row | 60 min | - | A |
 | farm.prune.row | 4 min | - | A |
 | farm.pick.row | 5 min | - | A |
 | farm.handharvest.strip | 3 min | - | A |
@@ -210,7 +210,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 ## Applied in Job times' files (fix/job-times)
 
 - **Base:** fix/std-job-timing (merged in): its per-call minutes are kept (plough 25 passes ~30 min, lathe 5, easel 15-60, garage hall phases, foundation 20 min + 4.5 min a m3, orchard 2 min a tree, feeding/milking/eggs by quantity, mining 1-3 min a cut, quarry strip 20 and load 3, office jobs 45-120 min), with its farm recovery fixes and tests.
-- **Farm buildings** (farm.js): each stage is days (barn 2 d, house 3 d, shed 6 h, small 4 h) worked in saved 2 h sessions (b.prog); **fence** post by post at 0.4 min a metre (2 min, a minute of play, a post; sessions of 2 h) (L.fenced, and the post in progress via farmTimedWork). Both resume after a reload.
+- **Farm buildings** (farm.js): each stage is days (barn 2 d, house 3 d, shed 6 h, small 4 h) worked in saved 2 h sessions (b.prog); **fence** post by post at 3 min a metre (L.fenced, and the post in progress via farmTimedWork). Both resume after a reload.
 - **Grain dryer** (farm.js farmRunDryer): unattended. Set-up 5 min (burner lit, columns filled), then the batch runs on the world clock (13 t/h, `F.wet[crop].run`, saved) while the agenda goes on; he comes back to unload (5 min). The flame stays lit across a reload while a batch is drying.
 - **Already unattended by world time:** crops, vegetable beds (plantcare.js, 60 days), hay drying, concrete and asphalt curing (roadworks.js waits for `until`), fruit trees.
 - **LA** (Jeremiah 2026-12-29, short): at one spot 4 at most, things that move 8, surfing 12 (two waves) from the shop's door till the board is back, a studio day 20. Played from his being at the place to his being done (scene .claude/handoffs/la-check/times.js): shops 2.9 to 5.2, lounge 4.3, rides 1.3 to 6.9, arcade 4.8, food 3.1 to 4.8, coffee 4.3, park 5.6 (4 of it sitting), bank 1.2, bike 7.8, swim 5.9, surfing 12.3 with the rental (9.9 of it on the beach and the water), penthouse 7.1 and Sky Lounge 6.9 (2 of it sitting), office 7.7, studio day 16.5. Office shift = the job's own minutes (5-7), one a day (`state.la.officeDay`), saved per step in `state.la.shift`, ended first after a reload; leaving LA or an errand ends it unpaid. A studio day: each line run once, three takes, two lines while the crew resets; no filler.

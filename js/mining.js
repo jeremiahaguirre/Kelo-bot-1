@@ -13,7 +13,7 @@ const MAX_DEPTH = 6;
 const PILE_LIMIT = 6;          // dirt pile size at which he needs a truck and excavator
 
 const TOOL_NEEDS = {
-  dig: { re: /shovel|spade|pick ?axe|mattock/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
+  dig: { re: /^(?!.*\bsnow\b).*(shovel|spade|pick ?axe|mattock)/i, ask: 'A sturdy shovel', why: 'I want to dig, but I have nothing to dig with.' },
   rock: { re: /jack ?hammer|rock breaker|demolition hammer/i, ask: 'A jackhammer', why: 'I hit solid rock. My shovel just bounces off it.' },
   truck: { re: /dump ?truck/i, ask: 'A dump truck', why: 'The dirt pile is taller than me. I need something to haul it away.' },
   excavator: { re: /excavator|digger|backhoe/i, ask: 'An excavator', why: 'The pile is too big to move by hand; an excavator could load it.' }

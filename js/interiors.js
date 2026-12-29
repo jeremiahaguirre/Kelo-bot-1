@@ -703,6 +703,16 @@ function interiorShouldLeave(v) {
 // He sits on where there is a seat, until he has somewhere to go (his target moves) or it gets long: a thought of a second while he sat there counted
 // as "done", and he went out, stood up to two minutes with his face to the shut door, and in again (BUG-690)
 const INTERIOR_SITS = { cyber: 150000, cafe: 150000 };
+// A job begins while he sits there (at NetNode, in the cafe) and wants something from elsewhere: he gets up and comes out first. The fetch was given up
+// without a word and he went to chop a tree with nothing in his hands (BUG-689). (Nothing a visit does waits for the job: no two wait for each other)
+async function interiorVisitOver(ms = 45000) {
+      const v = interiorVisitNow;
+      if (!v) return true;
+      const pin = TOWN_LOCATIONS[v.key], S = TOWN_LOCATIONS.storehouse, tp = state.targetPos;
+      if (tp && S && Math.hypot(tp.x - pin.x, tp.z - pin.z) <= 0.35) state.targetPos = { x: S.x, z: S.z };
+      for (const until = Date.now() + ms; interiorVisitNow === v && Date.now() < until;) await tripPause(150);
+      return interiorVisitNow !== v;
+    }
 // Out with nowhere to go: a few steps along from the door, his back to the house, not on the threshold
 function interiorStepAside(key) {
       const pin = TOWN_LOCATIONS[key], tp = state.targetPos;

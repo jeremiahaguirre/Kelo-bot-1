@@ -8,8 +8,10 @@
 
 const jobLaid = [];                         // { name, obj }: lying in the world where he put them
 
+// (a job that asks for "a shovel" means one to dig with: he oiled a form and dug earth with the snow shovel in his hands, BUG-689)
+const jobSnowTool = (re, n) => /\bsnow (shovel|scoop|pusher)\b/i.test(n) && re.test('A shovel');
 function jobToolName(re) {
-      return ownedItemNames().find(n => re.test(n) && !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))
+      return ownedItemNames().find(n => re.test(n) && !jobSnowTool(re, n) && !(typeof vehicleTypeFor === 'function' && vehicleTypeFor(n))
         && !(typeof keptOnItsWheels === 'function' && keptOnItsWheels(n))) || null;
     }
 const jobSameName = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
@@ -156,6 +158,7 @@ async function jobToolPickTwo(a, b) {
 // Out of the Storehouse and back to where he was. (One taken out before and not lying anywhere, after a reload say, or
 // one never shelved, is on its shelf as far as anyone can see: he takes it from there.)
 async function jobToolFetch(name, also = null) {
+      if (typeof interiorVisitOver === 'function') await interiorVisitOver();
       if (typeof fetchFromStorehouse !== 'function' || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
       const was = { x: state.botPos.x, z: state.botPos.z }, said = {};
       for (const k of ['currentLocKey', 'customPlaceName', 'moodEmoji', 'moodTitle', 'speechBubble']) said[k] = state[k];

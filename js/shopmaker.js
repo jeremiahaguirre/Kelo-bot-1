@@ -1001,19 +1001,27 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         const full = mesh.scale.y;
         mesh.scale.y = full * 0.02;
         scene.add(mesh);
-        const steps = [['Oiling the form and setting it level', 'Form oil first, so the concrete lets go of it tomorrow.', 0],
-          ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, rodded into the corners.', 0.7],
-          ['Tapping the form to bring the air out', 'Tap, tap, tap: the bubbles come up and the face fills in.', 0.95],
-          ['Striking it off and covering it to cure', 'Struck off flat, then a plastic sheet over it so it stays damp.', 1]];
+        // [card, words, how full, the tool in his hands or null for his bare hands, his pose] (the shovel, and even the snow shovel, was in his
+        // hands and digging through all four: he does with his hands what he has no tool for, and the card says that, BUG-689)
+        const steps = [['Setting the form and levelling it', 'A nudge here, a nudge there, till it sits dead level.', 0, null, 'kneelLow'],
+          ['Shovelling ready-mix into the form', 'In it goes, a layer at a time, right into the corners.', 0.7, /shovel|spade/i, null],
+          ['Patting the form to bring the air out', 'Pat, pat, pat: the bubbles come up and the face fills in.', 0.95, null, 'kneelLow'],
+          ['Smoothing the top by hand', 'Smoothed off flat. Now it has to stay damp and cure.', 1, null, 'kneelLow']];
         // Oiling, filling, rodding and striking off a small form by hand takes about half an hour (one world hour
         // is 30 real minutes, js/worldclock.js), shared out over the four steps; counted on the wall clock so it
         // goes on in a hidden tab. Curing then takes a world day (makerCastingTick).
         makerCastBusy = true;
         const stepMs = Math.round(CAST_POUR_GAME_HOURS * (typeof wsWorldHourMs === 'function' ? wsWorldHourMs() : 1800000) / steps.length);
-        for (const [title, say, h] of steps) {
+        for (const [title, say, h, tool, act] of steps) {
           state.moodTitle = title;
           state.speechBubble = say;
-          if (typeof holdJobTool === 'function') await holdJobTool(/shovel|spade/i, 'digging');
+          if (typeof keloDoing === 'function') keloDoing(null);
+          if (tool) { if (typeof holdJobTool === 'function') await holdJobTool(tool, 'digging'); }
+          else {
+            if (typeof jobToolInHand === 'function' && jobToolInHand()) await jobToolDown();
+            state.microPose = 'normal';
+            if (typeof keloDoing === 'function') keloDoing(act);
+          }
           renderAllUI();
           const y0 = mesh.scale.y / full;
           const grow = k => { mesh.scale.y = full * Math.max(0.02, y0 + (h - y0) * k); };
@@ -1026,6 +1034,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
           }
           grow(1);
         }
+        if (typeof keloDoing === 'function') keloDoing(null);
         makerCastBusy = false;
         useReadyMixFor(`casting ${wsWhat(job.product)}`);
         const s = makerState();
@@ -1040,6 +1049,7 @@ async function makerCastRun(job, label = 'Casting Concrete') {
         return 'curing';
       } finally {
         makerCastBusy = false;
+        if (typeof keloDoing === 'function') keloDoing(null);
         if (mesh && mesh.parent) mesh.parent.remove(mesh);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';

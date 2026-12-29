@@ -99,6 +99,8 @@ function siteNaturalHeight(x, z) {
         if (z > L.bedZ) h -= Math.min(5.5, (z - L.bedZ) * 0.75);
         return h;
       }
+      // (the promenade by the cafe and NetNode is a bank 13 cm over the lake: the paving lay a little under the water's level, and the lake over it, BUG-691)
+      if (x < -5 && x > -27 && z > 4.5 && z < 8.5) return Math.max(Math.max(-0.25, h), -0.1 - 0.16 * Math.max(0, 5.9 - z) - 0.5 * Math.max(0, z - 7.35));
       return Math.max(-0.25, h);
     }
 

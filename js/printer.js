@@ -706,7 +706,9 @@ async function printKeloTime(phase, title) {
       if (!(ms > 0)) return;
       state.moodTitle = title.slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
+      if (typeof keloDoing === 'function') keloDoing('machine');   // (his hands at the printer's knob and bed)
       await new Promise(r => setTimeout(r, ms));
+      if (typeof keloDoing === 'function') keloDoing(null);
     }
 
 // Taking a print off, step by step, the scraper from the bench in his hand while he needs it (he stood there with empty hands for a minute, BUG-689)

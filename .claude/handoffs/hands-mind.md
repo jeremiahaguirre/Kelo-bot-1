@@ -11,18 +11,18 @@
 | Bottling milk: 36 s, empty hands on the vat | nothing | milk-paddle.glb stands in the vat, he stirs | yes |
 | Cafe Solana: a white peg for a cup | never made | cafe-cup.glb, coffee sinks with every sip | yes |
 | Penthouse: "Making a coffee", no cup, no coffee | never made | the cup under the spout, the coffee runs in, he takes it and drinks | yes |
-| Lemonade: hand and cup inside the counter as he lowered it | he drank at the stall | to the rail with it | @@LEMON@@ |
-| Bench work (js/projects.js): "Sawing", "Measuring", "Sanding" with nothing in his hands | never given | saw, rule, block of js/woodtools.js out of the pack on his back and back into it | @@TOOLS@@ |
-| Orchard: "Off to work on the farm" while he pruned and picked | the way's card replaced the job's, nobody put it back | farm2OrchardRows says it again at every row; pruning cuts (farm2Lop), 30 s a row (was 120) | @@PRUNE@@ |
-| At the e-scooter (and anywhere) he stood typing, turned south | currentLocKey stayed "cyber" after he had left NetNode | js/scene.js: only within 6 units of it | @@PLUG@@ |
-| The ladder's end through the pickup | he turned before the bay | SOLAR_HOME_WAY turns at (19.6, -7.9) | @@LADDER@@ |
+| Lemonade: hand and cup inside the counter as he lowered it | he drank at the stall | to the rail with it | yes |
+| Bench work (js/projects.js): "Sawing", "Measuring", "Sanding" with nothing in his hands | never given | saw, rule, block of js/woodtools.js out of the pack on his back and back into it | PARTLY: saw yes; block measured at his palm 19 of 19 s, the workpiece hid it in every picture; rule NOT seen and NOT proven. Played on a staged bench, not in a whole build (do:buildProject was still at it after 700 s) |
+| Orchard: "Off to work on the farm" while he pruned and picked | the way's card replaced the job's, nobody put it back | farm2OrchardRows says it again at every row; pruning cuts (farm2Lop), 30 s a row (was 120) | yes; the whole job 645 s |
+| At the e-scooter (and anywhere) he stood typing, turned south | currentLocKey stayed "cyber" after he had left NetNode | js/scene.js: only within 6 units of it | yes: he kneels, 11.7 s instead of 21.6 |
+| The ladder's end through the pickup | he turned before the bay | SOLAR_HOME_WAY turns at (19.6, -7.9) | measured, both ways one after the other: 0.48 units clear of the pickup; the old way went into it |
 
 ## Seen, nothing to cure
 Farm: papers (pen), tank, robot's list, drinker, straw, grain, droppings board, sweeping, sharpening, greasing, sinks, squeegee, packing eggs. LA: arcade (stick and buttons), wiping off the make-up, casting office. Home: digging, reading on the couch, trying the lake water, feeding and watering plants, forms and concrete, screeding, shovelling the path, the hollow, the two viewpoints (beside the road).
 
 ## OPEN
 - Picking apples: he holds the folded ladder and stands still at each row; no fruit goes into the bag. jobMinutesMs(2 + kg) a row.
-- Cards not seen yet: scripts/hands-cards.json ("not seen yet").
+- Cards not seen yet: scripts/hands-cards.json ("not seen yet", 56 of 115).
 - Rest of casting concrete, the balloon's card, the dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving: not begun by #3.
 - do:cookFoodOrder says "no order", do:testTheIce false, la:studio:star "not there" in the list: those cards could not be played.
 

@@ -54,6 +54,12 @@ function parkBaysFor(kind) {
       const all = [...bays, ...MACHINE_PARK_OVERFLOW.filter(b => b[0] !== own)];
       return all;
     }
+// The dump truck comes up from the street nose first, and straight in: the excavator stands close beside. Sent to the bay without a heading it came in aslant,
+// from the street's side of it, its front reached the excavator's boom and there it was left, 40 degrees crooked (BUG-652)
+function parkNoseIn(v, bay) {
+      if (v.kind !== 'truck' || bay.x !== MACHINE_PARK_OWN.truck || !(v.z > bay.z + 12)) return null;
+      return Math.atan2(Math.sin(bay.rotY + Math.PI), Math.cos(bay.rotY + Math.PI));
+    }
 // The footprint a parked heavy machine covers (for keeping small vehicles' bays clear)
 function parkCovers(v, x, z, pad = 0.5) {
       const m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;

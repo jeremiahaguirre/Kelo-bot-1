@@ -2473,7 +2473,7 @@ async function garageHallVisit(v, service, bay, job = {}) {
           tires: [['Wheels off with the impact wrench', 4, 'Brrrt! Big truck lug nuts, 500 ft-lb.', 'airToolOil'], ['New tyres on the truck rims', 12, 'Bead breaker, then the big tyre machine. Inflated in the cage.', 'tires'], ['Wheels on, torqued in a star pattern', 4, 'Torque wrench: 450 ft-lb, star pattern, then again after 50 km.', 'wheelWeights']],
           brakes: [['Wheels off, calipers apart', 5, 'Air brakes: caged the spring brakes first.', 'airToolOil'], ['New pads and shoes', 10, 'New linings, drums measured in spec.', 'brakePads'], ['Bleeding and adjusting', 5, 'Slack adjusters set. Brake cleaner on everything.', 'brakeCleaner']],
           engine: [['Pulling the engine with the crane hoist', 25, 'Everything disconnected and labelled. Out it comes.', 'gasketSet'], ['Rebuilding it on the stand', 60, 'New gaskets, rings and bearings.', 'solvent'], ['Engine back in and filled', 30, 'Torqued to spec, fresh oil, and it fires first time.', 'engineOil']],
-          body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'Helmet down. A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
+          body: [['Grinding out the frame crack', 5, 'V-groove ground to bright steel.', null], ['MIG welding the frame', 15, 'A nice stack of dimes.', 'migWire'], ['Fish plate on, primer and paint', 10, 'Reinforced and painted.', 'shieldGas']],
           hydraulics: [['Draining the hydraulic tank', 5, 'Boom and blade down on the floor, cylinders retracted, tank drain open into the caddy.', null], ['New seals on the leaking line, new return filter', 12, 'The weeping fitting gets new O-rings; a fresh return filter while the tank is empty.', null], ['Refilling and bleeding the cylinders', 8, 'Filled to the sight glass, every cylinder run end to end, then topped up again.', null]],
           battery: [['Old battery out, negative first', 2, 'Negative clamp off first, then positive, then the hold-down.', null], ['Terminals cleaned, new battery in', 2, 'Wire brush on the clamps. New battery in, positive on first, negative last.', null], ['Starting it, checking the charge', 1, 'It fires first time, and the voltmeter shows the alternator charging it.', null]]
         }[service] || [];
@@ -2484,13 +2484,16 @@ async function garageHallVisit(v, service, bay, job = {}) {
             results.push(true);
             continue;
           }
+          const welds = service === 'body' && index === 1 ? garageGloveCtx(bay) : null, hood = Boolean(welds) && await faceGearOn(welds, 'hood', null, 'My helmet first, then the torch.');
           const point = { x: bay.x + (results.length % 2 ? 2.9 : -2.9), z: G.z + (results.length % 2 ? -2 : 2.5) };
           if (!(await wnWalk(point, 8000))) {
             await raise(0, 2600);
             return false;
           }
           if (supply && typeof useWorkshopSupply === 'function') useWorkshopSupply(supply, 1, 'Garage hall');
-          await wnStep(title, jobMinutesMs(minutes), null, say);
+          if (hood) { faceGear.dark = true; await faceGearDown(true); }
+          await wnStep(title, jobMinutesMs(minutes), null, hood ? 'Helmet down. ' + say : say);
+          if (hood) await faceGearOff(welds);
           v.hallWork[service] = index + 1;
           savePersistentBrainState();
           results.push(true);

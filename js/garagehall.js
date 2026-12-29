@@ -195,7 +195,7 @@ async function hallColumnsPush(ctx, wheels) {
           for (const q of pts) { const m = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.z - a.z) / 0.08)); for (let k = poses.length ? 1 : 0; k <= m; k++) poses.push({ x: a.x + (q.x - a.x) * k / m, z: a.z + (q.z - a.z) * k / m, h: R.h }); a = q; }
           const him = oilHimAt(R);
           await ctx.walk(him.x + Math.sign(HALL_COLUMNS[i][0]) * 0.3, him.z);
-          if (!(await oilRoll(ctx, R, poses, wheels ? `Rolling column lift ${n + 1} of 4 to the wheels` : `Rolling column lift ${n + 1} of 4 back`, n ? null : wheels ? 'On their own casters, one at a time. A fork under every tyre, then all four paired to the console.' : null))) return false;
+          if (!(await oilRoll(ctx, R, poses, wheels ? `Rolling column lift ${n + 1} of 4 to the wheels` : `Rolling column lift ${n + 1} of 4 back`, n ? null : wheels ? 'On their own casters, one at a time. A fork under every tyre, then all four paired to the console.' : 'The wheels are down. Each lift back to its place, one at a time.'))) return false;
         }
         n++; parts.rolled = wheels ? n / 4 : 1 - n / 4;
       }

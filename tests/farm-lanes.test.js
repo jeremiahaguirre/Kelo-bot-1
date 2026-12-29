@@ -170,6 +170,21 @@ describe('the farm lane and tracks face up (they show from above)', () => {
   });
 });
 
+describe('the farm lane takes over from Farm Road without a seam', () => {
+  it('starts in the colours of the road\'s own end and goes over into its own', () => {
+    const THREE = require('three');
+    const ctx = createGameContext(['js/sitedata.js', 'js/agent.js', 'js/worldclock.js', 'js/seasons.js', 'js/agenda.js', 'js/farmdata.js', 'js/roads.js', 'js/farmland.js'], { THREE });
+    const r = JSON.parse(runInCtx(ctx, `(() => {
+      state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east') }; state.farm.land.lane = 1; farmGroup = new THREE.Group();
+      const x0 = farmLanePoints()[0][0]; globalThis.getAnalyticalGroundHeight = x => (x <= x0 ? 0.12 : Math.min(1.5, (x - x0) * 0.3 - 0.05)); farmRampRoom = () => 14;
+      farmBuildLane(); const g = farmLaneMesh.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, at = i => ({ x: P.getX(i) - x0, y: P.getY(i), up: N.getY(i), c: C.getX(i) });
+      return JSON.stringify({ first: at(8), side: at(3), edge: at(0), far: Array.from({ length: P.count }, (_, i) => at(i)).filter(q => q.x > 7.5 && q.x < 8.5).map(q => q.c), worn: new THREE.Color(ROAD_STRIP_LOOK.worn[1]).r, gravel: new THREE.Color(ROAD_STRIP_LOOK.gravel[1]).r, verge: new THREE.Color(ROAD_STRIP_LOOK.verge[1]).r });
+    })()`));
+    for (const [k, v] of [['first', r.worn], ['side', r.gravel], ['edge', r.verge]]) assert.ok(Math.abs(r[k].c - v) < 1e-3, k + ' is another colour than the road');
+    assert.ok(r.far.length && r.far.every(c => Math.abs(c - r.worn) < 1e-3), 'not all of it its own gravel 7 u on');
+  });
+});
+
 describe('the grain dryer stands in the yard by the bins (both sites)', () => {
   it('not in a field, not on another building, the stage-2 layout, a farm road or the hauler\'s yard path; its hopper and work spots are clear', () => {
     for (const site of [0, 1]) {

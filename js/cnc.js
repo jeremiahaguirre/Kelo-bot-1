@@ -826,7 +826,7 @@ function routerPlan(def, job) {
       };
       const plan = {
         title: `Routing ${wsWhat(name)}`, product: name,
-        speech: `Safety glasses and ear defenders on. Router day!`,
+        speech: `Clamps, bits, a flat sheet. Router day!`,
         stops: [{
           key, act: async ctx => {
             const m = ctx.model, u = m.userData, F = u.frame || m, t0 = Date.now();   // (F: the router's own frame, metres)
@@ -1378,7 +1378,7 @@ function haasDef(spec) {
             opened = true;
           };
           return {
-            title: `Machining ${what} on the ${this.short}`, product: name, speech: 'Safety glasses on. Let\'s make chips.',
+            title: `Machining ${what} on the ${this.short}`, product: name, speech: 'Let\'s make chips.',
             stops: [{
               key, act: async ctx => {
                 const m = ctx.model, u = m.userData, t0 = Date.now();

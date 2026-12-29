@@ -210,11 +210,17 @@ async function farmToolRouteBy(me, to, near, face, shut, stall) {   // (stall: s
       const pop = () => { const top = heap[0], n = heap.pop(); if (heap.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) break; if (c + 1 < heap.length && heap[c + 1].f < heap[c].f) c++; if (heap[c].f >= n.f) break; heap[i] = heap[c]; i = c; } heap[i] = n; } return top; };
       const start = { ...p, g: 0, f: dist(p) * K.lead, way: 0, lock: 0, from: null, poses: [] }; push(start); best.set(key(start), 0);
       const done = async (n, end, out) => { const parts = []; for (let k = n; k; k = k.from) parts.unshift(k.poses); const body = [...parts.flat(), ...end]; if (!body.length) return false; const T = await farmRouteStraight([{ ...p, rev: body[0].rev }, ...body], R, clear); return Object.assign(T, { loop: true, out, looked: seen, pace: farmRoutePace(T, out ? 2 : 0.4) }); };
+      // (out of the yard for good: where the way on from there leads through it again he is not out. Beside the pasture, a blind alley for a tractor, he was let go of
+      // and drove to its end and back, BUG-672)
+      const backs = new Map(), backIn = a => {
+        const i0 = at(a); if (backs.has(i0)) return backs.get(i0); let i = i0, r = false;
+        for (let n = 0; n < 1200 && far[i] > 0 && far[i] < Infinity; n++) { let b = i; for (const k of [1, -1, C, -C, C + 1, C - 1, 1 - C, -1 - C]) if (far[i + k] < far[b]) b = i + k; if (b === i) break; i = b; if (farmInYard(W.mid(i))) { r = true; break; } }
+        backs.set(i0, r); return r; };
       let t0 = performance.now(), seen = 0, least = Infinity, leastAt = 0, front = null;
       while (heap.length && seen < K.most && seen - leastAt < stall) {
         const n = pop(); if (n.g > best.get(key(n)) + 1e-6) continue;
         { const d = dist(n); if (d < least - 0.5) { least = d; leastAt = seen; front = { x: n.x, z: n.z }; } }
-        if (leave && n.from && !farmInYard(n) && !farmOnFieldRoad(n)) return done(n, [], true);
+        if (leave && n.from && !farmInYard(n) && !farmOnFieldRoad(n) && !backIn(n)) return done(n, [], true);
         if (!leave && n.from && Math.hypot(n.x - to.x, n.z - to.z) < near && (face === null || Math.abs(manWrap(n.h - face)) < 0.35)) return done(n, [], false);
         if (seen++ % K.tryEvery === 0 && !leave && Math.hypot(n.x - to.x, n.z - to.z) < (face === null ? K.reach : K.reachTo)) { const one = face === null ? farmTurnTo(n, to, R) : drvLineUpPath(n, n.h, to, face, R, c => !c[0].rev && c.length < 240 && clear(c)), end = one && face !== null ? one.slice(1) : one; if (end && clear([{ x: n.x, z: n.z, h: n.h, rev: false }, ...end])) return done(n, end, false); }
         for (const way of [1, -1]) for (const lock of [0, 1, -1]) {

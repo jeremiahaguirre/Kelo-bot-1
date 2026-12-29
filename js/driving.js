@@ -1290,8 +1290,10 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
 function drvMeadow(from, to, by = 170) {
       if (typeof meadowSolids !== 'function' || !(pathOffGrid(from) || pathOffGrid(to))) return [];
       const x0 = Math.min(from.x, to.x) - by, x1 = Math.max(from.x, to.x) + by, z0 = Math.min(from.z, to.z) - by, z1 = Math.max(from.z, to.z) + by;
-      const me = drvRiding(), back = me && typeof farmPastureBack === 'function' && farmPastureBack(farmHalfWith(me));   // (nor behind the farm's pasture: no room there)
-      return (back ? meadowSolids().concat(back) : meadowSolids()).filter(o => { const w = o.hw === undefined ? o.r : o.hw, h = o.hw === undefined ? o.r : o.hd; return o.x + w > x0 && o.x - w < x1 && o.z + h > z0 && o.z - h < z1; });
+      // (and the farm's: drawn, but in no list. The way felt along the pasture's 160 u of wire till its looks were spent, and then went through it. Nor behind it, where there is no room)
+      const me = drvRiding(), S = state.farm && typeof farmSite === 'function' && farmSite(), at = S && typeof farmPenGrounds === 'function' && x1 > S.minX && x0 < S.maxX && z1 > S.minZ && z0 < S.maxZ, back = at && me && farmPastureBack(farmHalfWith(me));
+      const pens = at ? farmPenGrounds(from, to).map(q => ({ x: (q.x0 + q.x1) / 2, z: (q.z0 + q.z1) / 2, hw: (q.x1 - q.x0) / 2, hd: (q.z1 - q.z0) / 2, rot: 0, r: Math.hypot(q.x1 - q.x0, q.z1 - q.z0) / 2, pen: true })) : [];
+      return meadowSolids().concat(pens, back || []).filter(o => { const w = o.hw === undefined ? o.r : o.hw, h = o.hw === undefined ? o.r : o.hd; return o.x + w > x0 && o.x - w < x1 && o.z + h > z0 && o.z - h < z1; });
     }
 // How far from its middle a way round a pasture's fence stays (js/scene.js): half as wide as it is, and a hand
 function drvMeadowRoom() { const me = drvRiding(); return me && me.half ? me.half + DRV_WIDE_HAND : 2.2; }

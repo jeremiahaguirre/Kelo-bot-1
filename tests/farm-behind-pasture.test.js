@@ -28,9 +28,9 @@ it('the old piles of stones lie outside the fence and clear of the ditch\'s line
   for (const p of r) assert.ok(p.z + 1.4 + 0.8 < -356 - 1, JSON.stringify(p));   // (1.4 u about the middle, the widest stone 0.8)
 });
 it('home with a tool on: the tool first, then the bay alone; without one straight to the bay', async () => {
-  for (const [tool, want] of [[true, ['unhitch', 'bay']], [false, ['bay']]]) {
-    const ctx = make(); runInCtx(ctx, `var did = [], on = ${tool}; farmToolOn = () => on; farmUnhitch = async () => { did.push('unhitch'); on = false; }; farmBayIn = async () => { did.push('bay'); return true; }; farmDrive = async () => { did.push('drive'); return true; };
+  for (const [tool, want, rot, home] of [[true, ['unhitch', 'bay'], 0, false], [false, ['bay'], 0, false], [true, ['unhitch', 'drive'], null, true], [true, ['drive'], null, false]]) {   // (the small tractor's bay asks for no heading)
+    const ctx = make(); runInCtx(ctx, `var returningVehicleHome = ${home}, did = [], on = ${tool}; farmToolOn = () => on; farmUnhitch = async () => { did.push('unhitch'); on = false; }; farmBayIn = async () => { did.push('bay'); return true; }; farmDrive = async () => { did.push('drive'); return true; };
       state.riding = 'c'; state.botPos = { x: 400, z: -100 }; state.targetPos = { x: 400, z: -100 };`);
-    await runInCtx(ctx, `farmYardLeg({ id: 'c', kind: 'farmcompact', fuel: 5 }, { x: 339, z: -162 }, 0)`); assert.deepEqual(ask(ctx, 'did'), want);
+    await runInCtx(ctx, `farmYardLeg({ id: 'c', kind: 'farmcompact', fuel: 5 }, { x: 339, z: -162 }, ${rot})`); assert.deepEqual(ask(ctx, 'did'), want);
   }
 });

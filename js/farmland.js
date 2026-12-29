@@ -601,7 +601,7 @@ async function farmYardLeg(v, target, rotY = null) {   // (rotY: how it is to st
       const to = inside ? { x: target.x, z: target.z } : farmGateStop('in', true, false), card = [state.moodEmoji, state.moodTitle, state.speechBubble], fuel = v.fuel;
       // (home with a tool on: that first to its own place, then the tractor alone to its bay, as a farmer does it and as after the farm's own jobs. With the
       // nine metres of the hay wagon behind it there is no turn into the small tractor's bay past the big one: it turned to and fro before it till he gave up)
-      if (inside && rotY !== null && farmToolOn(v.id) && typeof farmUnhitch === 'function') { await farmUnhitch(); if (state.riding !== v.id) return; }
+      if (inside && (rotY !== null || (typeof returningVehicleHome !== 'undefined' && returningVehicleHome)) && farmToolOn(v.id) && typeof farmUnhitch === 'function') { await farmUnhitch(); if (state.riding !== v.id) return; }
       if (inside) { if (rotY === null || farmToolOn(v.id) || !(await farmBayIn(v, [to.x, to.z, rotY])) && state.riding === v.id) await farmDrive(v, to); }
       else {
         for (const q of farmRoadWay(state.botPos, to, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, 1, 300000, q.near || 3)) || state.riding !== v.id) break;
@@ -740,6 +740,11 @@ function farmDrivePath(from, to) {
       const id = state.riding, t = id && typeof farmTurnTool === 'function' && typeof vehicleMeshes !== 'undefined' && vehicleMeshes[id] && farmTurnTool({ v: state.vehicles.find(q => q.id === id) || null });
       return (t && farmDriveWay(from, to, Math.abs(t.side) + t.half)) || farmDriveWay(from, to, 0);
     }
+// The animals' fenced ground and the orchard, but for one that either end lies in
+function farmPenGrounds(from, to) {
+      const inR = (q, p) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1, X = state.farm && state.farm.mixed;
+      return typeof farm2RectWorld === 'function' && X && X.laidOut ? [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, FARM2_LAYOUT.orchard, ...(X.pasture && X.pasture.fenced > 0 ? [FARM2_LAYOUT.pasture] : [])].map(farm2RectWorld).filter(q => !inR(q, from) && !inR(q, to)) : [];
+    }
 // Behind the pasture there is only a strip, 2.5 m from its fence to the bank of the ditch: no way for what does not fit there with a hand to either side.
 // With the field road's corner shut to him once, the tractor and the baler went up beside the pasture and round there, into its corner post (BUG-672).
 // Null: no pasture or no ditch yet, or it fits. half: half as wide as it is, with its tool
@@ -756,7 +761,7 @@ function farmDriveWay(from, to, tool, squares = false) {   // (squares: what the
       if (!v || Math.hypot(from.x - state.botPos.x, from.z - state.botPos.z) > 2) return null;
       const G = farmPathBlocked(), C = G.cols, R = G.rows, half = Math.max(parkRoomOf(v.kind, v)[1] / 2, tool) + 0.35, ease = 0.35 + parkRoomOf(v.kind, v)[0] / 6, F = state.farm, D = farmDriveGrid[tool ? 1 : 0];
       const cars = state.vehicles.filter(q => q !== v && farmInSite(q.x, q.z, 4)), tools = typeof farmImplParked === 'function' ? farmImplParked() : [];
-      const inR = (q, p) => p.x > q.x0 && p.x < q.x1 && p.z > q.z0 && p.z < q.z1, X = F.mixed, pens = typeof farm2RectWorld === 'function' && X && X.laidOut ? [FARM2_LAYOUT.pen, FARM2_LAYOUT.run, FARM2_LAYOUT.orchard, ...(X.pasture && X.pasture.fenced > 0 ? [FARM2_LAYOUT.pasture] : [])].map(farm2RectWorld).filter(q => !inR(q, from) && !inR(q, to)) : [];
+      const pens = farmPenGrounds(from, to);
       const sig = [G.sig, pens.map(q => q.x0 + q.z0).join(), half.toFixed(2), F.hitch && F.hitch.impl, tools.length, ...cars.map(q => q.id + q.x.toFixed(1) + q.z.toFixed(1))].join('|');
       if (D.sig !== sig) {
         const boxes = cars.map(q => parkRoomBox(parkRoomOf(q.kind, q), q.x, q.z, q.rotY || 0)).concat(tools), shed = F.buildings.shed;

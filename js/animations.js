@@ -792,10 +792,10 @@ function keloHoldInHands(mode) {
           const F = u.fist, now = F.now || (F.now = F.at.slice()), S = obj.scale.x;
           for (let i = 0; i < 3; i++) now[i] = dampTo(now[i], F.at[i], 5, keloAnim.dt || 0);
           u.inFist = true;
-          obj.rotation.set(F.tilt ? F.tilt[0] : 0, 0, F.tilt ? F.tilt[1] : 0);
+          if (F.q) obj.quaternion.copy(F.q); else obj.rotation.set(F.tilt ? F.tilt[0] : 0, 0, F.tilt ? F.tilt[1] : 0);
           keloPalmFacing(keloRightHand, _keloGrip);
           obj.position.copy(_keloHandR).addScaledVector(_keloGrip, F.thick * S);
-          obj.position.sub(_keloGrip.set(now[0] * S, now[1] * S, now[2] * S).applyEuler(obj.rotation));
+          obj.position.sub(_keloGrip.set(now[0] * S, now[1] * S, now[2] * S).applyQuaternion(obj.quaternion));
           return;
         }
         // (eaten on his feet: in the one hand that goes to his mouth, however wide it is, BUG-689)

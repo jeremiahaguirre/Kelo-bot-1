@@ -86,7 +86,7 @@ describe('the make-up counter: he does his own make-up', () => {
     assert.ok(!/laSetStageCostume\(worn\.concat/.test(mk), 'not set on him at once');
     assert.ok(/await laMakeupOn\(W, makeupOnly, worn\)/.test(mk), 'he puts it on himself');
     const on = src.slice(src.indexOf('async function laMakeupOn'), src.indexOf('async function laMakeupOff'));
-    assert.ok(/laMakeupTake\(B\.holder\)/.test(on) && /laMakeupTouch\(/.test(on), 'the brush taken, dipped and brushed on');
+    assert.ok(/laMakeupTake\(B\.holder, null, laMakeupFist\('brush'\)\)/.test(on) && /brushDip/.test(on) && /brushCheeks/.test(on), 'the brush taken in his fist, dipped and brushed on');
     assert.ok(/B\.holder\.visible = true/.test(on), 'the brush put back');
     assert.ok(/laMakeupTake\(p\.holder\)/.test(on) && /laMakeupPut\(laMakeupHeadPoint\(p\.local\)/.test(on), 'stars, badges, visors from the counter onto him');
     const off = src.slice(src.indexOf('async function laMakeupOff'), src.indexOf('function laMakeupReset'));

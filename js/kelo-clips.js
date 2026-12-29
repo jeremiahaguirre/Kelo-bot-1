@@ -464,6 +464,17 @@ const KELO_CLIP_DEFS = {
     [0.8, { rArmX: -0.42, rElbowX: -0.02, rGrip: 0.36, rHandX: 0.36, rHandZ: 0.06, bodyX: 0.56, headX: 0.52 }, 'o'],
     [1.0, { rArmX: -0.55, rElbowX: -0.2, rGrip: 0.14, rHandX: 0.15, bodyX: 0.48, headX: 0.45, bodyLift: 0.02 }, 'O'],   // a little startle
     [1.7, { headZ: 0.2 }, 's'], [2.3, {}, 's']], base: 'first' },
+  // Make-up (js/lastudio.js): the brush dipped in its palette on the counter, then dabbed and swept on the one cheek and the other; the wipe the same way
+  brushDip: { k: [
+    [0, { rArmX: -0.5, rArmZ: 0, rElbowX: -0.8, rGrip: 0.9, headX: 0.3, bodyX: 0.05, lArmX: -0.1, lElbowX: -0.3 }],
+    [0.4, { rArmX: -0.42, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'], [0.6, { rArmX: -0.42, rArmZ: 0.06, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'],
+    [0.8, { rArmX: -0.42, rArmZ: -0.05, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'], [1.2, {}, 's']], base: 'first' },
+  brushCheeks: { k: [
+    [0, { rArmX: -1.09, rArmZ: 0.12, rElbowX: -1.55, rGrip: 0.9, lArmX: -0.1, lElbowX: -0.3, headX: 0.02 }],
+    [0.25, { rArmX: -1.14, rArmZ: 0.1, rElbowX: -1.62, headX: 0.04 }, 's'], [0.5, { rArmX: -1.18, rArmZ: 0.16, rElbowX: -1.68, headZ: 0.05 }, 's'], [0.75, { rArmX: -1.12, rArmZ: 0.06, rElbowX: -1.6, headZ: 0.05 }, 's'],
+    [1.0, { rArmX: -1.18, rArmZ: 0.14, rElbowX: -1.68, headZ: 0.05 }, 's'], [1.45, { rArmX: -1.16, rArmZ: -0.4, rElbowX: -1.3, headY: 0.1 }, 's'],
+    [1.7, { rArmX: -1.29, rArmZ: -0.52, rElbowX: -1.38, headY: 0.16, headZ: -0.05 }, 's'], [1.95, { rArmX: -1.22, rArmZ: -0.44, rElbowX: -1.32, headY: 0.16, headZ: -0.05 }, 's'],
+    [2.2, { rArmX: -1.29, rArmZ: -0.52, rElbowX: -1.38, headY: 0.16, headZ: -0.05 }, 's'], [2.8, {}, 's']], base: 'first' },
   // Drinking at the lake: on his haunches, the hollow of his hand down into the water, up to his mouth, his head back a little, and again
   scoopDrink: { k: [
     [0, keloClipSquat(0.37, { bodyX: 0.4, headX: 0.35, rArmX: -0.75, rElbowX: -0.3, rGrip: 0.1, lArmX: -0.5, lArmZ: 0.1, lElbowX: -0.9 })],
@@ -804,6 +815,7 @@ const KELO_ACTS = {
   workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
+  brushDip: { loop: ['brushDip'] }, brushCheeks: { loop: ['brushCheeks'] },
   drinkScoop: { in: 'crouchDown', loop: ['scoopDrink'], out: 'crouchUp', hold: 1 },   // (js/needs.js drinkFromLake)
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },

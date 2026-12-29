@@ -332,6 +332,33 @@ function vsMoversNear(x, z, r, out) {
 function vsPeopleNear(x, z, r, out) {
       if (!state.riding && keloGroup && Math.hypot(keloGroup.position.x - x, keloGroup.position.z - z) < r + 1) { const k = keloGroup.position; out.push({ id: 'kelo', name: 'Kelo', moving: true, boxes: [{ x: k.x, z: k.z, ux: 1, uz: 0, hl: 0.35, hw: 0.35, y0: k.y, y1: k.y + 2 }] }); }
       if (typeof ambCar !== 'undefined' && ambCar && ambCar.model && ambCar.model.visible !== false) { const c = ambCar.model; if (Math.hypot(c.position.x - x, c.position.z - z) < r + 5) out.push({ id: 'car', name: 'a car', moving: true, boxes: [{ x: c.position.x, z: c.position.z, ux: Math.cos(c.rotation.y), uz: -Math.sin(c.rotation.y), hl: 3.4, hw: 1.4, y0: c.position.y, y1: c.position.y + 2.4 }] }); }
+      vsLivingNear(x, z, r, out);
+    }
+// All that lives and may stand before him: his dog and his robot friend, the farm's animals, the people of LA. A vehicle slows down for them, stops, and goes on
+// when they are off its way (BUG-710: the mixer drove through the dog in the road, the livestock trailer through two cows). Not those aboard a trailer
+const VS_LIVING = { hen: 0.2, say: 6000 }, vsLivingSize = new WeakMap();
+// (how long and wide one of his two companions is, as it is drawn: measured once, looking along its own way)
+function vsCompanionSize(c) {
+      let K = vsLivingSize.get(c.group); if (K) return K;
+      const g = c.group, h = g.rotation.y; K = { hl: 0.55, hw: 0.35, y: 1 };
+      try { g.rotation.y = 0; g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), dx = Math.max(b.max.x - g.position.x, g.position.x - b.min.x), dz = Math.max(b.max.z - g.position.z, g.position.z - b.min.z); if (dx < 3 && dz < 3 && dz > 0.1) K = { hl: dz + 0.05, hw: dx + 0.05, y: b.max.y - g.position.y }; } catch (e) {} finally { g.rotation.y = h; g.updateMatrixWorld(true); }
+      vsLivingSize.set(g, K); return K;
+    }
+function vsLivingNear(x, z, r, out) {
+      const add = (name, who, boxes) => out.push({ id: null, name, moving: true, living: who, boxes });
+      for (const [c, name] of [[typeof companionPet !== 'undefined' && companionPet, 'the pet'], [typeof companionBot !== 'undefined' && companionBot, 'his robot friend']]) {
+        if (!c || !c.pos || !c.group || !c.group.parent || c.group.visible === false || Math.hypot(c.pos.x - x, c.pos.z - z) > r + 2) continue;
+        const K = vsCompanionSize(c), h = c.group.rotation.y, y = c.group.position.y;
+        add(name, c, [{ x: c.pos.x, z: c.pos.z, ux: Math.sin(h), uz: Math.cos(h), hl: K.hl, hw: K.hw, y0: y, y1: y + K.y }]);
+      }
+      const round = (px, pz, k, y0, y1) => ({ x: px, z: pz, ux: 1, uz: 0, hl: k, hw: k, y0, y1 });
+      if (typeof farm2V !== 'undefined' && farm2V.sprites && farm2V.sprites.size && typeof farmGroup !== 'undefined' && farmGroup && farmGroup.userData.near !== false) farm2V.sprites.forEach(s => {
+        if (s.boarded || s.dead || Math.abs(s.x - x) > r + 3 || Math.abs(s.z - z) > r + 3) return;
+        if (s.kind === 'hen') { const y = s.y || getIslandGroundHeight(s.x, s.z); add('a hen', s, [round(s.x, s.z, VS_LIVING.hen, y, y + 0.7)]); return; }
+        const U = FARM_U * s.sc, w = cattleHalf(s) * FARM_U;
+        add('a cow', s, [{ x: s.x, z: s.z, ux: Math.cos(s.h), uz: -Math.sin(s.h), hl: 0.95 * U + 0.1, hw: w, y0: s.y, y1: s.y + 1.4 * U }]);
+      });
+      if (typeof laPeopleSolid === 'function') laPeopleSolid(x, z, r, (o, px, pz, k, y0, y1) => add('somebody', { person: o }, [round(px, pz, k, y0, y1)]));
     }
 // For js/solid.js: all that has wheels, wings or a hull, as it stands at this step
 function vsMovingSolids(x, z, r) { const out = []; vsVehiclesNear(x, z, r, new Set(), out); return out; }
@@ -625,11 +652,14 @@ function vsAheadCap(speed) {
         A.list = drvOtherVehicles(me).filter(o => Math.hypot(o.x - p.x, o.z - p.z) < A.lr + Math.hypot(o.hl, o.hw));
       }
       for (const o of A.list) if (Math.hypot(o.x - p.x, o.z - p.z) < r0 + Math.hypot(o.hl, o.hw)) others.push({ x: o.x, z: o.z, ux: Math.cos(o.a), uz: -Math.sin(o.a), hl: o.hl, hw: o.hw });
+      // (who lives, where they are at this look; with a hand's room to the side)
+      const live = []; vsLivingNear(p.x, p.z, r0, live);
+      const alive = live.length > 0; for (const w of live) { const b = w.boxes[0]; others.push({ ...b, hl: b.hl + 0.3, hw: b.hw + 0.3 }); }
       const known = vsKnown(own), hits = q => { let n = vsPoseHits(own, q.x, q.z, q.h, size, 0, known); const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; for (const o of others) { const d = vsInto(M, o, 0); if (d > 0) n += 100 * Math.ceil(d * 4); } return n; };
       let was = null, far = 0, air = true;
       const free = q => { if (!vsPoseClear(own, q.x, q.z, q.h, size, VS_AHEAD.AIR)) return false; const fx = Math.sin(q.h), fz = Math.cos(q.h), M = { x: q.x + fx * size.cx, z: q.z + fz * size.cx, ux: fx, uz: fz, hl: size.len / 2, hw: size.half }; return others.every(o => !(vsInto(M, o, VS_AHEAD.AIR) > 0)); };
       for (const q of vsAheadPoses(p, state.botRotY || 0, me, look)) {
-        if (air && q.d < sure && alone) { far = q.d; continue; }
+        if (air && q.d < sure && alone && !alive) { far = q.d; continue; }
         if (free(q)) { if (air) far = q.d; continue; }
         air = false;
         const n = hits(q);
@@ -646,6 +676,22 @@ if (typeof manApproach === 'function') {
   const vsBaseApproach = manApproach;
   manApproach = function (p) { return Math.min(vsBaseApproach(p), vsAheadCap(keloMotion.speed || 0), state.ridingMode === 'water' && typeof boatCap === 'function' ? boatCap(p) : Infinity); };
 }
+// Whoever lives and stands before it: he calls them, and they go out of its way (his companions by themselves, js/companions.js companionFromVehicles)
+let vsAskedAt = -1e9;
+function vsAskAside(w) {
+      const now = performance.now(), v = vsRidden(), m = v && vsMeshOf(v.id); if (!m || w.person) return;
+      const pet = typeof companionPet !== 'undefined' && w === companionPet, bot = typeof companionBot !== 'undefined' && w === companionBot;
+      if (now - vsAskedAt > VS_LIVING.say) { vsAskedAt = now; state.speechBubble = pet ? 'Off the road, please! I\'ll wait for you.' : bot ? 'Mind the wheels, my friend. After you.' : 'Come on, girl, out of the way.'; }
+      if (pet || bot || w.kind === undefined || w.boarded || w.dead || w.path.length > w.pi || w.held > Date.now() || w.mode === 'walk') return;
+      // (a cow or a hen standing there: off to the nearer side, inside where she lives)
+      const A = farm2Areas()[w.area], me = drvRiding(); if (!A || !me) return;
+      const h = state.botRotY || 0, sx = Math.cos(h), sz = -Math.sin(h), side = (w.x - state.botPos.x) * sx + (w.z - state.botPos.z) * sz, pad = 0.8 * FARM_U;
+      for (const k of side < 0 ? [-1, 1] : [1, -1]) {
+        const go = me.half + (w.kind === 'hen' ? 0.8 : 1.6 * FARM_U) - k * side, x = w.x + sx * k * go, z = w.z + sz * k * go;
+        if (x < A.x0 + pad || x > A.x1 - pad || z < A.z0 + pad || z > A.z1 - pad) continue;
+        w.tx = x; w.tz = z; w.t = 0; w.hayAt = null; w.mode = 'walk'; return;
+      }
+    }
 // Held: it waits for what moves; for what stands there it drops the manoeuvre, or backs off, and plans anew with it in the list
 function vsStopped(v, hit, traj) {
       const now = performance.now(), H = vsHeld, S = drvState, who = hit.id || hit.name;
@@ -654,6 +700,7 @@ function vsStopped(v, hit, traj) {
       if (now - H.noted > 1500) { H.noted = now; drvNote('held', { by: hit.name, at: hit.at && hit.at.map(n => +n.toFixed(1)), moving: hit.moving, deep: +hit.depth.toFixed(2), man: Boolean(traj) }); }
       const long = now - H.since, me0 = drvRiding(), there = Math.max(VS_THERE, me0 ? me0.len / 2 + (me0.cx || 0) : 0) + VS_NOSE;   // (the mixer's nose is 5.8 u ahead of its middle: that at the place is there)
       if (state.ridingMode === 'water' && typeof boatHeld === 'function') { if (boatHeld(long)) H.since = now; return; }   // (js/vehicles.js: he backs water)
+      if (hit.who && hit.who.living) vsAskAside(hit.who.living);
       if (hit.moving && long < VS_WAIT_MS) return;
       if (me0 && me0.artic && typeof drvArticHeld === 'function' && drvArticHeld(hit.name || 'something', hit.at)) { H.since = now; return; }
       // (right by where it was going, and no pose to stand in there: it stops here, that is there. It backed off and came back till it gave up)

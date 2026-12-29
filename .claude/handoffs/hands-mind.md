@@ -12,7 +12,8 @@
 carriedUntil = 0 at js/lacoast.js (surfboard) read: only within the surf's own step, left as it is.
 
 ## The check
-scripts/held-page.js: what stays in his hands over 20 s though he was free with it since and no card names it. In every play-check (held.json, HELD lines) and all-jobs --hands 1 ("held"). It does NOT find a thing that vanishes out of his arms.
+scripts/held-page.js: what stays in his hands over 20 s though he was free with it since and no card names it. In every play-check (held.json, HELD lines) and all-jobs --hands 1 ("held"). It also names what VANISHES out of his hands with no step that sets it down, hands it over, eats or stows it (VANISHED lines, "vanished" in held.json and results.json). Tried on the build before the cure: it names the printer at the tomato; on the new build, four scenes (picking twice, the printer, the hen house): nothing. What a step itself stows (stow: true) counts as meant.
+Sheets for Jeremiah: .claude/handoffs/hands-mind/ladder-picking.jpg, printer-scraper.jpg (NOT shown to him yet; the scraper's blade is hidden by the bars in every picture, it is only measured).
 Whole days (scripts/play-check.cjs, farm prepared, day 200, from 6:00, --game 43200): seed 23 still running at this commit (over 12000 s in, on the build of 'BUG-699' without the later parts); its result comes at the end only. Seed 7 NOT run yet. It goes about 4 to 6 times faster than the game's clock: 2 to 3 hours a day.
 
 ## Gates for this part
@@ -32,8 +33,8 @@ Seen, nothing to cure: digging, drinking at the lake, watering, telescope, fuell
 scripts/hands-cards.json: 52 still "not seen yet".
 
 ## OPEN, in this order
-1. The whole-day check, seed 23 (running) and seed 7: read held.json and the HELD lines. Call: node scripts/play-check.cjs --out <dir> --do .claude/handoffs/hands-mind/farm-day.do.js --game 43200 --every 1200 --hour 6 --day 200 --seed 7
-2. The rest of the cards: home and Workshop still to play: do:testTheIce, do:runWeldJob's 'Welding: ', machine:pcbline, laser, woodshop, pcbmill, quarry:shift, do:raiseHill hollow, do:pourConcrete pad, the end of do:buildProject and do:makerCastRun (cut at 420 s: give --cap 1500). Then farm (--cap 700) and LA. do:cookFoodOrder still says "no order".
+1. The whole-day check, seed 23 (running, on the build with the BUG-699 cure only, without the VANISHED check) and seed 7 (running, on d12c1ebd0's build, with it): read held.json and the HELD lines. Call: node scripts/play-check.cjs --out <dir> --do .claude/handoffs/hands-mind/farm-day.do.js --game 43200 --every 1200 --hour 6 --day 200 --seed 7
+2. The rest of the cards: home and Workshop still to play: do:runWeldJob's 'Welding: ', machine:woodshop, quarry:shift, do:raiseHill hollow, do:pourConcrete pad (played, cut at 420 s, pictures not looked at; pcbline, laser, pcbmill and testTheIce were played to their end, not looked at either), the end of do:buildProject and do:makerCastRun (cut at 420 s: give --cap 1500). Then farm (--cap 700) and LA. do:cookFoodOrder still says "no order".
 3. Point 5, NOT begun: concrete, rule and block at the bench, balloon card, dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving.
 The camera is often behind a tree while he picks (Camera's file).
 Scenes for play-check --do: .claude/handoffs/hands-mind/*.do.js. Blender's exporter needs numpy for its Python 3.12: pip install --target <dir> numpy, PYTHONPATH=<dir>.

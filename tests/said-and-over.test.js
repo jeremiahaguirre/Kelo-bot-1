@@ -23,3 +23,9 @@ test('a practice round: a pad or a road 30 to 90 units off that the planner can 
   ways = () => null; asked.length = 0; assert.equal(await c.place(v, 'truck', 0), null); assert.ok(asked.length <= 4); ways = () => undefined; assert.equal(await c.place(v, 'truck', 0), null);
   assert.match(src, /await practicePlace\(v, c\.kind, level\) \|\| practiceWaypoint/); assert.doesNotMatch(src, /of \$\{laps \+ 1\}/);
 });
+test('a practice in the air is a real round, 60 units off at least; on wheels with no place to go there is none', () => {
+  const src = read('skills.js'), c = vm.createContext({ Math, WORLD_MIN_X: -500, WORLD_MAX_X: 500, WORLD_VALLEY_MIN_Z: -500, WORLD_MAX_Z: 100 });
+  vm.runInContext(src.slice(src.indexOf('function practiceWaypoint'), src.indexOf('// A real place for a round')) + ';globalThis.way = practiceWaypoint;', c);
+  for (let n = 0; n < 40; n++) { const p = c.way({ x: 0, z: -100 }, 'air', 0, 0), d = Math.hypot(p.x, p.z + 100); assert.ok(d > 59 && d < 61, String(d)); assert.ok(p.z <= 8.6); }
+  assert.equal(c.way({ x: 0, z: -100 }, 'truck', 5, 0), null); assert.equal(c.way({ x: 0, z: 400 }, 'air', 0, 0), null);
+});

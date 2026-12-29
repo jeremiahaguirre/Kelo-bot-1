@@ -1184,6 +1184,7 @@ function laBuildStationSurrounds(W) {
     }
 
 // --- Oceanfront park (L-101) ------------------------------------------------------------------------------------
+const LA_TERRACE = { step: 0.45, at: 11.5 };   // units: how high a step is, where he sits on the lowest (from the circle's middle, west)
 function* laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
@@ -1225,8 +1226,13 @@ function* laBuildPark(W) {
       yield;
       // the performance circle with terraced seating (south-west of the lawn)
       const pc = { x: L.x0 + 84, z: L.z0 + 72 };
-      laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
-      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
+      laCyl(g, 9.0, 9.0, 0.25, laFloor('flags', { color: 0xbfb6a8 }, pc.x, pc.z), pc.x, 0.2, pc.z, 48);
+      // (three solid steps, each from the lawn up: they were thin sheets hanging over the grass)
+      const terrace = laFloor('concrete', { size: null, color: 0xd6cfc2 });
+      for (let i = 0; i < 3; i++) {
+        const r0 = 10.5 + i * 2.1, h = LA_TERRACE.step * (i + 1), a0 = Math.PI * 0.95, a1 = a0 + Math.PI * 1.1, sh = new THREE.Shape(); sh.absarc(0, 0, r0 + 2.1, a0, a1, false); sh.absarc(0, 0, r0, a1, a0, true);
+        const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 40 }).rotateX(-Math.PI / 2), terrace); ring.position.set(pc.x, 0, pc.z); ring.castShadow = ring.receiveShadow = true; g.add(ring);
+      }
       yield;
       // organic multi-cluster trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
@@ -1375,12 +1381,11 @@ async function laAtm(W) {
 
 // A turn round the park: the performance circle, sitting on the terraces a while
 async function laParkVisit(W) {
-      const P = W.park;
+      const P = W.park, T = LA_TERRACE;
       if (!(await laGoTo('park', W))) return;
       const t0 = Date.now();   // js/jobtimes.js la.park
-      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
+      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - T.at, z: P.pc.z - 2.4, y: 0.14 }, { x: P.pc.x - T.at, z: P.pc.z - 1.5, y: T.step }, { x: P.pc.x - T.at, z: P.pc.z - 0.7, y: T.step }]);
       laFace(Math.PI / 2);
-      indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
       state.moodTitle = 'Sitting in Oceanfront Park';
       state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
@@ -1390,10 +1395,9 @@ async function laParkVisit(W) {
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;
-      indoorTrip.pos.y = 0.2;
       laLeaving(W, 'park');
       await laWait(1200);
-      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
+      await laWalkLocal([{ x: P.pc.x - T.at, z: P.pc.z - 1.5, y: T.step }, { x: P.pc.x - T.at, z: P.pc.z - 2.4, y: 0.14 }, { x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
 // Game minutes for each desk task: 5 to 7 a shift, one shift a day. Travel and seating are separate.

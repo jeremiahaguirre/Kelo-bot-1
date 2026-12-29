@@ -322,22 +322,24 @@ async function laTableSeat(q) {
         }
         return { l: L, r: R };
       };
-      const turnTo = async (a, b) => { if (q.turn) await laTween(1500, k => laFace(a + (b - a) * ease(k))); };
+      const from0 = yaw - (q.turn || 0), out = q.perch || 0;
+      const place = k => { const p = indoorTrip.pos; p.x = q.x + Math.sin(from0) * out * (1 - k); p.z = q.z + Math.cos(from0) * out * (1 - k); };   // (down on the chair's front edge first, then back on it as he turns: his shins went 5 cm into its seat)
+      const turnTo = async (a, b, coming) => { if (q.turn) await laTween(1500, k => { laFace(a + (b - a) * ease(k)); place(coming ? ease(k) : 1 - ease(k)); }); };
       // (the table he eats at never fades before the lens: his food was over nothing. js/followcam.js)
       const row = q.table && q.table.row, keep = on => { if (row) row.userData.fcamKeep = on; }, letGo = () => { keep(false); clearKeloReach(reach); };
       keep(true); laFace(yaw - (q.turn || 0));
       setKeloReach(reach, 20 * 60000, { held: true });
-      try { await laTakeSeat(q); await turnTo(yaw - (q.turn || 0), yaw); } catch (e) { letGo(); throw e; }
+      try { await laTakeSeat({ ...q, x: q.x + Math.sin(from0) * out, z: q.z + Math.cos(from0) * out }); await turnTo(from0, yaw, true); } catch (e) { letGo(); throw e; }
       return {
         reach,
         eat: on => { from = on ? clock() : null; },
-        up: async () => { try { await turnTo(yaw, yaw - (q.turn || 0)); await laLeaveSeat(stood); } finally { letGo(); } }
+        up: async () => { try { await turnTo(yaw, from0, false); await laLeaveSeat(stood); } finally { letGo(); } }
       };
     }
 // (where he sits at a round table p of laTables, on the chair that looks along yaw: on and off it from its side, LA_TABLE.cafe.by from it, round under the table on it)
 function laChairAt(p, yaw) {
       const T = LA_TABLE.cafe;
-      return { x: p.x - Math.sin(yaw) * T.at + LA_ORIGIN.x, y: p.y + T.bench - (KELO_LEG_Y - KELO_THIGH_R), z: p.z - Math.cos(yaw) * T.at + LA_ORIGIN.z, yaw, turn: Math.PI / 2, top: p.y + T.top, edge: T.at - T.half, table: p };
+      return { x: p.x - Math.sin(yaw) * T.at + LA_ORIGIN.x, y: p.y + T.bench - (KELO_LEG_Y - KELO_THIGH_R), z: p.z - Math.cos(yaw) * T.at + LA_ORIGIN.z, yaw, turn: Math.PI / 2, perch: 0.16, top: p.y + T.top, edge: T.at - T.half, table: p };
     }
 // What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
 // into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has

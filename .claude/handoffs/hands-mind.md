@@ -1,3 +1,29 @@
+# Hands and mind #5 (2026-12-29), on fix/hands-mind5 (from trial/update4c 4a44fc9). READ FIRST; #4's to #1's handoffs follow below
+
+## 1. BUG-708: what left his hands as "shrunk away"
+Cause, seen in the log of the morning (seed 7, 7:00 to 10:00, letters answered): 5 of 6 at the Post Office. After unpacking he starts a thought and walks on, and the next parcel is taken while he walks with the last thing still in his hands: js/kelo-handoff.js could only set down standing still, so it shrank. The 6th: any setCarriedObject(null) on the way.
+The rule now:
+- js/kelo-handoff.js keloHandoffCan(onWay): on foot out of doors he stops for it, sets it down and goes on. Shrinking stays for riding, sleeping, a moving lift and a walk through a room indoors, counted in keloHand.shrunk.
+- js/jobtools.js jobOwed: what a shelf waits for (unstoredItems, storeCopiesToPutBack) lies where he set it down until putAwayItems fetches it. It was tidied away and came into his hands again out of the air.
+- js/postoffice.js mailPutBy: before the next parcel a letter, keys or a slip go into his pocket, food is eaten, anything else is set down in a row beside the pick-up table. His own new things no longer go by the 30 s clock; putting away comes first after the mail.
+scripts/held-page.js: VANISHED lines name the calling code (by), and count his own things put away by the 30 s clock too.
+Proof: @@PROOF@@
+Test: tests/set-down-on-the-way.test.js. The runner: play-check.cjs, day-page.js, day-table.mjs from origin/fix/daily-life (--diary --answer 1) copied beside this branch's scripts; not committed here (Daily life's).
+
+## 2. Bead blaster and depowdering box
+js/additive.js amPortArms: he steps up to the ports, the long rubber gloves that hung there are on his hands (workGloves.port, js/workgloves.js), a sleeve from each ring to the cuff, left hand to the part, the gun in his right. The hanging gloves are a part of their own, "gloves", in both files (beadblast.py, depowder.py; blender needs numpy for Python 3.12 on PYTHONPATH). Test: tests/port-gloves.test.js.
+@@BLAST@@
+The gloves and the gun need userData.solidPass while in use: without it js/solid.js pushed him from 32 to 50 cm off.
+NOT done: the MJF station and the water jet use the old way (fingertips at the rings, AM_PORTS).
+
+## OPEN, in the order of the brief
+3 the cards not seen yet (scripts/hands-cards.json, 52), 4 point 5 of #4 (concrete, rule and block, balloon card, dryer's propane, steam, chimney, espresso, stove, Workshop puffs, plants on LA's paving), 5 the small ones from the days (soup without a bowl, green ball on the cafe's counter, yellow-green bar at the cafe's door, bench at the campfire, bent steel bar beside the pit, hole and mound that jump in finished, the dog and the ball, out of the rowboat waist deep), 6 LA the same. None of these begun. No sheet made for Jeremiah yet.
+
+## Gates
+@@GATES@@
+
+---
+
 # Hands and mind #4 (2026-12-29), on fix/hands-mind4 (from fix/hands-mind3 bf8d37b7b, trial/update4c 361439a merged in). READ FIRST; #3's, #2's and #1's handoffs follow below
 
 ## Seen happen, cured, seen after

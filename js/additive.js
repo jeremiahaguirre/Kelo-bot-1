@@ -332,28 +332,32 @@ const AM_PORTS = {
 // His arms in the long rubber gloves of a closed station, in through its ports: right up to it, his hands to the rings, the gloves that hung in from
 // them on his hands, on in to the piece (left) and to the gun over it (right); a sleeve from each ring to the glove's cuff. (He stood 45 cm off,
 // his bare fingertips at the rims, for as long as it took.) Returns { out(): his arms out again, the gloves hang there }, or null
-const AM_ARMS = { near: 0.34, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units; wrist: the sleeve ends that far up his forearm, under the cuff)
+const AM_ARMS = { near: 0.34, deep: 0.21, inMs: 1100, wrist: 0.2 };   // (near: his middle that far before the rings, units; wrist: the sleeve ends that far up his forearm, under the cuff)
 async function amPortArms(ctx, m, key, part) {
       const u = (m.userData.inner || m).userData, ports = AM_PORTS[key], set = workGloves.port;
       if (!u.gloves || !ports || typeof keloGroup === 'undefined' || !keloGroup || !(await workGloveLoad(set))) return null;
       const def = WORKSHOP_MACHINES[key], ring = i => wshWorld(m, ...ports[i], new THREE.Vector3()), mid = ring(0).add(ring(1)).multiplyScalar(0.5);
-      const f = keloGroup.rotation.y, D = { x: mid.x - keloGroup.position.x, z: mid.z - keloGroup.position.z }, far = D.x * Math.sin(f) + D.z * Math.cos(f), step = far - AM_ARMS.near;
+      // (straight before the ports, as the machine stands and not as he does: back from the glove bin he was still turning)
+      const out = wshWorld(m, ports[0][0], ports[0][1], ports[0][2] + 1, new THREE.Vector3()).sub(ring(0)).setY(0).normalize(), to = mid.clone().addScaledVector(out, AM_ARMS.near);
       const s = { at: 0, to: 0 }, rings = [0, 1].map(() => new THREE.Vector3()), goal = [0, 1].map(() => new THREE.Vector3()), c = new THREE.Vector3(), box = new THREE.Box3();
       let tt = 0;
       const points = () => {
         const y = keloGroup.rotation.y, ax = Math.cos(y), az = -Math.sin(y);
         rings.forEach((r, i) => wshWorld(m, ...ports[i], r));
         const pr = wshPair(rings[0], rings[1]); part.updateMatrixWorld(true); box.setFromObject(part).getCenter(c);
-        goal[0].set(c.x - ax * 0.07, c.y + 0.03, c.z - az * 0.07);
-        if (u.nozzle) { u.nozzle.updateWorldMatrix(true, false); box.setFromObject(u.nozzle).getCenter(goal[1]); } else goal[1].set(c.x + ax * 0.07, c.y + 0.03, c.z + az * 0.07);
+        goal[0].set(c.x - ax * 0.07, c.y + 0.03, c.z - az * 0.07); goal[1].set(c.x + ax * 0.07, c.y + 0.12, c.z + az * 0.07);
+        // (as deep as his arms reach, working it to and fro)
+        [pr.l, pr.r].forEach((r, i) => { const g = goal[i].sub(r); g.setLength(Math.min(g.length(), AM_ARMS.deep) + 0.02 * Math.sin(tt * (i ? 2.1 : 1.3))).add(r); g.x += ax * 0.03 * Math.sin(tt * (i ? 1.7 : 0.9)); g.z += az * 0.03 * Math.sin(tt * (i ? 1.7 : 0.9)); });
         const k = smoothstep(s.at);
         return { l: pr.l.lerp(goal[0], k), r: pr.r.lerp(goal[1], k) };
       };
       const free = wshHands(points), sleeves = [0, 1].map(() => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.145, 1, 18, 1, true), workGloveMat(set.W, 'cuff')); o.visible = false; o.castShadow = true; o.userData.solidPass = 'the sleeve round his arm'; scene.add(o); return o; });
-      const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), gun = u.nozzle && u.nozzle.position.clone();
       let on = true;
       const frame = () => {
-        if (!on) return; tt += 1 / 60;
+        if (!on) return; tt = performance.now() / 1000;
+        // (the gun in his right hand, not swaying by itself before it)
+        if (u.nozzle && s.at > 0.9) { weldPalmWorld(a, keloRightHand); u.nozzle.parent.worldToLocal(a); u.nozzle.position.copy(a); }
         const pr = wshPair(wshWorld(m, ...ports[0], new THREE.Vector3()), wshWorld(m, ...ports[1], new THREE.Vector3()));
         [[keloLeftHand, pr.l], [keloRightHand, pr.r]].forEach(([h, r], i) => {
           const o = sleeves[i], e = h.parent; a.set(h.position.x, h.position.y + AM_ARMS.wrist, h.position.z); e.localToWorld(a);
@@ -363,11 +367,14 @@ async function amPortArms(ctx, m, key, part) {
         requestAnimationFrame(frame);
       };
       const glide = async (to, ms) => { const from = s.at; await keloTween(ms, k => { s.at = from + (to - from) * k; }); };
-      if (step > 0.02 && ctx.walk) { const p = keloGroup.position, G = ctx.site && ctx.site.group; await ctx.walk(p.x - (G ? G.position.x : 0) + Math.sin(f) * step, p.z - (G ? G.position.z : 0) + Math.cos(f) * step); if (ctx.face) ctx.face(def.at.x, def.at.z); }
+      // (straight up to it: a way planned to a place this close ends at the nearest free one, half a metre off)
+      const P0 = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos ? { ...indoorTrip.pos } : null;
+      const go = async p => { try { await tripWalk([p]); } catch (e) { console.warn('up to the ports', e && e.message); } if (ctx.face) ctx.face(def.at.x, def.at.z); };
+      if (P0) await go({ x: to.x, y: P0.y, z: to.z });
       await ctx.wait(500);
-      u.gloves.visible = false; set.st = m; set.key = key; set.busy = true; ['left', 'right'].forEach(k => { Object.assign(set[k], { at: 'on', by: null, key: '' }); });
+      u.gloves.visible = false; set.st = m; set.key = key; set.busy = true; ['left', 'right'].forEach(k => { Object.assign(set[k], { at: 'on', by: null, key: '' }); set[k].group.userData.solidPass = 'on his hands'; }); if (u.nozzle) u.nozzle.userData.solidPass = 'in his hand';   // (they pushed him back from it, 32 to 50 cm)
       frame(); await glide(1, AM_ARMS.inMs);
-      return { out: async () => { await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); } };
+      return { out: async () => { if (gun) { u.nozzle.position.copy(gun); delete u.nozzle.userData.solidPass; } await glide(0, AM_ARMS.inMs); on = false; sleeves.forEach(o => { scene.remove(o); o.geometry.dispose(); }); set.busy = false; workGloveSettle(set); u.gloves.visible = true; free(); if (P0) await go(P0); } };
     }
 function postStop(key, title, ms, anim, opts = {}) {
       return {

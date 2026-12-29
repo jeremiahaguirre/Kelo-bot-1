@@ -1098,6 +1098,15 @@ function fcamHisLook(now) {
   // (one that had begun to fade as he walked up to it comes back at once)
   if (H.tops.size > was || into) for (const [o, f] of fcamFades) if (f.hold > 0 && fcamIsHis(o)) f.hold = 0;
 }
+// A vehicle he stands beside, walks round before a flight or is about to climb into stays solid too: it goes only while it has really hidden his head for
+// FCAM_BESIDE_S, not for his legs, his hands, for what is near the lens or what comes in a moment. The helicopter and the balloon's basket were ghosts as he got in (BUG-687)
+const FCAM_BESIDE = 3, FCAM_BESIDE_S = 0.4, fcamBesideAt = new WeakMap();
+function fcamBeside(o) {
+  const v = fcamVehicleOf(o); if (!v || fcamRide()) return false;
+  const now = performance.now(), k = keloGroup.position; let q = fcamBesideAt.get(v);
+  if (!q || now - q.at > 400) { fcamMachineBox.setFromObject(v); const m = fcamMachineBox.min, n = fcamMachineBox.max; fcamBesideAt.set(v, q = { at: now, b: [m.x, m.y, m.z, n.x, n.y, n.z] }); }
+  return fcamGap(q.b, k.x, null, k.z) < FCAM_BESIDE;
+}
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
 // has looked round and found no side without it, or the player turns the view himself
 function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)); }
@@ -1181,11 +1190,25 @@ function fcamFadeAll(tops, only = null) {
   tops.forEach(t => t && t.traverseVisible(q => { if (q.isMesh && !q.isSkinnedMesh && q.material && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q) && (!only || only(q))) kin.push(q); }));
   return kin;
 }
+// What lies or hangs flat on a thing goes with it: the freight platform had faded, its yellow edge strip and its coping hung in the air across him (BUG-687)
+const FCAM_FLAT = 0.16;
+function fcamFadeOnIt(o) {
+  const c = fcamMeshes.get(o); if (!c || c.many) return null;
+  const B = c.box, kin = [o], e = FCAM_FLAT;
+  for (const q of fcamNear) {
+    const b = q.box; if (q.o === o || q.many) continue;
+    if (b[0] < B[0] - e || b[3] > B[3] + e || b[2] < B[2] - e || b[5] > B[5] + e || b[1] < B[1] - e || b[4] > B[4] + e) continue;
+    let on = false;
+    for (let a = 0; a < 3 && !on; a++) on = b[3 + a] - b[a] < e && (Math.abs(b[a] - B[3 + a]) < e || Math.abs(b[3 + a] - B[a]) < e);
+    if (on && !fcamFades.has(q.o) && !fcamVehicleOf(q.o) && fcamFadeable(q.o)) kin.push(q.o);
+  }
+  return kin.length > 1 ? kin : null;
+}
 const FCAM_KIN_A_LOOK = 12;
 function fcamFadeKin(o) {
   const rest = fcamFadeThing(o);
   if (rest) return rest;
-  if (!o.userData || !o.userData.mlLook || !o.parent) return null;
+  if (!o.userData || !o.userData.mlLook || !o.parent) return fcamFadeOnIt(o);
   const kin = [];
   o.parent.traverse(q => { if (q.isMesh && q.visible && q.geometry && q.geometry.attributes.position && q.geometry.attributes.position.count && fcamFadeable(q)) kin.push(q); });
   return kin;
@@ -1346,11 +1369,11 @@ function fcamFadeStep(T, dt) {
     let ax = 0, az = 0;
     if (W && gone < 0.5) { ax = (T.x - W.t.x) / gone * 0.3; az = (T.z - W.t.z) / gone * 0.3; const l = Math.hypot(ax, az); if (l > 0.05) { const k = Math.max(0, Math.min(l, fcamCast(T, { x: ax / l, y: 0, z: az / l }, 0, l + FCAM_AHEAD_KEEP) - FCAM_AHEAD_KEEP)) / l; ax *= k; az *= k; } }
     const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + ax * p, tz: T.z + az * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
-    let begun = 0;
+    let begun = 0, beside = false;
     const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now); close.clear(); fcamCarried(); fcamHeld.push(...rows);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
     for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);
-    for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
+    for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && !fcamBeside(c.o) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -1367,13 +1390,18 @@ function fcamFadeStep(T, dt) {
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
         if ((hand || ahead || dy < 0) && fcamHisMachine(c.o)) continue;
+        if (fcamBeside(c.o)) { if (hand || ahead || dy < 0) continue; beside = true; if (!(V.besideT > FCAM_BESIDE_S)) continue; }
         begun += fcamFadeKeep(c.o, now);
       }
     }
+    V.besideT = beside ? (V.besideT || 0) + Math.min(gone, 0.2) : 0;
   }
+  // (what had faded as he walked up to it is whole again as he takes his seat, however near the lens is to it)
+  const own = T ? fcamOwn : null;
   for (const [o, f] of fcamFades) {
     // (the lens is right at it or going through it, a door's leaf: it stays faded until the lens is clear of it)
-    const c = T && f.k > 0 && f.hold < 0.2 ? fcamMeshes.get(o) : null;
+    const mine = own && fcamIsOwn(o); if (mine) f.hold = 0;
+    const c = T && !mine && f.k > 0 && f.hold < 0.2 ? fcamMeshes.get(o) : null;
     if (c && !fcamIsHis(o) && EXPLORE_ARM_AXES.some(ax => fcamMeshHit(c, fcamView.p, ax, 0, 0.6) < Infinity)) { f.hold = 0.2; if (fcamOpened.has(o)) fcamOpened.set(o, now + 300); }
     f.hold -= dt;
     const out = f.hold > 0;

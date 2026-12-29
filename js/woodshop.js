@@ -1313,7 +1313,7 @@ const WOOD_FLOOR = {
   woodlathe: { at: [10.2, -3.6, 0], size: [2.824, 1.822, 0.992], st: [-0.48, 0.70] },
   sanders: { at: [11.9, 2.6, -Math.PI / 2], size: [2.065, 1.788, 1.123], st: [0, 0.45] },
   woodbench: { at: [-2.8, 14.6, 0], size: [3.049, 1.441, 1.138], st: [0.10, 0.45] },
-  assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.45] },
+  assemblytable: { at: [-7.2, 12.9, 0], size: [1.92, 0.56, 0.8], st: [0, 0.52] },   // (st: he bends his knees at a table this low: at 0.45 his thighs were 7 cm in its edge)
   clamprack: { at: [-2.8, 19.4, Math.PI], size: [2.56, 2.08, 0.352], st: [0, 0.45] },
   spraybooth: { at: [-10.6, 18.4, Math.PI], size: [3.84, 3.84, 2.4], st: [0, 0.90] },
   dryingrack: { at: [-6.6, 19.0, Math.PI], size: [1.44, 2.56, 0.88], st: [0, 0.45] },

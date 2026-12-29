@@ -789,9 +789,8 @@ function buildWorkshop3D() {
       mmBox(wsGroup, 0.36, WS_EAVE - 2.7, 0.36, ductMat, hx + 0.25, 2.7, -1.8);
       [4.5, 8.5, 12.5, 16.5].forEach(y => mmBox(wsGroup, 0.42, 0.08, 0.44, strapMat, hx + 0.23, y, -1.8));
       const exhaustPuffs = mmGroup(wsGroup, hx + 0.25, WS_EAVE - 0.1, -1.8);
-      const puffMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.95, transparent: true, opacity: 0, depthWrite: false });
       const puffBalls = [0, 1, 2].map(i => {
-        const m = new THREE.Mesh(new THREE.SphereGeometry(0.18 + i * 0.05, 8, 6), puffMat.clone());
+        const m = steamPuff(0.18 + i * 0.05, 0xdde3ea);
         m.userData.phase = i / 3;
         exhaustPuffs.add(m);
         return m;
@@ -843,8 +842,7 @@ function buildWorkshop3D() {
           p.visible = true;
           const u = (now * 0.45 + p.userData.phase) % 1;
           p.position.set(Math.sin(u * 6 + p.userData.phase * 5) * 0.18, u * 2.1, Math.cos(u * 5) * 0.12);
-          p.scale.setScalar(0.8 + u * 1.4);
-          p.material.opacity = (1 - u) * 0.32;
+          steamPuffAt(p, 0.8 + u * 1.7, 0.5 * steamFade(u));
         });
       });
       if (typeof dressBuilding === 'function') dressBuilding(wsGroup, [[roofMat, 'metalroof', 1.2], [plinth, 'stone', 2]]);

@@ -35,7 +35,7 @@ describe('the airplane out of bay 1', () => {
   });
   it('the lakeside reeds stand where the lake begins now, none on the gravel', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../js/realism.js'), 'utf8');
-    assert.match(src, /rz = siteShoreZ\(rx\) \+ 0\.1[\s\S]{0,60}shoreGroundEdge\(rx, rz\) < 0\.8/);
+    assert.match(src, /rz = offShorePaving\(rx, siteShoreZ\(rx\) \+ 0\.1[\s\S]{0,140}shoreGroundEdge\(rx, rz\) < 0\.8/);
   });
   it('no wild flowers on the hangar\'s concrete, and none of them solid', () => {
     const fs = require('fs'), path = require('path'), src = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8');

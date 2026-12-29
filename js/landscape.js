@@ -452,6 +452,8 @@ async function workFirewoodPileOnce(pile) {
       if (!pile) return 0;
       const atPile = { x: pile.x - 1.2, z: pile.z };
       if (pile.unsplit > 0 && !(await walkTo(atPile))) return 0;
+      if (pile.unsplit > 0 && typeof holdJobTool === 'function' && !(await holdJobTool(/^(?!.*pick ?ax).*(\baxe\b|hatchet)/i, 'normal'))) return 0;   // (with the axe in his hands, or later)
+      if (pile.unsplit > 0 && !arrivedAt(atPile) && !(await walkTo(atPile))) return 0;
       state.moodTitle = 'Bucking and splitting the wood';
       while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
@@ -555,7 +557,10 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
       const tree = nearestTree(x, z);
       if (!tree || !startJob(tree.x, tree.z)) return false;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(axe);
+        if (typeof holdJobTool === 'function' && !(await holdJobTool({ test: n => n === axe }, 'normal'))) {   // (no axe in his hands, no tree felled: BUG-689)
+          state.speechBubble = 'I can\'t get at my axe right now. The tree can wait.';
+          return false;
+        }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a tree in the valley';
         const stump = { x: tree.x - 1.2, z: tree.z };

@@ -81,8 +81,9 @@ const farmCoopSpot = (x, z, dx, dz) => { const f = farmInFlip('coop'); return { 
 async function farmCoopGather(eggs, ms) {
       const N = FARM_COOP.nest, C = farmCoop, lie = Math.min(30, eggs), basket = farmCoopPiece('basket'), one = farmLifeEgg(); if (!basket || !one) return null;
       const heap = new THREE.InstancedMesh(one.geometry, one.material, 30), M = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(); heap.count = 0; for (let i = 0; i < 30; i++) { const r = i < 18 ? 0.02 + 0.075 * Math.sqrt((i + 0.5) / 18) : 0.02 + 0.06 * Math.sqrt((i - 17.5) / 12), a = i * 2.4; heap.setMatrixAt(i, M.compose(new THREE.Vector3(Math.cos(a) * r, i < 18 ? 0.018 : 0.055, Math.sin(a) * r), q.setFromEuler(E.set(1.4, a, 0)), new THREE.Vector3(1, 1, 1))); } basket.add(heap);
+      { const b = new THREE.Box3().setFromObject(basket), s = basket.scale.x; basket.userData.hangAt = [0, b.max.y / s - 0.01, 0]; basket.userData.hangLeft = true; }   // (it hung in the air between his palms, the one in the nest and the other at his knee)
       setCarriedObject(basket, 0, { inHand: true }); const egg = new THREE.Mesh(one.geometry, one.material); egg.scale.copy(one.scale); egg.userData.solidPass = 'in his hand'; scene.add(egg); egg.visible = false;
-      const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), P = new THREE.Vector3(); let ok = true;
+      const A = new THREE.Vector3(), B = new THREE.Vector3(), H = new THREE.Vector3(), P = new THREE.Vector3(), Lh = new THREE.Vector3(); let ok = true;
       try {
         if (typeof hensNested === 'function' && hensNested() && (await farm2StandAt(farmCoopSpot(-0.45, 0, -1, -0.15)))) for (const t = keloClock(); hensNested() && t() < 9000;) await keloNextFrame();   // (they hop out first: he does not reach under them)
         for (let s = 0; s < 2 && ok; s++) {
@@ -92,7 +93,7 @@ async function farmCoopGather(eggs, ms) {
           for (const i of mine) {
             if (i % 2 !== level) { level = i % 2; keloDoing(level ? 'workMid' : 'workLow'); await farmPause(500); }
             const c = keloClock(); let had = false;
-            const hand = () => { const k = Math.min(1, c() / each), e = farmLifeSmooth; farmCoopEggAt(i, A); A.y += 0.05; basket.getWorldPosition(B); B.y += 0.22 * FARM_U; const f = k < 0.36 ? 1 - e(k / 0.36) : k < 0.5 ? 0 : e((k - 0.5) / 0.38); H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.1 * FARM_U; return { l: null, r: H }; };
+            const hand = () => { const k = Math.min(1, c() / each), e = farmLifeSmooth; farmCoopEggAt(i, A); A.y += 0.05; basket.getWorldPosition(B); B.y += 0.22 * FARM_U; const f = k < 0.36 ? 1 - e(k / 0.36) : k < 0.5 ? 0 : e((k - 0.5) / 0.38); H.lerpVectors(A, B, f); H.y += Math.sin(Math.PI * f) * 0.1 * FARM_U; keloGroup.localToWorld(Lh.set(-0.2, KELO_SHOULDER.y - 0.22, 0.5)); return { l: Lh, r: H, own: true }; };
             setKeloReach(hand, each + 4000, { held: true }); const T = () => { const k = c() / each; egg.visible = k >= 0.46 && k < 0.9; if (egg.visible) { keloRightHand.localToWorld(P.set(0, -KELO_PALM, 0)); egg.position.copy(P); } if (k >= 0.46 && !had) { had = true; C.gone.add(i); farmCoopHide(i); } };
             try { while (c() < each) { await keloNextFrame(); T(); if (state.riding) { ok = false; break; } } } finally { clearKeloReach(hand); } heap.count = Math.min(30, heap.count + 1); if (!ok) break;
           }

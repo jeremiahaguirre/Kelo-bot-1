@@ -144,6 +144,7 @@ const REAL_MODELS = [
   { re: /^(?!.*(sticks?|\bbags?\b|chocolate)).*\bpretzels?\b/, file: 'items/soft-pretzel.glb', metres: 0.155 },
   { re: /^(?!.*(sauce|seasoning|shells?|\bkit\b)).*\btacos?\b/, file: 'items/fish-tacos.glb', metres: 0.2 },
   // LA's food trucks and stalls (js/ladowntown.js, js/lacoast.js)
+  { re: /^a print scraper$/, file: 'items/print-scraper.glb', metres: 0.205 },   // (on the 3D printer's bench, js/printer.js)
   { re: /\bcorn ?dogs?\b/, file: 'items/corn-dog.glb', metres: 0.216 },
   { re: /\bfunnel cakes?\b/, file: 'items/funnel-cake.glb', metres: 0.229 },
   { re: /^(?!.*(\bbowls?\b|spinner|dressing|tongs|servers?|\bforks?\b|seeds?|\bkit\b)).*\bsalads?\b/, file: 'items/salad-bowl.glb', metres: 0.185 },
@@ -218,6 +219,9 @@ function realModelEntry(lower) {
 // recently used REAL_MODEL_KEEP stay in memory.
 const REAL_MODEL_LOADS_AT_ONCE = 2;
 const REAL_MODEL_KEEP = 14;
+// One asked for a moment ago is kept however many there are: with 14 others on show it was forgotten in the very moment it was there, before whoever
+// had asked for it could take it, and he ate nothing, or the whole loaf (BUG-689)
+const REAL_MODEL_FRESH_MS = 120000;
 const realModelQueue = [];
 let realModelLoading = 0;
 
@@ -239,7 +243,7 @@ function loadRealModelFile(entry) {
           if (typeof surfaceRealModel === 'function') surfaceRealModel(model, entry.file);
           const ready = warm => {
             rec.warm = warm;
-            rec.scene = model;
+            rec.scene = model; rec.usedAt = Date.now();
             resolve(model);
             document.dispatchEvent(new CustomEvent('kelo-real-model', { detail: { file: entry.file } }));
             realModelLoadDone();
@@ -279,7 +283,7 @@ function trimRealModelCache() {
       const inUse = new Set();
       scene.traverse(o => { if (o.userData && o.userData.realModelFile) inUse.add(o.userData.realModelFile); });
       const kept = new Set(REAL_MODELS.filter(e => e.keep).map(e => e.file));
-      loaded.filter(([file]) => !inUse.has(file) && !kept.has(file)).sort((a, b) => a[1].usedAt - b[1].usedAt)
+      loaded.filter(([file, r]) => !inUse.has(file) && !kept.has(file) && Date.now() - r.usedAt > REAL_MODEL_FRESH_MS).sort((a, b) => a[1].usedAt - b[1].usedAt)
         .slice(0, loaded.length - REAL_MODEL_KEEP)
         .forEach(([file, r]) => {
           r.scene.traverse(o => {

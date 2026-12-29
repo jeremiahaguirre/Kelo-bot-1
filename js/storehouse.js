@@ -1306,6 +1306,7 @@ async function fetchFromStorehouse(matchName, opts = {}) {
       if (!item) return null;
       // Never from inside another indoor trip (a Workshop visit, say): goIndoors would queue this trip behind
       // the one still running, which waits for this one, and both would wait for ever
+      if (typeof interiorVisitOver === 'function') await interiorVisitOver();
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) {
         console.warn('fetchFromStorehouse: called during another indoor trip; fetch it before the trip', item.name);
         return null;

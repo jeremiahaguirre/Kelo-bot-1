@@ -1,13 +1,13 @@
 'use strict';
 // js/needs.js eatSomething: in his garden he picked nothing and bit nothing, he stood with a whole basket in his arms for minutes.
-// Now he stands at the food's own bed, takes one at a time off it and eats it smaller.
+// Now he stands at the food's own bed, takes one at a time off it and eats it bite by bite (js/bites.js; BUG-689).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
 describe('a meal in the garden', () => {
   it('each food has its bed, and he stands beside it, his face to it', () => {
     const { run } = loadBundle();
-    const r = JSON.parse(run(`JSON.stringify(state.gardenPlots.map((p, i) => ({ name: p.name, bite: Boolean(GARDEN_BITES[p.name]), b: gardenBedOf(p.name), bed: PC_BEDS[i] })))`));
+    const r = JSON.parse(run(`JSON.stringify(state.gardenPlots.map((p, i) => ({ name: p.name, bite: Boolean(BITE_FOODS[p.name]), b: gardenBedOf(p.name), bed: PC_BEDS[i] })))`));
     assert.equal(r.length, 4);
     for (const p of r) {
       assert.ok(p.bite, p.name);
@@ -16,19 +16,23 @@ describe('a meal in the garden', () => {
       assert.ok(Math.cos(p.b.yaw) * dz > 0, p.name + ': he faces the bed');
     }
   });
-  it('he picks one, eats it smaller bite by bite, and takes another', async () => {
+  it('he picks one, turns off the bed, eats it bite by bite at his mouth, and takes another', async () => {
     const { run } = loadBundle();
-    const r = JSON.parse(await run(`(async () => { const log = []; let held = null;
-      keloStay = async () => { log.push(held && [held.id, held.scale.x, state.proceduralMotion && state.proceduralMotion.clip]); return true; };
-      gardenBite = () => ({ id: (gardenBite.n = (gardenBite.n || 0) + 1), scale: { x: 1, setScalar(v) { this.x = v; } } });
+    const r = JSON.parse(await run(`(async () => { const log = []; let held = null, n = 0;
+      keloStay = async () => { log.push(held && [held.id, held.userData.bite, state.proceduralMotion && state.proceduralMotion.clip, state.botRotY]); return true; };
+      biteFood = food => ({ id: ++n, userData: { bite: 0, biteStates: BITE_FOODS[food].states, eatAct: BITE_FOODS[food].act }, traverse() {} });
+      eatAtMouth = () => true;
       setCarriedObject = o => { held = o; };
-      const ok = await eatFromTheBed('Carrots', { at: {} }, 72000);
-      return JSON.stringify({ ok, log, held, pose: state.microPose }); })()`));
+      const ok = await eatFromTheBed('Blueberries', { at: {}, yaw: 1, turn: 1.3 });
+      return JSON.stringify({ ok, log, held, pose: state.microPose, states: BITE_FOODS.Blueberries.states }); })()`));
     assert.equal(r.ok, true); assert.equal(r.held, null); assert.equal(r.pose, 'normal');
     assert.deepEqual([...new Set(r.log.map(l => l[0]))], [1, 2]);
     const one = r.log.filter(l => l[0] === 1);
-    assert.equal(one[0][2], null, 'picked first'); assert.equal(one[1][2], 'eatStand');
-    for (let i = 2; i < one.length; i++) assert.ok(one[i][1] < one[i - 1][1], 'smaller');
+    assert.equal(one[0][2], null, 'picked first'); assert.equal(one[0][3], 1, 'his face to the bed'); assert.equal(one[1][2], 'eatPalm'); assert.ok(Math.abs(one[1][3] - 2.3) < 1e-9, 'then off it, so that it is seen');
+    const bites = [...new Set(one.map(l => l[1]))]; assert.deepEqual(bites, bites.slice().sort((a, b) => a - b)); assert.equal(Math.max(...bites), r.states - 2, 'less of it every time');
+  });
+  it('with the model not there he eats nothing that cannot be seen', async () => {
+    const { run } = loadBundle(); assert.equal(await run(`(async () => { keloStay = async () => true; return eatFromTheBed('Carrots', { at: {}, yaw: 0, turn: 1 }); })()`), false);
   });
   it('in the cafe he orders the food, not what stood on the card', async () => {
     const { run } = loadBundle();

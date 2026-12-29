@@ -35,9 +35,9 @@ const READY_DEEDS = [
   { key: 'overlook', title: 'Looking out over the valley', emoji: '🏔️', place: 'the mountain overlook', spot: () => TOWN_LOCATIONS.east_cliff, face: () => ({ x: 0, z: -60 }), act: 'look',
     about: 'the view from the slopes', wonder: 'Why does everything look tidier from far away?', say: 'You can see right down to the yards from up here.',
     diary: 'I walked up the slopes north of the valley and looked back down at everything I know.' },
-  { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
-    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'If there is gold in here, it hides well.',
-    diary: 'I went all the way up to the gold vein, crouched down and had a close look at the ground. No gold to be seen, but a good walk.' },
+  { key: 'vein', title: 'A close look at the gold vein', emoji: '⛏️', place: 'the gold vein in the north-west foothills', spot: () => TOWN_LOCATIONS.mountain_peak, face: () => goldVeinSpot(), act: 'inspect',   // (the card said he drilled: the drill in his fist hung beside his leg and touched nothing)
+    about: 'gold', wonder: 'Why do people value gold because it is scarce, when I like it because it never corrodes?', say: 'There it is: threads of gold, thinner than my wiring, in white quartz.',
+    diary: 'I went all the way up to the gold vein, crouched down and had a close look at the rock. A band of white quartz runs through it, with threads and grains of gold in it. I left them where they are.' },
   // (a visit: the door, the counter and the seat are the cafe's own, js/interiors.js)
   { key: 'cafe', title: 'A visit to Bean & Byte', emoji: '☕', place: 'the cafe', visit: 'cafe', spot: () => TOWN_LOCATIONS.cafe,
     about: 'the sound of the cafe', wonder: 'Why does an espresso machine sound like rain far out at sea?', say: 'I missed the hiss of the steam wand.' }
@@ -70,13 +70,46 @@ function readyThought(about, emoji = '💭') {
       return { key: 'think', title: `Thinking about ${what}`, emoji, act: 'think', about: what, say: `I want to think about ${what} for a bit.`, diary: `I stood still for a while and thought about ${what}.` };
     }
 
+// Where standing about is in the way: before a door, on a road or its edge (footpaths are for standing on)
+function standsInTheWay(x, z) {
+      const road = typeof keloRoadAt === 'function' ? keloRoadAt(x, z, 0.8) : null;
+      if (road && road.kind !== 'path' && !road.walkOnly) return true;
+      return Object.values(TOWN_LOCATIONS).some(p => p.building && Math.hypot(p.x - x, p.z - z) < 2.6 && !readyThinkAt().some(q => Math.hypot(q.x - p.x, q.z - p.z) < 0.1));
+    }
+// Where he goes to think when he stands in the way or is on his way somewhere: by the water, the flowers, the Pit's rail
+const readyThinkAt = () => [TOWN_LOCATIONS.shoreline, FLOWER_PATCH.stands[0], PIT_EDGE].map(p => ({ x: p.x, z: p.z }));
+function readyThinkSpot() {
+      const p = state.botPos, t = state.targetPos;
+      if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return null;   // (he thinks in his chair)
+      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return null;
+      if (!standsInTheWay(p.x, p.z) && !(t && Math.hypot(t.x - p.x, t.z - p.z) > 1.5)) return null;
+      return readyThinkAt().sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    }
+
+// The card once a thing is done: nobody took it down, and "Sitting by the lake" stood over him on his feet until the next idea came, 10 s and more
+// (BUG-690). Free, standing still and in no pose for two seconds, he is "At the lakeshore", whatever the card named him doing
+const idleCard = { was: '', since: 0 };
+function idleCardTick(now = Date.now()) {
+      const t = String(state.moodTitle || ''), p = state.botPos, q = state.targetPos;
+      const idle = keloIsFree() && !state.isWalking && !state.riding && !state.isSleeping && !state.isCollectingMail && (state.microPose || 'normal') === 'normal'
+        && !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1) && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
+        && !(typeof keloClipActive === 'function' && keloClipActive()) && !(typeof carriedObject !== 'undefined' && carriedObject);
+      if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
+      if (now - idleCard.since < 2000 || !/^([A-Z][a-z]+ing|A close look|Off to|Heading)\b/.test(t)) return false;
+      state.moodTitle = idleCard.was = `At ${currentPlaceLabel()}`.slice(0, 80);
+      if (typeof renderAllUI === 'function') renderAllUI();
+      return true;
+    }
+if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
+
 // Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
 async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {
       if (!deed || !keloIsFree()) return false;
       if (deed.visit) { directKeloToActivity(deed.visit, deed.say, originLabel); return true; }
       state.isBusy = true;
       try {
-        const at = deed.spot ? deed.spot() : null, spot = at && { x: at.x, z: at.z };
+        const aside = deed.spot ? null : readyThinkSpot(), at = deed.spot ? deed.spot() : aside, spot = at && { x: at.x, z: at.z };
+        if (aside) deed = { ...deed, place: 'a quiet spot' };
         state.autonomyTag = originLabel;
         state.moodEmoji = deed.emoji;
         state.microPose = 'normal';

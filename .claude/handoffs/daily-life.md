@@ -16,6 +16,9 @@ Played (answered after half an hour of his day): seed 7, 7:00 to 9:59: NetNode 3
 NetNode 7 (Daily life #1's unanswered day before: 86, live 113); no pastime twice within 3 h; welded two pieces to the end (one 21:30 to 21:53, the Mushroom Dome 22:18 to 22:40); slept once, 21:53; built on the ultralight airplane, staked the runway; 46 letters answered; standing free 34 min, on foot 143 min; stale cards 2 (13 s); 0 page errors, 0 things held that no step names. The earlier days were unanswered, so only the NetNode number and the repeats may be set beside it, with care.
 Found there: "A survey kit ... arrived at pickup!" stood 117 min over real staking (cured in js/roadworks.js rwWalkWith after the run, NOT played); mail tried 17 times for nothing (2586 u walked; 20 answers were not taken, cause not looked for: perhaps the post office was full); the survey kit goes back to the Storehouse after every one of 8 sections.
 
+### Whole day, the farm with its year running, day 110, answered (same site); full: daily-life/bfa-*.txt
+He farms by himself: all three fields ploughed, disced, fertilized and seeded in the one day; cows fed, milk, eggs, a parcel run to the lighthouse site, one LA trip with the penthouse. NetNode 3; slept 15:07, 18:10 (LA) and 22:03; welding under way only as a plan (wire, gas, gloves asked for in the evening); 15 of 15 letters answered; standing free 13 min; 0 stale cards; 0 page errors; 0 things held that no step names; 255 min of riding. Rowing shows again after 46 and 39 min in the table (cards; as a practice he picked it twice, 7:01 and 19:22). Not compared with live yet.
+
 ## Next, in this order
 1. The whole answered days B7a, BFa (tables below when they are in): welds to the end? bed at night? 2. The same unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
 

@@ -664,18 +664,18 @@ function plantPreflight(kind, use) {
 // At the plant's own panel: he turns to it, one hand rests on it and the other goes from button to button. Returns the
 // release. (He stood with his arms down before a plain wall for as long as the card said weighing, mixing, loading.)
 const PLANT_BUTTONS = [[0.24, -0.1], [0.35, -0.1], [0.24, -0.22], [0.1, 0.12], [0.35, -0.22]];   // units across the face and up it: four buttons and the screen
-// To the panel. Not there: round to the open ground in front of it first, and from there. (He stands so close to its cabinet that the way ended at the
-// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, and no road was paved, BUG-585)
+// To the panel: to the open ground in front of it first, and from there up to it. (He stands so close to its cabinet that the way ended at the
+// nearest free ground, and from the west that is behind it, 1.4 u off: the asphalt plant never started, BUG-585; sent straight to it first
+// and round only after that, he stood behind the cabinet for 213 s and waited for the way to open, his arm in its post)
 async function plantToPanel(kind, c) {
       const off = () => Math.hypot(state.botPos.x - c.x, state.botPos.z - c.z), p = plantSpot(kind, 'panel');
+      if (Number.isFinite(p.x) && off() > 1) {
+        const L = Math.hypot(c.x - p.x, c.z - p.z) || 1;
+        state.targetPos = { x: c.x + (c.x - p.x) / L * 1.6, z: c.z + (c.z - p.z) / L * 1.6 };
+        if ((await waitForArrival(60000)) === false && off() > 3) return false;
+      }
       state.targetPos = { x: c.x, z: c.z };
-      const there = (await waitForArrival(60000)) !== false && off() <= 1;
-      if (there || off() > 12 || !Number.isFinite(p.x)) return there;
-      const L = Math.hypot(c.x - p.x, c.z - p.z) || 1;
-      state.targetPos = { x: c.x + (c.x - p.x) / L * 1.6, z: c.z + (c.z - p.z) / L * 1.6 };
-      if ((await waitForArrival(30000)) === false && off() > 3) return off() <= 1;
-      state.targetPos = { x: c.x, z: c.z };
-      return (await waitForArrival(30000)) !== false && off() <= 1;
+      return (await waitForArrival(60000)) !== false && off() <= 1;
     }
 async function plantAtPanel(kind) {
       const c = plantSpot(kind, 'control'), p = plantSpot(kind, 'panel');
@@ -854,9 +854,7 @@ async function runAsphaltPlant(why = '', originLabel = 'Running the Asphalt Plan
         letGo();
         plantSay('asphalt', 'Bringing the dump truck under the silo', 'Truck under the silo gate...');
         if ((await plantBringTruck(truck, plantSpot('asphalt', 'bay'), 'Driving the dump truck under the silo')) === false) return 'truck-out-of-reach';
-        state.targetPos = { x: ctl.x, z: ctl.z };
-        await waitForArrival(60000);
-        if (Math.hypot(state.botPos.x - ctl.x, state.botPos.z - ctl.z) > 1) return 'controls-out-of-reach';
+        if (!(await plantToPanel('asphalt', ctl))) return 'controls-out-of-reach';
         letGo = await plantAtPanel('asphalt');
         V.gate = true; V.steam = true;
         truck.charging = true;
@@ -1148,7 +1146,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
           { stage: 'pouring', tool: /shovel|spade/i, pose: 'digging', say: 'Now the concrete: down the chute and spread with the shovel, right into the corners.', title: 'Pouring the concrete' },
           { stage: 'screeded', tool: /screed|bull float|concrete float/i, pose: 'digging', say: 'Screed it off level with the straight board, then float it smooth and cut the joints.', title: 'Screeding and floating' }
         ];
-        const steps = 4;
+        const steps = Math.max(4, Math.ceil(len / 2.5));   // (at most two and a half game minutes on one spot: BUG-696)
         // (the screed is laid ready beside the forms before the concrete goes in)
         if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3), stages[1].tool);
         for (const st of stages) {

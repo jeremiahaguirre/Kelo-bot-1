@@ -180,7 +180,7 @@ for i, (x, z) in enumerate(((-0.54, -0.19), (0.54, -0.19), (-0.54, 0.19), (0.54,
 for i, z in enumerate((-0.19, 0.19)):
     box('rail_%d' % i, 0, 0.27, z, 1.08, 0.08, 0.03, M['wood'])
 empty('mark_work', 0, 0.35, 0)
-empty('mark_stand', 0, 0, 0.45)
+empty('mark_stand', 0, 0, 0.52)   # (his knees bend at a table this low: at 0.45 his thighs were in its edge)
 export('wood-assemblytable')
 
 # --- Lumber rack: three posts, arms at four levels, long rough boards; what he takes is at waist height ---

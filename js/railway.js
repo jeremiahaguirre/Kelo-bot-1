@@ -163,11 +163,12 @@ function railLinePoints() {
       for (let k = 4; k <= 40; k += 4) pts.push({ x: b.x + dx / l * k, y: b.y, z: b.z + dz / l * k });
       return pts;
     }
-// Where he stands at the Trade Counter: outside its door (facing it), and the counter inside
+// Where he stands at the Trade Counter: at the ledge under its window, and where his hand lies on it (he stood at its shut door and reached for a counter in the wall)
+const tradeLedgeY = () => { const T = SITE.tradeCounter; return getAnalyticalGroundHeight(T.x + 2, T.z + T.d / 2 + 1.4) + 0.88 * SITE.unitsPerMetre; };   // (0.88 m over the ground he stands on)
 function tradeCounterSpot() {
       if (!laExpansionOn()) return null;
-      const T = SITE.tradeCounter, y = getAnalyticalGroundHeight(T.x, T.z) + 0.4;
-      return { x: T.door.x - 4.6, z: T.door.z + 1.6, rotY: Math.PI, counter: { x: T.x, y: y + 1.1 * SITE.unitsPerMetre, z: T.z + T.d / 2 - 2.2 }, name: 'Trade Counter' };
+      const T = SITE.tradeCounter;
+      return { x: T.x + 2, z: T.z + T.d / 2 + 1.4, rotY: Math.PI, counter: { x: T.x + 2.2, y: tradeLedgeY() + 0.05, z: T.z + T.d / 2 + 0.72 }, name: 'Trade Counter' };
     }
 // For the LA expansion (built on its own branch): where its pieces stand on the home map. Each returns
 // null while the expansion is off.
@@ -299,7 +300,9 @@ function railBuild3D() {
         add(new THREE.BoxGeometry(1.0 * PU, 2.2 * PU, 0.12), M.dark, T.door.x - 4.6, y + 0.4 + 1.1 * PU, T.z + T.d / 2 + 0.08, 0, 'Trade Counter: door');
         add(new THREE.BoxGeometry(T.w + 1.2, 0.2, 2.4), std(0x2f6f4f, 0.7), T.x, y + 0.4 + 2.8 * PU, T.z + T.d / 2 + 1.1, 0, 'Trade Counter: awning');
         if (typeof makeSignMesh === 'function') { const s = makeSignMesh('TRADE COUNTER', { bg: '#2f6f4f', fg: '#ffffff', width: 7.2, height: 1.1 }); s.position.set(T.x, y + 0.4 + H - 0.9, T.z + T.d / 2 + 0.12); railGroup.add(s); }
-        railTradeObstacle = { x: T.x, z: T.z, r: Math.max(T.w, T.d) / 2, tradeCounter: true };
+        add(new THREE.BoxGeometry(T.w * 0.6 - 0.6, 0.08, 0.8), M.dark, T.x + 2, tradeLedgeY() - 0.04, T.z + T.d / 2 + 0.5, 0, 'Trade Counter: ledge');
+        [-1, 1].forEach(s => add(new THREE.BoxGeometry(0.1, 0.5, 0.6), M.dark, T.x + 2 + s * 3, tradeLedgeY() - 0.33, T.z + T.d / 2 + 0.38, 0, 'Trade Counter: ledge bracket'));
+        railTradeObstacle = obstacleBox(T.x, T.z + 0.45, T.w / 2 + 0.3, T.d / 2 + 0.45, { tradeCounter: true });   // (as big as it is, the ledge with it: a circle of 7 kept him 2.2 before its front)
         if (typeof worldObstacles !== 'undefined') worldObstacles.push(railTradeObstacle);
       }
       scene.add(railGroup);

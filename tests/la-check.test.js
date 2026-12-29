@@ -113,9 +113,30 @@ describe('hatches and food trucks (2026-12-29)', () => {
     assert.equal(meets(T, 0.31, 0.5, zf + 0.5, zf - 0.1), true);   // (under the counter it is closed)
     const top = Math.max(...T.flat().filter(p => p[1] < 0.96 && p[2] > zf + 0.2).map(p => p[1])); assert.ok(Math.abs(top - 0.9425) < 0.01, String(top));
   });
+  const TABLE = (() => { const s = fs.readFileSync(path.join(root, 'js/lacoast.js'), 'utf8'); return new Function('LA_U', s.match(/const LA_TABLE = .*/)[0] + ' return LA_TABLE;')(1.6); })();
+  const inBox = (T, lo, hi) => T.some(t => [0, 1, 2].every(c => Math.max(...t.map(p => p[c])) > lo[c] && Math.min(...t.map(p => p[c])) < hi[c]));
+  it('the tables are as big as real ones, the game knows their size, and there is room for his legs under them', () => {
+    const P = tris('picnic-table.glb'), C = tris('cafe-table.glb'), top = T => Math.max(...T.flat().map(p => p[1])), low = T => Math.min(...T.flat().map(p => p[1]));
+    assert.ok(Math.abs(top(P) - 0.762) < 0.003 && Math.abs(top(C) - 0.75) < 0.003); assert.ok(Math.abs(low(P)) < 0.004 && Math.abs(low(C)) < 0.004, 'they stand on the ground');
+    assert.ok(Math.abs(TABLE.picnic.top / 1.6 - top(P)) < 0.003 && Math.abs(TABLE.cafe.top / 1.6 - top(C)) < 0.003);
+    const bench = P.flat().filter(p => p[1] < 0.6 && p[2] > 0.52 && Math.abs(p[0]) > 0.8); assert.ok(Math.abs(Math.max(...bench.map(p => p[1])) - TABLE.picnic.bench / 1.6) < 0.003); assert.ok(Math.max(...bench.map(p => p[2])) > TABLE.picnic.at / 1.6 && Math.min(...bench.map(p => p[2])) < TABLE.picnic.at / 1.6, 'he sits on its boards');
+    const x = TABLE.picnic.along / 1.6; assert.equal(inBox(P, [x - 0.12, 0.02, 0.25], [x + 0.2, 0.66, 0.46]), false, 'nothing where his legs are'); assert.ok(x + 0.3 > TABLE.picnic.end / 1.6, 'near enough to the end to swing them round it');
+    const a = TABLE.cafe.at / 1.6; assert.equal(inBox(C, [-0.2, 0.06, a - 0.36], [0.2, 0.68, a]), false);
+  });
+  it('at a table his hands are over its top all the while, bites and all, and nothing of it is left on when he is up', async () => {
+    const ctx = createGameContext([]); runInCtx(ctx, `var LA_CURB = 0.15, KELO_LEG_Y = 1.04, KELO_THIGH_R = 0.1, LA_BUILDERS = [], reachNow = null, clockMs = 0, indoorTrip = { pos: { x: 1, y: 0.15, z: 2 } }, LA_TABLE = ${JSON.stringify(TABLE)}; function laOnReady() {} function keloAction() { return true; }`);
+    for (const f of ['latrain', 'latrip']) loadScript(ctx, `js/${f}.js`);
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { laTrip.phase = 'la'; laTrip.abort = false; keloClock = () => () => clockMs; setKeloReach = f => { reachNow = f; }; clearKeloReach = () => { reachNow = null; };
+      THREE.Vector3.prototype.lerp = function (v, k) { this.x += (v.x - this.x) * k; this.y += (v.y - this.y) * k; this.z += (v.z - this.z) * k; return this; };
+      keloGroup = new THREE.Group(); const row = { userData: {} }, low = [], q = laChairAt({ x: 5, y: 0.21, z: 7, row }, 0), look = () => { keloGroup.position.set(indoorTrip.pos.x, indoorTrip.pos.y, indoorTrip.pos.z); keloGroup.rotation.y = indoorTrip.rotY; const h = reachNow(); low.push(h.l.y - q.top, h.r.y - q.top); };
+      keloMouth = { getWorldPosition: v => v.set(q.x, q.top + 0.3, q.z + 0.25) }; laTween = async (ms, f) => { for (let i = 0; i <= 10; i++) { f(i / 10); look(); } };
+      const S = await laTableSeat(q), kept = row.userData.fcamKeep, yaw = indoorTrip.rotY; S.eat(true); let up = 0; for (let i = 0; i < 60; i++) { clockMs += 100; look(); up = Math.max(up, reachNow().r.y - q.top); } S.eat(false); await S.up();
+      return JSON.stringify({ low: Math.min(...low), up, kept, yaw, after: [row.userData.fcamKeep, reachNow === null], at: [indoorTrip.pos.x, indoorTrip.pos.z] }); })()`));
+    assert.ok(r.low > 0.05, String(r.low)); assert.ok(r.up > 0.19, 'and up to his mouth'); assert.equal(r.kept, true); assert.equal(r.yaw, 0); assert.deepEqual(r.after, [false, true]); assert.deepEqual(r.at, [1, 2]);
+  });
   it('a truck sells what he can pay for, and nothing is wanted there without the money', () => {
     const s = fs.readFileSync(path.join(root, 'js/ladowntown.js'), 'utf8'), food = new Function(s.match(/const LA_TRUCK_FOOD = .*/)[0] + ' return LA_TRUCK_FOOD;')(), can = m => new Function('walletCanAfford', s.match(/const laTruckCan = .*/)[0] + ' return laTruckCan();')(n => m >= n);
     assert.equal(food.length, 3); assert.equal(Math.min(...food.map(f => f.price)), 8); assert.equal(can(8), true); assert.equal(can(7), false);
-    const lic = fs.readFileSync(path.join(root, 'assets/LICENSES.md'), 'utf8'); for (const f of ['pier-stand', 'tackle-stand', 'food-stall']) assert.match(lic, new RegExp(f));
+    const lic = fs.readFileSync(path.join(root, 'assets/LICENSES.md'), 'utf8'); for (const f of ['pier-stand', 'tackle-stand', 'food-stall', 'picnic-table', 'cafe-table']) assert.match(lic, new RegExp(f));
   });
 });

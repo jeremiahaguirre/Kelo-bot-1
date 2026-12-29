@@ -218,7 +218,7 @@ function wayKeptRun(K) {
 // (what js/agent.js runAutonomousLifeTick begins by its key alone, and is on no list)
 const WAY_BEGIN = {
   mail: () => pickUpMail('Checking the Mail'), dispose: () => disposeUnwanted(), plant: () => plantActivity(), shop: () => tendShop(), print: () => printOnMyOwn(), workshop: () => workshopOnMyOwn(), shopmaker: () => shopMakerOnMyOwn(), gadget: () => useGadgetOnMyOwn(), paint: () => paintOnMyOwn(),
-  codewish: () => wishForCode(), chore: () => choreOnMyOwn(), landscape: () => shapeTheValleyOnMyOwn(), ice: () => iceOuting(), snowman: () => buildSnowmanActivity(), campfirestory: () => summerCampfireStory(), repair: () => repairBalloon(), garden: () => { const job = plantCareJobNow(); return job ? job() : false; }
+  codewish: () => wishForCode(), chore: () => choreOnMyOwn(), trade: () => tradeCounterOnMyOwn(), landscape: () => shapeTheValleyOnMyOwn(), ice: () => iceOuting(), snowman: () => buildSnowmanActivity(), campfirestory: () => summerCampfireStory(), repair: () => repairBalloon(), garden: () => { const job = plantCareJobNow(); return job ? job() : false; }
 };
 // js/agent.js runAutonomousLifeTick, before anything else he would pick
 function wayKeptGo(now = Date.now()) {

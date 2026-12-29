@@ -1406,10 +1406,10 @@ function farmBuildFence() {
       let run = 0;
       runs.forEach(([ax, az, bx, bz]) => {
         const len = Math.hypot(bx - ax, bz - az);
-        const n = Math.ceil(len / step);
+        const n = Math.ceil(len / step - 1e-6);
         for (let k = 0; k <= n; k++) {
           const d = run + len * k / n;
-          if (d > upto) break;
+          if (d > upto + 1e-3) break;
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
           posts.push([x, getAnalyticalGroundHeight(x, z), z]);
           if (k) {

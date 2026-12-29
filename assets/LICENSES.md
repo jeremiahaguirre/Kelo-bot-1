@@ -85,6 +85,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/la-stands/pier-stand.glb` | A stand on LA's pier, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/tackle-stand.glb` | The pier's tackle stand, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/food-stall.glb` | A food stall on LA's boardwalk, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
+| `models/la-stands/picnic-table.glb` | A timber picnic table, 6 ft (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
+| `models/la-stands/cafe-table.glb` | A round cafe table (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
 | `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |
@@ -136,6 +138,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 
 | File | Used for |
 |---|---|
+| `workshop/garage-bikestand.glb` | the garage hall's bicycle repair stand (size of a Park Tool PRS-3.3-2 class shop stand, no brand marks): foot plate, post, arm, tray, clamp with its jaw and crank |
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
 | `workshop/wood-hand-tools.glb` | the woodshop bench's hand tools (No. 5 jack plane, bench chisel, panel saw, sanding block, steel rule, bar clamp), with a grip for each hand |

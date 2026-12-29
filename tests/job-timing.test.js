@@ -22,7 +22,7 @@ test('asked for the engine, the oil or the battery of a bicycle he says it has n
   const { run } = loadBundle();
   run(`state.vehicles = [{ id: 'b', name: 'A mountain bike', kind: 'bike', x: 0, z: 0 }]`);
   for (const s of ['engine', 'oil', 'battery']) { assert.equal(run(`WORKSHOP_MACHINES.garage.plan({ vehicle: state.vehicles[0], service: '${s}' })`), null, s); assert.match(run('state.speechBubble'), /no engine/); }
-  assert.ok(run(`WORKSHOP_MACHINES.garage.plan({ vehicle: state.vehicles[0], service: 'tires' }).stops.length > 3`));
+  assert.ok(run(`WORKSHOP_MACHINES.garage.plan({ vehicle: state.vehicles[0], service: 'tires' }).stops.length === 3`));
 });
 
 test('all field operations use actual strip counts, lengths and implement speeds', () => {

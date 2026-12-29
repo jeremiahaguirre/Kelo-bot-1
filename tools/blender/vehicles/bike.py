@@ -54,14 +54,18 @@ hose([tuple(v3(top - ax*.075, .028)), tuple(v3(low + ax*.01, .026)), tuple(v3(lo
 hose([tuple(v3(top - ax*.075, -.026)), tuple(v3(low, -.024)), (low.x+.05, low.y-.09, -.060), (front.x-.035, R+.085, -.064)], .0030, n=3)
 
 # --- Seatpost, the saddle on its rails and clamp, the red reflector on its bracket
-e = sad - su*.012; tube(sTop, e, .0135, A); cyl((e.x, e.y, -.020), (e.x, e.y, .020), .016, A, seg=10)
-for s in both(): rail([(sad.x-.115, SY-.030, .030), (sad.x-.07, SY-.050, .021), (sad.x+.05, SY-.050, .021), (sad.x+.13, SY-.022, .008)], .0036, S, .02, 5)
-box(e.x-.022, e.x+.022, e.y+.004, SY-.044, -.026, .026, A, .004)
-RG = []
-for x, w, h, d in ((-.150, .040, .000, .018), (-.140, .062, .003, .028), (-.10, .075, .002, .034), (-.05, .066, -.003, .034), (.0, .042, -.004, .032), (.06, .025, -.002, .030), (.12, .019, .0, .028), (.150, .015, -.002, .022), (.160, .008, -.008, .012)):
-    y = SY + h - .0; RG.append([(sad.x+x, y-(d if abs(u) < .99 else d*.9), w*u) for u in (-1, 0, 1)] + [(sad.x+x, y-.012, w*1.0)] + [(sad.x+x, y-.003, w*.80), (sad.x+x, y, w*.35), (sad.x+x, y-.002, 0), (sad.x+x, y, -w*.35), (sad.x+x, y-.003, -w*.80)] + [(sad.x+x, y-.012, -w*1.0)])
-loft(RG, 'saddle')
-r_ = V((e.x-.045, e.y-.012)); box(r_.x-.012, e.x, r_.y+.006, r_.y+.014, -.006, .006, B, 0); box(r_.x-.040, r_.x-.010, r_.y-.006, r_.y+.006, -.007, .007, B, 0); box(r_.x-.048, r_.x-.038, r_.y-.022, r_.y+.022, -.026, .026, B, .003); box(r_.x-.051, r_.x-.047, r_.y-.018, r_.y+.018, -.022, .022, 'lamp_red', 0)
+# (ctl_seatpost: post, saddle and reflector are one piece that slides up out of the seat tube, along its own line, for the repair stand's clamp: js/bikestand.js.
+# Down, 0.15 m of it are inside)
+post = empty('ctl_seatpost', (sTop.x, sTop.y, 0))
+with on(post), at(-sTop.x, -sTop.y):
+    e = sad - su*.012; tube(sTop - su*.150, e, .0135, A); cyl((e.x, e.y, -.020), (e.x, e.y, .020), .016, A, seg=10)
+    for s in both(): rail([(sad.x-.115, SY-.030, .030), (sad.x-.07, SY-.050, .021), (sad.x+.05, SY-.050, .021), (sad.x+.13, SY-.022, .008)], .0036, S, .02, 5)
+    box(e.x-.022, e.x+.022, e.y+.004, SY-.044, -.026, .026, A, .004)
+    RG = []
+    for x, w, h, d in ((-.150, .040, .000, .018), (-.140, .062, .003, .028), (-.10, .075, .002, .034), (-.05, .066, -.003, .034), (.0, .042, -.004, .032), (.06, .025, -.002, .030), (.12, .019, .0, .028), (.150, .015, -.002, .022), (.160, .008, -.008, .012)):
+        y = SY + h - .0; RG.append([(sad.x+x, y-(d if abs(u) < .99 else d*.9), w*u) for u in (-1, 0, 1)] + [(sad.x+x, y-.012, w*1.0)] + [(sad.x+x, y-.003, w*.80), (sad.x+x, y, w*.35), (sad.x+x, y-.002, 0), (sad.x+x, y, -w*.35), (sad.x+x, y-.003, -w*.80)] + [(sad.x+x, y-.012, -w*1.0)])
+    loft(RG, 'saddle')
+    r_ = V((e.x-.045, e.y-.012)); box(r_.x-.012, e.x, r_.y+.006, r_.y+.014, -.006, .006, B, 0); box(r_.x-.040, r_.x-.010, r_.y-.006, r_.y+.006, -.007, .007, B, 0); box(r_.x-.048, r_.x-.038, r_.y-.022, r_.y+.022, -.026, .026, B, .003); box(r_.x-.051, r_.x-.047, r_.y-.018, r_.y+.018, -.022, .022, 'lamp_red', 0)
 
 # --- The drive: cranks with the chainring, pedals on their axles; the chain, cassette, derailleur
 c1, c2 = V((.6*CR, -.8*CR)), V((-.6*CR, .8*CR)); ck = empty('ctl_cranks', (bb.x, bb.y, 0))

@@ -968,8 +968,12 @@ async function farm2OrchardRows(crop, fn) {
         if (k > 1 && j % k !== 0 && j !== rows.length - 1) continue;
         const dm = L.d0 + 1.75 + rows[j] * L.rowM + 1.75, a = farm2W(L.x0 + 1, dm), b = farm2W(L.x1 - 1, dm);
         if (!(await farmGo(j % 2 ? { x: b.x, z: b.z } : { x: a.x, z: a.z }, 120000))) return false;
-        if (!(await farmGo(j % 2 ? { x: a.x, z: a.z } : { x: b.x, z: b.z }, 120000))) return false;
-        if (fn) await fn(j, rows.length);
+        // (the work along the row, a sixth of it at each stop; it was all done from its end, BUG-696)
+        const [p, q] = j % 2 ? [b, a] : [a, b], stops = fn && k <= 1 ? 6 : 1;
+        for (let s = 1; s <= stops; s++) {
+          if (!(await farmGo({ x: p.x + (q.x - p.x) * s / stops, z: p.z + (q.z - p.z) * s / stops }, 120000))) return false;
+          if (fn) await fn(j, rows.length, 1 / stops);
+        }
       }
       return true;
     }
@@ -978,7 +982,7 @@ async function farm2Prune(crop) {
       if (!hasItem(/pruning shears|loppers/i)) return { type: 'delivery', label: 'the pruning shears and loppers', needs: [{ item: 'pruning shears|loppers' }] };
       farmSay(`Pruning the ${crop} trees`, '✂️', crop === 'apple' ? 'Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.' : 'Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.');
       if (typeof holdJobTool === 'function') await holdJobTool(/pruning shears|loppers/i, 'normal');
-      if (!(await farm2OrchardRows(crop, () => farmPause(jobMinutesMs(4))))) return farmRouteWait('reaching the pruning row');
+      if (!(await farm2OrchardRows(crop, (j, rows, part) => farmPause(jobMinutesMs(4 * part))))) return farmRouteWait('reaching the pruning row');
       B.prunedYear = worldNow().year;
       if (typeof gainSkill === 'function') gainSkill('orcharding', 'orcharding', 3);
       farmLog(`Pruned the ${crop} trees`);
@@ -1001,7 +1005,7 @@ async function farm2Pick(crop) {
       farmSay(`Picking ${FARM2_PLURAL[crop]}`, C.emoji, crop === 'apple' ? 'Picking bag on, the ladder against the trellis, each apple lifted and twisted so the stem stays on. Into the bins.' : 'Cherries picked with the stems on, straight into lugs, into the cooler within the hour.');
       if (typeof holdJobTool === 'function') await holdJobTool(/picking bag|basket|bucket/i, 'normal');
       const total = B.fruitKg;
-      if (!(await farm2OrchardRows(crop, (_, rows) => farmPause(jobMinutesMs(2 + total / rows / 20))))) return farmRouteWait('reaching the picking row');
+      if (!(await farm2OrchardRows(crop, (j, rows, part) => farmPause(jobMinutesMs((2 + total / rows / 20) * part))))) return farmRouteWait('reaching the picking row');
       const kg = Math.round(total * 0.96);
       B.pickedKg = (B.pickedKg || 0) + kg; B.fruitKg = 0; B.ripe = false;
       B.toPack = { kg };

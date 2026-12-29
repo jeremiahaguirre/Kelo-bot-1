@@ -73,8 +73,15 @@ function jobRiderSettle(l) {
       if (Math.abs(fall) < 0.3) keloTween(250, k => { if (o.parent === scene) o.position.y = y0 + fall * k; });
     }
 
+// It has a place on a shelf that waits for it: a new thing not put away yet, or one he took out (js/storehouse.js putAwayItems). Whatever the
+// job was that he let go of it in, it lies there until he fetches it (BUG-708: it was tidied away, and came into his hands again out of the air)
+function jobOwed(name) {
+      if (!name || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return false;
+      return (state.unstoredItems || []).some(n => jobSameName(n, name)) || (typeof storeCopiesToPutBack === 'function' && storeCopiesToPutBack().some(c => jobSameName(c.name, name)));
+    }
 // js/kelo-handoff.js: something was just set down. True: it is a job's tool and lies there now.
 function jobToolSetDown(obj) {
+      if (jobOwed(obj.userData.itemName) && !jobLaidFind(obj.userData.itemName)) obj.userData.jobTool = true;
       // (and what he made in the Workshop and had to put down on the way home, js/realplaces.js)
       if (!obj.userData.jobTool && !(obj.userData.madeItem && !(typeof indoorTrip !== 'undefined' && indoorTrip.active))) return false;
       jobLaid.push({ name: obj.userData.itemName, obj });

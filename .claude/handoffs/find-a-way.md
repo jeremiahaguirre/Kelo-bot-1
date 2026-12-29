@@ -17,7 +17,7 @@ Rule: blocked on foot he goes round it; else the whole way anew with that piece 
 | js/loopguard.js tryActivity, js/outcomes.js outcomeRecord | false = cooled down and noted as not started |
 | js/vehicles.js, js/rigplan.js, js/manoeuvre.js, js/lowloader.js, js/maintenance.js, js/farmland.js, js/quarrymachines.js (state.walkBlocked) | at the wheel: Driving's (BUG-657), not touched |
 
-## State 2026-12-29, Find a way on foot #2 (trial/update4c 42d5e53 merged). for the join when the last gates below hold
+## State 2026-12-29, Find a way on foot #2 (trial/update4c 42d5e53 merged). READY for the join (code 1799538)
 Code: js/findaway.js (explained at its head) and the hooks #1 listed in git. New since #1:
 - The card: "Waiting: the way to the Workshop is shut" while he stands, his job's own words again as soon as he goes on; "taking another way" only when it is another (wayTry, laGoTo).
 - wayMayGo: what can't go away by itself (a wall, a parked machine) he looks at 2 s (WAY.GLANCE_MS) and goes another way; a door, a person, a running vehicle, what moved in the last 1200 frames: 9 s as before.
@@ -38,9 +38,11 @@ Code: js/findaway.js (explained at its head) and the hooks #1 listed in git. New
 | play stairs | turns back at the wall, lift, to the job's end | 173dbf8 |
 | plays pickup, load, la-footpath, surf-shop | done, looked at (sheets in find-a-way/) | c8da95f |
 | plays shut, doorway | done | 8ecd9d2, 0d4c914 |
-| play kept: Storehouse walled in with a thing in his hands, kept, saved, opened again | it comes first, he carries it there himself | last |
+| play kept: Storehouse walled in with a thing in his hands, kept, saved, opened again | it comes first, he carries it there himself | 1799538 |
 | longest single step on real time while he waits | findPath 16.9 ms, wayStands 13.7, wayFrame 3.3, wayBare 0.3 | 8ecd9d2 |
 | live's saves: new game, whole farm, saved in LA | 0 page errors, farm differs: nothing | 173dbf8 |
+| affected set against trial/update4c 42d5e53, bundle-load, guard-names | one failure, floor1-real-size (the trial's own, below); 6 of 6 | 1799538 |
+| both builds, smoke, whole-farm save, solid parts indoors and life, 5 Storehouse and Museum jobs | 0 page errors, farm differs: nothing, 0.2 s in things as the trial, 5 of 5 in the trial's time | 1799538 |
 A play's milliseconds count only with --real 1: the play's own clock stretches what may take "1 ms of a frame".
 
 ## Not measured, not played

@@ -24,8 +24,9 @@ describe('the oil change things at rest', () => {
   });
   it('BUG-646: thrown away and made anew, its shaders are kept first (thrown away while the driver is at them, the picture stood still for seconds)', () => {
     const r = J(`stillKit(); oilStillOn(); const log = [], had = [typeof shaderWarmKeepNew === 'undefined' ? undefined : shaderWarmKeepNew, renderer]; let first = true;
-      oilStill.g.children.forEach(q => { const d = q.material.dispose; q.material.dispose = function () { log.push('gone'); return d.call(this); }; }); oilStill.key = 'other';
-      globalThis.shaderWarmKeepNew = () => log.push('kept'); renderer = { info: { programs: [] } };
+      oilStill.g.children.forEach(q => { const d = q.material.dispose; q.material.dispose = function () { log.push('gone'); return d.call(this); }; }); oilStill.look = 'other';
+      globalThis.shaderWarmKeepNew = () => { log.push('kept'); renderer = had[1]; };   // (then made anew at once, as without a picture)
+      renderer = { info: { programs: [] } };
       try { oilStillOn(); } finally { globalThis.shaderWarmKeepNew = had[0]; renderer = had[1]; } return log;`);
     assert.equal(r[0], 'kept'); assert.ok(r.includes('gone') && r.lastIndexOf('kept') < r.indexOf('gone'), r.join());
   });

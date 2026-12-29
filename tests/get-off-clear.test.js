@@ -127,6 +127,19 @@ describe('a parked vehicle never shuts him in', () => {
       const out = [await go(false), await go(true)]; [wayOpenFrom, boardingSpot, boardingSpotInside] = real; state.riding = null; return JSON.stringify(out); })()`));
     assert.equal(r[0][0], true); assert.ok(Math.abs(r[0][1]) > 2 && Math.abs(r[0][1]) < 3, JSON.stringify(r)); assert.equal(r[0][2], 0); assert.deepEqual(r[1], [false, 0, 0]);
   });
+  it('its nose hard against another machine, a third close along its side: it rolls away from the first and past the third, never nearer to either', async () => {
+    const r = JSON.parse(await run(`(async () => { ${SET} const real = [wayOpenFrom, boardingSpot, boardingSpotInside, tripReverse]; boardingSpot = w => ({ x: w.x, z: w.z - 2.7 }); boardingSpotInside = () => false; vehFramesRunning = () => true; ownSideOf = () => 0; manHardGrid = () => ({ near: null, need: 0 }); drvTerrain = () => []; worldObstacles = []; drvSize = () => ({ v, len: 6, half: 1.5, cx: 0 }); vsTogether = () => [];
+        const nose = { x: 4.05, z: 0, a: 0, hl: 1, hw: 4, v: {} }, side = { x: -4, z: 3.55, a: 0, hl: 6, hw: 2, v: {} }, tail = { x: -5.05, z: 0, a: 0, hl: 1, hw: 4, v: {} };
+        tripReverse = async (w, to, s, own, way) => { const q = way.at(1); state.botPos = { x: q.x, z: q.z }; return true; }; wayOpenFrom = (p, w, q) => Math.abs(q.x) > 2;
+        const go = async list => { drvOtherVehicles = () => list; state.riding = 't'; state.botPos = { x: 0, z: 0 }; state.botRotY = Math.PI / 2; const did = await ownSideRoll(v, q => Math.abs(q.x) > 2); return [did, +state.botPos.x.toFixed(1)]; };
+        const out = [await go([nose, side]), await go([nose, side, tail])]; [wayOpenFrom, boardingSpot, boardingSpotInside, tripReverse] = real; state.riding = null; return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [[true, -2.4], [false, 0]]);
+  });
+  it('the gap he opens has room for the planner when there is a place for that, else one he can squeeze through', async () => {
+    const r = JSON.parse(await run(`(async () => { ${SET} const real = [wayOpenFrom, boardingSpot, boardingSpotInside]; boardingSpot = w => ({ x: w.x, z: w.z - 2.7 }); boardingSpotInside = () => false; const go = async widest => { const at = []; wayOpenFrom = (p, w, q, room) => q.x >= (room > 0.1 ? widest : 0.4); const did = await wayRoll(async (w, fits) => { for (let x = 0.4; x <= 6; x += 0.4) if (fits({ x, z: 0, rotY: 0 })) { at.push(+x.toFixed(1)); return true; } return false; }, v, v); return [did, at[0]]; };
+      const out = [await go(1.5), await go(99)]; [wayOpenFrom, boardingSpot, boardingSpotInside] = real; return JSON.stringify(out); })()`));
+    assert.deepEqual(r, [[true, 1.6], [true, 0.4]]);
+  });
   it('shut in he takes the one he can move, once from where it stands; not with his hands full, not a trailer, not a broken one', () => {
     const r = JSON.parse(run(`(() => { ${SET} const took = []; wayMoveGo = v => { took.push(v.id); return Promise.resolve(); }; state.botPos = { x: 0, z: -2.7 }; vehDriveRunning = null; post(-2.5, -1.6); const go = (w, hands) => { wayMover = null; state.vehicles = [{ ...v, ...w }]; carriedObject = hands || null; return wayMoveOut({ x: 9, z: 9 }); };
       const walled = () => { const n = L.length; for (let i = -10; i <= 10; i++) post(i * 0.25, -1.4); const r = go({}); L.length = n; return r; };   // (held by walls: with it gone he would be no better off)

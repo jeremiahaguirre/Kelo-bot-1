@@ -231,7 +231,7 @@ function farmHouseFrame(now) {
       const sig = [Boolean(farmBarnSolidsHave('farmhouse')), Boolean(farmBarnSolidsHave('farmhouseIn'))].join(); if (sig !== H.sig) { H.sig = sig; farmBuildingObstacles(); }
       const him = state.botPos ? farmInLocal('farmhouse', state.botPos, farmHouseAt.b) : null, heIn = Boolean(him) && Math.abs(him.x) < S.hw && Math.abs(him.z) < S.hd;
       // the front door: for him as he comes to it, from either side
-      const D = S.door, near = Boolean(him && H.group) && Math.abs(him.x) < 1.6 && him.z - S.hd < D.at && S.hd - him.z < D.into, step = D.speed / D.swing * dt, leaf = (shell.userData.doors || {}).front;
+      const D = S.door, near = (typeof fcamInFarmDoor === 'function' && fcamInFarmDoor('farmhouse', 0, S.hd)) || Boolean(him && H.group) && Math.abs(him.x) < 1.6 && him.z - S.hd < D.at && S.hd - him.z < D.into, step = D.speed / D.swing * dt, leaf = (shell.userData.doors || {}).front;
       H.door = Math.max(0, Math.min(1, H.door + (near ? step : -step)));
       // (his own body is told of the swinging leaf at once: found on the round over everything, it was shut to him for seconds after it stood open)
       if (leaf) { const a = H.door * D.swing, c = Math.cos(a), n = Math.sin(a), hx = D.x * FARM_U, hz = D.z * FARM_U, turned = leaf.rotation.y !== a; leaf.rotation.y = a; leaf.position.set(hx - (c * hx + n * hz), 0, hz - (-n * hx + c * hz)); if (turned && typeof solidLookAll === 'function') { leaf.updateMatrixWorld(); for (const o of leaf.children) if (solid.recs.has(o)) solidLookAll(o); } }

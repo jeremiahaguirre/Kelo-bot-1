@@ -11,6 +11,7 @@ if run jobs; then
   RE="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/part$P.txt | head -n ${FIRST:-999} | paste -sd'|'))\$"
   node $S/t4/all-jobs.cjs --site $S/b/new --main $S/b/live --la 1 --touch 1 --jobs ${PAGES:-4} --group ${GROUP:-5} --cap 3000 --cap2 6000 --out $O/jobs --only "$RE" > $O/jobs.log 2>&1
   python3 $S/t4/sm.py $O/jobs/results.json > $O/jobs.txt; head -1 $O/jobs.txt
+  python3 $D/let.py $O/jobs/results.json $D/part$P.txt | tee $O/let.txt; [ ${PIPESTATUS[0]} = 0 ] || echo 'NOT PASSED: he was let through something, or the count could not be read'
 fi
 # the 80 trips' touches: 20 trips, live and new, without LA (machine 1) and with it (machine 2)
 if run trips && [ $P -le 2 ]; then for b in live new; do [ -s $O/trips-$b.json ] || SITE=$S/b/$b JOBS=4 $([ $P = 2 ] && echo env LA=1) node scripts/solid-check.cjs $T $O/trips-$b.json > $O/trips-$b.log 2>&1; tail -3 $O/trips-$b.log; done; fi

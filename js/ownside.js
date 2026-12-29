@@ -62,10 +62,10 @@ async function ownSideRoll(v, fits = null) {   // (fits: another question than h
       // those, what is in the lists by its own outline)
       const grid = manHardGrid(here, here, me), hard = Uint8Array.from(drvTerrain()), others = drvOtherVehicles(me), fp = manFootprint(me); hard.near = grid.near; hard.need = grid.need;
       const listed = worldObstacles.filter(o => (o.hw !== undefined || o.r > 0) && !o.parkedMachine && Math.hypot(o.x - here.x, o.z - here.z) < me.len + (fits ? OWN_SIDE.far : OWN_SIDE.roll) + Math.hypot(o.hw || o.r, o.hd || 0));
-      // (one it stands against already: no nearer)
-      const was = new Map(); let first = true; const hits = d => { const q = at(d); let n = manPoseHits(q.x, q.z, h, me, hard, others, fp); for (const [a, b] of fp) if (inTownNoVehicles(q.x + fx * a + fz * b, q.z + fz * a - fx * b, 0)) n++;
+      // (one it stands against already: no nearer. Another machine too: hemmed in by four, nose to side, it could not even roll away from the one before it)
+      const was = new Map(); let first = true; const hits = d => { const q = at(d); let n = manPoseHits(q.x, q.z, h, me, hard, [], fp); for (const [a, b] of fp) if (inTownNoVehicles(q.x + fx * a + fz * b, q.z + fz * a - fx * b, 0)) n++;
         // (its whole side against each of them: between two points of it a bollard was not seen)
-        const body = { x: q.x + fx * (me.cx || 0), z: q.z + fz * (me.cx || 0), ux: fx, uz: fz, hl: me.len / 2, hw: me.half }; for (const o of listed) { const r = o.rot || 0, d = vsInto(body, { x: o.x, z: o.z, ux: Math.cos(r), uz: -Math.sin(r), hl: o.hw || o.r, hw: o.hd || o.r }, 0.05); if (d > (was.get(o) || 0) + 0.02) n += 1000; if (first) was.set(o, d); } return n; }, h0 = hits(0) % 1000; first = false;
+        const body = { x: q.x + fx * (me.cx || 0), z: q.z + fz * (me.cx || 0), ux: fx, uz: fz, hl: me.len / 2, hw: me.half }; for (const o of [...listed, ...others]) { const car = o.v !== undefined, r = (car ? o.a : o.rot) || 0, d = vsInto(body, { x: o.x, z: o.z, ux: Math.cos(r), uz: -Math.sin(r), hl: car ? o.hl : o.hw || o.r, hw: car ? o.hw : o.hd || o.r }, car ? MAN_VEH_PAD : 0.05); if (d > (was.get(o) || 0) + 0.02) n += 1000; if (first) was.set(o, d); } return n; }, h0 = hits(0) % 1000; first = false;
       // (with something behind it only on: straight back it would fold)
       const towed = me.artic || (typeof vsTogether === 'function' && vsTogether(v.id).length > 1) || (typeof farmToolOn === 'function' && farmToolOn(v.id)), ways = [], open = { 1: true, '-1': !towed };
       for (let r = OWN_SIDE.step; r <= (fits ? OWN_SIDE.far : OWN_SIDE.roll) + 1e-6; r += OWN_SIDE.step) for (const s of [1, -1]) {
@@ -92,12 +92,12 @@ if (typeof gradeGetOff === 'function') { const ownBase = gradeGetOff; gradeGetOf
 // (the pickup against the corner of the house: he was let out through the house and the pickup.) First: he never leaves one so. About to get out he asks
 // whether there is a way on from where he will stand; if not it rolls on or back a little, as for his own side (js/ownside.js). And if one shuts him in all
 // the same (an old save, something put down later) he gets in, if he can reach its door, moves it a few metres and goes on with what he was doing
-const WAY_MOVE = { FAR: 24, CELL: 0.3, MOST: 9000, NEAR: 16, GO_MS: 20000 };   // (FAR: past the far wall of his house; its front door is no way on)
+const WAY_MOVE = { ROOM: 0.32, FAR: 24, CELL: 0.3, MOST: 9000, NEAR: 16, GO_MS: 20000 };   // (ROOM: he opens a gap the planner takes him through, not one his body just fits: he rolled the pickup 0.4 u and stood shut in as before. FAR: past the far wall of his house; its front door is no way on)
 // Open ground on foot from spot p, with v standing at q ({ x, z, rotY }; null: with v gone)? The ground is gone over outward, the farthest square first:
 // in the open that is a line of them, in a pocket no more than the pocket
-function wayOpenFrom(p, v, q) {
+function wayOpenFrom(p, v, q, room = 0.03) {   // (room: how much more than his body is thick)
       const m = vehicleMeshes[v.id]; if (!m || typeof solidAround !== 'function' || solid.pass < 2) return true;
-      const W = WAY_MOVE, y = keloFloorAt(p.x, p.z), R = SOLID.R + 0.03, T = 4, tiles = new Map(), mine = o => { for (; o; o = o.parent) if (o === m) return true; return false; };
+      const W = WAY_MOVE, y = keloFloorAt(p.x, p.z), R = SOLID.R + room, T = 4, tiles = new Map(), mine = o => { for (; o; o = o.parent) if (o === m) return true; return false; };
       const near = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o) && !mine(r.o))); return l; };
       const box = q ? vsPlace(vsBoxes(v.id, m).out.filter(b => b.y0 < SOLID.TOP && b.y1 > SOLID.FOOT), q.x, 0, q.z, q.rotY || 0) : [];
       const free = (x, z, room) => !box.some(b => { const dx = x - b.x, dz = z - b.z; return Math.hypot(Math.max(0, Math.abs(dx * b.ux + dz * b.uz) - b.hl), Math.max(0, Math.abs(-dx * b.uz + dz * b.ux) - b.hw)) < room; }) && solidRoom(near(x, z), x, z, y, R).d >= room && !solidWithin(near(x, z), x, z, y);
@@ -107,11 +107,16 @@ function wayOpenFrom(p, v, q) {
         const [i, j] = rings[top].pop();
         for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
           const I = i + a, J = j + b, k = I + ',' + J, d = Math.hypot(I, J) * W.CELL; if (seen.has(k)) continue; seen.add(k);
-          if (!free(p.x + I * W.CELL, p.z + J * W.CELL, d < 0.4 ? 0.05 : R)) continue; if (d >= W.FAR) return true;
+          if (!free(p.x + I * W.CELL, p.z + J * W.CELL, d < 0.4 + room ? 0.05 : R)) continue; if (d >= W.FAR) return true;
           const g = Math.floor(d); (rings[g] = rings[g] || []).push([I, J]); if (g > top) top = g;
         }
       }
       return true;   // (so much room is not shut in)
+    }
+// (a gap with room for the planner first, else one he can squeeze through)
+async function wayRoll(roll, v, here) {
+      for (const room of [WAY_MOVE.ROOM, 0.03]) if (await roll(v, q => { const p = wayGetOffAt(v, here, q); return !boardingSpotInside(p) && wayOpenFrom(p, v, q, room); })) return true;
+      return false;
     }
 function wayGetOffAt(v, here, q) { const p = boardingSpot(here); return { x: p.x + q.x - here.x, z: p.z + q.z - here.z }; }   // (it rolls straight: the spot goes with it)
 {
@@ -119,7 +124,7 @@ function wayGetOffAt(v, here, q) { const p = boardingSpot(here); return { x: p.x
   ownSideRoll = async function (v, fits) {
       const did = await wayBaseRoll(v, fits); if (fits || !v || state.riding !== v.id || !vehicleTypeFor(v.name) || vehicleTypeFor(v.name).mode !== 'land') return did;
       const here = { ...v, x: state.botPos.x, z: state.botPos.z, rotY: state.botRotY - Math.PI / 2 }; if (wayOpenFrom(boardingSpot(here), v, here)) return did;
-      return await wayBaseRoll(v, q => { const p = wayGetOffAt(v, here, q); return !boardingSpotInside(p) && wayOpenFrom(p, v, q); }) || did;
+      return await wayRoll(wayBaseRoll, v, here) || did;
     };
 }
 let wayMover = null;   // the vehicle he is moving out of his way; whoever waits for him to arrive waits for this too (js/holds.js keloSeeingTo)
@@ -149,7 +154,7 @@ async function wayMoveGo(v, to) {
         wayCardOff(H); wayLetGo(); state.moodTitle = `Moving the ${name} out of the way`; state.speechBubble = `The ${name} shuts me in here. I'll move it a little.`; if (typeof renderAllUI === 'function') renderAllUI();
         const T = vehicleTypeFor(v.name); state.targetPos = { ...state.botPos }; state.riding = v.id; if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
         state.ridingSpeed = T.speed; state.ridingMode = T.mode; state.botRotY = (v.rotY || 0) + Math.PI / 2; vehClimbStart(v, 'in', state.botPos, { x: v.x, z: v.z }); await vehWaitClimb(); await vehWaitBoarded();
-        const here = { ...v }, ok = await ownSideRoll(v, q => { const p = wayGetOffAt(v, here, q); return !boardingSpotInside(p) && wayOpenFrom(p, v, q); });
+        const here = { ...v }, ok = await wayRoll(ownSideRoll, v, here);
         v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2; state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; if (typeof renderVehicles3D === 'function') renderVehicles3D();
         vehClimbStart(v, 'out', state.botPos, boardingSpot(v)); await vehWaitClimb(); if (typeof solidYard !== 'undefined') { solidYard.from = null; solidYard.job = null; } return ok;
       } finally { wayLetGo(); state.targetPos = { ...to }; currentPathKey = ''; state.moodTitle = title; if (typeof renderAllUI === 'function') renderAllUI(); }

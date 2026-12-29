@@ -990,6 +990,7 @@ function buildValleyStreetLights3D() {
         poolMesh.setMatrixAt(i, m4);
       });
       group.add(poleMesh, bulbMesh, poolMesh, coneMesh);
+        (window.KELO_ROWS = window.KELO_ROWS || []).push([poleMesh, bulbMesh]);   // (one of them can fade before the lens, js/followcam.js: it stood black before him for 14 s)
 
       // Pooled THREE.PointLights for the camera-nearest lamps
       const lampCfg = (typeof KELO_LIGHTING !== 'undefined' && KELO_LIGHTING.lamps && KELO_LIGHTING.lamps.streetLamp)

@@ -5,8 +5,8 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const F = read('followcam.js'), room = { x0: -6, x1: 3, z0: 0, z1: 5, y0: 0.4, y1: 6 };
-const doors = () => {
-  const c = vm.createContext({ Math, FCAM_UP: 0.3, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
+const doors = (clear = () => true) => {
+  const c = vm.createContext({ Math, FCAM_UP: 0.3, FCAM_MIN: 1.2, fcamCast: null, fcamClear: (q, a, b) => clear(a, b), fcamFarmRoom: () => null, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
   vm.runInContext(cut(F, 'const FCAM_LEAVE_S', '// The lens is still on its way') + cut(F, 'function fcamInBox', 'function fcamRoomAt') + cut(F, 'const FCAM_PORCH', '// How far from S that way') + '\nglobalThis.step = fcamLeaveStep; globalThis.porch = fcamPorch;', c);
   return c;
 };
@@ -30,6 +30,12 @@ test('he came in by the same door a moment ago: out goes by the newer steps', ()
   c.step(V, V.trail[V.trail.length - 1], 0.06); let went = 0;
   for (const q of walk(way)) { V.trail.push(q); const g = c.step(V, q, 0.06); if (g) { went++; V.p = g; } }
   assert.ok(went > 10); assert.ok(V.p.z > room.z1);
+});
+
+test('he turns off right behind the door and stands there: beside the wall is not near enough, the lens goes on to where he is seen', () => {
+  // (the packing shed's cooler: 1.5 u from him with the wall between, for four seconds. Seen only once the lens is at the door, x 1)
+  const pts = walk([[-1, 7], [1, 7], [1, 4], [-0.6, 4]]), run = clear => { const c = doors(clear), V = { trail: [], p: { x: -2, y: 2, z: 7 }, still: 0, rideT: 0 }; let q; const go = () => { const g = c.step(V, q, 0.03); if (g) V.p = g; }; for (q of pts) { V.trail.push(q); go(); } for (let i = 0; i < 40; i++) go(); return V.p; };
+  assert.ok(Math.abs(run(a => a.x > 0.9 && a.z < 6)['x'] - 1) < 0.2); assert.ok(run(a => a.x > 0.9 && a.z < 6).z < 6); assert.ok(run(() => true).z > 5.9, 'seen from outside: it stops there');
 });
 
 test('under the porch he is out of doors, in the room he is not', () => {
@@ -93,4 +99,20 @@ test('no dark paint of any building file is darkened twice', () => {
 test('a chair beside him does not fade for his legs or back; far off, or higher than his chest, it may', () => {
   const c = vm.createContext({ keloGroup: { position: { x: 0, y: 0, z: 0 } }, Math }); vm.runInContext(cut(F, 'function fcamLowBeside', '// Another vehicle') + cut(F, 'const fcamGap =', 'function fcamWorksWith') + '\nglobalThis.low = fcamLowBeside;', c);
   const low = (...box) => c.low({ box }); assert.equal(low(0.6, 0.9, -0.2, 1.2, 1.7, 0.1), true); assert.equal(low(3, 0, 0, 4, 1, 1), false); assert.equal(low(0.5, 0, 0, 1, 2.6, 1), false);
+});
+
+test('NetNode stays as it is while the lens is still in there, and is closed half a second after it is out', () => {
+  const I = read('interiors.js'), o = v => ({ visible: v }), room = { root: { position: { x: 0, y: 0, z: 0 } }, inside: o(true), front: o(false), roof: o(false) };
+  const c = vm.createContext({ interiorRooms: { cyber: room }, INTERIOR_SPECS: { cyber: { w: 8, d: 6, H: 4 } }, interiorScale: () => 1, interiorBuildInside() {}, inRoom: true, fcamLensInRoom: (a, b, d, e, f, was) => Boolean(was) || c.inRoom, fcamInDoorway: () => false });
+  vm.runInContext(cut(I, 'function interiorShow(', 'if (typeof keloEveryFrame', ) + '\nthis.show = interiorShow; this.frame = interiorCloseFrame;', c);
+  c.show('cyber', false); assert.ok(room.inside.visible && room.front.visible, 'its floor is there under the lens');
+  c.frame(100); c.frame(103); assert.ok(room.inside.visible); c.inRoom = false; c.frame(103.1); assert.ok(room.inside.visible); c.frame(103.7); assert.ok(!room.inside.visible && room.roof.visible);
+  c.show('cyber', true); c.show('cyber', false); assert.ok(!room.inside.visible, 'no lens in there: at once');
+});
+
+test('out of doors a house of the town is a wall for the lens, its glass and open door too', () => {
+  const c = vm.createContext({ Math, FCAM_ROOMS: ['cyber', 'workshop'], fcamRoomKnown: k => (k === 'cyber' ? room : { x0: -99, x1: 99, z0: -99, z1: 99, y0: 0, y1: 9 }) });
+  vm.runInContext(cut(F, 'const FCAM_HOUSES', '// The room of the town or the farm whose box he is in') + '\nthis.at = fcamHouseAt;', c);
+  const S = { x: 1, y: 1.7, z: 9 }; assert.ok(Math.abs(c.at(S, 0, 0, -1) - 4) < 1e-9, 'before its door, looking at the lake'); assert.equal(c.at(S, 0, 0, 1), Infinity); assert.equal(c.at(S, 1, 0, 0), Infinity, 'to the side');
+  assert.equal(c.at({ x: 1, y: 1.7, z: 3 }, 0, 0, -1), Infinity, 'he is in there himself');
 });

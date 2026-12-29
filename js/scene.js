@@ -3571,6 +3571,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };
+      if (!moved && key !== currentPathKey && typeof wayBodyKeeps === 'function' && wayBodyKeeps(key)) currentPathKey = key;
       if (key !== currentPathKey || moved) {
         currentPath = findPath({ x: px, z: pz }, goal);
         currentPathKey = key;

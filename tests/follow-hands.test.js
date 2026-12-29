@@ -36,10 +36,23 @@ test('BUG-332: a post right before the lens fades though it is beside the line t
 });
 
 test('BUG-333: while he welds the view stands at his side, not behind his back; walking or done it is behind him', () => {
-  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n}', src.indexOf('function fcamWorkSide')) + 2) + '; fcamWorkSide()', { Math, weldRig: rig, state: { isWalking }, fcamLineSide: () => 0, keloGroup: { position: { x: 0, z: 0 }, rotation: { y: 0 } }, fcamSightSpot: y => y, fcamSightCost: y => (beam && y > Math.PI ? 2 : 0) }), beamed = () => { beam = true; return side({ active: true, arc: true }); };
+  const i = src.indexOf('const FCAM_WORK_SIDE'), side = (rig, isWalking = false) => vm.runInNewContext(src.slice(i, src.indexOf('\n}', src.indexOf('function fcamWorkSide')) + 2) + '; fcamWorkSide()', { Math, weldRig: rig, state: { isWalking }, fcamLineSide: () => 0, fcamToolSide: () => 0, keloGroup: { position: { x: 0, z: 0 }, rotation: { y: 0 } }, fcamSightSpot: y => y, fcamSightCost: y => (beam && y > Math.PI ? 2 : 0) }), beamed = () => { beam = true; return side({ active: true, arc: true }); };
   let beam = false;
   assert.ok(side({ active: true, arc: true }) > 0.7); assert.ok(side({ active: true, pose: { kind: 'weld' } }) > 0.7); assert.ok(side({ active: true, grinding: true }) > 0.7);
   assert.ok(beamed() < -0.7, 'the other side where a machine stands before him on that one'); assert.equal(side({ active: true, pose: { kind: 'reach' } }), 0); assert.equal(side({ active: true, arc: true }, true), 0); assert.equal(side({ active: false, arc: true }), 0);
+});
+
+test('chopping, digging, sweeping and work both his hands are put on are seen from the side; a door handle, a seat, a walk are not', () => {
+  const THREE = require('../node_modules/three'), hand = (x, z) => { const o = new THREE.Object3D(); o.position.set(x, 1.2, z); o.updateMatrixWorld(true); return o; }, i = src.indexOf('const FCAM_TOOL_S');
+  const ctx = vm.createContext({ Math, FCAM_WORK_SIDE: 0.95, FCAM_NEED: 2.8, state: { isWalking: false }, keloClip: { cur: null }, keloReach: { fn: null }, keloGroup: { position: { x: 0, y: 0, z: 0 }, rotation: { y: 0 } }, keloRightHand: hand(-0.2, 0.5), keloLeftHand: hand(0.2, 0.5),
+    fcamSightW: new THREE.Vector3(), fcamView: { s: {}, base: 6, zoom: 1 }, fcamAtWork: () => ctx.work, fcamSits: () => ctx.sits, fcamCarrier: () => null, fcamSightSpot: y => ({ y, room: 6 }), fcamSightCost: P => (P.y > Math.PI ? ctx.right : 0), right: 0, work: true, sits: false });
+  vm.runInContext(src.slice(i, src.indexOf('// Where the view belongs on foot (exploreCam.goal)')) + '; globalThis.go = fcamToolSide;', ctx);
+  const clip = (name, mode) => { ctx.keloClip.cur = name ? { A: { name, mode }, phase: 'loop' } : null; };
+  clip('chop', 'dig'); assert.equal(ctx.go(0.1), 0.95, 'at once'); ctx.right = 2; assert.equal(ctx.go(0.1), 0.95, 'the same side from stroke to stroke');
+  ctx.state.isWalking = true; assert.equal(ctx.go(0.1), 0); ctx.state.isWalking = false; assert.equal(ctx.go(0.1), -0.95, 'the side where he is seen');
+  clip(null); ctx.state.isWalking = true; ctx.go(0.1); ctx.state.isWalking = false; assert.equal(ctx.go(0.1), 0, 'at work, no tool');
+  ctx.keloReach.fn = () => null; assert.equal(ctx.go(0.3), 0, 'a moment only'); assert.ok(ctx.go(0.4), 'packing, probing, scrubbing');
+  ctx.state.isWalking = true; ctx.go(0.1); ctx.state.isWalking = false; ctx.keloLeftHand = hand(0.2, 0); assert.equal(ctx.go(5), 0, 'one hand on a door'); ctx.keloLeftHand = hand(0.2, 0.5); ctx.sits = true; assert.equal(ctx.go(5), 0, 'on his seat');
 });
 
 test('a thing fades as a whole or not at all: every mesh of a parked scooter with its stem, and what never fades is left alone', () => {

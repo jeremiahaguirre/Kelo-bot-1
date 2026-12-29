@@ -556,12 +556,28 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorLampFrame);
 function interiorShow(key, open) {
       const room = interiorRooms[key];
       if (!room) return;
+      // (he is out, the lens is still coming after him through the room: it stays as it is till that is out too. NetNode's floor turned to lawn under the lens)
+      room.closing = !open && interiorLensStill(key, room) ? { t: 0 } : null;
+      if (room.closing) { room.front.visible = room.frontKept = true; return; }
       if (open) interiorBuildInside(key);
       if (room.inside) room.inside.visible = open;
       room.front.visible = !open;
       room.roof.visible = !open;
       room.frontKept = false;
     }
+function interiorLensStill(key, room) {
+      if (typeof fcamLensInRoom !== 'function' || !room.inside || !room.inside.visible) return false;
+      const S = INTERIOR_SPECS[key], o = room.root.position, k = interiorScale(key), hw = S.w / 2 * k, hd = S.d / 2 * k;
+      return fcamLensInRoom(o.x - hw, o.x + hw, o.z - hd, o.z + hd, o.y + S.H * k, false) || (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: o.x, z: o.z + hd }));
+    }
+function interiorCloseFrame(now) {   // (now: seconds)
+      for (const key in interiorRooms) {
+        const room = interiorRooms[key], c = room && room.closing; if (!c) continue;
+        if (!c.t || interiorLensStill(key, room)) c.t = now;
+        if (now - c.t > 0.5) { room.closing = null; interiorShow(key, false); }
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorCloseFrame);
 // Following him over his shoulder the front is on again as soon as the lens is in the room too (js/followcam.js)
 function interiorFrontFrame() {
       const v = interiorVisitNow, room = v && interiorRooms[v.key];

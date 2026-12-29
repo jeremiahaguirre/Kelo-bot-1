@@ -14,7 +14,10 @@ Whole frames against 5cb313d2d (perf-same.cjs, 400 frames, 3 browsers of each; s
 | lathe, AT=290 | +0.5 (0.5), -2.7 (0.3) | +0.2 (0.7), 0.0 (0.9) |
 One more Low town run said +3.2 (1.0), he 31 u apart in the two builds: not counted. The town walk's camera stands still; the lathe has the follow camera.
 
-NOT done yet: 4 (standing on the wave, the portal's stone, dust at 0.42, frame time of both), 5 (BUG-646: scripts/shader-jolts.cjs is written, never run).
+4. LOOKS, follow camera, all looked at. The wave: pushes up, stands, carves, off the back, paddles in; he is in all 16 pictures, lens at least 1.9 u over the water, at most 0.30 u a frame, 0 page errors (surf-ride-standing.jpg). Portal: grey stone, good by day and evening (portal-day-evening.jpg). Plant dust at 0.42: only a faint wisp, day and evening, one hardly sees it (plant-dust-on-left-off-right.jpg); left as it is. Cured there: started before the plant's model was loaded it stayed over the plant's middle until the plant stopped (js/realism.js, test).
+   Cost, the same page with and without (cost-of-one-thing.cjs, pictures not drawn, High): dust +0.5 % (1.3), 1 draw; portal 0.16 to 0.24 ms, 10 draws more, 5 % of that nearly empty 4 ms view, by my reckoning 1 to 2 % of a real 13 to 15 ms frame. NOT measured against live as whole frames (live has a simpler arch there, two meshes). Low has no portal, there and on live. The quarry crusher's own dust was not looked at.
+
+NOT done yet: 5 (BUG-646: scripts/shader-jolts.cjs is written, never run).
 
 ---
 # Camera and cards #4 (2026-12-28), on fix/fresh-eyes. READ FIRST

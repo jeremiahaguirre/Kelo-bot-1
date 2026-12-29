@@ -103,6 +103,8 @@ function wayTripAnew(trip, W, now = performance.now()) {
       const g = trip.path[trip.path.length - 1];
       let A = trip.anew;
       if (!A || A.goal !== g) A = trip.anew = { goal: g, since: now, n: 0, until: 0, shut: null, look: null, title: '', card: '' };
+      // (the spot itself lies in something that stays: no waiting helps, its caller is told as ever, js/solid.js solidCovered)
+      if (A.n > 1 && typeof solidCovered === 'function' && solidCovered(g, g.y)) { wayTripDone(trip); return false; }
       if (now - A.since > WAY.LONG_MS || A.shut) { if (!A.shut) wayKeep(null); wayTripDone(trip); return false; }
       A.n++; A.until = now + (A.n < 5 ? WAY.AGAIN_MS : WAY.SLOW_MS); trip.walkS = 0;
       Object.assign(W, { tries: 0, aside: null, look: null, best: Infinity, since: now, wayAt: 0 });
@@ -170,6 +172,8 @@ function wayKeep(to) {
       const task = typeof agendaWorking !== 'undefined' && agendaWorking || null, goal = typeof goalRunning !== 'undefined' && goalRunning || null;
       if (!wayJob && !h && !task) return false;
       const key = wayJob ? wayJob.key : h ? 'job:' + h.name : 'task';
+      // (three times back and still shut: it ends as any job that could not be done, or he would do nothing else)
+      const id = key + (task || goal || ''), n = wayKept.times.get(id) || 0; if (n >= 3) { wayKept.times.delete(id); return false; } wayKept.times.set(id, n + 1);
       state.wayKept = { key, title: String(wayTitle() || '').slice(0, 80), to: to ? { x: +to.x.toFixed(2), z: +to.z.toFixed(2) } : null, at: Date.now(), task, goal, run: h && wayArgs(h) };
       wayKept.fn = wayJob ? wayJob.fn : h ? () => h.fn(...h.args) : null; wayLookAt = Date.now() + WAY.LOOK_MS * 2;
       state.speechBubble = 'It is still shut. I\'ll do something else and come back to this first.';
@@ -193,7 +197,7 @@ function wayArgs(h) {
       while (list.length && list[list.length - 1].v === null) list.pop();
       return JSON.stringify(list).length > 2000 ? null : { name: h.name, args: list };
     }
-const wayKept = { fn: null };
+const wayKept = { fn: null, times: new Map() };
 function wayIsKept(key) { return Boolean(state.wayKept && state.wayKept.key === key); }
 // How the kept job is begun again; null: nobody knows how any more (it is on no list, or the thing it was for is gone)
 function wayKeptRun(K) {

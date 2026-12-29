@@ -281,7 +281,7 @@ function solidAround(x, z, y, reach) {   // the things that may touch a body at 
       // (a door that began to move since the last round: where it is now)
       for (const r of list) if (r.i < 0 && !solidSame(r.m, r.o.matrixWorld.elements)) { stirred = true; solidLookAll(r.o); }
       if (stirred) list = near();
-      const out = list.filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o)).filter(r => !(solid.inOf && solid.inOf.has(solidModel(r.o))));
+      const out = list.filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o)).filter(r => !(solid.inOf && solid.inOf.has(solid.parts ? r.o : solidModel(r.o))));
       for (const give of solid.living) give(x, z, reach, (o, bx, bz, r, y0, y1) => { if (Math.abs(bx - x) < reach + r && Math.abs(bz - z) < reach + r && y0 < y + SOLID.TOP && y1 > y + solid.foot) out.push({ o, i: -1, round: r, x: bx, z: bz, b: [bx - r, y0, bz - r, bx + r, y1, bz + r], moved: -1e9 }); });
       return out;
     }
@@ -345,13 +345,14 @@ function solidLetOut(a, want, q, y) {
       const list = solidAround(q.x, q.z, y, SOLID.R + 0.1);
       if (solidRoom(list, q.x, q.z, y, SOLID.R).d >= SOLID.R - 0.05 && !solidWithin(list, q.x, q.z, y)) { solid.inSince = 0; return; }
       if (!solid.inSince) solid.inSince = now;
-      if (now - solid.inSince >= 500) { solid.inSince = 0; solidPutIn(q.x, q.z, y); }
+      if (now - solid.inSince >= 500) { solid.inSince = 0; solidPutIn(q.x, q.z, y, !solidWithin(list, q.x, q.z, y)); }
     }
 // He stands somewhere he did not walk to (the first frame, an old save, a script that set him down): what he stands in there, if
 // anything, is no wall to him until he is clear of it. Everything else is, as ever.
-function solidPutIn(x, z, y) {
+// (parts: only touching the edge of something, he is let out of that piece alone. A clamp lying at the table's edge opened the whole table to him: he walked into it, BUG-656)
+function solidPutIn(x, z, y, parts = false) {
       const own = solidOwn(), here = solidNear(x - SOLID.R, y + solid.foot, z - SOLID.R, x + SOLID.R, y + SOLID.TOP, z + SOLID.R, own).filter(r => solidRoom([r], x, z, y, SOLID.R).d < SOLID.R - 0.05 || solidWithin([r], x, z, y));
-      solid.inOf = here.length ? new Set(here.map(r => solidModel(r.o))) : null;
+      solid.parts = parts; solid.inOf = here.length ? new Set(here.map(r => (parts ? r.o : solidModel(r.o)))) : null;
     }
 // The model a mesh belongs to: its vehicle, or the group it was made in (not the collection of many that group stands in)
 function solidModel(o) {
@@ -438,7 +439,7 @@ function solidFrame() {
       const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z);
       // (on stairs the treads ahead are higher than one step: they are what he walks on)
       solid.foot = trip && trip.path && trip.path.length && Math.abs(trip.path[0].y - y) > 0.03 ? 0.75 : SOLID.FOOT;
-      if (solid.inOf) { const was = solid.inOf; solidPutIn(L.x, L.z, y); if (solid.inOf) for (const o of solid.inOf) if (!was.has(o)) solid.inOf.delete(o); if (solid.inOf && !solid.inOf.size) solid.inOf = null; }
+      if (solid.inOf) { const was = solid.inOf; solidPutIn(L.x, L.z, y, solid.parts); if (solid.inOf) for (const o of solid.inOf) if (!was.has(o)) solid.inOf.delete(o); if (solid.inOf && !solid.inOf.size) solid.inOf = null; }
       else if (solid.put && solid.pass > 1) { solid.put = false; solidPutIn(L.x, L.z, y); }
       const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
@@ -480,7 +481,11 @@ function solidArmRoom(speed) {
 
 // --- Something in his way indoors ------------------------------------------------------------------
 // A walk held up: he looks for a way round (three times, a moment apart, for what moves or opens), and says so when there is none.
-const SOLID_NEAR_ENOUGH = 0.45;   // (as near as the thing itself lets him: he is there)
+const SOLID_NEAR_ENOUGH = 0.45, SOLID_BESIDE = 0.8;   // (as near as the thing itself lets him: he is there)
+function solidCovered(q, y) {   // (does something that can't go away by itself stand where his body would be?)
+      const list = solidAround(q.x, q.z, y, SOLID.R + 0.1).filter(r => typeof wayMayGo === 'function' && !wayMayGo(r));
+      return list.length > 0 && (solidWithin(list, q.x, q.z, y) || solidRoom(list, q.x, q.z, y, SOLID.R).d < SOLID.R - 0.05);
+    }
 function solidTripWatch(trip, hit) {
       const W = trip.held && trip.held.path === trip.path ? trip.held : (trip.held = { path: trip.path, best: Infinity, since: performance.now(), tries: trip.held && trip.held.goal === trip.path[trip.path.length - 1] ? trip.held.tries : 0, goal: trip.path[trip.path.length - 1] });
       let left = 0, x = trip.pos.x, z = trip.pos.z;
@@ -491,7 +496,8 @@ function solidTripWatch(trip, hit) {
       if (left < W.best - 0.04 || (trip.pivot && (trip.pivotS || 0) < INDOOR_CORNER.longest)) { W.best = Math.min(W.best, left); W.since = now; return; }
       if (!hit || now - W.since < 600) return;
       // (as near as the thing itself lets him)
-      if (left < SOLID_NEAR_ENOUGH) { trip.path.length = 0; solidTripEnd(trip, true); return; }
+      // (or beside it, when the place itself lies in a thing that stays: the piece on the plasma table. It was given up, and waited for for minutes since he waits, BUG-656)
+      if (left < SOLID_NEAR_ENOUGH || left < SOLID_BESIDE && solidCovered(trip.path[trip.path.length - 1], trip.pos.y)) { trip.path.length = 0; solidTripEnd(trip, true); return; }
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
       // (looking for a way takes many tries against big shapes: a little every frame, he stands meanwhile, or the picture stood still, up to seconds in LA)
@@ -737,7 +743,7 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solid.parts ? r.o : solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }

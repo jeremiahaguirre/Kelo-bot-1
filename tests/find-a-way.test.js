@@ -116,3 +116,19 @@ test('no way inside the Workshop leads in under the lowest flight of its stairs,
   for (const z of [4.4, 5, 6]) assert.ok(C.some(c => Math.hypot(c.x + 7.35, c.z - z) < c.r), `under it at ${z}`);
   assert.ok(C.every(c => Math.hypot(c.x - foot.x, c.z - foot.z) > c.r + 0.3), 'the foot of the stairs');
 });
+test('sent to a spot that itself lies in a thing that stays, he is there once he stands beside it; one that may go, or one further off, is waited for', async () => {
+  const at = async (d, arm) => { const w = world(), box = w.add(4, 1, d, 0, 0); if (arm) arm(box); w.look(); w.go(0); await w.run(20); return [w.R.end, w.ctx.indoorTrip.pos.z]; };   // (a table: the spot is its middle)
+  const [end, z] = await at(0.8); assert.equal(end, 'there'); assert.ok(z < -0.68 && z > -0.8, `${z}`);
+  assert.equal((await at(0.8, b => { b.userData.solidMover = true; }))[0], null); assert.equal((await at(2))[0], null);
+});
+test('touching the edge of a loose piece on a table he is let out of that piece, never of the table with it', async () => {
+  const w = world(), T = w.ctx.THREE, g = new T.Group(), M = () => new T.MeshStandardMaterial(), top = new T.Mesh(new T.BoxGeometry(60, 0.3, 4), M()), clamp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), M());
+  top.position.set(0, 0.9, 0); clamp.position.set(5, 0.9, -2.1); g.add(top, clamp); w.ctx.scene.add(g); w.look(); w.go(3); w.ctx.indoorTrip.pos.z = -4; w.ctx.keloGroup.position.z = -4; await w.run(15);   // (held at the table's edge)
+  assert.ok(Math.abs(w.ctx.indoorTrip.pos.z + 2.3) < 0.1, `held at ${w.ctx.indoorTrip.pos.z}`);
+  clamp.position.set(w.ctx.indoorTrip.pos.x, 0.9, -2.1); w.look(); w.ctx.solid.recs.get(clamp).list.forEach(r => { r.moved = r.hand = -1e9; }); await w.run(40);   // (it lies there before him, long enough to be a thing like any other)
+  assert.notEqual(w.R.end, 'there'); assert.ok(w.ctx.indoorTrip.pos.z < -2.2, `at ${w.ctx.indoorTrip.pos.z}`);
+});
+test('a spot that lies deep in a thing that stays is given up after a short while, and a job kept three times over is let go', async () => {
+  const w = world(); w.add(4, 1, 2.4, 0, 0); w.look(); w.go(0); await w.run(40); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -1.4);
+  const run = outside(); run(`wayJob = { key: 'garden', fn: () => true, at: 0 }`); assert.deepEqual(JSON.parse(run('JSON.stringify([1, 2, 3, 4].map(() => { state.wayKept = null; return wayKeep(null); }))')), [true, true, true, false]);
+});

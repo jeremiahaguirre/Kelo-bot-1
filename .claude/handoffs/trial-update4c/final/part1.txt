@@ -1,0 +1,191 @@
+do:synthesizeUnboundedExperience
+do:learnToFly
+do:flyBuiltAirplane
+do:cleanTheSolarPanels
+do:playFetch
+do:dropPetTreat
+do:disposeItem
+do:farmHaulSupplies
+do:forkliftMovePallet
+do:forkliftNorthSetUp
+do:goalWalkAndNote
+do:researchJob
+do:practiceHobby
+do:warmUpByFire
+do:digAt
+do:drinkFromLake
+do:browseInternet
+do:vorderDeliverAndFulfil
+do:paintPicture
+do:cookAMeal
+do:feedPlants
+do:noticeNewPlaces
+do:paveWithOwnAsphalt
+do:readABook
+do:researchSnowTravel
+do:listForSale
+do:storeThingsInMade
+do:cookFoodOrder
+do:putAwayItems
+do:takeOutOfMuseum
+do:takeOutToUse
+do:codeAnUpgrade
+do:firstLookAtIce
+do:testTheIce
+do:walkOnIce
+do:summerCampfireStory
+do:flyBalloon
+do:repairBalloon
+machine:sla
+machine:binder
+machine:ded
+machine:shopsaber
+machine:pcbmill
+machine:laser
+machine:pcbline
+machine:plasma
+machine:migtig
+machine:woodturning
+garage:tires pickup
+garage:tires truck
+garage:hydraulics excavator
+garage:oil pickup
+garage:brakes truck
+garage:body pickup
+trip:pickup
+trip:excavator
+trip:kayak
+trip:dump truck
+trip:helicopter
+trip:airplane
+drive:pickup truck
+drive:motor grader with a 14 f
+farm:field plough
+farm:field fertilize
+farm:field seed
+farm:field cultivate
+farm2:FeedCattle
+farm2:BottleMilk
+farm2:Prune apple
+farm2:SprayOrchard apple
+farm2:Pick apple
+farm2:Prune cherry
+farmland:grade
+farmbuild:farmhouse
+farmbuild:barn
+farmbuild:shed
+farmbuild:workshop
+farmbuild:bins
+farmbuild:dryer
+farmbuild:fueltank
+farmbuild:stand
+farmbuild:packshed
+farmbuild:hayshed
+farmbuild:coop
+farmbuild:milkhouse
+farmbuild:stalls
+farmbuild:well
+garage to the end:engine mixer
+round:tractor and disc
+round:tractor and drill
+round:tractor and cart
+haul:paver
+haul:paver far
+farm:from the start
+farm2:from the start
+road:new
+mega:lighthouse
+mega:ferry_pier
+mega:foothill_bridge
+project:feeder
+shape:gravel road
+own:tendShop
+own:printOnMyOwn
+own:keloExploreToDiscover
+walk:storehouse
+walk:bed
+round:heavy wrecker tow truck
+round:bulldozer
+round:farm combine
+round:farm combine with header
+round:farm compact with planter
+round:farm compact with balewagon
+trip:bike to lake
+trip:bike to anywhere
+trip:snowmobile to lake
+trip:pickup to lake
+trip:pickup to anywhere
+trip:dump truck to lake
+trip:scooter to lake
+trip:helicopter to lake
+trip:mixer to lake
+trip:grader to mountain
+trip:grader to lake
+trip:paver to mountain
+trip:paver to lake
+trip:paver to anywhere
+trip:tow truck to mountain
+trip:tow truck to lake
+trip:tow truck to anywhere
+trip:bulldozer to mountain
+trip:bulldozer to lake
+trip:bulldozer to anywhere
+trip:low-loader to mountain
+trip:low-loader to lake
+trip:balloon to anywhere
+trip:forklift to lake
+trip:forklift to anywhere
+trip:farm tractor to lake
+trip:farm bigtractor to lake
+trip:farm combine to lake
+trip:farm truck to lake
+trip:farm compact to lake
+garage:body KX308 excavator
+fuel:concrete mixer truck
+garage:hydraulics heavy wrecker tow truck
+garage:battery heavy wrecker tow truck
+garage:body heavy wrecker tow truck
+fuel:heavy wrecker tow truck
+garage:tires mountain bike
+fuel:low-loader: a heavy-haul
+fuel:bulldozer
+own:tryTheRain
+own:wishForCode
+own:disposeUnwanted
+do:raiseHill hollow
+deed:pit
+deed:cafe
+farm2:ted
+farm2:haul round bales
+farm2:harvest potato
+farm2:harvest carrot
+farm2:year order
+farm2:sell at the stand
+farm2:house:meal
+farmland:grade with later tries
+la place:station by Kuber
+la place:brightByte by Kuber
+la place:starLane by Kuber
+la place:arcade by Kuber
+la place:pacificSurf by Kuber
+la place:beachGear by Kuber
+la place:wheel by Kuber
+la place:coaster by Kuber
+la place:pierPretzels by Kuber
+la place:pierLemonade by Kuber
+la place:studioGate by Kuber
+la place:costume by Kuber
+la place:stage2 by Kuber
+la place:cafe by Kuber
+la place:skyLounge by Kuber
+la place:penthouse by Kuber
+la place:parkTrucks by Kuber
+la:shop:motors
+la:coast:coaster
+la:coast:foodStalls
+la:coast:pierPretzels
+la:coast:pierTackle
+la:coast:bikeRental
+la:studio:star
+la:downtown:skyLounge
+la:city:park

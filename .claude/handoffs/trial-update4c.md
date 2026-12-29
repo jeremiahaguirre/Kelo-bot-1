@@ -1,4 +1,24 @@
-# Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines
+# Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines
+Live = origin/main 17d5c6966, ours 4cc103075 (code of 8dfbd6ac4). LA on, seed 7.
+## THE FINAL CHECK, prepared, NOT run
+trial-update4c/final/: part1.txt to part4.txt (191, 123, 121, 118 entries, all 553, each once; about 88300 game seconds a part, both builds together, by the times of earlier rounds; 93 entries had no time and are guessed at 300, LA 600), and final.sh: `STEP=jobs bash .claude/handoffs/trial-update4c/final/final.sh <1..4> <scratchpad>`, then STEP=trips, saves, frames (nothing else running for frames). Machine 1: trips without LA, live's saves, High by day; 2: trips with LA, High at night; 3: Balanced day and night; 4: Low day and night. The list is from 4cc103075: list again after the joins (all-jobs.cjs --list 1), new entries go into the shortest part. The script itself was only checked for syntax and that its four patterns take every entry once.
+## The 30 jobs on foot of join #9's own choice (instead of find-a-way's lost names), on 4cc103075 beside live: DONE, none lost
+foot30-4cc103075.json: 29 good on both, none slower; pcbmill "not-ready" on both (not set up in the prepared game). He touches 30.68 s, live 30.34. More than live: woodshop 7.61 (7.11, floor 3 at (34.6,-38.2)), haasvs1 0.10 (0; 5 cm, body__steel at (36.9,-49.9)), solar panels 8.86 (8.80, the ladder he carries): not cured, not looked at.
+Indoors: machine: migtig, plasma, altmill, pcbmill, glassstudio, haasvs1, sls, woodshop, avid4896; do: cookAMeal, goToSleep, putAwayItems; walk: bed, storehouse, museum.
+Outdoors: do: mowTheLawn, cleanTheSolarPanels, stargaze, goFishing, wadeIntoLake, sitByCampfire, waterPlants, buildSnowmanActivity, pickUpMail, digAt, clearTheSnow; walk: garden, cafe, mountain_peak; shape:chop a tree.
+## The ten long farm entries: RUNNING in parts (dL, on 4cc103075; all-jobs goes on from results.json, but a run that is killed leaves "PAGE" entries: take them out first)
+So far, ours: harvest true 1064 s (live 1250.6), grade true 2871.6, clear 3434.7, drain 5531.7, lane 1732, fence still at it at 6000 (live not played yet).
+## Joined: fix/every-job 083479cc5 = a31dafeb8. TESTED SHA
+121 affected files (base 51bbc9f) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No save with a worn bicycle was loaded in the browser: tests/maintenance has it, and maintClearStale and maintCovered leave bicycles out.
+Small find, as on live: "Pacific Motors electric bike" counts as with engine and oil (garageNoEngine looks for "motor" in the name).
+## In work (coordinator, 08:29 UTC)
+1. Touches: woodshop at (34.6,-38.2) and (26.6,-36.5), he stands about 7 cm too close; then haasvs1. Trace first (scripts/all-jobs.cjs --trace 1).
+2. machine:pcbmill was "not-ready" on both: a new game's circuit board line is not in its place. scripts/all-jobs-list.cjs now has prep 'line' for pcbline, pcbmill, laser (all of the line placed before the Workshop is built). NOT played yet.
+3. farmland:fence once to its end on both, with a high cap.
+4. final.sh tried with ten entries: FIRST=10 STEP=jobs. NOT run yet.
+What is next: "Next, for join #9" below.
+
+# Before: Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines
 Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA: the commit "The welding helmet's post out of the aisle" (below); 42d5e53 before it. LA on, seed 7.
 ## Done
 1. Merged: main's docs, fix/whole-roads 705579ac8, fix/fresh-eyes3 2a14583d1, fix/fresh-eyes 5cb313d2d (safety gear), fix/farm-year bd7b29757.
@@ -25,9 +45,20 @@ HAY, not cured: mow, ted, rake, bale round, bale square in one page. Failed once
 TESTED SHA: the commit "Three joins tested" (code 3be3bb7ae): 582 affected files; door4 and indoor-route failed by the welding helmet's post, cured: post at (1.5,-1.25), limit in tests/indoor-route 11000 to 11500 on the coordinator's yes (reason beside it). All 75 files that ask what stands in the Workshop, both builds, smoke, live's six saves good.
 One indoor search, four ways out of floor 1, in node, median of 40, three rounds, 17e82647d / 3be3bb7ae: with nothing remembered 47.4 / 51.2 ms (+8 %), a second time 36.1 / 37.6 ms (+4 %). By the count of lines it is the post.
 Played: the weld of BUG-661 (missing, 400 looks in 100 farm days = 1 try, both asked once, on the panel, delivered, fetched, welded, 268 s). The LA button: pressed while busy, he leaves 3 s after he is done, in LA at 328 s.
-## Next
-1. Frame times on an LA street and at the beach, High and Low, this join beside 17e82647d (asked with fix/la-check). 2. and 3. done.  4. find-a-way's 32 of 40 jobs; the nine "still at it" farm entries (farm:field harvest, farmland:clear, grade, drain, fence, lane, farm2:haul square bales, farm:from the start) with --cap 5000. The 22 garage: entries are with Every job #1 (fix/every-job). 5. fix/whole-roads when named: then the round:, trip:, drive:, fuel: entries that fail on both, and the towed tools' pitch (js/farm.js farmImplFrame place(): level at the hitch's height, 0.86 u in the ramp; planning box unchanged; look from the side at ramp, flat field and hitch, all tools). 6. fix/cab-skins2, fix/la-check2, fix/every-job when named. The full npm test is the coordinator's, on the last one.
-The affected tests of a join run BEFORE any long play.
+DECIDED by the coordinator: the helmet's post stays (+1 ms for one way, +4 % the second time).
+FRAME TIMES 3be3bb7ae beside 17e82647d (what fix/la-check, and the post, cost), noon, 2 copies a reading, ours slower (+):
+High street +4.4, -0.5, +0.6, +2.6 = +1.8 %; High beach +3.2, +0.5, +2.2, +2.7 = +2.2 %: OVER THE 2 % by a little, all four readings on the slow side (draws +5 to 12, triangles +9 to 12 thousand in the same picture). Low street +1.7, +1.3 = +1.5 %; Low beach +1.9, -0.5 = +0.7 %. Cause not looked for; LA check's things (food trucks, hatches, waves) are the first suspects. Not measured: night, Balanced, 6 copies.
+Join #8 has STOPPED here; nothing of mine is running.
+## Next, for join #9
+Set up (S = your scratchpad): build live (origin/main) to $S/b/live and this branch to $S/b/n26 (npm run build:site, cp -r _site); mkdir $S/t4; cp scripts/*.cjs scripts/*.js .claude/handoffs/trial-update4c/*.{cjs,js,py,sh} $S/t4/; put your scratchpad in the .sh files; cd $S; export NODE_PATH=$(npm root -g). C="--site b/n26 --main b/live --la 1 --touch 1 --jobs 4".
+1. When named, one at a time, affected tests with the base BEFORE any play: fix/whole-roads, fix/la-check2, fix/fresh-eyes2, fix/cab-skins2, fix/every-job. Then both builds, smoke, live's six saves (node scripts/live-old-save.cjs b/live b/n26, with IN_LA=1, FARM=whole, FARM=half, QUARRY=1; live-old-save-park.cjs b/live b/n26 <out>).
+2. The nine long farm entries, NOT started: node t4/all-jobs.cjs $C --group 1 --cap 6000 --cap2 6000 --out dL --only '^(farm:from the start|farm:field harvest|farmland:(clear|grade|grade with later tries|drain|drain with later tries|fence|lane)|farm2:haul square bales)$' (ten names, two of them "with later tries"). Sum up: python3 t4/sm.py dL/results.json.
+3. find-a-way's 32 of 40 jobs, NOT started. Their names are NOT written down anywhere in the repository (.claude/handoffs/find-a-way.md gives only the count): ask the coordinator for the list, then the command of 2 with --cap 2000 and those names.
+4. After fix/whole-roads: the entries that fail on both or wait for it: node t4/all-jobs.cjs $C --group 1 --cap 3000 --cap2 5000 --out dR --only '^(round|trip|drive|fuel):' (every one of them: roads are what it changes), and quarry:shift. Lost before: drive:mountain bike, round:heavy wrecker (must stand in his bay). The 22 garage: entries are with fix/every-job.
+5. After fix/whole-roads: towed tools pitched with the ground under their own wheels (js/farm.js farmImplFrame, place()): planning box (farmTurnTool, farmToolOn) unchanged; look from the side at the ramp (308,-22), on the flat field and at the hitch, every towed tool; touches beside live with t4/all-jobs-rc.cjs (prints how deep the tool is in the ground).
+6. The hay way behind the pasture: Driving #74 cures it. Then five times mow to square bales in one page, other seeds: t4/hay.sh.
+7. THE FINAL CHECK, when the coordinator says: all entries, 80 trips' touches, old saves, frame times 6 copies, day and night, High, Balanced, Low (ft.sh).
+The full npm test is the coordinator's, on the last one.
 A trap: fix/fresh-eyes has two merge bases and gives false conflicts; git merge-tree --merge-base=c6b98d406 is right.
 Small find in live, no number: in LA's shoot live's lens stays at 63 degrees instead of 45; ours is right.
 

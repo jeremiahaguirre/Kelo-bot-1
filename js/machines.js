@@ -225,7 +225,7 @@ const WS_CYCLES = {
   woodturning: { step: /^Turning the bowl/, hours: 5 / 60 },
   // Garage services, hands-on, each its usual shop time (flat-rate manual figures for a car or light truck)
   garage: { steps: [
-    [/^Demounting the old tire/, 0.75],          // four tires off, new ones on and balanced: about 1 h in all
+    [/^Demounting the old tire/, 10 / 60],       // (JOB_TIMES 'garage.tyre.swap': 10 game min. It was still 45: 22 minutes of play standing at the tire changer)
     [/^Turning the brake rotors/, 5 / 60],         // rotors turned on the brake lathe
     [/^Calipers cleaned, new pads in/, 0.25],    // pads and hardware, both axles (JOB_TIMES calipers: 15 game min)
     [/^Old oil draining/, 3 / 60],               // the rest of the oil change is his own steps (js/oilchange.js, about 15 min in all)

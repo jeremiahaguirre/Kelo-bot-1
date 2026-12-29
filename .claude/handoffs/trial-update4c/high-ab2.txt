@@ -1,0 +1,3 @@
+high street: B against A 0.6 % (+/- 1.1); median 12.54 / 12.44 ms, mean 12.66 / 12.67, worst 23 / 22; solid.js mean 0.018 / 0.018, worst 0.5 / 0.5; draws 414 / 415, triangles 1070k / 1077k; he at most 0.00 u apart
+high beach: B against A 2.2 % (+/- 1.2); median 14.11 / 14.43 ms, mean 14.42 / 14.68, worst 60 / 48; solid.js mean 0.023 / 0.030, worst 1.3 / 1.6; draws 436 / 441, triangles 954k / 964k; he at most 0.00 u apart
+page errors 0; 174 s

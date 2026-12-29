@@ -63,6 +63,7 @@ function setupStationCtx() {
     };
     globalThis.laMaterials = () => new Proxy({}, { get: (_t, k) => ({ name: String(k) }) });
     globalThis.laSignTexture = (text) => ({ signText: text });
+    globalThis.laSignBack = m => m;
     globalThis.laPolNightMat = (W, o) => ({ ...o, name: 'nightMat' });
     globalThis.laPolSconce = () => {};
     globalThis.laPolRooftopUnits = () => {};

@@ -8,20 +8,47 @@ From fix/fresh-eyes2 a6b6cfd79 with trial/update4c 3ccce4289 merged in (no confl
 - BUG-677 NOT cured, an hour spent. Caught at lift.x.js 136.1 s (probe.js, 43 pixels on the cab's wall). They stay with the wall painted flat black, with no AO, bloom, normal map, with every polygonOffset 0, with near 0.02 to 0.3; they go with the sun off, and with all other things hidden; no single thing hidden takes them away. Without 4x smoothing 11 of 43 stay. So single samples of the wall itself are missing and what is behind shines through. A bare page with one near quad does not show it (0 of 6000 pictures). Whether a real graphics card has it cannot be seen here.
 - Lifts, way down, and Tower B (up and down) looked at, a picture a second. In the cab all well. CURED: as he stepped out the lens flew through his head and round in front of him; it stays in the cab, goes to its back wall and looks after him until he is through the door (laCabCamAfter, js/latrip.js). Cards: "Taking the lift down Tower B", "Leaving Tower A / B". lift-out-before-over-after.jpg. Left: about 4 s after the door the follow view swings to his side within 0.4 s.
 
-## Point 2, two whole days: RUNNING, not finished
-Build 2026-12-29 of this branch, seeds 7 (new game) and 23 (farm built, saved by mkfarm.cjs), LA on, 7:00 on, a picture every 2 s. `play-check --site <copy> --size 480x300 --mode follow --level balanced --day 200 --hour 7 --seed 7|23 [--save farm.json] --do la-on.x.js --sight --big --every 2 --game 30000`: about 2 s of play a second, both at once, so some 3.5 hours. sheets.py makes sheets of 36, leaving out pictures that are the same; feed.sh waits for them; brief.md is what each viewer (a helper, about 20 sheets) is given; chk.py puts single pictures side by side.
-Looked at so far: day 7 to 4150 s (9:18), day 23 to 3412 s (8:53). All finds, and which of them I checked in single pictures: finds-raw.md. NOT cured yet, none of them.
-Worst so far, checked:
-| find | whose |
-|---|---|
-| leaving NetNode his head fills the picture, nearly every visit | camera |
-| getting out of a Kuber neither he nor the cab is in the picture for about 2 s (656 s, seed 23) | camera |
-| sun burnt white on LA's crosswalks, the sea and the cab's roof in the morning | look of LA |
-| film camera hides him about 14 s (2596 s) | camera |
-| "Trying Carrots" 150 s with nothing in his hands; "Brushing on blush" without a brush | poses |
-| "Needs sturdy shovel to keep digging": 300 m there and back with empty hands | his mind, card |
-| "Sitting by the lake" for 10 s while he stands | card |
-| the e-scooter stands upright by itself beside him | vehicles |
+## Point 2, two whole days: HALF DONE. Stopped at this machine's context limit
+Every sheet that was made has been looked at (by helpers with brief.md, about 20 sheets each; the worst finds by me in single pictures). finds-raw.md is the whole table, with what I checked and what is unsure. Logs with every second, place and card: day7-log.txt.gz, day23-log.txt.gz.
+| day | seen | NOT seen |
+|---|---|---|
+| seed 7, new game | 7:00 to about 11:55 (0 to 8860 s, sheets 1 to 89), all at home; 0 page errors | 11:55 until he sleeps |
+| seed 23, farm built | 7:00 to 9:20 (LA and home again), then stuck (BUG-684) to 10:44; 0 page errors | 9:24 until he sleeps; he had done NO farm work yet |
+
+To go on (never both and tests at once; about 2 s of play a second with pictures, some ten times as fast before --from):
+- `node scripts/play-check.cjs --size 480x300 --mode follow --level balanced --day 200 --hour 7 --seed 7 --do .claude/handoffs/fresh-eyes3b/la-on.x.js --sight --big --every 2 --from 8850 --game 30000 --out <dir>`
+- seed 23: the same with `--seed 23 --save .claude/handoffs/fresh-eyes3b/farm.json --do .claude/handoffs/fresh-eyes3b/la-on-free.x.js --from 4320` (la-on-free puts him 5 u aside once when he is shut in; NOT seen working yet). With BUG-684 cured use la-on.x.js.
+- That the same call with another --from plays the very same day is what play-check promises; not tried over a whole day.
+- `python3 sheets.py <dir> <sheets dir> [last]`, feed.sh (paths in it are of the old machine), chk.py for single pictures.
+
+### Worst first (all checked by me in single pictures; NONE cured)
+| # | second, seed | place | what | whose |
+|---|---|---|---|---|
+| 1 | 4208 to 6732, 23 | (185.4,-203.3) | BUG-684: shut in at the helicopter he has just left, 42 minutes, open grass round him | Cab skins #6 |
+| 2 | 4110; 3766, 23 | helicopter; balloon | what he gets into is a ghost while he boards it | camera |
+| 3 | 2400, 3466 and nearly every visit, 7 | NetNode's door | his head fills the picture, or the lens looks down from the ceiling (3712, seed 23) | camera |
+| 4 | 656 (376, 2202, 3204 by the viewers), 23 | out of a Kuber | neither he nor the cab in the picture, about 2 s | camera |
+| 5 | 5780, 7890, 3730, 2782, 7; 3702, 23 | garden, NetNode, Storehouse | a wall in black shade fills a third to most of the picture, up to 140 s | camera and light |
+| 6 | 2552, 23 | studio | the film camera hides him, 14 s at the longest | camera |
+| 7 | 7750, 5780, 2900, 7; 2380, 23 | garden; make-up | "Eating" for 150 s, "Brushing on blush": nothing in his hands | poses |
+| 8 | 1056, 2116, 3314, 3908, 3772, 23 | LA and home | the low sun burns sea, crosswalk, cab roof, a third of the picture white | light |
+| 9 | 5028, 5144, 7 | freight platform (119,-106) | the platform fades, its yellow edge strips stay and hang in the air | camera |
+| 10 | 700, 7; also 4312, 7092 | (-240,-345) | "Needs sturdy shovel to keep digging": there and back 300 m with empty hands; the card also at the computer | card, mind |
+| 11 | 7250, 6020, 2130 and more, 7 | NetNode's door | stands 60 to 130 s facing the shut door; in, 6 s on the chair, out, in again | mind |
+| 12 | 7420, 4856, 2618, 7 | (-48,-6) | "Looking round the west meadow" on the middle line of a road | mind, card |
+| 13 | 36, 23 | (20,-6) | the ladder's end goes through the pickup's bed | carrying |
+| 14 | 5860, 7 | NetNode | stands with the chair between his legs | poses |
+| 15 | 4698, 7 | (-18,6) | lake water lies over the cafe's paving, he walks in it | ground |
+| 16 | 848, 7; 3824, 23 | lake; beach | card says sitting while he stands; flying while he is at the basket on the sand | cards |
+| 17 | 3938, 7 | road | the e-scooter stands upright alone beside him | vehicles |
+| 18 | 6420, 7 | (-240,-345) | "A close look at the gold vein": green lumps, no gold | ground |
+Pictures: sheet-1 to sheet-5 in fresh-eyes3b/.
+
+## Points 3 and 4: NOT begun
+Nothing of the table is cured. Not done: the ten --sight scenes, frame times High and Low (js/look.js changes the water's shader), the old save, the full npm test, sign-backs.cjs once more in LA and at home with the farm.
+
+## Tests at the end
+472 affected files against trial/update4c: 4445 of 4457; the 12 (four files) lacked laSignBack in their stand-ins, mended, these files with bundle-load, guard-names and the new tests/sign-back.test.js 62 of 62. The 472 were not run again after that. Smoke on the end: 172 models, 0 page errors, 0 missing files. build:site and build:web good.
 
 ---
 

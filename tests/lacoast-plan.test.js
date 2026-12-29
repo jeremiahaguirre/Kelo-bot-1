@@ -281,7 +281,7 @@ describe('LA coaster station', () => {
     const ctx = laCtx(true);
     const r = JSON.parse(runInCtx(ctx, `(() => {
       const mats = new Proxy({}, { get: (t, k) => t[k] || (t[k] = new THREE.MeshBasicMaterial()) }); laMaterials = () => mats;
-      for (const f of ['laPolSignNight', 'laSignPlane']) globalThis[f] = () => new THREE.Group(); laPolNightMat = () => new THREE.MeshBasicMaterial();
+      for (const f of ['laPolSignNight', 'laSignPlane']) globalThis[f] = () => new THREE.Group(); laSignBack = m => m; laPolNightMat = () => new THREE.MeshBasicMaterial();
       if (typeof LA_ORIGIN === 'undefined') globalThis.LA_ORIGIN = { x: 0, y: 0, z: 0 }; if (typeof laM === 'undefined') globalThis.laM = v => v * LA_U;
       const W = { floors: new THREE.Group(), group: new THREE.Group(), ticks: [], places: {} }; for (const q of laBuildPier(W)) if (W.coaster) break;
       const C = W.coaster, D = C.stationDeck, top = C.stationRampTop, foot = C.stationFoot, box = new THREE.Box3(), out = { rise: top.y - foot.y, treads: [], between: [] }, side = C.stationSide, tan = { x: (top.x - D.x) / 2.6, z: (top.z - D.z) / 2.6 };

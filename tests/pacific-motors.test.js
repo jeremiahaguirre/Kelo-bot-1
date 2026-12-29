@@ -157,6 +157,7 @@ function setupMotorsContext() {
     globalThis.laShopLampMat = function laShopLampMat() { return { name: 'shopLamp', emissive: 0xfff8e6, userData: {} }; };
     globalThis.laPolNightMat = function laPolNightMat(W, o) { return { name: 'nightMat', ...o, userData: {} }; };
     globalThis.laPolRooftopUnits = function laPolRooftopUnits() {};
+    globalThis.laSignBack = m => m;
     globalThis.laPolSignNight = function laPolSignNight(W, text, w, h) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), {});
       m.userData.signText = text;

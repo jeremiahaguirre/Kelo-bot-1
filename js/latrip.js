@@ -47,7 +47,7 @@ function laState() {
 
 const laTrip = {
   phase: 'home', busy: false, train: null, homePath: null, homeStopS: 0, station: null,
-  walkRoot: null, inLA: false, cam: null, camCur: null, rideCur: null, camAt: null, reason: '', abort: false, ticket: null,
+  walkRoot: null, inLA: false, cam: null, camCur: null, rideCur: null, camAt: null, cabCur: null, reason: '', abort: false, ticket: null,
   saved: null, homeHidden: false, inHall: false, overBridge: false, dark: false
 };
 
@@ -470,6 +470,7 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
+      if (laTrip.cabCur && laTrip.room !== laTrip.cabCur.room) laTrip.cabCur = null;
       if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
@@ -590,12 +591,37 @@ function laCamClose() {
 // In LA's rooms the lens follows him over his shoulder as everywhere else (js/followcam.js). A lift's cab is too small
 // for that and moves: it keeps the view below
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
-// Inside a lift's cab in LA (follow view): from above its open roof and a little out in front, looking
-// down at him, so the room he is in is seen
+// In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
+// doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
+const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, fov: 76, near: 0.07 };
+function laCabCamFrame(dt, r, g) {
+      const C = LA_CAB_CAM, him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
+      g.worldToLocal(him.set(k.x, k.y, k.z));
+      let c = laTrip.cabCur;
+      if (!c || c.room !== r) {
+        // (from where the follow view stood behind him, in by the open door; from anywhere else at once)
+        c = laTrip.cabCur = { room: r, at: 0, p: g.worldToLocal(camera.position.clone()), t: g.worldToLocal(controls.target.clone()) };
+        if (c.p.distanceTo(him) > 9) { c.p.set(C.x, C.y, C.z); c.t.set(him.x, him.y + 1.15, him.z); }
+      }
+      // (through the middle of the door first, then to its corner)
+      const out = c.p.z > C.door, want = laCamTmp.p.set(out ? 0.35 : C.x, C.y, C.z), look = laCamTmp.t.set(him.x, him.y + 1.15, him.z);
+      const e = 1 - Math.exp(-5 * dt);
+      c.p.lerp(want, e); c.t.lerp(look, e);
+      g.localToWorld(camera.position.copy(c.p)); g.localToWorld(controls.target.copy(c.t));
+      // (the follow view eases the width back afterwards: js/followcam.js fcamFovStep)
+      if (typeof fcamView !== 'undefined') {
+        if (!fcamView.fov) { fcamView.fov = camera.fov; fcamView.near = camera.near; }
+        camera.fov += (C.fov - camera.fov) * e; camera.near += (C.near - camera.near) * e; camera.updateProjectionMatrix();
+      }
+      laCamClose();
+      return true;
+    }
+// Inside a room of LA that the follow view does not know
 function laRoomCamFrame(dt) {
       const r = laTrip.room, g = r.g || r.frame, k = indoorTrip.pos;
       if (!g || !k) return false;
       g.updateMatrixWorld(true);
+      if (r.camSnap) return laCabCamFrame(dt, r, g);
       const inv = laCamTmp.inv || (laCamTmp.inv = new THREE.Matrix4());
       inv.copy(g.matrixWorld).invert();
       const loc = laCamTmp.loc || (laCamTmp.loc = new THREE.Vector3());
@@ -604,7 +630,7 @@ function laRoomCamFrame(dt) {
       const look = laCamTmp.t.set(k.x, k.y + 1.0, k.z);
       // (a room with cutIn starts from its own framing, a cut, not a pan from wherever the camera was)
       if (!laTrip.camCur) laTrip.camCur = r.cutIn ? { p: want.clone(), t: look.clone() } : { p: camera.position.clone(), t: controls.target.clone() };
-      const e = r.camSnap ? 1 : 1 - Math.exp(-4 * dt);   // (a room that moves, like a lift cab, is followed without lag)
+      const e = 1 - Math.exp(-4 * dt);
       laTrip.camCur.p.lerp(want, e);
       laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);

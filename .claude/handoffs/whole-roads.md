@@ -1,0 +1,6 @@
+# Driving #72, branch fix/whole-roads (Driving #70's notes: fix-whole-roads.md). No PR, no AI lines
+Rule of BUG-657: js/drivekeep.js (its head says how), called from js/vehicles.js driveVehicleRun, js/rigplan.js rigTow, js/farm.js farmDrive (only on the road, not between the farm's buildings). oneOf: one of several places tried in turn.
+Also for it: Pass Road shut is known from afar (drvPassRound, DRV_PASS_SHUT); roads past the grid are laid round what stands on them, or the next road over the edge (drvRoadClear, drvEdgeRoute); what is found stays while a question asks another (drvAskAhead).
+Played (LA on, seed 7; keep.tpl.js + mk.py + pj2.sh in fix-whole-roads/; picture sheet keep-657.jpg): pickup, road shut and another open; everything shut and open after 2 min; from the start; his own grader in the only gap (he drives it off); the short way shut 30 s (waits 21 s) and for good (long way after 40 s); truck with the airplane's trailer shut 30 s and 2 min; low-loader with the excavator, all shut 2 min. Each ended true at the same place.
+A wait ends after 15 game min (KEEP_MAX_MS): the drive is false then and the job itself waits and asks again.
+BUG-653, 654, 659: cured, see the commits.

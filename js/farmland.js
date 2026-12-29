@@ -816,6 +816,14 @@ function farmPathRegion(p) {
       return L.d < 16 && L.s > 22;
     }
 const FARM_BESIDE_LANE = 60;   // units
+// Outside the fence, by the lane: straight there; on foot round what stands between, his own truck first of all. He got out at the gate on the side away from
+// the latch and walked against the truck till he gave the trip up, and drove home empty from the Post Office, BUG-654
+function farmBesideLane(from, to) {
+      currentPathPartial = false;
+      if (state.riding || typeof pathOffGridLeg !== 'function' || segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
+      const way = pathOffGridLeg(from, to); if (!currentPathPartial && way && way.length) return way;
+      currentPathPartial = false; return [{ x: to.x, z: to.z }];
+    }
 if (typeof findPath === 'function') {
   const farmOrigFindPath = findPath;
   findPath = function (from, to) {
@@ -838,7 +846,7 @@ if (typeof findPath === 'function') {
       if (a && b) {
         const ina = farmInSite(from.x, from.z, side) || farmByHeaps(from), inb = farmInSite(to.x, to.z, side) || farmByHeaps(to);
         if (ina && inb) { currentPathPartial = false; return farmPathInside(from, to); }
-        if (!ina && !inb) return [{ x: to.x, z: to.z }];
+        if (!ina && !inb) return farmBesideLane(from, to);
         if (inb) { const i = fromLane(from); if (shut) return shortOf(lane.slice(i + 1).map(p => ({ ...p })), 'in'); return [...lane.slice(i + 1).map(p => ({ ...p })), gate, ...farmPathInside(inGate, to)]; }
         const i = fromLane(to);
         if (shut) return farmPathInside(from, farmGateHeld(from, 'out'));
@@ -846,7 +854,7 @@ if (typeof findPath === 'function') {
       }
       // (one of them on the lane, the other a few steps off it, and no fence between: straight there. The truck stood 18 u beside the lane's end, and from the
       // gate he had shut he was sent down the whole lane and back for it, turned round every few steps, and never got to it, BUG-653)
-      if (Math.hypot(to.x - from.x, to.z - from.z) < FARM_BESIDE_LANE && !farmInSite(from.x, from.z, side) && !farmInSite(to.x, to.z, side)) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
+      if (Math.hypot(to.x - from.x, to.z - from.z) < FARM_BESIDE_LANE && !farmInSite(from.x, from.z, side) && !farmInSite(to.x, to.z, side)) return farmBesideLane(from, to);
       if (b) {
         // valley -> farm: to the lane's start on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);

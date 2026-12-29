@@ -36,3 +36,12 @@ CHECKED BY ME: 370 wall fills picture; 380 stands facing a corner; 800 sits on t
 - 3006-3016 off the bike, card "Riding a beach cruiser"; card "to my height"; 2786-2802 in and out of the bike shop
 - 442 kitchen island see-through; 0-72 very dark at 7:00, mower hardly seen; 36 ladder across the pickup
 CHECKED BY ME: 656 neither he nor the cab in the picture (he is at 11834,5); 1056 the sun on the water burnt white over him and the board; 1198 orange veil over him; 2116 cab roof burnt white; 3314 crosswalk burnt white; 2552 film camera hides him; 2380 no brush in his hand; 2348 and the other "squiggles" are palm shadows: no fault; 224 brown blur in LA's tunnel (y -5.7): play-check hides the black of the tunnel, so probably not seen in the game, not proven; 1896 seen from above in front of the tower, he is in the picture.
+## day23 sheets 64-83: BUG-684 only, stood at the helicopter 4210-6732 (viewer and me)
+## day7 sheets 66-89 (viewer)
+- 7708-7924 (-8.3,0) "Eating Heritage Tomatoes" etc: 216 s on one spot, empty hands, black wall over half the picture (worst 7866-7920)
+- NetNode in/out/in: 6754-6832, 7078-7104, 7180, 7354, 7478, 8420, 8682: sits about 6 s and leaves, some after a 300 m walk; stands 60-80 s in its doorway 7222, 7622, 8028, 8550
+- 6892-7020 (-136,-304) 130 s; 7380-7468 "west meadow" 88 s in mid road; 6388-6454 gold vein not seen; 7558 wildflowers looks at the lake
+- 7092 card "Needs sturdy shovel to keep digging" at the computer
+- 7110-7176, 8456-8522 straight-edged band across the lake; pale grey boxes under the serpent (unsure)
+- 7286 black slab half picture; 7864, 7920 lens swings while he stands
+CHECKED BY ME: 7750 "Eating Heritage Tomatoes", nothing in his hands; 7890 half the picture is a wall in black shade; 7250 stands facing NetNode's door; 7420 "west meadow" on the middle line of the road; 6420 gold vein: green lumps, no gold seen; 7286 black wall over the right third; 7140, 8480 the band on the lake is the shallows' edge, as in other pictures: no fault.

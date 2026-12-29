@@ -59,3 +59,17 @@ test("a building's dark paint has the colour it was drawn with, once; light ones
   const c = vm.createContext({}); vm.runInContext(cut(read('buildingmodels.js'), 'const BUILDING_MODEL_DARK', '// own: false') + '\nglobalThis.dark = buildingModelDark;', c);
   const m = (l, map) => { const q = { n: 0, map, userData: {}, color: { r: l, g: l, b: l, convertLinearToSRGB() { q.n++; } } }; return q; }, a = m(0.02), b = m(0.4), p = m(0.02, {}); for (const q of [a, a, b, p]) c.dark(q); assert.deepEqual([a.n, b.n, p.n], [1, 0, 0]);
 });
+
+test('a packed normal goes through surfaceUVs as it is stored (the mower flared white)', () => {
+  const s = read('surfaces.js'), i = s.indexOf('const D = a.isInterleavedBufferAttribute'), body = s.slice(s.indexOf('Object.keys(geo.attributes).forEach', i - 900), s.indexOf("g2.setAttribute('uv'", i));
+  const array = new Int8Array([1, 2, 3, 0, 124, 27, 0, 0, 9, 9, 9, 0, 0, -127, 5, 0]), a = { isInterleavedBufferAttribute: true, data: { array, stride: 8 }, offset: 4, itemSize: 3, normalized: true, get array() { return array; } };
+  const out = {}, c = vm.createContext({ geo: { attributes: { normal: a } }, src: [1, 0], g2: { setAttribute: (n, q) => { out[n] = q; } }, THREE: { BufferAttribute: class { constructor(arr, z, n) { Object.assign(this, { arr: Array.from(arr), z, n }); } } }, Object });
+  vm.runInContext(body, c); assert.deepEqual(out.normal.arr, [0, -127, 5, 124, 27, 0]); assert.equal(out.normal.n, true);
+});
+
+test('the low sun: its glint stops at the ceiling, small ones are untouched, and the swaps found their place', () => {
+  const glint = (l, cap) => { const h = cap / 2; return l > h ? h + h * (1 - Math.exp((h - l) / h)) : l; };
+  assert.equal(glint(0.3, 1), 0.3); assert.ok(glint(400, 1) <= 1 && glint(400, 1) > 0.99); for (let l = 0; l < 5; l += 0.1) assert.ok(glint(l + 0.1, 1) >= glint(l, 1));
+  const L = read('lighting.js'); assert.ok(L.includes('return l > h ? c * ( ( h + h * ( 1.0 - exp( ( h - l ) / h ) ) ) / l ) : c;'));
+  const V = read('vendor/three/three-global.js'); for (const a of ['#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\\n', '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\\n']) assert.equal(V.split(a).length, 2, a);
+});

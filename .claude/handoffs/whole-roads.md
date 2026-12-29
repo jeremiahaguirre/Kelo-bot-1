@@ -28,6 +28,17 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Play `b673.js` (behind 'garage:brakes KX308 excavator', --group 2, script of fix/every-job): held 0 times (before: over and over, given up), at the
   door in 65 s; the battery job 511 s (735 before). Test: `tests/vehicle-size-arm.test.js`.
 
+### 6. The comparison beside live, and the mixer at the pump
+
+- Alone beside live (72cd2bf4): the rounds of the KX308, low-loader, bulldozer and paver and fuel:KX308 true on ours, false on live; nothing false on ours
+  among the 12 played, no vehicle touched.
+- fuel:mixer 465 s (update4c 278): held by the fuel trailer it pressed on for the plain place 3 min before the line-up had its turn. `fuelToPump`
+  (js/fueldepot.js): the plain way with `oneOf`, then the line-up at once; further than 40 u from the pump he keeps on. In the game: being played.
+- trip:mixer and farm truck to anywhere are slower (570/233, 589/246 s) because they get there: the mountain bike shuts the only road, he drives it out
+  of the way; update4c and live stop 100 u short, "near enough". trip:pickup 292 s, update4c 291 s.
+- Finds, on update4c too: a farm tool scrapes the farm lane it is drawn over at x 305 to 313, z -20 to -25 (cart 2 to 8 s, plough 2, square baler 3);
+  round:farm compact with balewagon touches for about 300 s at (367.7,-36.8), not looked into.
+
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
 

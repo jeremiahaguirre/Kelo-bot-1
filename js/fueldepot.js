@@ -550,10 +550,10 @@ async function fuelWalkTo(p, near = 1.2, ms = 60000, tries = 3) {
     }
 // Drive it there: a long drive is taken in legs while it keeps getting closer (a single drive stops after its
 // time); true once it is within 4 u
-async function fuelDriveTo(v, p, label) {
+async function fuelDriveTo(v, p, label, opts) {
       let prev = Infinity;
       for (let leg = 0; leg < 6; leg++) {
-        if ((await driveVehicle(v, p, label)) === false) return false;
+        if ((await driveVehicle(v, p, label, opts)) === false) return false;
         const d = Math.hypot(v.x - p.x, v.z - p.z);
         if (d <= 4) return true;
         if (d > prev - 1) return false;
@@ -573,13 +573,21 @@ function fuelLinePlaces(v, p, pump) {
       const free = all.filter(q => !taken(q));
       return free.length ? free : all;
     }
+const FUEL_BY_PUMP = 40;
 async function fuelLineUp(v, p, label, pump = null) {
       const at = fuelLinePlaces(v, p, pump);
       for (const q of at) {
-        if (v.broken || state.riding || Math.hypot(v.x - p.x, v.z - p.z) > 40) return false;
+        if (v.broken || state.riding || Math.hypot(v.x - p.x, v.z - p.z) > FUEL_BY_PUMP) return false;
         if ((await driveVehicle(v, { x: q.x, z: q.z }, label, { rotY: q.rotY, oneOf: q !== at[at.length - 1] })) !== false && Math.hypot(v.x - p.x, v.z - p.z) <= 4) return true;
       }
       return false;
+    }
+// To the pump: the plain way, and held up right by it the line-up comes next at once (the mixer pressed on for the plain place for three minutes, with its
+// nose at the fuel trailer, before the line-up had its turn). Shut out further off there is no other place: there he keeps on (js/drivekeep.js)
+async function fuelToPump(v, bay, label, pump) {
+      if (await fuelDriveTo(v, bay, label, { oneOf: true })) return true;
+      if (Math.hypot(v.x - bay.x, v.z - bay.z) > FUEL_BY_PUMP && !v.broken && !state.riding && (await fuelDriveTo(v, bay, label))) return true;
+      return fuelLineUp(v, bay, label, pump);
     }
 function fuelPlain(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }   // ("180 hp row-crop tractor", not all it comes with)
 function fuelTankL(v) { const S = typeof vehicleFuelSpec === 'function' ? vehicleFuelSpec(v) : null; return S ? S.tankL : 100; }   // (js/vehicles.js VEHICLE_FUEL)
@@ -684,7 +692,7 @@ async function fuelDepotRefuel(v, originLabel = 'Filling Up at the Depot', opts 
           canOut = true; ride = fuelCanRide(v);
         }
         fuelSay(`Driving the ${fuelPlain(v)} to the ${fuel} pump`);
-        if (!(await fuelDriveTo(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`)) && !(await fuelLineUp(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`, P))) return false;
+        if (!(await fuelToPump(v, bay, `Driving the ${fuelPlain(v)} to the ${fuel} pump`, P))) return false;
         if (canOut) await fuelCanTake(src, fuel);
         if (!(await fuelWalkTo({ x: P.x + 1.4, z: P.z - 1.3 }, 1.2, 30000, 3))) return false;
         if (canOut) { await fuelCanBack(src); canOut = false; }

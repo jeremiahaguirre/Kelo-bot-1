@@ -27,3 +27,11 @@ it('told to stand still where he is, he does not forget that there was a way to 
     return JSON.stringify(out); })()`));
   assert.deepEqual(had, [60, 60, 60]);
 });
+it('held up right by the pump the line-up comes next at once; shut out far off he keeps on for the pump', async () => {
+  const drives = stopsAt => loadBundle().run(`(async () => { const v = { id: 'x', name: 'A concrete mixer truck', kind: 'mixer', x: 100, z: -57, rotY: 0 }, bay = { x: -11, z: -156.1 }, out = [];
+    state.vehicles = [v]; state.riding = null; fuelLinePlaces = () => [{ x: -10, z: -156.1, rotY: 0 }];
+    driveVehicle = async (q, to, l, o) => { const keeps = !(o && o.oneOf); out.push((o && o.rotY !== undefined ? 'line-up' : 'plain') + (keeps ? ' keeps on' : '')); if (!keeps) { Object.assign(v, ${JSON.stringify(stopsAt)}); return false; } v.x = to.x; v.z = to.z; return true; };
+    const ok = await fuelToPump(v, bay, 'To the pump', null); return JSON.stringify([ok, out]); })()`).then(JSON.parse);
+  assert.deepEqual(await drives({ x: -6.4, z: -150 }), [true, ['plain', 'line-up keeps on']]);
+  assert.deepEqual(await drives({ x: 90, z: -57 }), [true, ['plain', 'plain keeps on']]);
+});

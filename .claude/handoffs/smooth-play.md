@@ -1,5 +1,5 @@
 # Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa251479 merged in. For update 4, NOT live. No PR, no AI lines
-STATUS_LINE
+READY for the join: TESTED SHA 8f4d5f8 (after it only notes).
 
 ## Frames with over 30 ms of script (drawing left out), two runs each, both orders, nothing beside them
 `node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa251479 was merged in. In brackets: over 100 ms.
@@ -11,7 +11,7 @@ STATUS_LINE
 | walks | 128 in 329 s, 106 in 328 s | 309 in 307 s, 281 in 220 s | 39 in 217 s, 41 in 216 s |
 | LA with the train, 1275 s | 99 (3), 88 (4) | 113 (6), 80 (4) | 132 (3), 76 (2) |
 Longest in one frame: town 751 / 1092 / 185 ms (route into the plasma room), hauling before 5957 ms (obstacleProbe), after under 100. TOWN AND LA ARE NOT FEWER THAN LIVE in the small frames of 30 to 50 ms, only the long ones are gone; the scatter from run to run (machine speed, mean frame 8.4 to 10.1 ms) is as large as the difference. The excavator's trip ends "turned-back" on live, before and after alike.
-TOWN3_LINE
+Town a third time, on 8f4d5f8 with the trial merged in, machine equally fast for both (8.13 and 8.20 ms): live 148 (5), after 140 (1).
 
 What stays over 30 ms: garbage 40 to 120; shader links (getProgramParameter) 40 to 146 and pictures sent (texSubImage2D) 30 to 55, software driver here; one model built 30 to 50 (perfMayBuild cannot cut one); fcamFadeStart's compileAsync 20 to 57 (js/followcam.js, Camera #12's); the house mirror's first drawings up to 150; articWholeWay's findPath 24 to 45 (Driving's); interiorBuildInside 60 to 80; the LA train building the world, once 247 with garbage; the first seconds after loading, workers piling up.
 
@@ -24,7 +24,15 @@ What stays over 30 ms: garbage 40 to 120; shader links (getProgramParameter) 40 
 pathLegSteps now takes each obstacle's cells by its true extent (ex, ez), no longer a square by its diagonal; pathOffGridLeg itself unchanged. The rest is in #1's note below.
 For everybody: work that can wait asks frameFull('name') first, it says no at most 4 frames in a row.
 
-CHECKS_BLOCK
+## Checks on 8f4d5f8
+Affected tests (base = the tip before aa251479) on 9f753a4: 2 failures, both of the join and cured in 8f4d5f8 (planTripSlow on js/holds.js's list; tests/find-a-way read the exact text of a line that is joined now); then those files, bundle-load, guard-names, trips-fly, climb-check 43 of 43; the whole set NOT run again after that, full npm test NOT run. Syntax, build:site, build:web good. Smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, in LA, without LA, farm whole and half, quarry) nothing lost, 0 page errors. find-a-way's ten plays once more on it: as before (kept false on purpose, it is the first half), pictures of this second round not looked at. KX308's round, low-loader's place and same-ways were run BEFORE aa251479 came in, not after.
+The join in js/scene.js nextPathDirection: a way his body found is kept (wayBodyKeeps) and then nothing is waited for (pathWait.on = false).
+
+## Frame times beside live, LA and town at night (day 180, 22 h, scripts/perf-same.cjs, both orders)
+FRAMES: being measured, added in the next commit.
+
+## Open
+BUG-677 not begun. Grass and one model a frame not photographed after the last changes. planTrip's results not compared by a script.
 
 # Below: Smooth play #1, older
 # Smooth play #1 (2026-12-29), branch fix/smooth-play (from fix/every-job3 7b089d6c9, fix/cab-skins3 ad1ac1e merged in). For update 4, NOT live, NOT READY. No PR, no AI lines

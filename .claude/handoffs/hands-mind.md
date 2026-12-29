@@ -21,8 +21,25 @@ Whole days (scripts/play-check.cjs, farm prepared, day 200, from 6:00, --game 43
 - A save of the build before with the printer in his arms, and one with it set down: both set it up by themselves.
 - Frame times against trial 361439a (the branch before it was merged in): town High +0.2 % (+/- 0.4), Low -2.6 (2.9), LA street Low -1.7 (0.5), High +0.3 (1.6), farm yard High +2.8 (3.8): the last says neither yes nor no.
 
-## OPEN
-Points 4 and 5 of the order (the cards nobody has seen; concrete, rule and block, balloon card, dryer's propane, steam, chimney, espresso, stove, Workshop puffs, plants on LA's paving). The camera is often behind a tree while he picks (Camera's file).
+## Point 4, begun (after b1a4d21dc, which went to the coordinator as READY for points 1 to 3)
+Seen in pictures and cured:
+| what | was | now |
+|---|---|---|
+| A little fire on the beach | it popped in as one flat cone, he stood beside it with idle hands for 144 s, on top of a sandcastle | js/itemuse.js beachFireLay: armload down, three splits laid one by one, a match, it grows, light on the sand, his palms out, burns down to embers and is cleared when he is far off. No light on him himself (no lamp of its own: one lamp more has every shader made anew) |
+| Playing fetch | the ball hung beside him, his hands open, let go from half a unit over it | in the palm that throws, over his shoulder, out of the hand; picked up with that hand (the pick-up is NOT seen from near). Second find, not cured: the dog lost a ball lying 11 u off and stood stuck behind the house for 20 s |
+| Filling the watering can at the lake | he dipped it into the grass five metres short of the water | the spot is at the shore (siteShoreZ). NOT seen: he took the tap both times I played it after |
+Seen, nothing to cure: digging, drinking at the lake, watering, telescope, fuelling, both plants' panels, jointing, planing, ripping and crosscutting (birdhouse), welding, grinding, spraying, the jib with its remote, the plasma table, coding at NetNode.
+scripts/hands-cards.json: 52 still "not seen yet".
+
+## OPEN, in this order
+1. The whole-day check, seed 23 (running) and seed 7: read held.json and the HELD lines. Call: node scripts/play-check.cjs --out <dir> --do .claude/handoffs/hands-mind/farm-day.do.js --game 43200 --every 1200 --hour 6 --day 200 --seed 7
+2. The rest of the cards: home and Workshop still to play: do:testTheIce, do:runWeldJob's 'Welding: ', machine:pcbline, laser, woodshop, pcbmill, quarry:shift, do:raiseHill hollow, do:pourConcrete pad, the end of do:buildProject and do:makerCastRun (cut at 420 s: give --cap 1500). Then farm (--cap 700) and LA. do:cookFoodOrder still says "no order".
+3. Point 5, NOT begun: concrete, rule and block at the bench, balloon card, dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving.
+The camera is often behind a tree while he picks (Camera's file).
+Scenes for play-check --do: .claude/handoffs/hands-mind/*.do.js. Blender's exporter needs numpy for its Python 3.12: pip install --target <dir> numpy, PYTHONPATH=<dir>.
+
+## Gates for the part after b1a4d21dc
+Affected files 64 and bundle-load, guard-names: 752 of 752. build:site, build:web, smoke 0 page errors; a save from live with a whole farm: 0 page errors, differs: nothing. Town against trial 361439a: High +1.1 % (+/- 3.4), Low +0.7 (1.1): no slowdown shows; the High run cannot prove less than 3 %. LA not measured again. Full npm test NOT run.
 
 ---
 

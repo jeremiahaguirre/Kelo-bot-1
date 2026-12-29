@@ -22,7 +22,9 @@ GUESS: his jump to 86 % after the start is a burst of shaders being built, on al
 NOT DONE: the farm and quarry part of the run (he was still on his way home from LA), live beside this build, any cure. An idea without loss of quality, not tried: LA's programs asked for a few at a time while he rides the train.
 The trial's "108 MB of shapes in a second" was a fault of the counter, cured.
 
-## Tests and frame times of the last code: see the end of this part
+## Tests and frame times
+On e74119dc6 (only notes after it): affected against 0ed38768b 89 files, 1053 checks, 0 failures; bundle-load and guard-names by hand 6 of 6; build:site, build:web; smoke 168 models, 0 page errors. NOT run on it: the full npm test, old saves, whole frames (they were run on 0ed38768b, first part).
+The Low town walk with +3.2 % is settled: he on a fixed line in both builds (perf-same.cjs townrail), 0ed38768b against 5cb313d2d, both ways twice: +0.5, -0.5, +0.1, +0.7, together about +0.2 %.
 
 ---
 # Camera and cards #5 (2026-12-28/29), on fix/fresh-eyes, first part

@@ -49,6 +49,13 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
   part is judged by its own material, not the camera's faded copy. Test `tests/faded-still-solid.test.js`. Played: past the sprayer without being held.
 - Still open, whole roads farm: with the wagon on it is then held by the big tractor before the machine shed at (339,-90.5) and does not get home.
 
+### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)
+
+With both yard bays taken the mountain bike gets (24.8,-29.8) as its home bay: in the lane behind the town, the big trucks' only way west. With it there the
+mixer has no way to West Road from (70.7,-25.5), without it it has. (Hence trip:mixer and trip:farm truck: he drives the bike out of the way first.)
+Cure: no overflow parking place on a road or lane a big truck needs. Test over every overflow place and every vehicle: with it full, all roads of the
+biggest rig are still there. An old save with the bike there: he takes it to its new place himself, it does not jump.
+
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
 

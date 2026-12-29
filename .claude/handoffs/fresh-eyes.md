@@ -55,7 +55,7 @@ For .claude/tasks.md:
 > | first 10 s: mean / highest | 224 / 267 | 250 / 275 |
 > | seconds over 200 % in the first 25 s | 10 | 12 |
 > | 25 s to 10 min: seconds over 200 % / highest second | 0 / 120 | 0 / 112 |
-> | shaders linked in the first 25 s | 214 | 214 |
+> | shaders linked in the first 25 s (the script's own count) | 219 | 222 |
 > | longest frame in the first 25 s | 1.7 s | 1.2 s |
 > So on this measure update 4 is neither clearly better nor worse than what he has: with one run of each, 10 against 12 seconds is not a difference one can build on. That the burst at the start is his 86 % is still a guess: Windows builds shaders through Direct3D, which cannot be seen here.
 > Coming into LA was NOT compared: in neither run did he get there in time. From #5's run, this branch only: 270 to 284 % for about 10 s.

@@ -435,8 +435,10 @@ function fcamLeaveStep(V, S, dt) {
   // (he came in by the same door a little earlier: of steps on the same spot the newer ones. And out means a step clear of the front, not on the sill)
   if (L.home) { end = t.indexOf(L.step); e = 0; while (L.out && end >= 0 && end < t.length - 1 && fcamInBox(L.out, t[end], 1)) end++; a = Infinity; for (let i = end, c = Infinity; i >= 0; i--) { const p = Math.hypot(t[i].x - P.x, t[i].z - P.z); if (p + (end - i) * 0.05 < c) { c = p + (end - i) * 0.05; a = p; at = i; } } }
   if (at < 0 || e > 1.5 || a > 4 || at >= end || L.t > (L.home ? FCAM_DOOR_S : FCAM_LEAVE_S)) { V.leave = null; return null; }
+  // (near enough is only where he can be seen from: beside the cooler's door it stood 1.5 u from him with the wall between, for four seconds)
+  const sees = q => fcamClear(fcamCast, { x: q.x, y: q.y + FCAM_UP, z: q.z }, S);
   let i = at;
-  for (let far = 0; i < t.length - 1 && far < 1.2 && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
+  for (let far = 0; i < t.length - 1 && far < 1.2 && (Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR) || (L.home && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_MIN && !sees(t[i]))); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
   return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
 }
 // The lens is still on its way through the door at that place, after him: the door stays open for it as for him (it shut in its face, and the lens watched him go

@@ -5,8 +5,8 @@ const test = require('node:test'), assert = require('node:assert/strict'), fs = 
 const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 const F = read('followcam.js'), room = { x0: -6, x1: 3, z0: 0, z1: 5, y0: 0.4, y1: 6 };
-const doors = () => {
-  const c = vm.createContext({ Math, FCAM_UP: 0.3, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
+const doors = (clear = () => true) => {
+  const c = vm.createContext({ Math, FCAM_UP: 0.3, FCAM_MIN: 1.2, fcamCast: null, fcamClear: (q, a, b) => clear(a, b), fcamFarmRoom: () => null, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
   vm.runInContext(cut(F, 'const FCAM_LEAVE_S', '// The lens is still on its way') + cut(F, 'function fcamInBox', 'function fcamRoomAt') + cut(F, 'const FCAM_PORCH', '// How far from S that way') + '\nglobalThis.step = fcamLeaveStep; globalThis.porch = fcamPorch;', c);
   return c;
 };
@@ -30,6 +30,12 @@ test('he came in by the same door a moment ago: out goes by the newer steps', ()
   c.step(V, V.trail[V.trail.length - 1], 0.06); let went = 0;
   for (const q of walk(way)) { V.trail.push(q); const g = c.step(V, q, 0.06); if (g) { went++; V.p = g; } }
   assert.ok(went > 10); assert.ok(V.p.z > room.z1);
+});
+
+test('he turns off right behind the door and stands there: beside the wall is not near enough, the lens goes on to where he is seen', () => {
+  // (the packing shed's cooler: 1.5 u from him with the wall between, for four seconds. Seen only once the lens is at the door, x 1)
+  const pts = walk([[-1, 7], [1, 7], [1, 4], [-0.6, 4]]), run = clear => { const c = doors(clear), V = { trail: [], p: { x: -2, y: 2, z: 7 }, still: 0, rideT: 0 }; let q; const go = () => { const g = c.step(V, q, 0.03); if (g) V.p = g; }; for (q of pts) { V.trail.push(q); go(); } for (let i = 0; i < 40; i++) go(); return V.p; };
+  assert.ok(Math.abs(run(a => a.x > 0.9 && a.z < 6)['x'] - 1) < 0.2); assert.ok(run(a => a.x > 0.9 && a.z < 6).z < 6); assert.ok(run(() => true).z > 5.9, 'seen from outside: it stops there');
 });
 
 test('under the porch he is out of doors, in the room he is not', () => {

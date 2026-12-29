@@ -20,6 +20,12 @@ Numbers: netnode.scene.js, five visits: nearer than 1.6 u 3.6 s -> 0, looking do
 - Low sun: its mirror image had no ceiling (js/lighting.js keloGlint, KELO_SUN_GLINT 1.0 under 37 degrees of height, as before from 58 on). LA's road paint is dull now (js/lamap.js, 0.88).
 - The white-out at home (3908 s, seed 23) was the parked lawn mower: js/surfaces.js surfaceUVs put packed normals back as fractions, all zero. Snow blower and battery too. How it was found: hiding halves of the scene and measuring (in the log of the session; the way is worth keeping).
 
+## Closing checks (against trial/update4c b5ab460)
+- Frame times, perf-same.cjs, mean of both orders: High town 0.0, LA street +1.2 (six runs, -4.4 to +5.3), beach -3.5 %; Low town +0.6 (six runs, -4.4 to +3.7), street -1.3, beach -0.7 %.
+- --sight, trial / this, head hidden s: home 0.3/0.4, there 0.6/0.5, lift 0.7/0.8 (off the picture 9.1/8.5; his seat see-through 6.8/0, but its back hides his hands 1.0/7.3), palm 0.8/0.7, surf shop 0.5/0.6, wheel 0.6/0.6, walls 2.3/2.3, cafe (rooms1.x.js) 5.5/2.3, jobs1 1.5/1.6. Jumps the same in all. The farmhouse meal was NOT played (meal1.play.js needs more than --do).
+- Affected tests 438 files: 8 failures in five files, all stand-ins, mended; those files, the lens's others, bundle-load and guard-names pass. The 438 were not run again. Old save and old farm save from live: 0 page errors, farm differs in nothing. sign-backs: LA only K E L O on the hill; home, and home with the farm, nothing mirrored. Smoke 172 models, 0 page errors, 0 missing. Both builds good. Full npm test NOT run.
+- NOT done: point 4, the rest of the two days (seed 7 from 11:55, seed 23 from 9:24).
+
 # Camera and cards #10 (2026-12-29), on fix/fresh-eyes3b
 
 From fix/fresh-eyes2 a6b6cfd79 with trial/update4c 3ccce4289 merged in (no conflicts). Scenes, tools, pictures: .claude/handoffs/fresh-eyes3b/.

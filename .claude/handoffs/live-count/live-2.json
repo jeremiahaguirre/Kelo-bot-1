@@ -1,0 +1,17 @@
+{"checker":"917c48a7ba","who":"live","build":"origin/main 261a941, game code the same as 3d6f65ad1","part":2,"trips":"with LA","entries":{
+"do:solarBringHome":{"k":"good","r":"{\"ok\":true,\"reason\":\"\"}","s":48.3,"he":2.2,"veh":0,"town":{},"walked":42,"ev":["he 19,1.2 0.8 12.5","he -2.3,-15.6 0.8 12.5","he -3.9,-15.8 0.33 5.3","he 18.5,1.2 0.27 4.3"],"on":["he | base__ld_alu < base < Scene < roofKit:ladder | -2.29,0,-15.6 | 12.5 | 0.6","he | fly__ld_alu < fly < Scene < roofKit:ladder | 18.95,0.26,1.19 | 12.5 | 0.57","he | fly__ld_alu < fly < Scene < roofKit:ladder | -2.29,0,-15.6 | 12.5 | 0.57","he | pole__bp_alu < pole < Scene < roofKit:pole | 18.95,0.26,1.19 | 9.5 | 0.53"],"climb":[],"at":"-4,-18"},
+"do:chatWithCompanion":{"k":"good","r":"true","s":16,"he":0,"veh":0,"town":{},"walked":0,"ev":[],"on":[],"climb":[],"at":"4,-9"},
+"do:lineBringIn":{"k":"good","r":"true","s":406.9,"he":1.27,"veh":0.07,"town":{},"walked":341,"ev":["he 50.9,-17.4 0.8 6.9","he 51.2,-16.9 0.37 12.5","he 20.3,-3.4 0.07 3.2","vehicle An electric forklift with its load 22.9,-1.2 0.07 6.9","he 42,-9.8 0.03 8.9"],"on":["he | body_chrome < vglb:body < A pickup truck < A pickup truck | 20.34,0.18,-3.45 | 3.2 | 0.07","An electric forklift with its load | base_laser_ply < base_laser < crate_laser < line-crate | 22.84,0.1,-1.2 | 6.9 | 0.07","he | ctl_steering_black < vglb:ctl_steering < An electric forklif | 41.97,0.88,-9.84 | 8.9 | 0.03"],"climb":["climbing in  shin body_anthracite < vglb:body < An electric forklift < An elec 0.57 5"],"at":"43,-5"},
+"do:eatStoredFood":{"k":"good","r":"true","s":103.7,"he":0,"veh":0,"town":{},"walked":9,"ev":[],"on":[],"climb":[],"at":"8,-11"},
+"do:straightenAtBench":{"k":"good","r":"true","s":17.8,"he":0,"veh":0,"town":{},"walked":36,"ev":[],"on":[],"climb":[],"at":"51,-23"},
+"do:goFishing":{"k":"good","r":"true","s":175.1,"he":0,"veh":0,"town":{},"walked":18,"ev":[],"on":[],"climb":[],"at":"-8,9"},
+"do:playSomeMusic":{"k":"good","r":"true","s":8,"he":0,"veh":0,"town":{},"walked":0,"ev":[],"on":[],"climb":[],"at":"4,-9"},
+"do:servicePlant":{"k":"good","r":"true","s":334.9,"he":0,"veh":0,"town":{},"walked":148,"ev":[],"on":[],"climb":[],"at":"165,-61"},
+"do:printSomething":{"k":"good","r":"running","s":131.3,"he":0,"veh":0,"town":{},"walked":46,"ev":[],"on":[],"climb":[],"at":"54,2"},
+"do:startProject":{"k":"good","r":"true","s":17.5,"he":0,"veh":0,"town":{},"walked":17,"ev":[],"on":[],"climb":[],"at":"-5,3"},
+"do:arrangeFlowersIn":{"k":"good","r":"true","s":25.2,"he":0,"veh":0,"town":{},"walked":36,"ev":[],"on":[],"climb":[],"at":"-27,3"},
+"do:wadeIntoLake":{"k":"good","r":"true","s":9.3,"he":0.17,"veh":0,"town":{},"walked":22,"ev":["he -2.2,14.5 0.17 12.5"],"on":["he | unnamed CylinderGeometry in the scene | -1.91,-1.73,14.82 | 12.5 | 0.13","he | unnamed BoxGeometry in the scene | -1.94,-1.27,14.77 | 12.5 | 0.1"],"climb":[],"at":"-3,10"},
+"do:reactToRain":{"k":"good","r":"true","s":15.7,"he":0,"veh":0,"town":{},"walked":2,"ev":[],"on":[],"climb":[],"at":"3,-12"},
+"machine:mjf":{"k":"good","r":"running","s":201.7,"he":0,"veh":0,"town":{},"walked":193,"ev":[],"on":[],"climb":[],"at":"42,-32"},
+"la place:parkTrucks":{"k":"absent"},
+"la:city:parkTrucks":{"k":"absent"}}}

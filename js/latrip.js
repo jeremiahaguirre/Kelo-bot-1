@@ -499,7 +499,13 @@ function laCamFrame(dt) {
         camera.position.copy(laTrip.camCur.p); controls.target.copy(laTrip.camCur.t);
         return true;
       }
-      if (laTrip.cabCur && laTrip.room !== laTrip.cabCur.room) laTrip.cabCur = null;
+      const cab = laTrip.cabCur;
+      if (cab && laTrip.room !== cab.room) {
+        // (he steps out of a lift: the lens stays in the cab, goes to its back wall and looks after him until he is through the door, so the follow
+        // view takes him over from behind. Let go at once it flew through his head, out past him and round in front of him, BUG-668's kind)
+        if (state.cameraMode === 'follow' && laCabCamAfter(dt, cab.room)) return true;
+        laTrip.cabCur = null;
+      }
       if (laTrip.room && state.cameraMode === 'follow') return laRoomFollows(laTrip.room) ? false : laRoomCamFrame(dt);
       if (laTrip.kuber && state.cameraMode === 'follow') {
         const car = laTrip.kuber, yaw = car.rotation.y, fwdX = Math.cos(yaw), fwdZ = -Math.sin(yaw);
@@ -622,8 +628,14 @@ function laCamClose() {
 function laRoomFollows(r) { return Boolean(r) && !r.camSnap && typeof fcamFrame === 'function' && typeof fcamLensInRoom === 'function'; }
 // In a lift's cab with him: in the corner beside the door, high, with a wide view. In front of the cab, where it was, its own shut
 // doors and the shaft's wall were all there was to see for the whole way up (BUG-668)
-const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, fov: 76, near: 0.07 };
-function laCabCamFrame(dt, r, g) {
+const LA_CAB_CAM = { x: 1.02, y: 2.95, z: 0.86, door: 1.3, back: -0.9, gone: 3.2, fov: 76, near: 0.07 };
+function laCabCamAfter(dt, r) {
+      const him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
+      if (!r.g || !k) return false;
+      r.g.updateMatrixWorld(true); r.g.worldToLocal(him.set(k.x, k.y, k.z));
+      return him.z < LA_CAB_CAM.gone && Math.abs(him.x) < 1.5 && Math.abs(him.y) < 1 && laCabCamFrame(dt, r, r.g, true);
+    }
+function laCabCamFrame(dt, r, g, after) {
       const C = LA_CAB_CAM, him = laCamTmp.him || (laCamTmp.him = new THREE.Vector3()), k = indoorTrip.pos;
       g.worldToLocal(him.set(k.x, k.y, k.z));
       let c = laTrip.cabCur;
@@ -633,7 +645,7 @@ function laCabCamFrame(dt, r, g) {
         if (c.p.distanceTo(him) > 9) { c.p.set(C.x, C.y, C.z); c.t.set(him.x, him.y + 1.15, him.z); }
       }
       // (through the middle of the door first, then to its corner)
-      const out = c.p.z > C.door, want = laCamTmp.p.set(out ? 0.35 : C.x, C.y, C.z), look = laCamTmp.t.set(him.x, him.y + 1.15, him.z);
+      const out = c.p.z > C.door, want = after ? laCamTmp.p.set(C.x * (c.p.z > 0 ? 1 : 0.3), C.y - 0.2, C.back) : laCamTmp.p.set(out ? 0.35 : C.x, C.y, C.z), look = laCamTmp.t.set(him.x, him.y + 1.15, him.z);
       const e = 1 - Math.exp(-5 * dt);
       c.p.lerp(want, e); c.t.lerp(look, e);
       g.localToWorld(camera.position.copy(c.p)); g.localToWorld(controls.target.copy(c.t));

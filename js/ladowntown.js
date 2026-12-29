@@ -833,9 +833,11 @@ async function laPenthouseDown(ph) {
       await laWalkLocal([laPhAt(ph, ph.spots.out), { x: L.x, z: L.z, y: L.y1 }], 1.2);
       laFace(0);
       laShowRoomOf(ph, false);
+      state.moodTitle = 'Taking the lift down Tower B';
       laLiftRoom(L, 'cab');
       await laSkyLiftRide(L, false);
       laLiftRoom(L, 'lobby');
+      state.moodTitle = 'Leaving Tower B';
       await laWalkLocal([L.shaftFront, L.lobbyIn, L.door], 1.2);
       laLiftRoom(L, null);
     }
@@ -1056,6 +1058,7 @@ async function laVisitSkyLounge(W) {
         laLiftRoom(L, 'cab');
         await laSkyLiftRide(L, false);
         laLiftRoom(L, 'lobby');
+        state.moodTitle = 'Leaving Tower A';
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
         await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);

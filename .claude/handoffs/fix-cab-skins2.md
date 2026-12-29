@@ -8,8 +8,10 @@
 - Not done: choosing the stop beforehand. Left: getting IN where the machine is shut in and no place along it is free.
 - Test: tests/own-side.test.js.
 ## BUG-667
-- The numbers waver because a tip of a hat grazes an edge: one frame, 1 cm decides between 0 and 10. SOFT=4 of cs.cjs measures every frame and with 4 cm more head as well; search on that.
+- THE NUMBERS WAVERED BECAUSE HE LOOKED ABOUT AT RANDOM while he climbed in (js/animations.js: the idle looks also run while riding, half a radian aside): the same bow gave 0 or 15 cm. At rest while he climbs (vehClimb): the same bow gives the same number to about 1 cm. Every bow kept before was found on that noise.
+- Measured on that code, all 18 cabs, 30 skins (all.sh, 13 min): 21 ways over 10 cm, 27 before.
+- SOFT=4 of cs.cjs: every frame, and with 4 cm more head as well, so that a tip that just misses an edge counts. Search on that.
 - when.cjs says WHEN: dump truck, grain truck and wrecker were not on the climb at all but at the door (u 0 in, u 1 out), where the search never changed the bow: the first `in` key and the last `out` key hold there too.
 - Aurora's antlers went into the tank's box as he turned to go: KELO_DOOR_FAR, 0.35 u further from the door.
 ## Tools (.claude/handoffs/fix-cab-skins2/; the paths in them name a scratchpad)
-wall.js/.sh: a wall beside his door as he gets out. probe-full.js + site.sh: a copy of the site that logs which side, for all-jobs.cjs --skin; sum.cjs reads it. spot.cjs: he gets out at a given place. cs.cjs: cab-skins.cjs with SOFT and several pages in one browser. own.cjs: the search. when.cjs: at what moment.
+wall.js/.sh: a wall beside his door as he gets out. probe-full.js + site.sh: a copy of the site that logs which side, for all-jobs.cjs --skin; sum.cjs reads it. spot.cjs: he gets out at a given place. cs.cjs: cab-skins.cjs with SOFT and several pages in one browser. own2.cjs: the search, in and out judged apart (own.cjs put <dir> writes the winners). list.cjs: what is over 10 or worse than live. all.sh: everything. when.cjs: at what moment.

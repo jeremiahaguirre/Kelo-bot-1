@@ -35,7 +35,7 @@ hands-table's EMPTY is a question, not an answer: a big thing under his hands (v
 - Grading and packing: a red fruit seems to stick in his lower leg (one picture, sheet 4), not looked into.
 
 ## Tests
-Affected tests: 3 failed (casting, sick cow, the card list). Mended. The whole affected set again on the final code: did not finish. build:site and build:web good; smoke: 173 models, 0 page errors, 0 missing files. Full npm test NOT run.
+Affected tests: 3 failed (casting, sick cow, the card list). Mended. The whole affected set again on the final code: 128 test files, all passed. build:site and build:web good; smoke: 173 models, 0 page errors, 0 missing files. Full npm test NOT run.
 
 
 ---

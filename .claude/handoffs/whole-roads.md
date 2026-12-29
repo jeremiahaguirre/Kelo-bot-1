@@ -41,6 +41,14 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Finds, on update4c too: a farm tool scrapes the farm lane it is drawn over at x 305 to 313, z -20 to -25 (cart 2 to 8 s, plough 2, square baler 3);
   round:farm compact with balewagon touches for about 300 s at (367.7,-36.8), not looked into.
 
+### 7. The hay wagon in the sprayer (cured, before READY)
+
+- round:farm compact with balewagon stood 270 s with its deck in the parked sprayer at (367.7,-36.8). Not on live, but there it never gets so far (260 u short).
+- Cause (seen in the play): the follow camera had faded the deck to 8 % just as the wagon was measured; `vsMeasure` leaves out what is under 20 %, so the
+  last check had three boxes, no deck, for good. It can happen to every vehicle and tool. Cure: `vsOwnMat` (js/vehiclesolid.js, also js/liftsolid.js): a
+  part is judged by its own material, not the camera's faded copy. Test `tests/faded-still-solid.test.js`. Played: past the sprayer without being held.
+- Still open, whole roads farm: with the wagon on it is then held by the big tractor before the machine shed at (339,-90.5) and does not get home.
+
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
 

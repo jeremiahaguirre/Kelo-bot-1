@@ -610,6 +610,7 @@ function* laWorldDisposeSteps(W) {
         mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
       };
+      if (W.crowd && W.crowd.people) W.crowd.people.forEach(p => { if (p.server && !p.root.parent) W.group.add(p.root); });   // (those out of the scene for being far off, js/lacrowd.js)
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
       if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
       if (typeof laCrowdNearList !== 'undefined') { laCrowdNearList.length = 0; laCrowdGrid.clear(); }   // (kept between frames: its people are gone)

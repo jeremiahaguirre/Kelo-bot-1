@@ -1,0 +1,485 @@
+{
+ "farm:field harvest": {
+  "main": {
+   "r": "true",
+   "s": 1250.6,
+   "title": "Putting the combine harvester, class 7 (rotary) away",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "424,-172",
+   "free": true,
+   "touch": {
+    "he": 16.17,
+    "veh": 0,
+    "other": 0,
+    "walked": 1850,
+    "ev": [
+     "he 423.7,-175.3 3.17 12.5",
+     "he 451.3,-62.4 3.03 12.5",
+     "he 423.9,-172.2 2.67 12.5",
+     "he 454.3,-62.8 2.6 12.5",
+     "he 331,-88.3 2.33 12.5",
+     "he 331.2,-90.7 2.3 12.5"
+    ],
+    "cab": [
+     "climbing in  trunk body_steel < vglb:body < A combine harvester, class 7 (rotar 2.13 12.5",
+     "climbing in  trunk body_steel < vglb:body < A combine harvester, class 7 (rotar 2.07 12.5",
+     "climbing out  trunk body_steel < vglb:body < A combine harvester, class 7 (rotar 1.87 12.5",
+     "climbing in  thigh body_black < vglb:body < A combine harvester, class 7 (rotar 1.6 6.9"
+    ],
+    "on": [
+     "he | farmImpl:header < farm | 454.28,1.05,-61.36 | 3.6 | 0.07"
+    ]
+   },
+   "alone": true
+  },
+  "build": {
+   "r": "true",
+   "s": 1064,
+   "title": "Putting the combine harvester, class 7 (rotary) away",
+   "says": "Back to its stand with the header, unlatch it and back away.",
+   "at": "423,-172",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 1550,
+    "ev": [
+     "he 331.7,-88.5 0.07 5"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A combine harvester 0.2 5.7",
+     "climbing in  shin body_console_grey < vglb:body < A 180 hp row-crop tractor wi 0.07 5",
+     "boarding  shin body_chassis_dark < vglb:body < A 180 hp row-crop tractor wi 0.07 3.5"
+    ],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmland:grade": {
+  "build": {
+   "r": "true",
+   "s": 2871.6,
+   "title": "Putting the bulldozer away",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "58,-157",
+   "free": true,
+   "touch": {
+    "he": 0.6,
+    "veh": 2.53,
+    "other": 0,
+    "walked": 2841,
+    "ev": [
+     "vehicle A bulldozer 623.9,-334.9 2.3 180.9",
+     "he 60.3,-161.8 0.3 4.4",
+     "he 59,-159 0.3 6.9",
+     "vehicle A bulldozer 636,-333 0.23 20.2"
+    ],
+    "cab": [
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.27 4.4",
+     "climbing out  thigh body_black < vglb:body < A bulldozer < A bulldozer 0.23 6.9",
+     "climbing out  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.07 4.2",
+     "climbing out  thigh body_glass < vglb:body < A bulldozer < A bulldozer 0.07 3.6"
+    ],
+    "on": [
+     "A bulldozer | farmSoil:f3 < farm | 627.37,1.3,-334.93 | 180.9 | 0.93",
+     "A bulldozer | farmSoil:f3 < farm | 635.16,1.32,-334.49 | 105.1 | 0.5",
+     "A bulldozer | farmSoil:f3 < farm | 625.63,1.32,-334.93 | 121.7 | 0.5",
+     "A bulldozer | farmSoil:f3 < farm | 632.24,1.31,-334.88 | 108.6 | 0.37"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 2868.4,
+   "title": "Putting the bulldozer away",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "56,-159",
+   "free": true,
+   "touch": {
+    "he": 1.19,
+    "veh": 2.37,
+    "other": 0,
+    "walked": 2840,
+    "ev": [
+     "vehicle A bulldozer 624,-334.9 2.17 181.8",
+     "he 57.8,-160.2 0.53 7.4",
+     "he 59.8,-162.3 0.4 6.9",
+     "he 61.7,-161.4 0.23 12.5",
+     "vehicle A bulldozer 636.1,-332.6 0.2 18",
+     "he 57.4,-160.9 0.03 5"
+    ],
+    "cab": [
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.4 6.9",
+     "climbing out  shin body_console_grey < vglb:body < A bulldozer < A bulldozer 0.3 5",
+     "climbing in  trunk body_black < vglb:body < A bulldozer < A bulldozer 0.17 12.5",
+     "climbing in  thigh body_bits < vglb:body < A bulldozer < A bulldozer 0.13 5.4"
+    ],
+    "on": [
+     "A bulldozer | farmSoil:f3 < farm | 627.65,1.31,-334.93 | 181.8 | 0.93",
+     "A bulldozer | farmSoil:f3 < farm | 625.92,1.31,-334.93 | 143.8 | 0.47",
+     "A bulldozer | farmSoil:f3 < farm | 634.68,1.32,-334.64 | 103.2 | 0.4",
+     "A bulldozer | farmSoil:f3 < farm | 632.92,1.31,-334.85 | 153.6 | 0.37"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:clear": {
+  "build": {
+   "r": "true",
+   "s": 3434.7,
+   "title": "Putting the bulldozer away",
+   "says": "Pushing over the pines and aspens with the dozer and shoving them out past the east fence with the glacier stones. At the heap I take their ",
+   "at": "58,-157",
+   "free": true,
+   "touch": {
+    "he": 12.61,
+    "veh": 0,
+    "other": 0,
+    "walked": 6577,
+    "ev": [
+     "he 637.2,-203.4 2.37 6.9",
+     "he 637.1,-72.1 2.33 6.9",
+     "he 637.1,-247.1 2.33 6.9",
+     "he 637.1,-117.1 0.63 6.9",
+     "he 637.1,-335.9 0.63 6.9",
+     "he 637,-292.1 0.6 6.9"
+    ],
+    "cab": [
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 2.37 6.9",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 2.33 6.9",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 2.33 6.9",
+     "climbing in  thigh body_bits < vglb:body < A bulldozer < A bulldozer 2.17 5.3"
+    ],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "still at it",
+   "s": 6000,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past",
+   "at": "632,-246",
+   "free": false,
+   "touch": {
+    "he": 9.08,
+    "veh": 0,
+    "other": 0,
+    "walked": 14415,
+    "ev": [
+     "he 323.5,-72.8 0.57 10",
+     "he 414.9,-120.9 0.57 7.4",
+     "he 638,-47.2 0.53 6.4",
+     "he 320.4,-216.5 0.53 7.2",
+     "he 326.3,-248.7 0.53 7.3",
+     "he 322.6,-172.9 0.43 5.2"
+    ],
+    "cab": [
+     "climbing out  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.43 6.9",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.4 6.9",
+     "climbing out  shin body_console_grey < vglb:body < A bulldozer < A bulldozer 0.4 5",
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.4 6.9"
+    ],
+    "on": [
+     "he | farmTrunks < farm | 323.28,0.33,-210.63 | 5 | 0.2",
+     "he | farmTrunks < farm | 607.74,0.91,-232.98 | 6.9 | 0.17",
+     "he | farmTrunks < farm | 418.07,0.5,-6.87 | 6.9 | 0.13",
+     "he | farmTrunks < farm | 519.88,2.27,-181.3 | 5 | 0.13"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:drain": {
+  "build": {
+   "r": "true",
+   "s": 5531.7,
+   "title": "Putting the KX308 excavator away",
+   "says": "A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.",
+   "at": "78,-165",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 8.6,
+    "other": 0,
+    "walked": 1727,
+    "ev": [
+     "vehicle A KX308 excavator 558.4,-351.4 2.27 161.3",
+     "vehicle A KX308 excavator 612.6,-351.3 2.27 161.1",
+     "vehicle A KX308 excavator 503.1,-351.6 1.83 155.7",
+     "vehicle A KX308 excavator 449.4,-351.8 1.33 160.7",
+     "vehicle A KX308 excavator 394.7,-352 0.83 84.1",
+     "vehicle A KX308 excavator 635.3,-61.3 0.07 5.4"
+    ],
+    "cab": [
+     "boarding  trunk ctl_joy_L_bits < vglb:ctl_joy_L < A KX308 excavator < A KX30 0.33 5.7",
+     "boarding  thigh ctl_joy_L_bits < vglb:ctl_joy_L < A KX308 excavator < A KX30 0.03 3.2"
+    ],
+    "on": [
+     "A KX308 excavator | farmStones < farm | 555.66,1.11,-351.45 | 161.3 | 0.93",
+     "A KX308 excavator | farmStones < farm | 608.94,1.1,-351.28 | 157.6 | 0.83",
+     "A KX308 excavator | farmStones < farm | 446.84,1.14,-351.79 | 160.7 | 0.8",
+     "A KX308 excavator | farmStones < farm | 498.14,1.12,-351.63 | 93.1 | 0.77"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 5548.5,
+   "title": "Putting the KX308 excavator away",
+   "says": "A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.",
+   "at": "55,-160",
+   "free": true,
+   "touch": {
+    "he": 1.83,
+    "veh": 11.63,
+    "other": 0,
+    "walked": 1728,
+    "ev": [
+     "vehicle A KX308 excavator 612.6,-351.3 2.3 159.5",
+     "vehicle A KX308 excavator 558.4,-351.4 2.27 157.9",
+     "vehicle A KX308 excavator 503.1,-351.6 1.8 155.3",
+     "vehicle A KX308 excavator 635.2,-17.4 1.8 162.8",
+     "vehicle A KX308 excavator 635.3,-56.3 1.4 164.7",
+     "vehicle A KX308 excavator 449.4,-351.8 1.33 157.5"
+    ],
+    "cab": [
+     "climbing out  trunk house_black < vglb:house < A KX308 excavator < A KX308 excav 0.53 10.9",
+     "climbing in  thigh house_black < vglb:house < A KX308 excavator < A KX308 excav 0.33 6.9",
+     "climbing out  thigh house_frame_dark < vglb:house < A KX308 excavator < A KX308  0.33 6.9",
+     "climbing in  trunk house_glass < vglb:house < A KX308 excavator < A KX308 excav 0.3 12.5"
+    ],
+    "on": [
+     "A KX308 excavator | farmSoil:f1 < farm | 635.23,0.9,-19.94 | 162.8 | 1.43",
+     "A KX308 excavator | farmStones < farm | 555.24,1.1,-351.45 | 157.9 | 0.93",
+     "A KX308 excavator | farmSoil:f1 < farm | 635.34,0.89,-59.89 | 164.7 | 0.87",
+     "A KX308 excavator | farmStones < farm | 608.93,1.1,-351.28 | 158.4 | 0.83"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:fence": {
+  "build": {
+   "r": "still at it",
+   "s": 6000,
+   "title": "Fencing the farm",
+   "says": "A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.",
+   "at": "321,-131",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 660,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "still at it",
+   "s": 6000,
+   "title": "Fencing the farm",
+   "says": "A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.",
+   "at": "320,-131",
+   "free": false,
+   "touch": {
+    "he": 0.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 660,
+    "ev": [
+     "he 320,-34.8 0.3 14.7",
+     "he 320,-42.7 0.13 4"
+    ],
+    "cab": [],
+    "on": [
+     "he | farmFence < farm | 320,1.24,-34.68 | 14.6 | 0.27",
+     "he | farmFence < farm | 320,1.24,-34.68 | 9.8 | 0.2",
+     "he | farmFence < farm | 320,1.25,-42.7 | 3.9 | 0.07",
+     "he | farmFence < farm | 320,1.25,-42.71 | 4 | 0.07"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:lane": {
+  "build": {
+   "r": "true",
+   "s": 1732,
+   "title": "Putting the dump truck away",
+   "says": "Out to the farm. There is work waiting.",
+   "at": "72,-163",
+   "free": true,
+   "touch": {
+    "he": 1.28,
+    "veh": 0,
+    "other": 0,
+    "walked": 2699,
+    "ev": [
+     "he 334.4,-16.4 0.23 5",
+     "he 296.4,-19.8 0.1 3.7",
+     "he 75.8,-158.8 0.07 3.6",
+     "he 303.9,-25.8 0.07 3.7",
+     "he 343.4,-24.2 0.07 3.6",
+     "he 351.2,-39.1 0.07 3.6"
+    ],
+    "cab": [
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A dump truck < A du 0.53 12.5",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A motor grader with 0.5 4.9",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A motor grader with 0.2 4.2",
+     "boarding  trunk ctl_steering_black < vglb:ctl_steering < A motor grader with 0.2 4.4"
+    ],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true",
+   "s": 1896.7,
+   "title": "Putting the dump truck away",
+   "says": "Cutting the lane down from the farm to Farm Road, 5 m, then 20 cm of crushed gravel, graded and crowned.",
+   "at": "72,-162",
+   "free": true,
+   "touch": {
+    "he": 29.81,
+    "veh": 3.43,
+    "other": 0,
+    "walked": 2964,
+    "ev": [
+     "vehicle A dump truck 327.8,-24.4 2.67 234.9",
+     "he 309.9,-25.5 1.7 12.5",
+     "he 69.6,-162.6 1.63 6.9",
+     "he 337.2,-19.8 1.63 6.9",
+     "he 303.5,-21.3 1.6 6.9",
+     "he 339.7,-23.9 1.6 6.9"
+    ],
+    "cab": [
+     "climbing in  thigh body_steel < vglb:body < A motor grader with a 14 ft moldboa 2.23 6.9",
+     "climbing in  thigh body_frame_dark < vglb:body < A motor grader with a 14 ft mo 2.13 6.9",
+     "climbing out  thigh body_steel < vglb:body < A motor grader with a 14 ft moldboa 1.87 6.9",
+     "climbing in  trunk body_frame_dark < vglb:body < A motor grader with a 14 ft mo 1.4 12.5"
+    ],
+    "on": [
+     "A dump truck | farmFence < farm | 327.81,1.3,-24.35 | 234.9 | 3.23",
+     "A dump truck | farmFence < farm | 328.03,1.3,-24.13 | 218.2 | 1.87",
+     "he | blade_paint_yellow < vglb:blade < A motor grader with a 14 f | 311.85,0.58,-26.49 | 6.9 | 0.6",
+     "he | blade_paint_yellow < vglb:blade < A motor grader with a 14 f | 312.01,0.69,-26.36 | 6.9 | 0.4"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:grade with later tries": {
+  "build": {
+   "r": "true after 0 later tries ",
+   "s": 2871.6,
+   "title": "Putting the bulldozer away",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "58,-157",
+   "free": true,
+   "touch": {
+    "he": 0.6,
+    "veh": 2.53,
+    "other": 0,
+    "walked": 2841,
+    "ev": [
+     "vehicle A bulldozer 623.9,-334.9 2.3 180.9",
+     "he 60.3,-161.8 0.3 4.4",
+     "he 59,-159 0.3 6.9",
+     "vehicle A bulldozer 636,-333 0.23 20.2"
+    ],
+    "cab": [
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.27 4.4",
+     "climbing out  thigh body_black < vglb:body < A bulldozer < A bulldozer 0.23 6.9",
+     "climbing out  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.07 4.2",
+     "climbing out  thigh body_glass < vglb:body < A bulldozer < A bulldozer 0.07 3.6"
+    ],
+    "on": [
+     "A bulldozer | farmSoil:f3 < farm | 627.37,1.3,-334.93 | 180.9 | 0.93",
+     "A bulldozer | farmSoil:f3 < farm | 635.16,1.32,-334.49 | 105.1 | 0.5",
+     "A bulldozer | farmSoil:f3 < farm | 625.63,1.32,-334.93 | 121.7 | 0.5",
+     "A bulldozer | farmSoil:f3 < farm | 632.24,1.31,-334.88 | 108.6 | 0.37"
+    ]
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "true after 0 later tries ",
+   "s": 2868.4,
+   "title": "Putting the bulldozer away",
+   "says": "Cutting the knolls and filling the hollows to one level (1 m above the valley's roads), the grader trimming behind.",
+   "at": "56,-159",
+   "free": true,
+   "touch": {
+    "he": 1.19,
+    "veh": 2.37,
+    "other": 0,
+    "walked": 2840,
+    "ev": [
+     "vehicle A bulldozer 624,-334.9 2.17 181.8",
+     "he 57.8,-160.2 0.53 7.4",
+     "he 59.8,-162.3 0.4 6.9",
+     "he 61.7,-161.4 0.23 12.5",
+     "vehicle A bulldozer 636.1,-332.6 0.2 18",
+     "he 57.4,-160.9 0.03 5"
+    ],
+    "cab": [
+     "climbing in  thigh body_console_grey < vglb:body < A bulldozer < A bulldozer 0.4 6.9",
+     "climbing out  shin body_console_grey < vglb:body < A bulldozer < A bulldozer 0.3 5",
+     "climbing in  trunk body_black < vglb:body < A bulldozer < A bulldozer 0.17 12.5",
+     "climbing in  thigh body_bits < vglb:body < A bulldozer < A bulldozer 0.13 5.4"
+    ],
+    "on": [
+     "A bulldozer | farmSoil:f3 < farm | 627.65,1.31,-334.93 | 181.8 | 0.93",
+     "A bulldozer | farmSoil:f3 < farm | 625.92,1.31,-334.93 | 143.8 | 0.47",
+     "A bulldozer | farmSoil:f3 < farm | 634.68,1.32,-334.64 | 103.2 | 0.4",
+     "A bulldozer | farmSoil:f3 < farm | 632.92,1.31,-334.85 | 153.6 | 0.37"
+    ]
+   },
+   "alone": true
+  }
+ },
+ "farmland:drain with later tries": {
+  "build": {
+   "r": "true after 0 later tries ",
+   "s": 5531.7,
+   "title": "Putting the KX308 excavator away",
+   "says": "A ditch 3 m in from the fence all the way round, falling to the low corner; drain tile under the fields to it, and a culvert under the lane.",
+   "at": "78,-165",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 8.6,
+    "other": 0,
+    "walked": 1727,
+    "ev": [
+     "vehicle A KX308 excavator 558.4,-351.4 2.27 161.3",
+     "vehicle A KX308 excavator 612.6,-351.3 2.27 161.1",
+     "vehicle A KX308 excavator 503.1,-351.6 1.83 155.7",
+     "vehicle A KX308 excavator 449.4,-351.8 1.33 160.7",
+     "vehicle A KX308 excavator 394.7,-352 0.83 84.1",
+     "vehicle A KX308 excavator 635.3,-61.3 0.07 5.4"
+    ],
+    "cab": [
+     "boarding  trunk ctl_joy_L_bits < vglb:ctl_joy_L < A KX308 excavator < A KX30 0.33 5.7",
+     "boarding  thigh ctl_joy_L_bits < vglb:ctl_joy_L < A KX308 excavator < A KX30 0.03 3.2"
+    ],
+    "on": [
+     "A KX308 excavator | farmStones < farm | 555.66,1.11,-351.45 | 161.3 | 0.93",
+     "A KX308 excavator | farmStones < farm | 608.94,1.1,-351.28 | 157.6 | 0.83",
+     "A KX308 excavator | farmStones < farm | 446.84,1.14,-351.79 | 160.7 | 0.8",
+     "A KX308 excavator | farmStones < farm | 498.14,1.12,-351.63 | 93.1 | 0.77"
+    ]
+   },
+   "alone": true
+  }
+ }
+}

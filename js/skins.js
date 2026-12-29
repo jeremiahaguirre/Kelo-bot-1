@@ -416,6 +416,8 @@ function skinSeatFor(C = state.riding && typeof keloCabRiding === 'function' ? k
 const skinBowed = { ahead: 0, aside: 0, nod: 0, look: 0, to: [0, 0, 0, 0, 0] };
 function skinBow(C, off, dt) {
       const B = skinBowed, T = B.to; T[0] = T[1] = T[2] = T[4] = 0; if (typeof keloCabBowAt === 'function') { if (C) keloCabBowAt(C, 'in', C.climbU === undefined ? 1 : C.climbU, T); else if (off) keloCabBowAt(keloCabOf(off), 'out', keloCab.out.u, T); }
+      // (sitting down, the wheel swings back over to him: with the biggest heads he leans back while it comes past, js/kelo-cab.js KELO_CAB_FOLD)
+      { const F = C || (off && keloCabOf(off)), f = F && F.fold, L = f && f.lean && f.lean[keloSkinBuilt && keloSkinBuilt.skin], w = f && f.k || 0; if (L) T[0] -= L * Math.min(1, 1.6 * Math.sin(Math.PI * w)); }
       const u = C ? C.climbU : off ? keloCab.out.u : 0, k = 1 - Math.exp(-(u > 0.005 && u < 0.97 ? 18 : 5) * dt); B.ahead += (T[0] - B.ahead) * k; B.aside += (T[1] - B.aside) * k; B.nod += (T[2] - B.nod) * k; B.look += (T[4] - B.look) * k; if (Math.abs(B.ahead) + Math.abs(B.aside) + Math.abs(B.nod) + Math.abs(B.look) < 1e-4) { B.ahead = B.aside = B.nod = B.look = 0; return; }
       keloBody.rotation.x += B.ahead; keloBody.rotation.z -= B.aside; keloHead.rotation.x += B.nod - B.ahead; keloHead.rotation.y += B.look; keloHead.rotation.z += B.aside;
     }

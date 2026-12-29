@@ -178,6 +178,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 | la.cafe.coffee | 4 min | - | A |
 | la.stall.meal | 4 min | - | A |
 | la.snack | 3 min | - | A |
+| trade.counter.sell | 1 min | - | A |
 | la.office.shift | 7 min | - | A |
 | la.atm | 1 min | - | A |
 | la.park | 4 min | - | A |

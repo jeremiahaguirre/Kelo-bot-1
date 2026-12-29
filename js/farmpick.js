@@ -4,7 +4,7 @@
 // fills; down, the ladder shut and on to the next row. He stood there with a folded ladder in his hands and no apple went anywhere (Hands and mind #4).
 // All sizes in metres (times FARM_U in the game's units); the ladder's own shape: tools/blender/items/models/orchard-ladder.py.
 const FARM_PICK = { lean: 0.24, step: 0.305, long: 2.44, foot: 0.70, hinge: 2.39, half: y => 0.33 - 0.23 * y / 2.44, one: 1500, low: 4, high: 6, out: 0.29, bagK: 0.74,
-  bag: [0, 0.58, 0.27] };   // (one: ms a fruit; bag: where its back's top edge hangs, on his trunk, game units)
+  bag: [0, 0.58, 0.20] };   // (one: ms a fruit; bag: where its back's top edge hangs, on his trunk, game units)
 const farmPick = { on: false, p: 0, feet: 0, yaw: 0, at: { x: 0, y: 0, z: 0, rotY: 0 }, L: null, up: 4, bag: null, load: null, gone: new Map(), busy: false, fill: 0, hand: null, loose: [], parked: null };
 const farmPickAt = { L: null, R: null };
 function farmPickStand() { return farmPick.on ? farmPick.at : null; }

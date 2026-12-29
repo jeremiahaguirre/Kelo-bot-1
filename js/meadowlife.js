@@ -160,6 +160,34 @@ function meadowFenceWay(from, to, wide = 0.6) {
       }
       return null;
     }
+// The pastures' rails and the boulders as obstacles for whoever plans a way for a vehicle (js/driving.js drvMeadow): a side of the fence is one box as
+// far as it goes without a gap, a boulder a round as wide as it is drawn. Told anew when LA comes or goes and when the boulders' real model is in.
+// A stone lower than 0.25 u goes under what drives over it (js/vehiclesolid.js VS_LOW)
+const meadowSolidKept = { key: null, list: [] };
+function meadowSolids() {
+      const cells = meadowLife.cells.filter(c => c.mesh && c.mesh.name === 'meadowRocks'), key = [meadowLife.la, meadowLife.cells.length, ...cells.map(c => c.mesh.geometry.uuid + ':' + c.mesh.count)].join();
+      if (meadowSolidKept.key === key) return meadowSolidKept.list;
+      const list = [];
+      if (meadowLife.cells.some(c => c.pasture)) MEADOW.pastures.forEach(P => {
+        const K = meadowWayPieces(P); if (!K) return;
+        let a = null;
+        const put = () => { if (a) list.push({ x: (a[0] + a[2]) / 2, z: (a[1] + a[3]) / 2, hw: Math.abs(a[2] - a[0]) / 2 + 0.12, hd: Math.abs(a[3] - a[1]) / 2 + 0.12, rot: 0, r: Math.hypot(a[2] - a[0], a[3] - a[1]) / 2 + 0.2, meadow: 'fence' }); };
+        K.runs.forEach(r => { const on = a && Math.hypot(r[0] - a[2], r[1] - a[3]) < 0.01 && Math.abs((a[2] - a[0]) * (r[3] - r[1]) - (a[3] - a[1]) * (r[2] - r[0])) < 0.01; if (on) a = [a[0], a[1], r[2], r[3]]; else { put(); a = r.slice(); } });
+        put();
+      });
+      const M = new THREE.Matrix4(), v = new THREE.Vector3();
+      cells.forEach(({ mesh }) => {
+        const g = mesh.geometry.attributes.position;
+        for (let i = 0; i < mesh.count; i++) {
+          mesh.getMatrixAt(i, M);
+          const x = M.elements[12], z = M.elements[14]; let r = 0, top = -Infinity;
+          for (let k = 0; k < g.count; k++) { v.fromBufferAttribute(g, k).applyMatrix4(M); r = Math.max(r, Math.hypot(v.x - x, v.z - z)); top = Math.max(top, v.y); }
+          if (top - getAnalyticalGroundHeight(x, z) > 0.25) list.push({ x, z, r, meadow: 'rock' });
+        }
+      });
+      Object.assign(meadowSolidKept, { key, list });
+      return list;
+    }
 function buildMeadowFences3D() {
       const wood = new THREE.MeshStandardMaterial({ color: 0x8a6f52, roughness: 0.9 });
       // a real post-and-rail pasture fence: the top rail at 1.8 units (1.13 m), posts to about 1.25 m

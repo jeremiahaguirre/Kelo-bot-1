@@ -751,6 +751,7 @@ function drvRoom(x, z, me) {
         const others = drvOtherVehicles(me);
         if (typeof worldObstacles !== 'undefined' && worldObstacles.some(o => obstacleProbe(o, x, z).d < r + me.half)) return false;
         if (others.some(b => drvInBox(b, x, z, r + me.half))) return false;
+        if (drvMeadow({ x, z }, { x, z }, r + me.half).some(o => obstacleProbe(o, x, z).d < r + me.half)) return false;
         for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) {
           if ((a * a + b * b) * PATH_CELL * PATH_CELL > r * r) continue;
           if (drvOffGridGrade(x + a * PATH_CELL, z + b * PATH_CELL)) return false;
@@ -1069,14 +1070,14 @@ function drvChainOpen(chain, from, to, me) {
     }
 const DRV_ROUND_ROOM = 14;   // units before it and behind it where it leaves the road and is back on it
 function drvRoadClear(pts, me) {
-      const body = me.half * 0.8, close = me.half + 0.5, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]];
+      const body = me.half * 0.8, close = me.half + 0.5, boxes = drvOtherVehicles(me), marks = drvStuckSpots(), out = [pts[0]], meadow = drvMeadow(pts[0], pts[pts.length - 1], 1e4);
       const near = (a, b, q, r) => q.x > Math.min(a.x, b.x) - r && q.x < Math.max(a.x, b.x) + r && q.z > Math.min(a.z, b.z) - r && q.z < Math.max(a.z, b.z) + r;
       let len = 0; const at = pts.map((q, i) => (len += i ? Math.hypot(q.x - pts[i - 1].x, q.z - pts[i - 1].z) : 0));
       const point = d => { let i = 1; while (i < pts.length - 1 && at[i] < d) i++; const a = pts[i - 1], b = pts[i], f = Math.max(0, Math.min(1, (d - at[i - 1]) / (at[i] - at[i - 1] || 1))); return { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }; };
       const hits = [];   // [from, to] along the way
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i], L = at[i] - at[i - 1], n = Math.max(1, Math.ceil(L)), B = boxes.filter(q => near(a, b, q, Math.hypot(q.hl, q.hw) + close)), M = marks.filter(q => near(a, b, q, q.r || DRV_STUCK_R));
-        const O = worldObstacles.filter(o => !o.parkedMachine && !o.drawn && near(a, b, o, (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + body));
+        const O = worldObstacles.concat(meadow).filter(o => !o.parkedMachine && !o.drawn && near(a, b, o, (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0) + body));
         if (!B.length && !M.length && !O.length) continue;
         for (let s = 0; s <= n; s++) {
           const x = a.x + (b.x - a.x) * s / n, z = a.z + (b.z - a.z) * s / n, d = at[i - 1] + L * s / n;
@@ -1285,6 +1286,14 @@ function* drvDrawnBeside(from, way, keep, bits, had) {
       }
       return out;
     }
+// The pastures' rails and the boulders (js/meadowlife.js meadowSolids), solid for whatever drives, in no other list: those a way from one place to the other may meet
+function drvMeadow(from, to, by = 170) {
+      if (typeof meadowSolids !== 'function' || !(pathOffGrid(from) || pathOffGrid(to))) return [];
+      const x0 = Math.min(from.x, to.x) - by, x1 = Math.max(from.x, to.x) + by, z0 = Math.min(from.z, to.z) - by, z1 = Math.max(from.z, to.z) + by;
+      return meadowSolids().filter(o => { const w = o.hw === undefined ? o.r : o.hw, h = o.hw === undefined ? o.r : o.hd; return o.x + w > x0 && o.x - w < x1 && o.z + h > z0 && o.z - h < z1; });
+    }
+// How far from its middle a way round a pasture's fence stays (js/scene.js): half as wide as it is, and a hand
+function drvMeadowRoom() { const me = drvRiding(); return me && me.half ? me.half + DRV_WIDE_HAND : 2.2; }
 function drvGrown(list, from, to, by) {
       const R = KELO_RADIUS + PATH_MARGIN + 0.01;
       return list.map(o => {
@@ -1327,7 +1336,7 @@ function* drvWideSame(from, to, me, way) {
       const rest = O.way.slice(k);
       while (rest.length > 1 && Math.hypot(rest[0].x - from.x, rest[0].z - from.z) < 2) rest.shift();
       if (drvWayLen(from, way) < K.shorter * drvWayLen(from, rest)) return fresh();
-      const list = worldObstacles.filter(o => !o.parkedMachine).concat(drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }))), looks = typeof vsReady === 'function' && vsReady();
+      const list = worldObstacles.filter(o => !o.parkedMachine).concat(drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a }))).concat(drvMeadow(from, to)), looks = typeof vsReady === 'function' && vsReady();
       const keep = worldObstacles, open = (a, b) => { worldObstacles = drvGrown(list, a, b, me.half + DRV_WIDE_BODY - KELO_RADIUS); try { return segmentClear(a.x, a.z, b.x, b.z, b); } finally { worldObstacles = keep; } };
       for (let i = 1; i < rest.length; i++) if (!open(rest[i - 1], rest[i])) return fresh();   // (something came to stand on it)
       if (!(yield* drvWideOpen(list, from, rest[0], me, looks, looks ? vsBitsFor(vsHigh(me.v)) : 0))) return fresh();
@@ -1337,7 +1346,7 @@ function* drvWideSame(from, to, me, way) {
 // (marked shut where he was held, js/drivekeep.js: solid for the ways past the grid too, but for one either end lies in)
 function drvShutRounds(from, to) { return drvStuckSpots().filter(q => q.r && [from, to].every(p => Math.hypot(p.x - q.x, p.z - q.z) > q.r + 0.5)).map(q => ({ x: q.x, z: q.z, r: q.r })); }
 function* drvWideLegSteps(from, to, me) {
-      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a })).concat(drvShutRounds(from, to));
+      const others = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl, b.hw, { rot: b.a })).concat(drvShutRounds(from, to), drvMeadow(from, to));
       let list = worldObstacles.filter(o => !o.parkedMachine).concat(others), way = null;
       const looks = typeof vsReady === 'function' && vsReady(), bits = looks ? vsBitsFor(vsHigh(me.v)) : 0, had = new Set();
       // (straight there, where its real body fits all along: a bend round what it clears anyway set the mixer askew beside the north yard's
@@ -1402,15 +1411,18 @@ function drvLegWide(from, to, me) {
 // had just set down.) With no such way, the plain one, as before
 function drvOffGridPath(base, from, to, me) {
       if (base === pathOffGridLeg || (pathOffGrid(from) && pathOffGrid(to) && !pathPassRoute(from, to))) { const wide = drvLegWide(from, to, me); if (wide) return wide; }
-      const keep = worldObstacles, pad = me.half - KELO_RADIUS;
-      const boxes = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl + pad, b.hw + pad, { rot: b.a }))
-        .filter(o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0).concat(drvShutRounds(from, to));
+      const keep = worldObstacles, pad = me.half - KELO_RADIUS, away = o => obstacleProbe(o, from.x, from.z).d > 0 && obstacleProbe(o, to.x, to.z).d > 0;
+      const boxes = drvOtherVehicles(me).map(b => obstacleBox(b.x, b.z, b.hl + pad, b.hw + pad, { rot: b.a })).filter(away).concat(drvShutRounds(from, to));
+      // (the pastures' rails and the boulders stay where they are, also when there is no way: straight through the rails it was planned to a place inside, by a gate too narrow for it)
+      const meadow = drvGrown(drvMeadow(from, to).filter(away), from, to, pad);
       if (boxes.length) {
-        worldObstacles = keep.filter(o => !o.parkedMachine).concat(boxes);
+        worldObstacles = keep.filter(o => !o.parkedMachine).concat(boxes, meadow);
         try { const r = base(from, to); if (!currentPathPartial) return r; } finally { worldObstacles = keep; }
       }
       currentPathPartial = false;
-      return base(from, to);
+      if (!meadow.length) return base(from, to);
+      worldObstacles = keep.concat(meadow);
+      try { return base(from, to); } finally { worldObstacles = keep; }
     }
 // Through his farm's fence only by its gate, whatever he drives or tows: the farm's own way (js/farmland.js findPath) stops short of it, he opens it and
 // shuts it behind him. The ways above knew nothing of a shut gate: a dump truck stood pushing at it, or went through the wire, 2026-12-23.

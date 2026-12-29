@@ -2968,7 +2968,7 @@ function pathRoadCells() {
 // Sets currentPathPartial when the end can't be reached (the path then stops at the nearest point).
 const PATH_LEG_MAX_CELLS = 160000;
 function pathOffGridLeg(from, to) {
-      const round = typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? 2.2 : 0.6) : null;   // (from the squares' edge on, js/meadowlife.js)
+      const round = typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? drvMeadowRoom() : 0.6) : null;   // (from the squares' edge on, js/meadowlife.js)
       if (round) { const out = []; let a = from; for (const q of [...round, to]) { const leg = pathOffGridLeg(a, q); out.push(...leg); if (currentPathPartial) break; a = q; } return out; }
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
       const kept = pathLegsKept.find(k => k.key === pathLegKey(from, to));
@@ -3285,7 +3285,7 @@ function findPathNow(from, to) {
         return [...first, ...pass.slice(1), ...last];
       }
       // (round the pastures' fences or through their gates, out beyond the squares: js/meadowlife.js)
-      const round = (pathOffGrid(from) || pathOffGrid(to)) && typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? 2.2 : 0.6) : null;
+      const round = (pathOffGrid(from) || pathOffGrid(to)) && typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? drvMeadowRoom() : 0.6) : null;
       if (round) {
         const first = findPath(from, round[0]);
         if (currentPathPartial) return first;

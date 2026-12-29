@@ -1146,7 +1146,7 @@ async function pourConcrete(kind = 'path', x = null, z = null, toX = null, toZ =
           { stage: 'pouring', tool: /shovel|spade/i, pose: 'digging', say: 'Now the concrete: down the chute and spread with the shovel, right into the corners.', title: 'Pouring the concrete' },
           { stage: 'screeded', tool: /screed|bull float|concrete float/i, pose: 'digging', say: 'Screed it off level with the straight board, then float it smooth and cut the joints.', title: 'Screeding and floating' }
         ];
-        const steps = 4;
+        const steps = Math.max(4, Math.ceil(len / 2.5));   // (at most two and a half game minutes on one spot: BUG-696)
         // (the screed is laid ready beside the forms before the concrete goes in)
         if (typeof jobToolBring === 'function') await jobToolBring(stages[2].tool, p.x - (p.toZ - p.z) / (len || 1) * (w / 2 + 1.3), p.z + (p.toX - p.x) / (len || 1) * (w / 2 + 1.3), stages[1].tool);
         for (const st of stages) {

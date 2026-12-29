@@ -1,3 +1,6 @@
+# Update 4 join #10 (2026-12-29): WORK IN PROGRESS, TESTED SHA is still 6a742aa48
+BUG-696, the farm's fence and the other jobs counted by the metre: written, NOT tested yet (affected tests, smoke and saves not run; plays running). Measured before: his arms and the driver moved all the time, 450 s at every post, but the post and wire only appeared at the end.
+Now: js/farmfence.js (one post by hand, about 58 s, seven posts played, no touch), fence in sessions of 2 game hours; pasture post by post; orchard tree by tree; ditch in 20 m stretches; grading 16 passes without the wait; lane, machine roads at most 2.5 game min on a spot; hand roads by road.lay.per; foundations, pruning and picking in more stops. Test: tests/metre-jobs.test.js. scripts/all-jobs.cjs --trace 1 now also gives the longest stands (still).
 # Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #10
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 TESTED SHA 6a742aa48. After it only handoffs, final.sh, scripts/all-jobs*.cjs. Everything named so far is joined: every-job, fresh-eyes2, every-job2, cab-skins2, la-check2.

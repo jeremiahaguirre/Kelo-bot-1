@@ -1,3 +1,9 @@
+# Update 4 join #10 (2026-12-29), branch trial/update4c. No PR, no AI lines
+TESTED SHA a0df1611e. Order from the coordinator: 1) whole-roads (done) 2) BUG-684, the helicopter 3) road entries to their END beside live, towed tools on the ramp 4) the fence, BUG-696.
+## Joined: fix/whole-roads adce38632, then 885261b6 (BUG-685) = a0df1611e
+497 affected files (base de38c4fff) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. A save of live with the bike at (24.8,-29.8), live's own bay: loaded here, when free he rides it to its new bay (-4.1,-40.6), 99 s, largest step 0.35 u a tick. The road entries are NOT played yet.
+## The fence (BUG-696): written, not tested, NOT in the tree
+Commit d49a6cedc (reverted by de38c4fff so that the join is tested alone; bring it back with git revert de38c4fff, conflict with 885261b6 in js/groundwork.js: both sides stay). Found: at the old 3 game min a metre his arms and the driver do move all the time, 450 s a post, the post and wire only appear at the end. New: js/farmfence.js, one post by hand in 58 s; and every job by the metre in pieces. To do: play all of them, tests/metre-jobs.test.js, the table.
 # Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #10
 Follow GEMINI.md section 3 Blender rules and 4.5 owners.
 TESTED SHA 6a742aa48. After it only handoffs, final.sh, scripts/all-jobs*.cjs. Everything named so far is joined: every-job, fresh-eyes2, every-job2, cab-skins2, la-check2.

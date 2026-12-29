@@ -4,8 +4,8 @@
 // welding hood's own (js/weldhood.js: the same node names in each file). hood: his welding hood for the robot cell and the garage hall's welder; shield: a clear face shield
 // for the lathe (assets/models/workshop/face-shield.glb, tools/blender/workshop/face_shield.py). Nothing of it is saved: after a reload it hangs there.
 const FACE_GEAR = {
-  hood: { supply: 'weldHelmet', file: 'weld-hood', node: 'weld_hood', on: 'Putting my welding helmet on', off: 'Hanging the welding helmet up' },
-  shield: { supply: 'faceShield', file: 'face-shield', node: 'face_shield', on: 'Putting my face shield on', off: 'Hanging the face shield up' }
+  hood: { supply: 'weldHelmet', file: 'weld-hood', node: 'weld_hood', go: 'Going for my welding helmet', on: 'Putting my welding helmet on', back: 'Taking the welding helmet back', off: 'Hanging the welding helmet up' },
+  shield: { supply: 'faceShield', file: 'face-shield', node: 'face_shield', go: 'Going for my face shield', on: 'Putting my face shield on', back: 'Taking the face shield back', off: 'Hanging the face shield up' }
 };
 // (the post: its hook as high as the Studio's, its foot plate; units. hook: where the hook's own plate is, from the post's middle; stand: he before it)
 const GEAR_POST = { w: 0.62, d: 0.80, h: 2.72, hook: { y: 2.38, z: -0.28 }, stand: 1.11 };
@@ -60,6 +60,7 @@ async function faceGearCarry(ctx, st, kind, dir) {
       const W = F.worn[kind]; if (W.parent !== keloHead) keloHead.add(W);
       let done = false;
       await gloveAt(ctx, st, 0, async (at, node, model) => {
+        const say = FACE_GEAR[kind]; if (state.moodTitle === (dir > 0 ? say.go : say.back)) ctx.say(dir > 0 ? say.on : say.off, state.speechBubble);   // (said as he stands before the hook, not on the way)
         const keep = { away: weldRig.away, hook: P.hoodOnHook }; ensureWeldHood();
         model.updateWorldMatrix(true, true);
         if (dir > 0) F.own = weldRig.hood;
@@ -83,7 +84,7 @@ const faceGearVisit = () => typeof indoorTrip === 'undefined' || indoorTrip.acti
 async function faceGearOn(ctx, kind, key, why = '') {
       if (faceGear.kind === kind) return true;
       const st = faceGearStation(kind, ctx); if (!st || !ctx.walk || !weldRig.built || !workshopModel(st.key) || wshHolding()) return false;
-      ctx.say(FACE_GEAR[kind].on, why); const ok = await faceGearCarry(ctx, st, kind, 1);
+      ctx.say(FACE_GEAR[kind].go, why); const ok = await faceGearCarry(ctx, st, kind, 1);
       if (key) await wshToStand(ctx, key);
       return ok;
     }
@@ -93,7 +94,7 @@ async function faceGearOff(ctx, key = null) {
       if (!faceGear.kind) return;
       const F = faceGear, st = F.st, was = String(state.moodTitle || ''); weldRig.hoodDown = false; F.dark = false;
       if (!ctx.walk || wshHolding()) { faceGearSettle(); return; }
-      ctx.say(FACE_GEAR[F.kind].off, 'Back on its hook, where I will find it next time.'); await faceGearCarry(ctx, st, F.kind, -1); if (F.kind) faceGearSettle();
+      ctx.say(FACE_GEAR[F.kind].back, 'Back on its hook, where I will find it next time.'); await faceGearCarry(ctx, st, F.kind, -1); if (F.kind) faceGearSettle();
       if (/^Left /.test(was)) ctx.say(was);
       if (key) await wshToStand(ctx, key);
     }

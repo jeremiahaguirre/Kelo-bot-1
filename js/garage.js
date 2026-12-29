@@ -627,7 +627,7 @@ registerWorkshopMachine({
         useWorkshopSupply('migWire', 1, 'Frame repair');
         useWorkshopSupply('shieldGas', 1, 'Frame repair');
         const back = { x: keloGroup.position.x - ctx.site.group.position.x, z: keloGroup.position.z - ctx.site.group.position.z }, hood = await faceGearOn(ctx, 'hood', null, 'My helmet first, then the torch.');
-        if (hood) { await ctx.walk(back.x, back.z); faceGear.dark = true; await faceGearDown(true); }
+        if (hood) { ctx.say('Back to the cracked frame', 'My helmet first, then the torch.'); await ctx.walk(back.x, back.z); faceGear.dark = true; await faceGearDown(true); }
         await garageStep(ctx, low, 'MIG welding the cracked frame', 4500, (k, t) => {
           if (u.tip) wsGlowSet(u.tip, Math.random());
           if (typeof wsSpray === 'function') wsSpray(ctx.model, garageLocal(ctx.model, garageCarSide()), { color: 0xffb74d, rate: 3, speed: 1.2, up: 0.9, size: 0.012, floor: 0.02, life: 0.45, max: 36 });

@@ -947,6 +947,7 @@ async function listForSale(c, price, description, originLabel = 'Working on His 
           ? 'I want to make a real website where real people can buy the things I make!'
           : `I'm going to put ${thingName(c.kind, c.name)} up in my shop.`;
         renderAllUI();
+        if (typeof keloToNetNode === 'function') keloToNetNode();
         if ((await waitForArrival(90000)) === false) return false;
         const atDesk = () => typeof atResearchDesk === 'function' ? atResearchDesk(cafe) :
           Math.hypot(state.botPos.x - cafe.x, state.botPos.z - cafe.z) <= 1;

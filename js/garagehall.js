@@ -234,9 +234,17 @@ function garageHallSite() {
         outside: { x: inX, z: hz + 1.6 },
         walkIn: [{ x: inX, z: hz + 0.6, y: 0 }, { x: inX, z: hz - 0.6, y: HALL_FLOOR_Y }],
         nodes,
-        obstacles: () => [...garageHallMachineKeys().flatMap(hallMachineCircles), ...hallFixedCircles(), ...hallVehicleCircles()],
+        obstacles: () => [...garageHallMachineKeys().flatMap(hallMachineCircles), ...hallFixedCircles(), ...hallVehicleCircles(), ...hallLiftBeamCircles()],
         levels: () => 0, camDist: 13, cutFlat: 8
       };
+    }
+// The four-post lift up at his chest: the two beams its runways lie on go from post to post there, and he cannot pass between post and runway. (planned as a way, he
+// walked up to the beam on his way to the helmet, had to turn round and went all about the lift)
+function hallLiftBeamCircles() {
+      const d = WORKSHOP_MACHINES.lift4, h = wnTrip.liftH || 0; if (wnTrip.lift !== 'lift4' || !d || !d.at || !d.posts || h < 0.35 || h > 1.65) return [];
+      const X = Math.max(...d.posts.map(p => p.x)), Z = Math.max(...d.posts.map(p => p.z)), out = [];
+      for (const z of [-Z, Z]) for (let i = 1; i < 8; i++) out.push({ x: d.at.x - X + 2 * X * i / 8, z: d.at.z + z, r: 0.3 });
+      return out;
     }
 // The vehicle in the bay, while it is low enough to be in his way
 function hallVehicleCircles() {

@@ -107,7 +107,11 @@ async function gloveAtPlace(key, on) {
     }
 // Something else next (the Workshop's machines, the train to LA) with his outdoor pair still on: he lays them back first
 const gloveHomeNeeded = () => Boolean(gloveHome(workGloveWorn())) && !gloveHandsFull();
-async function gloveHomeFirst() {
+// (he is not free meanwhile, js/agent.js keloIsFree: the job that comes next has not begun yet and holds nothing. Straight after a concrete pour the
+// lighthouse's planning took him on the way, and the bicycle's tires were never changed)
+var gloveHoming = 0;
+async function gloveHomeFirst() { gloveHoming++; try { return await gloveHomeGo(); } finally { gloveHoming--; } }
+async function gloveHomeGo() {
       const p = gloveHome(workGloveWorn());
       if (p && p.key === 'farmhouse') return farmLifeGlovesHome();   // (js/farmhouselife.js)
       if (!p || gloveHandsFull() || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return;

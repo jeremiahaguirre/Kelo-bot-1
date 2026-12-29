@@ -231,7 +231,12 @@ function oilStillOn() {
       if (oilStill && oilStill.g.visible) { if (oilStill.look === look) return; oilStillOff(); }
       root.visible = true; root.matrixWorldAutoUpdate = true; root.updateMatrixWorld(true);   // (seen from here on for this look only, if it was never shown: oilUnseen)
       const key = oilStillKey();
-      if (oilStill && (oilStill.key !== key || oilStill.look !== look || oilStill.g.parent !== root.parent)) { oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null; }
+      if (oilStill && (oilStill.key !== key || oilStill.look !== look || oilStill.g.parent !== root.parent)) {
+        // (its shaders may have been asked for in this very frame: thrown away while the driver is at them, the whole picture stood still for 3 to 4 s
+        // soon after the start, now and then. Kept, and the next ones take them over: js/shaderwarm.js. BUG-646)
+        if (typeof shaderWarmKeepNew === 'function' && typeof renderer !== 'undefined' && renderer && renderer.info) shaderWarmKeepNew();
+        oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null;
+      }
       if (!oilStill) {
         const steps = oilStillSteps(root, key, look);
         if (typeof renderer === 'undefined' || !renderer) while (!steps.next().done);   // (no picture to hold up)

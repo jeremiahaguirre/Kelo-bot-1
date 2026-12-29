@@ -1,4 +1,63 @@
-# Camera and cards #6 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
+# Camera and cards #7 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
+
+## 1. BUG-646, bursts of shader building
+For .claude/tasks.md:
+> BUG-646 (fix/fresh-eyes, Camera #7), partly cured:
+> - CURED: a picture that stands still 3 to 4 s in the first half minute, now and then; live has it too (3.15 s in its only run there). js/oilchange.js oilStillOn threw four shaders away in the frame they were asked for; the driver then stood still. Shaders thrown away young: 5 of 15 starts before, 0 of 14 after; standstills 2 of 23 short starts before, 0 of 14 after. That these are the freezes Jeremiah means is a guess.
+> - CURED: 133 of home's shaders were made for 17 lamps when the train to LA was due, and every picture until the tunnel drew with 15 (js/shaderwarm.js steadyLightsFrame: at home, behind the black, the count grows for lamps that shine, not for all that are shown).
+> - LESS AT ONCE: behind the tunnel's black 2 shaders at once, not 8, where the browser builds them side by side (js/latrip.js laPrepareInFrames).
+> - NOT BETTER: the bursts at the start and in the tunnel themselves. They are as in live. That they are his 86 % stays a guess.
+>
+> | Medium, graphics process, % of one core | before | after |
+> |---|---|---|
+> | station and train: shaders made / seconds over 200 % | 139 / 13 | 9 / 0 |
+> | the same at 22 h | 136 / 14 | 9 / 0 |
+> | way home: black / shaders | 4.08 s / 32 | 3.37 and 3.25 s / 1 and 2 |
+> | first picture shown (2 runs each, final build) | 6.5, 6.6 s | 7.0, 6.6 s |
+> | 25 s after it, seconds over 200 % | 12, 13 | 14, 13 (the same) |
+> | 25 s after it, longest frame | 3717, 167 ms | 150, 200 ms |
+> | tunnel's black (2 runs) / shaders | 15.4, 13.9 s / 149 | 15.6, 13.8 s / 149 |
+> | tunnel's black, High | 13.8 s | 14.1 s |
+> | tunnel's black, live, one run | 14.0 s, 144 shaders | |
+
+WHAT CAN BE PROVEN HERE AND WHAT NOT
+- This Chrome (159, software drawing) does NOT have KHR_parallel_shader_compile. The change from 8 to 2 does nothing here by itself. PAR=1 fakes it: under way at once 10 -> 4, black 10.9 -> 11.2 s, longest frame in the black 167 -> 100 ms, one run each. It shows what the game asks for, not what his driver does.
+- One shader alone already keeps nearly 3 cores of this software drawing at work, and the driver goes on for about 5 s after the last one was asked for. So fewer at once cannot be seen to help here; only fewer shaders can.
+- TRIED AND TAKEN OUT: after the first picture one new shader at a time instead of three materials: no fewer seconds over 200 %, frames over 100 ms rather more.
+- CORRECTION to #5 and #6: their "arriving in LA, 270 to 284 %" was laTripTeleport, which skips the tunnel. No player comes there that way.
+
+FOUND, NOT DONE
+- 95 of 486 shaders in a start with a trip are the same text for the graphics card as another one (`TWINS=1`): three.js puts lamps, side and normals into the key of materials that use none of them (basic, points, sprites, shadow depth). They are the short ones, about a seventh of a lit one's text, so little is won; the cure would be a patch in scripts/vendor-three.mjs.
+- LA's 102 lit shaders: 39 are home's again for LA's lamp count (8 point, 7 spot).
+
+TOOL: `node scripts/shader-jolts.cjs <site> balanced 4 out.json la` (the real trip, waits until he is there, ends by itself, 2.6 min), `start` (1.2 min). BACK=1 way home, LAMPS=1, HOUR=22, PAR=1, TWINS=1, STALL=1 (what held the page up, and shaders thrown away young), INIT='js'.
+
+## 2. The small things left by #6
+- Lathe, whole frames beside trial/update4c d0b976b7, AT=290, 3 browsers each: Low +0.9 % (error 1.0), builds swapped +1.7 % (1.2); Medium +2.2 % (2.0). Nothing over 2 % beyond the error: no cause looked for.
+- Sheets of NetNode, flowers, excavator (2nd, 3rd), rides (2nd, 3rd) played again and looked at: nothing wrong with the lens.
+- Printing: head hidden 1.1 s in all, 0.6 by the bench. Left.
+
+## 3. NEXT, not begun
+1. From LA check #3 (scenes: .claude/handoffs/la-check/ on fix/la-check 9339b5d64). Most important, every trip ends with the train: one all-white picture in the day of seed 23 at 3012 s; train home (home.js, seed 23, hour 10): only ground in the picture at 96 to 99 s, and at 147 s the lens flies from outside the car to the inside.
+2. From Find a way #2: `node scripts/find-a-way.cjs --play lastreet --out <dir> --game 45 --every 0.4 --from 9.5 --to 13.5`: at 11.2 s a wall AHEAD of him, not between him and the lens, fades as he walks up to it. Seen there with an older camera; fix/find-a-way is in this branch now, so it can be run here.
+3. Sky Lounge lift: only the shaft is seen. Seed 7 at 804 s: seen through the surf shop's window. Seed 23 at 2460 s: a palm fills the picture.
+
+## New finds, no number
+- At the wildflowers he stands about 60 s before one small flower.
+- Ferris wheel, Medium, hour 10: for about 10 s a post in the sun is burnt out to white.
+
+## 4. Closing checks
+On d7abab7ca (trial/update4c a9b7e182 merged in):
+- Affected tests against trial/update4c: 81 files passed. The full npm test was NOT run.
+- Smoke: 168 models, 0 page errors, 0 missing files. build:site, build:web good.
+- Saves made on live 8e6aa1a2 (plain, FARM=whole, IN_LA=1) load with 0 page errors, same facts; the farm's 14 buildings the same.
+- The real trip there and back on the final build: 0 page errors; station 9 shaders, black 14.85 s, home 3.25 s.
+- One frame of 200 ms once home again (before: 100 ms), one run each: not looked into.
+- High was measured before the last merge and before the oil cure, one run each: first picture 6.6 s (before 6.5), black in the tunnel 14.1 s (13.8).
+
+---
+
+# Camera and cards #6 (2026-12-29), on fix/fresh-eyes. For whoever comes next
 
 ## 1. THE VEHICLE RULE (BUG-662), done
 js/followcam.js, "THE VEHICLE RULE" (fcamHis, fcamHisLook, fcamIsHis, fcamWallNow). What he works at, sits on or rides in never fades, as a whole or in parts: a whole vehicle, a whole machine, what carries him (indoorTrip.into: gondola, carousel, coaster car), or the one mesh under his hips (chair, bench, also a cafe's seats joined into one mesh). Found anew eleven times a second, kept until he walks on (0.9 u).
@@ -47,9 +106,28 @@ Whole frames, this against a36c892, builds in both orders, taken together (minus
 The profile of the town walk names no camera function. Measured before the last change (the coaster's cars), which runs only on a ride.
 Tests: affected 46 files passed (base a36c892); bundle-load and guard-names 6 of 6; build:site, build:web; smoke 168 models 0 page errors; saves made on live 6a1856e (plain, FARM=whole, IN_LA=1) load with 0 page errors, same facts. NOT run: the full npm test.
 
-## 2. BUG-646
-See the end of this part; as far as it is not there it is NOT done: live beside this build, any cure.
-How the game does it now (read, js/shaderwarm.js and three 0.187): compileAsync calls compile (every program of the scene is asked for at once) and then only asks every 10 ms whether the driver is done (COMPLETION_STATUS_KHR): it does not spread anything. In play shaderWarmFrame already asks for a few at a time. The two bursts left are the start (shaderWarmAsk) and coming into LA.
+## 2. BUG-646: live beside this build is measured, NO cure is built
+For .claude/tasks.md:
+> BUG-646: his laptop's processor at 86 % after the start. Update 4 against live, one ten-minute run of each (scripts/shader-jolts.cjs, Medium, 4 cores, Chrome drawing in software, draws left out): the same picture. A burst at the start in both, then quiet in both.
+> | graphics process, % of one core | live 6a1856e | update 4 (c692de1c7) |
+> |---|---|---|
+> | first 10 s: mean / highest | 224 / 267 | 250 / 275 |
+> | seconds over 200 % in the first 25 s | 10 | 12 |
+> | 25 s to 10 min: seconds over 200 % / highest second | 0 / 120 | 0 / 112 |
+> | shaders linked in the first 25 s (the script's own count) | 219 | 222 |
+> | longest frame in the first 25 s | 1.7 s | 1.2 s |
+> So on this measure update 4 is neither clearly better nor worse than what he has: with one run of each, 10 against 12 seconds is not a difference one can build on. That the burst at the start is his 86 % is still a guess: Windows builds shaders through Direct3D, which cannot be seen here.
+> Coming into LA was NOT compared: in neither run did he get there in time. From #5's run, this branch only: 270 to 284 % for about 10 s.
+
+FOUND BY READING, not tried:
+- LA (js/latrip.js laPrepareInFrames): where the browser builds shaders side by side (KHR_parallel_shader_compile) EIGHT new ones are asked for at once behind the tunnel's black, two while the world is seen. Eight at once may well be every core of a laptop. First try: 2 or 3 there. To be watched: how long the black lasts (the 20 s calmUntil, the train's stop), that nothing shows late. It is LA's file: the coordinator is told in the report, wait for the word.
+- Start (js/shaderwarm.js): shaderWarmAsk asks for all that the first picture needs in one go, on purpose (the picture came later otherwise). The rest comes in shaderWarmFrame a few a frame (SHADER_WARM.PER_FRAME). First try: the rest one at a time, only once the driver has the one before. To be watched: what he turns to in the first half minute must not come late.
+- Before either: make the plan of shader-jolts.cjs wait until he IS in LA (it goes on by the clock, 60 s, and he was not there yet), and see whether this Chrome has KHR_parallel_shader_compile; if not, the LA change does nothing here and cannot be proven here.
+My estimate: the two changes are small; the proof is most of it, each run 10 minutes, before and after, LA with it: about two hours of a machine, near the limit set.
+
+## New finds, no number
+- The rowboat turns so that the lens, 24 u out, moves 0.76 u a frame: just over what the counter calls a jump. Looks calm in the pictures.
+- While the concrete is weighed at the batch plant the picture is very dark, before and after alike.
 
 ---
 # Camera and cards #5, second part (2026-12-29), on fix/fresh-eyes. For Camera and cards #6

@@ -63,6 +63,17 @@ describe('steady lamps while playing', () => {
     la.run('lamp(1); steadyLightsFrame(camera); var laTrip = { building: false, warming: true }; var in_ = [lamp(1), lamp(1), lamp(1)]; steadyLightsFrame(camera, true);');
     assert.deepEqual([la.run('steadyLights.want.point'), la.run('alight(in_)')], [5, 3]);
   });
+  it('BUG-646: behind the black a world that has its count grows for lamps that shine, not for those at zero', () => {
+    const g = game();
+    g.run('var on = [lamp(5), lamp(5)], off = [lamp(0), lamp(0), lamp(0)]; steadyLightsFrame(camera);');
+    assert.equal(g.run('steadyLights.want.point'), 6, 'counted for the first time: all of them, and one spare');
+    g.run('var train = [lamp(3), lamp(3)]; steadyLightsFrame(camera);');
+    assert.deepEqual([g.run('steadyLights.want.point'), g.run('drawn()'), g.run('alight(on) + alight(train)')], [6, 6, 4], 'one at zero waits, all that shine are on');
+    g.run('off.forEach(l => { l.intensity = 2; }); steadyLightsFrame(camera);');
+    assert.deepEqual([g.run('steadyLights.want.point'), g.run('alight(on) + alight(train) + alight(off)')], [8, 7], 'at night they need the room');
+    const h = game(); h.run('shaderWarmFirst.hold = true; lamp(1); steadyLightsFrame(camera); lamp(0); lamp(0); lamp(0); steadyLightsFrame(camera);');
+    assert.equal(h.run('steadyLights.want.point'), 5, 'before the first picture as ever');
+  });
   it('BUG-164: in the tunnel nothing is prepared beside the trip, not for no lamps and not for the count without the train\'s', () => {
     for (const dark of [true, false]) {
       const g = game();

@@ -80,7 +80,7 @@ async function oilKitMake() {
       const rest = async () => { room.visible = was; K.root.visible = false; await oilNextFrame(); was = room.visible; room.visible = K.root.visible = true; };
       try {
       // The pan: its oil its own part, a towing handle on its pull, what he works with on its grate
-      const pan = K.pan = { g: oilGroup(K.root), ...OIL_ROLL.pan }, pm = oilGroup(pan.g); pm.scale.setScalar(OIL_U); pm.add(M.pan);
+      const pan = K.pan = { g: oilGroup(K.root), ...OIL_ROLL.pan }, pm = oilGroup(pan.g); pm.scale.setScalar(OIL_U); pm.add(M.pan); pan.g.name = 'oil drain pan on wheels';
       pan.in = pm;
       M.pan.traverse(o => { if (o.name === 'oil') pan.oil = o; });
       const gx = -OIL_ROLL.pan.len / OIL_U, gy = OIL_ROLL.pan.gy / OIL_U;
@@ -255,7 +255,7 @@ if (typeof perfEvery === 'function') perfEvery(2000, oilStillOn);
 // A drum on casters with a lever pump, its hose and nozzle
 function oilDollyMake(K, color, label, home) {
       const dolly = { g: oilGroup(K.root), ...OIL_ROLL.dolly }, d = dolly.g;
-      mmCyl(d, 0.34, 0.8, color, 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
+      d.name = `${color} oil dolly`; mmCyl(d, 0.34, 0.8, color, 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
       [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]].forEach(([x, z]) => mmCyl(d, 0.055, 0.05, 'black', x, 0.055, z, { axis: 'x' }));
       mmLabel(d, label, 0.36, 0.12, 0, 0.62, 0.345, { bg: '#111827', fg: '#ffffff' });
       [-0.1, 0.1].forEach(z => mmRod(d, [-0.3, 0.75, z], [-dolly.len, dolly.gy, z], 0.014, 'steel')); mmRod(d, [-dolly.len, dolly.gy, -0.17], [-dolly.len, dolly.gy, 0.17], 0.02, 'black');
@@ -305,7 +305,7 @@ function oilHoseShape(D) {
 function oilCircles() {
       const D = OIL_HOME.drums.map(d => ({ ...d, r: 0.47 })), S = OIL_HOME.shelf;
       const out = [...D, { x: S.x, z: S.z - 0.5, r: 0.36 }, { x: S.x, z: S.z + 0.5, r: 0.36 }], K = oilKit;
-      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.38, [0]], [K && K.hyd || OIL_HOME.hyd, 0.38, [0]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
+      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.42, [0, 0.36]], [K && K.hyd || OIL_HOME.hyd, 0.42, [0, 0.36]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
       return out;
     }
 
@@ -333,8 +333,15 @@ function oilEasePoses(from, to) {
     }
 // Turned about on the spot, he walks round with its handle
 const oilSpinPoses = (from, h, side = 0) => { let da = oilTurn(from.h, h); if (side && Math.sign(da) !== side && Math.abs(da) > 2.6) da += side * Math.PI * 2; const n = Math.max(1, Math.ceil(Math.abs(da) / 0.06)); return Array.from({ length: n + 1 }, (_, i) => ({ x: from.x, z: from.z, h: from.h + da * i / n })); };
+const OIL_BESIDE = 0.34;   // (his middle from what stands beside him)
+const OIL_ROUND = 0.72;   // (its half and his)
+function oilAcross(a, b, p) { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); }
 async function oilRoll(ctx, R, poses, title = '', speech = null) {
       if (!indoorTrip.active || (!oilJob && !R.free)) return false;   // (free: no part of an oil change, the column lifts)
+      // (to its handle round the thing itself: straight there he went through the dolly between it and the waste drum, its frame 8.7 cm in him, BUG-683. While
+      // it still counts as a thing that stands there)
+      const from = hallHere(ctx.site), grip = oilHimAt(R);
+      if (typeof ctx.walk === 'function' && oilAcross(from, grip, R) < OIL_ROUND) { await ctx.walk(grip.x, grip.z); if (!indoorTrip.active || (!oilJob && !R.free)) return false; }
       if (oilJob) oilJob.rolling = R;
       hallRolling = R;
       if (title) ctx.say(title, speech);
@@ -388,20 +395,29 @@ function oilWay(ctx, R, to) {
       const room = (q, r) => all.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = oilHimOff(R), him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
       const route = p => { for (const w of [0.95, 0.7, 0.55, 0.4]) { const r = routeInsideWith(site, p, to, Math.max(w, R.half * 0.6), false, true); if (r) return r; } return null; };
       const round = (p, side) => { let a = 0; while (a < Math.PI * 2 && room(him(p, from.h + side * (a + 0.1)), 0.42)) a += 0.1; return a; };   // (how far round he comes)
-      let pts = null, p = from, turn = 0;
+      const poses = (p, turn, pts) => {
+        const out = p === from ? [] : oilEasePoses(from, p);
+        if (Math.abs(turn) > 0.9) { const n = Math.ceil(Math.abs(turn) / 0.06); for (let i = 0; i <= n; i++) out.push({ x: p.x, z: p.z, h: p.h + turn * i / n }); p = out[out.length - 1]; }
+        out.push(...oilPushPoses(R, p, pts));
+        return out;
+      };
+      // (and all of his own way behind it: as the dolly set off he swung round between it and the waste drum, 0.68 from its middle where he needs 1.1, its frame
+      // 8.7 cm in him, BUG-683. The first spot where he has room all along; with none the one with the most)
+      const least = out => out.reduce((d, q) => { const h = him(q, q.h); return Math.min(d, ...all.map(o => Math.hypot(o.x - h.x, o.z - h.z) - o.r)); }, Infinity);
+      let pts = null, best = null;
       for (let k = 0; k <= 6; k += 0.5) {
         const q = { x: from.x + s * k, z: from.z + c * k, h: from.h };
         if (k && !(room(him(q, q.h), 0.42) && room(q, 0.5))) break;
         const l = round(q, 1), r = round(q, -1); if (k && l + r < 2.4) continue;
         const w = route(q); if (!w) continue;
         const da = oilTurn(q.h, Math.atan2(q.x - w[0].x, q.z - w[0].z)), way = d => d >= 0 ? d <= l : -d <= r, long = da - Math.sign(da || 1) * Math.PI * 2;
-        if (!pts) { pts = w; turn = da; }   // (no such spot at all: from where it stands)
-        if (Math.abs(da) <= 0.9 || way(da) || way(long)) { pts = w; p = q; turn = Math.abs(da) <= 0.9 || way(da) ? da : long; break; }
+        const good = Math.abs(da) <= 0.9 || way(da) || way(long); if (!good && best) continue;   // (no such spot at all: from where it stands)
+        const out = poses(good ? q : from, good && Math.abs(da) > 0.9 && !way(da) ? long : da, w), d = least(out); pts = w;
+        if (!best || (good && !best.good) || d > best.d + 0.02) best = { out, d, good };
+        if (good && d >= OIL_BESIDE) break;
       }
       if (!pts) { console.warn('no way for it through the hall', JSON.stringify([from, to])); return null; }
-      const out = p === from ? [] : oilEasePoses(from, p);
-      if (Math.abs(turn) > 0.9) { const n = Math.ceil(Math.abs(turn) / 0.06); for (let i = 0; i <= n; i++) out.push({ x: p.x, z: p.z, h: p.h + turn * i / n }); p = out[out.length - 1]; }
-      out.push(...oilPushPoses(R, p, pts));
+      const out = best.out;
       return out;
     }
 

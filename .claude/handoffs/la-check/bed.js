@@ -1,0 +1,4 @@
+// 3: a night in his penthouse: the way to the bed, down on it, up again
+const own = () => true; await ensureLaLoaded(); laPenthouseOwned = own; await enter(false); state.health = 50; await near('penthouse'); laLifeNow.at = 'penthouse'; const ph = laWorld.penthouse; N('NOTE spots', JSON.stringify(ph.spots, (k, v) => typeof v === 'number' ? +v.toFixed(2) : v), 'half', (ph.half / LA_U).toFixed(2), 'D', (ph.D / LA_U).toFixed(2));
+setInterval(() => { if (indoorTrip.inBed) { window.__h = window.__h || 0; if (window.__h++ === 8) { const b = new THREE.Box3().setFromObject(keloGroup), g = ph.g.position; N('NOTE lies', [b.min.x - LA_ORIGIN.x - g.x, b.min.y - g.y, b.min.z - g.z, b.max.x - LA_ORIGIN.x - g.x, b.max.y - g.y, b.max.z - g.z].map(v => (v / LA_U).toFixed(2)).join(' ')); } } }, 1000);
+await laVisitPenthouse(laWorld); N('NOTE after', state.moodTitle, 'health', state.health.toFixed(0), 'sit', JSON.stringify(laState().sit)); window.__over = true; return 'done';

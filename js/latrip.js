@@ -268,7 +268,12 @@ async function laJobFill(key, t0, step, maxSteps = 80) {
     }
 // "Come home" was pressed while he is doing something here: he ends it early (laWait, laJobLeft, laSitFor and the
 // longer activities ask this), but always properly: off the ride at its gate, the board and the bike handed back
-function laCalledHome() { return typeof laLifeNow !== 'undefined' && laLifeNow.stop === true && laTrip.phase === 'leaving-la'; }
+// (the same when Jeremiah asks him to go somewhere, a Kuber or on foot, while he is at something: he said "right after" and sat on for two
+// and a half minutes. Not in the middle of a take: the scene is played to its end)
+function laCalledHome() {
+      if (typeof laLifeNow === 'undefined') return false;
+      return (laLifeNow.stop === true && laTrip.phase === 'leaving-la') || Boolean(laLifeNow.errand && laTrip.phase === 'la' && laLifeNow.inAct && laLifeNow.arrivedInAct && !laTrip.shot);
+    }
 const LA_LONG_WAIT_MS = 2000;   // (longer than this he is taking his time: watching, sitting, eating)
 async function laWait(ms) {
       if (laTrip.abort) throw new Error('aborted');
@@ -299,6 +304,30 @@ async function laLeaveSeat(to) {
       indoorTrip.pose = null;
       indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
       await laTween(1350, () => {});
+    }
+// What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
+// into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has
+const LA_BITES = 8;
+async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', cup = null, done = () => {} } = {}) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, was = state.moodTitle, n = String(name).replace(/^./, c => c.toLowerCase());
+      state.moodTitle = title || `${drink ? 'Drinking' : 'Eating'} ${/s$/.test(n) || /^(fresh|seafood|lemonade)/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a '}${n}`;
+      const pose = () => keloAction(cup ? 'sit' : seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
+      indoorTrip.pose = pose;
+      try {
+        const ms = Math.max(14000, (key ? laJobLeft(key, t0) : 0) / (LA_TIME_SCALE || 1)) / LA_BITES;
+        for (let b = 1; b <= LA_BITES; b++) {
+          await laWait(ms);
+          if (cup) cup.sip(b / LA_BITES);   // (out of a cup on the table, with a spoon: js/lacoast.js laCupAndSpoon)
+          else if (o && o.userData.sip) o.userData.sip(b / LA_BITES);   // (its own way of getting less: the drink sinks in the cup)
+          else if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
+          if (lines.length && b % 2 === 0) state.speechBubble = lines[(b / 2 - 1) % lines.length];
+        }
+        done();
+      } finally {
+        if (indoorTrip.pose === pose) indoorTrip.pose = seated ? () => keloAction('sit') : null;
+        if (o && carriedObject === o) setCarriedObject(null, 0, { stow: true });
+        if (!title && /^(Eating|Drinking) /.test(state.moodTitle || '')) state.moodTitle = was;
+      }
     }
 // --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
 // How far along a run of D units the train is after tau seconds, and how long the run takes, at its real

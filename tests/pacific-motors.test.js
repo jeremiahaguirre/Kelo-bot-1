@@ -477,6 +477,7 @@ describe('Pacific Motors: laParkedCars frustum bounds & motors:lounge activity',
         tweenSamples.push(samples);
       };
       const origShow = laShowRoomOf;
+      globalThis.laLeaving = globalThis.laLeaving || (() => {});
       globalThis.laShowRoomOf = (shop, inside) => { roofCalls.push(inside); origShow(shop, inside); };
       const act = LA_ACTIVITIES.find(a => a.key === 'motors:lounge');
       await act.run(W);

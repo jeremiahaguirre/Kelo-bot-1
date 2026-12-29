@@ -233,13 +233,15 @@ function chatRequestCommand(message) {
 
 const CHAT_KUBER_WORD = /\bk?ubers?\b/;
 const CHAT_KUBER_CUE = /\b(take|call|get|grab|hail|order|book|use|catch|ride|try|need|want|suggest|how about|what about)\b/;
+// (just the word and where to: "Uber to the pier", "Kelo, an Uber please", "go by Uber"; not "Uber is expensive")
+const CHAT_KUBER_BARE = /^(?:(?:hey|hi|ok(?:ay)?|so|now|please|kelo(?:-?1)?|an?|the|with|by|in)[,!:]?\s+)*k?uber(?:\s+(?:to|there|now|please|it|home|back)\b.*)?$|\b(?:go|going|ride|drive|there|faster|quicker)\b.*\b(?:by|in|with) (?:an? |the )?k?uber\b/;
 function chatKuberAsk(raw) {
       const t = String(raw || '').trim().toLowerCase().replace(/[?!.]+$/, '');
       if (!CHAT_KUBER_WORD.test(t)) return null;
       // "why don't you take an Uber" asks; "don't take an Uber", "never call a Kuber" or "tomorrow" do not
       const plain = t.replace(/\bwhy (?:don'?t|not) (?:you|we)\b/, 'please');
       if (CHAT_NEGATION.test(plain) || CHAT_NOT_NOW.test(plain)) return null;
-      if (!chatRequestCommand(raw) && !CHAT_KUBER_CUE.test(plain)) return null;
+      if (!chatRequestCommand(raw) && !CHAT_KUBER_CUE.test(plain) && !CHAT_KUBER_BARE.test(plain)) return null;
       const unlocked = Boolean((typeof laUnlocked === 'function' && laUnlocked()) || (state.unlockedFeatures && state.unlockedFeatures.laExpansion));
       if (typeof laKuberAsk !== 'function') {
         return { label: 'Calling a free Kuber', now: true, reply: unlocked ? "I can only call a Kuber in Los Angeles, and I'm not there right now." : "Kubers are in Los Angeles, and I haven't got the LA expansion yet.", run: () => false };
@@ -532,7 +534,8 @@ function parseChatActionRequest(message) {
         if (/\boffice (job|shift)\b/.test(s)) return chatLaWant('city:officeTower', 'Working an office shift in LA', "I'll go in for a shift at the office tower next!");
         const id = typeof laPlaceInText === 'function' && typeof laWorld !== 'undefined' ? laPlaceInText(raw, laWorld) : null;
         const place = id && laWorld && laWorld.places && laWorld.places[id];
-        if (place && typeof laErrand === 'function') return { label: `Going to ${place.name}`.slice(0, 60), now: true, reply: `On my way to ${place.name}!`, run: () => laErrand(id) };
+        const word = place && typeof laSay === 'function' ? laSay(raw, id) : null, said = word || (place && place.name);
+        if (place && typeof laErrand === 'function') return { label: `Going to ${said}`.slice(0, 60), now: true, reply: `On my way to ${said}!`, run: () => laErrand(id, false, false, word) };
         return { label: 'In Los Angeles', now: true, reply: "I'm on my LA trip already!", run: () => true };
       }
       if (/\b(go to la|los angeles|trip to la|office (job|shift)|hollywood)\b/.test(s) || laPier) {

@@ -41,6 +41,32 @@ function setup(phase = 'la') {
 }
 const tick = () => new Promise(r => setTimeout(r, 15));
 
+describe('a stroll (Jeremiah\'s list, 2026-12-29)', () => {
+  const stroll = (extra = '') => { const ctx = setup(); runInCtx(ctx, `
+    var found = [], LA_LOTS = [], did = 0, looked = [];
+    function laLot() { return null; } keloHasDiscovered = (w, id) => found.includes(id); keloDiscover = (w, id) => { found.push(id); }; playEmote = () => {};
+    laGoTo = async id => { indoorTrip.pos.x = 12000 + laWorld.places[id].door.x; laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; };
+    function laFace() { looked.push(state.moodTitle); } var keloGroup = { rotation: { y: 0 } };
+    LA_ACTIVITIES.length = 0; LA_ACTIVITIES.push({ key: 'stroll', weight: () => 1 }, { key: 'cafe', place: 'cafe', weight: () => 1, async run() { if (await laGoTo('cafe')) did++; } }, { key: 'cafe2', place: 'cafe', weight: () => 9, async run() {} }, { key: 'bank', place: 'bank', weight: () => 1, async run() {} });
+    laLifeNow.at = 'station'; laLifeNow.did.length = 0; ${extra}`); loadStroll(ctx); return ctx; };
+  // (the stroll's own run, out of the file: setup empties the list)
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/lalife.js'), 'utf8'), a = src.indexOf('LA_ACTIVITIES.push({', src.indexOf('// A stroll:')), body = src.slice(a, src.indexOf('\n});', a) + 4);
+  const loadStroll = ctx => runInCtx(ctx, body.replace('LA_ACTIVITIES.push(', 'globalThis.S = ('));
+  it('finds a place and does what one does there; where there is nothing to do he looks round', async () => {
+    let ctx = stroll(`found.push('station', 'bank');`);
+    assert.equal(await runInCtx(ctx, `LA_ACTIVITIES.splice(2, 1); S.run(laWorld)`), 'noted');
+    assert.equal(runInCtx(ctx, `did`), 1); assert.equal(runInCtx(ctx, `laLifeNow.did.join()`), 'cafe,stroll'); assert.equal(runInCtx(ctx, `found.includes('cafe')`), true);
+    ctx = stroll(`found.push('station', 'bank'); LA_ACTIVITIES.length = 1;`);
+    assert.equal(await runInCtx(ctx, `S.run(laWorld)`), 'noted');
+    assert.equal(runInCtx(ctx, `looked.length`), 3); assert.match(runInCtx(ctx, `looked[0]`), /Looking round at Café Solana/); assert.match(runInCtx(ctx, `state.moodTitle`), /Leaving/);
+  });
+  it('and the next thing is not at the same place again', () => {
+    const ctx = stroll(`found.push('cafe', 'bank'); laLifeNow.did.unshift('cafe');`);
+    const n = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const n = {}; for (let i = 0; i < 200; i++) { const k = laPickActivity(laWorld).key; n[k] = (n[k] || 0) + 1; } return n; })())`));
+    assert.ok(!n.cafe && !n.cafe2 && n.bank > 50 && n.stroll > 50, JSON.stringify(n));
+  });
+});
+
 describe('LA Kubers from the Talk tab', () => {
   it('mid-walk to the cafe, "call an Uber to get to the bank faster": he drops the walk and rides to the bank', async () => {
     const ctx = setup();
@@ -211,7 +237,7 @@ describe('Places list: a viewer of both maps', () => {
     assert.ok(!r.home.includes('la-lot-bankSouth'), 'one entry per name');
     assert.deepEqual(r.moved, [], 'Places never sends him');
     assert.deepEqual(r.views, ['la', 'home', 'la'], 'each choice shows its own world');
-    assert.deepEqual(r.flights[0], { x: 12100, z: 50, cut: false });
+    assert.deepEqual(r.flights[0], { x: 12116, z: 151, cut: false }, 'the middle of the bank\'s front (js/explore.js EXPLORE_LA_VIEWS), not its door: from there its sign is whole');
     assert.deepEqual(r.flights[1], { x: r.house[0], z: r.house[1], cut: true }, 'a home place from LA: the home spot, not an LA one');
     assert.deepEqual(r.flights[2], { x: 11850, z: 20, cut: true }, 'an LA place from home');
     if (r.marked !== 'no-list') assert.equal(r.marked, 'house', 'the chosen place is marked');

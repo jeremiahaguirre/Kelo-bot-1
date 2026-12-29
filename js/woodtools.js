@@ -10,9 +10,10 @@
 // Sides: his own +x is keloRightArm's side (his left, as he faces +z); a point at his own -x goes to l.
 const WOOD_TOOL_FILE = 'wood-hand-tools.glb';
 // Where each lies on the bench (metres, the bench's own frame), axes: where the tool's own x and y point
+// (the rule lies this side of the board: behind it, he leaned over for it with his trunk 7 cm in the bench's edge)
 const WOOD_TOOL_HOME = {
   plane: { at: [-0.37, 0.90, 0.17], x: [-1, 0, 0], y: [0, 1, 0] },
-  rule: { at: [0.10, 0.90, -0.11], x: [-1, 0, 0], y: [0, 1, 0] },
+  rule: { at: [0.14, 0.90, 0.185], x: [-1, 0, 0], y: [0, 1, 0] },
   saw: { at: [0.62, 0.913, -0.050], x: [0, 0, -1], y: [-1, 0, 0] },
   chisel: { at: [0.70, 0.913, -0.02], x: [0, 0, -1], y: [0, 1, 0] },
   block: { at: [0.785, 0.90, 0.16], x: [0, 0, -1], y: [0, 1, 0] }

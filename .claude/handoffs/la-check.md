@@ -52,6 +52,16 @@ TRAP: run.sh from the repository's root only (--site is relative).
 | checks | affected against 42d5e534 3094 of 3094, both builds, smoke 0 page errors. Frames beside 9339b5d64, both orders (plus = this is slower): High street -1.1 and +1.8 %, beach +0.2 and -1.0 %; Low street -0.9 and +4.2 %, beach -0.8 and +1.7 %. The live save was not loaded again |
 | part G | la-check/part-g.md, drawings-game.jpg, rooms-worst-best.jpg |
 
+### After the coordinator's answers (2026-12-29, 05:34 on)
+| what | state |
+|---|---|
+| surfing | two waves a rental, 11.6 minutes from the shop's door till the board is back |
+| BUG-665 | REAL: he stood in town for 4.5 s as he got up on the farm (375 u). CURED: keloBedAt / keloBedFoot (js/kelo-clips.js), one rule for the beds in town, farmhouse and penthouse; tests/bed-up.test.js on all; beds.jpg. On the farm his eyes are shut as he sleeps now |
+| merges | trial/update4c 17e82647 (find-a-way and the train button are in it). His errands, strolls and the way round what stands in his way are all kept; what was shut in a stroll is kept too |
+| played on it | find-a-way lastreet and lashop: done, 13.8 s held at the shut door; whole day seed 23: $300 -> $857, right, put away; Sky Lounge and ice cream cards |
+| Trade Counter | selling works ($40 -> $472, one entry). FOUND: nothing in the game calls tradeCounterVisit (js/lawallet.js), so he never goes there by himself; only the button sells |
+| tests | affected against the trial 5171 of 5179: 7 are "the board line's ways on floor 1" and fail the same on the trial alone, 1 was mine and is cured (its files 51 of 51) |
+
 ## LA check #1: State at the handoff (LA check #1 stops here at about 200k context)
 NOT READY: name no sha for the join yet. Tests at the tip: tests/la-check.test.js 6 of 6. All LA and chat tests 436 of 436 ran before the last two small edits (laPlaceSaid in the "already on its way" answer; the root beer float drunk, not eaten); neither edit has been played.
 

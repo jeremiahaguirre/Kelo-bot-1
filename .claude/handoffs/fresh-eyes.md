@@ -1,4 +1,24 @@
-# Camera and cards #10 (2026-12-29), on fix/fresh-eyes3b. READ FIRST. For whoever comes next
+# Camera and cards #11 (2026-12-29), on fix/fresh-eyes4b. READ FIRST. For whoever comes next
+
+From fix/fresh-eyes3b c75f3d84e with trial/update4c fe56a93ea merged in. Scenes, sheets: .claude/handoffs/fresh-eyes4b/ (`mk.sh` makes the .x.js for --do).
+
+## BUG-687, the lens. Each played on trial and on this build; "live" = 3d6f65ad1 played the same
+| | cause | cure | live has it |
+|---|---|---|---|
+| a NetNode | under a porch he counted as indoors, the front he had come out of was "his room's wall": lens drawn in to 0.8 u; going in, no room behind him: up under the ceiling | fcamPorch; fcamLeaveStep goes in and out of the town's rooms along his steps, 2.8 u behind; the sliding doors stay open for the lens (fcamInDoorway) | yes |
+| b Kuber | his view went on from where it had itself been last (the kerb he got in at, 285 u off) | js/latrip.js camHad: it goes on from where the trip's view left the lens (Kuber, lift, film shot) | no |
+| c helicopter, balloon | faded for his legs, for what is near the lens, and "in a moment" | fcamBeside: a vehicle within 3 u goes only once his head has been hidden 0.4 s; his own is whole as he takes his seat | helicopter yes, balloon no |
+| d film camera | the view stood straight behind it | laShotPast (js/lastudio.js): as far round as it takes to see him | yes |
+| e platform | strip and coping are meshes of their own | fcamFadeOnIt: what lies or hangs flat on a thing fades with it (the rail bridge's asphalt and lines too) | yes |
+| f lift | as b | as b; Tower B up looked at | not seen in numbers |
+Numbers: netnode.scene.js, five visits: nearer than 1.6 u 3.6 s -> 0, looking down over 30 degrees 9.0 -> 0.8 s. Ghost at the helicopter 3.4 s -> 0, balloon 3.6 -> 0. Left: in his house the lens looks down up to 51 degrees for 1.6 s as he turns to the couch.
+
+## BUG-688, the light
+- Black walls: (1) js/look.js, the grading's contrast 1.11 cut all under 5 % to nothing: it has a toe now (LOOK.grade.toe; at night the contrast is under 1, unchanged). (2) js/buildingmodels.js: a file's colours are linear light, taken as the screen's they are darkened twice. Only the very dark ones (under 3 %) are put right (buildingModelDark), so dark paint is a little lighter in the sun too; the light ones keep the look they were approved with. The lens does NOT look for a side away from such a wall: not needed any more, not done.
+- Low sun: its mirror image had no ceiling (js/lighting.js keloGlint, KELO_SUN_GLINT 1.0 under 37 degrees of height, as before from 58 on). LA's road paint is dull now (js/lamap.js, 0.88).
+- The white-out at home (3908 s, seed 23) was the parked lawn mower: js/surfaces.js surfaceUVs put packed normals back as fractions, all zero. Snow blower and battery too. How it was found: hiding halves of the scene and measuring (in the log of the session; the way is worth keeping).
+
+# Camera and cards #10 (2026-12-29), on fix/fresh-eyes3b
 
 From fix/fresh-eyes2 a6b6cfd79 with trial/update4c 3ccce4289 merged in (no conflicts). Scenes, tools, pictures: .claude/handoffs/fresh-eyes3b/.
 

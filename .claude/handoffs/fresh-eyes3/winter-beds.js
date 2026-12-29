@@ -1,0 +1,2 @@
+// (for --do of views.cjs, in winter: a day and a half of it go over the garden beds)
+state.gardenPlots.forEach(p => { p.growth = 95; pcBedCare(p).t -= 220 * PC_STEP_MS; }); pcWeatherCache.clear(); const w0 = worldNow; worldNow = (...a) => { const w = w0(...a); return a.length ? { ...w, season: 'Winter' } : w; }; pcSyncAll(); worldNow = w0; await wait(20000); return state.gardenPlots.map(p => Math.round(p.growth));

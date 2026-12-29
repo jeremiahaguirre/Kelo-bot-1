@@ -10,7 +10,7 @@
 //   - it uses a top-level name (function/const/let/class) that a changed js/ game script declares (they share one global scope);
 //   - it reads through the whole js folder (a guard over all scripts) and any js/ script changed;
 //   - it reads a whole folder of models and a model in that folder changed, or the script in tools/blender/ that makes it (BUG-555);
-//   - it is tests/bundle-load.test.js and any script in index.html changed (the whole bundle must still load);
+//   - it is tests/bundle-load.test.js or tests/guard-names.test.js and any js/ script or index.html changed (the whole bundle must still load, every name in it exist);
 //   - tests/harness.js, tests/bundle-sandbox.js, package.json or package-lock.json changed (then every test runs).
 // The full suite (`npm test`) still runs once before anything merges to main.
 import { execSync, spawnSync } from 'node:child_process';
@@ -35,7 +35,9 @@ const tests = fs.readdirSync(path.join(ROOT, 'tests')).filter(f => f.endsWith('.
 const runAll = ['tests/harness.js', 'tests/bundle-sandbox.js', 'package.json', 'package-lock.json'].some(f => changed.has(f));
 
 const html = fs.existsSync(path.join(ROOT, 'index.html')) ? fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8') : '';
-const bundleScripts = new Set([...html.matchAll(/<script[^>]+src="(js\/[^"?]+\.js)/g)].map(m => m[1]));
+// (written "./js/..." there: without the ./ none was ever found, and bundle-load and guard-names were never picked, 2026-12-28). The LA scripts are in js/laloader.js
+const loader = fs.existsSync(path.join(ROOT, 'js/laloader.js')) ? fs.readFileSync(path.join(ROOT, 'js/laloader.js'), 'utf8') : '';
+const bundleScripts = new Set([...html.matchAll(/<script[^>]+src="(?:\.\/)?(js\/[^"?]+\.js)/g), ...((/LA_FILES = \[([\s\S]*?)\]/.exec(loader) || [])[1] || '').matchAll(/'(?:\.\/)?(js\/[^']+)'/g)].map(m => m[1]));
 
 // Top-level names a source file declares (column-0 declarations only, so locals are ignored).
 function declaredNames(file) {
@@ -64,7 +66,7 @@ const picked = new Map();
 for (const t of tests) {
   if (runAll) { picked.set(t, 'harness/deps changed'); continue; }
   if (changed.has(t)) { picked.set(t, 'test changed'); continue; }
-  if (t === 'tests/bundle-load.test.js' && anyBundleChange) { picked.set(t, 'bundle changed'); continue; }
+  if (/^tests\/(bundle-load|guard-names)\.test\.js$/.test(t) && (anyBundleChange || anyJsChange)) { picked.set(t, 'bundle changed'); continue; }
   const text = fs.readFileSync(path.join(ROOT, t), 'utf8');
   if (anyJsChange && /readdirSync\(/.test(text) && /['"`]js['"`]/.test(text)) { picked.set(t, 'reads all of js/'); continue; }
   const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) || []);

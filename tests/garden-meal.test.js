@@ -42,3 +42,10 @@ describe('a meal in the garden', () => {
     assert.equal(run(`aThing('okanagan island lighthouse') + ', ' + aThing('bridge')`), 'an okanagan island lighthouse, a bridge');
   });
 });
+it('in winter the frost takes what stands in his beds, and he does not go out to pick it', async () => {
+  const { run } = loadBundle(); const r = JSON.parse(await run(`(async () => { renderAllUI = () => {}; const w0 = worldNow, p = state.gardenPlots[0], out = {}; p.growth = 90; p.care = { m: 0.6, n: 0.5, h: 1, t: pcStepFloor(Date.now()) - 24 * 6 * PC_STEP_MS };
+    pcWeatherCache.clear(); worldNow = (...a) => ({ ...w0(...a), season: 'Winter' }); pcSyncAll(); out.left = p.growth;
+    p.growth = 90; storedFoodName = () => null; walkThere = async (l) => { out.to = mealWanted; return false; }; state.isBusy = state.isBuilding = state.isPracticing = state.isSleeping = false; needsRetryAt.food = 0; await eatSomething('Hungry'); out.card = state.moodTitle;
+    pcWeatherCache.clear(); worldNow = (...a) => ({ ...w0(...a), season: 'Summer' }); p.growth = 40; p.care.t = pcStepFloor(Date.now()) - 6 * PC_STEP_MS; pcSyncAll(); out.summer = p.growth; worldNow = w0; pcWeatherCache.clear(); return JSON.stringify(out); })()`));
+  assert.equal(r.left, 5); assert.match(r.card, /cafe/); assert.ok(r.summer >= 40);
+});

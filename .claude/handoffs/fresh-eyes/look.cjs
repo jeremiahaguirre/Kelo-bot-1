@@ -8,6 +8,8 @@ const b=await chromium.launch(),page=await(await b.newContext({viewport:{width:W
 page.on('pageerror',e=>console.log('PAGE ERROR',String(e.stack||e).slice(0,400)));
 await page.route('**/*',r=>r.request().url().startsWith(base)?r.continue():r.fulfill({status:404,body:''}));
 await page.addInitScript(CLOCK,7);await page.addInitScript(l=>{localStorage.setItem('kelo-graphics',l);localStorage.setItem('kelo1_fps_cap','0');},level);
+// SAVE=<all of localStorage as json>: that game (play-check --keep). Farm views want one: a farm put up by prepare('farm') stands on roads laid before it
+if(process.env.SAVE)await page.addInitScript(s=>{for(const k in s)if(k!=='kelo-graphics')localStorage.setItem(k,s[k]);},JSON.parse(rd(process.env.SAVE)));
 await page.goto(base+'/index.html',{timeout:120000,waitUntil:'load'});
 await page.evaluate('window.__setup=async(wait,put)=>{'+rd(setup)+'\n};window.__views=async(wait,put)=>{'+rd(views)+'\n};0');
 const r=await page.evaluate(async({hour,day})=>{const C=window.__clock;window.alert=()=>{};window.__pic=false;const RW=renderWorld;
@@ -25,4 +27,4 @@ const files=[];for(let i=0;i<r.length;i++){if(r[i].pre)await page.evaluate('(asy
 const ok=await page.evaluate(async v=>{window.__v=v;await window.__clock.go(300);if(renderer.shadowMap)renderer.shadowMap.needsUpdate=true;window.__pic=true;await window.__clock.go(34);window.__pic=false;return 1;},r[i]);
  const f=out+'.'+i+'.jpg';await page.screenshot({path:f,type:'jpeg',quality:88});files.push([f,r[i].n]);}
 const per=cols*5;for(let s=0;s*per<files.length;s++){const a=[];for(const[f,n]of files.slice(s*per,(s+1)*per))a.push('-label',String(n).replace(/[%\\@]/g,' '),f);execFileSync('montage',[...a,'-tile',cols+'x','-geometry',Math.floor(1600/cols)-4+'x+2+2','-pointsize','13',out.replace('.jpg','-'+(s+1)+'.jpg')]);}
-files.forEach(f=>fs.unlinkSync(f[0]));console.log(files.length+' views');await b.close();srv.close();})().catch(e=>{console.log(String(e.stack).slice(0,600));process.exit(1);});
+files.forEach(f=>fs.unlinkSync(f[0]));console.log(files.length+' views');await b.close();srv.close();})().catch(e=>{console.log(String(e.stack).slice(0,5000));process.exit(1);});

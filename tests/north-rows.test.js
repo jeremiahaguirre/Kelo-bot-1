@@ -19,6 +19,8 @@ const REAL = {
   binder: [1.208, 0.935, 1.434, 2], dmls: [2.50, 1.30, 2.19, 2], ebm: [2.06, 1.066, 2.608, 2],
   beadblast: [1.42, 1.02, 2.12, 2], depowder: [1.015, 0.61, 1.545, 2], sls: [1.32, 1.067, 2.204, 2],
   polyjet: [1.40, 1.26, 1.10, 2], furnace: [0.89, 1.18, 1.47, 2],
+  // floor 3: the face shield on its post beside the lathe (js/facegear.js)
+  gearLathe: [0.3875, 0.5, 1.7, 3],
   // floor 3 the AltMill; floor 4 the routers, their long side along the row facing the aisle, and the dust collector
   altmill: [2.896, 1.676, 0.975, 3],
   avid4896: [3.66, 2.03, 2.03, 4], avid60120: [4.3, 2.4, 2.03, 4], shopsaber: [3.2, 2.2, 1.8, 4], laguna: [4.06, 2.29, 2.03, 4],

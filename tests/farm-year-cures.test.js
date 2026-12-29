@@ -62,8 +62,8 @@ it('a grain truck left in the yard by a trip that came to nothing is brought hom
 
 it('feed that came on a supplies list sent only in part is asked for again when it runs out', () => {
   const r = JSON.parse(run(`(() => {
-    const keep = [farm2State, farmDayNow, savePersistentBrainState, state.requestsToUser, showToast], X = {}, o = {}; let d = 100;
-    farm2State = () => X; farmDayNow = () => d; savePersistentBrainState = () => {}; showToast = () => {}; state.requestsToUser = [];
+    const keep = [farm2RunsLow, farmDayNow, savePersistentBrainState, state.requestsToUser, showToast], o = {}; let d = 100;
+    farm2RunsLow = () => []; farm2State().supOrders = {}; farmState().toHaul = {}; farmDayNow = () => d; savePersistentBrainState = () => {}; showToast = () => {}; state.requestsToUser = [];
     const line = (r, k) => { const l = r.lines.find(q => q.key === k); return l && [l.sent, l.got]; };
     const a = farm2SupplyOrder(['layerfeed', 'vetkit'], 'test'); a.lines.forEach(l => { if (l.key === 'layerfeed') l.sent = l.got = l.qty; });
     d = 200; const b = farm2SupplyOrder(['layerfeed'], 'test'); o.same = a === b; o.feed = line(b, 'layerfeed'); o.kit = line(b, 'vetkit'); o.n = b.lines.length;
@@ -71,7 +71,7 @@ it('feed that came on a supplies list sent only in part is asked for again when 
     b.lines[0].sent = 1; d = 230; farm2SupplyOrder(['layerfeed'], 'test'); o.coming = line(b, 'layerfeed');
     // all of it there: a new list
     b.lines.forEach(l => { l.sent = l.got = l.qty; }); d = 260; const c = farm2SupplyOrder(['layerfeed'], 'test'); o.fresh = c !== b && line(c, 'layerfeed');
-    [farm2State, farmDayNow, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify(o); })()`));
+    [farm2RunsLow, farmDayNow, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify(o); })()`));
   assert.deepEqual(r, { same: true, feed: [0, 0], kit: [0, 0], n: 2, coming: [1, 0], fresh: [0, 0] });
 });
 
@@ -90,4 +90,12 @@ it('hen feed runs short: ordered a month ahead, said on the card and again while
     farm2FeedWatch(d); o.old = farm2AskedLines('layerfeed').length;
     X.flock.n = n; [farmDayNow, savePersistentBrainState, state.requestsToUser, showToast, farm2CattleDemand, state.chatLog, farmMillBatchT] = keep; return JSON.stringify(o); })()`));
   assert.deepEqual(r, { early: 0, asked: 1, note: 'The hens have feed for 25 more days. Please send the layer ration on my farm list.', soon: 0, again: 1, lists: 1, sent: 0, old: 1 });
+});
+
+it('milk bottles are ordered for two months at a time, and what else runs low goes on the same list', () => {
+  const r = JSON.parse(run(`(() => {
+    const keep = [farm2RunsLow, savePersistentBrainState, state.requestsToUser, showToast]; farm2RunsLow = () => ['bottles', 'mineral']; farm2State().supOrders = {}; farmState().toHaul = {}; savePersistentBrainState = () => {}; showToast = () => {}; state.requestsToUser = [];
+    const q = farm2SupplyOrder(['bottles'], 'test').lines.map(l => l.qty * FARM_SUPPLIES[l.key].per), twice = farm2SupplyOrder(['bottles'], 'test');
+    [farm2RunsLow, savePersistentBrainState, state.requestsToUser, showToast] = keep; return JSON.stringify([q, twice]); })()`));
+  assert.deepEqual(r, [[2400, 200], null]);
 });

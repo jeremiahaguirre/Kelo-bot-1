@@ -1627,14 +1627,14 @@ registerWorkshopMachine({
   plan(job) {
     const key = this.key, name = madeName('SLS-printed', 'nylon', job.make, wsPick(this.products));
     return {
-      title: `Printing ${wsWhat(name)} on the SLS printer`, product: name, speech: 'Respirator on. Nylon powder is fine enough to breathe in.',
+      title: `Printing ${wsWhat(name)} on the SLS printer`, product: name, speech: 'Nylon powder is as fine as flour. Slowly, so none of it flies.',
       stops: [
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
             await amDoor(ctx, u, false);   // (left open when he was called away)
-            await nitrileFor(ctx, key, 'Fine powder: respirator and gloves on.');
-            await machineStep(ctx, 'Loading PA12 powder (respirator on)', 2200, null, 'Fresh powder mixed with recycled, into the hopper.');
+            await nitrileFor(ctx, key, 'Fine powder: gloves on.');
+            await machineStep(ctx, 'Loading PA12 powder', 2200, null, 'Fresh powder mixed with recycled, into the hopper.');
             await nitrileDone(ctx, key);
             useWorkshopSupply('pa12', 1, 'SLS build');
             useWorkshopSupply('gloves', 1, 'Nylon powder');
@@ -1677,15 +1677,15 @@ registerWorkshopMachine({
   plan(job) {
     const key = this.key, name = madeName('DMLS-printed', 'stainless', job.make, wsPick(this.products));
     return {
-      title: `Printing ${wsWhat(name)} in steel`, product: name, speech: 'Metal powder. Respirator and gloves on, and the chamber gets filled with argon first.',
+      title: `Printing ${wsWhat(name)} in steel`, product: name, speech: 'Metal powder: gloves for that, and the chamber gets filled with argon first.',
       stops: [
         {
           key, act: async ctx => {
             const u = ctx.model.userData;
             await amDoor(ctx, u, false);   // (left open when he was called away)
             useWorkshopSupply('gloves', 1, 'Metal powder');
-            await nitrileFor(ctx, key, 'Metal powder: respirator and gloves on.');
-            await machineStep(ctx, 'Loading 316L powder (respirator on)', 2200, null, 'The powder goes in through the glove ports.');
+            await nitrileFor(ctx, key, 'Metal powder: gloves on.');
+            await machineStep(ctx, 'Loading 316L powder', 2200, null, 'The powder goes in through the glove ports.');
             await nitrileDone(ctx, key);
             useWorkshopSupply('steelPowder', 1, 'DMLS build');
             useWorkshopSupply('argonHP', 1, 'Argon purge');
@@ -1849,7 +1849,7 @@ registerWorkshopMachine({
             const u = ctx.model.userData;
             await amDoor(ctx, u, false);   // (left open when he was called away)
             await nitrileFor(ctx, key, 'Metal powder: gloves on.');
-            await machineStep(ctx, 'Filling the powder hopper (respirator on)', 2000, null, 'Steady, no dust in the air.');
+            await machineStep(ctx, 'Filling the powder hopper', 2000, null, 'Steady, no dust in the air.');
             await nitrileDone(ctx, key);
             useWorkshopSupply('gloves', 1, 'Metal powder');
             useWorkshopSupply('bjPowder', 1, 'Binder jet build');
@@ -2068,8 +2068,8 @@ registerWorkshopMachine({
             const u = ctx.model.userData;
             await amDoor(ctx, u, false);   // (left open when he was called away)
             useWorkshopSupply('gloves', 1, 'Titanium powder');
-            await nitrileFor(ctx, key, 'Titanium powder: respirator and gloves on.');
-            await machineStep(ctx, 'Loading the titanium powder (respirator on)', 2000, null, 'It can catch fire as dust, so slowly.');
+            await nitrileFor(ctx, key, 'Titanium powder: gloves on.');
+            await machineStep(ctx, 'Loading the titanium powder', 2000, null, 'It can catch fire as dust, so slowly.');
             await nitrileDone(ctx, key);
             useWorkshopSupply('tiPowder', 1, 'EBM build');
             mmSetTower(u.tower, 'wait');

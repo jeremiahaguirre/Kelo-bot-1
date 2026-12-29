@@ -17,36 +17,32 @@ Rule: blocked on foot he goes round it; else the whole way anew with that piece 
 | js/loopguard.js tryActivity, js/outcomes.js outcomeRecord | false = cooled down and noted as not started |
 | js/vehicles.js, js/rigplan.js, js/manoeuvre.js, js/lowloader.js, js/maintenance.js, js/farmland.js, js/quarrymachines.js (state.walkBlocked) | at the wheel: Driving's (BUG-657), not touched |
 
-## State 2026-12-29: written, partly proven. NOT ready for the join
-Code: js/findaway.js (all of it is explained at its head), hooks in scene.js walkGiveUp + keloWalkStep, solid.js solidTripWatch, basements.js updateIndoorTrip, holds.js keloSeeingTo, loopguard.js tryActivity, agent.js runAutonomousLifeTick, workshopbuilding.js (wsWalkIn, wsWalkOut, wsWalkTo, wsChangeFloor), workshopnorth.js, garagehall.js, lalife.js laGoTo/laBackToStreet, lacity.js. At the wheel nothing changes (a test says so).
+## State 2026-12-29, Find a way on foot #2 (trial/update4c 42d5e53 merged). NOT yet ready for the join: see "Left"
+Code: js/findaway.js (explained at its head) and the hooks #1 listed in git. New since #1:
+- The card: "Waiting: the way to the Workshop is shut" while he stands, his job's own words again as soon as he goes on; "taking another way" only when it is another (wayTry, laGoTo).
+- wayMayGo: what can't go away by itself (a wall, a parked machine) he looks at 2 s (WAY.GLANCE_MS) and goes another way; a door, a person, a running vehicle, what moved in the last 1200 frames: 9 s as before.
+- Kept past 5 minutes: jobs of tryActivity, tasks of the agenda (farm, quarry, roads), and every activity on the list of js/holds.js. Saved in state.wayKept (task, goal, or name and what it was given), first after the game was closed. Let go when what it was given can't be saved (an object that is not his own and not plain) and neither its key nor the agenda can begin it again. Nothing he carried is touched by this; NOT played with a load over a reload.
+- choreGo and laWalkTo: their time stands still while the way is shut.
+- js/workshopbuilding.js wsObstacles(1): the assembly bay's sawhorses and cart, and the lowest stair flight, are known to his planner (he was led in under the flight and stood there for good). The sawhorses stand 1.0 and 1.8 u further back in their bay. js/glassstudio.js: his place at the pipe warmer -5.56 instead of -5.68 (further off his hands don't reach, tests/glass-studio-work.test.js).
 
-Two faults found by playing it, both cured in js/solid.js, both for the solid check to look at:
-- solidLook: a thing whose geometry was only written anew (same outline, same place) within 1.8 of him counted as "in his hands" for 1200 frames: he went THROUGH a wall he stood at. It was in the game before.
-- solidShutIn "made anew" took the things off the list; now looked at in place (solidLookAnew), within 6 u instead of 18. During a wait it is asked for only when solidWayOutSteps finds no way out at all.
-
-| Play (scripts/find-a-way.cjs) | Result | Code |
+| Check | Result | Code |
 | --- | --- | --- |
-| 1 outside, wall between home and Workshop | round it, done in 32 s, never nearer than 0.31 | db6f669 |
-| 2 doorway, staff door walled up | another way in, done in 119 s, 0.30 | b140714 |
-| 3 stairs, wall on the flight | down again, lift, on floor 2; the end of the job was NOT seen (cut at 100 s) | c427b45 |
-| 7 shut 2 min | waits, off about 5 s after it opens, done, 0.30 | b140714 |
-| walls gone after 20 s (stands in for 6) | off about 3 s after, done, 0.30 | b140714 |
-Pictures: .claude/handoffs/find-a-way/ (first sheet of the b140714 plays).
+| solid-check, 29 parts beside the trial | he 0.9 / 0.9 s, 61 / 61 steps, 0 page errors | 0d4c914 |
+| stairs, seed 11 | trial 0.7 s, now 0.2 s; 296 s, now 281 s | 8ecd9d2 |
+| shop23, seed 11 | 0 touches from 3 cm on, both | dbd1629 |
+| plays shut, doorway, load | done; waits 127 s with the right card; the can stays in his hands | 0d4c914 (shut again at 8ecd9d2) |
+| plays outside, vehicle, lastreet, lashop | done; round the wall; waits 39 s; round it; waits at the stuck door | 01a06f7 |
+| play stairs | lift instead, on to the job's end, 128 s | f9f6408 |
+| longest single step on real time while he waits | findPath 16.9 ms, wayStands 13.7, wayFrame 3.3, wayBare 0.3 | 8ecd9d2 |
+Tests: tests/find-a-way.test.js 17 of 17 at 8ecd9d2.
+A play's milliseconds count only with --real 1: the play's own clock stretches what may take "1 ms of a frame".
 
-Tests: tests/find-a-way.test.js 10 of 10. Affected set 4958 of 4961 at 53076cd: 2 were the known faceGear ones, 1 cured (saved-fields). NOT run again since the changes in solid.js; 75 of 75 in the nearest files at b140714.
-
-## NOT done
-1. Plays 4 (LA street), 5 (surf shop before he goes in), 6 with a real vehicle that drives off. LA is unit-tested only. Plays 1 and 3 once more on the last code, 3 with --game 160. None of the plays carried a load.
-2. scripts/all-jobs.cjs, 40 jobs beside 0a9988a60 (seconds and metres).
-3. scripts/solid-check.cjs with LOG=1: needed, solid.js changed for everything.
-4. Frame times: wayBare and findPath run whole in one frame (once per wait, and at each try); the scan takes 0.4 ms a frame while he waits. Not measured.
-5. Three of live's old saves.
-6. The full affected set, bundle-load and guard-names by hand.
+## Left
+1. scripts/all-jobs.cjs, 43 or so jobs beside the trial (list in the message to the coordinator).
+2. The full affected set, bundle-load, guard-names, smoke, both builds, three of live's old saves.
+3. The solid check of all 29 parts once more on the last code (js/workshopbuilding.js changed after it).
 ## Known gaps
-- After the game is closed and opened only the job's name and goal are kept (state.wayKept), not its step or load: its rest is lifted, it is not put first (wayKeptGo). Rule d) asks for more "if possible".
-- Past 5 minutes only a job begun through tryActivity whose promise ends with it is kept; others end as before. The kept job starts from its own beginning, unless it keeps its steps itself.
+- On a stair landing his middle came within 0.26 of the test wall (his body is 0.28, the limit elsewhere 0.30): beside a rail js/solid.js solidMove allows as near as he already is to anything. Not cured.
 - A place no way leads to even without drawn and parked things: as near as he gets, as before.
 - North building, garage hall, interiors, Storehouse and Museum have one door in the code: there he waits, he does not go round.
-- basements.js trips plan with routeInside, which falls back to a straight line; they are held by tripWalk only.
 - LA_SHUT_MS is 2 minutes now (was 10).
-- In a play a wall must be given to solidLookAll at once (the script does): the scan finds a new thing only seconds later.

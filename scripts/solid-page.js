@@ -97,7 +97,7 @@
   const AIR = /sky|cloud|water|sea|surf|snowfall|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
   // Drawn, and meant to be walked through, each with its reason
   const PASS = [
-    [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|hay ?field|crop(?! tractor)|farm2?plants?|underbrush|clover/i, 'soft plants bend aside'],
+    [/grass|tuft|meadow(?!fence|rock)|flower|fern|reed|wheat|barley|canola|hay ?field|crop(?! tractor)|farm2?plants?|underbrush|clover/i, 'soft plants bend aside'],
     [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself: he walks on it, and wades where snow lies on it'],
     [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way'],
   ];

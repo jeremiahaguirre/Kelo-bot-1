@@ -21,7 +21,7 @@ function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean
 // Mist, smoke, steam, foam, flame, spray, dust: see-through, leaving no depth, and either lit by nothing or a ball. (No glass in the game is either)
 function solidMist(m, g) { return Boolean(m.transparent && m.depthWrite === false && (m.isMeshBasicMaterial || /^Sphere/.test(g.type))); }
 const SOLID_PASS = [
-  [/grass|tuft|meadow|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],
+  [/grass|tuft|meadow(?!fence|rock)|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],   // (meadowFences and meadowRocks, the pastures' rails and the boulders, were soft plants by their name: he and every vehicle went through them, BUG-682. scripts/unlisted.cjs finds the next one)
   [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
   [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
 ];

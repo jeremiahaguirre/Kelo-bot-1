@@ -8,7 +8,7 @@
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
-  const S = window.__solid = { hits: new Map(), frames: 0, walked: 0, tol: (window.__solidTol || 3) * 0.016, veh: new Map(), step: '', skipNames: {}, cost: 0 };
+  const S = window.__solid = { hits: new Map(), climbLog: [], frames: 0, walked: 0, tol: (window.__solidTol || 3) * 0.016, veh: new Map(), step: '', skipNames: {}, cost: 0 };
   const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06, R_ARM = 0.055;
   // --- a tree of boxes over a shape's triangles
   const trees = new WeakMap();
@@ -232,6 +232,8 @@
     const under = (o, r) => { while (o) { if (o === r) return true; o = o.parent; } return false; };
     const shown = o => { while (o) { if (!o.visible) return false; o = o.parent; } return true; };
     const climb = typeof vehClimb !== 'undefined' && vehClimb ? vehicleMeshes[vehClimb.id] : null, seat = climb && seatRoom(climb); if (climb) S.climbs = (S.climbs || 0) + ms;
+    // (each climb by itself: one place where he gets in four times is not one long touch. s: how long the climb took, still: how long he did not move in it)
+    if (climb) { if (S.climbOf !== vehClimb) { S.climbOf = vehClimb; const v = state.vehicles.find(q => q.id === vehClimb.id); S.climbLog.push(S.climbNow = { v: v ? v.name : '?', dir: vehClimb.dir, at: [+px.toFixed(1), +pz.toFixed(1)], s: 0, still: 0, in: {} }); } S.climbNow.s += ms / 1000; const b = keloBody.getWorldPosition(new THREE.Vector3()); if (S.climbAt && b.distanceTo(S.climbAt) < 0.002) S.climbNow.still += ms / 1000; S.climbAt = b; } else S.climbOf = null;
     for (const it of items) {
       let deep = 0, part = '';
       for (const [n, a, b, r] of body) { const d = depth(it, a, b, r); if (d > deep) { deep = d; part = n; } }
@@ -244,6 +246,7 @@
       const site = trip && indoorTrip.site ? indoorTrip.site.key || indoorTrip.site.name : '', nm = it.name || 'unnamed ' + it.geo.type + ' in ' + (path(it.o.parent) || 'the scene');
       const c = it.box.getCenter(new THREE.Vector3()), key = [nm, it.geo.uuid, it.i, how, Math.round(px / 2), Math.round(pz / 2)].join('|');
       let h = S.hits.get(key); if (!h) S.hits.set(key, h = { what: nm + (it.name ? '' : nearBy(c)), kind: it.geo.type, mat: ((Array.isArray(it.o.material) ? it.o.material[0] : it.o.material).name || ''), size: it.box.getSize(new THREE.Vector3()).toArray().map(v => +v.toFixed(2)), copy: it.i, chain: (() => { const c = []; let q = it.o; while (q && q !== scene && c.length < 6) { c.push((q.name || q.type) + Object.keys(q.userData).slice(0, 6).join('+')); q = q.parent; } const m = Array.isArray(it.o.material) ? it.o.material[0] : it.o.material; return c.join('<') + ' #' + (m.color ? m.color.getHexString() : '') + ' op' + m.opacity + ' ' + m.type; })(), how, part, at: [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)), thing: [c.x, c.y, c.z].map(v => +v.toFixed(2)), deep: 0, ms: 0, doing: '', step: S.step, floor: site });
+      if (through) { const L = S.climbNow.in, k = part + ' in ' + nm.split(' < ')[0], u = +(vehClimb.u || 0).toFixed(2), e = L[k] = L[k] || { s: 0, cm: 0, u: [u, u] }; e.s = +(e.s + ms / 1000).toFixed(3); e.cm = Math.max(e.cm, +(deep / U * 100).toFixed(1)); e.u[1] = u; }
       if (!/^(seated|lying|boarding)/.test(how)) event('he', px, pz, deep, ms, S.step);
       h.ms += ms; if (deep > h.deep) { h.deep = deep; h.part = part; if (through && through.at) h.own = through.at; h.at = [px, keloGroup.position.y, pz].map(v => +v.toFixed(2)); h.doing = String(state.moodTitle || '').slice(0, 60); }
     }

@@ -57,7 +57,7 @@ async function open(base, b, o) {
 }
 const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep }) => {
   const C = window.__clock, r0 = C.real(); let out;
-  const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
+  const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); S.climbLog.length = 0; S.climbOf = null; }
   const W = window.__watch; if (W) Object.assign(W, { hops: [], off: 0, frames: 0, worst: 0, at: '' });
   window.__res = null; if (prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
   // (--trace 1: what fills the time. Every quarter second goes to what his title says then, split into on foot, at the wheel and standing; tl is the line of changes)
@@ -68,7 +68,7 @@ const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep 
   let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok;
   if (W) out.watch = { ...W };
   if (TR) { clearInterval(trI); for (const k in TR.by) for (const f in TR.by[k]) TR.by[k][f] = +TR.by[k][f].toFixed(1); out.trace = TR; }
-  if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
+  if (S) { out.climbs = S.climbLog.map(c => ({ ...c, s: +c.s.toFixed(2), still: +c.still.toFixed(2) })); const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
 }, { key, run: job.run, cap, prep: job.prep });
 const good = q => q && !/^(false|still at it|turned-back|machine out of reach|failed|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));

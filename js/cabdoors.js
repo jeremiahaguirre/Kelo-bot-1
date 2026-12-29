@@ -161,9 +161,9 @@ function keloDoorFollow(S, goal, dt) {
       if (far(now) > arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = goal ? Math.max(now, best) : best; }   // (out: never back over him)
       else for (let a = now; Math.abs(a - now) < 0.3; a += st) { if (far(Math.max(0, Math.min(S.K.open, a))) > arm) break; want = Math.max(0, Math.min(S.K.open, a)); }
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
-      if (S.K.tuck && goal === 0 && now < 0.06 && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)
+      if (S.K.tuck && goal === 0 && now < (S.swing > 1 ? 0.22 : 0.06) && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)   // (swing: drawn at that pace, rad/s, it goes on by its own weight when his palm slips, nothing of him in its way. A frame's luck on the bulldozer: at 8 degrees his palm 6.6 cm off, it stood, and he with it for 2 s, his thigh in the console, BUG-680)
       if (now > 0.06) S.drew = true;
-      keloDoorTurn(S, S.in, Math.max(least, want), dt);
+      keloDoorTurn(S, S.in, Math.max(least, want), dt); S.swing = goal ? 0 : (now - keloDoorAt(S)) / Math.max(1e-3, dt);
     }
 // A door hinged behind him: what he holds is beside or behind his back. He turns toward it from the hips, as far as he needs to have it beside him, and back again
 const KELO_DOOR_TWIST = { side: 1.15, in: 0.6, out: 0.2, rate: 3.2 };   // rad from straight ahead at which his arm still has it; the most he turns; rad/s

@@ -24,3 +24,16 @@ The farmhouse meal: played and looked at up to the cooking at the stove (hands s
 ## Tools
 - `node dumpjobs.cjs <site> jobs.json`, then `node mkjobs.cjs jobs.json out.x.js <prep> <cap s> "farm2:pack fruit" ...`: any jobs of the job list for --do of scripts/play-check.cjs, with JOB lines (seconds hidden by clip).
 - lounge.la.js: put lens.lib.js and la.lib.js of fresh-eyes4b/ before it.
+
+## Camera: still wrong, not cured (worst first; seconds in finds.md)
+1. Getting out of a vehicle beside a wall or another vehicle: only a dark wall or the vehicle in the picture, about 4 s (seed 23: 5784, 7702, 8790, 11260, 14578, 28012, 29244). Seen again and again.
+2. Before the storehouse, the Workshop's corner and the north building: wall or what hangs on it before the lens (seed 23: 8246, 15338, 20962, 25544, 28790, 11746).
+3. NetNode's step: he turns round on it and the view swings past his face.
+4. Forklift in the freight lift: slab over the picture, then from straight above (27252). Bulldozer: the lens jumps to his face and into the cab (23740).
+5. Rowing out and in: roofs in the lower half. Beside the grain truck the lens goes near and far five times (9576).
+6. Night from 22:15 in the north yard and on the runway: dark (12 to 24 of 255); LOOK.dark came after that play, not played there.
+
+## Checks (see the last lines of this file for the numbers)
+- affected tests: all pass but one, tests/welding-jobs.test.js "a turn to face the table takes time" (it measures real time; the computer was busy). Alone: 24 of 24, three times running.
+- bundle-load and guard-names 6 of 6; syntax of every file; both builds ready; smoke: 172 models, 0 page errors.
+- The full npm test was NOT run (that is for the join).

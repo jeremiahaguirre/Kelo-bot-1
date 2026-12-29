@@ -811,8 +811,10 @@ async function rwDriveOnce(v, to, label, opts = undefined, near = RW_ARRIVE) {
     }
 // Account for the actual time spent on the working pass. The drive to the
 // start and tool collection are separate. Long or slow drives need no top-up.
+// What is left of it he spends on one spot, so never more than RW_STAND_MIN: at the end of a long ditch he sat for minutes, BUG-696
+const RW_STAND_MIN = 2.5;
 async function rwWorkMinutes(minutes, started = null) {
-      const remaining = jobMinutesMs(minutes) * rwTimeScale - (started === null ? 0 : Date.now() - started);
+      const remaining = Math.min(jobMinutesMs(RW_STAND_MIN) * rwTimeScale, jobMinutesMs(minutes) * rwTimeScale - (started === null ? 0 : Date.now() - started));
       if (remaining > 0) await new Promise(resolve => setTimeout(resolve, remaining));
     }
 function rwSectionMinutes(e, from, to, unitsPerMinute) {
@@ -1038,7 +1040,7 @@ const RW_STEP_RUN = {
       // (on the graded road over the pipe, its chute reaches both ends: beside the road it was sent into the ditch he had just dug, and stopped 8 u off)
       if (!(await rwDrive(mixer, rwAlong(e, 0.5), 'Taking the ready-mix to the culvert'))) return 'unreachable';
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
-      await rwWorkMinutes(15);
+      await rwWorkMinutes(RW_STAND_MIN);
       if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
       J.headwalls = true;
       e.headwalls = true;

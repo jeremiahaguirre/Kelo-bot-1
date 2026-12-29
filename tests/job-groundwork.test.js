@@ -46,13 +46,14 @@ for(const pave of [true,false]){
       return JSON.stringify([ok,walks,state.worldEdits.length,state.worldEdits[0].surface,seen.size,copiesOwned(HOT_MIX_ITEM),copiesOwned('A load of gravel')]);
     `,leg),[false,leg,1,'gravel',0,1,1]);
   });
+  // (road.lay.per, 2 game minutes a metre for all four stages together, the hot mix half of it: it was four times that, BUG-696)
   test(call+' scales with length and consumes one load',async()=>{
     for(const len of [6,18]){
       assert.deepEqual(await runJob(`
         const len=${len};state.worldEdits[0].toX=len+1;
         const ok=await ${call};
         return JSON.stringify([ok,elapsed/30000,state.worldEdits.length,copiesOwned(HOT_MIX_ITEM),copiesOwned('A load of gravel')]);
-      `),[true,(pave?15:30)*len/6,pave?1:2,pave?0:1,pave?1:0]);
+      `),[true,(pave?0.5:1)*2*len/1.6,pave?1:2,pave?0:1,pave?1:0]);
     }
   });
 }

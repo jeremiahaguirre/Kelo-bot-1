@@ -18,6 +18,16 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - Whole frames, scripts/perf-drive.cjs, each order once: driving High +0.3 / -1.6 %, Low +0.3 / -2.4 %; standing High +0.4 / +0.6 %, Low +0.3 / -3.9 %; the start +3.6 / -1.4 and +6.3 / -2.0 % (whichever is played second is quicker). Longest start frames alike (57 to 75 against 45 to 65 ms).
 - Town, scripts/perf-two.cjs (free running): High +0.7 / -4.1 %; Low against what this branch stands on (69118e0ee) +4.1 / +1.1 %, that against itself +1.4 %. Nothing of ours runs in a frame in which he does not drive.
 
+### 5. BUG-673: held by the parked truck till he gave up (cured, before READY)
+
+- Cause (measured in the play): the planners' size of the excavator was taken once, with its arm held otherwise, and taken again only when the number of
+  drawn parts changed. Planned nose 7.18 u ahead, its bucket really 8.77. So a turn was planned 1.6 u too short, the bucket stood 1 cm from the dump
+  truck ("deep 0.04" is 4 of the 5 cm the last check keeps), and no plan saw anything there to get away from.
+- Cure: `drvReach` (js/driving.js): when a part has moved (`vsBoxes` gives a new list) and nose or tail as drawn stand more than 0.1 u elsewhere, the
+  planned length goes with them. Width and turning circle stay; with the house turned nothing changes.
+- Play `b673.js` (behind 'garage:brakes KX308 excavator', --group 2, script of fix/every-job): held 0 times (before: over and over, given up), at the
+  door in 65 s; the battery job 511 s (735 before). Test: `tests/vehicle-size-arm.test.js`.
+
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
 

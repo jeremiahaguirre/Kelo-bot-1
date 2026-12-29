@@ -69,6 +69,7 @@ function drvSize(v, m) {
         // An articulated rig (its vehicle type has `articulated`, e.g. the low-loader, js/lowloader.js): planned
         // at its whole length with its real turning circle and room for the trailer, and driven by drvArticStep
         d.rough = Boolean(shape && !E && v.kind !== 'boat');
+        d.ends = E;
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
         // (`long`: its whole length as the others see it. The screening plant is 26 u long and stood on their map with 18: with LA the dump truck's way to the
@@ -76,7 +77,21 @@ function drvSize(v, m) {
         else if (s.x > len && at && at.mode === 'land') d.long = s.x;
       }
       d.v = v; d.shape = shape;
-      return d;
+      return shape && typeof vsExtent === 'function' ? drvReach(v, m, d) : d;
+    }
+// (its nose and tail go with its arm, its bed or its blade: the excavator, measured with its arm drawn in, was planned 1.6 u shorter than it stood
+// there, its bucket came up against the parked dump truck and no plan saw anything to get away from, till he gave up: BUG-673. Looked at only when a
+// part has moved, vsBoxes' new list; its width and its turning circle stay. With its house turned the arm is not ahead of it: drvOtherVehicles)
+const DRV_REACH = 0.1;
+function drvReach(v, m, d) {
+      const out = vsBoxes(v.id, m).out, H = m.userData && m.userData.house;
+      if (d.out === out || d.artic || d.rough || d.long || v.kind === 'boat' || (H && H.rotation && Math.abs(Math.sin(H.rotation.y / 2)) > 0.15)) return d;
+      d.out = out;
+      const E = vsExtent(v.id, m), was = d.ends; if (!E || !was) return d;
+      const back = E.x0 - was.x0, nose = E.x1 - was.x1;
+      if (Math.abs(back) <= DRV_REACH && Math.abs(nose) <= DRV_REACH) return d;
+      // (a new one: a plan that is being made keeps the size it began with)
+      return drvDims[v.id] = { ...d, len: Math.max(1.2, Math.min(18, d.len + nose - back)), cx: d.cx + (nose + back) / 2, ends: E };
     }
 
 // --- Grids -------------------------------------------------------------------------------------------

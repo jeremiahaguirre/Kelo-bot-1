@@ -1280,6 +1280,7 @@ function fcamRowBack() {
   }
 }
 const fcamCloseSet = new Set();
+const FCAM_AHEAD_KEEP = 0.3;
 function fcamFadeStep(T, dt) {
   if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
   const now = performance.now();
@@ -1288,7 +1289,10 @@ function fcamFadeStep(T, dt) {
     fcamFadeLook = now; fcamHisLook(now);
     const V = fcamView, W = V.fadeWas, gone = W ? Math.max(0.03, (now - W.at) / 1000) : 1;
     // (and where both will be a moment from now: what is about to come between is faded by the time it does)
-    const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + (T.x - W.t.x) / gone * 0.3 * p, tz: T.z + (T.z - W.t.z) / gone * 0.3 * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
+    // (he himself only as far as his way is free: the wall he walked up to lay between the lens and where he would have been behind it, and faded before him, BUG-668)
+    let ax = 0, az = 0;
+    if (W && gone < 0.5) { ax = (T.x - W.t.x) / gone * 0.3; az = (T.z - W.t.z) / gone * 0.3; const l = Math.hypot(ax, az); if (l > 0.05) { const k = Math.max(0, Math.min(l, fcamCast(T, { x: ax / l, y: 0, z: az / l }, 0, l + FCAM_AHEAD_KEEP) - FCAM_AHEAD_KEEP)) / l; ax *= k; az *= k; } }
+    const lead = p => (W && gone < 0.5 ? { x: V.p.x + (V.p.x - W.p.x) / gone * 0.3 * p, y: V.p.y, z: V.p.z + (V.p.z - W.p.z) / gone * 0.3 * p, tx: T.x + ax * p, tz: T.z + az * p } : { x: V.p.x, y: V.p.y, z: V.p.z, tx: T.x, tz: T.z });
     let begun = 0;
     const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now); close.clear(); fcamCarried(); fcamHeld.push(...rows);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);

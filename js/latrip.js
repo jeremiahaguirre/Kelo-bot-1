@@ -570,8 +570,7 @@ function laRideCamFrame(dt, him) {
       c.t.lerp(look, k);
       g.localToWorld(camera.position.copy(c.p));
       g.localToWorld(controls.target.copy(c.t));
-      // (the orbit controls' own least distance pushed it back from him, out through the car's wall and roof: as in js/followcam.js)
-      if (typeof exploreCam !== 'undefined') { if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance; controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98); }
+      laCamClose();
       return true;
     }
 // He gets up: the follow view goes on from where this lens stands
@@ -580,6 +579,13 @@ function laRideCamOff() {
       laTrip.cam = laTrip.rideCur = laTrip.camAt = null;
       if (!was || state.cameraMode !== 'follow' || typeof exploreCam === 'undefined' || !exploreCam.ready) return;
       try { exploreSyncFromCamera(); exploreCam.goalWas = null; if (typeof fcamLetGo === 'function') fcamLetGo(); } catch (e) {}
+    }
+// The orbit controls keep a lens 4 away from what it looks at: one that belongs nearer was pushed back, out through the train's
+// wall and roof, and out of the lift's cab into its shaft (BUG-668). As in js/followcam.js
+function laCamClose() {
+      if (typeof exploreCam === 'undefined') return;
+      if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
+      controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
     }
 // In LA's rooms the lens follows him over his shoulder as everywhere else (js/followcam.js). A lift's cab is too small
 // for that and moves: it keeps the view below
@@ -603,6 +609,7 @@ function laRoomCamFrame(dt) {
       laTrip.camCur.t.lerp(look, e);
       camera.position.copy(laTrip.camCur.p);
       controls.target.copy(laTrip.camCur.t);
+      laCamClose();
       return true;
     }
 // Put the camera somewhere at once (a cut) and tell the explore view

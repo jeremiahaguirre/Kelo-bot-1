@@ -922,7 +922,7 @@ function fcamToolSide(dt = 0) {
 // his way down, the door and where he will stand are all seen, with a free way there for the lens; it goes there softly, stands still while he climbs, and takes up
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
-const FCAM_CAB = { pitch: [0.3, 0.62, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 28, pull: 95, good: 0.5 };
+const FCAM_CAB = { pitch: [0.3, 0.62, 0.88], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 28, pull: 95, good: 0.5, steep: 0.93, round: 5, lost: 14 };
 const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
@@ -949,11 +949,24 @@ function fcamCabCost(P, most) {
   c += n * 0.3 + Math.max(0, n - 2) * 0.25; if (c >= most || !exploreArmLensClear(fcamCabCast, P.x, P.y, P.z)) return Infinity;
   return c;
 }
-// A free way for the lens to there: straight, or up and over what stands between; null: none, then it is a cut
+// A free way for the lens to there: straight, round him by either side, or up and over what stands between; null: none, then it is a cut.
+// (up and over led above his head, and the picture was the top of it: the first way that never looks down on him steeper than FCAM_CAB.steep, else the least steep one)
 function fcamCabWay(P) {
-  const L = fcamView.p, go = (a, b) => fcamClear(fcamCabCast, a, b); if (go(L, P)) return [P];
-  for (const up of [2, 4, 7]) { const y = Math.max(L.y, P.y) + up, a = { x: L.x, y, z: L.z }, b = { x: P.x, y, z: P.z }, m = { x: (L.x + P.x) / 2, y, z: (L.z + P.z) / 2 }; if (go(L, m) && go(m, P)) return [m, P]; if (go(L, b) && go(b, P)) return [b, P]; if (go(L, a) && go(a, P)) return [a, P]; }
-  return null;
+  const L = fcamView.p, k = keloGroup.position, H = { x: k.x, y: k.y + 1.2, z: k.z }, clear = w => { let a = L; for (const b of w) { if (!fcamClear(fcamCabCast, a, b)) return false; a = b; } return true; };
+  let best = null, least = Infinity;
+  const look = w => { const s = fcamCabSteep(L, w, H); if (s >= least || !clear(w)) return false; best = w; least = s; return s <= FCAM_CAB.steep; };
+  if (look([P])) return best;
+  const a = Math.atan2(L.x - H.x, L.z - H.z), d = fcamWrapAngle(Math.atan2(P.x - H.x, P.z - H.z) - a), r0 = Math.hypot(L.x - H.x, L.z - H.z), r1 = Math.hypot(P.x - H.x, P.z - H.z);
+  // (the shorter side first; a nearly full circle is no way)
+  if (Math.abs(d) > 0.5) for (const turn of [d, d - Math.sign(d) * Math.PI * 2]) { if (Math.abs(turn) > 4.4) continue;
+    const n = Math.ceil(Math.abs(turn) / 0.7), w = []; for (let i = 1; i < n; i++) { const t = i / n, r = Math.max(FCAM_CAB.round, r0 + (r1 - r0) * t), y = L.y + (P.y - L.y) * t; w.push({ x: H.x + Math.sin(a + turn * t) * r, y, z: H.z + Math.cos(a + turn * t) * r }); } w.push(P); if (look(w)) return best; }
+  for (const up of [2, 4, 7]) { const y = Math.max(L.y, P.y) + up, b = { x: P.x, y, z: P.z }, m = { x: (L.x + P.x) / 2, y, z: (L.z + P.z) / 2 }; for (const w of [[m, P], [b, P], [{ x: L.x, y, z: L.z }, P]]) if (look(w)) return best; }
+  return best;
+}
+// How steeply it looks down on him at the worst along that way (rad), not counting where it starts
+function fcamCabSteep(L, way, H) {
+  let a = L, s = 0; for (const b of way) { for (let t = 0.2; t < 1.01; t += 0.2) s = Math.max(s, Math.atan2(a.y + (b.y - a.y) * t - H.y, Math.hypot(a.x + (b.x - a.x) * t - H.x, a.z + (b.z - a.z) * t - H.z))); a = b; }
+  return s;
 }
 // v, where he sits and where he stands (or will): what has to be seen, and the places to be looked at, the likeliest first
 function fcamCabAsk(v, seat, door, dir) {
@@ -1004,6 +1017,8 @@ function fcamCabStep(dt) {
   }
   if (C.on) {
     const climbs = Boolean(c) || Boolean(fcamClimbsOut()) || (C.dir === 'in' && Boolean(ride) && keloCabBoarding()); C.t += dt; C.since = climbs ? 0 : C.since + dt;
+    // (wherever he is now, it is not at that door: the lens does not stand there looking after him)
+    if (Math.hypot(k.x - C.x, k.z - C.z) > FCAM_CAB.lost) fcamCabEnd(); else
     // (in his seat, and it has not moved yet: the view stays)
     if (!climbs && ride) { if (C.stillT < 0.05) fcamCabEnd(); }
     else if (!climbs && (C.dir === 'in' || C.since > FCAM_CAB.stay || Math.hypot(k.x - C.x, k.z - C.z) > FCAM_CAB.off)) fcamCabEnd();

@@ -1276,7 +1276,7 @@ function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
       const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', of = key();
       mat.onBeforeCompile = function (sh, r) {
         if (was) was.call(this, sh, r); Object.assign(sh.uniforms, U);
-        sh.vertexShader = 'uniform vec3 laHatchO;\nvarying vec3 vHatch;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvHatch = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz - laHatchO;');
+        sh.vertexShader = 'uniform vec3 laHatchO;\nvarying vec3 vHatch;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvec4 hP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\thP = instanceMatrix * hP;\n#endif\n\tvHatch = ( modelMatrix * hP ).xyz - laHatchO;');
         sh.fragmentShader = `uniform vec3 laHatchA[ ${n} ];\nuniform vec3 laHatchB[ ${n} ];\nuniform float laHatchOn;\nvarying vec3 vHatch;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 	if ( laHatchOn > 0.01 ) { vec3 hN = inverseTransformDirection( normal, viewMatrix ); float hL = 0.0;
 		for ( int i = 0; i < ${n}; i ++ ) { vec3 hD = laHatchB[ i ] - laHatchA[ i ]; hD = laHatchA[ i ] + hD * clamp( dot( vHatch - laHatchA[ i ], hD ) / dot( hD, hD ), 0.0, 1.0 ) - vHatch; float hR = length( hD ); hL += max( dot( hN, hD ) / max( hR, 0.05 ), 0.0 ) * ( 1.0 - smoothstep( ${LA_HATCH.far.toFixed(1)} * 0.4, ${LA_HATCH.far.toFixed(1)}, hR ) ) / ( 1.0 + hR * hR / ${(LA_HATCH.near * LA_HATCH.near).toFixed(3)} ); }
@@ -1322,7 +1322,7 @@ function laStands(W, g, list, lamp) {
         add(P.paint, paint, true, true);
         // (the jars, the drawers' lines, the board's letters: shown from near only)
         const fit = add(P.fit, matt, true), S = fit.geometry.boundingSphere || (fit.geometry.computeBoundingSphere(), fit.geometry.boundingSphere), mid = S.center.clone(); g.updateWorldMatrix(true, false); mid.applyMatrix4(g.matrixWorld);
-        fit.visible = false; W.ticks.push(() => { fit.visible = camera.position.distanceTo(mid) - S.radius < LA_STAND_NEAR; });
+        fit.castShadow = false; fit.userData.noShadow = fit.userData.castLocked = true; fit.visible = false; W.ticks.push(() => { fit.visible = camera.position.distanceTo(mid) - S.radius < LA_STAND_NEAR; });
       });
     }
 

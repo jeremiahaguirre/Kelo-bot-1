@@ -787,6 +787,7 @@ function tripPlain(name) {
       return String(name || '').replace(/^(an?|the|my)\s+/i, '');
     }
 
+const TRIP_MEADOW = { x: -58, z: -9 };
 function tripDestination(to, key) {
       if (to && typeof to === 'object' && Number.isFinite(to.x) && Number.isFinite(to.z)) return { x: to.x, z: to.z, label: to.label || 'over there' };
       const t = String(to || '').toLowerCase();
@@ -796,7 +797,9 @@ function tripDestination(to, key) {
       if (loc) return { x: loc[1].x, z: loc[1].z, label: loc[1].building || loc[0] };
       if (key === 'snowmobile') return { ...TRIP_PLACES.mountain };
       if (key === 'boat') return { ...TRIP_PLACES.lake };
-      // Somewhere a good ride away on open ground
+      // Somewhere a good ride away on open ground. (What has a motor stops at the meadow's west side, on West Road: the spot by the cafe is on the very edge of
+      // where no vehicle goes, js/sitedata.js townNoVehicles: the combine shunted before it for three minutes and could not turn back from there)
+      if (key && !/^(bike|scooter|helicopter|balloon|airplane)$/.test(key)) return { x: TRIP_MEADOW.x, z: TRIP_MEADOW.z, label: 'the meadow' };
       const home = TOWN_LOCATIONS.meadow || { x: -20, z: 0 };
       return { x: home.x, z: home.z, label: 'the meadow' };
     }

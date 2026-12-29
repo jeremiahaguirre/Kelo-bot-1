@@ -361,7 +361,7 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(now => {
     const vib = moved ? Math.sin(now * 0.08) * 0.01 : 0;
     u.drums.forEach((d, i) => { d.position.y = (d.userData.wheelRadius || 0.62) + (i % 2 ? -vib : vib); });
   }
-  if (u.auger && moved) u.auger.rotation.y += 4.8 * dt;
+  if (u.auger && u.screed && moved) u.auger.rotation.y += 4.8 * dt;   // (the paver's: the combine's unloading spout has the same name, and swung out to its side over the roofs whenever it drove)
   if (u.screed) u.screed.position.y = (u.screed.userData.baseY != null ? u.screed.userData.baseY : 0.22) + (moved ? Math.sin(now * 0.07) * 0.008 : 0);
   if (u.hopperMix) u.hopperMix.visible = Boolean(u.hopperLoaded);
 });

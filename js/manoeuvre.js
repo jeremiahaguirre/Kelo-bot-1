@@ -415,7 +415,7 @@ function manLoop(s, goal, me, share = null) {
 // Steering at the next point only once the last one was reached, the mixer's nose (7.3 u ahead of him) swung past the
 // corner by the Disposal Pit into the end of Main Street and it stopped there for good (BUG-127). Its ground is
 // js/rigplan.js rigGround: with the walking grid's 0.73 u round every wall no curve at all fits that corner.
-const MAN_CORNER_LEN = 8;        // machines at least this long (5 m)
+const MAN_CORNER_LEN = 7.8;      // machines at least this long (4.9 m: the farm tractor, 7.87 u, drove into the town's edge as if it were a car, and found no way to turn out of it)
 const MAN_CURVE_LEN = 7;         // the curve before a corner from this length on (4.4 m): the pickup swung out to the far side of a crossing first (BUG-277)
 const MAN_CORNER_TURN = 0.35;    // corners sharper than this (20 degrees)
 const MAN_CORNER_SPEED = 4;      // units a second (9 km/h)

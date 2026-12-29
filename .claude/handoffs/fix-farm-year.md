@@ -28,6 +28,13 @@ Affected tests with base 50b0834b6: 1916 of 1916 (156 files). Smoke 168 models, 
 - bedstalls "reaching the barn" (d219, 225, 246, 274, 288, 302): the check's own. It plays pictures of a second while he stands, the door moves by at most a tenth of a second a picture: measured 3.9 s to open at 50 ms, 7.8 at 200, not in 20 at 1000. He gives it 20 s now, 8 before (fde2b6ba9).
 - bedstalls "bedding the stalls" d253: cure 11. d281 (after that cure): done when replayed, cause not found.
 - supplies d219, d336, milk d110, bale d179, coop:tend d208, d212: done at a later try, causes not looked for.
+## The second winter and spring (y3 d14 to d143, 130 days, 2341 turns, 0 page errors; played on 425c77be5, NOT on the last code bd7b29757, which orders fewer lists at a time)
+- Failed for good: only shed:weld (the cracked gate hinge), 1503 tries, never done: it waits for steel and wire of Jeremiah, which the player does not send.
+- Failed and done later: mow d132 (rain), moveherd d140 (the herd is in again in the save at the end), eggs d65, milk d101, house:stove d32, coop:tend 8 of 71 (d14, 31, 35, 58, 62, 95). Stove and coop:tend carry the weld's words in the log, the real cause is not known; eggs and milk not looked into.
+- At the end 12 cattle, 30 hens, no deaths, 11 calves; wheat and canola harvested; $9075.60 earned.
+- Feed cures: a list sent in part no longer blocks the next order (all 30 hens starved so in a run on d971550d6), the hens' ration is ordered with 30 days left, a note on the farm card and a reminder every 5 farm days while it is unsent; old saves ask again (7ee13b65f to bd7b29757).
+- Lists in a year by N/lists.cjs, the sick treated: 11 (7 supplies, 4 hay), 0 deaths; 425c77be5 had 122, 759ded0f8 34 (the numbers in d3e1ffa7d's message are wrong). Seed and field lists not counted.
+- On bd7b29757: affected 156 of 156 files, smoke 168 models and 0 page errors, both builds, 12 days played (y3 d46 to 58). Frame time NOT measured after the feed cures. Run tests/bundle-load.test.js and tests/guard-names.test.js by hand, test:affected misses them (both pass here).
 ## Open
 - WEST SITE: the grain haul fails there as it does live (false after 225 s, live 248 s; truck 1.8 s in the fence, live 2.3): from the bins he takes a way that ends in the fence's corner and never sees the gate. Leading him by the field road and the headland was tried and taken out, he goes the same wrong way to a place by the bins. For the driving.
 - Hen house on High is AT the limit of 2 %: +2.1 (1.2) in 12 copies on the last code, +1.5 (0.8) in 12 before cures 8 to 15; single readings from -1.0 to +4.9.

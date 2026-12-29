@@ -3,7 +3,7 @@
 // PROF=1: which functions take more of a frame in B than in A, with all they call and by themselves, ms a frame (copies 1 is enough)
 // by_<building>: he goes on a rail (his own walking step runs, then he is put where frame k has him), so frame k is the same place in both builds; NORAIL=1: he walks freely
 // REPL=<folder>: after the first area both stay open; <name>.js put there is run on each page ({A, B} of what it says in <name>.out), time.js: {"a": js, "b": js, "on": "A"|"B", "n": 60, "off": js}: the same page with a and with b in turn; end.js ends it
-//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,yard,workshop,workshop2,north,north3,farm,quarry,house,barnyard,barnside,barnin,by_<building>,in_<building>,meadow,wild,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,farmfield,street,beach,drive,seat1..seat4] [frames=300] [copies=3]      (REST=3600: frames without a picture before he sets off, the land's map is still being made in the first 45 s; LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
+//   node scripts/perf-same.cjs <siteA> <siteB> [high|balanced|fast] [town,townrail,yard,workshop,workshop2,north,north3,farm,quarry,house,barnyard,barnside,barnin,by_<building>,in_<building>,meadow,wild,houseyard,housefield,kitchen,mudroom,living,bathroom,desk,bedroom,farmfield,street,beach,drive,seat1..seat4] [frames=300] [copies=3]      (REST=3600: frames without a picture before he sets off, the land's map is still being made in the first 45 s; LOG=1: each copy by itself; INA='js', INB='js': run in the page of A or B first, to switch something off; PREA, PREB: before the game loads)
 const path = require('path'), { chromium } = require('playwright'), { serve, glCounts, holdArea } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs');
 const [A, B, LEVEL = 'high', AREAS = 'town,workshop,north', FRAMES = '300', COPIES = '3'] = process.argv.slice(2), TURN = +(process.env.TURN || 2), STEP = 1000 / 60;
 require('./perf-lib.cjs').levelOf(LEVEL);   // (an unknown name is refused, not played as balanced)
@@ -75,6 +75,12 @@ async function begin(page, area) {
     if (on) { put(); return 'floor 2'; }
     buildWorkshop3D(); shopVisitStart('f1'); setTimeout(() => svTravel({ floor: 2, x: W.x + X, z: W.z + Z, yaw }, 300), 1200); setTimeout(put, 6000); return 'floor 2';
   }, [[0, 8, Math.PI], [0, -8, 0], [0, 0, -Math.PI / 2], [0, 0, Math.PI / 2]][area[4] - 1]);
+  // townrail: the town's walk on a rail as by_<building> below (free, one build's walk was once up to 31 u from the other's: another picture)
+  if (area === 'townrail') { await holdArea(page, 'town'); return page.evaluate(() => {
+    const E = [{ x: 17, z: 5 }, { x: -14, z: 4 }], L = Math.hypot(E[1].x - E[0].x, E[1].z - E[0].z), n = Math.round(L / 0.1), ux = (E[1].x - E[0].x) / L, uz = (E[1].z - E[0].z) / L; let k = 0; state.isBusy = true; state.currentLocKey = 'custom'; clearInterval(window.__iv);
+    const put = () => { const j = k % (2 * n), back = j >= n, m = back ? 2 * n - j : j; state.botPos.x = E[0].x + ux * L * m / n; state.botPos.z = E[0].z + uz * L * m / n; state.botRotY = back ? Math.atan2(-ux, -uz) : Math.atan2(ux, uz); const to = E[back ? 0 : 1], far = back ? -1.5 : 1.5; if (state.targetPos.x !== to.x + ux * far) state.targetPos = { x: to.x + ux * far, z: to.z + uz * far }; };
+    if (!window.__walk0) window.__walk0 = keloWalkStep; window.__rail = q => { k = q; state.botPos = { x: 0, z: 0 }; put(); }; __rail(0);
+    keloWalkStep = function (h, st) { state.isBusy = true; __walk0(h, st); k++; put(); }; return 'townrail'; }); }
   if (area === 'town') { await holdArea(page, 'town'); return page.evaluate(() => { const E = [{ x: -14, z: 4 }, { x: 17, z: 5 }]; let i = 0; state.isBusy = true; state.currentLocKey = 'custom'; state.botPos = { ...E[1] }; state.targetPos = { ...E[0] }; window.__iv = setInterval(() => { if (Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) < 1.5) { i = 1 - i; state.targetPos = { ...E[i] }; } }, 200); }); }
   // (he drives his pickup round by the north and the south road, the camera behind and over it)
   if (area === 'drive') { await holdArea(page, 'town'); return page.evaluate(async () => {

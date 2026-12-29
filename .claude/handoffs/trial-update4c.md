@@ -11,11 +11,14 @@ So far, ours: harvest true 1064 s (live 1250.6), grade true 2871.6, clear 3434.7
 ## Joined: fix/every-job 083479cc5 = a31dafeb8. TESTED SHA
 121 affected files (base 51bbc9f) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No save with a worn bicycle was loaded in the browser: tests/maintenance has it, and maintClearStale and maintCovered leave bicycles out.
 Small find, as on live: "Pacific Motors electric bike" counts as with engine and oil (garageNoEngine looks for "motor" in the name).
+Both garage replays on it, beside live: brakes truck true 1119 s (1259), he 0.63 s (2.87); mixer's oil true 933 (943), he 1.06 (2.62).
+## Joined: fix/fresh-eyes2 a6b6cfd79 = 59fca3b1d, a merge of its own (Jeremiah has not answered yet whether he likes the lens inside the LA train). TESTED SHA
+466 affected files (base 3ccce42) pass, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. No play of its own here.
 ## In work (coordinator, 08:29 UTC)
-1. Touches: woodshop at (34.6,-38.2) and (26.6,-36.5), he stands about 7 cm too close; then haasvs1. Trace first (scripts/all-jobs.cjs --trace 1).
+1. Touches, traced: woodshop 6.3 s is his trunk in the bench top as he measures (suspect, being proven: he leans over for the rule, which lies 0.11 m behind the bench's middle, js/woodtools.js WOOD_TOOL_HOME); then 2 s a thigh in the assembly table at the clamps, 0.13 s a stop the board against his trunk. haasvs1 0.1 s: a shin on the machine at (36.88,-49.91) as he fetches the billet.
 2. machine:pcbmill was "not-ready" on both: a new game's circuit board line is not in its place. scripts/all-jobs-list.cjs now has prep 'line' for pcbline, pcbmill, laser (all of the line placed before the Workshop is built). NOT played yet.
 3. farmland:fence once to its end on both, with a high cap.
-4. final.sh tried with ten entries: FIRST=10 STEP=jobs. NOT run yet.
+4. final.sh: jobs step tried with ten entries, runs to its end. trips, saves (TRIPS=v1a, SAVES=X=1) and frames (WAYS=ab1 AREAS=town) NOT tried yet. says-nothing.txt: 29 entries that prove nothing, with Every job #2.
 What is next: "Next, for join #9" below.
 
 # Before: Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines

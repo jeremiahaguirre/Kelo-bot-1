@@ -1,5 +1,5 @@
 # Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa25147 merged in. For update 4, NOT live. No PR, no AI lines
-READY for the join: TESTED SHA 8f4d5f8 (after it only notes).
+READY for the join: TESTED SHA 15164b200 (after it only notes). 8f4d5f8 FAILS tests/all-jobs-list.test.js (planTripSlow was missing in scripts/all-jobs-list.cjs): take 15164b200.
 
 ## Frames with over 30 ms of script (drawing left out), two runs each, both orders, nothing beside them
 `node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa25147 was merged in. In brackets: over 100 ms.
@@ -30,7 +30,9 @@ Next cheapest: interiorShow's mergeStaticMeshes (30 to 75 ms as he enters the ca
 pathLegSteps now takes each obstacle's cells by its true extent (ex, ez), no longer a square by its diagonal; pathOffGridLeg itself unchanged. The rest is in #1's note below.
 For everybody: work that can wait asks frameFull('name') first, it says no at most 4 frames in a row.
 
-## Checks on 8f4d5f8
+## Checks on 15164b200
+Affected tests with base aa25147: 581 of 689 files on cca8258, one failure (tests/all-jobs-list), cured in 15164b200 by one word in scripts/all-jobs-list.cjs; the two files that change reaches pass. Both builds and smoke (174 models, 0 page errors, 0 local 4xx) on cca8258, same game code. Trap: a base that does not exist makes affected-tests.mjs say "0 tests" and end well: read the count. The old saves were loaded on 8f4d5f8, not again.
+Earlier, on 8f4d5f8:
 Affected tests (base origin/main, nearly every file) on 9f753a4: 2 failures, both of the join and cured in 8f4d5f8 (planTripSlow on js/holds.js's list; tests/find-a-way read the exact text of a line that is joined now); then those files, bundle-load, guard-names, trips-fly, climb-check 43 of 43; the whole set NOT run again after that, full npm test NOT run. Syntax, build:site, build:web good. Smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, in LA, without LA, farm whole and half, quarry) nothing lost, 0 page errors. find-a-way's ten plays once more on it: as before (kept false on purpose, it is the first half), pictures of this second round not looked at. KX308's round, low-loader's place and same-ways were run BEFORE aa25147 came in, not after.
 The join in js/scene.js nextPathDirection: a way his body found is kept (wayBodyKeeps) and then nothing is waited for (pathWait.on = false).
 

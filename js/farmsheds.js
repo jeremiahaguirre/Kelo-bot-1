@@ -15,7 +15,7 @@ const FARM_SHED = {
 };
 const farmShed = { t: 0, man: 0, roll: [0, 0], hall: null, mill: null, k: 0, sig: '', lens: [], tools: {}, gunOut: false, want: [0, 0], shut: true };
 const farmShedAt = (x, z) => farmInAt('shed', x, z), farmShedV = (x, y, z, o = new THREE.Vector3()) => { const q = farmInAt('shed', x, z); return o.set(q.x, farmBuildingMeshes.shed.position.y + FARM_SHED.floor + y * FARM_U, q.z); };
-function farmShedMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.shed, b = farmState().buildings.shed; return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
+function farmShedMade() { const g = typeof farmBuildingMeshes !== 'undefined' && farmBuildingMeshes.shed, b = farmBuiltAt('shed'); return Boolean(g && g.userData.glb && b && b.stage === 'done') && g; }
 function farmShedCorner() { const b = farmState().buildings.workshop, g = farmBuildingMeshes.workshop; return Boolean(b && b.stage === 'done' && g && g.userData.glb); }
 // What he walks round in there: the parts' own bounds from the files, the overhead doors' openings (he goes by the man door), the mills he owns
 function farmShedSolids() {

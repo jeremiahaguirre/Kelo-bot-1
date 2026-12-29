@@ -1,0 +1,2 @@
+// mkh.js kind x z : the job list's haul play for any tracked machine and site
+const s=require('fs').readFileSync('/tmp/claude-0/s/336960380036/scratchpad/T/t/all-jobs-list.cjs','utf8'),i=s.indexOf("add('haul:' + n, `")+"add('haul:' + n, ".length,j=s.indexOf('})()`);',i)+5,to=[+process.argv[3],+process.argv[4]]; process.stdout.write(eval(s.slice(i,j)).replace("K('paver')","K('"+process.argv[2]+"')").replace(/await returnVehicleHome\((\w+)\)/g,'await own(() => returnVehicleHome($1))'));

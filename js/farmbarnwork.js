@@ -59,7 +59,7 @@ async function farmBarnReady() {
       if (typeof carriedObject !== 'undefined' && carriedObject) { setCarriedObject(null); await keloHandoffSettled(); }   // (his hands free for it)
       if (!farmBarnOpen() || farmFastK() > 1 || (farmState().buildings.stalls || {}).stage !== 'done') return false;
       if (!(await farmGo(farmInAt('barn', 0, 17.5), 240000, 2.5))) return false;
-      return farmUntil(() => farmIn.group && farmTool('fork') && farmTool('scraper') && farmIn.doors.s > 0.97, 8000);   // (the door slid back first)
+      return farmUntil(() => farmIn.group && farmTool('fork') && farmTool('scraper') && farmIn.doors.s > 0.97, 20000);   // (the door slid back first. At five pictures a second that takes it eight seconds)
     }
 function farmBarnHerdIn() { return (farm2V.big || []).filter(s => !s.dead && s.area === 'barn' && farmBarnInside(s)); }
 // They stay where they are while he works among them (js/farminside.js farmBarnNext); a function that lets them go on
@@ -181,8 +181,10 @@ function farmFlyFrame() {
 // The last one of the pile, into his arms: { o }, or null. Hay goes from the count of bales to loose hay, straw out of the store: fed or strewn, nothing is lost
 async function farmBaleTake(kind) {
       const n = farmBaleStock()[kind]; if (n < 1) return null;
-      const s = farmBaleSpots(kind, n).pop(), up = s[1] > 3;   /* (more in store than there is room for: the last one there is) */ if (up !== farmLoft.on) return null;
-      if (!(await farmBarnStand(s[0], s[2] + 0.54, 0, -1)) || farmBaleStock()[kind] < 1) return null;
+      const L = farmBaleSpots(kind, n), s = (kind === 'straw' && !farmLoft.on ? L.filter(q => q[1] < 3) : L).pop(), up = s[1] > 3;   /* (more in store than there is room for: the last one there is) */ if (up !== farmLoft.on) return null;
+      // (the bale against the west wall, its row beside the post there: a little to the right of it. Between pile and post there was no way to stand, and no stall got its straw while that bale was next)
+      const aside = !up && kind === 'straw' && s.in && s.in[1] === 0 && s.in[3] >= 3 ? 0.35 : 0;
+      if (!(await farmBarnStand(s[0] + aside, s[2] + (kind === 'straw' && !up ? 0.66 : 0.54), 0, -1)) || farmBaleStock()[kind] < 1) return null;
       const o = farmPiece('stock__' + kind); if (!o) return null;
       farmBarnV(s[0], s[1] - 0.156, s[2], o.position); o.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), s[3]).premultiply(farmBuildingMeshes.barn.quaternion); scene.add(o);
       if (kind === 'hay') { const H = farm2State().hay; H.square--; H.loose = Math.round(((H.loose || 0) + 25) * 10) / 10; } else farmUse('bedding', FARM_BALES.strawM3);

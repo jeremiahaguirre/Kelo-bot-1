@@ -909,7 +909,7 @@ function keloClipStartPhase(cur, phase) {
       }
       const clip = KELO_CLIPS[name];
       // a short crossfade from wherever the last clip was, so nothing ever snaps
-      if (cur.clip) C.prev = { clip: cur.clip, t: cur.t, loop: false, k: 1, rate: 1 / 0.18 };
+      if (cur.clip) C.prev = { clip: cur.clip, t: cur.t, loop: false, k: 1, rate: 1 / 0.18, add: cur.phase === 'loop' ? cur.A.addIdx : null };
       cur.phase = phase;
       cur.clip = clip;
       cur.t = 0;
@@ -933,7 +933,7 @@ function keloClipStart(name) {
 function keloClipEnd() {
       const C = keloClip, cur = C.cur;
       if (!cur) return;
-      C.prev = { clip: cur.clip, t: cur.t, loop: cur.phase === 'loop', k: 1, rate: 1 / (cur.A.bo || 0.35) };
+      C.prev = { clip: cur.clip, t: cur.t, loop: cur.phase === 'loop', k: 1, rate: 1 / (cur.A.bo || 0.35), add: cur.phase === 'loop' ? cur.A.addIdx : null };
       C.cur = null;
       C.hand = null;
     }
@@ -995,6 +995,8 @@ function keloClipLayer(out, t, dt, ctx) {
           const pv = C.pv, pm = C.pm;
           pm.fill(0);
           keloClipSample(C.prev.clip, C.prev.t, C.prev.loop, pv, pm);
+          // (what the act adds to every clip, his legs on the chair, belongs to the one that ends too: at each bite they shot straight down through the seat and swung up again)
+          if (C.prev.add) for (const [c, v] of C.prev.add) { pv[c] = v; pm[c] = 1; }
           const k = cur ? smoothstep(Math.max(0, C.prev.k)) : 1;
           for (let c = 0; c < KELO_CLIP_N; c++) {
             if (!pm[c] && !mask[c]) continue;

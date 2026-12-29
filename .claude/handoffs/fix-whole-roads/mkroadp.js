@@ -1,0 +1,3 @@
+// mkroadp.js snap file.js : the play file with the snapshot's roads laid in the world first (its digs left out)
+const fs=require('fs'),Q=JSON.parse(fs.readFileSync(process.argv[2])),b=fs.readFileSync(process.argv[3],'utf8').trim();
+process.stdout.write(`(async()=>{ { const ED=${JSON.stringify(Q.edits)}; for(const o of state.worldEdits) removeEditMesh(o.id); state.worldEdits=ED; if(typeof earthVersion!=='undefined') earthVersion+=100; for(const o of ED){ if(Number.isFinite(o.toX)) refreshTerrainAround((o.x+o.toX)/2,(o.z+o.toZ)/2,40); renderEdit(o);} await wait(3000);} return await ${b.replace(/;$/,'')}; })()`);

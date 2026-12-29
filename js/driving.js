@@ -71,6 +71,9 @@ function drvSize(v, m) {
         d.rough = Boolean(shape && !E && v.kind !== 'boat');
         const at = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null, A0 = at && at.articulated, A = A0 && typeof A0.sized === 'function' ? A0.sized(v) : A0;
         if (A) Object.assign(d, { len: A.len, cx: A.cx, wid: A.planWidth, half: A.planWidth / 2, turnR: A.turnR, artic: A });
+        // (`long`: its whole length as the others see it. The screening plant is 26 u long and stood on their map with 18: with LA the dump truck's way to the
+        // quarry led past its nose where that still reached 4 u further, and there it was held, the shift lost)
+        else if (s.x > len && at && at.mode === 'land') d.long = s.x;
       }
       d.v = v; d.shape = shape;
       return d;
@@ -345,7 +348,9 @@ function drvOtherVehicles(me) {
         // did not get away; where the arm is the last check knows, js/vehiclesolid.js)
         if (m && m.userData && m.userData.house && m.userData.house.rotation && Math.abs(Math.sin(m.userData.house.rotation.y / 2)) > 0.15 && typeof parkBody === 'function') { const pb = parkBody(v, m); d = { len: pb.len, cx: pb.cx, half: d.half }; }
         const a = drawn ? m.rotation.y : v.rotY || 0, x = drawn ? m.position.x : v.x, z = drawn ? m.position.z : v.z;
-        out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: d.len / 2, hw: d.half, v });
+        const two = v.kind === 'lowloader' && typeof llTwoBoxes === 'function' ? llTwoBoxes(v, x, z, a, d.cx - d.len / 2, d.cx + d.len / 2) : null;
+        if (two) for (const q of two) out.push({ ...q, hw: d.half, v });
+        else out.push({ x: x + Math.cos(a) * d.cx, z: z - Math.sin(a) * d.cx, a, hl: (d.long || d.len) / 2, hw: d.half, v });
       });
       // (the fuel trailer, js/fueldepot.js: no vehicle of its own)
       if (typeof fuelDepotBowser !== 'undefined' && fuelDepotBowser && !(own && own.has('bowser'))) { const b = fuelDepotBowser; out.push({ x: b.position.x, z: b.position.z, a: b.rotation.y, hl: FUEL_BOWSER.lenM * 0.8, hw: FUEL_BOWSER.wM * 0.8, v: DRV_BOWSER }); }

@@ -148,11 +148,13 @@ async function farmGo(target, ms = 240000, within = 0) {   // (within: only a pl
       state.targetPos = { ...goal };
       const t0 = Date.now();
       let last = { ...state.botPos }, still = Date.now(), resent = 0;
-      let paused = 0;
+      let paused = 0, gates = 0, atGate = false;
       const near = Math.max(0.7, within, typeof arrivalRadius === 'function' ? arrivalRadius(goal) + 0.2 : 0.7);
       while (Date.now() - t0 - paused < ms) {
         // (at the gate: he is opening or shutting it on his way; this trip goes on once he is through. And while he straps on or takes off his snowshoes: given
         // up at once then, setting up the quarry's crusher ended "stuck" in the snow, three times in 10 s)
+        // (four times at the gate on one trip: it will not go that way. The clock stands while he is there, so without a count he was at it for ever, and no other farm job began)
+        const g = typeof farmGateRt !== 'undefined' && farmGateRt.busy; if (g && !atGate && ++gates > 3) return false; atGate = g;
         if (typeof keloSeeingTo === 'function' ? keloSeeingTo() : typeof farmGateRt !== 'undefined' && farmGateRt.busy) { await new Promise(r => setTimeout(r, 250)); paused += 250; last = { ...state.botPos }; still = Date.now(); continue; }
         const strip = farmImplState.strip;
         if (strip && (state.riding !== strip.vehicle || Math.abs(state.botPos.z - strip.end.z) > 1)) return false;
@@ -333,7 +335,8 @@ function farmImplParkSpot(key) {
       // from the row before the shed the only way out led through the fuel tank and the farmhouse, up to 3 m deep (2026-12-24, ways looked for with routes.play.js).
       // (the cart, 10 m with its tongue, 4 m farther in than the spreader: beside it, by the west fence, there was no curve in from the lane at all, he
       // hauled the empty cart about till the next job, live too, 2026-12-25)
-      const spots = { drill: [54.8,22], plough: [68.8,farmSite() && farmSite().id === 'west' ? 94.8 : 97], disc: [65.6,20.5],
+      // (the disc by the south fence, over the lane from where it stood, 13 m farther in: there the livestock hauler backs up to the pen, 3 m deep through it, BUG-621)
+      const spots = { drill: [58,22], plough: [68.8,farmSite() && farmSite().id === 'west' ? 94.8 : 97], disc: [65.6,7.5],
         cart: [7.2,30], spreader: [12.2,26], sprayer: FARM_SPRAYER.at, header: [61.5,106.2] };
       return farmWorld(...(spots[key] || spots.plough));
     }
@@ -924,7 +927,7 @@ async function farmPourFoundation(key) {
           const step = index * 4 + k;
           if (step <= (b.pourStep || 0)) continue;
           const R = rects[(k - 1) % rects.length];
-          if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * (k / 4), z: R.z + R.d / 2 + 1.3 }, 60000))) return farmRouteWait('reaching the foundation');
+          if (!(await farmGo({ x: R.x - R.w / 2 - 1.2 + (R.w + 2.4) * (k / 4), z: R.z + R.d / 2 + 1.3 }, 240000))) return farmRouteWait('reaching the foundation');
           const minutes = [10 + 2 * B.concrete, 5 + 1.5 * B.concrete, 5 + B.concrete][index];
           await farmTimedWork(b, 'foundation-' + step, jobMinutesMs(minutes / 4));
           b.pourStep = step;
@@ -1005,7 +1008,7 @@ async function farmBuildStep(key) {
           const [a, c] = corners[i % 4];
           if (within) { if (!(await farmShedStand(within[i % within.length]))) return farmRouteWait('reaching the building'); }
           else {
-            if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 90000))) return farmRouteWait('reaching the building');
+            if (!(await farmGo({ x: r.x + a * (r.hw + 1.4), z: r.z + c * (r.hd + 1.4) }, 240000))) return farmRouteWait('reaching the building');
             state.botRotY = Math.atan2(r.x - state.botPos.x, r.z - state.botPos.z);
           }
           const ms = Math.min(stepMs, Math.max(60, (1 - (b.prog || 0)) * stageMs));
@@ -1924,8 +1927,8 @@ async function farmRunSeason(t) {
           const work = farmFieldWorkable(key);
           if (!work.ok) { agendaWait(t.id, { type: 'weather', label: `field work (${work.why})`, until: Date.now() + 20 * 60000 }); return 'waiting'; }
           // spring work starts two weeks before the planting window; seed only inside it
-          const doy = farmDayInfo(farmDayNow()).doy, first = Math.min(...due.map(f => FARM_CROPS[f.planned || f.crop].window[0]));
-          if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (the planting window opens day ${first})`, test: 'farmSpringCheck' }); return 'waiting'; }
+          const doy = farmDayInfo(farmDayNow()).doy, first = farmSpringFirst(key);
+          if (doy < first - 15 || doy > 300) { agendaWait(t.id, { type: 'season', label: `spring (field work starts ${farmDateText(first - 15)}, seeding ${farmDateText(first)})`, test: 'farmSpringCheck' }); return 'waiting'; }
           let f = due[0];
           if (key === 'seed') {
             f = due.find(x => farmInWindow(x.planned)) || null;
@@ -1935,7 +1938,7 @@ async function farmRunSeason(t) {
                 agendaStep(t.id, t.step + 1, '');
                 return true;
               }
-              agendaWait(t.id, { type: 'season', label: 'the planting window', test: 'farmWindowCheck' });
+              agendaWait(t.id, { type: 'season', label: `the planting window (from ${farmDateText(Math.min(...due.map(x => FARM_CROPS[x.planned].window[0])))})`, test: 'farmWindowCheck' });
               return 'waiting';
             }
             if (farmStock('seed_' + f.planned) < FARM_CROPS[f.planned].seed * farmFieldHa(f)) { farmAskFor('seed_' + f.planned, FARM_CROPS[f.planned].seed * farmFieldHa(f)); agendaWait(t.id, { type: 'supply', label: `${FARM_CROPS[f.planned].label.toLowerCase()} seed`, test: 'farmInputsCheck' }); return 'waiting'; }
@@ -2003,7 +2006,10 @@ async function farmRunSeason(t) {
         return false;
       } finally { farmBusy = null; state.isPracticing = false; state.microPose = 'normal'; if (state.riding) await farmUnboard(state.vehicles.find(x => x.id === state.riding)); }
     }
-function farmSpringCheck() { const F = state.farm; const doy = farmDayInfo(farmDayNow()).doy; const first = Math.min(...F.fields.map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); return doy >= first - 15 && doy <= 300; }
+// Spring work starts two weeks before the planting window of the first field that still wants it. (Asked over all the fields, the one already ploughed said "now", the task
+// said "not yet", and he took the plough up again every few seconds for five days, with everything else left lying)
+function farmSpringFirst(key) { const F = state.farm, due = key ? F.fields.filter(f => farmOpWanted(f, key)) : F.fields; return Math.min(...(due.length ? due : F.fields).map(f => FARM_CROPS[f.planned || f.crop || 'wheat'].window[0])); }
+function farmSpringCheck(key) { const doy = farmDayInfo(farmDayNow()).doy; return doy >= farmSpringFirst(key) - 15 && doy <= 300; }
 function farmWindowCheck() {
       const F = state.farm, doy = farmDayInfo(farmDayNow()).doy;
       const due = F.fields.filter(f => farmOpWanted(f, 'seed'));
@@ -2194,7 +2200,10 @@ async function farmHaulSale(crop, t, load = {}) {
           F.truckT = t;
           const lane = farmLanePoints()[0];
           farmSay('Hauling grain to the buyer', '🚚', `${t} t of ${crop} down the lane to ${farmRoadName()}.`);
-          if (!(await farmDrive(truck, { x: lane[0] + 2, z: lane[1] + 3 }))) return false;
+          // (on Farm Road, well out from the gate: by the end of the lane he stood across it with the truck, 6 u from the gate he had just shut, could not get past
+          // it to the chain and climbed in and out for good, BUG-631)
+          const buyer = farmSite().id === 'west' ? { x: lane[0] + 2, z: lane[1] + 3 } : { x: FARM_HAUL_HOME[1][0], z: FARM_HAUL_HOME[1][1] };
+          if (!(await farmDrive(truck, buyer))) return false;
           farmSay('Delivering grain', '🚚', `Weighing and transferring ${t} t to the buyer's semi at ${farmRoadName()}.`);
           await farmTimedWork(load, 'deliver', jobMinutesMs(3 + t / 3));
           F.truckT = 0;
@@ -2560,7 +2569,7 @@ function farmSeasonBlocker(t) {
       const w = t.waitingFor;
       if (['plough', 'disc', 'fertilize', 'seed', 'spray', 'harvest'].includes(key)) {
         if (w?.type === 'weather' && F.fields.some(f => farmOpWanted(f, key)) && !farmFieldWorkable(key).ok) return w;
-        if (w && w.type === 'season' && !(key === 'seed' ? farmWindowCheck() : farmSpringCheck())) return w;
+        if (w && w.type === 'season' && !(key === 'seed' ? farmWindowCheck() : farmSpringCheck(key))) return w;
         if (w && w.type === 'plant' && !farmGrowCheck()) return w;
         const O = FARM_OPS[key];
         const big = farmMachineOf('bigtractor');
@@ -2650,6 +2659,12 @@ if (typeof agendaSummaryForAI === 'function') {
   const farmOrigAgendaSummary = agendaSummaryForAI;
   agendaSummaryForAI = function () { const s = farmOrigAgendaSummary(); return `${s}${s ? '\n' : ''}YOUR FARM: ${farmSummaryForAI()}`; };
 }
+// What he is at, or what it waits for: a step that waits for its season stood in his task list only, the panels said nothing
+function farmNowRow(t) {
+      if (!t || agendaClosed(t)) return '';
+      const w = t.status === 'waiting' && t.waitingFor && !t.waitingFor.quiet ? `, waiting for ${agendaWaitText(t.waitingFor)}` : '';
+      return `<div class="text-2xs text-slate-200">Now: ${escapeHtml(agendaStepLabel(t) + w)}</div>`;
+    }
 function renderFarmPanel() {
       const el = document.getElementById('farmPanel');
       if (!el) return;
@@ -2669,11 +2684,11 @@ function renderFarmPanel() {
       const html = `<div class="space-y-1.5">
         <div class="text-xs text-slate-200">${escapeHtml(farmSiteText())}</div>
         <div class="text-2xs text-slate-400">Land: cleared ${Math.round(F.land.cleared * 100)}% · graded ${Math.round(F.land.graded * 100)}% · drained ${Math.round(F.land.drained * 100)}% · fenced ${Math.round(F.land.fenced * 100)}% · lane ${Math.round(F.land.lane * 100)}%</div>
-        <div>${bRows}</div>${fRows}
+        <div>${bRows}</div>${farmNowRow(seasonT || t)}${fRows}
         <div class="text-2xs text-slate-300">Bins: ${escapeHtml(farmBinSummary() || 'empty')}${Object.keys(F.wet).length ? ` · wet: ${escapeHtml(Object.entries(F.wet).map(([c, w]) => `${Math.round(w.t * 10) / 10} t ${c}`).join(', '))}` : ''} · flour ${Math.round(F.flour || 0)} kg · earned ${escapeHtml(typeof formatCAD === 'function' ? formatCAD(F.earnings) : '$' + F.earnings)}</div>
         <div class="text-2xs text-slate-400">Stock: ${escapeHtml(Object.keys(F.stock).filter(k => F.stock[k] > 0).map(k => `${farmFmt(k, F.stock[k])} ${FARM_SUPPLIES[k] ? FARM_SUPPLIES[k].label : k}`).join(', ') || 'none')}</div>
         <div class="text-2xs text-slate-400">Home: his town house · <button id="farmViewBtn" class="underline">look at the farm</button></div></div>`;
-      if (el.dataset.k !== html.length + '|' + pct) { el.innerHTML = html; el.dataset.k = html.length + '|' + pct; const v = document.getElementById('farmViewBtn'); if (v) v.onclick = () => farmLookAt(); }
+      if (el.dataset.k !== html) { el.innerHTML = html; el.dataset.k = html; const v = document.getElementById('farmViewBtn'); if (v) v.onclick = () => farmLookAt(); }
     }
 // The camera to the farm (the Brain tab button and tests)
 function farmLookAt(dist = 1) {

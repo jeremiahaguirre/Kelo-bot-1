@@ -1,0 +1,5 @@
+(async()=>{ const K=k=>state.vehicles.find(q=>q.kind===k), v=K('excavator'), ll=K('lowloader'), out=[]; const cm=vehicleMeshes[v.id], gl=parkBody(v,cm).len/2+0.8*HV_U; const bay=homeBayFor(ll),a=bay.rotY||0,goal={x:bay.x-Math.cos(a)*LL_RUN_IN,z:bay.z+Math.sin(a)*LL_RUN_IN,h:a+Math.PI/2};
+out.push('quarry '+JSON.stringify(SITE.quarry||SITE.pit||'').slice(0,200)+' roads '+SITE.roads.map(r=>r.name||r.id).join());
+for (const [x,z] of [[-150,-100],[-200,-120],[-250,-120],[-300,-100],[200,-60],[230,-40],[260,-30],[300,-50],[180,-100]]) { const P=llUnloadPoses(ll,{x,z},gl,LL_TRANSPORT_HEADS,LL_SHORT_RUN,true,v); let s='F '+x+','+z+':';
+ for (const q of P) { const from={x:q.d.x,z:q.d.z,h:q.h+Math.PI/2,straight:true},t=performance.now(); const w=await articInSlices(articWayJob(ll,LL_ARTIC,from,goal,[goal],articRoom(ll,from,[goal],LL_ROUND,llHighEmpty(ll)),undefined,LL_WAY_LOOKS)); s+=' ['+[q.h.toFixed(2),'D'+Math.hypot(goal.x-from.x,goal.z-from.z).toFixed(0),w.length?w.dense.length:0,Math.round(performance.now()-t)+'ms'].join(' ')+']'; } out.push(s); }
+return out.join(' | '); })()

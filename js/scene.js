@@ -2824,9 +2824,10 @@ function pathOffGrid(p) {
 function pathGridEdge(p) {
       const e = { x: Math.max(PATH_MIN_X + 0.6, Math.min(PATH_MAX_X - 0.6, p.x)), z: Math.max(PATH_MIN_Z + 0.6, Math.min(PATH_MAX_Z - 0.6, p.z)) };
       // (in a fence there: along the edge to the nearest open spot. Level with the north yard's fence every walk to beyond it gave up)
+      // (36 u of it: the low-loader is 28 u long, and stood along the edge there was no way round it for him: the chains on its far side were not put on)
       // (and from the ground not to a spot up on the rail bridge's ramp)
       const high = q => typeof railBridgePlan !== 'undefined' && !railBridgePlan && !railBridgeUp(p) && railBridgeUp(q);
-      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 9; d += PATH_CELL) for (const s of [-1, 1]) {
+      if (pointBlocked(e.x, e.z, p) || high(e)) for (let d = PATH_CELL; d < 36; d += PATH_CELL) for (const s of [-1, 1]) {
         const q = e.x !== p.x ? { x: e.x, z: e.z + s * d } : { x: e.x + s * d, z: e.z };
         if (!pathOffGrid(q) && !pointBlocked(q.x, q.z, p) && !high(q)) return q;
       }

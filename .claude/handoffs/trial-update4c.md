@@ -1,4 +1,25 @@
-# Update 4 join #7 (2026-12-28), branch trial/update4c. No PR, no AI lines
+# Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines
+Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA 42d5e53. LA on, seed 7.
+## Done
+1. Merged: main's docs, fix/whole-roads 705579ac8, fix/fresh-eyes3 2a14583d1, fix/fresh-eyes 5cb313d2d (safety gear), fix/farm-year bd7b29757.
+2. Checked on 157c2a3: affected tests against 0a9988a60 444 of 664 files, all pass; guard-names and bundle-load 6 of 6; both builds; smoke 0; live's six saves: nothing lost, 0 page errors, all machines clear. On 42d5e53 (one small cure later): 68 affected files pass, build:site; smoke, build:web and the saves NOT run again. Full npm test NOT run.
+3. The picker (scripts/affected-tests.mjs) left out guard-names and bundle-load, so a build without js/facegear.js looked good (b1aaa09, withdrawn). Cured: both are picked after any change in js/ or index.html. Run both after every merge all the same.
+4. LA's film studio: a wall his own view had faded stayed see-through while LA's camera framed the shot, the outside was drawn behind it (+8 % frame time). Cured in js/latrip.js, test in tests/outing-cards.test.js.
+5. Frame times, High, 2 copies, beside live unless said: house inside at night beside 0a9988a60 at most +0.6 %; studio take -1.3 % (+-2.7), rehearsal -4.8 % (+-1.7); farm at noon before the hen house +1.2 % (+-3.5), before the barn -5.5 %, in the barn -1.6 %. In the hen house +25 % (13.2 to 16.4 ms), not like for like: live has no inside there. NOT measured: house by day, backlot, Balanced, Low.
+## The 193 driving entries beside live: first round done (drive-42d5e53.json), suspects alone (alone-42d5e53.json)
+193 pairs: he touches 61.7 s (live 836.7), vehicles 10.8 (live 172.2). 72 good, 26 better than live, 4 slower, 61 fail on both, 28 still at it at the group's 900 s, 2 possible losses: drive:mountain bike and round:heavy wrecker (8.1 u off its bay; he must stand in his bay whatever live does). With Driving #73: those two, fuel:pickup truck, drive:paver, trip:dump truck, round:KX308 excavator.
+Alone, no loss: paver at the pump true, he 0.57 s (live 3.25; the 11 s were of the group); canoe 109 s on both; dump truck's hydraulics true 1006 s (live 983), he 5.23 (4.85); tow truck to the mountain true, he 1.44 (0.57), only seated, lying, boarding or climbing by the check's own sorting; combine, tractor with plough, with cart, farm tractor with cart: all true.
+CURED: the combine brushed the raised barrier arm of the gravel plant (0.23 s, 68 cm). The arm leaned 10 degrees out and the post stood 6 u from the middle of the way: now upright, post at 7, one stripe more so that it shuts to the same point (js/plantsite.js). Played beside live: combine 0 s, with header 0 s; two pictures looked at. 29 affected files pass, both builds, smoke.
+FOUND, NOT cured (the coordinator decides who): towed tools are put level at the hitch's ground height (js/farm.js farmImplFrame, place(): m.rotation.set(0, yaw, 0)). On the farm lane's ramp near (308,-22) the cart's far end is 0.86 u in the ground, on live just as deep (0.87). Touch: cart 2.9 s (live 1.9), plough 2.1 (live never gets there). A cure must pitch the tool with the ground under it; farmTurnTool and farmToolOn measure the tool's box and must not change by it. Both fix/whole-roads and fix/fresh-eyes change js/farm.js.
+The "both fail" ones are NOT played alone now: once only, on the join with the new fix/whole-roads (it cures BUG-653, 654, 657, 659).
+all-jobs-rc.cjs: as all-jobs.cjs, with a trace of the towed tool's depth in the ground at the lane and of the barrier.
+## Next
+1. Merge ONLY when the coordinator names the shas: fix/whole-roads (b1db8e020 or later), fix/find-a-way, fix/cab-skins, fix/fresh-eyes e74119dc6 (not 0ed38768b). After each: affected tests, guard-names, bundle-load, smoke, both builds, saves, short play.
+2. The both-fail entries alone, then ^(farm2|farmbuild): and quarry:shift. 3. The final check, when the coordinator says.
+A trap: fix/fresh-eyes has two merge bases and gives false conflicts; git merge-tree --merge-base=c6b98d406 is right.
+Small find in live, no number: in LA's shoot live's lens stays at 63 degrees instead of 45; ours is right.
+
+# Before: Update 4 join #7 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since then only check scripts. LA on, seed 7, each alone, one play each.
 ## Step 1, left by #6: done
 1. New entries haul:paver (72,-140) and haul:paver far (100,-22) in scripts/all-jobs-list.cjs, out and home, ours / live.
@@ -9,8 +30,24 @@ Live = main 8bdb504c5 (game code of 5045ba95). TESTED SHA still 74984ff89: since
 4. Heavy wrecker, excavator at its last place: body 693 / 697 s true. Engine: "running" at the parts washer at 1522 / 1528 s on both, he 0 / 0.47 s; what comes after the washer NOT played.
 5. Tractor with disc and rake: not brought home on live either (disc 64 / 83 u off, rake 52 / 64). No loss.
 A play straight to the west from (104.7,-110.2) failed on both and was taken out again: it proved nothing.
-## Next
-Step 2 of the job: merge what the coordinator names (whole-roads, cab-skins, farm-year, fresh-eyes with Camera and cards #1, main docs), then step 3, the final check. Free numbers from BUG-630 (coordinator, 17:43 UTC).
+## Step 2: merges, TESTED SHA 7fb634fa1
+In it: fix/whole-roads 3f1d2a52a, fix/menu dd528a920, fix/update4-touches 8a7ffe70c, main 07d72f324, fix/fresh-eyes c6b98d406 (its tip ecb76595a, safety gear, NOT in). Affected tests 460, 479, 1 and 508 files, all pass; smoke 0, both builds.
+Live's saves on it (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors. Follow with a stuck stick and key (fol.cjs, Low, on foot, outdoors): holds; the live build before BUG-645 loses him.
+Frame times are of f7d83bc00 (ft.sh): by day both orders, 4 copies, mean at most +1.1 % (LA beach High, -1.7 / +3.9 by order), else ours is faster or level; night one order only, at most +1.8 %. The last part of the Low run had a syntax check beside it for some seconds.
+An engine job left alone at the washer: with LA he takes the train, so the entry "garage to the end" holds the LA trip back.
+## Played on 7fb634fa1 beside live (drive-7fb634fa1.json; LA, seed 7, each alone, one play), ours / live
+Engine job past the washer to its end ("garage to the end:engine ..."): pickup, dump truck, mixer, KX308, wrecker true on ours and on live, same times, he touches 0.03 to 0.7 / 2.0 to 5.8 s (wrecker live: see the file). Paver near true / true, 113 / 1207 s; far and home (BUG-630) true 824 s, live never gets there. Asphalt plant 413 / 410 s true. Quarry from the start: step 6, waits for explosives / stops at step 3.
+quarry:shift FALSE on ours at 1275 s ("machine out of reach", dump truck to the face, (-91,-162)), live false at 731 s: KNOWN, cured on fix/whole-roads (Driving #71: drvSize capped the 26 u screening plant at 18). Play it again after that join. Join #6 had it true before.
+do:paveRoad FALSE on both, BUG-659, the coordinator has it. Ours 4610.1 s, live 3543.6 s, title "Paving his road with asphalt", says "Now roll it flat and hard.", he at (-48,-44) / (-18,-32), free after, he touches 0.3 / 0.3 (snow shovel at (10.5,-12.6)), roller 0 / 0.14 s.
+## Step 2 again: TESTED SHA 0a9988a60, but the driving and farm entries are NOT played on it
+fix/farm-year 425c77be5 + fix/fresh-eyes3 fdae9502b (holds fresh-eyes2 0f59fdf59) on 7fb634fa1. Affected tests 412 of 412 files, smoke 0, both builds; live's saves (new, in LA, farm whole and half, opened quarry, machines at old places): nothing lost, 0 page errors, all stand clear. Main is newer by docs only (5f981da55), not merged.
+## Next, in this order
+1. dr.sh: 193 entries (round, trip, drive, garage, fuel, farm, farmland, hauls) of 0a9988a60 beside live: NOT begun on any build. Build both (b/n19 = 0a9988a60, b/live = main 07d72f324 or 8bdb504c5), copy scripts/*.cjs and *.js to <scratch>/t4, put your scratchpad in dr.sh. In groups of five; every failure alone on both. Then the farm entries it leaves out: ^(farm2|farmbuild):. Known, not to be hunted: BUG-653, 654.
+2. Merge when the coordinator names them: fix/whole-roads (quarry shift, BUG-657), fix/cab-skins (conflicts in js/kelo-cab.js, scripts/all-jobs.cjs, GEMINI.md: keep both meanings), the safety gear (fix/fresh-eyes ecb76595a), main's docs. both.py keeps both sides of a notes conflict (python3 both.py ours|theirs GEMINI.md .claude/tasks.md). After each: affected tests with the base, smoke, both builds, old saves, a short play of what they share; then quarry:shift.
+3. The final check (step 3 of the job), with ft.sh: 6 copies, day and night. Frame times of 0a9988a60 and 7fb634fa1 were NOT measured.
+Not played by anyone here: a save from the middle of a quarry shift, Follow indoors or in a vehicle with a stuck stick.
+A trap: two commands waiting for one another by name (pgrep) see themselves; use ps -eo args | grep '^node ...'. A background command is stopped after two hours: start long plays with nohup.
+A trap: the stop hook asks for another author; GEMINI.md forbids it.
 
 # Before: Update 4 join #6 (2026-12-28), branch trial/update4c. No PR, no AI lines
 Live = 5045ba95. LA on, seed 7, each job alone, one play each, unless said. "Out and home" = the round:* entries.

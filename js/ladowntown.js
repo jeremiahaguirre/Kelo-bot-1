@@ -862,11 +862,11 @@ async function laSitFor(seat, ms, key = null) {
 // central lift, up into the penthouse, a coffee made in the kitchen, a sit on the sofa looking out to sea, a
 // look out of the south glass, and back down.
 async function laVisitPenthouse(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       const ph = W && W.penthouse;
       if (!ph || !laPenthouseOwned()) return;
       const L = ph.lift, S = ph.spots, A = p => laPhAt(ph, p);
       if (!(await laGoTo('penthouse', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.penthouse.visit
       try {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to his penthouse';
@@ -975,10 +975,10 @@ async function laSkyLiftRide(L, up) {
 // The Sky Lounge: up the lift, out into the lounge, to the rail and its binoculars, a sit in a lounge chair
 // facing the view, and back down
 async function laVisitSkyLounge(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const p = W && W.places && W.places.skyLounge, L = W && W.skyLift, R = W && W.skyLounge;
       if (!p || !L || !R) return;
       if (!(await laGoTo('skyLounge', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.skylounge
       const at = (x, z, y) => ({ x, z, y });
       const P = (x, z) => { const q = laShopToLocal(R, laM(x), laM(z)); return { x: q.x, z: q.z, y: R.g.position.y }; };
       const S = R.m, bino = S.binos[0], seat = S.seats[S.seats.length - 1];
@@ -1326,10 +1326,10 @@ async function laParkVisit(W) {
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
-// Estimated game minutes for each desk task. Travel and seating are separate.
+// Game minutes for each desk task: 5 to 7 a shift, one shift a day. Travel and seating are separate.
 const LA_OFFICE_JOBS = [
   {
-    id: 'analyst', minutes: [25, 25, 10], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
+    id: 'analyst', minutes: [2, 2, 1], title: 'Data & Logistics Analyst', pay: 85, desk: 0,
     steps: [
       'Auditing downtown supply manifests and shipping routes…',
       'Reconciling warehouse batch numbers on the spreadsheet…',
@@ -1338,7 +1338,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a shift as a Data & Logistics Analyst at Pacific Office Tower, auditing supply manifests and batch reports'
   },
   {
-    id: 'cad', minutes: [10, 70, 10], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
+    id: 'cad', minutes: [1, 4, 1], title: 'CAD & 3D Design Consultant', pay: 120, desk: 1,
     steps: [
       'Loading structural CAD drawings on the dual monitors…',
       'Refining bracket tolerances and 3D print clearances…',
@@ -1347,7 +1347,7 @@ const LA_OFFICE_JOBS = [
     diary: 'consulted on CAD & 3D design at Pacific Office Tower, refining structural tolerances and blueprints'
   },
   {
-    id: 'qa', minutes: [40, 70, 10], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
+    id: 'qa', minutes: [2, 4, 1], title: 'Robotics QA & Firmware Review', pay: 140, desk: 2,
     steps: [
       'Running automated telemetry diagnostics on the test bench…',
       'Patching a conveyor timing edge case in the firmware…',
@@ -1356,7 +1356,7 @@ const LA_OFFICE_JOBS = [
     diary: 'worked a Robotics QA & Firmware Review shift at Pacific Office Tower and shipped a green build'
   },
   {
-    id: 'coord', minutes: [15, 20, 10], title: 'Project Coordinator', pay: 110, desk: 3,
+    id: 'coord', minutes: [2, 2, 1.5], title: 'Project Coordinator', pay: 110, desk: 3,
     steps: [
       'Reviewing milestone schedules at the conference table…',
       'Assigning sprint priorities and resource allocations…',
@@ -1452,12 +1452,16 @@ function* laBuildOfficeTower(W) {
       laPlace(W, 'officeTower', 'Pacific Office Tower', { x: door.x, z: door.z, y: LA_CURB });
     }
 
+// (a shift cut off by a reload is ended first; else one a day)
+const laOfficeDone = () => !laState().shift && laState().officeDay === worldNow().day;
+function laOfficeWish() { return laState().shift ? 20 : laOfficeDone() ? 0 : 1.1; }
 async function laOfficeShift(W) {
       const O = W.office;
       if (!O || !O.desks || !O.desks.length) return false;
       // a shift's worked time is kept in the save (state.la.shift: job, step, ms done in that step), so a shift cut
       // off by a reload is carried on next time; leaving LA or an errand ends it unpaid, as before
       const L0 = laState();
+      if (laOfficeDone()) { state.speechBubble = 'I’ve done my shift for today. The office can wait till tomorrow.'; return false; }
       if (L0.shift && !LA_OFFICE_JOBS[L0.shift.job]) L0.shift = null;
       const jobIdx = L0.shift ? L0.shift.job : Math.floor(Math.random() * LA_OFFICE_JOBS.length);
       const job = LA_OFFICE_JOBS[jobIdx];
@@ -1505,7 +1509,7 @@ async function laOfficeShift(W) {
         }
         walletEarn(job.pay, 'office', `${job.title} (Pacific Office Tower)`);
         const L = laState();
-        L.officeShifts = (L.officeShifts || 0) + 1;
+        L.officeShifts = (L.officeShifts || 0) + 1; L.officeDay = worldNow().day;
         state.speechBubble = `Finished my ${job.title} shift — earned ${walletMoney(job.pay)}!`;
         if (Array.isArray(state.diaryEntries)) {
           state.diaryEntries.unshift({
@@ -1531,7 +1535,7 @@ LA_BUILDERS.push(function* laDowntown(W) {
       yield* laBuildDowntown(W);
       yield;
       yield* laBuildPark(W);
-      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', 1.1, laOfficeShift]].forEach(([place, w, fn]) => {
+      [['cafe', 0.9, laCoffee], ['bank', 0.3, laAtm], ['park', 0.8, laParkVisit], ['officeTower', laOfficeWish, laOfficeShift]].forEach(([place, w, fn]) => {
         laAddActivity('city:' + place, place, w, fn);
       });
     });

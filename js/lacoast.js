@@ -1142,9 +1142,9 @@ async function laRideCarousel(W) {
 
 // Out on the observation deck at the pier's land end: the binoculars, the sea, the tilt ride swinging
 async function laVisitPierObs(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.viewpoint
       const OB = W && W.pier && W.pier.obs;
       if (!OB || !await laGoTo('pierObs', W)) return;
+      const t0 = Date.now();   // js/jobtimes.js la.viewpoint
       await laWalkPier([{ x: OB.x0 + 1.2, z: OB.z0 + 1.6, y: LA_PIER_Y }]);
       laFacePier(Math.PI);
       state.moodTitle = 'On the observation deck';
@@ -1234,10 +1234,10 @@ function laBuildAmusements(W) {
 // its ball over that, the first of the front row of buttons; and how far from the cabinet's middle he stands
 const LA_ARCADE = { stick: [-0.17, 0.97, 0.42], ball: 0.07, button: [0.08, 0.977, 0.45], stand: 0.86 };
 async function laPlayArcade(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.arcade
       const a = W.arcade;
       if (!walletCanAfford(2)) return;
       if (!(await laGoTo('arcade', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.arcade
       const S = (x, z, y) => { const p = laShopToLocal(a, x, z); return { x: p.x, z: p.z, y: y !== undefined ? y : LA_CURB + 0.05 }; };
       laShowRoomOf(a, true);
       const m = a.machines[Math.floor(Math.random() * a.machines.length)];
@@ -1290,10 +1290,10 @@ async function laPlayArcade(W) {
 
 // A snack from a food stall, eaten sitting at one of the tables
 async function laSnack(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.stall.meal
       const st = W.stalls[Math.floor(Math.random() * W.stalls.length)];
       if (!walletCanAfford(st.price)) return;
       if (!(await laGoTo('foodStalls', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.stall.meal
       await laWalkLocal([{ x: st.x, z: st.z }]);
       laFace(Math.PI);
       state.speechBubble = `One ${st.food}, please.`;
@@ -1321,10 +1321,10 @@ async function laSnack(W) {
 
 // Pier Pretzel Stand: warm salted pretzel on the pier walkway (paid or free sample fallback)
 async function laPierPretzels(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.snack
       const st = W.pierStalls && W.pierStalls.pierPretzels;
       if (!st) return;
       if (!(await laGoTo('pierPretzels', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.snack
       laFacePier(Math.PI);
       state.moodTitle = 'At the Pier Pretzel Stand';
       state.speechBubble = 'Warm salted pretzels! One pretzel, please.';
@@ -1372,10 +1372,10 @@ async function laCupAndSpoon(tb) {
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
 async function laPierLemonade(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.snack
       const st = W.pierStalls && W.pierStalls.pierLemonade;
       if (!st) return;
       if (!(await laGoTo('pierLemonade', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.snack
       laFacePier(Math.PI);
       state.moodTitle = 'At the Pier Lemonade Stand';
       state.speechBubble = 'Fresh-squeezed lemonade! One tall cup, please.';
@@ -1391,10 +1391,10 @@ async function laPierLemonade(W) {
 
 // Pier Tackle & Bait: browse lures & gear, optionally pick up a brass pier lure souvenir
 async function laPierTackle(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.shop.tackle
       const st = W.pierStalls && W.pierStalls.pierTackle;
       if (!st) return;
       if (!(await laGoTo('pierTackle', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.shop.tackle
       laFacePier(Math.PI);
       state.moodTitle = 'Browsing Pier Tackle & Bait';
       state.speechBubble = 'Shiny lures, bobbers, and pier fishing gear…';
@@ -1564,10 +1564,10 @@ function laBeachIceCream(W, fx, z, Wd, D) {
     }
 // Ice cream: at the walk-up window, then a table outside
 async function laEatIceCream(W) {
-      const t0 = Date.now();   // js/jobtimes.js la.snack
       const s = W.shops.iceCream, it = s.catalog[Math.floor(Math.random() * s.catalog.length)];
       if (!walletCanAfford(it.price)) return;
       if (!(await laGoTo('iceCream', W))) return;
+      const t0 = Date.now();   // js/jobtimes.js la.snack
       const P = (x, zz, y = LA_CURB) => { const p = laShopToLocal(s, x, zz); return { x: p.x, z: p.z, y }; };
       await laWalkLocal([P(-3.6, 2.0)]);
       laFace(laShopYaw(s, Math.PI));
@@ -2090,7 +2090,7 @@ async function laRentBike(W) {
       // on the bike path (js/laboulevard.js) where there is one, keeping right: north in its east lane, south in its west
       const py = laGroundLocal(pr.x1, 0) + 0.2, B = W.bikePath, xn = B ? B.laneN : x, xs = B ? B.laneS : x;
       try {
-        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 4.2, W, { xn, xs, y: py });
+        await laCruiseRide([{ x: xn, z: here.z, y: py }, { x: xn, z: pr.z0 + 30, y: py }, { x: xs, z: pr.z0 + 33, y: py }, { x: xs, z: pr.z1 - 20, y: py }, { x: xn, z: pr.z1 - 23, y: py }, { x: xn, z: here.z, y: py }, here], 5, W, { xn, xs, y: py });
       } finally {
         // off where he got on, the bike left standing; then he lifts it back onto its place on the rack
         await laCruiseCrank(bike, sd, 450);   // (the pedal on his side down, his feet still on them)
@@ -2368,6 +2368,7 @@ async function laSurfRackGive(s, slot, P) {
       await laStockReturn(s.stock, slot);
     }
 // Rent a surfboard at Pacific Surf Co., walk out to the shallow surf, paddle & ride a wave, and return it
+const LA_JOG = 5.6;   // units/s (3.5 m/s): to the water and back from it he jogs, board or no board (it was two minutes' slow walk each way)
 async function laRentSurfboard(W) {
       const s = W && W.shops && W.shops.pacificSurf;
       if (!s || !(laSurfPaid() || walletCanAfford(LA_SURF_RENT)) || laSurferHomeward()) return;   // (dark, a storm, a flat sea, too tired: no board is rented)
@@ -2432,11 +2433,11 @@ async function laRentSurfboard(W) {
         if (laSurferHomeward()) break out;
         state.moodTitle = 'Heading to the surf';
         state.speechBubble = 'Time to catch a wave!';
-        at = 1;
+        at = 1; const t0 = Date.now();   // js/jobtimes.js la.surf.session: from the shop's door till the board is back
         await laWalkLocal([
           { x: pxMid, z: doorP.z, y: py },
           { x: pxMid, z: zSurf, y: py }
-        ]);
+        ], LA_JOG);
         if (laSurferHomeward()) break out;
         await laWalkLocal([offA, offB]);
         at = 2;
@@ -2446,7 +2447,7 @@ async function laRentSurfboard(W) {
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
           ...laSandWay(sandX, dryX, zSurf),
           dry
-        ]);
+        ], LA_JOG);
         await tuck(false);
         if (!laSurferHomeward()) await laWaxBoard();
         if (laSurferHomeward()) break out;
@@ -2457,7 +2458,7 @@ async function laRentSurfboard(W) {
         await laWadeOut(shoreX, zSurf);
         ride = laBoardAfloat();
         carrying = false;
-        tally = await laSurfSession(ride);
+        tally = await laSurfSession(ride, 3, t0);
         // he stands beside it again, his hand on it, and wades in with it
         state.moodTitle = 'Wading out with the board';
         { const b = ride.userData.board; ride = null; carrying = true; laBoardBeside(b); }
@@ -2485,12 +2486,12 @@ async function laRentSurfboard(W) {
           { x: sandX, z: zSurf, y: laGroundLocal(sandX, zSurf) },
           ...laSandWay(sandX, offB.x, zSurf),
           offB
-        ]);
+        ], LA_JOG);
         await tuck(false);
         await laWalkLocal([
           ...(at > 1 ? [offA] : []), ...(at ? [{ x: pxMid, z: zSurf, y: py }, { x: pxMid, z: doorP.z, y: py }] : []),
           doorP
-        ]);
+        ], LA_JOG);
         laFace(laShopYaw(s, Math.PI)); await laWait(900);   // (round to the door while the board still stands upright: its nose goes over ahead of him only then)
         laShowRoomOf(s, true);
         inside = true;
@@ -2534,7 +2535,8 @@ async function laGoSurfing(W) {
         state.moodEmoji = '🌊';
         state.moodTitle = 'Going for a swim in the surf';
         state.speechBubble = 'Wading out to catch a wave!';
-        await laWalkLocal([...laSandWay(p.door.x, way[0].x, zIn), ...way, { x: water.x, z: water.z, y: laGroundLocal(water.x, water.z) }]);
+        await laWalkLocal([...laSandWay(p.door.x, way[0].x, zIn), ...way], LA_JOG);
+        await laWalkLocal([{ x: water.x, z: water.z, y: laGroundLocal(water.x, water.z) }]);
         laFace(laSurferYaw(0, 1));
         await laWait(500);
         await laBodySurfSession(t0);
@@ -2543,7 +2545,7 @@ async function laGoSurfing(W) {
           ...way.slice().reverse(),
           ...laSandWay(way[0].x, p.door.x, zIn),
           { x: p.door.x, z: p.door.z, y: p.door.y !== undefined ? p.door.y : laGroundLocal(p.door.x, p.door.z) }
-        ]);
+        ], LA_JOG);
         state.happiness = Math.min(100, (state.happiness || 0) + 8);
         state.calmLevel = Math.min(100, (state.calmLevel || 0) + 6);
         if (typeof awardScrapbookStamp === 'function') awardScrapbookStamp('la_surf', 'Pacific Beach Surfer', '🏄', 'Bodysurfed a wave off Pacific Beach in LA.');

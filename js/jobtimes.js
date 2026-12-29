@@ -160,38 +160,39 @@ const JOB_TIMES = Object.freeze({
   'shopmaker.item': 30,
 
   // --- Los Angeles ---
-  'la.shop.browse': 10,
-  'la.shop.tryon': 3,                 // one outfit in the fitting room
-  'la.shop.pay': 1,
-  'la.cafe.order': 2,
-  'la.cafe.meal': 20,
-  'la.cafe.coffee': 10,
-  'la.stall.meal': 10,
+  // (Jeremiah, short: at one spot 4 at most, a thing that moves 8, surfing 10, a studio day 20)
+  'la.shop.browse': 4,
+  'la.shop.tryon': 2,                 // one outfit in the fitting room
+  'la.shop.pay': 0.5,
+  'la.cafe.order': 1,
+  'la.cafe.meal': 4,
+  'la.cafe.coffee': 4,
+  'la.stall.meal': 4,
   'la.snack': 3,                      // ice cream, pretzel, lemonade
-  'la.office.shift': 2 * JOB_MIN_H,   // the longest office job (ladowntown.js LA_OFFICE_JOBS: 45-120 min)
+  'la.office.shift': 7,               // the longest office job (ladowntown.js LA_OFFICE_JOBS: 5-7 min), one a day
   'la.atm': 1,
-  'la.park': 15,
-  'la.penthouse.visit': 30,
-  'la.penthouse.viewing': 15,
-  'la.skylounge': 30,
-  'la.viewpoint': 5,                  // pier end, observation deck
-  'la.ride.wheel': 10,
+  'la.park': 4,
+  'la.penthouse.visit': 6,            // lift, coffee, sofa, lift (the sofa under 4)
+  'la.penthouse.viewing': 6,
+  'la.skylounge': 6,                  // lift, binoculars, chair, lift (the chair under 4)
+  'la.viewpoint': 3,                  // pier end, observation deck
+  'la.ride.wheel': 8,
   'la.ride.coaster': 5,
   'la.ride.carousel': 4,
-  'la.arcade': 10,
-  'la.shop.tackle': 5,
-  'la.bike.rental': 5,
-  'la.surf.session': 30,
-  'la.audition': 15,
-  'la.costume': 15,
-  'la.walkoffame': 10,
-  'la.studio.take': 5,                // one film take incl. reset
-  'la.studio.day': 4 * JOB_MIN_H,     // a shooting day
-  'la.penthouse.rest': 30,
-  'la.beach.swim': 20,
-  'la.pier.stroll': 10,
-  'la.dealer.testdrive': 15,
-  'la.dealer.lounge': 5,              // sitting in a showroom car
+  'la.arcade': 4,
+  'la.shop.tackle': 3,
+  'la.bike.rental': 8,
+  'la.surf.session': 10,
+  'la.audition': 4,
+  'la.costume': 4,
+  'la.walkoffame': 4,
+  'la.studio.take': 2,                // one film take incl. reset
+  'la.studio.day': 20,               // a shooting day at most: audition, costume, three takes, no filler
+  'la.penthouse.rest': 4,
+  'la.beach.swim': 8,
+  'la.pier.stroll': 8,
+  'la.dealer.testdrive': 8,
+  'la.dealer.lounge': 3,              // sitting in a showroom car
   'la.kuber.wait': 3,                 // pickup wait
   'la.kuber.km.per': 2,               // city driving ~30 km/h incl. lights
   'la.train.board': 2

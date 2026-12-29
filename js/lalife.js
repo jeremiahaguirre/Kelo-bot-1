@@ -221,7 +221,7 @@ async function laLife(resume = false) {
             // Multi-stop activities can decline credit after reaching an intermediate stop.
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
-              laLifeNow.did.unshift(act.key);
+              if (outcome !== 'noted') laLifeNow.did.unshift(act.key);
               if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
             }
           } catch (e) {
@@ -288,8 +288,9 @@ function laPickActivity(W) {
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
-      // (never the same thing twice running while there is anything else)
-      if (list.length > 1) { const i = list.findIndex(x => x.a.key === laLifeNow.did[0]); if (i >= 0) list.splice(i, 1); }
+      // (never the same thing twice running while there is anything else, nor another thing at the same place)
+      const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
+      if (other.length) list.splice(0, list.length, ...other);
       const total = list.reduce((t, x) => t + x.w, 0);
       if (!total) return null;
       let r = Math.random() * total;
@@ -303,7 +304,17 @@ function laDiscoverHere(id, W = laWorld) {
       if (typeof keloDiscover === 'function') keloDiscover('la', id, W.places[id].name, false);
       if (fresh && typeof playEmote === 'function') playEmote('jump', 2200);
     }
-// A stroll: to a place he likes the look of (preferring undiscovered spots), and a look around
+// A stroll: to a place he likes the look of (preferring undiscovered spots), a look around, and then what one does there
+// (he found the arcade, said its name and walked off again)
+async function laLookRound(W, id) {
+      const L = laLot(id), p = W.places[id], here = laHere(), n = p.node, x = L ? (L.x0 + L.x1) / 2 - here.x : n ? p.door.x - n.x : 0, z = L ? (L.z0 + L.z1) / 2 - here.z : n ? p.door.z - n.z : 0, yaw = Math.hypot(x, z) > 0.3 ? Math.atan2(x, z) : keloGroup.rotation.y;   // (to the place itself)
+      state.moodTitle = `Looking round at ${laPlaceSaid(W, id)}`;
+      try {
+        indoorTrip.pose = () => keloAction('inspect');
+        for (const d of [0, 0.7, -0.7]) { laFace(yaw + d); await laWait(1900); }
+      } finally { indoorTrip.pose = null; }
+      laLeaving(W, id);
+    }
 LA_ACTIVITIES.push({
   key: 'stroll',
   weight: W => {
@@ -321,6 +332,10 @@ LA_ACTIVITIES.push({
     laDiscoverHere(id, W);
     state.speechBubble = `${W.places[id].name}!`;
     await laWait(2500);
+    laLifeNow.did.unshift('stroll');
+    if (!laLifeNow.errand && !laLifeNow.stop && laTrip.phase === 'la' && !(await laDoHere(id, W, false))) { laLifeNow.inAct = true; if (!laLifeNow.errand && !laLifeNow.stop) await laLookRound(W, id); }
+    laLifeNow.arrivedInAct = true;
+    return 'noted';
   }
 });
 
@@ -895,19 +910,22 @@ async function laErrandRunOne() {
     }
 // There, he does what one does there: what he was walking there for when he was asked to take a car, or something of the place's own. (He got out at
 // the bank and walked on to somewhere else)
-async function laDoHere(id, W) {
+async function laDoHere(id, W, say = true) {
       const meant = laLifeNow.meant; laLifeNow.meant = null;
-      if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return;
+      if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
       const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0);
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
-      if (!act) { state.speechBubble = `Here I am, at ${laPlaceSaid(W, id)}!`; await laWait(4000); return; }
+      if (!act) { if (!say) return false; state.speechBubble = `Here I am, at ${laPlaceSaid(W, id)}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;
       try {
-        if (await act.run(W) !== false && laLifeNow.arrivedInAct) { laLifeNow.did.unshift(act.key); if (laLifeNow.did.length > 12) laLifeNow.did.length = 12; }
+        const r = await act.run(W);
+        if (!say && !laLifeNow.arrivedInAct) return false;   // (nothing came of it)
+        if (r !== false && laLifeNow.arrivedInAct) { laLifeNow.did.unshift(act.key); if (laLifeNow.did.length > 12) laLifeNow.did.length = 12; }
       } catch (e) {
         if (e && e.laRedirect) laLifeNow.redirect = false;
         else { if (laTrip.abort) throw e; console.warn('LA activity', act.key, e); await laTurnBack(e, act.key, act.place); }
       } finally { laLifeNow.inAct = false; }
+      return true;
     }
 async function laErrandRunAll() {
       if (laLifeNow.errandRunning) return;

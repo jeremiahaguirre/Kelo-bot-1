@@ -1,0 +1,10 @@
+// how long each thing in LA really takes when played, from his being at its place to his being done with it (the walk there is not counted). Put
+// `const ONLY = ['coast:arcade', ...];` before it for some of them. One line TIME each, in game minutes (30 s of play), and how long he stood at one spot at most
+await enter(false); const W = laWorld; state.wallet.balance = 2000; state.energy = 100; keloHasDiscovered = () => true; laAuditionPass = () => true;
+{ let n = 0; while (n < 60 && laSurfDay(worldNow(), { strength: 0 }, 0) < LA_SURF.day[0] + 0.62 * (LA_SURF.day[1] - LA_SURF.day[0])) { ensureCalendar().epoch -= WORLD_DAY_MS; n++; } }
+N('NOTE all', LA_ACTIVITIES.map(a => a.key).join(' '), '| places with nothing to do', Object.keys(W.places).filter(id => !LA_ACTIVITIES.some(a => a.place === id)).join(' '));
+let arrived = 0, still = 0, most = 0, where = '', p0 = { x: 0, z: 0 }; setInterval(() => { if (!arrived && laLifeNow.arrivedInAct) { arrived = Date.now(); still = 0; most = 0; } const p = keloGroup.position; if (Math.hypot(p.x - p0.x, p.z - p0.z) > 0.6 || laTrip.riding) { p0 = { x: p.x, z: p.z }; still = Date.now(); } else if (arrived && still && Date.now() - still > most) { most = Date.now() - still; where = state.moodTitle; } }, 100);
+const laNoCar = laKuberRide; laKuberRide = async () => false;
+for (const a of LA_ACTIVITIES.filter(a => a.key !== 'stroll' && (typeof ONLY === 'undefined' ? !/^studio:act|home:/.test(a.key) : ONLY.includes(a.key)))) { if (!W.places[a.place]) { N('NOTE no place', a.key); continue; } if (state.la.shift) state.la.shift = null; await near(a.place); laLifeNow.at = a.place; laLifeNow.arrivedInAct = false; laLifeNow.inAct = true; arrived = 0; const b0 = state.wallet.balance; let r; try { r = await a.run(W); } catch (e) { r = 'ERR ' + (e && e.message); } laLifeNow.inAct = false;
+  N('SUM TIME', a.key, arrived ? ((Date.now() - arrived) / 30000).toFixed(1) : 'never arrived', 'min, at one spot', (most / 30000).toFixed(1), '(' + where + ')', 'r', String(r), 'money', (state.wallet.balance - b0).toFixed(2)); await wait(800); }
+window.__over = true; return 'timed';

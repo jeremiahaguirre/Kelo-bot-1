@@ -1912,7 +1912,6 @@ function laRecordWrappedShoot(W, role, takes, still, venueName) {
     }
 
 // Shoot dispatcher: routes backlot roles to the Backlot Street Sets and indoor roles to Sound Stage 2
-// Estimated on-set work in game minutes, separate from travel, make-up and dialogue.
 // R (what of the set he works on): at(i) mark i, yaw to the camera, beats, floor. He runs his lines on the marks, from one to the next, to the empty
 // cameras, and the picture is from between the two: he stood where he had come in, his back to it, for two and a half minutes, and between takes
 // behind the film camera's stand
@@ -1922,10 +1921,12 @@ async function laPrepareTake(take, R = null) {
       const go = () => typeof laLifeNow === 'undefined' || !laLifeNow.stop;
       try {
         if (lines) laRehearseView(R);
-        for (let left = jobMinutesMs(take === 1 ? 5 : 2), k = 0; left > 0; k++) {
+        // (each line once before the first take, two between takes while the crew sets up again: what a take needs, nothing to fill the time)
+        for (let k = 0, n = take === 1 ? Math.max(1, lines) : 2; k < n; k++) {
           if (!go()) return false;
-          const ms = Math.min(lines ? 9000 : 2000, left); left -= ms;
-          if (lines) await laRunLine(R, k, ms); else await laWait(ms);
+          const says = take > 1 ? laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take', 'Crew: back to first marks'][(take - 2) * 2 + k], 5500).catch(() => {}) : null;
+          if (lines) await laRunLine(R, k + (take > 1 ? take : 0), 9000); else await laWait(6000);
+          await says;
         }
         return go();
       } finally { state.moodTitle = title; indoorTrip.pose = null; }
@@ -1998,19 +1999,10 @@ async function laShootStage(W, role) {
       try {
         await laWalkLocal([S(7.0, 1.8, LA_CURB), S(7.0, -2.0), S(3.0, -6.5)]);
         state.moodTitle = `Shooting "${role.title}"`;
-        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
           const lines = { at: markW, yaw: laShopYaw(st, 0), beats: role.beats, floor: LA_CURB + 0.05 };
           if (!await laPrepareTake(take, lines)) return null;
           takes = take;
-          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
-          // lines with the script supervisor, so each take with its reset is a take's real time
-          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
-            const says = laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
-            if (role.beats.length) await laRunLine(lines, k, 7000); else state.speechBubble = 'Running my lines…';
-            await says;
-          });
-          tTake = Date.now();
           await laCaption('Director: "Places, everyone!"', 2000);
           await laWalkLocal([markW(0)], 1.5);
           laFace(laShopYaw(st, 0));
@@ -2268,19 +2260,10 @@ async function laShootBacklot(W, role) {
       const midZ = (bk.bl.z0 + bk.bl.z1) / 2;
       try {
         await laWalkLocal([{ x: fx, z: midZ, y: fy }, { x: fx, z: fz + 10.5 * dir, y: fy }]);
-        let tTake = 0;
         for (let take = 1; take <= 3; take++) {
           const lines = { at: i => marks[i], yaw: baseYaw, beats: role.beats, floor: fy };
           if (!await laPrepareTake(take, lines)) return null;
           takes = take;
-          // between takes (js/jobtimes.js la.studio.take): the crew resets lights and marks while he runs his
-          // lines with the script supervisor, so each take with its reset is a take's real time
-          if (tTake && typeof laJobFill === 'function') await laJobFill('la.studio.take', tTake, async k => {
-            const says = laCaption(['Crew: resetting the lights', 'Make-up: a quick touch-up', 'Script supervisor: notes on the last take'][k % 3], 5000 + Math.random() * 3000);
-            if (role.beats.length) await laRunLine(lines, k, 7000); else state.speechBubble = 'Running my lines…';
-            await says;
-          });
-          tTake = Date.now();
           await laCaption('Director: "Quiet on the backlot — places!"', 2000);
           await laWalkLocal([marks[0]], 1.5);
           laFace(baseYaw);

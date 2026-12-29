@@ -1040,7 +1040,7 @@ const RW_STEP_RUN = {
       // (on the graded road over the pipe, its chute reaches both ends: beside the road it was sent into the ditch he had just dug, and stopped 8 u off)
       if (!(await rwDrive(mixer, rwAlong(e, 0.5), 'Taking the ready-mix to the culvert'))) return 'unreachable';
       rwSay(t, `${t.title}: pouring the headwalls`, 'Forms at each end of the pipe, chute down, pour. The headwalls hold the fill and stop the water washing it out.');
-      await rwWorkMinutes(15);
+      await rwWorkMinutes(RW_STAND_MIN);
       if (typeof useReadyMixFor === 'function') useReadyMixFor('the culvert headwalls');
       J.headwalls = true;
       e.headwalls = true;

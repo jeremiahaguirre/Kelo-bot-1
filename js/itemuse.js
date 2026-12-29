@@ -535,6 +535,63 @@ async function eatStoredFood(name = storedFoodName(), originLabel = 'Hungry') {
     }
 
 // A fire to warm up by on a cold evening: it burns a log
+// The little fire on the beach, laid and lit by hand: the armload down beside him, three splits off it one by one, a match to them, and it grows. (It was
+// all there at once, a flat cone, and he stood by it with idle hands.) Returns its group, or null when he was called away.
+const beachFires = [];
+// Bare sand for it, clear of the sandcastles and boats, with room for him and the armload beside it
+function beachFireSpot() {
+      const clear = (x, z, r) => (typeof obstacleClearAt !== 'function' || obstacleClearAt(x, z, r)) && (typeof vsDrawnNear !== 'function' || !vsDrawnNear(x, z, r)), x0 = 3 + randRange(-1.5, 1.5);
+      for (const d of [0, 1, -1, 2, -2, 3, -3, 4.5, -4.5, 6, -6]) for (const z of [8.4, 9]) { const x = x0 + d; if (typeof siteShoreZ === 'function' && z > siteShoreZ(x) - 0.6) continue; if (clear(x, z, 0.9) && clear(x - 0.85, z, 0.5) && !beachFires.some(f => Math.hypot(f.position.x - x, f.position.z - z) < 2)) return { x, z }; }
+      return { x: x0, z: 8.4 };
+    }
+async function beachFireLay(spot) {
+      const y = keloFloorAt(spot.x, spot.z), f = new THREE.Group(), face = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z), sx = Math.cos(face), sz = -Math.sin(face), stay = ms => keloStay(ms);
+      state.botRotY = face; f.name = 'beachFire'; f.position.set(spot.x, y, spot.z); f.userData.solidPass = 'a little fire he kneels at'; scene.add(f);
+      f.userData.t0 = 0; f.userData.k = 0; f.userData.want = 0; f.userData.out = () => { f.userData.want = 0; f.userData.done = true; }; beachFires.push(f);
+      state.speechBubble = 'Three splits, leaned together, and a match under them.'; renderAllUI();
+      // the armload down at his side
+      const heap = new THREE.Vector3(state.botPos.x + sx * 0.92 + (spot.x - state.botPos.x) * 0.45, 0, state.botPos.z + sz * 0.92 + (spot.z - state.botPos.z) * 0.45); heap.y = keloFloorAt(heap.x, heap.z);
+      for (let i = 0; i < 40 && state.isWalking; i++) await sleep(50);   // (still on his feet the armload was gone out of his arms)
+      if (carriedObject) { carriedObject.userData.jobTool = true; setCarriedObject(null, 0, { to: heap }); await keloHandoffSettled(); }
+      const wood = new THREE.MeshStandardMaterial({ color: 0xb08a58, roughness: 0.95 }), bark = new THREE.MeshStandardMaterial({ color: 0x4a382a, roughness: 1 }); f.userData.wood = [wood, bark];
+      const l = new THREE.Vector3(), r = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), ax = new THREE.Vector3();
+      if (typeof keloDoing === 'function') keloDoing('kneelOver');
+      try {
+        if (!(await stay(1300))) { f.userData.out(); return null; }
+        for (let i = 0; i < 3; i++) {
+          const g = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.6, 9, 1, false, 0, Math.PI), [bark, wood, wood]), b = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.6), wood); b.rotation.y = -Math.PI / 2; a.castShadow = true; g.add(a, b); f.add(g);   // (a round split in two)
+          const t = face + (i - 1) * 2.1, lean = 0.95; q1.setFromEuler(new THREE.Euler(lean, t, 0, 'YXZ')); p1.set(-Math.sin(t) * 0.17, 0.21, -Math.cos(t) * 0.17);
+          q0.setFromEuler(new THREE.Euler(Math.PI / 2, face + 0.2 * i, 0, 'YXZ')); p0.set(heap.x - f.position.x, heap.y - f.position.y + 0.52, heap.z - f.position.z);
+          const c = keloClock(), hold = () => { ax.set(0, 1, 0).applyQuaternion(g.quaternion); g.getWorldPosition(l); r.copy(l).addScaledVector(ax, 0.16); l.addScaledVector(ax, -0.16); return { l, r }; };
+          g.position.copy(p0); g.quaternion.copy(q0); setKeloReach(hold, 6000, { held: true });
+          try { for (let k = 0; k < 1;) { k = Math.min(1, Math.max(0, c() - 350) / 1300); const e = smoothstep(k); g.position.lerpVectors(p0, p1, e); g.position.y += 0.22 * Math.sin(Math.PI * e); g.quaternion.slerpQuaternions(q0, q1, e); await keloNextFrame(); if (state.riding) { f.userData.out(); return null; } } } finally { clearKeloReach(hold); }
+        }
+        // a match under them
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.09, 5), wood), h = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffc56a })); h.position.y = 0.05; m.add(h); f.add(m);
+        const c = keloClock(), at = () => { const k = smoothstep(Math.min(1, c() / 900)); m.position.set(Math.sin(face) * -(0.42 - 0.20 * k), 0.30 - 0.22 * k, Math.cos(face) * -(0.42 - 0.20 * k)); m.rotation.set(1.2, face, 0, 'YXZ'); m.getWorldPosition(r); return { l: null, r }; };
+        setKeloReach(at, 5000, { held: true }); const lit = await stay(1500); f.userData.want = 1; await stay(700); clearKeloReach(at); f.remove(m); if (!lit) { f.userData.out(); return null; }
+      } finally { if (typeof keloDoing === 'function') keloDoing(null); }
+      // his palms out to it
+      f.userData.warm = () => { const t = performance.now() / 1000; for (const [v, s] of [[l, -1], [r, 1]]) keloGroup.localToWorld(v.set(0.17 * s, 0.95 + 0.02 * Math.sin(t * 0.9 + s), 0.52)); return { l, r, own: true }; };
+      return f;
+    }
+function beachFireFrame() {
+      if (!beachFires.length) return; const t = performance.now() / 1000;
+      for (let i = beachFires.length - 1; i >= 0; i--) {
+        const f = beachFires[i], U = f.userData, dt = Math.min(0.1, Math.max(0, t - (U.t0 || t))); U.t0 = t; U.k += Math.sign(U.want - U.k) * Math.min(Math.abs(U.want - U.k), dt / (U.want ? 3 : 6));
+        if (U.want && !U.flames) { U.flames = [[0xf97316, 0.20, 0.62], [0xfbbf24, 0.13, 0.48], [0xfef3c7, 0.07, 0.30]].map(([c, r, h]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9, 1, true).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })); f.add(m); return m; }); U.ember = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12).rotateX(-Math.PI / 2).translate(0, 0.02, 0), new THREE.MeshBasicMaterial({ color: 0x000000 })); f.add(U.ember);
+          // (its light on the sand: fading to nothing at its rim, laid on the ground's own shape)
+          const R = new THREE.RingGeometry(0.01, 2.6, 28, 6).rotateX(-Math.PI / 2), P = R.attributes.position, C = new Float32Array(P.count * 3);
+          for (let n = 0; n < P.count; n++) { const x = P.getX(n), z = P.getZ(n), d = Math.max(0, 1 - Math.hypot(x, z) / 2.6); P.setY(n, keloFloorAt(f.position.x + x, f.position.z + z) - f.position.y + 0.03); C[n * 3] = 0.62 * d * d; C[n * 3 + 1] = 0.26 * d * d; C[n * 3 + 2] = 0.07 * d * d; }
+          R.setAttribute('color', new THREE.BufferAttribute(C, 3)); U.glow = new THREE.Mesh(R, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); f.add(U.glow); }
+        if (U.flames) { U.flames.forEach((m, n) => { m.visible = U.k > 0.01; m.scale.set(U.k * (1 + 0.12 * Math.sin(t * 9 + n)), U.k * (0.85 + 0.22 * Math.sin(t * (11 + n * 3) + n)), U.k * (1 + 0.12 * Math.cos(t * 8 + n))); m.rotation.set(0.06 * Math.sin(t * 6 + n), t * (0.7 + n * 0.3), 0.06 * Math.cos(t * 5 + n)); }); U.glow.visible = U.k > 0.01; const dark = typeof skyDarkness === 'function' ? skyDarkness() : 1; U.glow.material.opacity = U.k * (0.25 + 0.75 * dark) * (0.85 + 0.15 * Math.sin(t * 13) * Math.sin(t * 7.3)); const g = Math.max(U.k, U.done ? 0.35 : 0) * (0.85 + 0.15 * Math.sin(t * 5)); U.ember.material.color.setRGB(0.9 * g, 0.25 * g, 0.04 * g); if (U.wood) U.wood.forEach((m, n) => m.color.lerp(_beachChar, dt * 0.02 * U.k)); }
+        // (the campfire's own lamp shines here meanwhile: one lamp more would have every shader made anew)
+        if (typeof pastimeFire !== 'undefined' && pastimeFire && U.flames) { const L = pastimeFire.light; if (U.k > 0.02) { if (!U.lamp) { U.lamp = true; pastimeFire.away = true; } L.position.set(0, 0.7, 0).applyMatrix4(f.matrixWorld).sub(pastimeFire.group.position); L.intensity = U.k * (2.2 + Math.sin(t * 17) * 0.35 + Math.sin(t * 7.3) * 0.25); } else if (U.lamp) { U.lamp = false; pastimeFire.away = false; L.position.set(0, 0.9, 0); L.intensity = 0; } }
+        if (U.done && U.k <= 0 && camera && [camera.position, keloGroup.position].every(p => Math.hypot(p.x - f.position.x, p.z - f.position.z) > 30)) { beachFires.splice(i, 1); scene.remove(f); f.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+      }
+    }
+const _beachChar = new THREE.Color(0x15110e);
+if (typeof keloEveryFrame === 'function') keloEveryFrame(beachFireFrame);
 async function warmUpByFire(originLabel = 'A Cold Evening') {
       const wood = ownedItemNames().find(n => usableFor(n, 'fire'));
       if (!wood || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
@@ -542,27 +599,26 @@ async function warmUpByFire(originLabel = 'A Cold Evening') {
       let fire = null;
       try {
         if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(wood);
-        const spot = { x: 3 + randRange(-1.5, 1.5), z: 8.4 };
+        const spot = beachFireSpot();
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a fire on the beach';
-        state.targetPos = { x: spot.x - 1.1, z: spot.z };
+        state.targetPos = { x: spot.x - 0.85, z: spot.z };
         state.moodEmoji = '🔥';
         state.moodTitle = 'Making a little fire on the beach';
         renderAllUI();
-        if (!(await walkThere({ x: spot.x - 1.1, z: spot.z }, 'the beach'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
-        if (typeof setCarriedObject === 'function') setCarriedObject(null);
-        if (scene) {
-          fire = new THREE.Group();
-          const log = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 1 });
-          [0, 1.05, 2.1].forEach(a => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.6, 6), log); l.rotation.set(Math.PI / 2, 0, a); l.position.y = 0.06; fire.add(l); });
-          const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 8), new THREE.MeshBasicMaterial({ color: 0xff8a1f, transparent: true, opacity: 0.85 }));
-          flame.position.y = 0.32;
-          fire.add(flame);
-          fire.position.set(spot.x, getIslandGroundHeight(spot.x, spot.z), spot.z);
-          scene.add(fire);
-        }
-        state.microPose = 'normal';
-        if (!(await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('home.warm.fire') : 0)))) return false;   // js/jobtimes.js home.warm.fire
+        if (!(await walkThere({ x: spot.x - 0.85, z: spot.z }, 'the beach'))) { if (typeof setCarriedObject === 'function') setCarriedObject(null); return false; }
+        if (scene && typeof beachFireLay === 'function' && keloGroup) { fire = await beachFireLay(spot); if (!fire) return false; }
+        else if (typeof setCarriedObject === 'function') setCarriedObject(null);
+        state.moodTitle = 'Warming up by the fire';
+        state.speechBubble = 'It caught. Hands out, and listen to it crackle.';
+        renderAllUI();
+        const warm = fire ? fire.userData.warm : null;
+        if (warm) setKeloReach(warm, 60 * 60000, { held: true });
+        state.microPose = fire ? 'crouch_inspect' : 'normal';
+        let sat = false;
+        try { sat = await keloStay(Math.max(8000, typeof jobMs === 'function' ? jobMs('home.warm.fire') : 0)); }   // js/jobtimes.js home.warm.fire
+        finally { if (warm) clearKeloReach(warm); if (state.microPose === 'crouch_inspect') state.microPose = 'normal'; }
+        if (!sat) return false;
         state.calmLevel = Math.min(100, state.calmLevel + 6);
         state.happiness = Math.min(100, state.happiness + 3);
         useUpItem(wood, 1, { why: 'on a fire' });
@@ -575,7 +631,7 @@ async function warmUpByFire(originLabel = 'A Cold Evening') {
         renderAllUI();
         return true;
       } finally {
-        if (fire && scene) { scene.remove(fire); fire.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+        if (fire) fire.userData.out();   // (burns down to embers where it is; cleared once he is far off)
         state.isPracticing = false;
       }
     }

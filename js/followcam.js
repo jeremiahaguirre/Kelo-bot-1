@@ -924,7 +924,7 @@ function fcamToolSide(dt = 0) {
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
 const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 28, pull: 95, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
-const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
+const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, outX: 0, outZ: 0, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
 function fcamCabCast(o, d, near, far, own = fcamCab.own) {
@@ -944,7 +944,9 @@ function fcamCabCost(P, most) {
   if (P.y < C.low || P.y < exploreSolidGroundAt(P.x, P.z) + 0.85 || (C.box && !fcamInBox(C.box, P, -0.45))) return Infinity;
   if (!C.box && fcamTownRoom(P)) return Infinity;
   // (steep down on him where he stands by the door: most of the picture is the top of his head and the ground)
-  { const w = S[0][0]; c += 4 * Math.max(0, Math.atan2(P.y - w.y + 0.3, Math.hypot(P.x - w.x, P.z - w.z)) - 0.75); if (c >= most) return Infinity; }
+  { const w = S[0][0]; c += 4 * Math.max(0, Math.atan2(P.y - w.y + 0.3, Math.hypot(P.x - w.x, P.z - w.z)) - 0.75);
+    // (from the far side of what he gets into or out of he is seen through its windows only: a step aside and he is gone, at the helicopter)
+    const x = P.x - w.x, z = P.z - w.z; c += 0.9 * Math.max(0, -(x * C.outX + z * C.outZ) / (Math.hypot(x, z) || 1)); if (c >= most) return Infinity; }
   for (const [w, k, stop, own] of S) { if (!fcamCabSees(P, w, stop, own)) c += k; if (c >= most) return Infinity; }
   // (what stands before the rest of the picture, nearer than he)
   const m = S[0][0], x = m.x - P.x, z = m.z - P.z, y = m.y - P.y, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y); let n = 0;
@@ -981,8 +983,11 @@ function fcamCabAsk(v, seat, door, dir) {
   const head = p => at(p.x, p.y + 1.9, p.z), way = cab ? cab.steps.map(n => cab.wrap.localToWorld(keloCabStepRoot(cab, n, new THREE.Vector3()))) : [];
   if (!way.length) way.push(at((door.x + sat.x) / 2, (g + sat.y) / 2, (door.z + sat.z) / 2));
   // (and on the ground close in, where he works the door: its leaf stands out past him there)
+  // (and a step out from it: there he stands back as the leaf swings, and that way he walks off. The helicopter's cabin hid him there from the far side)
+  const oh = Math.hypot(door.x - sat.x, door.z - sat.z) || 1, ox = (door.x - sat.x) / oh * 1.1, oz = (door.z - sat.z) / oh * 1.1;
+  C.outX = ox / 1.1; C.outZ = oz / 1.1;
   const s0 = way[0], close = [0.45, 0.85].map(t => [at(door.x + (s0.x - door.x) * t, g + 1.9, door.z + (s0.z - door.z) * t), 1.1, 0.35]);
-  C.seen = [[at(door.x, g + 1.9, door.z), 3, 0.35], ...close, [at(door.x, g + 1, door.z), 0.8, 0.35], ...way.map(p => [head(p), 3 / way.length, 0.35]), [[way[way.length - 1], sat].map(head).reduce((a, b) => at((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), 1, 0.35]];   // (and between the last step and the seat: the combine's auger hid him there)
+  C.seen = [[at(door.x, g + 1.9, door.z), 3, 0.35], ...close, [at(door.x + ox, g + 1.9, door.z + oz), 1.2, 0.35], [at(door.x, g + 1, door.z), 0.8, 0.35], ...way.map(p => [head(p), 3 / way.length, 0.35]), [[way[way.length - 1], sat].map(head).reduce((a, b) => at((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2)), 1, 0.35]];   // (and between the last step and the seat: the combine's auger hid him there)
   C.own = []; C.shut = []; const list = []; if (top) top.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position && o.material) list.push(o); }); fcamLook(list, C.shut); C.seen.push([head(sat), 1.3, 0.35, C.shut], [head(sat), 1, 0.35]);
   // (its door as it will stand open: the leaf swung in between him and the lens as he climbed)
   const D = top && top.userData.door, K = D && typeof keloDoorOf === 'function' ? keloDoorOf(top) : null, a = D ? D.rotation.y : 0;
@@ -1016,9 +1021,10 @@ function fcamCabStep(dt) {
   if (!C.on && !c && ride && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
   if (c && !(C.on && C.climb === c)) {
     const v = of(c.id), out = c.dir === 'out'; if (!v) return false;
-    // (known already, unless he gets out at another place than was thought)
-    if (!(out && C.id === c.id && C.dir === 'out' && Math.hypot(C.x - c.to.x, C.z - c.to.z) < 1)) fcamCabAsk(v, out ? c.from : c.to, out ? c.to : c.from, c.dir);
-    const there = C.on && C.spot && C.id === c.id && C.dir === c.dir;
+    // (known already, unless he gets out at another place than was thought; asked before it is looked for anew: that writes the way he goes, and the place he had got in
+    // by was taken for the one to get out by, on the far side of the helicopter)
+    const known = out && C.id === c.id && C.dir === 'out' && Math.hypot(C.x - c.to.x, C.z - c.to.z) < 1, there = known && C.on && C.spot;
+    if (!known) fcamCabAsk(v, out ? c.from : c.to, out ? c.to : c.from, c.dir);
     C.x = out ? c.to.x : c.from.x; C.z = out ? c.to.z : c.from.z; C.on = true; C.climb = c; C.t = 0; C.since = 0; if (!there) { C.spot = null; C.v = 0; }
   }
   if (C.on) {

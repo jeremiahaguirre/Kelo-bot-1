@@ -72,3 +72,8 @@ test('he outside, the lens shut in the shed with its place free: one cut to his 
   const r = go(false); assert.equal(r.V.cuts, 1); assert.ok(r.t > 0.6 && r.t < 1.1, 'after ' + r.t); assert.ok(r.V.p.z < 0, 'on the open side'); assert.equal(r.seen, 0); assert.equal(r.again, false);
   assert.equal(go(true).V.cuts, 0);
 });
+test('in and out again without having driven: the place to get out by is looked for anew, not the one he got in by', () => {
+  const w = world([], { x: -14, y: 6, z: 0 }), C = w.ctx.R.C, k = w.ctx.keloGroup.position; w.ctx.look(false); w.ctx.state.riding = 'v1'; w.ctx.vehClimb = { id: 'v1', dir: 'in', from: { x: 2, z: 2.6 }, to: { x: 2, z: 0 } }; k.set(2, 0, 2.6);
+  const go = n => { for (let i = 0; i < n; i++) { w.ctx.T += 33; if (w.ctx.R.step(1 / 30)) w.ctx.R.lens(w.view, { x: k.x, y: 1.6, z: k.z }, 1 / 30); } }; go(60); assert.ok(C.spot); w.ctx.vehClimb = null; k.set(2, 1, 0); go(30);
+  w.ctx.state.riding = null; w.ctx.vehClimb = { id: 'v1', dir: 'out', from: { x: 2, z: 0 }, to: { x: 2, z: -2.6 } }; go(60); assert.equal(C.dir, 'out'); assert.ok(!hidden(w, V(2, 1.9, -2.6)), 'the door on the other side is seen from ' + JSON.stringify(w.view.p)); assert.ok(w.view.p.z < -2.6, 'on his side: ' + JSON.stringify(w.view.p));
+});

@@ -959,10 +959,12 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
         reached = true;
       } finally {
         if (stop) stop(reached);
+        // (beside the end of this stretch: he went to the far end of the runway with it each time, 600 u, and back)
+        const at = rwAlong(e, f1), here = { ...e, toX: at.x, toZ: at.z };
         // (and the sprayer: the truck, the paver and the roller come next)
-        if (reached && pushed && typeof pushAside === 'function') await pushAside(e, (e.width || RW_LANE_UNITS) / 2 + 8);
+        if (reached && pushed && typeof pushAside === 'function') await pushAside(here, (e.width || RW_LANE_UNITS) / 2 + 8);
         // (the survey kit out of the way of the machines that come next)
-        if (reached && !pushed && gearKey === 'survey' && typeof jobToolAside === 'function') await jobToolAside(e, null, (e.width || RW_LANE_UNITS) / 2 + 8);
+        if (reached && !pushed && gearKey === 'survey' && typeof jobToolAside === 'function') await jobToolAside(here, null, (e.width || RW_LANE_UNITS) / 2 + 8);
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         state.microPose = 'normal';
       }

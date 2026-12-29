@@ -81,3 +81,13 @@ Repeats: lawn floor 13610, 14262, 14658, 14906, 15454; scooter dock 14006, 14064
 | 16736 | NetNode | out for Pass Road, back in from the step, out again at 16764 | mind | log |
 | 16378 | cafe | floor is gravel for one picture as he leaves (the same cure as NetNode's floor) | camera | see below |
 | 17856 | lake | walks in to the top of his head, stands 4 s, out again | mind | no |
+## seed 23, 8750 to 10634 s (11:51 to 12:54). NO farm work yet, only the gate and the empty grain truck. Mowing the lawn (9834 to 9992) looks right
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 10018 to 10032 | (2.5,-16) | black lamp post right before the lens, hides him 14 s | camera | no |
+| 9576 to 9626 | (370,-88) | beside the grain truck: the lens near and far five times, his head half the picture | camera | no |
+| 9642 to 9652 | farm gate | to and fro through the open gate, four times in 6 s | walking | log of helper |
+| 8870 to 8918 | grader | "home", down, up again, driven 85 m to another place | driving | log of helper |
+| 10270 to 10308 | Trade Counter (-46,-19) | sells 38 s to a bare wall, empty hand held out | poses, place | no |
+| 8860, 8790 | grader | gets out: building parts, or only a dark wall in the picture | camera | no |
+Repeats: 9062 bench veil; 9508 grain truck in the crop; 9716, 10564 hops for practice; 9588 tidy-up empty handed; 9778 through the railway bank; 10108, 10400 scooter dock.

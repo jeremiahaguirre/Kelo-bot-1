@@ -107,6 +107,14 @@
   function boxOf(geo, m) { if (!geo.boundingBox) geo.computeBoundingBox(); return new THREE.Box3().copy(geo.boundingBox).applyMatrix4(m); }
   function allBox(o) { const B = new THREE.Box3(), e = o.instanceMatrix.array, g = o.geometry, v = new THREE.Vector3(); if (!g.boundingSphere) g.computeBoundingSphere(); const w = o.matrixWorld.elements, big = Math.hypot(w[0], w[1], w[2]), r0 = g.boundingSphere.radius + g.boundingSphere.center.length(); for (let i = 0; i < o.count; i++) { const q = i * 16, sc = Math.max(Math.hypot(e[q], e[q + 1], e[q + 2]), Math.hypot(e[q + 4], e[q + 5], e[q + 6]), Math.hypot(e[q + 8], e[q + 9], e[q + 10])) * big, r = r0 * sc; if (sc < 1e-6) continue; v.set(e[q + 12], e[q + 13], e[q + 14]).applyMatrix4(o.matrixWorld); B.expandByPoint(new THREE.Vector3(v.x - r, v.y - r, v.z - r)); B.expandByPoint(new THREE.Vector3(v.x + r, v.y + r, v.z + r)); } return B; }
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
+  // A work glove he WEARS (js/weldgloves.js: leather, welding, nitrile: an object of its own, laid on his hand every frame). By where it is, not by its name
+  // alone: a pair lying on a bench beside him is a thing like any other. (The mixer "stood 67 cm in something" on the open road: his own leather gloves)
+  const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3();
+  function onHisHand(o) {
+    while (o && !/Glove (left|right|l|r)$/.test(o.name || '')) o = o.parent; if (!o || typeof keloLeftHand === 'undefined') return false;
+    o.updateWorldMatrix(true, false); _g1.setFromMatrixPosition(o.matrixWorld);
+    return [keloLeftHand, keloRightHand].some(h => { h.updateWorldMatrix(true, false); return _g1.distanceTo(_g2.setFromMatrixPosition(h.matrixWorld)) < 0.45; });
+  }
   function gather(x, z, reach) {
     const out = [], own = new Set([keloGroup]);
     if (typeof carriedObject !== 'undefined' && carriedObject) own.add(carriedObject);
@@ -238,6 +246,7 @@
       if (deep <= S.tol || !shown(it.o)) continue;
       const on = climb && under(it.o, climb), through = on ? climbTouch(it, body, seat) : null; if (through) { deep = through.deep; part = through.part; }
       if (ride && under(it.o, ride) && !through) continue;
+      if (onHisHand(it.o)) continue;
       { let q = it.o, held = false; while (q && !held) { held = Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (held && Math.hypot(it.box.getCenter(new THREE.Vector3()).x - px, it.box.getCenter(new THREE.Vector3()).z - pz) < 2) continue; }   // (worn, or in his hands)
       if ((typeof carriedObject !== 'undefined' && carriedObject && under(it.o, carriedObject)) || under(it.o, keloGroup)) continue;
       const trip = typeof indoorTrip !== 'undefined' && indoorTrip.active, how = through ? 'climbing ' + vehClimb.dir : ride ? 'riding' : trip && indoorTrip.seated ? 'seated' : on || (trip && indoorTrip.into && under(it.o, indoorTrip.into)) || offTruck(it.o) ? 'boarding' : lying ? 'lying' : bent && (moved < 0.01 || (trip && !indoorTrip.path)) ? 'seated' : moved < 0.002 ? 'standing' : trip && indoorTrip.path ? 'indoor walk' : keloSim.walking && !trip ? 'outdoor walk' : trip ? 'indoor script' : 'script ' + who();
@@ -335,7 +344,7 @@
     if (state.riding || !(typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip.path : typeof keloSim !== 'undefined' && keloSim.walking)) return;
     S.arms.walking += ms; let any = false; const held = typeof carriedObject !== 'undefined' && carriedObject;
     for (const [E, H] of [[keloLeftElbow, keloLeftHand], [keloRightElbow, keloRightHand]]) { E.getWorldPosition(A1); H.localToWorld(A2.set(0, -KELO_PALM, 0));
-      for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held))) continue;
+      for (const it of items) { const d = depth(it, A1, A2, R_ARM); if (d <= S.tol || under2(it.o, keloGroup) || (held && under2(it.o, held)) || onHisHand(it.o)) continue;
         let q = it.o, own = false; while (q && !own) { own = !q.visible || Boolean(q.userData && (q.userData.heldTool || q.userData.grips || q.userData.grip)) || /^(heatGlove|nitrileGlove|glass_tool_|glove)/.test(q.name || ''); q = q.parent; } if (own) continue;
         any = true; const c = it.box.getCenter(new THREE.Vector3()), k = (it.name || 'unnamed ' + it.geo.type) + ' @' + c.x.toFixed(1) + ',' + c.z.toFixed(1), l = S.arms.things.get(k) || { ms: 0, d: 0 }; l.ms += ms; if (d > l.d) { l.d = d; l.at = [keloGroup.position.x, keloGroup.position.z].map(v => +v.toFixed(2)); l.step = S.step; } S.arms.things.set(k, l); } }
     if (any) S.arms.ms += ms;
@@ -410,7 +419,7 @@
       const own = new Set([g, keloGroup, vehicleMeshes[v.id]]); ownOf(v, own); if (typeof farmImplMeshes !== 'undefined' && state.farm) { const F = state.farm; if (F.hitch && F.hitch.vid === v.id) own.add(farmImplMeshes[F.hitch.impl]); if (F.headerOn && v.kind === 'combine') own.add(farmImplMeshes.header); } if (/^haul-/.test(v.id)) rig.forEach(q => { const m = meshOf(q.id); if (m) own.add(m); }); if (v.trailer && vehicleMeshes[v.trailer]) own.add(vehicleMeshes[v.trailer]); (state.vehicles || []).forEach(w => { if ((w.towedBy === v.id || w.id === v.towing || w.id === v.towedBy || w.hitchedTo === v.id || w.on === v.id || v.on === w.id) && vehicleMeshes[w.id]) own.add(vehicleMeshes[w.id]); });
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
-        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
+        let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || state.riding === v.id && onHisHand(it.o) || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
         // (the cattle aboard the livestock hauler are its load; all of a kind are one instanced mesh: told by where they stand)
         if (rig.some(q => q.id === v.id) && typeof farmHaulV !== 'undefined' && /^cattle:/.test(it.o.name) && (farmHaulV.aboard || []).some(q => Math.hypot((it.box.min.x + it.box.max.x) / 2 - q.x, (it.box.min.z + it.box.max.z) / 2 - q.z) < 1.5)) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;

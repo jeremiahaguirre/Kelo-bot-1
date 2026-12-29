@@ -772,15 +772,15 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // for sale: a sign over the lobby entrance and a banner on the penthouse's south glass; his name once his
       const sale = laPolSignNight(W, 'PENTHOUSE · FOR SALE', laM(2.4), laM(0.45), { bg: '#b91c1c', fg: '#ffffff', on: 0.8, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
-      sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, tb.z1 + 0.2); W.group.add(sale);
+      laSignBack(sale); sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, tb.z1 + 0.2); W.group.add(sale);
       const banner = laPolSignNight(W, 'PENTHOUSE FOR SALE', laM(8.0), laM(1.2), { bg: '#b91c1c', fg: '#ffffff', on: 0.9, day: 0.15, family: 'Arial Black, Arial, sans-serif' });
-      banner.position.set(laM(6), roomH * 0.55, 0.08); frame.add(banner);
+      laSignBack(banner); banner.position.set(laM(6), roomH * 0.55, 0.08); frame.add(banner);
       const plate = laPolSignNight(W, 'PENTHOUSE · KELO-1', laM(2.4), laM(0.45), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
-      plate.position.copy(sale.position); W.group.add(plate);
+      laSignBack(plate); plate.position.copy(sale.position); W.group.add(plate);
       yield;
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
-        out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 },   // (at the espresso machine, the middle of the run)
+        out: { x: 0, z: zf + 1.6 }, hall: { x: -2.5, z: zf + 2.1 }, kitchen: { x: islandX + 0.95, z: kitZ - 0.625 }, spout: 0.735,   // (at the espresso machine, the middle of the run)
         living: { x: -4.95, z: -7.0 }, sofaFront: { x: -4.95, z: sofa.z }, seat: { x: -4.08, z: sofa.z }, glass: { x: -4.95, z: -0.9 },
         // (to the bed: before the core, past the stair and the dining table, in at the bedroom's door, up to the bed's south side)
         toBed: [{ x: 5.0, z: zf + 2.1 }, { x: 5.1, z: zW + 0.7 }, { x: 5.1, z: zW - 0.7 }], byBed: { x: bedX + 0.1, z: bedZ + 0.965 + 0.5 }, inBed: { x: bedX - 0.62, z: bedZ + 0.42 }, bedView: { x: bedX + 2.4, z: bedZ + 2.5 }
@@ -833,9 +833,11 @@ async function laPenthouseDown(ph) {
       await laWalkLocal([laPhAt(ph, ph.spots.out), { x: L.x, z: L.z, y: L.y1 }], 1.2);
       laFace(0);
       laShowRoomOf(ph, false);
+      state.moodTitle = 'Taking the lift down Tower B';
       laLiftRoom(L, 'cab');
       await laSkyLiftRide(L, false);
       laLiftRoom(L, 'lobby');
+      state.moodTitle = 'Leaving Tower B';
       await laWalkLocal([L.shaftFront, L.lobbyIn, L.door], 1.2);
       laLiftRoom(L, null);
     }
@@ -905,6 +907,7 @@ async function laVisitPenthouse(W) {
         state.moodTitle = 'Going up to his penthouse';
         state.speechBubble = 'Home, high above LA!';
         await laTowerEstablishing(L, '🏙️ Tower B: his penthouse is the top floor');
+        laKitchenCup(ph);
         await laPenthouseUp(ph);
         state.moodTitle = 'In his penthouse';
         const tired = laPenthouseTired();
@@ -913,9 +916,7 @@ async function laVisitPenthouse(W) {
         await laWalkLocal([A(S.hall), A(S.kitchen)], 1.2);
         laFace(laShopYaw(ph, Math.PI / 2));
         state.moodTitle = 'Making a coffee in his kitchen';
-        indoorTrip.pose = () => keloAction('machine');
-        await laWait(5000);
-        indoorTrip.pose = null;
+        await laKitchenCoffee(ph);
         // the sofa, facing west to the sea
         await laWalkLocal([A(S.hall), A(S.living), A(S.sofaFront)], 1.2);
         laFace(laShopYaw(ph, -Math.PI / 2));
@@ -955,6 +956,7 @@ async function laPenthouseViewing(W, pay) {
         state.moodEmoji = '🏙️';
         state.moodTitle = 'Going up to see the penthouse';
         await laTowerEstablishing(L, '🏙️ Tower B: the penthouse for sale is the top floor');
+        laKitchenCup(ph);
         await laPenthouseUp(ph);
         up = true;
         state.moodTitle = 'Looking round the penthouse';
@@ -1056,6 +1058,7 @@ async function laVisitSkyLounge(W) {
         laLiftRoom(L, 'cab');
         await laSkyLiftRide(L, false);
         laLiftRoom(L, 'lobby');
+        state.moodTitle = 'Leaving Tower A';
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
         await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
@@ -1115,12 +1118,13 @@ function* laBuildCafe(W) {
       const tables = [], shade = new THREE.MeshStandardMaterial({ color: 0xf5f5f4, roughness: 0.9, side: THREE.DoubleSide }); shade.userData.finish = 'canvas';   // (cloth: without a finish of its own it was given stone, spotted like a cow)
       for (let i = 0; i < 4; i++) {
         const x = L.x0 + 1.8 + (i % 2) * 0.0, z = L.z0 + 3 + i * ((L.d - 6) / 3);
-        laCyl(g, 0.7, 0.7, 0.06, M.white, x, 1.05, z, 14); laCyl(g, 0.06, 0.06, 1.0, M.steel, x, 0.53, z, 6); laCyl(g, 0.04, 0.04, 2.6, M.steel, x, 2.1, z, 6);
+        laCyl(g, 0.04, 0.04, 3.0, M.steel, x, 1.75, z, 6);
         const um = new THREE.Mesh(new THREE.ConeGeometry(1.6, 0.5, 10), shade); um.position.set(x, 3.3, z); um.castShadow = true; g.add(um);
-        intChairLA(g, x, z - 1.3, 0);
-        tables.push({ x, z });
+        intChairLA(g, x, z - LA_TABLE.cafe.at, 0);
+        tables.push({ x, y: LA_CURB + 0.06, z });
       }
       laMergeStatic(g);
+      laTables(g, 'cafe', tables);
       W.group.add(g);
       W.done.cafe = true;
       W.cafe = { tables, counter: { x: L.x0 + 4.2, z: L.cz }, door: { x: L.x0 - 1.2, z: L.cz } };
@@ -1141,7 +1145,7 @@ function laBuildStationSurrounds(W) {
       laBox(g, 0.12, lv * 4.4, 3.0, M.glass, gl.x0 + 0.5, (lv * 4.4) / 2, gl.z1 - 3.0, { shadow: false });
       const gLamp = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
       [-1, 1].forEach(sd => { laCyl(g, 0.08, 0.1, 4.0, M.steel, gl.cx, lv * 4.4 + 2.0, gl.cz + sd * (gl.d * 0.28), 8); laBox(g, 0.6, 0.16, 0.3, gLamp, gl.cx, lv * 4.4 + 4.05, gl.cz + sd * (gl.d * 0.28), { shadow: false }); });
-      const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
+      const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); laSignBack(ps, true); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
       // (the footbridge over Station Street to the hall: js/labridge.js)
       // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
@@ -1167,7 +1171,7 @@ function laBuildStationSurrounds(W) {
         const t = laCarModel(0xfacc15), x = ox - mx * Math.cos(f), z = nc.z + mz * Math.sin(f);
         t.position.set(x, 0.12, z); t.rotation.y = Math.atan2(-mz * Math.cos(f), mx * Math.sin(f)); g.add(t);
       });
-      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
+      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); laSignBack(taxiSign, true); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
       laCyl(g, 0.06, 0.06, 2.4, M.steel, nl.x0 + 0.6, 1.3, nc.z - 13.4, 8);
       const sl = { x0: S(1668, 0).x, x1: S(1738, 0).x, z0: S(0, 1118).z, z1: S(0, 1165).z }, sc = { x: (sl.x0 + sl.x1) / 2, z: (sl.z0 + sl.z1) / 2 };
       laBox(g, sl.x1 - sl.x0, 0.04, sl.z1 - sl.z0, M.asphalt, sc.x, 0.1, sc.z, { shadow: false });
@@ -1183,16 +1187,16 @@ function laBuildStationSurrounds(W) {
     }
 
 // --- Oceanfront park (L-101) ------------------------------------------------------------------------------------
+const LA_TERRACE = { step: 0.45, at: 11.5 };   // units: how high a step is, where he sits on the lowest (from the circle's middle, west)
 function* laBuildPark(W) {
       const M = laMaterials(), L = laLot('park'), g = new THREE.Group();
       g.name = 'la-park';
       const z1 = laSheet(0, 1488).z, d = z1 - L.z0, cz = (L.z0 + z1) / 2;
-      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.9 }), sandP = laFloor('sand');
+      const turf = new THREE.MeshStandardMaterial({ color: 0x79a84e, roughness: 0.96 }), path = laFloor('concrete', { size: null, color: 0xd6cfc2 }), sandP = laFloor('sand');
       if (typeof finishMaterial === 'function') {   // (every level: the drawn finish; photo sets only Medium/High)
         finishMaterial(turf, 'leaf');
-        finishMaterial(path, 'stone');
       }
-      turf.userData.laTile = 6; path.userData.laTile = 4;
+      turf.userData.laTile = 6;
       if (!(typeof laLookLawn === 'function' && laLookLawn(W, g, L.w, 0.14, d, L.cx, 0.07, cz, 0x79a84e))) laBox(g, L.w, 0.14, d, turf, L.cx, 0.07, cz, { shadow: false });
       yield;
       // meandering paths (gentle curves as short straight pieces)
@@ -1225,8 +1229,13 @@ function* laBuildPark(W) {
       yield;
       // the performance circle with terraced seating (south-west of the lawn)
       const pc = { x: L.x0 + 84, z: L.z0 + 72 };
-      laCyl(g, 9.0, 9.0, 0.25, new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 0.8 }), pc.x, 0.2, pc.z, 32);
-      for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.RingGeometry(10.5 + i * 2.1, 12.3 + i * 2.1, 32, 1, Math.PI * 0.95, Math.PI * 1.1).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.8, side: THREE.DoubleSide })); ring.position.set(pc.x, 0.45 + i * 0.45, pc.z); g.add(ring); }
+      laCyl(g, 9.0, 9.0, 0.25, laFloor('flags', { color: 0xbfb6a8 }, pc.x, pc.z), pc.x, 0.2, pc.z, 48);
+      // (three solid steps, each from the lawn up: they were thin sheets hanging over the grass)
+      const terrace = laFloor('concrete', { size: null, color: 0xd6cfc2 });
+      for (let i = 0; i < 3; i++) {
+        const r0 = 10.5 + i * 2.1, h = LA_TERRACE.step * (i + 1), a0 = Math.PI * 0.95, a1 = a0 + Math.PI * 1.1, sh = new THREE.Shape(); sh.absarc(0, 0, r0 + 2.1, a0, a1, false); sh.absarc(0, 0, r0, a1, a0, true);
+        const ring = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 40 }).rotateX(-Math.PI / 2), terrace); ring.position.set(pc.x, 0, pc.z); ring.castShadow = ring.receiveShadow = true; g.add(ring);
+      }
       yield;
       // organic multi-cluster trees on the lawn
       const treeMat = new THREE.MeshStandardMaterial({ color: 0x4e7d35, roughness: 0.85 }), trunk = new THREE.MeshStandardMaterial({ color: 0x6b4f3a, roughness: 0.92 });
@@ -1245,15 +1254,15 @@ function* laBuildPark(W) {
       const csSign = laSignPlane('RESTROOMS', 3.4, 0.55, { bg: '#1e293b', fg: '#f8fafc' }); csSign.position.set(L.x0 + 190, 3.6, L.z0 + 13.55); g.add(csSign);
       yield;
       // the food truck plaza (east, next to Pacific Motors): paved, three trucks, picnic tables
-      laBox(g, 34, 0.05, 42, path, L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
+      laBox(g, 34, 0.05, 42, laFloor('paving', { size: [0.9, 0.9], color: 0xcfc7b8 }, L.x0 + 173, L.z0 + 41), L.x0 + 190, 0.19, L.z0 + 62, { shadow: false });
       const trucks = [[0xf97316, 'TACOS'], [0x22c55e, 'GREENS'], [0xec4899, 'CREPES']];
-      const truckWinGlow = laPolNightMat(W, { color: 0x1f2937, emissive: 0xffe4a8, on: 1.4, day: 0.1 });
+      const truckWinGlow = laPolNightMat(W, { color: 0xe9ddc4, emissive: 0xffd9a0, on: 0.1, day: 0.06, roughness: 0.8, metalness: 0 });   // (the kitchen's back wall: lit by the lamp over the hatch. A shining wall was a white sheet, the cook black before it)
       const grillPuffs = [];
       const vaporGeo = new THREE.SphereGeometry(0.18, 6, 5);
       const vaporMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.24, depthWrite: false });
-      W.parkTrucks = [];
+      W.parkTrucks = []; const hatchLamps = [];
       trucks.forEach(([c, n], i) => {
-        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = laFoodTruckModel(c, truckWinGlow);   // (js/lamotors.js, real size)
+        const x = L.x0 + 202, z = L.z0 + 46 + i * 12, t = laFoodTruckModel(c, truckWinGlow, W);   // (js/lamotors.js, real size)
         const sgn = laPolSignNight(W, n, 2.6, 0.6, { bg: '#ffffff', fg: '#' + c.toString(16).padStart(6, '0'), on: 1.0, day: 0.1 }); sgn.position.set(-1.6, 4.55, -1.95); sgn.rotation.y = Math.PI; t.add(sgn);
         for (let v = 0; v < 2; v++) {
           const vp = new THREE.Mesh(vaporGeo, vaporMat.clone());
@@ -1263,8 +1272,10 @@ function* laBuildPark(W) {
         t.position.set(x, 0, z); t.rotation.y = Math.PI / 2; g.add(t);
         W.parkTrucks.push({ x: x - 3.9, z: z + 1.6, name: n, ...LA_TRUCK_FOOD[i] });   // (before its hatch, which is behind the truck's middle)
         // (the cook behind the hatch, on the truck's floor 0.62 m up: tools/blender/la-vehicles/foodtruck.py)
-        (W.servers = W.servers || []).push({ x: x - 0.78 * LA_U, y: 0.62 * LA_U, z: z + 0.22 * LA_U, yaw: -Math.PI / 2, k: [6, 9, 3][i] });
+        (W.servers = W.servers || []).push({ x: x - 0.78 * LA_U, y: 0.62 * LA_U, z: z + 0.22 * LA_U, yaw: -Math.PI / 2, k: [6, 9, 3][i], lamp: { g: t, a: LA_TRUCK_LAMP[0], b: LA_TRUCK_LAMP[1] }, lampOn: LA_HATCH.truck });
+        hatchLamps.push({ g: t, a: LA_TRUCK_LAMP[0], b: LA_TRUCK_LAMP[1] });
       });
+      laHatchLight(W, truckWinGlow, hatchLamps, LA_HATCH.truck);
       W.ticks.push(t => {
         grillPuffs.forEach(p => {
           const u = (t * 0.45 + p.phase) % 1;
@@ -1274,9 +1285,8 @@ function* laBuildPark(W) {
         });
       });
       W.parkTables = [];
-      for (let i = 0; i < 4; i++) { const x = L.x0 + 180 + (i % 2) * 8, z = L.z0 + 72 + Math.floor(i / 2) * 7; W.parkTables.push({ x, z, out: i < 2 ? -1 : 1 }); laBox(g, 3, 0.1, 1.2, M.boardwalk, x, 1.0, z); [-1, 1].forEach(s2 => laBox(g, 3, 0.08, 0.4, M.boardwalk, x, 0.55, z + s2 * 1.0));
-        // (its frame: two crossed pairs of legs, the bearer the benches lie on, the one under the top; it hung in the air)
-        [-1.05, 1.05].forEach(dx => { [-1, 1].forEach(s2 => laBox(g, 0.14, 0.92, 0.07, M.boardwalk, x + dx, 0.57, z + s2 * 0.42, { rx: -s2 * 0.42 })); laBox(g, 0.07, 0.14, 2.3, M.boardwalk, x + dx + 0.1, 0.44, z); laBox(g, 0.07, 0.1, 1.1, M.boardwalk, x + dx, 0.91, z); }); }
+      for (let i = 0; i < 4; i++) W.parkTables.push({ x: L.x0 + 180 + (i % 2) * 8, y: 0.215, z: L.z0 + 72 + Math.floor(i / 2) * 7, out: i < 2 ? -1 : 1 });
+      laTables(g, 'picnic', W.parkTables);
       yield;
       // benches and lamps along the paths
       const parkLampMat = laPolNightMat(W, { color: 0xfff8e6, emissive: 0xffd98e, on: 2.2, day: 0.1 });
@@ -1296,7 +1306,7 @@ function* laBuildPark(W) {
       laPlace(W, 'parkTrucks', 'the food trucks', { x: L.x0 + 190, z: L.z0 + 60, y: 0.2 }, [{ x: L.x0 + 176, z: L.z0 - 0.6, y: LA_CURB }, { x: L.x0 + 176, z: L.z0 + 44, y: 0.2 }], { joinAt: { x: L.x0 + 176, z: L.z0 - 0.6 } });
     }
 
-// Lunch from one of the three trucks: ordered at its hatch, handed down by the cook, eaten on a picnic bench, his back to the table
+// Lunch from one of the three trucks: ordered at its hatch, handed down by the cook, eaten at a picnic table
 const LA_TRUCK_FOOD = [{ food: 'Fish tacos', price: 9, fill: 18 }, { food: 'Garden salad', price: 10, fill: 16 }, { food: 'Strawberry crepe', price: 8, fill: 15 }];
 const laTruckCan = () => walletCanAfford(8);
 async function laParkFood(W) {
@@ -1311,20 +1321,51 @@ async function laParkFood(W) {
       if (!walletSpend(t.price, `${t.food} (park food truck)`, 'la-food')) { state.speechBubble = 'Not enough in my wallet. Maybe later.'; return; }
       await laTake(laItemModel({ name: t.food, model: t.food, color: 0xd97706 }), new THREE.Vector3(t.x + 1.3 + LA_ORIGIN.x, 2.05, t.z + LA_ORIGIN.z), { served: true });
       state.moodTitle = 'Finding a bench for his lunch';
-      const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], front = tb.z + tb.out * 1.95;
-      await laWalkLocal([{ x: t.x - 1.2, z: t.z, y }, { x: laTruckLane(W), z: t.z, y }, { x: laTruckLane(W), z: front, y }, { x: tb.x, z: front, y }]);
-      const stood = { ...indoorTrip.pos };
-      laFace(tb.out > 0 ? 0 : Math.PI);
-      await laTakeSeat({ x: tb.x + LA_ORIGIN.x, y: 0.63 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + tb.out * 1.0 + LA_ORIGIN.z });
+      // (round to the bench's open end; down on it with his back along it, then round on it, his legs in under the table)
+      const tb = W.parkTables[Math.floor(Math.random() * W.parkTables.length)], T = LA_TABLE.picnic, at = tb.z + tb.out * T.at, front = tb.z + tb.out * 2.1, end = tb.x + T.end + 0.6;
+      await laWalkLocal([{ x: t.x - 1.2, z: t.z, y }, { x: laTruckLane(W), z: t.z, y }, { x: laTruckLane(W), z: front, y }, { x: end, z: front, y }, { x: end, z: at, y }]);
+      const yaw = tb.out > 0 ? Math.PI : 0;
+      const seat = await laTableSeat({ x: tb.x + T.along + LA_ORIGIN.x, y: tb.y + T.bench - (KELO_LEG_Y - KELO_THIGH_R), z: at + LA_ORIGIN.z, yaw, turn: tb.out > 0 ? Math.PI / 2 : -Math.PI / 2, top: tb.y + T.top, edge: T.at - T.half, table: tb });
       await laWait(500);
-      await laEatIt(t.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', 'Grass, trees and lunch.', 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
-      await laLeaveSeat(stood);
+      await laEatIt(t.food, { seated: true, table: seat, key: 'la.stall.meal', t0, lines: [`Mmm, ${t.food.toLowerCase()} in the park.`, 'I can smell the next one frying.', 'Grass, trees and lunch.', 'Good stuff.'], done: () => laEatTreat({ fill: t.fill }) });
+      await seat.up();
       laLeaving(W, 'parkTrucks');
-      await laWalkLocal([{ x: laTruckLane(W), z: front, y }, { x: laTruckLane(W), z: door.z, y }, { x: door.x, z: door.z, y }]);
+      await laWalkLocal([{ x: end, z: front, y }, { x: laTruckLane(W), z: front, y }, { x: laTruckLane(W), z: door.z, y }, { x: door.x, z: door.z, y }]);
     }
 // (between the tables and the trucks, clear of both)
 const laTruckLane = W => W.parkTrucks[0].x - 2.6;
 
+// The cup it comes in (assets/models/items/cafe-cup.glb, tools/blender/items/models/cafe-cup.py; it was a white peg with nothing in it): the coffee in it
+// sinks with every sip
+const LA_CAFE_CUP = { file: 'items/cafe-cup.glb', metres: 0.11, at: 0.058, r: [0.0385, 0.030], empty: 0.011 };
+async function laCafeCup() {
+      const m = await Promise.race([loadRealModelFile(LA_CAFE_CUP), new Promise(q => setTimeout(q, 8000))]); if (!m) return null;
+      const g = new THREE.Group(), body = copyRealModel(m), S = LA_CAFE_CUP; g.add(body); g.scale.setScalar(1.6); body.traverse(o => { if (o.isMesh) { o.castShadow = true; o.layers.enable(LA_LAYER); } });
+      const top = body.getObjectByName('coffee'); g.userData.itemName = 'A flat white'; g.userData.ownSize = true; g.userData.realModelFile = S.file;
+      g.userData.sip = k => { if (!top) return; top.visible = k < 0.99; const y = S.at + (S.empty - S.at) * k, r = y > 0.034 ? 1 - (S.at - y) * 3.2 : 0.92 - (0.034 - y) * 14; top.position.y = y; top.scale.set(r, 1, r); }; g.userData.sip(0);
+      return g;
+    }
+// In his own kitchen: an empty cup stands under the machine's spout (put there while he is on his way up); he works the machine, the coffee runs into it,
+// he takes it and drinks it there. (He stood at the machine for five seconds, took nothing and sat down)
+function laKitchenAt(ph, h, ahead, o = new THREE.Vector3()) { const p = laPhAt(ph, { x: ph.spots.kitchen.x + ahead, z: ph.spots.kitchen.z }); return o.set(p.x + LA_ORIGIN.x, ph.g.position.y + laM(h), p.z + LA_ORIGIN.z); }
+async function laKitchenCup(ph) {
+      try {
+        if (ph.cup && ph.cup.parent) return ph.cup; const cup = await laCafeCup(); if (!cup) return null;
+        cup.userData.sip(1); laKitchenAt(ph, 0.901, ph.spots.spout, cup.position); cup.rotation.y = laShopYaw(ph, Math.PI / 2); scene.add(cup); return ph.cup = cup;
+      } catch (e) { return null; }
+    }
+async function laKitchenCoffee(ph) {
+      const cup = await laKitchenCup(ph), at = laKitchenAt(ph, 0.901, ph.spots.spout), run = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 1, 6), new THREE.MeshStandardMaterial({ color: 0x4a2c17, roughness: 0.3 }));
+      await laStepNear(at); indoorTrip.pose = () => keloAction('machine');
+      try {
+        await laWait(1400); if (!cup) { await laWait(3600); return; }
+        run.layers.enable(LA_LAYER); run.scale.y = laM(0.088); laKitchenAt(ph, 0.957, ph.spots.spout, run.position); scene.add(run);
+        await laTween(4200, k => { cup.userData.sip(1 - k); });
+      } finally { indoorTrip.pose = null; scene.remove(run); run.geometry.dispose(); run.material.dispose(); }
+      await laWait(500); ph.cup = null; await laTake(cup, at);
+      await laWalkLocal([laPhAt(ph, { x: ph.spots.kitchen.x - 0.1, z: ph.spots.kitchen.z })], 1.2);   // (a step back from the worktop with it)
+      await laEatIt('coffee', { drink: true, title: 'Having a coffee in his kitchen', lines: ['Hot.', 'Good.', ''] });
+    }
 // A coffee at the cafe: order at the counter, sit at a patio table
 async function laCoffee(W) {
       const C = W.cafe;
@@ -1336,24 +1377,19 @@ async function laCoffee(W) {
       state.moodTitle = 'Buying a coffee at Café Solana';
       state.speechBubble = 'One flat white, please.';
       await laWait(1500);
-      if (!walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }));
-      cup.scale.setScalar(1.6);
+      const cup = await laCafeCup();
+      if (!cup || !walletSpend(4.5, 'Coffee (Café Solana)', 'la-food')) return;
       await laTake(cup, new THREE.Vector3(C.counter.x + LA_ORIGIN.x, 1.1, C.counter.z + LA_ORIGIN.z), { served: true });
       const tb = C.tables[Math.floor(Math.random() * C.tables.length)];
-      await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - 1.0, z: tb.z - 1.4 }]);
-      laFace(0);
-      indoorTrip.pos.x = tb.x + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.3 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
+      await laWalkLocal([{ x: C.door.x, z: C.door.z }, { x: tb.x - LA_TABLE.cafe.by, z: tb.z - LA_TABLE.cafe.at }]);
+      const seat = await laTableSeat(laChairAt(tb, 0));
       state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
       await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
-      await laEatIt('coffee', { seated: true, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
+      await laEatIt('coffee', { seated: true, table: seat, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
+      await seat.up();
       laLeaving(W, 'cafe');
-      await laWait(1200);
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);
     }
 
@@ -1378,12 +1414,11 @@ async function laAtm(W) {
 
 // A turn round the park: the performance circle, sitting on the terraces a while
 async function laParkVisit(W) {
-      const P = W.park;
+      const P = W.park, T = LA_TERRACE;
       if (!(await laGoTo('park', W))) return;
       const t0 = Date.now();   // js/jobtimes.js la.park
-      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - 11.2, z: P.pc.z - 1.0, y: 0.2 }]);
+      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x - T.at, z: P.pc.z - 2.4, y: 0.14 }, { x: P.pc.x - T.at, z: P.pc.z - 1.5, y: T.step }, { x: P.pc.x - T.at, z: P.pc.z - 0.7, y: T.step }]);
       laFace(Math.PI / 2);
-      indoorTrip.pos.y = 0.45 + 0.2 - 0.3;
       indoorTrip.pose = () => keloAction('sitGround');
       state.moodTitle = 'Sitting in Oceanfront Park';
       state.speechBubble = 'Grass, sea air and nobody in a hurry. I could sit here all afternoon.';
@@ -1393,10 +1428,9 @@ async function laParkVisit(W) {
         await laWait(6000 + Math.random() * 5000);
       });
       indoorTrip.pose = null;
-      indoorTrip.pos.y = 0.2;
       laLeaving(W, 'park');
       await laWait(1200);
-      await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
+      await laWalkLocal([{ x: P.pc.x - T.at, z: P.pc.z - 1.5, y: T.step }, { x: P.pc.x - T.at, z: P.pc.z - 2.4, y: 0.14 }, { x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
 
 // Game minutes for each desk task: 5 to 7 a shift, one shift a day. Travel and seating are separate.

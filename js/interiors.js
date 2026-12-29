@@ -556,12 +556,28 @@ if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorLampFrame);
 function interiorShow(key, open) {
       const room = interiorRooms[key];
       if (!room) return;
+      // (he is out, the lens is still coming after him through the room: it stays as it is till that is out too. NetNode's floor turned to lawn under the lens)
+      room.closing = !open && interiorLensStill(key, room) ? { t: 0 } : null;
+      if (room.closing) { room.front.visible = room.frontKept = true; return; }
       if (open) interiorBuildInside(key);
       if (room.inside) room.inside.visible = open;
       room.front.visible = !open;
       room.roof.visible = !open;
       room.frontKept = false;
     }
+function interiorLensStill(key, room) {
+      if (typeof fcamLensInRoom !== 'function' || !room.inside || !room.inside.visible) return false;
+      const S = INTERIOR_SPECS[key], o = room.root.position, k = interiorScale(key), hw = S.w / 2 * k, hd = S.d / 2 * k;
+      return fcamLensInRoom(o.x - hw, o.x + hw, o.z - hd, o.z + hd, o.y + S.H * k, false) || (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: o.x, z: o.z + hd }));
+    }
+function interiorCloseFrame(now) {   // (now: seconds)
+      for (const key in interiorRooms) {
+        const room = interiorRooms[key], c = room && room.closing; if (!c) continue;
+        if (!c.t || interiorLensStill(key, room)) c.t = now;
+        if (now - c.t > 0.5) { room.closing = null; interiorShow(key, false); }
+      }
+    }
+if (typeof keloEveryFrame === 'function') keloEveryFrame(interiorCloseFrame);
 // Following him over his shoulder the front is on again as soon as the lens is in the room too (js/followcam.js)
 function interiorFrontFrame() {
       const v = interiorVisitNow, room = v && interiorRooms[v.key];
@@ -696,9 +712,38 @@ function interiorShouldLeave(v) {
       if (v.flags.length) {
         if (interiorAnyBusy(v.flags)) { v.freeSince = 0; return false; }
         if (!v.freeSince) v.freeSince = Date.now();
-        return Date.now() - v.freeSince > 1500;
+        if (typeof freeJobElsewhere === 'function' && freeJobElsewhere()) return true;   // (something he has settled on is due, and it is not here)
+        return Date.now() - v.freeSince > (INTERIOR_SITS[v.key] || 1500);
       }
-      return Date.now() - v.readyAt > 30000;
+      if (v.readyAt && typeof freeJobElsewhere === 'function' && freeJobElsewhere() && typeof keloIsFree === 'function' && keloIsFree()) return true;
+      return Date.now() - v.readyAt > (INTERIOR_SITS[v.key] || 30000);
+    }
+// He sits on where there is a seat, until he has somewhere to go (his target moves) or it gets long: a thought of a second while he sat there counted
+// as "done", and he went out, stood up to two minutes with his face to the shut door, and in again (BUG-690)
+const INTERIOR_SITS = { cyber: 150000, cafe: 150000 };
+// A job begins while he sits there (at NetNode, in the cafe) and wants something from elsewhere: he gets up and comes out first. The fetch was given up
+// without a word and he went to chop a tree with nothing in his hands (BUG-689). (Nothing a visit does waits for the job: no two wait for each other)
+async function interiorVisitOver(ms = 45000) {
+      const v = interiorVisitNow;
+      if (!v) return true;
+      const pin = TOWN_LOCATIONS[v.key], S = TOWN_LOCATIONS.storehouse, tp = state.targetPos;
+      if (tp && S && Math.hypot(tp.x - pin.x, tp.z - pin.z) <= 0.35) state.targetPos = { x: S.x, z: S.z };
+      for (const until = Date.now() + ms; interiorVisitNow === v && Date.now() < until;) await tripPause(150);
+      return interiorVisitNow !== v;
+    }
+// Out with nowhere to go: a few steps along from the door, his back to the house, not on the threshold
+function interiorStepAside(key) {
+      const pin = TOWN_LOCATIONS[key], tp = state.targetPos;
+      if (!pin || !tp || Math.hypot(tp.x - pin.x, tp.z - pin.z) > 0.35 || state.riding) return null;
+      const room = interiorRooms[key], c = room ? room.root.position : pin, away = Math.atan2(pin.x - c.x, pin.z - c.z);
+      for (const r of [3.4, 4.4, 5.6]) for (const t of [1.1, -1.1, 0.7, -0.7, 0]) {
+        const q = { x: pin.x + Math.sin(away + t) * r, z: pin.z + Math.cos(away + t) * r };
+        if (standsInTheWay(q.x, q.z) || pointBlocked(q.x, q.z, { x: 999, z: 999 }) || getIslandGroundHeight(q.x, q.z) < -0.35 || [0.35, 0.7].some(k => pointBlocked(pin.x + (q.x - pin.x) * k, pin.z + (q.z - pin.z) * k, { x: 999, z: 999 }))) continue;   // (nor anything on the way there)
+        state.targetPos = q;
+        if (keloIsFree() && state.moodTitle === pin.name) state.moodTitle = `Outside ${key === 'cyber' ? 'NetNode' : pin.name}`.slice(0, 80);
+        return q;
+      }
+      return null;
     }
 
 // Sit down on a seat {x, z, rotY, h} (building-local)
@@ -827,6 +872,7 @@ async function interiorRunVisit(v) {
         interiorShow(key, false);
         interiorLastExit = { x: state.targetPos.x, z: state.targetPos.z };
         interiorVisitNow = null;
+        try { interiorStepAside(key); } catch (e) { console.warn('interior aside', e); }
       }
     }
 
@@ -1104,7 +1150,12 @@ const interiorBaseDirect = typeof directKeloToActivity === 'function' ? directKe
 if (interiorBaseDirect) {
   directKeloToActivity = function (locKey, ...rest) {
     if (INTERIOR_SPECS[locKey]) interiorLastExit = null;
-    return interiorBaseDirect(locKey, ...rest);
+    const v = interiorVisitNow, r = interiorBaseDirect(locKey, ...rest);
+    // (he sits there already: he is not "Going to" it)
+    if (v && v.key === locKey && !v.leaving && v.readyAt && interiorKeyForTarget(state.targetPos) === locKey && /^Going to /.test(state.moodTitle || '')) {
+      state.moodTitle = TOWN_LOCATIONS[locKey].name; if (typeof renderAllUI === 'function') renderAllUI();
+    }
+    return r;
   };
 }
 

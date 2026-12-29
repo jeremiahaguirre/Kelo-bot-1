@@ -667,6 +667,7 @@ async function flyBalloon(originLabel = 'Up in the Balloon') {
         const out = await driveVehicle(v, over, `Flying the ${plain} ${over.label}`);
         if (!state.vehicles.includes(v)) return true; // the wind brought it down (crashInWind; the drive returns false)
         if (out === false) return false;
+        state.moodTitle = `Out of the basket for a moment by the ${plain}`.slice(0, 80);   // (the card still had him flying, BUG-690)
         state.speechBubble = pick(['The whole valley is laid out below me like a map.', 'So quiet up here, just the burner and the wind.', 'I can see the lake, the town and the mountains all at once!']);
         renderAllUI();
         await new Promise(r => setTimeout(r, 1500));

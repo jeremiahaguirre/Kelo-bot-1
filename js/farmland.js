@@ -548,6 +548,14 @@ async function farmGateShunt(v, far) {
       const L = before + end, n = Math.ceil(L / 0.35), rest = Array.from({ length: n }, (_, i) => ({ x: G.x + Math.sin(h1) * (L * (i + 1) / n - before), z: G.z + Math.cos(h1) * (L * (i + 1) / n - before), h: h1, rev: false }));
       return clear(me, rest) ? Object.assign(path.concat(rest), { loop: true }) : null;
     }
+// Between the shut gate and the spot he opens it from, on his way in: straight back to that spot first. The grader had done the lane's first stretch there, its nose at the leaf; the
+// planner, asked for a way to a place right behind it, found one or found none, and with none the lane was given up
+async function farmGateBack(v, to) {
+      const S = farmSite(); if (!S || S.id === 'west' || state.riding !== v.id || farmGateOpen() || typeof ownSideRoll !== 'function' || !farmFenceBetween(state.botPos, to) || farmInSite(state.botPos.x, state.botPos.z, 0)) return false;
+      const at = farmGateStop('out', true, false), G = farmGatePoint(), L = Math.hypot(at.x - G.x, at.z - G.z) || 1, off = q => ((q.x - G.x) * (at.x - G.x) + (q.z - G.z) * (at.z - G.z)) / L;
+      if (off(state.botPos) > L - 3) return false;
+      return await ownSideRoll(v, q => off(q) > L - 2.5 && Math.hypot(q.x - at.x, q.z - at.z) < 2.9);
+    }
 async function farmGateThrough(v, far) {
       // (the leaf hung shut on the map of what is drawn while it stood open: no way through was found, and the planner's own took the grain truck into the stand's roof, BUG-602)
       const G = farmGatePoint(), r = 2 * FARM_GATE_HALF_W + 1; if (typeof vsLandAgain === 'function') await vsLandAgain(G.x - r, G.z - r, G.x + r, G.z + r);
@@ -1450,10 +1458,10 @@ function farmBuildFence() {
       let run = 0;
       runs.forEach(([ax, az, bx, bz]) => {
         const len = Math.hypot(bx - ax, bz - az);
-        const n = Math.ceil(len / step);
+        const n = Math.ceil(len / step - 1e-6);
         for (let k = 0; k <= n; k++) {
           const d = run + len * k / n;
-          if (d > upto) break;
+          if (d > upto + 1e-3) break;
           const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n;
           posts.push([x, getAnalyticalGroundHeight(x, z), z]);
           if (k) {

@@ -1,0 +1,2 @@
+const L = require('/home/user/Kelo-bot-1/scripts/all-jobs-list.cjs'), fs = require('fs');
+fs.writeFileSync(process.argv[2], "window.__prepare = " + L.prepare.toString() + "; await __prepare('farm', wait, put, {}); await ensureLaLoaded(); laSetUnlocked(true, 'test'); await wait(3000); return JSON.stringify(Object.keys(farmState().buildings).length) + ' buildings, la ' + JSON.stringify(state.la && state.la.unlocked);");

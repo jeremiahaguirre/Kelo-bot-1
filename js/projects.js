@@ -527,11 +527,38 @@ function projectStackGone(stack) {
       if (stack.parent) stack.parent.remove(stack);
       stack.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     }
+// His saw, rule and sanding block (js/woodtools.js, real size): out of the pack on his back into his hands, and back into it when the step is done. (The card
+// said "Sawing", "Measuring", "Sanding" and his hands went to and fro with nothing in them, BUG-689.) Gives null while the models are not there; else
+// { out(kind, pose), pose(...), away() }: pose(t) lays the tool where it works, out and away take it from the pack there and back again
+async function projectTools(reach) {
+      if (typeof woodToolMake !== 'function' || typeof woodGlb !== 'function' || typeof keloGroup === 'undefined' || !keloGroup || typeof woodOwnPoint !== 'function') return null;
+      try { const rec = woodGlb(WOOD_TOOL_FILE); if (!rec.scene) await Promise.race([rec.promise, new Promise(q => setTimeout(q, 5000))]); if (!rec.scene) return null; } catch (e) { return null; }
+      const T = {}, A = new THREE.Vector3(), PACK = [-0.13, 1.0, -0.2], pq = new THREE.Quaternion(), pp = new THREE.Vector3(); let on = null;
+      // (one hand on its handle, the other on its second grip or, held, on the work)
+      const hands = held => { const g = on.userData.grips; on.updateWorldMatrix(true, true); g.r.getWorldPosition(reach.l); if (g.l) g.l.getWorldPosition(reach.r); else if (held) reach.r.copy(held); };
+      const swing = async (pose, back, ms) => projAnimate(ms, q => {
+        const k = back ? 1 - q : q, e = k * k * (3 - 2 * k), grow = Math.min(1, k / 0.3); const held = pose(); pp.copy(on.position); pq.copy(on.quaternion); woodToolAt(on, woodOwnPoint(...PACK, A), keloGroup.rotation.y - Math.PI / 2, -1.2);
+        on.position.lerp(pp, e); on.position.y += Math.sin(Math.PI * e) * 0.12; on.quaternion.slerp(pq, e); on.scale.setScalar(WOOD_U * Math.max(0.02, grow)); hands(held);
+      });
+      return {
+        async out(kind, pose) { on = T[kind] || (T[kind] = woodToolMake(kind)); if (!on || !on.userData.grips.r) { on = null; return false; } on.userData.solidPass = 'in his hands'; scene.add(on); if (typeof keloHeldTool !== 'undefined') keloHeldTool.obj = on; await swing(pose, false, 900); return true; },
+        work(pose) { hands(pose()); },
+        async away(pose) { if (!on) return; await swing(pose, true, 800); this.gone(); },
+        now: () => on,
+        gone() { if (!on) return; if (typeof keloHeldTool !== 'undefined' && keloHeldTool.obj === on) keloHeldTool.obj = null; if (on.parent) on.parent.remove(on); on = null; }
+      };
+    }
+const _prSaw = new THREE.Vector3(), _prHold = new THREE.Vector3();
 // The boards (or his own logs) cut to length on the stack: a saw stroke back and forth under his hands
-async function projectSawStack(p, stackAt, stackTop, fromLogs, hands) {
+async function projectSawStack(p, stackAt, stackTop, fromLogs, hands, tools = null) {
       state.moodTitle = fromLogs ? 'Sawing logs into rough boards' : 'Sawing the pieces to length';
       state.speechBubble = fromLogs ? 'Rip... rip... my own logs, turning into planks!' : 'Zzzt, zzzt, zzzt...';
       renderAllUI();
+      const y0 = stackTop(), sawAt = w => () => { woodToolAt(tools.t, _wtP.copy(woodOwnPoint(-0.16, 0, 0.44 + 0.1 * w, _prSaw)).setY(y0 + 0.004), keloGroup.rotation.y - Math.PI / 2); return woodOwnPoint(0.1, 0, 0.34, _prHold).setY(y0 + 0.02); };
+      if (tools && await tools.out('saw', () => { tools.t = tools.now(); return sawAt(0)(); })) {
+        await projAnimate(fromLogs ? 5200 : 3900, k => tools.work(sawAt(Math.sin(k * Math.PI * (fromLogs ? 12 : 8)))));
+        await tools.away(sawAt(0)); return;
+      }
       await projAnimate(fromLogs ? 4400 : 2600, k => { const s = Math.sin(k * Math.PI * 12) * 0.12; hands(stackAt.x + s, stackTop() + 0.04, stackAt.z + 0.1, 0.14); });
     }
 // Sawing on the stack, each part off the stack and into its place with both hands on it, then finishing it all over.
@@ -543,6 +570,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
       const reach = { l: new THREE.Vector3(), r: new THREE.Vector3() }, c = new THREE.Vector3(), b = new THREE.Box3();
       // (no target until his hands are first put on something, and none while he walks back empty-handed: the
       // hands were sent to the world's origin, 23 m off, and to the last part's place as he walked away)
+      const tools = await projectTools(reach);
       let reachNow = null, reachOff = true;
       const reachFn = () => (reachOff ? null : reachNow ? reachNow() : reach);
       const hands = (x, y, z, half) => { reach.l.set(x - half, y, z); reach.r.set(x + half, y, z); reachOff = false; };
@@ -600,7 +628,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         // the boards (or his own logs) cut to length on the stack: a saw stroke back and forth under his hands
         if (opts.saw !== false) {
           await near(stackAt.x);
-          await projectSawStack(p, stackAt, stackTop, fromLogs, (x, y, z, h) => hands(x, y, z, h));
+          await projectSawStack(p, stackAt, stackTop, fromLogs, (x, y, z, h) => hands(x, y, z, h), tools && { ...tools, out: async (...a) => { reachOff = false; return tools.out(...a); } });
           if (stopped()) return false;
           if (opts.sawOnly) return true;
         }
@@ -721,7 +749,12 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
           const [title, line, move] = passes[n % passes.length];
           say(title, n < passes.length ? line : `${title}, pass ${Math.floor(n / passes.length) + 1}.`);
           const passMs = Math.max(1500, Math.min(PROJECT_FILL_PASS_MS, want - spent())), each = passMs / xs.length;
-          const order = n % 2 ? xs.slice().reverse() : xs;
+          const order = n % 2 ? xs.slice().reverse() : xs, kind = tools && ['rule', 'block', null][n % passes.length];
+          // (the rule laid along the piece and moved on, both hands on it; the block to and fro with the grain, his other hand on the piece)
+          const toolAt = (x, k) => () => {
+            const f = keloGroup.rotation.y, c = Math.cos(f), u = kind === 'rule' ? 0.16 * (0.5 - 0.5 * Math.cos(k * Math.PI * 2)) : 0.15 * Math.sin(k * Math.PI * 2 * Math.max(3, Math.round(each / 1500))), tx = Math.max(b.min.x, Math.min(b.max.x, x + u)); woodToolAt(tools.now(), _prSaw.set(tx, surf(tx, zc) + 0.004, zc), Math.abs(c) > 0.7 ? f : 0);
+            if (kind === 'rule') return null; const hx = Math.max(b.min.x, Math.min(b.max.x, x + (c < 0 ? -0.36 : 0.36))); return _prHold.set(hx, surf(hx, zc) + 0.02, zc);
+          };
           for (const x of order) {
             if (stopped()) return false;
             // (his hands come off the piece while he steps along it)
@@ -730,6 +763,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
             await near(x);
             crouchIn();
             reachOff = false;
+            if (kind && await tools.out(kind, toolAt(x, 0))) { await projAnimate(Math.max(1200, each - 1700), k => tools.work(toolAt(x, k))); await tools.away(toolAt(x, 1)); continue; }
             await projAnimate(each, k => { const dy = move(x, k); reach.l.y = surf(reach.l.x, zc) + 0.02 + dy; reach.r.y = surf(reach.r.x, zc) + 0.02 + dy; });
           }
           n++;
@@ -737,6 +771,7 @@ async function projectBenchWork(p, plan, wip, stack, stackAt, fromLogs, stepTo =
         return !stopped();
       } finally {
         if (typeof clearKeloReach === 'function') clearKeloReach(reachFn);
+        if (tools) tools.gone();
         if (squat > 0 || (typeof indoorTrip !== 'undefined' && indoorTrip.pose === squatPose)) { squat = 0; squatTo(0); }
         parts.forEach((o, i) => { o.position.copy(home[i]); o.visible = true; });
         if (!opts.sawOnly) projectStackGone(stack);

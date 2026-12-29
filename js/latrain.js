@@ -212,6 +212,18 @@ function laSignTexture(text, { bg = '#111827', fg = '#ffffff', w = 512, h = 128,
       return tex;
     }
 
+// A sign that is seen from behind too (BUG-675): one sheet with a second face. words: the same words, the right way round there as
+// well (it hangs free, people come from both sides); else a plain back in the sign's own colour (the texture's corner). No new mesh
+function laSignBack(m, words = false) {
+      const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, n = P.count, I = g.index ? Array.from(g.index.array) : [...Array(n).keys()];
+      const p = [...P.array], q = [...N.array], u = [...U.array];
+      // (the back is the front turned half round about its upright; a plain one shows the corner's colour all over)
+      for (let i = 0; i < n; i++) { p.push(-P.getX(i), P.getY(i), P.getZ(i) - 0.02); q.push(-N.getX(i), N.getY(i), -N.getZ(i)); u.push(words ? U.getX(i) : 0.004, words ? U.getY(i) : 0.02); }
+      const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); b.setAttribute('normal', new THREE.Float32BufferAttribute(q, 3)); b.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2));
+      b.setIndex(I.concat(I.map(i => i + n))); g.dispose(); m.geometry = b; m.material.side = THREE.FrontSide;
+      return m;
+    }
+
 // One car. cab: +1 a driving cab at the front (+x), -1 at the back, 0 none
 function laBuildCar(cab, label) {
       const M = laTrainMaterials(), C = LA_CAR, L = C.len, W = C.w, F = C.floor, H = C.inside;

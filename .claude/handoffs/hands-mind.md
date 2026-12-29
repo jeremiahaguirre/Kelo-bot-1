@@ -1,0 +1,128 @@
+# Hands and mind #4 (2026-12-29), on fix/hands-mind4 (from fix/hands-mind3 bf8d37b7b, trial/update4c 361439a merged in). READ FIRST; #3's, #2's and #1's handoffs follow below
+
+## Seen happen, cured, seen after
+| what | cause | cure |
+|---|---|---|
+| BUG-699 the new 3D printer in his arms through other jobs | the set-up waited in the queue; whatever came first ran with it in his arms. In my scene (parcel, then eating and fishing asked for) it was worse than told: it was GONE from his arms as he took up the tomato, a second one came "from the Storehouse", and after the set-up he carried a third one back there | js/jobtools.js jobKept / jobKeptGo / jobKeptDown: a thing marked onFoot with a step of its own (userData.go) is in his arms only while that step runs (underWay) or on the way straight to it. The mail over, its step begins in the same moment (js/postoffice.js); the free queue and his free time wait for it; if it cannot begin or gives up he sets it down by hand and fetches it from there later. state.printer.laid: where it is, so it is on no shelf meanwhile and lies there again after a reload. The shelves are read again when it stands |
+| an order he could not bring (js/orders.js, the other onFoot) | shrank away in his arms | set down by hand; his own thing is taken home later. Played: stopped on the way, down, fetched, on its shelf, delivered at the next try |
+| Picking apples | a CAMERA TRIPOD was in his hands (js/realmodels.js took "tripod ladder" for one); nothing else was there | orchard-ladder.glb (ladder, third leg, bag, apples in it), js/farmpick.js: ladder up, bag on, low fruit from the ground, high fruit from its steps, each in his palm and into the bag, which fills; ladder home. Whole job 760 s (11 rows). A young orchard is picked from the ground, the ladder stands where he took the bag off it: played, 2 rows, seen |
+| Hen house chain | links 38 mm high every 50 mm: they never touched | oval links through each other (coop.py); seen from near |
+| Hen house scraper | its blade 7.5 cm over the board, gone while he walked | blade measured 0.2 cm over the board while it scrapes, handle under the bars; off its hook and in his hand between the places; hung back on its hook: seen |
+
+carriedUntil = 0 at js/lacoast.js (surfboard) read: only within the surf's own step, left as it is.
+
+## The check
+scripts/held-page.js: what stays in his hands over 20 s though he was free with it since and no card names it. In every play-check (held.json, HELD lines) and all-jobs --hands 1 ("held"). It also names what VANISHES out of his hands with no step that sets it down, hands it over, eats or stows it (VANISHED lines, "vanished" in held.json and results.json). Tried on the build before the cure: it names the printer at the tomato; on the new build, four scenes (picking twice, the printer, the hen house): nothing. What a step itself stows (stow: true) counts as meant.
+Sheets for Jeremiah: .claude/handoffs/hands-mind/ladder-picking.jpg, printer-scraper.jpg (NOT shown to him yet; the scraper's blade is hidden by the bars in every picture, it is only measured).
+Whole days (scripts/play-check.cjs, farm prepared, day 200, from 6:00, --game 43200): seed 23 still running at this commit (over 12000 s in, on the build of 'BUG-699' without the later parts); its result comes at the end only. Seed 7 NOT run yet. It goes about 4 to 6 times faster than the game's clock: 2 to 3 hours a day.
+
+## Gates for this part
+- Affected tests against trial 361439a: 518 files, 4910 of 4910; the last edit after it (js/farmpick.js, he stays in the alley): its affected files again, all passed. Full npm test NOT run.
+- build:site, build:web, smoke (174 models, 0 page errors, 0 missing files). A save from live with a whole farm: 0 page errors, 14 buildings, differs: nothing.
+- A save of the build before with the printer in his arms, and one with it set down: both set it up by themselves.
+- Frame times against trial 361439a (the branch before it was merged in): town High +0.2 % (+/- 0.4), Low -2.6 (2.9), LA street Low -1.7 (0.5), High +0.3 (1.6), farm yard High +2.8 (3.8): the last says neither yes nor no.
+
+## Point 4, begun (after b1a4d21dc, which went to the coordinator as READY for points 1 to 3)
+Seen in pictures and cured:
+| what | was | now |
+|---|---|---|
+| A little fire on the beach | it popped in as one flat cone, he stood beside it with idle hands for 144 s, on top of a sandcastle | js/itemuse.js beachFireLay: armload down, three splits laid one by one, a match, it grows, light on the sand, his palms out, burns down to embers and is cleared when he is far off. No light on him himself (no lamp of its own: one lamp more has every shader made anew) |
+| Playing fetch | the ball hung beside him, his hands open, let go from half a unit over it | in the palm that throws, over his shoulder, out of the hand; picked up with that hand (the pick-up is NOT seen from near). Second find, not cured: the dog lost a ball lying 11 u off and stood stuck behind the house for 20 s |
+| Filling the watering can at the lake | he dipped it into the grass five metres short of the water | the spot is at the shore (siteShoreZ). NOT seen: he took the tap both times I played it after |
+Seen, nothing to cure: digging, drinking at the lake, watering, telescope, fuelling, both plants' panels, jointing, planing, ripping and crosscutting (birdhouse), welding, grinding, spraying, the jib with its remote, the plasma table, coding at NetNode.
+scripts/hands-cards.json: 52 still "not seen yet".
+
+## OPEN, in this order
+1. The whole-day check, seed 23 (running, on the build with the BUG-699 cure only, without the VANISHED check) and seed 7 (running, on d12c1ebd0's build, with it): read held.json and the HELD lines. Call: node scripts/play-check.cjs --out <dir> --do .claude/handoffs/hands-mind/farm-day.do.js --game 43200 --every 1200 --hour 6 --day 200 --seed 7
+2. The rest of the cards: home and Workshop still to play: do:runWeldJob's 'Welding: ', machine:woodshop, quarry:shift, do:raiseHill hollow, do:pourConcrete pad (played, cut at 420 s, pictures not looked at; pcbline, laser, pcbmill and testTheIce were played to their end, not looked at either), the end of do:buildProject and do:makerCastRun (cut at 420 s: give --cap 1500). Then farm (--cap 700) and LA. do:cookFoodOrder still says "no order".
+3. Point 5, NOT begun: concrete, rule and block at the bench, balloon card, dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving.
+The camera is often behind a tree while he picks (Camera's file).
+Scenes for play-check --do: .claude/handoffs/hands-mind/*.do.js. Blender's exporter needs numpy for its Python 3.12: pip install --target <dir> numpy, PYTHONPATH=<dir>.
+
+## Gates for the part after b1a4d21dc
+Affected files 64 and bundle-load, guard-names: 752 of 752. build:site, build:web, smoke 0 page errors; a save from live with a whole farm: 0 page errors, differs: nothing. Town against trial 361439a: High +1.1 % (+/- 3.4), Low +0.7 (1.1): no slowdown shows; the High run cannot prove less than 3 %. LA not measured again. Full npm test NOT run.
+
+---
+
+# Hands and mind #3 (2026-12-29), on fix/hands-mind3 (from fix/hands-mind2 84de198fa). READ FIRST; #2's and #1's handoffs follow below
+
+READY for the part below, stopped at the context limit. NOT in it: BUG-699 (cause known, cure for the next machine) and 56 cards nobody has seen. The trial has moved on since this branch was cut from it (99 commits when looked): not merged in here.
+
+## Seen in pictures and cured
+| what | cause | cure | seen after? |
+|---|---|---|---|
+| Farm stand: 140 s with his hands off the goods | machine movement as filler | stand-crate.glb now holds four flour bags and two punnets as nodes; the crate stands at his right hand, each piece out of it and onto the counter with both hands; the whole job 34 s | yes, film |
+| Grading and packing: the apple in his shin | farmPackPalm asked where the palm is while the arms were still being worked out | laid there in a frame hook after the arms (eggs too) | yes |
+| Collecting eggs: the basket hung in the air | held "between his palms", the one in the nest, the other at his knee | hangAt + hangLeft: by its handle in his left; reach option own: no swapping of sides | yes (then moved 8 cm further out, not looked at again) |
+| Bottling milk: 36 s, empty hands on the vat | nothing | milk-paddle.glb stands in the vat, he stirs | yes |
+| Cafe Solana: a white peg for a cup | never made | cafe-cup.glb, coffee sinks with every sip | yes |
+| Penthouse: "Making a coffee", no cup, no coffee | never made | the cup under the spout, the coffee runs in, he takes it and drinks | yes |
+| Lemonade: hand and cup inside the counter as he lowered it | he drank at the stall | to the rail with it | yes |
+| Bench work (js/projects.js): "Sawing", "Measuring", "Sanding" with nothing in his hands | never given | saw, rule, block of js/woodtools.js out of the pack on his back and back into it | PARTLY: saw yes; block measured at his palm 19 of 19 s, the workpiece hid it in every picture; rule NOT seen and NOT proven. Played on a staged bench, not in a whole build (do:buildProject was still at it after 700 s) |
+| Orchard: "Off to work on the farm" while he pruned and picked | the way's card replaced the job's, nobody put it back | farm2OrchardRows says it again at every row; pruning cuts (farm2Lop), 30 s a row (was 120) | yes; the whole job 645 s |
+| At the e-scooter (and anywhere) he stood typing, turned south | currentLocKey stayed "cyber" after he had left NetNode | js/scene.js: only within 6 units of it | yes: he kneels, 11.7 s instead of 21.6 |
+| The ladder's end through the pickup | he turned before the bay | SOLAR_HOME_WAY turns at (19.6, -7.9) | measured, both ways one after the other: 0.48 units clear of the pickup; the old way went into it |
+
+## Seen, nothing to cure
+Farm: papers (pen), tank, robot's list, drinker, straw, grain, droppings board, sweeping, sharpening, greasing, sinks, squeegee, packing eggs. LA: arcade (stick and buttons), wiping off the make-up, casting office. Home: digging, reading on the couch, trying the lake water, feeding and watering plants, forms and concrete, screeding, shovelling the path, the hollow, the two viewpoints (beside the road).
+
+## OPEN
+- **FIRST: BUG-699** (Camera #12: a 3D printer in his hands from 9:24 to 9:47 through every job). Cause, read in the code, NOT replayed: js/printer.js printerKeep() (from receivePrinterThing) sets jobTool, onFoot and carriedUntil = 0, the set-up only waits in doWhenFree, and is asked for no more once it returned false. Live has it. Cure to make: in his arms only while the set-up runs; else set down by hand (jobToolDown) and the set-up asked for again (js/additive.js fetches it with holdJobTool). The same marks elsewhere (searched js/ for onFoot, jobTool: true, carriedUntil = 0): jobTool AND onFoot: only js/printer.js:443 and js/orders.js:759 (a visitor's order carried to the Post Office); carriedUntil = 0 besides the printer: js/lacoast.js:2327 (surfboard, not looked into); jobTool alone: js/farm2year.js:437 farm2InHands and everything taken with holdJobTool (js/jobtools.js:174, 190). onFoot is read in js/vehicles.js:2491. Coordinator: cure the whole class, not only the printer. Then the check: a thing held over 20 s that no running step names (scripts/hands-page.js, play-check).
+- Picking apples: he holds the folded ladder and stands still at each row; no fruit goes into the bag. jobMinutesMs(2 + kg) a row.
+- Cards not seen yet: scripts/hands-cards.json ("not seen yet", 56 of 115).
+- Rest of casting concrete, the balloon's card, the dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving: not begun by #3.
+- do:cookFoodOrder says "no order", do:testTheIce false, la:studio:star "not there" in the list: those cards could not be played.
+
+## The tool
+all-jobs.cjs: --known <file> keeps the list of jobs (saves two pages each start), --at '3,9' seconds of the pictures, --shots works outside chains. --group 5 is much quicker than 1.
+
+## Gates (final code; the commit after it is this handoff only)
+- Affected tests: 670 files, all passed. Two had failed before: tests/airplane-bay (its text named the reeds' line as it was before #2) and tests/job-recovery (the stand waited for its crate by a timer; now farmPause). Full npm test NOT run.
+- build:site and build:web good; smoke: 173 models, 0 page errors, 0 missing files. A save from live with a whole farm: 0 page errors, 14 buildings, differs: nothing.
+- Frame times, scripts/perf-same.cjs against b5ab460 (the trial commit this branch holds, NOT the trial of today): town High +0.4 % (+/- 2.5), town Low +0.8 % (2.7), LA street Low -1.8 % (2.2). LA street High: +3.5, +0.6, -3.6 % in three runs, the baseline against ITSELF +4.1 %: no slowdown shows, but 2 % cannot be proven there. With 3 copies the browser crashed twice: use 2.
+- Memory on High after the start, two runs each: heap 105.2 and 104.0 MB before, 107.7 and 104.9 now. Only after the start, not after hours of play (js/realmodels.js keeps models longer).
+
+---
+
+# Hands and mind #2 (2026-12-29), on fix/hands-mind2 (trial/update4c merged in; #1 inside). READ FIRST; #1's own handoff follows below
+
+STOPPED at the context limit. Points 1 to 3 are only PARTLY done, 4 and most of 5 NOT begun. Not ready to be joined.
+
+## Seen in pictures and cured
+| what | cause | cure | seen after the cure? |
+|---|---|---|---|
+| Food models could be missing at the moment he wanted them (bread proven; the garden's food goes the same way in the code) | js/realmodels.js forgot a file the moment it was loaded when 14 others were on show | one asked for in the last 2 minutes is kept (REAL_MODEL_FRESH_MS) | yes, bread |
+| Storehouse bread: the whole loaf at his belt | only small things were eaten in the fist | a slice, bite after bite (bread-slice-bites.glb, js/needs.js eatPieces); peach, tomato, carrot, blueberries out of the Storehouse the same way (code only) | yes, bread |
+| Casting concrete: NO form, NO concrete, the piece lay behind him | never made | cast-kit.glb: four form sides off a stack, barrow with fresh concrete, he faces the barrow and tips to the form (js/shopmaker.js castYardReady, castSetForm); the form stays until it is cured | form and shovelling yes; carrying the sides, patting, smoothing, the form afterwards NO (cut at 700 s) |
+| Setting up a print | he was turned to the south whatever way his bench stood | facePrinter | yes, at the bench (build the station first: the prepared state of all-jobs has none, that list is Every job #3's) |
+| Farm stand: 2 m beside it, empty hands | nothing to do there | stand-crate.glb: he lifts the crate onto the counter, takes it down at the end | PARTLY: the crate yes, but then 140 s of the machine movement with his hands off the goods. OPEN. Idea: take up and set straight the five bags on the counter, one after the other |
+| Treating a sick cow: 148 s, empty hands | nothing | vet-syringe.glb in his fist | measured in his hand 149 of 149 s; the cow hides it in every picture |
+| Reeds and stones through the promenade | placed by the shore's line, which runs over the paving | offShorePaving (js/scene.js, js/realism.js) | a scan of 11 places at home finds no green instanced plant on paving; NOT looked at in a picture; LA NOT scanned |
+
+## Seen, nothing to cure
+Splitting wood (axe in his hands 119 of 119 s), LA: tacos, lemonade, salad, mint cup, pretzel, coffee at Solana, arcade, waxing, blush. Farm: hen feeder, bottling, grading, shower, wash, papers, reading. Sheets 3 and 4.
+The balloon: only the preflight card was seen, 4 s, not the stop's card.
+
+## The axe (coordinator's question a)
+It is in his hands all the time and he swings it (122 of 122 s measured, close pictures). The Follow view does hide it: it stands right behind him. Turning him does not help: tried by standing him beside the trunk, the lens swings behind his back again about 1 s after he stands still (js/followcam.js fcamBehind). Taken out again.
+What would do it: a side for chopping in fcamWorkSide, as welding has. That is Camera #11's file, not touched.
+
+## NOT done
+- Point 1: scooter plug, the two viewpoints, the balloon stop's card, the dryer's propane (the job ended at the stand without needing it).
+- Point 2c: steam in the shade and at night, chimney, espresso, stove, Workshop.
+- Point 3: 70 of 114 cards not seen yet (`node -e` over scripts/hands-cards.json). Farm jobs cut at 250 s before their card: FeedCattle, Prune apple, Pick apple, drain; not played: coop:muck, coop:tend, milk:wash, milk:check, pack:rotate, shed:sweep, shed:sharpen, shed:grease. Give them --cap 700.
+- Point 4: ladder, scooter's red ghost. Point 5: old save, frame times.
+
+## The tool
+`node scripts/all-jobs.cjs --hands 1 --looks 1 --jobs 1 --group 1 --cap2 700 --out <dir> --only '<jobs>'`: under every card pictures at 2, 6 and 15 s, left as Follow has him, right his hands from close by; words in looks.txt (scripts/hands-look.js).
+hands-table's EMPTY is a question, not an answer: a big thing under his hands (vat, arcade machine, basin) is not counted. Look at the picture.
+
+## Finds, no number
+- Grading and packing: a red fruit seems to stick in his lower leg (one picture, sheet 4), not looked into.
+
+## Tests
+Affected tests: 3 failed (casting, sick cow, the card list). Mended. The whole affected set again on the final code: 128 test files, all passed. build:site and build:web good; smoke: 173 models, 0 page errors, 0 missing files. Full npm test NOT run.
+
+
+---
+

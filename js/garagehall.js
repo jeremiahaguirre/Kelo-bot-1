@@ -277,6 +277,7 @@ function hallContext(site, def, model, stop) {
 // hydraulics, battery, frame), 'columns' the 4 x 7.5 t column lifts for what is too big or too heavy for either.
 const HALL_HEAVY_KINDS = new Set(['excavator', 'dozer', 'grader', 'mixer', 'paver', 'soilroller', 'tandemroller', 'combine', 'graintruck', 'wrecker']);
 function garageLiftFor(v, service) {
+      if (bikeStandTakes(v)) return 'stand';
       const s = vehicleSizeOf(v);
       // (a column lift takes a machine by its wheels: on tracks or drums it stays on the floor, whatever the job, BUG-186)
       if (OIL_FLOOR_KINDS.has(v.kind)) return 'floor';
@@ -286,6 +287,7 @@ function garageLiftFor(v, service) {
 // Where the vehicle stands for it (hall-local), and the bay's door it comes in by
 function hallLiftSpot(lift) {
       if (lift === 'floor') return { x: GARAGE_HALL_BAYS[1].x, z: 1.2 };
+      if (lift === 'stand') return bikeStandGround();
       const d = lift === 'columns' ? null : WORKSHOP_MACHINES[lift];
       return d && d.at ? { x: d.at.x, z: d.at.z + (lift === 'lift2' ? LIFT2.back : 0) } : { x: HALL_LIFT_BAY.x, z: 1.2 };
     }
@@ -301,6 +303,7 @@ function hallPadGap() {
     }
 // Raise the lift he uses (and the vehicle on it) to h over the floor
 async function hallLiftTo(ctx, h, ms = 2500) {
+      if (wnTrip.lift === 'stand') return bikeStandTo(h > 0);
       const v = wnTrip.vehicle, from = wnTrip.liftH || 0;
       if (wnTrip.lift === 'floor' || Math.abs(from - h) < 0.01) return;
       const m = wnTrip.lift === 'columns' ? null : hallMachineModel(wnTrip.lift);
@@ -318,7 +321,7 @@ async function hallLiftTo(ctx, h, ms = 2500) {
     }
 // (held where it is on the lift when something re-places the parked vehicles, renderVehicles3D)
 // (y: its height over the floor; on the four-post its wheels stand on the runways also with the lift down)
-function hallHoldVehicle(mesh, y) { mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.lift === 'lift4' ? Math.max(HALL_RUNWAY.up, y) : y); }
+function hallHoldVehicle(mesh, y) { if (wnTrip.lift === 'stand') return bikeStandHold(mesh); mesh.position.y = WORKSHOP_PAD_Y + HALL_FLOOR_Y + (wnTrip.lift === 'lift4' ? Math.max(HALL_RUNWAY.up, y) : y); }
 if (typeof renderVehicles3D === 'function') {
   const hallBaseRenderVehicles = renderVehicles3D;
   renderVehicles3D = function () {
@@ -526,7 +529,7 @@ async function runGarageHallVisit(plan) {
       if (!site || !keloGroup || typeof indoorTrip === 'undefined') return false;
       const service = v && wsCycleRun && wsCycleRun.job ? wsCycleRun.job.service : null;
       const lift = v ? garageLiftFor(v, service) : null, spot = lift && hallLiftSpot(lift);
-      const bay = garageHallBays().find(b => b.key === (lift === 'columns' || lift === 'floor' ? 'g2' : 'g4'));
+      const bay = garageHallBays().find(b => b.key === (lift === 'columns' || lift === 'floor' ? 'g2' : lift === 'stand' ? 'g3' : 'g4'));
       const nm = v ? plainItem(v.name).toLowerCase() : '', stay = v && v.hallStay;
       const at = spot && hallToWorld(spot.x, spot.z), out = siteToWorld(site, site.outside.x, site.outside.z, 0);
       const home = v ? stay || { x: v.x, z: v.z, rotY: v.rotY || 0 } : null, results = [];
@@ -542,7 +545,7 @@ async function runGarageHallVisit(plan) {
           if (!(await wnBoard(v))) return false;
           inHall = true;
           if (lift === 'floor') await trackPoseGo(v, 'travel');   // (boom down under the door, bucket off the ground)
-          state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
+          state.moodTitle = `Driving the ${nm} ${lift === 'floor' ? 'into bay 2' : lift === 'stand' ? 'to the repair stand' : `onto the ${lift === 'lift2' ? 'two-post' : lift === 'lift4' ? 'four-post' : 'column'} lift`}`;
           // (something stands in its way that does not go: backed out again and taken home, no work is done on it out there)
           // (not first to the very spot it was to stop on: a hand's breadth beside that it turned round on its place, 1.9 rad, to drive there, and into the excavator)
           const on = [{ x: bay.x, z: way.at.z }, way.door, at].filter((q, i) => i || Math.hypot(q.x - state.botPos.x, q.z - state.botPos.z) > 1.5);
@@ -598,7 +601,7 @@ async function runGarageHallVisit(plan) {
           if (results[results.length - 1] === false) break;
         }
         left = Boolean(plan.leave && plan.leave());
-        if (v && service && !left && results.length && results.every(r => r !== false)) { v.hallDone = service; savePersistentBrainState(); }
+        if (v && service && !left && results.length && results.every(r => r !== false)) { v.hallDone = service; garagePartsNew(v, service); if (typeof maintAfterService === 'function') maintAfterService(v, service); savePersistentBrainState(); }
         // (never left up in the air: down before he goes, whatever stopped the job)
         if (v && wnTrip.liftH > 0.01) await hallLiftTo({ animate: (ms, fn) => wsAnimate(ms, fn) }, 0, 2200);
         // A machine runs by itself: the vehicle stays on the lift, he walks out and comes back for it
@@ -712,6 +715,8 @@ function garageMigrateSave() {
         // (left on the column lifts when they stood in bay 3: they are in bay 2 now, and so is it)
         const at3 = GARAGE_HALL.x + GARAGE_HALL_BAYS[2].x, at2 = hallToWorld(HALL_LIFT_BAY.x, 1.2);
         if (v.hallStay && job && Math.abs(v.x - at3) < 2 && Math.abs(v.z - GARAGE_HALL.z) < GARAGE_HALL.d / 2 && !(state.vehicles || []).some(o => o !== v && Math.hypot(o.x - at2.x, o.z - at2.z) < 5)) { v.x = at2.x; v.z = at2.z; }
+        // (a bicycle left on a car's lift by an older build: it is by its stand now, and the job begins again there, js/bikestand.js)
+        if (v.hallStay && job && bikeStandTakes(v)) bikeStandMigrate(v, jobs.filter(c => c.key === 'garage' && c.job && c.job.vehicle && c.job.vehicle.id === v.id));
         if (v.hallStay && !job) { delete v.hallStay; yard(v); }
         else if (Math.abs(v.x - S.x) < S.w / 2 && Math.abs(v.z - S.z) < S.d / 2) yard(v);
         // (left standing inside the hall by a visit a reload cut off: a job starts from the yard; v.hallWork keeps what was done)

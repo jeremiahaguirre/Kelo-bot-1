@@ -238,7 +238,7 @@ function woodClampSet(t, S, f) {
 async function woodClampUp(ctx, piece, on) {
       const u = ctx.model.userData, def = ctx.def, T = u.tools;
       if (!T || !piece || !T.clamp1 || !T.clamp2 || !woodClampSeat(piece, 0) || typeof indoorTrip === 'undefined' || !indoorTrip.pos) return false;
-      const f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0)), stand = woodAt(def, 0, 0.45), look = woodAt(def, 0, 0);
+      const f = Math.atan2(-Math.sin(def.at.ry || 0), -Math.cos(def.at.ry || 0)), stand = woodAt(def, 0, WOOD_FLOOR[def.key].st[1]), look = woodAt(def, 0, 0);
       for (const [i, t] of (on ? [T.clamp1, T.clamp2] : [T.clamp2, T.clamp1]).entries()) {
         const n = on ? i : 1 - i, hands = woodToolHands(t), seat = woodClampSeat(piece, n);
         if (!seat) return false;

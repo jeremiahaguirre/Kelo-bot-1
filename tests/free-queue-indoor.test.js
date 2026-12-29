@@ -26,4 +26,21 @@ describe('free queue: a job waits while he is on an indoor trip', () => {
     assert.deepEqual(r.during, { ran: 0, queued: true }, 'it waits while the trip is on');
     assert.deepEqual(r.after, { ran: 1, queued: false }, 'and runs once he is out');
   });
+
+  it('in his chair at NetNode: he gets up for what is due elsewhere, looks up there what is next', () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(run(`(() => {
+      state.isBusy = state.isBuilding = state.isPracticing = state.isCollectingMail = state.isSleeping = state.isBrowsing = false; state.riding = null;
+      const pin = TOWN_LOCATIONS.cyber, v = { key: 'cyber', startedAt: Date.now(), readyAt: Date.now(), leaving: false, flags: [], freeSince: 0, temps: [] };
+      state.targetPos = { x: pin.x, z: pin.z }; freeQueue.length = 0; indoorTrip.active = true; interiorVisitNow = v; let ran = '';
+      const due = key => { doWhenFree(() => { ran += key + ' '; return true; }, { key, delayMs: 0 }); freeQueue.forEach(j => { j.notBefore = 0; }); };
+      const sits = !interiorShouldLeave(v);
+      due('research-job:paving'); const staysToRead = !interiorShouldLeave(v); runFreeQueue(); const read = ran;
+      due('deed:shore-sit:Sitting by the lake'); const goes = interiorShouldLeave(v); runFreeQueue(); const after = ran;
+      freeQueue.length = 0; doWhenFree(() => {}, { key: 'later', delayMs: 600000 }); const waits = !interiorShouldLeave(v);
+      v.key = 'cafe'; const p2 = TOWN_LOCATIONS.cafe; state.targetPos = { x: p2.x, z: p2.z }; freeQueue.length = 0; due('research-job:paving'); const cafeGoes = interiorShouldLeave(v);
+      return JSON.stringify({ sits, staysToRead, read, goes, after, waits, cafeGoes });
+    })()`));
+    assert.deepEqual(r, { sits: true, staysToRead: true, read: 'research-job:paving ', goes: true, after: 'research-job:paving ', waits: true, cafeGoes: true });
+  });
 });

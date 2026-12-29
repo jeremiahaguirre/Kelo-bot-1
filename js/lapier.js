@@ -94,7 +94,7 @@ function laBuildPierEnd(W) {
       laCyl(g, pw * 0.38, pw * 0.38, 0.3, new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }), pcx, Y + 0.15, pcz, 24);
       const can = new THREE.Mesh(new THREE.ConeGeometry(pw * 0.42, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.6 })); can.position.set(pcx, Y + 4.3, pcz); g.add(can);
       for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = pw * 0.3; laCyl(g, 0.04, 0.04, 3.6, M.steel, pcx + Math.cos(a) * r, Y + 1.95, pcz + Math.sin(a) * r, 6); laBox(g, 1.1, 0.55, 0.3, M.white, pcx + Math.cos(a) * r, Y + 1.4, pcz + Math.sin(a) * r, { ry: -a }); }
-      const sign = laPolSignNight(W, 'HISTORIC CAROUSEL', 6.4, 0.8, { bg: '#7c2d12', fg: '#fde68a', on: 1.4, day: 0.2 }); sign.position.set(pv.x1 + 0.2, Y + 4.8, pcz); sign.rotation.y = Math.PI / 2; g.add(sign);
+      const sign = laPolSignNight(W, 'HISTORIC CAROUSEL', 6.4, 0.8, { bg: '#7c2d12', fg: '#fde68a', on: 1.4, day: 0.2 }); laSignBack(sign); sign.position.set(pv.x1 + 0.2, Y + 4.8, pcz); sign.rotation.y = Math.PI / 2; g.add(sign);
       // benches, binoculars, lamps
       for (let k = 0; k < 3; k++) { const z = d.z0 + 2 + k * 3.2; laBox(g, 0.7, 0.08, 2.6, deckMat, d.x1 - 3, Y + 0.72, z); laBox(g, 0.12, 0.7, 2.6, deckMat, d.x1 - 2.65, Y + 1.05, z); [-1, 1].forEach(e => laBox(g, 0.6, 0.72, 0.08, M.steel, d.x1 - 3, Y + 0.36, z + e * 1.2)); }
       P.binos.forEach(b => { laCyl(g, 0.08, 0.1, 1.7, M.steel, b.x, Y + 0.85, b.z, 8); laBox(g, 0.45, 0.3, 0.6, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), b.x, Y + 1.85, b.z); });

@@ -137,3 +137,28 @@ test('a thing he could not bring to the Storehouse because the way stayed shut i
   const go = async kept => { const run = outside(); run(`Object.assign(state, { isBusy: false, isPracticing: false, isBuilding: false, wayKept: null, unstoredItems: ['A kite'], belongings: [{ name: 'A kite', category: 'toy' }] }); storehouseHasPutAway = () => true; jobLaidFind = () => null; syncStoreCopies = () => []; storehouseSlotFor = () => null; setCarriedObject = () => {}; buildItemModel3D = () => ({ userData: {} }); renderStorehouseShelves3D = () => {}; var shelf = []; storePlaceNewCopy = n => { shelf.push(n); }; goIndoors = async (site, jobs) => { ${kept ? 'state.wayKept = { key: "putaway", at: Date.now() };' : ''} finishSkippedJobs(jobs); return false; }; var r = putAwayItems();`); return [await run('r'), JSON.parse(run('JSON.stringify([shelf, state.unstoredItems])'))]; };
   assert.deepEqual(await go(true), [false, [[], ['A kite']]]); assert.deepEqual((await go(false))[1][0], ['A kite']);
 });
+test('BUG-684: nearer to a machine than his body is thick and no way from there: he walks out from it first, never deeper into it, and on from the first spot a way is found from', () => {
+  const { ctx, add, look } = world(); add(4, 2, 2, 0, 0); add(0.2, 2, 3, 2.6, 0); look();   // (the machine, and a strut that shuts his gap on the far side)
+  ctx.indoorTrip.active = false; ctx.state.riding = null;
+  vm.runInContext('var currentPathPartial = true, walkSqueezeTo = null, asked = []; function findPath(p, to) { const y = 0, d = solidRoom(solidAround(p.x, p.z, y, 1), p.x, p.z, y, 1).d; asked.push(d); currentPathPartial = d < 0.36; return [{ x: to.x, z: to.z }]; }', ctx);
+  const from = { x: 0, z: 1.13 }, to = { x: 0, z: -9 }, room = p => vm.runInContext(`solidRoom(solidAround(${p.x}, ${p.z}, 0, 1), ${p.x}, ${p.z}, 0, 1).d`, ctx);
+  assert.ok(room(from) < 0.2); const way = ctx.wayStepOut(from, to);
+  assert.ok(way && way.length >= 2, 'a way out'); assert.ok(room(way[way.length - 2]) >= 0.355); assert.deepEqual({ ...way[way.length - 1] }, to); assert.equal(vm.runInContext('currentPathPartial', ctx), false);
+  let a = from, least = room(from); for (const b of way.slice(0, -1)) { for (let k = 1; k <= 20; k++) { const p = { x: a.x + (b.x - a.x) * k / 20, z: a.z + (b.z - a.z) * k / 20 }, d = room(p); assert.ok(d >= Math.min(0.3, least) - 0.01, `deeper: ${d}`); least = Math.max(least, d); } a = b; }
+  assert.equal(ctx.wayStepOut({ x: 0, z: 2.5 }, to), null, 'with room round him it is not his affair');
+  vm.runInContext('findPath = (p, to) => { currentPathPartial = true; return []; }', ctx); assert.equal(ctx.wayStepOut(from, to), null); assert.equal(vm.runInContext('currentPathPartial', ctx), true);
+});
+test('BUG-684: where the planner wants more room than his body has, he goes the way the look over the ground found, up to the first spot the planner knows a way from', () => {
+  const run = outside(), r = JSON.parse(run(`(() => { const to = { x: 30, z: 0 }, asked = []; findPath = (p, q) => { asked.push(p.x); currentPathPartial = p.x < 5; return [{ x: q.x, z: q.z }]; }; walkSqueezeTo = null; wayOut.body = null;
+    wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let n = 0; while (!wayBodyTry(wayOut.body)) n++; const far = wayBodyGo({ x: 3, z: 0 }, to), way = wayBodyGo({ x: 0, z: 0 }, to), sq = { ...walkSqueezeTo }, again = wayBodyGo({ x: 0, z: 0 }, to);
+    currentPath = []; wayFrame(); const let0 = walkSqueezeTo;
+    findPath = () => { currentPathPartial = true; return []; }; wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let k = 0; while (!wayBodyTry(wayOut.body) && k < 50) k++; return JSON.stringify({ n, far, way, sq, again, let0, k, none: wayOut.body, asked }); })()`));
+  assert.equal(r.far, null, 'only from where the look began'); assert.deepEqual(r.way[0], { x: 4, z: 1 }); assert.ok(r.way[1].body && r.way[1].x >= 5 && r.way[1].x < 7, JSON.stringify(r.way)); assert.deepEqual(r.way[2], { x: 30, z: 0 });
+  assert.equal(r.sq.body, true); assert.equal(r.again, null); assert.equal(r.let0, null, 'off that way he has all his room again'); assert.equal(r.none, null); assert.ok(r.k < 12 && r.asked.length < 12);
+});
+test('on the way his body found he stays on it while the drawn squares round him change; put elsewhere, sent elsewhere or stopped it is planned anew', () => {
+  const run = outside(), r = JSON.parse(run(`(() => { const S = { x: 6, z: 1, body: true }, on = { x: 30, z: 0 }; walkSqueezeTo = S; currentPath = [{ x: 4, z: 1 }, S, on]; currentPathKey = '30.00,0.00,17,a'; const out = [wayBodyKeeps('30.00,0.00,18,b'), wayBodyKeeps('31.00,0.00,18,b')];
+    currentPathKey = ''; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPathKey = '30.00,0.00,17,a'; currentPath = [on]; out.push(wayBodyKeeps('30.00,0.00,18,b')); currentPath = [S, on]; walkSqueezeTo = null; out.push(Boolean(wayBodyKeeps('30.00,0.00,18,b'))); return JSON.stringify(out); })()`));
+  assert.deepEqual(r, [true, false, false, false, false]);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/scene.js'), 'utf8'); assert.match(src, /!moved && key !== currentPathKey[^\n]*wayBodyKeeps\(key\)\) currentPathKey = key;\n\s*if \(key !== currentPathKey \|\| moved\)/, 'asked before the way is planned anew');
+});

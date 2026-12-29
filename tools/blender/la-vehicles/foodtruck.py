@@ -12,6 +12,7 @@ colour(P, 0xea580c, .25, .38); colour(W, 0xf1f5f9, .2, .38); colour(ST, 0xcbd5e1
 colour('decal_paper', 0xf7f3e6, 0, .7); colour('bit_red', 0xb91c1c, 0, .4); colour('bit_yellow', 0xeab308, 0, .4); colour('bit_glass', 0xa7d3c0, 0, .3)
 HW, TOP, SILL = 1.20, 3.10, .46
 SAME['TruckSteel'] = S
+CL = 'TruckCloth'; colour(CL, 0xea580c, 0, .9); colour('decal_cloth', 0xf3f1ea, 0, .9)      # (the awning is cloth: as painted metal it threw the sun back)
 body = start(); X0, X1, Y0, Y1 = -2.10, .10, 1.56, 2.50      # the opening (left)
 q = [1.08, X1+.03, X1, X0, X0-.03, .72, -2.85]
 st = outline([(1.08, 0), (1.08, 1.10)], q[1:] + [1.05], (-1.625,), .40, .070, SILL, HW, [(-2.98, HW-.025), (-3.03, 1.12), (-3.04, .60), (-3.04, 0)], 9)
@@ -31,6 +32,7 @@ loft([[(x, 2.50, z) for x, z in ((-1.6, -.45), (-.4, -.45), (-.4, -.95), (-1.6, 
 box(-1.55, -.45, Y0, Y0+.16, -.95, -.50, T, .01); box(-1.50, -.50, Y0+.155, Y0+.168, -.92, -.53, ST, 0)
 box(X0+.04, -1.70, 2.02, 2.04, -.72, -.44, ST, 0); box(-.28, X1-.04, 2.02, 2.04, -.72, -.44, ST, 0)
 for i, x in enumerate((-2.02, -1.92, -1.82, -.20, -.10, 0)): cyl((x, 2.04, -.58), (x, 2.17, -.58), .032, ('bit_red', 'bit_yellow', 'bit_glass')[i % 3], seg=7); cyl((x, 2.17, -.58), (x, 2.23, -.58), .013, 'bit_black', seg=5)
+box(X0+.25, X1-.25, 2.465, 2.495, -1.16, -1.09, 'TruckHead', 0)   # the lamp over the hatch, inside its edge: js/lamotors.js LA_TRUCK_LAMP
 # the counter, its brackets, napkins and sauces; the awning in stripes on its struts; the menu
 box(X0-.10, X1+.10, Y0-.055, Y0-.005, -1.56, -1.17, ST, .008)
 for x in (X0+.1, -1.0, X1-.1): prism([(-1.19, Y0-.055), (-1.50, Y0-.055), (-1.19, Y0-.33)], x-.012, x+.012, ST, 'x', b=0)
@@ -39,8 +41,8 @@ for x, m in ((-.25, 'bit_red'), (-.16, 'bit_yellow')): lathe([(.028, -.006), (.0
 N = 11; aw = lambda k, v: (X0-.12 + k*(X1-X0+.24)/N, 2.625 - .40*v - .03*math.sin(v*3.1), -1.195 - .92*v)
 for k in range(N):
     for a, b in ((0, .5), (.5, 1)):
-        c = [aw(k, a), aw(k, b), aw(k+1, b), aw(k+1, a)]; m = W if k % 2 else P; plate(c, .010, m)
-    a, b = aw(k, 1), aw(k+1, 1); plate([a, (a[0], a[1]-.11, a[2]-.004), ((a[0]+b[0])/2, a[1]-.145, a[2]-.004), (b[0], b[1]-.11, b[2]-.004), b], .008, W if k % 2 else P)
+        c = [aw(k, a), aw(k, b), aw(k+1, b), aw(k+1, a)]; m = 'decal_cloth' if k % 2 else CL; plate(c, .010, m)
+    a, b = aw(k, 1), aw(k+1, 1); plate([a, (a[0], a[1]-.11, a[2]-.004), ((a[0]+b[0])/2, a[1]-.145, a[2]-.004), (b[0], b[1]-.11, b[2]-.004), b], .008, 'decal_cloth' if k % 2 else CL)
 for x in (X0-.09, X1+.09): cyl((x, 1.95, -1.19), (x, 2.235, -2.09), .011, ST); cyl((x, 2.615, -1.19), (x, 2.215, -2.10), .012, ST)
 cyl((X0-.12, 2.222, -2.105), (X1+.12, 2.222, -2.105), .014, ST)
 with wall(.52, 2.02, -HW, '-z'):

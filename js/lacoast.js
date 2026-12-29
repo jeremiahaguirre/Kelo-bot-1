@@ -363,7 +363,7 @@ function* laBuildPier(W) {
       railRun(obs.x0, obs.z0, obs.x1, obs.z0); railRun(obs.x0, obs.z0, obs.x0, obs.z1); railRun(obs.x1, obs.z0, obs.x1, obs.z1);
       [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); });
       [obs.x0 + 1.2, obs.x1 - 2.2].forEach(x => { laCyl(g, 0.08, 0.1, 1.7, M.steel, x, Y + 0.85, obs.z0 + 0.8, 8); laBox(g, 0.6, 0.3, 0.45, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), x, Y + 1.75, obs.z0 + 0.8); });
-      const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
+      const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); laSignBack(obsSg); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
       // (2.16 m clear under it, hung from a beam between its two posts: it hung 1.4 m over the deck, held by nothing, and people walked through it)
       [obs.x0 + 0.3, obs.x1 - 0.3].forEach(x => laBox(g, 0.12, 4.18, 0.12, M.steel, x, Y + 2.09, obs.z1 - 0.1));
       laBox(g, obs.x1 - obs.x0 - 0.48, 0.12, 0.12, M.steel, (obs.x0 + obs.x1) / 2, Y + 4.11, obs.z1 - 0.1);
@@ -387,7 +387,7 @@ function* laBuildPier(W) {
       RP.stalls.forEach((st, i) => {
         const x = st.x, z = st.stallZ, col = new THREE.MeshStandardMaterial({ color: stallCols[i], roughness: 0.6 });
         stands.push({ file: i === 1 ? 'tackle-stand.glb' : 'pier-stand.glb', color: stallCols[i], x, y: Y, z, w: 8, h: 4.8, d: 4.5 });
-        { const q = laPierPt({ x: x + 0.7, y: Y + 0.13, z: z + 1.35 }); (W.servers = W.servers || []).push({ x: q.x, y: Y + 0.13, z: q.z, yaw: laPierYaw(0), k: [5, 10, 0][i] }); }
+        { const q = laPierPt({ x: x + 0.7, y: Y + 0.13, z: z + 1.35 }); (W.servers = W.servers || []).push({ x: q.x, y: Y + 0.13, z: q.z, yaw: laPierYaw(0), k: [5, 10, 0][i], lamp: laStandLamp(g, stands[stands.length - 1], true) }); }
         { const q = laPierPt({ x, y: Y, z: z + 4.4 }); (W.poolSpots = W.poolSpots || []).push({ x: q.x, y: Y, z: q.z, size: 10, k: 1 }); }
         const stSg = laPolSignNight(W, stallNames[i], 5.2, 0.65, { bg: '#ffffff', fg: '#1e293b', on: 0.9, day: 0 }); stSg.position.set(x, Y + 5.46, z + 2.6); g.add(stSg);
         laBox(g, 5.4, 0.78, 0.07, col, x, Y + 5.46, z + 2.55);   // (its board up on the roof's front edge: between roof and awning half of the name was hidden)
@@ -432,7 +432,7 @@ function* laBuildPier(W) {
       laBox(g, 6.0, 0.15, 4.4, laFloor('concrete', { size: null, color: 0xb4afa4 }), wc.x, Y + 0.02, wc.z + 0.0, { shadow: false });
       // (and the floor he walks on there, js/kelo-ik.js: without it his feet went to the deck below, through the platform)
       laBox(PF, 6.0, 0.1, 4.4, M.proxy, wc.x, Y + LA_WHEEL_STEP - 0.05, wc.z, { shadow: false });
-      const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
+      const wl = laSignPlane('THE WHEEL', 4.6, 0.9, { bg: '#7c2d12', fg: '#fde68a' }); laSignBack(wl, true); wl.position.set(wc.x + 5.2, Y + 3.6, wc.z + 3.2); g.add(wl);
       laBox(g, 0.14, 3.2, 0.14, M.steel, wc.x + 5.2, Y + 1.6, wc.z + 3.18);
       // the bar across each opening, on a hinge at its left post: all sixteen in one drawing, put in place every frame (laWheelBars)
       const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.1, 0.1).translate(1.3, 0, 0), new THREE.MeshStandardMaterial({ roughness: 0.5 }), 16);
@@ -574,7 +574,7 @@ function* laBuildPier(W) {
         arm.add(sg); return sg;
       });
       tilt.add(arm); g.add(tilt);
-      const tSign = laSignPlane('THE TILT', 3.0, 0.6, { bg: '#14532d', fg: '#fde68a' }); tSign.position.set(tc.x, Y + 2.2, tc.z + 3.7); g.add(tSign);
+      const tSign = laSignPlane('THE TILT', 3.0, 0.6, { bg: '#14532d', fg: '#fde68a' }); laSignBack(tSign, true); tSign.position.set(tc.x, Y + 2.2, tc.z + 3.7); g.add(tSign);
       W.tiltRide = { c: tc, tilt, arm, seats };
       W.ticks.push((t) => {
         const T = W.tiltRide, a = Math.sin(t * 0.55) * 1.25;
@@ -603,7 +603,7 @@ function* laBuildPier(W) {
       laCyl(house, 0.08, 0.2, 1.4, new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.7 }), cc.x, Y + 12.9, cc.z, 8);
       laCyl(house, 0.6, 0.6, 6.8, M.white, cc.x, Y + 3.6, cc.z, 12);
       const carSign = laPolSignNight(W, 'CAROUSEL', 3.4, 0.72, { bg: '#991b1b', fg: '#fde68a', on: 0.55, day: 0.2, family: 'Arial Black, Arial, sans-serif' });
-      carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
+      laSignBack(carSign); carSign.position.set(cc.x + 3.6, Y + 3.0, cc.z + 7.6); g.add(carSign);
       laBox(house, 0.12, 2.7, 0.12, M.steel, cc.x + 3.6, Y + 1.35, cc.z + 7.58);
       laMergeStatic(house);
       const spin = new THREE.Group(); spin.position.set(cc.x, Y + 0.4, cc.z); spin.userData.laKeep = true;
@@ -1198,7 +1198,7 @@ function laBuildAmusements(W) {
         // (two west of the arcade's door, one east of it: the way in stays open)
         const x = i < 2 ? doorX - 13 - (1 - i) * 12 : doorX + 13, c = new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 });
         stands.push({ file: 'food-stall.glb', color: col, x, y: 0.1, z: sz, w: 10, h: 5, d: 5 });
-        (W.servers = W.servers || []).push({ x: x + 0.8, y: 0.23, z: sz + 1.55, yaw: 0, k: [2, 7, 6][i] });
+        (W.servers = W.servers || []).push({ x: x + 0.8, y: 0.23, z: sz + 1.55, yaw: 0, k: [2, 7, 6][i], lamp: laStandLamp(g, stands[stands.length - 1], true) });
         laBox(g, 7.4, 1.05, 0.07, c, x, 5.88, sz + 2.76);
         const sg = laPolSignNight(W, label, 7, 0.9, { bg: '#ffffff', fg: '#' + ((col >> 1) & 0x7f7f7f).toString(16).padStart(6, '0'), family: 'Arial Black, Arial, sans-serif', on: 0.9, day: 0 }); sg.position.set(x, 5.88, sz + 2.81); g.add(sg);   // (its board on the roof's edge, over the awning)
         W.stalls.push({ x, z: sz + 4.1, label, food, price });
@@ -1207,14 +1207,14 @@ function laBuildAmusements(W) {
       W.tables = [];
       for (let i = 0; i < 6; i++) {
         const x = lot.x0 + 7 + (i % 3) * 13, z = sz + 10 + Math.floor(i / 3) * 7.5;
-        laCyl(g, 0.9, 0.9, 0.08, M.white, x, 1.1, z, 16); laCyl(g, 0.08, 0.08, 1.1, M.steel, x, 0.55, z, 8);
-        laCyl(g, 0.04, 0.04, 2.8, M.steel, x, 2.4, z, 6);
+        laCyl(g, 0.04, 0.04, 3.5, M.steel, x, 2.0, z, 6);
         const um = new THREE.Mesh(new THREE.ConeGeometry(2.0, 0.65, 10), new THREE.MeshStandardMaterial({ color: [0x0ea5e9, 0xf97316, 0x10b981][i % 3], roughness: 0.6, side: THREE.DoubleSide }));
         um.position.set(x, 3.8, z); um.castShadow = true; g.add(um);
-        [-1, 1].forEach(sd => intChairLA(g, x + sd * 1.4, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
-        W.tables.push({ x, z });
+        [-1, 1].forEach(sd => intChairLA(g, x + sd * LA_TABLE.cafe.at, z, sd > 0 ? -Math.PI / 2 : Math.PI / 2));
+        W.tables.push({ x, y: LA_CURB + 0.06, z });
       }
       laMergeStatic(g);
+      laBeachTables(W, W.tables);
       W.group.add(g);
       // string lights over the plaza (its posts either side of the arcade's door)
       const pts = []; for (let x = doorX - 4 - 8 * Math.floor((doorX - 5 - lot.x0) / 8); x <= lot.x1 - 1; x += 8) pts.push({ x, y: 0, z: sz + 7.5 });
@@ -1226,37 +1226,103 @@ function laBuildAmusements(W) {
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.8, y: LA_CURB });
     }
 
+// Pieces of models ({ g: geometry, m: where, rgb, glow: 1 a lamp, 2 what shines a little }) as one drawing in g, each its own colour in it if colours
+function laJoinParts(g, name, parts, mat, colours, shadow = false) {
+      const pos = [], nor = [], col = [], idx = [], shine = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
+      parts.forEach(({ g: geo, m, rgb, glow = 0 }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
+        for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); shine.push(glow); }
+        if (geo.index) for (let k = 0; k < geo.index.count; k++) idx.push(b + geo.index.getX(k)); else for (let k = 0; k < p.count; k++) idx.push(b + k); });
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (parts.some(q => q.glow)) G.setAttribute('laShine', new THREE.Float32BufferAttribute(shine, 1)); G.setIndex(idx);
+      const o = new THREE.Mesh(G, mat); o.name = name; o.userData.laKeep = o.userData.realModel = true; o.castShadow = shadow && !(typeof laLowShadows === 'function' && laLowShadows()); o.receiveShadow = true; o.layers.enable(LA_LAYER); g.add(o); return o;
+    }
+// The tables people eat at out of doors (tools/blender/buildings/la_tables.py), plain ones where they stand until the file is in, then all of one place in one
+// drawing (p.row: laTableSeat keeps the lens from fading the one he sits at). kind 'picnic' (lies along x) or 'cafe'; spots: [{ x, y (the ground there), z }]. LA_TABLE, in units from the ground and the middle: the top, the half
+// of it towards him, the bench or chair, and how far along a picnic bench he sits (near its open end)
+const LA_TABLE = { picnic: { top: 0.762 * 1.6, half: 0.3556 * 1.6, bench: 0.457 * 1.6, at: 0.66 * 1.6, end: 0.9145 * 1.6, along: 0.78 * 1.6 }, cafe: { top: 0.75 * 1.6, half: 0.441 * 1.6, bench: 0.69, at: 1.1, by: 0.85 } };
+let laTablePaint = null;
+function laTables(g, kind, spots) {
+      const T = LA_TABLE[kind], M = laMaterials(), old = new THREE.Group(); old.userData.laKeep = true; g.add(old);
+      spots.forEach(p => {
+        if (kind === 'cafe') { laCyl(old, T.half, T.half, 0.05, M.white, p.x, p.y + T.top - 0.025, p.z, 16); laCyl(old, 0.05, 0.05, T.top, M.steel, p.x, p.y + T.top / 2, p.z, 8); return; }
+        laBox(old, T.end * 2, 0.06, T.half * 2, M.boardwalk, p.x, p.y + T.top - 0.03, p.z);
+        [-1, 1].forEach(s => { laBox(old, T.end * 2, 0.06, 0.44, M.boardwalk, p.x, p.y + T.bench - 0.03, p.z + s * 0.622 * LA_U); laBox(old, 0.1, T.top, T.half * 2, M.boardwalk, p.x + s * 0.9, p.y + T.top / 2, p.z); });
+      });
+      if (typeof laItemGlb !== 'function') return;
+      laItemGlb(`../la-stands/${kind}-table.glb`).then(root => {
+        if (!root || !old.parent || !laIsLive(old)) return;
+        const parts = [], at = new THREE.Matrix4(); root.updateMatrixWorld(true); at.makeScale(LA_U, LA_U, LA_U);
+        root.traverse(o => { if (o.isMesh) parts.push({ g: o.geometry, m: new THREE.Matrix4().multiplyMatrices(at, o.matrixWorld), rgb: o.material.color.toArray() }); });
+        if (!laTablePaint) { laTablePaint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.7 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(laTablePaint); }
+        g.remove(old); old.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+        const one = laJoinParts(g, 'la-tables', parts, laTablePaint, true, true), row = new THREE.InstancedMesh(one.geometry, laTablePaint, spots.length); g.remove(one);
+        spots.forEach((p, i) => { row.setMatrixAt(i, at.makeTranslation(p.x, p.y, p.z)); p.row = row; }); row.instanceMatrix.needsUpdate = true;
+        row.name = one.name; Object.assign(row.userData, one.userData); row.castShadow = one.castShadow; row.receiveShadow = true; row.layers.mask = one.layers.mask; row.computeBoundingSphere(); g.add(row);
+      });
+    }
+
+// (the food stalls' and the ice cream shop's, a street apart, in one drawing: once both are built)
+function laBeachTables(W, list) {
+      const all = W.beachTables = [...(W.beachTables || []), list]; if (all.length < 2) return;
+      const g = new THREE.Group(); W.group.add(g); laTables(g, 'cafe', all.flat());
+    }
+
+// After dark the light of the lamps over a hatch, on what is painted with mat: worked out in its own colouring (how near, how it faces the lamp), no lamp of the
+// renderer's. lamps: up to three { g, a, b }, each a tube from a to b in the frame of g, where the lamp is drawn. (Counters and cooks stood black before a wall
+// that shone by itself)
+const LA_HATCH = { on: 2.2, truck: 0.9, near: 1.5, far: 5.5, color: [1.0, 0.80, 0.55] };
+function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
+      const n = lamps.length, V = () => Array.from({ length: n }, () => new THREE.Vector3()), U = { laHatchA: { value: V() }, laHatchB: { value: V() }, laHatchO: { value: new THREE.Vector3() }, laHatchOn: { value: 0 } }; let placed = false;
+      const place = () => { lamps.forEach((l, i) => { l.g.updateWorldMatrix(true, false); U.laHatchA.value[i].fromArray(l.a).applyMatrix4(l.g.matrixWorld); U.laHatchB.value[i].fromArray(l.b).applyMatrix4(l.g.matrixWorld); }); const o = U.laHatchO.value.copy(U.laHatchA.value[0]); [...U.laHatchA.value, ...U.laHatchB.value].forEach(v => v.sub(o)); placed = true; };
+      const was = mat.onBeforeCompile, key = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => '', of = key();
+      mat.onBeforeCompile = function (sh, r) {
+        if (was) was.call(this, sh, r); Object.assign(sh.uniforms, U);
+        sh.vertexShader = 'uniform vec3 laHatchO;\nvarying vec3 vHatch;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvec4 hP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n\thP = instanceMatrix * hP;\n#endif\n\tvHatch = ( modelMatrix * hP ).xyz - laHatchO;');
+        sh.fragmentShader = `uniform vec3 laHatchA[ ${n} ];\nuniform vec3 laHatchB[ ${n} ];\nuniform float laHatchOn;\nvarying vec3 vHatch;\n` + sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+	if ( laHatchOn > 0.01 ) { vec3 hN = inverseTransformDirection( normal, viewMatrix ); float hL = 0.0;
+		for ( int i = 0; i < ${n}; i ++ ) { vec3 hD = laHatchB[ i ] - laHatchA[ i ]; hD = laHatchA[ i ] + hD * clamp( dot( vHatch - laHatchA[ i ], hD ) / dot( hD, hD ), 0.0, 1.0 ) - vHatch; float hR = length( hD ); hL += max( dot( hN, hD ) / max( hR, 0.05 ), 0.0 ) * ( 1.0 - smoothstep( ${LA_HATCH.far.toFixed(1)} * 0.4, ${LA_HATCH.far.toFixed(1)}, hR ) ) / ( 1.0 + hR * hR / ${(LA_HATCH.near * LA_HATCH.near).toFixed(3)} ); }
+		reflectedLight.directDiffuse += laHatchOn * hL * vec3( ${LA_HATCH.color.map(c => c.toFixed(2)).join(', ')} ) * BRDF_Lambert( diffuseColor.rgb ); }`);
+      };
+      mat.customProgramCacheKey = () => `laHatch${n}|${of}`;
+      (W.nightMats = W.nightMats || []).push({ mat: { set night(v) { if (v > 0 && !placed) place(); U.laHatchOn.value = v; } }, on: on * Math.PI, day: 0, prop: 'night' });
+      return mat;
+    }
+
 // The kiosks with their hatches (tools/blender/buildings/food_stall.py): plain boxes where they stand until the files are in, then all of one place
-// joined into a few drawings: what is painted (every part its own colour in it), the lamps, the lit lining, the small things inside. list: [{ file, color, x, y, z, w, h, d }]
+// joined into two drawings: what is painted, its lamps and its lit lining (every part its own colour), and the small things inside, from near. list: [{ file, color, x, y, z, w, h, d }]
+// (the lamps in a stand's own drawing: they shine as the lamp material given would, the lining a little)
+function laStandShine(W, mat, lamp) {
+      const U = { laLampOn: { value: 0 } }; mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, U); sh.vertexShader = 'attribute float laShine;\nvarying float vShine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvShine = laShine;');
+        sh.fragmentShader = 'uniform float laLampOn;\nvarying float vShine;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( vShine > 0.5 ) totalEmissiveRadiance += vShine < 1.5 ? diffuseColor.rgb * laLampOn : diffuseColor.rgb * 0.12;');
+      };
+      mat.customProgramCacheKey = () => 'laStand'; W.ticks.push(() => { U.laLampOn.value = lamp.emissiveIntensity; });
+    }
 const LA_STAND_NEAR = 40;   // units past the last of them (25 m)
+// (its two lamps, as drawn: the tube under the roof, and front: the one over the counter, which falls on the face of who serves)
+const laStandLamp = (g, q, front = false) => { const y = q.y + (front ? 2.27 * LA_U : q.h - 0.2 * LA_U), z = q.z + q.d / 2 + (front ? 0.05 : -0.55) * LA_U; return { g, a: [q.x - 0.33 * q.w, y, z], b: [q.x + 0.33 * q.w, y, z] }; };
 function laStands(W, g, list, lamp) {
       const old = new THREE.Group(), white = laMaterials().white; old.userData.laKeep = true; g.add(old);
       list.forEach(q => { laBox(old, q.w, q.h, q.d, white, q.x, q.y + q.h / 2, q.z); laBox(old, q.w + 0.6, 0.2, q.d + 0.6, white, q.x, q.y + q.h + 0.1, q.z); });
-      const inside = laPolNightMat(W, { color: 0xf3e6cd, emissive: 0xffdca0, on: 0.5, day: 0.16, roughness: 0.8 });
+      const lamps = list.map(q => laStandLamp(g, q));
       if (typeof laItemGlb !== 'function') return;
       Promise.all(list.map(q => laItemGlb('../la-stands/' + q.file))).then(roots => {
         if (roots.some(r => !r) || !old.parent || !laIsLive(old)) return;
-        const P = { paint: [], lamp: [], inside: [], fit: [] }, tint = new THREE.Color(), M = new THREE.Matrix4(), at = new THREE.Matrix4();
+        const P = { paint: [], fit: [] }, tint = new THREE.Color(), M = new THREE.Matrix4(), at = new THREE.Matrix4();
         roots.forEach((root, i) => { const q = list[i]; root.updateMatrixWorld(true); at.makeScale(LA_U, LA_U, LA_U).setPosition(q.x, q.y, q.z); root.traverse(o => {
           if (!o.isMesh) return; const n = o.material.name, own = n === 'StallColour';
           // (the file's colours are as light is, a colour given here is as a screen shows it, js/lamotors.js laJoinRest)
           if (own) tint.set(q.color).convertSRGBToLinear(); else tint.copy(o.material.color);
-          P[n === 'StallGlow' ? 'lamp' : n === 'StallInside' ? 'inside' : o.parent && o.parent.name === 'fit' ? 'fit' : 'paint'].push({ g: o.geometry, m: M.clone().multiplyMatrices(at, o.matrixWorld), rgb: tint.toArray() });
+          // (the lines between the boards are as thin as a pencil's: with the small things, from near only)
+          const glow = n === 'StallGlow' ? 1 : n === 'StallInside' ? 2 : 0; if (glow === 1) tint.setHex(0xffe2b0).convertSRGBToLinear();
+          P[!glow && (n === 'StallJoint' || o.parent && o.parent.name === 'fit') ? 'fit' : 'paint'].push({ g: o.geometry, m: M.clone().multiplyMatrices(at, o.matrixWorld), rgb: tint.toArray(), glow });
         }); });
-        const add = (parts, mat, colours, shadow = false) => {
-          const pos = [], nor = [], col = [], idx = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
-          parts.forEach(({ g: geo, m, rgb }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
-            for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); }
-            if (geo.index) for (let k = 0; k < geo.index.count; k++) idx.push(b + geo.index.getX(k)); else for (let k = 0; k < p.count; k++) idx.push(b + k); });
-          const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.setIndex(idx);
-          const o = new THREE.Mesh(G, mat); o.name = 'la-stands'; o.userData.laKeep = o.userData.realModel = true; o.castShadow = shadow && !(typeof laLowShadows === 'function' && laLowShadows()); o.receiveShadow = true; o.layers.enable(LA_LAYER); g.add(o); return o;
-        };
-        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint);
+        const add = (parts, mat, colours, shadow) => laJoinParts(g, 'la-stands', parts, mat, colours, shadow);
+        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint); const matt = paint.clone(); matt.defines = { ...paint.defines }; laStandShine(W, paint, lamp); laHatchLight(W, paint, lamps); laHatchLight(W, matt, lamps);
         g.remove(old); old.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-        add(P.paint, paint, true, true); const lit = [add(P.lamp, lamp, false), add(P.inside, inside, false)];
+        add(P.paint, paint, true, true);
         // (the jars, the drawers' lines, the board's letters: shown from near only)
-        const fit = add(P.fit, paint, true), S = fit.geometry.boundingSphere || (fit.geometry.computeBoundingSphere(), fit.geometry.boundingSphere), mid = S.center.clone(); g.updateWorldMatrix(true, false); mid.applyMatrix4(g.matrixWorld);
-        fit.visible = false; W.ticks.push(() => { const d = camera.position.distanceTo(mid) - S.radius, on = d < LA_STAND_NEAR * 4 || (typeof skyDarkness === 'function' && skyDarkness() > 0.15); fit.visible = d < LA_STAND_NEAR; lit.forEach(o => { o.visible = on; }); });   // (their light is seen from far off after dark)
+        const fit = add(P.fit, matt, true), S = fit.geometry.boundingSphere || (fit.geometry.computeBoundingSphere(), fit.geometry.boundingSphere), mid = S.center.clone(); g.updateWorldMatrix(true, false); mid.applyMatrix4(g.matrixWorld);
+        fit.castShadow = false; fit.userData.noShadow = fit.userData.castLocked = true; fit.visible = false; W.ticks.push(() => { fit.visible = camera.position.distanceTo(mid) - S.radius < LA_STAND_NEAR; });
       });
     }
 
@@ -1337,14 +1403,12 @@ async function laSnack(W) {
       await laTake(laItemModel({ name: st.food, model: st.food, color: 0xd97706 }), new THREE.Vector3(st.x + LA_ORIGIN.x, 1.7, st.z - 1.0 + LA_ORIGIN.z), { served: true });
       const tb = W.tables[Math.floor(Math.random() * W.tables.length)];
       // (along the stalls' row, then straight down beside the table column: clear of the chairs)
-      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 1.45, z: tb.z + 0.85 }]);
+      await laWalkLocal([{ x: tb.x - 2.3, z: st.z }, { x: tb.x - 2.3, z: tb.z + LA_TABLE.cafe.by }, { x: tb.x - LA_TABLE.cafe.at, z: tb.z + LA_TABLE.cafe.by }]);
       // (on and off the chair from beside it: from behind he went through its back)
-      const stood = { ...indoorTrip.pos };
-      laFace(Math.PI / 2);
-      await laTakeSeat({ x: tb.x - 1.4 + LA_ORIGIN.x, y: LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + LA_ORIGIN.z });
+      const seat = await laTableSeat(laChairAt(tb, Math.PI / 2));
       await laWait(700);
-      await laEatIt(st.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${st.food} by the ocean.`, 'Mm.', 'A bite, a look at the sea.', 'Good stuff.'], done: () => laEatTreat({ fill: 18 }) });
-      await laLeaveSeat(stood);
+      await laEatIt(st.food, { seated: true, table: seat, key: 'la.stall.meal', t0, lines: [`Mmm, ${st.food} by the ocean.`, 'Mm.', 'A bite, a look at the sea.', 'Good stuff.'], done: () => laEatTreat({ fill: 18 }) });
+      await seat.up();
       // (out between the table columns to the stalls' row, then along it: never across the chairs)
       const fd = W.places.foodStalls.door;
       await laWalkLocal([{ x: tb.x - 2.3, z: tb.z + 0.85 }, { x: tb.x - 2.3, z: fd.z }, { x: fd.x, z: fd.z }]);
@@ -1390,7 +1454,7 @@ function laLemonadeCup() {
 // mouth). Gives what clears the cup away again
 const LA_SPOON = { long: 0.11, every: 4.6 };   // m; s a spoonful
 async function laCupAndSpoon(tb) {
-      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, 1.08, tb.z - 0.42 + LA_ORIGIN.z), cup = carriedObject; if (!cup) return null;
+      const at = new THREE.Vector3(tb.x + LA_ORIGIN.x, tb.y + LA_TABLE.cafe.top, tb.z - 0.42 + LA_ORIGIN.z), cup = carriedObject; if (!cup) return null;
       await new Promise(done => { setCarriedObject(null, 0, { to: at.clone(), placed: done }); setTimeout(done, 4000); });
       if (typeof keloHandoffSettled === 'function') await keloHandoffSettled();
       const u = 1.6, ice = [], wood = []; cup.traverse(o => { const n = (o.isMesh && o.material && o.material.name) || ''; if (/mint|chip/.test(n)) ice.push([o, o.scale.y]); else if (/spoon/.test(n)) wood.push(o); });
@@ -1416,7 +1480,7 @@ async function laCupAndSpoon(tb) {
       };
       wood.forEach(o => { o.visible = false; }); setKeloReach(reach, 10 * 60000, { held: true }); laWorld.ticks.push(lay);
       const sip = k => { left = 1 - k; ice.forEach(([o, s]) => { o.scale.y = s * (1 - 0.6 * k); }); };
-      const clear = () => { clearKeloReach(reach); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
+      const clear = next => { clearKeloReach(reach); if (next) setKeloReach(next, 20 * 60000, { held: true }); const i = laWorld ? laWorld.ticks.indexOf(lay) : -1; if (i >= 0) laWorld.ticks.splice(i, 1); if (spoon.parent) spoon.parent.remove(spoon); [stick, blade, dab].forEach(o => o.geometry.dispose()); mat.dispose(); dab.material.dispose(); wood.forEach(o => { o.visible = true; }); if (cup.parent && cup !== carriedObject) keloHandoffStow(cup); };
       return { sip, clear };
     }
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1432,6 +1496,9 @@ async function laPierLemonade(W) {
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
       await laTake(laLemonadeCup(), laPierV3(st.x, LA_PIER_Y + 1.62, st.stallZ + 2.8), { served: true });
+      // (over to the rail with it: at the stall his hand and the cup went into the counter as he lowered it)
+      await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
+      laFacePier(0);
       await laEatIt('Fresh lemonade', { drink: true, key: 'la.snack', t0, lines: ['Cold.', 'Refreshing.'], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12)); } });
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
       state.speechBubble = paid ? 'Tart, icy, and refreshing on the pier!' : 'A little sip of sunshine on the boardwalk.';
@@ -1583,7 +1650,7 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       [-9.5, 9.5].forEach(sx => laPolSconce(W, f, sx, 3.6, 0.05, 0, { emissive: 0xfbcfe8 }));
       for (let k = 0; k < 14; k++) { const s = new THREE.Mesh(new THREE.PlaneGeometry(Wd / 14 - 0.03, 1.8), k % 2 ? white : new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.8, side: THREE.DoubleSide })); s.position.set(-Wd / 2 + (k + 0.5) * Wd / 14, 5.4, 0.75); s.rotation.x = -0.85; f.add(s); }
       laBox(f, Wd - 2.0, 0.12, 0.7, white, 0, 1.1, 0.35);
-      const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
+      const menu = laSignPlane('CONES · CUPS · FLOATS', 3.6, 1.2, { bg: '#1f2937', fg: '#fde68a' }); laSignBack(menu); menu.position.set(-6.8, 3.2, 0.08); f.add(menu);
       g.add(f);
       laPolRooftopUnits(sh.roof, Wd, D, H + 0.35, { count: 1 });
       // inside: the L-shaped freezer display cases, waffle cone makers, prep area
@@ -1597,13 +1664,14 @@ function laBeachIceCream(W, fx, z, Wd, D) {
       const tables = [];
       [-6, 6].forEach((dz, k) => {
         const tp = laShopToLocal({ g }, dz, 5.4), tg = new THREE.Group();
-        laCyl(tg, 0.75, 0.75, 0.06, white, tp.x, 1.05, tp.z, 14); laCyl(tg, 0.06, 0.06, 1.0, M.steel, tp.x, 0.55, tp.z, 6); laCyl(tg, 0.04, 0.04, 2.6, M.steel, tp.x, 2.1, tp.z, 6);
+        laCyl(tg, 0.04, 0.04, 3.0, M.steel, tp.x, 1.75, tp.z, 6);
         const um = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 10), new THREE.MeshStandardMaterial({ color: k ? 0x7dd3fc : 0xf9a8d4, roughness: 0.6, side: THREE.DoubleSide }));
         um.position.set(tp.x, 3.3, tp.z); tg.add(um);
-        intChairLA(tg, tp.x, tp.z - 1.3, 0); intChairLA(tg, tp.x, tp.z + 1.3, Math.PI);
+        intChairLA(tg, tp.x, tp.z - LA_TABLE.cafe.at, 0); intChairLA(tg, tp.x, tp.z + LA_TABLE.cafe.at, Math.PI);
         W.group.add(tg);
-        tables.push(tp);
+        tp.y = LA_CURB + 0.06; tables.push(tp);
       });
+      laBeachTables(W, tables);
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },
@@ -1633,17 +1701,13 @@ async function laEatIceCream(W) {
       await laTake(treat, new THREE.Vector3(win.x + LA_ORIGIN.x, 1.1, win.z + LA_ORIGIN.z), { served: true });
       const tb = s.tables[Math.floor(Math.random() * s.tables.length)];
       // to the chair on the north side of the table (it faces the table, +z), then sit
-      const seat = { x: tb.x, z: tb.z - 1.3 }, before = { x: tb.x - 1.25, z: tb.z - 1.3 };
+      const before = { x: tb.x - LA_TABLE.cafe.by, z: tb.z - LA_TABLE.cafe.at };
       await laWalkLocal([{ x: before.x, z: before.z, y: LA_CURB }]);
-      laFace(0);
-      indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
-      indoorTrip.pose = () => keloAction('sit');
+      const seat = await laTableSeat(laChairAt(tb, 0));
       const cup = it.id === 'bi-mint' ? await laCupAndSpoon(tb) : null;
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      try { await laEatIt(it.name, { seated: true, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(); }
-      indoorTrip.pose = null;
-      indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
-      await laWait(1200);
+      try { await laEatIt(it.name, { seated: true, table: seat, drink: it.id === 'bi-float', key: 'la.snack', t0, cup, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) }); } finally { if (cup) cup.clear(seat.reach); }
+      await seat.up();
       // back the way he came (round the chair), to the shop's door on the walk
       await laWalkLocal([P(-3.6, 2.0), P(0, 3.6)]);
     }
@@ -2715,18 +2779,17 @@ LA_BUILDERS.push(function* laCoast(W) {
       // Subtle rising steam puffs over the food stalls on the pier
       const fs = W.places && W.places.foodStalls;
       if (fs && fs.door) {
-        const steamMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.28, depthWrite: false });
         const puffs = Array.from({ length: 4 }, (_, i) => {
-          const m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), steamMat);
+          const m = steamPuff(0.24);
           m.position.set(fs.door.x - 1.2 + i * 0.4, LA_PIER_Y + 2.8, fs.door.z);
           W.group.add(m);
-          return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.4 };
+          return { m, baseX: m.position.x, baseZ: m.position.z, phase: i * 1.35 };
         });
         W.ticks.push(t => puffs.forEach(p => {
           const k = ((t * 0.45 + p.phase) % 1);
           p.m.position.y = LA_PIER_Y + 2.6 + k * 2.2;
           p.m.position.x = p.baseX + Math.sin(t * 1.3 + p.phase) * 0.25;
-          p.m.scale.setScalar(0.6 + k * 1.1);
+          steamPuffAt(p.m, 0.6 + k * 1.5, 0.34 * steamFade(k));
         }));
       }
       // Night boardwalk fireworks over the Pacific Ocean past the pier

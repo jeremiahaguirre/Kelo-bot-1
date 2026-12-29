@@ -76,6 +76,7 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/town-lamppost.glb` | Town lamppost (post-top acorn lamp, Main Street and the promenade) | CC0 1.0 (original work) |
 | `models/buildings/buffer-stop.glb` | Buffer stop at the end of the LA line | CC0 1.0 (original work) |
 | `models/buildings/mine-portal.glb` | The old mine portal in the quarry | CC0 1.0 (original work) |
+| `models/buildings/gold-vein.glb` | The gold vein in the north-west foothills (`tools/blender/buildings/gold_vein.py`) | CC0 1.0 (original work) |
 | `models/buildings/wall-mirror.glb` | Full-length mirror by Kelo's front door | CC0 1.0 (original work) |
 | `models/buildings/sign-gooseneck.glb`, `sign-bar.glb`, `sign-flood.glb` | Lamps at the signs: gooseneck, bar light, ground flood lamp | CC0 1.0 (original work) |
 | `models/buildings/station-stair-rail.glb` | Handrail with posts for Valley Station's stairs | CC0 1.0 (original work) |
@@ -85,6 +86,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/la-stands/pier-stand.glb` | A stand on LA's pier, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/tackle-stand.glb` | The pier's tackle stand, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/food-stall.glb` | A food stall on LA's boardwalk, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
+| `models/la-stands/picnic-table.glb` | A timber picnic table, 6 ft (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
+| `models/la-stands/cafe-table.glb` | A round cafe table (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
 | `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |
@@ -136,6 +139,7 @@ Original work made for Kelo-1 in Blender 4.0 from the scripts in `tools/blender/
 
 | File | Used for |
 |---|---|
+| `workshop/garage-bikestand.glb` | the garage hall's bicycle repair stand (size of a Park Tool PRS-3.3-2 class shop stand, no brand marks): foot plate, post, arm, tray, clamp with its jaw and crank |
 | `workshop/wood-lathe.glb` | the woodshop's bowl lathe (size of a Powermatic 3520C, no brand marks): spindle, chuck, tool rest, tailstock, and the cherry bowl with its turning stages as morph targets |
 | `workshop/bowl-gouge.glb` | the 5/8 in bowl gouge he turns with, with a grip for each hand |
 | `workshop/wood-hand-tools.glb` | the woodshop bench's hand tools (No. 5 jack plane, bench chisel, panel saw, sanding block, steel rule, bar clamp), with a grip for each hand |
@@ -355,7 +359,12 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
+| `items/print-scraper.glb` | 9 KB | `print-scraper.py` | CC0 1.0 (original work) | the scraper on the 3D printer's bench |
 | `items/corn-dog.glb` | 30 KB | `corn-dog.py` | CC0 1.0 (original work) | corn dog on a stick |
+| `items/peach-bites.glb` | 182 KB | `peach-bites.py` | CC0 1.0 (original work) | a peach, whole and after each bite |
+| `items/tomato-bites.glb` | 212 KB | `tomato-bites.py` | CC0 1.0 (original work) | a heritage tomato, whole and after each bite |
+| `items/carrot-bites.glb` | 127 KB | `carrot-bites.py` | CC0 1.0 (original work) | a carrot with its greens, whole and after each bite |
+| `items/blueberries-bites.glb` | 167 KB | `blueberries-bites.py` | CC0 1.0 (original work) | a handful of blueberries, whole and after each bite |
 | `items/funnel-cake.glb` | 222 KB | `funnel-cake.py` | CC0 1.0 (original work) | funnel cake on a paper plate |
 | `items/salad-bowl.glb` | 116 KB | `salad-bowl.py` | CC0 1.0 (original work) | salad in a paper bowl |
 | `items/crepe-cone.glb` | 127 KB | `crepe-cone.py` | CC0 1.0 (original work) | crepe folded into a cone |

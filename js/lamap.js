@@ -153,7 +153,7 @@ function laMaterials() {
         asphalt: std(0x36393f, 0.92), curb: std(0xa9a49a, 0.85), concrete: std(0xbdb8ae, 0.88), concreteDark: std(0x88837b, 0.9), roof: std(0xb4b3ae, 0.92),
         grass: std(0x638d3e, 0.95), sand: std(0xe4cf9b, 0.95),
         sea: new THREE.MeshPhysicalMaterial({ color: 0x1a6a91, roughness: 0.06, metalness: 0, ior: 1.333, reflectivity: 0.9, envMapIntensity: 1.4, normalMap: seaNor, normalScale: new THREE.Vector2(0.42, 0.42), transparent: true, opacity: 0.88 }),
-        hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xf3f4f6, 0.55), yellow: std(0xf2c230, 0.55), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
+        hill: std(0x8e9158, 0.96), hillDry: std(0xa89b66, 0.96), paint: std(0xe6e7e5, 0.88), yellow: std(0xf2c230, 0.88), ballast: std(0x77726a, 0.96), sleeper: std(0x5b5650, 0.9),
         rail: std(0x8e9196, 0.3, 0.88, { envMapIntensity: 1.2 }), dark: std(0x0b0c0e, 0.92),
         glass: new THREE.MeshStandardMaterial({ color: 0x7fa6c2, roughness: 0.04, metalness: 0.65, envMapIntensity: 1.5, transparent: true, opacity: 0.46, depthWrite: false }),
         promenade: std(0xdcd7cd, 0.86), steel: std(0x68707a, 0.35, 0.78, { envMapIntensity: 1.25 }), boardwalk: std(0x9c7a55, 0.85), white: std(0xf1f2f4, 0.58), canopy: std(0x2f3d4c, 0.52, 0.45), brick: std(0xa65f45, 0.88), stucco: std(0xefe2cc, 0.88),
@@ -610,6 +610,7 @@ function* laWorldDisposeSteps(W) {
         mats.forEach(m => { if (!shared.has(m) && !(m.userData.surfaceKey && m.userData.keepLook)) { if (m.map) m.map.dispose(); if (m.emissiveMap) m.emissiveMap.dispose(); m.dispose(); } });
         o.children.forEach(drop);
       };
+      if (W.crowd && W.crowd.people) W.crowd.people.forEach(p => { if (p.server && !p.root.parent) W.group.add(p.root); });   // (those out of the scene for being far off, js/lacrowd.js)
       for (const root of [W.group, W.floors]) for (const part of root.children) { drop(part); yield; }
       if (typeof laMatCanon !== 'undefined') laMatCanon.clear();
       if (typeof laCrowdNearList !== 'undefined') { laCrowdNearList.length = 0; laCrowdGrid.clear(); }   // (kept between frames: its people are gone)
@@ -856,12 +857,14 @@ function* laBuildStation(W) {
       yield;
       // station signs and hanging track wayfinding signs on the canopy columns
       [side.x, island.x].forEach((x, k) => [cz - 10, cz + 10].forEach(z => {
-        const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }), side: THREE.DoubleSide }));
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 0.7), new THREE.MeshBasicMaterial({ map: laSignTexture('LA STATION', { bg: '#1e3a5f' }) }));
+        laSignBack(s, true);
         s.position.set(x + (k ? 0 : -0.6), PY + 3.6, z);
         s.rotation.y = Math.PI / 2;
         g.add(s);
       }));
-      const trackSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), new THREE.MeshBasicMaterial({ map: laSignTexture('TRACK 1 · VALLEY', { bg: '#0f172a', fg: '#fbbf24' }), side: THREE.DoubleSide }));
+      const trackSign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.65), new THREE.MeshBasicMaterial({ map: laSignTexture('TRACK 1 · VALLEY', { bg: '#0f172a', fg: '#fbbf24' }) }));
+      laSignBack(trackSign, true);
       trackSign.position.set(side.x + 0.2, PY + 4.4, cz);
       trackSign.rotation.y = Math.PI / 2;
       g.add(trackSign);

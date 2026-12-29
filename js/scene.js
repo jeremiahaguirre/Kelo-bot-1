@@ -1745,7 +1745,7 @@ function buildCafe3D() {
       const reedMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.9 });
       reedMat.userData.solidPass = 'reeds bend aside';   // (js/solid.js)
       for (let rx = -34; rx <= 26; rx += 3.2) {
-        const rz = siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45;
+        const rz = offShorePaving(rx, siteShoreZ(rx) + Math.sin(rx * 0.7) * 0.45);
         if (shoreGroundEdge(rx + 0.2, rz) < 0.8 || Math.abs(rx - 24) < 3.6) continue;   // (none on the shore's gravel, nor where boats are launched)
         const ry = getAnalyticalGroundHeight(rx, rz);
         const peb = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + (Math.abs(rx) % 3) * 0.06, 0), pebMat);
@@ -1754,12 +1754,18 @@ function buildCafe3D() {
         if (typeof natureRock === 'function') natureRock(peb, 'pebble', Math.round(rx * 10), (0.22 + (Math.abs(rx) % 3) * 0.06) * 2.8, ry); // (js/naturemodels.js)
         if (Math.abs(rx) > 6 && Math.floor(Math.abs(rx)) % 2 === 0) {
           const reed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.95, 5), reedMat);
-          reed.position.set(rx + 0.4, ry + 0.45, rz + 0.35); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
+          reed.position.set(rx + 0.4, ry + 0.45, offShorePaving(rx + 0.4, rz + 0.35)); reed.rotation.z = Math.sin(rx) * 0.12; reed.castShadow = false;
           streetProps.add(reed);
           if (typeof natureReed === 'function') natureReed(reed, ry); // a real-size cattail clump once loaded (js/naturemodels.js)
         }
       }
       scene.add(streetProps);
+    }
+
+// What grows or lies along the water stands clear of the promenade's paving, in the shallows before it (reeds and stones stood up through the slabs)
+function offShorePaving(x, z, off = 0.45) {
+      const r = typeof keloRoadAt === 'function' ? keloRoadAt(x, z, off) : null;
+      return r && r.id === 'shore_promenade' ? r.pts[0][1] + r.w / 2 + off : z;
     }
 
 function buildNetNode3D() {
@@ -1816,7 +1822,7 @@ function buildNetNode3D() {
       let netDoorOpen = 0, netDoorLast = null;
       const netDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.cyber)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
         netDoorOpen = doorEase(netDoorOpen, near ? 1 : 0, 6 * dt);
@@ -1913,7 +1919,7 @@ function buildPostOffice3D() {
       let poDoorOpen = 0, poDoorLast = null;
       const poDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.post_office)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
         poDoorOpen = doorEase(poDoorOpen, near ? 1 : 0, 6 * dt);
@@ -2390,7 +2396,7 @@ function cafeDoorHang(cafe) {
         // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
         // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
         const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || (typeof fcamInDoorway === 'function' && fcamInDoorway(at)) || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
         hinge.rotation.y = open * 1.75;
@@ -2975,13 +2981,20 @@ function pathOffGridLeg(from, to) {
       if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
+      let best = null;
       for (const pad of [6, 40, 160]) {
         out = pathLegSearch(from, to, pad, PATH_CELL, pad < 160);
-        if (!out.partial) return out.path;
+        if (!out.partial) { if (!best || pathLegLength(from, out.path) < pathLegLength(from, best.path)) best = out; if (pathLegSure(from, to, best.path, pad)) break; }
       }
+      if (best) return best.path;
       currentPathPartial = true;
       return out.path;
     }
+function pathLegLength(from, path) { let L = 0, a = from; for (const b of path) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } return L; }
+// Could a way that leaves this window be shorter than the one found in it? It goes at least `pad` out beyond both ends and back. (A long wall between him
+// and the plant: from the one side of its middle only its north end lay in the window, from the other only its south end. He turned round there, was sent
+// to the other end, and paced before it until the job gave up)
+function pathLegSure(from, to, path, pad) { return pathLegLength(from, path) <= Math.hypot(to.x - from.x, to.z - from.z, 2 * pad) + 1; }
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
@@ -2991,8 +3004,9 @@ function* pathLegAhead(from, to) {
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
         const key = pathLegKey(p, q);
         if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
-        let out = null;
-        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) break; }
+        let out = null, best = null;
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) { if (!best || pathLegLength(p, out.path) < pathLegLength(p, best.path)) best = out; if (pathLegSure(p, q, best.path, pad)) break; } }
+        out = best || out;
         pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
       }
     }
@@ -3567,6 +3581,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
       // ...and when he was put somewhere else since the last step (a scripted move, a vehicle ride)
       const moved = !pathLastPos || Math.hypot(px - pathLastPos.x, pz - pathLastPos.z) > 1.5;
       pathLastPos = { x: px, z: pz };
+      if (!moved && key !== currentPathKey && typeof wayBodyKeeps === 'function' && wayBodyKeeps(key)) currentPathKey = key;
       if (key !== currentPathKey || moved) {
         currentPath = findPath({ x: px, z: pz }, goal);
         currentPathKey = key;
@@ -3600,7 +3615,7 @@ function nextPathDirection(px, pz, target, dt = 0) {
 // Hard guarantee: never end a step inside something solid
 function pushOutOfObstacles(pos, target, among = obstaclesNear(pos.x, pos.z)) {
       // (edging out of a pocket, sideways: walkSqueezeTo)
-      const room = walkSqueezeTo && Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH ? SQUEEZE_RADIUS : KELO_RADIUS;
+      const room = walkSqueezeTo && (walkSqueezeTo.body || Math.hypot(walkSqueezeTo.x - pos.x, walkSqueezeTo.z - pos.z) < SQUEEZE_REACH) ? SQUEEZE_RADIUS : KELO_RADIUS;
       for (let pass = 0; pass < 2; pass++) {
         for (const o of among) {
           // (the small circles drawn things leave in the list are for his planner: his body is kept off the things themselves by the
@@ -4108,7 +4123,7 @@ function animateDiorama() {
           forgeArcLight.intensity = 0;
           // (the same small arc, light and sparks as at the welding table: js/weldlook.js)
           if (arcLit && typeof weldRig !== 'undefined' && weldRig.built) weldRig.loose = { at: tip, kind: 'mig', floor: groundY + 0.02 };
-        } else if (state.currentLocKey === 'cyber') {
+        } else if (state.currentLocKey === 'cyber' && Math.hypot(state.botPos.x - TOWN_LOCATIONS.cyber.x, state.botPos.z - TOWN_LOCATIONS.cyber.z) < 6) {   // (only there: gone from it he stood typing at his scooter's dock, where he should have knelt to the plug)
           keloGroup.position.set(state.botPos.x, Math.max(groundY, 0.2), state.botPos.z);
           keloGroup.rotation.set(0, Math.PI, 0);
           // bursts of typing, a pause with his chin on his hand (js/kelo-clips.js)

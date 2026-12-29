@@ -186,7 +186,7 @@ function nextSubToBuild(p) {
 
 // "a go-kart", "an airplane"
 function aName(n) {
-      const t = String(n || '').toLowerCase();
+      const t = String(n || '').toLowerCase().replace(/^(an?|the|some) /, '');   // ("how to build an a wooden canoe")
       return `${/^[aeiou]/.test(t) ? 'an' : 'a'} ${t}`;
     }
 

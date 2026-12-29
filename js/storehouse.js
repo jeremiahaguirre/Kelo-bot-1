@@ -76,6 +76,7 @@ function storeShelfOwned() {
         if (!i.name || typeof i.name !== 'string' || (typeof vehicleTypeFor === 'function' && vehicleTypeFor(i.name))
           || (typeof wreckPieceAtCrash === 'function' && wreckPieceAtCrash(i.name))
           || (typeof isSetUpMachine === 'function' && isSetUpMachine(i.name))
+          || (typeof printerNotShelved === 'function' && printerNotShelved(i.name))   // (in his arms or where he set it down)
           || (typeof keptInChoreShelter === 'function' && keptInChoreShelter(i.name))
           || (typeof gearIsItem === 'function' && gearIsItem(i.name))   // (by his door or with him: js/snowgear.js)
           || (typeof keptOnItsWheels === 'function' && keptOnItsWheels(i.name))
@@ -389,7 +390,7 @@ function buildStorehouse3D() {
       let shDoorOpen = 0, shDoorLast = null;
       const shutterFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse();
+        const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse() || (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: cx, z: cz + STOREHOUSE_OUTSIDE_Z * S }));
         const now = performance.now(), dt = shDoorLast === null ? 1 / 60 : Math.min(0.1, (now - shDoorLast) / 1000);
         shDoorLast = now;
         shDoorOpen = doorEase(shDoorOpen, near ? 1 : 0, 5 * dt);
@@ -1306,6 +1307,7 @@ async function fetchFromStorehouse(matchName, opts = {}) {
       if (!item) return null;
       // Never from inside another indoor trip (a Workshop visit, say): goIndoors would queue this trip behind
       // the one still running, which waits for this one, and both would wait for ever
+      if (typeof interiorVisitOver === 'function') await interiorVisitOver();
       if (typeof indoorTrip !== 'undefined' && indoorTrip.active) {
         console.warn('fetchFromStorehouse: called during another indoor trip; fetch it before the trip', item.name);
         return null;

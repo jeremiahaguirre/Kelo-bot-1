@@ -8,7 +8,7 @@
 //   - only shut for WAY.LONG_MS he may do something else: the job is kept (state.wayKept) and comes first again as soon as there is a way.
 // The wheel has rules of its own (js/driving.js).
 const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000, GLANCE_MS: 2000 };
-const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9, near: 0 };   // outside
+const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9, near: 0, body: null };   // outside
 let wayOther = 0;          // (> 0: the caller of this walk has another way and is told at once)
 let wayJob = null;         // what he is at: { key, fn } (js/loopguard.js tryActivity)
 let wayLookAt = 0;
@@ -66,7 +66,7 @@ function wayHold(why, now = performance.now()) {
       H.on = true; H.n++; if (H.bare) wayCard(H, 'wait', t); H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;
     }
-function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; }
+function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; wayOut.body = null; }
 // Each step of his: does he stand and wait? When the time is up the way is planned anew by js/scene.js nextPathDirection itself
 function wayStands(now = performance.now()) {
       const H = wayOut, t = state.targetPos;
@@ -75,19 +75,79 @@ function wayStands(now = performance.now()) {
       if (!H.on) return false;
       // (a place no way leads to even with nothing drawn, parked or moved about is one he gets as near to as he can, as ever: asked once, in a step of its own)
       if (H.bare === null) {
-        H.bare = wayBare(t);
+        H.bare = wayBare(t) || wayPocket();
         if (!H.bare) { H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); walkGiveUp('no-path'); return true; }
         wayCard(H, 'wait', t);
       }
       // (shut in on every side? All the ground he can reach is gone over, a little a step; only then js/solid.js solidShutIn, which lets him out. Asked
       // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
       if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), []); }
-      if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) solidShutIn(state.botPos); }
+      if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) { if (!(typeof wayMoveOut === 'function' && wayMoveOut(t))) solidShutIn(state.botPos); } else wayBody(r.value, state.botPos, t); }
+      if (H.body && !H.body.from) { if (!wayBodyTry(H.body)) return true; if (H.body) { H.on = false; currentPathKey = ''; return false; } }
       // (what stands near him is looked at anew a moment before the way is planned: is it gone, or somewhere else?)
       if (now > H.until - 800 && H.near !== H.until) { H.near = H.until; wayLook(state.botPos); }
       if (now < H.until) return true;
       H.on = false; currentPathKey = '';
       return false;
+    }
+// He stands nearer to something than his body is thick (out of a cab, close by the door; astride a helicopter's skid): the planner's squares round it leave him no
+// first step, and he waited there for good, forty minutes beside the helicopter (BUG-684). Then he walks out of it first: to the nearest spot with room for him from
+// which a way is found, every step one his body may really make (js/solid.js solidMove: along the thing or away from it, never deeper, never through). null: none
+const WAY_OUT = { CELL: 0.15, REACH: 3.2, MOST: 900, TRY: 6, ROOM: 0.06 };
+function wayStepOut(from, to) {
+      if (state.riding || typeof solidMove !== 'function' || solid.pass < 2 || solid.loose || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return null;
+      const y = keloFloorAt(from.x, from.z), W = WAY_OUT, list = solidAround(from.x, from.z, y, W.REACH + 0.6), room = p => solidRoom(list, p.x, p.z, y, SOLID.R + W.ROOM).d;
+      if (room(from) >= SOLID.R - 0.005) return null;
+      const can = (a, b) => { const m = solidMove(a, b, y); return Math.hypot(m.x - b.x, m.z - b.z) < 0.02 && Math.abs(keloFloorAt(b.x, b.z) - y) < 0.35; };
+      const seen = new Map([['0,0', null]]), q = [[0, 0]], at = ([i, j]) => ({ x: from.x + i * W.CELL, z: from.z + j * W.CELL }), tried = [];
+      for (let n = 0; n < q.length && n < W.MOST && tried.length < W.TRY; n++) {
+        const c = q[n], p = at(c);
+        if (n && room(p) >= SOLID.R + W.ROOM - 1e-3 && !solidWithin(list, p.x, p.z, y) && !tried.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 0.5)) {
+          tried.push(p); const on = findPath(p, to);
+          if (!currentPathPartial) {
+            const steps = []; for (let k = c; k; k = seen.get(k.join())) steps.unshift(at(k));
+            const way = []; for (let k = 0; k < steps.length - 1;) { let e = steps.length - 1; while (e > k + 1 && !can(steps[k], steps[e])) e--; way.push(steps[e]); k = e; }
+            walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...way, ...on];
+          }
+        }
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const d = [c[0] + i, c[1] + j], k = d.join(); if (seen.has(k) || Math.hypot(d[0], d[1]) * W.CELL > W.REACH || !can(p, at(d))) continue; seen.set(k, c); q.push(d); }
+      }
+      currentPathPartial = true; return null;
+    }
+if (typeof pathSqueezeOut === 'function') { const squeeze = pathSqueezeOut; pathSqueezeOut = function (from, to) { return wayBodyGo(from, to) || squeeze(from, to) || wayStepOut(from, to); }; }
+// The planner wants more room than his body has: between a machine and a wall, 0.8 u, it finds no way, and he waited there for as long as they stood. The look over the
+// ground (solidWayOutSteps) goes by his real body: from the first spot along its way from which the planner does find one he goes on by that, and to there
+// by the way it found, never nearer to anything than his body is thick (the last check stays on)
+const WAY_BODY = { STEP: 1.5, FAR: 13 };
+function wayBody(r, p, to) {
+      wayOut.body = null; if (!r || !r.way || !r.way.length) return;
+      const pts = [], line = [{ x: p.x, z: p.z }, ...r.way]; let left = WAY_BODY.STEP, gone = 0;
+      for (let i = 1; i < line.length && gone < WAY_BODY.FAR; i++) {
+        const a = line[i - 1], b = line[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+        for (let d = left; d <= L && gone + d < WAY_BODY.FAR; d += WAY_BODY.STEP) pts.push({ x: a.x + (b.x - a.x) * d / L, z: a.z + (b.z - a.z) * d / L, via: line.slice(1, i) });
+        left = ((left - L) % WAY_BODY.STEP + WAY_BODY.STEP) % WAY_BODY.STEP || WAY_BODY.STEP; gone += L;
+      }
+      wayOut.body = { pts, to: { x: to.x, z: to.z }, at: { x: p.x, z: p.z }, from: null };
+    }
+function wayBodyTry(B) {   // (one spot a step; true: done, with B.from or with none)
+      const q = B.pts.shift(); if (!q) { wayOut.body = null; return true; }
+      const part = currentPathPartial; findPath(q, B.to); const ok = !currentPathPartial; currentPathPartial = part; if (ok) B.from = q; return ok;
+    }
+function wayBodyGo(from, to) {
+      const B = wayOut.body; if (!B || !B.from || Math.hypot(B.to.x - to.x, B.to.z - to.z) > 0.3 || Math.hypot(B.at.x - from.x, B.at.z - from.z) > 0.6) return null;
+      wayOut.body = null; const on = B.end ? [] : findPath(B.from, to); if (B.end) currentPathPartial = false; if (currentPathPartial) return null;
+      const p = { x: B.from.x, z: B.from.z, body: true }; walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...B.from.via.map(q => ({ x: q.x, z: q.z })), p, ...on];
+    }
+// On that way still, to the same place: the drawn squares round him come and go as he walks, and the way planned anew each time took him back to where he had stood, again
+// and again, for the planner sees none here. What really comes in his way stops him (js/scene.js walkWatch), and then it is planned anew
+function wayBodyKeeps(key) {
+      const S = walkSqueezeTo, two = k => k.split(',').slice(0, 2).join(); return Boolean(S && S.body && currentPathKey && currentPath.includes(S) && two(key) === two(currentPathKey));
+    }
+// Is he in a pocket: no way, by the planner, to any place 12 u round him that is free itself?
+function wayPocket() {
+      const p = state.botPos, part = currentPathPartial, from = { x: p.x, z: p.z }; let asked = 0;
+      try { for (let i = 0; i < 8 && asked < 4; i++) { const a = i * 3 * Math.PI / 4, q = { x: p.x + Math.cos(a) * 12, z: p.z + Math.sin(a) * 12 }; if (pointBlocked(q.x, q.z, { x: 999, z: 999 })) continue; asked++; findPath(from, q); if (!currentPathPartial) return false; } return asked > 0; }
+      finally { currentPathPartial = part; }
     }
 function wayLook(p) { if (typeof solidLookAnew !== 'function') return; solidLookAnew(p.x, p.z); if (typeof solidYard !== 'undefined') { solidYard.from = null; solidYard.job = null; } }
 function wayBare(to) {
@@ -133,6 +193,7 @@ function wayFrame() {
       // (standing still the look round everything goes at a thirtieth of its pace, js/solid.js solidFrame: a wall long gone was one to him for 40 s and more)
       if ((H.on || typeof indoorTrip !== 'undefined' && indoorTrip.anew) && typeof solidScanFrame === 'function') solidScanFrame(0.4);
       if (H.since && !H.on && t && p && (Math.hypot(H.x - t.x, H.z - t.z) > 0.3 || Math.hypot(t.x - p.x, t.z - p.z) <= WAY.NEAR || typeof keloArrivedAt === 'function' && keloArrivedAt(t))) wayLetGo();
+      if (typeof walkSqueezeTo !== 'undefined' && walkSqueezeTo && walkSqueezeTo.body && !currentPath.includes(walkSqueezeTo)) walkSqueezeTo = null;   // (planned anew on the way: all his room again)
       wayCardFrame(H); if (typeof indoorTrip !== 'undefined' && indoorTrip.anew) wayCardFrame(indoorTrip.anew);
       if (typeof indoorTrip !== 'undefined' && indoorTrip.anew && !indoorTrip.path) wayTripDone(indoorTrip);
     }
@@ -218,7 +279,7 @@ function wayKeptRun(K) {
 // (what js/agent.js runAutonomousLifeTick begins by its key alone, and is on no list)
 const WAY_BEGIN = {
   mail: () => pickUpMail('Checking the Mail'), dispose: () => disposeUnwanted(), plant: () => plantActivity(), shop: () => tendShop(), print: () => printOnMyOwn(), workshop: () => workshopOnMyOwn(), shopmaker: () => shopMakerOnMyOwn(), gadget: () => useGadgetOnMyOwn(), paint: () => paintOnMyOwn(),
-  codewish: () => wishForCode(), chore: () => choreOnMyOwn(), landscape: () => shapeTheValleyOnMyOwn(), ice: () => iceOuting(), snowman: () => buildSnowmanActivity(), campfirestory: () => summerCampfireStory(), repair: () => repairBalloon(), garden: () => { const job = plantCareJobNow(); return job ? job() : false; }
+  codewish: () => wishForCode(), chore: () => choreOnMyOwn(), trade: () => tradeCounterOnMyOwn(), landscape: () => shapeTheValleyOnMyOwn(), ice: () => iceOuting(), snowman: () => buildSnowmanActivity(), campfirestory: () => summerCampfireStory(), repair: () => repairBalloon(), garden: () => { const job = plantCareJobNow(); return job ? job() : false; }
 };
 // js/agent.js runAutonomousLifeTick, before anything else he would pick
 function wayKeptGo(now = Date.now()) {

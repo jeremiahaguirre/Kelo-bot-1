@@ -258,6 +258,8 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         // Each parcel leaves the mailbox only as he opens it: a reload or an error mid-trip keeps the rest waiting
         // (what a machine of the board line waits for first: he takes only so many a trip)
         const parcels = state.mailbox.slice().sort((p, q) => (q.kind === 'linecrate') - (p.kind === 'linecrate'));
+        // (a new printer last: it goes straight from his arms to its bench, BUG-699)
+        if (typeof isPrinterName === 'function') { const trip = parcels.splice(0, MAX_PARCELS_PER_TRIP), big = m => m.kind !== 'message' && isPrinterName(m.name); parcels.unshift(...trip.filter(m => !big(m)), ...trip.filter(big)); }
         let skipped = false;
         renderAllUI();
         let delivered = 0;
@@ -309,6 +311,7 @@ async function pickUpMail(originLabel = 'Checking the Mail') {
         return delivered > 0;
       } finally {
         state.isCollectingMail = false;
+        if (typeof jobKeptGo === 'function') jobKeptGo();   // (in the same moment: nothing else begins with it in his arms)
       }
     }
 

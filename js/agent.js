@@ -2817,6 +2817,7 @@ function keloIsFree() {
       // the canoe 146 u off to the NetNode, and the drive said "I can't get over to the canoe", js/vehicles.js)
       if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
       if (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay) return false;   // (from its first step: js/holds.js)
+      if (typeof gloveHoming !== 'undefined' && gloveHoming) return false;   // (laying his gloves back before the job that comes next, js/leathergloves.js)
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 
@@ -2853,14 +2854,24 @@ function doWhenFree(fn, opts = {}) {
       return true;
     }
 
+// In his chair at NetNode or the cafe: what he can do right there (at the computer another thing to look up, in either a thought) he does without getting up.
+// For anything else that is due he gets up (js/interiors.js interiorShouldLeave): it waited for him to be out, and he sat on for the whole two and a half
+// minutes waiting for somewhere to go, under "Off to the lakeshore", each time he had been at NetNode
+function freeJobInChair(j) {
+      const v = typeof interiorVisitNow !== 'undefined' ? interiorVisitNow : null;
+      return Boolean(v && v.readyAt && !v.leaving && (/^deed:think:/.test(j.key) || (v.key === 'cyber' && /^(learn:|research-|photo-browse)/.test(j.key))));
+    }
+function freeJobElsewhere(now = Date.now()) { return freeQueue.some(j => j.notBefore <= now && j.expires >= now && !freeJobInChair(j)) && !freeQueue.some(j => j.notBefore <= now && freeJobInChair(j)); }
+
 function runFreeQueue() {
       const now = Date.now();
       if (!hasQueuedFreeJob()) { clearInterval(freeQueueTimer); freeQueueTimer = null; return; }
       if (!keloIsFree()) return;
       // (and not in the middle of an indoor trip: a job started then can't fetch from the Storehouse, which
       // refuses during another trip, and was used up without running, as Jeremiah's Run on the printer was)
-      if (typeof indoorTrip !== 'undefined' && indoorTrip.active) return;
-      const i = freeQueue.findIndex(j => j.notBefore <= now);
+      const indoors = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      if (!indoors && typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }   // (what is in his arms first, BUG-699)
+      const i = freeQueue.findIndex(j => j.notBefore <= now && (!indoors || freeJobInChair(j)));
       if (i < 0) return;
       const job = freeQueue.splice(i, 1)[0];
       if (!freeQueue.length && freeQueueTimer) { clearInterval(freeQueueTimer); freeQueueTimer = null; }
@@ -2981,7 +2992,8 @@ async function receiveItem(name, category, from, note = '', extra = {}) {
       const leftover = typeof supplyNote === 'function' ? supplyNote(item) : '';
       const whatFor = typeof intendedUseOf === 'function' ? ` It is ${intendedUseOf(item)}${leftover ? ` (${leftover})` : ''}: only use it for that.` : '';
       const howFood = cat === 'food' ? ` You just ate some of it, so you feel fuller${leftover ? ` and put the rest away (${leftover})` : ''}.${taste ? ` It tasted ${taste.flavour.note} (you ${taste.liked === 'neutral' ? 'felt neutral about' : taste.liked === 'likes' ? 'liked' : 'disliked'} it); describe that real taste.` : ''}` : '';
-      await decideNextAction(
+      // (a new printer is on its way to its bench already: nothing to decide, and nothing that leads him elsewhere with it in his arms)
+      if (!(typeof jobKept === 'function' && jobKept())) await decideNextAction(
         `${giver} just gave you ${item} (${cat}).${entry.note ? ` Their note: "${entry.note}".` : ''}${howFood}${whatFor} Decide for yourself what to do with it: use it for what it's for, share it, save it for later, or ignore it for now.`,
         `Gift from ${giver}`,
         { focus: item }
@@ -3063,7 +3075,9 @@ function lifeStillOnTheWay(now = Date.now()) {
     }
 function runAutonomousLifeTick() {
       // Finish the current thought, build, mail run, or queued follow-up before starting something new
-      if (!keloIsFree() || freeJobSoon()) return;
+      if (!keloIsFree()) return;
+      if (typeof jobKept === 'function' && jobKept()) { jobKeptGo(); return; }
+      if (freeJobSoon()) return;
       // What he had to leave because every way to it was shut comes first of all (js/findaway.js)
       if (typeof wayKeptGo === 'function' && wayKeptGo()) return;
       // Tidy first: new things he is still holding go to the Storehouse
@@ -3132,6 +3146,8 @@ function runAutonomousLifeTick() {
       if (typeof wishFeatureActivity === 'function' && wishFeatureActivity()) return;
       // The lawn is long: now and then he sees to it himself (js/chores.js)
       if (typeof choreOnMyOwn === 'function' && canTryKey('chore') && Math.random() < choreChance()) { tryKey('chore', () => choreOnMyOwn()); return; }
+      // More in his stores than he needs: he sells it at the Trade Counter (js/lawallet.js)
+      if (typeof tradeCounterOnMyOwn === 'function' && canTryKey('trade') && Math.random() < tradeCounterChance()) { tryKey('trade', () => tradeCounterOnMyOwn()); return; }
       // Coding an upgrade for his world at NetNode, or a routine he coded (js/upgrades.js)
       if (disc('netnode') && typeof upgradeLifeTick === 'function' && upgradeLifeTick()) return;
       // Now and then he reshapes a bit of the valley

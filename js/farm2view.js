@@ -62,9 +62,9 @@ function farm2BuildOrchard() {
       const X = farm2State(), spots = farm2TreeSpots(), lv = farm2Level();
       const looks = { apple: farm2OrchardLook('apple'), cherry: farm2OrchardLook('cherry') };
       const sig = `${spots.length}|${looks.apple.st}|${looks.cherry.st}|${looks.apple.fruit}|${looks.cherry.fruit}|${Math.round(X.orchard.blocks.apple.fruitG * 5)}|${Math.round(X.orchard.blocks.cherry.fruitG * 5)}|${Math.floor(farm2TreeAge('apple') * 4)}|${lv.blossom}|${lv.treeShadows}|${X.orchard.trellisRows}`;
-      if (sig === farm2V.orchardSig) return;
+      if (sig === farm2V.orchardSig || (typeof farmPick !== 'undefined' && farmPick.busy && farm2V.orchard)) return;   // (never made anew while he picks in it: js/farmpick.js)
       farm2V.orchardSig = sig;
-      if (farm2V.orchard) { farm2Group.remove(farm2V.orchard); farm2V.orchard.traverse(o => { if (o.isInstancedMesh && o.userData.ownGeo) o.geometry.dispose(); }); }
+      if (farm2V.orchard) { if (typeof fcamForget === 'function') fcamForget(farm2V.orchard); farm2Group.remove(farm2V.orchard); farm2V.orchard.traverse(o => { if (o.isInstancedMesh && o.userData.ownGeo) o.geometry.dispose(); }); }
       const g = new THREE.Group(); g.name = 'farm2Orchard';
       farm2V.orchard = g; farm2Group.add(g);
       if (!spots.length && !X.orchard.trellisRows) return;
@@ -73,6 +73,9 @@ function farm2BuildOrchard() {
       [trunk, canopy].forEach(m => { m.castShadow = lv.treeShadows; });
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), pts = [];
       let nf = 0, nb = 0, nc = 0;
+      // (a tree has the same number in every one of them, so it can fade whole before the lens, js/followcam.js: he picked apples behind one; what a tree has not got is nothing)
+      const none = new THREE.Matrix4().makeScale(0, 0, 0);
+      [canopy, fruit, bloom].forEach(im => { for (let i = 0; i < n; i++) im.setMatrixAt(i, none); });
       spots.forEach((t, i) => {
         const L = looks[t.crop], age = farm2TreeAge(t.crop), size = (0.55 + 0.45 * Math.min(1, age / 3)) * (t.crop === 'cherry' ? 1.15 : 1);
         const y = getAnalyticalGroundHeight(t.x, t.z);
@@ -80,14 +83,15 @@ function farm2BuildOrchard() {
         m.compose(p.set(t.x, y, t.z), q, s.set(size, size, size)); trunk.setMatrixAt(i, m);
         pts.push(p.clone().setY(y + 2));
         if (L.leaf > 0.01) {
-          m.compose(p.set(t.x, y, t.z), q, s.set(size * L.leaf, size * (0.6 + 0.4 * L.leaf), size * L.leaf)); canopy.setMatrixAt(nc, m);
-          c.setHex(L.col).offsetHSL(0, 0, (t.j - 0.5) * 0.06); canopy.setColorAt(nc, c); nc++;
+          m.compose(p.set(t.x, y, t.z), q, s.set(size * L.leaf, size * (0.6 + 0.4 * L.leaf), size * L.leaf)); canopy.setMatrixAt(i, m);
+          c.setHex(L.col).offsetHSL(0, 0, (t.j - 0.5) * 0.06); canopy.setColorAt(i, c); nc = i + 1;
         }
-        if (L.fruit) { m.compose(p.set(t.x, y, t.z), q, s.set(size * L.fruitScale, size, size * L.fruitScale)); fruit.setMatrixAt(nf, m); fruit.setColorAt(nf, L.fcol); nf++; }
-        if (L.blossom && lv.blossom) { m.compose(p.set(t.x, y, t.z), q, s.set(size, size, size)); bloom.setMatrixAt(nb, m); bloom.setColorAt(nb, c.setHex(FARM_CROPS[t.crop].colour.blossom)); nb++; }
+        if (L.fruit) { m.compose(p.set(t.x, y, t.z), q, s.set(size * L.fruitScale, size, size * L.fruitScale)); fruit.setMatrixAt(i, m); fruit.setColorAt(i, L.fcol); nf = i + 1; }
+        if (L.blossom && lv.blossom) { m.compose(p.set(t.x, y, t.z), q, s.set(size, size, size)); bloom.setMatrixAt(i, m); bloom.setColorAt(i, c.setHex(FARM_CROPS[t.crop].colour.blossom)); nb = i + 1; }
       });
       trunk.count = n; canopy.count = nc; fruit.count = nf; bloom.count = nb;
       [trunk, canopy, fruit, bloom].forEach(im => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; farm2Bounds(im, pts, 4); g.add(im); });
+      if (n) (window.KELO_ROWS = window.KELO_ROWS || []).push([trunk, canopy, fruit, bloom]);
       farm2Dyn(g);
       // the trellis: a post every 10 m, three wires
       if (X.orchard.trellisRows) {
@@ -149,14 +153,15 @@ function farm2BuildHay() {
 function farm2BuildFences() {
       const X = farm2State(), coop = farm2Done('coop');
       const stalls = farm2Done('stalls');
-      const sig = `${Math.round(X.pasture.fenced * 4)}|${coop}|${stalls}`;
+      const F4 = X.pasture.fenced * 4, sig = `${F4.toFixed(3)}|${coop}|${stalls}`;
       if (sig === farm2V.fenceSig) return;
       farm2V.fenceSig = sig;
       if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh || o.name === 'henYard') { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
       const g = new THREE.Group(); g.name = 'farm2Fences'; farm2V.fences = g; farm2Group.add(g);
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]].map(([a, b]) => farmWorld(a, b));
       const runs = [];
-      for (let i = 0; i < Math.round(X.pasture.fenced * 4); i++) runs.push([corners[i].x, corners[i].z, corners[i + 1].x, corners[i + 1].z]);
+      // (the side he is at only as far as its last post, in whole gaps between posts as js/farm2.js farm2FencePasture sets them)
+      for (let i = 0; i < 4 && F4 - i > 1e-7; i++) { const f = Math.min(1, F4 - i), a = corners[i], b = corners[i + 1], at = f > 0.999 ? 1 : f; runs.push([a.x, a.z, a.x + (b.x - a.x) * at, a.z + (b.z - a.z) * at]); }
       const gate = farmWorld(P.gateX, P.d0);
       if (runs.length) g.add(farm2FenceMesh(runs, { gaps: [{ x: gate.x, z: gate.z, r: 3.5 }] }));
       if (X.pasture.fenced >= 1) {

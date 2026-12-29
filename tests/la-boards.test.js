@@ -41,7 +41,7 @@ test('BUG-451: somebody is pushed aside, but not into what stands there', () => 
 });
 
 const follow = JS('followcam.js'), sideOf = (at, open, walking = false) => {
-  const ctx = vm.createContext({ THREE: require('../node_modules/three'), Math, state: { isWalking: walking }, keloGroup: { rotation: { y: 0 } }, elAtWork: () => ctx.at, at, fcamView: { base: 4, zoom: 1, basePitch: 0.3, s: {}, box: null }, fcamCast: (o, d) => open(d), fcamBoxRoom: () => 9, FCAM_BOX_KEEP: 0.6 });
+  const ctx = vm.createContext({ THREE: require('../node_modules/three'), Math, state: { isWalking: walking }, keloGroup: { rotation: { y: 0 } }, elAtWork: () => ctx.at, at, fcamView: { base: 4, zoom: 1, basePitch: 0.3, s: {}, box: null }, fcamCast: (o, d) => open(d), fcamBoxRoom: () => 9, FCAM_BOX_KEEP: 0.6, fcamAtWork: () => false });
   vm.runInContext(part(follow, 'const FCAM_WORK_SIDE', '// Where the view belongs on foot') + '; this.go = fcamWorkSide;', ctx); return ctx;
 };
 test('BUG-358: at the electronics line the view stands at his side, the one with room, and keeps to it; walking it is behind him', () => {

@@ -37,7 +37,7 @@ function garageGlbSize(scene) {
       return { w: +(s.x * WOOD_U).toFixed(3), h: +(s.y * WOOD_U).toFixed(3), d: +(s.z * WOOD_U).toFixed(3) };
     }
 // The loaded model with its moving parts by name in userData (the drawn stand-in only if the file did not load)
-const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'tip'];
+const GARAGE_MODEL_PARTS = ['turntable', 'wheel', 'sideWheel', 'column', 'mountHead', 'breaker', 'gauge', 'shaft', 'hood', 'arbor', 'rotor', 'bits', 'boom', 'hook', 'engine', 'ram', 'door', 'basket', 'fan', 'jack', 'pot', 'impact', 'tip', 'head', 'jaw', 'crank'];
 function garageModel(key, drawn) {
       const rec = typeof garageGlb === 'function' ? garageGlb(`garage-${key}.glb`) : { scene: null };
       if (!rec.scene) return drawn();
@@ -79,6 +79,8 @@ gh({ key: 'partswasher', name: 'Spray-cabinet parts washer', short: 'parts washe
 gh({ key: 'compressor', name: '80-gallon air compressor', short: 'air compressor', at: { x: -14.6, z: -7.5, ry: Math.PI / 2 }, size: { w: 3, h: 2, d: 1 }, skill: 'Running the air system', model: compressorModel });
 gh({ key: 'airtools', name: 'Air tools: impact wrench, air jack, sandblaster', short: 'air tools', at: { x: 14.95, z: 10.9, ry: -Math.PI / 2 }, size: { w: 1.4, h: 1.7, d: 0.8 }, skill: 'Using air tools', model: airToolsModel });
 gh({ key: 'hallmig', name: 'MIG welder on its cart', short: 'MIG welder', at: { x: 8.1, z: -7.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.6, d: 1.6 }, skill: 'MIG and TIG welding', model: migTigModel });
+// The bicycle's stand, in bay 3 before the cabinets (js/bikestand.js): posts: its foot plate, and the arm at his chest
+gh({ key: 'bikestand', name: 'Bicycle repair stand', short: 'repair stand', at: { x: 1.5, z: -5.6, ry: 0 }, size: { w: 1.5, h: 1.95, d: 0.98 }, posts: [{ x: 0.23, z: 0, r: 0.55 }, { x: 0.8, z: 0, r: 0.2 }], skill: 'Working on bicycles', model: () => bikeStandDrawn(), stand: { x: 4.1, z: -5.6 } });
 // The garage itself: what the AI or a visitor asks for ("change the truck's oil")
 const GARAGE_SERVICES = {
   tires: { title: 'a tire change', words: /tire|tyre|wheel/i, needs: ['tires', 'wheelWeights', 'airToolOil', 'safetyGlasses', 'gloves'] },
@@ -100,17 +102,33 @@ function garageServiceTitle(v, service) { return service === 'tires' && isTracke
 
 // Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)
 const GARAGE_TAKES_KINDS = new Set(['truck', 'excavator', 'bike', 'snowmobile']);
+// (never by a word in the name alone: "An electric forklift truck" and "A carbon fibre kayak" went in for an oil change)
+const GARAGE_NOT_KINDS = new Set(['boat', 'trailer', 'forklift', 'scooter', 'air', 'plane']);
 function garageTakes(v) {
-      return GARAGE_TAKES_KINDS.has(v.kind) || /truck|car|jeep|van|kart/i.test(v.name);
+      return GARAGE_TAKES_KINDS.has(v.kind) || !GARAGE_NOT_KINDS.has(v.kind) && /truck|car|jeep|van|kart/i.test(v.name);
     }
 function garageVehicles() {
       return (state.vehicles || []).filter(garageTakes);
     }
 
 // --- Wear and condition ------------------------------------------------------------------------------
-// (a bicycle has no engine, no oil and no battery: it wore them like a truck, and he pulled and rebuilt a mountain bike's engine)
+// What drives a vehicle, by what it is and not by a word of its maker's name (BUG-679: "Pacific Motors electric bike" had an engine and oil):
+// 'engine' (with its oil and a starter battery), 'electric' (a motor and a battery that is charged: no engine, no oil) or 'none' (his own legs and
+// arms, the wind, the truck that pulls it: no battery either)
+const POWER_BY_KIND = { forklift: 'electric', scooter: 'electric', trailer: 'none' };
+const POWER_ENGINE_RE = { bike: /\bmotor ?(bi(ke|cycle)|cycle)|motori[sz]ed|\bdirt ?bike|moped/i, boat: /\bmotor ?boat|motori[sz]ed|speed ?boat|outboard/i };
+function vehiclePower(v) {
+      if (!v) return 'none';
+      if (POWER_BY_KIND[v.kind]) return POWER_BY_KIND[v.kind];
+      const re = POWER_ENGINE_RE[v.kind], n = v.name || '';
+      if (re) return re.test(n) ? 'engine' : /\belectric\b|\be-?bike\b/i.test(n) ? 'electric' : 'none';
+      return v.kind === 'air' && /balloon|glider/i.test(n) ? 'none' : 'engine';
+    }
+// (what has no engine has no such jobs: a bicycle wore an engine and oil like a truck, and he pulled and rebuilt a mountain bike's engine)
 const GARAGE_ENGINE_JOBS = new Set(['engine', 'oil', 'battery', 'hydraulics']);
-function garageNoEngine(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt/i.test(v.name)); }
+function garageNoEngine(v) { return Boolean(v) && vehiclePower(v) !== 'engine'; }
+// (a bicycle goes into its repair stand, on no lift: js/bikestand.js)
+function bikeStandTakes(v) { return Boolean(v && v.kind === 'bike' && garageNoEngine(v) && !/skate/i.test(v.name || '')); }
 function vehicleService(v) {
       if (!v.service || typeof v.service !== 'object') v.service = {};
       const none = garageNoEngine(v);
@@ -124,6 +142,16 @@ function vehicleCondition(v) {
       return Math.max(0, Math.round(100 - worst));
     }
 
+// The parts of a job are new from the moment its last step is done, not only when it is booked at home: on the ride home on four new tires he said they
+// were getting bald (js/garagehall.js runGarageHallVisit, and once more when it is booked)
+function garagePartsNew(v, service) {
+      const s = vehicleService(v);
+      // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
+      if (GARAGE_PARTS[service] && service in s) s[service] = 0;
+      if (service === 'engine' && 'oil' in s) s.oil = 0;
+      v.wear = Math.round(100 - vehicleCondition(v));
+    }
+
 // Called after every drive (js/vehicles.js): distance in world units
 function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
@@ -133,7 +161,7 @@ function wearVehicle(v, dist) {
       v.wear = Math.round(100 - vehicleCondition(v));
       // Worn parts make themselves known
       const worst = Object.entries(s).sort((a, b) => b[1] - a[1])[0];
-      if (worst && worst[1] > 70 && Math.random() < 0.3) {
+      if (worst && worst[1] > 70 && Math.random() < 0.3 && garageVehicles().includes(v)) {   // (a kayak's never: it has no place in the garage)
         const say = { tires: 'The tires are getting bald.', brakes: 'The brakes are starting to squeal.', oil: 'The oil is overdue for a change.', engine: 'The engine sounds rough.', body: 'There\'s a crack starting in the frame.' }[worst[0]];
         state.speechBubble = `${say} I should take the ${plainItem(v.name).toLowerCase()} into the garage.`;
       }
@@ -369,10 +397,10 @@ function garageServiceFor(job) {
 // --- The garage job ----------------------------------------------------------------------------------
 registerWorkshopMachine({
   key: 'garage', name: 'Garage lift bay', short: 'garage', kind: 'garage', floor: 1, building: 'hall', learnAs: 'garage', emoji: '🔧', skill: 'Servicing vehicles',
-  teaches: ['lift2', 'lift4', 'tirechanger', 'balancer', 'brakelathe', 'hoist', 'press', 'partswasher', 'hallmig', 'compressor', 'airtools'],
+  teaches: ['lift2', 'lift4', 'bikestand', 'tirechanger', 'balancer', 'brakelathe', 'hoist', 'press', 'partswasher', 'hallmig', 'compressor', 'airtools'],
   wiki: ['Automobile repair shop', 'Vehicle lift', 'Tire changer'],
   learned: 'In a garage the vehicle goes up on a lift at its jacking points. Wheels come off with an impact wrench from the air compressor; tires are swapped on a tire changer and balanced with weights; brake pads are replaced and rotors turned on a brake lathe; oil drains from the sump and a new filter goes on; an engine comes out with a hoist after everything is disconnected.',
-  needsFor: job => { const s = garageServiceFor(job), n = GARAGE_SERVICES[s].needs; return s === 'tires' && isTracked(job.vehicle) ? n.filter(k => k !== 'tires' && k !== 'wheelWeights') : n; },
+  needsFor: job => { const s = garageServiceFor(job), n = GARAGE_SERVICES[s].needs; if (bikeStandTakes(job.vehicle)) return n.filter(k => k !== 'wheelWeights' && k !== 'airToolOil'); return s === 'tires' && isTracked(job.vehicle) ? n.filter(k => k !== 'tires' && k !== 'wheelWeights') : n; },
   words: [/garage|lift|oil change|tire|tyre|brake|engine pull|service (the|my)|truck|mechanic/i],
   products: [], noSolo: false,
   plan(job) {
@@ -381,7 +409,7 @@ registerWorkshopMachine({
     if (!v) { state.speechBubble = 'I don\'t have a vehicle to work on yet.'; return null; }
     const service = garageServiceFor(job);
     // (one an older save left on its lift is finished and driven out all the same)
-    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} has no engine and no battery. There is nothing like that to do on it.`; return null; }
+    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} ${vehiclePower(v) === 'electric' ? 'has an electric motor: no engine and no oil. Its battery is charged, not changed.' : 'has no engine and no battery. There is nothing like that to do on it.'}`; return null; }
     job.vehicle = v;
     job.service = service;
     // With its trailer: the drive-through bay
@@ -685,6 +713,7 @@ registerWorkshopMachine({
       await nitrileOff(ctx);
       return true;
     });
+    if (lift === 'stand') { stops.length = 0; bikeStandStops(v, service, at, nitrile); }   // (a bicycle: none of the machines for cars, js/bikestand.js)
     return {
       title: `${svc.title[0].toUpperCase()}${svc.title.slice(1)} on the ${vname}`, product: `${svc.title} on the ${vname}`,
       speech: `Taking the ${vname} to the garage hall for ${svc.title}.`,
@@ -693,6 +722,7 @@ registerWorkshopMachine({
       // machine to the next is back on the hub: from there)
       goFrom: i => {
         if (i >= stops.length - 1 || i === 0) return i;
+        if (lift === 'stand') return [0, ...stops.map((_, k) => k).filter(k => k >= i)];
         const from = !tracked && ((service === 'tires' && (i === 3 || i === 4)) || (service === 'brakes' && i === 3)) ? 2 : i;
         return [0, ...stops.map((_, k) => k).filter(k => k >= from)];
       },
@@ -706,11 +736,7 @@ registerWorkshopMachine({
         if (service === 'oil') delete v.oilDone;
         if (service === 'hydraulics') delete v.hydDone;
         if (v.hallWork) delete v.hallWork[service];
-        const s = vehicleService(v);
-        // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
-        if (GARAGE_PARTS[service]) s[service] = 0;
-        if (service === 'engine') s.oil = 0;
-        v.wear = Math.round(100 - vehicleCondition(v));
+        garagePartsNew(v, service);
         machineSkill('garage', 8);
         state.moodEmoji = '🔧';
         state.moodTitle = `Finished ${svc.title} on the ${vname}`.slice(0, 80);

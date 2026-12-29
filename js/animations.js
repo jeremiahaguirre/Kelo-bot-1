@@ -772,7 +772,8 @@ function keloHoldInHands(mode) {
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
         const hang = obj.userData.hangAt;
-        if (hang) { // a bag by its grab loop, in his right hand, its wide side along his way; it swings a little as he walks
+        if (hang) { // a bag by its grab loop, in his right hand (hangLeft: a basket by its handle, in his left), its wide side along his way; it swings a little as he walks
+          if (obj.userData.hangLeft) keloPalmLocal(keloLeftHand, _keloHandR);
           const u = obj.userData, S = obj.scale.x, sway = u.sway = dampTo(u.sway || 0, state.isWalking ? 1 : 0, 3, keloAnim.dt || 0), t = clock.elapsedTime;
           obj.rotation.set(sway * 0.07 * Math.sin(t * 9.5 - 0.9), Math.PI / 2, sway * 0.03 * Math.sin(t * 4.75), 'YXZ');
           obj.position.copy(_keloHandR).sub(_keloGrip.set(hang[0] * S, hang[1] * S, hang[2] * S).applyEuler(obj.rotation));
@@ -787,7 +788,20 @@ function keloHoldInHands(mode) {
         // (nothing wider than a hand span and a half in one fist: a guitar stood 23 cm off his other hand. And not decided anew while
         // his arms come up with it: apart from the clip for a moment, he had a watering can in one fist for a few steps, BUG-173)
         const rising = typeof keloHand !== 'undefined' && (keloHand.up || keloHand.after);
-        if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
+        // (a thing of js/bites.js by the point of it that lies in his palm, leaning to his mouth; the point moves along as he eats it up)
+        if (u.fist) {
+          const F = u.fist, now = F.now || (F.now = F.at.slice()), S = obj.scale.x;
+          for (let i = 0; i < 3; i++) now[i] = dampTo(now[i], F.at[i], 5, keloAnim.dt || 0);
+          u.inFist = true;
+          if (F.q) obj.quaternion.copy(F.q); else obj.rotation.set(F.tilt ? F.tilt[0] : 0, 0, F.tilt ? F.tilt[1] : 0);
+          keloPalmFacing(keloRightHand, _keloGrip);
+          obj.position.copy(_keloHandR).addScaledVector(_keloGrip, F.thick * S);
+          obj.position.sub(_keloGrip.set(now[0] * S, now[1] * S, now[2] * S).applyQuaternion(obj.quaternion));
+          return;
+        }
+        // (eaten on his feet: in the one hand that goes to his mouth, however wide it is, BUG-689)
+        if (typeof keloClip !== 'undefined' && keloClip.cur && keloClip.cur.A.fist) u.inFist = true;
+        else if (u.inFist === undefined || !rising) u.inFist = across < Math.min(handGap * (u.inFist === undefined ? 0.7 : u.inFist ? 0.85 : 0.5), u.inFist ? 0.5 : 0.45);
         if (u.inFist) {
           // too small to span his hands: it sits in his right fist, its side against his palm and its middle
           // level with the palm's (his fingers close round it), not hanging half below his hand

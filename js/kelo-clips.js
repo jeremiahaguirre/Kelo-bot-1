@@ -371,6 +371,39 @@ const KELO_CLIP_DEFS = {
     [1.7, { bodyX: -0.05, headX: -0.12, bodyLift: 0.02 }, 's'],
     [2.3, {}, 's']], base: 'first' },
 
+  // Eating out of his hand on his feet: it is held before his chest, comes up to his mouth, he bites, takes it down and chews (BUG-689: with
+  // the plate's movement above his hand went down to a plate at his hip that was not there). handBiteLong: a long thing by its end, its tip to
+  // his mouth; palmBite: small ones out of the hollow of his hand
+  handBite: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rHandY: 0.5, rGrip: 0.6, headX: 0.12 }],
+    [0.7, { rArmX: -0.9, rArmZ: -0.55, rElbowX: -1.5, rHandX: 0.3, rHandY: 0.5, headX: 0.04, bodyX: 0.02 }, 's'],
+    [0.95, { rArmX: -0.9, rArmZ: -0.58, rElbowX: -1.52, rHandX: 0.3, rHandY: 0.5, headX: 0.14, bodyX: 0.04 }, 'i'],
+    [1.2, { rArmX: -0.88, rArmZ: -0.52, rElbowX: -1.48, rHandX: 0.2, rHandY: 0.5, headX: -0.02 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.05 }, 's'], [2.4, { headX: 0.12 }, 's']], base: 'first' },
+  handBiteLong: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rGrip: 0.85, headX: 0.12 }],
+    [0.7, { rArmX: -0.8, rArmZ: -0.38, rElbowX: -1.5, rHandX: 0.1, headX: 0.04, bodyX: 0.02 }, 's'],
+    [0.95, { rArmX: -0.8, rArmZ: -0.42, rElbowX: -1.52, rHandX: 0.1, headX: 0.14, bodyX: 0.04 }, 'i'],
+    [1.2, { rArmX: -0.78, rArmZ: -0.34, rElbowX: -1.46, rHandX: 0.05, headX: -0.02 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.05 }, 's'], [2.4, { headX: 0.12 }, 's']], base: 'first' },
+  palmBite: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.25, rHandY: 1.45, rGrip: 0.3, headX: 0.14 }],
+    [0.7, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.3, rHandX: 0.25, rHandY: 1.45, headX: 0.12, bodyX: 0.03 }, 's'],
+    [1.0, { rArmX: -0.88, rArmZ: -0.55, rElbowX: -1.38, rHandX: 0.4, rHandY: 1.4, headX: 0.02, bodyX: 0.0 }, 'i'],
+    [1.2, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.3, rHandX: 0.2, rHandY: 1.45, headX: 0.1 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.07 }, 's'], [2.4, { headX: 0.14 }, 's']], base: 'first' },
+  handChew: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rHandY: 0.5, rGrip: 0.6, headX: 0.12 }],
+    [0.3, { headX: 0.06 }, 's'], [0.6, { headX: 0.12, headY: 0.1 }, 's'], [0.9, { headX: 0.05, headY: 0.2, rElbowX: -1.16 }, 's'], [1.2, { headX: 0.11, headY: 0.25 }, 's'],
+    [1.5, { headX: 0.05, headY: 0.22, headZ: 0.08 }, 's'], [1.9, { headX: 0.1, headY: 0.12, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+  handChewLong: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rGrip: 0.85, headX: 0.12 }],
+    [0.3, { headX: 0.06 }, 's'], [0.6, { headX: 0.12, headY: 0.1 }, 's'], [0.9, { headX: 0.05, headY: 0.2, rElbowX: -1.16 }, 's'], [1.2, { headX: 0.11, headY: 0.25 }, 's'],
+    [1.5, { headX: 0.05, headY: 0.22, headZ: 0.08 }, 's'], [1.9, { headX: 0.1, headY: 0.12, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+  palmChew: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.25, rHandY: 1.45, rGrip: 0.3, headX: 0.14 }],
+    [0.3, { headX: 0.08 }, 's'], [0.6, { headX: 0.14, headY: 0.1 }, 's'], [0.9, { headX: 0.07, headY: 0.2 }, 's'], [1.2, { headX: 0.13, headY: 0.25 }, 's'], [2.0, { headX: 0.1, headY: 0.1, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+
   // Greeting wave: a dip, the arm comes up with a little overshoot, waves from the elbow, settles
   wave: { k: [
     [0, {}],
@@ -431,6 +464,26 @@ const KELO_CLIP_DEFS = {
     [0.8, { rArmX: -0.42, rElbowX: -0.02, rGrip: 0.36, rHandX: 0.36, rHandZ: 0.06, bodyX: 0.56, headX: 0.52 }, 'o'],
     [1.0, { rArmX: -0.55, rElbowX: -0.2, rGrip: 0.14, rHandX: 0.15, bodyX: 0.48, headX: 0.45, bodyLift: 0.02 }, 'O'],   // a little startle
     [1.7, { headZ: 0.2 }, 's'], [2.3, {}, 's']], base: 'first' },
+  // Make-up (js/lastudio.js): the brush dipped in its palette on the counter, then dabbed and swept on the one cheek and the other; the wipe the same way
+  brushDip: { k: [
+    [0, { rArmX: -0.5, rArmZ: 0, rElbowX: -0.8, rGrip: 0.9, headX: 0.3, bodyX: 0.05, lArmX: -0.1, lElbowX: -0.3 }],
+    [0.4, { rArmX: -0.42, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'], [0.6, { rArmX: -0.42, rArmZ: 0.06, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'],
+    [0.8, { rArmX: -0.42, rArmZ: -0.05, rElbowX: -0.62, headX: 0.36, bodyX: 0.1 }, 's'], [1.2, {}, 's']], base: 'first' },
+  brushCheeks: { k: [
+    [0, { rArmX: -1.09, rArmZ: 0.12, rElbowX: -1.55, rGrip: 0.9, lArmX: -0.1, lElbowX: -0.3, headX: 0.02 }],
+    [0.25, { rArmX: -1.14, rArmZ: 0.1, rElbowX: -1.62, headX: 0.04 }, 's'], [0.5, { rArmX: -1.18, rArmZ: 0.16, rElbowX: -1.68, headZ: 0.05 }, 's'], [0.75, { rArmX: -1.12, rArmZ: 0.06, rElbowX: -1.6, headZ: 0.05 }, 's'],
+    [1.0, { rArmX: -1.18, rArmZ: 0.14, rElbowX: -1.68, headZ: 0.05 }, 's'], [1.45, { rArmX: -1.16, rArmZ: -0.4, rElbowX: -1.3, headY: 0.1 }, 's'],
+    [1.7, { rArmX: -1.29, rArmZ: -0.52, rElbowX: -1.38, headY: 0.16, headZ: -0.05 }, 's'], [1.95, { rArmX: -1.22, rArmZ: -0.44, rElbowX: -1.32, headY: 0.16, headZ: -0.05 }, 's'],
+    [2.2, { rArmX: -1.29, rArmZ: -0.52, rElbowX: -1.38, headY: 0.16, headZ: -0.05 }, 's'], [2.8, {}, 's']], base: 'first' },
+  // Drinking at the lake: on his haunches, the hollow of his hand down into the water, up to his mouth, his head back a little, and again
+  scoopDrink: { k: [
+    [0, keloClipSquat(0.37, { bodyX: 0.4, headX: 0.35, rArmX: -0.75, rElbowX: -0.3, rGrip: 0.1, lArmX: -0.5, lArmZ: 0.1, lElbowX: -0.9 })],
+    [0.55, { rArmX: -0.45, rElbowX: -0.05, rHandY: 1.3, rGrip: 0.35, bodyX: 0.56, headX: 0.45 }, 's'],
+    [0.85, { rArmX: -0.62, rElbowX: -0.15, rHandY: 1.45, rGrip: 0.4, bodyX: 0.54, headX: 0.42 }, 's'],
+    [1.5, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.4, rHandX: 0.3, rHandY: 1.45, rGrip: 0.4, bodyX: 0.3, headX: 0.1 }, 's'],
+    [1.85, { rArmX: -0.88, rArmZ: -0.55, rElbowX: -1.5, rHandX: 0.5, rHandY: 1.4, rGrip: 0.4, bodyX: 0.24, headX: -0.12 }, 's'],
+    [2.3, { rArmX: -0.8, rArmZ: -0.35, rElbowX: -1.2, rHandY: 0.8, rGrip: 0.2, bodyX: 0.32, headX: 0.12 }, 's'],
+    [3.0, {}, 's']], base: 'first' },
   // Planting on one knee: kneel, scoop the hole with the trowel, set the seed in, pat it down
   kneelDown: { k: [
     [0, {}],
@@ -729,7 +782,10 @@ const KELO_ACTS = {
   read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
-  eatStand: { loop: ['eatBite', 'eatChew', 'eatBite', 'eatChew'], add: { lArmX: -0.05, lElbowX: -0.3 } },   // (on his feet, what he eats in his right hand, his left arm down; js/needs.js)
+// (on his feet, what he eats in his right fist whatever its size, his left arm down: js/needs.js, js/latrip.js, js/itemuse.js)
+  eatStand: { loop: ['handBite', 'handChew', 'handChew'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
+  eatLong: { loop: ['handBiteLong', 'handChewLong', 'handChewLong'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
+  eatPalm: { loop: ['palmBite', 'palmChew', 'palmChew'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },
@@ -759,6 +815,8 @@ const KELO_ACTS = {
   workLow: { loop: ['workLow'] }, workMid: { loop: ['workMid'] },
   kneelLow: { in: 'kneelLowDown', loop: ['kneelLow'], out: 'kneelLowUp', hold: 1 },
   inspect: { in: 'crouchDown', loop: ['inspectLook', 'inspectTouch'], out: 'crouchUp', hold: 1 },
+  brushDip: { loop: ['brushDip'] }, brushCheeks: { loop: ['brushCheeks'] },
+  drinkScoop: { in: 'crouchDown', loop: ['scoopDrink'], out: 'crouchUp', hold: 1 },   // (js/needs.js drinkFromLake)
   water: { loop: ['waterPour'], bi: 0.5 },
   paint: { loop: ['paintDab', 'paintStroke', 'paintStroke', 'paintMix', 'paintLook'], hand: 'r' },
   fish: { in: 'fishCast', loop: ['fishWait', 'fishWaitSway'] },

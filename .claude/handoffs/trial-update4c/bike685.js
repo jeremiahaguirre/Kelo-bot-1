@@ -1,0 +1,3 @@
+const R = "(async () => { const v = state.vehicles.find(q => q.kind === 'bike' || /mountain bike/i.test(q.name)); ";
+module.exports = { 'bk:make': { run: R + "const h = homeBayFor(v); Object.assign(v, { x: 24.8, z: -29.8, rotY: 0 }); savePersistentBrainStateNow(); await wait(1500); return JSON.stringify({ ok: true, bay: [h.x, h.z], store: { ...localStorage } }); })()" },
+ 'bk:load': { run: "eval(" + JSON.stringify(require('fs').readFileSync('/home/user/Kelo-bot-1/.claude/handoffs/fix-whole-roads/old685.js', 'utf8').replace("Object.assign(v,{x:24.8,z:-29.8,rotY:0}); renderVehicles3D(); ", "")) + ")" } };

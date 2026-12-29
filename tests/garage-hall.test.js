@@ -14,7 +14,7 @@ before(async () => {
   ({ run } = loadReal());
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
   const scenes = {};
-  for (const k of [...Object.keys(SPEC), 'airtools']) {
+  for (const k of [...Object.keys(SPEC), 'airtools', 'bikestand']) {
     const b = fs.readFileSync(path.join(DIR, `garage-${k}.glb`));
     scenes[k] = (await new Promise((r, j) => new GLTFLoader().parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '', r, j))).scene;
   }
@@ -27,7 +27,7 @@ describe('the garage hall', () => {
   it('every machine is within 5% of its maker\'s size and stands on the floor', () => {
     const r = J(`garageHallMachineKeys().map(d => { const m = hallModels[d.key], b = new THREE.Box3(); m.updateMatrixWorld(true); m.traverse(o => { let hid = false; for (let q = o; q; q = q.parent) if (!q.visible) hid = true; if (o.isMesh && !hid) b.union(new THREE.Box3().setFromObject(o, true)); });
       return { key: d.key, s: d.size, y: b.min.y - (wnBuilt.hall.position.y + HALL_FLOOR_Y), glb: Boolean(m.userData.glb) }; })`);
-    assert.equal(r.length, 14);   // (the eleven machines, the two glove boxes, js/nitrilegloves.js, and the helmet on its post, js/facegear.js, measured by their own tests)
+    assert.equal(r.length, 15);   // (the eleven machines, the bicycle's stand, tests/bikestand.test.js, the two glove boxes, js/nitrilegloves.js, and the helmet on its post, js/facegear.js, measured by their own tests)
     for (const m of r) {
       if (/^glovesG|^gearHall$/.test(m.key)) continue;
       assert.ok(m.glb, m.key + ' is the real model');

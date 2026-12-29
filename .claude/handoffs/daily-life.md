@@ -1,0 +1,57 @@
+# fix/daily-life (Daily life #1): his whole day
+From fix/hands-mind4 f9b24344a + trial/update4c 5e82dd92d (8118d6c93). Brief: the table, BUG-706, 704, 705, practice hops, proof, closing gates.
+
+## The tool
+`node scripts/play-check.cjs ... --diary` writes his day down line by line (scripts/day-page.js); `node scripts/day-table.mjs <dir> [--rows]` makes the numbers or the table (from, to, what he picked, cards, how it ended, seconds standing free / at work or busy / on foot / riding).
+A whole day without pictures: --every as long as --game (30000 = 7:00 to 23:40). About 9 s of game a real second with two browsers: near an hour a day. Exact calls: daily-life/day.sh (seed 7: la-on.x.js; seed 23: --save fresh-eyes3b/farm.json). Live: `git worktree add` of origin/main, build:site there.
+In the table "busy" also counts standing inside NetNode or the cafe with nothing to do: read the card.
+
+## Done
+1. cf926ed: he sat 150 s at NetNode under "Off to the lakeshore" / "Lost in thought" EACH time he had been there. Cause, an update 4 fault (2a217df, INTERIOR_SITS): the free queue starts nothing while he is indoors, and he only gets up once his target moves. Now he gets up when something is due elsewhere (js/agent.js freeJobElsewhere, js/interiors.js interiorShouldLeave), and does look-ups and thinking that are due in his chair. Test fails without it. NOT yet played in a whole day.
+2. cf926ed: practice in the air 60 u or more, on wheels a real place (practicePlace) or none (js/skills.js). Tested as code, NOT played.
+
+## Seen, not cured (seed 7, morning; causes read in the code unless marked)
+- NetNode again and again: every free roll of `browse`, and 13 kinds of look-up (researchJob, projects, knowhow, machines, paintstudio, photobrowse, refpaint, shopkeeping, shopmaker, assembly, seasons, conversation, upgrades) each walk there alone. js/loopguard.js pursuitDone rests hobbies and vehicles for 30 min only, not NetNode, not the deeds (js/readydeeds.js), not the overlook/ridge. Live does it too (15 times to 9:05, trial 10).
+  Plan, one rule: what he has just done rests for hours (a name per pastime and per place); a look-up he thinks of between two sittings goes on a list, and the next sitting does the list one after another in the chair (freeJobInChair is the way in). Careful: researchJob and others return false when not done, callers must not take "later" for a failure. What a visitor asks, or the task in hand waits for, goes at once.
+- Welding: a new game has no wire, gas or gear and nobody answers his letters in a run, so it cannot be done; yet js/agent.js generateProceduralDecision (`builds`, 12 %) plans a NEW piece each time, which piles up in state.pendingBuilds, and applyDecision puts up "Planning to weld ...". weldingReady (js/welding.js) asks over a 4 min gate, and a researchJob that fell because he was busy waits for the next loud time. Plan: while one piece waits for supplies no new one is thought of; the card names what is missing once. Not checked yet whether supplies that do come get welded.
+- `vorder` false 12 or 13 times in two hours (harmless, 0 s).
+- Farm (seed 23): agenda farm:main or farmseason decides (js/agenda.js agendaNextTask); cause not found.
+- Cards (BUG-705): not begun. idleCardTick (js/readydeeds.js) takes finished "...ing" cards down after 2 s only when he is free, still, with nothing in his hands and off a trip.
+
+## Next
+Read the tables of the four baseline days (below), then the farm, the rest rule, the welding rule, the cards; then the proof days, the week (seeds 7, 23, 42), gates. Nothing of the closing list has run except six test files (24/24).
+
+## Asked for by the coordinator (2026-12-29)
+- Play each day TWICE: letters unanswered, and answered about an hour of game time (1800 s of the clock) after he wrote them, by the game's own ways: the owner's Send button in the Post Office list (`.deliver-request-btn` with data-req-id, js/main.js submitPerspective, which posts it with postMail), `sendRoadworkList(id)` for joblist letters (js/roadworks.js), `sendBomList(id)` for bomlist ones (js/assembly.js). An option of play-check (say --answer 1) is still TO WRITE. The four baseline days are all UNANSWERED: they cannot show whether he welds or farms once wire, gas and gear come.
+- A piece he cannot make waits as ONE plan; no new one of the same kind is thought up while it waits.
+- Camera #12's whole days, by number (reported by the coordinator, not measured here; finds.md on origin/fix/fresh-eyes5 ad22ed85c, table at its end): seed 7 sets off to NetNode 71 times from 11:55 on and never goes to bed; seed 23 sleeps 16:26 and 23:06, 5 game minutes each; six rowboat trips and three balloon flights in 90 game minutes in the evening, no farm work all day; welding planned 18 times by 14:20. Live, seed 7 to 14:20: 88 stands, 8004 s (trial 80, 7496 s). So also: why he never goes to bed, and boat and balloon belong under the rest rule.
+
+## Baseline seed 7, whole day, letters unanswered (site of 8118d6c93, BEFORE cf926ed; live 6355c5ebf); full: daily-life/a7-*.txt, l7-*.txt
+| 7:00 to 23:40 | trial | live |
+|---|---|---|
+| standing free / busy or indoors, min | 27 / 367 | 64 / 302 |
+| on foot, min (u) | 96 (31832) | 126 (39120) |
+| came to NetNode | 86 | 113 |
+| `browse` picked, ok / not | 92 / 41 | 117 / 46 |
+| welding thought of (welded: made 0 both) | 14 | 19 |
+| campfire story | 7 | 22 |
+| e-scooter practice | 15 (3 not done) | 15 |
+| page errors | 0 | 0 |
+One day of each: chance is in every number. The NetNode round, welding thought of and never done, and the campfire story over and over are LIVE's too; only the sitting on (busy or indoors 367 against 302) is worse than live, cured by cf926ed, not yet measured again.
+"asked for" in these four runs is NOT measured: the logger read state.requests, his letters are in state.requestsToUser (cured in scripts/day-page.js after the runs). "Stood free 40 s" counts only standing with no busy flag under one card.
+
+## Baseline seed 23 (farm save), only 7:00 to 16:15: both runs were STOPPED by the 2 h limit of a background command, not finished; letters unanswered
+| 7:00 to 16:15 | trial | live |
+|---|---|---|
+| standing free / busy or indoors, min | 12 / 104 | 11 / 155 (61 of it one LA office shift) |
+| on foot, min (u) / riding, min | 103 (29728) / 58 | 76 (22215) / 35 |
+| practice (`skill`) ok / not | 34 / 1 (74 min) | 19 / 6 (34 min) |
+| came to NetNode | 17 | 9 |
+| farm work | none | none (it handed over a farm order, 20 hay, at 7:02 and 12:22) |
+| page errors | 0 | 0 |
+Another day on each: live took shifts and film work in LA, the trial did not. Files: daily-life/a23-*.txt, l23-*.txt.
+
+## Why no farm work on seed 23 (read in the code and the save, NOT proven by a run)
+farm.json holds NO farm task: its only open tasks are the LA penthouse and a coastal unwind. Farm work comes from the agenda kinds farmseason and farmmixed, made only when the plan's last step is done (js/farm.js 2415, js/farm2.js 295) or by a year already running (2031, farm2year.js 260). scripts/all-jobs-list.cjs prepare('farm') sets the buildings done and the fields to stubble without that step. So it is a fault of the TEST SAVE, on live as well, and says nothing about a player's farm.
+Next: make the save anew with `farmStartSeason('The farm is built: now the first crop'); farm2StartYear('The mixed farm is set up: now its first year');` after the preparation, in both sites, and play the day again. Only then is it known whether he farms. (Day 200 of the year: look first at what the season has to do then.)
+Run each day as a command of its own: a whole one took about 50 min with two at a time.

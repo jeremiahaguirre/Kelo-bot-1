@@ -48,7 +48,7 @@ function maintCovered(v) {
       if (ok === undefined) {
         const type = typeof vehicleTypeFor === 'function' ? vehicleTypeFor(v.name) : null;
         ok = !!type && (type.mode === 'land' || type.mode === 'snow')
-          && !(v.kind === 'bike' && !/motor|dirt/i.test(v.name))   // a bicycle or a skateboard: no engine
+          && !garageNoEngine(v)   // (js/garage.js vehiclePower: a bicycle, a skateboard, anything electric: no engine)
           && (MAINT_GARAGE_EXTRA.has(v.kind) || (typeof garageTakes === 'function' && garageTakes(v)));
         // (only once the vehicle types are there to ask)
         if (typeof vehicleTypeFor === 'function') maintCoveredMemo.set(key, ok);

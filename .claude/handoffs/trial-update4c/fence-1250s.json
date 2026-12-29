@@ -1,0 +1,54 @@
+{
+ "probe:fence": {
+  "build": {
+   "r": "{\"ok\":false,\"s\":1250,\"fenced\":0.01207045744540428,\"log\":[\"200 | fenced 0.0000 | 321,-35 | walk 137 ride 0 stand 63 | Fencing the farm 122; Retrieving the fence post driver from th 57; Pulling the leather work gloves on 13\",\"400 | fenced 0.0000 | 321,-35 | walk 0 ride 0 stand 200 | Fencing the farm 200\",\"600 | fenced 0.0060 | 321,-41 | walk 2 ride 0 stand 198 | Fencing the farm 200\",\"800 | fenced 0.0060 | 321,-43 | walk 1 ride 0 stand 199 | Fencing the farm 200\",\"1000 | fenced 0.0060 | 321,-43 | walk 0 ride 0 stand 200 | Fencing the farm 200\",\"1200 | fenced 0.0121 | 321,-51 | walk 4 ride 0 stand 196 | Fencing the farm 200\",\"1250 | fenced 0.0121 | 321,-51 | walk 0 ride 0 stand 50 | Fencing the farm 50\"]}",
+   "s": 1250,
+   "title": "Fencing the farm",
+   "says": "A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.",
+   "at": "321,-51",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 608,
+    "ev": [],
+    "cab": [],
+    "on": []
+   },
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": true
+  },
+  "main": {
+   "r": "{\"ok\":false,\"s\":1250,\"fenced\":0.01207045744540428,\"log\":[\"200 | fenced 0.0000 | 320,-35 | walk 137 ride 0 stand 63 | Fencing the farm 121; Retrieving the fence post driver from th 57; Pulling the leather work gloves on 13\",\"400 | fenced 0.0000 | 320,-35 | walk 0 ride 0 stand 200 | Fencing the farm 200\",\"600 | fenced 0.0060 | 320,-38 | walk 2 ride 0 stand 198 | Fencing the farm 200\",\"800 | fenced 0.0060 | 320,-43 | walk 2 ride 0 stand 198 | Fencing the farm 200\",\"1000 | fenced 0.0060 | 320,-43 | walk 0 ride 0 stand 200 | Fencing the farm 200\",\"1200 | fenced 0.0121 | 320,-51 | walk 4 ride 0 stand 196 | Fencing the farm 200\",\"1250 | fenced 0.0121 | 320,-51 | walk 0 ride 0 stand 50 | Fencing the farm 50\"]}",
+   "s": 1250,
+   "title": "Fencing the farm",
+   "says": "A post every 5 m with the post driver, then the woven wire stretched tight and stapled on.",
+   "at": "320,-51",
+   "free": true,
+   "touch": {
+    "he": 0.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 610,
+    "ev": [
+     "he 320,-34.8 0.3 14.7",
+     "he 320,-42.7 0.13 4"
+    ],
+    "cab": [],
+    "on": [
+     "he | farmFence < farm | 320,1.24,-34.68 | 14.6 | 0.27",
+     "he | farmFence < farm | 320,1.24,-34.68 | 9.8 | 0.2",
+     "he | farmFence < farm | 320,1.25,-42.7 | 3.9 | 0.07",
+     "he | farmFence < farm | 320,1.25,-42.71 | 4 | 0.07"
+    ]
+   },
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": true
+  }
+ }
+}

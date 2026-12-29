@@ -103,20 +103,20 @@ test('a mill checkpoint survives the game save and load without consuming wheat 
   `),[[0.1,60000],0,false,300000,1,[4500000]]);
 });
 
-test('foundation retries reuse the forms and skip finished sections',async()=>{
+test('foundation retries reuse the forms and go on from the stop he had done',async()=>{
   assert.deepEqual(await scenario(`
     let n=0; farmGo=async()=>++n===1;
     holdJobTool=renderConcretePour=setCarriedObject=gainSkill=()=>{};
     farmPourRects=()=>[{x:1,z:1,w:2,d:2}];state.concretePours=[];
     const b=farmBuildingState('shed');b.stage='foundation';
-    const first=await farmPourFoundation('shed'), id=state.concretePours[0].id,step=b.pourStep;
+    const first=await farmPourFoundation('shed'), id=state.concretePours[0].id,step=b.pourStep||0,piece=b.pourPiece;
     farmGo=async()=>{n++;return true};
     await farmPourFoundation('shed');
-    return JSON.stringify([first.type,step,n,state.concretePours.length,id===b.pourId,b.stage]);
-  `),['time',1,13,1,true,'curing']);
+    return JSON.stringify([first.type,step,piece,n,state.concretePours.length,id===b.pourId,b.stage]);
+  `),['time',0,1,145,1,true,'curing']);   // (12 sections of 12 stops each, BUG-696, and the one walk that failed: none done twice)
 });
 
-test('road headwalls wait for the mixer and then take fifteen game minutes',async()=>{
+test('road headwalls wait for the mixer and then take two and a half game minutes',async()=>{
   assert.deepEqual(await scenario(`
     const t={data:{ditched:true}},e={};let used=0;
     rwEdit=()=>e;rwNeeds=()=>({});rwSay=rwRender=()=>{};hasItem=()=>true;findVehicle=()=>({});
@@ -125,7 +125,7 @@ test('road headwalls wait for the mixer and then take fifteen game minutes',asyn
     const denied=await RW_STEP_RUN.drain(t),before=[used,!!e.headwalls];
     rwDrive=async()=>true;const ok=await RW_STEP_RUN.drain(t);
     return JSON.stringify([denied,before,ok,used,e.headwalls,waits]);
-  `),['unreachable',[0,false],true,1,true,[450000]]);
+  `),['unreachable',[0,false],true,1,true,[75000]]);   // (one spot, so RW_STAND_MIN: BUG-696)
 });
 
 test('failed fallback quarry boarding or travel never signals arrival',async()=>{

@@ -40,6 +40,11 @@ function natureTrunkInView(t, cam, target) {
       if (u <= 0 || u * L > L - 1.5) return false;
       return Math.hypot(ax + (bx - ax) * u - t.x, az + (bz - az) * u - t.z) < NATURE_FADE_TRUNK_R;
     }
+const NATURE_HIS_TREE = 2.5;       // units: the tree he stands at, at work
+function natureHisTree(t) {
+      return typeof fcamAtWork === 'function' && fcamAtWork() && typeof keloGroup !== 'undefined' && Math.hypot(t.x - keloGroup.position.x, t.z - keloGroup.position.z) < NATURE_HIS_TREE;
+    }
+function natureIsLeaf(m) { return Boolean(m && m.userData && m.userData.scatCard); }
 const natureFadeTmp = new THREE.Vector3();
 const natureFadeWant = new Set();     // (reused every tick)
 let natureFadeCollect = null;
@@ -60,6 +65,8 @@ function natureFadeTick() {
         const inCrown = natureSegDist(c, cam, target) <= 1.45 * s;
         const inTrunk = !inCrown && natureTrunkInView(t, cam, target);
         if (!inCrown && !inTrunk) continue;
+        // (the tree he fells keeps its trunk and limbs, only its leaves thin: under its crown all of it was gone and he chopped the air)
+        if (natureHisTree(t)) { g.traverse(o => { if (o.isMesh && o.userData.natureModel && natureIsLeaf(natureFaded.get(o) || o.material)) want.add(o); }); continue; }
         if (!natureFadeCollect) natureFadeCollect = o => { if (o.isMesh && o.userData.natureModel && o.material) natureFadeWant.add(o); };
         g.traverse(natureFadeCollect);
       }

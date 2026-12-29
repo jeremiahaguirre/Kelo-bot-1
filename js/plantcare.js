@@ -829,7 +829,7 @@ async function refillCan(originLabel = 'Filling the Watering Can') {
       const vMinX = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley.minX : WORLD_MIN_X;
       const vMaxX = (typeof SITE !== 'undefined' && SITE.valley) ? SITE.valley.maxX : WORLD_MAX_X;
       const lakeX = pcClamp(state.botPos.x, vMinX + 3, vMaxX - 3);
-      const lake = { x: lakeX, z: 8.4 };
+      const lake = { x: lakeX, z: typeof siteShoreZ === 'function' ? siteShoreZ(lakeX) + 0.2 : 8.4 };   // (at the water: he dipped it into the grass five metres short of it)
       const useTap = Math.hypot(state.botPos.x - PC_TAP.x, state.botPos.z - PC_TAP.z) <= Math.hypot(state.botPos.x - lake.x, state.botPos.z - lake.z) + 4;
       state.moodEmoji = '🚰';
       state.moodTitle = useTap ? 'Filling the watering can at the tap' : 'Filling the watering can at the lake';

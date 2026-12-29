@@ -820,12 +820,14 @@ function solidYardClear() {
 // He must never be shut in for good (BUG-512). Called when a walk of his ends with no way (js/scene.js walkGiveUp): when none of the places
 // round about can be reached and without the drawn squares one can, what is drawn round him is looked at anew, once. Shut in still at the
 // next walk, whatever it is that stands there, he is let through it: no drawn squares and no last check until he is out of it.
-const SOLID_SHUT = { OUT: 12, AGAIN_MS: 15000, SAME_MS: 600000, NEAR: 6, LOOSE_MS: 60000 };
-const solidShut = { at: -1e9, anew: null, count: 0, log: [] };
+const SOLID_SHUT = { OUT: 12, AGAIN_MS: 15000, SAME_MS: 600000, NEAR: 6, LOOSE_MS: 60000, NET_MS: 5 * 60000 };
+const solidShut = { at: -1e9, anew: null, count: 0, through: 0, log: [] };   // (through: how often he was let through something. The checks count it, and it has to be 0)
 function solidShutIn(p = state.botPos) {
       const now = performance.now(), H = solidShut;
       if (solid.loose || state.riding || !solidYard.put || (typeof indoorTrip !== 'undefined' && indoorTrip.active) || now - H.at < SOLID_SHUT.AGAIN_MS) return false;
       H.at = now;
+      // (only the net under it all, for a save that would hold him for good: five minutes on one spot with no way and nothing he can move, js/findaway.js wayMoveOut)
+      if (H.anew && Math.hypot(H.anew.x - p.x, H.anew.z - p.z) < SOLID_SHUT.NEAR && now - H.anew.at < SOLID_SHUT.NET_MS) return false;
       const keep = worldObstacles, bare = keep.filter(o => !o.drawn), part = currentPathPartial, from = { x: p.x, z: p.z }, out = [];
       const reach = q => { findPath(from, q); return !currentPathPartial; };
       try {
@@ -842,7 +844,7 @@ function solidShutIn(p = state.botPos) {
       for (const [d, D] of solidYard.doors) if (D.on && now - D.at < 6000) stood.add('door ' + name(d));
       H.log = [...H.log, { at: Date.now(), x: +from.x.toFixed(2), z: +from.z.toFixed(2), did: again ? 'let through' : 'made anew', stood: [...stood].slice(0, 12) }].slice(-20);
       console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}. Moved things near him: ${H.log[H.log.length - 1].stood.join('; ') || 'none'}`);
-      if (again) { H.anew = null; solid.loose = { ...from, at: now }; } else {
+      if (again) { H.anew = null; H.through++; solid.loose = { ...from, at: now }; } else {
         H.anew = { ...from, at: now };
         solidLookAnew(from.x, from.z);   // (in place: taken off the list, a wall was none until it was found again, and he went through it)
         solidYard.known = new WeakSet(); solidYard.doors.clear(); solid.restTill = 0;
@@ -902,7 +904,7 @@ function* solidWayOutSteps(a, y, nodes) {
     }
 // Shut in on every side, and only then: he is let out to `to`. Said in the console, kept in solidShut.log, and a touch like any other to scripts/solid-check.cjs
 function solidLetThrough(to) {
-      const p = indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos, H = solidShut; H.count++;
+      const p = indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos, H = solidShut; H.count++; H.through++;
       const by = solid.gave && solid.gave.by || '';
       H.log = [...H.log, { at: Date.now(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), did: 'let through', stood: [by] }].slice(-20);
       console.warn(`Shut in at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}: no free way on any side, he is let out to ${to.x.toFixed(2)}, ${to.z.toFixed(2)}${by ? ' (held by ' + by + ')' : ''}`);

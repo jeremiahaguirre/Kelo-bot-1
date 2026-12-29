@@ -452,6 +452,8 @@ async function workFirewoodPileOnce(pile) {
       if (!pile) return 0;
       const atPile = { x: pile.x - 1.2, z: pile.z };
       if (pile.unsplit > 0 && !(await walkTo(atPile))) return 0;
+      if (pile.unsplit > 0 && typeof holdJobTool === 'function' && !(await holdJobTool(/^(?!.*pick ?ax).*(\baxe\b|hatchet)/i, 'normal'))) return 0;   // (with the axe in his hands, or later)
+      if (pile.unsplit > 0 && !arrivedAt(atPile) && !(await walkTo(atPile))) return 0;
       state.moodTitle = 'Bucking and splitting the wood';
       while (pile.unsplit > 0) {   // (never below 0)
         state.speechBubble = `Splitting load ${pile.split + 1} of ${pile.split + pile.unsplit}...`;
@@ -555,7 +557,10 @@ async function chopTree(x = state.botPos.x, z = state.botPos.z, why = '', origin
       const tree = nearestTree(x, z);
       if (!tree || !startJob(tree.x, tree.z)) return false;
       try {
-        if (typeof fetchFromStorehouse === 'function') await fetchFromStorehouse(axe);
+        if (typeof holdJobTool === 'function' && !(await holdJobTool({ test: n => n === axe }, 'normal'))) {   // (no axe in his hands, no tree felled: BUG-689)
+          state.speechBubble = 'I can\'t get at my axe right now. The tree can wait.';
+          return false;
+        }
         state.currentLocKey = 'custom';
         state.customPlaceName = 'a tree in the valley';
         const stump = { x: tree.x - 1.2, z: tree.z };
@@ -656,6 +661,9 @@ async function plantSeeds(x, z, why = '', originLabel = 'Shaping the Valley') {
       }
     }
 
+// A hand-made road's work on one of its spots: road.lay.per a metre (js/jobtimes.js) for all four stages together (their minutes add up to 30). It was four times that, and
+// he dug up to four and a half minutes on one spot (BUG-696)
+function roadStepMinutes(share, units, steps) { return share / 30 * jobMinutes('road.lay.per') * units / 1.6 / steps; }
 async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shaping the Valley') {
       if (typeof groundworkReady === 'function' && !groundworkReady('road', 'Building a road')) return 'getting-ready';
       const shovel = hasItem(/shovel|spade/i);
@@ -719,7 +727,7 @@ async function buildRoad(fromX, fromZ, toX, toZ, why = '', originLabel = 'Shapin
           renderAllUI();
           if (!(await pushWalk(e.x, e.z))) return false;
           if (!barrow) pushWork(true);
-          const minutes = st.minutes * Math.hypot(e.toX - e.x, e.toZ - e.z) / (6 * steps);
+          const minutes = roadStepMinutes(st.minutes, Math.hypot(e.toX - e.x, e.toZ - e.z), steps);
           for (let i = 1; i <= steps; i++) {
             const part = { ...e, id: e.id + '-wip', stage: st.stage, toX: e.x + (e.toX - e.x) * i / steps, toZ: e.z + (e.toZ - e.z) * i / steps };
             const done = { ...e, id: e.id + '-wip0', stage: stages[stages.indexOf(st) - 1] ? stages[stages.indexOf(st) - 1].stage : 'none' };

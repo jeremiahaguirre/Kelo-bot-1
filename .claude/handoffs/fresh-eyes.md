@@ -1,3 +1,15 @@
+# Camera and cards #10 (2026-12-29), on fix/fresh-eyes3b. READ FIRST. For whoever comes next
+
+From fix/fresh-eyes2 a6b6cfd79 with trial/update4c 3ccce4289 merged in (no conflicts). Scenes, tools, pictures: .claude/handoffs/fresh-eyes3b/.
+
+## Point 1, the small finds of #9
+- BUG-675 cured. `node scripts/sign-backs.cjs _site la|home` lists every painted word that can be seen from behind: mirrored, or gone from behind. LA: 5 mirrored kinds before, 1 after (the letters K E L O on the hill, cut out like the real ones, left); about 17 that vanished from behind, 0 after but CAROUSEL, cured after that run and not counted again. laSignBack (js/latrain.js): signs that hang free say the same words on both sides, the others have a plain back; no new mesh. Home (new game): nothing mirrored; the rows "no back" there are parts of machines' and joined panels, not looked at one by one. NOT run with a built farm. signs-old-over-new.jpg.
+- BUG-676 cured as far as seen: the water's reflection asked for a distance that was the mean of a near edge and the far sea (js/look.js, texelFetch now). A faint rest can still be seen at one place. MOST of it was the test's own: play-check draws only every n-th picture, so the picture the water mirrors was 3 s old; at 30 pictures a second the old build shows next to nothing. water-lines.jpg (below left old, below right old at 30 a second, above new).
+- BUG-677 NOT cured, an hour spent. Caught at lift.x.js 136.1 s (probe.js, 43 pixels on the cab's wall). They stay with the wall painted flat black, with no AO, bloom, normal map, with every polygonOffset 0, with near 0.02 to 0.3; they go with the sun off, and with all other things hidden; no single thing hidden takes them away. Without 4x smoothing 11 of 43 stay. So single samples of the wall itself are missing and what is behind shines through. A bare page with one near quad does not show it (0 of 6000 pictures). Whether a real graphics card has it cannot be seen here.
+- Lifts, way down, and Tower B (up and down) looked at, a picture a second. In the cab all well. CURED: as he stepped out the lens flew through his head and round in front of him; it stays in the cab, goes to its back wall and looks after him until he is through the door (laCabCamAfter, js/latrip.js). Cards: "Taking the lift down Tower B", "Leaving Tower A / B". lift-out-before-over-after.jpg. Left: about 4 s after the door the follow view swings to his side within 0.4 s.
+
+---
+
 # Camera and cards #9 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
 
 trial/update4c 8dfbd6ac4 is merged in. Everything on the list of #8 is done but the small point 6.

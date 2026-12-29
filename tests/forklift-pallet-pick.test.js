@@ -45,4 +45,21 @@ describe('Forklift: a pallet at a floor-1 spot, out of the hangar door', () => {
     assert.ok(r.endFromDoor < 0.5, `stops ${r.endFromDoor} u from the apron point`);
     assert.equal(r.endInside, false);
   });
+  it('with a snowmobile in its bay before the door it goes out beside it, not never', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => {
+      setTimeout = f => Promise.resolve().then(f);
+      wsGroup = wsGroup || { position: { x: WORKSHOP_SITE.x, y: 0, z: WORKSHOP_SITE.z }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
+      workshopTrip.floor = 1;
+      const S = WORKSHOP_SITE, park = FORKLIFT_CHARGER.park, bay = workshopHangarBays('parking')[0], door = workshopAssemblyBay(1).outside;
+      vehicleMeshes.fl = { position: { x: park.x, y: 0, z: park.z }, rotation: { y: park.rotY }, userData: {} };
+      state.vehicles = [{ id: 'fl', name: 'A forklift', x: park.x, z: park.z, rotY: park.rotY }];
+      worldObstacles.push({ x: YARD_SLOTS[1][0], z: YARD_SLOTS[1][1], hw: 2.35, hd: 1.2, rot: 0, flWhat: 'the parked snowmobile' });
+      const plan = await forkliftPalletPickPlan(workshopSite(), state.vehicles[0], { x: bay.x - S.x, z: bay.z - S.z }, { pallet: { tag: 'mine' } });
+      if (plan.fail) return JSON.stringify({ fail: plan.fail });
+      const last = plan.legs[plan.legs.length - 1], q = last.poses[last.poses.length - 1];
+      return JSON.stringify({ hit: flSiteHit([], flWorldPrep(flWorldObstacles(state.vehicles[0])), true)(q) || null, moved: Math.hypot(S.x + q.x - door.x, S.z + q.z - door.z), inside: Boolean(workshopAreaAt(S.x + q.x, S.z + q.z)) });
+    })()`));
+    assert.ok(!r.fail, r.fail); assert.equal(r.hit, null); assert.equal(r.inside, false); assert.ok(r.moved < 4, `stands ${r.moved} u from the door's middle`);
+  });
 });

@@ -102,19 +102,33 @@ function garageServiceTitle(v, service) { return service === 'tires' && isTracke
 
 // Which vehicles the garage takes (called every frame from the cab's lamps: no new array each call)
 const GARAGE_TAKES_KINDS = new Set(['truck', 'excavator', 'bike', 'snowmobile']);
+// (never by a word in the name alone: "An electric forklift truck" and "A carbon fibre kayak" went in for an oil change)
+const GARAGE_NOT_KINDS = new Set(['boat', 'trailer', 'forklift', 'scooter', 'air', 'plane']);
 function garageTakes(v) {
-      return GARAGE_TAKES_KINDS.has(v.kind) || /truck|car|jeep|van|kart/i.test(v.name);
+      return GARAGE_TAKES_KINDS.has(v.kind) || !GARAGE_NOT_KINDS.has(v.kind) && /truck|car|jeep|van|kart/i.test(v.name);
     }
 function garageVehicles() {
       return (state.vehicles || []).filter(garageTakes);
     }
 
 // --- Wear and condition ------------------------------------------------------------------------------
-// (a bicycle has no engine, no oil and no battery: it wore them like a truck, and he pulled and rebuilt a mountain bike's engine)
+// What drives a vehicle, by what it is and not by a word of its maker's name (BUG-679: "Pacific Motors electric bike" had an engine and oil):
+// 'engine' (with its oil and a starter battery), 'electric' (a motor and a battery that is charged: no engine, no oil) or 'none' (his own legs and
+// arms, the wind, the truck that pulls it: no battery either)
+const POWER_BY_KIND = { forklift: 'electric', scooter: 'electric', trailer: 'none' };
+const POWER_ENGINE_RE = { bike: /\bmotor ?(bi(ke|cycle)|cycle)|motori[sz]ed|\bdirt ?bike|moped/i, boat: /\bmotor ?boat|motori[sz]ed|speed ?boat|outboard/i };
+function vehiclePower(v) {
+      if (!v) return 'none';
+      if (POWER_BY_KIND[v.kind]) return POWER_BY_KIND[v.kind];
+      const re = POWER_ENGINE_RE[v.kind], n = v.name || '';
+      if (re) return re.test(n) ? 'engine' : /\belectric\b|\be-?bike\b/i.test(n) ? 'electric' : 'none';
+      return v.kind === 'air' && /balloon|glider/i.test(n) ? 'none' : 'engine';
+    }
+// (what has no engine has no such jobs: a bicycle wore an engine and oil like a truck, and he pulled and rebuilt a mountain bike's engine)
 const GARAGE_ENGINE_JOBS = new Set(['engine', 'oil', 'battery', 'hydraulics']);
-function garageNoEngine(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt/i.test(v.name)); }
+function garageNoEngine(v) { return Boolean(v) && vehiclePower(v) !== 'engine'; }
 // (a bicycle goes into its repair stand, on no lift: js/bikestand.js)
-function bikeStandTakes(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt|skate/i.test(v.name || '')); }
+function bikeStandTakes(v) { return Boolean(v && v.kind === 'bike' && garageNoEngine(v) && !/skate/i.test(v.name || '')); }
 function vehicleService(v) {
       if (!v.service || typeof v.service !== 'object') v.service = {};
       const none = garageNoEngine(v);
@@ -128,6 +142,16 @@ function vehicleCondition(v) {
       return Math.max(0, Math.round(100 - worst));
     }
 
+// The parts of a job are new from the moment its last step is done, not only when it is booked at home: on the ride home on four new tires he said they
+// were getting bald (js/garagehall.js runGarageHallVisit, and once more when it is booked)
+function garagePartsNew(v, service) {
+      const s = vehicleService(v);
+      // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
+      if (GARAGE_PARTS[service] && service in s) s[service] = 0;
+      if (service === 'engine' && 'oil' in s) s.oil = 0;
+      v.wear = Math.round(100 - vehicleCondition(v));
+    }
+
 // Called after every drive (js/vehicles.js): distance in world units
 function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
@@ -137,7 +161,7 @@ function wearVehicle(v, dist) {
       v.wear = Math.round(100 - vehicleCondition(v));
       // Worn parts make themselves known
       const worst = Object.entries(s).sort((a, b) => b[1] - a[1])[0];
-      if (worst && worst[1] > 70 && Math.random() < 0.3) {
+      if (worst && worst[1] > 70 && Math.random() < 0.3 && garageVehicles().includes(v)) {   // (a kayak's never: it has no place in the garage)
         const say = { tires: 'The tires are getting bald.', brakes: 'The brakes are starting to squeal.', oil: 'The oil is overdue for a change.', engine: 'The engine sounds rough.', body: 'There\'s a crack starting in the frame.' }[worst[0]];
         state.speechBubble = `${say} I should take the ${plainItem(v.name).toLowerCase()} into the garage.`;
       }
@@ -385,7 +409,7 @@ registerWorkshopMachine({
     if (!v) { state.speechBubble = 'I don\'t have a vehicle to work on yet.'; return null; }
     const service = garageServiceFor(job);
     // (one an older save left on its lift is finished and driven out all the same)
-    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} has no engine and no battery. There is nothing like that to do on it.`; return null; }
+    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} ${vehiclePower(v) === 'electric' ? 'has an electric motor: no engine and no oil. Its battery is charged, not changed.' : 'has no engine and no battery. There is nothing like that to do on it.'}`; return null; }
     job.vehicle = v;
     job.service = service;
     // With its trailer: the drive-through bay
@@ -712,11 +736,7 @@ registerWorkshopMachine({
         if (service === 'oil') delete v.oilDone;
         if (service === 'hydraulics') delete v.hydDone;
         if (v.hallWork) delete v.hallWork[service];
-        const s = vehicleService(v);
-        // (hydraulics and the battery are not in GARAGE_PARTS: js/maintenance.js keeps their wear)
-        if (GARAGE_PARTS[service]) s[service] = 0;
-        if (service === 'engine') s.oil = 0;
-        v.wear = Math.round(100 - vehicleCondition(v));
+        garagePartsNew(v, service);
         machineSkill('garage', 8);
         state.moodEmoji = '🔧';
         state.moodTitle = `Finished ${svc.title} on the ${vname}`.slice(0, 80);

@@ -1,0 +1,7 @@
+{
+ "C1 a day at home, seed 7": { "seed": 7, "list": ["do:cookAMeal", "garage:oil pickup", "machine:fdm", "do:waterPlants", "do:synthesizeUnboundedExperience"] },
+ "C2 plant and yard, seed 23": { "seed": 23, "hour": 8, "list": ["do:pourConcrete pad", "garage:tires mountain bike", "do:eatSomething", "do:printSomething", "do:goFishing"] },
+ "C3 a farm day, seed 7": { "seed": 7, "prep": "farm", "day": 185, "hour": 7, "list": ["farm2:FeedHens", "farm2:CollectEggs", "farm2:mow", "farm2:house:meal", "farm2:shed:sweep"] },
+ "C4 from the garage to the wood, seed 23": { "seed": 23, "list": ["garage:brakes truck", "machine:woodshop", "do:cleanTheSolarPanels", "do:runAsphaltPlant", "do:cookAMeal"] },
+ "C5 a farm evening, seed 23": { "seed": 23, "prep": "farm", "day": 185, "hour": 12, "list": ["farm2:FeedCattle", "garage:oil pickup", "farm2:SellSurplus", "do:printSomething", "farm2:house:shower"] }
+}

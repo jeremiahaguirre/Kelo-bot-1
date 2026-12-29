@@ -2817,6 +2817,7 @@ function keloIsFree() {
       // the canoe 146 u off to the NetNode, and the drive said "I can't get over to the canoe", js/vehicles.js)
       if (typeof vehDriveRunning !== 'undefined' && vehDriveRunning) return false;
       if (typeof keloDrivesUnderWay !== 'undefined' && keloDrivesUnderWay) return false;   // (from its first step: js/holds.js)
+      if (typeof gloveHoming !== 'undefined' && gloveHoming) return false;   // (laying his gloves back before the job that comes next, js/leathergloves.js)
       return !(state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping);
     }
 

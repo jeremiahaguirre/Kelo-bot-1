@@ -1,0 +1,30 @@
+# entries that gave false, undefined, no- or not- on BOTH builds in every-job-n7.json: job | ours | what he says
+do:synthesizeUnboundedExperience | undefined | Heading to the welding table to make "Piece for "a walk to look at the lake"".
+do:dropPetTreat | false | I have no treats for Biscuit. I asked for a bag.
+do:flyBuiltAirplane | no-plane | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+do:forkliftNorthSetUp | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+do:browseInternet | undefined | Logged on at the NetNode cafe to look up "bridges".
+do:vorderDeliverAndFulfil | false | Logged on at the NetNode cafe to look up "bridges".
+do:feedPlants | false | I'm going to look at photos of "mountains" at NetNode for a while.
+do:takeOutOfMuseum | false | All put away: A brass compass. The shelves are filling up.
+do:codeAnUpgrade | needs-materials | I coded Meadow Fountain! To build it for real I need bundle of cedar boards (1 × 6 in., 8 ft), box of exterior deck screws, solar led lamp k
+do:returnVehicleHome | false | The way is blocked. I will wait here rather than drive off the road.
+do:repairBalloon | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+machine:pcbmill | not-ready | The LPKF ProtoMat PCB mill isn't in its place on floor 2 yet. That job waits.
+machine:laser | not-ready | The Trotec laser cutter / marker isn't in its place on floor 2 yet. That job waits.
+machine:pcbline | not-ready | The Reflow oven isn't in its place on floor 2 yet. That job waits.
+machine:migtig | not-ready | For the MIG/TIG welder I still need sheet of 10-gauge steel plate. It is already on my list or on the way.
+machine:taurus | false | The casting isn't on its skid at P/D A1, so there's nothing for the jib to lift.
+drive:KX308 excavator | false | The low-loader stopped short of the new site. The kx308 excavator stays chained on it; I'll finish the haul later.
+drive:concrete mixer truck | false | I can't go on here: the kx308 excavator is in the way.
+drive:tracked asphalt paver wi | false | There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.
+shape:gravel road | needs-materials | To build a road I need a load of gravel. I asked for it.
+own:tendShop | false | To build a road I need a load of gravel. I asked for it.
+drive:low-loader: a heavy-haul | false | Down the ramps under its own power, slowly.
+do:researchJob | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+do:noticeNewPlaces | false | A CO2 laser cutter burns through acrylic, wood and card along vector lines and engraves raster images. The lid must stay shut (the beam is i
+do:warmUpByFire | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+do:walkOnIce | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+do:researchSnowTravel | false | The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.
+own:getStuckInSnow | undefined | Woohoo! This is what it was made for.
+do:testTheIce | false | I need an ice auger to drill a test hole. Until then I stay on the shore.

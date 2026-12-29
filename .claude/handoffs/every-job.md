@@ -13,16 +13,17 @@ Most lacked something in the prepared game (scripts/all-jobs-list.cjs now has it
 8. js/plants.js servicePlantNow: the new part and his wrench come along and are in his hands; at the baghouse from its open side. All four true (filter 354 s, mixer 1488, bags 1079, burner 774). Pictures: every-job/service-*.jpg.
 9. Checks: scripts/solid-page.js onHisHand (gloves he wears are his). Counts of touches from before are not to be compared with new ones.
 ## Chains: every-job/chains.json
-C1, C2, C3, C4: five of five each (C2 and C4 in their second round, after cures 6 and the wait in all-jobs.cjs). C5: C5_RESULT
+C1, C2, C3, C4: five of five each (C2 and C4 in their second round, after cures 6 and the wait in all-jobs.cjs). five of five too (a round before stopped on a fault of the touch check, cured).
 No vehicle left in a way, nothing left in his hands. In C4 the solar panels' ladder is 8.8 s in him, as alone and on live.
 ## Closing
-CLOSING_RESULT
+Against origin/trial/update4c 09a12ca (merged in): affected set of 564 files, one failure (tests/solid.test.js: plants.js wrote his place twice), cured; that file and the 141 tests round the plant pass after it, the whole set was not run again. bundle-load and guard-names pass. Both builds; smoke 172 models, 0 page errors, 0 local 4xx; live's saves (new game, FARM=whole) 0 page errors, the farm's contents the same. Both pours and the ice walk played once more on the final code: true. Not run: the full npm test.
 ## The merge with fix/cab-skins3 (ad1ac1e), tried in a throwaway tree
 js/scene.js merges by itself and right: meadowFenceWay first in pathOffGridLeg, each of its legs then looks for the shorter end of a wall. By hand:
 - scripts/all-jobs.cjs `one`: this branch's lines, with theirs added: `S.climbLog.length = 0; S.climbOf = null;` where S.hits is cleared, and `out.climbs = S.climbLog.map(...)` before `const q = S.report()`.
 - GEMINI.md: both.
-Joined: 106 tests (long wall, unlisted things, routes, fuel, maintenance); XJ=every-job/walks.js --only '^way:': mixer 36 s (before: never), farm 45 (56), both pastures round or by the gate, no rail walked through; findPath mean 31 ms at the worst walk (21), 50 times for 86; find-a-way plays: FAW_RESULT
+Joined: 106 tests (long wall, unlisted things, routes, fuel, maintenance); XJ=every-job/walks.js --only '^way:': mixer 36 s (before: never), farm 45 (56), both pastures round or by the gate, no rail walked through; findPath mean 31 ms at the worst walk (21), 50 times for 86; find-a-way plays: all ten as before ("kept" ends false, as it should: he puts the job off and keeps it).
 ## Open, without a number
+- In C5 the livestock hauler's trailer goes through two of the yard's cows for 0.16 s at (310, -24) as it drives off: seen in the count, not looked at.
 - BUG-695: the silo's dust collector is drawn on top, he services it from the ground.
 - On the way round the wall's south end he brushes the railway at (120, -105.6): 0.2 s, 24 cm, his foot at the rail.
 - He rides to and fro between dock and Workshop while a weld waits for the forklift (every 85 s): only when it has no way at all.

@@ -210,7 +210,7 @@ describe('Places list: a viewer of both maps', () => {
     assert.ok(!r.home.includes('la-lot-bankSouth'), 'one entry per name');
     assert.deepEqual(r.moved, [], 'Places never sends him');
     assert.deepEqual(r.views, ['la', 'home', 'la'], 'each choice shows its own world');
-    assert.deepEqual(r.flights[0], { x: 12100, z: 50, cut: false });
+    assert.deepEqual(r.flights[0], { x: 12116, z: 151, cut: false }, 'the middle of the bank\'s front (js/explore.js EXPLORE_LA_VIEWS), not its door: from there its sign is whole');
     assert.deepEqual(r.flights[1], { x: r.house[0], z: r.house[1], cut: true }, 'a home place from LA: the home spot, not an LA one');
     assert.deepEqual(r.flights[2], { x: 11850, z: 20, cut: true }, 'an LA place from home');
     if (r.marked !== 'no-list') assert.equal(r.marked, 'house', 'the chosen place is marked');

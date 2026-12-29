@@ -2345,9 +2345,9 @@ const LA_SURF_RENT = 18;   // dollars
 const laSurfPaid = () => { const at = laState().surfPaid; return Boolean(at) && Date.now() - at < 2 * 3600 * 1000; };   // (as long as the note that brings him back to LA holds, js/latrip.js)
 
 // (he does not think of it in the dark, in a storm, on a flat sea or without the money)
-// A day of big waves: he wants to surf, and goes to look for a surf shop if he knows of none (once a day: then it is one thing among the others again)
+// A day of big waves: he wants to surf, and goes to look for a surf shop if he knows of none (once a day: a second time the same day is rare)
 const laSurfBig = () => !laSurferNo() && laSurfDay(worldNow(), windNow(), rainShown) >= LA_SURF.day[0] + 0.6 * (LA_SURF.day[1] - LA_SURF.day[0]);
-const laSurfWish = () => (laSurfBig() && laState().surfDay !== worldNow().day ? 4 : 0.6);
+const laSurfWish = () => (laState().surfDay === worldNow().day ? 0.2 : laSurfBig() ? 4 : 0.6);
 const LA_COAST_CAN = { pacificSurf: () => (laSurfPaid() || walletCanAfford(LA_SURF_RENT)) && !laSurferHomeward(), beach: () => !laSurferNo() };
 // The rental board out of its rack and back into it (js/lahollywood.js laStockTake). P: a place in the shop; got: called as soon as he has it
 async function laSurfRackTake(s, slot, P, got) {

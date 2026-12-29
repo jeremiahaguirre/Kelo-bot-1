@@ -64,3 +64,28 @@ it('along a long pavement he keeps to his own side of it and drifts: another lin
     return ways.map(w => ({ n: w.length, z: w.slice(1, -1).reduce((t, p) => t + p.z, 0) / (w.length - 2), end: w[w.length - 1].x, clear: w.every((p, i) => !i || laWalkClear(M, w[i - 1].x, w[i - 1].z, p.x, p.z, 1)) }));`);
   assert.ok(r.every(w => w.clear && w.n > 5 && w.end === 150)); assert.ok(r[1].z - r[0].z > 0.8 && r[2].z - r[1].z > 0.8, JSON.stringify(r));
 });
+
+it('on a day of big waves he goes to find the surf shop he knows nothing of; on another day only what he has found; once surfed, seldom again that day', () => {
+  const ctx = kubers(), fs = require('node:fs'), src = fs.readFileSync(require('node:path').join(__dirname, '../js/lacoast.js'), 'utf8'), cut = src.slice(src.indexOf('const laSurfBig ='), src.indexOf('const LA_COAST_CAN'));
+  const r = J(ctx, `var LA_SURF = { day: [1.45, 2.8] }, sea = 1.5, known = {}, day = 3, st = {}; laSurferNo = () => ''; laSurfDay = () => sea; worldNow = () => ({ day }); windNow = () => null; rainShown = 0; laState = () => st; keloHasDiscovered = (k, id) => Boolean(known[id]);
+    ${cut}
+    LA_ACTIVITIES.length = 0; laAddActivity('surf', 'pacificSurf', () => laSurfWish(), () => {}, laSurfBig); laAddActivity('act', 'casting', 1.6, () => {}); LA_ACTIVITIES.push({ key: 'stroll', weight: () => 2.2, run() {} });
+    const W = { places: { pacificSurf: {}, casting: {} } }, count = () => { const n = {}; for (let i = 0; i < 600; i++) { const k = laPickActivity(W).key; n[k] = (n[k] || 0) + 1; } return n; };
+    const flat = count(); sea = 2.7; const big = count(); st.surfDay = 3; const after = laSurfWish(); day = 4; const next = laSurfWish(); sea = 1.5; known.pacificSurf = 1; const found = count(); return { flat, big, after, next, found };`);
+  assert.deepEqual(r.flat, { stroll: 600 }); assert.ok(r.big.surf > 330 && r.big.surf < 450 && !r.big.act, JSON.stringify(r.big)); assert.deepEqual([r.after, r.next], [0.2, 4]); assert.ok(r.found.surf > 60 && r.found.surf < 190, JSON.stringify(r.found));
+});
+
+it('a place looked at half way up stays so after the flight and comes down to the ground as the view is panned away', () => {
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '../js/explore.js'), 'utf8'), a = src.indexOf('function exploreHighAt'), f = src.slice(a, src.indexOf('\n    }', a) + 6);
+  const at = new Function('exploreCam', `${f}; return exploreHighAt;`), h = at({ high: { x: 10, y: 34, z: 5 } });
+  assert.equal(h(10, 5, 0.5), 34); assert.ok(h(20, 5, 0.5) < 18 && h(20, 5, 0.5) > 16); assert.equal(h(31, 5, 0.5), 0.5); assert.equal(at({ high: null })(10, 5, 0.5), 0.5);
+});
+
+it('what he drinks and spoons gets less in its own cup; what he holds to eat gets smaller; the card says it', async () => {
+  const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {} var indoorTrip = {}, LA_BUILDERS = [];'); for (const f of ['latrain', 'latrip', 'lalife']) loadScript(ctx, `js/${f}.js`);
+  const r = JSON.parse(await runInCtx(ctx, `(async () => { state = { moodTitle: 'At the stand' }; laJobLeft = () => 0; laWait = async () => {}; keloAction = () => {}; const out = {}, sips = []; let scale = 1;
+    setCarriedObject = o => { carriedObject = o; }; carriedObject = { userData: { sip: k => sips.push(k) }, scale: { x: 1, setScalar: v => { scale = v; } } };
+    await laEatIt('Fresh lemonade', { drink: true }); out.sips = [sips.length, sips[0], sips[7]]; out.kept = scale; out.empty = carriedObject === null; out.card = state.moodTitle;
+    carriedObject = { userData: {}, scale: { x: 1, setScalar: v => { scale = v; } } }; await laEatIt('pretzel'); out.eaten = scale; laWorld = { places: { carousel: { name: 'the carousel' } } }; laLeaving(laWorld, 'carousel'); out.off = state.moodTitle; return JSON.stringify(out); })()`));
+  assert.deepEqual(r.sips, [8, 0.125, 1]); assert.equal(r.kept, 1); assert.ok(r.empty && Math.abs(r.eaten - 0.4) < 1e-9); assert.deepEqual([r.card, r.off], ['At the stand', 'Leaving the carousel']);
+});

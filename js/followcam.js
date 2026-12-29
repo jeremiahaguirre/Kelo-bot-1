@@ -1585,7 +1585,7 @@ function fcamRowKeep(c, now) {
 function fcamRowLoose(r) {
   const sets = typeof farmPick !== 'undefined' && farmPick.loose || []; if (!sets.length && r.all.length === r.kin.length) return;
   r.kin[0].getMatrixAt(0, fcamRowM); const w = r.kin[0].matrixWorld.elements, x = fcamRowM.elements[12] + w[12], z = fcamRowM.elements[14] + w[14], mine = sets.filter(g => g.userData.pickOf && Math.hypot(g.userData.pickOf.x - x, g.userData.pickOf.z - z) < 0.3);
-  for (let i = r.all.length - 1; i >= r.kin.length; i--) if (!mine.includes(r.all[i].parent)) { delete r.all[i].userData.fcamRow; r.all.splice(i, 1); }
+  for (let i = r.all.length - 1; i >= r.kin.length; i--) if (!mine.includes(r.all[i].parent)) { const f = fcamFades.get(r.all[i]); if (f) { f.hold = 0; f.kin = null; } delete r.all[i].userData.fcamRow; r.all.splice(i, 1); }
   for (const g of mine) for (const q of g.children) if (q.isMesh && !r.all.includes(q)) { q.userData.fcamRow = r.all; r.all.push(q); }
 }
 function fcamRowBack() {

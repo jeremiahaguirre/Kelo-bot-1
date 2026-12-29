@@ -411,6 +411,8 @@
       const A = L.C.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
+        // (the cattle aboard the livestock hauler are its load; all of a kind are one instanced mesh: told by where they stand)
+        if (rig.some(q => q.id === v.id) && typeof farmHaulV !== 'undefined' && /^cattle:/.test(it.o.name) && (farmHaulV.aboard || []).some(q => Math.hypot((it.box.min.x + it.box.max.x) / 2 - q.x, (it.box.min.z + it.box.max.z) / 2 - q.z) < 1.5)) continue;
         const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
         if (B.max.y - B.min.y < 0.061) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {

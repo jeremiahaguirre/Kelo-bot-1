@@ -943,7 +943,7 @@ function fcamCabCost(P, most) {
   for (const [w, k, stop, own] of S) { if (!fcamCabSees(P, w, stop, own)) c += k; if (c >= most) return Infinity; }
   // (what stands before the rest of the picture, nearer than he)
   const m = S[0][0], x = m.x - P.x, z = m.z - P.z, y = m.y - P.y, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y); let n = 0;
-  for (const a of [-0.55, -0.28, 0.28, 0.55]) for (const b of [-0.22, 0.18]) { const D = fcamCabD, q = Math.atan2(x, z) + a, p = Math.atan2(y, h) + b; D.x = Math.sin(q) * Math.cos(p); D.y = Math.sin(p); D.z = Math.cos(q) * Math.cos(p); if (fcamCabCast(P, D, 0, far * 0.7) < far * 0.7) n++; }
+  for (const a of [-0.55, -0.28, 0.28, 0.55]) for (const b of [-0.22, 0.18]) { const D = fcamCabD, q = Math.atan2(x, z) + a, p = Math.atan2(y, h) + b; D.x = Math.sin(q) * Math.cos(p); D.y = Math.sin(p); D.z = Math.cos(q) * Math.cos(p); if (fcamCabCast(P, D, 0, far * 0.9) < far * 0.9) n++; }
   c += n * 0.3 + Math.max(0, n - 2) * 0.25; if (c >= most || !exploreArmLensClear(fcamCabCast, P.x, P.y, P.z)) return Infinity;
   return c;
 }
@@ -1175,10 +1175,10 @@ const FCAM_WAY_S = 4;
 function fcamWayRound(V, d, dt) {
   if (Math.abs(d) < 0.9) { V.wayTo = 0; V.wayT = 0; return d; }
   if (V.inside) return d;
-  const other = d - Math.sign(d) * Math.PI * 2, now = performance.now();
+  const other = d - Math.sign(d) * Math.PI * 2;
   if (!V.wayTo) {
-    V.wayT = (V.wayT || 0) + dt; if (now - (V.wayAt || 0) < 150) return 0;
-    V.wayAt = now;
+    V.wayAt = V.wayT ? (V.wayAt || 0) - dt : 0; V.wayT = (V.wayT || 0) + dt; if (V.wayAt > 0) return 0;
+    V.wayAt = 0.15;
     const bad = way => { let n = 0; for (const t of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) if (fcamBehindIt(V, exploreCam.goal.yaw + way * t) < Infinity || fcamHouseBehind(V, exploreCam.goal.yaw + way * t)) n++; return n; }, a = bad(d), b = a && Math.abs(other) < 4.7 ? bad(other) : 9;
     if (a && b && V.wayT < FCAM_WAY_S && !(fcamBehindIt(V, exploreCam.goal.yaw) < Infinity)) return 0;
     V.wayTo = Math.sign(b < a ? other : d);
@@ -1216,8 +1216,10 @@ function fcamOpenSide(V, dt) {
   if (V.inside && V.on && V.box) return fcamSeat(V, dt);
   V.lift = 0;
   // (its place behind him is free, but a vehicle stands between it and him: he got out and turned, and the lens went round behind the grader)
-  if (V.on && !V.inside && performance.now() - (V.behindAt || 0) > 200) { V.behindAt = performance.now(); V.behindIt = fcamBehindIt(V, V.turnTo !== null ? V.turnTo : exploreCam.goal.yaw) < Infinity; }
-  if (V.on && !V.inside && performance.now() - (V.fillAt || 0) > 120) { const now = performance.now(), gone = Math.min(0.3, (now - (V.fillAt || now)) / 1000); V.fillAt = now; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + gone : 0; }
+  V.behindAt = (V.behindAt || 0) - dt;
+  if (V.on && !V.inside && V.behindAt <= 0) { V.behindAt = 0.2; V.behindIt = fcamBehindIt(V, V.turnTo !== null ? V.turnTo : exploreCam.goal.yaw) < Infinity; }
+  V.fillAt = (V.fillAt || 0) - dt;
+  if (V.on && !V.inside && V.fillAt <= 0) { V.fillAt = 0.12; V.fillT = fcamFill(V.p, V.s, FCAM_FILL_MOST) >= FCAM_FILL_MOST ? (V.fillT || 0) + 0.12 : 0; }
   if ((V.behindIt || V.fillT > FCAM_FILL_S) && V.on && !V.inside) V.tight = Math.max(V.tight || 0, 0.35); else
   V.tight = V.on && (V.short && V.reach < 0.6 * exploreCam.cur.dist || V.wall < 0.6 * exploreCam.cur.dist) ? (V.tight || 0) + dt : 0;
   if (!V.bias && V.tight < 0.35) return 0;

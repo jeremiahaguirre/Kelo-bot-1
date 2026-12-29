@@ -1,3 +1,22 @@
+# Driving #75, branch fix/whole-roads2 (from fix/whole-roads d0fa90a0, fix/cab-skins3 merged). No PR, no AI lines
+Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default Low has 43). Tools new in fix-whole-roads/: one.sh, cmp.sh, xj.sh, px.sh, sh.py, mw.js, lane.js, lw.js, west.json, drain.json.
+## 1. Fences and boulders
+- `meadowSolids` (js/meadowlife.js): the pastures' sides as boxes with their gaps, boulders over 0.25 u as rounds. `drvMeadow` (js/driving.js) gives them to every way over open ground, with the FARM's fenced ground
+  (`farmPenGrounds`, js/farmland.js): it was in no list, the way felt along the pasture's wire till its 12 looks were spent and was then taken "tight", straight through it. No way through rails to a place whose gate is too narrow: said so (before: straight through).
+  The width is the vehicle's own half and 0.5 (js/scene.js, both calls of meadowFenceWay: `drvMeadowRoom`). Gates: east 3.2 u, west 6.4 u; nothing in the game drives to a place inside.
+- Asked of the planner: 7 kinds, ways round and past both pastures and on to the quarry, High: none nearer than its half width to a rail, or to a stone that is not at the goal itself (mw.js).
+## 2. Wide machines to West Road: CURED (live: none)
+- 6.0 u between the Workshop and its north building (grader 5.6, wrecker 5.2, bulldozer 5.3, low-loader 6.1, and a hand): the only way on the grid. `drvAroundOutside`: with none on the grid, out by one road and in by another (Bridge Lane, round from the west).
+  Played there and home (west.json): grader 106 / 89 s, wrecker 89 / 72, low-loader 117 / 73, bulldozer 106 / 547 (home on the low-loader): all true, touch 0.
+## 3. Hay wagon: CURED
+- Going home with a tool on, it goes to its own place first (`farmYardLeg`), then the tractor alone. Played: true, both at home, 500 s (live false). Also home now: disc, drill, sprayer, rake (they do not fit through the gate, that is said; before they stayed in the yard).
+## 4. BUG-672 and BUG-693
+- 672: a search stalled at (420,-110), the field road was marked shut, and he was let go of beside the pasture, a blind alley. Now: out of the yard only where the way on does not lead back in; the 4 u strip behind the pasture is no way (`farmPastureBack`).
+- 693: the stones of farms cleared before there were heaps were drawn ON the ditch's line (z -351.6); now outside the north line (`farmOldPile`, z -361.4).
+## Traps
+- tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.
+- The checker measured the combine once with its spout out and kept that ("2 m through the farm stand"): now measured with the spout as it lies (scripts/solid-page.js).
+
 # Driving #74, branch fix/whole-roads (Driving #73's and #72's notes below). No PR, no AI lines
 ## 1. Pulling a rig in beside the road: taken out
 Coordinator's decision: driveRigPlaces never found a place in six plays, so it does not go into update 4. A trailer rig or low-loader waits on the road where it stands. Idea for later: it looked only 6 to 24 u ahead of the rig, where the block is; look at places BEHIND it too (reversing in, or where the road has room it has just passed). Code: git show 983a5c9:js/drivekeep.js. Cars and trucks without a trailer still pull in beside the road (driveAsidePlace).

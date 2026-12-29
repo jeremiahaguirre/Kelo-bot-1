@@ -532,11 +532,6 @@ function oilSpec(v) {
         const at = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4].map(dz => ({ x: side(z0 + dz, 1.35), z: z0 + dz, least: out(z0 + dz, 0.6) })).filter(q => q.x < Infinity), most = out(z0, 1.4), q = at.find(k => k.x - k.least < 0.15 && k.x - most < 0.6) || at[0];
         // (dolly: how far out the oil dolly beside him has to stay, oilDollyFill)
         if (q) S.fill = { x: q.least - 0.62, z: q.z, dolly: out(q.z + OIL_DOLLY_BY, 0.45) - 0.45 };
-      } else if (mode === 'columns') {
-        // (js/garage.js' place at its nose goes by its width: the heavy wrecker's side comes out further there, 5 cm in his trunk. Never nearer than that place)
-        const L = vehicleSizeOf(v), z = spot.z - 2.2, x0 = spot.x - (L ? Math.min(L.x, L.z) / 2 : 1.4) - 0.45; let x = Infinity;
-        for (const a of [-0.4, -0.2, 0, 0.2, 0.4]) for (const y of [0.8, 1, 1.2, 1.35, 1.6]) { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + y, G.z + z + a), new THREE.Vector3(1, 0, 0), 5); if (h) x = Math.min(x, h.point.x - G.x); }
-        S.fill = { x: Math.min(x0, x - 0.5), z };
       }
       S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
       return S;

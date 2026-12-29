@@ -242,7 +242,7 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
       // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
       // the table came to him over 1.1 m)
       const spots = [];
-      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = step * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = Math.max(step * gap, step0 || !at.side || size ? 0 : GARAGE_SIDE_LEAST); if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
       spots.sort((a, b) => a.sort - b.sort);
       for (const { turn, gap } of spots) {
         const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
@@ -254,7 +254,7 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
         return;
       }
     }
-const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7;
+const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7, GARAGE_SIDE_LEAST = 0.62;   // (LEAST: the first step tried was three quarters of 0.7: his trunk 5 cm in the heavy wrecker's frame)
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;

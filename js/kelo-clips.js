@@ -371,6 +371,39 @@ const KELO_CLIP_DEFS = {
     [1.7, { bodyX: -0.05, headX: -0.12, bodyLift: 0.02 }, 's'],
     [2.3, {}, 's']], base: 'first' },
 
+  // Eating out of his hand on his feet: it is held before his chest, comes up to his mouth, he bites, takes it down and chews (BUG-689: with
+  // the plate's movement above his hand went down to a plate at his hip that was not there). handBiteLong: a long thing by its end, its tip to
+  // his mouth; palmBite: small ones out of the hollow of his hand
+  handBite: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rHandY: 0.5, rGrip: 0.6, headX: 0.12 }],
+    [0.7, { rArmX: -0.9, rArmZ: -0.55, rElbowX: -1.5, rHandX: 0.3, rHandY: 0.5, headX: 0.04, bodyX: 0.02 }, 's'],
+    [0.95, { rArmX: -0.9, rArmZ: -0.58, rElbowX: -1.52, rHandX: 0.3, rHandY: 0.5, headX: 0.14, bodyX: 0.04 }, 'i'],
+    [1.2, { rArmX: -0.88, rArmZ: -0.52, rElbowX: -1.48, rHandX: 0.2, rHandY: 0.5, headX: -0.02 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.05 }, 's'], [2.4, { headX: 0.12 }, 's']], base: 'first' },
+  handBiteLong: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rGrip: 0.85, headX: 0.12 }],
+    [0.7, { rArmX: -0.8, rArmZ: -0.38, rElbowX: -1.5, rHandX: 0.1, headX: 0.04, bodyX: 0.02 }, 's'],
+    [0.95, { rArmX: -0.8, rArmZ: -0.42, rElbowX: -1.52, rHandX: 0.1, headX: 0.14, bodyX: 0.04 }, 'i'],
+    [1.2, { rArmX: -0.78, rArmZ: -0.34, rElbowX: -1.46, rHandX: 0.05, headX: -0.02 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.05 }, 's'], [2.4, { headX: 0.12 }, 's']], base: 'first' },
+  palmBite: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.25, rHandY: 1.45, rGrip: 0.3, headX: 0.14 }],
+    [0.7, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.3, rHandX: 0.25, rHandY: 1.45, headX: 0.12, bodyX: 0.03 }, 's'],
+    [1.0, { rArmX: -0.88, rArmZ: -0.55, rElbowX: -1.38, rHandX: 0.4, rHandY: 1.4, headX: 0.02, bodyX: 0.0 }, 'i'],
+    [1.2, { rArmX: -0.85, rArmZ: -0.5, rElbowX: -1.3, rHandX: 0.2, rHandY: 1.45, headX: 0.1 }, 'o'],
+    [1.9, {}, 's'], [2.15, { headX: 0.07 }, 's'], [2.4, { headX: 0.14 }, 's']], base: 'first' },
+  handChew: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rHandY: 0.5, rGrip: 0.6, headX: 0.12 }],
+    [0.3, { headX: 0.06 }, 's'], [0.6, { headX: 0.12, headY: 0.1 }, 's'], [0.9, { headX: 0.05, headY: 0.2, rElbowX: -1.16 }, 's'], [1.2, { headX: 0.11, headY: 0.25 }, 's'],
+    [1.5, { headX: 0.05, headY: 0.22, headZ: 0.08 }, 's'], [1.9, { headX: 0.1, headY: 0.12, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+  handChewLong: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.2, rGrip: 0.85, headX: 0.12 }],
+    [0.3, { headX: 0.06 }, 's'], [0.6, { headX: 0.12, headY: 0.1 }, 's'], [0.9, { headX: 0.05, headY: 0.2, rElbowX: -1.16 }, 's'], [1.2, { headX: 0.11, headY: 0.25 }, 's'],
+    [1.5, { headX: 0.05, headY: 0.22, headZ: 0.08 }, 's'], [1.9, { headX: 0.1, headY: 0.12, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+  palmChew: { k: [
+    [0, { rArmX: -0.3, rArmZ: 0.05, rElbowX: -1.25, rHandY: 1.45, rGrip: 0.3, headX: 0.14 }],
+    [0.3, { headX: 0.08 }, 's'], [0.6, { headX: 0.14, headY: 0.1 }, 's'], [0.9, { headX: 0.07, headY: 0.2 }, 's'], [1.2, { headX: 0.13, headY: 0.25 }, 's'], [2.0, { headX: 0.1, headY: 0.1, headZ: 0.06 }, 's'], [2.4, {}, 's']], base: 'first' },
+
   // Greeting wave: a dip, the arm comes up with a little overshoot, waves from the elbow, settles
   wave: { k: [
     [0, {}],
@@ -729,7 +762,10 @@ const KELO_ACTS = {
   read: { in: 'sitDown', loop: ['readSit'], out: 'standUp', grp: 'seat', hold: 1 },   // (js/reading.js)
   type: { in: 'sitDown', loop: ['typeBurst', 'typeBurst', 'typePause'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
   eat: { in: 'sitDown', loop: ['eatBite', 'eatChew', 'eatBite', 'eatSip'], out: 'standUp', grp: 'seat', hold: 1, add: KP.chair },
-  eatStand: { loop: ['eatBite', 'eatChew', 'eatBite', 'eatChew'], add: { lArmX: -0.05, lElbowX: -0.3 } },   // (on his feet, what he eats in his right hand, his left arm down; js/needs.js)
+// (on his feet, what he eats in his right fist whatever its size, his left arm down: js/needs.js, js/latrip.js, js/itemuse.js)
+  eatStand: { loop: ['handBite', 'handChew', 'handChew'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
+  eatLong: { loop: ['handBiteLong', 'handChewLong', 'handChewLong'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
+  eatPalm: { loop: ['palmBite', 'palmChew', 'palmChew'], fist: 1, add: { lArmX: -0.05, lElbowX: -0.3 } },
   typeStand: { loop: ['typeBurst', 'typeBurst', 'typePause'] },
   sitGround: { in: 'sitDownGround', loop: ['shoreIdle', 'shoreLook'], out: 'standUpGround', hold: 1 },
   sleep: { in: 'lieDown', loop: ['sleepBreathe', 'sleepBreathe', 'sleepShift'], out: 'wakeBed', hold: 1, bi: 0.1 },

@@ -133,43 +133,36 @@ async function drinkFromLake(originLabel = 'Thirsty') {
       }
     }
 
-// What he picks to eat in his garden: one of them at a time, off its own bed (he stood with a whole basket in his arms for minutes and
-// never took a bite)
-const GARDEN_BITES = { 'Okanagan Peaches': ['A peach', 'peach', 0xffa36c, 0.038, 1], 'Heritage Tomatoes': ['A tomato'], 'Carrots': ['A carrot'], 'Blueberries': ['Some blueberries', 'berry', 0x3b4cca, 0.009, 4] };
-function gardenBite(food) {
-      const [name, kind, color, r, n] = GARDEN_BITES[food] || [food];
-      if (!kind || typeof fruitPiece !== 'function') return buildItemModel3D(name, { label: false });
-      // (a fruit of js/everydaymodels.js by itself: by its name it comes as a basket of them)
-      const g = new THREE.Group();
-      for (let i = 0; i < n; i++) { const f = fruitPiece(kind, color, r); if (n > 1) f.position.set(Math.cos(i * 2.1) * r * 1.1, i === n - 1 ? r : 0, Math.sin(i * 2.1) * r * 1.1); g.add(f); }
-      g.userData.itemName = name;
-      return g;
-    }
 function gardenBedOf(name) {
       const i = state.gardenPlots.findIndex(p => p.name === name), b = typeof PC_BEDS !== 'undefined' && PC_BEDS[i];
       if (!b) return null;
       const s = i < 2 ? -1 : 1;                                   // (the two rows stand close: from the outside of each)
-      return { stand: { x: b.x, z: b.z + s * 1.2 }, yaw: s < 0 ? 0 : Math.PI, at: new THREE.Vector3(b.x, getAnalyticalGroundHeight(b.x, b.z) + 0.95, b.z + s * 0.45) };
+      return { stand: { x: b.x, z: b.z + s * 1.2 }, yaw: s < 0 ? 0 : Math.PI, turn: s < 0 ? -1.3 : 1.3, at: new THREE.Vector3(b.x, getAnalyticalGroundHeight(b.x, b.z) + 0.95, b.z + s * 0.45) };
     }
 // A small thing in his hand, eaten on his feet: bite after bite, less of it each time
-function eatStandingPose(on) {
+function eatStandingPose(on, act = 'eatStand') {
       state.microPose = on ? 'procedural_custom' : 'normal';
-      state.proceduralMotion = on ? { clip: 'eatStand' } : null;
+      state.proceduralMotion = on ? { clip: act } : null;
     }
-const MEAL_PIECE_MS = 36000, MEAL_LEFT = 0.45;   // (one of them; how much of its size is left at its last bite)
-async function eatFromTheBed(food, bed, ms) {
+// Two or three of them off its bed, one after the other (js/bites.js): he stood there for two and a half minutes with a thing nobody could see
+const GARDEN_PIECES = { 'Okanagan Peaches': 1, 'Heritage Tomatoes': 1, 'Carrots': 1, 'Blueberries': 2 };
+async function eatFromTheBed(food, bed) {
       try {
-        const n = Math.max(1, Math.round(ms / MEAL_PIECE_MS)), bites = 6;
+        const n = GARDEN_PIECES[food] || 1;
         for (let k = 0; k < n; k++) {
           eatStandingPose(false);
-          const o = gardenBite(food);
+          const o = biteFood(food);
+          if (!o) return false;
+          state.botRotY = bed.yaw;
           setCarriedObject(o, 0, { from: bed.at });
           if (!(await keloStay(1800))) return false;              // (picked)
-          eatStandingPose(true);
-          const full = o.scale.x;
+          // (a quarter turn off the bed while he eats: with his back to whoever watches, what he had in his hand was never seen)
+          state.botRotY = bed.yaw + bed.turn;
+          eatStandingPose(true, o.userData.eatAct);
+          const bites = o.userData.biteStates - 1, ms = biteFoodMs(food) / bites;
           for (let b = 1; b <= bites; b++) {
-            if (!(await keloStay(Math.max(600, (ms / n - 1800) / bites)))) return false;
-            o.scale.setScalar(full * (1 - (1 - MEAL_LEFT) * b / bites));
+            if (!(await eatOneBite(ms))) return false;
+            biteShow(o, b);
           }
           if (k % 2 === 0) state.speechBubble = ['Mm.', 'So good.'][(k / 2) % 2];
           setCarriedObject(null, 0, { stow: true });
@@ -179,6 +172,18 @@ async function eatFromTheBed(food, bed, ms) {
         eatStandingPose(false);
         if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
       }
+    }
+// One bite: ms of it, and then until what he holds is at his mouth (it gets smaller there, and nowhere else)
+function eatAtMouth() {
+      if (typeof keloHead === 'undefined' || !keloHead || !carriedObject) return true;
+      const h = keloHead.getWorldPosition(_eatAt), o = keloRightHand.getWorldPosition(_eatHand);
+      return Math.hypot(h.x - o.x, h.z - o.z) < 0.62 && o.y > h.y - 0.24;
+    }
+const _eatAt = new THREE.Vector3(), _eatHand = new THREE.Vector3();
+async function eatOneBite(ms) {
+      if (!(await keloStay(ms * 0.6))) return false;
+      for (let i = 0; i < 90 && !eatAtMouth(); i++) if (!(await keloStay(100))) return false;
+      return keloStay(ms * 0.2);
     }
 let mealWanted = '';   // what he is on his way to eat (js/interiors.js orders it: read off the card, he ordered "Off to the cafe for something to eat")
 async function eatSomething(originLabel = 'Hungry') {
@@ -194,6 +199,7 @@ async function eatSomething(originLabel = 'Hungry') {
         const food = atGarden ? pick(ripe).name : pick(['a hazelnut croissant', 'a bowl of soup', 'a toasted bagel', 'a slice of peach pie']);
         const bed = atGarden ? gardenBedOf(food) : null, loc = bed ? { building: TOWN_LOCATIONS.garden.building, ...bed.stand } : TOWN_LOCATIONS[atGarden ? 'garden' : 'cafe'];
         mealWanted = food;
+        if (atGarden) biteReady(food);
         state.currentLocKey = 'custom';
         state.customPlaceName = loc.building;
         state.targetPos = { x: loc.x, z: loc.z };
@@ -210,7 +216,8 @@ async function eatSomething(originLabel = 'Hungry') {
         const mealMs = Math.max(5000, typeof jobMs === 'function' ? jobMs('home.eat.meal') : 0);
         if (bed && typeof setCarriedObject === 'function') {
           state.botRotY = bed.yaw;
-          if (!(await eatFromTheBed(food, bed, mealMs))) return false;
+          await Promise.race([biteReady(food), keloStay(6000)]);
+          if (!(await eatFromTheBed(food, bed))) return false;
         } else if (typeof setCarriedObject === 'function') setCarriedObject(buildItemModel3D(food, { label: false }), mealMs);
         for (let t = 0, k = 0; t < mealMs && !bed; k++) {
           const step = Math.min(15000, mealMs - t);

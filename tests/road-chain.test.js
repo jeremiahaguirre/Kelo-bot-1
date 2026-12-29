@@ -101,14 +101,15 @@ describe('a machine rounding a corner of its route', () => {
 
 // BUG-657: what stands on such a road is known from afar, as on the pass
 describe('a road off the grid with something on it', () => {
+  const RING = [[184, -186, 1, 30], [244, -186, 1, 30], [214, -216, 30, 1], [214, -156, 30, 1]].map(q => `obstacleBox(${q}, { building: 't' })`).join();   // (round the place it goes to)
   const ask = (boxes, me = '') => { const { run } = loadBundle(); return JSON.parse(run(`(() => { ${setup(true)} drvOtherVehicles = () => []; drvBadGround = () => false; drvChainOnBridge = () => false;
     const me = { half: 1.4, len: 10, kind: 'car' ${me} }, a = { x: 102, z: -101 }, b = { x: 214, z: -186 }, chain = drvChainRoute(a, b, me); drvEdgeRoute = () => null; currentPathPartial = false; worldObstacles = [${boxes}]; obstacleVersion++;
     const r = drvChainOpen(chain, a, b, me); return JSON.stringify({ same: r === chain, shut: Boolean(r.shut), partial: currentPathPartial, near: r.shut ? null : Math.min(...r.slice(1).map((q, i) => Math.abs((r[i].z + q.z) / 2 + 100) < 1 && Math.min(r[i].x, q.x) < 120 && Math.max(r[i].x, q.x) > 120 ? 0 : 9)) }); })()`)); };
   it('nothing there: the road as it is', () => assert.deepEqual(ask(''), { same: true, shut: false, partial: false, near: 0 }));
   it('a block on it: laid round it', () => { const r = ask('obstacleBox(120, -100, 2, 2, { building: "t" })'); assert.equal(r.shut, false); assert.equal(r.same, false); assert.equal(r.near, 9); });
-  it('walled off: shut, and no way is said to be one', () => { const r = ask('obstacleBox(120, -100, 1, 300, { building: "t" })'); assert.equal(r.shut, true); assert.equal(r.partial, true); });
+  it('walled off: shut, and no way is said to be one', () => { const r = ask(RING); assert.equal(r.shut, true); assert.equal(r.partial, true); });
   it('a rig under way keeps its line; asked for the whole way it is told', () => {
-    const wall = 'obstacleBox(120, -100, 1, 300, { building: "t" })', on = ", artic: { turnR: 12 }";
+    const wall = RING, on = ", artic: { turnR: 12 }";
     assert.equal(ask(wall, on).same, true);
     const { run } = loadBundle(); assert.equal(run(`(() => { drvState.wholeWay = true; drvRoadClear = () => null; const r = drvChainOpen([{ x: 0, z: 0 }], { x: 0, z: 0 }, { x: 9, z: 9 }, { half: 1.4, len: 24, artic: {} }); return r.shut; })()`), true);
   });

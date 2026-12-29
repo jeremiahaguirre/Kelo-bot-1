@@ -8,6 +8,8 @@
 //   things  every mesh drawn and every copy of an instanced one, by its own triangles (a tree of boxes per shape).
 // window.__solid: { hits, frames, ... }; __solid.frame(ms) once after every frame.
 (() => {
+  // (a part as it is made, not as the camera has faded it: js/vehiclesolid.js vsOwnMat. Faded to 4 % it counted as air here)
+  const ownMat = o => { const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), m = f && o.material === f.copy ? f.own : o.material; return Array.isArray(m) ? m[0] : m; };
   const S = window.__solid = { hits: new Map(), climbLog: [], frames: 0, walked: 0, tol: (window.__solidTol || 3) * 0.016, veh: new Map(), step: '', skipNames: {}, cost: 0 };
   const U = 1.6, FOOT = 0.35, R_TRUNK = 0.18, R_THIGH = 0.09, R_SHIN = 0.06, R_ARM = 0.055;
   // --- a tree of boxes over a shape's triangles
@@ -123,7 +125,7 @@
     (function go(o) {
       if (!o.visible || COPIES.has(o.name) || own.has(o) || homeKids.has(o)) return;
       if (o.isMesh && o.geometry && o.geometry.attributes.position && !o.isSkinnedMesh && !o.isBatchedMesh) {
-        const mt = Array.isArray(o.material) ? o.material[0] : o.material;
+        const mt = ownMat(o);
         const air = !mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.blending === THREE.MultiplyBlending || (mt.transparent && mt.depthWrite === false && mt.polygonOffset) || (mt.transparent && mt.depthWrite === false && (mt.isMeshBasicMaterial || /^Sphere/.test(o.geometry.type))) || mt.side === THREE.BackSide || (mt.opacity < 0.05) || AIR.test(words(o.name));
         if (!air) {
           let k = same2(o); if (!k) { k = { m: o.matrixWorld.clone(), box: o.isInstancedMesh ? null : boxOf(o.geometry, o.matrixWorld), geo: o.geometry }; keep.set(o, k); }
@@ -323,7 +325,7 @@
     for (const o of [C.hand.l, C.hand.r, C.grab]) if (o) H.push(w(o)); for (const b of [C.bar, C.bar2]) if (b) for (let i = 0; i <= 12; i++) H.push(w(b[0]).lerp(w(b[1]), i / 12)); if (typeof boardHandles === 'function') H.push(...boardHandles(m)); return H;
   };
   // (every shape of the vehicle itself, none passed over by its name: only what is not a solid at all, a glow or a shape with nothing drawn)
-  function cabOwn(m) { const out = []; m.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.opacity < 0.05) return; if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, _m); out.push({ o, i, m: new THREE.Matrix4().multiplyMatrices(o.matrixWorld, _m), geo: o.geometry }); } else out.push({ o, i: -1, geo: o.geometry }); }); return out; }
+  function cabOwn(m) { const out = []; m.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const mt = ownMat(o); if (!mt || mt.visible === false || mt.blending === THREE.AdditiveBlending || mt.opacity < 0.05) return; if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, _m); out.push({ o, i, m: new THREE.Matrix4().multiplyMatrices(o.matrixWorld, _m), geo: o.geometry }); } else out.push({ o, i: -1, geo: o.geometry }); }); return out; }
   S.cabFrame = ms => {
     const K = S.cab, m = vehicleMeshes[K.id]; if (!m) return; if (S.frames % 6 === 0 || !K.own) K.own = cabOwn(m);
     const climb = typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === K.id ? vehClimb : null, ph = climb ? climb.dir : state.riding === K.id ? 'seat' : K.sat ? 'out' : 'in'; if (state.riding === K.id) K.sat = true; if (ph === 'seat' && K.any.out) K.any.again = 1;
@@ -363,7 +365,7 @@
   const vlast = new Map(), rc = { p: null };
   function chordsOf(g, foot = 0.4) {
     const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), tris = [];
-    (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && mt.blending !== THREE.AdditiveBlending && !(mt.transparent && mt.opacity < 0.2) && !AIR.test(words(o.name))) tris.push(triangles(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } o.children.forEach(go); })(g);
+    (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = ownMat(o); if (mt && mt.blending !== THREE.AdditiveBlending && !(mt.transparent && mt.opacity < 0.2) && !AIR.test(words(o.name))) tris.push(triangles(o.geometry, new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld))); } o.children.forEach(go); })(g);
     const all = new Float32Array(tris.reduce((a, t) => a + t.length, 0)); let at = 0; for (const t of tris) { all.set(t, at); at += t.length; }
     if (!all.length) return null; const T = build(all), B = T.box, k = Math.hypot(g.matrixWorld.elements[0], g.matrixWorld.elements[1], g.matrixWorld.elements[2]) || 1, out = [], gap = 0.25 / k, low = B[1] + foot / k;
     for (const ax of [0, 2]) { const o = 2 - ax; for (let y = low; y < B[4]; y += 0.35 / k) for (let w = B[o] + gap / 2; w < B[o + 3]; w += gap) {

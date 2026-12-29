@@ -389,7 +389,7 @@ function buildStorehouse3D() {
       let shDoorOpen = 0, shDoorLast = null;
       const shutterFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse();
+        const near = Math.hypot(p.x - cx, p.z - (cz + STOREHOUSE_OUTSIDE_Z * S)) < 4.5 || storehouseInUse() || (typeof fcamInDoorway === 'function' && fcamInDoorway({ x: cx, z: cz + STOREHOUSE_OUTSIDE_Z * S }));
         const now = performance.now(), dt = shDoorLast === null ? 1 / 60 : Math.min(0.1, (now - shDoorLast) / 1000);
         shDoorLast = now;
         shDoorOpen = doorEase(shDoorOpen, near ? 1 : 0, 5 * dt);

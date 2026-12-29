@@ -1,0 +1,3 @@
+// up to the helicopter, round it, in, up, down and out
+buildWorkshop3D(); if (!wnBuilt.north) buildNorthBuilding3D(); const v = own('A helicopter'); v.fuel = 100; GEAR_KNOWHOW.forEach(r => { state.knowHow[r.key] = { at: Date.now(), from: 'x', how: '' }; }); renderVehicles3D(); await wait(5000); readyToOperate = () => true; windOverride = 'calm';
+put(v.x + 8, v.z - 6); await wait(500); watch(); ghosts(v); N('NOTE start'); const r = await Promise.race([driveVehicle(v, { x: v.x + 25, z: v.z - 10 }, 'Practising flying the helicopter'), wait(100000)]); N('NOTE end', r); await wait(4000); window.__over = true; return 1;

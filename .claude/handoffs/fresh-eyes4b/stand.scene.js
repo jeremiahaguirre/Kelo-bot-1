@@ -1,0 +1,4 @@
+// he stands before NetNode and the Post Office, turned eight ways; FADED: what is see-through
+const nm = o => { const a = []; for (let p = o; p && p !== scene; p = p.parent) if (p.name) a.unshift(p.name); const c = fcamMeshes.get(o); return a.slice(-2).join('/') + '#' + [].concat(o.material)[0].color.getHexString() + (c ? ' ' + [3, 4, 5].map(i => (c.box[i] - c.box[i - 3]).toFixed(1)).join('x') : ''); };
+watch(); for (const [x, z] of [[3, 8.2], [11, 8]]) for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.5; put(x, z); state.botRotY = a; keloGroup.rotation.y = a; await wait(5000); const f = [...fcamFades].filter(([o, q]) => q.k > 0.5).map(([o]) => nm(o)); N('FADED', x, a.toFixed(1), 'he', keloGroup.position.x.toFixed(1), keloGroup.position.z.toFixed(1), 'lens', camera.position.toArray().map(v => v.toFixed(1)).join(','), f.length, f.slice(0, 14).join(' ; ')); }
+window.__over = true; return 1;

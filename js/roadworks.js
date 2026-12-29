@@ -869,7 +869,7 @@ async function rwClearLine(e, keep = [], ditches = false) {
           const p = rwAlong(e, g, s * off);
           if (!rwRoomFor(v, p, ry, true)) continue;
           state.speechBubble = `The ${rwPlain(v.name).replace(/ with .*$/, '')} stands on the line. Off it goes, beside the road.`;
-          done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true })) !== false || segDist(v.x, v.z, e) > near;
+          done = (await driveVehicle(v, p, `Moving the ${rwPlain(v.name).replace(/ with .*$/, '')} off the road line`, { rotY: ry, ownPower: true, oneOf: true })) !== false || segDist(v.x, v.z, e) > near;
         }
         // (no room beside it, the other machines and the ditches take it all: home to its own place then. The mixer stayed in the middle of the road where it
         // had poured the headwalls, and no load of gravel got past it, BUG-572)

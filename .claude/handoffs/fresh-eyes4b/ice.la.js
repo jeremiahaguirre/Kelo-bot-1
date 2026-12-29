@@ -1,0 +1,4 @@
+// he sits down to his ice cream; SEAT: what of the table or chair near him is see-through
+await enter(); hourSet(21); await at('iceCream'); state.wallet.balance = 300; laJobLeft = (k, t) => Math.min(t, 9000); watch();
+let L0 = ""; setInterval(() => { for (const [o, f] of fcamFades) if (f.k > 0.3) { const c = fcamMeshes.get(o); if (c && fcamGap(c.box, keloGroup.position.x, null, keloGroup.position.z) < 1.2) N('SEAT', (o.name || o.parent.name || o.type), f.k.toFixed(2), 'clip', keloClip.cur && keloClip.cur.A.name, 'pose', !!indoorTrip.pose, 'walk', state.isWalking, 'busy', state.isBusy, state.isPracticing, state.moodTitle, c.box.map(v => v.toFixed(1)).join(","), "he", keloGroup.position.toArray().map(v => v.toFixed(1)).join(",")); } }, 150);
+N('NOTE eats'); await Promise.race([laEatIceCream(laWorld), wait(60000)]); await wait(1500); window.__over = true; return 1;

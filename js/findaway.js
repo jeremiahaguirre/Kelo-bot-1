@@ -89,6 +89,31 @@ function wayStands(now = performance.now()) {
       H.on = false; currentPathKey = '';
       return false;
     }
+// He stands nearer to something than his body is thick (out of a cab, close by the door; astride a helicopter's skid): the planner's squares round it leave him no
+// first step, and he waited there for good, forty minutes beside the helicopter (BUG-684). Then he walks out of it first: to the nearest spot with room for him from
+// which a way is found, every step one his body may really make (js/solid.js solidMove: along the thing or away from it, never deeper, never through). null: none
+const WAY_OUT = { CELL: 0.15, REACH: 3.2, MOST: 900, TRY: 6, ROOM: 0.06 };
+function wayStepOut(from, to) {
+      if (state.riding || typeof solidMove !== 'function' || solid.pass < 2 || solid.loose || (typeof indoorTrip !== 'undefined' && indoorTrip.active)) return null;
+      const y = keloFloorAt(from.x, from.z), W = WAY_OUT, list = solidAround(from.x, from.z, y, W.REACH + 0.6), room = p => solidRoom(list, p.x, p.z, y, SOLID.R + W.ROOM).d;
+      if (room(from) >= SOLID.R - 0.005) return null;
+      const can = (a, b) => { const m = solidMove(a, b, y); return Math.hypot(m.x - b.x, m.z - b.z) < 0.02 && Math.abs(keloFloorAt(b.x, b.z) - y) < 0.35; };
+      const seen = new Map([['0,0', null]]), q = [[0, 0]], at = ([i, j]) => ({ x: from.x + i * W.CELL, z: from.z + j * W.CELL }), tried = [];
+      for (let n = 0; n < q.length && n < W.MOST && tried.length < W.TRY; n++) {
+        const c = q[n], p = at(c);
+        if (n && room(p) >= SOLID.R + W.ROOM - 1e-3 && !solidWithin(list, p.x, p.z, y) && !tried.some(t => Math.hypot(t.x - p.x, t.z - p.z) < 0.5)) {
+          tried.push(p); const on = findPath(p, to);
+          if (!currentPathPartial) {
+            const steps = []; for (let k = c; k; k = seen.get(k.join())) steps.unshift(at(k));
+            const way = []; for (let k = 0; k < steps.length - 1;) { let e = steps.length - 1; while (e > k + 1 && !can(steps[k], steps[e])) e--; way.push(steps[e]); k = e; }
+            walkSqueezeTo = p; wayOut.outs = (wayOut.outs || 0) + 1; return [...way, ...on];
+          }
+        }
+        for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const d = [c[0] + i, c[1] + j], k = d.join(); if (seen.has(k) || Math.hypot(d[0], d[1]) * W.CELL > W.REACH || !can(p, at(d))) continue; seen.set(k, c); q.push(d); }
+      }
+      currentPathPartial = true; return null;
+    }
+if (typeof pathSqueezeOut === 'function') { const squeeze = pathSqueezeOut; pathSqueezeOut = function (from, to) { return squeeze(from, to) || wayStepOut(from, to); }; }
 function wayLook(p) { if (typeof solidLookAnew !== 'function') return; solidLookAnew(p.x, p.z); if (typeof solidYard !== 'undefined') { solidYard.from = null; solidYard.job = null; } }
 function wayBare(to) {
       const keep = worldObstacles, part = currentPathPartial;

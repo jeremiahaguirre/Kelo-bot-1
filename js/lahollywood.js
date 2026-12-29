@@ -439,7 +439,7 @@ function laHwTileRows(parent, rows, mat) {
 function laHwArchSign(W, text, rx, ry, t) {
       const N = 40, pos = [], uv = [], idx = [], A0 = 0.1, A1 = Math.PI - 0.1;
       for (let i = 0; i <= N; i++) { const a = A0 + (A1 - A0) * i / N, c = Math.cos(a), sn = Math.sin(a); [[rx, ry], [rx - t, ry - t]].forEach(([ax, ay]) => { const x = c * ax, y = sn * ay; pos.push(x, y, 0); uv.push(0.5 + x / (2 * rx), y / ry); }); }
-      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
       const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); ge.setIndex(idx); ge.computeVertexNormals();
       const cw = 1024, ch = Math.round(cw * ry / (2 * rx)), c = document.createElement('canvas'); c.width = cw; c.height = ch;
       const x = c.getContext('2d'), X = (u) => u * cw, Y = (v) => ch - v * ch, ell = (ax, ay) => { x.beginPath(); for (let i = 0; i <= 60; i++) { const a = A0 + (A1 - A0) * i / 60, px = X(0.5 + Math.cos(a) * ax / (2 * rx)), py = Y(Math.sin(a) * ay / ry); i ? x.lineTo(px, py) : x.moveTo(px, py); } };
@@ -454,7 +454,7 @@ function laHwArchSign(W, text, rx, ry, t) {
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.05, side: THREE.DoubleSide });
       mat.emissive.setHex(0xffdcae); mat.userData.finish = 'sign';
       if (W) { W.nightMats = W.nightMats || []; W.nightMats.push({ mat, on: 0.5, day: 0, prop: 'emissiveIntensity' }); }
-      const m = new THREE.Mesh(ge, mat); m.userData.laKeep = true;
+      const m = laSignBack(new THREE.Mesh(ge, mat)); m.userData.laKeep = true;
       return m;
     }
 
@@ -624,7 +624,7 @@ function* laBuildSunsetThreads(W, lot) {
         inner.add(cur);
         booths.push({ ...B, curtain: cur });
       });
-      const fs = laSignPlane('FITTING ROOMS', laM(3), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); fs.position.set(fr + laM(5.4), laM(3.0), -D + laM(4.3)); inner.add(fs);
+      const fs = laSignPlane('FITTING ROOMS', laM(3), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); laSignBack(fs); fs.position.set(fr + laM(5.4), laM(3.0), -D + laM(4.3)); inner.add(fs);
       laBox(inner, laM(12), laM(3.0), laM(0.15), maroonDark, -Wd / 2 + laM(7), laM(1.5), -D + laM(4.5));
       const st = laSignPlane('STOCK', laM(1.6), laM(0.4), { bg: '#4a1220', fg: '#c9a14a' }); st.position.set(-Wd / 2 + laM(7), laM(2.6), -D + laM(4.6)); inner.add(st);
       return {
@@ -743,7 +743,7 @@ function* laBuildBrightByte(W, lot) {
       // the back: repair desk and demo counter either side of the aisle, checkouts, secured stock room, utility closet
       laCounterM(inner, -laM(5.5), -laM(14.6), 5.0, 0.9, white, steel);
       laCounterM(inner, laM(5.5), -laM(14.6), 5.0, 0.9, white, steel);
-      const rd = laSignPlane('REPAIR DESK', laM(2.4), laM(0.35), { bg: '#111827', fg: '#7dd3fc' }); rd.position.set(laM(5.5), laM(2.6), -laM(15.2)); inner.add(rd);
+      const rd = laSignPlane('REPAIR DESK', laM(2.4), laM(0.35), { bg: '#111827', fg: '#7dd3fc' }); laSignBack(rd); rd.position.set(laM(5.5), laM(2.6), -laM(15.2)); inner.add(rd);
       laCounterM(inner, Wd / 2 - laM(5), -laM(2.2), 3.0, 0.8, white, steel);
       laBox(inner, laM(14), laM(3.2), laM(0.15), steel, 0, laM(1.6), -D + laM(4.4));
       const stock = laGarmentStock(inner, goods);
@@ -843,7 +843,7 @@ function* laBuildCasaLuz(W, lot) {
       // the arched painted sign (A-101): a filled band, cream with blue edges, "CASA LUZ" in curved letters; "HOME & DECOR"
       // under it inside the arch; painted tile medallions at its two feet; lamps either side of the door
       const arch = laHwArchSign(W, 'CASA LUZ', laM(3.7), laM(1.75), laM(0.95)); arch.position.set(0, laM(3.72), hz + laM(0.04)); front.add(arch);
-      const sub = laFrSign(W, 'HOME & DECOR', laM(2.9), laM(0.42), { bg: '#f6efe2', fg: '#2f4f7f', family: 'Georgia, serif' }); sub.position.set(0, laM(4.08), hz + laM(0.06)); front.add(sub);
+      const sub = laFrSign(W, 'HOME & DECOR', laM(2.9), laM(0.42), { bg: '#f6efe2', fg: '#2f4f7f', family: 'Georgia, serif' }); laSignBack(sub); sub.position.set(0, laM(4.08), hz + laM(0.06)); front.add(sub);
       laBox(front, laM(7.5), laM(0.1), laM(0.06), laFrMat(W, 'paint', 0x2f4f7f), 0, laM(3.75), hz + laM(0.04));
       [-1, 1].forEach(sd => {
         const md = new THREE.Mesh(new THREE.CircleGeometry(laM(0.26), 16), laFrMat(W, 'paint', 0x2f6f8f));

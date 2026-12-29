@@ -772,11 +772,11 @@ function* laBuildPenthouse(g, W, tb, h) {
       yield;
       // for sale: a sign over the lobby entrance and a banner on the penthouse's south glass; his name once his
       const sale = laPolSignNight(W, 'PENTHOUSE · FOR SALE', laM(2.4), laM(0.45), { bg: '#b91c1c', fg: '#ffffff', on: 0.8, day: 0.1, family: 'Arial Black, Arial, sans-serif' });
-      sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, tb.z1 + 0.2); W.group.add(sale);
+      laSignBack(sale); sale.position.set(lift.door.x, LA_CURB + laM(2.6) + 0.7, tb.z1 + 0.2); W.group.add(sale);
       const banner = laPolSignNight(W, 'PENTHOUSE FOR SALE', laM(8.0), laM(1.2), { bg: '#b91c1c', fg: '#ffffff', on: 0.9, day: 0.15, family: 'Arial Black, Arial, sans-serif' });
-      banner.position.set(laM(6), roomH * 0.55, 0.08); frame.add(banner);
+      laSignBack(banner); banner.position.set(laM(6), roomH * 0.55, 0.08); frame.add(banner);
       const plate = laPolSignNight(W, 'PENTHOUSE · KELO-1', laM(2.4), laM(0.45), { bg: '#1e293b', fg: '#fde68a', on: 1.4, day: 0.2, family: 'Arial, sans-serif' });
-      plate.position.copy(sale.position); W.group.add(plate);
+      laSignBack(plate); plate.position.copy(sale.position); W.group.add(plate);
       yield;
       // where he goes in it (metres, local): out of the lift, the kitchen, the sofa, the south glass
       const spots = {
@@ -833,9 +833,11 @@ async function laPenthouseDown(ph) {
       await laWalkLocal([laPhAt(ph, ph.spots.out), { x: L.x, z: L.z, y: L.y1 }], 1.2);
       laFace(0);
       laShowRoomOf(ph, false);
+      state.moodTitle = 'Taking the lift down Tower B';
       laLiftRoom(L, 'cab');
       await laSkyLiftRide(L, false);
       laLiftRoom(L, 'lobby');
+      state.moodTitle = 'Leaving Tower B';
       await laWalkLocal([L.shaftFront, L.lobbyIn, L.door], 1.2);
       laLiftRoom(L, null);
     }
@@ -1056,6 +1058,7 @@ async function laVisitSkyLounge(W) {
         laLiftRoom(L, 'cab');
         await laSkyLiftRide(L, false);
         laLiftRoom(L, 'lobby');
+        state.moodTitle = 'Leaving Tower A';
         await laWalkLocal([L.shaftFront, L.lobbyIn, at(p.door.x, p.door.z, LA_CURB)], 1.2);
         laLiftRoom(L, null);
         await laTowerEstablishing(L, '🏙️ Tower A, the Sky Lounge on top', 3000);
@@ -1142,7 +1145,7 @@ function laBuildStationSurrounds(W) {
       laBox(g, 0.12, lv * 4.4, 3.0, M.glass, gl.x0 + 0.5, (lv * 4.4) / 2, gl.z1 - 3.0, { shadow: false });
       const gLamp = laPolNightMat(W, { color: 0xfff3d6, emissive: 0xffd28a, on: 2.0, day: 0.05 });
       [-1, 1].forEach(sd => { laCyl(g, 0.08, 0.1, 4.0, M.steel, gl.cx, lv * 4.4 + 2.0, gl.cz + sd * (gl.d * 0.28), 8); laBox(g, 0.6, 0.16, 0.3, gLamp, gl.cx, lv * 4.4 + 4.05, gl.cz + sd * (gl.d * 0.28), { shadow: false }); });
-      const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
+      const ps = laPolSignNight(W, 'STATION PARKING', 6, 0.8, { bg: '#1e3a5f', on: 1.0, day: 0.05 }); laSignBack(ps, true); ps.position.set(gl.cx, 11.0, gl.z1 + 0.1); g.add(ps);
       W.done.stationGarageN = true;
       // (the footbridge over Station Street to the hall: js/labridge.js)
       // Station parking / staging (C-104), at real size. North of the hall: an oval drive one way round (a 4.4 m
@@ -1168,7 +1171,7 @@ function laBuildStationSurrounds(W) {
         const t = laCarModel(0xfacc15), x = ox - mx * Math.cos(f), z = nc.z + mz * Math.sin(f);
         t.position.set(x, 0.12, z); t.rotation.y = Math.atan2(-mz * Math.cos(f), mx * Math.sin(f)); g.add(t);
       });
-      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
+      const taxiSign = laPolSignNight(W, 'TAXI', 1.6, 0.5, { bg: '#facc15', fg: '#111827', on: 1.2, day: 0.2 }); laSignBack(taxiSign, true); taxiSign.position.set(nl.x0 + 0.6, 2.6, nc.z - 13); taxiSign.rotation.y = -Math.PI / 2; g.add(taxiSign);
       laCyl(g, 0.06, 0.06, 2.4, M.steel, nl.x0 + 0.6, 1.3, nc.z - 13.4, 8);
       const sl = { x0: S(1668, 0).x, x1: S(1738, 0).x, z0: S(0, 1118).z, z1: S(0, 1165).z }, sc = { x: (sl.x0 + sl.x1) / 2, z: (sl.z0 + sl.z1) / 2 };
       laBox(g, sl.x1 - sl.x0, 0.04, sl.z1 - sl.z0, M.asphalt, sc.x, 0.1, sc.z, { shadow: false });

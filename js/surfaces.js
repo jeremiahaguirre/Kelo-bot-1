@@ -327,9 +327,11 @@ function surfaceUVs(geo, key, scale, seed = 0) {
       const g2 = new THREE.BufferGeometry();
       Object.keys(geo.attributes).forEach(name => {
         if (name === 'uv') return;
-        const a = geo.attributes[name], z = a.itemSize, arr = new (a.array.constructor)(src.length * z);
-        const plain = !a.isInterleavedBufferAttribute, from = a.array;
-        for (let q = 0; q < src.length; q++) { const i = src[q]; for (let c = 0; c < z; c++) arr[q * z + c] = plain ? from[i * z + c] : a.getComponent(i, c); }
+        const a = geo.attributes[name], z = a.itemSize, arr = new ((a.data || a).array.constructor)(src.length * z);
+        // (the numbers as they are stored. getComponent gives a packed normal back as a fraction, and 0.98 put into whole numbers is 0: the lawn mower's and the
+        // snow blower's normals were all nothing, and the mower in its shelter flared white over a third of the picture from 65 u away, BUG-688)
+        const D = a.isInterleavedBufferAttribute ? a.data : null, from = D ? D.array : a.array, wide = D ? D.stride : z, first = D ? a.offset : 0;
+        for (let q = 0; q < src.length; q++) { const i = src[q]; for (let c = 0; c < z; c++) arr[q * z + c] = from[i * wide + first + c]; }
         g2.setAttribute(name, new THREE.BufferAttribute(arr, z, a.normalized));
       });
       g2.setAttribute('uv', new THREE.BufferAttribute(uv, 2));

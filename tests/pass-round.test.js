@@ -1,6 +1,6 @@
 'use strict';
 // js/driving.js drvPassRound (BUG-287): the way over the pass is a fixed line down its road. A vehicle parked on that line is planned
-// round from the start; with nothing there, or no way round, the line stays as it is.
+// round from the start; with nothing there the line stays as it is. With no way round it is shut (BUG-657).
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const { loadBundle } = require('./bundle-sandbox');
@@ -25,8 +25,12 @@ describe('a vehicle parked on Pass Road', () => {
   it('beside the road, or none: the line, and no search is spent on it', () => {
     for (const b of [[], [{ x: 74, z: -60, a: Math.PI / 2, hl: 7, hw: 2 }]]) { const r = ask(b); assert.deepEqual(r.way, LINE); assert.equal(r.asked, 0); }
   });
-  it('no way round: the line as before, the goal not marked as shut', () => {
+  it('right across it and no way round: shut, he does not drive up to it to be held there (BUG-657)', () => {
     const r = ask([{ x: 64, z: -60, a: 0, hl: 9, hw: 9 }], false);
-    assert.deepEqual(r.way, LINE); assert.equal(r.partial, false); assert.equal(r.blockedFor, 'before');
+    assert.equal(r.partial, true); assert.deepEqual(r.way, [[30, 0]]); assert.deepEqual([r.blockedFor.x, r.blockedFor.z], [72, -100]);
+  });
+  it('a little into the way and no way round by the grid: the line as before, the goal not marked as shut', () => {
+    const r = ask([{ x: 65.7, z: -75, a: Math.PI / 2, hl: 7, hw: 2 }], false);
+    assert.equal(r.asked, 1); assert.deepEqual(r.way, LINE); assert.equal(r.partial, false); assert.equal(r.blockedFor, 'before');
   });
 });

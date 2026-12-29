@@ -18,7 +18,7 @@ test('the board handed back, his card does not go on bringing it', () => {
   assert.ok(i > 0 && /state\.moodTitle = 'Leaving the surf shop'/.test(s.slice(i, j)));
 });
 test('rehearsing he goes from mark to mark with his lines, and the picture is from the front of the set', async () => {
-  const s = src('lastudio.js'), a = s.indexOf('async function laPrepareTake('), b = s.indexOf('async function laShoot(W, role)');
+  const s = src('lastudio.js'), a = s.indexOf('async function laPrepareTake('), b = s.indexOf('// The view of a shoot is from behind the film camera');
   const c = vm.createContext({ now: 0, Math, Promise, state: { moodTitle: 'Shooting' }, indoorTrip: { pose: null }, laTrip: {}, here: { x: 9, z: 9 }, said: [], went: [], LA_ORIGIN: { x: 12000, z: 0 }, String });
   c.performance = { now: () => c.now }; c.jobMinutesMs = m => m * 30000; c.laHere = () => c.here; c.laFace = () => {}; c.keloAction = () => true; c.THREE = { Vector3: class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } } };
   c.laWait = async ms => { c.now += ms; c.said.push(c.state.speechBubble); }; c.laWalkLocal = async p => { c.now += 1500; c.here = p[0]; c.went.push(p[0].x); };
@@ -36,6 +36,6 @@ test('his tricks at the lake are on dry sand', () => {
 });
 test('a wall his own view had faded comes back while LA frames the shot', () => {
   const s = src('latrip.js'), i = s.indexOf('if (laCamFrame(dt)) {'), line = s.slice(i, s.indexOf('\n', i));
-  const run = own => { let rest = 0; const r = vm.runInNewContext(`(dt => { ${line} return false; })(0.016)`, { laCamFrame: () => own, fcamFadeRest: d => { rest += d; } }); return [r, rest]; };
+  const run = own => { let rest = 0; const r = vm.runInNewContext(`(dt => { ${line} return false; })(0.016)`, { laTrip: {}, laCamFrame: () => own, fcamFadeRest: d => { rest += d; } }); return [r, rest]; };
   assert.deepEqual(run(true), [true, 0.016]); assert.deepEqual(run(false), [false, 0]);
 });

@@ -135,7 +135,7 @@ const LS_FINE = 0.24, lsBodies = new WeakMap();   // node -> { sign, boxes }
 function* lsMeasureSteps(node, stop, unit) {
       const cells = new Map(), inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), B = { x: 0, z: 0, ux: 1, uz: 0 }, P = new Float64Array(48), Q = new Float64Array(48), h = LS_FINE / unit;
       node.updateWorldMatrix(true, true); inv.copy(node.matrixWorld).invert();
-      const list = []; (function go(o) { if (o !== node && stop.has(o)) return; if (!o.visible || o.isSprite || o.isLight || VS_NOT.has(o.name)) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!(mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.2)))) list.push(o); } o.children.forEach(go); })(node);
+      const list = []; (function go(o) { if (o !== node && stop.has(o)) return; if (!o.visible || o.isSprite || o.isLight || VS_NOT.has(o.name)) return; if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) { const mt = vsOwnMat(o); if (!(mt && (mt.blending === THREE.AdditiveBlending || (mt.transparent && mt.opacity < 0.2)))) list.push(o); } o.children.forEach(go); })(node);
       for (const o of list) {
         const e = rel.multiplyMatrices(inv, o.matrixWorld).elements.slice(), pos = o.geometry.attributes.position, I = o.geometry.index, n = I ? I.count : pos.count, t = new Float64Array(9);
         for (let i = 0; i + 2 < n; i += 3) {

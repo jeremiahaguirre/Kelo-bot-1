@@ -201,6 +201,7 @@ async function paveRoad(id = 'any', why = '', originLabel = 'Paving a Road') {
           { minutes: 4, stage: null, tool: /road roller|plate compactor|compactor/i, pose: 'normal', say: 'Now roll it flat and hard.' }
         ];
         const steps = 4;
+        if (typeof pushClear === 'function') { await jobToolAside(e); await pushClear(e); }
         for (const st of stages) {
           await jobToolAside(e, st.tool);
           await holdJobTool(st.tool, st.pose);

@@ -134,7 +134,7 @@ function makeStudioCtx(opts = {}) {
       constructor() { super(); this.layers = { mask: 1, set(l) { this.mask = (1 << l); }, enable(l) { this.mask |= (1 << l); } }; }
     };
     THREE.Scene = class Scene extends THREE.Object3D {};
-    THREE.Raycaster = class Raycaster { setFromCamera() {} intersectObject() { return []; } };
+    THREE.Raycaster = class Raycaster { constructor() { this.layers = { enableAll() {} }; } set() {} setFromCamera() {} intersectObject() { return []; } }; THREE.Object3D.prototype.updateWorldMatrix = function () {};
 
     // Shared LA material set (mirrors js/lamap.js — note NO M.gold!)
     var _sharedMats = null;

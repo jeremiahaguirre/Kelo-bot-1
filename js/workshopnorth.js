@@ -76,7 +76,7 @@ async function hallDriveUp(v, bay, title) {
       if (bay.back && L > HALL_LONG) ways.push({ back: true, at: { x: bay.x, z: G.z - hz - HALL_BACK_GAP - L / 2 }, door: { x: bay.x, z: G.z - hz - 1 } });
       ways.push({ back: false, at: front, door: { x: bay.x, z: G.z + hz + 1 } });
       for (const W of ways) {
-        if ((await driveVehicle(v, W.at, title, W.back ? { rotY: Math.PI / 2 } : undefined)) === false || state.riding || Math.hypot(v.x - W.at.x, v.z - W.at.z) > 4) continue;
+        if ((await driveVehicle(v, W.at, title, W.back ? { rotY: Math.PI / 2, oneOf: true } : undefined)) === false || state.riding || Math.hypot(v.x - W.at.x, v.z - W.at.z) > 4) continue;
         // (askew it would turn on the spot before it backs in: round by the front then)
         if (W.back && Math.abs(Math.atan2(Math.sin(v.rotY - Math.PI / 2), Math.cos(v.rotY - Math.PI / 2))) > 0.2) continue;
         return W;

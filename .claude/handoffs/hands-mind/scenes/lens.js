@@ -1,0 +1,3 @@
+{ const R=renderWorld; window.__lens=window.__lens||{f:1.9,s:0.9,y:1.5,t:1.15};
+renderWorld=()=>{ if(!window.__pic) return R(); const L=__lens; if(!L) return R(); const p=camera.position.clone(), q=camera.quaternion.clone(), n=camera.near, a=keloGroup.rotation.y, k=keloGroup.position; camera.near=0.05; camera.updateProjectionMatrix();
+ camera.position.set(k.x+Math.sin(a)*L.f+Math.cos(a)*L.s, k.y+L.y, k.z+Math.cos(a)*L.f-Math.sin(a)*L.s); camera.lookAt(k.x,k.y+L.t,k.z); camera.updateMatrixWorld(true); R(); camera.position.copy(p); camera.quaternion.copy(q); camera.near=n; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true); }; }

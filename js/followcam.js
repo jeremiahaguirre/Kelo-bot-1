@@ -942,6 +942,8 @@ function fcamCabCost(P, most) {
   { const w = S[0][0], x = P.x - L.x, z = P.z - L.z, q = x * x + z * z, t = q > 1e-6 ? Math.max(0, Math.min(1, ((w.x - L.x) * x + (w.z - L.z) * z) / q)) : 0; if (t > 0 && t < 1 && Math.hypot(L.x + x * t - w.x, L.z + z * t - w.z) < 3) c += 1.6; }
   if (P.y < C.low || P.y < exploreSolidGroundAt(P.x, P.z) + 0.85 || (C.box && !fcamInBox(C.box, P, -0.45))) return Infinity;
   if (!C.box && fcamTownRoom(P)) return Infinity;
+  // (steep down on him where he stands by the door: most of the picture is the top of his head and the ground)
+  { const w = S[0][0]; c += 4 * Math.max(0, Math.atan2(P.y - w.y + 0.3, Math.hypot(P.x - w.x, P.z - w.z)) - 0.75); if (c >= most) return Infinity; }
   for (const [w, k, stop, own] of S) { if (!fcamCabSees(P, w, stop, own)) c += k; if (c >= most) return Infinity; }
   // (what stands before the rest of the picture, nearer than he)
   const m = S[0][0], x = m.x - P.x, z = m.z - P.z, y = m.y - P.y, h = Math.hypot(x, z) || 1, far = Math.hypot(h, y); let n = 0;

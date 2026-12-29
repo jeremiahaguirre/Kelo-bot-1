@@ -1,0 +1,5 @@
+(async()=>{ const out=[], v=state.vehicles.find(q=>q.kind==='bike'), m=()=>vehicleMeshes[v.id], C=window.__clock, t0=C.now, sec=()=>((C.now-t0)/1000).toFixed(0);
+ Object.assign(v,{x:24.8,z:-29.8,rotY:0}); renderVehicles3D(); const h=homeBayFor(v); out.push('bay now '+[h.x,h.z]+' stands '+[v.x,v.z]+' fuel '+v.fuel+' title '+state.moodTitle+' free '+keloIsFree());
+ let px=m().position.x,pz=m().position.z,jump=0,rode=false,last='',still=0; const k=setInterval(()=>{ const q=m(); if(!q)return; const d=Math.hypot(q.position.x-px,q.position.z-pz); if(d>jump){jump=d;} px=q.position.x;pz=q.position.z; if(state.riding===v.id)rode=true; if(state.moodTitle!==last){last=state.moodTitle;out.push(sec()+' '+last+' bike '+px.toFixed(1)+','+pz.toFixed(1)+' him '+state.botPos.x.toFixed(0)+','+state.botPos.z.toFixed(0));} },33);
+ while(C.now-t0<480000){ await new Promise(r=>setTimeout(r,1000)); if(rode&&!state.riding&&Math.hypot(v.x-h.x,v.z-h.z)<3){ if(++still>6)break; } }
+ clearInterval(k); out.push('end '+sec()+' bike '+v.x.toFixed(1)+','+v.z.toFixed(1)+' bay '+[h.x,h.z]+' rode '+rode+' biggest step a tick '+jump.toFixed(2)); return out.join('\n'); })()

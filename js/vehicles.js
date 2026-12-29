@@ -44,6 +44,10 @@ function onPierFoot(x, z, pad = 0) { return x > 7.5 - pad && x < 13.5 + pad && z
 // nothing is parked there. With the airplane on the helipad the helicopter stood before bay 1: neither the dump truck nor the low-loader got by, BUG-432
 const HALL_YARD = { x0: 62, x1: 112, z0: -166, z1: -84 };
 function onHallYard(x, z, pad = 0) { const Y = HALL_YARD; return x > Y.x0 - pad && x < Y.x1 + pad && z > Y.z0 - pad && z < Y.z1 + pad; }
+// The ground behind the town, from Pass Road to West Road: no road, but the big trucks' only way west there. Nothing is parked on it: with both of the
+// yard's bays taken his bicycle's place was (24.8, -29.8), and no truck had a way to West Road (BUG-685)
+const TOWN_BACK_WAY = { half: 3.9, pts: [[62, -31], [44, -30], [9, -28], [-36, -28]] };   // (half: the widest rig's 2.8 and a hand's room each side)
+function onTownBackWay(x, z, pad = 0) { return sitePolylineDistance(TOWN_BACK_WAY.pts, x, z) < TOWN_BACK_WAY.half + pad; }
 // Helicopters need room for their rotors: a helipad past the yard. Balloons launch from the meadow.
 const AIR_SLOTS = [[SITE.helipad.x, SITE.helipad.z]];   // (map 2026: the helipad's own site, js/sitedata.js SITE.helipad; it was at 38.5, -2)
 // (map 2026: the balloon field is the open west meadow, js/sitedata.js SITE.balloonField; the spots it
@@ -177,6 +181,7 @@ function overflowParkingSlot(slots, type, others) {
             if (onCratePadWay(x, z, 1.5)) continue;
             if (onPierFoot(x, z, 2)) continue;
             if (onHallYard(x, z, 2)) continue;
+            if (onTownBackWay(x, z, 2)) continue;
             if (onScooterDock(x, z, 1.5)) continue;
             if (typeof onRunwayReserve === 'function' && onRunwayReserve(x, z, 1.5)) continue;
             // (and clear of the Workshop's buildings: this runs on load before their walls exist as obstacles,
@@ -217,7 +222,7 @@ function overflowBoxClear(x, z, others) {
       for (let px = a[0]; px <= a[2] + 1e-9; px += (a[2] - a[0]) / 8) for (let pz = a[1]; pz <= a[3] + 1e-9; pz += (a[3] - a[1]) / 3) {
         // (the shore's gravel is a yard as well as a road: free but for the ways across it)
         const road = typeof keloRoadAt === 'function' && keloRoadAt(px, pz); if (road && (!road.area || onShoreWay(px, pz))) return false;
-        if (onCratePadWay(px, pz) || onScooterDock(px, pz)) return false;
+        if (onCratePadWay(px, pz) || onScooterDock(px, pz) || onTownBackWay(px, pz)) return false;
         if (typeof getAnalyticalGroundHeight === 'function' && getAnalyticalGroundHeight(px, pz) < WATER_LEVEL + 0.1) return false;
         if (typeof townBuildingAt === 'function' && townBuildingAt(px, pz, 0.3)) return false;
         if (typeof mapLayoutCovers === 'function' && mapLayoutCovers(px, pz, 0.3)) return false;
@@ -2540,6 +2545,14 @@ function scheduleReturnHome(v) {
       if (!bay || Math.hypot(v.x - bay.x, v.z - bay.z) < 2.5) return;
       doWhenFree(() => returnVehicleHome(v), { key: 'return-home-' + v.id, delayMs: 8000 });
     }
+// One that stands on the way behind the town (its place in a save from before BUG-685 was cured): he drives it to its place now, when he is free.
+// Not moved as the save loads: it would have jumped
+function townBackWayClear() {
+      if (state.riding || returningVehicleHome) return;
+      const v = (state.vehicles || []).find(q => /^(land|snow)$/.test((vehicleTypeFor(q.name) || {}).mode) && !q.broken && onTownBackWay(q.x, q.z));
+      if (v) scheduleReturnHome(v);
+    }
+if (typeof perfEvery === 'function') perfEvery(30000, townBackWayClear);
 
 // (at a building's door, `door`: he leaves what he rides to one side of it, clear of the way in, and goes the last steps on foot. Left on the spot
 // before the Workshop's staff door, its bar kept him from going in or out, 3 of 12 times)

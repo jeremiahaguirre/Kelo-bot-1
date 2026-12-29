@@ -104,15 +104,20 @@ function readyThinkSpot() {
 
 // The card once a thing is done: nobody took it down, and "Sitting by the lake" stood over him on his feet until the next idea came, 10 s and more
 // (BUG-690). Free, standing still and in no pose for two seconds, he is "At the lakeshore", whatever the card named him doing
+// (BUG-705: the same with something still in his hands, but for a card about carrying it; and in his chair at NetNode or the cafe, where the last thing he had
+// looked up stood over him for the two and a half minutes he sat on)
 const idleCard = { was: '', since: 0 };
+const IDLE_CARD_OVER = /^([A-Z][a-z]+(-[a-z]+)?ing|A close look|Off to|Heading|Learned|Tidy-up time|Set up|Woke up|Lost in thought|Discovery)\b/;
 function idleCardTick(now = Date.now()) {
       const t = String(state.moodTitle || ''), p = state.botPos, q = state.targetPos;
-      const idle = keloIsFree() && !state.isWalking && !state.riding && !state.isSleeping && !state.isCollectingMail && (state.microPose || 'normal') === 'normal'
-        && !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1) && !(typeof indoorTrip !== 'undefined' && indoorTrip.active) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
-        && !(typeof keloClipActive === 'function' && keloClipActive()) && !(typeof carriedObject !== 'undefined' && carriedObject);
+      const v = typeof interiorVisitNow !== 'undefined' && interiorVisitNow && interiorVisitNow.readyAt && !interiorVisitNow.leaving ? interiorVisitNow : null;
+      const inside = typeof indoorTrip !== 'undefined' && indoorTrip.active;
+      const idle = keloIsFree() && !state.isBrowsing && !state.isWalking && !state.riding && !state.isSleeping && !state.isCollectingMail && (state.microPose || 'normal') === 'normal'
+        && !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1) && (!inside || v) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
+        && (v || !(typeof keloClipActive === 'function' && keloClipActive())) && !(typeof carriedObject !== 'undefined' && carriedObject && /^(Carrying|Bringing|Taking)\b/.test(t));
       if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
-      if (now - idleCard.since < 2000 || !/^([A-Z][a-z]+ing|A close look|Off to|Heading)\b/.test(t)) return false;
-      state.moodTitle = idleCard.was = `At ${currentPlaceLabel()}`.slice(0, 80);
+      if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t))) return false;
+      state.moodTitle = idleCard.was = (v ? `Sitting in ${v.key === 'cyber' ? 'NetNode' : 'the cafe'}` : `At ${currentPlaceLabel()}`).slice(0, 80);
       if (typeof renderAllUI === 'function') renderAllUI();
       return true;
     }

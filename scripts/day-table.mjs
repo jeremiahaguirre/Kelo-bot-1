@@ -6,7 +6,7 @@ const E = []; for (const l of L) { const m = / DAY (\w+) (\{.*)$/.exec(l); if (m
 const spells = []; let cur = null; const open = new Map(), zero = () => ({ idle: 0, work: 0, foot: 0, u: 0, ride: 0 }), add = (a, b) => { for (const k in b) a[k] += b[k] || 0; };
 const all = { ...zero() }, acts = {}, places = {}, cards = {}, wants = {}, standing = [], hours = [], asks = [], answers = [], sleeps = [], seen = {}, soon = []; let last = null, atNet = false, net = 0, now = null;
 // The same pastime again within three hours of his day (5400 s of the clock)
-const PAST = [['campfire story', /^Telling stories/], ['rowing', /[Rr]owing|rowboat/], ['balloon', /balloon/i], ['scooter practice', /^Practising riding the e-scooter/], ['lake', /^Sitting by the lake|^Watching the lake/], ['overlook', /^Looking out over/], ['vein', /^A close look at the gold/], ['pit', /^Looking down into/], ['garden', /^Looking over the garden/], ['wind sock', /^Watching the wind sock/], ['flowers', /^Looking closely/], ['cafe', /^Going to Bean/]];
+const PAST = [['campfire story', /^Telling (stories|a story)/], ['rowing', /[Rr]owing|rowboat/], ['balloon', /balloon/i], ['scooter practice', /^Practising riding the e-scooter/], ['lake', /^Sitting by the lake|^Watching the lake/], ['overlook', /^Looking out over/], ['vein', /^A close look at the gold/], ['pit', /^Looking down into/], ['garden', /^Looking over the garden/], ['wind sock', /^Watching the wind sock/], ['flowers', /^Looking closely/], ['cafe', /^Going to Bean/]];
 const start = (e, why) => { if (cur) cur.to = e.h; cur = { from: e.h, to: e.h, t: e.t, why, at: e.at || '', cards: [], end: '', ...zero() }; spells.push(cur); };
 for (const e of E) {
   if (e.k === 'CARD') {
@@ -31,5 +31,6 @@ else {
   console.log(`asked for ${asks.length}: ` + asks.slice(0, 12).map(a => a.w).join('; '));
   console.log(`came to NetNode ${net} times; the same pastime again within 3 hours ${soon.length}: ${soon.slice(0, 14).join('; ')}`);
   console.log(`answered ${answers.filter(a => a.ok).length} letters (${answers.filter(a => !a.ok).length} not taken: ${answers.filter(a => !a.ok).slice(0, 4).map(a => a.w + ' ' + a.how).join('; ')}); slept ${sleeps.length}: ${sleeps.map(e => e.h + ' at ' + e.at).join('; ')}`);
+  { const st = E.filter(e => e.k === 'STALE'), by = {}; for (const e of st) by[e.c] = (by[e.c] || 0) + 1; console.log(`cards over things that were over (2.5 s and more): ${st.length}, ${Math.round(E.filter(e => e.k === 'STALEEND').reduce((a, e) => a + e.s, 0))} s: ` + top(by, 8).map(w => w.join(' x')).join('; ')); }
   if (hours.length) { const a = hours[0], b = hours[hours.length - 1]; console.log(`first: money ${a.money} needs ${a.needs} things ${a.things} made ${a.made} projects ${a.projects}; last: money ${b.money} needs ${b.needs} things ${b.things} made ${b.made} projects ${b.projects}; open: ${b.open.join(', ')}`); }
 }

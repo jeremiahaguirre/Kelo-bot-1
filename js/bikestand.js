@@ -4,7 +4,7 @@
 // (BUG-674). He rides it in beside the stand, pulls its seat post up, lifts it across by bar and saddle and clamps it by the post, its wheels
 // 0.42 m off the floor; done, it goes the same way back. Its place in the state stays the one on the floor (v.x, v.z): only the drawn
 // bicycle hangs in the stand (bikeStandHold, after every drawing anew too).
-const BIKE_STAND = { arm: 0.8, clampY: 1.84, floor: 2.5, him: 0.85, off: 1.1, post: 0.208, open: 0.045 };   // units (1.6 a metre), open: metres. arm, clampY: garage.py BIKE_CLAMP; floor: where it is ridden to, out from the post
+const BIKE_STAND = { arm: 0.8, clampY: 1.84, floor: 2.5, him: 0.85, wheel: 0.95, off: 1.1, post: 0.208, open: 0.045 };   // units (1.6 a metre), open: metres. arm, clampY: garage.py BIKE_CLAMP; floor: where it is ridden to, out from the post; wheel: he before a wheel (at 0.85 his knee met the tire as he bent to it)
 const BIKE_POST = { x: -0.2542, y: 1.0381, ux: -0.1948, uy: 0.9809, grip: 0.128 };   // the seat post out of the seat tube (bike.py sTop, su); grip: the clamp's middle, so far up the post's line
 const bikeStandAt = { x: 0, up: 0, post: 0, jaw: 0 };   // how far it is: across to the clamp, up, the post out, the jaws shut (0..1)
 
@@ -71,24 +71,24 @@ async function bikeStandTo(up) {
       const k = hallHere(ctx.site); if (k.x - lineX() < BIKE_STAND.off) await tripWalk([ctx.world(lineX() + BIKE_STAND.off, k.z)], 1.4);
     }
 // One step of a job on it, both hands on a point of it (metres in its own frame), he beside it on its right
-async function bikeStandWork(ctx, p, title, ms, speech = null, anim = null) {
+async function bikeStandWork(ctx, p, title, ms, speech = null, anim = null, d = BIKE_STAND.him) {
       const m = bikeStandMid();
-      await bikeStandStep(ctx, m.x, m.z - p[0] * 1.6);
+      await bikeStandStep(ctx, m.x, m.z - p[0] * 1.6, d);
       await garageStep(ctx, Object.assign(() => bikeStandPoint(...p), { still: true }), title, ms, anim, speech);
     }
 // A wheel out, its tire changed in his hands a step back from the stand, and in again
 async function bikeStandWheel(ctx, name, title) {
       const m = bikeStandMid(), hub = name === 'wheel_F' ? 0.531 : -0.531, node = () => { let w = null; bikeStandMesh().traverse(o => { if (o.name === 'vglb:' + name) w = o; }); return w; };
-      await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} wheel: axle open, brake clear`, 1600);
+      await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} wheel: axle open, brake clear`, 1600, null, null, BIKE_STAND.wheel);
       const w = node(), got = w && await garageTake(w, w, ctx, { step: 3, way: new THREE.Vector3(0.25, -0.15, 0) });
-      if (got) { wnTrip.wheelOff = w.name; hallVehicleParts(bikeStandMesh()); await tripWalk([ctx.world(m.x + BIKE_STAND.him + 0.9, hallHere(ctx.site).z)], 1.2); }
+      if (got) { wnTrip.wheelOff = w.name; hallVehicleParts(bikeStandMesh()); await tripWalk([ctx.world(m.x + BIKE_STAND.wheel + 0.8, hallHere(ctx.site).z)], 1.2); }
       await machineStep({ ...ctx, work: () => {} }, `${title} tire: levers under the bead, old one off, new one on`, jobMinutesMs(4), null, 'Two levers, the old tire and tube off, the new tube in with a breath of air, the bead over by thumb.');
       if (got) {
-        await tripWalk([ctx.world(m.x + BIKE_STAND.him, hallHere(ctx.site).z)], 1.2);
+        await tripWalk([ctx.world(m.x + BIKE_STAND.wheel, hallHere(ctx.site).z)], 1.2);
         await garageSetDown(node(), ctx, { step: 3, way: new THREE.Vector3(0.25, -0.15, 0) });
         wnTrip.wheelOff = null; hallVehicleParts(bikeStandMesh());
       }
-      await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} axle tight, 50 psi, spun: true`, 2200, null, k => { const q = node(); if (q && k > 0.4) q.rotation.z = -(k - 0.4) * 20; });
+      await bikeStandWork(ctx, [hub, 0.346, 0.07], `${title} axle tight, 50 psi, spun: true`, 2200, null, k => { const q = node(); if (q && k > 0.4) q.rotation.z = -(k - 0.4) * 20; }, BIKE_STAND.wheel);
     }
 function bikeStandStops(v, service, at, nitrile) {
       const g = bikeStandGround(), m = bikeStandMid(), side = { x: m.x + BIKE_STAND.off, z: m.z }, by = { x: g.x + BIKE_STAND.off, z: g.z };

@@ -30,7 +30,7 @@
 "P05": {
 "list": [
 "garage:battery pickup",
-"trip:pickup to lake"
+"drive:pickup truck"
 ],
 "seed": 7
 },
@@ -58,7 +58,7 @@
 "P09": {
 "list": [
 "machine:shopsaber",
-"machine:avid4896"
+"machine:altmill"
 ],
 "seed": 7
 },
@@ -78,7 +78,7 @@
 },
 "P12": {
 "list": [
-"trip:dump truck to lake",
+"drive:dump truck",
 "do:runAsphaltPlant"
 ],
 "seed": 7
@@ -141,7 +141,7 @@
 "P20": {
 "list": [
 "farmland:lane",
-"farmbuild:shed"
+"do:fuelDepotRefuel"
 ],
 "seed": 7,
 "prep": "farmbare",

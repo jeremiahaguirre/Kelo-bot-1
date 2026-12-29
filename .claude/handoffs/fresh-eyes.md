@@ -1,6 +1,6 @@
 # Camera and cards #11 (2026-12-29), on fix/fresh-eyes4b. READ FIRST. For whoever comes next
 
-From fix/fresh-eyes3b c75f3d84e with trial/update4c fe56a93ea merged in. Scenes, sheets: .claude/handoffs/fresh-eyes4b/ (`mk.sh` makes the .x.js for --do).
+From fix/fresh-eyes3b c75f3d84e with trial/update4c b5ab460 merged in (la-check2, cab-skins2). Scenes, sheets: .claude/handoffs/fresh-eyes4b/ (`mk.sh` makes the .x.js for --do).
 
 ## BUG-687, the lens. Each played on trial and on this build; "live" = 3d6f65ad1 played the same
 | | cause | cure | live has it |
@@ -11,9 +11,11 @@ From fix/fresh-eyes3b c75f3d84e with trial/update4c fe56a93ea merged in. Scenes,
 | d film camera | the view stood straight behind it | laShotPast (js/lastudio.js): as far round as it takes to see him | yes |
 | e platform | strip and coping are meshes of their own | fcamFadeOnIt: what lies or hangs flat on a thing fades with it (the rail bridge's asphalt and lines too) | yes |
 | f lift | as b | as b; Tower B up looked at | not seen in numbers |
-Numbers: netnode.scene.js, five visits: nearer than 1.6 u 3.6 s -> 0, looking down over 30 degrees 9.0 -> 0.8 s. Ghost at the helicopter 3.4 s -> 0, balloon 3.6 -> 0. Left: in his house the lens looks down up to 51 degrees for 1.6 s as he turns to the couch.
+Numbers: netnode.scene.js, five visits: nearer than 1.6 u 3.6 s -> 0, looking down over 30 degrees 9.0 -> 0.8 s. Ghost at the helicopter 3.4 s -> 0, balloon 3.6 -> 0. His house: down over 30 degrees 2.8 -> 0.4 s (FCAM_TIP 0.55).
+- (g) train to LA by the menu's button, second 144: he sits in the picture (train.la.js, seed 7, a picture a second 138 to 153 s): it was gone with #9's lens in the car. The day from the button itself was not played.
+- (h) the chair at the ice cream: fcamLowBeside, a thing beside him no higher than his chest does not fade for his legs, hands or back. No fade now (ice.la.js).
 
-## BUG-688, the light
+## BUG-688, the light. For Jeremiah: for-jeremiah-live-beside-new.jpg (High)
 - Black walls: (1) js/look.js, the grading's contrast 1.11 cut all under 5 % to nothing: it has a toe now (LOOK.grade.toe; at night the contrast is under 1, unchanged). (2) js/buildingmodels.js: a file's colours are linear light, taken as the screen's they are darkened twice. Only the very dark ones (under 3 %) are put right (buildingModelDark), so dark paint is a little lighter in the sun too; the light ones keep the look they were approved with. The lens does NOT look for a side away from such a wall: not needed any more, not done.
 - Low sun: its mirror image had no ceiling (js/lighting.js keloGlint, KELO_SUN_GLINT 1.0 under 37 degrees of height, as before from 58 on). LA's road paint is dull now (js/lamap.js, 0.88).
 - The white-out at home (3908 s, seed 23) was the parked lawn mower: js/surfaces.js surfaceUVs put packed normals back as fractions, all zero. Snow blower and battery too. How it was found: hiding halves of the scene and measuring (in the log of the session; the way is worth keeping).

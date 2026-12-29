@@ -1961,7 +1961,7 @@ function laShotHidden(root, from, look) {
       root.updateWorldMatrix(true, true); if (typeof camera !== 'undefined') { T.ray.camera = camera; T.ray.layers.enableAll(); }
       for (const [up, w] of [[0.55, 3], [0, 2], [-0.6, 1]]) {
         T.a.set(look.x, look.y + up, look.z); const L = T.d.copy(T.a).sub(from).length();
-        T.ray.set(from, T.d.divideScalar(L)); T.ray.near = 0; T.ray.far = L - 0.7;
+        T.ray.set(from, T.d.multiplyScalar(1 / L)); T.ray.near = 0; T.ray.far = L - 0.7;
         // (thick enough that he does not peep out at its edge)
         if (T.ray.intersectObject(root, true).some(h => { const m = [].concat(h.object.material)[0]; if (!m || m.visible === false || (m.transparent && m.opacity < 0.5)) return false; for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; })) n += w;
       }

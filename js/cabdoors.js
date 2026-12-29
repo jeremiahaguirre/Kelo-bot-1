@@ -38,7 +38,7 @@ KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
 KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.60], [0.85, 0.02, -1.87]], via: [-0.02, -1.86], at: [0.12, -1.32] };
 const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06, nearer: 0.08 * 1.6 };
 const KELO_DOOR_OFF = 0.35;   // units he steps clear of it, the door shut
-const KELO_DOOR_FAR = { aurora_borealis: 0.55, okanagan_pine: 0.9, autumn_maple: 0.35 };   // units further from the machine than the handle asks for: where he comes to it and where he is when he has shut it
+const KELO_DOOR_FAR = { aurora_borealis: 0.55, okanagan_pine: 0.9, autumn_maple: 0.35, aegis: 0.35 };   // units further from the machine than the handle asks for: where he comes to it and where he is when he has shut it
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 // Where he looks as he walks round the open door and shuts it from the ground: [aside, + away from the hand on it; up is under 0], rad: js/kelo-ik.js. A door may have its own (`look`)

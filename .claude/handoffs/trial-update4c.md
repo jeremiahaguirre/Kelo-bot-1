@@ -1,5 +1,8 @@
 # Update 4 join #9 (2026-12-29), branch trial/update4c. No PR, no AI lines
 Live = origin/main 17d5c698a, ours 4cc103075 (code of 8dfbd6ac4). LA on, seed 7.
+## THE CHECKER WAS BLIND (coordinator, 2026-12-29 11:26 UTC; found by Cab skins #6, cured on fix/cab-skins3, not joined yet)
+js/solid.js and scripts/solid-page.js let things pass by pieces of their names (pasture fences "meadow", the paver's screed "reed", every seat "sea", drains "rain", the mixer's tank, smoked lids), on both builds. NO count of touches in this file, old or new, holds them. After its join LIVE is counted again with the new checker; old and new counts are never compared. Until then no long comparisons of touches: what counts now is whether a job ends.
+final.sh judges both builds with this branch's scripts (solid-page.js is put into the page by the check, it calls nothing of the game's js/solid.js), copies them anew to t4 and will not go on from results counted with another checker.
 ## THE FINAL CHECK, prepared, NOT run
 trial-update4c/final/: part1.txt to part4.txt (191, 123, 121, 118 entries, all 553, each once; about 88300 game seconds a part, both builds together, by the times of earlier rounds; 93 entries had no time and are guessed at 300, LA 600), and final.sh: `STEP=jobs bash .claude/handoffs/trial-update4c/final/final.sh <1..4> <scratchpad>`, then STEP=trips, saves, frames (nothing else running for frames). Machine 1: trips without LA, live's saves, High by day; 2: trips with LA, High at night; 3: Balanced day and night; 4: Low day and night. The list is from 4cc103075: list again after the joins (all-jobs.cjs --list 1), new entries go into the shortest part. The script itself was only checked for syntax and that its four patterns take every entry once.
 ## The 30 jobs on foot of join #9's own choice (instead of find-a-way's lost names), on 4cc103075 beside live: DONE, none lost
@@ -21,6 +24,8 @@ A bicycle from an old save: made on live with tires 96, engine 75, oil 92 (bikes
 304 affected files (base fe56a93ea), both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear.
 Frame time beside b40dc052e (perf-drive.cjs, pickup and bulldozer, both orders, whole frame): High standing +0.8 %, start -2.9, driving +1.4; Low standing +0.4, start -1.0, driving +0.1 (four readings: -1.7, +3.7, +2.2, -3.8).
 16 entries with climbing in and out (cabs-b25687c.json; live's numbers from drive-42d5e53.json): all true or there, none slower; he 5.95 s together. The heavy wrecker is HOME again. Worse than before the join: paver 3.50 s (0.93; live 5.97 in a round it did not finish), bulldozer 1.40 (1.09; live 4.43).
+## Joined: fix/la-check2 d0b61a797 = 6a742aa48, a merge of its own (Jeremiah has not seen these LA pictures). TESTED SHA
+494 affected files (base 7fc15cfd9), both builds, smoke 0, live's six saves nothing lost (one made in LA), 0 page errors, all machines clear. Frame time beside live: below.
 ## Touches cured, played on b40dc052e
 haasvs1 0.10 to 0 s (js/cnc.js). Woodshop 7.61 to 0.70 s (live 7.11): the rule this side of the board (js/woodtools.js), 0.52 m at the low table (js/woodshop.js, model, script), the board no longer swung half a turn on every machine (tests/woodshop-milling measures it). LEFT, NOT cured, north floor 3, world places (trace3.js prints them again):
   a. table saw, he at (34.08,-45.69): as the board is squared up it makes a quarter turn (js/woodshop.js woodMillPass, M.along), one end through his trunk, 0.2 s, 12 cm.

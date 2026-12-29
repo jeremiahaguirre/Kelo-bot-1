@@ -12,8 +12,8 @@
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
-if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
-fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out, 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
+if (require.main === module && !A.out) { console.error('--out <dir> is missing'); process.exit(2); }
+if (A.out) fs.mkdirSync(A.out, { recursive: true }); const file = path.join(A.out || '', 'results.json'), R = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
 const PAGE = () => {
   const wait = window.__wait = ms => new Promise(r => setTimeout(r, ms)), G = window;
   window.__put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
@@ -97,7 +97,7 @@ const good = q => q && !q.no && !/^(false|still at it|turned-back|machine out of
 // (a right "no": the entry in the list says which answer is right in that game and why, no: ['regex', 'why']. It is no loss and no proof of the job either: a table of its own)
 const mark = (j, r) => { if (j.no && new RegExp(j.no[0]).test(r.r)) r.no = j.no[1]; return r; }, kind = q => (q && q.no ? 'no' : good(q) ? 'good' : 'bad');
 const same = (a, b) => kind(a) === kind(b);
-(async () => {
+if (require.main !== module) module.exports = { PAGE, one }; else (async () => {
   const sites = { build: A.site, ...(A.main ? { main: A.main } : {}) }, base = {}, srvs = []; for (const s in sites) { const v = await serve(path.resolve(sites[s])); srvs.push(v); base[s] = `http://127.0.0.1:${v.address().port}`; }
   const b = await chromium.launch(), save = () => fs.writeFileSync(file, JSON.stringify(R, null, 1)), J = {}, t00 = Date.now();
   { const p = await open(base.build, b, { day: 200, hour: 9, prep: '' }); Object.assign(J, await p.evaluate(a => __all(a), L.ACTS)); await p.context().close(); const q = await open(base.build, b, { day: 200, hour: 9, prep: 'la' });

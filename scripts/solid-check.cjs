@@ -15,7 +15,7 @@ const CLOCK = seed => {
   const RD = Date, real = performance.now.bind(performance), st = window.setTimeout.bind(window), D0 = RD.UTC(2026, 11, 22, 17, 0); let now = 0, id = 1; const timers = new Map(); let frames = [];
   const C = window.__clock = { get now() { return now; }, get drawn() { return drawn; }, real, late: [], trace: [], get asked() { return asked; }, wait: ms => new Promise(r => st(r, ms)) };
   // (within a frame it goes on by 8 thousandths of a millisecond a look: work that may only take so long of a frame stops as it does live. Up to 40 ms: with 12, the length of one slice of a turn's search, "more than 12" never came and the whole search ran in one frame, 2026-12-23)
-  let looks = 0; performance.now = () => now + Math.min(40, looks++ * 0.008);
+  let looks = 0; performance.now = () => (C.honest ? now + real() - C.base : now + Math.min(40, looks++ * 0.008));   // (C.honest, scripts/hitches.cjs: the real time within a frame, and a frame that takes long is long in the game too)
   window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(D0 + now); } static now() { return Math.floor(D0 + now); } };
   window.setTimeout = (f, d, ...a) => { timers.set(id, { at: now + Math.max(1, +d || 0), f, a }); return id++; };
   window.setInterval = (f, d, ...a) => { const e = Math.max(4, +d || 0); timers.set(id, { at: now + e, f, a, e }); return id++; };
@@ -45,7 +45,16 @@ const CLOCK = seed => {
   if (window.speechSynthesis) window.speechSynthesis.addEventListener = () => {};
   { const pr = WebGL2RenderingContext.prototype, f = pr.getExtension; pr.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? null : f.call(this, n); }; }   // (how soon a shader is ready is the machine's affair)
   C.idle = async () => { for (;;) { await breathe(); if (!out) { await breathe(); if (!out) return; } const t = real(); while (out) { await C.wait(1); if (real() - t > 30000) { C.late.push(...names.values()); names.clear(); out = 0; } } } };
+  // (honest: as in the browser. Four slices of timers and then the frame, each with all that hangs on it done before the next; C.frame gets when they began and ended, in real ms)
+  C.honest = false; C.base = 0; C.frame = null;
+  const slice = async f => { const a = C.base = real(); f(); await breathe(); const b = real(); now += b - a; C.base = b; return [a, b]; };
+  C.goHonest = async ms => {
+    const v0 = now, T = []; C.base = real(); s = Math.imul(++turn, 0x9E3779B1) + seed >>> 0;
+    for (let i = 1; i <= 4; i++) { now = Math.max(now, v0 + ms * i / 4); const due = [...timers].filter(([, t]) => t.at <= now).sort((x, y) => x[1].at - y[1].at || x[0] - y[0]); if (due.length) T.push(await slice(() => { for (const [k, t] of due) { if (!timers.has(k)) continue; if (t.e) t.at = Math.max(now, t.at + t.e); else timers.delete(k); call(t.f, t.a); } })); if (out) { await C.idle(); C.base = real(); } }
+    T.push(await slice(() => { const fr = frames, at = now; frames = []; for (const [, f] of fr) call(f, [at]); })); if (C.frame) C.frame(T); if (out) await C.idle(); C.base = real();
+  };
   C.go = async ms => {   // on by ms: the timers that are due, in their order, then the frame
+    if (C.honest) return C.goHonest(ms);
     const to = now + ms; s = Math.imul(++turn, 0x9E3779B1) + seed >>> 0;
     for (let n = 0; n < 400; n++) { let k = null, b = null; for (const [i, t] of timers) if (t.at <= to && (!b || t.at < b.at)) { k = i; b = t; } if (!b) break; now = Math.max(now, b.at); if (b.e) b.at = now + b.e; else timers.delete(k); call(b.f, b.a); await null; if (out) await C.idle(); looks = 0; }
     now = to; looks = 0; const fr = frames; frames = []; for (const [, f] of fr) call(f, [now]);

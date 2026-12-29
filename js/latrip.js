@@ -305,6 +305,28 @@ async function laLeaveSeat(to) {
       indoorTrip.pos.x = to.x; indoorTrip.pos.y = to.y; indoorTrip.pos.z = to.z;
       await laTween(1350, () => {});
     }
+// What he bought to eat or drink, eaten: bite after bite (sip after sip) at his mouth, less of it each time, until the job's time is up. (It went
+// into his bag, and he said "Mmm".) On his feet, or seated at a table; the card says what he has
+const LA_BITES = 8;
+async function laEatIt(name, { seated = false, drink = false, key = null, t0 = Date.now(), lines = [], title = '', done = () => {} } = {}) {
+      const o = typeof carriedObject !== 'undefined' ? carriedObject : null, was = state.moodTitle, n = String(name).replace(/^./, c => c.toLowerCase());
+      state.moodTitle = title || `${drink ? 'Drinking' : 'Eating'} ${/s$/.test(n) || /^(fresh|seafood|lemonade)/.test(n) ? '' : /^[aeiou]/.test(n) ? 'an ' : 'a '}${n}`;
+      const pose = () => keloAction(seated ? 'eat' : 'eatStand'), full = o ? o.scale.x : 1;
+      indoorTrip.pose = pose;
+      try {
+        const ms = Math.max(14000, (key ? laJobLeft(key, t0) : 0) / (LA_TIME_SCALE || 1)) / LA_BITES;
+        for (let b = 1; b <= LA_BITES; b++) {
+          await laWait(ms);
+          if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
+          if (lines.length && b % 2 === 0) state.speechBubble = lines[(b / 2 - 1) % lines.length];
+        }
+        done();
+      } finally {
+        if (indoorTrip.pose === pose) indoorTrip.pose = seated ? () => keloAction('sit') : null;
+        if (o && carriedObject === o) setCarriedObject(null, 0, { stow: true });
+        if (!title && /^(Eating|Drinking) /.test(state.moodTitle || '')) state.moodTitle = was;
+      }
+    }
 // --- Riding: the train moves and he moves with it (in the frame that draws them) ----------------------
 // How far along a run of D units the train is after tau seconds, and how long the run takes, at its real
 // acceleration and braking (LA_TRAIN_ACCEL) and line speed (LA_TRAIN_SPEED). profile: 'stop' arrives (at line

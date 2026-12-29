@@ -1310,11 +1310,7 @@ async function laSnack(W) {
       laFace(Math.PI / 2);
       await laTakeSeat({ x: tb.x - 1.4 + LA_ORIGIN.x, y: LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), z: tb.z + LA_ORIGIN.z });
       await laWait(700);
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
-      laEatTreat({ fill: 18 });
-      state.speechBubble = `Mmm, ${st.food} by the ocean.`;
-      await laWait(4000);
-      if (typeof laJobFill === 'function') await laJobFill('la.stall.meal', t0, async k => { state.speechBubble = ['Mm.', 'A bite, a look at the sea.', 'Good stuff.'][k % 4]; await laWait(4000 + Math.random() * 4000); });
+      await laEatIt(st.food, { seated: true, key: 'la.stall.meal', t0, lines: [`Mmm, ${st.food} by the ocean.`, 'Mm.', 'A bite, a look at the sea.', 'Good stuff.'], done: () => laEatTreat({ fill: 18 }) });
       await laLeaveSeat(stood);
       // (out between the table columns to the stalls' row, then along it: never across the chairs)
       const fd = W.places.foodStalls.door;
@@ -1336,13 +1332,10 @@ async function laPierPretzels(W) {
       await laTake(laItemModel({ name: 'Salted pretzel', model: 'Pretzel', color: 0xd97706 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
       await laWalkPier([{ x: st.x, z: W.pier.walk.b.z - 2.6, y: LA_PIER_Y }]);
       laFacePier(0);
-      await laWait(1800);
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
-      laEatTreat({ fill: paid ? 16 : 8 });
+      await laEatIt('Salted pretzel', { key: 'la.snack', t0, lines: ['Salty.', 'Mm.', 'Still warm.'], done: () => laEatTreat({ fill: paid ? 16 : 8 }) });
       state.happiness = Math.min(100, (state.happiness || 0) + 4);
       state.speechBubble = paid ? 'Crispy outside, soft inside, and sea breeze!' : 'That warm pretzel sample hit the spot.';
       await laWait(2400);
-      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Salty.', 'Mm.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
     }
 
 // Pier Lemonade Stand: fresh-squeezed lemonade for hydration + happiness
@@ -1358,13 +1351,10 @@ async function laPierLemonade(W) {
       const paid = walletCanAfford(3.5) && walletSpend(3.5, 'Fresh lemonade (pier stand)', 'la-food');
       if (!paid) state.speechBubble = 'Ooh, a tiny tasting cup of lemonade—thanks!';
       await laTake(laItemModel({ name: 'Fresh lemonade', model: 'Cup', color: 0xfacc15 }), laPierV3(st.x, LA_PIER_Y + 1.2, st.stallZ + 2.2), { served: true });
-      await laWait(1800);
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
-      state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12));
+      await laEatIt('Fresh lemonade', { drink: true, key: 'la.snack', t0, lines: ['Cold.', 'Refreshing.'], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + (paid ? 28 : 12)); } });
       state.happiness = Math.min(100, (state.happiness || 0) + (paid ? 6 : 3));
       state.speechBubble = paid ? 'Tart, icy, and refreshing on the pier!' : 'A little sip of sunshine on the boardwalk.';
       await laWait(2200);
-      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Cold.', 'Refreshing.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
     }
 
 // Pier Tackle & Bait: browse lures & gear, optionally pick up a brass pier lure souvenir
@@ -1568,10 +1558,7 @@ async function laEatIceCream(W) {
       indoorTrip.pos.x = seat.x + LA_ORIGIN.x; indoorTrip.pos.z = seat.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R);
       indoorTrip.pose = () => keloAction('sit');
       state.speechBubble = 'Cold! Sweet! Perfect.';
-      await laWait(5500);
-      if (typeof laJobFill === 'function') await laJobFill('la.snack', t0, async k => { state.speechBubble = ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'][k % 2]; await laWait(4000 + Math.random() * 4000); });
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
-      laEatTreat(it);
+      await laEatIt(it.name, { seated: true, key: 'la.snack', t0, lines: ['Before it melts…', it.id === 'bi-mint' ? 'Mm, mint.' : it.id === 'bi-float' ? 'Fizzy!' : 'Mm, strawberry.'], done: () => laEatTreat(it) });
       indoorTrip.pose = null;
       indoorTrip.pos.x = before.x + LA_ORIGIN.x; indoorTrip.pos.z = before.z + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);

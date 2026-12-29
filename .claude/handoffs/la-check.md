@@ -15,3 +15,7 @@ Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. 
 | f 21:00 | right already | the car ahead is lit, no beam (night-lamps.jpg) |
 Tests: tests/la-check.test.js.
 Not cured, seen: his lowest drawn point is 4.7 cm (0.047 u) under the pavement's height standing and walking (which part, and whether it is drawn over: not looked at); a passer-by stands in the shop's doorway when he comes out; on a long way he already runs, so "run" changes the pace only on short ones.
+
+## Part 2, a whole day (running)
+Scenes day.js (seed 7, from 9:30) and day-surf.js (seed 23, a day of big waves, from 10:00): `PLAY="--sight" run.sh <out> day 5000 9 400x260 balanced 9.5 7`.
+- Found by reading: he never ate or drank in LA. At the food stalls, the pretzel and lemonade stands, the ice cream shop and the cafe the thing went into his bag and he said "Mmm". Cure: laEatIt (js/latrip.js), bite after bite at his mouth, the card says it. NOT PLAYED YET: scene eat.js. The two days above run on the build before it.

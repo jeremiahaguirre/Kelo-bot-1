@@ -1274,13 +1274,9 @@ async function laCoffee(W) {
       indoorTrip.pose = () => keloAction('sit');
       state.moodTitle = 'Having a coffee at Café Solana';
       state.speechBubble = 'Coffee, a sunny patio and the city going by.';
-      await laWait(6000);
+      await laWait(1500);
       // he sits over it for the coffee's time, a sip now and then, watching the street
-      if (typeof laJobFill === 'function') await laJobFill('la.cafe.coffee', t0, async k => {
-        state.speechBubble = ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''][k % 4];
-        await laWait(5000 + Math.random() * 4000);
-      });
-      if (typeof setCarriedObject === 'function') setCarriedObject(null, 0, { stow: true });
+      await laEatIt('coffee', { seated: true, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
       await laWait(1200);

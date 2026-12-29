@@ -481,8 +481,24 @@ function laBusModel(color = 0xf8fafc, stripe = 0x1d4ed8) {
 // A food truck (a step van with a kitchen body, e.g. a 20 ft / 6.1 m one: 6.1 m long, 2.4 m wide, 3.2 m high,
 // 0.8 m wheels on a 3.7 m wheelbase), length along x, the serving window on its left (-z). glow: the window's
 // lit material. Paint weathered like the cars.
-function laFoodTruckModel(color, glow) {
-      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9);
+// (the park's three trucks: their awnings, the same shape in three colours, are one drawing, and so are their lit walls)
+function laTruckRow(W, mesh, mats) {
+      const R = W.truckRow = W.truckRow || []; R.push(mats.map(m => { let o = null; mesh.traverse(q => { if (q.isMesh && q.material === m) o = q; }); return o; }));
+      if (R.length < 3 || !W.group) return;
+      W.group.updateWorldMatrix(true, true); const back = W.group.matrixWorld.clone().invert(), at = new THREE.Matrix4();
+      mats.forEach((m, k) => {
+        const list = R.map(r => r[k]).filter(Boolean); if (list.length < 3 || list.some(o => o.geometry !== list[0].geometry)) return;
+        const own = list.some(o => o.material !== list[0].material), mat = own ? list[0].material.clone() : list[0].material; if (own) mat.color.set(0xffffff);
+        const row = new THREE.InstancedMesh(list[0].geometry, mat, list.length); row.name = 'la-truck-row'; row.userData.laKeep = row.userData.realModel = true; row.castShadow = list[0].castShadow; row.receiveShadow = true; row.layers.mask = list[0].layers.mask;
+        list.forEach((o, i) => { row.setMatrixAt(i, at.multiplyMatrices(back, o.matrixWorld)); if (own) row.setColorAt(i, o.material.color); o.parent.remove(o); });
+        row.instanceMatrix.needsUpdate = true; row.computeBoundingSphere(); W.group.add(row);
+      });
+    }
+// (the lamp over its hatch, from end to end, in units of the truck: tools/blender/la-vehicles/foodtruck.py)
+const LA_TRUCK_LAMP = [[-1.85 * 1.6, 2.48 * 1.6, -1.125 * 1.6], [-0.15 * 1.6, 2.48 * 1.6, -1.125 * 1.6]];
+function laFoodTruckModel(color, glow, world = null) {
+      const g = new THREE.Group(), M = laCarMats(), paint = laCarPaint(color), white = laCarPaint(0xf1f5f9), cloth = new THREE.MeshStandardMaterial({ color, roughness: 0.92 });
+      cloth.userData.laNoShare = true; cloth.userData.finish = 'canvas';
       const L = 9.76, W = 3.84, H = 5.12, cl = 0.4, R = 0.64, hw = W / 2;
       const shell = new THREE.Group();
       shell.userData.laKeep = true;
@@ -506,11 +522,13 @@ function laFoodTruckModel(color, glow) {
       laLoadVehicleGlb('food-truck.glb').then(root => {
         if (!root || !laIsLive(g) || !shell.parent) return;
         const U = typeof LA_U === 'number' ? LA_U : 1.6;
-        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head }, own);
+        const own = new Map(), mesh = laCloneVehicleGlb(root, 'Body', U, { TruckPaint: paint, TruckCab: white, ServingGlow: glow, TruckHead: M.head, TruckCloth: cloth }, own);
         if (!mesh) return;
         laDisposeTempShell(shell, [paint, white, glow]);
-        laJoinRest(mesh, root, 'Body', [paint, white, glow], null);
+        const rest = laJoinRest(mesh, root, 'Body', [paint, white, glow, cloth], null);
+        if (rest && world && typeof laHatchLight === 'function') laHatchLight(world, rest.material, [{ g, a: LA_TRUCK_LAMP[0], b: LA_TRUCK_LAMP[1] }], LA_HATCH.truck);
         g.add(mesh);
+        if (world) laTruckRow(world, mesh, [cloth, glow]);
         laGlbWheels(g, root, U, own, laStandingWheels(g, tyres));
         g.userData.blenderModel = 'food-truck.glb';
       });

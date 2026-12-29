@@ -86,6 +86,8 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/la-stands/pier-stand.glb` | A stand on LA's pier, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/tackle-stand.glb` | The pier's tackle stand, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/la-stands/food-stall.glb` | A food stall on LA's boardwalk, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
+| `models/la-stands/picnic-table.glb` | A timber picnic table, 6 ft (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
+| `models/la-stands/cafe-table.glb` | A round cafe table (tools/blender/buildings/la_tables.py) | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
 | `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |

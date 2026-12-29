@@ -1,6 +1,22 @@
 # fix/la-check (LA check #1)
 Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. Scenes and pictures: la-check/ (run.sh <out> <scene> <game s> <every s> [size] [level] [hour] [seed]; lib.js is put before each scene).
 
+## LA check #4 (branch fix/la-check2, from fix/la-check 47f4a258d)
+| point | state |
+|---|---|
+| 1 tables | DONE. tools/blender/buildings/la_tables.py: picnic table (top 0.762 m, bench 0.457 m) and round cafe table (0.75 m); the old ones were 0.53 m high. js/lacoast.js laTables (one drawing a place, LA_TABLE has the sizes), js/latrip.js laTableSeat: down on the bench's open end or beside the chair, round on it, legs in under the top, hands over it (LA_BITE); laChairAt; laEatIt takes `table`. The table never fades while he sits at it (fcamKeep). Scenes tables.js (WHICH), own-view.js (the game's lens), seat-size.js (where his knees and hands are) |
+| 2 hatches | DONE. laHatchLight (js/lacoast.js): the lamps over a hatch worked out in the material (up to three tubes, warm, how near, how it faces), no lamp of the renderer's; on the stands, the trucks, who serves. LA_HATCH.on, .truck. The trucks have a lamp drawn over the hatch, their awnings are cloth (TruckCloth) |
+| 3 plaza | DONE. laFloor('paving', 0.9 m); the park's paths poured concrete |
+| 4 ten places | DONE, 10 of 10 right, one entry each (ten.js, HALF 1 or 2) |
+| 5 BUG-671 | DONE. js/lawallet.js tradeCounterSpare, tradeCounterChance, tradeCounterOnMyOwn, tradeCounterPay (one entry for all lots, the button too), key 'trade' in js/agent.js and js/findaway.js; he stands at a ledge under the window (js/railway.js). counter-own.js; tests/trade-counter.test.js. The building itself is a bare box, nobody at its window. The quarry sells what is over 200 t itself, so mostly farm goods will go there |
+| 6 whole days | DONE, seed 7 by the menu button, a new game and a farm save (day-button.js, FARM); all 23 sheets looked at. $300 -> $280 (3 entries) and $250 -> $247 (5), right entry by entry; the starting money was put in by the scene. Home both times, what he bought stored, nothing shut him in, 0 page errors; longest stand in LA 94 s (Motors' lounge) and 150 s (office desk). Played before the terraces, the frame work and the merge |
+| terraces | The park's grass terraces are solid steps of 0.45 (LA_TERRACE), he walks up and sits on the top one (park-sit.js); before he sat inside one |
+| frames | Stands: two drawings a place, the small things only within 40 u and with no shadow; tables, truck awnings and lit truck walls instanced (rows.js); who serves is out of the scene beyond 55 u (js/lamap.js puts them back before the world is thrown away) |
+| 7 closing checks | DONE on the code of 82d98a8 (later commits are only notes and pictures), trial/update4c 8dfbd6ac4 merged in. Affected tests against it 491 of 491 files, bundle-load and guard-names among them; both builds; smoke 0 page errors; main's save made in LA loads, 0 page errors; solid check of the four tables, trucks and park 0 touches, seated ones too (it counts from 3 cm; a forearm or hand 4.7 cm in something 0.2 s in all as he walks at the food stalls). Frames beside 17e82647d, both orders (plus = this is slower): High street 21:00 -0.2 % (4 runs), High beach noon +0.9 % (4), Low beach noon +2.3 % (4), over the 2 %; beside the trial itself Low beach 0.0, High beach -1.3, High street 0.0 % (one pair each). Street on Low was measured before the last cuts only (+1.1 noon, +0.3 at 21:00); High street noon and High beach 21:00 too (+0.5, +0.9). The whole days were not played again on this code |
+| sheets | sheet-trucks-tables.jpg, sheet-stands.jpg, sheet-eating.jpg (day beside 21:00), sheet-trade-counter.jpg (taken before the merge) |
+| seen, left | The ice cream cup's box reaches 2 cm under the table top's height (tables.js; not looked at where). The chair's seat faded for a moment as he sat down at the ice cream at 21:00 (172 s of tables.js; the lens, js/followcam.js). His knees are only just under the picnic table's edge: he sits at the bench's open end |
+Traps: blender's export needs `apt-get install -y python3-numpy`; carkit's __pycache__ is in git, put it back after a build; run.sh wants <every> below <game s>. scripts/perf-same.cjs on High: 2 copies, with 3 (six browsers) this machine runs out of memory ("Target crashed"). An instanced mesh in laHatchLight's shader needs instanceMatrix (it is in there).
+
 ## Part 1, his list of 15 December: played through the Talk tab and the Places button
 | point | was | now |
 |---|---|---|

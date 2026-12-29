@@ -3,6 +3,9 @@
 # Before: the build to be tested in <scratchpad>/b/new, live (origin/main) in <scratchpad>/b/live, tools in <scratchpad>/t4 (see the handoff, "Set up").
 # To try it: FIRST=10 (the first ten entries of the part), TRIPS=v1a, SAVES=X=1, WAYS=ab1 AREAS=town; PAGES=2: fewer pages. Each step is a call of its own: STEP=jobs (longest), then trips, saves (machine 1 only), frames (nothing else may run). Without STEP: all of them in turn.
 P=$1; export S=$2 NODE_PATH=$(npm root -g); D=$(cd "$(dirname "$0")" && pwd); O=$S/final$P; mkdir -p $O; run() { [ -z "$STEP" ] || [ "$STEP" = $1 ]; }
+# One checker for both builds: this branch's (live's own scripts are never used). t4 is copied anew; results counted with another checker are not gone on with
+mkdir -p $S/t4; cp scripts/*.cjs scripts/*.js .claude/handoffs/trial-update4c/*.py $S/t4/
+C=$(cat scripts/solid-page.js scripts/solid-page-out.js scripts/solid-check.cjs | sha1sum | cut -c1-10); if [ -f $O/checker ] && [ "$(cat $O/checker)" != $C ]; then echo "$O was counted with checker $(cat $O/checker), now it is $C: take a new scratchpad folder, or move $O away"; exit 2; fi; echo $C > $O/checker; echo "checker $C, both builds"
 T="${TRIPS:-v1a,v1b,v2a,v2b,v3a,v3b,v3c,v4a,v4b,v4c,v4d,v5a,v5b,v6,v7,v8,v9,v10,drive1,drive2}"
 if run jobs; then
   RE="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/part$P.txt | head -n ${FIRST:-999} | paste -sd'|'))\$"

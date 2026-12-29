@@ -159,6 +159,8 @@ const JOB_TIMES = Object.freeze({
   'shop.restock': 10,
   'shopmaker.item': 30,
 
+  'trade.counter.sell': 1,            // his surplus weighed and paid for at the Trade Counter (js/lawallet.js)
+
   // --- Los Angeles ---
   // (Jeremiah, short: at one spot 4 at most, a thing that moves 8, surfing 12, a studio day 20)
   'la.shop.browse': 4,

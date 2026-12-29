@@ -1816,7 +1816,7 @@ function buildNetNode3D() {
       let netDoorOpen = 0, netDoorLast = null;
       const netDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.cyber.x, p.z - TOWN_LOCATIONS.cyber.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.cyber)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-cyber');
         const now = performance.now(), dt = netDoorLast === null ? 1 / 60 : Math.min(0.1, (now - netDoorLast) / 1000);
         netDoorLast = now;
         netDoorOpen = doorEase(netDoorOpen, near ? 1 : 0, 6 * dt);
@@ -1913,7 +1913,7 @@ function buildPostOffice3D() {
       let poDoorOpen = 0, poDoorLast = null;
       const poDoorFrame = () => {
         const p = state.botPos || { x: 999, z: 999 };
-        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
+        const near = Math.hypot(p.x - TOWN_LOCATIONS.post_office.x, p.z - TOWN_LOCATIONS.post_office.z) < 2.6 || (typeof fcamInDoorway === 'function' && fcamInDoorway(TOWN_LOCATIONS.post_office)) || (typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.site && indoorTrip.site.key === 'interior-post_office');
         const now = performance.now(), dt = poDoorLast === null ? 1 / 60 : Math.min(0.1, (now - poDoorLast) / 1000);
         poDoorLast = now;
         poDoorOpen = doorEase(poDoorOpen, near ? 1 : 0, 6 * dt);
@@ -2390,7 +2390,7 @@ function cafeDoorHang(cafe) {
         // (indoors by where he stands: open before he comes within the leaf's reach, shut once he is out of it. It shut on him as he came in, and as he
         // went out it opened only once he stood in its way, 27 to 49 cm through the big heads)
         const q = keloGroup.position, w = CAFE_DOOR_AT.setFromMatrixPosition(hinge.matrixWorld), inside = Math.hypot(q.x - w.x, q.z - w.z) < 3.4 && Math.abs(q.y - w.y) < 2;
-        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
+        const near = Math.hypot(p.x - at.x, p.z - at.z) < 2.6 || inside || (typeof fcamInDoorway === 'function' && fcamInDoorway(at)) || Boolean(trip && trip.key === 'cafe'), now = performance.now(), dt = last === null ? 1 / 60 : Math.min(0.1, (now - last) / 1000);
         last = now;
         open = doorEase(open, near ? 1 : 0, 6 * dt);
         hinge.rotation.y = open * 1.75;

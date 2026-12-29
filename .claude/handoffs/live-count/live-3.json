@@ -118,4 +118,5 @@
 "la:shop:sunsetThreads":{"k":"good","r":"done","s":247.9,"he":0.17,"veh":0,"town":{},"walked":529,"ev":["he 12059.5,-159.6 0.17 5"],"on":["he | la-world | 12059.49,-0.16,-159.62 | 5 | 0.17"],"climb":[],"at":"11912,-198"},
 "la:shop:casaLuz":{"k":"good","r":"done","s":271.4,"he":0,"veh":0,"town":{},"walked":430,"ev":[],"on":[],"climb":[],"at":"12095,-198"},
 "la:shop:pacificSurf":{"k":"good","r":"done","s":216,"he":0,"veh":0,"town":{},"walked":452,"ev":[],"on":[],"climb":[],"at":"11759,77"},
-"la:coast:iceCream":{"k":"good","r":"done","s":110.8,"he":0,"veh":0,"town":{},"walked":417,"ev":[],"on":[],"climb":[],"at":"11757,100"}}}
+"la:coast:iceCream":{"k":"good","r":"done","s":110.8,"he":0,"veh":0,"town":{},"walked":417,"ev":[],"on":[],"climb":[],"at":"11757,100"},
+"la:city:officeTower":{"k":"good","r":"true","s":2788.1,"he":0,"veh":0,"town":{},"walked":174,"ev":[],"on":[],"climb":[],"at":"12153,58"}}}

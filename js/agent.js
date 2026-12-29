@@ -407,6 +407,7 @@ const state = {
   "tastes": { "palate": null, "profile": {}, "eaten": [] },
   "lightingMode": "auto",
   "pendingBuilds": [],
+  "sleptAt": 0,
   "codeWishes": [],
   "lastCodeWishAt": 0,
   "blockedLog": [],
@@ -2530,7 +2531,8 @@ CODE UPGRADES (the "codeUpgrade" field): ${UPGRADE_DSL_SUMMARY}` : ''}`;
 function weldOnTheWay(title) {
   const t = String(title || ''), need = /^Welding\b/.test(t) ? weldStillNeeds(t) : [];
   if (!need.length) return t.replace(/^Welding\b/, 'Off to weld').slice(0, 80);
-  const names = need.slice(0, 2).join(', ') + (need.length > 2 ? ` and ${need.length - 2} more` : ''), tail = ` (needs ${names})`.slice(0, 50);
+  // (cut at a whole word, never inside the bracket)
+  const said = need.filter(Boolean).map(n => n.slice(0, 22).trim()), names = said.slice(0, 1).join('') + (said.length > 1 ? ` and ${said.length - 1} more` : ''), tail = names ? ` (needs ${names})` : '';
   return (t.replace(/^Welding\b/, 'Planning to weld').slice(0, 80 - tail.length) + tail).slice(0, 80);
 }
 // What is still missing for a piece, in short plain words: to read up on it first, or the wire, gas and gear that have to come

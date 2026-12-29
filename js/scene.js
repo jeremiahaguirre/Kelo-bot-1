@@ -3644,7 +3644,7 @@ function keloEveryFrame(fn) {
 const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0, off: 0, free: null }, KELO_STEP_OFF_MS = 180000;
 function keloStepAt(title, place, at, speech = '', near = 5, said = '') {
       const S = keloStep, b = state.botPos;
-      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near || (at === TOWN_LOCATIONS.cyber && typeof netSitting === 'function' && netSitting())) {   // (in his chair there already: "Going to NetNode" stood over him at the computer)
+      if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near || (typeof TOWN_LOCATIONS !== 'undefined' && at === TOWN_LOCATIONS.cyber && typeof netSitting === 'function' && netSitting())) {   // (in his chair there already: "Going to NetNode" stood over him at the computer)
         S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
       Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near, off: 0, free: null });
       state.moodTitle = S.way; if (said) state.speechBubble = said; renderAllUI();

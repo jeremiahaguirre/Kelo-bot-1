@@ -52,7 +52,7 @@ const KELO_ACTIVITIES = {
   'pushtools.js': 'pushToolsHome',
   'quarry.js': 'quarryRunPlan quarryRunShift',
   'reading.js': 'readABook',
-  'readydeeds.js': 'doReadyDeed',
+  'readydeeds.js': 'doReadyDeed takeItEasy',
   'roadworks.js': 'rwRunTask',
   'seasons.js': 'researchSnowTravel',
   'shopkeeping.js': 'listForSale',

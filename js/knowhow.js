@@ -81,7 +81,7 @@ function readyToOperate(name, v = null, { quiet = false } = {}) {
         if (!quiet) {
           state.speechBubble = `I don't actually know how to use the ${plain} yet. I'll read up on it at NetNode first.`;
           renderAllUI();
-          doWhenFree(netKeep(() => learnToUse(name, 'Learning How Things Work')), { key: 'learn:' + name });
+          doWhenFree(typeof netKeep === 'function' ? netKeep(() => learnToUse(name, 'Learning How Things Work')) : () => learnToUse(name, 'Learning How Things Work'), { key: 'learn:' + name });
         }
         return false;
       }

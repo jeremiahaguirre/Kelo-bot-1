@@ -285,6 +285,8 @@ function laPickActivity(W) {
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));
+      // (never the same thing twice running while there is anything else)
+      if (list.length > 1) { const i = list.findIndex(x => x.a.key === laLifeNow.did[0]); if (i >= 0) list.splice(i, 1); }
       const total = list.reduce((t, x) => t + x.w, 0);
       if (!total) return null;
       let r = Math.random() * total;

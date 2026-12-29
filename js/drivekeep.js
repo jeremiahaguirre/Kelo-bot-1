@@ -95,8 +95,8 @@ function driveStandStill() {
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       if (typeof currentPathKey !== 'undefined') currentPathKey = '';
     }
-const driveKeepSleep = ms => new Promise(done => { const t0 = driveGameMs(); const f = () => (driveGameMs() - t0 >= ms || !vehFramesRunning() ? done() : setTimeout(f, 100)); f(); });
-const driveKeepName = v => String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, '');
+function driveKeepSleep(ms) { return new Promise(done => { const t0 = driveGameMs(); const f = () => (driveGameMs() - t0 >= ms || !vehFramesRunning() ? done() : setTimeout(f, 100)); f(); }); }
+function driveKeepName(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }
 
 // K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; once: it has tried its own ways already; had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved }
 async function driveKeepOn(v, to, K) {

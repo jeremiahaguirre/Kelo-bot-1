@@ -1,0 +1,68 @@
+'use strict';
+// js/drivekeep.js (BUG-657): held up at the wheel he goes round, by another road, or waits and goes on to the same place; the drive only
+// ends where there is no way even with nothing parked there.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const { loadBundle } = require('./bundle-sandbox');
+
+// ways: what driveWayNow finds, one after the other (the last one stays): 'open', 'shut' or 'never' (none with nothing parked either).
+// arrive: at which drive he gets there. opts: of the drive
+const play = async (ways, arrive, opts = {}, more = '') => {
+  const { run } = loadBundle();
+  return JSON.parse(await run(`(async () => {
+    state.vehicles = [{ id: 'pk', name: 'A pickup truck', kind: 'car', x: 40, z: -30, rotY: 0, fuel: 100 }, { id: 'gr', name: 'A motor grader', kind: 'grader', x: 70, z: -30, rotY: 0, fuel: 100 }];
+    readyToOperate = () => true; renderAllUI = () => {}; renderVehicles3D = () => {};
+    state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 0, z: 0 }; state.riding = null; state.walkBlocked = null;
+    waitForArrival = async () => { state.botPos = { ...state.targetPos }; return true; };
+    let now = 0, drives = 0, slept = 0, asked = 0; const notes = [], ways = ${JSON.stringify(ways)};
+    driveGameMs = () => (now += 10); vehFramesRunning = () => true; vehWaitClimb = vehWaitClimbedOut = async () => {}; driveKeepSleep = async ms => { now += ms; slept += ms; };
+    const dn = drvNote; drvNote = (w, e) => { if (/^keep/.test(w)) notes.push(w); };
+    driveAsidePlace = () => null;
+    driveWayNow = async (v, to, bare) => { const w = ways[Math.min(asked, ways.length - 1)]; if (bare) return w === 'never' ? null : { way: [to], len: 60 }; asked++; return w === 'open' ? { way: [to], len: 60 } : null; };
+    waitForDriveArrival = async () => { drives++; if (drives >= ${arrive}) { state.botPos = { x: 100, z: -30 }; return true; } state.botPos = { x: 60, z: -30 }; walkGiveUp(drives === 1 ? 'no-path' : 'stuck'); return false; };
+    ${more}
+    const res = await driveVehicle(state.vehicles[0], { x: 100, z: -30 }, 'Test drive', ${JSON.stringify(opts)});
+    return JSON.stringify({ res, drives, slept, notes, riding: state.riding, x: state.vehicles[0].x, gx: state.vehicles[1].x });
+  })()`));
+};
+
+describe('held up at the wheel', () => {
+  it('another way is open: on by it, and there', async () => {
+    const r = await play(['open'], 2);
+    assert.equal(r.res, true); assert.equal(r.drives, 2); assert.deepEqual(r.notes, ['keep-on']);
+  });
+  it('everything shut: he waits in his seat, looks again and goes on by himself when it is open', async () => {
+    const r = await play(['shut', 'shut', 'shut', 'open'], 2);
+    assert.equal(r.res, true); assert.deepEqual(r.notes, ['keep-wait', 'keep-open', 'keep-on']); assert.ok(r.slept >= 10000);
+  });
+  it('no way even with nothing parked there: the drive ends', async () => {
+    const r = await play(['never'], 9);
+    assert.equal(r.res, false); assert.equal(r.drives, 1); assert.deepEqual(r.notes, ['keep-none']); assert.equal(r.riding, null);
+  });
+  it('a way on the map that he never gets along: a few tries, then it ends', async () => {
+    const r = await play(['open'], 99);
+    assert.equal(r.res, false); assert.equal(r.notes.at(-1), 'keep-end'); assert.equal(r.drives, 4);
+  });
+  it('one of several places tried in turn (oneOf): the next place is the way round', async () => {
+    const r = await play(['open'], 2, { oneOf: true });
+    assert.equal(r.res, false); assert.deepEqual(r.notes, []);
+  });
+  it('his own machine shuts the only way: he drives it off, and on to the same place', async () => {
+    const r = await play(['shut'], 2, {}, `driveShutBy = async () => state.vehicles[1]; let gone = 0; driveOutOfWay = async o => { gone++; o.x = 10; ways.length = 0; ways.push('open'); return true; };`);
+    assert.equal(r.res, true); assert.equal(r.gx, 10); assert.ok(r.notes.includes('keep-move'));
+  });
+});
+
+describe('a very long way round', () => {
+  const long = async (bare, now) => {
+    const { run } = loadBundle();
+    return JSON.parse(await run(`(async () => { let t = 0; driveGameMs = () => (t += 10); vehFramesRunning = () => true; driveKeepSleep = async ms => { t += ms; };
+      state.vehicles = [{ id: 'pk', name: 'A pickup truck', kind: 'car', x: 0, z: 0 }]; state.riding = 'pk'; state.botPos = { x: 0, z: 0 }; let n = 0;
+      driveWayNow = async (v, to, b) => ({ len: b ? ${bare} : ${JSON.stringify(now)}[Math.min(n++, ${now.length - 1})] });
+      const w = await driveLongWay(state.vehicles[0], { x: 90, z: 0 }, 500, 150), again = await driveLongWay(state.vehicles[0], { x: 90, z: 0 }, 500, 150);
+      return JSON.stringify({ w, again, t }); })()`));
+  };
+  it('he waits, and goes on as soon as the short way is open; once a drive', async () => { const r = await long(150, [500, 500, 150]); assert.equal(r.w, true); assert.equal(r.again, false); assert.ok(r.t < 20000); });
+  it('it stays shut: after 40 s the long way', async () => { const r = await long(150, [500]); assert.equal(r.w, true); assert.ok(r.t >= 40000 && r.t < 50000); });
+  it('as long with nothing standing there: no waiting', async () => { const r = await long(480, [500]); assert.equal(r.w, false); });
+});

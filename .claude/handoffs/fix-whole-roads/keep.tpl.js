@@ -1,0 +1,14 @@
+(async()=>{ const out=[]; { const p=out.push; out.push=function(l){ console.log('PROG '+l); return p.call(out,l); }; } const V=k=>state.vehicles.find(q=>q.kind===k), t0=__clock.now, T=()=>((__clock.now-t0)/1000).toFixed(0); const M='@MODE@';
+ const dn=drvNote; drvNote=function(w,e){ if(!(w==="held"&&(window.__hn=(window.__hn||0)+1)>6)&&/^(keep|road-|pass-|blocked|stuck-gave|turn-gave|way-round|not-there|artic-held|artic-again|held|lowloader)/.test(w)&&out.length<120) out.push(T()+' '+w+JSON.stringify(e||{}).replace(/"/g,'').slice(0,110)+' @'+state.botPos.x.toFixed(0)+','+state.botPos.z.toFixed(0)); return dn.apply(this,arguments); };
+ const g=walkGiveUp; walkGiveUp=function(y){ out.push(T()+' GIVEUP '+y+' @'+state.botPos.x.toFixed(1)+','+state.botPos.z.toFixed(1)); return g.apply(this,arguments); };
+ let said='',px=state.botPos.x,pz=state.botPos.z,go=0,worst=0; const tr=[]; setInterval(()=>{ if(state.speechBubble!==said&&state.riding){said=state.speechBubble; out.push(T()+' SAYS '+String(said).slice(0,90));} const d=Math.hypot(state.botPos.x-px,state.botPos.z-pz); go+=d; px=state.botPos.x;pz=state.botPos.z; if(tr.length<400)tr.push(Math.round(px)+','+Math.round(pz)); },1000);
+ const put=(v,x,z,r)=>{ Object.assign(v,{x,z,rotY:r}); renderVehicles3D(); const m=vehicleMeshes[v.id]; m.position.x=x;m.position.z=z;m.rotation.y=r; if(typeof syncParkObstacles==='function') syncParkObstacles(); };
+ scheduleReturnHome=()=>{}; state.isPracticing=true;
+const shot=(k,x,z,up,back,side)=>{ try{ const y=getAnalyticalGroundHeight(x,z); renderer.setSize(960,540,false); const c=new THREE.PerspectiveCamera(50,960/540,0.1,900); c.position.set(x+side,y+up,z+back); c.lookAt(x,y+1,z); c.updateMatrixWorld(true); keloGroup.updateMatrixWorld(true); const off=renderer.render; renderer.render=window.__R; renderer.setRenderTarget(null); if(!window.__env){window.__env=1;try{SKY_STATE.envKey="";updateEnvironment();}catch(e){}} window.__R(scene,c); renderer.render=off; console.log('PIC '+k+' '+renderer.domElement.toDataURL('image/jpeg',0.8)); }catch(e){console.log('PROG shot '+e.message);} };
+ let shots=0; const looks=(k,n=6)=>{ if(shots++<n) shot(k,state.botPos.x,state.botPos.z,14,20,12); };
+ { const sn=drvNote; drvNote=function(w,e){ if(/^keep-(wait|open|aside|long|long-end|on|move)$/.test(w)) setTimeout(()=>looks(M+'-'+T()+'-'+w,8),w==='keep-aside'?7000:300); return sn.apply(this,arguments);}; }
+@PUT@
+ const r=await (async()=>{ @GO@ })();
+ shot(M+'-end',state.botPos.x,state.botPos.z,14,20,12); out.push('END '+T()+' s r '+JSON.stringify(r)+' driven '+go.toFixed(0)+' riding '+state.riding+' he '+state.botPos.x.toFixed(1)+','+state.botPos.z.toFixed(1)+' '+state.vehicles.map(v=>v.kind+':'+v.x.toFixed(0)+','+v.z.toFixed(0)).join(' '));
+ out.push('TR '+tr.filter((q,i)=>i%4===0).join(' '));
+ return out.join('\n'); })()

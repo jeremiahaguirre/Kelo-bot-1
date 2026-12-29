@@ -326,6 +326,7 @@ function updateIndoorTrip(t) {
         // (and at a roll-up door that is still rolling up: js/workshopbuilding.js wsDoorWalkWait)
         || (trip.path && typeof wsDoorWalkWait === 'function' && wsDoorWalkWait(trip))
         // (and at a shut door's leaf in his way: it opens for him, js/workshopbuilding.js wsDoorWalkBlocked)
+        || (trip.path && typeof wayTripStands === 'function' && wayTripStands(trip))   // (the way is shut: js/findaway.js)
         || (trip.path && typeof wsDoorWalkBlocked === 'function' && wsDoorWalkBlocked(trip, trip.speed * dt));
       if (trip.path && !hold) {
         let move = indoorPace(trip, dt, t);
@@ -1460,7 +1461,7 @@ function goIndoors(siteKey, jobs) {
 // belongings still end up where they belong
 function finishSkippedJobs(jobs) {
       jobs.forEach(job => {
-        if (job.done) return;
+        if (job.done || job.stays && job.stays()) return;   // (stays: he comes back to it, js/storehouse.js putAwayItems)
         job.done = true;
         if (job.onPlaced) job.onPlaced();
         if ((job.mode === 'take' || job.mode === 'asrs-take') && job.carried && typeof setCarriedObject === 'function') setCarriedObject(job.carried());

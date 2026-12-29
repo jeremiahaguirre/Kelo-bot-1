@@ -1,0 +1,139 @@
+// js/findaway.js (BUG-656): blocked on foot he goes on to the same place for the same job: round it, another way, waits, and a kept job. Real shapes, the game's own files.
+const { test } = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), THREE = require('three');
+const { loadBundle } = require('./bundle-sandbox');
+const JS = f => fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), flush = async () => { for (let i = 0; i < 6; i++) await null; };
+function world() {
+  let now = 0; const ctx = vm.createContext({ THREE: { ...THREE }, console: { ...console, warn() {} }, Math, performance: { now: () => now }, document: { hidden: false }, setTimeout, clearTimeout, Date: class extends Date { static now() { return now; } } }); ctx.window = ctx;
+  vm.runInContext(`var scene = new THREE.Scene(), keloGroup = new THREE.Group(), state = { botPos: { x: 0, z: -3 }, targetPos: { x: 0, z: 0 }, speechBubble: '', moodTitle: 'Fetching the plank' }, worldObstacles = [], obstacleVersion = 0, keloSim = { walking: true };
+    scene.add(keloGroup); function keloFloorAt() { return 0; } function keloEveryFrame() {} function obstacleProbe(o, x, z) { return { d: Math.hypot(x - o.x, z - o.z) - o.r }; }
+    var MUSEUM_HATCH_LOCAL = { x: 0, z: 0 }, keloAnim = { yaw: NaN }, dampTo = a => a, keloDrillToolGroup = null, keloWeldTorchGroup = null;`, ctx);
+  vm.runInContext(['rayfast.js', 'basements.js', 'solid.js', 'findaway.js'].map(JS).join('\n') + '\nObject.assign(this, { solid, SOLID, indoorTrip, WAY });', ctx);
+  const add = (w, h, d, x, z) => { const m = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(w, h, d), new ctx.THREE.MeshStandardMaterial()); m.position.set(x, h / 2, z); ctx.scene.add(m); return m; };
+  const look = () => { ctx.scene.updateMatrixWorld(true); for (let i = 0; i < 2; i++) while (!ctx.solidScanFrame(1e9)); ctx.solid.frames = 1000; };
+  const R = { end: null, least: 9 };
+  const go = (z, place) => { Object.assign(ctx.indoorTrip, { active: true, site: null, pos: { x: 0, y: 0, z: -3 }, path: null, lastT: null }); ctx.keloGroup.position.set(0, 0, -3); ctx.tripWalk([{ x: 0, y: 0, z, ...(place ? { place } : {}) }]).then(() => { R.end = 'there'; }, e => { R.end = e.solid ? 'given up' : String(e); }); };
+  const run = async secs => { for (let i = 0; i < secs * 30 && !R.end; i++) { now += 1000 / 30; ctx.updateIndoorTrip(now / 1000); ctx.solidFrame(); if (i % 15 === 0) await flush(); } await flush(); };
+  return { ctx, add, look, go, run, R };
+}
+test('a) something in his way with room beside it: round it and there', async () => {
+  const w = world(); w.add(2, 2, 0.4, 0, 0); w.look(); w.go(3); await w.run(40); assert.equal(w.R.end, 'there'); assert.ok(w.ctx.indoorTrip.pos.z > 2.9);
+});
+test('c) shut from side to side for 20 s: he waits beside it, his card says that he waits, and goes on the moment it is gone', async () => {
+  const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(20);
+  assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, 'on his side of it'); assert.equal(w.ctx.state.moodTitle, 'Waiting: the way is shut');
+  w.ctx.scene.remove(wall); await w.run(12);   // (he sees by himself that it is gone)
+  assert.equal(w.R.end, 'there'); w.ctx.wayFrame(); assert.equal(w.ctx.state.moodTitle, 'Fetching the plank');
+});
+test('d) shut for two minutes the walk is still his; only past WAY.LONG_MS is its caller told, and it never went through', async () => {
+  const w = world(); w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(120); assert.equal(w.R.end, null); await w.run(w.ctx.WAY.LONG_MS / 1000); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -0.4);
+});
+function ways() { let now = 0; const ctx = vm.createContext({ console, Math, performance: { now: () => now }, state: { moodTitle: 'Taking the vase up', botPos: { x: 0, z: 0 } }, tripPause: async ms => { now += ms; } }); ctx.window = ctx; vm.runInContext(JS('findaway.js') + '\nthis.other = () => wayOther;', ctx); return ctx; }
+test('b) the stairs shut: the lift, at once; both shut: from the first again until one is free; another error is not taken for a shut way', async () => {
+  const c = ways(), did = []; let n = 0;
+  const r = await c.wayTry(['stairs', 'lift'], async w => { did.push(w); assert.equal(c.other(), 1); if (n++ < 3) throw c.waySolidError('shut'); return w; });
+  assert.equal(r, 'lift'); assert.deepEqual(did, ['stairs', 'lift', 'stairs', 'lift']); assert.equal(c.other(), 0); assert.equal(c.state.moodTitle, 'Taking the vase up');
+  await assert.rejects(c.wayTry(['stairs'], async () => { throw new Error('fell'); }), /fell/); assert.equal(c.other(), 0);
+});
+// Outside, in the whole bundle: a ring of drawn things round where he is going
+const RING = Array.from({ length: 60 }, (_, i) => ({ x: -30 + 4 * Math.cos(i * Math.PI / 30), z: 20 + 4 * Math.sin(i * Math.PI / 30), r: 0.3, drawn: true }));
+function outside() {
+  const { ctx, run } = loadBundle(); ctx.renderAllUI = () => {}; ctx.__ring = JSON.stringify(RING);
+  run(`var T = 1e6; performance.now = () => T; worldObstacles = JSON.parse(__ring); obstacleVersion++; Object.assign(state, { riding: null, walkBlocked: null, isBusy: true, isSleeping: false, moodTitle: 'Watering the beans', botPos: { x: -30, z: 32 }, targetPos: { x: -30, z: 20 } }); pathRoadCells = () => new Uint8Array(PATH_COLS * PATH_ROWS);
+    var stepOn = secs => { const p = state.botPos, dt = 1 / 30; for (let t = 0; t < secs && Math.hypot(p.x - state.targetPos.x, p.z - state.targetPos.z) > 0.3 && !state.walkBlocked; t += dt) { T += dt * 1000; if (wayStands(T)) continue; const [dx, dz] = nextPathDirection(p.x, p.z, state.targetPos, dt); p.x += dx * 3 * dt; p.z += dz * 3 * dt; } };`);
+  return run;
+}
+test('c, d) outside: every way shut he keeps his target and his job, who waits for him waits too, and he goes on by himself when it opens', () => {
+  const run = outside(); run('stepOn(120)');
+  const s = JSON.parse(run('JSON.stringify([state.walkBlocked, state.targetPos, keloSeeingTo(), state.moodTitle, Math.hypot(state.botPos.x + 30, state.botPos.z - 20) > 4])'));
+  assert.deepEqual(s, [null, { x: -30, z: 20 }, true, 'Waiting: the way is shut', true]);
+  run('worldObstacles = worldObstacles.filter((o, i) => i > 6 && i < 54); obstacleVersion++; stepOn(30)');
+  assert.ok(run('Math.hypot(state.botPos.x + 30, state.botPos.z - 20)') <= 0.35);
+});
+test('outside: a stroll nobody waits for, or a place no way leads to at all, ends as near as he gets, as before', () => {
+  const run = outside(); run('state.isBusy = false; stepOn(40)'); assert.equal(run('state.walkBlocked && state.walkBlocked.why'), 'no-path');
+  const two = outside(); two('worldObstacles.forEach(o => { delete o.drawn; }); stepOn(40)'); assert.equal(two('state.walkBlocked && state.walkBlocked.why'), 'no-path');
+});
+test('d) shut for minutes: the job is kept, not failed or cooled down, and is the first thing he does once there is a way', async () => {
+  const run = outside(); run(`var n = 0; delete state.wayKept; state.activityCooldowns = {}; var job = tryActivity('garden', () => { n++; return n > 1 ? true : new Promise(r => { state.walkBlocked = null; stepOn(400); r(false); }); });`);
+  await run('job'); for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(JSON.parse(run(`JSON.stringify([state.wayKept.key, state.wayKept.to, activityCoolingDown('garden')])`)), ['garden', { x: -30, z: 20 }, false]);
+  assert.equal(run('wayKeptGo(Date.now() + 60000)'), false, 'still shut'); run('worldObstacles = []; obstacleVersion++;');
+  assert.equal(run('wayKeptGo(Date.now() + 120000)'), true); assert.equal(run('n'), 2); assert.equal(run('state.wayKept'), null);
+});
+test('at the wheel nothing of this comes in: a drive given up ends as before, whatever the reason (Driving, BUG-657)', () => {
+  for (const why of ['no-path', 'stuck', 'stuck-at-edge', 'no-room-to-turn', 'no-room-for-the-rig', 'out-of-fuel']) {
+    const run = outside(); run(`state.riding = 'v1'; state.ridingMode = 'land'; state.speechBubble = 'driving'; state.activityCooldowns = {}; currentActivityKey = 'haul'; var back = walkGiveUp('${why}');`);
+    const r = JSON.parse(run(`JSON.stringify([back === undefined, state.walkBlocked.why, state.walkBlocked.x, state.walkBlocked.z, state.targetPos, currentPath.length, activityCoolingDown('haul'), state.speechBubble, state.moodTitle, wayOut.on, wayStands(T), keloSeeingTo(), Boolean(state.wayKept)])`));
+    assert.deepEqual(r, [true, why, -30, 20, { x: -30, z: 32 }, 0, true, 'driving', 'Watering the beans', false, false, false, false]);
+  }
+  const run = outside(); run('stepOn(40)'); assert.equal(run('keloSeeingTo()'), true); run("state.riding = 'v1'"); assert.equal(run('keloSeeingTo()'), false, 'a wait on foot does not hold up a drive');
+});
+test('outside, held before a wall in the open: the way out for one shut in on every side is not even asked for', () => {
+  const run = outside(); run('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { way: [] }; }; stepOn(120)'); assert.equal(run('asked'), 0); assert.equal(run('keloSeeingTo()'), true);
+  const shut = outside(); shut('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { inside: [], through: { x: 0, z: 0 }, way: [] }; }; stepOn(60)'); assert.ok(shut('asked') >= 1);
+});
+test('a wall he stands waiting at, whose shape is only written anew, stays a wall; one that is really another shape is looked at as moved', async () => {
+  const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); w.go(3); await w.run(15);
+  wall.geometry = wall.geometry.clone(); w.look(); await w.run(30); assert.equal(w.R.end, null); assert.ok(w.ctx.indoorTrip.pos.z < -0.4, `at ${w.ctx.indoorTrip.pos.z}`);
+  const f = w.ctx.solid.frames; wall.geometry = new w.ctx.THREE.BoxGeometry(60, 2, 0.3); w.ctx.scene.updateMatrixWorld(true); while (!w.ctx.solidScanFrame(1e9)); assert.ok(w.ctx.solid.recs.get(wall).moved >= f);
+});
+test('his look at a wall is a short one when there is another way, a thing that moved a moment ago or a door is waited for', async () => {
+  const told = async arm => { const w = world(), wall = w.add(60, 3, 0.3, 0, 0); w.look(); if (arm) arm(w, wall); vm.runInContext('wayOther = 1', w.ctx); w.go(3); let at = 0, held = 0; for (; !w.R.end && at < 60; at += 0.25) { await w.run(0.25); if (w.ctx.indoorTrip.pos && w.ctx.indoorTrip.pos.z > -0.6) held += 0.25; } assert.equal(w.R.end, 'given up'); return held; };
+  const still = await told(), door = await told((w, wall) => { wall.userData.solidDoor = true; }), stirred = await told((w, wall) => { w.ctx.solid.recs.get(wall).list.forEach(r => { r.moved = 990; }); }), car = await told((w, wall) => { wall.userData.solidMover = true; });
+  assert.ok(still >= 2 && still <= 4.5, `a wall ${still} s`); for (const s of [door, stirred, car]) assert.ok(s >= 8.5, `may go: ${s} s`);
+});
+test('the card: waiting for what, another way only when it is another, and the job\'s own words as soon as he goes on', () => {
+  const run = outside(); run(`wayOut.card = ''; state.moodTitle = 'Walking to the pier'; wayCard(wayOut, 'wait', { x: 0, z: 0 })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the pier is shut');
+  run('wayCardFrame(wayOut)'); assert.match(run('state.moodTitle'), /^Waiting/); run('state.botPos.x += 1; wayCardFrame(wayOut)'); assert.equal(run('state.moodTitle'), 'Walking to the pier');
+  run(`state.moodTitle = 'In Pacific Surf Co.'; wayCard(wayOut, 'wait', null, { key: 'la-station', name: 'LA Station' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to Pacific Surf Co. is shut'); run('wayCardOff(wayOut)');
+  run(`wayCard(wayOut, 'other')`); assert.equal(run('state.moodTitle'), 'In Pacific Surf Co.: taking another way'); run('wayCardOff(wayOut)');
+  run(`state.moodTitle = 'Oiling the lathe'; wayCard(wayOut, 'wait', { x: WORKSHOP_SITE.x, z: WORKSHOP_SITE.z })`); assert.equal(run('state.moodTitle'), 'Waiting: the way to the Workshop is shut'); run('wayCardOff(wayOut)');
+  run(`wayCard(wayOut, 'wait', null, { key: 'north-building', name: 'North building' })`); assert.equal(run('state.moodTitle'), 'Waiting: the way inside the north building is shut');
+});
+test('d) a job begun without tryActivity is kept too, and comes first after the game was closed: with what it was given, his own thing by its place in his state', async () => {
+  const run = outside(); run(`var got = []; delete state.wayKept; state.belongings = [{ id: 'b7', name: 'kite' }]; wayJob = null; keloHolds.clear();
+    var body = async (...a) => { got.push(a); return true; }; var hung = keloHeldRun('digAt', () => new Promise(() => {})); hung(3, 4, 'Digging', state.belongings[0]); wayKeep({ x: -30, z: 20 });`);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(state.wayKept.run)')), { name: 'digAt', args: [{ v: 3 }, { v: 4 }, { v: 'Digging' }, { in: 'belongings', by: 'id', is: 'b7' }] });
+  run(`Object.assign(state, JSON.parse(JSON.stringify({ wayKept: state.wayKept, belongings: state.belongings }))); wayKept.fn = null; keloHolds.clear(); digAt = body; state.activityCooldowns = { 'job:digAt': Date.now() + 1e5 }; worldObstacles = []; obstacleVersion++;`);
+  assert.equal(run('wayKeptGo(Date.now() + 60000)'), true); assert.equal(run('got.length'), 1); assert.equal(run('got[0][3] === state.belongings[0] && got[0][0] === 3'), true); assert.equal(run('state.wayKept'), null);
+});
+test('d) a task of his agenda (farm, quarry, roads) goes on as that task, also after the game was closed; one that is gone is let go', () => {
+  const run = outside(); run(`var ran = 0; agendaKindTest = 1; AGENDA_KINDS.waytest = { resume: t => { ran++; return true; } }; var t = agendaAdd ? agendaAdd({ kind: 'waytest', title: 'Hay' }) : null;`);
+  run(`agendaWorking = t.id; wayJob = null; keloHolds.clear(); wayKeep(null); agendaWorking = null; wayKept.fn = null; t.status = 'waiting';`); assert.equal(run('state.wayKept.task === t.id'), true);
+  assert.equal(run('wayKeptGo(Date.now() + 60000)'), true); assert.equal(run('ran'), 1);
+  run(`state.wayKept = { key: 'task', to: null, task: 'gone', run: { name: 'eval', args: [] } }`); assert.equal(run('wayKeptGo(Date.now() + 120000)'), false); assert.equal(run('state.wayKept'), null);
+});
+test('a chore\'s time stands still while the way is shut', async () => {
+  const run = outside(); run(`var D = 1e12; Date.now = () => D; var on = 40; keloSeeingTo = () => on > 0; setTimeout = f => { D += 10000; on--; if (on < 0) state.botPos = { x: -30, z: 20 }; Promise.resolve().then(f); return 0; }; var r = choreGo(-30, 20);`); assert.equal(await run('r'), true);
+});
+test('the small assembly bay\'s sawhorses and cart are known to his way inside: and the straight way from the door to the stairs is clear of them', () => {
+  const run = outside(); const C = JSON.parse(run(`JSON.stringify(wsObstacles(1).filter(c => c.station === 'smallAssembly'))`));
+  for (const [x, z] of [[-5.9, 2.7], [-6.4, 3.7], [-5.4, 3.7], [-4.65, 2.8]]) assert.ok(C.some(c => Math.hypot(c.x - x, c.z - z) <= c.r + 0.01), `${x},${z}`);
+  const a = [-4.05, 3.54], b = JSON.parse(run('JSON.stringify([wsStairEntry(1).x, wsStairEntry(1).z])')); for (let t = 0; t <= 1; t += 0.02) for (const c of C) assert.ok(Math.hypot(a[0] + (b[0] - a[0]) * t - c.x, a[1] + (b[1] - a[1]) * t - c.z) > c.r + 0.3, `${t}`);
+});
+test('no way inside the Workshop leads in under the lowest flight of its stairs, and their foot stays open', () => {
+  const run = outside(); const C = JSON.parse(run('JSON.stringify(wsObstacles(1).filter(c => c.stair))')), foot = JSON.parse(run('JSON.stringify(wsStairEntry(1))'));
+  for (const z of [4.4, 5, 6]) assert.ok(C.some(c => Math.hypot(c.x + 7.35, c.z - z) < c.r), `under it at ${z}`);
+  assert.ok(C.every(c => Math.hypot(c.x - foot.x, c.z - foot.z) > c.r + 0.3), 'the foot of the stairs');
+});
+test('sent to a spot that itself lies in a thing that stays, he is there once he stands beside it; one that may go is waited for', async () => {
+  const at = async (d, arm, place = true, other = 0) => { const w = world(), box = w.add(4, 1, d, 0, 0); if (arm) arm(box); w.look(); vm.runInContext('wayOther = ' + other, w.ctx); w.go(0, place); await w.run(20); return [w.R.end, w.ctx.indoorTrip.pos.z]; };   // (a table: the spot is its middle)
+  const [end, z] = await at(0.8); assert.equal(end, 'there'); assert.ok(z < -0.68 && z > -0.8, `${z}`);
+  assert.equal((await at(0.8, b => { b.userData.solidMover = true; }))[0], null);
+  assert.notEqual((await at(0.8, null, false))[0], 'there', 'a point on a stair is not reached from before the wall on it'); assert.equal((await at(0.8, null, true, 1))[0], 'given up', 'while there is another way he is told, and takes it');
+});
+test('touching the edge of a loose piece on a table he is let out of that piece, never of the table with it', async () => {
+  const w = world(), T = w.ctx.THREE, g = new T.Group(), M = () => new T.MeshStandardMaterial(), top = new T.Mesh(new T.BoxGeometry(60, 0.3, 4), M()), clamp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), M());
+  top.position.set(0, 0.9, 0); clamp.position.set(5, 0.9, -2.1); g.add(top, clamp); w.ctx.scene.add(g); w.look(); w.go(3); w.ctx.indoorTrip.pos.z = -4; w.ctx.keloGroup.position.z = -4; await w.run(15);   // (held at the table's edge)
+  assert.ok(Math.abs(w.ctx.indoorTrip.pos.z + 2.3) < 0.1, `held at ${w.ctx.indoorTrip.pos.z}`);
+  clamp.position.set(w.ctx.indoorTrip.pos.x, 0.9, -2.1); w.look(); w.ctx.solid.recs.get(clamp).list.forEach(r => { r.moved = r.hand = -1e9; }); await w.run(40);   // (it lies there before him, long enough to be a thing like any other)
+  assert.notEqual(w.R.end, 'there'); assert.ok(w.ctx.indoorTrip.pos.z < -2.2, `at ${w.ctx.indoorTrip.pos.z}`);
+});
+test('a spot that lies deep in a thing that stays is given up after a short while, and a job kept three times over is let go', async () => {
+  const w = world(); w.add(4, 1, 2.4, 0, 0); w.look(); w.go(0); await w.run(40); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -1.4);
+  const run = outside(); run(`wayJob = { key: 'garden', fn: () => true, at: 0 }`); assert.deepEqual(JSON.parse(run('JSON.stringify([1, 2, 3, 4].map(() => { state.wayKept = null; return wayKeep(null); }))')), [true, true, true, false]);
+});
+test('a thing he could not bring to the Storehouse because the way stayed shut is not on its shelf: it stays on his list; with the way free it goes there as ever', async () => {
+  const go = async kept => { const run = outside(); run(`Object.assign(state, { isBusy: false, isPracticing: false, isBuilding: false, wayKept: null, unstoredItems: ['A kite'], belongings: [{ name: 'A kite', category: 'toy' }] }); storehouseHasPutAway = () => true; jobLaidFind = () => null; syncStoreCopies = () => []; storehouseSlotFor = () => null; setCarriedObject = () => {}; buildItemModel3D = () => ({ userData: {} }); renderStorehouseShelves3D = () => {}; var shelf = []; storePlaceNewCopy = n => { shelf.push(n); }; goIndoors = async (site, jobs) => { ${kept ? 'state.wayKept = { key: "putaway", at: Date.now() };' : ''} finishSkippedJobs(jobs); return false; }; var r = putAwayItems();`); return [await run('r'), JSON.parse(run('JSON.stringify([shelf, state.unstoredItems])'))]; };
+  assert.deepEqual(await go(true), [false, [[], ['A kite']]]); assert.deepEqual((await go(false))[1][0], ['A kite']);
+});

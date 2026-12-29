@@ -963,6 +963,9 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
       const h = c => { const dx = Math.abs(c % nx - tx), dz = Math.abs(((c / nx) | 0) - tz); return (dx + dz + (D - 2) * Math.min(dx, dz)) * 2.0; };   // (greedy: fast, and still his own way)
       // his preferences: off his lane costs a little more, and each cell a little noise of its own for this walk
       const cost = c => g[c] === 2 ? 1.0 : 1 + 0.9 * Math.abs(lat[c] / 255 - lane) + 0.3 * (((Math.imul(c ^ seed, 2654435761) >>> 0) % 1000) / 1000);
+      // (where he stood before something shut a while ago costs so much that he takes another street or the other side, when there is one)
+      const shut = (typeof laLifeNow !== 'undefined' && laLifeNow.shutAt || []).filter(q => Date.now() - q.t < LA_SHUT_MS), held = (x, z) => shut.some(q => Math.hypot(x - q.x, z - q.z) < 3);
+      const dear = c => (shut.length && held(M.x0 + (c % nx + 0.5) * M.cell, M.z0 + (((c / nx) | 0) + 0.5) * M.cell) ? 60 : 0);
       let hn = 0;
       const push = (c, f) => { let i = ++hn; while (i > 1 && hf[i >> 1] > f) { heap[i] = heap[i >> 1]; hf[i] = hf[i >> 1]; i >>= 1; } heap[i] = c; hf[i] = f; };
       const pop = () => { const top = heap[1], lc = heap[hn], lf = hf[hn--]; let i = 1; for (;;) { let j = i * 2; if (j > hn) break; if (j < hn && hf[j + 1] < hf[j]) j++; if (hf[j] >= lf) break; heap[i] = heap[j]; hf[i] = hf[j]; i = j; } heap[i] = lc; hf[i] = lf; return top; };
@@ -983,7 +986,7 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           if (M.asked > 40) { M.asked = 0; yield; }
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
-          const ng = gc + N8[q][2] * cost(n);
+          const ng = gc + N8[q][2] * cost(n) + dear(n);
           if (seen[n] === stamp && ng >= gs[n]) continue;
           seen[n] = stamp; gs[n] = ng; from[n] = c; push(n, ng + h(n));
         }

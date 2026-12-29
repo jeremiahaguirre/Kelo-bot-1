@@ -3428,6 +3428,10 @@ const walkStuck = { key: '', wp: null, bestD: Infinity, secs: 0, fails: 0 };
 
 function walkGiveUp(why) {
       const p = state.botPos;
+      if (typeof wayHold === 'function' && wayHold(why)) {   // (he stays with it and looks for another way: js/findaway.js)
+        currentPath = []; currentPathKey = ''; walkStuck.fails = 0; walkStuck.key = '';
+        return;
+      }
       state.walkBlocked = { x: Math.round(state.targetPos.x * 10) / 10, z: Math.round(state.targetPos.z * 10) / 10, at: Date.now(), why };
       state.targetPos = { x: p.x, z: p.z };
       currentPath = [];
@@ -3436,7 +3440,7 @@ function walkGiveUp(why) {
       walkStuck.key = '';
       if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
-      if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
+      if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function' && !(typeof wayIsKept === 'function' && wayIsKept(currentActivityKey))) {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);
       }
       if (!state.riding && !state.isSleeping) {
@@ -3785,6 +3789,7 @@ function keloWalkStep(h, st) {
         && !(typeof pushRouteOn === 'function' && pushRouteOn())) { keloSim.walking = false; state.isWalking = false; return; }
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
+      if (typeof wayStands === 'function' && wayStands()) { keloSim.walking = false; state.isWalking = false; return; }   // (the way is shut: js/findaway.js)
       const faced = keloFacedWork(dist);
       keloSim.walking = true;
       state.isWalking = true;

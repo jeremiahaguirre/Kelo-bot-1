@@ -7,9 +7,11 @@ A run that is stopped writes PAGE entries: take them out of results.json before 
 ## Cured (tests written, see "Tests" for what ran)
 1. Tire change: 45 game min at the tire changer (1350 s of 1662), the table's value is 10 (docs/JOB_TIMES.md, "garage tyres 10"; brakes, engine, weld, battery had theirs). js/machines.js WS_CYCLES.garage.
 2. A bicycle wore an engine and oil, and he would pull and rebuild a mountain bike's engine: js/garage.js garageNoEngine, js/maintenance.js maintServiceLines. The entries garage:engine/oil/battery mountain bike leave the list with it.
-3. (being played) Hydraulic refill at the dump truck: he was sent into the gap behind the cab and stood 35 s in the oil dolly. js/oilchange.js oilSpec S.fill, oilDollyFill.
+3. Hydraulic refill at the dump truck, he 34.6 s in the oil dolly's lever: he was sent into the gap behind the cab and drifted there (js/skins.js skinStepBack keeps his head clear). js/oilchange.js oilSpec S.fill (outside the body), OIL_DOLLY_BY. Played from the refill on, truck and wrecker: 0 s there.
+4. (being played) The wrecker's oil change, 0.6 s in its side: S.fill for the other jobs on the column lifts too, measured.
 ## Open
-battery KX308 straight after brakes KX308: false every time (136.7 s, he cannot back it to the hall's back door); battery after battery works. Probe: XJ=.claude/handoffs/every-job/pair.js --only '^probe:pair'.
+battery KX308 straight after brakes KX308: false every time (136.7 s, he cannot back it to the hall's back door); battery after battery works. Cause: driving, not the garage (told the coordinator for Driving #74): a planned manoeuvre puts it 4 cm into the parked dump truck, then no plan may start. Live false too. Play: XJ=.claude/handoffs/every-job/after.js --group 2 --only '^(garage:brakes KX308 excavator|probe:battery after)$'.
+Probes there: hyd.js (refill), map.js (where he can stand), who.js (what code moves him), obj.js (what he is in).
 Oil change at the wrecker: he 0.6 s at (83.5,-127.9). Live beside: only the refill, the wrecker's oil change and the pair.
 Merge trial/update4c before closing (seven tests "the board line's ways on floor 1" fail on the base, cured there).
 ## First play of the 22, each alone, LA on, seed 7, touches on (build 0b54cabf5 with the tire change cured, tires pickup without it)

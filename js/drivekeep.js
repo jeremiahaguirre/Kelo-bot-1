@@ -98,6 +98,9 @@ function driveStandStill() {
       state.targetPos = { x: state.botPos.x, z: state.botPos.z };
       if (typeof currentPathKey !== 'undefined') currentPathKey = '';
     }
+// Where it stands goes into the record, which else keeps the place the drive began at till it ends: a game saved in the wait and opened again had the
+// truck back there, and its trailer on the pass
+function driveStandsHere(v) { v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2; }
 function driveKeepSleep(ms) { return new Promise(done => { const t0 = driveGameMs(); const f = () => (driveGameMs() - t0 >= ms || !vehFramesRunning() ? done() : setTimeout(f, 100)); f(); }); }
 function driveKeepName(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }
 
@@ -116,7 +119,7 @@ async function driveSeeToHimself(v) {
       const flags = ['isBusy', 'isBuilding', 'isPracticing', 'isCollectingMail'], was = flags.map(k => state[k]), seat = [state.ridingSpeed, state.ridingMode, state.moodEmoji, state.moodTitle];
       drvNote('keep-need', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
       state.speechBubble = `I have to see to myself first. The ${driveKeepName(v)} waits here, and I'll be back.`;
-      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
+      driveStandsHere(v);
       state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; renderVehicles3D();
       await vehClimbOut(v); state.targetPos = { ...state.botPos };
       flags.forEach(k => { state[k] = false; });
@@ -198,11 +201,13 @@ async function driveKeepOn(v, to, K) {
           bare = await driveWayNow(v, to, true);
           if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); driveNone = { v: v.id, to: { x: to.x, z: to.z }, at: driveGameMs(), key: '' }; state.speechBubble = `There is no way there for the ${driveKeepName(v)}, not even with the roads empty.`; state.moodTitle = `No way there with the ${driveKeepName(v)}`.slice(0, 80); return; }
           shutAt = driveGameMs(); lookedAt = shutAt;
+          driveStandsHere(v);
           drvNote('keep-wait', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
           state.speechBubble = `There's no way through with the ${driveKeepName(v)} just now. I'll wait here and go on as soon as it's clear.`;
           state.moodTitle = card;
           if (typeof renderAllUI === 'function') renderAllUI();
         }
+        if (Math.hypot(v.x - state.botPos.x, v.z - state.botPos.z) > 1) driveStandsHere(v);   // (beside the road now)
         const waited = driveGameMs() - shutAt;
         if (!aside && waited > KEEP_ASIDE_MS) {
           aside = true;
@@ -234,6 +239,15 @@ async function driveKeepOn(v, to, K) {
         }
       }
       } finally { cardOff(); }
+    }
+// A leg that is not driven by driveVehicle (js/trips.js tripDrive): is the way shut by what may drive off again? Then he waits as above. True: it was
+// shut and is open now, on with the leg; false: not that, or he is not in it any more
+async function driveWaitOpen(v, to) {
+      const type = v && vehicleTypeFor(v.name);
+      if (!type || !/^(land|snow)$/.test(type.mode) || state.riding !== v.id || (await driveWayNow(v, to)) !== null || !(await driveWayNow(v, to, true))) return false;
+      let open = false;
+      await driveKeepOn(v, to, { there: () => open, began: Date.now(), move: false, had: true, go: async () => { open = true; } });
+      return open && state.riding === v.id;
     }
 // His own machine out of the way: home to its place, or beside the road. Called with nobody at a wheel
 async function driveOutOfWay(o) {

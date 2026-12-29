@@ -2391,7 +2391,7 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         return rigged !== null ? rigged : beside && (Boolean(nose) || short <= (gaveUp && !besideTaken ? DRIVE_GAVE_UP_TOLERANCE : DRIVE_ARRIVE_TOLERANCE));
       };
       // (held up on the way: round it, another way, or he waits and goes on, to the same place, js/drivekeep.js)
-      const mayKeep = type.mode === 'land' && !own && !(opts && opts.oneOf) && !towArtic && (rigged === null || (opts.rig && opts.rig.load)) && typeof driveKeepOn === 'function' && state.riding === v.id;
+      const mayKeep = /^(land|snow)$/.test(type.mode) && !own && !(opts && opts.oneOf) && !towArtic && (rigged === null || (opts.rig && opts.rig.load)) && typeof driveKeepOn === 'function' && state.riding === v.id;
       if (mayKeep) {
         const size0 = mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
         await driveKeepOn(v, to, {

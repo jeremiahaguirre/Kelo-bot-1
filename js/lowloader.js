@@ -1540,7 +1540,7 @@ async function llCarryRun(v, ll, K) {
       // (stopped short with the trailer straight behind it, and the machine can go on from there by itself: down it comes. It stayed on the
       // deck, and every next try stopped at the same place, BUG-572)
       const offX = ll.x + Math.cos(ll.rotY || 0) * (rampFoot - gl), offZ = ll.z - Math.sin(ll.rotY || 0) * (rampFoot - gl);
-      const here = short && K.drops && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
+      const here = short && K.drops && Math.abs(m.userData.llArtic || 0) <= 0.2 && !llUnderHall(offX, offZ) && llStandsFree(v, offX, offZ, (ll.rotY || 0) + Math.PI / 2) && (await llTracksOn(v, { x: offX, z: offZ, r: 1 }, foot));
       if (here) maintNote('lowloader-drop-here', { id: v.id, at: [+offX.toFixed(1), +offZ.toFixed(1)] });
       if (short && !here) {
         state.speechBubble = `The low-loader stopped short of ${to.name}. The ${plain(v)} stays chained on it; I'll finish the haul later.`;
@@ -1662,7 +1662,14 @@ async function lowloaderTransport(v, to, job) {
     }
 // The land round the place it goes to, looked over before the way there is planned: what was built there since is on the map then
 const LL_LAND = 90;
+// Room there for the whole machine, by what is drawn: stopped short, the rig let the excavator down into the wall of the rail bridge's ramp
+function llStandsFree(v, x, z, h) {
+      const cm = vehicleMeshes[v.id]; if (!cm || typeof vsPoseHits !== 'function' || !vsReady()) return true;
+      if (typeof vsLookAt === 'function') vsLookAt([{ x, z }], 12);
+      const s = drvSize(v, cm); return vsPoseHits(v, x, z, h, { len: s.len, half: s.half, cx: s.cx || 0 }, 0.1) === 0;
+    }
 async function llLookOver(p) { if (typeof vsLandAgain === 'function') await vsLandAgain(p.x - LL_LAND, p.z - LL_LAND, p.x + LL_LAND, p.z + LL_LAND); }
+const LL_HAUL_LEAST = 70;   // units: the loading alone takes four minutes
 const LL_TRACKS_SHARE = 2 / 3;   // of the way to the site (that haul: 0.73 at the least; the excavator with LA: 0.61)
 async function llTransportRun(v, to, job) {
       const plain = n => (typeof plainItem === 'function' ? plainItem(n.name) : n.name).toLowerCase();
@@ -1696,7 +1703,9 @@ async function llTransportRun(v, to, job) {
         // (none, or only so far off that it is most of the way to the site on its tracks already: all the way on its tracks then, as the
         // excavator to the dig. It stayed where it was and the road was never built, or went 160 u to be hauled 60, BUG-572. At half the way
         // the excavator with LA, 156 of 255 u from its loading place, crawled all of it: the rig hauls it the rest)
-        if (!place || Math.hypot(place.x - v.x, place.z - v.z) > Math.hypot(to.x - v.x, to.z - v.z) * LL_TRACKS_SHARE) {
+        // (nor out to a place to be hauled less than LL_HAUL_LEAST from there: the excavator crawled 84 u to one beside the rail bridge for a haul of 61, and the
+        // loaded rig could not turn out of that yard)
+        if (!place || Math.hypot(place.x - v.x, place.z - v.z) > Math.hypot(to.x - v.x, to.z - v.z) * LL_TRACKS_SHARE || (place.move && Math.hypot(to.x - place.x, to.z - place.z) < LL_HAUL_LEAST)) {
           state.speechBubble = `There's no open ground near the ${plain(v)} for the low-loader to load it, so it goes there on its own tracks. Slowly.`;
           maintNote('lowloader-no-load-place', { id: v.id, at: [+v.x.toFixed(1), +v.z.toFixed(1)] });
           delete v.llHaul;

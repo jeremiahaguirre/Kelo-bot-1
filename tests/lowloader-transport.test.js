@@ -110,6 +110,15 @@ describe('low-loader transport: a working tracked machine between sites', () => 
     assert.ok((await go(0.612)).includes('rig to machine')); assert.deepEqual(await go(0.75), ['own tracks']);
   });
   // (it stayed where it was until 2026-12-25: a road of his was then staked and never built, BUG-572)
+  it('never out to a place to be hauled a stone\'s throw from there: on its own tracks then (rail bridge, 2026-12-29)', async () => {
+    const go = async least => { const ctx = setup(); runInCtx(ctx, `llLoadPlace = async (v, ll, to) => ({ x: to.x - ${least}, z: to.z, rotY: 0, back: false, move: true, cost: 1 });`); return [...(await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -160 }, 'x').then(() => order.slice())`))]; };
+    assert.deepEqual(await go(68), ['own tracks']); assert.ok((await go(90)).includes('rig to machine'));
+  });
+  it('stopped short where the machine would stand in something: not let down there', async () => {
+    const ctx = setup(); runInCtx(ctx, `var shortBy = 30; drvPlanFor = async () => [{ x: 1, z: 1 }]; llStandsFree = () => false;`);
+    const r = await runInCtx(ctx, `driveVehicle(state.vehicles[1], { x: 250, z: -40 }, 'x').then(res => ({ res, load: state.vehicles[0].load, notes: maintLog.map(n => n.what) }))`);
+    assert.equal(r.res, false); assert.ok(r.load, 'still on the deck'); assert.ok(![...r.notes].includes('lowloader-drop-here'));
+  });
   it('no open place near it at all: not loaded, it goes on its own tracks', async () => {
     const ctx = setup();
     runInCtx(ctx, `openGroundAt = () => false;`);

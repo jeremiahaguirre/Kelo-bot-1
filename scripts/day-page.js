@@ -23,7 +23,7 @@
     for (const r of state.requestsToUser || []) if (!asked.has(r.id)) { asked.add(r.id); j('ASK', { w: s(r.requestedGear || r.title, 100), why: s(r.why || r.question, 60) }); }
     // STALE: the card names a doing while he is free, on his feet or in a chair, in no pose, for over 2.5 s
     const over = keloIsFree() && !state.isBrowsing && !state.isWalking && !state.riding && (state.microPose || 'normal') === 'normal' && d < 0.02 && /^[A-Z][a-z]+ing\b|^Learned/.test(c) && !/^(Sitting in|Going|Heading|Walking)/.test(c);
-    if (over) { staleS += dt; if (staleS > 2.5 && !staleTold) { staleTold = true; j('STALE', { c, at: at() }); } } else { if (staleTold) j('STALEEND', { s: +staleS.toFixed(1) }); staleS = 0; staleTold = false; }
+    if (over) { staleS += dt; if (staleS > 2.5 && !staleTold) { staleTold = true; j('STALE', { c, at: at(), why: [Math.round(Math.hypot(state.targetPos.x - state.botPos.x, state.targetPos.z - state.botPos.z) * 10) / 10, keloClipActive(), !!carriedObject, indoorTrip.active, interiorVisitNow && [!!interiorVisitNow.readyAt, interiorVisitNow.leaving], laTrip.phase].join() }); } } else { if (staleTold) j('STALEEND', { s: +staleS.toFixed(1) }); staleS = 0; staleTold = false; }
     if (state.isSleeping && !slept) j('SLEEP', { at: at(), c }); slept = state.isSleeping;
     const h = Math.floor(sec() / 1250); if (h !== hr) { hr = h; const A = typeof agendaOpenTasks === 'function' ? agendaOpenTasks() : []; j('HOUR', { money: Math.round(Number(state.wallet && state.wallet.balance !== undefined ? state.wallet.balance : state.wallet) * 100) / 100, needs: ['health', 'fullness', 'hydration', 'happiness'].map(k => Math.round(state[k])).join('/'), open: A.map(t => s(t.title, 40) + (t.waitingFor || t.blocker ? '*' : '')).slice(0, 6), things: ownedItemNames().length, made: (state.creations || []).length, projects: s(Object.keys(state.projectsDone || {}).length || (state.projects || []).length), idle: Math.round(total.idle), foot: Math.round(total.foot), ride: Math.round(total.ride), work: Math.round(total.work) }); }
   };
@@ -34,7 +34,7 @@
     for (const r of (state.requestsToUser || []).slice()) { if (r.fulfilled || r.declined || r.category === 'code') continue; if (!wrote.has(r.id)) { wrote.set(r.id, C.now); continue; } if (C.now - wrote.get(r.id) < WAIT) continue;
       const list = r.category === 'bomlist' ? sendBomList : r.category === 'joblist' ? sendRoadworkList : null; let how = 'list';
       if (list) { try { list(r.id); } catch (e) { how = 'error ' + (e && e.message); } }
-      else { renderAllUI(); const b = [...document.querySelectorAll(r.isToolRequest ? '.deliver-request-btn' : '.preset-answer-btn')].find(b => b.getAttribute('data-req-id') === r.id); how = b ? 'button' : 'no button'; if (b) b.click(); }
+      else { const v = menuTabVisible; menuTabVisible = () => true; try { renderRequestsTab(); } finally { menuTabVisible = v; } const b = [...document.querySelectorAll(r.isToolRequest ? '.deliver-request-btn' : '.preset-answer-btn')].find(b => b.getAttribute('data-req-id') === r.id); how = b ? 'button' : 'no button'; if (b) b.click(); }
       j('ANSWER', { w: s(r.requestedGear || r.title, 100), how, ok: +Boolean(r.fulfilled) }); wrote.set(r.id, C.now); return; } };   // (one letter each time, as by hand; a list sent in part comes up again after the same wait)
   let last = 0; C.go = async ms => { await go(ms); if (C.now - last >= 250) { const dt = Math.min(0.6, (C.now - last) / 1000); last = C.now; tick(dt); answer(); } };
 }

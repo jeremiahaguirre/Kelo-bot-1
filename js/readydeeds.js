@@ -63,7 +63,7 @@ function readyDeedsNow() {
     }
 // What he does by himself rests after he has done it (js/loopguard.js): sitting by the lake, the ripples and the ice are the same shore. With everything
 // at rest he goes back to what he did longest ago
-const READY_REST = { 'shore-sit': 'shore', 'shore-ripples': 'shore', 'shore-ice': 'shore', stars: 'shore' };
+const READY_REST = { 'shore-sit': 'shore', 'shore-ripples': 'shore', 'shore-ice': 'shore', stars: 'shore', 'look:the lakeshore': 'shore', 'look:the mountain slope': 'overlook' };
 function readyRestName(deed) { return 'deed:' + (READY_REST[deed.key] || (deed.key === 'think' ? 'think:' + String(deed.about).toLowerCase() : deed.key)); }
 function readyOpen(deed) { return typeof pursuitResting !== 'function' || !(pursuitResting(readyRestName(deed)) || (deed.key === 'think' && activityCoolingDown('thinking'))); }
 function readyDeedsOpen() {
@@ -113,7 +113,7 @@ function idleCardTick(now = Date.now()) {
       const v = typeof interiorVisitNow !== 'undefined' && interiorVisitNow && interiorVisitNow.readyAt && !interiorVisitNow.leaving ? interiorVisitNow : null;
       const inside = typeof indoorTrip !== 'undefined' && indoorTrip.active;
       const idle = keloIsFree() && !state.isBrowsing && !state.isWalking && !state.riding && !state.isSleeping && !state.isCollectingMail && (state.microPose || 'normal') === 'normal'
-        && !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1) && (!inside || v) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
+        && (v || !(q && p && Math.hypot(q.x - p.x, q.z - p.z) > 1)) && (!inside || v) && !(typeof laTrip !== 'undefined' && laTrip.phase && laTrip.phase !== 'home')
         && (v || !(typeof keloClipActive === 'function' && keloClipActive())) && !(typeof carriedObject !== 'undefined' && carriedObject && /^(Carrying|Bringing|Taking)\b/.test(t));
       if (!idle || t !== idleCard.was) { idleCard.was = t; idleCard.since = now; return false; }
       if (now - idleCard.since < 1500 || !IDLE_CARD_OVER.test(t) || (v && /^Sitting in (NetNode|the cafe)$/.test(t))) return false;
@@ -122,6 +122,36 @@ function idleCardTick(now = Date.now()) {
       return true;
     }
 if (typeof perfEvery === 'function') perfEvery(500, idleCardTick);
+
+// Everything he likes to do is at rest and nothing is to be done: he takes it easy, sitting by the lake (in the rain and the snow at the cafe), free for
+// whatever comes up. Doing the round of the same eight places again every half hour was the other way (BUG-704)
+const takingEasy = { on: false };
+function takeItEasy() {
+      if ((typeof hasLLMKey === 'function' && hasLLMKey()) || typeof pbSubjects !== 'function' || pbSubjects().length) return false;
+      if (takingEasy.on) return true;
+      if (typeof interiorVisitNow !== 'undefined' && interiorVisitNow && !interiorVisitNow.leaving) return true;   // (he sits already)
+      if (isRaining() || lakeFrozen()) { directKeloToActivity('cafe', 'Nothing has to happen right now. I will sit here a while.', 'Taking It Easy'); return true; }
+      (async () => {
+        state.isBusy = true;
+        try {
+          const at = TOWN_LOCATIONS.shoreline;
+          state.currentLocKey = 'custom'; state.customPlaceName = 'the lakeshore'; state.microPose = 'normal';
+          state.moodEmoji = '😌'; state.moodTitle = 'Walking to the lakeshore'; state.speechBubble = 'Nothing has to happen right now. I will sit by the water.'; renderAllUI();
+          if (!(await walkThere({ x: at.x, z: at.z }, 'the lakeshore'))) return;
+          state.botRotY = 0; state.microPose = 'procedural_custom'; state.proceduralMotion = { clip: 'sitGround' };
+          state.moodTitle = 'Taking it easy by the lake'; takingEasy.on = true; renderAllUI();
+        } finally { state.isBusy = false; }
+      })();
+      return true;
+    }
+// (up again as soon as anything else begins)
+function takingEasyTick() {
+      if (!takingEasy.on) return;
+      const p = state.botPos, q = state.targetPos, mine = state.microPose === 'procedural_custom' && state.proceduralMotion && state.proceduralMotion.clip === 'sitGround';
+      if (mine && keloIsFree() && !state.isWalking && !(q && Math.hypot(q.x - p.x, q.z - p.z) > 1)) return;
+      takingEasy.on = false; if (mine) state.microPose = 'normal';
+    }
+if (typeof perfEvery === 'function') perfEvery(200, takingEasyTick);
 
 // Do one: he walks there, turns to it, does it, and it is written down once it is done. what: the diary's words (js/procbrain.js)
 async function doReadyDeed(deed, originLabel = 'Own Whim', what = '') {

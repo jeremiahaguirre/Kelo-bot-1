@@ -3193,6 +3193,7 @@ function runAutonomousLifeTick() {
         tryKey('browse', () => browseInternet(null, 'Own Curiosity'));
         return;
       }
+      if (typeof takeItEasy === 'function' && takeItEasy()) return;
       const openEndedChance = hasLLMKey() ? 0.85 : 0.6;
       if (Math.random() < openEndedChance) {
         decideNextAction(null, 'Free Will');

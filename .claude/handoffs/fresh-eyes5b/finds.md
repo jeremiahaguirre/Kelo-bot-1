@@ -147,3 +147,18 @@ Live: main 5d6b655, a new game, seed 7, day 200, only its log to second 13200 (1
 | 705 cards | seed 7, 11496 (soup outside), 21780 (campfire story, no fire); seed 23, 8254 (gloves already off) | not looked at |
 | 706 welding never done, no farm work | seed 7, plans to weld 18 times from 11:55 to 14:20, welds never; seed 23, 5202 to 21758 no farm work at all | not known: one line at 4200 s says "Welding a mushroom dome", but he stood at NetNode's door (1.3,4.7) then, so it is no proof he welded |
 | 707 jumping ground, things in the air | seed 23, 8098 to 8100 (hole and mound), 21126 (ripples in a dry hole); seed 7, 21898 (green ball half through the cafe's wall), 13570 (yellow-green bar) | not looked at |
+
+BUG-699, the printer: held.x.js on this build, same save and seed: his hands are empty from 3445 s; at 4352 he is at the Post Office, unwraps the gift "A 3D printer" and from 4357.3 it is in his hands. In the day itself he had it already at 4320. Live at 4400 s was still in LA, so live says nothing about it.
+
+## seed 23, 25190 to 30000 s (20:59 to 23:40, the end), by a helper. To bed 28980, asleep 28988 to 29142 (23:06, 5 game minutes), then up and on. No farm work; 0 page errors in the whole day
+| second | place | what | whose |
+|---|---|---|---|
+| 27460 to 29342, 29890 on | north yard, runway | too dark, middle brightness 12 to 24, down to 9; no beam from dump truck, tow truck, paver (LOOK.dark is not in this build; it lifts a low moon too, not played there) | light |
+| 28012, 29244 | (15,-104) | getting out of dump and tow truck: black picture 4 s | camera |
+| 27252 to 27328 | north freight lift, forklift | brown slab over the picture, then the view from straight above | camera |
+| 25544, 27462, 27786, 28790 | Workshop's corner (57..65,-3..3) | wall before the lens, once he is wholly hidden | camera |
+| 29742 | NetNode's chair | the broken balloon basket, bigger than he is, pops into his arms | hands |
+| 27086 to 27108, 27742 | north floor 2, garden | "Onto the pallet" with empty hands; later the drone arm in the garden while its box stands in the hangar | hands, mind |
+| 29560, 29592 | campfire | the bench half as wide on the way back | hands |
+| 28480, 28676 | shore by NetNode | two hard white strips shine in the dark | water or ground |
+Looked right: SLS unloading and depowdering, gloves on and off, carrots, the campfire with a fire (28140, 28390).

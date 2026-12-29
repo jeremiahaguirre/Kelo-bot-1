@@ -1512,6 +1512,8 @@ function driveWayLeft(p, to) {
       for (const q of W) { L += Math.hypot(q.x - a.x, q.z - a.z); a = q; }
       return L;
     }
+// left units now, was a moment ago (Infinity: the first way), d straight there
+function driveMuchLonger(left, was, d) { return state.riding && !(typeof manState !== 'undefined' && manState.traj && manState.traj.exact) && state.ridingMode === 'land' && (Number.isFinite(was) ? left > was + 100 : left > 1.5 * d + 120); }
 function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
       return new Promise(resolve => {
         const t0 = driveGameMs();
@@ -1551,10 +1553,11 @@ function waitForDriveArrival(maxMs = 600000, stallMs = 40000, onCheck = null) {
           // (suddenly very much longer: what stands there may drive off again, js/drivekeep.js)
           if (Number.isFinite(left)) {
             if (state.riding && typeof drvState !== 'undefined') drvState.keepHad = { ride: state.riding, x: tp.x, z: tp.z, at: Date.now() };
-            const at = leftWas; if (!manoeuvring) leftWas = left;
-            if (Number.isFinite(at) && left > at + 100 && !manoeuvring && state.riding && state.ridingMode === 'land' && typeof driveLongWay === 'function') {
+            const at = leftWas; leftWas = left;
+            if (driveMuchLonger(left, at, d) && typeof driveLongWay === 'function') {
               const v = (state.vehicles || []).find(o => o.id === state.riding);
-              driveLongWay(v, { x: tp.x, z: tp.z }, left, at).catch(e => console.warn('drive: a long way round', e)).then(() => {
+              driveLongWay(v, { x: tp.x, z: tp.z }, left, at).catch(e => console.warn('drive: a long way round', e)).then(waited => {
+                if (!waited) { lastAt = driveGameMs(); setTimeout(check, 100); return; }
                 if (state.riding) state.targetPos = { x: tp.x, z: tp.z };
                 if (typeof currentPathKey !== 'undefined') currentPathKey = '';
                 best = Infinity; least = Infinity; leftWas = Infinity; dWas = Infinity; lastAt = driveGameMs(); setTimeout(check, 100);
@@ -2033,12 +2036,18 @@ const DRIVE_PAST_STALL_MS = 30000;
 async function drivePassing(v, wp, last = false) {
       const mesh = vehicleMeshes[v.id], me = typeof drvSize === 'function' && mesh ? drvSize(v, mesh) : null, wide = Math.max(8, ((me && me.turnR) || 0) + 1);
       state.targetPos = { x: wp.x, z: wp.z };
-      let best = Infinity, bestAt = driveGameMs();
+      let best = Infinity, bestAt = driveGameMs(), was = Infinity;
       while ((state.riding === v.id || driveAtGate()) && vehFramesRunning()) {
         if (driveAtGate()) { best = Infinity; bestAt = driveGameMs(); await new Promise(r => setTimeout(r, 250)); continue; }
         const d = Math.hypot(wp.x - state.botPos.x, wp.z - state.botPos.z), now = driveGameMs();
         if (d < (last ? Math.max(2, arrivalNear(state.targetPos)) : wide) || (best < wide && d > best + 3)) return true;
         if (d < best - 0.4) { best = d; bestAt = now; }
+        // (suddenly a very long way there: what stands there may drive off again, js/drivekeep.js)
+        const left = driveWayLeft(state.botPos, wp);
+        if (Number.isFinite(left)) {   // (already as it begins to turn round for it)
+          if (driveMuchLonger(left, was, d) && typeof driveLongWay === 'function' && await driveLongWay(v, { x: wp.x, z: wp.z }, left, was)) { state.targetPos = { x: wp.x, z: wp.z }; if (typeof currentPathKey !== 'undefined') currentPathKey = ''; best = Infinity; bestAt = driveGameMs(); }
+          was = left;
+        }
         if (now - bestAt > DRIVE_PAST_STALL_MS) return false;
         await new Promise(r => setTimeout(r, 50));
       }

@@ -1392,6 +1392,7 @@ async function drvPlanFor(v, to, o = {}) {   // (o.bare: as if no vehicle stood 
       const A = drvAhead, got = new Map(), m = typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[v.id] : null;
       if (!drvWayAsk || !m || (drvSize(v, m).artic && !o.grid)) return undefined;
       const bare = o.bare === undefined ? null : o.bare, gone = q => bare !== null && Boolean(q.parkedMachine) && (bare === true || q.parkedMachine === bare);
+      let wide = null;
       // (as if he sat in it, for the length of a slice; everything a question leaves behind is put back)
       const seated = f => {
         const M = typeof manState !== 'undefined' ? manState : null, S = state, was = { riding: S.riding, ridingMode: S.ridingMode, botPos: S.botPos, botRotY: S.botRotY, speechBubble: S.speechBubble };
@@ -1399,17 +1400,19 @@ async function drvPlanFor(v, to, o = {}) {   // (o.bare: as if no vehicle stood 
         Object.assign(S, { riding: v.id, ridingMode: 'land', botPos: { x: v.x, z: v.z }, botRotY: (v.rotY || 0) + Math.PI / 2 });
         for (const k in drvState) delete drvState[k];
         Object.assign(drvState, { rev: false, holdSince: 0, lastStop: 0 }); if (o.grid) drvState.noLeadIn = drvState.wholeWay = true;
-        const bareWas = typeof driveBare !== 'undefined' ? driveBare : null; if (bare !== null) driveBare = bare;
+        const bareWas = typeof driveBare !== 'undefined' ? driveBare : null; if (bare !== null) driveBare = bare; const wideWas = drvWideOn; if (o.grid) drvWideOn = wide;
         // (its own parked box, and what is drawn round him as he stands there, itself among it: neither is there while he drives, js/solid.js solidYardFrame)
         if (obs.some(q => q.drawn || q.parkedMachine === v.id || gone(q))) worldObstacles = obs.filter(q => !q.drawn && q.parkedMachine !== v.id && !gone(q));
         Object.assign(A, { on: true, got, job: null }); currentPathPartial = false;
         try { return f(); } finally {
           if (bare !== null) driveBare = bareWas;
+          if (o.grid) { wide = drvWideOn; drvWideOn = wideWas; }
           Object.assign(S, was); for (const k in drvState) delete drvState[k]; Object.assign(drvState, D);
           if (M) { for (const k in M) if (!(k in man)) delete M[k]; Object.assign(M, man); }
           currentPathPartial = partial; drvLastRoute = last; worldObstacles = obs; [A.on, A.got, A.job] = a; drvLog.length = 0; drvLog.push(...notes);
         }
       };
+      // (the way kept from the drive under way is not this question's, js/drivekeep.js: asked as if nothing stood there it gave the long way round it)
       let job = null;
       for (let n = 0, most = DRV_ASK_ROUNDS * (o.grid ? 6 : 1); n < most;) {
         const r = seated(() => {

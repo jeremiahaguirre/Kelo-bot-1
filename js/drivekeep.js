@@ -172,15 +172,16 @@ async function driveOutOfWay(o) {
       return gone();
     }
 // The way he follows has just become very much longer (something stands across it and the new way goes far round): he waits a little
-// first. left, was: units still to go now and a moment ago
+// first. left, was: units still to go now and a moment ago. True: he waited
 async function driveLongWay(v, to, left, was) {
-      if (!v || !(left > was + KEEP_LONG.more && left > was * KEEP_LONG.times)) return;
+      if (!v) return false;
       const S = drvState, t0 = driveGameMs();
-      if (S.keepLong && S.keepLong.ride === v.id && Math.hypot(S.keepLong.x - to.x, S.keepLong.z - to.z) < 1) return;   // (once a drive)
+      if (S.keepLong && S.keepLong.ride === v.id && Math.hypot(S.keepLong.x - to.x, S.keepLong.z - to.z) < 1) return false;   // (once a drive)
       S.keepLong = { ride: v.id, x: to.x, z: to.z };
       const bare = await driveWayNow(v, to, true);
-      if (!bare || bare.len > left - KEEP_LONG.more) return;   // (as long with nothing standing there: not that)
-      drvNote('keep-long', { left: Math.round(left), was: Math.round(was) });
+      if (!bare || bare.len > left - KEEP_LONG.more || left < bare.len * KEEP_LONG.times) return false;   // (as long with nothing standing there: not that)
+      if (typeof manState !== 'undefined' && manState.traj && !manState.traj.exact) { manState.traj = null; manState.tried = ''; }   // (it had begun to turn round for the long way)
+      drvNote('keep-long', { left: Math.round(left), was: Number.isFinite(was) ? Math.round(was) : undefined, bare: Math.round(bare.len) });
       state.speechBubble = 'Something is in the way, and it\'s a long way round. I\'ll give it a moment.';
       while (state.riding === v.id && vehFramesRunning() && driveGameMs() - t0 < KEEP_LONG.ms) {
         driveStandStill();
@@ -189,4 +190,5 @@ async function driveLongWay(v, to, left, was) {
         if (q && q.len < left - KEEP_LONG.more) break;
       }
       drvNote('keep-long-end', { after: Math.round((driveGameMs() - t0) / 1000) });
+      return true;
     }

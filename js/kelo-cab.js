@@ -59,7 +59,7 @@ const KELO_RAIL_DROP = 0.6;   // (with a rail each side he holds them this part 
 // his arms and trunk were that much nearer to the cab (the grader's 1.1 s in its open door's glass). (The tow truck's marks are made so: js/towtruck.js)
 const KELO_STEP_BALL = { combine: 0.107, forklift: 0.166, excavator: 0.031, grader: 0.18, tractor: 0.147, graintruck: 0.145, lowloader: 0.15, roller: 0.12, paver: 0.15, tandemroller: 0.12 };
 // Steps he takes inside, between the top step and the seat (metres, model frame): hip, where his hip joints go; foot, the middle of where his feet
-// stand; turn, how far he has turned from facing the cab's side (0) to the seat's way (1); back, the same on his way out, where it is another;
+// stand (off: the same on his way out, where it is another); turn, how far he has turned from facing the cab's side (0) to the seat's way (1); back, the same on his way out, where it is another;
 // inner: 'in' or 'out', that way the other foot goes first between there and the seat; quick: the turn into the seat's way is done in that share of the last stretch. Straight from the step to the seat he went through what
 // stands between: the row-crop tractor's mudguard, the excavator's window, the paver's hopper wall (BUG-541)
 const KELO_CAB_IN = {
@@ -75,7 +75,7 @@ const KELO_CAB_IN = {
   combine: [{ hip: [2.608, 2.86, -0.486], foot: [2.669, 2.31, -0.5], turn: 0.2, back: 0.905 }, { hip: [2.359, 2.93, -0.409], foot: [2.54, 2.31, -0.345], turn: 0.95, back: 0.995 }],
   excavator: [{ hip: [0.38, 1.439, -0.949], foot: [0.415, 0.94, -0.995], turn: 0.276, back: 0.225 }, { hip: [0.32, 1.497, -0.635], foot: [0.331, 0.94, -0.665], turn: 0.954, back: 0.95 }],
   grader: [{ hip: [-0.549, 2.157, -0.73], foot: [-0.541, 1.51, -0.876], turn: 0.447, back: 0.643 }, { hip: [-0.621, 2.264, -0.53], foot: [-0.255, 1.51, -0.385], turn: 0.817, back: 0.875, inner: 'in' }],
-  dozer: [{ hip: [-0.52, 2.11, -0.5], foot: [-0.39, 1.56, -0.61], turn: 0.22, back: 1 }, { hip: [-0.55, 2.11, -0.1], foot: [-0.43, 1.56, -0.1], turn: 0.9, back: 0.89, inner: 'out' }],
+  dozer: [{ hip: [-0.52, 2.11, -0.5], foot: [-0.3, 1.56, -0.48], off: [-0.542, 1.56, -0.61], turn: 0.22, back: 1 }, { hip: [-0.55, 2.11, -0.1], foot: [-0.43, 1.56, -0.1], off: [-0.411, 1.56, -0.1], turn: 0.9, back: 0.89, inner: 'out' }],
   roller: [{ hip: [-0.12, 1.50, -0.44], foot: [0.36, 0.955, -0.40], turn: 0.1, back: 1, quick: 0.4, inner: 'in' }],
   paver: [{ hip: [-1.094, 2.355, -1.035], foot: [-1.105, 1.55, -1.263], turn: 0.282, back: 0.205 }, { hip: [-1.21, 2.136, -0.679], foot: [-0.945, 1.55, -0.828], turn: 0.892, back: 0.7 }],
   tandemroller: [{ hip: [0.548, 1.767, -0.437], foot: [0.542, 1.23, -0.387], turn: 0.55, back: 0.413, inner: 'in' }],
@@ -421,7 +421,7 @@ function keloCabOf(m) {
       C.straddle = Boolean(A.foot_L && A.foot_R) && fz('foot_L') * fz('foot_R') < 0 && Math.min(Math.abs(fz('foot_L')), Math.abs(fz('foot_R'))) > 0.25 * 1.6;
       // (over a rim or a saddle, or where his bar would be too far: close by the steps and straight on)
       C.aside = KELO_STEP_ASIDE[drawn] || 0;
-      C.ins = C.basket || C.straddle ? [] : (KELO_CAB_IN[drawn] || []).map(p => ({ root: new THREE.Vector3(...p.hip).multiplyScalar(1.6).add(_kcbV.set(0, -KELO_LEG_Y, 0)), foot: new THREE.Vector3(...p.foot).multiplyScalar(1.6), turn: p.turn, back: p.back === undefined ? p.turn : p.back, inner: p.inner, quick: p.quick }));
+      C.ins = C.basket || C.straddle ? [] : (KELO_CAB_IN[drawn] || []).map(p => ({ root: new THREE.Vector3(...p.hip).multiplyScalar(1.6).add(_kcbV.set(0, -KELO_LEG_Y, 0)), foot: new THREE.Vector3(...p.foot).multiplyScalar(1.6), off: new THREE.Vector3(...(p.off || p.foot)).multiplyScalar(1.6), turn: p.turn, back: p.back === undefined ? p.turn : p.back, inner: p.inner, quick: p.quick }));
       C.near = Boolean(C.basket || C.straddle) || KELO_STEP_NEAR.has(drawn);
       keloCabSlideSeat(C);
       const fd = KELO_CAB_FOLD[drawn], fc = fd && ctl[fd.ctl];
@@ -751,7 +751,7 @@ if (typeof updateVehicles === 'function') {
       const W = n => keloCabWorld(C, n, new THREE.Vector3());
       keloCab.last = {
         seat: W(keloCabSeatRoot(C, new THREE.Vector3())),
-        steps: stepPts().map(W), ins: C.ins.map(p => ({ root: W(p.root), foot: W(p.foot), turn: p.back, inner: p.inner })).reverse(),
+        steps: stepPts().map(W), ins: C.ins.map(p => ({ root: W(p.root), foot: W(p.off), turn: p.back, inner: p.inner })).reverse(),
         grab: C.grab ? C.grab.getWorldPosition(new THREE.Vector3()) : null, bar: C.bar ? C.bar.map(o => o.getWorldPosition(new THREE.Vector3())) : null, bar2: C.bar2 ? C.bar2.map(o => o.getWorldPosition(new THREE.Vector3())) : null, side: C.side,
         treads: C.steps.map(n => C.wrap.localToWorld(new THREE.Vector3().copy(C.A[n]))),
         feet: keloCab.last && keloCab.last.feet || null,

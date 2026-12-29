@@ -57,6 +57,7 @@ function makeStudioCtx(opts = {}) {
     function laFace(y) { indoorTrip.rotY = y; }
     async function laWait() { if (laTrip.abort) throw new Error('aborted'); }
     globalThis._tweens = 0;
+    function laLeaving() {}
     async function laTween(ms, fn) {
       if (laTrip.abort) throw new Error('aborted');
       globalThis._tweens++;
@@ -505,7 +506,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         stillShotCleared: laTrip.stillShot === null
       };
     })()`);
-    assert.ok(res.shootMs >= 9 * 30000, 'allow five game minutes for rehearsal and two per reset');
+    assert.ok(res.shootMs >= 60000 && res.shootMs <= 12 * 30000, 'each line run once, three takes, two lines at each reset, nothing to fill the time: ' + res.shootMs);
     assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed stage2 arrival earns no fee, credit or diary entry');
     assert.equal(res.stillCaptureStates.length, 1);
     assert.equal(res.stillCaptureStates[0].spotIntensity, 90, 'SpotLights must be ON at physical intensity 90 during still');
@@ -579,7 +580,7 @@ describe('LA Studio Lot: sets, disposal, lighting, still timing & real-world sca
         poseClearedAfterStand: indoorTrip.pose === null
       };
     })()`);
-    assert.ok(res.shootMs >= 9 * 30000, 'allow five game minutes for rehearsal and two per reset');
+    assert.ok(res.shootMs >= 60000 && res.shootMs <= 12 * 30000, 'each line run once, three takes, two lines at each reset, nothing to fill the time: ' + res.shootMs);
     assert.deepEqual(Array.from(res.blocked), [0, 0, 0], 'failed backlot arrival earns no fee, credit or diary entry');
     assert.equal(res.gotos[0].id, 'backlot');
     assert.equal(res.gotos[0].opts && res.gotos[0].opts.walkOnly, true, 'Backlot entry must use walkOnly');

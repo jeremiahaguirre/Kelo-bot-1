@@ -201,7 +201,9 @@ function laSignTexture(text, { bg = '#111827', fg = '#ffffff', w = 512, h = 128,
       g.font = font;
       g.textAlign = align;
       g.textBaseline = 'middle';
-      g.fillText(text, align === 'left' ? 16 : w / 2, h / 2 + 2, w - 24);
+      // (more than one line: '\n' between them)
+      const L = String(text).split('\n'), step = parseFloat((font.match(/([\d.]+)px/) || [0, 64])[1]) * 1.12;
+      L.forEach((q, i) => g.fillText(q, align === 'left' ? 16 : w / 2, h / 2 + 2 + (i - (L.length - 1) / 2) * step, w - 24));
       const tex = new THREE.CanvasTexture(c);
       tex.anisotropy = 4;
       return tex;

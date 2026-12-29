@@ -9,6 +9,8 @@
 //   - it names a changed source file (e.g. 'look.js' or path.join(..., 'look.js'));
 //   - it uses a top-level name (function/const/let/class) that a changed js/ game script declares (they share one global scope);
 //   - it reads through the whole js folder (a guard over all scripts) and any js/ script changed;
+//   - a changed js/ script puts a machine in the Workshop (registerWorkshopMachine) and it asks what stands there: a post moved in one file stood across the
+//     pallet truck's way, which only tests/line-floor1 knew, 2026-12-29;
 //   - it reads a whole folder of models and a model in that folder changed, or the script in tools/blender/ that makes it (BUG-555);
 //   - it is tests/bundle-load.test.js or tests/guard-names.test.js and any js/ script or index.html changed (the whole bundle must still load, every name in it exist);
 //   - tests/harness.js, tests/bundle-sandbox.js, package.json or package-lock.json changed (then every test runs).
@@ -54,6 +56,8 @@ const namesByFile = new Map(srcChanged.filter(f => f.startsWith('js/')).map(f =>
 const anyJsChange = srcChanged.some(f => f.startsWith('js/'));
 const anyBundleChange = srcChanged.some(f => bundleScripts.has(f)) || changed.has('index.html');
 
+const putsMachine = srcChanged.some(f => f.startsWith('js/') && fs.existsSync(path.join(ROOT, f)) && /registerWorkshopMachine\(/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+
 // A model's Blender script counts as the model it makes; a script that makes none of its own (vkit.py, look.py) as its whole folder.
 const models = new Set(), modelDirs = new Set();
 for (const f of changed) {
@@ -69,6 +73,7 @@ for (const t of tests) {
   if (/^tests\/(bundle-load|guard-names)\.test\.js$/.test(t) && (anyBundleChange || anyJsChange)) { picked.set(t, 'bundle changed'); continue; }
   const text = fs.readFileSync(path.join(ROOT, t), 'utf8');
   if (anyJsChange && /readdirSync\(/.test(text) && /['"`]js['"`]/.test(text)) { picked.set(t, 'reads all of js/'); continue; }
+  if (putsMachine && /workshopMachinesOn|WORKSHOP_MACHINES|machineStand/.test(text)) { picked.set(t, 'what stands in the Workshop'); continue; }
   const ids = new Set(text.match(/[A-Za-z_$][\w$]*/g) || []);
   const whole = /readdirSync\(/.test(text) && /\.glb/.test(text) && [...modelDirs].find(d => new RegExp(`['"\`/]${d}['"\`/]`).test(text));
   if (whole) { picked.set(t, `reads all of ${whole}/`); continue; }

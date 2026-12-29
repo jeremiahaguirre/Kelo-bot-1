@@ -1,0 +1,5 @@
+// every place: is there a free kerb to be fetched from and set down at, and a way there and on
+await enter(false); await wait(4000); const W = laWorld, bad = [], moved = []; await until(() => solid.pass >= W.solidFrom + 2, 120);
+for (const id in W.places) { const a = laKuberStreetSpot(W, W.places[id].door); if (!a) { bad.push(id + ' no street'); continue; } const f = { ...a, side: -a.side, dx: -a.dx, dz: -a.dz }; for (const s of [a, f]) { const q = laKuberSpotClear(W, s), m = Math.hypot(q.x - s.x, q.z - s.z); if (m) moved.push(id + ' ' + m.toFixed(1)); if (!laKuberSpotFree(W, q)) bad.push(id + ' none free'); }
+  const o = laKuberSpotClear(W, laKuberStreetSpot(W, W.places[id === 'bank' ? 'pierObs' : 'bank'].door)), q = laKuberSpotClear(W, a), g = laKuberSpotClear(W, f); if (![[o, q], [o, g]].some(([x, y]) => laKuberRoute(W, x, y) && laKuberFar(W, y, false))) bad.push(id + ' no way from the bank'); await wait(30); }
+N('PLACES', Object.keys(W.places).length, 'solid pass', solid.pass - W.solidFrom, 'BAD', bad.join('; ')); N('MOVED', moved.length, moved.slice(0, 20).join(', ')); window.__over = true; return bad.length;

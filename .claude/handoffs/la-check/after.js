@@ -1,0 +1,2 @@
+// 3: the save of buy.js loaded: what is still his
+await enter(false); await wait(4000); const P = laWorld.penthouse; N('NOTE after the reload: own', penthouseOwned(), 'plate', P.signs.plate.visible, 'for sale', P.signs.sale.visible, 'lamps', P.lampMat.emissiveIntensity.toFixed(2), 'slept', laState().sleptAt > 0, 'wallet', state.wallet.balance.toFixed(0), 'choosable again', penthouseChoosable(), 'wish', laPenthouseWeight()); window.__over = true; return 'seen';

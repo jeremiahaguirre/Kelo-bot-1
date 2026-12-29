@@ -953,13 +953,15 @@ async function laMotorsLounge(W2) {
         const sx = standW.x + LA_ORIGIN.x, sy = standW.y, sz = standW.z + LA_ORIGIN.z;
         const tx = seatW.x + LA_ORIGIN.x, ty = LA_CURB + 0.06 + 0.69 - (KELO_LEG_Y - KELO_THIGH_R), tz = seatW.z + LA_ORIGIN.z;
         await laTakeSeat({ x: tx, y: ty, z: tz });
+        state.moodTitle = 'Sitting in the lounge at Pacific Motors';
         state.speechBubble = line;
         // a good sit in the car (js/jobtimes.js la.dealer.lounge): the seat, the dash, the view out
         const tSeat = Date.now();
         await laWait(6000);
-        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['Nice dash.', 'Comfy seat.', 'I could get used to this.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
+        if (typeof laJobFill === 'function') await laJobFill('la.dealer.lounge', tSeat, async k => { state.speechBubble = ['What a shine on that one.', 'Comfy chair.', 'I could look at these all day.'][k % 3]; await laWait(5000 + Math.random() * 3000); });
         await laLeaveSeat({ x: sx, y: sy, z: sz });
         if (state.speechBubble === line) state.speechBubble = '';
+        laLeaving(laWorld, 'motors');
         await laWait(800);
         await laWalkLocal([P(46, 13), P(46, 4.5), P(46, -0.4, LA_CURB)]);
       } finally {

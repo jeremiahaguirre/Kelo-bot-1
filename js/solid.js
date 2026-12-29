@@ -14,16 +14,20 @@
 // window.KELO_SOLID_OFF = true turns it off (for comparisons).
 const SOLID = { R: 0.3, EASE: 0.38, FOOT: 0.36, TOP: 1.62, PIECE: 0.09, SCAN_MS: 0.18, REST_MS: 300, REST_R: 12, CELL: 4, WIDE: 160, COPIES: 6000, PLAN_CELL: 0.2, PLAN_MS: 1.5, PLAN_AGAIN_MS: 2500 };
 const SOLID_COPIES = new Set(['chunkProxies', 'pictureBatches', 'shadowBatches', 'twins']);   // (the same things once more, for the graphics card)
-const SOLID_AIR = /sky|cloud|water|sea|surf|snow|rain|gull|fog|stars|moon|smoke|steam|spark|glow|beam|halo|shadow|flame|dust|debris/i;
+// (whole words only, a name read as solidWords says them: as pieces of words the rain passed every drain and grain, the sea every seat, the reeds the paver's
+// screed, 4 u wide on the road: in no index, he and every vehicle went through them, BUG-682. water: the wet itself, not what holds or moves it)
+const SOLID_AIR = /\b(sky|clouds?|water(?! (tank|pump|bottle|can|heater|trough|bowl|barrel))|sea|surf|surfboard|snow|rain|gulls?|fog|stars|moon|(?<!(lid|drawer) )smoke|steam|sparks?|glow|halo|shadow|flame|dust(?! (box|hood|neck|port|bin|collector))|debris|train bellows)\b/i;   // (the train's bellows: he walks through them from car to car)
+const solidWordsOf = new Map();
+function solidWords(name) { let w = solidWordsOf.get(name); if (w === undefined) { if (solidWordsOf.size > 5000) solidWordsOf.clear(); solidWordsOf.set(name, w = name.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[^A-Za-z]+/g, ' ').trim()); } return w; }
 // Painted on a surface, not a thing: a soft shadow under a house or a tree, a mark, a pool of light. (The dark patch round his house lies flat
 // 0.67 over the ground beside it: it kept him off his own wall, and he could not reach the brush for the solar panel, BUG-334)
 function solidPaint(m) { return m.blending === THREE.MultiplyBlending || Boolean(m.transparent && m.depthWrite === false && m.polygonOffset); }
 // Mist, smoke, steam, foam, flame, spray, dust: see-through, leaving no depth, and either lit by nothing or a ball. (No glass in the game is either)
 function solidMist(m, g) { return Boolean(m.transparent && m.depthWrite === false && (m.isMeshBasicMaterial || /^Sphere/.test(g.type))); }
-const SOLID_PASS = [
-  [/grass|tuft|meadow(?!fence|rock)|flower|fern|reed|wheat|barley|canola|crop|underbrush|clover/i, 'soft plants bend aside'],   // (meadowFences and meadowRocks, the pastures' rails and the boulders, were soft plants by their name: he and every vehicle went through them, BUG-682. scripts/unlisted.cjs finds the next one)
-  [/^(outerLands|farLands|farmGround|choreGround|terrain|siteGround|northPatch|footprints|tracks?|road|streets?|paths?)\b/i, 'the ground itself'],
-  [/curtain|strip ?door|welding ?screen/i, 'a curtain gives way']
+const SOLID_PASS = [   // (each asked of the words of a name, solidWords)
+  [/\b(grass(es)?|tufts?|meadow(?! (fences|rocks))|flowers?|ferns?|reeds?|wheat|barley|canola|crop[sex]?(?! tractor)|underbrush|clover)\b(?<!cotton wheat)/i, 'soft plants bend aside'],   // (meadowFences and meadowRocks, the pastures' rails and the boulders, are none; nor is the farmhouse's sofa in cotton.wheat, a colour)
+  [/^(outer Lands|far Lands|farm Ground|chore Ground|terrain|site Ground|north Patch|footprints|tracks?|roads?|streets?|paths?)\b/i, 'the ground itself'],
+  [/\b(curtains?|strip ?doors?|welding ?screens?)\b/i, 'a curtain gives way']
 ];
 const solid = { recs: new Map(), grid: new Map(), scan: null, pass: 0, at: null, body: null, hit: null, plans: new Map(), planJob: null, frames: 0, held: 0, foot: 0.36, onPut: null, onOut: null, living: [], way: null, put: true, inOf: null, rode: null, loose: null };
 
@@ -40,12 +44,12 @@ function solidThing(o) {
 function solidThingLook(o) {
       if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !o.geometry || !o.geometry.attributes || !o.geometry.attributes.position) return false;
       const m = Array.isArray(o.material) ? o.material[0] : o.material;
-      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(o.name || '')) return false;
+      if (!m || m.visible === false || m.blending === THREE.AdditiveBlending || solidPaint(m) || solidMist(m, o.geometry) || m.side === THREE.BackSide || SOLID_AIR.test(solidWords(o.name || ''))) return false;
       if (m.userData && (m.userData.seasonal || m.userData.solidPass)) return false;   // (a tree's crown: twigs and needles give way, its trunk does not)
       if (o.userData.gravity !== undefined && o.userData.life !== undefined) return false;   // (drops and splinters in the air)
       if (/^(grass|flowers)$/.test(o.userData.fx || '')) return false;   // (the tufts and wild flowers round the camera have no name: they bent for nobody, and he went round them)
       let q = o;
-      for (let i = 0; q && i < 4; i++, q = q.parent) if ((q.userData && (q.userData.solidPass || q.userData.natureModel === 'reeds')) || (q.name && SOLID_PASS.some(p => p[0].test(q.name)))) return false;
+      for (let i = 0; q && i < 4; i++, q = q.parent) if ((q.userData && (q.userData.solidPass || q.userData.natureModel === 'reeds')) || (q.name && SOLID_PASS.some(p => p[0].test(solidWords(q.name))))) return false;
       return true;
     }
 function solidSame(a, b) { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; }

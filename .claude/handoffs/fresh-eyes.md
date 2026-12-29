@@ -1,3 +1,32 @@
+# Camera and cards #8 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
+
+Begun from fix/fresh-eyes ef3b672c7, main 9af136c13 (LA train button) merged in. Scenes and the sheet: .claude/handoffs/fresh-eyes2/ (`node scripts/play-check.cjs --out <dir> --do <scene>.x.js --game 262 --every 0.5 --size 480x300 --hour 10 --seed 23 --day 200 --mode follow --sight`).
+
+## Done, and how it was seen
+1. BUG-668, the train (js/latrip.js laRideCamFrame, LA_RIDE_CAM, LA_BOARD_WAY, laDoorsAfterHim). THE LOOK HAS CHANGED: the lens is in the car with him the whole ride, over his shoulder, no longer beside the train. Jeremiah should see train-before-after.jpg. The old lens outside was the cause of all of it: the hill lifted it (only ground), the follow view flew in from it (147 s, and the all-white picture at 162 s in LA; 3012 s of seed 23's day is the same place, that day itself was NOT played again). It goes in and out by the open door behind him; the doors shut once he and the lens are clear. Home's tunnel is black while his car is in the hill (black ordered at 133.8 s, full after 0.7 s, lifted from 142.9 s).
+   Ride home and ride there, a picture every 0.5 s, every sheet looked at. After the ride home was played one fault was cured (77.6 s: the lens jumped out as he stepped to a seat on the platform's side); the ride there has such a seat and shows it cured, the ride home was not played again.
+2. A wall ahead no longer fades (js/followcam.js fcamFadeStep: the look ahead stops at what is in his way). find-a-way lastreet: solid at 11.2 s.
+3. Lift: the lens stands in the cab's corner (laCabCamFrame): 0 s hidden, 0 jumps on the way up; before, 79 jumps and his head hidden 20.5 s in a longer stretch. The way down and Tower B's lift NOT looked at. Surf shop: the lens goes out by the door after him (fcamLeaveStep), 0 s hidden. Palms of LA fade like home's trees (laPalmRows): hidden 0.8 -> 0.4 s in the lastreet scene. The picture at 2460 s itself did not come again in the short scene (palm.x.js), old build or new.
+4. BUG-669: a patch of 12 clumps (FLOWER_PATCH, js/sitedata.js), looked at from three sides, about 65 s in all. Played once to its end.
+
+The cause behind several: the orbit controls keep a lens 4 u away (controls.minDistance) and push a nearer one back, through walls. laCamClose() for every close lens of the trip.
+
+## The 128 s of "Arriving in Los Angeles" (asked by the coordinator's other machine)
+Not a new game against a farm save: laTrip.overBridge, a coin toss each trip. Straight out 41 s, over the footbridge 129 s; places noted every 5 s, never the same twice. He walks, he waits for nothing.
+
+## NOT done, in this order
+1. BUG-670, the burnt-out post by the Ferris wheel (Medium, hour 10): not begun.
+2. Closing: play-check --sight on ten scenes beside the trial, frame times High and Low, smoke, build:web: not begun. laPalmRows adds every LA palm to what fcamRowLook goes through twice a second: measure it.
+3. Ride there at 2.0 s: the platform hides him about 0.2 s as he turns to go (js/railway.js's mesh does not fade).
+
+## For others
+- js/latrain.js (LA check #3): on bends a black wedge comes through the car's end wall, ride home 94.6 and 126.5 s, ride there 102.5 and 133.5 s, seed 23. It looks like the other car's gangway box (M.under, 0.5 x 1.9); not proven. Seen now because the lens is inside.
+
+## Tests
+54 files round the camera, LA, bundle-load and guard-names: 591 of 592, the one (follow-tree-fade) lacked a function in its cut-out, passes now. New: tests/train-lens.test.js (3). The other 500 files that affected-tests picks against fix/fresh-eyes: still running as this was written.
+
+---
+
 # Camera and cards #7 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
 
 ## 1. BUG-646, bursts of shader building

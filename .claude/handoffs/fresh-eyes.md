@@ -24,7 +24,7 @@ Not a new game against a farm save: laTrip.overBridge, a coin toss each trip. St
 The footbridge stays as often as it is (coordinator).
 
 ## Tests
-54 files round the camera, LA, bundle-load and guard-names: 591 of 592, the one (follow-tree-fade) lacked a function in its cut-out, passes now. New: tests/train-lens.test.js (3). The other 500 files that affected-tests picks against fix/fresh-eyes: still running as this was written.
+54 files round the camera, LA, bundle-load and guard-names: 591 of 592, the one (follow-tree-fade) lacked a function in its cut-out, passes now. New: tests/train-lens.test.js (3). The other 500 files that affected-tests picks against fix/fresh-eyes: 4328 of 4335 pass (at the head with the mended test). The 7 are all in tests/line-floor1.test.js (pallet truck, pair and tug "in gearDed") and fail the same way, with the same places, on ef3b672c7 without any of this work: not cured, for the owner of the circuit board line.
 
 ---
 

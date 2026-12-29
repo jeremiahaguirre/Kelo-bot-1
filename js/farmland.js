@@ -419,9 +419,19 @@ function farmGateOut(m) {
 // brushed him); where he stops short of the gate and where he
 // stops once through it (farther driving, so the machine is clear of it)
 function farmGateLatch(side) { const along = -(FARM_GATE_HALF_W / FARM_U - 0.3); return side === 'in' ? farmGateSpot(1.8, along) : farmGateSpot(-1.5, along); }
+// How far off straight the lane's last piece meets the gate (radians)
+const FARM_GATE_OFF = 15;   // m
+function farmLaneSlant() {
+      const P = farmLanePoints(), a = P[P.length - 2], b = P[P.length - 1], g = farmGateSpot(0), i = farmGateSpot(1);
+      const d = Math.atan2(b[0] - a[0], b[1] - a[1]) - Math.atan2(i.x - g.x, i.z - g.z);
+      return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+    }
 function farmGateStop(side, riding, through) {
       const m = through ? (riding ? 14 : 3) : (riding ? 9 : 2.5);
-      return side === 'in' ? farmGateSpot(m) : farmGateOut(m);
+      if (side === 'in') return farmGateSpot(m);
+      // (the west site's lane comes to the gate slanting: a machine that stopped on it stood 53 degrees across the opening and never got through, the grain
+      // truck home from the buyer, BUG-653. Straight out from the gate then, far enough off to swing in line with it)
+      return riding && farmLaneSlant() > 0.3 ? farmGateSpot(-Math.max(m, FARM_GATE_OFF)) : farmGateOut(m);
     }
 function farmGateIsKelo(p) { return typeof state !== 'undefined' && state.botPos && Math.hypot(p.x - state.botPos.x, p.z - state.botPos.z) < 1; }
 // Kelo's way through it while it is shut: to the spot short of it (findPath asks for the crossing in `want`;
@@ -805,6 +815,7 @@ function farmPathRegion(p) {
       const L = farmLaneProbe(p.x, p.z);
       return L.d < 16 && L.s > 22;
     }
+const FARM_BESIDE_LANE = 60;   // units
 if (typeof findPath === 'function') {
   const farmOrigFindPath = findPath;
   findPath = function (from, to) {
@@ -833,6 +844,9 @@ if (typeof findPath === 'function') {
         if (shut) return farmPathInside(from, farmGateHeld(from, 'out'));
         return [...farmPathInside(from, inGate), gate, ...lane.slice(i).reverse().map(p => ({ ...p })), { x: to.x, z: to.z }];
       }
+      // (one of them on the lane, the other a few steps off it, and no fence between: straight there. The truck stood 18 u beside the lane's end, and from the
+      // gate he had shut he was sent down the whole lane and back for it, turned round every few steps, and never got to it, BUG-653)
+      if (Math.hypot(to.x - from.x, to.z - from.z) < FARM_BESIDE_LANE && !farmInSite(from.x, from.z, side) && !farmInSite(to.x, to.z, side)) { currentPathPartial = false; return [{ x: to.x, z: to.z }]; }
       if (b) {
         // valley -> farm: to the lane's start on the valley's grid, then the lane and the gate
         const first = farmOrigFindPath(from, lane[0]);

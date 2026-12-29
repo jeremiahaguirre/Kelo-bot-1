@@ -34,3 +34,8 @@ test('his tricks at the lake are on dry sand', () => {
   const z = vm.runInNewContext(s.slice(a, b) + '\nhobbyDryZ(4, 13.9)', { WATER_LEVEL: -0.18, getAnalyticalGroundHeight: (x, q) => (12 - q) * 0.1, Math });
   assert.ok((12 - (z + 0.9)) * 0.1 > -0.06 && z > 10, String(z));
 });
+test('a wall his own view had faded comes back while LA frames the shot', () => {
+  const s = src('latrip.js'), i = s.indexOf('if (laCamFrame(dt)) {'), line = s.slice(i, s.indexOf('\n', i));
+  const run = own => { let rest = 0; const r = vm.runInNewContext(`(dt => { ${line} return false; })(0.016)`, { laCamFrame: () => own, fcamFadeRest: d => { rest += d; } }); return [r, rest]; };
+  assert.deepEqual(run(true), [true, 0.016]); assert.deepEqual(run(false), [false, 0]);
+});

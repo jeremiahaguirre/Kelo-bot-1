@@ -1410,7 +1410,8 @@ function laInstallHooks() {
           if (laTrip.cam || laTrip.room || laTrip.shot || laTrip.kuber) {
             const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
             laTrip.camLast = now;
-            if (laCamFrame(dt)) return true;
+            // (what his own view had faded comes back while another has the camera: two walls of the sound stage stayed see-through for a whole shoot)
+            if (laCamFrame(dt)) { if (typeof fcamFadeRest === 'function') fcamFadeRest(dt); return true; }
           }
           return orig.apply(this, arguments);
         };

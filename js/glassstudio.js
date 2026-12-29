@@ -280,7 +280,7 @@ g3({ key: 'marver', name: 'Marver table', short: 'marver', at: { x: -6.4, z: -2.
 g3({ key: 'glassbench', name: "Glassblower's bench", short: "glassblower's bench", at: { x: -3.75, z: -2.7, ry: 0 }, size: { w: 3.08, h: 1.92, d: 1.08 }, skill: 'Shaping at the bench', model: glassBenchModel, stand: { x: -3.75, z: -1.6 }, onBuilt: m => glassParkTools(m, 'glassbench') });
 g3({ key: 'pipewarmer', name: 'Pipe warmer (blowpipes and punties)', short: 'pipe warmer', at: { x: -6.9, z: -0.4, ry: Math.PI / 2 }, size: { w: 0.8, h: 1.31, d: 2.08 }, model: pipeWarmerModel,
   // (he stands clear of the pipes' ends, which stick out toward him)
-  stand: { x: -5.68, z: -0.12 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
+  stand: { x: -5.56, z: -0.12 }, onBuilt: m => glassParkTools(m, 'pipewarmer') });
 g3({ key: 'glasstools', name: 'Glass tools: jacks, shears, tweezers, paddles, blocks, torch', short: 'glass tools', at: { x: -1.35, z: -2.9, ry: 0 }, size: { w: 1.6, h: 2.08, d: 0.69 }, model: glassToolRackModel, stand: { x: -1.75, z: -2.4 }, onBuilt: m => glassParkTools(m, 'glasstools') });
 g3({ key: 'glassbins', name: 'Cullet, frit and colour rod bins', short: 'glass bins', at: { x: -3.8, z: 1.6, ry: Math.PI }, size: { w: 2.56, h: 1.09, d: 0.74 }, model: glassBinsModel });
 g3({ key: 'glasssafety', name: 'Fire extinguisher, gas meter and safety gear', short: 'glass safety', at: { x: -7.7, z: 1.0, ry: Math.PI / 2 }, size: { w: 1.66, h: 2.32, d: 0.35 }, model: glassSafetyModel });

@@ -9,7 +9,7 @@
 // --cam x,y,z: to look closer, from there off him; --cam x,y,z,tx,ty,tz: from a fixed place (the game's own camera goes on underneath).
 // --ui: with the cards and buttons over the picture (else only the world is shown: on a small picture they hide him).
 // --sight: ten times a second it is looked at whether his head and his working hands can be seen from where the lens is (rays against everything drawn
-// and not see-through); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
+// and not see-through), and whether what he works at or sits on has faded (hisThingGone); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
 // 0.3 u in a frame and twice the frame before), standing still over 40 s, page errors. LOOK AT EVERY SHEET: the log finds only what it was told to look for.
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright');
@@ -21,7 +21,7 @@ if (A.do && A.do !== true && fs.existsSync(A.do)) A.do = fs.readFileSync(A.do, '
 if (!A.out) { console.error('--out <dir> is missing'); process.exit(2); }
 // (in the page) what stands between the lens and him, asked of the whole scene and not of the camera's own list
 const SIGHT = `(from) => {
-  const S = window.__sight = { from, n: 0, t: 0, head: 0, hands: 0, work: 0, back: 0, off: 0, jumps: 0, pumps: 0, by: {}, spells: [] }, near = []; let list = [], at = -1, frame = 0, was = null, turn = null, open = {};
+  const S = window.__sight = { from, n: 0, t: 0, head: 0, hands: 0, work: 0, back: 0, off: 0, gone: 0, goneBy: {}, out: 0, jumps: 0, pumps: 0, by: {}, spells: [] }, near = []; let list = [], at = -1, frame = 0, was = null, turn = null, open = {};
   const v = () => new THREE.Vector3(), H = v(), A = v(), B = v(), P = v(), D = v(), Q = v(), box = new THREE.Box3();
   const mine = o => { const c = typeof carriedObject !== 'undefined' ? carriedObject : null, r = state.riding && vehicleMeshes[state.riding]; for (let p = o; p; p = p.parent) if (p === keloGroup || (c && p === c) || (r && p === r)) return true; return false; };
   const shows = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; return m && m.visible !== false && m.colorWrite !== false && !(m.transparent && m.opacity < 0.5) && !(m.alphaTest > 0) && !(m.transmission > 0.3); };
@@ -45,9 +45,17 @@ const SIGHT = `(from) => {
     const head = hid >= 2; hidBy = by; if (head) { S.head += 0.1; const n = name(by); S.by[n] = +((S.by[n] || 0) + 0.1).toFixed(1); } mark('head', head, head && name(by), t);
     const work = !state.isWalking && !state.riding && (state.isPracticing || state.isBusy || (typeof weldRig !== 'undefined' && weldRig.active)); let hands = false, back = false, hb = null;
     if (work) { S.work += 0.1; const h = [keloRightHand, keloLeftHand].map(x => { const w = x.getWorldPosition(v()); return { o: seen(w), b: own(w) }; }); hands = h.every(x => x.o); hb = handBy = h[0].o; back = !hands && h.every(x => x.o || x.b); if (hands) S.hands += 0.1; if (back) S.back += 0.1; if (hands && !head) { const n = 'hands: ' + name(hb); S.by[n] = +((S.by[n] || 0) + 0.1).toFixed(1); } }
+    // (what his hands or his chest are at, within 1.2 u, or his hips rest on, is see-through: asked of the drawn material and not of the camera's own rule. And both hands off the picture)
+    const seat = !state.isWalking && !state.riding && typeof keloClip !== 'undefined' && keloClip.cur && /^(sit|sleep)/.test(keloClip.cur.A.name) || typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.into; let gone = null;
+    if (work || seat) { const y = k.y, a = keloGroup.rotation.y, first = (o, dx, dy, dz, far) => { D.set(dx, dy, dz).normalize(); let b = far, hit = null; for (const c of near) { const h = fcamMeshHit(c, o, D, 0, b); if (h < b) { b = h; hit = c.o; } } return hit; };
+      const thin = o => { if (!o || !fcamFades.has(o)) return false; const m = Array.isArray(o.material) ? o.material[0] : o.material; return m.transparent && m.opacity < 0.5; };
+      for (const up of work ? [0.6, 1.1, 1.5] : []) { P.set(k.x, y + up, k.z); const o = first(P, Math.sin(a), 0, Math.cos(a), 1.2); if (thin(o)) gone = o; }
+      if (seat) for (const [x, u, z] of [[0, -1, 0], [-Math.sin(a), 0, -Math.cos(a)]]) { keloHead.getWorldPosition(P); P.y -= 0.75; const o = first(P, x, u, z, 0.8); if (thin(o)) gone = o; } }
+    if (gone) { S.gone += 0.1; const n = name(gone); S.goneBy[n] = +((S.goneBy[n] || 0) + 0.1).toFixed(1); } mark('gone', Boolean(gone), gone && name(gone), t);
+    if (work && [keloRightHand, keloLeftHand].every(x => { x.getWorldPosition(B).project(camera); return Math.abs(B.x) > 1 || Math.abs(B.y) > 1 || B.z > 1; })) S.out += 0.1;
     mark('hands', hands, hb && name(hb), t); mark('back', back, null, t); S.t = t;
   };
-  S.sum = () => { for (const k in open) mark(k, false); const f = x => +x.toFixed(1), top = Object.entries(S.by).sort((a, b) => b[1] - a[1]).slice(0, 8); return { seconds: f(S.n / 10), head: f(S.head), hands: f(S.hands), atWork: f(S.work), behindHisBack: f(S.back), offPicture: f(S.off), jumps: S.jumps, pumps: S.pumps, by: Object.fromEntries(top), spells: S.spells }; };
+  S.sum = () => { for (const k in open) mark(k, false); const f = x => +x.toFixed(1), top = Object.entries(S.by).sort((a, b) => b[1] - a[1]).slice(0, 8); return { seconds: f(S.n / 10), head: f(S.head), hands: f(S.hands), atWork: f(S.work), behindHisBack: f(S.back), offPicture: f(S.off), handsOffPicture: f(S.out), hisThingGone: f(S.gone), goneBy: S.goneBy, jumps: S.jumps, pumps: S.pumps, by: Object.fromEntries(top), spells: S.spells }; };
 }`;
 (async () => {
   const [W, H] = A.size.split('x').map(Number), srv = await serve(path.resolve(A.site)), base = `http://127.0.0.1:${srv.address().port}`, t0 = Date.now();

@@ -298,4 +298,27 @@ describe('orders he can carry', () => {
     assert.equal(state.vorders.v, 5);
     assert.deepEqual(state.vorders.open.map(o => [o.id, o.reqs[0].need, o.payout]), [['b', 2, 48], ['c', 2, 14]]);
   });
+  it('an open hay or beef order dropped from an old save costs him nothing: no money, no goods, no mood, no word of it', () => {
+    const ctx = makeOrdersContext(setup), state = getState(ctx), rest = () => JSON.stringify({ ...state, vorders: null });
+    const L = (id, key, need, payout) => ({ id, kind: 'farmgoods', title: `Farm order: ${need}\u00d7 ${key}`, status: id === 'a' ? 'accepted' : 'open', expiresAtHour: 1e9, payout, fairPrice: payout, reqs: [{ type: 'farm_produce', key, need }] });
+    state.vorders = { v: 4, completed: [{ id: 'old', kind: 'farmgoods', title: 'x', payout: 5, booked: true }], earned: 5, lastGenHour: 0, seq: 3, open: [L('a', 'hay', 20, 240), L('b', 'beef', 1, 820)] };
+    state.happiness = 61; const before = rest();
+    runInCtx(ctx, 'vorderEnsureState()');
+    assert.equal(rest(), before); assert.equal(runInCtx(ctx, 'walletBalance()'), 0); assert.equal(state.vorders.open.length, 0);
+    assert.equal(state.vorders.earned, 5); assert.deepEqual(state.vorders.completed.map(c => c.id), ['old']); assert.equal(runInCtx(ctx, 'STORE.hay'), 60);
+  });
+  it('several farm orders go in one walk, as far as he can carry them and has the goods', async () => {
+    const ctx = makeOrdersContext(setup + ' var walks = 0; var waitForArrival = async () => { walks++; state.botPos = { x: state.targetPos.x, z: state.targetPos.z }; }; var farm2TakeUnits = (k, n) => { STORE[k] -= n; return true; };'), state = getState(ctx);
+    const L = (id, key, need, payout, status = 'open') => ({ id, kind: 'farmgoods', title: `Farm order: ${need}\u00d7 ${key}`, status, expiresAtHour: 1e9, payout, fairPrice: payout, reqs: [key === 'flour' ? { type: 'farm_flour', need } : { type: 'farm_produce', key, need }] });
+    state.botPos = { x: 0, z: 0 }; runInCtx(ctx, 'STORE.potato = 5; STORE.eggs = 20;');
+    // potatoes 4.5 kg each, eggs 0.75: a + b + d are 15 kg; c would want 6 potatoes in all, he has 5; e is flour, in sacks
+    state.vorders = { v: 5, completed: [], earned: 0, lastGenHour: 0, seq: 3, open: [L('a', 'potato', 2, 18, 'accepted'), L('b', 'eggs', 4, 28), L('c', 'potato', 4, 36), L('e', 'flour', 1, 24), L('d', 'eggs', 4, 28)] };
+    runInCtx(ctx, 'STORE.potato = 5');
+    assert.equal(await runInCtx(ctx, 'vorderDeliverAndFulfil("a")'), true);
+    assert.equal(runInCtx(ctx, 'walks'), 1); assert.deepEqual(state.vorders.open.map(o => o.id), ['c', 'e']); assert.deepEqual(state.vorders.completed.map(o => o.id).sort(), ['a', 'b', 'd']);
+    assert.equal(state.moodTitle, 'Fulfilled: 3 farm orders'); assert.match(state.speechBubble, /74/); assert.equal(runInCtx(ctx, 'STORE.potato'), 3); assert.equal(runInCtx(ctx, 'STORE.eggs'), 12);
+    // too heavy together: two walks
+    state.vorders.open = [L('p', 'potato', 3, 27, 'accepted'), L('q', 'potato', 3, 27)]; runInCtx(ctx, 'STORE.potato = 30');
+    assert.equal(runInCtx(ctx, 'vorderWithOthers(state.vorders.open[0]).all'), undefined);
+  });
 });

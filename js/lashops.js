@@ -123,7 +123,8 @@ function laShopYaw(shop, faceY) { return (shop.g || shop.frame).rotation.y + fac
 // A sign plane on a canvas (text, colours, font)
 function laSignPlane(text, w, h, opts = {}) {
       const px = Math.max(256, Math.min(1024, Math.round(512 * w / Math.max(h, 0.1) / 4) * 4));
-      const tex = laSignTexture(text, { bg: opts.bg === undefined ? '#111827' : opts.bg, fg: opts.fg || '#ffffff', w: px, h: Math.round(px * h / w), font: opts.font || `bold ${Math.round(px * h / w * 0.6)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
+      const L = String(text).split('\n'), H = Math.round(px * h / w), size = L.length > 1 ? Math.min(H * 0.55 / L.length, (px - 60) / (Math.max(...L.map(q => q.length)) * 0.78)) : px * h / w * 0.6;
+      const tex = laSignTexture(text, { bg: opts.bg === undefined ? '#111827' : opts.bg, fg: opts.fg || '#ffffff', w: px, h: Math.round(px * h / w), font: opts.font || `bold ${Math.round(size)}px ${opts.family || 'Inter, Arial, sans-serif'}` });
       const mat = opts.glow ? new THREE.MeshStandardMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: opts.glow, transparent: opts.bg === null, roughness: 0.4 })
         : new THREE.MeshStandardMaterial({ map: tex, transparent: opts.bg === null, roughness: 0.6 });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
@@ -234,7 +235,7 @@ function laSignDay(opts) {
     }
 function laPolSignNight(W, text, w, h, opts = {}) {
       const day = laSignDay(opts);
-      const m = laSignPlane(text, w, h, { ...opts, glow: day });
+      const m = laSignPlane(text, w, h, { ...opts, glow: Math.max(day, 0.001) });   // (dark by day it still has to light up at night: with no glow at all its film posters and stage names never did)
       if (W && m.material && m.material.emissive) {
         W.nightMats = W.nightMats || [];
         W.nightMats.push({ mat: m.material, on: opts.on !== undefined ? opts.on : 1.6, day, prop: 'emissiveIntensity' });
@@ -587,6 +588,7 @@ async function laShopVisit(shopId, wantId = null) {
       await laAnimateDoor(shop, 1, 340);
       await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
       laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      if (laCalledHome()) return laShopLeave(shop, S, [], null);
       // look at a display or two
       const picks = laShopChoices(shop);
       let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price) && (c.kind !== 'vehicle' || picks.includes(c))) : null;
@@ -679,6 +681,7 @@ async function laShopVisit(shopId, wantId = null) {
     }
 // Out again, his purchase in his hands (into his bag at the door), back along the aisle
 async function laShopLeave(shop, S, back, bought) {
+      if (laWorld && laWorld.places && laWorld.places[shop.id]) laLeaving(laWorld, shop.id);
       const hereL = laShopToLocalInv(shop, laHere());
       const out = back.length ? back.filter(v => !v.start).reverse() : [{ x: shop.entryIn.x, z: hereL.z }];
       await laWalkLocal([...out.map(v => S(v.x, v.z)), S(shop.entryIn.x, shop.entryIn.z)]);
@@ -762,6 +765,8 @@ async function laShopTryOn(shop, item, S) {
       laFace(yawOf(spot.faceY));
       const hook = W(slot.x, slot.y, slot.z);
       await focus(hook, 900, false);
+      // (called away before he has it in his hands: another time)
+      if (laCalledHome()) return { bought: null, back: way };
       // off the rail, on its hanger, into his hands
       const obj = await laStockTake(st, slot);
       state.speechBubble = `${item.name}, ${walletMoney(item.price)}. I'll try it on.`;

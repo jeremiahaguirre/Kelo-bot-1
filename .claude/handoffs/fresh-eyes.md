@@ -1,3 +1,186 @@
+# Camera and cards #7 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
+
+## 1. BUG-646, bursts of shader building
+For .claude/tasks.md:
+> BUG-646 (fix/fresh-eyes, Camera #7), partly cured:
+> - CURED: a picture that stands still 3 to 4 s in the first half minute, now and then; live has it too (3.15 s in its only run there). js/oilchange.js oilStillOn threw four shaders away in the frame they were asked for; the driver then stood still. Shaders thrown away young: 5 of 15 starts before, 0 of 14 after; standstills 2 of 23 short starts before, 0 of 14 after. That these are the freezes Jeremiah means is a guess.
+> - CURED: 133 of home's shaders were made for 17 lamps when the train to LA was due, and every picture until the tunnel drew with 15 (js/shaderwarm.js steadyLightsFrame: at home, behind the black, the count grows for lamps that shine, not for all that are shown).
+> - LESS AT ONCE: behind the tunnel's black 2 shaders at once, not 8, where the browser builds them side by side (js/latrip.js laPrepareInFrames).
+> - NOT BETTER: the bursts at the start and in the tunnel themselves. They are as in live. That they are his 86 % stays a guess.
+>
+> | Medium, graphics process, % of one core | before | after |
+> |---|---|---|
+> | station and train: shaders made / seconds over 200 % | 139 / 13 | 9 / 0 |
+> | the same at 22 h | 136 / 14 | 9 / 0 |
+> | way home: black / shaders | 4.08 s / 32 | 3.37 and 3.25 s / 1 and 2 |
+> | first picture shown (2 runs each, final build) | 6.5, 6.6 s | 7.0, 6.6 s |
+> | 25 s after it, seconds over 200 % | 12, 13 | 14, 13 (the same) |
+> | 25 s after it, longest frame | 3717, 167 ms | 150, 200 ms |
+> | tunnel's black (2 runs) / shaders | 15.4, 13.9 s / 149 | 15.6, 13.8 s / 149 |
+> | tunnel's black, High | 13.8 s | 14.1 s |
+> | tunnel's black, live, one run | 14.0 s, 144 shaders | |
+
+WHAT CAN BE PROVEN HERE AND WHAT NOT
+- This Chrome (159, software drawing) does NOT have KHR_parallel_shader_compile. The change from 8 to 2 does nothing here by itself. PAR=1 fakes it: under way at once 10 -> 4, black 10.9 -> 11.2 s, longest frame in the black 167 -> 100 ms, one run each. It shows what the game asks for, not what his driver does.
+- One shader alone already keeps nearly 3 cores of this software drawing at work, and the driver goes on for about 5 s after the last one was asked for. So fewer at once cannot be seen to help here; only fewer shaders can.
+- TRIED AND TAKEN OUT: after the first picture one new shader at a time instead of three materials: no fewer seconds over 200 %, frames over 100 ms rather more.
+- CORRECTION to #5 and #6: their "arriving in LA, 270 to 284 %" was laTripTeleport, which skips the tunnel. No player comes there that way.
+
+FOUND, NOT DONE
+- 95 of 486 shaders in a start with a trip are the same text for the graphics card as another one (`TWINS=1`): three.js puts lamps, side and normals into the key of materials that use none of them (basic, points, sprites, shadow depth). They are the short ones, about a seventh of a lit one's text, so little is won; the cure would be a patch in scripts/vendor-three.mjs.
+- LA's 102 lit shaders: 39 are home's again for LA's lamp count (8 point, 7 spot).
+
+TOOL: `node scripts/shader-jolts.cjs <site> balanced 4 out.json la` (the real trip, waits until he is there, ends by itself, 2.6 min), `start` (1.2 min). BACK=1 way home, LAMPS=1, HOUR=22, PAR=1, TWINS=1, STALL=1 (what held the page up, and shaders thrown away young), INIT='js'.
+
+## 2. The small things left by #6
+- Lathe, whole frames beside trial/update4c d0b976b7, AT=290, 3 browsers each: Low +0.9 % (error 1.0), builds swapped +1.7 % (1.2); Medium +2.2 % (2.0). Nothing over 2 % beyond the error: no cause looked for.
+- Sheets of NetNode, flowers, excavator (2nd, 3rd), rides (2nd, 3rd) played again and looked at: nothing wrong with the lens.
+- Printing: head hidden 1.1 s in all, 0.6 by the bench. Left.
+
+## 3. NEXT, not begun
+1. From LA check #3 (scenes: .claude/handoffs/la-check/ on fix/la-check 9339b5d64). Most important, every trip ends with the train: one all-white picture in the day of seed 23 at 3012 s; train home (home.js, seed 23, hour 10): only ground in the picture at 96 to 99 s, and at 147 s the lens flies from outside the car to the inside.
+2. From Find a way #2: `node scripts/find-a-way.cjs --play lastreet --out <dir> --game 45 --every 0.4 --from 9.5 --to 13.5`: at 11.2 s a wall AHEAD of him, not between him and the lens, fades as he walks up to it. Seen there with an older camera; fix/find-a-way is in this branch now, so it can be run here.
+3. Sky Lounge lift: only the shaft is seen. Seed 7 at 804 s: seen through the surf shop's window. Seed 23 at 2460 s: a palm fills the picture.
+
+## New finds, no number
+- At the wildflowers he stands about 60 s before one small flower.
+- Ferris wheel, Medium, hour 10: for about 10 s a post in the sun is burnt out to white.
+
+## 4. Closing checks
+On d7abab7ca (trial/update4c a9b7e182 merged in):
+- Affected tests against trial/update4c: 81 files passed. The full npm test was NOT run.
+- Smoke: 168 models, 0 page errors, 0 missing files. build:site, build:web good.
+- Saves made on live 8e6aa1a2 (plain, FARM=whole, IN_LA=1) load with 0 page errors, same facts; the farm's 14 buildings the same.
+- The real trip there and back on the final build: 0 page errors; station 9 shaders, black 14.85 s, home 3.25 s.
+- One frame of 200 ms once home again (before: 100 ms), one run each: not looked into.
+- High was measured before the last merge and before the oil cure, one run each: first picture 6.6 s (before 6.5), black in the tunnel 14.1 s (13.8).
+
+---
+
+# Camera and cards #6 (2026-12-29), on fix/fresh-eyes. For whoever comes next
+
+## 1. THE VEHICLE RULE (BUG-662), done
+js/followcam.js, "THE VEHICLE RULE" (fcamHis, fcamHisLook, fcamIsHis, fcamWallNow). What he works at, sits on or rides in never fades, as a whole or in parts: a whole vehicle, a whole machine, what carries him (indoorTrip.into: gondola, carousel, coaster car), or the one mesh under his hips (chair, bench, also a cafe's seats joined into one mesh). Found anew eleven times a second, kept until he walks on (0.9 u).
+- Hidden behind it, the lens swings to the best side after 0.4 s (2 s for everything else), at most 0.7 rad a second, ONE swing a work place; a second only after 8 s hidden without a break (my own choice). Hands outside the picture count against a side.
+- Another vehicle between the lens and him at his work is a wall too, until the lens has looked round and found no side. NOT while the lens is cut off from him, nor if it had faded while he still walked, nor while the player turns the view.
+- When he walks nothing changed.
+- Found on the way, there on the live build's rule too: the followed point stopped at the map's border (EXPLORE_BOUNDS) while he rowed on: he was out of the picture 12 s. js/explore.js exploreClampState: while it follows him the borders take him in.
+- Tests: tests/follow-his-thing.test.js (5). scripts/play-check.cjs --sight now says hisThingGone (seconds what he works at or sits on is see-through, asked of the drawn material) and handsOffPicture.
+
+Before (a36c892) and after, the same play, seconds what is his was gone / his head hidden / lens jumps:
+| | before | after |
+|---|---|---|
+| garage, MIG weld of the pickup's frame | 195.6 / 0.7 / 0 | 0.4 / 1.4 / 0 |
+| dump truck at the diesel pump | 3.7 / 1 / 0 | 0 / 1.3 / 0 |
+| excavator, hydraulics on the column lifts | 2.5 / 1.6 / 0 | 0.2 / 1.5 / 0 |
+| rowboat out on the lake (this pair before the border cure; with it, in the companion's run, off the picture 0) | 2.6 / 0.1 / 111 (off the picture 12.6) | 0.3 / 0.3 / 111 (off the picture 12.6) |
+| LA carousel, Ferris wheel, coaster | 159.7 / 2.1 / 97 (off the picture 3.1) | 0.1 / 3.2 / 97 (off the picture 3.1) |
+| LA ice cream table and cafe (before: from 3 s on; after: from 100 s on, the cafe) | 120.9 / 1.1 / 75 (off the picture 1.9) | 0 / 0.7 / 79 (off the picture 1.8); the ice cream table in an earlier run of the same rule: 0 |
+| farm shed, greasing | 0 / 4.1 / 0 | 0 / 4.1 / 0 |
+| feeding the cattle (only the drive and the hitching of the mixer were seen, not the feeding) | 0 / 0.4 / 0 | 0 / 0.4 / 0 |
+| loading bay run | 0 / 0.9 / 0 | 0 / 0.9 / 0 |
+| washing the solar panels | 1.4 / 0.3 / 1 | 0.8 / 0.5 / 0 |
+| weld job, studio | 0 / 0.6 / 0 | 0 / 0.6 / 0 |
+| random: forklift, a pallet | 6.1 / 1.1 / 0 | 0 / 1.7 / 0 |
+| random: a garden deed | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+| random: swimming | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+| random: printing | 0 / 0.5 / 0 | 0 / 1.6 / 0 |
+| random: wildlife | 0 / 0.3 / 0 | 0 / 0.3 / 0 |
+| random: chat with companion | 0 / 0 / 31 (off the picture 3.5) | 0 / 0 / 26 |
+| random: flowers | 0.1 / 0.7 / 0 | 0.1 / 0.7 / 0 |
+| random: NetNode | 0 / 0.3 / 0 | 0 / 0.3 / 0 |
+| random: batch plant | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+
+Also: the garage job from 540 s to 680 s: weld to its end, helmet on its hook, pickup home: 0 / 0.7 / 0. Plough hitched and put back: 0.2 (his welding pallet later). Coaster alone, all cars solid now: 0 / 2 / 0.
+All sheets of the after builds looked at, except NetNode, flowers, and the second sheets of the excavator and the rides. The jumps in the rowboat and in LA are there before and after: the boat's are 0.76 u a frame just over the counter's 0.75 (he turns, the lens swings 24 u out); LA's were not looked into (some are the test putting him from place to place).
+"Random" was drawn by a seeded shuffle; four drawn jobs did not start in the test (a machine key that does not exist, no plane, painting not ready, no treat) and others were drawn for them.
+A little worse: printing, his head hidden 1.6 s instead of 0.5 (a lamp post and the print bench); the pump 1.3 instead of 1.0; the garage 1.4 instead of 0.7, while the lens comes round.
+Hands in a gondola are behind its side for half the ride: he sits in it.
+
+Whole frames, this against a36c892, builds in both orders, taken together (minus: faster), 300 frames, 2 browsers of each:
+| | Low | Medium | High |
+|---|---|---|---|
+| town walk | 0.0 % | +1.5 % (single runs +3.1, +1.4, swapped -0.8) | -2.0 % |
+| lathe, AT=290 | +2.0 % (single runs +1.8 and, turned back, +2.1; error 1.3 to 2.4) | not measured | 0.0 % |
+| garage weld (new: play_garage) | -2.2 % | -0.8 % | -2.8 % |
+The profile of the town walk names no camera function. Measured before the last change (the coaster's cars), which runs only on a ride.
+Tests: affected 46 files passed (base a36c892); bundle-load and guard-names 6 of 6; build:site, build:web; smoke 168 models 0 page errors; saves made on live 6a1856e (plain, FARM=whole, IN_LA=1) load with 0 page errors, same facts. NOT run: the full npm test.
+
+## 2. BUG-646: live beside this build is measured, NO cure is built
+For .claude/tasks.md:
+> BUG-646: his laptop's processor at 86 % after the start. Update 4 against live, one ten-minute run of each (scripts/shader-jolts.cjs, Medium, 4 cores, Chrome drawing in software, draws left out): the same picture. A burst at the start in both, then quiet in both.
+> | graphics process, % of one core | live 6a1856e | update 4 (c692de1c7) |
+> |---|---|---|
+> | first 10 s: mean / highest | 224 / 267 | 250 / 275 |
+> | seconds over 200 % in the first 25 s | 10 | 12 |
+> | 25 s to 10 min: seconds over 200 % / highest second | 0 / 120 | 0 / 112 |
+> | shaders linked in the first 25 s (the script's own count) | 219 | 222 |
+> | longest frame in the first 25 s | 1.7 s | 1.2 s |
+> So on this measure update 4 is neither clearly better nor worse than what he has: with one run of each, 10 against 12 seconds is not a difference one can build on. That the burst at the start is his 86 % is still a guess: Windows builds shaders through Direct3D, which cannot be seen here.
+> Coming into LA was NOT compared: in neither run did he get there in time. From #5's run, this branch only: 270 to 284 % for about 10 s.
+
+FOUND BY READING, not tried:
+- LA (js/latrip.js laPrepareInFrames): where the browser builds shaders side by side (KHR_parallel_shader_compile) EIGHT new ones are asked for at once behind the tunnel's black, two while the world is seen. Eight at once may well be every core of a laptop. First try: 2 or 3 there. To be watched: how long the black lasts (the 20 s calmUntil, the train's stop), that nothing shows late. It is LA's file: the coordinator is told in the report, wait for the word.
+- Start (js/shaderwarm.js): shaderWarmAsk asks for all that the first picture needs in one go, on purpose (the picture came later otherwise). The rest comes in shaderWarmFrame a few a frame (SHADER_WARM.PER_FRAME). First try: the rest one at a time, only once the driver has the one before. To be watched: what he turns to in the first half minute must not come late.
+- Before either: make the plan of shader-jolts.cjs wait until he IS in LA (it goes on by the clock, 60 s, and he was not there yet), and see whether this Chrome has KHR_parallel_shader_compile; if not, the LA change does nothing here and cannot be proven here.
+My estimate: the two changes are small; the proof is most of it, each run 10 minutes, before and after, LA with it: about two hours of a machine, near the limit set.
+
+## New finds, no number
+- The rowboat turns so that the lens, 24 u out, moves 0.76 u a frame: just over what the counter calls a jump. Looks calm in the pictures.
+- While the concrete is weighed at the batch plant the picture is very dark, before and after alike.
+
+---
+# Camera and cards #5, second part (2026-12-29), on fix/fresh-eyes. For Camera and cards #6
+
+## NEXT, in this order
+1. THE VEHICLE RULE (js/followcam.js). Approved by the coordinator 01:49, NOT begun. Seen (garage-helmet-to-the-weld.jpg, fuel-truck-fades.jpg): the pickup is gone while he puts the chocks and from 140.7 s of the MIG weld on: he welds in the air; the dump truck at the diesel pump is gone 3 times, 2 to 5 s; a trailer before the lens stands there as an orange ghost.
+   Why: fcamWorksWith stops at FCAM_WORK_SIZE 6 u, fcamHisMachine asks for a machineKey, a vehicle has neither; one part in the line and fcamFadeThing takes the whole vehicle with it.
+   Agreed: at work on foot, what he works at (within 1.5 u and before him, or at his hands) never fades as a whole. The lens takes it for a wall and looks at once for a side where it stands behind or beside him (fcamSightYaw, fcamSightCost, FCAM_SIGHTS and the slow swing are there; now it waits 2 s hidden). No side with room: only the part right at the lens fades.
+   Conditions: over the shoulder, no jumps, no zoom pumping, no pendulum: ONE slow swing a work place, then it stays until he walks on; he AND the spot his hands work at are both in the picture; also things over 6 u (lift, silo, combine, train car, boat) if that comes free; a trailer before the lens while he fuels is a wall too; at most 2 % frame time.
+   Same rule for what he SITS in or on: carousel horse faded, its harness in the air (LA, seed 23, 792 to 810 s); Ferris wheel gondola fades, the bench stays (846 to 855 s); picture .claude/handoffs/la-check/day-surf-pier.jpg on fix/la-check 98b2f937. A thing fades whole or not at all, and never the one that carries him.
+   Play before and after: garage pickup and excavator, fuel, wash, loading, hitching. Ready: `node scripts/play-check.cjs --out o --do .claude/handoffs/fresh-eyes5/garage-body-job.js --hour 10 --day 200 --from 96 --game 150 --every 3.4 --sight`, the same with fuel-truck.js --from 30 --game 110 (log.txt says VEH ... FADED). mkdo.cjs <prep> '<js>' makes such a file with prepare() in front.
+2. BUG-646, write it up in .claude/tasks.md from below, then what is open there.
+
+## Done since 0ed38768b
+- Part 4 (looks), plant dust over its bins: see below.
+- Helmet in the garage: off the hook at 114.8 s (125 before). The raised four-post lift's crossbeam stood at his chest and the hall's planner did not know it: hallLiftBeamCircles (js/garagehall.js). Cards: Going for my welding helmet / Putting it on (before the hook) / Back to the cracked frame; for the lathe's face shield the same words. The last card and the lathe were not played.
+- LA's people do not fade (skinned meshes are left out), and hardly ever cover him: 0.3 s in 328 s and 2185 u on foot (Hollywood Blvd, beach, pier; control 5 of 5 s). Left as it is, agreed. Standing long among people: not played.
+
+## BUG-646, what is measured and what is a guess
+`node scripts/shader-jolts.cjs _site balanced 10 out.json`, one run of ten minutes, real time, Medium, winter; shader-jolts-10-minutes.txt. Here Chrome draws in software, on 4 cores, and the draws themselves are left out: the numbers say WHEN there is work, not how much on his laptop.
+MEASURED: programs linked: 202 in the first 25 s; then the whole valley (town, NetNode, a machine job, dusk, night, snow) 38 in 4 1/2 minutes, 23 of them in the first 20 s; into LA about 115 in 10 s. The graphics process: usual 76 % of a core; at the start and as he comes into LA 270 to 284 % for about 10 s, longest frame there 2.6 s. Programs go with its load (0.60), shapes sent (0.13), pictures (-0.01) and uniform calls (-0.45) do not.
+SO: shaders built in play are few in the valley and many on arriving in LA. The lens at rest sending the lamps anew (cured by #4) is not backed as the cause: no run with and without that cure was made on this probe, though.
+GUESS: his jump to 86 % after the start is a burst of shaders being built, on all cores at once. Windows builds them through Direct3D, which this machine cannot show.
+NOT DONE: the farm and quarry part of the run (he was still on his way home from LA), live beside this build, any cure. An idea without loss of quality, not tried: LA's programs asked for a few at a time while he rides the train.
+The trial's "108 MB of shapes in a second" was a fault of the counter, cured.
+
+## Tests and frame times
+On e74119dc6 (only notes after it): affected against 0ed38768b 89 files, 1053 checks, 0 failures; bundle-load and guard-names by hand 6 of 6; build:site, build:web; smoke 168 models, 0 page errors. NOT run on it: the full npm test, old saves, whole frames (they were run on 0ed38768b, first part).
+The Low town walk with +3.2 % is settled: he on a fixed line in both builds (perf-same.cjs townrail), 0ed38768b against 5cb313d2d, both ways twice: +0.5, -0.5, +0.1, +0.7, together about +0.2 %.
+
+---
+# Camera and cards #5 (2026-12-28/29), on fix/fresh-eyes, first part
+
+fix/fresh-eyes3 merged at 2a14583d1 (one conflict, in GEMINI.md, both kept). No PR, nothing from b335b064. Pictures: fresh-eyes5/.
+
+1. LENS (js/followcam.js). Test for #4's line (his trail not nearer than 6 u while he drives; the old line fails it at 1.5 u). The hall's helmet walk was worse than noted: at 107 and 112 s of the frame repair he passes his own lens at 0.3 u, the view swings up to 0.74 rad in a frame. Now on foot the lens goes round him at 1 u (FCAM_PAST), and the picture turns at most 4.5 rad a second (FCAM_SWING; the player's hand and a cut are free). Played again: 0 jumps, he is never nearer than 1.1 u in the trace. The later walk at 569.9 s was not played (another run, other times).
+2. CARDS. a) Every look-up at NetNode says "Going to NetNode" first (walkThere, keloToNetNode in js/scene.js; a test finds one that forgets), "Logged on..." comes there: seen live for browseInternet, the others by the same code. b) keloStepAt goes on when its words come back after a gate or the snow. "Opening the gate" stayed when the snow began over it and it ended first (keloAsideOver / keloAsideUnder): by test, the gate itself seen live, both at once not. c) snow he knows: 20 minutes. d) At the gold vein the drill in his fist hung beside his leg and touched nothing: he crouches and looks now, true words. e) the stray thought only while he is free.
+3. FARM ORDERS. On the counter, through a gap in the grille (two bars out), what is too big for it on the floor as before: seen (crate-on-the-counter.jpg). Several go in one walk up to 25 kg, flour only with flour: two played, $73. Dropped hay and beef: no money, goods, mood or word (test). The green wall at the packing shed was seen on a branch without Camera #1's cure; here the lens came in with him. In the cooler it stood 4 s before the shut door, now 1.6 s, then one cut (FCAM_SHUT_S).
+
+Tests (the card helper moved to js/agent.js: the farm's tests load no scene.js and hung): affected against df6f065 532 files, 5383 checks, 0 failures; bundle-load and guard-names by hand 6 of 6 (the picker misses them). build:site, build:web, smoke 168 models 0 page errors. Saves made on live 58092d4 (plain, FARM=whole, IN_LA=1): 0 page errors, same facts. NOT run: the full npm test.
+Whole frames against 5cb313d2d (perf-same.cjs, 400 frames, 3 browsers of each; second number the builds swapped, turned back):
+| | Low | High |
+|---|---|---|
+| town walk | +0.9 (0.3), +1.7 (0.7), +0.3 (1.2) | -1.1 (1.1), -0.1 (1.2) |
+| lathe, AT=290 | +0.5 (0.5), -2.7 (0.3) | +0.2 (0.7), 0.0 (0.9) |
+One more Low town run said +3.2 (1.0), he 31 u apart in the two builds: not counted. The town walk's camera stands still; the lathe has the follow camera.
+
+4. LOOKS, follow camera, all looked at. The wave: pushes up, stands, carves, off the back, paddles in; he is in all 16 pictures, lens at least 1.9 u over the water, at most 0.30 u a frame, 0 page errors (surf-ride-standing.jpg). Portal: grey stone, good by day and evening (portal-day-evening.jpg). Plant dust at 0.42: only a faint wisp, day and evening, one hardly sees it (plant-dust-on-left-off-right.jpg); left as it is. Cured there: started before the plant's model was loaded it stayed over the plant's middle until the plant stopped (js/realism.js, test).
+   Cost, the same page with and without (cost-of-one-thing.cjs, pictures not drawn, High): dust +0.5 % (1.3), 1 draw; portal 0.16 to 0.24 ms, 10 draws more, 5 % of that nearly empty 4 ms view, by my reckoning 1 to 2 % of a real 13 to 15 ms frame. NOT measured against live as whole frames (live has a simpler arch there, two meshes). Low has no portal, there and on live. The quarry crusher's own dust was not looked at.
+
+NOT done yet: 5 (BUG-646: scripts/shader-jolts.cjs is written, never run).
+
+---
 # Camera and cards #4 (2026-12-28), on fix/fresh-eyes. READ FIRST
 
 Items 1 to 4 done, code at 882f1bcfe. No PR, nothing from b335b064.
@@ -21,7 +204,14 @@ Tests: affected sets, 35 + 45 + 138 files, all passed (the full npm test NOT run
 
 New finds, no number: (1) the hall's helmet walk, two quick turns of the view of 0.21 rad a frame at 569.9 s of the pickup's frame repair (g: prepare, garage body job, --hour 10 --day 200). (2) When he is busy a stray thought ("I wonder what the valley looks like...") takes the card's empty spoken line.
 
-NOT done: 5 (the camera at the surf in the water, the portal's stone, the dust at 0.42 and their frame time) and 6 (practice with grain truck, tractor, combine).
+## Second part, after 5cb313d2d, for a later join
+- Lens while he backs into a bay (js/followcam.js, one line in fcamLensStep): shut off by a wall it followed his own trail to 1.5 u from him, through the mixer's drum, and swung 0.6 rad a frame there. Driving, no step of his trail nearer than 6 u (or half the view's distance) counts now. Played again: 0 lens jumps, mixer-into-its-bay-after.jpg (at 228 s it is still close, about a second). Setup: mixer-practice.js with --save of a farm game, --hour 11 --day 200, from 218 s. No test of its own.
+- Practice: the grain truck drove a real round (355 u, furthest 83, home within 2.9 u); the mixer too (817 u, home within 3.2). TRACTOR AND COMBINE CANNOT BE PLAYED: neither is in skillCandidates (js/skills.js SKILL_WORDS has no word for their kinds), so he never practises them. The grain truck shares its skill with the dump truck.
+- Surf in the water: 70 s from the beach through the white water to the wave (LEVEL=fast, scripts/la-surf-ride.cjs), surf-in-the-water.jpg: he is in the picture in all 18, the lens at least 2.25 u over the water, at most 0.38 u a frame. Standing up and riding: NOT played.
+
+New find for Driving: the mixer's way home from (210,-21) to (183,-59) took 190 s in loops past x 298 and x 132 (mixer-practice.js).
+
+NOT done: the ride on the board standing, the portal's stone, the dust at 0.42, the frame time of both.
 
 ---
 # Camera and cards #3 (2026-12-28), on fix/fresh-eyes. READ FIRST

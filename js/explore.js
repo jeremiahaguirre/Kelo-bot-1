@@ -101,8 +101,10 @@ function exploreSyncFromCamera() {
 
 function exploreClampState(s) {
       // (on his surfboard he is out past LA's shore, and the view with him: js/lasurfer.js)
-      s.target.x = exploreClamp(s.target.x, EXPLORE_BOUNDS.minX - (typeof laSurfer !== 'undefined' && laSurfer.on ? 170 : 0), EXPLORE_BOUNDS.maxX);
-      s.target.z = exploreClamp(s.target.z, EXPLORE_BOUNDS.minZ, EXPLORE_BOUNDS.maxZ);
+      // (and wherever he is while it follows him: rowing on the lake he went on over the border and out of the picture for twelve seconds)
+      const k = state.cameraMode === 'follow' && typeof keloGroup !== 'undefined' && keloGroup ? keloGroup.position : null, B = EXPLORE_BOUNDS;
+      s.target.x = exploreClamp(s.target.x, Math.min(B.minX - (typeof laSurfer !== 'undefined' && laSurfer.on ? 170 : 0), k ? k.x - 2 : B.minX), Math.max(B.maxX, k ? k.x + 2 : B.maxX));
+      s.target.z = exploreClamp(s.target.z, Math.min(B.minZ, k ? k.z - 2 : B.minZ), Math.max(B.maxZ, k ? k.z + 2 : B.maxZ));
       s.dist = exploreClamp(s.dist, state.cameraMode === 'follow' ? EXPLORE_LIMITS.minFollow : EXPLORE_LIMITS.minDist, EXPLORE_LIMITS.maxDist);
       s.pitch = exploreClamp(s.pitch, EXPLORE_LIMITS.minPitch, EXPLORE_LIMITS.maxPitch);
     }
@@ -213,7 +215,7 @@ function exploreFlyTo(dest) {
       exploreHideSpotMenu();
       const from = exploreCopy(exploreCam.cur);
       const target = dest.follow ? exploreKeloSpot() : new THREE.Vector3(dest.x, 0, dest.z);
-      if (!dest.follow) target.y = exploreGroundAt(target.x, target.z) + 0.4;
+      if (!dest.follow) target.y = Number.isFinite(dest.y) ? dest.y : exploreGroundAt(target.x, target.z) + 0.4;
       // into the other world (a Place there): a cut, then a short drop on to it, not a flight across the gap
       if (dest.cut) { from.target = target.clone(); from.dist = (Number.isFinite(dest.dist) ? dest.dist : from.dist) * 1.8; from.pitch = Math.max(0.7, Number.isFinite(dest.pitch) ? dest.pitch : from.pitch); }
       const to = {
@@ -230,7 +232,7 @@ function exploreFlyTo(dest) {
       to.yaw = from.yaw + dy;
       const travel = from.target.distanceTo(to.target);
       exploreCam.fly = {
-        from, to, follow: Boolean(dest.follow),
+        from, to, follow: Boolean(dest.follow), high: !dest.follow && Number.isFinite(dest.y) ? target.clone() : null,
         ran: keloClock(),
         // (back to him from near by: long enough that the lens, swinging round behind him too, keeps under
         // EXPLORE_FLY_TOP; the ease runs at 3 times the average speed half way)
@@ -240,6 +242,13 @@ function exploreFlyTo(dest) {
       // Nothing else may move the camera during the flight
       state.cameraMode = dest.follow ? 'follow' : 'explore';
       exploreUpdateUI();
+    }
+
+// A place looked at half way up (a tower, a wheel) stays so once the flight has landed: the look point sank to the ground and only the tower's foot
+// was left in the picture. Panned away it comes down to the ground again over 20 units.
+function exploreHighAt(x, z, ground) {
+      const h = exploreCam.high; if (!h) return ground;
+      return ground + (h.y - ground) * Math.max(0, 1 - Math.hypot(x - h.x, z - h.z) / 20);
     }
 
 const EXPLORE_FLY_TOP = 26;   // units a second
@@ -320,6 +329,7 @@ function exploreCameraUpdate() {
           exploreCam.fly = null;
           exploreCam.goal = exploreCopy(f.to);
           exploreCam.cur = exploreCopy(f.to);
+          exploreCam.high = f.high || null;
           exploreSetMode(f.follow ? 'follow' : 'explore');
         }
       } else {
@@ -329,7 +339,7 @@ function exploreCameraUpdate() {
           if (typeof fcamRide === 'function' ? fcamRide() : state.riding) { if (typeof fcamChaseUpdate === 'function') fcamChaseUpdate(dt); fcamView.base = goal.dist; fcamView.basePitch = goal.pitch; fcamView.wrote = null; }
           else { fcamChaseUpdate(dt); fcamWalkGoal(dt); }
         }
-        else goal.target.y = exploreGroundAt(goal.target.x, goal.target.z) + 0.4;
+        else goal.target.y = exploreHighAt(goal.target.x, goal.target.z, exploreGroundAt(goal.target.x, goal.target.z) + 0.4);
         exploreClampState(goal);
         // Ease what is shown toward the goal: quick while dragging, gentler otherwise
         const dragging = Boolean(exploreCam.drag && exploreCam.drag.moved);
@@ -1592,7 +1602,7 @@ function explorePlaces() {
         }
         // (from home: the city's blocks by the plan, the same list whether or not LA is built to be looked at)
         if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
-          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { world: 'la', ...exploreLaFront({ id: 'overview' }) });
           const named = new Set();
           LA_LOTS.forEach(lot => {
             if (named.has(lot.name)) return;
@@ -1626,7 +1636,7 @@ function exploreLaIcon(id, name) {
 function exploreLaPlaces(add) {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || typeof LA_ORIGIN === 'undefined') return;
       const inLA = exploreInLA();
-      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { world: 'la', ...exploreLaFront({ id: 'overview' }) });
       const part = (id, name) => {
         const s = `${id} ${name}`.toLowerCase();
         if (/wheel|coaster|carousel|pier|arcade|food|pretzel|lemonade|tackle|ice ?cream|bike|surf|beach/.test(s)) return 'LA: pier & beach';
@@ -1647,19 +1657,32 @@ function exploreLaPlaces(add) {
 function exploreLaFrontOf(p) {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || !laWorld.shops || typeof LA_ORIGIN === 'undefined') return null;
       const key = p.laId || (/^la-lot-/.test(p.id) ? p.id.slice(7) : null), pl = key && laWorld.places[key];
-      if (!pl || !pl.door || !laWorld.shops[key]) return null;
+      if (!pl || !pl.door || !(laWorld.shops[key] || EXPLORE_LA_VIEWS[key])) return null;
       return { x: LA_ORIGIN.x + pl.door.x, z: LA_ORIGIN.z + pl.door.z, ...exploreLaFront(pl) };
     }
 // Where to look at an LA place from: out in front of it, so its front is shown (not its back or the hillside
 // behind it, as the viewer's last heading did). A shop or building with a front (js/lashops.js: its door faces
 // along its group's heading) is framed from the street, low enough to show the storefront; any other place from
 // the side its walk joins the sidewalk.
+// (the ones whose own front that does not find: they showed bare ground, a roof or the dark inside. x, z: what is looked at, y how high, in LA's own
+// frame; yaw 0 from the south, PI/2 from the east)
+const EXPLORE_LA_VIEWS = {
+      overview: { x: 60, z: 40, y: 35, yaw: -0.9, pitch: 0.45, dist: 140 }, bank: { x: 116, z: 151, yaw: -1, pitch: 0.15, dist: 34, y: 6 }, cafe: { x: 212, z: 156, yaw: -1.57, pitch: 0.2, dist: 30, y: 3 },
+      station: { yaw: -1.3, pitch: 0.24, dist: 38, y: 4 }, plaza: { x: 180, z: -45, yaw: 0, pitch: 0.75, dist: 80, y: 2 }, beach: { x: -330, yaw: 1.4, pitch: 0.26, dist: 58, y: 2 },
+      backlot: { z: -60, yaw: 0, pitch: 0.3, dist: 36, y: 3 }, park: { x: -54, z: 240, yaw: 0, pitch: 0.5, dist: 75, y: 1 }, motors: { x: 166, z: 213, yaw: 2.35, pitch: 0.15, dist: 27, y: 4 },
+      officeTower: { x: 153, z: 72, yaw: -2.2, pitch: 0.28, dist: 125, y: 20 }, stage2: { x: -46, z: 90, yaw: Math.PI, pitch: 0.3, dist: 45, y: 4 }, skyLounge: { x: 139, z: -96, yaw: 0, pitch: 0.42, dist: 130, y: 34 },
+      penthouse: { x: 223, z: -99, yaw: 0, pitch: 0.42, dist: 115, y: 30 }, wheel: { x: -365, z: -30, yaw: 0, pitch: 0.15, dist: 80, y: 14 }, coaster: { x: -350, z: -45, yaw: 0.35, pitch: 0.35, dist: 70, y: 6 },
+      carousel: { x: -311, z: -3, yaw: 0.25, pitch: 0.22, dist: 32, y: 5 }, pierObs: { x: -297, z: -34, yaw: 0, pitch: 0.45, dist: 24, y: 1 }, pierLemonade: { x: -313, z: -21, yaw: -0.8, pitch: 0.2, dist: 15, y: 3 },
+      pierPretzels: { x: -334, z: -27, yaw: 0, pitch: 0.2, dist: 17, y: 3 }, pierTackle: { x: -324, z: -24, yaw: -0.3, pitch: 0.2, dist: 17, y: 3 }, casting: { x: -80, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 },
+      costume: { x: 27, z: 14, yaw: 0, pitch: 0.42, dist: 22, y: 4 }, arcade: { x: -223, z: -70, yaw: 0, pitch: 0.2, dist: 28, y: 4 }, parkTrucks: { x: 56, z: 270, yaw: -1.15, pitch: 0.24, dist: 34, y: 2 }, foodStalls: { x: -244, z: -66, yaw: 0, pitch: 0.2, dist: 30, y: 3 }, brightByte: { x: 3, z: -200, yaw: 0, pitch: 0.2, dist: 38, y: 5 }
+    };
 function exploreLaFront(pl) {
+      const V = EXPLORE_LA_VIEWS[pl.id];
+      const n = pl.node, dx = n && pl.door ? n.x - pl.door.x : 0, dz = n && pl.door ? n.z - pl.door.z : 0, side = Math.hypot(dx, dz) > 0.5 ? { yaw: Math.atan2(dx, dz) } : {};
+      if (V) { const { x, z, ...rest } = V; return { ...side, ...rest, ...(x !== undefined ? { x: LA_ORIGIN.x + x } : {}), ...(z !== undefined ? { z: LA_ORIGIN.z + z } : {}) }; }
       const shop = laWorld && laWorld.shops && laWorld.shops[pl.id], g = shop && (shop.g || shop.frame);
       if (g && g.rotation && Number.isFinite(g.rotation.y)) return { yaw: g.rotation.y, pitch: 0.34, dist: 30 };
-      const n = pl.node, dx = n ? n.x - pl.door.x : 0, dz = n ? n.z - pl.door.z : 0;
-      if (Math.hypot(dx, dz) > 0.5) return { yaw: Math.atan2(dx, dz) };
-      return {};
+      return side;
     }
 // Which world a place is in, and the view switched to it (js/latrip.js laViewWorld; nothing of his moves)
 function exploreViewWorld(which) {

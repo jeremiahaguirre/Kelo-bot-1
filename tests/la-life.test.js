@@ -19,6 +19,7 @@ function setup(phase = 'la') {
     function keloAction() {}
     var state = { moodTitle: '', speechBubble: '' }, LA_GAIT = 'gait';
   `);
+  loadScript(ctx, 'js/findaway.js');
   loadScript(ctx, 'js/latrain.js');
   loadScript(ctx, 'js/lalife.js');
   runInCtx(ctx, `
@@ -39,6 +40,32 @@ function setup(phase = 'la') {
   return ctx;
 }
 const tick = () => new Promise(r => setTimeout(r, 15));
+
+describe('a stroll (Jeremiah\'s list, 2026-12-29)', () => {
+  const stroll = (extra = '') => { const ctx = setup(); runInCtx(ctx, `
+    var found = [], LA_LOTS = [], did = 0, looked = [];
+    function laLot() { return null; } keloHasDiscovered = (w, id) => found.includes(id); keloDiscover = (w, id) => { found.push(id); }; playEmote = () => {};
+    laGoTo = async id => { indoorTrip.pos.x = 12000 + laWorld.places[id].door.x; laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; };
+    function laFace() { looked.push(state.moodTitle); } var keloGroup = { rotation: { y: 0 } };
+    LA_ACTIVITIES.length = 0; LA_ACTIVITIES.push({ key: 'stroll', weight: () => 1 }, { key: 'cafe', place: 'cafe', weight: () => 1, async run() { if (await laGoTo('cafe')) did++; } }, { key: 'cafe2', place: 'cafe', weight: () => 9, async run() {} }, { key: 'bank', place: 'bank', weight: () => 1, async run() {} });
+    laLifeNow.at = 'station'; laLifeNow.did.length = 0; ${extra}`); loadStroll(ctx); return ctx; };
+  // (the stroll's own run, out of the file: setup empties the list)
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../js/lalife.js'), 'utf8'), a = src.indexOf('LA_ACTIVITIES.push({', src.indexOf('// A stroll:')), body = src.slice(a, src.indexOf('\n});', a) + 4);
+  const loadStroll = ctx => runInCtx(ctx, body.replace('LA_ACTIVITIES.push(', 'globalThis.S = ('));
+  it('finds a place and does what one does there; where there is nothing to do he looks round', async () => {
+    let ctx = stroll(`found.push('station', 'bank');`);
+    assert.equal(await runInCtx(ctx, `LA_ACTIVITIES.splice(2, 1); S.run(laWorld)`), 'noted');
+    assert.equal(runInCtx(ctx, `did`), 1); assert.equal(runInCtx(ctx, `laLifeNow.did.join()`), 'cafe,stroll'); assert.equal(runInCtx(ctx, `found.includes('cafe')`), true);
+    ctx = stroll(`found.push('station', 'bank'); LA_ACTIVITIES.length = 1;`);
+    assert.equal(await runInCtx(ctx, `S.run(laWorld)`), 'noted');
+    assert.equal(runInCtx(ctx, `looked.length`), 3); assert.match(runInCtx(ctx, `looked[0]`), /Looking round at Café Solana/); assert.match(runInCtx(ctx, `state.moodTitle`), /Leaving/);
+  });
+  it('and the next thing is not at the same place again', () => {
+    const ctx = stroll(`found.push('cafe', 'bank'); laLifeNow.did.unshift('cafe');`);
+    const n = JSON.parse(runInCtx(ctx, `JSON.stringify((() => { const n = {}; for (let i = 0; i < 200; i++) { const k = laPickActivity(laWorld).key; n[k] = (n[k] || 0) + 1; } return n; })())`));
+    assert.ok(!n.cafe && !n.cafe2 && n.bank > 50 && n.stroll > 50, JSON.stringify(n));
+  });
+});
 
 describe('LA Kubers from the Talk tab', () => {
   it('mid-walk to the cafe, "call an Uber to get to the bank faster": he drops the walk and rides to the bank', async () => {
@@ -210,7 +237,7 @@ describe('Places list: a viewer of both maps', () => {
     assert.ok(!r.home.includes('la-lot-bankSouth'), 'one entry per name');
     assert.deepEqual(r.moved, [], 'Places never sends him');
     assert.deepEqual(r.views, ['la', 'home', 'la'], 'each choice shows its own world');
-    assert.deepEqual(r.flights[0], { x: 12100, z: 50, cut: false });
+    assert.deepEqual(r.flights[0], { x: 12116, z: 151, cut: false }, 'the middle of the bank\'s front (js/explore.js EXPLORE_LA_VIEWS), not its door: from there its sign is whole');
     assert.deepEqual(r.flights[1], { x: r.house[0], z: r.house[1], cut: true }, 'a home place from LA: the home spot, not an LA one');
     assert.deepEqual(r.flights[2], { x: 11850, z: 20, cut: true }, 'an LA place from home');
     if (r.marked !== 'no-list') assert.equal(r.marked, 'house', 'the chosen place is marked');
@@ -784,14 +811,21 @@ it('out of a Kuber he goes on at once: the empty car drives off by itself and is
 describe('something solid in his way in LA (BUG-650)', () => {
   const HELD = `var let = 0, went = []; SOLID_OUT = { FAR: 40 }; solidLookAnew = () => {}; solidLetThrough = q => { let++; went.push('let out'); }; console.warn = () => {}; laWalk = async pts => { const q = pts[pts.length - 1]; went.push(q.x - 12000); indoorTrip.pos.x = q.x; indoorTrip.pos.z = q.z; };`.replace(/\blet\b(?! out)/g, 'lets');
   const wall = `Object.assign(new Error('something solid in the way'), { solid: true })`;
-  it('a free way: he turns back over it, gives the outing up on his card, leaves that place alone and goes on; never let through', async () => {
+  it('shut for minutes: he turns back over a free way, does something else, and what he was at comes first again; never let through', async () => {
     const ctx = setup();
     const r = JSON.parse(await runInCtx(ctx, `(async () => { ${HELD} solidWayOutSteps = function* () { yield; return { way: [{ x: 12005, z: 0 }, { x: 12000, z: 0 }] }; };
       const said = []; let n = 0; LA_ACTIVITIES.length = 0;
-      LA_ACTIVITIES.push({ key: 'shop:surf', weight: () => 1e6, async run() { n++; throw ${wall}; } }, { key: 'rest', weight: () => 1e-6, async run() { said.push(state.moodTitle, state.speechBubble); laLifeNow.stop = true; } });
-      await laLife(true); return JSON.stringify({ n, lets, went, said, shut: laShutNow('surf') || laShutNow('shop:surf') });
+      LA_ACTIVITIES.push({ key: 'shop:surf', weight: () => 1e6, async run() { if (++n > 1) { laLifeNow.stop = true; return; } throw ${wall}; } }, { key: 'rest', weight: () => 1e-6, async run() { said.push(state.moodTitle, state.speechBubble, laLifeNow.kept && laLifeNow.kept.key); laLifeNow.shut = {}; } }, { key: 'never', weight: () => 0, async run() {} });
+      await laLife(true); return JSON.stringify({ n, lets, went, said, kept: laLifeNow.kept });
     })()`));
-    assert.deepEqual([r.n, r.lets, r.went, r.shut], [1, 0, [0], true]); assert.equal(r.said[0], 'Thinking of something else to do in LA'); assert.match(r.said[1], /can't get through/);
+    assert.deepEqual([r.n, r.lets, r.went, r.kept], [2, 0, [0], null]); assert.equal(r.said.length, 3, 'one other thing between'); assert.equal(r.said[0], 'Thinking of something else to do in LA'); assert.match(r.said[1], /come back to this first/); assert.equal(r.said[2], 'shop:surf');
+  });
+  it('the street shut: back to the street and by another way to the same place, twice if need be, the outing is not given up', async () => {
+    const ctx = setup();
+    const r = JSON.parse(await runInCtx(ctx, `(async () => { ${HELD} solidWayOutSteps = function* () { return { way: [{ x: 12003, z: 0 }] }; }; let n = 0; const said = [];
+      laWalkLocal = async pts => { said.push(state.moodTitle, laLifeNow.shutAt ? laLifeNow.shutAt.length : 0); if (++n < 3) throw ${wall}; const q = pts[pts.length - 1]; indoorTrip.pos.x = 12000 + q.x; indoorTrip.pos.z = q.z; };
+      return JSON.stringify([await laGoTo('cafe'), n, laLifeNow.at, lets, laLifeNow.shutAt.length, Boolean(laLifeNow.shut), state.moodTitle]); })()`));
+    assert.deepEqual(r, [true, 3, 'cafe', 0, 2, false, 'At Café Solana']);
   });
   it('shut in on every side, looked at twice: only then let out', async () => {
     const ctx = setup();

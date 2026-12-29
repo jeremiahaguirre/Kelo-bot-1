@@ -57,6 +57,48 @@ async function buyLaExpansion() {
       return { ok: true, receipt: res.receipt };
     }
 
+// "Take the train to LA": he goes at once when he is free. Busy (he nearly always is), he finishes what he is at and goes
+// then, before anything he has lined up for himself, and the panel says so. The press used to be thrown away without a word
+// (laTripStart refuses while he is busy: a home activity must never carry on into the trip).
+const LA_ASK_KEEP_MS = 2 * 60 * 60 * 1000;
+function laAsked() { const a = laState().asked; return a && Date.now() - a.at < LA_ASK_KEEP_MS ? a : null; }
+function laAskCancel() {
+      laState().asked = null;
+      if (typeof freeQueue !== 'undefined') { const i = freeQueue.findIndex(j => j.key === 'la-asked'); if (i >= 0) freeQueue.splice(i, 1); }
+      if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      renderLaStorePanel();
+    }
+async function laAskGo() {
+      const a = laAsked();
+      if (!a || !laOwned() || laTrip.phase !== 'home' || laTrip.busy) { if (laState().asked) laAskCancel(); return false; }
+      const going = laTripStart('Asked to visit LA');
+      if (laTrip.busy) laAskCancel();   // (he has set off)
+      const ok = await going;
+      if (laState().asked !== a) return ok;
+      // Not off yet: his gloves went home first, or something else took him in that moment. He tries again when he is next free.
+      if (ok || laTrip.began >= a.at) laAskCancel(); else laAskQueue(3000);
+      return ok;
+    }
+function laAskQueue(delayMs) {
+      const a = laAsked();
+      if (!a) return false;
+      return doWhenFree(laAskGo, { key: 'la-asked', first: true, delayMs, maxWaitMs: Math.max(60000, LA_ASK_KEEP_MS - (Date.now() - a.at)), onDrop: laAskCancel });
+    }
+function laAskTrip() {
+      if (!laOwned() || laTrip.phase !== 'home' || laTrip.busy) return false;
+      if (!laAsked()) {
+        laState().asked = { at: Date.now() };
+        if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
+      }
+      const free = keloIsFree() && !indoorTrip.active;
+      if (free) laAskGo(); else laAskQueue(0);
+      if (laAsked() && !laTrip.busy) laToast('He takes the train to LA as soon as he has finished what he is doing');
+      renderLaStorePanel();
+      return true;
+    }
+// (asked, and the page was closed before he was free: he still goes)
+laOnReady(() => setTimeout(() => { if (laAsked()) laAskQueue(1500); }, 0));
+
 function laStoreSectionHtml() {
       const on = laOwned();
       const price = typeof formatSkinPrice === 'function' ? formatSkinPrice(LA_EXPANSION) : '$4.99';
@@ -73,9 +115,10 @@ function laStoreSectionHtml() {
       const W = walletState();
       html += `<div class="flex flex-wrap items-center gap-2 mt-2">
           <span class="ui-chip"><i class="ph-bold ph-check" data-hud-emoji="✓" aria-hidden="true"></i>${ent && ent.via === 'purchase' ? 'Owned' : 'Unlocked for testing'}</span>
-          <span class="ui-section-meta" id="laWhere">${escapeHtml(laPhaseText(phase))}</span></div>
+          <span class="ui-section-meta" id="laWhere">${escapeHtml(!away && laAsked() ? 'Takes the train to LA when he has finished what he is doing' : laPhaseText(phase))}</span></div>
         <div class="flex flex-wrap gap-2 mt-2">
           ${away ? `<button type="button" class="ui-btn" data-la-home ${phase === 'la' ? '' : 'disabled'}><i class="ph-bold ph-train" data-hud-emoji="🚆" aria-hidden="true"></i>Come home</button>`
+            : laAsked() ? `<button type="button" class="ui-btn" data-la-cancel><i class="ph-bold ph-x" data-hud-emoji="✕" aria-hidden="true"></i>Cancel the trip</button>`
             : `<button type="button" class="ui-btn ui-btn-primary" data-la-go><i class="ph-bold ph-train" data-hud-emoji="🚆" aria-hidden="true"></i>Take the train to LA</button>`}
           ${phase === 'la' ? `<button type="button" class="ui-btn" data-la-kuber><i class="ph-bold ph-taxi" data-hud-emoji="🚕" aria-hidden="true"></i>Call a free Kuber</button>` : ''}
           <button type="button" class="ui-btn" data-la-trade ${tradeCounterWhere() ? '' : 'disabled title="The Trade Counter is not on the map yet"'}><i class="ph-bold ph-storefront" data-hud-emoji="🏪" aria-hidden="true"></i>Trade Counter</button>
@@ -129,7 +172,8 @@ function initLaStoreUI() {
         if (b.hasAttribute('data-la-buy')) { await buyLaExpansion(); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-test-unlock')) { if (laTestUnlockOn()) laSetUnlocked(true, 'test'); }
         else if (b.hasAttribute('data-la-test-lock')) laSetUnlocked(false);
-        else if (b.hasAttribute('data-la-go')) { if (typeof laTripStart === 'function') laTripStart('Asked to visit LA'); renderLaStorePanel(); }
+        else if (b.hasAttribute('data-la-go')) laAskTrip();
+        else if (b.hasAttribute('data-la-cancel')) laAskCancel();
         else if (b.hasAttribute('data-la-home')) { if (typeof laTripReturn === 'function') laTripReturn(); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-kuber')) { if (typeof laCallKuber === 'function') laCallKuber(); renderLaStorePanel(); }
         else if (b.hasAttribute('data-la-trade')) tradeCounterOpenUI();

@@ -963,6 +963,9 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
       const h = c => { const dx = Math.abs(c % nx - tx), dz = Math.abs(((c / nx) | 0) - tz); return (dx + dz + (D - 2) * Math.min(dx, dz)) * 2.0; };   // (greedy: fast, and still his own way)
       // his preferences: off his lane costs a little more, and each cell a little noise of its own for this walk
       const cost = c => g[c] === 2 ? 1.0 : 1 + 0.9 * Math.abs(lat[c] / 255 - lane) + 0.3 * (((Math.imul(c ^ seed, 2654435761) >>> 0) % 1000) / 1000);
+      // (where he stood before something shut a while ago costs so much that he takes another street or the other side, when there is one)
+      const shut = (typeof laLifeNow !== 'undefined' && laLifeNow.shutAt || []).filter(q => Date.now() - q.t < LA_SHUT_MS), held = (x, z) => shut.some(q => Math.hypot(x - q.x, z - q.z) < 3);
+      const dear = c => (shut.length && held(M.x0 + (c % nx + 0.5) * M.cell, M.z0 + (((c / nx) | 0) + 0.5) * M.cell) ? 60 : 0);
       let hn = 0;
       const push = (c, f) => { let i = ++hn; while (i > 1 && hf[i >> 1] > f) { heap[i] = heap[i >> 1]; hf[i] = hf[i >> 1]; i >>= 1; } heap[i] = c; hf[i] = f; };
       const pop = () => { const top = heap[1], lc = heap[hn], lf = hf[hn--]; let i = 1; for (;;) { let j = i * 2; if (j > hn) break; if (j < hn && hf[j + 1] < hf[j]) j++; if (hf[j] >= lf) break; heap[i] = heap[j]; hf[i] = hf[j]; i = j; } heap[i] = lc; hf[i] = lf; return top; };
@@ -983,7 +986,7 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
           if (M.asked > 40) { M.asked = 0; yield; }
           // no cutting a corner past a blocked cell, and on to a crosswalk or off it only straight (never diagonally)
           if (q >= 4 && (!g[ck * nx + ni] || !g[nk * nx + ci] || g[n] !== g[c])) continue;
-          const ng = gc + N8[q][2] * cost(n);
+          const ng = gc + N8[q][2] * cost(n) + dear(n);
           if (seen[n] === stamp && ng >= gs[n]) continue;
           seen[n] = stamp; gs[n] = ng; from[n] = c; push(n, ng + h(n));
         }
@@ -1011,7 +1014,32 @@ function* laWalkRouteGen(W, ax, az, bx, bz, opts = {}) {
         out.push(pt(cells[j]));
         i = j;
       }
-      return out.map(p => ({ x: p.x, z: p.z, y: p.y }));
+      return laWalkOwnLine(M, out, lane, rnd).map(p => ({ x: p.x, z: p.z, y: p.y }));
+    }
+// Along a long straight piece of sidewalk he keeps to his side of it (lane) and drifts a little, as people do. Pulled straight from corner to corner he
+// walked the very same line every time. Only over free cells, and only where every step between is free
+function laWalkOwnLine(M, pts, lane, rnd) {
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dz = b.z - a.z, L = Math.hypot(dx, dz);
+        if (L > 18 && laWalkClear(M, a.x, a.z, b.x, b.z, 1)) {
+          const ux = dx / L, uz = dz / L, n0 = out.length;
+          for (let s = 7 + 4 * rnd(); s < L - 7; s += 13 + 12 * rnd()) {
+            const want = Math.max(0, Math.min(1, lane + 0.3 * (rnd() - 0.5))) * 255;
+            let best = null, bd = Infinity;
+            for (const sg of [1, -1]) for (let o = 0; o < 6; o += 0.4) {
+              const x = a.x + ux * s - uz * o * sg, z = a.z + uz * s + ux * o * sg, c = laWalkCellAt(M, x, z);
+              if (c < 0 || M.g[c] !== 1 || !laWalkFree(M, c)) break;
+              const d = Math.abs(M.lat[c] - want) + o; if (d < bd) { bd = d; best = { x, z, y: LA_CURB, kind: 1 }; }
+            }
+            const p = out[out.length - 1];
+            if (best && laWalkClear(M, p.x, p.z, best.x, best.z, 1)) out.push(best);
+          }
+          while (out.length > n0 && !laWalkClear(M, out[out.length - 1].x, out[out.length - 1].z, b.x, b.z, 1)) out.pop();
+        }
+        out.push(b);
+      }
+      return out;
     }
 // A whole way to a place: the walking network's way (doors, pier, footbridge...), with each stretch of it that is on
 // the streets' ground found afresh over the walkable map from where he is

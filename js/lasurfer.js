@@ -18,7 +18,7 @@ const LA_SURFER = {
   paddle: 3.5, sprint: 4.3,    // u/s (2.2 and 2.7 m/s)
   runup: 13,                   // so far further out than where the wave takes him he begins to paddle for it
   float: 0.07, plane: 0.1, swim: -0.5,     // the deck over the water, lying and riding
-  leash: 4.3, long: 165000,    // (ms on the water after which he takes no other wave: with the way in about four minutes)
+  leash: 4.3, home: 175000,    // (ms one more wave, the way in and the board back to the shop take: with less left of his time he takes no other)
   learns: 0.2,                 // less good than this (laSurferSkill) he rides the white water near the sand
   feet: [0.45, -0.62]          // front and back, along the board
 };
@@ -564,8 +564,8 @@ function laSurferNo() {
 const laSurferHomeward = () => laCalledHome() || Boolean(laLifeNow.errand) || laTrip.abort || (Number.isFinite(state.energy) && state.energy < 12) || Boolean(laSurferNo());
 
 // His whole time on the water, from lying down on the board (ride: laBoardOnWater's) to where he lay down on it
-async function laSurfSession(ride, most = 3) {
-      const t0 = Date.now(), more = n => n < 1 || (n < most && Date.now() - t0 < LA_SURFER.long && laJobLeft('la.surf.session', t0) > 0);   // (a wave at least, then as many as his time allows)
+async function laSurfSession(ride, most = 3, t0 = Date.now()) {
+      const more = n => n < 1 || (n < most && laJobLeft('la.surf.session', t0) > LA_SURFER.home);   // (a wave at least, then as many as his time allows)
       const S = laSurfer, L = LA_SURFER, inside = laSurferSkill() < L.learns, tally = { rode: 0, fell: 0, missed: 0, longest: 0 };
       const at = laSurfSD(ride.position.x - LA_ORIGIN.x, ride.position.z - LA_ORIGIN.z, {});
       laSurferOn(ride, at.s, at.d, Number.isFinite(ride.userData.yaw) ? ride.userData.yaw : -Math.PI / 2);

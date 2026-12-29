@@ -44,7 +44,8 @@ const INTERIOR_SPECS = {
     // (he stands an arm's length back from the box door, about 0.7 m: from 0.53 its edge went 20 cm through his face as it swung, a little to the latch side so
     // the door swings open beside him, not into him)
     box: { via: [{ x: -0.9, z: 0.3 }], x: -1.19, z: -0.18, y: 1.17, face: { x: -2.0, z: -0.18 } },
-    drop: { x: 0.55, z: -0.05, at: [1.1, -0.55] }   // (where he stands, and where a parcel he brings goes down: on the floor before the counter)
+    // (a parcel he brings: on the counter, through the gap in its grille, where he stands for that; what is too big for the gap, w x d x h in u, goes on the floor before it)
+    drop: { x: 0.88, z: -0.62, at: [0.88, -1.12], y: 0.995, max: [0.98, 0.85, 1.1], floor: { x: 0.55, z: -0.05, at: [1.1, -0.55] } }
   }
 };
 // Doors give 2.1 m clear over each floor (door h - floor = 1.4 model units = 2.1 m, 2026-12-14); the Cafe's
@@ -456,7 +457,8 @@ function buildPostOfficeInside(room, S, sh, q) {
       intBox(g, 2.35, 0.08, 0.02, M.brassBox, 0.775, F + 0.8, -0.975);
       // Brass-barred teller grille above the counter
       intBox(g, 2.2, 0.04, 0.04, M.brassBox, 0.775, F + 1.56, -1.04);
-      for (let bx = -0.2; bx <= 1.75; bx += 0.24) intBox(g, 0.02, 0.58, 0.02, M.brassBox, bx, F + 1.28, -1.04);
+      // (two bars left out: the gap for parcels, S.drop)
+      for (let bx = -0.2; bx <= 1.75; bx += 0.24) if (Math.abs(bx - S.drop.at[0]) > 0.2) intBox(g, 0.02, 0.58, 0.02, M.brassBox, bx, F + 1.28, -1.04);
       const openSign = intBoard(g, 0.54, 0.18, ['OPEN · PICKUP'], { bg: '#0f172a', fg: '#fbbf24', edge: '#f59e0b', glow: 0.7 });
       openSign.position.set(0.35, F + 1.72, -1.04);
       intBox(g, 0.3, 0.04, 0.24, M.steel, 0.1, F + 1.02, -1.2);
@@ -961,9 +963,11 @@ async function interiorAtCafe(v, S, room) {
       return seat.via.slice().reverse();
     }
 
-// The Post Office: an order he brings (js/orders.js) is set down before the counter, on its left the parcel shelf. It stays there till he is out
+// The Post Office: an order he brings (js/orders.js) is set down on the counter (a big thing before it). It stays there till he is out
 async function interiorAtParcels(v, S) {
-      const D = S.drop, spot = interiorPoint('post_office', { x: D.at[0], z: D.at[1] });
+      const size = o => { const b = new THREE.Box3().setFromObject(o), q = keloGroup.rotation.y, c = Math.abs(Math.cos(q)), n = Math.abs(Math.sin(q)), x = b.max.x - b.min.x, z = b.max.z - b.min.z; return c > n ? [x, z, b.max.y - b.min.y] : [z, x, b.max.y - b.min.y]; };
+      const up = size(carriedObject).every((v, i) => v <= S.drop.max[i]), D = up ? S.drop : S.drop.floor, spot = interiorPoint('post_office', { x: D.at[0], z: D.at[1] });
+      if (up) spot.y = interiorFurnY('post_office', S.floor + D.y);
       await interiorWalk('post_office', [{ x: D.x, z: D.z }]);
       tripFace(interiorPoint('post_office', { x: D.at[0], z: D.at[1] }));
       await tripPause(500);

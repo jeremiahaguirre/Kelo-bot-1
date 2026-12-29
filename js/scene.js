@@ -3428,6 +3428,10 @@ const walkStuck = { key: '', wp: null, bestD: Infinity, secs: 0, fails: 0 };
 
 function walkGiveUp(why) {
       const p = state.botPos;
+      if (typeof wayHold === 'function' && wayHold(why)) {   // (he stays with it and looks for another way: js/findaway.js)
+        currentPath = []; currentPathKey = ''; walkStuck.fails = 0; walkStuck.key = '';
+        return;
+      }
       state.walkBlocked = { x: Math.round(state.targetPos.x * 10) / 10, z: Math.round(state.targetPos.z * 10) / 10, at: Date.now(), why };
       state.targetPos = { x: p.x, z: p.z };
       currentPath = [];
@@ -3436,7 +3440,7 @@ function walkGiveUp(why) {
       walkStuck.key = '';
       if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);   // (never shut in for good, js/solid.js)
       // Whatever sent him there is blocked for a while instead of being tried again and again
-      if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function') {
+      if (typeof currentActivityKey !== 'undefined' && currentActivityKey && typeof coolDownActivity === 'function' && !(typeof wayIsKept === 'function' && wayIsKept(currentActivityKey))) {
         coolDownActivity(currentActivityKey, typeof QUICK_COOLDOWN_MS === 'number' ? QUICK_COOLDOWN_MS : 4 * 60 * 1000);
       }
       if (!state.riding && !state.isSleeping) {
@@ -3610,21 +3614,32 @@ function keloEveryFrame(fn) {
 
 // What he does at a place is said when he is there: till then the card says the way ("Unplugging the e-scooter" stood on it while he ran 120 units to it).
 // keloStepAt('Unplugging the e-scooter', 'the e-scooter', { x, z }): "Going to the e-scooter" until he is within near of it, the step's own words from then
-// on. Another text set meanwhile stands, and ends it. speech (may be left out) comes with the step
-const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0 };
-function keloStepAt(title, place, at, speech = '', near = 5) {
+// on. Another text set meanwhile stands; if the way's words come back after it (a gate opened, a stop in the snow), it goes on. speech (may be left
+// out) comes with the step, said is what he says on the way. A minute or two after another text took over it is over
+const keloStep = { way: '', title: '', speech: '', x: 0, z: 0, near: 0, off: 0, free: null }, KELO_STEP_OFF_MS = 180000;
+function keloStepAt(title, place, at, speech = '', near = 5, said = '') {
       const S = keloStep, b = state.botPos;
       if (!at || !b || Math.hypot(b.x - at.x, b.z - at.z) <= near) { S.way = ''; state.moodTitle = title; if (speech) state.speechBubble = speech; renderAllUI(); return; }
-      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near });
-      state.moodTitle = S.way; renderAllUI();
+      Object.assign(S, { way: `Going to ${place}`.slice(0, 80), title, speech, x: at.x, z: at.z, near, off: 0, free: null });
+      state.moodTitle = S.way; if (said) state.speechBubble = said; renderAllUI();
     }
 function keloStepFrame() {
       const S = keloStep; if (!S.way) return;
-      if (state.moodTitle !== S.way) { S.way = ''; return; }
-      const b = state.botPos; if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) return;
+      if (state.moodTitle !== S.way) { const t = Date.now(); if (!S.off) S.off = t; else if (t - S.off > KELO_STEP_OFF_MS) S.way = ''; return; }
+      S.off = 0;
+      const b = state.botPos;
+      if (Math.hypot(b.x - S.x, b.z - S.z) > S.near) {
+        // (a walk with nothing waiting for it, and he has gone on to something else: S.free)
+        const g = S.free, to = state.targetPos;
+        if (g && to && Math.hypot(to.x - g.x, to.z - g.z) > 3 && keloIsFree()) { S.way = ''; state.moodTitle = 'Out and about'; renderAllUI(); }
+        return;
+      }
       S.way = ''; state.moodTitle = S.title; if (S.speech) state.speechBubble = S.speech; renderAllUI();
     }
 keloEveryFrame(keloStepFrame);
+// What he looks up at NetNode is said there: called on his way with the look-up's own title already on the card
+function keloToNetNode() { const S = keloStep; if (!(S.way && state.moodTitle === S.way)) keloStepAt(state.moodTitle, 'NetNode', TOWN_LOCATIONS.cyber, '', 2.5); }
+
 
 // Scripted motion (a plane pushed by hand, a truck bed tipping, an item dropped in the pit) waits for
 // the next drawn frame instead of a fixed timer, and works out where it is from the clock, so it is
@@ -3774,6 +3789,7 @@ function keloWalkStep(h, st) {
         && !(typeof pushRouteOn === 'function' && pushRouteOn())) { keloSim.walking = false; state.isWalking = false; return; }
       // Getting up off a seat, the bed or the ground finishes before he walks off (js/kelo-clips.js)
       if (typeof keloClipHolds === 'function' && keloClipHolds()) { keloSim.walking = false; state.isWalking = false; return; }
+      if (typeof wayStands === 'function' && wayStands()) { keloSim.walking = false; state.isWalking = false; return; }   // (the way is shut: js/findaway.js)
       const faced = keloFacedWork(dist);
       keloSim.walking = true;
       state.isWalking = true;
@@ -4010,6 +4026,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
+          keloBedAway = null;
           keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z + (typeof skinBedDown === 'function' ? skinBedDown() : 0));   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)

@@ -74,7 +74,7 @@ const KELO_ACTIVITIES = {
 // own account and goes on afterwards. Whoever waits for him to arrive waits for that too, and sets no target meanwhile: the
 // trip to the train and the gate each set theirs, and he went to and fro at the gate for 90 s
 function keloSeeingTo() {
-      return Boolean((typeof snowGearBusy === 'function' && snowGearBusy()) || (typeof farmGateRt !== 'undefined' && farmGateRt.busy));
+      return Boolean((typeof snowGearBusy === 'function' && snowGearBusy()) || (typeof farmGateRt !== 'undefined' && farmGateRt.busy) || (typeof wayWaiting === 'function' && wayWaiting()));
     }
 // A drive or flight is under way from its first step, the round before a flight and the walk to the door included, not only
 // once the drive itself runs (vehDriveRunning): a fill-up or a look-up began in that round and took his target (BUG-306)

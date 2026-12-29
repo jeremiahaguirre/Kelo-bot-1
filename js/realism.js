@@ -1666,7 +1666,9 @@ function plantDustPlace(kind, out) {
 // Comes up when a plant starts and thins out when it stops; nothing is drawn or worked on in between
 function plantDustFrame(group, t, kind) {
   const U = group.userData;
-  if (kind && U.kind !== kind) { U.kind = kind; U.k = 0; plantDustPlace(kind, group.position); group.updateMatrixWorld(true); }
+  // (its model came after it started: over the bins from then on, not over the plant's middle)
+  const model = kind && typeof plantModels !== 'undefined' && plantModels[kind] || null;
+  if (kind && (U.kind !== kind || U.model !== model)) { if (U.kind !== kind) U.k = 0; U.kind = kind; U.model = model; plantDustPlace(kind, group.position); group.updateMatrixWorld(true); }
   U.k += ((kind ? 1 : 0) - U.k) * 0.05;
   if (!kind && U.k < 0.01) U.kind = null;
   group.visible = Boolean(U.kind) && U.k >= 0.01 && camera.position.distanceToSquared(group.position) < 67600;   // (260 units: too far off to be seen)

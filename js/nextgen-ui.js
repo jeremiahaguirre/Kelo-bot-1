@@ -716,7 +716,7 @@
           // Wishes only (js/nextgen-data.js): no money, food or stats change
           const note = api.runAutonomousNextGenStep(ng, state, season, inLA);
           persist();
-          if (!state.speechBubble) state.speechBubble = note;
+          if (!state.speechBubble && (typeof keloIsFree !== 'function' || keloIsFree())) state.speechBubble = note;   // (at work the card's line stays empty rather than tell of something else)
         }
       }
       try {

@@ -174,8 +174,9 @@ test('his shoreline place is dry, a step from the water', () => {
 test('the low-loader\'s ground beside the bridge is the same whether he is asked on foot or in its cab', () => {
   const ask = setup();
   const r = ask(`worldObstacles = railBridgeObstacles.slice(); obstacleVersion++; drvBadGround = () => false; drvOffGridGrade = () => false; drvInTown = () => false; llDrawnNear = () => false; drvOtherVehicles = () => [];
-    const V = { id: 'rig', kind: 'lowloader', name: 'A low-loader', x: 110, z: -60, rotY: 0 }; state.vehicles = [V]; const B = RAIL_BRIDGE, x = (B.deck.x0 + B.deck.x1) / 2, z = B.z + B.w / 2 + 0.7;
-    state.botPos = { x: 0, z: 0 }; railBridgeBot = null; const room = () => articRoom(V, { x, z: z + 40, h: 0 }, [{ x, z }])(x, z), foot0 = railBridgeColliderOnTop(x, z);
-    state.riding = null; const foot = room(); state.riding = 'rig'; const cab = room(); state.riding = null; return { foot, cab, foot0, after: railBridgeMotorRiding() };`);
-  assert.equal(r.foot, r.cab); assert.equal(r.foot0, false, 'he himself on foot is under it, as before'); assert.equal(r.after, false);
+    const V = { id: 'rig', kind: 'lowloader', name: 'A low-loader', x: 110, z: -60, rotY: 0 }; state.vehicles = [V]; const B = RAIL_BRIDGE; state.botPos = { x: 0, z: 0 }; railBridgeBot = null;
+    const spots = []; for (let x = B.deck.x0 - 8; x <= B.deck.x1 + 8; x += 2) for (let k = 0.5; k < 3; k += 0.5) for (const s of [-1, 1]) spots.push({ x, z: B.z + s * (B.w / 2 + k) });
+    const look = () => { const room = articRoom(V, { x: B.deck.x0, z: B.z, h: 0 }, [{ x: B.deck.x1, z: B.z }]); return spots.map(q => room(q.x, q.z)).join(''); }, own = () => spots.map(q => worldObstacles.some(o => obstacleProbe(o, q.x, q.z).d < 2) ? 1 : 0).join('');
+    state.riding = null; const foot = look(), me = own(); state.riding = 'rig'; const cab = look(), rig = own(); state.riding = null; return { same: foot === cab, differs: me !== rig, after: railBridgeMotorRiding() };`);
+  assert.equal(r.same, true); assert.equal(r.differs, true, 'he himself on foot walks where the rig may not, as before'); assert.equal(r.after, false);
 });

@@ -724,6 +724,15 @@ function laTransitionFlash(ms = 420) {
       setTimeout(() => { el.style.opacity = '0'; }, Math.round(ms * 0.5));
     }
 
+// Every palm of the city is in one mesh (js/lacity.js laPalms: the trunks, then their crowns, the same number the same palm): the one that
+// stands before him can fade, as home's trees do (js/followcam.js fcamRowLook; let go of in fcamForget). It filled the picture (BUG-668)
+function laPalmRows(W) {
+      W.group.traverse(o => {
+        if (!o.isInstancedMesh || !/^palm fronds/.test(o.userData.fx || '')) return;
+        const all = o.parent.children, trunks = all[all.indexOf(o) - 1];
+        if (trunks && trunks.isInstancedMesh && trunks.count === o.count) (window.KELO_ROWS = window.KELO_ROWS || []).push([trunks, o]);
+      });
+    }
 function laWorldIntoScene(W) {
       laOnLayers(W.group);
       (W.solidPieces || []).forEach(o => o.layers.disableAll());   // (js/lamap.js laSolidPieces: no camera and no ray meets them, only his body)
@@ -735,6 +744,7 @@ function laWorldIntoScene(W) {
         if (lowShadows && o.isSkinnedMesh) o.castShadow = false;
         o.userData.castLocked = true;
       });
+      laPalmRows(W);
       scene.add(W.group);
     }
 

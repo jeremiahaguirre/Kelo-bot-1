@@ -334,6 +334,11 @@ function fcamForget(...roots) {
   const gone = o => { for (; o; o = o.parent) if (roots.includes(o)) return true; return false; };
   if (gone(fcamCast.hit)) fcamCast.hit = null;
   fcamOpened.forEach((t, o) => { if (gone(o)) fcamOpened.delete(o); });
+  const rows = typeof window !== 'undefined' && window.KELO_ROWS;
+  if (rows && rows.some(q => gone(q[0]))) {
+    window.KELO_ROWS = rows.filter(q => !gone(q[0])); fcamRowNear = []; fcamRowAt.t = -1e9;
+    for (const r of fcamRowOut) if (gone(r.parts[0])) { r.kin.forEach(g => { const f = fcamFades.get(g); if (f) fcamFadeEnd(g, f); g.dispose(); }); fcamRowOut.delete(r); }
+  }
 }
 // A door that shut again behind him, with the lens still on the other side: his own steps run through it. It
 // fades, and once it has the lens goes through where he went. (a and b: two of his steps, one after the other)
@@ -409,6 +414,22 @@ function fcamBehind(V, spot, heading, dt) {
   return back;
 }
 
+// He has left one of LA's rooms: the lens goes out by the door as he did, along his own steps, up to where he stood when the visit was over. Left to
+// itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
+const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2;
+function fcamLeaveStep(V, S, dt) {
+  const room = typeof laTrip !== 'undefined' && laTrip.room && !laTrip.room.camSnap ? laTrip.room : null, t = V.trail, P = V.p;
+  if (room) { V.laRoom = room; V.leave = null; return null; }
+  if (V.laRoom) { V.laRoom = null; V.leave = { x: S.x, z: S.z, t: 0 }; }
+  const L = V.leave; if (!L) return null;
+  L.t += dt;
+  let at = -1, end = -1, a = Infinity, e = Infinity;
+  t.forEach((q, i) => { const p = Math.hypot(q.x - P.x, q.z - P.z), l = Math.hypot(q.x - L.x, q.z - L.z); if (p < a) { a = p; at = i; } if (l < e) { e = l; end = i; } });
+  if (at < 0 || e > 1.5 || a > 4 || at >= end || L.t > FCAM_LEAVE_S) { V.leave = null; return null; }
+  let i = at;
+  for (let far = 0; i < t.length - 1 && far < 1.2 && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_LEAVE_NEAR; i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
+  return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
+}
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
@@ -461,7 +482,9 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (G.y < floor) G.y = floor;
   // The way there shut (a corner, a door he came through): along his own steps to him, then from there
   let round = false;
-  if (hid || !fcamClear(cast, P, G)) {
+  const out = fcamLeaveStep(V, S, dt);
+  if (out) { G = out; round = true; V.stuckT = 0; }
+  else if (hid || !fcamClear(cast, P, G)) {
     V.stuckT += dt;
     if (V.stuckT > FCAM_BLOCK_S || hid) {
       for (let i = V.trail.length - 1; i >= 0; i--) {
@@ -497,7 +520,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
   if (round) { Q.x = P.x; Q.y = P.y; Q.z = P.z; }
   const ex = G.x - Q.x, ey = G.y - Q.y, ez = G.z - Q.z, e = Math.hypot(ex, ey, ez);
   const behind = Math.hypot(P.x - S.x, P.y - S.y, P.z - S.z);
-  const quick = hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
+  const quick = out ? Math.max(1.9, V.quick || 1) : hid ? Math.max(3, V.quick || 1) : V.boxed && behind < FCAM_NEED ? Math.max(1.6, V.quick || 1) : V.quick || 1;   // (too near him in a room: off at a brisker pace)
   const most = Math.max(FCAM_LENS_SPEED * quick, Math.min(FCAM_LENS_TOP * Math.max(1, (V.quick || 1) / 2), round ? behind * 1.8 : e * 1.2)) * dt;
   const k = e > 1e-6 ? Math.min(1, Math.min(most, round ? e : e * (1 - Math.exp(-7 * dt))) / e) : 0;
   const x0 = P.x, y0 = P.y, z0 = P.z;

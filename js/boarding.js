@@ -82,7 +82,7 @@ function boardFrame(now) {
           const b = boardingSpot(v);
           if (Math.hypot(t.x - b.x, t.z - b.z) < 0.3 && Math.hypot(state.botPos.x - b.x, state.botPos.z - b.z) < 2.2) want = coming = true;
         }
-        const sign = m.userData.doorHinge === 'front' ? -1 : 1, goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;   // (the big tractor's right back, clear of his shoulder on the top steps)
+        const sign = (m.userData.doorHinge === 'front' ? -1 : 1) * (door.position.z > 0 ? -1 : 1), goal = want ? (m.userData.doorOpen || BOARD_OPEN) * sign : 0;   // (the big tractor's right back, clear of his shoulder on the top steps)
         const cur = door.rotation.y;
         // (only as he leaves: on his way in the door is what he goes to)
         if (D && now < D.until + BOARD_WAITS && !coming && !state.riding && Math.abs(cur) > 0.3 && Math.abs(m.position.x - p.x) + Math.abs(m.position.z - p.z) < 14) boardRoundDoor(m, door);

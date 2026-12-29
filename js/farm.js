@@ -1412,7 +1412,7 @@ function farmAskFor(k, amount) {
     }
 function farmMissingInput(uses) {
       for (const [k, a] of uses) if (farmStock(k) < a && (farmAskFor(k, a), true))
-        return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}` };
+        return { type: 'supply', label: `${farmFmt(k, a)} of ${FARM_SUPPLIES[k].label}`, needs: [{ stock: k, n: a }] };
       return null;
     }
 // Keep completed strips until the original machine is parked. A retry must
@@ -1463,7 +1463,7 @@ async function farmWorkField(f, opKey) {
       const v = O.machine === 'combine' ? farmMachineOf('combine') : O.machine === 'compact' ? (farmMachineOf('compact') || farmMachineOf('tractor')) : ((opKey === 'plough' || opKey === 'disc') && big) ? big : farmMachineOf('tractor');
       if (!v) return { type: 'delivery', label: `the ${O.machine === 'combine' ? 'combine' : O.machine === 'compact' ? 'compact tractor' : 'tractor'}` };
       if (!F.owned[O.impl]) return { type: 'delivery', label: `the ${I.label.toLowerCase()}` };
-      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}` };
+      if (!(await farmFuelUp(v))) return farmFuelUp.why || { type: 'supply', label: `diesel for the ${farmPlain(v.name).replace(/ with .*$/, '')}`, needs: [{ fuel: v.id }] };
       const ha = farmFieldHa(f);
       // what it uses
       const uses = farmOpUses(f, opKey);

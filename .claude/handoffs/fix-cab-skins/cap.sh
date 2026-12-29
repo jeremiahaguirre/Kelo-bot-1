@@ -1,0 +1,1 @@
+cd /home/user/Kelo-bot-1; echo $@ | tr ' ' '\n' | xargs -P4 -I{} sh -c "timeout 900 node scripts/cab-bow.cjs /tmp/claude-0/s/839363866763/scratchpad/nobow/_site /tmp/claude-0/s/631783120724/scratchpad/o/bow {} classic > /tmp/claude-0/s/631783120724/scratchpad/o/bow-{}.txt 2>&1"; cat /tmp/claude-0/s/631783120724/scratchpad/o/bow-*.txt; echo CAPDONE

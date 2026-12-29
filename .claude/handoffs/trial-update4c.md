@@ -1,5 +1,5 @@
 # Update 4 join #8 (2026-12-29), branch trial/update4c. No PR, no AI lines
-Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA 42d5e53. LA on, seed 7.
+Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA: the commit "The welding helmet's post out of the aisle" (below); 42d5e53 before it. LA on, seed 7.
 ## Done
 1. Merged: main's docs, fix/whole-roads 705579ac8, fix/fresh-eyes3 2a14583d1, fix/fresh-eyes 5cb313d2d (safety gear), fix/farm-year bd7b29757.
 2. Checked on 157c2a3: affected tests against 0a9988a60 444 of 664 files, all pass; guard-names and bundle-load 6 of 6; both builds; smoke 0; live's six saves: nothing lost, 0 page errors, all machines clear. On 42d5e53 (one small cure later): 68 affected files pass, build:site; smoke, build:web and the saves NOT run again. Full npm test NOT run.
@@ -13,9 +13,12 @@ CURED: the combine brushed the raised barrier arm of the gravel plant (0.23 s, 6
 FOUND, NOT cured (the coordinator decides who): towed tools are put level at the hitch's ground height (js/farm.js farmImplFrame, place(): m.rotation.set(0, yaw, 0)). On the farm lane's ramp near (308,-22) the cart's far end is 0.86 u in the ground, on live just as deep (0.87). Touch: cart 2.9 s (live 1.9), plough 2.1 (live never gets there). A cure must pitch the tool with the ground under it; farmTurnTool and farmToolOn measure the tool's box and must not change by it. Both fix/whole-roads and fix/fresh-eyes change js/farm.js.
 The "both fail" ones are NOT played alone now: once only, on the join with the new fix/whole-roads (it cures BUG-653, 654, 657, 659).
 all-jobs-rc.cjs: as all-jobs.cjs, with a trace of the towed tool's depth in the ground at the lane and of the barrier.
+## Joined after that: fix/fresh-eyes c692de1c7, fix/cab-skins 3d6bde83e, fix/find-a-way ef0df6245
+Tests: 558 files (base d0b976b43) before the last two, 612 of 667 (base 08a795a62) with them: only tests/floor1-real-size failed (the welding helmet's post stood in floor 1's aisle; now at (-0.86,-5.05) past the robot cell's end, js/facegear.js; its 21 affected files pass). Both builds, smoke 0. Live's saves (new, in LA, farm whole and half, opened quarry, machines at home): nothing lost, 0 page errors, all machines clear.
+BUG-661 (chores tried without end): js/farm2year.js farm2Lacks: a chore's answer may name what it lacks (`needs`), it rests until that is there; tests in tests/farm2.test.js count a year (1 try). NOT yet played: missing, asked once, delivered, welded.
+Farm and quarry on d0b976b43 (farm-d0b976b43.json, first round of 72 entries): no loss. farm2:bale round and square failed in the group (tractor in the north field's fence at (383,-347)), alone both true and nothing touched: play that group again on the join. quarry:shift true 2038 s (live false). The other failures were NOT played alone.
 ## Next
-1. Merge ONLY when the coordinator names the shas: fix/whole-roads (b1db8e020 or later), fix/find-a-way, fix/cab-skins, fix/fresh-eyes e74119dc6 (not 0ed38768b). After each: affected tests, guard-names, bundle-load, smoke, both builds, saves, short play.
-2. The both-fail entries alone, then ^(farm2|farmbuild): and quarry:shift. 3. The final check, when the coordinator says.
+1. Whole frames: town, a job in the Workshop, an LA street, High and Low, this join beside 08a795a62 (at most 2 %). 2. scripts/find-a-way.cjs, all ten. 3. The 32 of 40 jobs fix/find-a-way played only on dbd1629, the 61 "fail on both" and 28 "still at it" (half may go to a second machine). 4. The weld of BUG-661. 5. Then fix/whole-roads, fix/la-check when named; after whole-roads the towed tools' pitch (js/farm.js farmImplFrame).
 A trap: fix/fresh-eyes has two merge bases and gives false conflicts; git merge-tree --merge-base=c6b98d406 is right.
 Small find in live, no number: in LA's shoot live's lens stays at 63 degrees instead of 45; ours is right.
 

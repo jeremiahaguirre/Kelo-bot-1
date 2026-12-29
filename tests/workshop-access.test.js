@@ -62,10 +62,10 @@ describe('Workshop access: no route goes through a machine, every stand is reach
     }
   });
 
-  it('with the way blocked he does not walk through: the walk is refused and he says so', async () => {
+  it('with the way blocked he does not walk through: he looks again for minutes, says so, and only then is the walk refused', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {
-      setTimeout = f => { Promise.resolve().then(f); return 1; };   // (it searches one amount of room a frame)
+      WAY.LONG_MS = 10000; let T = performance.now(); performance.now = () => T; setTimeout = (f, ms = 0) => { T += ms; Promise.resolve().then(f); return 1; };   // (it searches one amount of room a frame; he looks again for WAY.LONG_MS, js/findaway.js, on this clock)
       wsGroup = wsGroup || { position: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, userData: {} };
       const site = workshopSite();
       workshopTrip.floor = 1;
@@ -81,6 +81,6 @@ describe('Workshop access: no route goes through a machine, every stand is reach
     })()`));
     assert.equal(r.route, null);
     assert.equal(r.refused, true); assert.equal(r.walked, 0, 'not a step');
-    assert.match(r.speech, /can't get through/);
+    assert.match(r.speech, /in the way/);
   });
 });

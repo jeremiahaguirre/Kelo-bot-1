@@ -324,11 +324,11 @@ function tradeCounterRenderUI() {
 async function laWalkTo(target, ms = 240000) {
       state.targetPos = { x: target.x, z: target.z };
       const t0 = Date.now();
-      let last = { ...state.botPos }, still = Date.now();
-      while (Date.now() - t0 < ms) {
+      let last = { ...state.botPos }, still = Date.now(), held = 0;
+      while (Date.now() - t0 - held < ms) {
         if (typeof laTrip !== 'undefined' && laTrip.busy && laTrip.abort) return false;   // the LA trip was called off on the way
         // (seeing to his snowshoes or the farm's gate, he walks to and fro on his own account: js/holds.js)
-        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { still = Date.now(); await new Promise(r => setTimeout(r, 250)); continue; }
+        if (typeof keloSeeingTo === 'function' && keloSeeingTo()) { still = Date.now(); await new Promise(r => setTimeout(r, 250)); held += Date.now() - still; continue; }
         // (nothing else sends him somewhere else on the way: the trip is what he is doing)
         if (state.targetPos.x !== target.x || state.targetPos.z !== target.z) state.targetPos = { x: target.x, z: target.z };
         state.isBusy = true;

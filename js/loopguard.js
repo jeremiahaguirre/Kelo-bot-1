@@ -64,10 +64,13 @@ function tryActivity(key, fn) {
       const snap = typeof outcomeSnapshot === 'function' ? outcomeSnapshot(key) : null;
       if (snap && typeof outcomeBeforeTry === 'function') outcomeBeforeTry(key);
       let result;
+      const job = typeof wayKeep === 'function' ? wayJob = { key, fn, at: Date.now() } : null, kept = () => job && typeof wayIsKept === 'function' && wayIsKept(key);   // (kept for a way that is shut, js/findaway.js: not failed, not cooled down)
+      if (job) Promise.resolve().then(() => result).then(() => {}, () => {}).then(() => { if (wayJob === job) wayJob = null; });
       try { result = fn(); } catch (e) { coolDownActivity(key, QUICK_COOLDOWN_MS); if (snap) outcomeRecord(snap, null, e); throw e; }
-      if (snap) Promise.resolve(result).then(r => outcomeRecord(snap, r), e => outcomeRecord(snap, null, e || 'error'));
+      if (snap) Promise.resolve(result).then(r => kept() || outcomeRecord(snap, r), e => kept() || outcomeRecord(snap, null, e || 'error'));
       Promise.resolve(result).finally(() => { if (currentActivityKey === key) currentActivityKey = null; }).catch(() => {});
       Promise.resolve(result).then(r => {
+        if (kept()) return;
         if (typeof r === 'string') {
           coolDownActivity(key, ACTIVITY_COOLDOWN_MS);
           // Something that keeps stopping him can turn into a code request (js/coderequests.js)

@@ -68,16 +68,19 @@ function solidPut(o, i, m, moved, hand = -1e9) {   // (one thing, or one copy of
       if (solid.onPut) solid.onPut(r);
       return r;
     }
+function solidSameBox(a, b) { if (!a.boundingBox) a.computeBoundingBox(); if (!b.boundingBox) b.computeBoundingBox(); const p = a.boundingBox, q = b.boundingBox; return p.min.distanceTo(q.min) < 1e-3 && p.max.distanceTo(q.max) < 1e-3; }
 function* solidLook(o) {
       let K = solid.recs.get(o);
       const e = o.matrixWorld.elements, many = o.isInstancedMesh, v = many ? o.instanceMatrix.version + ':' + o.count : 0;
       if (K && K.geo === o.geometry && K.v === v && solidSame(K.m, e)) { K.pass = solid.pass; return; }
       const fresh = !K;
+      // (its shape only written anew, the same outline at the same place, is not moved: a wall he stood waiting at was taken for a thing in his hands, and he went through it, BUG-656)
+      const still = K && !many && K.v === v && K.list.length === 1 && solidSame(K.m, e) && solidSameBox(K.geo, o.geometry) ? K : null;
       if (K) K.list.forEach(solidOut);
       // (moved right by him: in his hands, for as long as he keeps it there without moving, too)
-      const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
-      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: fresh ? -1e9 : solid.frames, hand: hand };
-      if (!fresh) solidStirs.add(o);
+      const by = m => Math.hypot(m[12] - keloGroup.position.x, m[14] - keloGroup.position.z) < 1.8, near = !fresh && !still && !many && by(e) && by(K.m), hand = near ? solid.frames : fresh ? -1e9 : K.hand;
+      K = { m: Array.from(e), geo: o.geometry, v, pass: solid.pass, list: [], moved: still ? still.moved : fresh ? -1e9 : solid.frames, hand: hand };
+      if (!fresh && !still) solidStirs.add(o);
       solid.recs.set(o, K);
       if (!many) { const r = solidPut(o, -1, o.matrixWorld, K.moved, K.hand); if (r) K.list.push(r); return; }
       if (o.count > SOLID.COPIES) return;
@@ -278,7 +281,7 @@ function solidAround(x, z, y, reach) {   // the things that may touch a body at 
       // (a door that began to move since the last round: where it is now)
       for (const r of list) if (r.i < 0 && !solidSame(r.m, r.o.matrixWorld.elements)) { stirred = true; solidLookAll(r.o); }
       if (stirred) list = near();
-      const out = list.filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o)).filter(r => !(solid.inOf && solid.inOf.has(solidModel(r.o))));
+      const out = list.filter(r => (solid.frames - r.moved >= 40 && solid.frames - r.hand >= 1200) || solidDoor(r.o) || solidVehicle(r.o)).filter(r => !(solid.inOf && solid.inOf.has(solid.parts ? r.o : solidModel(r.o))));
       for (const give of solid.living) give(x, z, reach, (o, bx, bz, r, y0, y1) => { if (Math.abs(bx - x) < reach + r && Math.abs(bz - z) < reach + r && y0 < y + SOLID.TOP && y1 > y + solid.foot) out.push({ o, i: -1, round: r, x: bx, z: bz, b: [bx - r, y0, bz - r, bx + r, y1, bz + r], moved: -1e9 }); });
       return out;
     }
@@ -342,13 +345,14 @@ function solidLetOut(a, want, q, y) {
       const list = solidAround(q.x, q.z, y, SOLID.R + 0.1);
       if (solidRoom(list, q.x, q.z, y, SOLID.R).d >= SOLID.R - 0.05 && !solidWithin(list, q.x, q.z, y)) { solid.inSince = 0; return; }
       if (!solid.inSince) solid.inSince = now;
-      if (now - solid.inSince >= 500) { solid.inSince = 0; solidPutIn(q.x, q.z, y); }
+      if (now - solid.inSince >= 500) { solid.inSince = 0; solidPutIn(q.x, q.z, y, !solidWithin(list, q.x, q.z, y)); }
     }
 // He stands somewhere he did not walk to (the first frame, an old save, a script that set him down): what he stands in there, if
 // anything, is no wall to him until he is clear of it. Everything else is, as ever.
-function solidPutIn(x, z, y) {
+// (parts: only touching the edge of something, he is let out of that piece alone. A clamp lying at the table's edge opened the whole table to him: he walked into it, BUG-656)
+function solidPutIn(x, z, y, parts = false) {
       const own = solidOwn(), here = solidNear(x - SOLID.R, y + solid.foot, z - SOLID.R, x + SOLID.R, y + SOLID.TOP, z + SOLID.R, own).filter(r => solidRoom([r], x, z, y, SOLID.R).d < SOLID.R - 0.05 || solidWithin([r], x, z, y));
-      solid.inOf = here.length ? new Set(here.map(r => solidModel(r.o))) : null;
+      solid.parts = parts; solid.inOf = here.length ? new Set(here.map(r => (parts ? r.o : solidModel(r.o)))) : null;
     }
 // The model a mesh belongs to: its vehicle, or the group it was made in (not the collection of many that group stands in)
 function solidModel(o) {
@@ -435,7 +439,7 @@ function solidFrame() {
       const trip = indoorTrip.active && indoorTrip.pos ? indoorTrip : null, y = trip ? trip.pos.y : keloFloorAt(p.x, p.z);
       // (on stairs the treads ahead are higher than one step: they are what he walks on)
       solid.foot = trip && trip.path && trip.path.length && Math.abs(trip.path[0].y - y) > 0.03 ? 0.75 : SOLID.FOOT;
-      if (solid.inOf) { const was = solid.inOf; solidPutIn(L.x, L.z, y); if (solid.inOf) for (const o of solid.inOf) if (!was.has(o)) solid.inOf.delete(o); if (solid.inOf && !solid.inOf.size) solid.inOf = null; }
+      if (solid.inOf) { const was = solid.inOf; solidPutIn(L.x, L.z, y, solid.parts); if (solid.inOf) for (const o of solid.inOf) if (!was.has(o)) solid.inOf.delete(o); if (solid.inOf && !solid.inOf.size) solid.inOf = null; }
       else if (solid.put && solid.pass > 1) { solid.put = false; solidPutIn(L.x, L.z, y); }
       const q = solidMove(L, p, y);
       solidLetOut(L, p, q, y);
@@ -477,7 +481,11 @@ function solidArmRoom(speed) {
 
 // --- Something in his way indoors ------------------------------------------------------------------
 // A walk held up: he looks for a way round (three times, a moment apart, for what moves or opens), and says so when there is none.
-const SOLID_NEAR_ENOUGH = 0.45;   // (as near as the thing itself lets him: he is there)
+const SOLID_NEAR_ENOUGH = 0.45, SOLID_BESIDE = 0.8;   // (as near as the thing itself lets him: he is there)
+function solidCovered(q, y) {   // (does something that can't go away by itself stand where his body would be?)
+      const list = solidAround(q.x, q.z, y, SOLID.R + 0.1).filter(r => typeof wayMayGo === 'function' && !wayMayGo(r));
+      return list.length > 0 && (solidWithin(list, q.x, q.z, y) || solidRoom(list, q.x, q.z, y, SOLID.R).d < SOLID.R - 0.05);
+    }
 function solidTripWatch(trip, hit) {
       const W = trip.held && trip.held.path === trip.path ? trip.held : (trip.held = { path: trip.path, best: Infinity, since: performance.now(), tries: trip.held && trip.held.goal === trip.path[trip.path.length - 1] ? trip.held.tries : 0, goal: trip.path[trip.path.length - 1] });
       let left = 0, x = trip.pos.x, z = trip.pos.z;
@@ -488,7 +496,8 @@ function solidTripWatch(trip, hit) {
       if (left < W.best - 0.04 || (trip.pivot && (trip.pivotS || 0) < INDOOR_CORNER.longest)) { W.best = Math.min(W.best, left); W.since = now; return; }
       if (!hit || now - W.since < 600) return;
       // (as near as the thing itself lets him)
-      if (left < SOLID_NEAR_ENOUGH) { trip.path.length = 0; solidTripEnd(trip, true); return; }
+      // (or beside it, when the place he walked to over a level floor itself lies in a thing that stays: the piece on the plasma table. Only where the walk says so, wayToPlace: a point of a stair, taken for reached before the landing, led him up through the air. It was given up, and waited for for minutes since he waits, BUG-656)
+      if (left < SOLID_NEAR_ENOUGH || left < SOLID_BESIDE && W.goal.place && !(typeof wayOther !== 'undefined' && wayOther) && solidCovered(W.goal, trip.pos.y)) { trip.path.length = 0; solidTripEnd(trip, true); return; }
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
       // (looking for a way takes many tries against big shapes: a little every frame, he stands meanwhile, or the picture stood still, up to seconds in LA)
@@ -510,7 +519,9 @@ function solidTripWatch(trip, hit) {
         } };
         return;
       }
-      if (now - W.since < 600 + W.tries * 1500) return;
+      // (what can't go away by itself is not waited for: js/findaway.js wayMayGo)
+      const goes = typeof wayMayGo !== 'function' || wayMayGo(hit);
+      if (now - W.since < 600 + (goes ? W.tries * 1500 : 0)) return;
       const site = trip.site, end = W.goal;
       if (site && site.nodes && site.obstacles && site.group && W.tries < 3 && Math.abs(end.y - trip.pos.y) < 0.05) {
         W.tries++;
@@ -519,12 +530,13 @@ function solidTripWatch(trip, hit) {
           solid.plans.set(solidPlanKey(site, y), P);
           const o = site.group.position, k = siteScale(site) || 1, inside = p => ({ x: (p.x - o.x) / k, z: (p.z - o.z) / k }), t = performance.now();
           const way = routeInsideOrNull(site, inside(trip.pos), inside(end));
-          if (!way) { W.since = t; return true; }
+          if (!way) { W.since = t; if (!goes) W.tries = 3; return true; }
           trip.path = way.map(q => ({ ...siteToWorld(site, q.x, q.z, 0), y: end.y })); trip.path[trip.path.length - 1] = end; trip.held = { path: trip.path, best: Infinity, since: t, tries: W.tries, goal: end }; return true;
         } };
         return;
       }
-      if (now - W.since < 9000) return;   // (a door, somebody at work: he waits)
+      if (now - W.since < (goes ? 9000 : WAY.GLANCE_MS) || !goes && solid.way) return;   // (a door, somebody at work: he waits)
+      if (typeof wayTripAnew === 'function' && wayTripAnew(trip, W, now)) return;   // (he stays with it: js/findaway.js)
       state.speechBubble = "Something is in the way and I can't get through to it. I'll come back when the way is clear.";
       if (typeof renderAllUI === 'function') renderAllUI();
       const g = trip.path[trip.path.length - 1]; solid.gave = { x: +g.x.toFixed(1), z: +g.z.toFixed(1), by: solid.hit && solid.hit.o.name };   // (for whoever looks into it)
@@ -731,7 +743,7 @@ function solidTileWhat(i, j, own) {   // the still things over a tile
       const T = SOLID_YARD.TILE, C = SOLID.CELL, out = new Set();
       for (let a = Math.floor(i * T / C); a < (i + 1) * T / C; a++) for (let b = Math.floor(j * T / C); b < (j + 1) * T / C; b++) {
         const s = solid.grid.get(a * 100003 + b);
-        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
+        if (s) for (const r of s) if (!out.has(r) && (solid.frames - r.moved > SOLID_YARD.STILL || solidYard.known.has(r) || solidYard.doors.size && solidDoor(r.o) || (solid.frames - r.moved > 8 && solidVehicle(r.o))) && !solidDoorLets(r) && solidShown(r.o) && !solidIsOwn(r.o, own) && !(solid.inOf && solid.inOf.has(solid.parts ? r.o : solidModel(r.o)))) out.add(r);   // (what he stands in: as in solidAround)
       }
       return out;
     }
@@ -828,7 +840,7 @@ function solidShutIn(p = state.botPos) {
       console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}. Moved things near him: ${H.log[H.log.length - 1].stood.join('; ') || 'none'}`);
       if (again) { H.anew = null; solid.loose = { ...from, at: now }; } else {
         H.anew = { ...from, at: now };
-        for (const [o, K] of solid.recs) if (K.list.some(r => r.b[0] < from.x + SOLID_YARD.NEAR && r.b[3] > from.x - SOLID_YARD.NEAR && r.b[2] < from.z + SOLID_YARD.NEAR && r.b[5] > from.z - SOLID_YARD.NEAR)) { K.list.forEach(solidOut); solid.recs.delete(o); }
+        solidLookAnew(from.x, from.z);   // (in place: taken off the list, a wall was none until it was found again, and he went through it)
         solidYard.known = new WeakSet(); solidYard.doors.clear(); solid.restTill = 0;
       }
       solidYardClear(); solidYard.from = null; solidYard.job = null;

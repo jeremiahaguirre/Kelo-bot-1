@@ -256,9 +256,8 @@ function hallVehicleCircles() {
     }
 
 async function hallWalkInside(site, from, to) {
-      const route = routeInsideOrNull(site, from, to);
-      if (!route) throw new Error('no clear route inside the garage hall');
-      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, HALL_FLOOR_Y)));
+      const route = await wayPlan(() => routeInsideOrNull(site, from, to), 'no clear route inside the garage hall');
+      return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, HALL_FLOOR_Y))));
     }
 function hallHere(site) { return { x: indoorTrip.pos.x - site.group.position.x, z: indoorTrip.pos.z - site.group.position.z }; }
 function hallContext(site, def, model, stop) {

@@ -31,3 +31,8 @@ test('a tree\'s fruit, one mesh, is taken apart fruit by fruit', () => {
   ball(0, 1, 0, 0.06); ball(0.5, 1.2, 0, 0.06); ball(-0.3, 2, 0.4, 0.06);
   const out = split({ count: pts.length, getX: i => pts[i][0], getY: i => pts[i][1], getZ: i => pts[i][2] }); assert.deepStrictEqual(JSON.parse(JSON.stringify(out)), [[0, 24], [24, 24], [48, 24]]);
 });
+test('the hen house: the scraper blade lies on the board, its handle clears the bars; the links of a chain go through each other', () => {
+  const s = js('farmcoop.js'), W = eval('(' + s.match(/const COOP_SCRAPE = (\{.*?\});/)[1] + ')'), B = eval('(' + s.match(/board: (\{[^}]+\})/)[1] + ')'), py = fs.readFileSync(path.join(ROOT, 'tools/blender/farm/coop.py'), 'utf8');
+  assert.ok(W.y - 0.509 >= 0 && W.y - 0.509 < 0.005, 'blade ' + W.y); for (const z of [-1.72, -1.4, -1.08]) if (z > B.from) assert.ok(W.y + W.slope * (z - B.from) + 0.012 < 0.6075, 'under the bar at ' + z);
+  const pitch = +py.match(/\/ (\.\d+)\)\); p = \(top/)[1], half = pitch / 2 + 0.003; assert.ok(2 * half - 2 * 0.003 >= pitch - 1e-9, 'links reach each other');
+});

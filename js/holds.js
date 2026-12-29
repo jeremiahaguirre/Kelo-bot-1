@@ -26,6 +26,7 @@ const KELO_ACTIVITIES = {
   'heavygoods.js': 'heavyHome',
   'hobbies.js': 'practiceHobby',
   'itemuse.js': 'eatStoredFood useItemFor warmUpByFire',
+  'jobtools.js': 'jobKeptDown',
   'knowhow.js': 'learnToUse refuelWith stargaze',
   'lawallet.js': 'tradeCounterVisit',
   'liftpallets.js': 'liftPalletTrip liftPartsTrip',

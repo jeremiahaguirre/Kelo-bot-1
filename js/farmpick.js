@@ -192,7 +192,7 @@ async function farmPickRow(crop, share, last) {
         else { const g = farmPickTree(t); if (g && (await farmPickStep(spot(0.16 + P.out)))) { took.push(t); for (const up of H.steps) { await farmPickClimb(up); await farmPickSome(g, P.high, add); } await farmPickClimb(0); } }
         if (done) farmPickFill(share);
       } finally {
-        if (K.on) { K.on = false; K.feet = 0; state.botPos = { x: spot(0.45).x, z: spot(0.45).z }; state.targetPos = { ...state.botPos }; clearKeloReach(farmPickRails); keloReach.walk = false; }
+        if (K.on) await farmPickClimb(0);   // (broken off up there: down the way he came)
         if (tall || !K.bag) await farmPickFetch();
         mine.forEach(q => { if (!took.includes(q)) K.gone.set(q.x.toFixed(2) + ',' + q.z.toFixed(2), q); }); K.busy = false;
       }

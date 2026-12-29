@@ -17,7 +17,7 @@
 // --- 1. The look config ------------------------------------------------------------------------------
 const LOOK = {
   // Sun colour when it is low: multiplied into the sun colour realism.js works out (golden hour)
-  dark: { hemi: 0.09, exposure: 0.2 },   // night with no moon yet, or a low one
+  dark: { hemi: 0.24, exposure: 0.35 },   // night with no moon yet, or a low one
   golden: { sun: [1.06, 0.9, 0.72], hemiWarm: [1.08, 0.96, 0.84], exposureLift: 0.14 },
   // Shadows: blur radius (PCF soft) per level, and how dark shade may get (the hemisphere light floor)
   // (three.js r128's PCF filter spreads its 9 taps by this radius; its 'PCF soft' filter ignores radius)

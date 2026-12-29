@@ -1,4 +1,21 @@
-# fix/daily-life (Daily life #1): his whole day
+# fix/daily-life (Daily life #1, #2): his whole day
+**READY A = 5aaa30f** (cf926ed + trial/update4c adfa68c81), reported to the coordinator 2026-12-29: two mornings played (7:00 to 10:06, seeds 7 and 23), affected tests 682 files passed, bundle-load and guard-names 6/6, both builds, smoke 0 errors. Not run for A: live's old saves, frame times, a whole day.
+
+## Daily life #2: written after A, played only as said here
+- Rest rule (js/loopguard.js): PURSUIT_REST_MS 90 min of the clock = 3 h of his day; PASTIMES (story, boat, balloon, stars, wade, ice, snowman, fire); practice and trip of one vehicle share `ride:<kind>`. Deeds and "Looking round ..." rest by place (js/readydeeds.js READY_REST), a thought an hour. With everything at rest and nothing to do: takeItEasy (sits by the lake, free; in rain or frost the cafe).
+- One sitting at NetNode (js/loopguard.js netLater, netListGo): a look-up thought of while NetNode rests goes on netList (this session only), done one after another in the chair or when three hours are over. At once: agendaWorking (task in hand), netAtOnce (buttons, visitors, trips, farm), ten minutes after a visitor's message (netVisitorAsked). Every look-up asks netLater first and returns false (photoBrowse 0) when listed. NOT behind it: researchBuild, learnToFly, researchTransport, refpGatherAtNetNode (parts of a job in hand).
+- Welding: weldPlanOpen (js/workshop.js): while an unwelded piece is in state.pendingBuilds he thinks up no new one; the card says "Planning to weld X (needs ...)".
+- Bed: nightBedDue (js/needs.js): from 21:30, once a night (state.sleptAt), however full the battery. Cause before: only under 65 %, and small pleasures kept it over that. NOT yet seen in play.
+- Cards: idleCardTick after 1.5 s, also in the chair and with something in his hands; the campfire story names no fire where none burns; no "Going to NetNode" in the chair there.
+- Tool: `--answer 1` (hours of his day) presses the real Send button, sendRoadworkList, sendBomList; table lines: NetNode visits, same pastime within 3 h, answered, slept, stale cards. daily-life/day.sh; daily-life/farm-year-110.json = the farm save with its year running, day 110 (made by farm-year.x.js).
+- Tests: tests/rest-rule.test.js (new), tests/pastime-rest.test.js (now three hours). Affected tests NOT run on this part.
+
+Played (answered after half an hour of his day): seed 7, 7:00 to 9:59: NetNode 3, no pastime twice within 3 h, 22 letters answered, 0 stale cards, 0 page errors, the gas cylinder brought to the welder. READY A the same hours, unanswered: NetNode 19, 14 pastimes again within 3 h. Farm year, 7:00 to 8:25: cows fed, milk bottled, eggs packed, the south field ploughed: he farms by himself.
+
+## Next, in this order
+1. The whole answered days B7a, BFa (tables below when they are in): welds to the end? bed at night? 2. The same unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
+
+# Daily life #1 (before)
 From fix/hands-mind4 f9b24344a + trial/update4c 5e82dd92d (8118d6c93). Brief: the table, BUG-706, 704, 705, practice hops, proof, closing gates.
 
 ## The tool

@@ -572,7 +572,8 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
       state.moodEmoji = '🔧';
       state.moodTitle = `Servicing ${spare.part}`;
       state.speechBubble = `Time to fit ${plainItem(part).toLowerCase()} on ${spare.part}.`;
-      const station = { x: spot.x, z: spot.z + 1.2 };
+      // (at the baghouse from the open side: the gap 1.2 further on is no wider than he is, his shoulders were 12 cm in it)
+      const station = { x: spot.x, z: spot.z + (key === 'bags' ? 0 : 1.2) }, face = { x: spot.x, z: spot.z + (key === 'bags' ? 1.2 : 0) };
       renderAllUI();
       const plant = plantStateOf(kind);
       if (!plant.serviceWork) plant.serviceWork = {};
@@ -590,12 +591,12 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
         if (!atJobSpot(station)) return false;
         if (typeof holdJobTool === 'function') await holdJobTool(spare.re, 'normal');
         if (!(await walkToJobSpot(station, 60000))) return false;
-        state.botRotY = Math.atan2(spot.x - state.botPos.x, spot.z - state.botPos.z);
+        state.botRotY = Math.atan2(face.x - state.botPos.x, face.z - state.botPos.z);
         state.moodTitle = `Fitting ${what} in ${spare.part}`.slice(0, 80);
         renderAllUI();
         await jobPhase(plant.serviceWork, key, ms, plantWait, station);
         if (!atJobSpot(station)) return false;
-        await plantPartIn(spare.re, spot);
+        await plantPartIn(spare.re, face);
         const result = useUpItem(part, 1, { quiet: true, why: 'servicing ' + spare.part });
         if (!result || result.used !== 1) return false;
         delete plant.serviceWork[key];

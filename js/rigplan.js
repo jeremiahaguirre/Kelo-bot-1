@@ -576,7 +576,9 @@ async function rigTow(v, goals, label, road = 0) {   // (road: the pace on open 
       const began = Date.now(), pull = () => rigDrive(v, goals[0], { goals, road, load: T ? rigTrailerLoad(v) : null, join: Boolean(T), heading: () => (T ? (T.t.rotY || 0) + Math.PI / 2 : undefined) });
       let ok = await pull();
       // (held up on the way: js/drivekeep.js)
-      if (!ok && state.riding === v.id && typeof driveKeepOn === 'function') await driveKeepOn(v, goals[0], { there: () => ok, began, move: false, had: Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) > 10, go: async () => { ok = await pull(); } });
+      if (!ok && state.riding === v.id && typeof driveKeepOn === 'function') await driveKeepOn(v, goals[0], { there: () => ok, began, move: false, had: Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) > 10, go: async () => { ok = await pull(); },
+        long: T ? rigTrailerLoad(v).len + 3 : 14, half: T ? Math.max(rigTrailerLoad(v).half, 1.5) : 1.7, aside: async places => { await rigDrive(v, places[0], { goals: places.map((q, i) => ({ x: q.x, z: q.z, h: q.h, run: 3, cost: i * 2 })), road, load: T ? rigTrailerLoad(v) : null, join: Boolean(T), heading: () => (T ? (T.t.rotY || 0) + Math.PI / 2 : undefined) }); driveStandStill(); } });
+      if (state.riding !== v.id) return false;   // (he is not in it any more: it stands where it stood)
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
       if (typeof burnFuel === 'function') burnFuel(v, Math.hypot(v.x - from.x, v.z - from.z) * 1.4);
       return ok;

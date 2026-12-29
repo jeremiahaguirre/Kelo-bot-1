@@ -9,13 +9,21 @@ After 760c02e only the pass check looks at fewer obstacles (js/driving.js drvPas
 RUNNING / NEXT: 1) 94 jobs beside 0a9988a60 (pf.sh shows the command; --only '^(round|drive|haul):|^trip:(bike|pickup|dump truck|scooter|mixer|grader|excavator|paver|tow truck|bulldozer|low-loader)|^farm2:haul', groups of five, about 2 h with two pages). A job false or over 30 % longer: play it alone on both. 2) three of live's old saves. 3) frame times: planning was NOT measured (no frame over 50 ms from it, whole frames at most 2 % more). 4) paver haul far after the last changes. 5) step 4 of the job: home 11 and farm 8 as whole roads, BUG-600, 605, 606: not begun.
 Finds without a number: on the way north round the farm a road passes the ultralight airplane's wing (about (203,-173)): held once, 3 to 5 s, then round it. Farm truck stands slanting at the east gate as it stops there.
 Traps: a barrier tagged parkedMachine is seen by the grid only, not by the ways past it nor by js/rigplan.js; use solid ones there, or real machines. Pictures in the play page need TAG=<name> (draws are off else).
-## Open against Jeremiah's rule (coordinator, 02:31 UTC 29 Dec): a wait of over 15 min. Read in the code, NOT played, NOT built
-Now: js/drivekeep.js ends the drive false after KEEP_MAX_MS. He gets out where it stands. A single vehicle has pulled in beside the road by then if there was room; a low-loader and a truck with a trailer have not, they may stand across it. The load stays on. Trips end with tripStop and are not kept; the quarry waits by agendaWait and asks again after 10 min. Other callers: not looked at one by one.
-js/findaway.js (fix/find-a-way) wayKeep / wayKeptGo can hold the job (state.wayKept), but for a drive these are missing:
-1. "Is it open again?" asks walkReaches, his way on foot: for a drive it must be driveWayNow / drvPlanFor from the vehicle's place.
-2. It begins the job's function again from its start: a trip would hitch and load again. It has to go on from the seat: vehicle id, goal, opts, trailer and load, and the caller's step.
-3. A trailer or low-loader needs a place off the road before the long wait, driven forwards.
-4. A reload in the middle of the wait.
-5. tripStop and the like must not say "turned back" for a job that is kept.
-Simplest first step, my proposal: no end at all while something that can go away shuts it (drop KEEP_MAX_MS there), he stays in the seat; the memory only if he shall do other things meanwhile. Play then: all shut 20 min with the trailer (kp-tr2 in mk.py with 1200000), then open.
-Known until the next trial is merged: 2 faceGear failures in tests/guard-names.test.js; run it and tests/bundle-load.test.js by hand (bundle-load passes on 623c15c). For part 4: the mixer's tour home from (210,-21) to (183,-59), .claude/handoffs/fresh-eyes/mixer-practice.js on fix/fresh-eyes.
+## The long wait (Driving #72, coordinator's word: the small step is enough for update 4). Written, unit tests only, NOT PLAYED: Driving #73 plays it
+js/drivekeep.js. a) While something that can go away shuts the road the drive never ends; he stays in the seat, card "Waiting for a clear way with the ...". The only end is after 15 min when one of his own machines shuts it that he can't drive off (broken down, or he has a trailer on: move is false in rigTow and farmDrive).
+b) After 30 s a trailer rig / low-loader is driven forwards to a pose all of it off the road (driveRigPlaces), only on the grid and only with room, else it stays. Least sure part: look at it first.
+c) Fullness, hydration or health under 15 (and he knows the need, and is not in LA): out, eats / drinks / sleeps, back to the same vehicle and seat, the same drive goes on (driveSeeToHimself). His job's busy flags are off meanwhile. Broken or gone when he is back: false, the vehicle stays where it stood.
+d) No way even with nothing parked: he says so; the same drive asked again within a minute with nothing moved is false at once, without getting in (driveNone).
+A reload in the middle of the wait: not looked at.
+Play: all shut 20 min with the trailer (kp-tr2 in mk.py with 1200000 for 120000), the low-loader (kp-le2), hunger in the wait (state.fullness = 10), then open.
+e) What a caller does with false, read in the code (not every one of the 80):
+- quarry: agendaWait 10 min, kept. Road works: 'unreachable', agendaWait 5 min, kept; grading and drains give the same to it. Ditches: go on by another way (earthBaseDrain).
+- farm: farmRouteWait, 5 min, kept. Supplies: 30 min, kept, the next trip on foot. Grain sale: false, the delivery stays on F.deliveries.
+- plants: dug rock stays in the truck, false. Hot asphalt: false, it cools and is wasted after 45 real min. Concrete for a pour: false, a place he chose himself is left for a day. Assembly footings: the pour is taken off the list, the part "waits".
+- low-loader: the load stays chained on, "I'll finish the haul later". Forklift: gets off, false; a pallet carried is tried twice. Quarry machines: rig home, false.
+- trips (js/trips.js tripStop): dropped, NOT kept, some say "turned back". Practice (js/skills.js): dropped. Landfill, disposal pit: false, dropped. Fuel depot: false; home again is tried by a second way.
+- LA: no driveVehicle in js/la*.js; he goes there on foot and by train.
+- Not covered by the rule: the fuel trailer's drives (opts.towArtic, opts.planned) and js/trips.js tripDrive.
+Later, not for update 4: doing something else on foot meanwhile with js/findaway.js wayKeep. It asks for his way on foot, and begins the job from its start.
+Comparison with 0a9988a60: code of 760c02e, results below when it ends.
+Known until the next trial is merged: 2 faceGear failures in tests/guard-names.test.js; run it and tests/bundle-load.test.js by hand. For part 4: the mixer's tour home from (210,-21) to (183,-59), .claude/handoffs/fresh-eyes/mixer-practice.js on fix/fresh-eyes.

@@ -4,7 +4,8 @@
 //  1. where he was held is marked shut and the whole way planned anew, to the same place for the same job;
 //  2. before a very long way round he waits a little: what stands there may drive off again;
 //  3. no way at all, but there would be one if what stands there were gone (or there was one before): he waits beside the road, with
-//     his load, looks again every few seconds and goes on by himself. A machine of his own that nobody else would move he drives home;
+//     his load, looks again every few seconds and goes on by himself, however long it takes. Hungry, thirsty or worn out he gets out, sees
+//     to that and comes back to the same seat. A machine of his own that nobody else would move he drives home;
 //  4. no way even with nothing parked anywhere: the drive ends as before (a place in the lake, up the mountain).
 // Every drive passes here (js/vehicles.js driveVehicleRun, js/rigplan.js rigTow). opts.oneOf: one of several places tried in turn,
 // where the next place is the way round.
@@ -13,7 +14,9 @@ const KEEP_LOOK_MS = 5000;        // looks again this often while it is shut
 const KEEP_AGAIN_MS = 10000;      // the whole way asked for again though nothing seems to have moved
 const KEEP_ASIDE_MS = 9000;       // then he pulls in beside the road
 const KEEP_OWN_MS = 45000;        // then he moves a machine of his own that shuts it
-const KEEP_MAX_MS = 900000;       // never for good: the job itself waits after that and asks again
+const KEEP_MAX_MS = 900000;       // his own machine shuts it and he can't drive it off (broken down, or he has a trailer on): nobody else will. After that the drive ends
+const KEEP_RIG_MS = 30000;        // a trailer rig pulls in beside the road, forwards, where there is room for all of it
+const KEEP_NEED = 15, KEEP_NEED_AGAIN_MS = 300000;   // so low, he gets out, sees to it and comes back; not got to, tried again after this
 const KEEP_LONG = { more: 120, times: 1.5, ms: 40000, look: 4000 };   // units longer and times as long: a very long way round
 const KEEP_SHUT_R = [4, 7, 10];   // what is marked shut round where he was held, wider each time
 const KEEP_SHUT_MS = 240000;
@@ -98,22 +101,82 @@ function driveStandStill() {
 function driveKeepSleep(ms) { return new Promise(done => { const t0 = driveGameMs(); const f = () => (driveGameMs() - t0 >= ms || !vehFramesRunning() ? done() : setTimeout(f, 100)); f(); }); }
 function driveKeepName(v) { return String(v.name).replace(/^(an?|the)\s+/i, '').replace(/ with .*$/, ''); }
 
-// K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; once: it has tried its own ways already; had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved }
+// Too hungry, thirsty or tired to wait on: out of the seat, that seen to, and back in. The vehicle, what is hitched to it or on it and the
+// job's step stay as they are: the drive under way is only waiting for him. True: he was away
+let driveNeedAt = -1e9;
+function driveNeed() {
+      if (driveGameMs() < driveNeedAt || typeof laTrip !== 'undefined' && laTrip.inLA || typeof knows !== 'function') return null;
+      if (state.hydration < KEEP_NEED && knows('water')) return () => drinkFromLake();
+      if (state.fullness < KEEP_NEED && knows('food')) return () => eatSomething();
+      if (state.health < KEEP_NEED && knows('sleep')) return () => goToSleep();
+      return null;
+    }
+async function driveSeeToHimself(v) {
+      const need = driveNeed(); if (!need) return false;
+      const flags = ['isBusy', 'isBuilding', 'isPracticing', 'isCollectingMail'], was = flags.map(k => state[k]), seat = [state.ridingSpeed, state.ridingMode, state.moodEmoji, state.moodTitle];
+      drvNote('keep-need', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
+      state.speechBubble = `I have to see to myself first. The ${driveKeepName(v)} waits here, and I'll be back.`;
+      v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;
+      state.riding = null; state.ridingSpeed = 1; state.ridingMode = null; renderVehicles3D();
+      await vehClimbOut(v); state.targetPos = { ...state.botPos };
+      flags.forEach(k => { state[k] = false; });
+      let ok = false;
+      try { ok = await need(); } catch (e) { console.warn('drive: seeing to himself', e); }
+      flags.forEach((k, i) => { state[k] = was[i]; });
+      if (!ok) driveNeedAt = driveGameMs() + KEEP_NEED_AGAIN_MS;
+      // (back to the same vehicle, however often he has to try)
+      state.moodTitle = `Back to the ${driveKeepName(v)}`;
+      while (!v.broken && state.vehicles.includes(v) && !state.riding && !(await keloWalkUpTo(v))) { await driveKeepSleep(KEEP_LOOK_MS); if (!vehFramesRunning()) return true; }
+      if (v.broken || state.riding || !state.vehicles.includes(v)) return true;
+      state.riding = v.id; [state.ridingSpeed, state.ridingMode, state.moodEmoji, state.moodTitle] = seat;
+      if (typeof parkReleaseOnMount === 'function') parkReleaseOnMount(v);
+      state.botRotY = (v.rotY || 0) + Math.PI / 2;
+      await vehClimbIn(v); driveStandStill(); renderVehicles3D();
+      return true;
+    }
+// Poses beside the road for a rig as long as this, all of it off the road, ahead of it and facing as it does: { x, z, h }. None: it stays
+function driveRigPlaces(long, half) {
+      const p = state.botPos, h = state.botRotY || 0, roads = typeof drvRoads === 'function' ? drvRoads() : null, out = [], here = roads ? drvCell(p.x, p.z) : -1;
+      if (here < 0 || !roads[here]) return out;
+      const fx = Math.sin(h), fz = Math.cos(h), free = (x, z) => { const i = drvCell(x, z); return i >= 0 && !drvIsRoadNear(roads, { x, z }, half) && !drvBadGround(x, z) && !worldObstacles.some(o => !(o.drawn && obstacleProbe(o, p.x, p.z).d < long) && obstacleProbe(o, x, z).d < half + 0.4); };
+      for (const on of [long + 6, long + 14, long + 24]) for (const by of [7, 10, 13]) for (const s of [-1, 1]) {
+        const x = p.x + fx * on + fz * by * s, z = p.z + fz * on - fx * by * s;
+        let ok = true; for (let d = -long; d <= 4 && ok; d += 2) ok = free(x + fx * d, z + fz * d);
+        if (ok) out.push({ x, z, h });
+      }
+      return out;
+    }
+// What he can't drive off himself stands across the way he would take, and is his: nobody else moves it
+function driveOnlyHeCould(v, bareWay, move) {
+      const me = drvSize(v, vehicleMeshes[v.id]), boxes = drvOtherVehicles({ ...me, v }), pts = [{ x: state.botPos.x, z: state.botPos.z }, ...bareWay];
+      return (state.vehicles || []).some(o => o.id !== v.id && !(move && driveMayMove(o)) && boxes.some(b => b.v && b.v.id === o.id && pts.some((q, i) => {
+        if (!i) return false; const a = pts[i - 1], n = Math.max(1, Math.ceil(Math.hypot(q.x - a.x, q.z - a.z)));
+        for (let s = 0; s <= n; s++) if (drvInBox(b, a.x + (q.x - a.x) * s / n, a.z + (q.z - a.z) * s / n, me.half)) return true; return false; })));
+    }
+// No way there at all, asked a moment ago with everything standing as it does: the same answer, without getting in again
+const KEEP_NONE_MS = 60000;
+let driveNone = null;
+function driveNoneKey(v, to) { return [v.id, Math.round(v.x), Math.round(v.z), Math.round(to.x), Math.round(to.z), (state.vehicles || []).map(q => (q.id === v.id ? '' : `${Math.round(q.x)},${Math.round(q.z)}`)).join('|'), worldObstacles.filter(o => !o.drawn && !o.parkedMachine).length].join(); }
+function driveNoneYet(v, to) { return Boolean(driveNone && driveGameMs() - driveNone.at < KEEP_NONE_MS && driveNone.key === driveNoneKey(v, to)); }
+
+// K: { there(): arrived; go(): on to the place from where it stands, false if it has no way there; once: it has tried its own ways already; had: there was a way on this drive; began: Date.now() at its start; move: his own machines may be moved; aside(places): a rig driven to one of these poses, js/vehicles.js, js/rigplan.js }
 async function driveKeepOn(v, to, K) {
-      const start = driveGameMs(), was = state.walkBlocked;
-      let best = Infinity, rounds = 0, shutAt = null, looked = '', lookedAt = 0, aside = false, had = K.had, bare = null, waited0 = false;
+      const was = state.walkBlocked, title = state.moodTitle, card = `Waiting for a clear way with the ${driveKeepName(v)}`.slice(0, 80);
+      const cardOff = () => { if (state.moodTitle === card) state.moodTitle = title; };
+      try {
+      let best = Infinity, rounds = 0, shutAt = null, looked = '', lookedAt = 0, aside = false, had = K.had, bare = null, waited0 = false, rigAside = false;
       while (state.riding === v.id && !K.there()) {
         const b = state.walkBlocked;
         // (his bike and e-scooter he turns by hand where they have no room, js/vehicles.js driveVehicle)
         if ((v.kind === 'bike' || v.kind === 'scooter') && b && b.at >= K.began && b.why === 'no-room-to-turn') return;
-        if (v.broken || (b && b.at >= K.began && b.why === 'out-of-fuel') || driveGameMs() - start > KEEP_MAX_MS) return;
+        if (v.broken || (b && b.at >= K.began && b.why === 'out-of-fuel')) return;
         driveStandStill();
         drvState.blockedFor = null;
         const look = await driveWayNow(v, to);
         if (state.riding !== v.id) return;
         if (look !== null) {
           const len = look ? look.len : Math.hypot(to.x - state.botPos.x, to.z - state.botPos.z);
-          if (shutAt !== null) { waited0 = true; drvNote('keep-open', { after: Math.round((driveGameMs() - shutAt) / 1000) }); shutAt = null; rounds = 0; best = Infinity; aside = false; state.speechBubble = 'The way is clear again. On we go.'; }
+          if (shutAt !== null) { waited0 = true; drvNote('keep-open', { after: Math.round((driveGameMs() - shutAt) / 1000) }); shutAt = null; rounds = 0; best = Infinity; aside = false; cardOff(); state.speechBubble = 'The way is clear again. On we go.'; }
           if (len < best - 5) { best = len; rounds = 0; }
           // (K.once: the low-loader has backed out and looked for its own ways already; the road is open and it finds none to turn on. Its load goes on
           // from there by itself, js/lowloader.js. Kept at it, the paver's haul stood for minutes)
@@ -133,10 +196,11 @@ async function driveKeepOn(v, to, K) {
         // No way as things stand
         if (shutAt === null) {
           bare = await driveWayNow(v, to, true);
-          if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); return; }
+          if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); driveNone = { v: v.id, to: { x: to.x, z: to.z }, at: driveGameMs(), key: '' }; state.speechBubble = `There is no way there for the ${driveKeepName(v)}, not even with the roads empty.`; return; }
           shutAt = driveGameMs(); lookedAt = shutAt;
           drvNote('keep-wait', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
           state.speechBubble = `There's no way through with the ${driveKeepName(v)} just now. I'll wait here and go on as soon as it's clear.`;
+          state.moodTitle = card;
           if (typeof renderAllUI === 'function') renderAllUI();
         }
         const waited = driveGameMs() - shutAt;
@@ -145,6 +209,17 @@ async function driveKeepOn(v, to, K) {
           const q = driveAsidePlace(v);
           if (q) { drvNote('keep-aside', { at: [+q.x.toFixed(1), +q.z.toFixed(1)] }); state.targetPos = q; await waitForDriveArrival(40000, 10000); continue; }
         }
+        // (a rig that has to wait longer: off the road, forwards)
+        if (K.aside && !rigAside && waited > KEEP_RIG_MS) {
+          rigAside = true;
+          const L = K.long || 12, P = driveRigPlaces(L, K.half || 1.7);
+          if (P.length) { drvNote('keep-aside', { rig: true, n: P.length }); await K.aside(P); continue; }
+        }
+        if (waited > KEEP_MAX_MS) {
+          bare = await driveWayNow(v, to, true);
+          if (bare && driveOnlyHeCould(v, bare.way, K.move)) { drvNote('keep-own', { after: Math.round(waited / 1000) }); state.speechBubble = 'One of my own machines shuts the only way, and I can\'t drive it off from here.'; return; }
+        }
+        if (await driveSeeToHimself(v)) { if (state.riding !== v.id) return; state.moodTitle = card; continue; }
         if (K.move && waited > KEEP_OWN_MS) {
           bare = await driveWayNow(v, to, true);
           const o = bare && await driveShutBy(v, bare.way, to);
@@ -158,6 +233,7 @@ async function driveKeepOn(v, to, K) {
           if (sign !== looked || driveGameMs() - lookedAt > KEEP_AGAIN_MS) { looked = sign; lookedAt = driveGameMs(); break; }
         }
       }
+      } finally { cardOff(); }
     }
 // His own machine out of the way: home to its place, or beside the road. Called with nobody at a wheel
 async function driveOutOfWay(o) {

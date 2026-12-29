@@ -53,6 +53,43 @@ describe('held up at the wheel', () => {
   });
 });
 
+describe('a wait that takes long', () => {
+  const shut = n => [...Array(n).fill('shut'), 'open'];
+  it('shut for over 20 game minutes: he stays in the seat and goes on', async () => {
+    const r = await play(shut(260), 2, {}, `driveShutBy = async () => null; driveOnlyHeCould = () => false;`);
+    assert.equal(r.res, true); assert.ok(r.slept >= 20 * 60000, String(r.slept)); assert.equal(r.x, 100); assert.ok(!r.notes.includes('keep-none'));
+  });
+  it('one of his own machines he cannot drive off shuts it: it ends after a quarter of an hour, the vehicle where it stood', async () => {
+    const r = await play(['shut'], 9, {}, `driveShutBy = async () => null; driveOnlyHeCould = () => true;`);
+    assert.equal(r.res, false); assert.equal(r.notes.at(-1), 'keep-own'); assert.equal(r.x, 60); assert.ok(r.slept < 16 * 60000);
+  });
+  it('hungry: out, a meal, back into the same seat, and on; the vehicle has not moved meanwhile', async () => {
+    const r = await play(shut(8), 2, {}, `driveShutBy = async () => null; state.knownNeeds = { food: true }; state.fullness = 5; state.hydration = 90; state.health = 90; state.isPracticing = true;
+      vehClimbOut = vehClimbIn = async () => {}; eatSomething = async () => { if (state.isPracticing || state.riding || state.vehicles[0].x !== 60) throw new Error('not free'); state.botPos = { x: 5, z: 5 }; state.fullness = 45; return true; };
+      keloWalkUpTo = async v => { state.botPos = { x: v.x, z: v.z }; return true; };`);
+    assert.equal(r.res, true); assert.equal(r.x, 100); assert.equal(r.notes.filter(n => n === 'keep-need').length, 1);
+  });
+  it('the vehicle is gone while he is away: false, and nothing is set where he stands', async () => {
+    const r = await play(['shut'], 9, {}, `driveShutBy = async () => null; state.knownNeeds = { food: true }; state.fullness = 5; state.hydration = 90; state.health = 90; vehClimbOut = vehClimbIn = async () => {};
+      eatSomething = async () => { state.botPos = { x: 5, z: 5 }; state.vehicles[0].broken = { why: 'test' }; return true; };`);
+    assert.equal(r.res, false); assert.equal(r.x, 60);
+  });
+  it('a trailer rig is driven beside the road once, where there is a place', async () => {
+    const { run } = loadBundle();
+    const r = JSON.parse(await run(`(async () => { let t = 0, asked = 0, aside = 0; driveGameMs = () => (t += 10); vehFramesRunning = () => true; driveKeepSleep = async ms => { t += ms; }; renderAllUI = () => {};
+      state.vehicles = [{ id: 'pk', name: 'A pickup truck', kind: 'car', x: 0, z: 0 }]; state.riding = 'pk'; state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 0, z: 0 }; state.moodTitle = 'Towing';
+      driveAsidePlace = () => null; driveNeed = () => null; driveRigPlaces = () => [{ x: 20, z: 8, h: 0 }]; let there = false, card = '';
+      driveWayNow = async (v, to, b) => (b ? { way: [to], len: 60 } : ++asked < 30 ? null : { way: [to], len: 60 });
+      await driveKeepOn(state.vehicles[0], { x: 60, z: 0 }, { there: () => there, began: 0, move: false, had: true, aside: async () => { aside++; card = state.moodTitle; }, go: async () => { there = true; } });
+      return JSON.stringify({ aside, card, after: state.moodTitle, there }); })()`));
+    assert.deepEqual(r, { aside: 1, card: 'Waiting for a clear way with the pickup truck', after: 'Towing', there: true });
+  });
+  it('no way at all, asked again at once: the same answer without getting in', async () => {
+    const r = await play(['never'], 9, {}, `const dv = driveVehicle; driveVehicle = async (...a) => { const x = await dv(...a), n = drives; const y = await dv(...a); if (y !== false || drives !== n) throw new Error('driven again'); return x; };`);
+    assert.equal(r.res, false); assert.equal(r.drives, 1);
+  });
+});
+
 describe('a very long way round', () => {
   const long = async (bare, now) => {
     const { run } = loadBundle();

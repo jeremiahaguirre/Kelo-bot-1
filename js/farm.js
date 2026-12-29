@@ -218,6 +218,7 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       if (typeof farmShedHeld === 'function' && !manState.traj && !farmShed.moving && farmShedHeld() === v && !(await farmShedDriveOut(v))) return false;   // (out of the shed's bay first)
       if (!(await farmBoard(v))) return false;
       // (nearer than that the grader shunted to and fro at the corner of the yard road for a spot it only had to pass)
+      if (!straight && typeof farmGateBack === 'function') await farmGateBack(v, target);
       if (!straight) for (const q of farmRoadWay(state.botPos, target, !FARM_BAYS[v.kind])) if (!(await farmDrive(v, q, speedK, ms, q.near || 3)) || state.riding !== v.id) return false;
       if (typeof farmToolDrive === 'function' && (await farmToolDrive(v, target, straight)) === 'there') return true;   // (among the buildings with a tool on: js/farmshunt.js)
       if (!straight && !farmToolOn(v.id) && !(typeof manState !== 'undefined' && manState.traj)) await farmShedLane(v, target);   // (not in the middle of a planned way: it was thrown away there)

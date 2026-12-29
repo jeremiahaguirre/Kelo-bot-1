@@ -1870,7 +1870,7 @@ function wnForkliftLampTick() {
 async function wnWalkInside(site, from, to) {
       const y = NORTH_BUILDING.floors[wnJobTrip.floor - 1];
       const route = await wayPlan(() => routeInsideOrNull(site, from, to), 'no clear route inside the north building');
-      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+      return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }
 
 // The freight lift: to the landing, onto the cab, up or down with it (he rides on its floor), off again

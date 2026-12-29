@@ -496,8 +496,8 @@ function solidTripWatch(trip, hit) {
       if (left < W.best - 0.04 || (trip.pivot && (trip.pivotS || 0) < INDOOR_CORNER.longest)) { W.best = Math.min(W.best, left); W.since = now; return; }
       if (!hit || now - W.since < 600) return;
       // (as near as the thing itself lets him)
-      // (or beside it, when the place itself lies in a thing that stays: the piece on the plasma table. It was given up, and waited for for minutes since he waits, BUG-656)
-      if (left < SOLID_NEAR_ENOUGH || left < SOLID_BESIDE && solidCovered(trip.path[trip.path.length - 1], trip.pos.y)) { trip.path.length = 0; solidTripEnd(trip, true); return; }
+      // (or beside it, when the place he walked to over a level floor itself lies in a thing that stays: the piece on the plasma table. Only where the walk says so, wayToPlace: a point of a stair, taken for reached before the landing, led him up through the air. It was given up, and waited for for minutes since he waits, BUG-656)
+      if (left < SOLID_NEAR_ENOUGH || left < SOLID_BESIDE && W.goal.place && !(typeof wayOther !== 'undefined' && wayOther) && solidCovered(W.goal, trip.pos.y)) { trip.path.length = 0; solidTripEnd(trip, true); return; }
       const wp = trip.path[0];
       if (trip.path.length > 1 && Math.hypot(wp.x - trip.pos.x, wp.z - trip.pos.z) < 0.3) { trip.path.shift(); W.since = now; W.best = Infinity; return; }
       // (looking for a way takes many tries against big shapes: a little every frame, he stands meanwhile, or the picture stood still, up to seconds in LA)

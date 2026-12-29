@@ -2584,7 +2584,7 @@ async function wsWalkTo(site, from, to) {
       const y = wsFloorY(workshopTrip.floor);
       // (no clear way, something parked in the aisle: planned again until there is one, never through it, js/findaway.js)
       const route = await wayPlan(() => wsRouteInside(site, from, to), 'no clear route inside the Workshop');
-      return tripWalk(route.map(p => siteToWorld(site, p.x, p.z, y)));
+      return tripWalk(wayToPlace(route.map(p => siteToWorld(site, p.x, p.z, y))));
     }
 
 function wsOnLift(p) {

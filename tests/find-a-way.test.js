@@ -11,7 +11,7 @@ function world() {
   const add = (w, h, d, x, z) => { const m = new ctx.THREE.Mesh(new ctx.THREE.BoxGeometry(w, h, d), new ctx.THREE.MeshStandardMaterial()); m.position.set(x, h / 2, z); ctx.scene.add(m); return m; };
   const look = () => { ctx.scene.updateMatrixWorld(true); for (let i = 0; i < 2; i++) while (!ctx.solidScanFrame(1e9)); ctx.solid.frames = 1000; };
   const R = { end: null, least: 9 };
-  const go = z => { Object.assign(ctx.indoorTrip, { active: true, site: null, pos: { x: 0, y: 0, z: -3 }, path: null, lastT: null }); ctx.keloGroup.position.set(0, 0, -3); ctx.tripWalk([{ x: 0, y: 0, z }]).then(() => { R.end = 'there'; }, e => { R.end = e.solid ? 'given up' : String(e); }); };
+  const go = (z, place) => { Object.assign(ctx.indoorTrip, { active: true, site: null, pos: { x: 0, y: 0, z: -3 }, path: null, lastT: null }); ctx.keloGroup.position.set(0, 0, -3); ctx.tripWalk([{ x: 0, y: 0, z, ...(place ? { place } : {}) }]).then(() => { R.end = 'there'; }, e => { R.end = e.solid ? 'given up' : String(e); }); };
   const run = async secs => { for (let i = 0; i < secs * 30 && !R.end; i++) { now += 1000 / 30; ctx.updateIndoorTrip(now / 1000); ctx.solidFrame(); if (i % 15 === 0) await flush(); } await flush(); };
   return { ctx, add, look, go, run, R };
 }
@@ -117,9 +117,10 @@ test('no way inside the Workshop leads in under the lowest flight of its stairs,
   assert.ok(C.every(c => Math.hypot(c.x - foot.x, c.z - foot.z) > c.r + 0.3), 'the foot of the stairs');
 });
 test('sent to a spot that itself lies in a thing that stays, he is there once he stands beside it; one that may go is waited for', async () => {
-  const at = async (d, arm) => { const w = world(), box = w.add(4, 1, d, 0, 0); if (arm) arm(box); w.look(); w.go(0); await w.run(20); return [w.R.end, w.ctx.indoorTrip.pos.z]; };   // (a table: the spot is its middle)
+  const at = async (d, arm, place = true, other = 0) => { const w = world(), box = w.add(4, 1, d, 0, 0); if (arm) arm(box); w.look(); vm.runInContext('wayOther = ' + other, w.ctx); w.go(0, place); await w.run(20); return [w.R.end, w.ctx.indoorTrip.pos.z]; };   // (a table: the spot is its middle)
   const [end, z] = await at(0.8); assert.equal(end, 'there'); assert.ok(z < -0.68 && z > -0.8, `${z}`);
   assert.equal((await at(0.8, b => { b.userData.solidMover = true; }))[0], null);
+  assert.notEqual((await at(0.8, null, false))[0], 'there', 'a point on a stair is not reached from before the wall on it'); assert.equal((await at(0.8, null, true, 1))[0], 'given up', 'while there is another way he is told, and takes it');
 });
 test('touching the edge of a loose piece on a table he is let out of that piece, never of the table with it', async () => {
   const w = world(), T = w.ctx.THREE, g = new T.Group(), M = () => new T.MeshStandardMaterial(), top = new T.Mesh(new T.BoxGeometry(60, 0.3, 4), M()), clamp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), M());

@@ -137,6 +137,7 @@ function wayFrame() {
       if (typeof indoorTrip !== 'undefined' && indoorTrip.anew && !indoorTrip.path) wayTripDone(indoorTrip);
     }
 if (typeof keloEveryFrame === 'function') keloEveryFrame(wayFrame);
+function wayToPlace(pts) { if (pts.length) pts[pts.length - 1].place = true; return pts; }   // (the end is a place at work on this floor: beside a thing that covers it he is there, js/solid.js solidTripWatch)
 function waySolidError(what) { return Object.assign(new Error(what), { solid: true }); }
 // A way inside that can't even be planned (a machine in the aisle): plan() again until there is one, or the caller has another
 async function wayPlan(plan, what) {

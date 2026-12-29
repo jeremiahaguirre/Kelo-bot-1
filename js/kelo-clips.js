@@ -1125,8 +1125,8 @@ function keloBedPose(s) {
       [[keloLeftLeg, keloLeftKnee, keloLeftFoot], [keloRightLeg, keloRightKnee, keloRightFoot]].forEach(([leg, knee, foot], i) => { const [a, k, flat] = legs[i]; leg.rotation.set(a, 0, 0); knee.rotation.set(k, 0, 0); foot.rotation.set(flat ? -(a + k) : 0, 0, 0); });
       keloAnim.groupX = pitch; keloAnim.groupZ = 0; keloAnim.yaw = yaw; keloAnim.yawVel = 0;
       // (out of it he stands as he got up: his back to the bed)
-      if (W) { const f = keloBedFoot(W); state.botRotY = f.yaw; const T = typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null; if (T) { T.pos.x = f.x; T.pos.z = f.z; T.rotY = f.yaw; } else { state.botPos.x = f.x; state.botPos.z = f.z; } }
-      else state.botRotY = away; if (!W && Math.hypot(state.botPos.x - footX, state.botPos.z - B.hipZ) < 1.2) { state.botPos.x = footX; state.botPos.z = B.hipZ; }
+      const trip = W && typeof indoorTrip !== 'undefined' && indoorTrip.active ? indoorTrip : null, f = W ? keloBedFoot(W) : { x: footX, z: B.hipZ, yaw: away }; state.botRotY = f.yaw;
+      if (trip) { trip.pos.x = f.x; trip.pos.z = f.z; trip.rotY = f.yaw; } else if (W || Math.hypot(state.botPos.x - f.x, state.botPos.z - f.z) < 1.2) { state.botPos.x = f.x; state.botPos.z = f.z; }
       const M = typeof keloMotion !== 'undefined' && keloMotion.root;
       if (M) { if (M.corr) M.corr.set(0, 0, 0); if (M.vel) M.vel.set(0, 0, 0); if (M.prev) M.prev.copy(P); }
     }

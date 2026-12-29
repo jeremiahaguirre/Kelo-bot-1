@@ -10,6 +10,8 @@
 // --ui: with the cards and buttons over the picture (else only the world is shown: on a small picture they hide him).
 // --sight: ten times a second it is looked at whether his head and his working hands can be seen from where the lens is (rays against everything drawn
 // and not see-through), and whether what he works at or sits on has faded (hisThingGone); sight.json and a last line: seconds hidden, by what, jumps of the lens, in and out. Counted from --from on.
+// --diary: his day in lines (cards, what he picked and how it ended, minutes standing and walking: scripts/day-page.js); node scripts/day-table.mjs <dir> makes the table.
+// --every as long as --game: no pictures but the first and the last, the fastest way to see a day.
 // Always: held.json and a HELD line for everything in his hands over 20 s that no running step wants (scripts/held-page.js, BUG-699).
 // Writes sheet-01.jpg... (each picture with its second, hour, place and what his card says) and log.txt: per picture and every jump of his body (over
 // 0.3 u in a frame and twice the frame before), standing still over 40 s, page errors. LOOK AT EVERY SHEET: the log finds only what it was told to look for.
@@ -111,6 +113,7 @@ const SIGHT = `(from) => {
   if (!A.ui) await page.addStyleTag({ content: 'body *{visibility:hidden!important} canvas.the-game{visibility:visible!important}' });
   await page.evaluate(() => { renderer.domElement.classList.add('the-game'); });
   await page.evaluate(fs.readFileSync(path.join(__dirname, 'held-page.js'), 'utf8'));
+  if (A.diary) await page.evaluate(fs.readFileSync(path.join(__dirname, 'day-page.js'), 'utf8'));
   if (A.sight) await page.evaluate('(' + SIGHT + ')(' + (+A.from) + ')');
   const booted = Date.now(), end = Math.min(+A.game, A.to ? +A.to : 1e9), pics = []; let next = +A.from, sheet = 0;
   const flush = () => {
@@ -127,7 +130,7 @@ const SIGHT = `(from) => {
           if (d > 0.003) { if (window.__still > 40) notes.push(`${sec().toFixed(1)} STOOD ${window.__still.toFixed(0)} s at ${q.x.toFixed(1)},${q.z.toFixed(1)} | ${state.moodTitle}`); window.__still = 0; } else window.__still += 1 / 30; }
         window.__last = { x: q.x, y: q.y, z: q.z, d: l ? Math.hypot(q.x - l.x, q.z - l.z) : 0 };
         if (typeof solidShut !== 'undefined' && solidShut.through > (window.__thru || 0)) { window.__thru = solidShut.through; window.__notes.push('LET THROUGH ' + JSON.stringify(solidShut.log[solidShut.log.length - 1])); }
-        while (window.__notes.length) notes.push(sec().toFixed(1) + ' ' + window.__notes.shift().slice(0, 300));
+        while (window.__notes.length) notes.push(sec().toFixed(1) + ' ' + window.__notes.shift().slice(0, 700));
         if (window.__did) { notes.push(`${sec().toFixed(1)} DONE ${window.__did}`); window.__did = ''; }
       }
       window.__ms[0] += C.real() - r0; if (sec() < to) return { notes, more: true }; const r1 = C.real();

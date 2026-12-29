@@ -1,0 +1,30 @@
+// The table of a day (or a week) that scripts/play-check.cjs --diary wrote down:  node scripts/day-table.mjs <out dir> [--rows] [--sum]
+// --sum (default): his day in numbers; --rows: every spell of it, from when to when, what he picked and why, how it ended, seconds standing free, walking.
+import fs from 'node:fs';
+const dir = process.argv[2], rows = process.argv.includes('--rows'), L = fs.readFileSync(dir + '/log.txt', 'utf8').split('\n');
+const E = []; for (const l of L) { const m = / DAY (\w+) (\{.*)$/.exec(l); if (m) try { E.push({ k: m[1], ...JSON.parse(m[2]) }); } catch { /* a line cut short */ } }
+const spells = []; let cur = null; const open = new Map(), zero = () => ({ idle: 0, work: 0, foot: 0, u: 0, ride: 0 }), add = (a, b) => { for (const k in a) a[k] += b[k] || 0; };
+const all = { ...zero() }, acts = {}, places = {}, cards = {}, wants = {}, standing = [], hours = [], asks = []; let last = null;
+const start = (e, why) => { if (cur) cur.to = e.h; cur = { from: e.h, to: e.h, t: e.t, why, at: e.at || '', cards: [], end: '', ...zero() }; spells.push(cur); };
+for (const e of E) {
+  if (e.k === 'CARD') {
+    if (last) { add(all, e.was); if (cur) add(cur, e.was); const c = cards[last.c] = cards[last.c] || { n: 0, s: 0, idle: 0 }; c.n++; c.s += e.was.idle + e.was.work + e.was.foot + e.was.ride; c.idle += e.was.idle; if (e.was.idle >= 40) standing.push([e.was.idle, last.h, last.at, last.c]); }
+    if (!cur) start(e, 'begin'); if (cur.cards[cur.cards.length - 1] !== e.c) cur.cards.push(e.c); if (!last || last.place !== e.place) places[e.place] = (places[e.place] || 0) + 1; last = e;
+  } else if (e.k === 'ACT') { start(e, e.key); open.set(e.id, cur); }
+  else if (e.k === 'END') { const s = open.get(e.id); if (s) s.end = e.r + (e.s === undefined ? '' : ` ${e.s}s`); const a = acts[e.key] = acts[e.key] || { ok: 0, no: 0, s: 0, uNo: 0, why: {} }; if (e.r === 'ok' || /^\{/.test(e.r)) a.ok++; else { a.no++; a.uNo += e.u || 0; a.why[e.r] = (a.why[e.r] || 0) + 1; } a.s += e.s || 0; }
+  else if (e.k === 'WANT') { const w = /^(Welding|Off to weld|Planning to weld)/.test(e.w) ? 'Welding ...' : e.w; wants[w] = (wants[w] || 0) + 1; if (!cur || cur.t !== e.t) start(e, 'own idea'); cur.why += ': ' + e.w; }
+  else if (e.k === 'HOUR') hours.push(e); else if (e.k === 'ASK') asks.push(e);
+}
+if (cur) cur.to = E[E.length - 1].h;
+const top = (o, n, f = v => v) => Object.entries(o).sort((a, b) => f(b[1]) - f(a[1])).slice(0, n), min = s => (s / 60).toFixed(0);
+if (rows) for (const s of spells) console.log(`| ${s.from}-${s.to} | ${s.why.slice(0, 70)} | ${s.cards.slice(0, 6).map(c => c.slice(0, 45)).join(' > ')}${s.cards.length > 6 ? ' > +' + (s.cards.length - 6) : ''} | ${s.end || '-'} | ${s.idle} | ${s.work} | ${s.foot} | ${s.ride} |`);
+else {
+  const t = all.idle + all.work + all.foot + all.ride; console.log(`${dir}: ${E[0].h} to ${E[E.length - 1].h}, ${min(t)} min of play: standing free ${min(all.idle)}, at work or busy ${min(all.work)}, on foot ${min(all.foot)} (${Math.round(all.u)} u), riding ${min(all.ride)}`);
+  console.log('picked: ' + top(acts, 40, a => a.ok + a.no).map(([k, a]) => `${k} ${a.ok} ok${a.no ? '/' + a.no + ' no (' + top(a.why, 2).map(w => w.join(' ')).join(', ') + (a.uNo > 30 ? ', ' + a.uNo + ' u for nothing' : '') + ')' : ''} ${min(a.s)}m`).join('; '));
+  console.log('own ideas: ' + top(wants, 14).map(w => w.join(' x')).join('; '));
+  console.log('places come to: ' + top(places, 9).map(w => w.join(' x')).join('; '));
+  console.log('cards by minutes: ' + top(cards, 22, c => c.s).map(([k, c]) => `${k} x${c.n} ${min(c.s)}m`).join('; '));
+  console.log(`stood free 40 s or more: ${standing.length} times, ${min(standing.reduce((a, s) => a + s[0], 0))} min; longest: ` + standing.sort((a, b) => b[0] - a[0]).slice(0, 6).map(s => s.join(' ')).join('; '));
+  console.log(`asked for ${asks.length}: ` + asks.slice(0, 12).map(a => a.w).join('; '));
+  if (hours.length) { const a = hours[0], b = hours[hours.length - 1]; console.log(`first: money ${a.money} needs ${a.needs} things ${a.things} made ${a.made} projects ${a.projects}; last: money ${b.money} needs ${b.needs} things ${b.things} made ${b.made} projects ${b.projects}; open: ${b.open.join(', ')}`); }
+}

@@ -20,3 +20,7 @@ In the table "busy" also counts standing inside NetNode or the cafe with nothing
 
 ## Next
 Read the tables of the four baseline days (below), then the farm, the rest rule, the welding rule, the cards; then the proof days, the week (seeds 7, 23, 42), gates. Nothing of the closing list has run except six test files (24/24).
+
+## Asked for by the coordinator (2026-12-29)
+- Play each day TWICE: letters unanswered, and answered about an hour of game time (1800 s of the clock) after he wrote them, by the game's own ways: the owner's Send button in the Post Office list (`.deliver-request-btn` with data-req-id, js/main.js submitPerspective, which posts it with postMail), `sendRoadworkList(id)` for joblist letters (js/roadworks.js), `sendBomList(id)` for bomlist ones (js/assembly.js). An option of play-check (say --answer 1) is still TO WRITE. The four baseline days are all UNANSWERED: they cannot show whether he welds or farms once wire, gas and gear come.
+- A piece he cannot make waits as ONE plan; no new one of the same kind is thought up while it waits.

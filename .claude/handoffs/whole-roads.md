@@ -73,6 +73,25 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
   first seconds, before the drawn things are in). What stands there was not looked for.
 - Trap: ask the planner only when the world has settled (90 s of game time), the obstacles went from 1081 to 1288.
 
+### 10. NEXT (coordinator's order): hay wagon home, BUG-672 with the fences, BUG-693. NONE of it begun in code
+
+**Hay wagon home** (round:farm compact with balewagon, false on live too). Read from the trace of the play (build of 4fdb1080's cure): the way there is true. Home: gate, field road, then he
+turns into the lane beside the machine shed for the compact's place at (339.2,-162), WITH the 9 m wagon on. At (339.1,-89.7) no turn is found (`rig-plan-none`, 16000 poses, goal of the
+piece (331.8,-95.2)); he drives on all the same, is held by the big tractor (its bay: farm metres 17.8, 51.4, js/farm.js FARM_BAYS), backs off and turns about 40 times, gives up.
+Idea, NOT tried: as a farmer does it, the wagon first to its own place before the shed (`farmUnhitch`, js/farm.js; place FARM2_IMPL_ROW/DM balewagon 27, 41.2 in js/farm2.js), then the
+tractor home alone; in `returnVehicleHome` (js/vehicles.js) when a farm tool is on and there is no way home with it. It may cure others of the farm's 8 lost rounds (not checked). Real jobs
+already unhitch by themselves (js/farm2year.js 356, 893): the round is the play that goes home with the wagon on. Moving the big tractor's bay was not looked at.
+Trace: `tj.sh <out> '^round:farm compact with balewagon' <build>` with trace.js, about 5 min.
+
+**Does driving know the pastures' fences and rocks?** READ in the code of 26721213b (fix/cab-skins3), NOT played, not merged:
+- js/driving.js has no list of them, on either branch. Until they are solid nothing at the wheel knows them.
+- On 26721213b the ways over open ground beyond the grid (`pathOffGridLeg`, `findPathNow`) go round the FENCES by `meadowFenceWay`, and driving uses `pathOffGridLeg` there. It keeps 2.2 u from
+  the middle for everything driven; the widest rigs are 2.8 u to a side (mixer, grader), the combine 3.25: too little for them. Better: `drvRiding().half` and a hand.
+- The ROCKS are in no planner there, only solid as drawn: the last check (js/vehiclesolid.js) would stop him before one.
+- To do: merge fix/cab-skins3 on a throwaway tree and play the farm rounds near the pastures.
+
+**BUG-693**: excavator through the stones at the drain. Not looked at. The farm cart on the ramp is Join #10's.
+
 ## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
 To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
 

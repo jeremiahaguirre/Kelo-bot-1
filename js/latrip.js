@@ -991,6 +991,7 @@ async function laTripStart(reason = 'Off to LA') {
       laTrip.busy = true;
       laTrip.abort = false;
       laTrip.reason = reason;
+      laTrip.began = Date.now();
       state.isBusy = true;
       laState().resume = { at: Date.now(), reason, wantActivity: (typeof window !== 'undefined' && window._laWantActivity) || null };
       if (typeof savePersistentBrainState === 'function') savePersistentBrainState();

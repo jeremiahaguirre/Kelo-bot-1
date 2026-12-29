@@ -1,8 +1,8 @@
-# Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa251479 merged in. For update 4, NOT live. No PR, no AI lines
+# Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa25147 merged in. For update 4, NOT live. No PR, no AI lines
 READY for the join: TESTED SHA 8f4d5f8 (after it only notes).
 
 ## Frames with over 30 ms of script (drawing left out), two runs each, both orders, nothing beside them
-`node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa251479 was merged in. In brackets: over 100 ms.
+`node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa25147 was merged in. In brackets: over 100 ms.
 | scene | live | before | after |
 |---|---|---|---|
 | town, 1275 s | 144 (4), 229 (4) | 165 (2), 162 (2) | 147 (2), 281 (2) |
@@ -17,19 +17,26 @@ What stays over 30 ms: garbage 40 to 120; shader links (getProgramParameter) 40 
 
 ## Done
 1. Looked at. Grass (scripts/grass-late.cjs, pictures High and Low, walking, running, turning, driving): no difference seen; a new patch comes 4 to 8 frames later, no nearer in view than before. NOT looked at again after the last change of scatGrassCut. Setting off (scripts/set-off.cjs, ten starts): turns and walks; standing for a way over 0.2 s: 0 to 4 times a scene, longest 0.59 s, on the long way to the mixer, right after the start. One model a frame: read only, no picture.
-2. Same results. Low-loader's place (scripts/same-load.cjs) 30 of 30 the same; KX308's round true there and home (live false both); grader, paver, bulldozer 2 better, 2 good, none slower; find-a-way ten plays as they should (before aa251479's last resort was merged in); same-ways 200 ways 0 differ, mean 13.5 ms against 17.7. The trip plan (planTrip) was NOT compared by a script, only by its tests.
+2. Same results. Low-loader's place (scripts/same-load.cjs) 30 of 30 the same; KX308's round true there and home (live false both); grader, paver, bulldozer 2 better, 2 good, none slower; find-a-way ten plays as they should (before aa25147's last resort was merged in); same-ways 200 ways 0 differ, mean 13.5 ms against 17.7. The trip plan (planTrip) was NOT compared by a script, only by its tests.
 3. New cures: trip planning over frames (js/trips.js planTripSlow); camera arm by balls (js/explore.js); roof scan; leg search by each wall's true extent (js/scene.js); workers wait when a frame is full (frameFull, js/scene.js); grass at a flight of the lens (js/scatter.js).
+
+## The small long frames in town and LA (asked by the coordinator)
+Of what is named by the profile, 2 runs each: LA: 1. building the world 1577 ms in 58 frames, 2. pictures sent to the graphics card 1115 in 44 (partly the same frames), 3. working out where things stand (matrices) 399 in 38. 1 and 2 are behind the tunnel's black (js/latrip.js LA_SLICE_MS, 16 ms a frame on purpose): nobody sees them, a smaller slice only makes the black longer: left alone.
+Town: 1. garbage 811 ms in 24 frames, 2. one item model built 718 in 36, 3. shader links 629 in 21 (vehicleGrainTick through shaderWarmTurned 118 to 125 ms in one go, twice: the longest single one left).
+Cured, cca8258: 2, clothes and broken things (js/softness.js softTessellate, softSheetGeometry, softWeld): trousers 14.6 -> 5.9 ms, a sock 11.8 -> 3.7, a bed's sheet 19.0 -> 7.4 (node, median), the same to the bit (tests/soft-same.test.js holds the first way as the measure). In play, one town round each: item models 338 ms in 16 frames before, 252 in 17 after, on a slower machine (mean frame 8.20 against 9.94 ms), so the count of long frames (140, 204) says nothing about it.
+Next cheapest: interiorShow's mergeStaticMeshes (30 to 75 ms as he enters the cafe or the post office), vehicleGrainTick's links.
 
 ## For Driving #75 (js/scene.js)
 pathLegSteps now takes each obstacle's cells by its true extent (ex, ez), no longer a square by its diagonal; pathOffGridLeg itself unchanged. The rest is in #1's note below.
 For everybody: work that can wait asks frameFull('name') first, it says no at most 4 frames in a row.
 
 ## Checks on 8f4d5f8
-Affected tests (base = the tip before aa251479) on 9f753a4: 2 failures, both of the join and cured in 8f4d5f8 (planTripSlow on js/holds.js's list; tests/find-a-way read the exact text of a line that is joined now); then those files, bundle-load, guard-names, trips-fly, climb-check 43 of 43; the whole set NOT run again after that, full npm test NOT run. Syntax, build:site, build:web good. Smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, in LA, without LA, farm whole and half, quarry) nothing lost, 0 page errors. find-a-way's ten plays once more on it: as before (kept false on purpose, it is the first half), pictures of this second round not looked at. KX308's round, low-loader's place and same-ways were run BEFORE aa251479 came in, not after.
+Affected tests (base origin/main, nearly every file) on 9f753a4: 2 failures, both of the join and cured in 8f4d5f8 (planTripSlow on js/holds.js's list; tests/find-a-way read the exact text of a line that is joined now); then those files, bundle-load, guard-names, trips-fly, climb-check 43 of 43; the whole set NOT run again after that, full npm test NOT run. Syntax, build:site, build:web good. Smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, in LA, without LA, farm whole and half, quarry) nothing lost, 0 page errors. find-a-way's ten plays once more on it: as before (kept false on purpose, it is the first half), pictures of this second round not looked at. KX308's round, low-loader's place and same-ways were run BEFORE aa25147 came in, not after.
 The join in js/scene.js nextPathDirection: a way his body found is kept (wayBodyKeeps) and then nothing is waited for (pathWait.on = false).
 
 ## Frame times beside live, LA and town at night (day 180, 22 h, scripts/perf-same.cjs, both orders)
-FRAMES: being measured, added in the next commit.
+This branch (8f4d5f8) against live, in %, mean over all runs (- is faster): High street -4.5, beach -3.1; Balanced street -0.3, beach +2.2; Low town -4.6, street +1.8, beach +2.6. High and town 2 runs, the others 6, single runs from -5 to +9. So the BEACH on Balanced and Low lies a little over the 2 % limit. Against the trial WITHOUT this branch the beach (cca8258) is about +0.3 on Low (6 runs) and +0.9 on Balanced (4 runs): most of it came with update 4, not with this branch. Not traced further.
+Trap: the last number given to scripts/perf-same.cjs is how many browsers OF EACH build run at once; 3 on Balanced ran out of memory here twice (kernel log), "Target crashed" is then not the game's fault.
 
 ## Open
 BUG-677 not begun. Grass and one model a frame not photographed after the last changes. planTrip's results not compared by a script.

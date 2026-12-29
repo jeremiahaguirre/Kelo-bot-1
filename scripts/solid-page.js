@@ -107,13 +107,12 @@
   function boxOf(geo, m) { if (!geo.boundingBox) geo.computeBoundingBox(); return new THREE.Box3().copy(geo.boundingBox).applyMatrix4(m); }
   function allBox(o) { const B = new THREE.Box3(), e = o.instanceMatrix.array, g = o.geometry, v = new THREE.Vector3(); if (!g.boundingSphere) g.computeBoundingSphere(); const w = o.matrixWorld.elements, big = Math.hypot(w[0], w[1], w[2]), r0 = g.boundingSphere.radius + g.boundingSphere.center.length(); for (let i = 0; i < o.count; i++) { const q = i * 16, sc = Math.max(Math.hypot(e[q], e[q + 1], e[q + 2]), Math.hypot(e[q + 4], e[q + 5], e[q + 6]), Math.hypot(e[q + 8], e[q + 9], e[q + 10])) * big, r = r0 * sc; if (sc < 1e-6) continue; v.set(e[q + 12], e[q + 13], e[q + 14]).applyMatrix4(o.matrixWorld); B.expandByPoint(new THREE.Vector3(v.x - r, v.y - r, v.z - r)); B.expandByPoint(new THREE.Vector3(v.x + r, v.y + r, v.z + r)); } return B; }
   const same = (a, b) => { for (let i = 0; i < 16; i++) if (a[i] !== b[i]) return false; return true; };
-  // A work glove he WEARS (js/weldgloves.js: leather, welding, nitrile: an object of its own, laid on his hand every frame). By where it is, not by its name
-  // alone: a pair lying on a bench beside him is a thing like any other. (The mixer "stood 67 cm in something" on the open road: his own leather gloves)
-  const _g1 = new THREE.Vector3(), _g2 = new THREE.Vector3();
+  // A work glove he WEARS (js/weldgloves.js: leather, welding, nitrile: an object of its own, laid on his hand every frame). By the game's own word that it
+  // is on, not by its name: a pair lying on a bench beside him is a thing like any other. (The mixer "stood 67 cm in something" on the open road: his gloves)
   function onHisHand(o) {
-    while (o && !/Glove (left|right|l|r)$/.test(o.name || '')) o = o.parent; if (!o || typeof keloLeftHand === 'undefined') return false;
-    o.updateWorldMatrix(true, false); _g1.setFromMatrixPosition(o.matrixWorld);
-    return [keloLeftHand, keloRightHand].some(h => { h.updateWorldMatrix(true, false); return _g1.distanceTo(_g2.setFromMatrixPosition(h.matrixWorld)) < 0.45; });
+    while (o && !/Glove (left|right)$/.test(o.name || '')) o = o.parent; if (!o) return false;
+    const sets = [typeof weldGloves !== 'undefined' ? weldGloves : null, ...(typeof workGloves !== 'undefined' ? Object.values(workGloves) : [])];
+    return sets.some(q => q && ['left', 'right'].some(k => q[k] && q[k].group === o && q[k].at === 'on' && !q[k].by));
   }
   function gather(x, z, reach) {
     const out = [], own = new Set([keloGroup]);

@@ -101,4 +101,7 @@ then `node scripts/hands-table.cjs <dir>` (EMPTY and OFF first) and `node script
 scripts/hands-page.js (all-jobs --hands 1: what is in his hands under every card), scripts/hands-table.cjs, scripts/hands-cards.cjs with hands-cards.json, tests/hands-cards.test.js.
 
 ## Tests at the end
-TESTS_HERE
+- Affected tests against trial/update4c, on the final code (398 files and tests/hands-cards.test.js; bundle-load and guard-names among them): 4024 of 4024. The full npm test was NOT run.
+- build:site, build:web good. Smoke: 173 models, 0 page errors, 0 missing files.
+- Old save: the filmed farm save (farm.json) on the trial and on this build: 0 page errors on both; wallet, 116 tools, 25 vehicles, 14 farm buildings, 3 fields kept, the same on both. It is a save from Camera #10's build, not one made on live.
+- Whole frames against the trial (perf-same.cjs): High, town, on the rail: 0.0 % (+/- 0.8) and -0.5 % (+/- 1.3), one run each way round. Low, town: -2.0 % (+/- 1.2). A first High run with him walking freely said +2.3 % (+/- 2.3). LA not measured.

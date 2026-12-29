@@ -139,7 +139,8 @@ function keloDoorStart(v, m, dir) {
       const K = keloDoorOf(m), C = keloCabOf(m); if (!K) return null; if (K.perch) return { v, m, K, C, D: m.userData.door, dir, s: K.hand || (dir === 'in' ? 'l' : 'r'), up: true, in: K.in.slice(), yaw: 0, vx: 0, vz: 0, step: 0, part: 'climb', on: null, t: 0 }; const P = keloClip.last && dir === 'in' ? keloClip.last : keloGroup.position;
       const S = { v, m, K, C, D: m.userData.door, dir, s: K.back ? (dir === 'in' ? 'l' : 'r') : K.s || C.door, up: C.steps.length > 0, x: P.x, z: P.z, y: P.y, in: K.rail ? K.in.slice() : K.in, yaw: keloClip.lastRot && dir === 'in' ? keloClip.lastRot.y : keloGroup.rotation.y, vx: 0, vz: 0, dy: 0, step: 0, part: dir === 'in' ? 'walk' : 'climb', on: null, t: 0 };
       if (dir === 'in') { S.dy = S.y - getIslandGroundHeight(S.x, S.z); if (Math.abs(S.dy) > 0.15) S.dy = 0;
-        keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); if (Math.hypot(_kdS.x - S.x, _kdS.z - S.z) > 1.5 * 1.6) return null; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); }
+        const off = () => { keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); return Math.hypot(_kdS.x - S.x, _kdS.z - S.z) > 1.5 * 1.6; };
+        if (off()) { m.updateWorldMatrix(true, true); if (off()) return null; } S.feet = keloDoorFeetFrom(keloDoorShownFeet()); }
       return S;
     }
 // The door follows him while he climbs: toward shut (in) or open (out), as far as his arm has the pull and the door has him clear
@@ -313,4 +314,6 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
 }
 const keloDoorSideways = () => Boolean(keloDoor && keloDoor.dir === 'in' && !keloDoor.C.steps.length);
 // js/boarding.js leaves a door to his hand: he can work this one, and is at it, or it is shut
-const keloDoorByHand = (v, m) => Boolean(keloDoorOf(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id));
+const keloDoorByHand = (v, m) => Boolean(keloDoorOf(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id)) && !keloDoorNobody(v);
+// (he climbs in or out and no hand is at it: then it opens by itself. The tow truck's stayed shut, its model only just there, and he went in through it, 12.5 cm)
+function keloDoorNobody(v) { return !keloDoor && typeof vehClimb !== 'undefined' && Boolean(vehClimb) && vehClimb.id === v.id && driveGameMs() - vehClimb.t0 > (vehClimb.dir === 'in' ? 100 : 250); }

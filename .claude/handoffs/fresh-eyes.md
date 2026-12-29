@@ -1,3 +1,50 @@
+# Camera and cards #9 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
+
+trial/update4c 8dfbd6ac4 is merged in. Everything on the list of #8 is done but the small point 6.
+
+## Done, and how it was seen
+1. BUG-668, the train:
+   - Ride there, 142.5 s: NOT to be seen. With the black drawn (there-black.x.js: the black on the game's clock) it is fully black from 134.5 to 142.5 s; at 143.0 s, as it lifts, the car is round him.
+   - Sun on the floor in LA's tunnel: the bore (js/lamap.js) throws no shadow. js/latrain.js laTunnelShade/laPlaceShade: a shell round as much of each car as is in the bore, that only throws a shadow.
+   - The black wedge: the other car's whole end came up to 0.42 u inside the end wall (54 of 1370 places on the home line, 34 of 328 in LA; the cars turn up to 22 degrees against each other). The bodies end 0.35 sooner where they are coupled (LA_CAR.short), a bellows that bends in place of two stiff boxes (laPlaceBellows). At least 0.35 u clear at every place. Train length, gap, stops, doors, bogies unchanged. (A wider gap was tried first and taken back: the train came too near Valley Station's buffer.)
+   - Both rides on the final build, a picture every 0.5 s, all sheets looked at (there 70 to 200 s, home 60 to 176 s; home 0 to 66 s just before the last change to the train's ends). train-final-both-rides.jpg.
+2. BUG-670: the post was a spoke of the Ferris wheel; js/surfaces.js took its material for bare steel. Painted white now (js/lacoast.js `frame`, allowed by the coordinator). No glare 110 to 141 s; the coaster's ride looked at too, none. wheel-before-over-after.jpg.
+
+## Beside the trial, play-check --sight, seed 23, hour 10, Medium: head hidden s / lens jumps
+| | trial | this |
+|---|---|---|
+| ride home | 33.5 / 101 | 0.1 / 1 (under the black) |
+| ride there | 13.4 / 93 | 0.6 / 1 (under the black) |
+| Sky Lounge lift | 40.1 / 82 (off the picture 8.6) | 0.8 / 81 (off the picture 8.9) |
+| walk by the palms | 0.7 / 78 | 0.7 / 78 |
+| surf shop | 0.5 / 78 | 0.5 / 78 |
+| Ferris wheel | 0.6 / 78 | 0.6 / 78 |
+| cafe | 1.5 / 67 | 1.5 / 67 |
+| find-a-way walls | 2.7 / 79 | 2.3 / 79 |
+| farmhouse meal | 2.1 / 145 | 2.1 / 145 |
+| workshop jobs1 | 1.5 / 44 | 1.5 / 44 |
+The 44 to 145 jumps that both builds share were not looked into. These ten were played before BUG-670's paint.
+
+## Whole frames against the trial (perf-same.cjs, 300 frames, one browser of each, both orders, twice; play_train is new)
+| | High | Low |
+|---|---|---|
+| town | -1.4 % | -0.1 % |
+| LA street | +0.9 % | +0.4 % |
+| LA street, follow camera (play_la) | +0.4 % | 0.0 % |
+| train home | -6.6 % | -4.1 % |
+Single runs scatter by up to 4 %. In the train the two builds were 44 to 52 u apart along the line.
+
+## Tests
+466 affected files against the trial, bundle-load and guard-names among them: 4236 of 4236. Smoke: 172 models, 0 page errors, 0 missing files. build:site, build:web good. NOT run: the full npm test, an old save (nothing saved was changed).
+
+## Found, not mine, no number
+- "LA STATION" on the platform reads mirrored from its back (js/lamap.js; ride home 46 to 55 s, seed 23).
+- White hairlines one pixel high at the lens's horizon, single frames, through everything; the old build has them too. Cause not found (it is not one object that could be named).
+- Dotted sparkle lines standing upright on the sea, seen from the Ferris wheel (seed 23, 114, 121, 125, 133 and 137 s), with the old steel too.
+- Not looked at: the lift's way down, Tower B's lift.
+
+---
+
 # Camera and cards #8 (2026-12-29), on fix/fresh-eyes2. READ FIRST. For whoever comes next
 
 Begun from fix/fresh-eyes ef3b672c7, main 9af136c13 (LA train button) merged in. Scenes and the sheet: .claude/handoffs/fresh-eyes2/ (`node scripts/play-check.cjs --out <dir> --do <scene>.x.js --game 262 --every 0.5 --size 480x300 --hour 10 --seed 23 --day 200 --mode follow --sight`).

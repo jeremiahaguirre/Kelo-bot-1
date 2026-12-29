@@ -14,7 +14,7 @@ const OIL_U = 1.6;
 const OIL_FLOOR_KINDS = new Set(['excavator', 'dozer', 'paver', 'soilroller', 'tandemroller']);
 const OIL_HOME = { pan: { x: -14.95, z: 10.6, h: 0 }, dolly: { x: -15.05, z: 6.75, h: Math.PI / 2 }, hyd: { x: -8.3, z: -11.95, h: 0 }, drums: [{ x: -14.9, z: 8.2 }, { x: -14.9, z: 9.3 }], shelf: { x: -15.62, z: 4.9 } };
 // (len: middle to grip; gy: the grip over the floor; him: he stands this far past the grip; half: for the way it needs)
-const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85 }, dolly: { len: 0.62, gy: 1.12, half: 0.45, him: 0.48 } }, OIL_HIM = 0.36;
+const OIL_ROLL = { pan: { len: 1.3, gy: 1.1, half: 0.85, him: 0.48 }, dolly: { len: 0.62, gy: 1.12, half: 0.45, him: 0.48 } }, OIL_HIM = 0.36;
 // (him: this one is held further off: its bar lies close to its drum, he goes round tightly with it, and at 0.36 the bar went 8 cm into his trunk)
 const oilHimOff = R => R.len + (R.him || OIL_HIM);
 // On the grate (metres, the pan's own frame, its handle toward -x, he works from its +z side)
@@ -80,7 +80,7 @@ async function oilKitMake() {
       const rest = async () => { room.visible = was; K.root.visible = false; await oilNextFrame(); was = room.visible; room.visible = K.root.visible = true; };
       try {
       // The pan: its oil its own part, a towing handle on its pull, what he works with on its grate
-      const pan = K.pan = { g: oilGroup(K.root), ...OIL_ROLL.pan }, pm = oilGroup(pan.g); pm.scale.setScalar(OIL_U); pm.add(M.pan);
+      const pan = K.pan = { g: oilGroup(K.root), ...OIL_ROLL.pan }, pm = oilGroup(pan.g); pm.scale.setScalar(OIL_U); pm.add(M.pan); pan.g.name = 'oil drain pan on wheels';
       pan.in = pm;
       M.pan.traverse(o => { if (o.name === 'oil') pan.oil = o; });
       const gx = -OIL_ROLL.pan.len / OIL_U, gy = OIL_ROLL.pan.gy / OIL_U;
@@ -231,7 +231,12 @@ function oilStillOn() {
       if (oilStill && oilStill.g.visible) { if (oilStill.look === look) return; oilStillOff(); }
       root.visible = true; root.matrixWorldAutoUpdate = true; root.updateMatrixWorld(true);   // (seen from here on for this look only, if it was never shown: oilUnseen)
       const key = oilStillKey();
-      if (oilStill && (oilStill.key !== key || oilStill.look !== look || oilStill.g.parent !== root.parent)) { oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null; }
+      if (oilStill && (oilStill.key !== key || oilStill.look !== look || oilStill.g.parent !== root.parent)) {
+        // (its shaders may have been asked for in this very frame: thrown away while the driver is at them, the whole picture stood still for 3 to 4 s
+        // soon after the start, now and then. Kept, and the next ones take them over: js/shaderwarm.js. BUG-646)
+        if (typeof shaderWarmKeepNew === 'function' && typeof renderer !== 'undefined' && renderer && renderer.info) shaderWarmKeepNew();
+        oilStill.g.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.userData.ownMat) o.material.dispose(); }); if (oilStill.g.parent) oilStill.g.parent.remove(oilStill.g); oilStill = null;
+      }
       if (!oilStill) {
         const steps = oilStillSteps(root, key, look);
         if (typeof renderer === 'undefined' || !renderer) while (!steps.next().done);   // (no picture to hold up)
@@ -250,7 +255,7 @@ if (typeof perfEvery === 'function') perfEvery(2000, oilStillOn);
 // A drum on casters with a lever pump, its hose and nozzle
 function oilDollyMake(K, color, label, home) {
       const dolly = { g: oilGroup(K.root), ...OIL_ROLL.dolly }, d = dolly.g;
-      mmCyl(d, 0.34, 0.8, color, 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
+      d.name = `${color} oil dolly`; mmCyl(d, 0.34, 0.8, color, 0, 0.55, 0); mmCyl(d, 0.36, 0.04, 'dark', 0, 0.13, 0); mmCyl(d, 0.05, 0.42, 'steel', 0, 1.15, 0);
       [[-0.24, 0.24], [0.24, 0.24], [-0.24, -0.24], [0.24, -0.24]].forEach(([x, z]) => mmCyl(d, 0.055, 0.05, 'black', x, 0.055, z, { axis: 'x' }));
       mmLabel(d, label, 0.36, 0.12, 0, 0.62, 0.345, { bg: '#111827', fg: '#ffffff' });
       [-0.1, 0.1].forEach(z => mmRod(d, [-0.3, 0.75, z], [-dolly.len, dolly.gy, z], 0.014, 'steel')); mmRod(d, [-dolly.len, dolly.gy, -0.17], [-dolly.len, dolly.gy, 0.17], 0.02, 'black');
@@ -300,7 +305,7 @@ function oilHoseShape(D) {
 function oilCircles() {
       const D = OIL_HOME.drums.map(d => ({ ...d, r: 0.47 })), S = OIL_HOME.shelf;
       const out = [...D, { x: S.x, z: S.z - 0.5, r: 0.36 }, { x: S.x, z: S.z + 0.5, r: 0.36 }], K = oilKit;
-      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.38, [0]], [K && K.hyd || OIL_HOME.hyd, 0.38, [0]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
+      [[K && K.pan || OIL_HOME.pan, 0.42, [-0.3, 0.3]], [K && K.dolly || OIL_HOME.dolly, 0.42, [0, 0.36]], [K && K.hyd || OIL_HOME.hyd, 0.42, [0, 0.36]]].forEach(([R, r, at]) => { if (oilJob && oilJob.rolling && oilJob.rolling === R) return; at.forEach(k => out.push({ x: R.x + Math.sin(R.h) * k, z: R.z + Math.cos(R.h) * k, r })); });
       return out;
     }
 
@@ -321,6 +326,20 @@ function oilPushPoses(R, from, pts) {
       }
       return out;
     }
+// The same drawn after him: he goes backwards along a line, it trails him by its handle
+function oilPullPoses(R, from, pts) {
+      const out = [{ ...from }], D = oilHimOff(R); let h = oilHimAt(R, from), c = { x: from.x, z: from.z };
+      for (const q of pts) {
+        const n = Math.max(1, Math.ceil(Math.hypot(q.x - h.x, q.z - h.z) / 0.08)), a = { ...h };
+        for (let i = 1; i <= n; i++) {
+          h = { x: a.x + (q.x - a.x) * i / n, z: a.z + (q.z - a.z) * i / n };
+          const dx = h.x - c.x, dz = h.z - c.z, d = Math.hypot(dx, dz) || 1;
+          c = { x: h.x - dx / d * D, z: h.z - dz / d * D };
+          out.push({ ...c, h: Math.atan2(dx, dz) });
+        }
+      }
+      return out;
+    }
 // From one place to another in a smooth move, turning on its casters as it goes
 function oilEasePoses(from, to) {
       const da = oilTurn(from.h, to.h), n = Math.max(2, Math.ceil((Math.hypot(to.x - from.x, to.z - from.z) + Math.abs(da) * 1.6) / 0.08));
@@ -328,8 +347,15 @@ function oilEasePoses(from, to) {
     }
 // Turned about on the spot, he walks round with its handle
 const oilSpinPoses = (from, h, side = 0) => { let da = oilTurn(from.h, h); if (side && Math.sign(da) !== side && Math.abs(da) > 2.6) da += side * Math.PI * 2; const n = Math.max(1, Math.ceil(Math.abs(da) / 0.06)); return Array.from({ length: n + 1 }, (_, i) => ({ x: from.x, z: from.z, h: from.h + da * i / n })); };
+const OIL_BESIDE = 0.34;   // (his middle from what stands beside him)
+const OIL_ROUND = 0.72;   // (its half and his)
+function oilAcross(a, b, p) { const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a.x + dx * t - p.x, a.z + dz * t - p.z); }
 async function oilRoll(ctx, R, poses, title = '', speech = null) {
       if (!indoorTrip.active || (!oilJob && !R.free)) return false;   // (free: no part of an oil change, the column lifts)
+      // (to its handle round the thing itself: straight there he went through the dolly between it and the waste drum, its frame 8.7 cm in him, BUG-683. While
+      // it still counts as a thing that stands there)
+      const from = hallHere(ctx.site), grip = oilHimAt(R);
+      if (typeof ctx.walk === 'function' && oilAcross(from, grip, R) < OIL_ROUND) { await ctx.walk(grip.x, grip.z); if (!indoorTrip.active || (!oilJob && !R.free)) return false; }
       if (oilJob) oilJob.rolling = R;
       hallRolling = R;
       if (title) ctx.say(title, speech);
@@ -380,23 +406,43 @@ function oilWay(ctx, R, to) {
       const own = ctx.site.obstacles(), s = Math.sin(from.h), c = Math.cos(from.h), itself = q => { const x = q.x - from.x, z = q.z - from.z, k = Math.max(-R.half, Math.min(R.len, x * s + z * c)); return Math.hypot(x - s * k, z - c * k) < 0.75; };
       const all = typeof solidExtras === 'function' ? own.concat(solidExtras(ctx.site, own).filter(q => !itself(q))) : own, site = { ...ctx.site, obstacles: () => all };
       oilJob.rolling = was;
-      const room = (q, r) => all.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = oilHimOff(R), him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
+      // (a square of what is drawn has his own body's 0.3 in its circle already: twice over, there was no room behind him to draw the dolly out, and it was turned
+      // where it stood, he between it and the waste drum)
+      const stand = all.map(o => (o.drawn ? { ...o, r: o.r - SOLID.R / (siteScale(ctx.site) || 1) } : o));
+      const room = (q, r) => stand.every(o => Math.hypot(o.x - q.x, o.z - q.z) > o.r + r), D = oilHimOff(R), him = (p, h) => ({ x: p.x + Math.sin(h) * D, z: p.z + Math.cos(h) * D });
       const route = p => { for (const w of [0.95, 0.7, 0.55, 0.4]) { const r = routeInsideWith(site, p, to, Math.max(w, R.half * 0.6), false, true); if (r) return r; } return null; };
       const round = (p, side) => { let a = 0; while (a < Math.PI * 2 && room(him(p, from.h + side * (a + 0.1)), 0.42)) a += 0.1; return a; };   // (how far round he comes)
-      let pts = null, p = from, turn = 0;
+      const poses = (p, turn, pts, lead = null) => {
+        const out = lead ? lead.slice() : p === from ? [] : oilEasePoses(from, p);
+        if (Math.abs(turn) > 0.9) { const n = Math.ceil(Math.abs(turn) / 0.06); for (let i = 0; i <= n; i++) out.push({ x: p.x, z: p.z, h: p.h + turn * i / n }); p = out[out.length - 1]; }
+        out.push(...oilPushPoses(R, p, pts));
+        return out;
+      };
+      // (and all of his own way behind it: as the dolly set off he swung round between it and the waste drum, 0.68 from its middle where he needs 1.1, its frame
+      // 8.7 cm in him, BUG-683. The first spot where he has room all along; with none the one with the most)
+      const least = out => out.reduce((d, q) => { const h = him(q, q.h); return Math.min(d, ...stand.map(o => Math.hypot(o.x - h.x, o.z - h.z) - o.r)); }, Infinity);
+      let pts = null, best = null;
       for (let k = 0; k <= 6; k += 0.5) {
         const q = { x: from.x + s * k, z: from.z + c * k, h: from.h };
         if (k && !(room(him(q, q.h), 0.42) && room(q, 0.5))) break;
         const l = round(q, 1), r = round(q, -1); if (k && l + r < 2.4) continue;
         const w = route(q); if (!w) continue;
         const da = oilTurn(q.h, Math.atan2(q.x - w[0].x, q.z - w[0].z)), way = d => d >= 0 ? d <= l : -d <= r, long = da - Math.sign(da || 1) * Math.PI * 2;
-        if (!pts) { pts = w; turn = da; }   // (no such spot at all: from where it stands)
-        if (Math.abs(da) <= 0.9 || way(da) || way(long)) { pts = w; p = q; turn = Math.abs(da) <= 0.9 || way(da) ? da : long; break; }
+        const good = Math.abs(da) <= 0.9 || way(da) || way(long); if (!good && best) continue;   // (no such spot at all: from where it stands)
+        const out = poses(good ? q : from, good && Math.abs(da) > 0.9 && !way(da) ? long : da, w), d = least(out); pts = w;
+        if (!best || (good && !best.good) || d > best.d + 0.02) best = { out, d, good };
+        if (good && d >= OIL_BESIDE) break;
+      }
+      // (no such spot straight behind him: he draws it after him on a slant to where there is one)
+      if (best && !(best.good && best.d >= OIL_BESIDE)) out: for (const far of [1, 1.6, 2.2, 3, 4]) for (const a of [0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+        const h0 = oilHimAt(R, from), lead = oilPullPoses(R, from, [{ x: h0.x + Math.sin(from.h + a) * far, z: h0.z + Math.cos(from.h + a) * far }]), q = lead[lead.length - 1];
+        if (least(lead) < OIL_BESIDE || lead.some((p, i) => i > 8 && !room(p, 0.5))) continue;
+        const l = round(q, 1), r = round(q, -1), w = route(q); if (!w) continue;
+        const da = oilTurn(q.h, Math.atan2(q.x - w[0].x, q.z - w[0].z)), way = d => d >= 0 ? d <= l : -d <= r, long = da - Math.sign(da || 1) * Math.PI * 2, turn = Math.abs(da) <= 0.9 || way(da) ? da : way(long) ? long : null; if (turn === null) continue;
+        const out = poses(q, turn, w, lead), d = least(out); if (d > best.d + 0.02) best = { out, d, good: true }; if (d >= OIL_BESIDE) break out;
       }
       if (!pts) { console.warn('no way for it through the hall', JSON.stringify([from, to])); return null; }
-      const out = p === from ? [] : oilEasePoses(from, p);
-      if (Math.abs(turn) > 0.9) { const n = Math.ceil(Math.abs(turn) / 0.06); for (let i = 0; i <= n; i++) out.push({ x: p.x, z: p.z, h: p.h + turn * i / n }); p = out[out.length - 1]; }
-      out.push(...oilPushPoses(R, p, pts));
+      const out = best.out;
       return out;
     }
 
@@ -525,8 +571,13 @@ function oilSpec(v) {
       // out of his hand there)
       const back = /grader|combine/.test(v.kind);
       if (mode === 'columns' && (oilJob.hyd || back)) {
-        const z = spot.z + (back ? 0.5 : -0.5), h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + 1.35, G.z + z), new THREE.Vector3(1, 0, 0), 5);
-        if (h) S.fill = { x: h.point.x - G.x - 0.62, z };
+        // (never in a gap of its side: behind the dump truck's cab, 0.8 in, his head was close to it all round, he drifted about to keep it clear
+        // and stood 35 s in the oil dolly. The nearest place outside it where nothing beside him comes out further than what he reaches in to)
+        const z0 = spot.z + (back ? 0.5 : -0.5), side = (z, y) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + y, G.z + z), new THREE.Vector3(1, 0, 0), 5); return h ? h.point.x - G.x : Infinity; };
+        const out = (z, half) => { let x = Infinity; for (let a = -half; a < half + 0.01; a += half / 2) for (const y of [1, 1.35, 1.7]) x = Math.min(x, side(z + a, y)); return x; };
+        const at = [0, 0.2, -0.2, 0.4, -0.4, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4].map(dz => ({ x: side(z0 + dz, 1.35), z: z0 + dz, least: out(z0 + dz, 0.6) })).filter(q => q.x < Infinity), most = out(z0, 1.4), q = at.find(k => k.x - k.least < 0.15 && k.x - most < 0.6) || at[0];
+        // (dolly: how far out the oil dolly beside him has to stay, oilDollyFill)
+        if (q) S.fill = { x: q.least - 0.62, z: q.z, dolly: out(q.z + OIL_DOLLY_BY, 0.45) - 0.45 };
       }
       S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
       return S;
@@ -861,8 +912,9 @@ async function oilJugFill(ctx, bay, stand) {
       return true;
     }
 function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(...OIL_FUNNEL)), q: jug.getWorldQuaternion(new THREE.Quaternion()) }; }
+const OIL_DOLLY_BY = 1.08;   // (so far beside him, middle to middle: at 0.95 its lever's grip was in his belly as he leaned over to put the nozzle in)
 async function oilDollyFill(ctx, bay, stand) {
-      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: stand.x - 0.15, z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
+      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: Math.min(stand.x - 0.15, Number.isFinite(stand.dolly) ? stand.dolly : Infinity), z: stand.z + OIL_DOLLY_BY, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
       const him = oilHimAt(R); await ctx.walk(him.x, him.z);
       // (come from the side: turned toward the machine on the spot first, or it swung round faster than he walked)
       const way = oilWay(ctx, R, near), turned = way && Math.abs(oilTurn(way[way.length - 1].h, at.h)) > 0.9;

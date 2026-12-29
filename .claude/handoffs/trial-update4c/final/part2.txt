@@ -1,0 +1,123 @@
+do:solarBringHome
+do:chatWithCompanion
+do:lineBringIn
+do:eatStoredFood
+do:straightenAtBench
+do:goFishing
+do:goSwimming
+do:playSomeMusic
+do:servicePlant
+do:printSomething
+do:startProject
+do:arrangeFlowersIn
+do:makerCastRun
+do:clearTheSnow
+do:wadeIntoLake
+do:reactToRain
+machine:mjf
+machine:avid4896
+machine:altmill
+machine:taurus
+machine:woodshop
+garage:oil truck
+garage:battery pickup
+drive:dump truck
+drive:concrete mixer truck
+drive:mountain bike
+drive:low-loader: a heavy-haul
+farm:field harvest
+farm:field ted
+farm:field balesq
+farm2:FeedHens
+farm2:CollectEggs
+farm2:SellSurplus
+farm2:FeedReview
+farm2:SprayOrchard cherry
+farm2:Pick cherry
+farmland:fence
+garage to the end:engine wrecker
+quarry:shift
+round:tractor
+round:tractor and plough
+round:tractor and sprayer
+quarry:from the start
+mega:boathouse_restore
+project:bench
+project:raisedbed
+project:kayakrack
+own:workshopOnMyOwn
+skins: all put on, one after the other
+walk:cafe
+walk:meadow
+walk:east_cliff
+round:KX308 excavator
+round:tracked asphalt paver wi
+round:farm tractor with drill
+round:farm tractor with sprayer
+round:farm tractor with cart
+round:farm tractor with mower
+round:farm tractor with rake
+trip:excavator to lake
+trip:scooter to mountain
+trip:mixer to anywhere
+trip:forklift to mountain
+trip:farm bigtractor to anywhere
+trip:farm combine to anywhere
+trip:farm truck to anywhere
+garage:hydraulics dump truck
+fuel:pickup truck
+fuel:KX308 excavator
+garage:brakes concrete mixer truck
+garage:body concrete mixer truck
+garage:tires heavy wrecker tow truck
+garage:brakes heavy wrecker tow truck
+garage:engine heavy wrecker tow truck
+garage:engine mountain bike
+own:iceOuting
+own:useGadgetOnMyOwn
+own:plantActivity
+do:raiseHill
+deed:flowers
+deed:vein
+farm2:till
+farm2:plant
+farm2:close the drip
+farm2:harvest bean
+farm2:pack fruit
+farm2:scout
+farm2:house:stove
+farm2:house:shower
+farm2:house:desk
+farm2:coop:muck
+farm2:milk:wash
+farm2:hay:probe
+farm2:shed:grease
+la place:station
+la place:brightByte
+la place:starLane
+la place:arcade
+la place:pacificSurf
+la place:beachGear
+la place:wheel
+la place:coaster
+la place:pierPretzels
+la place:pierLemonade
+la place:studioGate
+la place:costume
+la place:stage2
+la place:cafe
+la place:skyLounge
+la place:penthouse
+la place:parkTrucks
+la:stroll
+la:motors:lounge
+la:shop:beachGear
+la:pier:obs
+la:coast:carousel
+la:coast:arcade
+la:coast:pierLemonade
+la:coast:pacificSurf
+la:coast:beach
+la:studio:act
+la:city:parkTrucks
+la:pier:end

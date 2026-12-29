@@ -47,7 +47,10 @@ async function prepare(prep, wait, put, opts) {
   const own = n => { if (!ownedItemNames().includes(n)) state.belongings.push({ name: n, category: 'vehicle', at: Date.now() }); if (!state.vehicles.some(v => v.name === n)) registerVehicle(n); };
   ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concrete mixer truck', 'A motor grader with a 14 ft moldboard', 'A tracked asphalt paver with a heated screed', 'A heavy wrecker tow truck', 'A rowboat', 'A canoe', 'A kayak', 'A boat trailer', 'A snowmobile', 'A mountain bike', 'An electric forklift', 'Home-built ultralight airplane',
     'A helicopter', 'A hot air balloon', 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer', 'A bulldozer'].forEach(own); if (prep === 'quarry') ['A jaw crusher', 'A screening plant'].forEach(own);   // (these two stand on the ground beside Workshop Road and shut it to the trucks)
-  walletEarn(200000, 'test', 'test'); buildWorkshop3D(); if (!wnBuilt.north) buildNorthBuilding3D();
+  walletEarn(200000, 'test', 'test');
+  // (a new game's circuit board line is still on its way: every job on it said "not-ready" and proved nothing. Here all of it stands in its place on floor 2)
+  if (prep === 'line' && typeof lineRecord === 'function' && lineRecord()) LINE_ORDER.forEach(k => lineAdvance(k, 'placed'));
+  buildWorkshop3D(); if (!wnBuilt.north) buildNorthBuilding3D();
   state.unlockedFeatures = { ...(state.unlockedFeatures || {}), swimming: { lessons: false }, friend: { at: Date.now() }, pet: { at: Date.now() }, stars: { known: [] }, laExpansion: prep === 'la' || (state.unlockedFeatures || {}).laExpansion ? { at: Date.now(), via: 'test' } : undefined };
   state.knowsLakeDanger = state.knowsSnow = true; state.knowHow = state.knowHow || {}; if (!Array.isArray(state.unstoredItems)) state.unstoredItems = [];
   const w = workshopState(); w.kept = w.kept || {};
@@ -78,7 +81,7 @@ async function prepare(prep, wait, put, opts) {
 function allJobs(ACTS) {
   const J = {}, add = (key, run, o = {}) => { J[key] = { run, ...o }; };
   for (const n in ACTS) add('do:' + n, ACTS[n][0], ACTS[n][1]);
-  for (const k in WORKSHOP_MACHINES) if (WORKSHOP_MACHINES[k].plan && k !== 'garage') add('machine:' + k, `runMachineJob(${JSON.stringify(k)}, {})`);
+  for (const k in WORKSHOP_MACHINES) if (WORKSHOP_MACHINES[k].plan && k !== 'garage') add('machine:' + k, `runMachineJob(${JSON.stringify(k)}, {})`, typeof LINE_JOBS !== 'undefined' && LINE_JOBS[k] ? { prep: 'line' } : {});
   for (const s in GARAGE_SERVICES) for (const v of s === 'tires' ? ['pickup', 'truck', 'mixer', 'excavator'] : s === 'oil' ? ['pickup', 'truck', 'excavator'] : s === 'brakes' ? ['pickup', 'truck'] : [s === 'hydraulics' ? 'excavator' : 'pickup']) add(`garage:${s} ${v}`, `(v => (vehicleService(v), Object.keys(v.service).forEach(k => { v.service[k] = 95; }), maintServiceLines(v, ${JSON.stringify(s)}).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(L.owned, l.qty); }), runMachineJob('garage', { vehicle: v, service: ${JSON.stringify(s)} })))(findVehicle(${JSON.stringify(v)}))`);
   for (const [k, to] of [['bike', 'mountain'], ['snowmobile', 'mountain'], ['pickup', 'mountain'], ['excavator', 'mountain'], ['rowboat', 'lake'], ['canoe', 'lake'], ['kayak', 'lake'], ['dump truck', null], ['scooter', null], ['helicopter', null], ['airplane', null]]) add('trip:' + k, `takeTrip(${JSON.stringify(k)}, ${JSON.stringify(to)})`, k === 'snowmobile' ? { day: 20 } : {});
   for (const v of ['A dump truck', 'A pickup truck', 'A KX308 excavator', 'A concrete mixer truck', 'A motor grader with a 14 ft moldboard', 'A tracked asphalt paver with a heated screed', 'A heavy wrecker tow truck', 'A mountain bike', 'Stand-up electric scooter', 'A bulldozer', 'A low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer'])

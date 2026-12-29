@@ -169,38 +169,38 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 
 | Key | Kelo | Machine | A/U |
 |---|---|---|---|
-| la.shop.browse | 10 min | - | A |
-| la.shop.tryon | 3 min | - | A |
-| la.shop.pay | 1 min | - | A |
-| la.cafe.order | 2 min | - | A |
-| la.cafe.meal | 20 min | - | A |
-| la.cafe.coffee | 10 min | - | A |
-| la.stall.meal | 10 min | - | A |
+| la.shop.browse | 4 min | - | A |
+| la.shop.tryon | 2 min | - | A |
+| la.shop.pay | 0.5 min | - | A |
+| la.cafe.order | 1 min | - | A |
+| la.cafe.meal | 4 min | - | A |
+| la.cafe.coffee | 4 min | - | A |
+| la.stall.meal | 4 min | - | A |
 | la.snack | 3 min | - | A |
-| la.office.shift | 2 h | - | A |
+| la.office.shift | 7 min | - | A |
 | la.atm | 1 min | - | A |
-| la.park | 15 min | - | A |
-| la.penthouse.visit | 30 min | - | A |
-| la.penthouse.viewing | 15 min | - | A |
-| la.skylounge | 30 min | - | A |
-| la.viewpoint | 5 min | - | A |
-| la.ride.wheel | 10 min | - | A |
+| la.park | 4 min | - | A |
+| la.penthouse.visit | 6 min | - | A |
+| la.penthouse.viewing | 6 min | - | A |
+| la.skylounge | 6 min | - | A |
+| la.viewpoint | 3 min | - | A |
+| la.ride.wheel | 8 min | - | A |
 | la.ride.coaster | 5 min | - | A |
 | la.ride.carousel | 4 min | - | A |
-| la.arcade | 10 min | - | A |
-| la.shop.tackle | 5 min | - | A |
-| la.bike.rental | 5 min | - | A |
-| la.surf.session | 30 min | - | A |
-| la.audition | 15 min | - | A |
-| la.costume | 15 min | - | A |
-| la.walkoffame | 10 min | - | A |
-| la.studio.take | 5 min | - | A |
-| la.studio.day | 4 h | - | A |
-| la.penthouse.rest | 30 min | - | A |
-| la.beach.swim | 20 min | - | A |
-| la.pier.stroll | 10 min | - | A |
-| la.dealer.testdrive | 15 min | - | A |
-| la.dealer.lounge | 5 min | - | A |
+| la.arcade | 4 min | - | A |
+| la.shop.tackle | 3 min | - | A |
+| la.bike.rental | 8 min | - | A |
+| la.surf.session | 12 min | - | A |
+| la.audition | 4 min | - | A |
+| la.costume | 4 min | - | A |
+| la.walkoffame | 4 min | - | A |
+| la.studio.take | 2 min | - | A |
+| la.studio.day | 20 min | - | A |
+| la.penthouse.rest | 4 min | - | A |
+| la.beach.swim | 8 min | - | A |
+| la.pier.stroll | 8 min | - | A |
+| la.dealer.testdrive | 8 min | - | A |
+| la.dealer.lounge | 3 min | - | A |
 | la.kuber.wait | 3 min | - | A |
 | la.kuber.km.per | 2 min | - | A |
 | la.train.board | 2 min | - | A |
@@ -211,7 +211,7 @@ Kelo = Kelo's own minutes. Machine = minutes the machine (or nature) runs: the s
 - **Farm buildings** (farm.js): each stage is days (barn 2 d, house 3 d, shed 6 h, small 4 h) worked in saved 2 h sessions (b.prog); **fence** post by post at 3 min a metre (L.fenced, and the post in progress via farmTimedWork). Both resume after a reload.
 - **Grain dryer** (farm.js farmRunDryer): unattended. Set-up 5 min (burner lit, columns filled), then the batch runs on the world clock (13 t/h, `F.wet[crop].run`, saved) while the agenda goes on; he comes back to unload (5 min). The flame stays lit across a reload while a batch is drying.
 - **Already unattended by world time:** crops, vegetable beds (plantcare.js, 60 days), hay drying, concrete and asphalt curing (roadworks.js waits for `until`), fruit trees.
-- **LA** (lashops, ladowntown, lacoast, lapier, lamotors, lastudio via laJobFill): browse 10, try-on 3, till 1, coffee 10, snacks 3, park 15, penthouse 30, Sky Lounge 30, arcade 10, surf 30, audition 15, take 5. Office shift = the job's own minutes (45-120), saved per step in `state.la.shift` and resumed after a reload; leaving LA or an errand ends it unpaid.
+- **LA** (Jeremiah 2026-12-29, short): at one spot 4 at most, things that move 8, surfing 12 (two waves) from the shop's door till the board is back, a studio day 20. Played from his being at the place to his being done (scene .claude/handoffs/la-check/times.js): shops 2.9 to 5.2, lounge 4.3, rides 1.3 to 6.9, arcade 4.8, food 3.1 to 4.8, coffee 4.3, park 5.6 (4 of it sitting), bank 1.2, bike 7.8, swim 5.9, surfing 12.3 with the rental (9.9 of it on the beach and the water), penthouse 7.1 and Sky Lounge 6.9 (2 of it sitting), office 7.7, studio day 16.5. Office shift = the job's own minutes (5-7), one a day (`state.la.officeDay`), saved per step in `state.la.shift`, ended first after a reload; leaving LA or an errand ends it unpaid. A studio day: each line run once, three takes, two lines while the crew resets; no filler.
 - **Home** (needs, itemuse, hobbies, pastimes): sleep 5 min and doze 2 (a robot: Jeremiah 2026-12-21; up again at once, day or night; state.sleepRec resumes after a reload), meal 15, cook 20, hobby 30, fishing/campfire 30, swim/music/stars 20, warming 10.
 - **Painting** (paintstudio.js): 15-60 min by medium (oil 60); the easel time done is saved (state.paintWork) and a reload sends him back to the same painting for the rest of it.
 - **Farm mill** (farm.js): unattended like the dryer: he fills the hopper (5 min), it grinds 40 kg/h on the world clock (F.work.readyAt, saved), he comes back to empty it (5 min). **Home 3D printer** (printer.js): his time is the set-up (3 min) and the unload (2), from jobSplit; the print runs on its own.

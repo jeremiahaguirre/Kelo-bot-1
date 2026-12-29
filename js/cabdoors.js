@@ -37,6 +37,8 @@ KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
 // (little room beside it, the Workshop's roller curtain, a fuel pump: a door 0.85 rad open, and he nearer to it all the way, keloDoorRoom)
 KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.60], [0.85, 0.02, -1.87]], via: [-0.02, -1.86], at: [0.12, -1.32] };
 const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06, nearer: 0.08 * 1.6 };
+const KELO_DOOR_OFF = 0.35;   // units he steps clear of it, the door shut
+const KELO_DOOR_FAR = { aurora_borealis: 0.55, okanagan_pine: 0.9, autumn_maple: 0.35, aegis: 0.35 };   // units further from the machine than the handle asks for: where he comes to it and where he is when he has shut it
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 // Where he looks as he walks round the open door and shuts it from the ground: [aside, + away from the hand on it; up is under 0], rad: js/kelo-ik.js. A door may have its own (`look`)
@@ -137,7 +139,8 @@ function keloDoorStart(v, m, dir) {
       const K = keloDoorOf(m), C = keloCabOf(m); if (!K) return null; if (K.perch) return { v, m, K, C, D: m.userData.door, dir, s: K.hand || (dir === 'in' ? 'l' : 'r'), up: true, in: K.in.slice(), yaw: 0, vx: 0, vz: 0, step: 0, part: 'climb', on: null, t: 0 }; const P = keloClip.last && dir === 'in' ? keloClip.last : keloGroup.position;
       const S = { v, m, K, C, D: m.userData.door, dir, s: K.back ? (dir === 'in' ? 'l' : 'r') : K.s || C.door, up: C.steps.length > 0, x: P.x, z: P.z, y: P.y, in: K.rail ? K.in.slice() : K.in, yaw: keloClip.lastRot && dir === 'in' ? keloClip.lastRot.y : keloGroup.rotation.y, vx: 0, vz: 0, dy: 0, step: 0, part: dir === 'in' ? 'walk' : 'climb', on: null, t: 0 };
       if (dir === 'in') { S.dy = S.y - getIslandGroundHeight(S.x, S.z); if (Math.abs(S.dy) > 0.15) S.dy = 0;
-        keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); if (Math.hypot(_kdS.x - S.x, _kdS.z - S.z) > 1.5 * 1.6) return null; S.feet = keloDoorFeetFrom(keloDoorShownFeet()); }
+        const off = () => { keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); return Math.hypot(_kdS.x - S.x, _kdS.z - S.z) > 1.5 * 1.6; };
+        if (off()) { m.updateWorldMatrix(true, true); if (off()) return null; } S.feet = keloDoorFeetFrom(keloDoorShownFeet()); }
       return S;
     }
 // The door follows him while he climbs: toward shut (in) or open (out), as far as his arm has the pull and the door has him clear
@@ -159,9 +162,9 @@ function keloDoorFollow(S, goal, dt) {
       if (far(now) > arm) { let best = now, b = far(now); for (let a = 0; a <= S.K.open; a += 0.04) if (far(a) < b - 1e-3) { b = far(a); best = a; } want = goal ? Math.max(now, best) : best; }   // (out: never back over him)
       else for (let a = now; Math.abs(a - now) < 0.3; a += st) { if (far(Math.max(0, Math.min(S.K.open, a))) > arm) break; want = Math.max(0, Math.min(S.K.open, a)); }
       if (goal === 0 && want < 0.045 && least < 0.045) want = 0;
-      if (S.K.tuck && goal === 0 && now < 0.06 && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)
+      if (S.K.tuck && goal === 0 && now < (S.swing > 1 ? 0.22 : 0.06) && least < 0.045 && S.drew) { S.D.rotation.y = Math.max(0, now - (S.K.rate || KELO_DOOR.rate) * dt) * keloDoorWay(S.m); S.D.updateMatrixWorld(true); S.off = 0; return; }   // (drawn shut, it falls into its latch by itself, the last 3 degrees; he stood there 2 s with his palm 5 cm off)   // (swing: drawn at that pace, rad/s, it goes on by its own weight when his palm slips, nothing of him in its way. A frame's luck on the bulldozer: at 8 degrees his palm 6.6 cm off, it stood, and he with it for 2 s, his thigh in the console, BUG-680)
       if (now > 0.06) S.drew = true;
-      keloDoorTurn(S, S.in, Math.max(least, want), dt);
+      keloDoorTurn(S, S.in, Math.max(least, want), dt); S.swing = goal ? 0 : (now - keloDoorAt(S)) / Math.max(1e-3, dt);
     }
 // A door hinged behind him: what he holds is beside or behind his back. He turns toward it from the hips, as far as he needs to have it beside him, and back again
 const KELO_DOOR_TWIST = { side: 1.15, in: 0.6, out: 0.2, rate: 3.2 };   // rad from straight ahead at which his arm still has it; the most he turns; rad/s
@@ -292,12 +295,25 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
       if (S.part === 'walk') R.l = R.r = null; if (S.on && S.K.back && S.part === 'climb') keloCabBarHeld(S.s); if (S.on && S.part !== 'done') R.sure = S.s, R[S.s] = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R;
     };
   // He gets in from where he stands to take the handle
+  // (with antlers or a wide hat a step further out: he turned round there and they went 10 to 22 cm through the tank's box beside the door)
+  const keloDoorFar = () => (typeof keloSkinBuilt !== 'undefined' && keloSkinBuilt && KELO_DOOR_FAR[keloSkinBuilt.skin]) || 0;
+  const keloDoorClearOf = (m, K, far) => { const q = keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS), a = m.rotation.y, z = -keloDoorSide(m) * far, w = { x: q.x + Math.sin(a) * z, z: q.z + Math.cos(a) * z }; return typeof boardingSpotInside === 'function' && boardingSpotInside(w) ? null : w; };
+  // (and out, the door shut, everyone takes that step before he turns to go: a plume went 24 cm through the box as he turned)
+  const doorBaseClimb = vehClimbStart;
+  vehClimbStart = function (v, dir, from, to) {
+      const m = dir === 'out' && v && vehicleMeshes[v.id], K = m && keloDoorOf(m), w = K && !K.perch && to && keloDoorClearOf(m, K, keloDoorFar() || KELO_DOOR_OFF);
+      return doorBaseClimb.call(this, v, dir, from, w && Math.hypot(w.x - to.x, w.z - to.z) < 0.8 * 1.6 ? w : to);
+    };
   const doorBaseSpot = boardingSpot;
   boardingSpot = function (v) {
       const p = doorBaseSpot(v), m = p && v && vehicleMeshes[v.id], K = m && keloDoorOf(m); if (!K || K.perch) return p;
-      const q = keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS); return Math.hypot(q.x - p.x, q.z - p.z) < 1.5 * 1.6 && !(typeof boardingSpotInside === 'function' && boardingSpotInside(q)) ? { x: q.x, z: q.z } : p;
+      const far = keloDoorFar(), w = far && keloDoorClearOf(m, K, far); if (w && Math.hypot(w.x - p.x, w.z - p.z) < 1.5 * 1.6) return w;
+      const q = keloDoorStand(m, K.way[0][1], K.way[0][2], _kdS);
+      return Math.hypot(q.x - p.x, q.z - p.z) < 1.5 * 1.6 && !(typeof boardingSpotInside === 'function' && boardingSpotInside(q)) ? { x: q.x, z: q.z } : p;
     };
 }
 const keloDoorSideways = () => Boolean(keloDoor && keloDoor.dir === 'in' && !keloDoor.C.steps.length);
 // js/boarding.js leaves a door to his hand: he can work this one, and is at it, or it is shut
-const keloDoorByHand = (v, m) => Boolean(keloDoorOf(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id));
+const keloDoorByHand = (v, m) => Boolean(keloDoorOf(m)) && ((keloDoor && keloDoor.v.id === v.id) || Math.abs(m.userData.door.rotation.y) < 1e-4 || (typeof vehClimb !== 'undefined' && vehClimb && vehClimb.id === v.id)) && !keloDoorNobody(v);
+// (he climbs in or out and no hand is at it: then it opens by itself. The tow truck's stayed shut, its model only just there, and he went in through it, 12.5 cm)
+function keloDoorNobody(v) { return !keloDoor && typeof vehClimb !== 'undefined' && Boolean(vehClimb) && vehClimb.id === v.id && driveGameMs() - vehClimb.t0 > (vehClimb.dir === 'in' ? 100 : 250); }

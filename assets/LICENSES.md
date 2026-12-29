@@ -82,6 +82,9 @@ the game gives them its own drawn finishes when they load (js/buildingmodels.js)
 | `models/buildings/rail-bridge.glb` | Road bridge over the LA railway (deck, piers, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/pass-road-span.glb` | The rail bridge's west ramp span over Pass Road (deck on the ramp's grade, parapets, abutments) | CC0 1.0 (original work) |
 | `models/buildings/cafe-patio-set.glb` | Cafe patio set (bistro table and market umbrella) | CC0 1.0 (original work) |
+| `models/la-stands/pier-stand.glb` | A stand on LA's pier, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
+| `models/la-stands/tackle-stand.glb` | The pier's tackle stand, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
+| `models/la-stands/food-stall.glb` | A food stall on LA's boardwalk, with its hatch (tools/blender/buildings/food_stall.py) | CC0 1.0 (original work) |
 | `models/buildings/cafe.glb` | Bean & Byte Cafe | CC0 1.0 (original work) |
 | `models/buildings/netnode.glb` | NetNode Cyber Cafe | CC0 1.0 (original work) |
 | `models/buildings/house.glb` | Kelo-1's house | CC0 1.0 (original work) |
@@ -352,6 +355,10 @@ at real sizes, with plain PBR colours and no textures. Original work for this pr
 | `items/tig-torch.glb` | 40 KB | `tig-torch.py` | CC0 1.0 (original work) | TIG torch |
 | `items/soft-pretzel.glb` | 42 KB | `soft-pretzel.py` | CC0 1.0 (original work) | soft pretzel |
 | `items/fish-tacos.glb` | 62 KB | `fish-tacos.py` | CC0 1.0 (original work) | two fish tacos in a paper food boat |
+| `items/corn-dog.glb` | 30 KB | `corn-dog.py` | CC0 1.0 (original work) | corn dog on a stick |
+| `items/funnel-cake.glb` | 222 KB | `funnel-cake.py` | CC0 1.0 (original work) | funnel cake on a paper plate |
+| `items/salad-bowl.glb` | 116 KB | `salad-bowl.py` | CC0 1.0 (original work) | salad in a paper bowl |
+| `items/crepe-cone.glb` | 127 KB | `crepe-cone.py` | CC0 1.0 (original work) | crepe folded into a cone |
 | `items/steel-railing.glb` | 15 KB | `steel-railing.py` | CC0 1.0 (original work) | steel railing section |
 | `items/timber-piling.glb` | 20 KB | `timber-piling.py` | CC0 1.0 (original work) | timber piling |
 | `items/grade-stakes.glb` | 20 KB | `grade-stakes.py` | CC0 1.0 (original work) | bundle of grade stakes |

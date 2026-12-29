@@ -1484,6 +1484,8 @@ function buildValleyScenery3D() {
         flower.position.set(x, gy, z);
         scene.add(flower);
       }
+      // (a real patch where he goes to look at them: one small flower stood there, BUG-669, js/readydeeds.js)
+      if (typeof FLOWER_PATCH !== 'undefined') FLOWER_PATCH.clumps.forEach(([dx, dz], i) => { const x = FLOWER_PATCH.x + dx, z = FLOWER_PATCH.z + dz; if (clearOf(x, z, 0.3)) flowerSpots.push({ x, z, color: petalColors[i % petalColors.length] }); });
       if (flowerSpots.length) scatValleyFlowers(flowerSpots);
       const rockMat = new THREE.MeshStandardMaterial({ color: 0x8d877d, roughness: 0.85 });
       if (typeof finishMaterial === 'function') finishMaterial(rockMat, 'stone');
@@ -2966,6 +2968,8 @@ function pathRoadCells() {
 // Sets currentPathPartial when the end can't be reached (the path then stops at the nearest point).
 const PATH_LEG_MAX_CELLS = 160000;
 function pathOffGridLeg(from, to) {
+      const round = typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? 2.2 : 0.6) : null;   // (from the squares' edge on, js/meadowlife.js)
+      if (round) { const out = []; let a = from; for (const q of [...round, to]) { const leg = pathOffGridLeg(a, q); out.push(...leg); if (currentPathPartial) break; a = q; } return out; }
       if (segmentClear(from.x, from.z, to.x, to.z, to)) return [{ x: to.x, z: to.z }];
       const kept = pathLegsKept.find(k => k.key === pathLegKey(from, to));
       if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
@@ -3279,6 +3283,14 @@ function findPathNow(from, to) {
         if (currentPathPartial) return first;
         const last = findPath(pass[pass.length - 1], to);
         return [...first, ...pass.slice(1), ...last];
+      }
+      // (round the pastures' fences or through their gates, out beyond the squares: js/meadowlife.js)
+      const round = (pathOffGrid(from) || pathOffGrid(to)) && typeof meadowFenceWay === 'function' ? meadowFenceWay(from, to, state.riding ? 2.2 : 0.6) : null;
+      if (round) {
+        const first = findPath(from, round[0]);
+        if (currentPathPartial) return first;
+        const last = findPath(round[round.length - 1], to);
+        return [...first, ...round.slice(1), ...last];
       }
       const snow = pathOffGrid(from) || pathOffGrid(to) ? null : pathSnowCosts(), straight = Math.hypot(to.x - from.x, to.z - from.z);
       // (straight there, unless a good deal of it is snow: then the search weighs it against the roads)
@@ -4034,6 +4046,7 @@ function animateDiorama() {
           if (miningDebrisParticles) miningDebrisParticles.visible = false;
           forgeArcLight.intensity = 0;
         } else if (state.currentLocKey === 'bed') {
+          keloBedAway = null;
           keloGroup.position.set(TOWN_LOCATIONS.bed.x, Math.max(groundY, (typeof HOUSE !== 'undefined' ? HOUSE.floorY : 0.02) + 0.84), TOWN_LOCATIONS.bed.z + (typeof skinBedDown === 'function' ? skinBedDown() : 0));   // sunk into the mattress (js/house.js, js/softrest.js)
           keloGroup.rotation.set(-Math.PI / 2, 0, 0);
           // sits on the edge, swings round and lies back; breathes; stretches and gets up (js/kelo-clips.js)

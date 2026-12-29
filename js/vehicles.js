@@ -2429,6 +2429,8 @@ async function driveVehicleRun(v, target, label, opts = {}) {
         const c = skillCandidates().find(x => x.vehicle === v);
         if (c && !skillSessionRunning) gainSkill(c.key, c.label, 2);
       }
+      // (his own side shut in: on or back a little until it is free, js/ownside.js. Not when he stays in his seat)
+      if (type.mode === 'land' && !(reached && opts && opts.stayIn) && typeof ownSideRoll === 'function') await ownSideRoll(v);
       // (to the millimetre: to a tenth it jumped up to 4 cm under him as he got off)
       v.x = Math.round(state.botPos.x * 1000) / 1000;
       v.z = Math.round(state.botPos.z * 1000) / 1000;

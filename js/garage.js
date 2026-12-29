@@ -108,9 +108,13 @@ function garageVehicles() {
     }
 
 // --- Wear and condition ------------------------------------------------------------------------------
+// (a bicycle has no engine, no oil and no battery: it wore them like a truck, and he pulled and rebuilt a mountain bike's engine)
+const GARAGE_ENGINE_JOBS = new Set(['engine', 'oil', 'battery', 'hydraulics']);
+function garageNoEngine(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt/i.test(v.name)); }
 function vehicleService(v) {
       if (!v.service || typeof v.service !== 'object') v.service = {};
-      Object.keys(GARAGE_PARTS).forEach(k => { if (!Number.isFinite(v.service[k])) v.service[k] = 0; });
+      const none = garageNoEngine(v);
+      Object.keys(GARAGE_PARTS).forEach(k => { if (none && GARAGE_ENGINE_JOBS.has(k)) delete v.service[k]; else if (!Number.isFinite(v.service[k])) v.service[k] = 0; });
       return v.service;
     }
 
@@ -125,7 +129,7 @@ function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
       const s = vehicleService(v);
       const rough = v.load ? 1.4 : 1;
-      Object.entries(GARAGE_PARTS).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 1000) / 1000); });
+      Object.entries(GARAGE_PARTS).filter(([k]) => k in s).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 1000) / 1000); });
       v.wear = Math.round(100 - vehicleCondition(v));
       // Worn parts make themselves known
       const worst = Object.entries(s).sort((a, b) => b[1] - a[1])[0];
@@ -238,7 +242,7 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
       // (straight up to it; where something stands there, from the side he gets nearest to it, the least way round first: a bracket on
       // the table came to him over 1.1 m)
       const spots = [];
-      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = step * gap; if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
+      for (const turn of [0, 0.5, -0.5, 1, -1, 1.57, -1.57, 2.2, -2.2, Math.PI]) for (const gap of [0.75, 1, 1.4]) { const g = Math.max(step * gap, step0 || !at.side || size ? 0 : GARAGE_SIDE_LEAST); if (!turn || d - r > g + 0.25) spots.push({ turn, gap: g, sort: (turn ? 10 : 0) + gap * 2 + Math.abs(turn) }); }
       spots.sort((a, b) => a.sort - b.sort);
       for (const { turn, gap } of spots) {
         const w = w0 + turn, out = edge(w) + gap, p = { x: c.x + Math.sin(w) * out - G.x, z: c.z + Math.cos(w) * out - G.z };
@@ -250,7 +254,7 @@ async function garageStepTo(ctx, at, size = null, step0 = 0) {
         return;
       }
     }
-const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7;
+const GARAGE_REACH_STEP = 0.4, GARAGE_SIDE_STEP = 0.7, GARAGE_SIDE_LEAST = 0.62;   // (LEAST: the first step tried was three quarters of 0.7: his trunk 5 cm in the heavy wrecker's frame)
 // He turns to a point in the world where he stands, over a moment
 async function garageTurnTo(p) {
       if (typeof indoorTrip === 'undefined' || !indoorTrip.active || !indoorTrip.pos || typeof wsAnimate !== 'function') return;
@@ -376,6 +380,8 @@ registerWorkshopMachine({
     const v = (job.vehicle && (state.vehicles || []).find(x => x.id === job.vehicle.id)) || job.vehicle || garageVehicles()[0];
     if (!v) { state.speechBubble = 'I don\'t have a vehicle to work on yet.'; return null; }
     const service = garageServiceFor(job);
+    // (one an older save left on its lift is finished and driven out all the same)
+    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} has no engine and no battery. There is nothing like that to do on it.`; return null; }
     job.vehicle = v;
     job.service = service;
     // With its trailer: the drive-through bay

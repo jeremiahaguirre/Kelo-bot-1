@@ -121,7 +121,9 @@ describe('indoor routes: what was found out for one walk serves the next', () =>
     // (against the same four walks with nothing remembered: how much the first of them costs depends on the floor)
     // (what is left the second time are the lines from where he starts and to the doors. With floor 1 at real size the whole search costs a quarter
     // less, 176 instead of 236 thousand lines, and those stay about the same, 10 for 9 thousand: 1 in 17 instead of 1 in 25)
-    assert.ok(r.again <= 11000, `the second search looks at ${r.again} lines`);
+    // (11500 since 2026-12-29, 11000 before: the count is how much stands on floor 1, and the welding helmet's post at the robot cell is one thing more: 10814 lines without
+    // it, 11243 with it; no place within reach of the cell that is clear of the aisle, door 4 and the pallet truck's ways costs less than 11072. The 15 times below guard the rule)
+    assert.ok(r.again <= 11500, `the second search looks at ${r.again} lines`);
     assert.ok(r.four * 2 < r.fresh && r.again * 15 < r.fresh, `lines checked for the four doors: ${r.four}, a second time ${r.again}, with nothing remembered ${r.fresh}`);
   });
 });

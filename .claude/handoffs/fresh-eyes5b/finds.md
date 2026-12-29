@@ -49,3 +49,15 @@ Not a fault by my look: 8956 the block by the cafe door is a thing on the floor 
 | 12126 to 12152, 12070 | scooter dock | post, counter and board before him; the view changes side four times in 18 s | camera | yes |
 | 12478 to 12628 | (-136,-304) | the overlook: a meadow and the workshops' backs; stands 150 s | mind | no |
 | 10762 | (62,-48) | "Looking round Pass Road": in the middle of the carriageway | mind | no |
+## seed 23, 6666 to 8750 s (10:42 to 11:51). Digging (8070 to 8218): shovel, hands and hole seen from the side in the pictures I opened, but in some strokes his body still covers them
+| second | place | what | whose | seen |
+|---|---|---|---|---|
+| 7340 to 7502 | gold ridge and back | runs up, turns round at once, 160 s; card "Walking to the west meadow" all the way | mind, card | log |
+| 7502 to 7598 | (-48,-6) | "Looking round the west meadow" standing on the road, then "Tidy-up" with nothing | mind, card | yes |
+| 8098 to 8100 | (76,-29) | 28 s of digging in whole grass, then hole and a finished mound with stones from one picture to the next; a pink flower hangs over the hole | ground | yes |
+| 7718 to 7756 | excavator's bay | sits 38 s in the excavator that already stands in its place | driving | log |
+| 6838 to 6852 | campfire (-33,-14) | his rest on his own bench seen through a milky veil, later two pale speckled bars: something faded right before the lens | camera | yes |
+| 7702 to 7706 | (79,-163) | gets out behind the dump truck, its red cab fills the picture | camera | yes |
+| 7248 to 7258 | (460,-71) | turns the grain truck in the ripe crop | driving | yes |
+| 8246 | storehouse | wall and shelves, he not in the picture, one picture | camera | yes |
+| 8254 to 8280 | storehouse | "Taking the leather work gloves off", gloves off already, stands 26 s | card | no |

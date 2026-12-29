@@ -273,7 +273,9 @@ function pushRouteStep(m, p, dt) {
       // (put somewhere else, or something new in the way: planned again from where he is)
       if (R && !R.plan && !R.none && R.px !== undefined && Math.hypot(R.px - p.x, R.pz - p.z) > 1e-6) {
         if (Math.hypot(R.px - p.x, R.pz - p.z) > 0.3) R = null;
-        else { Object.assign(R, R.before); R.v = R.w = 0; }        // (his last step was taken back: he stumbled)
+        // (his last step was taken back: he stumbled. Only moved a hair off a face beside him, js/solid.js solidEase, he is not: taken for a stumble
+        // his pace began at nothing with every step, 2 cm a second, and he gave the paving up at the road's end, BUG-659)
+        else if (!(R.from && Math.hypot(p.x - R.from[0], p.z - R.from[1]) > 0.5 * Math.hypot(R.px - R.from[0], R.pz - R.from[1]))) { Object.assign(R, R.before); R.v = R.w = 0; }
       }
       const signature = obstacleSignature();
       // (one that is driven to its end stays so: planned again it had no way to face any more, and he spun with the cart)
@@ -334,7 +336,7 @@ function pushRouteStep(m, p, dt) {
         }
         if (R.s >= len - 1e-6) { R.i++; R.s = 0; }
       }
-      R.px = p.x; R.pz = p.z;
+      R.px = p.x; R.pz = p.z; R.from = [x0, z0];
       const mx = p.x - x0, mz = p.z - z0, moved = Math.hypot(mx, mz);
       m.heading = keloMotionWrap(h); m.desiredYaw = m.heading; m.yawError = 0;
       m.speed = moved / Math.max(dt, 1e-4); m.acc = 0; m.back = back; m.pivot = B.a !== undefined && !B.r;

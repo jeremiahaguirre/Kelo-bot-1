@@ -12,6 +12,10 @@
 
 Played (answered after half an hour of his day): seed 7, 7:00 to 9:59: NetNode 3, no pastime twice within 3 h, 22 letters answered, 0 stale cards, 0 page errors, the gas cylinder brought to the welder. READY A the same hours, unanswered: NetNode 19, 14 pastimes again within 3 h. Farm year, 7:00 to 8:25: cows fed, milk bottled, eggs packed, the south field ploughed: he farms by himself.
 
+### Whole day, seed 7, letters answered after an hour of his day (site of the commit "He takes it easy ...", 7:00 to 23:40); full: daily-life/b7a-*.txt
+NetNode 7 (Daily life #1's unanswered day before: 86, live 113); no pastime twice within 3 h; welded two pieces to the end (one 21:30 to 21:53, the Mushroom Dome 22:18 to 22:40); slept once, 21:53; built on the ultralight airplane, staked the runway; 46 letters answered; standing free 34 min, on foot 143 min; stale cards 2 (13 s); 0 page errors, 0 things held that no step names. The earlier days were unanswered, so only the NetNode number and the repeats may be set beside it, with care.
+Found there: "A survey kit ... arrived at pickup!" stood 117 min over real staking (cured in js/roadworks.js rwWalkWith after the run, NOT played); mail tried 17 times for nothing (2586 u walked; 20 answers were not taken, cause not looked for: perhaps the post office was full); the survey kit goes back to the Storehouse after every one of 8 sections.
+
 ## Next, in this order
 1. The whole answered days B7a, BFa (tables below when they are in): welds to the end? bed at night? 2. The same unanswered. 3. Live (origin/main) the same four. 4. Every other make-something plan as one plan (paint, print, project). 5. held-page.js over the days, the week (7, 23, 42), an LA day. 6. The closing gates, then READY B.
 

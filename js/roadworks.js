@@ -934,9 +934,12 @@ async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       const start = rwAlong(e, f0, RW_LANE_UNITS * 0.25), end = rwAlong(e, f1, RW_LANE_UNITS * 0.25);
       let stop, reached = false;
       try {
+        // (the Storehouse's last word, "A survey kit ... arrived at pickup!", stood over him for the twelve minutes of every section: BUG-705)
+        state.moodTitle = `Off to the next stretch: ${rwStepName(t)}`.slice(0, 80); renderAllUI();
         state.targetPos = { ...start };
         if (pushed) await pushWalk(start.x, start.z); else await waitForArrival(60000);
         if (Math.hypot(state.botPos.x - start.x, state.botPos.z - start.z) > 1) return false;
+        state.moodTitle = String(rwStepName(t)).slice(0, 80); renderAllUI();
         stop = rwWatch(e, stage, f0, f1);
         const started = Date.now(), minutes = rwSectionMinutes(e, f0, f1, gearKey === 'survey' ? 6 : 12);
         state.targetPos = { ...end };

@@ -460,7 +460,7 @@ function farmBoomFree(b, r) {
 // What hangs behind goes up and down with the ground under its own wheels, turned about the hitch: held level it stood 0.86 u in the ground on the
 // farm lane's ramp. `back`: how far behind the hitch it stands on the ground, its wheels, or without any four fifths of its length
 const FARM_PITCH = { MOST: 0.25, PER_U: 0.12 };
-function farmToolBack(m) {
+function farmPitchBack(m) {
       const U = m.userData; if (U.pitchBack && U.pitchOf === m.children.length) return U.pitchBack;
       const at = new THREE.Vector3(), inv = new THREE.Matrix4(), xs = []; m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
       const wheels = new Set(U.wheels || []); m.traverse(o => { if (o.userData.wheelRadius) wheels.add(o); });
@@ -470,7 +470,7 @@ function farmToolBack(m) {
       U.pitchOf = m.children.length; return (U.pitchBack = Math.max(1, -x));
     }
 function farmToolPitch(m, p) {
-      const L = farmToolBack(m), a = m.rotation.y, was = m.userData.pitchAt, d = was ? Math.hypot(p.x - was.x, p.z - was.z) : 9;
+      const L = farmPitchBack(m), a = m.rotation.y, was = m.userData.pitchAt, d = was ? Math.hypot(p.x - was.x, p.z - was.z) : 9;
       const want = Math.max(-FARM_PITCH.MOST, Math.min(FARM_PITCH.MOST, Math.asin(Math.max(-1, Math.min(1, (getAnalyticalGroundHeight(p.x, p.z) - getAnalyticalGroundHeight(p.x - Math.cos(a) * L, p.z + Math.sin(a) * L)) / L)))));
       const now = m.userData.pitch || 0, step = d > 4 ? 9 : d * FARM_PITCH.PER_U + 1e-3;   // (no jerk at a crease in the ground)
       m.userData.pitchAt = { x: p.x, z: p.z }; m.rotation.order = 'YXZ'; m.rotation.z = m.userData.pitch = now + Math.max(-step, Math.min(step, want - now));

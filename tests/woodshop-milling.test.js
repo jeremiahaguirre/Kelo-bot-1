@@ -104,9 +104,11 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
             if (p) { const m = Math.max(dd(p.l, -1, sh), dd(p.r, 1, sh)); if (m > s.reach) { s.reach = m; s.at = s.n + ':' + [p.l, p.r].filter(Boolean).map(q => keloGroup.worldToLocal(q.clone()).divideScalar(U).toArray().map(v => v.toFixed(2)).join(',')).join(' '); } }
             const ctr = bb.getCenter(new THREE.Vector3()); if (!s.start) s.start = ctr; s.end = ctr; s.n++;
           } };
-        c.sampling = false; const ms0 = machineStep; machineStep = async (cc, t, ms, anim, sp) => { c.sampling = true; await ms0(cc, t, ms, anim, sp); };
+        // (squared up before the pass: how far from square to the machine the board swings, degrees)
+        const an = c.animate; let swing = 0, fed = false; c.animate = (ms, fn) => an(ms, (k, t) => { fn(k, t); if (!fed && B.board.parent === model.userData.glb) { const x = new THREE.Vector3(1, 0, 0).applyQuaternion(B.board.quaternion); swing = Math.max(swing, Math.abs(Math.atan2(x.z, Math.abs(x.x))) * 180 / Math.PI); } });
+        c.sampling = false; const ms0 = machineStep; machineStep = async (cc, t, ms, anim, sp) => { fed = true; c.sampling = true; await ms0(cc, t, ms, anim, sp); };
         await woodMillPass(c, key, key, 1000, null); machineStep = ms0;
-        out[key] = { gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), behindM: +(s.behind || 0).toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
+        out[key] = { swing: +swing.toFixed(1), gapCm: +s.gapY.toFixed(2), reachM: +s.reach.toFixed(3), reachKidM: +s.reachK.toFixed(3), behindM: +(s.behind || 0).toFixed(3), movedM: +(s.start.distanceTo(s.end) / U).toFixed(3), at: s.at, n: s.n, stage: woodMillState().stage, carried: carriedObject === B.board,
           push: key === 'tablesaw' ? Boolean(model.userData.push && model.userData.push.parent === model.userData.glb && Math.abs(model.userData.push.position.z - WOOD_PUSH_HOME.z) < 1e-6) : null };
       }
       return JSON.stringify(out);
@@ -124,6 +126,7 @@ describe('woodshop: a board fed through each machine with his hands on it', () =
       assert.ok(v.reachKidM <= 0.51, `${k}: the small Kelo's hand ${v.reachKidM} m from its shoulder`);
       assert.ok(v.behindM <= 0.08, `${k}: a hand sent ${v.behindM} m behind his shoulders`);
       assert.equal(v.carried, true, `${k}: back in his hands`);
+      if (k !== 'tablesaw') assert.ok(v.swing < 5, `${k}: the board swung ${v.swing} degrees as it was squared up, one end through his trunk`);
     }
     assert.ok(r.jointer.movedM > 0.7 && r.planer.movedM > 0.9 && r.tablesaw.movedM > 0.3, 'fed through');
     assert.equal(r.tablesaw.push, true, 'the push stick laid back on the saw');

@@ -956,6 +956,8 @@ async function woodMillPass(ctx, key, title, ms, speech) {
       setCarriedObject(null, 0, { to: { x: ctr.x, y: ctr.y, z: ctr.z }, placed: o => { m.attach(o); } });
       await keloHandoffSettled();
       if (B.board.parent !== m) m.attach(B.board);
+      // (a board is the same end for end: it goes on the way he holds it. It was swung half a turn as it was squared up, one end 12 cm through his trunk)
+      if (B.board.quaternion.angleTo(new THREE.Quaternion().setFromAxisAngle(_wmY, pose.yaw)) > Math.PI * 0.75) B.board.quaternion.multiply(woodHalfTurn());
       const rip = { push: null };
       const grips = M.along ? woodRipHands(B, m, from, rip) : key === 'mitresaw' ? woodMitreHands(B, u, from) : woodBoardHands(B, from);
       // (at the sander the board goes to and fro past his reach at its ends, 23.5 cm short: his hands slide along it, BUG-166)

@@ -133,3 +133,7 @@ test('a spot that lies deep in a thing that stays is given up after a short whil
   const w = world(); w.add(4, 1, 2.4, 0, 0); w.look(); w.go(0); await w.run(40); assert.equal(w.R.end, 'given up'); assert.ok(w.ctx.indoorTrip.pos.z < -1.4);
   const run = outside(); run(`wayJob = { key: 'garden', fn: () => true, at: 0 }`); assert.deepEqual(JSON.parse(run('JSON.stringify([1, 2, 3, 4].map(() => { state.wayKept = null; return wayKeep(null); }))')), [true, true, true, false]);
 });
+test('a thing he could not bring to the Storehouse because the way stayed shut is not on its shelf: it stays on his list; with the way free it goes there as ever', async () => {
+  const go = async kept => { const run = outside(); run(`Object.assign(state, { isBusy: false, isPracticing: false, isBuilding: false, wayKept: null, unstoredItems: ['A kite'], belongings: [{ name: 'A kite', category: 'toy' }] }); storehouseHasPutAway = () => true; jobLaidFind = () => null; syncStoreCopies = () => []; storehouseSlotFor = () => null; setCarriedObject = () => {}; buildItemModel3D = () => ({ userData: {} }); renderStorehouseShelves3D = () => {}; var shelf = []; storePlaceNewCopy = n => { shelf.push(n); }; goIndoors = async (site, jobs) => { ${kept ? 'state.wayKept = { key: "putaway", at: Date.now() };' : ''} finishSkippedJobs(jobs); return false; }; var r = putAwayItems();`); return [await run('r'), JSON.parse(run('JSON.stringify([shelf, state.unstoredItems])'))]; };
+  assert.deepEqual(await go(true), [false, [[], ['A kite']]]); assert.deepEqual((await go(false))[1][0], ['A kite']);
+});

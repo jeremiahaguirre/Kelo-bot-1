@@ -1228,15 +1228,18 @@ async function putAwayItems() {
           return true;
         };
         // He feeds the first few into the AS/RS conveyor; the rest are logged directly to the vault
+        // (the way there stayed shut and the job is kept, js/findaway.js: he never got in, so it stays on his list. It was booked onto its shelf from afar)
+        const setOff = Date.now(), stays = () => Boolean(state.wayKept && state.wayKept.at >= setOff);
         const jobs = placed.map((p, k) => (p.at && k < 4 ? {
           mode: 'asrs-place', level: p.at.level, slot: p.at.slot, bayCode: storehouseBayCode(p.slot), what: p.name,
           carry: () => buildItemModel3D(p.name, { label: false }),
           // (two in his hands: both onto the belt at once, the second one waits there for its turn)
           also: pair && k === 0 ? () => jobBundle(lifeSize(buildItemModel3D(pair[0], { label: false })), lifeSize(buildItemModel3D(pair[1], { label: false }))) : null,
           waiting: Boolean(pair && k === 1),
-          onPlaced: shelve(p)
-        } : { mode: 'bookkeeping', onPlaced: shelve(p) }));
+          onPlaced: shelve(p), stays
+        } : { mode: 'bookkeeping', onPlaced: shelve(p), stays }));
         if (typeof goIndoors === 'function') await goIndoors('storehouse', jobs);
+        if (stays() && !placed.some(p => p.done)) { savePersistentBrainState(); return false; }
         placed.forEach(p => shelve(p)());
         if (typeof setCarriedObject === 'function') setCarriedObject(null);
         // (one walk a thing: the rest when he comes again; what lies out there or stands at a machine soon, else something else in between, if he likes)

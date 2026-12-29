@@ -1461,7 +1461,7 @@ function goIndoors(siteKey, jobs) {
 // belongings still end up where they belong
 function finishSkippedJobs(jobs) {
       jobs.forEach(job => {
-        if (job.done) return;
+        if (job.done || job.stays && job.stays()) return;   // (stays: he comes back to it, js/storehouse.js putAwayItems)
         job.done = true;
         if (job.onPlaced) job.onPlaced();
         if ((job.mode === 'take' || job.mode === 'asrs-take') && job.carried && typeof setCarriedObject === 'function') setCarriedObject(job.carried());

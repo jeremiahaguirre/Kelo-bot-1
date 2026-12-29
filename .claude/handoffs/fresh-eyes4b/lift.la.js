@@ -1,0 +1,3 @@
+// up to the penthouse in Tower A's lift and down again; what the lens does as he steps out
+await enter(); await at('skyLounge'); const P = laWorld.penthouse, d = P.lift.door; penthouseLongTerm().lt.laLoftUnlocked = true; Object.assign(indoorTrip.pos, { x: LA_ORIGIN.x + d.x, z: LA_ORIGIN.z + d.z, y: LA_CURB }); await wait(1500); watch();
+const P0 = laLiftRoom; laLiftRoom = (L, w) => { N('NOTE lift', w); P0(L, w); }; N('NOTE up'); await laPenthouseUp(P); N('NOTE up there'); await wait(4000); N('NOTE down'); await laPenthouseDown(P); N('NOTE end'); await wait(4000); window.__over = true; return 1;

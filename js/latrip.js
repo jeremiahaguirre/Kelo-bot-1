@@ -1589,7 +1589,13 @@ function laInstallHooks() {
             const now = performance.now(), dt = laTrip.camLast ? Math.min(0.2, (now - laTrip.camLast) / 1000) : 1 / 60;
             laTrip.camLast = now;
             // (what his own view had faded comes back while another has the camera: two walls of the sound stage stayed see-through for a whole shoot)
-            if (laCamFrame(dt)) { if (typeof fcamFadeRest === 'function') fcamFadeRest(dt); return true; }
+            if (laCamFrame(dt)) { laTrip.camHad = true; if (typeof fcamFadeRest === 'function') fcamFadeRest(dt); return true; }
+          }
+          // (his own view goes on from where the trip's left the lens. It went on from where it had itself been last, the kerb he got into the Kuber at:
+          // for two seconds of getting out neither he nor the cab was in the picture, BUG-687)
+          if (laTrip.camHad) {
+            laTrip.camHad = false; laTrip.camCur = null;
+            if (state.cameraMode === 'follow' && exploreCam.ready) { exploreSyncFromCamera(); exploreCam.goalWas = null; if (typeof fcamLetGo === 'function') fcamLetGo(); }
           }
           return orig.apply(this, arguments);
         };

@@ -526,10 +526,12 @@ function oilSpec(v) {
       const back = /grader|combine/.test(v.kind);
       if (mode === 'columns' && (oilJob.hyd || back)) {
         // (not in a hollow of its side: behind the dump truck's cab he was sent in between cab and tyre, was stopped by them against the oil
-        // dolly and stood 35 s in it. The nearest stretch as wide as he is that comes out no more than a hand's breadth beside where he reaches in)
+        // dolly and stood 35 s in it. The nearest place where nothing beside him comes out further than what he reaches in to)
         const z0 = spot.z + (back ? 0.5 : -0.5), side = (z, y) => { const h = oilRay(mesh, new THREE.Vector3(G.x + spot.x - 5, mesh.position.y + y, G.z + z), new THREE.Vector3(1, 0, 0), 5); return h ? h.point.x - G.x : Infinity; };
-        const at = [0, -0.5, 0.5, -1, 1, -1.5, 1.5].map(dz => { const z = z0 + dz, x = side(z, 1.35); let least = x; for (const a of [-0.45, 0, 0.45]) for (const y of [1, 1.35, 1.7]) least = Math.min(least, side(z + a, y)); return { x, z, least }; }).filter(q => q.x < Infinity), q = at.find(k => k.x - k.least < 0.15) || at[0];
-        if (q) S.fill = { x: q.least - 0.62, z: q.z };
+        const out = (z, half) => { let x = Infinity; for (let a = -half; a < half + 0.01; a += half / 2) for (const y of [1, 1.35, 1.7]) x = Math.min(x, side(z + a, y)); return x; };
+        const at = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4].map(dz => ({ x: side(z0 + dz, 1.35), z: z0 + dz, least: out(z0 + dz, 0.7) })).filter(q => q.x < Infinity), q = at.find(k => k.x - k.least < 0.15) || at[0];
+        // (dolly: how far out the oil dolly beside him has to stay, oilDollyFill)
+        if (q) S.fill = { x: q.least - 0.62, z: q.z, dolly: out(q.z + 0.95, 0.45) - 0.45 };
       }
       S.out = { x: S.pan.x - (mode === 'floor' ? 1.3 : 3.7), z: S.pan.z, h: -Math.PI / 2 };
       return S;
@@ -865,7 +867,7 @@ async function oilJugFill(ctx, bay, stand) {
     }
 function oilFunnelRest(jug) { jug.updateWorldMatrix(true, false); return { p: jug.localToWorld(new THREE.Vector3(...OIL_FUNNEL)), q: jug.getWorldQuaternion(new THREE.Quaternion()) }; }
 async function oilDollyFill(ctx, bay, stand) {
-      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: stand.x - 0.15, z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
+      const K = oilKit, J = oilJob, v = J.v, P = oilJobParts(), s = maintService(v), lk = oilLevelKey(), home = J.hyd ? OIL_HOME.hyd : OIL_HOME.dolly, R = J.hyd ? K.hyd : K.dolly, at = { x: Math.min(stand.x - 0.15, Number.isFinite(stand.dolly) ? stand.dolly : Infinity), z: stand.z + 0.95, h: -Math.PI / 2 }, near = { x: at.x - 1.2, z: at.z, h: -Math.PI / 2 };
       const him = oilHimAt(R); await ctx.walk(him.x, him.z);
       // (come from the side: turned toward the machine on the spot first, or it swung round faster than he walked)
       const way = oilWay(ctx, R, near), turned = way && Math.abs(oilTurn(way[way.length - 1].h, at.h)) > 0.9;

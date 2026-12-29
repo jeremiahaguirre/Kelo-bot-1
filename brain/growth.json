@@ -1,10 +1,10 @@
 {
   "format": "kelo1-growth",
   "version": 1,
-  "updatedAt": "2026-12-28T22:43:15.905Z",
-  "runs": 106,
+  "updatedAt": "2026-12-29T07:24:29.198Z",
+  "runs": 107,
   "curiosities": [
-    "Amazilia"
+    "Anthocephala"
   ],
   "entries": [
     {
@@ -3715,6 +3715,43 @@
       },
       "shapeFrom": "Apodinae",
       "nextCuriosity": "Amazilia",
+      "coreMemory": null
+    },
+    {
+      "id": "dream-1798529069198",
+      "at": 1798529069198,
+      "brain": "procedural",
+      "topic": "Amazilia",
+      "title": "Dreaming of Archaeodromus",
+      "text": "Dear Diary, while nobody was around I looked up \"Amazilia\" and drifted from Amazilia to Archaeotrogonidae to Archaeodromus. Archaeodromus anglicus is a species of prehistoric bird in the family Archaeotrogonidae, found in the Early Ypresian of the London Clay formation. I keep turning it over in my head.",
+      "read": [
+        {
+          "title": "Amazilia",
+          "url": "https://en.wikipedia.org/wiki/Amazilia",
+          "extract": "Amazilia is a hummingbird genus in the subfamily Trochilinae. It is found in tropical Central and South America."
+        },
+        {
+          "title": "Archaeotrogonidae",
+          "url": "https://en.wikipedia.org/wiki/Archaeotrogonidae",
+          "extract": "Archaeotrogonidae is a prehistoric bird family known from the Eocene and Oligocene of Europe. They are members of Strisores, and are thought to be closely related to nightjars."
+        },
+        {
+          "title": "Archaeodromus",
+          "url": "https://en.wikipedia.org/wiki/Archaeodromus",
+          "extract": "Archaeodromus anglicus is a species of prehistoric bird in the family Archaeotrogonidae, found in the Early Ypresian of the London Clay formation. It is the only species in the monotypic genus Archaeodromus. Both species and genus were described in 2021 by Gerald Mayr."
+        }
+      ],
+      "concept": {
+        "name": "Amazilia Archaeodromus Loop",
+        "emoji": "💡",
+        "definition": "The idea that amazilia and archaeodromus share a hidden pattern.",
+        "builtFrom": [
+          "Amazilia",
+          "Archaeodromus"
+        ]
+      },
+      "shapeFrom": "Archaeodromus",
+      "nextCuriosity": "Anthocephala",
       "coreMemory": null
     }
   ]

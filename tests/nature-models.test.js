@@ -217,6 +217,11 @@ describe('nature models (Blender, assets/models/nature)', () => {
     assert.equal(leaves.material.alphaHash, true);
     ctx.camera.position = new V3(-14, 40, 30); ctx.tick();
     assert.equal(leaves.material, own, 'its own material back once clear');
+    // (the tree he is felling: he stands under its crown, the trunk stays whole and only the leaves thin)
+    const bark = { isMesh: true, userData: { natureModel: 'broadleaf_a' }, material: { ...mkMat(), userData: {} } }, wood = bark.material;
+    group.traverse = fn => { fn(leaves); fn(bark); }; ctx.camera.position = new V3(-14, 9, 0); ctx.keloGroup = { position: { x: -1.2, z: 0 } }; let work = true; ctx.fcamAtWork = () => work;
+    ctx.tick(); assert.equal(bark.material, wood, 'the trunk he chops'); assert.notEqual(leaves.material, own);
+    work = false; ctx.tick(); assert.notEqual(bark.material, wood, 'walking past it goes as before');
   });
 
   it('palm.glb: a Mexican fan palm trunk section and crown at real size', () => {

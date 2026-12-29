@@ -417,6 +417,8 @@ function fcamBehind(V, spot, heading, dt) {
 // He has left one of LA's rooms: the lens goes out by the door as he did, along his own steps, up to where he stood when the visit was over. Left to
 // itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
 const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8;
+// (from one room into the next, by a door that shuts behind him: the packing shed's cooler)
+function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.boxes; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
 function fcamLeaveStep(V, S, dt) {
   const room = typeof laTrip !== 'undefined' && laTrip.room && !laTrip.room.camSnap ? laTrip.room : null, t = V.trail, P = V.p;
   if (room) { V.laRoom = room; V.leave = null; return null; }
@@ -424,7 +426,7 @@ function fcamLeaveStep(V, S, dt) {
   // (home's rooms, in by the door as well as out: turned towards its place behind him it went into the front wall beside the door, close up to his
   // head, or up under the ceiling, BUG-687)
   const home = V.rideT > 0 ? null : fcamTownRoom(S);
-  if (V.homeRoom !== undefined && home !== V.homeRoom && !(home && V.homeRoom) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
+  if (V.homeRoom !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
   V.homeRoom = home;
   const L = V.leave; if (!L) return null;
   L.t += dt;
@@ -433,13 +435,17 @@ function fcamLeaveStep(V, S, dt) {
   // (he came in by the same door a little earlier: of steps on the same spot the newer ones. And out means a step clear of the front, not on the sill)
   if (L.home) { end = t.indexOf(L.step); e = 0; while (L.out && end >= 0 && end < t.length - 1 && fcamInBox(L.out, t[end], 1)) end++; a = Infinity; for (let i = end, c = Infinity; i >= 0; i--) { const p = Math.hypot(t[i].x - P.x, t[i].z - P.z); if (p + (end - i) * 0.05 < c) { c = p + (end - i) * 0.05; a = p; at = i; } } }
   if (at < 0 || e > 1.5 || a > 4 || at >= end || L.t > (L.home ? FCAM_DOOR_S : FCAM_LEAVE_S)) { V.leave = null; return null; }
+  // (near enough is only where he can be seen from: beside the cooler's door it stood 1.5 u from him with the wall between, for four seconds)
+  const sees = q => fcamClear(fcamCast, { x: q.x, y: q.y + FCAM_UP, z: q.z }, S);
   let i = at;
-  for (let far = 0; i < t.length - 1 && far < 1.2 && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
+  for (let far = 0; i < t.length - 1 && far < 1.2 && (Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > (L.home ? FCAM_DOOR_NEAR : FCAM_LEAVE_NEAR) || (L.home && Math.hypot(t[i + 1].x - S.x, t[i + 1].z - S.z) > FCAM_MIN && !sees(t[i]))); i++) far += Math.hypot(t[i + 1].x - t[i].x, t[i + 1].z - t[i].z);
   return { x: t[i].x, y: t[i].y + FCAM_UP, z: t[i].z };
 }
 // The lens is still on its way through the door at that place, after him: the door stays open for it as for him (it shut in its face, and the lens watched him go
 // from inside NetNode)
 function fcamInDoorway(at) { const V = fcamView; return Boolean(V.on && V.leave && V.leave.home && fcamViewOn()) && Math.hypot(V.p.x - at.x, V.p.z - at.z) < 5; }
+// (a door of the farm's houses, by its place in that house's own measure)
+function fcamInFarmDoor(key, x, z) { const V = fcamView; return Boolean(V.on && V.leave && V.leave.home) && typeof farmInAt === 'function' && fcamInDoorway(farmInAt(key, x, z)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
@@ -631,12 +637,17 @@ function fcamRoomBox(key) {
 }
 function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
 function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
+// (the farm's rooms: the farmhouse's js/farmhouse.js, hen house, pump house, machine shed, milk house, packing shed)
+function fcamFarmRoom(p) {
+  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);
+  if (farm) return farm;
+  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
+  return null;
+}
 function fcamRoomAt(p) {
   const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
   if (la && fcamInBox(la, p, 0)) return la;
-  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);   // (the farmhouse's rooms: js/farmhouse.js)
-  if (farm) return farm;
-  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
+  const farm = fcamFarmRoom(p); if (farm) return farm;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }
@@ -647,8 +658,24 @@ function fcamPorch(p) {
   for (const k of FCAM_ROOMS) { if (k === 'workshop' || k === 'workshop2') continue; const b = fcamRoomKnown(k); if (b && p.z > b.z1 && fcamInBox(b, p, FCAM_PORCH)) return true; }
   return false;
 }
-// The town room whose box he is in (LA's rooms and the farm's have ways of their own)
-function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return null; }
+// He is out of doors: how far that way till the lens would be in one of the town's houses. Glass and an open door are no wall to the rays, so as he stood before
+// NetNode looking at the lake it settled in there behind him and watched him through the doorway, 80 s long; at the cafe 22 s
+const FCAM_HOUSES = FCAM_ROOMS.filter(k => k !== 'workshop' && k !== 'workshop2');
+function fcamHouseAt(S, x, y, z) {
+  let near = Infinity;
+  for (const k of FCAM_HOUSES) {
+    const b = fcamRoomKnown(k); if (!b || Math.abs(S.x - (b.x0 + b.x1) / 2) > 25 || Math.abs(S.z - (b.z0 + b.z1) / 2) > 25) continue;
+    let t0 = 0, t1 = Infinity;
+    for (const [o, d, lo, hi] of [[S.x, x, b.x0, b.x1], [S.y, y, b.y0 - 1, b.y1], [S.z, z, b.z0, b.z1]]) {
+      if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) t1 = -1; continue; }
+      const p = (lo - o) / d, q = (hi - o) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q));
+    }
+    if (t1 > t0 && t0 > 0) near = Math.min(near, t0);   // (0: he is in it himself)
+  }
+  return near;
+}
+// The room of the town or the farm whose box he is in (LA's have a way of their own). Without the farm's the lens stood in the milk house's wall for six seconds as he walked off to the hens
+function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return fcamFarmRoom(p); }
 // How far from S that way (a unit direction) to m short of the box's walls and ceiling
 function fcamBoxRoom(b, S, x, y, z, m) {
   let r = Infinity;
@@ -742,7 +769,7 @@ function fcamFrame(dt) {
   } else if (V.box) { V.wall = cur.dist; V.wallAt = Infinity; V.walled = false; }
   else {
     V.wallT = (V.wallT || 0) - dt;
-    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : Infinity; }
+    if (V.wallT <= 0) { V.wallT = 0.15; V.wallAt = V.inside && !riding ? Math.max(FCAM_MIN, fcamWallAt(cast, fcamPivot, cur.yaw, cur.pitch, cur.dist)) : riding ? Infinity : Math.max(FCAM_MIN, fcamHouseAt(fcamPivot, Math.sin(cur.yaw) * Math.cos(cur.pitch), Math.sin(cur.pitch), Math.cos(cur.yaw) * Math.cos(cur.pitch)) - EXPLORE_ARM_KEEP); }
     if (V.wallAt < cur.dist) V.walled = true;
     if (!V.walled || !(V.wall < cur.dist)) { V.wall = cur.dist; V.walled = V.wallAt < cur.dist; }   // (no wall: the asked distance itself)
     // (let out only once there has been clearly more room for a while)
@@ -777,8 +804,8 @@ function fcamAtWork() { return typeof state !== 'undefined' && !state.isWalking 
 const FCAM_WORK_SIDE = 0.95;
 // (to the side where head and hands are seen best, fcamSightCost, and that one as long as he stays at that seam: on the floor pallet one side is the plasma table)
 const fcamWeld = { side: 0, x: 0, z: 0 };
-function fcamWorkSide() {
-  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide(); }
+function fcamWorkSide(dt = 0) {
+  if (!(typeof weldRig !== 'undefined' && weldRig.active && !state.isWalking && (weldRig.arc || weldRig.grinding || weldRig.pose && weldRig.pose.kind === 'weld'))) { return fcamLineSide() || fcamToolSide(dt); }
   const W = fcamWeld, k = keloGroup.position;
   if (!W.side || Math.hypot(k.x - W.x, k.z - W.z) > 0.8) { const y = keloGroup.rotation.y + Math.PI, c = s => fcamSightCost(fcamSightSpot(y + s)); W.x = k.x; W.z = k.z; W.side = c(-FCAM_WORK_SIDE) < c(FCAM_WORK_SIDE) - 0.4 ? -FCAM_WORK_SIDE : FCAM_WORK_SIDE; }
   return W.side;
@@ -804,6 +831,8 @@ function fcamSightLine(P, w, stop) {
   for (const q of fcamNear) {
     if (!q.solid || !(fcamMeshHit(q, P, D, 0, L - stop) < Infinity)) continue;
     if (typeof fcamIsHis === 'function' && (fcamIsHis(q.o) || fcamWallNow(q.o))) { fcamSight.wall = true; return 1; }
+    // (the back of the chair he sits on or stands at never fades for his hands, fcamLowBeside: taken for one that does, it hid them in the Sky Lounge as long as he sat)
+    if (stop < 0.5 && !fcamFades.has(q.o) && typeof fcamLowBeside === 'function' && q.box && fcamLowBeside(q)) { fcamSight.wall = true; return 1; }
     if (fcamFades.has(q.o) || (!fcamWorksWith(q) && !fcamHisMachine(q.o) && fcamFadeable(q.o))) { c = Math.max(c, 0.1); continue; }
     return 1;
   }
@@ -860,6 +889,33 @@ function fcamLineSide() {
   return L.side = room(-1) > room(1) + 0.3 ? -FCAM_LINE_SIDE : FCAM_LINE_SIDE;
 }
 
+// Chopping, splitting, digging, raking, sweeping, drilling (KELO_ACTS of mode 'dig'): the tool swings right before him, and straight behind him his back hid
+// it. His hands come out over his shoulder at every stroke, so fcamSightYaw, which waits till they have been hidden for a while, never asked for a side.
+// The same where a job puts both his hands on something before him (setKeloReach: packing fruit, probing hay, scrubbing, scraping, the farm's broom): his
+// hands showed at his sides and what they did did not. The side with room where head and hands are seen best; the same one from stroke to stroke and at
+// the next spot beside it, till he walks off
+const FCAM_TOOL_S = 0.6, FCAM_TOOL_AHEAD = 0.25;   // (so long at it, his hands this far before him: no swing for a door's handle or a switch)
+const fcamTool = { side: 0, last: 1, x: 0, z: 0, t: 0 };
+function fcamToolNow(k) {
+  const c = typeof keloClip !== 'undefined' && keloClip.cur;
+  if (c && c.A.mode === 'dig' && c.phase !== 'out') return FCAM_TOOL_S;
+  if (typeof keloReach === 'undefined' || !keloReach.fn || !keloRightHand || !keloLeftHand || !fcamAtWork() || fcamSits() || fcamCarrier()) return 0;
+  const a = keloGroup.rotation.y, x = Math.sin(a), z = Math.cos(a);
+  return [keloRightHand, keloLeftHand].every(h => { const w = h.getWorldPosition(fcamSightW); return (w.x - k.x) * x + (w.z - k.z) * z > FCAM_TOOL_AHEAD; }) ? 1 : 0;
+}
+function fcamToolSide(dt = 0) {
+  const T = fcamTool, k = keloGroup.position;
+  if (state.isWalking || state.riding || !fcamView.s) { T.t = 0; return T.side = 0; }
+  const on = fcamToolNow(k); T.t = on === 1 ? T.t + dt : on ? FCAM_TOOL_S : 0;
+  if (!on && !fcamAtWork()) return T.side = 0;
+  if (T.side && Math.hypot(k.x - T.x, k.z - T.z) < 0.8) return T.side;
+  if (T.t < FCAM_TOOL_S) return T.side = 0;
+  const V = fcamView, y = keloGroup.rotation.y + Math.PI, need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95) * 0.8, was = T.last;
+  const cost = s => { const P = fcamSightSpot(y + s * FCAM_WORK_SIDE), room = P.room; return fcamSightCost(P) + (room < need ? 1.5 : 0); };
+  T.x = k.x; T.z = k.z; T.last = cost(-was) < cost(was) - 0.4 ? -was : was;
+  return T.side = T.last * FCAM_WORK_SIDE;
+}
+
 // Where the view belongs on foot (exploreCam.goal): behind him, at the length for indoors or out
 function fcamWalkGoal(dt) {
   const V = fcamView, g = exploreCam.goal, spot = g.target, now = performance.now();
@@ -879,7 +935,7 @@ function fcamWalkGoal(dt) {
   const W = V.wrote, since = Date.now() - fcamState.lastUserOrbitAt;
   if (W !== null && since < 400 && Math.abs(g.dist - W) > 1e-4) V.zoom = Math.max(FCAM_ZOOM[0], Math.min(FCAM_ZOOM[1], g.dist / V.base));
   const touched = since < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved);
-  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
+  const heading = keloGroup.rotation.y, behind = fcamBehind(V, spot, heading, dt), work = fcamWorkSide(dt), sight = surf || touched ? null : fcamSightYaw(V, dt), back = surf ? surf.yaw : sight !== null ? sight : work ? fcamWrapAngle(heading + Math.PI + work) : behind;
   V.yaw = g.yaw;
   // (the lens on its way through a door after him: the view has the side it comes from, and turns behind him once it is through)
   const door = !touched && Boolean(V.leave && V.leave.home);
@@ -1008,7 +1064,7 @@ function fcamOpenSide(V, dt) {
   let best = V.bias, most = -1;
   // (the side it is on already wins a tie, so it does not swing to and fro)
   for (const b of V.bias ? [0, V.bias, ...FCAM_SIDES] : FCAM_SIDES) {
-    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : Infinity);
+    const y = from + b, r = Math.min(len, fcamCast(V.s, { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp }, 0.1, len + 1) - 0.6, V.inside ? fcamWallAt(fcamCast, V.s, y, V.basePitch, len) : fcamHouseAt(V.s, Math.sin(y) * cp, Math.sin(V.basePitch), Math.cos(y) * cp) - EXPLORE_ARM_KEEP);
     if (r >= 0.8 * len) return b;
     if (r > most + 0.3) { most = r; best = b; }
   }
@@ -1078,6 +1134,9 @@ function fcamUnderHim(c, k, a) {
   D.x = D.z = 0; D.y = -1; if (fcamMeshHit(c, O, D, 0, 0.9) < Infinity) return true;
   D.y = 0; D.x = -Math.sin(a); D.z = -Math.cos(a); return (c.many || !fcamShell(b)) && fcamMeshHit(c, O, D, 0, 0.7) < Infinity;
 }
+// (a lamp or sign post he happens to stand at is not his work: at the scooter's dock it stood black before him, and stayed for being "his". While he swings a tool
+// what is before him is: the tree he fells, the fence post he drives)
+function fcamPost(b) { const x = b[3] - b[0], z = b[5] - b[2], c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null; return b[4] - b[1] > 2.4 && Math.max(x, z) < 1 && !(c && c.A && c.A.mode === 'dig'); }
 function fcamHisLook(now) {
   const H = fcamHis, k = keloGroup.position, into = fcamCarrier(), work = fcamAtWork(), sits = fcamSits();
   if (now - H.at < 85) return;
@@ -1094,7 +1153,7 @@ function fcamHisLook(now) {
   const a = keloGroup.rotation.y, was = H.tops.size;
   for (const c of fcamNear) {
     if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
-    if (work && !fcamNotHis(c.o) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
+    if (work && !fcamNotHis(c.o) && !fcamPost(c.box) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
     else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
   }
   // (one that had begun to fade as he walked up to it comes back at once)
@@ -1210,6 +1269,9 @@ function fcamFadeOnIt(o) {
 }
 const FCAM_KIN_A_LOOK = 12;
 function fcamFadeKin(o) {
+  // (a clump of reeds: its brown heads hung in the air over the swimmer for two minutes, their stems gone)
+  const reed = o.userData && o.userData.natureModel === 'reeds' ? o : o.parent && o.parent.userData && o.parent.userData.natureModel === 'reeds' ? o.parent : null;
+  if (reed) return [reed, ...reed.children.filter(q => q.isMesh)].filter(q => fcamFadeable(q));
   const rest = fcamFadeThing(o);
   if (rest) return rest;
   if (!o.userData || !o.userData.mlLook || !o.parent) return fcamFadeOnIt(o);
@@ -1314,7 +1376,7 @@ function fcamRowLook(T, now) {
     for (let i = 0; i < o.count; i++) {
       const x = a[i * 16 + 12] + w[12], z = a[i * 16 + 14] + w[14];   // (near him, or near the lens on its way to him)
       if (!(Math.abs(x - T.x) < R && Math.abs(z - T.z) < R || Math.abs(x - L.x) < R && Math.abs(z - L.z) < R) || !a[i * 16 + 5]) continue;
-      for (const q of parts) if (i < q.count && q.geometry) fcamRowNear.push(fcamRowThing(parts, q, i));
+      for (const q of parts) if (i < q.count && q.geometry && q.instanceMatrix.array[i * 16 + 5]) fcamRowNear.push(fcamRowThing(parts, q, i));
     }
   }
   return fcamRowNear;
@@ -1361,6 +1423,7 @@ function fcamRowBack() {
 }
 const fcamCloseSet = new Set();
 const FCAM_AHEAD_KEEP = 0.3;
+const FCAM_VEIL = 1.6;   // units from the lens
 function fcamFadeStep(T, dt) {
   if (typeof shaderWarmFirst !== 'undefined' && shaderWarmFirst.hold) return;   // (no picture yet, js/shaderwarm.js: its shaders were made for lamps that were still changing)
   const now = performance.now();
@@ -1416,7 +1479,10 @@ function fcamFadeStep(T, dt) {
     if (f.k <= 0 && !out) { fcamFadeEnd(o, f); continue; }
     if (o.material !== f.copy) o.material = f.copy;
     const u = f.k * f.k * (3 - 2 * f.k);
-    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i]) * u); m.depthWrite = u < 0.5;
+    // (right before the lens even the rest of it lies over the whole picture: under the cafe's parasol all was red for 50 s, his bench stood behind a milky veil)
+    const box = (fcamMeshes.get(o) || {}).box, veil = T && box && !o.userData.fcamRow && fcamGap(box, fcamView.p.x, fcamView.p.y, fcamView.p.z) < FCAM_VEIL;
+    f.veil = Math.max(0, Math.min(1, (f.veil || 0) + (veil ? dt : -dt) / 0.3));
+    [].concat(f.copy).forEach((m, i) => { m.opacity = f.full[i] * (1 - (1 - f.to[i] * (1 - 0.9 * f.veil)) * u); m.depthWrite = u < 0.5;
       // (its glint goes with it: polished metal kept bright slivers in the air where the bottle's valve had been)
       const own = Array.isArray(f.own) ? f.own[i] : f.own; if (own.roughness !== undefined) { m.roughness = own.roughness + (1 - own.roughness) * u; m.envMapIntensity = own.envMapIntensity * (1 - 0.8 * u); }
       });

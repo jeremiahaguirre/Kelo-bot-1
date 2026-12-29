@@ -129,7 +129,8 @@ describe('a parked vehicle never shuts him in', () => {
   });
   it('shut in he takes the one he can move, once from where it stands; not with his hands full, not a trailer, not a broken one', () => {
     const r = JSON.parse(run(`(() => { ${SET} const took = []; wayMoveGo = v => { took.push(v.id); return Promise.resolve(); }; state.botPos = { x: 0, z: -2.7 }; vehDriveRunning = null; post(-2.5, -1.6); const go = (w, hands) => { wayMover = null; state.vehicles = [{ ...v, ...w }]; carriedObject = hands || null; return wayMoveOut({ x: 9, z: 9 }); };
-      return JSON.stringify({ r: [go({}, {}), go({ kind: 'trailer' }), go({ broken: { at: 1 } }), go({ x: 0, z: 14 }), go({}), go({}), go({ x: 0.5 })], took }); })()`));
+      const walled = () => { const n = L.length; for (let i = -10; i <= 10; i++) post(i * 0.25, -1.4); const r = go({}); L.length = n; return r; };   // (held by walls: with it gone he would be no better off)
+      return JSON.stringify({ r: [go({}, {}), go({ kind: 'trailer' }), go({ broken: { at: 1 } }), walled(), go({}), go({}), go({ x: 0.5 })], took }); })()`));
     assert.deepEqual(r, { r: [false, false, false, false, true, false, true], took: ['t', 't'] });
   });
 });

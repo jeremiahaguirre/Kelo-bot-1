@@ -7,21 +7,22 @@ Seconds hidden or over half the picture filled, all 25 vehicles, in / out:
 | | live | trial before | this |
 |---|---|---|---|
 | he sat a while | 17.5 / 6.4 | 20.4 / 20.0 | 0.9 / 1.2, none over 0.5 s |
-| really driven, out at once | 16.1 / 7.0 (the vehicle a ghost nearly always) | 19.5 / 19.8 | 2.7 / 6.5 (2.9 of it the forklift hall's nameless floor: looked at, he is in plain view) |
+| really driven, out at once | 16.1 / 7.0 (the vehicle a ghost nearly always) | 19.5 / 19.8 | 2.7 / 6.8 (2.9 of it the forklift hall's nameless floor: looked at, he is in plain view) |
 | cause | cure (js/followcam.js) |
 |---|---|
-| steep down on his head | fcamCabWay goes round him before it goes over him; a steep place costs (fcamCabCost); gone at the dump truck and big tractor; the grain truck's still shows "down" in a real drive (just over 57 degrees) |
+| steep down on his head | fcamCabWay goes round him before it goes over him; a steep place costs (fcamCabCost); no "down" (steeper than 57 degrees) left in any of the 50 rows |
+| his way past the open leaf hid him at the dump truck | the points that have to be seen: a step out from the door, and in between, nearer to the vehicle |
 | the combine's auger hid him | controls.maxPolarAngle pushes the lens up when he sits higher than it: a place is at least as high as his seat needs (C.low) |
 | the ride's view drew the lens behind the truck while the place was looked for | it waits where it is (C.wait) |
 | in and out without having driven: the place he got in by was kept | known / there asked before fcamCabAsk writes the way; a place on the far side of the vehicle costs |
 | the big tractor's shed: the turn got stuck, came through over his head | fcamTurnShut in fcamWayRound |
 | he outside, the lens shut in the machine shed, only its inner wall in the picture | fcamApart: after 0.7 s one cut to his open side. A real wall of item 4, seen in pictures and cured there |
 
-Still over 0.5 s, really driven: 180 hp tractor in 1.3, combine out 0.9, bulldozer in 0.5 and out 0.6, tow truck out 0.5; mostly the lens still on its way down from the drive.
+Still over 0.5 s, really driven: 180 hp tractor in 1.3, combine out 0.9, bulldozer in 0.5 and out 0.6, tow truck and dump truck out 0.5; mostly the lens still on its way down from the drive.
 One and the same call plays the same again, but another list in --only gives other numbers (dump truck in 0.0 or 1.0): judge by the sum, not by one vehicle.
 
 ## Frame times (perf-same: ONLY play_... runs the follow camera; all other areas hold the lens still, so #12's numbers said nothing about its rays)
-Camera's own ms a frame, trial / this: High town 0.64 / 0.70, in and out 0.56 / 0.34 (worst frame 2.0 / 4.4); Low town 0.58 / 0.64, in and out 0.55 / 0.31. Of a frame of 13 to 17 ms that is 0.4 % at most. No loss.
+Camera's own ms a frame, trial / this: High town 0.64 / 0.70, in and out 0.63 / 0.38 (worst frame 4.6 / 4.3); Low town 0.58 / 0.64, in and out 0.55 / 0.31. Of a frame of 13 to 17 ms that is 0.4 % at most. No loss.
 Farm High 0.53 / 0.60, Low 0.40 / 0.54; LA street High 0.71 / 0.60, Low 0.58 / 0.41: measured BEFORE the last changes. Whole frames were not slower in any, but both builds look at other pictures, so that is no proof.
 
 ## Checks

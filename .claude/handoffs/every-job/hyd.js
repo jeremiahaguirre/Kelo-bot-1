@@ -1,0 +1,6 @@
+// hydraulics with the half under the machine done already: where he, the dolly and the filler are while he pumps
+const J = {}; for (const [n, re] of [['truck', '/dump truck/i'], ['wrecker', '/wrecker/i']]) J['probe:hyd ' + n] = { run: `(async () => { const v = state.vehicles.find(q => ${re}.test(q.name)); vehicleService(v); maintServiceLines(v, 'hydraulics').forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(L.owned, l.qty); }); v.hydDone = { drained: 1, plug: 1, filter: 1, seals: 1, emptied: 1 };
+  let got = '', n = 0; const f = q => +q.toFixed(2), G = GARAGE_HALL, I = setInterval(() => { if (got || !/^Refilling/.test(state.moodTitle || '') || ++n < 12) return; const k = hallHere(garageHallSite()), S = oilJob.S, R = oilKit.hyd, m = vehicleMeshes[v.id], side = (z, y) => { const h = oilRay(m, new THREE.Vector3(G.x + S.plug.x - 6, m.position.y + y, G.z + z), new THREE.Vector3(1, 0, 0), 6); return h ? f(h.point.x - G.x) : null; };
+    got = JSON.stringify({ he: [f(k.x), f(k.z)], fill: [f(S.fill.x), f(S.fill.z)], dolly: [f(R.x), f(R.z), f(R.h)], side: [-1, -0.5, 0, 0.5, 0.7, 1, 1.5, 2, 2.5].map(z => [z, side(z, 0.4), side(z, 1), side(z, 1.6)].join('/')) }); }, 250);
+  const r = await runMachineJob('garage', { vehicle: v, service: 'hydraulics' }); clearInterval(I); return r + ' ' + got; })()` };
+module.exports = J;

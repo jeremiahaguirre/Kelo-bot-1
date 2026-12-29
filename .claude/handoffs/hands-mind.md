@@ -21,6 +21,7 @@
 Farm: papers (pen), tank, robot's list, drinker, straw, grain, droppings board, sweeping, sharpening, greasing, sinks, squeegee, packing eggs. LA: arcade (stick and buttons), wiping off the make-up, casting office. Home: digging, reading on the couch, trying the lake water, feeding and watering plants, forms and concrete, screeding, shovelling the path, the hollow, the two viewpoints (beside the road).
 
 ## OPEN
+- **FIRST: BUG-699** (Camera #12: a 3D printer in his hands from 9:24 to 9:47 through every job). Cause, read in the code, NOT replayed: js/printer.js printerKeep() (from receivePrinterThing) sets jobTool, onFoot and carriedUntil = 0, the set-up only waits in doWhenFree, and is asked for no more once it returned false. Live has it. Cure to make: in his arms only while the set-up runs; else set down by hand (jobToolDown) and the set-up asked for again (js/additive.js fetches it with holdJobTool). Then the check: a thing held over 20 s that no running step names (scripts/hands-page.js, play-check).
 - Picking apples: he holds the folded ladder and stands still at each row; no fruit goes into the bag. jobMinutesMs(2 + kg) a row.
 - Cards not seen yet: scripts/hands-cards.json ("not seen yet", 56 of 115).
 - Rest of casting concrete, the balloon's card, the dryer's propane, steam in shade and at night, chimney, espresso, stove, Workshop puffs (BUG-692), plants on LA's paving: not begun by #3.

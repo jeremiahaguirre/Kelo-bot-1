@@ -781,6 +781,13 @@ async function testTheIce(originLabel = 'Testing the Ice') {
       }
     }
 
+// Where on the ice he walks and skates: the open lake west of the dock and its boats, which lie frozen in at their berths (east of them the ferry's pier
+// comes to the shore). Picked anywhere near him he came to stand between the rowboat and the canoe, and waited before them for the way home.
+const ICE_WALK = { x0: -18, x1: -6 };
+function iceWalkX(x) {
+      const at = x > ICE_WALK.x1 ? randRange(ICE_WALK.x1 - 5, ICE_WALK.x1) : Math.max(ICE_WALK.x0, x);
+      return Math.round(at * 10) / 10;
+    }
 async function walkOnIce(originLabel = 'Out on the Ice') {
       if (!iceKnownSafeNow() || state.isBusy || state.isBuilding || state.isPracticing || state.isSleeping) return false;
       state.isPracticing = true;
@@ -816,7 +823,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
           state.skateItem = skates;
           if (typeof setKeloSkates === 'function') setKeloSkates(true, skates);
         }
-        const x = Math.round(clampNumber(state.botPos.x + randRange(-6, 6), -16, 16, 0) * 10) / 10;
+        const x = iceWalkX(state.botPos.x + randRange(-6, 6));
         state.currentLocKey = 'custom';
         state.customPlaceName = 'out on the frozen lake';
         state.targetPos = { x, z: Math.round(siteLakeZ(x, randRange(13, 19)) * 10) / 10 };   // (as far out as ever from where the lake begins)
@@ -828,7 +835,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         await waitForArrival(90000);
         if (skates) {
           // Carve a sweeping gliding arc across the frozen lake
-          const arcX = Math.round(clampNumber(x + (x >= 0 ? -9 : 9), -18, 18, 0) * 10) / 10;
+          const arcX = iceWalkX(x > -11 ? x - 8 : x + 8);
           state.targetPos = { x: arcX, z: Math.round(siteLakeZ(arcX, randRange(14, 20)) * 10) / 10 };
           state.speechBubble = 'Carving a wide turn across the ice!';
           renderAllUI();
@@ -838,7 +845,7 @@ async function walkOnIce(originLabel = 'Out on the Ice') {
         state.speechBubble = 'Out here the whole valley looks different. Water I could never stand on, under my feet.';
         renderAllUI();
         await new Promise(r => setTimeout(r, 3500));
-        state.targetPos = { x: Math.round(clampNumber(state.botPos.x + randRange(-4, 4), -14, 14, 0) * 10) / 10, z: 8.6 };
+        state.targetPos = { x: iceWalkX(state.botPos.x + randRange(-4, 4)), z: 8.6 };
         state.targetPos.z = siteLakeZ(state.targetPos.x, 8.6);
         state.moodTitle = 'Heading back to the shore';
         renderAllUI();

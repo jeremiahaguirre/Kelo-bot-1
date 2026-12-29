@@ -1028,7 +1028,12 @@ function fcamHisLook(now) {
   if (now - H.at < 85) return;
   H.at = now;
   if ((!work && !sits && !into) || Math.hypot(k.x - H.x, k.z - H.z) > 0.9) { H.tops.clear(); H.x = k.x; H.z = k.z; }
-  if (into) H.tops.add(into);
+  if (into) {
+    H.tops.add(into);
+    // (the coaster's cars are coupled: all of his train, or he rode in one car behind ghosts of the others)
+    const C = typeof laWorld !== 'undefined' && laWorld && laWorld.coaster, cars = C && C.cars ? C.cars.map(q => (q.isObject3D ? q : q.g || q.group)) : [];
+    if (cars.includes(into)) cars.forEach(q => q && H.tops.add(q));
+  }
   if (!work && !sits) return;
   if (work && keloRightHand && keloLeftHand) { keloRightHand.getWorldPosition(_fcamHand[0]); keloLeftHand.getWorldPosition(_fcamHand[1]); }
   const a = keloGroup.rotation.y, was = H.tops.size;

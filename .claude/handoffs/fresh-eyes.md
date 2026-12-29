@@ -1,4 +1,58 @@
-# Camera and cards #5, second part (2026-12-29), on fix/fresh-eyes. READ FIRST. For Camera and cards #6
+# Camera and cards #6 (2026-12-29), on fix/fresh-eyes. READ FIRST. For whoever comes next
+
+## 1. THE VEHICLE RULE (BUG-662), done
+js/followcam.js, "THE VEHICLE RULE" (fcamHis, fcamHisLook, fcamIsHis, fcamWallNow). What he works at, sits on or rides in never fades, as a whole or in parts: a whole vehicle, a whole machine, what carries him (indoorTrip.into: gondola, carousel, coaster car), or the one mesh under his hips (chair, bench, also a cafe's seats joined into one mesh). Found anew eleven times a second, kept until he walks on (0.9 u).
+- Hidden behind it, the lens swings to the best side after 0.4 s (2 s for everything else), at most 0.7 rad a second, ONE swing a work place; a second only after 8 s hidden without a break (my own choice). Hands outside the picture count against a side.
+- Another vehicle between the lens and him at his work is a wall too, until the lens has looked round and found no side. NOT while the lens is cut off from him, nor if it had faded while he still walked, nor while the player turns the view.
+- When he walks nothing changed.
+- Found on the way, there on the live build's rule too: the followed point stopped at the map's border (EXPLORE_BOUNDS) while he rowed on: he was out of the picture 12 s. js/explore.js exploreClampState: while it follows him the borders take him in.
+- Tests: tests/follow-his-thing.test.js (5). scripts/play-check.cjs --sight now says hisThingGone (seconds what he works at or sits on is see-through, asked of the drawn material) and handsOffPicture.
+
+Before (a36c892) and after, the same play, seconds what is his was gone / his head hidden / lens jumps:
+| | before | after |
+|---|---|---|
+| garage, MIG weld of the pickup's frame | 195.6 / 0.7 / 0 | 0.4 / 1.4 / 0 |
+| dump truck at the diesel pump | 3.7 / 1 / 0 | 0 / 1.3 / 0 |
+| excavator, hydraulics on the column lifts | 2.5 / 1.6 / 0 | 0.2 / 1.5 / 0 |
+| rowboat out on the lake (this pair before the border cure; with it, in the companion's run, off the picture 0) | 2.6 / 0.1 / 111 (off the picture 12.6) | 0.3 / 0.3 / 111 (off the picture 12.6) |
+| LA carousel, Ferris wheel, coaster | 159.7 / 2.1 / 97 (off the picture 3.1) | 0.1 / 3.2 / 97 (off the picture 3.1) |
+| LA ice cream table and cafe (before: from 3 s on; after: from 100 s on, the cafe) | 120.9 / 1.1 / 75 (off the picture 1.9) | 0 / 0.7 / 79 (off the picture 1.8); the ice cream table in an earlier run of the same rule: 0 |
+| farm shed, greasing | 0 / 4.1 / 0 | 0 / 4.1 / 0 |
+| feeding the cattle (only the drive and the hitching of the mixer were seen, not the feeding) | 0 / 0.4 / 0 | 0 / 0.4 / 0 |
+| loading bay run | 0 / 0.9 / 0 | 0 / 0.9 / 0 |
+| washing the solar panels | 1.4 / 0.3 / 1 | 0.8 / 0.5 / 0 |
+| weld job, studio | 0 / 0.6 / 0 | 0 / 0.6 / 0 |
+| random: forklift, a pallet | 6.1 / 1.1 / 0 | 0 / 1.7 / 0 |
+| random: a garden deed | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+| random: swimming | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+| random: printing | 0 / 0.5 / 0 | 0 / 1.6 / 0 |
+| random: wildlife | 0 / 0.3 / 0 | 0 / 0.3 / 0 |
+| random: chat with companion | 0 / 0 / 31 (off the picture 3.5) | 0 / 0 / 26 |
+| random: flowers | 0.1 / 0.7 / 0 | 0.1 / 0.7 / 0 |
+| random: NetNode | 0 / 0.3 / 0 | 0 / 0.3 / 0 |
+| random: batch plant | 0 / 0.1 / 0 | 0 / 0.1 / 0 |
+
+Also: the garage job from 540 s to 680 s: weld to its end, helmet on its hook, pickup home: 0 / 0.7 / 0. Plough hitched and put back: 0.2 (his welding pallet later). Coaster alone, all cars solid now: 0 / 2 / 0.
+All sheets of the after builds looked at, except NetNode, flowers, and the second sheets of the excavator and the rides. The jumps in the rowboat and in LA are there before and after: the boat's are 0.76 u a frame just over the counter's 0.75 (he turns, the lens swings 24 u out); LA's were not looked into (some are the test putting him from place to place).
+"Random" was drawn by a seeded shuffle; four drawn jobs did not start in the test (a machine key that does not exist, no plane, painting not ready, no treat) and others were drawn for them.
+A little worse: printing, his head hidden 1.6 s instead of 0.5 (a lamp post and the print bench); the pump 1.3 instead of 1.0; the garage 1.4 instead of 0.7, while the lens comes round.
+Hands in a gondola are behind its side for half the ride: he sits in it.
+
+Whole frames, this against a36c892, builds in both orders, taken together (minus: faster), 300 frames, 2 browsers of each:
+| | Low | Medium | High |
+|---|---|---|---|
+| town walk | 0.0 % | +1.5 % (single runs +3.1, +1.4, swapped -0.8) | -2.0 % |
+| lathe, AT=290 | +2.0 % (single runs +1.8 and, turned back, +2.1; error 1.3 to 2.4) | not measured | 0.0 % |
+| garage weld (new: play_garage) | -2.2 % | -0.8 % | -2.8 % |
+The profile of the town walk names no camera function. Measured before the last change (the coaster's cars), which runs only on a ride.
+Tests: affected 46 files passed (base a36c892); bundle-load and guard-names 6 of 6; build:site, build:web; smoke 168 models 0 page errors; saves made on live 6a1856e (plain, FARM=whole, IN_LA=1) load with 0 page errors, same facts. NOT run: the full npm test.
+
+## 2. BUG-646
+See the end of this part; as far as it is not there it is NOT done: live beside this build, any cure.
+How the game does it now (read, js/shaderwarm.js and three 0.187): compileAsync calls compile (every program of the scene is asked for at once) and then only asks every 10 ms whether the driver is done (COMPLETION_STATUS_KHR): it does not spread anything. In play shaderWarmFrame already asks for a few at a time. The two bursts left are the start (shaderWarmAsk) and coming into LA.
+
+---
+# Camera and cards #5, second part (2026-12-29), on fix/fresh-eyes. For Camera and cards #6
 
 ## NEXT, in this order
 1. THE VEHICLE RULE (js/followcam.js). Approved by the coordinator 01:49, NOT begun. Seen (garage-helmet-to-the-weld.jpg, fuel-truck-fades.jpg): the pickup is gone while he puts the chocks and from 140.7 s of the MIG weld on: he welds in the air; the dump truck at the diesel pump is gone 3 times, 2 to 5 s; a trailer before the lens stands there as an orange ghost.

@@ -39,6 +39,7 @@ test('the chair he sits on stays, one across the table may fade; all of the gond
   assert.ok(c.R.his(chair)); assert.ok(!c.R.his(other)); assert.ok(c.R.can(other));
   const row = box(14, 0.4, 0.5, 5, 0.5, 0), wall = box(14, 3, 0.2, 0, 1.5, -0.5), q = play({}, { row, wall }, { keloClip: sit }); assert.ok(q.R.his(row), 'a row of seats in one mesh'); assert.ok(!q.R.his(wall));
   const G = new THREE.Group(), roof = box(2, 0.1, 2, 0, 2.6, 0); G.add(roof); const r = play({}, { G }, { indoorTrip: { active: true, into: G } }); assert.ok(r.R.his(roof));
+  const c0 = new THREE.Group(), c1 = new THREE.Group(), nose = box(1, 1, 1, 0, 1, 3); c1.add(nose); const t = play({}, { c0, c1 }, { indoorTrip: { active: true, into: c0 }, laWorld: { coaster: { cars: [c0, c1] } } }); assert.ok(t.R.his(nose), 'the other cars of his train');
 });
 test('the followed point goes over the map border with him, and in the free view it does not', () => {
   const ex = fs.readFileSync(path.join(__dirname, '../js/explore.js'), 'utf8'), i = ex.indexOf('function exploreClampState('), clamp = (mode, z) => { const s = { target: { x: 0, z }, dist: 9, pitch: 0.3 };

@@ -527,6 +527,7 @@ function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
     }
   } else V.stuckT = 0;
   V.round = round;
+  if (fcamApart(V, S, dt, cast)) return P;
   // (no way at all, for longer than a moment: a clean cut to right behind him, in front of what is there)
   // (nor one along his steps that gets it nowhere: he in his room, the lens still outside it, FCAM_OUTSIDE_S long)
   // (he in his room, the door shut behind him, and the lens stands before it: nothing to wait for. The packing shed's cooler: four seconds of door)
@@ -922,7 +923,7 @@ function fcamToolSide(dt = 0) {
 // his way down, the door and where he will stand are all seen, with a free way there for the lens; it goes there softly, stands still while he climbs, and takes up
 // its walk behind him once he has gone off a few steps. It is looked for while the vehicle still rolls out, so it is known before the door opens. The place it has
 // already is as good as any if he is seen from there; and the player's own hand on the view ends it.
-const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 28, pull: 95, good: 0.5, steep: 0.93, round: 5, lost: 14 };
+const FCAM_CAB = { pitch: [0.3, 0.62, 0.88, 0.95], dist: [6.4, 8.6, 5, 11], turns: 16, look: 10, off: 2.6, stay: 5, top: 28, pull: 95, good: 0.5, steep: 0.93, round: 5, lost: 14, roll: 3 };
 const fcamCab = { on: false, id: null, dir: '', todo: null, at: 0, low: -Infinity, best: null, cost: Infinity, spot: null, way: [], v: 0, seen: [], own: [], box: null, x: 0, z: 0, t: 0, since: 0, stillT: 0, wasX: 0, wasZ: 0, done: '' };
 const fcamCabD = { x: 0, y: 0, z: 0 }, fcamCabP = { x: 0, y: 0, z: 0 };
 // The first solid thing that way, the vehicle he climbs out of too
@@ -996,7 +997,7 @@ function fcamCabAsk(v, seat, door, dir) {
 }
 function fcamCabLook() {
   const C = fcamCab; if (!C.todo) return;
-  for (let n = 0; n < FCAM_CAB.look && C.at < C.todo.length; n++) {
+  for (let n = 0; n < FCAM_CAB.look * (C.wait ? 1.6 : 1) && C.at < C.todo.length; n++) {
     const [dear, P] = C.todo[C.at++], c = Math.max(0, dear); if (c >= C.cost) { C.todo = null; return; }
     const w = c + fcamCabCost(P, C.cost - c); if (w < C.cost) { C.cost = w; C.best = P; }
   }
@@ -1007,9 +1008,10 @@ function fcamCabStep(dt) {
   const C = fcamCab, V = fcamView, c = typeof vehClimb !== 'undefined' ? vehClimb : null, k = keloGroup.position, ride = state.riding;
   const mine = Date.now() - fcamState.lastUserOrbitAt < FCAM_ORBIT_MS || Boolean(exploreCam.drag && exploreCam.drag.moved), of = id => (state.vehicles || []).find(q => q.id === id);
   // (he stands still in it: the place is looked for, not gone to)
-  C.stillT = ride && Math.hypot(k.x - C.wasX, k.z - C.wasZ) < 0.4 * dt ? C.stillT + dt : 0; C.wasX = k.x; C.wasZ = k.z;
+  const go = Math.hypot(k.x - C.wasX, k.z - C.wasZ); C.stillT = ride && go < 0.4 * dt ? C.stillT + dt : 0; C.wasX = k.x; C.wasZ = k.z;
   if (!V.on || mine) { if (C.on) fcamCabEnd(); C.todo = null; C.id = null; return false; }
-  if (!C.on && !c && ride && C.stillT > 0.25 && !(C.id === ride && Math.hypot(k.x - C.sx, k.z - C.sz) < 0.5)) { const v = of(ride); if (v && vehicleMeshes[ride]) { C.sx = k.x; C.sz = k.z; fcamCabAsk({ id: ride }, k, boardingSpot({ ...v, x: k.x, z: k.z, rotY: (state.botRotY || 0) - Math.PI / 2 }), 'out'); } }
+  // (or rolls the last half metre into its own bay: he gets out as soon as it stands, and the lens was still up behind it then)
+  if (!C.on && !c && ride && (C.stillT > 0.25 || go < FCAM_CAB.roll * dt && fcamCabHome(of(ride), k) && C.homeD < 0.5) && !(C.id === ride && Math.hypot(k.x - C.sx, k.z - C.sz) < 0.5)) { const v = of(ride); if (v && vehicleMeshes[ride]) { C.sx = k.x; C.sz = k.z; fcamCabAsk({ id: ride }, k, boardingSpot({ ...v, x: k.x, z: k.z, rotY: (state.botRotY || 0) - Math.PI / 2 }), 'out'); } }
   // (stood in its own bay, the drive over: he gets out next, so it goes there now, and he is seen in his seat)
   if (!C.on && !c && ride && C.stillT > 0.3 && C.id === ride && C.dir === 'out' && !(typeof vehDriveRunning !== 'undefined' && vehDriveRunning) && fcamCabHome(of(ride), k)) { C.on = true; C.climb = null; C.spot = null; C.v = 0; C.t = 0; C.since = 0; }
   if (c && !(C.on && C.climb === c)) {
@@ -1036,7 +1038,8 @@ function fcamCabStep(dt) {
 // Is it in one of its own parking places?
 function fcamCabHome(v, k) {
   const C = fcamCab; if (!v || typeof parkingSlotsFor !== 'function') return false;
-  if (C.homeOf !== v.id || Math.hypot(k.x - C.homeX, k.z - C.homeZ) > 0.5) { C.homeOf = v.id; C.homeX = k.x; C.homeZ = k.z; C.home = (parkingSlotsFor(vehicleTypeFor(v.name), v.name) || []).some(q => Math.hypot(q[0] - k.x, q[1] - k.z) < 2.5); }
+  if (C.homeOf !== v.id || Math.hypot(k.x - C.homeX, k.z - C.homeZ) > 0.5) { C.homeOf = v.id; C.homeX = k.x; C.homeZ = k.z; C.homeAt = (parkingSlotsFor(vehicleTypeFor(v.name), v.name) || []).find(q => Math.hypot(q[0] - k.x, q[1] - k.z) < 2.5) || null; C.home = Boolean(C.homeAt); }
+  C.homeD = C.homeAt ? Math.hypot(C.homeAt[0] - k.x, C.homeAt[1] - k.z) : Infinity;
   return C.home;
 }
 function fcamCabEnd() { const C = fcamCab; C.on = false; C.wait = false; C.shut = []; C.climb = null; C.spot = null; C.todo = null; C.id = null; C.own = []; }
@@ -1234,6 +1237,20 @@ function fcamFill(P, S, stop = 99) {
 const fcamFillD = { x: 0, y: 0, z: 0 }, fcamFillP = { x: 0, y: 0, z: 0 };
 // (from its place that way round, r off)
 function fcamFillAt(V, y, r) { const c = Math.cos(V.basePitch), P = fcamFillP; P.x = V.s.x + Math.sin(y) * c * r; P.y = V.s.y + Math.sin(V.basePitch) * r; P.z = V.s.z + Math.cos(y) * c * r; return fcamFill(P, V.s, FCAM_FILL_MOST); }
+// He is out of doors, and something that never fades has stood between him and the lens and filled the picture for a while: the lens in the farm's machine shed, he on
+// the drive before it, and for as long as he stood there nothing to see but the shed's inner wall. Its way to its place was free, so no other rule asked. A clean cut to
+// the side of him that is open, if there is one; not again for a few seconds
+const FCAM_APART_S = 0.7, FCAM_APART_AGAIN_S = 4;
+function fcamApart(V, S, dt, cast) {
+  V.apartOff = Math.max(0, (V.apartOff || 0) - dt);
+  if (!V.on || V.inside || V.leave || V.rideT > 0 || V.apartOff || !((V.fillT || 0) > FCAM_APART_S) || Date.now() - fcamState.lastUserOrbitAt < FCAM_ORBIT_MS) return false;
+  fcamCast.hit = null; if (fcamClear(cast, V.p, S) || !fcamCast.hit || fcamFades.has(fcamCast.hit) || fcamFadeable(fcamCast.hit)) return false;
+  V.biasAt = -1e9; const b = fcamOpenSide(V, 0), y = (V.back === null ? exploreCam.cur.yaw : V.back) + b, len = exploreCam.cur.dist, cp = Math.cos(V.basePitch), d = { x: Math.sin(y) * cp, y: Math.sin(V.basePitch), z: Math.cos(y) * cp };
+  const far = Math.min(len, cast(S, d, 0.1, len + 1) - EXPLORE_ARM_KEEP - 0.1, fcamHouseAt(S, d.x, d.y, d.z) - EXPLORE_ARM_KEEP), P = { x: S.x + d.x * far, y: S.y + d.y * far, z: S.z + d.z * far };
+  V.apartOff = FCAM_APART_AGAIN_S; if (far < FCAM_MIN * 1.5 || fcamFill(P, S, FCAM_FILL_MOST) >= FCAM_FILL_MOST) return false;
+  V.p.x = P.x; V.p.y = P.y; V.p.z = P.z; const g = exploreCam.goal; g.yaw += fcamWrapAngle(y - g.yaw); exploreCam.cur.yaw = V.yaw = V.stepYaw = g.yaw; V.bias = b; V.turnTo = null; V.yawV = 0; V.stuckT = V.fillT = V.wayT = V.wayTo = 0; V.cuts++;
+  return true;
+}
 // Right behind him is no room (he came out of a door and turned along the wall, or works with his back to one):
 // how far round, to the nearer side, the view has most of its length. 0: behind him is fine
 const FCAM_SIDES = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1];

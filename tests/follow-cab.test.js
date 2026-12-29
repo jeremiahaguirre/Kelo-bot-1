@@ -11,13 +11,13 @@ function world(things, lens, { leaf = null } = {}) {
   const scene = new THREE.Scene(), truck = new THREE.Group(); truck.add(box(9, 3, 2.4, 0, 1.7, 0)); if (leaf) { truck.add(leaf); truck.userData.door = leaf; truck.userData.doorOpen = 1.2; } scene.add(truck); things.forEach(o => scene.add(o)); scene.updateMatrixWorld(true);
   const view = { on: true, p: { ...lens }, s: { x: 0, y: 1.6, z: 0 }, base: 14, basePitch: 0.3, zoom: 1, cuts: 0, inside: false }, state = { riding: null, botRotY: 0, vehicles: [{ id: 'v1', name: 'truck', x: 0, z: 0 }] };
   const ctx = vm.createContext({ THREE, Math, Infinity, WeakMap, Map, Set, Float32Array, Array, Date, Object, state, scene, camera: new THREE.PerspectiveCamera(50, 1.6), vehicleMeshes: { v1: truck }, vehClimb: null, keloGroup: { position: V(2, 1, 0) }, fcamView: view, fcamState: { lastUserOrbitAt: 0, ridingId: null },
-    performance: { now: () => ctx.T }, T: 1000, KELO_CHEST_Y: 1.55, exploreCam: { goal: { yaw: 0 }, cur: { yaw: 0 } }, FCAM_ORBIT_MS: 3000, fcamClimbsOut: () => null, keloCabBoarding: () => false, exploreGroundAt: () => 0, exploreSolidGroundAt: () => 0, fcamRoomAt: () => null, fcamTownRoom: () => null, fcamInBox: () => true, boardingSpot: () => ({ x: 2, z: 2.6 }),
+    performance: { now: () => ctx.T }, T: 1000, KELO_CHEST_Y: 1.55, fcamFades: new Map(), exploreCam: { goal: { yaw: 0 }, cur: { yaw: 0 } }, FCAM_ORBIT_MS: 3000, fcamClimbsOut: () => null, keloCabBoarding: () => false, exploreGroundAt: () => 0, exploreSolidGroundAt: () => 0, fcamRoomAt: () => null, fcamTownRoom: () => null, fcamInBox: () => true, boardingSpot: () => ({ x: 2, z: 2.6 }),
     fcamBoxes: [], fcamOpened: new Map(), fcamSolid: () => true, fcamRay: new THREE.Raycaster(), fcamRayO: V(), fcamRayD: V(), fcamHits: [], EXPLORE_ARM_HARD: 0.35, EXPLORE_ARM_KEEP: 0.5, BOARD_OPEN: 1.25, fcamVehicleOf: o => { for (; o; o = o.parent) if (o === truck || o.userData.veh) return o; return null; },
     EXPLORE_ARM_AXES: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(([x, y, z]) => ({ x, y, z })) });
   const explore = fs.readFileSync(path.join(__dirname, '../js/explore.js'), 'utf8'), i = explore.indexOf('function exploreArmLensClear('), lensClear = explore.slice(i, explore.indexOf('\n    }', i) + 6);
   vm.runInContext(cut('function fcamWrapAngle(', 'function fcamNoteUserOrbit') + cut('const fcamGeos', '// A whole city was thrown away') + cut('function fcamClear(', '// Which way is behind him') + lensClear + '\n' + cut('const FCAM_CAB =', '// Where the view belongs on foot')
     + 'const fcamHouseBehind = () => false;\n' + cut('const fcamTurnShut', '// Right behind him is no room') + 'const FCAM_OUT = { dist: 6.2, pitch: 0.24 }, FCAM_IN = { dist: 3.7, pitch: 0.15 };\n'
-    + 'globalThis.look = (truckToo = true) => { const l = []; scene.traverse(o => { if (o.isMesh && (truckToo || !(fcamVehicleOf(o) === vehicleMeshes.v1))) l.push(o); }); fcamLook(l); }; globalThis.R = { C: fcamCab, step: fcamCabStep, lens: fcamCabLens, way: fcamWayRound, steep: fcamCabSteep, cab: fcamCabWay, behind: fcamBehindIt, sees: fcamCabSees };', ctx);
+    + 'globalThis.look = (truckToo = true) => { const l = []; scene.traverse(o => { if (o.isMesh && (truckToo || !(fcamVehicleOf(o) === vehicleMeshes.v1))) l.push(o); }); fcamLook(l); }; globalThis.R = { C: fcamCab, step: fcamCabStep, lens: fcamCabLens, way: fcamWayRound, steep: fcamCabSteep, cab: fcamCabWay, apart: fcamApart, fill: fcamFill, behind: fcamBehindIt, sees: fcamCabSees, cast: fcamCast };', ctx);
   return { ctx, view, scene, truck };
 }
 function climbOut(w) {
@@ -64,4 +64,11 @@ test('while the place is still looked for the lens stays where it is, and no oth
   const w = world([], { x: 9, y: 4, z: 9 }), p = { ...w.view.p }; w.ctx.look(false); w.ctx.R.C.on = false; w.ctx.vehClimb = { id: 'v1', dir: 'in', from: { x: 2, z: 2.6 }, to: { x: 2, z: 0 } }; w.ctx.state.riding = 'v1'; let waited = 0;
   for (let i = 0; i < 60 && !w.ctx.R.C.spot; i++) { w.ctx.T += 33; assert.ok(w.ctx.R.step(1 / 30), 'handed over at ' + i); if (w.ctx.R.C.wait) { waited++; w.ctx.R.lens(w.view, { x: 2, y: 1.6, z: 2.6 }, 1 / 30); assert.deepEqual({ ...w.view.p }, p); } }
   assert.ok(w.ctx.R.C.spot, 'none found after ' + waited);
+});
+test('he outside, the lens shut in the shed with its place free: one cut to his open side after 0.7 s; not where the wall fades, nor again at once', () => {
+  const go = fades => { const w = world([box(12, 6, 0.3, 0, 3, 3), box(12, 0.3, 6, 0, 6, 6)], { x: 0, y: 3, z: 6 }), V = w.view, S = { x: 0, y: 1.6, z: 0 }; w.truck.position.set(0, 0, -200); w.scene.updateMatrixWorld(true); w.ctx.look();
+    Object.assign(V, { s: S, back: 0, bias: 0, inside: false, leave: null, rideT: 0, fillT: 0, cuts: 0 }); Object.assign(w.ctx.exploreCam.cur, { yaw: 0, dist: 6 }); Object.assign(w.ctx, { fcamOpenSide: () => Math.PI, fcamHouseAt: () => Infinity, fcamFadeable: () => fades, FCAM_MIN: 1.4 }); const cast = (o, d, a, b) => w.ctx.R.cast(o, d, a, b);
+    let t = 0; for (; t < 3 && !V.cuts; t += 0.12) { V.fillT = w.ctx.R.fill(V.p, S, 4) >= 4 ? V.fillT + 0.12 : 0; w.ctx.R.apart(V, S, 0.12, cast); } return { t, V, again: w.ctx.R.apart(V, S, 0.12, cast), seen: w.ctx.R.fill(V.p, S) }; };
+  const r = go(false); assert.equal(r.V.cuts, 1); assert.ok(r.t > 0.6 && r.t < 1.1, 'after ' + r.t); assert.ok(r.V.p.z < 0, 'on the open side'); assert.equal(r.seen, 0); assert.equal(r.again, false);
+  assert.equal(go(true).V.cuts, 0);
 });

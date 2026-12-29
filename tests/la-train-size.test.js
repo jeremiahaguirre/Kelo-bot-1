@@ -76,3 +76,17 @@ describe('LA train: platforms and the end of the track', () => {
     doorsFromMiddle().forEach(d => assert.ok(Math.abs(d) + CAR.doorW / 2 <= len / 2));
   });
 });
+
+// BUG-668: on a bend the other car's end came through the end wall
+it('LA train: the cars keep clear of each other where the line turns 21 degrees at one point', () => {
+  const half = CAR.len / 2 - CAR.short, hw = CAR.w / 2, at = s => (s <= 0 ? { x: s, z: 0 } : { x: s * Math.cos(0.367), z: s * Math.sin(0.367) });
+  let least = 9;
+  for (let s = -10; s < 90; s += 0.5) {
+    const cars = [0, 1].map(i => { const o = s - i * (CAR.len + CAR.gap), a = at(o - 4.2), b = at(o - CAR.len + 4.2), l = Math.hypot(a.x - b.x, a.z - b.z); return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, c: (a.x - b.x) / l, s: (a.z - b.z) / l }; });
+    for (const [A, B, e] of [[cars[0], cars[1], 1], [cars[1], cars[0], -1]]) for (const w of [-hw, hw]) {
+      const x = B.x + B.c * half * e - B.s * w - A.x, z = B.z + B.s * half * e + B.c * w - A.z, along = -(x * A.c + z * A.s) * e, side = -x * A.s + z * A.c;
+      if (Math.abs(side) < hw) least = Math.min(least, along - half);
+    }
+  }
+  assert.ok(least > 0.2, `the nearest corner is ${least.toFixed(2)} from the other car's end`);
+});

@@ -37,7 +37,7 @@ KELO_DOORS.mixer = KELO_DOORS.dumptruck;   // (the same cab)
 // (little room beside it, the Workshop's roller curtain, a fuel pump: a door 0.85 rad open, and he nearer to it all the way, keloDoorRoom)
 KELO_DOORS.pickup.tight = { ...KELO_DOORS.pickup, open: 0.85, way: [[0, -0.42, -1.25], [0.35, -0.23, -1.60], [0.85, 0.02, -1.87]], via: [-0.02, -1.86], at: [0.12, -1.32] };
 const KELO_DOOR = { near: 0.03 * 1.6, arm: 0.43 * 1.6, rate: 2.3, round: 1.1, walk: 1.4 * 1.6, reachS: 0.32, late: 2500, foot: 0.13 * 1.6, stepS: 0.24, letS: 0.3, shove: 2.4, deck: 0.25 * 1.6, soon: 0.06, nearer: 0.08 * 1.6 };
-const KELO_DOOR_FAR = { aurora_borealis: 0.35 };   // units further from the machine than the handle asks for: where he comes to it and where he is when he has shut it
+const KELO_DOOR_FAR = { aurora_borealis: 0.55, okanagan_pine: 0.9, autumn_maple: 0.35 };   // units further from the machine than the handle asks for: where he comes to it and where he is when he has shut it
 const KELO_DOOR_TUCK = [0, 0, 0];   // (his hand close by his chest as he goes round the door's edge)
 let keloDoor = null;   // { m, K, D, dir, part: 'walk' | 'climb' | 'done', ... }
 // Where he looks as he walks round the open door and shuts it from the ground: [aside, + away from the hand on it; up is under 0], rad: js/kelo-ik.js. A door may have its own (`look`)
@@ -293,7 +293,7 @@ if (typeof updateVehicles === 'function' && typeof keloCabOf === 'function') {
       if (S.part === 'walk') R.l = R.r = null; if (S.on && S.K.back && S.part === 'climb') keloCabBarHeld(S.s); if (S.on && S.part !== 'done') R.sure = S.s, R[S.s] = keloDoorHandAt(S, S.p || (S.p = new THREE.Vector3())); return R;
     };
   // He gets in from where he stands to take the handle
-  // (with antlers a step further out: he turned round there and they went 10 to 22 cm through the tank's box beside the door)
+  // (with antlers or a wide hat a step further out: he turned round there and they went 10 to 22 cm through the tank's box beside the door)
   const doorBaseSpot = boardingSpot;
   boardingSpot = function (v) {
       const p = doorBaseSpot(v), m = p && v && vehicleMeshes[v.id], K = m && keloDoorOf(m); if (!K || K.perch) return p;

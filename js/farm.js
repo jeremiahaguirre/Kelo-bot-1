@@ -2170,7 +2170,7 @@ function farmStandTop(r) {
 function farmStandPlace(r, k) { const [x, z] = FARM_STAND_CRATE.out[k], at = farmStandSpot(r); return new THREE.Vector3(at.x + x * FARM_U, farmStandTop(r) + 0.004, r.z + r.hd * 0.9 - z * FARM_U); }
 async function farmStandStock(r) {
       if (typeof carriedObject !== 'undefined' && carriedObject) setCarriedObject(null, 0, { stow: true });
-      if (!farmStandCrate) await Promise.race([farmStandCrateShow(), new Promise(q => setTimeout(q, 8000))]);
+      if (!farmStandCrate) await Promise.race([farmStandCrateShow(), farmPause(8000)]);
       const C = farmStandCrate; if (!C || !C.group.parent) { await farmPause(3000); return; }
       const full = Object.values(C.goods).some(n => n.visible), spot = farmStandSpot(r); state.targetPos = { ...spot }; await farmUntil(() => Math.hypot(state.botPos.x - spot.x, state.botPos.z - spot.z) < 0.12, 2500);
       for (const k of full ? FARM_STAND_CRATE.goods : FARM_STAND_CRATE.goods.slice(-3)) {   // (nothing in the crate: three that stand there are taken up and set straight)

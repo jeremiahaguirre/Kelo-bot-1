@@ -829,7 +829,7 @@ function solidShutIn(p = state.botPos) {
       console.warn(`Shut in at ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: ${again ? 'still no way out, he is let through' : 'the map round him is made anew'}. Moved things near him: ${H.log[H.log.length - 1].stood.join('; ') || 'none'}`);
       if (again) { H.anew = null; solid.loose = { ...from, at: now }; } else {
         H.anew = { ...from, at: now };
-        for (const [o, K] of solid.recs) if (K.list.some(r => r.b[0] < from.x + SOLID_YARD.NEAR && r.b[3] > from.x - SOLID_YARD.NEAR && r.b[2] < from.z + SOLID_YARD.NEAR && r.b[5] > from.z - SOLID_YARD.NEAR)) { K.list.forEach(solidOut); solid.recs.delete(o); }
+        solidLookAnew(from.x, from.z);   // (in place: taken off the list, a wall was none until it was found again, and he went through it)
         solidYard.known = new WeakSet(); solidYard.doors.clear(); solid.restTill = 0;
       }
       solidYardClear(); solidYard.from = null; solidYard.job = null;

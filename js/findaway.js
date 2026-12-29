@@ -8,7 +8,7 @@
 //   - only shut for WAY.LONG_MS he may do something else: the job is kept (state.wayKept) and comes first again as soon as there is a way.
 // The wheel has rules of its own (js/driving.js).
 const WAY = { AGAIN_MS: 3000, SLOW_MS: 6000, LONG_MS: 5 * 60000, NEAR: 1.2, LOOK_MS: 15000 };
-const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null };   // outside
+const wayOut = { on: false, x: 0, z: 0, since: 0, last: 0, until: 0, n: 0, bare: null, title: '', card: '', skip: null, look: null, looked: -1e9 };   // outside
 let wayOther = 0;          // (> 0: the caller of this walk has another way and is told at once)
 let wayJob = null;         // what he is at: { key, fn } (js/loopguard.js tryActivity)
 let wayLookAt = 0;
@@ -38,7 +38,7 @@ function wayHold(why, now = performance.now()) {
       H.on = true; H.n++; H.until = now + (why === 'stuck' && H.n < 3 ? 500 : H.n < 6 ? WAY.AGAIN_MS : WAY.SLOW_MS);
       return true;
     }
-function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; }
+function wayLetGo() { wayCardOff(wayOut); wayOut.on = false; wayOut.since = 0; wayOut.look = null; }
 // Each step of his: does he stand and wait? When the time is up the way is planned anew by js/scene.js nextPathDirection itself
 function wayStands(now = performance.now()) {
       const H = wayOut, t = state.targetPos;
@@ -51,6 +51,10 @@ function wayStands(now = performance.now()) {
         if (!H.bare) { H.skip = { x: t.x, z: t.z, at: now }; wayLetGo(); walkGiveUp('no-path'); return true; }
         wayCard(H, 'taking another way');
       }
+      // (shut in on every side? All the ground he can reach is gone over, a little a step; only then js/solid.js solidShutIn, which lets him out. Asked
+      // at every try it took him, before a wall in the open, for shut in, and he went through that wall)
+      if (H.n > 1 && !H.look && now - H.looked > 15000 && typeof solidWayOutSteps === 'function') { H.looked = now; const p = state.botPos; H.look = solidWayOutSteps({ x: p.x, z: p.z }, keloFloorAt(p.x, p.z), []); }
+      if (H.look) { const t0 = performance.now(); let r; do r = H.look.next(); while (!r.done && performance.now() - t0 < 1); if (!r.done) return true; H.look = null; if (r.value && r.value.through) solidShutIn(state.botPos); }
       if (now < H.until) return true;
       H.on = false; currentPathKey = '';
       return false;

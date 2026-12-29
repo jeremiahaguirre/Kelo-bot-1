@@ -67,3 +67,7 @@ test('at the wheel nothing of this comes in: a drive given up ends as before, wh
   }
   const run = outside(); run('stepOn(40)'); assert.equal(run('keloSeeingTo()'), true); run("state.riding = 'v1'"); assert.equal(run('keloSeeingTo()'), false, 'a wait on foot does not hold up a drive');
 });
+test('outside, held before a wall in the open: the way out for one shut in on every side is not even asked for', () => {
+  const run = outside(); run('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { way: [] }; }; stepOn(120)'); assert.equal(run('asked'), 0); assert.equal(run('keloSeeingTo()'), true);
+  const shut = outside(); shut('var asked = 0; solidShutIn = () => { asked++; }; solidWayOutSteps = function* () { yield; return { inside: [], through: { x: 0, z: 0 }, way: [] }; }; stepOn(60)'); assert.ok(shut('asked') >= 1);
+});

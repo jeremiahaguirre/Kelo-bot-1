@@ -3430,7 +3430,6 @@ function walkGiveUp(why) {
       const p = state.botPos;
       if (typeof wayHold === 'function' && wayHold(why)) {   // (he stays with it and looks for another way: js/findaway.js)
         currentPath = []; currentPathKey = ''; walkStuck.fails = 0; walkStuck.key = '';
-        if (why === 'no-path' && typeof solidShutIn === 'function') solidShutIn(p);
         return;
       }
       state.walkBlocked = { x: Math.round(state.targetPos.x * 10) / 10, z: Math.round(state.targetPos.z * 10) / 10, at: Date.now(), why };

@@ -148,3 +148,11 @@ test('BUG-684: nearer to a machine than his body is thick and no way from there:
   assert.equal(ctx.wayStepOut({ x: 0, z: 2.5 }, to), null, 'with room round him it is not his affair');
   vm.runInContext('findPath = (p, to) => { currentPathPartial = true; return []; }', ctx); assert.equal(ctx.wayStepOut(from, to), null); assert.equal(vm.runInContext('currentPathPartial', ctx), true);
 });
+test('BUG-684: where the planner wants more room than his body has, he goes the way the look over the ground found, up to the first spot the planner knows a way from', () => {
+  const run = outside(), r = JSON.parse(run(`(() => { const to = { x: 30, z: 0 }, asked = []; findPath = (p, q) => { asked.push(p.x); currentPathPartial = p.x < 5; return [{ x: q.x, z: q.z }]; }; walkSqueezeTo = null; wayOut.body = null;
+    wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let n = 0; while (!wayBodyTry(wayOut.body)) n++; const far = wayBodyGo({ x: 3, z: 0 }, to), way = wayBodyGo({ x: 0, z: 0 }, to), sq = { ...walkSqueezeTo }, again = wayBodyGo({ x: 0, z: 0 }, to);
+    currentPath = []; wayFrame(); const let0 = walkSqueezeTo;
+    findPath = () => { currentPathPartial = true; return []; }; wayBody({ way: [{ x: 4, z: 1 }, { x: 40, z: 1 }] }, { x: 0, z: 0 }, to); let k = 0; while (!wayBodyTry(wayOut.body) && k < 50) k++; return JSON.stringify({ n, far, way, sq, again, let0, k, none: wayOut.body, asked }); })()`));
+  assert.equal(r.far, null, 'only from where the look began'); assert.deepEqual(r.way[0], { x: 4, z: 1 }); assert.ok(r.way[1].body && r.way[1].x >= 5 && r.way[1].x < 7, JSON.stringify(r.way)); assert.deepEqual(r.way[2], { x: 30, z: 0 });
+  assert.equal(r.sq.body, true); assert.equal(r.again, null); assert.equal(r.let0, null, 'off that way he has all his room again'); assert.equal(r.none, null); assert.ok(r.k < 12 && r.asked.length < 12);
+});

@@ -457,6 +457,24 @@ function farmBoomFree(b, r) {
       const len = 11 * FARM_U, h = b.parent.rotation.y + r, s = b.userData.fold.side, c = b.parent.localToWorld(b.position.clone()), ux = Math.sin(h) * s, uz = Math.cos(h) * s;
       return vsInDrawn([{ x: c.x + ux * len / 2, z: c.z + uz * len / 2, ux, uz, hl: len / 2, hw: 0.3, y0: c.y - 0.4, y1: c.y + 0.6 }]).max <= 0;
     }
+// What hangs behind goes up and down with the ground under its own wheels, turned about the hitch: held level it stood 0.86 u in the ground on the
+// farm lane's ramp. `back`: how far behind the hitch it stands on the ground, its wheels, or without any four fifths of its length
+const FARM_PITCH = { MOST: 0.25, PER_U: 0.12 };
+function farmPitchBack(m) {
+      const U = m.userData; if (U.pitchBack && U.pitchOf === m.children.length) return U.pitchBack;
+      const at = new THREE.Vector3(), inv = new THREE.Matrix4(), xs = []; m.updateMatrixWorld(true); inv.copy(m.matrixWorld).invert();
+      const wheels = new Set(U.wheels || []); m.traverse(o => { if (o.userData.wheelRadius) wheels.add(o); });
+      for (const w of wheels) xs.push(at.setFromMatrixPosition(w.matrixWorld).applyMatrix4(inv).x);
+      let x = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+      if (x > -1) { const lo = vsMeasure(m).flatMap(q => q.boxes.map(b => vsRel(q.node, m, inv).elements[12] + b[0])); x = lo.length ? 0.8 * Math.min(...lo) : 0; }
+      U.pitchOf = m.children.length; return (U.pitchBack = Math.max(1, -x));
+    }
+function farmToolPitch(m, p) {
+      const L = farmPitchBack(m), a = m.rotation.y, was = m.userData.pitchAt, d = was ? Math.hypot(p.x - was.x, p.z - was.z) : 9;
+      const want = Math.max(-FARM_PITCH.MOST, Math.min(FARM_PITCH.MOST, Math.asin(Math.max(-1, Math.min(1, (getAnalyticalGroundHeight(p.x, p.z) - getAnalyticalGroundHeight(p.x - Math.cos(a) * L, p.z + Math.sin(a) * L)) / L)))));
+      const now = m.userData.pitch || 0, step = d > 4 ? 9 : d * FARM_PITCH.PER_U + 1e-3;   // (no jerk at a crease in the ground)
+      m.userData.pitchAt = { x: p.x, z: p.z }; m.rotation.order = 'YXZ'; m.rotation.z = m.userData.pitch = now + Math.max(-step, Math.min(step, want - now));
+    }
 function farmImplFrame(now) {
       const F = state.farm;
       if (!F || !farmGroup) return;
@@ -482,6 +500,7 @@ function farmImplFrame(now) {
         const yaw = vm.rotation.y;
         m.position.set(p.x, getAnalyticalGroundHeight(p.x, p.z), p.z);
         m.rotation.set(0, key === FARM_TRAIL.impl ? farmTrailYaw(m, yaw + Math.PI / 2, p) - Math.PI / 2 : yaw, 0);
+        if (anchorKey === 'hitch') farmToolPitch(m, p);
         const last = farmImplState.lastPos, d = last ? Math.hypot(p.x - last.x, p.z - last.z) : 0;
         farmImplState.lastPos = { x: p.x, z: p.z };
         // (the sprayer blows while it is between the trees itself, not as he turns before them)
@@ -1114,9 +1133,9 @@ function farmTurnTool(me) {
       if (!tool || !anchor) return false;
       const offset = anchor.getWorldPosition(new THREE.Vector3()).sub(vm.position);
       const c = Math.cos(vm.rotation.y), s = Math.sin(vm.rotation.y);
-      const yaw = tool.rotation.y;
+      const yaw = tool.rotation.y, lean = tool.rotation.z;   // (measured level: the room he plans with is the same on a slope)
       try {
-        tool.rotation.y = 0;
+        tool.rotation.y = 0; tool.rotation.z = 0;
         tool.updateMatrixWorld(true);
         const { min, max } = tool.children && tool.isObject3D ? farmSeenBox(tool) : new THREE.Box3().setFromObject(tool);
         if (!(max.x > min.x && max.z > min.z)) return false;
@@ -1126,7 +1145,7 @@ function farmTurnTool(me) {
           cx: c * offset.x - s * offset.z + (min.x + max.x) / 2 - tool.position.x,
           side: s * offset.x + c * offset.z + (min.z + max.z) / 2 - tool.position.z };
       } finally {
-        tool.rotation.y = yaw;
+        tool.rotation.y = yaw; tool.rotation.z = lean;
         tool.updateMatrixWorld(true);
       }
     }

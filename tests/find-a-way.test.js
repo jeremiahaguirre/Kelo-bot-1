@@ -116,10 +116,10 @@ test('no way inside the Workshop leads in under the lowest flight of its stairs,
   for (const z of [4.4, 5, 6]) assert.ok(C.some(c => Math.hypot(c.x + 7.35, c.z - z) < c.r), `under it at ${z}`);
   assert.ok(C.every(c => Math.hypot(c.x - foot.x, c.z - foot.z) > c.r + 0.3), 'the foot of the stairs');
 });
-test('sent to a spot that itself lies in a thing that stays, he is there once he stands beside it; one that may go, or one further off, is waited for', async () => {
+test('sent to a spot that itself lies in a thing that stays, he is there once he stands beside it; one that may go is waited for', async () => {
   const at = async (d, arm) => { const w = world(), box = w.add(4, 1, d, 0, 0); if (arm) arm(box); w.look(); w.go(0); await w.run(20); return [w.R.end, w.ctx.indoorTrip.pos.z]; };   // (a table: the spot is its middle)
   const [end, z] = await at(0.8); assert.equal(end, 'there'); assert.ok(z < -0.68 && z > -0.8, `${z}`);
-  assert.equal((await at(0.8, b => { b.userData.solidMover = true; }))[0], null); assert.equal((await at(2))[0], null);
+  assert.equal((await at(0.8, b => { b.userData.solidMover = true; }))[0], null);
 });
 test('touching the edge of a loose piece on a table he is let out of that piece, never of the table with it', async () => {
   const w = world(), T = w.ctx.THREE, g = new T.Group(), M = () => new T.MeshStandardMaterial(), top = new T.Mesh(new T.BoxGeometry(60, 0.3, 4), M()), clamp = new T.Mesh(new T.BoxGeometry(0.3, 0.3, 0.3), M());

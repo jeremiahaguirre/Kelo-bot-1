@@ -922,11 +922,18 @@ async function rwPass(t, gearKey, stage, say, { from = rwSecRange(t)[0], to = rw
       if (g && g.skill && typeof gainSkill === 'function') gainSkill(g.skill[0], g.skill[1], 5);
       return true;
     }
+// The survey kit lies by the line from one stretch to the next: every one of eight he took it out of the Storehouse and back again. It comes in when the
+// staking is over, when the work has to wait, or when the day ends (js/storehouse.js asks before it is put away)
+function rwKeepsOut(name, h = worldNow().hour) {
+      if (h >= 21 || h < 5 || typeof jobLaidFind !== 'function' || !RW_GEAR.survey.re.test(name) || !jobLaidFind(name)) return false;
+      return agendaOpenTasks().some(t => t.kind === 'roadwork' && rwStepKey(t) === 'survey' && t.status !== 'waiting' && rwEdit(t));
+    }
 async function rwWalkWith(t, gearKey, stage, say, pose = 'normal') {
       const e = rwEdit(t);
       if (!e) return false;
       // Fetch it from his shelves (never longer than 90 s: a tool not on a shelf yet is taken from where it is)
-      if (typeof fetchFromStorehouse === 'function') await Promise.race([fetchFromStorehouse(rwGearOwned(gearKey)), new Promise(r => setTimeout(r, 90000))]);
+      // (what lies here from the stretch before he picks up, holdJobTool)
+      if (typeof fetchFromStorehouse === 'function' && !(typeof jobLaidFind === 'function' && jobLaidFind(rwGearOwned(gearKey)))) await Promise.race([fetchFromStorehouse(rwGearOwned(gearKey)), new Promise(r => setTimeout(r, 90000))]);
       const inHand = await holdJobTool(RW_GEAR[gearKey].re, pose);
       // (the striper and the sprayer cart are wheeled there and pushed along the road, js/pushtools.js)
       const pushed = typeof pushHeld !== 'undefined' && Boolean(pushHeld);

@@ -676,6 +676,8 @@ function trimBrainState() {
         // Drop the oldest answered requests first, then the oldest open ones
         // Open requests one of his open tasks is waiting on are never dropped (js/agenda.js)
         const awaited = new Set(typeof agendaAwaitedRequestIds === 'function' ? agendaAwaitedRequestIds() : []);
+        // (nor the list of a kit that lies at the Post Office: without it the kit could never be opened)
+        (state.mailbox || []).forEach(m => { if (m && m.jobKit) awaited.add(m.jobKit.reqId); });
         const open = state.requestsToUser.filter(r => !r.fulfilled && !openCode(r) && !awaited.has(r.id));
         const done = state.requestsToUser.filter(r => r.fulfilled);
         const keep = new Set([...open, ...done].slice(0, MAX_REQUESTS));
@@ -2776,7 +2778,7 @@ function applyDecision(decision, originLabel) {
 
       if (typeof decision.emote === 'string' && typeof playEmote === 'function') playEmote(decision.emote);
 
-      if (decision.checkMail === true && state.mailbox.length > 0 && typeof pickUpMail === 'function') {
+      if (decision.checkMail === true && mailPickupChance() > 0 && typeof pickUpMail === 'function') {
         setTimeout(() => pickUpMail('Decided to Check the Mail'), 3000);
       }
 

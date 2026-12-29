@@ -1,0 +1,6 @@
+// The LA button (BUG-664) pressed while he is busy: he goes when he is done
+module.exports = { 'x:labutton': { day: 200, run: `(async () => {
+  const L = [], T = window.__clock, t0 = T.now, say = s => L.push(((T.now - t0) / 1000).toFixed(0) + ' s ' + s), B = [...document.querySelectorAll('button')].filter(b => /take the train to LA/i.test(b.textContent)); say('buttons ' + B.map(b => (b.id || '?') + ':' + b.textContent.trim().slice(0, 40)).join(' ; '));
+  let done = 0; state.isBusy = true; state.moodTitle = 'Checking the bench'; const end = T.now + 30000; const names = Object.keys(window).filter(k => /^laAsk/.test(k)).concat(typeof laAskPress === 'function' ? 'laAskPress' : []); say('functions ' + names.join());
+  if (B[0]) B[0].click(); say('pressed, phase ' + laTrip.phase + ', button says ' + (B[0] ? B[0].textContent.trim().slice(0, 60) : '-')); while (T.now < end) { await wait(500); if (laTrip.phase !== 'home' && !done) { say('LEFT WHILE BUSY ' + laTrip.phase); done = 1; } } state.isBusy = false; say('done with his job, phase ' + laTrip.phase);
+  let last = laTrip.phase; for (let i = 0; i < 1800 && laTrip.phase !== 'la'; i++) { await wait(500); if (laTrip.phase !== last) say('phase ' + (last = laTrip.phase) + ' "' + state.moodTitle + '"'); } say('end phase ' + laTrip.phase); return L.join(' || '); })()` } };

@@ -1,5 +1,7 @@
 // BUG-661 played: the weld on the gate hinge without wire and gas (XJ=<this> node all-jobs-xj.cjs --only '^x:weldlack')
+const SRC = require('fs').readFileSync('/home/user/Kelo-bot-1/js/groundwork.js', 'utf8').match(/^function groundworkReady[\s\S]*?^    \}/m)[0].replace('function groundworkReady', 'function');
 module.exports = { 'x:weldlack': { prep: 'farm', day: 185, run: `(async () => {
+  groundworkReady = ${SRC}; missingForJob = (key, job = GROUND_JOBS[key]) => (job ? [...job.tools.filter(t => !hasItem(t.re)).map(t => ({ ...t, kind: 'tool' })), ...job.materials.filter(m => !hasItem(m.re)).map(m => ({ ...m, kind: 'material' }))] : []);   // (the prepared farm says yes to everything: the game's own again)
   const L = [], M = WELD_CONSUMABLES.mig.steel, X = farm2State(), all = farm2Chores, T = window.__clock, t0 = T.now, say = s => L.push(((T.now - t0) / 1000).toFixed(0) + ' s ' + s);
   state.jobKnowledge = state.jobKnowledge || {}; state.jobKnowledge.weld_mig = { at: Date.now() }; state.requestsToUser = []; state.mailbox = [];
   M.forEach(m => { let n; for (let i = 0; i < 20 && (n = hasItem(m.re)); i++) forgetItem(n); });

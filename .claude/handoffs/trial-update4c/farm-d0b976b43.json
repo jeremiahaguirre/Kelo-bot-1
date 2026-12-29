@@ -1,0 +1,2784 @@
+{
+ "farm2:FeedHens": {
+  "main": {
+   "r": "true",
+   "s": 109.2,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-168",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 75,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 119,
+   "title": "Filling the hen feeder",
+   "says": "My own grain is gone, so it is bought layer ration this time: 48 kg in the feeder.",
+   "at": "390,-172",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 102,
+    "ev": [],
+    "on": [
+     "he | farmBuilding:barn < farm | 384.8,1.23,-97.17 | 4 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:SellSurplus": {
+  "main": {
+   "r": "true",
+   "s": 358.7,
+   "title": "Seeing the hauler out",
+   "says": "Daisy walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 57.63,
+    "other": 0,
+    "walked": 135,
+    "ev": [
+     "vehicle livestock hauler, trailer 278.3,-22 25.1 452.6",
+     "vehicle livestock hauler 425.6,-38.9 13.4 298.1",
+     "vehicle livestock hauler, trailer 425.6,-35.2 7.23 369",
+     "vehicle livestock hauler, trailer 402.7,-52.8 4.47 476.4",
+     "vehicle livestock hauler 398.9,-48.3 2.6 296.7",
+     "vehicle livestock hauler 425.6,-24.4 2.6 298.1"
+    ],
+    "on": [
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.16 | 297.7 | 7.07",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.02 | 193.3 | 4.8",
+     "livestock hauler, trailer | farmImpl:disc < farm | 425.6,1.3,-30.03 | 332.6 | 4",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-32.4 | 294.3 | 3.87"
+    ]
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 352.4,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 22.43,
+    "other": 0,
+    "walked": 133,
+    "ev": [
+     "vehicle livestock hauler, trailer 296.2,-22 22.43 452.4"
+    ],
+    "on": [
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 424.16,1.3,-26.24 | 360 | 0.67",
+     "livestock hauler, trailer | cattle:dairy1 < farm2 < farm | 312.44,0.73,-23.89 | 355.7 | 0.63",
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 425.6,1.3,-42.83 | 354.6 | 0.6",
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 425.6,1.3,-40.37 | 354.6 | 0.6"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:CollectEggs": {
+  "main": {
+   "r": "true",
+   "s": 299.6,
+   "title": "Packing eggs",
+   "says": "Washed, candled, sized: 5 dozen into cartons and into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 45,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 326.7,
+   "title": "Into the cooler",
+   "says": "Cartons on the shelf at one degree, the date on every lid.",
+   "at": "333,-148",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 59,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:FeedReview": {
+  "main": {
+   "r": "true",
+   "s": 110.3,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 16.2 t of hay and 2.2 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "369,-140",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 2.07,
+    "other": 0,
+    "walked": 91,
+    "ev": [
+     "vehicle livestock hauler, trailer 264.4,-22 2.07 364.5"
+    ],
+    "on": [
+     "livestock hauler, trailer | farm2dairyBody < farm2 < farm | 274.29,0.05,-22 | 297.4 | 0.6",
+     "livestock hauler, trailer | farm2dairyHead < farm2 < farm | 274.96,0.05,-22 | 364.5 | 0.6",
+     "livestock hauler, trailer | farm2dairyLegs < farm2 < farm | 274.29,0.05,-22 | 279.4 | 0.6",
+     "livestock hauler, trailer | farm2dairyLegs < farm2 < farm | 276.98,0.05,-22 | 98 | 0.6"
+    ]
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 120.7,
+   "title": "The winter feed budget",
+   "says": "Feed budget for the next 330 days: 16.2 t of hay and 2.2 t of grain. In the shed: 6.9 t of hay; in the bins: 0 t of corn and wheat. So: sell",
+   "at": "382,-151",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 102,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:MoveHerd out": {
+  "build": {
+   "r": "true",
+   "s": 148.1,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 188,
+    "ev": [
+     "he 436.2,-76.5 0.07 11"
+    ],
+    "on": [
+     "he | cattle:dairy1 < farm2 < farm | 436.22,1.15,-76.46 | 11 | 0.07"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 211,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 157,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:from the start": {
+  "build": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "no plan: null",
+   "s": 0,
+   "title": "Turning the herd out",
+   "says": "East gate open: the cows go up the field road past the bins, across the yard and in at the pasture gate.",
+   "at": "388,-182",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:FeedCattle": {
+  "main": {
+   "r": "true",
+   "s": 503,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.57,
+    "veh": 0,
+    "other": 0,
+    "walked": 505,
+    "ev": [
+     "he 331.2,-90.7 2.3 12.5",
+     "he 331,-88.3 2.27 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 480.1,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "206 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 494,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:HealthCheck": {
+  "main": {
+   "r": "true",
+   "s": 135.3,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 3.3 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 67,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 134.5,
+   "title": "Walking through the herd",
+   "says": "6 head. Condition 3.2 on average. Feet, eyes, manure all looked at. Bunk: 3.3 days; 30 hens laying about 0 a day.",
+   "at": "425,-63",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 65,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:BottleMilk": {
+  "build": {
+   "r": "true",
+   "s": 101.3,
+   "title": "Filling the bottles",
+   "says": "Four at a time under the spouts, then the caps on, then the next row.",
+   "at": "419,-95",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 34,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 1205.5,
+   "title": "Bottling milk",
+   "says": "300 L in the bulk tank at 3 °C. 300 L through the pasteurizer (63 °C for 30 minutes), cooled and bottled with the cream on top.",
+   "at": "424,-88",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 16,
+    "ev": [
+     "he 422.4,-75.4 0.07 12.5"
+    ],
+    "on": [
+     "he | farm2beefHead < farm2 < farm | 422.36,0.89,-75.13 | 12.5 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:SprayOrchard apple": {
+  "build": {
+   "r": "true",
+   "s": 510.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "339,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 774,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 524.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 774,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:Prune apple": {
+  "build": {
+   "r": "true",
+   "s": 1636,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "374,-234",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 960,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 1632.9,
+   "title": "Pruning the apple trees",
+   "says": "Tall spindle: the leader kept, any limb more than half its thickness cut back to a stub, nothing crowding the light.",
+   "at": "374,-234",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 957,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:SprayOrchard cherry": {
+  "build": {
+   "r": "true",
+   "s": 505.8,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "339,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 715,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 534.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Airblast sprayer down every alley, fan on, nozzles only on the tree side. Low drift, no wind.",
+   "at": "341,-160",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 734,
+    "ev": [
+     "he 340.6,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:Prune cherry": {
+  "main": {
+   "r": "true",
+   "s": 616,
+   "title": "Pruning the cherry trees",
+   "says": "Cherries on Gisela: thin the tops, keep the fruiting spurs, open the middle to the sun.",
+   "at": "374,-251",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 855,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 618.6,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "374,-251",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 868,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:sow hay": {
+  "build": {
+   "r": "true",
+   "s": 553.6,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Alfalfa and orchardgrass mix (60/40) at 18 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1102,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 530.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Alfalfa and orchardgrass mix (60/40) at 18 kg a hectare, 2.5 cm deep, packed in.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 1095,
+    "ev": [
+     "he 331.2,-90.7 2.3 12.5",
+     "he 331,-88.3 2.2 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:Pick cherry": {
+  "build": {
+   "r": "true",
+   "s": 455.1,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 874,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 435.9,
+   "title": "Into the cooler",
+   "says": "0 kg of cherries sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 859,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farmbuild:farmhouse": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the farmhouse\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the farmhouse\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:barn": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the big barn\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the big barn\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:shed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the machine shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the machine shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:workshop": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the workshop corner\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the workshop corner\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:bins": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain bins\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain bins\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:dryer": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain dryer and auger\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the grain dryer and auger\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:fueltank": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the fuel tank\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the fuel tank\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:stand": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the farm stand\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the farm stand\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:packshed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the packing shed and cooler\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the packing shed and cooler\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:hayshed": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the hay shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the hay shed\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farm2:Pick apple": {
+  "main": {
+   "r": "true",
+   "s": 973.9,
+   "title": "Into the cooler",
+   "says": "0 kg of apples sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1024,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 991.6,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1039,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:pack fruit": {
+  "main": {
+   "r": "true",
+   "s": 90,
+   "title": "Into the cooler",
+   "says": "120 kg of apples sorted, the bruised ones out for the cows, the rest into the cooler.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 113.1,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 19,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farmbuild:coop": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the chicken coop\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the chicken coop\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:milkhouse": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the milk house and robot milker\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the milk house and robot milker\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:stalls": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the barn stalls and feed alley\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the parts for the barn stalls and feed alley\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "farmbuild:well": {
+  "build": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the well and pump house\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  },
+  "main": {
+   "r": "{\"type\":\"delivery\",\"label\":\"the ready-mix and rebar for the well and pump house\"}",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": true
+  }
+ },
+ "quarry:shift": {
+  "main": {
+   "r": "machine out of reach",
+   "s": 730.7,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "touch": {
+    "he": 2.92,
+    "veh": 0,
+    "other": 0,
+    "walked": 963,
+    "ev": [
+     "he 53.6,-160.6 1.1 12.5",
+     "he 54.6,-160 1.03 10.4",
+     "he -249.7,-249.7 0.63 8.6",
+     "he -166.7,-177.7 0.1 6.9",
+     "he -250.4,-249.6 0.03 6.9",
+     "he -166.5,-179.8 0.03 3.2"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene | -249.69,14.58,-249.68 | 7.6 | 0.53",
+     "he | unnamed CylinderGeometry in the scene | -249.69,14.58,-249.68 | 8.6 | 0.53",
+     "he | unnamed CylinderGeometry in the scene | -249.69,14.58,-249.68 | 4.6 | 0.43",
+     "he | quarry | -166.68,0.06,-177.29 | 6.9 | 0.1"
+    ]
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 2038.1,
+   "title": "Shutting down the crusher",
+   "says": "I drilled and fired the face, loaded the shot rock with the excavator and hauled it to the crusher: 200 t of 20 mm aggregate, 120 t of grave",
+   "at": "-186,-199",
+   "free": true,
+   "touch": {
+    "he": 3.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 2652,
+    "ev": [
+     "he -46.4,-151 1.07 5.2",
+     "he -46.2,-151.2 1.03 5.7",
+     "he -232.9,-230.1 0.17 6.9",
+     "he -174.5,-250.2 0.13 12.5",
+     "he -243.6,-244.7 0.1 6.1",
+     "he -243.6,-244.7 0.07 5.3"
+    ],
+    "on": [
+     "he | cuff < leatherGlove left | -46.23,0.6,-151.19 | 5.7 | 1.73",
+     "he | welt < leatherGlove left | -46.23,0.6,-151.19 | 5.4 | 1.7",
+     "he | hide < leatherGlove left | -46.23,0.6,-151.19 | 4.7 | 1.63",
+     "he | cuff < leatherGlove left | -46.33,0.58,-151.11 | 5.2 | 0.37"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:cultivate": {
+  "build": {
+   "r": "true",
+   "s": 519.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the potato plot uprooted while they are small.",
+   "at": "339,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 693,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 488.5,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "S-tines between the rows, finger weeders in the row: the weeds in the potato plot uprooted while they are small.",
+   "at": "341,-160",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 668,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:mow": {
+  "build": {
+   "r": "true",
+   "s": 514.4,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the north field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1069,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 529.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Mowing the north field at first flower: the conditioner rolls crimp the stems so they dry as fast as the leaves.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.6,
+    "veh": 0,
+    "other": 0,
+    "walked": 1085,
+    "ev": [
+     "he 330.9,-88.3 2.3 12.5",
+     "he 331.2,-90.7 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:open the drip": {
+  "build": {
+   "r": "true",
+   "s": 38.3,
+   "title": "Setting the drip timer",
+   "says": "The potato plot: an hour in the morning and one in the evening.",
+   "at": "383,-164",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 32,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 38.3,
+   "title": "Opening the drip",
+   "says": "The potato plot is down to 20% soil moisture: valve open, the pump kicks on, 40 L a minute through the filter to the drip tape.",
+   "at": "388,-159",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 29,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:close the drip": {
+  "build": {
+   "r": "true",
+   "s": 30.8,
+   "title": "Setting the drip timer",
+   "says": "The potato plot off the timer.",
+   "at": "383,-164",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 2,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 30,
+   "title": "Closing the drip",
+   "says": "The potato plot is wet enough (20%): valve closed.",
+   "at": "388,-159",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:dead hens": {
+  "build": {
+   "r": "true",
+   "s": 94.8,
+   "title": "A sad job",
+   "says": "2 dead hens out of the run and the coop, into a bag for the deadstock bin.",
+   "at": "392,-165",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 10,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 92.3,
+   "title": "A sad job",
+   "says": "2 dead hens out of the run and the coop, into a bag for the deadstock bin.",
+   "at": "392,-165",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 5,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:treat": {
+  "build": {
+   "r": "true",
+   "s": 168.1,
+   "title": "Treating Daisy",
+   "says": "Strip the quarter, a CMT paddle: clinical mastitis. Intramammary antibiotic, her milk kept out of the tank for the withdrawal days.",
+   "at": "429,-75",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 73,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 166.8,
+   "title": "Treating Daisy",
+   "says": "Strip the quarter, a CMT paddle: clinical mastitis. Intramammary antibiotic, her milk kept out of the tank for the withdrawal days.",
+   "at": "422,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 64,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:move herd in": {
+  "build": {
+   "r": "true",
+   "s": 310,
+   "title": "Bringing the herd in",
+   "says": "The pasture is grazed down: back down the lane to the pen, the bunk, and the barn stalls at night.",
+   "at": "438,-71",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 351,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 380.8,
+   "title": "Bringing the herd in",
+   "says": "The pasture is grazed down: back down the lane to the pen, the bunk, and the barn stalls at night.",
+   "at": "438,-71",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 232,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:calving pen": {
+  "build": {
+   "r": "true",
+   "s": 126.4,
+   "title": "Daisy is close to calving",
+   "says": "Springing, restless, her tail raised: into the calving pen on clean straw. I will check her every few hours.",
+   "at": "398,-84",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 140,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 92.5,
+   "title": "Daisy is close to calving",
+   "says": "Springing, restless, her tail raised: into the calving pen with clean bedding. I will check her every few hours.",
+   "at": "439,-76",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 3,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:ted": {
+  "build": {
+   "r": "true",
+   "s": 472.3,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1009,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 484.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Tedder rotors spinning: the swaths fluffed and spread out to dry in the sun.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.6,
+    "veh": 2.17,
+    "other": 0,
+    "walked": 1041,
+    "ev": [
+     "he 330.9,-88.3 2.3 12.5",
+     "he 331.2,-90.7 2.3 12.5",
+     "vehicle A 180 hp row-crop tractor with 3-point hitch and PTO 380.9,-43.6 2.17 209.6"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 377.98,1.3,-41.11 | 204 | 1.07",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 379.46,1.3,-42.09 | 128.9 | 0.63",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 379.37,1.3,-42.01 | 125.5 | 0.6",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:tedder < farm | 377.88,1.3,-41.06 | 127.1 | 0.57"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:sell at the stand": {
+  "build": {
+   "r": "true",
+   "s": 165,
+   "title": "Stocking the farm stand",
+   "says": "On the stand today: 2 kg bag of ambrosia apples $8.00 CAD, a dozen free-run brown eggs $7.00 CAD, a small square bale of alfalfa-grass hay $",
+   "at": "334,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 64,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 167.3,
+   "title": "Stocking the farm stand",
+   "says": "On the stand today: 2 kg bag of ambrosia apples $8.00 CAD, a dozen free-run brown eggs $7.00 CAD, a small square bale of alfalfa-grass hay $",
+   "at": "334,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 77,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:sell a calf": {
+  "build": {
+   "r": "true",
+   "s": 363.4,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 24.73,
+    "other": 0,
+    "walked": 159,
+    "ev": [
+     "vehicle livestock hauler, trailer 278.8,-22 24.73 375.9"
+    ],
+    "on": [
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 424.04,1.3,-26.06 | 282.4 | 0.67",
+     "livestock hauler, trailer | cattle:dairy0 < farm2 < farm | 310.23,0.45,-23.75 | 295.8 | 0.63",
+     "livestock hauler, trailer | cattle:dairy1 < farm2 < farm | 310.23,0.45,-23.75 | 295.8 | 0.63",
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 425.6,1.3,-43.5 | 264.5 | 0.6"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 370.4,
+   "title": "Seeing the hauler out",
+   "says": "Hazel walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0.13,
+    "veh": 57.59,
+    "other": 0,
+    "walked": 160,
+    "ev": [
+     "vehicle livestock hauler, trailer 278.8,-22 25.03 368.9",
+     "vehicle livestock hauler 425.6,-38.9 13.4 298.1",
+     "vehicle livestock hauler, trailer 425.6,-35.2 7.23 369",
+     "vehicle livestock hauler, trailer 402.7,-52.8 4.47 476.2",
+     "vehicle livestock hauler 398.9,-48.4 2.63 296.5",
+     "vehicle livestock hauler 425.6,-24.4 2.6 298.1"
+    ],
+    "on": [
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.16 | 297.7 | 7.1",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34 | 194.2 | 4.83",
+     "livestock hauler, trailer | farmImpl:disc < farm | 425.6,1.3,-30.03 | 332.6 | 4",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-32.4 | 294.3 | 3.83"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:receive cattle": {
+  "build": {
+   "r": "true",
+   "s": 601,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "228 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 640,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 571.4,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "228 kg of ration down the feed alley; the cows come up to the headlocks.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.7,
+    "veh": 35.33,
+    "other": 0,
+    "walked": 631,
+    "ev": [
+     "vehicle livestock hauler 425.6,-38.9 13.4 298",
+     "vehicle livestock hauler, trailer 425.6,-35.2 7.23 369",
+     "vehicle livestock hauler, trailer 402.7,-52.8 4.47 476.2",
+     "vehicle livestock hauler, trailer 416.1,-22 2.87 368.9",
+     "vehicle livestock hauler 425.6,-24.4 2.6 298.1",
+     "vehicle livestock hauler 398.9,-48.3 2.53 297.1"
+    ],
+    "on": [
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.16 | 297.7 | 7.1",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34 | 194.3 | 4.83",
+     "livestock hauler, trailer | farmImpl:disc < farm | 425.6,1.3,-30.03 | 332.5 | 4",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-32.4 | 294.3 | 3.83"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:rake": {
+  "build": {
+   "r": "true",
+   "s": 541.7,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "332,-91",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 1075,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 526.1,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "The wheel rake rolls the dry hay into windrows for the baler.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.6,
+    "veh": 0,
+    "other": 0,
+    "walked": 1080,
+    "ev": [
+     "he 330.9,-88.3 2.3 12.5",
+     "he 331.2,-90.7 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:scout": {
+  "build": {
+   "r": "walked, no answer",
+   "s": 170.5,
+   "title": "Scouting the south field",
+   "says": "Bare ground resting.",
+   "at": "442,-68",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 77,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "walked, no answer",
+   "s": 171.2,
+   "title": "Scouting the south field",
+   "says": "Bare ground resting.",
+   "at": "442,-68",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 78,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:ship cattle": {
+  "build": {
+   "r": "true",
+   "s": 403.6,
+   "title": "Off to work on the farm",
+   "says": "There is work waiting on the farm.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 26.64,
+    "other": 0,
+    "walked": 164,
+    "ev": [
+     "vehicle livestock hauler, trailer 278.5,-22 24.77 452.3",
+     "vehicle livestock hauler, trailer 266.2,-22 1.87 264.5"
+    ],
+    "on": [
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 424.29,1.3,-26.43 | 358.8 | 0.67",
+     "livestock hauler, trailer | cattle:dairy0 < farm2 < farm | 312.87,0.78,-23.78 | 356 | 0.63",
+     "livestock hauler, trailer | cattle:dairy1 < farm2 < farm | 312.87,0.78,-23.78 | 356.1 | 0.63",
+     "livestock hauler, trailer | cattle:dairy2 < farm2 < farm | 277.65,0.05,-22 | 264.5 | 0.6"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 366.9,
+   "title": "Seeing the hauler out",
+   "says": "Daisy walks up into the trailer.",
+   "at": "323,-19",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 59.46,
+    "other": 0,
+    "walked": 163,
+    "ev": [
+     "vehicle livestock hauler, trailer 278.8,-22 25.03 452.8",
+     "vehicle livestock hauler 425.6,-38.9 13.4 298",
+     "vehicle livestock hauler, trailer 425.6,-35.2 7.23 369",
+     "vehicle livestock hauler, trailer 402.7,-52.8 4.47 476.5",
+     "vehicle livestock hauler 425.6,-24.4 2.6 298.2",
+     "vehicle livestock hauler 398.9,-48.3 2.57 296.9"
+    ],
+    "on": [
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.16 | 297.7 | 7.07",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-34.02 | 193.3 | 4.8",
+     "livestock hauler, trailer | farmImpl:disc < farm | 425.6,1.3,-30.03 | 332.5 | 4",
+     "livestock hauler | farmImpl:disc < farm | 425.6,1.3,-32.4 | 294.3 | 3.87"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:house:meal": {
+  "build": {
+   "r": "true",
+   "s": 392.6,
+   "title": "Pulling his rubber boots on",
+   "says": "Back into the boots, there is mud out there.",
+   "at": "355,-36",
+   "free": true,
+   "touch": {
+    "he": 0.61,
+    "veh": 0,
+    "other": 0,
+    "walked": 95,
+    "ev": [
+     "he 350.1,-44.6 0.37 9.6",
+     "he 350.2,-44.1 0.17 6.9",
+     "he 350.3,-43.6 0.07 5.3"
+    ],
+    "on": [
+     "he | farmInside:farmhouse < farm | 350.19,1.63,-44.18 | 6.9 | 0.5",
+     "he | farmInside:farmhouse < farm | 350.14,1.61,-44.38 | 8.3 | 0.43",
+     "he | farmInside:farmhouse < farm | 350.14,1.61,-44.38 | 9.6 | 0.4"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "Scouting the south field",
+   "says": "Bare ground resting.",
+   "at": "442,-68",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:house:rest": {
+  "build": {
+   "r": "true",
+   "s": 290,
+   "title": "Pulling his rubber boots on",
+   "says": "Back into the boots, there is mud out there.",
+   "at": "355,-36",
+   "free": true,
+   "touch": {
+    "he": 0.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 69,
+    "ev": [
+     "he 364.2,-45.3 0.3 6.9"
+    ],
+    "on": [
+     "he | farmInside:farmhouse < farm | 363.97,1.64,-45.27 | 6.9 | 0.3"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:coop:muck": {
+  "build": {
+   "r": "true",
+   "s": 134.7,
+   "title": "Scraping the droppings board",
+   "says": "It all goes on the field in spring.",
+   "at": "393,-173",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 99,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:house:shower": {
+  "build": {
+   "r": "true",
+   "s": 170.8,
+   "title": "Pulling his rubber boots on",
+   "says": "Back into the boots, there is mud out there.",
+   "at": "355,-36",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 34,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "Scouting the south field",
+   "says": "Bare ground resting.",
+   "at": "442,-68",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:coop:tend": {
+  "build": {
+   "r": "true",
+   "s": 71.5,
+   "title": "A scoop of grain for the hens",
+   "says": "It keeps them scratching the litter over.",
+   "at": "388,-171",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 6,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:milk:wash": {
+  "build": {
+   "r": "true",
+   "s": 131.6,
+   "title": "Squeegeeing the floor",
+   "says": "Everything to the drain, corner to corner.",
+   "at": "423,-93",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 81,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:milk:check": {
+  "build": {
+   "r": "true",
+   "s": 42.7,
+   "title": "Looking through the robot's list",
+   "says": "Who came, how much she gave, and who I have to go and look at.",
+   "at": "424,-98",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 9,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:house:desk": {
+  "build": {
+   "r": "true",
+   "s": 282.7,
+   "title": "Pulling his rubber boots on",
+   "says": "Back into the boots, there is mud out there.",
+   "at": "355,-36",
+   "free": true,
+   "touch": {
+    "he": 0.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 29,
+    "ev": [
+     "he 354.1,-55.1 0.4 6.9",
+     "he 354.5,-55 0.23 6.9"
+    ],
+    "on": [
+     "he | farmInside:farmhouse < farm | 354.51,1.64,-55.04 | 6.9 | 0.63",
+     "he | farmInside:farmhouse < farm | 354.28,1.61,-55.08 | 6.9 | 0.4"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "Scouting the south field",
+   "says": "Bare ground resting.",
+   "at": "442,-68",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:pack:rotate": {
+  "build": {
+   "r": "true",
+   "s": 16.8,
+   "title": "Going to turn the crates in the cooler",
+   "says": "The oldest go out first, so they have to stand in front.",
+   "at": "331,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 65,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:hay:probe": {
+  "build": {
+   "r": "true",
+   "s": 82.4,
+   "title": "Checking the hay with the probe",
+   "says": "Two hands wide into the end of a bale, wait for the needle, then the next one.",
+   "at": "382,-151",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 71,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:shed:sweep": {
+  "build": {
+   "r": "true",
+   "s": 129.9,
+   "title": "Sweeping the workshop",
+   "says": "Long strokes, everything towards the door.",
+   "at": "357,-97",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 87,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:shed:sharpen": {
+  "build": {
+   "r": "true",
+   "s": 90,
+   "title": "Sharpening the mower blades",
+   "says": "Blade 4 of 4. The same angle all along, and not too hot.",
+   "at": "365,-119",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 15,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:shed:grease": {
+  "build": {
+   "r": "true",
+   "s": 120.5,
+   "title": "Greasing the 180 hp row-crop tractor",
+   "says": "Next fitting. Wipe it, on with the coupler, three strokes.",
+   "at": "372,-119",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 80,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:bale round": {
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"a clear approach to the field\",\"retry\":true,\"until\":1797961121466}",
+   "s": 474.1,
+   "title": "Could not get to NetNode",
+   "says": "I can't get to NetNode from here, so I'll leave it for now.",
+   "at": "383,-350",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 665,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 652.6,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Pickup down on the windrow, the chamber filling: net wrap, tailgate up, and out rolls a 4 × 5 ft bale.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.6,
+    "veh": 0,
+    "other": 0,
+    "walked": 1375,
+    "ev": [
+     "he 331,-88.4 2.3 12.5",
+     "he 331.2,-90.7 2.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:till": {
+  "main": {
+   "r": "true",
+   "s": 591,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the potato plot turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "341,-160",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 726,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 599.8,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Rotary tiller down: the potato plot turned into a fine seedbed, beds 1.8 m wide.",
+   "at": "339,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 726,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:plant": {
+  "main": {
+   "r": "true",
+   "s": 529.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Yukon Gold (seed potatoes, cut and suberized) going in, two rows to a bed, drip tape laid with it.",
+   "at": "341,-160",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 683,
+    "ev": [
+     "he 340.6,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 527.6,
+   "title": "Putting the 55 hp compact utility tractor away",
+   "says": "Yukon Gold (seed potatoes, cut and suberized) going in, two rows to a bed, drip tape laid with it.",
+   "at": "339,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 653,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:bale square": {
+  "build": {
+   "r": "{\"type\":\"time\",\"label\":\"reaching the implement\",\"retry\":true,\"until\":1797961277366}",
+   "s": 156,
+   "title": "Checking the hay",
+   "says": "Moisture tester into the windrow: 15%. Small squares this cut, for the stand and the hens.",
+   "at": "383,-350",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 4.6,
+    "other": 0,
+    "walked": 143,
+    "ev": [
+     "vehicle A 180 hp row-crop tractor with 3-point hitch and PTO 383.1,-346.9 4.57 159.5",
+     "vehicle A 180 hp row-crop tractor with 3-point hitch and PTO 383.1,-346.9 0.03 147.9"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farm2Fences < farm2 < farm | 383.22,1.29,-346.94 | 159.5 | 4.6",
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farm2Fences < farm2 < farm | 383.22,1.29,-346.94 | 159.5 | 4.6"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 702.2,
+   "title": "Putting the 180 hp row-crop tractor away",
+   "says": "Small squares, tied with two strings, thrown into the wagon behind.",
+   "at": "331,-91",
+   "free": true,
+   "touch": {
+    "he": 4.57,
+    "veh": 0.47,
+    "other": 0,
+    "walked": 1382,
+    "ev": [
+     "he 331.2,-90.7 2.3 12.5",
+     "he 331,-88.3 2.27 12.5",
+     "vehicle A 180 hp row-crop tractor with 3-point hitch and PTO 351.9,-75.3 0.47 105.7"
+    ],
+    "on": [
+     "A 180 hp row-crop tractor with 3-point hitch and PTO | farmImpl:squarebaler < farm | 351.92,1.3,-75.22 | 105.7 | 0.47"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "farm2:bed the stalls": {
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 127.3,
+   "title": "Forking fresh straw into the stalls",
+   "says": "A dry bed under every cow: it saves the udder and the legs.",
+   "at": "394,-67",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 228,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:house:stove": {
+  "main": {
+   "r": "not here",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 69.6,
+   "title": "Pulling his rubber boots on",
+   "says": "Back into the boots, there is mud out there.",
+   "at": "355,-36",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 64,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:year order": {
+  "build": {
+   "r": "true",
+   "s": 0,
+   "title": "Standing in the rain",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 0,
+   "title": "Standing in the rain",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "384,-86",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:unload, dry and mill": {
+  "build": {
+   "r": "ran, no answer",
+   "s": 73.1,
+   "title": "Stocking the farm stand",
+   "says": "Flour $24.00 CAD a bag, wheat berries $22.00 CAD, canola seed, feed corn. An honesty box for when I'm out in the fields.",
+   "at": "334,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 58,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "ran, no answer",
+   "s": 73.1,
+   "title": "Stocking the farm stand",
+   "says": "Flour $24.00 CAD a bag, wheat berries $22.00 CAD, canola seed, feed corn. An honesty box for when I'm out in the fields.",
+   "at": "334,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 58,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:harvest potato": {
+  "main": {
+   "r": "true",
+   "s": 1009.4,
+   "title": "Washing and packing",
+   "says": "1044 kg of potatoes through the barrel washer, graded, packed and into the cooler at 1 °C.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 1.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 770,
+    "ev": [
+     "he 337.8,-162 0.73 12.5",
+     "he 340.2,-160.4 0.63 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 1034.3,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 780,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:harvest carrot": {
+  "main": {
+   "r": "true",
+   "s": 1186.1,
+   "title": "Washing and packing",
+   "says": "1566 kg of carrots through the barrel washer, graded, packed and into the cooler at 1 °C.",
+   "at": "338,-136",
+   "free": true,
+   "touch": {
+    "he": 1.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 755,
+    "ev": [
+     "he 340.6,-162 0.7 12.5",
+     "he 340.2,-160.4 0.6 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 1224.4,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 773,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:harvest squash": {
+  "main": {
+   "r": "true",
+   "s": 871.1,
+   "title": "Washing and packing",
+   "says": "870 kg of butternut squash through the sorting table, graded, packed and into the cooler at 12 °C.",
+   "at": "337,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 399,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 894.3,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 423,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm2:harvest bean": {
+  "main": {
+   "r": "true",
+   "s": 775,
+   "title": "Washing and packing",
+   "says": "287 kg of green beans through the sorting table, graded, packed and into the cooler at 1 °C.",
+   "at": "337,-136",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 412,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "build": {
+   "r": "true",
+   "s": 798.5,
+   "title": "Into the cooler",
+   "says": "Behind the older ones: what came in first goes out first.",
+   "at": "333,-150",
+   "free": true,
+   "touch": {
+    "he": 0.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 433,
+    "ev": [
+     "he 354.4,-241.5 0.5 6.9"
+    ],
+    "on": [
+     "he | farm2Canopy < farm2Orchard < farm2 < farm | 354.37,1.26,-241.53 | 6.9 | 0.5"
+    ]
+   },
+   "alone": false
+  }
+ }
+}

@@ -1,0 +1,7 @@
+// two jobs on the excavator, one after the other; the driving's notes of the second one, and what the hall's drive up got
+const own = "(s => { vehicleService(v); Object.keys(v.service).forEach(k => { v.service[k] = 95; }); maintServiceLines(v, s).forEach(l => { const L = maintLedgerOf(l.key); L.owned = Math.max(L.owned, l.qty); }); })";
+module.exports = { 'probe:pair': { run: `(async () => { const v = state.vehicles.find(q => /KX308/i.test(q.name)), C = window.__clock, f = q => +q.toFixed(2), out = [], at = () => [f(v.x), f(v.z), f(v.rotY || 0)].join(); const own = ${own}; own('brakes'); out.push('start ' + at());
+  const r1 = await runMachineJob('garage', { vehicle: v, service: 'brakes' }); out.push('first ' + r1 + ' ' + at()); await free(60); __put(4, -9); own('battery'); const T0 = C.now;
+  const on = drvLog.push; drvLog.push = function (e) { try { out.push(((C.now - T0) / 1000).toFixed(0) + ' ' + JSON.stringify(e).slice(0, 170)); } catch (x) {} return on.call(this, e); };
+  const o = driveVehicle; driveVehicle = async function (q, to, ti, op) { const r = await o.apply(this, arguments); out.push(((C.now - T0) / 1000).toFixed(0) + ' DROVE to ' + f(to.x) + ',' + f(to.z) + ' ' + JSON.stringify(op || null) + ' -> ' + r + ' at ' + at() + ' | ' + state.speechBubble.slice(0, 80)); return r; };
+  const r2 = await runMachineJob('garage', { vehicle: v, service: 'battery' }); driveVehicle = o; delete drvLog.push; return r2 + ' second ' + at() + '\\n' + out.join('\\n'); })()` } };

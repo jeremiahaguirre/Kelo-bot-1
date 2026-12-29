@@ -72,6 +72,16 @@ describe('maintenance: which machines can break down', () => {
     assert.equal(runInCtx(ctx, `state.vehicles[0].broken`), null);
   });
 
+  it('a bicycle wears tires, brakes and frame, never an engine or oil: no engine rebuild on a mountain bike, also in an old save; a motorbike has both', () => {
+    const ctx = setup();
+    add(ctx, { id: 'b', name: 'A mountain bike', kind: 'bike', x: 0, z: 0, service: { oil: 100, engine: 90, tires: 10, brakes: 5, body: 0 } });
+    assert.equal(runInCtx(ctx, `garageServiceDue()`), null);
+    assert.deepEqual(JSON.parse(JSON.stringify(runInCtx(ctx, `(() => { const v = state.vehicles[0]; wearVehicle(v, 50); return [Object.keys(v.service).sort(), vehicleCondition(v) > 80]; })()`))), [['body', 'brakes', 'tires'], true]);
+    assert.deepEqual(JSON.parse(JSON.stringify(runInCtx(ctx, `['oil', 'engine', 'battery', 'tires', 'brakes'].map(s => maintServiceLines(state.vehicles[0], s).length)`))), [0, 0, 0, 1, 1]);
+    add(ctx, { id: 'm', name: 'A motorbike', kind: 'bike', x: 0, z: 0 });
+    assert.ok(runInCtx(ctx, `'engine' in vehicleService(state.vehicles[1])`));
+  });
+
   it('a tracked machine has no tyres to go flat', () => {
     const ctx = setup();
     add(ctx, { id: 'd', name: 'A bulldozer', kind: 'dozer', x: 0, z: 0, service: { tires: 100, oil: 0, engine: 0, brakes: 0, body: 0 } });

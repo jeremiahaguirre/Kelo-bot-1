@@ -1947,10 +1947,44 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "dug",
+   "s": 190.5,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "Dug down to 1.6 m (bedrock). The dirt pile is 2.5 high. I leaned my whole weight on the snow shovel against the bedrock. The snow shovel's p",
+   "at": "77,-28",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 63,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
   }
  },
  "do:paveWithOwnAsphalt": {
   "build": {
+   "r": "nothing-to-pave",
+   "s": 0,
+   "title": "Digging at the dig site (79.4, -27.7)",
+   "says": "All my roads are paved or I have none. Making asphalt now would just cool and go to waste.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
    "r": "nothing-to-pave",
    "s": 0,
    "title": "Digging at the dig site (79.4, -27.7)",
@@ -1985,12 +2019,46 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 189.5,
+   "title": "Batched 2 m³ of ready-mix concrete",
+   "says": "Two cubic metres of fresh concrete in the drum. Slump 110 mm: right where it should be. It has to be poured within about 90 minutes.",
+   "at": "177,-81",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 173,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
   }
  },
  "do:servicePlant": {
   "build": {
    "r": "true",
    "s": 334.3,
+   "title": "Serviced the silo dust collectors",
+   "says": "New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.",
+   "at": "165,-61",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 146,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 334.8,
    "title": "Serviced the silo dust collectors",
    "says": "New set of silo dust-collector filter cartridges fitted. The silo dust collectors runs like new.",
    "at": "165,-61",
@@ -2029,6 +2097,29 @@
     ]
    },
    "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 7.6,
+   "title": "Putting the shovel back",
+   "says": "Putting the shovel back where it goes.",
+   "at": "8,-11",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 14,
+    "ev": [
+     "he 6.7,-13.1 0.2 6.9"
+    ],
+    "on": [
+     "he | hide < leatherGlove left | 6.7,0.21,-13.11 | 6.9 | 0.17",
+     "he | cuff < leatherGlove left | 6.7,0.21,-13.11 | 4.2 | 0.17",
+     "he | welt < leatherGlove left | 6.7,0.21,-13.11 | 4 | 0.17"
+    ]
+   },
+   "alone": false
   }
  },
  "garage:tires truck": {
@@ -2053,6 +2144,34 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 25 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "touch": {
+    "he": 2.04,
+    "veh": 0,
+    "other": 0,
+    "walked": 349,
+    "ev": [
+     "he 83.7,-128 0.47 6.9",
+     "he 91.6,-137.5 0.47 7.5",
+     "he 77.7,-158.9 0.4 5.2",
+     "he 83.3,-151.1 0.37 5.1",
+     "he 83.2,-151.1 0.33 5.5"
+    ],
+    "on": [
+     "he | s1 < Scene | 91.55,0.13,-137.46 | 7.5 | 0.3",
+     "he | unnamed BufferGeometry | 83.62,0.16,-124.34 | 9.3 | 0.23",
+     "he | s1 < Scene | 91.54,0.14,-137.45 | 7.5 | 0.17",
+     "he | unnamed BufferGeometry | 83.62,0.14,-124.34 | 3 | 0.03"
+    ]
+   },
+   "alone": false
   }
  },
  "trip:rowboat": {
@@ -2069,6 +2188,25 @@
     "other": 0,
     "walked": 114,
     "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 119.6,
+   "title": "Back from the lake",
+   "says": "The island looks so small from out here.",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 114,
+    "ev": [
+     "he 2.3,15.3 0.07 5"
+    ],
     "on": []
    },
    "alone": false
@@ -2091,6 +2229,25 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 71.8,
+   "title": "Back from the lake",
+   "says": "The water is so calm today.",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 80,
+    "ev": [
+     "he 5.4,15 0.07 5"
+    ],
+    "on": []
+   },
+   "alone": false
   }
  },
  "trip:kayak": {
@@ -2106,6 +2263,23 @@
     "veh": 0,
     "other": 0,
     "walked": 103,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 131,
+   "title": "Back from the lake",
+   "says": "I can see Ogopogo's ripples!",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 121,
     "ev": [],
     "on": []
    },
@@ -2128,6 +2302,26 @@
     "ev": [
      "he 75.8,-158.8 0.07 3.6",
      "he 75.8,-158.8 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 37.4,
+   "title": "Driving the dump truck the meadow",
+   "says": "I can't get over to the dump truck from here, so the trip waits.",
+   "at": "79,-159",
+   "free": true,
+   "touch": {
+    "he": 0.7,
+    "veh": 0,
+    "other": 0,
+    "walked": 149,
+    "ev": [
+     "he 77.7,-158.9 0.4 5.5",
+     "he 77.8,-158.9 0.3 5"
     ],
     "on": []
    },
@@ -2163,6 +2357,35 @@
     ]
    },
    "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Driving the dump truck out through the back door",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "86,-131",
+   "free": false,
+   "touch": {
+    "he": 5.71,
+    "veh": 0,
+    "other": 0,
+    "walked": 431,
+    "ev": [
+     "he 74.8,-119.5 2.83 8.7",
+     "he 83.7,-128 0.47 6.9",
+     "he 77.7,-158.9 0.4 5.2",
+     "he 83.3,-151.1 0.37 5.1",
+     "he 83.8,-127.9 0.37 5.4",
+     "he 83.2,-151.1 0.33 5.5"
+    ],
+    "on": [
+     "he | unnamed BufferGeometry in the scene | 75.08,0.14,-119.57 | 8.7 | 1.23",
+     "he | unnamed BufferGeometry in the scene | 75.03,0.17,-119.56 | 7.5 | 0.97",
+     "he | unnamed BufferGeometry in the scene | 75.12,0.14,-119.57 | 5.1 | 0.9",
+     "he | unnamed BufferGeometry in the scene | 75.13,0.16,-119.57 | 4.3 | 0.63"
+    ]
+   },
+   "alone": false
   }
  },
  "trip:scooter": {
@@ -2178,6 +2401,23 @@
     "veh": 0,
     "other": 0,
     "walked": 95,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 55.7,
+   "title": "Bringing the stand-up electric scooter home",
+   "says": "Made it, all on the right ground for the stand-up electric scooter.",
+   "at": "23,4",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 96,
     "ev": [],
     "on": []
    },
@@ -2198,6 +2438,28 @@
     "other": 0,
     "walked": 187,
     "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "Chain on both heads, hook in the middle.",
+   "at": "100,-125",
+   "free": false,
+   "touch": {
+    "he": 2.83,
+    "veh": 0,
+    "other": 0,
+    "walked": 185,
+    "ev": [
+     "he 24.5,-5.5 0.87 12.5",
+     "he 102.3,-105.2 0.83 12.5",
+     "he 100.3,-122.2 0.73 12.5",
+     "he 102.2,-106 0.4 12.5"
+    ],
     "on": []
    },
    "alone": false
@@ -2229,6 +2491,35 @@
     ]
    },
    "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 29 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "touch": {
+    "he": 2.27,
+    "veh": 0,
+    "other": 0,
+    "walked": 733,
+    "ev": [
+     "he 91.4,-137.5 0.63 6.9",
+     "he 83.7,-128 0.43 6.9",
+     "he 83.8,-152.9 0.37 5",
+     "he 83.9,-152.9 0.37 5",
+     "he 181.1,-59.7 0.33 5",
+     "he 104.4,-116.6 0.07 5"
+    ],
+    "on": [
+     "he | s1 < Scene | 91.25,0.12,-137.45 | 6.9 | 0.6",
+     "he | unnamed BufferGeometry | 82.27,0.15,-123.4 | 7.6 | 0.37",
+     "he | s1 < pot < Scene | 104.4,0.13,-116.64 | 5 | 0.13",
+     "he | s6 < jaw_1 < turntable < Scene | 91.2,0.1,-137.38 | 5.1 | 0.03"
+    ]
+   },
+   "alone": false
   }
  },
  "trip:helicopter": {
@@ -2248,10 +2539,44 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 181.7,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "196,-191",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 647,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
   }
  },
  "trip:airplane": {
   "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Flying the helicopter home",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
    "r": "cannot",
    "s": 0,
    "title": "Flying the helicopter home",
@@ -2289,6 +2614,26 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 76.5,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "101,-25",
+   "free": true,
+   "touch": {
+    "he": 0.57,
+    "veh": 0,
+    "other": 0,
+    "walked": 266,
+    "ev": [
+     "he 77.7,-158.9 0.4 5.1",
+     "he 101.6,-24.3 0.17 5"
+    ],
+    "on": []
+   },
+   "alone": false
   }
  },
  "drive:pickup truck": {
@@ -2305,6 +2650,26 @@
     "other": 0,
     "walked": 138,
     "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 54.3,
+   "title": "A drive",
+   "says": "I'd like to go the meadow, but the Home-built ultralight airplane can't get there: it's for other ground.",
+   "at": "106,-16",
+   "free": true,
+   "touch": {
+    "he": 1.13,
+    "veh": 0,
+    "other": 0,
+    "walked": 131,
+    "ev": [
+     "he 24.7,-5.6 0.73 12.5",
+     "he 105.8,-15.7 0.4 12.5"
+    ],
     "on": []
    },
    "alone": false
@@ -2327,6 +2692,26 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 51.5,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "touch": {
+    "he": 1.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 127,
+    "ev": [
+     "he 54.6,-160 1.03 10.5",
+     "he 53.7,-160.3 0.7 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
   }
  },
  "garage:body pickup": {
@@ -2344,6 +2729,30 @@
     "walked": 232,
     "ev": [
      "he 100,-131.8 0.03 3.6"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 545.4,
+   "title": "Finished a weld repair on the frame on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "99,-105",
+   "free": true,
+   "touch": {
+    "he": 3.76,
+    "veh": 0,
+    "other": 0,
+    "walked": 178,
+    "ev": [
+     "he 24.5,-5.5 0.87 12.5",
+     "he 102.3,-105.2 0.83 12.5",
+     "he 101,-132 0.83 12.5",
+     "he 100.3,-104.6 0.43 12.5",
+     "he 102.2,-106 0.4 12.5",
+     "he 100.3,-131.9 0.4 12.5"
     ],
     "on": []
    },
@@ -2370,6 +2779,26 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 109.5,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "99,-19",
+   "free": true,
+   "touch": {
+    "he": 0.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 433,
+    "ev": [
+     "he 181.1,-59.7 0.3 5",
+     "he 98.5,-19.7 0.13 5"
+    ],
+    "on": []
+   },
+   "alone": false
   }
  },
  "trip:bike": {
@@ -2389,10 +2818,50 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 157.2,
+   "title": "Bringing the mountain bike home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "25,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 557,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
   }
  },
  "trip:pickup": {
   "build": {
+   "r": "turned-back",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "I can't get over to the pickup truck from here, so the trip waits.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [
+     "he 11.7,-17.5 0.03 6.9"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.7,0.08,-17.51 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.7,0.08,-17.51 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.7,0.08,-17.51 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
    "r": "turned-back",
    "s": 0,
    "title": "Bringing the mountain bike home",
@@ -2433,6 +2902,23 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "There is no road up the mountain for the KX308 excavator, and it is much too far to crawl.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
   }
  },
  "drive:motor grader with a 14 f": {
@@ -2458,6 +2944,26 @@
     "on": []
    },
    "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 72.5,
+   "title": "A drive",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "101,-15",
+   "free": true,
+   "touch": {
+    "he": 2.7,
+    "veh": 0,
+    "other": 0,
+    "walked": 239,
+    "ev": [
+     "he 69.6,-162.6 1.6 6.9",
+     "he 101.2,-13.6 1.1 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
   }
  },
  "drive:Stand-up electric scoote": {
@@ -2473,6 +2979,23 @@
     "veh": 0,
     "other": 0,
     "walked": 90,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 42,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "100,-24",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 85,
     "ev": [],
     "on": []
    },
@@ -2508,6 +3031,35 @@
     ]
    },
    "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 854.8,
+   "title": "Finished an oil change with new oil and air filters on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 3% now.",
+   "at": "83,-148",
+   "free": true,
+   "touch": {
+    "he": 10.8,
+    "veh": 0,
+    "other": 0,
+    "walked": 427,
+    "ev": [
+     "he 74.8,-119.5 3.3 8.8",
+     "he 74.4,-119.8 1.23 7.1",
+     "he 83.7,-149.8 1.03 10.2",
+     "he 83.8,-126.8 1.03 10.7",
+     "he 83.8,-148.7 1 10.2",
+     "he 84.7,-126.5 0.93 12.5"
+    ],
+    "on": [
+     "he | unnamed BufferGeometry in the scene | 75.06,0.13,-119.57 | 8.8 | 1.4",
+     "he | unnamed BufferGeometry in the scene | 75.09,0.13,-119.57 | 5.1 | 1.13",
+     "he | unnamed BufferGeometry in the scene | 74.99,0.14,-119.56 | 8.1 | 1.07",
+     "he | unnamed BufferGeometry in the scene | 75.01,0.14,-119.56 | 8.2 | 1.03"
+    ]
+   },
+   "alone": false
   }
  },
  "drive:bulldozer": {
@@ -2526,6 +3078,29 @@
     "ev": [
      "he 60.3,-161.8 0.5 6.9",
      "he 92.7,-22.8 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 143.6,
+   "title": "Bringing the low-loader to the bulldozer",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-25,-152",
+   "free": true,
+   "touch": {
+    "he": 2.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 269,
+    "ev": [
+     "he -43,-141.9 0.6 6.9",
+     "he -71,-162.7 0.53 6.9",
+     "he -24.1,-150.4 0.47 5",
+     "he 59.8,-162.3 0.4 6.9",
+     "he 61.7,-161.4 0.2 10.6"
     ],
     "on": []
    },
@@ -2551,6 +3126,3665 @@
     "on": [
      "he | unnamed BufferGeometry in the scene | 74.94,0.11,-121.6 | 5 | 0.07"
     ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 671.9,
+   "title": "Finished a track service on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "83,-148",
+   "free": true,
+   "touch": {
+    "he": 5.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 469,
+    "ev": [
+     "he 83.7,-149.8 1.03 10.2",
+     "he 83.8,-126.8 1.03 10.7",
+     "he 83.8,-148.7 1 10.3",
+     "he 84.7,-126.5 0.87 12.5",
+     "he 84.6,-149.6 0.83 12.5",
+     "he 53.7,-160.3 0.7 12.5"
+    ],
+    "on": [
+     "he | A KX308 excavator | 84.6,-0.01,-123.09 | 6.9 | 0.2",
+     "he | A KX308 excavator | 84.6,0.04,-123.11 | 6.9 | 0.13",
+     "he | unnamed BufferGeometry in the scene | 75,-0.02,-121.59 | 5 | 0.1",
+     "he | door_black < vglb:door < A KX308 excavator < A KX308 excavat | 83.71,0.13,-125.47 | 8.3 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "drive:tracked asphalt paver wi": {
+  "build": {
+   "r": "false",
+   "s": 281.7,
+   "title": "Loading the tracked asphalt paver with a heated screed on the low-loader",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "-78,-157",
+   "free": true,
+   "touch": {
+    "he": 0.77,
+    "veh": 0,
+    "other": 0,
+    "walked": 495,
+    "ev": [
+     "he -74.7,-150.7 0.77 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 534.3,
+   "title": "Taking the low-loader back to its place",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "121,4",
+   "free": true,
+   "touch": {
+    "he": 16.45,
+    "veh": 0,
+    "other": 0,
+    "walked": 945,
+    "ev": [
+     "he 87.5,-37.8 1.7 10.6",
+     "he -37.1,-161.6 1.67 10.4",
+     "he 9.4,-163.1 1.63 10.9",
+     "he 88.6,-20.4 1.63 10.4",
+     "he 88.3,-38 1.33 12.5",
+     "he -36.4,-161 1.3 12.5"
+    ],
+    "on": []
+   },
+   "errs": [
+    "said: Kelo-1 busy watchdog cleared stale lock flags"
+   ],
+   "alone": false
+  }
+ },
+ "drive:heavy wrecker tow truck": {
+  "build": {
+   "r": "false",
+   "s": 75.8,
+   "title": "A drive",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "82,-19",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 207,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 90.1,
+   "title": "A drive",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "82,-30",
+   "free": true,
+   "touch": {
+    "he": 0.24,
+    "veh": 0,
+    "other": 0,
+    "walked": 285,
+    "ev": [
+     "he 0.5,-157.8 0.17 5",
+     "he 81.8,-29 0.07 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:mountain bike": {
+  "build": {
+   "r": "false",
+   "s": 137.3,
+   "title": "A drive",
+   "says": "There's no straight open run for the low-loader by the new site. The tracked asphalt paver with a heated screed stays where it is.",
+   "at": "83,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 193,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "there",
+   "s": 58.6,
+   "title": "A drive",
+   "says": "Down the ramps under its own power, slowly.",
+   "at": "109,-18",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 133,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:brakes pickup": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 1 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "100,-119",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 343,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 1 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "100,-119",
+   "free": false,
+   "touch": {
+    "he": 2.79,
+    "veh": 0,
+    "other": 0,
+    "walked": 337,
+    "ev": [
+     "he 24.5,-5.6 0.83 12.5",
+     "he 102.3,-105.2 0.83 12.5",
+     "he 100.3,-122.2 0.73 12.5",
+     "he 102.2,-106 0.4 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:Stand-up electric scoote": {
+  "build": {
+   "r": "true there true 0.5 u off 45 s, home true 0.0 u off 42 s",
+   "s": 86.6,
+   "title": "Plugging the e-scooter in",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "21,4",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 149,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.2 u off 45 s, home true 0.0 u off 42 s",
+   "s": 86.8,
+   "title": "Plugging the e-scooter in",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "21,4",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 150,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:pickup truck": {
+  "build": {
+   "r": "true there true 0.4 u off 37 s, home true 0.4 u off 33 s",
+   "s": 70.2,
+   "title": "Parking the pickup truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "23,-2",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 164,
+    "ev": [
+     "he 24.3,-7.3 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.3 u off 35 s, home true 0.3 u off 28 s",
+   "s": 62.2,
+   "title": "Parking the pickup truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "22,-3",
+   "free": true,
+   "touch": {
+    "he": 2.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 149,
+    "ev": [
+     "he 24.5,-5.6 0.87 12.5",
+     "he 100.3,-22.9 0.83 12.5",
+     "he 100.3,-23.7 0.4 12.5",
+     "he 22.9,-3.4 0.4 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:hydraulics excavator": {
+  "build": {
+   "r": "true",
+   "s": 869.6,
+   "title": "Finished a hydraulic repair on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 5% now.",
+   "at": "78,-162",
+   "free": true,
+   "touch": {
+    "he": 0.34,
+    "veh": 0,
+    "other": 0,
+    "walked": 368,
+    "ev": [
+     "he 81.1,-126.7 0.17 10.6",
+     "he 75.4,-115.1 0.17 9.4"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene | 81.17,0.14,-126.71 | 10.6 | 0.17",
+     "he | unnamed CylinderGeometry in the scene | 75.32,0.12,-115.07 | 9.4 | 0.1",
+     "he | unnamed BoxGeometry | 74.93,0.15,-121.98 | 4.9 | 0.07",
+     "he | unnamed CylinderGeometry in the scene | 75.24,0.12,-114.98 | 6.1 | 0.07"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 73.1,
+   "title": "Bringing the low-loader to the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "13,-184",
+   "free": true,
+   "touch": {
+    "he": 1.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 194,
+    "ev": [
+     "he -43,-141.9 0.67 6.9",
+     "he 13.1,-182.8 0.43 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:brakes truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 4 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "83,-125",
+   "free": false,
+   "touch": {
+    "he": 0.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 445,
+    "ev": [
+     "he 83.7,-128 0.23 5",
+     "he 75.8,-158.8 0.1 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-151.6 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 5 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "84,-124",
+   "free": false,
+   "touch": {
+    "he": 1.57,
+    "veh": 0,
+    "other": 0,
+    "walked": 467,
+    "ev": [
+     "he 83.7,-128 0.47 6.9",
+     "he 77.7,-158.9 0.4 5.2",
+     "he 83.3,-151.1 0.37 5.1",
+     "he 83.2,-151.1 0.33 5.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:KX308 excavator": {
+  "build": {
+   "r": "false there true 0.5 u off 79 s, home false 124.2 u off 158 s",
+   "s": 236.5,
+   "title": "Bringing the low-loader to the kx308 excavator",
+   "says": "There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "22,-106",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 533,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 146.9 u off 56 s, home false 0.0 u off 0 s",
+   "s": 55.8,
+   "title": "Bringing the kx308 excavator out to where the low-loader can load it",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-161",
+   "free": true,
+   "touch": {
+    "he": 1.76,
+    "veh": 0,
+    "other": 0,
+    "walked": 152,
+    "ev": [
+     "he 54.6,-160 1.03 10.1",
+     "he 53.7,-160.3 0.73 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "drive:low-loader: a heavy-haul": {
+  "build": {
+   "r": "false",
+   "s": 285.6,
+   "title": "A drive",
+   "says": "There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "68,-12",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 383,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 94.1,
+   "title": "A drive",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-25,-152",
+   "free": true,
+   "touch": {
+    "he": 1.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 4,
+    "ev": [
+     "he -23.8,-150.1 0.63 6.9",
+     "he -24.1,-150.4 0.47 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil pickup": {
+  "build": {
+   "r": "true",
+   "s": 789.2,
+   "title": "Finished an oil change with new oil and air filters on the pickup truck",
+   "says": "All done: the pickup truck is at 4% now.",
+   "at": "100,-104",
+   "free": true,
+   "touch": {
+    "he": 2.55,
+    "veh": 0.03,
+    "other": 0,
+    "walked": 405,
+    "ev": [
+     "he 98.6,-133.1 0.73 7.7",
+     "he 99.9,-131.4 0.43 6.1",
+     "he 98.6,-132.9 0.4 5",
+     "he 100.8,-127.9 0.23 4.4",
+     "he 98.6,-132.8 0.2 6.9",
+     "he 75.3,-115.2 0.2 9.2"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene near lift4 | 99.98,0.05,-131.47 | 6.1 | 0.4",
+     "he | unnamed BufferGeometry in the scene near tirechanger | 98.58,0.13,-132.82 | 6.9 | 0.4",
+     "he | unnamed BufferGeometry | 74.93,0.16,-121.9 | 8.1 | 0.4",
+     "he | unnamed BufferGeometry in the scene near lift4 | 99.98,0.05,-131.47 | 4.8 | 0.3"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 820.2,
+   "title": "Finished an oil change with new oil and air filters on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "99,-105",
+   "free": true,
+   "touch": {
+    "he": 5.67,
+    "veh": 0,
+    "other": 0,
+    "walked": 402,
+    "ev": [
+     "he 24.5,-5.6 0.83 12.5",
+     "he 102.3,-105.2 0.83 12.5",
+     "he 101,-132 0.8 12.5",
+     "he 98.6,-133.1 0.53 5.4",
+     "he 100.3,-104.6 0.43 12.5",
+     "he 102.2,-106 0.4 12.5"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene near lift4 | 100.1,0.11,-133.09 | 3.8 | 0.4",
+     "he | unnamed CylinderGeometry in the scene near lift4 | 99.98,0.05,-131.47 | 5.5 | 0.37",
+     "he | unnamed CylinderGeometry in the scene | 100.63,0.08,-127.71 | 4.2 | 0.23",
+     "he | unnamed BufferGeometry in the scene near lift4 | 99.98,0.05,-131.47 | 4.2 | 0.23"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:dump truck": {
+  "build": {
+   "r": "false there false 141.5 u off 13 s, home false 0.0 u off 0 s",
+   "s": 13.1,
+   "title": "Walking to the dump truck",
+   "says": "I can't get over to the dump truck from here, so I'll leave it for now.",
+   "at": "65,-5",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 49,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 7.4 u off 81 s, home true 0.4 u off 83 s",
+   "s": 164.7,
+   "title": "Parking the dump truck at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "72,-162",
+   "free": true,
+   "touch": {
+    "he": 1.11,
+    "veh": 0,
+    "other": 0,
+    "walked": 443,
+    "ev": [
+     "he 77.7,-158.9 0.4 5.3",
+     "he 94.7,-24.1 0.37 6.9",
+     "he 94.6,-24.2 0.17 5",
+     "he 73.1,-162.6 0.17 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:concrete mixer truck": {
+  "build": {
+   "r": "true there true 0.4 u off 115 s, home true 0.3 u off 90 s",
+   "s": 205.3,
+   "title": "Parking the concrete mixer truck at its bay",
+   "says": "There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "180,-60",
+   "free": true,
+   "touch": {
+    "he": 0.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 587,
+    "ev": [
+     "he 180.9,-59.9 0.13 5.4",
+     "he 181.2,-59.7 0.07 3.6",
+     "he 98.1,-19.8 0.07 3.4",
+     "he 98.2,-19.8 0.03 3.2"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.5 u off 113 s, home true 2.9 u off 112 s",
+   "s": 225.2,
+   "title": "Parking the concrete mixer truck at its bay",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "178,-61",
+   "free": true,
+   "touch": {
+    "he": 1.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 621,
+    "ev": [
+     "he 98.4,-19.8 0.4 5.1",
+     "he 181.1,-59.7 0.33 5",
+     "he 178.1,-59.8 0.3 5",
+     "he 98.5,-19.7 0.17 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:battery pickup": {
+  "build": {
+   "r": "true",
+   "s": 446.9,
+   "title": "Finished a new battery on the pickup truck",
+   "says": "All done: the pickup truck is at 3% now.",
+   "at": "100,-104",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0.07,
+    "other": 0,
+    "walked": 210,
+    "ev": [
+     "vehicle A pickup truck 102,-123.2 0.07 14.3",
+     "he 100,-131.8 0.03 3.6"
+    ],
+    "on": [
+     "A pickup truck | s13 < carriage_0 < Scene | 102,0.16,-123.38 | 3.9 | 0.03",
+     "A pickup truck | s14 < carriage_0 < Scene | 102,0.16,-123.18 | 14.3 | 0.03",
+     "A pickup truck | s34 < carriage_1 < Scene | 102,0.16,-123.18 | 9.1 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 437.1,
+   "title": "Finished a new battery on the pickup truck",
+   "says": "All done: the pickup truck is at 0% now.",
+   "at": "100,-105",
+   "free": true,
+   "touch": {
+    "he": 3.9,
+    "veh": 0,
+    "other": 0,
+    "walked": 203,
+    "ev": [
+     "he 101.2,-132 0.93 12.5",
+     "he 24.5,-5.5 0.87 12.5",
+     "he 102.3,-105.2 0.83 12.5",
+     "he 100.3,-104.6 0.47 12.5",
+     "he 102.2,-106 0.4 12.5",
+     "he 100.3,-131.9 0.4 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:motor grader with a 14 f": {
+  "build": {
+   "r": "true there true 0.5 u off 102 s, home true 0.8 u off 89 s",
+   "s": 191.4,
+   "title": "Parking the motor grader with a 14 ft moldboard at its bay",
+   "says": "There's no open ground near the kx308 excavator for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "47,-159",
+   "free": true,
+   "touch": {
+    "he": 0.52,
+    "veh": 0,
+    "other": 0,
+    "walked": 423,
+    "ev": [
+     "he 54,-162.6 0.1 5.5",
+     "he 97.9,-24.1 0.1 6.9",
+     "he 52.2,-162 0.07 5",
+     "he 98.5,-22.3 0.07 5",
+     "he 54,-162.6 0.03 6.9",
+     "he 98.5,-22 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.2 u off 82 s, home true 0.3 u off 69 s",
+   "s": 150.8,
+   "title": "Parking the motor grader with a 14 ft moldboard at its bay",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "64,-160",
+   "free": true,
+   "touch": {
+    "he": 5.37,
+    "veh": 0,
+    "other": 0,
+    "walked": 412,
+    "ev": [
+     "he 98.2,-23.8 1.63 6.9",
+     "he 69.6,-162.6 1.6 6.9",
+     "he 98.3,-24.1 1.07 6.9",
+     "he 65.5,-159.2 1.07 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:excavator to lake": {
+  "build": {
+   "r": "turned-back",
+   "s": 2.4,
+   "title": "First Day Awake",
+   "says": "There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 44.1,
+   "title": "First Day Awake",
+   "says": "There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:bulldozer": {
+  "build": {
+   "r": "true there true 0.4 u off 88 s, home true 0.4 u off 56 s",
+   "s": 144.2,
+   "title": "Parking the bulldozer at its bay",
+   "says": "There's no open ground near the bulldozer for the low-loader to load it, so it goes there on its own tracks. Slowly.",
+   "at": "58,-157",
+   "free": true,
+   "touch": {
+    "he": 1.09,
+    "veh": 0,
+    "other": 0,
+    "walked": 415,
+    "ev": [
+     "he 60.2,-161.8 0.53 6.9",
+     "he 98.7,-22.5 0.5 6.9",
+     "he 98.7,-23 0.03 5",
+     "he 59.6,-159.4 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 221.2 u off 173 s, home false 155.8 u off 104 s",
+   "s": 277.1,
+   "title": "Bringing the low-loader to the bulldozer",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "-25,-152",
+   "free": true,
+   "touch": {
+    "he": 4.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 403,
+    "ev": [
+     "he -43,-141.9 0.63 6.9",
+     "he -23.8,-150.1 0.63 6.9",
+     "he -71,-162.7 0.53 6.9",
+     "he -95,-162.7 0.5 6.9",
+     "he -24.1,-150.4 0.47 5",
+     "he -24.1,-150.4 0.47 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bike to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Parking the bulldozer at its bay",
+   "says": "I'd like to ride my bike out on the lake, but the mountain bike can't get there: it's for roads, paths and gentle ground; not the steep moun",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the low-loader to the bulldozer",
+   "says": "I'd like to ride my bike out on the lake, but the mountain bike can't get there: it's for roads, paths and gentle ground; not the steep moun",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:excavator to anywhere": {
+  "build": {
+   "r": "turned-back",
+   "s": 1.7,
+   "title": "First Day Awake",
+   "says": "There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 18.6,
+   "title": "First Day Awake",
+   "says": "There's no room near there for the low-loader to turn. The kx308 excavator stays where it is.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bike to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 70.2,
+   "title": "Bringing the mountain bike home",
+   "says": "Made it, all on the right ground for the mountain bike.",
+   "at": "25,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 128,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 49.8,
+   "title": "Bringing the mountain bike home",
+   "says": "I couldn't get the mountain bike all the way home. I'll fetch it later.",
+   "at": "-35,-6",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 86,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:pickup to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "I'd like to drive the pickup out on the lake, but the pickup truck can't get there: it's for roads and gentle ground; not deep snow (unless ",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [
+     "he 11.8,-17.5 0.03 6.9"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.83,0.08,-17.49 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.83,0.08,-17.49 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.83,0.08,-17.49 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the mountain bike home",
+   "says": "I'd like to drive the pickup out on the lake, but the pickup truck can't get there: it's for roads and gentle ground; not deep snow (unless ",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "farm:from the start": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer and shoving them out past the east fence with the glacier stones. At the heap I take their ",
+   "at": "566,-19",
+   "free": false,
+   "touch": {
+    "he": 1.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 1804,
+    "ev": [
+     "he 92.6,-22.2 0.5 6.9",
+     "he 92.5,-21.8 0.5 6.9",
+     "he 92.3,-22.3 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Clearing the farm site",
+   "says": "Pushing over the pines and aspens with the dozer, taking their limbs off with the saw, then pushing the logs and the glacier stones out past",
+   "at": "351,-15",
+   "free": false,
+   "touch": {
+    "he": 2.67,
+    "veh": 0,
+    "other": 0,
+    "walked": 1952,
+    "ev": [
+     "he -23.8,-150.1 0.63 6.9",
+     "he -95,-162.7 0.5 6.9",
+     "he -24.1,-150.4 0.47 5",
+     "he -73.1,-162 0.4 6.9",
+     "he -97.1,-162 0.37 6.9",
+     "he -95.1,-162.8 0.17 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:pickup to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 97.8,
+   "title": "Bringing the pickup truck home",
+   "says": "Made it, all on the right ground for the pickup truck.",
+   "at": "23,-7",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 175,
+    "ev": [
+     "he 24.3,-6.5 0.03 3.4"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 107.5,
+   "title": "Bringing the pickup truck home",
+   "says": "Made it, all on the right ground for the pickup truck.",
+   "at": "25,-8",
+   "free": true,
+   "touch": {
+    "he": 2.53,
+    "veh": 0,
+    "other": 0,
+    "walked": 168,
+    "ev": [
+     "he 24.5,-5.5 0.9 12.5",
+     "he -37.8,-4.1 0.83 12.5",
+     "he -37.9,-4.9 0.4 12.5",
+     "he 24.6,-6.8 0.4 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:dump truck to mountain": {
+  "build": {
+   "r": "turned-back",
+   "s": 132.4,
+   "title": "Bringing the dump truck home",
+   "says": "I got stuck on the way to the mountain with the dump truck, so I turned back.",
+   "at": "76,-160",
+   "free": true,
+   "touch": {
+    "he": 0.36,
+    "veh": 0,
+    "other": 0,
+    "walked": 305,
+    "ev": [
+     "he 75.4,-158.4 0.13 6.9",
+     "he 75.8,-158.8 0.1 3.6",
+     "he -9.1,-148.8 0.1 5",
+     "he -9.1,-148.8 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 120.8,
+   "title": "Bringing the dump truck home",
+   "says": "I got stuck on the way to the mountain with the dump truck, so I turned back.",
+   "at": "79,-159",
+   "free": true,
+   "touch": {
+    "he": 1.17,
+    "veh": 0,
+    "other": 0,
+    "walked": 309,
+    "ev": [
+     "he 77.7,-158.9 0.4 5.4",
+     "he -9,-148.6 0.33 5.3",
+     "he 77.5,-158.8 0.27 5",
+     "he -8.9,-148.4 0.17 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:dump truck to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the dump truck home",
+   "says": "I'd like to drive the dump truck out on the lake, but the dump truck can't get there: it's for roads and gentle ground; not deep snow (unles",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the dump truck home",
+   "says": "I'd like to drive the dump truck out on the lake, but the dump truck can't get there: it's for roads and gentle ground; not deep snow (unles",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:scooter to mountain": {
+  "build": {
+   "r": "turned-back",
+   "s": 49.8,
+   "title": "Riding the stand-up electric scooter to the foot of the mountain",
+   "says": "I got stuck on the way to the mountain with the stand-up electric scooter, so I turned back.",
+   "at": "-133,-125",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 157,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 50,
+   "title": "Riding the stand-up electric scooter to the foot of the mountain",
+   "says": "I got stuck on the way to the mountain with the stand-up electric scooter, so I turned back.",
+   "at": "-133,-125",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 157,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:scooter to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the Stand-up electric scooter can't get there: it's for fast on roads, paths and gentle valley ground; r",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the Stand-up electric scooter can't get there: it's for fast on roads, paths and gentle valley ground; r",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:paver to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:paver to anywhere": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go out on the lake, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:helicopter to mountain": {
+  "build": {
+   "r": "true",
+   "s": 138,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "194,-190",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 689,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 160.9,
+   "title": "Flying the helicopter home",
+   "says": "Lifting off!",
+   "at": "194,-190",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 720,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:helicopter to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Flying the helicopter home",
+   "says": "There's nowhere flat and open to land the helicopter near there.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Flying the helicopter home",
+   "says": "There's nowhere flat and open to land the helicopter near there.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:mixer to anywhere": {
+  "build": {
+   "r": "true",
+   "s": 233.2,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "This is as near as the concrete mixer truck goes. Good enough for a look round.",
+   "at": "180,-60",
+   "free": true,
+   "touch": {
+    "he": 0.33,
+    "veh": 0,
+    "other": 0,
+    "walked": 664,
+    "ev": [
+     "he 181.4,-60 0.13 5.4",
+     "he 68,-23.8 0.1 3.7",
+     "he 181.2,-59.7 0.07 3.6",
+     "he 68.1,-23.8 0.03 3.3"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 233.4,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "This is as near as the concrete mixer truck goes. Good enough for a look round.",
+   "at": "181,-61",
+   "free": true,
+   "touch": {
+    "he": 1.34,
+    "veh": 0,
+    "other": 0,
+    "walked": 666,
+    "ev": [
+     "he 181.1,-59.6 0.4 5.4",
+     "he 68.2,-23.8 0.37 5.1",
+     "he 181.3,-60 0.37 6.9",
+     "he 68.2,-23.6 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:tow truck to mountain": {
+  "build": {
+   "r": "true",
+   "s": 232.4,
+   "title": "Bringing the heavy wrecker tow truck home",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "2,-159",
+   "free": true,
+   "touch": {
+    "he": 1.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 714,
+    "ev": [
+     "he -160.8,-142.6 1.17 12.5",
+     "he -161.4,-143.2 0.3 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 230.4,
+   "title": "Bringing the heavy wrecker tow truck home",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "3,-158",
+   "free": true,
+   "touch": {
+    "he": 0.57,
+    "veh": 0,
+    "other": 0,
+    "walked": 621,
+    "ev": [
+     "he 2.2,-158.8 0.2 5",
+     "he 0.5,-157.8 0.17 5",
+     "he -161.9,-143.7 0.17 5",
+     "he -161.1,-142.2 0.03 3.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:tow truck to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the heavy wrecker tow truck home",
+   "says": "I'd like to go out on the lake, but the heavy wrecker tow truck can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the heavy wrecker tow truck home",
+   "says": "I'd like to go out on the lake, but the heavy wrecker tow truck can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:tow truck to anywhere": {
+  "build": {
+   "r": "turned-back",
+   "s": 43.1,
+   "title": "Driving the heavy wrecker tow truck the meadow",
+   "says": "I can't get over to the heavy wrecker tow truck from here, so the trip waits.",
+   "at": "2,-159",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 133,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 40,
+   "title": "Driving the heavy wrecker tow truck the meadow",
+   "says": "I can't get over to the heavy wrecker tow truck from here, so the trip waits.",
+   "at": "3,-158",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 130,
+    "ev": [
+     "he 0.7,-158.2 0.17 5",
+     "he 2.3,-158.8 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bulldozer to mountain": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bulldozer to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:bulldozer to anywhere": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "First Day Awake",
+   "says": "I'd like to go up the mountain, but the bulldozer can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:grader to mountain": {
+  "build": {
+   "r": "true",
+   "s": 266.4,
+   "title": "Bringing the motor grader with a 14 ft moldboard home",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "55,-162",
+   "free": true,
+   "touch": {
+    "he": 0.52,
+    "veh": 0,
+    "other": 0,
+    "walked": 734,
+    "ev": [
+     "he -156.6,-143.1 0.13 5.5",
+     "he 54,-162.6 0.07 5",
+     "he 52.2,-162 0.07 5",
+     "he -157.4,-144.8 0.07 5",
+     "he 54,-162.6 0.03 4",
+     "he -157.4,-145.2 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 265.1,
+   "title": "Bringing the motor grader with a 14 ft moldboard home",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "72,-163",
+   "free": true,
+   "touch": {
+    "he": 5.33,
+    "veh": 0,
+    "other": 0,
+    "walked": 743,
+    "ev": [
+     "he 69.6,-162.6 1.63 6.9",
+     "he -156.8,-143.2 1.6 6.9",
+     "he -157,-142.8 1.1 6.9",
+     "he 70,-163 1 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:grader to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the motor grader with a 14 ft moldboard home",
+   "says": "I'd like to go out on the lake, but the motor grader with a 14 ft moldboard can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 0,
+   "title": "Reading how to build the rock plinth and tower of the Okanagan Island Lighthouse",
+   "says": "Next for the Okanagan Island Lighthouse: stage 1 of 4, the rock plinth and tower. Let me read how it is done.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 17,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:mixer to mountain": {
+  "build": {
+   "r": "true",
+   "s": 367.5,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "180,-60",
+   "free": true,
+   "touch": {
+    "he": 0.33,
+    "veh": 0,
+    "other": 0,
+    "walked": 1246,
+    "ev": [
+     "he 181.5,-60 0.13 5.4",
+     "he -161.6,-143.8 0.1 5",
+     "he 181.2,-59.7 0.07 3.6",
+     "he -161.5,-143.7 0.03 3.2"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 370.3,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "181,-61",
+   "free": true,
+   "touch": {
+    "he": 1.43,
+    "veh": 0,
+    "other": 0,
+    "walked": 1232,
+    "ev": [
+     "he 181.4,-60.1 0.43 6.9",
+     "he 181.1,-59.6 0.4 5.4",
+     "he -161.4,-143.7 0.4 5.5",
+     "he -161.4,-143.5 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:mixer to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "I'd like to go out on the lake, but the concrete mixer truck can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the concrete mixer truck home",
+   "says": "I'd like to go out on the lake, but the concrete mixer truck can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:grader to anywhere": {
+  "build": {
+   "r": "turned-back",
+   "s": 49.8,
+   "title": "Driving the motor grader with a 14 ft moldboard the meadow",
+   "says": "I can't get over to the motor grader with a 14 ft moldboard from here, so the trip waits.",
+   "at": "55,-162",
+   "free": true,
+   "touch": {
+    "he": 0.23,
+    "veh": 0,
+    "other": 0,
+    "walked": 154,
+    "ev": [
+     "he 52,-162.3 0.1 5",
+     "he 53.8,-162.9 0.07 6.9",
+     "he 53.8,-162.9 0.03 5.4",
+     "he 53.8,-162.9 0.03 5.3"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 49.2,
+   "title": "Driving the motor grader with a 14 ft moldboard the meadow",
+   "says": "I can't get over to the motor grader with a 14 ft moldboard from here, so the trip waits.",
+   "at": "72,-163",
+   "free": true,
+   "touch": {
+    "he": 2.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 167,
+    "ev": [
+     "he 69.6,-163 1.63 6.9",
+     "he 70,-163 1 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:paver to mountain": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Driving the motor grader with a 14 ft moldboard the meadow",
+   "says": "I'd like to go up the mountain, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Driving the motor grader with a 14 ft moldboard the meadow",
+   "says": "I'd like to go up the mountain, but the tracked asphalt paver with a heated screed can't get there: it's for other ground.",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:low-loader to mountain": {
+  "build": {
+   "r": "true",
+   "s": 187.5,
+   "title": "Bringing the low-loader: a heavy-haul tractor unit with a detachable-gooseneck l",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "-45,-143",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 635,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 44.4,
+   "title": "Driving the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "I can't get over to the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer from here, so the trip waits.",
+   "at": "-41,-144",
+   "free": true,
+   "touch": {
+    "he": 1.27,
+    "veh": 0,
+    "other": 0,
+    "walked": 151,
+    "ev": [
+     "he -43,-141.9 0.7 6.9",
+     "he -41,-142.6 0.57 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:low-loader to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the low-loader: a heavy-haul tractor unit with a detachable-gooseneck l",
+   "says": "I'd like to go out on the lake, but the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer can't get there: it",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Driving the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "I'd like to go out on the lake, but the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer can't get there: it",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:brakes KX308 excavator": {
+  "build": {
+   "r": "true",
+   "s": 469.4,
+   "title": "Finished a brake job on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 4% now.",
+   "at": "78,-164",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 264,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 486.8,
+   "title": "Finished a brake job on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "83,-148",
+   "free": true,
+   "touch": {
+    "he": 5.53,
+    "veh": 0,
+    "other": 0,
+    "walked": 282,
+    "ev": [
+     "he 83.7,-149.8 1.03 10.2",
+     "he 83.8,-126.8 1.03 10.7",
+     "he 83.8,-148.7 1 10.3",
+     "he 84.7,-126.5 0.87 12.5",
+     "he 84.6,-149.6 0.83 12.5",
+     "he 53.7,-160.3 0.7 12.5"
+    ],
+    "on": [
+     "he | door_black < vglb:door < A KX308 excavator < A KX308 excavat | 83.71,0.13,-125.47 | 8.3 | 0.07"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "trip:low-loader to anywhere": {
+  "build": {
+   "r": "turned-back",
+   "s": 76,
+   "title": "Driving the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "I can't get over to the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer from here, so the trip waits.",
+   "at": "-44,-142",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 154,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "turned-back",
+   "s": 40.1,
+   "title": "Driving the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "I can't get over to the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lowboy trailer from here, so the trip waits.",
+   "at": "-43,-144",
+   "free": true,
+   "touch": {
+    "he": 1.27,
+    "veh": 0,
+    "other": 0,
+    "walked": 149,
+    "ev": [
+     "he -43,-141.9 0.7 6.9",
+     "he -43.1,-142.3 0.57 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:rowboat to mountain": {
+  "build": {
+   "r": "true",
+   "s": 69.5,
+   "title": "Back from the lake",
+   "says": "The island looks so small from out here.",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 73,
+    "ev": [
+     "he 2.2,14.8 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 73.6,
+   "title": "Back from the lake",
+   "says": "I can see Ogopogo's ripples!",
+   "at": "2,10",
+   "free": true,
+   "touch": {
+    "he": 0.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 78,
+    "ev": [
+     "he 2.3,15.3 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:battery KX308 excavator": {
+  "build": {
+   "r": "false",
+   "s": 136.9,
+   "title": "Driving the kx308 excavator to the garage hall",
+   "says": "I couldn't get into the Workshop just now. I'll try the Garage lift bay later.",
+   "at": "83,-154",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 165,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 73.1,
+   "title": "Bringing the low-loader to the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "13,-184",
+   "free": true,
+   "touch": {
+    "he": 1.13,
+    "veh": 0,
+    "other": 0,
+    "walked": 194,
+    "ev": [
+     "he -43,-141.9 0.7 5.6",
+     "he 13.1,-182.8 0.43 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:forklift to mountain": {
+  "build": {
+   "r": "true",
+   "s": 197.8,
+   "title": "Bringing the electric forklift home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 1.51,
+    "veh": 0,
+    "other": 0,
+    "walked": 610,
+    "ev": [
+     "he 50.9,-18.9 0.5 5.5",
+     "he -159.7,-144.1 0.47 5.5",
+     "he 50.6,-16.8 0.27 6.9",
+     "he -159.6,-144.2 0.27 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 205.9,
+   "title": "Bringing the electric forklift home",
+   "says": "What a view. The yards look like toys from here.",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 2.96,
+    "veh": 0,
+    "other": 0,
+    "walked": 610,
+    "ev": [
+     "he -159.8,-144.3 0.8 6.9",
+     "he -159.2,-144.5 0.73 6.9",
+     "he 51.1,-18.9 0.73 5.5",
+     "he 50.9,-17.4 0.7 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:forklift to lake": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the electric forklift home",
+   "says": "I'd like to go out on the lake, but the electric forklift can't get there: it's for indoor floors and paved yards only: the Workshop, the ha",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the electric forklift home",
+   "says": "I'd like to go out on the lake, but the electric forklift can't get there: it's for indoor floors and paved yards only: the Workshop, the ha",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "trip:forklift to anywhere": {
+  "build": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the electric forklift home",
+   "says": "I'd like to go out on the lake, but the electric forklift can't get there: it's for indoor floors and paved yards only: the Workshop, the ha",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "cannot",
+   "s": 0,
+   "title": "Bringing the electric forklift home",
+   "says": "I'd like to go out on the lake, but the electric forklift can't get there: it's for indoor floors and paved yards only: the Workshop, the ha",
+   "at": "4,-9",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 0,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:hydraulics dump truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Rolling column lift 2 of 4 back",
+   "says": "The wheels are down. Each lift back to its place, one at a time.",
+   "at": "90,-131",
+   "free": false,
+   "touch": {
+    "he": 5.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 412,
+    "ev": [
+     "he 84.5,-126 1.9 5.4",
+     "he 84.5,-126 1.23 5.3",
+     "he 84.6,-126 0.63 3.7",
+     "he 80.9,-127.5 0.37 9.2",
+     "he 86.3,-126.6 0.27 12.5",
+     "he 83.7,-128 0.23 5"
+    ],
+    "on": [
+     "he | unnamed CylinderGeometry in the scene | 84.57,0.16,-125.98 | 5.4 | 2.73",
+     "he | unnamed CylinderGeometry in the scene | 84.57,0.16,-125.98 | 5.4 | 1.03",
+     "he | A dump truck | 86.26,0.16,-126.61 | 12.5 | 0.27",
+     "he | unnamed BufferGeometry in the scene | 81.38,0.13,-127.28 | 6.9 | 0.27"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Peeling the gloves off",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "90,-115",
+   "free": false,
+   "touch": {
+    "he": 3.38,
+    "veh": 0,
+    "other": 0,
+    "walked": 413,
+    "ev": [
+     "he 83.7,-128 0.47 6.9",
+     "he 77.7,-158.9 0.4 5.2",
+     "he 80.9,-127.5 0.4 9.3",
+     "he 83.3,-151.1 0.37 5.1",
+     "he 83.2,-151.1 0.33 5.5",
+     "he 84.7,-126 0.33 5.6"
+    ],
+    "on": [
+     "he | A dump truck | 86.02,0.13,-126.63 | 12.5 | 0.97",
+     "he | unnamed CylinderGeometry in the scene | 84.7,0.15,-125.96 | 5.6 | 0.33",
+     "he | unnamed BufferGeometry in the scene | 81.45,0.13,-127.25 | 6.9 | 0.3",
+     "he | unnamed CylinderGeometry in the scene | 84.7,0.15,-125.96 | 4.7 | 0.2"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "round:tracked asphalt paver wi": {
+  "build": {
+   "r": "true there true 0.5 u off 722 s, home true 0.4 u off 94 s",
+   "s": 815.8,
+   "title": "Parking the tracked asphalt paver with a heated screed at its bay",
+   "says": "There's no open ground near the tracked asphalt paver with a heated screed for the low-loader to load it, so it goes there on its own tracks",
+   "at": "7,-157",
+   "free": true,
+   "touch": {
+    "he": 0.93,
+    "veh": 0,
+    "other": 0,
+    "walked": 1466,
+    "ev": [
+     "he -74.7,-150.6 0.8 6.9",
+     "he -21.6,-109.8 0.1 3.4",
+     "he -21.3,-111.3 0.03 4.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 171.7 u off 132 s, home true 2.2 u off 52 s",
+   "s": 183.8,
+   "title": "Parking the tracked asphalt paver with a heated screed at its bay",
+   "says": "The circuit board line on floor 2 needs a Heller reflow oven. I've asked for one at the Post Office.",
+   "at": "12,-160",
+   "free": true,
+   "touch": {
+    "he": 5.97,
+    "veh": 0,
+    "other": 0,
+    "walked": 187,
+    "ev": [
+     "he -9.8,-154.9 1.7 10.3",
+     "he 9.4,-163.1 1.67 12.5",
+     "he -10.6,-155.2 1.3 12.5",
+     "he 10.5,-160.6 1.3 11.2"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:heavy wrecker tow truck": {
+  "build": {
+   "r": "false there true 0.5 u off 106 s, home true 8.1 u off 71 s",
+   "s": 177.2,
+   "title": "Parking the heavy wrecker tow truck at its bay",
+   "says": "There's no open ground near the tracked asphalt paver with a heated screed for the low-loader to load it, so it goes there on its own tracks",
+   "at": "-12,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 473,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.2 u off 104 s, home true 3.8 u off 73 s",
+   "s": 177.1,
+   "title": "Parking the heavy wrecker tow truck at its bay",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "-4,-159",
+   "free": true,
+   "touch": {
+    "he": 0.4,
+    "veh": 0,
+    "other": 0,
+    "walked": 464,
+    "ev": [
+     "he 0.5,-157.8 0.17 5",
+     "he 103.1,-22.7 0.17 5",
+     "he 102.5,-24.3 0.03 3.7",
+     "he -3.4,-158.9 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:mountain bike": {
+  "build": {
+   "r": "true there true 0.4 u off 51 s, home true 0.5 u off 39 s",
+   "s": 89.2,
+   "title": "Parking the mountain bike at its bay",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "24,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 201,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.2 u off 50 s, home true 0.2 u off 39 s",
+   "s": 89,
+   "title": "Parking the mountain bike at its bay",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "24,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 201,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:electric forklift": {
+  "build": {
+   "r": "true there true 0.5 u off 52 s, home true 0.5 u off 35 s",
+   "s": 86.9,
+   "title": "Parking the electric forklift at its bay",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 1.54,
+    "veh": 0,
+    "other": 0,
+    "walked": 174,
+    "ev": [
+     "he 99.9,-23.1 0.5 5.5",
+     "he 50.7,-19 0.5 5.6",
+     "he 99.8,-23 0.27 6.9",
+     "he 50.5,-16.8 0.2 5",
+     "he 8.3,-14 0.07 9.3"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.32,0.08,-17.45 | 5 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.32,0.08,-17.45 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.32,0.08,-17.45 | 5.1 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.32,0.08,-17.45 | 5.6 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true there true 0.5 u off 51 s, home true 0.3 u off 36 s",
+   "s": 87,
+   "title": "Parking the electric forklift at its bay",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "50,-20",
+   "free": true,
+   "touch": {
+    "he": 2.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 174,
+    "ev": [
+     "he 51,-18.9 0.73 5.5",
+     "he 99.8,-23.1 0.7 5.5",
+     "he 99.5,-22.5 0.7 6.9",
+     "he 50.9,-17.4 0.57 6.9",
+     "he 11.6,-17.5 0.03 6.9"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.62,0.08,-17.53 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.62,0.08,-17.53 | 5 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.62,0.08,-17.53 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.62,0.08,-17.53 | 6 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:engine KX308 excavator": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Heads off, pistons and liners out · 19 min left",
+   "says": "Each one marked with its cylinder.",
+   "at": "84,-128",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 232,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 180.1,
+   "title": "Bringing the low-loader to the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "79,-147",
+   "free": true,
+   "touch": {
+    "he": 1.06,
+    "veh": 0,
+    "other": 0,
+    "walked": 299,
+    "ev": [
+     "he 13.2,-182.5 0.63 6.9",
+     "he 78.9,-145.9 0.43 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:battery dump truck": {
+  "build": {
+   "r": "true",
+   "s": 590.6,
+   "title": "Finished a new battery on the dump truck",
+   "says": "All done: the dump truck is at 4% now.",
+   "at": "76,-162",
+   "free": true,
+   "touch": {
+    "he": 0.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 357,
+    "ev": [
+     "he 83.7,-128 0.23 5",
+     "he 75.8,-158.8 0.1 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-128 0.07 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-151.6 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 579.8,
+   "title": "Finished a new battery on the dump truck",
+   "says": "All done: the dump truck is at 2% now.",
+   "at": "78,-161",
+   "free": true,
+   "touch": {
+    "he": 2.84,
+    "veh": 0,
+    "other": 0,
+    "walked": 345,
+    "ev": [
+     "he 83.7,-128 0.47 6.9",
+     "he 77.7,-158.9 0.4 5.2",
+     "he 83.8,-127.9 0.4 6.9",
+     "he 83.3,-151.1 0.37 5.1",
+     "he 83.8,-151.5 0.37 5",
+     "he 83.2,-151.1 0.33 5.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil concrete mixer truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Peeling the gloves off",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "92,-122",
+   "free": false,
+   "touch": {
+    "he": 0.76,
+    "veh": 0,
+    "other": 0,
+    "walked": 790,
+    "ev": [
+     "he 75.3,-115.2 0.2 9.5",
+     "he 75.3,-116.3 0.13 5",
+     "he 75.3,-116 0.1 5.2",
+     "he 181.2,-59.7 0.07 3.6",
+     "he 83.9,-153 0.07 3.5",
+     "he 83.7,-128 0.07 5"
+    ],
+    "on": [
+     "he | unnamed BufferGeometry | 74.93,0.15,-121.9 | 8.2 | 0.43",
+     "he | unnamed CylinderGeometry in the scene | 75.24,0.13,-115.12 | 9.5 | 0.17",
+     "he | lathe < filter-wrench < Scene | 75.35,-0.26,-116.03 | 5.2 | 0.1",
+     "he | unnamed BufferGeometry in the scene | 75.24,0.13,-115.12 | 4.5 | 0.1"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Peeling the gloves off",
+   "says": "Off inside out, so nothing on them touches my hands. Into the bin.",
+   "at": "91,-129",
+   "free": false,
+   "touch": {
+    "he": 2.12,
+    "veh": 0,
+    "other": 0,
+    "walked": 792,
+    "ev": [
+     "he 83.7,-128 0.43 6.9",
+     "he 83.8,-152.9 0.37 5",
+     "he 83.9,-152.9 0.37 5",
+     "he 181.1,-59.7 0.33 5",
+     "he 83.2,-129 0.17 12.5",
+     "he 80.9,-128.7 0.13 7.6"
+    ],
+    "on": [
+     "he | unnamed BufferGeometry | 74.93,0.16,-121.9 | 8.1 | 0.4",
+     "he | unnamed CylinderGeometry in the scene | 83.33,-0.17,-129.04 | 12.5 | 0.2",
+     "he | unnamed BufferGeometry in the scene | 83.33,-0.17,-129.04 | 9.3 | 0.13",
+     "he | unnamed CylinderGeometry in the scene | 80.87,0.11,-128.76 | 7.6 | 0.13"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:body KX308 excavator": {
+  "build": {
+   "r": "true",
+   "s": 773.5,
+   "title": "Finished a weld repair on the frame on the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 5% now.",
+   "at": "83,-160",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 346,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 85.7,
+   "title": "Bringing the low-loader to the kx308 excavator",
+   "says": "All done: the kx308 excavator is at 1% now.",
+   "at": "79,-147",
+   "free": true,
+   "touch": {
+    "he": 1.03,
+    "veh": 0,
+    "other": 0,
+    "walked": 163,
+    "ev": [
+     "he 78.8,-145.5 0.6 6.9",
+     "he 79,-145.6 0.43 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:engine dump truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Heads off, pistons and liners out · 18 min left",
+   "says": "Each one marked with its cylinder.",
+   "at": "83,-128",
+   "free": false,
+   "touch": {
+    "he": 0.61,
+    "veh": 0,
+    "other": 0,
+    "walked": 251,
+    "ev": [
+     "he 83.7,-128 0.4 6.9",
+     "he 75.5,-160.9 0.07 3.6",
+     "he 83.9,-151.7 0.07 6.9",
+     "he 83.9,-151.7 0.07 3.6"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 109.4,
+   "title": "Lifting the dump truck on the wheel-lift",
+   "says": "Wheel-lift controls at the back of the heavy wrecker tow truck: lowering the arm to the ground.",
+   "at": "76,-170",
+   "free": true,
+   "touch": {
+    "he": 0.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 220,
+    "ev": [
+     "he 0.5,-157.8 0.17 5",
+     "he 79.1,-182.2 0.13 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:KX308 excavator": {
+  "build": {
+   "r": "true",
+   "s": 298.5,
+   "title": "Taking the fuel trailer back to the depot",
+   "says": "Hose over from the trailer: 320 L of diesel.",
+   "at": "-26,-147",
+   "free": true,
+   "touch": {
+    "he": 0.57,
+    "veh": 0,
+    "other": 0,
+    "walked": 544,
+    "ev": [
+     "he -4,-151.6 0.13 5.3",
+     "he -5.3,-147.3 0.1 5",
+     "he 75.8,-158.8 0.07 3.6",
+     "he -3.9,-151.6 0.07 3.4",
+     "he 90.3,-159 0.07 6.9",
+     "he 90.3,-159 0.07 3.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 203.7,
+   "title": "Towing the fuel trailer out to the KX308 excavator",
+   "says": "The fuel trailer's hose doesn't reach the KX308 excavator from there.",
+   "at": "79,-152",
+   "free": true,
+   "touch": {
+    "he": 2,
+    "veh": 0,
+    "other": 0,
+    "walked": 409,
+    "ev": [
+     "he -4.1,-151.5 0.43 5.2",
+     "he -5.7,-147.6 0.4 5",
+     "he -4.1,-151.6 0.4 6.9",
+     "he 77.7,-158.9 0.37 5",
+     "he -5.6,-147.4 0.2 5",
+     "he 78,-151.7 0.2 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:brakes concrete mixer truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 9 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "83,-125",
+   "free": false,
+   "touch": {
+    "he": 0.24,
+    "veh": 0,
+    "other": 0,
+    "walked": 836,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 83.9,-153 0.07 3.5",
+     "he 83.7,-128 0.07 5",
+     "he 83.9,-153 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 9 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "82,-123",
+   "free": false,
+   "touch": {
+    "he": 1.5,
+    "veh": 0,
+    "other": 0,
+    "walked": 834,
+    "ev": [
+     "he 83.7,-128 0.43 6.9",
+     "he 83.8,-152.9 0.37 5",
+     "he 83.9,-152.9 0.37 5",
+     "he 181.1,-59.7 0.33 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "round:low-loader: a heavy-haul": {
+  "build": {
+   "r": "true there true 0.5 u off 107 s, home true 1.0 u off 344 s",
+   "s": 450.8,
+   "title": "Parking the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "-46,-142",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 739,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false there false 88.1 u off 79 s, home false 114.7 u off 52 s",
+   "s": 131.8,
+   "title": "Parking the low-loader: a heavy-haul tractor unit with a detachable-gooseneck lo",
+   "says": "While I was exploring, something glinted between the rocks and then disappeared. I think things are buried in this island. I could dig for t",
+   "at": "66,-105",
+   "free": true,
+   "touch": {
+    "he": 2.26,
+    "veh": 0,
+    "other": 0,
+    "walked": 228,
+    "ev": [
+     "he -43,-141.9 0.73 6.9",
+     "he 65.5,-103.1 0.67 6.9",
+     "he 65.6,-103.5 0.43 5",
+     "he 65.7,-103.5 0.43 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:concrete mixer truck": {
+  "build": {
+   "r": "true",
+   "s": 278.6,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 240 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "touch": {
+    "he": 0.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 668,
+    "ev": [
+     "he -9.2,-148.5 0.23 5",
+     "he -9.2,-148.6 0.1 5",
+     "he 181.2,-59.7 0.07 3.6",
+     "he -7.8,-154 0.07 3.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 218.3,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 240 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "touch": {
+    "he": 0.83,
+    "veh": 0,
+    "other": 0,
+    "walked": 612,
+    "ev": [
+     "he -12.8,-151.4 0.43 5",
+     "he 181.1,-59.6 0.4 5.4"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:body dump truck": {
+  "build": {
+   "r": "true",
+   "s": 779.7,
+   "title": "Finished a weld repair on the frame on the dump truck",
+   "says": "All done: the dump truck is at 4% now.",
+   "at": "76,-162",
+   "free": true,
+   "touch": {
+    "he": 0.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 402,
+    "ev": [
+     "he 83.7,-128 0.23 5",
+     "he 75.8,-158.8 0.1 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-128 0.07 3.6",
+     "he 83.8,-151.6 0.07 3.6",
+     "he 83.8,-151.6 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 74.1,
+   "title": "Lifting the dump truck on the wheel-lift",
+   "says": "Wheel-lift controls at the back of the heavy wrecker tow truck: lowering the arm to the ground.",
+   "at": "76,-170",
+   "free": true,
+   "touch": {
+    "he": 0.27,
+    "veh": 0,
+    "other": 0,
+    "walked": 196,
+    "ev": [
+     "he 80.8,-182.2 0.17 5",
+     "he 79.2,-182.2 0.1 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:motor grader with a 14 f": {
+  "build": {
+   "r": "false",
+   "s": 256.2,
+   "title": "Driving the motor grader to the diesel pump",
+   "says": "The way is blocked. I will wait here rather than drive off the road.",
+   "at": "-15,-165",
+   "free": true,
+   "touch": {
+    "he": 1.48,
+    "veh": 0,
+    "other": 0,
+    "walked": 308,
+    "ev": [
+     "he -14.7,-160.9 0.13 5",
+     "he -14.7,-160.9 0.13 5",
+     "he -14.9,-161 0.13 5",
+     "he -15.3,-162 0.13 5",
+     "he 54,-162.6 0.1 6.9",
+     "he -16.6,-159.8 0.1 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 78.4,
+   "title": "Driving the motor grader to the diesel pump",
+   "says": "Nozzle in: 240 L of diesel from the depot tank.",
+   "at": "-5,-163",
+   "free": true,
+   "touch": {
+    "he": 5.26,
+    "veh": 0,
+    "other": 0,
+    "walked": 227,
+    "ev": [
+     "he -7,-164.3 1.63 6.9",
+     "he 69.6,-162.6 1.6 6.9",
+     "he -6.7,-164 1.03 6.9",
+     "he -6.7,-164 1 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:pickup truck": {
+  "build": {
+   "r": "true",
+   "s": 241.7,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 64 L of gasoline from the depot tank.",
+   "at": "-3,-147",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 356,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 86.8,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 64 L of gasoline from the depot tank.",
+   "at": "-3,-147",
+   "free": true,
+   "touch": {
+    "he": 1.23,
+    "veh": 0,
+    "other": 0,
+    "walked": 187,
+    "ev": [
+     "he 24.5,-5.6 0.83 12.5",
+     "he -4,-151.8 0.4 12.5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:heavy wrecker tow truck": {
+  "build": {
+   "r": "true",
+   "s": 89.5,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 480 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 157,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 86.4,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 480 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "touch": {
+    "he": 0.2,
+    "veh": 0,
+    "other": 0,
+    "walked": 153,
+    "ev": [
+     "he 0.5,-157.8 0.17 5",
+     "he -10,-153.5 0.03 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:battery concrete mixer truck": {
+  "build": {
+   "r": "true",
+   "s": 694.7,
+   "title": "Finished a new battery on the concrete mixer truck",
+   "says": "All done: the concrete mixer truck is at 3% now.",
+   "at": "84,-152",
+   "free": true,
+   "touch": {
+    "he": 0.34,
+    "veh": 0,
+    "other": 0,
+    "walked": 713,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 83.9,-153 0.07 3.5",
+     "he 83.7,-128 0.07 5",
+     "he 83.8,-128 0.07 3.6",
+     "he 83.9,-153 0.03 6.9",
+     "he 83.8,-152.9 0.03 3.4"
+    ],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "true",
+   "s": 684.2,
+   "title": "Finished a new battery on the concrete mixer truck",
+   "says": "All done: the concrete mixer truck is at 0% now.",
+   "at": "83,-152",
+   "free": true,
+   "touch": {
+    "he": 2,
+    "veh": 0,
+    "other": 0,
+    "walked": 703,
+    "ev": [
+     "he 83.7,-128 0.43 6.9",
+     "he 83.8,-152.9 0.37 5",
+     "he 83.9,-152.9 0.37 5",
+     "he 83.8,-127.9 0.37 5.3",
+     "he 181.1,-59.7 0.33 5",
+     "he 83.7,-152.6 0.13 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "fuel:tracked asphalt paver wi": {
+  "build": {
+   "r": "false",
+   "s": 265.3,
+   "title": "Backing the dump truck up to the fuel trailer",
+   "says": "260 L of diesel into the fuel trailer.",
+   "at": "-3,-147",
+   "free": true,
+   "touch": {
+    "he": 11.17,
+    "veh": 0,
+    "other": 0,
+    "walked": 422,
+    "ev": [
+     "he -3.2,-151.4 2.47 12.5",
+     "he -3.3,-151.2 2.4 12.5",
+     "he -3.8,-147.9 2.3 12.5",
+     "he -3.8,-147.7 2.3 12.5",
+     "he -2.9,-146.4 1.53 22.5",
+     "he 75.8,-158.8 0.07 3.6"
+    ],
+    "on": [
+     "he | depot__depot_pump_gasoline < depot < fuel-depot | -3.49,0.05,-145.8 | 22.5 | 1",
+     "he | pump_foot < fuel-depot | -3.66,0.05,-145.42 | 5 | 0.7",
+     "he | pump_foot < fuel-depot | -4.13,0.05,-145.21 | 5 | 0.27",
+     "he | pump_foot < fuel-depot | -2.97,0.05,-146.31 | 5 | 0.07"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 117.7,
+   "title": "Bringing the dump truck to the fuel trailer",
+   "says": "260 L of diesel into the fuel trailer.",
+   "at": "4,-146",
+   "free": true,
+   "touch": {
+    "he": 0.63,
+    "veh": 0,
+    "other": 0,
+    "walked": 292,
+    "ev": [
+     "he 77.7,-158.9 0.4 5.2",
+     "he 3.1,-146.8 0.23 5"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil heavy wrecker tow truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Rolling column lift 2 of 4 back",
+   "says": "The wheels are down. Each lift back to its place, one at a time.",
+   "at": "90,-129",
+   "free": false,
+   "touch": {
+    "he": 1.73,
+    "veh": 0,
+    "other": 0,
+    "walked": 454,
+    "ev": [
+     "he 74.8,-119.5 0.33 8",
+     "he 83.2,-128.3 0.3 6.7",
+     "he 83.4,-128 0.23 4.6",
+     "he 83.6,-128.5 0.17 7.1",
+     "he 75.8,-116.8 0.17 9.3",
+     "he 83.2,-129 0.13 12.5"
+    ],
+    "on": [
+     "he | body_frame_dark < vglb:body < A heavy wrecker tow truck < A  | 83.5,0.16,-127.99 | 4.6 | 0.2",
+     "he | unnamed BufferGeometry in the scene | 75.06,0.15,-119.58 | 8 | 0.2",
+     "he | unnamed BufferGeometry in the scene | 75.69,0.11,-116.71 | 9.3 | 0.17",
+     "he | unnamed BufferGeometry in the scene | 74.95,0.16,-119.57 | 7.6 | 0.17"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "The oil dolly back to its place",
+   "says": "Oil service logged at 0.4 engine hours.",
+   "at": "77,-119",
+   "free": false,
+   "touch": {
+    "he": 23.78,
+    "veh": 0,
+    "other": 0,
+    "walked": 429,
+    "ev": [
+     "he 84.7,-128.1 8.47 4.3",
+     "he 84.8,-128.1 5.53 12.5",
+     "he 84.8,-128.1 3.57 12.5",
+     "he 74.8,-119.5 2.7 8.7",
+     "he 84.7,-128.1 1.7 4",
+     "he 84.5,-127.9 0.3 12.5"
+    ],
+    "on": [
+     "he | unnamed BoxGeometry in the scene | 84.74,0.16,-128.08 | 4.3 | 9.23",
+     "he | Cube < engine-dipstick < Scene | 84.8,0.16,-128.17 | 12.5 | 6.07",
+     "he | Cube_3 < engine-dipstick < Scene | 84.78,0.16,-128.18 | 10 | 4.07",
+     "he | Cube < engine-dipstick < Scene | 84.8,0.16,-128.17 | 12.5 | 2.47"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:engine concrete mixer truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Heads off, pistons and liners out · 17 min left",
+   "says": "Each one marked with its cylinder.",
+   "at": "83,-128",
+   "free": false,
+   "touch": {
+    "he": 0.4,
+    "veh": 0,
+    "other": 0,
+    "walked": 234,
+    "ev": [
+     "he 83.7,-128 0.23 5",
+     "he 83.8,-152.9 0.07 3.6",
+     "he 83.8,-152.9 0.07 3.6",
+     "he 83.8,-152.9 0.03 6.9"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:tires mountain bike": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 21 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 263,
+    "ev": [
+     "he 91.8,-137.5 0.07 5.1"
+    ],
+    "on": [
+     "he | s29 < sideWheel < Scene | 91.81,0.15,-137.52 | 3.2 | 0.03",
+     "he | s29 < sideWheel < Scene | 91.81,0.14,-137.52 | 5.1 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 21 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-137",
+   "free": false,
+   "touch": {
+    "he": 0.3,
+    "veh": 0,
+    "other": 0,
+    "walked": 268,
+    "ev": [
+     "he 91.6,-137.5 0.3 7.4"
+    ],
+    "on": [
+     "he | s13 < carriage_0 < Scene | 101.19,0.15,-119.59 | 32.3 | 0.3",
+     "he | s15 < carriage_0 < Scene | 101.19,0.15,-119.59 | 32.3 | 0.27",
+     "he | s13 < carriage_0 < Scene | 101.19,0.14,-119.59 | 28.2 | 0.27",
+     "he | s15 < carriage_0 < Scene | 101.19,0.14,-119.59 | 29.3 | 0.17"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:tires heavy wrecker tow truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Demounting the old tire, new one on · 27 min left",
+   "says": "Rim clamped, head set a hair off the rim, tire iron over the head... turntable round. Then the new one on.",
+   "at": "92,-138",
+   "free": false,
+   "touch": {
+    "he": 0.06,
+    "veh": 0,
+    "other": 0,
+    "walked": 424,
+    "ev": [
+     "he 83.6,-128.5 0.03 5",
+     "he 91.7,-137.5 0.03 4.5"
+    ],
+    "on": [
+     "he | s29 < sideWheel < Scene | 91.75,0.15,-137.52 | 4.5 | 0.03"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 249.2,
+   "title": "A tire change",
+   "says": "The heavy wrecker tow truck has broken down (low oil pressure). It has to be repaired, or towed to the shop first.",
+   "at": "83,-154",
+   "free": true,
+   "touch": {
+    "he": 0.71,
+    "veh": 0,
+    "other": 0,
+    "walked": 351,
+    "ev": [
+     "he 0.5,-157.8 0.17 5",
+     "he 84.8,-154.1 0.17 5",
+     "he 85,-129 0.17 5",
+     "he 83.5,-128.5 0.1 5",
+     "he 83.3,-153.7 0.07 5",
+     "he 83.5,-153.7 0.03 3.7"
+    ],
+    "on": []
+   },
+   "errs": [
+    "said: garage hall stop Error: something solid in the way\n    at solidTripEnd (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1134:27473)\n    at solidTripWatch (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1134:22459)\n    at solidFrame (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1134:19075)\n    at animateDiorama (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:368:49455)\n    at animateDiorama (http://127.0."
+   ],
+   "alone": false
+  }
+ },
+ "garage:brakes heavy wrecker tow truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 5 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "83,-125",
+   "free": false,
+   "touch": {
+    "he": 0.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 480,
+    "ev": [
+     "he 83.2,-128.3 0.3 6.7",
+     "he 83.6,-128.5 0.17 7.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:body concrete mixer truck": {
+  "build": {
+   "r": "true",
+   "s": 882.8,
+   "title": "Finished a weld repair on the frame on the concrete mixer truck",
+   "says": "All done: the concrete mixer truck is at 3% now.",
+   "at": "84,-152",
+   "free": true,
+   "touch": {
+    "he": 0.34,
+    "veh": 0,
+    "other": 0,
+    "walked": 758,
+    "ev": [
+     "he 181.2,-59.7 0.07 3.6",
+     "he 83.9,-153 0.07 3.5",
+     "he 83.7,-128 0.07 5",
+     "he 83.8,-128 0.07 3.6",
+     "he 83.9,-153 0.03 6.9",
+     "he 83.8,-152.9 0.03 3.4"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:oil mountain bike": {
+  "build": {
+   "r": "true",
+   "s": 827.7,
+   "title": "Finished an oil change with new oil and air filters on the mountain bike",
+   "says": "All done: the mountain bike is at 3% now.",
+   "at": "24,-32",
+   "free": true,
+   "touch": {
+    "he": 3.1,
+    "veh": 0,
+    "other": 0,
+    "walked": 588,
+    "ev": [
+     "he 101.1,-130.7 1.5 12.5",
+     "he 100.4,-133.2 0.23 4.7",
+     "he 98.6,-132.9 0.23 5",
+     "he 100.5,-132.2 0.2 4.3",
+     "he 75.3,-115.2 0.2 8.9",
+     "he 99.9,-131.4 0.17 6.8"
+    ],
+    "on": [
+     "he | s9 < runway_0 < Scene | 101.14,0.16,-130.69 | 12.5 | 1.5",
+     "he | s10 < runway_0 < Scene | 101.14,0.16,-130.69 | 9.7 | 0.53",
+     "he | unnamed CylinderGeometry in the scene near lift4 | 99.98,0.05,-131.47 | 6.8 | 0.37",
+     "he | unnamed CylinderGeometry in the scene near lift4 | 100.35,0.09,-133.1 | 4.7 | 0.3"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:battery heavy wrecker tow truck": {
+  "build": {
+   "r": "true",
+   "s": 584.2,
+   "title": "Finished a new battery on the heavy wrecker tow truck",
+   "says": "All done: the heavy wrecker tow truck is at 4% now.",
+   "at": "84,-153",
+   "free": true,
+   "touch": {
+    "he": 0.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 369,
+    "ev": [
+     "he 83.2,-128.3 0.3 6.7",
+     "he 83.6,-128.5 0.17 7.1"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:hydraulics heavy wrecker tow truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Rolling column lift 2 of 4 back",
+   "says": "The wheels are down. Each lift back to its place, one at a time.",
+   "at": "89,-117",
+   "free": false,
+   "touch": {
+    "he": 1.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 424,
+    "ev": [
+     "he 83.2,-128.3 0.3 6.7",
+     "he 80.9,-127.4 0.3 12.5",
+     "he 86.3,-126.6 0.27 7.4",
+     "he 86,-126.8 0.23 5.1",
+     "he 83.6,-128.5 0.17 7.1",
+     "he 84.3,-127.5 0.1 3.8"
+    ],
+    "on": [
+     "he | A heavy wrecker tow truck | 86.27,0.16,-126.63 | 7.4 | 0.4",
+     "he | unnamed BufferGeometry in the scene | 81.12,0.14,-127.33 | 6.9 | 0.23",
+     "he | unnamed BoxGeometry | 74.93,0.15,-121.98 | 5.2 | 0.1",
+     "he | unnamed CylinderGeometry in the scene | 83.45,0.09,-127.54 | 5.1 | 0.1"
+    ]
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "false",
+   "s": 152.9,
+   "title": "Bringing the bulldozer out to where the low-loader can load it",
+   "says": "Unhooked. The tow stopped short of the shop, so the heavy wrecker tow truck waits here. I'll tow it the rest of the way later.",
+   "at": "81,-161",
+   "free": true,
+   "touch": {
+    "he": 2.97,
+    "veh": 0.07,
+    "other": 0,
+    "walked": 220,
+    "ev": [
+     "he 84,-166.4 0.57 7",
+     "he 85.9,-160.2 0.57 6.9",
+     "he 83.5,-168.3 0.57 6.9",
+     "he 59.8,-162.3 0.4 6.9",
+     "he 86,-165.2 0.4 6.9",
+     "he 61.7,-161.4 0.2 12.5"
+    ],
+    "on": [
+     "he | tow chain | 85.99,0.03,-160.13 | 6.9 | 0.37",
+     "he | tow chain | 85.99,0.01,-160.13 | 6.9 | 0.2",
+     "A heavy wrecker tow truck | tow chain | 81.46,0.07,-155.87 | 48 | 0.07"
+    ]
+   },
+   "errs": [
+    "said: placed TypeError: o.placed is not a function\n    at keloHandoffFinishDown (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1000:8173)\n    at keloHandoffDownFrame (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1000:14278)\n    at keloHandoffFrame (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:1000:9254)\n    at finishKeloPose (http://127.0.0.1:32849/js/kelo.ec0d2cdd6c.js:993:18884)\n    at finishKeloPose ("
+   ],
+   "alone": false
+  }
+ },
+ "garage:engine mountain bike": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "I am thinking about what I could cook with whatever is ripe in the garden.",
+   "at": "100,-125",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 218,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  },
+  "main": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Pulling the engine with the hoist · 16 min left",
+   "says": "Chain on both heads, hook in the middle.",
+   "at": "100,-125",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 215,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:brakes mountain bike": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Calipers cleaned, new pads in · 1 min left",
+   "says": "Brake cleaner, new pads, a dab of grease on the slides.",
+   "at": "102,-120",
+   "free": false,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 361,
+    "ev": [
+     "he 8.4,-14.1 0.07 7.5"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.42,0.08,-17.54 | 7.5 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.42,0.08,-17.54 | 4.2 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.42,0.08,-17.54 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.42,0.08,-17.54 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "garage:engine heavy wrecker tow truck": {
+  "build": {
+   "r": "still at it",
+   "s": 900,
+   "title": "Heads off, pistons and liners out · 17 min left",
+   "says": "Each one marked with its cylinder.",
+   "at": "83,-128",
+   "free": false,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 234,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:battery mountain bike": {
+  "build": {
+   "r": "true",
+   "s": 487.3,
+   "title": "Finished a new battery on the mountain bike",
+   "says": "All done: the mountain bike is at 1% now.",
+   "at": "24,-32",
+   "free": true,
+   "touch": {
+    "he": 0,
+    "veh": 0,
+    "other": 0,
+    "walked": 387,
+    "ev": [],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:body mountain bike": {
+  "build": {
+   "r": "true",
+   "s": 661.4,
+   "title": "Finished a weld repair on the frame on the mountain bike",
+   "says": "All done: the mountain bike is at 1% now.",
+   "at": "24,-32",
+   "free": true,
+   "touch": {
+    "he": 1.8,
+    "veh": 0,
+    "other": 0,
+    "walked": 404,
+    "ev": [
+     "he 100.3,-130.7 0.63 12.5",
+     "he 100.3,-131.3 0.6 12.5",
+     "he 101.3,-130.7 0.57 12.5"
+    ],
+    "on": [
+     "he | s9 < runway_0 < Scene | 100.98,0.1,-130.7 | 12.5 | 0.8",
+     "he | s10 < runway_0 < Scene | 100.98,0.1,-130.7 | 10.2 | 0.73",
+     "he | s9 < runway_0 < Scene | 101.21,0.11,-130.7 | 12.5 | 0.4",
+     "he | s9 < runway_0 < Scene | 100.96,0,-131.19 | 12.5 | 0.4"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "fuel:low-loader: a heavy-haul": {
+  "build": {
+   "r": "true",
+   "s": 96.1,
+   "title": "Hanging the nozzle back on the pump",
+   "says": "Nozzle in: 640 L of diesel from the depot tank.",
+   "at": "-11,-147",
+   "free": true,
+   "touch": {
+    "he": 0.07,
+    "veh": 0,
+    "other": 0,
+    "walked": 216,
+    "ev": [
+     "he 8.4,-14.1 0.07 7.5"
+    ],
+    "on": [
+     "he | body__sh_wall < body | 11.46,0.08,-17.55 | 7.5 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.46,0.08,-17.55 | 3.7 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.46,0.08,-17.55 | 6.9 | 0.03",
+     "he | unnamed BufferGeometry in the scene | 11.46,0.08,-17.55 | 6.9 | 0.03"
+    ]
+   },
+   "alone": false
+  }
+ },
+ "fuel:bulldozer": {
+  "build": {
+   "r": "true",
+   "s": 282.8,
+   "title": "Taking the fuel trailer back to the depot",
+   "says": "Hose over from the trailer: 320 L of diesel.",
+   "at": "-22,-144",
+   "free": true,
+   "touch": {
+    "he": 0.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 478,
+    "ev": [
+     "he -5.3,-147.3 0.1 5",
+     "he 75.8,-158.8 0.07 3.6",
+     "he -4.3,-152.1 0.07 6.9",
+     "he -4.3,-152.1 0.07 3.4",
+     "he 70.1,-168.4 0.07 3.6",
+     "he -5.3,-147.3 0.03 3.2"
+    ],
+    "on": []
+   },
+   "alone": false
+  }
+ },
+ "garage:body heavy wrecker tow truck": {
+  "build": {
+   "r": "true",
+   "s": 784.1,
+   "title": "Finished a weld repair on the frame on the heavy wrecker tow truck",
+   "says": "All done: the heavy wrecker tow truck is at 4% now.",
+   "at": "84,-153",
+   "free": true,
+   "touch": {
+    "he": 0.47,
+    "veh": 0,
+    "other": 0,
+    "walked": 426,
+    "ev": [
+     "he 83.2,-128.3 0.3 6.7",
+     "he 83.6,-128.5 0.17 7.1"
+    ],
+    "on": []
    },
    "alone": false
   }

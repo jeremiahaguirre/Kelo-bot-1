@@ -956,10 +956,12 @@ function fcamSeat(V, dt) {
 // The view swings past a wall close by (he turned round in front of it): over him meanwhile, as high as it takes
 // (and up in time: also for where it will be in the turn a moment on)
 function fcamTip(V) { const y = exploreCam.cur.yaw; return Math.max(fcamTipAt(V, y), Math.abs(V.yawV) > 0.3 ? Math.max(fcamTipAt(V, y + V.yawV * 0.2), fcamTipAt(V, y + V.yawV * 0.4)) : 0); }
+// (never steeper than that: turning before a wall of his house it looked down on him from under the ceiling, 51 degrees, BUG-687)
+const FCAM_TIP = 0.55;
 function fcamTipAt(V, y) {
   const need = Math.min(FCAM_NEED, V.base * V.zoom * 0.95);
   let best = 0, most = 0;
-  for (let l = 0; l < 0.95; l += 0.1) {
+  for (let l = 0; l < FCAM_TIP; l += 0.1) {
     const p = V.basePitch + l, cp = Math.cos(p), r = fcamBoxRoom(V.boxed, V.s, Math.sin(y) * cp, Math.sin(p), Math.cos(y) * cp, FCAM_BOX_KEEP);
     if (r >= need) return l;
     if (r > most + 0.05) { most = r; best = l; }
@@ -1107,6 +1109,8 @@ function fcamBeside(o) {
   if (!q || now - q.at > 400) { fcamMachineBox.setFromObject(v); const m = fcamMachineBox.min, n = fcamMachineBox.max; fcamBesideAt.set(v, q = { at: now, b: [m.x, m.y, m.z, n.x, n.y, n.z] }); }
   return fcamGap(q.b, k.x, null, k.z) < FCAM_BESIDE;
 }
+// A chair or a stool he steps up to hides his legs and back, no more: the seat was a ghost as he sat down on it
+function fcamLowBeside(c) { const k = keloGroup.position; return !c.parts && c.box[4] < k.y + 1.9 && fcamGap(c.box, k.x, null, k.z) < 1.2; }
 // Another vehicle between the lens and him at his work (a trailer beside the diesel pump: he stood there behind its orange ghost) is a wall too, unless the lens
 // has looked round and found no side without it, or the player turns the view himself
 function fcamWallNow(o) { return typeof fcamSight !== 'undefined' && !fcamSight.none && fcamAtWork() && Date.now() - fcamState.lastUserOrbitAt > FCAM_ORBIT_MS && Boolean(fcamVehicleOf(o)); }
@@ -1373,7 +1377,7 @@ function fcamFadeStep(T, dt) {
     const close = fcamCloseSet, soon = lead(1), rows = state.riding || V.inside ? [] : fcamRowLook(T, now); close.clear(); fcamCarried(); fcamHeld.push(...rows);
     fcamCloseBy(V.p, fcamPivot, close); fcamCloseBy(soon, { x: soon.tx, y: fcamPivot.y, z: soon.tz }, close);
     for (const P of [V.p, soon]) for (const c of rows) if (fcamRowIn(c, P)) close.add(c);
-    for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && !fcamBeside(c.o) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
+    for (const c of close) if (c.parts) { if (begun < 2) begun += fcamRowKeep(c, now); } else if (!fcamWorksWith(c) && !fcamBeside(c.o) && !fcamLowBeside(c) && (fcamFades.has(c.o) || (c.solid && begun < 2))) begun += fcamFadeKeep(c.o, now);
     V.fadeWas = { at: now, p: { ...V.p }, t: { x: T.x, z: T.z } };
     for (const [dy, near, ahead, hand] of [[0.35, 0.7, 0], [-0.3, 0.7, 0], [-1.1, 0.8, 0], [0.35, 0.7, 1], [-0.3, 0.7, 1], ...fcamHands()]) {
       const P = lead(ahead); if (hand) { P.tx = hand.x; P.tz = hand.z; }
@@ -1390,6 +1394,7 @@ function fcamFadeStep(T, dt) {
         if ((hand || c.box[4] < keloGroup.position.y + FCAM_LOW) && fcamWorksWith(c)) continue;   // (one that is higher than his chest may hide all of him: that still fades for the line to himself)
         if (!(fcamMeshHit(c, P, d, 0, L - near) < Infinity)) continue;
         if ((hand || ahead || dy < 0) && fcamHisMachine(c.o)) continue;
+        if ((hand || ahead || dy < 0) && fcamLowBeside(c)) continue;
         if (fcamBeside(c.o)) { if (hand || ahead || dy < 0) continue; beside = true; if (!(V.besideT > FCAM_BESIDE_S)) continue; }
         begun += fcamFadeKeep(c.o, now);
       }

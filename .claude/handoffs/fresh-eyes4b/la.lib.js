@@ -1,2 +1,3 @@
 const enter = async () => { await ensureLaLoaded(); laSetUnlocked(true, 'test'); laLife = async () => {}; laJobLeft = () => 0; let g = false; for (let i = 0; i < 400 && !(g = laTripTeleport()); i++) await wait(500); await until(() => laWorld && laTrip.phase === 'la', 60); walletState().balance = 5000; };
 const at = async id => { const p = laWorld.places[id]; Object.assign(indoorTrip.pos, { x: LA_ORIGIN.x + p.door.x, z: LA_ORIGIN.z + p.door.z, y: p.door.y !== undefined ? p.door.y : LA_CURB }); indoorTrip.pose = null; laLifeNow.at = id; laLifeNow.arrivedInAct = false; laLifeNow.inAct = true; await wait(1500); };
+const hourSet = h => { ensureCalendar().epoch -= ((h - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; };

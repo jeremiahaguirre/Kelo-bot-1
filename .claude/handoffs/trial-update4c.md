@@ -9,7 +9,7 @@ Live = origin/main (js of 07d72f324, BUG-645 in). TESTED SHA 42d5e53. LA on, see
 ## Running: the 193 driving entries beside live
 dr.sh, first round in groups of five; results drive-42d5e53.json, summed up by sm.py. 150 pairs so far: he touches 49.1 s (live 737.6), vehicles 10.8 s (live 169.5).
 Two POSSIBLE losses, group plays only: drive:mountain bike (false, live there) and round:heavy wrecker tow truck (8.1 u off its bay, live 3.8). For the wrecker the coordinator says: he must stand in his bay, whatever live does.
-alone.sh then plays alone: those two, then paver at the pump, dump truck's hydraulics, fuel:pickup, canoe, tow truck to the mountain. The "both fail" ones are NOT played alone now: once only, on the join with the new fix/whole-roads (it cures BUG-653, 654, 657, 659).
+Driving #73 plays alone and cures: drive:mountain bike, round:heavy wrecker, fuel:pickup truck, drive:paver, trip:dump truck, round:KX308 excavator; NOT played here. alone.sh then plays alone: paver at the pump, dump truck's hydraulics, canoe, tow truck to the mountain, the combine at the barrier, the towed plough and cart at the farm lane. The "both fail" ones are NOT played alone now: once only, on the join with the new fix/whole-roads (it cures BUG-653, 654, 657, 659).
 To look at: towed plough, cart and airblast touch farmLane near (309,-21), live's cart too; the combine at the gravel plant's barrier (138,-22) 0.2 s; compact's trip to anywhere 436 s for 220.
 ## Next
 1. Merge ONLY when the coordinator names the shas: fix/whole-roads (b1db8e020 or later), fix/find-a-way, fix/cab-skins, fix/fresh-eyes e74119dc6 (not 0ed38768b). After each: affected tests, guard-names, bundle-load, smoke, both builds, saves, short play.

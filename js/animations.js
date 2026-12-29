@@ -772,7 +772,8 @@ function keloHoldInHands(mode) {
         const size = keloCarrySize(obj), h = size.y;
         obj.rotation.set(0, 0, 0);
         const hang = obj.userData.hangAt;
-        if (hang) { // a bag by its grab loop, in his right hand, its wide side along his way; it swings a little as he walks
+        if (hang) { // a bag by its grab loop, in his right hand (hangLeft: a basket by its handle, in his left), its wide side along his way; it swings a little as he walks
+          if (obj.userData.hangLeft) keloPalmLocal(keloLeftHand, _keloHandR);
           const u = obj.userData, S = obj.scale.x, sway = u.sway = dampTo(u.sway || 0, state.isWalking ? 1 : 0, 3, keloAnim.dt || 0), t = clock.elapsedTime;
           obj.rotation.set(sway * 0.07 * Math.sin(t * 9.5 - 0.9), Math.PI / 2, sway * 0.03 * Math.sin(t * 4.75), 'YXZ');
           obj.position.copy(_keloHandR).sub(_keloGrip.set(hang[0] * S, hang[1] * S, hang[2] * S).applyEuler(obj.rotation));

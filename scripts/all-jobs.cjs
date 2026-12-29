@@ -10,7 +10,8 @@
 // Entries in results.json: 'name | 1 job', 'name | 2 job'... each with 'left', what it left behind: vehicles that moved, what is hitched, held, worn or still running. One page a chain;
 // it stops at the job after which he is never free again. --only then goes by the chain's name.]
 // [--hands 1: what he has in his hands under every card (scripts/hands-page.js); scripts/hands-table.cjs makes the table]
-// [--looks 1 (with --hands 1): pictures of him under every card, in <out>/look-*.jpg, their words in looks.txt (scripts/hands-look.js)]
+// [--looks 1 (with --hands 1): pictures of him under every card, in <out>/look-*.jpg, their words in looks.txt (scripts/hands-look.js); --at '2,5,9': at these seconds of each card instead of 2, 6 and 15]
+// [--known <file.json>: the list of jobs kept there, read again instead of asked for in two pages each time (about a minute); delete it when the list changes]
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
@@ -70,7 +71,7 @@ async function open(base, b, o) {
       const p = keloGroup.getWorldPosition(new THREE.Vector3()); cam.position.set(p.x + q.o[0], p.y + q.o[1], p.z + q.o[2]); cam.lookAt(p.x + (q.o[3] || 0), p.y + 1.3, p.z + (q.o[4] || 0)); cam.updateMatrixWorld(); renderer.setRenderTarget(null); renderer.render(scene, cam); window.__pics.push([t.slice(0, 60) + ' ' + (now / 1000).toFixed(1), renderer.domElement.toDataURL('image/jpeg', 0.85)]); }; }, A.shots);
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   if (A.hands === '1') await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-page.js'), 'utf8'));
-  if (A.looks === '1') { await page.evaluate(() => { state.cameraMode = 'follow'; state.followCam = true; }); await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-look.js'), 'utf8')); }
+  if (A.looks === '1') { await page.evaluate(() => { state.cameraMode = 'follow'; state.followCam = true; }); if (A.at) await page.evaluate(q => { window.__lookTimes = q; }, A.at.split(',').map(Number)); await page.evaluate(fs.readFileSync(path.join(__dirname, 'hands-look.js'), 'utf8')); }
   return page;
 }
 const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, run, cap, prep, stay }) => {
@@ -97,9 +98,11 @@ const same = (a, b) => good(a) === good(b);
 (async () => {
   const sites = { build: A.site, ...(A.main ? { main: A.main } : {}) }, base = {}, srvs = []; for (const s in sites) { const v = await serve(path.resolve(sites[s])); srvs.push(v); base[s] = `http://127.0.0.1:${v.address().port}`; }
   const b = await chromium.launch(), save = () => fs.writeFileSync(file, JSON.stringify(R, null, 1)), J = {}, t00 = Date.now();
+  if (A.known && fs.existsSync(A.known)) Object.assign(J, JSON.parse(fs.readFileSync(A.known, 'utf8'))); else
   { const p = await open(base.build, b, { day: 200, hour: 9, prep: '' }); Object.assign(J, await p.evaluate(a => __all(a), L.ACTS)); await p.context().close(); const q = await open(base.build, b, { day: 200, hour: 9, prep: 'la' });
     for (const k of await q.evaluate(L.laPlaces)) for (const kuber of [false, true]) J['la place:' + k + (kuber ? ' by Kuber' : '')] = { prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); return laErrand(${JSON.stringify(k)}, ${kuber}); })()` };
     for (const k of await q.evaluate(() => LA_ACTIVITIES.map(a => a.key))) J['la:' + k] = { prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); if (typeof laLifeNow !== 'undefined') laLifeNow.arrivedInAct = false; const r = await LA_ACTIVITIES.find(q => q.key === ${JSON.stringify(k)}).run(laWorld); return r === undefined ? (laLifeNow.arrivedInAct ? 'done' : 'not there') : r; })()` }; await q.context().close(); }
+  if (A.known && !fs.existsSync(A.known)) fs.writeFileSync(A.known, JSON.stringify(J));
   if (process.env.XJ) Object.assign(J, require(path.resolve(process.env.XJ)));   // (plays of your own beside the list: a file with module.exports = { 'name': { run: '...' } })
   const keys = Object.keys(J).filter(k => !A.only || new RegExp(A.only).test(k)); console.log(keys.length, 'jobs, listed in', Math.round((Date.now() - t00) / 1000), 's'); if (A.list) { console.log(keys.join('\n')); process.exit(0); }
   if (A.chains) { const Q = JSON.parse(fs.readFileSync(A.chains)), names = Object.keys(Q).filter(n => (!A.only || new RegExp(A.only).test(n)) && !Object.keys(R).some(k => k.startsWith(n + ' | '))); let bad = 0; for (const n of Object.keys(Q)) for (const k of Q[n].list) if (!J[k]) { console.log('no such job:', k); bad = 1; }

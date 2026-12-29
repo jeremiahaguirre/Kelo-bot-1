@@ -1,3 +1,24 @@
+# Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
+trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
+## 1. The long wait, played (LA on, seed 7, barrier by script)
+Airplane's trailer: 20 min shut, on 4 s after it opens, true. Low-loader with the excavator: 2, 4 and 6.5 min, true; the 20 min one seen to minute 11 only. Hunger (trailer), thirst (low-loader): out, back in the seat after 150 s, on, true. No way at all: 20 asks, one drive, card "No way there with the ...".
+(b) the rig beside the road after 30 s: NEVER happened in 6 plays, driveRigPlaces (js/drivekeep.js) found no place (it only looks ahead of the rig, where the block is); it waits on the road. Unseen, so unproven.
+Cured: the loaded low-loader waits at once (backed off up to four times first, 130 s of searching each: js/vehicles.js roadShut, js/lowloader.js joined). Roads past the grid's edge (drvChainRoute, drvOutsideRoute) laid round what stands on them or known shut (js/driving.js drvChainOpen); 290 roads with nothing on them unchanged. A save in the wait has the vehicle where it waits (driveStandsHere); opened again he towed the airplane on by himself.
+## 2. Not covered before
+Covered already, read in the code: landfill, disposal pit, practice, trips on wheels. Fuel trailer: its own drives do not wait, each falls back on fuelDriveTo, which does; NOT played. Closed: tripDrive's legs off the road (driveWaitOpen) and the snowmobile in driveVehicle; unit tests only.
+## 3. The lost ones, each alone, ours / live
+- round:KX308 excavator: true 134 s / false. Its loading place was chosen on foot beside the rail bridge, where the rig is shut out (js/railbridge.js railBridgeForMotor).
+- trip:dump truck: true 479 s / turned-back. His bike in its own place (25,-30) shuts the lane to the meadow; he takes it clear now (driveClearPlace).
+- there on both: mixer 117/110 s, grader 102/82, e-scooter 47/42, mountain bike 50/50. bulldozer 87 s / false, its round true / false. drive:excavator 79 s / false.
+- round wrecker true, 3.3 u off its bay / true, 3.9 u. round grader true 191/151 s, 3.3 u off / 0.4 u: not looked into.
+- drive:paver there 725 s / false: a whole low-loader haul.
+- OPEN fuel:pickup truck: false 313 s at (-9,-152) / false 46 s. Not traced.
+(The excavator, dump truck, paver and fuel plays: builds of 24-29 Dec, a7 = f7979f9, dump truck a8 = the commit after.)
+## Next
+fuel:pickup; then step 4 (30 entries beside live, smoke, both builds, three old saves, planning time, frames) and step 5 as in the job.
+Tools (fix-whole-roads/): two.sh <out> <regex> entries alone on ours (B=) and live; show.py <out>; keep.tpl.js + mk.py + pj2.sh plays (DAY=200 PREP= for the list's own state, else quarry in winter); resume.cjs opens a save (SNAP) with his will on; chain.js roads with nothing on them.
+Traps: a barrier needs obstacleVersion++ and must be put back when the game lays its obstacles anew (keepW in mk.py), else a way through it is found; its picture must not be in the drawn map (userData.vsVehicle).
+
 # Driving #72, branch fix/whole-roads (Driving #70's notes: fix-whole-roads.md). No PR, no AI lines
 Rule of BUG-657: js/drivekeep.js (its head says how), called from js/vehicles.js driveVehicleRun, js/rigplan.js rigTow, js/farm.js farmDrive (only on the road, not between the farm's buildings). oneOf: one of several places tried in turn.
 Also for it: Pass Road shut is known from afar (drvPassRound, DRV_PASS_SHUT); roads past the grid are laid round what stands on them, or the next road over the edge (drvRoadClear, drvEdgeRoute); what is found stays while a question asks another (drvAskAhead).

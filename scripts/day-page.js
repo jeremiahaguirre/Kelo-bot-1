@@ -13,12 +13,12 @@
   const act = tryActivity; tryActivity = function (key, fn) { const id = ++n, t0 = sec(), u0 = total.u; j('ACT', { id, key, at: at() }); let r; try { r = act.apply(this, arguments); } catch (e) { j('END', { id, key, r: 'error ' + s(e && e.message) }); throw e; }
     const end = v => j('END', { id, key, r: v === true || v === undefined ? 'ok' : s(v), s: Math.round(sec() - t0), u: Math.round(total.u - u0) }); Promise.resolve(r).then(end, e => end('error ' + (e && e.message))); return r; };
   const note = noteDecision; noteDecision = function (t) { j('WANT', { w: s(t) }); return note.apply(this, arguments); };
-  const total = zero(), asked = new Set((state.requests || []).map(r => r.id));
+  const total = zero(), asked = new Set((state.requestsToUser || []).map(r => r.id));
   const tick = dt => {
     const q = typeof indoorTrip !== 'undefined' && indoorTrip.active && indoorTrip.pos || state.botPos, d = was ? Math.hypot(q.x - was.x, q.z - was.z) : 0; was = { x: q.x, z: q.z }; const free = keloIsFree() && !(typeof indoorTrip !== 'undefined' && indoorTrip.active);
     if (!sum) sum = zero(); for (const a of [sum, total]) { if (state.riding) a.ride += dt; else if (d > 0.02) { a.foot += dt; a.u += Math.min(d, 6); } else if (free) a.idle += dt; else a.work += dt; }
     const c = s(state.moodTitle, 80); if (c !== card) { const o = {}; for (const k in sum) o[k] = Math.round(sum[k]); j('CARD', { c, free: +free, at: at(), place: s(currentPlaceLabel(), 40), was: o }); card = c; sum = zero(); }
-    for (const r of state.requests || []) if (!asked.has(r.id)) { asked.add(r.id); j('ASK', { w: s(r.item || r.title, 100), why: s(r.why || r.reason, 60) }); }
+    for (const r of state.requestsToUser || []) if (!asked.has(r.id)) { asked.add(r.id); j('ASK', { w: s(r.requestedGear || r.title, 100), why: s(r.why || r.question, 60) }); }
     const h = Math.floor(sec() / 1250); if (h !== hr) { hr = h; const A = typeof agendaOpenTasks === 'function' ? agendaOpenTasks() : []; j('HOUR', { money: Math.round(Number(state.wallet && state.wallet.balance !== undefined ? state.wallet.balance : state.wallet) * 100) / 100, needs: ['health', 'fullness', 'hydration', 'happiness'].map(k => Math.round(state[k])).join('/'), open: A.map(t => s(t.title, 40) + (t.waitingFor || t.blocker ? '*' : '')).slice(0, 6), things: ownedItemNames().length, made: (state.creations || []).length, projects: s(Object.keys(state.projectsDone || {}).length || (state.projects || []).length), idle: Math.round(total.idle), foot: Math.round(total.foot), ride: Math.round(total.ride), work: Math.round(total.work) }); }
   };
   let last = 0; C.go = async ms => { await go(ms); if (C.now - last >= 250) { const dt = Math.min(0.6, (C.now - last) / 1000); last = C.now; tick(dt); } };

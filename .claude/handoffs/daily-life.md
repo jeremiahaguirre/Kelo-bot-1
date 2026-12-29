@@ -25,3 +25,17 @@ Read the tables of the four baseline days (below), then the farm, the rest rule,
 - Play each day TWICE: letters unanswered, and answered about an hour of game time (1800 s of the clock) after he wrote them, by the game's own ways: the owner's Send button in the Post Office list (`.deliver-request-btn` with data-req-id, js/main.js submitPerspective, which posts it with postMail), `sendRoadworkList(id)` for joblist letters (js/roadworks.js), `sendBomList(id)` for bomlist ones (js/assembly.js). An option of play-check (say --answer 1) is still TO WRITE. The four baseline days are all UNANSWERED: they cannot show whether he welds or farms once wire, gas and gear come.
 - A piece he cannot make waits as ONE plan; no new one of the same kind is thought up while it waits.
 - Camera #12's whole days, by number (reported by the coordinator, not measured here; finds.md on origin/fix/fresh-eyes5 ad22ed85c, table at its end): seed 7 sets off to NetNode 71 times from 11:55 on and never goes to bed; seed 23 sleeps 16:26 and 23:06, 5 game minutes each; six rowboat trips and three balloon flights in 90 game minutes in the evening, no farm work all day; welding planned 18 times by 14:20. Live, seed 7 to 14:20: 88 stands, 8004 s (trial 80, 7496 s). So also: why he never goes to bed, and boat and balloon belong under the rest rule.
+
+## Baseline seed 7, whole day, letters unanswered (site of 8118d6c93, BEFORE cf926ed; live 6355c5ebf); full: daily-life/a7-*.txt, l7-*.txt
+| 7:00 to 23:40 | trial | live |
+|---|---|---|
+| standing free / busy or indoors, min | 27 / 367 | 64 / 302 |
+| on foot, min (u) | 96 (31832) | 126 (39120) |
+| came to NetNode | 86 | 113 |
+| `browse` picked, ok / not | 92 / 41 | 117 / 46 |
+| welding thought of (welded: made 0 both) | 14 | 19 |
+| campfire story | 7 | 22 |
+| e-scooter practice | 15 (3 not done) | 15 |
+| page errors | 0 | 0 |
+One day of each: chance is in every number. The NetNode round, welding thought of and never done, and the campfire story over and over are LIVE's too; only the sitting on (busy or indoors 367 against 302) is worse than live, cured by cf926ed, not yet measured again.
+"asked for" in these four runs is NOT measured: the logger read state.requests, his letters are in state.requestsToUser (cured in scripts/day-page.js after the runs). "Stood free 40 s" counts only standing with no busy flag under one card.

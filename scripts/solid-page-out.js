@@ -4,6 +4,8 @@
 //   cars, carried   chords straight through what is drawn of them, from side to side and end to end (S.chordsOf), meeting a face
 //   people          an upright capsule for the trunk (0.115 m thick each way), from the hips to the shoulders
 (() => {
+  // (a part as it is made, not as the camera has faded it: js/vehiclesolid.js vsOwnMat. Faded to 4 % it counted as air here)
+  const ownMat = o => { const f = typeof fcamFades !== 'undefined' && fcamFades.get(o), m = f && o.material === f.copy ? f.own : o.material; return Array.isArray(m) ? m[0] : m; };
   const S = window.__solid, U = 1.6, tol = S.tol, R_MAN = 0.18, P = S.people = { watched: 0, cars: 0, metres: 0 };
   const hit = (key, make, deep, ms, at) => { let h = S.hits.get(key); if (!h) S.hits.set(key, h = { part: '', copy: -1, size: [0, 0, 0], thing: at, at, deep: 0, ms: 0, doing: '', step: S.step, floor: '', ...make() }); h.ms += ms; if (deep > h.deep) { h.deep = deep; h.at = at; h.doing = String(state.moodTitle || '').slice(0, 60); } };
   const r2 = v => +v.toFixed(2), under = (o, r) => { while (o) { if (o === r) return true; o = o.parent; } return false; };
@@ -20,7 +22,7 @@
     return grid;
   }
   function near(x, z, r) { const out = new Set(), G = still(); for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) { const l = G.get(i * 100003 + j); if (l) for (const it of l) if (S.shown(it.o)) out.add(it); } return out; }
-  const partsOf = g => { const out = []; (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m && m.blending !== THREE.AdditiveBlending && !(m.transparent && m.opacity < 0.2) && m.visible !== false && m.depthWrite !== false) out.push({ o, i: -1, geo: o.geometry }); } o.children.forEach(go); })(g); return out; };
+  const partsOf = g => { const out = []; (function go(o) { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.geometry && o.geometry.attributes.position) { const m = ownMat(o); if (m && m.blending !== THREE.AdditiveBlending && !(m.transparent && m.opacity < 0.2) && m.visible !== false && m.depthWrite !== false) out.push({ o, i: -1, geo: o.geometry }); } o.children.forEach(go); })(g); return out; };
   // --- chords of a moving thing through an item
   const worldChords = (K, g) => K.chords.map(c => [c[0].clone().applyMatrix4(g.matrixWorld), c[1].clone().applyMatrix4(g.matrixWorld)]);
   function chordsIn(A, it) {

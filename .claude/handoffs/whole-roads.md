@@ -1,0 +1,156 @@
+# Driving #74, branch fix/whole-roads (Driving #73's and #72's notes below). No PR, no AI lines
+## 1. Pulling a rig in beside the road: taken out
+Coordinator's decision: driveRigPlaces never found a place in six plays, so it does not go into update 4. A trailer rig or low-loader waits on the road where it stands. Idea for later: it looked only 6 to 24 u ahead of the rig, where the block is; look at places BEHIND it too (reversing in, or where the road has room it has just passed). Code: git show 983a5c9:js/drivekeep.js. Cars and trucks without a trailer still pull in beside the road (driveAsidePlace).
+
+## 2. The two places beside the loading, both cured
+- round grader 191 s against live's 151: its bay is another one in update 4 (51.9,-161; live 67.7,-161 right at the street), one planned turn more each way and a longer walk; trial/update4c gives the same 191 s, 3.6 u off. The 3.3 u off: "near enough" (a quarter of its length) ended the drive while it still rolled in; home to a bay it now rolls on while that brings it nearer (js/vehicles.js waitForDriveArrival). Played: grader 0.8 u off, 191 s; wrecker 0.1 u off (3.3 before), 179 s.
+- fuel:pickup false on live too: in a full yard the wrecker's OWN bay (-0.5,-161, 16.4 u long) has its nose on the gasoline pump's place. It now draws up alongside the pump (js/fueldepot.js fuelLinePlaces). Played: true, 102 s.
+Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> <site..> with trace.js: one entry with every drive note.
+
+## 3. The short plays (LA on, seed 7; entries x:.. in fix-whole-roads/x.json, X=x.json tj.sh)
+- Fuel trailer behind the dump truck, the pass shut 1 min: waits on the road, on 2 s after it opens, excavator filled, trailer home: true, 373 s. Cured on the way: it pulled off the road into a place looked for without the trailer (drivePulls: nothing with a trailer, the bowser or a farm implement on goes aside).
+- Low-loader with the excavator, all shut 20 min: waits where it was held, arrives 32 s after it opens, true, load on.
+- Snowmobile, shut 2 min: said "no way there" and ended: the place he had had a way to (drvState.keepHad) was overwritten by the spot he is told to stand on. Any vehicle could have it. Cured (js/vehicles.js waitForDriveArrival goal0): waits, aside, on 2 s after it opens, true.
+
+## 4. Planning time and frames (code 94eeaec, beside trial/update4c 08a795a6)
+- Longest frame from planning, five drives, three past the grid's edge (entry q:plan, PROF=1 names what a slow frame did): 48 ms, before it 139, update4c 107. Not the new check of roads past the edge (it is in no slow frame) but an old search done in one frame when a vehicle under way looks again (drvWideLeg). Made cheaper, same answers: steep ground kept per tile (drvSteepRounds), a box touched by its real reach (js/scene.js segmentTouches); tests/plan-same-answers.test.js.
+- Trap: the test clock (CLOCK) counts looks, not time: a search that stops itself by performance.now() seems to take 200 to 360 ms in one frame. q:plan lets it see the real time.
+- Whole frames, scripts/perf-drive.cjs, each order once: driving High +0.3 / -1.6 %, Low +0.3 / -2.4 %; standing High +0.4 / +0.6 %, Low +0.3 / -3.9 %; the start +3.6 / -1.4 and +6.3 / -2.0 % (whichever is played second is quicker). Longest start frames alike (57 to 75 against 45 to 65 ms).
+- Town, scripts/perf-two.cjs (free running): High +0.7 / -4.1 %; Low against what this branch stands on (69118e0ee) +4.1 / +1.1 %, that against itself +1.4 %. Nothing of ours runs in a frame in which he does not drive.
+
+### 5. BUG-673: held by the parked truck till he gave up (cured, before READY)
+
+- Cause (measured in the play): the planners' size of the excavator was taken once, with its arm held otherwise, and taken again only when the number of
+  drawn parts changed. Planned nose 7.18 u ahead, its bucket really 8.77. So a turn was planned 1.6 u too short, the bucket stood 1 cm from the dump
+  truck ("deep 0.04" is 4 of the 5 cm the last check keeps), and no plan saw anything there to get away from.
+- Cure: `drvReach` (js/driving.js): when a part has moved (`vsBoxes` gives a new list) and nose or tail as drawn stand more than 0.1 u elsewhere, the
+  planned length goes with them. Width and turning circle stay; with the house turned nothing changes.
+- Play `b673.js` (behind 'garage:brakes KX308 excavator', --group 2, script of fix/every-job): held 0 times (before: over and over, given up), at the
+  door in 65 s; the battery job 511 s (735 before). Test: `tests/vehicle-size-arm.test.js`.
+
+### 6. The comparison beside live, and the mixer at the pump
+
+- Alone beside live (72cd2bf4): the rounds of the KX308, low-loader, bulldozer and paver and fuel:KX308 true on ours, false on live; nothing false on ours
+  among the 12 played, no vehicle touched.
+- fuel:mixer 465 s (update4c 278): held by the fuel trailer it pressed on for the plain place 3 min before the line-up had its turn. `fuelToPump`
+  (js/fueldepot.js): the plain way with `oneOf`, then the line-up at once; further than 40 u from the pump he keeps on. Played beside update4c, all 8 `fuel:` entries
+  true: mixer 278 s (278), pickup 123 s (false there), the others within 15 s; no vehicle touched.
+- `fix-whole-roads/oldsave3.cjs <live site> <this site>`: three saves of live opened here (written, not run yet).
+- trip:mixer and farm truck to anywhere are slower (570/233, 589/246 s) because they get there: the mountain bike shuts the only road, he drives it out
+  of the way; update4c and live stop 100 u short, "near enough". trip:pickup 292 s, update4c 291 s.
+- Finds, on update4c too: a farm tool scrapes the farm lane it is drawn over at x 305 to 313, z -20 to -25 (cart 2 to 8 s, plough 2, square baler 3);
+  round:farm compact with balewagon touches for about 300 s at (367.7,-36.8), not looked into.
+
+### 7. The hay wagon in the sprayer (cured, before READY)
+
+- round:farm compact with balewagon stood 270 s with its deck in the parked sprayer at (367.7,-36.8). Not on live, but there it never gets so far (260 u short).
+- Cause (seen in the play): the follow camera had faded the deck to 8 % just as the wagon was measured; `vsMeasure` leaves out what is under 20 %, so the
+  last check had three boxes, no deck, for good. It can happen to every vehicle and tool. Cure: `vsOwnMat` (js/vehiclesolid.js, also js/liftsolid.js): a
+  part is judged by its own material, not the camera's faded copy. The checker (scripts/solid-page.js, solid-page-out.js) was blind the same way: `ownMat` there. Test `tests/faded-still-solid.test.js` (vehicle, trailer, tool, checker). Played: past the sprayer without being held.
+- Still open, whole roads farm: with the wagon on it is then held by the big tractor before the machine shed at (339,-90.5) and does not get home.
+
+### 8. Closing checks (game code 4fdb1080)
+
+- Three saves of live (`oldsave3.cjs`: a new day, at the wheel, low-loader loaded and bulldozer dry): no page errors, nothing lost. On the first load the dump truck,
+  excavator and grader stand in update4c's bays (the same there, not on live); opened a second time nothing stands elsewhere.
+- Smoke: 168 real models, 0 page errors, 0 local 4xx. build:site and build:web good. Affected tests against trial/update4c: 493 of 493 files.
+- Planning (q:plan): longest frame with planning in it 51 ms, about 39 of it planning; update4c 141 ms.
+- 33 rounds, drives, hauls and 8 refuellings: all true, no vehicle touch, before the fade cure. Played once more on 4fdb1080 with the checker that sees faded parts: 41 of 41 true, vehicles touch 0.00 s (he himself 10.51 s over all 41, no live figure beside it).
+  Times: the paver's round is 717 s out (a whole low-loader haul, as before), 94 s home. fuel:low-loader 169 s in a group of five, but alone 93.3 s (update4c 94.9 s).
+
+### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)
+
+With both yard bays taken the mountain bike gets (24.8,-29.8) as its home bay: in the lane behind the town, the big trucks' only way west. With it there the
+mixer has no way to West Road from (70.7,-25.5), without it it has. (Hence trip:mixer and trip:farm truck: he drives the bike out of the way first.)
+Cure: no overflow parking place on a road or lane a big truck needs. Test over every overflow place and every vehicle: with it full, all roads of the
+biggest rig are still there. An old save with the bike there: he takes it to its new place himself, it does not jump.
+
+## After READY (coordinator, 2026-12-29), its own small commit: BUG-672, from Join #8
+To the hay field's west edge (445.8,-244.4) the tractor with its implement goes north along x 380 and round the BACK of the pasture, through the gap between its fence (z -347) and the field stones (z -350), not by the field road: caught once at the corner post (383,-347), job failed; once 0.37 s in the stones at (387 to 396,-350). Runs: .claude/handoffs/trial-update4c/hay-runs.json on trial/update4c (3be3bb7ae). Wanted: the field road where there is one, never a gap narrower than machine plus implement plus a hand each side. First see whether this branch cures it: hay chain mow, ted, rake, round bales, square bales, two seeds.
+
+# Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
+trial/update4c (69118e0ee) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
+On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx
+## 1. The long wait, played (LA on, seed 7, barrier by script)
+Airplane's trailer: 20 min shut, on 4 s after it opens, true. Low-loader with the excavator: 2, 4 and 6.5 min, true; the 20 min one seen to minute 11 only. Hunger (trailer), thirst (low-loader): out, back in the seat after 150 s, on, true. No way at all: 20 asks, one drive, card "No way there with the ...".
+(b) the rig beside the road after 30 s: NEVER happened in 6 plays, driveRigPlaces (js/drivekeep.js) found no place (it only looks ahead of the rig, where the block is); it waits on the road. Unseen, so unproven.
+Cured: the loaded low-loader waits at once (backed off up to four times first, 130 s of searching each: js/vehicles.js roadShut, js/lowloader.js joined). Roads past the grid's edge (drvChainRoute, drvOutsideRoute) laid round what stands on them or known shut (js/driving.js drvChainOpen); 290 roads with nothing on them unchanged. A save in the wait has the vehicle where it waits (driveStandsHere); opened again he towed the airplane on by himself.
+## 2. Not covered before
+Covered already, read in the code: landfill, disposal pit, practice, trips on wheels. Fuel trailer: its own drives do not wait, each falls back on fuelDriveTo, which does; NOT played. Closed: tripDrive's legs off the road (driveWaitOpen) and the snowmobile in driveVehicle; unit tests only.
+## 3. The lost ones, each alone, ours / live
+- round:KX308 excavator: true 134 s / false. Its loading place was chosen on foot beside the rail bridge, where the rig is shut out (js/railbridge.js railBridgeForMotor).
+- trip:dump truck: true 479 s / turned-back. His bike in its own place (25,-30) shuts the lane to the meadow; he takes it clear now (driveClearPlace).
+- there on both: mixer 117/110 s, grader 102/82, e-scooter 47/42, mountain bike 50/50. bulldozer 87 s / false, its round true / false. drive:excavator 79 s / false.
+- round wrecker true, 3.3 u off its bay / true, 3.9 u. round grader true 191/151 s, 3.3 u off / 0.4 u: not looked into.
+- drive:paver there 725 s / false: a whole low-loader haul.
+- OPEN fuel:pickup truck: false 313 s at (-9,-152) / false 46 s. Not traced.
+(Played on: the round of the excavator, paver, fuel f7979f9; the dump truck's trip on the commit after it; the rest on ca381bd.)
+## Next
+fuel:pickup; then step 4 (30 entries beside live, smoke, both builds, three old saves, planning time, frames) and step 5 as in the job.
+Tools (fix-whole-roads/): two.sh <out> <regex> entries alone on ours (B=) and live; show.py <out>; keep.tpl.js + mk.py + pj2.sh plays (DAY=200 PREP= for the list's own state, else quarry in winter); resume.cjs opens a save (SNAP) with his will on; chain.js roads with nothing on them.
+Traps: a barrier needs obstacleVersion++ and must be put back when the game lays its obstacles anew (keepW in mk.py), else a way through it is found; its picture must not be in the drawn map (userData.vsVehicle).
+
+# Driving #72, branch fix/whole-roads (Driving #70's notes: fix-whole-roads.md). No PR, no AI lines
+Rule of BUG-657: js/drivekeep.js (its head says how), called from js/vehicles.js driveVehicleRun, js/rigplan.js rigTow, js/farm.js farmDrive (only on the road, not between the farm's buildings). oneOf: one of several places tried in turn.
+Also for it: Pass Road shut is known from afar (drvPassRound, DRV_PASS_SHUT); roads past the grid are laid round what stands on them, or the next road over the edge (drvRoadClear, drvEdgeRoute); what is found stays while a question asks another (drvAskAhead).
+Played (LA on, seed 7; keep.tpl.js + mk.py + pj2.sh in fix-whole-roads/; picture sheet keep-657.jpg): pickup, road shut and another open; everything shut and open after 2 min; from the start; his own grader in the only gap (he drives it off); the short way shut 30 s (waits 21 s) and for good (long way after 40 s); truck with the airplane's trailer shut 30 s and 2 min; low-loader with the excavator, all shut 2 min. Each ended true at the same place.
+A wait ends after 15 game min (KEEP_MAX_MS): the drive is false then and the job itself waits and asks again.
+BUG-653, 654, 659: cured, see the commits.
+Tests: affected (--base 0a9988a60) 356 of 663 files: all pass but tests/guard-names.test.js (2, faceGear: the WIP commit fb4cae269 is in the trial, js/facegear.js not loaded; coordinator told) and tests/mount-after-climb-out.test.js (cured, 760c02e). Smoke 168 real models, 0 page errors, build:site and build:web good on 760c02e.
+After 760c02e only the pass check looks at fewer obstacles (js/driving.js drvPassRound).
+NEXT: 1) (stopped, see the end) 94 jobs beside 0a9988a60 (pf.sh shows the command; --only '^(round|drive|haul):|^trip:(bike|pickup|dump truck|scooter|mixer|grader|excavator|paver|tow truck|bulldozer|low-loader)|^farm2:haul', groups of five, about 2 h with two pages). A job false or over 30 % longer: play it alone on both. 2) three of live's old saves. 3) frame times: planning was NOT measured (no frame over 50 ms from it, whole frames at most 2 % more). 4) paver haul far after the last changes. 5) step 4 of the job: home 11 and farm 8 as whole roads, BUG-600, 605, 606: not begun.
+Finds without a number: on the way north round the farm a road passes the ultralight airplane's wing (about (203,-173)): held once, 3 to 5 s, then round it. Farm truck stands slanting at the east gate as it stops there.
+Traps: a barrier tagged parkedMachine is seen by the grid only, not by the ways past it nor by js/rigplan.js; use solid ones there, or real machines. Pictures in the play page need TAG=<name> (draws are off else).
+## The long wait (Driving #72, coordinator's word: the small step is enough for update 4). Written, unit tests only, NOT PLAYED: Driving #73 plays it
+js/drivekeep.js. a) While something that can go away shuts the road the drive never ends; he stays in the seat, card "Waiting for a clear way with the ...". The only end is after 15 min when one of his own machines shuts it that he can't drive off (broken down, or he has a trailer on: move is false in rigTow and farmDrive).
+b) (TAKEN OUT by #74) After 30 s a trailer rig / low-loader is driven forwards to a pose all of it off the road (driveRigPlaces), only on the grid and only with room, else it stays. Least sure part: look at it first.
+c) Fullness, hydration or health under 15 (and he knows the need, and is not in LA): out, eats / drinks / sleeps, back to the same vehicle and seat, the same drive goes on (driveSeeToHimself). His job's busy flags are off meanwhile. Broken or gone when he is back: false, the vehicle stays where it stood.
+d) No way even with nothing parked: he says so; the same drive asked again within a minute with nothing moved is false at once, without getting in (driveNone).
+A reload in the middle of the wait: not looked at.
+Play: all shut 20 min with the trailer (kp-tr2 in mk.py with 1200000 for 120000), the low-loader (kp-le2), hunger in the wait (state.fullness = 10), then open.
+e) What a caller does with false, read in the code (not every one of the 80):
+- quarry: agendaWait 10 min, kept. Road works: 'unreachable', agendaWait 5 min, kept; grading and drains give the same to it. Ditches: go on by another way (earthBaseDrain).
+- farm: farmRouteWait, 5 min, kept. Supplies: 30 min, kept, the next trip on foot. Grain sale: false, the delivery stays on F.deliveries.
+- plants: dug rock stays in the truck, false. Hot asphalt: false, it cools and is wasted after 45 real min. Concrete for a pour: false, a place he chose himself is left for a day. Assembly footings: the pour is taken off the list, the part "waits".
+- low-loader: the load stays chained on, "I'll finish the haul later". Forklift: gets off, false; a pallet carried is tried twice. Quarry machines: rig home, false.
+- trips (js/trips.js tripStop): dropped, NOT kept, some say "turned back". Practice (js/skills.js): dropped. Landfill, disposal pit: false, dropped. Fuel depot: false; home again is tried by a second way.
+- LA: no driveVehicle in js/la*.js; he goes there on foot and by train.
+- Not covered by the rule: the fuel trailer's drives (opts.towArtic, opts.planned) and js/trips.js tripDrive.
+Later, not for update 4: doing something else on foot meanwhile with js/findaway.js wayKeep. It asks for his way on foot, and begins the job from its start.
+Comparison with 0a9988a60 STOPPED on the coordinator's word (join #8 plays the same entries): 33 of 188 plays finished, code of 760c02e, 0 entries on both builds. List at the end.
+Known until the next trial is merged: 2 faceGear failures in tests/guard-names.test.js; run it and tests/bundle-load.test.js by hand. For part 4: the mixer's tour home from (210,-21) to (183,-59), .claude/handoffs/fresh-eyes/mixer-practice.js on fix/fresh-eyes.
+
+## What the stopped comparison had (in groups of five on one page: a false may only be a taken parking place at (100,-22); none played again alone)
+- 760c02e | drive:dump truck | there | 77.4 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike | true | 143.8 s | vehicles touch 0 s | alone False
+- 760c02e | drive:pickup truck | there | 53.4 s | vehicles touch 0 s | alone False
+- 760c02e | drive:KX308 excavator | false | 106.7 s | vehicles touch 0 s | alone False
+- 760c02e | drive:concrete mixer truck | false | 119.8 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup | true | 290.7 s | vehicles touch 0 s | alone False
+- 760c02e | trip:excavator | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | drive:motor grader with a 14 f | false | 86.2 s | vehicles touch 0 s | alone False
+- 760c02e | trip:dump truck | turned-back | 86.9 s | vehicles touch 0 s | alone False
+- 760c02e | trip:scooter | true | 54.9 s | vehicles touch 0 s | alone False
+- 760c02e | drive:low-loader: a heavy-haul | there | 99.9 s | vehicles touch 0 s | alone False
+- 760c02e | round:dump truck | true there true 11.8 u off 81 s, home true 0.5 u off 52 s | 132.9 s | vehicles touch 0 s | alone False
+- 760c02e | haul:paver | true out true 3.4 u off, on the deck 0 s of 60; home true 0.4 u off, on the | 108.1 s | vehicles touch 0 s | alone False
+- 760c02e | haul:paver far | true out true 10.8 u off, on the deck 0 s of 129; home true 0.0 u off, on t | 210.1 s | vehicles touch 0 s | alone False
+- 760c02e | round:Stand-up electric scoote | true there true 10.0 u off 46 s, home true 0.0 u off 43 s | 89 s | vehicles touch 0 s | alone False
+- 760c02e | round:pickup truck | true there true 0.5 u off 38 s, home true 0.5 u off 33 s | 71.2 s | vehicles touch 0 s | alone False
+- 760c02e | round:KX308 excavator | false there true 0.5 u off 79 s, home false 124.2 u off 159 s | 238 s | vehicles touch 0 s | alone False
+- 760c02e | drive:tracked asphalt paver wi | there | 730.3 s | vehicles touch 0 s | alone False
+- 760c02e | drive:heavy wrecker tow truck | there | 77 s | vehicles touch 0 s | alone False
+- 760c02e | round:concrete mixer truck | true there true 0.5 u off 116 s, home true 0.4 u off 91 s | 206.6 s | vehicles touch 0 s | alone False
+- 760c02e | drive:mountain bike | there | 57.3 s | vehicles touch 0 s | alone False
+- 760c02e | drive:Stand-up electric scoote | false | 191 s | vehicles touch 0 s | alone False
+- 760c02e | round:motor grader with a 14 f | true there true 0.5 u off 102 s, home true 0.8 u off 89 s | 191.5 s | vehicles touch 0 s | alone False
+- 760c02e | round:tracked asphalt paver wi | true there true 0.5 u off 123 s, home true 0.5 u off 66 s | 188.3 s | vehicles touch 0 s | alone False
+- 760c02e | round:heavy wrecker tow truck | true there true 0.4 u off 106 s, home true 3.3 u off 73 s | 179.7 s | vehicles touch 0 s | alone False
+- 760c02e | round:mountain bike | true there true 0.4 u off 50 s, home true 0.5 u off 38 s | 88.6 s | vehicles touch 0 s | alone False
+- 760c02e | drive:bulldozer | false | 304.8 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike to lake | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | round:electric forklift | true there true 0.5 u off 51 s, home true 0.5 u off 36 s | 87 s | vehicles touch 0 s | alone False
+- 760c02e | trip:bike to anywhere | true | 69 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup to lake | cannot | 0 s | vehicles touch 0 s | alone False
+- 760c02e | trip:pickup to anywhere | PAGE page.evaluate: Target page, context or browser has been closed | 0 s | vehicles touch None s | alone False
+- 760c02e | round:low-loader: a heavy-haul | PAGE page.evaluate: Target page, context or browser has been closed | 0 s | vehicles touch None s | alone False

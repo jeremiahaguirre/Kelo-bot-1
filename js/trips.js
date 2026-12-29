@@ -1262,11 +1262,14 @@ async function tripWadeAboard(boat, trailer, label) {
       return true;
     }
 
+const TRIP_LEG_SHORT = 6;   // units from the end of a leg: not there
 async function tripDrive(v, pts, label) {
       if (!(await tripBoard(v, label))) return false;   // (he could not get to it: nothing driven)
       let driven = 0, last = { ...state.botPos };
       for (const p of pts) {
         await tripGoTo(p);
+        // (something stands across the way and may drive off again: he waits for it and goes on, js/drivekeep.js)
+        while (typeof driveWaitOpen === 'function' && Math.hypot(state.botPos.x - p.x, state.botPos.z - p.z) > TRIP_LEG_SHORT && await driveWaitOpen(v, p)) await tripGoTo(p);
         driven += Math.hypot(state.botPos.x - last.x, state.botPos.z - last.z);
         last = { ...state.botPos };
       }

@@ -224,7 +224,10 @@ async function farmDrive(v, target, speedK = 1, ms = 300000, straight = 0) {   /
       const type = vehicleTypeFor(v.name);
       state.ridingSpeed = type.speed * speedK;   // (not faster in the tests' fast mode: at three times the speed the tractor overshot its bends and went through the fence, which no player can see)
       const from = { ...state.botPos };
-      const ok = await farmGo(target, ms, straight);
+      const began = Date.now(), outside = !(farmSite() && farmInSite(from.x, from.z) && farmInSite(target.x, target.z));
+      let ok = await farmGo(target, ms, straight);
+      // (held up on the road: another way, or he waits and goes on to the same place, js/drivekeep.js. Between the farm's buildings its own ways see to that)
+      if (!ok && outside && state.riding === v.id && typeof driveKeepOn === 'function') await driveKeepOn(v, target, { there: () => ok, began, move: false, had: Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z) > 10, go: async () => { ok = await farmGo(target, ms, straight); } });
       if (state.riding !== v.id) return false;
       const dist = Math.hypot(state.botPos.x - from.x, state.botPos.z - from.z);
       v.x = state.botPos.x; v.z = state.botPos.z; v.rotY = state.botRotY - Math.PI / 2;

@@ -36,13 +36,14 @@ describe('mount: not while climbing out', () => {
     assert.ok(r.mountedAt.n >= 5, JSON.stringify(r));
   });
 
+  // (oneOf: nothing moves him here, and the new ways tried after that, js/drivekeep.js, are not what is measured)
   it('a climb-out that never ends holds him at most 6 s of game time', async () => {
     const { run } = loadBundle();
     const r = JSON.parse(await run(`(async () => {${SETUP}
       let ms = 0; driveGameMs = () => (ms += 500);
       keloClip.cur = { A: { name: 'drive' }, phase: 'out', t: 0, clip: { d: 1 } };
       let mounted = false; parkReleaseOnMount = () => { mounted = true; };
-      await driveVehicleRun(v, { x: 30, z: 0 }, 'test');
+      await driveVehicleRun(v, { x: 30, z: 0 }, 'test', { oneOf: true });
       keloClip.cur = null;
       return JSON.stringify({ mounted, ms });
     })()`));

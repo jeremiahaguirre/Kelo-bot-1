@@ -20,6 +20,14 @@ describe('a low-loader that has no way on ahead', () => {
       const w = await articWholeWay(V, LL_ARTIC, { x: -90, z: 0 }, Math.PI); return [Boolean(w && w.length), by];`);
     assert.equal(r[0], true, 'a way, though the route planner gets only part of it'); assert.ok(r[1] >= 4 && r[1] <= 40, `back by ${r[1]}`);
   });
+  it('the road shut by what shuts it from everywhere: one look says so, not one for every step back (BUG-657)', async () => {
+    const r = await play(`${RIG} const box = (a, b, c, d) => worldObstacles.push({ x: (a + b) / 2, z: (c + d) / 2, hw: (b - a) / 2, hd: (d - c) / 2, rot: 0, building: true });
+      box(-70, -66, -400, 400); state.riding = 'rig'; state.botPos = { x: 40, z: 0 }; state.botRotY = Math.PI / 2; U.llAxle = { x: 40 + LL_KINGPIN * LL_U - (LL_KINGPIN - LL_AXLE) * LL_U, z: 0 };
+      findPath = () => { currentPathPartial = true; return [{ x: 39, z: 0 }]; }; drvState.articTrail = null; tripReverse = async () => true; requestAnimationFrame = f => setTimeout(f, 0);
+      const j = articWayJob; let n = 0; articWayJob = function* (...a) { n++; return yield* j(...a); };
+      const w = await articWholeWay(V, LL_ARTIC, { x: -120, z: 0 }, Math.PI); return [w === null || !w.length, n];`);
+    assert.equal(r[0], true); assert.equal(r[1], 1, `looks: ${r[1]}`);
+  });
   it('a way over ground that has changed since is planned anew, and none that keeps changing is taken', async () => {
     const r = await play(`${RIG} let n = 0, same = [false, false, true]; articLookAlong = async () => same[n - 1] !== undefined ? same[n - 1] : false; const plan = function* () { n++; return [{ x: n, z: 0 }]; };
       const a = await articWayLooked(plan), at = n; n = 10; const b = await articWayLooked(plan); return [a[0].x, at, b.length, n - 10, LL_LOOKS_AGAIN];`);

@@ -345,6 +345,15 @@ async function pushAside(e, off = 2.6) {
       pushToolLetGo();
       if (M) await pushStepBack(M);
     }
+// What he pushes and has left standing on the road's line (the roller, at the end of the building), wheeled off beside it before he works along
+// there: the barrow could not be tipped at that end, and the paving was given up (BUG-659)
+const PUSH_ON_LINE = 1.5;
+async function pushClear(e) {
+      for (const key of Object.keys(pushTools)) {
+        const M = pushTools[key], P = M && !M.held && pushToolOwned(key) ? pushSpotOf(M) : null;
+        if (P && segDist(P.x, P.z, e) < PUSH_ON_LINE && await pushToolTake(key)) await pushAside(e, 4.6);   // (past where his hand tools are laid down, jobToolAside: with the rake against it he could not get behind it)
+      }
+    }
 // Out from between its handles before it counts as in the way: he stood within its own box, no way was found from there, and beside the farm's
 // road he stood for good (BUG-572)
 async function pushStepBack(M, far = 1.3) {

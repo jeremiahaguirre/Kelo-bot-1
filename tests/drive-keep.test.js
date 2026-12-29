@@ -79,16 +79,6 @@ describe('a wait that takes long', () => {
       eatSomething = async () => { state.botPos = { x: 5, z: 5 }; state.vehicles[0].broken = { why: 'test' }; return true; };`);
     assert.equal(r.res, false); assert.equal(r.x, 60);
   });
-  it('a trailer rig is driven beside the road once, where there is a place', async () => {
-    const { run } = loadBundle();
-    const r = JSON.parse(await run(`(async () => { let t = 0, asked = 0, aside = 0; driveGameMs = () => (t += 10); vehFramesRunning = () => true; driveKeepSleep = async ms => { t += ms; }; renderAllUI = () => {};
-      state.vehicles = [{ id: 'pk', name: 'A pickup truck', kind: 'car', x: 0, z: 0 }]; state.riding = 'pk'; state.botPos = { x: 0, z: 0 }; state.targetPos = { x: 0, z: 0 }; state.moodTitle = 'Towing';
-      driveAsidePlace = () => null; driveNeed = () => null; driveRigPlaces = () => [{ x: 20, z: 8, h: 0 }]; let there = false, card = '';
-      driveWayNow = async (v, to, b) => (b ? { way: [to], len: 60 } : ++asked < 30 ? null : { way: [to], len: 60 });
-      await driveKeepOn(state.vehicles[0], { x: 60, z: 0 }, { there: () => there, began: 0, move: false, had: true, aside: async () => { aside++; card = state.moodTitle; }, go: async () => { there = true; } });
-      return JSON.stringify({ aside, card, after: state.moodTitle, there }); })()`));
-    assert.deepEqual(r, { aside: 1, card: 'Waiting for a clear way with the pickup truck', after: 'Towing', there: true });
-  });
   it('no way at all, asked again at once: the same answer without getting in', async () => {
     const r = await play(['never'], 9, {}, `const dv = driveVehicle; driveVehicle = async (...a) => { const x = await dv(...a), n = drives; const y = await dv(...a); if (y !== false || drives !== n) throw new Error('driven again'); return x; };`);
     assert.equal(r.res, false); assert.equal(r.drives, 1);

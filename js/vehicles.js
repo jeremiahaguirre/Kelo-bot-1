@@ -2393,18 +2393,9 @@ async function driveVehicleRun(v, target, label, opts = {}) {
       // (held up on the way: round it, another way, or he waits and goes on, to the same place, js/drivekeep.js)
       const mayKeep = /^(land|snow)$/.test(type.mode) && !own && !(opts && opts.oneOf) && !towArtic && (rigged === null || (opts.rig && opts.rig.load)) && typeof driveKeepOn === 'function' && state.riding === v.id;
       if (mayKeep) {
-        const size0 = mesh && typeof drvSize === 'function' ? drvSize(v, mesh) : null, H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
+        const H = drvState.keepHad, to = rigged === null && !solo ? vehicleDestination(v, type, target, posed) : target;
         await driveKeepOn(v, to, {
           there: isThere, began: driveStartedAt, once: solo, move: !(opts && opts.seated && opts.stayIn), had: Boolean(H && H.ride === v.id && H.at >= driveStartedAt && Math.hypot(H.x - to.x, H.z - to.z) < 2) || (rigged !== null && Math.hypot(state.botPos.x - droveFrom.x, state.botPos.z - droveFrom.z) > 10),   // (a towing rig that got under way had a way)
-          long: size0 ? (type.articulated ? size0.len : size0.len / 2) : undefined, half: size0 ? size0.half : undefined,
-          aside: solo && typeof articRouteSlow === 'function' ? async places => {
-            drvState.articHeld = null; drvState.articSolo = v.id;
-            for (const q of places) {
-              const pts = await articRouteSlow(v, artA, { x: state.botPos.x, z: state.botPos.z, h: state.botRotY }, q);
-              if (pts.length && !pts.tight) { await articFollowPts(pts); driveStandStill(); drvState.articHeld = null; return; }
-              if (state.riding !== v.id) return;
-            }
-          } : null,
           go: async () => {
             if (rigged !== null) { rigged = await rigDrive(v, target, opts.rig); return; }
             if (solo) { if (!(await onAgain(0)) || heldUp()) await backAndOn(); return; }

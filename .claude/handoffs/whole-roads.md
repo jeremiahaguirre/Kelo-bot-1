@@ -1,3 +1,7 @@
+# Driving #74, branch fix/whole-roads (Driving #73's and #72's notes below). No PR, no AI lines
+## 1. Pulling a rig in beside the road: taken out
+Coordinator's decision: driveRigPlaces never found a place in six plays, so it does not go into update 4. A trailer rig or low-loader waits on the road where it stands. Idea for later: it looked only 6 to 24 u ahead of the rig, where the block is; look at places BEHIND it too (reversing in, or where the road has room it has just passed). Code: git show 983a5c9:js/drivekeep.js. Cars and trucks without a trailer still pull in beside the road (driveAsidePlace).
+
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
 trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
 On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx
@@ -33,7 +37,7 @@ Finds without a number: on the way north round the farm a road passes the ultral
 Traps: a barrier tagged parkedMachine is seen by the grid only, not by the ways past it nor by js/rigplan.js; use solid ones there, or real machines. Pictures in the play page need TAG=<name> (draws are off else).
 ## The long wait (Driving #72, coordinator's word: the small step is enough for update 4). Written, unit tests only, NOT PLAYED: Driving #73 plays it
 js/drivekeep.js. a) While something that can go away shuts the road the drive never ends; he stays in the seat, card "Waiting for a clear way with the ...". The only end is after 15 min when one of his own machines shuts it that he can't drive off (broken down, or he has a trailer on: move is false in rigTow and farmDrive).
-b) After 30 s a trailer rig / low-loader is driven forwards to a pose all of it off the road (driveRigPlaces), only on the grid and only with room, else it stays. Least sure part: look at it first.
+b) (TAKEN OUT by #74) After 30 s a trailer rig / low-loader is driven forwards to a pose all of it off the road (driveRigPlaces), only on the grid and only with room, else it stays. Least sure part: look at it first.
 c) Fullness, hydration or health under 15 (and he knows the need, and is not in LA): out, eats / drinks / sleeps, back to the same vehicle and seat, the same drive goes on (driveSeeToHimself). His job's busy flags are off meanwhile. Broken or gone when he is back: false, the vehicle stays where it stood.
 d) No way even with nothing parked: he says so; the same drive asked again within a minute with nothing moved is false at once, without getting in (driveNone).
 A reload in the middle of the wait: not looked at.

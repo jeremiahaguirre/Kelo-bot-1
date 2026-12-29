@@ -33,9 +33,9 @@ def picnic():
 def cafe():
     kb.reset(1.0); C = lambda *a, **k: kb.cyl('table', *a, **k)
     top = kb.mat('TableTop', 0xf1f2f4, 0.45); rim = kb.mat('TableRim', 0xb8bec6, 0.35, 0.8); leg = kb.mat('TableLeg', 0x4b5563, 0.5, 0.6)
-    C(0.4375, 0.022, 0, 0.739, 0, top, verts=40); C(0.441, 0.014, 0, 0.737, 0, rim, verts=40)
-    C(0.13, 0.02, 0, 0.717, 0, leg, verts=20); C(0.032, 0.68, 0, 0.37, 0, leg, verts=14)
-    C(0.25, 0.018, 0, 0.009, 0, leg, verts=32); C(0.235, 0.03, 0, 0.033, 0, leg, verts=32, r2=0.05)
+    C(0.4375, 0.022, 0, 0.739, 0, top, verts=28); C(0.441, 0.014, 0, 0.737, 0, rim, verts=28, cap=False)
+    C(0.13, 0.02, 0, 0.717, 0, leg, verts=10); C(0.032, 0.68, 0, 0.37, 0, leg, verts=8)
+    C(0.25, 0.018, 0, 0.009, 0, leg, verts=20, cap=False); C(0.25, 0.03, 0, 0.033, 0, leg, verts=20, r2=0.05)
     kb.finish(os.path.join(OUT, 'cafe-table.glb'), meta={'prop': 'cafe-table', 'units_per_model': 1.0, 'top_m': 0.75, 'half_top_m': 0.441}, render=SHOT('cafe-table'))
 
 picnic(); cafe()

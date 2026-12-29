@@ -1226,13 +1226,13 @@ function laBuildAmusements(W) {
       laPlace(W, 'foodStalls', 'the food stalls', { x: W.stalls[1].x, z: W.stalls[1].z + 2.8, y: LA_CURB });
     }
 
-// Pieces of models ({ g: geometry, m: where, rgb }) as one drawing in g, each its own colour in it if colours
+// Pieces of models ({ g: geometry, m: where, rgb, glow: 1 a lamp, 2 what shines a little }) as one drawing in g, each its own colour in it if colours
 function laJoinParts(g, name, parts, mat, colours, shadow = false) {
-      const pos = [], nor = [], col = [], idx = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
-      parts.forEach(({ g: geo, m, rgb }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
-        for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); }
+      const pos = [], nor = [], col = [], idx = [], shine = [], v = new THREE.Vector3(), N = new THREE.Matrix3();
+      parts.forEach(({ g: geo, m, rgb, glow = 0 }) => { const p = geo.attributes.position, n = geo.attributes.normal, b = pos.length / 3; N.getNormalMatrix(m);
+        for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k).applyMatrix4(m); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(n, k).applyMatrix3(N).normalize(); nor.push(v.x, v.y, v.z); if (colours) col.push(...rgb); shine.push(glow); }
         if (geo.index) for (let k = 0; k < geo.index.count; k++) idx.push(b + geo.index.getX(k)); else for (let k = 0; k < p.count; k++) idx.push(b + k); });
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); G.setIndex(idx);
+      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); if (colours) G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (parts.some(q => q.glow)) G.setAttribute('laShine', new THREE.Float32BufferAttribute(shine, 1)); G.setIndex(idx);
       const o = new THREE.Mesh(G, mat); o.name = name; o.userData.laKeep = o.userData.realModel = true; o.castShadow = shadow && !(typeof laLowShadows === 'function' && laLowShadows()); o.receiveShadow = true; o.layers.enable(LA_LAYER); g.add(o); return o;
     }
 // The tables people eat at out of doors (tools/blender/buildings/la_tables.py), plain ones where they stand until the file is in, then all of one place in one
@@ -1282,32 +1282,41 @@ function laHatchLight(W, mat, lamps, on = LA_HATCH.on) {
     }
 
 // The kiosks with their hatches (tools/blender/buildings/food_stall.py): plain boxes where they stand until the files are in, then all of one place
-// joined into a few drawings: what is painted (every part its own colour in it), the lamps, the lit lining, the small things inside. list: [{ file, color, x, y, z, w, h, d }]
+// joined into two drawings: what is painted, its lamps and its lit lining (every part its own colour), and the small things inside, from near. list: [{ file, color, x, y, z, w, h, d }]
+// (the lamps in a stand's own drawing: they shine as the lamp material given would, the lining a little)
+function laStandShine(W, mat, lamp) {
+      const U = { laLampOn: { value: 0 } }; mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, U); sh.vertexShader = 'attribute float laShine;\nvarying float vShine;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvShine = laShine;');
+        sh.fragmentShader = 'uniform float laLampOn;\nvarying float vShine;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( vShine > 0.5 ) totalEmissiveRadiance += vShine < 1.5 ? diffuseColor.rgb * laLampOn : diffuseColor.rgb * 0.12;');
+      };
+      mat.customProgramCacheKey = () => 'laStand'; W.ticks.push(() => { U.laLampOn.value = lamp.emissiveIntensity; });
+    }
 const LA_STAND_NEAR = 40;   // units past the last of them (25 m)
 // (its two lamps, as drawn: the tube under the roof, and front: the one over the counter, which falls on the face of who serves)
 const laStandLamp = (g, q, front = false) => { const y = q.y + (front ? 2.27 * LA_U : q.h - 0.2 * LA_U), z = q.z + q.d / 2 + (front ? 0.05 : -0.55) * LA_U; return { g, a: [q.x - 0.33 * q.w, y, z], b: [q.x + 0.33 * q.w, y, z] }; };
 function laStands(W, g, list, lamp) {
       const old = new THREE.Group(), white = laMaterials().white; old.userData.laKeep = true; g.add(old);
       list.forEach(q => { laBox(old, q.w, q.h, q.d, white, q.x, q.y + q.h / 2, q.z); laBox(old, q.w + 0.6, 0.2, q.d + 0.6, white, q.x, q.y + q.h + 0.1, q.z); });
-      const inside = laPolNightMat(W, { color: 0xf3e6cd, emissive: 0xffdca0, on: 0.1, day: 0.16, roughness: 0.8, metalness: 0 }), lamps = list.map(q => laStandLamp(g, q));
-      laHatchLight(W, inside, lamps);
+      const lamps = list.map(q => laStandLamp(g, q));
       if (typeof laItemGlb !== 'function') return;
       Promise.all(list.map(q => laItemGlb('../la-stands/' + q.file))).then(roots => {
         if (roots.some(r => !r) || !old.parent || !laIsLive(old)) return;
-        const P = { paint: [], lamp: [], inside: [], fit: [] }, tint = new THREE.Color(), M = new THREE.Matrix4(), at = new THREE.Matrix4();
+        const P = { paint: [], fit: [] }, tint = new THREE.Color(), M = new THREE.Matrix4(), at = new THREE.Matrix4();
         roots.forEach((root, i) => { const q = list[i]; root.updateMatrixWorld(true); at.makeScale(LA_U, LA_U, LA_U).setPosition(q.x, q.y, q.z); root.traverse(o => {
           if (!o.isMesh) return; const n = o.material.name, own = n === 'StallColour';
           // (the file's colours are as light is, a colour given here is as a screen shows it, js/lamotors.js laJoinRest)
           if (own) tint.set(q.color).convertSRGBToLinear(); else tint.copy(o.material.color);
-          P[n === 'StallGlow' ? 'lamp' : n === 'StallInside' ? 'inside' : o.parent && o.parent.name === 'fit' ? 'fit' : 'paint'].push({ g: o.geometry, m: M.clone().multiplyMatrices(at, o.matrixWorld), rgb: tint.toArray() });
+          // (the lines between the boards are as thin as a pencil's: with the small things, from near only)
+          const glow = n === 'StallGlow' ? 1 : n === 'StallInside' ? 2 : 0; if (glow === 1) tint.setHex(0xffe2b0).convertSRGBToLinear();
+          P[!glow && (n === 'StallJoint' || o.parent && o.parent.name === 'fit') ? 'fit' : 'paint'].push({ g: o.geometry, m: M.clone().multiplyMatrices(at, o.matrixWorld), rgb: tint.toArray(), glow });
         }); });
         const add = (parts, mat, colours, shadow) => laJoinParts(g, 'la-stands', parts, mat, colours, shadow);
-        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint); laHatchLight(W, paint, lamps);
+        const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.65 }); if (typeof matchRendererEncoding === 'function') matchRendererEncoding(paint); const matt = paint.clone(); matt.defines = { ...paint.defines }; laStandShine(W, paint, lamp); laHatchLight(W, paint, lamps); laHatchLight(W, matt, lamps);
         g.remove(old); old.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
-        add(P.paint, paint, true, true); const lit = [add(P.lamp, lamp, false), add(P.inside, inside, false)];
+        add(P.paint, paint, true, true);
         // (the jars, the drawers' lines, the board's letters: shown from near only)
-        const fit = add(P.fit, paint, true), S = fit.geometry.boundingSphere || (fit.geometry.computeBoundingSphere(), fit.geometry.boundingSphere), mid = S.center.clone(); g.updateWorldMatrix(true, false); mid.applyMatrix4(g.matrixWorld);
-        fit.visible = false; W.ticks.push(() => { const d = camera.position.distanceTo(mid) - S.radius, on = d < LA_STAND_NEAR * 4 || (typeof skyDarkness === 'function' && skyDarkness() > 0.15); fit.visible = d < LA_STAND_NEAR; lit.forEach(o => { o.visible = on; }); });   // (their light is seen from far off after dark)
+        const fit = add(P.fit, matt, true), S = fit.geometry.boundingSphere || (fit.geometry.computeBoundingSphere(), fit.geometry.boundingSphere), mid = S.center.clone(); g.updateWorldMatrix(true, false); mid.applyMatrix4(g.matrixWorld);
+        fit.visible = false; W.ticks.push(() => { fit.visible = camera.position.distanceTo(mid) - S.radius < LA_STAND_NEAR; });
       });
     }
 
@@ -1651,8 +1660,9 @@ function laBeachIceCream(W, fx, z, Wd, D) {
         um.position.set(tp.x, 3.3, tp.z); tg.add(um);
         intChairLA(tg, tp.x, tp.z - LA_TABLE.cafe.at, 0); intChairLA(tg, tp.x, tp.z + LA_TABLE.cafe.at, Math.PI);
         W.group.add(tg);
-        tp.y = LA_CURB + 0.06; tables.push(tp); laTables(tg, 'cafe', [tp]);
+        tp.y = LA_CURB + 0.06; tables.push(tp);
       });
+      { const both = new THREE.Group(); W.group.add(both); laTables(both, 'cafe', tables); }
       return { id: 'iceCream', name: 'Boardwalk Ice Cream', lightAt: { x: 0, z: -7, y: 5.4 }, g, custom: true, door: { x: 0, z: 1.0 }, entryIn: { x: 0, z: 1.0 }, tables,
         catalog: [
           { id: 'bi-cone', name: 'strawberry waffle cone', price: 6.5, kind: 'food', fill: 14 },

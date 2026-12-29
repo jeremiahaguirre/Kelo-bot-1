@@ -356,7 +356,7 @@ function laCrowdTick(W, dt) {
           p.root.rotation.y = p.yaw;
         }
         const far = Math.hypot(p.root.position.x - cx, p.root.position.z - cz);
-        p.root.visible = far < (p.server ? 90 : 240);
+        p.root.visible = far < (p.server ? 55 : 240);
         const every = far < 60 ? 1 : far < 140 ? 3 : 6;
         // (our people: the walk clip runs at the rate that keeps the planted foot still on the ground)
         if (p.root.visible && (laCrowdFrame + i) % every === 0) p.mixer.update(dt * every * (p.walking ? (p.rate ? p.speed / p.rate : p.speed * 0.8) : 1));

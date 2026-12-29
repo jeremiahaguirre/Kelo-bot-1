@@ -440,8 +440,32 @@ function printerInArms() {
 function printerKeep(item) {
       const o = typeof carriedObject !== 'undefined' ? carriedObject : null;
       if (!o || !(isPrinterName(o.userData.itemName) || o.children.some(q => isPrinterName(q.userData.itemName)))) return;
-      Object.assign(o.userData, { itemName: item, jobTool: true, onFoot: true });
+      Object.assign(o.userData, { itemName: item, jobTool: true, onFoot: true, go: () => setUpPrinter('Setting Up the 3D Printer') });
       carriedUntil = 0;
+      printerNoteSpot();
+    }
+// Where it is until it stands on its bench (state.printer.laid): never on a Storehouse shelf as well, and there again after a reload
+function printerNoteSpot() {
+      const p = printerState(), was = p.laid, laid = typeof jobLaid !== 'undefined' ? jobLaid.find(l => l.obj.parent && isPrinterName(l.name)) : null;
+      const at = printerInArms() ? { x: state.botPos.x, z: state.botPos.z, yaw: state.botRotY || 0 } : laid ? { x: laid.obj.position.x, z: laid.obj.position.z, yaw: laid.obj.userData.hoYaw || 0 } : null;
+      if (at && !p.setUp) p.laid = at;
+      if (Boolean(was) !== Boolean(p.laid) && typeof invalidateStoreCache === 'function') invalidateStoreCache();
+    }
+function printerNotShelved(name) { return isPrinterName(name) && !printerState().setUp && Boolean(printerState().laid); }
+if (typeof perfEvery === 'function') perfEvery(5000, () => { if (printerState().laid && !printerState().setUp) printerNoteSpot(); });
+// The game loaded again before it was set up: it stands on the ground where he had it
+function printerLaidAtLoad() {
+      const p = printerState(), at = p.laid, name = printerName();
+      if (!at || p.setUp || !name || !Number.isFinite(at.x) || !Number.isFinite(at.z)) { if (at) { delete p.laid; if (typeof invalidateStoreCache === 'function') invalidateStoreCache(); } return false; }
+      if (jobLaidFind(name) || printerInArms()) return false;
+      const o = buildItemModel3D(name, { label: false });
+      if (o.scale.x === 1 && !o.userData.ownSize) lifeSize(o, Infinity);
+      Object.assign(o.userData, { itemName: name, jobTool: true, onFoot: true, hoYaw: at.yaw || 0 });
+      o.rotation.y = at.yaw || 0; o.position.set(at.x, 0, at.z); scene.add(o);
+      const rest = () => { if (o.parent !== scene) return; o.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(o); if (!b.isEmpty()) o.position.y += keloFloorAt(at.x, at.z) - b.min.y; };
+      rest(); if (typeof realModelsPending === 'function') Promise.resolve(realModelsPending(o)).then(rest, () => {});
+      jobLaid.push({ name, obj: o });
+      return true;
     }
 
 // Show the loaded spool (in its colour, as full as it is) on the holder
@@ -462,7 +486,8 @@ function receivePrinterThing(item) {
         // It doesn't go on a shelf: he sets it up on the bench by the Welding Studio
         state.unstoredItems = state.unstoredItems.filter(n => n !== item);
         if (!p.setUp) printerKeep(item);
-        if (!p.setUp) doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' });
+        // (in his arms: straight to its bench once the mail is done, js/jobtools.js jobKeptGo)
+        if (!p.setUp && !printerInArms()) doWhenFree(() => setUpPrinter('Setting Up the 3D Printer'), { key: 'printer-setup' });
       } else if (FILAMENT_RE.test(item)) {
         const spool = addSpool(item);
         if (printerState().setUp && !loadedSpool()) loadSpool(spool.material);
@@ -491,6 +516,8 @@ async function setUpPrinter(originLabel = 'Setting Up the 3D Printer') {
         await new Promise(r => setTimeout(r, 1500));   // (levelled and plugged in)
         p.setUp = true;
         p.setUpAt = Date.now();
+        delete p.laid;
+        if (typeof invalidateStoreCache === 'function') invalidateStoreCache();   // (off his shelves with it: he carried a second one back there)
         state.unstoredItems = state.unstoredItems.filter(n => n !== name);
         if (typeof renderStorehouseShelves3D === 'function') renderStorehouseShelves3D();
         loadSpool();

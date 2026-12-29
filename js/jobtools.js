@@ -108,6 +108,31 @@ async function jobToolDown() {
       setCarriedObject(null);
       await keloHandoffSettled();
     }
+// What he carries for a step of its own (userData.onFoot: both arms full of it, a new printer): in his arms only while that step runs
+// (userData.underWay), or on the way straight to it. The step waited in the queue, other jobs went first and he had the printer with him
+// for half an hour, on the bicycle too, or it was gone when he took up something else (BUG-699). userData.go: begins the step.
+function jobKept() { const o = typeof carriedObject !== 'undefined' ? carriedObject : null; return o && o.userData.onFoot && o.userData.go && !o.userData.underWay ? o : null; }
+// Its step now, before anything else begins; one that cannot begin or gives up: set down by hand, it lies there until it is asked for again
+async function jobKeptGo() {
+      const o = jobKept();
+      if (!o || state.isBusy || state.isBuilding || state.isPracticing || state.isCollectingMail || state.isSleeping || state.riding) return false;
+      let done = false;
+      try { done = await o.userData.go(); } catch (e) { console.warn('kept in his arms', e); }
+      if (jobKept() === o) await jobKeptDown();
+      return done;
+    }
+async function jobKeptDown() {
+      if (!jobKept() || state.isBusy || state.isBuilding || state.isPracticing || state.riding) return false;
+      state.isPracticing = true;
+      try {
+        if (typeof interiorVisitOver === 'function') await interiorVisitOver();
+        state.moodTitle = `Setting the ${String(jobToolInHand() || 'thing').replace(/^(an?|the)\s+/i, '')} down for now`.slice(0, 80);
+        if (typeof renderAllUI === 'function') renderAllUI();
+        await jobToolDown();
+      } finally { state.isPracticing = false; }
+      return true;
+    }
+if (typeof perfEvery === 'function') perfEvery(500, () => { if (jobKept() && keloIsFree()) jobKeptGo(); });
 let jobToolGoing = null;                    // the one he is on his way to pick up (js/solid.js solidOwn)
 // Walk up to one that lies there and take it. True once it is in his hands.
 async function jobToolPick(laid) {
@@ -231,6 +256,7 @@ if (typeof perfEvery === 'function') perfEvery(5000, () => {
 // The game loaded again in the middle of a job: what he had taken out is in his hands from the start (the same one he puts back
 // first, js/storehouse.js putAwayItems). It was nowhere until he set off with it, and then it was suddenly there.
 function jobHeldAtLoad() {
+      if (typeof printerLaidAtLoad === 'function') printerLaidAtLoad();
       const rest = storeCopiesToPutBack().slice().sort((a, b) => a.slot - b.slot);
       // (what else he had out, lying where nobody can see it any more, is on its shelf: it came into his hands out of the air when its turn came, BUG-530)
       const home = L => { L.forEach(c => { c.out = false; }); if (L.length) invalidateStoreCache(); };

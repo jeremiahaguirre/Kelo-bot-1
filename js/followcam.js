@@ -1118,6 +1118,9 @@ function fcamUnderHim(c, k, a) {
   D.x = D.z = 0; D.y = -1; if (fcamMeshHit(c, O, D, 0, 0.9) < Infinity) return true;
   D.y = 0; D.x = -Math.sin(a); D.z = -Math.cos(a); return (c.many || !fcamShell(b)) && fcamMeshHit(c, O, D, 0, 0.7) < Infinity;
 }
+// (a lamp or sign post he happens to stand at is not his work: at the scooter's dock it stood black before him, and stayed for being "his". While he swings a tool
+// what is before him is: the tree he fells, the fence post he drives)
+function fcamPost(b) { const x = b[3] - b[0], z = b[5] - b[2], c = typeof keloClip !== 'undefined' && keloClip ? keloClip.cur : null; return b[4] - b[1] > 2.4 && Math.max(x, z) < 1 && !(c && c.A && c.A.mode === 'dig'); }
 function fcamHisLook(now) {
   const H = fcamHis, k = keloGroup.position, into = fcamCarrier(), work = fcamAtWork(), sits = fcamSits();
   if (now - H.at < 85) return;
@@ -1134,7 +1137,7 @@ function fcamHisLook(now) {
   const a = keloGroup.rotation.y, was = H.tops.size;
   for (const c of fcamNear) {
     if (!c.solid || !c.o || fcamIsHis(c.o) || fcamGap(c.box, k.x, null, k.z) > FCAM_HIS_REACH) continue;
-    if (work && !fcamNotHis(c.o) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
+    if (work && !fcamNotHis(c.o) && !fcamPost(c.box) && fcamAtHim(c, k, a)) { const top = fcamVehicleOf(c.o) || fcamMachineOf(c.o); if (top || !fcamShell(c.box)) H.tops.add(top || c.o); }
     else if (sits && fcamUnderHim(c, k, a)) H.tops.add(fcamVehicleOf(c.o) || c.o);
   }
   // (one that had begun to fade as he walked up to it comes back at once)

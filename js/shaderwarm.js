@@ -867,7 +867,7 @@ function steadyLightsFrame(cam, inPlay = false) {
         // The steady count grows (once) when more real lights are on than it allows
         // (behind the black it grows at once, but a world that has its count already grows only for lamps that shine, as in play: the train to LA
         // brings two, and by day several of home's stand at zero. 133 of home's shaders were made for 17 lamps and every picture drew with 15. BUG-646)
-        const spare = S.made && S.want[kind] > 0 && !shaderWarmFirst.hold;
+        const spare = S.made && S.want[kind] > 0 && !shaderWarmFirst.hold && (cam.layers.mask & 1) === 1;   // (home only: LA is made in the dark for all it has)
         if (!wait && (spare ? lit : count)[kind] > S.want[kind]) { S.want[kind] = count[kind] + STEADY_LIGHTS_ROOM; S.grown++; }
         if (count[kind] <= S.want[kind]) {
           if (S.held.size) S.held.forEach(l => { if (steadyLightsKind(l) === kind) steadyLightsHold(l, false); });

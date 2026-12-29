@@ -10,6 +10,7 @@
 // from a fence behind each link. It shows what the game ASKS for at once on a computer that has it, not what that computer's driver does.
 // TWINS=1: which shaders need not exist: programs three.js keeps apart that are the same text for the graphics card (as the browser translates it, unused lines gone). Not for timing.
 // LAMPS=1: how many lamps the shaders are made for, how many are shown and how many shine, each time that changes. HOUR=22: that hour from the start.
+// BACK=1 (la): 8 s in LA, then the train home and 15 s there.
 // INIT='js': run in the page before he sets off (to try something without a build)
 const fs = require('fs'), path = require('path'), { serve, levelOf } = require('./perf-lib.cjs'), { chromium } = require('playwright'), { execSync } = require('child_process');
 const [SITE = '_site', LEVEL = 'balanced', MIN = '10', OUT = '', PLAN = 'long'] = process.argv.slice(2), PAR = process.env.PAR === '1'; levelOf(LEVEL);
@@ -32,8 +33,8 @@ const { prepare } = require('./all-jobs-list.cjs');
     if (par) {
       const ext = pr.getExtension, link = pr.linkProgram, ask = pr.getProgramParameter, F = new WeakMap();
       pr.getExtension = function (n) { return n === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR: 0x91B1 } : ext.call(this, n); };
-      pr.linkProgram = function (p) { link.call(this, p); F.set(p, this.fenceSync(this.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.flush(); };
-      pr.getProgramParameter = function (p, k) { if (k !== 0x91B1) return ask.call(this, p, k); const f = F.get(p); if (!f) return true; if (this.getSyncParameter(f, this.SYNC_STATUS) !== this.SIGNALED) return false; this.deleteSync(f); F.delete(p); return true; };
+      pr.linkProgram = function (p) { link.call(this, p); J.fly = (J.fly || 0) + 1; const s = J.tick(); s.fly = Math.max(s.fly || 0, J.fly); F.set(p, this.fenceSync(this.SYNC_GPU_COMMANDS_COMPLETE, 0)); this.flush(); };
+      pr.getProgramParameter = function (p, k) { if (k !== 0x91B1) return ask.call(this, p, k); const f = F.get(p); if (!f) return true; if (this.getSyncParameter(f, this.SYNC_STATUS) !== this.SIGNALED) return false; this.deleteSync(f); F.delete(p); J.fly--; return true; };
     }
     const wrap = (m, f) => { const o = pr[m]; if (o) pr[m] = function (...a) { const t = performance.now(), r = o.apply(this, a); f(S(), performance.now() - t, a); return r; }; };
     wrap('linkProgram', (s, ms) => { s.link++; s.waitMs += ms; }); wrap('compileShader', (s, ms) => { s.shader++; s.waitMs += ms; });
@@ -59,7 +60,7 @@ const { prepare } = require('./all-jobs-list.cjs');
   const load = []; let was = cpu(), at = Date.now(); const sampler = setInterval(async () => { const c = cpu(), n = Date.now(), v = (c - was) / (n - at) * 100; const T = threads(), d = {}; for (const k in T) { const q = Math.round((T[k] - (wasT[k] || 0)) / (n - at) * 100); if (q > 2) d[k] = q; } wasT = T; was = c; at = n; try { load.push([await page.evaluate(() => performance.now() / 1000), +v.toFixed(0), d]); } catch (e) {} }, 1000);
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5, null, { timeout: 120000 });
   await page.evaluate('window.__prepare = ' + prepare.toString() + '; 0');
-  await page.evaluate(({ plan, minutes, lamps, hourAt, init }) => {
+  await page.evaluate(({ plan, minutes, lamps, hourAt, init, back }) => {
     window.__marks = []; const mark = w => window.__marks.push([+(performance.now() / 1000).toFixed(1), w, renderer.info.programs.length]), wait = ms => new Promise(r => setTimeout(r, ms));
     const put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
     // (when the picture is let in: js/scene.js fadeInWorldWhenReady)
@@ -76,10 +77,11 @@ const { prepare } = require('./all-jobs-list.cjs');
     if (hourAt) { const c = ensureCalendar(); c.epoch -= ((hourAt - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }
     if (init) (0, eval)(init);
     (async () => {
+      if (plan === 'la') { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; }   // (nothing of his own under way when he sets off)
       state.cameraMode = 'follow'; state.followCam = true; mark('start'); await wait(20000); mark('20 s');
       if (plan === 'still') return;
       if (plan === 'start') { await wait(minutes * 60000 - 25000); return mark('end'); }
-      if (plan === 'la') { decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; await ride(); await wait(40000); return mark('end'); }
+      if (plan === 'la') { await ride(); await wait(back ? 8000 : 40000); if (back) { mark('homewards'); laTripReturn(); for (let i = 0; i < 900 && laTrip.phase !== 'home'; i++) await wait(200); mark('home ' + laTrip.phase); await wait(15000); } return mark('end'); }
       const prepare = window.__prepare; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; const hour = h => { const c = ensureCalendar(); c.epoch -= ((h - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }, idle = async () => { for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200); };
       ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + 15 - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR; hour(14); mark('things of his own'); await prepare('la', wait, put, {}); await wait(15000);
       const S = minutes * 60000 - 60000, part = S / 9, go = async (w, f) => { mark(w); const t = performance.now(); try { await Promise.race([f(), wait(part)]); } catch (e) { mark('ERR ' + String(e && e.message).slice(0, 80)); } await wait(Math.max(0, part - (performance.now() - t))); };
@@ -96,7 +98,7 @@ const { prepare } = require('./all-jobs-list.cjs');
       await go('standing at home', async () => { put(11, 12); });
       mark('end');
     })();
-  }, { plan: PLAN, minutes: +MIN, lamps: process.env.LAMPS === '1', hourAt: +(process.env.HOUR || 0), init: process.env.INIT || '' });
+  }, { plan: PLAN, minutes: +MIN, lamps: process.env.LAMPS === '1', hourAt: +(process.env.HOUR || 0), init: process.env.INIT || '', back: process.env.BACK === '1' });
   await page.waitForFunction(() => window.__marks.some(m => m[1] === 'end'), null, { timeout: MIN * 60000 + (PLAN === 'long' ? 240000 : 0), polling: 500 }).catch(() => {}); clearInterval(sampler);
   const { sec, marks, programs, big, names, has, keys, twins } = await page.evaluate(() => ({ big: window.__J.big, names: window.__J.names, sec: window.__J.sec, marks: window.__marks, programs: renderer.info.programs.length, has: window.__has, twins: window.__twins && window.__twins.map(({ p, ...q }) => { const k = renderer.info.programs.find(z => z.program === p); return { ...q, key: k ? k.cacheKey : '' }; }), keys: renderer.info.programs.map(p => [p.name, p.usedTimes, p.cacheKey]) })), r = { site: SITE, level: LEVEL, plan: PLAN, par: PAR, has, keys, twins, load, errs, marks, programs, big, names, sec: sec.map(s => ({ ...s, gpu: (load.find(q => Math.floor(q[0]) === s.t + 1) || load.find(q => Math.floor(q[0]) === s.t) || [])[1] })) };
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(r));
@@ -105,9 +107,10 @@ const { prepare } = require('./all-jobs-list.cjs');
   console.log('this browser builds shaders side by side (KHR_parallel_shader_compile):', has, PAR ? '| the page was told so (PAR=1)' : '');
   // Each stretch: the graphics process a second, its threads, shaders and the longest frame
   { const at = w => (marks.find(m => m[1].startsWith(w)) || [])[0], part = (n, a, b) => { if (a === undefined || b === undefined) return; const L = load.filter(q => q[0] > a && q[0] <= b + 1), v = L.map(q => q[1]), T = {}, secs = r.sec.filter(s => s.t >= Math.floor(a) && s.t <= b); if (!v.length) return; L.forEach(q => { for (const k in q[2]) T[k] = (T[k] || 0) + q[2][k] / v.length; });
-      console.log(`PART ${n} (${a} to ${b} s): graphics process mean ${Math.round(v.reduce((x, y) => x + y, 0) / v.length)} %, highest ${Math.max(...v)} %, seconds over 200 %: ${v.filter(q => q > 200).length}, over 300 %: ${v.filter(q => q > 300).length} | shaders linked ${sum(secs, 'link')}, most in a second ${Math.max(0, ...secs.map(s => s.link))} | longest frame ${Math.round(Math.max(0, ...secs.map(s => s.worst)))} ms, seconds with one over 100 ms: ${secs.filter(s => s.worst > 100).length} | threads ${Object.entries(T).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, q]) => k + ' ' + Math.round(q)).join(', ')}`); };
+      console.log(`PART ${n} (${a} to ${b} s): graphics process mean ${Math.round(v.reduce((x, y) => x + y, 0) / v.length)} %, highest ${Math.max(...v)} %, seconds over 200 %: ${v.filter(q => q > 200).length}, over 300 %: ${v.filter(q => q > 300).length} | shaders linked ${sum(secs, 'link')}, most in a second ${Math.max(0, ...secs.map(s => s.link))} | ${PAR ? `under way at once, most ${Math.max(0, ...secs.map(s => s.fly || 0))} | ` : ''}longest frame ${Math.round(Math.max(0, ...secs.map(s => s.worst)))} ms, seconds with one over 100 ms: ${secs.filter(s => s.worst > 100).length} | threads ${Object.entries(T).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, q]) => k + ' ' + Math.round(q)).join(', ')}`); };
     const end = sec[sec.length - 1].t, black = at('black'), light = at('light again'), shown = at('picture shown');
-    part('start until the picture', 0, shown); part('picture + 25 s', shown, Math.min(end, shown + 25)); if (black === undefined && PLAN !== 'long') part('after that', shown + 25, end); part('black', black, light); if (light !== undefined) part('LA, first 40 s', light, Math.min(end, light + 40)); }
+    part('start until the picture', 0, shown); part('picture + 25 s', shown, Math.min(end, shown + 25)); if (black === undefined && PLAN !== 'long') part('after that', shown + 25, end); part('black', black, light); if (light !== undefined) part('LA, first 40 s', light, Math.min(end, light + 40, at('homewards') || end));
+    { const B = marks.filter(m => m[1] === 'black')[1], E = marks.filter(m => m[1].startsWith('light again'))[1]; if (B && E) { part('black on the way home', B[0], E[0]); part('home again', E[0], end); } } const go = marks.find(m => /\| (ticket|waiting)$/.test(m[1])); if (go && black) part('station and train', go[0], black); }
   console.log(marks.map(m => m.join(' ')).join('\n')); console.log('graphics process, % of one core: usual', med(late.map(s => s.gpu || 0)), '| uniform calls a frame, usual', med(late.filter(s => s.frames).map(s => Math.round(s.uni / s.frames))));
   console.log('the 25 worst seconds of the graphics process after 25 s:'); late.slice().sort((a, b) => (b.gpu || 0) - (a.gpu || 0)).slice(0, 25).sort((a, b) => a.t - b.t).forEach(s => console.log(`${s.t} s: ${s.gpu} % | programs ${s.link} waited ${s.waitMs.toFixed(0)} ms | textures ${s.tex} (${s.texMs.toFixed(0)} ms) | shapes ${s.buf} (${(s.bufKB / 1024).toFixed(1)} MB) | uniforms a frame ${Math.round(s.uni / Math.max(1, s.frames))} | frames ${s.frames}, longest ${s.worst.toFixed(0)} ms`));
   console.log('biggest sendings of shapes after 25 s (second, who, MB):'); Object.entries(big).filter(([k]) => +k.split(' ')[0] > 25).sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([k, v]) => console.log(' ', k, v.toFixed(1)));

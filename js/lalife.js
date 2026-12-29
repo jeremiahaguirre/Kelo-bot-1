@@ -14,6 +14,21 @@ const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) ->
 function laAddActivity(key, place, weight, run, seek = null) {
       if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run, seek });
     }
+// What he had today counts, not only his last three deeds: six coffees at one cafe in a morning, the beach shop five times (LA days #1). Three hours of
+// his day it rests, the rest of the day it comes seldom; food and drink not on a full stomach. Work, a stroll and his home are not rested. Kept: state.la.last
+const LA_REST_MS = 90 * 60000, LA_SAME_DAY_MS = 7 * 3600000, LA_NO_REST = /^(stroll$|studio:|city:officeTower$|downtown:penthouse)/;
+const LA_FILLS = { 'city:cafe': 'hydration', 'coast:pierLemonade': 'hydration', 'city:parkTrucks': 'fullness', 'coast:foodStalls': 'fullness', 'coast:pierPretzels': 'fullness', 'coast:iceCream': 'fullness' };
+function laLastOf() { const s = typeof laState === 'function' ? laState() : null; return s ? s.last && typeof s.last === 'object' ? s.last : (s.last = {}) : {}; }
+function laNoteDid(key) {
+      laLifeNow.did.unshift(key);
+      if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
+      laLastOf()[key] = Date.now();
+    }
+function laFresh(a, now = Date.now()) {
+      if (LA_NO_REST.test(a.key)) return 1;
+      const since = now - (Number(laLastOf()[a.key]) || -Infinity), rest = since < 0 || since >= LA_SAME_DAY_MS ? 1 : since < LA_REST_MS ? 0.02 : 0.2;
+      return LA_FILLS[a.key] && state[LA_FILLS[a.key]] > 75 ? Math.min(rest, 0.02) : rest;
+    }
 const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false,
   // errand: a place he was asked to go to (Talk tab, Places list): { id, kuber, resolve }. streetWalk: he is on the
   // street walk to the place of what he is doing and nothing has started there yet, so it can be dropped for the
@@ -250,8 +265,7 @@ async function laLife(resume = false) {
             // Multi-stop activities can decline credit after reaching an intermediate stop.
             if (laLifeNow.arrivedInAct && outcome !== false) {
               done++;
-              if (outcome !== 'noted') laLifeNow.did.unshift(act.key);
-              if (laLifeNow.did.length > 12) laLifeNow.did.length = 12;
+              if (outcome !== 'noted') laNoteDid(act.key);
             }
           } catch (e) {
             if (e && e.laRedirect) { laLifeNow.redirect = false; laLifeNow.meant = act.key; }
@@ -317,7 +331,7 @@ function laPickActivity(W) {
         if (forced) return forced;
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
-      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
+      const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * laFresh(a) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
         .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
       // (never the same thing twice running while there is anything else, nor another thing at the same place)
       const last = LA_ACTIVITIES.find(a => a.key === laLifeNow.did[0]), other = last ? list.filter(x => x.a !== last && (!last.place || x.a.place !== last.place)) : list;
@@ -357,7 +371,8 @@ LA_ACTIVITIES.push({
     const ids = Object.keys(W.places || {}).filter(id => id !== laLifeNow.at && !laShutNow(id));
     if (!ids.length) return;
     const unseen = typeof keloHasDiscovered === 'function' ? ids.filter(id => !keloHasDiscovered('la', id)) : [];
-    const pool = unseen.length ? unseen : ids;
+    // (nothing new left: rather where there is something he has not had just now)
+    const fresh = unseen.length ? [] : ids.filter(id => LA_ACTIVITIES.some(a => a.place === id && laFresh(a) >= 0.2 && a.weight(W) > 0)), pool = unseen.length ? unseen : fresh.length ? fresh : ids;
     const id = pool[Math.floor(Math.random() * pool.length)];
     if (!(await laGoTo(id, W))) return;
     laDiscoverHere(id, W);
@@ -944,14 +959,14 @@ async function laErrandRunOne() {
 async function laDoHere(id, W, say = true) {
       const meant = laLifeNow.meant; laLifeNow.meant = null;
       if (id === 'station' || laTrip.phase !== 'la' || laLifeNow.errand || laLifeNow.stop) return false;
-      const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0);
+      const list = LA_ACTIVITIES.filter(a => a.place === id && !laActShut(a) && a.weight(W) > 0 && (say || a.key === meant || laFresh(a) >= 0.2));
       const act = list.find(a => a.key === meant) || list[Math.floor(Math.random() * list.length)];
       if (!act) { if (!say) return false; state.speechBubble = `Here I am, at ${laPlaceSaid(W, id)}!`; await laWait(4000); return true; }
       laLifeNow.arrivedInAct = false; laLifeNow.inAct = true;
       try {
         const r = await act.run(W);
         if (!say && !laLifeNow.arrivedInAct) return false;   // (nothing came of it)
-        if (r !== false && laLifeNow.arrivedInAct) { laLifeNow.did.unshift(act.key); if (laLifeNow.did.length > 12) laLifeNow.did.length = 12; }
+        if (r !== false && laLifeNow.arrivedInAct) laNoteDid(act.key);
       } catch (e) {
         if (e && e.laRedirect) laLifeNow.redirect = false;
         else { if (laTrip.abort) throw e; console.warn('LA activity', act.key, e); if (e && e.solid && !say) laLifeNow.kept = act; await laTurnBack(e, act.key, act.place); }

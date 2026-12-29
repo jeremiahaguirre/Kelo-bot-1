@@ -1,4 +1,27 @@
-# Every job #2 (2026-12-29), branch fix/every-job2 (from fix/every-job 083479cc5, trial/update4c c881235da merged in). For update 4, NOT live. No PR, no AI lines
+# Every job #3 (2026-12-29), branch fix/every-job3 (from fix/every-job2, trial/update4c 5651e35 merged in). For update 4, NOT live. No PR, no AI lines
+Job: the 29 entries that said nothing on both builds, BUG-678, BUG-679, five chains of five jobs. Live = main 323e93a.
+## The 29: every-job/the-29.md. All play to a good end on ours; none lost
+Most lacked something in the prepared game (scripts/all-jobs-list.cjs now has it there); in "fresh" games he was walking off to look at the Workshop as the job began (all-jobs.cjs now waits until he is free). Seven right nos have a mark of their own, no: ['answer', 'why'], and a table RIGHT NO; all-jobs-diff.cjs tells them from a loss and names what says NOTHING. New: machine to the end: pcbmill, pcbline, taurus (all true: 1587, 6785, 1610 s).
+## Cured, played in the game
+1. BUG-678 js/plants.js: from the plant, off the grid, the planner's way came back whole though its part in the valley was not found; plantTruckReaches asks for that part by itself. A path and a pad place by the pond, east of the pass road. Path true 1092 s, pad 820 (live false). The shut lane west: the mountain bike's bay at (24.8, -29.8), BUG-685, Driving #74's.
+2. BUG-686 js/forklift.js FL_OUT_STOPS: a weld over 25 kg never got out past a snowmobile in its own bay; 572 s (live never).
+3. BUG-679 js/garage.js vehiclePower, js/maintenance.js: engine, oil and battery by what a vehicle is; tests/vehicle-power.test.js over every kind and name.
+4. js/weather.js iceWalkX: on the ice he walks west of the dock, not between the boats frozen in: 13.5 s (94).
+5. js/scene.js pathOffGridLeg: on foot off the grid he paced before a long wall between two ways round, live too; the wider window is looked at whenever a way outside could be shorter. To the plant's mixer 33 s (never).
+6. js/leathergloves.js gloveHomeFirst, js/agent.js keloIsFree: not free while he lays his gloves back; a garage job after a pour was lost to the lighthouse's planning.
+7. js/garage.js garagePartsNew: parts are new from the job's last step on (he said "bald" on new tires).
+8. js/plants.js servicePlantNow: the new part and his wrench come along and are in his hands.
+9. Checks: scripts/solid-page.js onHisHand (gloves he wears are his). Counts of touches from before are not to be compared with new ones.
+## Chains: every-job/chains.json
+CHAINS_RESULT
+## Closing
+CLOSING_RESULT
+## Open, without a number
+- The plant's services are done from the ground; the silo's dust collector is drawn on top of the silo.
+- At the baghouse he touches 1.23 s, 12.5 cm at (244.6, -92.6): the gap he stands in is as wide as he is.
+- He rides to and fro between dock and Workshop while a weld waits for the forklift (every 85 s): only when it has no way at all.
+
+# Before that: Every job #2 (2026-12-29), branch fix/every-job2 (from fix/every-job 083479cc5, trial/update4c c881235da merged in). For update 4, NOT live. No PR, no AI lines
 Job: jobs STRAIGHT AFTER one another in one game. Done: twenty pairs, the bicycle's stand (BUG-674), closing. NOT done: the five chains of five jobs on other seeds, and the 29 entries of trial-update4c/says-nothing.txt.
 ## Pairs: every-job/pairs-table.md (list: pairs.json). No fault found that job A left behind
 18 of 20 play well to their end. P19 B ends at its good wait (the mill grinds by itself); P16 A is false, alone and on live too (below). No B stood in the way of something A left.

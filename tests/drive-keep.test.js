@@ -22,7 +22,7 @@ const play = async (ways, arrive, opts = {}, more = '') => {
     waitForDriveArrival = async () => { drives++; if (drives >= ${arrive}) { state.botPos = { x: 100, z: -30 }; return true; } state.botPos = { x: 60, z: -30 }; walkGiveUp(drives === 1 ? 'no-path' : 'stuck'); return false; };
     ${more}
     const res = await driveVehicle(state.vehicles[0], { x: 100, z: -30 }, 'Test drive', ${JSON.stringify(opts)});
-    return JSON.stringify({ res, drives, slept, notes, riding: state.riding, x: state.vehicles[0].x, gx: state.vehicles[1].x });
+    return JSON.stringify({ res, drives, slept, notes, riding: state.riding, card: state.moodTitle, x: state.vehicles[0].x, gx: state.vehicles[1].x });
   })()`));
 };
 
@@ -37,7 +37,7 @@ describe('held up at the wheel', () => {
   });
   it('no way even with nothing parked there: the drive ends', async () => {
     const r = await play(['never'], 9);
-    assert.equal(r.res, false); assert.equal(r.drives, 1); assert.deepEqual(r.notes, ['keep-none']); assert.equal(r.riding, null);
+    assert.equal(r.res, false); assert.equal(r.drives, 1); assert.deepEqual(r.notes, ['keep-none']); assert.equal(r.riding, null); assert.equal(r.card, 'No way there with the pickup truck');
   });
   it('a way on the map that he never gets along: a few tries, then it ends', async () => {
     const r = await play(['open'], 99);

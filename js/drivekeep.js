@@ -196,7 +196,7 @@ async function driveKeepOn(v, to, K) {
         // No way as things stand
         if (shutAt === null) {
           bare = await driveWayNow(v, to, true);
-          if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); driveNone = { v: v.id, to: { x: to.x, z: to.z }, at: driveGameMs(), key: '' }; state.speechBubble = `There is no way there for the ${driveKeepName(v)}, not even with the roads empty.`; return; }
+          if (!bare && !had) { drvNote('keep-none', { to: [Math.round(to.x), Math.round(to.z)] }); driveNone = { v: v.id, to: { x: to.x, z: to.z }, at: driveGameMs(), key: '' }; state.speechBubble = `There is no way there for the ${driveKeepName(v)}, not even with the roads empty.`; state.moodTitle = `No way there with the ${driveKeepName(v)}`.slice(0, 80); return; }
           shutAt = driveGameMs(); lookedAt = shutAt;
           drvNote('keep-wait', { at: [+state.botPos.x.toFixed(1), +state.botPos.z.toFixed(1)] });
           state.speechBubble = `There's no way through with the ${driveKeepName(v)} just now. I'll wait here and go on as soon as it's clear.`;

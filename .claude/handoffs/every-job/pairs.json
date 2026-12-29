@@ -1,0 +1,150 @@
+{
+"P01": {
+"list": [
+"garage:tires truck",
+"garage:tires mountain bike"
+],
+"seed": 7
+},
+"P02": {
+"list": [
+"garage:body pickup",
+"garage:oil excavator"
+],
+"seed": 7
+},
+"P03": {
+"list": [
+"garage:hydraulics heavy wrecker tow truck",
+"garage:brakes concrete mixer truck"
+],
+"seed": 7
+},
+"P04": {
+"list": [
+"garage:engine pickup",
+"garage:tires truck"
+],
+"seed": 7
+},
+"P05": {
+"list": [
+"garage:battery pickup",
+"trip:pickup to lake"
+],
+"seed": 7
+},
+"P06": {
+"list": [
+"machine:plasma",
+"do:runWeldJob"
+],
+"seed": 7
+},
+"P07": {
+"list": [
+"machine:glassstudio",
+"machine:woodturning"
+],
+"seed": 7
+},
+"P08": {
+"list": [
+"do:lineBringIn",
+"machine:fdm"
+],
+"seed": 7
+},
+"P09": {
+"list": [
+"machine:shopsaber",
+"machine:avid4896"
+],
+"seed": 7
+},
+"P10": {
+"list": [
+"do:forkliftFetchPoCrate",
+"do:loadingBayRun"
+],
+"seed": 7
+},
+"P11": {
+"list": [
+"do:mowTheLawn",
+"do:cleanTheSolarPanels"
+],
+"seed": 7
+},
+"P12": {
+"list": [
+"trip:dump truck to lake",
+"do:runAsphaltPlant"
+],
+"seed": 7
+},
+"P13": {
+"list": [
+"drive:low-loader: a heavy-haul",
+"haul:paver far"
+],
+"seed": 7
+},
+"P14": {
+"list": [
+"drive:concrete mixer truck",
+"drive:dump truck"
+],
+"seed": 7
+},
+"P15": {
+"list": [
+"la trip:there and home",
+"garage:battery pickup"
+],
+"seed": 7
+},
+"P16": {
+"list": [
+"do:pourConcrete pad",
+"do:buildProject"
+],
+"seed": 7
+},
+"P17": {
+"list": [
+"farm:field plough",
+"farm:field seed"
+],
+"seed": 7,
+"prep": "farm",
+"day": 140
+},
+"P18": {
+"list": [
+"farm2:haul round bales",
+"farm2:FeedCattle"
+],
+"seed": 7,
+"prep": "farm",
+"day": 185
+},
+"P19": {
+"list": [
+"farm:field harvest",
+"farm2:unload, dry and mill"
+],
+"seed": 7,
+"prep": "farm",
+"day": 260
+},
+"P20": {
+"list": [
+"farmland:lane",
+"farmbuild:shed"
+],
+"seed": 7,
+"prep": "farmbare",
+"day": 200
+}
+}

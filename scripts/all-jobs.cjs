@@ -6,6 +6,9 @@
 // and that is what counts (--group 1: each alone from the start). Writes <dir>/results.json (kept up as it goes: started again with the same --out it goes on from there; delete it for a fresh
 // run) and <dir>/table.md. BLOCKER: works on main, not on the build. OUT OF TIME: the build was still at it, that says NOTHING, not even beside a main that was too (a tire change lost at 1910 s was missed that way): play it again with a longer --cap2. QUEUE: works on neither (or the prepared state lacks something: look). SLOWER: over 30 %.
 // [--skin id]: he wears it, and results.json holds, by job, every hop of his body and how long his hands were off what they hold at the wheel (watch).
+// [--chains <file.json>: jobs one STRAIGHT AFTER ANOTHER in one game, he and the vehicles staying where the job before left them: { name: { list: [job, job...], prep, day, hour, seed } }.
+// Entries in results.json: 'name | 1 job', 'name | 2 job'... each with 'left', what it left behind: vehicles that moved, what is hitched, held, worn or still running. One page a chain;
+// it stops at the job after which he is never free again. --only then goes by the chain's name.]
 // Exit 1 when there is a blocker.
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright'), { serve } = require('./perf-lib.cjs'), { CLOCK } = require('./solid-check.cjs'), L = require('./all-jobs-list.cjs');
 const A = { site: '_site', jobs: '3', cap: '900', cap2: '3600', group: '5' }; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].slice(2)] = process.argv[i + 1];
@@ -33,10 +36,15 @@ const PAGE = () => {
 async function open(base, b, o) {
   const page = await (await b.newContext({ viewport: { width: 320, height: 200 }, serviceWorkers: 'block' })).newPage(); page.errs = [];
   page.on('pageerror', e => page.errs.push(String(e.stack || e).slice(0, 200))); page.on('console', m => { if (m.type() === 'warning' || m.type() === 'error') { const t = m.text(); if (!/404|GPU stall|WebGL|THREE\./.test(t)) page.errs.push('said: ' + t.slice(0, 400)); } });
-  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +A.seed || 7);
+  await page.route('**/*', r => (r.request().url().startsWith(base) ? r.continue() : r.fulfill({ status: 404, body: '' }))); await page.addInitScript(CLOCK, +o.seed || +A.seed || 7);
   await page.goto(base + '/index.html', { timeout: 180000, waitUntil: 'load' }); await page.evaluate(PAGE);
   // (a bare name in the list, findVehicle, is found as the game's own scripts see it)
   await page.evaluate('window.__prepare = ' + L.prepare.toString() + '; window.moreJobs = ' + L.moreJobs.toString() + '; window.__all = ' + L.allJobs.toString() + '; 0');
+  await page.evaluate(() => { const g = (0, eval), get = c => { try { return g(c); } catch (e) { return undefined; } }, f = v => (+v).toFixed(1);   // (what stands, hangs, is held, worn or runs: for --chains)
+    window.__left = () => { const o = {}; state.vehicles.forEach(v => { o[v.name.slice(0, 28)] = [f(v.x), f(v.z), f(v.rotY || 0)].join() + (v.trailer || v.load || v.hitched ? ' with ' + JSON.stringify(v.trailer || v.load || v.hitched).slice(0, 40) : ''); });
+      const put = (k, v) => { if (v !== undefined && v !== null && v !== false && v !== '') o[k] = String(v).slice(0, 90); }; const nm = q => q && (q.name || q.userData && q.userData.name || q.type);
+      put('carries', nm(get('carriedObject'))); put('tool in hand', nm(get('keloHeldTool.obj'))); put('bicycle at hand', get('bikeHeld && bikeHeld.v && bikeHeld.v.name')); put('pushes', nm(get('pushHeld'))); put('face gear', get('faceGear.kind')); put('gear', get('gearRun.on')); put('riding', state.riding && (state.riding.name || JSON.stringify(state.riding)));
+      put('farm hitch', get('farmState().hitch && farmState().hitch.impl')); put('cycles', get("workshopState().cycles.map(c => c.machine || c.key || c.id).join()")); put('indoors', get('indoorTrip.active')); put('lifts', get("JSON.stringify(workshopState().lifts || workshopState().garage || null)")); put('he', [f(state.botPos.x), f(state.botPos.z)].join()); return o; }; });
   await page.evaluate(async ({ day, hour, prep, fresh, la }) => {
     const C = window.__clock; window.alert = () => {}; renderWorld = () => { renderer.info.render.frame++; scene.updateMatrixWorld(); }; shaderWarmFrame = () => {}; shaderWarmModel = async () => null; if (typeof shaderWarmLink === 'function') shaderWarmLink = () => true;
     await C.idle(); decideNextAction = async () => {}; runAutonomousLifeTick = () => {};
@@ -55,22 +63,22 @@ async function open(base, b, o) {
   if (A.touch === '1') { for (const f of ['solid-page.js', 'solid-page-out.js']) await page.evaluate(fs.readFileSync(path.join(__dirname, f), 'utf8')); await page.evaluate(() => { const C = window.__clock, S = window.__solid, go = C.go; S.real = C.real; C.go = async ms => { await go(ms); S.frame(ms); }; }); }
   return page;
 }
-const one = (page, key, job, cap) => page.evaluate(async ({ key, run, cap, prep }) => {
+const one = (page, key, job, cap, stay = false) => page.evaluate(async ({ key, run, cap, prep, stay }) => {
   const C = window.__clock, r0 = C.real(); let out;
   const S = window.__solid; if (S) { S.step = key; S.walked = 0; S.done.length = 0; S.events.clear(); S.hits.clear(); }
   const W = window.__watch; if (W) Object.assign(W, { hops: [], off: 0, frames: 0, worst: 0, at: '' });
-  window.__res = null; if (prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
+  const L0 = stay && window.__left(); window.__res = null; if (!stay && prep !== 'farm' && prep !== 'farmbare' && prep !== 'la' && !/^walk:|^drive:/.test(key) && !indoorTrip.active && !state.riding) __put(4, -9);
   // (--trace 1: what fills the time. Every quarter second goes to what his title says then, split into on foot, at the wheel and standing; tl is the line of changes)
   const TR = window.__trace && { by: {}, tl: [] }; let trAt = C.now, trK = '', trP = null; const trT = trAt, trI = TR && setInterval(() => { const n = C.now, p = state.botPos, d = trP ? Math.hypot(p.x - trP.x, p.z - trP.z) : 0, t = String(state.moodTitle || '').slice(0, 60), s = String(state.speechBubble || '').slice(0, 110), q = TR.by[t] = TR.by[t] || { s: 0, walk: 0, ride: 0, stand: 0, m: 0 }, dt = (n - trAt) / 1000; q.s += dt; q[state.riding ? 'ride' : d > 0.05 ? 'walk' : 'stand'] += dt; q.m += d / 1.6; trP = { x: p.x, z: p.z }; trAt = n; if (t + s !== trK && TR.tl.length < 1500) { trK = t + s; TR.tl.push([((n - trT) / 1000).toFixed(0), p.x.toFixed(1) + ',' + p.z.toFixed(1), state.riding ? 'rides' : 'foot', t + ' | ' + s].join(' ')); } }, 250);
   const t0 = C.now, act = (0, eval)('(async () => (' + run + '))'); act().then(r => { window.__res = { r: r === undefined ? 'undefined' : typeof r === 'string' ? r : JSON.stringify(r) }; }, e => { window.__res = { r: 'ERROR ' + String(e && e.stack || e).slice(0, 220) }; });
   while (!window.__res && C.now - t0 < cap * 1000 && C.real() - r0 < 3000000) await C.go(1000 / 30);
   out = { r: window.__res ? String(window.__res.r).slice(0, window.__trace ? 12000 : 400) : 'still at it', s: Math.round((C.now - t0) / 100) / 10, title: String(state.moodTitle || '').slice(0, 80), says: String(state.speechBubble || '').slice(0, 140), at: [state.botPos.x, state.botPos.z].map(v => +v.toFixed(0)).join(',') };
-  let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok;
+  let ok = Boolean(window.__res); if (ok) { let fr = null; free(60).then(v => { fr = v; }); while (fr === null) await C.go(1000 / 30); ok = fr; if (!fr) out.after = 'never free again'; } out.free = ok; if (stay) { const L1 = window.__left(); out.left = Object.keys(L1).filter(k => L1[k] !== L0[k]).map(k => k + ': ' + (L0[k] || '-') + ' -> ' + L1[k]).concat(Object.keys(L0).filter(k => !(k in L1)).map(k => k + ': ' + L0[k] + ' -> gone')); }
   if (W) out.watch = { ...W };
   if (TR) { clearInterval(trI); for (const k in TR.by) for (const f in TR.by[k]) TR.by[k][f] = +TR.by[k][f].toFixed(1); out.trace = TR; }
   if (S) { const q = S.report(), sum = f => +q.events.filter(f).reduce((n, e) => n + e.s, 0).toFixed(2), veh = e => /^vehicle/.test(e.who); out.touch = { he: sum(e => e.who === 'he'), veh: sum(veh), other: sum(e => e.who !== 'he' && !veh(e)), walked: q.walked, ev: q.events.sort((a, b) => b.s - a.s).slice(0, 6).map(e => [e.who, e.at.join(), e.s, e.cm].join(' ')), cab: q.hits.filter(h => /^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.how, h.vehicle || '', h.part || '', String(h.what).slice(0, 60), h.s, h.cm].join(' ')), on: q.hits.filter(h => !/^(seated|lying|boarding|climbing)/.test(h.how)).sort((a, b) => b.s - a.s).slice(0, 4).map(h => [h.vehicle || 'he', h.what.slice(0, 60), h.at.join(), h.cm, h.s].join(' | ')) }; }
   return out;
-}, { key, run: job.run, cap, prep: job.prep });
+}, { key, run: job.run, cap, prep: job.prep, stay });
 const good = q => q && !/^(false|still at it|turned-back|machine out of reach|failed|ERROR|PAGE|undefined$|null$|"?not[- ]|"?no[- ]|"?cannot|"?busy|"?truck-|"?control|"?needs|"?stopped|"?learning|"?nothing|"?interrupted|not in)/.test(q.r) && !(q.r[0] === '{' && !/"ok":true/.test(q.r));
 const same = (a, b) => good(a) === good(b);
 (async () => {
@@ -81,6 +89,12 @@ const same = (a, b) => good(a) === good(b);
     for (const k of await q.evaluate(() => LA_ACTIVITIES.map(a => a.key))) J['la:' + k] = { prep: 'la', run: `(async () => { walletEarn(3000, 'test', 'test'); if (typeof laLifeNow !== 'undefined') laLifeNow.arrivedInAct = false; const r = await LA_ACTIVITIES.find(q => q.key === ${JSON.stringify(k)}).run(laWorld); return r === undefined ? (laLifeNow.arrivedInAct ? 'done' : 'not there') : r; })()` }; await q.context().close(); }
   if (process.env.XJ) Object.assign(J, require(path.resolve(process.env.XJ)));   // (plays of your own beside the list: a file with module.exports = { 'name': { run: '...' } })
   const keys = Object.keys(J).filter(k => !A.only || new RegExp(A.only).test(k)); console.log(keys.length, 'jobs, listed in', Math.round((Date.now() - t00) / 1000), 's'); if (A.list) { console.log(keys.join('\n')); process.exit(0); }
+  if (A.chains) { const Q = JSON.parse(fs.readFileSync(A.chains)), names = Object.keys(Q).filter(n => (!A.only || new RegExp(A.only).test(n)) && !Object.keys(R).some(k => k.startsWith(n + ' | '))); let bad = 0; for (const n of Object.keys(Q)) for (const k of Q[n].list) if (!J[k]) { console.log('no such job:', k); bad = 1; }
+    if (bad) process.exit(2); const s = 'build', play = async () => { while (names.length) { const n = names.shift(), c = Q[n], o = { day: c.day || 200, hour: c.hour || 9, prep: c.prep || '', seed: c.seed, la: A.la === '1' }; let page, i = 0;
+      try { page = await open(base[s], b, o); for (; i < c.list.length; i++) { const k = c.list[i]; page.errs.length = 0; const r = await one(page, k, J[k], +A.cap2, true); if (page.errs.length) r.errs = [...new Set(page.errs)].slice(0, 3); R[`${n} | ${i + 1} ${k}`] = { [s]: r }; save(); if (!r.free) break; } }
+      catch (e) { R[`${n} | ${i + 1} ${c.list[i]}`] = { [s]: { r: 'PAGE ' + String(e.message).slice(0, 200), s: 0 } }; save(); } if (page) await page.context().close().catch(() => {});
+      console.log(Math.round((Date.now() - t00) / 60000), 'min', n, c.list.map((k, j) => { const q = (R[`${n} | ${j + 1} ${k}`] || {})[s]; return q ? `${good(q) ? 'good' : 'BAD'} ${q.r.slice(0, 40)} ${q.s} s, he ${q.touch ? q.touch.he : '-'} veh ${q.touch ? q.touch.veh : '-'}` : 'not played'; }).join(' || ')); } };
+    await Promise.all(Array.from({ length: +A.jobs }, play)); await b.close(); srvs.forEach(q => q.close()); process.exit(0); }
   const runAll = async (tasks) => { let n = 0; const go = async () => { while (tasks.length) { const { s, list, alone } = tasks.shift(), o = J[list[0]]; let page = null;
     for (const k of list) { try { if (!page) page = await open(base[s], b, { day: o.day || 200, hour: o.hour || 9, prep: o.prep || '', fresh: Boolean(o.fresh), la: A.la === '1' }); page.errs.length = 0; const r = await one(page, k, J[k], alone ? +A.cap2 : +A.cap); if (page.errs.length) r.errs = [...new Set(page.errs)].slice(0, 3); r.alone = alone; (R[k] = R[k] || {})[s] = r; if (!r.free) { await page.context().close(); page = null; } }
       catch (e) { if (!b.isConnected()) return; (R[k] = R[k] || {})[s] = { r: 'PAGE ' + String(e.message).slice(0, 200), s: 0, alone }; try { if (page) await page.context().close(); } catch (x) {} page = null; } save(); }

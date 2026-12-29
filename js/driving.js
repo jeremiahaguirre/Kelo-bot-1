@@ -529,9 +529,9 @@ function* drvFindPathSteps(from, to) {
       if (!me) return null;
       const N = PATH_COLS * PATH_ROWS, C = PATH_COLS;
       const t0 = performance.now();
-      // (just found blocked to this same goal: wait a few seconds before planning again)
+      // (just found blocked to this same goal from here: wait a few seconds before planning again. From another side there may well be a way, drvAroundOutside)
       const B = drvState.blockedFor;
-      if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
+      if (B && t0 - B.at < 3000 && Math.hypot(B.x - to.x, B.z - to.z) < 0.5 && !(B.from && Math.hypot(B.from.x - from.x, B.from.z - from.z) > 8)) { currentPathPartial = true; return [{ x: from.x, z: from.z }]; }
       const k = Math.max(0, Math.round((me.half - 0.25) / PATH_CELL));
       const terrain = drvTerrainWide(k), roads = drvRoads(), zones = drvWorkZones();
       yield;
@@ -691,7 +691,7 @@ function* drvFindPathSteps(from, to) {
         // rather than strike out across open ground or the beach
         currentPathPartial = true;
         drvNote('blocked', { goal: [goal.x, goal.z].map(n => +n.toFixed(1)) });
-        drvState.blockedFor = { x: to.x, z: to.z, at: performance.now() };
+        drvState.blockedFor = { x: to.x, z: to.z, at: performance.now(), from: { x: from.x, z: from.z } };
         if (state.riding && !drvState.saidBlocked) { drvState.saidBlocked = true; state.speechBubble = 'The way is blocked. I will wait here rather than drive off the road.'; }
         return [{ x: from.x, z: from.z }];
       }
@@ -1170,7 +1170,7 @@ function drvEdgeRouteBy(from, to, me, not) {
 // No way on the grid: out over its edge by one road and in again by another, over the ground out there. Between the Workshop and its north building there are
 // 6.0 u, too few for the grader, the wrecker, the bulldozer and the low-loader (5.2 to 6.1 u and a hand), and that is the only way on the grid from Pass Road
 // to West Road: there was no way for them at all, though by Bridge Lane and round from the west there is one. from or to may lie out there already
-const DRV_AROUND_TRIES = 6, DRV_AROUND_STEP = 5;
+const DRV_AROUND_TRIES = 6, DRV_AROUND_STEP = 5, DRV_AROUND_BRIM = 8;
 function drvAroundOutside(from, to, me) {
       if (!me.v || me.kind === 'boat' || DRV_TOWN_SMALL.has(me.kind)) return null;
       const offA = pathOffGrid(from), offB = pathOffGrid(to); if (offA && offB) return null;
@@ -1179,8 +1179,9 @@ function drvAroundOutside(from, to, me) {
         return { x: e.x, z: e.z, side, out: { x: e.x + (side === 'w' ? -k : side === 'e' ? k : 0), z: e.z + (side === 'n' ? -k : side === 's' ? k : 0) } }; });
       // (a leg on the grid, all of it or null; the first may end where it turns round, and is planned again from there)
       const leg = (a, b, start) => { S.blockedFor = null; S.edgeStart = start; currentPathPartial = false; const w = drvGridRoute(a, b); return !w || !w.length || currentPathPartial ? null : w; };
-      // (a leg out there: never over the grid, by the walk's rules)
-      const over = (a, b) => { currentPathPartial = false; const w = drvOffGridPath(pathOffGridLeg, a, b, me); if (!w || !w.length || currentPathPartial) return null; let p = a; for (const q of w) { const n = Math.ceil(d(p, q) / 4); for (let i = 0; i < n; i++) if (!pathOffGrid({ x: p.x + (q.x - p.x) * i / n, z: p.z + (q.z - p.z) * i / n })) return null; p = q; } return w; };
+      // (a leg out there: never over the grid, by the walk's rules, but for its brim)
+      const deep = (x, z) => Math.min(x - PATH_MIN_X, PATH_MAX_X - x, z - PATH_MIN_Z, PATH_MAX_Z - z);
+      const over = (a, b) => { currentPathPartial = false; const w = drvOffGridPath(pathOffGridLeg, a, b, me); if (!w || !w.length || currentPathPartial) return null; let p = a; for (const q of w) { const n = Math.ceil(d(p, q) / 4); for (let i = 0; i < n; i++) if (deep(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n) > DRV_AROUND_BRIM) return null; p = q; } return w; };
       const sideOf = p => (p.x < PATH_MIN_X ? 'w' : p.x > PATH_MAX_X ? 'e' : p.z < PATH_MIN_Z ? 'n' : 's'), outs = offA ? [{ side: sideOf(from), out: from }] : gates, ins = offB ? [{ side: sideOf(to), out: to }] : gates;
       const pairs = outs.flatMap(g => ins.filter(q => q !== g && q.side === g.side).map(q => ({ g, q, len: (offA ? 0 : 1.5 * d(from, g)) + d(g.out, q.out) + (offB ? 0 : 1.5 * d(q, to)) }))).sort((a, b) => a.len - b.len);
       const legs = new Map(), kept = (k, f) => { if (!legs.has(k)) legs.set(k, f()); return legs.get(k); };

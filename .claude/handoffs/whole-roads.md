@@ -13,6 +13,18 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 ## 4. BUG-672 and BUG-693
 - 672: a search stalled at (420,-110), the field road was marked shut, and he was let go of beside the pasture, a blind alley. Now: out of the yard only where the way on does not lead back in; the 4 u strip behind the pasture is no way (`farmPastureBack`).
 - 693: the stones of farms cleared before there were heaps were drawn ON the ditch's line (z -351.6); now outside the north line (`farmOldPile`, z -361.4).
+## 5. Found on the way and cured
+- The combine's unloading spout swung out to its side whenever it drove, over the farm stand, the bins, the plant and the station's roof (live too): js/roadworks.js turned every `userData.auger`, meant for the paver's.
+- `MAN_CORNER_LEN` 8 -> 7.8: the farm tractor is 7.87 u; the town's keep-out did not hold for it and it got stuck at the town's edge.
+- A trip "to the meadow" with a motor ends on West Road (-58,-9) (`TRIP_MEADOW`, js/trips.js); (-34,-6) is the very edge of where no vehicle goes. Mixer 348 s (525), farm tractor 323.
+- `drvAroundOutside` also from one side of the grid to the other (West Road home to the farm).
+- Planning: detours are looked for in slices only; on the move the way it is on is kept (`drvAroundKept`, `drvWideSame` only). At the wheel at most 40 ms of planning in a frame (profiled); it was 1.1 s and 0.6 s on the way there.
+## 6. Known, not cured
+- The pickup left standing in Pass Road by a play: he waits a minute and takes the long way round, 223 to 296 s against 187 (before there was none and he drove it off). The rule of BUG-657; to drive his own vehicle off first would be quicker (js/drivekeep.js driveLongWay).
+- The drill, disc, sprayer, tedder and rake do not fit through the farm's gate: "there false" is right, as on live.
+- `farmBoard(excavator)` put beside the gate by a script: false the first time, true the second; on live true at once. Not looked into (boarding, Cab skins #6).
+- The grain truck brushes a tree's leaves at (-42,-12), 0.8 s: leaves give way (js/solid.js).
+- fix/cab-skins3 has gone on (1804c3d2, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
 ## Traps
 - tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.
 - The checker measured the combine once with its spout out and kept that ("2 m through the farm stand"): now measured with the spout as it lies (scripts/solid-page.js).

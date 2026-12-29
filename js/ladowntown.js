@@ -1279,6 +1279,7 @@ async function laCoffee(W) {
       await laEatIt('coffee', { seated: true, drink: true, title: 'Having a coffee at Café Solana', key: 'la.cafe.coffee', t0, lines: ['A sip… still hot.', 'People-watching.', 'Good coffee.', ''], done: () => { state.hydration = Math.min(100, (state.hydration || 0) + 12); } });
       indoorTrip.pose = null;
       indoorTrip.pos.x = tb.x - 1.0 + LA_ORIGIN.x; indoorTrip.pos.z = tb.z - 1.4 + LA_ORIGIN.z; indoorTrip.pos.y = LA_CURB;
+      laLeaving(W, 'cafe');
       await laWait(1200);
       await laWalkLocal([{ x: C.door.x, z: C.door.z }]);
     }
@@ -1320,6 +1321,7 @@ async function laParkVisit(W) {
       });
       indoorTrip.pose = null;
       indoorTrip.pos.y = 0.2;
+      laLeaving(W, 'park');
       await laWait(1200);
       await laWalkLocal([{ x: P.pc.x, z: P.lot.z0 + 6, y: 0.2 }, { x: P.pc.x, z: P.lot.z0 - 0.6, y: LA_CURB }]);
     }
@@ -1514,6 +1516,7 @@ async function laOfficeShift(W) {
         }
         if (typeof savePersistentBrainState === 'function') savePersistentBrainState();
         await laWait(900);
+        laLeaving(W, 'officeTower');
         await laWalkLocal(exit);
         return true;
       } finally {

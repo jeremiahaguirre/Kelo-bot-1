@@ -10,8 +10,9 @@
 const LA_ACTIVITIES = [];        // { key, place, weight(W) -> number, run(W) -> Promise }
 // Adds one, once. LA's builders add theirs through this and never with a function written inside the builder: that
 // would hold the whole LA of the first trip in memory for good (weight: a number, or a function that stands outside)
-function laAddActivity(key, place, weight, run) {
-      if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run });
+// (seek: a function that stands outside too: true, and he goes there though he has not found the place yet)
+function laAddActivity(key, place, weight, run, seek = null) {
+      if (!LA_ACTIVITIES.some(a => a.key === key)) LA_ACTIVITIES.push({ key, place, weight: typeof weight === 'function' ? weight : () => weight, run, seek });
     }
 const laLifeNow = { running: false, stop: false, at: null, did: [], idleSince: 0, kuberTo: null, kuberRiding: false,
   // errand: a place he was asked to go to (Talk tab, Places list): { id, kuber, resolve }. streetWalk: he is on the
@@ -150,6 +151,8 @@ async function laGoTo(id, W = laWorld, opts = null) {
     }
 // He is there: the card says so, until what he does there says more (it went on saying "Walking to the bank" for the
 // minute he stood at its machine, and all through his coffee and the park)
+// (and once he is done there and walks off: "Riding the carousel" stood on the card down the whole pier)
+function laLeaving(W, id) { state.moodTitle = `Leaving ${laPlaceSaid(W, id)}`; }
 function laHereTitle(W, id) { if (/^(Walking to |(Calling|In) a Kuber to |Getting out of the Kuber at )/.test(state.moodTitle || '')) state.moodTitle = `At ${laPlaceSaid(W, id)}`; }
 
 // Something solid ended what he was at (js/solid.js solidTripEnd). He turns back over free ground to the nearest point of the streets, gives it up on
@@ -284,7 +287,7 @@ function laPickActivity(W) {
       }
       const hasLa = id => !id || typeof keloHasDiscovered !== 'function' || keloHasDiscovered('la', id);
       const list = LA_ACTIVITIES.map(a => ({ a, w: Math.max(0, (a.weight ? a.weight(W) : 1)) * (laLifeNow.did.slice(0, 3).includes(a.key) ? 0.1 : 1) }))
-        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && hasLa(x.a.place))));
+        .filter(x => x.w > 0 && !laActShut(x.a) && (!x.a.place || (W.places && W.places[x.a.place] && (hasLa(x.a.place) || (x.a.seek && x.a.seek())))));
       // (never the same thing twice running while there is anything else)
       if (list.length > 1) { const i = list.findIndex(x => x.a.key === laLifeNow.did[0]); if (i >= 0) list.splice(i, 1); }
       const total = list.reduce((t, x) => t + x.w, 0);

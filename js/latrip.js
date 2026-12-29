@@ -317,7 +317,8 @@ async function laEatIt(name, { seated = false, drink = false, key = null, t0 = D
         const ms = Math.max(14000, (key ? laJobLeft(key, t0) : 0) / (LA_TIME_SCALE || 1)) / LA_BITES;
         for (let b = 1; b <= LA_BITES; b++) {
           await laWait(ms);
-          if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
+          if (o && o.userData.sip) o.userData.sip(b / LA_BITES);   // (its own way of getting less: the drink sinks in the cup)
+          else if (o && !drink && carriedObject === o) o.scale.setScalar(full * (1 - 0.6 * b / LA_BITES));
           if (lines.length && b % 2 === 0) state.speechBubble = lines[(b / 2 - 1) % lines.length];
         }
         done();

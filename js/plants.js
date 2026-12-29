@@ -555,6 +555,16 @@ async function servicePlant(kind, key, originLabel = 'Servicing the Plant') {
       try { return await servicePlantNow(kind, key, spare, part, originLabel); } finally { plantBusy = null; state.isPracticing = wasPractising; }
     }
 
+// The new part out of his hands into the machine: his hands go with it, and it is gone only once it is inside
+async function plantPartIn(re, at) {
+      if (typeof keloTween !== 'function' || typeof carriedObject === 'undefined' || !carriedObject || !re.test(carriedObject.userData.itemName || '')) return;
+      const o = carriedObject, p0 = o.getWorldPosition(new THREE.Vector3()), p1 = new THREE.Vector3(at.x, p0.y, at.z);
+      const d = p0.distanceTo(p1); p1.lerp(p0, d > 1.3 ? 1 - 1.3 / d : 0);   // (no further than his arms go)
+      carriedObject = null; scene.attach(o);
+      choreReach(() => { const c = o.getWorldPosition(new THREE.Vector3()); return { l: c, r: c }; });
+      await keloTween(1600, k => { o.position.lerpVectors(p0, p1, smoothstep(k)); });
+      choreLetGo(); keloHandoffDispose(o);
+    }
 async function servicePlantNow(kind, key, spare, part, originLabel) {
       const spot = kind === 'batch' ? (key === 'filter' ? plantSpot('batch', 'silo') : plantSpot('batch', 'mixer')) : (key === 'bags' ? plantSpot('asphalt', 'baghouse') : plantSpot('asphalt', 'burner'));
       state.currentLocKey = 'aggregate_plant';
@@ -562,16 +572,31 @@ async function servicePlantNow(kind, key, spare, part, originLabel) {
       state.moodEmoji = '🔧';
       state.moodTitle = `Servicing ${spare.part}`;
       state.speechBubble = `Time to fit ${plainItem(part).toLowerCase()} on ${spare.part}.`;
-      const station = { x: spot.x, z: spot.z + 1.2 };
+      // (at the baghouse from the open side: the gap 1.2 further on is no wider than he is, his shoulders were 12 cm in it)
+      const station = { x: spot.x, z: spot.z + (key === 'bags' ? 0 : 1.2) }, face = { x: spot.x, z: spot.z + (key === 'bags' ? 1.2 : 0) };
       renderAllUI();
       const plant = plantStateOf(kind);
       if (!plant.serviceWork) plant.serviceWork = {};
       try {
-        if (typeof holdJobTool === 'function') await holdJobTool(/wrench|toolbox|spanner|screwdriver/i, 'normal');
+        // The new parts and his wrench come along and lie ready beside him. The old ones off with the wrench first (the silo's cartridges sit in clips: by hand),
+        // then the new ones in his hands and in (he stood there with nothing in his hands the whole job)
+        const WRENCH = /wrench|toolbox|spanner/i, ms = jobMinutesMs(spare.minutes), what = plainItem(part).toLowerCase();
+        if (typeof jobToolBring === 'function') await jobToolBring(spare.re, station.x + 0.9, station.z, key === 'filter' ? null : WRENCH);
+        if (typeof holdJobTool === 'function' && key !== 'filter') await holdJobTool(WRENCH, 'normal');
         if (!(await walkToJobSpot(station, 60000))) return false;
+        state.moodTitle = `Taking the old parts out of ${spare.part}`.slice(0, 80);
         state.microPose = 'digging';
-        await jobPhase(plant.serviceWork, key, jobMinutesMs(spare.minutes), plantWait, station);
+        renderAllUI();
+        await jobPhase(plant.serviceWork, key, ms * 0.4, plantWait, station);
         if (!atJobSpot(station)) return false;
+        if (typeof holdJobTool === 'function') await holdJobTool(spare.re, 'normal');
+        if (!(await walkToJobSpot(station, 60000))) return false;
+        state.botRotY = Math.atan2(face.x - state.botPos.x, face.z - state.botPos.z);
+        state.moodTitle = `Fitting ${what} in ${spare.part}`.slice(0, 80);
+        renderAllUI();
+        await jobPhase(plant.serviceWork, key, ms, plantWait, station);
+        if (!atJobSpot(station)) return false;
+        await plantPartIn(spare.re, face);
         const result = useUpItem(part, 1, { quiet: true, why: 'servicing ' + spare.part });
         if (!result || result.used !== 1) return false;
         delete plant.serviceWork[key];
@@ -947,9 +972,11 @@ const CONCRETE_PATH_SEEDS = [
   [-29.5, -4.4, -25.4, 4.6],     // Main Street's west end to the Shore Promenade's (the cafe)
   [-31.4, -0.8, -29.1, -0.4],    // the trolley's park to that path: goods for the cafe
   [-36.0, 2.7, -36.0, 6.4],      // the loading bay past the wind sock to the lake
-  [-37.6, 6.4, -48.6, 6.4]       // on along the shore, west
+  [-37.6, 6.4, -48.6, 6.4],      // on along the shore, west
+  // (east of the pass road, on its own side of the town: the mixer gets there when the lane behind the town is parked shut)
+  [83.8, -4.5, 83.8, -14.5]      // along the pond's bank (across the truck's way, it drove home over the fresh concrete)
 ];
-const CONCRETE_PAD_SEEDS = [[-35.4, -13.8, -39.0, -13.8], [-36.0, -16.0, -36.0, -19.6]];
+const CONCRETE_PAD_SEEDS = [[-35.4, -13.8, -39.0, -13.8], [-36.0, -16.0, -36.0, -19.6], [80.0, -8.5, 83.6, -8.5]];   // (the last: by the pond)
 // Is (x, z) on a loading bay's slab (7 x 3.5 m, js/loadingbays.js)?
 function onLoadingBaySlab(x, z, pad = 0) {
       return SITE.loadingBays.some(b => {
@@ -1000,10 +1027,20 @@ function plantTruckReaches(truck, at) {
       // (the planner plans for the machine he sits in: as if he sat in it, for this one look, nothing drawn meanwhile)
       const S = { riding: state.riding, ridingMode: state.ridingMode, botPos: state.botPos }, D = { ...drvState }, part = currentPathPartial;
       const man = typeof manState !== 'undefined' ? { ...manState } : null;
+      // (a way from p, planned as if he sat in the truck there: where it ends is the place)
+      const way = p => {
+        Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: p.x, z: p.z } }); drvState.blockedFor = null;
+        const w = findPath({ x: p.x, z: p.z }, { x: at.x, z: at.z }), end = w && w[w.length - 1];
+        return !currentPathPartial && end && Math.hypot(end.x - at.x, end.z - at.z) < 1.5 ? w : null;
+      };
       try {
-        Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: truck.x, z: truck.z } });
-        const way = findPath({ x: truck.x, z: truck.z }, { x: at.x, z: at.z }), end = way && way[way.length - 1];
-        return !currentPathPartial && Boolean(end) && Math.hypot(end.x - at.x, end.z - at.z) < 1.5;
+        const whole = way(truck);
+        if (!whole || !pathOffGrid(truck)) return Boolean(whole);
+        // (from the plant, past the grid's edge, the way comes back whole even when its part in the valley was not found: a bicycle stood in the lane
+        // behind the town, he batched two cubic metres, drove off and stood on the haul road, BUG-678. So the part in the valley is asked for by itself,
+        // from the first place on it that is on the grid)
+        const in1 = whole.find(q => !pathOffGrid(q) && Math.hypot(q.x - at.x, q.z - at.z) > 1.5);
+        return in1 ? Boolean(way(in1)) : pathOffGrid(at);
       } catch (e) { console.warn('mixer truck route:', e); return false; }
       finally {
         Object.assign(state, S);

@@ -2973,13 +2973,20 @@ function pathOffGridLeg(from, to) {
       if (kept) { if (kept.out.partial) currentPathPartial = true; return kept.out.path.map(p => ({ ...p })); }
       // A wider window when the way round lies outside the first one (a row of platforms end to end)
       let out = null;
+      let best = null;
       for (const pad of [6, 40, 160]) {
         out = pathLegSearch(from, to, pad, PATH_CELL, pad < 160);
-        if (!out.partial) return out.path;
+        if (!out.partial) { if (!best || pathLegLength(from, out.path) < pathLegLength(from, best.path)) best = out; if (pathLegSure(from, to, best.path, pad)) break; }
       }
+      if (best) return best.path;
       currentPathPartial = true;
       return out.path;
     }
+function pathLegLength(from, path) { let L = 0, a = from; for (const b of path) { L += Math.hypot(b.x - a.x, b.z - a.z); a = b; } return L; }
+// Could a way that leaves this window be shorter than the one found in it? It goes at least `pad` out beyond both ends and back. (A long wall between him
+// and the plant: from the one side of its middle only its north end lay in the window, from the other only its south end. He turned round there, was sent
+// to the other end, and paced before it until the job gave up)
+function pathLegSure(from, to, path, pad) { return pathLegLength(from, path) <= Math.hypot(to.x - from.x, to.z - from.z, 2 * pad) + 1; }
 // The same leg looked for a little at a time (60 to 90 ms when there is no way), kept for the findPath that needs it next: for a
 // planner that has the time (js/pushroute.js)
 let pathLegsKept = [];
@@ -2989,8 +2996,9 @@ function* pathLegAhead(from, to) {
       for (const [p, q] of a && b ? [[from, to]] : a ? [[from, pathGridEdge(from)]] : b ? [[pathGridEdge(to), to]] : []) {
         const key = pathLegKey(p, q);
         if (pathLegsKept.some(k => k.key === key) || segmentClear(p.x, p.z, q.x, q.z, q)) continue;
-        let out = null;
-        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) break; }
+        let out = null, best = null;
+        for (const pad of [6, 40, 160]) { out = yield* pathLegSteps(p, q, pad, PATH_CELL, pad < 160); if (!out.partial) { if (!best || pathLegLength(p, out.path) < pathLegLength(p, best.path)) best = out; if (pathLegSure(p, q, best.path, pad)) break; } }
+        out = best || out;
         pathLegsKept = [{ key, out }, ...pathLegsKept].slice(0, 6);
       }
     }

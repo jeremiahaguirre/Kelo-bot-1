@@ -131,6 +131,13 @@ describe('his outdoor gloves (js/leathergloves.js)', () => {
     assert.equal(await run("owned = false; gloveJob('8 tempered glass panels'); await gloveJobOn(); gloveJobDone();"), 'asks cutGloves');
     for (const [f, n] of [['assembly', 1], ['projects', 1], ['farm', 1]]) { const src = fs.readFileSync(path.join(ROOT, 'js', f + '.js'), 'utf8'); assert.equal(src.split('await gloveJobOn()').length - 1, n, f); assert.ok(src.includes('gloveJobDone()'), f); }
   });
+  it('on the way to lay them back he is not free, and free again however it ends: no whim takes him from the job that waits', async () => {
+    const { run } = require('./bundle-sandbox').loadBundle();
+    const r = JSON.parse(await run(`(async () => { const seen = []; Object.assign(state, { isBusy: false, isBuilding: false, isPracticing: false, isCollectingMail: false, isSleeping: false, riding: null }); seen.push(keloIsFree());
+      gloveHomeGo = async () => { seen.push(keloIsFree()); }; await gloveHomeFirst(); seen.push(keloIsFree());
+      gloveHomeGo = async () => { throw new Error('shut'); }; await gloveHomeFirst().catch(() => {}); seen.push(keloIsFree()); return JSON.stringify(seen); })()`));
+    assert.deepEqual(r, [true, false, true, true]);
+  });
   it('the hooks are where he passes: the Storehouse trip, the snow shovel, the quarry shift; off before a machine job or LA', () => {
     const b = src('js/basements.js'); assert.match(b, /gloveInStore\(site, walked, cur, false\)[\s\S]*asrsTakeJob\(site, job, cur\)[\s\S]*gloveInStore\(site, walked, cur, true\)/);
     assert.match(src('js/snowwork.js'), /gloveAtPlace\('snow', true\)[\s\S]*snowShovelTake\(true\)[\s\S]*snowShovelTake\(false\)[\s\S]*gloveAtPlace\('snow', false\)/);

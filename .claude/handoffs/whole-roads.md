@@ -19,12 +19,23 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 - A trip "to the meadow" with a motor ends on West Road (-58,-9) (`TRIP_MEADOW`, js/trips.js); (-34,-6) is the very edge of where no vehicle goes. Mixer 348 s (525), farm tractor 323.
 - `drvAroundOutside` also from one side of the grid to the other (West Road home to the farm).
 - Planning: detours are looked for in slices only; on the move the way it is on is kept (`drvAroundKept`, `drvWideSame` only). At the wheel at most 40 ms of planning in a frame (profiled); it was 1.1 s and 0.6 s on the way there.
+- Since the boulders and the fence are solid the low-loader's first loading places were gone and it took one beside the rail bridge, 61 u from the site: the loaded rig could not turn out, and let the excavator down into the bridge's wall. Now: no haul under 70 u from a place the machine first crawls to (`LL_HAUL_LEAST`), never let down where its body has no room (`llStandsFree`, js/lowloader.js). fix/cab-skins3 alone has this fault.
 ## 6. Known, not cured
 - The pickup left standing in Pass Road by a play: he waits a minute and takes the long way round, 223 to 296 s against 187 (before there was none and he drove it off). The rule of BUG-657; to drive his own vehicle off first would be quicker (js/drivekeep.js driveLongWay).
 - The drill, disc, sprayer, tedder and rake do not fit through the farm's gate: "there false" is right, as on live.
 - `farmBoard(excavator)` put beside the gate by a script: false the first time, true the second; on live true at once. Not looked into (boarding, Cab skins #6).
 - The grain truck brushes a tree's leaves at (-42,-12), 0.8 s: leaves give way (js/solid.js).
 - fix/cab-skins3 has gone on (1804c3d2, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
+## 7. Closing (js as in the last code commit, High graphics, LA on, seed 7)
+- 87 plays of the final set (rounds, drives, hauls, 8 refuellings, all farm rounds, trips to anywhere, hay chain of six, west.json, drain.json): 79 true. The other 8: drill, disc, sprayer (two entries each), tedder and rake, "there
+  false": too wide for the farm's gate, he says so; the five of `round:farm` all home again. The excavator, bulldozer, paver, low-loader and the farm entries from the tiller on were played on the last js; the first ones (cars, bicycles, mixer, grader, nine farm rounds)
+  one commit before it, only js/lowloader.js differs.
+- Vehicles touch 0 but for: farm tools on the lane's ramp (Join #10); the cart 0.37 s in the farm's fence at (329,-88) where round:tractor and cart begins (d0fa90a0 0.67, live 1.2 s; not traced); the grain truck in a tree's leaves 0.8 s.
+- farmland:drain whole: true, 5532 s, vehicles 0.07 s (a field's soil sheet; 8.6 before), no stones.
+- Live beside it, played: big tractor round false there (1230 s; ours 386, true), low-loader round false (ours true, 436 s, its way home 339), combine round 406 (425), trips tractor 353 (323), big tractor 1273 (632), combine 409, 100 u short (577, all the way).
+  NOT every entry was played beside live. Slower than 30 %: only the combine's trip, that now goes to the place.
+- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d2, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
+  smoke 172 real models, 0 page errors, 0 local 4xx; live's three saves open, nothing lost (dump truck, excavator, grader in update4c's bays, as before).
 ## Traps
 - tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.
 - The checker measured the combine once with its spout out and kept that ("2 m through the farm stand"): now measured with the spout as it lies (scripts/solid-page.js).

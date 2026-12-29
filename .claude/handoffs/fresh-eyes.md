@@ -1,4 +1,31 @@
-# Camera and cards #5 (2026-12-28/29), on fix/fresh-eyes. READ FIRST
+# Camera and cards #5, second part (2026-12-29), on fix/fresh-eyes. READ FIRST. For Camera and cards #6
+
+## NEXT, in this order
+1. THE VEHICLE RULE (js/followcam.js). Approved by the coordinator 01:49, NOT begun. Seen (garage-helmet-to-the-weld.jpg, fuel-truck-fades.jpg): the pickup is gone while he puts the chocks and from 140.7 s of the MIG weld on: he welds in the air; the dump truck at the diesel pump is gone 3 times, 2 to 5 s; a trailer before the lens stands there as an orange ghost.
+   Why: fcamWorksWith stops at FCAM_WORK_SIZE 6 u, fcamHisMachine asks for a machineKey, a vehicle has neither; one part in the line and fcamFadeThing takes the whole vehicle with it.
+   Agreed: at work on foot, what he works at (within 1.5 u and before him, or at his hands) never fades as a whole. The lens takes it for a wall and looks at once for a side where it stands behind or beside him (fcamSightYaw, fcamSightCost, FCAM_SIGHTS and the slow swing are there; now it waits 2 s hidden). No side with room: only the part right at the lens fades.
+   Conditions: over the shoulder, no jumps, no zoom pumping, no pendulum: ONE slow swing a work place, then it stays until he walks on; he AND the spot his hands work at are both in the picture; also things over 6 u (lift, silo, combine, train car, boat) if that comes free; a trailer before the lens while he fuels is a wall too; at most 2 % frame time.
+   Same rule for what he SITS in or on: carousel horse faded, its harness in the air (LA, seed 23, 792 to 810 s); Ferris wheel gondola fades, the bench stays (846 to 855 s); picture .claude/handoffs/la-check/day-surf-pier.jpg on fix/la-check 98b2f937. A thing fades whole or not at all, and never the one that carries him.
+   Play before and after: garage pickup and excavator, fuel, wash, loading, hitching. Ready: `node scripts/play-check.cjs --out o --do .claude/handoffs/fresh-eyes5/garage-body-job.js --hour 10 --day 200 --from 96 --game 150 --every 3.4 --sight`, the same with fuel-truck.js --from 30 --game 110 (log.txt says VEH ... FADED). mkdo.cjs <prep> '<js>' makes such a file with prepare() in front.
+2. BUG-646, write it up in .claude/tasks.md from below, then what is open there.
+
+## Done since 0ed38768b
+- Part 4 (looks), plant dust over its bins: see below.
+- Helmet in the garage: off the hook at 114.8 s (125 before). The raised four-post lift's crossbeam stood at his chest and the hall's planner did not know it: hallLiftBeamCircles (js/garagehall.js). Cards: Going for my welding helmet / Putting it on (before the hook) / Back to the cracked frame; for the lathe's face shield the same words. The last card and the lathe were not played.
+- LA's people do not fade (skinned meshes are left out), and hardly ever cover him: 0.3 s in 328 s and 2185 u on foot (Hollywood Blvd, beach, pier; control 5 of 5 s). Left as it is, agreed. Standing long among people: not played.
+
+## BUG-646, what is measured and what is a guess
+`node scripts/shader-jolts.cjs _site balanced 10 out.json`, one run of ten minutes, real time, Medium, winter; shader-jolts-10-minutes.txt. Here Chrome draws in software, on 4 cores, and the draws themselves are left out: the numbers say WHEN there is work, not how much on his laptop.
+MEASURED: programs linked: 202 in the first 25 s; then the whole valley (town, NetNode, a machine job, dusk, night, snow) 38 in 4 1/2 minutes, 23 of them in the first 20 s; into LA about 115 in 10 s. The graphics process: usual 76 % of a core; at the start and as he comes into LA 270 to 284 % for about 10 s, longest frame there 2.6 s. Programs go with its load (0.60), shapes sent (0.13), pictures (-0.01) and uniform calls (-0.45) do not.
+SO: shaders built in play are few in the valley and many on arriving in LA. The lens at rest sending the lamps anew (cured by #4) is not backed as the cause: no run with and without that cure was made on this probe, though.
+GUESS: his jump to 86 % after the start is a burst of shaders being built, on all cores at once. Windows builds them through Direct3D, which this machine cannot show.
+NOT DONE: the farm and quarry part of the run (he was still on his way home from LA), live beside this build, any cure. An idea without loss of quality, not tried: LA's programs asked for a few at a time while he rides the train.
+The trial's "108 MB of shapes in a second" was a fault of the counter, cured.
+
+## Tests and frame times of the last code: see the end of this part
+
+---
+# Camera and cards #5 (2026-12-28/29), on fix/fresh-eyes, first part
 
 fix/fresh-eyes3 merged at 2a14583d1 (one conflict, in GEMINI.md, both kept). No PR, nothing from b335b064. Pictures: fresh-eyes5/.
 

@@ -1,5 +1,6 @@
 # Driving #73, branch fix/whole-roads (Driving #72's notes below). No PR, no AI lines
 trial/update4c (69118e0f) is merged; bundle-load and guard-names 6 of 6. NOT READY: steps 4 and 5 of the job are open.
+On the last code (983a5c9): affected tests (--base trial/update4c) 367 of 367 files; build:site and build:web good, smoke 168 real models, 0 page errors, 0 local 4xx
 ## 1. The long wait, played (LA on, seed 7, barrier by script)
 Airplane's trailer: 20 min shut, on 4 s after it opens, true. Low-loader with the excavator: 2, 4 and 6.5 min, true; the 20 min one seen to minute 11 only. Hunger (trailer), thirst (low-loader): out, back in the seat after 150 s, on, true. No way at all: 20 asks, one drive, card "No way there with the ...".
 (b) the rig beside the road after 30 s: NEVER happened in 6 plays, driveRigPlaces (js/drivekeep.js) found no place (it only looks ahead of the rig, where the block is); it waits on the road. Unseen, so unproven.
@@ -13,7 +14,7 @@ Covered already, read in the code: landfill, disposal pit, practice, trips on wh
 - round wrecker true, 3.3 u off its bay / true, 3.9 u. round grader true 191/151 s, 3.3 u off / 0.4 u: not looked into.
 - drive:paver there 725 s / false: a whole low-loader haul.
 - OPEN fuel:pickup truck: false 313 s at (-9,-152) / false 46 s. Not traced.
-(The excavator, dump truck, paver and fuel plays: builds of 24-29 Dec, a7 = f7979f9, dump truck a8 = the commit after.)
+(Played on: the round of the excavator, paver, fuel f7979f9; the dump truck's trip on the commit after it; the rest on ca381bd.)
 ## Next
 fuel:pickup; then step 4 (30 entries beside live, smoke, both builds, three old saves, planning time, frames) and step 5 as in the job.
 Tools (fix-whole-roads/): two.sh <out> <regex> entries alone on ours (B=) and live; show.py <out>; keep.tpl.js + mk.py + pj2.sh plays (DAY=200 PREP= for the list's own state, else quarry in winter); resume.cjs opens a save (SNAP) with his will on; chain.js roads with nothing on them.

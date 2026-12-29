@@ -1,3 +1,15 @@
+# Update 4 join #11 (2026-12-29), branch trial/update4c. No PR, no AI lines. AT WORK
+Gates on 361439a (base 042530dc4): 594 of 594 affected files, both builds, smoke 0, live's six saves nothing lost, 0 page errors, all machines clear. NOT measured yet: frame times beside 042530dc4 (fix/hands-mind3's own were against b5ab460).
+build:site FAILED from ebb7ca1 to 8fffbc9 (farmToolBack was a name twice). Never `npm run build:site | tail -1`: it hides the failure and leaves a half-built _site that plays; bs.sh here says so.
+## BUG-684
+- (a), (b) as handed over were the check's fault: ov.js sat him in the seat without the machine's heading, the drawn machine stood turned from its bay. One build, 5dc3e338b: ov4.js 4 of 4 stuck, with the heading (ov4h.js) 0 of 4. ovh.js: 50 of 50 walk off, none waits, least room 0.39 u. EVERY play that puts him in a seat by script sets state.botRotY = v.rotY + PI/2 first.
+- The parked box had no blade: js/machinepark.js parkStandsOut. vehOutSpot (js/vehicles.js) never sets him down in his own machine. round.js: 132 walks round 17 land machines, 0 stuck before and after.
+- (c) cured: his body fits, the planner wants more room, he waited for good. js/findaway.js wayBody, wayBodyTry, wayBodyGo, wayPocket. hem2.js: forklift, north bay door, (10.27,5.36) 45 s stuck before, 5 to 7 s now. Cow: 5 of 5 (last.js). A script that moves a vehicle must look its meshes up anew (solidLookAll per MESH) or he walks through where it was not known yet.
+- The farm road's "pacing" at (325,-22) is a script that overwrites state.targetPos, same on live (pace.js).
+- (d) seed 23 took another course, no helicopter, stopped at 9:48. Found there: BUG-700, the mixer stuck in the concrete plant (190.8,-82.9), with Driving #75.
+## Joined: fix/hands-mind3 bf8d37b7b = 8fffbc9
+Conflicts only GEMINI.md and scripts/all-jobs.cjs (its pictures and hands, the trial's rules).
+## Written, NOT played: point 4, towed tools lean with the ground (js/farm.js farmToolPitch, farmPitchBack)
 # Update 4 join #10 (2026-12-29), branch trial/update4c. No PR, no AI lines. HANDED OVER to #11
 TESTED SHA 042530d (game code of 6062d49: e2a656a with the BUG-684 cure). 23 affected files (base 9d80630d2) pass, both builds, smoke 0, live's six saves nothing lost (one made in LA), 0 page errors, all machines clear. After it only notes.
 Joined by #10, each a merge of its own: fix/whole-roads adce38632 + 885261b6 (a0df161), fix/fresh-eyes4b 9a0e6a772 (7ecc1fe), fix/every-job3 7b089d6c9 (e2a656a). All conflict-free but notes in GEMINI.md.

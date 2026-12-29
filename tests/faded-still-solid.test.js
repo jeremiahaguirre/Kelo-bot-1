@@ -1,16 +1,39 @@
 'use strict';
-// js/vehiclesolid.js vsMeasure: what the follow camera has faded is as solid as before; what is made see-through is still no body
+// js/vehiclesolid.js vsOwnMat: how big a thing is never hangs on what the follow camera has faded, for vehicles, trailers, tools and the checker
+// (the hay wagon, measured with its deck at 8 %, was kept without one and stood in the sprayer). What is made see-through is still no body
 const { it } = require('node:test'), assert = require('node:assert/strict');
 const fs = require('fs'), path = require('path'), vm = require('vm'), THREE = require('three');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
-it('a deck faded by the camera is measured with its deck, a spray cloud is not', () => {
+function game() {
   const ctx = vm.createContext({ THREE, Math, Map, Set, console, performance: { now: () => 0 }, window: { KELO_SOLID_OFF: true }, state: { vehicles: [], riding: null }, vehicleMeshes: {} });
-  vm.runInContext(`var fcamFades = new Map();\n${fs.readFileSync(path.join(__dirname, '../js/vehiclesolid.js'), 'utf8')}\nthis.vsBoxes = vsBoxes; this.fades = fcamFades;`, ctx);
-  const wagon = () => { const g = new THREE.Group(), box = (w, h, d, y, op) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ transparent: op < 1, opacity: op })); m.position.y = y; g.add(m); return m; }; box(1, 1, 1, 0.6, 1); const deck = box(9, 0.3, 3, 2, 1), mist = box(20, 1, 12, 2, 0.18); return { g, deck, mist }; };
-  const fade = o => { const own = o.material, copy = own.clone(); copy.transparent = true; copy.opacity = 0.08; o.material = copy; ctx.fades.set(o, { own, copy }); };
-  const reach = b => Math.max(...b.out.map(q => Math.abs(q.x) + q.hl));
-  const plain = wagon(), faded = wagon(); fade(faded.deck); fade(faded.mist);
-  const a = ctx.vsBoxes('a', plain.g), b = ctx.vsBoxes('b', faded.g);
-  assert.ok(Math.abs(reach(a) - 4.5) < 0.01, 'the deck, not the mist: ' + reach(a));
-  assert.equal(b.out.length, a.out.length); assert.equal(reach(b), reach(a));
+  const driving = read('js/driving.js'), size = driving.slice(driving.indexOf('function drvSize('), driving.indexOf('// --- Grids')), farm = read('js/farm.js'), i = farm.indexOf('const farmToolShapes = {};'), tool = farm.slice(i, farm.indexOf('\n    }\n', i) + 6);
+  vm.runInContext(`var fcamFades = new Map(), farmGroup = {}, farmImplMeshes = {}, farmImplState = {};\n${read('js/vehiclesolid.js')}\nconst drvDims = {}, DRV_BOAT_BEAM_M = [], DRV_WIDTH_M = {}, DRV_TRACKED = new Set();\n${size}\n${tool}\nObject.assign(this, { vsBoxes, vsExtent, drvSize, farmToolOn, fades: fcamFades, farmImplMeshes });`, ctx);
+  return ctx;
+}
+const box = (w, h, d, x, y, op = 1) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ transparent: op < 1, opacity: op })); m.position.set(x, y, 0); return m; };
+const fade = (ctx, root, k = 0.04) => root.traverse(o => { if (!o.isMesh) return; const own = o.material, copy = own.clone(); copy.transparent = true; copy.opacity = own.opacity * k; o.material = copy; ctx.fades.set(o, { own, copy }); });
+const plain = v => JSON.parse(JSON.stringify(v, (k, q) => (k === 'part' || k === 'v' ? undefined : q)));
+
+function rig() {   // a body, a trailer hung on it and a spray cloud
+  const g = new THREE.Group(), trailer = new THREE.Group(); g.add(box(4, 2, 3, 0, 1.2)); trailer.position.set(-3, 0, 0); trailer.add(box(9, 0.3, 3.4, -5, 1.6)); g.add(trailer, box(30, 1, 20, 0, 2, 0.18)); g.userData.trailer = trailer; g.updateMatrixWorld(true); return g;
+}
+it('a vehicle with its trailer: the same boxes and the same planned size, faded or not', () => {
+  const at = faded => { const ctx = game(), g = rig(), v = { id: 'r', kind: 'truck', name: 'A rig', x: 0, z: 0 }; ctx.vehicleMeshes.r = g; if (faded) fade(ctx, g); return [plain(ctx.vsBoxes('r', g).out), plain(ctx.vsExtent('r', g)), plain(ctx.drvSize(v, g))]; };
+  const a = at(false), b = at(true); assert.deepEqual(b, a);
+  assert.ok(Math.abs(a[1].x0 + 12.5) < 0.01 && Math.abs(a[1].x1 - 2) < 0.01, 'to the trailer\'s end, without the cloud: ' + JSON.stringify(a[1]));
+});
+it('a tool on its hitch: the same, faded or not', () => {
+  const at = faded => { const ctx = game(), g = new THREE.Group(), hitch = new THREE.Group(), tool = new THREE.Group(); g.add(box(4, 2, 3, 0, 1.2), hitch); hitch.position.x = -2; g.userData.hitch = hitch; tool.add(box(1, 1, 1, -1, 0.6), box(9, 0.3, 3.8, -5, 1.6)); g.updateMatrixWorld(true); tool.updateMatrixWorld(true);
+    ctx.vehicleMeshes.t = g; ctx.farmImplMeshes.wagon = tool; ctx.state.farm = { hitch: { vid: 't', impl: 'wagon' } }; if (faded) fade(ctx, tool); return plain(ctx.farmToolOn('t')); };
+  const a = at(false); assert.ok(a.boxes.some(b => b.hl > 4), 'its deck is there'); assert.deepEqual(at(true), a);
+});
+it('the checker goes by the same: what is faded still counts, and no line of it judges the faded copy', () => {
+  for (const f of ['scripts/solid-page.js', 'scripts/solid-page-out.js']) {
+    const src = read(f), def = src.match(/const ownMat = .*;/)[0], ctx = vm.createContext({ Array });
+    vm.runInContext(`var fcamFades = new Map(); ${def} this.ownMat = ownMat; this.fades = fcamFades;`, ctx);
+    const m = box(1, 1, 1, 0, 0), own = m.material; fade(ctx, m); assert.equal(ctx.ownMat(m), own, f);
+    m.material = new THREE.MeshStandardMaterial(); assert.equal(ctx.ownMat(m), m.material, 'dressed anew: that counts');
+    src.split('\n').forEach((l, i, L) => { if (/\b(mt|m)\.opacity/.test(l) && /isMesh/.test(l)) assert.match(L[i - 1] + l, /ownMat\(o\)/, `${f}:${i + 1}`); });
+  }
 });

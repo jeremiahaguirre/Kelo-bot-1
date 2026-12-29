@@ -46,7 +46,7 @@ Tests: tests/home-to-the-bay.test.js. Tool: fix-whole-roads/tj.sh <out> <regex> 
 - round:farm compact with balewagon stood 270 s with its deck in the parked sprayer at (367.7,-36.8). Not on live, but there it never gets so far (260 u short).
 - Cause (seen in the play): the follow camera had faded the deck to 8 % just as the wagon was measured; `vsMeasure` leaves out what is under 20 %, so the
   last check had three boxes, no deck, for good. It can happen to every vehicle and tool. Cure: `vsOwnMat` (js/vehiclesolid.js, also js/liftsolid.js): a
-  part is judged by its own material, not the camera's faded copy. Test `tests/faded-still-solid.test.js`. Played: past the sprayer without being held.
+  part is judged by its own material, not the camera's faded copy. The checker (scripts/solid-page.js, solid-page-out.js) was blind the same way: `ownMat` there. Test `tests/faded-still-solid.test.js` (vehicle, trailer, tool, checker). Played: past the sprayer without being held.
 - Still open, whole roads farm: with the wagon on it is then held by the big tractor before the machine shed at (339,-90.5) and does not get home.
 
 ### After READY, first: BUG-685 (its own commit, before BUG-672; measured by Every job #3)

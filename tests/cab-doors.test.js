@@ -25,7 +25,7 @@ describe('cab doors by his hand', () => {
   it('every door: the handle in his reach from the ground, or from the step he works it from (1.4 m), he clear of the door all the way round', () => {
     const { X } = world();
     for (const [n, K] of Object.entries(X.KELO_DOORS)) { assert.ok(K.out[1] <= 1.4 + (K.perch ? K.step : 0), n + ' handle ' + K.out[1]); const s = K.hinge[0] > K.out[0] ? -1 : 1;
-      for (let a = 0; a <= K.open; a += 0.05) { const [x, z] = X.keloDoorWayAt(K, a), ex = K.hinge[0] + s * K.len * Math.cos(a), ez = K.hinge[1] - K.len * Math.sin(a), t = Math.max(0, Math.min(1, ((x - K.hinge[0]) * (ex - K.hinge[0]) + (z - K.hinge[1]) * (ez - K.hinge[1])) / K.len ** 2)), d = Math.hypot(x - K.hinge[0] - t * (ex - K.hinge[0]), z - K.hinge[1] - t * (ez - K.hinge[1]));
+      for (let a = 0; a <= K.open; a += 0.05) { const [x, z] = X.keloDoorWayAt(K, a), ex = K.hinge[0] + s * K.len * Math.cos(a), ez = K.hinge[1] + Math.sign(K.hinge[1]) * K.len * Math.sin(a), t = Math.max(0, Math.min(1, ((x - K.hinge[0]) * (ex - K.hinge[0]) + (z - K.hinge[1]) * (ez - K.hinge[1])) / K.len ** 2)), d = Math.hypot(x - K.hinge[0] - t * (ex - K.hinge[0]), z - K.hinge[1] - t * (ez - K.hinge[1]));
         assert.ok(d > 0.22, n + ' at ' + a.toFixed(2) + ' rad: ' + d.toFixed(2) + ' m'); } }
   });
   it('a door that hangs in a frame of its own size (the mixer file, in metres): its marks and his place are the same in the world', () => {

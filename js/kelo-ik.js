@@ -894,7 +894,7 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
         let lookPt = null;
         if (ctx.walking && state.targetPos && Math.hypot(state.targetPos.x - keloGroup.position.x, state.targetPos.z - keloGroup.position.z) > 1.2) {
           lookPt = { x: state.targetPos.x, y: keloGroup.position.y + KELO_GAZE_Y, z: state.targetPos.z };
-        } else if (!ctx.walking && typeof camera !== 'undefined' && camera) {
+        } else if (!ctx.walking && !(typeof vehClimb !== 'undefined' && vehClimb) && typeof camera !== 'undefined' && camera) {   // (climbing out of a cab he minds his head, not the lens)
           const camD = Math.hypot(camera.position.x - keloGroup.position.x, camera.position.z - keloGroup.position.z);
           if (camD > 1.5 && camD < 12) lookPt = camera.position;
         }
@@ -910,6 +910,8 @@ function keloApplyHeadAndTorsoIK(t, dt, ctx) {
             wantX = Math.max(-0.22, Math.min(0.22, -Math.atan2(dy, Math.hypot(dx, dz) || 1) * 0.6));
           }
         }
+        // (on the ground, pushing the cab's door shut: he looks past it, or his hat goes into it. By chance the lens drew his eyes there, until it stood further off)
+        const door = typeof keloDoorLook === 'function' ? keloDoorLook() : null; if (door) { wantY = door.y; wantX = door.x; }
         K.headLookY = dampTo(K.headLookY || 0, wantY, 5, dt);
         K.headLookX = dampTo(K.headLookX || 0, wantX, 5, dt);
         keloHead.rotation.y += K.headLookY;

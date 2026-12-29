@@ -1,0 +1,11 @@
+// OUT=<dir> node tune-put.cjs cab cab...: writes what tune.cjs found (only the tables it was let to change) into js/kelo-cab.js and js/cabdoors.js, one line a cab as they stand there
+const fs = require('fs'), path = require('path'), R = path.join(__dirname, '../../..'), F = { cab: R + '/js/kelo-cab.js', door: R + '/js/cabdoors.js' }, T = { cab: fs.readFileSync(F.cab, 'utf8'), door: fs.readFileSync(F.door, 'utf8') };
+const v = x => Array.isArray(x) ? '[' + x.map(v).join(', ') + ']' : typeof x === 'string' ? `'${x}'` : x && typeof x === 'object' ? '{ ' + Object.entries(x).filter(e => e[1] !== undefined && e[1] !== null).map(([k, y]) => k + ': ' + v(y)).join(', ') + ' }' : typeof x === 'number' ? String(+x.toFixed(3)) : String(x);
+// (where one cab's entry stands in a table: from its name to the end of its value)
+const end = (s, i) => { let d = 0; for (; i < s.length; i++) { const c = s[i]; if (c === "'") { i = s.indexOf("'", i + 1); continue; } if (c === '/' && s[i + 1] === '/') { i = s.indexOf('\n', i); continue; } if ('[{'.includes(c)) d++; else if (']}'.includes(c)) { if (!d) return i; d--; if (!d) return i + 1; } else if (!d && (c === ',' || c === '\n')) return i; } };
+function set(file, table, cab, text, line) { let s = T[file]; const a = s.indexOf('const ' + table + ' = {') + ('const ' + table + ' = {').length, z = end(s, a - 1) - 1, m = new RegExp('[\\s,{]' + cab + ': ').exec(s.slice(a - 1, z).replace(/\/\/.*/g, c => ' '.repeat(c.length)));   // (never in a comment)
+  if (m) { const i = a - 1 + m.index + m[0].length; s = s.slice(0, i) + text + s.slice(end(s, i)); } else s = s.slice(0, a) + (line ? '\n  ' : ' ') + cab + ': ' + text + ',' + s.slice(a); T[file] = s; }
+for (const cab of process.argv.slice(2)) { const b = JSON.parse(fs.readFileSync(`${process.env.OUT}/${cab}.tune.json`)), on = new Set(b.on);
+  if (on.has('in') && b.in) set('cab', 'KELO_CAB_IN', cab, v(b.in), true); if (on.has('ball') && b.ball) set('cab', 'KELO_STEP_BALL', cab, v(b.ball)); if (on.has('aside') && b.aside) set('cab', 'KELO_STEP_ASIDE', cab, v(b.aside));
+  if (on.has('bow')) set('cab', 'KELO_BOW', cab, v(b.bow), true); if (on.has('door') && b.door) set('door', 'KELO_DOORS', cab, v(b.door), true); console.log(cab, 'put'); }
+for (const k in F) fs.writeFileSync(F[k], T[k]);

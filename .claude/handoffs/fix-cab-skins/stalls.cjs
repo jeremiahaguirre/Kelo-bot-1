@@ -1,0 +1,1 @@
+const fs=require('fs');for(const f of process.argv.slice(2)){const r=JSON.parse(fs.readFileSync(f)).out[0];const M={};for(const t of r.trace){const k=t[1]+' '+t[2].toFixed(2);M[k]=(M[k]||0)+2/30;}console.log(f.split('/').pop(),r.tin,r.tout,Object.entries(M).filter(e=>e[1]>.5&&!/seat/.test(e[0])).map(e=>e[0]+' '+e[1].toFixed(1)+'s').join('; '))}

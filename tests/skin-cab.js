@@ -53,19 +53,19 @@ function first(cells, x, y, z) {   // how far along (x, y, z) the first of it is
   hitName = name; return best;
 }
 // his head as he sits under a roof `roof` units over its joint: every point of it, about the joint, and how far it has sunk
-const G = rig(); G.run('globalThis.__seatFor = skinSeatFor');
+const G = rig(); G.run('if (typeof smoothstep === "undefined") globalThis.smoothstep = v => { const c = Math.max(0, Math.min(1, v)); return c * c * (3 - 2 * c); }; globalThis.__seatFor = skinSeatFor');
 const heads = new Map(), figures = new Map();
 function head(id, roof, big = 1) {
   roof = Math.floor(roof / 0.04) * 0.04;   // (a little lower than it is: the same head for many cabs)
   const key = id + roof.toFixed(2) + ' ' + big; if (heads.has(key)) return heads.get(key);
   if (!figures.has(id)) figures.set(id, G.figure(id)); const F = figures.get(id), R = F.R; G.ctx.__R = R; G.ctx.__roof = roof; R.group = F.group;
-  const quiet = n => `for (let i = 0; i < ${n}; i++) skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1);`; R.hat = 0; G.run(`skinSeatFor = () => [0, 0, 1, ${big}]; skinRoofOver = () => 9; ${quiet(60)}`);
+  const quiet = n => `for (let i = 0; i < ${n}; i++) { skinRoofBack(__R); skinUnderRoof(KELO_SKIN_BY_ID['${id}'], __R, 1); skinRoofGo(__R, 1, '${id}'); }`; R.hat = 0; G.run(`skinSeatFor = () => [0, 0, 1, ${big}]; skinRoofOver = () => 9; ${quiet(60)}`);
   const y0 = R.head.userData.neckY === undefined ? R.head.position.y : R.head.userData.neckY; Object.assign(R, { hat: 1, tight: 1, seat: 1, low: 0, roof: 1, cab: 1 }); F.group.updateMatrixWorld(true);
   const best = new Map(), v = new THREE.Vector3(), parts = R.parts || {}; let at;
   for (const t of [0.5, 1.4, 2.6, 4.1]) {   // (what moves on it by itself, at four moments)
-  G.run(`performance = { now: () => ${t * 1000} }; state.riding = 'x'; skinRoofOver = () => __roof; for (let i = 0; i < 12; i++) { const s = KELO_SKIN_BY_ID['${id}']; if (s.update) s.update(__R, 1 / 6); skinUnderRoof(s, __R, 1); } state.riding = null`);
+  G.run(`performance = { now: () => ${t * 1000} }; state.riding = 'x'; skinRoofOver = () => __roof; for (let i = 0; i < 12; i++) { const s = KELO_SKIN_BY_ID['${id}']; skinRoofBack(__R); if (s.update) s.update(__R, 1 / 6); skinUnderRoof(s, __R, 1); skinRoofGo(__R, 1 / 6, s.id); } state.riding = null`);
   R.head.rotation.set(0, 0, 0); F.group.updateMatrixWorld(true); at = R.head.getWorldPosition(new THREE.Vector3());
-  R.head.traverseVisible(o => { if (!o.isMesh || o === R.antenna || o.scale.x + o.scale.y + o.scale.z < 1e-3) return; for (let p = o; p !== R.head; p = p.parent) if (p === R.antenna) return; let name = o.material.userData.slot || o.material.name || o.name; for (const n in parts) for (let p = o; p && p !== R.head; p = p.parent) if (p === parts[n]) name = '*' + n;
+  R.head.traverseVisible(o => { if (!o.isMesh || o.scale.x + o.scale.y + o.scale.z < 1e-3) return; let name = o.material.userData.slot || o.material.name || o.name; for (const n in parts) for (let p = o; p && p !== R.head; p = p.parent) if (p === parts[n]) name = '*' + n;
     const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld).sub(at); const x = v.x, y = v.y - 0.27, z = v.z, l = Math.hypot(x, y, z), k = Math.floor(Math.acos(y / l) * 57) * 400 + Math.floor((Math.atan2(x, z) + Math.PI) * 57), b = best.get(k); if (!b || l > b[3]) best.set(k, [x, y, z, l, name]); } });   }   // (the furthest in each direction, a degree wide)
   const H = { pts: [...best.values()], sunk: y0 - R.head.position.y }; heads.set(key, H); return H;
 }

@@ -113,6 +113,8 @@ function garageVehicles() {
 // (a bicycle has no engine, no oil and no battery: it wore them like a truck, and he pulled and rebuilt a mountain bike's engine)
 const GARAGE_ENGINE_JOBS = new Set(['engine', 'oil', 'battery', 'hydraulics']);
 function garageNoEngine(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt/i.test(v.name)); }
+// (a bicycle goes into its repair stand, on no lift: js/bikestand.js)
+function bikeStandTakes(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt|skate/i.test(v.name || '')); }
 function vehicleService(v) {
       if (!v.service || typeof v.service !== 'object') v.service = {};
       const none = garageNoEngine(v);

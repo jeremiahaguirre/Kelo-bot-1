@@ -299,7 +299,7 @@ def bikestand():
     O = .045   # (the jaw stands open; js/bikestand.js closes it)
     j = e('jaw', X, Y, O, h)
     b(X-.044, X+.028, Y-.030, Y+.030, O+.034, O+.050, 'shop_blue', j, .005); b(X-.028, X+.028, Y-.035, Y+.035, O+.0137, O+.036, 'rubber', j, .004)
-    t((X, Y, O+.048), (X, Y, O+.115), .0085, 'steel', j, seg=12)
+    t((X, Y, O+.048), (X, Y, O+.132), .0085, 'steel', j, seg=12)
     c = e('crank', X, Y, O+.115, j)
     t((X, Y, O+.100), (X, Y, O+.128), .016, 'shop_dark', c, seg=16); t((X, Y, O+.118), (X+.085, Y, O+.118), .0085, 'steel', c, seg=10); t((X+.080, Y, O+.112), (X+.080, Y, O+.175), .0135, 'black_plastic', c, seg=14)
     bpy.context.view_layer.update(); h.rotation_euler = (math.atan2(.1948, .9809), 0, 0)   # (the slope of the bicycle's seat post, its rear toward +z)

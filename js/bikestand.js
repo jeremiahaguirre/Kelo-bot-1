@@ -8,7 +8,6 @@ const BIKE_STAND = { arm: 0.8, clampY: 1.84, floor: 2.5, him: 0.85, wheel: 0.95,
 const BIKE_POST = { x: -0.2542, y: 1.0381, ux: -0.1948, uy: 0.9809, grip: 0.128 };   // the seat post out of the seat tube (bike.py sTop, su); grip: the clamp's middle, so far up the post's line
 const bikeStandAt = { x: 0, up: 0, post: 0, jaw: 0 };   // how far it is: across to the clamp, up, the post out, the jaws shut (0..1)
 
-function bikeStandTakes(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt|skate/i.test(v.name || '')); }
 // Its middle on the floor when he gets off (hall-local), nose to the back wall; and in the clamp
 function bikeStandGround() { const a = WORKSHOP_MACHINES.bikestand.at; return { x: a.x + BIKE_STAND.floor, z: bikeStandMid().z }; }
 function bikeStandMid() { const a = WORKSHOP_MACHINES.bikestand.at; return { x: a.x + BIKE_STAND.arm, z: a.z + BIKE_POST.x + BIKE_POST.ux * BIKE_POST.grip }; }

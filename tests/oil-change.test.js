@@ -173,4 +173,12 @@ describe('the oil change', () => {
     assert.ok(r.with && !r.seen && Math.abs(r.up - (0.142 + 0.018) * 1.6) < 0.01, JSON.stringify(r));
     assert.ok(r.far < r.reach + 0.15, JSON.stringify(r));
   });
+  it('drawn after him the dolly trails his hands, and he never turns it where he has no room beside the waste drum (BUG-683)', () => {
+    const r = J(`(() => { const R = { ...OIL_ROLL.dolly }, D = oilHimOff(R), P = oilPullPoses(R, { x: 0, z: 0, h: Math.PI / 2 }, [{ x: D + 1, z: 1 }]), him = P.map(p => oilHimAt(R, p)), e = him[him.length - 1];
+      return { d: Math.max(...P.map((p, i) => Math.abs(Math.hypot(him[i].x - p.x, him[i].z - p.z) - D))), end: [e.x - D - 1, e.z - 1], step: Math.max(...P.slice(1).map((p, i) => Math.hypot(p.x - P[i].x, p.z - P[i].z))) }; })()`);
+    assert.ok(r.d < 1e-6 && Math.hypot(...r.end) < 1e-6 && r.step < 0.09, JSON.stringify(r));
+    const w = J(`(() => { const was = [oilJob, oilKit]; oilJob = { rolling: null }; const R = { ...OIL_ROLL.dolly, ...OIL_HOME.dolly }, walls = [...OIL_HOME.drums.map(d => ({ ...d, r: 0.47 })), { x: -15.62, z: 4.4, r: 0.36 }, { x: -15.62, z: 5.4, r: 0.36 }, { x: -13.3, z: 7.3, r: 0.12 }, { x: -12.5, z: 7.1, r: 0.12 }], keep = routeInsideWith; routeInsideWith = (s, a, b) => [{ x: b.x, z: b.z }];
+      try { const P = oilWay({ site: { ...wnBuilt, group: wnBuilt.hall, obstacles: () => walls, key: 'none' } }, R, { x: -8.3, z: 0.08, h: -Math.PI / 2 }); return Math.min(...P.map(p => { const h = oilHimAt(R, p); return Math.min(...walls.map(o => Math.hypot(o.x - h.x, o.z - h.z) - o.r)); })); } finally { [oilJob, oilKit] = was; routeInsideWith = keep; } })()`);
+    assert.ok(w >= 0.33, 'his middle ' + w + ' from what stands there');
+  });
 });

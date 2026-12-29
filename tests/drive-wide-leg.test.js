@@ -54,3 +54,10 @@ describe('steep ground on the way (a farm on its raised level, a ditch round it)
     assert.equal(at('false').length, 0);
   });
 });
+
+it('on the move it keeps the way it is on without a search, and looks anew once something stands on it', () => {
+  const r = JSON.parse(run(`(() => { drvOtherVehicles = () => []; worldObstacles = [obstacleBox(230, -100, 0.3, 20)]; drvWideOn = null; drvState.stuck = null; const me = { half: 2, len: 8, v: { id: 'd' } }, from = { x: 200, z: -100 }, to = { x: 260, z: -100 };
+    const a = drvWideLeg(from, to, me), p = { x: (from.x + a[0].x) / 2, z: (from.z + a[0].z) / 2 }, was = pathLegSteps; let n = 0; pathLegSteps = function* (...q) { n++; return yield* was(...q); }; keloMotion.speed = 3;
+    const b = drvWideLeg(p, to, me), n1 = n; worldObstacles = worldObstacles.concat(obstacleBox(a[0].x, a[0].z, 3, 3)); drvWideLeg(p, to, me); const n2 = n; keloMotion.speed = 0; pathLegSteps = was; return JSON.stringify({ a, b, n1, n2 }); })()`));
+  assert.equal(r.n1, 0); assert.deepEqual(r.b, r.a); assert.ok(r.n2 > 0);
+});

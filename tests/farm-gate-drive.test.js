@@ -44,3 +44,12 @@ it('the way through is planned on a map that has looked at the gate again: the l
   const [x0, z0, x1, z1] = r.did[0], w = 2 * r.half;   // (the leaf: shut across the gate, open into the farm)
   assert.ok(x0 <= r.G.x - 1 && x1 >= r.G.x + w && z0 <= r.G.z - r.half && z1 >= r.G.z + r.half, JSON.stringify(r));
 });
+it('between the shut gate and the spot he opens it from: straight back to that spot first, by the roll; not from further off, on foot, with the gate open or on his way out', async () => {
+  const { run } = loadBundle();
+  const r = JSON.parse(await run(`(async () => { state.farm = farmDefaultState(); state.farm.site = { ...FARM_SITE_CANDIDATES.find(s => s.id === 'east'), y: 1.3 }; Object.assign(state.farm.land, { cleared: 1, graded: 1, drained: 1, fenced: 1, lane: 0.25, stones: 1 });
+    const v = { id: 'd' }, yard = farmWorld(9, FARM_GATE_DM), stop = farmGateStop('out', true, false), real = ownSideRoll, out = []; ownSideRoll = async (w, fits) => { for (let d = 0.4; d <= 10; d += 0.4) { const q = { x: state.botPos.x - d, z: state.botPos.z }; if (fits(q)) { out.push([+d.toFixed(1), +Math.hypot(q.x - stop.x, q.z - stop.z).toFixed(1)]); return true; } } return false; };
+    const go = async (p, to, more = {}) => { state.riding = 'riding' in more ? more.riding : 'd'; farmGateRt.k = more.k || 0; state.botPos = { ...p }; return await farmGateBack(v, to); };
+    try { const r = [await go({ x: 311.8, z: -24 }, yard), await go({ x: 300, z: -24 }, yard), await go({ x: 311.8, z: -24 }, yard, { k: 1 }), await go({ x: 311.8, z: -24 }, yard, { riding: null }), await go({ x: 311.8, z: -24 }, { x: 250, z: -22 }), await go(yard, { x: 250, z: -22 })]; return JSON.stringify({ r, out }); }
+    finally { ownSideRoll = real; state.riding = null; farmGateRt.k = 0; } })()`));
+  assert.deepEqual(r.r, [true, false, false, false, false, false]); assert.equal(r.out.length, 1); assert.ok(r.out[0][0] > 3 && r.out[0][1] < 3, JSON.stringify(r.out));
+});

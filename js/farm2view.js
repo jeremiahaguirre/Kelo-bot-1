@@ -153,14 +153,15 @@ function farm2BuildHay() {
 function farm2BuildFences() {
       const X = farm2State(), coop = farm2Done('coop');
       const stalls = farm2Done('stalls');
-      const sig = `${Math.round(X.pasture.fenced * 4)}|${coop}|${stalls}`;
+      const F4 = X.pasture.fenced * 4, sig = `${F4.toFixed(3)}|${coop}|${stalls}`;
       if (sig === farm2V.fenceSig) return;
       farm2V.fenceSig = sig;
       if (farm2V.fences) { farm2Group.remove(farm2V.fences); farm2V.fences.traverse(o => { if (o.isInstancedMesh || o.name === 'henYard') { o.geometry.dispose(); if (o.dispose) o.dispose(); } }); }
       const g = new THREE.Group(); g.name = 'farm2Fences'; farm2V.fences = g; farm2Group.add(g);
       const P = FARM2_LAYOUT.pasture, corners = [[P.x0, P.d0], [P.x0, P.d1], [P.x1, P.d1], [P.x1, P.d0], [P.x0, P.d0]].map(([a, b]) => farmWorld(a, b));
       const runs = [];
-      for (let i = 0; i < Math.round(X.pasture.fenced * 4); i++) runs.push([corners[i].x, corners[i].z, corners[i + 1].x, corners[i + 1].z]);
+      // (the side he is at only as far as its last post, in whole gaps between posts as js/farm2.js farm2FencePasture sets them)
+      for (let i = 0; i < 4 && F4 - i > 1e-7; i++) { const f = Math.min(1, F4 - i), a = corners[i], b = corners[i + 1], at = f > 0.999 ? 1 : f; runs.push([a.x, a.z, a.x + (b.x - a.x) * at, a.z + (b.z - a.z) * at]); }
       const gate = farmWorld(P.gateX, P.d0);
       if (runs.length) g.add(farm2FenceMesh(runs, { gaps: [{ x: gate.x, z: gate.z, r: 3.5 }] }));
       if (X.pasture.fenced >= 1) {

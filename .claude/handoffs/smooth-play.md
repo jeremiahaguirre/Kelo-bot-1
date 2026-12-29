@@ -1,0 +1,84 @@
+# Smooth play #2 (2026-12-29), branch fix/smooth-play, trial/update4c aa25147 merged in. For update 4, NOT live. No PR, no AI lines
+READY for the join: TESTED SHA 8f4d5f8 (after it only notes).
+
+## Frames with over 30 ms of script (drawing left out), two runs each, both orders, nothing beside them
+`node scripts/hitches.cjs --sites <name>=<_site> --scene town|farm|haul|walks|la --min 21 --out <dir>`. live = origin/main; before = trial/update4c + cab-skins3 without this branch; after = this branch before aa25147 was merged in. In brackets: over 100 ms.
+| scene | live | before | after |
+|---|---|---|---|
+| town, 1275 s | 144 (4), 229 (4) | 165 (2), 162 (2) | 147 (2), 281 (2) |
+| farm, 1275 s | 510 (13), 329 (5) | 431 (3), 446 (11) | 139 (2), 181 (3) |
+| hauling, 1275 s | 496 (10), 351 (12) | 169 (6), 156 (6) | 57 (0), 73 (0) |
+| walks | 128 in 329 s, 106 in 328 s | 309 in 307 s, 281 in 220 s | 39 in 217 s, 41 in 216 s |
+| LA with the train, 1275 s | 99 (3), 88 (4) | 113 (6), 80 (4) | 132 (3), 76 (2) |
+Longest in one frame: town 751 / 1092 / 185 ms (route into the plasma room), hauling before 5957 ms (obstacleProbe), after under 100. TOWN AND LA ARE NOT FEWER THAN LIVE in the small frames of 30 to 50 ms, only the long ones are gone; the scatter from run to run (machine speed, mean frame 8.4 to 10.1 ms) is as large as the difference. The excavator's trip ends "turned-back" on live, before and after alike.
+Town a third time, on 8f4d5f8 with the trial merged in, machine equally fast for both (8.13 and 8.20 ms): live 148 (5), after 140 (1).
+
+What stays over 30 ms: garbage 40 to 120; shader links (getProgramParameter) 40 to 146 and pictures sent (texSubImage2D) 30 to 55, software driver here; one model built 30 to 50 (perfMayBuild cannot cut one); fcamFadeStart's compileAsync 20 to 57 (js/followcam.js, Camera #12's); the house mirror's first drawings up to 150; articWholeWay's findPath 24 to 45 (Driving's); interiorBuildInside 60 to 80; the LA train building the world, once 247 with garbage; the first seconds after loading, workers piling up.
+
+## Done
+1. Looked at. Grass (scripts/grass-late.cjs, pictures High and Low, walking, running, turning, driving): no difference seen; a new patch comes 4 to 8 frames later, no nearer in view than before. NOT looked at again after the last change of scatGrassCut. Setting off (scripts/set-off.cjs, ten starts): turns and walks; standing for a way over 0.2 s: 0 to 4 times a scene, longest 0.59 s, on the long way to the mixer, right after the start. One model a frame: read only, no picture.
+2. Same results. Low-loader's place (scripts/same-load.cjs) 30 of 30 the same; KX308's round true there and home (live false both); grader, paver, bulldozer 2 better, 2 good, none slower; find-a-way ten plays as they should (before aa25147's last resort was merged in); same-ways 200 ways 0 differ, mean 13.5 ms against 17.7. The trip plan (planTrip) was NOT compared by a script, only by its tests.
+3. New cures: trip planning over frames (js/trips.js planTripSlow); camera arm by balls (js/explore.js); roof scan; leg search by each wall's true extent (js/scene.js); workers wait when a frame is full (frameFull, js/scene.js); grass at a flight of the lens (js/scatter.js).
+
+## The small long frames in town and LA (asked by the coordinator)
+Of what is named by the profile, 2 runs each: LA: 1. building the world 1577 ms in 58 frames, 2. pictures sent to the graphics card 1115 in 44 (partly the same frames), 3. working out where things stand (matrices) 399 in 38. 1 and 2 are behind the tunnel's black (js/latrip.js LA_SLICE_MS, 16 ms a frame on purpose): nobody sees them, a smaller slice only makes the black longer: left alone.
+Town: 1. garbage 811 ms in 24 frames, 2. one item model built 718 in 36, 3. shader links 629 in 21 (vehicleGrainTick through shaderWarmTurned 118 to 125 ms in one go, twice: the longest single one left).
+Cured, cca8258: 2, clothes and broken things (js/softness.js softTessellate, softSheetGeometry, softWeld): trousers 14.6 -> 5.9 ms, a sock 11.8 -> 3.7, a bed's sheet 19.0 -> 7.4 (node, median), the same to the bit (tests/soft-same.test.js holds the first way as the measure). In play, one town round each: item models 338 ms in 16 frames before, 252 in 17 after, on a slower machine (mean frame 8.20 against 9.94 ms), so the count of long frames (140, 204) says nothing about it.
+Next cheapest: interiorShow's mergeStaticMeshes (30 to 75 ms as he enters the cafe or the post office), vehicleGrainTick's links.
+
+## For Driving #75 (js/scene.js)
+pathLegSteps now takes each obstacle's cells by its true extent (ex, ez), no longer a square by its diagonal; pathOffGridLeg itself unchanged. The rest is in #1's note below.
+For everybody: work that can wait asks frameFull('name') first, it says no at most 4 frames in a row.
+
+## Checks on 8f4d5f8
+Affected tests (base origin/main, nearly every file) on 9f753a4: 2 failures, both of the join and cured in 8f4d5f8 (planTripSlow on js/holds.js's list; tests/find-a-way read the exact text of a line that is joined now); then those files, bundle-load, guard-names, trips-fly, climb-check 43 of 43; the whole set NOT run again after that, full npm test NOT run. Syntax, build:site, build:web good. Smoke 174 models, 0 page errors, 0 local 4xx. Live's six saves (plain, in LA, without LA, farm whole and half, quarry) nothing lost, 0 page errors. find-a-way's ten plays once more on it: as before (kept false on purpose, it is the first half), pictures of this second round not looked at. KX308's round, low-loader's place and same-ways were run BEFORE aa25147 came in, not after.
+The join in js/scene.js nextPathDirection: a way his body found is kept (wayBodyKeeps) and then nothing is waited for (pathWait.on = false).
+
+## Frame times beside live, LA and town at night (day 180, 22 h, scripts/perf-same.cjs, both orders)
+This branch (8f4d5f8) against live, in %, mean over all runs (- is faster): High street -4.5, beach -3.1; Balanced street -0.3, beach +2.2; Low town -4.6, street +1.8, beach +2.6. High and town 2 runs, the others 6, single runs from -5 to +9. So the BEACH on Balanced and Low lies a little over the 2 % limit. Against the trial WITHOUT this branch the beach (cca8258) is about +0.3 on Low (6 runs) and +0.9 on Balanced (4 runs): most of it came with update 4, not with this branch. Not traced further.
+Trap: the last number given to scripts/perf-same.cjs is how many browsers OF EACH build run at once; 3 on Balanced ran out of memory here twice (kernel log), "Target crashed" is then not the game's fault.
+
+## Open
+BUG-677 not begun. Grass and one model a frame not photographed after the last changes. planTrip's results not compared by a script.
+
+# Below: Smooth play #1, older
+# Smooth play #1 (2026-12-29), branch fix/smooth-play (from fix/every-job3 7b089d6c9, fix/cab-skins3 ad1ac1e merged in). For update 4, NOT live, NOT READY. No PR, no AI lines
+Job: no frame with over 30 ms of script in ordinary play, none worse than live, no visible loss. Steps: 1 list DONE, 2 cures PARTLY, 3 frame times NOT BEGUN, 4 BUG-677 NOT BEGUN, 5 closing NOT DONE.
+
+## 1. The list: frames with over 30 ms of script
+`node scripts/hitches.cjs --sites <name>=<site>[,..] --scene town|farm|haul|walks|la|life --min 21 --out <dir>` (seed 7, High, drawing left out, 4 to 5 min for 21 min of play; nothing beside it). One run each. "Before" is this branch without cures, "after" is commit 01709a0.
+| scene | live | before | after | longest: live / before / after |
+|---|---|---|---|---|
+| town, 1275 s | 163 | 160 | 108 | 1073 / 1089 / 191 ms |
+| farm, 1275 s | 514 | 421 | 190 | after: one frame over 100 |
+| hauling, 1275 s | 686 | 206 | 83 | 1863 / 7706 / 208 |
+| walks (every-job/walks.js) | 387 in 436 s | 334 in 246 s | 52 in 221 s | after: none over 100 |
+| LA day with the train, 1575 s | 137 | 146 | not run | |
+The plays are not the same frame by frame: on live the excavator's and the low-loader's rounds and two walks fail, so live's hauling and walks are other play. On ours the excavator's round was still at it when the time was up. `life` (his own choices) was never run.
+
+## 2. Cured (all: same result, a few ms a frame)
+1. A way on foot (js/scene.js pathLater, pathSoon, pathGridSteps, nextPathDirection; js/farmland.js farmGridSteps; js/motion.js): findPath asked by his own steps goes on 6 ms a frame. A search not done yet throws PATH_LATER, the question is asked again next frame with the done searches at hand (as DRV_LATER in js/driving.js). Same goal, things moved: he walks on by the old way; new goal: he brakes and stands. After 2.5 s the rest at once. Everybody else gets findPath at once, as before; at the wheel nothing changed. The lake's depths are worked out ahead (footLakeFrame).
+2. The grass round the camera (js/scatter.js scatGrassLay, 2 ms a frame, shown when whole; js/realism.js grassNearAt by squares). At once only for the first patch and a cut to another place.
+3. The low-loader's place to load (js/lowloader.js: obstacleSquares, a frame between places, finer slices in articWayJob; llDropsSteps).
+4. Ways inside the garage hall, north building, to a piece on a bench, additive's doors: wsRouteInside over frames.
+Proof: `node scripts/same-ways.cjs _site <other site> 200 ['' or farm]`: 200 town and valley ways and 120 farm ways, 0 differ at once against over frames and against "before"; 12 patches of grass in each of the two games tuft for tuft the same (few tufts on them, up to 93: a weak check). Trap: compare only with the same number of obstacles (it now waits till that stands still).
+5. After 01709a0, NOT measured: js/machines.js renderWorkshopBrain looks each supply up once, js/shopmaker.js cheap test first; js/skills.js skillCandidates(only) (a 70 ms trip plan at the end of every drive); js/perf.js perfMayBuild: one new model a frame for Workshop and Storehouse together.
+
+## What is left (after 01709a0)
+- exploreArm (js/explore.js), 15 to 35 ms when he comes to a new place: rays against every mesh near. Idea: throw out by its ball before three.js's raycast. exploreRoofScan 17 to 27 and exploreRoofChanged 22 ms now and then.
+- One model built: 30 to 80 ms (wsBuildModel: machineLook, surfaceUVs; buildItemModel3D: softSheetGeometry). Cannot be cut by the queue any more.
+- fcamFadeStart: renderer.compileAsync walks the scene, traverseVisible 20 to 28 ms: js/followcam.js, Camera #12's.
+- takeTrip / planTrip 208 ms as a trip begins (tripIndoors 39, tripGridNow 30, llUnloadRoom).
+- farmToolRouteBy, farmGuide, farmPathClear 30 to 50 ms, farmShedWay once 31; drvSpotBlocked up to 57, articWholeWay's findPath 83 (Driving's file for the first).
+- interiorShow (mergeStaticMeshes) up to 101, houseMirrorFrame up to 103 the first time, shader links 40 to 88 (graphics calls), garbage 40 to 80.
+- LA: only while the train is under way (building the world, first pictures sent, 30 to 75 ms), live the same.
+
+## For Driving #75 (js/scene.js)
+pathOffGridLeg itself is unchanged. Changed round it: pathLegSearch goes through pathLater, pathLegSteps has more yields, findPathNow's grid part is now pathGridSteps, pathBuf is pathBufs. A function called inside findPath must not swallow exceptions (PATH_LATER) nor leave a global changed without finally.
+
+## Tests
+Affected set (base f9231aa, 540 files) on 2e3bb91: 5115 dots, 6 X from three causes. Two were mine and are cured (pathLegSearch alone in tests/fuel-depot, levelOf in hitches.cjs); those files, bundle-load and guard-names pass now; the whole set was not run again. The third, tests/climb-check.test.js, still FAILS here: it came with ad1ac1e; with the test's text from fix/cab-skins3 75c28d6 it passes, so merging trial should bring the cure. Smoke 172 models, 0 page errors, 0 local 4xx; same-ways 120 ways, 0 differ. NOT run: full npm test, find-a-way's ten plays, an old save, build:web, a browser play of cure 5.
+
+## Next
+1. Measure the build with cure 5 again (all five scenes, LA too), then the list above from the top. 2. find-a-way's ten plays: he may stand a moment where he used to go at once. 3. LOOK at it once: does his short stand as he sets off show, does the grass come late at driving speed (nobody has looked). 4. Step 3 of the job (frame times), step 4 (BUG-677), closing, GEMINI.md and tasks.md.
+Coordinator's wishes of 15:07 UTC, none begun: (a) merge trial (e2a656adc) before the last measurements; look at fix/whole-roads2 for ways over open ground; (b) grass: pictures before and after at the same spot, walking and turning quickly, High and Low, no patch may grow in late in view; (c) low-loader: the same loading place as before, and a round of the KX308 and of the grader by low-loader to the end (the KX308's round was still under way when the 21 minutes were up; the place was NOT compared); (d) class 5, worst first: the panel and the trip planning (first cures in, not measured).

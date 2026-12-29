@@ -181,10 +181,13 @@ function tripOnRoad(x, z) {
       });
     }
 
-function tripGridNow() {
+function tripAtOnce(job) { let q; do { q = job.next(); } while (!q.done); return q.value; }
+function tripGridNow() { return tripAtOnce(tripGridSteps()); }
+function* tripGridSteps() {
       const G = TRIP_GRID, cells = [];
       const frozen = typeof lakeFrozen === 'function' && lakeFrozen();
       for (let j = 0; j < G.nz; j++) {
+        yield;
         for (let i = 0; i < G.nx; i++) {
           const x = G.x0 + i * G.step, z = G.z0 + j * G.step;
           const h = getAnalyticalGroundHeight(x, z);
@@ -239,7 +242,8 @@ function tripCanStep(key, a, b) {
     }
 
 // Cheapest routes from a start cell over everything this kind can drive on (Dijkstra on the grid)
-function tripFlood(cells, key, starts) {
+function tripFlood(cells, key, starts) { return tripAtOnce(tripFloodSteps(cells, key, starts)); }
+function* tripFloodSteps(cells, key, starts) {
       const G = TRIP_GRID, n = cells.length;
       const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
       // A small binary heap of [distance, cell]
@@ -266,10 +270,12 @@ function tripFlood(cells, key, starts) {
         return top;
       };
       starts.forEach(c => { const k = c.j * G.nx + c.i; dist[k] = 0; push(0, k); });
+      let turns = 0;
       while (heap.length) {
         const k = pop()[1];
         if (done[k]) continue;
         done[k] = 1;
+        if (++turns % 128 === 0) yield;
         const a = cells[k];
         for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
           if (!di && !dj) continue;
@@ -787,6 +793,7 @@ function tripPlain(name) {
       return String(name || '').replace(/^(an?|the|my)\s+/i, '');
     }
 
+const TRIP_MEADOW = { x: -58, z: -9 };
 function tripDestination(to, key) {
       if (to && typeof to === 'object' && Number.isFinite(to.x) && Number.isFinite(to.z)) return { x: to.x, z: to.z, label: to.label || 'over there' };
       const t = String(to || '').toLowerCase();
@@ -796,7 +803,9 @@ function tripDestination(to, key) {
       if (loc) return { x: loc[1].x, z: loc[1].z, label: loc[1].building || loc[0] };
       if (key === 'snowmobile') return { ...TRIP_PLACES.mountain };
       if (key === 'boat') return { ...TRIP_PLACES.lake };
-      // Somewhere a good ride away on open ground
+      // Somewhere a good ride away on open ground. (What has a motor stops at the meadow's west side, on West Road: the spot by the cafe is on the very edge of
+      // where no vehicle goes, js/sitedata.js townNoVehicles: the combine shunted before it for three minutes and could not turn back from there)
+      if (key && !/^(bike|scooter|helicopter|balloon|airplane)$/.test(key)) return { x: TRIP_MEADOW.x, z: TRIP_MEADOW.z, label: 'the meadow' };
       const home = TOWN_LOCATIONS.meadow || { x: -20, z: 0 };
       return { x: home.x, z: home.z, label: 'the meadow' };
     }
@@ -846,16 +855,16 @@ function tripFits(v, tk) {
     }
 // Too big for his lowboy: on the low-loader (js/lowloader.js), to the nearest place there where that can let it down
 const TRIP_DOWN_NEAR = 90, TRIP_DOWN_APART = 16, TRIP_DOWN_TRIES = 8, TRIP_HOME_NEAR = 50;
-function planLowloaderTrip(plan, cells, why0, learnFor, fuelFor) {
+function* planLowloaderTrip(plan, cells, why0, learnFor, fuelFor) {
       const v = plan.vehicle, dest = plan.dest, plain = tripPlain(v.name).toLowerCase(), ll = state.vehicles.find(o => o.kind === 'lowloader') || null;
       plan.mode = 'lowloader'; plan.lowloader = ll;
       plan.reasoning = `I want to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and it's too wide for a lowboy trailer. It goes on the low-loader: up the ramps, chained down, driven there and unloaded.`;
       if (!ll) { plan.missing.push({ item: LOWLOADER_ASK, category: 'vehicle', why: `The ${plain} is too big for a trailer behind the dump truck.` }); return plan; }
-      const from = tripCellAt(cells, ll.x, ll.z), flood = tripFlood(cells, 'dump truck', [from]), near = [];
-      cells.forEach((c, k) => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (Number.isFinite(flood.dist[k]) && d < TRIP_DOWN_NEAR && !c.water && !tripIndoors(c.x, c.z) && !(typeof inTownNoVehicles === 'function' && inTownNoVehicles(c.x, c.z))) near.push({ c, d, k }); });
+      const from = tripCellAt(cells, ll.x, ll.z), flood = yield* tripFloodSteps(cells, 'dump truck', [from]), near = [];
+      cells.forEach((c, k) => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (Number.isFinite(flood.dist[k]) && d < TRIP_DOWN_NEAR && !c.water) near.push({ c, d, k }); });
       // (the nearest few, apart from each other: which of them the rig gets to and out of again is worked out as he sets off)
       const at = [];
-      for (const q of near.sort((a, b) => a.d - b.d)) { if (at.length >= TRIP_DOWN_TRIES) break; if (!at.some(p => Math.hypot(p.c.x - q.c.x, p.c.z - q.c.z) < TRIP_DOWN_APART) && (typeof llUnloadRoom !== 'function' || llUnloadRoom(ll, v, q.c))) at.push(q); }
+      for (const q of near.sort((a, b) => a.d - b.d)) { if (at.length >= TRIP_DOWN_TRIES) break; yield; if (tripIndoors(q.c.x, q.c.z) || (typeof inTownNoVehicles === 'function' && inTownNoVehicles(q.c.x, q.c.z))) continue; if (!at.some(p => Math.hypot(p.c.x - q.c.x, p.c.z - q.c.z) < TRIP_DOWN_APART) && (typeof llUnloadRoom !== 'function' || llUnloadRoom(ll, v, q.c))) at.push(q); }
       if (!at.length) return { ...plan, ok: false, why: `I'd like to ${TRIP_VERBS.excavator} ${dest.label}, but ${why0}, and there's no room near there for the low-loader to let it down.` };
       plan.drops = at.map(q => ({ x: q.c.x, z: q.c.z })); plan.drop = plan.drops[0]; plan.length = Math.max(...at.map(q => flood.dist[q.k]));
       learnFor(ll); fuelFor(ll, plan.length + Math.hypot(v.x - ll.x, v.z - ll.z)); fuelFor(v, 10);
@@ -913,7 +922,14 @@ function tripUpTheMountain(plan, plain) {
       return null;
     }
 // Plan a trip: which vehicle does which leg, what it needs, and why
-function planTrip(v, to) {
+function planTrip(v, to) { return tripAtOnce(planTripSteps(v, to)); }
+// (the same plan a few milliseconds a frame, for him who can wait for it: all of it as a trip began was 0.2 s in one frame)
+async function planTripSlow(v, to) {
+      if (typeof planTripSteps !== 'function' || typeof articInSlices !== 'function') return planTrip(v, to);
+      state.isPracticing = true;   // (at it: nothing else is begun meanwhile)
+      try { return await articInSlices(planTripSteps(v, to)); } finally { state.isPracticing = false; }
+    }
+function* planTripSteps(v, to) {
       const key = vehicleKindKey(v.name);
       const dest = tripDestination(to, key);
       const plain = tripPlain(v.name);
@@ -931,7 +947,7 @@ function planTrip(v, to) {
       if (key === 'helicopter') {
         // Somewhere flat and open to set down near where he wants to go
         // (the mountain lies past the grid: looked at there itself)
-        const cells = dest.mountain ? tripCellsRound(dest, 12) : tripGridNow();
+        const cells = dest.mountain ? tripCellsRound(dest, 12) : yield* tripGridSteps();
         const flat = c => !c.water && !(c.x > TOWN.minX && c.x < TOWN.maxX && c.z > TOWN.minZ && c.z < TOWN.maxZ)
           && Math.abs(getAnalyticalGroundHeight(c.x + 2, c.z) - getAnalyticalGroundHeight(c.x - 2, c.z)) < 1.2 && Math.abs(getAnalyticalGroundHeight(c.x, c.z + 2) - getAnalyticalGroundHeight(c.x, c.z - 2)) < 1.2;
         const spot = cells.filter(flat).sort((a, b) => Math.hypot(a.x - dest.x, a.z - dest.z) - Math.hypot(b.x - dest.x, b.z - dest.z))[0];
@@ -948,25 +964,27 @@ function planTrip(v, to) {
         return plan;
       }
       if (dest.mountain) {
+        yield;
         const up = tripUpTheMountain(plan, plain);
         if (up) { if (up.ok) fuelFor(v, up.length); return up; }
       }
-      const cells = tripGridNow();
+      const cells = yield* tripGridSteps();
       const startAt = tripLoadOf(v) || v;
       const start = tripCellAt(cells, startAt.x, startAt.z);
       // The reachable spot closest to where he wants to be, within a fair ride (fuel for there and back)
       const goalOf = (flood, near = dest, range = Infinity, may = null) => {
         let best = null, bestScore = Infinity;
         cells.forEach((c, k) => {
-          if (!Number.isFinite(flood.dist[k]) || flood.dist[k] > range || (may && !may(c))) return;
+          if (!Number.isFinite(flood.dist[k]) || flood.dist[k] > range) return;
           const score = Math.hypot(c.x - near.x, c.z - near.z) - (key === 'snowmobile' ? Math.min(c.h, 12) * 0.25 : 0);
-          if (score < bestScore) { bestScore = score; best = c; }
+          if (score < bestScore && (!may || may(c))) { bestScore = score; best = c; }
         });
         return best;
       };
       // 1. Can it get there by itself?
       if (key !== 'boat') {
-        const own = tripFlood(cells, key, [start]);
+        const own = yield* tripFloodSteps(cells, key, [start]);
+        yield;
         // (on wheels: to open ground, not to a point inside the Workshop, which stands where the slope of the old map was)
         const wheels = tripOnWheels(v), open = c => !tripIndoors(c.x, c.z);
         if (wheels) { let to = null, d0 = Infinity; cells.forEach(c => { const d = Math.hypot(c.x - dest.x, c.z - dest.z); if (d < d0 && !c.water && open(c)) { d0 = d; to = c; } }); if (to && tripIndoors(dest.x, dest.z)) Object.assign(dest, { x: to.x, z: to.z }); }
@@ -990,7 +1008,7 @@ function planTrip(v, to) {
         : `the ${plain} can't get there: it's for ${(VEHICLE_TERRAIN[key] || {}).text || 'other ground'}`;
       if (!tows) return { ...plan, ok: false, why: `I'd like to ${TRIP_VERBS[key] || 'go'} ${dest.label}, but ${why0}.` };
       const tk = TRAILER_KINDS.find(t => t.carries === key);
-      if (key === 'excavator' && !tripFits(v, tk)) return planLowloaderTrip(plan, cells, why0, learnFor, fuelFor);
+      if (key === 'excavator' && !tripFits(v, tk)) return yield* planLowloaderTrip(plan, cells, why0, learnFor, fuelFor);
       plan.mode = 'haul';
       const tow = state.vehicles.find(o => tows.includes(vehicleKindKey(o.name)) && o !== v) || null;
       const towKey = tow ? vehicleKindKey(tow.name) : tows[0];
@@ -998,13 +1016,14 @@ function planTrip(v, to) {
       Object.assign(plan, { tow, towKey, trailer, trailerKind: tk });
       const towFrom = tow ? tripCellAt(cells, tow.x, tow.z) : tripCellAt(cells, 24, -1);
       // The truck keeps to dry ground if it can; only with nowhere dry to go does it plan on tire chains
-      const towFloodWith = chains => {
-        tripAssumeChains = chains;
-        try { return tripFlood(cells, towKey, [towFrom]); } finally { tripAssumeChains = false; }
+      const towFloodWith = function* (chains) {
+        const job = tripFloodSteps(cells, towKey, [towFrom]);
+        for (;;) { let q; tripAssumeChains = chains; try { q = job.next(); } finally { tripAssumeChains = false; } if (q.done) return q.value; yield; }
       };
-      let towFlood = towFloodWith(false);
+      let towFlood = yield* towFloodWith(false);
       let drop = null, cargoRoute = null;
-      const findDrop = () => {
+      const findDrop = function* () {
+      yield;
       drop = null; cargoRoute = null;
       if (key === 'boat') {
         // Back it down the beach below the yard into the water
@@ -1014,7 +1033,7 @@ function planTrip(v, to) {
       } else if (key === 'excavator') {
         drop = goalOf(towFlood);
         if (drop) {
-          const own = tripFlood(cells, key, [drop]);
+          const own = yield* tripFloodSteps(cells, key, [drop]);
           const g = goalOf(own);
           const p = g && tripPathTo(cells, own, g);
           cargoRoute = p && tripLength(tripSimplify(p)) <= VEHICLE_TERRAIN.excavator.reach ? tripSimplify(p) : [{ x: drop.x, z: drop.z }];
@@ -1036,7 +1055,8 @@ function planTrip(v, to) {
           }
         });
         if (sources.length) {
-          const flood = tripFlood(cells, key, sources);
+          yield;
+          const flood = yield* tripFloodSteps(cells, key, sources);
           const goal = goalOf(flood, dest, TRIP_RIDE_RANGE);
           const path = goal && tripPathTo(cells, flood, goal);
           if (path && path.length) {
@@ -1045,7 +1065,7 @@ function planTrip(v, to) {
             // A loop on its own ground: out to the far point and back to where it was unloaded,
             // flooded from that very spot (the multi-start flood could lead off from another edge)
             if (tripLength(cargoRoute) < 8) {
-              const fromHere = tripFlood(cells, key, [path[0]]);
+              const fromHere = yield* tripFloodSteps(cells, key, [path[0]]);
               const far = cells.filter((c, k) => Number.isFinite(fromHere.dist[k]) && fromHere.dist[k] <= TRIP_RIDE_RANGE)
                 .sort((a, b) => Math.hypot(b.x - path[0].x, b.z - path[0].z) - Math.hypot(a.x - path[0].x, a.z - path[0].z))[0];
               const p2 = far && tripPathTo(cells, fromHere, far);
@@ -1055,8 +1075,8 @@ function planTrip(v, to) {
         }
       }
       };
-      findDrop();
-      if (!drop && plan.ok !== false && !tripHasChains()) { towFlood = towFloodWith(true); findDrop(); }
+      yield* findDrop();
+      if (!drop && plan.ok !== false && !tripHasChains()) { towFlood = yield* towFloodWith(true); yield* findDrop(); }
       if (plan.frozen) return { ...plan, ok: false, why: plan.frozen };
       if (!drop) {
         return { ...plan, ok: false, why: key === 'snowmobile'
@@ -1643,7 +1663,8 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
         tripSay(`trip:none:${String(name).toLowerCase()}`, `I don't have ${/^(an?|the|my)\s/i.test(String(name)) ? String(name).toLowerCase() : 'a ' + String(name).toLowerCase()} to take anywhere.`);
         return 'no-vehicle';
       }
-      const plan = planTrip(v, to);
+      const plan = typeof planTripSlow === 'function' ? await planTripSlow(v, to) : planTrip(v, to);
+      if (tripBusy()) return false;   // (taken up with something else meanwhile)
       const plain = tripPlain(v.name).toLowerCase();
       ts.last = { at: Date.now(), vehicle: v.name, to: plan.dest.label, ok: plan.ok, mode: plan.mode, why: (plan.ok ? plan.reasoning || `The ${plain} can get there by itself.` : plan.why).slice(0, 240) };
       if (!plan.ok) {
@@ -1702,7 +1723,7 @@ async function takeTrip(name, to = null, why = '', originLabel = 'Taking a Trip'
           renderAllUI();
           return 'turned-back';
         }
-        const skill = typeof skillCandidates === 'function' && skillCandidates().find(c => c.vehicle === v);
+        const skill = typeof skillCandidates === 'function' && skillCandidates(v).find(c => c.vehicle === v);
         if (skill && typeof gainSkill === 'function') gainSkill(skill.key, skill.label, 8);
         state.happiness = Math.min(100, state.happiness + 8);
         state.diaryEntries.unshift({

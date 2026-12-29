@@ -63,7 +63,7 @@ function makerIsHisOwn(name) {
       return (state.belongings || []).some(b => b.name === n && (b.category === 'made' || b.from === 'his own build'));
     }
 
-ITEM_KINDS.unshift(...MAKER_KINDS.map(k => ({ kind: k.kind, label: k.label, uses: k.uses, art: Boolean(k.art), test: n => makerIsHisOwn(n) && k.words.test(n) })));
+ITEM_KINDS.unshift(...MAKER_KINDS.map(k => ({ kind: k.kind, label: k.label, uses: k.uses, art: Boolean(k.art), test: n => k.words.test(n) && makerIsHisOwn(n) })));
 // Looked-up things (not made by him) of the same sorts
 Object.assign(GENERIC_KINDS, {
   seat: { kind: 'seat', label: 'a seat to sit on', uses: ['sit', 'display'] }, storage: { kind: 'storage', label: 'something that holds and stores things', uses: ['store', 'display'] },

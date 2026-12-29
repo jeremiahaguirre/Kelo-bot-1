@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/379526251066/scratchpad; export NODE_PATH=$(npm root -g):/home/user/Kelo-bot-1/node_modules; [ -n "$INJ" ] && cp $S/t/$INJ $S/t/none.js || echo '0' > $S/t/none.js
+rm -rf $S/o/$1; LEVEL=high node $S/t/tj.cjs --site $S/b/$2 --la 1 --x $S/t/qp.json --jobs 1 --group 1 --cap2 2500 --inj $S/t/none.js --out $S/o/$1 --only "$3" > $S/o/$1.log 2>&1; grep " s mean" $S/o/$1.log | cut -c1-420

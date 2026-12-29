@@ -63,7 +63,7 @@ const KELO_ACTIVITIES = {
   'solarwork.js': 'cleanTheSolarPanels solarBegin',
   'storehouse.js': 'putAwayItems',
   'takeout.js': 'takeOutOfMuseum takeOutToUse',
-  'trips.js': 'researchTransport takeTrip tripBogDown',
+  'trips.js': 'researchTransport takeTrip planTripSlow tripBogDown',
   'upgrades.js': 'buildPlannedUpgrade codeAnUpgrade runRoutineStep runUpgradeRoutine',
   'vehicles.js': 'boatRowAshore goBoating returnVehicleHome wadeIntoLake',
   'weather.js': 'buildSnowmanActivity firstLookAtIce reactToRain researchIce summerCampfireStory testTheIce walkOnIce',

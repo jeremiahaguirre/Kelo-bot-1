@@ -417,6 +417,8 @@ function fcamBehind(V, spot, heading, dt) {
 // He has left one of LA's rooms: the lens goes out by the door as he did, along his own steps, up to where he stood when the visit was over. Left to
 // itself it stayed in there as he turned off, and watched him through the surf shop's window (BUG-668)
 const FCAM_LEAVE_S = 2.5, FCAM_LEAVE_NEAR = 2.2, FCAM_DOOR_S = 4, FCAM_DOOR_NEAR = 2.8;
+// (from one room into the next, by a door that shuts behind him: the packing shed's cooler)
+function fcamCoolDoor(a, b) { const B = typeof farmPack !== 'undefined' && farmPack.boxes; return Boolean(B) && (a === B.cold && b === B.hall || a === B.hall && b === B.cold); }
 function fcamLeaveStep(V, S, dt) {
   const room = typeof laTrip !== 'undefined' && laTrip.room && !laTrip.room.camSnap ? laTrip.room : null, t = V.trail, P = V.p;
   if (room) { V.laRoom = room; V.leave = null; return null; }
@@ -424,7 +426,7 @@ function fcamLeaveStep(V, S, dt) {
   // (home's rooms, in by the door as well as out: turned towards its place behind him it went into the front wall beside the door, close up to his
   // head, or up under the ceiling, BUG-687)
   const home = V.rideT > 0 ? null : fcamTownRoom(S);
-  if (V.homeRoom !== undefined && home !== V.homeRoom && !(home && V.homeRoom) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
+  if (V.homeRoom !== undefined && home !== V.homeRoom && (!(home && V.homeRoom) || fcamCoolDoor(home, V.homeRoom)) && V.still < 0.4) V.leave = { x: S.x, z: S.z, t: 0, home: true, step: t[t.length - 1], out: home ? null : V.homeRoom };
   V.homeRoom = home;
   const L = V.leave; if (!L) return null;
   L.t += dt;
@@ -440,6 +442,8 @@ function fcamLeaveStep(V, S, dt) {
 // The lens is still on its way through the door at that place, after him: the door stays open for it as for him (it shut in its face, and the lens watched him go
 // from inside NetNode)
 function fcamInDoorway(at) { const V = fcamView; return Boolean(V.on && V.leave && V.leave.home && fcamViewOn()) && Math.hypot(V.p.x - at.x, V.p.z - at.z) < 5; }
+// (a door of the farm's houses, by its place in that house's own measure)
+function fcamInFarmDoor(key, x, z) { const V = fcamView; return Boolean(V.on && V.leave && V.leave.home) && typeof farmInAt === 'function' && fcamInDoorway(farmInAt(key, x, z)); }
 // One step of the lens. V: the view's state; S: what it looks at; yaw, pitch, dist: where it belongs from
 // there; cast as in js/explore.js exploreArmStep. Leaves the lens in V.p
 function fcamLensStep(V, S, yaw, pitch, dist, dt, cast, floorAt) {
@@ -631,12 +635,17 @@ function fcamRoomBox(key) {
 }
 function fcamRoomKnown(key) { return fcamRooms[key] || (fcamRooms[key] = fcamRoomBox(key)); }   // (worked out once)
 function fcamInBox(b, p, slack) { return p.x > b.x0 - slack && p.x < b.x1 + slack && p.z > b.z0 - slack && p.z < b.z1 + slack && p.y > b.y0 - 1 && p.y < b.y1 + slack; }
+// (the farm's rooms: the farmhouse's js/farmhouse.js, hen house, pump house, machine shed, milk house, packing shed)
+function fcamFarmRoom(p) {
+  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);
+  if (farm) return farm;
+  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
+  return null;
+}
 function fcamRoomAt(p) {
   const la = typeof laTrip !== 'undefined' && laTrip && laTrip.room && laTrip.room.viewBox;   // (LA's lobbies, lounge and penthouse: js/ladowntown.js laViewBox)
   if (la && fcamInBox(la, p, 0)) return la;
-  const farm = (typeof farmHouseViewBox === 'function' ? farmHouseViewBox(p) : null) || (typeof farmCoopViewBox === 'function' ? farmCoopViewBox(p) : null) || (typeof farmPumpViewBox === 'function' ? farmPumpViewBox(p) : null);   // (the farmhouse's rooms: js/farmhouse.js)
-  if (farm) return farm;
-  const shed = typeof farmShedViewBox === 'function' ? farmShedViewBox(p) : null; if (shed) return shed; const dairy = typeof farmMilkViewBox === 'function' ? farmMilkViewBox(p) : null; if (dairy) return dairy; const packing = typeof farmPackViewBox === 'function' ? farmPackViewBox(p) : null; if (packing) return packing;
+  const farm = fcamFarmRoom(p); if (farm) return farm;
   for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; }
   return null;
 }
@@ -647,8 +656,8 @@ function fcamPorch(p) {
   for (const k of FCAM_ROOMS) { if (k === 'workshop' || k === 'workshop2') continue; const b = fcamRoomKnown(k); if (b && p.z > b.z1 && fcamInBox(b, p, FCAM_PORCH)) return true; }
   return false;
 }
-// The town room whose box he is in (LA's rooms and the farm's have ways of their own)
-function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return null; }
+// The room of the town or the farm whose box he is in (LA's have a way of their own). Without the farm's the lens stood in the milk house's wall for six seconds as he walked off to the hens
+function fcamTownRoom(p) { for (const k of FCAM_ROOMS) { const b = fcamRoomKnown(k); if (b && fcamInBox(b, p, 0)) return b; } return fcamFarmRoom(p); }
 // How far from S that way (a unit direction) to m short of the box's walls and ceiling
 function fcamBoxRoom(b, S, x, y, z, m) {
   let r = Infinity;

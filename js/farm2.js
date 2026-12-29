@@ -145,6 +145,10 @@ function farm2AnimalListLines() {
       ['dairy', 'beef', 'hen'].forEach(k => lines.push({ id: 'a-' + k, fk: 'animal', key: k, name: FARM_ANIMALS[k].ask, qty: S[k], unit: '×', kind: 'vehicle', why: { dairy: 'milk, bottled in the milk house', beef: 'calves raised for grass-fed beef', hen: 'eggs for the stand' }[k] }));
       [['mineral', 2, 'free-choice and in the ration'], ['premix', 4, 'the protein in the layer mash'], ['oyster', 1, 'shells for the eggs'], ['vetkit', 1, 'for whoever gets sick'],
        ['bedding', 1, 'stalls and nest boxes'], ['cartons', 1, 'eggs'], ['bottles', 1, 'milk'], ['netwrap', 1, 'round bales'], ['twine', 1, 'small squares']].forEach(([k, q, why]) => lines.push(farm2Line(k, q, why)));
+      // a new farm has no hay of its own and little grain: the first month's feed comes with the animals (they stood before empty bunks till he had ordered it)
+      const bins = farmState().bins, grain = ((bins.corn?.t || 0) + (bins.wheat?.t || 0)) * 1000, hay = (S.dairy * FARM_ANIMALS.dairy.hayKg + S.beef * FARM_ANIMALS.beef.hayKg) * 30, mash = S.hen * FARM_ANIMALS.hen.feedKg * 30;
+      if (farm2HayKg() + farmStock('hay_bought') * 450 < hay) lines.push(farm2Line('hay_bought', hay / 4500, 'hay till my own first cut'));
+      if (grain + farmStock('layerfeed') < mash) lines.push(farm2Line('layerfeed', mash / 500, 'feed for the hens till my own grain is in'));
       return lines;
     }
 // Opening a mixed-farm kit: the parcel holds the bill of sale and the haul booking; the animals themselves come
@@ -265,6 +269,8 @@ async function farm2RunPlan(t) {
         if (key === 'orchard') {
           const r = await farm2PlantOrchard();
           if (r === true) { agendaStep(t.id, t.step + 1, 'The orchard is planted.'); return true; }
+          // (the cows and hens do not wait for it: a farm finished in winter had its stalls and coop empty for eighty days. The trees go in from the year's chores, js/farm2year.js)
+          if (r && !r.retry) { X.orchardLater = true; agendaStep(t.id, t.step + 1, `The orchard has to wait for ${r.label}. The animals come first.`); return true; }
           agendaWait(t.id, { ...r, test: 'farmPlanCheck' }); return 'waiting';
         }
         if (key === 'plotlist') {
@@ -287,8 +293,8 @@ async function farm2RunPlan(t) {
         }
         if (key === 'year') {
           farm2StartYear('The mixed farm is set up: now its first year');
-          agendaDone(t.id, `The mixed farm is set up: an orchard of ${X.orchard.planted.apple + X.orchard.planted.cherry} trees, four plots, ${farm2Cattle().length} cattle and ${X.flock.n} hens, the north field going to hay.`);
-          farmDiary('The mixed farm is set up', '🐄', `Orchard planted, plots laid out, the pasture fenced, ${farm2Cattle().length} cows in the barn and ${X.flock.n} hens in the coop. From now on I decide each day what needs doing most: the animals first, then whatever the season and the weather call for.`);
+          agendaDone(t.id, `The mixed farm is set up: ${X.orchardLater ? 'the orchard to be planted in its season' : `an orchard of ${X.orchard.planted.apple + X.orchard.planted.cherry} trees`}, four plots, ${farm2Cattle().length} cattle and ${X.flock.n} hens, the north field going to hay.`);
+          farmDiary('The mixed farm is set up', '🐄', `${X.orchardLater ? 'The orchard goes in when its time comes' : 'Orchard planted'}, plots laid out, the pasture fenced, ${farm2Cattle().length} cows in the barn and ${X.flock.n} hens in the coop. From now on I decide each day what needs doing most: the animals first, then whatever the season and the weather call for.`);
           return true;
         }
         return false;
@@ -342,15 +348,20 @@ async function farm2FencePasture() {
       farmDiary('Fenced the pasture', '🪵', `${Math.round(per)} m of three-strand fence round the pasture, a gate by the yard and an 1100 L stock tank on a float valve from the well. The cows can go out on grass in the summer.`);
       return true;
     }
-// Planting the orchard: trellis posts and wire, then a tree every 1.2 m (cherries 2.5 m), guards and drip
-async function farm2PlantOrchard() {
-      const X = farm2State(), O = X.orchard, L = FARM2_LAYOUT.orchard, T = farm2OrchardTrees();
+// The orchard put off (X.orchardLater): what it waits for, or null when he can plant it now
+function farm2OrchardWait() {
+      const O = farm2State().orchard, T = farm2OrchardTrees(), w = farmDayInfo(farmDayNow());
       if (farmStock('trees_apple') < 1 && O.planted.apple < T.apple) return { type: 'delivery', label: 'the apple trees' };
       if (farmStock('trees_cherry') < 1 && O.planted.cherry < T.cherry) return { type: 'delivery', label: 'the cherry trees' };
       if (farmStock('trellis') < 1 && O.trellisRows < T.rows) return { type: 'delivery', label: 'the orchard trellis' };
-      const doy = farmDayInfo(farmDayNow()).doy;
       // bare-root trees go in while they are dormant: early spring or late autumn, with the ground open
-      if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return { type: 'season', label: 'planting time for bare-root trees (early spring or late autumn)', until: Date.now() + 20 * 60000 / farmFastK() };
+      if (w.frozen || (w.doy > 135 && w.doy < 280)) return { type: 'season', label: `planting time for bare-root trees, from ${farmDateText(w.doy > 135 && w.doy < 280 ? 280 : FARM_THAW_DOY)}`, until: Date.now() + 20 * 60000 / farmFastK() };
+      return null;
+    }
+// Planting the orchard: trellis posts and wire, then a tree every 1.2 m (cherries 2.5 m), guards and drip
+async function farm2PlantOrchard() {
+      const X = farm2State(), O = X.orchard, L = FARM2_LAYOUT.orchard, T = farm2OrchardTrees();
+      const held = farm2OrchardWait(); if (held) return held;
       const k = farmFastK();
       farmSay('Planting the orchard', '🌳', 'Trellis posts every 10 m, three wires, then the trees: graft union a hand above the soil, watered in, guard on, tied to the wire.');
       for (let r = 0; r < T.rows; r++) {
@@ -364,6 +375,7 @@ async function farm2PlantOrchard() {
           if (!(await farmGo({ x: a.x, z: a.z + 0.8 }, 240000)) ||
               !(await farmGo({ x: b.x, z: b.z + 0.8 }, 240000))) return farmRouteWait('reaching the orchard row');
         }
+        farmSay(`Planting the orchard: row ${r + 1} of ${T.rows}`, '🌳');   // (the way's own card, "Off to work on the farm", stood through all five hours of it)
         const have = Math.floor(farmStock('trees_' + crop) + 1e-6);
         const remaining = rowStart + per - O.planted[crop], n = Math.min(remaining, have);
         await farmTimedWork(O, 'plant' + r, jobMinutesMs((O.trellisRows > r ? 0 : 10) + 2 * n));
@@ -409,14 +421,7 @@ function farm2PlanBlocker(t) {
         return null;
       }
       if (key === 'machinelist' && farmListRequest('mixed-machines') && (!farmListDone('mixed-machines') || heavyArrivalsDue())) return { type: 'delivery', label: 'the compact tractor and the implements' };
-      if (key === 'orchard') {
-        const T = farm2OrchardTrees(), O = X.orchard;
-        if (farmStock('trees_apple') < 1 && O.planted.apple < T.apple) return { type: 'delivery', label: 'the apple trees' };
-        if (farmStock('trees_cherry') < 1 && O.planted.cherry < T.cherry) return { type: 'delivery', label: 'the cherry trees' };
-        const w = t.waitingFor;
-        if (w && w.type === 'season') { const doy = farmDayInfo(farmDayNow()).doy; if (farmDayInfo(farmDayNow()).frozen || (doy > 135 && doy < 280)) return w; }
-        return null;
-      }
+      // (key orchard: nothing holds it here. Not the time for it, or no trees yet: he goes on with the animals, a save made in that wait too)
       if (key === 'animals' && farmListRequest('mixed-animals') && !farmListDone('mixed-animals', l => l.fk === 'animal')) return { type: 'delivery', label: 'the cows and the hens' };
       return null;
     }

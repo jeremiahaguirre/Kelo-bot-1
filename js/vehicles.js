@@ -656,6 +656,15 @@ function vehRideGroundY(m, centreY, t) {
       u.rideY += d > 0 ? Math.min(d, VEH_CLIMB_RATE * dt) : Math.max(d, -VEH_DROP_RATE * dt);
       return u.rideY;
     }
+// The ground an aircraft's height is counted from: over the edge of a floor (his house, a kerb) it is another in one step, and up there the whole
+// basket hopped with it, 0.8 u in a frame. In the air it follows at a pace of its own, faster than any slope; down on the ground it is the ground
+const AIR_FLOOR_PACE = 5;
+function airFloor(u, floor, air, t) {
+      const was = u.airFloorAt, dt = was ? t - was.t : 1;
+      const y = !was || u.fixedWing || air < 0.3 || dt < 0 || dt > 0.5 ? floor : was.y + Math.max(-AIR_FLOOR_PACE * dt, Math.min(AIR_FLOOR_PACE * dt, floor - was.y));
+      u.airFloorAt = { y, t };
+      return y;
+    }
 // Every frame: a vehicle he is riding moves with him, and he sits on it
 function updateVehicles(t) {
       vehFrameSeen = Date.now();
@@ -673,7 +682,7 @@ function updateVehicles(t) {
       let y = wheelFloorAt(at.x, at.z);
       if (type.mode === 'land' || type.mode === 'snow') y = vehRideGroundY(m, y, t);
       if (type.mode === 'water') y = Math.max(y, WATER_LEVEL) + Math.sin(t * 2.2) * 0.04;
-      if (type.mode === 'air') y = Math.max(y, WATER_LEVEL) + air;
+      if (type.mode === 'air') y = airFloor(m.userData, Math.max(y, WATER_LEVEL), air, t) + air;
       else if (typeof railBridgeNoteBot === 'function') railBridgeNoteBot(y);
       m.position.set(at.x, y, at.z);
       m.rotation.y = state.botRotY - Math.PI / 2;
@@ -2428,7 +2437,8 @@ async function returnVehicleHome(v) {
         // (an articulated rig drives through its place: in straight from behind it, js/lowloader.js LL_RUN_IN,
         // and it is never turned on the spot into it)
         const A = type.articulated, ax = Math.cos(bay.rotY || 0), az = -Math.sin(bay.rotY || 0);
-        const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : undefined;
+        const nose = !A && typeof parkNoseIn === 'function' ? parkNoseIn(v, bay) : null;
+        const opts = A ? { rotY: bay.rotY, via: { x: bay.x - ax * A.runIn, z: bay.z - az * A.runIn } } : nose === null ? undefined : { rotY: nose };
         // (the e-scooter: ridden to behind its dock and wheeled in from there by hand, js/escooter.js; it was left beside it, or stood behind the post)
         const dock = type.kind === 'scooter' && typeof scooterWheelIn === 'function' && Math.hypot(bay.x - SCOOTER_DOCK.x, bay.z - SCOOTER_DOCK.z) < 0.1;
         if (dock) {

@@ -26,16 +26,16 @@ function weldHoodPart(name, file = 'weld-hood') {
       const rec = typeof wshGlb === 'function' ? wshGlb(file) : null, o = rec && rec.scene && rec.scene.getObjectByName(name);
       if (!o) return null;
       const c = o.clone(true); c.position.set(0, 0, 0); c.scale.setScalar(WELD_U);
-      c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = !/gear|lens/.test(q.name) && !/gear/.test((q.parent || {}).name || ''); q.receiveShadow = true; q.userData.sharedGeometry = true; q.userData.realModel = true; q.material.userData.keepLook = true; } });   // (its own finish: by the word "lens" in the item's name js/materials.js made all of it glass, the one on his head too)
+      c.traverse(q => { if (q.userData) delete q.userData.name; if (q.isMesh) { q.castShadow = !/gear|lens/.test(q.name) && !/gear/.test((q.parent || {}).name || ''); q.receiveShadow = true; q.userData.sharedGeometry = true; q.userData.realModel = true; q.material.userData.keepLook = true; if (q.material.transparent) Object.assign(q.material, { side: THREE.FrontSide, forceSinglePass: true, depthWrite: false }); } });   // (its own finish: by the word "lens" in the item's name js/materials.js made all of it glass, the one on his head too. A clear visor is a closed wall: drawn from outside, once; from both sides it was drawn twice and its shader looked up anew each time, 0.4 ms a frame)
       weldHoodCheap(c, name);
       return c;
     }
 // The same thing in fewer draws: plain parts as one (js/weldlook.js weldJoinPlain), one coarse shadow each for what turns by itself
-const WELD_SHADOW_CELL = { weld_hood: 0.030, hood_hook: 0.012, weld_extractor: 0.030, bench_vise: 0.016, angle_grinder: 0.014, spray_can: 0.012 };
+const WELD_SHADOW_CELL = { weld_hood: 0.030, face_shield: 0.030, hood_hook: 0.012, weld_extractor: 0.030, bench_vise: 0.016, angle_grinder: 0.014, spray_can: 0.012 };
 function weldHoodCheap(c, name) {
       const cell = WELD_SHADOW_CELL[name]; if (!cell || typeof weldJoinPlain !== 'function') return;
       const all = []; c.traverse(o => { if (!o.isMesh) all.push(o); }); all.forEach(o => { if (o.children.length > 1) weldJoinPlain(o, name + '/' + o.name); });
-      weldShadowOf(name === 'weld_hood' && c.getObjectByName('hood_shell') || c, name, cell);
+      weldShadowOf((name === 'weld_hood' || name === 'face_shield') && c.getObjectByName('hood_shell') || c, name, cell);
     }
 // then(part) now, or as soon as the file is there
 function weldHoodWhen(name, then, file = 'weld-hood') {
@@ -103,7 +103,7 @@ function weldHoodMark(g, n, tip, out) {
 
 // --- On and off his head --------------------------------------------------------------------------------------------------------------
 // s goes from 0 (on the hook) to 5 (on his head, the shell up). Each step: where a mark of it is (world), how it is turned, how far the shell is tipped.
-const weldHoodMove = { on: false, s: 0, dir: 1, waits: 0 };
+const weldHoodMove = { on: false, s: 0, dir: 1, waits: 0, still: 0 };   // (still: how far his head has come to rest for it)
 const WELD_HOOD_STEPS = [0.45, 0.35, 1.50, 0.60, 0.95];   // (seconds: off the hook; toward him; turned in his hand; to his brow; down behind)
 const _whKey = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), tip: 0, yaw: 0, pitch: 0 });
 const _whK = [_whKey(), _whKey()], _whOut = _whKey();
@@ -161,6 +161,9 @@ function weldHoodPose(pose, dt) {
 // Every frame once his pose is drawn: the hood goes on its way, but never ahead of his hands
 function weldHoodFrame(dt) {
       const M = weldHoodMove, g = weldRig.parts && weldRig.parts.hoodOnHook, W = weldRig.hood;
+      // (his eyes on it: the glances about and at the lens come on top of his pose, and with his head up to 50 degrees aside the hood sprang 22 cm from his hands to before his brow)
+      M.still += ((M.on ? 1 : 0) - M.still) * (1 - Math.exp(-6 * dt));
+      if (M.still > 0.002 && keloHead) { const r = keloHead.rotation, k = 1 - M.still, look = weldRig.pose && weldRig.pose.look || 0; r.set(r.x * k + look * M.still, r.y * k, r.z * k); }
       if (M.on && g && keloHead) {
         keloGroup.updateMatrixWorld(true); const P = weldRig.pose, held = P && P.kind === 'hood';
         if (held && P.go) {

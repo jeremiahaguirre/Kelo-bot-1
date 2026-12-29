@@ -363,7 +363,7 @@ function* laBuildPier(W) {
       railRun(obs.x0, obs.z0, obs.x1, obs.z0); railRun(obs.x0, obs.z0, obs.x0, obs.z1); railRun(obs.x1, obs.z0, obs.x1, obs.z1);
       [obs.x0 + 3, obs.x0 + 7].forEach(x => { laBox(g, 2.6, 0.08, 0.7, deck, x, Y + 0.72, obs.z0 + 1.6); laBox(g, 2.6, 0.7, 0.12, deck, x, Y + 1.05, obs.z0 + 1.95); });
       [obs.x0 + 1.2, obs.x1 - 2.2].forEach(x => { laCyl(g, 0.08, 0.1, 1.7, M.steel, x, Y + 0.85, obs.z0 + 0.8, 8); laBox(g, 0.6, 0.3, 0.45, new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.4, metalness: 0.5 }), x, Y + 1.75, obs.z0 + 0.8); });
-      const obsSg = laSignPlane('OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a' }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
+      const obsSg = laPolSignNight(W, 'OBSERVATION DECK', 4.4, 0.6, { bg: '#1e3a5f', fg: '#fde68a', on: 0.6, day: 0.1 }); obsSg.position.set((obs.x0 + obs.x1) / 2, Y + 3.75, obs.z1 - 0.1); obsSg.rotation.y = Math.PI; g.add(obsSg);
       // (2.16 m clear under it, hung from a beam between its two posts: it hung 1.4 m over the deck, held by nothing, and people walked through it)
       [obs.x0 + 0.3, obs.x1 - 0.3].forEach(x => laBox(g, 0.12, 4.18, 0.12, M.steel, x, Y + 2.09, obs.z1 - 0.1));
       laBox(g, obs.x1 - obs.x0 - 0.48, 0.12, 0.12, M.steel, (obs.x0 + obs.x1) / 2, Y + 4.11, obs.z1 - 0.1);
@@ -2477,6 +2477,7 @@ async function laRentSurfboard(W) {
           await laWalkLocal([P(8 - 0.6, s.counter.z), P(s.counter.x, s.counter.z)]);
         } else if (carrying && typeof setCarriedObject === 'function') { setCarriedObject(null); carrying = false; }
         laState().surfPaid = 0;   // (the board is back: the next one is a new rental)
+        state.moodTitle = 'Leaving the surf shop';   // ("Bringing the board back" stood on the card all the way out, his hands empty)
         await laWait(900);
         await laWalkLocal([...counterOut, P(s.entryIn.x, s.entryIn.z), P(s.door.x, s.door.z + 1.2, LA_CURB)]);
         laShowRoomOf(s, false);

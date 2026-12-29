@@ -834,8 +834,67 @@ function solidShutIn(p = state.botPos) {
       solidYardClear(); solidYard.from = null; solidYard.job = null;
       return true;
     }
+// A walk of a trip (a street, a shop and the pier of LA) that ended before something solid (BUG-650): what stands round him is looked at anew
+// (at once and in place: taken off the list to be found again, a wall was no wall for a second and he went through it)
+function solidLookAnew(x, z) {
+      const N = SOLID_SHUT.NEAR, here = o => { for (; o.parent; o = o.parent); return o === scene; };
+      for (const [o, K] of [...solid.recs]) if (K.list.some(r => r.b[0] < x + N && r.b[3] > x - N && r.b[2] < z + N && r.b[5] > z - N)) {
+        if (here(o)) { o.updateWorldMatrix(true, false); solidLookAll(o); } else { K.list.forEach(solidOut); solid.recs.delete(o); }
+      }
+    }
+// Is there a free way from a to one of `nodes`, or FAR off? All the ground he can reach is gone over (a door opens for him and is no wall).
+// { way } if so. If not he is shut in on every side: { inside, through, way }, to the thinnest place, the spot behind it, and on from there. null: not even that
+const SOLID_OUT = { CELL: 0.25, FAR: 40, MOST: 60000, DEEP: 40 };
+function* solidWayOutSteps(a, y, nodes) {
+      const C = SOLID_OUT.CELL, R = SOLID.R + SOLID_WAY.ROOM, T = 4, tiles = new Map(), known = new Map(), K = (i, j) => (i + 2000) * 4001 + j + 2000, at = k => ({ x: a.x + (Math.floor(k / 4001) - 2000) * C, z: a.z + (k % 4001 - 2000) * C });
+      const SIDES = [4001, -4001, 1, -1];
+      const tile = (x, z) => { const i = Math.floor(x / T), j = Math.floor(z / T), k = i + ',' + j; let l = tiles.get(k); if (!l) tiles.set(k, l = solidAround((i + 0.5) * T, (j + 0.5) * T, y, T / 2 + R + 0.1).filter(r => !solidDoor(r.o))); return l; };
+      const clear = (x, z, room) => { const l = tile(x, z); return solidRoom(l, x, z, y, room).d >= room - 1e-3 && !solidWithin(l, x, z, y); };
+      const open = k => { let f = known.get(k); if (f === undefined) { const p = at(k); known.set(k, f = clear(p.x, p.z, R)); } return f; };
+      function* flood(k0, from, soft) {
+        const q = [k0]; from.set(k0, null);
+        for (let n = 0; n < q.length && n < SOLID_OUT.MOST; n++) {
+          const k = q[n], p = at(k);
+          if (Math.hypot(p.x - a.x, p.z - a.z) > SOLID_OUT.FAR || nodes.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 0.5)) return k;
+          for (const d of SIDES) { const m = k + d; if (from.has(m)) continue; const P = at(m); if (!open(m) && !(soft && Math.hypot(P.x - a.x, P.z - a.z) < 0.4 && clear(P.x, P.z, SOLID.R - 0.06))) continue; from.set(m, k); q.push(m); }   // (he may stand close to the thing)
+          if (n % 30 === 29) yield;
+        }
+        return q.length > SOLID_OUT.MOST ? q[q.length - 1] : null;   // (so much room is not shut in)
+      }
+      const straight = (from, k) => {   // (the squares back to the beginning, pulled straight)
+        const c = []; for (; k !== null && k !== undefined; k = from.get(k)) c.unshift(at(k));
+        const out = [], line = (p, q) => { const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 0.15)); for (let i = 1; i <= n; i++) if (!clear(p.x + (q.x - p.x) * i / n, p.z + (q.z - p.z) * i / n, SOLID.R + 0.01)) return false; return true; };
+        for (let i = 0; i < c.length - 1;) { let j = Math.min(c.length - 1, i + 60); while (j > i + 1 && !line(c[i], c[j])) j--; out.push(c[j]); i = j; }
+        return out;
+      };
+      const mine = new Map(), hit = yield* flood(K(0, 0), mine, true);
+      if (hit !== null) return { way: straight(mine, hit) };
+      const back = new Map(), dead = new Set(); let edge = [...mine.keys()]; edge.forEach(k => back.set(k, null));
+      for (let deep = 0; deep < SOLID_OUT.DEEP && edge.length; deep++) {
+        const next = [];
+        for (const k of edge) for (const d of SIDES) {
+          const m = k + d; if (back.has(m) || dead.has(m)) continue; back.set(m, k);
+          if (!open(m)) { next.push(m); continue; }
+          const other = new Map(), h = yield* flood(m, other, false);
+          if (h === null) { for (const q of other.keys()) { dead.add(q); if (!back.has(q)) { back.set(q, k); next.push(q); } } continue; }   // (another shut place: on through it)
+          let b = k; while (back.get(b) !== null) b = back.get(b);
+          return { inside: straight(mine, b), through: at(m), way: straight(other, h) };
+        }
+        edge = next; yield;
+      }
+      return null;
+    }
+// Shut in on every side, and only then: he is let out to `to`. Said in the console, kept in solidShut.log, and a touch like any other to scripts/solid-check.cjs
+function solidLetThrough(to) {
+      const p = indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos, H = solidShut; H.count++;
+      const by = solid.gave && solid.gave.by || '';
+      H.log = [...H.log, { at: Date.now(), x: +p.x.toFixed(2), z: +p.z.toFixed(2), did: 'let through', stood: [by] }].slice(-20);
+      console.warn(`Shut in at ${p.x.toFixed(2)}, ${p.z.toFixed(2)}: no free way on any side, he is let out to ${to.x.toFixed(2)}, ${to.z.toFixed(2)}${by ? ' (held by ' + by + ')' : ''}`);
+      solid.loose = { x: p.x, z: p.z, at: performance.now(), to: { x: to.x, z: to.z } };
+    }
 function solidLooseFrame() {
-      const L = solid.loose, p = state.botPos;
+      const L = solid.loose, p = indoorTrip.active && indoorTrip.pos ? indoorTrip.pos : state.botPos;
+      if (L.to) { if (Math.hypot(p.x - L.to.x, p.z - L.to.z) < 0.06 || performance.now() - L.at > 20000) { solid.loose = null; solid.put = true; } return; }
       if (Math.hypot(p.x - L.x, p.z - L.z) < SOLID_SHUT.NEAR && performance.now() - L.at < SOLID_SHUT.LOOSE_MS) return;
       solid.loose = null; solid.put = true;
     }

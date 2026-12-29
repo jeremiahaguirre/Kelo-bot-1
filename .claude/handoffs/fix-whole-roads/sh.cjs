@@ -1,0 +1,1 @@
+const r=JSON.parse(require("fs").readFileSync(process.argv[2]));const a=Array.isArray(r)?r[0]:r;for(const l of a.log)if(l.what==(process.argv[4]||"probe"))console.log(String(l.end).slice(0,+process.argv[3]||3500));console.log(a.errors)

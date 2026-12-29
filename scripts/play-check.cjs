@@ -71,7 +71,8 @@ const SIGHT = `(from) => {
     // Only the pictures are drawn. The light of the sky is a picture of its own (PMREM) and is always made: without it every shade was black.
     // Shaders are got ready on the first draw, not ahead of it.
     const RW = renderWorld; renderWorld = () => {
-      if (!window.__pic) { renderer.info.render.frame++; return; } if (!cam) return RW();
+      // (what drawing would have done: without it a door he opened stood shut for the solid check until the next picture, BUG-650)
+      if (!window.__pic) { renderer.info.render.frame++; scene.updateMatrixWorld(); return; } if (!cam) return RW();
       const p = camera.position.clone(), r = camera.quaternion.clone(), q = cam.length > 3 ? { x: 0, y: 0, z: 0 } : keloGroup.position, t = cam.length > 3 ? cam.slice(3) : [0, 1, 0];
       camera.position.set(q.x + cam[0], q.y + cam[1], q.z + cam[2]); camera.lookAt(q.x + t[0], q.y + t[1], q.z + t[2]); camera.updateMatrixWorld(true); RW(); camera.position.copy(p); camera.quaternion.copy(r); camera.updateMatrixWorld(true);
     };
@@ -119,7 +120,8 @@ const SIGHT = `(from) => {
         if (window.__did) { notes.push(`${sec().toFixed(1)} DONE ${window.__did}`); window.__did = ''; }
       }
       window.__ms[0] += C.real() - r0; if (sec() < to) return { notes, more: true }; const r1 = C.real();
-      window.__pic = true; if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; await C.go(1000 / 30); window.__pic = false; window.__ms[1] += C.real() - r1; window.__ms[2]++;
+      window.__pic = true; if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true; await C.go(1000 / 30); window.__pic = false; if (window.__sight && sec() >= window.__sight.from) window.__sight.step(sec());   // (the picture's own frame counts too: left out, the lens's way in two frames was taken for one, a jump of 0.8 u that nobody saw)
+      window.__ms[1] += C.real() - r1; window.__ms[2]++;
       const w = worldNow(), q = keloGroup.position; window.__last = { x: q.x, y: q.y, z: q.z, d: window.__last ? Math.max(window.__last.d, Math.hypot(q.x - window.__last.x, q.z - window.__last.z)) : 0 };
       return { notes, over: Boolean(window.__over), t: sec(), text: `${sec().toFixed(1)}s ${Math.floor(w.hour)}:${String(Math.floor(w.hour % 1 * 60)).padStart(2, '0')} ${q.x.toFixed(1)},${q.y.toFixed(1)},${q.z.toFixed(1)}${state.riding ? ' [' + (state.riding.name || 'ride') + ']' : ''} ${String(state.moodTitle || '')}` };
     }, { to: next });

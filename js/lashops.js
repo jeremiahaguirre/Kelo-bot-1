@@ -226,11 +226,18 @@ function laPolNightMat(W, opts = {}) {
       return mat;
     }
 
+// Light words on a dark board, in the shade of their own wall, could not be read by day: there the words shine a little by day too
+const LA_SIGN_DAY = 0.4;
+function laSignDay(opts) {
+      const day = opts.day !== undefined ? opts.day : 0.15, lum = c => { const q = new THREE.Color(c); return q.r * 0.3 + q.g * 0.59 + q.b * 0.11; };
+      return day > 0 && lum(opts.bg || '#111827') < 0.3 && lum(opts.fg || '#ffffff') > 0.5 ? Math.max(day, LA_SIGN_DAY) : day;
+    }
 function laPolSignNight(W, text, w, h, opts = {}) {
-      const m = laSignPlane(text, w, h, { ...opts, glow: opts.day !== undefined ? opts.day : 0.15 });
+      const day = laSignDay(opts);
+      const m = laSignPlane(text, w, h, { ...opts, glow: day });
       if (W && m.material && m.material.emissive) {
         W.nightMats = W.nightMats || [];
-        W.nightMats.push({ mat: m.material, on: opts.on !== undefined ? opts.on : 1.6, day: opts.day !== undefined ? opts.day : 0.15, prop: 'emissiveIntensity' });
+        W.nightMats.push({ mat: m.material, on: opts.on !== undefined ? opts.on : 1.6, day, prop: 'emissiveIntensity' });
       }
       return m;
     }

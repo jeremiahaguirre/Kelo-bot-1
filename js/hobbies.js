@@ -298,6 +298,11 @@ function paintLandscape(skill, seed) {
     }
 
 // Kelo-1 practises a hobby: goes somewhere fitting, does it for a while, and gets a bit better
+// Back from the water till the sand is dry under him and round him (at the edge itself he stood in the lake to his ankles, the yo-yo down in it)
+function hobbyDryZ(x, z) {
+      for (let k = 0; k < 40; k++, z -= 0.25) if ([-0.8, 0, 0.8].every(d => Math.min(getAnalyticalGroundHeight(x + d, z + 0.9), getAnalyticalGroundHeight(x + d, z)) > WATER_LEVEL + 0.12)) return z;
+      return z;
+    }
 async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
       if (!hobby || state.isBusy || state.isBuilding || state.isPracticing) return false;
       // (it rests for a while now, however this goes; the telescope says so itself, js/knowhow.js)
@@ -340,7 +345,7 @@ async function practiceHobby(hobby, originLabel = 'Practising a Hobby') {
         } else if (hobby.style === 'easel') {
           spot = pick([{ x: 3, z: siteLakeZ(3, 8.4), label: 'the lakeshore' }, { x: -38, z: -17.5, label: 'the foot of the mountains' }]);
         } else {
-          spot = pick([{ x: -16, z: -1.5, label: 'the meadow' }, { x: 4.2, z: siteLakeZ(4.2, 9.6), label: 'the lake edge' }, { x: -4, z: -2, label: 'the valley' }]);
+          spot = pick([{ x: -16, z: -1.5, label: 'the meadow' }, { x: 4.2, z: hobbyDryZ(4.2, siteLakeZ(4.2, 9.6)), label: 'the lake edge' }, { x: -4, z: -2, label: 'the valley' }]);
         }
 
         // Fetch the gear for this hobby (paint, kite, instrument...) from the Storehouse first

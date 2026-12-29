@@ -72,12 +72,23 @@ function fcamIsYielded() {
   return false;
 }
 
+// What he drives, or is just climbing out of: until both his feet are down it is still his. Off the seat it was a thing in the way at once: the lens came in
+// to walking distance right through the machine, all of it faded, and he hung in the air with his arms out (BUG-647)
+function fcamClimbsOut() {
+  const c = !state.riding && typeof keloClip !== 'undefined' ? keloClip.cur : null;
+  return c && c.A && c.A.name === 'drive' && c.phase === 'out' && typeof keloCab !== 'undefined' && keloCab.last && keloCab.last.id || null;
+}
+function fcamRide() { return state.riding || fcamClimbsOut(); }
+// While he climbs out: the view a little nearer and round to the door's side
+const FCAM_CLIMB = { near: 0.62, side: 0.65 };
+
 // Called each frame from exploreCameraUpdate() before exploreClampState(goal)
 function fcamChaseUpdate(dt) {
   if (fcamIsYielded()) return;
   if (typeof exploreCam === 'undefined' || !exploreCam.goal || typeof keloGroup === 'undefined' || !keloGroup) return;
 
-  if (!state.riding) {
+  const ride = fcamRide(), climbs = Boolean(ride) && !state.riding;
+  if (!ride) {
     if (fcamState.ridingId !== null) {
       fcamState.ridingId = null;
       fcamState.ridingMode = null;
@@ -87,21 +98,24 @@ function fcamChaseUpdate(dt) {
     return;
   }
 
-  const v = Array.isArray(state.vehicles) ? state.vehicles.find(x => x.id === state.riding) : null;
-  const ridingMode = state.ridingMode || (v && v.kind === 'boat' ? 'water' : v && v.kind === 'air' ? 'air' : 'land');
+  const v = Array.isArray(state.vehicles) ? state.vehicles.find(x => x.id === ride) : null;
+  const ridingMode = climbs && fcamState.ridingId === ride ? fcamState.ridingMode : state.ridingMode || (v && v.kind === 'boat' ? 'water' : v && v.kind === 'air' ? 'air' : 'land');
   const preset = fcamVehiclePreset(v, ridingMode);
 
-  if (fcamState.ridingId !== state.riding || fcamState.ridingMode !== ridingMode) {
-    fcamState.ridingId = state.riding;
+  if (fcamState.ridingId !== ride || fcamState.ridingMode !== ridingMode || fcamState.climbs !== climbs) {
+    if (fcamState.ridingId !== ride) fcamState.headingReady = false;
+    fcamState.climbs = climbs;
+    fcamState.ridingId = ride;
     fcamState.ridingMode = ridingMode;
-    fcamState.targetDist = preset.dist;
+    fcamState.targetDist = climbs ? Math.min(preset.dist, Math.max(FCAM_OUT.dist, preset.dist * FCAM_CLIMB.near)) : preset.dist;
     fcamState.targetPitch = preset.pitch;
     fcamState.applyingPreset = true;
-    fcamState.headingReady = false;
   }
 
   // Smoothly slerp vehicle heading quaternion for jitter-free chase alignment
-  const heading = Number.isFinite(state.botRotY) ? state.botRotY : 0;
+  // (climbing out he turns: the view keeps to the way he last drove)
+  const heading = climbs && Number.isFinite(fcamState.heading) ? fcamState.heading : Number.isFinite(state.botRotY) ? state.botRotY : 0;
+  fcamState.heading = heading;
   fcamQuatGoal.setFromAxisAngle(fcamUpVec, heading);
   if (!fcamState.headingReady) {
     fcamQuatCur.copy(fcamQuatGoal);
@@ -110,7 +124,8 @@ function fcamChaseUpdate(dt) {
     fcamQuatCur.slerp(fcamQuatGoal, fcamDamp(preset.yawRate, dt));
   }
   fcamFwdVec.set(0, 0, 1).applyQuaternion(fcamQuatCur);
-  const wantYaw = Math.atan2(fcamFwdVec.x, fcamFwdVec.z) + Math.PI;
+  let wantYaw = Math.atan2(fcamFwdVec.x, fcamFwdVec.z) + Math.PI;
+  if (climbs && v) { const k = keloGroup.position, d = fcamWrapAngle(Math.atan2(k.x - v.x, k.z - v.z) - wantYaw); wantYaw += Math.max(-FCAM_CLIMB.side, Math.min(FCAM_CLIMB.side, d)); }
 
   const g = exploreCam.goal;
   const k = exploreCam.keys || {};
@@ -349,7 +364,7 @@ function fcamBoxCast(o, d, near, far) {
   return best;
 }
 function fcamGather(T, reach) {
-  fcamOwn = state.riding && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[state.riding] || null : null;
+  fcamOwn = fcamRide() && typeof vehicleMeshes !== 'undefined' ? vehicleMeshes[fcamRide()] || null : null;
   const all = exploreArmMeshes(T, reach);
   fcamList = fcamOwn ? all.filter(o => !fcamIsOwn(o)) : all;
   fcamBoxes = [];
@@ -587,9 +602,17 @@ function fcamBoxRoom(b, S, x, y, z, m) {
   return r;
 }
 
+// The lens at rest is at rest: it is put anew only once it is a millionth of a unit off. Standing at the lathe it changed by its last digit (7e-15 u) in every
+// third frame, or not, by where he happened to stand; each time the renderer took it for another view and sent every lamp to the graphics card again
+const FCAM_REST = 1e-6, fcamPutLens = { x: NaN, y: 0, z: 0 }, fcamPutLook = { x: NaN, y: 0, z: 0 };
+function fcamPut(v, was, x, y, z) {
+  if (!(Math.abs(x - was.x) < FCAM_REST && Math.abs(y - was.y) < FCAM_REST && Math.abs(z - was.z) < FCAM_REST)) { was.x = x; was.y = y; was.z = z; }
+  v.set(was.x, was.y, was.z);
+}
+
 // Called by exploreCameraUpdate (js/explore.js) once exploreCam.cur has been eased: places the camera
 function fcamFrame(dt) {
-  const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(state.riding);
+  const V = fcamView, cur = exploreCam.cur, goal = exploreCam.goal, riding = Boolean(fcamRide());
   dt = Math.min(dt, 0.1);
   const T = cur.target;
   fcamGather(T, Math.max(7, cur.dist + 2));
@@ -616,7 +639,9 @@ function fcamFrame(dt) {
     V.stepYaw = undefined; V.short = false; V.blockT = V.clearT = V.stuckT = 0; V.lookK = 0;
     V.look = { x: controls.target.x, y: controls.target.y, z: controls.target.z };
   }
-  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : riding ? 3 : 1;
+  // (beside a machine that stands still, he climbing in or out, no faster than on foot: at the ride's own speed it leapt 1.4 u in a frame)
+  V.rideT = state.riding ? (V.rideT || 0) + dt : 0;
+  V.quick = exploreCam.drag && exploreCam.drag.moved ? 5 : 1 + 2 * Math.max(0, Math.min(1, (V.rideT - 2) / 3));
   // (driving he leaves a trail too, for the lens to come round a corner by; on foot fcamBehind keeps it)
   if (riding) {
     const t = V.trail, last = t[t.length - 1], gone = last ? Math.hypot(T.x - last.x, T.z - last.z) : 9;
@@ -651,11 +676,11 @@ function fcamFrame(dt) {
     if (wall < V.wall) V.wall = Math.max(wall, V.wall - FCAM_IN_SPEED * dt); else if (V.wallOut) V.wall = Math.min(wall, V.wall + Math.max(FCAM_OUT_SPEED, near ? (FCAM_NEED - V.wall) * 5 : 0) * dt);
   }
   fcamLensStep(V, fcamPivot, cur.yaw, cur.pitch, V.wall, dt, cast, floorAt);
-  camera.position.set(V.p.x, V.p.y, V.p.z);
+  fcamPut(camera.position, fcamPutLens, V.p.x, V.p.y, V.p.z);
   // (taken on from another view: what it looks at moves over too, not at once)
   V.lookK = Math.min(1, V.lookK + dt / 0.6);
   const lk = V.lookK * V.lookK * (3 - 2 * V.lookK);
-  controls.target.set(V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
+  fcamPut(controls.target, fcamPutLook, V.look.x + (fcamPivot.x - V.look.x) * lk, V.look.y + (fcamPivot.y - V.look.y) * lk, V.look.z + (fcamPivot.z - V.look.z) * lk);
   if (exploreCam.orbitMin === undefined) exploreCam.orbitMin = controls.minDistance;
   controls.minDistance = Math.min(exploreCam.orbitMin, camera.position.distanceTo(controls.target) * 0.98);
   fcamFadeStep(T, dt);
@@ -859,7 +884,7 @@ function fcamFovFor(dist) { return Math.min(FCAM_FOV_TIGHT, 2 * Math.atan(FCAM_H
 // from js/explore.js, whoever has the camera; his eyes and a Workshop visit set their own)
 const fcamHeadAt = new THREE.Vector3();
 function fcamFovStep(dt) {
-  const V = fcamView, mine = V.on && !state.riding && fcamViewOn();
+  const V = fcamView, mine = V.on && !fcamRide() && fcamViewOn();
   const tight = mine && typeof keloHead !== 'undefined' && keloHead ? fcamFovFor(camera.position.distanceTo(keloHead.getWorldPosition(fcamHeadAt))) : 0;
   const on = mine && (V.inside || tight > (V.fov || camera.fov));
   if (!V.fov) { if (!on) return; V.fov = camera.fov; V.near = camera.near; }

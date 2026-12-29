@@ -245,6 +245,8 @@ function keloLocomote(dist, dt, t) {
           if (gap < 0.5) {
             const push = Math.min(0.85, (0.5 - gap) / 0.8) * 0.75;
             wantX += P.nx * push; wantZ += P.nz * push;
+            // (a cow right before him: pushed straight back he went on straight into her. To the side she stands less on)
+            if (o.cow && P.nx * dx + P.nz * dz < -0.3) { const side = dx * (o.cow.z - p.z) - dz * (o.cow.x - p.x) > 0 ? 1 : -1; wantX += dz * side * push; wantZ -= dx * side * push; }
           }
         }
         // Never let repulsion reverse direction away from the path (prevents stop-and-jitter pivot loops)

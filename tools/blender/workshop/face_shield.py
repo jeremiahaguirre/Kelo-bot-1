@@ -26,7 +26,8 @@ def skin(name, lo_, hi_, grow, wall, m):
     md = s.modifiers.new('wall', 'SOLIDIFY'); md.thickness = wall; md.offset = -1; md.use_even_offset = True; bpy.ops.object.modifier_apply(modifier='wall')
     return s
 lens = skin('hood_lens', LOW, UP, 1.0, 0.002, clear)
-skin('crown_guard', 34, UP + 1, 1.012, 0.0025, shell_m)
+guard = mat('shield_guard', (0.33, 0.35, 0.38), rough=0.5)
+skin('crown_guard', 45, UP + 1, 1.012, 0.0025, guard)
 exec(part('# the rolled edge all round', '# a stripe of his amber'))
 exec(part('# the knobs, clamped on the shell', '# --- The hook on the column'))
 export('face-shield')

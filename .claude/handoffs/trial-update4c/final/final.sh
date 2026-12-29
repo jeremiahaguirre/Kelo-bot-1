@@ -1,12 +1,12 @@
 #!/bin/bash
 # THE FINAL CHECK in four equal parts, one machine each: bash final.sh <1|2|3|4> <scratchpad>   (from the repository; goes on where it stopped when started again)
 # Before: the build to be tested in <scratchpad>/b/new, live (origin/main) in <scratchpad>/b/live, tools in <scratchpad>/t4 (see the handoff, "Set up").
-# Each step is a call of its own: STEP=jobs (longest), then trips, saves (machine 1 only), frames (nothing else may run). Without STEP: all of them in turn.
+# FIRST=10: only the first ten entries of the part, to try it; PAGES=2: fewer pages. Each step is a call of its own: STEP=jobs (longest), then trips, saves (machine 1 only), frames (nothing else may run). Without STEP: all of them in turn.
 P=$1; export S=$2 NODE_PATH=$(npm root -g); D=$(cd "$(dirname "$0")" && pwd); O=$S/final$P; mkdir -p $O; run() { [ -z "$STEP" ] || [ "$STEP" = $1 ]; }
 T="v1a,v1b,v2a,v2b,v3a,v3b,v3c,v4a,v4b,v4c,v4d,v5a,v5b,v6,v7,v8,v9,v10,drive1,drive2"
 if run jobs; then
-  RE="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/part$P.txt | paste -sd'|'))\$"
-  node $S/t4/all-jobs.cjs --site $S/b/new --main $S/b/live --la 1 --touch 1 --jobs 4 --group ${GROUP:-5} --cap 3000 --cap2 6000 --out $O/jobs --only "$RE" > $O/jobs.log 2>&1
+  RE="^($(sed 's/[][().*+?^$|\\/{}]/\\&/g' $D/part$P.txt | head -n ${FIRST:-999} | paste -sd'|'))\$"
+  node $S/t4/all-jobs.cjs --site $S/b/new --main $S/b/live --la 1 --touch 1 --jobs ${PAGES:-4} --group ${GROUP:-5} --cap 3000 --cap2 6000 --out $O/jobs --only "$RE" > $O/jobs.log 2>&1
   python3 $S/t4/sm.py $O/jobs/results.json > $O/jobs.txt; head -1 $O/jobs.txt
 fi
 # the 80 trips' touches: 20 trips, live and new, without LA (machine 1) and with it (machine 2)

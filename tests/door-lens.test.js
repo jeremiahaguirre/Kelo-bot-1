@@ -73,3 +73,24 @@ test('the low sun: its glint stops at the ceiling, small ones are untouched, and
   const L = read('lighting.js'); assert.ok(L.includes('return l > h ? c * ( ( h + h * ( 1.0 - exp( ( h - l ) / h ) ) ) / l ) : c;'));
   const V = read('vendor/three/three-global.js'); for (const a of ['#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )\\n', '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )\\n']) assert.equal(V.split(a).length, 2, a);
 });
+
+test('no dark paint of any building file is darkened twice', () => {
+  const dir = path.join(__dirname, '../assets/models/buildings'), B = read('buildingmodels.js'), srgb = v => (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055), lin = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const c = vm.createContext({}); vm.runInContext(cut(B, 'const BUILDING_MODEL_DARK', '// own: false') + '\nglobalThis.dark = buildingModelDark;', c);
+  const load = cut(B, 'function buildingModelMaterials', '// A building he goes into'); assert.ok(load.indexOf('buildingModelDark(src)') > 0 && load.indexOf('buildingModelDark(src)') < load.indexOf('src.color.getHexString()'), 'before anything reads the colour');
+  let n = 0;
+  for (const f of fs.readdirSync(dir).filter(q => q.endsWith('.glb'))) {
+    const b = fs.readFileSync(path.join(dir, f)), j = JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)));
+    for (const m of j.materials || []) {
+      const p = m.pbrMetallicRoughness || {}, [r, g, u] = p.baseColorFactor || [1, 1, 1], lum = 0.2126 * r + 0.7152 * g + 0.0722 * u; if (lum > 0.03 || p.baseColorTexture) continue;
+      const col = { r, g, b: u, convertLinearToSRGB() { this.r = srgb(this.r); this.g = srgb(this.g); this.b = srgb(this.b); } }; c.dark({ color: col, userData: {} }); n++;
+      for (const [k, was] of [['r', r], ['g', g], ['b', u]]) assert.ok(Math.abs(lin(col[k]) - was) < 1e-6, `${f} ${m.name}`);   // (what the shader makes of it is what the file says)
+    }
+  }
+  assert.ok(n > 20);
+});
+
+test('a chair beside him does not fade for his legs or back; far off, or higher than his chest, it may', () => {
+  const c = vm.createContext({ keloGroup: { position: { x: 0, y: 0, z: 0 } }, Math }); vm.runInContext(cut(F, 'function fcamLowBeside', '// Another vehicle') + cut(F, 'const fcamGap =', 'function fcamWorksWith') + '\nglobalThis.low = fcamLowBeside;', c);
+  const low = (...box) => c.low({ box }); assert.equal(low(0.6, 0.9, -0.2, 1.2, 1.7, 0.1), true); assert.equal(low(3, 0, 0, 4, 1, 1), false); assert.equal(low(0.5, 0, 0, 1, 2.6, 1), false);
+});

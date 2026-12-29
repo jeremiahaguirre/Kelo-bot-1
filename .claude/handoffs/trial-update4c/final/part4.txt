@@ -1,0 +1,118 @@
+do:visitLookSpot
+do:researchBuild
+do:mowTheLawn
+do:petCompanion
+do:learnToUse
+do:refuelWith
+do:stargaze
+do:loadingBayRun
+do:researchMachine
+do:eatSomething
+do:waterPlants
+do:runAsphaltPlant
+do:collectPrint
+do:makerWeldRun
+do:sitOnMadeSeat
+do:goBoating
+do:buildSnowmanActivity
+do:runWeldJob
+machine:fdm
+machine:dlp
+machine:edm
+machine:polyjet
+machine:lom
+garage:tires excavator
+garage:brakes pickup
+trip:bike
+trip:canoe
+drive:heavy wrecker tow truck
+drive:Stand-up electric scoote
+drive:bulldozer
+farm:field disc
+farm:field spray
+farm:field plant
+farm:field dig
+farm:field rake
+farm2:HealthCheck
+farm2:MoveHerd out
+farmland:clear
+farmland:lane
+garage to the end:engine pickup
+garage to the end:engine excavator
+round:grain truck
+round:combine and header
+mega:observatory
+project:picnic
+project:windchime
+project:treehouse
+shape:plant seeds
+walk:cyber
+walk:disposal_pit
+walk:aggregate_plant
+round:pickup truck
+round:motor grader with a 14 f
+round:mountain bike
+round:electric forklift
+round:farm compact
+round:farm tractor with plough
+round:farm tractor with disc
+round:farm compact with cultivator
+round:farm tractor with tedder
+round:farm tractor with squarebaler
+trip:excavator to anywhere
+trip:dump truck to mountain
+trip:grader to anywhere
+trip:low-loader to anywhere
+trip:rowboat to mountain
+trip:farm compact to anywhere
+garage:engine dump truck
+garage:body dump truck
+garage:brakes KX308 excavator
+fuel:tracked asphalt paver wi
+garage:oil heavy wrecker tow truck
+garage:oil mountain bike
+garage:battery mountain bike
+garage:body mountain bike
+own:shopMakerOnMyOwn
+own:startTidyUp
+do:pourConcrete path
+do:undoEdit
+deed:stars
+farm2:sow hay
+farm2:mow
+farm2:haul square bales
+farm2:harvest squash
+farm2:treat
+farm2:move herd in
+farm2:sell a calf
+farm2:ship cattle
+farm2:receive cattle
+farm2:house:rest
+farm2:milk:check
+farm2:pack:rotate
+farm2:shed:sweep
+la trip:there and home
+la place:sunsetThreads by Kuber
+la place:casaLuz by Kuber
+la place:motors by Kuber
+la place:foodStalls by Kuber
+la place:iceCream by Kuber
+la place:bikeRental by Kuber
+la place:carousel by Kuber
+la place:pierObs by Kuber
+la place:pierTackle by Kuber
+la place:beach by Kuber
+la place:casting by Kuber
+la place:backlot by Kuber
+la place:officeTower by Kuber
+la place:plaza by Kuber
+la place:bank by Kuber
+la place:park by Kuber
+la place:stationBridge by Kuber
+la:shop:brightByte
+la:shop:starLane
+la:shop:bikeRental
+la:coast:wheel
+la:downtown:penthouse
+la:city:cafe
+la:city:bank

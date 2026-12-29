@@ -1188,7 +1188,8 @@ const DRV_PASS_SHUT = { shut: true };
 function drvPassRound(pass) {
       const me = drvRiding();
       if (!me || (me.artic && !drvState.wholeWay) || pass.length < 2) return null;
-      const others = drvOtherVehicles(me), body = me.half * 0.8, solid = worldObstacles.filter(o => !o.parkedMachine && !o.drawn); let across = false, near = false;
+      const others = drvOtherVehicles(me), body = me.half * 0.8, xs = pass.map(q => q.x), zs = pass.map(q => q.z), X0 = Math.min(...xs) - body, X1 = Math.max(...xs) + body, Z0 = Math.min(...zs) - body, Z1 = Math.max(...zs) + body;
+      const solid = worldObstacles.filter(o => { const r = o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r || 0; return !o.parkedMachine && !o.drawn && o.x + r > X0 && o.x - r < X1 && o.z + r > Z0 && o.z - r < Z1; }); let across = false, near = false;
       const met = pass.some((q, i) => {
         if (!i) return false;
         const o = pass[i - 1], n = Math.ceil(Math.hypot(q.x - o.x, q.z - o.z));

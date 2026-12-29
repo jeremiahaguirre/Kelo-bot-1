@@ -1,0 +1,61 @@
+'use strict';
+// BUG-687: the lens goes in and out of the town's doors after him; a porch is no room; what he stands beside stays solid; what lies on a thing fades with it.
+// BUG-688: dark shade is never cut to black, dark paint of a building's file has the colour it was drawn with.
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
+const read = f => fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
+const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
+const F = read('followcam.js'), room = { x0: -6, x1: 3, z0: 0, z1: 5, y0: 0.4, y1: 6 };
+const doors = () => {
+  const c = vm.createContext({ Math, FCAM_UP: 0.3, laTrip: {}, FCAM_ROOMS: ['cyber'], fcamRoomKnown: () => room });
+  vm.runInContext(cut(F, 'const FCAM_LEAVE_S', '// The lens is still on its way') + cut(F, 'function fcamInBox', 'function fcamRoomAt') + cut(F, 'const FCAM_PORCH', '// How far from S that way') + '\nglobalThis.step = fcamLeaveStep; globalThis.porch = fcamPorch;', c);
+  return c;
+};
+// his steps: from the desk to the door at x 1, out, and off along the front; or the same way back
+const way = [[-4, 2], [1, 2], [1, 7], [-9, 7]];
+const walk = pts => { const out = []; for (let i = 1; i < pts.length; i++) { const [a, b] = [pts[i - 1], pts[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < L; d += 0.25) out.push({ x: a[0] + (b[0] - a[0]) * d / L, y: 1.7, z: a[1] + (b[1] - a[1]) * d / L }); } return out; };
+
+for (const [name, pts, start] of [['out', way, { x: -3, z: 2 }], ['in', [...way].reverse(), { x: -3, z: 7 }]]) test(`${name} by the door: the lens keeps to his steps, never through the front beside the door, never on top of him`, () => {
+  const c = doors(), V = { trail: [], p: { x: name === 'out' ? -3 : -8, y: 2, z: start.z }, still: 0, rideT: 0 };
+  let went = 0;
+  for (const q of walk(pts)) {
+    V.trail.push(q); const g = c.step(V, q, 0.06);
+    if (g) { went++; assert.ok(Math.hypot(g.x - q.x, g.z - q.z) > 2.2, `${Math.hypot(g.x - q.x, g.z - q.z)} from him`); if (Math.abs(g.z - room.z1) < 0.5) assert.ok(Math.abs(g.x - 1) < 0.01, 'through the front'); V.p = { x: g.x, y: g.y, z: g.z }; }
+  }
+  assert.ok(went > 10, 'the lens never went by the door'); assert.equal(V.leave, null, 'let go once it is through');
+  assert.equal(V.p.z > room.z1, name === 'out');
+});
+
+test('he came in by the same door a moment ago: out goes by the newer steps', () => {
+  const c = doors(), V = { trail: walk([...way].reverse()), p: { x: -3, y: 2, z: 2 }, still: 0, rideT: 0 };
+  c.step(V, V.trail[V.trail.length - 1], 0.06); let went = 0;
+  for (const q of walk(way)) { V.trail.push(q); const g = c.step(V, q, 0.06); if (g) { went++; V.p = g; } }
+  assert.ok(went > 10); assert.ok(V.p.z > room.z1);
+});
+
+test('under the porch he is out of doors, in the room he is not', () => {
+  const c = doors(); assert.equal(c.porch({ x: 1, y: 1.7, z: 6.5 }), true); assert.equal(c.porch({ x: 1, y: 1.7, z: 3 }), false); assert.equal(c.porch({ x: 1, y: 1.7, z: 12 }), false); assert.equal(c.porch({ x: 1, y: 1.7, z: -2 }), false);
+});
+
+test('what lies flat on a thing fades with it, what stands on it does not', () => {
+  const box = (...b) => { const o = {}; return { o, box: b }; }, deck = box(0, 0, 0, 6, 2, 74), strip = box(0.2, 1.98, 0, 0.5, 2.05, 74), sign = box(5.98, 0.5, 5, 6.04, 1.5, 9), bin = box(2, 2, 5, 2.5, 3, 5.5), far = box(8, 1.98, 0, 9, 2.02, 5), all = [deck, strip, sign, bin, far];
+  const c = vm.createContext({ Math, fcamMeshes: new Map(all.map(q => [q.o, q])), fcamNear: all, fcamFades: new Map(), fcamVehicleOf: () => null, fcamFadeable: () => true });
+  vm.runInContext(cut(F, 'const FCAM_FLAT', 'const FCAM_KIN_A_LOOK') + '\nglobalThis.kin = fcamFadeOnIt;', c);
+  const k = c.kin(deck.o); assert.equal(k.length, 3); assert.ok(k.includes(strip.o) && k.includes(sign.o)); assert.equal(c.kin(bin.o), null);
+});
+
+test('the trip hands the lens back where it is (out of a Kuber, a lift, a film shot)', () => {
+  const s = cut(read('latrip.js'), 'function laInstallHooks', "if (typeof basementCamClaims"); let synced = 0, let_ = 0, his = 0;
+  const c = vm.createContext({ performance, Math, state: { cameraMode: 'follow' }, laTrip: { kuber: {}, camCur: {} }, exploreCam: { ready: true, goalWas: {} }, laCamFrame: () => true, fcamFadeRest() {}, exploreSyncFromCamera: () => synced++, fcamLetGo: () => let_++, exploreCameraUpdate: () => ++his });
+  vm.runInContext(s + '} laInstallHooks();', c); c.exploreCameraUpdate(); assert.equal(his, 0); c.laTrip.kuber = null; c.exploreCameraUpdate(); c.exploreCameraUpdate();
+  assert.deepEqual([synced, let_, his, c.laTrip.camCur], [1, 1, 2, null]);
+});
+
+test('the grading keeps the dark: rises all the way from black, and is the old line above the toe', () => {
+  const L = read('look.js'), k = +/contrast: ([\d.]+), toe/.exec(L)[1], t = +/toe: ([\d.]+)/.exec(L)[1], f = (t - 0.5) * k + 0.5;
+  assert.ok(L.includes('mix( max( s, 0.0 ) * kf / kt, kc, step( kt, s ) )')); assert.ok(f > 0 && f / t > 0.7 && f / t < 1);
+});
+
+test("a building's dark paint has the colour it was drawn with, once; light ones and pictures are left", () => {
+  const c = vm.createContext({}); vm.runInContext(cut(read('buildingmodels.js'), 'const BUILDING_MODEL_DARK', '// own: false') + '\nglobalThis.dark = buildingModelDark;', c);
+  const m = (l, map) => { const q = { n: 0, map, userData: {}, color: { r: l, g: l, b: l, convertLinearToSRGB() { q.n++; } } }; return q; }, a = m(0.02), b = m(0.4), p = m(0.02, {}); for (const q of [a, a, b, p]) c.dark(q); assert.deepEqual([a.n, b.n, p.n], [1, 0, 0]);
+});

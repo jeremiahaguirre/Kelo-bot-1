@@ -27,7 +27,7 @@ const LOOK = {
   edgeFade: { from: 1750, to: 2350 },
   // Colour grading (display space). Tints are multipliers; split toning adds to shadows/highlights.
   grade: {
-    contrast: 1.11, saturation: 1.15, vignette: 0.22,
+    contrast: 1.11, toe: 0.2, saturation: 1.15, vignette: 0.22,
     day: { tint: [1.0, 1.0, 0.985], shadows: [-0.006, 0.0, 0.012], highlights: [0.012, 0.006, -0.008] },
     dusk: { tint: [1.1, 0.99, 0.84], shadows: [0.01, -0.004, 0.02], highlights: [0.03, 0.01, -0.02] },
     night: { tint: [0.95, 1.0, 1.12], shadows: [0.012, 0.018, 0.04], highlights: [0.0, 0.0, 0.0] }, nightContrast: 0.98
@@ -336,7 +336,11 @@ void main() {
 	#ifdef KELO_GRADE
 	float l = dot( s, vec3( 0.2126, 0.7152, 0.0722 ) );
 	s = mix( vec3( l ), s, gradeSaturation );
-	s = ( s - 0.5 ) * gradeContrast + 0.5;
+	// (the contrast is a straight line down to a toe, as film has one: straight on it cut everything under 5 % to nothing, and a dark wall in the shade
+	// by day, NetNode's or the Storehouse's, was a black hole over half the picture, BUG-688. At night the contrast is under 1 and cuts nothing)
+	vec3 kc = ( s - 0.5 ) * gradeContrast + 0.5;
+	float kt = ${LOOK.grade.toe.toFixed(3)}, kf = ( kt - 0.5 ) * gradeContrast + 0.5;
+	s = gradeContrast > 1.0 ? mix( max( s, 0.0 ) * kf / kt, kc, step( kt, s ) ) : kc;
 	s *= gradeTint;
 	s += gradeShadows * ( 1.0 - smoothstep( 0.0, 0.55, l ) ) + gradeHighlights * smoothstep( 0.45, 1.0, l );
 	vec2 v = ( vUv - 0.5 ) * vec2( aspect, 1.0 );

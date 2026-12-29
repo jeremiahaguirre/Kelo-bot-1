@@ -47,6 +47,16 @@ describe('what he is asked in the Talk tab', () => {
   });
 });
 
+it('sent to the pier he calls it the pier; in a car to the bank he was walking to, he still does there what he went for', async () => {
+  const ctx = kubers();
+  const r = JSON.parse(await runInCtx(ctx, `(async () => { state = { moodTitle: '' }; laGait = { hurry: false }; laWait = async () => {}; LA_ACTIVITIES.length = 0; const did = [];
+    laWorld = { places: { bank: { id: 'bank', name: 'the bank', door: {} }, pierObs: { id: 'pierObs', name: 'the observation deck', door: {} } } }; laGoTo = async id => { laLifeNow.at = id; laLifeNow.arrivedInAct = true; return true; };
+    LA_ACTIVITIES.push({ key: 'x', place: 'bank', weight: () => 1, run: async () => { did.push('x'); } }, { key: 'atm', place: 'bank', weight: () => 1, run: async W => { await laGoTo('bank'); did.push('atm'); } });
+    laLifeNow.meant = 'atm'; laLifeNow.running = true; laErrand('bank', true); await laErrandRunOne(); const key = laLifeNow.did[0];
+    const reply = laKuberAsk('uber to the pier').reply; laErrand('pierObs', true, false, laSay('uber to the pier', 'pierObs')); await laErrandRunOne(); return JSON.stringify({ did, key, reply, card: laPlaceSaid(laWorld, 'pierObs'), bubble: state.speechBubble, deck: laSay('the observation deck on the pier', 'pierObs') }); })()`));
+  assert.deepEqual([r.did, r.key, r.card, r.deck], [['atm'], 'atm', 'the pier', null]); assert.match(r.reply, /to the pier right now/); assert.match(r.bubble, /at the pier!/);
+});
+
 it('along a long pavement he keeps to his own side of it and drifts: another line each time, never off it', () => {
   const ctx = createGameContext([]); runInCtx(ctx, 'function laOnReady() {}'); for (const f of ['latrain', 'latrip', 'lamap', 'lacity']) loadScript(ctx, `js/${f}.js`);
   const r = J(ctx, `const nx = 100, nz = 4, g = new Uint8Array(nx * nz).fill(1), lat = new Uint8Array(nx * nz).map((_, i) => ((i / nx) | 0) * 85), M = { x0: 0, z0: 0, cell: 1.6, nx, nz, g, lat }; g[2 * nx + 40] = 0;

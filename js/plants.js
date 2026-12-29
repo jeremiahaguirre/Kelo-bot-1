@@ -1027,19 +1027,20 @@ function plantTruckReaches(truck, at) {
       // (the planner plans for the machine he sits in: as if he sat in it, for this one look, nothing drawn meanwhile)
       const S = { riding: state.riding, ridingMode: state.ridingMode, botPos: state.botPos }, D = { ...drvState }, part = currentPathPartial;
       const man = typeof manState !== 'undefined' ? { ...manState } : null;
+      // (a way from p, planned as if he sat in the truck there: where it ends is the place)
+      const way = p => {
+        Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: p.x, z: p.z } }); drvState.blockedFor = null;
+        const w = findPath({ x: p.x, z: p.z }, { x: at.x, z: at.z }), end = w && w[w.length - 1];
+        return !currentPathPartial && end && Math.hypot(end.x - at.x, end.z - at.z) < 1.5 ? w : null;
+      };
       try {
-        Object.assign(state, { riding: truck.id, ridingMode: 'land', botPos: { x: truck.x, z: truck.z } });
-        const way = findPath({ x: truck.x, z: truck.z }, { x: at.x, z: at.z }), end = way && way[way.length - 1];
-        if (currentPathPartial || !end || Math.hypot(end.x - at.x, end.z - at.z) >= 1.5) return false;
+        const whole = way(truck);
+        if (!whole || !pathOffGrid(truck)) return Boolean(whole);
         // (from the plant, past the grid's edge, the way comes back whole even when its part in the valley was not found: a bicycle stood in the lane
         // behind the town, he batched two cubic metres, drove off and stood on the haul road, BUG-678. So the part in the valley is asked for by itself,
         // from the first place on it that is on the grid)
-        if (!pathOffGrid(truck)) return true;
-        const in1 = way.find(q => !pathOffGrid(q) && Math.hypot(q.x - at.x, q.z - at.z) > 1.5);
-        if (!in1) return pathOffGrid(at);
-        state.botPos = { x: in1.x, z: in1.z }; drvState.blockedFor = null;
-        const rest = findPath({ x: in1.x, z: in1.z }, { x: at.x, z: at.z }), last = rest && rest[rest.length - 1];
-        return !currentPathPartial && Boolean(last) && Math.hypot(last.x - at.x, last.z - at.z) < 1.5;
+        const in1 = whole.find(q => !pathOffGrid(q) && Math.hypot(q.x - at.x, q.z - at.z) > 1.5);
+        return in1 ? Boolean(way(in1)) : pathOffGrid(at);
       } catch (e) { console.warn('mixer truck route:', e); return false; }
       finally {
         Object.assign(state, S);

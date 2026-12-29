@@ -1,6 +1,6 @@
 # Hands and mind #3 (2026-12-29), on fix/hands-mind3 (from fix/hands-mind2 84de198fa). READ FIRST; #2's and #1's handoffs follow below
 
-@@STATUS@@
+READY for the part below, stopped at the context limit. NOT in it: BUG-699 (cause known, cure for the next machine) and 56 cards nobody has seen. The trial has moved on since this branch was cut from it (99 commits when looked): not merged in here.
 
 ## Seen in pictures and cured
 | what | cause | cure | seen after? |
@@ -30,7 +30,11 @@ Farm: papers (pen), tank, robot's list, drinker, straw, grain, droppings board, 
 ## The tool
 all-jobs.cjs: --known <file> keeps the list of jobs (saves two pages each start), --at '3,9' seconds of the pictures, --shots works outside chains. --group 5 is much quicker than 1.
 
-@@GATES@@
+## Gates (final code; the commit after it is this handoff only)
+- Affected tests: 670 files, all passed. Two had failed before: tests/airplane-bay (its text named the reeds' line as it was before #2) and tests/job-recovery (the stand waited for its crate by a timer; now farmPause). Full npm test NOT run.
+- build:site and build:web good; smoke: 173 models, 0 page errors, 0 missing files. A save from live with a whole farm: 0 page errors, 14 buildings, differs: nothing.
+- Frame times, scripts/perf-same.cjs against b5ab460 (the trial commit this branch holds, NOT the trial of today): town High +0.4 % (+/- 2.5), town Low +0.8 % (2.7), LA street Low -1.8 % (2.2). LA street High: +3.5, +0.6, -3.6 % in three runs, the baseline against ITSELF +4.1 %: no slowdown shows, but 2 % cannot be proven there. With 3 copies the browser crashed twice: use 2.
+- Memory on High after the start, two runs each: heap 105.2 and 104.0 MB before, 107.7 and 104.9 now. Only after the start, not after hours of play (js/realmodels.js keeps models longer).
 
 ---
 

@@ -108,9 +108,13 @@ function garageVehicles() {
     }
 
 // --- Wear and condition ------------------------------------------------------------------------------
+// (a bicycle has no engine, no oil and no battery: it wore them like a truck, and he pulled and rebuilt a mountain bike's engine)
+const GARAGE_ENGINE_JOBS = new Set(['engine', 'oil', 'battery', 'hydraulics']);
+function garageNoEngine(v) { return Boolean(v && v.kind === 'bike' && !/motor|dirt/i.test(v.name)); }
 function vehicleService(v) {
       if (!v.service || typeof v.service !== 'object') v.service = {};
-      Object.keys(GARAGE_PARTS).forEach(k => { if (!Number.isFinite(v.service[k])) v.service[k] = 0; });
+      const none = garageNoEngine(v);
+      Object.keys(GARAGE_PARTS).forEach(k => { if (none && GARAGE_ENGINE_JOBS.has(k)) delete v.service[k]; else if (!Number.isFinite(v.service[k])) v.service[k] = 0; });
       return v.service;
     }
 
@@ -125,7 +129,7 @@ function wearVehicle(v, dist) {
       if (!v || !Number.isFinite(dist) || dist <= 0) return;
       const s = vehicleService(v);
       const rough = v.load ? 1.4 : 1;
-      Object.entries(GARAGE_PARTS).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 1000) / 1000); });
+      Object.entries(GARAGE_PARTS).filter(([k]) => k in s).forEach(([k, p]) => { s[k] = Math.min(100, Math.round((s[k] + dist * p.perUnit * rough * (0.8 + Math.random() * 0.4)) * 1000) / 1000); });
       v.wear = Math.round(100 - vehicleCondition(v));
       // Worn parts make themselves known
       const worst = Object.entries(s).sort((a, b) => b[1] - a[1])[0];
@@ -376,6 +380,8 @@ registerWorkshopMachine({
     const v = (job.vehicle && (state.vehicles || []).find(x => x.id === job.vehicle.id)) || job.vehicle || garageVehicles()[0];
     if (!v) { state.speechBubble = 'I don\'t have a vehicle to work on yet.'; return null; }
     const service = garageServiceFor(job);
+    // (one an older save left on its lift is finished and driven out all the same)
+    if (garageNoEngine(v) && GARAGE_ENGINE_JOBS.has(service) && !v.hallStay) { state.speechBubble = `The ${plainItem(v.name).toLowerCase()} has no engine and no battery. There is nothing like that to do on it.`; return null; }
     job.vehicle = v;
     job.service = service;
     // With its trailer: the drive-through bay

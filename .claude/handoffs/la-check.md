@@ -9,7 +9,10 @@ Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. 
 | 3 plaza | DONE. laFloor('paving', 0.9 m); the park's paths poured concrete |
 | 4 ten places | DONE, 10 of 10 right, one entry each (ten.js, HALF 1 or 2) |
 | 5 BUG-671 | DONE. js/lawallet.js tradeCounterSpare, tradeCounterChance, tradeCounterOnMyOwn, tradeCounterPay (one entry for all lots, the button too), key 'trade' in js/agent.js and js/findaway.js; he stands at a ledge under the window (js/railway.js). counter-own.js; tests/trade-counter.test.js. The building itself is a bare box, nobody at its window. The quarry sells what is over 200 t itself, so mostly farm goods will go there |
-Traps: blender's export needs `apt-get install -y python3-numpy`; carkit's __pycache__ is in git, put it back after a build; run.sh wants <every> below <game s>.
+| 6 whole days | DONE, seed 7 by the menu button, a new game and a farm save (day-button.js, FARM); all 23 sheets looked at. $300 -> $280 (3 entries) and $250 -> $247 (5), right entry by entry; the starting money was put in by the scene. Home both times, what he bought stored, nothing shut him in, 0 page errors; longest stand in LA 94 s (Motors' lounge) and 150 s (office desk). Played before the terraces, the frame work and the merge |
+| terraces | The park's grass terraces are solid steps of 0.45 (LA_TERRACE), he walks up and sits on the top one (park-sit.js); before he sat inside one |
+| frames | Stands: two drawings a place, the small things only within 40 u and with no shadow; tables, truck awnings and lit truck walls instanced (rows.js); who serves is out of the scene beyond 55 u (js/lamap.js puts them back before the world is thrown away) |
+Traps: blender's export needs `apt-get install -y python3-numpy`; carkit's __pycache__ is in git, put it back after a build; run.sh wants <every> below <game s>. scripts/perf-same.cjs on High: 2 copies, with 3 (six browsers) this machine runs out of memory ("Target crashed"). An instanced mesh in laHatchLight's shader needs instanceMatrix (it is in there).
 
 ## Part 1, his list of 15 December: played through the Talk tab and the Places button
 | point | was | now |

@@ -3080,9 +3080,11 @@ function* pathLegSteps(from, to, pad, fine = PATH_CELL, yes = false) {
         if (obstacleHoldsTarget(o, to)) continue;
         // Something he is already brushing against blocks only what is deeper in, so he can step away
         const d0 = obstacleProbe(o, from.x, from.z).d, lim = d0 < R ? Math.min(R, d0 - 0.05) : R;
-        const reach = (o.hw !== undefined ? Math.hypot(o.hw, o.hd) : o.r) + R + cell;
-        const c0 = Math.max(0, Math.floor((o.x - reach - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + reach - x0) / cell));
-        const r0 = Math.max(0, Math.floor((o.z - reach - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + reach - z0) / cell));
+        // (as far as it reaches each way, not a square as wide as it is long: a fence or a wall of 80 u was asked at every cell of 80 by 80)
+        const turned = o.hw !== undefined, tc = turned && o.rot ? Math.abs(Math.cos(o.rot)) : 1, ts = turned && o.rot ? Math.abs(Math.sin(o.rot)) : 0;
+        const ex = (turned ? tc * o.hw + ts * (o.hd || 0) : o.r) + R + cell, ez = (turned ? ts * o.hw + tc * (o.hd || 0) : o.r) + R + cell;
+        const c0 = Math.max(0, Math.floor((o.x - ex - x0) / cell)), c1 = Math.min(cols - 1, Math.floor((o.x + ex - x0) / cell));
+        const r0 = Math.max(0, Math.floor((o.z - ez - z0) / cell)), r1 = Math.min(rows - 1, Math.floor((o.z + ez - z0) / cell));
         if (r1 >= r0 && c1 >= c0) looks += (r1 - r0 + 1) * (c1 - c0 + 1);
         for (let r = r0; r <= r1; r++) { if (c1 - c0 > 200 && r % 8 === 7) yield; for (let c = c0; c <= c1; c++) {
           const i = r * cols + c;
@@ -3365,7 +3367,7 @@ function findPathNow(from, to) {
 // pathSoon) they go on for PATH_SLICE_MS a frame. A search that is not done yet leaves the question altogether (throw PATH_LATER, as
 // js/driving.js drvAskAhead does); the question is asked again from its beginning in the next frame, with the searches that are done at hand:
 // the very same way comes out. Everybody else gets it at once, as ever.
-const PATH_THROUGH_WATER = Object.freeze([]), PATH_LATER = { later: true }, PATH_SLICE_MS = 6, PATH_STAND_MS = 12, PATH_WAIT_MS = 2500;   // (standing for it he looks for as long again of each frame: he stood 0.4 to 1.1 s before the longest ways)
+const PATH_THROUGH_WATER = Object.freeze([]), PATH_LATER = { later: true }, PATH_SLICE_MS = 6, PATH_STAND_MS = 8, PATH_WAIT_MS = 2500;   // (standing for it he looks a little longer in each frame)
 const pathSlow = { on: false, may: false, key: '', got: new Map(), job: null, until: 0, end: -1e9, t0: 0 };
 function pathLater(name, steps) {
       const S = pathSlow;

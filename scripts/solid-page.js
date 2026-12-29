@@ -420,8 +420,9 @@
       for (const it of L.items) {
         let o = it.o, mine = false; while (o) { if (own.has(o)) { mine = true; break; } o = o.parent; } if (mine || state.riding === v.id && onHisHand(it.o) || GIVES.has(it.o.name) || (l.own && l.own(it.o))) continue;
         // (the cattle aboard the livestock hauler are its load; all of a kind are one instanced mesh: told by where they stand)
+        const sh = shapeOf(it), B = it.box;   // (its box is worked out here: asked before, the check fell over the cattle on the hauler)
         if (rig.some(q => q.id === v.id) && typeof farmHaulV !== 'undefined' && /^cattle:/.test(it.o.name) && (farmHaulV.aboard || []).some(q => Math.hypot((it.box.min.x + it.box.max.x) / 2 - q.x, (it.box.min.z + it.box.max.z) / 2 - q.z) < 1.5)) continue;
-        const sh = shapeOf(it), B = it.box; let deep = 0, T = null, where = null;
+        let deep = 0, T = null, where = null;
         if (B.max.y - B.min.y < 0.061) continue;   // (paint on the ground, a flat sheet: wheels roll over it)
         for (const [a, b] of A) {
           if (B.min.x > Math.max(a.x, b.x) || B.max.x < Math.min(a.x, b.x) || B.min.y > Math.max(a.y, b.y) || B.max.y < Math.min(a.y, b.y) || B.min.z > Math.max(a.z, b.z) || B.max.z < Math.min(a.z, b.z)) continue;

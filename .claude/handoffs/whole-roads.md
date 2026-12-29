@@ -34,7 +34,7 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 - The drill, disc, sprayer, tedder and rake do not fit through the farm's gate: "there false" is right, as on live.
 - `farmBoard(excavator)` put beside the gate by a script: false the first time, true the second; on live true at once. Not looked into (boarding, Cab skins #6).
 - The grain truck brushes a tree's leaves at (-42,-12), 0.8 s: leaves give way (js/solid.js).
-- fix/cab-skins3 has gone on (1804c3d2, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
+- fix/cab-skins3 has gone on (1804c3d69, READY); here is ad1ac1e1 and its tests/climb-check.test.js. Its newer part holds BUG-696's unfinished work: the join takes it.
 ## 7. Closing (js as in the last code commit, High graphics, LA on, seed 7)
 - 87 plays of the final set (rounds, drives, hauls, 8 refuellings, all farm rounds, trips to anywhere, hay chain of six, west.json, drain.json): 79 true. The other 8: drill, disc, sprayer (two entries each), tedder and rake, "there
   false": too wide for the farm's gate, he says so; the five of `round:farm` all home again. The excavator, bulldozer, paver, low-loader and the farm entries from the tiller on were played on the last js; the first ones (cars, bicycles, mixer, grader, nine farm rounds)
@@ -43,7 +43,7 @@ Plays: LA on, seed 7, graphics High (LEVEL=high: 212 boulders; the test default 
 - farmland:drain whole: true, 5532 s, vehicles 0.07 s (a field's soil sheet; 8.6 before), no stones.
 - Live beside it, played: big tractor round false there (1230 s; ours 386, true), low-loader round false (ours true, 436 s, its way home 339), combine round 406 (425), trips tractor 353 (323), big tractor 1273 (632), combine 409, 100 u short (577, all the way).
   NOT every entry was played beside live. Slower than 30 %: only the combine's trip, that now goes to the place.
-- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d2, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
+- Affected tests (--base d0fa90a0) 640 files: one failed, tests/climb-check.test.js, stale on ad1ac1e1, taken from 1804c3d69, passes; 49 of 49 again after the last js commit. Full npm test NOT run. bundle-load, guard-names good; build:site, build:web good (web before the last js commit);
   smoke 172 real models, 0 page errors, 0 local 4xx; live's three saves open, nothing lost (dump truck, excavator, grader in update4c's bays, as before).
 ## Traps
 - tj.cjs goes on from an old results.json: delete the folder first. A comment set into a line of code swallows its rest: node --check before the build.

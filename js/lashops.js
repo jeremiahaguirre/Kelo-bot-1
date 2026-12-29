@@ -587,6 +587,7 @@ async function laShopVisit(shopId, wantId = null) {
       await laAnimateDoor(shop, 1, 340);
       await laWalkLocal([S(shop.entryIn.x, shop.entryIn.z)]);
       laAnimateDoor(shop, 0, 380).catch(() => {});   // (closes behind him; a trip aborted meanwhile just leaves it)
+      if (laCalledHome()) return laShopLeave(shop, S, [], null);
       // look at a display or two
       const picks = laShopChoices(shop);
       let item = wantId ? shop.catalog.find(c => c.id === wantId && walletCanAfford(c.price) && (c.kind !== 'vehicle' || picks.includes(c))) : null;
@@ -762,6 +763,8 @@ async function laShopTryOn(shop, item, S) {
       laFace(yawOf(spot.faceY));
       const hook = W(slot.x, slot.y, slot.z);
       await focus(hook, 900, false);
+      // (called away before he has it in his hands: another time)
+      if (laCalledHome()) return { bought: null, back: way };
       // off the rail, on its hanger, into his hands
       const obj = await laStockTake(st, slot);
       state.speechBubble = `${item.name}, ${walletMoney(item.price)}. I'll try it on.`;

@@ -268,7 +268,12 @@ async function laJobFill(key, t0, step, maxSteps = 80) {
     }
 // "Come home" was pressed while he is doing something here: he ends it early (laWait, laJobLeft, laSitFor and the
 // longer activities ask this), but always properly: off the ride at its gate, the board and the bike handed back
-function laCalledHome() { return typeof laLifeNow !== 'undefined' && laLifeNow.stop === true && laTrip.phase === 'leaving-la'; }
+// (the same when Jeremiah asks him to go somewhere, a Kuber or on foot, while he is at something: he said "right after" and sat on for two
+// and a half minutes. Not in the middle of a take: the scene is played to its end)
+function laCalledHome() {
+      if (typeof laLifeNow === 'undefined') return false;
+      return (laLifeNow.stop === true && laTrip.phase === 'leaving-la') || Boolean(laLifeNow.errand && laTrip.phase === 'la' && laLifeNow.inAct && laLifeNow.arrivedInAct && !laTrip.shot);
+    }
 const LA_LONG_WAIT_MS = 2000;   // (longer than this he is taking his time: watching, sitting, eating)
 async function laWait(ms) {
       if (laTrip.abort) throw new Error('aborted');

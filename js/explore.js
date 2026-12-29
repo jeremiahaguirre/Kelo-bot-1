@@ -213,7 +213,7 @@ function exploreFlyTo(dest) {
       exploreHideSpotMenu();
       const from = exploreCopy(exploreCam.cur);
       const target = dest.follow ? exploreKeloSpot() : new THREE.Vector3(dest.x, 0, dest.z);
-      if (!dest.follow) target.y = exploreGroundAt(target.x, target.z) + 0.4;
+      if (!dest.follow) target.y = Number.isFinite(dest.y) ? dest.y : exploreGroundAt(target.x, target.z) + 0.4;
       // into the other world (a Place there): a cut, then a short drop on to it, not a flight across the gap
       if (dest.cut) { from.target = target.clone(); from.dist = (Number.isFinite(dest.dist) ? dest.dist : from.dist) * 1.8; from.pitch = Math.max(0.7, Number.isFinite(dest.pitch) ? dest.pitch : from.pitch); }
       const to = {
@@ -1592,7 +1592,7 @@ function explorePlaces() {
         }
         // (from home: the city's blocks by the plan, the same list whether or not LA is built to be looked at)
         if (typeof LA_LOTS !== 'undefined' && typeof laLotLocal === 'function' && typeof LA_ORIGIN !== 'undefined') {
-          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+          add('Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { world: 'la', ...exploreLaFront({ id: 'overview' }) });
           const named = new Set();
           LA_LOTS.forEach(lot => {
             if (named.has(lot.name)) return;
@@ -1626,7 +1626,7 @@ function exploreLaIcon(id, name) {
 function exploreLaPlaces(add) {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || typeof LA_ORIGIN === 'undefined') return;
       const inLA = exploreInLA();
-      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { dist: 165, pitch: 0.9, world: 'la' });
+      add(inLA ? 'LA: overview' : 'Los Angeles', 'la-overview', '🌴', 'All of Los Angeles', LA_ORIGIN.x, LA_ORIGIN.z, { world: 'la', ...exploreLaFront({ id: 'overview' }) });
       const part = (id, name) => {
         const s = `${id} ${name}`.toLowerCase();
         if (/wheel|coaster|carousel|pier|arcade|food|pretzel|lemonade|tackle|ice ?cream|bike|surf|beach/.test(s)) return 'LA: pier & beach';
@@ -1647,19 +1647,29 @@ function exploreLaPlaces(add) {
 function exploreLaFrontOf(p) {
       if (typeof laWorld === 'undefined' || !laWorld || !laWorld.places || !laWorld.shops || typeof LA_ORIGIN === 'undefined') return null;
       const key = p.laId || (/^la-lot-/.test(p.id) ? p.id.slice(7) : null), pl = key && laWorld.places[key];
-      if (!pl || !pl.door || !laWorld.shops[key]) return null;
+      if (!pl || !pl.door || !(laWorld.shops[key] || EXPLORE_LA_VIEWS[key])) return null;
       return { x: LA_ORIGIN.x + pl.door.x, z: LA_ORIGIN.z + pl.door.z, ...exploreLaFront(pl) };
     }
 // Where to look at an LA place from: out in front of it, so its front is shown (not its back or the hillside
 // behind it, as the viewer's last heading did). A shop or building with a front (js/lashops.js: its door faces
 // along its group's heading) is framed from the street, low enough to show the storefront; any other place from
 // the side its walk joins the sidewalk.
+// (the ones whose own front that does not find: they showed bare ground, a roof or the dark inside. x, z: what is looked at, y how high, in LA's own
+// frame; yaw 0 from the south, PI/2 from the east)
+const EXPLORE_LA_VIEWS = {
+      overview: { x: -40, z: 20, y: 12, yaw: -1.25, pitch: 0.34, dist: 140 }, bank: { yaw: -1.35, pitch: 0.2, dist: 34, y: 5 }, cafe: { yaw: -1.35, pitch: 0.3, dist: 30, y: 2 },
+      station: { yaw: -1.3, pitch: 0.24, dist: 38, y: 4 }, plaza: { x: 175, yaw: -1.35, pitch: 0.3, dist: 62, y: 8 }, beach: { x: -330, yaw: 1.4, pitch: 0.26, dist: 58, y: 2 },
+      backlot: { z: -72, yaw: 0, pitch: 0.32, dist: 44, y: 3 }, park: { z: 245, yaw: Math.PI, pitch: 0.36, dist: 52, y: 1 }, motors: { z: 232, yaw: Math.PI, pitch: 0.26, dist: 48, y: 3 },
+      officeTower: { yaw: Math.PI - 0.3, pitch: 0.12, dist: 58, y: 16 }, stage2: { yaw: Math.PI, pitch: 0.3, dist: 34, y: 4 }, skyLounge: { yaw: -1.35, pitch: 0.12, dist: 58, y: 14 },
+      penthouse: { yaw: 1.35, pitch: 0.12, dist: 58, y: 14 }, wheel: { yaw: 0.6, pitch: 0.12, dist: 58, y: 14 }, coaster: { yaw: 0.6, pitch: 0.3, dist: 56, y: 4 }, pierLemonade: { pitch: 0.3, dist: 12, y: 1.5 }
+    };
 function exploreLaFront(pl) {
+      const V = EXPLORE_LA_VIEWS[pl.id];
+      const n = pl.node, dx = n && pl.door ? n.x - pl.door.x : 0, dz = n && pl.door ? n.z - pl.door.z : 0, side = Math.hypot(dx, dz) > 0.5 ? { yaw: Math.atan2(dx, dz) } : {};
+      if (V) { const { x, z, ...rest } = V; return { ...side, ...rest, ...(x !== undefined ? { x: LA_ORIGIN.x + x } : {}), ...(z !== undefined ? { z: LA_ORIGIN.z + z } : {}) }; }
       const shop = laWorld && laWorld.shops && laWorld.shops[pl.id], g = shop && (shop.g || shop.frame);
       if (g && g.rotation && Number.isFinite(g.rotation.y)) return { yaw: g.rotation.y, pitch: 0.34, dist: 30 };
-      const n = pl.node, dx = n ? n.x - pl.door.x : 0, dz = n ? n.z - pl.door.z : 0;
-      if (Math.hypot(dx, dz) > 0.5) return { yaw: Math.atan2(dx, dz) };
-      return {};
+      return side;
     }
 // Which world a place is in, and the view switched to it (js/latrip.js laViewWorld; nothing of his moves)
 function exploreViewWorld(which) {

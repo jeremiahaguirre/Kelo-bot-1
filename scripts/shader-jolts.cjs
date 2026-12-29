@@ -19,7 +19,12 @@ const { prepare } = require('./all-jobs-list.cjs');
     for (const m of ['getProgramParameter', 'getShaderParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getActiveUniform', 'getActiveAttrib', 'getUniformLocation', 'getAttribLocation']) wrap(m, (s, ms) => { s.waitMs += ms; });
     for (const m of Object.getOwnPropertyNames(pr)) if (/^uniform(\d|Matrix)/.test(m)) { const o = pr[m]; pr[m] = function () { S().uni++; return o.apply(this, arguments); }; }
     for (const m of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D', 'texStorage2D', 'generateMipmap', 'compressedTexImage2D']) wrap(m, (s, ms) => { s.tex++; s.texMs += ms; });
-    wrap('bufferData', (s, ms, a) => { s.buf++; s.bufKB += (a[1] && a[1].byteLength || +a[1] || 0) / 1024; }); wrap('bufferSubData', (s, ms, a) => { s.buf++; s.bufKB += (a[2] && a[2].byteLength || 0) / 1024; });
+    // (who sends most: the game's own functions on the way there, above 256 kB a call; and the names of programs linked)
+    const big = J.big = {}, who = kb => { if (kb < 256) return; Error.stackTraceLimit = 40; const w = (new Error().stack.match(/at (?:async )?([\w$.]+) \([^)]*kelo[^)]*\)/g) || []).map(q => q.replace(/^at (?:async )?/, '').replace(/ \(.*/, '')).slice(0, 4).join(' < ') || 'three'; const k = Math.floor(performance.now() / 1000) + ' ' + w; big[k] = (big[k] || 0) + kb / 1024; };
+    // (the length sent is the fifth of bufferSubData, in elements; without it the whole array goes)
+    const kbOf = (v, n) => (v ? (n ? n * (v.BYTES_PER_ELEMENT || 1) : v.byteLength || +v || 0) : 0) / 1024;
+    wrap('bufferData', (s, ms, a) => { const k = kbOf(a[1], a[4]); s.buf++; s.bufKB += k; who(k); }); wrap('bufferSubData', (s, ms, a) => { const k = kbOf(a[2], a[4]); s.buf++; s.bufKB += k; who(k); });
+    const names = J.names = [], src = pr.shaderSource; pr.shaderSource = function (o, t) { const m = /#define SHADER_NAME (\S+)/.exec(t); if (m && /gl_Position/.test(t)) names.push([+(performance.now() / 1000).toFixed(1), m[1]]); return src.call(this, o, t); };
     let l = 0; const f = n => { const s = S(); s.frames++; if (l) s.worst = Math.max(s.worst, n - l); l = n; requestAnimationFrame(f); }; requestAnimationFrame(f);
   }, LEVEL);
   // (the browser's graphics process: its processor time so far, in ms)
@@ -29,13 +34,14 @@ const { prepare } = require('./all-jobs-list.cjs');
   const pid = gpuPid(), cpu = () => { try { const f = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); return (+f[11] + +f[12]) * 10; } catch (e) { return NaN; } };
   const load = []; let was = cpu(), at = Date.now(); const sampler = setInterval(async () => { const c = cpu(), n = Date.now(), v = (c - was) / (n - at) * 100; was = c; at = n; try { load.push([await page.evaluate(() => performance.now() / 1000), +v.toFixed(0)]); } catch (e) {} }, 1000);
   await page.waitForFunction(() => typeof renderer !== 'undefined' && renderer && renderer.info.render.frame > 5, null, { timeout: 120000 });
-  await page.evaluate(({ src, plan, minutes }) => {
+  await page.evaluate('window.__prepare = ' + prepare.toString() + '; 0');
+  await page.evaluate(({ plan, minutes }) => {
     window.__marks = []; const mark = w => window.__marks.push([+(performance.now() / 1000).toFixed(1), w, renderer.info.programs.length]), wait = ms => new Promise(r => setTimeout(r, ms));
     const put = (x, z) => { state.botPos = { x, z }; state.targetPos = { x, z }; keloGroup.position.x = x; keloGroup.position.z = z; };
     (async () => {
       state.cameraMode = 'follow'; state.followCam = true; mark('start'); await wait(20000); mark('20 s');
       if (plan === 'still') return;
-      const prepare = (0, eval)('(' + src + ')'); decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; const hour = h => { const c = ensureCalendar(); c.epoch -= ((h - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }, idle = async () => { for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200); };
+      const prepare = window.__prepare; decideNextAction = async () => {}; runAutonomousLifeTick = () => {}; const hour = h => { const c = ensureCalendar(); c.epoch -= ((h - worldNow().hour + 24) % 24) / 24 * WORLD_DAY_MS; }, idle = async () => { for (let i = 0; i < 300 && !keloIsFree(); i++) await wait(200); };
       ensureCalendar().startDayOfYear = (ensureCalendar().startDayOfYear + 15 - worldNow().dayOfYear + DAYS_PER_YEAR) % DAYS_PER_YEAR; hour(14); mark('things of his own'); await prepare('la', wait, put, {}); await wait(15000);
       const S = minutes * 60000 - 60000, part = S / 9, go = async (w, f) => { mark(w); const t = performance.now(); try { await Promise.race([f(), wait(part)]); } catch (e) { mark('ERR ' + String(e && e.message).slice(0, 80)); } await wait(Math.max(0, part - (performance.now() - t))); };
       const walk = (x, z) => { state.targetPos = { x, z }; };
@@ -49,14 +55,16 @@ const { prepare } = require('./all-jobs-list.cjs');
       await go('farm land and quarry', async () => { await idle(); hour(12); put(300, -24); await wait(part * 0.3); put(-200, -260); await wait(part * 0.3); });
       await go('standing at home', async () => { put(11, 12); });
     })();
-  }, { src: prepare.toString(), plan: PLAN, minutes: +MIN });
+  }, { plan: PLAN, minutes: +MIN });
   await new Promise(r => setTimeout(r, MIN * 60000)); clearInterval(sampler);
-  const { sec, marks, programs } = await page.evaluate(() => ({ sec: window.__J.sec, marks: window.__marks, programs: renderer.info.programs.length })), r = { site: SITE, level: LEVEL, errs, marks, programs, sec: sec.map(s => ({ ...s, gpu: (load.find(q => Math.floor(q[0]) === s.t + 1) || load.find(q => Math.floor(q[0]) === s.t) || [])[1] })) };
+  const { sec, marks, programs, big, names } = await page.evaluate(() => ({ big: window.__J.big, names: window.__J.names, sec: window.__J.sec, marks: window.__marks, programs: renderer.info.programs.length })), r = { site: SITE, level: LEVEL, errs, marks, programs, big, names, sec: sec.map(s => ({ ...s, gpu: (load.find(q => Math.floor(q[0]) === s.t + 1) || load.find(q => Math.floor(q[0]) === s.t) || [])[1] })) };
   if (OUT) fs.writeFileSync(OUT, JSON.stringify(r));
   const late = r.sec.filter(s => s.t > 25), sum = (l, k) => l.reduce((a, s) => a + (s[k] || 0), 0), med = v => v.sort((a, b) => a - b)[v.length >> 1];
   console.log('page errors', errs.length, errs[0] || '', '| programs now', programs, '| linked in the first 25 s', sum(r.sec.filter(s => s.t <= 25), 'link'), 'after', sum(late, 'link'));
   console.log(marks.map(m => m.join(' ')).join('\n')); console.log('graphics process, % of one core: usual', med(late.map(s => s.gpu || 0)), '| uniform calls a frame, usual', med(late.filter(s => s.frames).map(s => Math.round(s.uni / s.frames))));
   console.log('the 25 worst seconds of the graphics process after 25 s:'); late.slice().sort((a, b) => (b.gpu || 0) - (a.gpu || 0)).slice(0, 25).sort((a, b) => a.t - b.t).forEach(s => console.log(`${s.t} s: ${s.gpu} % | programs ${s.link} waited ${s.waitMs.toFixed(0)} ms | textures ${s.tex} (${s.texMs.toFixed(0)} ms) | shapes ${s.buf} (${(s.bufKB / 1024).toFixed(1)} MB) | uniforms a frame ${Math.round(s.uni / Math.max(1, s.frames))} | frames ${s.frames}, longest ${s.worst.toFixed(0)} ms`));
+  console.log('biggest sendings of shapes after 25 s (second, who, MB):'); Object.entries(big).filter(([k]) => +k.split(' ')[0] > 25).sort((a, b) => b[1] - a[1]).slice(0, 14).forEach(([k, v]) => console.log(' ', k, v.toFixed(1)));
+  { const n = {}; names.filter(q => q[0] > 25).forEach(q => { n[q[1]] = (n[q[1]] || 0) + 1; }); console.log('programs made after 25 s, by kind:', JSON.stringify(n)); }
   const c = (k, q) => { const a = late.map(s => s[k] || 0), b = late.map(s => s[q] || 0), n = a.length, ma = sum(late, k) / n, mb = sum(late, q) / n; let x = 0, y = 0, z = 0; a.forEach((v, i) => { x += (v - ma) * (b[i] - mb); y += (v - ma) ** 2; z += (b[i] - mb) ** 2; }); return (x / Math.sqrt(y * z)).toFixed(2); };
   console.log('goes with the graphics process load: programs', c('link', 'gpu'), 'textures', c('tex', 'gpu'), 'shapes MB', c('bufKB', 'gpu'), 'uniforms', c('uni', 'gpu'), 'draws', c('draws', 'gpu'));
   await browser.close(); srv.close();

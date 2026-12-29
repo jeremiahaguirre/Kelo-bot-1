@@ -1,0 +1,59 @@
+page errors 0  | programs now 394 | linked in the first 25 s 202 after 192
+5.4 start 122
+25.4 20 s 196
+25.4 things of his own 196
+46.8 round the town 225
+106.9 NetNode 234
+166.9 Workshop: a machine job 237
+226.9 dusk and night 237
+287 to LA 240
+344.4 in LA 240
+347.2 LA, evening 317
+407.2 home 389
+467.3 farm land and quarry 389
+492.5 home leaving-la 389
+527.3 standing at home 389
+graphics process, % of one core: usual 76 | uniform calls a frame, usual 2668
+the 25 worst seconds of the graphics process after 25 s:
+26 s: 266 % | programs 6 waited 178 ms | textures 23 (20 ms) | shapes 604 (2.9 MB) | uniforms a frame 1191 | frames 11, longest 200 ms
+27 s: 240 % | programs 10 waited 65 ms | textures 21 (113 ms) | shapes 812 (3.1 MB) | uniforms a frame 1020 | frames 13, longest 133 ms
+40 s: 138 % | programs 1 waited 4 ms | textures 0 (0 ms) | shapes 120 (1.1 MB) | uniforms a frame 1669 | frames 51, longest 33 ms
+63 s: 123 % | programs 0 waited 0 ms | textures 2 (0 ms) | shapes 42 (0.6 MB) | uniforms a frame 5110 | frames 39, longest 33 ms
+71 s: 102 % | programs 2 waited 0 ms | textures 0 (0 ms) | shapes 301 (3.2 MB) | uniforms a frame 4364 | frames 33, longest 50 ms
+80 s: 135 % | programs 3 waited 13 ms | textures 0 (0 ms) | shapes 149 (0.5 MB) | uniforms a frame 5859 | frames 25, longest 67 ms
+106 s: 111 % | programs 2 waited 0 ms | textures 0 (0 ms) | shapes 205 (0.7 MB) | uniforms a frame 5275 | frames 31, longest 67 ms
+266 s: 122 % | programs 0 waited 0 ms | textures 0 (0 ms) | shapes 209 (1.5 MB) | uniforms a frame 1856 | frames 60, longest 17 ms
+279 s: 93 % | programs 0 waited 0 ms | textures 3 (5 ms) | shapes 185 (1.3 MB) | uniforms a frame 937 | frames 60, longest 17 ms
+283 s: 93 % | programs 0 waited 0 ms | textures 0 (0 ms) | shapes 184 (1.0 MB) | uniforms a frame 952 | frames 60, longest 17 ms
+345 s: 281 % | programs 22 waited 327 ms | textures 46 (18 ms) | shapes 164 (2.1 MB) | uniforms a frame 1944 | frames 4, longest 2633 ms
+346 s: 281 % | programs 15 waited 74 ms | textures 24 (145 ms) | shapes 138 (3.2 MB) | uniforms a frame 1338 | frames 10, longest 250 ms
+347 s: 284 % | programs 21 waited 389 ms | textures 157 (124 ms) | shapes 2536 (9.6 MB) | uniforms a frame 2755 | frames 7, longest 250 ms
+348 s: 269 % | programs 18 waited 185 ms | textures 243 (127 ms) | shapes 2649 (10.7 MB) | uniforms a frame 4203 | frames 10, longest 283 ms
+349 s: 275 % | programs 13 waited 28 ms | textures 41 (200 ms) | shapes 207 (2.5 MB) | uniforms a frame 2874 | frames 19, longest 83 ms
+350 s: 271 % | programs 17 waited 131 ms | textures 116 (94 ms) | shapes 259 (9.7 MB) | uniforms a frame 2994 | frames 17, longest 117 ms
+351 s: 268 % | programs 4 waited 36 ms | textures 159 (122 ms) | shapes 162 (1.0 MB) | uniforms a frame 2848 | frames 26, longest 117 ms
+352 s: 275 % | programs 4 waited 18 ms | textures 71 (1 ms) | shapes 222 (2.5 MB) | uniforms a frame 2524 | frames 37, longest 100 ms
+353 s: 279 % | programs 0 waited 0 ms | textures 47 (0 ms) | shapes 62 (0.8 MB) | uniforms a frame 2393 | frames 45, longest 34 ms
+354 s: 275 % | programs 0 waited 0 ms | textures 57 (0 ms) | shapes 87 (0.8 MB) | uniforms a frame 2371 | frames 47, longest 34 ms
+535 s: 132 % | programs 2 waited 11 ms | textures 0 (0 ms) | shapes 4 (0.2 MB) | uniforms a frame 1341 | frames 58, longest 33 ms
+540 s: 91 % | programs 0 waited 0 ms | textures 0 (0 ms) | shapes 0 (0.0 MB) | uniforms a frame 1176 | frames 60, longest 17 ms
+550 s: 94 % | programs 0 waited 0 ms | textures 0 (0 ms) | shapes 0 (0.0 MB) | uniforms a frame 1199 | frames 59, longest 17 ms
+552 s: 100 % | programs 1 waited 21 ms | textures 10 (1 ms) | shapes 380 (0.9 MB) | uniforms a frame 1594 | frames 52, longest 67 ms
+562 s: 99 % | programs 1 waited 8 ms | textures 8 (0 ms) | shapes 0 (0.0 MB) | uniforms a frame 1353 | frames 58, longest 33 ms
+biggest sendings of shapes after 25 s (second, who, MB):
+  224 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 9.8
+  344 renderer.render < renderWorld < renderWorld < renderWorld 9.4
+  350 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 6.5
+  29 renderer.render < renderWorld < renderWorld < renderWorld 4.6
+  30 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 4.2
+  291 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 3.5
+  224 e.render < renderer.render < renderWorld < renderWorld 3.3
+  41 renderer.render < renderWorld < renderWorld < renderWorld 2.9
+  231 renderer.render < renderWorld < renderWorld < renderWorld 2.9
+  286 renderer.render < renderWorld < renderWorld < renderWorld 2.9
+  324 renderer.render < renderWorld < renderWorld < renderWorld 2.9
+  176 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 2.7
+  248 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 2.7
+  31 renderer.render < shaderWarmShapeSend < runKeloFrameHooks < animateDiorama 2.6
+programs made after 25 s, by kind: {"hv-glass":1,"hv-lens":1,"hv-paintc:f5b20c":1,"hv-atlas":1,"glass":3,"tyre":6,"leather_rim":2,"windshield":1,"signs":1,"fin:wood":1,"plate":2,"black":2,"steel":1,"bits":2,"fin:cladding":1,"cafe_canvas_orange":2,"SkyShader":1,"fabric":1,"rest":1,"cloth":1,"FresnelSteel":1,"Brass":1,"Cloth":1,"HorseMid":1,"Bulb":1,"Paint":1,"FresnelBarn":1,"strap":1,"shell":1,"man-e-mat":1,"man-a-mat":1}
+goes with the graphics process load: programs 0.60 textures -0.01 shapes MB 0.13 uniforms -0.45 draws -0.49

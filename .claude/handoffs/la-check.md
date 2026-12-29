@@ -16,7 +16,20 @@ Follow GEMINI.md sections 3 to 5. From trial/update4c 42d5e53. No pull request. 
 Tests: tests/la-check.test.js.
 Not cured, seen: his lowest drawn point is 4.7 cm (0.047 u) under the pavement's height standing and walking (which part, and whether it is drawn over: not looked at); a passer-by stands in the shop's doorway when he comes out; on a long way he already runs, so "run" changes the pace only on short ones.
 
-## State at the handoff (LA check #1 stops here at about 200k context)
+## LA check #2 (from 98b2f937)
+| point | state |
+|---|---|
+| A Places | DONE. The look point sank to the ground as the flight landed (js/explore.js exploreHighAt cures it); EXPLORE_LA_VIEWS has a view for every place that needed one. All 33 looked at (places-after.jpg, places-stands.jpg). A palm trunk stays before part of Pacific Motors' and the bank's fronts, not over sign or door. The three pier stands' name boards moved up on the roof's edge |
+| B surf | DONE. Big-wave day (laSurfBig, 0.6 of the range up): weight 4, he walks to find a surf shop and it counts as found there; after that 0.2 for the day. 10 of 10 big-wave seeds (before: 0 of 2). Seed 6 with real surfing, whole; 1 real but stopped in an office shift; the other eight with one wave only, seed 5 stopped after its third thing. The 0.2 is tested, not replayed |
+| B others | Only found places are chosen: on ten first visits never the penthouse (weight 0 until bought), Sky Lounge, Motors, home, electronics and souvenir shops, arcade, coaster, ice cream, cafe, food stalls. Not changed, the coordinator decides. No cinema exists in LA |
+| C 5 feet | No fault: against the pavement as DRAWN 0.000 u in the middle, 0.033 at most in a step, the same at home (feet.js) |
+| C 6 walks | 2 of 7507 frames on the road, both at a kerb |
+| D | Motors' lounge played; "Leaving ..." on the card after rides, cafe, park, office, Motors (seen for Motors, office); clear lemonade cup with straw; mint cup on the table with a wooden spoon (spoon at his mouth not seen from near). Food trucks in the park: about 30 lines (laSnack is the pattern, W.parkTrucks has the windows) and models for salad and crepe |
+Told to the coordinator: the lounge chair is faded under him (js/followcam.js, not ours); office shifts of 45 to 120 game minutes, up to an hour of play.
+Seen for part G: the pier stands and food stalls are closed white boxes, no serving hatch, nobody inside.
+Scenes new: days.js (what he chooses; put `const BIG = 1;` before it), views.js (VIEWS side by side), geo.js, feet.js, motors.js, eat-cups.js. TRAP: run.sh plays _site; for another build PLAY="--site <dir>". A day takes 4 to 10 minutes real, surfing runs near real time.
+
+## LA check #1: State at the handoff (LA check #1 stops here at about 200k context)
 NOT READY: name no sha for the join yet. Tests at the tip: tests/la-check.test.js 6 of 6. All LA and chat tests 436 of 436 ran before the last two small edits (laPlaceSaid in the "already on its way" answer; the root beer float drunk, not eaten); neither edit has been played.
 
 ### Part 2: both days played once, on the build BEFORE the cures below (day-seed7.txt, day-seed23.txt)
